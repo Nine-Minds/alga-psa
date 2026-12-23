@@ -1,4 +1,7 @@
+import { invoiceTermSnapshot } from '../../../../billingClients/invoiceTermSnapshot';
+import { resolveInvoiceBillingTerms } from '../../../../billingClients/invoiceBillingTerms';
 import { assertQuoteLifecycleTransition, recordQuoteLifecycleTransition, transitionQuoteStatus, type QuoteLifecycleOptions } from '../../../../lib/quotes/quoteLifecycleEvents';
+import { withQuoteLineImage, type QuoteLineImage, type QuoteLineImageSource } from '../../../../lib/quotes/quoteLineImages';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { z } from 'zod';
@@ -31,6 +34,11 @@ import {
   insertRowsUsingExistingColumns,
   resolveQuoteContractStartDate,
 } from '../../../../billingClients/quoteToContractLines';
+import {
+  MATERIAL_CLAIM_REASON,
+  quoteItemIdsAddedAsMaterials,
+  selectedOneTimeItemsNotMaterials,
+} from '../../../../billingClients/quoteMaterialClaims';
 import { allocateIncludedQuoteDiscounts } from '../../../../billingClients/quoteDiscountAllocation';
 import { deriveServiceTaxTreatment } from '../../../../billingClients/serviceTaxTreatment';
 import { getEffectiveTaxSourceForClient } from '../../../../billingClients/taxSettings';
@@ -696,6 +704,8 @@ export const QuoteActivity = {
  */
 export type QuoteItemCreateOptions = {
   catalogDescriptionSnapshot?: string | null;
+  /** The picture of the source line. Without it a product line takes the product's current picture. */
+  imageSnapshot?: QuoteLineImage;
 };
 
 // LEVERAGE: friction quote-item-dal-dup — this QuoteItem DAL duplicates
@@ -742,6 +752,10 @@ export const QuoteItem = {
     // crm.create_quote_from_template).
     let resolvedItem = { ...item } as Record<string, unknown> & { service_id?: string | null; quote_id: string; display_order?: number; unit_price?: number | null; quantity?: number | null; description?: string | null; service_item_kind?: string | null; cost?: number | null; cost_currency?: string | null; is_taxable?: boolean; tax_region?: string | null };
     delete (resolvedItem as { catalog_description?: string | null }).catalog_description;
+    delete resolvedItem.image_document_id;
+    delete resolvedItem.image_file_id;
+    delete resolvedItem.image_hidden;
+    let imageSource: QuoteLineImageSource | null = options.imageSnapshot ? { copyOf: options.imageSnapshot } : null;
 
     const snapshotFromOptions =
       options.catalogDescriptionSnapshot !== undefined
@@ -782,10 +796,15 @@ export const QuoteItem = {
           .select('rate')
           .first();
 
-        resolvedUnitPrice = priceRow ? Number(priceRow.rate) : Number(service.default_rate ?? 0);
+        if (!priceRow && service.default_rate == null) {
+          // No catalog price at all (never a price of 0): same refusal as the billing QuoteItem model.
+          throw new Error('Set an explicit price in the quote currency when no applicable catalog rate exists. Enter 0 if zero is intentional.');
+        }
+        resolvedUnitPrice = Number(priceRow ? priceRow.rate : service.default_rate);
       }
 
       const resolvedItemKind = resolvedItem.service_item_kind ?? service.item_kind ?? 'service';
+      if (!imageSource && service.item_kind === 'product') imageSource = { productId: item.service_id };
 
       // Catalog-description snapshot policy: a trusted server-internal copy flow
       // that supplies `options.catalogDescriptionSnapshot` keeps that value
@@ -845,18 +864,20 @@ export const QuoteItem = {
     const totalPrice = quantity * unitPrice;
     const displayOrder = resolvedItem.display_order ?? await getNextQuoteItemDisplayOrder(knexOrTrx, tenant, item.quote_id);
 
-    const [createdItem] = await tenantScopedTable(knexOrTrx, tenant, 'quote_items')
-      .insert({
-        tenant,
-        ...resolvedItem,
-        quantity,
-        unit_price: unitPrice,
-        total_price: totalPrice,
-        net_amount: totalPrice,
-        tax_amount: 0,
-        display_order: displayOrder,
-      })
-      .returning('*');
+    const [createdItem] = await withQuoteLineImage(knexOrTrx, tenant, imageSource, async (conn, image) =>
+      tenantScopedTable(conn, tenant, 'quote_items')
+        .insert({
+          tenant,
+          ...resolvedItem,
+          ...image,
+          quantity,
+          unit_price: unitPrice,
+          total_price: totalPrice,
+          net_amount: totalPrice,
+          tax_amount: 0,
+          display_order: displayOrder,
+        })
+        .returning('*'));
 
     await recalculateQuoteFinancials(knexOrTrx, tenant, item.quote_id);
 
@@ -1067,7 +1088,10 @@ export async function buildQuoteConversionPreview(
 ): Promise<QuoteConversionPreview> {
   const quoteItems = quote.quote_items ?? [];
   const recurringItems = getSelectedRecurringItems(quoteItems);
-  const oneTimeItems = getSelectedOneTimeItems(quoteItems);
+  const materialItemIds = knexOrTrx && (tenant ?? quote.tenant)
+    ? await quoteItemIdsAddedAsMaterials(knexOrTrx, (tenant ?? quote.tenant) as string, quoteItems.map((item) => item.quote_item_id))
+    : new Set<string>();
+  const oneTimeItems = selectedOneTimeItemsNotMaterials(quoteItems, materialItemIds);
   const recurringIds = new Set(recurringItems.map((item) => item.quote_item_id));
   const oneTimeIds = new Set(oneTimeItems.map((item) => item.quote_item_id));
   const shares = resolveQuoteDiscountConversionShares(quoteItems);
@@ -1123,7 +1147,9 @@ export async function buildQuoteConversionPreview(
     }
 
     let reason = 'Item is not eligible for conversion';
-    if (item.is_optional && item.is_selected !== true) {
+    if (materialItemIds.has(item.quote_item_id)) {
+      reason = MATERIAL_CLAIM_REASON;
+    } else if (item.is_optional && item.is_selected !== true) {
       reason = 'Optional item was not selected by the client';
     } else if (item.is_discount && item.is_recurring) {
       reason = 'Recurring discount rows are not converted as their own line; the discount is applied through the items it targets';
@@ -1382,7 +1408,11 @@ async function convertQuoteToDraftInvoiceRecords(
     throw new Error('Quotes must be linked to a client before they can be converted to an invoice');
   }
 
-  const oneTimeItems = getSelectedOneTimeItems(quote.quote_items ?? []);
+  // Lines added to a ticket or project as materials bill there, never here as well.
+  const materialItemIds = await quoteItemIdsAddedAsMaterials(
+    knexOrTrx, tenant, (quote.quote_items ?? []).map((item) => item.quote_item_id),
+  );
+  const oneTimeItems = selectedOneTimeItemsNotMaterials(quote.quote_items ?? [], materialItemIds);
   if (oneTimeItems.length === 0) {
     throw new Error('Quote does not contain any one-time items selected for invoice conversion');
   }
@@ -1414,13 +1444,18 @@ async function convertQuoteToDraftInvoiceRecords(
     quote.client_id,
   );
   const delegatesTax = clientTaxSource === 'external';
+  const issueDate: unknown = quote.accepted_at || quote.quote_date || nowIso;
+  const terms = await resolveInvoiceBillingTerms(knexOrTrx, tenant, quote.client_id,
+    issueDate instanceof Date ? issueDate.toISOString() : String(issueDate));
   await tenantScopedTable(knexOrTrx, tenant, 'invoices').insert({
     tenant,
     invoice_id: invoiceId,
     client_id: quote.client_id,
     po_number: quote.po_number ?? null,
-    invoice_date: quote.accepted_at || quote.quote_date || nowIso,
-    due_date: quote.accepted_at || quote.quote_date || nowIso,
+    invoice_date: issueDate,
+    ...invoiceTermSnapshot(terms),
+    billing_profile_id: terms.billingProfileId,
+    payment_method: terms.paymentMethod,
     subtotal: 0,
     tax: 0,
     total_amount: 0,

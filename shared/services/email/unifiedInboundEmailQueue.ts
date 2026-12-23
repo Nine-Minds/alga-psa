@@ -14,6 +14,7 @@ const DEFAULT_PROCESSING_QUEUE_KEY = 'email:inbound:unified:pointer:processing';
 const DEFAULT_INFLIGHT_HASH_KEY = 'email:inbound:unified:pointer:inflight';
 const DEFAULT_INFLIGHT_LEASE_KEY = 'email:inbound:unified:pointer:lease';
 const DEFAULT_DLQ_QUEUE_KEY = 'email:inbound:unified:pointer:dlq';
+const DEFAULT_DELAYED_KEY = 'email:inbound:unified:pointer:delayed';
 const DEFAULT_MAX_ATTEMPTS = 5;
 const DEFAULT_CLAIM_TTL_MS = 60_000;
 const DEFAULT_BLOCK_SECONDS = 1;
@@ -70,6 +71,16 @@ return cjson.encode({
 })
 `;
 
+// LPUSH: claims pop from the other end, so a job that waited goes behind the mail already queued.
+const PROMOTE_DELAYED_LUA = `
+local due = redis.call('ZRANGEBYSCORE', KEYS[1], 0, tonumber(ARGV[1]), 'LIMIT', 0, tonumber(ARGV[2]))
+for _, payload in ipairs(due) do
+  redis.call('ZREM', KEYS[1], payload)
+  redis.call('LPUSH', KEYS[2], payload)
+end
+return #due
+`;
+
 let redisClientPromise: Promise<RedisClientType> | null = null;
 
 function sleep(ms: number): Promise<void> {
@@ -90,6 +101,8 @@ export interface UnifiedInboundEmailQueueConfig {
   inflightHashKey: string;
   inflightLeaseKey: string;
   deadLetterQueueKey: string;
+  /** Sorted set of jobs that wait for a later look, scored by due time (ms). */
+  delayedKey: string;
   maxAttempts: number;
   claimTtlMs: number;
   claimBlockSeconds: number;
@@ -107,6 +120,7 @@ export function getUnifiedInboundEmailQueueConfig(): UnifiedInboundEmailQueueCon
       (process.env.UNIFIED_INBOUND_EMAIL_INFLIGHT_LEASE_KEY || '').trim() || DEFAULT_INFLIGHT_LEASE_KEY,
     deadLetterQueueKey:
       (process.env.UNIFIED_INBOUND_EMAIL_DLQ_KEY || '').trim() || DEFAULT_DLQ_QUEUE_KEY,
+    delayedKey: (process.env.UNIFIED_INBOUND_EMAIL_DELAYED_KEY || '').trim() || DEFAULT_DELAYED_KEY,
     maxAttempts: parsePositiveInteger(
       process.env.UNIFIED_INBOUND_EMAIL_QUEUE_MAX_ATTEMPTS,
       DEFAULT_MAX_ATTEMPTS
@@ -198,7 +212,8 @@ export interface ClaimedUnifiedInboundEmailQueueJob {
 }
 
 export interface FailUnifiedInboundEmailQueueJobResult {
-  action: 'retried' | 'dlq';
+  /** `given_up`: a job that only waited for a ticket; its message is already recorded as skipped. */
+  action: 'retried' | 'dlq' | 'given_up';
   attempt: number;
   queueDepth: number;
 }
@@ -511,6 +526,11 @@ export async function failUnifiedInboundEmailQueueJob(params: {
     attempt: nextAttempt,
   };
 
+  if (nextAttempt >= maxAttempts && params.claim.job.ticketWaits) {
+    await ackUnifiedInboundEmailQueueJob(params.claim);
+    return { action: 'given_up', attempt: nextAttempt, queueDepth: 0 };
+  }
+
   if (nextAttempt >= maxAttempts) {
     const execResult = await client.multi()
       .lRem(queueConfig.processingQueueKey, 1, params.claim.originalPayload)
@@ -567,6 +587,44 @@ export async function failUnifiedInboundEmailQueueJob(params: {
     attempt: nextAttempt,
     queueDepth,
   };
+}
+
+/** Put a claimed job aside until `delayMs` from now. Not a failure: the attempt count starts over. */
+export async function deferUnifiedInboundEmailQueueJob(params: {
+  claim: ClaimedUnifiedInboundEmailQueueJob;
+  delayMs: number;
+}): Promise<void> {
+  const queueConfig = getUnifiedInboundEmailQueueConfig();
+  const client = await getRedisClient();
+  const { job, originalPayload, consumerId } = params.claim;
+  const deferredJob: UnifiedInboundEmailQueueJob = { ...job, attempt: 0, ticketWaits: (job.ticketWaits ?? 0) + 1 };
+
+  await client.multi()
+    .lRem(queueConfig.processingQueueKey, 1, originalPayload)
+    .hDel(queueConfig.inflightHashKey, job.jobId)
+    .zRem(queueConfig.inflightLeaseKey, job.jobId)
+    .zAdd(queueConfig.delayedKey, { score: Date.now() + params.delayMs, value: JSON.stringify(deferredJob) })
+    .exec();
+
+  recordQueueJobOutcome({ queue: 'v1', providerType: job.provider, outcome: 'defer' });
+  console.log('[UnifiedInboundEmailQueue] defer', {
+    event: 'inbound_email_queue_defer',
+    ...getJobLogFields(deferredJob),
+    ticketWaits: deferredJob.ticketWaits,
+    delayMs: params.delayMs,
+    consumerId,
+  });
+}
+
+/** Move jobs whose waiting time is over back to the ready queue. */
+export async function promoteDueUnifiedInboundEmailQueueJobs(limit: number = 20): Promise<number> {
+  const queueConfig = getUnifiedInboundEmailQueueConfig();
+  const client = await getRedisClient();
+  const promoted = await (client as any).eval(PROMOTE_DELAYED_LUA, {
+    keys: [queueConfig.delayedKey, queueConfig.readyQueueKey],
+    arguments: [String(Date.now()), String(Math.max(1, limit))],
+  });
+  return Number(promoted) || 0;
 }
 
 export async function reclaimExpiredUnifiedInboundEmailQueueJobs(

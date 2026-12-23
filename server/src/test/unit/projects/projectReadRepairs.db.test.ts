@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import knex, { type Knex } from 'knex';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { ActivityType } from '@alga-psa/types';
+import { registerAfterCommit } from '@alga-psa/db';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
@@ -10,6 +11,7 @@ const state = vi.hoisted(() => ({
   tenant: '11111111-1111-4111-8111-111111111111',
   actor: '22222222-2222-4222-8222-222222222222',
   deny: new Set<string>(),
+  denyUpdate: new Set<string>(),
   assignedOnly: new Set<string>(),
   useSavepoint: false,
   permissions: { tagRead: true, projectRead: true },
@@ -60,7 +62,7 @@ vi.mock('@alga-psa/authorization/kernel', async importOriginal => ({
     authorizeResource: async ({ record }: { record: { id: string; ownerUserId: string | null } }) => ({
       allowed: !state.deny.has(record.id) && (!state.assignedOnly.has(record.id) || record.ownerUserId === state.actor), redactedFields: state.masks.get(record.id) ?? [],
     }),
-    authorizeMutation: async () => ({ allowed: true }),
+    authorizeMutation: async ({ record }: { record: { id: string } }) => ({ allowed: !state.denyUpdate.has(record.id) }),
   }),
 }));
 vi.mock('@alga-psa/authorization/kernel/builtinRuleResolvers', () => ({ resolveAppliedBuiltinResolvers: () => [] }));
@@ -146,7 +148,8 @@ async function setupTables() {
     CREATE TEMP TABLE projects (tenant uuid, project_id uuid, project_name text, description text, project_number text,
       wbs_code text, is_inactive boolean, start_date timestamptz, end_date timestamptz, created_at timestamptz DEFAULT now(),
       updated_at timestamptz DEFAULT now(), budgeted_hours integer, client_portal_config jsonb, service_id uuid,
-      billing_profile_id uuid, status uuid, client_id uuid, contact_name_id uuid, assigned_to uuid);
+      billing_profile_id uuid, status uuid, client_id uuid, contact_name_id uuid, assigned_to uuid,
+      completion_timestamps timestamptz[] NOT NULL DEFAULT '{}');
     CREATE TEMP TABLE clients (tenant uuid, client_id uuid, client_name text);
     CREATE TEMP TABLE contacts (tenant uuid, contact_name_id uuid, client_id uuid, full_name text);
     CREATE TEMP TABLE users (tenant uuid, user_id uuid, first_name text, last_name text);
@@ -177,6 +180,7 @@ async function setupTables() {
     CREATE TEMP TABLE task_resources (tenant uuid, task_id uuid, additional_user_id uuid, assigned_to uuid);
     CREATE TEMP TABLE task_checklist_items (tenant uuid, task_id uuid, order_number integer,
       checklist_item_id uuid DEFAULT gen_random_uuid(), item_name text, completed boolean,
+      description text, assigned_to uuid, due_date timestamptz,
       created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now());
     CREATE TEMP TABLE project_ticket_links (tenant uuid, task_id uuid, project_id uuid, phase_id uuid, ticket_id uuid);
     CREATE TEMP TABLE tickets (tenant uuid, ticket_id uuid, ticket_number text, title text, status_id uuid);
@@ -282,10 +286,12 @@ describe('project read repair on PostgreSQL', () => {
     state.trx = await db.transaction();
     state.masks.clear();
     state.deny.clear();
+    state.denyUpdate.clear();
     state.assignedOnly.clear();
     state.useSavepoint = false;
     state.seatTagScope = null;
     vi.mocked(publishWorkflowEvent).mockClear();
+    vi.mocked(registerAfterCommit).mockClear();
     state.deny.add(deniedProject);
     state.permissions = { tagRead: true, projectRead: true };
     state.logos.mockClear();
@@ -455,10 +461,15 @@ describe('project read repair on PostgreSQL', () => {
   it('applies the task-sourced project title alias to project titles and child subtitles', async () => {
     await indexComment(task, 'markdown_content', 'commentbismuth');
     expect(await searchProjectListIds('Projectcryptonium')).toEqual([project]);
+    expect(await searchProjectListIds('commentbismuth')).toEqual([project]);
     mask('project_tasks.project_name');
     expect(await searchProjectListIds('Projectcryptonium')).toEqual([]);
     expect(await searchProjectListIds('Phasevanadium')).toEqual([project]);
-    expect(await searchProjectListIds('commentbismuth')).toEqual([project]);
+    // Indexed comment text is excluded under parent redaction because it can repeat hidden values.
+    expect(await searchProjectListIds('commentbismuth')).toEqual([]);
+    const hydrated = await loadProjectListItemsByIds(await searchProjectListIds('Phasevanadium'));
+    expect(hydrated).toMatchObject({ projects: [{ project_id: project, project_name: 'Project' }] });
+    expect(JSON.stringify(hydrated)).not.toContain('Projectcryptonium');
   });
 
   it('suppresses a project across tasks and dependencies without losing visible tasks or edges', async () => {
@@ -809,11 +820,18 @@ describe('project read repair on PostgreSQL', () => {
       expect(await getAllProjectTasksForListView(project)).toMatchObject({ statuses: [] });
       const [activity] = await loadAuthorizedProjectTaskActivities(trx(), state.tenant, { user_id: state.actor } as never, [{ taskId: task, projectId: project }]);
       expect(activity).toMatchObject({ statusHidden: true, statusName: null, task: { project_status_mapping_id: null } });
-      expect(await addTaskToPhase(phase, {
-        task_name: 'Status protected at creation', wbs_code: '', project_status_mapping_id: visibleMapping,
-      } as never, [])).toMatchObject(hiddenStatus);
-      expect(await trx()('project_tasks').where({ task_name: 'Status protected at creation' }).first())
-        .toMatchObject({ project_status_mapping_id: mapping });
+      const taskName = 'Status protected at creation';
+      const result = await addTaskToPhase(phase, {
+        task_name: taskName, project_status_mapping_id: visibleMapping,
+      } as never, []);
+      const stored = await trx()('project_tasks').where({ tenant: state.tenant, task_name: taskName }).first();
+      if (alias === 'project_status_mapping_id') {
+        expect(result).toHaveProperty('permissionError');
+        expect(stored).toBeUndefined();
+      } else {
+        expect(result).toMatchObject(hiddenStatus);
+        expect(stored).toMatchObject({ project_status_mapping_id: mapping });
+      }
     },
   );
 
@@ -839,24 +857,40 @@ describe('project read repair on PostgreSQL', () => {
     });
   });
 
-  it.each([
-    { fields: [], hideWbs: false, hideStatus: false },
-    { fields: ['wbs_code'], hideWbs: true, hideStatus: false },
-    { fields: ['wbs_code', 'selectedStatus'], hideWbs: true, hideStatus: true },
-  ])('projects the immediate task creation response for $fields', async ({ fields, hideWbs, hideStatus }) => {
-    mask(...fields);
+  it('persists and returns a server-generated hierarchical WBS for unrestricted creation', async () => {
     const response = await addTaskToPhase(phase, {
-      task_name: 'New project task', wbs_code: '', project_status_mapping_id: hideStatus ? undefined : mapping,
+      task_name: 'New project task', wbs_code: '99.99', project_status_mapping_id: mapping,
     } as never, []);
-    expect(response).toMatchObject({
-      phase_id: phase, task_name: 'New project task', wbs_code: hideWbs ? null : '1.2.4',
-      project_status_mapping_id: hideStatus ? null : mapping,
-    });
-    const stored = await trx()('project_tasks').where({ task_name: 'New project task' }).first();
-    expect(stored).toMatchObject({ phase_id: phase, wbs_code: '1.2.4', project_status_mapping_id: mapping });
-    if (hideStatus) expect(response).toHaveProperty('status_hidden', true);
-    else expect(response).not.toHaveProperty('status_hidden');
-    expect(await getTasksForPhase(phase)).toMatchObject({ tasks: expect.arrayContaining([expect.objectContaining(response)]) });
+    const expected = {
+      phase_id: phase, task_name: 'New project task', wbs_code: '1.2.4', project_status_mapping_id: mapping,
+    };
+    expect(response).toMatchObject(expected);
+    expect(response).not.toHaveProperty('status_hidden');
+    expect(await trx()('project_tasks').where({ tenant: state.tenant, task_name: expected.task_name }).first())
+      .toMatchObject(expected);
+    expect(await getTasksForPhase(phase)).toMatchObject({ tasks: expect.arrayContaining([expect.objectContaining(expected)]) });
+  });
+
+  it.each([
+    { fields: ['wbs_code'], mappingId: mapping },
+    { fields: ['tasks.*.wbs_code', 'selectedStatus'], mappingId: undefined },
+  ])('refuses a read-redacted generated WBS without persistence for $fields', async ({ fields, mappingId }) => {
+    const tasks = () => trx()('project_tasks').where({ tenant: state.tenant }).orderBy('task_id');
+    const checklist = () => trx()('task_checklist_items').where({ tenant: state.tenant }).orderBy('checklist_item_id');
+    const beforeTasks = await tasks();
+    const beforeChecklist = await checklist();
+    mask(...fields);
+
+    const response = await addTaskToPhase(phase, {
+      task_name: 'Refused project task', project_status_mapping_id: mappingId,
+    } as never, [{
+      item_name: 'Refused checklist item', description: null, assigned_to: null, due_date: null, completed: false, order_number: 1,
+    }]);
+
+    expect(await tasks()).toEqual(beforeTasks);
+    expect(await checklist()).toEqual(beforeChecklist);
+    expect(response).toMatchObject({ permissionError: expect.stringMatching(/^Permission denied:/) });
+    expect(registerAfterCommit).not.toHaveBeenCalled();
   });
 
   it('admits update-only creation without returning task data and handles a missing status', async () => {
@@ -865,7 +899,7 @@ describe('project read repair on PostgreSQL', () => {
     expect(await addTaskToPhase(phase, input, [])).toBeNull();
     expect(await trx()('project_tasks').where({ task_name: 'Update-only task' }).first()).toMatchObject({ project_status_mapping_id: mapping });
     state.permissions.projectRead = true;
-    mask('wbs_code', 'custom_name');
+    mask('custom_name');
     await trx()('project_status_mappings').where({ project_status_mapping_id: mapping }).update({ is_visible: false });
     expect(await addTaskToPhase(phase, { ...input as object, task_name: 'Refused task' } as never, [])).toHaveProperty('permissionError');
     expect(await trx()('project_tasks').where({ task_name: 'Refused task' }).first()).toBeUndefined();
@@ -936,16 +970,27 @@ describe('project read repair on PostgreSQL', () => {
       }
     }
     await trx()('project_tasks').where({ task_id: task }).update({ due_date: '2026-03-01', estimated_hours: 120 });
-    state.masks.set(destination, ['tasks.*.description', 'wbs_code', 'status_name', 'estimated_hours']);
+    const storedTask = () => trx()('project_tasks').where({ tenant: state.tenant, task_id: task }).first();
+    const before = await storedTask();
+    state.denyUpdate.add(destination);
+    expect(await moveTaskToPhase(task, targetPhase)).toHaveProperty('permissionError');
+    expect(await storedTask()).toEqual(before);
+    state.denyUpdate.delete(destination);
+
+    state.masks.set(destination, ['wbs_code']);
+    expect(await moveTaskToPhase(task, targetPhase)).toHaveProperty('permissionError');
+    expect(await storedTask()).toEqual(before);
+
+    state.masks.set(destination, ['tasks.*.description', 'status_name']);
     if (kind === 'denied destination') state.deny.add(destination);
     if (kind === 'destination identity masked') state.masks.get(destination)!.push('projects.project_number');
     if (kind === 'update-only') state.permissions.projectRead = false;
 
     const moved = await moveTaskToPhase(task, targetPhase);
-    const stored = await trx()('project_tasks').where({ task_id: task }).first();
+    const stored = await storedTask();
     if (kind === 'denied destination') {
       expect(moved).toMatchObject({ actionError: 'Task not found' });
-      expect(stored).toMatchObject({ phase_id: phase, wbs_code: '1.2.1', order_key: 'a2', project_status_mapping_id: mapping });
+      expect(stored).toEqual(before);
       return;
     }
     expect(stored).toMatchObject({
@@ -957,7 +1002,7 @@ describe('project read repair on PostgreSQL', () => {
     if (kind !== 'same-project') expect(stored.order_key > 'a0').toBe(true);
     if (kind === 'destination identity masked' || kind === 'update-only') expect(moved).toBeNull();
     else expect(moved).toMatchObject({
-      task_id: task, phase_id: targetPhase, description: null, wbs_code: null, estimated_hours: null,
+      task_id: task, phase_id: targetPhase, description: null, wbs_code: stored.wbs_code, estimated_hours: stored.estimated_hours,
       due_date: expect.any(Date), project_status_mapping_id: null, status_name: null, status_hidden: true,
       order_key: stored.order_key,
     });
@@ -981,14 +1026,14 @@ describe('project read repair on PostgreSQL', () => {
       { tenant: state.tenant, project_id: visibleProject, phase_id: siblingPhase, project_status_mapping_id: siblingMapping,
         status_id: status, is_standard: false, custom_name: 'Sibling status', is_visible: true },
     ]);
-    state.masks.set(visibleProject, ['tasks.*.description', 'wbs_code']);
+    state.masks.set(visibleProject, ['tasks.*.description']);
     const before = await trx()('project_tasks').where({ task_id: task }).first();
     for (const invalidMapping of [defaultMapping, siblingMapping, mapping, randomUUID()]) {
       expect(await moveTaskToPhase(task, visiblePhase, invalidMapping)).toMatchObject({ actionError: 'Target status not found' });
       expect(await trx()('project_tasks').where({ task_id: task }).first()).toEqual(before);
     }
     expect(await moveTaskToPhase(task, visiblePhase, visibleMapping)).toMatchObject({
-      task_id: task, phase_id: visiblePhase, project_status_mapping_id: visibleMapping, description: null, wbs_code: null,
+      task_id: task, phase_id: visiblePhase, project_status_mapping_id: visibleMapping, description: null, wbs_code: '2.1.2',
     });
     expect(await trx()('project_tasks').where({ task_id: task }).first()).toMatchObject({
       phase_id: visiblePhase, project_status_mapping_id: visibleMapping, description: before.description, wbs_code: '2.1.2',

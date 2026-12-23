@@ -2,6 +2,7 @@ import { serverOnlyAlias } from '../../scripts/lib/vitest-server-runtime.mjs';
 import { defineConfig } from 'vitest/config';
 import path from 'path';
 import { exportedSourceAliases } from '../../scripts/lib/vitest-exported-source-aliases.mjs';
+import { serverOnlyAlias } from '../../scripts/lib/vitest-server-runtime.mjs';
 
 export default defineConfig({
   test: {
@@ -33,9 +34,39 @@ export default defineConfig({
       { find: /^@alga-psa\/ui$/, replacement: path.resolve(__dirname, '../ui/src/index.ts') },
       ...exportedSourceAliases('@alga-psa/core', path.resolve(__dirname, '../core')),
       // @alga-psa/core's i18n exports live under src/lib, like @alga-psa/db's below.
+      // @alga-psa/core's i18n and capability exports live under src/lib or src/capability,
+      // so they precede the generic workspace fallback below.
       {
         find: /^@alga-psa\/core\/i18n\/(.*)$/,
         replacement: `${path.resolve(__dirname, '../core/src/lib/i18n')}/$1`,
+      },
+      {
+        find: /^@alga-psa\/core\/capability$/,
+        replacement: path.resolve(__dirname, '../core/src/lib/capability.ts'),
+      },
+      {
+        find: /^@alga-psa\/core\/capability\/keys$/,
+        replacement: path.resolve(__dirname, '../core/src/lib/capabilityKeys.ts'),
+      },
+      {
+        find: /^@alga-psa\/core\/capability\/server$/,
+        replacement: path.resolve(__dirname, '../core/src/capability/server.ts'),
+      },
+      {
+        find: /^@alga-psa\/core\/globalSlot$/,
+        replacement: path.resolve(__dirname, '../core/src/lib/globalSlot.ts'),
+      },
+      {
+        find: /^@alga-psa\/core\/features$/,
+        replacement: path.resolve(__dirname, '../core/src/lib/features.ts'),
+      },
+      {
+        find: /^@alga-psa\/core\/logger$/,
+        replacement: path.resolve(__dirname, '../core/src/lib/logger.ts'),
+      },
+      {
+        find: /^@alga-psa\/core\/formatters$/,
+        replacement: path.resolve(__dirname, '../core/src/lib/formatters.ts'),
       },
       // @alga-psa/db's exports put tenant/admin/connection under src/lib and
       // models under src/models, so they precede the generic rule below.

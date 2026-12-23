@@ -143,6 +143,7 @@
     }
   },
   "runDetails": {
+    "invalidInteractionType": "Il tipo di interazione selezionato non è disponibile. Scegli un altro tipo.",
     "common": {
       "emptyValue": "—"
     },
@@ -535,7 +536,9 @@
         "renewal": "la data di decisione sul rinnovo del contratto",
         "contractEnd": "la data di fine del contratto",
         "warrantyEnd": "la data di fine garanzia dell’asset",
+        "licenseExpiration": "la data di scadenza della licenza (o la sua data di promemoria)",
         "maintenanceDue": "la data di scadenza della manutenzione dell’asset",
+        "checkinDue": "la data di restituzione prevista dell’asset",
         "ticketDueDate": "la scadenza del ticket",
         "ticketStatusAge": "il giorno in cui il ticket raggiunge il numero di giorni nello stato"
       }
@@ -567,8 +570,7 @@
       "exportCsv": "Esporta CSV",
       "exportJson": "Esporta JSON",
       "close": "Chiudi",
-      "viewRunDetails": "Visualizza dettagli esecuzione",
-      "backToEvents": "Torna agli eventi"
+      "viewRunDetails": "Visualizza dettagli esecuzione"
     },
     "table": {
       "schemaConflict": "catalogo ≠ invio",
@@ -630,8 +632,7 @@
     },
     "actions": {
       "refresh": "Aggiorna",
-      "loadMore": "Carica altri",
-      "backToList": "Torna ai messaggi non recapitabili"
+      "loadMore": "Carica altri"
     },
     "table": {
       "columns": {
@@ -721,10 +722,8 @@
       }
     },
     "toolbar": {
-      "backToList": "Torna ai workflow",
       "newWorkflow": "Nuovo workflow",
       "saveDraft": "Salva bozza",
-      "saving": "Salvataggio...",
       "publish": "Pubblica",
       "publishing": "Pubblicazione...",
       "run": "Esegui",
@@ -799,7 +798,9 @@
       "dateSourceRenewal": "Data di decisione sul rinnovo del contratto",
       "dateSourceContractEnd": "Data di fine del contratto",
       "dateSourceWarranty": "Fine garanzia dell’asset",
+      "dateSourceLicenseExpiration": "Scadenza della licenza",
       "dateSourceMaintenanceDue": "Manutenzione dell’asset in scadenza",
+      "dateSourceCheckinDue": "Restituzione dell’asset in scadenza",
       "dateOffset": "Giorni",
       "dateDirection": "Tempistica",
       "before": "Prima",
@@ -836,7 +837,6 @@
       "statusAgeRepeatEvery": "Ripeti ogni (giorni)",
       "statusAgeNoActivity": "Solo se non c'è stata alcuna attività (commenti o modifiche da parte di persone) per quel periodo",
       "statusAgeSummary": "Viene eseguito ogni giorno alle {{time}} ({{timezone}}) per ogni ticket che è rimasto nello stato scelto per il numero di giorni impostato",
-      "saving": "Salvataggio...",
       "saveSettings": "Salva impostazioni"
     },
     "stepPanel": {
@@ -1101,6 +1101,10 @@
       "assets.set_maintenance_paused": {
         "label": "Sospendi o riprendi manutenzione",
         "description": "Sospendi o riprendi un piano di manutenzione."
+      },
+      "assets.find": {
+        "label": "Cerca asset",
+        "description": "Seleziona i dispositivi che soddisfano una condizione: patch in sospeso, patch non riuscite, stato dell'agente, ultimo collegamento non recente, tempo dall'ultimo riavvio, garanzia, utilizzo del disco o stato dell'antivirus."
       }
     },
     "validation": {
@@ -1288,6 +1292,10 @@
           "label": "Ticket",
           "description": "Azioni ticket"
         },
+        "asset": {
+          "label": "Asset",
+          "description": "Seleziona i dispositivi che soddisfano una condizione, ad esempio patch in sospeso o un ultimo collegamento non recente."
+        },
         "contact": {
           "label": "Contatto",
           "description": "Azioni contatto"
@@ -1316,6 +1324,10 @@
           "label": "CRM",
           "description": "Azioni CRM"
         },
+        "activities": {
+          "label": "Attività",
+          "description": "Risolvi i gruppi di attività degli utenti e archivia al loro interno attività come i ticket."
+        },
         "transform": {
           "label": "Trasforma",
           "description": "Azioni di trasformazione"
@@ -1331,6 +1343,10 @@
         "maintenance": {
           "label": "Manutenzione",
           "description": "Trova manutenzioni, collega ticket, completa o salta occorrenze e sospendi o riprendi piani."
+        },
+        "tags": {
+          "label": "Tag",
+          "description": "Aggiungi o rimuovi tag su ticket, clienti, contatti e altri record con tag."
         }
       },
       "noMatches": {
@@ -1580,7 +1596,6 @@
         "not_contains_ci": "non contiene senza distinzione tra maiuscole e minuscole",
         "starts_with": "inizia con",
         "ends_with": "termina con",
-        "not_contains": "non contiene",
         "not_starts_with": "non inizia con",
         "not_ends_with": "non termina con",
         "is_empty": "è vuoto",
@@ -1822,7 +1837,6 @@
   },
   "taskInbox": {
     "title": "Casella attività",
-    "backToList": "← Torna all’elenco attività",
     "tabs": {
       "pending": "In attesa",
       "claimed": "Assegnato",
@@ -1917,8 +1931,7 @@
   },
   "embeddedTaskInbox": {
     "title": "Le mie attività",
-    "viewAll": "Vedi tutto",
-    "backToTasks": "← Torna alle attività"
+    "viewAll": "Vedi tutto"
   },
   "actionButton": {
     "processing": "Elaborazione...",
@@ -2349,7 +2362,6 @@
     },
     "actions": {
       "replay": "Ripeti",
-      "cancel": "Annulla",
       "refresh": "Aggiorna"
     },
     "status": {
@@ -2520,8 +2532,7 @@
       "workflows": "Workflow",
       "runs": "Esecuzioni",
       "currentRunOf": "Esecuzione di {{workflow}}",
-      "currentRun": "Esecuzione {{id}}",
-      "backToWorkflow": "Torna al workflow"
+      "currentRun": "Esecuzione {{id}}"
     },
     "title": "Studio di esecuzione del workflow",
     "communityEdition": {
@@ -2547,8 +2558,6 @@
       "resume": "Riprendi",
       "delete": "Elimina",
       "cancel": "Annulla",
-      "saving": "Salvataggio…",
-      "saveChanges": "Salva modifiche",
       "create": "Crea pianificazione",
       "rowMenu": "Azioni di pianificazione per {{name}}"
     },

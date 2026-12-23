@@ -648,7 +648,7 @@ it.each([
   const input = await screen.findByDisplayValue('Survey task');
   expect(Boolean(screen.queryByText('Existing checklist item'))).toBe(checklistVisible);
   fireEvent.change(input, { target: { value: name } });
-  fireEvent.click(screen.getByRole('button', { name: 'Update' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
   await screen.findByText(name);
 
   expect(fixture.updateTaskWithChecklist).toHaveBeenCalledExactlyOnceWith(task.task_id, { task_name: name });
@@ -667,7 +667,7 @@ it('sends an explicit empty checklist after deleting the last visible item', asy
   fireEvent.click(await screen.findByText('Survey task'));
   await screen.findByText('Existing checklist item');
   fireEvent.mouseDown(document.getElementById('remove-checklist-check-1')!);
-  fireEvent.click(screen.getByRole('button', { name: 'Update' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
   await waitFor(() => expect(screen.queryByDisplayValue('Survey task')).not.toBeInTheDocument());
   expect(fixture.updateTaskWithChecklist).toHaveBeenCalledExactlyOnceWith(task.task_id, { checklist_items: [] });
 });
@@ -684,7 +684,7 @@ it('applies a permitted status change without sending the original order or chec
   renderBoard([fixture.status as ProjectStatus, next as ProjectStatus]);
   fireEvent.click(await screen.findByText('Survey task'));
   fireEvent.change(await screen.findByLabelText('Task status'), { target: { value: next.project_status_mapping_id } });
-  fireEvent.click(screen.getByRole('button', { name: 'Update' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
   await waitFor(() => expect(taskColumn('Survey task').getByText('Review')).toBeInTheDocument());
   expect(fixture.moveTaskToPhase).toHaveBeenCalledExactlyOnceWith(task.task_id, task.phase_id, next.project_status_mapping_id);
   expect(fixture.updateTaskWithChecklist).not.toHaveBeenCalled();

@@ -7,10 +7,6 @@
   "common": {
     "actions": {
       "view": "View",
-      "back": "Back",
-      "save": "Save Entry",
-      "saveGeneric": "Save",
-      "saving": "Saving...",
       "cancel": "Cancel",
       "reset": "Reset",
       "delete": "Delete",
@@ -154,7 +150,8 @@
       "durationSameDay": "Duration must end on the same day",
       "endSameDay": "End time must be on the same day as start time",
       "invalidTimeRange": "Enter a valid time range",
-      "billableExceedsDuration": "Billable duration cannot exceed total duration"
+      "billableExceedsDuration": "Billable duration cannot exceed total duration",
+      "servicesLoadFailed": "Services could not be loaded. Close this and try again."
     },
     "serviceSource": {
       "task": "Default from task",
@@ -473,6 +470,7 @@
     "timeEntry": {
       "notFoundRefresh": "Time entry not found. It may have been deleted. Please refresh and try again.",
       "serviceRequired": "Select a service before saving this time entry.",
+      "operationalNoBilling": "Your time is recorded without a service or billing details. Please refresh the page and try again.",
       "alreadyInvoiced": "This time entry has already been invoiced and cannot be changed.",
       "workItemTypeUnsupported": "The selected work item type is not supported for time entries.",
       "bucketUpdateFailed": "Unable to update bucket usage for this time entry. Please refresh and try again.",

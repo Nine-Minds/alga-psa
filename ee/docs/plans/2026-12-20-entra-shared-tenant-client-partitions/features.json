@@ -1,0 +1,370 @@
+[
+  {
+    "id": "F001",
+    "description": "Migrate active mappings to Citus-safe uniqueness per tenant, managed directory and client while retaining one unassigned suggestion.",
+    "prdRefs": [
+      "4. Mapping model and configuration"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F002",
+    "description": "Preserve existing single-client mappings, filters, portal settings, links and pending records during upgrade.",
+    "prdRefs": [
+      "4. Mapping model and configuration"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F003",
+    "description": "Reject a downgrade that would discard or merge active sibling mappings.",
+    "prdRefs": [
+      "4. Mapping model and configuration"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F004",
+    "description": "Store versioned per-mapping selectors and distinguish inherited exclusion settings from explicit false.",
+    "prdRefs": [
+      "4. Mapping model and configuration"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F005",
+    "description": "Require a positive selector on every shared row and validate directory groups and client ownership.",
+    "prdRefs": [
+      "4. Mapping model and configuration"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F006",
+    "description": "Confirm a complete sibling set atomically, rejecting duplicates and stale revisions.",
+    "prdRefs": [
+      "4. Mapping model and configuration"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F007",
+    "description": "List all mapped clients and their own settings without collapsing siblings by directory.",
+    "prdRefs": [
+      "4. Mapping model and configuration"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F008",
+    "description": "Remap or unmap only the selected row with explicit treatment of orphaned links and no widening of remaining rules.",
+    "prdRefs": [
+      "4. Mapping model and configuration"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F009",
+    "description": "Collect coherent user, membership, attribute and license facts across pages for all affected sibling rules.",
+    "prdRefs": [
+      "5. Resolver and downstream contract"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F010",
+    "description": "Apply inherited eligibility and exclusions before client partitioning, retaining existing mailbox protection.",
+    "prdRefs": [
+      "5. Resolver and downstream contract"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F011",
+    "description": "Match security and Microsoft 365 groups by stable ID.",
+    "prdRefs": [
+      "5. Resolver and downstream contract"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F012",
+    "description": "Match normalized exact mail domains and UPN suffixes independently.",
+    "prdRefs": [
+      "5. Resolver and downstream contract"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F013",
+    "description": "Combine alternatives within fields and require all configured fields including optional company and department.",
+    "prdRefs": [
+      "5. Resolver and downstream contract"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F014",
+    "description": "Return one owner and matching evidence or an explicit unassigned outcome independent of rule order.",
+    "prdRefs": [
+      "5. Resolver and downstream contract"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F015",
+    "description": "Return all competing owners on overlap without picking a winner.",
+    "prdRefs": [
+      "5. Resolver and downstream contract"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F016",
+    "description": "Defer decisions from incomplete directory reads and distinguish missing evidence from a confirmed negative.",
+    "prdRefs": [
+      "5. Resolver and downstream contract"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F017",
+    "description": "Recognize a confirmed disabled or deleted identity independently of current group matches.",
+    "prdRefs": [
+      "5. Resolver and downstream contract"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F018",
+    "description": "Expose a read-only per-client projection of unique resolved holders and assigned license SKUs with snapshot identity.",
+    "prdRefs": [
+      "5. Resolver and downstream contract"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F019",
+    "description": "Report unresolved and incomplete license results without silently counting a conflict or publishing a false zero.",
+    "prdRefs": [
+      "5. Resolver and downstream contract"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F020",
+    "description": "Expose owner and facts for later client-local billing refinement without carrying a stale profile or writing charges.",
+    "prdRefs": [
+      "5. Resolver and downstream contract"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F021",
+    "description": "Plan transitions consistently across preview, initial, scheduled, manual and client-targeted sync.",
+    "prdRefs": [
+      "6. Lifecycle and isolated mutations"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F022",
+    "description": "Scope matching and creation to the destination and queue ambiguous local matches.",
+    "prdRefs": [
+      "6. Lifecycle and isolated mutations"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F023",
+    "description": "Update the current contact by stable identity through an email change and preserve unrelated data.",
+    "prdRefs": [
+      "6. Lifecycle and isolated mutations"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F024",
+    "description": "Guard link writes by prior owner and mapping revision and preserve at most one current owner under concurrency.",
+    "prdRefs": [
+      "6. Lifecycle and isolated mutations"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F025",
+    "description": "Transfer a verified identity from A to B while preserving source history and respecting source deactivation policy.",
+    "prdRefs": [
+      "6. Lifecycle and isolated mutations"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F026",
+    "description": "Reconcile confirmed exclusions using only the prior mapping policy.",
+    "prdRefs": [
+      "6. Lifecycle and isolated mutations"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F027",
+    "description": "Disable only the prior owner's contact and link for a verified departure.",
+    "prdRefs": [
+      "6. Lifecycle and isolated mutations"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F028",
+    "description": "Reconcile returns using the verified local contact without restoring revoked privileges.",
+    "prdRefs": [
+      "6. Lifecycle and isolated mutations"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F029",
+    "description": "Hold conflicting ownership without modifying links and deduplicate cases until corrected on re-evaluation.",
+    "prdRefs": [
+      "6. Lifecycle and isolated mutations"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F030",
+    "description": "Restrict manual queue resolution to the validated mapping and recheck current ownership.",
+    "prdRefs": [
+      "6. Lifecycle and isolated mutations"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F031",
+    "description": "Recover failed lifecycle transitions idempotently without simultaneous access on both sides.",
+    "prdRefs": [
+      "6. Lifecycle and isolated mutations"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F032",
+    "description": "Apply each mapping's portal mode, entitlement group, membership mode, role and workflow configuration.",
+    "prdRefs": [
+      "7. Portal and co-managed authority"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F033",
+    "description": "Sign in eligible Microsoft users to their own client and contact context within the correct PSA tenant.",
+    "prdRefs": [
+      "7. Portal and co-managed authority"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F034",
+    "description": "End stale portal access and re-evaluate destination entitlements and profile restrictions on transfer or exit.",
+    "prdRefs": [
+      "7. Portal and co-managed authority"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F035",
+    "description": "Defer conflicting email or account links without merging portal and internal identities.",
+    "prdRefs": [
+      "7. Portal and co-managed authority"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F036",
+    "description": "Withdraw pending invitations tied to the affected contact and source arrangement when authority ends.",
+    "prdRefs": [
+      "7. Portal and co-managed authority"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F037",
+    "description": "Revoke invalid active seats through the owning service and enforce denial on the next request.",
+    "prdRefs": [
+      "7. Portal and co-managed authority"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F038",
+    "description": "Surface unresolved legacy seat associations and preserve unrelated seats, MSP users and workspaces.",
+    "prdRefs": [
+      "7. Portal and co-managed authority"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F039",
+    "description": "Keep technician authorization independent of directory ownership and prevent automatic assignment or restoration.",
+    "prdRefs": [
+      "7. Portal and co-managed authority"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F040",
+    "description": "Edit multiple client rows and their selectors and portal settings in the existing Entra settings flow.",
+    "prdRefs": [
+      "3. Administrator and end-user journeys"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F041",
+    "description": "Preview counts and per-person reasons including both sides of a transfer and access effects without writes.",
+    "prdRefs": [
+      "3. Administrator and end-user journeys"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F042",
+    "description": "Show competing clients and actionable corrections in the reconciliation queue.",
+    "prdRefs": [
+      "3. Administrator and end-user journeys"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F043",
+    "description": "Use standard controls and readable client, group and domain labels in place of raw identifiers.",
+    "prdRefs": [
+      "3. Administrator and end-user journeys"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F044",
+    "description": "Enforce existing integration permissions and tenant boundaries for previews, reads and mutations.",
+    "prdRefs": [
+      "8. Delivery order, risks and rollout"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F045",
+    "description": "Retain EE-only Entra implementation and inert CE behavior across any shared interfaces.",
+    "prdRefs": [
+      "8. Delivery order, risks and rollout"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F046",
+    "description": "Enable shared writes only after sibling-aware readers, workers and lifecycle handling are in place.",
+    "prdRefs": [
+      "8. Delivery order, risks and rollout"
+    ],
+    "implemented": false
+  }
+]

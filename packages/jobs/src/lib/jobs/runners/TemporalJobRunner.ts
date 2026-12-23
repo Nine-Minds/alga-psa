@@ -19,6 +19,26 @@ function tenantScopedTable(conn: Knex | Knex.Transaction, table: string, tenant:
 }
 
 /**
+ * How long a job's workflow may run before Temporal terminates it.
+ *
+ * An hour fits every job that was here when this runner was written, but not
+ * `migration_prepare`: converting the largest source the storage upload limit
+ * allows takes longer than that on a worker pod, and a workflow terminated
+ * mid-activity leaves the activity running and its `jobs` row stuck in
+ * `processing` with no reconciler. A handler that declares a longer
+ * `timeoutMs` gets it; a separate `workflowExecutionTimeoutMs` can cover
+ * activity retries without extending CE expiry. Nothing gets less than an hour.
+ */
+const DEFAULT_WORKFLOW_EXECUTION_TIMEOUT_MS = 60 * 60 * 1000;
+
+function workflowExecutionTimeout(handler: JobHandlerConfig<any> | undefined): Duration {
+  const declared = Math.max(handler?.timeoutMs ?? 0, handler?.workflowExecutionTimeoutMs ?? 0);
+  return declared > DEFAULT_WORKFLOW_EXECUTION_TIMEOUT_MS
+    ? `${declared}ms`
+    : `${DEFAULT_WORKFLOW_EXECUTION_TIMEOUT_MS}ms`;
+}
+
+/**
  * Temporal implementation of the IJobRunner interface
  *
  * This class provides the Enterprise Edition job runner that uses
@@ -171,7 +191,7 @@ export class TemporalJobRunner implements IJobRunner {
         ],
         taskQueue: this.config.taskQueue,
         workflowId,
-        workflowExecutionTimeout: '1h',
+        workflowExecutionTimeout: workflowExecutionTimeout(this.handlers.get(jobName)),
       });
 
       // Update job record with external IDs
@@ -240,7 +260,7 @@ export class TemporalJobRunner implements IJobRunner {
         ],
         taskQueue: this.config.taskQueue,
         workflowId,
-        workflowExecutionTimeout: '1h',
+        workflowExecutionTimeout: workflowExecutionTimeout(this.handlers.get(jobName)),
         startDelay: `${delayMs}ms`,
       });
 
@@ -415,7 +435,7 @@ export class TemporalJobRunner implements IJobRunner {
             },
           ],
           taskQueue: this.config.taskQueue,
-          workflowExecutionTimeout: '1h',
+          workflowExecutionTimeout: workflowExecutionTimeout(this.handlers.get(jobName)),
         },
       });
 

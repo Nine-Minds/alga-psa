@@ -1,13 +1,11 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { signOut } from 'next-auth/react';
-import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   Activity,
   BookOpen,
-  ChevronRight,
   ExternalLink,
   HelpCircle,
   Home,
@@ -25,14 +23,16 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@alga-psa/ui/components/DropdownMenu';
+import { Breadcrumbs, type BreadcrumbItem } from '@alga-psa/ui/components/Breadcrumbs';
+import { usePageCrumb, type PageCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { Button } from '@alga-psa/ui/components/Button';
 import UserAvatar from '@alga-psa/ui/components/UserAvatar';
 import ContactAvatar from '@alga-psa/ui/components/ContactAvatar';
 import { NotificationBell } from '@alga-psa/notifications/components/NotificationBell';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { isLicensedUserType, type IUserWithRoles } from '@alga-psa/types';
+import { isLicensedUserType } from '@alga-psa/types';
 import { menuItems, bottomMenuItems, settingsNavigationSections, MenuItem } from '@/config/menuConfig';
-import { usePageBreadcrumbLeaf } from './pageBreadcrumbLeaf';
+import { filterMenuItemsByEdition } from './SidebarWithFeatureFlags';
 import { CO_MANAGED_BREADCRUMB_ONLY_ITEMS, CO_MANAGED_MENU_GROUP } from '@/config/coManagedMenu';
 import { getCurrentUser } from '@alga-psa/user-composition/actions/userQueryActions';
 import { useUserAvatar, useContactAvatar } from '@alga-psa/user-composition/hooks';
@@ -45,8 +45,8 @@ import type { JobMetrics } from '@alga-psa/jobs/actions/job-actions';
 import { getQueueMetricsAction } from '@alga-psa/jobs/actions/job-actions';
 import { analytics } from '@alga-psa/analytics/client';
 import { QuickCreateDialog, QuickCreateType } from './QuickCreateDialog';
-import { VendorSupportDialog } from './VendorSupportDialog';
 import { useProduct } from '@/context/ProductContext';
+import { filterMenuSectionsByProduct } from '@/lib/productSurfaceRegistry';
 import { CO_MANAGED_SEAT_SURFACE } from '@shared/services/productSurfaceKinds';
 import { ThemeToggle } from '@alga-psa/ui/components/ThemeToggle';
 import { TrialBanner } from './TrialBanner';
@@ -56,9 +56,20 @@ import { useCatalogShortcut, useShortcutScope } from '@alga-psa/ui/keyboard-shor
 import { useActionPolling } from '@alga-psa/ui/hooks';
 import StopwatchHeaderIndicator from './StopwatchHeaderIndicator';
 
+import type { DirectoryShellSeed } from '@/lib/loadDirectoryShell';
+import type { PublicUser } from '@alga-psa/types';
+
+type HeaderIdentity = Pick<PublicUser, 'user_id' | 'user_type' | 'tenant' | 'contact_id' | 'email' | 'first_name' | 'last_name'>;
+
+// The support form loads the first time someone opens it, not with every page; it stays mounted afterwards.
+const VendorSupportDialog = lazy(() =>
+  import('./VendorSupportDialog').then((module) => ({ default: module.VendorSupportDialog })));
+
 export const QUICK_CREATE_OPEN_EVENT = 'alga:quick-create:open';
 
 interface HeaderProps {
+  directoryShell?: DirectoryShellSeed;
+  selfHostLicensing?: boolean;
   sidebarOpen: boolean;
   setSidebarOpen: React.Dispatch<React.SetStateAction<boolean>>;
   rightSidebarOpen: boolean;
@@ -178,22 +189,31 @@ type HeaderTranslator = (key: string, options?: Record<string, unknown>) => stri
 
 export interface BreadcrumbTrailItem {
   name: string;
-  /** Absent for section rows that are nav groups rather than pages. */
+  /**
+   * Absent on the current page, on a page the user's product does not include, and on a crumb whose
+   * page a later crumb names too.
+   */
   href?: string;
 }
 
 /**
  * Walks the menu tree for `path` and returns the deepest match preceded by its
  * parent sections, so a collapsed-nav user still reads where they are
- * ("Assets > Equipment in custody" rather than a bare leaf label).
+ * ("Assets > Equipment in custody" rather than a bare leaf label). The record or
+ * page title the open page published (`page`) follows as the current page.
+ *
+ * `isReachable` says whether the user's product, edition and install include a page,
+ * so no crumb links to one they do not have. The open page itself always counts.
  */
 export const getBreadcrumbTrailByPath = (
   path: string | null | undefined,
   t: HeaderTranslator,
+  isReachable: (item: MenuItem) => boolean = () => true,
+  page: PageCrumb = {},
 ): BreadcrumbTrailItem[] => {
   const label = (item: MenuItem): string =>
     item.translationKey ? t(item.translationKey, { defaultValue: item.name }) : item.name;
-  const fallback = [{ name: t('header.breadcrumb.dashboard', { defaultValue: 'Dashboard' }) }];
+  const fallback = [{ name: page.record || t('header.breadcrumb.dashboard', { defaultValue: 'Dashboard' }) }];
 
   if (!path) {
     return fallback;
@@ -230,10 +250,21 @@ export const getBreadcrumbTrailByPath = (
     return fallback;
   }
 
-  return [
-    ...match.parents.map((parent) => ({ name: label(parent), href: parent.href })),
-    { name: label(match.item), href: match.item.href },
-  ];
+  // A nav group has no page of its own, so it leads to the first of its pages the user has.
+  const targetOf = (item: MenuItem): string | undefined =>
+    [item, ...(item.subItems ?? [])].find((entry) => entry.href && (entry.href === path || isReachable(entry)))?.href;
+  const crumbs = [...match.parents, match.item].map((item) => ({ name: label(item), target: targetOf(item) }));
+
+  // A page with its own menu entry is named already, so only a page below one adds its title.
+  const titleAddsName = match.item.href !== path && page.title !== label(match.item);
+  const pageName = page.record || (titleAddsName ? page.title : null);
+
+  const trail = crumbs.map(({ name, target }, index): BreadcrumbTrailItem => {
+    const isOpenPage = !pageName && target === path;
+    const isNamedAgain = crumbs.slice(index + 1).some((later) => later.target === target);
+    return { name, href: isOpenPage || isNamedAgain ? undefined : target };
+  });
+  return pageName ? [...trail, { name: pageName }] : trail;
 };
 
 export const getMenuItemNameByPath = (
@@ -284,20 +315,28 @@ const CO_MANAGED_QUICK_CREATE_TYPES: ReadonlySet<QuickCreateType> = new Set([
   'asset',
 ]);
 
-const QuickCreateMenu: React.FC<{ t: HeaderTranslator }> = ({ t }) => {
+const QuickCreateMenu: React.FC<{
+  t: HeaderTranslator;
+  initialPermissions?: DirectoryShellSeed['permissions'];
+}> = ({ t, initialPermissions }) => {
   const [activeQuickCreate, setActiveQuickCreate] = useState<QuickCreateType>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const { isAlgaDesk, productCode, surfaceKind } = useProduct();
   const [permissions, setPermissions] = useState<readonly string[]>([]);
   useEffect(() => {
     let mounted = true;
-    resolveCurrentUserGrants(Object.values(QUICK_CREATE_REQUIRED_PERMISSIONS).flat())
+    const requiredKeys = Object.values(QUICK_CREATE_REQUIRED_PERMISSIONS).flat();
+    const seedCoversKeys = initialPermissions && requiredKeys.every((key) => initialPermissions.keys.includes(key));
+    const request = seedCoversKeys
+      ? Promise.resolve(initialPermissions.granted)
+      : resolveCurrentUserGrants(requiredKeys);
+    request
       .then((granted) => mounted && setPermissions(granted))
       .catch(() => mounted && setPermissions([]));
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [initialPermissions]);
   const allowedTypes = surfaceKind === CO_MANAGED_SEAT_SURFACE
     ? CO_MANAGED_SEAT_QUICK_CREATE_TYPES
     : productCode === 'co_managed'
@@ -401,6 +440,8 @@ const RESOURCE_LINKS = [
 
 const ResourcesMenu: React.FC<{ t: HeaderTranslator; userEmail?: string }> = ({ t, userEmail }) => {
   const [supportDialogOpen, setSupportDialogOpen] = useState<boolean>(false);
+  const hasOpenedSupportDialog = useRef(false);
+  if (supportDialogOpen) hasOpenedSupportDialog.current = true;
 
   return (
     <>
@@ -451,27 +492,37 @@ const ResourcesMenu: React.FC<{ t: HeaderTranslator; userEmail?: string }> = ({ 
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <VendorSupportDialog
-        isOpen={supportDialogOpen}
-        onClose={() => setSupportDialogOpen(false)}
-        userEmail={userEmail}
-        t={t}
-      />
+      {hasOpenedSupportDialog.current && (
+        <Suspense fallback={null}>
+          <VendorSupportDialog
+            isOpen={supportDialogOpen}
+            onClose={() => setSupportDialogOpen(false)}
+            userEmail={userEmail}
+            t={t}
+          />
+        </Suspense>
+      )}
     </>
   );
 };
 
 // NotificationMenu component removed - replaced with NotificationBell
 
-const JobActivityIndicator: React.FC<{ t: HeaderTranslator }> = ({ t }) => {
+const JobActivityIndicator: React.FC<{
+  t: HeaderTranslator;
+  initialMetrics?: PromiseLike<JobMetrics | null>;
+}> = ({ t, initialMetrics }) => {
   const router = useRouter();
+  const pendingInitialMetrics = useRef(initialMetrics);
   const [metrics, setMetrics] = useState<JobMetrics | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
 
   const fetchMetrics = useCallback(async () => {
     setLoading(true);
     try {
-      const data = await getQueueMetricsAction();
+      const initial = pendingInitialMetrics.current;
+      pendingInitialMetrics.current = undefined;
+      const data = await (initial ?? getQueueMetricsAction());
       setMetrics(data);
     } finally {
       setLoading(false);
@@ -552,22 +603,26 @@ const JobActivityIndicator: React.FC<{ t: HeaderTranslator }> = ({ t }) => {
 export default function Header({
   sidebarOpen,
   setSidebarOpen,
+  directoryShell,
+  selfHostLicensing,
   rightSidebarOpen: _rightSidebarOpen,
   setRightSidebarOpen: _setRightSidebarOpen,
 }: HeaderProps) {
   const { t } = useTranslation('msp/core');
-  const [userData, setUserData] = useState<IUserWithRoles | null>(null);
+  // The shell seed carries only these fields; the getCurrentUser() fallback returns the full public user.
+  const [userData, setUserData] = useState<HeaderIdentity | null>(null);
   const [canManageAccount, setCanManageAccount] = useState<boolean>(false);
   // Self-host/on-prem installs manage billing via the Nine Minds client portal,
   // not the in-app Stripe account page.
-  const [isOnPrem, setIsOnPrem] = useState<boolean>(false);
+  const [isOnPrem, setIsOnPrem] = useState<boolean>(selfHostLicensing ?? false);
   const router = useRouter();
   const { aiAssistantAvailable, openQuickAsk } = useQuickAsk();
 
   // Use SWR hooks for avatar - only one will be active based on user type
   const { avatarUrl: userAvatarUrl } = useUserAvatar(
     isLicensedUserType(userData?.user_type) ? userData?.user_id : undefined,
-    isLicensedUserType(userData?.user_type) ? userData?.tenant : undefined
+    isLicensedUserType(userData?.user_type) ? userData?.tenant : undefined,
+    directoryShell?.userAvatar,
   );
   const { avatarUrl: contactAvatarUrl } = useContactAvatar(
     userData?.user_type === 'client' ? userData?.contact_id ?? undefined : undefined,
@@ -578,48 +633,31 @@ export default function Header({
   const avatarUrl = userData?.user_type === 'client' ? contactAvatarUrl : userAvatarUrl;
 
   useEffect(() => {
-    const fetchUserData = async () => {
-      const user = await getCurrentUser();
-      if (user) {
+    let active = true;
+    async function fetchUserData() {
+      try {
+        const user = await (directoryShell?.identity ?? getCurrentUser());
+        if (!active || !user) return;
         setUserData(user);
-
         const [hasAccountPermission, onPrem] = await Promise.all([
-          checkAccountManagementPermission(),
-          isSelfHostLicensingAction(),
+          directoryShell?.canManageAccount ?? checkAccountManagementPermission(),
+          selfHostLicensing ?? isSelfHostLicensingAction(),
         ]);
-        setCanManageAccount(hasAccountPermission);
-        setIsOnPrem(onPrem);
-      }
-    };
-
-    fetchUserData();
-  }, []);
-
-  const handleSignOut = () => {
-    signOut({ callbackUrl: '/auth/signin', redirect: true });
-  };
-
-  const getBreadcrumbItems = (path: string | null | undefined): { name: string; href: string }[] => {
-    const homeLabel = t('header.breadcrumb.home', { defaultValue: 'Home' });
-    const breadcrumbs = [
-      {
-        name: homeLabel,
-        href: '/'
-      }
-    ];
-
-    if (path && path !== '/') {
-      // Parent sections first, then the page itself; a group with no page of its
-      // own becomes plain text ('#').
-      for (const crumb of getBreadcrumbTrailByPath(path, t)) {
-        breadcrumbs.push({
-          name: crumb.name,
-          href: crumb.href ?? '#'
-        });
+        if (active) {
+          setCanManageAccount(hasAccountPermission);
+          setIsOnPrem(onPrem);
+        }
+      } catch (error) {
+        if (active) console.error('Failed to load header user data:', error);
       }
     }
 
-    return breadcrumbs;
+    void fetchUserData();
+    return () => { active = false; };
+  }, [directoryShell, selfHostLicensing]);
+
+  const handleSignOut = () => {
+    signOut({ callbackUrl: '/auth/signin', redirect: true });
   };
 
   const pathname = usePathname();
@@ -628,18 +666,24 @@ export default function Header({
     analytics.capture('ui.workflow_designer.quick_ask.opened', { source: 'header' });
     openQuickAsk();
   };
-  const pageLeaf = usePageBreadcrumbLeaf(pathname);
+  const { record, title } = usePageCrumb();
+  const { productCode, surfaceKind, edition } = useProduct();
   const breadcrumbItems = useMemo(() => {
-    const items = getBreadcrumbItems(pathname);
-    // A page-supplied leaf (e.g. the open record) follows the route's own trail, which becomes a link.
-    if (pageLeaf && pathname) {
-      const last = items[items.length - 1];
-      if (last && last.href === '#') items[items.length - 1] = { ...last, href: pathname };
-      items.push({ name: pageLeaf, href: '#leaf' });
-    }
-    return items;
-  }, [pathname, t, pageLeaf]);
-  const homeLabel = t('header.breadcrumb.home', { defaultValue: 'Home' });
+    const items: BreadcrumbItem[] = [{
+      label: t('header.breadcrumb.home', { defaultValue: 'Home' }),
+      href: '/',
+      icon: <Home className="h-5 w-5" />,
+      iconOnly: true,
+    }];
+    if (!pathname || pathname === '/') return items;
+
+    const isReachable = (item: MenuItem) => (!item.requiresSelfHost || isOnPrem) && filterMenuSectionsByProduct(
+      { productCode, surfaceKind },
+      [{ items: filterMenuItemsByEdition([item], edition) }],
+    ).length > 0;
+    const trail = getBreadcrumbTrailByPath(pathname, t, isReachable, { record, title });
+    return [...items, ...trail.map(({ name, href }) => ({ label: name, href }))];
+  }, [pathname, t, record, title, productCode, surfaceKind, edition, isOnPrem]);
   const tenantBadgeAriaLabel = userData?.tenant
     ? t('header.tenantBadge.ariaLabel', {
         defaultValue: 'Active tenant {{tenant}}',
@@ -648,49 +692,13 @@ export default function Header({
     : '';
 
   return (
-    <header className="flex items-center justify-between border-b border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-4 py-3 shadow-sm">
-      <div className="flex min-w-0 items-center gap-3">
-        <nav aria-label={t('header.breadcrumb.label', { defaultValue: 'Breadcrumb' })} className="min-w-0">
-          <ol className="flex min-w-0 items-center space-x-2">
-            {breadcrumbItems.map((item, index) => (
-              <li key={`${item.href}-${index}`}
-                className={`flex items-center whitespace-nowrap ${index === breadcrumbItems.length - 1 ? 'min-w-0' : 'shrink-0'}`}>
-                {index > 0 && (
-                  <ChevronRight className="w-4 h-4 mx-2 text-[rgb(var(--color-text-400))]" />
-                )}
-                {index === 0 ? (
-                  <Link
-                    prefetch={false}
-                    href={item.href}
-                    className="text-gray-500 hover:text-main-800 text-md transition-colors cursor-pointer"
-                    aria-label={homeLabel}
-                  >
-                    <Home className="w-5 h-5" />
-                    <span className="sr-only">{homeLabel}</span>
-                  </Link>
-                ) : index === breadcrumbItems.length - 1 ? (
-                  <span className="truncate text-xl font-semibold text-main-800" title={item.name}>
-                    {item.name}
-                  </span>
-                ) : item.href === '#' ? (
-                  // A nav group with no page of its own: context, not a link.
-                  <span className="text-md text-gray-500">{item.name}</span>
-                ) : (
-                  <Link
-                    prefetch={false}
-                    href={item.href}
-                    className="text-md text-gray-500 hover:text-main-800 transition-colors cursor-pointer"
-                  >
-                    {item.name}
-                  </Link>
-                )}
-              </li>
-            ))}
-          </ol>
-        </nav>
+    <header className="flex flex-wrap items-center justify-between gap-y-2 border-b border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-4 py-3 shadow-sm md:flex-nowrap">
+      {/* The trail fits the width it is given, so the row and not the trail's text sets that width. */}
+      <div className="min-w-0 basis-full md:grow md:basis-80">
+        <Breadcrumbs items={breadcrumbItems} />
       </div>
 
-      <div className="flex items-center gap-3">
+      <div className="flex max-w-full flex-wrap items-center gap-2 md:flex-nowrap md:gap-3">
         <PaymentFailedBanner />
         <TrialBanner />
         <TenantBadge tenant={userData?.tenant} ariaLabel={tenantBadgeAriaLabel} />
@@ -707,9 +715,10 @@ export default function Header({
             <span className="hidden lg:inline">{t('header.quickAsk.title', { defaultValue: 'Ask AI' })}</span>
           </button>
         ) : null}
-        <QuickCreateMenu t={t} />
+        <QuickCreateMenu t={t} initialPermissions={directoryShell?.permissions} />
         <ResourcesMenu t={t} userEmail={userData?.email} />
         <ThemeToggle
+          initialPreference={directoryShell?.themePreference}
           labels={{
             ariaLabel: t('header.themeToggle.ariaLabel', { defaultValue: 'Theme toggle' }),
             light: t('header.themeToggle.light', { defaultValue: 'Light' }),
@@ -719,8 +728,8 @@ export default function Header({
           }}
         />
         <StopwatchHeaderIndicator />
-        <NotificationBell />
-        <JobActivityIndicator t={t} />
+        <NotificationBell initialInbox={directoryShell?.inbox} />
+        <JobActivityIndicator t={t} initialMetrics={directoryShell?.jobMetrics} />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button

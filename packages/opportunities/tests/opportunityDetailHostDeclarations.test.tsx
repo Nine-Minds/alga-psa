@@ -17,7 +17,7 @@ const actions = vi.hoisted(() => ({
 const router = vi.hoisted(() => ({ refresh: vi.fn(), push: vi.fn() }));
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 
-vi.mock('next/navigation', () => ({ useRouter: () => router }));
+vi.mock('next/navigation', () => ({ useRouter: () => router, useSearchParams: () => new URLSearchParams() }));
 vi.mock('react-hot-toast', () => ({ toast }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({
@@ -97,7 +97,7 @@ describe('OpportunityDetailHost declarations', () => {
     expect(screen.getByLabelText('Note')).toHaveValue('Verbal yes');
     await waitFor(() => expect(actions.listCitableSourcesForOpportunity).toHaveBeenCalled());
     fireEvent.change(screen.getByLabelText('Note'), { target: { value: 'Verbal yes, confirmed in writing' } });
-    fireEvent.click(screen.getByText('Save'));
+    fireEvent.click(screen.getByText('common:actions.saveChanges'));
 
     await waitFor(() => expect(actions.amendOpportunityDeclaration).toHaveBeenCalledWith('opp-1', 'verbal', {
       note: 'Verbal yes, confirmed in writing',
@@ -128,7 +128,7 @@ describe('OpportunityDetailHost declarations', () => {
     actions.amendOpportunityDeclaration.mockRejectedValueOnce(new Error('That source is not attached to this opportunity'));
     render(<OpportunityDetailHost detail={detail} />);
     fireEvent.click(screen.getByText('edit'));
-    fireEvent.click(screen.getByText('Save'));
+    fireEvent.click(screen.getByText('common:actions.saveChanges'));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('That source is not attached to this opportunity'));
     expect(screen.getByRole('dialog', { name: 'Evidence for Verbal' })).toBeInTheDocument();
   });

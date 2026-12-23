@@ -2,13 +2,21 @@
 
 import React from 'react';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import toast from 'react-hot-toast';
 import { getErrorMessage, handleError, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { DEFAULT_PAYMENT_TERMS, isPaymentTerms, type PaymentTerms } from '@alga-psa/shared/billingClients/paymentPreferences';
-import { updateDefaultBillingSettings } from '../../../actions/billingSettingsActions';
+import { DEFAULT_PAYMENT_TERMS } from '@alga-psa/shared/billingClients/paymentPreferences';
+import { builtInTerms } from '@alga-psa/shared/billingClients/paymentTermRules';
+import { PaymentTermEditor } from './PaymentTermEditor';
+import { LegacyPaymentTermsMapper } from './LegacyPaymentTermsMapper';
+import {
+  getBillingPaymentTerms,
+  getUnrecognizedPaymentTerms,
+  updateDefaultBillingSettings,
+} from '../../../actions/billingSettingsActions';
 import { paymentTermsOptions } from '@alga-psa/shared/billingClients/paymentPreferenceOptions';
+import type { UnrecognizedPaymentTermSummary } from '@alga-psa/shared/billingClients/tenantPaymentTerms';
 import { useDefaultBillingSettings } from './DefaultBillingSettingsProvider';
 
 /**
@@ -24,7 +32,9 @@ const DefaultPaymentTermsSettings = (): React.JSX.Element => {
   const { t: tBilling } = useTranslation('features/billing');
   // One read for the whole General tab; on its own, this card still loads for itself.
   const { load: loadBillingSettings, applySaved } = useDefaultBillingSettings();
-  const [terms, setTerms] = React.useState<PaymentTerms>(DEFAULT_PAYMENT_TERMS);
+  const [terms, setTerms] = React.useState<string>(DEFAULT_PAYMENT_TERMS);
+  const [catalog, setCatalog] = React.useState(builtInTerms);
+  const [unrecognized, setUnrecognized] = React.useState<UnrecognizedPaymentTermSummary[]>([]);
   const [loadError, setLoadError] = React.useState(false);
 
   React.useEffect(() => {
@@ -32,14 +42,25 @@ const DefaultPaymentTermsSettings = (): React.JSX.Element => {
     let cancelled = false;
     const loadSettings = async () => {
       try {
-        const settings = await loadBillingSettings();
+        const [settings, options, legacy] = await Promise.all([
+          loadBillingSettings(),
+          getBillingPaymentTerms(),
+          getUnrecognizedPaymentTerms(),
+        ]);
         if (cancelled) return;
         if (isActionPermissionError(settings) || isActionMessageError(settings)) {
           handleError(new Error(getErrorMessage(settings)), t('general.paymentTerms.errors.load', { defaultValue: 'Failed to load settings' }));
           setLoadError(true);
           return;
         }
+        if (!Array.isArray(options)) throw new Error(getErrorMessage(options));
+        setCatalog(options);
         setTerms(settings.defaultPaymentTerms ?? DEFAULT_PAYMENT_TERMS);
+        if (Array.isArray(legacy)) {
+          setUnrecognized(legacy);
+        } else if (legacy && (isActionPermissionError(legacy) || isActionMessageError(legacy))) {
+          handleError(new Error(getErrorMessage(legacy)), t('general.paymentTerms.errors.load', { defaultValue: 'Failed to load settings' }));
+        }
       } catch (error) {
         if (cancelled) return;
         setLoadError(true);
@@ -57,7 +78,7 @@ const DefaultPaymentTermsSettings = (): React.JSX.Element => {
 
   const save = async () => {
     try {
-      const result = await updateDefaultBillingSettings({ defaultPaymentTerms: terms });
+      const result = await updateDefaultBillingSettings({ defaultPaymentTerms: terms || null });
       if (isActionPermissionError(result) || isActionMessageError(result)) {
         handleError(new Error(getErrorMessage(result)), t('general.paymentTerms.errors.save', { defaultValue: 'Failed to save settings' }));
         return;
@@ -67,7 +88,7 @@ const DefaultPaymentTermsSettings = (): React.JSX.Element => {
         return;
       }
       if (result.success) {
-        applySaved({ defaultPaymentTerms: terms });
+        applySaved({ defaultPaymentTerms: terms || null });
         toast.success(t('general.paymentTerms.toast.updated', { defaultValue: 'Default payment terms have been updated.' }));
       }
     } catch (error) {
@@ -81,11 +102,9 @@ const DefaultPaymentTermsSettings = (): React.JSX.Element => {
         id="default-payment-terms-select"
         data-automation-id="default-payment-terms-select"
         label={t('general.paymentTerms.fields.terms.label', { defaultValue: 'Payment terms' })}
-        options={paymentTermsOptions(tBilling)}
+        options={[...paymentTermsOptions(tBilling, catalog, terms), { value: '', label: tBilling('namedTerms.system') }]}
         value={terms}
-        onValueChange={(value) => {
-          if (isPaymentTerms(value)) setTerms(value);
-        }}
+        onValueChange={setTerms}
         disabled={loadError}
       />
       <p className="text-sm text-muted-foreground">
@@ -93,9 +112,22 @@ const DefaultPaymentTermsSettings = (): React.JSX.Element => {
           defaultValue: 'Applies to new invoices only. Existing invoices and clients that already have their own terms keep them.',
         })}
       </p>
-      <Button id="save-default-payment-terms" data-automation-id="save-default-payment-terms" onClick={save} disabled={loadError}>
-        {t('general.paymentTerms.actions.save', { defaultValue: 'Save' })}
-      </Button>
+      <FormActions
+        id="default-payment-terms"
+        saveId="save-default-payment-terms"
+        mode="edit"
+        saveDisabled={loadError}
+        onSave={save}
+        className="justify-start"
+      />
+      {!loadError && <PaymentTermEditor catalog={catalog} onChange={setCatalog} />}
+      {!loadError && (
+        <LegacyPaymentTermsMapper
+          catalog={catalog}
+          unrecognized={unrecognized}
+          onChange={setUnrecognized}
+        />
+      )}
     </div>
   );
 };

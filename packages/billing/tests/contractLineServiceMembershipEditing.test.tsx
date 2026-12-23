@@ -135,10 +135,6 @@ vi.mock('@alga-psa/core', async (importOriginal) => ({
   getCurrencySymbol: () => '$',
 }));
 
-vi.mock('@radix-ui/themes', () => ({
-  Card: ({ children }: { children: React.ReactNode }) => <section>{children}</section>,
-  Box: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-}));
 
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
   Dialog: ({
@@ -364,7 +360,7 @@ describe('contract line service membership editing', () => {
     // The handler also refuses a programmatic change while the cycle is unknown.
     fireEvent.change(cadence, { target: { value: cadenceOwner === 'client' ? 'contract' : 'client' } });
     fireEvent.change(invoiceText, { target: { value: 'Updated invoice text' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common:actions.save' }));
     await waitFor(() => expect(actionMocks.saveContractLineEdit).toHaveBeenCalled());
     expect(actionMocks.saveContractLineEdit.mock.calls[0][1].line).toMatchObject({
       cadence_owner: cadenceOwner, invoice_line_description: 'Updated invoice text',
@@ -404,7 +400,7 @@ describe('contract line service membership editing', () => {
     const target = cadenceOwner === 'client' ? 'contract' : 'client';
     fireEvent.change(cadence, { target: { value: target } });
     fireEvent.change(invoiceText, { target: { value: 'Updated invoice text' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common:actions.save' }));
     await waitFor(() => expect(actionMocks.saveContractLineEdit).toHaveBeenCalled());
     expect(actionMocks.saveContractLineEdit.mock.calls[0][1].line).toMatchObject({
       cadence_owner: target, invoice_line_description: 'Updated invoice text',
@@ -431,7 +427,7 @@ describe('contract line service membership editing', () => {
       fireEvent.change(await screen.findByDisplayValue('Original dormant invoice text'), {
         target: { value: 'Updated dormant invoice text' },
       });
-      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      fireEvent.click(screen.getByRole('button', { name: 'common:actions.save' }));
       await waitFor(() => expect(actionMocks.saveContractLineEdit).toHaveBeenCalledWith('line-1', expect.objectContaining({
         line: expect.objectContaining({
           cadence_owner: 'client', invoice_line_description: 'Updated dormant invoice text',
@@ -461,7 +457,7 @@ describe('contract line service membership editing', () => {
     expect(endDate).toBeTruthy();
     fireEvent.change(invoiceText, {target: {value: 'Support and monitoring'}});
     fireEvent.change(endDate, {target: {value: '2027-01-01'}});
-    fireEvent.click(screen.getByRole('button', {name: 'Save'}));
+    fireEvent.click(screen.getByRole('button', {name: 'common:actions.save'}));
     await waitFor(() => expect(actionMocks.saveContractLineEdit).toHaveBeenCalledWith('line-1', expect.objectContaining({
       line: { invoice_line_description: 'Support and monitoring', invoice_line_subtitle: null, start_date: null, end_date: '2027-01-01' },
       expected_version: 'v1',
@@ -486,11 +482,11 @@ describe('contract line service membership editing', () => {
     fireEvent.click(await screen.findByRole('button', {name: 'Edit'}));
     await waitFor(() => expect(document.getElementById('line-end-date-line-1')).toBeTruthy());
     fireEvent.change(document.getElementById('line-end-date-line-1')!, {target: {value: '2026-06-01'}});
-    fireEvent.click(screen.getByRole('button', {name: 'Save'}));
+    fireEvent.click(screen.getByRole('button', {name: 'common:actions.save'}));
     expect(await screen.findByText('End date must be on or after 2026-07-01 to include protected service history.')).toBeTruthy();
     expect(actionMocks.saveContractLineEdit).toHaveBeenCalledWith('line-1', expect.objectContaining({ line: expect.objectContaining({end_date: '2026-06-01'}) }));
     // The rejected save keeps the editor (and so the draft) open.
-    expect(screen.getByRole('button', {name: 'Save'})).toBeTruthy();
+    expect(screen.getByRole('button', {name: 'common:actions.save'})).toBeTruthy();
   });
 
   it('returns selected services to the editor with contract-currency defaults without persisting them', async () => {
@@ -562,7 +558,7 @@ describe('contract line service membership editing', () => {
     expect((document.getElementById('quantity-effective-line-1') as HTMLInputElement).value).toBe('2026-10-01');
     expect(screen.getAllByText('Recurring seats/units').length).toBeGreaterThan(0);
     fireEvent.change(document.getElementById('quantity-existing-config')!, {target: {value: '0'}});
-    fireEvent.click(screen.getByRole('button', {name: 'Save'}));
+    fireEvent.click(screen.getByRole('button', {name: 'common:actions.save'}));
     await waitFor(() => expect(actionMocks.saveContractLineEdit).toHaveBeenCalledWith('line-1', expect.objectContaining({
       // Pricing-only after billing: only the narrow invoice fields travel with the line.
       line: { invoice_line_description: null, invoice_line_subtitle: null, start_date: null, end_date: null },
@@ -588,7 +584,7 @@ describe('contract line service membership editing', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Add Selected Services' }));
     expect(await screen.findByText('New service')).not.toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common:actions.save' }));
 
     await waitFor(() => expect(actionMocks.saveContractLineEdit).toHaveBeenCalledTimes(1));
     expect(actionMocks.saveContractLineEdit).toHaveBeenCalledWith('line-1', expect.objectContaining({
@@ -721,7 +717,7 @@ describe('active usage line measurement editing', () => {
     expect(screen.getByText('Minimum per period report')).toBeTruthy();
     fireEvent.change(document.getElementById('existing-config-minimum-usage')!, {target: {value: '9'}});
     fireEvent.change(document.getElementById('rate-existing-config')!, {target: {value: '120.50'}});
-    fireEvent.click(screen.getByRole('button', {name: 'Save'}));
+    fireEvent.click(screen.getByRole('button', {name: 'common:actions.save'}));
     await waitFor(() => expect(actionMocks.saveContractLineEdit).toHaveBeenCalledWith('line-1', expect.objectContaining({
       line: expect.objectContaining({ invoice_line_description: null, start_date: null, end_date: null }),
       members: [expect.objectContaining({config_id: 'existing-config', measurement_mode: 'period_total', minimum_usage: 9, base_rate: 12050})],
@@ -741,7 +737,7 @@ describe('active usage line measurement editing', () => {
     fireEvent.change(document.getElementById('quantity-effective-line-1')!, {target: {value: '2026-11-01'}});
     await waitFor(() => expect((document.getElementById('existing-config-minimum-usage') as HTMLInputElement).value).toBe('12'));
     expect(document.getElementById('existing-config-tier-old-tier-rate')).toBeNull();
-    fireEvent.click(screen.getByRole('button', {name: 'Save'}));
+    fireEvent.click(screen.getByRole('button', {name: 'common:actions.save'}));
     await waitFor(() => expect(actionMocks.saveContractLineEdit).toHaveBeenCalledWith('line-1', expect.objectContaining({
       members: [expect.objectContaining({config_id: 'existing-config', measurement_mode: 'period_total', minimum_usage: 12})],
       effective_boundary: '2026-11-01',
@@ -750,14 +746,14 @@ describe('active usage line measurement editing', () => {
   it('requires the displayed effective boundary instead of silently substituting one', async () => {
     await edit();
     fireEvent.change(document.getElementById('quantity-effective-line-1')!, {target: {value: ''}});
-    expect((screen.getByRole('button', {name: 'Save'}) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', {name: 'common:actions.save'}) as HTMLButtonElement).disabled).toBe(true);
     expect(actionMocks.saveContractLineEdit).not.toHaveBeenCalled();
   });
   it('keeps the editor open when the effective-period transition is rejected', async () => {
     await edit();
     actionMocks.saveContractLineEdit.mockResolvedValue({ actionError: 'Existing usage blocks this boundary. Choose a later period.' });
-    fireEvent.click(screen.getByRole('button', {name: 'Save'}));
+    fireEvent.click(screen.getByRole('button', {name: 'common:actions.save'}));
     expect(await screen.findByText('action error')).toBeTruthy(); // errorHandling is mocked in this file
-    expect(screen.getByRole('button', {name: 'Save'})).toBeTruthy();
+    expect(screen.getByRole('button', {name: 'common:actions.save'})).toBeTruthy();
   });
 });

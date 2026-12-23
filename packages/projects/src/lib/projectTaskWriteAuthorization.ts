@@ -54,7 +54,7 @@ export async function assertTaskWriteAllowedOnProject(
   if (!read.governed) return false;
   const project = await ProjectModel.getById(trx, tenant, projectId);
   const authorize = await createProjectReadAuthorizer(trx, tenant, user, 'update');
-  if (!project || !(await authorize(project))) throw new Error('Permission denied: Cannot read project');
+  if (!project || !(await authorize(project)).allowed) throw new Error('Permission denied: Cannot read project');
   return true;
 }
 

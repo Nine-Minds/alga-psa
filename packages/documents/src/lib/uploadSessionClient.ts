@@ -90,6 +90,17 @@ export interface UploadedDocument {
   file_size: number;
 }
 
+/**
+ * What a `migration-source` or `records-import` upload produces: a stored file and no document.
+ * The file id is what the import is created from.
+ */
+export interface UploadedSourceFile {
+  file_id: string;
+  file_name: string;
+  mime_type: string;
+  file_size: number;
+}
+
 export interface UploadProgress {
   /** Bytes the server has durably committed. */
   committed: number;
@@ -145,6 +156,16 @@ const cancelled = () => new UploadSessionClientError('cancelled', 'Upload cancel
 
 export interface UploadFileInput {
   file: File;
+  /**
+   * What the bytes are for. Stated rather than defaulted on the wire, as the
+   * server states it rather than defaulting it: `migration-source` skips
+   * document authorization and the tenant's document-type allowlist, and
+   * completes into a stored file with no document record. `records-import`
+   * does the same for the import named by `recordType`.
+   */
+  purpose?: 'document' | 'migration-source' | 'records-import';
+  /** Which records a `records-import` file holds. The server checks the permission to create them. */
+  recordType?: string;
   target?: UploadTarget;
   signal?: AbortSignal;
   onProgress?: (progress: UploadProgress) => void;
@@ -187,8 +208,13 @@ async function failFromResponse(response: Response): Promise<never> {
   });
 }
 
-export async function uploadFileInSession(input: UploadFileInput): Promise<UploadedDocument> {
+export async function uploadFileInSession(input: UploadFileInput & { purpose?: 'document' }): Promise<UploadedDocument>;
+export async function uploadFileInSession(input: UploadFileInput & { purpose: 'migration-source' }): Promise<UploadedSourceFile>;
+export async function uploadFileInSession(input: UploadFileInput & { purpose: 'records-import'; recordType: string }): Promise<UploadedSourceFile>;
+export async function uploadFileInSession(input: UploadFileInput): Promise<UploadedDocument | UploadedSourceFile>;
+export async function uploadFileInSession(input: UploadFileInput): Promise<UploadedDocument | UploadedSourceFile> {
   const { file, target, signal, onProgress } = input;
+  const purpose = input.purpose ?? 'document';
   const http: UploadTransport = {
     fetch: input.transport?.fetch ?? ((url, init) => fetch(url, init)),
     sleep: input.transport?.sleep ?? abortableSleep,
@@ -215,9 +241,11 @@ export async function uploadFileInSession(input: UploadFileInput): Promise<Uploa
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        purpose,
         fileName: file.name,
         mimeType: file.type || 'application/octet-stream',
         size: total,
+        ...(input.recordType ? { recordType: input.recordType } : {}),
         ...(target?.entityType && target.entityId ? { entityType: target.entityType, entityId: target.entityId } : {}),
         ...(target?.folderPath !== undefined && target.folderPath !== null ? { folderPath: target.folderPath } : {}),
       }),
@@ -310,7 +338,12 @@ export async function uploadFileInSession(input: UploadFileInput): Promise<Uploa
     const completed = await withRetries(async () => {
       const response = await call(`${sessionUrl}/complete`, { method: 'POST' });
       if (!response.ok) await failFromResponse(response);
-      return (await response.json()).document as UploadedDocument;
+      // A document session reports its document; a source file reports the
+      // stored file an import will be created from.
+      const body = await response.json();
+      const result = (body.document ?? body.file) as UploadedDocument | UploadedSourceFile | undefined;
+      if (!result) throw new UploadSessionClientError('unknown', 'Upload completed without reporting what it stored');
+      return result;
     });
     sessionOpen = false;
     return completed;

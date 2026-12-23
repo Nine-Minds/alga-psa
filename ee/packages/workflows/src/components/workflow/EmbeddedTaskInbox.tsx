@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { TaskList } from './TaskList';
 import { TaskDetailsComponent } from './TaskDetails';
 import { Card } from '@alga-psa/ui/components/Card';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { WorkflowTaskStatus } from '@alga-psa/shared/workflow/persistence/workflowTaskStatus';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -45,7 +46,12 @@ export function EmbeddedTaskInbox({
   return (
     <Card className={`p-4 ${className}`}>
       <div className="flex justify-between items-center mb-4">
-        <h2 className="text-lg font-semibold">{t('embeddedTaskInbox.title', { defaultValue: 'My Tasks' })}</h2>
+        <div className="flex items-center gap-3">
+          {selectedTaskId && (
+            <BackNav id="back-to-task-list" onBack={() => setSelectedTaskId(null)} backTo="tasks" />
+          )}
+          <h2 className="text-lg font-semibold">{t('embeddedTaskInbox.title', { defaultValue: 'My Tasks' })}</h2>
+        </div>
         {showAllTasksLink && (
           <Button
             id="view-all-tasks"
@@ -59,15 +65,6 @@ export function EmbeddedTaskInbox({
       
       {selectedTaskId ? (
         <div>
-          <Button
-            id="back-to-task-list"
-            variant="ghost"
-            className="mb-4"
-            onClick={() => setSelectedTaskId(null)}
-          >
-            {t('embeddedTaskInbox.backToTasks', { defaultValue: '← Back to Tasks' })}
-          </Button>
-          
           <TaskDetailsComponent
             taskId={selectedTaskId}
             onComplete={handleTaskComplete}

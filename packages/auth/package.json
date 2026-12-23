@@ -66,6 +66,10 @@
       "import": "./src/lib/getCurrentUser.ts",
       "types": "./src/lib/getCurrentUser.ts"
     },
+    "./lib/authRenderScope": {
+      "import": "./src/lib/authRenderScope.ts",
+      "types": "./src/lib/authRenderScope.ts"
+    },
     "./client": {
       "import": "./src/client.ts",
       "types": "./src/client.ts"
@@ -149,6 +153,10 @@
     "./components/settings/policy/ManagedRoleNotice": {
       "import": "./src/components/settings/policy/ManagedRoleNotice.tsx",
       "types": "./src/components/settings/policy/ManagedRoleNotice.tsx"
+    },
+    "./lib/policy/builtInRoles": {
+      "import": "./src/lib/policy/builtInRoles.ts",
+      "types": "./src/lib/policy/builtInRoles.ts"
     },
     "./lib/permissionCapabilities": {
       "import": "./src/lib/permissionCapabilities.ts",

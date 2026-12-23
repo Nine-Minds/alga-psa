@@ -101,6 +101,9 @@ export const ticketClosedEventPayloadSchema = BaseDomainEventPayloadSchema.exten
   closedByUserId: userIdSchema.optional().describe('User who closed the ticket'),
   closedAt: z.string().optional().describe('Closed timestamp (ISO 8601)'),
   reason: z.string().optional().describe('Optional close reason'),
+  closingCommentIds: z.array(uuidSchema('Comment ID')).optional().describe(
+    'Comments written with this close (resolution, public and internal closing notes) whose own comment email is suppressed because this close email carries them. Their files, inline images and one-off Cc/Bcc belong to THIS close; a resolution posted earlier already had its own email, so it is not named here',
+  ),
   updatedFields: updatedFieldsSchema,
   changes: changesSchema,
   ...notificationSuppressionPayloadFields,

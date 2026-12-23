@@ -176,7 +176,7 @@ function makeChainable(result: any = []) {
   const builder: any = {};
   for (const method of [
     'select', 'distinct', 'where', 'whereRaw', 'whereNotNull', 'whereNull', 'whereIn',
-    'orWhereIn', 'join', 'leftJoin', 'innerJoin', 'orderBy', 'as', 'first',
+    'orWhereIn', 'whereNotExists', 'join', 'leftJoin', 'innerJoin', 'orderBy', 'as', 'first',
   ]) {
     builder[method] = vi.fn(() => builder);
   }
@@ -243,6 +243,7 @@ describe('client portal ticket visibility enforcement', () => {
       }
       if (table === 'tickets') return ticketBuilder;
       if (table === 'documents as d') return documentBuilder;
+      if (table === 'clients') return makeChainable();
       throw new Error(`Unexpected table: ${table}`);
     }, { raw: vi.fn() });
     withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) => callback(trx));
@@ -432,6 +433,8 @@ describe('client portal ticket visibility enforcement', () => {
             return makeChainable();
           }
 
+          if (table === 'clients') return makeChainable();
+
           if (table === 'asset_associations as aa') {
             return {
               innerJoin: vi.fn().mockReturnThis(),
@@ -506,6 +509,8 @@ describe('client portal ticket visibility enforcement', () => {
           ) {
             return makeChainable();
           }
+
+          if (table === 'clients') return makeChainable();
 
           if (table === 'asset_associations as aa') {
             return {
@@ -623,15 +628,16 @@ describe('client portal ticket visibility enforcement', () => {
 
     it.each([false, true])('retains microseconds for conversation ordering (newestFirst=%s)', async newestFirst => {
       const source = [
-        row({ comment_id: 'earlier', thread_id: 'earlier', created_at: '2026-03-15T00:00:00.123100Z' }),
-        row({ comment_id: 'later', thread_id: 'later', created_at: '2026-03-15T00:00:00.123900Z' }),
+        row({ comment_id: 'earlier', thread_id: 'earlier', created_at: '2026-03-15T00:00:00.123Z', created_at_iso: '2026-03-15T00:00:00.123100Z' }),
+        row({ comment_id: 'later', thread_id: 'later', created_at: '2026-03-15T00:00:00.123Z', created_at_iso: '2026-03-15T00:00:00.123900Z' }),
       ];
       const comments = await loadConversations(source);
       expect(lastProjection).toHaveBeenCalledWith(
         `to_char(?? AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS ??`,
-        ['comments.created_at', 'created_at'],
+        ['comments.created_at', 'created_at_iso'],
       );
-      expect(comments.map(comment => comment.created_at)).toEqual(source.map(comment => comment.created_at));
+      expect(comments.map(comment => comment.created_at)).toEqual(source.map(comment => comment.created_at_iso));
+      expect(comments.every(comment => !('created_at_iso' in comment))).toBe(true);
       const groups = buildCommentThreadGroups<any>({
         comments, newestFirst,
         getCommentId: comment => comment.comment_id,
@@ -779,6 +785,8 @@ describe('client portal ticket visibility enforcement', () => {
           ) {
             return makeChainable();
           }
+
+          if (table === 'clients') return makeChainable();
 
           if (table === 'asset_associations as aa') {
             return {

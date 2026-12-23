@@ -1,8 +1,6 @@
 {
   "common": {
     "actions": {
-      "save": "Instellingen opslaan",
-      "saving": "Bezig met opslaan...",
       "reset": "Opnieuw instellen",
       "refresh": "Vernieuwen",
       "close": "Sluiten",
@@ -467,7 +465,6 @@
       }
     },
     "workspace": {
-      "backToLibrary": "Terug naar bibliotheek",
       "updatedWithAssignments": "Bijgewerkt {{date}} · {{count}} actieve toewijzing(en)",
       "eyebrow": "Bundelwerkruimte",
       "fallbackBundleName": "Geselecteerde bundel",
@@ -562,8 +559,7 @@
       "groupEmpty": "Geen {{target}}-toewijzingen.",
       "statusActions": {
         "disable": "Uitschakelen",
-        "enable": "Inschakelen",
-        "saving": "Opslaan..."
+        "enable": "Inschakelen"
       },
       "statusLabels": {
         "active": "actief",
@@ -677,7 +673,6 @@
       "empty": "Geen klanten. Een gebruiker met een leeg portfolio krijgt alles geweigerd wat een klantenportfolioregel dekt.",
       "removeClient": "{{client}} verwijderen",
       "save": "Portfolio opslaan",
-      "saving": "Opslaan...",
       "saved": "Klantenportfolio opgeslagen.",
       "errors": {
         "load": "Kan het klantenportfolio niet laden.",

@@ -513,20 +513,27 @@ const EntityImageUpload = ({
     }
   };
 
+  const editImageLabel =
+    entityType === 'client' || entityType === 'tenant'
+      ? t('profile.imageUpload.changeLogo', 'Change logo')
+      : t('profile.imageUpload.changeAvatar', 'Change avatar');
+
   return (
     <div className={`flex flex-col ${className || ''}`}>
-      <div className="flex items-start space-x-4">
+      <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
         {/* Avatar with Edit Button, and the stored file's name under it */}
         <div className="flex flex-col items-start">
           <div className="relative">
             {renderAvatar()}
             {canModifyImage && !isEditing && (
               <button
+                id={`edit-${entityType}-image-button`}
                 type="button"
                 onClick={() => setIsEditing(true)}
                 disabled={isPendingUpload || isPendingDelete}
-                className="absolute bottom-0 right-0 mb-[-4px] mr-[-4px] text-gray-700 p-1 rounded-full hover:bg-[rgb(var(--color-primary-100))] focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[rgb(var(--color-primary-100))] transition-colors"
-                aria-label={`Edit ${entityType} image`}
+                className="absolute bottom-0 right-0 mb-[-4px] mr-[-4px] text-[rgb(var(--color-text-700))] p-1 rounded-full hover:bg-[rgb(var(--color-primary-100))] focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[rgb(var(--color-primary-100))] transition-colors"
+                aria-label={editImageLabel}
+                title={editImageLabel}
                 data-automation-id={`edit-${entityType}-image-button`}
               >
                 <Pen className="w-4 h-4" />
@@ -546,8 +553,8 @@ const EntityImageUpload = ({
 
         {/* Edit Controls */}
         {canModifyImage && isEditing && (
-          <div className="flex flex-col space-y-1">
-            <div className="flex flex-row space-x-2 items-center">
+          <div className="flex min-w-0 flex-col space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
               {/* Upload Button */}
               <Button
                 id={`upload-${entityType}-image-button`}

@@ -21,7 +21,9 @@ import type {
   HuduAsset,
   HuduAssetLayout,
   HuduAssetLayoutDetail,
+  HuduAssetWriteInput,
   HuduArticle,
+  HuduArticleWriteInput,
   HuduAssetPassword,
   HuduAssetPasswordWriteInput,
 } from './contracts';
@@ -56,6 +58,7 @@ export const HUDU_RESOURCE_MAP = {
   companies: 'companies',
   assets: 'assets',
   articles: 'articles',
+  asset_layouts: 'asset_layouts',
   passwords: 'asset_passwords',
   processes: 'procedures',
 } as const;
@@ -122,6 +125,21 @@ export interface HuduValidationResult {
 }
 
 const defaultSleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Shape an asset write body for the Hudu API: `custom_fields` goes over the
+ * wire as a one-element ARRAY of label→value pairs (Hudu's setter takes
+ * `attr.first`; a bare object is rejected with "use [ ] not { }"). An empty or
+ * absent map omits the key entirely so a plain rename never clears fields.
+ */
+function toAssetWriteBody(input: Partial<HuduAssetWriteInput>): Record<string, unknown> {
+  const { custom_fields: customFields, ...rest } = input;
+  const body: Record<string, unknown> = { ...rest };
+  if (customFields && Object.keys(customFields).length > 0) {
+    body.custom_fields = [customFields];
+  }
+  return body;
+}
 
 export class HuduClient {
   private readonly tenantId?: string;
@@ -211,10 +229,89 @@ export class HuduClient {
     await this.request<Record<string, never>>('delete', `/asset_passwords/${id}`);
   }
 
-  /** Asset layouts as minimal {id, name} reference entries (single request). */
+  // ============ Asset writes (Phase 3, two-way sync) ============
+
+  /**
+   * Create an asset under a company. Hudu's create endpoint is company-scoped
+   * (`POST /companies/{company_id}/assets`) and expects the record under an
+   * `asset` root; `custom_fields` must be an ARRAY holding one label→value
+   * object (Hudu reads `attr.first`).
+   */
+  async createAsset(companyId: number, input: HuduAssetWriteInput): Promise<HuduAsset> {
+    const data = await this.request<{ asset: HuduAsset }>(
+      'post',
+      `/companies/${companyId}/assets`,
+      undefined,
+      { asset: toAssetWriteBody(input) }
+    );
+    return data.asset;
+  }
+
+  /** Update an asset in place (company-scoped, same wire contract as create). */
+  async updateAsset(
+    companyId: number,
+    assetId: number,
+    input: Partial<HuduAssetWriteInput>
+  ): Promise<HuduAsset> {
+    const data = await this.request<{ asset: HuduAsset }>(
+      'put',
+      `/companies/${companyId}/assets/${assetId}`,
+      undefined,
+      { asset: toAssetWriteBody(input) }
+    );
+    return data.asset;
+  }
+
+  /** Archive (soft-delete) an asset. Hudu exposes no destructive delete here by design. */
+  async archiveAsset(companyId: number, assetId: number): Promise<HuduAsset> {
+    const data = await this.request<{ asset: HuduAsset }>(
+      'put',
+      `/companies/${companyId}/assets/${assetId}/archive`
+    );
+    return data.asset;
+  }
+
+  // ============ Article writes (Phase 3, two-way sync) ============
+
+  /** One article WITH its body content. */
+  async getArticle(id: number): Promise<HuduArticle> {
+    const data = await this.request<{ article: HuduArticle }>('get', `/articles/${id}`);
+    return data.article;
+  }
+
+  /** Create a KB article. Omit company_id for the central (global) KB. */
+  async createArticle(input: HuduArticleWriteInput): Promise<HuduArticle> {
+    const data = await this.request<{ article: HuduArticle }>('post', '/articles', undefined, {
+      article: input,
+    });
+    return data.article;
+  }
+
+  /** Update a KB article in place. */
+  async updateArticle(id: number, input: Partial<HuduArticleWriteInput>): Promise<HuduArticle> {
+    const data = await this.request<{ article: HuduArticle }>('put', `/articles/${id}`, undefined, {
+      article: input,
+    });
+    return data.article;
+  }
+
+  /** Archive a KB article (never deleted — AlgaPSA mappings go `stale` instead). */
+  async archiveArticle(id: number): Promise<HuduArticle> {
+    const data = await this.request<{ article: HuduArticle }>('put', `/articles/${id}/archive`);
+    return data.article;
+  }
+
+  /**
+   * EVERY asset layout, as minimal {id, name} reference entries.
+   *
+   * Paginated like any other Hudu collection: the single-request version
+   * returned the first 25 only, so on an instance with more layouts than that
+   * the ones past the 25th could not be designated as contacts, picked for the
+   * contact sync, or mapped to an asset type at all — they simply were not in
+   * the list.
+   */
   async listAssetLayouts(): Promise<HuduAssetLayout[]> {
-    const data = await this.request<{ asset_layouts: HuduAssetLayout[] }>('get', '/asset_layouts');
-    const layouts = Array.isArray(data?.asset_layouts) ? data.asset_layouts : [];
+    const layouts = await this.fetchAllPages<HuduAssetLayout>('asset_layouts', 'asset_layouts');
     return layouts.map((layout) => ({ id: layout.id, name: layout.name }));
   }
 
@@ -359,8 +456,8 @@ export class HuduClient {
             ...huduError,
             message:
               `${huduError.message} The create was NOT retried to avoid a duplicate Hudu record: ` +
-              `the request may have been accepted despite the failure. List Hudu passwords to confirm ` +
-              `whether the record exists, and delete any duplicate before retrying.`,
+              `the request may have been accepted despite the failure. List the Hudu records for ` +
+              `this resource to confirm whether it exists, and remove any duplicate before retrying.`,
           });
         }
 

@@ -57,7 +57,7 @@ export function ServiceRateTiers({ service, onUpdate }: ServiceRateTiersProps) {
               id: `tier-${Date.now()}`,
               minQuantity: 1,
               maxQuantity: null,
-              rate: service.default_rate,
+              rate: service.default_rate ?? 0,
               isNew: true
             }
           ]);
@@ -81,7 +81,7 @@ export function ServiceRateTiers({ service, onUpdate }: ServiceRateTiersProps) {
               id: `tier-${Date.now()}`,
               minQuantity: 1,
               maxQuantity: null,
-              rate: service.default_rate,
+              rate: service.default_rate ?? 0,
               isNew: true
             }
           ]);
@@ -96,7 +96,7 @@ export function ServiceRateTiers({ service, onUpdate }: ServiceRateTiersProps) {
             id: `tier-${Date.now()}`,
             minQuantity: 1,
             maxQuantity: null,
-            rate: service.default_rate,
+            rate: service.default_rate ?? 0,
             isNew: true
           }
         ]);
@@ -120,7 +120,7 @@ export function ServiceRateTiers({ service, onUpdate }: ServiceRateTiersProps) {
     const newMinQuantity = highestMax > 0 ? highestMax + 1 : 1;
     
     // Create a new tier with a 5% discount from the previous tier
-    const previousRate = tiers.length > 0 ? tiers[tiers.length - 1].rate : service.default_rate;
+    const previousRate = tiers.length > 0 ? tiers[tiers.length - 1].rate : service.default_rate ?? 0;
     const discountedRate = Math.round(previousRate * 0.95 * 100) / 100; // 5% discount, rounded to 2 decimal places
 
     const newTier: RateTier = {
@@ -414,7 +414,7 @@ export function ServiceRateTiers({ service, onUpdate }: ServiceRateTiersProps) {
           disabled={isSaving}
         >
           {isSaving
-            ? t('rateTiers.actions.saving', { defaultValue: 'Saving...' })
+            ? t('common:actions.saving')
             : t('rateTiers.actions.save', { defaultValue: 'Save Rate Tiers' })}
         </Button>
       </CardFooter>

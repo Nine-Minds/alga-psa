@@ -5,6 +5,7 @@ import { getAdminConnection, retryOnAdminReadOnly } from '@alga-psa/db/admin';
 import logger from '@alga-psa/core/logger';
 import { getFormValidationService } from '@shared/task-inbox';
 import { tenantDb } from '@alga-psa/db';
+import { isHeldForTenantImport } from '@alga-psa/jobs/lib/migrations/tenantHold';
 import {
   WorkflowRuntimeV2,
   workflowDefinitionSchema,
@@ -12,6 +13,7 @@ import {
   resolveExpressionsWithSecrets,
   getActionRegistryV2,
   getNodeTypeRegistry,
+  parseActionInput,
   generateIdempotencyKey,
   initializeWorkflowRuntimeV2,
   createSecretResolverFromProvider,
@@ -944,7 +946,15 @@ async function executeActionInvocation(input: {
     throw new Error(`Unknown action ${input.actionId}@${input.version}`);
   }
 
-  const parsedInput = action.inputSchema.parse(input.args);
+  // Before anything is claimed: the step fails, and the run can be started again after the hold.
+  if (input.tenantId && await isHeldForTenantImport(input.knex, input.tenantId)) {
+    throw new Error('Workflow actions are off until the full import into this workspace is confirmed (TENANT_IMPORT_ACTIVE)');
+  }
+
+  // Not a bare schema.parse: a step whose input the schema refuses is the
+  // author's mistake to read, and Zod's own sentence names neither the field
+  // nor the action.
+  const parsedInput = parseActionInput(action, input.args, input.stepPath);
   const rawKey = input.idempotencyKey ?? generateIdempotencyKey(
     input.runId,
     input.stepPath,

@@ -3,6 +3,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { Button } from "@alga-psa/ui/components/Button";
+import { FormActions } from "@alga-psa/ui/components/FormActions";
 import { Switch } from "@alga-psa/ui/components/Switch";
 import { DataTable } from "@alga-psa/ui/components/DataTable";
 import { ColumnDefinition } from "@alga-psa/types";
@@ -104,6 +105,7 @@ function NotificationCategoriesContent({
   initialCategories: NotificationCategory[];
 }) {
   const { t } = useTranslation('msp/settings');
+  const { t: reportText } = useTranslation('msp/reports');
   // Current state (what's displayed)
   const [categories, setCategories] = useState(initialCategories);
   const [subtypesByCategory, setSubtypesByCategory] = useState<Record<number, NotificationSubtype[]>>({});
@@ -373,7 +375,7 @@ function NotificationCategoriesContent({
                 )}
               </div>
               <span className={`font-semibold ${rowHasChanges(record) ? 'text-blue-600' : 'text-gray-700'}`}>
-                {value}
+                {record.name === 'Reports' ? reportText('page.title', { defaultValue: 'Reports' }) : value}
                 {rowHasChanges(record) && <span className="ml-1 text-xs">*</span>}
               </span>
               {record.is_locked && (
@@ -388,7 +390,8 @@ function NotificationCategoriesContent({
             <div className="flex items-center pl-8">
               <CornerDownRight className="h-3 w-3 text-muted-foreground mr-2" />
               <span className={`font-medium ${rowHasChanges(record) ? 'text-blue-600' : 'text-gray-700'}`}>
-                {value}
+                {record.name === 'Scheduled Report Delivery'
+                  ? reportText('scheduledReports.title', { defaultValue: 'Scheduled reports' }) : value}
                 {rowHasChanges(record) && <span className="ml-1 text-xs">*</span>}
               </span>
             </div>
@@ -399,8 +402,10 @@ function NotificationCategoriesContent({
     {
       title: t('notifications.categoriesUi.columns.description', 'Description'),
       dataIndex: 'description',
-      render: (value: string | null) => (
-        <span className="text-gray-600">{value || '-'}</span>
+      render: (value: string | null, record: NotificationRow) => (
+        <span className="text-gray-600">{(record.isCategory && record.name === 'Reports') || (!record.isCategory && record.name === 'Scheduled Report Delivery')
+          ? reportText('scheduledReports.description', { defaultValue: 'Reports emailed on a cadence. Each one runs with the access of the person who set it up.' })
+          : value || '-'}</span>
       ),
     },
     {
@@ -569,7 +574,13 @@ function NotificationCategoriesContent({
           </ul>
         </div>
         {hasUnsavedChanges && (
-          <div className="flex gap-2">
+          <FormActions
+            id="notification-changes"
+            saveId="save-notification-changes"
+            mode="edit"
+            isSaving={isSaving}
+            onSave={handleSave}
+          >
             <Button
               id="discard-notification-changes"
               variant="outline"
@@ -578,21 +589,14 @@ function NotificationCategoriesContent({
             >
               {t('notifications.categoriesUi.actions.discardChanges', 'Discard Changes')}
             </Button>
-            <Button
-              id="save-notification-changes"
-              onClick={handleSave}
-              disabled={isSaving}
-            >
-              {isSaving ? t('notifications.categoriesUi.actions.saving', 'Saving...') : t('notifications.categoriesUi.actions.saveChanges', 'Save Changes')}
-            </Button>
-          </div>
+          </FormActions>
         )}
       </div>
 
       {hasUnsavedChanges && (
         <Alert variant="info">
           <AlertDescription>
-            {t('notifications.categoriesUi.unsavedChangesAlert', 'You have unsaved changes. Click "Save Changes" to apply them.')}
+            {t('notifications.categoriesUi.unsavedChangesAlert', 'You have unsaved changes. Click "Save changes" to apply them.')}
           </AlertDescription>
         </Alert>
       )}

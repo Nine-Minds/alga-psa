@@ -47,6 +47,7 @@
     "daysRemaining": "{{count}} {{unit}} restantes"
   },
   "features": {
+    "clientServiceSummary": "Resumen de servicios del cliente",
     "integrations": "Integraciones — conecte calendario, Teams, Entra y otros servicios externos",
     "extensions": "Extensiones — instale y gestione extensiones del marketplace para su espacio de trabajo",
     "sso": "Inicio de sesión único — configure SSO y proveedores de identidad OAuth para su equipo",
@@ -411,8 +412,7 @@
       "pack": "Paquete a comprar",
       "selectPack": "Seleccione un paquete",
       "save": "Guardar recarga automática",
-      "saved": "Ajustes de recarga automática guardados",
-      "saving": "Guardando…"
+      "saved": "Ajustes de recarga automática guardados"
     },
     "history": {
       "title": "Historial de uso",

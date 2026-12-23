@@ -28,7 +28,15 @@
       "minDate": "Pick {{minDate}} or later.",
       "maxDate": "Pick {{maxDate}} or earlier.",
       "minSelected": "Pick at least {{minSelected}}.",
-      "maxSelected": "Pick {{maxSelected}} at most."
+      "maxSelected": "Pick {{maxSelected}} at most.",
+      "equipment": "This item is no longer available to request."
+    },
+    "unsupportedField": "This question is not available.",
+    "equipment": {
+      "none": "Nothing is available to request.",
+      "available": "Available",
+      "unavailable": "Not available",
+      "availableCount": "{{quantity}} available"
     }
   },
   "myRequests": {
@@ -47,12 +55,12 @@
     "statuses": {
       "pending": "Pending",
       "succeeded": "Succeeded",
-      "failed": "Failed"
+      "failed": "Failed",
+      "cancelled": "Cancelled"
     },
     "noTicket": "No ticket"
   },
   "submissionDetail": {
-    "backToMyRequests": "Back to My Requests",
     "statusSection": "Status",
     "submittedAt": "Submitted: {{date}}",
     "submittedAnswersTitle": "Submitted Answers",
@@ -66,9 +74,11 @@
     "historyOperations": {
       "service_request_submission_created": "Request submitted",
       "service_request_submission_execution_succeeded": "Request processing completed",
-      "service_request_submission_execution_failed": "Request processing failed"
+      "service_request_submission_execution_failed": "Request processing failed",
+      "service_request_submission_cancelled": "Request cancelled"
     },
-    "unnamedAttachment": "Attachment"
+    "unnamedAttachment": "Attachment",
+    "lookupUnavailable": "(no longer available)"
   },
   "recent": {
     "title": "Your recent requests",

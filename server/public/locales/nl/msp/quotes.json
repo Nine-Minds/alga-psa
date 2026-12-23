@@ -19,7 +19,6 @@
       "requestChanges": "Wijzigingen aanvragen",
       "resend": "Opnieuw verzenden",
       "revise": "Herzien",
-      "save": "Redden",
       "saveQuote": "Offerte opslaan",
       "saveTemplate": "Sjabloon opslaan",
       "send": "Versturen",
@@ -71,7 +70,6 @@
     "states": {
       "generating": "Genereren...",
       "loading": "Laden...",
-      "saving": "Opslaan...",
       "sending": "Verzenden..."
     }
   },
@@ -140,7 +138,6 @@
       "convertToInvoice": "Converteren naar factuur",
       "createNewRevision": "Nieuwe revisie maken",
       "sendQuote": "Offerte verzenden",
-      "saving": "Opslaan…",
       "saveTemplate": "Sjabloon opslaan",
       "saveQuote": "Offerte opslaan",
       "requestApproval": "Goedkeuring aanvragen",
@@ -156,8 +153,6 @@
       "moreActions": "Meer acties",
       "cancel": "Annuleren",
       "previewPdf": "Pdf-voorvertoning",
-      "backToQuotes": "Terug naar offertes",
-      "backToTemplates": "Terug naar offertesjablonen",
       "convertToSalesOrder": "Converteren naar verkooporder",
       "convert": "Omzetten naar…",
       "markAccepted": "Markeren als geaccepteerd"
@@ -262,12 +257,14 @@
       "resent": "Offerte opnieuw verzonden.",
       "sent": "Offerte verzonden naar de klant.",
       "submittedForApproval": "Offerte ingediend voor interne goedkeuring.",
-      "markedAccepted": "Offerte gemarkeerd als geaccepteerd."
+      "markedAccepted": "Offerte gemarkeerd als geaccepteerd.",
+      "imagesLeftOut": "De offerte is verzonden zonder afbeelding voor: {{lines}}"
     },
     "readOnlyNotice": "Deze offerte is alleen-lezen. Als u wijzigingen wilt aanbrengen, maakt u een nieuwe revisie.",
     "validation": {
       "clientRequired": "Klant is vereist",
-      "titleRequired": "Titel is vereist, tenzij u op basis van een sjabloon maakt"
+      "titleRequired": "Titel is vereist, tenzij u op basis van een sjabloon maakt",
+      "priceRequired": "Voer vóór het opslaan een expliciete prijs in voor {{item}} in de offertevaluta. Voer 0 in als nul bedoeld is."
     },
     "header": {
       "editTemplate": "Offertesjabloon bewerken",
@@ -362,7 +359,6 @@
     },
     "footer": {
       "savedAgo": "Wijzigingen opgeslagen · {{ago}}",
-      "saving": "Opslaan…",
       "unsaved": "Niet-opgeslagen wijzigingen"
     },
     "sidebar": {
@@ -406,7 +402,6 @@
       "openConvertedInvoice": "Open de geconverteerde factuur",
       "preview": "Voorbeeld",
       "saveAsTemplate": "Opslaan als sjabloon",
-      "back": "Terug",
       "openConvertedSalesOrder": "Geconverteerd naar {{number}}"
     },
     "sections": {
@@ -606,6 +601,11 @@
       "needMoreLocations": "Deze klant heeft maar één actieve locatie. Voeg in klantinstellingen een tweede locatie toe voor offertes met meerdere locaties.",
       "allLocationsInUse": "Elke actieve locatie van deze klant heeft al een groep op deze offerte.",
       "emptyGroup": "Nog geen items voor deze locatie."
+    },
+    "image": {
+      "afterSave": "De huidige productafbeelding wordt na het opslaan gebruikt.",
+      "none": "Geen afbeelding",
+      "useProduct": "Huidige productafbeelding gebruiken"
     }
   },
   "quoteRecipients": {
@@ -713,9 +713,6 @@
   "quoteApproval": {
     "title": "Goedkeuringen van offertes",
     "description": "Beoordeel offertes die wachten op goedkeuring van de manager voordat ze naar klanten kunnen worden verzonden.",
-    "actions": {
-      "backToQuotes": "Terug naar offertes"
-    },
     "settings": {
       "label": "Goedkeuring vereist vóór verzending",
       "enabled": "Conceptoffertes moeten worden goedgekeurd voordat ze worden verzonden.",
@@ -796,7 +793,6 @@
   },
   "templateEditor": {
     "actions": {
-      "back": "Terug naar offerte-indelingen",
       "rerun": "Opnieuw uitvoeren",
       "saveLayout": "Lay-out opslaan"
     },
@@ -921,7 +917,8 @@
       "missingField": "Er ontbreekt een verplicht offerteveld.",
       "missingFieldNamed": "Er ontbreekt een verplicht offerteveld: {{field}}.",
       "templateCannotBeAccepted": "Offertesjablonen kunnen niet als geaccepteerd worden gemarkeerd",
-      "onlySentCanBeAccepted": "Alleen verzonden offertes kunnen als geaccepteerd worden gemarkeerd"
+      "onlySentCanBeAccepted": "Alleen verzonden offertes kunnen als geaccepteerd worden gemarkeerd",
+      "priceRequired": "Voer vóór het opslaan een expliciete artikelprijs in de offertevaluta in. Vul 0 in als nul bewust is gekozen."
     },
     "emailLinkReview": {
       "invalidLifetime": "De geldigheid van de link moet een geheel aantal uren zijn tussen 24 en 2160"
@@ -931,12 +928,18 @@
     "accepted": {
       "emailLink": "Geaccepteerd door {{signer}} via e-maillink, {{date}}",
       "portal": "Geaccepteerd door {{signer}} via het klantenportaal, {{date}}",
-      "mspMarked": "Door de MSP namens de klant als geaccepteerd gemarkeerd, {{date}}"
+      "mspMarked": "Door de MSP namens de klant als geaccepteerd gemarkeerd, {{date}}",
+      "external": "Besteld door {{signer}} in een externe offertetool, {{date}}"
     },
     "rejected": {
       "emailLink": "Afgewezen door {{signer}} via e-maillink, {{date}}",
       "portal": "Afgewezen door {{signer}} via het klantenportaal, {{date}}"
     },
     "title": "({{title}})"
+  },
+  "quoteExternalSource": {
+    "orderedWithNumber": "Besteld in {{source}}, nr. {{number}}",
+    "ordered": "Besteld in {{source}}",
+    "open": "Openen in {{source}}"
   }
 }

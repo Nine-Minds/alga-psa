@@ -4,6 +4,7 @@ import { documentPreviewErrorMessage } from './previewErrors';
 import path from 'path';
 import ffmpeg from 'fluent-ffmpeg';
 import { StorageProviderFactory } from '@alga-psa/storage';
+import { isProductArtifact } from '@alga-psa/storage/productArtifacts';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { existsSync, promises as fs } from 'fs';
@@ -343,11 +344,11 @@ export class VideoDocumentHandler extends BaseDocumentHandler {
 
     try {
       const fileRecord = await tenantDb(knex, tenant).table('external_files')
-        .select('storage_path', 'mime_type')
+        .select('storage_path', 'mime_type', 'metadata')
         .where({ file_id: document.file_id, is_deleted: false })
         .first();
 
-      if (!fileRecord) {
+      if (!fileRecord || isProductArtifact(fileRecord)) {
         console.warn(`[VideoDocumentHandler] File record not found for ${document.file_id}`);
         return null;
       }

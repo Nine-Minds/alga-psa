@@ -4,8 +4,8 @@ import { tenantDb } from '@alga-psa/db';
 import { withCoManagedSharedWork, type CoManagedSharedResource } from './sharedWork';
 import { snapshotCoManagedSessionActor, isCoManagedUuid, CoManagedSharedWorkError, type CoManagedSessionActor } from './sharedWorkIdentity';
 import { isCoManagedReadFieldHidden } from './sharedWorkRedaction';
-import { isCoManagedTaskResourceHidden, maskCoManagedSnapshot, CO_MANAGED_TASK_NAME_ALIASES, CO_MANAGED_PROJECT_NAME_ALIASES,
-  CO_MANAGED_PHASE_NAME_ALIASES, CO_MANAGED_ASSIGNEE_NAME_ALIASES } from './sharedWorkProjection';
+import { isCoManagedTaskResourceHidden, coManagedTaskFieldAliases, CO_MANAGED_PROJECT_NAME_ALIASES, CO_MANAGED_PHASE_NAME_ALIASES } from './sharedWorkProjection';
+import { readCoManagedProjectTaskReferences } from './projectTaskReference';
 import { readCoManagedCustomerOrganizationName } from './projectTaskQueue';
 import { assertCoManagedProjectWorkServed } from './projectTaskGate';
 
@@ -24,7 +24,7 @@ export interface CoManagedSharedProjectScreenTask {
   orderKey: string | null; taskUpdatedAt: string;
   /** The task row's real created_at (same query as the rest of the row). */
   taskCreatedAt: string;
-  reference: { revision: number; assigneeName: string | null; assignedToMe: boolean } | null;
+  reference: { revision: number; isAssigned: boolean; assigneeName: string | null; assignedToMe: boolean | null } | null;
 }
 export interface CoManagedSharedProjectScreen {
   project: { projectId: string; projectName: string; statusName: string | null; isClosed: boolean | null; startDate: string | null; endDate: string | null; organizationName: string };
@@ -47,8 +47,7 @@ export const CO_MANAGED_SCREEN_TASK_FIELDS = [
   'checklist_items', 'tags', 'resources', 'dependencies', 'ticket_links',
 ] as const;
 
-const fieldAliases = (field: string): string[] =>
-  [field, `values.${field}`, `project_tasks.${field}`];
+const fieldAliases = coManagedTaskFieldAliases;
 
 /** Task fields the reader's redactions hide. A hidden status hides `project_status_mapping_id`. */
 export function coManagedHiddenTaskFields(redactedFields: readonly string[]): string[] {
@@ -115,7 +114,7 @@ export async function getCoManagedSharedProjectScreen(db: Knex, inputActor: CoMa
 
     // Tasks: keyset-paged inside this one admission so a large project is complete. A redacted task name drops the rows.
     const tasks: CoManagedSharedProjectScreenTask[] = [];
-    const taskResourceHidden = isCoManagedTaskResourceHidden(redacted) || isCoManagedReadFieldHidden(redacted, CO_MANAGED_TASK_NAME_ALIASES);
+    const taskResourceHidden = isCoManagedTaskResourceHidden(redacted) || isCoManagedReadFieldHidden(redacted, fieldAliases('task_name'));
     if (!taskResourceHidden && phases.length) {
       const dueHidden = isCoManagedReadFieldHidden(redacted, fieldAliases('due_date'));
       let after: string | null = null;
@@ -125,17 +124,13 @@ export async function getCoManagedSharedProjectScreen(db: Knex, inputActor: CoMa
         if (after) query.where('task.task_id', '>', after);
         const page = await query.select('task.task_id', 'task.task_name', 'task.phase_id', 'task.project_status_mapping_id', 'task.due_date', 'task.wbs_code', 'task.order_key', 'task.created_at', 'task.updated_at') as Array<Record<string, any>>;
         if (!page.length) break;
-        const references = await tenantDb(context.trx, actor.tenant).table('co_managed_project_task_references')
-          .where({ customer_tenant: customerTenant, relationship_id: relationshipId, active: true }).whereIn('task_id', page.map(task => task.task_id))
-          .select('task_id', 'revision', 'assignee_name', 'assigned_to') as Array<Record<string, any>>;
-        const byTask = new Map(references.map(reference => [reference.task_id, reference]));
+        const byTask = await readCoManagedProjectTaskReferences(context, page.map(task => task.task_id));
         for (const task of page) {
           const reference = byTask.get(task.task_id);
           tasks.push({
             taskId: task.task_id, taskName: task.task_name, phaseId: task.phase_id, statusMappingId: statusHidden ? null : task.project_status_mapping_id ?? null,
             dueDate: dueHidden ? null : isoOrNull(task.due_date), wbsCode: task.wbs_code ?? null, orderKey: task.order_key ?? null, taskCreatedAt: iso(task.created_at), taskUpdatedAt: iso(task.updated_at),
-            reference: reference ? maskCoManagedSnapshot(redacted, { revision: reference.revision as number, assigneeName: reference.assignee_name as string | null, assignedToMe: reference.assigned_to === actor.userId },
-              { assigneeName: CO_MANAGED_ASSIGNEE_NAME_ALIASES }) : null,
+            reference: reference ? { revision: reference.revision, isAssigned: reference.hasAssignment, assigneeName: reference.assigneeName, assignedToMe: reference.assignedToMe } : null,
           });
         }
         after = page[page.length - 1].task_id;

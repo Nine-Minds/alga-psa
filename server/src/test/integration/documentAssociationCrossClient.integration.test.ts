@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
+import { DEFAULT_CLIENT_PORTAL_CONFIG } from '@alga-psa/types';
 import { tenantDb } from '@alga-psa/db';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { createTenant, createClient, createUser } from '../../../test-utils/testDataFactory';
@@ -108,6 +109,7 @@ async function seedProjectTask(clientId: string, taskName: string): Promise<stri
   await table('projects').insert({
     tenant: tenantId, project_id: projectId, client_id: clientId, project_name: `Project ${taskName}`,
     wbs_code: `wbs-${projectId}`, project_number: `P-${projectId.slice(0, 8)}`, status: statusId, is_inactive: false,
+    client_portal_config: { ...DEFAULT_CLIENT_PORTAL_CONFIG, show_tasks: true },
   });
   const mappingId = uuidv4();
   await table('project_status_mappings').insert({
@@ -685,7 +687,7 @@ describe('document association cross-client authorization', () => {
     const clientUser = createMockUser('client', {
       user_id: clientAUserId, tenant: tenantId, clientId: clientAId, contact_id: clientAContactId,
     });
-    const grants = new Set(['document:read', 'document:create', 'project:update', 'project_task:update']);
+    const grants = new Set(['document:read', 'document:create', 'project:read', 'project:update', 'project_task:update']);
     setMockUser(clientUser, [...grants]);
     setupCommonMocks({
       tenantId, userId: clientAUserId, user: clientUser,
@@ -873,7 +875,7 @@ describe('document association cross-client authorization', () => {
     const clientUser = createMockUser('client', {
       user_id: clientAUserId, tenant: tenantId, clientId: clientAId, contact_id: clientAContactId,
     });
-    const grants = new Set(['document:read', 'document:create', 'document:update', 'project:update', 'project_task:update']);
+    const grants = new Set(['document:read', 'document:create', 'document:update', 'project:read', 'project:update', 'project_task:update']);
     setMockUser(clientUser, [...grants]);
     setupCommonMocks({
       tenantId, userId: clientAUserId, user: clientUser,

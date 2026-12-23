@@ -11,10 +11,6 @@
       "refresh": "Aktualisieren",
       "remove": "Entfernen",
       "retry": "Wiederholen",
-      "save": "Speichern",
-      "saveChanges": "Änderungen speichern",
-      "saveChangesDirty": "Änderungen speichern *",
-      "saving": "Speichern...",
       "view": "Sicht",
       "openMenu": "Menü öffnen"
     },
@@ -113,7 +109,6 @@
     "loadFailed": "Vertrag konnte nicht geladen werden",
     "invoicesLoadFailed": "Rechnungen für diese Vertragszuweisung konnten nicht geladen werden.",
     "deleteFailed": "Vertrag konnte nicht gelöscht werden",
-    "backToContracts": "Zurück zu Verträgen",
     "viewSourceQuote": "Ursprüngliches Angebot anzeigen",
     "clientDrawer": {
       "loading": "Wird geladen…",
@@ -213,7 +208,6 @@
     },
     "dialogs": {
       "delete": {
-        "cancel": "Abbrechen",
         "confirm": "Vertrag löschen",
         "deleting": "Wird gelöscht…",
         "description": "Sind Sie sicher, dass Sie diesen Vertrag löschen möchten? Diese Aktion kann nicht rückgängig gemacht werden.",
@@ -573,10 +567,6 @@
     }
   },
   "contractForm": {
-    "actions": {
-      "saveChanges": "Änderungen speichern",
-      "saving": "Wird gespeichert..."
-    },
     "errors": {
       "failedToUpdateContract": "Vertrag konnte nicht aktualisiert werden"
     },
@@ -808,14 +798,12 @@
     "invoiceText": {
       "subtitleLabel": "Rechnungsuntertitel"
     },
-    "frequencyMismatch": "Erfasst als {{frequency}} – rechnet pro {{cycle}} Zeitraum ab"
+    "frequencyMismatch": "Erfasst als {{frequency}} – rechnet pro {{cycle}} Zeitraum ab",
+    "marketplaceBinding": {
+      "openPanel": "Marktplatz-Verknüpfung, Preisregeln & Auswirkungsvorschau"
+    }
   },
   "contractLineEdit": {
-    "actions": {
-      "cancel": "Abbrechen",
-      "saveChanges": "Änderungen speichern",
-      "saving": "Wird gespeichert..."
-    },
     "errors": {
       "failedToSaveChanges": "Änderungen konnten nicht gespeichert werden"
     },
@@ -1083,7 +1071,6 @@
       "actions": {
         "addSchedule": "Plan hinzufügen",
         "cancel": "Abbrechen",
-        "saving": "Wird gespeichert...",
         "updateSchedule": "Plan aktualisieren"
       },
       "durationUnits": {
@@ -1405,8 +1392,6 @@
     }
   },
   "templateDetail": {
-    "backToTemplates": "Zurück zu Vorlagen",
-    "backToTemplatesArrow": "← Zurück zu Vorlagen",
     "composition": {
       "addContractLinesBeforeManaging": "Fügen Sie dieser Vorlage Vertragslinien hinzu, bevor Sie Services verwalten.",
       "additionalPlans": "Zusätzliche Pläne",
@@ -1704,7 +1689,9 @@
       "recurringUnitRateRequired": "Geben Sie für jeden wiederkehrenden Service einen Stückpreis ein.",
       "recurringQuantityWholeNumber": "Die wiederkehrende Menge muss eine ganze Zahl sein.",
       "fixedQuantityInvalid": "Die Menge muss null oder größer sein.",
-      "fixedLineNoService": "Die feste Position „{{lineName}}\" hat einen wiederkehrenden Betrag, aber keinen Service, auf dem er abgerechnet werden kann. Fügen Sie vor dem Abschluss einen Service hinzu."
+      "fixedLineNoService": "Die feste Position „{{lineName}}\" hat einen wiederkehrenden Betrag, aber keinen Service, auf dem er abgerechnet werden kann. Fügen Sie vor dem Abschluss einen Service hinzu.",
+      "productPricingMissing": "Kein {{currency}}-Katalogpreis oder überschriebener Einheitspreis für {{products}}. Geben Sie einen überschriebenen Einheitspreis ein, bevor Sie fortfahren.",
+      "productPricingUnknown": "Katalogpreise in {{currency}} werden noch geladen oder konnten für {{products}} nicht überprüft werden. Warten Sie, bis die Preise geladen sind, oder geben Sie einen überschriebenen Einheitspreis ein, bevor Sie fortfahren."
     },
     "nav": {
       "back": "Zurück",
@@ -1712,7 +1699,6 @@
       "skip": "Überspringen",
       "finish": "Einrichtung abschließen",
       "saveDraft": "Als Entwurf speichern",
-      "saving": "Wird gespeichert...",
       "completing": "Wird abgeschlossen..."
     },
     "simulation": {
@@ -3070,9 +3056,7 @@
       "detach": "Von diesem Vertrag lösen",
       "toggleActive": "Rabattstatus ändern",
       "add": "Rabatt hinzufügen",
-      "cancel": "Abbrechen",
-      "save": "Speichern",
-      "saving": "Speichern…"
+      "cancel": "Abbrechen"
     },
     "attachment": {
       "shared": "Vertragszuordnung",
@@ -3153,8 +3137,6 @@
     "actions": {
       "edit": "Bearbeiten",
       "remove": "Blockkonfiguration entfernen",
-      "cancel": "Abbrechen",
-      "save": "Speichern",
       "issueNext": "Nächsten Block ausstellen"
     },
     "warnings": {
@@ -3308,5 +3290,54 @@
     "clientPeriodWithRate": "Paketpreis {{rate}} jeden {{cycle}} abrechnen (Kundenplan)",
     "clientPeriod": "Pro {{cycle}} Zeitraum abrechnen (Kundenplan)",
     "bundleRateScope": "Paketpreise enthalten keine nach Einheiten berechneten Leistungen. Diese Leistungen werden nach dem gewählten Zeitplan zusätzlich berechnet."
+  },
+  "marketplaceBinding": {
+    "title": "Marktplatz-Mengenverknüpfung & Preisregeln",
+    "subtitle": "Strikt auf diese Kundenvertragszuweisung beschränkt ({{currency}}). Mengenautorität und Preisrichtlinie werden unabhängig konfiguriert.",
+    "loading": "Marktplatz-Verknüpfung und Preissteuerung werden geladen...",
+    "errors": {
+      "subjectRequired": "Wählen Sie eine verknüpfte Pool- oder Abonnementzuordnung für beschaffte/zugewiesene Mengenautorität.",
+      "policyRequired": "Wählen Sie eine wiederverwendbare Preisrichtlinie für die Vertragspositions-Überschreibung.",
+      "fixedPriceRequired": "Geben Sie einen nicht-negativen festen Einzelpreis ein.",
+      "applyBlocked": "Vertragspreisveröffentlichung wurde durch einen Prüfkonflikt blockiert."
+    },
+    "toast": {
+      "bindingSaved": "Mengenautoritäts-Verknüpfung für diese Kundenvertragsposition gespeichert.",
+      "pricingSaved": "Preisregel der Vertragsposition aktualisiert.",
+      "alreadyApplied": "Vertragspreisänderung wurde bereits angewendet (idempotenter No-Op).",
+      "applied": "Vertragspreisänderung für die berechtigte Serviceperiode geplant."
+    },
+    "quantitySection": {
+      "title": "1. Verknüpfung der Mengenautorität",
+      "unbound": "Nicht verknüpft",
+      "authority": "Mengenautorität",
+      "subject": "Verknüpfter Pool / Abonnement",
+      "offer": "Lieferantenangebot-Kostenbasis",
+      "measure": "Messgröße",
+      "unit": "Maßeinheit",
+      "staleHours": "Veraltungsschwelle (Stunden)",
+      "effectiveStart": "Gültig ab",
+      "effectiveEnd": "Gültig bis (optional)",
+      "save": "Verknüpfung speichern"
+    },
+    "pricingSection": {
+      "title": "2. Preisrichtlinien-Steuerung (unabhängig von der Menge)",
+      "mode": "Preisquelle",
+      "policy": "Preisrichtlinie",
+      "timing": "Neupreis-Zeitpunkt überschreiben",
+      "offer": "Lieferantenangebot-Kostenbasis",
+      "costAuthority": "Kostenautorität überschreiben",
+      "fixedRate": "Vereinbarter fester Einzelpreis",
+      "currency": "Vertragswährung",
+      "save": "Preisregel speichern"
+    },
+    "previewSection": {
+      "periodStart": "Beginn der ersten berechtigten Periode",
+      "periodEnd": "Periodenende",
+      "runPreview": "Auswirkung auf erste berechtigte Periode prüfen",
+      "quantityHeading": "Mengenabgleich",
+      "pricingHeading": "Auswirkung auf Einzelpreis",
+      "apply": "Aktivieren & auf berechtigte Periode anwenden"
+    }
   }
 }

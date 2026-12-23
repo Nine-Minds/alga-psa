@@ -1061,7 +1061,7 @@ export function BentoHero({
         {hasUnsavedChanges ? (
           <Alert id={`${id}-unsaved-changes-banner`} variant="warning" className="mt-3">
             <AlertDescription>
-              {t('info.unsavedChanges', 'You have unsaved changes. Click "Save Changes" to apply them.')}
+              {t('info.unsavedChanges', 'You have unsaved changes. Click "Save changes" to apply them.')}
             </AlertDescription>
           </Alert>
         ) : null}
@@ -1282,7 +1282,7 @@ export function BentoHero({
             <>
               <div
                 ref={descriptionBodyRef}
-                className={`text-sm ${descriptionExpanded ? '' : 'max-h-40 overflow-hidden'}`}
+                className={`text-sm ${descriptionExpanded ? 'max-h-[60vh] overflow-y-auto overscroll-contain pr-1' : 'max-h-40 overflow-hidden'}`}
               >
                 {emailView.body(
                   <RichTextViewer id={`${id}-description-view`} content={descriptionContent} />,
@@ -1292,6 +1292,7 @@ export function BentoHero({
                 <button
                   id={`${id}-description-expand`}
                   type="button"
+                  aria-expanded={descriptionExpanded}
                   className="text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline mt-1"
                   onClick={() => setDescriptionExpanded((value) => !value)}
                 >
@@ -1352,8 +1353,8 @@ export function BentoHero({
             >
               <span className="font-bold">
                 {isSaving
-                  ? t('info.saving', 'Saving...')
-                  : `${t('info.saveChanges', 'Save Changes')} *`}
+                  ? t('common:actions.saving')
+                  : `${t('common:actions.saveChanges')} *`}
               </span>
               {!isSaving ? <Save className="ml-2 h-4 w-4" /> : null}
             </Button>

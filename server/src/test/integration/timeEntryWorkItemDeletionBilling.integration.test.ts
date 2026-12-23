@@ -34,6 +34,12 @@ let otherSheetId: string;
 let coworkerSheetId: string;
 let deleteWorkItem: typeof import('@alga-psa/scheduling/actions/timeEntryActions').deleteWorkItem;
 
+const grants = vi.hoisted(() => ({
+  check: async (_user: unknown, resource: string, action: string) =>
+    (resource === 'time_entry' && action === 'delete') ||
+    (canDelegateTenantWide && resource === 'time_sheet' && ['approve', 'read_all'].includes(action)),
+}));
+
 vi.mock('@alga-psa/auth', async () => {
   const actual = await vi.importActual<typeof import('@alga-psa/auth')>('@alga-psa/auth');
   return {
@@ -43,10 +49,15 @@ vi.mock('@alga-psa/auth', async () => {
       { tenant: tenantId },
       ...args,
     ),
-    hasPermission: vi.fn(async (_user: unknown, resource: string, action: string) =>
-      (resource === 'time_entry' && action === 'delete') ||
-      (canDelegateTenantWide && resource === 'time_sheet' && ['approve', 'read_all'].includes(action))),
+    hasPermission: vi.fn(grants.check),
   };
+});
+
+// The delegation core imports hasPermission from the rbac subpath, which the
+// package root only re-exports; both specifiers need the same stub.
+vi.mock('@alga-psa/auth/rbac', async () => {
+  const actual = await vi.importActual<typeof import('@alga-psa/auth/rbac')>('@alga-psa/auth/rbac');
+  return { ...actual, hasPermission: vi.fn(grants.check) };
 });
 
 vi.mock('@alga-psa/db', async () => {

@@ -8,7 +8,8 @@
       "apiKeys": "API Keys",
       "notifications": "Notifications",
       "calendar": "Calendar",
-      "keyboardShortcuts": "Keyboard Shortcuts"
+      "keyboardShortcuts": "Keyboard Shortcuts",
+      "equipment": "Equipment"
     },
     "basicInfo": {
       "title": "Basic Information"
@@ -32,9 +33,6 @@
       "timeZone": {
         "label": "Time Zone"
       }
-    },
-    "actions": {
-      "saveChanges": "Save Changes"
     },
     "notifications": {
       "title": "Notification Preferences",
@@ -334,7 +332,6 @@
           "editTitle": "Edit Inbound Webhook",
           "cancel": "Cancel",
           "create": "Create Webhook",
-          "save": "Save Changes",
           "saveUnavailable": "Continue"
         },
         "identity": {
@@ -559,6 +556,93 @@
           "next_version": "Next version"
         }
       },
+      "assetPayload": {
+        "entity": "Asset",
+        "fields": {
+          "name": "Name",
+          "asset_tag": "Asset tag",
+          "serial_number": "Serial number",
+          "asset_type": "Asset type",
+          "status": "Status",
+          "previous_status": "Previous status",
+          "location_id": "Location ID",
+          "changed_fields": "Changed fields",
+          "created_at": "Created at",
+          "updated_at": "Updated at",
+          "deleted_at": "Deleted at",
+          "client_id": "Client ID",
+          "checkout_id": "Checkout ID",
+          "item_kind": "Item kind",
+          "item_id": "Item ID",
+          "quantity": "Quantity",
+          "holder_kind": "Holder kind",
+          "holder_id": "Holder ID",
+          "holder_name": "Holder name",
+          "expected_checkin_at": "Expected check-in at",
+          "checked_out_at": "Checked out at",
+          "checked_in_at": "Checked in at",
+          "source": "Source",
+          "acceptance_state": "Acceptance state",
+          "note": "Note",
+          "transfer": "Transfer",
+          "previous_checkout_id": "Previous checkout ID",
+          "purchase_cost": "Purchase cost",
+          "purchase_cost_currency": "Purchase cost currency",
+          "purchase_date": "Purchase date",
+          "order_number": "Order number",
+          "vendor_id": "Vendor ID"
+        }
+      },
+      "checkoutPayload": {
+        "entity": "Checkout",
+        "fields": {
+          "asset_id": "Asset ID",
+          "name": "Name",
+          "asset_tag": "Asset tag",
+          "serial_number": "Serial number",
+          "asset_type": "Asset type",
+          "status": "Status",
+          "previous_status": "Previous status",
+          "location_id": "Location ID",
+          "changed_fields": "Changed fields",
+          "created_at": "Created at",
+          "updated_at": "Updated at",
+          "deleted_at": "Deleted at",
+          "client_id": "Client ID",
+          "item_kind": "Item kind",
+          "item_id": "Item ID",
+          "quantity": "Quantity",
+          "holder_kind": "Holder kind",
+          "holder_id": "Holder ID",
+          "holder_name": "Holder name",
+          "expected_checkin_at": "Expected check-in at",
+          "checked_out_at": "Checked out at",
+          "checked_in_at": "Checked in at",
+          "source": "Source",
+          "acceptance_state": "Acceptance state",
+          "note": "Note",
+          "requested_by_user_id": "Requested by user ID",
+          "requested_at": "Requested at",
+          "approved_by_user_id": "Approved by user ID",
+          "approved_at": "Approved at",
+          "rejected_by_user_id": "Rejected by user ID",
+          "rejected_at": "Rejected at",
+          "rejection_note": "Rejection note",
+          "checkin_requested_by_user_id": "Check-in requested by user ID",
+          "checkin_requested_at": "Check-in requested at",
+          "method": "Decision method",
+          "signer_name": "Signer name",
+          "accepted_at": "Accepted at",
+          "declined_at": "Declined at",
+          "transfer": "Transfer",
+          "previous_checkout_id": "Previous checkout ID",
+          "purchase_cost": "Purchase cost",
+          "purchase_cost_currency": "Purchase cost currency",
+          "purchase_date": "Purchase date",
+          "order_number": "Order number",
+          "vendor_id": "Vendor ID"
+        }
+      },
       "form": {
         "createTitle": "Create Webhook",
         "editTitle": "Edit Webhook",
@@ -577,8 +661,6 @@
         "retryConfig": "Retry Config JSON",
         "verifySsl": "Verify SSL certificates",
         "webhookActive": "Webhook is active",
-        "save": "Save Changes",
-        "saving": "Saving…",
         "create": "Create Webhook",
         "clear": "Clear",
         "delete": "Delete",
@@ -615,8 +697,7 @@
         "rotateSecret": "Rotate Secret",
         "rotating": "Rotating…",
         "retryFailed": "Retry Failed Deliveries",
-        "retryingFailed": "Retrying…",
-        "back": "Back to webhooks"
+        "retryingFailed": "Retrying…"
       },
       "deliveries": {
         "title": "Delivery History",
@@ -635,7 +716,31 @@
         "noResponseBody": "No response body captured.",
         "retry": "Retry",
         "previous": "Previous",
-        "next": "Next"
+        "next": "Next",
+        "skipReasons": {
+          "connection_inactive": "The client was disconnected or its key is no longer valid.",
+          "user_inactive": "The owner's account is inactive.",
+          "user_type_refused": "This type of user cannot receive events.",
+          "principal_tier": "The current plan does not cover this service principal.",
+          "principal_archived": "The service principal is archived.",
+          "credentials_refused": "The owner can no longer use API credentials.",
+          "ticket_read_refused": "The owner can no longer read tickets.",
+          "edition_unavailable": "MCP is not available in this edition.",
+          "events_disabled": "MCP event notifications were turned off.",
+          "tenant_suspended": "The workspace is suspended.",
+          "tenant_awaiting_acceptance": "The co-managed workspace has not been accepted yet.",
+          "product_unavailable": "Tickets are not available in this product.",
+          "unsupported_event": "MCP subscriptions do not support this event type.",
+          "ticket_missing": "The ticket no longer exists.",
+          "board_refused": "The owner cannot read this ticket's board.",
+          "ticket_refused": "The owner cannot read this ticket.",
+          "comment_refused": "The owner cannot read this comment.",
+          "subscription_expired": "The subscription had expired."
+        },
+        "waitReasons": {
+          "rate_limited": "The webhook stayed over its per-minute limit for too long, so the event was not sent.",
+          "lease_held": "Another delivery of the same event held it for too long, so this one was given up."
+        }
       },
       "messages": {
         "loadFailed": "Failed to load webhook settings.",
@@ -674,7 +779,38 @@
         "delivered": "delivered",
         "retrying": "retrying",
         "abandoned": "abandoned",
-        "pending": "pending"
+        "pending": "pending",
+        "failed": "failed",
+        "rejected": "rejected",
+        "skipped_access": "skipped, no access",
+        "wait_expired": "not sent, waited too long"
+      },
+      "mcp": {
+        "title": "MCP subscriptions",
+        "description": "Ticket event notifications that MCP clients asked for. AlgaPSA sends them to the address shown with each subscription, which is outside your workspace.",
+        "total": "Total subscriptions",
+        "empty": "No MCP subscriptions.",
+        "ownerFilter": "Owner",
+        "allOwners": "All owners",
+        "unknownOwner": "Unknown owner",
+        "expired": "Expired {{date}}",
+        "readOnly": "An MCP client manages this subscription. You can pause, resume or delete it, but not change it.",
+        "accessPaused": "Paused on {{date}} because the owner lost access. Restore the access before you resume it.",
+        "scope": {
+          "label": "Webhook type",
+          "webhooks": "Webhooks",
+          "subscriptions": "MCP subscriptions"
+        },
+        "columns": {
+          "owner": "Owner",
+          "connection": "Client connection",
+          "expires": "Expires"
+        },
+        "ownerKind": {
+          "mcp_user": "User",
+          "mcp_agent": "Agent",
+          "mcp_api_key": "API key"
+        }
       }
     },
     "apiKeys": {
@@ -693,7 +829,6 @@
         "actions": {
           "edit": "Edit",
           "override": "Override",
-          "save": "Save",
           "cancel": "Cancel",
           "reset": "Reset"
         },
@@ -761,7 +896,6 @@
   },
   "platformUpdates": {
     "detail": {
-      "back": "Back",
       "labels": {
         "info": "Info",
         "warning": "Warning",
@@ -845,6 +979,8 @@
       "signingSecretMissing": "Webhook signing secret is missing. Rotate the signing secret and try again.",
       "deliveryNotFound": "Delivery not found.",
       "testNotRetryable": "Test deliveries cannot be retried.",
+      "managedByMcp": "This webhook is managed by an MCP client. You can only pause, resume or delete it.",
+      "tenantImportActive": "No webhook is sent until the full import into this workspace is confirmed.",
       "payloadInvalid": "This delivery cannot be retried because the stored payload is invalid.",
       "unsupportedEventType": "Unsupported event type: {{eventTypes}}",
       "validation": {

@@ -9,8 +9,6 @@
       "invite": "Bjud in",
       "next": "Nästa",
       "retry": "Försök igen",
-      "save": "Spara",
-      "saving": "Sparar…",
       "skip": "Hoppa över",
       "submit": "Skicka in"
     },
@@ -61,7 +59,6 @@
     },
     "actions": {
       "finish": "Slutför konfigurationen",
-      "saving": "Sparar…",
       "completing": "Slutför konfigurationen…"
     },
     "shell": {
@@ -442,8 +439,6 @@
       "createdBadge": "Skapad",
       "invitedBadge": "Inbjuden",
       "actions": {
-        "saving": "Sparar…",
-        "save": "Spara",
         "sending": "Skickar…",
         "sendInvite": "Skicka inbjudan"
       }

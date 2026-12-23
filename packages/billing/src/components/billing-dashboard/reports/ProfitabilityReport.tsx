@@ -1,5 +1,9 @@
 'use client';
 
+import { profitabilityWarningItems as warningItems } from '../../../lib/profitabilityWarnings';
+import { buildProfitabilityCsv } from '../../../lib/ProfitabilityReportCsv';
+export { buildProfitabilityCsv } from '../../../lib/ProfitabilityReportCsv';
+
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { AlertCircle, ArrowLeft, ChevronDown, ChevronRight, Info, RefreshCw, Settings } from 'lucide-react';
@@ -17,6 +21,8 @@ import { PrintableSummary } from '@alga-psa/ui/components/PrintableSummary';
 import { PrintableTable, type PrintableTableColumn } from '@alga-psa/ui/components/PrintableTable';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useRegisterReportCsv } from '@alga-psa/ui/lib/reportCsv';
+import { isReportAccessRefusal } from '@alga-psa/reporting/catalog/reportRefusal';
 import type { ColumnDefinition } from '@alga-psa/types';
 import { getAgreementProfitability, getClientProfitability, getProfitabilitySummary, getTicketProfitability } from '@alga-psa/billing/actions/profitabilityReportActions';
 import type { AgreementProfitabilityRow, ClientProfitabilityRow, ContractLineProfitabilityRow, ProfitabilityMetricFields, ProfitabilitySummary, TicketProfitabilityRow } from '@alga-psa/billing/actions/profitabilityReportActions';
@@ -25,6 +31,7 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import type { HostedReportProps } from '@alga-psa/ui/lib/reportHost';
 
 type DateRange = {
   startDate: string;
@@ -68,39 +75,6 @@ function hasWarnings(fields: ProfitabilityMetricFields): boolean {
     || fields.materialCurrencyMismatchCount > 0;
 }
 
-function warningItems(fields: ProfitabilityMetricFields, t: ReturnType<typeof useTranslation>['t']): string[] {
-  return [
-    fields.uncostedMinutes > 0 && t('contractReports.profitability.warnings.uncostedMinutes', {
-      defaultValue: '{{hours}} uncosted hours',
-      hours: (fields.uncostedMinutes / 60).toFixed(1),
-    }),
-    fields.unattributedMinutes > 0 && t('contractReports.profitability.warnings.unattributedMinutes', {
-      defaultValue: '{{hours}} unattributed hours',
-      hours: (fields.unattributedMinutes / 60).toFixed(1),
-    }),
-    fields.unapprovedMinutes > 0 && t('contractReports.profitability.warnings.unapprovedMinutes', {
-      defaultValue: '{{hours}} unapproved hours included',
-      hours: (fields.unapprovedMinutes / 60).toFixed(1),
-    }),
-    fields.zeroDurationEntryCount > 0 && t('contractReports.profitability.warnings.zeroDuration', {
-      defaultValue: '{{count}} zero-duration entries',
-      count: fields.zeroDurationEntryCount,
-    }),
-    fields.uncostedMaterialCount > 0 && t('contractReports.profitability.warnings.uncostedMaterials', {
-      defaultValue: '{{count}} uncosted materials',
-      count: fields.uncostedMaterialCount,
-    }),
-    fields.unconvertedRevenueCount > 0 && t('contractReports.profitability.warnings.unconvertedRevenue', {
-      defaultValue: '{{count}} unconverted revenue rows',
-      count: fields.unconvertedRevenueCount,
-    }),
-    fields.materialCurrencyMismatchCount > 0 && t('contractReports.profitability.warnings.materialCurrencyMismatch', {
-      defaultValue: '{{count}} material currency mismatches',
-      count: fields.materialCurrencyMismatchCount,
-    }),
-  ].filter(Boolean) as string[];
-}
-
 function rowName(row: AgreementProfitabilityRow): string {
   return row.contractName;
 }
@@ -124,12 +98,19 @@ function attributionLabel(value: TicketProfitabilityRow['attribution'], t: Trans
   return t('contractReports.profitability.attribution.none', { defaultValue: 'None' });
 }
 
-const ProfitabilityReport: React.FC = () => {
+const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
   const { t } = useTranslation('msp/reports');
-  const { formatCurrency, formatDate } = useFormatters();
+  const { formatCurrency, formatDate, locale } = useFormatters();
   const defaultRange = useMemo(() => getLastCompleteMonthRange(), []);
-  const [dateRange, setDateRange] = useState<DateRange>(defaultRange);
+  // Hosted in the reports hub the window is the hub's, so the Start/End/Apply form steps aside: one
+  // range control on screen, and it is the one the URL carries.
+  const hosted = hostedRange !== undefined;
+  const [ownRange, setOwnRange] = useState<DateRange>(defaultRange);
   const [draftRange, setDraftRange] = useState<DateRange>(defaultRange);
+  const dateRange = useMemo<DateRange>(
+    () => (hostedRange ? { startDate: hostedRange.from, endDate: hostedRange.to } : ownRange),
+    [hostedRange?.from, hostedRange?.to, ownRange],
+  );
   const [summary, setSummary] = useState<ProfitabilitySummary | null>(null);
   const [clients, setClients] = useState<ClientProfitabilityRow[]>([]);
   const [agreements, setAgreements] = useState<AgreementProfitabilityRow[]>([]);
@@ -139,8 +120,17 @@ const ProfitabilityReport: React.FC = () => {
   const [expandedAgreements, setExpandedAgreements] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [noAccess, setNoAccess] = useState<string | null>(null);
 
   const currencyCode = summary?.currencyCode ?? 'USD';
+  // Export the three profitability tables for the range on screen.
+  useRegisterReportCsv(
+    useMemo(
+      () => (summary ? () => buildProfitabilityCsv({ summary, clients, agreements, tickets }, dateRange, t) : null),
+      [summary, clients, agreements, tickets, dateRange, t],
+    ),
+  );
+
   const formatCents = (cents: number): string => formatCurrency(cents / 100, currencyCode);
   const formatPercent = (value: number | null): string => (
     value === null
@@ -186,9 +176,18 @@ const ProfitabilityReport: React.FC = () => {
           (result) => isActionMessageError(result) || isActionPermissionError(result)
         );
         if (returnedError) {
-          setError(getErrorMessage(returnedError));
+          // A refusal from the report catalog — a plan floor, a permission, or the client scope this
+          // report cannot be narrowed to — is a boundary, not a fault, so it reads as the catalogued
+          // sentence rather than under a destructive "Error Loading Profitability" banner. Anything
+          // else is a real failure and keeps the alert.
+          if (isReportAccessRefusal(returnedError)) {
+            setNoAccess(getErrorMessage(returnedError));
+          } else {
+            setError(getErrorMessage(returnedError));
+          }
           return;
         }
+        setNoAccess(null);
         setSummary(summaryData);
         setClients(clientRows);
         setAgreements(agreementRows);
@@ -268,7 +267,7 @@ const ProfitabilityReport: React.FC = () => {
         {hasWarnings(record) && (
           <span
             className="inline-flex"
-            title={warningItems(record, t).join(t('contractReports.profitability.formats.listSeparator', { defaultValue: ', ' }))}
+            title={warningItems(record, t, locale).join(t('contractReports.profitability.formats.listSeparator', { defaultValue: ', ' }))}
           >
             <AlertCircle className="h-4 w-4 text-amber-600" aria-hidden="true" />
           </span>
@@ -468,7 +467,7 @@ const ProfitabilityReport: React.FC = () => {
     !selectedAgreementKey || ticket.clientContractId === selectedAgreementKey
   ));
 
-  const summaryWarnings = summary ? warningItems(summary, t) : [];
+  const summaryWarnings = summary ? warningItems(summary, t, locale) : [];
 
   const expandedAgreementRows = agreements.filter(
     (agreement) => expandedAgreements.has(agreement.clientContractId ?? agreement.rowType)
@@ -484,7 +483,7 @@ const ProfitabilityReport: React.FC = () => {
     event.preventDefault();
     setSelectedClient(null);
     setSelectedAgreement(null);
-    setDateRange(draftRange);
+    setOwnRange(draftRange);
   };
 
   if (loading) {
@@ -498,6 +497,14 @@ const ProfitabilityReport: React.FC = () => {
         </div>
         <Skeleton className="h-64 w-full" />
       </div>
+    );
+  }
+
+  if (noAccess) {
+    return (
+      <p id="profitability-no-access" className="text-sm text-[rgb(var(--color-text-600))]">
+        {noAccess}
+      </p>
     );
   }
 
@@ -517,6 +524,16 @@ const ProfitabilityReport: React.FC = () => {
   return (
     <div className="space-y-5" id="profitability-report">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+        {/* Hosted, the hub's header already names the report and describes it; a second title and
+            description under it was this pane's alone among the hosted ones. The timing note the title
+            carries is not repeated there, so it stays, beside the figures it qualifies. */}
+        {hosted ? (
+          <p className="text-sm text-muted-foreground">
+            {t('contractReports.profitability.timingTooltip', {
+              defaultValue: 'Revenue is filtered by invoice date. Labor cost is filtered by work date. Billed material cost follows invoice date; unbilled material cost follows created date.',
+            })}
+          </p>
+        ) : (
         <div>
           <div className="flex items-center gap-2">
             <h3 className="text-lg font-semibold">
@@ -536,7 +553,9 @@ const ProfitabilityReport: React.FC = () => {
             })}
           </p>
         </div>
+        )}
 
+        {hosted ? null : (
         <form className="flex flex-wrap items-end gap-2" onSubmit={applyDateRange}>
           <div className="space-y-1">
             <Label htmlFor="profitability-start-date">{t('contractReports.profitability.filters.startDate', { defaultValue: 'Start Date' })}</Label>
@@ -568,6 +587,7 @@ const ProfitabilityReport: React.FC = () => {
           </Button>
           <PrintButton id="profitability-print" type="button" variant="outline" />
         </form>
+        )}
       </div>
 
       {summary && !summary.costRatesConfigured && (

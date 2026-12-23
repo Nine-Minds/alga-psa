@@ -84,5 +84,14 @@ flags.
 * Provider webhooks are validated before queueing. Microsoft notifications are
   matched by subscription and `clientState`; Gmail Pub/Sub requests require a
   Google-signed bearer token.
+* Sender authentication comes from evidence stamped at ingestion, not from raw
+  headers read later. Only the topmost `Authentication-Results` block counts,
+  and only when its authserv-id is trusted for the provider: `mx.google.com`
+  for Gmail, `mx.microsoft.com` (or an omitted authserv-id) for Microsoft 365,
+  and the per-mailbox **Trusted Authentication-Results Servers** list for IMAP,
+  which is empty by default. Without a trusted result, internal-user
+  attribution fails closed. IMAP mailboxes can still credit a known contact
+  through a verified, aligned DKIM signature. See
+  [`../setup/imap.md`](../setup/imap.md#sender-authentication-on-imap-mailboxes).
 * Provider lookup, queue jobs, message fetches, and ticket writes retain tenant
   and provider identity across the pipeline.

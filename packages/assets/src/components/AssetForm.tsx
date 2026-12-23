@@ -5,6 +5,7 @@ import { useSWRConfig } from 'swr';
 import Link from 'next/link';
 import type {
   Asset,
+  CreateAssetInput,
   CreateAssetRequest,
   IClientLocation,
   IContact,
@@ -26,6 +27,10 @@ import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { createAsset, getAsset, updateAsset } from '../actions/assetActions';
+import { getAssetCheckouts } from '../actions/assetCheckoutActions';
+import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
+import { AssetHolderField } from './checkouts/AssetHolderField';
+import { applyAssetHolder, type AssetHolderSelection, type AssetOpenHolder } from './checkouts/applyAssetHolder';
 import { previewAssetNumber } from '../actions/assetNumberingActions';
 import {
   assetActionErrorFrom,
@@ -45,11 +50,17 @@ import { buildAssetTypeOptions, useAssetTypeRegistry } from './shared/useAssetTy
 import { buildAssetStatusOptions, useAssetStatusRegistry } from './shared/useAssetStatusOptions';
 import { CustomTypeFieldsPanel } from './shared/CustomTypeFieldsPanel';
 import { AssetSpecSelect } from '@alga-psa/ui/components/BuiltinAssetSpecFields';
-import { getClientBillingProfilesForAssets, getClientContactsForAssets, getClientLocationsForAssets, getVendorOptionsForAssets } from '../actions/clientLookupActions';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import {
+  getClientBillingProfilesForAssets,
+  getClientContactsForAssets,
+  getClientLocationsForAssets,
+  getTenantOwnClientForAssets,
+  getVendorOptionsForAssets,
+} from '../actions/clientLookupActions';
 import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
 import { Monitor, Network, Server, Smartphone, Printer as PrinterIcon, Router, Shield, Radio, Scale, MapPin, ExternalLink } from 'lucide-react';
-import { Text } from '@radix-ui/themes';
 import { useRegisterUIComponent } from '@alga-psa/ui/ui-reflection/useRegisterUIComponent';
 import { useClientDrawer } from '@alga-psa/ui';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -115,6 +126,14 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
   const [locationsError, setLocationsError] = useState<string | null>(null);
   const [selectedLocationId, setSelectedLocationId] = useState<string>('');
   const [customLocation, setCustomLocation] = useState('');
+  // S37 / F024: with `asset-checkout` on, the assignee field becomes a holder field saved through the checkout engine.
+  // useFeatureFlag returns { enabled, loading, ... }; the object itself is always truthy.
+  const assetCheckoutFlagState = useFeatureFlag('asset-checkout', { defaultValue: false });
+  const assetCheckoutFlag = !assetCheckoutFlagState.loading && assetCheckoutFlagState.enabled;
+  const [holder, setHolder] = useState<AssetHolderSelection>({ kind: 'contact', id: '' });
+  const [openHolder, setOpenHolder] = useState<AssetOpenHolder | null>(null);
+  const [openHolderLoaded, setOpenHolderLoaded] = useState(false);
+  const holderBaselineClientRef = React.useRef<string>('');
   const [clientContacts, setClientContacts] = useState<IContact[]>([]);
   const [contactsLoading, setContactsLoading] = useState(false);
   const [contactsError, setContactsError] = useState<string | null>(null);
@@ -131,6 +150,11 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
   const [tagPreview, setTagPreview] = useState<string | null>(null);
   const [addAnother, setAddAnother] = useState(false);
   const [previewRevision, setPreviewRevision] = useState(0);
+  const [tenantOwnClient, setTenantOwnClient] = useState<{ client_id: string; client_name: string } | null>(null);
+  const [tenantOwnClientLoading, setTenantOwnClientLoading] = useState(false);
+  const [tenantOwnClientError, setTenantOwnClientError] = useState<string | null>(null);
+  const previousCustomerClientIdRef = React.useRef<string>('');
+  const currentClientIdRef = React.useRef<string>('');
   const clientDrawer = useClientDrawer();
 
   useRegisterUIComponent({
@@ -219,6 +243,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
           ? data.warranty_end_date.split('T')[0]
           : '';
   
+        holderBaselineClientRef.current = data.client_id ?? '';
         setFormData({
           asset_type: data.asset_type,
           client_id: data.client_id,
@@ -313,6 +338,101 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
   
     void loadAsset();
   }, [assetId, createMode, t]);
+
+  const isMspOwned = formData.ownership === 'msp';
+  currentClientIdRef.current = formData.client_id;
+
+  useEffect(() => {
+    if (!isMspOwned) {
+      setTenantOwnClientError(null);
+      setTenantOwnClientLoading(false);
+      return;
+    }
+
+    let isMounted = true;
+    setTenantOwnClientLoading(true);
+    setTenantOwnClientError(null);
+
+    void getTenantOwnClientForAssets()
+      .then((ownClient) => {
+        if (!isMounted) return;
+        if (!ownClient) {
+          setTenantOwnClient(null);
+          setTenantOwnClientError(
+            t('assetForm.errors.mspDefaultCompanyMissing', {
+              defaultValue: 'No default company is configured for your organization. Set a default company in settings before saving an MSP-owned asset.',
+            })
+          );
+          if (currentClientIdRef.current) {
+            setFormData((prev) => ({
+              ...prev,
+              client_id: '',
+              location_id: null,
+              contact_name_id: null,
+              billing_profile_id: null,
+              location: '',
+            }));
+            setSelectedLocationId('custom');
+            setCustomLocation('');
+            setClientLocations([]);
+            setClientContacts([]);
+          }
+          return;
+        }
+
+        const previousClientId = currentClientIdRef.current;
+        const clientChanged = previousClientId !== ownClient.client_id;
+        if (clientChanged && previousClientId) {
+          previousCustomerClientIdRef.current = previousClientId;
+        }
+
+        setTenantOwnClient(ownClient);
+        setTenantOwnClientError(null);
+        if (clientChanged) {
+          setFormData((prev) => ({
+            ...prev,
+            client_id: ownClient.client_id,
+            location_id: null,
+            contact_name_id: null,
+            billing_profile_id: null,
+            location: '',
+          }));
+          setSelectedLocationId('custom');
+          setCustomLocation('');
+          setClientLocations([]);
+          setClientContacts([]);
+        }
+      })
+      .catch((err) => {
+        console.error('Error loading tenant own client for MSP asset:', err);
+        if (!isMounted) return;
+        setTenantOwnClient(null);
+        setTenantOwnClientError(
+          err instanceof Error && err.message
+            ? err.message
+            : t('assetForm.errors.mspDefaultCompanyLoadFailed', {
+                defaultValue: 'Unable to load your default company record.',
+              })
+        );
+        if (currentClientIdRef.current) {
+          setFormData((prev) => ({
+            ...prev,
+            client_id: '',
+            location_id: null,
+            contact_name_id: null,
+            billing_profile_id: null,
+            location: '',
+          }));
+        }
+      })
+      .finally(() => {
+        if (isMounted) setTenantOwnClientLoading(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [isMspOwned, t]);
 
   useEffect(() => {
     if (!createMode || !automaticTag || !formData.client_id) { setTagPreview(null); return; }
@@ -513,6 +633,100 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
       }
     ];
   }, [clientLocations, t]);
+
+  const handleOwnershipChange = (nextOwnership: 'client' | 'msp') => {
+    if (nextOwnership === (formData.ownership ?? 'client')) return;
+
+    if (nextOwnership === 'msp') {
+      if (formData.client_id && formData.client_id !== tenantOwnClient?.client_id) {
+        previousCustomerClientIdRef.current = formData.client_id;
+      }
+      if (tenantOwnClient && formData.client_id !== tenantOwnClient.client_id) {
+        setFormData((prev) => ({
+          ...prev,
+          ownership: 'msp',
+          client_id: tenantOwnClient.client_id,
+          location_id: null,
+          contact_name_id: null,
+          billing_profile_id: null,
+          location: '',
+        }));
+        setSelectedLocationId('custom');
+        setCustomLocation('');
+        setClientLocations([]);
+        setClientContacts([]);
+      } else {
+        setFormData((prev) => ({ ...prev, ownership: 'msp' }));
+      }
+      return;
+    }
+
+    // Switching back to client-owned: restore prior customer selection if we had one,
+    // or clear the locked MSP own company in create mode so the user picks a client.
+    setTenantOwnClientError(null);
+    const restoredClientId =
+      previousCustomerClientIdRef.current && previousCustomerClientIdRef.current !== tenantOwnClient?.client_id
+        ? previousCustomerClientIdRef.current
+        : (createMode ? '' : (asset?.client_id && asset.client_id !== tenantOwnClient?.client_id ? asset.client_id : ''));
+    const clientChanged = restoredClientId !== formData.client_id;
+    setFormData((prev) => ({
+      ...prev,
+      ownership: 'client',
+      ...(clientChanged
+        ? {
+            client_id: restoredClientId,
+            location_id: null,
+            contact_name_id: null,
+            billing_profile_id: null,
+            location: '',
+          }
+        : {}),
+    }));
+    if (clientChanged) {
+      setSelectedLocationId('custom');
+      setCustomLocation('');
+      setClientLocations([]);
+      setClientContacts([]);
+    }
+  };
+
+  // F024: the asset's current holder comes from its open checkout (the ledger is the source of truth).
+  useEffect(() => {
+    if (!assetCheckoutFlag || createMode || !assetId) return;
+    let cancelled = false;
+    void getAssetCheckouts(assetId)
+      .then((result) => {
+        if (cancelled) return;
+        const open = result && 'open_checkout' in result ? result.open_checkout : null;
+        if (open) {
+          setOpenHolder({
+            checkoutId: open.checkout_id,
+            kind: open.holder_kind,
+            id: open.holder_id,
+            name: open.holder_name,
+            clientId: open.holder_client_id,
+          });
+          setHolder({ kind: open.holder_kind, id: open.holder_id });
+        } else {
+          setOpenHolder(null);
+        }
+        // An error result leaves the holder untouched and unsaved: saving must not guess at it.
+        setOpenHolderLoaded(Boolean(result && 'open_checkout' in result));
+      })
+      .catch((err) => {
+        console.error('Error loading asset holder:', err);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [assetCheckoutFlag, createMode, assetId]);
+
+  // A holder belonging to the previous client is invalid for the new one (users are not client-bound).
+  useEffect(() => {
+    if (formData.client_id === holderBaselineClientRef.current) return;
+    holderBaselineClientRef.current = formData.client_id;
+    setHolder((current) => (current.kind === 'user' ? current : { kind: current.kind, id: '' }));
+  }, [formData.client_id]);
 
   const handleClientChange = (clientId: string) => {
     setFormData(prev => ({
@@ -1090,6 +1304,17 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
     }
     setAttributeErrors({});
 
+    if (isMspOwned && !formData.client_id) {
+      const missingCompanyMessage =
+        tenantOwnClientError ??
+        t('assetForm.errors.mspDefaultCompanyMissing', {
+          defaultValue: 'No default company is configured for your organization. Set a default company in settings before saving an MSP-owned asset.',
+        });
+      setSaveError(missingCompanyMessage);
+      toast.error(missingCompanyMessage);
+      return;
+    }
+
     setSaving(true);
     setSaveError(null);
     setFieldErrors({});
@@ -1219,12 +1444,15 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
         )
       ) as UpdateAssetRequest;
 
+      // F024: the holder is saved through the checkout engine, never as a direct assignee write.
+      if (assetCheckoutFlag) delete (cleanedData as Record<string, unknown>).contact_name_id;
+
       const safeFormData = retainReadableAssetUpdateFields(cleanedData, asset);
 
       // updateAsset RETURNS expected failures (validation, permission, not found)
       // rather than throwing: Next.js masks thrown messages in production builds.
       const result = createMode
-        ? await createAsset({ ...cleanedData, asset_tag: automaticTag ? '' : cleanedData.asset_tag } as CreateAssetRequest)
+        ? await createAsset({ ...cleanedData, asset_tag: automaticTag ? '' : cleanedData.asset_tag } as CreateAssetInput)
         : await updateAsset(assetId!, safeFormData);
 
       if (isAssetValidationError(result)) {
@@ -1252,6 +1480,17 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
 
       if (createMode) {
         const created = result as Asset;
+        if (assetCheckoutFlag && holder.id) {
+          // The asset exists now, so a refused checkout must not block leaving the form (or re-create the asset).
+          const holderResult = await applyAssetHolder(created.asset_id, null, holder);
+          if (!holderResult.ok) {
+            toast.error(t('assetForm.errors.holderSaveFailedCreate', {
+              defaultValue: 'Asset {{tag}} was created, but it could not be checked out: {{message}}',
+              tag: created.asset_tag,
+              message: holderResult.message,
+            }));
+          }
+        }
         toast.success(t('assetForm.create.success', { defaultValue: 'Asset {{tag}} created', tag: created.asset_tag }));
         if (addAnother) {
           setFormData((current) => ({ ...current, name: '', asset_tag: '', serial_number: '', manufacturer: '', model: '' }));
@@ -1266,6 +1505,21 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
           router.refresh();
         }
         return;
+      }
+
+      if (assetCheckoutFlag && openHolderLoaded) {
+        const holderResult = await applyAssetHolder(assetId!, openHolder, holder, formData.status);
+        if (!holderResult.ok) {
+          // The asset fields are saved; keep the form open so the holder can be corrected and saved again.
+          const message = t('assetForm.errors.holderSaveFailed', {
+            defaultValue: 'Asset saved, but the holder was not changed: {{message}}',
+            message: holderResult.message,
+          });
+          setSaveError(message);
+          toast.error(message);
+          await mutateCache(matchAssetCacheKeys([assetId!]));
+          return;
+        }
       }
 
       // The detail page renders from the client-side asset cache, so
@@ -1294,7 +1548,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
   if (loading) {
     return (
         <div id="asset-form-loading" className="flex min-h-[400px] items-center justify-center">
-          <div className="flex items-center gap-2 rounded-lg border border-dashed border-gray-200 px-4 py-2 text-sm text-gray-500">
+          <div className="flex items-center gap-2 rounded-lg border border-dashed border-[rgb(var(--color-border-200))] px-4 py-2 text-sm text-[rgb(var(--color-text-500))]">
             <Spinner size="sm" className="text-primary-500" />
             {t('assetForm.loading.assetDetails', { defaultValue: 'Loading asset details...' })}
           </div>
@@ -1314,11 +1568,9 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
 
   return (
     <div id="asset-form-container" className="space-y-4">
-      <div id="asset-form-header" className="flex justify-between items-center">
-        <h1 className="text-2xl font-bold text-[rgb(var(--color-text-900))]">
-          {createMode ? t('fullIntake.title', { defaultValue: 'Add asset' }) : t('assetForm.heading', { defaultValue: 'Edit Asset' })}
-        </h1>
-      </div>
+      {!createMode && (
+        <PageHeader id="asset-form-header" title={t('assetForm.heading', { defaultValue: 'Edit Asset' })} />
+      )}
 
       <form
         id="asset-edit-form"
@@ -1330,20 +1582,20 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
         <Card id="basic-info-section" className="p-4 border border-[rgb(var(--color-border-200))] space-y-4">
           <div id="asset-type-icon" className="flex flex-col items-center">
             {getAssetTypeIcon()}
-            <Text size="5" weight="medium" className="text-[rgb(var(--color-text-900))]">
+            <span className="text-xl font-medium text-[rgb(var(--color-text-900))]">
               {t('assetForm.sections.basicInformation', {
                 defaultValue: 'Basic Information'
               })}
-            </Text>
+            </span>
           </div>
 
           <div className="space-y-4">
             <div>
-              <Text size="4" weight="medium" className="text-[rgb(var(--color-text-900))]">
+              <span className="text-lg font-medium text-[rgb(var(--color-text-900))]">
                 {t('assetForm.sections.clientAndLocation', {
                   defaultValue: 'Client & Location'
                 })}
-              </Text>
+              </span>
               <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3">
                 <div>
                   <label htmlFor="asset-client-select" className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
@@ -1352,7 +1604,13 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                   <ClientPicker
                     id="asset-client-select"
                     selectedClientId={formData.client_id || null}
+                    knownClients={
+                      tenantOwnClient
+                        ? [{ client_id: tenantOwnClient.client_id, client_name: tenantOwnClient.client_name }]
+                        : undefined
+                    }
                     onSelect={(id) => {
+                      if (isMspOwned) return;
                       // The picker can emit null (clear); an asset keeps its client.
                       if (id) handleClientChange(id);
                     }}
@@ -1360,10 +1618,31 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                     onFilterStateChange={setClientFilterState}
                     clientTypeFilter={clientTypeFilter}
                     onClientTypeFilterChange={setClientTypeFilter}
-                    placeholder={t('assetForm.placeholders.selectClient', { defaultValue: 'Select client' })}
-                    disabled={saving}
+                    placeholder={
+                      isMspOwned && tenantOwnClientLoading
+                        ? t('assetForm.placeholders.loadingOwnCompany', { defaultValue: 'Loading your company…' })
+                        : t('assetForm.placeholders.selectClient', { defaultValue: 'Select client' })
+                    }
+                    disabled={saving || isMspOwned}
                     className="mt-1"
                   />
+                  {isMspOwned && tenantOwnClientError && (
+                    <Alert id="asset-msp-client-error" variant="destructive" className="mt-2" role="alert">
+                      <AlertDescription>{tenantOwnClientError}</AlertDescription>
+                    </Alert>
+                  )}
+                  {isMspOwned && !tenantOwnClientError && (
+                    <p id="asset-msp-client-hint" className="mt-2 text-sm text-[rgb(var(--color-text-600))]">
+                      {tenantOwnClientLoading
+                        ? t('assetForm.placeholders.loadingOwnCompany', { defaultValue: 'Loading your company…' })
+                        : t('assetForm.help.mspOwnedClient', {
+                            defaultValue: 'MSP-owned assets belong to your own company ({{companyName}}).',
+                            companyName:
+                              tenantOwnClient?.client_name ||
+                              t('assetForm.ownership.msp', { defaultValue: 'MSP-owned' }),
+                          })}
+                    </p>
+                  )}
                   {formData.client_id && (
                     <div className="mt-2 text-sm text-[rgb(var(--color-text-600))] flex flex-wrap items-center gap-2">
                       <MapPin className="h-4 w-4 text-primary-500" />
@@ -1459,43 +1738,57 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                   )}
                 </div>
 
-                <div>
-                  <label htmlFor="asset-contact-select" className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
-                    {t('assetForm.fields.assignedTo', { defaultValue: 'Assigned to' })}
-                  </label>
-                  <ContactPicker
-                    id="asset-contact-select"
-                    label={t('assetForm.fields.assignedTo', { defaultValue: 'Assigned to' })}
-                    contacts={clientContacts}
-                    value={formData.contact_name_id ?? ''}
-                    onValueChange={handleContactSelect}
-                    clientId={formData.client_id || undefined}
-                    placeholder={formData.client_id
-                      ? (contactsLoading
-                        ? t('assetForm.placeholders.loadingContacts', { defaultValue: 'Loading contacts…' })
-                        : t('assetForm.placeholders.selectContact', { defaultValue: 'Select a contact' }))
-                      : t('assetForm.placeholders.selectClientFirst', {
-                        defaultValue: 'Select a client first'
-                      })}
-                    disabled={!formData.client_id || contactsLoading || saving}
-                    buttonWidth="full"
+                {assetCheckoutFlag ? (
+                  <AssetHolderField
+                    id="asset-holder-field"
+                    value={holder}
+                    onChange={setHolder}
+                    clientId={formData.client_id}
+                    ownership={formData.ownership ?? 'client'}
+                    excludeAssetId={createMode ? null : assetId}
+                    valueLabel={openHolder?.kind === 'asset' && openHolder.id === holder.id ? openHolder.name : null}
+                    valueClientId={openHolder?.clientId ?? null}
+                    disabled={saving}
                   />
-                  {contactsError && (
-                    <p className="mt-2 text-sm text-red-600">{contactsError}</p>
-                  )}
-                  <p className="mt-2 text-sm text-[rgb(var(--color-text-600))]">
-                    {t('assetForm.help.assignedTo', {
-                      defaultValue: 'In the client portal, people with limited visibility see this device only if it is assigned to them or to someone who reports to them.'
-                    })}
-                  </p>
-                </div>
+                ) : (
+                  <div>
+                    <label htmlFor="asset-contact-select" className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
+                      {t('assetForm.fields.assignedTo', { defaultValue: 'Assigned to' })}
+                    </label>
+                    <ContactPicker
+                      id="asset-contact-select"
+                      label={t('assetForm.fields.assignedTo', { defaultValue: 'Assigned to' })}
+                      contacts={clientContacts}
+                      value={formData.contact_name_id ?? ''}
+                      onValueChange={handleContactSelect}
+                      clientId={formData.client_id || undefined}
+                      placeholder={formData.client_id
+                        ? (contactsLoading
+                          ? t('assetForm.placeholders.loadingContacts', { defaultValue: 'Loading contacts…' })
+                          : t('assetForm.placeholders.selectContact', { defaultValue: 'Select a contact' }))
+                        : t('assetForm.placeholders.selectClientFirst', {
+                          defaultValue: 'Select a client first'
+                        })}
+                      disabled={!formData.client_id || contactsLoading || saving}
+                      buttonWidth="full"
+                    />
+                    {contactsError && (
+                      <p className="mt-2 text-sm text-red-600">{contactsError}</p>
+                    )}
+                    <p className="mt-2 text-sm text-[rgb(var(--color-text-600))]">
+                      {t('assetForm.help.assignedTo', {
+                        defaultValue: 'In the client portal, people with limited visibility see this device only if it is assigned to them or to someone who reports to them.'
+                      })}
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
 
             <div className="border-t border-[rgb(var(--color-border-200))] pt-6">
-              <Text size="4" weight="medium" className="text-[rgb(var(--color-text-900))]">
+              <span className="text-lg font-medium text-[rgb(var(--color-text-900))]">
                 {t('assetForm.sections.assetBasics', { defaultValue: 'Asset Basics' })}
-              </Text>
+              </span>
               <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3">
                 <div className="md:col-span-2">
                   <label htmlFor="name" className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
@@ -1551,7 +1844,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                       // not in the new schema simply stop rendering.
                       const typeFields = createMode ? emptyBuiltinTypeFields(value) : {};
                       setFormData(prev => ({ ...prev, asset_type: value, ...typeFields }));
-                      if (createMode) setAsset({ asset_id: '', asset_type: value, status: 'active', ownership: 'client', ...typeFields } as Asset);
+                      if (createMode) setAsset({ asset_id: '', asset_type: value, status: 'active', ownership: formData.ownership ?? 'client', ...typeFields } as Asset);
                       setAttributeErrors({});
                     }}
                     options={assetTypeOptions}
@@ -1578,7 +1871,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                   <CustomSelect
                     id="ownership-select"
                     value={formData.ownership ?? 'client'}
-                    onValueChange={(value) => setFormData((prev) => ({ ...prev, ownership: value as 'client' | 'msp' }))}
+                    onValueChange={(value) => handleOwnershipChange(value as 'client' | 'msp')}
                     options={[
                       { value: 'client', label: t('assetForm.ownership.client', { defaultValue: 'Client-owned' }) },
                       { value: 'msp', label: t('assetForm.ownership.msp', { defaultValue: 'MSP-owned' }) },
@@ -1586,6 +1879,17 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                     className="mt-1"
                   />
                 </div>
+                {assetCheckoutFlag && !isMspOwned ? (
+                  <div className="flex items-end pb-1">
+                    {/* S41 / F064: formData.requestable is only ever set here, so with the flag off it is never sent. */}
+                    <Checkbox
+                      id="asset-requestable"
+                      label={t('assetForm.fields.requestable', { defaultValue: 'Requestable' })}
+                      checked={formData.requestable ?? asset?.requestable ?? false}
+                      onChange={(event) => setFormData((prev) => ({ ...prev, requestable: event.target.checked }))}
+                    />
+                  </div>
+                ) : null}
                 <div>
                   <label htmlFor="purchase_date" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
                     {t('assetForm.fields.purchaseDate', { defaultValue: 'Purchase Date' })}
@@ -1628,9 +1932,9 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
             </div>
 
             <div className="border-t border-[rgb(var(--color-border-200))] pt-6">
-              <Text size="4" weight="medium" className="text-[rgb(var(--color-text-900))]">
+              <span className="text-lg font-medium text-[rgb(var(--color-text-900))]">
                 {t('assetForm.sections.procurement', { defaultValue: 'Make & Purchase' })}
-              </Text>
+              </span>
               <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3">
                 <div>
                   <label htmlFor="asset-manufacturer-input" className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
@@ -1734,14 +2038,14 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
 
         {customTypeFields.length > 0 && (
           <Card id="custom-type-details" className="p-4 border border-[rgb(var(--color-border-200))]">
-            <Text size="5" weight="medium" className="block mb-3 text-[rgb(var(--color-text-900))]">
+            <span className="text-xl font-medium block mb-3 text-[rgb(var(--color-text-900))]">
               {selectedTypeEntry?.is_builtin
                 ? t('assetForm.additionalFields', { defaultValue: 'Additional fields' })
                 : t('assetForm.typeDetails.custom', {
                     defaultValue: '{{typeName}} Details',
                     typeName: selectedTypeEntry?.name,
                   })}
-            </Text>
+            </span>
             <CustomTypeFieldsPanel
               fields={customTypeFields}
               values={customAttributes}
@@ -1762,7 +2066,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
 
         {formData.asset_type === asset.asset_type && (asset.workstation || asset.network_device || asset.server || asset.mobile_device || asset.printer) && (
           <Card id="type-specific-details" className="p-4 border border-[rgb(var(--color-border-200))]">
-            <Text size="5" weight="medium" className="block mb-3 text-[rgb(var(--color-text-900))]">
+            <span className="text-xl font-medium block mb-3 text-[rgb(var(--color-text-900))]">
               {asset.workstation
                 ? t('assetForm.typeDetails.workstation', { defaultValue: 'Workstation Details' })
                 : asset.network_device
@@ -1778,7 +2082,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                       : t('assetForm.typeDetails.printer', {
                         defaultValue: 'Printer Details'
                       })}
-            </Text>
+            </span>
             {asset.workstation && renderWorkstationFields()}
             {asset.network_device && renderNetworkDeviceFields()}
             {asset.server && renderServerFields()}
@@ -1805,8 +2109,8 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
               disabled={saving}
             >
               {saving
-                ? t('common.actions.saving', { defaultValue: 'Saving...' })
-                : (createMode ? t('assetForm.create.submit', { defaultValue: 'Create asset' }) : t('assetForm.actions.saveChanges', { defaultValue: 'Save Changes' }))}
+                ? t('common:actions.saving')
+                : (createMode ? t('assetForm.create.submit', { defaultValue: 'Create asset' }) : t('common:actions.saveChanges'))}
             </Button>
           </div>
         )}

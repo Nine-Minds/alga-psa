@@ -8,6 +8,11 @@ const runAuthoritativeTemplatePreviewMock = vi.hoisted(() => vi.fn());
 const listExistingDocumentsForPreviewMock = vi.hoisted(() => vi.fn());
 const saveDocumentTemplateMock = vi.hoisted(() => vi.fn());
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+
 vi.mock('@monaco-editor/react', () => ({
   Editor: () => <div data-automation-id="monaco-editor-mock" />,
 }));

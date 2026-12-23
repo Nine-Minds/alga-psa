@@ -13,8 +13,6 @@
       "reactivate": "⟦Řḗȧƈŧīṽȧŧḗ⟧",
       "remove": "⟦Řḗḿȯṽḗ⟧",
       "retry": "⟦Řḗŧřẏ⟧",
-      "save": "⟦Şȧṽḗ⟧",
-      "saving": "⟦Şȧṽīƞɠ...⟧",
       "search": "⟦Şḗȧřƈħ⟧",
       "select": "⟦Şḗŀḗƈŧ⟧",
       "update": "⟦Ŭƥḓȧŧḗ⟧",
@@ -39,7 +37,11 @@
     "addContact": "⟦+ Ȧḓḓ Ƈȯƞŧȧƈŧ⟧",
     "actions": "⟦Ȧƈŧīȯƞş⟧",
     "searchPlaceholder": "⟦Şḗȧřƈħ ƈȯƞŧȧƈŧş, ƞȯŧḗş, ȧƞḓ īƞŧḗřȧƈŧīȯƞş⟧",
+    "clientFilter": {
+      "placeholder": "⟦Ȧŀŀ ƈŀīḗƞŧş⟧"
+    },
     "resetFilters": "⟦Řḗşḗŧ⟧",
+    "loadFailed": "⟦Ƈȯŭŀḓ ƞȯŧ ŀȯȧḓ ƈȯƞŧȧƈŧş.⟧",
     "unknownClient": "⟦Ŭƞķƞȯẇƞ Ƈŀīḗƞŧ⟧",
     "noClient": "⟦Ƞȯ Ƈŀīḗƞŧ⟧",
     "thisContact": "⟦ŧħīş ƈȯƞŧȧƈŧ⟧",
@@ -96,11 +98,9 @@
   "contactDetails": {
     "title": "⟦Ƈȯƞŧȧƈŧ Ḓḗŧȧīŀş⟧",
     "description": "⟦Ƈȯƞŧȧƈŧ ḓḗŧȧīŀ ṽīḗẇ ẇīŧħ ŧȧƀş, īƞŀīƞḗ ḗḓīŧīƞɠ, ƥȯřŧȧŀ ȧƈƈḗşş, ŧȧɠş, ȧƞḓ ƞȯŧḗş⟧",
-    "backToContacts": "⟦Ɓȧƈķ ŧȯ Ƈȯƞŧȧƈŧş⟧",
     "inactiveBadge": "⟦īƞȧƈŧīṽḗ⟧",
     "actions": {
-      "goToContact": "⟦Ɠȯ ŧȯ ƈȯƞŧȧƈŧ⟧",
-      "saveChanges": "⟦Şȧṽḗ Ƈħȧƞɠḗş⟧"
+      "goToContact": "⟦Ɠȯ ŧȯ ƈȯƞŧȧƈŧ⟧"
     },
     "tabs": {
       "details": "⟦Ḓḗŧȧīŀş⟧",
@@ -197,8 +197,7 @@
       "nameRequired": "⟦Ƞȧḿḗ īş řḗʠŭīřḗḓ⟧",
       "emailRequired": "⟦Ḗḿȧīŀ īş řḗʠŭīřḗḓ⟧",
       "invalidEmail": "⟦Īƞṽȧŀīḓ ḗḿȧīŀ ƒȯřḿȧŧ⟧",
-      "processingCsv": "⟦Ḗřřȯř ƥřȯƈḗşşīƞɠ ƇŞṼ ḓȧŧȧ⟧",
-      "importFailed": "⟦Īḿƥȯřŧ ƒȧīŀḗḓ⟧"
+      "processingCsv": "⟦Ḗřřȯř ƥřȯƈḗşşīƞɠ ƇŞṼ ḓȧŧȧ⟧"
     },
     "importOptions": {
       "updateExisting": {
@@ -211,20 +210,16 @@
       }
     },
     "results": {
-      "title": "⟦Īḿƥȯřŧ Řḗşŭŀŧş⟧",
       "downloadFailedRecords": "⟦Ḓȯẇƞŀȯȧḓ Ƒȧīŀḗḓ Řḗƈȯřḓş⟧"
     },
     "table": {
       "status": "⟦Şŧȧŧŭş⟧",
       "name": "⟦Ƞȧḿḗ⟧",
       "email": "⟦Ḗḿȧīŀ⟧",
-      "message": "⟦Ḿḗşşȧɠḗ⟧",
       "exists": "⟦Ḗẋīşŧş⟧",
       "issues": "⟦Īşşŭḗş⟧"
     },
     "tooltips": {
-      "importSuccessful": "⟦Īḿƥȯřŧ şŭƈƈḗşşƒŭŀ⟧",
-      "importFailed": "⟦Īḿƥȯřŧ ƒȧīŀḗḓ⟧",
       "validReady": "⟦Ṽȧŀīḓ - Řḗȧḓẏ ŧȯ īḿƥȯřŧ⟧",
       "invalidHasErrors": "⟦Īƞṽȧŀīḓ - Ħȧş ḗřřȯřş⟧"
     },
@@ -258,15 +253,6 @@
       "totalRecords": "⟦Ŧȯŧȧŀ řḗƈȯřḓş:⟧",
       "valid": "⟦Ṽȧŀīḓ:⟧",
       "invalid": "⟦Īƞṽȧŀīḓ:⟧"
-    },
-    "importing": {
-      "title": "⟦Īḿƥȯřŧīƞɠ Ƈȯƞŧȧƈŧş⟧",
-      "processing": "⟦Ƥřȯƈḗşşīƞɠ: {{current}} ȯƒ {{total}}⟧",
-      "currentItem": "⟦Ƈŭřřḗƞŧŀẏ ƥřȯƈḗşşīƞɠ: {{item}}⟧"
-    },
-    "complete": {
-      "title": "⟦Īḿƥȯřŧ Ƈȯḿƥŀḗŧḗ⟧",
-      "successMessage": "⟦Şŭƈƈḗşşƒŭŀŀẏ īḿƥȯřŧḗḓ {{count}} ƈȯƞŧȧƈŧş⟧"
     },
     "confirmUpdate": {
       "title": "⟦Ŭƥḓȧŧḗ Ḗẋīşŧīƞɠ Ƈȯƞŧȧƈŧş⟧",
@@ -991,6 +977,7 @@
       "groupInUse": "⟦Ƈȧƞƞȯŧ ḓḗŀḗŧḗ ṽīşīƀīŀīŧẏ ɠřȯŭƥ ẇħīŀḗ īŧ īş ȧşşīɠƞḗḓ ŧȯ ƈȯƞŧȧƈŧş⟧",
       "importEmailInvalid": "⟦Īƞṽȧŀīḓ ḗḿȧīŀ ƒȯřḿȧŧ ƒȯř ƈȯƞŧȧƈŧ: {{name}}⟧",
       "importClientMissing": "⟦Ƈŀīḗƞŧ ƞȯŧ ƒȯŭƞḓ ƒȯř ƈȯƞŧȧƈŧ: {{name}}⟧",
+      "importClientAmbiguous": "⟦Şḗṽḗřȧŀ ƈŀīḗƞŧş ȧřḗ ƞȧḿḗḓ {{name}} ẇīŧħ ḓīƒƒḗřḗƞŧ ƈȧƥīŧȧŀş⟧",
       "invalidEmailValue": "⟦Īƞṽȧŀīḓ ḗḿȧīŀ ƒȯřḿȧŧ: {{email}}⟧",
       "invalidData": "⟦Īƞṽȧŀīḓ ƈȯƞŧȧƈŧ ḓȧŧȧ⟧",
       "phoneExtensionInvalid": "⟦Ƥħȯƞḗ {{index}}: Ƥŀḗȧşḗ ḗƞŧḗř ȧ ṽȧŀīḓ ƥħȯƞḗ ḗẋŧḗƞşīȯƞ⟧",
@@ -1015,6 +1002,7 @@
         "readContacts": "⟦Ƈȧƞƞȯŧ řḗȧḓ ƈȯƞŧȧƈŧş⟧",
         "deleteContacts": "⟦Ƈȧƞƞȯŧ ḓḗŀḗŧḗ ƈȯƞŧȧƈŧş⟧",
         "createContacts": "⟦Ƈȧƞƞȯŧ ƈřḗȧŧḗ ƈȯƞŧȧƈŧş⟧",
+        "setClientDefaultContact": "⟦Ƈȧƞƞȯŧ şḗŧ ŧħḗ ƈŀīḗƞŧ'ş ḓḗƒȧŭŀŧ ƈȯƞŧȧƈŧ⟧",
         "updateContacts": "⟦Ƈȧƞƞȯŧ ŭƥḓȧŧḗ ƈȯƞŧȧƈŧş⟧",
         "managePhoneTypes": "⟦Ƈȧƞƞȯŧ ḿȧƞȧɠḗ ƥħȯƞḗ ŧẏƥḗş⟧",
         "updateClientUsers": "⟦Ẏȯŭ ḓȯ ƞȯŧ ħȧṽḗ ƥḗřḿīşşīȯƞ ŧȯ ŭƥḓȧŧḗ ƈŀīḗƞŧ ŭşḗřş⟧",
@@ -1024,6 +1012,8 @@
       "locationClientMismatch": "⟦Ŧħȧŧ ŀȯƈȧŧīȯƞ ƀḗŀȯƞɠş ŧȯ ȧƞȯŧħḗř ƈŀīḗƞŧ.⟧",
       "importLocationUnknown": "⟦Ƈȧƞƞȯŧ īḿƥȯřŧ {{name}}: ŧħḗ ŀȯƈȧŧīȯƞ \"{{location}}\" ḓȯḗş ƞȯŧ ḗẋīşŧ ƒȯř ŧħȧŧ ƈŀīḗƞŧ⟧",
       "importLocationNoClient": "⟦Ƈȧƞƞȯŧ īḿƥȯřŧ {{name}}: ŀȯƈȧŧīȯƞş ƞḗḗḓ ȧ ƈŀīḗƞŧ ȯƞ ŧħḗ şȧḿḗ řȯẇ⟧",
+      "importWorkArrangementInvalid": "⟦Ẇȯřķ ȧřřȧƞɠḗḿḗƞŧ ḿŭşŧ ƀḗ 'ȯƞ_şīŧḗ', 'ħẏƀřīḓ' ȯř 'řḗḿȯŧḗ'⟧",
+      "importEmailLabelRepeated": "⟦Ŧħḗ ḗḿȧīŀ ŀȧƀḗŀ \"{{label}}\" īş ŭşḗḓ ḿȯřḗ ŧħȧƞ ȯƞƈḗ īƞ ŧħīş řȯẇ⟧",
       "emailInUse": "⟦Ŧħīş ḗḿȧīŀ ȧḓḓřḗşş īş ȧŀřḗȧḓẏ īƞ ŭşḗ.⟧"
     }
   },

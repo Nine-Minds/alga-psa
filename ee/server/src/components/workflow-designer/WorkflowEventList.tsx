@@ -473,7 +473,7 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
     <ListDetailLayout
       id="workflow-events-layout"
       onBack={() => selectEvent(null)}
-      backLabel={t('eventList.actions.backToEvents', { defaultValue: 'Back to events' })}
+      backTo="workflowEvents"
       list={
       <div className="flex-1 min-h-0 flex flex-col gap-3">
         <Card className="p-3 space-y-2">

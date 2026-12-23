@@ -5,7 +5,9 @@
     "quoting": "Citando",
     "tax": "Imposto",
     "payments": "Pagamentos",
-    "costRates": "Taxas de custo"
+    "costRates": "Taxas de custo",
+    "priceBooks": "Listas de preços",
+    "pricingPolicies": "Políticas de preços"
   },
   "general": {
     "currency": {
@@ -78,9 +80,6 @@
           "placeholder": "por exemplo, 30, 7, 1",
           "help": "Dias antes da expiração para enviar notificações (separadas por vírgula)"
         }
-      },
-      "actions": {
-        "save": "Salvar"
       },
       "toast": {
         "updated": "As configurações de expiração de crédito foram atualizadas."
@@ -155,10 +154,6 @@
       "states": {
         "unnamedBoard": "Quadro sem nome"
       },
-      "actions": {
-        "save": "Salvar",
-        "saving": "Salvando..."
-      },
       "toast": {
         "updated": "As configurações de automação de renovação foram atualizadas."
       },
@@ -191,9 +186,6 @@
           "help": "As novas cotações são válidas por este número de dias."
         }
       },
-      "actions": {
-        "save": "Salvar"
-      },
       "toast": {
         "updated": "As configurações de cotações foram atualizadas."
       },
@@ -211,9 +203,6 @@
           "label": "Condições de pagamento",
           "help": "Aplica-se apenas a novas faturas. Faturas existentes e clientes com condições próprias as mantêm."
         }
-      },
-      "actions": {
-        "save": "Salvar"
       },
       "toast": {
         "updated": "As condições de pagamento padrão foram atualizadas."
@@ -251,8 +240,7 @@
       },
       "help": "Sem taxa predefinida, novos itens ficam isentos e clientes usam a taxa ativa mais antiga, se existir.",
       "actions": {
-        "save": "Guardar predefinição",
-        "saving": "A guardar..."
+        "save": "Guardar predefinição"
       },
       "toast": {
         "saved": "Taxa predefinida guardada."
@@ -322,8 +310,7 @@
       "loading": "Carregando configurações...",
       "actions": {
         "cancel": "Cancelar",
-        "save": "Salvar configurações",
-        "saving": "Salvando..."
+        "save": "Salvar configurações"
       },
       "toast": {
         "saved": "Configurações de origem de imposto salvas com sucesso."
@@ -358,10 +345,7 @@
         "add": "Adicionar região fiscal",
         "edit": "Editar",
         "activate": "Ativar",
-        "deactivate": "Desativar",
-        "cancel": "Cancelar",
-        "save": "Salvar alterações",
-        "saving": "Salvando..."
+        "deactivate": "Desativar"
       },
       "toast": {
         "created": "Região fiscal criada com sucesso.",
@@ -476,8 +460,6 @@
         "edit": "Editar",
         "delete": "Excluir",
         "cancel": "Cancelar",
-        "save": "Salvar",
-        "saving": "Salvando...",
         "deleting": "Excluindo..."
       },
       "delete": {
@@ -546,8 +528,6 @@
         "edit": "Editar",
         "delete": "Excluir",
         "cancel": "Cancelar",
-        "save": "Salvar",
-        "saving": "Salvando...",
         "deleting": "Excluindo..."
       },
       "delete": {
@@ -598,8 +578,6 @@
         "edit": "Editar",
         "delete": "Excluir",
         "cancel": "Cancelar",
-        "save": "Salvar",
-        "saving": "Salvando...",
         "deleting": "Excluindo..."
       },
       "delete": {
@@ -761,7 +739,6 @@
     "actions": {
       "add": "Adicionar tipo personalizado",
       "importFromStandard": "Importar de tipos de serviço padrão",
-      "save": "Salvar",
       "close": "Fechar"
     },
     "validation": {
@@ -879,8 +856,7 @@
       "delete": "Excluir",
       "addCurrency": "+ Adicionar moeda",
       "remove": "Remover",
-      "cancel": "Cancelar",
-      "saveChanges": "Salvar alterações"
+      "cancel": "Cancelar"
     },
     "bulk": {
       "selectedCount": "{{count}} selecionado",
@@ -937,7 +913,12 @@
       "deactivate": "Falha ao desativar o serviço"
     },
     "emptySearch": "Nenhum serviço corresponde à sua pesquisa.",
-    "clearFilters": "Limpar filtros"
+    "clearFilters": "Limpar filtros",
+    "removePrices": {
+      "title": "Retirar os preços atuais",
+      "message": "Esta ação retira {{retired}} linha(s) de preço atual, mantém {{history}} linha(s) histórica(s) anterior(es), limpa {{cleared}} linha(s) de preço futuro comum e preserva {{bookRows}} linha(s) futura(s) de tabela de preços publicada{{books}}.",
+      "confirm": "Remover preços"
+    }
   },
   "products": {
     "title": "Produtos",
@@ -1095,6 +1076,7 @@
       "summary": "Corrija os seguintes erros:",
       "serviceNameRequired": "O nome do serviço é obrigatório",
       "serviceTypeRequired": "O tipo de serviço é obrigatório",
+      "currencyRequired": "Selecione uma moeda ou aguarde o carregamento da moeda padrão.",
       "priceRequired": "É necessário pelo menos um preço",
       "billingMethodRequired": "O método de faturamento é obrigatório",
       "skuRequiredForHardware": "SKU é necessário para hardware",
@@ -1117,8 +1099,7 @@
       "addCurrency": "+ Adicionar moeda",
       "remove": "Remover",
       "cancel": "Cancelar",
-      "create": "Criar",
-      "save": "Salvar"
+      "create": "Criar"
     },
     "fields": {
       "productName": {
@@ -1205,10 +1186,22 @@
         "reorderQuantity": "Quantidade de reposição",
         "kitPricingMode": "Modo de preço do kit",
         "kitPricingSum": "Soma dos componentes",
-        "kitPricingFixed": "Preço fixo"
+        "kitPricingFixed": "Preço fixo",
+        "assetRole": "Função de ativo",
+        "assetRoleNone": "Nenhuma",
+        "assetRoleAccessory": "Acessório",
+        "assetRoleConsumable": "Consumível",
+        "assetRoleComponent": "Componente",
+        "assetRoleSerializedHint": "As retiradas de produtos das reservas de estoque do cliente só são suportadas para produtos não serializados.",
+        "requestable": "Solicitável através de pedidos de serviço"
       },
       "barcode": {
         "label": "Código de barras (UPC/EAN)"
+      },
+      "documents": {
+        "label": "Imagens e arquivos",
+        "help": "Somente para uso interno. Use um JPEG ou PNG como imagem do produto; arquivos HEIC não podem ser exibidos.",
+        "saveFirst": "Para adicionar imagens e arquivos, crie primeiro o produto e depois edite-o."
       }
     },
     "options": {
@@ -1278,8 +1271,7 @@
       },
       "actions": {
         "cancel": "Cancelar",
-        "save": "Salvar status de isenção fiscal",
-        "saving": "Salvando..."
+        "save": "Salvar status de isenção fiscal"
       }
     },
     "advanced": {
@@ -1332,7 +1324,6 @@
       "importWithResolutions": "Importar com resoluções",
       "remove": "Remover",
       "reset": "Reiniciar",
-      "save": "Salvar",
       "update": "Atualizar"
     },
     "columns": {
@@ -1426,6 +1417,7 @@
     },
     "tax": {
       "defaultRequiresActiveRate": "Configure pelo menos uma alíquota de imposto ativa antes de criar as configurações fiscais padrão.",
+      "componentInUse": "Remova este componente das taxas de imposto compostas antes de excluí-lo.",
       "componentNotFound": "Componente de imposto não encontrado. Ele pode ter sido atualizado ou excluído. Atualize a página e tente novamente.",
       "bracketNotFound": "Faixa de imposto não encontrada. Ela pode ter sido atualizada ou excluída. Atualize a página e tente novamente.",
       "holidayNotFound": "Isenção fiscal não encontrada. Ela pode ter sido atualizada ou excluída. Atualize a página e tente novamente.",
@@ -1476,10 +1468,6 @@
         "label": "Visualização do próximo número",
         "help": "Este é o número que será atribuído ao próximo registro."
       }
-    },
-    "actions": {
-      "save": "Salvar alterações",
-      "cancel": "Cancelar"
     },
     "dialog": {
       "title": "Atualizar configurações de numeração",
@@ -1646,8 +1634,7 @@
         "description": "Por quanto tempo o link de pagamento nos e-mails de fatura continua a funcionar (de 1 hora a 30 dias). Cada clique abre um novo pagamento seguro enquanto a fatura estiver por pagar."
       },
       "actions": {
-        "save": "Salvar configurações",
-        "saving": "Salvando..."
+        "save": "Salvar configurações"
       },
       "autopay": {
         "label": "Permitir pagamento automático",
@@ -1754,8 +1741,6 @@
       "edit": "Editar",
       "delete": "Excluir",
       "cancel": "Cancelar",
-      "save": "Salvar",
-      "saving": "Salvando...",
       "continue": "Continuar"
     },
     "warning": {
@@ -1792,7 +1777,6 @@
     "previewFailed": "Não foi possível carregar a pré-visualização da alteração de preço.",
     "skip": "Apenas guardar o preço",
     "apply": "Aplicar às linhas herdadas",
-    "applying": "A guardar…",
     "effectiveDate": "Data de vigência",
     "effectiveDateHint": "Por predefinição, o próximo limite do período de faturação.",
     "willChange": "Vai alterar",
@@ -1849,6 +1833,444 @@
       "exact": "Correspondência exata",
       "differs": "Difere do catálogo",
       "needsDecision": "Requer decisão"
+    }
+  },
+  "priceBooks": {
+    "actions": {
+      "discard": "Descartar",
+      "download": "Transferir",
+      "makeActiveAgain": "Reativar",
+      "menu": "Ações da lista de preços",
+      "newFromCsv": "Nova lista de preços a partir de CSV",
+      "withdraw": "Retirar",
+      "importReport": "Ver relatório de importação",
+      "importRevisionReport": "Ver relatório de importação (revisão {{revision}})"
+    },
+    "columns": {
+      "appliedAt": "Aplicada em",
+      "appliedBy": "Aplicada por",
+      "currencies": "Moedas",
+      "effectiveDate": "Data de entrada em vigor",
+      "items": "Itens",
+      "name": "Nome",
+      "status": "Estado"
+    },
+    "confirm": {
+      "discardMessage": "Descartar o rascunho \"{{name}}\"?",
+      "discardTitle": "Descartar rascunho",
+      "withdrawMessage": "Retirar \"{{name}}\"? Os seus preços ainda não entraram em vigor e serão removidos.",
+      "withdrawTitle": "Retirar lista de preços"
+    },
+    "description": "Uma lista de preços é um conjunto de preços do catálogo com nome e data. A ativa é a mais recente cuja data já chegou.",
+    "errors": {
+      "discardFailed": "Não foi possível descartar a lista de preços.",
+      "makeActiveFailed": "Não foi possível criar a lista de preços.",
+      "notApplied": "Só uma lista de preços aplicada pode ser reativada.",
+      "notEnabled": "As listas de preços não estão ativadas nesta conta.",
+      "notFound": "Lista de preços não encontrada.",
+      "permissionDenied": "Não tem permissão para fazer isto.",
+      "withdrawFailed": "Não foi possível retirar a lista de preços."
+    },
+    "import": {
+      "apply": "Aplicar lista de preços",
+      "applying": "A aplicar a lista de preços…",
+      "back": "Voltar",
+      "cancel": "Cancelar",
+      "config": {
+        "billingMethod": "Método de faturação dos novos serviços",
+        "method": {
+          "fixed": "Fixo",
+          "hourly": "Por hora",
+          "usage": "Utilização"
+        },
+        "save": "Atualizar pré-visualização",
+        "serviceType": "Tipo de serviço dos novos itens",
+        "serviceTypePlaceholder": "Selecione um tipo de serviço",
+        "required": "Algumas linhas criam itens novos. Escolha abaixo um tipo de serviço (e um método de faturamento para os serviços novos) e selecione Atualizar pré-visualização."
+      },
+      "errors": {
+        "slow": "A importação ainda está em curso. Verifique a lista de preços dentro de momentos.",
+        "unreadable": "Não foi possível ler esse arquivo. Verifique se é um arquivo CSV ou XLSX com linha de cabeçalho.",
+        "applyFailed": "A solicitação não retornou um status final. A importação pode ter sido salva. Use “Verificar status da importação salva” para reabrir este trabalho e consultar o resultado persistido.",
+        "recoveryState": "Status do trabalho salvo: {{jobState}}; status da lista de preços: {{bookStatus}}. Retome a importação salva quando estiver pronto.",
+        "recoveryPending": "A importação salva ainda está na fila ou em andamento. Verifique o status novamente em instantes.",
+        "recoveryUnavailable": "Não foi possível acessar o status da importação salva. Tente novamente em instantes; não envie o mesmo arquivo como uma nova lista de preços."
+      },
+      "impact": {
+        "columns": {
+          "client": "Cliente",
+          "contract": "Contrato",
+          "line": "Linha",
+          "rate": "Tarifa",
+          "basis": "Base de preço",
+          "period": "Período de serviço"
+        },
+        "custom": "Manter preço personalizado",
+        "excluded": "Excluídos",
+        "monthly": "Variação da receita mensal ({{currency}}): {{amount}}",
+        "title": "Impacto nos contratos",
+        "unreviewed": "Ainda não revistos",
+        "willChange": "Vão mudar"
+      },
+      "kind": {
+        "product": "Produto",
+        "service": "Serviço"
+      },
+      "map": {
+        "help": "Verifique que coluna contém o quê. As colunas definidas como \"Ignorar\" não são importadas.",
+        "ignore": "Ignorar",
+        "mapsTo": "Corresponde a",
+        "preview": "Pré-visualizar",
+        "required": "Mapeie uma coluna de preço e pelo menos um de SKU, nome ou referência do item.",
+        "sampleValues": "Valores de exemplo",
+        "sourceColumn": "Coluna no arquivo"
+      },
+      "next": "Seguinte",
+      "outcome": {
+        "ambiguous": "Ambíguo",
+        "conflict": "Conflito",
+        "create": "Criar",
+        "invalid": "Inválido",
+        "unchanged": "Sem alterações",
+        "unmatched": "Sem correspondência",
+        "update": "Atualizar"
+      },
+      "preview": {
+        "allOutcomes": "Todos os resultados",
+        "blocked": "{{count}} linhas não serão importadas. Corrija o arquivo e carregue-o novamente, ou aplique as restantes.",
+        "columns": {
+          "change": "Alteração",
+          "currency": "Moeda",
+          "current": "Preço atual",
+          "item": "Item",
+          "kind": "Tipo",
+          "new": "Novo preço",
+          "outcome": "Resultado",
+          "row": "Linha",
+          "itemAction": "Ação do item"
+        },
+        "noWrites": "Esta é uma pré-visualização. Ainda nada foi escrito no catálogo."
+      },
+      "result": {
+        "blocked": "Não importadas",
+        "created": "Criadas",
+        "done": "Concluído",
+        "download": "Transferir relatório",
+        "failed": "Falhadas",
+        "pending": "Pendentes",
+        "unchanged": "Sem alterações",
+        "updated": "Atualizadas",
+        "notPublished": "Status da importação: {{jobState}}; status da lista de preços: {{bookStatus}}. Reabra este trabalho ou tente novamente após resolver o problema relatado."
+      },
+      "targets": {
+        "category": "Categoria",
+        "cost": "Custo",
+        "cost_currency": "Moeda do custo",
+        "currency": "Moeda",
+        "description": "Descrição",
+        "is_active": "Ativo",
+        "item_kind": "Tipo (produto ou serviço)",
+        "item_ref": "Referência do item",
+        "name": "Nome",
+        "price": "Preço",
+        "priceIn": "Preço em {{currency}}",
+        "service_type": "Tipo de serviço",
+        "sku": "SKU",
+        "unit_of_measure": "Unidade de medida"
+      },
+      "title": "Nova lista de preços a partir de CSV",
+      "upload": {
+        "currency": "Moeda para células de moeda em branco",
+        "effectiveDate": "Data de entrada em vigor",
+        "file": "Arquivo CSV ou XLSX",
+        "name": "Nome da lista de preços",
+        "namePlaceholder": "ex.: 2025"
+      },
+      "recovery": {
+        "checkStatus": "Verificar status da importação salva"
+      },
+      "basis": {
+        "catalog": "Catálogo",
+        "custom": "Personalizado",
+        "override": "Tarifa do contrato",
+        "schedule": "Tabela de preços",
+        "unreviewed": "Não revisto",
+        "excluded": "Excluído"
+      },
+      "itemAction": {
+        "create": "Criar item",
+        "match": "Associar existente"
+      },
+      "resume": "Revisar e retomar a importação salva",
+      "marketplace": {
+        "destWholesale": "Custo grossista → Custo datado da oferta do fornecedor",
+        "destMsrp": "Preço de retalho sugerido (MSRP) → Apenas referência (nunca publicado como preço de venda MSP)",
+        "destSellCurrency": "Preço de venda MSP ({{currency}}) → Lista de preços do catálogo",
+        "destSell": "Preço de venda MSP → Lista de preços do catálogo",
+        "destinationsTitle": "Destinos das colunas monetárias",
+        "columns": {
+          "product": "Produto",
+          "offer": "Oferta do fornecedor",
+          "wholesale": "Custo grossista (Oferta)",
+          "msrp": "Preço sugerido (Apenas ref.)",
+          "sell": "Preço de venda MSP (Catálogo)",
+          "authority": "Fonte de autoridade"
+        },
+        "competingBadge": "Concorrentes: {{sources}}",
+        "chooseAuthority": "Selecionar fonte prevalecente",
+        "authorityConflictMessage": "Uma ou mais linhas partilham uma identidade de oferta de fornecedor com uma observação de custo de API ou extrato existente. Escolha a fonte prevalecente antes de aplicar; todas as observações concorrentes permanecem preservadas para reconciliação.",
+        "defaultAuthorityLabel": "Aplicar política de fonte de autoridade às linhas em conflito",
+        "rowsTitle": "Pré-visualização de custo grossista e referência de ofertas ({{count}} linhas)"
+      }
+    },
+    "reactivate": {
+      "confirm": "Criar lista de preços",
+      "date": "Data de entrada em vigor",
+      "help": "Isto cria uma nova lista de preços com as tarifas de \"{{name}}\". A original não é alterada.",
+      "impact": "{{willChange}} linhas de contrato vão mudar, {{custom}} mantêm um preço personalizado, {{unreviewed}} ainda não foram revistas.",
+      "name": "Nome da nova lista de preços",
+      "title": "Reativar lista de preços",
+      "columns": {
+        "client": "Cliente",
+        "contract": "Contrato",
+        "line": "Linha do contrato",
+        "period": "Período de serviço",
+        "currency": "Moeda",
+        "rate": "Atual → restaurado",
+        "rateDetails": "Tarifas por hora e por utilização",
+        "basis": "Base de preço"
+      },
+      "monthlyImpact": "Impacto mensal ({{currency}}): {{amount}}",
+      "previewPending": "A atualizar a pré-visualização do impacto…",
+      "previewFailed": "A pré-visualização do impacto não está disponível. Altere a data para tentar novamente.",
+      "rateLine": "{{current}} → {{next}} / {{unit}} · {{source}}",
+      "userTypeRate": "{{userType}}: {{rate}} / hora",
+      "tierRate": "{{min}}–{{max}}: {{rate}} / unidade",
+      "rateUnit": {
+        "hour": "hora",
+        "unit": "unidade"
+      },
+      "rateSource": {
+        "catalog": "tarifa do catálogo",
+        "contractOverride": "tarifa fixada no contrato",
+        "usageTiers": "escalões de utilização configurados"
+      },
+      "dateConflict": "Outra lista de preços ou um preço de catálogo já ocupa essa data de vigência. Escolha outra data.",
+      "items": {
+        "title": "Tarifas restauradas por item e moeda",
+        "item": "Item",
+        "kind": "Tipo",
+        "currency": "Moeda",
+        "current": "Atual",
+        "restored": "Restaurado",
+        "empty": "Esta lista de preços não restaura nenhuma tarifa."
+      },
+      "sections": {
+        "willChange": "Vão mudar",
+        "custom": "Manter preço personalizado",
+        "unreviewed": "Ainda não revistos",
+        "excluded": "Excluídos"
+      }
+    },
+    "status": {
+      "active": "Ativa",
+      "draft": "Rascunho",
+      "scheduled": "Agendada",
+      "superseded": "Substituída"
+    },
+    "toast": {
+      "discarded": "Rascunho descartado.",
+      "reactivated": "Lista de preços criada.",
+      "withdrawn": "Lista de preços retirada."
+    }
+  },
+  "algapay": {
+    "errors": {
+      "notEnabled": "O AlgaPay não está habilitado para esta conta.",
+      "permissionDenied": "Permissão negada: é necessário algapay:manage_connection.",
+      "invalidInput": "Solicitação inválida.",
+      "not_found": "Conexão AlgaPay não encontrada.",
+      "no_credentials": "A conexão AlgaPay não possui credenciais. Inicie ou reautorize a conexão.",
+      "credentials_rejected": "O AlgaPay rejeitou as credenciais armazenadas. Reautorize a conexão.",
+      "invalid_state": "Esta ação não é permitida no estado atual da conexão.",
+      "identity_mismatch": "A conexão AlgaPay não corresponde a esta instalação.",
+      "not_connected": "O AlgaPay não está conectado.",
+      "connection_unusable": "A conexão AlgaPay não pode ser usada para esta operação.",
+      "remote_revoke_pending": "A conexão AlgaPay anterior ainda possui uma desconexão remota pendente.",
+      "no_default_merchant": "Nenhum comerciante AlgaPay padrão ativo está configurado para esta conta.",
+      "mapping_not_active": "Este mapeamento de comerciante não está ativo.",
+      "transfer_reconciliation_pending": "Uma transferência de instalação está aguardando conciliação.",
+      "immutable_routing": "Faturas delegadas existentes não podem ser redirecionadas para outro comerciante ou conexão.",
+      "missing_grant": "A conexão AlgaPay não possui a permissão necessária.",
+      "capability_disabled": "O recurso AlgaPay solicitado não está habilitado para este comerciante.",
+      "stale_writer_generation": "Esta instalação foi substituída por um gravador autorizado mais recente. Conclua a transferência da instalação e a conciliação.",
+      "connection_revoked": "Esta conexão AlgaPay foi revogada.",
+      "notConfigured": "O AlgaPay não está configurado para esta instalação.",
+      "remote": "Não foi possível contatar o AlgaPay ou a solicitação foi recusada. Nenhuma alteração foi feita.",
+      "failed": "A ação do AlgaPay falhou."
+    }
+  },
+  "marketplace": {
+    "errors": {
+      "notEnabled": "O núcleo de Marketplace não está ativado para esta conta.",
+      "permissionDenied": "Permissão recusada para a configuração de Marketplace."
+    },
+    "policies": {
+      "title": "Políticas de preços de Marketplace",
+      "description": "Regras de preços reutilizáveis com histórico imutável para margem sobre custo, margem bruta alvo, tarifa fixa ou publicação no catálogo.",
+      "showArchived": "Mostrar políticas arquivadas",
+      "loading": "A carregar políticas de preços...",
+      "autoApply": "Aplicar automaticamente",
+      "actions": {
+        "new": "Nova política de preços",
+        "newVersion": "Nova versão",
+        "archive": "Arquivar",
+        "createPolicy": "Criar política",
+        "saveVersion": "Anexar versão"
+      },
+      "errors": {
+        "nameRequired": "O nome da política é obrigatório.",
+        "nonNegativeRate": "Introduza uma taxa percentual não negativa.",
+        "marginBelow100": "A margem bruta alvo deve ser estritamente inferior a 100%.",
+        "fixedAmountRequired": "Introduza um preço unitário fixo não negativo."
+      },
+      "toast": {
+        "versionCreated": "Nova versão da política de preços guardada.",
+        "created": "Política de preços criada.",
+        "archived": "Política de preços arquivada."
+      },
+      "columns": {
+        "name": "Política",
+        "mode": "Regra",
+        "timing": "Momento de atualização de preço",
+        "authority": "Autoridade de custo",
+        "version": "Versão",
+        "status": "Estado",
+        "actions": "Ações"
+      },
+      "modeSummary": {
+        "markup": "Margem sobre custo {{rate}}",
+        "targetMargin": "Margem alvo {{rate}}",
+        "fixedRate": "Fixo {{amount}}",
+        "catalogPrice": "Preço de catálogo"
+      },
+      "timing": {
+        "renewalOnly": "Apenas na renovação",
+        "nextBoundary": "Próximo limite do período de serviço"
+      },
+      "authority": {
+        "inheritOffer": "Da oferta"
+      },
+      "dialog": {
+        "versionTitle": "Nova versão para {{name}}",
+        "createTitle": "Criar política de preços"
+      },
+      "fields": {
+        "name": "Nome da política",
+        "namePlaceholder": "ex.: Margem alvo padrão de 20%",
+        "description": "Descrição",
+        "mode": "Modo de preço",
+        "currency": "Restrição de moeda",
+        "targetMarginPercent": "Margem bruta alvo (%) — estritamente abaixo de 100%",
+        "markupPercent": "Percentagem de margem (%) — não negativa",
+        "fixedPrice": "Preço unitário de venda fixo",
+        "repricingTiming": "Calendário de atualização",
+        "costAuthority": "Política de autoridade de custo",
+        "unit": "Restrição de unidade (opcional)",
+        "unitPlaceholder": "ex.: licença",
+        "effectiveStart": "Vigor desde",
+        "autoApply": "Permitir atualização automática autorizada nos limites elegíveis"
+      },
+      "modes": {
+        "markup": "Margem sobre custo (%)",
+        "targetMargin": "Margem bruta alvo (%)",
+        "fixedRate": "Tarifa unitária fixa",
+        "catalogPrice": "Preço de catálogo"
+      },
+      "archive": {
+        "title": "Arquivar política de preços",
+        "message": "Arquivar \"{{name}}\"? As decisões de preço históricas existentes permanecem preservadas."
+      }
+    },
+    "product": {
+      "title": "Ofertas de fornecedores e preços de Marketplace",
+      "subtitle": "Associe vários SKU e prazos de distribuidores a este produto, escolha a autoridade de custo quando as fontes competem e pré-visualize preços baseados em regras.",
+      "loading": "A carregar ofertas de fornecedores e regras de preços...",
+      "actions": {
+        "linkOffer": "Associar oferta do fornecedor"
+      },
+      "toast": {
+        "authorityUpdated": "Política de fonte de autoridade atualizada. Todas as observações de custo concorrentes permanecem preservadas.",
+        "offerLinked": "Oferta do fornecedor associada ao produto.",
+        "manualCostSaved": "Custo manual atribuído registado.",
+        "policyRemoved": "Política de preços do produto removida.",
+        "policyAssigned": "Política de preços do produto guardada.",
+        "alreadyPublished": "O preço do catálogo já tinha sido publicado (operação idempotente).",
+        "published": "Preço do catálogo publicado."
+      },
+      "errors": {
+        "invalidCost": "Introduza um custo unitário não negativo.",
+        "noteRequired": "Forneça uma nota de atribuição a explicar o custo grossista manual.",
+        "publishBlocked": "Publicação no catálogo bloqueada por um conflito de revisão."
+      },
+      "offers": {
+        "vendor": "Fornecedor",
+        "offer": "Oferta / SKU",
+        "term": "Prazo",
+        "effectiveCost": "Custo grossista efetivo",
+        "governing": "Prevalecente: {{source}}",
+        "competingSources": "Concorrentes: {{sources}}",
+        "msrpRef": "Ref. MSRP: {{amount}}",
+        "authorityPolicy": "Fonte de autoridade",
+        "authorityUnset": "Não definida",
+        "recordManualCost": "Custo manual",
+        "empty": "Ainda não existem ofertas de fornecedores de Marketplace associadas a este produto."
+      },
+      "policy": {
+        "title": "Política de preços do produto",
+        "selectPolicy": "Política de preços",
+        "none": "Nenhuma (preços manuais de catálogo)",
+        "costBasisOffer": "Oferta base de custo",
+        "autoSingleOffer": "Automático (quando apenas uma oferta está associada)",
+        "authorityOverride": "Substituição de autoridade de custo",
+        "inheritAuthority": "Usar predefinição de oferta / política",
+        "timingOverride": "Substituição de calendário",
+        "inheritTiming": "Usar predefinição da política",
+        "effectiveDate": "Data de efeito da publicação",
+        "saveRule": "Guardar regra do produto",
+        "previewPublish": "Pré-visualizar preço de catálogo"
+      },
+      "preview": {
+        "title": "Pré-visualização de publicação no catálogo",
+        "proposedPrice": "Preço de venda proposto:",
+        "effectiveDate": "Data de efeito:",
+        "costBasis": "Custo grossista: {{cost}} ({{source}})",
+        "apply": "Aplicar preço de catálogo"
+      },
+      "linkDialog": {
+        "title": "Associar oferta do fornecedor",
+        "save": "Associar oferta",
+        "existingOffer": "Associar uma oferta não mapeada (opcional)",
+        "createNew": "Criar nova oferta de fornecedor",
+        "vendor": "Fornecedor / distribuidor",
+        "noVendor": "Não especificado",
+        "offerName": "Nome da oferta",
+        "offerCode": "SKU do fornecedor / código de oferta",
+        "commitmentTerm": "Compromisso",
+        "billingTerm": "Período de faturação",
+        "currency": "Moeda",
+        "authority": "Política inicial de autoridade de custo"
+      },
+      "manualCost": {
+        "title": "Registar custo grossista manual — {{offer}}",
+        "save": "Registar custo manual",
+        "amount": "Custo unitário grossista",
+        "currency": "Moeda",
+        "unit": "Unidade de medida",
+        "effectiveDate": "Vigor desde",
+        "note": "Nota de atribuição (obrigatória)",
+        "notePlaceholder": "ex.: Orçamento por e-mail do distribuidor ref. #4412"
+      }
     }
   }
 }

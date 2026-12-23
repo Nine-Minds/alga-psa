@@ -26,6 +26,10 @@ export const WEBHOOK_TICKET_PAYLOAD_FIELDS = [
   'new_response_state',
   'priority_id',
   'priority_name',
+  'previous_priority_id',
+  'previous_priority_name',
+  'new_priority_id',
+  'new_priority_name',
   'client_id',
   'client_name',
   'contact_name_id',
@@ -33,7 +37,15 @@ export const WEBHOOK_TICKET_PAYLOAD_FIELDS = [
   'contact_email',
   'assigned_to',
   'assigned_to_name',
+  'previous_assigned_to',
+  'previous_assigned_to_name',
   'assigned_team_id',
+  'sla_policy_id',
+  'sla_policy_name',
+  'sla_stage',
+  'sla_target_at',
+  'sla_breached_at',
+  'sla_overdue_seconds',
   'board_id',
   'board_name',
   'category_id',
@@ -42,6 +54,8 @@ export const WEBHOOK_TICKET_PAYLOAD_FIELDS = [
   'updated_at',
   'closed_at',
   'due_date',
+  'ticket_origin',
+  'source',
   'tags',
   'comment',
   'changes',
@@ -109,6 +123,117 @@ export const WEBHOOK_CONTACT_PAYLOAD_FIELDS = ['client_id', 'changed_fields'] as
 export const WEBHOOK_CLIENT_LOCATION_PAYLOAD_FIELDS = ['client_id', 'changed_fields'] as const;
 
 /**
+ * Commercial asset fields are selectable in `payload_fields.asset` /
+ * `payload_fields.checkout`, but excluded by default even when `payload_fields`
+ * is `null` or `payload_fields[entity]` is `null`/omitted. License keys
+ * (`product_key`, `license_key`, etc.) are never in any allowlist and never emitted.
+ */
+export const WEBHOOK_COMMERCIAL_PAYLOAD_FIELDS = [
+  'purchase_cost',
+  'purchase_cost_currency',
+  'purchase_date',
+  'order_number',
+  'vendor_id',
+] as const;
+
+export type WebhookCommercialPayloadField = (typeof WEBHOOK_COMMERCIAL_PAYLOAD_FIELDS)[number];
+
+/**
+ * Selectable fields for `asset.*` webhook payloads. `asset_id` is always
+ * included through ALWAYS_INCLUDED_KEYS_BY_ENTITY.
+ */
+export const WEBHOOK_ASSET_PAYLOAD_FIELDS = [
+  // Asset identity & lifecycle
+  'name',
+  'asset_tag',
+  'serial_number',
+  'asset_type',
+  'status',
+  'previous_status',
+  'location_id',
+  'changed_fields',
+  'created_at',
+  'updated_at',
+  'deleted_at',
+  // Client
+  'client_id',
+  // Checkout & holder
+  'checkout_id',
+  'item_kind',
+  'item_id',
+  'quantity',
+  'holder_kind',
+  'holder_id',
+  'holder_name',
+  'expected_checkin_at',
+  'checked_out_at',
+  'checked_in_at',
+  'source',
+  'acceptance_state',
+  'note',
+  'transfer',
+  'previous_checkout_id',
+  // Opt-in-only commercial fields
+  ...WEBHOOK_COMMERCIAL_PAYLOAD_FIELDS,
+] as const;
+
+export type WebhookAssetPayloadField = (typeof WEBHOOK_ASSET_PAYLOAD_FIELDS)[number];
+
+/**
+ * Selectable fields for `checkout.*` webhook payloads. `checkout_id` is always
+ * included through ALWAYS_INCLUDED_KEYS_BY_ENTITY.
+ */
+export const WEBHOOK_CHECKOUT_PAYLOAD_FIELDS = [
+  // Asset identity & lifecycle
+  'asset_id',
+  'name',
+  'asset_tag',
+  'serial_number',
+  'asset_type',
+  'status',
+  'previous_status',
+  'location_id',
+  'changed_fields',
+  'created_at',
+  'updated_at',
+  'deleted_at',
+  // Client
+  'client_id',
+  // Checkout & holder
+  'item_kind',
+  'item_id',
+  'quantity',
+  'holder_kind',
+  'holder_id',
+  'holder_name',
+  'expected_checkin_at',
+  'checked_out_at',
+  'checked_in_at',
+  'source',
+  'acceptance_state',
+  'note',
+  'requested_by_user_id',
+  'requested_at',
+  'approved_by_user_id',
+  'approved_at',
+  'rejected_by_user_id',
+  'rejected_at',
+  'rejection_note',
+  'checkin_requested_by_user_id',
+  'checkin_requested_at',
+  'method',
+  'signer_name',
+  'accepted_at',
+  'declined_at',
+  'transfer',
+  'previous_checkout_id',
+  // Opt-in-only commercial fields
+  ...WEBHOOK_COMMERCIAL_PAYLOAD_FIELDS,
+] as const;
+
+export type WebhookCheckoutPayloadField = (typeof WEBHOOK_CHECKOUT_PAYLOAD_FIELDS)[number];
+
+/**
  * Per-entity selectable payload field registry. New entities are added here so
  * validation, OpenAPI docs, UI controls, and runtime projection stay aligned.
  */
@@ -119,6 +244,8 @@ export const WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY = {
   contact: WEBHOOK_CONTACT_PAYLOAD_FIELDS,
   client_location: WEBHOOK_CLIENT_LOCATION_PAYLOAD_FIELDS,
   quote: WEBHOOK_QUOTE_PAYLOAD_FIELDS,
+  asset: WEBHOOK_ASSET_PAYLOAD_FIELDS,
+  checkout: WEBHOOK_CHECKOUT_PAYLOAD_FIELDS,
 } as const satisfies Record<string, readonly string[]>;
 
 export type WebhookPayloadEntity = keyof typeof WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY;
@@ -146,7 +273,37 @@ export const ALWAYS_INCLUDED_KEYS_BY_ENTITY = {
   contact: ['contact_id'],
   client_location: ['location_id'],
   quote: ['quote_id'],
+  asset: ['asset_id'],
+  checkout: ['checkout_id'],
 } as const satisfies Record<WebhookPayloadEntity, readonly string[]>;
+
+/**
+ * Per-entity selectable fields that are EXCLUDED by default when
+ * `payload_fields` is `null` or `payload_fields[entity]` is `null`/omitted.
+ * Subscribers only receive these fields when they explicitly name them in
+ * `payload_fields[entity]`.
+ */
+export const OPT_IN_ONLY_PAYLOAD_FIELDS_BY_ENTITY: Partial<
+  Record<WebhookPayloadEntity, readonly string[]>
+> = {
+  asset: WEBHOOK_COMMERCIAL_PAYLOAD_FIELDS,
+  checkout: WEBHOOK_COMMERCIAL_PAYLOAD_FIELDS,
+};
+
+export function optInOnlyPayloadFieldsForEntity(entity: string): readonly string[] {
+  return OPT_IN_ONLY_PAYLOAD_FIELDS_BY_ENTITY[entity as WebhookPayloadEntity] ?? [];
+}
+
+/**
+ * Default selectable fields for an entity (every selectable field except
+ * opt-in-only fields). Used by the admin UI so opt-in-only fields start
+ * unchecked and saving the default selection stores `null`.
+ */
+export function defaultSelectablePayloadFieldsForEntity(entity: string): string[] {
+  const all = (WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY as Record<string, readonly string[]>)[entity] ?? [];
+  const optInOnly = new Set<string>(optInOnlyPayloadFieldsForEntity(entity));
+  return optInOnly.size === 0 ? [...all] : all.filter((field) => !optInOnly.has(field));
+}
 
 /**
  * Per-webhook payload field configuration:
@@ -206,8 +363,9 @@ export function webhookEntityForEventType(publicEventType: string): string {
 
 /**
  * Project a fully-built webhook payload down to a per-subscriber field
- * allowlist for the given entity. Returns the original payload unchanged
- * when `allowedFields` is null (the default: no filtering, full payload).
+ * allowlist for the given entity. When `allowedFields` is null (the default),
+ * returns the payload minus any `OPT_IN_ONLY_PAYLOAD_FIELDS_BY_ENTITY` keys
+ * (returning the original object reference unchanged when nothing is excluded).
  */
 export function applyPayloadAllowlist<T extends Record<string, unknown>>(
   entity: string,
@@ -216,7 +374,21 @@ export function applyPayloadAllowlist<T extends Record<string, unknown>>(
   extraAlwaysIncluded: string[] = [],
 ): T {
   if (allowedFields === null) {
-    return payload;
+    const optInOnly = optInOnlyPayloadFieldsForEntity(entity);
+    if (optInOnly.length === 0) {
+      return payload;
+    }
+    const excluded = new Set<string>(optInOnly);
+    if (!Object.keys(payload).some((key) => excluded.has(key))) {
+      return payload;
+    }
+    const projected: Record<string, unknown> = {};
+    for (const key of Object.keys(payload)) {
+      if (!excluded.has(key)) {
+        projected[key] = payload[key];
+      }
+    }
+    return projected as T;
   }
 
   const allowed = new Set<string>(allowedFields);

@@ -3,6 +3,8 @@ import { registerAdminRoutes } from './routes/admin';
 import { registerAccessControlUserRoutes } from './routes/accessControlUsers';
 import { registerAssetRoutes } from './routes/assets';
 import { registerAssetAuditRoutes } from './routes/assetAudits';
+import { registerLicenseRoutes } from './routes/licenses';
+import { registerCheckoutRoutes } from './routes/checkouts';
 import { registerRmmIntegrationRoutes } from './routes/rmmIntegrations';
 import { registerAuthRoutes } from './routes/auth';
 import { registerBillingRoutes } from './routes/billing';
@@ -62,6 +64,8 @@ export function buildBaseRegistry(options: RegistryInitOptions = {}): ApiOpenApi
   registerAccessControlUserRoutes(registry);
   registerAssetRoutes(registry);
   registerAssetAuditRoutes(registry);
+  registerLicenseRoutes(registry);
+  registerCheckoutRoutes(registry);
   registerRmmIntegrationRoutes(registry);
   registerBillingRoutes(registry);
   registerChatRoutes(registry);

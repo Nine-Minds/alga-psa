@@ -109,14 +109,10 @@
     "saveDocumentError": "Échec de l'enregistrement du document",
     "timeEntryUpdatedSuccess": "Saisie de temps mise à jour avec succès",
     "timeEntryUpdatedError": "Échec de la mise à jour de la saisie de temps",
-    "backToNotification": "Retour à la notification",
     "documentTitleEdit": "Modifier le document",
     "documentTitleViewer": "Visionneuse de documents",
     "actions": {
-      "edit": "Modifier",
-      "cancel": "Annuler",
-      "save": "Enregistrer",
-      "saving": "Enregistrement..."
+      "edit": "Modifier"
     },
     "menu": {
       "openMenu": "Ouvrir le menu",

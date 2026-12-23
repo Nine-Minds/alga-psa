@@ -21,6 +21,7 @@ const SUBJECTS = {
   it: 'Il suo ticket verrà chiuso a breve • {{ticket.title}}',
   pl: 'Twoje zgłoszenie zostanie wkrótce zamknięte • {{ticket.title}}',
   pt: 'Seu ticket será encerrado em breve • {{ticket.title}}',
+  af: 'U ondersteuningskaartjie word binnekort gesluit • {{ticket.title}}',
   sv: 'Ditt ärende stängs snart • {{ticket.title}}',
 };
 
@@ -121,6 +122,18 @@ const COPY = {
     textHeader: 'Seu ticket será encerrado em breve',
     textKeepOpen: 'Se você ainda precisa de ajuda, responda a este email ou adicione um comentário ao ticket para mantê-lo aberto.',
     textView: 'Ver ticket',
+  },
+  af: {
+    headerLabel: 'Ondersteuningskaartjie word binnekort gesluit',
+    intro: 'Ons het nog nie ’n antwoord van u oor hierdie ondersteuningskaartjie ontvang nie. Dit sal op <strong>{{ticket.scheduledCloseDate}}</strong> outomaties gesluit word as daar geen nuwe aktiwiteit is nie.',
+    keepOpen: 'As u nog hulp nodig het, antwoord gerus op hierdie e-posboodskap of voeg ’n opmerking by die ondersteuningskaartjie. Dit sal die ondersteuningskaartjie oophou.',
+    badgePrefix: 'Ondersteuningskaartjie #',
+    closeDate: 'Geskeduleerde sluitingsdatum',
+    viewButton: 'Bekyk ondersteuningskaartjie',
+    footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne in pas',
+    textHeader: 'U ondersteuningskaartjie word binnekort gesluit',
+    textKeepOpen: 'As u nog hulp nodig het, antwoord op hierdie e-posboodskap of voeg ’n opmerking by die ondersteuningskaartjie om dit oop te hou.',
+    textView: 'Bekyk ondersteuningskaartjie',
   },
   sv: {
     headerLabel: 'Ärendet stängs snart',

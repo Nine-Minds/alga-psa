@@ -11,10 +11,6 @@
       "refresh": "Aggiorna",
       "remove": "Rimuovere",
       "retry": "Riprova",
-      "save": "Salva",
-      "saveChanges": "Salva modifiche",
-      "saveChangesDirty": "Salva modifiche *",
-      "saving": "Salvataggio...",
       "view": "Visualizzazione",
       "openMenu": "Apri menu"
     },
@@ -113,7 +109,6 @@
     "loadFailed": "Impossibile caricare il contratto",
     "invoicesLoadFailed": "Impossibile caricare le fatture per questa assegnazione del contratto.",
     "deleteFailed": "Impossibile eliminare il contratto",
-    "backToContracts": "Torna ai contratti",
     "viewSourceQuote": "Visualizza preventivo di origine",
     "clientDrawer": {
       "loading": "Caricamento…",
@@ -213,7 +208,6 @@
     },
     "dialogs": {
       "delete": {
-        "cancel": "Annulla",
         "confirm": "Elimina contratto",
         "deleting": "Eliminazione in corso…",
         "description": "Sei sicuro di voler eliminare questo contratto? Questa azione non può essere annullata.",
@@ -573,10 +567,6 @@
     }
   },
   "contractForm": {
-    "actions": {
-      "saveChanges": "Salva modifiche",
-      "saving": "Salvataggio..."
-    },
     "errors": {
       "failedToUpdateContract": "Impossibile aggiornare il contratto"
     },
@@ -808,14 +798,12 @@
     "invoiceText": {
       "subtitleLabel": "Sottotitolo della fattura"
     },
-    "frequencyMismatch": "Impostata su {{frequency}} — fattura per ogni periodo {{cycle}}"
+    "frequencyMismatch": "Impostata su {{frequency}} — fattura per ogni periodo {{cycle}}",
+    "marketplaceBinding": {
+      "openPanel": "Collegamento Marketplace, regole di prezzo e anteprima impatto"
+    }
   },
   "contractLineEdit": {
-    "actions": {
-      "cancel": "Annulla",
-      "saveChanges": "Salva modifiche",
-      "saving": "Salvataggio..."
-    },
     "errors": {
       "failedToSaveChanges": "Impossibile salvare le modifiche"
     },
@@ -1083,7 +1071,6 @@
       "actions": {
         "addSchedule": "Aggiungi pianificazione",
         "cancel": "Annulla",
-        "saving": "Salvataggio...",
         "updateSchedule": "Aggiorna pianificazione"
       },
       "durationUnits": {
@@ -1405,8 +1392,6 @@
     }
   },
   "templateDetail": {
-    "backToTemplates": "Torna ai modelli",
-    "backToTemplatesArrow": "← Torna ai modelli",
     "composition": {
       "addContractLinesBeforeManaging": "Aggiungi linee contrattuali a questo modello prima di gestire i servizi.",
       "additionalPlans": "Piani aggiuntivi",
@@ -1704,7 +1689,9 @@
       "recurringUnitRateRequired": "Inserisci una tariffa unitaria per ogni servizio ricorrente.",
       "recurringQuantityWholeNumber": "La quantità ricorrente deve essere un numero intero.",
       "fixedQuantityInvalid": "La quantità deve essere zero o maggiore.",
-      "fixedLineNoService": "La riga fissa \"{{lineName}}\" ha un importo ricorrente ma nessun servizio su cui fatturarlo. Aggiungi un servizio prima di terminare."
+      "fixedLineNoService": "La riga fissa \"{{lineName}}\" ha un importo ricorrente ma nessun servizio su cui fatturarlo. Aggiungi un servizio prima di terminare.",
+      "productPricingMissing": "Nessun prezzo di catalogo in {{currency}} o override del prezzo unitario per {{products}}. Inserisci un override del prezzo unitario prima di continuare.",
+      "productPricingUnknown": "I prezzi di catalogo in {{currency}} sono ancora in caricamento o non è stato possibile verificarli per {{products}}. Attendi il caricamento dei prezzi o inserisci un override del prezzo unitario prima di continuare."
     },
     "nav": {
       "back": "Indietro",
@@ -1712,7 +1699,6 @@
       "skip": "Salta",
       "finish": "Completa configurazione",
       "saveDraft": "Salva come bozza",
-      "saving": "Salvataggio...",
       "completing": "Completamento..."
     },
     "simulation": {
@@ -3070,9 +3056,7 @@
       "detach": "Scollega da questo contratto",
       "toggleActive": "Modifica lo stato dello sconto",
       "add": "Aggiungi sconto",
-      "cancel": "Annulla",
-      "save": "Salva",
-      "saving": "Salvataggio…"
+      "cancel": "Annulla"
     },
     "attachment": {
       "shared": "Associazione al contratto",
@@ -3153,8 +3137,6 @@
     "actions": {
       "edit": "Modifica",
       "remove": "Rimuovi configurazione del blocco",
-      "cancel": "Annulla",
-      "save": "Salva",
       "issueNext": "Emetti il blocco successivo"
     },
     "warnings": {
@@ -3308,5 +3290,54 @@
     "clientPeriodWithRate": "Fattura il pacchetto di {{rate}} ogni {{cycle}} (calendario del cliente)",
     "clientPeriod": "Fatturare per ogni periodo {{cycle}} (pianificazione del cliente)",
     "bundleRateScope": "Le tariffe del pacchetto escludono i servizi con prezzo unitario. Questi servizi vengono addebitati separatamente secondo il calendario selezionato."
+  },
+  "marketplaceBinding": {
+    "title": "Collegamento quantità Marketplace e regole di prezzo",
+    "subtitle": "Strettamente limitato a questa assegnazione di contratto cliente ({{currency}}). Autorità di quantità e regola di prezzo sono configurate in modo indipendente.",
+    "loading": "Caricamento collegamento Marketplace e controlli prezzo...",
+    "errors": {
+      "subjectRequired": "Seleziona una mappatura di pool o abbonamento collegata per l'autorità di quantità acquisita/assegnata.",
+      "policyRequired": "Seleziona una regola di prezzo riutilizzabile per la sovrascrittura della voce di contratto.",
+      "fixedPriceRequired": "Inserisci un prezzo unitario fisso non negativo.",
+      "applyBlocked": "La pubblicazione del prezzo contrattuale è stata bloccata da un conflitto di revisione."
+    },
+    "toast": {
+      "bindingSaved": "Collegamento autorità di quantità salvato per questa voce del contratto cliente.",
+      "pricingSaved": "Regola di prezzo della voce di contratto aggiornata.",
+      "alreadyApplied": "La variazione di prezzo contrattuale era già applicata (operazione idempotente).",
+      "applied": "Variazione di prezzo contrattuale pianificata per il periodo di servizio idoneo."
+    },
+    "quantitySection": {
+      "title": "1. Collegamento autorità di quantità",
+      "unbound": "Non collegata",
+      "authority": "Autorità di quantità",
+      "subject": "Pool / abbonamento collegato",
+      "offer": "Base di costo offerta fornitore",
+      "measure": "Misura",
+      "unit": "Unità di misura",
+      "staleHours": "Soglia di obsolescenza (ore)",
+      "effectiveStart": "Inizio validità",
+      "effectiveEnd": "Fine validità (opzionale)",
+      "save": "Salva collegamento"
+    },
+    "pricingSection": {
+      "title": "2. Controllo regole di prezzo (indipendente dalla quantità)",
+      "mode": "Fonte prezzo",
+      "policy": "Regola di prezzo",
+      "timing": "Sovrascrittura tempistica",
+      "offer": "Base di costo offerta fornitore",
+      "costAuthority": "Sovrascrittura autorità di costo",
+      "fixedRate": "Prezzo unitario fisso concordato",
+      "currency": "Valuta del contratto",
+      "save": "Salva regola di prezzo"
+    },
+    "previewSection": {
+      "periodStart": "Inizio del primo periodo idoneo",
+      "periodEnd": "Fine periodo",
+      "runPreview": "Anteprima impatto sul primo periodo idoneo",
+      "quantityHeading": "Riconciliazione quantità",
+      "pricingHeading": "Impatto sul prezzo unitario",
+      "apply": "Attiva e applica al periodo idoneo"
+    }
   }
 }

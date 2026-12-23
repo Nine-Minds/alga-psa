@@ -7,6 +7,7 @@ export default {
   test: {
     ...base.test,
     globalSetup: ['./src/test-utils/time-skipping-server.global-setup.ts'],
+    setupFiles: ['./src/test-utils/time-skipping-server.setup.ts'],
     // LEVERAGE: pattern lane-membership-twice — scripts/lib/test-discovery.mjs (isAdditionalWorkspaceTest, temporal-engine) restates this list; keep both in sync.
     include: [
       'src/test-utils/time-skipping-server.test.ts',

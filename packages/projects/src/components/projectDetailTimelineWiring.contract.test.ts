@@ -63,7 +63,7 @@ describe('ProjectDetail dependency guard wiring', () => {
     const guard = taskForm.indexOf('await confirmBeforeSave(task.task_id, guardedChanges)');
     expect(guard).toBeGreaterThan(-1);
     // The form asks before any of its edit-mode saves.
-    expect(guard).toBeLessThan(taskForm.indexOf('const moved = await moveTaskToPhase'));
+    expect(guard).toBeLessThan(taskForm.indexOf('await moveTaskToPhase('));
   });
 });
 
@@ -104,17 +104,18 @@ describe('ProjectDetail timeline wiring', () => {
   });
 });
 
-describe('ProjectDetail timeline release flag', () => {
-  it('offers the Timeline view only when release-v2-0-feature is on', () => {
-    expect(source).toContain("useFeatureFlag('release-v2-0-feature', { defaultValue: false })");
+describe('ProjectDetail timeline availability', () => {
+  it('offers the Timeline view to every tenant, reading no release flag', () => {
+    expect(source).toContain('const timelineEnabled = !sharedMode;');
+    expect(source).not.toMatch(/useFeatureFlag\(/);
     const options = handlerBody('const viewSwitcherOptions = useMemo(() => {');
     expect(options).toMatch(/if \(timelineEnabled\) \{\s*options\.push\(\{ value: 'gantt'/);
     expect(options).toContain('[t, timelineEnabled, canViewBilling, billingIntegration]');
   });
 
-  it('falls back to kanban when the saved view or a deep link names the gated timeline', () => {
+  it('falls back to kanban when the saved view or a deep link names the timeline on a shared source', () => {
     expect(source).toContain("const viewMode: ProjectViewMode = (storedViewMode === 'gantt' && !timelineEnabled) || (sharedMode && storedViewMode === 'billing') ? 'kanban' : storedViewMode;");
-    // The fallback is derived, not written back, so the preference returns once the flag is on.
+    // The fallback is derived, not written back, so the preference returns on the owning tenant.
     expect(source).not.toMatch(/timelineEnabled[^\n]*setViewMode|setViewMode\([^)]*timelineEnabled/);
   });
 });

@@ -7,10 +7,6 @@
   "common": {
     "actions": {
       "view": "Visa",
-      "back": "Tillbaka",
-      "save": "Spara tidpost",
-      "saveGeneric": "Spara",
-      "saving": "Sparar…",
       "cancel": "Avbryt",
       "reset": "Återställ",
       "delete": "Radera",
@@ -154,7 +150,8 @@
       "durationSameDay": "Tidsintervallet måste sluta samma dag",
       "endSameDay": "Sluttiden måste vara samma dag som starttiden",
       "invalidTimeRange": "Ange ett giltigt tidsintervall",
-      "billableExceedsDuration": "Den fakturerbara tiden får inte överstiga den totala tiden"
+      "billableExceedsDuration": "Den fakturerbara tiden får inte överstiga den totala tiden",
+      "servicesLoadFailed": "Tjänsterna kunde inte läsas in. Stäng detta och försök igen."
     },
     "serviceSource": {
       "task": "Standard från uppgift",
@@ -473,6 +470,7 @@
     "timeEntry": {
       "notFoundRefresh": "Tidposten hittades inte. Den kan ha raderats. Ladda om sidan och försök igen.",
       "serviceRequired": "Välj en tjänst innan du sparar den här tidposten.",
+      "operationalNoBilling": "Din tid registreras utan tjänst eller faktureringsuppgifter. Ladda om sidan och försök igen.",
       "alreadyInvoiced": "Den här tidposten har redan fakturerats och kan inte ändras.",
       "workItemTypeUnsupported": "Den valda arbetsposttypen stöds inte för tidposter.",
       "bucketUpdateFailed": "Det gick inte att uppdatera timpottens förbrukning för den här tidposten. Ladda om sidan och försök igen.",

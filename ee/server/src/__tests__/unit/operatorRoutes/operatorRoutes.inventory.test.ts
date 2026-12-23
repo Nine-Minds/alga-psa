@@ -91,7 +91,7 @@ const SAFE = new Set([
   '../../../../services/provisioning/types/tenant.schema',
   '../tenantManagementRouteErrors',
   '../../../tenantManagementRouteErrors',
-  'server/src/lib/reports/core/types', // type-only import
+  '@alga-psa/reporting/lib/reports/core/types', // type-only import
 ]);
 
 describe('operator route inventory', () => {
@@ -132,6 +132,17 @@ describe('operator route inventory', () => {
       const rows = allRows.filter((r) => r.file === file && r.method === 'POST');
       expect(rows.some((r) => r.body && '__method' in r.body), file).toBe(true);
     }
+  });
+
+  // Only server/src/app is built, so an EE route without a delegate there is a 404 in production.
+  it.each(routeFiles.filter((f) => f.startsWith('v1/appliance-installs/')))('%s is exposed by the server app', (file) => {
+    const repo = path.resolve(API_ROOT, '../../../../..');
+    const delegate = fs.readFileSync(path.join(repo, 'server/src/app/api', file), 'utf8');
+    const stub = fs.readFileSync(path.join(repo, 'packages/ee/src/app/api', file), 'utf8');
+    const methods = exportedMethods(source(file)).sort();
+    expect(delegate).toContain(`import('@enterprise/app/api/${file.replace(/\.ts$/, '')}')`);
+    expect(exportedMethods(delegate).sort()).toEqual(methods);
+    expect(exportedMethods(stub).sort()).toEqual(methods);
   });
 
   it('row ids are unique', () => {

@@ -20,8 +20,6 @@ import { validateData } from '@alga-psa/validation';
 import {
   fetchTimeEntriesParamsSchema,
   FetchTimeEntriesParams,
-  saveTimeEntryParamsSchema,
-  saveOperationalTimeEntryParamsSchema,
   SaveTimeEntryParams,
   updateTimeEntryApprovalStatusParamsSchema,
   UpdateTimeEntryApprovalStatusParams,
@@ -33,7 +31,7 @@ import {
 } from './timeEntryChangeRequestActions';
 import { deleteTimeEntryCore, persistTimeEntry, publishPersistedTimeEntryEvents, type PersistedTimeEntry } from '../lib/timeEntryWriteCore';
 import { logSession } from '../lib/stopwatch/stopwatchCore';
-import { resolveTimeEntryMode, serviceRequiredForTimeEntry } from '../lib/timeEntryMode';
+import { prepareTimeEntryForSave, type PreparedTimeEntrySave } from '../lib/timeEntrySavePreparation';
 import { commercialEntriesOnly } from '../lib/timeApprovalScope';
 import { assertSeatOwnOperationalEntry, isSeatTimePrincipal } from '../lib/seatTimeAccess';
 import { attachTimeEntryChangeRequests } from '../lib/timeEntryChangeRequests';
@@ -338,56 +336,6 @@ export const fetchTimeEntriesForTimeSheet = withAuth(async (
   }
 });
 
-interface PreparedTimeEntrySave {
-  mode: Awaited<ReturnType<typeof resolveTimeEntryMode>>;
-  requestCache: RequestLocalAuthorizationCache;
-  validatedTimeEntry: SaveTimeEntryParams;
-}
-
-/**
- * The preamble every time-entry save runs: permission for the create/update, the billing mode
- * from the authenticated principal, payload validation and the service requirement. Shared by
- * saveTimeEntry and logStopwatchSession so a stopwatch entry is checked exactly like a manual one.
- */
-async function prepareTimeEntryForSave(
-  db: Awaited<ReturnType<typeof createTenantKnex>>['knex'],
-  tenant: string,
-  user: IUser,
-  timeEntry: Omit<ITimeEntry, 'tenant'> & { stopwatch_session_id?: string | null },
-  requestCache: RequestLocalAuthorizationCache = new RequestLocalAuthorizationCache(),
-): Promise<PreparedTimeEntrySave> {
-  // Check permission based on whether this is a create or update operation
-  if (timeEntry.entry_id) {
-    // Update operation
-    if (!await hasPermission(user, 'time_entry', 'update', db)) {
-      throw new Error('Permission denied: Cannot update time entries');
-    }
-  } else {
-    // Create operation
-    if (!await hasPermission(user, 'time_entry', 'create', db)) {
-      throw new Error('Permission denied: Cannot create time entries');
-    }
-  }
-
-  // The billing mode is decided here from the authenticated principal, never from the payload: a seat
-  // technician always writes operational, everyone else always commercial. A commercial field arriving
-  // on a seat save is rejected by the write core (OPERATIONAL_TIME_COMMERCIAL_FIELDS), not dropped.
-  const mode = await resolveTimeEntryMode(db, tenant, user.user_id, requestCache);
-  const serviceRequired = serviceRequiredForTimeEntry({ participates: mode === 'operational', mode });
-
-  // Validate input
-  const validatedTimeEntry = validateData<SaveTimeEntryParams>(
-    mode === 'operational' ? saveOperationalTimeEntryParamsSchema : saveTimeEntryParamsSchema,
-    timeEntry,
-  );
-
-  if (serviceRequired && !validatedTimeEntry.service_id?.trim()) {
-    throw new Error('Service is required for time entries');
-  }
-
-  return { mode, requestCache, validatedTimeEntry };
-}
-
 /** Work item details, analytics and the client-facing shape of one just-persisted entry. */
 async function buildSavedTimeEntryResult(
   db: Awaited<ReturnType<typeof createTenantKnex>>['knex'],
@@ -399,7 +347,7 @@ async function buildSavedTimeEntryResult(
   const tenantScopedDb = tenantDb(db, tenant) as any;
   const entry = persisted.entry;
   const entry_id = validatedTimeEntry.entry_id;
-  const { notes, service_id, tax_region, contract_line_id, approval_status } = validatedTimeEntry;
+  const { notes, service_id, tax_region, contract_line_id } = validatedTimeEntry;
   const finalBillableDuration = persisted.finalBillableDuration;
 
   // Fetch work item details based on the saved entry
@@ -513,7 +461,7 @@ async function buildSavedTimeEntryResult(
     has_service: !!service_id,
     has_tax_region: !!tax_region,
     has_contract_line: !!contract_line_id,
-    approval_status: approval_status || 'pending',
+    approval_status: entry.approval_status || 'pending',
     // Track if this was a duration adjustment
     duration_changed: isUpdate ? (entry.billable_duration !== finalBillableDuration) : false,
     duration_delta: isUpdate ? (finalBillableDuration - entry.billable_duration) : finalBillableDuration,

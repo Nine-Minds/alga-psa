@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useSWRConfig } from 'swr';
 import { matchEntityAssetsCacheKeys } from '@alga-psa/core/assetCacheKeys';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Label } from '@alga-psa/ui/components/Label';
 import AsyncSearchableSelect, { type SelectOption } from '@alga-psa/ui/components/AsyncSearchableSelect';
@@ -366,6 +367,8 @@ export default function ProjectMaterialsDrawer({
       }
 
       toast.success(materialsT('addedSuccess', 'Material added'));
+      // Server text verbatim (asset link refused after a successful delivery), as drop-ship does.
+      (result as { warnings?: string[] } | null | undefined)?.warnings?.forEach((warning) => toast(warning, { icon: '⚠️', duration: 10000 }));
       resetAddForm();
       await loadMaterials();
       await refreshAssets();
@@ -869,19 +872,16 @@ export default function ProjectMaterialsDrawer({
           onClose={() => setEditingMaterialId(null)}
           title={materialsT('editProduct', 'Edit product')}
           footer={(
-            <div className="flex justify-end gap-2">
-              <Button id={`${id}-cancel-product-edit`} variant="outline" onClick={() => setEditingMaterialId(null)}>
-                {t('common:actions.cancel', 'Cancel')}
-              </Button>
-              <Button
-                id={`${id}-save-product-edit`}
-                onClick={handleSaveMaterial}
-                disabled={isSavingEdit || (editDestination === 'schedule_entry' && !editScheduleEntryId)}
-              >
-                {isSavingEdit && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
-                {t('common:actions.save', 'Save')}
-              </Button>
-            </div>
+            <FormActions
+              id={`${id}-product-edit`}
+              cancelId={`${id}-cancel-product-edit`}
+              saveId={`${id}-save-product-edit`}
+              mode="edit"
+              isSaving={isSavingEdit}
+              saveDisabled={editDestination === 'schedule_entry' && !editScheduleEntryId}
+              onCancel={() => setEditingMaterialId(null)}
+              onSave={handleSaveMaterial}
+            />
           )}
         >
           {editingMaterial && (

@@ -13,7 +13,7 @@ export function retainReadableAssetUpdateFields(
     'asset_type', 'client_id', 'name', 'asset_tag', 'serial_number', 'status', 'ownership',
     'location_id', 'contact_name_id', 'location', 'purchase_date', 'warranty_end_date',
     'manufacturer', 'model', 'vendor_id', 'purchase_cost', 'purchase_cost_currency', 'order_number',
-    'billing_profile_id',
+    'billing_profile_id', 'requestable',
   ];
   for (const key of readableBaseFields) {
     if (!Object.prototype.hasOwnProperty.call(asset, key) && isEmptyFormValue(safe[key])) delete safe[key];

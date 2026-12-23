@@ -52,7 +52,7 @@ interface SimplePresetService {
   service_name?: string;
   service_type_name?: string;
   billing_method?: 'fixed' | 'hourly' | 'usage' | null;
-  default_rate?: number;
+  default_rate?: number | null;
   quantity?: number;
   /** Catalog item kind; a product is billed by unit quantity and is never a recurring seat. */
   item_kind?: string;
@@ -375,7 +375,7 @@ const FixedContractLinePresetServicesList: React.FC<FixedContractLinePresetServi
         </Tooltip>
       ),
       dataIndex: 'default_rate',
-      render: (value) => value !== undefined ? money(Number(value)) : t('common.notAvailable', { defaultValue: 'N/A' }),
+      render: (value) => value != null ? money(Number(value)) : t('common.notAvailable', { defaultValue: 'N/A' }),
     },
     {
       title: t('presetServices.table.actions', { defaultValue: 'Actions' }),
@@ -423,7 +423,7 @@ const FixedContractLinePresetServicesList: React.FC<FixedContractLinePresetServi
         <Alert variant="warning" className="mb-4">
           <AlertDescription>
             {t('presetServices.warnings.unsavedChanges', {
-              defaultValue: 'You have unsaved changes. Click "Save Changes" to apply them.',
+              defaultValue: 'You have unsaved changes. Click "Save changes" to apply them.',
             })}
           </AlertDescription>
         </Alert>
@@ -507,7 +507,7 @@ const FixedContractLinePresetServicesList: React.FC<FixedContractLinePresetServi
                               {' | '}
                               {t('presetServices.addSection.rate', {
                                 defaultValue: 'Rate: ${{value}}',
-                                value: (Number(service.default_rate) / 100).toFixed(2),
+                                value: service.default_rate == null ? '—' : (Number(service.default_rate) / 100).toFixed(2),
                               })}
                             </span>
                           </div>
@@ -553,10 +553,10 @@ const FixedContractLinePresetServicesList: React.FC<FixedContractLinePresetServi
             >
               <span className={hasUnsavedChanges ? 'font-bold' : ''}>
                 {isSaving
-                  ? t('presetServices.actions.saving', { defaultValue: 'Saving...' })
+                  ? t('common:actions.saving')
                   : hasUnsavedChanges
-                    ? t('presetServices.actions.saveChangesDirty', { defaultValue: 'Save Changes *' })
-                    : t('presetServices.actions.saveChanges', { defaultValue: 'Save Changes' })}
+                    ? `${t('common:actions.saveChanges')} *`
+                    : t('common:actions.saveChanges')}
               </span>
               {!isSaving && <Save className="ml-2 h-4 w-4" />}
             </Button>

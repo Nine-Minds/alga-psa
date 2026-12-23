@@ -101,9 +101,9 @@ afterEach(() => {
 });
 
 describe('co-managed-seat capability registration', () => {
-  it('is gated on the same rollout flag as co-managed', () => {
+  it('carries no rollout flag, like co-managed', () => {
     expect(SEAT).toBe('co-managed-seat');
-    expect(capabilityFeatureFlag(SEAT)).toBe('release-v2-0-feature');
+    expect(capabilityFeatureFlag(SEAT)).toBeUndefined();
     expect(capabilityFeatureFlag(SEAT)).toBe(capabilityFeatureFlag(WORKSPACE));
   });
 
@@ -121,28 +121,29 @@ describe('co-managed-seat capability registration', () => {
     expect(capabilityResolverStatus(WORKSPACE)).toEqual({ eligibility: 'registered', participation: 'registered' });
   });
 
-  it('is closed for every tenant by default: no rows, flag on', async () => {
+  it('is closed for every tenant by default: no rows', async () => {
     flag('on');
     store.tables = { tenants: [{ tenant: A, product_code: 'psa' }] };
     expect(await verdict(SEAT, A)).toMatchObject({ admitted: false, served: false, forced: null });
   });
 });
 
-describe('admits = flag AND a pool entitlement row for a psa tenant', () => {
+// The gate carries no release flag, so every flag-checker posture gives the same answer: the
+// entitlement row and the product code decide alone.
+describe('admits = a pool entitlement row for a psa tenant', () => {
   const flags: FlagState[] = ['on', 'off', 'unavailable', 'throws'];
   const products = ['psa', 'co_managed', 'algadesk', null, undefined] as const;
-  const closedByFlag = { off: 'flag-off', unavailable: 'flag-unavailable', throws: 'flag-unavailable' } as const;
   const cases = flags.flatMap(flagState => [true, false].flatMap(entitled => products.map(product => {
     const eligible = entitled && product === 'psa';
     return {
       flagState, entitled, product: product === undefined ? 'no tenant row' : String(product),
       productCode: product,
-      expected: flagState === 'on' && eligible,
-      reason: flagState === 'on' ? (eligible ? 'open' : 'not-eligible') : closedByFlag[flagState],
+      expected: eligible,
+      reason: eligible ? 'open' : 'not-eligible',
     };
   })));
 
-  it.each(cases)('flag $flagState, entitlement $entitled, product $product -> $expected ($reason)', async ({
+  it.each(cases)('flag checker $flagState, entitlement $entitled, product $product -> $expected ($reason)', async ({
     flagState, entitled, productCode, expected, reason,
   }) => {
     flag(flagState);

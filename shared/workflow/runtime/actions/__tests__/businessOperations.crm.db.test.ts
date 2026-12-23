@@ -12,6 +12,7 @@ import { getActionRegistryV2 } from '../../registries/actionRegistry';
 import { registerCrmActions } from '../businessOperations/crm';
 import { flattenBlockContentToPlainText } from '@alga-psa/formatting/blocknoteUtils';
 import { registerWorkflowEmailProvider, resetWorkflowEmailProvider } from '../../registries/workflowEmailRegistry';
+import { registerWorkflowDocumentPreviewGenerator } from '../../registries/workflowDocumentPreviewRegistry';
 
 dotenv.config();
 
@@ -1383,6 +1384,44 @@ describe('crm workflow runtime DB-backed action handlers', () => {
     );
   });
 
+  it('crm.create_quote_from_template keeps "No image" and gives a line without a picture the current one', async () => {
+    const tenant = runtimeState.tenantId;
+    const table = (name: string) => tenantTable(db, tenant, name);
+    const clientId = await createClient(db, tenant, 'Template Picture Client');
+    const [serviceTypeId, productId, documentId] = [uuidv4(), uuidv4(), uuidv4()];
+    await table('service_types').insert({ id: serviceTypeId, tenant, name: 'Template Picture Type', is_active: true, order_number: 1 });
+    await table('service_catalog').insert({
+      service_id: productId, tenant, service_name: 'Switch', billing_method: 'usage', custom_service_type_id: serviceTypeId,
+      item_kind: 'product', default_rate: 5000, unit_of_measure: 'each',
+    });
+    const templateId = await createQuote(db, {
+      tenantId: tenant, actorUserId: runtimeState.actorUserId, clientId, title: 'Pictures', status: null as any, isTemplate: true,
+    });
+    for (const [displayOrder, description] of ['Plain', 'Core switch'].entries()) {
+      const itemId = await createQuoteItemRecord(db, {
+        tenantId: tenant, actorUserId: runtimeState.actorUserId, quoteId: templateId, description, serviceId: productId, displayOrder,
+      });
+      if (description === 'Plain') await table('quote_items').where({ quote_item_id: itemId }).update({ image_hidden: true });
+    }
+    await table('documents').insert({
+      tenant, document_id: documentId, document_name: 'photo.png', mime_type: 'image/png',
+      user_id: runtimeState.actorUserId, created_by: runtimeState.actorUserId,
+    });
+    await table('document_associations').insert({
+      tenant, association_id: uuidv4(), document_id: documentId, entity_type: 'product', entity_id: productId,
+    });
+
+    const created = await invokeAction('crm.create_quote_from_template', {
+      template_id: templateId, client_id: clientId, title: 'From template',
+      quote_date: new Date('2026-05-01').toISOString(), valid_until: new Date('2026-05-31').toISOString(),
+    });
+    expect(await table('quote_items').where({ quote_id: created.quote.quote_id }).orderBy('display_order')
+      .select('description', 'image_hidden', 'image_document_id')).toEqual([
+      { description: 'Plain', image_hidden: true, image_document_id: null },
+      { description: 'Core switch', image_hidden: false, image_document_id: documentId },
+    ]);
+  });
+
   it('T008/T009: crm.convert_quote converts accepted quotes and rejects ineligible/template/cross-tenant/permission cases', async () => {
     const clientId = await createClient(db, runtimeState.tenantId, 'Convert Client');
     // Recurring contract items need a catalog service so the converted line can be billed.
@@ -1806,6 +1845,51 @@ describe('crm workflow runtime DB-backed action handlers', () => {
         end_time: startTime,
       })
     ).rejects.toThrow();
+  });
+
+  it('crm.send_quote makes a missing preview of a product picture first, and sends without it when that fails', async () => {
+    const clientId = await createClient(db, runtimeState.tenantId, 'Picture Client');
+    const table = (name: string) => tenantTable(db, runtimeState.tenantId, name);
+    const previewFileId = uuidv4();
+    const generate = vi.fn(async (documentId: string) => {
+      await table('external_files').insert({
+        tenant: runtimeState.tenantId, file_id: previewFileId, file_name: 'p.jpg', original_name: 'p.jpg', mime_type: 'image/jpeg',
+        file_size: 1, storage_path: 'p.jpg', uploaded_by_id: runtimeState.actorUserId, metadata: { context: 'document_preview' },
+      });
+      await table('documents').where({ document_id: documentId }).update({ preview_file_id: previewFileId });
+    });
+    const sendWithPendingPicture = async () => {
+      const documentId = uuidv4();
+      await table('documents').insert({
+        tenant: runtimeState.tenantId, document_id: documentId, document_name: 'photo.png', mime_type: 'image/png',
+        user_id: runtimeState.actorUserId, created_by: runtimeState.actorUserId,
+      });
+      const quoteId = await createQuote(db, { tenantId: runtimeState.tenantId, actorUserId: runtimeState.actorUserId, clientId });
+      const itemId = await createQuoteItemRecord(db, {
+        tenantId: runtimeState.tenantId, actorUserId: runtimeState.actorUserId, quoteId, description: 'Core switch',
+      });
+      await table('quote_items').where({ quote_item_id: itemId }).update({ image_document_id: documentId });
+      expect(await invokeAction('crm.send_quote', { quote_id: quoteId })).toMatchObject({ new_status: 'sent' });
+      return {
+        documentId,
+        line: await table('quote_items').where({ quote_item_id: itemId }).first('image_document_id', 'image_file_id'),
+        leftOut: await table('quote_activities').where({ quote_id: quoteId, activity_type: 'images_left_out' }),
+      };
+    };
+
+    try {
+      registerWorkflowDocumentPreviewGenerator(generate);
+      const made = await sendWithPendingPicture();
+      expect(generate.mock.calls).toEqual([[made.documentId]]);
+      expect(made).toMatchObject({ line: { image_document_id: made.documentId, image_file_id: previewFileId }, leftOut: [] });
+
+      registerWorkflowDocumentPreviewGenerator(async () => { throw new Error('not a picture'); });
+      const failed = await sendWithPendingPicture();
+      expect(failed.line).toEqual({ image_document_id: null, image_file_id: null });
+      expect(failed.leftOut).toHaveLength(1);
+    } finally {
+      registerWorkflowDocumentPreviewGenerator(null);
+    }
   });
 
   it('T010/T011: crm.send_quote sends eligible quotes, writes activity/audit, and rejects ineligible cases', async () => {

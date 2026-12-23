@@ -167,7 +167,7 @@ TicketingDashboard (Main Container)
 ```
 TicketDetail
 ├── Header
-│   ├── BackNav [href: /msp/tickets]
+│   ├── BackNav [href: /msp/tickets, backTo: tickets]
 │   ├── Ticket Number and Status
 │   └── Action Buttons
 │       ├── Edit Ticket [id: edit-ticket-btn]
@@ -181,7 +181,7 @@ TicketDetail
 │   │   │   ├── Assigned User, Contact, Tags
 │   │   │   ├── Entered Date, Due Date
 │   │   │   └── Billable flag
-│   │   └── Save Changes [id: save-ticket-changes-btn]
+│   │   └── Save changes [id: save-ticket-changes-btn]
 │   ├── Comments Tab
 │   │   └── CommentsSection
 │   │       ├── Comments feed (chronological)
@@ -317,7 +317,7 @@ Companies (Main Container)
 ```
 CompanyDetails
 ├── Header
-│   ├── BackNav [href: /msp/clients]
+│   ├── BackNav [href: /msp/clients, backTo: clients]
 │   ├── EntityImageUpload (Logo management)
 │   └── Company Name heading
 └── CustomTabs (Tab-based navigation)
@@ -329,7 +329,7 @@ CompanyDetails
     │   │   ├── Locations Management [id: locations-button]
     │   │   └── Status Switch (Active/Inactive)
     │   └── Action Buttons
-    │       ├── Save Changes [id: save-company-changes-btn]
+    │       ├── Save changes [id: save-company-changes-btn]
     │       └── Add Ticket [id: add-ticket-btn]
     ├── Tickets Tab
     │   └── CompanyTickets (server/src/components/companies/CompanyTickets.tsx)

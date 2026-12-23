@@ -28,7 +28,15 @@
       "minDate": "Wybierz {{minDate}} lub później.",
       "maxDate": "Wybierz {{maxDate}} lub wcześniej.",
       "minSelected": "Wybierz co najmniej {{minSelected}}.",
-      "maxSelected": "Wybierz najwyżej {{maxSelected}}."
+      "maxSelected": "Wybierz najwyżej {{maxSelected}}.",
+      "equipment": "Ten element nie jest już dostępny do zamówienia."
+    },
+    "unsupportedField": "To pytanie jest niedostępne.",
+    "equipment": {
+      "none": "Nic nie jest dostępne do zamówienia.",
+      "available": "Dostępny",
+      "unavailable": "Niedostępny",
+      "availableCount": "Dostępne: {{quantity}}"
     }
   },
   "myRequests": {
@@ -47,12 +55,12 @@
     "statuses": {
       "pending": "Oczekuje",
       "succeeded": "Zakończone",
-      "failed": "Nieudane"
+      "failed": "Nieudane",
+      "cancelled": "Anulowane"
     },
     "noTicket": "Brak zgłoszenia"
   },
   "submissionDetail": {
-    "backToMyRequests": "Powrót do Moich zgłoszeń",
     "statusSection": "Status",
     "submittedAt": "Przesłano: {{date}}",
     "submittedAnswersTitle": "Przesłane odpowiedzi",
@@ -66,9 +74,11 @@
     "historyOperations": {
       "service_request_submission_created": "Zgłoszenie wysłane",
       "service_request_submission_execution_succeeded": "Przetwarzanie zakończone",
-      "service_request_submission_execution_failed": "Przetwarzanie nie powiodło się"
+      "service_request_submission_execution_failed": "Przetwarzanie nie powiodło się",
+      "service_request_submission_cancelled": "Zgłoszenie anulowane"
     },
-    "unnamedAttachment": "Załącznik"
+    "unnamedAttachment": "Załącznik",
+    "lookupUnavailable": "(już niedostępne)"
   },
   "recent": {
     "title": "Twoje ostatnie zgłoszenia",

@@ -136,6 +136,7 @@ const COPY = {
   },
 };
 SUBJECTS.pt = 'Seu ticket foi criado • {{ticket.title}}';
+SUBJECTS.af = 'U ondersteuningskaartjie is geskep • {{ticket.title}}';
 SUBJECTS.sv = 'Ditt ärende har skapats • {{ticket.title}}';
 COPY.pt = {
   headerLabel: 'Ticket criado',
@@ -150,6 +151,20 @@ COPY.pt = {
   textHeader: 'Seu ticket foi criado',
   textDescription: 'Descrição',
   textView: 'Ver ticket',
+};
+COPY.af = {
+  headerLabel: 'Ondersteuningskaartjie geskep',
+  intro: 'U ondersteuningskaartjie vir <strong>{{ticket.clientName}}</strong> is geskep. Ons span sal dit nagaan en u terugvoer gee. U kan die vordering via die skakel hieronder volg.',
+  badgePrefix: 'Ondersteuningskaartjie #',
+  priority: 'Prioriteit',
+  status: 'Status',
+  assignedTo: 'Toegewys aan',
+  descriptionLabel: 'Beskrywing',
+  viewButton: 'Bekyk ondersteuningskaartjie',
+  footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne in pas',
+  textHeader: 'U ondersteuningskaartjie is geskep',
+  textDescription: 'Beskrywing',
+  textView: 'Bekyk ondersteuningskaartjie',
 };
 COPY.sv = {
   headerLabel: 'Ärende skapat',
@@ -189,10 +204,12 @@ function buildBodyHtml(c) {
                     <td style="padding:12px 0;">{{ticket.assignedToName}}</td>
                   </tr>
                 </table>
+                {{#unless ticket.fromEmail}}
                 <div style="margin:28px 0 16px 0;padding:18px 20px;border-radius:12px;background:${INFO_BOX_BG};border:1px solid ${INFO_BOX_BORDER};">
                   <div style="font-weight:600;color:${BRAND_DARK};margin-bottom:8px;">${c.descriptionLabel}</div>
                   <div style="color:#475467;line-height:1.5;">${DESCRIPTION_HTML_VAR}</div>
                 </div>
+                {{/unless}}
                 <a href="{{ticket.url}}" style="display:inline-block;background:${BRAND_PRIMARY};color:#ffffff;text-decoration:none;padding:12px 24px;border-radius:10px;font-weight:600;">${c.viewButton}</a>`;
 }
 
@@ -205,9 +222,11 @@ ${c.priority}: {{ticket.priority}}
 ${c.status}: {{ticket.status}}
 ${c.assignedTo}: {{ticket.assignedToName}}
 
+{{#unless ticket.fromEmail}}
 ${c.textDescription}:
 ${DESCRIPTION_TEXT_VAR}
 
+{{/unless}}
 ${c.textView}: {{ticket.url}}`;
 }
 

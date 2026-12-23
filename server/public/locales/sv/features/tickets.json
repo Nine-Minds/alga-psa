@@ -175,7 +175,6 @@
       "internalHelper": "Hoppar även över deras e-postmeddelanden och aviseringar i appen"
     }
   },
-  "backToTickets": "Tillbaka till ärenden",
   "createNew": "Skapa nytt ärende",
   "createButton": "Skapa supportärende",
   "viewAll": "Visa alla ärenden",
@@ -333,6 +332,7 @@
     "updatedAtBy": "Uppdaterad {{time}} av {{name}}",
     "byName": "av {{name}}",
     "openInNewTab": "Öppna i ny flik",
+    "openFullTicketInNewTab": "Öppna hela ärendet i ny flik",
     "actions": "Åtgärder",
     "linkedAssets": "Kopplade tillgångar",
     "assetName": "Namn",
@@ -354,7 +354,6 @@
     "uploadFile": "Ladda upp fil",
     "changeStatus": "Ändra status",
     "confirmStatusChange": "Vill du verkligen ändra status för det här ärendet?",
-    "save": "Spara",
     "cancel": "Avbryt",
     "delete": "Radera",
     "confirm": "Bekräfta",
@@ -502,7 +501,6 @@
     "typeComment": "Skriv din kommentar här…",
     "submit": "Skicka in",
     "cancel": "Avbryt",
-    "save": "Spara",
     "edit": "Redigera",
     "delete": "Radera",
     "reply": "Svara",
@@ -553,6 +551,7 @@
     "ccBcc": "Kopia/Hemlig kopia",
     "cc": "Kopia",
     "bcc": "Hemlig kopia",
+    "sentTo": "Skickat till",
     "ccBccInvalid": "Rätta de markerade adresserna innan du skickar.",
     "ccBccTooMany": "Högst {{max}} mottagare med kopia och hemlig kopia kan kopieras på en kommentar.",
     "ccBccNotSentOnInternal": "Kopia och hemlig kopia skickas inte med en intern anteckning. Stäng av Intern för att använda dem.",
@@ -576,8 +575,7 @@
         "audienceUnresolved": "Välj vem som kan se den här kommentaren innan du publicerar den.",
         "unknownOutcome": "Vi kunde inte bekräfta att kommentaren publicerades. Kontrollera konversationen innan du skickar den igen."
       },
-      "unavailable": "Det här ärendet är inte tillgängligt.",
-      "back": "Tillbaka till kundärenden"
+      "unavailable": "Det här ärendet är inte tillgängligt."
     },
     "opener": {
       "openedBy": "Öppnad via e-post från {{sender}}",
@@ -585,6 +583,14 @@
       "attachments_other": "{{count}} bilagor",
       "show": "Visa originalmeddelandet",
       "hide": "Dölj originalmeddelandet"
+    },
+    "timeLog": {
+      "logTime": "Registrera tid",
+      "remove": "Registrera inte tid",
+      "fromStopwatch": "Från stoppuret. Publicering stoppar det.",
+      "fromTicketView": "Tid på det här ärendet. Justera vid behov.",
+      "chip": "Tid registrerad med den här kommentaren",
+      "unavailableScheduled": "Tid kan inte registreras med en schemalagd kommentar"
     }
   },
   "responseState": {
@@ -609,6 +615,7 @@
     "clientPortal": "Skapat via kundportalen",
     "inboundEmail": "Skapat via inkommande e-post",
     "api": "Skapat via API",
+    "import": "Skapat via import",
     "other": "Skapat via annan källa",
     "recurring": "Skapat av återkommande schema"
   },
@@ -1192,8 +1199,6 @@
   "info": {
     "saveTitle": "Spara titel",
     "editTitle": "Redigera titel",
-    "saveChanges": "Spara ändringar",
-    "saving": "Sparar…",
     "unsavedChanges": "Du har osparade ändringar. Klicka på ”Spara ändringar” för att tillämpa dem.",
     "saveSuccess": "Ändringarna har sparats.",
     "discardChangesTitle": "Kasta ändringar",
@@ -1420,7 +1425,6 @@
       "displayInSeparateColumn": "Visa i separat kolumn",
       "saveSuccess": "Visningsinställningarna för ärenden har sparats",
       "saveFailed": "Det gick inte att spara visningsinställningarna",
-      "saving": "Sparar…",
       "preferencesTitle": "Visningsinställningar för ärenden",
       "preferencesDescription": "Konfigurera hur kolumner och tidsstämplar visas för ditt team i ärendeöversikten.",
       "columnsTitle": "Kolumner i ärendelistan",
@@ -1617,8 +1621,7 @@
   "navigation": {
     "previousTicket": "Föregående ärende",
     "nextTicket": "Nästa ärende",
-    "backTo": "Tillbaka till",
-    "tickets": "Ärenden"
+    "backTo": "Tillbaka till"
   },
   "debug": {
     "commentMetadata": "Kommentarsmetadata",
@@ -1982,7 +1985,8 @@
       "hr": "h",
       "hrs": "h",
       "min": "min"
-    }
+    },
+    "fromComment": "Från kommentar"
   },
   "liveUpdates": {
     "editing": {
@@ -2262,7 +2266,6 @@
       "selectOrChangeContact": "Välj eller ändra kontakt",
       "clearContact": "Rensa kontakt",
       "cancel": "Avbryt",
-      "save": "Spara",
       "addContact": "Lägg till kontakt",
       "setClientToAddContact": "Ange en kund först för att lägga till en kontakt",
       "logInteraction": "Registrera samtal eller e-post",
@@ -2287,7 +2290,9 @@
       "projectTasks": "Projektuppgifter",
       "timeAndBilling": "Tid och fakturering",
       "useContactLocation": "Använd kontaktens plats",
-      "remote": "Distans"
+      "remote": "Distans",
+      "contactPhone": "Kontaktens telefon",
+      "clientPhone": "Kundens telefon"
     },
     "timeline": {
       "subtitle": "Svar, tid och systemändringar på ett ställe",
@@ -2408,7 +2413,6 @@
       "edit": "Redigera",
       "remove": "Ta bort",
       "cancel": "Avbryt",
-      "save": "Spara",
       "menu": "Länkåtgärder",
       "openRecord": "Öppna extern post"
     },
@@ -2511,8 +2515,6 @@
     "actions": {
       "done": "Klar",
       "cancel": "Avbryt",
-      "saving": "Sparar…",
-      "save": "Spara",
       "pause": "Pausa",
       "resume": "Återuppta",
       "archive": "Arkivera"
@@ -2548,6 +2550,7 @@
       "definitionNotFound": "Det återkommande ärendet hittades inte",
       "unknownTitleTokens": "Okänd(a) titelplatshållare: {{tokens}}. Tillgängliga platshållare: {{available}}",
       "subcategoryNeedsCategory": "En underkategori kräver en kategori",
+      "skipNeedsAssetRule": "Att hoppa över när ingen enhet matchar kräver en tillgångsregel; utan en sådan skulle varje tillfälle hoppas över.",
       "definitionArchived": "Arkiverade återkommande ärenden är skrivskyddade",
       "clientAlreadyAdded": "Den kunden ingår redan i det här återkommande ärendet",
       "invalidReferences": "{{problems}}"
@@ -2584,7 +2587,8 @@
       "schedule": "Schema",
       "behaviour": "Beteende",
       "overrides": "Åsidosättanden för det här schemat",
-      "dispatch": "Tilldelning"
+      "dispatch": "Tilldelning",
+      "assets": "Tillgångar"
     },
     "fields": {
       "board": "Tavla",
@@ -2618,7 +2622,9 @@
       "empty": "Inget har genererats ännu.",
       "reasons": {
         "clientInactive": "Kunden var inaktiv",
-        "previousOpen": "Ärende {{number}} från föregående tillfälle är fortfarande öppet"
+        "previousOpen": "Ärende {{number}} från föregående tillfälle är fortfarande öppet",
+        "noMatchingAssets": "Ingen enhet matchade tillgångsregeln för den här kunden",
+        "invalidAssetRule": "Tillgångsregeln gick inte att läsa; redigera schemats tillgångar: {{detail}}"
       },
       "status": {
         "created": "Skapat",
@@ -2630,7 +2636,6 @@
     "editor": {
       "created": "Det återkommande ärendet har skapats. Lägg till de kunder det ska gälla för.",
       "saved": "Det återkommande ärendet har sparats",
-      "back": "Återkommande ärenden",
       "newTitle": "Nytt återkommande ärende",
       "archivedNotice": "Det här återkommande ärendet är arkiverat och kan inte längre ändras.",
       "clientsAfterSave": "Spara först det återkommande ärendet och lägg sedan till de kunder det ska gälla för.",
@@ -2807,6 +2812,61 @@
     },
     "overridesSection": {
       "intro": "Lämna en grupp avstängd för att använda mallen. Varje kund kan åsidosätta dem igen."
+    },
+    "assetRule": {
+      "intro": "Varje kunds egen tillgångslista kopplas alltid. En regel lägger till de enheter som uppfyller den, framräknade för den kunden när ärendet skapas — till exempel enheterna med väntande uppdateringar, för ett månatligt ärende om patchgenomgång. Inaktiva eller utrangerade enheter matchar aldrig.",
+      "enable": "Koppla tillgångar med en regel",
+      "enableHelp": "Utan något villkor påslaget kopplas varje enhet i drift hos kunden (upp till 500).",
+      "allMustHold": "Varje villkor du slår på måste vara uppfyllt för att en enhet ska kopplas. En enhet som inte rapporterar något för ett villkor uppfyller det aldrig.",
+      "skipWhenNone": "Hoppa över tillfället när ingen enhet matchar",
+      "skipWhenNoneHelp": "Tillfället noteras som överhoppat, med skälet, i stället för att skapa ett ärende. Det är regeln som avgör: ett tillfälle hoppas över när regeln inte matchar något, även för en kund vars egen tillgångslista inte är tom.",
+      "antivirusHelp": "Matchningen bryr sig inte om versaler. AlgaPSA lagrar {{known}}, men rapporterar en leverantör sitt eget ord sparas det precis som det kom in.",
+      "conditions": {
+        "pendingPatches": "Väntande patchar, minst",
+        "notSeenForDays": "Inte sedd av RMM på mer än (dagar)",
+        "lastRebootOlderThanDays": "Senaste omstart äldre än (dagar)",
+        "warrantyEndsWithinDays": "Garantin löper ut inom (dagar)",
+        "diskUtilization": "Diskanvändning, minst (%)",
+        "failedPatches": "Misslyckade patchar",
+        "agentStatus": "RMM-agentens status",
+        "antivirusStatus": "Antivirusstatusen är",
+        "assetTypes": "Endast dessa tillgångstyper",
+        "rmmManaged": "Endast enheter med RMM-agent"
+      },
+      "failedPatches": {
+        "some": "Rapporterar misslyckade patchar",
+        "none": "Rapporterar noll misslyckade patchar"
+      },
+      "rmmManaged": {
+        "managed": "Endast RMM-hanterade enheter",
+        "unmanaged": "Endast enheter utan RMM-agent"
+      },
+      "preview": {
+        "heading": "Enheter som matchar tillgångsregeln nu",
+        "note": "Räknas fram på nytt för varje kund när kundens ärende skapas, så det som kopplas då kan skilja sig. Du ser bara enheter du får läsa.",
+        "loading": "Räknar matchande enheter …",
+        "count": "Enheter som matchar nu: {{total}}",
+        "countTruncated": "Enheter som matchar nu: minst {{total}}, och fler matchar än vad den här förhandsgranskningen listar",
+        "everyClientNote": "Räknat över alla kunder, inte bara kunderna i det här schemat. Avsnittet Kunder anger antalet för varje kund som schemat körs för.",
+        "none": "Ingen enhet matchar nu"
+      },
+      "summary": {
+        "pendingPatches": "väntande patchar: {{value}}",
+        "failedPatches": "misslyckade patchar: {{value}}",
+        "agentStatus": "agentstatus: {{status}}",
+        "lastSeen": "senast sedd: {{date}}",
+        "lastReboot": "senaste omstart: {{date}}",
+        "warrantyEnds": "garantin löper ut: {{date}}",
+        "diskUse": "diskanvändning: {{percent}} %",
+        "antivirusStatus": "antivirusstatus: {{status}}"
+      },
+      "comment": {
+        "heading": "Enheter som schemats tillgångsregel valde ut: {{total}}",
+        "moreLines": "och {{total}} till kopplade till det här ärendet",
+        "notLinked": "Matchar men kopplas inte, eftersom kundens egen tillgångslista redan fyller det här ärendets {{cap}} kopplingar: {{total}}",
+        "moreNotLinked": "och {{total}} till som inte kopplas",
+        "truncated": "Fler enheter matchade än ett ärende kopplar ({{cap}}); snäva in regeln om även de övriga behöver åtgärd."
+      }
     }
   },
   "stopwatch": {
@@ -2901,12 +2961,9 @@
       "add": "Lägg till fält"
     },
     "editor": {
-      "back": "Ärendemallar",
       "newTitle": "Ny ärendemall",
       "created": "Mallen har skapats",
       "saved": "Mallen har sparats",
-      "saving": "Sparar…",
-      "save": "Spara",
       "fromTicket": "Förifyllt från ärende #{{number}}. Inget sparas förrän du klickar på Spara.",
       "inlineImages": "Beskrivningen innehåller bilder som tillhör källärendet. De kan sluta visas om ärendet tas bort. Ta bort dem eller ladda upp dem igen om mallen ska finnas kvar efter ärendet.",
       "viewOnly": "Du kan visa den här mallen men inte ändra den.",
@@ -3052,10 +3109,7 @@
     },
     "loading": "Läser in…",
     "editor": {
-      "back": "Färdiga svar",
       "newTitle": "Nytt färdigt svar",
-      "save": "Spara",
-      "saving": "Sparar…",
       "saved": "Färdigt svar sparat",
       "created": "Färdigt svar skapat",
       "viewOnly": "Du kan visa det här färdiga svaret men inte ändra det."
@@ -3431,7 +3485,6 @@
   },
   "chargeEdit": {
     "title": "Redigera ärendeavgift",
-    "save": "Spara ändringar",
     "edit": "Redigera avgift",
     "errors": {
       "save": "Det gick inte att spara denna avgift. Försök igen.",
@@ -3450,5 +3503,22 @@
     "loading": "Laddar kategorier...",
     "loadError": "Det gick inte att ladda kategorier. Försök igen.",
     "retry": "Försök igen"
+  },
+  "attachmentEmail": {
+    "attachedFiles": "Bilagor:",
+    "providerLimit": "Vissa filer kunde inte bifogas på grund av e-postleverantörens gränser. Ladda ner dem inom en timme genom att verifiera den e-postadress som tog emot det här meddelandet. Du behöver inget konto i kundportalen.",
+    "downloadPreamble": "Ladda ner bilagorna inom en timme (verifiera mottagarens e-postadress; du behöver inget konto i kundportalen):",
+    "download": {
+      "title": "Ladda ner bilaga",
+      "verifyIntro": "Verifiera din e-postadress för att ladda ner den här bilagan. Du behöver inget konto i kundportalen.",
+      "codeIntro": "Ange den sexsiffriga koden som skickades till den e-postadress som fick länken till bilagan. Om ingen kod kommer inom en minut öppnar du länken i din e-post igen för att begära en ny.",
+      "emailLabel": "E-postadress",
+      "codeLabel": "Kod från e-postmeddelandet",
+      "sendCode": "Skicka verifieringskod",
+      "submit": "Ladda ner",
+      "unavailable": "Länken till bilagan är ogiltig, har gått ut eller är inte längre tillgänglig.",
+      "codeEmailSubject": "Din kod för att ladda ner bilagan",
+      "codeEmailBody": "Din kod för att ladda ner bilagan är {{code}}. Den gäller i tio minuter. Om du inte har begärt den kan du ignorera det här e-postmeddelandet."
+    }
   }
 }

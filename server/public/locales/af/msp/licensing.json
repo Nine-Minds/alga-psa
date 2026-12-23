@@ -1,0 +1,1339 @@
+{
+  "reduceModal": {
+    "title": "Verminder die aantal lisensies",
+    "enterpriseOnly": "Hierdie funksie is slegs in Pro beskikbaar."
+  },
+  "purchaseForm": {
+    "title": "Lisensieaankoop",
+    "enterpriseOnlyHosted": "Vir gehuisveste installasies kan u lisensies in Pro koop.",
+    "communityEditionUnlimited": "As u Community Edition self huisves, kan u ’n onbeperkte aantal gebruikers hê sonder bykomende koste."
+  },
+  "purchasePage": {
+    "title": "Koop lisensies",
+    "description": "Voeg meer gebruikerslisensies by u AlgaPSA-rekening",
+    "communityEditionDescription": "As u Community Edition self huisves, kan u ’n onbeperkte aantal gebruikers hê sonder lisensiebeperkings of bykomende koste."
+  },
+  "purchaseSuccess": {
+    "unlimitedLicenses": "Onbeperk",
+    "metaTitle": "Aankoop geslaag",
+    "scheduledTitle": "Wysiging suksesvol geskeduleer!",
+    "updatedTitle": "Bywerking geslaag!",
+    "scheduledDescription": "U lisensiewysiging is geskeduleer en tree aan die einde van u huidige faktureringstydperk in werking.",
+    "updatedDescription": "U lisensiebywerking is suksesvol verwerk!",
+    "loadingSubscriptionDetails": "Intekeningbesonderhede word gelaai...",
+    "updatingLicenseCount": "Aantal lisensies word bygewerk...",
+    "licenseInformation": "Lisensie-inligting",
+    "youNowHave": "U huidige lisensies",
+    "totalLicenses": "in totaal",
+    "changeEffective": "Wysiging tree in werking op",
+    "whatsNext": "Wat gebeur volgende?",
+    "scheduledSteps": {
+      "currentLicenses": "U huidige lisensies bly tot aan die einde van die faktureringstydperk aktief.",
+      "autoUpdate": "Die aantal lisensies word outomaties op die geskeduleerde datum bygewerk.",
+      "emailConfirmation": "U ontvang per e-pos bevestiging wanneer die wysiging in werking tree."
+    },
+    "updatedSteps": {
+      "activeReady": "U lisensies is nou aktief en gereed vir gebruik.",
+      "createUsers": "U kan onmiddellik nuwe gebruikers onder “Gebruikersbestuur” skep.",
+      "invoiceProrated": "U volgende faktuur sal die pro rata-koste insluit."
+    },
+    "sessionDetails": "Sessiebesonderhede (vir ondersteuning)",
+    "sessionId": "Sessie-ID:",
+    "goToAccountManagement": "Gaan na rekeningbestuur",
+    "enterpriseOnly": "Hierdie funksie is slegs in Pro beskikbaar.",
+    "backToUsers": "Terug na Gebruikers"
+  },
+  "subscriptionForm": {
+    "title": "Bestuur lisensie-intekening",
+    "errors": {
+      "loadPricing": "Die pryse kon nie gelaai word nie.",
+      "loadLicenseInformation": "Die lisensie-inligting kon nie gelaai word nie.",
+      "prepareUpdate": "Die lisensiebywerking kon nie voorberei word nie.",
+      "processUpdate": "Die lisensiebywerking kon nie verwerk word nie.",
+      "missingCheckoutSessionData": "Die data vir die betaalsessie ontbreek."
+    },
+    "checkout": {
+      "title": "Voltooi u aankoop",
+      "summary": "U koop {{quantity}} {{licenseLabel}} teen {{price}} per lisensie per {{interval}}.",
+      "total": "Totaal: {{total}}/{{interval}}",
+      "cancel": "Kanselleer"
+    },
+    "confirmation": {
+      "title": "Bevestig lisensiebywerking",
+      "increaseDescription": "Gaan die besonderhede van die bykomende lisensies na voordat u bevestig.",
+      "currentMonthlyCost": "Huidige maandelikse koste",
+      "currentLicenseCount": "Huidige aantal lisensies",
+      "newMonthlyCost": "Nuwe maandelikse koste",
+      "newLicenseCount": "Nuwe aantal lisensies",
+      "monthlyIncrease": "Maandelikse verhoging",
+      "paymentMethod": "Betaalmetode",
+      "changePaymentMethod": "Verander",
+      "immediateChargeTitle": "Onmiddellike heffing",
+      "immediateChargeDescription": "Die pro rata-bedrag van {{amountDue}} word nou van u gehef.",
+      "prorationDescription": "Pro rata-bedrag: {{amount}} vir die res van hierdie faktureringstydperk",
+      "cancel": "Kanselleer",
+      "confirmPayNow": "Bevestig en betaal nou",
+      "confirm": "Bevestig",
+      "trialTitle": "Geen koste gedurende u proeftydperk nie",
+      "trialDescription": "U proeftydperk gaan soos voorheen voort. Fakturering begin op {{date}} met ’n bedrag van {{amount}}."
+    },
+    "usage": {
+      "title": "Huidige lisensiegebruik",
+      "licensesUsed": "in gebruik"
+    },
+    "fields": {
+      "licensesToAdd": "Lisensies om by te voeg"
+    },
+    "help": {
+      "licensesToAdd": "Voer die aantal lisensies in wat u wil byvoeg. U nuwe totaal word hieronder bygewerk."
+    },
+    "pricing": {
+      "pricePerLicense": "Prys per lisensie:",
+      "addedCost": "Bykomende koste:",
+      "newTotal": "Nuwe totaal:"
+    },
+    "actions": {
+      "creatingCheckout": "Betaalsessie word geskep...",
+      "addLicenses": "Voeg {{count}} {{licenseLabel}} by"
+    },
+    "info": {
+      "increasingImmediate": "Bykomende lisensies gee onmiddellik toegang teen pro rata-koste.",
+      "billedMonthly": "Lisensies word maandeliks gefaktureer en kan enige tyd gekanselleer word.",
+      "addsToTotal": "Lisensies word by u huidige totaal getel. Gaan na “Rekeningbestuur” om die aantal lisensies te verminder."
+    },
+    "solo": {
+      "title": "Solo sluit een gebruiker in",
+      "description": "Die Solo-plan is vir een gebruiker ontwerp. U kan nie lisensies byvoeg nie. Gradeer op na Pro om meer gebruikers by u span te voeg.",
+      "upgradeCta": "Gradeer op na Pro"
+    },
+    "summary": {
+      "currentLicenses": "Huidige lisensies",
+      "licensesToAdd": "Lisensies om by te voeg",
+      "newTotal": "Nuwe totaal"
+    }
+  },
+  "removalModal": {
+    "title": "Verwyder lisensies",
+    "description": "Verwyder lisensies uit u rekening. Wysigings tree aan die einde van u huidige faktureringstydperk in werking.",
+    "stats": {
+      "currentLicenses": "Huidige lisensies",
+      "activeUsers": "Aktiewe gebruikers"
+    },
+    "fields": {
+      "newLicenseCount": "Nuwe aantal lisensies",
+      "minimum": "Minimum: {{count}} (om vir alle aktiewe gebruikers voorsiening te maak)"
+    },
+    "validation": {
+      "positiveInteger": "Die aantal lisensies moet ’n positiewe heelgetal wees (minstens 1).",
+      "useAddFlow": "Gebruik “Voeg lisensies by” om die aantal lisensies te verhoog.",
+      "deactivateUsers": "Aktiewe gebruikers: {{activeUsers}}. Deaktiveer eers {{usersToDeactivate}} {{userLabel}}."
+    },
+    "actions": {
+      "goToUserManagement": "Gaan na gebruikersbestuur",
+      "reviewRemoval": "Gaan verwydering na",
+      "confirmRemoval": "Bevestig verwydering"
+    },
+    "scheduled": {
+      "title": "Verwydering sal geskeduleer word",
+      "description": "U aantal lisensies daal aan die einde van u huidige faktureringstydperk van {{current}} tot {{next}}.",
+      "creditDescription": "U ontvang ’n krediet vir die ongebruikte lisensies op u volgende faktuur."
+    },
+    "confirmation": {
+      "description": "Gaan die verwydering van u lisensies na en bevestig dit:",
+      "currentMonthlyCost": "Huidige maandelikse koste",
+      "currentLicenseCount": "Huidige aantal lisensies",
+      "newMonthlyCost": "Nuwe maandelikse koste",
+      "newLicenseCount": "Nuwe aantal lisensies",
+      "monthlySavings": "Maandelikse besparing",
+      "creditNotice": "Wysigings tree aan die einde van u huidige faktureringstydperk in werking. U ontvang ’n pro rata-krediet op u volgende faktuur."
+    },
+    "errors": {
+      "deactivateUsersFirst": "Deaktiveer eers gebruikers.",
+      "reduceFailed": "Die aantal lisensies kon nie verminder word nie.",
+      "removeFailed": "Die lisensies kon nie verwyder word nie. Probeer weer."
+    },
+    "success": {
+      "scheduled": "Die verwydering van lisensies is geskeduleer! U aantal lisensies verander op {{effectiveDate}} van {{current}} na {{next}}."
+    }
+  },
+  "shared": {
+    "licenseSingular": "lisensie",
+    "licensePlural": "lisensies",
+    "userSingular": "gebruiker",
+    "userPlural": "gebruikers",
+    "licenseCount": "{{count}} {{licenseLabel}}",
+    "perInterval": "{{amount}}/{{interval}}",
+    "none": "Geen",
+    "intervals": {
+      "month": "maand",
+      "year": "jaar"
+    }
+  },
+  "workflowDesigner": {
+    "enterpriseHeading": "Pro-funksie",
+    "unavailable": "Die werkvloeiontwerper vereis Pro. Gradeer op om toegang tot hierdie funksie te kry."
+  },
+  "runStudio": {
+    "unavailable": "Workflow Run Studio is nie in hierdie uitgawe beskikbaar nie. (runId: {{runId}})"
+  },
+  "aiConsent": {
+    "title": "Datadeling vir AI",
+    "subtitle": "Datadeling word vir AI-funksies op hierdie toestel vereis. Kyk watter data u netwerk verlaat voordat u AI aktiveer.",
+    "status": {
+      "granted": "Toestemming verleen",
+      "revoked": "Toestemming herroep",
+      "missing": "Nie verleen nie"
+    },
+    "unreachable": "Die AI-diens kon nie bereik word om die huidige toestemmingstatus te laai nie. Probeer binnekort weer.",
+    "explainer": "Wanneer AI geaktiveer is, stuur hierdie toestel die inhoud wat AI verwerk, insluitend die teks van ondersteuningskaartjies, e-posboodskappe en kletsboodskappe, na Nine Minds se AI-diens in die wolk. Die diens stuur dit dan aan derdepartyverskaffers van AI-modelle om antwoorde te genereer. Niks word gestuur voordat u hieronder toestemming verleen nie.",
+    "termsVersion": "Weergawe van voorwaardes",
+    "grantedAt": "Verleen",
+    "revoke": "Herroep toestemming",
+    "accept": "Aanvaar en aktiveer AI",
+    "acceptDialog": {
+      "title": "Aktiveer datadeling vir AI?",
+      "confirming": "Word geaktiveer…",
+      "confirm": "Ek stem in, aktiveer AI",
+      "body": "As u voortgaan, stem u in dat AI-funksies die inhoud van ondersteuningskaartjies, e-posboodskappe en kletsboodskappe van hierdie toestel na Nine Minds se AI-diens in die wolk mag stuur. Die diens mag dié inhoud dan vir verwerking aan derdepartyverskaffers van AI-modelle stuur.",
+      "termsVersion": "Weergawe van die voorwaardes vir datadeling: {{version}}"
+    },
+    "revokeDialog": {
+      "title": "Herroep toestemming vir AI-datadeling?",
+      "confirming": "Word herroep…",
+      "confirm": "Herroep toestemming",
+      "body": "Alle AI-funksies op hierdie toestel hou onmiddellik op werk. Geen verdere inhoud word na die AI-diens in die wolk gestuur totdat toestemming weer verleen word nie."
+    }
+  },
+  "aiBalance": {
+    "title": "AI-krediete",
+    "subtitle": "Vooruitbetaalde krediete dek die koste van AI-funksies op hierdie toestel. U koop krediete in die Nine Minds-winkel.",
+    "refresh": "Verfris",
+    "unreachable": "Die AI-diens kon nie bereik word om u kredietsaldo te laai nie. Probeer binnekort weer.",
+    "blockedPendingConsent": "AI bly geblokkeer totdat u hierbo toestemming vir datadeling verleen. Geen krediete word gebruik terwyl AI gedeaktiveer is nie.",
+    "upsell": {
+      "heading": "Teken in op die AI-byvoeging",
+      "body": "Daar is geen aktiewe AI-intekening vir hierdie toestel nie. Teken via die Nine Minds-winkel op die AI-diens in om elke maand krediete te ontvang. Die winkel hanteer betalings en die aankoop van ekstra krediete.",
+      "subscribe": "Kry ’n intekening in die winkel"
+    },
+    "grace": "U krediete is op. AI bly werk totdat die reserwe uitgeput is. Maksimum aantal reserwekrediete: {{grace}}. Koop ekstra krediete om ’n onderbreking te voorkom.",
+    "low": "U kredietsaldo is laag. Koop ekstra krediete in die winkel om onderbrekings te voorkom.",
+    "total": "Totale saldo",
+    "creditsUnit": "krediete",
+    "included": "Ingesluit (maandeliks)",
+    "resetsMonthly": "word elke siklus teruggestel",
+    "topup": "Bygekoopte krediete (bly beskikbaar)",
+    "carriesOver": "word oorgedra",
+    "manage": {
+      "heading": "Koop krediete of bestuur die intekening",
+      "body": "In die Nine Minds-winkel kan u ekstra krediete koop, outomatiese aankope van ekstra krediete opstel en u intekening verander.",
+      "openStore": "Maak die winkel oop"
+    },
+    "status": {
+      "none": "Geen intekening",
+      "active": "Aktief",
+      "trialing": "Proeftydperk",
+      "past_due": "Agterstallig",
+      "canceled": "Gekanselleer",
+      "unpaid": "Onbetaal"
+    }
+  },
+  "managementPage": {
+    "metaTitle": "Lisensie",
+    "title": "Lisensie",
+    "subtitle": "Bestuur die funksievlak van hierdie toestel wat u self huisves.",
+    "notSelfHost": {
+      "title": "Lisensie",
+      "description": "Lisensiebestuur is slegs beskikbaar vir installasies wat u self huisves."
+    },
+    "tiers": {
+      "unknown": "Onbekende vlak",
+      "essentials": "Essentials",
+      "solo": "Solo",
+      "pro": "Pro"
+    },
+    "status": {
+      "trial": {
+        "eyebrow": "Pro-proeftydperk",
+        "title": "U Pro-proeftydperk is aktief",
+        "description_one": "U het nog {{count}} dag om al die Pro-funksies te gebruik.",
+        "description_other": "U het nog {{count}} dae om al die Pro-funksies te gebruik.",
+        "descriptionNoDays": "U kan al die Pro-funksies gedurende die proeftydperk gebruik.",
+        "badge": "Proeftydperk aktief",
+        "description_few": "U het nog {{count}} dae om al die Pro-funksies te gebruik.",
+        "description_many": "U het nog {{count}} dae om al die Pro-funksies te gebruik."
+      },
+      "licensed": {
+        "eyebrow": "Betaalde lisensie",
+        "title": "{{tier}} is aktief",
+        "description": "U betaalde lisensie is op hierdie toestel aktief.",
+        "descriptionWithExpiry": "U lisensie is tot en met {{date}} aktief.",
+        "badge": "Gelisensieer",
+        "descriptionEnding": "U intekening is gekanselleer. Pro bly tot en met {{date}} aktief.",
+        "descriptionTermEnds": "Pro is aktief tot en met {{date}}, wanneer die vaste termyn verstryk.",
+        "descriptionPaymentFailed": "Pro is aktief, maar die laaste hernuwingsbetaling het misluk. Werk u betaalmetode by om Pro te behou.",
+        "descriptionPaymentFailedEnded": "U Pro-intekening het weens ’n mislukte betaling geëindig. Pro bly tot en met {{date}} aktief."
+      },
+      "licenseExpired": {
+        "eyebrow": "Lisensie verg aandag",
+        "title": "U lisensie het verval",
+        "description": "Die toestel gebruik die Essentials-funksies totdat u ’n nuwe lisensiesleutel of opeisingskode aktiveer.",
+        "badge": "Verval"
+      },
+      "licenseWrongTenant": {
+        "eyebrow": "Lisensie verg aandag",
+        "title": "Hierdie lisensie is nie hier geldig nie",
+        "description": "Die gestoorde lisensie is vir ’n ander huurder as dié van hierdie toestel uitgereik. Aktiveer die regte lisensie om toegang tot die betaalde funksies te kry.",
+        "badge": "Verkeerde installasie"
+      },
+      "trialExpired": {
+        "eyebrow": "Essentials",
+        "title": "U gebruik Essentials",
+        "description": "U Pro-proeftydperk het geëindig. Essentials bly aktief en bied steeds die kernfunksies van die PSA.",
+        "badge": "Essentials aktief"
+      },
+      "essentials": {
+        "eyebrow": "Essentials",
+        "title": "U gebruik Essentials",
+        "description": "Essentials is op hierdie toestel aktief. Hou aan om die kernfunksies te gebruik of probeer Pro eenmalig vir 15 dae.",
+        "badge": "Essentials aktief"
+      },
+      "subscriptionLapsed": {
+        "eyebrow": "Intekening beëindig",
+        "title": "U gebruik nou die gratis uitgawe",
+        "description": "U Pro-intekening het geëindig. U data word behou en die Pro-funksies word weer geaktiveer wanneer u opnuut inteken.",
+        "badge": "Gratis uitgawe"
+      }
+    },
+    "trialCta": {
+      "title": "Probeer Pro vir 15 dae",
+      "description": "Kry toegang tot outomatisering, gevorderde integrasies en al die Pro-funksies. Geen kredietkaart word vereis nie. Die toestel skakel terug na Essentials wanneer die proeftydperk eindig."
+    },
+    "details": {
+      "currentTier": "Huidige vlak",
+      "expires": "Verval op",
+      "daysRemaining_one": "{{count}} dag oor",
+      "daysRemaining_other": "{{count}} dae oor",
+      "licensedTo": "Gelisensieer aan",
+      "refreshLabel": "Lisensieverfrissing",
+      "connected": "Gekoppel",
+      "lastCheckIn": "Laaste kontak met die lisensiediens: {{timestamp}}",
+      "refreshHelp": "Verfris die lisensie om die wysigings wat u in die portaal aan u plan of aantal gebruikersplekke gemaak het, onmiddellik toe te pas.",
+      "daysRemaining_few": "{{count}} dae oor",
+      "daysRemaining_many": "{{count}} dae oor"
+    },
+    "portal": {
+      "manageTitle": "Gebruikersplekke, rekeningadministrasie en aktiveringskodes",
+      "manageDescription": "In die lisensieportaal kan u gebruikersplekke byvoeg of verwyder, u faktureringsbesonderhede bywerk of weer ’n aktiveringskode uitreik. Meld met u geregistreerde e-posadres aan. Geen wagwoord is nodig nie.",
+      "buyTitle": "Gereed om AlgaPSA Pro te koop?",
+      "buyDescription": "Koop Pro in die lisensieportaal. Meld met u geregistreerde e-posadres aan en kies hoeveel gebruikersplekke u wil hê. U ontvang ’n eenmalige aktiveringskode om hieronder in te voer. U bestaande installasie word op die toestel opgegradeer."
+    },
+    "advanced": {
+      "summary": "Het u ’n lisensiekode of -sleutel?",
+      "introPrefix": "Voer die aktiveringskode of vanlyn sleutel in wat u van die",
+      "introLink": "lisensieportaal",
+      "introSuffix": "of van Nine Minds se ondersteuningspan ontvang het.",
+      "claimCode": {
+        "title": "Aktiveer met ’n opeisingskode",
+        "description": "Gebruik die kode van 8 karakters uit die lisensieportaal of die e-posboodskap oor u betaalde lisensie. Dit aktiveer ook outomatiese lisensieverfrissing."
+      },
+      "licenseKey": {
+        "title": "Plak ’n lisensiesleutel",
+        "description": "Gebruik hierdie opsie vir vanlyn sleutels wat uit die lisensieportaal afgelaai is (vir installasies op afgesonderde netwerke) of deur die ondersteuningspan uitgereik is."
+      },
+      "installationId": {
+        "title": "Installasie-ID",
+        "description": "Die ondersteuningspan kan hierdie ID aanvra wanneer hulle ’n lisensiesleutel handmatig uitreik."
+      }
+    },
+    "actions": {
+      "startTrial": "Begin Pro-proeftydperk van 15 dae",
+      "startingTrial": "Word begin…",
+      "refreshNow": "Verfris lisensie nou",
+      "refreshing": "Word verfris…",
+      "manageInPortal": "Bestuur lisensie in die portaal",
+      "buyInPortal": "Koop Pro in die portaal",
+      "applyClaimCode": "Pas opeisingskode toe",
+      "activateLicenseKey": "Aktiveer lisensiesleutel",
+      "activating": "Word geaktiveer…"
+    },
+    "success": {
+      "licenseKeyActivated": "Lisensiesleutel geaktiveer. Betaalde funksies is nou op hierdie toestel beskikbaar.",
+      "claimCodeActivated": "Opeisingskode geaktiveer. Outomatiese lisensieverfrissing is nou opgestel.",
+      "trialStarted": "Die Pro-proeftydperk van 15 dae het begin.",
+      "licenseRefreshed": "Lisensie verfris. Wysigings aan gebruikersplekke of die plan in die portaal is nou van krag."
+    },
+    "errors": {
+      "loadStatus": "Die lisensiestatus kon nie gelaai word nie.",
+      "activateLicenseKey": "Die lisensiesleutel kon nie geaktiveer word nie.",
+      "activateClaimCode": "Die opeisingskode kon nie geaktiveer word nie.",
+      "startTrial": "Die proeftydperk kon nie begin word nie.",
+      "refreshLicense": "Die lisensie kon nie verfris word nie.",
+      "credentialRevoked": "Hierdie toestel se lisensiebewys is herroep. Koppel die toestel weer met ’n nuwe opeisingskode uit die lisensieportaal.",
+      "subscriptionEnding": "U Pro-intekening is gekanselleer. Pro eindig op {{date}}.",
+      "subscriptionEndingNoDate": "U Pro-intekening is gekanselleer.",
+      "subscriptionEnded": "U Pro-intekening het geëindig. Hierdie toestel gebruik die gratis uitgawe.",
+      "subscriptionEndingPaymentFailed": "U Pro-intekening het weens ’n mislukte betaling geëindig. Pro eindig op {{date}}.",
+      "subscriptionEndingPaymentFailedNoDate": "U Pro-intekening het weens ’n mislukte betaling geëindig.",
+      "subscriptionEndedPaymentFailed": "Pro het weens ’n mislukte betaling geëindig. U toestel gebruik Essentials.",
+      "resubscribeAt": "Teken weer by {{url}} in.",
+      "resubscribeToRestore": "Teken weer in om Pro te herstel."
+    },
+    "lapse": {
+      "lapsedTitle": "U gebruik nou die gratis uitgawe. Teken weer in om Pro te herstel.",
+      "endingTitle": "U Pro-intekening is gekanselleer.",
+      "endedOn": "Pro het op {{date}} geëindig.",
+      "endsOn": "Pro eindig op {{date}}.",
+      "dataKept": "Niks word geskrap nie. U data bly behoue en Pro-funksies word weer geaktiveer nadat u weer ingeteken en die lisensie verfris het.",
+      "resubscribe": "Teken weer in",
+      "termEndsTitle": "U Pro-termyn verstryk binnekort.",
+      "paymentFailedTitle": "Betaling het misluk. Ons probeer weer op {{date}}. Werk u betaalmetode by om Pro te behou.",
+      "paymentFailedTitleNoRetry": "Betaling het misluk. Werk u betaalmetode by om Pro te behou.",
+      "paymentFailedEndedTitle": "Pro het weens ’n mislukte betaling geëindig. U toestel gebruik Essentials.",
+      "paymentFailedEndingTitle": "U Pro-intekening het weens ’n mislukte betaling geëindig.",
+      "paymentFailedEndsOn": "Pro eindig op {{date}} as die betaling aanhou misluk.",
+      "updatePaymentMethod": "Werk betaalmetode by"
+    }
+  },
+  "errors": {
+    "notSignedIn": "Toegang geweier. Meld aan om lisensies te bestuur.",
+    "accountManagementRead": "Toegang geweier. U het die toestemming “account_management read” nodig.",
+    "accountManagementUpdate": "Toegang geweier. U het die toestemming “account_management update” nodig."
+  },
+  "coManaged": {
+    "trial": {
+      "title": "Gesamentlike IT-bestuur op proef vir 15 dae met een gebruikersplek",
+      "description": "Nooi een van die kliënt se tegnici om op die borde van u keuse te werk. Die 15 dae begin wanneer die tegnikus die eerste keer aanmeld. Toegang vereis ’n aktiewe basisintekening of ’n aktiewe proeftydperk vir die basisplan.",
+      "terms": "’n Betaalde plek kos {{amount}} per maand. U betaal niks wanneer die proeftydperk eindig nie, tensy u die gebruik van betaalde plekke bevestig.",
+      "status": {
+        "active": "Aktief",
+        "pending": "Wag vir eerste aanmelding",
+        "base_paused": "Basisintekening onderbreek",
+        "expired": "Proeftydperk verval",
+        "paid": "Betaalde plek in gebruik",
+        "ended": "Proeftydperk beëindig",
+        "checkout_pending": "Wag vir betaling"
+      },
+      "purchaseAwaitingVerification": "Aankoop wag op verifikasie",
+      "conversionFailed": "Die omskakeling na ’n betaalde plek is nie voltooi nie. Kyk hoeveel betaalde plekke beskikbaar is of probeer weer betaal.",
+      "deadline": "Die proeftydperk vir die gebruikersplek eindig op {{date}}.",
+      "baseUntil": "Huidige basistoegang eindig op {{date}}.",
+      "openSetup": "Gaan na die kliënt se gebruikersplekke",
+      "invite": "Nooi tegnikus vir 15 dae",
+      "resend": "Stuur uitnodiging weer",
+      "replace": "Vervang tegnikus",
+      "cancelInvitation": "Kanselleer uitnodiging",
+      "restoreBase": "Herstel basistoegang onder “Rekening”",
+      "resumePurchase": "Hervat aankoop",
+      "cancelConversion": "Kanselleer omskakeling van plek",
+      "spareSeatTerms": "Gebruik nou een beskikbare betaalde plek uit u poel. U betaal steeds dieselfde bedrag per faktureringstydperk vir die poel.",
+      "confirmSpareSeat": "Bevestig gebruik van een betaalde plek",
+      "keepSeat": "Behou hierdie plek",
+      "refresh": "Verfris status",
+      "returnToTrial": "Terug na die kliënt se proefplek",
+      "notice": {
+        "invitationSaved": "Uitnodiging gestoor. Probeer dit hieronder weer stuur.",
+        "deliveryFailed": "Aflewering het misluk. U kan weer probeer.",
+        "replacementSent": "Vervangende uitnodiging gestuur.",
+        "replacementSaved": "Vervanging gestoor. Probeer die uitnodiging weer stuur."
+      },
+      "error": {
+        "boardChoicesFailed": "Die beskikbare borde kon nie gelaai word nie.",
+        "actionFailed": "Hierdie aksie kon nie voltooi word nie. Verfris die status en probeer weer.",
+        "paymentFailed": "Die betaling kon nie voltooi word nie. Gaan die status van die proeftydperk na."
+      }
+    },
+    "seat": {
+      "blocker": {
+        "sponsorNotEligible": "Hierdie werkruimte het geen poel vir gesamentlike IT-bestuur nie. Voeg gebruikersplekke vir gesamentlike IT-bestuur by om hierdie funksie te gebruik.",
+        "lapsed": "Die poel vir gesamentlike IT-bestuur het verval. Herstel dit voordat u plekke byvoeg.",
+        "capacity": "Daar is geen plekke in die poel oor nie. Voeg plekke by die poel of stel van ’n ander kliënt se plekke vry.",
+        "clientInactive": "Heraktiveer hierdie kliënt voordat u gesamentlike IT-bestuur aktiveer.",
+        "clientNotFound": "Hierdie kliënt is nie meer beskikbaar nie.",
+        "hasArrangement": "Gesamentlike IT-bestuur is reeds vir hierdie kliënt aktief. Verfris om dit te sien."
+      },
+      "error": {
+        "operationConflict": "Hierdie versoek is reeds met ander besonderhede gestuur. Verfris en begin weer.",
+        "trialClaimUnavailable": "Hierdie proeftydperk is reeds in gebruik of is vir ’n ander kliënt begin. Verfris en probeer weer.",
+        "trialSponsorNotEligible": "Hierdie werkruimte kwalifiseer nie vir ’n proefplek nie. Gaan die rekening se plan en faktureringstatus na.",
+        "invalidSeats": "Voer die aantal plekke as ’n heelgetal van minstens 1 in.",
+        "invalidInvitation": "Kies ’n kontakpersoon om uit te nooi.",
+        "contactNotFound": "Hierdie kontakpersoon is nie meer beskikbaar nie. Kies ’n ander kontakpersoon.",
+        "contactWrongClient": "Hierdie kontakpersoon behoort aan ’n ander kliënt. Kies een van hierdie kliënt se kontakpersone.",
+        "contactInactive": "Hierdie kontakpersoon is onaktief. Heraktiveer eers die kontakpersoon.",
+        "contactNoEmail": "Hierdie kontakpersoon het geen e-posadres nie. Voeg eers ’n e-posadres by die kontakpersoon se besonderhede.",
+        "contactHasSeat": "Hierdie kontakpersoon het reeds ’n plek of ’n hangende uitnodiging.",
+        "emailInUse": "Hierdie e-posadres behoort reeds aan ’n gebruikersrekening. Gebruik ’n ander adres.",
+        "emailInvited": "Daar is reeds ’n hangende uitnodiging vir hierdie e-posadres.",
+        "seatLimit": "Alle plekke is in gebruik en u poel het geen beskikbare plekke oor nie. Koop eers meer plekke vir gesamentlike IT-bestuur of trek ’n uitnodiging terug.",
+        "poolLimit": "Die poel het nie soveel plekke beskikbaar nie.",
+        "allocationConflict": "Die plekke het verander terwyl u wysigings aangebring het. Verfris en probeer weer.",
+        "board": "Een van die gekose borde is nie meer beskikbaar nie. Verfris en kies weer.",
+        "project": "Een van die gekose projekte is nie meer beskikbaar nie. Verfris en kies weer.",
+        "handoffUser": "Die gekose persoon is nie meer beskikbaar nie. Kies iemand anders.",
+        "notPending": "Hierdie tegnikus het die uitnodiging reeds aanvaar. U kan dit dus nie meer verander nie.",
+        "arrangementGone": "Hierdie reëling vir gebruikersplekke is nie meer aktief nie. Verfris om die toestand daarvan te sien.",
+        "generic": "Dit het nie gewerk nie. Verfris en probeer weer.",
+        "load": "Die opsies kon nie gelaai word nie. Verfris en probeer weer.",
+        "submit": "Die versoek is moontlik nie afgehandel nie. Probeer weer. Die versoek sal nie twee keer toegepas word nie.",
+        "assignmentGone": "Hierdie tegnikus het nie meer ’n plek nie. Verfris om die huidige lys te sien."
+      },
+      "purchase": {
+        "checking": "Die poel word nagegaan…",
+        "review": "Die poel het te min plekke. Gaan die aankoop na. Aantal plekke om toe te wys: {{count}}.",
+        "waiting": "Ons wag totdat die aankoop voltooi is. Die toewysing volg sodra daar genoeg plekke in die poel is. Aantal plekke om toe te wys: {{count}}.",
+        "stalled": "Die nuwe plekke verskyn nog nie. Kyk binnekort weer. U sal nie twee keer betaal nie.",
+        "failed": "Die betaling het misluk. Probeer dieselfde aankoop weer. Aantal plekke om toe te wys: {{count}}.",
+        "check": "Kyk weer",
+        "cancel": "Kanselleer",
+        "error": "Die poel kon nie nagegaan word nie. Verfris en probeer weer. Geen bedrag word twee keer gehef nie."
+      },
+      "saved": "Gestoor.",
+      "boards": {
+        "title": "Bordtoegang",
+        "hint": "Tegnici hanteer hierdie kliënt se ondersteuningskaartjies op die borde wat u hier merk. As u geen borde merk nie, sien hulle geen ondersteuningskaartjies nie.",
+        "save": "Stoor bordtoegang",
+        "none": "Daar is geen borde om uit te kies nie.",
+        "canCreate": "Kan ondersteuningskaartjies skep"
+      },
+      "projects": {
+        "title": "Gedeelde projekte",
+        "hint": "Hierdie kliënt se projekte wat die kliënt se tegnici kan oopmaak.",
+        "none": "Hierdie kliënt het geen projekte om te deel nie.",
+        "save": "Stoor gedeelde projekte"
+      },
+      "handoff": {
+        "title": "Verstekinstellings vir oorhandiging",
+        "assignee": "Wys oorhandigde ondersteuningskaartjies toe aan",
+        "nobody": "Laat sonder toewysing",
+        "save": "Stoor verstekinstellings vir oorhandiging"
+      },
+      "client": {
+        "seatArrangement": "Reëling vir gebruikersplekke"
+      },
+      "technicians": {
+        "sent": "Uitnodiging gestuur.",
+        "notSent": "Die plek is gereserveer, maar die e-posboodskap is nie gestuur nie. Stuur dit weer.",
+        "name": "Naam",
+        "email": "E-pos",
+        "status": "Status",
+        "active": "Aktief",
+        "expired": "Uitnodiging verval",
+        "invited": "Uitgenooi",
+        "resend": "Stuur weer",
+        "withdraw": "Trek terug",
+        "title": "Tegnici",
+        "none": "Nog geen tegnici nie.",
+        "invite": "Nooi tegnikus",
+        "withdrawTitle": "Trek uitnodiging terug",
+        "withdrawMessage": "Trek die uitnodiging vir {{email}} terug? Die plek word weer vir hierdie reëling beskikbaar.",
+        "withdrawn": "Uitnodiging teruggetrek.",
+        "revoke": "Herroep gebruikersplek",
+        "revokeTitle": "Herroep gebruikersplek",
+        "revokeMessage": "Herroep die plek van {{email}}? Die gebruiker word afgemeld, die rekening word gedeaktiveer en die plek word weer vir hierdie reëling beskikbaar.",
+        "revoked": "Gebruikersplek herroep.",
+        "drawsFromPool": "Al die kliënt se plekke is in gebruik ({{count}}). Beskikbare plekke in u poel: {{available}}. As u iemand uitnooi, kry die kliënt een van dié plekke.",
+        "trialFull": "Die proeftydperk dek een tegnikus. Skakel oor na ’n betaalde plek om meer tegnici uit te nooi.",
+        "poolFull": "Alle plekke is in gebruik en u poel het geen beskikbare plekke oor nie. Koop meer plekke vir gesamentlike IT-bestuur om nog ’n tegnikus uit te nooi."
+      },
+      "panel": {
+        "title": "Reëling vir gebruikersplekke",
+        "usage": "Plekke in gebruik: {{used}} van {{count}}",
+        "allocation": "Plekke toegewys",
+        "changeSeats": "Verander aantal plekke"
+      },
+      "access": {
+        "title": "Toegang en oorhandiging"
+      },
+      "setup": {
+        "seats": "Aantal plekke",
+        "boards": "Toegang tot borde",
+        "boardsHint": "Tegnici kan hul onderneming se ondersteuningskaartjies slegs op hierdie borde sien.",
+        "technician": "Eerste tegnikus",
+        "technicianHint": "Kies een van hierdie kliënt se kontakpersone. Die kontakpersoon ontvang ’n uitnodiging per e-pos.",
+        "submit": "Aktiveer gebruikersplekke",
+        "title": "Reëling vir gebruikersplekke"
+      },
+      "contact": {
+        "label": "Tegnikus",
+        "placeholder": "Kies kontakpersoon",
+        "addedNoEmail": "{{name}} is bygevoeg, maar het geen e-posadres nie en kan dus nog nie uitgenooi word nie.",
+        "addedUnavailable": "{{name}} is bygevoeg, maar kan nie uitgenooi word nie.",
+        "unavailable": "Aantal kontakpersone wat weggelaat is omdat hulle onaktief is, geen e-posadres het nie of reeds ’n plek of uitnodiging het: {{count}}."
+      },
+      "trial": {
+        "available": "’n Gratis proeftydperk van 15 dae is hierbo beskikbaar. U kan enige tyd plekke vir gesamentlike IT-bestuur byvoeg.",
+        "availableTrialEnables": "Wanneer u die tegnikus uitnooi, begin die proeftydperk en word gesamentlike IT-bestuur vir hierdie kliënt geaktiveer. Koop ná die 15 dae ’n plek sodat die tegnikus toegang behou.",
+        "pending": "’n Uitnodiging vir ’n proeftydperk van 15 dae wag op die tegnikus. U kan enige tyd plekke vir gesamentlike IT-bestuur byvoeg.",
+        "active": "Die proeftydperk van 15 dae is aan die gang. Voeg plekke vir gesamentlike IT-bestuur by sodat die tegnikus daarna toegang behou.",
+        "ended": "Die proeftydperk van 15 dae het geëindig. Voeg plekke vir gesamentlike IT-bestuur by sodat die tegnikus toegang behou."
+      },
+      "chooser": {
+        "seat": "Gebruikersplek",
+        "seatHint": "Die kliënt se tegnici werk in u PSA en het slegs toegang tot hul eie onderneming se werk.",
+        "workspace": "Werkruimte",
+        "workspaceHint": "Die kliënt se IT-span kry ’n eie diensbank en eskaleer ondersteuningskaartjies na u.",
+        "description": "Kies hoe hierdie kliënt se IT-span met u saamwerk.",
+        "shape": "Vorm van gesamentlike IT-bestuur",
+        "pool": "Plekke beskikbaar: {{available}} van {{purchased}}. Toegewys: {{allocated}}.",
+        "poolEmpty": "Nog geen plekke vir gesamentlike IT-bestuur nie.",
+        "seatHintAfterTrial": "Voeg plekke vir gesamentlike IT-bestuur by sodat die tegnikus ná die proeftydperk van 15 dae toegang behou.",
+        "seatHintTrialCovers": "Die proefplek gee hierdie tegnikus tot {{date}} toegang. Koop ’n plek sodat die tegnikus toegang behou.",
+        "seatHintTrial": "Gratis vir 15 dae. Nooi ’n tegnikus om gesamentlike IT-bestuur vir hierdie kliënt te aktiveer."
+      },
+      "states": {
+        "active": "Aktief",
+        "ended": "Beëindig"
+      }
+    },
+    "ampExport": {
+      "title": "Voer werkruimte uit",
+      "description": "Laai ’n AMP-pakket met u werkruimte se rekords en lêers af.",
+      "download": "Berei AMP-pakket voor en laai dit af",
+      "requested": "U versoek maak in ’n nuwe oortjie oop. U blaaier sal die pakket aflaai sodra dit gereed is.",
+      "unavailable": "Die uitvoer van werkruimtes is nie in hierdie uitgawe beskikbaar nie.",
+      "loadError": "Die uitvoer van werkruimtes is nie beskikbaar nie. Verfris en probeer weer.",
+      "loading": "Word gelaai…",
+      "security": "Die pakket bevat sensitiewe werkruimtedata. Bewaar dit veilig. Aanmeldbesonderhede en verskaffers se geheime word uitgesluit."
+    },
+    "acceptance": {
+      "accept": "Aanvaar en aktiveer werkruimte",
+      "administratorRequired": "’n Plaaslike werkruimteadministrateur moet hierdie verhouding aanvaar voordat u span kan begin.",
+      "boardScope": "Die MSP kan toesig hou oor ondersteuningskaartjies op die volgende borde, ook dié wat u span hanteer:",
+      "cancelled": "{{sponsor}} het die opstelling van hierdie werkruimte gekanselleer. Die werkruimte sal nie geaktiveer word nie en u rekening sal verwyder word. Kontak {{sponsor}} as u verwag het om die werkruimte te gebruik.",
+      "collaborate": "Bekyk en werk saam",
+      "control": "U administrateurs bepaal die omvang van die verhouding en kan toegang verander of herroep.",
+      "description": "{{sponsor}} het hierdie IT-werkruimte vir u organisasie voorberei. Gaan die voorgestelde toegang na voordat u die verhouding aktiveer.",
+      "destination": "Geëskaleerde ondersteuningskaartjies gaan onmiddellik na die MSP se tou vir {{board}}.",
+      "destinationUnavailable": "{{sponsor}} se eskalasietou vir hierdie werkruimte is nie meer beskikbaar nie. Die verhouding kan dus nog nie geaktiveer word nie. Vra {{sponsor}} om die tou te herstel en verfris dan.",
+      "error": "Die verhouding kon nie geaktiveer of gelaai word nie. Verfris om die huidige omvang na te gaan voordat u weer probeer.",
+      "escalationOnly": "Die MSP kry toegang tot ondersteuningskaartjies wanneer u span dit eskaleer.",
+      "initialLimits": "Aanvanklik sluit die toegang geen gedeelde projekte of gedelegeerde werkruimteadministrasie in nie. Elke organisasie se privaat notas bly binne daardie organisasie.",
+      "preparing": "U werkruimte word nog voorberei. Verfris om die status na te gaan.",
+      "readOnly": "Slegs bekyk",
+      "refresh": "Verfris verhouding",
+      "signOut": "Meld af",
+      "title": "Gaan u verhouding vir gesamentlike IT-bestuur na",
+      "decline": "Wys af",
+      "declineTitle": "Wys hierdie verhouding af?",
+      "declineDescription": "As u die verhouding afwys, word die opstelling van hierdie werkruimte gekanselleer en u rekening verwyder. As u van plan verander, sal u IT-verskaffer met ’n nuwe opstelling moet begin.",
+      "confirmDecline": "Wys af en skrap werkruimte",
+      "keepReviewing": "Gaan voort met hersiening"
+    },
+    "client": {
+      "awaitingAcceptance": "Die kliënt se administrateur moet die verhouding aanvaar voordat toegang verleen word.",
+      "endedOn": "Op {{date}} beëindig",
+      "failedHint": "Die opstelling is nie voltooi nie. Plekke bly gereserveer. Probeer weer om voort te gaan of kanselleer die opstelling.",
+      "forClient": "Gesamentlike IT-bestuur vir {{name}}",
+      "history": "Geskiedenis van die verhouding",
+      "inconsistent": "Die rekord vir gesamentlike IT-bestuur verg aandag",
+      "inconsistentHint": "Hierdie kliënt se opstelling vir gesamentlike IT-bestuur verwys na ’n werkruimterekord wat aan ’n ander kliënt behoort. U kan niks hier bestuur of opstel totdat die ondersteuningspan die rekord reggestel het nie.",
+      "invitation": "Uitnodiging aan administrateur",
+      "notEnabled": "Gesamentlike IT-bestuur is nie geaktiveer nie",
+      "notEnabledTrialEnables": "Gesamentlike IT-bestuur is nog nie geaktiveer nie. Wanneer u die gratis proeftydperk van 15 dae vir ’n gebruikersplek begin, word dit vir hierdie kliënt geaktiveer.",
+      "progress": "Vordering met opstelling",
+      "provisioningHint": "Plekke bly gereserveer totdat die opstelling voltooi of die opruiming bevestig is.",
+      "relationship": "Verhouding",
+      "seatsReleased": "Plekke vrygestel",
+      "selectionRequired": "Verskeie verhoudings vir gesamentlike IT-bestuur",
+      "setupHint": "Aktiveer gesamentlike IT-bestuur in hierdie kliënt se rekord om plekke vir die kliënt se tegnici te reserveer en ’n administrateur uit te nooi.",
+      "tab": "Gesamentlike IT-bestuur",
+      "viewDetails": "Bekyk besonderhede",
+      "workspace": "Kliënt se werkruimte",
+      "seatUsage": "Tegnikusplekke in gebruik: {{used}} van {{count}}",
+      "seatAllocation": "Toegewysde tegnikusplekke: {{count}}"
+    },
+    "description": "Met gesamentlike IT-bestuur kan ’n kliënt se eie IT-personeel in AlgaPSA saam met u span aan dieselfde ondersteuningskaartjies werk. Hul toegang is tot hul eie onderneming beperk. Elke tegnikus van die kliënt gebruik een plek uit die poel wat u hier koop.",
+    "directory": {
+      "empty": "Geen gesamentlik bestuurde werkruimtes is beskikbaar vir bestuur nie.",
+      "prompt": "Kies die gesamentlik bestuurde werkruimte wat u wil bestuur."
+    },
+    "ended": {
+      "description": "U MSP het nie meer toegang nie. Die gedeelde werkgeskiedenis bly behoue en is leesalleen.",
+      "descriptionWith": "{{name}} het nie meer toegang nie. Die gedeelde werkgeskiedenis bly behoue en is leesalleen.",
+      "title": "Gesamentlike IT-bestuur is op {{date}} beëindig"
+    },
+    "loading": "Kapasiteit vir gesamentlike IT-bestuur word gelaai…",
+    "overview": {
+      "shape": "Bestuursvorm",
+      "state": "Toestand",
+      "seatsUsed": "Plekke in gebruik",
+      "seatsAllocated": "Plekke toegewys",
+      "actions": "Aksies",
+      "client": "Kliënt",
+      "empty": "Geen kliënte met gesamentlike IT-bestuur pas by hierdie soektog nie.",
+      "loadError": "Die kliënte met gesamentlike IT-bestuur kon nie gelaai word nie.",
+      "search": "Soek kliënte",
+      "seats": "Gebruikersplekke",
+      "status": "Status",
+      "unnamed": "Kliënt",
+      "workspace": "Werkruimte",
+      "capacity": "Plekke vir gesamentlike IT-bestuur toegewys: {{allocated}} van {{count}}.",
+      "openClient": "Stel gesamentlike IT-bestuur vir hierdie kliënt op",
+      "readOnly": "U het slegs leestoegang tot gesamentlike IT-bestuur in hierdie werkruimte. U kan bestaande verhoudings sien, maar geen nuwes opstel nie.",
+      "slaPriorities": "SLA-prioriteitskarterings",
+      "archive": "Argief",
+      "clientsHeading": "Kliënte met gesamentlike IT-bestuur",
+      "searchPlaceholder": "Soek kliënte…",
+      "accessType": "Toegangstipe",
+      "trialBadge": "Gratis proeftydperk",
+      "trialNote": "Plekke vir gratis proeftydperke kom nie uit u poel gekoopte plekke nie.",
+      "trialSeats": "{{total}} (proeftydperk)",
+      "emptyNone": "Nog geen kliënte met gesamentlike IT-bestuur nie",
+      "emptyNoneDescription": "Maak ’n kliëntrekord oop. Kies die oortjie “Gesamentlike IT-bestuur” en voltooi die opstelling om die kliënt hier te sien.",
+      "clearSearch": "Vee soektog uit"
+    },
+    "provisioning": {
+      "administrator": "Administrateur",
+      "administratorEmailInUse": "Hierdie e-posadres vir die administrateur behoort reeds aan ’n gebruiker in ’n ander werkruimte. Gebruik ’n ander e-posadres.",
+      "administratorEmailPending": "Daar is ’n hangende uitnodiging na ’n ander werkruimte vir hierdie administrateur se e-posadres. Gebruik ’n ander e-posadres of kanselleer eers daardie opstelling.",
+      "cancelDescription": "Dit skrap die kliënt se werkruimte vóór aktivering, asook die administrateur se rekening indien die administrateur reeds geregistreer het. Plekke bly gereserveer totdat die opruiming voltooi is.",
+      "cancelError": "Die opstelling kon nie gekanselleer word nie. Verfris om te kyk of die kliënt reeds die verhouding aanvaar het.",
+      "cancelSetup": "Kanselleer opstelling",
+      "cancelTitle": "Kanselleer die opstelling van die werkruimte?",
+      "capacityUnavailable": "Daar is nie genoeg plekke vir gesamentlike IT-bestuur beskikbaar nie of die kapasiteit is tans nie geverifieer nie. Verfris die poel en voeg kapasiteit by voordat u weer probeer.",
+      "cleanupFailed": "Die opruiming is nie voltooi nie. Plekke bly gereserveer. U kan gerus weer probeer.",
+      "cleanupPending": "Die opruiming is hangende. Plekke bly gereserveer totdat dit voltooi is.",
+      "clientUnavailable": "Hierdie kliënt is nie meer beskikbaar nie. Verfris die kliëntelys.",
+      "confirmCancel": "Skrap werkruimte en kanselleer",
+      "create": "Aktiveer gesamentlike IT-bestuur",
+      "deliveryFailed": "Die uitnodiging kon nie afgelewer word nie. Probeer dit weer stuur.",
+      "destination": "MSP se eskalasietou",
+      "destinationUnavailable": "Die gekose eskalasiebord is nie meer beskikbaar nie. Kies ’n aktiewe bord en probeer weer.",
+      "email": "Administrateur se e-posadres",
+      "ineligible": "’n Aktiewe Pro-lisensie en geverifieerde kapasiteit vir gesamentlike IT-bestuur word vereis om ’n werkruimte te skep.",
+      "invalidRequest": "Voer ’n werkruimtenaam en die administrateur se besonderhede in, kies ’n eskalasiebord en wys minstens een tegnikusplek toe.",
+      "invitationExpired": "Die administrateur se uitnodiging het verval. Stuur ’n nuwe skakel aan dieselfde administrateur.",
+      "invitationSent": "Uitnodiging aan administrateur gestuur",
+      "keepSetup": "Behou opstelling",
+      "loadError": "Die kliënte se werkruimtes kon nie gelaai word nie. Verfris om weer te probeer.",
+      "operationConflict": "Hierdie opstellingsversoek is reeds met ander besonderhede ingedien. Verfris die lys werkruimtes voordat u weer begin.",
+      "recoverRequest": "Hierdie versoek is reeds ingedien. Probeer weer om die resultaat op te haal sonder om nog ’n werkruimte te skep.",
+      "refresh": "Verfris werkruimtes",
+      "rejected": "Die werkruimte kon nie opgestel word nie. Gaan u Pro-lisensie, beskikbare plekke, kliënt, administrateurbesonderhede en eskalasietou na voordat u weer probeer.",
+      "resendInvitation": "Stuur uitnodiging weer aan administrateur",
+      "retry": "Probeer weer",
+      "retryCleanup": "Probeer weer opruim",
+      "retryError": "Die handeling kon nie weer uitgevoer word nie. Verfris om die huidige status na te gaan.",
+      "seats": "Tegnikusplekke",
+      "setupCancelling": "Die vorige opstelling vir hierdie kliënt word nog gekanselleer. Probeer weer sodra die opruiming voltooi is.",
+      "submit": "Skep werkruimte en nooi administrateur",
+      "submitError": "Die resultaat van die versoek kon nie bevestig word nie. Probeer weer met dieselfde besonderhede om die resultaat op te haal.",
+      "visibility": "Voorgestelde toegang tot ondersteuningskaartjies",
+      "workerUnavailable": "Plekke is gereserveer, maar die diens wat werkruimtes opstel, kon nie bereik word nie. Probeer hierdie werkruimte weer opstel wanneer die diens beskikbaar is.",
+      "workspace": "Werkruimtenaam",
+      "board_scope": "Toesig oor die diensbank se aanvanklike bord",
+      "escalation_only": "Slegs geëskaleerde ondersteuningskaartjies",
+      "states": {
+        "queued": "In die tou",
+        "provisioning": "Werkruimte word voorberei",
+        "pending_acceptance": "Wag op aanvaarding deur kliënt",
+        "failed": "Opstelling het misluk",
+        "cleanup_requested": "Opruiming versoek",
+        "cancelled": "Gekanselleer",
+        "active": "Aktief",
+        "terminated": "Verhouding beëindig"
+      },
+      "administratorName": "Administrateur se naam",
+      "capacity": "Beskikbare plekke: {{count}}",
+      "noSeatsAvailable": "Geen plekke is beskikbaar nie. Al die gekoopte plekke is toegewys ({{count}}). Voeg plekke by die poel of verminder ’n ander werkruimte se toewysing.",
+      "resendError": "Die uitnodiging kon nie weer gestuur word nie. U kan dit net een keer weer stuur. Gaan die administrateur se e-posadres na en probeer later weer."
+    },
+    "title": "Gesamentlike IT-bestuur",
+    "workspaceUnavailable": {
+      "description": "Hierdie werkruimte is tans nie beskikbaar nie. Kontak u IT-verskaffer as u verwag het om dit te gebruik.",
+      "title": "Gesamentlike IT-bestuur is nie beskikbaar nie"
+    },
+    "capacity": "Gekoop",
+    "allocated": "Aan kliënte toegewys",
+    "available": "Beskikbaar",
+    "seatPool": "Plekke vir gesamentlike IT-bestuur",
+    "seatDescription": "Slegs u kliënte se tegnici het ’n plek nodig. Versoekers en u eie tegnici het nie ’n plek nodig nie.",
+    "quantity": "Totale aantal plekke in u poel",
+    "reviewPurchase": "Gaan aankoop na",
+    "resumePurchase": "Hervat aankoop",
+    "confirmTitle": "Gaan die aankoop van plekke vir gesamentlike IT-bestuur na",
+    "monthlyTotal_one": "{{count}} plek · {{amount}} per maand",
+    "monthlyTotal_other": "{{count}} plekke · {{amount}} per maand",
+    "dueNow": "Geraamde bedrag nou verskuldig: {{amount}}",
+    "confirmPurchase": "Bevestig aankoop",
+    "checkoutTitle": "Voltooi aankoop van plekke",
+    "manageLicense": "Bestuur die lisensie vir u eie installasie",
+    "proRequired": "’n Pro PSA-intekening word vereis om kliënte se werkruimtes te borg.",
+    "loadError": "Die kapasiteit vir gesamentlike IT-bestuur kon nie gelaai word nie. Probeer weer.",
+    "purchaseError": "Die aankoop van plekke kon nie voltooi word nie. U kan die aankoop veilig hervat.",
+    "termsChanged": "Die prys het verander nadat u dit nagegaan het. Gaan die bygewerkte voorwaardes na voordat u bevestig.",
+    "offerUnavailable": "U kan tydelik nie nuwe plekke koop nie. Geen bedrag is gehef nie.",
+    "checkoutExpired": "Hierdie betaalsessie het verval. Begin ’n nuwe aankoop om voort te gaan.",
+    "grace": "Hernu u lisensie of sorg voor {{date}} dat daar genoeg plekke is sodat gebruikers steeds wysigings in kliënte se werkruimtes kan aanbring.",
+    "readOnly": "Die grasietydperk het op {{date}} geëindig. Herstel die gelisensieerde kapasiteit om weer wysigings in kliënte se werkruimtes te kan aanbring.",
+    "accountTitle": "Gesamentlike IT-bestuur",
+    "checkoutUnavailable": "Die ingebedde betaalfunksie is nie beskikbaar nie. Probeer weer nadat die betaalopstelling herstel is.",
+    "pendingCapacity_one": "Die aankoop van {{count}} plek is hangende.",
+    "pendingCapacity_other": "Die aankoop van {{count}} plekke is hangende.",
+    "buySeats": "Koop plekke vir gesamentlike IT-bestuur",
+    "awaitingVerification_one": "Ons wag op verifikasie van die betaling vir u aankoop van {{count}} plek. Die plek verskyn hier sodra die betaling bevestig is.",
+    "awaitingVerification_other": "Ons wag op verifikasie van die betaling vir u aankoop van {{count}} plekke. Die plekke verskyn hier sodra die betaling bevestig is.",
+    "refreshStatus": "Verfris status",
+    "previewError": "Die prys vir hierdie wysiging kon nie bereken word nie. Verfris en probeer weer.",
+    "billingCustomerUnlinked": "Ons kon nie ’n Stripe-rekening vir hierdie werkruimte se rekeningadministrasie verifieer nie. Kontak die ondersteuningspan om dit te laat koppel.",
+    "proSubscriptionRequired": "Plekke vir gesamentlike IT-bestuur vereis ’n aktiewe Pro-intekening. Gaan u intekening onder “Rekeningbestuur” na.",
+    "offerPaused": "Die verkoop van nuwe plekke is onderbreek. Kontak u rekeningbestuurder vir die jongste inligting.",
+    "offerMisconfigured": "Die aanbod vir plekke vir gesamentlike IT-bestuur is nie korrek opgestel nie. Kontak die ondersteuningspan vir hulp.",
+    "offerTemporarilyUnavailable": "Pryse is tydelik nie beskikbaar nie. Probeer binnekort weer.",
+    "purchaseNeedsAdmin": "’n Rekeningadministrateur moet kapasiteit vir gesamentlike IT-bestuur byvoeg.",
+    "purchaseProviderUnconfigured": "Die betalingsverskaffer is nie opgestel nie.",
+    "purchaseUnavailable": "Aankope vir gehuisveste gesamentlike IT-bestuur is nie in hierdie installasie beskikbaar nie.",
+    "history": {
+      "title": "Geskiedenis van die verhouding",
+      "event": "Gebeurtenis",
+      "revision": "Weergawenommer",
+      "when": "Wanneer",
+      "by": "Deur",
+      "you": "U",
+      "provider": "Verskaffer",
+      "empty": "Daar is nog geen gebeurtenisse vir hierdie verhouding nie.",
+      "error": "Die geskiedenis van die verhouding kon nie gelaai word nie.",
+      "events": {
+        "requested": "Versoek",
+        "prepared": "Werkruimte voorberei",
+        "accepted": "Aanvaar",
+        "declined": "Afgewys",
+        "terminated": "Beëindig",
+        "staff_assignments_changed": "Personeeltoewysings verander",
+        "customer_scope_changed": "Omvang van kliënttoegang verander",
+        "delegation_granted": "Delegasie toegestaan",
+        "delegation_revoked": "Delegasie herroep"
+      }
+    },
+    "workspace": {
+      "title": "Gesamentlike IT-bestuur",
+      "sponsor": "Bestuur deur",
+      "none": "Hierdie werkruimte het geen verhouding vir gesamentlike IT-bestuur nie.",
+      "loading": "Word gelaai…",
+      "error": "Gesamentlike IT-bestuur kon nie gelaai word nie."
+    },
+    "administration": {
+      "delegation": "Gedelegeerde administrasie",
+      "description": "Kyk wie toegang tot wat het en bestuur gedelegeerde administrasie.",
+      "effective": "Werklike toegang",
+      "empty": "Daar is geen gesamentlik bestuurde werkruimtes om te administreer nie.",
+      "heading": "Administrasie van gesamentlike IT-bestuur",
+      "loadError": "Die gesamentlik bestuurde werkruimtes kon nie gelaai word nie.",
+      "workspace": "Werkruimte"
+    },
+    "customerTickets": {
+      "board": "Bord",
+      "customer": "Kliënt",
+      "description": "Ondersteuningskaartjies wat kliënte as deel van gesamentlike IT-bestuur met u gedeel het.",
+      "empty": "Geen ondersteuningskaartjies van kliënte word tans met u gedeel nie.",
+      "entered": "Ingevoer",
+      "heading": "Kliënte se ondersteuningskaartjies",
+      "loadError": "Kliënte se ondersteuningskaartjies kon nie gelaai word nie.",
+      "next": "Volgende",
+      "number": "Ondersteuningskaartjie",
+      "previous": "Vorige",
+      "priority": "Prioriteit",
+      "status": "Status",
+      "titleColumn": "Titel",
+      "title": "Kliënte se ondersteuningskaartjies",
+      "view": "Bekyk",
+      "columns": "Kolomme",
+      "density": "Digtheid",
+      "filters": "Filters",
+      "client": "Kliënt",
+      "allClients": "Alle kliënte",
+      "share": "Deel",
+      "clearSignal": "Vee uit",
+      "unavailable": "Hierdie aansig is nog nie vir u rekening beskikbaar nie.",
+      "allTickets": "Alle ondersteuningskaartjies",
+      "signals": {
+        "escalatedUnassigned": "Geëskaleer, nie toegewys nie",
+        "awaitingReply": "Wag op u antwoord"
+      }
+    },
+    "delegation": {
+      "actions": "Aksies",
+      "approve": "Keur toegang goed",
+      "approveTitle": "Keur gedelegeerde toegang goed",
+      "boardSettings": "Vertooninstellings vir borde",
+      "changed": "Dit het verander. Verfris en probeer weer.",
+      "customerIntro": "Kies wat tegnici van {{sponsor}} in u werkruimte mag wysig.",
+      "edit": "Wysig",
+      "empty": "Geen gedelegeerde toegang is goedgekeur nie.",
+      "noPermission": "U rol gee u nie toestemming om hierdie wysiging in u werkruimte aan te bring nie.",
+      "notAvailable": "Dit is nie meer beskikbaar nie.",
+      "operation": "Kan wysig",
+      "revoked": "Die kliënt het hierdie goedkeuring herroep.",
+      "revoke": "Herroep",
+      "sponsorIntro": "{{customer}} het u toestemming gegee om die rekords hieronder te wysig.",
+      "targetChanged": "Die rekord het verander. Verfris en probeer weer.",
+      "target": "Rekord",
+      "technician": "Tegnikus",
+      "unavailable": "Nie meer beskikbaar nie",
+      "userProfile": "Gebruikersprofiel"
+    },
+    "policy": {
+      "access": "Toegang",
+      "actions": "Aksies",
+      "add": "Voeg by",
+      "assignee": "Toegewys",
+      "assignmentsTitle": "Wie is toegewys?",
+      "assignTitle": "Wie is toegewys?",
+      "boardLabel": "Bord",
+      "board": "bord",
+      "boards": "Borde",
+      "boardsRetained": "U gedeelde borde bly behoue, maar het geen uitwerking terwyl slegs geëskaleerde ondersteuningskaartjies sigbaar is nie.",
+      "cannotSee": "Hulle kan nie hierdie bord sien nie.",
+      "canSee": "Hulle kan hierdie bord sien.",
+      "choose": "Kies",
+      "collaborate": "Werk saam",
+      "conflict": "Dit het verander sedert u dit oopgemaak het. Herlaai om die jongste weergawe te sien en bring dan u wysiging weer aan.",
+      "explainError": "Toegang kon nie beoordeel word nie.",
+      "explain": "Verduidelik toegang",
+      "grantsTitle": "Wat die kliënt deel",
+      "invalid": "Daardie keuse is nie geldig nie.",
+      "layerOk": "Laat toegang toe",
+      "loadError": "Die werklike toegang vir hierdie kliënt kon nie gelaai word nie.",
+      "modeAll": "Alle ondersteuningskaartjies op gedeelde borde",
+      "modeBoard": "Alles op die gedeelde borde en in die gedeelde projekte is sigbaar.",
+      "modeEscalated": "Slegs geëskaleerde ondersteuningskaartjies",
+      "modeEscalation": "Slegs ondersteuningskaartjies wat die kliënt eskaleer, is sigbaar.",
+      "name": "Naam",
+      "next": "Volgende",
+      "noAssignments": "Niemand is aan hierdie kliënt toegewys nie.",
+      "noGrants": "Geen borde of projekte is vir u sigbaar nie.",
+      "noneSelected": "Niks gekies nie.",
+      "notAvailable": "Dit is nie meer beskikbaar nie.",
+      "optionsError": "Die opsies kon nie gelaai word nie.",
+      "permissionDenied": "U rol gee u nie toestemming om toegang vir gesamentlike IT-bestuur te bekyk nie. Vra ’n administrateur vir leestoestemming vir gesamentlike IT-bestuur.",
+      "person": "Persoon",
+      "previous": "Vorige",
+      "project": "projek",
+      "projects": "Projekte",
+      "reload": "Herlaai",
+      "remove": "Verwyder",
+      "removeNamed": "Verwyder {{name}}",
+      "resourceGone": "Iets wat u gekies het, is nie meer beskikbaar nie. Herlaai en probeer weer.",
+      "resource": "Gedeel",
+      "role": "Rol",
+      "saved": "Gestoor.",
+      "saveError": "Die wysigings kon nie gestoor word nie. Herlaai en probeer weer.",
+      "search": "Soek",
+      "shareTitle": "Wat u deel",
+      "team": "span",
+      "teams": "Spanne",
+      "technician": "Tegnikus",
+      "user": "gebruiker",
+      "users": "Mense",
+      "viewer": "Kyker",
+      "viewOnly": "Slegs bekyk",
+      "visibility": "Sigbaarheid van ondersteuningskaartjies",
+      "whyTitle": "Waarom kan iemand dit nie sien nie?",
+      "readOnly": "U kan hierdie opstelling bekyk, maar nie verander nie."
+    },
+    "sharedTasks": {
+      "link": "Gedeelde take",
+      "task": "Taak",
+      "project": "Projek",
+      "organization": "Organisasie",
+      "assignee": "Toegewys aan",
+      "you": "{{name}} (u)",
+      "access": "Toegang",
+      "collaborate": "Werk saam",
+      "viewOnly": "Slegs bekyk",
+      "filterMe": "Aan my toegewys",
+      "filterTeams": "Aan my spanne toegewys",
+      "filterAny": "Alle gedeelde take",
+      "heading": "Gedeelde take",
+      "description": "Take in projekte wat kliënte as deel van gesamentlike IT-bestuur met u gedeel het.",
+      "loadError": "Gedeelde take kon nie gelaai word nie.",
+      "filter": "Wys",
+      "empty": "Geen gedeelde take pas tans by die keuse nie.",
+      "loadMore": "Laai meer",
+      "projects": "Gedeelde projekte",
+      "noProjects": "Geen projekte word tans met u gedeel nie.",
+      "due": "Sperdatum",
+      "unassigned": "Nie toegewys nie",
+      "projectHeading": "Gedeelde projektake",
+      "projectNotFound": "Hierdie projek is nie beskikbaar nie. Dit word moontlik nie meer met u gedeel nie.",
+      "search": "Soek gedeelde projekte",
+      "searchSubmit": "Soek",
+      "resultCount": "Resultate: {{count}}",
+      "suggestions": "Voorstelle:",
+      "noResults": "Geen resultate pas by u soektog nie.",
+      "noTasks": "Hierdie projek het geen take wat u kan sien nie.",
+      "assignment": "Toewysing",
+      "assignedTo": "Toegewys aan {{name}}",
+      "assignedHidden": "Toegewys (naam versteek)",
+      "assignConflict": "Iemand anders het hierdie taak toegewys of verander. Die taak is herlaai. Probeer weer indien nodig.",
+      "assignFailed": "Hierdie taak kon nie toegewys word nie.",
+      "assignMe": "Wys aan my toe",
+      "fieldName": "Naam",
+      "fieldStatus": "Status",
+      "fieldDue": "Sperdatum",
+      "fieldAssignee": "Toegewysde persoon",
+      "none": "geen",
+      "changeAssigned": "Toegewysde persoon verander na {{name}}",
+      "changeFromTo": "{{field}}: {{from}} → {{to}}",
+      "changeUpdated": "{{field}} bygewerk",
+      "history": "Geskiedenis",
+      "historyError": "Die geskiedenis kon nie gelaai word nie.",
+      "historyEmpty": "Daar is nog geen wysigings via “Gedeelde take” aangebring nie.",
+      "taskHeading": "Gedeelde taak",
+      "noReference": "U kan hierdie taak wysig sodra dit aan u of u span toegewys is. As u dit nie kan toewys nie, is dit nie vir u beskikbaar nie.",
+      "conflict": "Hierdie taak het verander sedert u dit oopgemaak het. U wysiging is dus nie gestoor nie.",
+      "reloadLatest": "Herlaai jongste weergawe",
+      "rejected": "Hierdie taak kon nie gestoor word nie.",
+      "saved": "Gestoor."
+    },
+    "section": {
+      "title": "Gesamentlike bestuur",
+      "viewHistory": "Bekyk oorhandigingsgeskiedenis",
+      "responsible": "Verantwoordelik",
+      "change": "Verander",
+      "privateTo": "Slegs sigbaar vir {{organization}}"
+    },
+    "ticket": {
+      "title": "Gesamentlik bestuurde ondersteuningskaartjie",
+      "escalate": "Eskaleer na MSP",
+      "handback": "Gee terug aan kliënt",
+      "takeBack": "Neem terug",
+      "revoke": "Herroep toegang tot ondersteuningskaartjie",
+      "escalateHelp": "Die MSP aanvaar onmiddellik verantwoordelikheid. Voeg die agtergrondinligting by wat die MSP nodig het om voort te gaan.",
+      "handbackHelp": "Die kliënt neem weer verantwoordelikheid oor. Die MSP behou die goedgekeurde toegang tot die ondersteuningskaartjie.",
+      "revokeHelp": "Dit herroep die uitdruklike toegang tot die ondersteuningskaartjie en gee die verantwoordelikheid terug aan die kliënt. Bordtoegang wat afsonderlik goedgekeur is, geld steeds.",
+      "note": "Oorhandigingsnota",
+      "noteAudience": "Sigbaar vir gemagtigde IT-personeel in albei organisasies. Hierdie nota word nie aan versoekers gestuur nie.",
+      "uncertain": "Die resultaat kon nie bevestig word nie. Probeer dieselfde versoek weer of herlaai om die huidige ondersteuningskaartjie na te gaan voordat u nog ’n wysiging aanbring.",
+      "retry": "Probeer weer",
+      "reload": "Herlaai huidige toestand",
+      "cancel": "Kanselleer",
+      "loadError": "Hierdie ondersteuningskaartjie of toegangslys kon nie gelaai word nie. U toegang het moontlik verander.",
+      "loading": "Word gelaai…",
+      "restricted": "Ondersteuningskaartjie met beperkte toegang",
+      "responsibility": "Verantwoordelik: {{organization}}",
+      "formerSponsor": "Vorige MSP",
+      "readOnly": "Hierdie werkruimte is leesalleen. Kliënte se administrateurs kan steeds toegang herroep.",
+      "history": "Geskiedenis van oorhandigings tussen IT-spanne",
+      "noHistory": "Geen sigbare oorhandigings nie.",
+      "historyError": "Die oorhandigingsgeskiedenis kon nie gelaai word nie.",
+      "older": "Laai ouer inskrywings",
+      "transitions": {
+        "escalated": "Na MSP geëskaleer",
+        "handed_back": "Aan kliënt teruggegee",
+        "access_revoked": "Uitdruklike toegang tot ondersteuningskaartjie herroep"
+      },
+      "assignment": {
+        "needsHandoff": "Eskaleer hierdie ondersteuningskaartjie voordat u MSP-personeel toewys.",
+        "unavailable": "Die toegewysde medewerker van die MSP is nie meer beskikbaar nie."
+      },
+      "refusal": {
+        "invalidHandoff": "Gaan die oorhandiging na en sluit ’n gedeelde IT-nota in.",
+        "handoffChanged": "Hierdie oorhandiging het verander sedert u dit oopgemaak het. Herlaai die ondersteuningskaartjie en probeer weer.",
+        "alreadyResponsible": "Die verantwoordelikheid vir hierdie ondersteuningskaartjie is reeds soos versoek. Herlaai om te sien wie nou verantwoordelik is.",
+        "alreadyRevoked": "Toegang tot hierdie ondersteuningskaartjie is reeds herroep.",
+        "destinationUnavailable": "Die goedgekeurde MSP-bestemming is nie beskikbaar nie.",
+        "capabilityUnavailable": "Dit is tans nie vir u werkruimte beskikbaar nie.",
+        "notAvailable": "Hierdie ondersteuningskaartjie word nie meer met u gedeel nie of is nie meer vir u beskikbaar nie.",
+        "readOnly": "Hierdie ondersteuningskaartjie is tans leesalleen. Die wysiging kan dus nie aangebring word nie."
+      }
+    },
+    "callout": {
+      "title": "Kliënte se ondersteuningskaartjies verg u aandag",
+      "escalatedUnassigned_one": "{{count}} geëskaleerde ondersteuningskaartjie, nie toegewys nie",
+      "escalatedUnassigned_other": "{{count}} geëskaleerde ondersteuningskaartjies, nie toegewys nie",
+      "awaitingReply_one": "{{count}} ondersteuningskaartjie wag op u antwoord",
+      "awaitingReply_other": "{{count}} ondersteuningskaartjies wag op u antwoord",
+      "dismiss": "Sluit"
+    },
+    "queue": {
+      "title": "Toue vir gesamentlik bestuurde ondersteuningskaartjies",
+      "workingDescription": "Gedeelde ondersteuningskaartjies waarvoor u span verantwoordelik is of wat aan u span toegewys is.",
+      "oversightDescription": "Kliënte se ondersteuningskaartjies waartoe u toegang het, ook dié wat die kliënt se IT-span hanteer.",
+      "view": "Aansig",
+      "working": "Werktou",
+      "oversight": "Toesig oor kliënte",
+      "workspace": "Werkruimte",
+      "allWorkspaces": "Alle werkruimtes",
+      "state": "Status",
+      "open": "Oop",
+      "closed": "Gesluit",
+      "all": "Alle statusse",
+      "sort": "Sorteer volgens",
+      "direction": "Volgorde",
+      "asc": "Oplopend",
+      "desc": "Aflopend",
+      "search": "Soek ondersteuningskaartjies",
+      "loadError": "Die ondersteuningskaartjies kon nie gelaai word nie. Verfris om u huidige toegang na te gaan.",
+      "counts_one": "{{count}} ondersteuningskaartjie · {{open}} oop · {{closed}} gesluit",
+      "counts_other": "{{count}} ondersteuningskaartjies · {{open}} oop · {{closed}} gesluit",
+      "empty": "Geen ondersteuningskaartjies waartoe u toegang het, pas by hierdie filters nie.",
+      "emptyUnfiltered": "Daar is nog geen ondersteuningskaartjies van kliënte om te wys nie.",
+      "retry": "Probeer weer",
+      "page": "Bladsy {{page}}",
+      "sortFields": {
+        "updated": "Laas bygewerk",
+        "created": "Geskep",
+        "title": "Titel",
+        "number": "Ondersteuningskaartjienommer"
+      },
+      "columns": {
+        "ticket": "Ondersteuningskaartjie",
+        "workspace": "Werkruimte",
+        "state": "Status",
+        "status": "Status",
+        "priority": "Prioriteit",
+        "responsibility": "Verantwoordelike organisasie",
+        "updated": "Bygewerk",
+        "title": "Titel"
+      },
+      "organizations": {
+        "msp": "MSP",
+        "customer": "Kliënt se IT-span"
+      },
+      "export": "Voer CSV uit",
+      "exporting": "Word uitgevoer…",
+      "exportError": "Die ondersteuningskaartjies kon nie uitgevoer word nie. Verfris die tou en probeer weer.",
+      "bulkHandback": {
+        "title": "Gee ondersteuningskaartjies terug aan die kliënt se IT-span",
+        "select": "Kies ondersteuningskaartjies op hierdie bladsy. Dieselfde gedeelde IT-nota word by elke gekose ondersteuningskaartjie gevoeg.",
+        "returned": "Aan die kliënt se IT-span teruggegee",
+        "forbidden": "Toegang geweier",
+        "changed": "Die ondersteuningskaartjie het verander. Verfris voordat u weer probeer.",
+        "invalid": "Ongeldige keuse",
+        "selected": "Aantal gekose ondersteuningskaartjies wat teruggegee sal word: {{count}}.",
+        "resume": "Die teruggave aan die kliënt se IT-span is onderbreek. Hervat dit om die resultaat te bevestig.",
+        "noReloadRecovery": "Hierdie blaaier kan nie die handeling ná herlaai herstel nie. U kan steeds in hierdie sessie weer probeer.",
+        "done": "Klaar",
+        "selectAll": "Kies alle ondersteuningskaartjies wat teruggegee kan word",
+        "selectRow": "Kies ondersteuningskaartjie",
+        "readOnly": "Slegs leestoegang"
+      },
+      "scopeUnavailable": "Die lys ondersteuningskaartjies word oopgemaak…",
+      "searchPlaceholder": "Soek volgens nommer of titel",
+      "mspAlsoAssigned": "MSP ook toegewys",
+      "unavailableWorkspace": "Onbeskikbare werkruimte",
+      "reset": "Stel terug"
+    },
+    "projects": {
+      "assignment": {
+        "title": "MSP-toewysing",
+        "unassigned": "Nie aan die MSP toegewys nie",
+        "kind": "Wys toe aan",
+        "user": "Tegnikus",
+        "team": "Span",
+        "assignee": "Toegewysde persoon",
+        "more": "Meer toegewysde persone",
+        "assign": "Wys toe",
+        "clear": "Verwyder MSP-toewysing"
+      }
+    },
+    "editor": {
+      "errors": {
+        "invalid": "Sommige waardes is ongeldig. Gaan u wysigings na en probeer weer.",
+        "conflict": "Hierdie ondersteuningskaartjie het verander. Herlaai dit voordat u die wysigings stoor.",
+        "operationConflict": "Hierdie stoorversoek is reeds vir ’n ander wysiging gebruik. Herlaai die ondersteuningskaartjie.",
+        "forbidden": "U toegang tot hierdie ondersteuningskaartjie het verander. Herlaai om voort te gaan.",
+        "readOnly": "Hierdie werkruimte is leesalleen. Herlaai om die huidige toestand te sien.",
+        "closeRules": "Die ondersteuningskaartjie moet aan die bord se sluitingsvereistes voldoen voordat dit gesluit kan word.",
+        "unknownOutcome": "Ons kon nie bevestig of die wysiging gestoor is nie. Probeer dieselfde wysiging weer stoor of verwerp u wysigings en herlaai.",
+        "slaSetupRequired": "U MSP moet die SLA-beleid en prioriteitskartering opstel voordat hierdie ondersteuningskaartjie onder die MSP se verantwoordelikheid heropen kan word."
+      }
+    },
+    "sla": {
+      "title": "SLA-prioriteitskarterings",
+      "description": "Kies watter van u prioriteite ’n ondersteuningskaartjie kry wanneer ’n kliënt se IT-span dit na u eskaleer. Dit bepaal watter van u SLA-teikens geld.",
+      "missingPolicy": "Geen SLA-beleid is opgestel nie",
+      "settings": "Bestuur SLA-beleide",
+      "mappingFor": "Kliëntprioriteit {{name}} word gekarteer na",
+      "unmapped": "Ongekarteer",
+      "loading": "SLA-prioriteitskarterings word gelaai…",
+      "emptyTitle": "Nog geen kliënte wat eskaleer nie",
+      "emptyDescription": "Karterings geld vir kliënte wie se IT-span in ’n eie gekoppelde werkruimte werk en ondersteuningskaartjies na u eskaleer. Maak die kliëntrekord oop en voltooi die opstelling op die oortjie “Gesamentlike IT-bestuur” om die kliënt te koppel.",
+      "emptyAction": "Gaan na kliënte",
+      "client": "Kliënt",
+      "cardHint": "Wysigings geld vir eskalasies wat begin nadat u gestoor het. Oop eskalasies behou hul huidige teiken.",
+      "discard": "Verwerp wysigings"
+    },
+    "attachments": {
+      "title": "Aanhegsels",
+      "add": "Heg lêer aan",
+      "choose": "Kies lêer",
+      "help": "Almal wat hierdie boodskap kan sien, kry ook toegang tot die lêers. Maksimum {{size}} MiB.",
+      "uploading": "Word opgelaai…",
+      "upload": "Laai op",
+      "invalid": "Kies ’n toegelate lêer wat nie die groottebeperking oorskry nie.",
+      "loadError": "Aanhegsels is nie beskikbaar nie. Verfris om u toegang na te gaan.",
+      "unknownOutcome": "Ons kon nie bevestig dat die lêer opgelaai is nie. Probeer weer om dieselfde lêer na te gaan.",
+      "remove": "Verwyder",
+      "removeTitle": "Verwyder aanhegsel",
+      "removeHelp": "Verwyder {{name}} uit hierdie boodskap? Mense wat die boodskap sien, sal nie meer hierdie lêer kan aflaai nie.",
+      "removeUnknownOutcome": "Ons kon nie bevestig dat die lêer verwyder is nie. Probeer weer om dieselfde lêer na te gaan.",
+      "removing": "Word verwyder…",
+      "removeNamed": "Verwyder {{name}}"
+    },
+    "disclosure": {
+      "title": "Verander wie die gespreksdraad kan sien",
+      "review": "Gaan weer na",
+      "confirm": "Bevestig wysiging van sigbaarheid",
+      "scope": "Dit verander wie die hele gespreksdraad kan sien. Boodskappe: {{comments}}. Aanhegsels: {{attachments}}.",
+      "current": "Tans sigbaar vir: {{audience}}",
+      "help": "Dieselfde mense kan ook antwoorde en aanhegsels sien. Selfs as u toegang beperk, kan u nie inligting terugroep wat mense reeds gelees of afgelaai het nie.",
+      "pending": "’n Aanhegsel moet nog klaar opgelaai word. Voltooi die oplaai voordat u verander wie die gespreksdraad kan sien.",
+      "unknownOutcome": "Die resultaat is onbekend. Probeer weer om dieselfde wysiging van sigbaarheid na te gaan.",
+      "transferHelp": "Wanneer u die gespreksdraad deel, word dit saam met die aanhegsels na die kliënt se werkruimte oorgedra. Die MSP se oorspronklike privaat gespreksdraad bly in die geskiedenis behoue en kan slegs gelees word.",
+      "open": "Verander wie hierdie gespreksdraad kan sien"
+    },
+    "conversation": {
+      "audience": "Sigbaar vir",
+      "audiences": {
+        "requester": "Versoeker en IT-spanne",
+        "shared_it": "Albei IT-spanne",
+        "organization_private": "Slegs my organisasie"
+      },
+      "audienceHelp": {
+        "requester": "Sigbaar vir gemagtigde versoekers en IT-personeel in albei organisasies.",
+        "shared_it": "Sigbaar vir gemagtigde IT-personeel in albei organisasies. Versoekers het nie toegang nie.",
+        "organization_private": "Slegs sigbaar vir gemagtigde personeel in u organisasie."
+      },
+      "drafts": {
+        "title": "Ongestuurde boodskappe",
+        "help": "Hierdie boodskappe is begin, maar nie gestuur nie. Gaan ’n boodskap na, kies enige ontbrekende lêers weer en stuur of verwerp dan die boodskap.",
+        "fileReady": "Opgelaai",
+        "fileMissing": "Moet weer gekies word",
+        "choose": "Kies die ontbrekende lêers",
+        "resume": "Stuur",
+        "discard": "Verwerp",
+        "missing": "Kies elke ontbrekende lêer met dieselfde naam voordat u die boodskap stuur.",
+        "unsent": "Ons kon nie bevestig dat u boodskap en lêers gestuur is nie. Dit is gestoor en sal onder “Ongestuurde boodskappe” verskyn. U kan daar voortgaan of die boodskap en lêers verwerp."
+      },
+      "files": {
+        "choose": "Heg lêers aan",
+        "help": "Maksimum aantal lêers: {{count}}. Maksimum grootte per lêer: {{size}} MiB. Die lêers word gedeel met almal wat hierdie boodskap kan sien.",
+        "remove": "Verwyder",
+        "removeNamed": "Verwyder {{name}}",
+        "invalid": "Verwyder oortollige lêers of lêers wat te groot is voordat u die boodskap stuur.",
+        "preparing": "Lêers word voorberei…",
+        "uploading": "Lêers opgelaai: {{completed}} van {{total}}…",
+        "publishing": "Boodskap en lêers word gepubliseer…",
+        "notReady": "Sommige lêers is nie gereed nie. Probeer weer om die oplaai te voltooi en dieselfde boodskap te stuur.",
+        "preparationFailed": "Die gekose lêers kon nie gelees word nie. Kies hulle weer of verwyder hulle voordat u weer probeer.",
+        "abandoned": "Hierdie konsep is verwerp. Stoor weer om ’n nuwe boodskap met die gekose lêers te skep.",
+        "audienceUnavailable": "U kan nie lêers aan boodskappe vir hierdie groep heg nie. Verwyder die lêers of kies ’n ander groep.",
+        "cancelUnknownOutcome": "Ons kon nie die kansellasie bevestig nie. Probeer weer om dieselfde kansellasieversoek na te gaan.",
+        "canceling": "Word gekanselleer…"
+      },
+      "title": "Gesprek",
+      "reload": "Herlaai",
+      "loadError": "Die gesprek kon nie gelaai word nie.",
+      "readOnly": "U kan hierdie gesprek lees, maar niks daarby voeg nie.",
+      "new": "Nuwe opmerking",
+      "empty": "Nog geen opmerkings nie.",
+      "restrictedAuthor": "Skrywer versteek",
+      "replyMarker": "Antwoord",
+      "deleted": "Hierdie opmerking is geskrap.",
+      "reply": "Antwoord",
+      "edit": "Wysig",
+      "delete": "Skrap",
+      "newer": "Nuwer",
+      "older": "Ouer",
+      "message": "Boodskap",
+      "deleteHelp": "Die opmerking word vervang met ’n aanduiding dat dit geskrap is. Antwoorde bly in die gespreksdraad.",
+      "conflict": "Hierdie opmerking het verander sedert u dit oopgemaak het. Kanselleer en herlaai om voort te gaan.",
+      "unknownOutcome": "Ons kon nie bevestig dat die wysiging gestoor is nie. Probeer weer. Die wysiging sal nie twee keer toegepas word nie.",
+      "invalid": "Hierdie opmerking kon nie gestoor word nie.",
+      "send": "Stuur",
+      "cancel": "Kanselleer"
+    },
+    "upgrade": {
+      "title": "Gradeer op na AlgaPSA",
+      "description": "Bestuur hierdie werkruimte onafhanklik met u eie betaalde AlgaPSA-lisensie.",
+      "preserved": "U ondersteuningskaartjies, projekte, dokumente en geskiedenis bly in hierdie werkruimte.",
+      "trustEnds": "Die opgradering beëindig u MSP se regstreekse toegang en stel u plekke vir gesamentlike IT-bestuur vry. U MSP behou die argief van sy deelname binne die toegelate perke.",
+      "alreadyDeparted": "U verhouding met die MSP het reeds geëindig. Die MSP se bestaande argief bly onveranderd.",
+      "seats": "Aantal betaalde tegnikusplekke wat vereis word: {{count}}",
+      "hosting": "Hierdie opgradering verander nie waar u werkruimte gehuisves word nie. Om na ’n ander installasie oor te skakel, moet u die data afsonderlik uitvoer en herstel.",
+      "licenseRequired": "Aktiveer ’n Pro-lisensie wat aan die huurder gekoppel is en genoeg plekke het voordat u opgradeer.",
+      "subscriptionRequired": "Voordat u kan opgradeer, moet hierdie werkruimte sy eie aktiewe, betaalde AlgaPSA-intekening hê.",
+      "manageLicense": "Bestuur werkruimtelisensie",
+      "running": "U opgradering is aan die gang. Hierdie bladsy word bygewerk sodra die opgradering voltooi is.",
+      "failed": "Die opgradering is nie voltooi nie. Gaan u lisensieregte na en probeer weer.",
+      "unavailable": "Die vordering van die opgradering is tydelik nie beskikbaar nie. Verfris om weer te kyk.",
+      "start": "Gradeer werkruimte op",
+      "refresh": "Verfris status",
+      "completed": "Hierdie werkruimte is nou ’n onafhanklike AlgaPSA-werkruimte.",
+      "openPsa": "Maak AlgaPSA oop",
+      "loadError": "Die opgraderingstatus kon nie gelaai word nie. Verfris om weer te probeer.",
+      "startError": "Die opgradering kon nie begin word nie. U kan die versoek weer indien.",
+      "confirmTitle": "Gradeer hierdie werkruimte op?",
+      "confirmMessage": "Dit skakel u werkruimte na AlgaPSA om en beëindig enige aktiewe verhouding met ’n MSP. U eie betaalde lisensieregte dek hierdie werkruimte. Dit verander nie wie u data huisves nie.",
+      "cancel": "Kanselleer",
+      "billingInterval": "Faktureringsfrekwensie",
+      "month": "Maandeliks",
+      "year": "Jaarliks",
+      "paymentProcessing": "U betaling word verwerk. Verfris die status of hervat die aankoop om weer te kyk.",
+      "purchaseScope": "Hierdie aankoop dek die koste van hierdie werkruimte. Die MSP se toegang eindig eers wanneer u die opgradering ná betaling bevestig.",
+      "paymentFailed": "Die eerste betaling het misluk. U kan ’n nuwe betaalsessie begin nadat u die mislukte betaalpoging afgesluit het.",
+      "retryPayment": "Probeer weer betaal",
+      "retryTitle": "Probeer hierdie betaling weer?",
+      "retryMessage": "Sluit hierdie mislukte betaalpoging af en open ’n nuwe betaalsessie. Die MSP se toegang en u plekke vir gesamentlike IT-bestuur bly onveranderd.",
+      "billingTitle": "U AlgaPSA-rekeningadministrasie",
+      "paymentMethod": "Werk betaalmetode by",
+      "paidSeats": "Betaalde tegnikusplekke",
+      "reviewSeatChange": "Gaan die nuwe aantal plekke na",
+      "billingError": "Rekeningadministrasie kon nie oopgemaak word nie. Verfris die status en probeer weer.",
+      "purchaseUnconfigured": "Aankope is nie vir hierdie installasie opgestel nie."
+    },
+    "howMany": "Hoeveel plekke wil u hê?",
+    "noSeatsYet": "U het nog geen plekke nie.",
+    "perMonth": "per maand",
+    "priceBreakdown_one": "{{count}} plek × {{unit}}",
+    "priceBreakdown_other": "{{count}} plekke × {{unit}}",
+    "reviewHint": "Geen bedrag word gehef voordat u in die volgende stap bevestig nie.",
+    "changeTitle": "Verander die aantal plekke",
+    "adding_one": "{{count}} plek word bygevoeg",
+    "adding_other": "{{count}} plekke word bygevoeg",
+    "removing_one": "{{count}} plek word verwyder",
+    "removing_other": "{{count}} plekke word verwyder",
+    "fromTo": "Aantal plekke: {{from}} → {{to}}",
+    "monthlyWithDifference": "{{total}} per maand ({{difference}})",
+    "reviewChange": "Gaan wysiging na",
+    "manageBilling": "Bestuur rekeningadministrasie",
+    "freeToAllocate_one": "{{count}} plek is beskikbaar vir toewysing. Maak ’n kliëntrekord oop om dit toe te wys.",
+    "freeToAllocate_other": "{{count}} plekke is beskikbaar vir toewysing. Maak ’n kliëntrekord oop om hulle toe te wys.",
+    "noneFree": "Alle plekke is toegewys. Voeg hieronder plekke by of stel een van ’n kliënt se plekke vry.",
+    "goToClients": "Gaan na kliënte",
+    "belowAllocated_one": "U kan nie minder as {{count}} plek hê nie, want dit is aan ’n kliënt toegewys. Stel eers daardie kliënt se plek vry.",
+    "belowAllocated_other": "U kan nie minder as {{count}} plekke hê nie, want hulle is aan kliënte toegewys. Stel eers van ’n kliënt se plekke vry.",
+    "decreaseSeats": "Verminder die aantal plekke",
+    "increaseSeats": "Verhoog die aantal plekke",
+    "usage": "Plekke toegewys: {{allocated}} van {{purchased}}",
+    "howItWorks": {
+      "title": "Hoe dit werk",
+      "buy": {
+        "title": "Koop plekke",
+        "body": "Die plekke gaan na een gedeelde poel vir u hele MSP. U kan die aantal enige tyd verander."
+      },
+      "enable": {
+        "title": "Aktiveer gesamentlike IT-bestuur vir ’n kliënt",
+        "body": "Maak die kliëntrekord oop en kies hoeveel plekke daardie kliënt kry."
+      },
+      "signIn": {
+        "title": "Die kliënt se tegnici meld aan",
+        "body": "Elke tegnikus van die kliënt gebruik een plek en sien slegs die werk van daardie kliënt."
+      }
+    },
+    "whoNeedsSeat": {
+      "label": "Wie het ’n plek nodig?",
+      "answer": "Slegs u kliënte se tegnici. Mense wat net ondersteuningskaartjies indien, betaal niks nie en u AlgaPSA-lisensies dek u eie tegnici."
+    },
+    "trialSeatsNote": "U plek vir die gratis proeftydperk is ekstra en word nie hier meegetel nie."
+  },
+  "common": {
+    "cancel": "Kanselleer"
+  },
+  "billingErrors": {
+    "customerUnverified": "Ons kon nie die faktureringsrekening van hierdie werkruimte verifieer nie, dus is faktureringsveranderinge onderbreek. Om weer te probeer sal nie help nie: ons ondersteuningspan moet die rekening verifieer en koppel.",
+    "contactSupport": "Kontak Nine Minds-ondersteuning"
+  }
+}

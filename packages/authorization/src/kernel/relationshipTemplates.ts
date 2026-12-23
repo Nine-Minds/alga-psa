@@ -83,6 +83,13 @@ export interface RelationshipSqlAdapter {
    */
   audienceColumn?: string;
   /**
+   * Narrow `builder` to rows a reader standing for `clientIds` may see under the record's OWN client
+   * restriction (a knowledge base article's optional per-client list). When omitted, the
+   * `client_scope_in_scope` record guard denies all rows (fail closed), as the JS guard does for a
+   * record that carries no scope.
+   */
+  applyClientScopeRestriction?(builder: Knex.QueryBuilder, clientIds: string[]): void;
+  /**
    * Narrow `builder` by the tickets a row is attached to. `every`: no attached ticket lies outside `scope`
    * (a row attached to none passes). `some`: at least one attached ticket lies inside it. A ticket is inside
    * when its client AND its board are listed; a ticket with no board is outside. When omitted, the guards

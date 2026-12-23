@@ -3,9 +3,7 @@
     "back": "Indietro",
     "cancel": "Annulla",
     "delete": "Elimina",
-    "edit": "Modifica",
-    "save": "Salva",
-    "saveChanges": "Salva modifiche"
+    "edit": "Modifica"
   },
   "opportunities": {
     "board": {
@@ -72,7 +70,6 @@
     },
     "detail": {
       "addDocument": "Allega un documento",
-      "backToList": "Torna alle opportunità",
       "confidence": "La tua fiducia",
       "confidenceNote": "La fiducia la decide il responsabile. La fase deriva dalle prove. Le due cose restano affiancate, mai unite.",
       "createQuote": "Crea preventivo",
@@ -586,9 +583,24 @@
       "sourcesLoading": "Caricamento delle fonti…",
       "addSource": "Aggiungi una fonte",
       "noSourcesAvailable": "Nessun'altra interazione o documento su questa opportunità",
-      "save": "Salva",
       "editEvidence": "Modifica evidenze",
       "addEvidence": "Aggiungi evidenza"
+    }
+  },
+  "reports": {
+    "title": "Pipeline di vendita",
+    "csv": {
+      "currency": "Valuta",
+      "stage": "Fase",
+      "byStage": "Per fase",
+      "openCount": "Trattative aperte",
+      "openMrr": "MRR aperto",
+      "openOneTime": "Importo una tantum aperto",
+      "weightedMrr": "MRR ponderato",
+      "weightedOneTime": "Importo una tantum ponderato",
+      "closing30dCount": "Chiusure entro 30 giorni",
+      "wonQuarterCount": "Vinte questo trimestre",
+      "wonQuarterMrr": "MRR vinto questo trimestre"
     }
   }
 }

@@ -89,6 +89,189 @@ read `useContentCardVariant()` (`'default' | 'bento'`) from
 component can't reasonably compress (e.g. the documents manager), build a
 compact tile representation and open the full component in a `Dialog`.
 
+## Page chrome
+
+Page chrome is the frame around a screen's content: the back control, the page
+header, the save actions and the breadcrumbs. It looks and reads the same on
+every screen.
+
+**Back control.** An arrow-only button, the first item of the title row: before
+the title, and before the avatar or icon when there is one. It never has a row of
+its own. The arrow icon belongs to the control; callers never add one or type "←".
+
+The full label, "Back to \<destination\>", is the button's accessible name and its
+tooltip, on hover and on keyboard focus. It is never visible text on the page. Each
+destination is one full string under `common:backTo.*`: "Back to Tickets", "Back to
+Contracts". Never interpolate "Back to {{name}}": Polish and German decline the noun.
+
+Use `BackNav` from `@alga-psa/ui/components/BackNav`. It is a 32 px square button in
+the `soft` variant (tinted fill, neutral arrow) on every screen.
+
+```tsx
+<BackNav href="/msp/billing?tab=quotes" backTo="quotes" />
+<BackNav id="board-editor-back" onBack={closeEditor} backTo="boards" />
+<BackNav backTo="previous" />
+```
+
+Pass it to the `back` slot of `PageHeader`. A record page with its own header puts it
+first in its title row, outside the part that wraps, so a long title wraps beside the
+arrow and not under it:
+
+```tsx
+<div className="flex items-start gap-3">
+  <BackNav href="/msp/billing?tab=client-contracts" backTo="contracts" />
+  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+    <h1>{contract.contract_name}</h1>
+    <Badge>{status}</Badge>
+  </div>
+</div>
+```
+
+A screen without a title, such as "not found", puts the arrow first in the row of its
+message.
+
+| Prop | Meaning |
+|---|---|
+| `backTo` | The destination, a key of `common:backTo`. The tooltip and accessible name are the destination page's own title with only the first word capitalised: "Back to Quote templates". |
+| `href` | Goes to this address. Asks first when the screen has unsaved changes. |
+| `onBack` | Runs a callback, for a panel that goes back without changing the page. The callback does its own unsaved-changes check. |
+| `id`, `className` | A stable id, and spacing. The look is not configurable. |
+
+Pass `href` or `onBack`, not both. A new destination needs a key in `BACK_TO_KEYS`
+and a string in `common.json` of every locale.
+
+`backTo="previous"` reads plain "Back". It is the one exception to "Back to
+\<destination\>", for screens opened from several places: side drawers, license
+purchase, platform notices, the equipment sheet. Without `href` or `onBack` it
+goes one step back in the browser history.
+
+**Page header.** Back control, then the title with an optional subtitle under it,
+and the actions right-aligned in the same row with the primary action last. On a narrow screen the
+actions drop under the title.
+
+Use `PageHeader` from `@alga-psa/ui/components/PageHeader`. It renders the page's
+only `<h1>`, in one size on every screen.
+
+```tsx
+<PageHeader
+  className="mb-6"
+  back={<BackNav href="/msp/assets/licenses" backTo="licenses" />}
+  title={license.name}
+  badges={<Badge variant="success">{t('status.active')}</Badge>}
+  subtitle={license.client_name}
+  actions={<Button id="license-edit" variant="outline">{t('actions.edit')}</Button>}
+/>
+```
+
+| Prop | Meaning |
+|---|---|
+| `back` | The `BackNav` of the page, first in the title row. It stays beside the title when the actions wrap. |
+| `title` | The text of the `<h1>`. No icon beside it. |
+| `badges` | Status badges beside the title. They stay outside the `<h1>`, so they are not part of the page's name. |
+| `subtitle` | One grey line under the title. Rendered inside a `<p>`, so pass text and inline elements only. |
+| `actions` | Buttons and view controls, in reading order: destructive action, controls, secondary buttons, primary button. |
+| `id`, `titleId`, `className` | Stable ids for the header and the `<h1>`, and spacing. The look is not configurable. |
+
+`ListPageHeading` is a `PageHeader` with the spacing of the ticket list.
+
+**Save actions.** "Save" when creating an entry, "Save changes" when editing one,
+"Saving…" (the single ellipsis character) while pending. Sentence case. Cancel
+sits to the left of the primary button.
+
+Use `FormActions` from `@alga-psa/ui/components/FormActions`. It holds the Cancel
+and primary buttons of a form, a dialog or a settings card, right-aligned, and
+takes the labels from `common:actions.*`.
+
+```tsx
+<FormActions
+  id="tax-rate-dialog"
+  mode={taxRate ? 'edit' : 'create'}
+  isSaving={isSaving}
+  saveDisabled={!name.trim()}
+  onCancel={onClose}
+/>
+```
+
+| Prop | Meaning |
+|---|---|
+| `mode` | `create` reads "Save", `edit` reads "Save changes". |
+| `id` | Gives the buttons the ids `${id}-cancel` and `${id}-save`. `cancelId` and `saveId` keep an id that tests or automation already use. |
+| `isSaving` | The primary button reads "Saving…" and both buttons are disabled. |
+| `saveDisabled` | Any other reason the entry cannot be saved yet. |
+| `onCancel` | Without it the row holds only the primary button. |
+| `onSave` | Runs a callback. Without it the primary button submits the surrounding form, or the one whose id is in `form`. |
+| `children` | Extra buttons, placed before Cancel: "Delete", "Save as draft". |
+| `size`, `className` | `sm` for compact panels, and spacing. The look is not configurable. |
+
+- **In-place editors say "Save".** A field, comment or table row that turns into an
+  input where it stands keeps the short label, even though it edits an existing
+  value. It is the one exception to "Save changes". Such editors may keep their own
+  small buttons, with `common:actions.save`. The order does not change: Cancel sits
+  left of Save.
+- **Buttons that name the action keep their text:** "Create ticket", "Add charge",
+  "Save as draft". Use one when a plain "Save" would not say what happens. Their
+  pending text is still `common:actions.saving`.
+- **A row `FormActions` cannot hold** (icons, a "\*" for unsaved changes, more than one
+  primary action) keeps its own buttons and uses `common:actions.*` for the labels.
+
+**Breadcrumbs.** The last crumb is the page you are on, as bold text. On a record
+page it is the record: Home > Tickets > All Tickets > **#TIC001047**. Every crumb
+before it is a link, with two exceptions that stay plain text:
+
+- A crumb never links to the page a later crumb names, or to the open page. "Tickets"
+  and "All Tickets" open the same list, so only "All Tickets" is a link (changed on
+  2026-12-22, after the operator's review).
+- A crumb never links to a page the install does not have (License on hosted AlgaPSA).
+
+A nav group with no page of its own links to its first page that the user's product
+and edition include.
+
+The top bar builds the trail from the menu. A page adds only its own name:
+
+- **A page with `PageHeader` needs no change.** A text title is handed to the top bar.
+  It is used only below the pages the menu names, so a list page does not repeat itself.
+- **Pass `crumb` to `PageHeader`** when the title is not plain text, when it is a
+  sentence ("Activity Feed for …"), or when the record opens on its list's URL
+  (`?article=…`).
+- **A record page with its own header** calls `useRecordCrumb(label)`
+  (`@alga-psa/ui/components/RecordCrumb`).
+
+Use the record's number or short name, and pass nothing while it loads. The name
+follows the record and clears when the page is left. Inside a `Drawer` or `Dialog`
+both do nothing, so a quick view never changes the trail of the page under it.
+
+Render a trail with `Breadcrumbs` (`@alga-psa/ui/components/Breadcrumbs`). Its `items`
+list the crumbs in order, and `iconOnly` shows a crumb's `icon` alone with its label
+kept for screen readers. The trail fits the width of its parent and stays on one line.
+As it narrows, the group goes first, then the list name is cut, and at the narrowest
+only the last crumb is left. The full text of a cut crumb shows on hover.
+
+### How the rules are enforced
+
+Two ratchets run in the required check "Run ext-v2 guard and ESLint". Each holds
+today's count as a ceiling that may fall but never rise. The same check runs the
+ratchets' own tests.
+
+| Check | Counts | Use instead | Baseline |
+|---|---|---|---|
+| `custom-rules/ui-back-nav` | A button or link holding an `ArrowLeft` icon, a typed "←", a `common:backTo.*` label, or a `ChevronLeft` whose text or id says "back"; any `<BackButton>` | `BackNav` | per file, `eslint-plugin-custom-rules/ui-chrome-baseline.json` |
+| `custom-rules/ui-page-heading` | `<h1>` | `PageHeader` | same file |
+| `custom-rules/ui-raw-button` | `<button>` | `Button` | same file |
+| `tools/i18n/check-chrome-labels.cjs` | English values outside `common.json` that read "Save", "Save changes", "Saving…" or "Cancel", start with the word "Back", or contain "←" (any letter case) | `common:actions.*` | per namespace, `tools/i18n/chrome-labels-baseline.json` |
+
+A file or namespace that is not in its baseline has a ceiling of zero. The lint
+rules skip `packages/ui`, `packages/ui-kit`, tests and stories.
+
+- **You removed one.** The check asks for a lower ceiling. Run
+  `npm run lint:ui-chrome:baseline` or
+  `node tools/i18n/check-chrome-labels.cjs --write-baseline` and commit the result.
+- **You moved or renamed a listed file.** Run
+  `npm run lint:ui-chrome:baseline -- --allow-raise` in the same change.
+- **You have a justified exception**, such as a sign-in page that needs its own
+  title. Raise that file's ceiling with the same command and say why in the pull
+  request, where the reviewer sees it. Comments that switch these rules off are
+  rejected by `npm run lint:ui-chrome:check`.
+
 ## Voice and microcopy
 
 - Sentence case everywhere: "Customer feedback", "Team and watchers",

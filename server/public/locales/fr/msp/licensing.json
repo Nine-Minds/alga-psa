@@ -40,7 +40,8 @@
     "sessionDetails": "Détails de la session (pour le support)",
     "sessionId": "ID de session :",
     "goToAccountManagement": "Aller à la gestion du compte",
-    "enterpriseOnly": "Cette fonctionnalité est disponible uniquement dans Pro."
+    "enterpriseOnly": "Cette fonctionnalité est disponible uniquement dans Pro.",
+    "backToUsers": "Retour aux utilisateurs"
   },
   "subscriptionForm": {
     "title": "Gérer l'abonnement de licences",
@@ -238,7 +239,6 @@
   },
   "managementPage": {
     "metaTitle": "Licence",
-    "eyebrow": "Gestion des licences de l’appliance",
     "title": "Licence",
     "subtitle": "Gérez le niveau fonctionnel de cette appliance auto-hébergée.",
     "notSelfHost": {
@@ -918,7 +918,6 @@
       "role": "Rôle",
       "saved": "Enregistré.",
       "saveError": "Échec de l'enregistrement. Rechargez et réessayez.",
-      "save": "Enregistrer",
       "search": "Rechercher",
       "shareTitle": "Ce que vous partagez",
       "team": "équipe",
@@ -956,7 +955,6 @@
       "due": "Échéance",
       "unassigned": "Non attribuée",
       "projectHeading": "Tâches du projet partagé",
-      "back": "Retour aux tâches partagées",
       "search": "Rechercher des projets partagés",
       "searchSubmit": "Rechercher",
       "resultCount": "{{count}} résultats",
@@ -986,7 +984,6 @@
       "reloadLatest": "Recharger la dernière version",
       "rejected": "Impossible d'enregistrer cette tâche.",
       "saved": "Enregistré.",
-      "save": "Enregistrer",
       "projectNotFound": "Ce projet n’est pas disponible. Il n’est peut-être plus partagé avec vous."
     },
     "sla": {
@@ -1023,7 +1020,6 @@
       "note": "Note de transfert",
       "noteAudience": "Visible par le personnel informatique autorisé des deux organisations. Cette note n’est pas envoyée aux demandeurs.",
       "uncertain": "Le résultat n’a pas pu être confirmé. Réessayez la même demande ou rechargez l’état actuel avant toute autre modification.",
-      "saving": "Enregistrement…",
       "retry": "Réessayer",
       "reload": "Recharger l’état actuel",
       "cancel": "Annuler",
@@ -1331,11 +1327,13 @@
       "label": "Qui a besoin d'un poste ?",
       "answer": "Uniquement les techniciens de vos clients. Les personnes qui ne font que soumettre des tickets sont gratuites, et vos propres techniciens sont couverts par vos licences AlgaPSA."
     },
-    "backToOverview": "IT cogérée",
     "trialSeatsNote": "Votre poste d’essai gratuit s’ajoute et n’est pas compté ici."
   },
   "common": {
-    "cancel": "Annuler",
-    "save": "Enregistrer"
+    "cancel": "Annuler"
+  },
+  "billingErrors": {
+    "customerUnverified": "Nous n'avons pas pu vérifier le compte de facturation de cet espace de travail : les modifications de facturation sont suspendues. Réessayer ne servira à rien : notre équipe d'assistance doit vérifier et associer le compte.",
+    "contactSupport": "Contacter l'assistance Nine Minds"
   }
 }

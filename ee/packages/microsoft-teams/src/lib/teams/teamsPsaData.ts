@@ -1,10 +1,24 @@
 import { randomUUID } from 'node:crypto';
+import type { Knex } from 'knex';
 import { ticketOriginSearch } from '@alga-psa/shared/lib/tickets/originSearch';
+import { TICKET_ACTIVITY_ACTOR, TICKET_ACTIVITY_SOURCE } from '@alga-psa/shared/lib/ticketActivity';
+import { ticketStatusClockPatch } from '@alga-psa/shared/lib/ticketStatusClock';
+import {
+  publishTicketTransitionsAfterCommit,
+  type TicketTransitionSnapshot,
+} from '@alga-psa/shared/lib/tickets/ticketLifecycleEvents';
+import { resolveSeatAssigneeAudience } from '@alga-psa/shared/lib/humanWork/seatAssigneeAudience';
 import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
+import {
+  TicketRecordAccessDeniedError,
+  authorizeTicketRecordAccess,
+  type TicketRecordRow,
+} from '@alga-psa/authorization/ticketRecordAuthorization';
 import {
   User,
   computeWorkDateFields,
   createTenantKnex,
+  getUserWithRoles,
   prepareTicketAssigneeChange,
   resolveUserTimeZone,
   tenantDb,
@@ -13,9 +27,19 @@ import {
   type ServiceContext,
 } from '@alga-psa/db';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import {
+  enforceTicketCloseRules,
+  TicketCloseValidationError,
+} from '@alga-psa/tickets/lib/validateTicketClosure';
+import { blockNoteToPlainText } from '@alga-psa/formatting/blocknoteUtils';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { recalculateProjectTaskActualHoursForEntryChange } from '@alga-psa/db';
 import { prepareTicketResourceReassignment } from '@alga-psa/db/reassignTicketResources';
+import {
+  ForbiddenError,
+  NotFoundError,
+  ValidationError,
+} from './actions/teamsActionErrors';
 
 export interface TeamsTicketRecord {
   ticket_id: string;
@@ -65,6 +89,165 @@ export interface TeamsPendingApprovalRecord {
   last_name: string | null;
   period_start_date: string | null;
   period_end_date: string | null;
+}
+
+export interface LoadChatTicketCardContextParams {
+  tenantId: string;
+  ticketId: string;
+  actorUser?: IUserWithRoles | null;
+  knex?: Knex | Knex.Transaction;
+}
+
+export interface ChatTicketCardTicket {
+  ticketId: string;
+  ticketNumber: string | null;
+  title: string | null;
+  description: string | null;
+  boardId: string | null;
+  boardName: string | null;
+  statusId: string | null;
+  statusName: string | null;
+  statusIsClosed: boolean;
+  statusColor: string | null;
+  priorityId: string | null;
+  priorityName: string | null;
+  priorityColor: string | null;
+  clientId: string | null;
+  clientName: string | null;
+  contactId: string | null;
+  contactName: string | null;
+  assignedTo: string | null;
+  assignedToName: string | null;
+  assignedTeamId: string | null;
+  ticketOrigin: string | null;
+  source: string | null;
+  enteredAt: string | null;
+  updatedAt: string | null;
+  isUnassigned: boolean;
+}
+
+export interface ChatTicketCardStatusOption {
+  statusId: string;
+  name: string;
+  isClosed: boolean;
+  isDefault: boolean;
+  color: string | null;
+  orderNumber: number;
+}
+
+export interface ChatTicketCardTechnicianOption {
+  userId: string;
+  displayName: string;
+  email: string | null;
+}
+
+export interface ChatTicketCardContext {
+  ticket: ChatTicketCardTicket;
+  statuses: ChatTicketCardStatusOption[];
+  assignableTechnicians: ChatTicketCardTechnicianOption[];
+}
+
+export interface UpdateTeamsTicketAssigneeResult {
+  updated: boolean;
+  wasUnassigned: boolean;
+  previousAssigneeId: string | null;
+  previousAssigneeName: string | null;
+  currentAssigneeId: string | null;
+  currentAssigneeName: string | null;
+}
+
+function normalizeOptionalString(value: unknown): string | null {
+  return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
+}
+
+function normalizeOptionalTimestamp(value: unknown): string | null {
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? null : value.toISOString();
+  }
+  return normalizeOptionalString(value);
+}
+
+function formatUserDisplayName(user?: {
+  first_name?: string | null;
+  last_name?: string | null;
+  email?: string | null;
+} | null): string | null {
+  if (!user) return null;
+  const fullName = [user.first_name, user.last_name]
+    .map((part) => (typeof part === 'string' ? part.trim() : ''))
+    .filter(Boolean)
+    .join(' ');
+  if (fullName) {
+    return fullName;
+  }
+  return normalizeOptionalString(user.email);
+}
+
+function parseTicketAttributes(attributes: unknown): Record<string, unknown> | null {
+  if (attributes && typeof attributes === 'object' && !Array.isArray(attributes)) {
+    return attributes as Record<string, unknown>;
+  }
+  if (typeof attributes === 'string' && attributes.trim().length > 0) {
+    try {
+      const parsed = JSON.parse(attributes);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        return parsed as Record<string, unknown>;
+      }
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+function extractTicketDescription(attributes: Record<string, unknown> | null): string | null {
+  const rawDescription = attributes?.description;
+  if (rawDescription === null || rawDescription === undefined) {
+    return null;
+  }
+  const plain = blockNoteToPlainText(rawDescription, 4000);
+  return plain.length > 0 ? plain : null;
+}
+
+function isTicketAccessDeniedError(error: unknown): boolean {
+  if (error instanceof TicketRecordAccessDeniedError) {
+    return true;
+  }
+  return (
+    error instanceof Error &&
+    (error.message.startsWith('Permission denied') || error.message === 'Ticket not found')
+  );
+}
+
+async function lookupTeamsUserDisplayNames(
+  trx: Knex | Knex.Transaction,
+  tenantId: string,
+  userIds: Array<string | null | undefined>
+): Promise<Map<string, string | null>> {
+  const uniqueIds = Array.from(
+    new Set(
+      userIds.filter((id): id is string => typeof id === 'string' && id.trim().length > 0)
+    )
+  );
+  const result = new Map<string, string | null>();
+  if (uniqueIds.length === 0) {
+    return result;
+  }
+
+  const rows = (await tenantDb(trx, tenantId)
+    .table('users')
+    .whereIn('user_id', uniqueIds)
+    .select('user_id', 'first_name', 'last_name', 'email')) as Array<{
+    user_id: string;
+    first_name?: string | null;
+    last_name?: string | null;
+    email?: string | null;
+  }>;
+
+  for (const row of rows) {
+    result.set(String(row.user_id), formatUserDisplayName(row));
+  }
+  return result;
 }
 
 // Raw.as() is not reliably available on knex Raw instances after bundling —
@@ -285,22 +468,515 @@ export async function searchTeamsTickets(params: {
   return rows as TeamsTicketRecord[];
 }
 
+export interface UpdateTeamsTicketStatusResult {
+  ticketId: string;
+  previousStatusId: string;
+  statusId: string;
+  statusName: string;
+  isClosed: boolean;
+  changed: boolean;
+}
+
+export async function updateTeamsTicketStatus(params: {
+  ticketId: string;
+  tenantId: string;
+  statusId: string;
+  user: IUserWithRoles;
+}): Promise<UpdateTeamsTicketStatusResult> {
+  const { knex } = await createTenantKnex(params.tenantId);
+  return withTransaction(knex, async (trx) => {
+    const db = tenantDb(trx, params.tenantId);
+
+    const ticket = (await db
+      .table('tickets')
+      .where({ ticket_id: params.ticketId })
+      .forUpdate()
+      .first(
+        'ticket_id',
+        'board_id',
+        'status_id',
+        'priority_id',
+        'category_id',
+        'subcategory_id',
+        'assigned_to',
+        'assigned_team_id',
+        'entered_by',
+        'client_id',
+        'contact_name_id',
+        'billing_profile_id',
+        'attributes',
+        'escalated',
+        'response_state'
+      )) as
+      | (TicketRecordRow & {
+          status_id: string;
+          priority_id: string | null;
+          category_id: string | null;
+          subcategory_id: string | null;
+          escalated: boolean | null;
+          response_state: string | null;
+        })
+      | undefined;
+
+    if (!ticket) {
+      throw new NotFoundError('Ticket not found');
+    }
+
+    try {
+      await authorizeTicketRecordAccess({
+        trx,
+        tenant: params.tenantId,
+        user: params.user,
+        ticketId: params.ticketId,
+        action: 'update',
+        ticketRow: ticket,
+      });
+    } catch (error) {
+      if (
+        error instanceof TicketRecordAccessDeniedError ||
+        (error instanceof Error && /permission denied|forbidden/i.test(error.message))
+      ) {
+        throw new ForbiddenError('You do not have permission to update this ticket from Teams.');
+      }
+      throw error;
+    }
+
+    if (!UUID_PATTERN.test(params.statusId)) {
+      throw new ValidationError('Validation failed', [
+        {
+          path: ['statusId'],
+          message: 'Select a valid status for this ticket board.',
+        },
+      ]);
+    }
+
+    const nextStatus = (await db
+      .table('statuses')
+      .where({ status_id: params.statusId, status_type: 'ticket' })
+      .first('status_id', 'name', 'board_id', 'is_closed')) as
+      | { status_id: string; name: string; board_id: string | null; is_closed: boolean | null }
+      | undefined;
+
+    if (!nextStatus) {
+      throw new ValidationError('Validation failed', [
+        {
+          path: ['statusId'],
+          message: 'The selected status was not found.',
+        },
+      ]);
+    }
+
+    if (!ticket.board_id || nextStatus.board_id !== ticket.board_id) {
+      throw new ValidationError('Validation failed', [
+        {
+          path: ['statusId'],
+          message: 'The selected status does not belong to this ticket board.',
+        },
+      ]);
+    }
+
+    const previousStatus = ticket.status_id
+      ? ((await db
+          .table('statuses')
+          .where({ status_id: ticket.status_id })
+          .first('status_id', 'is_closed')) as { status_id: string; is_closed: boolean | null } | undefined)
+      : undefined;
+
+    const previousIsClosed = Boolean(previousStatus?.is_closed);
+    const nextIsClosed = Boolean(nextStatus.is_closed);
+    const statusChanged = ticket.status_id !== params.statusId;
+
+    if (statusChanged && !previousIsClosed && nextIsClosed) {
+      try {
+        await enforceTicketCloseRules(trx, params.tenantId, {
+          ticket: {
+            ticket_id: ticket.ticket_id,
+            board_id: ticket.board_id,
+            category_id: ticket.category_id ?? null,
+            subcategory_id: ticket.subcategory_id ?? null,
+            priority_id: ticket.priority_id ?? null,
+            assigned_to: ticket.assigned_to ?? null,
+          },
+          actor: {
+            actorType: TICKET_ACTIVITY_ACTOR.USER,
+            userId: params.user.user_id,
+          },
+          source: TICKET_ACTIVITY_SOURCE.API,
+        });
+      } catch (error) {
+        if (error instanceof TicketCloseValidationError) {
+          throw new ValidationError(
+            error.message,
+            error.failures.map((failure) => ({
+              path: ['statusId'],
+              message: failure.message,
+            }))
+          );
+        }
+        throw error;
+      }
+    }
+
+    if (statusChanged) {
+      const before: TicketTransitionSnapshot = {
+        ticketId: ticket.ticket_id,
+        statusId: ticket.status_id,
+        priorityId: ticket.priority_id ?? null,
+        assignedTo: ticket.assigned_to ?? null,
+        assignedTeamId: ticket.assigned_team_id ?? null,
+        boardId: ticket.board_id,
+        escalated: ticket.escalated ?? null,
+      };
+
+      const updateData: Record<string, unknown> = {
+        status_id: params.statusId,
+        is_closed: nextIsClosed,
+        updated_by: params.user.user_id,
+        updated_at: trx.raw('now()'),
+      };
+
+      if (nextIsClosed && !previousIsClosed) {
+        updateData.closed_at = new Date();
+        updateData.closed_by = params.user.user_id;
+        if (ticket.response_state) {
+          updateData.response_state = null;
+        }
+      } else if (!nextIsClosed && previousIsClosed) {
+        updateData.closed_at = null;
+        updateData.closed_by = null;
+      }
+
+      // LEVERAGE: pattern ticket-status-write — spread the status clock patch into every tickets.status_id UPDATE
+      await db
+        .table('tickets')
+        .where({ ticket_id: params.ticketId })
+        .update({
+          ...updateData,
+          ...ticketStatusClockPatch(trx, params.statusId),
+        });
+
+      await publishTicketTransitionsAfterCommit(trx, {
+        tenant: params.tenantId,
+        before,
+        after: {
+          ...before,
+          statusId: params.statusId,
+        },
+        actorUserId: params.user.user_id,
+      });
+    }
+
+    return {
+      ticketId: ticket.ticket_id,
+      previousStatusId: ticket.status_id,
+      statusId: params.statusId,
+      statusName: nextStatus.name,
+      isClosed: nextIsClosed,
+      changed: statusChanged,
+    };
+  });
+}
+
+export async function loadChatTicketCardContext(
+  params: LoadChatTicketCardContextParams
+): Promise<ChatTicketCardContext | null> {
+  const ticketId = params.ticketId?.trim();
+  if (!ticketId) {
+    return null;
+  }
+
+  const knex = params.knex ?? (await createTenantKnex(params.tenantId)).knex;
+  const db = tenantDb(knex, params.tenantId);
+
+  const ticketQuery = db.table('tickets as t');
+  db.tenantJoin(ticketQuery, 'boards as b', 't.board_id', 'b.board_id', { type: 'left' });
+  db.tenantJoin(ticketQuery, 'statuses as stat', 't.status_id', 'stat.status_id', { type: 'left' });
+  db.tenantJoin(ticketQuery, 'priorities as pri', 't.priority_id', 'pri.priority_id', { type: 'left' });
+  db.tenantJoin(ticketQuery, 'clients as comp', 't.client_id', 'comp.client_id', { type: 'left' });
+  db.tenantJoin(ticketQuery, 'contacts as cont', 't.contact_name_id', 'cont.contact_name_id', { type: 'left' });
+  db.tenantJoin(ticketQuery, 'users as assigned_user', 't.assigned_to', 'assigned_user.user_id', { type: 'left' });
+
+  const row = (await ticketQuery
+    .where('t.ticket_id', ticketId)
+    .select(
+      't.ticket_id',
+      't.ticket_number',
+      't.title',
+      't.board_id',
+      'b.board_name',
+      't.status_id',
+      'stat.name as status_name',
+      'stat.is_closed as status_is_closed',
+      'stat.color as status_color',
+      't.priority_id',
+      'pri.priority_name',
+      'pri.color as priority_color',
+      't.client_id',
+      'comp.client_name',
+      't.contact_name_id',
+      'cont.full_name as contact_name',
+      't.assigned_to',
+      fullNameExpression(knex, 'assigned_user', 'assigned_to_name'),
+      'assigned_user.first_name as assigned_to_first_name',
+      'assigned_user.last_name as assigned_to_last_name',
+      'assigned_user.email as assigned_to_email',
+      't.assigned_team_id',
+      't.entered_by',
+      't.billing_profile_id',
+      't.attributes',
+      't.ticket_origin',
+      't.source',
+      't.entered_at',
+      't.updated_at'
+    )
+    .first()) as Record<string, unknown> | undefined;
+
+  if (!row) {
+    return null;
+  }
+
+  const parsedAttributes = parseTicketAttributes(row.attributes);
+  const assignedTo = normalizeOptionalString(row.assigned_to);
+  const assignedToName = assignedTo
+    ? normalizeOptionalString(row.assigned_to_name) ??
+      formatUserDisplayName({
+        first_name: row.assigned_to_first_name as string | null | undefined,
+        last_name: row.assigned_to_last_name as string | null | undefined,
+        email: row.assigned_to_email as string | null | undefined,
+      })
+    : null;
+  const boardId = normalizeOptionalString(row.board_id);
+
+  const ticket: ChatTicketCardTicket = {
+    ticketId: String(row.ticket_id),
+    ticketNumber: normalizeOptionalString(row.ticket_number),
+    title: normalizeOptionalString(row.title),
+    description: extractTicketDescription(parsedAttributes),
+    boardId,
+    boardName: normalizeOptionalString(row.board_name),
+    statusId: normalizeOptionalString(row.status_id),
+    statusName: normalizeOptionalString(row.status_name),
+    statusIsClosed: Boolean(row.status_is_closed),
+    statusColor: normalizeOptionalString(row.status_color),
+    priorityId: normalizeOptionalString(row.priority_id),
+    priorityName: normalizeOptionalString(row.priority_name),
+    priorityColor: normalizeOptionalString(row.priority_color),
+    clientId: normalizeOptionalString(row.client_id),
+    clientName: normalizeOptionalString(row.client_name),
+    contactId: normalizeOptionalString(row.contact_name_id),
+    contactName: normalizeOptionalString(row.contact_name),
+    assignedTo,
+    assignedToName,
+    assignedTeamId: normalizeOptionalString(row.assigned_team_id),
+    ticketOrigin: normalizeOptionalString(row.ticket_origin),
+    source: normalizeOptionalString(row.source),
+    enteredAt: normalizeOptionalTimestamp(row.entered_at),
+    updatedAt: normalizeOptionalTimestamp(row.updated_at),
+    isUnassigned: !assignedTo,
+  };
+
+  let statuses: ChatTicketCardStatusOption[] = [];
+  if (boardId) {
+    const statusRows = (await db
+      .table('statuses')
+      .where({ status_type: 'ticket', board_id: boardId })
+      .select('status_id', 'name', 'is_closed', 'is_default', 'color', 'order_number')
+      .orderBy([
+        { column: 'order_number', order: 'asc' },
+        { column: 'name', order: 'asc' },
+      ])) as Array<Record<string, unknown>>;
+
+    statuses = statusRows.map((statusRow) => ({
+      statusId: String(statusRow.status_id),
+      name: String(statusRow.name),
+      isClosed: Boolean(statusRow.is_closed),
+      isDefault: Boolean(statusRow.is_default),
+      color: normalizeOptionalString(statusRow.color),
+      orderNumber: Number(statusRow.order_number ?? 0),
+    }));
+  }
+
+  const seatAudience = params.actorUser
+    ? await resolveSeatAssigneeAudience(knex, params.tenantId, params.actorUser)
+    : null;
+
+  const assignableTechnicians: ChatTicketCardTechnicianOption[] = [];
+  if (seatAudience === null || seatAudience.length > 0) {
+    let candidateQuery = db
+      .table('users')
+      .where({ user_type: 'internal', is_inactive: false })
+      .select('user_id', 'first_name', 'last_name', 'email', 'seat_reader');
+
+    if (seatAudience !== null) {
+      candidateQuery = candidateQuery.whereIn('user_id', seatAudience);
+    }
+
+    const candidateRows = (await candidateQuery) as Array<{
+      user_id: string;
+      first_name?: string | null;
+      last_name?: string | null;
+      email?: string | null;
+      seat_reader?: boolean | null;
+    }>;
+
+    const ticketRow: TicketRecordRow = {
+      ticket_id: ticket.ticketId,
+      assigned_to: ticket.assignedTo,
+      entered_by: normalizeOptionalString(row.entered_by),
+      client_id: ticket.clientId,
+      board_id: ticket.boardId,
+      assigned_team_id: ticket.assignedTeamId,
+      contact_name_id: ticket.contactId,
+      billing_profile_id: normalizeOptionalString(row.billing_profile_id),
+      attributes: parsedAttributes,
+    };
+
+    for (const candidate of candidateRows) {
+      const candidateUserId = String(candidate.user_id);
+      try {
+        const userWithRoles = await getUserWithRoles(candidateUserId, params.tenantId);
+        if (!userWithRoles) {
+          continue;
+        }
+        if (!(await hasPermission(userWithRoles, 'ticket', 'read', knex))) {
+          continue;
+        }
+        await authorizeTicketRecordAccess({
+          trx: knex,
+          tenant: params.tenantId,
+          user: userWithRoles,
+          ticketId: ticket.ticketId,
+          action: 'read',
+          ticketRow,
+        });
+        assignableTechnicians.push({
+          userId: candidateUserId,
+          displayName: formatUserDisplayName(candidate) ?? 'Unnamed technician',
+          email: normalizeOptionalString(candidate.email),
+        });
+      } catch (error) {
+        if (!isTicketAccessDeniedError(error)) {
+          throw error;
+        }
+      }
+    }
+
+    assignableTechnicians.sort(
+      (a, b) =>
+        a.displayName.localeCompare(b.displayName, undefined, { sensitivity: 'base' }) ||
+        a.userId.localeCompare(b.userId)
+    );
+  }
+
+  return {
+    ticket,
+    statuses,
+    assignableTechnicians,
+  };
+}
+
 export async function updateTeamsTicketAssignee(params: {
   ticketId: string;
   tenantId: string;
   assigneeId: string;
   actorUserId: string;
-}): Promise<void> {
+  user?: IUserWithRoles;
+  onlyIfUnassigned?: boolean;
+}): Promise<UpdateTeamsTicketAssigneeResult> {
   const { knex } = await createTenantKnex(params.tenantId);
-  await withTransaction(knex, async (trx) => {
-    const ticket = await tenantDb(trx, params.tenantId).table('tickets')
-      .where({ ticket_id: params.ticketId }).forUpdate().first('assigned_to');
+  return withTransaction(knex, async (trx) => {
+    const db = tenantDb(trx, params.tenantId);
+    const ticket = (await db
+      .table('tickets')
+      .where({ ticket_id: params.ticketId })
+      .forUpdate()
+      .first(
+        'ticket_id',
+        'board_id',
+        'assigned_to',
+        'assigned_team_id',
+        'entered_by',
+        'client_id',
+        'contact_name_id',
+        'billing_profile_id',
+        'attributes'
+      )) as (TicketRecordRow & { assigned_to?: string | null }) | undefined;
+
+    if (!ticket) {
+      throw new NotFoundError('Ticket not found');
+    }
+
+    if (params.user) {
+      try {
+        await authorizeTicketRecordAccess({
+          trx,
+          tenant: params.tenantId,
+          user: params.user,
+          ticketId: params.ticketId,
+          action: 'update',
+          ticketRow: ticket,
+        });
+      } catch (error) {
+        if (
+          error instanceof TicketRecordAccessDeniedError ||
+          (error instanceof Error && /permission denied|forbidden/i.test(error.message))
+        ) {
+          throw new ForbiddenError('You do not have permission to assign this ticket from Teams.');
+        }
+        throw error;
+      }
+
+      if (!UUID_PATTERN.test(params.assigneeId)) {
+        throw new ValidationError('Select a valid active technician to assign this ticket.', [
+          {
+            path: ['assigneeId'],
+            message: 'Select a valid active technician to assign this ticket.',
+          },
+        ]);
+      }
+
+      const assigneeRow = (await db
+        .table('users')
+        .where({
+          user_id: params.assigneeId,
+          user_type: 'internal',
+          is_inactive: false,
+        })
+        .first('user_id')) as { user_id?: string | null } | undefined;
+
+      if (!assigneeRow?.user_id) {
+        throw new ValidationError('The selected technician is not an active internal user in this tenant.', [
+          {
+            path: ['assigneeId'],
+            message: 'The selected technician is not an active internal user in this tenant.',
+          },
+        ]);
+      }
+    }
+
+    const previousAssigneeId = normalizeOptionalString(ticket.assigned_to);
+    const wasUnassigned = !previousAssigneeId;
+
+    if (params.onlyIfUnassigned === true && !wasUnassigned) {
+      const names = await lookupTeamsUserDisplayNames(trx, params.tenantId, [previousAssigneeId]);
+      const previousAssigneeName = previousAssigneeId ? (names.get(previousAssigneeId) ?? null) : null;
+      return {
+        updated: false,
+        wasUnassigned: false,
+        previousAssigneeId,
+        previousAssigneeName,
+        currentAssigneeId: previousAssigneeId,
+        currentAssigneeName: previousAssigneeName,
+      };
+    }
+
     const finalizeResources = await prepareTicketResourceReassignment(
-      trx, params.tenantId, params.ticketId, ticket?.assigned_to, params.assigneeId,
+      trx, params.tenantId, params.ticketId, ticket.assigned_to, params.assigneeId,
     );
     // LEVERAGE: pattern ticket-assignee-write — every tickets.assigned_to change advances the seat work revision in its transaction
     const recordAssigneeChange = await prepareTicketAssigneeChange(trx, params.tenantId, params.ticketId);
-    await tenantDb(trx, params.tenantId).table('tickets')
+    await db
+      .table('tickets')
       .where({ ticket_id: params.ticketId })
       .update({
         assigned_to: params.assigneeId,
@@ -309,6 +985,19 @@ export async function updateTeamsTicketAssignee(params: {
       });
     await finalizeResources();
     await recordAssigneeChange(params.assigneeId);
+
+    const names = await lookupTeamsUserDisplayNames(trx, params.tenantId, [
+      previousAssigneeId,
+      params.assigneeId,
+    ]);
+    return {
+      updated: true,
+      wasUnassigned,
+      previousAssigneeId,
+      previousAssigneeName: previousAssigneeId ? (names.get(previousAssigneeId) ?? null) : null,
+      currentAssigneeId: params.assigneeId,
+      currentAssigneeName: names.get(params.assigneeId) ?? null,
+    };
   });
 }
 
@@ -316,6 +1005,7 @@ export async function addTeamsTicketComment(params: {
   ticketId: string;
   tenantId: string;
   actorUserId: string;
+  user?: IUserWithRoles;
   commentText: string;
   isInternal: boolean;
   metadata?: Record<string, unknown>;
@@ -323,12 +1013,47 @@ export async function addTeamsTicketComment(params: {
   const { knex } = await createTenantKnex(params.tenantId);
   await withTransaction(knex, async (trx) => {
     const db = tenantDb(trx, params.tenantId);
-    const ticket = await db.table('tickets')
+    const ticket = (await db.table('tickets')
       .where({ ticket_id: params.ticketId })
-      .first('ticket_id');
+      .first(
+        'ticket_id',
+        'board_id',
+        'assigned_to',
+        'assigned_team_id',
+        'entered_by',
+        'client_id',
+        'contact_name_id',
+        'billing_profile_id',
+        'attributes'
+      )) as TicketRecordRow | undefined;
 
     if (!ticket) {
-      throw new Error('Ticket not found');
+      throw new NotFoundError('Ticket not found');
+    }
+
+    if (params.user) {
+      try {
+        await authorizeTicketRecordAccess({
+          trx,
+          tenant: params.tenantId,
+          user: params.user,
+          ticketId: params.ticketId,
+          action: 'update',
+          ticketRow: ticket,
+        });
+      } catch (error) {
+        if (
+          error instanceof TicketRecordAccessDeniedError ||
+          (error instanceof Error && /permission denied|forbidden/i.test(error.message))
+        ) {
+          throw new ForbiddenError(
+            params.isInternal
+              ? 'You do not have permission to add notes to this ticket from Teams.'
+              : 'You do not have permission to reply to this ticket from Teams.'
+          );
+        }
+        throw error;
+      }
     }
 
     // comments.thread_id is NOT NULL — create the thread row first.

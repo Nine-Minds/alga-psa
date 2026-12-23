@@ -30,6 +30,7 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { isManagedRole } from '../../../lib/managedRoles';
+import { isPermissionEditLocked } from '../../../lib/permissionEditPolicy';
 import { ManagedRoleNotice } from './ManagedRoleNotice';
 
 type ViewMode = 'msp' | 'client';
@@ -67,6 +68,13 @@ interface RolePermissionRow {
 
 export default function PermissionsMatrix() {
   const { t } = useTranslation('msp/settings');
+  const resourceLabel = useCallback((resource: string) => resource === 'service_summary_report'
+    ? t('permissions.resources.service_summary_report', { defaultValue: 'Service summary report' })
+    : resource.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()), [t]);
+  const permissionDescription = (permission: IPermission) =>
+    permission.resource === 'service_summary_report' && permission.action === 'read'
+      ? t('permissions.descriptions.service_summary_report.read', { defaultValue: 'See the Service summary report in the client portal' })
+      : permission.description;
   // Fetchers read the latest translator through a ref so a new `t` (namespace load,
   // language switch) never re-triggers them and reset the saved-permission baseline.
   const tRef = useRef(t);
@@ -156,14 +164,13 @@ export default function PermissionsMatrix() {
   }, [pendingChanges]);
 
   const hasAdminRoleChanges = useMemo(() => {
-    const adminRoleIds = roles
-      .filter(r => r.role_name.toLowerCase() === 'admin')
-      .map(r => r.role_id);
-    
-    return Array.from(pendingChanges.keys()).some(roleId => 
-      adminRoleIds.includes(roleId)
-    );
-  }, [pendingChanges, roles]);
+    return Array.from(pendingChanges).some(([roleId, changes]) => {
+      const role = roles.find(r => r.role_id === roleId);
+      return !!role && Array.from(changes.keys()).some(permissionId =>
+        isPermissionEditLocked(role, permissions.find(p => p.permission_id === permissionId)),
+      );
+    });
+  }, [pendingChanges, roles, permissions]);
 
   // Fetch all role permissions
   const fetchAllRolePermissions = useCallback(async () => {
@@ -202,10 +209,10 @@ export default function PermissionsMatrix() {
       { value: 'all', label: t('permissions.filters.allResources', { defaultValue: 'All Resources' }) },
       ...sortedResources.map(resource => ({
         value: resource,
-        label: resource.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())
+        label: resourceLabel(resource)
       }))
     ];
-  }, [filteredPermissions]);
+  }, [filteredPermissions, resourceLabel, t]);
 
   // Create permission rows (one per resource)
   const permissionRows = useMemo((): PermissionRow[] => {
@@ -248,10 +255,10 @@ export default function PermissionsMatrix() {
       return;
     }
 
-    // Check if this is an admin role
-    if (selectedRoleObj && selectedRoleObj.role_name.toLowerCase() === 'admin') {
+    // System Admin grants stay locked; the portal report is an explicit opt-in.
+    if (selectedRoleObj && isPermissionEditLocked(selectedRoleObj, permissions.find(p => p.permission_id === permissionId))) {
       toast.error(t('permissions.messages.adminLocked'));
-      return; // Don't make any changes for admin roles
+      return;
     }
 
     // Store the change locally
@@ -296,10 +303,10 @@ export default function PermissionsMatrix() {
       return;
     }
 
-    // Check if this is an admin role
-    if (roleObj && roleObj.role_name.toLowerCase() === 'admin') {
+    // System Admin grants stay locked; the portal report is an explicit opt-in.
+    if (roleObj && isPermissionEditLocked(roleObj, permissions.find(p => p.permission_id === permissionId))) {
       toast.error(t('permissions.messages.adminLocked'));
-      return; // Don't make any changes for admin roles
+      return;
     }
 
     // Store the change locally
@@ -364,7 +371,7 @@ export default function PermissionsMatrix() {
 
   // Handle save changes
   const handleSaveChanges = async () => {
-    // Since the button is disabled for admin changes, this will only be called for non-admin changes
+    // Locked Admin grants cannot reach this save path; the report opt-in can.
     setShowConfirmDialog(true);
   };
 
@@ -513,7 +520,7 @@ export default function PermissionsMatrix() {
 
     if (permission.description) {
       return (
-        <Tooltip content={permission.description}>
+        <Tooltip content={permissionDescription(permission)}>
           <div className="inline-block">
             {checkbox}
           </div>
@@ -547,7 +554,7 @@ export default function PermissionsMatrix() {
 
     if (permission.description) {
       return (
-        <Tooltip content={permission.description}>
+        <Tooltip content={permissionDescription(permission)}>
           <div className="inline-block">
             {checkbox}
           </div>
@@ -566,7 +573,7 @@ export default function PermissionsMatrix() {
       width: '30%',
       render: (value: string) => (
         <span className="font-medium capitalize">
-          {value.replace(/_/g, ' ')}
+          {resourceLabel(value)}
         </span>
       )
     },
@@ -805,7 +812,7 @@ export default function PermissionsMatrix() {
         {/* Stats */}
         <div className="text-sm text-gray-600">
           {viewType === 'empty' ? t('permissions.stats.empty', { defaultValue: 'Select a role or resource to view permissions' }) :
-           viewType === 'all-roles-specific-resource' ? t('permissions.stats.rolesForResource', { defaultValue: '{{count}} roles for {{resource}}', count: tableData.length, resource: selectedResource }) :
+           viewType === 'all-roles-specific-resource' ? t('permissions.stats.rolesForResource', { defaultValue: '{{count}} roles for {{resource}}', count: tableData.length, resource: resourceLabel(selectedResource) }) :
            t('permissions.stats.resourcesAndPermissions', { defaultValue: '{{count}} resources • {{assigned}}/{{total}} permissions', count: tableData.length, assigned: stats.assigned, total: stats.total })}
         </div>
 
@@ -864,7 +871,7 @@ export default function PermissionsMatrix() {
                       disabled={true}
                       className="flex items-center gap-2"
                     >
-                      {t('permissions.actions.saveChanges', { defaultValue: 'Save changes' })}
+                      {t('common:actions.saveChanges')}
                     </Button>
                   </span>
                 </Tooltip>
@@ -878,11 +885,11 @@ export default function PermissionsMatrix() {
                   {isSaving ? (
                     <>
                       <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
-                      {t('permissions.actions.saving', { defaultValue: 'Saving...' })}
+                      {t('common:actions.saving')}
                     </>
                   ) : (
                     <>
-                      {t('permissions.actions.saveChanges', { defaultValue: 'Save changes' })}
+                      {t('common:actions.saveChanges')}
                     </>
                   )}
                 </Button>
@@ -899,7 +906,7 @@ export default function PermissionsMatrix() {
         title={t('permissions.confirm.title', { defaultValue: 'Confirm Permission Changes' })}
         message={t('permissions.confirm.message', { defaultValue: 'Are you sure you want to save these permission changes?' })}
         onConfirm={performSave}
-        confirmLabel={t('permissions.confirm.confirmLabel', { defaultValue: 'Save Changes' })}
+        confirmLabel={t('common:actions.saveChanges')}
         cancelLabel={t('permissions.actions.cancel', { defaultValue: 'Cancel' })}
         isConfirming={isSaving}
       />

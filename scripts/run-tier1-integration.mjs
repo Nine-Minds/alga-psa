@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Runs the Tier-1 integration gate: the explicit manifest at
 // server/src/test/integration/tier1.manifest.json, unioned with every
-// server- or Temporal-owned integration suite whose static import graph reaches a file changed since
+// integration suite whose static import graph reaches a file changed since
 // TIER1_BASE_SHA (the PR base, or the previous tip on push). The manifest is
 // the fixed floor — money paths, intake, authorization, journeys — and the
 // affected set is what stops a change deep in shared/services/email from
@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { applyFlakyPolicy, resetFlakyPublication } from './lib/flaky-policy.mjs';
 import { readChangedFiles, selectIntegration } from './lib/integration-selection.mjs';
 import { reconcileExecution } from './lib/test-execution-evidence.mjs';
-import { isIntegrationTest, reconcileDiscovery, repositoryTestFiles } from './lib/test-discovery.mjs';
+import { integrationTestDirectories, isIntegrationTest, isPostgresIntegrationTest, reconcileDiscovery, repositoryTestFiles } from './lib/test-discovery.mjs';
 import { partitionTestFiles } from './lib/test-sharding.mjs';
 import { collectedTestsFromJournal } from './lib/vitest-progress-reporter.mjs';
 import { readShardDurations } from './lib/server-unit-durations.mjs';
@@ -26,8 +26,7 @@ import { testRevision } from './lib/test-revision.mjs';
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const serverDir = path.join(repoRoot, 'server');
 const manifestPath = path.join(serverDir, 'src/test/integration/tier1.manifest.json');
-const integrationDir = 'src/test/integration';
-const integrationDirs = [integrationDir, '../ee/temporal-workflows/src/__tests__/integration'];
+const integrationDirs = integrationTestDirectories.map(dir => path.posix.relative('server', dir));
 const isIntegrationPath = (file) => path.posix.normalize(file) === file && integrationDirs.some(dir => file === dir || file.startsWith(`${dir}/`));
 
 function warn(message) {
@@ -141,7 +140,7 @@ const total = Number(process.env.INTEGRATION_SHARD_TOTAL || '1');
 try {
   const complete = collectIntegrationFiles(selection).map(file => ({ file: path.join(serverDir, file) }));
   allFiles = complete.map(entry => path.relative(repoRoot, entry.file).split(path.sep).join('/')).sort();
-  const candidates = repositoryTestFiles(repoRoot).filter(isIntegrationTest).filter(file =>
+  const candidates = repositoryTestFiles(repoRoot).filter(file => isIntegrationTest(file) && isPostgresIntegrationTest(file)).filter(file =>
     coveredByManifest(path.relative(serverDir, path.join(repoRoot, file)).split(path.sep).join('/'), selection));
   const discovery = reconcileDiscovery({ root: repoRoot, candidates, collections: [{ runner: 'integration', status: 'passed', files: complete }] });
   save('discovery', discovery);
@@ -153,6 +152,11 @@ try {
   const actual = collected.map(entry => path.relative(repoRoot, entry.file).split(path.sep).join('/')).sort();
   if (JSON.stringify(actual) !== JSON.stringify(assigned)) throw new Error('Integration filters did not collect the exact assigned shard');
   save('collected', collected);
+  if (assigned.includes('ee/tests/integration/marketplaceSharedPoolCutover.integration.test.ts')) {
+    const build = spawnSync('npm', ['run', 'build:assemblyscript'], { cwd: repoRoot, stdio: 'inherit' });
+    if (build.error) throw build.error;
+    if (build.status !== 0) throw new Error('Invoice template build failed for the shared-pool cutover rehearsal');
+  }
   // Each file reports its registrations through the progress reporter as its
   // fork imports it, so the run is the only import of the shard; the inventory
   // the verifier checks is read back from the journal after the run. The

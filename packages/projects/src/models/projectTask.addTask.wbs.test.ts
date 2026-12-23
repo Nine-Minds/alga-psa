@@ -43,7 +43,7 @@ vi.mock('./project', () => ({
 
 import ProjectTaskModel from './projectTask';
 
-const knexStub: any = {};
+const knexStub: any = { fn: { now: () => new Date() } };
 
 describe('ProjectTaskModel.addTask WBS generation', () => {
   beforeEach(() => {

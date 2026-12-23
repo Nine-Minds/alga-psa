@@ -11,6 +11,17 @@ export function repositoryTestFiles(root) {
   return [...new Set(files.split('\0').filter((file) => /\.(test|spec)\.[cm]?[jt]sx?$/.test(file)))].sort();
 }
 
+// Citus-specific integration suites are owned and collected by the Citus lane.
+// They remain mandatory repository candidates, but must not be attributed to
+// PostgreSQL integration shards that exclude them in Vitest configuration.
+export function isCitusOwnedIntegrationTest(file) {
+  return /^server\/src\/test\/integration\/.*\.citus\.integration\.test\.[cm]?[jt]sx?$/.test(file);
+}
+
+export function isPostgresIntegrationTest(file) {
+  return !isCitusOwnedIntegrationTest(file);
+}
+
 // These tests are excluded from the DB-less unit job. Server unit-directory
 // DB tests need the same positive assignment as colocated package DB tests.
 // Explicit .db suites use this lane even under the integration directory.
@@ -27,10 +38,14 @@ export function isWorkspaceDbTest(file) {
 
 // Directory-based integration selection must not claim suites whose explicit
 // DB contract belongs to the workspace runner (including its schema setup).
+export const integrationTestDirectories = [
+  'server/src/test/integration',
+  'ee/temporal-workflows/src/__tests__/integration',
+  'ee/tests/integration',
+];
+
 export function isIntegrationTest(file) {
-  return (file.startsWith('server/src/test/integration/')
-    || file.startsWith('ee/temporal-workflows/src/__tests__/integration/'))
-    && !isWorkspaceDbTest(file);
+  return integrationTestDirectories.some(dir => file.startsWith(`${dir}/`)) && !isWorkspaceDbTest(file);
 }
 
 export function isNodeToolingTest(file) {
@@ -48,7 +63,7 @@ export function isApplianceNodeTest(file) {
 // Nx test targets. Keep runtime requirements explicit during reconciliation.
 export function isAdditionalWorkspaceTest(file, lane) {
   // LEVERAGE: pattern lane-membership-twice — temporal-database membership is also listed in ee/temporal-workflows/vitest.database.config.ts; a new test must be added to both.
-  if (lane === 'temporal-database') return file === 'ee/temporal-workflows/src/__tests__/e2e/tenant-creation-workflow.e2e.test.ts' || file === 'ee/temporal-workflows/src/db/__tests__/database-connection.integration.test.ts' || file === 'ee/temporal-workflows/src/activities/__tests__/user-activities-simple.test.ts' || file === 'ee/temporal-workflows/src/activities/__tests__/tenant-activities.test.ts' || file === 'ee/temporal-workflows/src/activities/__tests__/managedSeatRoleTenantDeletion.integration.test.ts' || /^ee\/temporal-workflows\/src\/db\/__tests__\/(product-upgrade-operations|tenant-setup-idempotency)\.integration\.test\.ts$/.test(file);
+  if (lane === 'temporal-database') return file === 'ee/temporal-workflows/src/__tests__/e2e/tenant-creation-workflow.e2e.test.ts' || file === 'ee/temporal-workflows/src/db/__tests__/database-connection.integration.test.ts' || file === 'ee/temporal-workflows/src/activities/__tests__/user-activities-simple.test.ts' || file === 'ee/temporal-workflows/src/activities/__tests__/tenant-activities.test.ts' || file === 'ee/temporal-workflows/src/activities/__tests__/managedSeatRoleTenantDeletion.integration.test.ts' || file === 'ee/temporal-workflows/src/activities/__tests__/stripeCustomerTenantDeletion.integration.test.ts' || /^ee\/temporal-workflows\/src\/db\/__tests__\/(product-upgrade-operations|tenant-setup-idempotency)\.integration\.test\.ts$/.test(file);
   // LEVERAGE: pattern lane-membership-twice — temporal-engine membership is also listed in ee/temporal-workflows/vitest.engine.config.ts; a new test must be added to both.
   if (lane === 'temporal-engine') {
     if (file === 'ee/temporal-workflows/src/__tests__/e2e/email-only.e2e.test.ts') return true;
@@ -77,6 +92,7 @@ export function isAdditionalWorkspaceTest(file, lane) {
     ].includes(file)) return true;
     if (file === 'ee/temporal-workflows/src/db/__tests__/product-upgrade-role-grants.contract.test.ts') return true;
     if (file === 'ee/temporal-workflows/src/__tests__/temporal-worker-shared-tenant-secrets.helm.test.ts') return true;
+    if (file === 'ee/temporal-workflows/src/__tests__/temporal-worker-direct-database.helm.test.ts') return true;
     if (file === 'ee/temporal-workflows/src/__tests__/worker-queue-ownership.test.ts') return true;
     if (file === 'ee/temporal-workflows/src/__tests__/worker-health.test.ts') return true;
     if (file === 'ee/temporal-workflows/src/__tests__/worker.capabilityBoot.test.ts') return true;
@@ -85,10 +101,11 @@ export function isAdditionalWorkspaceTest(file, lane) {
     if (file === 'ee/temporal-workflows/src/activities/__tests__/tenant-deletion-external-links.test.ts') return true;
     if (file === 'ee/temporal-workflows/src/activities/__tests__/tenant-deletion-answer-mappings.test.ts') return true;
     if (file === 'ee/temporal-workflows/src/activities/__tests__/tenant-deletion-prepaid-block-order.test.ts') return true;
-    if (/^ee\/temporal-workflows\/src\/activities\/__tests__\/(defaultTaxRate|workSchedule|teamsObservability|coManaged|servicePrincipals)TenantDeletionOrder\.test\.ts$/.test(file)) return true;
+    if (/^ee\/temporal-workflows\/src\/activities\/__tests__\/(algapayAdjustment|defaultTaxRate|workSchedule|teamsObservability|coManaged|servicePrincipals|stripeCustomer)TenantDeletionOrder\.test\.ts$/.test(file)) return true;
     if (file === 'ee/temporal-workflows/src/activities/__tests__/coManagedTenantDeletion.test.ts') return true;
     if (file === 'ee/temporal-workflows/src/activities/__tests__/email-activities.temporal.test.ts') return true;
     if (file === 'ee/temporal-workflows/src/activities/__tests__/quote-acceptance-finalization-forwarding.test.ts') return true;
+    if (file === 'ee/temporal-workflows/src/activities/__tests__/checkout-acceptance-receipt-forwarding.test.ts') return true;
     if (file === 'ee/temporal-workflows/src/activities/__tests__/maintenance-fanout-activities.test.ts') return true;
     if (file === 'ee/temporal-workflows/src/activities/__tests__/portal-domain-reconcile.integration.test.ts') return true;
     if (file === 'ee/temporal-workflows/src/scripts/__tests__/upgrade-tenant-product.test.ts') return true;
@@ -97,14 +114,14 @@ export function isAdditionalWorkspaceTest(file, lane) {
     return /^ee\/temporal-workflows\/src\/config\/__tests__\/.*\.test\.ts$/.test(file)
       || file === 'ee/temporal-workflows/src/workflows/__tests__/generic-job-workflow.temporal.test.ts'
       || /^ee\/temporal-workflows\/src\/workflows\/__tests__\/workflow-runtime-v2-(interpreter|run-workflow|simulator-contract)\.test\.ts$/.test(file)
-      || /^ee\/temporal-workflows\/src\/workflows\/__tests__\/(marketing-fanout-workflow|ninjaone-token-refresh-workflow)\.test\.ts$/.test(file)
+      || /^ee\/temporal-workflows\/src\/workflows\/__tests__\/(marketing-fanout-workflow|ninjaone-token-refresh-workflow|entra-directory-sync-workflows)\.test\.ts$/.test(file)
       || /^ee\/temporal-workflows\/src\/schedules\/__tests__\/.*\.test\.ts$/.test(file)
       || file === 'ee/temporal-workflows/src/db/__tests__/tenant-operations.email-settings.test.ts'
       || file === 'ee/temporal-workflows/src/db/__tests__/product-bootstrap-resolver.test.ts'
       || file === 'ee/temporal-workflows/src/db/__tests__/permission-catalog-packaging.test.ts'
       || file === 'ee/temporal-workflows/src/db/__tests__/tenantTableManifest.test.ts'
       || /^ee\/temporal-workflows\/src\/activities\/__tests__\/(portal-domain-activities(?:\.git)?|portal-domain-nextauth-url|portal-domain-redirect-uri-gate)\.test\.ts$/.test(file)
-      || /^ee\/temporal-workflows\/src\/activities\/__tests__\/(workflow-runtime-v2-activities|autopay-activities|appliance-check-in-activities|sla-activities|marketing-activities|tenant-suspension-activities|tenant-email-ingestion-activities|product-upgrade-activities|product-upgrade-co-managed-activity|appliance-console-stripe-seat-change|trial-payment-reminder-activities|trial-payment-reminder-email|comment-recovery-forwarding|migration-apply-forwarding|customer-tracking-activities|entra-sync-record-tenant-result|email-activities-portal-status|portal-user-operations|email-activities-simple|email-activities-standalone|gmail-adapter-secret-log-hygiene|microsoft-email-filesystem-secret-provider|appliance-license-cadence)\.test\.ts$/.test(file);
+      || /^ee\/temporal-workflows\/src\/activities\/__tests__\/(workflow-runtime-v2-activities|autopay-activities|appliance-check-in-activities|sla-activities|marketing-activities|tenant-suspension-activities|tenant-email-ingestion-activities|product-upgrade-activities|product-upgrade-co-managed-activity|appliance-console-stripe-seat-change|trial-payment-reminder-activities|trial-payment-reminder-email|comment-recovery-forwarding|migration-apply-forwarding|customer-tracking-activities|entra-sync-mapping-guard|entra-sync-record-tenant-result|email-activities-portal-status|portal-user-operations|email-activities-simple|email-activities-standalone|gmail-adapter-secret-log-hygiene|microsoft-email-filesystem-secret-provider|appliance-license-cadence|stripe-customer-stamp)\.test\.ts$/.test(file);
   }
   if (lane === 'api-e2e') {
     return (/^server\/src\/test\/e2e\/api\//.test(file)

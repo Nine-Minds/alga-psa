@@ -1,4 +1,3 @@
-import { Text } from '@radix-ui/themes';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import CurrencyPicker from '@alga-psa/ui/components/CurrencyPicker';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -7,7 +6,7 @@ import { IInvoiceTemplate } from '@alga-psa/types';
 import { IContact } from '@alga-psa/types';
 import { ITaxRegion } from '@alga-psa/types'; // Added
 import { FileText, Settings } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import QuickAddContact from '../contacts/QuickAddContact';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -16,8 +15,9 @@ import {
     paymentTermsOptions,
     tenantDefaultPaymentTermsLabel,
 } from '@alga-psa/shared/billingClients/paymentPreferenceOptions';
-import { DEFAULT_PAYMENT_TERMS, type PaymentTerms } from '@alga-psa/shared/billingClients/paymentPreferences';
-import { getTenantDefaultPaymentTerms } from '../../actions/clientBillingProfileActions';
+import { DEFAULT_PAYMENT_TERMS } from '@alga-psa/shared/billingClients/paymentPreferences';
+import { builtInTerms } from '@alga-psa/shared/billingClients/paymentTermRules';
+import { getClientPaymentTerms, getTenantDefaultPaymentTerms } from '../../actions/clientBillingProfileActions';
 
 interface BillingConfigFormProps {
     billingConfig: {
@@ -33,25 +33,40 @@ interface BillingConfigFormProps {
     handleSelectChange: (name: string) => (value: string) => void;
     clientId: string;
     contacts: IContact[];
+    /** Preloaded by the billing-setup bundle; each absent slice is fetched here. */
+    initialTenantDefaultTerms?: string;
+    initialTemplates?: IInvoiceTemplate[];
+    initialDefaultTemplate?: IInvoiceTemplate | null;
+    initialTaxRegions?: Pick<ITaxRegion, 'region_code' | 'region_name'>[];
 }
 
 const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
     billingConfig,
     handleSelectChange,
     clientId,
-    contacts
+    contacts,
+    initialTenantDefaultTerms,
+    initialTemplates,
+    initialDefaultTemplate,
+    initialTaxRegions,
 }) => {
     const { t } = useTranslation('msp/clients');
     // Option labels live in `features/billing`, shared with tenant billing settings.
     const { t: tBilling } = useTranslation('features/billing');
-    const [tenantDefaultTerms, setTenantDefaultTerms] = useState<PaymentTerms>(DEFAULT_PAYMENT_TERMS);
-    const [templates, setTemplates] = useState<IInvoiceTemplate[]>([]);
-    const [defaultTemplate, setDefaultTemplate] = useState<IInvoiceTemplate | null>(null);
+    const [tenantDefaultTerms, setTenantDefaultTerms] = useState<string>(initialTenantDefaultTerms ?? DEFAULT_PAYMENT_TERMS);
+    const [catalog, setCatalog] = useState(builtInTerms);
+    const [templates, setTemplates] = useState<IInvoiceTemplate[]>(initialTemplates ?? []);
+    const [defaultTemplate, setDefaultTemplate] = useState<IInvoiceTemplate | null>(initialDefaultTemplate ?? null);
     const [contactFilterState, setContactFilterState] = useState<'all' | 'active' | 'inactive'>('active');
-    const [isLoadingTemplates, setIsLoadingTemplates] = useState(true); // Renamed
-    const [taxRegions, setTaxRegions] = useState<Pick<ITaxRegion, 'region_code' | 'region_name'>[]>([]); // Added
-    const [isLoadingTaxRegions, setIsLoadingTaxRegions] = useState(true); // Added
+    const [isLoadingTemplates, setIsLoadingTemplates] = useState(!(initialTemplates && initialDefaultTemplate !== undefined)); // Renamed
+    const [taxRegions, setTaxRegions] = useState<Pick<ITaxRegion, 'region_code' | 'region_name'>[]>(initialTaxRegions ?? []); // Added
+    const [isLoadingTaxRegions, setIsLoadingTaxRegions] = useState(!initialTaxRegions); // Added
     const [errorTaxRegions, setErrorTaxRegions] = useState<string | null>(null); // Added
+    const preloadedRef = useRef({
+        terms: initialTenantDefaultTerms !== undefined,
+        templates: !!initialTemplates && initialDefaultTemplate !== undefined,
+        regions: !!initialTaxRegions,
+    });
     const [isQuickAddContactOpen, setIsQuickAddContactOpen] = useState(false);
     const [billingContacts, setBillingContacts] = useState<IContact[]>(contacts);
 
@@ -93,7 +108,8 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
 
         const loadTenantDefaultTerms = async () => {
             try {
-                const terms = await getTenantDefaultPaymentTerms();
+                const [terms, options] = await Promise.all([getTenantDefaultPaymentTerms(), getClientPaymentTerms()]);
+                setCatalog(options);
                 // On an action error keep the Net 30 system fallback for the label.
                 if (typeof terms === 'string') setTenantDefaultTerms(terms);
             } catch (error) {
@@ -101,9 +117,12 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
             }
         };
 
-        loadTenantDefaultTerms();
-        loadTemplateData(); // Call renamed function
-        loadTaxRegions(); // Call new function
+        // Slices preloaded by the billing-setup bundle skip their own (first) fetch.
+        const preloaded = preloadedRef.current;
+        preloadedRef.current = { terms: false, templates: false, regions: false };
+        if (!preloaded.terms) loadTenantDefaultTerms();
+        if (!preloaded.templates) loadTemplateData();
+        if (!preloaded.regions) loadTaxRegions();
     }, [t]);
 
     const templateOptions = templates.map(template => ({
@@ -114,7 +133,7 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
                     <div className="flex items-center gap-1">
                         <FileText className="w-4 h-4" /> 
                         {template.name} 
-                        <span className="text-gray-500">{t('billingConfigForm.standardTemplateLabel', { defaultValue: '(Standard)' })}</span>
+                        <span className="text-[rgb(var(--color-text-500))]">{t('billingConfigForm.standardTemplateLabel', { defaultValue: '(Standard)' })}</span>
                         {template.isTenantDefault && <span className="text-blue-500">{t('billingConfigForm.defaultTemplateLabel', { defaultValue: '(Default)' })}</span>}
                     </div>
                 ) : (
@@ -132,8 +151,8 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
     // so the client keeps following the tenant default. A resolved term is never
     // saved on the client's behalf.
     const termsOptions = [
-        { value: '', label: tenantDefaultPaymentTermsLabel(tBilling, tenantDefaultTerms) },
-        ...paymentTermsOptions(tBilling),
+        { value: '', label: tenantDefaultPaymentTermsLabel(tBilling, tenantDefaultTerms, catalog) },
+        ...paymentTermsOptions(tBilling, catalog, billingConfig.payment_terms),
     ];
     const methodOptions = paymentMethodOptions(tBilling);
 
@@ -151,12 +170,12 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
     return (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="col-span-2">
-                <Text as="div" size="3" mb="4" weight="medium" className="text-gray-900">
+                <div className="text-base mb-4 font-medium text-[rgb(var(--color-text-900))]">
                     {t('billingConfigForm.billingContactInformation', { defaultValue: 'Billing Contact Information' })}
-                </Text>
+                </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-2">
-                        <label className="block text-sm font-medium mb-1 text-gray-700">
+                        <label className="block text-sm font-medium mb-1 text-[rgb(var(--color-text-700))]">
                             {t('billingConfigForm.billingContact', { defaultValue: 'Billing contact' })}
                         </label>
                         <ContactPicker

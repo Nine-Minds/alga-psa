@@ -6,6 +6,7 @@ import { IStatus } from '@alga-psa/types';
 import { IUser } from '@shared/interfaces/user.interfaces';
 import { ITag } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -565,7 +566,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
           <Dialog
             isOpen={showSaveConfirm}
             onClose={() => setShowSaveConfirm(false)}
-            title={t('projectEdit.saveTitle', 'Save Changes')}
+            title={t('common:actions.saveChanges')}
             id="save-confirm-dialog"
             className="max-w-md"
             draggable={false}
@@ -595,32 +596,21 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
             <p className="mb-4">{t('projectEdit.saveMessage', 'Are you sure you want to save your changes and close the drawer?')}</p>
           </Dialog>
 
-          <Button
-            id='cancel-button'
-            type="button"
-            variant="outline"
-            onClick={() => {
+          <FormActions
+            id="project-edit"
+            cancelId="cancel-button"
+            saveId="save-button"
+            mode="edit"
+            isSaving={isSubmitting}
+            onCancel={() => {
               if (hasChanges) {
                 setShowCancelConfirm(true);
               } else {
                 onCancel();
               }
             }}
-            disabled={isSubmitting}
-          >
-            {t('common:actions.cancel', 'Cancel')}
-          </Button>
-          <Button
-            id='save-button'
-            type="button"
-            onClick={() => setShowSaveConfirm(true)}
-            disabled={isSubmitting}
-            className={nameRequired || statusRequired || clientRequired ? 'opacity-50' : ''}
-          >
-            {isSubmitting
-              ? t('projectEdit.saving', 'Saving...')
-              : t('projectEdit.saveTitle', 'Save Changes')}
-          </Button>
+            onSave={() => setShowSaveConfirm(true)}
+          />
         </DrawerFooter>
       </form>
     </div>

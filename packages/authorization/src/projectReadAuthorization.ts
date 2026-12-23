@@ -95,7 +95,7 @@ export async function createProjectActionDecider(
 
     return {
       allowed: decision.allowed,
-      redactedFields: [...((('redactedFields' in decision ? decision.redactedFields : undefined) as string[] | undefined) ?? [])],
+      redactedFields: [...(decision.redactedFields ?? [])],
       governed: resolveAppliedBuiltinResolvers(evaluation).length > 0,
     };
   };

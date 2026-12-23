@@ -9,6 +9,7 @@ import {
   CO_MANAGED_PHASE_FIELD_SOURCE,
   CO_MANAGED_PROJECT_FIELD_SOURCE,
   CO_MANAGED_TASK_FIELD_SOURCE,
+  coManagedTaskFieldAliases,
   isCoManagedResourceHidden,
 } from './sharedWorkProjection';
 
@@ -46,7 +47,12 @@ export function coManagedProjectFamilyMask(redactedFields: readonly string[], ki
       || isCoManagedResourceHidden(redactedFields, fields.resource)
       || hidden(indexPlumbing ? [...fields.identifier, ...indexPlumbing, `${source}.updated_at`, `${source}.created_at`] : fields.identifier),
     title: hidden(['title', ...(kind === 'project' ? projectTitleAliases : fields.title)]),
-    subtitle: kind === 'project' || hidden(['subtitle', ...projectTitleAliases]),
+    // A project row's second line is its own number — what the project indexer writes as the subtitle and
+    // as the searchable identifier — so the project-number redaction decides it, by the same rule the
+    // project list hides that column under. A phase or task row shows its project's name instead.
+    subtitle: kind === 'project'
+      ? hidden(['subtitle']) || coManagedColumnHidden(redactedFields, 'projects', 'project_number', CO_MANAGED_PROJECT_COLUMNS.project_number)
+      : hidden(['subtitle', ...projectTitleAliases]),
     body: hidden(['body', ...fields.description]),
   };
 }
@@ -100,6 +106,7 @@ export const CO_MANAGED_PROJECT_COLUMNS: CoManagedColumnSpec = {
   project_number: [], wbs_code: [], is_inactive: [], start_date: [], end_date: [], created_at: [], updated_at: [],
   budgeted_hours: [], client_portal_config: [], service_id: [], billing_profile_id: [],
   status: [],
+  completion_timestamps: ['status'],
   status_name: recordReadFieldAliases('project', 'status_name'),
   is_closed: recordReadFieldAliases('project', 'is_closed'),
   client_id: [],
@@ -130,7 +137,7 @@ const taskStatusAliases = [
 
 /** The non-text `project_tasks` columns (and their joined display values) a candidate carries. */
 export const CO_MANAGED_TASK_COLUMNS: CoManagedColumnSpec = {
-  due_date: [], updated_at: [], wbs_code: ['wbsCode'],
+  due_date: [], updated_at: [], wbs_code: ['wbsCode', 'project_task.wbs_code', ...coManagedTaskFieldAliases('wbs_code')],
   project_status_mapping_id: taskStatusAliases,
   priority_id: ['priority', 'priorities', 'priority_name', 'priority_color', 'priorityColor', 'priorityId'],
   assigned_to: ['assignee', 'assignee_name', 'assigned_to_name', 'users', 'teams'],

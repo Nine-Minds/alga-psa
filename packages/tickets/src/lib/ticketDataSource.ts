@@ -26,6 +26,7 @@
  */
 import type React from 'react';
 import type { CommentAudience, ITicket, TicketTimeEntriesSummary, WorkItemType } from '@alga-psa/types';
+import type { BackToKey } from '@alga-psa/ui/components/BackNav';
 
 // Types only: `typeof` on a type-only import erases at runtime, so this
 // module never loads an action. The native implementation owns the runtime
@@ -243,6 +244,12 @@ export interface TicketCapabilities {
    * intent the submit cannot keep.
    */
   commentStatusChange: boolean;
+  /**
+   * The composer's "log time": a time entry written with the comment in one submit. Off for the same
+   * sources as `commentStatusChange`, and for a seat technician, whose operational time has no service
+   * or billing choice to make here.
+   */
+  commentTimeEntry: boolean;
   /** Adding or removing a reaction. Existing reactions stay under `reactions`. */
   reactionToggle: boolean;
   /** The Calls and emails tile (the client's logged interactions) and logging a call or email from it. */
@@ -288,6 +295,7 @@ export const NATIVE_TICKET_CAPABILITIES: Readonly<TicketCapabilities> = Object.f
   assetAdd: true,
   commentOwnEdit: true,
   commentStatusChange: true,
+  commentTimeEntry: true,
   reactionToggle: true,
   interactions: true,
   watchListAllContacts: true,
@@ -301,7 +309,7 @@ export const NATIVE_TICKET_CAPABILITIES: Readonly<TicketCapabilities> = Object.f
  */
 export const TICKET_WRITE_ACTION_CAPABILITIES: readonly TicketCapabilityKey[] = Object.freeze([
   'delete', 'duplicate', 'createTemplate', 'createWorkflow', 'createProjectTask', 'quickInvoice', 'categoryCreate',
-  'timerStart', 'timeEntryCreate', 'locationEdit', 'assetAdd', 'commentOwnEdit', 'reactionToggle',
+  'timerStart', 'timeEntryCreate', 'locationEdit', 'assetAdd', 'commentOwnEdit', 'reactionToggle', 'commentTimeEntry',
 ] as TicketCapabilityKey[]);
 
 /**
@@ -330,6 +338,7 @@ export const SEAT_TECHNICIAN_TICKET_CAPABILITIES: Readonly<TicketCapabilities> =
   createProjectTask: false,
   interactions: false,
   watchListAllContacts: false,
+  commentTimeEntry: false,
 });
 
 /** Every capability off: a convenient starting point for a reduced data source. */
@@ -357,8 +366,10 @@ export interface TicketScreenBehavior {
    * `window.location.reload()` for `reload`.
    */
   refresh?: (mode: TicketRefreshMode) => void | Promise<void>;
-  /** Where the header "Back to Tickets" control goes. Native: `/msp/tickets`. */
+  /** Where the header back control goes. Native: `/msp/tickets`. Set `backTo` with it so the label names that page. */
   backHref?: string;
+  /** The page the header back control names. Native: `tickets`. */
+  backTo?: BackToKey;
   /**
    * Lets an app layer tell the screen "the comment list changed outside the composer" (for example a
    * message published from a panel beside the screen). The screen subscribes once and, on each signal,

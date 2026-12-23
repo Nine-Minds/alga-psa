@@ -44,6 +44,7 @@ import { getAdminConnection } from '@alga-psa/db/admin';
 import Team from '@alga-psa/teams/models/team';
 import UserPreferences from '@alga-psa/db/models/userPreferences';
 import { logger } from '@alga-psa/core';
+import { isActiveInAnotherTenant } from '../lib/activeInAnotherTenant';
 import { admitInternalUserSeat, assertInternalUserSeatsWithinLimit, isInternalUserLicenseLimitRejected, lockTenantSeatState } from '../lib/internalUserLicenseGuard';
 import { assertCoManagedSeatCapacity } from '@alga-psa/licensing';
 import type { InternalUserLicenseLimitResult } from '../lib/internalUserLicenseGuard';
@@ -583,6 +584,9 @@ export class UserService extends BaseService<IUser> {
       }
       let licenseCheck: InternalUserLicenseLimitResult | null = null;
       if (takesNewSeat) {
+        if (await isActiveInAnotherTenant(context.tenant, data.email ?? existingUser.email)) {
+          throw new ConflictError('A user with this email address already exists');
+        }
         licenseCheck = await admitInternalUserSeat(trx, context.tenant, { email: existingUser.email, kind: 'user', existingUserId: id });
         if (isInternalUserLicenseLimitRejected(licenseCheck)) {
           throw new LicenseLimitError(licenseCheck.error, licenseCheck.code);
@@ -1375,8 +1379,11 @@ export class UserService extends BaseService<IUser> {
         const candidates = await this.restrictToInteractiveUsers(this.buildTenantScopedQuery(trx, context), false)
           .whereIn('user_id', userIds)
           .where({ user_type: 'internal', is_inactive: true })
-          .select('user_id');
+          .select('user_id', 'email');
         for (const candidate of candidates) {
+          if (await isActiveInAnotherTenant(context.tenant, candidate.email)) {
+            throw new ConflictError('A user with this email address already exists');
+          }
           const licenseCheck = await admitInternalUserSeat(trx, context.tenant, { kind: 'user', existingUserId: candidate.user_id });
           if (isInternalUserLicenseLimitRejected(licenseCheck)) {
             throw new LicenseLimitError(licenseCheck.error, licenseCheck.code);

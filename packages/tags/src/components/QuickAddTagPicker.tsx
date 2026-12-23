@@ -20,6 +20,10 @@ interface QuickAddTagPickerProps {
   className?: string;
   disabled?: boolean;
   label?: string;
+  /** Server/bootstrap-loaded tags; skips mount-time getAllTags() when provided. */
+  initialTags?: ITag[];
+  /** Defers auto-loading while a parent bootstrap request is still in-flight. */
+  skipAutoLoad?: boolean;
 }
 
 /**
@@ -36,7 +40,9 @@ export const QuickAddTagPicker: React.FC<QuickAddTagPickerProps> = ({
   placeholder,
   className = '',
   disabled = false,
-  label: labelProp
+  label: labelProp,
+  initialTags,
+  skipAutoLoad = false,
 }) => {
   const { t } = useTranslation('common');
   const label = labelProp === undefined ? t('tags.fields.tags.label') : labelProp;
@@ -45,15 +51,15 @@ export const QuickAddTagPicker: React.FC<QuickAddTagPickerProps> = ({
   const [isLoadingTags, setIsLoadingTags] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // Use context if available, otherwise fetch locally
-  const tagContext = useTags();
+  // Use context if available, otherwise fetch locally (unless seeded or deferred).
+  const tagContext = useTags(!skipAutoLoad && availableTags === undefined && initialTags === undefined);
   const [localTags, setLocalTags] = useState<ITag[]>([]);
-  const existingTags = availableTags ?? tagContext?.tags ?? localTags;
+  const existingTags = availableTags ?? initialTags ?? (tagContext?.tagsLoaded ? tagContext.tags : localTags);
 
   // Fetch existing tags for this entity type when component mounts
   useEffect(() => {
-    // If context provides tags, don't fetch locally
-    if (availableTags || tagContext?.tags) return;
+    // Skip local fetch while parent bootstrap is loading, when seeded, or when TagContext manages tags.
+    if (availableTags !== undefined || skipAutoLoad || initialTags !== undefined || tagContext) return;
 
     const fetchTags = async () => {
       if (isLoadingTags) return;
@@ -72,7 +78,7 @@ export const QuickAddTagPicker: React.FC<QuickAddTagPickerProps> = ({
       }
     };
     fetchTags();
-  }, [availableTags, entityType, tagContext?.tags]);
+  }, [availableTags, entityType, skipAutoLoad, initialTags, tagContext]);
 
   useEffect(() => {
     if (isEditing && inputRef.current) {

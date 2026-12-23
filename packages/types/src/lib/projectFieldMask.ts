@@ -50,7 +50,7 @@ export function coManagedProjectTagsHidden(redactedFields: readonly string[]): b
 /** Source and response spellings of a project task's effective status. */
 export const PROJECT_TASK_STATUS_ALIASES = [
   'status', 'selectedStatus', 'status_id', 'status_name', 'statusName', 'custom_name', 'customName',
-  'standard_status_id', 'project_status_mappings', 'statuses', 'standard_statuses',
+  'standard_status_id', 'project_status_mappings', 'statuses', 'standard_statuses', 'standard_status',
   'project_status_mapping_id', 'project_tasks.project_status_mapping_id', 'tasks.project_status_mapping_id',
   'mapping_id', 'statusMappingId', 'status_color', 'statusColor', 'is_closed', 'isClosed', 'closed',
   'project_tasks.status_name', 'project_tasks.status_color', 'project_tasks.is_closed',

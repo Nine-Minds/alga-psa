@@ -16,6 +16,7 @@ import { Badge } from '@alga-psa/ui/components/Badge';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import { SearchableSelect } from '@alga-psa/ui/components/SearchableSelect';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { usePageCreateShortcut, useDialogSubmitShortcut } from '@alga-psa/ui/keyboard-shortcuts';
 import {
@@ -25,7 +26,7 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { toast } from 'react-hot-toast';
 import { toMinorUnits } from '@alga-psa/core';
-import type { ColumnDefinition, IProductInventorySettings, IStockLocation } from '@alga-psa/types';
+import type { ColumnDefinition, IProductInventorySettings, IStockLocation, ProductAssetRole } from '@alga-psa/types';
 import {
   listInventoryProducts,
   listStockLocations,
@@ -102,6 +103,19 @@ export function StockOverview({
 
   const productLabel = (p: { service_name: string | null; sku: string | null }): string =>
     `${p.service_name || t('stock.unnamedProduct', 'Unnamed product')}${p.sku ? ` — ${p.sku}` : ''}`;
+
+  const assetRoleLabel = (role: ProductAssetRole | undefined): string | null => {
+    switch (role) {
+      case 'accessory':
+        return t('stock.badge.accessory', 'Accessory');
+      case 'consumable':
+        return t('stock.badge.consumable', 'Consumable');
+      case 'component':
+        return t('stock.badge.component', 'Component');
+      default:
+        return null;
+    }
+  };
 
   const [products, setProducts] = useState<InventoryProduct[]>(initialProducts || []);
   const [locations, setLocations] = useState<IStockLocation[]>([]);
@@ -418,16 +432,24 @@ export function StockOverview({
       // Product is the wide identifier column; pin it so the responsive table spends
       // slack here (name + Serial badge) rather than hiding a column.
       width: '240px',
-      render: (v: any, rec: InventoryProduct) => (
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="truncate">{v || t('stock.unnamedProduct', 'Unnamed product')}</span>
-          {rec.is_serialized && (
-            <Badge variant="secondary" size="sm" className="shrink-0">
-              {t('stock.badge.serial', 'Serial')}
-            </Badge>
-          )}
-        </div>
-      ),
+      render: (v: any, rec: InventoryProduct) => {
+        const roleLabel = assetRoleLabel(rec.asset_role);
+        return (
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="truncate">{v || t('stock.unnamedProduct', 'Unnamed product')}</span>
+            {roleLabel && (
+              <Badge variant="outline" size="sm" className="shrink-0">
+                {roleLabel}
+              </Badge>
+            )}
+            {rec.is_serialized && (
+              <Badge variant="secondary" size="sm" className="shrink-0">
+                {t('stock.badge.serial', 'Serial')}
+              </Badge>
+            )}
+          </div>
+        );
+      },
     },
     { title: t('stock.columns.sku', 'SKU'), dataIndex: 'sku', render: (v: any) => v || t('common.emptyValue', '—') },
     {
@@ -505,35 +527,37 @@ export function StockOverview({
 
   return (
     <div className="p-6 space-y-4" id="stock-overview-page">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold">{t('stock.title', 'Stock')}</h1>
-          <p className="text-sm text-gray-500 mt-0.5">
+      <PageHeader
+        title={t('stock.title', 'Stock')}
+        subtitle={
+          <>
             {products.length === 1
               ? t('stock.summary.productOne', '{{n}} product', { n: products.length })
               : t('stock.summary.productMany', '{{n}} products', { n: products.length })}
             {outCount > 0 && <span className="text-red-600 font-medium">{t('stock.summary.outSuffix', ' · {{n}} out', { n: outCount })}</span>}
             {lowCount > 0 && <span className="text-amber-600 font-medium">{t('stock.summary.lowSuffix', ' · {{n}} low', { n: lowCount })}</span>}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          {/* Day-one migration path (Sam review P1): opening balances from CSV as real receipts. */}
-          <ImportOpeningBalances onApplied={reload} defaultCurrencyCode={defaultCurrencyCode} />
-          {/* Repair path for cache drift (F028): recompute on-hand + reserved/held from
-              the ledger, unit statuses, and open SO reservations. */}
-          <Button
-            id="stock-overview-rebuild-button"
-            variant="outline"
-            disabled={rebuilding}
-            onClick={rebuildCaches}
-          >
-            {rebuilding ? t('stock.rebuild.inProgress', 'Rebuilding…') : t('stock.rebuild.button', 'Rebuild stock caches')}
-          </Button>
-          <Button id="stock-overview-add-button" onClick={() => openReceive()}>
-            {t('stock.receiveStock', 'Receive stock')}
-          </Button>
-        </div>
-      </div>
+          </>
+        }
+        actions={
+          <>
+            {/* Day-one migration path (Sam review P1): opening balances from CSV as real receipts. */}
+            <ImportOpeningBalances onApplied={reload} defaultCurrencyCode={defaultCurrencyCode} />
+            {/* Repair path for cache drift (F028): recompute on-hand + reserved/held from
+                the ledger, unit statuses, and open SO reservations. */}
+            <Button
+              id="stock-overview-rebuild-button"
+              variant="outline"
+              disabled={rebuilding}
+              onClick={rebuildCaches}
+            >
+              {rebuilding ? t('stock.rebuild.inProgress', 'Rebuilding…') : t('stock.rebuild.button', 'Rebuild stock caches')}
+            </Button>
+            <Button id="stock-overview-add-button" onClick={() => openReceive()}>
+              {t('stock.receiveStock', 'Receive stock')}
+            </Button>
+          </>
+        }
+      />
 
       {products.length > 0 && (
         <div className="flex items-center gap-3">

@@ -1,3 +1,4 @@
+import { extractTaskDescriptionText } from '@alga-psa/projects/lib/taskRichText';
 import { ticketOriginSearch } from '@alga-psa/shared/lib/tickets/originSearch';
 import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
 import type { SubjectUserInput } from '@alga-psa/authorization/subject';
@@ -722,7 +723,7 @@ export async function fetchProjectActivities(
       return {
         id: task.task_id,
         title: task.task_name,
-        description: task.description || undefined,
+        description: extractTaskDescriptionText(task.description_rich_text ?? task.description) || undefined,
         type: ActivityType.PROJECT_TASK,
         status: statusHidden
           ? HIDDEN_PROJECT_TASK_STATUS

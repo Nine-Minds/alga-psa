@@ -234,6 +234,13 @@ export interface IBillingCharge extends TenantEntity {
   tax_rate: number;
   tax_region?: string;
   is_taxable?: boolean;
+  /**
+   * True when the engine deliberately treats this charge as non-taxable by
+   * configuration (e.g. a project milestone marked non-taxable), as opposed to
+   * a service that merely has no internal tax rate. Delegated-tax invoices keep
+   * such lines non-taxable.
+   */
+  non_taxable_explicit?: boolean;
   client_contract_id?: string; // Reference to the client contract assignment
   contract_name?: string; // Contract name
   location_id?: string | null;
@@ -455,6 +462,47 @@ export interface IBillingResult extends TenantEntity {
    * listed.
    */
   fixedLineBlockers?: IFixedLineBlocker[];
+  /**
+   * Dependent-only marketplace billing holds (EE) for explicitly bound contract
+   * items whose required quantity or derived-price evidence was unavailable,
+   * stale, overlapping, or had conflicting identity claims. Absent when no
+   * active derived holds exist (and always absent in CE).
+   */
+  marketplaceBillingHolds?: IMarketplaceBillingHold[];
+}
+
+export interface IMarketplaceBillingHoldReason {
+  readonly code: string;
+  readonly message: string;
+  readonly affectsQuantityMutation: boolean;
+  readonly affectsDerivedCharge: boolean;
+  readonly evidenceRefs: readonly string[];
+  readonly conflictingSubjectKeys?: readonly string[];
+  readonly candidateClientIds?: readonly string[];
+  readonly overlappingBindingIds?: readonly string[];
+}
+
+export interface IMarketplaceBillingHold {
+  readonly bindingId: string;
+  readonly clientId: string;
+  readonly clientContractId: string;
+  readonly contractLineId: string;
+  readonly serviceId: string;
+  readonly configId: string | null;
+  readonly quantityAuthority: 'cost_only' | 'contracted' | 'procured' | 'assigned';
+  readonly measure: string;
+  readonly unitOfMeasure: string;
+  readonly periodStart: string;
+  readonly periodEnd: string;
+  readonly isHeld: boolean;
+  readonly quantityMutationHeld: boolean;
+  readonly derivedChargeHeld: boolean;
+  readonly eligibleForBilling: boolean;
+  readonly holdReasons: readonly IMarketplaceBillingHoldReason[];
+  readonly lastGoodEvidence: {
+    readonly quantity: Record<string, unknown> | null;
+    readonly price: Record<string, unknown> | null;
+  };
 }
 
 export type FixedLineBlockerCode =
@@ -632,6 +680,12 @@ export interface IServicePrice extends TenantEntity {
   effective_date?: string | null;
   /** Explicit primary order within the price's window; 0 is the primary price. */
   display_order?: number;
+  /** The price book this row belongs to; null for a one-off catalog price change. */
+  price_book_id?: string | null;
+  /** A dated stop marker; prior effective prices remain available to started periods. */
+  is_retired?: boolean;
+  /** The user who wrote the row, when known. */
+  created_by?: string | null;
   created_at?: ISO8601String;
   updated_at?: ISO8601String;
 }
@@ -641,7 +695,7 @@ export interface IService extends TenantEntity {
   service_name: string;
   custom_service_type_id: string;   // FK to service_types (now required)
   billing_method: 'fixed' | 'hourly' | 'usage'; // Billing method specific to this service instance (Now required)
-  default_rate: number; // Convenience field: primary rate (typically first/USD price)
+  default_rate: number | null; // Convenience field: primary rate (typically first/USD price). Null: the item has no catalog price yet.
   category_id: string | null;
   unit_of_measure: string;
   unit_code?: string | null;

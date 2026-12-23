@@ -120,6 +120,9 @@
         }
       }
     },
+    "checkouts": {
+      "title": "Checkouts"
+    },
     "clientSettings": {
       "description": "Manage your company settings and configurations",
       "title": "Company Settings"
@@ -129,6 +132,9 @@
     },
     "devices": {
       "title": "My devices"
+    },
+    "equipment": {
+      "title": "My equipment"
     },
     "documents": {
       "title": "Documents"
@@ -181,6 +187,20 @@
     "layout": {
       "titleTemplate": "%s | Client Portal",
       "defaultTitle": "Dashboard | Client Portal"
+    },
+    "reports": {
+      "title": "Reports",
+      "description": "Reports your provider has made available to you",
+      "warranty": {
+        "title": "Warranty expiry"
+      },
+      "audits": {
+        "title": "Site audits",
+        "detailTitle": "Site audit"
+      },
+      "serviceSummary": {
+        "title": "Service summary"
+      }
     }
   },
   "msp": {
@@ -224,6 +244,13 @@
       "audits": {
         "title": "Site audits",
         "detailTitle": "Site audit"
+      },
+      "licenses": {
+        "title": "Licenses",
+        "detailTitle": "License"
+      },
+      "checkouts": {
+        "title": "Checkouts"
       }
     },
     "billing": {
@@ -348,6 +375,9 @@
       },
       "writeOffs": {
         "title": "Write-offs"
+      },
+      "value": {
+        "title": "Inventory Value"
       }
     },
     "invoices": {
@@ -513,7 +543,10 @@
       "settings": {
         "title": "Survey Settings"
       },
-      "title": "Surveys"
+      "title": "Surveys",
+      "formBuilder": {
+        "title": "Survey response form"
+      }
     },
     "technicianDispatch": {
       "title": "Technician Dispatch"

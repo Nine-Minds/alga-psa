@@ -156,6 +156,8 @@ export interface QuoteDocumentViewProps {
   /** Items as they should be displayed (optional-item preview already applied). */
   items: QuoteDocumentItem[];
   locations: QuoteDocumentLocation[];
+  /** Line pictures as embedded data, by `quote_item_id` or `publicRef`. Lines without one are absent. */
+  images?: Record<string, string>;
   /** Totals to display, in minor units of `quote.currency_code`. */
   totals: QuoteDocumentTotals;
   /** Live optional-item preview, when the caller computed one. */
@@ -170,6 +172,10 @@ export interface QuoteDocumentViewProps {
     previewUnavailable?: boolean;
     onToggle?: (quoteItemRef: string, checked: boolean) => void;
   };
+  /** The back control of the page, first in the title row. */
+  back?: React.ReactNode;
+  /** Page actions, in the title row before the status. */
+  actions?: React.ReactNode;
   /** Same-origin href of the quote PDF; renders a download link in the header. */
   pdfHref?: string;
   /** Rendered at the top of the card body (e.g. an error banner). */
@@ -185,9 +191,12 @@ export const QuoteDocumentView: React.FC<QuoteDocumentViewProps> = ({
   quote,
   items,
   locations,
+  images = {},
   totals,
   preview = null,
   selection,
+  back,
+  actions,
   pdfHref,
   topSlot,
   footerSlot,
@@ -256,11 +265,23 @@ export const QuoteDocumentView: React.FC<QuoteDocumentViewProps> = ({
         <tbody className="divide-y">
           {rowItems.map((item) => {
             const isIncluded = isQuoteItemIncluded(item);
+            const image = images[item.publicRef ?? item.quote_item_id ?? ''];
             return (
               <tr key={item.publicRef ?? item.quote_item_id} className={!isIncluded ? 'opacity-60' : undefined}>
                 <td className="px-3 py-2">
                   <div className="flex flex-col gap-1">
-                    <span>{item.description}</span>
+                    {image ? (
+                      <div className="flex items-center gap-3">
+                        <img
+                          src={image}
+                          alt={item.description}
+                          className="h-16 w-16 shrink-0 rounded border bg-white object-contain"
+                        />
+                        <span>{item.description}</span>
+                      </div>
+                    ) : (
+                      <span>{item.description}</span>
+                    )}
                     {item.is_optional && (
                       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                         <Badge variant="outline" className="text-[10px]">{t('quotes.detail.optional', { defaultValue: 'Optional' })}</Badge>
@@ -366,16 +387,20 @@ export const QuoteDocumentView: React.FC<QuoteDocumentViewProps> = ({
     <Card className="overflow-hidden">
       <div className="border-b px-6 py-4">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="text-xl font-semibold">
-              {quote.quote_number ||
-                (quote.quote_id
-                  ? t('quotes.detail.fallbackTitle', { defaultValue: 'Quote {{id}}', id: quote.quote_id.slice(0, 8) })
-                  : t('quotes.detail.unnumberedTitle', { defaultValue: 'Quote' }))}
-            </h1>
-            <p className="text-sm text-muted-foreground">{quote.title}</p>
+          <div className="flex min-w-0 items-start gap-3">
+            {back}
+            <div className="min-w-0">
+              <h1 className="text-xl font-semibold">
+                {quote.quote_number ||
+                  (quote.quote_id
+                    ? t('quotes.detail.fallbackTitle', { defaultValue: 'Quote {{id}}', id: quote.quote_id.slice(0, 8) })
+                    : t('quotes.detail.unnumberedTitle', { defaultValue: 'Quote' }))}
+              </h1>
+              <p className="text-sm text-muted-foreground">{quote.title}</p>
+            </div>
           </div>
           <div className="flex items-center gap-3">
+            {actions}
             {pdfHref && (
               <a
                 id="quote-document-download-pdf"

@@ -3,9 +3,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { Button } from '@alga-psa/ui/components/Button';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Card, CardContent } from '@alga-psa/ui/components/Card';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { cn } from '@alga-psa/ui/lib/utils';
@@ -33,6 +33,9 @@ const PROVIDER_ICON_STYLES: Record<RmmProviderMetadata['icon'], { className: str
   // badge visually in line with its fixed-hue siblings without growing the raw
   // Tailwind palette-class count tracked by themeContract.test.ts.
   xcitium: { className: 'bg-[#164e63] text-base font-bold text-white', label: 'X' },
+  // Arbitrary-value brand fill, like Xcitium's above: a new palette utility
+  // would grow the raw-class count themeContract.test.ts holds this file to.
+  action1: { className: 'bg-[#f0541e] text-[9px] font-bold tracking-wider text-white', label: 'A1' },
   tacticalrmm: { className: 'bg-amber-500 text-[9px] font-bold tracking-wider text-white', label: 'TRMM' },
   datto: { className: 'bg-sky-600 text-[9px] font-bold tracking-wider text-white', label: 'DRMM' },
   ninjaone: { className: 'bg-slate-900 text-base font-bold text-white', label: 'N' },
@@ -121,6 +124,11 @@ const XcitiumIntegrationSettings = dynamic(
   { loading: () => <ProviderLoading title="Xcitium" />, ssr: false }
 );
 
+const Action1IntegrationSettings = dynamic(
+  () => import('@enterprise/components/settings/integrations/Action1IntegrationSettings'),
+  { loading: () => <ProviderLoading title="Action1" />, ssr: false }
+);
+
 const NinjaOneIntegrationSettings = dynamic(
   () => import('@enterprise/components/settings/integrations/NinjaOneIntegrationSettings'),
   {
@@ -171,6 +179,7 @@ const HuntressIntegrationSettings = dynamic(
 
 const providerSettingsComponents: Partial<Record<RmmProvider, React.ComponentType>> = {
   xcitium: XcitiumIntegrationSettings,
+  action1: Action1IntegrationSettings,
   tacticalrmm: TacticalRmmIntegrationSettings,
   datto: DattoRmmIntegrationSettings,
   ninjaone: NinjaOneIntegrationSettings,
@@ -263,20 +272,15 @@ export default function RmmIntegrationsSetup() {
     const status = statuses[selectedOption.metadata.id];
     return (
       <div className="space-y-4" id="rmm-integrations-setup">
-        <Button
-          id="rmm-integrations-back"
-          variant="ghost"
-          size="sm"
-          onClick={() => {
-            selectProvider(null);
-            void loadStatuses();
-          }}
-        >
-          <ChevronLeft className="mr-1 h-4 w-4" />
-          {t('integrations.rmm.setup.backToList', { defaultValue: 'All RMM integrations' })}
-        </Button>
-
         <div className="flex items-center gap-3">
+          <BackNav
+            id="rmm-integrations-back"
+            onBack={() => {
+              selectProvider(null);
+              void loadStatuses();
+            }}
+            backTo="rmmIntegrations"
+          />
           <ProviderIcon icon={selectedOption.metadata.icon} />
           <h3 className="text-base font-semibold">{selectedOption.metadata.title}</h3>
           {selectedOption.metadata.badge ? (

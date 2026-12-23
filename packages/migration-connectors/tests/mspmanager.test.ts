@@ -1,5 +1,5 @@
 import ExcelJS from 'exceljs';
-import { mkdtemp, rm, writeFile, readFile, mkdir } from 'node:fs/promises';
+import { cp, mkdtemp, rm, writeFile, readFile, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -46,6 +46,16 @@ async function produce(inputDir: string, name: string) {
 }
 
 describe('mspmanager-odata', () => {
+  it('reports malformed rates without quoting source JSON or the working path', async () => {
+    const inputDir = join(workDir, 'malformed-rates');
+    await cp(fixturesDir, inputDir, { recursive: true });
+    await writeFile(join(inputDir, 'ServiceItemRates.json'), '[{"Rate": $142.56}]');
+    const error = await produce(inputDir, 'malformed-rates').catch(reason => reason);
+    expect(error.message).toBe('MSP Manager feed ServiceItemRates.json is not valid JSON.');
+    expect(error.message).not.toContain('142.56');
+    expect(error.message).not.toContain(inputDir);
+  });
+
   it.each(['json', 'xlsx'])('retains subsecond chronology from %s history', async (format) => {
     const inputDir = join(workDir, `fractional-history-${format}`);
     await mkdir(inputDir);
@@ -81,6 +91,48 @@ describe('mspmanager-odata', () => {
     } finally { reader.close(); }
   });
 
+  it('skips an impossible offset start date instead of importing work in March', async () => {
+    const inputDir = join(workDir, 'invalid-start');
+    await cp(fixturesDir, inputDir, { recursive: true });
+    await writeFile(join(inputDir, 'TicketTimeEntriesView.json'), JSON.stringify({ value: [{
+      TicketTimeEntryId: 'work', TicketId: 'e1111111-1111-4111-8111-111111111111',
+      StartTime: '2026-02-30T09:00:00-05:00', TimeActualHrs: 1,
+    }] }));
+    const result = await produce(inputDir, 'invalid-start');
+    expect(result.rowCounts.time_entries ?? 0).toBe(0);
+    expect(result.diagnostics).toContainEqual(expect.objectContaining({ code: 'MSPM_INVALID_TIMESTAMP' }));
+  });
+
+  it('uses the Users lookup and preserves customer agreements, rates and attachment omissions', async () => {
+    const inputDir = join(workDir, 'expanded');
+    await cp(fixturesDir, inputDir, { recursive: true });
+    const TicketId = 'e1111111-1111-4111-8111-111111111111';
+    const UserId = 'u1111111-1111-4111-8111-111111111111';
+    const CustomerId = '11111111-1111-4111-8111-111111111111';
+    for (const [feed, row] of Object.entries({
+      ServiceItems: { ServiceItemId: 'agr', ServiceItemName: 'Support', CustomerId, IsActive: true,
+        HourlyRate: '15.25', HourLimit: 40, RenewalPeriodName: 'Monthly', Currency: 'EUR', StartDate: '2025-01-01T00:00:00Z' },
+      ServiceItemRates: { ServiceItemRateId: 'rate', RateName: 'Travel', Rate: '12.50', Currency: 'EUR' },
+      TicketTimeEntriesView: { TicketTimeEntryId: 'work', TicketId, UserId, IsBilled: true,
+        StartTime: '2026-02-01T12:00:00+02:00', TimeActualHrs: 1.5, Description: 'Fix' },
+      TicketsAttachments: { TicketAttachmentId: 'file', TicketId, FileName: 'report.txt', Size: 200 },
+    })) await writeFile(join(inputDir, feed + '.json'), JSON.stringify({ value: [row] }));
+    const result = await produce(inputDir, 'expanded');
+    expect((await produce(inputDir, 'repeat')).manifest.content_sha256).toBe(result.manifest.content_sha256);
+    const reader = new AmpSqliteReader(result.outputPath);
+    try {
+      const contract = reader.allRows('contracts')[0];
+      expect(contract).toMatchObject({ organization_package_record_id: 'organizations-' + CustomerId, status: 'active', starts_on: '2025-01-01', billing_frequency: 'monthly' });
+      expect(JSON.parse(String(contract.extension_json))).toMatchObject({ rate_minor: '1525', HourLimit: '40', __billing_frequency_text: 'Monthly' });
+      expect(reader.allRows('catalog_prices')[0]).toMatchObject({ item_kind: 'service', name: 'Travel', currency: 'EUR', rate_minor: 1250 });
+      expect(reader.allRows('time_entries')[0]).toMatchObject({ ticket_package_record_id: 'tickets-' + TicketId, technician_external_identifier: UserId,
+        technician_email: 'tech1@example-msp.example', technician_name: 'Alex Burke', starts_at: '2026-02-01T10:00:00Z', duration_minutes: 90, billable: 1 });
+      expect(reader.allRows('exclusions')).toMatchObject([{ entity_package_record_id: 'tickets-' + TicketId,
+        reason: 'attachment_unreadable', detail: expect.stringContaining('report.txt (200 bytes)') }]);
+      expect(reader.rowCount('attachments')).toBe(0);
+    } finally { reader.close(); }
+  });
+
   it('is discoverable through the connector registry', () => {
     const names = listConnectors().map((connector) => connector.descriptor.name);
     expect(names).toContain('mspmanager-odata');
@@ -98,7 +150,7 @@ describe('mspmanager-odata', () => {
     expect(omissions).toMatch(/queues/i);
     expect(mspManagerODataDescriptor.prerequisites.join(' ')).toMatch(/Read data via Public API/i);
     expect(Object.keys(mspManagerODataDescriptor.entityCoverage).sort()).toEqual(
-      Object.keys(EXPECTED_COUNTS).sort()
+      [...Object.keys(EXPECTED_COUNTS), 'contracts', 'time_entries', 'catalog_prices'].sort()
     );
   });
 
@@ -429,6 +481,176 @@ describe('mspmanager-odata', () => {
     expect((await produce(inputDir, 'mixed-case')).rowCounts).toEqual(EXPECTED_COUNTS);
     await writeFile(join(inputDir, 'customers.csv'), 'CustomerId,CustomerName\n');
     await expect(produce(inputDir, 'duplicates')).rejects.toThrow(/Customers has duplicate files.*Keep one export per feed/);
+  });
+
+  /** The Excel route: every feed pulled into one workbook, one worksheet each. */
+  async function writeWorkbook(dir: string, options: { sheetName?: (feed: string, index: number) => string; omit?: string | string[]; extraSheet?: boolean; extraSheets?: Record<string, string[]> } = {}) {
+    await mkdir(dir, { recursive: true });
+    const workbook = new ExcelJS.Workbook();
+    if (options.extraSheet) workbook.addWorksheet('Summary').addRows([['CustomerId', 'Total'], ['n/a', 3]]);
+    // Reverse order, so nothing depends on sheet position.
+    const feeds = ['Users', 'TicketsResponses', 'TicketsNotes', 'TicketsView', 'AssetsView', 'Contacts', 'Locations', 'Customers'];
+    for (const [index, feed] of feeds.entries()) {
+      if ([options.omit].flat().includes(feed)) continue;
+      const payload = JSON.parse(await readFile(join(fixturesDir, `${feed}.json`), 'utf8')) as { value: Array<Record<string, unknown>> };
+      const headers = [...new Set(payload.value.flatMap((row) => Object.keys(row)))];
+      const sheet = workbook.addWorksheet(options.sheetName ? options.sheetName(feed, index) : feed);
+      sheet.addRow(headers.map((header) => header.replace(/([a-z])([A-Z])/g, '$1 $2')));
+      for (const row of payload.value) {
+        sheet.addRow(headers.map((header) => {
+          const value = row[header];
+          return value === null || value === undefined ? '' : typeof value === 'object' ? JSON.stringify(value) : String(value);
+        }));
+      }
+    }
+    for (const [name, headers] of Object.entries(options.extraSheets ?? {})) {
+      workbook.addWorksheet(name).addRows([headers, headers.map(() => 'x')]);
+    }
+    await workbook.xlsx.writeFile(join(dir, 'mspmanagerdata1.xlsx'));
+  }
+
+  it('allows omitted worksheets and ignores present worksheets for excluded types', async () => {
+    const inputDir = join(workDir, 'selected-workbook');
+    await writeWorkbook(inputDir, { omit: ['AssetsView', 'TicketsNotes'] });
+    const result = await mspManagerODataConnector.produce({
+      inputDir, outputPath: join(workDir, 'selected-workbook.amp'), namespace: 'fixture.example',
+      excludeRecordTypes: ['assets', 'ticket_comments'],
+    });
+    expect(result.rowCounts).toEqual({ organizations: 2, contacts: 2, locations: 2, tickets: 2 });
+  });
+
+  it('counts cleared links per column so they cannot hide a skipped row', async () => {
+    const inputDir = join(workDir, 'many-links');
+    await writeWorkbook(inputDir, { omit: ['TicketsView', 'AssetsView', 'TicketsNotes', 'TicketsResponses'] });
+    await writeFile(join(inputDir, 'TicketsView.csv'), [
+      'TicketId,CustomerId,TicketTitle',
+      'ticket,11111111-1111-4111-8111-111111111111,Printer jam',
+    ].join('\n'));
+    const rows = Array.from({ length: 1000 }, (_, index) =>
+      `time-${index},ticket,user,${index === 999 ? '2026-02-30T09:00:00+00:00' : '2026-03-02T15:00:00Z'},1,agreement,${index < 600 ? 'rate' : ''}`);
+    await writeFile(join(inputDir, 'TicketTimeEntriesView.csv'), [
+      'TicketTimeEntryId,TicketId,UserId,StartTime,TimeActualHrs,ServiceItemId,ServiceItemRateId', ...rows,
+    ].join('\n'));
+    const outputPath = join(workDir, 'many-links.amp');
+    const result = await mspManagerODataConnector.produce({
+      inputDir, outputPath, namespace: 'fixture.example',
+      excludeRecordTypes: ['assets', 'contracts', 'attachments', 'ticket_comments'],
+    });
+    expect(result.rowCounts.time_entries).toBe(999);
+    const cleared = result.diagnostics?.filter(note => note.code === 'EXCLUDED_REFERENCE_CLEARED');
+    expect(cleared).toHaveLength(2);
+    expect(cleared).toMatchObject([
+      { severity: 'warning', params: { column: 'ServiceItemId', target: 'contracts', count: 1000 } },
+      { severity: 'warning', params: { column: 'ServiceItemRateId', target: 'contracts', count: 600 } },
+    ]);
+    for (const note of cleared ?? []) expect(note).not.toHaveProperty('sourceRow');
+    const reader = new AmpSqliteReader(outputPath);
+    try {
+      const stored = reader.allRows('package_diagnostics');
+      expect(stored.map(row => row.code)).toContain('MSPM_INVALID_TIMESTAMP');
+      expect(stored.map(row => row.code)).not.toContain('CSV_DIAGNOSTICS_TRUNCATED');
+      expect(stored.filter(row => row.code === 'EXCLUDED_REFERENCE_CLEARED').map(row => row.message))
+        .toEqual([expect.stringContaining('1000 row(s)'), expect.stringContaining('600 row(s)')]);
+    } finally { reader.close(); }
+  });
+
+  it('clears excluded links across spreadsheet spellings without losing unrelated custom fields', async () => {
+    const inputDir = join(workDir, 'link-headers');
+    await writeWorkbook(inputDir, { omit: ['TicketsView', 'AssetsView', 'TicketsNotes', 'TicketsResponses'] });
+    await writeFile(join(inputDir, 'TicketsView.csv'), [
+      'TicketId,CustomerId,TicketTitle,Asset ID,ASSETID,Asset Label,ServiceItemId,Service Item Rate Id',
+      'ticket,11111111-1111-4111-8111-111111111111,Printer jam,asset-a,asset-b,Printer,agreement,rate',
+    ].join('\n'));
+    await writeFile(join(inputDir, 'TicketTimeEntriesView.csv'), [
+      'TicketTimeEntryId,TicketId,UserId,StartTime,TimeActualHrs,Service Item ID,ServiceItemRateID,service_item-rate_id',
+      'time,ticket,u1111111-1111-4111-8111-111111111111,2026-03-02T15:00:00Z,1,contract,rate-a,rate-b',
+    ].join('\n'));
+    const outputPath = join(workDir, 'link-headers.amp');
+    const result = await mspManagerODataConnector.produce({
+      inputDir, outputPath, namespace: 'fixture.example', excludeRecordTypes: ['assets', 'contracts', 'ticket_comments'],
+    });
+    expect(result.rowCounts).toMatchObject({ tickets: 1, time_entries: 1 });
+    const columns = ['Asset ID', 'ASSETID', 'ServiceItemId', 'Service Item Rate Id', 'Service Item ID', 'ServiceItemRateID', 'service_item-rate_id'];
+    expect(result.diagnostics?.filter(note => note.code === 'EXCLUDED_REFERENCE_CLEARED')).toMatchObject(
+      columns.map(column => ({ severity: 'warning', params: { column } })),
+    );
+    expect(result.diagnostics?.filter(note => note.code === 'CSV_UNMAPPED_COLUMN'
+      && columns.some(column => note.message.includes(`"${column}"`)))).toEqual([]);
+    const reader = new AmpSqliteReader(outputPath);
+    try {
+      const names = reader.allRows('custom_field_values').map(row => row.field_name);
+      expect(names).toContain('Asset Label');
+      expect(names.filter(name => columns.includes(String(name)))).toEqual([]);
+    } finally {
+      reader.close();
+    }
+  });
+
+  it('reads all feeds from one workbook whose worksheets are named after them', async () => {
+    const dir = join(workDir, 'workbook-named');
+    await writeWorkbook(dir, { sheetName: (feed) => feed.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase() });
+    const { outputPath, rowCounts } = await produce(dir, 'workbook-named');
+    expect(rowCounts).toEqual(EXPECTED_COUNTS);
+    expect(checkProducerConformance(outputPath, { expectedCounts: EXPECTED_COUNTS }).validation.diagnostics).toEqual([]);
+  });
+
+  it('recognizes feeds by their columns when worksheets have generic names, ignoring unrelated sheets', async () => {
+    const dir = join(workDir, 'workbook-generic');
+    await writeWorkbook(dir, { sheetName: (_feed, index) => `Sheet${index + 1}`, extraSheet: true });
+    const { outputPath, rowCounts } = await produce(dir, 'workbook-generic');
+    expect(rowCounts).toEqual(EXPECTED_COUNTS);
+    const reader = new AmpSqliteReader(outputPath);
+    try {
+      expect(reader.allRows('tickets').map((row) => row.source_ticket_number).sort()).toEqual(['10421', '10488']);
+      expect(reader.allRows('ticket_comments')).toHaveLength(EXPECTED_COUNTS.ticket_comments);
+    } finally {
+      reader.close();
+    }
+  });
+
+  it('matches worksheets carrying the suffix Excel adds to a repeated query name', async () => {
+    const dir = join(workDir, 'workbook-suffixed');
+    await writeWorkbook(dir, { sheetName: (feed) => `${feed} (2)` });
+    const { rowCounts } = await produce(dir, 'workbook-suffixed');
+    expect(rowCounts).toEqual(EXPECTED_COUNTS);
+  });
+
+  it('does not take a sheet that only references a feed, or a plain table, for the feed itself', async () => {
+    const dir = join(workDir, 'workbook-raw-tables');
+    await writeWorkbook(dir, {
+      sheetName: (feed) => `${feed} (2)`,
+      omit: ['Customers', 'AssetsView', 'TicketsView'],
+      extraSheets: {
+        'ServiceItems (2)': ['ServiceItemId', 'ServiceItemName', 'StartDate', 'EndDate', 'CustomerId'],
+        'Outages (2)': ['OutageId', 'Description', 'StartDate', 'EndDate', 'AssetId', 'TicketId', 'CustomerId'],
+        'Tickets (2)': ['TicketId', 'TicketNumber', 'Title', 'Description', 'CompletedDate', 'CreatedDate', 'UpdatedDate', 'ContactId', 'LocationId'],
+      },
+    });
+    const failure = await produce(dir, 'workbook-raw-tables').catch((error: unknown) => error as Error & { feeds?: string[] });
+    expect(failure).toMatchObject({ name: 'MspManagerMissingFeedsError', feeds: ['Customers', 'AssetsView', 'TicketsView'] });
+    expect((failure as Error).message).toMatch(/workbook mspmanagerdata1\.xlsx is missing feed\(s\): Customers, AssetsView, TicketsView\./);
+    expect((failure as Error).message).toMatch(/"Tickets \(2\)" is the plain Tickets table.*export TicketsView instead/);
+    expect((failure as Error).message).toMatch(/Worksheets not used: .*"Outages \(2\)"/);
+    expect((failure as Error).message).not.toContain('ServiceItems (2)');
+  });
+
+  it('names the feeds a workbook lacks and refuses a feed exported twice', async () => {
+    const dir = join(workDir, 'workbook-missing');
+    await writeWorkbook(dir, { sheetName: (_feed, index) => `Sheet${index + 1}`, omit: 'Locations' });
+    await expect(produce(dir, 'workbook-missing')).rejects.toMatchObject({ name: 'MspManagerMissingFeedsError', feeds: ['Locations'] });
+
+    const duplicated = join(workDir, 'workbook-duplicate');
+    await writeWorkbook(duplicated);
+    await writeFile(join(duplicated, 'Customers.json'), await readFile(join(fixturesDir, 'Customers.json')));
+    await expect(produce(duplicated, 'workbook-duplicate')).rejects.toThrow(/Customers has duplicate exports.*Keep one export per feed/);
+  });
+
+  it('requires Users even when no optional feeds are supplied', async () => {
+    const dir = join(workDir, 'missing-users');
+    await cp(fixturesDir, dir, { recursive: true, filter: source => !source.endsWith('Users.json') });
+    await expect(produce(dir, 'missing-users')).rejects.toMatchObject({
+      name: 'MspManagerMissingFeedsError', feeds: ['Users'],
+    });
   });
 
   it('refuses a dump directory that is missing a feed, naming it', async () => {

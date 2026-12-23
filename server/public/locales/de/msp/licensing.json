@@ -40,7 +40,8 @@
     "sessionDetails": "Sitzungsdetails (für den Support)",
     "sessionId": "Sitzungs-ID:",
     "goToAccountManagement": "Zur Kontoverwaltung",
-    "enterpriseOnly": "Diese Funktion ist nur in Pro verfügbar."
+    "enterpriseOnly": "Diese Funktion ist nur in Pro verfügbar.",
+    "backToUsers": "Zurück zu Benutzern"
   },
   "subscriptionForm": {
     "title": "Lizenzabonnement verwalten",
@@ -238,7 +239,6 @@
   },
   "managementPage": {
     "metaTitle": "Lizenz",
-    "eyebrow": "Appliance-Lizenzierung",
     "title": "Lizenz",
     "subtitle": "Verwalten Sie die Funktionsstufe für diese selbst gehostete Appliance.",
     "notSelfHost": {
@@ -918,7 +918,6 @@
       "role": "Rolle",
       "saved": "Gespeichert.",
       "saveError": "Speichern fehlgeschlagen. Laden Sie neu und versuchen Sie es erneut.",
-      "save": "Speichern",
       "search": "Suchen",
       "shareTitle": "Was Sie teilen",
       "team": "Team",
@@ -956,7 +955,6 @@
       "due": "Fällig",
       "unassigned": "Nicht zugewiesen",
       "projectHeading": "Aufgaben des geteilten Projekts",
-      "back": "Zurück zu Geteilte Aufgaben",
       "search": "Geteilte Projekte durchsuchen",
       "searchSubmit": "Suchen",
       "resultCount": "{{count}} Ergebnisse",
@@ -986,7 +984,6 @@
       "reloadLatest": "Neueste Version laden",
       "rejected": "Diese Aufgabe konnte nicht gespeichert werden.",
       "saved": "Gespeichert.",
-      "save": "Speichern",
       "projectNotFound": "Dieses Projekt ist nicht verfügbar. Es wird möglicherweise nicht mehr mit Ihnen geteilt."
     },
     "sla": {
@@ -1023,7 +1020,6 @@
       "note": "Übergabenotiz",
       "noteAudience": "Für berechtigte IT-Mitarbeitende beider Organisationen sichtbar. Diese Notiz wird nicht an Anfragende gesendet.",
       "uncertain": "Das Ergebnis konnte nicht bestätigt werden. Wiederholen Sie dieselbe Anfrage oder laden Sie den aktuellen Stand, bevor Sie weitere Änderungen vornehmen.",
-      "saving": "Wird gespeichert…",
       "retry": "Erneut versuchen",
       "reload": "Aktuellen Stand laden",
       "cancel": "Abbrechen",
@@ -1331,11 +1327,13 @@
       "label": "Wer braucht einen Platz?",
       "answer": "Nur die Techniker Ihrer Kunden. Wer nur Tickets einreicht, ist kostenlos, und Ihre eigenen Techniker sind durch Ihre AlgaPSA-Lizenzen abgedeckt."
     },
-    "backToOverview": "Gemeinsam verwaltete IT",
     "trialSeatsNote": "Ihr Platz aus der kostenlosen Testversion kommt hinzu und wird hier nicht gezählt."
   },
   "common": {
-    "cancel": "Abbrechen",
-    "save": "Speichern"
+    "cancel": "Abbrechen"
+  },
+  "billingErrors": {
+    "customerUnverified": "Wir konnten das Abrechnungskonto dieses Arbeitsbereichs nicht verifizieren, daher sind Änderungen an der Abrechnung ausgesetzt. Ein erneuter Versuch hilft nicht: Unser Support-Team muss das Konto prüfen und verknüpfen.",
+    "contactSupport": "Nine Minds Support kontaktieren"
   }
 }

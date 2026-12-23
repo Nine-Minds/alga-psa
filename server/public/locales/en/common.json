@@ -117,7 +117,7 @@
     "duplicate": "Duplicate",
     "openMenu": "Open menu",
     "confirmDeletion": "Confirm Deletion",
-    "saving": "Saving...",
+    "saving": "Saving…",
     "print": "Print",
     "printSelected_one": "Print selected ({{count}})",
     "printSelected_other": "Print selected ({{count}})",
@@ -128,7 +128,7 @@
     "continue": "Continue",
     "printSelected": "Print selected ({{count}})",
     "removeTag": "Remove tag",
-    "saveChanges": "Save Changes",
+    "saveChanges": "Save changes",
     "printSelected_few": "Print selected ({{count}})",
     "printSelected_many": "Print selected ({{count}})",
     "saveSettings": "Save Settings",
@@ -139,7 +139,8 @@
     "more": "More",
     "closeDialog": "Close Dialog",
     "insertField": "Insert field",
-    "clearSearch": "Clear search"
+    "clearSearch": "Clear search",
+    "exportCsv": "Export CSV"
   },
   "upgradePrompt": {
     "editionLabel": "Pro",
@@ -205,7 +206,6 @@
   },
   "status": {
     "loading": "Loading...",
-    "saving": "Saving...",
     "processing": "Processing...",
     "success": "Success",
     "error": "Error",
@@ -729,6 +729,8 @@
     "totalItems": "{{count}} {{itemLabel}} total",
     "totalRecordsInline": "({{count}} total records)",
     "pageOf": "Page {{current}} of {{total}}",
+    "pageNumber": "Page {{current}}",
+    "totalCountIncomplete": "Total count incomplete",
     "itemsLabel_few": "items",
     "itemsLabel_many": "items"
   },
@@ -912,7 +914,6 @@
       "searchPlaceholder": "Search documents...",
       "foldersLabel": "Folders",
       "folderHint": "in folder \"{{folder}}\"",
-      "saving": "Saving...",
       "selectDocument": "Select Document",
       "associateSelected": "Associate Selected",
       "errors": {
@@ -1040,9 +1041,7 @@
       "edit": "Edit",
       "upload": "Upload",
       "closePreview": "Close preview",
-      "cancel": "Cancel",
-      "save": "Save",
-      "saving": "Saving..."
+      "cancel": "Cancel"
     },
     "viewMode": {
       "grid": "Grid",
@@ -1053,6 +1052,12 @@
       "message": "Are you sure you want to cancel? Any unsaved changes will be lost.",
       "confirm": "Discard changes",
       "cancel": "Continue editing"
+    },
+    "productImage": {
+      "current": "Product image",
+      "deleteMessage": "Are you sure you want to delete \"{{name}}\"? This action cannot be undone. Quotes that already use this picture keep showing it.",
+      "use": "Use as product image",
+      "setFailed": "Failed to set the product image"
     }
   },
   "surveys": {
@@ -1125,7 +1130,6 @@
         },
         "actions": {
           "create": "Create template",
-          "save": "Save changes",
           "delete": "Delete template"
         }
       },
@@ -1187,7 +1191,6 @@
         },
         "actions": {
           "create": "Create trigger",
-          "save": "Save changes",
           "delete": "Delete trigger"
         },
         "triggerTypes": {
@@ -1358,7 +1361,6 @@
     "loading": "Loading...",
     "uploading": "Uploading...",
     "error": "An error occurred",
-    "save": "Save",
     "cancel": "Cancel",
     "delete": "Delete",
     "edit": "Edit",
@@ -1396,8 +1398,7 @@
     "deleteCommentConfirmation": "Are you sure you want to delete this comment? This action cannot be undone.",
     "update": "Update",
     "create": "Create",
-    "replyComment": "Reply to comment",
-    "saving": "Saving..."
+    "replyComment": "Reply to comment"
   },
   "sessionManagement": {
     "title": "Active Sessions",
@@ -1795,6 +1796,14 @@
     }
   },
   "notifications": {
+    "bellUnreadAria": "Notifications ({{unread}} unread)",
+    "toastOpen": "Open",
+    "unreadDot": "Unread notifications",
+    "reconnecting": "Reconnecting...",
+    "unreadCount_one": "{{count}} unread notification",
+    "unreadCount_other": "{{count}} unread notifications",
+    "unreadCount_few": "{{count}} unread notifications",
+    "unreadCount_many": "{{count}} unread notifications",
     "needsAttention": "Needs attention ({{count}})",
     "lowPriority": "Low priority ({{count}})",
     "detail": {
@@ -1944,9 +1953,16 @@
   },
   "callLink": {
     "teamsCall": "Call in Microsoft Teams",
+    "zoomPhoneCall": "Call via Zoom Phone",
     "threecxCall": "Call via 3CX",
     "threecxDialing": "Dialing from your 3CX extension",
-    "threecxFailed": "The PBX could not place the call"
+    "threecxFailed": "The PBX could not place the call",
+    "yeastarCall": "Call via Yeastar",
+    "yeastarDialing": "Dialing from your Yeastar extension",
+    "yeastarFailed": "The PBX could not place the call",
+    "callMenu": "Call this number",
+    "notFiled": "This call will not be added to the ticket",
+    "notFiledOtherClient": "The number belongs to another client."
   },
   "unsavedChangesGuard": {
     "title": "Discard unsaved changes?",
@@ -2002,7 +2018,6 @@
       "setDefault": "Set as my default",
       "clearDefault": "Clear my default",
       "copyLink": "Copy link",
-      "saveChanges": "Save changes",
       "saveChangesTo": "Save changes to \"{{name}}\"",
       "saveAsNew": "Save as new view…",
       "discardChanges": "Discard changes"
@@ -2015,7 +2030,17 @@
       "visibilityLabel": "Who can see it",
       "privateHint": "Only you can see this view.",
       "sharedHint": "Everyone who can open this list can see and apply it.",
-      "sharedDisabledHint": "You do not have permission to share views."
+      "sharedDisabledHint": "You do not have permission to share views.",
+      "keepsTitle": "This view keeps",
+      "keeps": {
+        "filters": "Filters",
+        "sort": "Sort order",
+        "pageSize": "Page size",
+        "columnWidths": "Column widths",
+        "columns": "Columns shown and their order",
+        "density": "Row density"
+      },
+      "searchNotSaved": "Your search \"{{search}}\" is not saved. Views never keep search text; use a filter to keep this narrowing."
     },
     "deleteDialog": {
       "title": "Delete view",
@@ -2045,7 +2070,8 @@
       "deleteFailed": "The view could not be deleted.",
       "defaultFailed": "Your default view could not be changed.",
       "copyFailed": "The link could not be copied."
-    }
+    },
+    "searchNotSavedNote": "Views do not keep your search text."
   },
   "unitOfMeasure": {
     "labels": {
@@ -2344,5 +2370,124 @@
       "enter": "Focus mode",
       "exit": "Exit focus mode"
     }
+  },
+  "recordsImport": {
+    "rowFailed": "This row could not be imported because of an unexpected error.",
+    "rowNotPermitted": "You do not have permission to import this row.",
+    "rowNotProcessed": "Not imported: the import ended before this row.",
+    "tagsNotPermitted": "You do not have permission to change these tags. The row was not imported.",
+    "tagsNotSaved": "The tags could not be saved.",
+    "startFailed": "The import could not be started. Please try again.",
+    "stopFailed": "The import could not be stopped. Please try again.",
+    "statusUnavailable": "The progress could not be loaded. The import itself is not affected.",
+    "resultsUnavailable": "The results could not be loaded. Please try again.",
+    "uploading": "Uploading the file...",
+    "uploadingHint": "Keep this page open until the file is uploaded.",
+    "preparing": "Reading the file...",
+    "queued": "Waiting to start: {{total}} rows",
+    "running": "Importing: {{done}} of {{total}} rows",
+    "stopping": "Stopping...",
+    "backgroundHint": "You can close this window or leave the page. The import continues, and opening this window again shows its progress.",
+    "stop": "Stop import",
+    "completed": "Import complete",
+    "completedWithErrors": "Import completed with errors",
+    "cancelled": "Import stopped",
+    "failed": "The import could not finish",
+    "summary": "{{created}} created, {{updated}} updated, {{skipped}} already existed, {{failed}} failed",
+    "notProcessed": "Rows not processed: {{rows}}",
+    "skippedHint": "Records that already exist were left unchanged. To change them, import the file again with \"update existing\" turned on.",
+    "resultsExpired": "The row details of this import are no longer stored.",
+    "another": "Import another file",
+    "showPrevious": "Show the results of the last import",
+    "onlyProblems": "Show only rows that need attention",
+    "noRows": "No rows to show.",
+    "failure": {
+      "requester_unavailable": "The user who started it is no longer active.",
+      "permission_denied": "The user who started it no longer has permission to import these records.",
+      "interrupted": "It was interrupted too many times. Import the remaining rows again.",
+      "unsupported": "This kind of import is not supported.",
+      "file_unreadable": "The file could not be read.",
+      "too_many_rows": "A file can hold at most 100,000 rows.",
+      "row_too_large": "A row in this file is too large to import."
+    },
+    "errors": {
+      "permission": "You do not have permission to import these records.",
+      "not_found": "This import no longer exists.",
+      "already_running": "Another import of this kind is still running. Please wait until it has finished.",
+      "file_too_large": "This file is too large to import. Split it into smaller files."
+    },
+    "table": {
+      "row": "Row",
+      "status": "Status",
+      "imported": "Imported",
+      "notImported": "Not imported",
+      "message": "Message"
+    }
+  },
+  "backTo": {
+    "previous": "Back",
+    "tickets": "Back to Tickets",
+    "cannedResponses": "Back to Canned responses",
+    "ticketTemplates": "Back to Ticket templates",
+    "recurringTickets": "Back to Recurring tickets",
+    "customerTickets": "Back to Customer tickets",
+    "boards": "Back to Boards",
+    "clients": "Back to Clients",
+    "contacts": "Back to Contacts",
+    "assets": "Back to Assets",
+    "siteAudits": "Back to Site audits",
+    "licenses": "Back to Licenses",
+    "projects": "Back to Projects",
+    "project": "Back to Project",
+    "sharedTasks": "Back to Shared tasks",
+    "projectTemplates": "Back to Project templates",
+    "contracts": "Back to Contracts",
+    "contractTemplates": "Back to Contract templates",
+    "contractLinePresets": "Back to Contract line presets",
+    "invoiceLayouts": "Back to Invoice layouts",
+    "quoteLayouts": "Back to Quote layouts",
+    "salesOrderLayouts": "Back to Sales order layouts",
+    "packingSlipLayouts": "Back to Packing slip layouts",
+    "pickListLayouts": "Back to Pick list layouts",
+    "workTagLayouts": "Back to Work tag and label layouts",
+    "rmaReturnSlipLayouts": "Back to RMA return slip layouts",
+    "packingManifestLayouts": "Back to Packing manifest layouts",
+    "documentLayouts": "Back to Document layouts",
+    "quotes": "Back to Quotes",
+    "portalQuotes": "Back to Quotes",
+    "quoteTemplates": "Back to Quote templates",
+    "quoteApprovals": "Back to Quote approvals",
+    "taxRates": "Back to Tax rates",
+    "quickBooksSettings": "Back to QuickBooks settings",
+    "serviceRequests": "Back to Service requests",
+    "myRequests": "Back to My requests",
+    "knowledgeBase": "Back to Knowledge base",
+    "articles": "Back to Articles",
+    "appointments": "Back to Appointments",
+    "appointmentRequests": "Back to Appointment requests",
+    "timeEntry": "Back to Time entry",
+    "opportunities": "Back to Opportunities",
+    "opportunity": "Back to Opportunity",
+    "notification": "Back to Notification",
+    "dashboard": "Back to Dashboard",
+    "integrations": "Back to Integrations",
+    "rmmIntegrations": "Back to RMM integrations",
+    "emailSettings": "Back to Email settings",
+    "extensions": "Back to Extensions",
+    "extension": "Back to Extension",
+    "credentials": "Back to Passwords",
+    "authorizationBundles": "Back to Authorization bundles",
+    "slaPolicies": "Back to SLA policies",
+    "webhooks": "Back to Webhooks",
+    "inboundWebhooks": "Back to Inbound webhooks",
+    "migrations": "Back to Migrations",
+    "exports": "Back to Exports",
+    "coManaged": "Back to Co-managed IT",
+    "archives": "Back to Archives",
+    "workflows": "Back to Workflows",
+    "workflow": "Back to Workflow",
+    "workflowEvents": "Back to Events",
+    "deadLetter": "Back to Dead letter",
+    "tasks": "Back to Tasks"
   }
 }

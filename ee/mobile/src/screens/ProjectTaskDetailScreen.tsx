@@ -28,6 +28,7 @@ import {
   type TaskChecklistItem,
   type TaskStatusMapping,
 } from "../api/projectTasks";
+import { taskDocumentsPath } from "../api/documents";
 import { listPriorities, type MobilePriority } from "../api/priorities";
 import { getServices, listTimeEntries, type ServiceOption, type TimeEntryListItem } from "../api/timeEntries";
 import type { TicketComment } from "../api/tickets";
@@ -43,11 +44,14 @@ import { createCommentApi, taskTarget } from "../features/comments/commentTarget
 import { AgentPickerModal } from "../features/ticketDetail/components/AgentPickerModal";
 import { CommentComposer } from "../features/ticketDetail/components/CommentComposer";
 import { CommentsSection } from "../features/ticketDetail/components/CommentsSection";
+import { DocumentsSection } from "../features/ticketDetail/components/DocumentsSection";
 import { TimeEntryModal } from "../features/ticketDetail/components/TimeEntryModal";
 import { useCommentDraft } from "../features/ticketDetail/hooks/useCommentDraft";
 import { useTimeEntry } from "../features/ticketDetail/hooks/useTimeEntry";
 import { getApiErrorMessage } from "../features/ticketDetail/utils";
 import type { MentionSuggestionItem } from "../features/ticketRichText/MentionSuggestionList";
+import { TicketRichTextEditor } from "../features/ticketRichText/TicketRichTextEditor";
+import { taskDescriptionContent } from "../features/projects/taskDescriptionContent";
 import { WorkItemTimerChip } from "../features/timer/components/TicketTimerChip";
 import { useTimer } from "../features/timer/TimerContext";
 import { formatMinutesDuration } from "../features/timer/timerLogic";
@@ -58,15 +62,14 @@ function humanize(value: string): string {
   return value.replace(/[_-]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-/** Time entry minutes, whichever of the two duration fields the API filled in. */
+/** Elapsed minutes. Billable minutes are the last resort: they can be part of the work or none of it. */
 export function timeEntryMinutes(entry: Pick<TimeEntryListItem, "billable_duration" | "duration_hours" | "start_time" | "end_time">): number {
-  if (typeof entry.billable_duration === "number" && entry.billable_duration > 0) return entry.billable_duration;
   if (typeof entry.duration_hours === "number" && entry.duration_hours > 0) return Math.round(entry.duration_hours * 60);
   if (entry.start_time && entry.end_time) {
     const ms = new Date(entry.end_time).getTime() - new Date(entry.start_time).getTime();
-    return Number.isFinite(ms) && ms > 0 ? Math.round(ms / 60_000) : 0;
+    if (Number.isFinite(ms) && ms > 0) return Math.round(ms / 60_000);
   }
-  return 0;
+  return typeof entry.billable_duration === "number" && entry.billable_duration > 0 ? entry.billable_duration : 0;
 }
 
 /** Local date as YYYY-MM-DD; the task's date fields are day-granular. */
@@ -83,6 +86,7 @@ export function ProjectTaskDetailScreen({ navigation, route }: Props) {
   const { colors, spacing, typography } = useTheme();
   const { showToast } = useToast();
   const { taskId, activity } = route.params;
+  const [descriptionHeight, setDescriptionHeight] = useState(180);
   const config = useMemo(() => getAppConfig(), []);
   const { session, refreshSession } = useAuth();
   const { features } = useCapabilities();
@@ -546,9 +550,17 @@ export function ProjectTaskDetailScreen({ navigation, route }: Props) {
         ) : null}
 
         <Text style={{ ...typography.caption, color: colors.textSecondary, marginTop: spacing.lg }}>{t("projectTask.descriptionLabel")}</Text>
-        <Text style={{ ...typography.body, color: description ? colors.text : colors.textSecondary, marginTop: spacing.xs }}>
-          {description ?? t("projectTask.noDescription")}
-        </Text>
+        {description ? <TicketRichTextEditor
+          content={taskDescriptionContent(description, config.ok ? config.baseUrl : undefined)}
+          editable={false}
+          loadingLabel={tTickets("description.loadingDescription")}
+          height={descriptionHeight}
+          scrollEnabled={false}
+          imageAuth={imageAuth}
+          onContentHeight={({ height }) => setDescriptionHeight(Math.ceil(height))}
+        /> : <Text style={{ ...typography.body, color: colors.textSecondary, marginTop: spacing.xs }}>
+          {t("projectTask.noDescription")}
+        </Text>}
 
         {canAct ? (
           <>
@@ -594,6 +606,20 @@ export function ProjectTaskDetailScreen({ navigation, route }: Props) {
               )}
             </Card>
           </>
+        ) : null}
+
+        {canAct ? (
+          <View style={{ marginTop: spacing.xl }}>
+            <DocumentsSection
+              client={client}
+              apiKey={session.accessToken}
+              documentsPath={taskDocumentsPath(taskId)}
+              baseUrl={config.baseUrl}
+              canAttach={!operationalOnly && !detailsReadOnly}
+              canDelete={false}
+              hideIfUnavailable
+            />
+          </View>
         ) : null}
 
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: spacing.xl }}>

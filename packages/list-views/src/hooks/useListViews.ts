@@ -70,8 +70,19 @@ export interface UseListViewsOptions<TLive, F> {
   // one address bar race Next's action queue. Collapse to a single list-URL
   // writer once the list-query state machine has one home.
   ownsUrl?: boolean;
+  /**
+   * The list's current search text. Display only: search is never view state, so
+   * the hook never captures it; the picker and save dialog use it to say so.
+   */
+  searchText?: string;
   /** Hold off first-load resolution until the list can apply a view (e.g. options loaded). */
   ready?: boolean;
+  /** When the route resolves the initial view, the screen also seeds its live state. */
+  initial?: {
+    collection: ListViewCollection<F>;
+    view: ListViewSummary<F> | null;
+    invalidView?: boolean;
+  };
   /**
    * The list's views, already loaded by the page's server component. Given one,
    * the hook skips its mount load — and, with `initialAppliedView`, its
@@ -102,6 +113,10 @@ export interface ListViewsController<F = Record<string, unknown>> {
   /** A view is applied and the live list has drifted from it. */
   isDirty: boolean;
   isSaving: boolean;
+  /** The list's current search, trimmed; a view never keeps it. */
+  currentSearch: string;
+  /** The optional parts a view of this list keeps, besides filters, sort, page size and column widths. */
+  keeps: { columns: boolean; density: boolean };
   applyView: (viewId: string | null) => void;
   discardChanges: () => void;
   saveChanges: () => Promise<boolean>;
@@ -149,21 +164,25 @@ export function useListViews<TLive, F = Record<string, unknown>>({
   onApply,
   urlHasExplicitState = false,
   ownsUrl = false,
+  searchText = '',
   ready = true,
+  initial,
   initialCollection,
   initialAppliedView,
 }: UseListViewsOptions<TLive, F>): ListViewsController<F> {
   const { t } = useTranslation('common');
-  const seededCollection = initialCollection ?? null;
+  const seededCollection = initial?.collection ?? initialCollection ?? null;
+  const hasSeededView = initial !== undefined || initialAppliedView !== undefined;
+  const seededView = initial !== undefined ? initial.view : (initialAppliedView ?? null);
   const [collection, setCollection] = useState<ListViewCollection<F> | null>(seededCollection);
   const [isLoading, setIsLoading] = useState(!seededCollection);
   const [isSaving, setIsSaving] = useState(false);
-  const [activeViewId, setActiveViewId] = useState<string | null>(initialAppliedView?.view_id ?? null);
+  const [activeViewId, setActiveViewId] = useState<string | null>(seededView?.view_id ?? null);
   /** The settings actually applied (post-sanitize) — what the dirty check compares against. */
   const [appliedSettings, setAppliedSettings] = useState<ListViewSettings<F> | null>(
     // Sanitized the same way applySummary does, so a seeded view's dirty flag
     // means what it means after any other apply. Pure: nothing is fetched.
-    () => (initialAppliedView ? adapter.sanitize(initialAppliedView.settings).settings : null)
+    () => (seededView ? adapter.sanitize(seededView.settings).settings : null)
   );
 
   const liveRef = useRef(live);
@@ -174,7 +193,8 @@ export function useListViews<TLive, F = Record<string, unknown>>({
   adapterRef.current = adapter;
   // The server resolved the opening view (and the list was rendered through it),
   // so first-load resolution has nothing left to decide.
-  const resolvedInitialRef = useRef(Boolean(seededCollection) && initialAppliedView !== undefined);
+  const resolvedInitialRef = useRef(Boolean(seededCollection) && hasSeededView);
+  const initialRef = useRef(initial);
   /** The seeded collection stands in for the mount load. */
   const skipMountLoadRef = useRef(Boolean(seededCollection));
   /**
@@ -184,7 +204,7 @@ export function useListViews<TLive, F = Record<string, unknown>>({
    * are loaded — so the one thing a browser apply does that a server resolution
    * cannot is still owed on arrival.
    */
-  const seededViewToCheckRef = useRef<ListViewSummary<F> | null>(initialAppliedView ?? null);
+  const seededViewToCheckRef = useRef<ListViewSummary<F> | null>(seededView);
   const urlHasExplicitStateRef = useRef(urlHasExplicitState);
   const ownsUrlRef = useRef(ownsUrl);
   ownsUrlRef.current = ownsUrl;
@@ -255,6 +275,18 @@ export function useListViews<TLive, F = Record<string, unknown>>({
     if (!listWritesUrl) writeViewParam(view.view_id);
   }, [t]);
 
+  useEffect(() => {
+    const seed = initialRef.current;
+    if (!seed) return;
+    if (seed.invalidView) {
+      toast.error(t('listViews.errors.notFound', 'This view is private or no longer exists.'));
+      writeViewParam(null);
+    } else if (seed.view) {
+      writeViewParam(seed.view.view_id);
+    }
+    initialRef.current = undefined;
+  }, [t]);
+
   // First-load resolution: `?view=` → personal default → baseline. Runs once.
   useEffect(() => {
     if (resolvedInitialRef.current || !collection || !ready) return;
@@ -312,6 +344,14 @@ export function useListViews<TLive, F = Record<string, unknown>>({
     () => (activeViewId !== null && appliedSettings !== null ? adapter.differs(live, appliedSettings) : false),
     [adapter, live, activeViewId, appliedSettings]
   );
+
+  const keeps = useMemo(() => {
+    const captured = adapter.capture(live);
+    return {
+      columns: Boolean(captured.columns?.visibility || captured.columns?.order),
+      density: captured.density !== undefined,
+    };
+  }, [adapter, live]);
 
   const applyView = useCallback((viewId: string | null) => {
     if (viewId === null) {
@@ -430,6 +470,8 @@ export function useListViews<TLive, F = Record<string, unknown>>({
     canShare: collection?.canShare ?? false,
     isDirty,
     isSaving,
+    currentSearch: searchText.trim(),
+    keeps,
     applyView,
     discardChanges,
     saveChanges,

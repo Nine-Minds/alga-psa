@@ -2,9 +2,10 @@
 
 import React, { useState } from 'react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Input } from '@alga-psa/ui/components/Input';
+import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { AlertCircle } from 'lucide-react';
 import { currencyFractionDigits, getCurrencySymbol } from '@alga-psa/core';
@@ -30,6 +31,8 @@ interface ContractLineEditDialogProps {
     invoice_line_description?: string | null;
     /** Muted second line under the bundle title (Fixed lines only). */
     invoice_line_subtitle?: string | null;
+    /** Whether partial-period proration is enabled (Fixed lines only). */
+    enable_proration?: boolean;
   };
   /** Currency of the contract or template being edited; shown as the input symbol. */
   currencyCode?: string | null;
@@ -46,6 +49,8 @@ interface ContractLineEditDialogProps {
     invoiceLineDescription: string | null,
     /** Fixed lines only; undefined leaves the stored subtitle untouched. */
     invoiceLineSubtitle?: string | null,
+    /** Fixed lines only; undefined leaves proration untouched. */
+    enableProration?: boolean,
   ) => Promise<void>;
 }
 
@@ -70,6 +75,7 @@ export function ContractLineEditDialog({ line, currencyCode, exactMinorUnits, on
   );
   const isFixed = line.contract_line_type === 'Fixed';
   const [invoiceSubtitle, setInvoiceSubtitle] = useState(line.invoice_line_subtitle ?? '');
+  const [enableProration, setEnableProration] = useState<boolean>(Boolean(line.enable_proration));
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -96,6 +102,7 @@ export function ContractLineEditDialog({ line, currencyCode, exactMinorUnits, on
         resolveEffectiveBillingTiming(line.contract_line_type, billingTiming),
         invoiceLineDescription.trim() || null,
         isFixed ? invoiceSubtitle.trim() || null : undefined,
+        isFixed ? enableProration : undefined,
       );
     } catch (err) {
       console.error('Failed to save contract line:', err);
@@ -118,27 +125,15 @@ export function ContractLineEditDialog({ line, currencyCode, exactMinorUnits, on
       })}
       className="max-w-md"
       footer={(
-        <div className="flex justify-end space-x-2">
-          <Button
-            id="cancel-edit-line-btn"
-            type="button"
-            variant="secondary"
-            onClick={onClose}
-            disabled={isSaving}
-          >
-            {t('contractLineEdit.actions.cancel', { defaultValue: 'Cancel' })}
-          </Button>
-          <Button
-            id="save-edit-line-btn"
-            type="button"
-            onClick={() => (document.getElementById('contract-line-edit-form') as HTMLFormElement | null)?.requestSubmit()}
-            disabled={isSaving}
-          >
-            {isSaving
-              ? t('contractLineEdit.actions.saving', { defaultValue: 'Saving...' })
-              : t('contractLineEdit.actions.saveChanges', { defaultValue: 'Save Changes' })}
-          </Button>
-        </div>
+        <FormActions
+          id="edit-line"
+          cancelId="cancel-edit-line-btn"
+          saveId="save-edit-line-btn"
+          mode="edit"
+          isSaving={isSaving}
+          onCancel={onClose}
+          onSave={() => (document.getElementById('contract-line-edit-form') as HTMLFormElement | null)?.requestSubmit()}
+        />
       )}
     >
       <DialogContent>
@@ -266,6 +261,24 @@ export function ContractLineEditDialog({ line, currencyCode, exactMinorUnits, on
               </p>
             </div>
           </div>
+
+          {isFixed && (
+            <div className="space-y-1 border-t pt-4">
+              <SwitchWithLabel
+                id="contract-line-enable-proration"
+                label={t('wizardFixed.proration.label', {
+                  defaultValue: 'Adjust for Partial Periods',
+                })}
+                checked={enableProration}
+                onCheckedChange={setEnableProration}
+              />
+              <p className="text-xs text-muted-foreground">
+                {t('wizardFixed.proration.tooltip', {
+                  defaultValue: 'Adjust the recurring fee when contract dates cover only part of a service period.',
+                })}
+              </p>
+            </div>
+          )}
 
         </form>
       </DialogContent>

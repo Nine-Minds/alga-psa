@@ -121,7 +121,10 @@ export async function createTicketAuthorizationContext(
   const { snapshot, resolverFacts } = await loadSnapshotWithResolverFacts(trx, {
     tenant,
     userId: user.user_id,
-    apiKeyId: (user as IUserWithRoles & { api_key_id?: string | null }).api_key_id ?? null,
+    apiKeyId:
+      (user as IUserWithRoles & { apiKeyId?: string | null; api_key_id?: string | null }).apiKeyId ??
+      (user as IUserWithRoles & { api_key_id?: string | null }).api_key_id ??
+      null,
   });
   // The snapshot is the loaded facts; the subject is assembled by the shared resolver step.
   const authorizationSubject: AuthorizationSubject = assembleAuthorizationSubject({
@@ -277,7 +280,7 @@ export async function authorizeTicketRecordAccess(input: {
   const ticket =
     input.ticketRow ?? (await resolveTicketRecord(input.trx, input.tenant, input.ticketId));
   if (!ticket) {
-    throw new Error('Ticket not found');
+    throw new TicketRecordNotFoundError();
   }
 
   const context = await createTicketAuthorizationContext(input.trx, input.tenant, input.user);
@@ -336,6 +339,16 @@ export class TicketRecordAccessDeniedError extends Error {
   constructor() {
     super('Permission denied: Cannot access ticket');
     this.name = 'TicketRecordAccessDeniedError';
+  }
+}
+
+/** The ticket does not exist in the tenant. Callers also match on the message, so keep it. */
+export class TicketRecordNotFoundError extends Error {
+  readonly code = 'NOT_FOUND';
+
+  constructor() {
+    super('Ticket not found');
+    this.name = 'TicketRecordNotFoundError';
   }
 }
 

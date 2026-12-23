@@ -24,18 +24,22 @@ import {
   assignTeamToProjectTask,
   removeTeamFromProjectTask,
   addTicketLinkAction,
+  setTicketLinkBillingAction,
+  deleteTaskTicketLinkAction,
   deleteTaskTicketLinksByTicketIdAction,
   duplicateTaskToPhase,
   getTaskDependencies,
   addTaskDependency,
+  removeTaskDependency,
   getEffectiveTaskService
 } from '../actions/projectTaskActions';
 import { getCurrentUser, getUserAvatarUrlsBatchAction, searchUsersForMentions } from '@alga-psa/user-composition/actions';
-import { findTagsByEntityId, createTagsForEntity, isTagActionError } from '@alga-psa/tags/actions';
+import { findTagsByEntityId, createTagsForEntity, deleteTag, isTagActionError } from '@alga-psa/tags/actions';
 import { QuickAddTagPicker, TagManager } from '@alga-psa/tags/components';
 import type { PendingTag } from '@alga-psa/types';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { TextEditor } from '@alga-psa/ui/editor';
 import type { BlockNoteEditor } from '@blocknote/core';
@@ -91,6 +95,7 @@ import {
 } from '../lib/taskRichText';
 import { useTranslation } from 'react-i18next';
 import { useFormatters } from '@alga-psa/ui/lib/i18n/client';
+import { useTaskDescriptionUploadSession } from './useTaskDescriptionUploadSession';
 import checklistDnd from './ChecklistDragDrop.module.css';
 
 type ProjectTreeTypes = 'project' | 'phase' | 'status';
@@ -136,7 +141,7 @@ const useFieldFrozen = (): boolean => React.useContext(FrozenFieldContext);
 
 function GatedTextEditor(props: React.ComponentProps<typeof TextEditor>): React.JSX.Element {
   const frozenField = useFieldFrozen();
-  return <TextEditor {...props} editable={!frozenField} />;
+  return <TextEditor {...props} editable={!frozenField && props.editable !== false} uploadFile={frozenField ? undefined : props.uploadFile} />;
 }
 
 export default function TaskForm({
@@ -207,6 +212,37 @@ export default function TaskForm({
   const [projectTreeOptions, setProjectTreeOptions] = useState<Array<TreeSelectOption<'project' | 'phase' | 'status'>>>([]);
   const [selectedPhaseId, setSelectedPhaseId] = useState<string>(phase.phase_id);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const submittingRef = useRef(false);
+  const [isFinalizingDelete, setIsFinalizingDelete] = useState(false);
+  const [isFinalizingCancel, setIsFinalizingCancel] = useState(false);
+  const descriptionUploads = useTaskDescriptionUploadSession(
+    phase.phase_id, task?.task_id, currentUserId,
+    !screen.readOnly && !frozen('description') && !screen.hiddenFields.includes('description'),
+    onClose,
+  );
+  const liveDescription = () => serializeTaskDescriptions(
+    (blockNoteEditorRef.current?.document as PartialBlock[] | undefined) ?? descriptionContent,
+  );
+  const committedTaskRef = useRef<IProjectTask | null>(null);
+  // Keep completed post-create work across reconciliation and linking retries.
+  const completedCreateWork = useRef(new Map<string, unknown>());
+  const finishCreateWork = async <T,>(key: string, work: () => Promise<T>): Promise<T> => {
+    if (completedCreateWork.current.has(key)) return completedCreateWork.current.get(key) as T;
+    const result = await work();
+    if (isReturnedActionError(result)) throw new Error(getErrorMessage(result));
+    completedCreateWork.current.set(key, result);
+    return result;
+  };
+  const recoverDescriptionSave = async () => {
+    const committedId = committedTaskRef.current?.task_id ?? await descriptionUploads.committedTaskId();
+    if (!committedId) return null;
+    const saved = await projectSource.tasks.get(committedId);
+    if (!saved || isReturnedActionError(saved)) throw new Error('Could not reload the saved task. Please retry.');
+    committedTaskRef.current = saved;
+    // Recovery identifies the task; the normal submission path still saves the
+    // latest fields and completes pending links, resources, dependencies and tags.
+    return saved;
+  };
   const [checklistItems, setChecklistItems] = useState<Omit<ITaskChecklistItem, 'tenant'>[]>(task?.checklist_items || []);
   const initialChecklistItems = useRef(checklistItems);
   const [isEditingChecklist, setIsEditingChecklist] = useState(false);
@@ -692,14 +728,16 @@ export default function TaskForm({
   };
 
   const handleMoveConfirm = async () => {
-    if (!task || !writable('phase_id')) return;
-
+    if (!task || !writable('phase_id') || isFinalizingCancel || isFinalizingDelete || submittingRef.current || descriptionUploads.hasPendingWork()) return;
+    submittingRef.current = true;
     setIsSubmitting(true);
     try {
-      await saveNativeEdit(task);
+      const recoveredTask = await recoverDescriptionSave();
+      await saveNativeEdit(task, recoveredTask);
     } catch (error) {
       handleError(error, taskFormT('moveFailed', 'Failed to move task'));
     } finally {
+      submittingRef.current = false;
       setIsSubmitting(false);
       setShowMoveConfirmation(false);
     }
@@ -903,7 +941,7 @@ export default function TaskForm({
     });
   };
 
-  const saveNativeEdit = async (task: IProjectTask) => {
+  const saveNativeEdit = async (task: IProjectTask, recoveredTask: IProjectTask | null) => {
     const changes = getTaskEditChanges(task);
     const { phase_id, project_status_mapping_id, resources, ...fields } = changes;
     const movePhase = writable('phase_id') && typeof phase_id === 'string' ? phase_id : undefined;
@@ -911,10 +949,9 @@ export default function TaskForm({
       ? selectedStatusId : undefined;
     const patch = Object.fromEntries(Object.entries(fields).filter(([field]) =>
       writable(field) && (field !== 'description' || writable('description_rich_text')))) as Partial<IProjectTask>;
-    if ('description' in patch) {
-      Object.assign(patch, serializeTaskDescriptions(
-        (blockNoteEditorRef.current?.document as PartialBlock[] | undefined) ?? descriptionContent
-      ));
+    const uploadArgs = descriptionUploads.saveArgs();
+    if (writable('description') && writable('description_rich_text') && ('description' in patch || uploadArgs.length > 0)) {
+      Object.assign(patch, liveDescription());
     }
     if ('start_date' in patch) patch.start_date = startDate ?? null;
     if ('due_date' in patch) patch.due_date = dueDate ?? null;
@@ -928,7 +965,10 @@ export default function TaskForm({
 
     let result: IProjectTask | null = task;
     if (movePhase || status) {
-      const moved = await moveTaskToPhase(task.task_id, movePhase ?? task.phase_id, status);
+      const targetPhaseId = movePhase ?? task.phase_id;
+      const moved = recoveredTask?.phase_id === targetPhaseId && (!status || recoveredTask.project_status_mapping_id === status)
+        ? recoveredTask
+        : await moveTaskToPhase(task.task_id, targetPhaseId, status);
       if (isReturnedActionError(moved)) {
         toast.error(getErrorMessage(moved));
         return;
@@ -940,7 +980,7 @@ export default function TaskForm({
       const destinationPatch = Object.fromEntries(Object.entries(patch)
         .filter(([field]) => !result?.hidden_fields?.includes(field))) as Partial<IProjectTask>;
       if (Object.keys(destinationPatch).length) {
-        const updated = await updateTaskWithChecklist(task.task_id, destinationPatch);
+        const updated = await updateTaskWithChecklist(task.task_id, destinationPatch, ...uploadArgs);
         if (isReturnedActionError(updated)) {
           toast.error(getErrorMessage(updated));
           // A successful move already changed membership in the source view.
@@ -950,6 +990,9 @@ export default function TaskForm({
           }
           return;
         }
+        if (!updated) throw new Error('Task save failed. Please retry.');
+        descriptionUploads.recordSavedTask(updated.task_id);
+        await descriptionUploads.reconcileSaved();
         result = updated;
       }
 
@@ -966,10 +1009,12 @@ export default function TaskForm({
 
   const performSubmit = async () => {
     // A read-only screen offers no write; Enter in a field must not reach the native submit path either.
-    if (screen.readOnly) return;
+    if (screen.readOnly || isFinalizingCancel || isFinalizingDelete || submittingRef.current || descriptionUploads.hasPendingWork()) return;
+    submittingRef.current = true;
     setIsSubmitting(true);
 
     try {
+      const recoveredTask = await recoverDescriptionSave();
       let resultTask: IProjectTask | null = null;
 
       // Convert empty string to null for database
@@ -1014,7 +1059,7 @@ export default function TaskForm({
       }
 
       if (mode === 'edit' && task?.task_id) {
-        await saveNativeEdit(task);
+        await saveNativeEdit(task, recoveredTask);
       } else {
         // Create mode
         const taskData = {
@@ -1022,7 +1067,7 @@ export default function TaskForm({
           ...(projectStatuses.length && selectedStatusId ? { project_status_mapping_id: selectedStatusId } : {}),
           // The server generates the authoritative WBS code; the phase value may be redacted.
           wbs_code: '',
-          ...serializeTaskDescriptions(descriptionContent),
+          ...liveDescription(),
           assigned_to: finalAssignedTo,
           assigned_team_id: assignedTeamId || null,
           estimated_hours: Math.round(estimatedHours * 60), // Convert hours to minutes for storage
@@ -1035,32 +1080,75 @@ export default function TaskForm({
         };
 
         // Create the task first
-        resultTask = await addTaskToPhase(phase.phase_id, taskData, checklistItems);
+        resultTask = recoveredTask
+          ? await updateTaskWithChecklist(recoveredTask.task_id, { ...taskData, wbs_code: recoveredTask.wbs_code, checklist_items: checklistItems }, ...descriptionUploads.saveArgs())
+          : await addTaskToPhase(phase.phase_id, taskData, checklistItems, ...descriptionUploads.saveArgs());
         if (isReturnedActionError(resultTask)) {
           toast.error(getErrorMessage(resultTask));
           return;
         }
 
+        if (!resultTask) throw new Error('Task save failed. Please retry.');
+        descriptionUploads.recordSavedTask(resultTask.task_id);
         if (resultTask) {
+          committedTaskRef.current = resultTask;
+          const createdTaskId = resultTask.task_id;
           let linkingFailed = false;
           try {
-            if (assignedTeamId) {
-              const assignResult = await assignTeamToProjectTask(resultTask.task_id, assignedTeamId);
+            // Reconcile persisted team state, including removal or a response
+            // lost after assignment. The task model does not write this field.
+            if (recoveredTask?.assigned_team_id && recoveredTask.assigned_team_id !== assignedTeamId) {
+              // Keep people here: the latest primary was saved above and the
+              // resource reconciliation below applies the current agent list.
+              const removeResult = await removeTeamFromProjectTask(createdTaskId, { mode: 'keep_all' });
+              if (isReturnedActionError(removeResult)) throw new Error(getErrorMessage(removeResult));
+            }
+            if (assignedTeamId && (!recoveredTask || recoveredTask.assigned_team_id !== assignedTeamId)) {
+              const assignResult = await assignTeamToProjectTask(createdTaskId, assignedTeamId);
               if (isReturnedActionError(assignResult)) {
                 throw new Error(getErrorMessage(assignResult));
               }
             }
-            // Add task resources
-            if (tempTaskResources.length > 0) {
-              const resourceResult = await addTaskResourcesAction(resultTask.task_id, tempTaskResources.map(r => r.additional_user_id));
+            resultTask = { ...resultTask, assigned_team_id: assignedTeamId };
+            committedTaskRef.current = resultTask;
+            // Retry against persisted assignments: an earlier save may have
+            // added agents before reconciliation or its response failed.
+            const savedResources = recoveredTask ? await projectSource.tasks.resources(createdTaskId) : [];
+            if (isReturnedActionError(savedResources)) throw new Error(getErrorMessage(savedResources));
+            const desiredAgentIds = tempTaskResources.map(r => r.additional_user_id);
+            for (const resource of savedResources) {
+              if (!desiredAgentIds.includes(resource.additional_user_id)) {
+                const result = await removeTaskResourceAction(resource.assignment_id);
+                if (isReturnedActionError(result)) throw new Error(getErrorMessage(result));
+              }
+            }
+            const missingAgentIds = desiredAgentIds.filter(id => !savedResources.some(r => r.additional_user_id === id));
+            if (missingAgentIds.length > 0) {
+              const resourceResult = await addTaskResourcesAction(createdTaskId, missingAgentIds);
               if (isReturnedActionError(resourceResult)) {
                 throw new Error(getErrorMessage(resourceResult));
               }
             }
 
-            // Add ticket links using the actual task ID and phase ID
+            // A prior attempt may have committed links before a later failure.
+            // Read persisted links on retry so billing edits, removals and lost
+            // action responses are reconciled against the latest form state.
+            const savedLinks = recoveredTask ? await projectSource.tasks.ticketLinks(createdTaskId) : [];
+            if (isReturnedActionError(savedLinks)) throw new Error(getErrorMessage(savedLinks));
+            for (const savedLink of savedLinks) {
+              if (!pendingTicketLinks.some(link => link.ticket_id === savedLink.ticket_id)) {
+                const result = await deleteTaskTicketLinkAction(savedLink.link_id);
+                if (isReturnedActionError(result)) throw new Error(getErrorMessage(result));
+              }
+            }
             for (const link of pendingTicketLinks) {
-              const linkResult = await addTicketLinkAction(phase.project_id, resultTask.task_id, link.ticket_id, phase.phase_id, link.bill_under_project ?? true);
+              const savedLink = savedLinks.find(saved => saved.ticket_id === link.ticket_id);
+              const billUnderProject = link.bill_under_project ?? true;
+              const linkResult = savedLink
+                ? (savedLink.bill_under_project ?? true) !== billUnderProject
+                  ? await setTicketLinkBillingAction(savedLink.link_id, billUnderProject)
+                  : undefined
+                : await addTicketLinkAction(phase.project_id, createdTaskId, link.ticket_id, phase.phase_id, billUnderProject);
               if (isReturnedActionError(linkResult)) {
                 throw new Error(getErrorMessage(linkResult));
               }
@@ -1069,15 +1157,31 @@ export default function TaskForm({
             // Create document associations for pending documents
             if (pendingDocuments.length > 0) {
               const documentIds = pendingDocuments.map(d => d.document_id);
-              await createDocumentAssociations(resultTask.task_id, 'project_task', documentIds);
+              await finishCreateWork(`documents:${documentIds.slice().sort().join(',')}`, () => createDocumentAssociations(createdTaskId, 'project_task', documentIds));
+              setPendingDocuments([]);
             }
 
-            // Save pending dependencies
-            // Always pass new task as predecessor — addTaskDependency handles the swap for 'blocked_by'
+            // Reconcile against persisted dependencies on retry, including adds
+            // or removals whose responses were lost after committing.
             if (dependenciesRef.current) {
               const pendingDeps = dependenciesRef.current.getPendingDependencies();
+              const savedDeps = recoveredTask ? await getTaskDependencies(createdTaskId) : { predecessors: [], successors: [] };
+              if (isReturnedActionError(savedDeps)) throw new Error(getErrorMessage(savedDeps));
+              const persistedDeps = [...savedDeps.predecessors, ...savedDeps.successors];
+              const matchesDependency = (saved: IProjectTaskDependency, pending: typeof pendingDeps[number]) =>
+                saved.predecessor_task_id === (pending.dependencyType === 'blocked_by' ? pending.targetTaskId : createdTaskId)
+                && saved.successor_task_id === (pending.dependencyType === 'blocked_by' ? createdTaskId : pending.targetTaskId)
+                && saved.dependency_type === (pending.dependencyType === 'blocked_by' ? 'blocks' : pending.dependencyType);
+              for (const saved of persistedDeps) {
+                if (!pendingDeps.some(dep => matchesDependency(saved, dep))) {
+                  const removalResult = await removeTaskDependency(saved.dependency_id);
+                  if (isReturnedActionError(removalResult)) throw new Error(getErrorMessage(removalResult));
+                }
+              }
               for (const dep of pendingDeps) {
-                const dependencyResult = await addTaskDependency(resultTask.task_id, dep.targetTaskId, dep.dependencyType, 0, undefined);
+                if (persistedDeps.some(saved => matchesDependency(saved, dep))) continue;
+                // The action normalizes 'blocked_by' by swapping the tasks.
+                const dependencyResult = await addTaskDependency(createdTaskId, dep.targetTaskId, dep.dependencyType, 0, undefined);
                 if (isReturnedActionError(dependencyResult)) {
                   throw new Error(getErrorMessage(dependencyResult));
                 }
@@ -1088,12 +1192,27 @@ export default function TaskForm({
             linkingFailed = true;
           }
 
-          // Create tags for the new task (always attempt, even if linking failed)
           let readableTags: typeof resultTask.tags = [];
-          if (pendingTags.length > 0) {
+          // Reconcile tags even when another linking step failed. Read mappings
+          // on retry instead of trusting cached additions or their responses.
+          let createdTags: typeof resultTask.tags = [];
+          if (pendingTags.length > 0 || recoveredTask) {
             try {
-              const createdTags = await createTagsForEntity(resultTask.task_id, 'project_task', pendingTags);
+              const savedTags = recoveredTask ? await findTagsByEntityId(createdTaskId, 'project_task') : [];
+              if (isTagActionError(savedTags)) throw new Error(getErrorMessage(savedTags));
+              for (const saved of savedTags) {
+                if (!pendingTags.some(tag => tag.tag_text.trim() === saved.tag_text)) {
+                  const removalResult = await deleteTag(saved.tag_id);
+                  if (isTagActionError(removalResult)) throw new Error(getErrorMessage(removalResult));
+                }
+              }
+              const retainedTags = savedTags.filter(saved => pendingTags.some(tag => tag.tag_text.trim() === saved.tag_text));
+              const missingTags = pendingTags.filter(tag => !retainedTags.some(saved => saved.tag_text === tag.tag_text.trim()));
+              createdTags = [...retainedTags, ...(missingTags.length > 0
+                ? await createTagsForEntity(createdTaskId, 'project_task', missingTags)
+                : [])];
               if (createdTags.length < pendingTags.length) {
+                linkingFailed = true;
                 toast.error(taskFormT('tagCreationPartialFailure', '{{count}} tag(s) could not be created', {
                   count: pendingTags.length - createdTags.length,
                 }));
@@ -1103,10 +1222,14 @@ export default function TaskForm({
                 if (Array.isArray(tags)) readableTags = tags;
               }
             } catch (tagError) {
-              console.error("Error creating task tags:", tagError);
+              handleError(tagError, taskFormT('linkingPartialFailure', 'Task created but failed to link some items'));
+              linkingFailed = true;
             }
           }
 
+          if (linkingFailed) return;
+          await descriptionUploads.reconcileSaved();
+          // Submit task with tags
           onSubmit({ ...resultTask, tags: readableTags });
         }
         onClose();
@@ -1114,6 +1237,7 @@ export default function TaskForm({
     } catch (error) {
       handleError(error, taskFormT('saveFailed', 'Failed to save task'));
     } finally {
+      submittingRef.current = false;
       setIsSubmitting(false);
     }
   };
@@ -1218,11 +1342,19 @@ export default function TaskForm({
       e.preventDefault();
     }
 
-    if (hasChanges()) {
+    if (submittingRef.current || descriptionUploads.isDeletingDraftImages) return;
+    if (hasChanges() || descriptionUploads.isUploading || descriptionUploads.saveArgs().length) {
       setShowCancelConfirm(true);
     } else {
       onClose();
     }
+  };
+
+  const finishCancel = async () => {
+    // All continuation decisions are final. Keep cleanup retryable without
+    // returning to an editor whose image session may already be discarded.
+    setIsFinalizingCancel(true);
+    await descriptionUploads.requestDiscard();
   };
 
   const proceedAfterDocumentCleanup = () => {
@@ -1230,11 +1362,16 @@ export default function TaskForm({
     if (sessionCreatedTickets.length > 0) {
       setShowTicketCleanupConfirm(true);
     } else {
-      onClose();
+      void finishCancel();
     }
   };
 
-  const handleCancelConfirm = () => {
+  const handleCancelConfirm = async () => {
+    if (submittingRef.current) return;
+    continueCancel();
+  };
+
+  const continueCancel = () => {
     setShowCancelConfirm(false);
     // Check for NEW documents (uploaded or created) that need cleanup prompt
     // Linked documents already existed in the system, so they don't need cleanup
@@ -1295,7 +1432,7 @@ export default function TaskForm({
   const handleTicketCleanupKeep = () => {
     // Keep tickets in the system, just close the form
     setShowTicketCleanupConfirm(false);
-    onClose();
+    void finishCancel();
   };
 
   const handleTicketCleanupDelete = async () => {
@@ -1324,7 +1461,7 @@ export default function TaskForm({
     } finally {
       setIsDeletingTickets(false);
       setShowTicketCleanupConfirm(false);
-      onClose();
+      await finishCancel();
     }
   };
 
@@ -1440,10 +1577,13 @@ export default function TaskForm({
   };
 
   const handleDeleteConfirm = async () => {
-    if (!task?.task_id) return;
+    if (!task?.task_id || submittingRef.current) return;
 
+    submittingRef.current = true;
+    setIsFinalizingDelete(true);
     setIsSubmitting(true);
     try {
+      if (!await descriptionUploads.prepareForTaskDeletion()) return;
       const result = await deleteTask(task.task_id);
       if (isReturnedActionError(result)) {
         toast.error(getErrorMessage(result));
@@ -1456,11 +1596,13 @@ export default function TaskForm({
       handleError(error, taskFormT('deleteFailed', 'Failed to delete task'));
     } finally {
       setIsSubmitting(false);
-      setShowDeleteConfirm(false);
+      submittingRef.current = false;
     }
   };
 
   const handleDeleteDismiss = () => {
+    if (submittingRef.current) return;
+    if (isFinalizingDelete) { void finishCancel(); return; }
     setShowDeleteConfirm(false);
   };
 
@@ -1684,21 +1826,23 @@ export default function TaskForm({
     }
   };
 
+  const addTimeEntryButton = mode === 'edit' && !sharedMode && (
+    <Button
+      id='add-time-entry-button'
+      type="button"
+      variant="soft"
+      onClick={handleAddTimeEntry}
+      disabled={isSubmitting || !task?.task_id}
+    >
+      <Clock className="h-4 w-4 mr-2" />
+      {taskFormT('addTimeEntry', 'Add Time Entry')}
+    </Button>
+  );
+
   // Action buttons used in both dialog footer and drawer inline
   const renderActionButtons = (outsideForm: boolean) => (
-    <div className="flex justify-between">
+    <div className="flex justify-between gap-2">
       <div className="flex gap-2">
-        {!inDrawer && (
-          <Button
-            id='cancel-button'
-            type="button"
-            variant="ghost"
-            onClick={handleCancelClick}
-            disabled={isSubmitting}
-          >
-            {t('common:actions.cancel', 'Cancel')}
-          </Button>
-        )}
         {mode === 'edit' && !inDrawer && !sharedMode && (
           <Button
             id='delete-button'
@@ -1711,37 +1855,29 @@ export default function TaskForm({
           </Button>
         )}
       </div>
-      <div className="flex gap-2">
-        {mode === 'edit' && !sharedMode && (
-          <Button
-            id='add-time-entry-button'
-            type="button"
-            variant="soft"
-            onClick={handleAddTimeEntry}
-            disabled={isSubmitting || !task?.task_id}
-          >
-            <Clock className="h-4 w-4 mr-2" />
-            {taskFormT('addTimeEntry', 'Add Time Entry')}
-          </Button>
-        )}
-        {!screen.readOnly && (
-        <Button
-          id='save-button'
-          type={outsideForm ? "button" : "submit"}
-          disabled={isSubmitting || screen.readOnly}
-          className={!taskName.trim() ? 'opacity-50' : ''}
-          {...(outsideForm ? { onClick: () => (document.getElementById('task-form') as HTMLFormElement | null)?.requestSubmit() } : {})}
+      {screen.readOnly ? (
+        <div className="flex gap-2">
+          {addTimeEntryButton}
+          {!inDrawer && (
+            <Button id='cancel-button' type="button" variant="outline" onClick={handleCancelClick} disabled={isSubmitting}>
+              {t('common:actions.cancel', 'Cancel')}
+            </Button>
+          )}
+        </div>
+      ) : (
+        <FormActions
+          id="task-form"
+          cancelId="cancel-button"
+          saveId="save-button"
+          mode={mode}
+          isSaving={isSubmitting}
+          saveDisabled={descriptionUploads.isBusy}
+          onCancel={inDrawer ? undefined : handleCancelClick}
+          onSave={outsideForm ? () => (document.getElementById('task-form') as HTMLFormElement | null)?.requestSubmit() : undefined}
         >
-          {isSubmitting
-            ? (mode === 'edit'
-              ? taskFormT('updating', 'Updating...')
-              : taskFormT('adding', 'Adding...'))
-            : (mode === 'edit'
-              ? taskFormT('update', 'Update')
-              : taskFormT('save', 'Save'))}
-        </Button>
-        )}
-      </div>
+          {addTimeEntryButton}
+        </FormActions>
+      )}
     </div>
   );
 
@@ -1901,6 +2037,8 @@ export default function TaskForm({
               onContentChange={setDescriptionContent}
               editorRef={blockNoteEditorRef}
               searchMentions={searchUsersForMentions}
+              uploadFile={descriptionUploads.uploadFile}
+              editable={!isSubmitting && !isFinalizingDelete && !descriptionUploads.isBusy}
               placeholder={taskFormT('descriptionPlaceholder', 'Add task description...')}
             />
           </div>)}
@@ -2544,6 +2682,7 @@ export default function TaskForm({
 
       <ConfirmationDialog
         isOpen={showCancelConfirm}
+        isConfirming={descriptionUploads.isDeletingDraftImages}
         onClose={handleCancelDismiss}
         onConfirm={handleCancelConfirm}
         title={mode === 'create'
@@ -2553,6 +2692,21 @@ export default function TaskForm({
         confirmLabel={taskFormT('discardChanges', 'Discard changes')}
         cancelLabel={taskFormT('continueEditing', 'Continue editing')}
       />
+
+      <Dialog
+        isOpen={isFinalizingCancel}
+        onClose={() => {}}
+        hideCloseButton
+        title={taskFormT('discardChanges', 'Discard changes')}
+      >
+        <DialogContent>
+          <Button id="retry-description-discard" onClick={finishCancel} disabled={descriptionUploads.isDeletingDraftImages}>
+            {descriptionUploads.isDeletingDraftImages
+              ? taskFormT('deleting', 'Deleting...')
+              : taskFormT('discardChanges', 'Discard changes')}
+          </Button>
+        </DialogContent>
+      </Dialog>
 
       {/* Document cleanup confirmation - shown when canceling with new documents (uploaded/created) */}
       <ConfirmationDialog
@@ -2643,6 +2797,7 @@ export default function TaskForm({
         isOpen={showDeleteConfirm}
         onClose={handleDeleteDismiss}
         onConfirm={handleDeleteConfirm}
+        isConfirming={isSubmitting || descriptionUploads.isDeletingDraftImages}
         title={taskFormT('deletingTitle', 'Delete Task')}
         message={taskFormT('deleteMessage', 'Are you sure you want to delete task "{{taskName}}"? This action cannot be undone.', {
           taskName,

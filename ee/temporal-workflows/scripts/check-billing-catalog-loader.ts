@@ -11,8 +11,8 @@
  *   npm run check:billing-catalog-loader -- --tenant <uuid>
  *
  * Run it with STRIPE_CO_MANAGED_USER_PRICE_ID and STRIPE_ACCOUNT_ID unset to prove the DB catalog alone
- * decides. Without PostHog the release flag needs tenant targeting
- * (FEATURE_FLAG_TENANTS__RELEASE_V2_0_FEATURE=<tenant>), otherwise the decision reads `flag-unavailable`.
+ * decides. No feature-flag configuration is needed: admission is the tenant's entitlement (or an
+ * eligible hosted trial), so the decision never reads a flag.
  * Exit code: 0 when admitted, 1 when closed, 2 on a usage or runtime error.
  *
  * It lives in scripts/, outside the worker's src/ tree, because it loads the seat capability resolvers
@@ -22,7 +22,7 @@
  * Example against a local review database and Stripe emulator:
  *   env -u STRIPE_CO_MANAGED_USER_PRICE_ID -u STRIPE_ACCOUNT_ID DB_HOST=127.0.0.1 DB_PORT=5826 \
  *     DB_NAME_SERVER=server DB_USER_ADMIN=postgres DB_PASSWORD_ADMIN=... \
- *     FEATURE_FLAG_TENANTS__RELEASE_V2_0_FEATURE=<tenant> STRIPE_SECRET_KEY=sk_test_... \
+ *     STRIPE_SECRET_KEY=sk_test_... \
  *     STRIPE_API_BASE_URL=http://localhost:4826 \
  *     npm run check:billing-catalog-loader -- --tenant <tenant>
  */

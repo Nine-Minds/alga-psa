@@ -47,6 +47,7 @@
     "daysRemaining": "{{count}} {{unit}} resterend"
   },
   "features": {
+    "clientServiceSummary": "Serviceoverzicht voor klanten",
     "integrations": "Integraties — verbind agenda, Teams, Entra en andere externe diensten",
     "extensions": "Uitbreidingen — installeer en beheer marketplace-uitbreidingen voor uw werkruimte",
     "sso": "Single Sign-On — configureer SSO en OAuth-identiteitsproviders voor uw team",
@@ -411,8 +412,7 @@
       "pack": "Aan te schaffen pakket",
       "selectPack": "Selecteer een pakket",
       "save": "Automatisch opwaarderen opslaan",
-      "saved": "Instellingen voor automatisch opwaarderen opgeslagen",
-      "saving": "Opslaan…"
+      "saved": "Instellingen voor automatisch opwaarderen opgeslagen"
     },
     "history": {
       "title": "Gebruiksgeschiedenis",

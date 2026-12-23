@@ -17,6 +17,11 @@ const completeOnboardingWizardMock = vi.hoisted(() => vi.fn());
 const getOnboardingWizardStateMock = vi.hoisted(() => vi.fn());
 const getQboCustomersMock = vi.hoisted(() => vi.fn());
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+
 vi.mock('../../actions/qboOnboardingActions', () => ({
   getCustomerMatchCandidates: async (...args: unknown[]) => getCustomerMatchCandidatesMock(...args),
   linkClientToQboCustomer: async () => ({ linked: true }),

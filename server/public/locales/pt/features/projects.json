@@ -62,11 +62,9 @@
     "endDate": "Data de término",
     "endDatePlaceholder": "Data de término",
     "cancelEditing": "Cancelar edição",
-    "saveChanges": "Salvar alterações",
     "editPhase": "Fase de edição",
     "deletePhase": "Excluir fase",
     "cancel": "Cancelar",
-    "save": "Salvar",
     "taskCount_other": "Tarefas {{count}}",
     "startLabel": "Começar",
     "dueLabel": "Devido",
@@ -187,18 +185,17 @@
     "updateError": "Falha ao atualizar o projeto",
     "unsavedTitle": "Alterações não salvas",
     "unsavedMessage": "Você tem alterações não salvas. Tem certeza de que deseja cancelar?",
-    "saveTitle": "Salvar alterações",
     "saveMessage": "Tem certeza de que deseja salvar suas alterações e fechar a gaveta?",
     "continueEditing": "Continuar editando",
     "discardChanges": "Descartar alterações",
     "saveAndClose": "Salvar e fechar",
-    "saving": "Salvando...",
     "serviceLabel": "Serviço padrão (para entradas de horas)",
     "noService": "Sem serviço",
     "servicePlaceholder": "Selecione o serviço padrão",
     "serviceHelp": "Usado nas entradas de horas deste projeto quando nem a tarefa nem a sua fase define um serviço."
   },
   "projectDetail": {
+    "permissionDenied": "Você não tem permissão para visualizar este projeto.",
     "allAgents": "Todos os agentes",
     "primaryAssigneeOnly": "Mostrar apenas tarefas em que o agente selecionado é o responsável principal",
     "taskType": "Tipo de tarefa",
@@ -425,10 +422,6 @@
     "deleteTicketsLabel": "Excluir tickets",
     "keepTicketsLabel": "Guarde os tickets",
     "deleting": "Excluindo...",
-    "save": "Salvar",
-    "update": "Atualizar",
-    "adding": "Adicionando...",
-    "updating": "Atualizando...",
     "deletedSuccess": "Tarefa excluída com sucesso",
     "movedSuccess": "Tarefa movida com sucesso",
     "duplicatedSuccess": "Tarefa \"{{taskName}}\" duplicada com sucesso!",
@@ -504,8 +497,6 @@
     "editDocumentTitle": "Editar documento",
     "viewDocumentTitle": "Ver documento",
     "pdfLabel": "PDF",
-    "save": "Salvar",
-    "saving": "Salvando...",
     "downloadFile": "Baixar arquivo",
     "selectFolderTitle": "Selecione a pasta para o novo documento",
     "selectFolderDescription": "Escolha onde salvar este novo documento"
@@ -1256,7 +1247,6 @@
       "editTitle": "Editar tarefa",
       "addAction": "Adicionar tarefa",
       "updateAction": "Atualizar tarefa",
-      "saving": "Salvando...",
       "saveFailed": "Falha ao salvar a tarefa",
       "taskNameRequired": "O nome da tarefa é obrigatório",
       "taskNamePlaceholder": "Insira o nome da tarefa",
@@ -1473,7 +1463,6 @@
     "errorWithMessage": "Erro: {{message}}",
     "notFoundOrNoAccess": "Projeto não encontrado ou você não tem acesso a este projeto."
   },
-  "backToProjects": "Voltar para Projetos",
   "invalidProjectData": "Dados de projeto inválidos",
   "viewDetails": "Ver detalhes →",
   "details": "Detalhes",
@@ -1672,8 +1661,7 @@
     "cancel": "Cancelar",
     "delete": "Excluir",
     "done": "Feito",
-    "edit": "Editar",
-    "save": "Salvar"
+    "edit": "Editar"
   },
   "loadError": "Não foi possível carregar os projetos",
   "billingView": "Faturação",
@@ -1830,7 +1818,6 @@
       "date": "Data de acionamento",
       "datePlaceholder": "Selecione uma data",
       "add": "Adicionar entrada",
-      "saving": "A guardar...",
       "created": "Entrada do calendário adicionada",
       "updated": "Entrada do calendário atualizada",
       "errorDescription": "É necessária uma descrição",
@@ -1854,7 +1841,6 @@
       "thresholdsHint": "Percentagens do limite separadas por vírgulas.",
       "noCap": "Sem limite",
       "saved": "Limite orçamental atualizado",
-      "saving": "A guardar...",
       "errorAmount": "Introduza um limite superior a zero"
     },
     "generateProjectInvoice": "Gerar fatura do projeto",
@@ -1877,7 +1863,6 @@
       "noRemap": "Sem nova associação",
       "saved": "Substituição de tarifa guardada",
       "deleted": "Substituição de tarifa removida",
-      "saving": "A guardar...",
       "errorPhase": "Selecione uma fase",
       "errorRate": "Introduza uma tarifa válida",
       "errorRequirement": "Defina uma tarifa ou um serviço de substituição"
@@ -2112,7 +2097,6 @@
     "actionFailed": "Isso não funcionou. Tente novamente.",
     "installed": "{{count}} item(ns) instalado(s). Agora são materiais do projeto.",
     "installFailed": "Falha na instalação.",
-    "backToProject": "← Voltar ao projeto",
     "title": "Preparação",
     "heading": "Preparação",
     "intro": "Reserve e prepare o equipamento antes da instalação, embale-o em caixas etiquetadas e, em seguida, instale-o. O estoque só é usado, e se torna faturável, quando um item é instalado.",
@@ -2275,6 +2259,5 @@
         "inventoryStock": "Você precisa de acesso ao estoque para ver os níveis de estoque."
       }
     }
-  },
-  "backToSharedTasks": "← Voltar às tarefas partilhadas"
+  }
 }

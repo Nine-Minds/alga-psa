@@ -5,6 +5,8 @@ import { getAdminConnection } from '@alga-psa/db/admin.js';
 import {
   LEGACY_PER_TENANT_SCHEDULE_PREFIXES,
   listMaintenanceFanoutSchedules,
+  registerMaintenanceSchedule,
+  SCHEDULE_REMINDER_SCAN_SCHEDULE,
   TIER_FEATURES,
   tierHasFeature,
 } from '@alga-psa/types';
@@ -495,6 +497,11 @@ export async function setupSchedules() {
     // global Temporal Schedule each, fanning out across tenants server-side.
     // overlap=SKIP + a short catchup window prevent run pile-up and
     // post-downtime replay storms; crons keep their original (UTC) cadence.
+    // The server registers the executable descriptor in its own process.
+    // The worker only needs the shared schedule data.
+    if (!listMaintenanceFanoutSchedules().some(({ jobName }) => jobName === SCHEDULE_REMINDER_SCAN_SCHEDULE.jobName)) {
+      registerMaintenanceSchedule(SCHEDULE_REMINDER_SCAN_SCHEDULE);
+    }
     for (const { jobName, cron } of listMaintenanceFanoutSchedules()) {
       await upsertSchedule(client, `maintenance-fanout:${jobName}`, {
         spec: {
