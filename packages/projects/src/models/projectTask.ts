@@ -32,6 +32,9 @@ const ProjectTaskModel = {
       if (!tenant) {
         throw new Error('Tenant context is required');
       }
+      if (!taskData.project_status_mapping_id) {
+        throw new Error('No valid status mapping found for task creation');
+      }
       const phase = await ProjectModel.getPhaseById(knexOrTrx, tenant, phaseId);
 
       if (!phase) {
@@ -125,6 +128,7 @@ const ProjectTaskModel = {
         if (validColumns.includes(key)) {
           const typedKey = key as keyof IProjectTask;
           const value = taskData[typedKey];
+          if (value === undefined) continue;
           
           switch(typedKey) {
             case 'assigned_to':
@@ -165,7 +169,7 @@ const ProjectTaskModel = {
               }
               break;
             case 'service_id':
-              finalTaskData[typedKey] = (value === '' || value === undefined) ? null : value as string | null;
+              finalTaskData[typedKey] = value === '' ? null : value as string | null;
               break;
           }
         }

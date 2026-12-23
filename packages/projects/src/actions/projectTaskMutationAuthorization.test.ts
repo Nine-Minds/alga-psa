@@ -72,10 +72,17 @@ vi.mock('../models/projectTask', () => ({ default: {
 vi.mock('@alga-psa/projects/models/project', () => ({ default: {
   getById: async (_trx: unknown, _tenant: string, project_id: string) => ({ project_id, client_id: 'c1', assigned_to: 'u1' }),
   getPhaseById: async () => ({ phase_id: 'phase1', project_id: 'p1' }),
+  getProjectTaskStatuses: async () => [{ project_status_mapping_id: 'mapping1', is_visible: true, is_closed: false }],
 } }));
 vi.mock('../lib/projectReadAuthorization', () => ({
+  authorizeProjectsByIds: async (_trx: unknown, _tenant: string, _user: unknown, ids: string[]) =>
+    ids.map(project_id => ({ project: { project_id }, ...state.readDecision, governed: false })),
   createProjectReadAuthorizer: async (_trx: unknown, _tenant: string, _user: unknown, action = 'read') => async () =>
     action === 'read' ? state.readDecision : state.decision,
+}));
+vi.mock('../lib/projectTaskReadProjection', async importOriginal => ({
+  ...await importOriginal<typeof import('../lib/projectTaskReadProjection')>(),
+  loadAuthorizedProjectTasks: async () => [{ ...state.task }],
 }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: vi.fn(), publishWorkflowEvent: vi.fn() }));
 vi.mock('@alga-psa/tags/actions/tagActions', () => ({ bulkApplyTagsToEntities: vi.fn(), findTagsByEntityIds: vi.fn() }));

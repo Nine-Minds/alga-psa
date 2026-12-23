@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { IProjectTask, ProjectStatus, IProjectTicketLinkWithDetails, ITaskType, IProjectTaskDependency } from '@alga-psa/types';
 import { IUserWithRoles } from '@alga-psa/types';
 import { ITag } from '@alga-psa/types';
@@ -8,6 +9,7 @@ import { IPriority, IStandardPriority } from '@alga-psa/types';
 import StatusColumn from './StatusColumn';
 import {
   createFallbackStatus,
+  createHiddenStatus,
   partitionStatusScope,
 } from '../lib/statusScopeUtils';
 import { calculateColumnWidth, calculateCardGap } from './KanbanZoomControl';
@@ -145,6 +147,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
   onHideColumn,
   taskTypes,
 }) => {
+  const { t } = useTranslation('features/projects');
   // Calculate column width and card gap based on zoom level
   const columnWidth = calculateColumnWidth(zoomLevel);
   const cardGap = calculateCardGap(zoomLevel);
@@ -187,7 +190,14 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
   // (never the display-filtered subset), so a user-hidden in-scope status's
   // tasks stay hidden and only true cross-scope orphans surface here.
   const scopeStatuses = effectiveStatuses || statuses;
-  const orphanTasks = partitionStatusScope(scopeStatuses, enrichedPhaseTasks).orphanTasks;
+  const hiddenStatusTasks = enrichedPhaseTasks.filter((task) => task.status_hidden);
+  const orphanTasks = partitionStatusScope(scopeStatuses, enrichedPhaseTasks).orphanTasks
+    .filter((task) => !task.status_hidden);
+  const hiddenStatus = createHiddenStatus(t('projectDetail.statusHidden', 'Status hidden'));
+  const unclassifiedColumns = [
+    { status: hiddenStatus, tasks: hiddenStatusTasks, statusHidden: true },
+    { status: createFallbackStatus(), tasks: orphanTasks, statusHidden: false },
+  ];
 
   return (
     <div className={styles.kanbanBoard} data-kanban-board="true">
@@ -198,7 +208,9 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
         const darkBackgroundColor = configuredColor ? '' : darkCycleColors[index % darkCycleColors.length];
         const borderColor = configuredColor ? '' : borderColors[index % borderColors.length];
 
-        const statusTasks = enrichedPhaseTasks.filter((task: IProjectTask) => task.project_status_mapping_id === status.project_status_mapping_id);
+        const statusTasks = enrichedPhaseTasks.filter((task) =>
+          !task.status_hidden && task.project_status_mapping_id === status.project_status_mapping_id,
+        );
 
         const statusIcon = getStatusIcon(status);
 
@@ -256,11 +268,13 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
           />
         );
       })}
-      {orphanTasks.length > 0 && (
+      {unclassifiedColumns.filter(({ tasks }) => tasks.length > 0).map(({ status, tasks: columnTasks, statusHidden }) => (
         <StatusColumn
-          status={createFallbackStatus()}
+          key={status.project_status_mapping_id}
+          status={status}
           tasks={enrichedTasks}
-          displayTasks={orphanTasks}
+          displayTasks={columnTasks}
+          statusHidden={statusHidden}
           users={users}
           taskTypes={taskTypes}
           ticketLinks={ticketLinks}
@@ -272,8 +286,8 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
           priorities={priorities}
           statusIcon={<Clipboard className="w-4 h-4" />}
           backgroundColor=""
-          darkBackgroundColor="bg-amber-100 dark:bg-amber-950/40"
-          borderColor="border-amber-300 dark:border-amber-800"
+          darkBackgroundColor={statusHidden ? '' : 'bg-amber-100 dark:bg-amber-950/40'}
+          borderColor={statusHidden ? 'border-[rgb(var(--color-border-200))]' : 'border-amber-300 dark:border-amber-800'}
           isAddingTask={false}
           selectedPhase={selectedPhase}
           avatarUrls={avatarUrls}
@@ -282,7 +296,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
           columnWidth={columnWidth}
           cardGap={cardGap}
           zoomLevel={zoomLevel}
-          hideHeader={hideHeader}
+          hideHeader={hideHeader && !statusHidden}
           isRevealedHidden={false}
           onDrop={() => undefined}
           onDragOver={onDragOver}
@@ -305,7 +319,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
           onDeleteTaskClick={onDeleteTaskClick}
           onTaskTagsChange={onTaskTagsChange}
         />
-      )}
+      ))}
     </div>
   );
 };

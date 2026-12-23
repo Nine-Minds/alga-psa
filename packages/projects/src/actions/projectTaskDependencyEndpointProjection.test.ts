@@ -20,7 +20,7 @@ vi.mock('@alga-psa/auth', () => ({ withAuth: (fn: (...args: any[]) => unknown) =
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: async () => ({ knex: {} }),
-  withTransaction: async (_db: unknown, fn: (trx: unknown) => unknown) => fn({}),
+  withTransaction: async (_db: unknown, fn: (trx: unknown) => unknown) => fn({ raw: (sql: string, bindings: unknown[]) => ({ sql, bindings }) }),
   tenantDb: () => ({ tenantJoin: () => undefined, table: (name: string) => {
     const table = name.replace(/ as .*/, '');
     const alias = name.includes(' as ') ? name.split(' as ')[1] : table;
@@ -34,6 +34,7 @@ vi.mock('@alga-psa/db', () => ({
       },
       whereIn(field: string, values: unknown[]) { this.filters[field] = values; return this; },
       orderBy() { return this; },
+      orderByRaw() { return this; },
       groupBy() { return this; },
       count() { return this; },
       select(...columns: string[]) { this.columns = columns; return this; },
@@ -47,15 +48,36 @@ vi.mock('@alga-psa/db', () => ({
       then(resolve: (rows: unknown[]) => unknown, reject: (error: unknown) => unknown) {
         let rows: unknown[] = [];
         if (table === 'project_task_dependencies') {
-          if (query.columns.some((column: string) => column.includes('predecessor_task_name'))) {
+          if (query.filters['ptd.successor_task_id']) {
             rows = state.dependencies.predecessors.map((row) => ({ ...row, predecessor_wbs_code: row.predecessor_task_wbs_code }));
           } else {
             rows = state.dependencies.successors.map((row) => ({ ...row, successor_wbs_code: row.successor_task_wbs_code }));
           }
         } else if (table === 'project_phases') {
           rows = state.phases;
+        } else if (table === 'project_tasks' && alias === 'pt') {
+          const ids = query.filters['pt.task_id'] as string[];
+          rows = ids.map(task_id => ({ task_id, project_id: state.taskOwners[task_id] }));
         } else if (table === 'project_tasks' && alias === 'project_tasks') {
-          rows = state.tasks;
+          const tasks = [
+            ...state.tasks,
+            ...state.dependencies.predecessors.map(row => row.predecessor_task),
+            ...state.dependencies.successors.map(row => row.successor_task),
+          ];
+          const ids = query.filters['project_tasks.task_id'] as string[] | undefined;
+          rows = tasks.filter(task => (
+            state.taskOwners[task.task_id] === query.filters['project_phases.project_id']
+            && (!ids || ids.includes(task.task_id))
+          )).map(task => {
+            const projected = { ...task } as Record<string, unknown>;
+            for (const expression of query.columns) {
+              if (typeof expression !== 'object' || !expression) continue;
+              const { sql, bindings } = expression as unknown as { sql: string; bindings: string[] };
+              if (sql === '?::text as task_name') projected.task_name = bindings[0];
+              if (sql === 'NULL::text as ??') projected[bindings[0]] = null;
+            }
+            return projected;
+          });
         }
         return Promise.resolve(rows).then(resolve, reject);
       },
@@ -76,6 +98,10 @@ vi.mock('../models/projectTask', () => ({ default: {
   getTaskResourcesForTasks: async () => [],
 } }));
 vi.mock('../lib/projectReadAuthorization', () => ({
+  authorizeProjectsByIds: async (_trx: unknown, _tenant: string, _user: unknown, ids: string[]) =>
+    ids.map(project_id => ({
+      project: { project_id }, allowed: true, redactedFields: [], governed: false, ...state.decisions.get(project_id),
+    })),
   createProjectReadAuthorizer: async () => async (project: { project_id?: string }) =>
     state.decisions.get(project.project_id ?? '') ?? { allowed: true, redactedFields: [] },
 }));
@@ -97,9 +123,9 @@ describe('dependency endpoint project authorization and projection', () => {
 
     expect(result.predecessors).toHaveLength(1);
     expect(result.predecessors[0]).toMatchObject({
-      predecessor_task_name: '',
-      predecessor_task_wbs_code: '',
-      predecessor_task: { task_name: '', wbs_code: '' },
+      predecessor_task_name: 'Project task',
+      predecessor_task_wbs_code: null,
+      predecessor_task: { task_name: 'Project task', wbs_code: null },
     });
   });
 
@@ -123,8 +149,8 @@ describe('dependency endpoint project authorization and projection', () => {
     const result = await read();
     const dependencies = getDeps(result);
     expect(dependencies).toHaveLength(1);
-    expect(dependencies[0].predecessor_task.task_name).toBe('');
-    expect(dependencies[0].predecessor_task.wbs_code).not.toBe('1.8');
+    expect(dependencies[0].predecessor_task.task_name).toBe('Project task');
+    expect(dependencies[0].predecessor_task.wbs_code).toBeNull();
   });
 
   it.each([
@@ -146,9 +172,7 @@ describe('dependency endpoint project authorization and projection', () => {
     state.decisions.set('p2', { allowed: true, redactedFields: ['project_tasks.*'] });
     const result = await read();
     const dependencies = getDeps(result);
-    expect(dependencies).toHaveLength(2);
-    expect(dependencies[0].predecessor_task.task_name).toBe('');
-    expect(dependencies[0].predecessor_task.wbs_code).toBe('');
-    expect(dependencies[1].predecessor_task.task_name).toBe('Redact name');
+    expect(dependencies).toHaveLength(1);
+    expect(dependencies[0].predecessor_task.task_name).toBe('Redact name');
   });
 });

@@ -16,6 +16,8 @@ import {
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 
+import { coManagedProjectFamilyMask, projectStatusesHidden } from '@alga-psa/co-managed/projectFieldMask';
+import { authorizeProjectsByIds } from '../lib/projectReadAuthorization';
 import { getScopedProjectStatusMappings, ProjectStatusMappingDetails } from '../lib/projectStatusMappingUtils';
 import { validateData } from '@alga-psa/validation';
 import { updateProjectStatusMappingSchema } from '../schemas/project.schemas';
@@ -227,25 +229,6 @@ export async function buildTenantProjectStatusDeletionValidation(
   };
 }
 
-async function assertProjectReadAllowed(
-  trx: Knex.Transaction,
-  tenant: string,
-  user: IUserWithRoles,
-  projectId: string
-): Promise<IProject> {
-  const project = await ProjectModel.getById(trx, tenant, projectId);
-  if (!project) {
-    throw new Error('Project not found');
-  }
-
-  const authorizeProjectRead = await createProjectReadAuthorizer(trx, tenant, user, 'read');
-  const decision = await authorizeProjectRead(project);
-  if (!decision.allowed) {
-    throw new Error('Permission denied: Cannot read project');
-  }
-  return project;
-}
-
 async function assertProjectMutationAllowed(
   trx: Knex.Transaction,
   tenant: string,
@@ -396,6 +379,18 @@ export const addStatusToProject = withAuth(async (
   }
 });
 
+async function getVisibleProjectStatusRedactions(
+  trx: Knex.Transaction, tenant: string, user: IUserWithRoles, projectId: string,
+): Promise<string[] | null> {
+  const [decision] = await authorizeProjectsByIds(trx, tenant, user, [projectId]);
+  if (!decision?.allowed || coManagedProjectFamilyMask(decision.redactedFields, 'project').dropRow) {
+    throw new Error('Permission denied: Cannot read project');
+  }
+  if (projectStatusesHidden(decision.redactedFields)
+    || coManagedProjectFamilyMask(decision.redactedFields, 'project_phase').dropRow) return null;
+  return decision.redactedFields;
+}
+
 /**
  * Get all status mappings for a project
  */
@@ -411,7 +406,7 @@ export const getProjectStatusMappings = withAuth(async (
     if (!await hasPermission(user, 'project', 'read', trx)) {
       throw new Error('Permission denied: Cannot read project');
     }
-    await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId);
+    if (!await getVisibleProjectStatusRedactions(trx, tenant, user as IUserWithRoles, projectId)) return [];
     return await getScopedProjectStatusMappings(trx, tenant, projectId, phaseId);
   });
 });
@@ -435,7 +430,7 @@ export const getPhaseCustomStatusCounts = withAuth(async (
       if (!await hasPermission(user, 'project', 'read', trx)) {
         throw new Error('Permission denied: Cannot read project');
       }
-      await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId);
+      if (!await getVisibleProjectStatusRedactions(trx, tenant, user as IUserWithRoles, projectId)) return {};
 
       const rows = (await tenantScopedTable(trx, 'project_status_mappings', tenant)
         .where({ project_id: projectId })
@@ -713,22 +708,23 @@ export const getStatusMappingTaskCount = withAuth(async (
       throw new Error('Permission denied: Cannot read project');
     }
 
-    await withTransaction(knex, async (trx) => {
+    return await withTransaction(knex, async (trx) => {
       const mapping = await tenantScopedTable(trx, 'project_status_mappings', tenant)
         .where({ project_status_mapping_id: mappingId })
-        .first();
+        .first('project_id', 'phase_id');
+      if (!mapping) return 0;
+      const redactions = await getVisibleProjectStatusRedactions(trx, tenant, user as IUserWithRoles, mapping.project_id);
+      if (!redactions || coManagedProjectFamilyMask(redactions, 'project_task').dropRow) return 0;
 
-      if (!mapping) {
-        throw new Error('Status mapping not found');
-      }
-      await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, mapping.project_id);
+      const db = tenantDb(trx, tenant);
+      const tasks = db.table('project_tasks')
+        .where('project_tasks.project_status_mapping_id', mappingId)
+        .where('project_phases.project_id', mapping.project_id);
+      db.tenantJoin(tasks, 'project_phases', 'project_tasks.phase_id', 'project_phases.phase_id');
+      if (mapping.phase_id) tasks.where('project_tasks.phase_id', mapping.phase_id);
+      const result = await tasks.count('* as count').first();
+      return parseInt(result?.count as string) || 0;
     });
-
-    const result = await tenantScopedTable(knex, 'project_tasks', tenant)
-      .where({ project_status_mapping_id: mappingId })
-      .count('* as count')
-      .first();
-    return parseInt(result?.count as string) || 0;
   } catch (error) {
     const expected = projectTaskStatusActionErrorFrom(error);
     if (expected) {

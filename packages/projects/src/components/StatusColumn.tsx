@@ -66,6 +66,7 @@ interface StatusColumnProps {
   onDeleteTaskClick: (task: IProjectTask) => void;
   onTaskTagsChange?: (taskId: string, tags: ITag[]) => void;
   onHideColumn?: (status: ProjectStatus) => void;
+  statusHidden?: boolean;
 }
 
 export const StatusColumn: React.FC<StatusColumnProps> = ({
@@ -118,14 +119,15 @@ export const StatusColumn: React.FC<StatusColumnProps> = ({
   onTaskTagsChange,
   onHideColumn,
   taskTypes,
+  statusHidden,
 }) => {
   const { t } = useTranslation(['features/projects', 'common']);
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === 'dark';
   const { isSelected, setTasksSelected } = useTaskSelection();
   const projectSource = useProjectDataSource();
-  const addCardHidden = projectSource.kind !== 'native' || projectSource.screen.hideCreate || projectSource.screen.readOnly;
-  const dropHidden = projectSource.screen.hideKanbanDrag || projectSource.screen.readOnly;
+  const addCardHidden = statusHidden || projectSource.kind !== 'native' || projectSource.screen.hideCreate || projectSource.screen.readOnly;
+  const dropHidden = statusHidden || projectSource.screen.hideKanbanDrag || projectSource.screen.readOnly;
   const [isDraggedOver, setIsDraggedOver] = useState(false);
   const [dragOverTaskId, setDragOverTaskId] = useState<string | null>(null);
   const [dropPosition, setDropPosition] = useState<'before' | 'after' | null>(null);
@@ -363,7 +365,7 @@ export const StatusColumn: React.FC<StatusColumnProps> = ({
       }`}
       style={columnStyle}
       onDrop={handleDrop}
-      onDragOver={handleDragOver}
+      onDragOver={statusHidden ? undefined : handleDragOver}
       onDragLeave={handleDragLeave}
     >
       {!hideHeader && (

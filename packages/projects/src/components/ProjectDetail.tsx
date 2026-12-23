@@ -7,7 +7,7 @@ import { IPriority, IStandardPriority } from '@alga-psa/types';
 import { ITag } from '@alga-psa/types';
 import { ITaskResource } from '@alga-psa/types';
 import { useDrawer } from "@alga-psa/ui";
-import { filterTasks, type TaskFilterCriteria } from '../lib/taskFilters';
+import { filterTasks, filterTasksForPhase, type TaskFilterCriteria } from '../lib/taskFilters';
 import { useTaskTypeLabel } from '../lib/useTaskTypeLabel';
 import {
   projectKanbanHiddenStatusesKey,
@@ -16,7 +16,7 @@ import {
   toggleHiddenStatusId,
 } from '../lib/kanbanPreferences';
 import { getAllPriorities } from '@alga-psa/reference-data/actions';
-import { findTagsByEntityId, findTagsByEntityIds, isTagActionError } from '@alga-psa/tags/actions';
+import { findTagsByEntityIds, isTagActionError } from '@alga-psa/tags/actions';
 import { useDocumentsCrossFeature } from '@alga-psa/core/context/DocumentsCrossFeatureContext';
 import { TagFilter } from '@alga-psa/ui/components';
 import { TagManager } from '@alga-psa/tags/components';
@@ -35,7 +35,7 @@ import { useUrlTaskOpenGuard } from './useUrlTaskOpenGuard';
 import { addDependencyToMap, removeDependencyFromMap } from '../lib/taskDependencyMap';
 import ProjectGanttView, { DEFAULT_GANTT_SETTINGS, type GanttSettings } from './ProjectGanttView';
 import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
-import { deletePhase, markPhaseComplete, reopenPhase } from '../actions/projectActions';
+import { deletePhase, getAuthorizedProjectTags, getAuthorizedProjectTagSuggestions, markPhaseComplete, reopenPhase } from '../actions/projectActions';
 import { useProjectDataSource } from '../context/ProjectDataSourceContext';
 import { PhaseStatusScopeChip } from './status-columns';
 import { checkCurrentUserPermissions } from '@alga-psa/auth/actions';
@@ -438,6 +438,7 @@ export default function ProjectDetail({
 
   // Tag-related state
   const [projectTags, setProjectTags] = useState<ITag[]>([]);
+  const [authorizedProjectTagSuggestions, setAuthorizedProjectTagSuggestions] = useState<ITag[]>([]);
   // The tag context is the viewer's own tenant; a shared project's tag filter must not list the viewer's tags.
   const { tags: viewerTags } = useTags();
   const allTags = sharedMode ? NO_TAGS : viewerTags;
@@ -526,7 +527,10 @@ export default function ProjectDetail({
       if (sharedMode) return;
 
       try {
-        const tags = await findTagsByEntityId(project.project_id, 'project').catch((error) => {
+        const suggestions = await getAuthorizedProjectTagSuggestions().catch(() => []);
+        if (stale) return;
+        setAuthorizedProjectTagSuggestions(suggestions);
+        const tags = await getAuthorizedProjectTags([project.project_id]).catch((error) => {
           console.warn('Failed to fetch project tags, continuing without tags:', error);
           return [];
         });
@@ -541,7 +545,7 @@ export default function ProjectDetail({
 
         // Notify parent component of tags update only once
         if (onTagsUpdate && !hasNotifiedParent.current) {
-          const projectTagTexts = allTags.filter(tag => tag.tagged_type === 'project').map(tag => tag.tag_text);
+          const projectTagTexts = suggestions.map(tag => tag.tag_text);
           onTagsUpdate(tags, projectTagTexts);
           hasNotifiedParent.current = true;
         }
@@ -602,7 +606,7 @@ export default function ProjectDetail({
 
   const filteredTasks = useMemo(() => {
     if (!selectedPhase) return [];
-    const phaseTasks = projectTasks.filter(task => task.wbs_code.startsWith(selectedPhase.wbs_code + '.'));
+    const phaseTasks = filterTasksForPhase(projectTasks, selectedPhase.phase_id);
 
     return filterTasks(phaseTasks, taskFilterCriteria, {
       tags: taskTags,
@@ -1407,6 +1411,34 @@ export default function ProjectDetail({
   }, [selectedTask]);
 
   // Handle task move in list view (drag-and-drop)
+  const applyMovedTasks = useCallback((moved: ReadonlyMap<string, IProjectTask | null>) => {
+    const projectTask = (task: IProjectTask) => projectPhases.some(phase => phase.phase_id === task.phase_id);
+    const retainReadable = <T,>(cache: Record<string, T>, field: string): Record<string, T> =>
+      Object.fromEntries(Object.entries(cache).filter(([taskId]) => {
+        if (!moved.has(taskId)) return true;
+        const next = moved.get(taskId);
+        return next && projectTask(next) && !next.hidden_fields?.includes(field);
+      }));
+    setAllChecklistItems(previous => retainReadable(previous, 'checklist_items'));
+    setAllProjectTaskTags(previous => retainReadable(previous, 'tags'));
+    setTaskTags(previous => retainReadable(previous, 'tags'));
+    setAllProjectTaskResources(previous => retainReadable(previous, 'resources'));
+    setPhaseTaskResources(previous => retainReadable(previous, 'resources'));
+    setPhaseTicketLinks(previous => retainReadable(previous, 'ticket_links'));
+    setAllTaskDependencies(previous => retainReadable(previous, 'dependencies'));
+    setPhaseTaskDependencies(previous => retainReadable(previous, 'dependencies'));
+    setAllProjectTasks(previous => previous.flatMap(task => {
+      if (!moved.has(task.task_id)) return [task];
+      const next = moved.get(task.task_id);
+      return next && projectTask(next) ? [next] : [];
+    }));
+    setProjectTasks(previous => [
+      ...previous.filter(task => !moved.has(task.task_id)),
+      ...[...moved.values()].filter((task): task is IProjectTask =>
+        Boolean(task && projectTask(task) && task.phase_id === selectedPhase?.phase_id)),
+    ]);
+  }, [projectPhases, selectedPhase?.phase_id]);
+
   const handleListViewTaskMove = useCallback(async (
     taskId: string,
     newStatusMappingId: string,
@@ -1439,7 +1471,7 @@ export default function ProjectDetail({
 
       let success = 0;
       let failed = 0;
-      let crossPhaseMoved = 0;
+      const phaseMoves = new Map<string, IProjectTask | null>();
       // Chain inserts so each subsequent task lands immediately after the
       // previous one, preserving the relative order at the drop position.
       let prevBefore: string | null = safeBefore;
@@ -1461,7 +1493,7 @@ export default function ProjectDetail({
               failed++;
               continue;
             }
-            crossPhaseMoved++;
+            phaseMoves.set(task.task_id, moveResult);
           } else {
             const updatedTask = await projectSource.tasks.updateStatus(
               task.task_id,
@@ -1485,33 +1517,18 @@ export default function ProjectDetail({
         }
       }
 
-      if (crossPhaseMoved > 0) {
-        // Cross-phase movement changes which list buckets a task belongs to and
-        // can invalidate cached ordering for the target status. Bump the version
-        // so the board reloads with correct grouping/ordering.
-        setAllProjectTasks(prev => prev.map(t => {
-          const u = statusUpdatedById.get(t.task_id);
-          if (u) {
-            return { ...t, project_status_mapping_id: u.project_status_mapping_id, order_key: u.order_key };
-          }
-          if (selectedTaskIds.has(t.task_id) && t.phase_id !== newPhaseId) {
-            return { ...t, phase_id: newPhaseId, project_status_mapping_id: newStatusMappingId };
-          }
-          return t;
-        }));
+      if (phaseMoves.size) {
+        applyMovedTasks(phaseMoves);
         setLocalStatusVersion(v => v + 1);
-      } else {
-        // Pure same-phase reorder/status change — apply server-returned
-        // order_key/status so the list reflects the exact drop position.
-        const applyUpdate = (taskItem: IProjectTask): IProjectTask => {
-          const u = statusUpdatedById.get(taskItem.task_id);
-          return u
-            ? { ...taskItem, project_status_mapping_id: u.project_status_mapping_id, order_key: u.order_key }
-            : taskItem;
-        };
-        setProjectTasks(prev => prev.map(applyUpdate));
-        setAllProjectTasks(prev => prev.map(applyUpdate));
       }
+      const applyUpdate = (taskItem: IProjectTask): IProjectTask => {
+        const updated = statusUpdatedById.get(taskItem.task_id);
+        return updated
+          ? { ...taskItem, project_status_mapping_id: updated.project_status_mapping_id, order_key: updated.order_key }
+          : taskItem;
+      };
+      setProjectTasks(prev => prev.map(applyUpdate));
+      setAllProjectTasks(prev => prev.map(applyUpdate));
 
       if (failed === 0) {
         toast.success(
@@ -1549,9 +1566,7 @@ export default function ProjectDetail({
           toast.error(getErrorMessage(moveResult));
           return;
         }
-        setAllProjectTasks(prev => prev.map(t =>
-          t.task_id === taskId ? { ...t, phase_id: newPhaseId, project_status_mapping_id: newStatusMappingId } : t
-        ));
+        applyMovedTasks(new Map([[taskId, moveResult]]));
         toast.success(t('projectDetail.taskMovedToNewPhase', 'Task moved to new phase'));
       } else if (task.project_status_mapping_id !== newStatusMappingId) {
         // Same phase, different status
@@ -1572,13 +1587,13 @@ export default function ProjectDetail({
     } catch (error) {
       handleError(error, 'Failed to move task');
     }
-  }, [allProjectTasks, selectedTaskIds, selectedPhase, setTasksSelected, t]);
+  }, [allProjectTasks, selectedTaskIds, selectedPhase, setTasksSelected, t, applyMovedTasks, confirmTaskChanges, projectSource, sharedMode]);
   
   // Handle tag changes
   const handleProjectTagsChange = (tags: ITag[]) => {
     setProjectTags(tags);
     if (onTagsUpdate) {
-      const projectTagTexts = allTags.filter(tag => tag.tagged_type === 'project').map(tag => tag.tag_text);
+      const projectTagTexts = authorizedProjectTagSuggestions.map(tag => tag.tag_text);
       onTagsUpdate(tags, projectTagTexts);
     }
   };
@@ -2030,10 +2045,11 @@ export default function ProjectDetail({
         }
       }
 
+      const phaseMoves = new Map<string, IProjectTask | null>();
       // Move cross-phase tasks into the current phase at the target status
       for (const task of otherPhaseTasks) {
         try {
-          unwrapActionResult(await projectSource.tasks.moveToPhase(task.task_id, currentPhaseId, targetStatusId));
+          phaseMoves.set(task.task_id, unwrapActionResult(await projectSource.tasks.moveToPhase(task.task_id, currentPhaseId, targetStatusId)));
           movedInIds.push(task.task_id);
         } catch (error) {
           console.error(`Failed to move task ${task.task_id}:`, error);
@@ -2043,21 +2059,19 @@ export default function ProjectDetail({
 
       const movedTaskIds = new Set<string>([
         ...statusUpdatedById.keys(),
-        ...otherPhaseTasks.map(t => t.task_id),
+        ...phaseMoves.keys(),
       ]);
       const beforeLayout = captureTaskLayout();
 
-      if (otherPhaseTasks.length > 0) {
+      if (phaseMoves.size > 0) {
         // Cross-phase tasks now belong to this phase. Update the project-wide list
         // optimistically, then reload the board so they appear with correct
         // ordering, ticket links, resources, etc.
+        applyMovedTasks(phaseMoves);
         setAllProjectTasks(prev => prev.map(t => {
           const u = statusUpdatedById.get(t.task_id);
           if (u) {
             return { ...t, project_status_mapping_id: u.project_status_mapping_id, order_key: u.order_key };
-          }
-          if (selectedTaskIds.has(t.task_id) && t.phase_id !== currentPhaseId) {
-            return { ...t, phase_id: currentPhaseId, project_status_mapping_id: targetStatusId };
           }
           return t;
         }));
@@ -2505,7 +2519,7 @@ export default function ProjectDetail({
       const { taskIds: bulkTaskIds, targetPhase } = moveConfirmation;
       let success = 0;
       let failed = 0;
-      const movedById = new Map<string, IProjectTask>();
+      const movedById = new Map<string, IProjectTask | null>();
 
       for (const id of bulkTaskIds) {
         try {
@@ -2521,20 +2535,7 @@ export default function ProjectDetail({
         }
       }
 
-      // Moved tasks leave the current kanban board; apply the server-resolved
-      // phase + status mapping so the list view groups them correctly
-      setProjectTasks(prev => prev.filter(t => !movedById.has(t.task_id)));
-      setAllProjectTasks(prev => prev.map(t => {
-        const moved = movedById.get(t.task_id);
-        return moved
-          ? {
-              ...t,
-              phase_id: moved.phase_id,
-              project_status_mapping_id: moved.project_status_mapping_id,
-              order_key: moved.order_key,
-            }
-          : t;
-      }));
+      applyMovedTasks(movedById);
 
       if (failed === 0) {
         toast.success(
@@ -2572,26 +2573,7 @@ export default function ProjectDetail({
         moveConfirmation.targetPhase.phase_id,
       ));
 
-      const checklistItems = unwrapActionResult(await projectSource.tasks.checklist(moveConfirmation.taskId));
-      const taskWithChecklist = { ...updatedTask, checklist_items: checklistItems };
-
-      setProjectTasks(prevTasks =>
-        prevTasks.map((task): IProjectTask =>
-          task.task_id === updatedTask.task_id ? taskWithChecklist : task
-        )
-      );
-      // Apply the server-resolved phase + status mapping so the list view
-      // groups the moved task correctly
-      setAllProjectTasks(prev => prev.map(t =>
-        t.task_id === updatedTask.task_id
-          ? {
-              ...t,
-              phase_id: updatedTask.phase_id,
-              project_status_mapping_id: updatedTask.project_status_mapping_id,
-              order_key: updatedTask.order_key,
-            }
-          : t
-      ));
+      applyMovedTasks(new Map([[moveConfirmation.taskId, updatedTask]]));
 
       toast.success(
         t('projectDetail.taskMovedToPhase', 'Task moved to {{phaseName}}', {
@@ -2613,7 +2595,7 @@ export default function ProjectDetail({
       // Use currentPhase as fallback for list view where selectedPhase might be null
       const activePhase = selectedPhase || currentPhase;
 
-      if (activePhase && newTask.wbs_code.startsWith(activePhase.wbs_code)) {
+      if (activePhase && newTask.phase_id === activePhase.phase_id) {
         const [checklistResult, taskResourcesResult] = await Promise.all([
           projectSource.tasks.checklist(newTask.task_id),
           projectSource.tasks.resources(newTask.task_id)
@@ -2696,7 +2678,16 @@ export default function ProjectDetail({
     setShowQuickAdd(true);
   }, [selectedPhase, t]);
 
-  const handleTaskUpdated = useCallback(async (updatedTask: IProjectTask | null) => {
+  const handleTaskUpdated = useCallback(async (updatedTask: IProjectTask | null, reason?: 'moved') => {
+    if (reason === 'moved') {
+      const taskId = updatedTask?.task_id ?? selectedTaskIdRef.current;
+      if (taskId) applyMovedTasks(new Map([[taskId, updatedTask]]));
+      setLocalStatusVersion(v => v + 1);
+      setShowQuickAdd(false);
+      setSelectedTask(null);
+      setIsAddingTask(false);
+      return;
+    }
     if (updatedTask) {
       try {
         // Fetch checklist items and task resources in parallel
@@ -2768,7 +2759,7 @@ export default function ProjectDetail({
     setShowQuickAdd(false);
     setSelectedTask(null);
     setIsAddingTask(false);
-  }, [t, projectSource]);
+  }, [t, projectSource, applyMovedTasks]);
 
   const handleTaskSelected = useCallback((task: IProjectTask) => {
     // Log that we're using the cached project tree data for editing
@@ -2795,12 +2786,8 @@ export default function ProjectDetail({
       }
 
       const updatedTask = await projectSource.tasks.update(taskId, {
-        ...task,
-        assigned_to: !newAssigneeId || newAssigneeId === 'unassigned' || newAssigneeId === '' ? null : newAssigneeId,
-        task_name: newTaskName || task.task_name,
-        estimated_hours: Number(task.estimated_hours) || 0,
-        actual_hours: Number(task.actual_hours) || 0,
-        checklist_items: task.checklist_items
+        assigned_to: !newAssigneeId || newAssigneeId === 'unassigned' ? null : newAssigneeId,
+        ...(newTaskName ? { task_name: newTaskName } : {}),
       });
       if (isReturnedActionError(updatedTask)) {
         toast.error(getErrorMessage(updatedTask));
@@ -2873,13 +2860,7 @@ export default function ProjectDetail({
         throw new Error('Task not found');
       }
 
-      const updatedTask = await projectSource.tasks.update(taskId, {
-        ...task,
-        estimated_hours: Number(task.estimated_hours) || 0,
-        actual_hours: Number(task.actual_hours) || 0,
-        checklist_items: task.checklist_items,
-        ...updates,
-      });
+      const updatedTask = await projectSource.tasks.update(taskId, updates);
       if (isReturnedActionError(updatedTask)) {
         toast.error(getErrorMessage(updatedTask));
         return;
@@ -3199,43 +3180,11 @@ export default function ProjectDetail({
         targetStatusId
       ));
 
-      if (movedTask) {
-        const checklistItems = unwrapActionResult(await projectSource.tasks.checklist(movedTask.task_id));
-        const taskWithDetails = { ...movedTask, checklist_items: checklistItems };
-
-        // Check if the task was moved to a different phase than the currently selected one
-        const movedToDifferentPhase = selectedPhase && movedTask.phase_id !== selectedPhase.phase_id;
-
-        if (movedToDifferentPhase) {
-          // Remove the task from the current view since it's no longer in this phase
-          setProjectTasks(prevTasks =>
-            prevTasks.filter(t => t.task_id !== movedTask.task_id)
-          );
-          // Update allProjectTasks for filtered counts
-          setAllProjectTasks(prev => prev.map(t =>
-            t.task_id === movedTask.task_id ? { ...t, phase_id: targetPhaseId, project_status_mapping_id: targetStatusId || t.project_status_mapping_id } : t
-          ));
-          toast.success(
-            t(
-              'projectDetail.taskMovedCrossPhaseSuccess',
-              'Task "{{taskName}}" moved to different phase successfully! Switch to the target phase to see it.',
-              { taskName: taskToMove.task_name },
-            ),
-          );
-        } else {
-          // Task moved within the same phase (to different status) - update in place
-          setProjectTasks(prevTasks =>
-            prevTasks.map(t => t.task_id === movedTask.task_id ? taskWithDetails : t)
-          );
-          toast.success(
-            t('projectDetail.taskMovedSuccess', 'Task "{{taskName}}" moved successfully!', {
-              taskName: taskToMove.task_name,
-            }),
-          );
-        }
-      } else {
-        toast.error(t('projectDetail.moveTaskFailed', 'Failed to move task. Please try again.'));
-      }
+      applyMovedTasks(new Map([[taskToMove.task_id, movedTask]]));
+      setLocalStatusVersion(v => v + 1);
+      toast.success(t('projectDetail.taskMovedSuccess', 'Task "{{taskName}}" moved successfully!', {
+        taskName: taskToMove.task_name,
+      }));
     } catch (error) {
       handleError(error, 'Failed to move task');
     } finally {
@@ -3250,48 +3199,32 @@ export default function ProjectDetail({
     const ids = Array.from(selectedTaskIds);
     if (ids.length === 0) return;
 
-    const moved: IProjectTask[] = [];
+    const moved = new Map<string, IProjectTask | null>();
     const failed: string[] = [];
 
     for (const taskId of ids) {
       try {
         const movedTask = unwrapActionResult(await projectSource.tasks.moveToPhase(taskId, targetPhaseId, targetStatusId));
-        if (movedTask) {
-          moved.push(movedTask);
-        } else {
-          failed.push(taskId);
-        }
+        moved.set(taskId, movedTask);
       } catch (error) {
         console.error(`Failed to move task ${taskId}:`, error);
         failed.push(taskId);
       }
     }
 
-    if (moved.length > 0) {
-      const movedMap = new Map(moved.map(m => [m.task_id, m]));
-      setProjectTasks(prev => prev.flatMap(t => {
-        const m = movedMap.get(t.task_id);
-        if (!m) return [t];
-        // Drop from the current kanban view when moved out of the selected phase
-        if (selectedPhase && m.phase_id !== selectedPhase.phase_id) return [];
-        return [{ ...t, ...m }];
-      }));
-      setAllProjectTasks(prev => prev.map(t => {
-        const m = movedMap.get(t.task_id);
-        return m
-          ? { ...t, phase_id: m.phase_id, project_status_mapping_id: m.project_status_mapping_id }
-          : t;
-      }));
+    if (moved.size) {
+      applyMovedTasks(moved);
+      setLocalStatusVersion(v => v + 1);
     }
 
     if (failed.length === 0) {
       toast.success(
-        t('projectDetail.bulkMoveSuccess', '{{count}} task(s) moved successfully!', { count: moved.length }),
+        t('projectDetail.bulkMoveSuccess', '{{count}} task(s) moved successfully!', { count: moved.size }),
       );
     } else {
       toast.error(
         t('projectDetail.bulkMovePartial', 'Moved {{moved}} task(s), {{failed}} failed.', {
-          moved: moved.length,
+          moved: moved.size,
           failed: failed.length,
         }),
       );
@@ -3382,12 +3315,7 @@ export default function ProjectDetail({
             resourcesToRefresh.push(taskId);
           }
           const updatedTask = await projectSource.tasks.update(taskId, {
-            ...task,
             assigned_to: userId,
-            assigned_team_id: null,
-            estimated_hours: Number(task.estimated_hours) || 0,
-            actual_hours: Number(task.actual_hours) || 0,
-            checklist_items: task.checklist_items,
           });
           if (isReturnedActionError(updatedTask)) {
             toast.error(getErrorMessage(updatedTask));

@@ -40,7 +40,7 @@ describe('phase-aware MSP project UI contracts', () => {
     expect(kanbanBoardSource).toContain('statuses: ProjectStatus[];');
     expect(kanbanBoardSource).toContain('{statuses.filter(status => status.is_visible).map((status, index)');
     expect(kanbanBoardSource).toContain(
-      'const statusTasks = enrichedPhaseTasks.filter((task: IProjectTask) => task.project_status_mapping_id === status.project_status_mapping_id);'
+      '!task.status_hidden && task.project_status_mapping_id === status.project_status_mapping_id,'
     );
   });
 

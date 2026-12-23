@@ -110,6 +110,8 @@ vi.mock('@alga-psa/projects/models/project', () => ({ default: {
   generateNextWbsCode: async () => '1.2',
 } }));
 vi.mock('../lib/projectReadAuthorization', () => ({
+  authorizeProjectsByIds: async (_trx: unknown, _tenant: string, _user: unknown, ids: string[]) =>
+    ids.map(project_id => ({ project: { project_id }, allowed: true, redactedFields: [], governed: false })),
   createProjectReadAuthorizer: async (_trx: unknown, _tenant: string, _user: unknown, action = 'read') => async (project: { project_id?: string }) =>
     action === 'read' ? { allowed: true, redactedFields: [] } : state.decisionsByProject.get(project.project_id ?? '') ?? state.decision,
 }));
@@ -117,6 +119,10 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: vi.fn(), publis
 vi.mock('@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee', () => ({ assertHumanWorkAssignee: async () => undefined }));
 vi.mock('@alga-psa/tags/actions/tagActions', () => ({ bulkApplyTagsToEntities: vi.fn(), findTagsByEntityIds: vi.fn() }));
 vi.mock('@alga-psa/tags/actions/tagActionErrors', () => ({ isTagActionError: () => false }));
+vi.mock('../lib/projectTaskReadProjection', async importOriginal => ({
+  ...await importOriginal<typeof import('../lib/projectTaskReadProjection')>(),
+  loadAuthorizedProjectTasks: async () => [{ ...state.task }],
+}));
 vi.mock('../lib/orderingUtils', () => ({ OrderingService: { generateKeyForPosition: () => 'a1' } }));
 
 import {

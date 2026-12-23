@@ -38,6 +38,8 @@ vi.mock('@alga-psa/db', () => ({
         whereIn() { return this; },
         orderBy() { return this; },
         select() { return this; },
+        whereNull() { return this; },
+        andWhere() { return this; },
         then(resolve: (rows: unknown[]) => unknown, reject: (error: unknown) => unknown) { return Promise.resolve(queryRows(table)).then(resolve, reject); },
       };
       return builder;
@@ -47,6 +49,11 @@ vi.mock('@alga-psa/db', () => ({
 vi.mock('../models/project', () => ({ default: {
   getById: async (_trx: unknown, _tenant: string, projectId: string) => ({ ...state.projects[0], project_id: projectId }),
   getAll: async () => state.projects,
+  getByIds: async () => state.projects,
+  getMaskedByIds: async (_trx: unknown, _tenant: string, _ids: string[], fields: string[]) =>
+    state.projects.map(project => Object.fromEntries(
+      Object.entries(project).map(([field, value]) => [field, fields.includes(field) ? null : value]),
+    )),
   getPhases: async () => state.phases,
   getProjectStatusMappings: async () => state.mappings,
   getEffectiveStatusMappings: async () => state.mappings,
@@ -61,6 +68,14 @@ vi.mock('../models/project', () => ({ default: {
     return { status_id: 'status-new' };
   },
 } }));
+vi.mock('@alga-psa/authorization/projectReadAuthorization', () => ({
+  authorizeProjectsByIds: async (_trx: unknown, _tenant: string, _user: unknown, ids: string[]) =>
+    state.projects.filter(project => ids.includes(project.project_id)).map(project => {
+      state.authorizationInputs.push({ action: 'read', client_id: project.client_id, assigned_to: project.assigned_to });
+      const decision = state.decisions.get(`read:${project.project_id}`) ?? state.decisions.get(project.project_id);
+      return { project, allowed: true, redactedFields: [], governed: false, ...decision };
+    }),
+}));
 vi.mock('../lib/projectReadAuthorization', () => ({
   createProjectReadAuthorizer: async (_trx: unknown, _tenant: string, _user: unknown, action = 'read') => async (project: { project_id?: string; client_id?: string | null; assigned_to?: string | null }) => {
     state.authorizationInputs.push({ action, client_id: project.client_id, assigned_to: project.assigned_to });
@@ -87,7 +102,7 @@ describe('project phase and status tree projection', () => {
 
     const result = await getProjectsWithPhases();
 
-    expect(result).toMatchObject([{ project_name: 'Visible project', phases: [] }]);
+    expect(result).toMatchObject([{ project_name: 'Visible project', phases: [{ phase_name: 'Project phase', statuses: [] }] }]);
   });
 
   it.each(['status.name', 'status.*', 'standard_status.name', 'standard_status.*'])(
@@ -118,7 +133,7 @@ describe('project phase and status tree projection', () => {
     expect(restricted[0].children[0]).toMatchObject({ label: 'Private phase', children: [] });
 
     state.decisions.set('p1', { allowed: true, redactedFields: ['project_phases.phase_name'] });
-    expect(await getProjectTreeData('p1')).toEqual([]);
+    expect(await getProjectTreeData('p1')).toMatchObject([{ children: [{ label: 'Project phase' }] }]);
 
     state.decisions.set('p1', { allowed: true, redactedFields: ['*'] });
     expect(await getProjectTreeData('p1')).toEqual([]);

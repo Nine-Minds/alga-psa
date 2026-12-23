@@ -1,5 +1,6 @@
 'use client';
 
+import { getAuthorizedProjectTagSuggestions } from '../actions/projectActions';
 import { useProjectDataSource } from '../context/ProjectDataSourceContext';
 import ProjectInfo from './ProjectInfo';
 import ProjectDetail from './ProjectDetail';
@@ -49,6 +50,7 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
   });
   const [projectTags, setProjectTags] = useState<ITag[]>([]);
   const [allTagTexts, setAllTagTexts] = useState<string[]>([]);
+  const [authorizedProjectTagSuggestions, setAuthorizedProjectTagSuggestions] = useState<ITag[]>([]);
   // The edit drawer deletes status columns (moving their tasks) without the
   // board knowing; this counter is how it asks the board to re-read.
   const [statusRefreshKey, setStatusRefreshKey] = useState(0);
@@ -68,6 +70,13 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
     let active = true;
     setProjectMetadata(null);
     setMetadataAccess({ projectId, status: 'loading' });
+
+    // A shared project is read through another tenant's source; the viewer's own tag suggestions do not apply.
+    if (projectSource.kind === 'native') {
+      getAuthorizedProjectTagSuggestions().then(setAuthorizedProjectTagSuggestions).catch(() => setAuthorizedProjectTagSuggestions([]));
+    } else {
+      setAuthorizedProjectTagSuggestions([]);
+    }
 
     const fetchProjectMetadata = async () => {
       const metadata = await projectSource.project.metadata(projectId);
@@ -221,6 +230,7 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
         onStatusesChanged={handleStatusesChanged}
         projectTags={projectTags}
         allTagTexts={allTagTexts}
+        availableProjectTags={authorizedProjectTagSuggestions}
         onTagsChange={setProjectTags}
         freezeProjectEdit={screen.freezeProjectEdit}
       />

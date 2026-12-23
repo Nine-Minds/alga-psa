@@ -9,6 +9,7 @@
  * - This decouples the model from Next.js runtime
  */
 
+import { compareWbsCodes } from '../lib/orderingUtils';
 import type { Knex } from 'knex';
 import type { IProject, IProjectPhase, IProjectStatusMapping, IProjectTask, IStatus, IStandardStatus, ItemType } from '@alga-psa/types';
 import { v4 as uuidv4 } from 'uuid';
@@ -259,6 +260,8 @@ const ProjectModel = {
     }
 
     const hidden = coManagedHiddenColumns(redactedFields, 'projects', CO_MANAGED_PROJECT_COLUMNS);
+    // The contact identifier can resolve the masked contact name through a lookup.
+    if (hidden.has('contact_name')) hidden.add('contact_name_id');
     // Fail closed: only the columns listed here are ever emitted, each through the hidden check. A column
     // added to `projects` later is not emitted until it is listed (and so given a redaction alias).
     const column = (name: string) => {
@@ -583,20 +586,7 @@ const ProjectModel = {
         .where('project_id', projectId)
         .orderBy('wbs_code') as IProjectPhase[];
 
-      // Sort phases by numeric values in WBS code
-      return phases.sort((a, b) => {
-        const aNumbers = a.wbs_code.split('.').map((n: string): number => parseInt(n));
-        const bNumbers = b.wbs_code.split('.').map((n: string): number => parseInt(n));
-
-        for (let i = 0; i < Math.max(aNumbers.length, bNumbers.length); i++) {
-          const aNum = aNumbers[i] || 0;
-          const bNum = bNumbers[i] || 0;
-          if (aNum !== bNum) {
-            return aNum - bNum;
-          }
-        }
-        return 0;
-      });
+      return phases.sort((a, b) => compareWbsCodes(a.wbs_code, b.wbs_code));
     } catch (error) {
       console.error('Error getting project phases:', error);
       throw error;

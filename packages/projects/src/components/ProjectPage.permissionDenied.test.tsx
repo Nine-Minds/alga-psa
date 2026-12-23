@@ -4,7 +4,7 @@ import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({ getProjectMetadata: vi.fn() }));
-vi.mock('../actions/projectActions', () => ({ getProjectMetadata: h.getProjectMetadata, updateProject: vi.fn() }));
+vi.mock('../actions/projectActions', () => ({ getProjectMetadata: h.getProjectMetadata, updateProject: vi.fn(), getAuthorizedProjectTagSuggestions: async () => [] }));
 vi.mock('./ProjectInfo', () => ({ default: ({ project }: any) => <div data-testid="project-info">{project.project_name}</div> }));
 vi.mock('./ProjectDetail', () => ({ default: () => null }));
 vi.mock('./TaskShareActionsContext', () => ({ TaskShareActionsProvider: ({ children }: any) => children }));

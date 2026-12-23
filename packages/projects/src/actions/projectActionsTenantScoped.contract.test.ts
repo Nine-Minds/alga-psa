@@ -16,13 +16,12 @@ function sectionBetween(startMarker: string, endMarker: string): string {
 
 describe('project actions tenant-scoped query contract', () => {
   it('uses structural tenant scoping for project action roots', () => {
-    expect(source).toContain("tenantScopedTable(params.knexOrTrx, 'contacts', params.tenant)");
     // Shared authorization scope is exercised by projectReadAuthorization.subjectScope.test.ts.
     expect(source).toContain("tenantScopedTable(trx, 'project_phases', tenant)");
     expect(source).toContain("tenantScopedTable(trx, 'project_status_mappings', tenant)");
     expect(source).toContain("tenantScopedTable(trx, 'projects', tenant)");
     expect(source).toContain("tenantScopedTable(trx, 'project_status_mappings as psm', tenant)");
-    expect(source).toContain("db.tenantJoin(statusMappingsQuery, 'standard_statuses as ss'");
+    expect(source).toContain("db.tenantJoin(statusQuery, 'standard_statuses as ss'");
     expect(source).toContain("tenantScopedTable(trx as Knex.Transaction, 'project_tasks', tenantId)");
     expect(source).toContain("tenantScopedTable(trx as Knex.Transaction, 'project_ticket_links', tenantId)");
     expect(source).toContain("tenantScopedTable(trx as Knex.Transaction, 'email_reply_tokens', tenantId)");
@@ -54,10 +53,9 @@ describe('project actions tenant-scoped query contract', () => {
     expect(searchSection).toContain('projectTasks.subquery');
     expect(searchSection).toContain("rootTenantColumn: 'si.tenant'");
     expect(searchSection).toContain("joinedTenantColumn: 'pt.tenant'");
-    expect(searchSection).toContain("join.andOn('si.object_type', '=', trx.raw(\"'project_task_comment'\"));");
+    expect(searchSection).toContain("si.object_type IN ('project_task', 'project_task_comment')");
     expect(searchSection).toContain('const projectPhaseJoin = tenantJoinSubquerySql(');
     expect(searchSection).toContain('projectPhases.subquery');
-    expect(searchSection).toContain("rootTenantColumn: 'pt.tenant'");
     expect(searchSection).toContain("joinedTenantColumn: 'ph.tenant'");
     expect(searchSection).toContain('${projectTaskCommentJoin.sql}');
     expect(searchSection).toContain('${projectPhaseJoin.sql}');

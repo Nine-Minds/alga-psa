@@ -31,15 +31,18 @@ describe('project authorization kernel contracts', () => {
     expect(projectReadAuthorizationSource).toContain('export async function createProjectReadAuthorizer(');
     expect(projectActionsSource).toContain("from '../lib/projectReadAuthorization';");
     expect(projectTaskActionsSource).toContain("from '../lib/projectReadAuthorization';");
-    expect(projectTaskActionsSource).toContain('createProjectMutationAuthorizer');
+    expect(projectTaskActionsSource).toContain('async function assertProjectMutationAllowed(');
+    expect(projectTaskActionsSource).toContain('createProjectMutationAuthorizer,');
+    expect(projectTaskActionsSource).toContain('authorizeProjectsByIds');
     expect(projectActionsSource).not.toContain('async function createProjectReadAuthorizer(');
     expect(projectTaskActionsSource).not.toContain('async function createProjectReadAuthorizer(');
-    expect(projectActionsSource).toContain('async function filterAuthorizedProjects<T extends Partial<IProject>>(');
-    expect(projectActionsSource).toContain('async function assertProjectReadAllowed(');
+    // One shared loader returns project rows; the post-fetch filter it replaced must not come back.
+    expect(projectActionsSource).not.toContain('async function filterAuthorizedProjects');
+    expect(projectActionsSource).toContain("import { loadAuthorizedProjectProjections } from '../lib/projectReadProjection';");
+    expect(projectActionsSource).not.toContain('async function assertProjectReadAllowed(');
     expect(projectActionsSource).toContain('async function resolveProjectIdForPhase(');
     expect(projectActionsSource).toContain('async function resolveProjectIdsForStatus(');
-    expect(projectActionsSource).toContain('const authorizedProjects = validProjects.flatMap((originalProject, index) => {');
-    expect(projectActionsSource).toContain('await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId);');
+    expect(projectActionsSource).toContain('await loadAuthorizedProjectProjections(trx, tenant, user as IUserWithRoles, [projectId]);');
     expect(projectActionsSource).toContain("const beforeProject = await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update');");
     expect(projectActionsSource).toContain('const projectId = await resolveProjectIdForPhase(trx, tenant, phaseId);');
     expect(projectActionsSource).toContain('const projectIds = await resolveProjectIdsForStatus(trx, tenant, statusId);');
@@ -83,8 +86,8 @@ describe('project authorization kernel contracts', () => {
   });
 
   it('T021: status/phase mapping actions enforce parent-project narrowing and close prior zero-check count surfaces', () => {
-    expect(projectTaskStatusActionsSource).toContain("import { createProjectReadAuthorizer } from '../lib/projectReadAuthorization';");
-    expect(projectTaskStatusActionsSource).toContain('async function assertProjectReadAllowed(');
+    expect(projectTaskStatusActionsSource).toContain("import { authorizeProjectsByIds } from '../lib/projectReadAuthorization';");
+    expect(projectTaskStatusActionsSource).not.toContain('async function assertProjectReadAllowed(');
     expect(projectTaskStatusActionsSource).toContain('export const getProjectStatusMappings = withAuth(async (');
     expect(projectTaskStatusActionsSource).toContain('export const copyProjectStatusesToPhase = withAuth(async (');
     expect(projectTaskStatusActionsSource).toContain('export const removePhaseStatuses = withAuth(async (');
@@ -104,7 +107,7 @@ describe('project authorization kernel contracts', () => {
     expect(projectTaskActionsSource).toContain("await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update');");
     expect(projectTaskActionsSource).toContain("createProjectMutationAuthorizer(trx, tenant, user as IUserWithRoles, 'update')");
     expect(projectTaskStatusActionsSource).toContain('export const getStatusMappingTaskCount = withAuth(async (');
-    expect(projectTaskStatusActionsSource).toContain('await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, mapping.project_id);');
+    expect(projectTaskStatusActionsSource).toContain('await getVisibleProjectStatusRedactions(trx, tenant, user as IUserWithRoles, mapping.project_id)');
   });
 
   it('T023: cross-project move/duplicate/link flows authorize both source and target project contexts', () => {

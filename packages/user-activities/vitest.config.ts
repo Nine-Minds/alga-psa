@@ -1,5 +1,7 @@
+import { serverOnlyAlias } from '../../scripts/lib/vitest-server-runtime.mjs';
 import { defineConfig } from 'vitest/config';
 import path from 'path';
+import { exportedSourceAliases } from '../../scripts/lib/vitest-exported-source-aliases.mjs';
 import { serverOnlyAlias } from '../../scripts/lib/vitest-server-runtime.mjs';
 
 export default defineConfig({
@@ -27,8 +29,11 @@ export default defineConfig({
       { find: /^next\/server$/, replacement: path.resolve(__dirname, '../../node_modules/next/server.js') },
       { find: /^@alga-psa\/types$/, replacement: path.resolve(__dirname, '../types/src/index.ts') },
       { find: /^@alga-psa\/types\/(.*)$/, replacement: `${path.resolve(__dirname, '../types/src')}/$1` },
+      ...exportedSourceAliases('@alga-psa/projects', path.resolve(__dirname, '../projects')),
       { find: /^@alga-psa\/user-activities\/(.*)$/, replacement: `${path.resolve(__dirname, 'src')}/$1` },
       { find: /^@alga-psa\/ui$/, replacement: path.resolve(__dirname, '../ui/src/index.ts') },
+      ...exportedSourceAliases('@alga-psa/core', path.resolve(__dirname, '../core')),
+      // @alga-psa/core's i18n exports live under src/lib, like @alga-psa/db's below.
       // @alga-psa/core's i18n and capability exports live under src/lib or src/capability,
       // so they precede the generic workspace fallback below.
       {

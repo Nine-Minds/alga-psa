@@ -19,14 +19,22 @@ vi.mock('@alga-psa/auth', () => ({ withAuth: (fn: (...args: any[]) => unknown) =
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: async () => ({ knex: {} }),
-  withTransaction: async (_db: unknown, fn: (trx: unknown) => unknown) => fn({ fn: { now: () => new Date() } }),
+  withTransaction: async (_db: unknown, fn: (trx: unknown) => unknown) => fn({ fn: { now: () => new Date() }, raw: () => '' }),
   registerAfterCommit: vi.fn(),
   tenantDb: () => ({ tenantJoin: () => undefined, table: (name: string) => {
     const table = name.replace(/ as .*/, '');
     const filters: Record<string, unknown> = {};
     const builder: any = {
       where(filter: Record<string, unknown> | string, value?: unknown) { if (typeof filter === 'string') filters[filter] = value; else Object.assign(filters, filter); return builder; },
-      select() { return builder; }, orderBy() { return builder; },
+      select() { return builder; },
+      andWhere(field: string, value: unknown) { return builder.where(field, value); },
+      orderBy() {
+        if (table === 'project_status_mappings') {
+          return Object.values(state.mappings).filter(mapping =>
+            mapping.project_id === filters['psm.project_id'] && mapping.phase_id === filters['psm.phase_id']);
+        }
+        return builder;
+      },
       async first() {
         if (table === 'project_phases') return state.phases[String(filters.phase_id)];
         return null;
@@ -52,10 +60,16 @@ vi.mock('../models/projectTask', () => ({ default: {
   getTaskTicketLinks: async () => [],
 } }));
 vi.mock('../lib/projectReadAuthorization', () => ({
+  authorizeProjectsByIds: async (_trx: unknown, _tenant: string, _user: unknown, ids: string[]) =>
+    ids.map(project_id => ({ project: { project_id }, allowed: true, redactedFields: [], governed: false })),
   createProjectReadAuthorizer: async (_trx: unknown, _tenant: string, _user: unknown, action = 'read') => async (project: { project_id?: string }) => {
     if (action === 'update') state.projectChecks.push(project.project_id ?? '');
     return action === 'read' ? { allowed: true, redactedFields: [] } : state.decisions.get(project.project_id ?? '') ?? { allowed: true, redactedFields: [] };
   },
+}));
+vi.mock('../lib/projectTaskReadProjection', async importOriginal => ({
+  ...await importOriginal<typeof import('../lib/projectTaskReadProjection')>(),
+  loadAuthorizedProjectTasks: async () => [{ ...state.task }],
 }));
 vi.mock('../lib/orderingUtils', () => ({ OrderingService: { generateKeyForPosition: () => 'b0' } }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: vi.fn(), publishWorkflowEvent: vi.fn() }));

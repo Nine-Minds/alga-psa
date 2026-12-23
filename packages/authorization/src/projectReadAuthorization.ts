@@ -1,4 +1,5 @@
 import type { Knex } from 'knex';
+import { tenantDb } from '@alga-psa/db';
 import type { IUserWithRoles } from '@alga-psa/types';
 import {
   BuiltinAuthorizationKernelProvider,
@@ -135,4 +136,22 @@ export async function createProjectReadAuthorizer(
       : await authorizationKernel.authorizeMutation(evaluation);
     return decision.allowed;
   };
+}
+
+/**
+ * Project ids from callers, resolved back to their tenant-scoped identity rows and decided once each. Only the
+ * identity columns are read here; a caller that returns project data loads it afterwards, masked, for the allowed ids.
+ */
+export async function authorizeProjectsByIds(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  user: IUserWithRoles,
+  projectIds: string[]
+): Promise<Array<{ project: ProjectAuthorizationFields } & ProjectReadDecision>> {
+  const ids = [...new Set(projectIds.filter((id) => typeof id === 'string' && id.length > 0))];
+  if (ids.length === 0) return [];
+  const identities = await tenantDb(conn, tenant).table('projects').whereIn('project_id', ids)
+    .select<ProjectAuthorizationFields[]>('project_id', 'assigned_to', 'client_id');
+  const decide = await createProjectReadDecider(conn, tenant, user);
+  return Promise.all(identities.map(async (project) => ({ project, ...(await decide(project)) })));
 }
