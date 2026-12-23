@@ -1981,16 +1981,25 @@ export class PaymentService {
 
     const payment = await this.verifiedStripeCheckout(link, evidence);
     if (creditProtected && payment && this.isProcessingCheckout(payment) && !storedIntent) {
-      // Record the verified processing observation even if a receipt
-      // disagrees. Both identities then survive for the next reconciliation.
-      await this.checkoutLinkSnapshot(link).update({
-        status: 'expire_pending',
-        metadata: this.knex.raw(
-          `COALESCE(metadata, '{}'::jsonb) || jsonb_build_object(
-            'expire_state', 'awaiting_checkout_outcome', 'payment_intent', ?::text
-          )`, [payment.paymentId],
-        ),
-      });
+      // Expiration can move the same session to expire_pending during the read.
+      // Merge the observation into either protected state, preserving any
+      // conflicting link evidence and leaving a replacement session alone.
+      await this.checkoutLinkRow(link)
+        .whereIn('status', ['active', 'expire_pending'])
+        .whereRaw("(metadata->>'payment_intent' IS NULL OR metadata->>'payment_intent' = ?)", [payment.paymentId])
+        .whereRaw(`(
+          credit_recovery_checkout->>'session_id' IS DISTINCT FROM ?
+          OR credit_recovery_checkout->>'payment_intent' IS NULL
+          OR credit_recovery_checkout->>'payment_intent' = ?
+        )`, [link.external_link_id, payment.paymentId])
+        .update({
+          status: 'expire_pending',
+          metadata: this.knex.raw(
+            `COALESCE(metadata, '{}'::jsonb) || jsonb_build_object(
+              'expire_state', 'awaiting_checkout_outcome', 'payment_intent', ?::text
+            )`, [payment.paymentId],
+          ),
+        });
       return false;
     }
     let intent = typeof storedIntent === 'string' ? storedIntent : undefined;

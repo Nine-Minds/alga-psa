@@ -3661,6 +3661,8 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
 
     it.each([
       { status: 'active', outcome: 'unpaid' },
+      { status: 'active', outcome: 'unpaid with concurrent expiration' },
+      { status: 'active', outcome: 'partial with concurrent expiration' },
       { status: 'expire_pending', outcome: 'unpaid' },
       { status: 'completed', outcome: 'partial' },
       { status: 'cancelled', outcome: 'unpaid' },
@@ -3680,7 +3682,8 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         const { link_id: linkId, url } = await link();
         const linkRow = () => db('invoice_payment_links').where({ tenant, link_id: linkId });
         const legacy = status === 'cancelled';
-        const paid = outcome !== 'unpaid';
+        const paid = !outcome.startsWith('unpaid');
+        const concurrentExpiration = outcome.endsWith('concurrent expiration');
         const amount = outcome.startsWith('partial') ? 15_000 : 50_000;
         const intentId = 'pi_t022_scheduled_backfill';
         await linkRow().update({
@@ -3723,7 +3726,10 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
           expect(await db('algapay_attempt_reservations').where({ tenant })).toHaveLength(0);
           expect(directPayment.createLink).not.toHaveBeenCalled();
           expect(directPayment.charge).not.toHaveBeenCalled();
-          expect(await resolveInitialInvoiceEmailBalance(db, tenant, invoiceId)).toMatchObject({ held: true });
+          expect(await resolveInitialInvoiceEmailBalance(db, tenant, invoiceId))
+            .toMatchObject({ held: true, reason: 'algapay-credit-resolution-pending' });
+          expect(await resolveInvoiceCollectionOwner({ tenantId: tenant, invoiceId, purpose: 'autopay', knex: db }))
+            .toMatchObject({ reason: 'credit-held' });
         };
 
         directPayment.linkStatus.mockRejectedValueOnce(new Error('Stripe unavailable'));
@@ -3757,21 +3763,34 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         directPayment.linkStatus.mockResolvedValue(null);
         await syncDue();
         await expectHeld();
-        directPayment.linkStatus.mockResolvedValue({
-          ...evidence,
-          status: 'processing',
-          paymentId: intentId,
-          checkout: { ...checkout, intentStatus: 'processing' },
+        directPayment.linkStatus.mockImplementationOnce(async () => {
+          if (concurrentExpiration) {
+            await linkRow().update({
+              status: 'expire_pending',
+              metadata: { expire_state: 'pending', stale_balance: true, current_balance: 45_000 },
+            });
+          }
+          return {
+            ...evidence, status: 'processing', paymentId: intentId,
+            checkout: { ...checkout, intentStatus: 'processing' },
+          };
         });
         await syncDue();
         await expectHeld();
         const expectObserved = async () => {
           expect(await link()).toMatchObject(legacy
             ? { credit_recovery_checkout: { session_id: externalLinkId, payment_intent: intentId } }
-            : { metadata: { payment_intent: intentId } });
+            : {
+              status: 'expire_pending',
+              metadata: {
+                payment_intent: intentId,
+                ...(concurrentExpiration ? { stale_balance: true, current_balance: 45_000 } : {}),
+              },
+            });
         };
         if (status !== 'completed') {
-          await expectObserved();
+          // Check the hold on a fresh pass even if the first worker dropped the observation.
+          if (!concurrentExpiration) await expectObserved();
           directPayment.linkStatus.mockResolvedValue({
             ...evidence, paymentId: externalLinkId, status: 'cancelled',
             checkout: { ...checkout, status: 'expired', paymentStatus: 'unpaid', intentStatus: undefined },
