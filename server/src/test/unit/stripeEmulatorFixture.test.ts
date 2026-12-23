@@ -1,3 +1,6 @@
+import { execFileSync } from 'node:child_process';
+import process from 'node:process';
+import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resetStripeEmulator, storeStripeEmulatorCredentials } from '../e2e/helpers/stripeEmulatorFixture';
 
@@ -33,8 +36,7 @@ describe('local Stripe Playwright fixture credentials', () => {
       ['seed/config', { secretKey: 'sk_test_algasim', publishableKey: 'pk_test_algasim', webhookSecret: 'whsec_algasim', webhookTarget }],
     ]);
 
-    const { default: config } = await import('../../../playwright.config');
-    expect(config.webServer).toMatchObject({ env: {
+    const expectedWebServerEnv = {
       STRIPE_SECRET_KEY: 'sk_test_algasim',
       stripe_secret_key: 'sk_test_algasim',
       NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: 'pk_test_algasim',
@@ -42,6 +44,26 @@ describe('local Stripe Playwright fixture credentials', () => {
       STRIPE_PAYMENT_WEBHOOK_SECRET: 'whsec_algasim',
       stripe_payment_webhook_secret: 'whsec_algasim',
       STRIPE_WEBHOOK_SECRET: 'whsec_saas_fixture',
-    } });
+    };
+
+    // Use Nx's loader in a fresh Node process so Vite cannot resolve the config's imports.
+    const configPath = fileURLToPath(new URL('../../../playwright.config.ts', import.meta.url));
+    execFileSync(process.execPath, [
+      '--input-type=module',
+      '--eval',
+      `
+        import assert from 'node:assert/strict';
+        import { loadConfigFile } from '@nx/devkit/internal.js';
+
+        const config = await loadConfigFile(process.argv[1]);
+        const expected = JSON.parse(process.argv[2]);
+        const actual = Object.fromEntries(
+          Object.keys(expected).map(key => [key, config.webServer?.env?.[key]]),
+        );
+        assert.deepEqual(actual, expected);
+      `,
+      configPath,
+      JSON.stringify(expectedWebServerEnv),
+    ], { cwd: fileURLToPath(new URL('../../../', import.meta.url)) });
   });
 });

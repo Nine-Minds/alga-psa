@@ -1,5 +1,7 @@
+import process from "node:process";
 import { defineConfig, devices } from "@playwright/test";
-import { stripeEmulatorCredentials } from "./src/test/e2e/helpers/stripeEmulatorFixture";
+// Nx loads this config as native ESM, which requires the full module specifier.
+import { stripeEmulatorCredentials } from "./src/test/e2e/helpers/stripeEmulatorCredentials.mjs";
 
 const PORT = process.env.PORT || "3000";
 const paymentLinksEnabled = process.env.PLAYWRIGHT_PAYMENT_LINKS === "1";
