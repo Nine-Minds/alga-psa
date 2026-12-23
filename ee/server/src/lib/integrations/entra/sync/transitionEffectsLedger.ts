@@ -15,6 +15,10 @@ import {
   registerEntraCoManagedContactAuthorityGuard,
 } from './coManagedSeatTransitionEffect';
 import {
+  ENTRA_CLIENT_PORTAL_TRANSITION_EFFECT_TYPE,
+  entraClientPortalTransitionEffectHandler,
+} from './clientPortalTransitionEffect';
+import {
   ENTRA_LEGACY_CO_MANAGED_SEAT_REVIEW_EFFECT_TYPE,
   type EntraLegacyCoManagedSeatReviewStatus,
   type EntraLegacyCoManagedSeatReviewTriggerKind,
@@ -312,10 +316,26 @@ export class EntraTransitionEffectRegistry {
 }
 
 /**
- * Default process-wide effect handler registry. Includes the built-in Slice S11
- * co-managed seat reconciliation handler automatically.
+ * Default process-wide effect handler registry. Includes the built-in Slice S10
+ * client-portal access reconciliation handler and Slice S11 co-managed seat
+ * reconciliation handler automatically.
  */
 export const defaultEntraTransitionEffectRegistry = new EntraTransitionEffectRegistry();
+
+/**
+ * Idempotently registers the built-in S10 client-portal access reconciliation
+ * effect handler onto `registry` (defaults to `defaultEntraTransitionEffectRegistry`).
+ * Returns `true` when newly registered and `false` when already registered.
+ */
+export function registerEntraClientPortalTransitionEffect(
+  registry: EntraTransitionEffectRegistry = defaultEntraTransitionEffectRegistry
+): boolean {
+  if (registry.has(ENTRA_CLIENT_PORTAL_TRANSITION_EFFECT_TYPE)) {
+    return false;
+  }
+  registry.register(entraClientPortalTransitionEffectHandler);
+  return true;
+}
 
 /**
  * Idempotently registers the built-in S11 co-managed seat reconciliation effect
@@ -333,6 +353,7 @@ export function registerEntraCoManagedSeatTransitionEffect(
   return true;
 }
 
+registerEntraClientPortalTransitionEffect(defaultEntraTransitionEffectRegistry);
 registerEntraCoManagedSeatTransitionEffect(defaultEntraTransitionEffectRegistry);
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

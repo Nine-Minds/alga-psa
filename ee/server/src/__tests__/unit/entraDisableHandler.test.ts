@@ -222,6 +222,26 @@ function buildDbMocks(
           });
         }
 
+        if (table === 'users as u') {
+          const query: any = {
+            where: vi.fn(() => query),
+            andWhereRaw: vi.fn(() => query),
+            join: vi.fn(() => query),
+            select: vi.fn(() => query),
+            forUpdate: vi.fn(() => {
+              coManagedRowLockAttempts.push('users:forUpdate');
+              return query;
+            }),
+            forShare: vi.fn(() => {
+              coManagedRowLockAttempts.push('users:forShare');
+              return query;
+            }),
+            then: (resolve: (value: unknown) => unknown, reject?: (err: unknown) => unknown) =>
+              Promise.resolve([]).then(resolve, reject),
+          };
+          return withTenantScope(query);
+        }
+
         if (table === 'co_managed_seat_assignments as a') {
           let contactFilter: string | undefined;
           let clientFilter: string | undefined;
@@ -1564,7 +1584,19 @@ describe('disableHandler', () => {
             };
             return withTenantScope({ where: vi.fn(() => chain) });
           }
-          if (table === 'co_managed_seat_assignments as a') {
+          if (table === 'users as u') {
+            const query: any = {
+              where: vi.fn(() => query),
+              andWhereRaw: vi.fn(() => query),
+              join: vi.fn(() => query),
+              select: vi.fn(() => query),
+              then: (resolve: (value: unknown) => unknown, reject?: (err: unknown) => unknown) =>
+                Promise.resolve([]).then(resolve, reject),
+            };
+            return withTenantScope(query);
+          }
+
+        if (table === 'co_managed_seat_assignments as a') {
             const chain: any = {
               where: vi.fn(() => chain),
               whereNot: vi.fn(() => chain),

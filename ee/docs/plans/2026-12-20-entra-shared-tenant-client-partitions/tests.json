@@ -156,7 +156,7 @@
       "F035"
     ],
     "description": "Move a Microsoft user with an existing account and the same email. Test entitled and denied destinations with distinct roles, workflows and profile restrictions. Verify old-session denial and correct new sign-in when entitled.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T014",

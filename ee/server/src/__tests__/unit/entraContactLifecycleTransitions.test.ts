@@ -1271,6 +1271,25 @@ describe('S7 lifecycle transition helpers and planner contracts (F025–F028)', 
             return withTenantScope({ where: vi.fn(() => chain) });
           }
 
+          if (table === 'users as u') {
+            const chain: any = {
+              where: vi.fn(() => chain),
+              andWhereRaw: vi.fn(() => chain),
+              join: vi.fn(() => chain),
+              select: vi.fn(() => chain),
+              then: (resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) =>
+                Promise.resolve([]).then(resolve, reject),
+            };
+            return withTenantScope(chain);
+          }
+
+          if (table === 'tenant_settings') {
+            const chain: any = {
+              first: vi.fn(async () => undefined),
+            };
+            return withTenantScope(chain);
+          }
+
           if (table === 'co_managed_seat_assignments as a') {
             const chain: any = {
               where: vi.fn(() => chain),
@@ -1502,6 +1521,25 @@ describe('S7 lifecycle transition helpers and planner contracts (F025–F028)', 
               select: vi.fn(async () => []),
             };
             return withTenantScope({ where: vi.fn(() => chain) });
+          }
+
+          if (table === 'users as u') {
+            const chain: any = {
+              where: vi.fn(() => chain),
+              andWhereRaw: vi.fn(() => chain),
+              join: vi.fn(() => chain),
+              select: vi.fn(() => chain),
+              then: (resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) =>
+                Promise.resolve([]).then(resolve, reject),
+            };
+            return withTenantScope(chain);
+          }
+
+          if (table === 'tenant_settings') {
+            const chain: any = {
+              first: vi.fn(async () => undefined),
+            };
+            return withTenantScope(chain);
           }
 
           if (table === 'co_managed_seat_assignments as a') {
@@ -1931,6 +1969,7 @@ describe('S7 lifecycle transition helpers and planner contracts (F025–F028)', 
                 deactivate_excluded_contacts: true,
               },
             ]),
+            first: vi.fn(async () => undefined),
           };
           return withTenantScope({ where: vi.fn(() => chain) });
         }
@@ -2047,6 +2086,22 @@ describe('S7 lifecycle transition helpers and planner contracts (F025–F028)', 
             select: vi.fn(async () => []),
           };
           return withTenantScope({ where: vi.fn(() => chain) });
+        }
+        if (table === 'users as u') {
+          const chain: any = {
+            where: vi.fn(() => chain),
+            andWhereRaw: vi.fn(() => chain),
+            join: vi.fn(() => chain),
+            select: vi.fn(() => chain),
+            then: (resolve: (v: unknown) => unknown) => Promise.resolve([]).then(resolve),
+          };
+          return withTenantScope(chain);
+        }
+        if (table === 'tenant_settings') {
+          const chain: any = {
+            first: vi.fn(async () => undefined),
+          };
+          return withTenantScope(chain);
         }
         if (table === 'co_managed_seat_assignments as a') {
           let isLegacyQuery = false;

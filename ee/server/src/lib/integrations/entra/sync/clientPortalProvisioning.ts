@@ -12,7 +12,10 @@ import {
   lockClientPortalMutations,
   resolveInitialPortalRoleId,
   syncContactClientAdminFlagsForUserLinkChange,
+  tenantDb,
 } from '@alga-psa/db';
+import { UserSession } from '@alga-psa/db/models/UserSession';
+import type { Knex } from 'knex';
 import {
   OAuthAccountLinkConflictError,
   upsertOAuthAccountLink,
@@ -182,6 +185,42 @@ export function evaluateClientPortalProvisioningEligibility(
   return { eligible: true, reason: 'eligible' };
 }
 
+/**
+ * Revokes all active durable sessions for a client portal user via the owning
+ * `UserSession` service (`UserSession.revokeAllForUser`) and purges any
+ * unconsumed one-time portal domain session tokens (`portal_domain_session_otts`)
+ * inside the caller's transaction so a pending OTT cannot mint a fresh session.
+ */
+export async function revokeClientPortalUserSessionsInTrx(
+  trx: Knex.Transaction,
+  tenantId: string,
+  userId: string,
+  deps?: {
+    revokeAllSessionsForUser?: (
+      tenantId: string,
+      userId: string,
+      trx: Knex.Transaction
+    ) => Promise<number>;
+  }
+): Promise<{ sessionsRevoked: number; ottsCleared: number }> {
+  const revokeSessions =
+    deps?.revokeAllSessionsForUser ??
+    ((tenant: string, uid: string, tx: Knex.Transaction) =>
+      UserSession.revokeAllForUser(tenant, uid, tx));
+
+  const sessionsRevoked = await revokeSessions(tenantId, userId, trx);
+  const deletedOtts = await tenantDb(trx, tenantId)
+    .table('portal_domain_session_otts')
+    .where({ user_id: userId })
+    .whereNull('consumed_at')
+    .del();
+
+  return {
+    sessionsRevoked: Number(sessionsRevoked || 0),
+    ottsCleared: typeof deletedOtts === 'number' ? deletedOtts : 0,
+  };
+}
+
 export async function handleIneligibleClientPortalLifecycle(
   context: ClientPortalProvisioningContext,
   user: EntraSyncUser,
@@ -275,6 +314,8 @@ export async function handleIneligibleClientPortalLifecycle(
           updatedAt: new Date().toISOString(),
         },
       };
+      await revokeClientPortalUserSessionsInTrx(trx, context.tenantId, String(existing.user_id));
+
       await trx('users')
         .where({
           tenant: context.tenantId,

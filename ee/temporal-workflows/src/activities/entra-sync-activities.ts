@@ -30,11 +30,15 @@ import {
 } from '@ee/lib/integrations/entra/sync/transitionCommitGuards';
 import {
   drainPendingEntraTransitionEffectsWithDb,
+  registerEntraClientPortalTransitionEffect,
   registerEntraCoManagedSeatTransitionEffect,
 } from '@ee/lib/integrations/entra/sync/transitionEffectsLedger';
+import { ENTRA_CLIENT_PORTAL_TRANSITION_EFFECT_TYPE } from '@ee/lib/integrations/entra/sync/clientPortalTransitionEffect';
 
-// Ensure the S11 co-managed seat reconciliation effect handler is registered on
-// the process-wide ledger whenever Temporal Entra sync activities load.
+// Ensure the S10 client-portal and S11 co-managed seat reconciliation effect
+// handlers are registered on the process-wide ledger whenever Temporal Entra
+// sync activities load.
+registerEntraClientPortalTransitionEffect();
 registerEntraCoManagedSeatTransitionEffect();
 import {
   executeManagedDirectorySyncWithReevaluation,
@@ -598,11 +602,34 @@ async function executePlannedClientSyncSlice(params: {
     throwOnStaleTransitionError: !params.dryRun,
   });
 
-  // Portal-user lifecycle for verified prior-owned upstream departures. Contact
-  // inactivation already ran inside executeEntraSync (guarded by dryRun).
+  // Portal-user lifecycle fallback for verified prior-owned upstream departures.
+  // When S10's S8 ledger effect (`client_portal_access_reconciliation` phase 'block')
+  // is already queued for this departure, skip inline handling so postDrain owns
+  // session invalidation, role/profile cleanup, and workflow events without
+  // duplicating work.
   let portalDisabledCount = 0;
   if (!params.dryRun && provisioningMode !== 'disabled') {
     for (const departedUser of slice.departedUsers) {
+      const ledgerEffectQueued = await runWithTenant(params.tenantId, async () => {
+        const { knex } = await createTenantKnex();
+        const existingEffect = await tenantDb(knex, params.tenantId)
+          .table('entra_transition_pending_effects')
+          .where({
+            entra_tenant_id: departedUser.entraTenantId,
+            entra_object_id: departedUser.entraObjectId,
+            source_client_id: clientId,
+            effect_type: ENTRA_CLIENT_PORTAL_TRANSITION_EFFECT_TYPE,
+            phase: 'block',
+          })
+          .whereIn('status', ['pending', 'in_progress', 'failed'])
+          .first(['effect_id']);
+        return Boolean(existingEffect?.effect_id);
+      }).catch(() => false);
+
+      if (ledgerEffectQueued) {
+        continue;
+      }
+
       const disabledUser = {
         ...departedUser,
         clientPortalEntitlement: {
@@ -838,6 +865,16 @@ export async function syncManagedDirectoryActivity(
         mappingRevisionByClientId[mapping.clientId] = mapping.revision;
       }
 
+      const groupMembershipResolver = new GroupMembershipResolver({
+        tenant: input.tenantId,
+        entraTenantId: context.entraTenantId,
+        adapter,
+        users: plan.snapshot.users.items.map((u) => ({
+          ...u,
+          businessPhones: [...u.businessPhones],
+        })),
+      });
+
       let transferContributionsByClientId: Record<string, DirectoryClientTransferContribution> = {};
       if (!dryRun) {
         await runWithTenant(input.tenantId, async () => {
@@ -852,6 +889,8 @@ export async function syncManagedDirectoryActivity(
             expectedSiblingMappings,
             maxSnapshotAgeMs,
             throwOnStaleTransitionError: true,
+            resolvePortalEntitlementMembership: (groupId, entraObjectId, membershipMode) =>
+              groupMembershipResolver.isMember(groupId, entraObjectId, membershipMode),
           });
           transferContributionsByClientId = transferOutcome.contributionsByClientId;
           await clearResolvedExcludedDiscrepanciesForPlanWithDb(knex, plan, {
@@ -867,16 +906,6 @@ export async function syncManagedDirectoryActivity(
       const dryRunDirectoryClientIds = dryRun
         ? targetSlices.map((slice) => slice.mapping.clientId)
         : undefined;
-
-      const groupMembershipResolver = new GroupMembershipResolver({
-        tenant: input.tenantId,
-        entraTenantId: context.entraTenantId,
-        adapter,
-        users: plan.snapshot.users.items.map((u) => ({
-          ...u,
-          businessPhones: [...u.businessPhones],
-        })),
-      });
 
       const tenantResults: EntraTenantSyncResult[] = [];
       for (const slice of targetSlices) {

@@ -1,0 +1,1110 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { withTenantScope } from '../utils/tenantScopedBuilderDouble';
+
+const hoisted = vi.hoisted(() => ({
+  setUserRolesMock: vi.fn(),
+  syncContactClientAdminFlagsForUserLinkChangeMock: vi.fn(),
+  assertClientPortalContactAvailableMock: vi.fn(),
+  lockClientPortalMutationsMock: vi.fn(),
+  resolveInitialPortalRoleIdMock: vi.fn(),
+  upsertOAuthAccountLinkMock: vi.fn(),
+  publishWorkflowEventMock: vi.fn(),
+  queuePortalConflictMock: vi.fn(),
+  revokeAllSessionsMock: vi.fn(),
+}));
+
+vi.mock('@alga-psa/db', async (importOriginal) => {
+  const actual = (await importOriginal()) as typeof import('@alga-psa/db');
+  return {
+    ...actual,
+    lockClientPortalMutations: hoisted.lockClientPortalMutationsMock,
+    assertClientPortalContactAvailable: hoisted.assertClientPortalContactAvailableMock,
+    resolveInitialPortalRoleId: hoisted.resolveInitialPortalRoleIdMock,
+    setUserRoles: hoisted.setUserRolesMock,
+    syncContactClientAdminFlagsForUserLinkChange:
+      hoisted.syncContactClientAdminFlagsForUserLinkChangeMock,
+  };
+});
+
+vi.mock('@ee/lib/auth/oauthAccountLinks', async (importOriginal) => {
+  const actual = (await importOriginal()) as typeof import('@ee/lib/auth/oauthAccountLinks');
+  return {
+    ...actual,
+    upsertOAuthAccountLink: hoisted.upsertOAuthAccountLinkMock,
+  };
+});
+
+import {
+  ENTRA_CLIENT_PORTAL_TRANSITION_EFFECT_TYPE,
+  buildEntraClientPortalEffectDedupeKey,
+  buildPortalTransitionUserSnapshot,
+  createEntraClientPortalTransitionEffectHandler,
+  doesEntraTransitionRequirePortalBlock,
+  doesEntraTransitionRequirePortalEnable,
+  entraClientPortalTransitionEffectHandler,
+  executeDestinationClientPortalEnableWithDb,
+  executeSourceClientPortalBlockWithDb,
+  type EntraPortalTransitionUserSnapshot,
+} from '@ee/lib/integrations/entra/sync/clientPortalTransitionEffect';
+import type { ResolvedMappingClientPortalPolicy } from '@ee/lib/integrations/entra/sync/clientPortalEntitlementResolution';
+import {
+  EntraTransitionEffectRegistry,
+  defaultEntraTransitionEffectRegistry,
+  drainPendingEntraTransitionEffectsWithDb,
+  registerEntraClientPortalTransitionEffect,
+  type EntraTransitionEffectPlanContext,
+} from '@ee/lib/integrations/entra/sync/transitionEffectsLedger';
+
+const TENANT_ID = '11111111-1111-4111-8111-111111111111';
+const MANAGED_TENANT_ID = '22222222-2222-4222-8222-222222222222';
+const ENTRA_TENANT_ID = 'entra-dir-s10';
+const ENTRA_OBJECT_ID = 'obj-alice-s10';
+const TRANSITION_ID = '33333333-3333-4333-8333-333333333333';
+const CLIENT_A = '44444444-4444-4444-8444-444444444444';
+const CLIENT_B = '55555555-5555-4555-8555-555555555555';
+const CONTACT_A = '66666666-6666-4666-8666-666666666666';
+const CONTACT_B = '77777777-7777-4777-8777-777777777777';
+const MAPPING_A = '88888888-8888-4888-8888-888888888888';
+const MAPPING_B = '99999999-9999-4999-8999-999999999999';
+
+function makePolicy(
+  overrides: Partial<ResolvedMappingClientPortalPolicy> = {}
+): ResolvedMappingClientPortalPolicy {
+  return {
+    provisioningMode: 'built_in',
+    provisioningModeOverride: 'built_in',
+    entitlementGroupId: 'grp-portal-b',
+    entitlementMembershipMode: 'transitive',
+    defaultRoleName: 'User',
+    defaultRoleNameOverride: 'User',
+    workflowTarget: null,
+    workflowConfig: null,
+    ...overrides,
+  };
+}
+
+function makeUserSnapshot(
+  overrides: Partial<EntraPortalTransitionUserSnapshot> = {}
+): EntraPortalTransitionUserSnapshot {
+  return {
+    entraTenantId: ENTRA_TENANT_ID,
+    entraObjectId: ENTRA_OBJECT_ID,
+    userPrincipalName: 'alice@shared.test',
+    email: 'alice@shared.test',
+    displayName: 'Alice Example',
+    givenName: 'Alice',
+    surname: 'Example',
+    accountEnabled: true,
+    mailboxKind: null,
+    clientPortalEntitlement: {
+      groupId: 'grp-portal-b',
+      membershipMode: 'transitive',
+      isMember: true,
+    },
+    ...overrides,
+  };
+}
+
+function makePlanContext(
+  overrides: Partial<EntraTransitionEffectPlanContext> = {}
+): EntraTransitionEffectPlanContext {
+  return {
+    tenantId: TENANT_ID,
+    managedTenantId: MANAGED_TENANT_ID,
+    entraTenantId: ENTRA_TENANT_ID,
+    entraObjectId: ENTRA_OBJECT_ID,
+    transitionKind: 'transfer',
+    transitionId: TRANSITION_ID,
+    linkId: 'link-1',
+    sourceClientId: CLIENT_A,
+    sourceContactNameId: CONTACT_A,
+    sourceMappingId: MAPPING_A,
+    destinationClientId: CLIENT_B,
+    destinationContactNameId: CONTACT_B,
+    destinationMappingId: MAPPING_B,
+    sourceDeactivated: true,
+    reason: 'ownership_transfer',
+    metadata: {
+      user: makeUserSnapshot(),
+      destinationPortalPolicy: makePolicy(),
+    },
+    ...overrides,
+  };
+}
+
+describe('S10 clientPortalTransitionEffect — registration, planning, dedupe keys, and lock-free prechecks', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    hoisted.lockClientPortalMutationsMock.mockResolvedValue(undefined);
+    hoisted.assertClientPortalContactAvailableMock.mockResolvedValue(undefined);
+    hoisted.resolveInitialPortalRoleIdMock.mockResolvedValue('role-dest-user');
+    hoisted.setUserRolesMock.mockResolvedValue(undefined);
+    hoisted.syncContactClientAdminFlagsForUserLinkChangeMock.mockResolvedValue(undefined);
+    hoisted.upsertOAuthAccountLinkMock.mockResolvedValue(undefined);
+    hoisted.publishWorkflowEventMock.mockResolvedValue('ENTRA_PORTAL_ACCESS_ELIGIBLE');
+    hoisted.queuePortalConflictMock.mockResolvedValue({
+      queueItemId: 'q-conflict-1',
+      action: 'inserted',
+    });
+    hoisted.revokeAllSessionsMock.mockResolvedValue(1);
+  });
+
+  it('auto-registers on defaultEntraTransitionEffectRegistry and supports idempotent registration helper', () => {
+    expect(
+      defaultEntraTransitionEffectRegistry.has(ENTRA_CLIENT_PORTAL_TRANSITION_EFFECT_TYPE)
+    ).toBe(true);
+    expect(
+      registerEntraClientPortalTransitionEffect(defaultEntraTransitionEffectRegistry)
+    ).toBe(false);
+
+    const freshRegistry = new EntraTransitionEffectRegistry();
+    expect(registerEntraClientPortalTransitionEffect(freshRegistry)).toBe(true);
+    expect(registerEntraClientPortalTransitionEffect(freshRegistry)).toBe(false);
+    expect(freshRegistry.listEffectTypes()).toEqual([ENTRA_CLIENT_PORTAL_TRANSITION_EFFECT_TYPE]);
+  });
+
+  it('applies exact triggering matrix for block and enable phases', () => {
+    // Transfer ALWAYS requires block, even when sourceDeactivated is false
+    expect(
+      doesEntraTransitionRequirePortalBlock({
+        transitionKind: 'transfer',
+        sourceClientId: CLIENT_A,
+        sourceContactNameId: CONTACT_A,
+        sourceDeactivated: false,
+      })
+    ).toBe(true);
+    expect(
+      doesEntraTransitionRequirePortalBlock({
+        transitionKind: 'transfer',
+        sourceClientId: CLIENT_A,
+        sourceContactNameId: CONTACT_A,
+        sourceDeactivated: true,
+      })
+    ).toBe(true);
+
+    // Departure requires sourceDeactivated === true
+    expect(
+      doesEntraTransitionRequirePortalBlock({
+        transitionKind: 'departure',
+        sourceClientId: CLIENT_A,
+        sourceContactNameId: CONTACT_A,
+        sourceDeactivated: true,
+      })
+    ).toBe(true);
+    expect(
+      doesEntraTransitionRequirePortalBlock({
+        transitionKind: 'departure',
+        sourceClientId: CLIENT_A,
+        sourceContactNameId: CONTACT_A,
+        sourceDeactivated: false,
+      })
+    ).toBe(false);
+
+    // Exclusion requires sourceDeactivated === true (never retained exclusions)
+    expect(
+      doesEntraTransitionRequirePortalBlock({
+        transitionKind: 'exclusion',
+        sourceClientId: CLIENT_A,
+        sourceContactNameId: CONTACT_A,
+        sourceDeactivated: true,
+      })
+    ).toBe(true);
+    expect(
+      doesEntraTransitionRequirePortalBlock({
+        transitionKind: 'exclusion',
+        sourceClientId: CLIENT_A,
+        sourceContactNameId: CONTACT_A,
+        sourceDeactivated: false,
+      })
+    ).toBe(false);
+
+    // Non-authority-ending kinds and missing source identifiers never trigger block
+    for (const kind of ['join', 'same_owner', 'return'] as const) {
+      expect(
+        doesEntraTransitionRequirePortalBlock({
+          transitionKind: kind,
+          sourceClientId: CLIENT_A,
+          sourceContactNameId: CONTACT_A,
+          sourceDeactivated: true,
+        })
+      ).toBe(false);
+    }
+    expect(
+      doesEntraTransitionRequirePortalBlock({
+        transitionKind: 'transfer',
+        sourceClientId: null,
+        sourceContactNameId: CONTACT_A,
+        sourceDeactivated: true,
+      })
+    ).toBe(false);
+
+    // Enable phase: transfers only with evaluated destination policy
+    expect(doesEntraTransitionRequirePortalEnable(makePlanContext())).toBe(true);
+    expect(
+      doesEntraTransitionRequirePortalEnable(
+        makePlanContext({
+          metadata: {
+            user: makeUserSnapshot({
+              clientPortalEntitlement: {
+                groupId: 'grp-portal-b',
+                membershipMode: 'transitive',
+                isMember: false,
+              },
+            }),
+            destinationPortalPolicy: makePolicy({ provisioningMode: 'built_in' }),
+          },
+        })
+      )
+    ).toBe(false);
+    expect(
+      doesEntraTransitionRequirePortalEnable(
+        makePlanContext({
+          metadata: {
+            user: makeUserSnapshot(),
+            destinationPortalPolicy: makePolicy({ provisioningMode: 'disabled' }),
+          },
+        })
+      )
+    ).toBe(false);
+    expect(
+      doesEntraTransitionRequirePortalEnable(
+        makePlanContext({
+          metadata: {
+            user: makeUserSnapshot({ mailboxKind: 'shared' }),
+            destinationPortalPolicy: makePolicy({ provisioningMode: 'built_in' }),
+          },
+        })
+      )
+    ).toBe(false);
+    expect(
+      doesEntraTransitionRequirePortalEnable(
+        makePlanContext({
+          metadata: {
+            user: makeUserSnapshot({
+              clientPortalEntitlement: {
+                groupId: 'grp-wf-b',
+                membershipMode: 'transitive',
+                isMember: false,
+              },
+            }),
+            destinationPortalPolicy: makePolicy({
+              provisioningMode: 'workflow_managed',
+              entitlementGroupId: 'grp-wf-b',
+              workflowTarget: 'wf-client-b',
+            }),
+          },
+        })
+      )
+    ).toBe(true);
+    expect(
+      doesEntraTransitionRequirePortalEnable(makePlanContext({ transitionKind: 'departure' }))
+    ).toBe(false);
+    expect(
+      doesEntraTransitionRequirePortalEnable(
+        makePlanContext({ metadata: { user: makeUserSnapshot() } })
+      )
+    ).toBe(false);
+  });
+
+  it('builds deterministic phase-scoped dedupe keys including legacySyncRunReplay', () => {
+    const ctx = makePlanContext();
+    expect(buildEntraClientPortalEffectDedupeKey(ctx, 'block')).toBe(
+      `${ENTRA_CLIENT_PORTAL_TRANSITION_EFFECT_TYPE}:block:transition:${TRANSITION_ID}`
+    );
+    expect(buildEntraClientPortalEffectDedupeKey(ctx, 'enable')).toBe(
+      `${ENTRA_CLIENT_PORTAL_TRANSITION_EFFECT_TYPE}:enable:transition:${TRANSITION_ID}`
+    );
+
+    const legacyCtx = makePlanContext({
+      transitionKind: 'departure',
+      transitionId: null,
+      syncRunId: 'run-legacy-9',
+      metadata: { legacySyncRunReplay: true },
+    });
+    expect(buildEntraClientPortalEffectDedupeKey(legacyCtx, 'block')).toBe(
+      `${ENTRA_CLIENT_PORTAL_TRANSITION_EFFECT_TYPE}:block:legacy_sync_run:run-legacy-9:departure:${ENTRA_TENANT_ID}:${ENTRA_OBJECT_ID}:${CLIENT_A}:${CONTACT_A}`
+    );
+
+    const fallbackCtx = makePlanContext({ transitionId: null });
+    expect(buildEntraClientPortalEffectDedupeKey(fallbackCtx, 'block')).toBe(
+      `${ENTRA_CLIENT_PORTAL_TRANSITION_EFFECT_TYPE}:block:transfer:${ENTRA_TENANT_ID}:${ENTRA_OBJECT_ID}:${CLIENT_A}:${CONTACT_A}`
+    );
+    expect(buildEntraClientPortalEffectDedupeKey(fallbackCtx, 'enable')).toBe(
+      `${ENTRA_CLIENT_PORTAL_TRANSITION_EFFECT_TYPE}:enable:transfer:${ENTRA_TENANT_ID}:${ENTRA_OBJECT_ID}:${CLIENT_A}:${CONTACT_A}:${CLIENT_B}:${CONTACT_B}`
+    );
+  });
+
+  it('planInTrx emits zero ledger rows for non-portal contacts and performs strictly read-only queries (zero row locks)', async () => {
+    const lockAttempts: string[] = [];
+    const trx: any = Object.assign(
+      vi.fn((table: string) => {
+        const chain: any = {
+          where: vi.fn(() => chain),
+          whereIn: vi.fn(() => chain),
+          whereNull: vi.fn(() => chain),
+          andWhereRaw: vi.fn(() => chain),
+          join: vi.fn(() => chain),
+          select: vi.fn(() => chain),
+          first: vi.fn(async () => undefined),
+          forUpdate: vi.fn(() => {
+            lockAttempts.push(`${table}:forUpdate`);
+            return chain;
+          }),
+          forShare: vi.fn(() => {
+            lockAttempts.push(`${table}:forShare`);
+            return chain;
+          }),
+          then: (resolve: (v: unknown) => unknown) => Promise.resolve([]).then(resolve),
+        };
+        return withTenantScope(chain);
+      }),
+      { isTransaction: true }
+    );
+
+    const planned = await entraClientPortalTransitionEffectHandler.planInTrx!(
+      trx,
+      makePlanContext({
+        metadata: {
+          user: makeUserSnapshot(),
+          destinationPortalPolicy: makePolicy({ provisioningMode: 'disabled' }),
+        },
+      })
+    );
+    expect(planned).toEqual([]);
+    expect(lockAttempts).toEqual([]);
+  });
+
+  it('planInTrx plans both block and enable on transfer when source has portal user and destination is entitled', async () => {
+    const handler = createEntraClientPortalTransitionEffectHandler({
+      findSourcePortalUsers: async () => [
+        {
+          userId: 'portal-user-1',
+          email: 'alice@shared.test',
+          contactId: CONTACT_A,
+          isInactive: false,
+          metadata: { managed: true, clientId: CLIENT_A },
+        },
+      ],
+      hasSourcePortalCleanupWork: async () => true,
+    });
+
+    const planned = await handler.planInTrx!({} as any, makePlanContext());
+    expect(planned).toHaveLength(2);
+    expect(planned.map((p) => p.phase)).toEqual(['block', 'enable']);
+    expect(planned[0].dedupeKey).toContain(':block:');
+    expect(planned[1].dedupeKey).toContain(':enable:');
+  });
+
+  it('buildPortalTransitionUserSnapshot extracts clean serializable identity and entitlement fields', () => {
+    const snapshot = buildPortalTransitionUserSnapshot({
+      entraTenantId: ENTRA_TENANT_ID,
+      entraObjectId: ENTRA_OBJECT_ID,
+      userPrincipalName: 'alice@shared.test',
+      email: 'alice@shared.test',
+      displayName: 'Alice',
+      givenName: 'Alice',
+      surname: 'Smith',
+      accountEnabled: true,
+      mailboxKind: null,
+      clientPortalEntitlement: {
+        groupId: 'grp-1',
+        membershipMode: 'direct',
+        isMember: true,
+      },
+    });
+    expect(snapshot).toEqual({
+      entraTenantId: ENTRA_TENANT_ID,
+      entraObjectId: ENTRA_OBJECT_ID,
+      userPrincipalName: 'alice@shared.test',
+      email: 'alice@shared.test',
+      displayName: 'Alice',
+      givenName: 'Alice',
+      surname: 'Smith',
+      accountEnabled: true,
+      mailboxKind: null,
+      clientPortalEntitlement: {
+        groupId: 'grp-1',
+        membershipMode: 'direct',
+        isMember: true,
+      },
+    });
+  });
+});
+
+describe('S10 clientPortalTransitionEffect — block-phase and enable-phase execution & idempotency', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    hoisted.lockClientPortalMutationsMock.mockResolvedValue(undefined);
+    hoisted.assertClientPortalContactAvailableMock.mockResolvedValue(undefined);
+    hoisted.resolveInitialPortalRoleIdMock.mockResolvedValue('role-client-b');
+    hoisted.setUserRolesMock.mockResolvedValue(undefined);
+    hoisted.syncContactClientAdminFlagsForUserLinkChangeMock.mockResolvedValue(undefined);
+    hoisted.upsertOAuthAccountLinkMock.mockResolvedValue(undefined);
+    hoisted.publishWorkflowEventMock.mockResolvedValue('ENTRA_PORTAL_ACCESS_REMOVED');
+    hoisted.queuePortalConflictMock.mockResolvedValue({
+      queueItemId: 'q-conflict-1',
+      action: 'inserted',
+    });
+    hoisted.revokeAllSessionsMock.mockResolvedValue(2);
+  });
+
+  it('block phase revokes sessions via UserSession, purges OTTs, clears source billing profiles & roles, deactivates user, and emits source workflow removal', async () => {
+    const userUpdates: Array<Record<string, unknown>> = [];
+    const deletedProfileIds: string[] = [];
+    const clearedOttUsers: string[] = [];
+
+    const trx: any = Object.assign(
+      vi.fn((table: string) => {
+        if (table === 'portal_domain_session_otts') {
+          let uid = '';
+          const chain: any = {
+            where: vi.fn((f: Record<string, unknown>) => {
+              if (typeof f?.user_id === 'string') uid = f.user_id;
+              return chain;
+            }),
+            whereNull: vi.fn(() => chain),
+            del: vi.fn(async () => {
+              clearedOttUsers.push(uid);
+              return 1;
+            }),
+          };
+          return withTenantScope(chain);
+        }
+        if (table === 'client_portal_user_billing_profiles as access') {
+          const chain: any = {
+            where: vi.fn(() => chain),
+            whereNot: vi.fn(() => chain),
+            join: vi.fn(() => chain),
+            select: vi.fn(() => chain),
+            then: (resolve: (v: unknown) => unknown) =>
+              Promise.resolve([{ billing_profile_id: 'bp-client-a-1' }]).then(resolve),
+          };
+          return withTenantScope(chain);
+        }
+        if (table === 'client_portal_user_billing_profiles') {
+          const chain: any = {
+            where: vi.fn(() => chain),
+            whereIn: vi.fn((_col: string, ids: string[]) => {
+              deletedProfileIds.push(...ids);
+              return chain;
+            }),
+            del: vi.fn(async () => deletedProfileIds.length),
+          };
+          return withTenantScope(chain);
+        }
+        if (table === 'users') {
+          const chain: any = {
+            where: vi.fn(() => chain),
+            update: vi.fn(async (patch: Record<string, unknown>) => {
+              userUpdates.push(patch);
+              return 1;
+            }),
+          };
+          return withTenantScope(chain);
+        }
+        throw new Error(`Unexpected table ${table}`);
+      }),
+      {
+        isTransaction: true,
+        fn: { now: vi.fn(() => 'db-now') },
+        raw: vi.fn((sql: string, bindings?: unknown[]) => ({ sql, bindings })),
+      }
+    );
+
+    const knex: any = {
+      transaction: vi.fn(async (cb: (tx: any) => Promise<unknown>) => cb(trx)),
+    };
+
+    const result = await executeSourceClientPortalBlockWithDb(
+      knex,
+      {
+        tenantId: TENANT_ID,
+        managedTenantId: MANAGED_TENANT_ID,
+        entraTenantId: ENTRA_TENANT_ID,
+        entraObjectId: ENTRA_OBJECT_ID,
+        transitionKind: 'transfer',
+        sourceClientId: CLIENT_A,
+        sourceContactNameId: CONTACT_A,
+        sourceMappingId: MAPPING_A,
+        reason: 'transferred_out',
+        syncRunId: 'run-1',
+        sourcePortalPolicy: makePolicy({
+          provisioningMode: 'workflow_managed',
+          entitlementGroupId: 'grp-wf-a',
+          workflowTarget: 'wf-client-a',
+          workflowConfig: { route: 'remove-a' },
+        }),
+        user: makeUserSnapshot(),
+      },
+      {
+        findSourcePortalUsers: async () => [
+          {
+            userId: 'portal-user-a',
+            email: 'alice@shared.test',
+            contactId: CONTACT_A,
+            isInactive: false,
+            metadata: { managed: true, clientId: CLIENT_A },
+          },
+        ],
+        revokeAllSessionsForUser: hoisted.revokeAllSessionsMock,
+        publishWorkflowEvent: hoisted.publishWorkflowEventMock,
+      }
+    );
+
+    expect(result).toEqual({
+      matchedUserIds: ['portal-user-a'],
+      sessionsRevoked: 2,
+      ottsCleared: 1,
+      billingProfilesCleared: 1,
+      workflowEventPublished: 'ENTRA_PORTAL_ACCESS_REMOVED',
+    });
+    expect(hoisted.revokeAllSessionsMock).toHaveBeenCalledWith(TENANT_ID, 'portal-user-a', trx);
+    expect(clearedOttUsers).toEqual(['portal-user-a']);
+    expect(deletedProfileIds).toEqual(['bp-client-a-1']);
+    expect(hoisted.setUserRolesMock).toHaveBeenCalledWith(trx, TENANT_ID, 'portal-user-a', []);
+    expect(userUpdates).toHaveLength(1);
+    expect(userUpdates[0].is_inactive).toBe(true);
+    expect(hoisted.publishWorkflowEventMock).toHaveBeenCalledTimes(1);
+    expect(hoisted.publishWorkflowEventMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        clientId: CLIENT_A,
+        mappingId: MAPPING_A,
+        contactNameId: CONTACT_A,
+        workflowTarget: 'wf-client-a',
+      }),
+      expect.objectContaining({
+        clientPortalEntitlement: expect.objectContaining({
+          groupId: 'grp-wf-a',
+          isMember: false,
+        }),
+      })
+    );
+  });
+
+  it('enable phase keeps access disabled when destination policy is disabled, unentitled, account disabled, or shared mailbox', async () => {
+    const knex: any = { transaction: vi.fn() };
+
+    const disabledRes = await executeDestinationClientPortalEnableWithDb(knex, {
+      tenantId: TENANT_ID,
+      managedTenantId: MANAGED_TENANT_ID,
+      entraTenantId: ENTRA_TENANT_ID,
+      entraObjectId: ENTRA_OBJECT_ID,
+      sourceClientId: CLIENT_A,
+      sourceContactNameId: CONTACT_A,
+      destinationClientId: CLIENT_B,
+      destinationContactNameId: CONTACT_B,
+      destinationMappingId: MAPPING_B,
+      syncRunId: null,
+      destinationPortalPolicy: makePolicy({ provisioningMode: 'disabled' }),
+      user: makeUserSnapshot(),
+    });
+    expect(disabledRes).toEqual({ outcome: 'denied', reason: 'mode_disabled' });
+
+    const unentitledRes = await executeDestinationClientPortalEnableWithDb(knex, {
+      tenantId: TENANT_ID,
+      managedTenantId: MANAGED_TENANT_ID,
+      entraTenantId: ENTRA_TENANT_ID,
+      entraObjectId: ENTRA_OBJECT_ID,
+      sourceClientId: CLIENT_A,
+      sourceContactNameId: CONTACT_A,
+      destinationClientId: CLIENT_B,
+      destinationContactNameId: CONTACT_B,
+      destinationMappingId: MAPPING_B,
+      syncRunId: null,
+      destinationPortalPolicy: makePolicy({ provisioningMode: 'built_in' }),
+      user: makeUserSnapshot({
+        clientPortalEntitlement: {
+          groupId: 'grp-portal-b',
+          membershipMode: 'transitive',
+          isMember: false,
+        },
+      }),
+    });
+    expect(unentitledRes).toEqual({ outcome: 'denied', reason: 'missing_entitlement' });
+
+    const sharedRes = await executeDestinationClientPortalEnableWithDb(knex, {
+      tenantId: TENANT_ID,
+      managedTenantId: MANAGED_TENANT_ID,
+      entraTenantId: ENTRA_TENANT_ID,
+      entraObjectId: ENTRA_OBJECT_ID,
+      sourceClientId: CLIENT_A,
+      sourceContactNameId: CONTACT_A,
+      destinationClientId: CLIENT_B,
+      destinationContactNameId: CONTACT_B,
+      destinationMappingId: MAPPING_B,
+      syncRunId: null,
+      destinationPortalPolicy: makePolicy({ provisioningMode: 'built_in' }),
+      user: makeUserSnapshot({ mailboxKind: 'shared' }),
+    });
+    expect(sharedRes).toEqual({ outcome: 'denied', reason: 'shared_mailbox' });
+    expect(knex.transaction).not.toHaveBeenCalled();
+  });
+
+  it('enable phase publishes workflow event with destination config for workflow_managed destination', async () => {
+    hoisted.publishWorkflowEventMock.mockResolvedValue('ENTRA_PORTAL_ACCESS_ELIGIBLE');
+    const knex: any = { transaction: vi.fn() };
+
+    const res = await executeDestinationClientPortalEnableWithDb(
+      knex,
+      {
+        tenantId: TENANT_ID,
+        managedTenantId: MANAGED_TENANT_ID,
+        entraTenantId: ENTRA_TENANT_ID,
+        entraObjectId: ENTRA_OBJECT_ID,
+        sourceClientId: CLIENT_A,
+        sourceContactNameId: CONTACT_A,
+        destinationClientId: CLIENT_B,
+        destinationContactNameId: CONTACT_B,
+        destinationMappingId: MAPPING_B,
+        syncRunId: 'run-wf-2',
+        destinationPortalPolicy: makePolicy({
+          provisioningMode: 'workflow_managed',
+          entitlementGroupId: 'grp-wf-b',
+          defaultRoleName: 'Admin',
+          workflowTarget: 'wf-client-b-target',
+          workflowConfig: { channel: 'client-b-onboarding' },
+        }),
+        user: makeUserSnapshot({
+          clientPortalEntitlement: {
+            groupId: 'grp-wf-b',
+            membershipMode: 'transitive',
+            isMember: true,
+          },
+        }),
+      },
+      { publishWorkflowEvent: hoisted.publishWorkflowEventMock }
+    );
+
+    expect(res).toEqual({
+      outcome: 'workflow_published',
+      workflowEventPublished: 'ENTRA_PORTAL_ACCESS_ELIGIBLE',
+    });
+    expect(hoisted.publishWorkflowEventMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        clientId: CLIENT_B,
+        mappingId: MAPPING_B,
+        contactNameId: CONTACT_B,
+        defaultRoleName: 'Admin',
+        workflowTarget: 'wf-client-b-target',
+        workflowConfig: { channel: 'client-b-onboarding' },
+      }),
+      expect.objectContaining({
+        clientPortalEntitlement: expect.objectContaining({
+          groupId: 'grp-wf-b',
+          isMember: true,
+        }),
+      })
+    );
+  });
+
+  it('enable phase routes internal-user email or OAuth conflicts to reconciliation queue without mutating internal accounts', async () => {
+    const userUpdates: unknown[] = [];
+
+    const makeConflictTrx = (mode: 'internal_oauth' | 'internal_email' | 'role_missing') => {
+      const trx: any = Object.assign(
+        vi.fn((table: string) => {
+          if (table === 'users') {
+            let whereObj: Record<string, unknown> = {};
+            let isEmailRaw = false;
+            const chain: any = {
+              where: vi.fn((f: Record<string, unknown>) => {
+                whereObj = { ...whereObj, ...f };
+                return chain;
+              }),
+              whereRaw: vi.fn(() => {
+                isEmailRaw = true;
+                return chain;
+              }),
+              whereNot: vi.fn(() => chain),
+              orderBy: vi.fn(() => chain),
+              select: vi.fn(async () => []),
+              first: vi.fn(async () => {
+                if (isEmailRaw && mode === 'internal_email') {
+                  return { user_id: 'internal-tech-1' };
+                }
+                return undefined;
+              }),
+              update: vi.fn(async (p: unknown) => {
+                userUpdates.push(p);
+                return 1;
+              }),
+            };
+            return withTenantScope(chain);
+          }
+          if (table === 'user_auth_accounts as ua') {
+            const chain: any = {
+              where: vi.fn(() => chain),
+              andWhereRaw: vi.fn(() => chain),
+              join: vi.fn(() => chain),
+              select: vi.fn(() => chain),
+              then: (resolve: (v: unknown) => unknown) =>
+                Promise.resolve(
+                  mode === 'internal_oauth'
+                    ? [
+                        {
+                          user_id: 'internal-tech-1',
+                          provider_account_id: ENTRA_OBJECT_ID,
+                          user_type: 'internal',
+                        },
+                      ]
+                    : []
+                ).then(resolve),
+            };
+            return withTenantScope(chain);
+          }
+          if (table === 'user_auth_accounts') {
+            const chain: any = {
+              where: vi.fn(() => chain),
+              first: vi.fn(async () => undefined),
+            };
+            return withTenantScope(chain);
+          }
+          throw new Error(`Unexpected table ${table}`);
+        }),
+        {
+          isTransaction: true,
+          fn: { now: vi.fn(() => 'db-now') },
+          raw: vi.fn((sql: string, bindings?: unknown[]) => ({ sql, bindings })),
+        }
+      );
+      return {
+        transaction: vi.fn(async (cb: (tx: any) => Promise<unknown>) => cb(trx)),
+      };
+    };
+
+    // 1. OAuth link owned by internal technician -> oauth_link_conflict
+    const oauthRes = await executeDestinationClientPortalEnableWithDb(
+      makeConflictTrx('internal_oauth') as any,
+      {
+        tenantId: TENANT_ID,
+        managedTenantId: MANAGED_TENANT_ID,
+        entraTenantId: ENTRA_TENANT_ID,
+        entraObjectId: ENTRA_OBJECT_ID,
+        sourceClientId: CLIENT_A,
+        sourceContactNameId: CONTACT_A,
+        destinationClientId: CLIENT_B,
+        destinationContactNameId: CONTACT_B,
+        destinationMappingId: MAPPING_B,
+        syncRunId: null,
+        destinationPortalPolicy: makePolicy(),
+        user: makeUserSnapshot(),
+      },
+      {
+        findSourcePortalUsers: async () => [],
+        queuePortalConflict: hoisted.queuePortalConflictMock,
+      }
+    );
+    expect(oauthRes).toEqual({
+      outcome: 'skipped_conflict',
+      conflictReason: 'oauth_link_conflict',
+    });
+
+    // 2. Email owned by internal technician -> email_conflict
+    const emailRes = await executeDestinationClientPortalEnableWithDb(
+      makeConflictTrx('internal_email') as any,
+      {
+        tenantId: TENANT_ID,
+        managedTenantId: MANAGED_TENANT_ID,
+        entraTenantId: ENTRA_TENANT_ID,
+        entraObjectId: ENTRA_OBJECT_ID,
+        sourceClientId: CLIENT_A,
+        sourceContactNameId: CONTACT_A,
+        destinationClientId: CLIENT_B,
+        destinationContactNameId: CONTACT_B,
+        destinationMappingId: MAPPING_B,
+        syncRunId: null,
+        destinationPortalPolicy: makePolicy(),
+        user: makeUserSnapshot(),
+      },
+      {
+        findSourcePortalUsers: async () => [],
+        queuePortalConflict: hoisted.queuePortalConflictMock,
+      }
+    );
+    expect(emailRes).toEqual({
+      outcome: 'skipped_conflict',
+      conflictReason: 'email_conflict',
+    });
+
+    // 3. Unresolvable destination role -> role_conflict
+    hoisted.resolveInitialPortalRoleIdMock.mockResolvedValueOnce(null);
+    const roleRes = await executeDestinationClientPortalEnableWithDb(
+      makeConflictTrx('role_missing') as any,
+      {
+        tenantId: TENANT_ID,
+        managedTenantId: MANAGED_TENANT_ID,
+        entraTenantId: ENTRA_TENANT_ID,
+        entraObjectId: ENTRA_OBJECT_ID,
+        sourceClientId: CLIENT_A,
+        sourceContactNameId: CONTACT_A,
+        destinationClientId: CLIENT_B,
+        destinationContactNameId: CONTACT_B,
+        destinationMappingId: MAPPING_B,
+        syncRunId: null,
+        destinationPortalPolicy: makePolicy({ defaultRoleName: 'Nonexistent Role' }),
+        user: makeUserSnapshot(),
+      },
+      {
+        findSourcePortalUsers: async () => [],
+        queuePortalConflict: hoisted.queuePortalConflictMock,
+      }
+    );
+    expect(roleRes).toEqual({
+      outcome: 'skipped_conflict',
+      conflictReason: 'role_conflict',
+    });
+
+    expect(userUpdates).toEqual([]);
+    expect(hoisted.setUserRolesMock).not.toHaveBeenCalled();
+    expect(hoisted.queuePortalConflictMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('failure recovery: block failure prevents enable execution and keeps link pending; enable failure converges on replay', async () => {
+    const events: string[] = [];
+    let failBlockOnce = true;
+    let failEnableOnce = true;
+
+    const effects: Array<Record<string, unknown>> = [
+      {
+        effect_id: 'eff-block-1',
+        tenant: TENANT_ID,
+        transition_id: TRANSITION_ID,
+        link_id: 'link-1',
+        managed_tenant_id: MANAGED_TENANT_ID,
+        entra_tenant_id: ENTRA_TENANT_ID,
+        entra_object_id: ENTRA_OBJECT_ID,
+        transition_kind: 'transfer',
+        effect_type: ENTRA_CLIENT_PORTAL_TRANSITION_EFFECT_TYPE,
+        phase: 'block',
+        dedupe_key: `${ENTRA_CLIENT_PORTAL_TRANSITION_EFFECT_TYPE}:block:transition:${TRANSITION_ID}`,
+        source_client_id: CLIENT_A,
+        source_contact_name_id: CONTACT_A,
+        source_mapping_id: MAPPING_A,
+        destination_client_id: CLIENT_B,
+        destination_contact_name_id: CONTACT_B,
+        destination_mapping_id: MAPPING_B,
+        payload: { sourceClientId: CLIENT_A, sourceContactNameId: CONTACT_A },
+        status: 'pending',
+        attempt_count: 0,
+        max_attempts: 5,
+        next_attempt_at: null,
+        last_attempted_at: null,
+        completed_at: null,
+        last_error: null,
+        last_error_code: null,
+        created_at: '2026-12-23T10:00:00.000Z',
+        updated_at: '2026-12-23T10:00:00.000Z',
+      },
+      {
+        effect_id: 'eff-enable-1',
+        tenant: TENANT_ID,
+        transition_id: TRANSITION_ID,
+        link_id: 'link-1',
+        managed_tenant_id: MANAGED_TENANT_ID,
+        entra_tenant_id: ENTRA_TENANT_ID,
+        entra_object_id: ENTRA_OBJECT_ID,
+        transition_kind: 'transfer',
+        effect_type: ENTRA_CLIENT_PORTAL_TRANSITION_EFFECT_TYPE,
+        phase: 'enable',
+        dedupe_key: `${ENTRA_CLIENT_PORTAL_TRANSITION_EFFECT_TYPE}:enable:transition:${TRANSITION_ID}`,
+        source_client_id: CLIENT_A,
+        source_contact_name_id: CONTACT_A,
+        source_mapping_id: MAPPING_A,
+        destination_client_id: CLIENT_B,
+        destination_contact_name_id: CONTACT_B,
+        destination_mapping_id: MAPPING_B,
+        payload: {
+          destinationClientId: CLIENT_B,
+          destinationContactNameId: CONTACT_B,
+          destinationMappingId: MAPPING_B,
+          destinationPortalPolicy: makePolicy(),
+          user: makeUserSnapshot(),
+        },
+        status: 'pending',
+        attempt_count: 0,
+        max_attempts: 5,
+        next_attempt_at: null,
+        last_attempted_at: null,
+        completed_at: null,
+        last_error: null,
+        last_error_code: null,
+        created_at: '2026-12-23T10:00:01.000Z',
+        updated_at: '2026-12-23T10:00:01.000Z',
+      },
+    ];
+
+    const linkState = {
+      link_id: 'link-1',
+      tenant: TENANT_ID,
+      client_id: CLIENT_B,
+      contact_name_id: CONTACT_B,
+      entra_tenant_id: ENTRA_TENANT_ID,
+      entra_object_id: ENTRA_OBJECT_ID,
+      is_active: false,
+      link_status: 'pending_reconciliation',
+      metadata: { pendingReconciliationTransitionId: TRANSITION_ID },
+    };
+
+    const makeConn = (): any => {
+      const fn: any = vi.fn((table: string) => {
+        if (table === 'entra_managed_tenants') {
+          const chain: any = {
+            where: vi.fn(() => chain),
+            first: vi.fn(async () => ({ entra_tenant_id: ENTRA_TENANT_ID })),
+          };
+          return withTenantScope(chain);
+        }
+        if (table === 'entra_transition_pending_effects') {
+          let filters: Record<string, unknown> = {};
+          let statusIn: string[] | null = null;
+          const chain: any = {
+            where: vi.fn((f: Record<string, unknown>) => {
+              filters = { ...filters, ...f };
+              return chain;
+            }),
+            andWhere: vi.fn((col: string, val: unknown) => {
+              filters[col] = val;
+              return chain;
+            }),
+            whereIn: vi.fn((col: string, vals: string[]) => {
+              if (col === 'status') statusIn = vals;
+              return chain;
+            }),
+            orderBy: vi.fn(() => chain),
+            limit: vi.fn(() => chain),
+            forUpdate: vi.fn(() => chain),
+            select: vi.fn(async () =>
+              effects.filter((row) => {
+                if (statusIn && !statusIn.includes(String(row.status))) return false;
+                for (const [k, v] of Object.entries(filters)) {
+                  if (row[k] !== v) return false;
+                }
+                return true;
+              })
+            ),
+            first: vi.fn(async () =>
+              effects.find((row) => {
+                if (statusIn && !statusIn.includes(String(row.status))) return false;
+                for (const [k, v] of Object.entries(filters)) {
+                  if (row[k] !== v) return false;
+                }
+                return true;
+              })
+            ),
+            update: vi.fn(async (patch: Record<string, unknown>) => {
+              const target = effects.find((row) => {
+                for (const [k, v] of Object.entries(filters)) {
+                  if (row[k] !== v) return false;
+                }
+                return true;
+              });
+              if (!target) return 0;
+              Object.assign(target, patch);
+              return 1;
+            }),
+          };
+          return withTenantScope(chain);
+        }
+        if (table === 'entra_contact_links') {
+          let filters: Record<string, unknown> = {};
+          const chain: any = {
+            where: vi.fn((f: Record<string, unknown>) => {
+              filters = { ...filters, ...f };
+              return chain;
+            }),
+            andWhere: vi.fn((col: string, val: unknown) => {
+              filters[col] = val;
+              return chain;
+            }),
+            forUpdate: vi.fn(() => chain),
+            select: vi.fn(async () =>
+              linkState.link_status === 'pending_reconciliation' ? [linkState] : []
+            ),
+            first: vi.fn(async () => {
+              if (filters.is_active === true) {
+                return linkState.is_active ? linkState : undefined;
+              }
+              return linkState;
+            }),
+            update: vi.fn(async (patch: Record<string, unknown>) => {
+              Object.assign(linkState, patch);
+              return 1;
+            }),
+          };
+          return withTenantScope(chain);
+        }
+        throw new Error(`Unexpected table ${table}`);
+      });
+      fn.isTransaction = true;
+      fn.raw = vi.fn(async () => ({ rows: [] }));
+      fn.fn = { now: vi.fn(() => 'db-now') };
+      fn.transaction = vi.fn(async (cb: (tx: any) => Promise<unknown>) => cb(fn));
+      return fn;
+    };
+
+    const registry = new EntraTransitionEffectRegistry();
+    registry.register({
+      effectType: ENTRA_CLIENT_PORTAL_TRANSITION_EFFECT_TYPE,
+      plan: () => [],
+      execute: async (effect) => {
+        if (effect.phase === 'block') {
+          events.push('block');
+          if (failBlockOnce) {
+            failBlockOnce = false;
+            throw new Error('transient block failure');
+          }
+          return;
+        }
+        events.push('enable');
+        if (failEnableOnce) {
+          failEnableOnce = false;
+          throw new Error('transient enable failure');
+        }
+      },
+    });
+
+    const knex = makeConn();
+
+    // Drain 1: block fails -> enable MUST NOT run, link stays pending_reconciliation
+    const drain1 = await drainPendingEntraTransitionEffectsWithDb(knex, {
+      tenantId: TENANT_ID,
+      managedTenantId: MANAGED_TENANT_ID,
+      registry,
+      ignoreBackoff: true,
+    });
+    expect(drain1.failed).toBe(1);
+    expect(drain1.blockedByIncompleteBlockPhase).toBe(1);
+    expect(drain1.linksPromoted).toBe(0);
+    expect(events).toEqual(['block']);
+    expect(linkState.is_active).toBe(false);
+    expect(linkState.link_status).toBe('pending_reconciliation');
+
+    // Drain 2: block succeeds -> enable runs and fails -> source stays blocked, link still pending
+    const drain2 = await drainPendingEntraTransitionEffectsWithDb(knex, {
+      tenantId: TENANT_ID,
+      managedTenantId: MANAGED_TENANT_ID,
+      registry,
+      ignoreBackoff: true,
+    });
+    expect(drain2.completed).toBe(1);
+    expect(drain2.failed).toBe(1);
+    expect(drain2.linksPromoted).toBe(0);
+    expect(events).toEqual(['block', 'block', 'enable']);
+    expect(linkState.is_active).toBe(false);
+    expect(linkState.link_status).toBe('pending_reconciliation');
+
+    // Drain 3: enable succeeds -> link promotes to active (block never re-runs!)
+    const drain3 = await drainPendingEntraTransitionEffectsWithDb(knex, {
+      tenantId: TENANT_ID,
+      managedTenantId: MANAGED_TENANT_ID,
+      registry,
+      ignoreBackoff: true,
+    });
+    expect(drain3.completed).toBe(1);
+    expect(drain3.failed).toBe(0);
+    expect(drain3.linksPromoted).toBe(1);
+    expect(events).toEqual(['block', 'block', 'enable', 'enable']);
+    expect(linkState.is_active).toBe(true);
+    expect(linkState.link_status).toBe('active');
+  });
+});

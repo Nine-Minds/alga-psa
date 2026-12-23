@@ -1,5 +1,7 @@
 import type { Knex } from 'knex';
 import type { EntraDirectorySnapshot } from '../snapshot/types';
+import { normalizeEntraId } from '../ownership/criteria';
+import { normalizeEntitlementMembershipMode } from './clientPortalEntitlementResolution';
 import {
   DEFAULT_ENTRA_MAX_SNAPSHOT_AGE_MS,
   type EntraContactLinkGuardError,
@@ -359,6 +361,53 @@ export async function runManagedDirectorySyncWithDb(
         const userTransitions = slice.transitions.filter(
           (t) => t.kind === 'join' || t.kind === 'same_owner'
         );
+        const sliceProvisioningMode =
+          slice.mapping.clientPortalEntraProvisioningMode ?? 'disabled';
+        const sliceEntitlementGroupId = slice.mapping.clientPortalEntitlementGroupId ?? null;
+        const sliceEntitlementMode = normalizeEntitlementMembershipMode(
+          slice.mapping.clientPortalEntitlementMembershipMode
+        );
+        const sliceUsersWithEntitlement =
+          sliceProvisioningMode !== 'disabled' && sliceEntitlementGroupId
+            ? (() => {
+                const normalizedGroupId = normalizeEntraId(sliceEntitlementGroupId);
+                let fact = normalizedGroupId
+                  ? plan.snapshot.groupMemberships[normalizedGroupId]
+                  : undefined;
+                if (!fact && normalizedGroupId) {
+                  for (const [rawKey, entry] of Object.entries(plan.snapshot.groupMemberships)) {
+                    if (normalizeEntraId(rawKey) === normalizedGroupId) {
+                      fact = entry;
+                      break;
+                    }
+                  }
+                }
+                const factMode =
+                  fact?.status === 'known'
+                    ? ((fact as { membershipMode?: 'direct' | 'transitive' }).membershipMode ??
+                        plan.snapshot.membershipMode)
+                    : undefined;
+                const knownMembers =
+                  fact?.status === 'known' && factMode === sliceEntitlementMode
+                    ? new Set(
+                        fact.memberObjectIds
+                          .map((id) => normalizeEntraId(id))
+                          .filter((id): id is string => id !== null)
+                      )
+                    : null;
+                return slice.users.map((user) => {
+                  const userKey = normalizeEntraId(user.entraObjectId);
+                  return {
+                    ...user,
+                    clientPortalEntitlement: {
+                      groupId: sliceEntitlementGroupId,
+                      membershipMode: sliceEntitlementMode,
+                      isMember: knownMembers ? userKey !== null && knownMembers.has(userKey) : null,
+                    },
+                  };
+                });
+              })()
+            : slice.users;
         const result = await executeEntraSync({
           tenantId: input.tenantId,
           clientId: slice.mapping.clientId,
@@ -367,7 +416,20 @@ export async function runManagedDirectorySyncWithDb(
           expectedMappingRevision:
             mappingRevisionByClientId[slice.mapping.clientId] ?? slice.mapping.revision,
           expectedSiblingMappings,
-          users: slice.users,
+          users: sliceUsersWithEntitlement,
+          ...(sliceProvisioningMode !== 'disabled'
+            ? {
+                portalEntitlement: {
+                  provisioningMode: sliceProvisioningMode,
+                  groupId: sliceEntitlementGroupId,
+                  membershipMode: sliceEntitlementMode,
+                  defaultRoleName: slice.mapping.clientPortalDefaultRoleName ?? 'User',
+                  workflowTarget: slice.mapping.clientPortalWorkflowTarget ?? null,
+                  workflowConfig: slice.mapping.clientPortalWorkflowConfig ?? null,
+                  deactivateOnEntitlementRemoval: context.deactivateOnEntitlementRemoval,
+                },
+              }
+            : {}),
           userTransitions,
           returnTransitions: slice.returnTransitions,
           exclusionTransitions: slice.exclusionTransitions,

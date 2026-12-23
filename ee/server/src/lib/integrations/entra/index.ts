@@ -225,6 +225,7 @@ export {
   DEFAULT_ENTRA_TRANSITION_EFFECT_IN_PROGRESS_LEASE_MS,
   EntraTransitionEffectRegistry,
   defaultEntraTransitionEffectRegistry,
+  registerEntraClientPortalTransitionEffect,
   registerEntraCoManagedSeatTransitionEffect,
   persistPlannedEntraTransitionEffectsInTrx,
   drainPendingEntraTransitionEffectsWithDb,
@@ -250,6 +251,30 @@ export type {
   ListIncompleteEntraTransitionReconciliationsInput,
   IncompleteEntraTransitionReconciliationSummary,
 } from './sync/transitionEffectsLedger';
+
+export {
+  ENTRA_CLIENT_PORTAL_TRANSITION_EFFECT_TYPE,
+  buildPortalTransitionUserSnapshot,
+  revokeClientPortalUserSessionsInTrx,
+  doesEntraTransitionRequirePortalBlock,
+  doesEntraTransitionRequirePortalEnable,
+  buildEntraClientPortalEffectDedupeKey,
+  findVerifiedSourcePortalUsersForContact,
+  hasPendingSourcePortalCleanupInTrx,
+  resolveMappingPortalPolicyInTrx,
+  executeSourceClientPortalBlockWithDb,
+  executeDestinationClientPortalEnableWithDb,
+  createEntraClientPortalTransitionEffectHandler,
+  entraClientPortalTransitionEffectHandler,
+} from './sync/clientPortalTransitionEffect';
+
+export type {
+  EntraPortalTransitionUserSnapshot,
+  VerifiedSourcePortalUser,
+  EntraClientPortalBlockResult,
+  EntraClientPortalEnableResult,
+  EntraClientPortalTransitionEffectDeps,
+} from './sync/clientPortalTransitionEffect';
 
 export {
   ENTRA_CO_MANAGED_SEAT_RECONCILIATION_EFFECT_TYPE,
