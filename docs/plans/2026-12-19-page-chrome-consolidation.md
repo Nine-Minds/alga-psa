@@ -677,8 +677,8 @@ The generated `xx` and `yy` packs follow English.
 | `msp/settings` | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `msp/surveys` | 49 | 0 | 2 | 2 | 2 | 2 | 2 | 10 | 0 | 0 |
 | `msp/user-activities` | 48 | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 0 |
-| `msp/workflows` | 223 | 5 | 6 | 7 | 6 | 5 | 6 | 41 | 4 | 2 |
-| **Total** | 1347 | 9 | 51 | 44 | 45 | 41 | 21 | 156 | 9 | 6 |
+| `msp/workflows` | 223 | 5 | 7 | 8 | 7 | 6 | 7 | 41 | 4 | 2 |
+| **Total** | 1347 | 9 | 52 | 45 | 46 | 42 | 22 | 156 | 9 | 6 |
 
 The check now requires zero findings in every namespace. It checks English
 and eight translations, plus English code defaults, including calendar and

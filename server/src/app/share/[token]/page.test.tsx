@@ -125,7 +125,7 @@ describe('ShareLandingPage', () => {
     });
 
     expect(screen.getByPlaceholderText('Enter password')).toBeInTheDocument();
-    expect(screen.getByText(/Password Required/)).toBeInTheDocument();
+    expect(screen.getByText(/Password required/)).toBeInTheDocument();
   });
 
   it('shows expiry message for expired links', async () => {
