@@ -4,6 +4,7 @@ import { StripePaymentProvider } from '../../../lib/payments/StripePaymentProvid
 describe('Stripe Checkout closure evidence', () => {
   it.each([
     { sessionStatus: 'open', intentStatus: 'canceled', expected: 'pending' },
+    { sessionStatus: 'complete', intentStatus: 'canceled', expected: 'cancelled' },
     { sessionStatus: 'expired', intentStatus: 'canceled', expected: 'cancelled' },
     { sessionStatus: 'complete', intentStatus: 'succeeded', expected: 'succeeded' },
   ])('reports $expected for a $sessionStatus session with a $intentStatus intent', async ({
@@ -12,6 +13,7 @@ describe('Stripe Checkout closure evidence', () => {
     const retrieve = vi.fn().mockResolvedValue({
       id: 'cs_checkout',
       status: sessionStatus,
+      payment_status: intentStatus === 'succeeded' ? 'paid' : 'unpaid',
       amount_total: 45_000,
       currency: 'usd',
       payment_intent: {
