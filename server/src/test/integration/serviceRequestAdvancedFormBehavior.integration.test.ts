@@ -107,8 +107,10 @@ async function createPublishedAdvancedDefinition(args: {
     definition_id: args.definitionId,
     name: 'Advanced Behavior Request',
     form_schema: args.formSchemaSnapshot,
-    execution_provider: 'workflow-only',
-    execution_config: { workflowId: 'wf-advanced-form' },
+    // These tests are about form behavior, not workflow launch: store-only records the
+    // submission and succeeds without needing a published workflow.
+    execution_provider: 'store-only',
+    execution_config: {},
     form_behavior_provider: 'advanced',
     form_behavior_config: args.formBehaviorConfig,
     visibility_provider: 'all-authenticated-client-users',
@@ -123,8 +125,10 @@ async function createPublishedAdvancedDefinition(args: {
     version_number: 1,
     name: 'Advanced Behavior Request',
     form_schema_snapshot: args.formSchemaSnapshot,
-    execution_provider: 'workflow-only',
-    execution_config: { workflowId: 'wf-advanced-form' },
+    // These tests are about form behavior, not workflow launch: store-only records the
+    // submission and succeeds without needing a published workflow.
+    execution_provider: 'store-only',
+    execution_config: {},
     form_behavior_provider: 'advanced',
     form_behavior_config: args.formBehaviorConfig,
     visibility_provider: 'all-authenticated-client-users',
