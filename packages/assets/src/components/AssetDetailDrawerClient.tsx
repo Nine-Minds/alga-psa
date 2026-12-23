@@ -46,7 +46,9 @@ import { AssetTimeline } from './AssetTimeline';
 import { AssetSoftwareInventory } from './AssetSoftwareInventory';
 import { ASSET_DRAWER_TABS, type AssetDrawerTab } from './AssetDetailDrawer.types';
 import { useAssetStatusRegistry } from './shared/useAssetStatusOptions';
-import { fallbackAssetTypeLabel } from '../lib/assetTypeDisplay';
+import { useAssetTypeRegistry } from './shared/useAssetTypeOptions';
+import { isBuiltinAssetTypeSlug } from '../lib/assetTypeAttributes';
+import { resolveAssetTypeLabel } from '../lib/assetTypeDisplay';
 import { assetStatusLabel } from '../lib/assetStatus';
 import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import { getAssetCheckouts } from '../actions/assetCheckoutActions';
@@ -118,6 +120,9 @@ export function AssetDetailDrawerClient({
     [ASSET_DRAWER_TABS.CONFIGURATION]: t('assetDetailDrawer.tabs.configuration', { defaultValue: 'Configuration' }),
     [ASSET_DRAWER_TABS.DOCUMENTS]: t('assetDetailDrawer.tabs.documents', { defaultValue: 'Documents' }),
   } satisfies Record<AssetDrawerTab, string>), [t]);
+
+  const hasCustomType = !!asset?.asset_type && !isBuiltinAssetTypeSlug(asset.asset_type);
+  const typeEntries = useAssetTypeRegistry(hasCustomType);
 
   // F021: a custom status reads as its registry label, not its slug.
   const { statuses: assetStatuses } = useAssetStatusRegistry();
@@ -200,6 +205,7 @@ export function AssetDetailDrawerClient({
       case ASSET_DRAWER_TABS.OVERVIEW:
         return renderOverviewTab({
           asset,
+          typeLabel: resolveAssetTypeLabel(hasCustomType ? typeEntries : null, asset.asset_type),
           history: history ?? [],
           maintenanceReport: maintenanceReport ?? null,
           router,
@@ -237,6 +243,7 @@ export function AssetDetailDrawerClient({
     defaultBoardId,
     desiredTab,
     documents,
+    hasCustomType,
     onClose,
     history,
     maintenanceHistory,
@@ -247,6 +254,7 @@ export function AssetDetailDrawerClient({
     tickets,
     t,
     translateStatus,
+    typeEntries,
     visibleAssetId,
   ]);
 
@@ -297,6 +305,7 @@ export function AssetDetailDrawerClient({
 
 type OverviewTabProps = {
   asset: Asset;
+  typeLabel: string;
   maintenanceReport: AssetMaintenanceReport | null;
   history: AssetHistory[];
   router: ReturnType<typeof useRouter>;
@@ -309,7 +318,7 @@ type OverviewTabProps = {
   hasTemplateLinks: boolean;
 };
 
-function renderOverviewTab({ asset, maintenanceReport, history, router, statusBadge, statusLabel, onClose, defaultBoardId, t, onClientClick, hasTemplateLinks }: OverviewTabProps) {
+function renderOverviewTab({ asset, typeLabel, maintenanceReport, history, router, statusBadge, statusLabel, onClose, defaultBoardId, t, onClientClick, hasTemplateLinks }: OverviewTabProps) {
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
@@ -322,7 +331,7 @@ function renderOverviewTab({ asset, maintenanceReport, history, router, statusBa
             {t('assetDetailDrawer.overview.assetTag', {
               defaultValue: 'Asset tag {{tag}} • {{type}}',
               tag: asset.asset_tag,
-              type: fallbackAssetTypeLabel(asset.asset_type)
+              type: typeLabel
             })}
           </p>
           {asset.client?.client_name && (

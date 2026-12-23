@@ -27,6 +27,7 @@ import { Monitor, Server, Smartphone, Printer, Network, Boxes } from 'lucide-rea
 import { getIconComponent } from '@alga-psa/ui/components/IconPicker';
 import { useAssetStatusLabel } from '../lib/assetStatus';
 import { resolveAssetTypeLabel } from '../lib/assetTypeDisplay';
+import { isBuiltinAssetTypeSlug } from '../lib/assetTypeAttributes';
 import { useAssetTypeRegistry } from './shared/useAssetTypeOptions';
 import { ContentCard } from '@alga-psa/ui/components';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -37,8 +38,7 @@ import {
     tabToPanelParam,
 } from './AssetDetailDrawer.types';
 
-/** Asset types with dedicated local icons (mirrors the switch in getAssetTypeIcon). */
-const BUILTIN_ICON_TYPES = new Set(['workstation', 'server', 'mobile_device', 'printer', 'network_device', 'unknown']);
+const hasCustomType = (asset: Asset) => !!asset.asset_type && !isBuiltinAssetTypeSlug(asset.asset_type);
 
 interface AssociatedAssetsProps {
     id: string;
@@ -118,15 +118,6 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
     const isLoading = linkedAssets === undefined && !linkedAssetsError;
     const loadAssociatedAssets = () => revalidateLinkedAssets();
 
-    // The type registry supplies custom asset-type names and icons. Builtin types
-    // render local icons. Fetch it lazily, and only when a custom-typed asset
-    // is actually on screen — most tickets never pay this request.
-    const needsTypeRegistry = associatedAssets.some((association) => {
-        const type = association.asset?.asset_type;
-        return Boolean(type) && !BUILTIN_ICON_TYPES.has(type as string);
-    });
-    const assetTypeEntries = useAssetTypeRegistry(needsTypeRegistry);
-
     // Multi-select state for asset selection
     const [selectedAssets, setSelectedAssets] = useState<Map<string, SelectedAsset>>(new Map());
     const [defaultRelationshipType, setDefaultRelationshipType] = useState<'affected' | 'related'>('affected');
@@ -138,6 +129,10 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
     const [pageSize] = useState(10);
     const [searchTerm, setSearchTerm] = useState('');
     const [isLoadingAssets, setIsLoadingAssets] = useState(false);
+
+    // Both linked rows and the Add asset dialog need custom names from the registry.
+    const needsTypeRegistry = linkedAssets?.some(hasCustomType) || availableAssets.some(hasCustomType);
+    const assetTypeEntries = useAssetTypeRegistry(needsTypeRegistry);
 
     // Asset detail drawer state
     const [drawerAssetId, setDrawerAssetId] = useState<string | null>(null);
