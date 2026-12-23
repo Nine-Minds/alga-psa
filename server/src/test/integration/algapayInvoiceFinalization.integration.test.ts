@@ -1930,6 +1930,210 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         });
       });
 
+      async function seedUnobservedLegacyCheckout() {
+        const tenant = await createTenant(db, 'T022 observed legacy Stripe intent');
+        const { connectionId, remoteConnectionId } = await connectTenant(tenant);
+        const { invoiceId, creditId } = await seedCreditInvoice(tenant);
+        await db.transaction((trx) => finalizeInvoiceWithKnex(invoiceId, trx, tenant, null));
+        const { externalLinkId, link } = await seedCheckout(tenant, invoiceId, 'cancelled');
+        const { link_id: linkId } = await link();
+        const row = () => db('invoice_payment_links').where({ tenant, link_id: linkId });
+        const intent = 'pi_observed_legacy';
+        const obligation = { session_id: externalLinkId, payment_intent: null };
+        await row().update({ metadata: { replaced: true }, credit_recovery_checkout: obligation });
+        return {
+          tenant, connectionId, remoteConnectionId, invoiceId, creditId, externalLinkId, row, intent, obligation,
+          evidence: expiredCheckoutEvidence(tenant, invoiceId, externalLinkId, intent),
+          ...await expirationDelivery(tenant, invoiceId, externalLinkId, intent),
+        };
+      }
+
+      it.each([
+        { paid: 0, unrelated: 0, collectible: 45_000 },
+        { paid: 15_000, unrelated: 0, collectible: 30_000 },
+        { paid: 50_000, unrelated: 0, collectible: 0 },
+        { paid: 15_000, unrelated: 1_000, collectible: 29_000 },
+      ])('T022 retains a newly observed legacy intent through fresh sync and releases $collectible cents after resolution',
+        async ({ paid, unrelated, collectible }) => {
+          const { tenant, connectionId, remoteConnectionId, invoiceId, creditId, externalLinkId, row, intent,
+            obligation, evidence, deliver, events } = await seedUnobservedLegacyCheckout();
+          const observed = { ...obligation, payment_intent: intent };
+          const commands = () => db('algapay_command_outbox').where({
+            tenant, operation: ALGAPAY_OPERATION_PAYMENT_REQUEST_PUBLISH,
+          });
+          const allocations = () => db('credit_allocations').where({ tenant, invoice_id: invoiceId });
+          const tracking = () => db('credit_tracking').where({ tenant, credit_id: creditId }).first();
+          const originalCheckout = evidence.checkout!;
+          const omitIntent = { ...evidence, paymentId: externalLinkId, checkout: { ...originalCheckout, intentStatus: undefined } };
+          const sync = async () => {
+            host.clock.advance(60_001);
+            await makeEngine().runTenantSync(tenant);
+          };
+          const expectHeld = async () => {
+            expect((await row().first()).credit_recovery_checkout).toEqual(observed);
+            expect(await commands()).toMatchObject([{ status: 'held_for_credit', attempt_count: 0 }]);
+            expect((await commands().first()).payload).not.toHaveProperty('amount');
+            expect(await allocations()).toHaveLength(0);
+            expect(Number((await tracking()).remaining_amount)).toBe(5_000);
+            expect(await readRequests(remoteConnectionId)).toHaveLength(0);
+            expect(await makeEngine().dispatchOutbox(tenant, connectionId)).toMatchObject({ claimed: 0 });
+            const invoice = await db('invoices').where({ tenant, invoice_id: invoiceId }).first();
+            expect((await getInvoiceEmailLinkContext(tenant, invoice, { knex: db })).paymentUrl).toBeUndefined();
+            expect(await resolveInitialInvoiceEmailBalance(db, tenant, invoiceId))
+              .toMatchObject({ held: true, reason: 'algapay-credit-resolution-pending' });
+            expect(directPayment.createLink).not.toHaveBeenCalled();
+            expect(directPayment.charge).not.toHaveBeenCalled();
+          };
+
+          let recoveryAtProviderRead: unknown;
+          directPayment.linkStatus.mockImplementationOnce(async () => {
+            recoveryAtProviderRead = (await row().first()).credit_recovery_checkout;
+            if (paid === 50_000) throw new Error('Stripe read interrupted after intent persistence');
+            return { ...evidence, status: 'processing', checkout: { ...originalCheckout, intentStatus: 'processing' } };
+          });
+          expect((await deliver()).status).toBe(503);
+          expect(await events()).toMatchObject([{ processed: false, processing_status: 'failed' }]);
+          expect((await row().first()).credit_recovery_checkout).toEqual(observed);
+          expect(recoveryAtProviderRead).toEqual(observed);
+          await expectHeld();
+
+          directPayment.linkStatus.mockClear();
+          directPayment.linkStatus.mockResolvedValue(omitIntent);
+          await sync();
+          await expectHeld();
+          featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+          await sync();
+          await expectHeld();
+          expect(directPayment.linkStatus.mock.calls).toEqual([[externalLinkId], [externalLinkId]]);
+
+          directPayment.linkStatus.mockRejectedValueOnce(new Error('Stripe read interrupted'));
+          await sync();
+          await expectHeld();
+          directPayment.linkStatus.mockResolvedValue({ ...evidence, paymentId: 'pi_different' });
+          await sync();
+          await expectHeld();
+
+          if (paid) {
+            reportPaidCheckout(tenant, invoiceId, externalLinkId, intent, paid);
+            await sync();
+            await expectHeld();
+            if (unrelated) {
+              await postCheckout(tenant, invoiceId, 'cs_unrelated', 'pi_unrelated', unrelated);
+              await sync();
+              await expectHeld();
+            }
+            await postCheckout(tenant, invoiceId, externalLinkId, intent, paid);
+            directPayment.linkStatus.mockResolvedValue(omitIntent);
+          } else {
+            directPayment.linkStatus.mockResolvedValue(evidence);
+          }
+          await sync();
+          const released = await commands();
+          await sync();
+          expect((await row().first()).credit_recovery_checkout).toBeNull();
+          expect((await allocations()).map((entry) => Number(entry.amount))).toEqual(collectible ? [5_000] : []);
+          expect(Number((await tracking()).remaining_amount)).toBe(collectible ? 0 : 5_000);
+          expect(released).toMatchObject(collectible
+            ? [{ status: 'succeeded', payload: { amount: collectible } }]
+            : [{ status: 'cancelled' }]);
+          expect(await commands()).toEqual(released);
+          expect(await readRequests(remoteConnectionId)).toEqual(collectible
+            ? [expect.objectContaining({ amount: collectible, amount_remaining: collectible })]
+            : []);
+          expect(directPayment.charge).not.toHaveBeenCalled();
+        },
+      );
+
+      it('T022 preserves a webhook observation when a scheduled read started with no intent', async () => {
+        const { tenant, row, obligation, intent, deliver, evidence, externalLinkId, remoteConnectionId } =
+          await seedUnobservedLegacyCheckout();
+        directPayment.linkStatus.mockImplementationOnce(async () => {
+          // The worker has already read the null obligation. Finish the webhook before returning stale evidence.
+          await deliver();
+          return {
+            ...evidence, paymentId: externalLinkId, checkout: { ...evidence.checkout!, intentStatus: undefined },
+          };
+        }).mockResolvedValue({
+          ...evidence, status: 'processing', checkout: { ...evidence.checkout!, intentStatus: 'processing' },
+        });
+        await makeEngine().runTenantSync(tenant);
+        expect(directPayment.linkStatus.mock.calls).toEqual([[externalLinkId], [externalLinkId]]);
+        expect((await row().first()).credit_recovery_checkout).toEqual({ ...obligation, payment_intent: intent });
+        expect(await readRequests(remoteConnectionId)).toHaveLength(0);
+        expect(await db('algapay_command_outbox').where({ tenant }).first()).toMatchObject({ status: 'held_for_credit' });
+      });
+
+      it('T022 retries a failed protected legacy intent write before reading Stripe', async () => {
+        const { row, obligation, intent, deliver, events, evidence } = await seedUnobservedLegacyCheckout();
+        await db.raw(`
+          CREATE FUNCTION fail_t022_intent_write() RETURNS trigger LANGUAGE plpgsql AS $$
+          BEGIN RAISE EXCEPTION 'T022 interrupted legacy intent write'; END; $$;
+          CREATE TRIGGER fail_t022_intent_write AFTER UPDATE OF credit_recovery_checkout ON invoice_payment_links
+          FOR EACH ROW WHEN (NEW.credit_recovery_checkout->>'payment_intent' = 'pi_observed_legacy')
+          EXECUTE FUNCTION fail_t022_intent_write();
+        `);
+        try {
+          expect((await deliver()).status).toBe(503);
+          expect(await events()).toMatchObject([{
+            processed: false, processing_status: 'failed',
+            processing_error: expect.stringContaining('T022 interrupted legacy intent write'),
+          }]);
+          expect(directPayment.linkStatus).not.toHaveBeenCalled();
+          expect((await row().first()).credit_recovery_checkout).toEqual(obligation);
+        } finally {
+          await db.raw('DROP TRIGGER fail_t022_intent_write ON invoice_payment_links; DROP FUNCTION fail_t022_intent_write()');
+        }
+        featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+        directPayment.linkStatus.mockResolvedValue({
+          ...evidence, status: 'processing', checkout: { ...evidence.checkout!, intentStatus: 'processing' },
+        });
+        expect((await deliver()).status).toBe(503);
+        expect((await row().first()).credit_recovery_checkout).toEqual({ ...obligation, payment_intent: intent });
+      });
+
+      it.each(['replacement session', 'intervening intent', 'resolved obligation'] as const)(
+        'T022 respects a concurrent %s at the legacy intent write',
+        async (race) => {
+          const { row, obligation, intent, deliver, evidence, externalLinkId, eventId } = await seedUnobservedLegacyCheckout();
+          const changes = {
+            'replacement session': "external_link_id = 'cs_new', status = 'active', metadata = '{\"payment_intent\":\"pi_new\"}'",
+            'intervening intent': "credit_recovery_checkout = credit_recovery_checkout || '{\"payment_intent\":\"pi_intervening\"}'",
+            'resolved obligation': "credit_recovery_checkout = NULL, status = 'expired'",
+          };
+          // Change the link after the webhook reads it, when it records the protection receipt.
+          await db.raw(`
+            CREATE FUNCTION change_t022_intent_snapshot() RETURNS trigger LANGUAGE plpgsql AS $$
+            BEGIN
+              UPDATE invoice_payment_links SET ${changes[race]}
+              WHERE tenant = NEW.tenant AND external_link_id = '${externalLinkId}';
+              RETURN NEW;
+            END; $$;
+            CREATE TRIGGER change_t022_intent_snapshot AFTER UPDATE OF event_data ON payment_webhook_events
+            FOR EACH ROW WHEN (NEW.external_event_id = '${eventId}')
+            EXECUTE FUNCTION change_t022_intent_snapshot();
+          `);
+          directPayment.linkStatus.mockResolvedValue({
+            ...evidence, status: 'processing', checkout: { ...evidence.checkout!, intentStatus: 'processing' },
+          });
+          try {
+            expect((await deliver()).status).toBe(race === 'resolved obligation' ? 200 : 503);
+          } finally {
+            await db.raw('DROP TRIGGER change_t022_intent_snapshot ON payment_webhook_events; DROP FUNCTION change_t022_intent_snapshot()');
+          }
+          if (race === 'replacement session') {
+            expect(await row().first()).toMatchObject({
+              external_link_id: 'cs_new', status: 'active', metadata: { payment_intent: 'pi_new' },
+              credit_recovery_checkout: { ...obligation, payment_intent: intent },
+            });
+            expect(directPayment.linkStatus).toHaveBeenCalledExactlyOnceWith(externalLinkId);
+          } else {
+            expect((await row().first()).credit_recovery_checkout).toEqual(race === 'intervening intent'
+              ? { ...obligation, payment_intent: 'pi_intervening' } : null);
+            expect(directPayment.linkStatus).not.toHaveBeenCalled();
+          }
+        },
+      );
+
       it.each(['unchanged', 'replaced before delivery', 'replaced during reconciliation'])(
         'retries the original obligation across rollback and resolves the same event (%s)',
         async (scenario) => {
