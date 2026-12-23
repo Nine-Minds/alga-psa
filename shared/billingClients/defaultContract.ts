@@ -616,25 +616,13 @@ async function ensureDefaultContractForClientInTransaction(
   const db = tenantDb(trx, params.tenant);
   let billingLockHeld = false;
 
-  // Preserve a consistent lock order (`lockTenantBilling` -> `clients FOR UPDATE` ->
-  // `contracts FOR UPDATE`) when reconciling a mismatched default contract on reuse,
-  // avoiding an AB-BA deadlock with currency writers that lock billing before `clients`.
+  // Always acquire the tenant billing lock before `clients FOR UPDATE` when the
+  // transaction supports raw SQL so lock order stays `lockTenantBilling` ->
+  // `clients FOR UPDATE` -> `contracts FOR UPDATE`, eliminating any TOCTOU
+  // window for AB-BA deadlocks with concurrent currency writers.
   if (typeof (trx as { raw?: unknown }).raw === 'function') {
-    const previewClient = await db.table('clients')
-      .where({ client_id: params.clientId })
-      .select('client_id', 'default_currency_code')
-      .first();
-    if (previewClient?.client_id) {
-      const previewDefault = await findExistingDefaultContract(trx, params);
-      if (
-        previewDefault &&
-        normalizeBillingCurrencyCode(previewDefault.currency_code) !==
-          normalizeBillingCurrencyCode(previewClient.default_currency_code)
-      ) {
-        await lockTenantBilling(trx, params.tenant);
-        billingLockHeld = true;
-      }
-    }
+    await lockTenantBilling(trx, params.tenant);
+    billingLockHeld = true;
   }
 
   const client = await db.table('clients')
