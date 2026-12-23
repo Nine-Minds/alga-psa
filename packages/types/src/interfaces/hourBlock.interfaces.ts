@@ -143,6 +143,10 @@ export interface IHourBlockAllocation extends TenantEntity {
   // Joins populated by detail queries.
   work_item_title?: string;
   work_item_type?: string;
+  /** Originating work item id (ticket or project task) from the time entry. */
+  work_item_id?: string | null;
+  /** Ticket number when the burn came from a ticket time entry. */
+  ticket_number?: string | null;
   entry_date?: string | null;
   user_name?: string;
 }

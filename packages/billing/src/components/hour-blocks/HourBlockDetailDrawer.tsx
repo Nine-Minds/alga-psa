@@ -1,11 +1,13 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import Drawer from '@alga-psa/ui/components/Drawer';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { formatCalendarDate, formatCurrencyFromMinorUnits, formatDateOnly } from '@alga-psa/core';
+import { useDateFormat } from '@alga-psa/ui/lib/dateFormat/useDateFormat';
 import type { IHourBlock, IHourBlockAllocation, IHourBlockAuditEntry } from '@alga-psa/types';
 import HourBlockCoverageNotice from './HourBlockCoverageNotice';
 import { getHourBlockDetail } from '@alga-psa/billing/actions/hourBlockActions';
@@ -16,6 +18,32 @@ interface HourBlockDetailDrawerProps {
 }
 
 type TranslateFn = ReturnType<typeof useTranslation>['t'];
+
+/**
+ * Label for a burn-history row's work item: "Ticket #123 · title" or the task
+ * name.
+ */
+export function burnLinkLabel(t: TranslateFn, allocation: IHourBlockAllocation): string | null {
+  if (allocation.work_item_type === 'ticket') {
+    if (!allocation.ticket_number) return t('detail.burnTicketLinkUntitled', { defaultValue: 'Ticket' });
+    const title = allocation.work_item_title?.trim();
+    return title
+      ? t('detail.burnTicketLinkWithTitle', {
+          number: allocation.ticket_number,
+          title,
+          defaultValue: 'Ticket #{{number}} · {{title}}',
+        })
+      : t('detail.burnTicketLink', {
+          number: allocation.ticket_number,
+          defaultValue: 'Ticket #{{number}}',
+        });
+  }
+  if (allocation.work_item_type === 'project_task') {
+    if (!allocation.work_item_title) return t('detail.burnTaskLinkUntitled', { defaultValue: 'Project task' });
+    return t('detail.burnTaskLink', { title: allocation.work_item_title, defaultValue: 'Task: {{title}}' });
+  }
+  return null;
+}
 
 function auditLabel(t: TranslateFn, entry: IHourBlockAuditEntry): string {
   switch (entry.type) {
@@ -43,6 +71,7 @@ function auditLabel(t: TranslateFn, entry: IHourBlockAuditEntry): string {
 export default function HourBlockDetailDrawer({ block, onClose }: HourBlockDetailDrawerProps) {
   const { t } = useTranslation('msp/hour-blocks');
   const { locale } = useFormatters();
+  const dateFormat = useDateFormat();
 
   const [data, setData] = useState<{
     block: IHourBlock;
@@ -187,18 +216,41 @@ export default function HourBlockDetailDrawer({ block, onClose }: HourBlockDetai
                 </p>
               ) : (
                 <ul className="divide-y divide-[rgb(var(--color-border-100))] rounded-md border border-[rgb(var(--color-border-100))]">
-                  {data.allocations.map((allocation) => (
-                    <li key={allocation.allocation_id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
-                      <div className="min-w-0">
-                        <p className="truncate font-medium text-[rgb(var(--color-text-900))]">
-                          {(allocation.minutes / 60).toFixed(1)} hrs
-                        </p>
-                        <p className="truncate text-xs text-[rgb(var(--color-text-500))]">
-                          {allocation.user_name ?? ''}{allocation.entry_date ? ` · ${formatCalendarDate(allocation.entry_date) ?? ''}` : ''}
-                        </p>
-                      </div>
-                    </li>
-                  ))}
+                  {data.allocations.map((allocation) => {
+                    const label = burnLinkLabel(t, allocation);
+                    const linkHref =
+                      allocation.work_item_type === 'ticket' && allocation.work_item_id
+                        ? `/msp/tickets/${encodeURIComponent(allocation.work_item_id)}`
+                        : null;
+                    return (
+                      <li key={allocation.allocation_id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                        <div className="min-w-0">
+                          {linkHref && label ? (
+                            <Link
+                              id="hour-block-burn-ticket-link"
+                              href={linkHref}
+                              className="block truncate font-medium text-[rgb(var(--color-primary-600))] hover:underline"
+                            >
+                              {label}
+                            </Link>
+                          ) : label ? (
+                            <p className="truncate font-medium text-[rgb(var(--color-text-900))]">{label}</p>
+                          ) : (
+                            <p className="truncate font-medium text-[rgb(var(--color-text-900))]">
+                              {(allocation.minutes / 60).toFixed(1)} hrs
+                            </p>
+                          )}
+                          <p className="truncate text-xs text-[rgb(var(--color-text-500))]">
+                            <span className="font-semibold text-[rgb(var(--color-text-700))]">
+                              {(allocation.minutes / 60).toFixed(1)} hrs
+                            </span>
+                            {allocation.user_name ? ` · ${allocation.user_name}` : ''}
+                            {allocation.entry_date ? ` · ${formatCalendarDate(allocation.entry_date, dateFormat.datePattern) ?? ''}` : ''}
+                          </p>
+                        </div>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </div>
