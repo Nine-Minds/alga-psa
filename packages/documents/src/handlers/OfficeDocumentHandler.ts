@@ -94,7 +94,7 @@ export class OfficeDocumentHandler extends BaseDocumentHandler {
       return { 
         success: true, 
         previewImage: base64Image, 
-        content: `${docType} Document (${document.document_name || ''})` 
+        content: `${docType} document (${document.document_name || ''})`
       };
     } catch (error) {
       console.error(`[OfficeDocumentHandler] Error generating preview for document ${document.document_id}:`, error);
@@ -180,6 +180,6 @@ export class OfficeDocumentHandler extends BaseDocumentHandler {
         break;
     }
     
-    return { kind: 'file-placeholder', fileName, fileType: `${docType} Document`, fileSize, icon };
+    return { kind: 'file-placeholder', fileName, fileType: `${docType} document`, fileSize, icon };
   }
 }

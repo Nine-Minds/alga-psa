@@ -362,7 +362,7 @@ export function projectTaskToActivity(task: IProjectTask, projectName?: string, 
 export function timeEntryToActivity(entry: ITimeEntry): TimeEntryActivity {
   return {
     id: entry.entry_id || '',
-    title: `Time Entry: ${entry.work_item_type}`,
+    title: `Time entry: ${entry.work_item_type}`,
     description: entry.notes,
     type: ActivityType.TIME_ENTRY,
     status: entry.approval_status,

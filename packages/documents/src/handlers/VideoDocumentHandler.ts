@@ -233,7 +233,7 @@ export class VideoDocumentHandler extends BaseDocumentHandler {
       const fileSize = document.file_size ? Math.round(Number(document.file_size) / 1024) + ' KB' : 'Unknown size';
       const mimeType = document.mime_type || 'Unknown';
       
-      const content = `Video File: ${fileName} (${fileSize})`;
+      const content = `Video file: ${fileName} (${fileSize})`;
 
       if (thumbnailBuffer) {
         console.log(`[VideoDocumentHandler] Generated thumbnail for ${document.file_id}, size=${thumbnailBuffer.length}`);

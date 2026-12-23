@@ -140,7 +140,7 @@ export class GenericFileDocumentHandler extends BaseDocumentHandler {
    */
   private getFileTypeLabel(mimeType: string, extension: string): string {
     if (!mimeType && !extension) {
-      return 'Unknown File';
+      return 'Unknown file';
     }
 
     // Check MIME type first
@@ -153,36 +153,36 @@ export class GenericFileDocumentHandler extends BaseDocumentHandler {
         switch (mainType) {
           case 'application':
             if (subType.includes('zip') || subType.includes('compressed') || subType.includes('archive')) {
-              return 'Archive File';
+              return 'Archive file';
             } else if (subType.includes('json')) {
-              return 'JSON File';
+              return 'JSON file';
             } else if (subType.includes('xml')) {
-              return 'XML File';
+              return 'XML file';
             } else if (subType.includes('javascript') || subType.includes('js')) {
-              return 'JavaScript File';
+              return 'JavaScript file';
             } else if (subType.includes('css')) {
-              return 'CSS File';
+              return 'CSS file';
             } else if (subType.includes('html')) {
-              return 'HTML File';
+              return 'HTML file';
             }
             break;
           case 'text':
             if (subType.includes('csv')) {
-              return 'CSV File';
+              return 'CSV file';
             } else if (subType.includes('html')) {
-              return 'HTML File';
+              return 'HTML file';
             } else if (subType.includes('css')) {
-              return 'CSS File';
+              return 'CSS file';
             } else if (subType.includes('javascript')) {
-              return 'JavaScript File';
+              return 'JavaScript file';
             } else if (subType.includes('xml')) {
-              return 'XML File';
+              return 'XML file';
             }
-            return 'Text File';
+            return 'Text file';
           case 'audio':
-            return 'Audio File';
+            return 'Audio file';
           case 'video':
-            return 'Video File';
+            return 'Video file';
         }
       }
     }
@@ -194,33 +194,33 @@ export class GenericFileDocumentHandler extends BaseDocumentHandler {
       case '7z':
       case 'tar':
       case 'gz':
-        return 'Archive File';
+        return 'Archive file';
       case 'json':
-        return 'JSON File';
+        return 'JSON file';
       case 'xml':
-        return 'XML File';
+        return 'XML file';
       case 'js':
-        return 'JavaScript File';
+        return 'JavaScript file';
       case 'css':
-        return 'CSS File';
+        return 'CSS file';
       case 'html':
       case 'htm':
-        return 'HTML File';
+        return 'HTML file';
       case 'csv':
-        return 'CSV File';
+        return 'CSV file';
       case 'mp3':
       case 'wav':
       case 'ogg':
       case 'flac':
-        return 'Audio File';
+        return 'Audio file';
       case 'mp4':
       case 'avi':
       case 'mov':
       case 'wmv':
       case 'mkv':
-        return 'Video File';
+        return 'Video file';
       default:
-        return extension.toUpperCase() + ' File';
+        return extension.toUpperCase() + ' file';
     }
   }
 
