@@ -2406,9 +2406,6 @@
     "lastRefreshed": "Last refreshed {{time}}",
     "navigation": {
       "backToRuns": "← Back to workflow runs",
-      "breadcrumbLabel": "Run location",
-      "workflows": "Workflows",
-      "runs": "Runs",
       "currentRunOf": "{{workflow}} run",
       "currentRun": "Run {{id}}"
     },
