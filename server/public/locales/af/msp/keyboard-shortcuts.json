@@ -127,7 +127,7 @@
     },
     "ai": {
       "quickAsk": {
-        "label": "Vra AI",
+        "label": "Vinnige vraag aan AI",
         "description": "Maak die invoerveld vir ’n vinnige vraag aan die AI-assistent oop."
       }
     },

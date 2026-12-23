@@ -127,7 +127,7 @@
     },
     "ai": {
       "quickAsk": {
-        "label": "Pregunta rápida a IA",
+        "label": "Consulta rápida a la IA",
         "description": "Iniciar una consulta rápida del asistente de IA."
       }
     },

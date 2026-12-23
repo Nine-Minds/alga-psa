@@ -127,7 +127,7 @@
     },
     "ai": {
       "quickAsk": {
-        "label": "KI schnell fragen",
+        "label": "Schnelle Frage an die KI",
         "description": "Eine schnelle Anfrage an den KI-Assistenten starten."
       }
     },

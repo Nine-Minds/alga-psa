@@ -127,7 +127,7 @@
     },
     "ai": {
       "quickAsk": {
-        "label": "Demande rapide à l’IA",
+        "label": "Question rapide à l’IA",
         "description": "Démarrer une invite rapide de l’assistant IA."
       }
     },
