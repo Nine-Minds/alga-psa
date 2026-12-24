@@ -725,6 +725,7 @@ export class TimeSheetService extends BaseService<any> {
       note: data.submission_notes?.trim() ? { kind: 'submission', note: data.submission_notes } : undefined,
     });
     const result = await this.getById(id, context);
+    // KNOWN DEFECT alga-2026-0002675: TIME_SHEET_SUBMITTED is not in EVENT_TYPES, so the transport rejects this publish; behaviour kept as-is until the defect is fixed.
     await publishUnregisteredEventType({ eventType: 'TIME_SHEET_SUBMITTED', payload: { tenantId: context.tenant, timeSheetId: id, userId: context.userId, timestamp: new Date().toISOString() } });
     return result;
   }
@@ -738,6 +739,7 @@ export class TimeSheetService extends BaseService<any> {
       note: data.approval_notes ? { kind: 'approval', note: data.approval_notes } : undefined,
     });
     const result = await this.getById(id, context);
+    // KNOWN DEFECT alga-2026-0002675: TIME_SHEET_APPROVED is not in EVENT_TYPES, so the transport rejects this publish; behaviour kept as-is until the defect is fixed.
     await publishUnregisteredEventType({ eventType: 'TIME_SHEET_APPROVED', payload: { tenantId: context.tenant, timeSheetId: id, approvedBy: context.userId, timestamp: new Date().toISOString() } });
     return result;
   }
@@ -751,6 +753,7 @@ export class TimeSheetService extends BaseService<any> {
       note: { kind: 'request_changes', note: data.change_reason, detail: data.detailed_feedback ?? null },
     });
     const result = await this.getById(id, context);
+    // KNOWN DEFECT alga-2026-0002675: TIME_SHEET_CHANGES_REQUESTED is not in EVENT_TYPES, so the transport rejects this publish; behaviour kept as-is until the defect is fixed.
     await publishUnregisteredEventType({ eventType: 'TIME_SHEET_CHANGES_REQUESTED', payload: { tenantId: context.tenant, timeSheetId: id, requestedBy: context.userId, reason: data.change_reason, timestamp: new Date().toISOString() } });
     return result;
   }
@@ -760,6 +763,7 @@ export class TimeSheetService extends BaseService<any> {
     if (delegated.handled) return delegated.value;
     await this.transitionTimeSheet(id, 'requestChanges', context, { comment: `Rejected: ${notes}` });
     const result = await this.getById(id, context);
+    // KNOWN DEFECT alga-2026-0002675: TIME_SHEET_REJECTED is not in EVENT_TYPES, so the transport rejects this publish; behaviour kept as-is until the defect is fixed.
     await publishUnregisteredEventType({ eventType: 'TIME_SHEET_REJECTED', payload: { tenantId: context.tenant, timeSheetId: id, rejectedBy: context.userId, notes, timestamp: new Date().toISOString() } });
     return result;
   }
@@ -793,6 +797,7 @@ export class TimeSheetService extends BaseService<any> {
       note: { kind: 'reverse_approval', note: data.reversal_reason },
     });
     const result = await this.getById(id, context);
+    // KNOWN DEFECT alga-2026-0002675: TIME_SHEET_APPROVAL_REVERSED is not in EVENT_TYPES, so the transport rejects this publish; behaviour kept as-is until the defect is fixed.
     await publishUnregisteredEventType({ eventType: 'TIME_SHEET_APPROVAL_REVERSED', payload: { tenantId: context.tenant, timeSheetId: id, reversedBy: context.userId, reason: data.reversal_reason, timestamp: new Date().toISOString() } });
     return result;
   }
