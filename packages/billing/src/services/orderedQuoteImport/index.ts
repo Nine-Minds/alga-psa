@@ -7,6 +7,7 @@ export {
   OrderedQuoteImportError,
   type ImportedMaterial,
   type ImportedProduct,
+  type ImportStepCode,
   type ImportStepName,
   type ImportStepOutcome,
   type ImportStepStatus,

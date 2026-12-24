@@ -657,6 +657,19 @@ describe('the opportunity', () => {
     expect(published.events.map((event) => event.eventType)).toContain('OPPORTUNITY_STATUS_CHANGED');
   });
 
+  it.each([true, false])('that was won before its order arrived gets the contract (win_opportunity: %s)', async (win) => {
+    const { input, opportunityId } = await dealOrder();
+    await t('opportunities').where({ opportunity_id: opportunityId }).update({ status: 'won', stage: 'won' });
+    const result = await run({ ...input, options: { ...input.options, win_opportunity: win } });
+    expect(result.steps.opportunity).toMatchObject(win ? { status: 'done', code: 'already_won' } : { status: 'not_requested' });
+    expect(result.contract).not.toBeNull();
+    const won = () => t('opportunities').where({ opportunity_id: opportunityId }).first();
+    expect(await won()).toMatchObject({ status: 'won', stage: 'won', values_locked_by_quote: true, converted_contract_id: result.contract?.contract_id });
+    // A second order of the same deal does not replace it.
+    await run({ ...input, source: { system: 'salesbuildr', external_quote_id: randomUUID() } });
+    expect((await won()).converted_contract_id).toBe(result.contract?.contract_id);
+  });
+
   it('stays open, with the reason, when a close gate refuses; the import still succeeds', async () => {
     registerOpportunityCloseGate({ id: 'test.gate', canClose: async () => ({ ok: false, reason: 'Resolve 1 open commitment first' }) });
     try {

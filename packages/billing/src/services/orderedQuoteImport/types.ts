@@ -199,11 +199,15 @@ export interface ImportedMaterial {
   rate: number;
 }
 
+/** Why a step did what it did, for a caller that explains it in its own words. */
+export type ImportStepCode =
+  | 'quote_changed' | 'frequency_not_allowed' | 'already_invoiced' | 'already_on_sales_order' | 'lines_refused'
+  | 'already_won' | 'opportunity_missing' | 'opportunity_closed' | 'close_gate_refused' | 'failed' | 'not_attempted';
+
 /** What one follow-up step did. Saved with its records, in the same transaction. */
 export interface ImportStepOutcome {
   status: ImportStepStatus;
-  /** Machine-readable reason, e.g. `close_gate_refused`, `frequency_not_allowed`, `insufficient_stock`. */
-  code?: string;
+  code?: ImportStepCode;
   reason?: string;
   contract_id?: string;
   so_id?: string;

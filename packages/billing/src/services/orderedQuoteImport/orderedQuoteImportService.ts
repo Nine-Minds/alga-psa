@@ -395,7 +395,7 @@ async function performStep(
       reason: quote ? `The quote is now ${quote.status}.` : 'The quote was deleted.',
     };
   }
-  if (step === 'contract') return contractStep(trx, context, quote, mapping.metadata.lines);
+  if (step === 'contract') return contractStep(trx, context, quote, mapping.metadata);
   if (step === 'products') return productsStep(trx, context, quote, mapping.metadata, assetWarnings);
   return opportunityStep(trx, context, opportunityId as string, previous.contract?.contract_id);
 }
@@ -404,11 +404,12 @@ async function contractStep(
   trx: Knex.Transaction,
   { tenant, actingUserId }: StepContext,
   quote: IQuote,
-  lines: ImportedLine[],
+  { lines, opportunity_id: opportunityId }: ImportMetadata,
 ): Promise<ImportStepOutcome> {
   if (!lines.some((line) => line.is_recurring)) return { status: 'nothing_to_do' };
   try {
     const { contract } = await withSavepoint(trx, (sp) => convertQuoteToDraftContract(sp, tenant, quote.quote_id, actingUserId));
+    if (opportunityId) await recordContractOnWonDeal(trx, tenant, opportunityId, contract.contract_id);
     return { status: 'done', contract_id: contract.contract_id };
   } catch (error) {
     if (isClientCadenceFrequencyNotAllowedError(error)) {
@@ -416,6 +417,17 @@ async function contractStep(
     }
     throw error;
   }
+}
+
+/**
+ * A deal can be won before its order arrives, by hand or in the outside tool. Without the contract
+ * it would keep asking for the conversion this import has already done.
+ */
+async function recordContractOnWonDeal(trx: Knex.Transaction, tenant: string, opportunityId: string, contractId: string): Promise<void> {
+  await tenantDb(trx, tenant).table('opportunities')
+    .where({ opportunity_id: opportunityId, status: 'won' })
+    .whereNull('converted_contract_id')
+    .update({ converted_contract_id: contractId, updated_at: new Date().toISOString() });
 }
 
 async function productsStep(
@@ -584,7 +596,11 @@ async function opportunityStep(
     .where({ opportunity_id: opportunityId })
     .first('status') as { status: string } | undefined;
   if (!opportunity) return { status: 'not_done', code: 'opportunity_missing', reason: 'The opportunity was deleted.' };
-  if (opportunity.status === 'won') return { status: 'done', code: 'already_won', reason: 'The opportunity was already won.' };
+  if (opportunity.status === 'won') {
+    // Won since the contract step, which may have run in an earlier call.
+    if (contractId) await recordContractOnWonDeal(trx, tenant, opportunityId, contractId);
+    return { status: 'done', code: 'already_won', reason: 'The opportunity was already won.' };
+  }
   if (opportunity.status !== 'open') {
     return { status: 'not_done', code: 'opportunity_closed', reason: `The opportunity is ${opportunity.status} and was left as it is.` };
   }

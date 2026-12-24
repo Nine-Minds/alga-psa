@@ -471,7 +471,7 @@ A client may already have ordered from a quote built in an outside quoting tool.
 | `one_time_products` | `sales_order`, `ticket_materials`, `project_materials`, `none` (default) | Puts one-time product lines on a draft sales order, or adds them as materials on the ticket (`ticket_id`) or project (`project_id`) that delivers them. With `ticket_materials`, send `new_ticket` (`board_id`, optional `title`) instead of `ticket_id` to open a ticket for the order; it is created together with its materials, only when the order has product lines, and the contact is not notified |
 | `recurring_lines` | `draft_contract`, `none` (default) | Creates a draft contract for the recurring lines |
 | `create_missing_products` | boolean | Adds product descriptors that do not match the catalog as new products (needs `product_service_type_id`). Created products carry **no catalog price**; the response lists them with `needs: "catalog_price"` and the price quoted to this client for reference |
-| `win_opportunity` | boolean | Marks the linked `opportunity_id` as won, using the same close gates as a manual win |
+| `win_opportunity` | boolean | Marks the linked `opportunity_id` as won, using the same close gates as a manual win. An opportunity that is already won stays won. If it has no contract yet, the draft contract of this import is recorded on it, with or without this option |
 
 Each step reports its own outcome (`done`, `not_requested`, `nothing_to_do` or `not_done`, with a machine-readable code), and lines a step could not convert are listed under `not_converted`.
 
