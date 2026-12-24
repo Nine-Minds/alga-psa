@@ -571,6 +571,15 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
   const disputeTransactionKeys = verifiedDisputeTransactions.map(row => [row.connection_id, row.transaction_id]);
   const disputeAllocationKeys: [string, string][] = [];
   for (const row of disputes) {
+    // The cross-invoice check excludes local postings. Only a verified loss
+    // can share its own reversal IDs, including when the resolution came first.
+    requireEvidence(!invoiceAllocations.some(allocation => allocation.applied_at
+      && allocation.connection_id === row.connection_id
+      && !(row.status === 'lost' && allocation.transaction_id === row.resolution_transaction_id
+        && allocation.allocation_id === row.resolution_allocation_id)
+      && (allocation.transaction_id === row.transaction_id || allocation.transaction_id === row.resolution_transaction_id
+        || allocation.allocation_id === row.allocation_id || allocation.allocation_id === row.resolution_allocation_id)),
+    'Reconcile a dispute that claims another posting on this invoice.');
     disputeAllocationKeys.push([row.connection_id, row.allocation_id]);
     if (row.resolution_allocation_id && row.resolution_allocation_id !== row.allocation_id) {
       disputeAllocationKeys.push([row.connection_id, row.resolution_allocation_id]);

@@ -1037,16 +1037,44 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     });
   }
 
-  it.each(['resolution_allocation_id', 'allocation_id', 'resolution_transaction_id', 'transaction_id'] as const)(
+  async function recordWinWithOpening(f: Awaited<ReturnType<typeof fixture>>) {
+    const win = await recordResolution(f, 'won');
+    const opening = randomUUID();
+    await recordDisputeIdentity(f, win.disputeId, 'opened', opening, win.amount);
+    const dispute = f.db.table('algapay_disputes').where({ connection_id: f.ids.connectionId, dispute_id: win.disputeId });
+    await dispute.clone().update({ transaction_id: opening, allocation_id: randomUUID(), opened_at: date });
+    return { dispute };
+  }
+
+  const disputeIdentityFields = ['resolution_allocation_id', 'allocation_id', 'resolution_transaction_id', 'transaction_id'] as const;
+
+  it.each(disputeIdentityFields)(
+    'checks both settlements on one invoice when a verified win claims the other settlement via %s', async field => {
+      const f = await fixture(25000);
+      const a = await f.payment(25000);
+      const b = f.ids;
+      const { dispute } = await recordWinWithOpening(f);
+      const original = await dispute.clone().first(field);
+      const quote = (source: FixtureSettlement) => f.quote(request('credit', 25000, 0, f.itemId), source);
+      const beforeA = success(await quote(a));
+      const beforeB = success(await quote(b));
+      expect(beforeA.capacity.payment.remaining).toBe(25000);
+      expect(beforeB.capacity.payment.remaining).toBe(25000);
+
+      await dispute.clone().update({ [field]: field.endsWith('transaction_id') ? a.transactionId : a.allocationId });
+      expectUnresolvedEvidence(await quote(a));
+      expectUnresolvedEvidence(await quote(b));
+      await dispute.update(original);
+      expect(success(await quote(a))).toEqual(beforeA);
+      expect(success(await quote(b))).toEqual(beforeB);
+    },
+  );
+
+  it.each(disputeIdentityFields)(
     'checks both invoices when a verified win claims another settlement via %s', async field => {
       const a = await fixture();
       const b = await fixture(50000, false, a.ids.connectionId, a.tenant);
-      const win = await recordResolution(b, 'won');
-      const opening = randomUUID();
-      const openingAllocation = randomUUID();
-      await recordDisputeIdentity(b, win.disputeId, 'opened', opening, win.amount);
-      const dispute = b.db.table('algapay_disputes').where({ connection_id: b.ids.connectionId, dispute_id: win.disputeId });
-      await dispute.clone().update({ transaction_id: opening, allocation_id: openingAllocation, opened_at: date });
+      const { dispute } = await recordWinWithOpening(b);
       const quote = (f: typeof a) => f.quote(request('credit', 50000, 0, f.itemId));
       const beforeA = success(await quote(a));
       const beforeB = success(await quote(b));
