@@ -183,14 +183,14 @@ async function scheduleRecurringUnitPricingRevisionImpl(
       if (scheduled.ok === false) {
         return actionError(scheduled.error);
       }
-      if (scheduled.settledInvoiceId) {
+      for (const invoiceId of scheduled.settledInvoiceIds ?? []) {
         try {
           // Keep the revision, ledger, draft charge, discounts, tax and totals
           // in one transaction. A failure rolls them all back.
           const { BillingEngine } = await import('../lib/billing/billingEngine');
-          await new BillingEngine().recalculateInvoice(scheduled.settledInvoiceId, trx, tenant);
+          await new BillingEngine().recalculateInvoice(invoiceId, trx, tenant);
         } catch (error) {
-          console.error(`Failed to recalculate draft ${scheduled.settledInvoiceId} after a mid-period adjustment change:`, error);
+          console.error(`Failed to recalculate draft ${invoiceId} after a mid-period adjustment change:`, error);
           throw new DraftRecalculationError();
         }
       }

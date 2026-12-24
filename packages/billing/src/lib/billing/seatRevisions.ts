@@ -1385,7 +1385,7 @@ export type ScheduleRecurringUnitRevisionResult =
        * edited or cancelled adjustment is reflected.
        */
       settledInvoiceId?: string | null;
-      /** All editable drafts affected across multi-segment adjustments. */
+      /** All editable drafts affected, including by true-ups of later periods. */
       settledInvoiceIds?: string[];
       /** Adjustment IDs created/updated on the multi-segment path. */
       adjustmentIds?: string[];
@@ -1675,6 +1675,193 @@ export async function resolveRecurringUnitDisplayPricing(params: {
     baselineQuantity: baseline.quantity,
     baselineUnitRateCents: baseline.unitRateCents,
   };
+}
+
+type StoredTrueUpRow = {
+  adjustment_id: string;
+  client_contract_id: string | null;
+  revision_version: number | string;
+  adjustment_period_start: unknown;
+  mid_period_effective_date: unknown;
+  segment_end_date?: unknown;
+  segment_key?: string | null;
+  previous_quantity: number | string;
+  new_quantity: number | string;
+  unit_rate_cents: number | string;
+  price_policy: string;
+  status: string;
+  settled_invoice_id: string | null;
+};
+
+/**
+ * Re-derive the true-ups whose baseline the revision just saved at `boundary`
+ * can move. A true-up belongs to the revision at its period's *end*, but its
+ * delta and rate come from the values in force at that period's *start*, so
+ * changing those values must reprice it: the operator's dated quantity stands,
+ * only the difference to the starting quantity changes. A true-up that reaches
+ * zero is cancelled at the revision's current version, which lets a later
+ * correction bring it back.
+ *
+ * Returns the editable drafts whose settled true-ups changed. True-ups on
+ * finalized invoices are never touched.
+ */
+async function repriceTrueUpsFromBoundary(params: {
+  trx: Knex.Transaction;
+  tenant: string;
+  userId: string | null;
+  contractLineId: string;
+  serviceId: string;
+  configId: string;
+  clientContractId: string | null;
+  kind: RecurringUnitKind;
+  boundary: string;
+}): Promise<string[]> {
+  const { trx, tenant, userId, contractLineId, serviceId, configId, clientContractId, kind, boundary } = params;
+  const scope = { tenant, contract_line_id: contractLineId, service_id: serviceId, config_id: configId };
+  const midPeriodRevisions = async (tableName: string) => (await tenantScopedTable(trx, tenant, tableName)
+    .where(scope)
+    .where('effective_period_start', '>', boundary)
+    .whereNotNull('mid_period_effective_date')
+    .orderBy('effective_period_start', 'asc')) as RecurringUnitRevisionRow[];
+  const revisions = [
+    ...(await midPeriodRevisions('contract_line_unit_pricing_revisions')),
+    ...((await hasTableSafe(trx, ASSIGNMENT_REVISIONS_TABLE)) ? await midPeriodRevisions(ASSIGNMENT_REVISIONS_TABLE) : []),
+  ];
+  if (revisions.length === 0) return [];
+
+  const hasSegments = await hasTableSafe(trx, ADJUSTMENT_SEGMENTS_TABLE);
+  const affectedInvoices = new Set<string>();
+
+  for (const revision of revisions) {
+    const revisionId = String(revision.revision_id);
+    const revisionVersion = Number(revision.version ?? 1);
+    const periodEnd = toBoundaryDay(revision.effective_period_start);
+    const loadRows = async (tableName: string) => (await tenantScopedTable(trx, tenant, tableName)
+      .where({ tenant, revision_id: revisionId })
+      .orderBy('mid_period_effective_date', 'asc')
+      .forUpdate()
+      .select('*')) as StoredTrueUpRow[];
+    // Segments cancelled at an older version were replaced by a later edit.
+    const segmentRows = (hasSegments ? await loadRows(ADJUSTMENT_SEGMENTS_TABLE) : [])
+      .filter((row) => row.status !== 'cancelled' || Number(row.revision_version) === revisionVersion);
+    const [singleRow] = segmentRows.length === 0 ? await loadRows('contract_recurring_unit_adjustments') : [];
+    const anyRow = segmentRows[0] ?? singleRow;
+
+    const ownership = await resolveAdjustmentOwnershipContext(
+      trx, tenant, contractLineId, revision.client_contract_id ?? anyRow?.client_contract_id,
+    );
+    if (clientContractId && ownership.clientContractId !== clientContractId) continue;
+
+    const midDate = toBoundaryDay(revision.mid_period_effective_date);
+    const periodStart = anyRow
+      ? toBoundaryDay(anyRow.adjustment_period_start)
+      : (await resolveMidPeriodServicePeriod({
+          trx, tenant, contractLineId, midDate, clientContractId: revision.client_contract_id,
+        }))?.start;
+    if (!periodStart || periodStart < boundary) continue;
+
+    const current = await resolveRecurringUnitDisplayPricing({
+      trx, tenant, contractLineId, serviceId, configId, kind,
+      boundary: periodStart,
+      clientContractId: ownership.clientContractId,
+    });
+    // Without a catalog price generation refuses the period; keep the last rate.
+    const unitRateCents = current.resolvedUnitRateCents
+      ?? (anyRow ? Number(anyRow.unit_rate_cents) : null);
+    if (unitRateCents === null) continue;
+
+    const changes: Array<{ start: string; end: string; quantity: number; row?: StoredTrueUpRow }> = [];
+    if (segmentRows.length === 0) {
+      changes.push({ start: midDate, end: periodEnd, quantity: Number(revision.quantity), row: singleRow });
+    } else {
+      // Segments equal to the old baseline were not stored. Before the first
+      // stored segment that means "no change yet"; after it, the quantity was
+      // deliberately returned to the old baseline and has to be kept.
+      let cursor: string | null = null;
+      for (const row of segmentRows) {
+        const start = toBoundaryDay(row.mid_period_effective_date);
+        const end = toBoundaryDay(row.segment_end_date);
+        if (cursor && cursor < start) {
+          changes.push({ start: cursor, end: start, quantity: Number(row.previous_quantity) });
+        }
+        changes.push({ start, end, quantity: Number(row.new_quantity), row });
+        cursor = end;
+      }
+      if (cursor && cursor < periodEnd) {
+        changes.push({ start: cursor, end: periodEnd, quantity: Number(revision.quantity) });
+      }
+    }
+
+    const tableName = segmentRows.length > 0 ? ADJUSTMENT_SEGMENTS_TABLE : 'contract_recurring_unit_adjustments';
+    const fullPeriodDays = daysBetweenOnly(periodStart, periodEnd);
+    for (const { start, end, quantity, row } of changes) {
+      const isCurrent = row && Number(row.revision_version) === revisionVersion;
+      if (
+        isCurrent &&
+        Number(row.previous_quantity) === current.quantity &&
+        Number(row.unit_rate_cents) === Math.round(unitRateCents) &&
+        row.price_policy === current.pricePolicy
+      ) continue;
+      const coveredDays = daysBetweenOnly(start, end);
+      const { quantityDelta, amountCents } = computeRecurringUnitMidPeriodAdjustment({
+        quantityDelta: quantity - current.quantity, unitRateCents, coveredDays, fullPeriodDays,
+      });
+      if (amountCents === 0 && !isCurrent) continue;
+      const settlement = row ? await resolveAdjustmentSettlement(trx, tenant, row) : 'unsettled';
+      if (settlement === 'protected') continue;
+
+      const values = {
+        ...scope,
+        contract_id: ownership.contractId,
+        client_contract_id: ownership.clientContractId,
+        client_id: ownership.clientId,
+        currency_code: ownership.currencyCode,
+        revision_id: revisionId,
+        revision_version: revisionVersion,
+        adjustment_period_start: periodStart,
+        adjustment_period_end: periodEnd,
+        mid_period_effective_date: start,
+        ...(segmentRows.length > 0 ? { segment_end_date: end, segment_key: `${start}..${end}` } : {}),
+        previous_quantity: current.quantity,
+        new_quantity: quantity,
+        quantity_delta: quantityDelta,
+        unit_rate_cents: Math.round(unitRateCents),
+        covered_days: coveredDays,
+        full_period_days: fullPeriodDays,
+        amount_cents: amountCents,
+        price_policy: current.pricePolicy,
+        reason: formatRecurringUnitMidPeriodReason({
+          previousQuantity: current.quantity,
+          newQuantity: quantity,
+          coveredDays,
+          fullPeriodDays,
+          periodStart,
+          periodEndExclusive: periodEnd,
+          ...(segmentRows.length > 0 ? { segmentStart: start, segmentEndExclusive: end } : {}),
+        }),
+        updated_at: trx.fn.now(),
+        // On an editable draft the row stays linked, also when cancelled, so
+        // recalculating that draft updates or removes its charge.
+        ...(settlement === 'editable'
+          ? { status: amountCents === 0 ? 'cancelled' : 'settled' }
+          : {
+              status: amountCents === 0 ? 'cancelled' : 'pending',
+              settled_invoice_id: null,
+              settled_charge_id: null,
+              settled_at: null,
+            }),
+      };
+      if (row) {
+        await tenantScopedTable(trx, tenant, tableName)
+          .where({ tenant, adjustment_id: row.adjustment_id })
+          .update({ ...values, updated_by: userId });
+        if (settlement === 'editable') affectedInvoices.add(row.settled_invoice_id as string);
+      } else {
+        await tenantScopedTable(trx, tenant, tableName).insert({ ...values, created_by: userId });
+      }
+    }
+  }
+  return Array.from(affectedInvoices);
 }
 
 /**
@@ -2060,6 +2247,12 @@ export async function scheduleRecurringUnitRevisionInTransaction(
       settledInvoiceId = settledInvoiceIds[0] ?? null;
       totalAdjustmentCents = 0;
     }
+    const repricedInvoiceIds = await repriceTrueUpsFromBoundary({
+      trx, tenant, userId, contractLineId, serviceId, configId, clientContractId, kind,
+      boundary: canonicalBoundary,
+    });
+    settledInvoiceIds = Array.from(new Set([...settledInvoiceIds, ...repricedInvoiceIds]));
+    settledInvoiceId = settledInvoiceIds[0] ?? null;
   };
 
   const revisionTable = clientContractId

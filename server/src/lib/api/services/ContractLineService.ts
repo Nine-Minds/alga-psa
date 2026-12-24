@@ -1117,8 +1117,8 @@ export class ContractLineService extends BaseService<IContractLine> {
         // A changed true-up is materialized on an editable draft invoice; reprice it
         // (tax, discounts, totals) in this same transaction so a failure rolls back
         // the revision, the ledger and the draft together.
-        if (result.settledInvoiceId) {
-          await new BillingEngine().recalculateInvoice(result.settledInvoiceId, trx, context.tenant);
+        for (const invoiceId of new Set([result.settledInvoiceId, ...(result.settledInvoiceIds ?? [])])) {
+          if (invoiceId) await new BillingEngine().recalculateInvoice(invoiceId, trx, context.tenant);
         }
 
         // Return updated configuration

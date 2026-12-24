@@ -11,7 +11,10 @@ import {
   markPriceBookApplied,
 } from '@alga-psa/billing/lib/catalog/priceBooks';
 import { writeServiceCatalogPricing } from '@alga-psa/billing/lib/catalog/serviceCatalogPricing';
-import { scheduleRecurringUnitRevisionInTransaction } from '@alga-psa/billing/lib/billing/seatRevisions';
+import {
+  resolveEffectiveRecurringUnitPricingInTransaction,
+  scheduleRecurringUnitRevisionInTransaction,
+} from '@alga-psa/billing/lib/billing/seatRevisions';
 import {
   applyCatalogPricingPublication,
   applyContractItemPricingPublication,
@@ -1284,9 +1287,26 @@ describeDb('Marketplace pricing publication & conflict review S7 (T007, real Pos
       .table('recurring_service_periods')
       .where({ obligation_id: client.contractLineId, service_period_start: '2026-06-01' })
       .update({ lifecycle_state: 'locked' });
+    // Two more seats from 16 June, recorded at the price before publication.
+    const midPeriod = await db.transaction(async (trx) => {
+      const scope = { trx, tenant, contractLineId: client.contractLineId, serviceId: productId, configId: client.configId, kind: 'product' as const };
+      const current = await resolveEffectiveRecurringUnitPricingInTransaction({ ...scope, boundary: '2026-06-01' });
+      return scheduleRecurringUnitRevisionInTransaction({
+        ...scope, userId: null, quantity: 14, pricePolicy: current.pricePolicy,
+        unitRateCents: current.pricePolicy === 'override' ? current.unitRateCents : null,
+        effectivePeriodStart: '2026-07-01', allowMidPeriod: true, midPeriodEffectiveDate: '2026-06-16', expectedVersion: null,
+      });
+    });
+    expect(midPeriod).toMatchObject({ ok: true });
+    const trueUp = () => tenantDb(db, tenant).table('contract_recurring_unit_adjustments')
+      .where({ contract_line_id: client.contractLineId }).first();
+    expect(Number((await trueUp()).unit_rate_cents)).not.toBe(9600);
 
     const published = await publishJune();
     expect(published.status).toBe('applied');
+    // 2 seats x 9600 x 15/30 days: the true-up follows the published price.
+    const repriced = await trueUp();
+    expect([Number(repriced.unit_rate_cents), Number(repriced.amount_cents)]).toEqual([9600, 9600]);
     expect(published.issues).toEqual([]);
     expect(published.sellUnitRateMinorUnits).toBe(9600);
 
