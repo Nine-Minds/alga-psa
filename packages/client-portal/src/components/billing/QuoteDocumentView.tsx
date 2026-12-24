@@ -278,7 +278,7 @@ export const QuoteDocumentView: React.FC<QuoteDocumentViewProps> = ({
                           checked={isIncluded}
                           disabled={!canEditSelections || selection?.disabled}
                           onCheckedChange={(checked) => onToggle(item.quote_item_id ?? item.publicRef!, checked)}
-                          className="data-[state=checked]:bg-primary-500"
+                          className="data-[state=checked]:bg-primary-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 ring-offset-background"
                           label={isIncluded
                             ? t('quotes.detail.include', { defaultValue: 'Include' })
                             : t('quotes.detail.exclude', { defaultValue: 'Exclude' })}
@@ -380,7 +380,7 @@ export const QuoteDocumentView: React.FC<QuoteDocumentViewProps> = ({
               <a
                 id="quote-document-download-pdf"
                 href={pdfHref}
-                className="inline-flex items-center text-sm font-medium text-primary-600 hover:underline"
+                className="inline-flex items-center rounded text-sm font-medium text-primary-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 ring-offset-background"
               >
                 <Download className="mr-2 h-4 w-4" />
                 {t('quotes.detail.downloadPdf', { defaultValue: 'Download PDF' })}

@@ -53,6 +53,10 @@ describe('PublicQuoteReview decision panel', () => {
       .toContain('bg-[rgb(var(--color-primary-500))]');
     expect(document.getElementById('quote-document-download-pdf')!.className)
       .toContain('text-primary-600');
+    expect(document.getElementById('quote-document-download-pdf')!.className)
+      .toContain('focus-visible:ring-primary-500');
+    expect(document.getElementById('quote-item-item-1-selection')!.className)
+      .toContain('focus-visible:ring-primary-500');
   });
 
   it('accept stays disabled until name + agreement, then posts the exact decision path with the selection', async () => {
