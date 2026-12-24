@@ -1283,6 +1283,16 @@ describe('S7 lifecycle transition helpers and planner contracts (F025–F028)', 
             return withTenantScope(chain);
           }
 
+          if (table === 'portal_invitations') {
+            const chain: any = {
+              where: vi.fn(() => chain),
+              whereNull: vi.fn(() => chain),
+              first: vi.fn(async () => undefined),
+              select: vi.fn(async () => []),
+            };
+            return withTenantScope(chain);
+          }
+
           if (table === 'tenant_settings') {
             const chain: any = {
               first: vi.fn(async () => undefined),
@@ -1531,6 +1541,16 @@ describe('S7 lifecycle transition helpers and planner contracts (F025–F028)', 
               select: vi.fn(() => chain),
               then: (resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) =>
                 Promise.resolve([]).then(resolve, reject),
+            };
+            return withTenantScope(chain);
+          }
+
+          if (table === 'portal_invitations') {
+            const chain: any = {
+              where: vi.fn(() => chain),
+              whereNull: vi.fn(() => chain),
+              first: vi.fn(async () => undefined),
+              select: vi.fn(async () => []),
             };
             return withTenantScope(chain);
           }
@@ -2094,6 +2114,15 @@ describe('S7 lifecycle transition helpers and planner contracts (F025–F028)', 
             join: vi.fn(() => chain),
             select: vi.fn(() => chain),
             then: (resolve: (v: unknown) => unknown) => Promise.resolve([]).then(resolve),
+          };
+          return withTenantScope(chain);
+        }
+        if (table === 'portal_invitations') {
+          const chain: any = {
+            where: vi.fn(() => chain),
+            whereNull: vi.fn(() => chain),
+            first: vi.fn(async () => undefined),
+            select: vi.fn(async () => []),
           };
           return withTenantScope(chain);
         }

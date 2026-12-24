@@ -242,6 +242,24 @@ function buildDbMocks(
           return withTenantScope(query);
         }
 
+        if (table === 'portal_invitations') {
+          const query: any = {
+            where: vi.fn(() => query),
+            whereNull: vi.fn(() => query),
+            first: vi.fn(async () => undefined),
+            select: vi.fn(async () => []),
+            forUpdate: vi.fn(() => {
+              coManagedRowLockAttempts.push('portal_invitations:forUpdate');
+              return query;
+            }),
+            forShare: vi.fn(() => {
+              coManagedRowLockAttempts.push('portal_invitations:forShare');
+              return query;
+            }),
+          };
+          return withTenantScope(query);
+        }
+
         if (table === 'co_managed_seat_assignments as a') {
           let contactFilter: string | undefined;
           let clientFilter: string | undefined;
@@ -1592,6 +1610,16 @@ describe('disableHandler', () => {
               select: vi.fn(() => query),
               then: (resolve: (value: unknown) => unknown, reject?: (err: unknown) => unknown) =>
                 Promise.resolve([]).then(resolve, reject),
+            };
+            return withTenantScope(query);
+          }
+
+          if (table === 'portal_invitations') {
+            const query: any = {
+              where: vi.fn(() => query),
+              whereNull: vi.fn(() => query),
+              first: vi.fn(async () => undefined),
+              select: vi.fn(async () => []),
             };
             return withTenantScope(query);
           }
