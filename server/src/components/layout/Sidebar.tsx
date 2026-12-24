@@ -315,6 +315,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   return (
     <aside
       ref={railRef}
+      data-ui-density="compact"
       data-automation-id={sidebarAutomationId}
       className={`bg-sidebar-bg text-sidebar-text h-screen flex flex-col relative ${
         disableTransition ? '' : 'transition-all duration-300 ease-in-out'
@@ -323,7 +324,7 @@ const Sidebar: React.FC<SidebarProps> = ({
     >
       <a
         href="/msp/dashboard"
-        className="p-4 flex items-center space-x-2 hover:bg-sidebar-text/10 cursor-pointer"
+        className="flex-none h-[calc(var(--ui-topbar-height)-1px)] px-4 flex items-center space-x-2 hover:bg-sidebar-text/10 cursor-pointer"
         aria-label={t('sidebar.goToDashboard', { defaultValue: 'Go to dashboard' })}
         id="logo-home-link"
       >
@@ -333,7 +334,7 @@ const Sidebar: React.FC<SidebarProps> = ({
           <img
             src={tenantWideLogoUrl}
             alt={brandDisplayName}
-            className="h-14 w-auto max-w-full object-contain object-left"
+            className="h-[calc(var(--ui-topbar-height)-9px)] w-auto max-w-full object-contain object-left"
             onError={() => setFailedWideLogoUrl(tenantWideLogoUrl)}
             data-automation-id="sidebar-wide-logo"
           />
@@ -395,7 +396,7 @@ const Sidebar: React.FC<SidebarProps> = ({
             <button
               id="settings-back-to-main-button"
               onClick={handleBackToMain}
-              className="w-full px-3 py-2 flex items-center gap-2 text-base text-sidebar-icon hover:text-sidebar-text hover:bg-sidebar-text/10 rounded-md transition-colors"
+              className="w-full h-nav-item px-3 flex items-center gap-2 text-base text-sidebar-icon hover:text-sidebar-text hover:bg-sidebar-text/10 rounded-md transition-colors"
             >
               <ChevronLeft className="h-5 w-5" />
               <span>{backToMainLabel}</span>
@@ -407,7 +408,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                   <button
                     id="settings-back-to-main-button"
                     onClick={handleBackToMain}
-                    className="mx-auto h-10 w-10 flex items-center justify-center text-sidebar-icon hover:text-sidebar-text hover:bg-sidebar-text/10 rounded-md transition-colors"
+                    className="mx-auto h-nav-item w-10 flex items-center justify-center text-sidebar-icon hover:text-sidebar-text hover:bg-sidebar-text/10 rounded-md transition-colors"
                   >
                     <ChevronLeft className="h-5 w-5" />
                   </button>
@@ -540,7 +541,7 @@ const Sidebar: React.FC<SidebarProps> = ({
         collapsedLabel={t('sidebar.expandSidebar', { defaultValue: 'Expand sidebar' })}
         expandedLabel={t('sidebar.collapseSidebar', { defaultValue: 'Collapse sidebar' })}
         onClick={() => setSidebarOpen(!sidebarOpen)}
-        className="absolute -right-3 top-12 z-10"
+        className="absolute -right-3 top-[calc(var(--ui-topbar-height)-13px)] z-10"
       />
     </aside>
   );

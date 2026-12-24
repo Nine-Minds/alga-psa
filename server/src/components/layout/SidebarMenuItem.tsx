@@ -38,11 +38,11 @@ const SidebarMenuItem: React.FC<SidebarMenuItemProps> = ({
   // Collapsed, the labelled row shrinks to a 32px box while the glyph it holds is
   // 20px wide and still carries the label's right margin — so the active tint
   // stopped 4px past the icon and read as highlighting only part of it. The rail
-  // instead draws one 40x40 pill per icon, centred like the collapsed search
+  // instead draws one 40px wide pill per icon, centred like the collapsed search
   // button above it.
   const rowClass = sidebarOpen
-    ? 'flex items-center px-2 py-2 mx-2 rounded hover:bg-sidebar-hover'
-    : 'flex items-center justify-center h-10 w-10 mx-auto rounded-md hover:bg-sidebar-hover';
+    ? 'flex items-center h-nav-item px-2 mx-2 rounded hover:bg-sidebar-hover'
+    : 'flex items-center justify-center h-nav-item w-10 mx-auto rounded-md hover:bg-sidebar-hover';
   const iconClass = `h-5 w-5 flex-shrink-0 ${sidebarOpen ? 'mr-2' : ''}`;
   // The link fills the pill so the whole highlighted square stays clickable.
   const innerClass = `flex items-center min-w-0 flex-1${sidebarOpen ? '' : ' justify-center h-full'}`;

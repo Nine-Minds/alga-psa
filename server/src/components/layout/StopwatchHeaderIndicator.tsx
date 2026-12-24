@@ -89,7 +89,7 @@ export default function StopwatchHeaderIndicator() {
             label,
             clock,
           })}
-          className={`h-9 gap-2 px-2 ${isPaused ? 'text-amber-700' : 'text-emerald-700'}`}
+          className={`gap-2 px-2 ${isPaused ? 'text-amber-700' : 'text-emerald-700'}`}
         >
           <Timer className="h-4 w-4" />
           <span id="stopwatch-header-clock" className="font-mono text-sm">{clock}</span>

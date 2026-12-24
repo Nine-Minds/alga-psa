@@ -582,7 +582,7 @@ const ResourcesMenu: React.FC<{ t: HeaderTranslator; userEmail?: string }> = ({ 
             variant="ghost"
             size="icon"
             aria-label={t('header.resources.ariaLabel', { defaultValue: 'Resources and help' })}
-            className="h-9 w-9"
+            className="h-control w-control"
           >
             <HelpCircle className="h-5 w-5" />
           </Button>
@@ -675,7 +675,7 @@ const JobActivityIndicator: React.FC<{
           variant="ghost"
           size="icon"
           aria-label={t('header.jobs.ariaLabel', { defaultValue: 'View background job activity' })}
-          className="relative h-9 w-9"
+          className="relative h-control w-control"
         >
           <Activity className={`h-5 w-5 ${hasAttention ? 'text-amber-600' : 'text-gray-600'}`} />
           {(activeJobs > 0 || failedJobs > 0) && (
@@ -817,7 +817,7 @@ export default function Header({
   }, [pathname, searchParams, t, record, under, title, tab, productCode, surfaceKind, edition, isOnPrem]);
 
   return (
-    <header className="flex flex-wrap items-center justify-between gap-y-2 border-b border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-4 py-3 shadow-sm md:flex-nowrap">
+    <header data-ui-density="compact" className="flex flex-wrap items-center justify-between min-h-topbar gap-y-2 border-b border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-4 py-1 shadow-sm md:flex-nowrap">
       {/* The trail fits the width it is given, so the row and not the trail's text sets that width. */}
       <div className="min-w-0 basis-full md:grow md:basis-80">
         <Breadcrumbs items={breadcrumbItems} />
@@ -861,7 +861,7 @@ export default function Header({
               variant="ghost"
               size="icon"
               aria-label={t('header.openUserMenu')}
-              className="relative h-10 w-10 rounded-full"
+              className="relative h-control w-control rounded-full"
             >
               {userData?.user_type === 'client' ? (
                 <ContactAvatar
