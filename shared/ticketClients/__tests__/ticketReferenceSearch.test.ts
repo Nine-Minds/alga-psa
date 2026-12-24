@@ -7,6 +7,20 @@ const NUMBER = 'ALGA-2026-0002826';
 const matches = (q: string, n: string = NUMBER) => ticketNumberMatchesQuery(n, parseTicketSearchQuery(q));
 
 describe('ticketReferenceSearch', () => {
+  it.each(['Ticket #2826', 'Ticket #28-26', 'Ticket #28 26', '#2826', '#28-26', '#28 26', 'Ticket 2826', 'Ticket 28-26', 'Ticket 28 26'])('keeps labeled numeric query %j exact when ALGA is the only row', (query) => {
+    expect([...resolveTicketNumberMatches(['ALGA-2026-0002826'], parseTicketSearchQuery(query))]).toEqual([]);
+  });
+
+  it.each(['Ticket #2826', 'Ticket #28-26', 'Ticket #28 26', '#2826', '#28-26', '#28 26', 'Ticket 2826', 'Ticket 28-26', 'Ticket 28 26'])('selects only exact numeric identity for %j when both rows exist', (query) => {
+    expect([...resolveTicketNumberMatches(['2826', 'ALGA-2026-0002826'], parseTicketSearchQuery(query))]).toEqual(['2826']);
+  });
+
+  it('keeps unmarked incomplete 2826 as substring matching with exact row present or absent', () => {
+    expect([...resolveTicketNumberMatches(['ALGA-2026-0002826'], parseTicketSearchQuery('2826'))]).toEqual(['alga20260002826']);
+    expect([...resolveTicketNumberMatches(['2826', 'ALGA-2026-0002826'], parseTicketSearchQuery('2826'))]).toEqual(['2826', 'alga20260002826']);
+  });
+
+
   it.each([
     'ALGA-2026-0002826',
     ' #ALGA-2026-0002826 ',
@@ -50,9 +64,7 @@ describe('ticketReferenceSearch', () => {
     expect(parseTicketSearchQuery('#ALGA-2026-0002826').isExplicitLabel).toBe(true);
     expect([...resolveTicketNumberMatches(numbers, parseTicketSearchQuery('#ALGA-2026-0002826'))]).toEqual(['alga20260002826']);
     expect([...resolveTicketNumberMatches(numbers, parseTicketSearchQuery('Ticket #ALGA-2026'))]).toEqual([
-      'alga20260002826',
-      'ticketalga20260002826',
-    ]);
+      ]);
     expect([...resolveTicketNumberMatches(numbers, parseTicketSearchQuery('2826'))]).toEqual([
       'alga20260002826',
       'ticketalga20260002826',
@@ -79,9 +91,7 @@ describe('ticketReferenceSearch', () => {
       expect([...resolveTicketNumberMatches(['OLD-TICKET-ALGA-2026-0002826'], parseTicketSearchQuery(queryText))]).toEqual([]);
     }
     for (const queryText of ['Ticket #ALGA-2026-0', 'Ticket #ALGA20260']) {
-      expect([...resolveTicketNumberMatches(['ALGA-2026-0002826'], parseTicketSearchQuery(queryText))]).toEqual([
-        'alga20260002826',
-      ]);
+      expect([...resolveTicketNumberMatches(['ALGA-2026-0002826'], parseTicketSearchQuery(queryText))]).toEqual([]);
     }
   });
 
@@ -96,8 +106,8 @@ describe('ticketReferenceSearch', () => {
   });
 
   it('strips a Ticket label before a short numeric reference', () => {
-    expect(matches('Ticket 2826')).toBe(true);
-    expect(matches('Ticket #2826')).toBe(true);
+    expect(matches('Ticket 2826')).toBe(false);
+    expect(matches('Ticket #2826')).toBe(false);
   });
 
   it('supports whitespace, case, and separator-insensitive forms with identical helper matching', () => {
@@ -148,9 +158,7 @@ describe('ticketReferenceSearch', () => {
   it('rejects a year-shaped complete reference continued by another digit', () => {
     expect([...resolveTicketNumberMatches(['TIC00020260'], parseTicketSearchQuery('Ticket #TIC0002026'))]).toEqual([]);
     expect([...resolveTicketNumberMatches(['TIC20260010'], parseTicketSearchQuery('Ticket #TIC2026001'))]).toEqual([]);
-    expect([...resolveTicketNumberMatches(['ALGA-2026-0002826'], parseTicketSearchQuery('Ticket #ALGA-2026'))]).toEqual([
-      'alga20260002826',
-    ]);
+    expect([...resolveTicketNumberMatches(['ALGA-2026-0002826'], parseTicketSearchQuery('Ticket #ALGA-2026'))]).toEqual([]);
   });
 
   it('uses exact matching for explicitly labeled numeric references, but substring matching when unmarked', () => {
@@ -179,9 +187,7 @@ describe('ticketReferenceSearch', () => {
       'tic0002826',
       'tic00028260',
     ]);
-    expect([...resolveTicketNumberMatches(['ALGA-2026-0002826'], parseTicketSearchQuery('Ticket #ALGA-2026-000282'))]).toEqual([
-      'alga20260002826',
-    ]);
+    expect([...resolveTicketNumberMatches(['ALGA-2026-0002826'], parseTicketSearchQuery('Ticket #ALGA-2026-000282'))]).toEqual([]);
   });
 
   it.each([

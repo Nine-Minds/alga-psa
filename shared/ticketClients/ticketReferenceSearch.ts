@@ -38,20 +38,15 @@ export function parseTicketSearchQuery(rawQuery: string): TicketSearchQuery {
   const reference = compactTicketReference(cleanSearchIdentifierQuery(labelText));
   const literalText = /^ticket\s*#/i.test(text) ? emailReferenceText : cleaned;
   const literalReference = compactTicketReference(cleanSearchIdentifierQuery(literalText));
-  const isExplicitLabel = /^(?:ticket\s*)?#/i.test(text);
+  const isExplicitLabel = /^(?:ticket\s*#|#|ticket\s+)/i.test(text);
   // Ticket number templates use an alphabetic prefix, an optional four-digit year
   // segment, and a serial. Classify after removing spaces and hyphens so pasted
   // separator placement cannot change whether the reference is complete.
   // Explicit year/month/serial templates, and slash-separated year/serial
   // templates, have complete segment shapes even when their serial is six digits.
   const completeShape = canonicalizeSearchIdentifierToken(cleanSearchIdentifierQuery(labelText));
-  // ALGA's four year digits plus a six digit partial serial must stay eligible
-  // for the explicit-label incremental fallback after separators are removed.
-  const hasLongSerial = /^[a-z]+(?:\d{4}\d{7,}|\d{7,})$/i.test(completeShape) &&
-    !/^alga\d{4,10}$/i.test(completeShape);
-  const hasCompleteYearSegments = /^[a-z]+\d{4}(?:\d{2}\d{6,}|\d{6,})$/i.test(completeShape) &&
-    !/^alga\d{10}$/i.test(completeShape);
-  const isCompleteReference = hasLongSerial || hasCompleteYearSegments;
+  const isCompleteReference = /^[a-z]+(?:\d{4})?\d{7,}$/i.test(completeShape) ||
+    /^[a-z]+\d{4}\d{2}\d{6,}$/i.test(completeShape);
   return { text, reference, literalReference, isExplicitLabel, isCompleteReference };
 }
 
@@ -78,33 +73,14 @@ export function resolveTicketNumberMatches(
   const numbers = ticketNumbers.map((number) => compactTicketReference(number ?? ''));
   // When "Ticket" is unmarked, it may be either an email label or part of the
   // identifier. Keep the literal identifier preference for that ambiguity.
-  if (!query.isExplicitLabel && query.literalReference !== query.reference && numbers.includes(query.literalReference)) {
+  if (query.literalReference !== query.reference && numbers.includes(query.literalReference)) {
     return new Set([query.literalReference]);
   }
-  if (query.isCompleteReference) {
+  if (query.isCompleteReference || query.isExplicitLabel) {
     const identity = !query.isExplicitLabel && query.literalReference !== query.reference &&
       numbers.includes(query.literalReference) ? query.literalReference : query.reference;
     return numbers.includes(identity) ? new Set([identity]) : new Set();
   }
-  const numeric = /^\d+$/.test(query.reference);
-  if ((query.isExplicitLabel || !numeric) && numbers.includes(query.reference)) {
-    return new Set([query.reference]);
-  }
-
-  if (query.isExplicitLabel) {
-    // Portal ALGA references have a four-digit year and seven-digit serial.
-    // Keep the documented incremental search through the sixth serial digit.
-    const partialAlgaReference = /^alga\d{4,10}$/.test(query.reference);
-    if (partialAlgaReference) {
-      return new Set(numbers.filter((number) => number.includes(query.reference)));
-    }
-    if (/^\d+$/.test(query.reference)) {
-      return new Set(numbers.filter((number) => number.endsWith(query.reference)));
-    }
-    return new Set();
-  }
-
-  // Unmarked digit queries are ordinary substring searches, including when one
-  // loaded number is an exact match and others contain the same digits.
+  // Only unmarked incomplete queries use substring search, even when an exact row exists.
   return new Set(numbers.filter((number) => references.some((reference) => number.includes(reference))));
 }
