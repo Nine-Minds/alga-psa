@@ -485,6 +485,32 @@ describe('ticket material add form: billing mode, price and ownership', () => {
     })));
   });
 
+  it.each([
+    { mode: 'billable', amount: '25.00', rate: 2500 },
+    { mode: 'non_billable', amount: '0.00', rate: 0 },
+    { mode: 'contract_covered', amount: '0.00', rate: 0 },
+  ])('shows and submits the single CAD price in $mode mode for a USD client', async ({ mode, amount, rate }) => {
+    state.materials.getClientDefaultCurrencyForMaterial.mockResolvedValue('USD');
+    state.materials.getServicePrices.mockResolvedValue([{ currency_code: 'CAD', rate: 2500 }]);
+    await openAddForm();
+
+    if (mode === 'billable') {
+      fireEvent.change(modeSelect(), { target: { value: 'non_billable' } });
+    }
+    fireEvent.change(modeSelect(), { target: { value: mode } });
+    expect(screen.getByText('CAD', {
+      selector: '#ticket-materials-card-add-form label[for="ticket-materials-card-price-input"] span',
+    })).toBeVisible();
+    expect(price()).toHaveValue(amount);
+    expect(price().disabled).toBe(mode !== 'billable');
+    await waitFor(() => expect(addButton()).toBeEnabled());
+
+    submitAdd();
+    await waitFor(() => expect(state.materials.addTicketMaterial).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      currency_code: 'CAD', rate, billing_mode: mode,
+    })));
+  });
+
   it('seeds the price from the catalog and sends a typed override for billable materials', async () => {
     await openAddForm();
     expect(modeSelect()).toHaveValue('billable');

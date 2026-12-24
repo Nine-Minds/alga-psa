@@ -518,7 +518,10 @@ export default function TicketMaterialsCard({
             {/* Price/Currency selection */}
             {selectedProductId && (
               <div className="space-y-2">
-                <Label htmlFor={`${id}-price-input`}>{t('materials.price', 'Price')}</Label>
+                <Label htmlFor={`${id}-price-input`}>
+                  {t('materials.price', 'Price')}
+                  {productPrices.length === 1 && <span> {priceCurrency}</span>}
+                </Label>
                 {priceLoading ? (
                   <div className="flex items-center text-sm text-[rgb(var(--color-text-500))]">
                     <Loader2 className="w-4 h-4 mr-2 animate-spin" />
