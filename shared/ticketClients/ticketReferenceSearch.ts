@@ -66,17 +66,15 @@ export function resolveTicketNumberMatches(
   }
 
   if (query.isExplicitLabel && !/^\d+$/.test(query.reference)) {
-    // When a query ends partway through the final numeric component, only accept a
-    // canonical seven-digit ticket suffix; otherwise a longer numeric suffix (for example
-    // ...28260) can steal a complete reference (...2826). Short numeric searches remain
+    // Use the query's final numeric component to distinguish a complete reference from a
+    // partial one. Complete references must not be stolen by a longer numeric identifier;
+    // partial references can still match longer identifiers. Short numeric searches remain
     // substring matches below.
     const queryYearSuffix = query.reference.match(/(?:19|20)\d{2}(\d*)$/)?.[1];
     return new Set(numbers.filter((number) => {
       const start = number.indexOf(query.reference);
       if (start < 0 || start + query.reference.length >= number.length) return false;
-      if (queryYearSuffix === undefined) return true;
-      const numberYearSuffix = number.match(/(?:19|20)\d{2}(\d+)$/)?.[1];
-      return queryYearSuffix.length < 7 && numberYearSuffix?.length === 7;
+      return queryYearSuffix === undefined || queryYearSuffix.length < 7;
     }));
   }
 

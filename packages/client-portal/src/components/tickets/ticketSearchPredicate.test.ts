@@ -207,6 +207,7 @@ describe('buildTicketSearchPredicate', () => {
       expect(run(rows, query)).toEqual(['A']);
     }
     expect(run([rows[0]], 'Ticket #ALGA-2026-000282')).toEqual(['A']);
+    expect(run([rows[1]], 'Ticket #ALGA-2026-000282')).toEqual(['L']);
     expect(run(rows, '2826')).toEqual(['A', 'L']);
 
     const literalTicketRow = {
