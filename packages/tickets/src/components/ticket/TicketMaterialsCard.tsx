@@ -285,8 +285,8 @@ export default function TicketMaterialsCard({
   const zeroRate = isZeroRateMaterialMode(billingMode);
   const pricelessProduct = catalog.status === 'ready' && productPrices.length === 0;
   const loadClientCurrency = useMemo(() => pricelessProduct && zeroRate && clientId && getClientDefaultCurrencyForMaterial
-    ? () => getClientDefaultCurrencyForMaterial(clientId)
-    : undefined, [pricelessProduct, zeroRate, clientId, getClientDefaultCurrencyForMaterial]);
+    ? () => getClientDefaultCurrencyForMaterial(clientId, ticketId)
+    : undefined, [pricelessProduct, zeroRate, clientId, ticketId, getClientDefaultCurrencyForMaterial]);
   const { result: clientCurrency, retry: retryClientCurrency } = useMaterialLookup(loadClientCurrency);
   // Sources without a client-currency capability use their existing tenant default.
   const pricelessCurrency = clientCurrency.status === 'ready' ? (clientCurrency.data === null ? currencyCode : clientCurrency.data)

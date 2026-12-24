@@ -27,6 +27,7 @@ import type { StockConflictResult } from '@alga-psa/inventory/lib/stockConflict'
 import {
   authorizeTicketRecordAccess,
   TicketRecordAccessDeniedError,
+  TicketRecordNotFoundError,
 } from '@alga-psa/authorization/ticketRecordAuthorization';
 import {
   actionError,
@@ -294,14 +295,14 @@ export const listClientActiveContractsForMaterial = withAuth(async (
 });
 
 /**
- * The client's own default currency (clients.default_currency_code), or null when none is set.
- * Read under ticket permissions so the ticket add form can price a priceless material in the client's currency.
+ * The authorized ticket client's default currency, or null when none is set.
  */
 // LEVERAGE: pattern default-currency-read — same single-column currency read as billingCurrencyActions' tenant-default-currency-read, here per client under ticket:read
 export const getClientDefaultCurrencyForMaterial = withAuth(async (
   user,
   { tenant },
-  clientId: string
+  clientId: string,
+  ticketId: string,
 ): Promise<string | null | ActionMessageErrorShape | ActionPermissionErrorShape> => {
   if (!isMspPrincipalUserType(user.user_type)) {
     return permissionError('Permission denied: MSP ticket access required');
@@ -312,14 +313,28 @@ export const getClientDefaultCurrencyForMaterial = withAuth(async (
   if (!z.string().uuid().safeParse(clientId).success) {
     return actionError('A valid client is required.', 'features/tickets:errors.material.invalidClient');
   }
-  const { knex: db } = await createTenantKnex();
-  return withTransaction(db, async (trx: Knex.Transaction) => {
-    const row = await tenantDb(trx, tenant)
-      .table('clients')
-      .where({ client_id: clientId })
-      .first('default_currency_code') as { default_currency_code: string | null } | undefined;
-    return row?.default_currency_code?.trim() || null;
-  });
+  if (!z.string().uuid().safeParse(ticketId).success) {
+    return permissionError('Permission denied: Cannot access ticket');
+  }
+  try {
+    const { knex: db } = await createTenantKnex();
+    return await withTransaction(db, async (trx: Knex.Transaction) => {
+      const ticket = await authorizeTicketRecordAccess({ trx, tenant, user, ticketId, action: 'read' });
+      if (ticket.client_id !== clientId.toLowerCase()) {
+        return permissionError('Permission denied: Cannot access client for this ticket');
+      }
+      const row = await tenantDb(trx, tenant)
+        .table('clients')
+        .where({ client_id: ticket.client_id })
+        .first('default_currency_code') as { default_currency_code: string | null } | undefined;
+      return row?.default_currency_code?.trim() || null;
+    });
+  } catch (error) {
+    if (error instanceof TicketRecordAccessDeniedError || error instanceof TicketRecordNotFoundError) {
+      return permissionError('Permission denied: Cannot access ticket');
+    }
+    throw error;
+  }
 });
 
 export const deleteTicketMaterial = withAuth(async (

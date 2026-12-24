@@ -844,7 +844,7 @@ describe('ticket material add form: billing mode, price and ownership', () => {
       await openPriceless();
       await waitFor(() => expect(priceSymbol('€')).toBeVisible());
       await waitFor(() => expect(addButton()).toBeEnabled());
-      expect(state.materials.getClientDefaultCurrencyForMaterial).toHaveBeenCalledWith('client-1');
+      expect(state.materials.getClientDefaultCurrencyForMaterial).toHaveBeenCalledWith('client-1', 'ticket-1');
       expect(screen.getByText('EUR 0')).toBeInTheDocument();
       submitAdd();
       await waitFor(() => expect(state.materials.addTicketMaterial).toHaveBeenCalledWith(expect.objectContaining({
@@ -883,7 +883,7 @@ describe('ticket material add form: billing mode, price and ownership', () => {
       await waitFor(() => expect(price()).toHaveValue('0.00'));
       expect(priceSymbol('€')).toBeVisible();
       expect(screen.getByText('EUR 0')).toBeVisible();
-      expect(state.materials.getClientDefaultCurrencyForMaterial.mock.calls).toEqual([['client-1'], ['client-1'], ['client-1'], ['client-1']]);
+      expect(state.materials.getClientDefaultCurrencyForMaterial.mock.calls).toEqual(Array(4).fill(['client-1', 'ticket-1']));
       await waitFor(() => expect(addButton()).toBeEnabled());
       submitAdd();
       await waitFor(() => expect(state.materials.addTicketMaterial).toHaveBeenCalledWith(expect.objectContaining({
@@ -902,9 +902,9 @@ describe('ticket material add form: billing mode, price and ownership', () => {
     await selectProduct('Onsite setup');
     await screen.findByText('materials.noPrices');
     fireEvent.change(modeSelect(), { target: { value: 'non_billable' } });
-    expect(state.materials.getClientDefaultCurrencyForMaterial).toHaveBeenCalledWith('client-1');
+    expect(state.materials.getClientDefaultCurrencyForMaterial).toHaveBeenCalledWith('client-1', 'ticket-1');
     rerender(<TicketMaterialsCard ticketId="ticket-1" clientId="client-2" />);
-    expect(state.materials.getClientDefaultCurrencyForMaterial).toHaveBeenCalledWith('client-2');
+    expect(state.materials.getClientDefaultCurrencyForMaterial).toHaveBeenCalledWith('client-2', 'ticket-1');
     await act(async () => first.resolve('GBP'));
     expect(price()).toBeNull();
     expect(addButton()).toBeDisabled();
