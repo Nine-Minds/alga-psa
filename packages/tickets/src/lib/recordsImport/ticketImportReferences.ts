@@ -116,10 +116,8 @@ export async function listBoardTicketStatuses(trx: Knex.Transaction, tenant: str
     .orderBy('order_number').select('status_id', 'name', 'is_closed', 'is_default');
 }
 
-type TenantTables = Pick<ReturnType<typeof tenantDb>, 'table'>;
-
 interface CreatableKind {
-  table(db: TenantTables): Knex.QueryBuilder;
+  table: 'statuses' | 'priorities' | 'categories';
   /** Where the options of the import list its confirmed names. */
   confirmed: TicketImportCreateKind;
   id: string;
@@ -139,7 +137,7 @@ const nextOrder = async (rows: () => Knex.QueryBuilder): Promise<number> => {
 
 const CREATABLE: Record<'status' | 'priority' | 'category', CreatableKind> = {
   status: {
-    table: (db) => db.table('statuses'),
+    table: 'statuses',
     confirmed: 'statuses',
     id: 'status_id',
     name: 'name',
@@ -149,7 +147,7 @@ const CREATABLE: Record<'status' | 'priority' | 'category', CreatableKind> = {
     values: async (rows) => ({ order_number: await nextOrder(rows), is_closed: false, is_default: false }),
   },
   priority: {
-    table: (db) => db.table('priorities'),
+    table: 'priorities',
     confirmed: 'priorities',
     id: 'priority_id',
     name: 'priority_name',
@@ -163,7 +161,7 @@ const CREATABLE: Record<'status' | 'priority' | 'category', CreatableKind> = {
     values: async (rows) => ({ order_number: await nextOrder(rows), color: '#6B7280', is_from_itil_standard: false }),
   },
   category: {
-    table: (db) => db.table('categories'),
+    table: 'categories',
     confirmed: 'categories',
     id: 'category_id',
     name: 'category_name',
@@ -195,7 +193,7 @@ export async function findOrCreateNamed(
     failRow('nameNotConfirmed', `"${name}" does not exist, and creating it was not confirmed`, { name });
   }
   const scope = kind.scope(boardId);
-  const table = () => kind.table(tenantDb(trx, tenant));
+  const table = () => tenantDb(trx, tenant).table(kind.table);
   const rows = () => table().where(scope);
   const find = async (): Promise<string | undefined> =>
     (await rows().whereRaw('lower(??) = lower(?)', [kind.name, name]).orderBy(kind.id).first(kind.id))?.[kind.id];
