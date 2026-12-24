@@ -67,6 +67,23 @@ describe('Stripe Checkout reservation pagination', () => {
     expect(observe).not.toHaveBeenCalled();
   });
 
+  it('captures the create response before retrieving a newer snapshot that omits the intent', async () => {
+    const provider = new StripePaymentProvider('tenant_1');
+    const observe = vi.fn();
+    const finalSnapshot = { ...match, payment_intent: null };
+    const retrieve = vi.fn(async () => {
+      expect(observe).toHaveBeenCalledExactlyOnceWith(match);
+      return finalSnapshot;
+    });
+    const create = vi.fn().mockResolvedValue(match);
+    Object.assign(provider, { stripe: { checkout: { sessions: { create, retrieve } } } });
+
+    const request = { ...params, expires_at: Math.floor(Date.now() / 1000) + 600 };
+    expect(await provider.submitReservedCheckout(request, reservationId, false, observe)).toEqual(finalSnapshot);
+    expect(create).toHaveBeenCalledExactlyOnceWith(request, { idempotencyKey: `invoice-checkout:${reservationId}` });
+    expect(retrieve).toHaveBeenCalledExactlyOnceWith(match.id);
+  });
+
   it('requires a complete empty search to establish absence', async () => {
     const { list, observe, lookup } = fixture();
     list.mockResolvedValueOnce({ data: [{ id: 'cs_other' }], has_more: true })

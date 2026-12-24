@@ -911,8 +911,9 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
                 expect(await db('algapay_command_outbox').where({ tenant }).first())
                   .toMatchObject({ status: 'held_for_credit', payload: expect.not.objectContaining({ amount: expect.anything() }) });
                 expect(await link()).toMatchObject({ status: 'expire_pending' });
-                expect(await reads.clone().where({ processing_status: 'processing' }))
-                  .toMatchObject([{ event_id: reservations[0].event_id, processed: false }]);
+                const observed = await reads.clone().where({ processed: true }).pluck('event_data');
+                expect(observed.map((event) => event.data.object.payment_intent))
+                  .toEqual(expect.arrayContaining([intentId, competing.id]));
                 expect(sessions.mock.calls).toEqual([[{ payment_intent: intentId, limit: 1 }],
                   [{ payment_intent: competing.id, limit: 1 }]]);
                 if (paginated) {
@@ -921,8 +922,14 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
                   });
                 }
 
-                // Positive association to another Checkout lets the same history prove closure.
+                // Changing the association cannot erase an earlier observation.
                 sessions.mockImplementation(({ payment_intent }) => associate(payment_intent, payment_intent === intentId));
+                await syncDue();
+                await expectDelayed();
+
+                // Both exact intent identities can now be resolved from Stripe history.
+                competing.status = 'canceled';
+                sessions.mockImplementation(({ payment_intent }) => associate(payment_intent, true));
               } else {
                 sessions.mockResolvedValue({
                   data: [{ ...session, customer, payment_intent: intentId }], has_more: false,
@@ -1384,11 +1391,11 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
             const reached = new Promise<void>((resolve) => { reachedBarrier = resolve; });
             const released = new Promise<void>((resolve) => { releaseBarrier = resolve; });
             const prototype = PaymentService.prototype as unknown as {
-              verifiedStripeCheckout: (...args: unknown[]) => Promise<PaymentDetails | null>;
+              readProtectedCheckoutStatus: (...args: unknown[]) => Promise<PaymentDetails | null>;
             };
-            const verify = prototype.verifiedStripeCheckout;
+            const verify = prototype.readProtectedCheckoutStatus;
             stripe.lookup.mockReset().mockResolvedValueOnce(processing).mockResolvedValue(omitted);
-            const pause = vi.spyOn(prototype, 'verifiedStripeCheckout').mockImplementationOnce(async function (
+            const pause = vi.spyOn(prototype, 'readProtectedCheckoutStatus').mockImplementationOnce(async function (
               this: typeof prototype, ...args
             ) {
               const result = await verify.apply(this, args);
@@ -1417,7 +1424,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
                 });
                 await syncDue();
                 expect(await db('payment_webhook_events').where({
-                  tenant, invoice_id: invoiceId, event_type: 'psa.checkout.credit_recovery_read',
+                  tenant, invoice_id: invoiceId, event_type: 'psa.checkout.credit_recovery_read', processed: false,
                 })).toMatchObject([{ processed: false, processing_status: 'processing' }]);
                 await amountlessHold();
               }
@@ -1436,11 +1443,6 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
             stripe.lookup.mockResolvedValue({
               ...omitted, paymentId: intentId, checkout: { ...omitted.checkout!, intentStatus: 'canceled' },
             });
-            if (conflictingCompletion) {
-              await syncDue();
-              await amountlessHold();
-              return;
-            }
           } else {
             const { StripePaymentProvider } = await import('../../../../ee/server/src/lib/payments/StripePaymentProvider');
             const adapter = new StripePaymentProvider(tenant);
@@ -1458,8 +1460,8 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
               // Leave the first reservation abandoned, then persist the
               // processing intent only through the link-write fallback.
               const interrupted = vi.spyOn(PaymentService.prototype as unknown as {
-                verifiedStripeCheckout: () => Promise<PaymentDetails | null>;
-              }, 'verifiedStripeCheckout').mockRejectedValueOnce(new Error('T022 stopped before Stripe lookup'));
+                readProtectedCheckoutStatus: () => Promise<PaymentDetails | null>;
+              }, 'readProtectedCheckoutStatus').mockRejectedValueOnce(new Error('T022 stopped before Stripe lookup'));
               try {
                 await syncDue();
                 expect(retrieve).not.toHaveBeenCalled();
@@ -1525,8 +1527,8 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
           // The scheduled read has committed its reservation when this method
           // runs. Interrupt it before calling the provider.
           const interrupted = vi.spyOn(PaymentService.prototype as unknown as {
-            verifiedStripeCheckout: () => Promise<PaymentDetails | null>;
-          }, 'verifiedStripeCheckout').mockRejectedValue(new Error('T022 stopped before Stripe lookup'));
+            readProtectedCheckoutStatus: () => Promise<PaymentDetails | null>;
+          }, 'readProtectedCheckoutStatus').mockRejectedValue(new Error('T022 stopped before Stripe lookup'));
           try {
             await syncDue();
             await syncDue();

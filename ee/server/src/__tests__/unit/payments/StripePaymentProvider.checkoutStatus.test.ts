@@ -33,15 +33,24 @@ describe('Stripe Checkout closure evidence', () => {
     expect(retrieve).toHaveBeenCalledWith('cs_checkout', { expand: ['payment_intent'] });
   });
 
-  it('withholds contradictory amount evidence for a payable Checkout session', async () => {
+  it.each(['amount', 'currency'] as const)('isolates contradictory %s evidence to protected verification', async (field) => {
     const retrieve = vi.fn().mockResolvedValue({
       id: 'cs_checkout', status: 'open', payment_status: 'unpaid', amount_total: 45_000, currency: 'usd',
-      payment_intent: { id: 'pi_checkout', status: 'requires_payment_method', amount: 50_000, currency: 'usd' },
+      payment_intent: {
+        id: 'pi_checkout', status: 'requires_payment_method',
+        amount: field === 'amount' ? 50_000 : 45_000, currency: field === 'currency' ? 'eur' : 'usd',
+      },
     });
     const provider = new StripePaymentProvider('tenant_1');
     Object.assign(provider, { stripe: { checkout: { sessions: { retrieve } } } });
 
-    expect(await provider.getPaymentLinkStatus('cs_checkout')).toBeNull();
+    const capture = vi.fn();
+    expect(await provider.getProtectedCheckoutStatus('cs_checkout', capture)).toBeNull();
+    expect(capture).toHaveBeenCalledExactlyOnceWith(await retrieve.mock.results[0]!.value, undefined);
+    expect(await provider.getPaymentLinkStatus('cs_checkout')).toMatchObject({
+      paymentId: 'pi_checkout', status: 'requires_action',
+      amount: field === 'amount' ? 50_000 : 45_000, currency: field === 'currency' ? 'EUR' : 'USD',
+    });
   });
 
   it.each([
@@ -136,7 +145,7 @@ describe('Stripe Checkout closure evidence', () => {
     };
     const intent = { id: 'pi_checkout', customer, created, status: 'processing', amount: 45_000, currency: 'usd' };
     const retrieve = vi.fn().mockResolvedValue(source === 'expanded session' ? { ...session, payment_intent: intent } : session);
-    const paymentIntents = vi.fn().mockResolvedValue({ data: [intent], has_more: true });
+    const paymentIntents = vi.fn().mockResolvedValue({ data: [intent], has_more: false });
     const list = vi.fn().mockResolvedValue({
       data: [{ ...session, customer, payment_intent: intent.id }], has_more: false,
     });
@@ -147,6 +156,43 @@ describe('Stripe Checkout closure evidence', () => {
       paymentId: intent.id, status: 'processing', checkout: { sessionId: session.id, intentStatus: 'processing' },
     });
     expect(paymentIntents).toHaveBeenCalledTimes(source === 'customer history' ? 1 : 0);
+  });
+
+  it.each(['same page', 'next page', 'failed next page'])('captures exact history associations before continuing (%s)', async (scenario) => {
+    const customer = 'cus_checkout';
+    const created = 1_750_000_000;
+    const session = {
+      id: 'cs_checkout', mode: 'payment', customer: { id: customer }, created, expires_at: created + 600,
+      status: 'expired', payment_status: 'unpaid', payment_intent: null, amount_total: 45_000, currency: 'usd',
+    };
+    const original = { id: 'pi_original', customer, status: 'canceled', amount: 45_000, currency: 'usd' };
+    const competing = { ...original, id: 'pi_competing', status: 'processing' };
+    const processed: string[] = [];
+    const capture = vi.fn(async (candidate) => { processed.push(candidate.payment_intent.id); });
+    const complete = vi.fn();
+    const list = vi.fn().mockImplementation(async ({ starting_after }) => {
+      if (starting_after) {
+        expect(processed).toEqual([original.id]);
+        if (scenario === 'failed next page') throw new Error('Stripe unavailable');
+        return { data: [competing], has_more: false };
+      }
+      return scenario === 'same page'
+        ? { data: [original, competing], has_more: false }
+        : { data: [original], has_more: true };
+    });
+    const sessions = vi.fn().mockImplementation(async ({ payment_intent }) => {
+      if (payment_intent === competing.id) expect(processed).toEqual([original.id]);
+      return { data: [{ ...session, customer, payment_intent }], has_more: false };
+    });
+    const provider = new StripePaymentProvider('tenant_1');
+    Object.assign(provider, { stripe: {
+      checkout: { sessions: { retrieve: vi.fn().mockResolvedValue(session), list: sessions } },
+      paymentIntents: { list },
+    } });
+
+    expect(await provider.getVerifiedUnusedCheckout(session.id, capture, complete)).toBeNull();
+    expect(processed).toEqual(scenario === 'failed next page' ? [original.id] : [original.id, competing.id]);
+    expect(complete).toHaveBeenCalledTimes(scenario === 'failed next page' ? 0 : 1);
   });
 
   it('requires an exact payment-mode session with an existing customer and explicit null intent', async () => {
