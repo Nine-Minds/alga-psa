@@ -937,6 +937,32 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     }
   });
 
+  it.each(['currency_code', 'payment_id', 'delegation_id'] as const)(
+    'rejects a command-free applied refund failure with conflicting %s', async field => {
+      const f = await fixture();
+      const other = await fixture(50000, false, f.ids.connectionId, f.tenant);
+      const quote = () => f.quote(request('credit', 50000, 0, f.itemId));
+      const before = success(await quote());
+      expect(before.capacity.payment.remaining).toBe(50000);
+
+      const transactionId = randomUUID();
+      const metadata = await applyRefundFailure(f, transactionId, randomUUID());
+      const failure = f.db.table('algapay_transaction_identities')
+        .where({ connection_id: f.ids.connectionId, transaction_id: transactionId });
+      expect(success(await quote())).toEqual(before);
+
+      const conflicts = {
+        currency_code: { currency_code: 'EUR' },
+        payment_id: { metadata: { ...metadata, payment_id: other.ids.remotePaymentId } },
+        delegation_id: { delegation_id: other.delegation },
+      };
+      await failure.clone().update(conflicts[field]);
+      expectUnresolvedEvidence(await quote());
+      await failure.update({ currency_code: currency, metadata, delegation_id: f.delegation });
+      expect(success(await quote())).toEqual(before);
+    },
+  );
+
   it('requires consistent status on a command-free applied refund failure', async () => {
     const f = await fixture();
     const req = request('credit', 50000, 0, f.itemId);

@@ -603,12 +603,18 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
   }
   // The failure is evidence once applied to a verified source, even when no
   // local command created it. Include any additional aliases learned from commands.
-  const refundFailures = transactions.filter(row => row.transaction_kind === 'refund_failed' && row.applied_at
-    && sourceByTxn(row.connection_id, row.original_transaction_id));
+  const failureKeys: [string, string][] = [];
   const failureIdsByConnection = new Map<string, string[]>();
-  for (const failure of refundFailures) {
-    requireEvidence(failure.metadata?.status === undefined || failure.metadata.status === 'failed',
-      'Reconcile the status of an applied refund failure.');
+  for (const failure of transactions) {
+    if (failure.transaction_kind !== 'refund_failed' || !failure.applied_at) continue;
+    const original = sourceByTxn(failure.connection_id, failure.original_transaction_id);
+    if (!original) continue;
+    requireEvidence(failure.currency_code === currency
+      && (failure.delegation_id == null || failure.delegation_id === original.delegationId)
+      && (failure.metadata?.payment_id == null || failure.metadata.payment_id === original.remotePaymentId)
+      && (failure.metadata?.status === undefined || failure.metadata.status === 'failed'),
+    'Reconcile an applied refund failure with its original settlement.');
+    failureKeys.push([failure.connection_id, failure.transaction_id]);
     // Collapse aliases on this failure only. Another local failure may claim the same ID.
     const ids = new Set(refundReferences(failure.metadata).filter(isRefundReference));
     const commandRefundId = legacy.commandRefundIdsByFailure.get(failure);
@@ -624,7 +630,6 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
 
   // Share the same provider identities across stores. Exclude only verified
   // local rows from the ownership check, never a pending command's claimed transaction.
-  const failureKeys = refundFailures.map(row => [row.connection_id, row.transaction_id]);
   const verifiedTransactions = [
     ...invoiceAllocations.filter(row => row.applied_at).map(row => [row.connection_id, row.transaction_id]),
     ...disputeTransactionKeys,
