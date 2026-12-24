@@ -524,10 +524,6 @@
       "returnLocationRequired": "Elija una ubicación de devolución.",
       "sharedMailboxContact": "Los contactos de buzón compartido no pueden recibir préstamos. Elija una persona o deje Contacto vacío."
     },
-    "openingBalance": {
-      "conflict": "La importación entra en conflicto con registros de inventario existentes. Valide el archivo de nuevo y reinténtelo.",
-      "recordInvalid": "Uno de los registros de saldo inicial seleccionados ya no es válido. Valide el archivo de nuevo y reinténtelo."
-    },
     "permissions": {
       "inventoryRead": "Permiso denegado: se requiere permiso de lectura de inventario",
       "inventoryUpdate": "Permiso denegado: se requiere permiso de actualización de inventario",
@@ -817,39 +813,69 @@
     "actions": {
       "import": "Importar",
       "importRows": "Importar {{count}} filas",
-      "importing": "Importando…",
       "validate": "Validar",
       "validating": "Validando…"
     },
     "andMore": "…y {{count}} más",
     "andMoreValidRows": "…y {{count}} filas válidas más",
-    "apply": {
-      "receipt": "{{count}} recepción",
-      "receipts": "{{count}} recepciones",
-      "success": "Se importaron {{receipts}} ({{units}}, {{value}}) como «{{label}}».",
-      "unit": "{{count}} unidad",
-      "units": "{{count}} unidades"
-    },
     "chooseFileFirst": "Primero elija un archivo CSV.",
     "dialogTitle": "Importar saldos de apertura",
     "errors": {
-      "headingPlural": "{{count}} errores — no se importará nada hasta que todas las filas estén correctas:",
-      "headingSingular": "{{count}} error — no se importará nada hasta que todas las filas estén correctas:"
+      "heading": "Filas que no se pueden importar: {{count}}"
     },
     "fields": {
       "batchLabel": "Etiqueta de lote",
       "csvFile": "Archivo CSV",
       "enableTracking": "Habilitar el seguimiento de existencias para productos aún no rastreados"
     },
-    "importFailed": "La importación falló — no se escribió nada.",
     "intro": {
       "downloadTemplate": "Descargar la plantilla",
       "forColumns": "para ver las columnas esperadas.",
-      "text": "Configure las existencias del primer día desde un CSV. Cada fila se registra como una recepción real del libro mayor etiquetada con la etiqueta de lote — las filas con número de serie se convierten en unidades individuales, y las filas sin él se convierten en cantidades a granel."
+      "text": "Configure las existencias del primer día desde un CSV. Cada fila se registra como una recepción real del libro mayor etiquetada con la etiqueta de lote — las filas con número de serie se convierten en unidades individuales, y las filas sin él se convierten en cantidades a granel.",
+      "repeat": "Un producto se añade a una ubicación una sola vez por etiqueta de lote, y un número de serie una sola vez, por lo que puede volver a importar el mismo archivo sin riesgo."
     },
     "openButton": "Importar saldos de apertura",
     "readFileFailed": "No se pudo leer el archivo.",
     "rowPrefix": "Fila {{row}}: ",
+    "rows": {
+      "headerRowMissing": "El archivo necesita una fila de encabezados",
+      "tooManyRows": "Un archivo puede contener como máximo {{max}} filas",
+      "columnMissing": "Falta la columna: {{column}}",
+      "rowTooLong": "Esta fila es demasiado larga para importarla",
+      "productMissing": "El SKU o el producto es obligatorio",
+      "locationMissing": "La ubicación es obligatoria",
+      "quantityInvalid": "La cantidad debe ser un número entero positivo",
+      "serialQuantity": "Una fila con número de serie debe tener cantidad 1 o ninguna",
+      "quantityMissing": "La cantidad es obligatoria en una fila sin número de serie",
+      "costInvalid": "El costo unitario debe ser cero o un importe positivo",
+      "locationNotFound": "No se encontró la ubicación de existencias, o no puede añadir existencias en ella",
+      "productNotFound": "Producto no encontrado",
+      "alreadyImported": "Este producto ya tiene un saldo de apertura en esta ubicación con esta etiqueta de lote",
+      "serialExists": "Ya existe una unidad con este número de serie",
+      "macExists": "Ya existe una unidad con esta dirección MAC",
+      "trackingMissing": "El seguimiento de existencias no está configurado para este producto",
+      "trackingOff": "El seguimiento de existencias está desactivado para este producto",
+      "serialNeeded": "Este producto se controla por número de serie y la fila no tiene ninguno",
+      "serialNotAllowed": "Este producto no se controla por número de serie",
+      "mixedKinds": "Algunas filas de este producto tienen número de serie y otras no. Use un solo tipo para todo el producto",
+      "duplicatePair": "Mismo producto y ubicación que la fila {{row}}. Solo se puede importar la fila {{row}}: ponga el total en una sola línea",
+      "duplicateSerial": "Mismo producto y número de serie que la fila {{row}}",
+      "duplicateMac": "Misma dirección MAC que la fila {{row}}",
+      "willAdd": "La ubicación ya tiene {{quantity}} en existencia. La importación se sumará",
+      "conflict": "La fila entra en conflicto con una unidad existente. Impórtela de nuevo.",
+      "referenceMissing": "El producto o la ubicación de esta fila ya no existe. Importe el archivo de nuevo.",
+      "invalidValue": "Uno de los valores de esta fila no es válido.",
+      "created": "Existencias añadidas"
+    },
+    "skipInvalid": {
+      "label": "Omitir filas no válidas",
+      "off": "Active esta opción para importar solo las filas válidas, o corrija el archivo y vuelva a elegirlo.",
+      "on": "Las filas indicadas arriba se omiten. Corríjalas e importe el archivo de nuevo: las filas ya importadas no se añaden dos veces."
+    },
+    "skipped": {
+      "heading": "Filas ya importadas que se omitirán: {{count}}"
+    },
+    "skippedHelp": "Las existencias que ya estaban importadas no se añadieron de nuevo. Para añadir otro lote de los mismos productos, impórtelo con otra etiqueta de lote.",
     "summary": {
       "bulkQuantity": "Cantidad a granel:",
       "locations": "Ubicaciones:",

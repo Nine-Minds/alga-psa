@@ -524,10 +524,6 @@
       "returnLocationRequired": "Wybierz lokalizację zwrotu.",
       "sharedMailboxContact": "Wspólne skrzynki pocztowe nie mogą być posiadaczem wypożyczenia. Wybierz osobę lub zostaw Kontakt pusty."
     },
-    "openingBalance": {
-      "conflict": "Import koliduje z istniejącymi rekordami magazynowymi. Zweryfikuj plik ponownie i spróbuj jeszcze raz.",
-      "recordInvalid": "Jeden z wybranych rekordów bilansu otwarcia nie jest już prawidłowy. Zweryfikuj plik ponownie i spróbuj jeszcze raz."
-    },
     "permissions": {
       "inventoryRead": "Odmowa uprawnień: wymagane uprawnienie odczytu magazynu",
       "inventoryUpdate": "Odmowa uprawnień: wymagane uprawnienie aktualizacji magazynu",
@@ -817,39 +813,69 @@
     "actions": {
       "import": "Importuj",
       "importRows": "Importuj {{count}} wierszy",
-      "importing": "Importowanie…",
       "validate": "Sprawdź",
       "validating": "Sprawdzanie…"
     },
     "andMore": "…i {{count}} więcej",
     "andMoreValidRows": "…i {{count}} więcej prawidłowych wierszy",
-    "apply": {
-      "receipt": "{{count}} przyjęcie",
-      "receipts": "{{count}} przyjęć",
-      "success": "Zaimportowano {{receipts}} ({{units}}, {{value}}) jako „{{label}}”.",
-      "unit": "{{count}} jednostka",
-      "units": "{{count}} jednostek"
-    },
     "chooseFileFirst": "Najpierw wybierz plik CSV.",
     "dialogTitle": "Importuj bilanse otwarcia",
     "errors": {
-      "headingPlural": "{{count}} błędów — nic nie zostanie zaimportowane, dopóki każdy wiersz nie będzie poprawny:",
-      "headingSingular": "{{count}} błąd — nic nie zostanie zaimportowane, dopóki każdy wiersz nie będzie poprawny:"
+      "heading": "Wiersze, których nie można zaimportować: {{count}}"
     },
     "fields": {
       "batchLabel": "Etykieta partii",
       "csvFile": "Plik CSV",
       "enableTracking": "Włącz śledzenie zapasu dla produktów jeszcze nieśledzonych"
     },
-    "importFailed": "Import nie powiódł się — nic nie zapisano.",
     "intro": {
       "downloadTemplate": "Pobierz szablon",
       "forColumns": "dla oczekiwanych kolumn.",
-      "text": "Skonfiguruj stan początkowy z pliku CSV. Każdy wiersz trafia jako rzeczywiste przyjęcie w rejestrze oznaczone etykietą partii — wiersze z numerem seryjnym stają się pojedynczymi jednostkami, a wiersze bez niego stają się ilościami zbiorczymi."
+      "text": "Skonfiguruj stan początkowy z pliku CSV. Każdy wiersz trafia jako rzeczywiste przyjęcie w rejestrze oznaczone etykietą partii — wiersze z numerem seryjnym stają się pojedynczymi jednostkami, a wiersze bez niego stają się ilościami zbiorczymi.",
+      "repeat": "Produkt jest dodawany do lokalizacji raz na etykietę partii, a numer seryjny tylko raz, więc ten sam plik można bezpiecznie zaimportować ponownie."
     },
     "openButton": "Importuj bilanse otwarcia",
     "readFileFailed": "Nie udało się odczytać pliku.",
     "rowPrefix": "Wiersz {{row}}: ",
+    "rows": {
+      "headerRowMissing": "Plik musi zawierać wiersz nagłówka",
+      "tooManyRows": "Plik może zawierać maksymalnie {{max}} wierszy",
+      "columnMissing": "Brakująca kolumna: {{column}}",
+      "rowTooLong": "Ten wiersz jest zbyt długi, aby go zaimportować",
+      "productMissing": "SKU lub produkt jest wymagany",
+      "locationMissing": "Lokalizacja jest wymagana",
+      "quantityInvalid": "Ilość musi być dodatnią liczbą całkowitą",
+      "serialQuantity": "Wiersz z numerem seryjnym musi mieć ilość 1 lub żadną",
+      "quantityMissing": "Ilość jest wymagana w wierszu bez numeru seryjnego",
+      "costInvalid": "Koszt jednostkowy musi być zerem lub kwotą dodatnią",
+      "locationNotFound": "Nie znaleziono lokalizacji zapasu lub nie możesz dodawać do niej zapasu",
+      "productNotFound": "Nie znaleziono produktu",
+      "alreadyImported": "Ten produkt ma już bilans otwarcia w tej lokalizacji z tą etykietą partii",
+      "serialExists": "Jednostka z tym numerem seryjnym już istnieje",
+      "macExists": "Jednostka z tym adresem MAC już istnieje",
+      "trackingMissing": "Śledzenie zapasu nie jest skonfigurowane dla tego produktu",
+      "trackingOff": "Śledzenie zapasu jest wyłączone dla tego produktu",
+      "serialNeeded": "Ten produkt jest śledzony według numeru seryjnego, a wiersz go nie zawiera",
+      "serialNotAllowed": "Ten produkt nie jest śledzony według numeru seryjnego",
+      "mixedKinds": "Niektóre wiersze tego produktu mają numer seryjny, a inne nie. Użyj jednego rodzaju dla całego produktu",
+      "duplicatePair": "Ten sam produkt i lokalizacja co w wierszu {{row}}. Można zaimportować tylko wiersz {{row}}: podaj łączną ilość w jednym wierszu",
+      "duplicateSerial": "Ten sam produkt i numer seryjny co w wierszu {{row}}",
+      "duplicateMac": "Ten sam adres MAC co w wierszu {{row}}",
+      "willAdd": "W lokalizacji jest już {{quantity}} na stanie. Import zostanie do tego dodany",
+      "conflict": "Wiersz jest w konflikcie z istniejącą jednostką. Zaimportuj go ponownie.",
+      "referenceMissing": "Produkt lub lokalizacja z tego wiersza już nie istnieje. Zaimportuj plik ponownie.",
+      "invalidValue": "Jedna z wartości w tym wierszu jest nieprawidłowa.",
+      "created": "Dodano zapas"
+    },
+    "skipInvalid": {
+      "label": "Pomiń nieprawidłowe wiersze",
+      "off": "Włącz tę opcję, aby zaimportować tylko prawidłowe wiersze, albo popraw plik i wybierz go ponownie.",
+      "on": "Wymienione powyżej wiersze zostaną pominięte. Popraw je i zaimportuj plik ponownie: wiersze już zaimportowane nie zostaną dodane drugi raz."
+    },
+    "skipped": {
+      "heading": "Wiersze już zaimportowane, które zostaną pominięte: {{count}}"
+    },
+    "skippedHelp": "Zapas, który był już zaimportowany, nie został dodany ponownie. Aby dodać kolejną partię tych samych produktów, zaimportuj ją z inną etykietą partii.",
     "summary": {
       "bulkQuantity": "Ilość zbiorcza:",
       "locations": "Lokalizacje:",
