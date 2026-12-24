@@ -72,6 +72,32 @@ function directTaskWrites(source: string): number[] {
   return lines;
 }
 
+/** Writes that queue task events: the core, and what carries it into a caller's transaction. */
+const QUEUES_TASK_EVENTS = new RegExp(`\\b(?:${[
+  ...new Set(Object.values(ENTRY_POINTS).flat()),
+  'ProjectTaskModel\\.(?:addTask|updateTask)', 'applyProjectTemplate', 'persistTimeEntry', 'logSession', 'createWorkflowTimeEntry',
+].join('|')})\\(`);
+
+/**
+ * Lines that open a transaction with knex itself around such a write. Only withTransaction sends the queued events
+ * after its commit; `x.transaction()` drops them. A savepoint (`trx.transaction`) hands them to its parent.
+ */
+function transactionsThatDropEvents(source: string): number[] {
+  const lines: number[] = [];
+  for (const match of source.matchAll(/(\w+)\.transaction\(/g)) {
+    if (/trx$/i.test(match[1])) continue;
+    const start = match.index + match[0].length;
+    let depth = 1;
+    let end = start;
+    for (; depth > 0 && end < source.length; end += 1) {
+      if (source[end] === '(') depth += 1;
+      else if (source[end] === ')') depth -= 1;
+    }
+    if (QUEUES_TASK_EVENTS.test(source.slice(start, end))) lines.push(source.slice(0, match.index).split('\n').length);
+  }
+  return lines;
+}
+
 const read = (file: string) => readFileSync(path.join(repoRoot, file), 'utf8');
 
 describe('project task writes', () => {
@@ -95,6 +121,21 @@ describe('project task writes', () => {
       }
     }
     expect(offenders, `write project_tasks through ${CORE}`).toEqual([]);
+  });
+
+  it('run in a transaction that sends their events', { timeout: 120_000 }, () => {
+    expect(transactionsThatDropEvents('await db.transaction(async (trx) => {\n  await persistTimeEntry(trx, { a: (1) });\n});')).toEqual([1]);
+    expect(transactionsThatDropEvents('await db.transaction((trx) => pauseSession(trx));\nawait logSession(trx);')).toEqual([]);
+    expect(transactionsThatDropEvents('await trx.transaction((taskTrx) => ProjectTaskModel.addTask(taskTrx));')).toEqual([]);
+    const offenders: string[] = [];
+    for (const root of ['packages', 'server/src', 'shared', 'ee', 'services']) {
+      for (const file of sourceFiles(path.join(repoRoot, root))) {
+        const source = readFileSync(file, 'utf8');
+        if (!source.includes('.transaction(')) continue;
+        offenders.push(...transactionsThatDropEvents(source).map((line) => `${path.relative(repoRoot, file)}:${line}`));
+      }
+    }
+    expect(offenders, 'open the transaction with withTransaction from @alga-psa/db').toEqual([]);
   });
 
   it.each(Object.entries(ENTRY_POINTS))('%s calls the core', (file, functions) => {

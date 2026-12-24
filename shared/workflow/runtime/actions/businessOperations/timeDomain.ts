@@ -928,8 +928,11 @@ async function applyProjectTaskAssignmentSideEffects(params: {
   }
 
   if (!task.assigned_to) {
-    // The entry owner has already passed the human-work guard.
-    await applySystemTaskPatch(trx, tenantId, { userId: actorUserId }, { taskId }, { assigned_to: entryUserId }, { skipAssigneeGuard: true });
+    // The entry owner has already passed the human-work guard. Their own time sends no assignment notice.
+    await applySystemTaskPatch(trx, tenantId, { userId: actorUserId }, { taskId }, { assigned_to: entryUserId }, {
+      skipAssigneeGuard: true,
+      assignment: entryUserId === actorUserId ? 'none' : 'publish',
+    });
   }
 }
 

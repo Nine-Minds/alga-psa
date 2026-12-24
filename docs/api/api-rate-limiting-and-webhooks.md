@@ -500,6 +500,8 @@ Project webhooks fire for both project-level and project-task lifecycle changes:
 
 Task events fire for every way a task can change: the project screens, My Activities, the REST API, workflow steps, inbound webhooks, imports and templates, and side effects such as deleting a status, a phase or a project. One write can produce several events: moving a task to another status sends `project.task.updated` (with `changes`) and `project.task.status_changed`, plus `project.task.completed` when the new status is closed. Changing only the order of tasks inside a status sends nothing.
 
+`project.task.assigned` is sent when somebody assigns the task. When the assignee changes as a by-product (a template is applied, a removed user's tasks are reassigned, or a user logs their own time on an unassigned task and so takes it over), only `project.task.created` or `project.task.updated` is sent, with the assignee in the payload.
+
 ### Payload Allowlist and Correlation Keys
 
 Project-level and task-level events share a **single `project` allowlist** in the `payload_fields` configuration; you cannot allowlist task fields independently of project fields.

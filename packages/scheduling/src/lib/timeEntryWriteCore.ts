@@ -673,7 +673,11 @@ export async function persistTimeEntry(
             }
           } else if (!task.assigned_to) {
             // If task has no assignee, only update the task's assigned_to field
-            await applySystemTaskPatch(trx, tenant, { userId: actor.user_id }, { taskId: work_item_id }, { assigned_to: timeEntryUserId }, { skipAssigneeGuard: true });
+            // Logging your own time is not being assigned by someone, so it sends no "you have been assigned" notice.
+            await applySystemTaskPatch(trx, tenant, { userId: actorUserId }, { taskId: work_item_id }, { assigned_to: timeEntryUserId }, {
+              skipAssigneeGuard: true,
+              assignment: timeEntryUserId === actorUserId ? 'none' : 'publish',
+            });
             // No task_resources record is created when there's no additional user
           }
         }

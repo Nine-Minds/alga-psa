@@ -11,6 +11,7 @@ import {
   type ProjectTaskEventWorld,
   type RecordedTaskEvent,
 } from '../../../../../server/src/test/helpers/projectTaskEventWorld';
+import { grantPermissions } from '../../../../../server/src/test/integration/stopwatch/stopwatchTestSeed';
 
 const state = vi.hoisted(() => ({ db: null as Knex | null, tenantId: '', actorUserId: '', failAudit: false }));
 const events = vi.hoisted(() => [] as RecordedTaskEvent[]);
@@ -152,7 +153,6 @@ describe('project task events from workflow actions', () => {
   });
 
   it('announces a task taken over by a workflow time entry', async () => {
-    const taskId = await seedProjectTask(db, world);
     const serviceId = uuidv4();
     const serviceTypeId = uuidv4();
     await db('time_periods').insert({ tenant: world.tenant, period_id: uuidv4(), start_date: '2026-12-01', end_date: '2027-01-01' });
@@ -161,15 +161,25 @@ describe('project task events from workflow actions', () => {
       tenant: world.tenant, service_id: serviceId, service_name: 'Gardening', billing_method: 'hourly', custom_service_type_id: serviceTypeId,
       default_rate: 0, unit_of_measure: 'hour',
     });
-    await withTransaction(db, (trx) => createWorkflowTimeEntry({
-      trx, tenantId: world.tenant, actorUserId: world.bob,
+    const logBobsTime = (taskId: string, actorUserId: string) => withTransaction(db, (trx) => createWorkflowTimeEntry({
+      trx, tenantId: world.tenant, actorUserId,
       input: {
         user_id: world.bob, start: '2026-12-01T09:00:00.000Z', duration_minutes: 30, service_id: serviceId, billable: true,
         link: { type: 'project_task', id: taskId },
       } as any,
     }));
-    expect((await stored(taskId)).assigned_to).toBe(world.bob);
+    // Only an approver who may see everybody's time can log it for somebody else.
+    await grantPermissions(db, world.tenant, world.alice, [{ resource: 'time_sheet', action: 'approve' }, { resource: 'time_sheet', action: 'read_all' }]);
+    const byAlice = await seedProjectTask(db, world);
+    await logBobsTime(byAlice, world.alice);
+    expect((await stored(byAlice)).assigned_to).toBe(world.bob);
     expect(types()).toEqual(['PROJECT_TASK_UPDATED', 'PROJECT_TASK_ASSIGNED']);
+    events.length = 0;
+    // His own time: the change is announced, but nobody assigned him.
+    const byBob = await seedProjectTask(db, world);
+    await logBobsTime(byBob, world.bob);
+    expect((await stored(byBob)).assigned_to).toBe(world.bob);
+    expect(types()).toEqual(['PROJECT_TASK_UPDATED']);
   });
 
   it('announces nothing when the action fails after its write', async () => {
