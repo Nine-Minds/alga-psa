@@ -1,10 +1,12 @@
 # Limit client portal visibility
 
-A contact group is a named set of a client's contacts. When **Limit what members see in the client portal** is on for a group, the group also controls which tickets, devices and projects its members can access. Such a group has three independent scopes: **Ticket visibility**, **Device visibility** and **Project visibility**. New and existing groups default every scope to **All of this client's …**. Contacts without a group, or in a group that does not limit the portal, keep full access to their client's tickets, devices and projects.
+A contact group is a named set of a client's contacts. When **Limit what members see in the client portal** is on for a group, the group also controls which tickets, devices and projects its members can access. Such a group has three independent scopes: **Ticket visibility**, **Device visibility** and **Project visibility**. New and existing groups default every scope to **All of this client's …**. Contacts without a group, or only in groups that do not limit the portal, keep full access to their client's tickets, devices and projects.
+
+A contact can be in several groups of its client. See [Contacts in several groups](#contacts-in-several-groups).
 
 ## Hide a board from the portal entirely
 
-A per-board toggle in **Settings → Ticketing → Boards** controls whether a board is visible in the client portal at all. When **Show in client portal** is turned off for a board, that board is removed from every portal surface — ticket lists, the ticket creation picker, dashboard totals, and the REST API — regardless of which contact group a contact belongs to. A contact group that lists the board still grants no portal access while the switch is off.
+A per-board toggle in **Settings → Ticketing → Boards** controls whether a board is visible in the client portal at all. When **Show in client portal** is turned off for a board, that board is removed from every portal surface — ticket lists, the ticket creation picker, dashboard totals, and the REST API — regardless of which contact groups a contact belongs to. A contact group that lists the board still grants no portal access while the switch is off.
 
 This lets you keep internal workflow boards (staging queues, triage boards, engineering escalations) invisible to clients without updating every contact group. A hidden pill appears on the board row in board settings to flag boards currently excluded from the portal.
 
@@ -20,21 +22,33 @@ MSP staff manage groups in the client's **Contact groups** view, next to **Conta
 4. Choose a scope for **Ticket visibility**, **Device visibility** and **Project visibility**. **All of this client's …** shows everything the client has. **Only their own …** limits members to the records described below.
 5. Save the group and add the appropriate contacts to it.
 
-Turning the limit off gives members full access again. The boards and scopes stay stored and apply when it is turned back on.
+Turning the limit off gives members full access again, unless another group limits them. The boards and scopes stay stored and apply when it is turned back on.
 
 The group list shows the three scopes for each limiting group as `Tickets: … · Devices: … · Projects: …`.
 
-Client administrators always see everything, whatever the group says. Board restrictions from the group still apply to client administrators for tickets.
+Client administrators always see everything, whatever the groups say. Board restrictions from the groups still apply to client administrators for tickets.
+
+You can also choose a contact's groups on the contact itself: its **Portal** tab lists all groups of the client. Groups and members are available through the REST API too, under `/api/v1/clients/{id}/contact-groups` and `/api/v1/contacts/{id}/contact-groups`.
+
+## Contacts in several groups
+
+Only groups that limit the portal count here. A group that does not limit it neither adds nor removes access.
+
+- **Tickets:** each group grants its own boards with its own ticket visibility, and the grants add up. A contact in a group with **All of this client's tickets** on Support and in a group with **Only their own tickets** on Projects sees every Support ticket and only their own Projects tickets. When both groups list the same board, the contact sees every ticket on it.
+- **Devices and projects:** these have no board, so the widest choice among the groups applies.
+- **Service request summary:** a contact who sees only their own tickets on some of their boards does not get the ticket figures of the report.
+
+A service request form offered to a contact group is offered to everyone who is in it, whatever other groups they are in.
 
 ## Managers: who reports to whom
 
-Each contact can have a **Reports to** contact. Set it on the contact in the PSA (**Contacts → Edit**), on the portal user's profile in **Client Settings → Users**, or through the REST API (`manager_contact_id`). The manager must be a different contact at the same client, and the chain cannot loop. Changing a contact's client clears their manager, their reports and their contact group; deleting a contact clears the link on everyone who reported to them.
+Each contact can have a **Reports to** contact. Set it on the contact in the PSA (**Contacts → Edit**), on the portal user's profile in **Client Settings → Users**, or through the REST API (`manager_contact_id`). The manager must be a different contact at the same client, and the chain cannot loop. Changing a contact's client clears their manager, their reports and all their contact groups; deleting a contact clears the link on everyone who reported to them.
 
 A manager's "own" records include those of everyone below them in the tree, directly or through other managers. This applies to every scope that is set to **Only their own …**. A contact with no reports sees only their own.
 
 ## Tickets
 
-With **Only their own tickets**, a member sees a ticket on the group's boards when any of these is true:
+With **Only their own tickets**, a member sees a ticket on that group's boards when any of these is true:
 
 - they are the ticket's contact, or the contact is one of their reports;
 - the ticket belongs to a billing profile they have been granted ticket access to, or to the client's default profile when that profile is granted;

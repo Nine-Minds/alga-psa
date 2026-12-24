@@ -199,9 +199,9 @@ Opening a client needs both `client:read` and `contact:read`. A client's billing
 | Import contacts | `contact:read`, `client:read` and `contact:create` | The import is refused |
 | See the client portal section on a contact | `client:read` | The section is hidden |
 | See the contact's portal user and invitation history | `user:read` | They do not show |
-| See or change the contact's contact group in the portal dialog | `contact:update` | Errors when the portal dialog opens |
-| See a client's contact groups and their members | `contact:read` | The view shows an error |
-| Create, edit or delete a client's contact groups, add or remove members | `contact:update` | The controls are hidden |
+| See or change the contact's contact groups in the portal dialog | `contact:update` | Errors when the portal dialog opens |
+| See a client's contact groups and their members, also over the REST API | `contact:read` | The view shows an error |
+| Create, edit or delete a client's contact groups, add or remove members, also over the REST API | `contact:update` | The controls are hidden |
 | Send, resend or revoke a portal invitation | `user:invite` | The button is disabled |
 | Invite several contacts at once from the client's contacts list (selection column, **Invite to portal (N)**, **Invite all eligible**) | `user:invite` | The selection column and buttons are hidden |
 | Make a portal user an admin, or activate or deactivate them | `user:update` | The change is refused |
@@ -817,7 +817,7 @@ Client portal users have their own roles: Admin, Finance and User. You manage th
 
 **Settings that control portal access without permissions:**
 
-- **Contact groups** that limit the client portal decide whether a portal user sees every ticket, device and project of their company or only their own. A user without a group, or in a group that does not limit the portal, sees everything for their company. A portal Admin always does.
+- **Contact groups** that limit the client portal decide whether a portal user sees every ticket, device and project of their company or only their own. A user in several limiting groups sees what each of them grants. A user without a group, or only in groups that do not limit the portal, sees everything for their company. A portal Admin always does.
 - **Boards** that are not visible in the client portal are hidden from every portal user, and portal users cannot create tickets on them.
 - **Ticket statuses** must be marked as selectable in the portal before a portal user can choose them.
 - **Appointments** appear only when you turn them on in the client portal settings.
