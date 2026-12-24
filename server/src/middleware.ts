@@ -289,6 +289,10 @@ const exactApiKeySkipPaths = [
   // so `/api/webhooks/dattoevil` and deeper routes stay behind the API-key gate.
   '/api/webhooks/datto',
   '/api/webhooks/datto/',
+  // Salesbuildr webhook: single POST route that authenticates the tenant +
+  // X-Alga-Webhook-Secret in the route handler (no x-api-key). Exact match only.
+  '/api/webhooks/salesbuildr',
+  '/api/webhooks/salesbuildr/',
   // The capability probes, generated from the capability registry (one per
   // CAPABILITY_KEYS entry): a read-only GET that authenticates the session
   // in-route (tenant from the session, never the request). Exact match only, so

@@ -1,19 +1,26 @@
 'use server';
 
+import { randomBytes } from 'node:crypto';
 import type { Knex } from 'knex';
 import { z } from 'zod';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
-import { createTenantKnex, resolveEffectiveTimeZone, tenantDb } from '@alga-psa/db';
+import { createTenantKnex, getUserWithRoles, resolveEffectiveTimeZone, tenantDb, withTransaction } from '@alga-psa/db';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import logger from '@alga-psa/core/logger';
 import { TierAccessError } from '@alga-psa/licensing';
 import { TIER_FEATURES, type IUserWithRoles } from '@alga-psa/types';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
+import { getWebhookBaseUrl } from '@alga-psa/integrations/utils/email/webhookHelpers';
+import { opportunityLossReasonSchema } from '@alga-psa/opportunities/schemas';
 import { assertTierAccess } from 'server/src/lib/tier-gating/assertTierAccess';
 import {
   SALESBUILDR_API_KEY_SECRET,
   SALESBUILDR_SYNC_JOB,
+  SALESBUILDR_WEBHOOK_EVENTS,
+  SALESBUILDR_WEBHOOK_HEADER,
+  SALESBUILDR_WEBHOOK_PATH,
+  SALESBUILDR_WEBHOOK_SECRET,
   SalesbuildrError,
   normalizeSalesbuildrHost,
   validateSalesbuildrApiKey,
@@ -25,17 +32,23 @@ import {
 import {
   confirmSingleMatches,
   decideRecord,
+  getOpportunityConflict,
   listRecords,
+  resolveOpportunityConflict,
   settingsChoices,
   validateSettings,
   RECORD_FILTERS,
+  type OpportunityConflictView,
   type SalesbuildrRecordRow,
   type SettingsChoices,
 } from '@alga-psa/ee-salesbuildr/lib/admin';
 import { buildSalesbuildrClient, getSalesbuildrApiKey } from '@alga-psa/ee-salesbuildr/lib/connection';
-import { countLinks, type LinkCounts, type LinkScope } from '@alga-psa/ee-salesbuildr/lib/links';
+import { ignoreInbound, listOrders, orderSummary, retryInbound, seenStages, type OrderSummary, type SalesbuildrOrderRow } from '@alga-psa/ee-salesbuildr/lib/inbound';
+import { countLinks, linkQuery, type LinkCounts, type LinkScope } from '@alga-psa/ee-salesbuildr/lib/links';
+import { reduceOpportunity } from '@alga-psa/ee-salesbuildr/lib/opportunityReconcile';
 import {
   activateSalesbuildr,
+  clearSalesbuildrWebhookState,
   completeSalesbuildrSetup,
   deactivateSalesbuildr,
   getSalesbuildrIntegration,
@@ -113,28 +126,46 @@ async function convergeSchedule(tenant: string): Promise<void> {
 }
 
 /** Queue one run for the Temporal worker; nothing is synced in this process. */
-async function queueSync(integration: SalesbuildrIntegration, trigger: 'manual' | 'setup'): Promise<void> {
+async function queueSync(integration: SalesbuildrIntegration, trigger: 'manual' | 'setup' | 'retry'): Promise<void> {
   const { initializeJobRunner } = await import('server/src/lib/jobs/initializeJobRunner');
   const runner = await initializeJobRunner();
   await runner.scheduleJob(SALESBUILDR_SYNC_JOB, { tenantId: integration.tenant, integrationId: integration.integration_id, trigger });
 }
 
 /**
- * The run that follows a connection test or the end of setup. What the admin
+ * The run that follows a connection test, the end of setup or a decision. What the admin
  * asked for is already saved, so a job runner that is briefly away must not be
  * reported as a failure: the schedule starts the same run within its interval.
  */
-async function queueFollowUp(integration: SalesbuildrIntegration): Promise<void> {
+async function queueFollowUp(integration: SalesbuildrIntegration, trigger: 'setup' | 'retry' = 'setup'): Promise<void> {
   try {
-    await queueSync(integration, 'setup');
+    await queueSync(integration, trigger);
   } catch (error) {
-    logger.warn('[salesbuildr] first run not queued; the schedule will start it', {
+    logger.warn('[salesbuildr] run not queued; the schedule will start it', {
       tenant: integration.tenant, error: error instanceof Error ? error.message : String(error),
     });
   }
 }
 
 // ── Connection ────────────────────────────────────────────────────────────
+
+export interface SalesbuildrWebhookStatus {
+  /** A secret exists, so deliveries can be accepted. */
+  enabled: boolean;
+  url: string;
+  header: string;
+  events: string[];
+  lastReceivedAt: string | null;
+  lastEvent: string | null;
+  /** Last delivery with a wrong or missing secret. */
+  lastRefusedAt: string | null;
+}
+
+/** Who a feature writes AlgaPSA records as. Not `usable`: inactive, or no longer allowed to; saving again takes it over. */
+export interface SalesbuildrFeatureUser {
+  name: string | null;
+  usable: boolean;
+}
 
 export interface SalesbuildrStatus {
   configured: boolean;
@@ -150,6 +181,13 @@ export interface SalesbuildrStatus {
   counts: LinkCounts | null;
   settings: SalesbuildrSettings | null;
   choices: SettingsChoices;
+  webhook: SalesbuildrWebhookStatus;
+  /** Null when the user may not see quotes, or nothing is configured. */
+  orders: OrderSummary | null;
+  /** Null while the feature is off. */
+  users: { intake: SalesbuildrFeatureUser | null; opportunities: SalesbuildrFeatureUser | null };
+  /** False when the user may not see opportunities; that list is then hidden. */
+  canSeeOpportunities: boolean;
   /** False when the user may not see stock; those settings are then hidden. */
   canSeeStock: boolean;
   /** Zone the screen shows times in: the user's, then the tenant's, then UTC. */
@@ -160,6 +198,48 @@ function withoutStock(results: SalesbuildrLastResults, canSeeStock: boolean): Sa
   if (canSeeStock) return results;
   const { stock: _stock, ...rest } = results;
   return rest;
+}
+
+const iso = (value: Date | null | undefined): string | null => (value ? new Date(value).toISOString() : null);
+
+async function webhookStatus(tenant: string, integration: SalesbuildrIntegration | null): Promise<SalesbuildrWebhookStatus> {
+  const secrets = await getSecretProviderInstance();
+  return {
+    enabled: Boolean(await secrets.getTenantSecret(tenant, SALESBUILDR_WEBHOOK_SECRET)),
+    url: `${getWebhookBaseUrl().replace(/\/$/, '')}${SALESBUILDR_WEBHOOK_PATH}?tenant=${tenant}`,
+    header: SALESBUILDR_WEBHOOK_HEADER,
+    events: [...SALESBUILDR_WEBHOOK_EVENTS],
+    lastReceivedAt: iso(integration?.webhook_last_received_at),
+    lastEvent: integration?.webhook_last_event ?? null,
+    lastRefusedAt: iso(integration?.webhook_last_refused_at),
+  };
+}
+
+type Feature = 'intake' | 'opportunities';
+
+/** What a user needs so that the records made under their name can be made. */
+function featurePermissions(settings: SalesbuildrSettings, feature: Feature): Array<[resource: string, verb: string]> {
+  if (feature === 'intake') return [['billing', 'create'], ['billing', 'update']];
+  return [['opportunities', 'update'], ...(settings.opportunities.createInAlgaPsa ? [['opportunities', 'create'] as [string, string]] : [])];
+}
+
+/** The first permission this user lacks, or null. */
+async function missingPermission(user: IUserWithRoles, settings: SalesbuildrSettings, feature: Feature): Promise<string | null> {
+  for (const [resource, verb] of featurePermissions(settings, feature)) {
+    if (!await hasPermission(user, resource, verb)) return `${resource}:${verb}`;
+  }
+  return null;
+}
+
+async function featureUser(tenant: string, settings: SalesbuildrSettings, feature: Feature): Promise<SalesbuildrFeatureUser | null> {
+  const { enabled, userId } = settings[feature];
+  if (!enabled) return null;
+  const user = userId ? await getUserWithRoles(userId, tenant) as IUserWithRoles | null : null;
+  if (!user) return { name: null, usable: false };
+  return {
+    name: [user.first_name, user.last_name].filter(Boolean).join(' ') || user.email,
+    usable: !user.is_inactive && user.user_type === 'internal' && await missingPermission(user, settings, feature) === null,
+  };
 }
 
 export const getSalesbuildrStatus = action('read', async ({ user, tenant, knex }): Promise<SalesbuildrStatus> => {
@@ -174,13 +254,20 @@ export const getSalesbuildrStatus = action('read', async ({ user, tenant, knex }
     running: integration ? isRunLive(integration) : false,
     syncStatus: integration?.sync_status ?? 'idle',
     syncError: integration?.sync_error ?? null,
-    lastSyncAt: integration?.last_sync_at ? new Date(integration.last_sync_at).toISOString() : null,
+    lastSyncAt: iso(integration?.last_sync_at),
     results: withoutStock(integration?.last_results ?? {}, canSeeStock),
     counts: integration ? await countLinks(knex, { tenant, realm: integration.host }) : null,
     settings: integration
       ? canSeeStock ? integration.settings : { ...integration.settings, stock: { ...integration.settings.stock, locationIds: null, locationMap: {} } }
       : null,
     choices: await settingsChoices(knex, tenant, { locations: canSeeStock }),
+    webhook: await webhookStatus(tenant, integration),
+    orders: integration && await hasPermission(user, 'billing', 'read') ? await orderSummary(knex, { tenant, realm: integration.host }) : null,
+    users: {
+      intake: integration && await featureUser(tenant, integration.settings, 'intake'),
+      opportunities: integration && await featureUser(tenant, integration.settings, 'opportunities'),
+    },
+    canSeeOpportunities: await hasPermission(user, 'opportunities', 'read'),
     canSeeStock,
     timeZone: await resolveEffectiveTimeZone(knex, tenant, user.user_id),
   };
@@ -196,13 +283,15 @@ export const saveSalesbuildrConnectionAction = action('update', async ({ tenant,
   const secrets = await getSecretProviderInstance();
   let previous: string | null = null;
   let changed = false;
+  let moved = false;
   try {
     await knex.transaction(async (trx) => {
       await trx.raw('SELECT pg_advisory_xact_lock(hashtext(?))', [`${tenant}:salesbuildr:configuration`]);
       previous = await getSalesbuildrApiKey(tenant);
       const existing = await getSalesbuildrIntegration(trx, tenant);
       // A key belongs to one account and must never be sent to another.
-      if (!newKey && (!previous || (existing && existing.host !== host))) {
+      moved = existing !== null && existing.host !== host;
+      if (!newKey && (!previous || moved)) {
         throw new SalesbuildrError('missing_api_key', 'Enter the Salesbuildr API key.');
       }
       if (newKey) {
@@ -215,6 +304,8 @@ export const saveSalesbuildrConnectionAction = action('update', async ({ tenant,
     if (changed) await secrets.setTenantSecret(tenant, SALESBUILDR_API_KEY_SECRET, previous);
     throw error;
   }
+  // The old account's webhook must not reach the new one.
+  if (moved) await secrets.setTenantSecret(tenant, SALESBUILDR_WEBHOOK_SECRET, null);
   await convergeSchedule(tenant);
   return { saved: true };
 });
@@ -238,6 +329,8 @@ export const disconnectSalesbuildr = action('update', async ({ tenant, knex }) =
   await deactivateSalesbuildr(knex, tenant);
   const secrets = await getSecretProviderInstance();
   await secrets.setTenantSecret(tenant, SALESBUILDR_API_KEY_SECRET, null);
+  await secrets.setTenantSecret(tenant, SALESBUILDR_WEBHOOK_SECRET, null);
+  await clearSalesbuildrWebhookState(knex, tenant);
   await convergeSchedule(tenant);
   return { disconnected: true };
 });
@@ -248,7 +341,20 @@ export const saveSalesbuildrSettingsAction = action('update', async ({ user, ten
   const integration = await requireIntegration(knex, tenant);
   const canSeeStock = await hasPermission(user, 'inventory', 'read');
   // Stock settings the user cannot see are kept as they are, not blanked.
-  const settings = await validateSettings(knex, tenant, canSeeStock ? input : { ...input, stock: integration.settings.stock });
+  const { settings: current } = integration;
+  const keeps = {
+    intake: (await featureUser(tenant, current, 'intake'))?.usable ?? false,
+    opportunities: (await featureUser(tenant, current, 'opportunities'))?.usable ?? false,
+  };
+  const settings = await validateSettings(
+    knex, tenant, canSeeStock ? input : { ...input, stock: current.stock }, { userId: user.user_id, current, keeps },
+  );
+  for (const feature of ['intake', 'opportunities'] as const) {
+    // Records made from Salesbuildr will be this user's, so this user must be allowed to make them.
+    if (!settings[feature].enabled || keeps[feature]) continue;
+    const missing = await missingPermission(user, settings, feature);
+    if (missing) throw new SalesbuildrError('forbidden', `Permission denied: ${missing} is required.`);
+  }
   await saveSalesbuildrSettings(knex, tenant, settings);
   await convergeSchedule(tenant);
   return { saved: true };
@@ -264,6 +370,21 @@ export const listSalesbuildrCategories = action('read', async ({ tenant, knex })
       .map((category) => ({ id: String(category.id), name: String(category.name ?? category.id) }))
       .sort((a, b) => a.name.localeCompare(b.name)),
   };
+});
+
+/**
+ * Pipeline stages to choose from before the first sync has read any. The API
+ * has no list of stages, so they come from the opportunities changed last.
+ */
+export const listSalesbuildrStages = action('read', async ({ user, tenant, knex }): Promise<{ stages: Array<{ id: string; name: string }> }> => {
+  await requireRead(user, 'opportunities');
+  const integration = await requireActive(knex, tenant);
+  const client = await buildSalesbuildrClient(tenant, integration.host, { deadline: Date.now() + INTERACTIVE_DEADLINE_MS, reserve: 0 });
+  const stages = new Map((await seenStages(knex, tenant)).map(({ id, name }) => [id, name]));
+  for (const { stageId, stageName } of (await client.listOpportunityPage(0, 500)).map(reduceOpportunity)) {
+    if (stageId) stages.set(stageId, stageName ?? stages.get(stageId) ?? stageId);
+  }
+  return { stages: [...stages].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name)) };
 });
 
 // ── Runs ──────────────────────────────────────────────────────────────────
@@ -286,8 +407,8 @@ export const finishSalesbuildrSetup = action('update', async ({ tenant, knex }) 
 
 // ── Mapping manager ───────────────────────────────────────────────────────
 
-const entitySchema = z.enum(['client', 'contact', 'service']);
-const ENTITY_PERMISSION: Record<SalesbuildrEntity, string> = { client: 'client', contact: 'contact', service: 'service' };
+const entitySchema = z.enum(['client', 'contact', 'service', 'opportunity']);
+const ENTITY_PERMISSION: Record<SalesbuildrEntity, string> = { client: 'client', contact: 'contact', service: 'service', opportunity: 'opportunities' };
 
 /**
  * The AlgaPSA ids this user may see, or null for all of them. A client scope
@@ -302,7 +423,16 @@ async function visibleIds({ user, tenant, knex }: ActionContext, entity: Salesbu
       .where((query: Knex.QueryBuilder) => { query.whereILike('service_name', term).orWhereILike('sku', term); })
       .limit(1000).pluck('service_id');
   }
-  const narrowing = await (await createClientScopeContext(knex, tenant, user)).narrowing(entity, 'r');
+  const clientScope = await createClientScopeContext(knex, tenant, user);
+  if (entity === 'opportunity') {
+    const narrowing = await clientScope.narrowing('client', 'c');
+    if (!narrowing.narrowed && !search) return null;
+    const query = db.table('opportunities');
+    if (narrowing.narrowed) query.whereIn('client_id', await narrowing.apply(db.table('clients as c')).pluck('c.client_id'));
+    if (search) query.whereILike('title', term).limit(1000);
+    return query.pluck('opportunity_id');
+  }
+  const narrowing = await clientScope.narrowing(entity, 'r');
   if (!narrowing.narrowed && !search) return null;
   const [table, id, names] = entity === 'client'
     ? ['clients as r', 'r.client_id', ['r.client_name']] as const
@@ -318,7 +448,13 @@ async function authorizeRecord(context: ActionContext, entity: SalesbuildrEntity
   await requireRead(context.user, ENTITY_PERMISSION[entity]);
   if (entity === 'service') return;
   const scope = await createClientScopeContext(context.knex, context.tenant, context.user);
-  if (!await scope.permits(entity, algaId)) throw new SalesbuildrError('not_found', 'This record is not in the Salesbuildr mapping.');
+  const missing = () => new SalesbuildrError('not_found', 'This record is not in the Salesbuildr mapping.');
+  if (entity !== 'opportunity') {
+    if (!await scope.permits(entity, algaId)) throw missing();
+    return;
+  }
+  const opportunity = await tenantDb(context.knex, context.tenant).table('opportunities').where({ opportunity_id: algaId }).first('client_id');
+  if (!opportunity || !await scope.permits('client', opportunity.client_id)) throw missing();
 }
 
 const listSchema = z.object({
@@ -382,4 +518,108 @@ export const searchSalesbuildrRecords = action('update', async (context, input: 
   const integration = await requireActive(context.knex, context.tenant);
   const client = await buildSalesbuildrClient(context.tenant, integration.host, { deadline: Date.now() + INTERACTIVE_DEADLINE_MS, reserve: 0 });
   return { results: await client.search(entity, query) };
+});
+
+// ── Webhook ───────────────────────────────────────────────────────────────
+
+/**
+ * The secret the admin types into the webhook in Salesbuildr, created on first
+ * use. Replacing it makes AlgaPSA refuse deliveries until Salesbuildr has the new one.
+ */
+export const getSalesbuildrWebhookSecret = action('update', async ({ tenant, knex }, input?: { replace?: boolean }) => {
+  await requireActive(knex, tenant);
+  const secrets = await getSecretProviderInstance();
+  const stored = await secrets.getTenantSecret(tenant, SALESBUILDR_WEBHOOK_SECRET);
+  if (stored && input?.replace !== true) return { secret: stored };
+  const secret = randomBytes(32).toString('hex');
+  await secrets.setTenantSecret(tenant, SALESBUILDR_WEBHOOK_SECRET, secret);
+  await clearSalesbuildrWebhookState(knex, tenant);
+  return { secret };
+});
+
+// ── Orders ────────────────────────────────────────────────────────────────
+
+const orderListSchema = z.object({
+  attentionOnly: z.boolean().default(false),
+  page: z.number().int().min(1).max(100_000).default(1),
+  pageSize: z.number().int().min(1).max(100).default(10),
+});
+
+export const listSalesbuildrOrders = action('read', async ({ user, tenant, knex }, input: z.input<typeof orderListSchema>): Promise<{ rows: SalesbuildrOrderRow[]; total: number }> => {
+  const parsed = orderListSchema.safeParse(input);
+  if (!parsed.success) throw new SalesbuildrError('invalid_settings', 'Invalid list request.');
+  await requireRead(user, 'billing');
+  const integration = await requireIntegration(knex, tenant);
+  return listOrders(knex, { tenant, realm: integration.host }, parsed.data);
+});
+
+const orderIdSchema = z.object({ externalId: z.string().min(1).max(200) });
+
+/** Read the order from Salesbuildr again and import it. */
+export const retrySalesbuildrOrder = action('update', async ({ user, tenant, knex }, input: z.input<typeof orderIdSchema>) => {
+  const parsed = orderIdSchema.safeParse(input);
+  if (!parsed.success) throw new SalesbuildrError('invalid_settings', 'Invalid order.');
+  await requireRead(user, 'billing');
+  const integration = await requireActive(knex, tenant);
+  if (!await retryInbound(knex, { tenant, realm: integration.host }, parsed.data.externalId)) {
+    throw new SalesbuildrError('not_found', 'This order is not waiting to be imported.');
+  }
+  // A run in progress looks for waiting orders when it ends.
+  if (!isRunLive(integration)) await queueFollowUp(integration, 'retry');
+  return { queued: true };
+});
+
+export const ignoreSalesbuildrOrder = action('update', async ({ user, tenant, knex }, input: z.input<typeof orderIdSchema>) => {
+  const parsed = orderIdSchema.safeParse(input);
+  if (!parsed.success) throw new SalesbuildrError('invalid_settings', 'Invalid order.');
+  await requireRead(user, 'billing');
+  const integration = await requireActive(knex, tenant);
+  if (!await ignoreInbound(knex, { tenant, realm: integration.host }, parsed.data.externalId)) {
+    throw new SalesbuildrError('not_found', 'This order is not waiting to be imported.');
+  }
+  return { ignored: true };
+});
+
+// ── Opportunity conflicts ─────────────────────────────────────────────────
+
+/** The conflict's opportunity, checked against what this user may see. */
+async function authorizeConflict(context: ActionContext, scope: LinkScope, linkId: string): Promise<void> {
+  const link = await linkQuery(context.knex, scope, 'opportunity').where({ id: linkId }).first('alga_entity_id');
+  if (!link) throw new SalesbuildrError('not_found', 'This opportunity is not waiting for a decision.');
+  await authorizeRecord(context, 'opportunity', link.alga_entity_id);
+}
+
+export const getSalesbuildrOpportunityConflict = action('read', async (context, input: { linkId: string }): Promise<OpportunityConflictView> => {
+  const parsed = z.object({ linkId: z.string().uuid() }).safeParse(input);
+  if (!parsed.success) throw new SalesbuildrError('invalid_settings', 'Invalid opportunity.');
+  await requireRead(context.user, 'opportunities');
+  const integration = await requireActive(context.knex, context.tenant);
+  const scope: LinkScope = { tenant: context.tenant, realm: integration.host };
+  await authorizeConflict(context, scope, parsed.data.linkId);
+  return getOpportunityConflict(context.knex, scope, parsed.data.linkId, integration.settings.opportunities.stageMap);
+});
+
+const choiceSchema = z.enum(['alga', 'salesbuildr', 'leave']);
+const seenSchema = z.string().max(200);
+const resolutionSchema = z.object({
+  linkId: z.string().uuid(),
+  choices: z.object({ progress: choiceSchema.optional(), value: choiceSchema.optional() }).strict(),
+  seen: z.object({ progress: seenSchema.optional(), value: seenSchema.optional() }).strict(),
+  loss: z.object({ loss_reason: opportunityLossReasonSchema, loss_notes: z.string().trim().max(5000).nullable() }).strict().optional(),
+});
+
+/** Stores the choice; the sync that follows carries it out, under this user's name on the AlgaPSA side. */
+export const resolveSalesbuildrOpportunityConflict = action('update', async (context, input: z.input<typeof resolutionSchema>) => {
+  const parsed = resolutionSchema.safeParse(input);
+  if (!parsed.success) throw new SalesbuildrError('invalid_settings', 'Invalid decision.');
+  const { user, tenant, knex } = context;
+  if (!await hasPermission(user, 'opportunities', 'update')) throw new SalesbuildrError('forbidden', 'Permission denied.');
+  const integration = await requireActive(knex, tenant);
+  const scope: LinkScope = { tenant, realm: integration.host };
+  await authorizeConflict(context, scope, parsed.data.linkId);
+  const { linkId, choices, seen, loss } = parsed.data;
+  const decision = { linkId, choices, seen, ...(loss ? { loss: { loss_reason: loss.loss_reason, loss_notes: loss.loss_notes || null } } : {}) };
+  await withTransaction(knex, (trx) => resolveOpportunityConflict(trx, scope, decision, integration.settings.opportunities.stageMap, user.user_id));
+  await queueFollowUp(integration, 'retry');
+  return { saved: true };
 });

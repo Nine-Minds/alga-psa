@@ -159,6 +159,13 @@ describe('shouldSkipApiKeyAuth', () => {
     expect(shouldSkipApiKeyAuth('/api/webhooks/datto/')).toBe(true);
   });
 
+  it('allows the Salesbuildr webhook route exactly (X-Alga-Webhook-Secret authenticated in-route)', () => {
+    expect(shouldSkipApiKeyAuth('/api/webhooks/salesbuildr')).toBe(true);
+    expect(shouldSkipApiKeyAuth('/api/webhooks/salesbuildr/')).toBe(true);
+    expect(shouldSkipApiKeyAuth('/api/webhooks/salesbuildrevil')).toBe(false);
+    expect(shouldSkipApiKeyAuth('/api/webhooks/salesbuildr/malicious')).toBe(false);
+  });
+
   it('exempts the Datto RMM route exactly, never a prefixed or deeper sibling', () => {
     expect(shouldSkipApiKeyAuth('/api/webhooks/dattoevil')).toBe(false);
     expect(shouldSkipApiKeyAuth('/api/webhooks/datto-extra')).toBe(false);
