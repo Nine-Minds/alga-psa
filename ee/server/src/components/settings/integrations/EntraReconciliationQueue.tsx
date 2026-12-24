@@ -387,16 +387,37 @@ export default function EntraReconciliationQueue() {
     [loadQueue, personFallback, t]
   );
 
+  const categoryCountByFilter: Record<QueueCategoryFilter, number> = {
+    all: totalOpenCount,
+    conflicts: ownershipConflicts.length,
+    access: unresolvedAccessCount,
+    incomplete: incompleteEffects.length,
+    matches: ambiguousMatches.length,
+  };
+  const effectiveCategoryFilter: QueueCategoryFilter =
+    activeCategoryCount <= 1 ||
+    (categoryFilter !== 'all' && categoryCountByFilter[categoryFilter] === 0)
+      ? 'all'
+      : categoryFilter;
+
+  React.useEffect(() => {
+    if (categoryFilter !== effectiveCategoryFilter) {
+      setCategoryFilter(effectiveCategoryFilter);
+    }
+  }, [categoryFilter, effectiveCategoryFilter]);
+
   const showConflicts =
     ownershipConflicts.length > 0 &&
-    (categoryFilter === 'all' || categoryFilter === 'conflicts');
+    (effectiveCategoryFilter === 'all' || effectiveCategoryFilter === 'conflicts');
   const showAccess =
-    unresolvedAccessCount > 0 && (categoryFilter === 'all' || categoryFilter === 'access');
+    unresolvedAccessCount > 0 &&
+    (effectiveCategoryFilter === 'all' || effectiveCategoryFilter === 'access');
   const showIncomplete =
     incompleteEffects.length > 0 &&
-    (categoryFilter === 'all' || categoryFilter === 'incomplete');
+    (effectiveCategoryFilter === 'all' || effectiveCategoryFilter === 'incomplete');
   const showMatches =
-    ambiguousMatches.length > 0 && (categoryFilter === 'all' || categoryFilter === 'matches');
+    ambiguousMatches.length > 0 &&
+    (effectiveCategoryFilter === 'all' || effectiveCategoryFilter === 'matches');
 
   return (
     <EntraSection
@@ -439,7 +460,7 @@ export default function EntraReconciliationQueue() {
             id="entra-queue-filter-all"
             type="button"
             size="xs"
-            variant={categoryFilter === 'all' ? 'default' : 'outline'}
+            variant={effectiveCategoryFilter === 'all' ? 'default' : 'outline'}
             onClick={() => setCategoryFilter('all')}
           >
             {t('integrations.entra.reconciliation.filters.all', { count: totalOpenCount })}
@@ -449,7 +470,7 @@ export default function EntraReconciliationQueue() {
               id="entra-queue-filter-conflicts"
               type="button"
               size="xs"
-              variant={categoryFilter === 'conflicts' ? 'default' : 'outline'}
+              variant={effectiveCategoryFilter === 'conflicts' ? 'default' : 'outline'}
               onClick={() => setCategoryFilter('conflicts')}
             >
               {t('integrations.entra.reconciliation.filters.conflicts', {
@@ -462,7 +483,7 @@ export default function EntraReconciliationQueue() {
               id="entra-queue-filter-access"
               type="button"
               size="xs"
-              variant={categoryFilter === 'access' ? 'default' : 'outline'}
+              variant={effectiveCategoryFilter === 'access' ? 'default' : 'outline'}
               onClick={() => setCategoryFilter('access')}
             >
               {t('integrations.entra.reconciliation.filters.access', {
@@ -475,7 +496,7 @@ export default function EntraReconciliationQueue() {
               id="entra-queue-filter-incomplete"
               type="button"
               size="xs"
-              variant={categoryFilter === 'incomplete' ? 'default' : 'outline'}
+              variant={effectiveCategoryFilter === 'incomplete' ? 'default' : 'outline'}
               onClick={() => setCategoryFilter('incomplete')}
             >
               {t('integrations.entra.reconciliation.filters.incomplete', {
@@ -488,7 +509,7 @@ export default function EntraReconciliationQueue() {
               id="entra-queue-filter-matches"
               type="button"
               size="xs"
-              variant={categoryFilter === 'matches' ? 'default' : 'outline'}
+              variant={effectiveCategoryFilter === 'matches' ? 'default' : 'outline'}
               onClick={() => setCategoryFilter('matches')}
             >
               {t('integrations.entra.reconciliation.filters.matches', {

@@ -459,4 +459,106 @@ describe('EntraReconciliationQueue', () => {
     // Zero raw UUIDs anywhere in visible text
     expect(container.textContent).not.toMatch(UUID_PATTERN);
   });
+
+  it('resets the category filter to all when dismissing the last item in a filtered category reveals the remaining open items', async () => {
+    const conflictQueueId = '11111111-1111-4111-8111-111111111111';
+    const matchQueueId = '44444444-4444-4444-8444-444444444444';
+    const clientAId = '55555555-5555-4555-8555-555555555555';
+    const clientBId = '66666666-6666-4666-8666-666666666666';
+
+    const conflictItem = {
+      queueItemId: conflictQueueId,
+      managedTenantId: '99999999-9999-4999-8999-999999999999',
+      clientId: null,
+      clientName: null,
+      directoryDisplayName: 'Shared Holding Directory',
+      directoryPrimaryDomain: 'holding.test',
+      entraTenantId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      entraObjectId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      userPrincipalName: 'alice@holding.test',
+      displayName: 'Alice Overlap',
+      email: 'alice@holding.test',
+      reason: 'ownership_conflict',
+      competingOwners: [
+        {
+          mappingId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+          clientId: clientAId,
+          clientName: 'Alpha Co',
+          matchedCriteria: {
+            legacyUnrestricted: false,
+            groups: [{ id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', displayName: 'Alpha Staff' }],
+            mailDomains: [],
+            upnSuffixes: [],
+            departments: [],
+            companyNames: [],
+          },
+        },
+        {
+          mappingId: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+          clientId: clientBId,
+          clientName: 'Beta LLC',
+          matchedCriteria: {
+            legacyUnrestricted: false,
+            groups: [{ id: 'ffffffff-ffff-4fff-8fff-ffffffffffff', displayName: 'Beta Staff' }],
+            mailDomains: [],
+            upnSuffixes: [],
+            departments: [],
+            companyNames: [],
+          },
+        },
+      ],
+      candidateContacts: [],
+      status: 'open',
+      createdAt: '2026-12-24T00:00:00.000Z',
+    };
+
+    const matchItem = {
+      queueItemId: matchQueueId,
+      managedTenantId: '99999999-9999-4999-8999-999999999999',
+      clientId: clientAId,
+      clientName: 'Alpha Co',
+      entraTenantId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      entraObjectId: '12345678-1234-4123-8123-1234567890ab',
+      userPrincipalName: 'sam@alpha.test',
+      displayName: 'Sam Duplicate',
+      email: 'sam@alpha.test',
+      reason: 'multiple_email_matches',
+      candidateContacts: [],
+      status: 'open',
+      createdAt: '2026-12-24T00:00:00.000Z',
+    };
+
+    getEntraReconciliationQueueMock
+      .mockResolvedValueOnce({
+        success: true,
+        data: { items: [conflictItem, matchItem], incompleteReconciliations: [] },
+      })
+      .mockResolvedValueOnce({
+        success: true,
+        data: { items: [conflictItem], incompleteReconciliations: [] },
+      });
+    dismissEntraQueueItemMock.mockResolvedValue({ success: true });
+    getAllContactsMock.mockResolvedValue([]);
+
+    render(<EntraReconciliationQueue />);
+    await screen.findByText('Alice Overlap');
+
+    // Filter to the single ambiguous contact match (2 active categories -> filter bar visible).
+    fireEvent.click(document.getElementById('entra-queue-filter-matches') as HTMLButtonElement);
+    expect(document.getElementById('entra-queue-section-ownership-conflicts')).toBeNull();
+    expect(document.getElementById('entra-queue-section-ambiguous-matches')).not.toBeNull();
+
+    // Dismissing the last match drops activeCategoryCount to 1 (filter bar disappears)
+    // and must immediately reveal the remaining ownership conflict instead of a blank queue.
+    fireEvent.click(
+      document.getElementById(`entra-queue-dismiss-${matchQueueId}`) as HTMLButtonElement
+    );
+
+    await waitFor(() => expect(dismissEntraQueueItemMock).toHaveBeenCalledTimes(1));
+    await waitFor(() => {
+      expect(document.getElementById('entra-queue-section-ownership-conflicts')).not.toBeNull();
+    });
+    expect(screen.getByText('Alice Overlap')).toBeTruthy();
+    expect(document.getElementById('entra-reconciliation-queue-filters')).toBeNull();
+  });
 });
