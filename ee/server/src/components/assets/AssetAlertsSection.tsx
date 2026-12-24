@@ -64,9 +64,6 @@ function getSeverityClasses(severity: string): string {
   }
 }
 
-/**
- * Providers normalize into five stored severities; anything else is shown as received.
- */
 // The codes our own integrations write; other types come from the RMM vendor and are shown as sent.
 function getActivityTypeLabel(activityType: string | null | undefined, t: TFunction): string | undefined {
   switch (activityType) {
@@ -95,6 +92,9 @@ function getActivityTypeLabel(activityType: string | null | undefined, t: TFunct
   }
 }
 
+/**
+ * Providers normalize into five stored severities; anything else is shown as received.
+ */
 function getSeverityLabel(severity: string, t: TFunction): string {
   switch (severity?.toUpperCase()) {
     case 'CRITICAL':
