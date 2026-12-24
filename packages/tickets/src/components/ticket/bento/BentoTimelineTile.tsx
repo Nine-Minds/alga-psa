@@ -546,10 +546,10 @@ export function BentoTimelineTile({
   // editor's current content. It lives here, not in a slot, so it covers both the
   // top slot and the bottom dock, which render the same composer.
   const { trackContent: trackComposeContent, clear: clearComposeContent, hasContent: composeHasContent } = useComposerDirtyGuard(showComposer, `${id}-compose`);
-  const handleComposeContentChange = useCallback((content: PartialBlock[], armSend: boolean) => {
+  const handleComposeContentChange = useCallback((content: PartialBlock[], hasPrefilledContent?: boolean) => {
     onNewCommentContentChange(content);
-    setHasDraft(armSend);
-    trackComposeContent(content);
+    setHasDraft(hasPrefilledContent ?? true);
+    trackComposeContent(content, hasPrefilledContent);
   }, [onNewCommentContentChange, trackComposeContent]);
   const composeEditorRef = useRef<BlockNoteEditor<any, any, any> | null>(null);
   const submitInFlightRef: ComposerSubmitInFlightRef = useRef(false);

@@ -7,11 +7,11 @@ import type { TicketCommentTimeEntryInput } from '@alga-psa/types';
 import type { CommentTimeLogState } from '../CommentTimeLogControl';
 import { dateToWallTimeString, getUserTimeZone, zonedWallTimeToUtc } from '@alga-psa/core';
 import { splitEmbeddedNewlineBlocks } from '@alga-psa/formatting/normalizeBlocks';
-import { hasEditorContent, type EditorContentBlock } from '@alga-psa/ui/editor/hasEditorContent';
+import { hasAuthoredEditorContent, hasEditorContent, type EditorContentBlock } from '@alga-psa/ui/editor/hasEditorContent';
 import { audienceIsInternal, defaultAudienceAmong, nativeComposerAudiences, type ComposerAudience } from '../CommentAudienceControl';
 import { useCommentEmailRecipientsDraft, type CommentEmailRecipientsPayload } from '../CommentEmailRecipientsControl';
 import type { TicketNotificationSuppressionValue } from '../TicketNotificationSuppressionControl';
-import { markPrefilledRichComment } from '../../../lib/ticketRichText';
+import { preservePrefilledComment } from '../../../lib/commentNoise';
 import { useDefaultNotificationSuppression } from '../../../lib/notificationSuppressionDefaults';
 
 export const NO_STATUS_CHANGE = '__no_status_change__';
@@ -229,10 +229,10 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
       if (seed != null) internal = seed === 'internal';
     }
 
-    const hasDraft = hasEditorContent(blocks);
+    const hasDraft = hasAuthoredEditorContent(blocks);
     // Preserve editor line breaks in the snapshot. Before the first edit,
     // multiline parents also need the write path's one-copy subtree handling.
-    const writeContent = hasDraft ? preparePrefilledComment(blocks.flatMap((block) => block.children?.length
+    const writeContent = hasDraft ? preservePrefilledComment(blocks.flatMap((block) => block.children?.length
       ? splitEmbeddedNewlineBlocks([block], { preserveChildSubtrees: true })
       : [block])) : DEFAULT_BLOCK;
     const accepted = { revision: ++nextPrefillRevision.current, blocks, writeContent, audience, isInternal: internal, isResolution: resolution };
@@ -251,8 +251,8 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
     const draft = prefilledDraft.current;
     if (!draft || !editor) return null;
     // TextEditor supplies the normalized projection of this same transaction.
-    const hasDraft = hasEditorContent(normalizedContent);
-    const writeContent = hasDraft ? preparePrefilledComment(normalizedContent) : DEFAULT_BLOCK;
+    const hasDraft = hasAuthoredEditorContent(normalizedContent);
+    const writeContent = hasDraft ? preservePrefilledComment(normalizedContent) : DEFAULT_BLOCK;
     prefilledDraft.current = { ...draft, blocks: [...editor.document] as PartialBlock[], writeContent };
     return { writeContent, hasDraft };
   };
@@ -262,6 +262,7 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
     // Compare against this handler's render, so an older handler can never
     // use a later render to authorize its own captured submit arguments.
     return pending != null && (readOnly || pending.revision !== prefillRevision
+      || !hasAuthoredEditorContent(pending.writeContent)
       || (committedContent !== undefined && pending.writeContent !== committedContent));
   };
 
@@ -355,8 +356,8 @@ export interface ComposerPrefillParams {
   resolutionOnOpen?: boolean;
   editorRef: MutableRefObject<PrefillEditor | null>;
   submitInFlightRef?: ComposerSubmitInFlightRef;
-  /** Forward content and, for Bento, whether the editor change should arm Send. */
-  onContentChange: (content: PartialBlock[], armSend: boolean) => void;
+  /** Forward the editor content and the content decision when editing a prefill. */
+  onContentChange: (content: PartialBlock[], hasPrefilledContent?: boolean) => void;
 }
 
 function plainText(text: string) {
@@ -405,12 +406,6 @@ function normalizePrefillBlocks(blocks: PartialBlock[]): PartialBlock[] {
   });
 }
 
-function preparePrefilledComment(content: PartialBlock[]): PartialBlock[] {
-  return content.some((block) => block.children?.length || block.type === 'table')
-    ? markPrefilledRichComment(content)
-    : content;
-}
-
 /**
  * Rules: refuse when read-only or submitting; refuse a dirty composer unless `replace`; open a closed composer keeping the
  * current placement; apply resolution, then audience through the controller's own rules (an audience that is
@@ -438,7 +433,7 @@ export function useComposerPrefill({ composer, readOnly, hasContent, resolutionO
     if (replacingEditorContent.current) return;
     const draft = latest.current.composer.trackPrefillEdit(editorRef.current, content);
     if (draft) latest.current.hasContent = draft.hasDraft;
-    latest.current.onContentChange(draft?.writeContent ?? content, draft?.hasDraft ?? true);
+    latest.current.onContentChange(draft?.writeContent ?? content, draft?.hasDraft);
   }, [editorRef]);
 
   const handle = useMemo<TicketComposerHandle>(() => ({
@@ -447,8 +442,11 @@ export function useComposerPrefill({ composer, readOnly, hasContent, resolutionO
       if (ro) return { ok: false, reason: 'read-only' };
       if (submitInFlightRef?.current) return { ok: false, reason: 'submitting' };
       const editor = editorRef.current;
-      // Ordinary editor changes can trim an empty parent that still holds authored descendants.
-      if (!opts?.replace && (dirty || hasEditorContent(editor?.document))) return { ok: false, reason: 'dirty' };
+      // An ordinary editor can have authored descendants that its change callback trimmed.
+      const hasLiveContent = c.preservePrefilledDescendants.current
+        ? hasAuthoredEditorContent(editor?.document)
+        : hasEditorContent(editor?.document);
+      if (!opts?.replace && (dirty || hasLiveContent)) return { ok: false, reason: 'dirty' };
 
       const content = normalizePrefillBlocks(prefill.content);
 

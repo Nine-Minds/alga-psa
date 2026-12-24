@@ -8,7 +8,7 @@ export interface ComposerDirtyGuard {
   /** Whether the editor currently holds text a reader would be upset to lose. */
   hasContent: boolean;
   /** Feed every editor content change through this. */
-  trackContent: (content: PartialBlock[] | null | undefined) => void;
+  trackContent: (content: PartialBlock[] | null | undefined, knownContent?: boolean) => void;
   /** The composer was emptied, discarded or remounted fresh. */
   clear: () => void;
 }
@@ -23,8 +23,8 @@ export function useComposerDirtyGuard(open: boolean, unsavedKey: string): Compos
   const [hasContent, setHasContent] = useState(false);
   useRegisterDismissGuard(open && hasContent);
   useRegisterUnsavedChanges(unsavedKey, open && hasContent);
-  const trackContent = useCallback((content: PartialBlock[] | null | undefined) => {
-    setHasContent(hasEditorContent(content));
+  const trackContent = useCallback((content: PartialBlock[] | null | undefined, knownContent = hasEditorContent(content)) => {
+    setHasContent(knownContent);
   }, []);
   const clear = useCallback(() => setHasContent(false), []);
   return { hasContent, trackContent, clear };

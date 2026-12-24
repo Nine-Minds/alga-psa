@@ -766,6 +766,50 @@ describe.each(['entry', 'grid'] as const)('TicketDetails %s saved prefill round 
 
   const commentBody = () => within(document.getElementById('saved-comment-clamp')!);
 
+  it('keeps a prefill edited to one named mention visible and editable after reload', async () => {
+    const mention = {
+      type: 'mention',
+      props: { userId: 'mentioned-user', username: '', displayName: 'Morgan Lee' },
+    };
+    const composer = setup(layout);
+    await composer.prefill([{ id: 'mention-draft', type: 'paragraph', content: 'Prefilled text to replace' }], false, false);
+    const editor = getEditor()!;
+    act(() => { editor.updateBlock('mention-draft', { content: [mention] }); });
+    expect(within(composer.editor()).getByText('@[Morgan Lee]')).toHaveAttribute('data-user-id', 'mentioned-user');
+    expect(composerHandleRef.current!.hasContent()).toBe(true);
+    expect(composerHandleRef.current!.prefill({ content: paragraph('Would overwrite the mention') }))
+      .toEqual({ ok: false, reason: 'dirty' });
+
+    const { saved, reloaded } = await submitAndReload(composer);
+    expect(JSON.parse(saved.note!)).toEqual([expect.objectContaining({ content: [mention] })]);
+    await waitFor(() => {
+      expect(document.getElementById('saved-comment-clamp')).toBeInTheDocument();
+      expect(commentBody().getByText('@[Morgan Lee]')).toHaveAttribute('data-user-id', 'mentioned-user');
+    });
+
+    fireEvent.click(document.getElementById('edit-comment-saved-comment-button')!);
+    await waitFor(() => {
+      expect(within(reloaded.editor()).getByText('@[Morgan Lee]')).toHaveAttribute('data-user-id', 'mentioned-user');
+      expect(getEditor()!.getBlock('mention-draft')?.content).toEqual([mention]);
+    });
+  });
+
+  it('clears dirty state and refuses to send when a prefill is edited down to whitespace', async () => {
+    const composer = setup(layout, undefined, true);
+    await composer.prefill([{ id: 'blank-draft', type: 'paragraph', content: 'Remove this text' }], false, false);
+    expect(composer.dismissIsGuarded()).toBe(true);
+    act(() => { getEditor()!.updateBlock('blank-draft', { content: ' \t ' }); });
+    expect(composerHandleRef.current!.hasContent()).toBe(false);
+    expect(composer.dismissIsGuarded()).toBe(false);
+    if (layout === 'grid') expect(composer.send()).toBeDisabled();
+    await act(async () => {
+      fireEvent.click(composer.send());
+      fireEvent.keyDown(composer.editor(), { key: 'Enter', code: 'Enter', ctrlKey: true });
+    });
+    expect(composer.writeComment).not.toHaveBeenCalled();
+    expect(composer.editor()).toBeInTheDocument();
+  });
+
   const legacyParent = {
     id: 'parent', type: 'paragraph', content: [],
     children: [{ id: 'child', type: 'paragraph', content: inlineText('Existing child') }],

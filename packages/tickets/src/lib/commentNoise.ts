@@ -1,5 +1,7 @@
+import type { PartialBlock } from '@blocknote/core';
 import type { IComment } from '@alga-psa/types';
-import { extractTicketRichTextPlainText, isPrefilledRichComment } from './ticketRichText';
+import { hasAuthoredEditorContent, hasMeaningfulDescendants } from '@alga-psa/ui/editor/hasEditorContent';
+import { isPrefilledRichComment, markPrefilledRichComment } from './ticketRichText';
 
 // Hides inbound-email comments whose body is empty or contains only a reply
 // token marker. The token data still lives in the saved comment row so email
@@ -44,28 +46,33 @@ function hasMediaBlock(node: unknown): boolean {
   return false;
 }
 
-function readCommentNote(note: string | undefined | null): { text: string; hasMedia: boolean } {
-  if (!note) return { text: '', hasMedia: false };
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(note);
-  } catch {
-    return { text: note.trim(), hasMedia: false };
+/** Opt in to the rich reader when the legacy list or trailing-block trim would lose authored content. */
+export function preservePrefilledComment(blocks: PartialBlock[]): PartialBlock[] {
+  if (blocks.some(hasMeaningfulDescendants) || (!collectBlockNoteText(blocks).trim() && !hasMediaBlock(blocks))) {
+    return markPrefilledRichComment(blocks);
   }
-  const text = collectBlockNoteText(parsed).trim() ||
-    (isPrefilledRichComment(parsed) ? extractTicketRichTextPlainText(parsed).trim() : '');
-  return { text, hasMedia: hasMediaBlock(parsed) };
+  return blocks;
 }
 
 export function isHiddenNoiseComment(comment: IComment): boolean {
-  const { text, hasMedia } = readCommentNote(comment.note);
+  const note = comment.note;
+  if (!note) return true;
+  let blocks: unknown;
+  try {
+    blocks = JSON.parse(note);
+  } catch {
+    return note.trim() === '' || REPLY_TOKEN_ONLY_REGEX.test(note);
+  }
+
+  const text = collectBlockNoteText(blocks).trim();
   // Token-only inbound email stays hidden even when the mail carried images,
   // so signature logos and tracking pixels don't resurrect the noise.
   if (REPLY_TOKEN_ONLY_REGEX.test(text)) return true;
+  if (isPrefilledRichComment(blocks)) return !hasAuthoredEditorContent(blocks);
   if (text !== '') return false;
   // Textless is only noise when there is nothing to look at either: a pasted
   // screenshot with no caption is a real comment.
-  return !hasMedia;
+  return !hasMediaBlock(blocks);
 }
 
 /** Drops noise comments, keeping any that have descendants so children don't orphan. */

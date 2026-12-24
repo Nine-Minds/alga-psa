@@ -294,8 +294,8 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
   // makes prev/next ticket navigation confirm and reload/history chords blocked.
   const { trackContent: trackComposeContent, clear: clearComposeContent, hasContent: composeHasContent } = useComposerDirtyGuard(showEditor, `${compId}-compose`);
 
-  const handleComposeContentChange = React.useCallback((content: PartialBlock[]) => {
-    trackComposeContent(content);
+  const handleComposeContentChange = React.useCallback((content: PartialBlock[], hasPrefilledContent?: boolean) => {
+    trackComposeContent(content, hasPrefilledContent);
     onNewCommentContentChange(content);
   }, [onNewCommentContentChange, trackComposeContent]);
 

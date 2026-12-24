@@ -35,15 +35,32 @@ function blockHasContent(block: EditorContentBlock): boolean {
   return hasOwnContent(block) || (block.children ?? []).some(blockHasContent);
 }
 
-function descendantHasContent(block: EditorContentBlock): boolean {
-  if (!block || typeof block !== 'object') return false;
-  // PartialBlock accepts plain text shorthand before BlockNote initializes it.
-  return (typeof block.content === 'string' && block.content.trim() !== '') ||
-    hasOwnContent(block) || hasMeaningfulDescendants(block);
+function hasNonBlankString(value: unknown): boolean {
+  return typeof value === 'string' && value.trim() !== '';
+}
+
+/** Content that can be authored and read in a BlockNote draft, including its shorthand forms. */
+export function hasAuthoredEditorContent(value: unknown): boolean {
+  if (typeof value === 'string') return hasNonBlankString(value);
+  if (Array.isArray(value)) return value.some(hasAuthoredEditorContent);
+  if (!value || typeof value !== 'object') return false;
+
+  const node = value as EditorContentBlock & { text?: unknown; rows?: unknown; cells?: unknown };
+  if (node.type === 'text') return hasNonBlankString(node.text);
+  if (node.type === 'mention') {
+    return hasNonBlankString(node.props?.userId) &&
+      (hasNonBlankString(node.props?.username) || hasNonBlankString(node.props?.displayName));
+  }
+  if (node.type && MEDIA_BLOCK_TYPES.has(node.type)) {
+    if (hasNonBlankString(node.props?.url) || hasNonBlankString(node.props?.name)) return true;
+  }
+  if (node.type === 'tableContent') return hasAuthoredEditorContent(node.rows);
+  if (Array.isArray(node.cells)) return node.cells.some(hasAuthoredEditorContent);
+  return hasAuthoredEditorContent(node.content) || hasMeaningfulDescendants(node);
 }
 
 export function hasMeaningfulDescendants(block: { children?: unknown } | null | undefined): boolean {
-  return Array.isArray(block?.children) && block.children.some(descendantHasContent);
+  return Array.isArray(block?.children) && block.children.some(hasAuthoredEditorContent);
 }
 
 /**
