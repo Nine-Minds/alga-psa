@@ -983,7 +983,6 @@
       "childrenDescription": "Ondergeskikte ondersteuningskaartjies behou hul huidige status. Die werkvloeivelde is slegs leesalleen wanneer bywerkings gesinchroniseer word. U kan inkomende antwoorde op dié ondersteuningskaartjies hieronder lees, maar nie wysig nie.",
       "checkingMasters": "Gaan tans bestaande bundels na...",
       "existingMasterSuffix": "(bestaande hoofondersteuningskaartjie)",
-      "existingMasterLocked": "Een van die geselekteerde ondersteuningskaartjies is reeds die hoofondersteuningskaartjie van ’n bundel. Dit bly die hoofondersteuningskaartjie en die ander word as ondergeskikte ondersteuningskaartjies bygevoeg.",
       "multipleExistingMasters": "Verskeie geselekteerde ondersteuningskaartjies is reeds hoofondersteuningskaartjies ({{count}}). Hef eers al die bundels behalwe een op.",
       "propagationSummary": "Geselekteerde hoofondersteuningskaartjies met sinchronisasie aan: {{masters}}. Ondergeskikte ondersteuningskaartjies wat gesluit of heropen sal word: {{children}}.",
       "masterSummary": "Ondergeskikte ondersteuningskaartjies: {{children}}",
