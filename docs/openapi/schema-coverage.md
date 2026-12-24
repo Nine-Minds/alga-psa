@@ -1,16 +1,18 @@
 # Schema Coverage Snapshot
 
-- Total routes: 928
-- Routes with canonical schemas: 453 (48%)
-- Routes missing canonical schemas: 475
-- Routes handled without controllers (likely Next.js handlers): 459
+- Total routes: 975
+- Routes with canonical schemas: 478 (49%)
+- Routes missing canonical schemas: 497
+- Routes handled without controllers (likely Next.js handlers): 475
 
 ## Controllers Missing Canonical Schemas
 - `server/src/lib/api/controllers/ApiAccountingExportController.ts` (8 routes)
+- `server/src/lib/api/controllers/ApiAssetCustodyController.ts` (4 routes)
 - `server/src/lib/api/controllers/ApiCSVAccountingController.ts` (5 routes)
 - `server/src/lib/api/controllers/ApiCountryController.ts` (1 routes)
 - `server/src/lib/api/controllers/ApiMobileCapabilitiesController.ts` (1 routes)
 - `server/src/lib/api/controllers/ApiSearchController.ts` (1 routes)
+- `server/src/lib/api/controllers/assetReadGuard.ts` (2 routes)
 
 ## Routes Lacking Canonical Schemas
 - `POST` /api/accounting/csv/export (CE)
@@ -63,4 +65,4 @@
 - `POST` /api/billing/reactivation-token (EE)
 - `POST` /api/billing/reactivation-token/session (CE)
 - `POST` /api/billing/reactivation-token/session (EE)
-- ...and 426 more
+- ...and 447 more

@@ -36,6 +36,8 @@ Between the migrations and the rollout of the new pods, old pods still read the 
 
 Eleven operations under `/api/v1/clients/{id}/contact-groups` and `/api/v1/contacts/{id}/contact-groups`, with `contact:read` to read and `contact:update` to write. Contact responses carry `contact_groups`, and a client change reports `removedGroups`.
 
+`ApiContactGroupController` is not in `apiAuthInventory.contract.test.ts`: that list is for controllers with their own copy of the API-key check, and this one uses the base class `authenticate`.
+
 Left for later: a `contact_group_id` filter on `GET /api/v1/contacts`, and group ids in the contact create and update bodies.
 
 ## Citus

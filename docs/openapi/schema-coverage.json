@@ -520,6 +520,16 @@
     "canonical_schemas": []
   },
   {
+    "route_path": "/api/client-portal/conversation-attachments/{attachmentId}",
+    "edition": "CE",
+    "methods": [
+      "GET"
+    ],
+    "controller_file": "",
+    "schema_imports": [],
+    "canonical_schemas": []
+  },
+  {
     "route_path": "/api/client-portal/documents/{documentId}/export",
     "edition": "CE",
     "methods": [
@@ -555,6 +565,36 @@
     "edition": "CE",
     "methods": [
       "GET"
+    ],
+    "controller_file": "",
+    "schema_imports": [],
+    "canonical_schemas": []
+  },
+  {
+    "route_path": "/api/co-management/archive-files/{archiveFileId}",
+    "edition": "CE",
+    "methods": [
+      "GET"
+    ],
+    "controller_file": "",
+    "schema_imports": [],
+    "canonical_schemas": []
+  },
+  {
+    "route_path": "/api/co-management/attachments/{attachmentId}",
+    "edition": "CE",
+    "methods": [
+      "GET"
+    ],
+    "controller_file": "",
+    "schema_imports": [],
+    "canonical_schemas": []
+  },
+  {
+    "route_path": "/api/co-management/export",
+    "edition": "CE",
+    "methods": [
+      "POST"
     ],
     "controller_file": "",
     "schema_imports": [],
@@ -1352,6 +1392,16 @@
     "canonical_schemas": []
   },
   {
+    "route_path": "/api/inventory/rma/{id}/document",
+    "edition": "CE",
+    "methods": [
+      "GET"
+    ],
+    "controller_file": "",
+    "schema_imports": [],
+    "canonical_schemas": []
+  },
+  {
     "route_path": "/api/inventory/sales-orders/{id}/document",
     "edition": "CE",
     "methods": [
@@ -1366,6 +1416,36 @@
     "edition": "CE",
     "methods": [
       "POST"
+    ],
+    "controller_file": "",
+    "schema_imports": [],
+    "canonical_schemas": []
+  },
+  {
+    "route_path": "/api/labels/linked-assets",
+    "edition": "CE",
+    "methods": [
+      "GET"
+    ],
+    "controller_file": "",
+    "schema_imports": [],
+    "canonical_schemas": []
+  },
+  {
+    "route_path": "/api/labels/pdf",
+    "edition": "CE",
+    "methods": [
+      "POST"
+    ],
+    "controller_file": "",
+    "schema_imports": [],
+    "canonical_schemas": []
+  },
+  {
+    "route_path": "/api/labels/templates",
+    "edition": "CE",
+    "methods": [
+      "GET"
     ],
     "controller_file": "",
     "schema_imports": [],
@@ -1465,6 +1545,16 @@
     "canonical_schemas": []
   },
   {
+    "route_path": "/api/migrations/exports/{exportJobId}/download",
+    "edition": "CE",
+    "methods": [
+      "GET"
+    ],
+    "controller_file": "",
+    "schema_imports": [],
+    "canonical_schemas": []
+  },
+  {
     "route_path": "/api/migrations/jobs",
     "edition": "CE",
     "methods": [
@@ -1485,6 +1575,26 @@
     "canonical_schemas": []
   },
   {
+    "route_path": "/api/notifications/live-token",
+    "edition": "CE",
+    "methods": [
+      "GET"
+    ],
+    "controller_file": "",
+    "schema_imports": [],
+    "canonical_schemas": []
+  },
+  {
+    "route_path": "/api/online-meetings/artifacts/{artifactId}",
+    "edition": "CE",
+    "methods": [
+      "GET"
+    ],
+    "controller_file": "",
+    "schema_imports": [],
+    "canonical_schemas": []
+  },
+  {
     "route_path": "/api/online-meetings/recordings/{artifactId}",
     "edition": "CE",
     "methods": [
@@ -1495,7 +1605,27 @@
     "canonical_schemas": []
   },
   {
+    "route_path": "/api/portal-domain/surface",
+    "edition": "CE",
+    "methods": [
+      "GET"
+    ],
+    "controller_file": "",
+    "schema_imports": [],
+    "canonical_schemas": []
+  },
+  {
     "route_path": "/api/projects",
+    "edition": "CE",
+    "methods": [
+      "GET"
+    ],
+    "controller_file": "",
+    "schema_imports": [],
+    "canonical_schemas": []
+  },
+  {
+    "route_path": "/api/projects/staging/containers/{id}/manifest",
     "edition": "CE",
     "methods": [
       "GET"
@@ -1877,6 +2007,16 @@
     "canonical_schemas": []
   },
   {
+    "route_path": "/api/tickets/{id}/email-html",
+    "edition": "CE",
+    "methods": [
+      "GET"
+    ],
+    "controller_file": "",
+    "schema_imports": [],
+    "canonical_schemas": []
+  },
+  {
     "route_path": "/api/tickets/{id}/live-token",
     "edition": "CE",
     "methods": [
@@ -2049,6 +2189,101 @@
       "OPTIONS"
     ],
     "controller_file": "",
+    "schema_imports": [],
+    "canonical_schemas": []
+  },
+  {
+    "route_path": "/api/v1/asset-audits",
+    "edition": "CE",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "controller_file": "server/src/lib/api/controllers/ApiAssetAuditController.ts",
+    "schema_imports": [
+      "server/src/lib/api/schemas/assetAudit.ts"
+    ],
+    "canonical_schemas": [
+      "server/src/lib/api/schemas/assetAudit.ts"
+    ]
+  },
+  {
+    "route_path": "/api/v1/asset-audits/{id}",
+    "edition": "CE",
+    "methods": [
+      "GET"
+    ],
+    "controller_file": "server/src/lib/api/controllers/ApiAssetAuditController.ts",
+    "schema_imports": [
+      "server/src/lib/api/schemas/assetAudit.ts"
+    ],
+    "canonical_schemas": [
+      "server/src/lib/api/schemas/assetAudit.ts"
+    ]
+  },
+  {
+    "route_path": "/api/v1/asset-audits/{id}/cancel",
+    "edition": "CE",
+    "methods": [
+      "POST"
+    ],
+    "controller_file": "server/src/lib/api/controllers/ApiAssetAuditController.ts",
+    "schema_imports": [
+      "server/src/lib/api/schemas/assetAudit.ts"
+    ],
+    "canonical_schemas": [
+      "server/src/lib/api/schemas/assetAudit.ts"
+    ]
+  },
+  {
+    "route_path": "/api/v1/asset-audits/{id}/complete",
+    "edition": "CE",
+    "methods": [
+      "POST"
+    ],
+    "controller_file": "server/src/lib/api/controllers/ApiAssetAuditController.ts",
+    "schema_imports": [
+      "server/src/lib/api/schemas/assetAudit.ts"
+    ],
+    "canonical_schemas": [
+      "server/src/lib/api/schemas/assetAudit.ts"
+    ]
+  },
+  {
+    "route_path": "/api/v1/asset-audits/{id}/items",
+    "edition": "CE",
+    "methods": [
+      "POST"
+    ],
+    "controller_file": "server/src/lib/api/controllers/ApiAssetAuditController.ts",
+    "schema_imports": [
+      "server/src/lib/api/schemas/assetAudit.ts"
+    ],
+    "canonical_schemas": [
+      "server/src/lib/api/schemas/assetAudit.ts"
+    ]
+  },
+  {
+    "route_path": "/api/v1/asset-audits/{id}/items/{assetId}",
+    "edition": "CE",
+    "methods": [
+      "DELETE"
+    ],
+    "controller_file": "server/src/lib/api/controllers/ApiAssetAuditController.ts",
+    "schema_imports": [
+      "server/src/lib/api/schemas/assetAudit.ts"
+    ],
+    "canonical_schemas": [
+      "server/src/lib/api/schemas/assetAudit.ts"
+    ]
+  },
+  {
+    "route_path": "/api/v1/asset-custody",
+    "edition": "CE",
+    "methods": [
+      "GET"
+    ],
+    "controller_file": "server/src/lib/api/controllers/ApiAssetCustodyController.ts",
     "schema_imports": [],
     "canonical_schemas": []
   },
@@ -2286,6 +2521,37 @@
     ]
   },
   {
+    "route_path": "/api/v1/assets/{id}/custody",
+    "edition": "CE",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "controller_file": "server/src/lib/api/controllers/ApiAssetCustodyController.ts",
+    "schema_imports": [],
+    "canonical_schemas": []
+  },
+  {
+    "route_path": "/api/v1/assets/{id}/custody/events",
+    "edition": "CE",
+    "methods": [
+      "POST"
+    ],
+    "controller_file": "server/src/lib/api/controllers/ApiAssetCustodyController.ts",
+    "schema_imports": [],
+    "canonical_schemas": []
+  },
+  {
+    "route_path": "/api/v1/assets/{id}/custody-history",
+    "edition": "CE",
+    "methods": [
+      "GET"
+    ],
+    "controller_file": "server/src/lib/api/controllers/ApiAssetCustodyController.ts",
+    "schema_imports": [],
+    "canonical_schemas": []
+  },
+  {
     "route_path": "/api/v1/assets/{id}/documents",
     "edition": "CE",
     "methods": [
@@ -2351,7 +2617,7 @@
       "GET",
       "PUT"
     ],
-    "controller_file": "",
+    "controller_file": "server/src/lib/api/controllers/assetReadGuard.ts",
     "schema_imports": [],
     "canonical_schemas": []
   },
@@ -2426,7 +2692,7 @@
     "methods": [
       "GET"
     ],
-    "controller_file": "",
+    "controller_file": "server/src/lib/api/controllers/assetReadGuard.ts",
     "schema_imports": [],
     "canonical_schemas": []
   },
@@ -2523,6 +2789,32 @@
     "canonical_schemas": [
       "server/src/lib/api/schemas/board.ts"
     ]
+  },
+  {
+    "route_path": "/api/v1/calendars",
+    "edition": "CE",
+    "methods": [
+      "GET"
+    ],
+    "controller_file": "server/src/lib/api/controllers/ApiTimeSheetController.ts",
+    "schema_imports": [
+      "server/src/lib/api/schemas/timeSheet.ts",
+      "server/src/lib/api/schemas/common.ts"
+    ],
+    "canonical_schemas": [
+      "server/src/lib/api/schemas/timeSheet.ts",
+      "server/src/lib/api/schemas/common.ts"
+    ]
+  },
+  {
+    "route_path": "/api/v1/capabilities/co-managed",
+    "edition": "CE",
+    "methods": [
+      "GET"
+    ],
+    "controller_file": "",
+    "schema_imports": [],
+    "canonical_schemas": []
   },
   {
     "route_path": "/api/v1/categories/analytics",
@@ -2708,10 +3000,12 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiClientController.ts",
     "schema_imports": [
-      "server/src/lib/api/schemas/client.ts"
+      "server/src/lib/api/schemas/client.ts",
+      "server/src/lib/api/schemas/contact.ts"
     ],
     "canonical_schemas": [
-      "server/src/lib/api/schemas/client.ts"
+      "server/src/lib/api/schemas/client.ts",
+      "server/src/lib/api/schemas/contact.ts"
     ]
   },
   {
@@ -2722,10 +3016,12 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiClientController.ts",
     "schema_imports": [
-      "server/src/lib/api/schemas/client.ts"
+      "server/src/lib/api/schemas/client.ts",
+      "server/src/lib/api/schemas/contact.ts"
     ],
     "canonical_schemas": [
-      "server/src/lib/api/schemas/client.ts"
+      "server/src/lib/api/schemas/client.ts",
+      "server/src/lib/api/schemas/contact.ts"
     ]
   },
   {
@@ -2738,10 +3034,12 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiClientController.ts",
     "schema_imports": [
-      "server/src/lib/api/schemas/client.ts"
+      "server/src/lib/api/schemas/client.ts",
+      "server/src/lib/api/schemas/contact.ts"
     ],
     "canonical_schemas": [
-      "server/src/lib/api/schemas/client.ts"
+      "server/src/lib/api/schemas/client.ts",
+      "server/src/lib/api/schemas/contact.ts"
     ]
   },
   {
@@ -2753,10 +3051,73 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiClientController.ts",
     "schema_imports": [
-      "server/src/lib/api/schemas/client.ts"
+      "server/src/lib/api/schemas/client.ts",
+      "server/src/lib/api/schemas/contact.ts"
     ],
     "canonical_schemas": [
-      "server/src/lib/api/schemas/client.ts"
+      "server/src/lib/api/schemas/client.ts",
+      "server/src/lib/api/schemas/contact.ts"
+    ]
+  },
+  {
+    "route_path": "/api/v1/clients/{id}/contact-groups",
+    "edition": "CE",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "controller_file": "server/src/lib/api/controllers/ApiContactGroupController.ts",
+    "schema_imports": [
+      "server/src/lib/api/schemas/contactGroup.ts"
+    ],
+    "canonical_schemas": [
+      "server/src/lib/api/schemas/contactGroup.ts"
+    ]
+  },
+  {
+    "route_path": "/api/v1/clients/{id}/contact-groups/{groupId}",
+    "edition": "CE",
+    "methods": [
+      "DELETE",
+      "GET",
+      "PUT"
+    ],
+    "controller_file": "server/src/lib/api/controllers/ApiContactGroupController.ts",
+    "schema_imports": [
+      "server/src/lib/api/schemas/contactGroup.ts"
+    ],
+    "canonical_schemas": [
+      "server/src/lib/api/schemas/contactGroup.ts"
+    ]
+  },
+  {
+    "route_path": "/api/v1/clients/{id}/contact-groups/{groupId}/members",
+    "edition": "CE",
+    "methods": [
+      "GET",
+      "POST",
+      "PUT"
+    ],
+    "controller_file": "server/src/lib/api/controllers/ApiContactGroupController.ts",
+    "schema_imports": [
+      "server/src/lib/api/schemas/contactGroup.ts"
+    ],
+    "canonical_schemas": [
+      "server/src/lib/api/schemas/contactGroup.ts"
+    ]
+  },
+  {
+    "route_path": "/api/v1/clients/{id}/contact-groups/{groupId}/members/{contactId}",
+    "edition": "CE",
+    "methods": [
+      "DELETE"
+    ],
+    "controller_file": "server/src/lib/api/controllers/ApiContactGroupController.ts",
+    "schema_imports": [
+      "server/src/lib/api/schemas/contactGroup.ts"
+    ],
+    "canonical_schemas": [
+      "server/src/lib/api/schemas/contactGroup.ts"
     ]
   },
   {
@@ -2767,10 +3128,12 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiClientController.ts",
     "schema_imports": [
-      "server/src/lib/api/schemas/client.ts"
+      "server/src/lib/api/schemas/client.ts",
+      "server/src/lib/api/schemas/contact.ts"
     ],
     "canonical_schemas": [
-      "server/src/lib/api/schemas/client.ts"
+      "server/src/lib/api/schemas/client.ts",
+      "server/src/lib/api/schemas/contact.ts"
     ]
   },
   {
@@ -2782,10 +3145,12 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiClientController.ts",
     "schema_imports": [
-      "server/src/lib/api/schemas/client.ts"
+      "server/src/lib/api/schemas/client.ts",
+      "server/src/lib/api/schemas/contact.ts"
     ],
     "canonical_schemas": [
-      "server/src/lib/api/schemas/client.ts"
+      "server/src/lib/api/schemas/client.ts",
+      "server/src/lib/api/schemas/contact.ts"
     ]
   },
   {
@@ -2797,10 +3162,12 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiClientController.ts",
     "schema_imports": [
-      "server/src/lib/api/schemas/client.ts"
+      "server/src/lib/api/schemas/client.ts",
+      "server/src/lib/api/schemas/contact.ts"
     ],
     "canonical_schemas": [
-      "server/src/lib/api/schemas/client.ts"
+      "server/src/lib/api/schemas/client.ts",
+      "server/src/lib/api/schemas/contact.ts"
     ]
   },
   {
@@ -2811,10 +3178,12 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiClientController.ts",
     "schema_imports": [
-      "server/src/lib/api/schemas/client.ts"
+      "server/src/lib/api/schemas/client.ts",
+      "server/src/lib/api/schemas/contact.ts"
     ],
     "canonical_schemas": [
-      "server/src/lib/api/schemas/client.ts"
+      "server/src/lib/api/schemas/client.ts",
+      "server/src/lib/api/schemas/contact.ts"
     ]
   },
   {
@@ -2825,10 +3194,12 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiClientController.ts",
     "schema_imports": [
-      "server/src/lib/api/schemas/client.ts"
+      "server/src/lib/api/schemas/client.ts",
+      "server/src/lib/api/schemas/contact.ts"
     ],
     "canonical_schemas": [
-      "server/src/lib/api/schemas/client.ts"
+      "server/src/lib/api/schemas/client.ts",
+      "server/src/lib/api/schemas/contact.ts"
     ]
   },
   {
@@ -2971,6 +3342,21 @@
     ]
   },
   {
+    "route_path": "/api/v1/contacts/{id}/contact-groups",
+    "edition": "CE",
+    "methods": [
+      "GET",
+      "PUT"
+    ],
+    "controller_file": "server/src/lib/api/controllers/ApiContactGroupController.ts",
+    "schema_imports": [
+      "server/src/lib/api/schemas/contactGroup.ts"
+    ],
+    "canonical_schemas": [
+      "server/src/lib/api/schemas/contactGroup.ts"
+    ]
+  },
+  {
     "route_path": "/api/v1/contract-line-templates",
     "edition": "CE",
     "methods": [
@@ -3061,7 +3447,8 @@
     "route_path": "/api/v1/contract-lines/bulk/delete",
     "edition": "CE",
     "methods": [
-      "DELETE"
+      "DELETE",
+      "POST"
     ],
     "controller_file": "server/src/lib/api/controllers/ApiContractLineController.ts",
     "schema_imports": [
@@ -3075,7 +3462,8 @@
     "route_path": "/api/v1/contract-lines/bulk/remove-services",
     "edition": "CE",
     "methods": [
-      "DELETE"
+      "DELETE",
+      "POST"
     ],
     "controller_file": "server/src/lib/api/controllers/ApiContractLineController.ts",
     "schema_imports": [
@@ -3233,6 +3621,55 @@
     ]
   },
   {
+    "route_path": "/api/v1/contracts/{contractId}",
+    "edition": "CE",
+    "methods": [
+      "DELETE",
+      "GET",
+      "PATCH",
+      "PUT"
+    ],
+    "controller_file": "server/src/lib/api/controllers/ApiContractLineController.ts",
+    "schema_imports": [
+      "server/src/lib/api/schemas/contractLineSchemas.ts"
+    ],
+    "canonical_schemas": [
+      "server/src/lib/api/schemas/contractLineSchemas.ts"
+    ]
+  },
+  {
+    "route_path": "/api/v1/contracts/{contractId}/assignments",
+    "edition": "CE",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "controller_file": "server/src/lib/api/controllers/ApiContractLineController.ts",
+    "schema_imports": [
+      "server/src/lib/api/schemas/contractLineSchemas.ts"
+    ],
+    "canonical_schemas": [
+      "server/src/lib/api/schemas/contractLineSchemas.ts"
+    ]
+  },
+  {
+    "route_path": "/api/v1/contracts/{contractId}/assignments/{clientContractId}",
+    "edition": "CE",
+    "methods": [
+      "DELETE",
+      "GET",
+      "PATCH",
+      "PUT"
+    ],
+    "controller_file": "server/src/lib/api/controllers/ApiContractLineController.ts",
+    "schema_imports": [
+      "server/src/lib/api/schemas/contractLineSchemas.ts"
+    ],
+    "canonical_schemas": [
+      "server/src/lib/api/schemas/contractLineSchemas.ts"
+    ]
+  },
+  {
     "route_path": "/api/v1/contracts/{contractId}/contract-lines",
     "edition": "CE",
     "methods": [
@@ -3274,11 +3711,16 @@
     "route_path": "/api/v1/documents",
     "edition": "CE",
     "methods": [
-      "GET"
+      "GET",
+      "POST"
     ],
-    "controller_file": "",
-    "schema_imports": [],
-    "canonical_schemas": []
+    "controller_file": "server/src/lib/api/controllers/ApiDocumentController.ts",
+    "schema_imports": [
+      "server/src/lib/api/schemas/documentAttach.ts"
+    ],
+    "canonical_schemas": [
+      "server/src/lib/api/schemas/documentAttach.ts"
+    ]
   },
   {
     "route_path": "/api/v1/email",
@@ -4803,6 +5245,20 @@
     ]
   },
   {
+    "route_path": "/api/v1/invoices/{id}/history",
+    "edition": "CE",
+    "methods": [
+      "GET"
+    ],
+    "controller_file": "server/src/lib/api/controllers/ApiInvoiceController.ts",
+    "schema_imports": [
+      "server/src/lib/api/schemas/invoiceSchemas.ts"
+    ],
+    "canonical_schemas": [
+      "server/src/lib/api/schemas/invoiceSchemas.ts"
+    ]
+  },
+  {
     "route_path": "/api/v1/invoices/{id}/items",
     "edition": "CE",
     "methods": [
@@ -5341,6 +5797,17 @@
     "methods": [
       "DELETE",
       "GET"
+    ],
+    "controller_file": "",
+    "schema_imports": [],
+    "canonical_schemas": []
+  },
+  {
+    "route_path": "/api/v1/mcp/events/settings",
+    "edition": "CE",
+    "methods": [
+      "GET",
+      "PUT"
     ],
     "controller_file": "",
     "schema_imports": [],
@@ -6361,10 +6828,12 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiProductController.ts",
     "schema_imports": [
-      "server/src/lib/api/schemas/productSchemas.ts"
+      "server/src/lib/api/schemas/productSchemas.ts",
+      "server/src/lib/api/schemas/common.ts"
     ],
     "canonical_schemas": [
-      "server/src/lib/api/schemas/productSchemas.ts"
+      "server/src/lib/api/schemas/productSchemas.ts",
+      "server/src/lib/api/schemas/common.ts"
     ]
   },
   {
@@ -6377,10 +6846,12 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiProductController.ts",
     "schema_imports": [
-      "server/src/lib/api/schemas/productSchemas.ts"
+      "server/src/lib/api/schemas/productSchemas.ts",
+      "server/src/lib/api/schemas/common.ts"
     ],
     "canonical_schemas": [
-      "server/src/lib/api/schemas/productSchemas.ts"
+      "server/src/lib/api/schemas/productSchemas.ts",
+      "server/src/lib/api/schemas/common.ts"
     ]
   },
   {
@@ -6392,9 +6863,11 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiProjectController.ts",
     "schema_imports": [
+      "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/project.ts"
     ],
     "canonical_schemas": [
+      "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/project.ts"
     ]
   },
@@ -6406,9 +6879,11 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiProjectController.ts",
     "schema_imports": [
+      "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/project.ts"
     ],
     "canonical_schemas": [
+      "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/project.ts"
     ]
   },
@@ -6420,9 +6895,11 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiProjectController.ts",
     "schema_imports": [
+      "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/project.ts"
     ],
     "canonical_schemas": [
+      "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/project.ts"
     ]
   },
@@ -6434,9 +6911,11 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiProjectController.ts",
     "schema_imports": [
+      "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/project.ts"
     ],
     "canonical_schemas": [
+      "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/project.ts"
     ]
   },
@@ -6448,9 +6927,11 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiProjectController.ts",
     "schema_imports": [
+      "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/project.ts"
     ],
     "canonical_schemas": [
+      "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/project.ts"
     ]
   },
@@ -6462,9 +6943,11 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiProjectController.ts",
     "schema_imports": [
+      "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/project.ts"
     ],
     "canonical_schemas": [
+      "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/project.ts"
     ]
   },
@@ -6476,9 +6959,11 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiProjectController.ts",
     "schema_imports": [
+      "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/project.ts"
     ],
     "canonical_schemas": [
+      "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/project.ts"
     ]
   },
@@ -6492,9 +6977,11 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiProjectController.ts",
     "schema_imports": [
+      "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/project.ts"
     ],
     "canonical_schemas": [
+      "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/project.ts"
     ]
   },
@@ -6507,9 +6994,11 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiProjectController.ts",
     "schema_imports": [
+      "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/project.ts"
     ],
     "canonical_schemas": [
+      "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/project.ts"
     ]
   },
@@ -6522,9 +7011,11 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiProjectController.ts",
     "schema_imports": [
+      "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/project.ts"
     ],
     "canonical_schemas": [
+      "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/project.ts"
     ]
   },
@@ -6582,9 +7073,11 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiProjectController.ts",
     "schema_imports": [
+      "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/project.ts"
     ],
     "canonical_schemas": [
+      "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/project.ts"
     ]
   },
@@ -6597,9 +7090,11 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiProjectController.ts",
     "schema_imports": [
+      "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/project.ts"
     ],
     "canonical_schemas": [
+      "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/project.ts"
     ]
   },
@@ -6612,9 +7107,11 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiProjectController.ts",
     "schema_imports": [
+      "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/project.ts"
     ],
     "canonical_schemas": [
+      "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/project.ts"
     ]
   },
@@ -6627,9 +7124,11 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiProjectController.ts",
     "schema_imports": [
+      "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/project.ts"
     ],
     "canonical_schemas": [
+      "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/project.ts"
     ]
   },
@@ -6641,9 +7140,11 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiProjectController.ts",
     "schema_imports": [
+      "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/project.ts"
     ],
     "canonical_schemas": [
+      "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/project.ts"
     ]
   },
@@ -6655,9 +7156,11 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiProjectController.ts",
     "schema_imports": [
+      "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/project.ts"
     ],
     "canonical_schemas": [
+      "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/project.ts"
     ]
   },
@@ -6669,9 +7172,11 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiProjectController.ts",
     "schema_imports": [
+      "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/project.ts"
     ],
     "canonical_schemas": [
+      "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/project.ts"
     ]
   },
@@ -7175,6 +7680,20 @@
     ]
   },
   {
+    "route_path": "/api/v1/quotes/{id}/archive",
+    "edition": "CE",
+    "methods": [
+      "POST"
+    ],
+    "controller_file": "server/src/lib/api/controllers/ApiQuoteController.ts",
+    "schema_imports": [
+      "server/src/lib/api/schemas/quoteSchemas.ts"
+    ],
+    "canonical_schemas": [
+      "server/src/lib/api/schemas/quoteSchemas.ts"
+    ]
+  },
+  {
     "route_path": "/api/v1/quotes/{id}/convert",
     "edition": "CE",
     "methods": [
@@ -7319,6 +7838,20 @@
   },
   {
     "route_path": "/api/v1/quotes/{id}/submit-for-approval",
+    "edition": "CE",
+    "methods": [
+      "POST"
+    ],
+    "controller_file": "server/src/lib/api/controllers/ApiQuoteController.ts",
+    "schema_imports": [
+      "server/src/lib/api/schemas/quoteSchemas.ts"
+    ],
+    "canonical_schemas": [
+      "server/src/lib/api/schemas/quoteSchemas.ts"
+    ]
+  },
+  {
+    "route_path": "/api/v1/quotes/import-ordered",
     "edition": "CE",
     "methods": [
       "POST"
@@ -8278,11 +8811,13 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiTicketController.ts",
     "schema_imports": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
     ],
     "canonical_schemas": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
@@ -8296,15 +8831,27 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiTicketController.ts",
     "schema_imports": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
     ],
     "canonical_schemas": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
     ]
+  },
+  {
+    "route_path": "/api/v1/tickets/categories",
+    "edition": "CE",
+    "methods": [
+      "GET"
+    ],
+    "controller_file": "",
+    "schema_imports": [],
+    "canonical_schemas": []
   },
   {
     "route_path": "/api/v1/tickets/from-asset",
@@ -8315,11 +8862,13 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiTicketController.ts",
     "schema_imports": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
     ],
     "canonical_schemas": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
@@ -8343,11 +8892,13 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiTicketController.ts",
     "schema_imports": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
     ],
     "canonical_schemas": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
@@ -8361,11 +8912,13 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiTicketController.ts",
     "schema_imports": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
     ],
     "canonical_schemas": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
@@ -8382,6 +8935,57 @@
     "canonical_schemas": []
   },
   {
+    "route_path": "/api/v1/tickets/templates",
+    "edition": "CE",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "controller_file": "server/src/lib/api/controllers/ApiTicketTemplateController.ts",
+    "schema_imports": [
+      "server/src/lib/api/schemas/common.ts",
+      "server/src/lib/api/schemas/ticketTemplate.ts"
+    ],
+    "canonical_schemas": [
+      "server/src/lib/api/schemas/common.ts",
+      "server/src/lib/api/schemas/ticketTemplate.ts"
+    ]
+  },
+  {
+    "route_path": "/api/v1/tickets/templates/{templateId}",
+    "edition": "CE",
+    "methods": [
+      "DELETE",
+      "GET",
+      "PUT"
+    ],
+    "controller_file": "server/src/lib/api/controllers/ApiTicketTemplateController.ts",
+    "schema_imports": [
+      "server/src/lib/api/schemas/common.ts",
+      "server/src/lib/api/schemas/ticketTemplate.ts"
+    ],
+    "canonical_schemas": [
+      "server/src/lib/api/schemas/common.ts",
+      "server/src/lib/api/schemas/ticketTemplate.ts"
+    ]
+  },
+  {
+    "route_path": "/api/v1/tickets/templates/{templateId}/instantiate",
+    "edition": "CE",
+    "methods": [
+      "POST"
+    ],
+    "controller_file": "server/src/lib/api/controllers/ApiTicketTemplateController.ts",
+    "schema_imports": [
+      "server/src/lib/api/schemas/common.ts",
+      "server/src/lib/api/schemas/ticketTemplate.ts"
+    ],
+    "canonical_schemas": [
+      "server/src/lib/api/schemas/common.ts",
+      "server/src/lib/api/schemas/ticketTemplate.ts"
+    ]
+  },
+  {
     "route_path": "/api/v1/tickets/{id}",
     "edition": "CE",
     "methods": [
@@ -8391,11 +8995,13 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiTicketController.ts",
     "schema_imports": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
     ],
     "canonical_schemas": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
@@ -8410,11 +9016,13 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiTicketController.ts",
     "schema_imports": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
     ],
     "canonical_schemas": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
@@ -8428,11 +9036,13 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiTicketController.ts",
     "schema_imports": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
     ],
     "canonical_schemas": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
@@ -8447,11 +9057,13 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiTicketController.ts",
     "schema_imports": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
     ],
     "canonical_schemas": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
@@ -8465,11 +9077,13 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiTicketController.ts",
     "schema_imports": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
     ],
     "canonical_schemas": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
@@ -8483,11 +9097,13 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiTicketController.ts",
     "schema_imports": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
     ],
     "canonical_schemas": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
@@ -8503,11 +9119,13 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiTicketController.ts",
     "schema_imports": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
     ],
     "canonical_schemas": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
@@ -8521,11 +9139,13 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiTicketController.ts",
     "schema_imports": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
     ],
     "canonical_schemas": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
@@ -8539,11 +9159,13 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiTicketController.ts",
     "schema_imports": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
     ],
     "canonical_schemas": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
@@ -8557,11 +9179,13 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiTicketController.ts",
     "schema_imports": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
     ],
     "canonical_schemas": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
@@ -8575,11 +9199,13 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiTicketController.ts",
     "schema_imports": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
     ],
     "canonical_schemas": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
@@ -8594,11 +9220,13 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiTicketController.ts",
     "schema_imports": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
     ],
     "canonical_schemas": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
@@ -8612,11 +9240,13 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiTicketController.ts",
     "schema_imports": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
     ],
     "canonical_schemas": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
@@ -8631,11 +9261,13 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiTicketController.ts",
     "schema_imports": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
     ],
     "canonical_schemas": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
@@ -8649,11 +9281,13 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiTicketController.ts",
     "schema_imports": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
     ],
     "canonical_schemas": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
@@ -8677,11 +9311,13 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiTicketController.ts",
     "schema_imports": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
     ],
     "canonical_schemas": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
@@ -8696,11 +9332,13 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiTicketController.ts",
     "schema_imports": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
     ],
     "canonical_schemas": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
@@ -8715,11 +9353,13 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiTicketController.ts",
     "schema_imports": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
     ],
     "canonical_schemas": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
@@ -8733,11 +9373,13 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiTicketController.ts",
     "schema_imports": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
     ],
     "canonical_schemas": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
@@ -8751,11 +9393,13 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiTicketController.ts",
     "schema_imports": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
     ],
     "canonical_schemas": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
@@ -8770,11 +9414,13 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiTicketController.ts",
     "schema_imports": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
     ],
     "canonical_schemas": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
@@ -8789,11 +9435,13 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiTicketController.ts",
     "schema_imports": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
     ],
     "canonical_schemas": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
@@ -8808,14 +9456,32 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiTicketController.ts",
     "schema_imports": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
     ],
     "canonical_schemas": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
+    ]
+  },
+  {
+    "route_path": "/api/v1/tickets/{id}/project-links",
+    "edition": "CE",
+    "methods": [
+      "GET"
+    ],
+    "controller_file": "server/src/lib/api/controllers/ApiProjectController.ts",
+    "schema_imports": [
+      "server/src/lib/api/schemas/common.ts",
+      "server/src/lib/api/schemas/project.ts"
+    ],
+    "canonical_schemas": [
+      "server/src/lib/api/schemas/common.ts",
+      "server/src/lib/api/schemas/project.ts"
     ]
   },
   {
@@ -8826,11 +9492,13 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiTicketController.ts",
     "schema_imports": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
     ],
     "canonical_schemas": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
@@ -8845,11 +9513,13 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiTicketController.ts",
     "schema_imports": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
     ],
     "canonical_schemas": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
@@ -8863,11 +9533,36 @@
     ],
     "controller_file": "server/src/lib/api/controllers/ApiTicketController.ts",
     "schema_imports": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
     ],
     "canonical_schemas": [
+      "server/src/lib/api/schemas/documentAttach.ts",
+      "server/src/lib/api/schemas/ticket.ts",
+      "server/src/lib/api/schemas/common.ts",
+      "server/src/lib/api/schemas/ticketBundle.ts"
+    ]
+  },
+  {
+    "route_path": "/api/v1/tickets/{id}/watchers",
+    "edition": "CE",
+    "methods": [
+      "DELETE",
+      "GET",
+      "PATCH",
+      "POST"
+    ],
+    "controller_file": "server/src/lib/api/controllers/ApiTicketController.ts",
+    "schema_imports": [
+      "server/src/lib/api/schemas/documentAttach.ts",
+      "server/src/lib/api/schemas/ticket.ts",
+      "server/src/lib/api/schemas/common.ts",
+      "server/src/lib/api/schemas/ticketBundle.ts"
+    ],
+    "canonical_schemas": [
+      "server/src/lib/api/schemas/documentAttach.ts",
       "server/src/lib/api/schemas/ticket.ts",
       "server/src/lib/api/schemas/common.ts",
       "server/src/lib/api/schemas/ticketBundle.ts"
@@ -8923,6 +9618,20 @@
       "DELETE",
       "POST",
       "PUT"
+    ],
+    "controller_file": "server/src/lib/api/controllers/ApiTimeEntryController.ts",
+    "schema_imports": [
+      "server/src/lib/api/schemas/timeEntry.ts"
+    ],
+    "canonical_schemas": [
+      "server/src/lib/api/schemas/timeEntry.ts"
+    ]
+  },
+  {
+    "route_path": "/api/v1/time-entries/cancel-tracking/{sessionId}",
+    "edition": "CE",
+    "methods": [
+      "POST"
     ],
     "controller_file": "server/src/lib/api/controllers/ApiTimeEntryController.ts",
     "schema_imports": [
@@ -9971,6 +10680,17 @@
     "edition": "CE",
     "methods": [
       "GET",
+      "POST"
+    ],
+    "controller_file": "",
+    "schema_imports": [],
+    "canonical_schemas": []
+  },
+  {
+    "route_path": "/api/webhooks/datto",
+    "edition": "CE",
+    "methods": [
+      "OPTIONS",
       "POST"
     ],
     "controller_file": "",
@@ -11618,6 +12338,17 @@
   },
   {
     "route_path": "/api/webhooks/ai-gateway",
+    "edition": "EE",
+    "methods": [
+      "OPTIONS",
+      "POST"
+    ],
+    "controller_file": "",
+    "schema_imports": [],
+    "canonical_schemas": []
+  },
+  {
+    "route_path": "/api/webhooks/datto",
     "edition": "EE",
     "methods": [
       "OPTIONS",
