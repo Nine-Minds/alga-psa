@@ -471,7 +471,8 @@ describe('buildTicketSearchPredicate', () => {
       { id: 'short', title: 'Unrelated subject', ticket_number: 'TIC0002826', status_name: 'Unrelated status', priority_name: 'Unrelated priority' },
       { id: 'long', title: 'Another unrelated subject', ticket_number: 'TIC00028260', status_name: 'Another status', priority_name: 'Another priority' },
     ];
-    expect(rows.slice(1).filter(buildTicketSearchPredicate(query, rows)).map(({ id }) => id)).toEqual(longerOnlyExpected);
+    const longerOnly = rows.slice(1);
+    expect(longerOnly.filter(buildTicketSearchPredicate(query, longerOnly)).map(({ id }) => id)).toEqual(longerOnlyExpected);
     expect(rows.filter(buildTicketSearchPredicate(query, rows)).map(({ id }) => id)).toEqual(bothExpected);
   });
 
