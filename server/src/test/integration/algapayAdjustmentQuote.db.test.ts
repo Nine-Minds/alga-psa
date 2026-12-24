@@ -1110,6 +1110,10 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
   });
 
   it.each([
+    ['transaction_id', 'transaction_id'],
+    ['transaction_id', 'resolution_transaction_id'],
+    ['resolution_transaction_id', 'transaction_id'],
+    ['resolution_transaction_id', 'resolution_transaction_id'],
     ['allocation_id', 'resolution_allocation_id'],
     ['allocation_id', 'allocation_id'],
     ['resolution_allocation_id', 'allocation_id'],
@@ -1135,7 +1139,7 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     expect(success(await quote(sibling))).toEqual(beforeB);
   });
 
-  it('checks a verified late opening allocation against other disputes on the invoice', async () => {
+  it('checks verified late opening identities against other disputes on the invoice', async () => {
     const f = await fixture(25000);
     const sibling = await f.payment(25000);
     const a = await recordResolution(f, 'won');
@@ -1151,6 +1155,15 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     expectUnresolvedEvidence(await quote(f.ids));
     expectUnresolvedEvidence(await quote(sibling));
     await late.update({ allocation_id: opening.allocationId });
+    expect(success(await quote(f.ids))).toEqual(beforeA);
+    expect(success(await quote(sibling))).toEqual(beforeB);
+
+    // The late opening transaction belongs to A even though A retains its resolution IDs.
+    const original = await b.dispute.clone().first('transaction_id');
+    await b.dispute.clone().update({ transaction_id: opening.transactionId });
+    expectUnresolvedEvidence(await quote(f.ids));
+    expectUnresolvedEvidence(await quote(sibling));
+    await b.dispute.update(original);
     expect(success(await quote(f.ids))).toEqual(beforeA);
     expect(success(await quote(sibling))).toEqual(beforeB);
   });
@@ -1170,7 +1183,10 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
       const { dispute } = await recordWinWithOpening(separate);
       await dispute.clone().update({ original_transaction_id: win.transactionId });
       expect(success(await quote())).toEqual(before);
-      await dispute.update({ original_transaction_id: separate.ids.transactionId, allocation_id: win.allocationId });
+      const original = await dispute.clone().first('transaction_id');
+      await dispute.clone().update({ original_transaction_id: separate.ids.transactionId, transaction_id: win.transactionId });
+      expect(success(await quote())).toEqual(before);
+      await dispute.update({ ...original, allocation_id: win.allocationId });
       expect(success(await quote())).toEqual(before);
     }
   });
