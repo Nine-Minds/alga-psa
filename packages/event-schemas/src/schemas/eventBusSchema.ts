@@ -52,6 +52,7 @@ import {
   projectTaskDependencyBlockedEventPayloadSchema,
   projectTaskDependencyUnblockedEventPayloadSchema,
   projectTaskStatusChangedEventPayloadSchema,
+  projectTaskUnassignedEventPayloadSchema,
   projectUpdatedEventPayloadSchema,
 } from './domain/projectEventSchemas';
 import {
@@ -333,6 +334,7 @@ const CORE_EVENT_TYPES = [
   'PROJECT_STATUS_CHANGED',
   'PROJECT_TASK_CREATED',
   'PROJECT_TASK_STATUS_CHANGED',
+  'PROJECT_TASK_UNASSIGNED',
   'PROJECT_TASK_COMPLETED',
   'PROJECT_TASK_DEPENDENCY_BLOCKED',
   'PROJECT_TASK_DEPENDENCY_UNBLOCKED',
@@ -802,6 +804,38 @@ export const ProjectTaskSearchEventPayloadSchema = BasePayloadSchema.extend({
   changes: z.record(z.string(), z.unknown()).optional(),
 });
 
+/** The task as it was just before its row was removed: consumers cannot read it back. */
+export const ProjectTaskDeletedSnapshotSchema = z.object({
+  taskId: z.string().guid(),
+  taskName: z.string().nullable(),
+  description: z.string().nullable(),
+  wbsCode: z.string().nullable(),
+  projectId: z.string().guid(),
+  projectName: z.string().nullable(),
+  clientId: z.string().guid().nullable(),
+  clientName: z.string().nullable(),
+  phaseId: z.string().guid().nullable(),
+  phaseName: z.string().nullable(),
+  statusId: z.string().guid().nullable(),
+  statusName: z.string().nullable(),
+  isClosed: z.boolean(),
+  assignedTo: z.string().guid().nullable(),
+  assignedToName: z.string().nullable(),
+  assignedTeamId: z.string().guid().nullable(),
+  estimatedHours: z.number().nullable(),
+  actualHours: z.number().nullable(),
+  startDate: z.string().nullable(),
+  dueDate: z.string().nullable(),
+  priorityId: z.string().guid().nullable(),
+  priorityName: z.string().nullable(),
+});
+
+export type ProjectTaskDeletedSnapshot = z.infer<typeof ProjectTaskDeletedSnapshotSchema>;
+
+export const ProjectTaskDeletedPayloadSchema = ProjectTaskSearchEventPayloadSchema.extend({
+  task: ProjectTaskDeletedSnapshotSchema.optional(),
+});
+
 // Task comment event payload schemas
 export const TaskCommentAddedPayloadSchema = BasePayloadSchema.extend({
   taskId: z.string().guid(),
@@ -829,6 +863,10 @@ export const TaskCommentDeletedPayloadSchema = BasePayloadSchema.extend({
   projectId: z.string().guid(),
   userId: z.string().guid().optional(),
   taskCommentId: z.string().guid(),
+  // The thread row can be gone with the comment, so its identity and audience travel with the event.
+  threadId: z.string().guid().nullable().optional(),
+  parentCommentId: z.string().guid().nullable().optional(),
+  collaborationAudience: z.string().nullable().optional(),
   taskName: z.string().optional(),
   timestamp: z.string().datetime().optional(),
 });
@@ -1413,7 +1451,7 @@ export const CorePayloadSchemas = {
   PROJECT_PHASE_UPDATED: ProjectPhaseEventPayloadSchema,
   PROJECT_PHASE_DELETED: ProjectPhaseEventPayloadSchema,
   PROJECT_TASK_UPDATED: ProjectTaskSearchEventPayloadSchema,
-  PROJECT_TASK_DELETED: ProjectTaskSearchEventPayloadSchema,
+  PROJECT_TASK_DELETED: ProjectTaskDeletedPayloadSchema,
   PROJECT_TASK_ASSIGNED: ProjectTaskAssignedPayloadSchema,
   PROJECT_TASK_ADDITIONAL_AGENT_ASSIGNED: ProjectTaskAdditionalAgentPayloadSchema,
   TASK_COMMENT_ADDED: TaskCommentAddedPayloadSchema,
@@ -1426,6 +1464,7 @@ export const CorePayloadSchemas = {
   PROJECT_STATUS_CHANGED: projectStatusChangedEventPayloadSchema,
   PROJECT_TASK_CREATED: projectTaskCreatedEventPayloadSchema,
   PROJECT_TASK_STATUS_CHANGED: projectTaskStatusChangedEventPayloadSchema,
+  PROJECT_TASK_UNASSIGNED: projectTaskUnassignedEventPayloadSchema,
   PROJECT_TASK_COMPLETED: projectTaskCompletedEventPayloadSchema,
   PROJECT_TASK_DEPENDENCY_BLOCKED: projectTaskDependencyBlockedEventPayloadSchema,
   PROJECT_TASK_DEPENDENCY_UNBLOCKED: projectTaskDependencyUnblockedEventPayloadSchema,
