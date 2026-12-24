@@ -442,7 +442,7 @@ export const updateProjectStagingBox = withAuth(async (
   const g = await gate(user, tenant, projectId, 'update');
   if (isGateError(g)) return g;
   await assertContainerInProject(g.db, tenant, projectId, containerId);
-  return updateContainer(g.db, tenant, containerId, patch ?? {});
+  return withCustody(user, tenant, (custody) => updateContainer(g.db, tenant, containerId, patch ?? {}, userId(user), custody));
 }));
 
 export const deleteProjectStagingBox = withAuth(async (

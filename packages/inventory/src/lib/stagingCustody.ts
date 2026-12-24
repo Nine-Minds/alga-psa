@@ -260,6 +260,37 @@ export async function custodySealContainer(
 }
 
 /**
+ * A box moved to a new stock location: its client assets are physically moved with it, so each one still
+ * in the box (open episode, `in_office`, `bin = identifier`) gets a `moved` event to the new location, bin
+ * unchanged. Not a membership change, so it is allowed while sealed. Stale assets are skipped.
+ */
+export async function custodyMoveContainer(
+  trx: Trx,
+  tenant: string,
+  containerId: string,
+  newLocationId: string,
+  performedBy: Actor,
+  ctx: StagingCustodyContext | undefined,
+): Promise<void> {
+  const assets = await boxClientAssets(trx, tenant, containerId);
+  if (assets.length === 0) return;
+  const box = await loadBox(trx, tenant, containerId);
+  for (const { asset_id } of assets) {
+    await authorize(ctx, trx, asset_id);
+    const episode = await loadOpenEpisode(trx, tenant, asset_id);
+    if (!episode || episode.state !== 'in_office' || episode.bin !== box.identifier) continue;
+    if (episode.location_id === newLocationId) continue;
+    await record(trx, tenant, performedBy, episode, {
+      event_type: 'moved',
+      location_id: newLocationId,
+      bin: box.identifier,
+      note: `${box.identifier} moved`,
+      document_ids: [],
+    }, ctx);
+  }
+}
+
+/**
  * A box being force-reopened by a release cascade: the same `unsealed` facts, for the client assets in the
  * given boxes, before their members go.
  */

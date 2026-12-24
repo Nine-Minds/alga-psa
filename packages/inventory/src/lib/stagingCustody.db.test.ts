@@ -23,7 +23,7 @@ import { insertTestAssets } from '../../../../shared/test-utils/assetFixtures';
 import { openCustody } from '@alga-psa/assets/lib/custody/openCustody';
 import { recordCustodyEvent } from '@alga-psa/assets/lib/custody/recordCustodyEvent';
 import { addClientLines, installLines, releaseLines, releaseStagingForProject, releaseStagingForTasks } from './staging';
-import { createContainer, listContainers, packLines, reopenContainer, sealContainer, stagingContainerIdentifier, unpackLine } from './stagingContainers';
+import { createContainer, listContainers, packLines, reopenContainer, sealContainer, stagingContainerIdentifier, unpackLine, updateContainer } from './stagingContainers';
 import { createStagingCustodyContext, publishStagingCustody, type StagingCustodyPublication } from './stagingCustody';
 import { createInventoryTestTenant, getInventoryTestDatabaseConnection } from '../test-utils/inventoryTestDatabase';
 
@@ -325,6 +325,99 @@ describe('release paths never close custody', () => {
     await releaseLines(db(), TENANT, [x.line.staging_line_id], USER);
     expect((await events(x.assetId)).length).toBe(before);
     expect((await episodes(x.assetId))[0].closed_at).toBeNull();
+  });
+});
+
+describe('box location change', () => {
+  const makeLocation = async (): Promise<string> =>
+    (await trx()('stock_locations').insert({ tenant: TENANT, location_id: randomUUID(), name: `Move target ${randomUUID().slice(0, 6)}`, location_type: 'warehouse', is_default: false, is_active: true }).returning('location_id'))[0].location_id;
+
+  const packedBox = async (opts: { sealed?: boolean } = {}) => {
+    const { projectId } = await makeProject();
+    const x = await stageAsset(projectId);
+    const { box, identifier } = await openBox(projectId, { stock_location_id: LOCATION });
+    await packLines(db(), TENANT, box.container_id, [{ staging_line_id: x.line.staging_line_id }], USER);
+    if (opts.sealed) await sealContainer(db(), TENANT, box.container_id, USER);
+    return { ...x, box, identifier };
+  };
+  const allowed = () => createStagingCustodyContext({ tenant: TENANT, user: { user_id: USER, user_type: 'internal' }, canUpdateAssets: true });
+
+  it('open box: the episode follows the box, bin unchanged, exactly one moved event', async () => {
+    const x = await packedBox();
+    const target = await makeLocation();
+    const before = (await events(x.assetId)).length;
+    const ctx = allowed();
+    await updateContainer(db(), TENANT, x.box.container_id, { stock_location_id: target }, USER, ctx);
+    const [episode] = await episodes(x.assetId);
+    expect(episode).toMatchObject({ location_id: target, bin: x.identifier, state: 'in_office', closed_at: null });
+    const added = (await events(x.assetId)).slice(before);
+    expect(added).toHaveLength(1);
+    expect(added[0]).toMatchObject({ event_type: 'moved', from_location_id: LOCATION, to_location_id: target, from_bin: x.identifier, to_bin: x.identifier });
+    expect(ctx.publications).toHaveLength(1);
+  });
+
+  it('sealed box: same result, stays sealed, no sealed / unsealed events', async () => {
+    const x = await packedBox({ sealed: true });
+    const target = await makeLocation();
+    const before = await eventTypes(x.assetId);
+    await updateContainer(db(), TENANT, x.box.container_id, { stock_location_id: target }, USER, allowed());
+    const [episode] = await episodes(x.assetId);
+    expect(episode).toMatchObject({ location_id: target, bin: x.identifier });
+    const after = await events(x.assetId);
+    expect(after.slice(before.length).map((e: any) => e.event_type)).toEqual(['moved']);
+    expect(after.filter((e: any) => e.event_type === 'sealed')).toHaveLength(1);
+    expect(after.filter((e: any) => e.event_type === 'unsealed')).toHaveLength(0);
+    expect((await trx()('staging_containers').where({ tenant: TENANT, container_id: x.box.container_id }).first()).status).toBe('sealed');
+  });
+
+  it('an asset already moved out of the bin gets no event', async () => {
+    const x = await packedBox();
+    const [episode] = await episodes(x.assetId);
+    await recordCustodyEvent(trx(), TENANT, USER, episode.custody_id, { event_type: 'moved', bin: null, note: 'taken out', document_ids: [] });
+    const before = (await events(x.assetId)).length;
+    const target = await makeLocation();
+    await updateContainer(db(), TENANT, x.box.container_id, { stock_location_id: target }, USER, allowed());
+    expect((await events(x.assetId)).length).toBe(before);
+    expect((await episodes(x.assetId))[0]).toMatchObject({ location_id: LOCATION, bin: null });
+  });
+
+  it('edits that do not change the location write no custody events', async () => {
+    const x = await packedBox();
+    const before = (await events(x.assetId)).length;
+    await updateContainer(db(), TENANT, x.box.container_id, { name: 'Renamed', notes: 'Fragile' }, USER, allowed());
+    await updateContainer(db(), TENANT, x.box.container_id, { stock_location_id: LOCATION }, USER, allowed());
+    expect((await events(x.assetId)).length).toBe(before);
+    expect((await episodes(x.assetId))[0].location_id).toBe(LOCATION);
+  });
+
+  it('clearing the location writes no custody event and leaves the episode alone', async () => {
+    const x = await packedBox();
+    const before = (await events(x.assetId)).length;
+    await updateContainer(db(), TENANT, x.box.container_id, { stock_location_id: null }, USER, allowed());
+    expect((await events(x.assetId)).length).toBe(before);
+    expect((await episodes(x.assetId))[0]).toMatchObject({ location_id: LOCATION, bin: x.identifier });
+  });
+
+  it('without asset:update the change is refused custody_forbidden and nothing is written', async () => {
+    const x = await packedBox();
+    const target = await makeLocation();
+    const before = (await events(x.assetId)).length;
+    const denied = createStagingCustodyContext({ tenant: TENANT, user: { user_id: USER, user_type: 'internal' }, canUpdateAssets: false });
+    const sp = await trx().transaction();
+    await expect(updateContainer(sp as unknown as Knex, TENANT, x.box.container_id, { stock_location_id: target }, USER, denied))
+      .rejects.toMatchObject({ name: 'StagingError', code: 'custody_forbidden' });
+    await sp.rollback();
+    expect((await trx()('staging_containers').where({ tenant: TENANT, container_id: x.box.container_id }).first()).stock_location_id).toBe(LOCATION);
+    expect((await episodes(x.assetId))[0].location_id).toBe(LOCATION);
+    expect((await events(x.assetId)).length).toBe(before);
+  });
+
+  it('moving a box writes no stock or billing rows', async () => {
+    const x = await packedBox();
+    const target = await makeLocation();
+    const stock = await stockRows();
+    await updateContainer(db(), TENANT, x.box.container_id, { stock_location_id: target }, USER, allowed());
+    expect(await stockRows()).toEqual(stock);
   });
 });
 

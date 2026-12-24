@@ -3,6 +3,7 @@ import type { IProjectStagingLine, IStagingContainer, IStagingContainerMember } 
 import { assertTaskInProject, normalizeStagingLine, StagingError, stageLineInTransaction } from './staging';
 import {
   custodyPackLine,
+  custodyMoveContainer,
   custodySealContainer,
   custodyUnpackLine,
   type StagingCustodyContext,
@@ -107,16 +108,24 @@ export async function createContainer(
   });
 }
 
-/** Edit a box's name, task, location or notes. Allowed while sealed: none of these change its contents. */
+/**
+ * Edit a box's name, task, location or notes. Allowed while sealed: none of these change its contents.
+ * Moving a box to a (different, non-null) location is a physical move of its client assets, so their
+ * custody episodes move with it in the same transaction. Clearing the location leaves custody alone,
+ * as packing into a location-less box does.
+ */
 export async function updateContainer(
   db: Knex,
   tenant: string,
   containerId: string,
   patch: Partial<Omit<StagingContainerInput, 'project_id'>>,
+  performedBy: string | null = null,
+  custody?: StagingCustodyContext,
 ): Promise<IStagingContainer> {
   return runInTransaction(db, async (trx) => {
     const container = await lockContainer(trx, tenant, containerId);
     const update: Record<string, unknown> = { updated_at: trx.fn.now() };
+    let movedTo: string | null = null;
     if ('name' in patch) update.name = cleanText(patch.name, 'name');
     if ('task_id' in patch) {
       await assertTaskInProject(trx, tenant, container.project_id, patch.task_id);
@@ -125,10 +134,14 @@ export async function updateContainer(
     if ('stock_location_id' in patch) {
       await assertLocation(trx, tenant, patch.stock_location_id);
       update.stock_location_id = patch.stock_location_id ?? null;
+      if (patch.stock_location_id && patch.stock_location_id !== container.stock_location_id) {
+        movedTo = patch.stock_location_id;
+      }
     }
     if ('location_note' in patch) update.location_note = cleanText(patch.location_note, 'location_note');
     if ('notes' in patch) update.notes = cleanText(patch.notes, 'notes');
     const [row] = await trx('staging_containers').where({ tenant, container_id: containerId }).update(update).returning('*');
+    if (movedTo) await custodyMoveContainer(trx, tenant, containerId, movedTo, performedBy, custody);
     return row as IStagingContainer;
   });
 }
