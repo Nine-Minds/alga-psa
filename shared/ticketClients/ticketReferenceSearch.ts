@@ -66,23 +66,19 @@ export function resolveTicketNumberMatches(
   if (!query.isExplicitLabel && query.literalReference !== query.reference && numbers.includes(query.literalReference)) {
     return new Set([query.literalReference]);
   }
-  if (!/^\d+$/.test(query.reference) && numbers.includes(query.reference)) {
+  const numeric = /^\d+$/.test(query.reference);
+  if ((query.isExplicitLabel || !numeric) && numbers.includes(query.reference)) {
     return new Set([query.reference]);
   }
 
-  if (query.isExplicitLabel && !/^\d+$/.test(query.reference)) {
-    // The labeled year-only form is a documented partial reference. For other
-    // explicit references, an immediately continuing digit means the candidate
-    // is a different, longer ticket number.
-    const isYearOnlyPartial = /(?:19|20)\d{2}$/.test(query.reference);
-    const digitsAfterYear = query.reference.match(/(?:19|20)\d{2}(\d+)$/)?.[1].length;
-    const trailingDigits = digitsAfterYear ?? query.reference.match(/\d+$/)?.[0].length ?? 0;
-    const isCompleteReference = !isYearOnlyPartial && trailingDigits >= 7;
+  if (query.isExplicitLabel) {
+    // Portal ALGA references have a four-digit year and seven-digit serial.
+    // Keep the documented incremental search through the sixth serial digit.
+    const partialAlgaReference = /^alga\d{4,10}$/.test(query.reference);
     return new Set(numbers.filter((number) => {
-      const start = number.indexOf(query.reference);
-      if (start < 0 || (isCompleteReference && start !== 0)) return false;
-      const nextCharacter = number[start + query.reference.length];
-      return !isCompleteReference || !nextCharacter || !/\d/.test(nextCharacter);
+      if (partialAlgaReference) return number.includes(query.reference);
+      if (numeric) return number.endsWith(query.reference);
+      return number.startsWith(query.reference) && !/\d/.test(number.charAt(query.reference.length));
     }));
   }
 

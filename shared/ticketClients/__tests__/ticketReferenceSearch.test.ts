@@ -144,4 +144,18 @@ describe('ticketReferenceSearch', () => {
       'alga20260002826',
     ]);
   });
+
+  it('rejects a year-shaped complete reference continued by another digit', () => {
+    expect([...resolveTicketNumberMatches(['TIC00020260'], parseTicketSearchQuery('Ticket #TIC0002026'))]).toEqual([]);
+    expect([...resolveTicketNumberMatches(['TIC20260010'], parseTicketSearchQuery('Ticket #TIC2026001'))]).toEqual([]);
+    expect([...resolveTicketNumberMatches(['ALGA-2026-0002826'], parseTicketSearchQuery('Ticket #ALGA-2026'))]).toEqual([
+      'alga20260002826',
+    ]);
+  });
+
+  it('uses exact matching for explicitly labeled numeric references, but substring matching when unmarked', () => {
+    const numbers = ['2826', '28260'];
+    expect([...resolveTicketNumberMatches(numbers, parseTicketSearchQuery('Ticket #2826'))]).toEqual(['2826']);
+    expect([...resolveTicketNumberMatches(numbers, parseTicketSearchQuery('2826'))]).toEqual(['2826', '28260']);
+  });
 });

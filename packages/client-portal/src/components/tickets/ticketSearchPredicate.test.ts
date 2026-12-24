@@ -232,7 +232,7 @@ describe('buildTicketSearchPredicate', () => {
     ['Ticket #ALGA 2026 0002826', ['ALGA-2026-0002826', 'ALGA-2026-00028260'], ['short']],
   ])('matches only expected row identities for %j with loaded numbers %j', (query, numbers, expectedIds) => {
     const rows = numbers.map((ticket_number, index) => ({
-      id: index === 0 && ticket_number.endsWith('60') ? 'long' : 'short',
+      id: ticket_number.endsWith('60') ? 'long' : 'short',
       title: `Unrelated subject ${index}`,
       ticket_number,
       status_name: `Unrelated status ${index}`,
@@ -248,6 +248,15 @@ describe('buildTicketSearchPredicate', () => {
     ];
     expect(rows.filter(buildTicketSearchPredicate('2826', rows)).map(({ id }) => id)).toEqual(['numeric', 'alga']);
     expect(rows.filter(buildTicketSearchPredicate('Ticket #ALGA-2026-0002826', rows)).map(({ id }) => id)).toEqual(['alga']);
+  });
+
+  it('uses exact matching for explicitly labeled numeric references', () => {
+    const rows = [
+      { id: 'exact', title: 'Unrelated subject', ticket_number: '2826', status_name: 'Unrelated state', priority_name: 'Unrelated priority' },
+      { id: 'longer', title: 'Unrelated subject', ticket_number: '28260', status_name: 'Unrelated state', priority_name: 'Unrelated priority' },
+    ];
+    expect(rows.filter(buildTicketSearchPredicate('Ticket #2826', rows)).map(({ id }) => id)).toEqual(['exact']);
+    expect(rows.filter(buildTicketSearchPredicate('2826', rows)).map(({ id }) => id)).toEqual(['exact', 'longer']);
   });
 
   it('keeps the labeled year partial across numbers that continue with digits', () => {
