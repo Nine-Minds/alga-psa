@@ -100,6 +100,13 @@ async function getStripePaymentConfig(tenantId: string): Promise<StripePaymentCo
   return { secretKey, webhookSecret, publishableKey };
 }
 
+/** The create returned no session and an exhaustive reservation lookup found none. */
+export class StripeCheckoutSessionNotObservedError extends Error {
+  constructor(cause: unknown) {
+    super(cause instanceof Error ? cause.message : 'Stripe Checkout submission failed', { cause });
+  }
+}
+
 export class StripePaymentProvider implements PaymentProvider {
   readonly providerType = 'stripe';
 
@@ -531,14 +538,16 @@ export class StripePaymentProvider implements PaymentProvider {
       if (found) return found;
       throw new Error('Stripe Checkout creation is still pending');
     }
+    let created: Stripe.Checkout.Session | undefined;
     try {
-      const created = await stripe.checkout.sessions.create(params, { idempotencyKey: `invoice-checkout:${reservationId}` });
+      created = await stripe.checkout.sessions.create(params, { idempotencyKey: `invoice-checkout:${reservationId}` });
       // A replay can return the original open snapshot after the session settled.
       return await stripe.checkout.sessions.retrieve(created.id);
     } catch (error) {
       const found = await lookup();
       if (found) return found;
       // Keep the reservation if this lookup started before the fixed expiry.
+      if (!created) throw new StripeCheckoutSessionNotObservedError(error);
       throw error;
     }
   }

@@ -586,6 +586,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     'creation failed receipt promotion then paid', 'creation failed receipt promotion then fully paid',
     'signed unpaid expiration lookup then canceled', 'signed unpaid expiration lookup then paid',
     'signed unpaid expiration lookup then fully paid', 'signed expiration interrupted before provider lookup',
+    'signed expiration interrupted at legacy receipt ownership', 'signed expiration interrupted at tenant receipt ownership',
   ])(
     'T022 clears the original email hold after credit recovery (%s)', async (scenario) => {
     const tenant = await createTenant(db, 'T022 Local Reminder');
@@ -599,7 +600,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     const legacyLookup = scenario.startsWith('legacy interrupted webhook lookup');
     const creationPromotion = scenario.startsWith('creation failed receipt promotion');
     const creationLookup = creationPromotion || scenario.startsWith('creation interrupted lookup');
-    const interruptedSignedRead = scenario === 'signed expiration interrupted before provider lookup';
+    const interruptedSignedRead = scenario.startsWith('signed expiration interrupted');
     const signedLookup = scenario.startsWith('signed unpaid expiration lookup');
     const signedExpiration = signedLookup || interruptedSignedRead;
     const liveRead = scenario.includes('live Checkout read');
@@ -786,9 +787,16 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
               amount_total: 50_000, currency: 'usd', metadata: { ...checkoutMetadata, payment_link_id: paymentLinkId },
             } },
           });
+          const signature = Stripe.webhooks.generateTestHeaderString({ payload: body, secret });
+          if (scenario.includes('legacy receipt ownership')) {
+            const { POST: legacyPost } = await import('../../app/api/webhooks/stripe/payments/route');
+            return legacyPost(new NextRequest('http://localhost/api/webhooks/stripe/payments', {
+              method: 'POST', body, headers: { 'stripe-signature': signature },
+            }));
+          }
           return POST(new NextRequest(`http://localhost/api/webhooks/stripe/payments/${tenant}`, {
             method: 'POST', body,
-            headers: { 'stripe-signature': Stripe.webhooks.generateTestHeaderString({ payload: body, secret }) },
+            headers: { 'stripe-signature': signature },
           }), { params: Promise.resolve({ tenantId: tenant }) });
         };
         if (interruptedSignedRead) {
@@ -796,7 +804,10 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
           const service = await PaymentService.create(tenant);
           const { knex: receiptKnex } = service as unknown as { knex: Knex };
           stripe.lookup.mockReset();
-          expect((await interruptStripeCheckoutRead(receiptKnex, () => deliverCheckoutEvent(linkId))).status).toBe(503);
+          expect((await interruptStripeCheckoutRead(
+            receiptKnex, () => deliverCheckoutEvent(linkId),
+            scenario.endsWith('receipt ownership') ? 'ownership' : 'reservation',
+          )).status).toBe(503);
           expect(stripe.lookup).not.toHaveBeenCalled();
           const reads = db('payment_webhook_events').where({
             tenant, invoice_id: invoiceId, event_type: 'psa.checkout.credit_recovery_read',

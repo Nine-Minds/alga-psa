@@ -30,7 +30,7 @@ import {
   CreatePaymentLinkRequest,
 } from 'server/src/interfaces/payment.interfaces';
 import { PaymentProviderRegistry, PAYMENT_PROVIDER_TYPES } from './PaymentProviderRegistry';
-import { createStripePaymentProvider } from './StripePaymentProvider';
+import { createStripePaymentProvider, StripeCheckoutSessionNotObservedError } from './StripePaymentProvider';
 import { SavedPaymentMethodService } from './SavedPaymentMethodService';
 import { AutopayService } from './AutopayService';
 import { signalInvoiceAutopay } from '../temporal/invoiceAutopay';
@@ -531,7 +531,17 @@ export class PaymentService {
     const creditProtected = Boolean(recorded) || await this.isProtectedCheckoutCreation(creation);
     const fixedExpiryPassed = Number.isSafeInteger(request.expires_at) && Number(request.expires_at) * 1000 <= Date.now();
     const lookup = async () => {
-      const session = await stripe.submitReservedCheckout(request, creation.link_id, mode === 'reconcile' || Boolean(recorded));
+      let session: Stripe.Checkout.Session | null;
+      // Exhaustive lookup with no observed session leaves the claim pending
+      // and permits an idempotent replay. Interrupted or incomplete provider
+      // reads leave the receipt pending as well.
+      try {
+        session = await stripe.submitReservedCheckout(request, creation.link_id, mode === 'reconcile' || Boolean(recorded));
+      } catch (error) {
+        if (!(error instanceof StripeCheckoutSessionNotObservedError)) throw error;
+        if (!creditProtected || mode !== 'create') throw error.cause;
+        return { failure: { error: error.cause } };
+      }
       if (creditProtected && !session && (session !== null || !fixedExpiryPassed)) {
         throw new Error('Stripe Checkout creation outcome is still uncertain');
       }
@@ -547,12 +557,14 @@ export class PaymentService {
     };
     // An interactive replay can look up the existing session even when
     // Stripe is allowed to replay the create request before its expiry.
-    const recover = creditProtected && mode !== 'create';
-    const abandoned = recover ? await this.fenceUnusedCheckoutCreationReads(creation, fixedExpiryPassed) : undefined;
-    const observed = recover
-      ? await this.recordCheckoutObservation(creation, async () => {
+    const abandoned = creditProtected && mode !== 'create'
+      ? await this.fenceUnusedCheckoutCreationReads(creation, fixedExpiryPassed)
+      : undefined;
+    const observed = creditProtected
+      ? await this.recordCheckoutObservation<Awaited<ReturnType<typeof lookup>> | null>(creation, async () => {
         if (!await claim.clone().first('link_id')) return { result: null };
         const result = await lookup();
+        if (result.failure) return { result };
         if (result.intent) await this.readCheckoutCreationIntent(creation, result.session?.id, result.intent);
         const alreadyRecorded = recorded && recorded.session_id === result.session?.id &&
           creation.metadata?.payment_intent === result.intent &&
@@ -566,6 +578,7 @@ export class PaymentService {
       }, { creation })
       : await lookup();
     if (!observed) return;
+    if (observed.failure) throw observed.failure.error;
 
     const { session } = observed;
     // A later empty search cannot supersede an exact paid observation.
@@ -676,7 +689,7 @@ export class PaymentService {
     const preProviderReads = !storedIntent && !options?.obligation && link.metadata?.expire_state === 'awaiting_checkout_outcome'
       ? await this.fencePreProviderExpirationReads(link)
       : [];
-    const payment = await this.recordCheckoutObservation(link, async (trx) => {
+    const payment = await this.recordCheckoutObservation(link, async (trx, startProviderRead) => {
       if (options?.obligation) {
         // Once the receipt is reserved, recheck that recovery has kept this session.
         const registered = await tenantDb(trx, this.tenantId).table('invoice_payment_links')
@@ -688,8 +701,9 @@ export class PaymentService {
       const current = options?.activeVerification || options?.expirationReconciliation
         ? await this.checkoutLinkRow(link).whereIn('status', ['active', 'expire_pending']).transacting(trx).first()
         : link;
-      const result = current ? await this.verifiedStripeCheckout(current, undefined,
-        options?.activeVerification || options?.expirationReconciliation) : null;
+      if (!current || (startProviderRead && !await startProviderRead())) return { result: null };
+      const result = await this.verifiedStripeCheckout(current, undefined,
+        options?.activeVerification || options?.expirationReconciliation);
       const intent = result && (this.isPaidCheckout(result) ||
         (this.isProcessingCheckout(result) && (!options?.obligation || !storedIntent)))
         ? result.paymentId : undefined;
@@ -705,7 +719,7 @@ export class PaymentService {
 
   private async recordCheckoutObservation<T>(
     link: CheckoutSessionOwner,
-    observe: (trx: Knex.Transaction) => Promise<{
+    observe: (trx: Knex.Transaction, startProviderRead?: () => Promise<number>) => Promise<{
       result: T;
       sessionId?: string;
       intent?: string;
@@ -752,21 +766,24 @@ export class PaymentService {
     }
 
     const read = rows.where(event).where({ processed: false, processing_status: 'processing' });
-    if (options?.expirationReconciliation) {
-      // Commit the transition before provider I/O. A rollback of the later
-      // observation must never restore permission to infer an unused session.
-      const started = await read.clone().update({
-        event_data: this.knex.raw('event_data - ?::text', [EXPIRATION_READ_BEFORE_PROVIDER]),
-      });
-      if (!started) return null;
-    }
     const observation = await this.knex.transaction(async (trx) => {
       // Only the receipt is locked during the provider call. The reservation
       // was committed first so that losing the connection still leaves evidence.
-      const owned = await read.clone().transacting(trx).forUpdate().first('event_id');
+      const receipt = read.clone().transacting(trx);
+      // KEY SHARE excludes the recovery selector's FOR UPDATE while allowing
+      // a separate transaction to commit the non-key marker update. Holding
+      // ownership first leaves the reservation recoverable if this read is
+      // interrupted acquiring the lock or rechecking the link.
+      const owned = await (options?.expirationReconciliation ? receipt.forKeyShare() : receipt.forUpdate())
+        .first('event_id');
       if (!owned) return { result: null };
 
-      const { result, sessionId, intent, paymentStatus, uncertain } = await observe(trx);
+      // Make the reservation ambiguous immediately before provider I/O. Keep
+      // that transition durable even if the observation and fallback roll back.
+      const startProviderRead = options?.expirationReconciliation ? () => read.clone().update({
+        event_data: this.knex.raw('event_data - ?::text', [EXPIRATION_READ_BEFORE_PROVIDER]),
+      }) : undefined;
+      const { result, sessionId, intent, paymentStatus, uncertain } = await observe(trx, startProviderRead);
       if (intent) {
         const evidence = {
           event_data: { data: { object: {
