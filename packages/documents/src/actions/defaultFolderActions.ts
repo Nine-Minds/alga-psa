@@ -231,6 +231,10 @@ const SUGGESTED_DEFAULTS: ISuggestedDefault[] = [
       { folderPath: '/Opportunities/Correspondence', sortOrder: 3, isClientVisible: false },
     ],
   },
+  {
+    entityType: 'product',
+    items: [{ folderPath: '/Products', sortOrder: 0, isClientVisible: false }],
+  },
 ];
 
 /**

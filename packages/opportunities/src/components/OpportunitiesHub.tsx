@@ -6,6 +6,7 @@ import { toast } from 'react-hot-toast';
 import { CustomTabs } from '@alga-psa/ui/components/CustomTabs';
 import { Button } from '@alga-psa/ui/components/Button';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type {
   IClient,
@@ -44,7 +45,6 @@ export function OpportunitiesHub({
   initialItems,
   initialTotal,
   initialQueue,
-  clients,
   draftingAvailable = false,
   eeTabs = [],
   renderClientCreator,
@@ -53,7 +53,6 @@ export function OpportunitiesHub({
   initialItems: IOpportunityListItem[];
   initialTotal: number;
   initialQueue: IWorkQueue;
-  clients: IClient[];
   draftingAvailable?: boolean;
   renderClientCreator?: (props: {
     open: boolean;
@@ -403,20 +402,20 @@ export function OpportunitiesHub({
 
   return (
     <div id="opportunities-hub" className="p-6">
-      <div className="mb-4 flex items-center justify-between">
-        <h1 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
-          {t('opportunities.pageTitle', 'Opportunities')}
-        </h1>
-        <Button id="opportunities-new-button" size="sm" onClick={() => setCreateOpen(true)}>
-          {t('opportunities.new', 'New opportunity')}
-        </Button>
-      </div>
+      <PageHeader
+        className="mb-4"
+        title={t('opportunities.pageTitle', 'Opportunities')}
+        actions={
+          <Button id="opportunities-new-button" size="sm" onClick={() => setCreateOpen(true)}>
+            {t('opportunities.new', 'New opportunity')}
+          </Button>
+        }
+      />
       <CustomTabs tabs={tabs} value={tab} onTabChange={handleTabChange} />
 
       <CreateOpportunityDialog
         isOpen={createOpen}
         onClose={() => setCreateOpen(false)}
-        clients={clients}
         renderClientCreator={renderClientCreator}
         onSubmit={handleCreate}
       />

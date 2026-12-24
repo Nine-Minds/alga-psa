@@ -19,8 +19,10 @@ import {
 import { useDrawer } from "@alga-psa/ui";
 import { Input } from '@alga-psa/ui/components/Input';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Card, CardContent } from '@alga-psa/ui/components/Card';
+import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { DrawerFooter } from '@alga-psa/ui/components/Drawer';
 import { Eye, EyeOff, ChevronDown, ChevronUp, X } from 'lucide-react';
 import ClientPasswordChangeForm from './ClientPasswordChangeForm';
@@ -151,7 +153,7 @@ const ClientUserDetails: React.FC<ClientUserDetailsProps> = ({ userId, onUpdate 
       }
     } catch (err) {
       console.error('Error fetching user details:', err);
-      setError(tProfile('clientSettings.users.failedToLoad', 'Failed to load user details. Please try again.'));
+      setError(tProfile('clientSettings.users.failedToLoad', 'Failed to load user details'));
     } finally {
       setLoading(false);
     }
@@ -182,11 +184,11 @@ const ClientUserDetails: React.FC<ClientUserDetailsProps> = ({ userId, onUpdate 
           onUpdate();
           closeDrawer();
         } else {
-          setError(tProfile('clientSettings.users.failedToUpdate', 'Failed to update user. User not found.'));
+          setError(tProfile('clientSettings.users.failedToUpdate', 'Failed to update user'));
         }
       } catch (err) {
         console.error('Error updating user:', err);
-        setError(tProfile('clientSettings.users.failedToUpdate', 'Failed to update user. Please try again.'));
+        setError(tProfile('clientSettings.users.failedToUpdate', 'Failed to update user'));
       }
     }
   };
@@ -278,7 +280,7 @@ const ClientUserDetails: React.FC<ClientUserDetailsProps> = ({ userId, onUpdate 
     return (
       <Card className="p-6">
         <CardContent>
-          <div className="text-sm">{tProfile('clientSettings.users.userNotFound', 'No user found')}</div>
+          <div className="text-sm">{tProfile('clientSettings.users.userNotFound', 'User not found')}</div>
         </CardContent>
       </Card>
     );
@@ -415,20 +417,37 @@ const ClientUserDetails: React.FC<ClientUserDetailsProps> = ({ userId, onUpdate 
               {/* Current Roles */}
               <div className="space-y-2 mb-4">
                 {userRoles.length > 0 ? (
-                  userRoles.map((role) => (
-                    <div key={role.role_id} className="flex items-center justify-between bg-gray-50 p-2 rounded">
-                      <span className="text-sm">{role.role_name}</span>
+                  userRoles.map((role) => {
+                    // The server refuses to leave a user with no role; don't offer it.
+                    const isOnlyRole = userRoles.length === 1;
+                    const removeButton = (
                       <Button
                         id={`remove-role-${role.role_id}`}
-                        onClick={() => handleRemoveRole(role.role_id)}
+                        onClick={(e) => {
+                          if (isOnlyRole) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            return;
+                          }
+                          handleRemoveRole(role.role_id);
+                        }}
                         variant="ghost"
                         size="sm"
-                        className="h-6 w-6 p-0"
+                        aria-disabled={isOnlyRole || undefined}
+                        className={`h-6 w-6 p-0${isOnlyRole ? ' cursor-not-allowed opacity-50' : ''}`}
                       >
                         <X className="h-4 w-4" />
                       </Button>
-                    </div>
-                  ))
+                    );
+                    return (
+                      <div key={role.role_id} className="flex items-center justify-between bg-gray-50 p-2 rounded">
+                        <span className="text-sm">{role.role_name}</span>
+                        {isOnlyRole
+                          ? <Tooltip content={tProfile('errors.roles.lastRole')}>{removeButton}</Tooltip>
+                          : removeButton}
+                      </div>
+                    );
+                  })
                 ) : (
                   <p className="text-sm text-gray-500">{tProfile('clientSettings.users.noRolesAssigned', 'No roles assigned')}</p>
                 )}
@@ -455,7 +474,7 @@ const ClientUserDetails: React.FC<ClientUserDetailsProps> = ({ userId, onUpdate 
                   disabled={!selectedRoleId}
                   size="sm"
                 >
-                  {tProfile('clientSettings.users.assignRole', 'Assign Role')}
+                  {tProfile('clientSettings.users.assignRole', 'Assign role')}
                 </Button>
               </div>
             </div>
@@ -476,7 +495,7 @@ const ClientUserDetails: React.FC<ClientUserDetailsProps> = ({ userId, onUpdate 
                 onClick={() => setIsAdminPasswordExpanded(!isAdminPasswordExpanded)}
                 className="w-full flex items-center justify-between text-left hover:bg-gray-50 p-2 rounded-md transition-colors"
               >
-                <span className="text-base font-medium">{tProfile('clientSettings.users.resetPassword', 'Reset User Password')}</span>
+                <span className="text-base font-medium">{tProfile('clientSettings.users.resetPassword', 'Reset user password')}</span>
                 {isAdminPasswordExpanded ? (
                   <ChevronUp className="h-5 w-5 text-gray-500" />
                 ) : (
@@ -514,7 +533,7 @@ const ClientUserDetails: React.FC<ClientUserDetailsProps> = ({ userId, onUpdate 
                     </div>
                   </div>
                   <Button id='reset-password-btn' type="submit" variant="default">
-                    {tProfile('clientSettings.users.resetPassword', 'Reset Password')}
+                    {tProfile('clientSettings.users.resetPassword', 'Reset user password')}
                   </Button>
                 </form>
               </CardContent>
@@ -536,20 +555,14 @@ const ClientUserDetails: React.FC<ClientUserDetailsProps> = ({ userId, onUpdate 
       </div>
 
       <DrawerFooter>
-        <Button
-          id="close-button"
-          onClick={closeDrawer}
-          variant="outline"
-        >
-          {tCommon('common.cancel')}
-        </Button>
-        <Button
-          id='save-changes-btn'
-          onClick={handleSave}
-          variant="default"
-        >
-          {tProfile('clientSettings.messages.saveChanges')}
-        </Button>
+        <FormActions
+          id="client-user"
+          cancelId="close-button"
+          saveId="save-changes-btn"
+          mode="edit"
+          onCancel={closeDrawer}
+          onSave={handleSave}
+        />
       </DrawerFooter>
     </Card>
   );

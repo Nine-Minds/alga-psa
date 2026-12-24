@@ -78,6 +78,7 @@ vi.mock('@alga-psa/ui', () => ({
 }));
 vi.mock('@alga-psa/ui/context', () => ({
   useSchedulingCallbacks: () => ({}),
+  useStopwatch: () => ({ session: null, refresh: vi.fn() }),
   useQuickAddClient: () => ({ renderQuickAddContact: () => null, renderQuickAddInteraction: () => null }),
 }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
@@ -262,7 +263,7 @@ function setup(layout: 'entry' | 'grid' = 'entry', initialComment?: IComment, mu
     },
     async submit(path: string) {
       expect(control('audience-select')).toHaveValue('requester');
-      const closeStatus = control('resolution-close-status-select');
+      const closeStatus = control('status-after-posting-select');
       fireEvent.change(closeStatus, { target: { value: 'status-closed' } });
       expect(closeStatus).toHaveValue('status-closed');
       expect(control('add-comment-btn')).toBeEnabled();
@@ -330,10 +331,10 @@ describe.each(['Add Comment', 'Ctrl+Enter'])('TicketDetails Classic prefill via 
 
     expect(composer.writeComment).toHaveBeenCalledExactlyOnceWith(
       JSON.stringify([{ type: 'paragraph', content: [{ type: 'text', text: 'Resolution text', styles: {} }] }]),
-      false, true, true, null, undefined, 'requester',
+      false, true, true, null, undefined, 'requester', closeStatusWrite, undefined,
     );
-    expect(composer.checkTicketClosure).toHaveBeenCalledExactlyOnceWith('ticket-1', 'status-closed');
-    expect(composer.updateTicket).toHaveBeenCalledExactlyOnceWith('status_id', 'status-closed', { propagateToChildren: undefined });
+    expect(composer.checkTicketClosure).toHaveBeenCalledExactlyOnceWith(...closeStatusCheck);
+    expect(composer.updateTicket).not.toHaveBeenCalled();
     expect(composer.editor()).toBeNull();
   });
 
@@ -346,7 +347,7 @@ describe.each(['Add Comment', 'Ctrl+Enter'])('TicketDetails Classic prefill via 
     expect(composerHandleRef.current!.hasContent()).toBe(true);
     await composer.submit(path);
     expect(composer.writeComment).toHaveBeenCalledExactlyOnceWith(
-      JSON.stringify(content), false, true, true, null, undefined, 'requester',
+      JSON.stringify(content), false, true, true, null, undefined, 'requester', closeStatusWrite, undefined,
     );
   });
 });
@@ -380,7 +381,7 @@ describe.each(['entry', 'grid'] as const)('TicketDetails %s layout nested prefil
     expect(composer.send()).toBeEnabled();
     await act(async () => { fireEvent.click(composer.send()); });
     expect(composer.writeComment).toHaveBeenCalledExactlyOnceWith(
-      expect.any(String), false, false, false, null, undefined, 'requester',
+      expect.any(String), false, false, false, null, undefined, 'requester', undefined, undefined,
     );
     expect(JSON.parse(composer.writeComment.mock.calls[0][0])).toEqual([
       expect.objectContaining({
@@ -395,6 +396,12 @@ describe.each(['entry', 'grid'] as const)('TicketDetails %s layout nested prefil
     expect(composer.updateTicket).not.toHaveBeenCalled();
   });
 });
+
+const closeStatusWrite = {
+  statusId: 'status-closed',
+  propagateToChildren: undefined,
+};
+const closeStatusCheck = ['ticket-1', 'status-closed', null, { resolutionComment: true }] as const;
 
 const inlineText = (text: string) => [{ type: 'text', text, styles: {} }];
 
@@ -421,7 +428,7 @@ describe.each([
     await waitFor(() => expect(composer.editor()?.textContent).toBe('Draft A'));
     const audience = () => composer.control(layout === 'entry' ? 'audience-select' : 'composer-audience');
     const resolution = () => composer.control(layout === 'entry' ? 'resolution-toggle' : 'composer-resolution-toggle');
-    const closeStatus = () => composer.control(layout === 'entry' ? 'resolution-close-status-select' : 'composer-close-status-select');
+    const closeStatus = () => composer.control(layout === 'entry' ? 'status-after-posting-select' : 'composer-status-after-posting-select');
     const navigationIsGuarded = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
     expect(audience()).toHaveValue('requester');
     act(() => { expect(handle.prefill(draftB, { replace: true })).toEqual({ ok: true }); });
@@ -468,9 +475,9 @@ describe.each([
       }
     });
     expect(composer.writeComment).toHaveBeenCalledExactlyOnceWith(
-      JSON.stringify([displayed[0]]), true, true, true, null, undefined, 'organization_private',
+      JSON.stringify([displayed[0]]), true, true, true, null, undefined, 'organization_private', closeStatusWrite, undefined,
     );
-    expect(composer.checkTicketClosure).toHaveBeenCalledExactlyOnceWith('ticket-1', 'status-closed');
+    expect(composer.checkTicketClosure).toHaveBeenCalledExactlyOnceWith(...closeStatusCheck);
     expect(handle.isOpen()).toBe(false);
     expect(handle.hasContent()).toBe(false);
     expect(composer.dismissIsGuarded()).toBe(false);
@@ -500,14 +507,14 @@ describe.each([
     await composer.open();
     expect(composer.editor().textContent?.trim()).toBe('');
     const audience = composer.control(layout === 'entry' ? 'audience-select' : 'composer-audience');
-    expect(audience).toHaveValue('');
+    expect(audience).toHaveValue('organization_private');
     expect(composer.control(layout === 'entry' ? 'resolution-toggle' : 'composer-resolution-toggle')).not.toBeChecked();
     fireEvent.change(audience, { target: { value: 'requester' } });
     const editor = getEditor()!;
     act(() => { editor.updateBlock(editor.document[0].id, { content: 'New ordinary draft' }); });
     await act(async () => { fireEvent.click(composer.send()); });
     expect(composer.writeComment).toHaveBeenCalledExactlyOnceWith(
-      JSON.stringify([editor.document[0]]), false, false, false, null, undefined, 'requester',
+      JSON.stringify([editor.document[0]]), false, false, false, null, undefined, 'requester', undefined, undefined,
     );
   });
 
@@ -538,7 +545,7 @@ describe.each([
     expect(composer.writeComment).toHaveBeenCalledTimes(1);
     const [note, ...flags] = composer.writeComment.mock.calls[0];
     expect(JSON.parse(note)).toEqual(expectedContent);
-    expect(flags).toEqual([false, false, false, null, undefined, 'requester']);
+    expect(flags).toEqual([false, false, false, null, undefined, 'requester', undefined, undefined]);
     expect(composer.dismissIsGuarded()).toBe(true);
     composer.setReadOnly(true);
     expect(composer.editor()).toBeNull();
@@ -570,7 +577,7 @@ describe.each(['entry', 'grid'] as const)('TicketDetails %s composer prefill rac
     await composer.prefill(paragraph(original));
     const audience = () => composer.control(layout === 'entry' ? 'audience-select' : 'composer-audience');
     const resolution = () => composer.control(layout === 'entry' ? 'resolution-toggle' : 'composer-resolution-toggle');
-    const closeStatus = () => composer.control(layout === 'entry' ? 'resolution-close-status-select' : 'composer-close-status-select');
+    const closeStatus = () => composer.control(layout === 'entry' ? 'status-after-posting-select' : 'composer-status-after-posting-select');
     fireEvent.change(closeStatus(), { target: { value: 'status-closed' } });
     expect(audience()).toHaveValue('requester');
     expect(resolution()).toBeChecked();
@@ -602,7 +609,7 @@ describe.each(['entry', 'grid'] as const)('TicketDetails %s composer prefill rac
 
     expect(composer.writeComment).toHaveBeenCalledExactlyOnceWith(
       JSON.stringify([{ type: 'paragraph', content: inlineText(replacement) }]),
-      true, false, false, null, undefined, 'organization_private',
+      true, false, false, null, undefined, 'organization_private', undefined, undefined,
     );
     const [note, is_internal, is_resolution, , , , audience] = composer.writeComment.mock.calls[0];
     composer.unmount();
@@ -622,7 +629,7 @@ describe.each(['entry', 'grid'] as const)('TicketDetails %s composer prefill rac
     act(() => { editor.updateBlock(editor.document[0].id, { content: 'Ordinary typed draft' }); });
     await act(async () => { fireEvent.click(reloaded.send()); });
     expect(reloaded.writeComment).toHaveBeenCalledExactlyOnceWith(
-      expect.stringContaining('Ordinary typed draft'), false, false, false, null, undefined, 'requester',
+      expect.stringContaining('Ordinary typed draft'), false, false, false, null, undefined, 'requester', undefined, undefined,
     );
   });
 
@@ -650,7 +657,7 @@ describe.each(['entry', 'grid'] as const)('TicketDetails %s composer prefill rac
     expectOriginalDraft();
     const expectedWrite = [
       JSON.stringify([{ type: 'paragraph', content: inlineText(original) }]),
-      false, true, true, null, undefined, 'requester',
+      false, true, true, null, undefined, 'requester', closeStatusWrite, undefined,
     ];
     const draftCallbackCount = reportDraft.mock.calls.length;
     await act(async () => {
@@ -670,7 +677,7 @@ describe.each(['entry', 'grid'] as const)('TicketDetails %s composer prefill rac
     if (outcome !== 'success') {
       expectOriginalDraft();
       expect(composer.handle.prefill(replacementPrefill)).toEqual({ ok: false, reason: 'dirty' });
-      expect(composer.checkTicketClosure).not.toHaveBeenCalled();
+      expect(composer.checkTicketClosure).toHaveBeenCalledExactlyOnceWith(...closeStatusCheck);
       expect(composer.updateTicket).not.toHaveBeenCalled();
       act(() => {
         composer.editorInstance.updateBlock(composer.editorInstance.document[0].id, { content: 'Edited retry' });
@@ -678,12 +685,13 @@ describe.each(['entry', 'grid'] as const)('TicketDetails %s composer prefill rac
       await act(async () => { fireEvent.click(composer.send()); });
       expect(composer.writeComment).toHaveBeenCalledTimes(2);
       expect(composer.writeComment).toHaveBeenLastCalledWith(
-        expect.stringContaining('Edited retry'), false, true, true, null, undefined, 'requester',
+        expect.stringContaining('Edited retry'), false, true, true, null, undefined, 'requester', closeStatusWrite, undefined,
       );
     }
 
-    expect(composer.checkTicketClosure).toHaveBeenCalledExactlyOnceWith('ticket-1', 'status-closed');
-    expect(composer.updateTicket).toHaveBeenCalledTimes(1);
+    expect(composer.checkTicketClosure).toHaveBeenCalledTimes(outcome === 'success' ? 1 : 2);
+    expect(composer.checkTicketClosure).toHaveBeenLastCalledWith(...closeStatusCheck);
+    expect(composer.updateTicket).not.toHaveBeenCalled();
     expect(composer.onSaved).toHaveBeenCalled();
     for (const result of composer.onSaved.mock.results) {
       expect(result.value).toEqual({ ok: false, reason: 'submitting' });
@@ -741,7 +749,7 @@ describe.each(['entry', 'grid'] as const)('TicketDetails %s saved prefill round 
     expect(composer.send()).toBeEnabled();
     await act(async () => { fireEvent.click(composer.send()); });
     expect(composer.writeComment).toHaveBeenCalledExactlyOnceWith(
-      expect.any(String), false, false, false, null, undefined, 'requester',
+      expect.any(String), false, false, false, null, undefined, 'requester', undefined, undefined,
     );
     const saved: IComment = {
       tenant: ticket.tenant,
@@ -777,7 +785,7 @@ describe.each(['entry', 'grid'] as const)('TicketDetails %s saved prefill round 
 
   it('omits an ordinary nested-only root and keeps the original count', async () => {
     setup(layout, legacyComment([legacyParent]));
-    const emptyCount = layout === 'entry' ? 'All Comments (0)' : 'Everything (0)';
+    const emptyCount = layout === 'entry' ? 'All comments (0)' : 'Everything (0)';
     expect(await screen.findByText(emptyCount)).toBeInTheDocument();
     expect(document.getElementById('ordinary-comment-clamp')).not.toBeInTheDocument();
     expect(screen.queryByText('Existing child')).not.toBeInTheDocument();

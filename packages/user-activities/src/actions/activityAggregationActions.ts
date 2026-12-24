@@ -1,3 +1,7 @@
+import { extractTaskDescriptionText } from '@alga-psa/projects/lib/taskRichText';
+import { ticketOriginSearch } from '@alga-psa/shared/lib/tickets/originSearch';
+import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
+import type { SubjectUserInput } from '@alga-psa/authorization/subject';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
 import {
@@ -256,7 +260,7 @@ async function collectProcessedActivities(
     promises.push(fetchProjectActivities(effectiveUserId, tenantId, filters));
   }
   if (typesToFetch.includes(ActivityType.TICKET)) {
-    promises.push(fetchTicketActivities(effectiveUserId, tenantId, filters));
+    promises.push(fetchTicketActivities(effectiveUserId, tenantId, filters, user));
   }
   if (typesToFetch.includes(ActivityType.TIME_ENTRY)) {
     promises.push(fetchTimeEntryActivities(effectiveUserId, tenantId, filters));
@@ -903,7 +907,7 @@ export async function fetchProjectActivities(
       return {
         id: task.task_id,
         title: task.task_name,
-        description: task.description || undefined,
+        description: extractTaskDescriptionText(task.description_rich_text ?? task.description) || undefined,
         type: ActivityType.PROJECT_TASK,
         status: task.status_name || 'To Do', // Use the status name from standard_statuses
         statusColor: task.status_color || '#3b82f6', // Use the blue color for consistency
@@ -925,7 +929,7 @@ export async function fetchProjectActivities(
         actualHours: task.actual_hours || undefined,
         wbsCode: task.wbs_code,
         actions: [
-          { id: 'view', label: 'View Details' },
+          { id: 'view', label: 'View details' },
           { id: 'edit', label: 'Edit' }
         ],
         tenant: task.tenant,
@@ -962,7 +966,8 @@ export async function fetchProjectActivities(
 export async function fetchTicketActivities(
   userId: string,
   tenantId: string,
-  filters: ActivityFilters
+  filters: ActivityFilters,
+  viewer?: SubjectUserInput
 ): Promise<Activity[]> {
   try {
     const { knex: db, tenant } = await createTenantKnex(tenantId);
@@ -973,6 +978,9 @@ export async function fetchTicketActivities(
     // Query for tickets assigned to the user
     const tickets = await withTransaction(db, async (trx: Knex.Transaction) => {
       const scopedDb = tenantDb(trx, tenant);
+      // Use the viewer's policy when an operator is viewing someone else's activities.
+      const searchOrigins = (filters.search || filters.ticketNumber)
+        ? await canSearchTicketOrigins(trx, tenant, viewer ?? { user_id: userId }) : false;
       const ticketsQuery = scopedDb.table("tickets")
         .select(
           "tickets.*",
@@ -1055,7 +1063,10 @@ export async function fetchTicketActivities(
 
         // Ticket number filter
         if (filters.ticketNumber) {
-          queryBuilder.where("tickets.ticket_number", 'ilike', `%${filters.ticketNumber}%`);
+          queryBuilder.where(function() {
+            this.where("tickets.ticket_number", 'ilike', `%${filters.ticketNumber}%`);
+            if (searchOrigins) this.orWhereExists(ticketOriginSearch(trx, tenant, `%${filters.ticketNumber}%`, false, 'tickets'));
+          });
         }
 
         // Tag filter: ticket must have at least one of the requested tags
@@ -1075,6 +1086,7 @@ export async function fetchTicketActivities(
           queryBuilder.where(function() {
             this.where("tickets.title", 'ilike', searchTerm)
               .orWhere("tickets.ticket_number", 'ilike', searchTerm);
+            if (searchOrigins) this.orWhereExists(ticketOriginSearch(trx, tenant, searchTerm, false, 'tickets'));
           });
         }
       });
@@ -1121,7 +1133,7 @@ export async function fetchTicketActivities(
         estimatedHours: ticket.estimated_hours,
         isClosed: ticket.is_closed,
         actions: [
-          { id: 'view', label: 'View Details' },
+          { id: 'view', label: 'View details' },
           { id: 'edit', label: 'Edit' }
         ],
         tenant: ticket.tenant,
@@ -1491,8 +1503,8 @@ function mapNotificationActivity(notification: any): NotificationActivity {
     metadata: notification.metadata,
     category: notification.category,
     actions: [
-      { id: 'view', label: 'View Details' },
-      { id: 'mark-read', label: notification.is_read ? 'Mark Unread' : 'Mark Read' }
+      { id: 'view', label: 'View details' },
+      { id: 'mark-read', label: notification.is_read ? 'Mark unread' : 'Mark read' }
     ],
     tenant: notification.tenant,
     createdAt: toIsoString(notification.created_at),
@@ -1678,7 +1690,7 @@ export async function fetchOpportunityActivities(
         workItemId: row.step_id,
         workItemType: 'opportunity_step',
         link,
-        actions: [{ id: 'view', label: 'Open Opportunity' }],
+        actions: [{ id: 'view', label: 'Open opportunity' }],
         isClosed: false,
         tenant,
         createdAt: new Date(row.created_at).toISOString(),

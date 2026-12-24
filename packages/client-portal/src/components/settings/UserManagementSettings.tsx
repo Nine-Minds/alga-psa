@@ -10,6 +10,7 @@ import { Badge } from '@alga-psa/ui/components/Badge';
 import { DeleteEntityDialog } from '@alga-psa/ui';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { PhoneText } from '@alga-psa/ui/components/PhoneText';
 import { Label } from '@alga-psa/ui/components/Label';
 import { 
@@ -18,7 +19,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem
 } from '@alga-psa/ui/components/DropdownMenu';
-import { Search, MoreVertical, Pencil, Trash2, Eye, EyeOff } from 'lucide-react';
+import { MoreVertical, Pencil, Trash2, Eye, EyeOff } from 'lucide-react';
 import ClientUserDetails from './ClientUserDetails';
 import {
   getCurrentUser,
@@ -241,7 +242,7 @@ export function UserManagementSettings() {
       setDeleteValidation({
         canDelete: false,
         code: 'VALIDATION_FAILED',
-        message: tProfile('clientSettings.users.deleteError', 'Failed to validate user deletion'),
+        message: tProfile('clientSettings.users.deleteError', 'Failed to delete user'),
         dependencies: [],
         alternatives: []
       });
@@ -329,7 +330,7 @@ export function UserManagementSettings() {
       setError(
         tProfile(
           "clientSettings.users.deleteError",
-          "Failed to prepare user deactivation",
+          "Failed to delete user",
         ),
       );
     } finally {
@@ -394,7 +395,7 @@ export function UserManagementSettings() {
       setError(
         tProfile(
           "clientSettings.users.deleteError",
-          "Failed to deactivate user",
+          "Failed to delete user",
         ),
       );
     } finally {
@@ -449,7 +450,7 @@ export function UserManagementSettings() {
       },
     },
     {
-      title: tProfile('clientSettings.users.lastLogin', 'Last Login'),
+      title: tProfile('clientSettings.users.lastLogin', 'Last login'),
       dataIndex: 'last_login_at',
       width: '15%',
       render: (lastLoginAt: string | null, record: IUser) => {
@@ -547,14 +548,13 @@ export function UserManagementSettings() {
       <CardContent className="pt-6">
         <div className="flex justify-between mb-4">
           <div className="relative">
-            <Input
-              type="text"
+            <SearchInput
               placeholder={tProfile('clientSettings.users.searchUsers')}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="border-2 border-gray-200 focus:border-[rgb(var(--color-primary-500))] rounded-md pl-10 pr-4 py-2 w-64 outline-none bg-white"
+              onClear={() => setSearchTerm('')}
+              className="border-2 border-gray-200 focus:border-[rgb(var(--color-primary-500))] rounded-md py-2 w-64 outline-none bg-white h-9 text-sm"
             />
-            <Search size={20} className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
           </div>
           <Button id="create-new-user-btn" onClick={() => setShowNewUserForm(true)}>{tProfile('clientSettings.users.addNewUser')}</Button>
         </div>
@@ -629,7 +629,7 @@ export function UserManagementSettings() {
                   placeholder={tProfile('clientSettings.users.selectRole', 'Select a role (optional)')}
                 />
               </div>
-              <Button id="submit-new-user-btn" onClick={handleCreateUser}>{tProfile('clientSettings.users.createUser', 'Create User')}</Button>
+              <Button id="submit-new-user-btn" onClick={handleCreateUser}>{tProfile('clientSettings.users.createUser', 'Create user')}</Button>
             </div>
           </div>
         )}

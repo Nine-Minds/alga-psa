@@ -1,6 +1,6 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import { nativeThreadAudience, type CommentAudience } from './commentAudience';
+import { nativeThreadAudience, type CommentAudience, type NativeCommentAuthor } from './commentAudience';
 
 /**
  * The one write path for a NEW top-level ticket comment thread (`comment_threads` root row).
@@ -11,7 +11,7 @@ import { nativeThreadAudience, type CommentAudience } from './commentAudience';
  */
 
 export type ThreadAudienceSource =
-  | { kind: 'native'; isInternal: boolean; authorType: string | null | undefined; requested: string | null | undefined }
+  | ({ kind: 'native'; isInternal: boolean; authorType: string | null | undefined; requested: string | null | undefined } & Pick<NativeCommentAuthor, 'author' | 'ticketId'>)
   /** An audience the caller already resolved (e.g. `Comment.insert`'s co-managed command path). */
   | { kind: 'resolved'; audience: { collaboration_audience?: CommentAudience } };
 
@@ -70,6 +70,8 @@ export async function resolveThreadAudience(
     isInternal: source.isInternal,
     authorType: source.authorType as string,
     audience: source.requested,
+    author: source.author,
+    ticketId: source.ticketId,
   });
 }
 

@@ -1,0 +1,1109 @@
+{
+  "common": {
+    "actions": {
+      "add": "Voeg by",
+      "back": "Terug",
+      "cancel": "Kanselleer",
+      "close": "Sluit",
+      "create": "Skep",
+      "delete": "Skrap",
+      "downloadCsv": "Laai CSV af",
+      "edit": "Wysig",
+      "import": "Voer in",
+      "reactivate": "Heraktiveer",
+      "remove": "Verwyder",
+      "retry": "Probeer weer",
+      "search": "Soek",
+      "select": "Kies",
+      "update": "Werk by",
+      "uploadCsv": "Laai CSV op",
+      "view": "Bekyk"
+    },
+    "states": {
+      "active": "Aktief",
+      "inactive": "Onaktief",
+      "loading": "Laai tans...",
+      "na": "N.v.t.",
+      "none": "Geen"
+    },
+    "no": "Nee",
+    "yes": "Ja"
+  },
+  "contactsPage": {
+    "title": "Bladsy vir kontakpersone",
+    "description": "Hoofbladsy vir die bestuur van kontakpersone met ’n soekfunksie, filters, ’n lysaansig en grootmaataksies",
+    "heading": "Kontakpersone",
+    "sharedMailbox": "Gedeelde posbus",
+    "addContact": "+ Voeg kontakpersoon by",
+    "actions": "Aksies",
+    "searchPlaceholder": "Soek in kontakpersone, notas en interaksies",
+    "clientFilter": {
+      "placeholder": "Alle kliënte"
+    },
+    "resetFilters": "Stel terug",
+    "loadFailed": "Die kontakpersone kon nie gelaai word nie.",
+    "unknownClient": "Onbekende kliënt",
+    "noClient": "Geen kliënt",
+    "thisContact": "hierdie kontakpersoon",
+    "actionsMenuSrOnly": "Maak kieslys oop",
+    "quickView": "Kitsaansig",
+    "deleteValidationError": "Die skrapping kon nie gevalideer word nie. Probeer weer.",
+    "deleteSuccess": "{{name}} is suksesvol geskrap.",
+    "deleteError": "Die kontakpersoon kon nie geskrap word nie. Probeer weer.",
+    "markInactiveSuccess": "{{name}} is suksesvol as onaktief gemerk.",
+    "markInactiveError": "’n Fout het voorgekom toe die kontakpersoon as onaktief gemerk is. Probeer weer.",
+    "statusOptions": {
+      "all": "Alle kontakpersone",
+      "active": "Aktiewe kontakpersone",
+      "inactive": "Onaktiewe kontakpersone"
+    },
+    "table": {
+      "name": "Naam",
+      "created": "Geskep",
+      "email": "E-pos",
+      "phoneNumber": "Telefoonnommer",
+      "client": "Kliënt",
+      "tags": "Etikette",
+      "actions": "Aksies",
+      "location": "Ligging"
+    },
+    "lastPhoneTypeUsage": {
+      "title": "Ongebruikte telefoontipes",
+      "message_one": "Geen kontakpersoon gebruik meer die pasgemaakte telefoontipe {{labels}} nie. Wil u die tipe skrap of vir toekomstige gebruik behou?",
+      "message_other": "Geen kontakpersoon gebruik meer die pasgemaakte telefoontipes {{labels}} nie. Wil u die tipes skrap of vir toekomstige gebruik behou?",
+      "deleteType": "Skrap",
+      "keepType": "Behou"
+    },
+    "print": {
+      "title": "Kontakpersone",
+      "subtitle": "Kontakpersone: {{count}}",
+      "noContacts": "Geen kontakpersone om te druk nie",
+      "emptyValue": "-",
+      "columns": {
+        "name": "Naam",
+        "email": "E-pos",
+        "phone": "Telefoon",
+        "client": "Kliënt",
+        "status": "Status"
+      },
+      "optionsDialog": {
+        "title": "Drukopsies",
+        "description": "Kies watter kolomme op die gedrukte kontaklys moet verskyn."
+      }
+    },
+    "shareTooltip": "Druk, voer in en voer uit"
+  },
+  "contactDetails": {
+    "title": "Kontakpersoon se besonderhede",
+    "description": "Aansig van die kontakpersoon se besonderhede met oortjies, direkte redigering, portaaltoegang, etikette en notas",
+    "inactiveBadge": "onaktief",
+    "actions": {
+      "goToContact": "Gaan na kontakpersoon"
+    },
+    "tabs": {
+      "details": "Besonderhede",
+      "tickets": "Ondersteuningskaartjies",
+      "documents": "Dokumente",
+      "interactions": "Interaksies",
+      "notes": "Notas",
+      "portal": "Portaal"
+    },
+    "fields": {
+      "fullName": "Volle naam",
+      "client": "Kliënt",
+      "email": "E-pos",
+      "role": "Rol",
+      "inboundTicketDestinationOverride": "Alternatiewe bestemming vir inkomende ondersteuningskaartjies",
+      "useClientDestination": "Gebruik die kliënt se bestemming",
+      "inboundTicketDestinationHelp": "As u hierdie bestemming instel, vervang dit die kliënt se bestemming slegs wanneer hierdie kontakpersoon die afsender is. Voorrang: kontakpersoon se alternatiewe bestemming -> kliënt se bestemming -> verskaffer se verstek.",
+      "tags": "Etikette",
+      "notes": "Notas",
+      "status": "Status",
+      "phone": "Telefoon"
+    },
+    "status": {
+      "label": "Status",
+      "helper": "Stel die kontakpersoon se status op aktief of onaktief.",
+      "active": "Aktief",
+      "inactive": "Onaktief"
+    },
+    "loading": {
+      "destinations": "Bestemmings word gelaai...",
+      "ticketFilters": "Filters vir ondersteuningskaartjies word gelaai..."
+    },
+    "empty": {
+      "notSet": "Nie ingestel nie",
+      "unknownClient": "Onbekende kliënt"
+    },
+    "client": {
+      "noClientAssigned": "Geen kliënt toegewys nie"
+    },
+    "delete": {
+      "successTitle": "Kontakpersoon geskrap",
+      "successDescription": "Die kontakpersoon is suksesvol geskrap.",
+      "validationFailed": "Die skrapping kon nie gevalideer word nie. Probeer weer.",
+      "failed": "Die kontakpersoon kon nie geskrap word nie. Probeer weer."
+    },
+    "deactivate": {
+      "successTitle": "Kontakpersoon gedeaktiveer",
+      "successDescription": "Die kontakpersoon is suksesvol as onaktief gemerk."
+    },
+    "reactivate": {
+      "successTitle": "Kontakpersoon heraktiveer",
+      "successDescription": "Die kontakpersoon is suksesvol heraktiveer."
+    },
+    "update": {
+      "successTitle": "Kontakpersoon bygewerk",
+      "successDescription": "Die kontakpersoon se besonderhede is suksesvol gestoor."
+    },
+    "saveFailed": {
+      "title": "Stoor het misluk",
+      "description": "Die kontakpersoon se besonderhede kon nie gestoor word nie. Probeer weer."
+    },
+    "error": {
+      "title": "Fout"
+    },
+    "errors": {
+      "permissionDenied": "Toegang geweier. Kontak u administrateur as u bykomende toegang benodig.",
+      "markInactiveFailed": "’n Fout het voorgekom toe die kontakpersoon as onaktief gemerk is. Probeer weer.",
+      "reactivateFailed": "’n Fout het voorgekom toe die kontakpersoon heraktiveer is. Probeer weer."
+    }
+  },
+  "contactsImportDialog": {
+    "title": "Voer kontakpersone in",
+    "description": "Dialoogvenster vir CSV-invoer met veldkartering vir kontakpersone, ’n voorskou, validering en resultate",
+    "fields": {
+      "name": "Naam *",
+      "email": "E-pos *",
+      "defaultPhoneNumber": "Verstektelefoonnommer",
+      "client": "Kliënt",
+      "tags": "Etikette",
+      "role": "Rol",
+      "notes": "Notas",
+      "primaryEmailLabel": "Primêre e-postipe",
+      "additionalEmails": "Bykomende e-posadresse",
+      "workArrangement": "Werkreëling",
+      "locations": "Liggings",
+      "primaryLocation": "Primêre ligging"
+    },
+    "unassigned": "Kies veld",
+    "errors": {
+      "emptyCsv": "Die CSV-lêer is leeg of ongeldig.",
+      "readingCsv": "Fout met die lees van die CSV-lêer: {{message}}",
+      "unknownError": "Onbekende fout",
+      "requiredFieldNotMapped": "Die verpligte veld “{{field}}” is nie gekarteer nie.",
+      "nameRequired": "’n Naam word vereis.",
+      "emailRequired": "’n E-posadres word vereis.",
+      "invalidEmail": "Ongeldige e-posadresformaat",
+      "processingCsv": "Fout met die verwerking van CSV-data"
+    },
+    "importOptions": {
+      "updateExisting": {
+        "title": "Werk bestaande kontakpersone by",
+        "description": "Vervang bestaande kontakpersone se data"
+      },
+      "skipInvalid": {
+        "title": "Slaan ongeldige rekords oor",
+        "description": "Gaan voort met die invoer, selfs al bevat sommige rekords valideringsfoute."
+      }
+    },
+    "results": {
+      "downloadFailedRecords": "Laai rekords met invoerfoute af"
+    },
+    "table": {
+      "status": "Status",
+      "name": "Naam",
+      "email": "E-pos",
+      "exists": "Bestaan",
+      "issues": "Probleme"
+    },
+    "tooltips": {
+      "validReady": "Geldig – gereed vir invoer",
+      "invalidHasErrors": "Ongeldig – bevat foute"
+    },
+    "upload": {
+      "help": "Laai ’n CSV-lêer met kontakbesonderhede op",
+      "requiredLabel": "Vereis:",
+      "contactFieldsLabel": "Kontakvelde:",
+      "contactFieldsDescription": "phone_number (word as die versteknommer vir die werkstelefoon ingevoer), role, notes, tags",
+      "clientFieldLabel": "Kliëntveld:",
+      "clientFieldDescription": "client (die naam word met bestaande kliëntname vergelyk)",
+      "noteLabel": "Let wel:",
+      "noteDescription": "In v1 hanteer CSV-invoer en -uitvoer een verstektelefoonnommer per kontakpersoon. Skei etikette met kommas.",
+      "downloadTemplate": "Laai CSV-sjabloon af",
+      "emailFieldsLabel": "E-posvelde:",
+      "emailFieldsDescription": "primary_email_type (work/personal/billing/other of ’n pasgemaakte tipe), additional_email_addresses (gebruik `label:email@example.com | label:email@example.com`)",
+      "hybridEmailNote": "By CSV-invoer en -uitvoer bly `email` die kontakpersoon se primêre e-posadres en verstekadres. Skei etikette met kommas."
+    },
+    "mapping": {
+      "title": "Karteer kontakvelde na CSV-kolomme",
+      "description": "Kies die CSV-kolom wat die data vir elke kontakveld bevat. Velde wat met * gemerk is, is verpligtend.",
+      "contactFieldHeader": "Kontakveld",
+      "csvColumnHeader": "Kies CSV-kolom",
+      "notMapped": "Nie gekarteer nie",
+      "requiredFieldsNote": "* Verpligte velde moet gekarteer word voordat die invoer kan voortgaan.",
+      "largeImportWarning": "Aantal rekords wat u invoer: {{count}}. Die verwerking kan ’n rukkie duur.",
+      "processing": "Word verwerk...",
+      "preview": "Voorskou"
+    },
+    "preview": {
+      "title": "Voorskou van invoer",
+      "totalRecords": "Totale aantal rekords:",
+      "valid": "Geldig:",
+      "invalid": "Ongeldig:"
+    },
+    "confirmUpdate": {
+      "title": "Werk bestaande kontakpersone by",
+      "message": "Bestaande kontakpersone in hierdie invoer: {{count}}. Wil u die besonderhede met die nuwe data bywerk?"
+    }
+  },
+  "contactEmailAddressesEditor": {
+    "title": "E-posadresse",
+    "description": "Voeg een of meer e-posadresse by en kies presies een as die verstekadres.",
+    "actions": {
+      "addEmail": "Voeg e-posadres by"
+    },
+    "emailTypes": {
+      "work": "Werk",
+      "personal": "Persoonlik",
+      "billing": "Rekeningadministrasie",
+      "other": "Ander",
+      "custom": "Pasgemaak"
+    },
+    "primary": {
+      "title": "Primêre e-posadres",
+      "description": "Dit bly die verstekadres wat in die kontakpersoon se rekord gestoor word.",
+      "keepOldEmail": "Behou {{email}} as ’n bykomende e-posadres"
+    },
+    "row": {
+      "title": "Bykomende e-posadres {{number}}",
+      "secondaryDescription": "Word as ’n bykomende adres gestoor en is nie die verstekadres nie.",
+      "defaultLabel": "Verstek",
+      "noEmailYet": "Nog geen e-posadres ingevoer nie",
+      "editLabel": "Wysig",
+      "edit": "Wysig bykomende e-posadres {{number}}",
+      "doneLabel": "Klaar",
+      "done": "Voltooi die wysiging van bykomende e-posadres {{number}}",
+      "moveUp": "Skuif bykomende e-posadres {{number}} op",
+      "moveDown": "Skuif bykomende e-posadres {{number}} af",
+      "remove": "Verwyder bykomende e-posadres {{number}}"
+    },
+    "fields": {
+      "emailAddress": "E-posadres",
+      "emailPlaceholder": "name@example.com",
+      "emailLabel": "E-postipe",
+      "customEmailLabel": "Pasgemaakte e-postipe",
+      "customTypePlaceholder": "Kies ’n pasgemaakte e-postipe of voer een in",
+      "customTypeSearchPlaceholder": "Soek ’n pasgemaakte e-postipe of voer een in...",
+      "customTypeEmpty": "Geen ooreenstemmende pasgemaakte e-postipes nie.",
+      "customTypeUseValue": "Gebruik “{{value}}”"
+    }
+  },
+  "contactPhoneNumbersEditor": {
+    "title": "Telefoonnommers",
+    "description": "Voeg een of meer telefoonnommers by en kies presies een as die versteknommer.",
+    "actions": {
+      "addPhone": "Voeg telefoonnommer by"
+    },
+    "empty": "Nog geen telefoonnommers nie.",
+    "phoneTypes": {
+      "work": "Werk",
+      "mobile": "Selfoon",
+      "home": "Huis",
+      "fax": "Faks",
+      "other": "Ander",
+      "custom": "Pasgemaak"
+    },
+    "row": {
+      "title": "Telefoonnommer {{number}}",
+      "defaultDescription": "Verstektelefoonnommer",
+      "secondaryDescription": "Sekondêre telefoonnommer",
+      "defaultLabel": "Verstek",
+      "moveUp": "Skuif telefoonnommer {{number}} op",
+      "moveDown": "Skuif telefoonnommer {{number}} af",
+      "remove": "Verwyder telefoonnommer {{number}}"
+    },
+    "fields": {
+      "phoneNumber": "Telefoon",
+      "extension": "Bynommer",
+      "phoneType": "Telefoontipe",
+      "customPhoneType": "Pasgemaakte telefoontipe",
+      "customTypePlaceholder": "Kies ’n pasgemaakte telefoontipe of voer een in",
+      "customTypeSearchPlaceholder": "Soek ’n pasgemaakte telefoontipe of voer een in...",
+      "customTypeEmpty": "Geen ooreenstemmende pasgemaakte telefoontipes nie.",
+      "customTypeUseValue": "Gebruik “{{value}}”"
+    },
+    "validation": {
+      "selectExactlyOneDefault": "Kies presies een verstektelefoonnommer.",
+      "phoneRow": "Telefoonnommer {{number}}",
+      "enterCompletePhoneNumber": "Voer ’n volledige telefoonnommer in.",
+      "includeCountryCallingCode": "Voer + in, gevolg deur die landkode en die res van die nommer.",
+      "enterCustomPhoneType": "Voer ’n pasgemaakte telefoontipe in.",
+      "customTypesUnique": "Die benamings vir pasgemaakte telefoontipes moet uniek wees."
+    },
+    "lastTypeUsage": {
+      "title": "Laaste nommer van hierdie tipe",
+      "message": "Dit is die enigste nommer van die pasgemaakte tipe “{{label}}”. Wil u die tipe skrap of vir toekomstige gebruik behou?",
+      "removeAndDelete": "Verwyder nommer en skrap tipe",
+      "removeAndKeep": "Verwyder nommer en behou tipe"
+    }
+  },
+  "contactPortalTab": {
+    "boardCount_one": "{{count}} bord",
+    "boardCount_other": "{{count}} borde",
+    "title": "Portaaltoegang",
+    "description": "Bestuur hierdie kontakpersoon se toegang tot die kliënteportaal en toestemmings",
+    "loadingDescription": "Portaalinligting word gelaai...",
+    "information": "Uitnodigings word via u organisasie se e-posstelsel gestuur. Antwoorde gaan na die e-posadres van u kliënt se verstekligging.",
+    "activeAccess": "Portaaltoegang aktief",
+    "noAccess": {
+      "title": "Geen portaaltoegang",
+      "description": "Hierdie kontakpersoon het nog nie toegang tot die kliënteportaal nie."
+    },
+    "noClient": {
+      "description": "Wys hierdie kontakpersoon aan ’n kliënt toe om portaaltoegang te bestuur."
+    },
+    "portalAdmin": {
+      "label": "Portaaladministrateur",
+      "helper": "As hierdie opsie geaktiveer is, kry genooides die rol “Kliëntadministrateur”. Anders kry hulle die rol “Kliëntgebruiker”. By registrasie en die opstel van rekeninge word die toegewysde rol gebruik."
+    },
+    "roles": {
+      "label": "Portaalrolle",
+      "none": "Geen rolle toegewys nie",
+      "placeholder": "Kies ’n rol om by te voeg",
+      "addButton": "Voeg rol by"
+    },
+    "userStatus": {
+      "label": "Gebruikerstatus",
+      "active": "Die gebruiker is tans aktief.",
+      "inactive": "Die gebruiker is tans onaktief."
+    },
+    "lastLogin": {
+      "label": "Laaste aanmelding",
+      "via": "via {{method}}"
+    },
+    "history": {
+      "title": "Uitnodigingsgeskiedenis",
+      "description": "Onlangse portaaluitnodigings aan hierdie kontakpersoon",
+      "empty": "Geen portaaluitnodigings is nog aan hierdie kontakpersoon gestuur nie.",
+      "sentPrefix": "Gestuur:",
+      "expiresPrefix": "Verval:",
+      "usedPrefix": "Gebruik:",
+      "status": {
+        "pending": "Hangende",
+        "used": "Gebruik",
+        "expired": "Verval",
+        "revoked": "Herroep"
+      },
+      "lastSentPrefix": "Laas gestuur:",
+      "resendCount_one": "een keer weer gestuur",
+      "resendCount_other": "{{count}} keer weer gestuur",
+      "unusable": {
+        "contactInactive": "Hierdie kontakpersoon is onaktief. Die skakel kan dus nie gebruik word nie. Heraktiveer die kontakpersoon en stuur dan ’n nuwe uitnodiging.",
+        "emailChanged": "Die skakel werk nie meer nie omdat die uitnodiging na die kontakpersoon se vorige e-posadres gestuur is. Stuur die uitnodiging weer. Die kontakpersoon sal ’n nuwe skakel by die huidige e-posadres ontvang."
+      }
+    },
+    "actions": {
+      "sendInvitation": "Stuur portaaluitnodiging",
+      "sending": "Word gestuur...",
+      "refresh": "Verfris",
+      "refreshing": "Word verfris...",
+      "resend": "Stuur weer",
+      "resending": "Word weer gestuur...",
+      "revoke": "Herroep",
+      "cancel": "Kanselleer",
+      "edit": "Wysig",
+      "delete": "Skrap"
+    },
+    "toast": {
+      "successTitle": "Sukses",
+      "errorTitle": "Fout",
+      "permissionDeniedTitle": "Toegang geweier",
+      "loadError": "Die portaalinligting kon nie gelaai word nie.",
+      "refreshHistoryError": "Die uitnodigingsgeskiedenis kon nie verfris word nie.",
+      "sendInvitePermissionDenied": "U het nie toestemming om uitnodigings te stuur nie.",
+      "sendInviteSuccess": "Die portaaluitnodiging is suksesvol gestuur!",
+      "sendInviteFailed": "Die uitnodiging kon nie gestuur word nie.",
+      "revokeInviteSuccess": "Die uitnodiging is suksesvol herroep.",
+      "revokeInviteFailed": "Die uitnodiging kon nie herroep word nie.",
+      "resendInviteSuccess": "Die portaaluitnodiging is suksesvol weer gestuur!",
+      "resendInviteFailed": "Die uitnodiging kon nie weer gestuur word nie.",
+      "updatePortalSettingsPermissionDenied": "U het nie toestemming om kliëntinstellings by te werk nie.",
+      "portalAdminEnabled": "Die kontakpersoon is as administrateur van die kliënteportaal gemerk.",
+      "portalAdminDisabled": "Die kontakpersoon is nie meer as administrateur van die kliënteportaal gemerk nie.",
+      "updatePortalAdminFailed": "Die status kon nie bygewerk word nie.",
+      "updateAdminFailed": "Die administrateurinstelling kon nie bygewerk word nie.",
+      "updateRolesPermissionDenied": "U het nie toestemming om gebruikersrolle by te werk nie.",
+      "roleAdded": "Die rol is suksesvol bygevoeg.",
+      "addRoleFailed": "Die rol kon nie bygevoeg word nie.",
+      "roleRemoved": "Die rol is suksesvol verwyder.",
+      "removeRoleFailed": "Die rol kon nie verwyder word nie.",
+      "updateStatusPermissionDenied": "U het nie toestemming om die gebruikerstatus by te werk nie.",
+      "userActivated": "Die gebruiker is suksesvol geaktiveer.",
+      "userDeactivated": "Die gebruiker is suksesvol gedeaktiveer.",
+      "updateUserStatusFailed": "Die gebruikerstatus kon nie bygewerk word nie.",
+      "errors": {
+        "permissionDeniedInvite": "U het nie toestemming om gebruikers uit te nooi nie.",
+        "emailNotConfigured": "Die e-posdiens is gedeaktiveer of nie opgestel nie.",
+        "contactNotFound": "Kontakpersoon nie gevind nie.",
+        "contactMissingEmail": "Die kontakpersoon het geen e-posadres nie. Voeg ’n e-posadres by die kontakpersoon se besonderhede voordat u ’n uitnodiging stuur.",
+        "contactInvalidEmail": "Die kontakpersoon se e-posadres is ongeldig. Vervang dit met ’n geldige e-posadres voordat u ’n uitnodiging stuur.",
+        "contactInactive": "Hierdie kontakpersoon is onaktief. Heraktiveer die kontakpersoon voordat u dié persoon na die kliënteportaal uitnooi.",
+        "userExistsForContact": "Daar bestaan reeds ’n gebruikersrekening vir hierdie kontakpersoon. Stel die wagwoord terug in plaas daarvan om ’n uitnodiging te stuur.",
+        "portalUserAlreadyExists": "Hierdie e-posadres behoort reeds aan ’n ander gebruikersrekening in hierdie organisasie.",
+        "noDefaultClient": "Geen verstekkliënt is vir hierdie huurder ingestel nie. Stel ’n verstekkliënt onder “Algemene instellings” in.",
+        "noDefaultLocation": "Die verstekkliënt moet ’n verstekligging hê voordat portaaluitnodigings gestuur kan word.",
+        "noLocationEmail": "Stel ’n kontak-e-posadres vir die verstekkliënt se ligging in.",
+        "noBaseUrl": "Die basis-URL vir portaaluitnodigings is nie opgestel nie.",
+        "invitationNotFound": "Die uitnodiging is nie gevind nie of is reeds gebruik.",
+        "rateLimited": "Daar was te veel pogings om hierdie kontakpersoon uit te nooi. Probeer later weer."
+      },
+      "userNotFound": "Kliëntgebruiker nie gevind nie",
+      "validationErrorTitle": "Valideringsfout"
+    }
+  },
+  "quickAddContact": {
+    "title": "Voeg nuwe kontakpersoon by",
+    "description": "Vorm om vinnig ’n kontakpersoon te skep met velde vir die kliënt, rol, telefoon en etikette",
+    "dialog": {
+      "title": "Voeg nuwe kontakpersoon by"
+    },
+    "errorFallback": {
+      "title": "Iets het verkeerd geloop:",
+      "tryAgain": "Probeer weer"
+    },
+    "actions": {
+      "submit": "Voeg kontakpersoon by"
+    },
+    "fields": {
+      "fullName": "Volle naam *",
+      "email": "E-pos *",
+      "clientOptional": "Kliënt (opsioneel)",
+      "role": "Rol",
+      "rolePlaceholder": "bv. bestuurder, ontwikkelaar, ens.",
+      "notes": "Notas",
+      "notesPlaceholder": "Voeg bykomende notas oor die kontakpersoon by...",
+      "client": "Kliënt *"
+    },
+    "status": {
+      "label": "Status",
+      "active": "Aktief",
+      "inactive": "Onaktief"
+    },
+    "validation": {
+      "alertIntro": "Stel die volgende foute reg:",
+      "fullNameRequired": "’n Volle naam word vereis.",
+      "fullNameEmpty": "Die veld vir die volle naam mag nie leeg wees nie.",
+      "fullNameSpaces": "Die volle naam mag nie net uit spasies bestaan nie.",
+      "emailRequired": "’n E-posadres word vereis.",
+      "emailSpaces": "Die e-posadres mag nie net uit spasies bestaan nie.",
+      "roleSpaces": "Die rol mag nie net uit spasies bestaan nie.",
+      "roleLength": "Die rol mag hoogstens 100 karakters bevat.",
+      "roleCharacters": "Die rol moet letters of syfers bevat.",
+      "notesSpaces": "Notas mag nie net uit spasies bestaan nie."
+    },
+    "toasts": {
+      "warningTitle": "Waarskuwing",
+      "tagsFailed": "Aantal etikette wat nie geskep kon word nie: {{count}}",
+      "contactCreated": "Kontakpersoon geskep",
+      "contactAdded": "{{name}} is suksesvol bygevoeg."
+    },
+    "errors": {
+      "createContactTitle": "Fout met die skep van die kontakpersoon",
+      "unexpected": "’n Onverwagte fout het voorgekom. Probeer weer.",
+      "validationTitle": "Valideringsfout",
+      "emailExistsTitle": "E-posadres bestaan reeds",
+      "invalidReferenceTitle": "Ongeldige verwysing",
+      "systemTitle": "Stelselfout",
+      "genericTitle": "Fout",
+      "closeMessage": "Sluit foutboodskap",
+      "createContactHeading": "Fout met die skep van die kontakpersoon:",
+      "validationPrefix": "Stel die volgende reg:",
+      "emailExistsPrefix": "E-posadres bestaan reeds:",
+      "invalidReferencePrefix": "Ongeldige verwysing:",
+      "systemPrefix": "Stelselfout:",
+      "clientRequired": "’n Kliënt word vereis."
+    },
+    "duplicate": {
+      "message": "Daar is reeds ’n kontakpersoon met hierdie e-posadres.",
+      "existing": "Bestaande kontakpersoon: {{name}}",
+      "useExisting": "Gebruik bestaande kontakpersoon"
+    }
+  },
+  "contactDetailsEdit": {
+    "title": "Wysig kontakpersoon – {{name}}",
+    "heading": "Wysig kontakpersoon: {{name}}",
+    "inactiveBadge": "onaktief",
+    "description": "Vorm om ’n kontakpersoon in die besonderhedeaansig of die sypaneel te wysig",
+    "validation": {
+      "fullNameRequired": "’n Volle naam word vereis.",
+      "emailRequired": "’n E-posadres word vereis.",
+      "invalidEmail": "Voer ’n geldige e-posadres in."
+    },
+    "errors": {
+      "validationPrefix": "Stel die volgende reg:",
+      "emailExists": "E-posadres bestaan reeds: Daar is reeds ’n kontakpersoon met hierdie e-posadres in die stelsel.",
+      "invalidReferencePrefix": "Ongeldige verwysing:",
+      "systemPrefix": "Stelselfout:",
+      "saveFailed": "’n Fout het voorgekom toe die wysigings gestoor is. Probeer weer.",
+      "unexpected": "’n Onverwagte fout het voorgekom. Probeer weer."
+    },
+    "fields": {
+      "fullName": "Volle naam",
+      "email": "E-pos",
+      "role": "Rol",
+      "rolePlaceholder": "bv. bestuurder, ontwikkelaar, ens.",
+      "phoneNumbers": "Telefoonnommers:",
+      "inboundTicketDestinationOverride": "Alternatiewe bestemming vir inkomende ondersteuningskaartjies:",
+      "inboundTicketDestinationHelp": "Voorrang: kontakpersoon se alternatiewe bestemming -> kliënt se bestemming -> verskaffer se verstek.",
+      "useClientDestination": "Gebruik die kliënt se bestemming",
+      "client": "Kliënt:",
+      "status": "Status:",
+      "notes": "Notas:",
+      "notesPlaceholder": "Voeg bykomende notas oor die kontakpersoon by...",
+      "tags": "Etikette:",
+      "emailAddresses": "E-posadresse:",
+      "reportsTo": "Rapporteer aan:",
+      "reportsToPlaceholder": "Geen bestuurder",
+      "reportsToClear": "Maak skoon",
+      "reportsToHelp": "Kies iemand by dieselfde kliënt. Dit bepaal watter ondersteuningskaartjies, toestelle en projekte die bestuurder onder “My personeel” in die portaal kan sien."
+    },
+    "loading": {
+      "destinations": "Bestemmings word gelaai..."
+    },
+    "status": {
+      "active": "Aktief",
+      "inactive": "Onaktief"
+    }
+  },
+  "contactDetailsView": {
+    "title": "Kontakpersoon se besonderhede – {{name}}",
+    "description": "Opsomming van die kontakpersoon se besonderhede vir naslaan, met die gekoppelde kliënt, telefoonnommers en metadata",
+    "actions": {
+      "goToContact": "Gaan na kontakpersoon"
+    },
+    "empty": {
+      "notSet": "Nie ingestel nie",
+      "unknownClient": "Onbekende kliënt",
+      "noManager": "Geen bestuurder"
+    },
+    "phoneTypes": {
+      "work": "Werk",
+      "mobile": "Selfoon",
+      "home": "Huis",
+      "fax": "Faks",
+      "other": "Ander"
+    },
+    "fields": {
+      "fullName": "Volle naam",
+      "email": "E-pos",
+      "phone": "Telefoon:",
+      "defaultPhone": "Verstek",
+      "client": "Kliënt:",
+      "noClientAssigned": "Geen kliënt toegewys nie",
+      "role": "Rol",
+      "status": "Status",
+      "createdAt": "Geskep op",
+      "updatedAt": "Bygewerk op",
+      "notes": "Notas:",
+      "tags": "Etikette:",
+      "emailAddresses": "E-posadresse:",
+      "defaultEmail": "Verstek",
+      "reportsTo": "Rapporteer aan"
+    },
+    "status": {
+      "active": "Aktief",
+      "inactive": "Onaktief"
+    },
+    "sections": {
+      "documents": "Dokumente"
+    },
+    "errors": {
+      "loadTagsSystem": "’n Onverwagte fout het voorgekom toe die etikette gelaai is. Probeer weer of kontak die ondersteuningspan.",
+      "loadTagsFailed": "Die etikette kon nie gelaai word nie. Probeer om die bladsy te verfris.",
+      "unexpected": "’n Onverwagte fout het voorgekom. Probeer weer.",
+      "clientNotFound": "Kliënt nie gevind nie. Die kliënt is moontlik geskrap.",
+      "loadClientSystem": "’n Onverwagte fout het voorgekom toe die kliëntbesonderhede gelaai is. Probeer weer of kontak die ondersteuningspan.",
+      "clientMissing": "Die kliënt bestaan nie meer in die stelsel nie.",
+      "loadClientFailed": "Die kliëntbesonderhede kon nie gelaai word nie. Probeer weer.",
+      "updateClientFailedWithMessage": "Die kliënt kon nie bygewerk word nie: {{message}}",
+      "updateClientFailed": "Die kliënt kon nie bygewerk word nie. Probeer weer."
+    }
+  },
+  "clientContactsList": {
+    "title": "Kliënt se kontakpersone",
+    "description": "Ingebedde lys van ’n spesifieke kliënt se kontakpersone met filters en aksies per ry",
+    "table": {
+      "name": "Naam",
+      "email": "E-pos",
+      "phoneNumber": "Telefoonnommer",
+      "actions": "Aksies",
+      "role": "Rol",
+      "location": "Ligging",
+      "portalInvitation": "Portaaluitnodiging"
+    },
+    "filter": {
+      "show": "Wys:",
+      "active": "Aktiewe kontakpersone",
+      "inactive": "Onaktiewe kontakpersone",
+      "all": "Alle kontakpersone",
+      "searchPlaceholder": "Soek kontakpersone...",
+      "allLocations": "Alle liggings",
+      "noLocation": "Geen ligging",
+      "allInvitationStates": "Enige uitnodigingstatus",
+      "invitationExpired": "Uitnodigings wat verval het",
+      "invitationPending": "Hangende uitnodigings",
+      "invitationExpiredOrPending": "Verval of hangende"
+    },
+    "actions": {
+      "openMenu": "Maak kieslys oop",
+      "quickView": "Kitsaansig",
+      "addNewContact": "Voeg kontakpersoon by",
+      "selectAll": "Kies alle kontakpersone",
+      "selectContact": "Kies {{name}}",
+      "inviteSelected": "Nooi na die portaal uit ({{selected}})",
+      "inviteAllEligible": "Nooi almal uit wat in aanmerking kom",
+      "resendExpired": "Stuur vervalde uitnodigings weer",
+      "resendPending": "Stuur hangende uitnodigings weer",
+      "resendOpen": "Stuur vervalde of hangende uitnodigings weer"
+    },
+    "errors": {
+      "loadFailed": "Die kontakpersone kon nie gelaai word nie.",
+      "loadingTitle": "Fout met die laai van kontakpersone",
+      "retryFailed": "Die kontakpersone kon nie gelaai word nie. Probeer weer."
+    },
+    "invitation": {
+      "none": "Nie uitgenooi nie",
+      "pendingUntil": "Hangende tot {{date}}",
+      "expired": "Uitnodiging het verval",
+      "activeUser": "Aktiewe portaalgebruiker",
+      "inactiveUser": "Onaktiewe portaalgebruiker",
+      "contactInactive": "Uitnodiging onbruikbaar (kontakpersoon onaktief)"
+    }
+  },
+  "bulkPortalInvitation": {
+    "title": "Nooi kontakpersone na die kliënteportaal uit",
+    "description": "Bevestiging van grootmaatuitnodigings na die kliënteportaal met ’n voorskou van wie in aanmerking kom en resultate per kontakpersoon",
+    "loading": "Daar word gekyk wie uitgenooi kan word...",
+    "inviteCount": "Aantal kontakpersone wat na die kliënteportaal uitgenooi sal word: {{total}}.",
+    "skipCount": "{{total}} sal oorgeslaan word:",
+    "visibilityNote": "Elke uitnodiging verleen die toegang wat reeds aan die kontakpersoon toegewys is. Beperkte toegang volgens sigbaarheidsgroep: {{grouped}}. Volle toegang tot die kliënt se portaaldata: {{full}}.",
+    "skipReasons": {
+      "alreadyHasPortalAccess": "het reeds portaaltoegang",
+      "missingEmail": "geen bruikbare e-posadres nie",
+      "sharedMailbox": "gedeelde posbus",
+      "emailInUse": "e-posadres behoort reeds aan ’n ander gebruiker",
+      "inactiveContact": "onaktiewe kontakpersoon"
+    },
+    "actions": {
+      "send": "Stuur uitnodigings ({{total}})",
+      "sending": "Word gestuur...",
+      "resendExpired_one": "Stuur {{count}} vervalde uitnodiging weer",
+      "resendExpired_other": "Stuur {{count}} vervalde uitnodigings weer",
+      "resendPending_one": "Stuur {{count}} hangende uitnodiging weer",
+      "resendPending_other": "Stuur {{count}} hangende uitnodigings weer",
+      "resendOpen_one": "Stuur {{count}} vervalde of hangende uitnodiging weer",
+      "resendOpen_other": "Stuur {{count}} vervalde of hangende uitnodigings weer"
+    },
+    "results": {
+      "summary": "{{sent}} gestuur, {{skipped}} oorgeslaan, {{failed}} misluk.",
+      "sent": "Gestuur",
+      "skipped": "Oorgeslaan",
+      "failed": "Misluk",
+      "reasons": {
+        "contactNotFound": "Kontakpersoon nie gevind nie",
+        "missingEmail": "Geen e-posadres vir die kontakpersoon nie",
+        "invalidEmail": "Die kontakpersoon se e-posadres is ongeldig.",
+        "userExists": "Het reeds ’n portaalrekening",
+        "emailInUse": "Die e-posadres behoort aan ’n ander gebruiker.",
+        "permissionDenied": "U mag nie hierdie kontakpersoon uitnooi nie.",
+        "stateMismatch": "Die uitnodiging het nie meer die status wat u gekies het nie.",
+        "inactiveContact": "Die kontakpersoon is onaktief.",
+        "rateLimited": "Daar was te veel pogings om hierdie kontakpersoon uit te nooi. Probeer later weer.",
+        "invitationFailed": "Die uitnodiging kon nie gestuur word nie."
+      }
+    },
+    "errors": {
+      "loadFailed": "Daar kon nie bepaal word wie uitgenooi kan word nie. Probeer weer.",
+      "sendFailed": "Die uitnodigings kon nie gestuur word nie. Probeer weer.",
+      "statesUnavailable": "Daar kon nie vasgestel word watter uitnodigings vir hierdie kliënt uitstaande is nie.",
+      "batchLimitExceeded": "Nooi hoogstens 500 kontakpersone op ’n slag uit.",
+      "noTargetsSelected": "Kies minstens een kontakpersoon om uit te nooi."
+    },
+    "resendTitle": "Stuur portaaluitnodigings weer",
+    "resendCount_one": "{{count}} kontakpersoon sal die uitnodiging weer ontvang. Dit sal vir die volle tydperk geldig wees.",
+    "resendCount_other": "{{count}} kontakpersone sal hul uitnodigings weer ontvang. Die uitnodigings sal vir die volle tydperk geldig wees.",
+    "states": {
+      "pending": "Hangende",
+      "expired": "Verval"
+    }
+  },
+  "contactsLayout": {
+    "title": "Uitleg vir kontakpersone",
+    "description": "Bladsyraamwerk en kontroles vir kontakpersone"
+  },
+  "contactsSkeleton": {
+    "title": "Laaistatus van kontakpersone",
+    "description": "Plekhouers wat verskyn terwyl die lys en besonderhede van kontakpersone laai"
+  },
+  "contactAvatarUpload": {
+    "title": "Laai kontakpersoon se profielfoto op",
+    "description": "Kontrole om ’n kontakpersoon se profielfoto op te laai"
+  },
+  "contactNotesPanel": {
+    "title": "Notas",
+    "description": "Paneel vir geformateerde notas wat ouer notas wys en opsies bied om te stoor of weer te probeer",
+    "legacy": {
+      "initialNote": "Aanvanklike nota"
+    },
+    "errors": {
+      "loadTitle": "Die notas kon nie gelaai word nie.",
+      "unknown": "Onbekende fout"
+    },
+    "lastUpdated": "Laas bygewerk: {{date}}"
+  },
+  "notes": {
+    "messages": {
+      "saveSuccess": "Notas gestoor",
+      "saveFailed": "Die notas kon nie gestoor word nie."
+    }
+  },
+  "actions": {
+    "print": "Druk",
+    "printOptions": "Drukopsies"
+  },
+  "contactTabs": {
+    "tickets": {
+      "addTicket": "Voeg ondersteuningskaartjie by",
+      "empty": "Geen ondersteuningskaartjies vir hierdie kontakpersoon gevind nie",
+      "filters": {
+        "allAssignees": "Alle toegewysde persone",
+        "allPriorities": "Alle prioriteite",
+        "categoryPlaceholder": "Filtreer volgens kategorie",
+        "reset": "Stel terug",
+        "searchPlaceholder": "Soek ondersteuningskaartjies...",
+        "statusPlaceholder": "Kies status"
+      },
+      "loadMore": {
+        "label": "Laai meer ondersteuningskaartjies",
+        "loading": "Laai tans..."
+      },
+      "loading": "Laai tans...",
+      "title": "Kontakpersoon se ondersteuningskaartjies",
+      "toasts": {
+        "clientNotFound": "Kliënt nie gevind nie",
+        "loadClientFailed": "Die kliëntbesonderhede kon nie gelaai word nie.",
+        "loadTicketFailed": "Die ondersteuningskaartjie kon nie gelaai word nie.",
+        "openTicketFailed": "Die ondersteuningskaartjie kon nie oopgemaak word nie.",
+        "userNotAuthenticated": "Gebruiker nie geverifieer nie"
+      }
+    }
+  },
+  "contactBento": {
+    "toast": {
+      "saved": "Kontakpersoon bygewerk",
+      "saveFailed": "Die kontakpersoon kon nie bygewerk word nie.",
+      "saveFailedDescription": "Die kontakpersoon kon nie bygewerk word nie. Probeer weer."
+    },
+    "relative": {
+      "today": "vandag",
+      "yesterday": "gister",
+      "daysAgo": "{{count}} d gelede"
+    },
+    "emailType": {
+      "primary": "Primêr",
+      "other": "ander"
+    },
+    "phoneType": {
+      "other": "Ander"
+    },
+    "ticketPill": {
+      "closed": "Gesluit",
+      "urgent": "Dringend",
+      "open": "Oop"
+    },
+    "status": {
+      "active": "Aktief",
+      "inactive": "Onaktief"
+    },
+    "role": {
+      "add": "Voeg rol by",
+      "editTitle": "Klik om die rol te wysig"
+    },
+    "atClient": "by",
+    "noClient": "Geen kliënt",
+    "noPrimaryEmail": "Geen primêre e-posadres",
+    "noPhoneNumber": "Geen telefoonnommer",
+    "contactSince": "Kontakpersoon sedert {{date}}",
+    "lastTouch": "Laaste kontak",
+    "editContact": "Wysig kontakpersoon",
+    "openFullPage": "Maak volledige bladsy oop",
+    "viewAll": "Bekyk alles",
+    "viewAllCount": "Bekyk alles ({{count}})",
+    "reach": {
+      "title": "Kontakbesonderhede",
+      "add": "Voeg e-posadres of telefoonnommer by",
+      "email": "E-pos",
+      "phone": "Telefoon",
+      "primaryMeta": "primêr",
+      "noEmails": "Geen e-posadresse",
+      "addEmail": "Voeg ’n e-posadres by",
+      "noPhones": "Geen telefoonnommers",
+      "addPhone": "Voeg ’n telefoonnommer by"
+    },
+    "portalChip": {
+      "deactivated": "Portaal · gedeaktiveer",
+      "signedIn": "Portaal · aangemeld: {{when}}",
+      "neverSignedIn": "Portaal · nog nooit aangemeld nie",
+      "invited": "Portaal · uitgenooi",
+      "invitationExpired": "Portaal · uitnodiging het verval",
+      "noAccess": "Geen portaaltoegang"
+    },
+    "portal": {
+      "title": "Portaaltoegang",
+      "manage": "Bestuur",
+      "status": "Status",
+      "role": "Rol",
+      "clientAdmin": "Kliëntadministrateur",
+      "standard": "Standaard",
+      "lastSignIn": "Laaste aanmelding",
+      "invited": "Uitgenooi",
+      "noClientAssigned": "Geen kliënt toegewys nie",
+      "deactivated": "Gedeaktiveer",
+      "activeAccount": "Aktiewe rekening",
+      "invitationSent": "Uitnodiging gestuur",
+      "invitationExpired": "Uitnodiging het verval",
+      "noAccess": "Geen toegang"
+    },
+    "tickets": {
+      "title": "Ondersteuningskaartjies",
+      "create": "Skep ondersteuningskaartjie",
+      "createFirst": "Skep ’n ondersteuningskaartjie",
+      "empty": "Nog geen ondersteuningskaartjies nie",
+      "fallbackTitle": "Ondersteuningskaartjie {{number}}"
+    },
+    "interactions": {
+      "title": "Interaksies",
+      "log": "Teken interaksie aan",
+      "logFirst": "Teken ’n interaksie aan",
+      "empty": "Geen interaksies aangeteken nie",
+      "fallbackTitle": "Interaksie",
+      "loadError": "Die interaksies kon nie gelaai word nie. Probeer weer."
+    },
+    "documents": {
+      "title": "Dokumente",
+      "add": "Voeg dokument by",
+      "addFirst": "Voeg ’n dokument by",
+      "empty": "Nog geen dokumente nie",
+      "fallbackTitle": "Dokument",
+      "dialogTitle": "Kontakpersoon se dokumente"
+    },
+    "relatedWork": {
+      "title": "Verwante werk",
+      "projects": "Projekte",
+      "quotes": "Kwotasies",
+      "noProjects": "Geen projekte",
+      "noQuotes": "Geen kwotasies",
+      "noStatus": "Geen status",
+      "noStatusLower": "geen status",
+      "projectFallback": "Projek {{number}}",
+      "quoteFallback": "Kwotasie",
+      "empty": "Geen verwante projekte of kwotasies nie"
+    },
+    "notes": {
+      "title": "Notas",
+      "edit": "Wysig",
+      "openDocument": "Maak notadokument oop",
+      "save": "Stoor notas",
+      "cancel": "Kanselleer",
+      "empty": "Nog geen notas nie",
+      "add": "Voeg notas by"
+    },
+    "submitServiceRequest": "Dien diensversoek in"
+  },
+  "errors": {
+    "contact": {
+      "notFound": "Kontakpersoon nie gevind nie",
+      "otherClient": "Toegang geweier. U mag nie ’n ander kliënt se kontakpersone bestuur nie.",
+      "notAssociatedWithClient": "Die kontakpersoon is nie aan ’n kliënt gekoppel nie.",
+      "emailExists": "Daar is reeds ’n kontakpersoon met hierdie e-posadres in die stelsel.",
+      "fieldRequired": "{{field}} word vereis.",
+      "clientInvalid": "Die gekose kliënt is nie meer geldig nie.",
+      "duplicate": "Daar is reeds ’n kontakpersoon met hierdie besonderhede.",
+      "destinationInvalid": "Die gekose kliënt of bestemming vir inkomende ondersteuningskaartjies is nie meer geldig nie.",
+      "invalidDataRefresh": "Die kontakbesonderhede is ongeldig. Verfris die bladsy en probeer weer.",
+      "invalidDataFields": "Die kontakbesonderhede is ongeldig. Gaan alle velde na en probeer weer.",
+      "bulkEmailExists": "Een of meer kontakpersone het reeds hierdie e-posadres.",
+      "invalidReference": "Die data vir die bywerking bevat ’n ongeldige verwysing.",
+      "visibilityMissingField": "’n Verpligte veld vir die sigbaarheidsgroep ontbreek.",
+      "visibilityMissingFieldNamed": "’n Verpligte veld vir die sigbaarheidsgroep ontbreek: {{field}}.",
+      "visibilityReferenceInvalid": "Die gekose kontakpersoon, sigbaarheidsgroep of bord is nie meer geldig nie. Verfris die bladsy en probeer weer.",
+      "visibilityDuplicate": "Daar is reeds ’n sigbaarheidsgroep met hierdie besonderhede vir hierdie kliënt.",
+      "visibilityInvalidData": "Die data vir die sigbaarheidsgroep is ongeldig. Gaan die groepbesonderhede en die gekose borde na.",
+      "groupNameRequired": "’n Groepnaam word vereis.",
+      "readPermission": "Toegang geweier. U mag nie kontakpersone se besonderhede lees nie.",
+      "idRequired": "’n Kontakpersoon-ID word vereis.",
+      "schemaError": "Fout in die databasisskema. Kontak die ondersteuningspan.",
+      "readFailed": "’n Onverwagte fout het voorgekom toe die kontakbesonderhede opgevra is.",
+      "deleteRecordFailed": "Die kontakpersoon se rekord is nie gevind nie of kon nie geskrap word nie.",
+      "updateIdRequired": "’n Kontakpersoon-ID word vir bywerkings vereis.",
+      "clientMissing": "Die gekose kliënt bestaan nie meer nie.",
+      "destinationMissing": "Die gekose bestemming vir inkomende ondersteuningskaartjies bestaan nie meer nie.",
+      "updateMissing": "Die kontakpersoon wat u probeer bywerk, bestaan nie meer nie.",
+      "updateRecordMissing": "Die bywerking is voltooi, maar die stelsel het nie die kontakpersoon se bygewerkte rekord teruggestuur nie.",
+      "clientIdRequired": "’n Kliënt-ID word vereis.",
+      "specifiedClientMissing": "Die gespesifiseerde kliënt bestaan nie.",
+      "updateDataRequired": "Geen data vir die bywerking is verskaf nie.",
+      "emailInvalid": "Voer ’n geldige e-posadres in.",
+      "bulkUpdateFailed": "Die bywerking van die kliënt se kontakpersone is voltooi, maar geen kontakrekords is gewysig nie.",
+      "updateFailed": "’n Onverwagte fout het voorgekom toe die kliënt se kontakpersone bygewerk is.",
+      "importMultipleMatches": "Die ingevoerde e-posadresse stem met dié van verskeie bestaande kontakpersone ooreen.",
+      "updatePermission": "U mag nie kontakpersone bywerk nie.",
+      "importDataRequired": "Geen kontakbesonderhede is verskaf nie.",
+      "fullNameRequired": "’n Volle naam word vereis.",
+      "importFailed": "’n Onverwagte fout het voorgekom toe die kontakpersone ingevoer is.",
+      "emailsRequired": "Geen e-posadresse is verskaf nie.",
+      "validEmailsRequired": "Geen geldige e-posadresse is verskaf nie.",
+      "checkEmailsFailed": "’n Onverwagte fout het voorgekom toe die bestaande e-posadresse nagegaan is.",
+      "portalAdminRequired": "Administrateurtoegang tot die kliënteportaal word vereis.",
+      "assignedGroupInvalid": "Die toegewysde sigbaarheidsgroep is ongeldig vir hierdie kontakpersoon.",
+      "groupNotFound": "Sigbaarheidsgroep nie gevind nie",
+      "boardsInvalid": "Een of meer borde is ongeldig vir hierdie huurder.",
+      "groupCreateFailed": "Die sigbaarheidsgroep is geskep, maar die stelsel het geen groep-ID teruggestuur nie.",
+      "groupInUse": "U kan nie die sigbaarheidsgroep skrap terwyl dit aan kontakpersone toegewys is nie.",
+      "importEmailInvalid": "Ongeldige e-posadresformaat vir kontakpersoon: {{name}}",
+      "importClientMissing": "Geen kliënt is vir die kontakpersoon “{{name}}” gevind nie.",
+      "importClientAmbiguous": "Verskeie kliënte heet {{name}} met verskillende hoofletters",
+      "invalidEmailValue": "Ongeldige e-posadresformaat: {{email}}",
+      "invalidData": "Ongeldige kontakbesonderhede",
+      "phoneExtensionInvalid": "Telefoonnommer {{index}}: Voer ’n geldige bynommer in.",
+      "phoneNumberInvalid": "Telefoonnommer {{index}}: Voer ’n geldige nommer in.",
+      "phoneCountryRequired": "Telefoonnommer {{index}}: Voer + in, gevolg deur die landkode en die res van die nommer.",
+      "tenantEmailExists": "Een van die kontakpersoon se e-posadresse bestaan reeds vir hierdie huurder.",
+      "importRowFailed": "Hierdie kontakpersoon kon nie ingevoer word nie. Gaan die verpligte velde en kliëntverwysings na.",
+      "deleteMissing": "Die kontakpersoon wat u probeer skrap, bestaan nie meer nie.",
+      "deleteFailed": "Die kontakpersoon kon nie geskrap word nie. Probeer weer.",
+      "deleteDependencies": "Die kontakpersoon kan nie geskrap word nie omdat daar rekords aan die kontakpersoon gekoppel is.",
+      "connectionFailed": "Daar is ’n probleem met die databasisverbinding. Probeer weer.",
+      "deleteUnexpected": "’n Onverwagte fout het voorgekom toe die kontakpersoon geskrap is.",
+      "importFileFailed": "Die kontakpersone kon nie ingevoer word nie. Gaan die lêer na en probeer weer.",
+      "portalAdminUpdateFailed": "Die kontakpersoon se status as portaaladministrateur kon nie bygewerk word nie. Verfris die bladsy en probeer weer.",
+      "userLoadFailed": "Die gebruiker se besonderhede kon nie opgevra word nie.",
+      "sharedMailboxAdmin": "Kontakpersone wat gedeelde posbusse verteenwoordig, kan nie kliëntadministrateurs wees nie.",
+      "portalAdminRoleManaged": "Hierdie kontakpersoon is aan ’n portaalgebruiker gekoppel. Dié gebruiker se rol bepaal dus of die kontakpersoon ’n portaaladministrateur is.",
+      "createFailed": "’n Onverwagte fout het voorgekom toe die kontakpersoon geskep is.",
+      "importDuplicateEmail": "Daar is reeds ’n kontakpersoon met hierdie e-posadres: {{value}}",
+      "importDuplicateName": "Daar is reeds ’n kontakpersoon met hierdie naam: {{value}}",
+      "permissions": {
+        "readContacts": "U mag nie kontakpersone se besonderhede lees nie.",
+        "deleteContacts": "U mag nie kontakpersone skrap nie.",
+        "createContacts": "U mag nie kontakpersone skep nie.",
+        "setClientDefaultContact": "U mag nie die kliënt se verstekkontakpersoon instel nie.",
+        "updateContacts": "U mag nie kontakpersone bywerk nie.",
+        "managePhoneTypes": "U mag nie telefoontipes bestuur nie.",
+        "updateClientUsers": "U het nie toestemming om kliëntgebruikers by te werk nie.",
+        "viewClientUsers": "U het nie toestemming om kliëntgebruikers te bekyk nie."
+      },
+      "field": "veld",
+      "locationClientMismatch": "Daardie ligging behoort aan ’n ander kliënt.",
+      "importLocationUnknown": "{{name}} kan nie ingevoer word nie. Die ligging “{{location}}” bestaan nie vir daardie kliënt nie.",
+      "importLocationNoClient": "{{name}} kan nie ingevoer word nie. As u liggings invoer, moet u ook ’n kliënt in dieselfde ry spesifiseer.",
+      "importWorkArrangementInvalid": "Die werkreëling moet “on_site”, “hybrid” of “remote” wees",
+      "importEmailLabelRepeated": "Die e-postipe “{{label}}” word meer as een keer in hierdie ry gebruik",
+      "emailInUse": "Hierdie e-posadres is reeds in gebruik."
+    }
+  },
+  "portal": {
+    "visibilityGroups": {
+      "scopeLabel": "Sigbaarheid van ondersteuningskaartjies",
+      "scopeClient": "Alle ondersteuningskaartjies vir hierdie kliënt",
+      "scopeContact": "Slegs eie ondersteuningskaartjies",
+      "scopeClientDescription": "Lede sien elke ondersteuningskaartjie vir hierdie kliënt op die gekose borde.",
+      "scopeContactDescription": "Lede sien ondersteuningskaartjies waarop hulle as kontakpersoon aangedui word, dié van persone wat aan hulle rapporteer en dié wat hulle volg. Kliëntadministrateurs sien altyd alles op die gekose borde, ook ondersteuningskaartjies sonder ’n kontakpersoon.",
+      "assignmentHelp": "Wys ’n groep toe om te beperk watter borde, ondersteuningskaartjies, toestelle en projekte hierdie persoon kan sien, of behou volle toegang tot die kliënt se data.",
+      "assetScopeLabel": "Sigbaarheid van toestelle",
+      "assetScopeClient": "Alle toestelle van hierdie kliënt",
+      "assetScopeContact": "Slegs eie toestelle",
+      "assetScopeClientDescription": "Lede sien al hierdie kliënt se toestelle, ook dié wat nie toegewys is nie.",
+      "assetScopeContactDescription": "Lede sien slegs toestelle wat aan hulle toegewys is of aan iemand wat aan hulle rapporteer. Toestelle wat nie toegewys is nie, word versteek. Kliëntadministrateurs sien altyd alles.",
+      "projectScopeLabel": "Sigbaarheid van projekte",
+      "projectScopeClient": "Alle projekte vir hierdie kliënt",
+      "projectScopeContact": "Slegs eie projekte",
+      "projectScopeClientDescription": "Lede sien elke projek vir hierdie kliënt.",
+      "projectScopeContactDescription": "Lede sien slegs projekte waarvoor hulle self of iemand wat aan hulle rapporteer, as kontakpersoon aangewys is. Projekte sonder ’n kontakpersoon word versteek. Kliëntadministrateurs sien altyd alles.",
+      "scopeSummary": "Ondersteuningskaartjies: {{tickets}} · Toestelle: {{devices}} · Projekte: {{projects}}",
+      "scopeSummaryAll": "Alles",
+      "scopeSummaryOwn": "Eie",
+      "managerScopeNote_one": "Die aansig bevat ook die rekords van {{count}} persoon wat aan hierdie bestuurder rapporteer.",
+      "managerScopeNote_other": "Die aansig bevat ook die rekords van {{count}} persone wat aan hierdie bestuurder rapporteer.",
+      "assignmentLabel": "Sigbaarheidsgroep vir ondersteuningskaartjies",
+      "assignmentPlaceholder": "Kies ’n groep of volle toegang",
+      "assignmentUpdated": "Die kontakpersoon se sigbaarheidsgroep is bygewerk.",
+      "assignFailed": "Die sigbaarheidsgroep kon nie toegewys word nie.",
+      "manageLabel": "Sigbaarheidsgroepe vir kliënt",
+      "manageHelp": "Skep of wysig groepe van borde en wys die groepe aan kontakpersone toe.",
+      "nameLabel": "Groepnaam",
+      "nameRequired": "’n Naam vir die sigbaarheidsgroep word vereis.",
+      "descriptionLabel": "Beskrywing",
+      "descriptionPlaceholder": "Opsionele beskrywing",
+      "boardsLabel": "Borde",
+      "noBoards": "Geen borde beskikbaar nie",
+      "createGroup": "Skep groep",
+      "updateGroup": "Werk groep by",
+      "created": "Sigbaarheidsgroep geskep",
+      "updated": "Sigbaarheidsgroep bygewerk",
+      "deleted": "Sigbaarheidsgroep geskrap",
+      "deleteConfirm": "Wil u hierdie sigbaarheidsgroep skrap?",
+      "deleteFailed": "Die sigbaarheidsgroep kon nie geskrap word nie.",
+      "saveFailed": "Die sigbaarheidsgroep kon nie gestoor word nie.",
+      "loadFailed": "Die sigbaarheidsgroep kon nie vir redigering gelaai word nie.",
+      "empty": "Nog geen sigbaarheidsgroepe nie",
+      "fullAccess": "Volle toegang"
+    }
+  },
+  "messages": {
+    "success": {
+      "updated": "Kontakpersoon suksesvol bygewerk",
+      "created": "Kontakpersoon suksesvol geskep"
+    }
+  },
+  "csvTemplate": {
+    "explorerRole": "Hoofontdekkingsreisiger",
+    "explorerNotes": "Het in ’n konyngat geval en ’n heel nuwe wêreld ontdek",
+    "explorerTags": "Nuuskierig, avontuurlustig, dapper",
+    "teaRole": "Hoofkenner van teeseremonies",
+    "teaNotes": "Weet waarom ’n raaf soos ’n skryftafel is",
+    "teaTags": "Kreatief, eksentriek, teekenner"
+  },
+  "entraContactBadge": {
+    "lastSyncedTitle": "Microsoft Entra · laas gesinchroniseer op {{date}}",
+    "description": "Hierdie kontakpersoon word met ’n gidsrekening gesinchroniseer.",
+    "signInName": "Aanmeldnaam: {{name}}",
+    "lastSynced": "Laas gesinchroniseer op {{date}}",
+    "deleted": "Onaktief — die Microsoft-rekening is geskrap.",
+    "disabled": "Onaktief — die Microsoft-rekening is gedeaktiveer."
+  },
+  "contactLocations": {
+    "locations": "Liggings",
+    "addLocation": "Voeg ligging by",
+    "workArrangement": "Werkreëling",
+    "primary": "Primêr",
+    "none": "Geen liggings",
+    "inactiveMarker": "(onaktief)",
+    "extraCount": "+{{count}}",
+    "chooseClientFirst": "Kies eers ’n kliënt en dan die toepaslike liggings.",
+    "loading": "Liggings word gelaai…",
+    "noneForClient": "Hierdie kliënt het nog geen liggings nie.",
+    "arrangement": {
+      "unset": "Nie ingestel nie",
+      "on_site": "Op die perseel",
+      "hybrid": "Hibried",
+      "remote": "Op afstand"
+    },
+    "clientChange": {
+      "title": "Verander kliënt?",
+      "message": "Liggings wat ontkoppel sal word: {{count}}. Elke ligging behoort aan ’n spesifieke kliënt en kan dus nie saam met die kontakpersoon oorgedra word nie.",
+      "confirm": "Verander kliënt"
+    }
+  }
+}

@@ -2,6 +2,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SENSITIVE_USER_FIELDS, USER_RESPONSE_FIELD_NAMES } from '@alga-psa/types';
 
+const authorizationMockState = vi.hoisted(() => ({ ticketReadRedactions: null as string[] | null }));
+// getTicketFormOptions' seat and board scoping inputs. `undefined` readable boards = the real resolver.
+const formOptionsState = vi.hoisted(() => ({
+  seatAudience: null as string[] | null,
+  seatPeople: null as Array<Record<string, unknown>> | null,
+  readableBoardIds: undefined as string[] | null | undefined,
+}));
+
 // getConsolidatedTicketData must never return credential columns from `users`, anywhere in the
 // bundle, and is an MSP-only view. The fake `users` table holds rows that CARRY hashed_password and
 // two_factor_secret and, like a real database, honours `.select(...)`: a query with no select list
@@ -18,6 +26,7 @@ const getAllbyTicketIdMock = vi.fn();
 type Row = Record<string, unknown>;
 let tables: Record<string, Row[]>;
 let usersQueries: Array<{ selected: string[] | null }>;
+let optionDataQueries: string[];
 
 function credentialRow(overrides: Row): Row {
   return {
@@ -37,6 +46,7 @@ function credentialRow(overrides: Row): Row {
 
 function makeBuilder(table: string) {
   const baseTable = table.split(' as ')[0];
+  optionDataQueries.push(baseTable);
   const state: { selected: string[] | null; filters: Array<(row: Row) => boolean> } = {
     selected: null,
     filters: [],
@@ -45,8 +55,8 @@ function makeBuilder(table: string) {
 
   const resolveRows = (): Row[] => {
     const rows = (tables[baseTable] ?? []).filter((row) => state.filters.every((f) => f(row)));
-    // Only `users` is projected; other tables return whole rows (their select lists use aliases/joins).
-    if (baseTable !== 'users' || !state.selected || state.selected.length === 0) return rows;
+    // Model the projections relevant to ticket form options and sensitive user reads.
+    if (!['users', 'clients'].includes(baseTable) || !state.selected || state.selected.length === 0) return rows;
     return rows.map((row) => {
       const projected: Row = {};
       for (const column of state.selected as string[]) {
@@ -72,7 +82,9 @@ function makeBuilder(table: string) {
       }
       if (prop === 'where') {
         return (arg: unknown, value?: unknown) => {
-          if (arg && typeof arg === 'object') {
+          if (typeof arg === 'function') {
+            arg(builder);
+          } else if (arg && typeof arg === 'object') {
             for (const [k, v] of Object.entries(arg as Row)) {
               state.filters.push((row) => row[k.replace(/^[a-z_]+\./, '')] === v);
             }
@@ -101,16 +113,45 @@ vi.mock('@alga-psa/auth', () => ({
 
 vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: (...args: any[]) => hasPermissionMock(...args),
+  checkMultiplePermissions: async (user: any, checks: Array<{ resource: string; action: string }>, conn?: unknown) =>
+    Promise.all(checks.map(async (check) => ({ ...check, granted: Boolean(await hasPermissionMock(user, check.resource, check.action, conn)) }))),
 }));
+
+vi.mock('@alga-psa/authorization/kernel', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/authorization/kernel')>();
+  return {
+    ...actual,
+    createAuthorizationKernel: (...args: any[]) => {
+      const createAuthorizationKernel = actual.createAuthorizationKernel as (...kernelArgs: any[]) => any;
+      const kernel = createAuthorizationKernel(...args);
+      return {
+        ...kernel,
+        authorizeResource: async (input: any) => {
+          const decision = await kernel.authorizeResource(input);
+          if (
+            decision.allowed &&
+            input.resource.type === 'ticket' &&
+            input.resource.action === 'read' &&
+            authorizationMockState.ticketReadRedactions
+          ) {
+            return { ...decision, redactedFields: authorizationMockState.ticketReadRedactions };
+          }
+          return decision;
+        },
+      };
+    },
+  };
+});
 
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: (...args: any[]) => createTenantKnexMock(...args),
   withTransaction: (...args: any[]) => withTransactionMock(...args),
-  tenantDb: () => ({
+  tenantDb: (_conn: unknown, tenant: string) => ({
     table: (table: string) => makeBuilder(table),
     unscoped: (table: string) => makeBuilder(table),
     tenantJoin: (builder: unknown) => builder,
-    scoped: (table: string) => makeBuilder(table),
+    tenantWhereColumn: vi.fn(),
+    scoped: (table: string) => ({ tenant, builder: makeBuilder(table) }),
   }),
   registerAfterCommit: vi.fn(),
   getConnection: vi.fn(),
@@ -169,6 +210,27 @@ vi.mock('@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee', () => ({
   assertHumanWorkAssignee: vi.fn(),
   assertHumanWorkOwner: vi.fn(),
 }));
+vi.mock('@alga-psa/shared/lib/humanWork/seatAssigneeAudience', () => ({
+  resolveSeatAssigneeAudience: vi.fn(async () => formOptionsState.seatAudience),
+  restrictToSeatAudience: vi.fn((query: any, audience: string[] | null) => (audience ? query.whereIn('user_id', audience) : query)),
+  assertActorMayAssign: vi.fn(async () => undefined),
+}));
+vi.mock('@alga-psa/user-composition/lib/seatPeople', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/user-composition/lib/seatPeople')>();
+  return {
+    ...actual,
+    projectedPeopleForCaller: vi.fn(async (_trx: unknown, _tenant: string, caller: { user_type?: string }) =>
+      (caller.user_type === 'client' ? null : formOptionsState.seatPeople)),
+  };
+});
+vi.mock('@alga-psa/authorization/operationScope', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/authorization/operationScope')>();
+  return {
+    ...actual,
+    resolveOperationBoardIds: vi.fn(async (...args: Parameters<typeof actual.resolveOperationBoardIds>) =>
+      (formOptionsState.readableBoardIds === undefined ? actual.resolveOperationBoardIds(...args) : formOptionsState.readableBoardIds)),
+  };
+});
 vi.mock('@alga-psa/shared/lib/tickets/ticketLifecycleEvents', () => ({
   publishTicketTransitionsAfterCommit: vi.fn(),
   captureTicketTransitionSnapshot: vi.fn(),
@@ -189,11 +251,19 @@ vi.mock('./ticketBundleUtils', () => ({
   mirrorCommentToChild: vi.fn(),
 }));
 
-import { getConsolidatedTicketData } from './optimizedTicketActions';
+import { getConsolidatedTicketData, getTicketFormOptions } from './optimizedTicketActions';
+import { toTicketFormUserOption } from '../lib/ticketFormOptions';
+import { resolveSeatAssigneeAudience } from '@alga-psa/shared/lib/humanWork/seatAssigneeAudience';
+import { assignableAgentsOf } from '../lib/assignableAgents';
+
+const PICKER_DTO_KEYS = ['first_name', 'icon', 'is_inactive', 'last_name', 'tenant', 'user_id', 'user_type'];
 
 const TICKET_ID = 'ticket-1';
 const sensitiveKeys = new Set<string>(SENSITIVE_USER_FIELDS);
 const allowedKeys = new Set<string>(USER_RESPONSE_FIELD_NAMES);
+// Read by the availableAgents query for the ticket's seat context and stripped by the response
+// sanitizer before anything leaves; test (b) proves no response row carries it.
+const serverOnlyKeys = new Set<string>(['seat_reader']);
 
 function findSensitiveKeyPaths(value: unknown, path = '$', seen = new WeakSet<object>()): string[] {
   if (value === null || typeof value !== 'object') return [];
@@ -211,7 +281,12 @@ function findSensitiveKeyPaths(value: unknown, path = '$', seen = new WeakSet<ob
 describe('getConsolidatedTicketData user credential exposure', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    authorizationMockState.ticketReadRedactions = null;
+    formOptionsState.seatAudience = null;
+    formOptionsState.seatPeople = null;
+    formOptionsState.readableBoardIds = undefined;
     usersQueries = [];
+    optionDataQueries = [];
     createTenantKnexMock.mockResolvedValue({ knex: {} });
     withTransactionMock.mockImplementation(async (_db: unknown, cb: (t: unknown) => unknown) => cb({ ref: (column: string) => column, raw: (sql: string) => sql }));
     hasPermissionMock.mockResolvedValue(true);
@@ -252,6 +327,137 @@ describe('getConsolidatedTicketData user credential exposure', () => {
       },
     ]);
     currentUser = { user_id: 'u-msp', tenant: 'tenant-1', user_type: 'internal', roles: [] };
+  });
+
+  it('reduces sensitive fixture users to the ticket form picker DTO', () => {
+    const result = toTicketFormUserOption(credentialRow({
+      user_id: 'agent-1', first_name: 'Ada', last_name: 'Agent', icon: 'avatar-1',
+      recovery_codes: ['secret'], arbitrary_directory_metadata: 'private',
+    }));
+    expect(result).toEqual({
+      user_id: 'agent-1', first_name: 'Ada', last_name: 'Agent', icon: 'avatar-1',
+      tenant: 'tenant-1', user_type: 'internal', is_inactive: false,
+    });
+    expect(findSensitiveKeyPaths(result)).toEqual([]);
+  });
+
+  it('refuses client and unknown principals with ticket:read before reading any form option tables', async () => {
+    for (const user_type of ['client', 'service-unknown']) {
+      currentUser = { user_id: `u-${user_type}`, tenant: 'tenant-1', user_type, roles: [], clientId: 'client-own' };
+      optionDataQueries = [];
+      vi.mocked(resolveSeatAssigneeAudience).mockClear();
+      const outcome: any = await getTicketFormOptions();
+      expect(outcome).toMatchObject({ permissionError: expect.stringMatching(/MSP principals only/) });
+      for (const key of ['users', 'agentOptions', 'boardOptions', 'statusOptions', 'categories', 'tags', 'contactTagDefinitions']) {
+        expect(outcome).not.toHaveProperty(key);
+      }
+      // The guard runs before the seat lookup and before any option table is read.
+      expect(vi.mocked(resolveSeatAssigneeAudience)).not.toHaveBeenCalled();
+      expect(optionDataQueries).toEqual([]);
+    }
+  });
+
+  it('still requires ticket:read for an internal principal before option queries', async () => {
+    hasPermissionMock.mockResolvedValueOnce(false);
+    expect(await getTicketFormOptions()).toMatchObject({ permissionError: expect.stringMatching(/Cannot view ticket options/) });
+    expect(optionDataQueries).toEqual([]);
+  });
+
+  function seedFormOptionTables() {
+    tables.statuses = [
+      { status_id: 'st-1', name: 'Open', status_type: 'ticket', board_id: 'board-1', tenant: 'tenant-1' },
+      { status_id: 'st-2', name: 'Open', status_type: 'ticket', board_id: 'board-2', tenant: 'tenant-1' },
+    ];
+    tables.priorities = [];
+    tables.boards = [
+      { board_id: 'board-1', board_name: 'Readable', tenant: 'tenant-1' },
+      { board_id: 'board-2', board_name: 'Hidden', tenant: 'tenant-1' },
+    ];
+    tables.categories = [];
+    tables.tag_definitions = [];
+    tables.tag_mappings = [];
+    tables.tag_references = [];
+    tables.users = [
+      credentialRow({
+        user_id: 'agent-1', first_name: 'Ada', last_name: 'Agent', icon: 'avatar-1',
+        recovery_codes: ['sensitive-user-field'], arbitrary_directory_metadata: 'private',
+      }),
+      credentialRow({ user_id: 'agent-2', first_name: 'Bo', last_name: 'Agent' }),
+      credentialRow({ user_id: 'portal-1', first_name: 'Pat', last_name: 'Portal', user_type: 'client' }),
+    ];
+  }
+
+  function expectNoUserSecrets(result: unknown) {
+    expect(findSensitiveKeyPaths(result)).toEqual([]);
+    const serialized = JSON.stringify(result);
+    for (const secret of ['not-a-real-hash', 'JBSWY3DPEHPK3PXP', 'sensitive-user-field', 'private', '@example.test']) {
+      expect(serialized).not.toContain(secret);
+    }
+  }
+
+  it('returns internal staff only, as the narrow picker DTO, to an authorized MSP principal', async () => {
+    seedFormOptionTables();
+
+    const result: any = await getTicketFormOptions();
+    expect(result.permissionError ?? result.actionError).toBeUndefined();
+    expect(result.users).toEqual([
+      { user_id: 'agent-1', first_name: 'Ada', last_name: 'Agent', icon: 'avatar-1', tenant: 'tenant-1', user_type: 'internal', is_inactive: false },
+      { user_id: 'agent-2', first_name: 'Bo', last_name: 'Agent', tenant: 'tenant-1', user_type: 'internal', is_inactive: false },
+    ]);
+    for (const option of result.users) {
+      expect(Object.keys(option).every((key) => PICKER_DTO_KEYS.includes(key)), Object.keys(option).join(',')).toBe(true);
+    }
+    expect(result.agentOptions.map((option: any) => option.value)).toEqual(['agent-1', 'agent-2']);
+    // Main no longer lists clients here: the client filter is server-searched.
+    expect(result).not.toHaveProperty('clients');
+    expect(optionDataQueries).not.toContain('clients');
+    expectNoUserSecrets(result);
+    expect(usersQueries.some((query) => query.selected?.includes('hashed_password'))).toBe(false);
+  });
+
+  it('offers only the boards (and their statuses) the caller may read', async () => {
+    seedFormOptionTables();
+    formOptionsState.readableBoardIds = ['board-1'];
+
+    const result: any = await getTicketFormOptions();
+    expect(result.boardOptions.map((board: any) => board.board_id)).toEqual(['board-1']);
+    expect(result.statusOptions.filter((option: any) => option.boardId).map((option: any) => option.boardId)).toEqual(['board-1']);
+  });
+
+  it('a seat technician (an internal principal) passes the guard and keeps its own client\'s assignee audience', async () => {
+    seedFormOptionTables();
+    // Seat technicians are users.user_type = 'internal' (seat invitation acceptance creates them so).
+    currentUser = { user_id: 'tech-1', tenant: 'tenant-1', user_type: 'internal', roles: [] };
+    formOptionsState.seatAudience = ['tech-1', 'tech-2'];
+    formOptionsState.seatPeople = [
+      { kind: 'msp_staff', userId: 'agent-1', contactId: null, displayName: 'Ada Agent', firstName: 'Ada', lastName: 'Agent' },
+      { kind: 'client_technician', userId: 'tech-1', contactId: null, displayName: 'Tia Tech', firstName: 'Tia', lastName: 'Tech', email: 'tia@client.example.test', username: 'tia' },
+      { kind: 'client_technician', userId: 'tech-2', contactId: null, displayName: 'Ty Tech', firstName: 'Ty', lastName: 'Tech' },
+    ];
+
+    const result: any = await getTicketFormOptions();
+    expect(result.permissionError ?? result.actionError).toBeUndefined();
+    // Visible: the projection (MSP staff by name), never the tenant's staff directory.
+    expect(result.users.map((user: any) => user.user_id)).toEqual(['agent-1', 'tech-1', 'tech-2']);
+    // (Only the authorization subject's single-column user_id lookups touch `users`.)
+    expect(usersQueries.filter((query) => (query.selected ?? ['*']).some((column) => column !== 'user_id'))).toEqual([]);
+    // Assignable: only the technician's own client's technicians.
+    expect(result.users.find((user: any) => user.user_id === 'agent-1')).toMatchObject({ assignable: false });
+    expect(assignableAgentsOf(result.users).map((user: any) => user.user_id)).toEqual(['tech-1', 'tech-2']);
+    // The DTO carries the marker but drops the projection's contact fields.
+    for (const option of result.users) {
+      expect(Object.keys(option).every((key) => [...PICKER_DTO_KEYS, 'assignable'].includes(key)), Object.keys(option).join(',')).toBe(true);
+    }
+    expect(JSON.stringify(result)).not.toContain('tia@client.example.test');
+  });
+
+  it('narrows the staff query to the seat audience when the caller has no people projection', async () => {
+    seedFormOptionTables();
+    formOptionsState.seatAudience = ['agent-2'];
+
+    const result: any = await getTicketFormOptions();
+    expect(result.users.map((user: any) => user.user_id)).toEqual(['agent-2']);
+    expect(assignableAgentsOf(result.users).map((user: any) => user.user_id)).toEqual(['agent-2']);
   });
 
   it('sanity: the fake users table really carries credentials (so the test can fail)', () => {
@@ -310,7 +516,7 @@ describe('getConsolidatedTicketData user credential exposure', () => {
     for (const query of wide) {
       for (const column of query.selected as string[]) {
         expect(sensitiveKeys.has(column)).toBe(false);
-        expect(allowedKeys.has(column)).toBe(true);
+        expect(allowedKeys.has(column) || serverOnlyKeys.has(column), column).toBe(true);
       }
     }
   });
@@ -340,5 +546,22 @@ describe('getConsolidatedTicketData user credential exposure', () => {
     // Refused before any data is fetched.
     expect(getAllbyTicketIdMock).not.toHaveBeenCalled();
     expect(usersQueries).toEqual([]);
+  });
+
+  it.each([
+    ['wildcard', ['*']],
+    ['unknown field', ['future_ticket_property']],
+    ['ticket identity', ['ticket_id']],
+  ])('(d) %s redaction refuses the consolidated consumer before related reads', async (_label, redactedFields) => {
+    authorizationMockState.ticketReadRedactions = redactedFields as string[];
+
+    const outcome: any = await getConsolidatedTicketData(TICKET_ID).catch((error: Error) => ({
+      permissionError: error.message,
+    }));
+
+    expect(outcome.permissionError).toMatch(/Permission denied: Cannot view ticket/);
+    expect(outcome).not.toHaveProperty('ticket');
+    expect(getAllbyTicketIdMock).not.toHaveBeenCalled();
+    expect(usersQueries.filter((query) => query.selected && query.selected.length > 1)).toEqual([]);
   });
 });

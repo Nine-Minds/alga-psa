@@ -14,7 +14,7 @@ interface ClientPortalTenantDiscoveryProps {
   requestLoginLinks: (
     email: string,
     callbackUrl?: string
-  ) => Promise<{ success: boolean; message?: string; error?: string }>;
+  ) => Promise<{ success: boolean; message?: string; error?: string; status?: 'rate_limited'; retryAfterMinutes?: number }>;
   callbackUrl?: string;
   /** Rendered above the card — used to explain a sign-in failure that redirected here. */
   notice?: React.ReactNode;
@@ -38,7 +38,15 @@ export default function ClientPortalTenantDiscovery({ requestLoginLinks, callbac
     try {
       const result = await requestLoginLinks(email.trim().toLowerCase(), callbackUrl);
 
-      if (result.success) {
+      if (result.status === 'rate_limited' && typeof result.retryAfterMinutes === 'number') {
+        // Only a spent per-address budget is reported; it does not depend on whether an account exists.
+        // Stay on the form, no "sent" screen or toast.
+        toast.error(t('auth.tenantDiscovery.rateLimited', {
+          count: result.retryAfterMinutes,
+          defaultValue_one: 'Too many requests for this address. Nothing was sent this time. Please wait {{count}} minute and try again.',
+          defaultValue_other: 'Too many requests for this address. Nothing was sent this time. Please wait {{count}} minutes and try again.',
+        }));
+      } else if (result.success) {
         setIsSubmitted(true);
         toast.success(result.message || t('auth.tenantDiscovery.linksSent', 'Check your email for login links'));
       } else {
@@ -65,7 +73,7 @@ export default function ClientPortalTenantDiscovery({ requestLoginLinks, callbac
               </div>
             </div>
             <CardTitle className="text-2xl font-bold text-center">
-              {t('auth.tenantDiscovery.sent.title', 'Check Your Email')}
+              {t('auth.tenantDiscovery.sent.title', 'Check your email')}
             </CardTitle>
             <CardDescription className="text-center">
               {t('auth.tenantDiscovery.sent.description', "If an account exists with that email address, we've sent you login links for each organization you have access to.")}
@@ -89,7 +97,7 @@ export default function ClientPortalTenantDiscovery({ requestLoginLinks, callbac
                 setEmail('');
               }}
             >
-              {t('auth.tenantDiscovery.sent.tryAnother', 'Try Another Email')}
+              {t('auth.tenantDiscovery.sent.tryAnother', 'Try another email')}
             </Button>
           </CardContent>
         </Card>
@@ -103,7 +111,7 @@ export default function ClientPortalTenantDiscovery({ requestLoginLinks, callbac
       <Card className="max-w-md w-full bg-white shadow-xl">
         <CardHeader className="space-y-1">
           <CardTitle className="text-2xl font-bold text-center">
-            {t('auth.tenantDiscovery.title', 'Find Your Organization')}
+            {t('auth.tenantDiscovery.title', 'Find your organization')}
           </CardTitle>
           <CardDescription className="text-center">
             {t('auth.tenantDiscovery.description', "Enter your email address and we'll send you login links for all organizations you have access to.")}
@@ -112,7 +120,7 @@ export default function ClientPortalTenantDiscovery({ requestLoginLinks, callbac
         <CardContent>
           <form id="tenant-discovery-form" onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="tenant-discovery-email">{t('auth.tenantDiscovery.emailLabel', 'Email Address')}</Label>
+              <Label htmlFor="tenant-discovery-email">{t('auth.tenantDiscovery.emailLabel', 'Email address')}</Label>
               <Input
                 id="tenant-discovery-email"
                 type="email"
@@ -139,7 +147,7 @@ export default function ClientPortalTenantDiscovery({ requestLoginLinks, callbac
               ) : (
                 <>
                   <Mail className="w-4 h-4 mr-2" />
-                  {t('auth.tenantDiscovery.submit', 'Send Login Links')}
+                  {t('auth.tenantDiscovery.submit', 'Send login links')}
                 </>
               )}
             </Button>
@@ -147,7 +155,7 @@ export default function ClientPortalTenantDiscovery({ requestLoginLinks, callbac
 
           <div className="mt-6 pt-6 border-t text-center">
             <a href="/auth/msp/signin" className="text-sm text-gray-600 hover:text-indigo-600">
-              {t('auth.mspStaffLogin', 'MSP Staff? Login here →')}
+              {t('auth.mspStaffLogin', 'MSP staff? Login here →')}
             </a>
           </div>
         </CardContent>

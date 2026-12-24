@@ -23,7 +23,7 @@
     },
     "links": {
       "needLogs": "Potrzebujesz logów rozszerzenia?",
-      "debugConsole": "Otwórz konsolę debugowania Service Proxy Demo"
+      "debugConsole": "Otwórz konsolę debugowania Service proxy demo"
     },
     "loading": {
       "extensions": "Ładowanie rozszerzeń...",
@@ -39,10 +39,8 @@
     "heading": "Ustawienia rozszerzenia",
     "notFound": "Nie znaleziono rozszerzenia",
     "notFoundDescription": "Rozszerzenie, którego szukasz, nie istnieje albo nie masz do niego dostępu.",
-    "backToExtensions": "Powrót do rozszerzeń",
     "nameSuffix": "Ustawienia rozszerzenia {{name}}",
     "resetToDefaults": "Przywróć domyślne",
-    "saveChanges": "Zapisz zmiany",
     "confirmReset": "Czy na pewno chcesz zresetować wszystkie ustawienia do wartości domyślnych?",
     "cardTitle": "Ustawienia rozszerzenia",
     "cardDescription": "Skonfiguruj ustawienia tego rozszerzenia. Te ustawienia zostaną wykorzystane przez rozszerzenie do dostosowania jego działania.",
@@ -73,7 +71,6 @@
       "refresh": "Odśwież",
       "empty": "Brak skonfigurowanych harmonogramów.",
       "lastStatus": " • ostatnio: {{status}}",
-      "save": "Zapisz",
       "cancel": "Anuluj",
       "edit": "Edytuj",
       "runNow": "Uruchom teraz",
@@ -340,7 +337,6 @@
   "clientPortal": {
     "loadError": "Nie udało się załadować informacji o środowisku uruchomieniowym rozszerzenia",
     "notFoundTitle": "Nie znaleziono rozszerzenia.",
-    "backToDashboard": "Powrót do pulpitu",
     "bundleUnavailableTitle": "Pakiet rozszerzenia jest niedostępny.",
     "bundleUnavailableDescription": "Brakuje pakietu rozszerzenia albo nie został przesłany.",
     "runtimeDomainUnavailableTitle": "Domena środowiska uruchomieniowego rozszerzenia jest niedostępna.",
@@ -376,7 +372,8 @@
     "extensionRemoved": "Rozszerzenie usunięte",
     "reprovisionFailed": "Ponowne udostępnienie nie powiodło się",
     "manifestReadFailed": "Nie udało się odczytać pliku manifestu",
-    "invalidBundleExtension": "Plik musi kończyć się na \".tar.zst\": {{filename}}"
+    "invalidBundleExtension": "Plik musi kończyć się na \".tar.zst\": {{filename}}",
+    "bundleTooLarge": "Ten pakiet ma {{size}}. Obecny limit wynosi {{limit}} na pakiet."
   },
   "debug": {
     "scopeToOneInstall": "Ogranicz do jednej instalacji",

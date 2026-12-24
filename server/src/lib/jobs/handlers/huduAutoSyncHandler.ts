@@ -82,6 +82,10 @@ export async function huduAutoSyncHandler(data: HuduAutoSyncJobData): Promise<vo
       skipped: summary.items_skipped,
       failed: summary.items_failed,
       errors: summary.errors.length,
+      // Present only when the phase ran; an unattended two-way run is the one
+      // nobody is watching, so its counters belong in the job log too.
+      ...(summary.contacts ? { contacts: summary.contacts } : {}),
+      ...(summary.kb ? { kb: summary.kb } : {}),
     });
   });
 }

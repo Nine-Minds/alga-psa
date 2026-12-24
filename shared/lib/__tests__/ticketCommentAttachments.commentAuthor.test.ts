@@ -49,6 +49,16 @@ describe('resolveCommentAuthorDisplay', () => {
     expect(await resolveCommentAuthorDisplay(senderConn, tenant, { metadata })).toBe('Ada Lovelace');
   });
 
+  it('names a retained writer the import attributed, rather than System', async () => {
+    const conn = makeConn({});
+    expect(await resolveCommentAuthorDisplay(conn, tenant, { actor_display_name: 'Grace Hopper', actor_organization_name: 'Previous PSA' }))
+      .toBe('Grace Hopper (Previous PSA)');
+    expect(await resolveCommentAuthorDisplay(conn, tenant, { actor_display_name: 'Grace Hopper', actor_organization_name: '  ' }))
+      .toBe('Grace Hopper');
+    expect(await resolveCommentAuthorDisplay(conn, tenant, { actor_display_name: '  ', actor_organization_name: 'Previous PSA' }))
+      .toBe('System');
+  });
+
   it('falls back through the address forms and finally to System', async () => {
     const conn = makeConn({});
     expect(await resolveCommentAuthorDisplay(conn, tenant, { metadata: { email: { fromAddress: 'ada@example.test' } } }))

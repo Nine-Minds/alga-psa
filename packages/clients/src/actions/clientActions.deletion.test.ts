@@ -6,6 +6,7 @@ const tenantDbMock = vi.hoisted(() => vi.fn((conn: any) => ({
 })));
 const withTransactionMock = vi.hoisted(() => vi.fn());
 const deleteEntityWithValidationMock = vi.hoisted(() => vi.fn());
+const lockTenantBillingMock = vi.hoisted(() => vi.fn());
 const preCheckDeletionMock = vi.hoisted(() => vi.fn());
 const hasPermissionAsyncMock = vi.hoisted(() => vi.fn());
 const deleteEntityTagsMock = vi.hoisted(() => vi.fn());
@@ -31,6 +32,13 @@ vi.mock('@alga-psa/auth', () => ({
     fn(authUserRef.value, { tenant: 'tenant-1' }, ...args),
   withOptionalAuth: (fn: ServerAction) => (...args: unknown[]) =>
     fn(authUserRef.value, { tenant: 'tenant-1' }, ...args),
+}));
+
+// The billing-column projection has its own DB suite (coManagedSeatCommercialLookups); here the subject may read billing.
+vi.mock('@alga-psa/auth/lib/clientBillingProjection', () => ({
+  canReadClientBilling: async () => true,
+  projectClientForSubject: async (_user: unknown, client: unknown) => client,
+  projectClientsForSubject: async (_user: unknown, clients: unknown) => clients,
 }));
 
 vi.mock('@alga-psa/core', () => ({
@@ -120,6 +128,7 @@ vi.mock('@alga-psa/workflow-streams', () => ({
   buildContactPrimarySetPayload: vi.fn(),
 }));
 
+vi.mock('@alga-psa/shared/billingClients/billingMutationLock', () => ({ lockTenantBilling: lockTenantBillingMock }));
 vi.mock('@alga-psa/shared/billingClients/defaultContract', () => ({
   ensureDefaultContractForClientIfBillingConfigured: vi.fn(),
 }));
@@ -363,13 +372,13 @@ describe('client deletion actions', () => {
       expect(result.alternatives).toEqual([
         {
           action: 'deactivate_client_only',
-          label: 'Client Only',
+          label: 'Client only',
           description: 'Deactivate the client but leave its contacts active.',
           warning: 'Keeps data',
         },
         {
           action: 'deactivate',
-          label: 'Client & Contacts',
+          label: 'Client & contacts',
           warning: 'Keeps data',
         },
       ]);
@@ -465,10 +474,11 @@ describe('client deletion actions', () => {
       expect(deleteEntityWithValidationMock).toHaveBeenCalledWith(
         'client',
         'client-1',
-        {},
+        expect.any(Function),
         'tenant-1',
         expect.any(Function)
       );
+      expect(lockTenantBillingMock).toHaveBeenCalledBefore(deleteEntityWithValidationMock);
       expect(result).toMatchObject({
         success: true,
         deleted: true,

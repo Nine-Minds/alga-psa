@@ -3,8 +3,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { Card, Box } from '@radix-ui/themes';
+import { Card } from '@alga-psa/ui/components/Card';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
+import BackNav, { type BackToKey } from '@alga-psa/ui/components/BackNav';
+import { useRecordCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -23,28 +25,34 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@alga-psa/ui/components/DropdownMenu';
-import { ArrowLeft, ChevronDown, ChevronRight, MoreVertical } from 'lucide-react';
+import { ChevronDown, ChevronRight, MoreVertical } from 'lucide-react';
 import type { IClient, IContact, IQuote, IQuoteDocumentTemplate, IQuoteListItem, QuoteConversionPreview, QuoteStatus } from '@alga-psa/types';
 import { isActionMessageError, isActionPermissionError, getErrorMessage } from '@alga-psa/ui/lib/errorHandling';
 import { getDefaultBillingSettings } from '@alga-psa/billing/actions/billingSettingsActions';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@alga-psa/ui/components/Dialog';
+import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { getClientByIdForBilling } from '../../../actions/billingClientsActions';
 import { useBillingClient } from '../../../hooks/useBillingClient';
 import { getActiveClientLocationsForBilling, type BillingLocationSummary } from '../../../actions/billingClientLocationActions';
 import { QuoteDecisionLine } from './QuoteDecisionLine';
-import { addQuoteItem, approveQuote, convertQuoteToContract, convertQuoteToInvoice, convertQuoteToSalesOrder, createQuote, createQuoteFromTemplate, createQuoteRevision, downloadQuotePdf, duplicateQuote, getQuote, getQuoteApprovalSettings, getQuoteConversionPreview, listQuotes, markQuoteAccepted, removeQuoteItem, reorderQuoteItems, requestQuoteApprovalChanges, resendQuote, sendQuote, sendQuoteReminder, submitQuoteForApproval, updateQuote, updateQuoteItem } from '../../../actions/quoteActions';
+import { QuoteExternalSourceLine } from './QuoteExternalSourceLine';
+import { getSalesOrderForQuote, type SalesOrderQuoteLink } from '@alga-psa/inventory/actions/salesOrderLinkActions';
+import { addQuoteItem, approveQuote, convertQuoteToContract, convertQuoteToInvoice, convertQuoteToSalesOrder, createQuote, createQuoteFromTemplate, createQuoteRevision, downloadQuotePdf, duplicateQuote, getQuote, getQuoteApprovalSettings, getQuoteConversionPreview, getQuoteLineImages, listQuotes, markQuoteAccepted, removeQuoteItem, reorderQuoteItems, requestQuoteApprovalChanges, resendQuote, sendQuote, sendQuoteReminder, submitQuoteForApproval, updateQuote, updateQuoteItem } from '../../../actions/quoteActions';
 import { getQuoteDocumentTemplates } from '../../../actions/quoteDocumentTemplates';
 import { getContactsForPicker } from '@alga-psa/user-composition/actions/contactQueryActions';
 import QuoteLineItemsEditor from './QuoteLineItemsEditor';
 import {
   pickDefaultLocation,
   collectDistinctLocationIds,
+  formatLocationSummaryLabel,
+  relocateLocationGroup,
 } from '../locations/locationGrouping';
 import { QuoteSendRecipientsField, type QuoteRecipient } from './QuoteSendRecipientsField';
 import QuoteMarkAcceptedDialog from './QuoteMarkAcceptedDialog';
 import QuoteSoleApproverNotice from './QuoteSoleApproverNotice';
 import QuoteStatusBadge from './QuoteStatusBadge';
-import { calculateDraftCadenceSummary, calculateDraftMonthlyRecurringNet, calculateDraftQuoteTotals, createDraftQuoteItemFromQuoteItem, formatDraftQuoteMoney, type DraftQuoteItem } from './quoteLineItemDraft';
+import { warnAboutImagesLeftOut } from './quoteImagesLeftOut';
+import { buildDraftLocalId, calculateDraftCadenceSummary, calculateDraftMonthlyRecurringNet, calculateDraftQuoteTotals, createDraftQuoteItemFromQuoteItem, formatDraftQuoteMoney, type DraftQuoteItem } from './quoteLineItemDraft';
 import { QuoteTermsContent, TextEditor } from '@alga-psa/ui/editor';
 import type { PartialBlock } from '@blocknote/core';
 import { flattenBlockContentToPlainText } from '@alga-psa/formatting/blocknoteUtils';
@@ -78,6 +86,8 @@ interface QuoteFormProps {
     sourceTemplateId?: string;
   };
   onCancel: () => void;
+  /** Where `onCancel` leads; defaults to the quote or quote template list. */
+  backTo?: BackToKey;
   onSaved: (quoteId: string) => void;
   /**
    * Notifies the owning list that a successful in-form workflow action changed
@@ -172,6 +182,40 @@ const isReturnedActionError = (value: unknown) =>
   isActionMessageError(value) || isActionPermissionError(value);
 
 /**
+ * Fields every persisted item write shares — the per-item create/update calls
+ * and the create-from-template item override. `appliesToItemId` is resolved by
+ * the caller, which owns the local-id → persisted-id mapping.
+ */
+const buildQuoteItemWritePayload = (item: DraftQuoteItem, appliesToItemId: string | null) => ({
+  description: item.description,
+  quantity: item.quantity,
+  unit_price: item.unit_price,
+  needs_price: item.needs_price,
+  unit_of_measure: item.unit_of_measure ?? null,
+  unit_code: item.unit_code ?? null,
+  phase: item.phase ?? null,
+  is_optional: item.is_optional,
+  is_selected: item.is_selected,
+  is_recurring: item.is_recurring,
+  billing_frequency: item.billing_frequency ?? null,
+  billing_method: item.billing_method ?? null,
+  is_discount: item.is_discount ?? false,
+  discount_type: item.discount_type ?? null,
+  discount_percentage: item.discount_percentage ?? null,
+  applies_to_item_id: appliesToItemId,
+  applies_to_service_id: item.applies_to_service_id ?? null,
+  // Sent as-is: an omitted value lets the server derive the treatment
+  // from the service's tax configuration instead of forcing `true`.
+  is_taxable: item.is_taxable,
+  tax_region: item.tax_region ?? null,
+  tax_rate: item.tax_rate ?? null,
+  location_id: item.location_id ?? null,
+  cost: item.cost ?? null,
+  cost_currency: item.cost_currency ?? null,
+  image_choice: item.image_choice,
+});
+
+/**
  * Where the currently displayed quote currency came from. This is transient
  * presentation state — `quotes.currency_code` remains authoritative — and the
  * union makes each source explicit instead of inferring it from string
@@ -184,6 +228,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
   initialIsTemplate = false,
   initialContext,
   onCancel,
+  backTo,
   onSaved,
   onQuoteStatusChanged,
 }) => {
@@ -202,6 +247,22 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
   const [termsEditorKey, setTermsEditorKey] = useState(0);
   const [clientLocations, setClientLocations] = useState<BillingLocationSummary[]>([]);
   /**
+   * Client the loaded `clientLocations` belong to, or null while a lookup is in
+   * flight. Loading them is asynchronous, so without this marker the editor
+   * would keep offering — and stamping — the previous client's sites during the
+   * fetch window, which is how item locations ended up foreign after a client
+   * switch.
+   */
+  const [locationsClientId, setLocationsClientId] = useState<string | null>(null);
+  /**
+   * Set when the user picks a different client, cleared once that client's
+   * locations have been applied. Only a switch may discard an item location id
+   * the loaded list does not contain: a saved quote can legitimately cite a
+   * location that is no longer active, and rewriting that would quietly change
+   * persisted data on the next save.
+   */
+  const pendingClientSwitchRef = useRef(false);
+  /**
    * True once the user has explicitly clicked "+ Add location" OR loaded a quote
    * that already spans multiple locations. False ⇒ render the editor flat with
    * a single header-level location. This state is the sole toggle the editor
@@ -215,6 +276,12 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
    * choose the second location before adding items.
    */
   const [extraGroupLocationIds, setExtraGroupLocationIds] = useState<string[]>([]);
+  /**
+   * Location group the user asked to remove while it still held items. Opens
+   * the move-or-delete confirmation; "Remove location" never silently drops
+   * line items.
+   */
+  const [locationRemovalGroupId, setLocationRemovalGroupId] = useState<string | null>(null);
 
   const [isTemplate, setIsTemplate] = useState(initialIsTemplate);
   // Latest create-mode currency lookup; an older response for a previously picked client is dropped.
@@ -227,6 +294,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
   // and never re-clobbers edits on subsequent renders.
   const hasSeededSourceTemplateRef = useRef(false);
   const [lineItems, setLineItems] = useState<DraftQuoteItem[]>([]);
+  const [lineImages, setLineImages] = useState<Record<string, string>>({});
   const [persistedQuoteItemIds, setPersistedQuoteItemIds] = useState<string[]>([]);
   const [clientFilterState, setClientFilterState] = useState<'all' | 'active' | 'inactive'>('active');
   const [clientTypeFilter, setClientTypeFilter] = useState<'all' | 'company' | 'individual'>('all');
@@ -240,6 +308,14 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
 
   // Workflow state — sourced from the persisted quote for status-based actions
   const [quote, setQuote] = useState<IQuote | null>(null);
+  const newRecordCrumb = isTemplate
+    ? t('quoteForm.breadcrumb.newQuoteTemplate', { defaultValue: 'New quote template' })
+    : t('quoteForm.breadcrumb.newQuote', { defaultValue: 'New quote' });
+  const savedRecordCrumb = quote && (quote.is_template ? quote.title : quote.quote_number);
+  // A template opens on the Quotes address, so it names its own list.
+  useRecordCrumb(savedRecordCrumb ?? (isEditMode ? null : newRecordCrumb), {
+    under: isTemplate ? '/msp/billing?tab=quote-business-templates' : undefined,
+  });
   const [isWorking, setIsWorking] = useState(false);
   const [approvalRequired, setApprovalRequired] = useState(false);
   // Current user is the tenant's only possible approver (may approve own quotes).
@@ -258,30 +334,51 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
   const [conversionPreview, setConversionPreview] = useState<QuoteConversionPreview | null>(null);
   const [isConversionDialogOpen, setIsConversionDialogOpen] = useState(false);
   const [isPreviewLoading, setIsPreviewLoading] = useState(false);
+  const [convertedSo, setConvertedSo] = useState<SalesOrderQuoteLink | null>(null);
+
+  // Sales order this quote produced, if any. Advisory: a failure hides the link.
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      if (!quote?.quote_id || quote.is_template) {
+        setConvertedSo(null);
+        return;
+      }
+      try {
+        const so = await getSalesOrderForQuote(quote.quote_id);
+        if (!cancelled) setConvertedSo(so);
+      } catch {
+        if (!cancelled) setConvertedSo(null);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [quote?.quote_id, quote?.is_template]);
 
   useEffect(() => {
     void loadFormData();
   }, [quoteId]);
 
   // Load locations whenever the selected client changes so the picker is fresh.
+  // The previous client's list is dropped first: until the new one arrives the
+  // pickers and "+ Add location" must offer nothing rather than a foreign site.
   useEffect(() => {
     let cancelled = false;
+    setClientLocations([]);
+    setLocationsClientId(null);
     const run = async () => {
       if (!form.client_id) {
-        setClientLocations([]);
         return;
       }
       try {
         const locations = await getActiveClientLocationsForBilling(form.client_id);
         if (isActionPermissionError(locations) || isActionMessageError(locations)) {
-          if (!cancelled) setClientLocations([]);
           return;
         }
         if (cancelled) return;
         setClientLocations(locations);
+        setLocationsClientId(form.client_id);
       } catch (locationError) {
         console.error('Failed to load client locations:', locationError);
-        if (!cancelled) setClientLocations([]);
       }
     };
     void run();
@@ -289,6 +386,9 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
       cancelled = true;
     };
   }, [form.client_id]);
+
+  /** Locations currently loaded match the selected client (not mid-switch). */
+  const locationsReady = Boolean(form.client_id) && locationsClientId === form.client_id;
 
   // Derived: whether the quote currently spans ≥2 locations. Combined with
   // `multiLocationMode` this drives the editor's flat-vs-grouped layout.
@@ -298,14 +398,26 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
   // second group has items yet.
   const showLocationGroups = multiLocationMode;
 
-  // Auto-flip back to flat if everything collapses to one location and no
-  // user-seeded empty location group is still visible.
+  /**
+   * Every location band the editor currently shows: the sited items' locations
+   * plus the user-seeded empty ones. The quote-wide (discount) band is not one
+   * of these — it has no location and cannot be removed.
+   */
+  const locationGroupIds = useMemo(() => {
+    const ids = new Set<string>(distinctLocationIds);
+    for (const id of extraGroupLocationIds) ids.add(id);
+    return Array.from(ids);
+  }, [distinctLocationIds, extraGroupLocationIds]);
+
+  // Only leave grouped mode when nothing is left to group. Collapsing as soon
+  // as one location remains tore down the surviving band too, which read as
+  // "removing the second location removed both of them".
   useEffect(() => {
     if (!multiLocationMode) return;
-    if (distinctLocationIds.length <= 1 && extraGroupLocationIds.length === 0) {
+    if (locationGroupIds.length === 0) {
       setMultiLocationMode(false);
     }
-  }, [multiLocationMode, distinctLocationIds.length, extraGroupLocationIds.length]);
+  }, [multiLocationMode, locationGroupIds.length]);
 
   // An extra group is "realized" once items land on it — drop it from the
   // placeholder list so `buildLocationGroups` doesn't double-count it.
@@ -317,20 +429,55 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
     }
   }, [distinctLocationIds, extraGroupLocationIds]);
 
+  // How many non-discount rows still lack a location. Drives the siting effect
+  // below: a plain `lineItems.length` dep misses the case where rows are
+  // un-sited in place (a client switch clearing foreign ids).
+  const unsitedItemCount = useMemo(
+    () => lineItems.filter((item) => !item.is_discount && !item.location_id).length,
+    [lineItems],
+  );
+
   // On first render (or client change), make sure every line item carries a
-  // location_id. Default to the client's primary location.
+  // location_id. Default to the client's primary location. Discount rows are
+  // skipped: they reduce the quote (or a targeted item), they are not sited —
+  // the same rule "+ Add location" applies.
+  //
+  // Right after a client switch this also re-sites anything still pointing at
+  // the previous client's locations: the switch nulls them, but a click that
+  // lands inside the lookup window (above all "+ Add location") can stamp one
+  // back on, and such an id renders as a group with no resolvable address and
+  // would be saved verbatim.
   useEffect(() => {
     if (clientLocations.length === 0) return;
+    if (!locationsReady) return;
     const primary = pickDefaultLocation(clientLocations);
     if (!primary) return;
 
-    const hasUnassigned = lineItems.some((item) => !item.location_id);
-    if (hasUnassigned) {
-      setLineItems((current) => current.map((item) =>
-        item.location_id ? item : { ...item, location_id: primary.location_id }
-      ));
+    const afterClientSwitch = pendingClientSwitchRef.current;
+    pendingClientSwitchRef.current = false;
+    const ownedLocationIds = new Set(clientLocations.map((location) => location.location_id));
+    const isForeign = (locationId?: string | null): boolean =>
+      afterClientSwitch && Boolean(locationId) && !ownedLocationIds.has(locationId as string);
+
+    if (afterClientSwitch) {
+      setExtraGroupLocationIds((current) => current.filter((id) => ownedLocationIds.has(id)));
     }
-  }, [clientLocations, lineItems.length]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    const needsSiting = lineItems.some((item) => item.is_discount
+      ? isForeign(item.location_id)
+      : (!item.location_id || isForeign(item.location_id)));
+    if (!needsSiting) return;
+
+    setLineItems((current) => current.map((item) => {
+      // A discount that carried a foreign location is cleared, never re-sited.
+      if (item.is_discount) {
+        return isForeign(item.location_id) ? { ...item, location_id: null } : item;
+      }
+      return !item.location_id || isForeign(item.location_id)
+        ? { ...item, location_id: primary.location_id }
+        : item;
+    }));
+  }, [clientLocations, locationsReady, unsitedItemCount]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Enter multi-location mode automatically when loading a quote that already
   // spans ≥2 locations (e.g. editing an existing multi-site quote).
@@ -609,10 +756,24 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
       setTermsEditorKey((key) => key + 1);
 
       if (template.quote_items?.length) {
+        // Fresh local ids, because these drafts are new rows. An item-targeted
+        // discount must follow its base row onto the new id: the drafts are
+        // submitted as the create-from-template item override, so a target
+        // left pointing at the template's row id would dangle.
+        const localIdByTemplateItemId = new Map<string, string>(
+          template.quote_items.map((item) => [item.quote_item_id, buildDraftLocalId()]),
+        );
         setLineItems(template.quote_items.map((item) => ({
           ...createDraftQuoteItemFromQuoteItem(item),
-          local_id: crypto.randomUUID(),
+          local_id: localIdByTemplateItemId.get(item.quote_item_id) ?? buildDraftLocalId(),
           quote_item_id: undefined,
+          // A new line follows its product, so only the choice to show no picture is passed on.
+          image_choice: item.image_hidden ? 'none' as const : undefined,
+          // An unmatched target keeps its original id so the discount stays
+          // item-scoped (resolving to zero) rather than widening to the quote.
+          applies_to_item_id: item.applies_to_item_id
+            ? (localIdByTemplateItemId.get(item.applies_to_item_id) ?? item.applies_to_item_id)
+            : null,
           // Templates may originate from a different client — drop the
           // template's location_id so the primary-location auto-assign
           // effect can pick the correct one for the new client.
@@ -627,6 +788,15 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
 
   const handleSubmit = async () => {
     setError(null);
+
+    const unresolvedPrice = lineItems.find((item) => !item.is_discount && item.needs_price === true);
+    if (unresolvedPrice) {
+      setError(t('quoteForm.validation.priceRequired', {
+        defaultValue: 'Set an explicit price for {{item}} in the quote currency before saving. Enter 0 if zero is intentional.',
+        item: unresolvedPrice.service_name ?? 'this item',
+      }));
+      return;
+    }
 
     if (!isTemplate && !form.client_id) {
       setError(t('quoteForm.validation.clientRequired', { defaultValue: 'Client is required' }));
@@ -673,7 +843,18 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
       if (isEditMode && quoteId) {
         result = await updateQuote(quoteId, payload as Partial<IQuote>);
       } else if (form.source_template_id) {
-        result = await createQuoteFromTemplate(form.source_template_id, payload as any);
+        // Send the editor's current drafts as the item override so pre-save
+        // edits — above all the per-item location choices — are what gets
+        // created, instead of the template's own rows (whose locations may
+        // belong to an entirely different client).
+        result = await createQuoteFromTemplate(form.source_template_id, {
+          ...payload,
+          items: lineItems.map((item) => ({
+            ...buildQuoteItemWritePayload(item, item.applies_to_item_id ?? null),
+            service_id: item.service_id ?? null,
+            local_id: item.local_id,
+          })),
+        } as any);
       } else {
         result = await createQuote(payload as any);
       }
@@ -702,32 +883,10 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
         );
 
         const persistItem = async (item: DraftQuoteItem) => {
-          const sharedPayload = {
-            description: item.description,
-            quantity: item.quantity,
-            unit_price: item.unit_price,
-            unit_of_measure: item.unit_of_measure ?? null,
-            unit_code: item.unit_code ?? null,
-            phase: item.phase ?? null,
-            is_optional: item.is_optional,
-            is_selected: item.is_selected,
-            is_recurring: item.is_recurring,
-            billing_frequency: item.billing_frequency ?? null,
-            billing_method: item.billing_method ?? null,
-            is_discount: item.is_discount ?? false,
-            discount_type: item.discount_type ?? null,
-            discount_percentage: item.discount_percentage ?? null,
-            applies_to_item_id: item.applies_to_item_id ? (quoteItemIdMap.get(item.applies_to_item_id) ?? item.applies_to_item_id) : null,
-            applies_to_service_id: item.applies_to_service_id ?? null,
-            // Sent as-is: an omitted value lets the server derive the treatment
-            // from the service's tax configuration instead of forcing `true`.
-            is_taxable: item.is_taxable,
-            tax_region: item.tax_region ?? null,
-            tax_rate: item.tax_rate ?? null,
-            location_id: item.location_id ?? null,
-            cost: item.cost ?? null,
-            cost_currency: item.cost_currency ?? null,
-          };
+          const sharedPayload = buildQuoteItemWritePayload(
+            item,
+            item.applies_to_item_id ? (quoteItemIdMap.get(item.applies_to_item_id) ?? item.applies_to_item_id) : null,
+          );
 
           if (item.quote_item_id) {
             const updatedItem = await updateQuoteItem(item.quote_item_id, sharedPayload);
@@ -819,11 +978,35 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
     }
   };
 
+  // Pictures of the saved lines, again after each save. The editor works without them.
+  useEffect(() => {
+    if (!isEditMode || !quoteId || !lastSavedAt) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const images = await getQuoteLineImages(quoteId);
+        if (!cancelled && !isReturnedActionError(images)) setLineImages(images as Record<string, string>);
+      } catch (imageError) {
+        console.error('Error loading quote line images:', imageError);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [isEditMode, quoteId, lastSavedAt]);
+
   // ---------------------------------------------------------------------------
   // Workflow action helpers (ported from QuoteDetail)
   // ---------------------------------------------------------------------------
 
   const quoteStatus = (quote?.status ?? 'draft') as QuoteStatus;
+  // Who accepted and when; shown on accepted and converted quotes alike.
+  const latestDecision = quote?.decisions?.[0];
+  const acceptanceDetails = quote && (latestDecision?.decision === 'accepted' || quote.accepted_by_name || quote.accepted_at) ? (
+    <>
+      {latestDecision?.decision === 'accepted' && <><QuoteDecisionLine decision={latestDecision} /><br /></>}
+      {latestDecision?.decision !== 'accepted' && quote.accepted_by_name && <>{t('quoteForm.banners.acceptedBy', { defaultValue: 'Accepted by: {{name}}', name: quote.accepted_by_name })}<br /></>}
+      {quote.accepted_at && <>{t('quoteForm.banners.acceptedOn', { defaultValue: 'Accepted on: {{date}}', date: formatDate(quote.accepted_at) })}</>}
+    </>
+  ) : null;
 
   const runWorkflowAction = async (
     label: string,
@@ -894,6 +1077,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
       setNotice(
         t('quoteForm.notices.sent', { defaultValue: 'Quote sent to the client.' }),
       );
+      warnAboutImagesLeftOut(result as IQuote, t);
     }
   };
 
@@ -1156,6 +1340,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
         const result = await convertQuoteToSalesOrder(quote.quote_id);
         if (isActionMessageError(result) || isActionPermissionError(result)) throw new Error(getErrorMessage(result));
         setQuote(result.quote);
+        setConvertedSo({ so_id: result.so_id, so_number: result.so_number, status: 'draft' });
         setNotice(
           t('quoteDetail.notices.createdSalesOrder', {
             defaultValue: 'Created draft sales order {{number}}. Product lines will bill on fulfillment.',
@@ -1184,25 +1369,140 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
   // +Add-location handler moved into the line-items toolbar. Seed an empty
   // second group so the user can pick a location before adding any items.
   const handleAddLocationGroup = () => {
+    // Mid-switch the loaded list still belongs to the previous client (or to
+    // nobody yet), and stamping one of its sites here is exactly how items
+    // ended up pinned to another client's address.
+    if (!locationsReady || clientLocations.length === 0) return;
     const primary = pickDefaultLocation(clientLocations)?.location_id ?? null;
+    const hasUnsited = lineItems.some((item) => !item.is_discount && !item.location_id);
     setLineItems((current) => current.map((item) =>
       item.is_discount || item.location_id ? item : { ...item, location_id: primary }
     ));
     setMultiLocationMode(true);
     const used = new Set<string>(lineItems.map((item) => item.location_id).filter((id): id is string => Boolean(id)));
-    if (primary) used.add(primary);
+    // The primary is only taken when an un-sited row was just stamped with it.
+    // Otherwise it is still free — the sole group may have been re-pointed at
+    // another site — and must stay a candidate for the group being added.
+    if (primary && hasUnsited) used.add(primary);
+    for (const seededId of extraGroupLocationIds) used.add(seededId);
     const candidate = clientLocations.find((loc) => !used.has(loc.location_id));
     if (candidate) {
       setExtraGroupLocationIds((current) => current.includes(candidate.location_id) ? current : [...current, candidate.location_id]);
     }
   };
 
-  const handleRemoveLocationGroup = (removedLocationId: string | null) => {
-    if (removedLocationId) {
-      setLineItems((current) => current.filter((item) => item.location_id !== removedLocationId));
-      setExtraGroupLocationIds((current) => current.filter((id) => id !== removedLocationId));
-    }
+  /**
+   * Re-point a band at another location. Picking a location that another band
+   * already owns swaps the two bands rather than merging them, so the choice
+   * always changes *this* section — and an item-less band (a seeded
+   * placeholder) follows the picker instead of ignoring it.
+   */
+  const handleChangeLocationGroup = (fromLocationId: string | null, toLocationId: string) => {
+    if (!toLocationId || toLocationId === fromLocationId) return;
+    // Mid-client-switch the loaded list still belongs to the previous client.
+    if (!locationsReady) return;
+    if (!clientLocations.some((location) => location.location_id === toLocationId)) return;
+
+    const targetIsAnotherBand = locationGroupIds.includes(toLocationId);
+    const swapWithTarget = targetIsAnotherBand && fromLocationId !== null;
+
+    setLineItems((current) => relocateLocationGroup(current, fromLocationId, toLocationId, swapWithTarget));
+    setExtraGroupLocationIds((current) => current.map((id) => {
+      if (id === fromLocationId) return toLocationId;
+      if (swapWithTarget && id === toLocationId) return fromLocationId;
+      return id;
+    }));
   };
+
+  /**
+   * Where "move items" sends a removed group's items: another band on this
+   * quote — the client's primary when it still has one, else the first band
+   * that remains. Never a location the quote does not use.
+   */
+  const locationRemovalTarget = useMemo(() => {
+    if (!locationRemovalGroupId) return null;
+    const remainingIds = locationGroupIds.filter((id) => id !== locationRemovalGroupId);
+    if (remainingIds.length === 0) return null;
+    const primary = pickDefaultLocation(clientLocations);
+    const targetId = primary && remainingIds.includes(primary.location_id)
+      ? primary.location_id
+      : remainingIds[0];
+    return clientLocations.find((location) => location.location_id === targetId) ?? null;
+  }, [locationRemovalGroupId, clientLocations, locationGroupIds]);
+
+  const dropLocationGroupPlaceholder = (removedLocationId: string) => {
+    setExtraGroupLocationIds((current) => current.filter((id) => id !== removedLocationId));
+  };
+
+  /** True when `locationId` is the only band left on the quote. */
+  const isOnlyLocationGroup = (locationId: string): boolean =>
+    locationGroupIds.every((id) => id === locationId);
+
+  const handleRemoveLocationGroup = (
+    removedLocationId: string | null,
+    source: 'user' | 'empty-group' = 'user',
+  ) => {
+    if (!removedLocationId) return;
+    // The editor's last-item cleanup has nothing to move or delete, so the
+    // placeholder group just goes away — prompting there would ask the user
+    // about items that no longer exist. Sibling bands stay on screen: only the
+    // band that was asked for goes.
+    if (source === 'empty-group' || !lineItems.some((item) => item.location_id === removedLocationId)) {
+      dropLocationGroupPlaceholder(removedLocationId);
+      if (isOnlyLocationGroup(removedLocationId)) setMultiLocationMode(false);
+      return;
+    }
+    setLocationRemovalGroupId(removedLocationId);
+  };
+
+  const handleConfirmLocationRemoval = (choice?: string) => {
+    const removedLocationId = locationRemovalGroupId;
+    if (!removedLocationId) return;
+    if (choice === 'delete') {
+      setLineItems((current) => current.filter((item) => item.location_id !== removedLocationId));
+    } else if (locationRemovalTarget) {
+      const targetLocationId = locationRemovalTarget.location_id;
+      setLineItems((current) => current.map((item) =>
+        item.location_id === removedLocationId ? { ...item, location_id: targetLocationId } : item
+      ));
+    }
+    // "ungroup" (the last band) keeps the items exactly where they are and
+    // simply stops showing the quote by location.
+    dropLocationGroupPlaceholder(removedLocationId);
+    if (choice === 'delete' || !locationRemovalTarget) {
+      if (isOnlyLocationGroup(removedLocationId)) setMultiLocationMode(false);
+    }
+    setLocationRemovalGroupId(null);
+  };
+
+  const locationRemovalOptions = useMemo(() => {
+    const options: Array<{ value: string; label: string }> = [];
+    if (locationRemovalTarget) {
+      options.push({
+        value: 'move',
+        label: t('quoteForm.locations.removeGroup.moveOption', {
+          defaultValue: 'Move these items to {{location}}',
+          location: formatLocationSummaryLabel(locationRemovalTarget),
+        }),
+      });
+    } else {
+      // Last band on the quote: there is nowhere to move the items, so the
+      // non-destructive choice is to keep them and stop grouping.
+      options.push({
+        value: 'ungroup',
+        label: t('quoteForm.locations.removeGroup.ungroupOption', {
+          defaultValue: 'Keep these items and stop grouping by location',
+        }),
+      });
+    }
+    options.push({
+      value: 'delete',
+      label: t('quoteForm.locations.removeGroup.deleteOption', {
+        defaultValue: 'Delete these items',
+      }),
+    });
+    return options;
+  }, [locationRemovalTarget, t]);
 
   // Scroll into view + expand helper wired to the sidebar "Change" link.
   const openMoreDetails = () => {
@@ -1226,7 +1526,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
       return {
         id: 'quote-form-save',
         label: isSaving
-          ? t('quoteForm.actions.saving', { defaultValue: 'Saving…' })
+          ? t('common:actions.saving')
           : t('quoteForm.actions.saveTemplate', { defaultValue: 'Save template' }),
         onClick: () => void handleSubmit(),
         disabled: isSaving,
@@ -1237,7 +1537,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
       return {
         id: 'quote-form-save',
         label: isSaving
-          ? t('quoteForm.actions.saving', { defaultValue: 'Saving…' })
+          ? t('common:actions.saving')
           : t('quoteForm.actions.saveQuote', { defaultValue: 'Save quote' }),
         onClick: () => void handleSubmit(),
         disabled: isSaving,
@@ -1249,7 +1549,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
         return approvalRequired
           ? {
               id: 'quote-form-submit-approval',
-              label: t('common.actions.submitForApproval', { defaultValue: 'Request approval' }),
+              label: t('common.actions.submitForApproval', { defaultValue: 'Submit for approval' }),
               onClick: () => void handleSubmitForApproval(),
               disabled: isWorking,
             }
@@ -1308,7 +1608,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
       return {
         id: 'quote-form-save',
         label: isSaving
-          ? t('quoteForm.actions.saving', { defaultValue: 'Saving…' })
+          ? t('common:actions.saving')
           : t('quoteForm.actions.saveQuote', { defaultValue: 'Save quote' }),
         onClick: () => void handleSubmit(),
         disabled: isSaving,
@@ -1352,8 +1652,8 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
 
   if (isLoading) {
     return (
-      <Card size="2">
-        <Box p="4">
+      <Card>
+        <div className="p-4">
           <LoadingIndicator
             className="py-12 text-muted-foreground"
             layout="stacked"
@@ -1361,7 +1661,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
             text={t('quoteForm.loading', { defaultValue: 'Loading quote form...' })}
             textClassName="text-muted-foreground"
           />
-        </Box>
+        </div>
       </Card>
     );
   }
@@ -1391,23 +1691,11 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
 
   const headerTitle = isTemplate
     ? (isEditMode
-        ? t('quoteForm.headings.editTemplate', { defaultValue: 'Edit Quote Template' })
-        : t('quoteForm.headings.newTemplate', { defaultValue: 'New Quote Template' }))
+        ? t('quoteForm.headings.editTemplate', { defaultValue: 'Edit quote template' })
+        : t('quoteForm.headings.newTemplate', { defaultValue: 'New quote template' }))
     : (form.title || (isEditMode
-        ? t('quoteForm.headings.editQuote', { defaultValue: 'Edit Quote' })
-        : t('quoteForm.headings.newQuote', { defaultValue: 'New Quote' })));
-
-  const breadcrumbParts = isTemplate
-    ? [
-        t('quoteForm.breadcrumb.billing', { defaultValue: 'Billing' }),
-        t('quoteForm.breadcrumb.quoteTemplates', { defaultValue: 'Quote Templates' }),
-        headerTitle,
-      ]
-    : [
-        t('quoteForm.breadcrumb.billing', { defaultValue: 'Billing' }),
-        t('quoteForm.breadcrumb.quotes', { defaultValue: 'Quotes' }),
-        quote?.quote_number ?? t('quoteForm.breadcrumb.newQuote', { defaultValue: 'New quote' }),
-      ];
+        ? t('quoteForm.headings.editQuote', { defaultValue: 'Edit quote' })
+        : t('quoteForm.headings.newQuote', { defaultValue: 'New quote' })));
 
   const subtitleLine = isTemplate
     ? t('quoteForm.subtitle.template', { defaultValue: 'Template · {{description}}', description: form.description || '' })
@@ -1422,44 +1710,30 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
       })();
 
   return (
-    <Card size="2">
-      <Box p="4" className="space-y-6">
-        <Button
-          id="quote-form-back-to-list"
-          variant="soft"
-          size="sm"
-          onClick={onCancel}
-          className="gap-2"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          {isTemplate
-            ? t('quoteForm.actions.backToTemplates', { defaultValue: 'Back to Quote Templates' })
-            : t('quoteForm.actions.backToQuotes', { defaultValue: 'Back to Quotes' })}
-        </Button>
-
+    <Card>
+      <div className="p-4 space-y-6">
         {/* ============ TOP HEADER BAR ============ */}
         <header className="flex flex-col gap-3 border-b border-border pb-4 md:flex-row md:items-start md:justify-between">
           <div className="min-w-0 flex-1 space-y-2">
-            <nav className="text-xs text-muted-foreground">
-              {breadcrumbParts.map((part, idx) => (
-                <span key={`${part}-${idx}`}>
-                  {idx > 0 && <span className="mx-1">›</span>}
-                  <span>{part}</span>
-                </span>
-              ))}
-            </nav>
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-xl font-semibold text-foreground">{headerTitle}</h2>
-              {isEditMode && quote && !isTemplate && (
-                <>
-                  <QuoteStatusBadge status={quoteStatus} />
-                  {quote.version > 1 && (
-                    <span className="text-xs text-muted-foreground">
-                      {t('quoteForm.header.version', { defaultValue: 'v{{version}}', version: quote.version })}
-                    </span>
-                  )}
-                </>
-              )}
+            <div className="flex items-start gap-3">
+              <BackNav
+                id="quote-form-back-to-list"
+                onBack={onCancel}
+                backTo={backTo ?? (isTemplate ? 'quoteTemplates' : 'quotes')}
+              />
+              <div className="flex min-h-8 min-w-0 flex-1 flex-wrap items-center gap-2">
+                <h2 className="min-w-0 text-xl font-semibold text-foreground">{headerTitle}</h2>
+                {isEditMode && quote && !isTemplate && (
+                  <>
+                    <QuoteStatusBadge status={quoteStatus} />
+                    {quote.version > 1 && (
+                      <span className="text-xs text-muted-foreground">
+                        {t('quoteForm.header.version', { defaultValue: 'v{{version}}', version: quote.version })}
+                      </span>
+                    )}
+                  </>
+                )}
+              </div>
             </div>
             {subtitleLine && (
               <p className="text-sm text-muted-foreground">{subtitleLine}</p>
@@ -1534,17 +1808,13 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
         {/* ============ STATUS BANNERS ============ */}
         {isEditMode && quote && !isTemplate && quoteStatus === 'accepted' && (
           <Alert>
-            <AlertTitle>{t('quoteForm.banners.acceptedTitle', { defaultValue: 'Quote Accepted' })}</AlertTitle>
-            <AlertDescription>
-              {quote.decisions?.[0]?.decision === 'accepted' && <><QuoteDecisionLine decision={quote.decisions[0]} /><br /></>}
-              {quote.decisions?.[0]?.decision !== 'accepted' && quote.accepted_by_name && <>{t('quoteForm.banners.acceptedBy', { defaultValue: 'Accepted by: {{name}}', name: quote.accepted_by_name })}<br /></>}
-              {quote.accepted_at && <>{t('quoteForm.banners.acceptedOn', { defaultValue: 'Accepted on: {{date}}', date: formatDate(quote.accepted_at) })}</>}
-            </AlertDescription>
+            <AlertTitle>{t('quoteForm.banners.acceptedTitle', { defaultValue: 'Quote accepted' })}</AlertTitle>
+            <AlertDescription>{acceptanceDetails}</AlertDescription>
           </Alert>
         )}
         {isEditMode && quote && !isTemplate && quoteStatus === 'rejected' && (
           <Alert variant="destructive">
-            <AlertTitle>{t('quoteForm.banners.rejectedTitle', { defaultValue: 'Quote Rejected' })}</AlertTitle>
+            <AlertTitle>{t('quoteForm.banners.rejectedTitle', { defaultValue: 'Quote rejected' })}</AlertTitle>
             <AlertDescription>
               {quote.rejected_at && <>{t('quoteForm.banners.rejectedOn', { defaultValue: 'Rejected on: {{date}}', date: formatDate(quote.rejected_at as string) })}<br /></>}
               {quote.rejection_reason && <>{t('quoteForm.banners.rejectedReason', { defaultValue: 'Reason: {{reason}}', reason: quote.rejection_reason })}</>}
@@ -1553,22 +1823,49 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
         )}
         {isEditMode && quote && !isTemplate && quoteStatus === 'converted' && (
           <Alert>
-            <AlertTitle>{t('quoteForm.banners.convertedTitle', { defaultValue: 'Quote Converted' })}</AlertTitle>
-            <AlertDescription>{t('quoteForm.banners.convertedDescription', { defaultValue: 'This quote has been converted to a contract and/or invoice.' })}</AlertDescription>
+            <AlertTitle>{t('quoteForm.banners.convertedTitle', { defaultValue: 'Quote converted' })}</AlertTitle>
+            <AlertDescription>
+              {t('quoteForm.banners.convertedDescription', { defaultValue: 'This quote has been converted to a contract and/or invoice.' })}
+              {acceptanceDetails ? <><br />{acceptanceDetails}</> : null}
+            </AlertDescription>
           </Alert>
         )}
 
-        {quote?.converted_invoice_id && (
+        {isEditMode && quote && !isTemplate && quote.external_source ? (
+          <QuoteExternalSourceLine source={quote.external_source} />
+        ) : null}
+
+        {quote && !isTemplate && (quote.converted_contract_id || quote.converted_invoice_id || convertedSo) && (
           <Alert>
             <AlertTitle>{t('quoteForm.noticeTitle', { defaultValue: 'Quote' })}</AlertTitle>
-            <AlertDescription>
-              <a
-                id="quote-form-open-converted-invoice"
-                className="text-primary-600 underline"
-                href={`/msp/billing?tab=invoicing&subtab=drafts&invoiceId=${quote.converted_invoice_id}`}
-              >
-                {t('quoteDetail.actions.openConvertedInvoice', { defaultValue: 'Open Converted Invoice' })}
-              </a>
+            <AlertDescription className="flex flex-wrap gap-x-4 gap-y-1">
+              {quote.converted_contract_id && (
+                <a
+                  id="quote-form-open-converted-contract"
+                  className="text-primary-600 underline"
+                  href={`/msp/billing?tab=client-contracts&contractId=${quote.converted_contract_id}`}
+                >
+                  {t('quoteDetail.actions.openConvertedContract', { defaultValue: 'Open converted contract' })}
+                </a>
+              )}
+              {quote.converted_invoice_id && (
+                <a
+                  id="quote-form-open-converted-invoice"
+                  className="text-primary-600 underline"
+                  href={`/msp/billing?tab=invoicing&subtab=drafts&invoiceId=${quote.converted_invoice_id}`}
+                >
+                  {t('quoteDetail.actions.openConvertedInvoice', { defaultValue: 'Open converted invoice' })}
+                </a>
+              )}
+              {convertedSo && (
+                <a
+                  id="quote-form-open-converted-sales-order"
+                  className="text-primary-600 underline"
+                  href="/msp/inventory/sales-orders"
+                >
+                  {t('quoteDetail.actions.openConvertedSalesOrder', { defaultValue: 'Converted to {{number}}', number: convertedSo.so_number })}
+                </a>
+              )}
             </AlertDescription>
           </Alert>
         )}
@@ -1607,7 +1904,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                 </label>
 
                 <label className="flex flex-col gap-1 text-sm font-medium md:col-span-3">
-                  {t('quoteForm.essentials.descriptionField', { defaultValue: 'Description / Scope' })}
+                  {t('quoteForm.essentials.descriptionField', { defaultValue: 'Description / scope' })}
                   <TextArea value={form.description} onChange={(event) => handleChange('description', event.target.value)} rows={4} disabled={isReadOnly} />
                   <span className="text-xs font-normal text-muted-foreground">
                     {t('quoteForm.essentials.descriptionHelp', { defaultValue: 'A short paragraph that appears just under the title on the PDF.' })}
@@ -1627,6 +1924,23 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                         handleChange('client_id', nextClientId);
                         if (clientChanged) {
                           handleChange('contact_id', '');
+                          // Locations belong to a client, so every id the items
+                          // still carry is foreign to the new one. Clear them
+                          // (and any seeded empty groups) and let the
+                          // auto-assign effect stamp the new client's primary
+                          // location once its locations load; keeping them
+                          // would render groups with no resolvable address.
+                          // The marker lets that effect also discard any
+                          // foreign id re-stamped while the lookup was in
+                          // flight.
+                          pendingClientSwitchRef.current = true;
+                          setLineItems((current) => current.map((item) =>
+                            item.location_id ? { ...item, location_id: null } : item
+                          ));
+                          setExtraGroupLocationIds([]);
+                          // Grouping belonged to the previous client's sites;
+                          // the new client starts flat until asked otherwise.
+                          setMultiLocationMode(false);
                           // A new quote re-defaults from the client, but a
                           // source template still owns the currency (create
                           // precedence: template, then client, then tenant).
@@ -1753,7 +2067,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                         id="quote-form-template-picker"
                         value={form.source_template_id || undefined}
                         onValueChange={(value) => void handleTemplateChange(value)}
-                        placeholder={t('quoteForm.fields.createFromTemplate', { defaultValue: '+ From template' })}
+                        placeholder={t('quoteForm.fields.createFromTemplate', { defaultValue: 'Create from template' })}
                         allowClear
                         options={businessTemplates.map((template) => ({
                           value: template.quote_id,
@@ -1769,6 +2083,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                 items={lineItems}
                 currencyCode={form.currency_code}
                 onChange={setLineItems}
+                lineImages={lineImages}
                 disabled={isSaving || isReadOnly}
                 locations={clientLocations}
                 showLocationGroups={showLocationGroups}
@@ -1776,6 +2091,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                 onAddLocationGroup={
                   !isTemplate && !isReadOnly ? handleAddLocationGroup : undefined
                 }
+                onChangeLocationGroup={handleChangeLocationGroup}
                 onRemoveLocationGroup={handleRemoveLocationGroup}
               />
             </section>
@@ -1808,12 +2124,12 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
 
               <div className="grid gap-4">
                 <label className="flex flex-col gap-1 text-sm font-medium">
-                  {t('quoteForm.clientFacing.notes', { defaultValue: 'Notes to client (Optional)' })}
+                  {t('quoteForm.clientFacing.notes', { defaultValue: 'Notes to client (optional)' })}
                   <TextArea value={form.client_notes} onChange={(event) => handleChange('client_notes', event.target.value)} rows={3} disabled={isReadOnly} />
                 </label>
 
                 <div className="flex flex-col gap-1 text-sm font-medium">
-                  <label htmlFor="quote-terms-editor">{t('quoteForm.clientFacing.terms', { defaultValue: 'Terms & conditions (Optional)' })}</label>
+                  <label htmlFor="quote-terms-editor">{t('quoteForm.clientFacing.terms', { defaultValue: 'Terms & conditions (optional)' })}</label>
                   {isReadOnly ? (
                     <QuoteTermsContent
                       id="quote-terms-readonly"
@@ -1859,7 +2175,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                   <div className="space-y-1">
                     <h3 className="text-base font-semibold">{t('quoteForm.moreDetails.title', { defaultValue: 'More details' })}</h3>
                     <p className="text-xs text-muted-foreground">
-                      {t('quoteForm.moreDetails.subtitle', { defaultValue: 'PO number, PDF layout' })}
+                      {t('quoteForm.moreDetails.subtitle', { defaultValue: 'PO number, opportunity, PDF layout' })}
                     </p>
                   </div>
                   {isMoreDetailsOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
@@ -1900,7 +2216,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                 {lastSavedAt
                   ? t('quoteForm.footer.savedAgo', { defaultValue: 'Changes saved · {{ago}}', ago: formatRelativeMinutes(lastSavedAt) ?? '' })
                   : isSaving
-                    ? t('quoteForm.footer.saving', { defaultValue: 'Saving…' })
+                    ? t('common:actions.saving')
                     : t('quoteForm.footer.unsaved', { defaultValue: 'Unsaved changes' })}
               </div>
               <div className="flex flex-wrap items-center justify-end gap-2">
@@ -2015,7 +2331,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                       onClick={() => void handleSubmitForApproval()}
                       disabled={isWorking}
                     >
-                      {t('common.actions.submitForApproval', { defaultValue: 'Request approval' })}
+                      {t('common.actions.submitForApproval', { defaultValue: 'Submit for approval' })}
                     </Button>
                   )}
                 </section>
@@ -2024,7 +2340,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
               {/* Document Layout card */}
               <section className="rounded-lg border border-border bg-background p-5 shadow-sm">
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  {t('common.labels.quoteLayout', { defaultValue: 'Document layout' })}
+                  {t('common.labels.quoteLayout', { defaultValue: 'Quote layout' })}
                 </div>
                 <div className="mt-2">
                   <div className="text-sm font-medium text-foreground">
@@ -2052,14 +2368,14 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
             </aside>
           )}
         </div>
-      </Box>
+      </div>
 
       {/* Send dialog */}
       <Dialog
         id="quote-form-send-dialog"
         isOpen={isSendDialogOpen}
         onClose={() => setIsSendDialogOpen(false)}
-        title={t('quoteForm.dialogs.send.title', { defaultValue: 'Send Quote to Client' })}
+        title={t('quoteForm.dialogs.send.title', { defaultValue: 'Send quote to client' })}
         footer={(
           <div className="flex justify-end space-x-2">
             <Button id="quote-form-send-cancel" variant="outline" onClick={() => setIsSendDialogOpen(false)} disabled={isWorking}>
@@ -2068,7 +2384,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
             <Button id="quote-form-send-confirm" onClick={() => void handleSendQuote()} disabled={isWorking}>
               {isWorking
                 ? t('common.states.sending', { defaultValue: 'Sending...' })
-                : t('quoteForm.actions.sendQuote', { defaultValue: 'Send Quote' })}
+                : t('quoteForm.actions.sendQuote', { defaultValue: 'Send quote' })}
             </Button>
           </div>
         )}
@@ -2081,7 +2397,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
             })}
           </DialogDescription>
           <div className="space-y-3 py-2">
-            {quoteSenders.length > 1 && <div className="space-y-1"><label htmlFor="quote-form-send-sender" className="text-sm font-medium">{t('quoteForm.dialogs.send.from', { defaultValue: 'From' })}</label><CustomSelect id="quote-form-send-sender" value={quoteSenderId} onValueChange={setQuoteSenderId} options={buildSenderOptions(quoteSenders, quoteEffectiveSenderAddress, t('quoteForm.dialogs.send.useDefault', { defaultValue: 'Use default' }))} /></div>}
+            {quoteSenders.length > 1 && <div className="space-y-1"><label htmlFor="quote-form-send-sender" className="text-sm font-medium">{t('quoteForm.dialogs.send.from', { defaultValue: 'From' })}</label><CustomSelect id="quote-form-send-sender" value={quoteSenderId} onValueChange={setQuoteSenderId} options={buildSenderOptions(quoteSenders, quoteEffectiveSenderAddress, t('quoteForm.dialogs.send.useDefault', { defaultValue: 'Use default sender' }))} /></div>}
             <label className="flex flex-col gap-1 text-sm font-medium">
               {t('quoteForm.fields.recipients', { defaultValue: 'Recipients' })}
               <QuoteSendRecipientsField
@@ -2120,6 +2436,20 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
         </DialogContent>
       </Dialog>
 
+      <ConfirmationDialog
+        id="quote-location-remove-dialog"
+        isOpen={locationRemovalGroupId !== null}
+        onClose={() => setLocationRemovalGroupId(null)}
+        onConfirm={(choice) => handleConfirmLocationRemoval(choice)}
+        title={t('quoteForm.locations.removeGroup.title', { defaultValue: 'Remove this location?' })}
+        message={t('quoteForm.locations.removeGroup.message', {
+          defaultValue: 'This location still has {{count}} line item(s). Choose what happens to them.',
+          count: lineItems.filter((item) => item.location_id === locationRemovalGroupId).length,
+        })}
+        confirmLabel={t('quoteForm.locations.removeGroup.confirm', { defaultValue: 'Remove location' })}
+        options={locationRemovalOptions}
+      />
+
       <QuoteMarkAcceptedDialog
         isOpen={isMarkAcceptedOpen}
         isWorking={isWorking}
@@ -2135,8 +2465,8 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
         isOpen={approvalDialogMode !== null}
         onClose={() => { setApprovalDialogMode(null); setApprovalComment(''); }}
         title={approvalDialogMode === 'approve'
-          ? t('quoteForm.dialogs.approval.approveTitle', { defaultValue: 'Approve Quote' })
-          : t('quoteForm.dialogs.approval.changesTitle', { defaultValue: 'Request Changes' })}
+          ? t('quoteForm.dialogs.approval.approveTitle', { defaultValue: 'Approve quote' })
+          : t('quoteForm.dialogs.approval.changesTitle', { defaultValue: 'Request changes' })}
         footer={(
           <div className="flex justify-end space-x-2">
             <Button id="quote-form-approval-cancel" variant="outline" onClick={() => { setApprovalDialogMode(null); setApprovalComment(''); }} disabled={isWorking}>
@@ -2151,7 +2481,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                 ? t('quoteForm.dialogs.approval.processing', { defaultValue: 'Processing...' })
                 : approvalDialogMode === 'approve'
                   ? t('common.actions.approve', { defaultValue: 'Approve' })
-                  : t('common.actions.requestChanges', { defaultValue: 'Request Changes' })}
+                  : t('common.actions.requestChanges', { defaultValue: 'Request changes' })}
             </Button>
           </div>
         )}
@@ -2212,12 +2542,12 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
             </Button>
             {conversionPreview && conversionPreview.sales_order_items.length > 0 && !conversionPreview.existing_sales_order && (
               <Button id="quote-form-conversion-sales-order" onClick={() => void handleConfirmConversion('sales_order')} disabled={isWorking}>
-                {t('quoteConversion.actions.salesOrder', { defaultValue: 'Create Sales Order' })}
+                {t('quoteConversion.actions.salesOrder', { defaultValue: 'Create sales order' })}
               </Button>
             )}
             {conversionPreview && conversionPreview.contract_items.length > 0 && !conversionPreview.contract_blocked_reason && (
               <Button id="quote-form-conversion-contract" onClick={() => void handleConfirmConversion('contract')} disabled={isWorking}>
-                {t('quoteConversion.actions.contract', { defaultValue: 'Create Draft Contract' })}
+                {t('quoteConversion.actions.contract', { defaultValue: 'Create draft contract' })}
               </Button>
             )}
             {conversionPreview && !quote?.converted_invoice_id && conversionPreview.invoice_items.length > 0 && (
@@ -2230,7 +2560,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                 onClick={() => void handleConfirmConversion('invoice')}
                 disabled={isWorking || Boolean(conversionPreview.invoice_error)}
               >
-                {t('quoteConversion.actions.invoice', { defaultValue: 'Create Draft Invoice' })}
+                {t('quoteConversion.actions.invoice', { defaultValue: 'Create draft invoice' })}
               </Button>
             )}
           </div>
@@ -2238,7 +2568,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
       >
         <DialogContent className="sm:max-w-3xl">
           <DialogHeader>
-            <DialogTitle>{t('quoteForm.dialogs.conversion.title', { defaultValue: 'Conversion Preview' })}</DialogTitle>
+            <DialogTitle>{t('quoteForm.dialogs.conversion.title', { defaultValue: 'Conversion preview' })}</DialogTitle>
             <DialogDescription>
               {t('quoteForm.dialogs.conversion.description', {
                 defaultValue: 'Review what this quote conversion will create before confirming.',
@@ -2279,19 +2609,19 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
               ) : null}
               <div className="grid gap-3 md:grid-cols-4">
                 <div className="rounded-lg border border-border p-3">
-                  <div className="text-xs uppercase tracking-wide text-muted-foreground">{t('quoteConversion.sections.contractItems', { defaultValue: 'Contract Items' })}</div>
+                  <div className="text-xs uppercase tracking-wide text-muted-foreground">{t('quoteConversion.sections.contractItems', { defaultValue: 'Contract items' })}</div>
                   <div className="mt-1 text-lg font-semibold">{conversionPreview.contract_items.length}</div>
                 </div>
                 <div className="rounded-lg border border-border p-3">
-                  <div className="text-xs uppercase tracking-wide text-muted-foreground">{t('quoteConversion.sections.invoiceItems', { defaultValue: 'Invoice Items' })}</div>
+                  <div className="text-xs uppercase tracking-wide text-muted-foreground">{t('quoteConversion.sections.invoiceItems', { defaultValue: 'Invoice items' })}</div>
                   <div className="mt-1 text-lg font-semibold">{conversionPreview.invoice_items.length}</div>
                 </div>
                 <div className="rounded-lg border border-border p-3">
-                  <div className="text-xs uppercase tracking-wide text-muted-foreground">{t('quoteConversion.sections.salesOrderItems', { defaultValue: 'Sales Order Lines' })}</div>
+                  <div className="text-xs uppercase tracking-wide text-muted-foreground">{t('quoteConversion.sections.salesOrderItems', { defaultValue: 'Sales order lines' })}</div>
                   <div className="mt-1 text-lg font-semibold">{conversionPreview.sales_order_items.length}</div>
                 </div>
                 <div className="rounded-lg border border-border p-3">
-                  <div className="text-xs uppercase tracking-wide text-muted-foreground">{t('quoteConversion.sections.excludedItems', { defaultValue: 'Excluded Items' })}</div>
+                  <div className="text-xs uppercase tracking-wide text-muted-foreground">{t('quoteConversion.sections.excludedItems', { defaultValue: 'Excluded items' })}</div>
                   <div className="mt-1 text-lg font-semibold">{conversionPreview.excluded_items.length}</div>
                 </div>
               </div>
@@ -2300,10 +2630,10 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                   <h3 className="text-base font-semibold">
                     {conversionPreview.existing_sales_order
                       ? t('quoteConversion.sections.onSalesOrder', {
-                          defaultValue: 'On Sales Order {{soNumber}}',
+                          defaultValue: 'On sales order {{soNumber}}',
                           soNumber: conversionPreview.existing_sales_order.so_number ?? '',
                         })
-                      : t('quoteConversion.sections.willBecomeSalesOrderLines', { defaultValue: 'Will Become Sales Order Lines' })}
+                      : t('quoteConversion.sections.willBecomeSalesOrderLines', { defaultValue: 'Will become sales order lines' })}
                   </h3>
                   {conversionPreview.sales_order_items.length ? (
                     <div className="space-y-2">
@@ -2330,7 +2660,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                 </section>
               )}
               <section className="space-y-2 rounded-lg border border-border p-4">
-                <h3 className="text-base font-semibold">{t('quoteConversion.sections.willBecomeContractLines', { defaultValue: 'Will Become Contract Lines' })}</h3>
+                <h3 className="text-base font-semibold">{t('quoteConversion.sections.willBecomeContractLines', { defaultValue: 'Will become contract lines' })}</h3>
                 {conversionPreview.contract_items.length ? (
                   <div className="space-y-2">
                     {conversionPreview.contract_items.map((item) => (
@@ -2371,7 +2701,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                 )}
               </section>
               <section className="space-y-2 rounded-lg border border-border p-4">
-                <h3 className="text-base font-semibold">{t('quoteConversion.sections.willBecomeInvoiceCharges', { defaultValue: 'Will Become Invoice Charges' })}</h3>
+                <h3 className="text-base font-semibold">{t('quoteConversion.sections.willBecomeInvoiceCharges', { defaultValue: 'Will become invoice charges' })}</h3>
                 {conversionPreview.invoice_items.length ? (
                   <div className="space-y-2">
                     {conversionPreview.invoice_items.map((item) => (
@@ -2400,7 +2730,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
               </section>
               {conversionPreview.excluded_items.length > 0 && (
                 <section className="space-y-2 rounded-lg border border-border p-4">
-                  <h3 className="text-base font-semibold">{t('quoteConversion.sections.excludedFromConversion', { defaultValue: 'Excluded from Conversion' })}</h3>
+                  <h3 className="text-base font-semibold">{t('quoteConversion.sections.excludedFromConversion', { defaultValue: 'Excluded from conversion' })}</h3>
                   <div className="space-y-2">
                     {conversionPreview.excluded_items.map((item) => (
                       <div key={item.quote_item_id} className="rounded-md border border-border p-3">

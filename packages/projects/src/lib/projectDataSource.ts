@@ -1,10 +1,12 @@
+import type { TaskDescriptionUploadScope } from '@shared/lib/taskDescriptionUploadSession';
 // LEVERAGE: pattern seam-datasource — project screen now has three adapters (native, co-managed-shared, and the next vertical); the ticket seam (packages/tickets/src/lib/ticketDataSource.ts) is the template.
 import type * as ProjectActions from '../actions/projectActions';
 import type * as ProjectTaskActions from '../actions/projectTaskActions';
 import type * as ProjectTaskStatusActions from '../actions/projectTaskStatusActions';
 import type * as ProjectTaskCommentActions from '../actions/projectTaskCommentActions';
 import type { ReactNode } from 'react';
-import type { IProjectTask } from '@alga-psa/types';
+import type { IDocument, IProjectTask } from '@alga-psa/types';
+import type { ActionPermissionErrorShape } from '@alga-psa/ui/lib/errorHandling';
 
 /**
  * The project screen's data source. The screen (ProjectPage, ProjectDetail, the
@@ -24,6 +26,15 @@ export interface ProjectDataSource {
   readonly kind: ProjectDataSourceKind;
   /** The one project a bound (shared) data source serves; its methods check incoming ids against it. */
   readonly boundProjectId?: string;
+  readonly descriptionUploads?: {
+    upload: (formData: FormData, scope: TaskDescriptionUploadScope & { userId: string }) => Promise<{ success: true; document: IDocument } | { success: false; error: string } | ActionPermissionErrorShape>;
+    discard: (scope: TaskDescriptionUploadScope) => Promise<{ deletedDocumentIds: string[]; failures: Array<{ documentId: string; reason: string }> }>;
+    status: (scope: TaskDescriptionUploadScope) => Promise<{ state: 'open' | 'saved' | 'discarded'; taskId: string | null }>;
+  };
+  readonly uploadTaskCommentDocument?: (
+    formData: FormData,
+    scope: { userId: string; projectTaskId: string },
+  ) => Promise<{ success: true; document: IDocument } | { success: false; error: string } | ActionPermissionErrorShape>;
   readonly project: {
     metadata: Fn<typeof ProjectActions, 'getProjectMetadata'>;
     update: Fn<typeof ProjectActions, 'updateProject'>;
@@ -106,6 +117,13 @@ export interface ProjectScreenBehavior {
   /** Where back/exit goes (the Shared Tasks queue in shared mode). */
   backHref: string | null;
   slots: ProjectScreenSlots;
+  /**
+   * Operations the server closes to this viewer that no field or action flag covers (`service_catalog`,
+   * `project_materials`, `project_billing`, `project_manage`; see `SEAT_AUTHORITY_PROJECTION.project`). A form that
+   * would call a closed lookup does not call it, and a control for one is not rendered. Absent on a screen whose
+   * source closes nothing, which is every native and shared screen today.
+   */
+  closedOperations?: readonly string[];
 }
 
 export const NATIVE_PROJECT_SCREEN: ProjectScreenBehavior = Object.freeze({

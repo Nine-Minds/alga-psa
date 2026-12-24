@@ -51,7 +51,7 @@ describe('tenant suspension surface gates', () => {
     const source = read('server/src/lib/services/apiKeyServiceForApi.ts');
     expect(source.match(/getKeyGateReason\(/g)!.length).toBeGreaterThanOrEqual(3);
     expect(source).toContain(
-      "'user_inactive' | 'client_owner' | 'owner_type_rejected' | 'tenant_suspended'"
+      "'user_inactive' | 'client_owner' | 'owner_type_rejected' | 'principal_refused' | 'tenant_suspended'"
     );
     expect(source).toContain('isTenantSuspended(knex, tenant)');
   });
@@ -93,7 +93,7 @@ describe('tenant suspension surface gates', () => {
     expect(source).toContain('isTenantSuspended(await getAdminConnection(), provider.tenant)');
   });
 
-  it('T042/T044: tenant email sends are gated; SystemEmailService is not', () => {
+  it('T042/T044: tenant email sends are gated; the platform\'s own mail is not', () => {
     const tenantEmail = read('packages/email/src/TenantEmailService.ts');
     const gateIdx = tenantEmail.indexOf('isTenantSuspended(suspensionKnex, this.tenantId)');
     const rateLimitIdx = tenantEmail.indexOf('await this.checkRateLimits(params)');
@@ -103,6 +103,10 @@ describe('tenant suspension surface gates', () => {
     expect(tenantEmail).toContain("event: 'email_dropped_tenant_suspended'");
 
     const systemEmail = read('packages/email/src/system/SystemEmailService.ts');
-    expect(systemEmail).not.toContain('isTenantSuspended');
+    // Only mail sent for a tenant is gated there. `sendEmail` carries password resets and cancellation mail.
+    const scopedIdx = systemEmail.indexOf('public async sendTenantScopedEmail');
+    expect(systemEmail.slice(systemEmail.indexOf('public async sendEmail'), scopedIdx)).not.toContain('isTenantSuspended');
+    expect(systemEmail.match(/await isTenantSuspended\(/g)).toHaveLength(1);
+    expect(systemEmail.indexOf('await isTenantSuspended(')).toBeGreaterThan(scopedIdx);
   });
 });

@@ -205,7 +205,7 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
   const { automationIdProps: containerProps } = useAutomationIdAndRegister<ContainerComponent>({
     type: 'container',
     id: 'usage-tracking',
-    label: 'Usage Tracking'
+    label: 'Usage tracking'
   });
 
   // Deep-link prefills can arrive after mount: the billing dashboard renders
@@ -518,7 +518,7 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
       dataIndex: 'quantity',
     },
     {
-      title: t('usage.table.usageDate', { defaultValue: 'Usage Date' }),
+      title: t('usage.table.usageDate', { defaultValue: 'Usage date' }),
       dataIndex: 'usage_date',
       // Render the plain calendar day from a local-midnight Date so the shown
       // date is the day the operator picked, never a UTC-boundary shift.
@@ -529,14 +529,14 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
       },
     },
     {
-      title: t('usage.table.contractLine', { defaultValue: 'Contract Line' }),
+      title: t('usage.table.contractLine', { defaultValue: 'Contract line' }),
       dataIndex: 'contract_line_id',
       render: (value, record) => {
         // This would ideally be populated from a join in the backend
         // For now, we'll just show the ID or "Default"
         return value
-          ? t('usage.table.contractLineLabel', { defaultValue: 'Contract Line: {{id}}...', id: value.substring(0, 8) })
-          : t('usage.table.defaultContractLine', { defaultValue: 'Default Contract Line' });
+          ? t('usage.table.contractLineLabel', { defaultValue: 'Contract line: {{id}}...', id: value.substring(0, 8) })
+          : t('usage.table.defaultContractLine', { defaultValue: 'Default contract line' });
       },
     },
     {
@@ -609,7 +609,7 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
           <CardHeader>
             <div className="flex items-center">
               <Package className="h-5 w-5 text-blue-600 mr-2" />
-              <h3 className="text-lg font-semibold">{t('usage.bucketHoursOverview', { defaultValue: 'Bucket Hours Overview' })}</h3>
+              <h3 className="text-lg font-semibold">{t('usage.bucketHoursOverview', { defaultValue: 'Bucket hours overview' })}</h3>
             </div>
           </CardHeader>
           <CardContent>
@@ -649,7 +649,7 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
       <Card>
         <CardHeader>
           <div className="flex justify-between items-center">
-            <h3 className="text-lg font-semibold">{t('usage.usageRecords', { defaultValue: 'Usage Records' })}</h3>
+            <h3 className="text-lg font-semibold">{t('usage.usageRecords', { defaultValue: 'Usage records' })}</h3>
             <Button
               id="add-usage-button"
               onClick={() => {
@@ -660,7 +660,7 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
               disabled={isSaving}
             >
               <Plus className="h-4 w-4" />
-              {t('usage.actions.addUsage', { defaultValue: 'Add Usage' })}
+              {t('usage.actions.addUsage', { defaultValue: 'Add usage' })}
             </Button>
           </div>
         </CardHeader>
@@ -679,7 +679,7 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
                       onFilterStateChange={setFilterState}
                       clientTypeFilter={clientTypeFilter}
                       onClientTypeFilterChange={setClientTypeFilter}
-                      placeholder={t('usage.filters.allClients', { defaultValue: 'All Clients' })}
+                      placeholder={t('usage.filters.allClients', { defaultValue: 'All clients' })}
                     />
                   </div>
                   {selectedClient && selectedClient !== 'all_clients' && (
@@ -689,7 +689,7 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
                       size="sm"
                       onClick={() => setSelectedClient(null)}
                     >
-                      {t('usage.filters.allClients', { defaultValue: 'All Clients' })}
+                      {t('usage.filters.allClients', { defaultValue: 'All clients' })}
                     </Button>
                   )}
                 </div>
@@ -702,7 +702,7 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
                   onValueChange={value => setSelectedService(value === 'all_services' ? '' : value)}
                   placeholder={t('usage.filters.servicePlaceholder', { defaultValue: 'Filter by service' })}
                   options={[
-                    { value: 'all_services', label: t('usage.filters.allServices', { defaultValue: 'All Services' }) },
+                    { value: 'all_services', label: t('usage.filters.allServices', { defaultValue: 'All services' }) },
                     ...usageServiceOptions,
                   ]}
                 />
@@ -786,8 +786,8 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
         }}
         id="usage-form-dialog"
         title={editingUsage
-          ? t('usage.dialog.editTitle', { defaultValue: 'Edit Usage Record' })
-          : t('usage.dialog.addTitle', { defaultValue: 'Add Usage Record' })}
+          ? t('usage.dialog.editTitle', { defaultValue: 'Edit usage record' })
+          : t('usage.dialog.addTitle', { defaultValue: 'Add usage record' })}
         disableFocusTrap
         footer={(
           <div className="flex justify-end space-x-2">
@@ -805,8 +805,8 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
               disabled={isSaving}
             >
               {editingUsage
-                ? t('usage.actions.updateUsage', { defaultValue: 'Update Usage' })
-                : t('usage.actions.addUsage', { defaultValue: 'Add Usage' })}
+                ? t('usage.actions.updateUsage', { defaultValue: 'Update usage' })
+                : t('usage.actions.addUsage', { defaultValue: 'Add usage' })}
             </Button>
           </div>
         )}
@@ -845,11 +845,11 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
               />
             </div>
             <div>
-              <Label htmlFor="usage-date-input">{t('usage.dialog.fields.usageDate', { defaultValue: 'Usage Date' })}</Label>
+              <Label htmlFor="usage-date-input">{t('usage.dialog.fields.usageDate', { defaultValue: 'Usage date' })}</Label>
               <DatePicker
                 id="usage-date-input"
-                label={t('usage.dialog.fields.usageDate', { defaultValue: 'Usage Date' })}
-                placeholder={t('usage.dialog.fields.usageDate', { defaultValue: 'Usage Date' })}
+                label={t('usage.dialog.fields.usageDate', { defaultValue: 'Usage date' })}
+                placeholder={t('usage.dialog.fields.usageDate', { defaultValue: 'Usage date' })}
                 clearable
                 className="w-full"
                 value={dateFromString(usageDateFromStored(newUsage.usage_date))}
@@ -860,7 +860,7 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
               />
             </div>
             <div>
-              <Label htmlFor="comments-input">{t('usage.dialog.fields.comments', { defaultValue: 'Comments (Optional)' })}</Label>
+              <Label htmlFor="comments-input">{t('usage.dialog.fields.comments', { defaultValue: 'Comments (optional)' })}</Label>
               <Input
                 id="comments-input"
                 type="text"
@@ -883,7 +883,7 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
 
                 <div className="flex items-center space-x-1">
                   <label className={`block text-sm font-medium ${eligibleContractLines.length > 1 ? 'text-blue-700' : 'text-[rgb(var(--color-text-700))]'}`}>
-                    {t('usage.dialog.fields.contractLine', { defaultValue: 'Contract Line' })} <span className="text-red-500">*</span>
+                    {t('usage.dialog.fields.contractLine', { defaultValue: 'Contract line' })} <span className="text-red-500">*</span>
                   </label>
                   <div className="relative inline-block">
                     <div
@@ -948,7 +948,7 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
         isOpen={isDeleteDialogOpen}
         onClose={() => setIsDeleteDialogOpen(false)}
         onConfirm={confirmDeleteUsage}
-        title={t('usage.deleteDialog.title', { defaultValue: 'Delete Usage Record' })}
+        title={t('usage.deleteDialog.title', { defaultValue: 'Delete usage record' })}
         message={t('usage.deleteDialog.message', { defaultValue: 'Are you sure you want to delete this usage record? This action cannot be undone.' })}
         confirmLabel={t('common.delete', { defaultValue: 'Delete' })}
         cancelLabel={t('common.cancel', { defaultValue: 'Cancel' })}

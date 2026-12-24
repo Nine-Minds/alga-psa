@@ -16,6 +16,7 @@ import { FeatureUpgradeNotice } from '@alga-psa/ui/components/tier-gating/Featur
 import { McpAgentCreateGate } from '@enterprise/components/service-principals/McpAgentCreateGate';
 import ConnectedClientsCard from './ConnectedClientsCard';
 import AllowedDownloadHostsCard from './AllowedDownloadHostsCard';
+import McpEventsCard from './McpEventsCard';
 import type { ColumnDefinition } from '@alga-psa/types';
 import { TIER_FEATURES } from '@alga-psa/types';
 import type { TrustedIdp, Agent, Role, AuditRow, PlatformProvider, ConnectIdentity } from './mcpTypes';
@@ -96,6 +97,9 @@ export default function McpServerSettings() {
   const [busy, setBusy] = useState(false);
   const [removeTarget, setRemoveTarget] = useState<Agent | null>(null);
   const [usageRefreshKey, setUsageRefreshKey] = useState(0);
+  // Bumped by either card that changes MCP event subscriptions, so the other one reloads.
+  const [subscriptionsVersion, setSubscriptionsVersion] = useState(0);
+  const handleSubscriptionsChanged = useCallback(() => setSubscriptionsVersion((version) => version + 1), []);
 
   // Add-IdP form
   const [idpForm, setIdpForm] = useState({ kind: 'microsoft', entraTenantId: '', issuer: '', jwksUri: '', audience: '', subjectClaim: '' });
@@ -535,7 +539,7 @@ export default function McpServerSettings() {
     <div id="mcp-server-settings" className="space-y-6">
       <div>
         <h2 className="text-xl font-semibold text-[rgb(var(--color-text-900))]">
-          {t('mcpServer.title', { defaultValue: 'MCP Server' })}
+          {t('mcpServer.title', { defaultValue: 'MCP server' })}
         </h2>
         <p className="text-sm text-[rgb(var(--color-text-600))]">
           {t('mcpServer.description', {
@@ -867,7 +871,16 @@ export default function McpServerSettings() {
       )}
 
       {/* Connected MCP clients (interactive OAuth — Alga as Authorization Server) */}
-      <ConnectedClientsCard onEditionGate={setEditionGate} />
+      <ConnectedClientsCard
+        onEditionGate={setEditionGate}
+        subscriptionsVersion={subscriptionsVersion}
+        onSubscriptionsChanged={handleSubscriptionsChanged}
+      />
+      <McpEventsCard
+        onEditionGate={setEditionGate}
+        subscriptionsVersion={subscriptionsVersion}
+        onSubscriptionsChanged={handleSubscriptionsChanged}
+      />
       <AllowedDownloadHostsCard />
 
       <ConfirmationDialog

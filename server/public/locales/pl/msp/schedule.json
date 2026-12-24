@@ -75,6 +75,7 @@
       "loadPermissions": "Nie udało się załadować uprawnień.",
       "loadCurrentUser": "Nie udało się załadować bieżącego użytkownika.",
       "unknown": "Wystąpił nieznany błąd",
+      "deepLinkEntryUnavailable": "Nie można otworzyć tego wpisu w harmonogramie. Mógł zostać usunięty lub możesz nie mieć do niego dostępu.",
       "deleteFailed": "Nie udało się usunąć wpisu harmonogramu",
       "deleteUnexpected": "Wystąpił błąd podczas usuwania wpisu harmonogramu",
       "updateFailed": "Nie udało się zaktualizować wpisu harmonogramu: {{error}}",
@@ -196,7 +197,6 @@
       }
     },
     "detail": {
-      "back": "← Powrót do listy",
       "title": "Szczegóły żądania",
       "section": {
         "requestInformation": "Informacje o żądaniu"
@@ -394,7 +394,7 @@
         "endTimeFor": "Czas zakończenia w {{day}}"
       },
       "configuredUsers": {
-        "title": "Skonfigurowani Użytkownicy",
+        "title": "Skonfigurowani użytkownicy",
         "description": "Technicy z zapisaną dostępnością rezerwacji w bieżącym filtrze",
         "empty": "Żaden technik w tym filtrze nie ma jeszcze zapisanej dostępności rezerwacji",
         "columns": {
@@ -411,8 +411,7 @@
       },
       "actions": {
         "save": "Zapisz godziny użytkownika",
-        "retry": "Spróbuj ponownie",
-        "saving": "Zapisywanie..."
+        "retry": "Spróbuj ponownie"
       },
       "feedback": {
         "selectUserError": "Wybierz użytkownika",
@@ -472,18 +471,37 @@
         "noLimit": "Bez limitu"
       },
       "actions": {
-        "save": "Zapisz Regulamin usługi"
+        "save": "Zapisz regulamin usługi",
+        "savePortalBooking": "Zapisz ustawienia rezerwacji w portalu"
       },
       "feedback": {
         "selectServiceError": "Wybierz usługę",
         "saveSuccess": "Regulamin usługi został zapisany",
         "saveError": "Nie udało się zapisać reguł usługi",
         "deleteSuccess": "Reguły usługi zostały usunięte",
-        "deleteError": "Nie udało się usunąć reguł usługi"
+        "deleteError": "Nie udało się usunąć reguł usługi",
+        "portalBookingSaveSuccess": "Zapisano ustawienia rezerwacji w portalu klienta"
       },
       "deleteDialog": {
         "title": "Usuń reguły usługi",
         "message": "Czy na pewno chcesz usunąć reguły dla {{serviceName}}? Tej operacji nie można cofnąć."
+      },
+      "portalBooking": {
+        "title": "Rezerwacje w portalu klienta",
+        "description": "Co widzą klienci, gdy proszą o termin w portalu."
+      },
+      "portalHideContractServices": {
+        "label": "W portalu klienta pokazuj tylko skonfigurowane usługi dostępne do rezerwacji",
+        "help": "Ukrywa usługi, które klienci otrzymują ze swoich umów, więc portal pokazuje tylko usługi skonfigurowane powyżej z opcją „Zezwalaj na rezerwację bez umowy”."
+      },
+      "portalDefaultService": {
+        "label": "Domyślna usługa rezerwacji",
+        "none": "Brak domyślnej — wybiera klient",
+        "help": "Jest wybierana z góry dla klientów, aby nigdy nie musieli wybierać usługi. Wybierz jedną ze skonfigurowanych usług — dopóki tego nie zrobisz, nic nie jest wybrane z góry."
+      },
+      "portalShowServiceRates": {
+        "label": "Pokazuj klientom stawki usług",
+        "help": "Gdy ta opcja jest wyłączona, klienci nigdy nie widzą ceny usługi podczas rezerwacji."
       }
     },
     "exceptions": {
@@ -553,8 +571,6 @@
         "placeholder": "00000000-0000-0000-0000-000000000000"
       },
       "actions": {
-        "save": "Zapisz",
-        "saving": "Zapisywanie...",
         "verify": "Weryfikuj",
         "verifying": "Weryfikacja...",
         "openRunbook": "Otwórz runbook konfiguracji"
@@ -620,7 +636,6 @@
     "actions": {
       "cancel": "Anuluj",
       "close": "Zamknij",
-      "save": "Zapisz",
       "delete": "Usuń wpis"
     },
     "workItem": {
@@ -821,9 +836,7 @@
       "description": "Wolny/zajęty pokazuje tylko, kiedy jesteś zajęty. Wyświetlanie szczegółów pokazuje Twoje wpisy oprócz prywatnych. Edycja pozwala też dodawać i zmieniać wpisy w Twoim imieniu."
     },
     "actions": {
-      "cancel": "Anuluj",
-      "saving": "Zapisywanie...",
-      "save": "Zapisz"
+      "cancel": "Anuluj"
     },
     "settings": {
       "title": "Udostępnianie kalendarza",

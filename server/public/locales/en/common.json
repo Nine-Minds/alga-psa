@@ -8,18 +8,18 @@
   "colorPicker": {
     "invalidHexBackground": "Invalid hex color (e.g., #FF0000)",
     "invalidHexText": "Invalid hex color (e.g., #FFFFFF)",
-    "customizeTagColors": "Customize Tag Colors",
-    "chooseColor": "Choose Color",
-    "quickSelect": "Quick Select",
+    "customizeTagColors": "Customize tag colors",
+    "chooseColor": "Choose color",
+    "quickSelect": "Quick select",
     "presetAriaLabel": "Select preset color {{number}}",
-    "backgroundColor": "Background Color",
-    "textColor": "Text Color",
+    "backgroundColor": "Background color",
+    "textColor": "Text color",
     "preview": "Preview",
-    "sampleTag": "Sample Tag",
+    "sampleTag": "Sample tag",
     "resetToDefault": "Reset to default"
   },
   "clientNameCell": {
-    "noClient": "No Client"
+    "noClient": "No client"
   },
   "reactions": {
     "add": "React",
@@ -53,10 +53,9 @@
     "licenseExpiresIn_other": "License expires in {{count}} days. Renew to avoid service interruption.",
     "licenseExpired": "License has expired. The install is now running Essentials features.",
     "licenseWrongTenant": "This license was issued for a different appliance and is not valid here. The install is running Essentials features.",
-    "manageLicense": "Manage License",
+    "manageLicense": "Manage license",
     "ariaLabel": "License status",
     "dismiss": "Dismiss",
-
     "subscriptionEnding": "Your Pro subscription has been cancelled. Pro ends on {{date}}. Resubscribe to keep Pro.",
     "subscriptionEndingNoDate": "Your Pro subscription has been cancelled. Resubscribe to keep Pro.",
     "subscriptionLapsed": "You're now on the free edition. Resubscribe to restore Pro.",
@@ -70,13 +69,12 @@
     "paymentFailedEndedEnding": "Your Pro subscription ended — payment failed. Pro stays active until {{date}}. Resubscribe to keep Pro.",
     "paymentFailedEndedEndingNoDate": "Your Pro subscription ended — payment failed. Resubscribe to keep Pro.",
     "updatePaymentMethod": "Update payment method",
-"licenseExpiresIn_few": "License expires in {{count}} days. Renew to avoid service interruption.",
+    "licenseExpiresIn_few": "License expires in {{count}} days. Renew to avoid service interruption.",
     "licenseExpiresIn_many": "License expires in {{count}} days. Renew to avoid service interruption.",
     "trialDaysRemaining_few": "Pro trial active — {{count}} days remaining.",
     "trialDaysRemaining_many": "Pro trial active — {{count}} days remaining.",
     "trialExpiresIn_few": "Pro trial expires in {{count}} days. Enter a license key to keep Pro features.",
     "trialExpiresIn_many": "Pro trial expires in {{count}} days. Enter a license key to keep Pro features."
-
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -118,8 +116,8 @@
     "copy": "Copy",
     "duplicate": "Duplicate",
     "openMenu": "Open menu",
-    "confirmDeletion": "Confirm Deletion",
-    "saving": "Saving...",
+    "confirmDeletion": "Confirm deletion",
+    "saving": "Saving…",
     "print": "Print",
     "printSelected_one": "Print selected ({{count}})",
     "printSelected_other": "Print selected ({{count}})",
@@ -130,17 +128,19 @@
     "continue": "Continue",
     "printSelected": "Print selected ({{count}})",
     "removeTag": "Remove tag",
-    "saveChanges": "Save Changes",
+    "saveChanges": "Save changes",
     "printSelected_few": "Print selected ({{count}})",
     "printSelected_many": "Print selected ({{count}})",
-    "saveSettings": "Save Settings",
-    "finishSetup": "Finish Setup",
+    "saveSettings": "Save settings",
+    "finishSetup": "Finish setup",
     "skip": "Skip",
-    "saveAsDraft": "Save as Draft",
+    "saveAsDraft": "Save as draft",
     "completing": "Completing...",
     "more": "More",
-    "closeDialog": "Close Dialog",
-    "clearSearch": "Clear search"
+    "closeDialog": "Close dialog",
+    "insertField": "Insert field",
+    "clearSearch": "Clear search",
+    "exportCsv": "Export CSV"
   },
   "upgradePrompt": {
     "editionLabel": "Pro",
@@ -153,10 +153,12 @@
     "toDate": "To date",
     "noResults": "No results found",
     "searchPlaceholder": "Search...",
-    "showingOfTotal": "Showing {{shown}} of {{total}} — type to narrow"
+    "showingOfTotal": "Showing {{shown}} of {{total}} — type to narrow",
+    "selected": "Selected"
   },
   "pickers": {
     "addNewClient": "Add new client",
+    "clientsSelectedCount": "{{count}} clients",
     "addNewContact": "Add new contact",
     "loadingUsers": "Loading users...",
     "errorLoadingUsers": "Error loading users",
@@ -164,30 +166,32 @@
     "unassigned": "Unassigned",
     "noUsersAvailable": "No users available",
     "searchBoards": "Search boards...",
-    "searchBoardsLabel": "Search Boards",
+    "searchBoardsLabel": "Search boards",
     "noBoardsFound": "No boards found",
     "notAssigned": "Not assigned",
     "searchUsersOrTeams": "Search users or teams...",
-    "unnamedUser": "Unnamed User",
-    "unnamedTeam": "Unnamed Team",
-    "userPicker": "User Picker",
+    "unnamedUser": "Unnamed user",
+    "unnamedTeam": "Unnamed team",
+    "userPicker": "User picker",
     "noUsersFound": "No users found",
     "contactRemoteLocation": "Remote",
-    "selectBoard": "Select Board",
-    "activeBoards": "Active Boards",
-    "inactiveBoards": "Inactive Boards",
-    "allBoards": "All Boards",
-    "boardPicker": "Board Picker",
+    "selectBoard": "Select board",
+    "activeBoards": "Active boards",
+    "inactiveBoards": "Inactive boards",
+    "allBoards": "All boards",
+    "boardPicker": "Board picker",
     "filterByStatus": "Filter by status",
-    "statusFilter": "Status Filter",
+    "statusFilter": "Status filter",
     "boards": "Boards",
-    "inactiveSuffix": "(Inactive)"
+    "inactiveSuffix": "(Inactive)",
+    "searchClients": "Search clients...",
+    "noClientsFound": "No clients found."
   },
   "serviceTypeSelect": {
     "placeholder": "Select service type...",
     "newNamePlaceholder": "New service type name...",
     "addNew": "Add new service type",
-    "deleteTitle": "Delete Service Type",
+    "deleteTitle": "Delete service type",
     "deleteConfirm": "Are you sure you want to delete this service type? This cannot be undone.",
     "errors": {
       "delete": "Cannot delete this service type. It may be in use by existing services.",
@@ -202,7 +206,6 @@
   },
   "status": {
     "loading": "Loading...",
-    "saving": "Saving...",
     "processing": "Processing...",
     "success": "Success",
     "error": "Error",
@@ -218,7 +221,7 @@
   "messages": {
     "welcome": "Welcome",
     "confirmDelete": "Are you sure you want to delete this item?",
-    "confirmDeletion": "Confirm Deletion",
+    "confirmDeletion": "Confirm deletion",
     "saveSuccess": "Changes saved successfully",
     "saveError": "Failed to save changes",
     "loadError": "Failed to load data",
@@ -293,7 +296,8 @@
       "textTooLong": "Tag text too long (max 50 characters)",
       "textInvalidCharacters": "Tag text contains invalid characters",
       "backgroundColorInvalid": "Invalid background color format. Must be a valid hex color code (e.g., #FF0000)",
-      "textColorInvalid": "Invalid text color format. Must be a valid hex color code (e.g., #FFFFFF)"
+      "textColorInvalid": "Invalid text color format. Must be a valid hex color code (e.g., #FFFFFF)",
+      "creationRestricted": "You can only apply tags that already exist."
     }
   },
   "fields": {
@@ -307,26 +311,41 @@
       "placeholder": "ext. 1234"
     },
     "priority": {
-      "placeholder": "Select Priority"
+      "placeholder": "Select priority"
     }
   },
   "auth": {
     "signOut": {
-      "title": "Sign Out",
+      "title": "Sign out",
       "confirmation": "Are you sure you want to sign out?",
       "signingOut": "Signing out...",
       "action": "Sign out"
     },
     "passwordReset": {
-      "title": "Password Change Required",
+      "title": "Password change required",
       "description": "You are still using a temporary password. Please change your password to secure your account."
     },
     "twoFactor": {
-      "codeLabel": "2FA Code",
+      "codeLabel": "2FA code",
       "verify": "Verify",
       "title": "Easy peasy",
       "instructions": "Enter the 6-digit code from your two-factor authenticator app.",
-      "digitsLeft": "{{count}} digits left"
+      "digitsLeft": "{{count}} digits left",
+      "enroll": {
+        "title": "Set up two-factor authentication",
+        "instructions": "Your organization requires two-factor authentication. Scan the QR code with an authenticator app, then enter the 6-digit code.",
+        "qrAlt": "QR code for your authenticator app",
+        "manualKey": "Or enter this key manually:",
+        "cancel": "Cancel",
+        "errors": {
+          "invalid_credentials": "Your email or password is no longer valid. Please sign in again.",
+          "enrollment_not_required": "Setup is not required for this account. Please sign in again.",
+          "invalid_code": "That code is not valid. Please try again.",
+          "rate_limited": "Too many attempts. Please wait a few minutes and try again.",
+          "captcha_required": "Please complete the verification on the sign-in page first.",
+          "unavailable": "Setup is unavailable right now. Please try again."
+        }
+      }
     },
     "messages": {
       "handoffMissingToken": "The login handoff token is missing or invalid. Please sign in again.",
@@ -336,6 +355,8 @@
     "checkEmail": {
       "resendSuccess": "Email sent! Please check your inbox.",
       "resendFailed": "Failed to resend email. Please try again.",
+      "rateLimited_one": "Too many reset requests for this address. Nothing was sent this time. Please wait {{count}} minute and try again.",
+      "rateLimited_other": "Too many reset requests for this address. Nothing was sent this time. Please wait {{count}} minutes and try again.",
       "whatsNext": "What's next?",
       "didntReceive": "Didn't receive the email?"
     },
@@ -347,11 +368,11 @@
       "startFailed": "We couldn't start SSO sign-in. Please verify provider setup and try again."
     },
     "verify": {
-      "title": "Email Verification No Longer Available",
+      "title": "Email verification no longer available",
       "selfRegistrationRemoved": "Self-registration via email domain is no longer supported for security reasons.",
       "existingContactsOnly": "Registration is now only available for existing contacts. Please contact your administrator to be added as a contact first.",
       "registerFromSignIn": "If you are an existing contact, you can register directly from the sign-in page using your contact email address.",
-      "returnToSignIn": "Return to Sign In"
+      "returnToSignIn": "Return to sign in"
     },
     "validation": {
       "password": {
@@ -375,7 +396,7 @@
       "invalidPassword": "Invalid password",
       "downloadFailedRetry": "Download failed. Please try again.",
       "downloadFailed": "Download failed",
-      "linkNotAvailable": "Link Not Available",
+      "linkNotAvailable": "Link not available",
       "linkExpired": "This share link has expired.",
       "downloadLimitReached": "Download limit has been reached."
     },
@@ -386,28 +407,28 @@
   },
   "tickets": {
     "origin": {
-      "internal": "Created Internally",
-      "clientPortal": "Created via Client Portal",
-      "inboundEmail": "Created via Inbound Email",
+      "internal": "Created internally",
+      "clientPortal": "Created via client portal",
+      "inboundEmail": "Created via inbound email",
       "api": "Created via API",
-      "other": "Created via Other",
-      "recurring": "Created by Recurring Schedule"
+      "other": "Created via other",
+      "recurring": "Created by recurring schedule"
     },
     "responseSource": {
-      "clientPortal": "Received via Client Portal",
-      "inboundEmail": "Received via Inbound Email"
+      "clientPortal": "Received via client portal",
+      "inboundEmail": "Received via inbound email"
     }
   },
   "time": {
     "today": "Today",
     "yesterday": "Yesterday",
     "tomorrow": "Tomorrow",
-    "thisWeek": "This Week",
-    "lastWeek": "Last Week",
-    "thisMonth": "This Month",
-    "lastMonth": "Last Month",
-    "thisYear": "This Year",
-    "lastYear": "Last Year",
+    "thisWeek": "This week",
+    "lastWeek": "Last week",
+    "thisMonth": "This month",
+    "lastMonth": "Last month",
+    "thisYear": "This year",
+    "lastYear": "Last year",
     "seconds": "seconds",
     "minutes": "minutes",
     "hours": "hours",
@@ -417,18 +438,18 @@
     "years": "years"
   },
   "language": {
-    "selectLanguage": "Select Language",
-    "changeLanguage": "Change Language",
-    "currentLanguage": "Current Language",
+    "selectLanguage": "Select language",
+    "changeLanguage": "Change language",
+    "currentLanguage": "Current language",
     "previewLanguage": "Preview language",
     "preference": {
-      "label": "Language Preference",
+      "label": "Language preference",
       "helper": "Select your preferred language for the interface and email notifications. Overrides the organization and client portal defaults for you.",
       "placeholder": "Select a language",
       "cleared": "Language preference cleared. Using default language...",
       "updating": "Updating language preference...",
       "notSet": "Not set",
-      "notSetWithSource": "Not set (Uses {{source}}: {{languageName}} - {{locale}})",
+      "notSetWithSource": "Not set (uses {{source}}: {{languageName}} - {{locale}})",
       "source": {
         "client": "client default",
         "tenant": "tenant default",
@@ -436,13 +457,13 @@
       }
     },
     "hierarchyTable": {
-      "title": "Language Preference Hierarchy",
+      "title": "Language preference hierarchy",
       "description": "When resolving which language to use for the interface and email notifications, Alga checks these in order and stops at the first match.",
       "columns": {
         "priority": "Priority",
-        "source": "Language Source",
-        "appliesTo": "Applies To",
-        "whereSet": "Where It's Set"
+        "source": "Language source",
+        "appliesTo": "Applies to",
+        "whereSet": "Where it's set"
       },
       "rows": {
         "userPreference": {
@@ -453,17 +474,17 @@
         "clientUserLanguage": {
           "source": "Client-specific user language",
           "appliesTo": "Client portal users (per specific client)",
-          "whereSet": "Client Details"
+          "whereSet": "Client details"
         },
         "clientPortalDefault": {
-          "source": "Client Portal default",
+          "source": "Client portal default",
           "appliesTo": "All client portal users",
-          "whereSet": "MSP Settings → Client Portal"
+          "whereSet": "MSP settings → Client portal"
         },
         "organizationDefault": {
           "source": "Organization default",
           "appliesTo": "All users (MSP staff and client portal)",
-          "whereSet": "MSP Settings → Language"
+          "whereSet": "MSP settings → Language"
         },
         "systemDefault": {
           "source": "System default (English)",
@@ -477,17 +498,17 @@
   "no": "No",
   "clients": {
     "locations": {
-      "sectionTitle": "Client Locations",
-      "manageButton": "Manage Locations",
-      "dialogTitle": "Manage Locations - {{client}}",
-      "managerLabel": "Client Locations Manager",
+      "sectionTitle": "Client locations",
+      "manageButton": "Manage locations",
+      "dialogTitle": "Manage locations - {{client}}",
+      "managerLabel": "Client locations manager",
       "listTitle": "Locations",
       "buttons": {
-        "add": "Add Location",
-        "save": "Save Location"
+        "add": "Add location",
+        "save": "Save location"
       },
       "card": {
-        "unnamed": "Unnamed Location",
+        "unnamed": "Unnamed location",
         "setDefault": "Set as default",
         "edit": "Edit location",
         "delete": "Delete location",
@@ -505,18 +526,18 @@
         "notesHelper": "Additional notes for this location"
       },
       "form": {
-        "locationName": "Location Name",
-        "locationNameHelper": "Name for this location (e.g., Main Office, Warehouse)",
-        "addressLine1": "Address Line 1",
+        "locationName": "Location name",
+        "locationNameHelper": "Name for this location (e.g., Main office, Warehouse)",
+        "addressLine1": "Address line 1",
         "addressLine1Helper": "Primary address line (required)",
-        "addressLine2": "Address Line 2",
+        "addressLine2": "Address line 2",
         "addressLine2Helper": "Additional address information (optional)",
-        "addressLine3": "Address Line 3",
+        "addressLine3": "Address line 3",
         "city": "City",
         "cityHelper": "City name (required)",
-        "stateProvince": "State/Province",
+        "stateProvince": "State/province",
         "stateProvinceHelper": "State or province name",
-        "postalCode": "Postal Code",
+        "postalCode": "Postal code",
         "postalCodeHelper": "ZIP or postal code",
         "country": "Country",
         "countryHelper": "Select country (required)",
@@ -524,21 +545,21 @@
         "phoneHelper": "Phone number for this location",
         "email": "Email",
         "emailHelper": "Email address for this location",
-        "taxRegion": "Tax Region",
+        "taxRegion": "Tax region",
         "taxRegionHelper": "Select the applicable tax region",
         "notes": "Notes",
         "notesHelper": "Additional notes about this location",
-        "defaultLocation": "Default Location",
+        "defaultLocation": "Default location",
         "defaultLocationHelper": "Mark this as the default location for the client",
-        "billingAddress": "Billing Address",
+        "billingAddress": "Billing address",
         "billingAddressHelper": "Use this location as the billing address",
-        "shippingAddress": "Shipping Address",
+        "shippingAddress": "Shipping address",
         "shippingAddressHelper": "Use this location as the shipping address",
         "placeholder": {
-          "locationName": "e.g., Main Office, Warehouse",
+          "locationName": "e.g., Main office, Warehouse",
           "addressLine1": "Enter address *",
           "city": "Enter city *",
-          "country": "Select Country *",
+          "country": "Select country *",
           "loadingCountries": "Loading countries...",
           "taxRegionOption": "Select a tax region...",
           "taxRegion": "Select a tax region..."
@@ -562,14 +583,14 @@
         "setDefault": "Default location updated"
       },
       "dialog": {
-        "addTitle": "Add New Location",
-        "editTitle": "Edit Location",
-        "deleteTitle": "Delete Location",
+        "addTitle": "Add new location",
+        "editTitle": "Edit location",
+        "deleteTitle": "Delete location",
         "deleteMessage": "Are you sure you want to delete the location \"{{name}}\"? This action cannot be undone."
       },
       "empty": {
         "title": "No locations added yet",
-        "description": "Click \"Add Location\" to get started"
+        "description": "Click \"Add location\" to get started"
       }
     },
     "validation": {
@@ -622,11 +643,11 @@
         "tooLong": "City name must be 100 characters or less"
       },
       "stateProvince": {
-        "emoji": "State/Province cannot contain emojis",
-        "empty": "State/Province cannot be empty",
-        "invalidCharacters": "State/Province contains invalid characters",
-        "noLetters": "State/Province must contain letters",
-        "tooLong": "State/Province must be 100 characters or less"
+        "emoji": "State/province cannot contain emojis",
+        "empty": "State/province cannot be empty",
+        "invalidCharacters": "State/province contains invalid characters",
+        "noLetters": "State/province must contain letters",
+        "tooLong": "State/province must be 100 characters or less"
       },
       "postalCode": {
         "au": "Please enter a valid Australian postal code (e.g., 2000)",
@@ -708,35 +729,37 @@
     "totalItems": "{{count}} {{itemLabel}} total",
     "totalRecordsInline": "({{count}} total records)",
     "pageOf": "Page {{current}} of {{total}}",
+    "pageNumber": "Page {{current}}",
+    "totalCountIncomplete": "Total count incomplete",
     "itemsLabel_few": "items",
     "itemsLabel_many": "items"
   },
   "documents": {
     "title": "Documents",
     "noDocuments": "No documents attached",
-    "upload": "Upload Document",
+    "upload": "Upload document",
     "download": "Download",
     "remove": "Remove",
     "detach": "Detach",
     "preview": "Preview",
     "linkDocuments": "Link existing",
-    "editDocument": "Edit Document",
-    "viewDocument": "View Document",
-    "downloadToPlay": "Download to Play",
+    "editDocument": "Edit document",
+    "viewDocument": "View document",
+    "downloadToPlay": "Download to play",
     "delete": "Delete",
-    "deletePermanently": "Delete Permanently",
+    "deletePermanently": "Delete permanently",
     "previewUnavailable": "Preview unavailable",
     "newDocument": "Add document",
     "uploadFile": "Upload file",
-    "deleteTitle": "Permanently Delete Document",
+    "deleteTitle": "Permanently delete document",
     "deleteMessage": "Are you sure you want to permanently delete \"{{name}}\" from the system?\\n\\nThis will remove the file entirely and it will no longer be available anywhere. This action cannot be undone.",
-    "deleteVideoTitle": "Permanently Delete Video",
+    "deleteVideoTitle": "Permanently delete video",
     "deleteVideoMessage": "Are you sure you want to permanently delete the video \"{{name}}\" from the system?\\n\\nThis will remove the file entirely and it will no longer be available anywhere. This action cannot be undone.",
-    "removeTitle": "Detach Document",
+    "removeTitle": "Detach document",
     "removeMessage": "Are you sure you want to detach \"{{name}}\" from this item?\\n\\nThis only removes the link — the document will remain in the document library and can be attached to other items.",
-    "removeVideoTitle": "Detach Video",
+    "removeVideoTitle": "Detach video",
     "removeVideoMessage": "Are you sure you want to detach the video \"{{name}}\" from this item?\\n\\nThis only removes the link — the file will remain in the document library and can be attached to other items.",
-    "downloadFile": "Download File",
+    "downloadFile": "Download file",
     "videoUnsupported": "Video format ({{mimeType}}) not supported for browser playback",
     "videoTagUnsupported": "Your browser does not support the video tag.",
     "unnamed": "Untitled",
@@ -778,9 +801,9 @@
     "bulkActions": {
       "selected_one": "{{count}} document selected",
       "selected_other": "{{count}} documents selected",
-      "moveToFolder": "Move to Folder",
-      "deleteSelected": "Delete Selected",
-      "clearSelection": "Clear Selection",
+      "moveToFolder": "Move to folder",
+      "deleteSelected": "Delete selected",
+      "clearSelection": "Clear selection",
       "selected_few": "{{count}} documents selected",
       "selected_many": "{{count}} documents selected"
     },
@@ -794,16 +817,16 @@
       "perPage": "{{count}} per page"
     },
     "folderSelector": {
-      "defaultTitle": "Select Destination Folder",
+      "defaultTitle": "Select destination folder",
       "defaultDescription": "Choose where to save this document",
       "singleDescription": "Where would you like to save \"{{fileName}}\"?",
       "multipleDescription": "Where would you like to save these {{count}} files?",
-      "newDocumentTitle": "Select Folder for New Document",
+      "newDocumentTitle": "Select folder for new document",
       "newDocumentDescription": "Choose where to save this new document",
-      "moveTitle": "Move Document",
+      "moveTitle": "Move document",
       "moveDescriptionWithName": "Select destination folder for \"{{name}}\"",
       "moveDescription": "Select destination folder",
-      "bulkMoveTitle": "Move Selected Documents",
+      "bulkMoveTitle": "Move selected documents",
       "bulkMoveDescription_one": "Select destination folder for {{count}} document",
       "bulkMoveDescription_other": "Select destination folder for {{count}} documents",
       "errors": {
@@ -812,13 +835,13 @@
         "createFailed": "Failed to create folder"
       },
       "creating": "Creating...",
-      "createButton": "Create Folder",
-      "newFolderButton": "New Folder",
+      "createButton": "Create folder",
+      "newFolderButton": "New folder",
       "parentLabel": "Parent folder: {{folder}}",
       "rootLabel": "/ (Root)",
       "namePlaceholder": "Enter folder name",
       "loading": "Loading folders...",
-      "rootOption": "Root (No folder)",
+      "rootOption": "Root (no folder)",
       "empty": "No folders available. Documents will be saved to root.",
       "showAllFolders": "Show all folders",
       "showEntityFolders": "Show entity folders",
@@ -826,21 +849,21 @@
       "bulkMoveDescription_many": "Select destination folder for {{count}} documents"
     },
     "filters": {
-      "searchLabel": "Search Documents",
+      "searchLabel": "Search documents",
       "searchPlaceholder": "Search by document name...",
-      "typeLabel": "Document Type",
-      "entityTypeLabel": "Associated Entity Type",
-      "uploadedByLabel": "Uploaded By",
-      "uploadedByPlaceholder": "All Users",
-      "updatedStartLabel": "Updated Date Start",
-      "updatedEndLabel": "Updated Date End",
+      "typeLabel": "Document type",
+      "entityTypeLabel": "Associated entity type",
+      "uploadedByLabel": "Uploaded by",
+      "uploadedByPlaceholder": "All users",
+      "updatedStartLabel": "Updated date start",
+      "updatedEndLabel": "Updated date end",
       "startDatePlaceholder": "Select start date",
       "endDatePlaceholder": "Select end date",
-      "sortByLabel": "Sort By",
-      "clear": "Clear Filters",
-      "showAllDocuments": "Show All Documents",
+      "sortByLabel": "Sort by",
+      "clear": "Clear filters",
+      "showAllDocuments": "Show all documents",
       "typeOptions": {
-        "all": "All Document Types",
+        "all": "All document types",
         "pdf": "PDF",
         "image": "Images",
         "text": "Documents",
@@ -851,7 +874,7 @@
         "updated_at": "Date",
         "document_name": "Document name",
         "file_size": "File size",
-        "created_by_full_name": "Created By"
+        "created_by_full_name": "Created by"
       },
       "sortOrder": {
         "default": {
@@ -863,12 +886,12 @@
           "desc": "Show Z-A"
         },
         "updated_at": {
-          "asc": "Show Oldest First",
-          "desc": "Show Newest First"
+          "asc": "Show oldest first",
+          "desc": "Show newest first"
         },
         "file_size": {
-          "asc": "Show Smallest First",
-          "desc": "Show Largest First"
+          "asc": "Show smallest first",
+          "desc": "Show largest first"
         },
         "created_by_full_name": {
           "asc": "Show A-Z",
@@ -877,42 +900,42 @@
       },
       "clientVisibility": {
         "all": "All",
-        "visible": "Client Visible",
-        "hidden": "Internal Only"
+        "visible": "Client visible",
+        "hidden": "Internal only"
       },
-      "clientVisibilityLabel": "Client Visibility",
+      "clientVisibilityLabel": "Client visibility",
       "entityOptions": {
-        "all": "All Entities"
+        "all": "All entities"
       }
     },
     "selector": {
-      "title": "Select Documents",
-      "reflectionLabel": "Document Selector",
+      "title": "Select documents",
+      "reflectionLabel": "Document selector",
       "searchPlaceholder": "Search documents...",
       "foldersLabel": "Folders",
       "folderHint": "in folder \"{{folder}}\"",
-      "saving": "Saving...",
-      "selectDocument": "Select Document",
-      "associateSelected": "Associate Selected",
+      "selectDocument": "Select document",
+      "associateSelected": "Associate selected",
       "errors": {
         "configuration": "Configuration error: Missing entity information",
         "invalidData": "Invalid document data received",
         "load": "Failed to load documents",
         "save": "Failed to save document selection"
       },
-      "configErrorTitle": "Configuration Error",
+      "configErrorTitle": "Configuration error",
       "configErrorMessage": "Missing required configuration. Please contact support."
     },
     "uploadSection": {
-      "reflectionLabel": "Document Upload",
+      "reflectionLabel": "Document upload",
       "dragDrop": "Drag and drop your files here, or",
-      "browse": "Browse Files",
+      "browse": "Browse files",
       "uploading": "Uploading...",
       "uploadingProgress": "Uploading {{current}} of {{total}}",
       "pending": "Pending",
       "error": "Failed to upload document",
       "fileError": "Failed to upload file",
-      "associatedEntityTypeLabel": "Associate With",
+      "fileTooLarge": "This file is {{size}}. The current limit is {{limit}} per file.",
+      "associatedEntityTypeLabel": "Associate with",
       "noAssociation": "No association",
       "selectAssociatedEntityError": "Select an associated entity before uploading.",
       "uploaded": "Uploaded",
@@ -920,10 +943,19 @@
       "failureSummary": "{{failed}} of {{total}} files could not be uploaded. Review the errors below.",
       "outcomeSummary": "{{succeeded}} of {{total}} files uploaded",
       "emptyDropTitle": "No files received",
-      "emptyDropMessage": "No files were received. Save the attachment or email to your computer, then drag the saved file here or use Browse Files.",
+      "emptyDropMessage": "No files were received. Save the attachment or email to your computer, then drag the saved file here or use Browse files.",
       "uploadInProgress": "An upload is already in progress. Wait for it to finish before adding more files.",
       "refreshFailed": "Your files were uploaded, but the document list could not refresh. Reload the page to see them.",
-      "clearResults": "Clear results"
+      "clearResults": "Clear results",
+      "typeNotAllowed": "This file type isn't allowed. Choose a different file.",
+      "permissionDenied": "You don't have permission to upload documents here.",
+      "networkFailed": "The connection was interrupted and the upload could not be resumed. Check your connection and try again.",
+      "sessionGone": "This upload expired before it finished. Start it again.",
+      "cancelled": "Cancelled",
+      "cancelUpload": "Cancel upload",
+      "tryAgain": "Try again",
+      "progress": "{{committed}} of {{total}}",
+      "progressLabel": "Upload progress for {{name}}"
     },
     "folders": {
       "root": "Root",
@@ -935,14 +967,14 @@
       "loading": "Loading folders...",
       "title": "Folders",
       "collapse": "Collapse folders",
-      "allDocuments": "All Documents",
+      "allDocuments": "All documents",
       "expand": "Show folders",
-      "deleteTitle": "Delete Folder",
+      "deleteTitle": "Delete folder",
       "show": "Show folders"
     },
     "folderManager": {
-      "title": "Create New Folder",
-      "nameLabel": "Folder Name",
+      "title": "Create new folder",
+      "nameLabel": "Folder name",
       "namePlaceholder": "Enter folder name",
       "willCreateIn": "Will be created in: {{folder}}"
     },
@@ -953,7 +985,7 @@
         "Invoices": "Invoices",
         "Projects": "Projects",
         "Tickets": "Tickets",
-        "Time Entries": "Time Entries"
+        "Time Entries": "Time entries"
       }
     },
     "list": {
@@ -980,16 +1012,16 @@
     "share": "Share",
     "videoPlaybackFailed": "Unable to play this video in the browser",
     "videoPlaybackIssue": "Having trouble playing the video?",
-    "downloadVideo": "Download Video",
+    "downloadVideo": "Download video",
     "downloadAsPdf": "Download as PDF",
     "downloadAsMarkdown": "Download as Markdown",
     "move": "Move",
     "associatedEntityPicker": {
-      "allEntities": "All Entities",
+      "allEntities": "All entities",
       "loadingClients": "Loading clients...",
       "loadingContacts": "Loading contacts...",
       "noEntityTypes": "No entity types found",
-      "typeLabel": "Associated Entity Type",
+      "typeLabel": "Associated entity type",
       "typePlaceholder": "Select entity type",
       "typeSearchPlaceholder": "Search entity types...",
       "entityLabel": "{{entityType}}",
@@ -1009,19 +1041,23 @@
       "edit": "Edit",
       "upload": "Upload",
       "closePreview": "Close preview",
-      "cancel": "Cancel",
-      "save": "Save",
-      "saving": "Saving..."
+      "cancel": "Cancel"
     },
     "viewMode": {
       "grid": "Grid",
       "list": "List"
     },
     "unsavedChanges": {
-      "title": "Unsaved Changes",
+      "title": "Unsaved changes",
       "message": "Are you sure you want to cancel? Any unsaved changes will be lost.",
       "confirm": "Discard changes",
       "cancel": "Continue editing"
+    },
+    "productImage": {
+      "current": "Product image",
+      "deleteMessage": "Are you sure you want to delete \"{{name}}\"? This action cannot be undone. Quotes that already use this picture keep showing it.",
+      "use": "Use as product image",
+      "setFailed": "Failed to set the product image"
     }
   },
   "surveys": {
@@ -1030,7 +1066,7 @@
     },
     "settings": {
       "tabLabel": "Surveys",
-      "title": "Customer Satisfaction Surveys",
+      "title": "Customer satisfaction surveys",
       "subtitle": "Configure templates, triggers, and delivery to collect post-ticket feedback.",
       "tabs": {
         "templates": "Templates",
@@ -1094,7 +1130,6 @@
         },
         "actions": {
           "create": "Create template",
-          "save": "Save changes",
           "delete": "Delete template"
         }
       },
@@ -1156,7 +1191,6 @@
         },
         "actions": {
           "create": "Create trigger",
-          "save": "Save changes",
           "delete": "Delete trigger"
         },
         "triggerTypes": {
@@ -1183,7 +1217,7 @@
       }
     },
     "response": {
-      "pageTitle": "Customer Satisfaction Survey",
+      "pageTitle": "Customer satisfaction survey",
       "invalidTitle": "Survey unavailable",
       "invalidMessage": "This feedback link is no longer valid or has already been used.",
       "ratingPrompt": "How was your experience?",
@@ -1202,45 +1236,45 @@
   },
   "availability": {
     "settings": {
-      "title": "Availability Settings",
+      "title": "Availability settings",
       "description": "Configure appointment availability rules and schedules"
     },
     "tabs": {
-      "general": "General Settings",
-      "userHours": "User Hours",
-      "serviceRules": "Service Rules",
+      "general": "General settings",
+      "userHours": "User hours",
+      "serviceRules": "Service rules",
       "exceptions": "Exceptions"
     },
     "general": {
-      "advanceBookingDays": "Advance Booking Days",
+      "advanceBookingDays": "Advance booking days",
       "advanceBookingDaysHelper": "How far in advance clients can book appointments",
-      "minimumNoticeHours": "Minimum Notice Hours",
+      "minimumNoticeHours": "Minimum notice hours",
       "minimumNoticeHoursHelper": "Minimum time required before an appointment",
-      "defaultBufferBefore": "Default Buffer Before (minutes)",
-      "defaultBufferAfter": "Default Buffer After (minutes)",
+      "defaultBufferBefore": "Default buffer before (minutes)",
+      "defaultBufferAfter": "Default buffer after (minutes)",
       "bufferHelper": "Time buffer between appointments"
     },
     "userHours": {
-      "selectUser": "Select User",
-      "dayOfWeek": "Day of Week",
-      "startTime": "Start Time",
-      "endTime": "End Time",
+      "selectUser": "Select user",
+      "dayOfWeek": "Day of week",
+      "startTime": "Start time",
+      "endTime": "End time",
       "available": "Available",
-      "cloneSettings": "Clone to Other Users",
-      "maxAppointmentsPerDay": "Max Appointments Per Day"
+      "cloneSettings": "Clone to other users",
+      "maxAppointmentsPerDay": "Max appointments per day"
     },
     "serviceRules": {
-      "selectService": "Select Service",
-      "allowWithoutContract": "Allow Without Contract",
-      "advanceBooking": "Advance Booking Days",
-      "maxAppointments": "Max Appointments Per Day"
+      "selectService": "Select service",
+      "allowWithoutContract": "Allow without contract",
+      "advanceBooking": "Advance booking days",
+      "maxAppointments": "Max appointments per day"
     },
     "exceptions": {
-      "addException": "Add Exception",
+      "addException": "Add exception",
       "date": "Date",
       "reason": "Reason",
-      "userSpecific": "User Specific",
-      "companyWide": "Company Wide"
+      "userSpecific": "User specific",
+      "companyWide": "Company wide"
     },
     "messages": {
       "saveSuccess": "Availability settings saved successfully",
@@ -1250,19 +1284,19 @@
   },
   "appointments": {
     "requests": {
-      "title": "Appointment Requests",
-      "viewAll": "View All Requests",
-      "approve": "Approve & Schedule",
+      "title": "Appointment requests",
+      "viewAll": "View all requests",
+      "approve": "Approve & schedule",
       "decline": "Decline",
-      "assignTech": "Assign Technician",
-      "internalNotes": "Internal Notes",
+      "assignTech": "Assign technician",
+      "internalNotes": "Internal notes",
       "pendingCount": "{{count}} pending requests",
-      "filterByStatus": "Filter by Status",
-      "filterByService": "Filter by Service",
-      "filterByDate": "Filter by Date"
+      "filterByStatus": "Filter by status",
+      "filterByService": "Filter by service",
+      "filterByDate": "Filter by date"
     },
     "panel": {
-      "title": "Appointment Requests",
+      "title": "Appointment requests",
       "description": "Review and manage appointment requests from clients",
       "noRequests": "No appointment requests found",
       "loadingRequests": "Loading requests..."
@@ -1271,39 +1305,39 @@
       "requesterName": "Requester",
       "companyName": "Company",
       "service": "Service",
-      "requestedDateTime": "Requested Date & Time",
+      "requestedDateTime": "Requested date & time",
       "duration": "Duration",
-      "preferredTechnician": "Preferred Technician",
-      "linkedTicket": "Linked Ticket",
+      "preferredTechnician": "Preferred technician",
+      "linkedTicket": "Linked ticket",
       "actions": "Actions"
     },
     "approvalModal": {
-      "title": "Approve Appointment Request",
-      "confirmDateTime": "Confirm Date & Time",
-      "modifyDateTime": "Modify Date & Time",
-      "assignedUser": "Assigned Technician",
-      "linkToTicket": "Link to Ticket",
-      "internalNotes": "Internal Notes",
-      "approve": "Approve & Create Schedule Entry",
+      "title": "Approve appointment request",
+      "confirmDateTime": "Confirm date & time",
+      "modifyDateTime": "Modify date & time",
+      "assignedUser": "Assigned technician",
+      "linkToTicket": "Link to ticket",
+      "internalNotes": "Internal notes",
+      "approve": "Approve & create schedule entry",
       "approving": "Approving..."
     },
     "declineModal": {
-      "title": "Decline Appointment Request",
-      "reason": "Reason for Declining",
+      "title": "Decline appointment request",
+      "reason": "Reason for declining",
       "reasonRequired": "Please provide a reason",
       "reasonPlaceholder": "Explain why this request is being declined...",
-      "decline": "Decline Request",
+      "decline": "Decline request",
       "declining": "Declining..."
     },
     "detailsModal": {
-      "title": "Request Details",
-      "requesterInfo": "Requester Information",
-      "requestInfo": "Request Information",
+      "title": "Request details",
+      "requesterInfo": "Requester information",
+      "requestInfo": "Request information",
       "status": "Status",
-      "createdAt": "Requested At",
-      "approvedAt": "Approved At",
-      "approvedBy": "Approved By",
-      "declinedReason": "Decline Reason"
+      "createdAt": "Requested at",
+      "approvedAt": "Approved at",
+      "approvedBy": "Approved by",
+      "declinedReason": "Decline reason"
     },
     "status": {
       "pending": "Pending",
@@ -1327,7 +1361,6 @@
     "loading": "Loading...",
     "uploading": "Uploading...",
     "error": "An error occurred",
-    "save": "Save",
     "cancel": "Cancel",
     "delete": "Delete",
     "edit": "Edit",
@@ -1344,8 +1377,8 @@
     "import": "Import",
     "download": "Download",
     "upload": "Upload",
-    "selectAll": "Select All",
-    "clearSelection": "Clear Selection",
+    "selectAll": "Select all",
+    "clearSelection": "Clear selection",
     "view": "View",
     "back": "Back",
     "next": "Next",
@@ -1361,24 +1394,23 @@
     "edited": "edited",
     "editComment": "Edit comment",
     "deleteCommentAriaLabel": "Delete comment",
-    "deleteComment": "Delete Comment",
+    "deleteComment": "Delete comment",
     "deleteCommentConfirmation": "Are you sure you want to delete this comment? This action cannot be undone.",
     "update": "Update",
     "create": "Create",
-    "replyComment": "Reply to comment",
-    "saving": "Saving..."
+    "replyComment": "Reply to comment"
   },
   "sessionManagement": {
-    "title": "Active Sessions",
+    "title": "Active sessions",
     "description": "Manage your active login sessions across all devices (max 5 sessions)",
     "states": {
       "loading": "Loading sessions...",
       "noSessions": "No active sessions found"
     },
     "labels": {
-      "unknownDevice": "Unknown Device",
-      "currentSession": "Current Session",
-      "yourSession": "Your Session",
+      "unknownDevice": "Unknown device",
+      "currentSession": "Current session",
+      "yourSession": "Your session",
       "lastActive": "Last active"
     },
     "loginMethods": {
@@ -1424,7 +1456,7 @@
       "adminAccessRequired": "Insufficient permissions to view all sessions"
     },
     "admin": {
-      "title": "All User Sessions",
+      "title": "All user sessions",
       "description": "{{sessionCount}} active sessions from {{userCount}} users",
       "searchPlaceholder": "Search by user name, email, device, or IP address...",
       "noResults": "No sessions match your search"
@@ -1434,9 +1466,9 @@
     "task": {
       "comments": {
         "title": "Comments",
-        "internal_only": "Internal Only",
+        "internal_only": "Internal only",
         "placeholder": "Add a comment... Use @ to mention teammates",
-        "add_comment": "Add Comment",
+        "add_comment": "Add comment",
         "no_comments": "No comments yet. Be the first to comment!",
         "edited": "Edited",
         "error_creating": "Failed to create comment. Please try again.",
@@ -1509,7 +1541,7 @@
     "errors": {
       "somethingWentWrong": "Something went wrong!",
       "genericError": "An error occurred. Please try again later.",
-      "notFoundTitle": "404 - Page Not Found",
+      "notFoundTitle": "404 - Page not found",
       "notFoundDescription": "The page you are looking for does not exist.",
       "userNotAuthenticated": "User not authenticated",
       "userNotAuthenticatedError": "Error: User not authenticated",
@@ -1533,7 +1565,7 @@
     },
     "actions": {
       "tryAgain": "Try again",
-      "goToTeamSettings": "Go to Team Settings",
+      "goToTeamSettings": "Go to team settings",
       "selectDateRange": "Select date range"
     },
     "loading": {
@@ -1544,11 +1576,11 @@
       "ssoSettings": "Loading SSO settings..."
     },
     "titles": {
-      "emailLogs": "Email Logs",
-      "editAsset": "Edit Asset",
-      "slaSettings": "SLA Settings",
-      "documentEditor": "Document Editor",
-      "accountManagement": "Account Management"
+      "emailLogs": "Email logs",
+      "editAsset": "Edit asset",
+      "slaSettings": "SLA settings",
+      "documentEditor": "Document editor",
+      "accountManagement": "Account management"
     },
     "teamsTab": {
       "signedInAs": "Signed in as {{name}}",
@@ -1612,8 +1644,8 @@
       "deny": "Deny"
     },
     "microsoftEmailSetup": {
-      "title": "Microsoft Email Setup",
-      "finishing": "Finishing Microsoft Email setup…",
+      "title": "Microsoft email setup",
+      "finishing": "Finishing Microsoft email setup…",
       "finished": "Setup finished. You can close this window.",
       "notFinished": "Setup did not finish. Return to AlgaPSA to review the error.",
       "returnLink": "Return to AlgaPSA"
@@ -1659,27 +1691,62 @@
       "printing": "Preparing…",
       "print": "Print",
       "reason": "Reason",
+      "sizeMismatch": "This layout is smaller than the label this template is designed for. Print at the template’s own size instead.",
       "skipFailures": "Skip these and print the rest",
       "skipped_one": "{{count}} record was skipped because it could not be opened.",
       "skipped_other": "{{count}} records were skipped because they could not be opened.",
+      "missingImages_one": "{{count}} image in the ticket descriptions could not be included. It is marked on the worksheet.",
+      "missingImages_other": "{{count}} images in the ticket descriptions could not be included. They are marked on the worksheets.",
+      "unavailableImages_one": "{{count}} image in the ticket descriptions could not be read from storage. It is marked on the worksheet; try printing again later.",
+      "unavailableImages_other": "{{count}} images in the ticket descriptions could not be read from storage. They are marked on the worksheets; try printing again later.",
       "template": "Template",
       "ticketTitle": "Print work tags",
       "tooMany": "You can print at most {{max}} labels at a time.",
       "unnamedAsset": "Unnamed asset",
-      "useTemplate": "Use {{template}}"
+      "useTemplate": "Use {{template}}",
+      "copiesPerAsset": "Copies per asset",
+      "adjacentCopies": "Copies print together for each asset.",
+      "productTitle": "Print product labels",
+      "quantityPerProduct": "Labels per product",
+      "quantityPerRow": "Or set a quantity per product",
+      "adjacentQuantities": "Labels print together for each product.",
+      "batches": "{{total}} labels print as {{batches}} batches of at most {{max}}, one PDF each, in order.",
+      "confirmLargeJob": "Yes, print all {{total}} labels",
+      "openEachBatch": "Each batch is its own PDF and only the first opened by itself. Open the others to print them.",
+      "openBatch": "Open batch {{index}} of {{total}}",
+      "templatePaperWarning": "This template prints on a full sheet. Choose \"Match template size\" (or a full-sheet layout), or the content will not fit the label.",
+      "paperMismatchWarning": "This template is designed for {{template}} paper, but the selected layout prints on {{layout}}. Choose \"Match template size\" or the matching full-sheet layout, or the content will not fit.",
+      "smallerThanLayoutWarning": "This template is designed for {{template}} labels, but the selected layout prints {{layout}} labels. Each label would print in the corner of its slot and line up with no label stock. Choose \"Match template size\" to print at the template’s own size.",
+      "worksheetPageSizeError": "The worksheet does not fit the selected print layout. Use \"Match template size\" or a layout on the same paper as the template.",
+      "worksheetTextOverflowError": "This worksheet contains text that will not fit. Adjust the layout or shorten the content before printing.",
+      "worksheetMixedBatchError": "Customer worksheets cannot be printed together with other labels. Print them separately."
+    },
+    "layout": {
+      "template-preferred": "Match template size",
+      "roll-4x2": "One per label (4 × 2 in roll)",
+      "letter-2x5": "Letter sheet, 2 × 5 (Avery 5163-style)",
+      "a4-2x7": "A4 sheet, 2 × 7 (99.1 × 38.1 mm style)",
+      "letter-full": "Letter sheet, one per page",
+      "a4-full": "A4 sheet, one per page"
+    },
+    "paper": {
+      "a4": "A4",
+      "letter": "Letter",
+      "legal": "Legal",
+      "custom": "{{width}} × {{height}} mm"
     }
   },
   "deleteEntity": {
-    "checkingDependenciesTitle": "Checking Dependencies",
+    "checkingDependenciesTitle": "Checking dependencies",
     "deleteTitle": "Delete {{entityName}}",
-    "cannotDeleteTitle": "Cannot Delete",
+    "cannotDeleteTitle": "Cannot delete",
     "deleting": "Deleting...",
     "checkingDependenciesMessage": "Checking for dependencies...",
     "fallbackBlockMessage": "Please remove or reassign these items before deleting.",
     "confirmationMessage": "Are you sure you want to delete \"{{entityName}}\"? This action cannot be undone.",
     "alternatives": {
       "deactivate": {
-        "label": "Mark as Inactive",
+        "label": "Mark as inactive",
         "description": "Deactivates the record without deleting its data.",
         "warning": "Inactive records will no longer be selectable in new workflows."
       },
@@ -1729,15 +1796,23 @@
     }
   },
   "notifications": {
+    "bellUnreadAria": "Notifications ({{unread}} unread)",
+    "toastOpen": "Open",
+    "unreadDot": "Unread notifications",
+    "reconnecting": "Reconnecting...",
+    "unreadCount_one": "{{count}} unread notification",
+    "unreadCount_other": "{{count}} unread notifications",
+    "unreadCount_few": "{{count}} unread notifications",
+    "unreadCount_many": "{{count}} unread notifications",
     "needsAttention": "Needs attention ({{count}})",
     "lowPriority": "Low priority ({{count}})",
     "detail": {
       "document": "Document",
       "actions": {
-        "openDocument": "Open Document",
-        "viewTicket": "View Ticket",
-        "viewTask": "View Task",
-        "viewDetails": "View Details"
+        "openDocument": "Open document",
+        "viewTicket": "View ticket",
+        "viewTask": "View task",
+        "viewDetails": "View details"
       },
       "changes": "Changes:",
       "status": "Status:",
@@ -1746,7 +1821,7 @@
       "changedBy": "Changed by:",
       "assignedBy": "Assigned by:",
       "unread": "Unread",
-      "internalComment": "Internal Comment",
+      "internalComment": "Internal comment",
       "commentBy": "Comment by {{author}}:",
       "readAt": "Read {{time}}"
     },
@@ -1769,9 +1844,9 @@
     "emptyDescription": "You're all caught up!"
   },
   "importConflicts": {
-    "title": "Resolve Import Conflicts",
+    "title": "Resolve import conflicts",
     "description": "Some items already exist. Choose how to handle each conflict.",
-    "apply": "Apply Resolutions",
+    "apply": "Apply resolutions",
     "reason": {
       "name": "Conflict: this name already exists",
       "order": "Conflict: order {{order}} is already taken",
@@ -1784,21 +1859,21 @@
     "newOrderPlaceholder": "Enter new order"
   },
   "tags": {
-    "editTitle": "Edit Tag",
+    "editTitle": "Edit tag",
     "noPermission": "You don't have permission to edit tags. Contact your administrator for access.",
-    "preview": "Tag Preview",
-    "textLabel": "Tag Text",
+    "preview": "Tag preview",
+    "textLabel": "Tag text",
     "textPlaceholder": "Enter tag text",
-    "quickColors": "Quick Select Colors",
-    "presetSwatch": "Background: {{background}}, Text: {{text}}",
-    "backgroundColorLabel": "Background Color",
-    "textColorLabel": "Text Color",
+    "quickColors": "Quick select colors",
+    "presetSwatch": "Background: {{background}}, text: {{text}}",
+    "backgroundColorLabel": "Background color",
+    "textColorLabel": "Text color",
     "pickBackgroundColor": "Pick background color",
     "pickTextColor": "Pick text color",
     "resetColors": "Reset colors",
-    "deleteAll": "Delete All",
+    "deleteAll": "Delete all",
     "deleting": "Deleting...",
-    "deleteAllTitle": "Delete All Tags",
+    "deleteAllTitle": "Delete all tags",
     "deleteAllMessage": "Are you sure you want to delete all tags with the text \"{{tag}}\"? This will remove this tag from all {{entityType}}. This action cannot be undone.",
     "deletedAll": "All \"{{tag}}\" tags deleted successfully",
     "deleteFailed": "Failed to delete tags",
@@ -1827,10 +1902,10 @@
     },
     "dialogs": {
       "lastUsage": {
-        "title": "Last Tag Usage",
+        "title": "Last tag usage",
         "message": "This is the last use of tag \"{{tag}}\". Delete the tag definition, or keep it for future use?",
-        "confirm": "Remove & Delete Definition",
-        "keep": "Remove & Keep Definition"
+        "confirm": "Remove & delete definition",
+        "keep": "Remove & keep definition"
       }
     },
     "fields": {
@@ -1840,6 +1915,9 @@
       },
       "newTag": {
         "placeholder": "New tag"
+      },
+      "existingTag": {
+        "placeholder": "Existing tag"
       }
     },
     "actions": {
@@ -1859,13 +1937,13 @@
     "orderInUse": "This order number is already in use. Please choose a different order number.",
     "updateFailed": "Failed to update status",
     "createFailed": "Failed to create status",
-    "submitUpdate": "Update Status",
-    "submitAdd": "Add Status",
-    "editTitle": "Edit Status",
-    "addTitle": "Add New Status",
-    "nameLabel": "Status Name",
-    "namePlaceholder": "e.g., In Progress",
-    "orderLabel": "Order Number (1-100, lower numbers appear first)",
+    "submitUpdate": "Update status",
+    "submitAdd": "Add status",
+    "editTitle": "Edit status",
+    "addTitle": "Add new status",
+    "nameLabel": "Status name",
+    "namePlaceholder": "e.g., In progress",
+    "orderLabel": "Order number (1-100, lower numbers appear first)",
     "orderHelp": "Controls the order in which statuses appear in dropdown menus throughout the platform.",
     "usedOrders": "Used order numbers: {{orders}}",
     "noUsedOrders": "No order numbers used yet",
@@ -1875,9 +1953,16 @@
   },
   "callLink": {
     "teamsCall": "Call in Microsoft Teams",
+    "zoomPhoneCall": "Call via Zoom Phone",
     "threecxCall": "Call via 3CX",
     "threecxDialing": "Dialing from your 3CX extension",
-    "threecxFailed": "The PBX could not place the call"
+    "threecxFailed": "The PBX could not place the call",
+    "yeastarCall": "Call via Yeastar",
+    "yeastarDialing": "Dialing from your Yeastar extension",
+    "yeastarFailed": "The PBX could not place the call",
+    "callMenu": "Call this number",
+    "notFiled": "This call will not be added to the ticket",
+    "notFiledOtherClient": "The number belongs to another client."
   },
   "unsavedChangesGuard": {
     "title": "Discard unsaved changes?",
@@ -1933,7 +2018,6 @@
       "setDefault": "Set as my default",
       "clearDefault": "Clear my default",
       "copyLink": "Copy link",
-      "saveChanges": "Save changes",
       "saveChangesTo": "Save changes to \"{{name}}\"",
       "saveAsNew": "Save as new view…",
       "discardChanges": "Discard changes"
@@ -1946,7 +2030,17 @@
       "visibilityLabel": "Who can see it",
       "privateHint": "Only you can see this view.",
       "sharedHint": "Everyone who can open this list can see and apply it.",
-      "sharedDisabledHint": "You do not have permission to share views."
+      "sharedDisabledHint": "You do not have permission to share views.",
+      "keepsTitle": "This view keeps",
+      "keeps": {
+        "filters": "Filters",
+        "sort": "Sort order",
+        "pageSize": "Page size",
+        "columnWidths": "Column widths",
+        "columns": "Columns shown and their order",
+        "density": "Row density"
+      },
+      "searchNotSaved": "Your search \"{{search}}\" is not saved. Views never keep search text; use a filter to keep this narrowing."
     },
     "deleteDialog": {
       "title": "Delete view",
@@ -1976,7 +2070,8 @@
       "deleteFailed": "The view could not be deleted.",
       "defaultFailed": "Your default view could not be changed.",
       "copyFailed": "The link could not be copied."
-    }
+    },
+    "searchNotSavedNote": "Views do not keep your search text."
   },
   "unitOfMeasure": {
     "labels": {
@@ -2024,21 +2119,21 @@
         "phone": "Phone",
         "mail": "Email",
         "message-circle": "Message",
-        "video": "Video Call",
+        "video": "Video call",
         "send": "Send",
         "users": "Meeting",
         "calendar": "Appointment",
         "presentation": "Presentation",
-        "coffee": "Informal Meeting",
+        "coffee": "Informal meeting",
         "handshake": "Agreement",
         "file-text": "Document",
         "sticky-note": "Note",
         "edit": "Edit",
         "flag": "Follow-up",
         "alarm-clock": "Reminder",
-        "clock": "Time Tracking",
-        "activity": "General Activity",
-        "briefcase": "Account Management",
+        "clock": "Time tracking",
+        "activity": "General activity",
+        "briefcase": "Account management",
         "search": "Research",
         "book-open": "Training",
         "headphones": "Support",
@@ -2049,7 +2144,7 @@
         "settings": "Configuration",
         "star": "Important",
         "award": "Achievement",
-        "zap": "Quick Action",
+        "zap": "Quick action",
         "map-pin": "Location",
         "tag": "Label",
         "bell": "Notification",
@@ -2099,7 +2194,7 @@
       "confirm": "OK"
     },
     "contactPicker": {
-      "title": "Select Contact",
+      "title": "Select contact",
       "columns": {
         "name": "Name",
         "email": "Email",
@@ -2115,15 +2210,15 @@
       "message": "Are you sure you want to delete \"{{itemName}}\"? This action cannot be undone."
     },
     "unsavedChanges": {
-      "title": "Unsaved Changes",
+      "title": "Unsaved changes",
       "message": "You have unsaved changes. Are you sure you want to leave? Your changes will be lost.",
-      "confirm": "Leave Without Saving",
+      "confirm": "Leave without saving",
       "cancel": "Stay"
     },
     "confirmAction": {
-      "title": "Confirm Action"
+      "title": "Confirm action"
     },
-    "contentTitle": "Dialog Content"
+    "contentTitle": "Dialog content"
   },
   "viewDensity": {
     "compact": {
@@ -2173,9 +2268,9 @@
     }
   },
   "countryPicker": {
-    "placeholder": "Select Country",
+    "placeholder": "Select country",
     "searchPlaceholder": "Search countries...",
-    "otherCountries": "Other Countries",
+    "otherCountries": "Other countries",
     "empty": "No countries found"
   },
   "input": {
@@ -2199,7 +2294,7 @@
     },
     "fields": {
       "internal": {
-        "label": "Mark as Internal"
+        "label": "Mark as internal"
       }
     }
   },
@@ -2207,17 +2302,17 @@
     "title": "{{featureName}} requires {{tierLabel}}",
     "description": "Upgrade to the {{tierLabel}} tier to unlock {{featureName}} and more powerful features.",
     "actions": {
-      "viewPlans": "View Plans"
+      "viewPlans": "View plans"
     }
   },
   "widgets": {
     "highlight": {
-      "ariaLabel": "Highlighted Content"
+      "ariaLabel": "Highlighted content"
     },
     "buttonLink": {
-      "unavailable": "Link Not Available",
+      "unavailable": "Link not available",
       "actions": {
-        "openLink": "Open Link"
+        "openLink": "Open link"
       }
     },
     "richTextViewer": {
@@ -2229,7 +2324,7 @@
   },
   "reflection": {
     "parentId": "Parent ID: {{id}}",
-    "noParent": "No Parent"
+    "noParent": "No parent"
   },
   "teamAvatar": {
     "alt": "{{name}} avatar",
@@ -2240,7 +2335,7 @@
     "defaultAlt": "User avatar"
   },
   "featurePlaceholder": {
-    "description": "404 - This Page is Under Construction. You've reached a part of the site that isn't quite ready yet. Alga is laying the groundwork behind the scenes. Come back soon!"
+    "description": "404 - This page is under construction. You've reached a part of the site that isn't quite ready yet. Alga is laying the groundwork behind the scenes. Come back soon!"
   },
   "contactAvatar": {
     "alt": "{{name}} avatar",
@@ -2269,5 +2364,130 @@
   },
   "entityChip": {
     "moreTags": "{{count}} more tags: {{names}}"
+  },
+  "designer": {
+    "focusMode": {
+      "enter": "Focus mode",
+      "exit": "Exit focus mode"
+    }
+  },
+  "recordsImport": {
+    "rowFailed": "This row could not be imported because of an unexpected error.",
+    "rowNotPermitted": "You do not have permission to import this row.",
+    "rowNotProcessed": "Not imported: the import ended before this row.",
+    "tagsNotPermitted": "You do not have permission to change these tags. The row was not imported.",
+    "tagsNotSaved": "The tags could not be saved.",
+    "startFailed": "The import could not be started. Please try again.",
+    "stopFailed": "The import could not be stopped. Please try again.",
+    "statusUnavailable": "The progress could not be loaded. The import itself is not affected.",
+    "resultsUnavailable": "The results could not be loaded. Please try again.",
+    "uploading": "Uploading the file...",
+    "uploadingHint": "Keep this page open until the file is uploaded.",
+    "preparing": "Reading the file...",
+    "queued": "Waiting to start: {{total}} rows",
+    "running": "Importing: {{done}} of {{total}} rows",
+    "stopping": "Stopping...",
+    "backgroundHint": "You can close this window or leave the page. The import continues, and opening this window again shows its progress.",
+    "stop": "Stop import",
+    "completed": "Import complete",
+    "completedWithErrors": "Import completed with errors",
+    "cancelled": "Import stopped",
+    "failed": "The import could not finish",
+    "summary": "{{created}} created, {{updated}} updated, {{skipped}} already existed, {{failed}} failed",
+    "notProcessed": "Rows not processed: {{rows}}",
+    "skippedHint": "Records that already exist were left unchanged. To change them, import the file again with \"update existing\" turned on.",
+    "resultsExpired": "The row details of this import are no longer stored.",
+    "another": "Import another file",
+    "showPrevious": "Show the results of the last import",
+    "onlyProblems": "Show only rows that need attention",
+    "noRows": "No rows to show.",
+    "failure": {
+      "requester_unavailable": "The user who started it is no longer active.",
+      "permission_denied": "The user who started it no longer has permission to import these records.",
+      "interrupted": "It was interrupted too many times. Import the remaining rows again.",
+      "unsupported": "This kind of import is not supported.",
+      "file_unreadable": "The file could not be read.",
+      "too_many_rows": "A file can hold at most 100,000 rows.",
+      "row_too_large": "A row in this file is too large to import."
+    },
+    "errors": {
+      "permission": "You do not have permission to import these records.",
+      "not_found": "This import no longer exists.",
+      "already_running": "Another import of this kind is still running. Please wait until it has finished.",
+      "file_too_large": "This file is too large to import. Split it into smaller files."
+    },
+    "table": {
+      "row": "Row",
+      "status": "Status",
+      "imported": "Imported",
+      "notImported": "Not imported",
+      "message": "Message"
+    }
+  },
+  "backTo": {
+    "previous": "Back",
+    "tickets": "Back to tickets",
+    "cannedResponses": "Back to canned responses",
+    "ticketTemplates": "Back to ticket templates",
+    "recurringTickets": "Back to recurring tickets",
+    "customerTickets": "Back to customer tickets",
+    "boards": "Back to boards",
+    "clients": "Back to clients",
+    "contacts": "Back to contacts",
+    "assets": "Back to assets",
+    "siteAudits": "Back to site audits",
+    "licenses": "Back to licenses",
+    "projects": "Back to projects",
+    "project": "Back to project",
+    "sharedTasks": "Back to shared tasks",
+    "projectTemplates": "Back to project templates",
+    "contracts": "Back to contracts",
+    "contractTemplates": "Back to contract templates",
+    "contractLinePresets": "Back to contract line presets",
+    "invoiceLayouts": "Back to invoice layouts",
+    "quoteLayouts": "Back to quote layouts",
+    "salesOrderLayouts": "Back to sales order layouts",
+    "packingSlipLayouts": "Back to packing slip layouts",
+    "pickListLayouts": "Back to pick list layouts",
+    "workTagLayouts": "Back to work tag and label layouts",
+    "rmaReturnSlipLayouts": "Back to RMA return slip layouts",
+    "packingManifestLayouts": "Back to packing manifest layouts",
+    "documentLayouts": "Back to document layouts",
+    "quotes": "Back to quotes",
+    "portalQuotes": "Back to quotes",
+    "quoteTemplates": "Back to quote templates",
+    "quoteApprovals": "Back to quote approvals",
+    "taxRates": "Back to tax rates",
+    "quickBooksSettings": "Back to QuickBooks settings",
+    "serviceRequests": "Back to service requests",
+    "myRequests": "Back to my requests",
+    "knowledgeBase": "Back to knowledge base",
+    "articles": "Back to articles",
+    "appointments": "Back to appointments",
+    "appointmentRequests": "Back to appointment requests",
+    "timeEntry": "Back to time entry",
+    "opportunities": "Back to opportunities",
+    "opportunity": "Back to opportunity",
+    "notification": "Back to notification",
+    "dashboard": "Back to dashboard",
+    "integrations": "Back to integrations",
+    "rmmIntegrations": "Back to RMM integrations",
+    "emailSettings": "Back to email settings",
+    "extensions": "Back to extensions",
+    "extension": "Back to extension",
+    "credentials": "Back to passwords",
+    "authorizationBundles": "Back to authorization bundles",
+    "slaPolicies": "Back to SLA policies",
+    "webhooks": "Back to webhooks",
+    "inboundWebhooks": "Back to inbound webhooks",
+    "migrations": "Back to migrations",
+    "exports": "Back to exports",
+    "coManaged": "Back to co-managed IT",
+    "archives": "Back to archives",
+    "workflows": "Back to workflows",
+    "workflow": "Back to workflow",
+    "workflowEvents": "Back to events",
+    "deadLetter": "Back to dead letter",
+    "tasks": "Back to tasks"
   }
 }

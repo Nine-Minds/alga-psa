@@ -121,7 +121,9 @@ export function NotificationsSection({ limit = 5, onViewAll, noCard = false, ful
     loadActivities(notificationFilters);
   }, [notificationFilters, loadActivities]);
 
-  // Update active tab when URL parameter changes
+  // Follow the URL when it changes (back/forward, deep links). A click sets the
+  // tab first and the router reports the new URL later, so this must not run on
+  // tab changes: it would put the old tab back and reset its filters.
   useEffect(() => {
     const tabId = notificationTabParam?.toLowerCase() || DEFAULT_TAB;
     if (tabId !== activeTab) {
@@ -137,7 +139,8 @@ export function NotificationsSection({ limit = 5, onViewAll, noCard = false, ful
         });
       }
     }
-  }, [notificationTabParam, activeTab]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs on URL changes only; see above
+  }, [notificationTabParam]);
 
   // Watch for changes in real-time notifications and auto-refresh
   useEffect(() => {
@@ -214,7 +217,7 @@ export function NotificationsSection({ limit = 5, onViewAll, noCard = false, ful
           size="sm"
           onClick={handleRefresh}
           disabled={loading}
-          aria-label={t('sections.notifications.ariaLabels.refresh', { defaultValue: 'Refresh Notifications' })}
+          aria-label={t('sections.notifications.ariaLabels.refresh', { defaultValue: 'Refresh notifications' })}
         >
           {t('sections.notifications.actions.refresh', { defaultValue: 'Refresh' })}
         </Button>
@@ -224,7 +227,7 @@ export function NotificationsSection({ limit = 5, onViewAll, noCard = false, ful
           size="sm"
           onClick={onViewAll}
         >
-          {t('sections.notifications.actions.viewAll', { defaultValue: 'View All' })}
+          {t('sections.notifications.actions.viewAll', { defaultValue: 'View all' })}
         </Button>
       </div>
     </div>
@@ -369,7 +372,7 @@ export function NotificationsSection({ limit = 5, onViewAll, noCard = false, ful
             size="sm"
             onClick={handleRefresh}
             disabled={loading}
-            aria-label={t('sections.notifications.ariaLabels.refresh', { defaultValue: 'Refresh Notifications' })}
+            aria-label={t('sections.notifications.ariaLabels.refresh', { defaultValue: 'Refresh notifications' })}
           >
             {t('sections.notifications.actions.refresh', { defaultValue: 'Refresh' })}
           </Button>
@@ -379,7 +382,7 @@ export function NotificationsSection({ limit = 5, onViewAll, noCard = false, ful
             size="sm"
             onClick={onViewAll}
           >
-            {t('sections.notifications.actions.viewAll', { defaultValue: 'View All' })}
+            {t('sections.notifications.actions.viewAll', { defaultValue: 'View all' })}
           </Button>
         </div>
       </CardHeader>

@@ -1,3 +1,4 @@
+import { insertTestAssets } from '../../../../shared/test-utils/assetFixtures';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
@@ -195,7 +196,7 @@ async function seedFixture() {
     created_at: db.fn.now(),
     updated_at: db.fn.now(),
   });
-  await table(tenantId, 'assets').insert([baseAsset(assetId, 'DOC-ASSET'), baseAsset(otherAssetId, 'DOC-OTHER')]);
+  await insertTestAssets(db, [baseAsset(assetId, 'DOC-ASSET'), baseAsset(otherAssetId, 'DOC-OTHER')]);
 
   const typeId = randomUUID();
   await table(tenantId, 'document_types').insert({
@@ -749,7 +750,7 @@ describe('getAssetDocuments (integration)', () => {
     expect(await createDocumentAssociations(randomUUID(), 'asset', [local.documentId])).toHaveProperty('permissionError');
     expect(await createDocumentAssociations(local.assetId, 'asset', [foreign.documentId])).toHaveProperty('permissionError');
     expect(await removeDocumentAssociations(local.assetId, 'invalid' as any, [local.documentId])).toHaveProperty('permissionError');
-    expect(await removeDocumentAssociations(foreign.assetId, 'asset', [foreign.documentId])).toMatchObject({ success: true });
+    expect(await removeDocumentAssociations(foreign.assetId, 'asset', [foreign.documentId])).toHaveProperty('permissionError');
     expect(await removeDocumentAssociations(local.assetId, 'asset', [randomUUID()])).toMatchObject({ success: true });
 
     expect(await table(local.tenantId, 'document_associations').where({ association_id: local.associationId }).first()).toBeDefined();

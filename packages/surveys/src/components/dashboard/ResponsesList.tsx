@@ -20,7 +20,7 @@ export default function ResponsesList({ responses }: ResponsesListProps) {
     <Card className="border-border-200 shadow-sm">
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
         <CardTitle className="text-base font-semibold text-text-900">
-          {t('dashboard.responsesList.title', { defaultValue: 'Recent Responses' })}
+          {t('dashboard.responsesList.title', { defaultValue: 'Recent responses' })}
         </CardTitle>
         <div className="rounded-lg bg-primary-500/10 p-2 shadow-sm">
           <MessageCircle className="h-4 w-4 text-primary-500" />
@@ -56,7 +56,7 @@ export default function ResponsesList({ responses }: ResponsesListProps) {
                   <TableHead>{t('dashboard.responsesList.table.rating', { defaultValue: 'Rating' })}</TableHead>
                   <TableHead>{t('dashboard.responsesList.table.comment', { defaultValue: 'Comment' })}</TableHead>
                   <TableHead className="text-right">
-                    {t('dashboard.responsesList.table.subject', { defaultValue: 'Ticket / Project' })}
+                    {t('dashboard.responsesList.table.subject', { defaultValue: 'Ticket / project' })}
                   </TableHead>
                 </TableRow>
               </TableHeader>
@@ -69,7 +69,7 @@ export default function ResponsesList({ responses }: ResponsesListProps) {
                     <TableCell className="text-sm font-medium text-[rgb(var(--color-text-900))]">
                       {response.clientName ??
                         t('dashboard.responsesList.fallbacks.unknownClient', {
-                          defaultValue: 'Unknown Client',
+                          defaultValue: 'Unknown client',
                         })}
                       {response.contactName && (
                         <span className="block text-xs text-muted-foreground">
@@ -98,6 +98,14 @@ export default function ResponsesList({ responses }: ResponsesListProps) {
                           })}
                         </span>
                       )}
+                      {/* The rest of the designed form, in one compact line. */}
+                      {response.answers?.length ? (
+                        <span className="mt-1 block text-xs text-muted-foreground">
+                          {response.answers
+                            .map((answer) => `${answer.label}: ${answer.value}`)
+                            .join(' · ')}
+                        </span>
+                      ) : null}
                     </TableCell>
                     <TableCell className="text-right text-sm">
                       <Link

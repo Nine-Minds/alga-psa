@@ -57,6 +57,7 @@ describe('Quotes i18n wiring contract', () => {
       'templatesPage',
       'errors',
       'quoteDecision',
+      'quoteExternalSource',
     ]);
   });
 
@@ -100,34 +101,34 @@ describe('Quotes i18n wiring contract', () => {
 
     const residualPatterns = [
       /text="Loading quote form\.\.\."/,
-      />Quote Accepted</,
-      />Quote Rejected</,
-      />Quote Converted</,
-      />Submit for Approval</,
-      />Send to Client</,
-      />Cancel Quote</,
-      />Convert to Contract</,
-      />Convert to Invoice</,
-      />Convert to Both</,
-      />Create New Revision</,
+      />Quote accepted</,
+      />Quote rejected</,
+      />Quote converted</,
+      />Submit for approval</,
+      />Send to client</,
+      />Cancel quote</,
+      />Convert to contract</,
+      />Convert to invoice</,
+      />Convert to both</,
+      />Create new revision</,
       />Title</,
       />Description \/ Scope</,
       /placeholder="Select client"/,
       /placeholder="Select contact"/,
       /placeholder="Select currency"/,
-      /title="Send Quote to Client"/,
+      /title="Send quote to client"/,
       />Recipients</,
       />Additional email addresses \(comma-separated\)</,
       />Message \(optional\)</,
-      />Approve Quote</,
-      />Request Changes</,
-      />Conversion Preview</,
-      />Contract Items</,
-      />Invoice Items</,
-      />Excluded Items</,
-      />Will Become Contract Lines</,
-      />Will Become Invoice Charges</,
-      />Excluded from Conversion</,
+      />Approve quote</,
+      />Request changes</,
+      />Conversion preview</,
+      />Contract items</,
+      />Invoice items</,
+      />Excluded items</,
+      />Will become contract lines</,
+      />Will become invoice charges</,
+      />Excluded from conversion</,
       /text="Loading conversion preview\.\.\."/,
     ];
 
@@ -145,11 +146,13 @@ describe('Quotes i18n wiring contract', () => {
     expectNamedImport(source, '@alga-psa/ui/lib/i18n/client', ['useTranslation']);
     expect(source).toContain("const { t } = useTranslation('msp/quotes');");
 
+    expect(source).toContain("t('msp/quotes:quoteDetail.labels.phase'");
+    expect(getLeaf(en, 'quoteDetail.labels.phase')).toBe('Phase: {{phase}}');
+
     const keyChecks = [
       'quoteDetail.sections.quoteLayout',
       'quoteDetail.sections.versionHistory',
       'quoteDetail.sections.activityLog',
-      'quoteDetail.actions.back',
       'quoteDetail.actions.openConvertedContract',
       'quoteDetail.alerts.clientConfigurationSubmitted',
       'quoteDetail.clientSelections.selectedOptionalItem',
@@ -158,7 +161,6 @@ describe('Quotes i18n wiring contract', () => {
       'quoteDetail.notices.templateAssigned',
       'quoteDetail.preview.loading',
       'quoteDetail.table.description',
-      'quoteDetail.labels.phase',
       'quoteForm.dialogs.conversion.title',
       'quoteConversion.sections.willBecomeInvoiceCharges',
     ];
@@ -174,37 +176,37 @@ describe('Quotes i18n wiring contract', () => {
 
     const residualPatterns = [
       /text="Loading quote details\.\.\."/,
-      />Back to Quotes</,
-      />Quote Detail</,
+      />Back to quotes</,
+      />Quote detail</,
       />Back</,
       />Preview</,
       />Download PDF</,
-      />Open Converted Contract</,
-      />Open Converted Invoice</,
-      />Quote Layout</,
-      />Version History</,
-      />Scope of Work</,
-      />Quote Accepted</,
-      />Quote Rejected</,
-      />Line Items</,
-      />Client Configuration Submitted</,
+      />Open converted contract</,
+      />Open converted invoice</,
+      />Quote layout</,
+      />Version history</,
+      />Scope of work</,
+      />Quote accepted</,
+      />Quote rejected</,
+      />Line items</,
+      />Client configuration submitted</,
       />Description</,
       />Billing</,
-      />Unit Price</,
-      />Client Notes</,
-      />Internal Notes</,
-      />Activity Log</,
-      />Conversion Preview</,
-      />Contract Items</,
-      />Invoice Items</,
-      />Excluded Items</,
-      />Quote Preview</,
+      />Unit price</,
+      />Client notes</,
+      />Internal notes</,
+      />Activity log</,
+      />Conversion preview</,
+      />Contract items</,
+      />Invoice items</,
+      />Excluded items</,
+      />Quote preview</,
       />Close</,
-      />Send Quote to Client</,
+      />Send quote to client</,
       />Recipients</,
       />Optional message to include in the email</,
-      />Approve Quote</,
-      />Request Changes</,
+      />Approve quote</,
+      />Request changes</,
     ];
 
     for (const pattern of residualPatterns) {
@@ -249,18 +251,18 @@ describe('Quotes i18n wiring contract', () => {
     const residualPatterns = [
       /text="Loading quotes\.\.\."/,
       />Quotes</,
-      />New Quote</,
+      />New quote</,
       />Open</,
-      />Send to Client</,
+      />Send to client</,
       />Resend</,
-      />Send Reminder</,
+      />Send reminder</,
       />Download PDF</,
       />Duplicate</,
       />Delete</,
       />Client</,
       />All clients</,
-      />Approval Queue</,
-      />Send Quote</,
+      />Approval queue</,
+      />Send quote</,
       />Additional recipients \(comma-separated\)</,
       />Message \(optional\)</,
       /placeholder="email@example\.com, another@example\.com"/,
@@ -302,11 +304,11 @@ describe('Quotes i18n wiring contract', () => {
     }
 
     const residualPatterns = [
-      /title="Send Quote to Client"/,
+      /title="Send quote to client"/,
       />Recipients</,
       />Additional email addresses \(comma-separated\)</,
       />Message \(optional\)</,
-      />Send Quote</,
+      />Send quote</,
       /placeholder="email@example\.com, another@example\.com"/,
       />Add a personal note for the client\.\.\.</,
     ];
@@ -322,7 +324,7 @@ describe('Quotes i18n wiring contract', () => {
     expect(listSource).not.toContain('QuoteSendRecipientsField');
   });
 
-  it('T009: QuoteDocumentTemplateEditor uses msp/quotes translation keys for editor chrome, preview pipeline, and footer metadata', () => {
+  it('T009: QuoteDocumentTemplateEditor uses msp/quotes translation keys for its header row, preview pipeline, and saved status', () => {
     const source = read('../../src/components/billing-dashboard/quotes/QuoteDocumentTemplateEditor.tsx');
     const en = readJson<Record<string, unknown>>(
       '../../../../server/public/locales/en/msp/quotes.json',
@@ -332,12 +334,14 @@ describe('Quotes i18n wiring contract', () => {
     expect(source).toMatch(/const \{ t(?:, \w+)* \} = useTranslation\('msp\/quotes'\);/);
 
     const keyChecks = [
-      'templateEditor.title',
       'templateEditor.headings.newLayout',
-      'templateEditor.actions.backToLayouts',
+      'templateEditor.titles.edit',
       'templateEditor.actions.saveLayout',
-      'templateEditor.fields.layoutDetails',
       'templateEditor.fields.templateName',
+      'templateEditor.fields.version',
+      'templateEditor.fields.savedAt',
+      'templateEditor.fields.notSaved',
+      'templateEditor.fields.created',
       'templateEditor.tabs.visual',
       'templateEditor.tabs.preview',
       'templateEditor.preview.sampleScenario',
@@ -345,7 +349,6 @@ describe('Quotes i18n wiring contract', () => {
       'templateEditor.pipeline.shape',
       'templateEditor.actions.rerun',
       'templateEditor.codeReadonly',
-      'templateEditor.footer.created',
       'templateEditor.errors.saveFailed',
     ];
 
@@ -359,19 +362,19 @@ describe('Quotes i18n wiring contract', () => {
     const source = read('../../src/components/billing-dashboard/quotes/QuoteDocumentTemplateEditor.tsx');
 
     const residualPatterns = [
-      />New Quote Layout</,
-      />Edit Quote Layout</,
-      />Back to Layouts</,
-      />Save Layout</,
+      />New quote layout</,
+      />Edit quote layout</,
+      />Back to layouts</,
+      />Save layout</,
       />Layout Details</,
-      />Template Name</,
+      />Template name</,
       />Version</,
       />Visual</,
       />Code</,
       />Design</,
       />Transforms</,
       />Preview</,
-      />Sample Scenario</,
+      />Sample scenario</,
       /placeholder="Select scenario\.\.\."/,
       />Shape</,
       />Render</,
@@ -379,8 +382,8 @@ describe('Quotes i18n wiring contract', () => {
       />Select a sample scenario to generate an authoritative preview\.</,
       />Shaping and rendering preview\.\.\.</,
       />Code view is generated from the Visual workspace and is read-only\.</,
-      />Created:</,
-      />Last Updated:</,
+      />Saved </,
+      />Not saved yet</,
     ];
 
     for (const pattern of residualPatterns) {
@@ -408,6 +411,7 @@ describe('Quotes i18n wiring contract', () => {
       'quoteLineItems.columns.move',
       'quoteLineItems.columns.unitPrice',
       'quoteLineItems.labels.phaseSection',
+      'quoteLineItems.labels.ungroupedItems',
       'quoteLineItems.labels.optional',
       'quoteLineItems.labels.recurring',
       'quoteLineItems.actions.addDiscount',
@@ -432,10 +436,10 @@ describe('Quotes i18n wiring contract', () => {
     const source = read('../../src/components/billing-dashboard/quotes/QuoteLineItemsEditor.tsx');
 
     const residualPatterns = [
-      />Line Items</,
+      />Line items</,
       /placeholder="Search or type custom item name\.\.\."/,
-      />Hide Discount</,
-      />Add Discount</,
+      />Hide discount</,
+      />Add discount</,
       />Percentage discount</,
       />Fixed discount</,
       />Whole quote</,
@@ -450,7 +454,7 @@ describe('Quotes i18n wiring contract', () => {
       />Billing</,
       />Flags</,
       />Qty</,
-      />Unit Price</,
+      />Unit price</,
       />Total</,
       />Actions</,
       /label="Optional"/,
@@ -530,7 +534,6 @@ describe('Quotes i18n wiring contract', () => {
       'quoteApproval.filters.status',
       'quoteApproval.filters.pendingApproval',
       'quoteApproval.filters.approved',
-      'quoteApproval.actions.backToQuotes',
       'quoteApproval.loading',
       'quoteApproval.empty.title',
       'quoteApproval.empty.pendingApproval',

@@ -1,6 +1,10 @@
 import type { ZodTypeAny } from 'zod';
 import { WEBHOOK_EVENT_NAMES, webhookEventsForEntity } from '../../../webhooks/eventRegistry';
-import { WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY } from '../../../webhooks/payloadFields';
+import {
+  EVENT_FILTER_DESCRIPTIONS,
+  EVENT_FILTER_OPERATORS,
+} from '../../../webhooks/eventFilter';
+import { WEBHOOK_PAYLOAD_ENTITIES, WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY } from '../../../webhooks/payloadFields';
 import { ApiOpenApiRegistry, zOpenApi } from '../registry';
 import type { ApiResponseSpec } from '../types';
 
@@ -60,6 +64,15 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
       last_delivery_to: zOpenApi.string().optional(),
       delivery_rate_min: zOpenApi.string().optional(),
       delivery_rate_max: zOpenApi.string().optional(),
+      owner_kind: zOpenApi
+        .enum(['tenant', 'mcp', 'mcp_user', 'mcp_agent', 'mcp_api_key', 'all'])
+        .optional()
+        .describe('Whose webhooks to list. Defaults to tenant; mcp is every MCP event subscription.'),
+      owner_user_id: zOpenApi
+        .string()
+        .uuid()
+        .optional()
+        .describe('Only MCP event subscriptions of this user. Implies owner_kind=mcp when that is omitted.'),
       query: zOpenApi.string().optional(),
     }),
   );
@@ -70,6 +83,10 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
       webhook_id: zOpenApi.string().guid().optional(),
       date_from: zOpenApi.string().datetime().optional(),
       date_to: zOpenApi.string().datetime().optional(),
+      owner_kind: zOpenApi
+        .enum(['tenant', 'mcp', 'all'])
+        .optional()
+        .describe('Whose deliveries to count. Defaults to tenant, which leaves out MCP event subscriptions. Ignored with webhook_id.'),
     }),
   );
 
@@ -79,7 +96,7 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
       page: zOpenApi.string().optional(),
       limit: zOpenApi.string().optional(),
       status: zOpenApi
-        .enum(['pending', 'delivered', 'failed', 'retrying', 'abandoned'])
+        .enum(['pending', 'delivered', 'failed', 'retrying', 'abandoned', 'rejected', 'skipped_access', 'wait_expired'])
         .optional(),
       from_date: zOpenApi.string().datetime().optional(),
       to_date: zOpenApi.string().datetime().optional(),
@@ -104,8 +121,8 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
     zOpenApi
       .enum(WEBHOOK_EVENT_NAMES as unknown as [string, ...string[]])
       .describe(
-        'Public webhook event name from the single event registry (ticket.*, project.*, client.*, contact.*, client_location.*, quote.*). ' +
-          'Webhooks created earlier may still store retired names (time.entry.*, invoice.*, asset.*, system.*, workflow.*, custom.event); ' +
+        'Public webhook event name from the single event registry (ticket.*, project.*, client.*, contact.*, client_location.*, quote.*, asset.*, checkout.*). ' +
+          'Webhooks created earlier may still store retired names (time.entry.*, invoice.*, unregistered asset.*, system.*, workflow.*, custom.event); ' +
           'those are returned as stored, never deliver, and are rejected when newly added.',
       ),
   );
@@ -121,6 +138,41 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
       `Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ${payloadFieldDescription}.`,
     );
 
+  const EventFilterCondition = registry.registerSchema(
+    'WebhookEventFilterConditionV1',
+    zOpenApi.object({
+      field: zOpenApi.string().min(1).describe(EVENT_FILTER_DESCRIPTIONS.conditionField),
+      operator: zOpenApi
+        .enum(EVENT_FILTER_OPERATORS as unknown as [string, ...string[]])
+        .describe(EVENT_FILTER_DESCRIPTIONS.conditionOperator),
+      value: zOpenApi.unknown().describe(EVENT_FILTER_DESCRIPTIONS.conditionValue),
+    }),
+  );
+
+  const EventFilter = registry.registerSchema(
+    'WebhookEventFilterV1',
+    zOpenApi
+      .object({
+        entity_types: zOpenApi
+          .array(zOpenApi.enum(WEBHOOK_PAYLOAD_ENTITIES as unknown as [string, ...string[]]))
+          .optional()
+          .describe(EVENT_FILTER_DESCRIPTIONS.entityTypes),
+        entity_ids: zOpenApi
+          .array(zOpenApi.string().guid())
+          .optional()
+          .describe(EVENT_FILTER_DESCRIPTIONS.entityIds),
+        conditions: zOpenApi
+          .array(EventFilterCondition)
+          .optional()
+          .describe(EVENT_FILTER_DESCRIPTIONS.conditions),
+        tags: zOpenApi
+          .array(zOpenApi.string().min(1))
+          .optional()
+          .describe(EVENT_FILTER_DESCRIPTIONS.tags),
+      })
+      .describe(EVENT_FILTER_DESCRIPTIONS.filter),
+  );
+
   const CreateWebhookBody = registry.registerSchema(
     'CreateWebhookBodyV1',
     zOpenApi.object({
@@ -133,7 +185,7 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
       payload_format: zOpenApi.enum(['json', 'xml', 'form_data', 'custom']).optional(),
       content_type: zOpenApi.string().optional(),
       custom_headers: zOpenApi.record(zOpenApi.string(), zOpenApi.string()).optional(),
-      event_filter: zOpenApi.record(zOpenApi.string(), zOpenApi.unknown()).optional(),
+      event_filter: EventFilter.optional(),
       payload_fields: PayloadFieldsByEntity.optional(),
       payload_transformation: zOpenApi.record(zOpenApi.string(), zOpenApi.unknown()).optional(),
       retry_config: zOpenApi.record(zOpenApi.string(), zOpenApi.unknown()).optional(),
@@ -260,7 +312,7 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
       payload_format: zOpenApi.enum(['json', 'xml', 'form_data', 'custom']).optional(),
       content_type: zOpenApi.string().optional(),
       custom_headers: zOpenApi.record(zOpenApi.string(), zOpenApi.string()).nullable(),
-      event_filter: zOpenApi.record(zOpenApi.string(), zOpenApi.unknown()).nullable().optional(),
+      event_filter: EventFilter.nullable().optional(),
       payload_fields: PayloadFieldsByEntity.optional(),
       payload_transformation: zOpenApi.record(zOpenApi.string(), zOpenApi.unknown()).nullable().optional(),
       retry_config: zOpenApi.record(zOpenApi.string(), zOpenApi.unknown()).nullable().optional(),
@@ -274,6 +326,12 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
       last_success_at: zOpenApi.string().datetime().nullable().optional(),
       last_failure_at: zOpenApi.string().datetime().nullable().optional(),
       auto_disabled_at: zOpenApi.string().datetime().nullable().optional(),
+      owner_kind: zOpenApi
+        .enum(['tenant', 'mcp_user', 'mcp_agent', 'mcp_api_key'])
+        .describe('Read-only. Anything but tenant is an MCP event subscription, which can only be paused, resumed or deleted.'),
+      owner_user_id: zOpenApi.string().guid().nullable().describe('Read-only. User behind an MCP event subscription.'),
+      expires_at: zOpenApi.string().datetime().nullable().describe('Read-only. When an MCP event subscription ends unless its client renews it.'),
+      delivery_profile: zOpenApi.enum(['alga', 'mcp_events']).describe('Read-only. Wire format of the deliveries.'),
       created_at: zOpenApi.string().datetime(),
       updated_at: zOpenApi.string().datetime(),
       tags: zOpenApi.array(zOpenApi.string()).optional(),
@@ -293,7 +351,7 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
       response_status_code: zOpenApi.number().int().nullable(),
       response_headers: zOpenApi.record(zOpenApi.string(), zOpenApi.string()).nullable(),
       response_body: zOpenApi.string().nullable(),
-      status: zOpenApi.enum(['pending', 'delivered', 'failed', 'retrying', 'abandoned']),
+      status: zOpenApi.enum(['pending', 'delivered', 'failed', 'retrying', 'abandoned', 'rejected', 'skipped_access', 'wait_expired']),
       attempt_number: zOpenApi.number().int(),
       duration_ms: zOpenApi.number().int().nullable(),
       error_message: zOpenApi.string().nullable(),
@@ -369,7 +427,7 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
       total_candidates: zOpenApi
         .number()
         .int()
-        .describe('All failed/abandoned non-test deliveries matching the filter, before the limit.'),
+        .describe('All failed, abandoned or wait_expired non-test deliveries matching the filter, before the limit.'),
       truncated: zOpenApi.boolean().describe('True when total_candidates exceeded the limit.'),
     }),
   );
@@ -604,12 +662,12 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
         .uuid()
         .nullable()
         .optional()
-        .describe('Only populated on ticket.status_changed.'),
+        .describe('Only populated on ticket.status_changed and ticket.reopened.'),
       previous_status_name: zOpenApi
         .string()
         .nullable()
         .optional()
-        .describe('Only populated on ticket.status_changed.'),
+        .describe('Only populated on ticket.status_changed and ticket.reopened.'),
       previous_response_state: zOpenApi
         .enum(['awaiting_client', 'awaiting_internal'])
         .nullable()
@@ -622,6 +680,28 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
         .describe('Only populated on ticket.response_state_changed. null when the state was cleared (e.g. ticket closed).'),
       priority_id: zOpenApi.string().guid().nullable().optional(),
       priority_name: zOpenApi.string().nullable().optional(),
+      previous_priority_id: zOpenApi
+        .string()
+        .guid()
+        .nullable()
+        .optional()
+        .describe('Only populated on ticket.priority_changed.'),
+      previous_priority_name: zOpenApi
+        .string()
+        .nullable()
+        .optional()
+        .describe('Only populated on ticket.priority_changed.'),
+      new_priority_id: zOpenApi
+        .string()
+        .guid()
+        .nullable()
+        .optional()
+        .describe('Only populated on ticket.priority_changed.'),
+      new_priority_name: zOpenApi
+        .string()
+        .nullable()
+        .optional()
+        .describe('Only populated on ticket.priority_changed.'),
       client_id: zOpenApi.string().guid().nullable().optional(),
       client_name: zOpenApi.string().nullable().optional(),
       contact_name_id: zOpenApi.string().guid().nullable().optional(),
@@ -629,7 +709,52 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
       contact_email: zOpenApi.string().nullable().optional(),
       assigned_to: zOpenApi.string().guid().nullable().optional(),
       assigned_to_name: zOpenApi.string().nullable().optional(),
+      previous_assigned_to: zOpenApi
+        .string()
+        .guid()
+        .nullable()
+        .optional()
+        .describe('Only populated on ticket.unassigned. The user who was removed.'),
+      previous_assigned_to_name: zOpenApi
+        .string()
+        .nullable()
+        .optional()
+        .describe('Only populated on ticket.unassigned.'),
       assigned_team_id: zOpenApi.string().guid().nullable().optional(),
+      sla_policy_id: zOpenApi
+        .string()
+        .guid()
+        .nullable()
+        .optional()
+        .describe('Only populated on ticket.sla_stage_breached.'),
+      sla_policy_name: zOpenApi
+        .string()
+        .nullable()
+        .optional()
+        .describe('Only populated on ticket.sla_stage_breached.'),
+      sla_stage: zOpenApi
+        .enum(['response', 'resolution', 'custom'])
+        .nullable()
+        .optional()
+        .describe('Only populated on ticket.sla_stage_breached. Currently always resolution.'),
+      sla_target_at: zOpenApi
+        .string()
+        .datetime()
+        .nullable()
+        .optional()
+        .describe('Only populated on ticket.sla_stage_breached. The deadline that was missed.'),
+      sla_breached_at: zOpenApi
+        .string()
+        .datetime()
+        .nullable()
+        .optional()
+        .describe('Only populated on ticket.sla_stage_breached. When the ticket was closed.'),
+      sla_overdue_seconds: zOpenApi
+        .number()
+        .int()
+        .nullable()
+        .optional()
+        .describe('Only populated on ticket.sla_stage_breached. Seconds between the deadline and the close.'),
       board_id: zOpenApi.string().guid().nullable().optional(),
       board_name: zOpenApi.string().nullable().optional(),
       category_id: zOpenApi.string().guid().nullable().optional(),
@@ -638,6 +763,8 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
       updated_at: zOpenApi.string().datetime().nullable().optional(),
       closed_at: zOpenApi.string().datetime().nullable().optional(),
       due_date: zOpenApi.string().nullable().optional(),
+      ticket_origin: zOpenApi.string().nullable().optional(),
+      source: zOpenApi.string().nullable().optional(),
       tags: zOpenApi.array(zOpenApi.string()).optional(),
       changes: zOpenApi
         .record(zOpenApi.string(), TicketChangeEntry)
@@ -708,6 +835,22 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
     'TicketResponseStateChangedDeliveryV1',
     envelopeFor('ticket.response_state_changed', TicketWebhookData),
   );
+  const TicketPriorityChangedEnvelope = registry.registerSchema(
+    'TicketPriorityChangedDeliveryV1',
+    envelopeFor('ticket.priority_changed', TicketWebhookData),
+  );
+  const TicketUnassignedEnvelope = registry.registerSchema(
+    'TicketUnassignedDeliveryV1',
+    envelopeFor('ticket.unassigned', TicketWebhookData),
+  );
+  const TicketReopenedEnvelope = registry.registerSchema(
+    'TicketReopenedDeliveryV1',
+    envelopeFor('ticket.reopened', TicketWebhookData),
+  );
+  const TicketSlaStageBreachedEnvelope = registry.registerSchema(
+    'TicketSlaStageBreachedDeliveryV1',
+    envelopeFor('ticket.sla_stage_breached', TicketWebhookData),
+  );
 
   const outboundDefs: Array<{ event: string; envelope: ZodTypeAny; description: string }> = [
     {
@@ -751,6 +894,30 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
       envelope: TicketResponseStateChangedEnvelope,
       description:
         'Emitted when whose turn it is on a ticket changes. `data.previous_response_state` and `data.new_response_state` are `awaiting_client`, `awaiting_internal` or null (null when cleared, e.g. on close).',
+    },
+    {
+      event: 'ticket.priority_changed',
+      envelope: TicketPriorityChangedEnvelope,
+      description:
+        'Emitted when a ticket moves from one priority to another. `data.previous_priority_id` / `previous_priority_name` and `data.new_priority_id` / `new_priority_name` are populated. Not sent when the priority is changed from the User Activities list. A change through the REST API also sends `ticket.updated`; one made in the app may not.',
+    },
+    {
+      event: 'ticket.unassigned',
+      envelope: TicketUnassignedEnvelope,
+      description:
+        'Emitted when the assigned user is removed and nobody replaces them; a reassignment is `ticket.assigned` only. `data.previous_assigned_to` / `previous_assigned_to_name` name the removed user. Not sent when the assignee is cleared by deactivating the user, on the asset maintenance page, or by a co-managed handoff.',
+    },
+    {
+      event: 'ticket.reopened',
+      envelope: TicketReopenedEnvelope,
+      description:
+        'Emitted when a closed ticket moves to an open status. `data.previous_status_id` / `previous_status_name` hold the closed status. The change also sends `ticket.status_changed`; a reopen by an email reply may send only that event.',
+    },
+    {
+      event: 'ticket.sla_stage_breached',
+      envelope: TicketSlaStageBreachedEnvelope,
+      description:
+        'Emitted when a ticket is closed after its SLA resolution deadline. It is not sent while the ticket is open, and not for a missed first response. `data.sla_stage` is `resolution`; the `sla_*` fields name the policy, the deadline and by how much it was missed.',
     },
   ];
 
@@ -810,6 +977,7 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
     if (handler === 'update') req.body = { schema: CreateWebhookBody.partial() };
     if (handler === 'test' || handler === 'testById') req.body = { schema: WebhookTestBody };
     if (handler === 'createTemplate') req.body = { schema: WebhookTemplateBody };
+    if (handler === 'updateTemplate') req.body = { schema: WebhookTemplateBody.partial() };
     if (handler === 'useTemplate') req.body = { schema: WebhookTemplateCreateBody };
     if (handler === 'verifySignature') req.body = { schema: WebhookSignatureBody };
     if (handler === 'retryFailed') req.body = { schema: WebhookRetryFailedBody };
@@ -842,9 +1010,17 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
         'getSubscriptions',
         'verifySignature',
         'useTemplate',
+        'getTemplate',
       ].includes(handler)
     ) {
       responses[404] = { description: 'Webhook, delivery, template, or signing secret not found.', schema: ApiError };
+    }
+
+    if (['createTemplate', 'updateTemplate', 'deleteTemplate', 'useTemplate'].includes(handler)) {
+      responses[501] = {
+        description: 'Webhook templates are not supported: there is no template storage.',
+        schema: ApiError,
+      };
     }
 
     if (handler === 'create') {
@@ -860,7 +1036,7 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
     }
 
     const code =
-      handler === 'delete'
+      handler === 'delete' || handler === 'deleteTemplate'
         ? 204
         : ['create', 'createTemplate', 'useTemplate'].includes(handler)
           ? 201
@@ -890,7 +1066,7 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
       handler: 'list',
       action: 'read',
       summary: 'List webhooks',
-      description: 'Lists tenant webhooks with pagination and filter query fields.',
+      description: 'Lists tenant webhooks with pagination and filter query fields. MCP event subscriptions are left out unless owner_kind or owner_user_id asks for them.',
       success: { description: 'Paginated webhook list.', schema: WebhookListResponse },
     },
     {
@@ -919,7 +1095,7 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
       action: 'read',
       summary: 'List available webhook events',
       description:
-        'Returns the supported webhook event types from webhookEventTypeSchema (ticket.*, project.*, client.*, contact.*, client_location.*, quote.*).',
+        'Returns the supported webhook event types from webhookEventTypeSchema (ticket.*, project.*, client.*, contact.*, client_location.*, quote.*, asset.*).',
       success: { description: 'Event type list.', schema: WebhookEventListEnvelope },
     },
     {
@@ -928,7 +1104,8 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
       handler: 'listTemplates',
       action: 'read',
       summary: 'List webhook templates',
-      description: 'Returns webhook templates visible to the tenant (own + system templates).',
+      description:
+        'Webhook templates are not persisted, so this always returns 200 with an empty list. There is no template storage to read from.',
       success: { description: 'Template list.', schema: WebhookTemplateListEnvelope },
     },
     {
@@ -937,41 +1114,39 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
       handler: 'createTemplate',
       action: 'system_settings',
       summary: 'Create webhook template',
-      description: 'Creates a reusable webhook template. Requires system_settings RBAC.',
+      description:
+        'Not implemented: webhook templates have no storage. Returns 501 NOT_IMPLEMENTED after the system_settings RBAC check and body validation.',
       success: { description: 'Template created.', schema: WebhookTemplateEnvelope },
     },
     {
       method: 'get',
       path: '/api/v1/webhooks/templates/{id}',
-      handler: 'getById',
+      handler: 'getTemplate',
       action: 'read',
-      summary: 'Get webhook template detail (webhook getById wiring)',
+      summary: 'Get webhook template detail',
       description:
-        'Template detail route delegates to ApiWebhookController.getById() and looks up rows from the webhooks table by the URL id, not webhook_templates. Calling with a true template_id will return 404.',
-      success: { description: 'Webhook detail returned.', schema: WebhookEnvelope },
-      extraExtensions: { 'x-route-to-controller-mismatch': true, 'x-controller-method': 'ApiWebhookController.getById()' },
+        'Webhook templates are not persisted, so a template id never resolves: returns 404 NOT_FOUND after the RBAC check and id validation.',
+      success: { description: 'Template detail.', schema: WebhookTemplateEnvelope },
     },
     {
       method: 'put',
       path: '/api/v1/webhooks/templates/{id}',
-      handler: 'update',
-      action: 'update',
-      summary: 'Update webhook template (webhook update wiring)',
+      handler: 'updateTemplate',
+      action: 'system_settings',
+      summary: 'Update webhook template',
       description:
-        'Template update route delegates to ApiWebhookController.update() and operates on webhooks rows, not webhook_templates.',
-      success: { description: 'Webhook updated.', schema: WebhookEnvelope },
-      extraExtensions: { 'x-route-to-controller-mismatch': true, 'x-controller-method': 'ApiWebhookController.update()' },
+        'Not implemented: webhook templates have no storage. Returns 501 NOT_IMPLEMENTED after the system_settings RBAC check, id validation and body validation.',
+      success: { description: 'Template updated.', schema: WebhookTemplateEnvelope },
     },
     {
       method: 'delete',
       path: '/api/v1/webhooks/templates/{id}',
-      handler: 'delete',
-      action: 'delete',
-      summary: 'Delete webhook template (webhook delete wiring)',
+      handler: 'deleteTemplate',
+      action: 'system_settings',
+      summary: 'Delete webhook template',
       description:
-        'Template delete route delegates to ApiWebhookController.delete() and removes a webhooks row, not a webhook_templates row.',
-      success: { description: 'Webhook deleted.', emptyBody: true },
-      extraExtensions: { 'x-route-to-controller-mismatch': true, 'x-controller-method': 'ApiWebhookController.delete()' },
+        'Not implemented: webhook templates have no storage. Returns 501 NOT_IMPLEMENTED after the system_settings RBAC check and id validation.',
+      success: { description: 'Template deleted.', emptyBody: true },
     },
     {
       method: 'post',
@@ -979,7 +1154,8 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
       handler: 'useTemplate',
       action: 'create',
       summary: 'Create webhook from template',
-      description: 'Instantiates a webhook configuration from a template, merging caller-supplied overrides.',
+      description:
+        'Not implemented: webhook templates have no storage. Returns 501 NOT_IMPLEMENTED after the RBAC check and body validation.',
       success: { description: 'Webhook created from template.', schema: WebhookEnvelope },
     },
     {
@@ -1083,7 +1259,7 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
       action: 'retry',
       summary: 'Retry failed deliveries',
       description:
-        'Re-queues every failed/abandoned non-test delivery of the webhook, oldest first, collapsing repeated attempts of the same event to a single enqueue. Accepts an optional since/limit body (default limit 500, max 1000) and never performs the HTTP calls in-band.',
+        'Re-queues every failed, abandoned or wait_expired non-test delivery of the webhook, oldest first, collapsing repeated attempts of the same event to a single enqueue. Accepts an optional since/limit body (default limit 500, max 1000) and never performs the HTTP calls in-band.',
       success: { description: 'Retries queued.', schema: WebhookRetryFailedEnvelope },
     },
     {

@@ -272,7 +272,6 @@ describe('T011: /msp/projects/[id] detail page i18n coverage', () => {
       'projectInfo.client',
       'projectInfo.contact',
       'projectInfo.budget',
-      'backToProjects',
       'hoursUsage',
     ];
     for (const key of keys) {
@@ -303,6 +302,18 @@ describe('T011: /msp/projects/[id] detail page i18n coverage', () => {
     const source = read('./TaskTicketLinks.tsx');
     expect(source).toContain("useTranslation");
     expect(getLeaf(pseudo, 'taskTicketLinks.title')).toMatch(pseudoPattern('xx'));
+  });
+
+  it('ProjectPage.tsx permission-denied notice is backed by locale keys', () => {
+    const source = read('./ProjectPage.tsx');
+    expect(source).toContain("t('projectDetail.permissionDenied'");
+    const en = readJson<Record<string, unknown>>(
+      '../../../../server/public/locales/en/features/projects.json'
+    );
+    expect(getLeaf(en, 'projectDetail.permissionDenied')).toBe(
+      'You do not have permission to view this project.'
+    );
+    expect(getLeaf(pseudo, 'projectDetail.permissionDenied')).toMatch(pseudoPattern('xx'));
   });
 
   it('the ticket-time billing choice is translated on both the task and the ticket side', () => {

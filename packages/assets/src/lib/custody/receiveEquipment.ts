@@ -6,11 +6,20 @@ import { createAssetInTransaction } from '../../actions/assetActions';
 import { CustodyError } from './errors';
 import { getAssetTypeBySlug } from '../assetTypeRegistry';
 import { openCustody } from './openCustody';
+import { reconcileAssetClientForTicket, type AssetClientAuthorizer } from './transferAsset';
+import { resolveAssetMatch } from '../assetMatchResolver';
 
 /**
  * Ticket intake core (design D4). Runs inside the caller's transaction. The wrapper (msp-composition
  * `receiveEquipment`) checks asset:create/update and ticket access; the required callback checks record-level
  * asset:update after resolving the existing or newly-created asset and before custody rows are written.
+ *
+ * Identity reuse (S44): `new_asset` first looks up an existing asset by serial then asset tag
+ * (`resolveAssetMatch`). A single match is reused (see the client rule below); several matches
+ * raise a CustodyError naming the candidates. MSP-owned assets are accepted whatever their client; a client-owned
+ * asset on another client is refused (`client_mismatch`, details.transferable) unless `transfer_to_ticket_client`
+ * is set, which moves it to the ticket's client after the asset:update check. This path never calls checkOut/checkIn: receiving into MSP
+ * custody leaves any open checkout (the accountable holder) exactly as it is.
  *
  * NEVER writes stock, money or time. It writes assets (new item only), asset_associations,
  * asset_custody, asset_custody_events, asset_history and document associations. It deliberately does not
@@ -20,40 +29,10 @@ import { openCustody } from './openCustody';
 export interface ReceiveEquipmentResult {
   asset: Pick<Asset, 'asset_id' | 'asset_tag' | 'name' | 'client_id' | 'asset_type'>;
   createdAsset: boolean;
+  /** True when `new_asset` matched (serial, then asset tag) and the existing asset was used instead. */
+  reusedExistingAsset?: boolean;
   custody: IAssetCustody;
   event: IAssetCustodyEvent;
-}
-
-const MAX_TAG_ATTEMPTS = 25;
-
-/**
- * `<ticket_number>-EQ<n>`: n is one more than the highest suffix already used for this ticket, then
- * re-checked against every asset tag in the tenant (case-insensitive) and incremented until free.
- *
- * Uniqueness under concurrency comes from the caller holding the ticket row lock (`FOR UPDATE`, taken in
- * `receiveEquipmentForTicket`) for the whole transaction: two receives on one ticket serialise, so the
- * second sees the first's asset. The lock is keyed by tenant, so it is also correct on Citus.
- */
-export async function nextEquipmentTag(trx: Knex.Transaction, tenant: string, ticketNumber: string): Promise<string> {
-  const prefix = `${ticketNumber}-EQ`;
-  const rows = await tenantDb(trx, tenant)
-    .table('assets')
-    .whereLike('asset_tag', `${prefix.replace(/[\\%_]/g, '\\$&')}%`)
-    .select<Array<{ asset_tag: string }>>('asset_tag');
-  let max = 0;
-  for (const { asset_tag } of rows) {
-    const suffix = asset_tag.slice(prefix.length);
-    if (/^\d+$/.test(suffix)) max = Math.max(max, Number(suffix));
-  }
-  for (let attempt = 1; attempt <= MAX_TAG_ATTEMPTS; attempt += 1) {
-    const candidate = `${prefix}${max + attempt}`;
-    const taken = await tenantDb(trx, tenant)
-      .table('assets')
-      .whereRaw('lower(asset_tag) = lower(?)', [candidate])
-      .first('asset_id');
-    if (!taken) return candidate;
-  }
-  throw new CustodyError('tag_generation_failed', 'Could not generate a free equipment tag. Enter a tag manually.');
 }
 
 /**
@@ -91,7 +70,7 @@ export async function receiveEquipmentForTicket(
   tenant: string,
   actorUserId: string,
   input: ReceiveEquipmentInput,
-  authorizeAssetUpdate: (assetId: string) => Promise<void>
+  authorizeAssetUpdate: AssetClientAuthorizer
 ): Promise<ReceiveEquipmentResult> {
   const db = tenantDb(trx, tenant);
   const ticket = await db
@@ -107,11 +86,49 @@ export async function receiveEquipmentForTicket(
 
   let assetId = input.asset_id;
   let createdAsset = false;
+  let reusedExistingAsset = false;
   let assetSummary: ReceiveEquipmentResult['asset'] | null = null;
 
-  if (input.new_asset) {
+  const match = input.new_asset
+    ? await resolveAssetMatch(
+        trx,
+        tenant,
+        { serialNumber: input.new_asset.serial_number, assetTag: input.new_asset.asset_tag },
+        { keys: ['serial', 'asset_tag'] }
+      )
+    : null;
+
+  if (match?.outcome === 'conflict') {
+    const names = match.candidates.map((c) => `${c.displayName ?? 'Unnamed asset'} (${c.entityId})`).join(', ');
+    throw new CustodyError(
+      'asset_identity_conflict',
+      `More than one existing asset matches this ${match.matchKey === 'serial' ? 'serial number' : 'asset tag'}: ${names}. Select the correct asset instead of creating a new one.`,
+      { matchKey: match.matchKey, candidateAssetIds: match.candidates.map((c) => c.entityId) }
+    );
+  }
+
+  if (match?.outcome === 'matched') {
+    const existing = await db
+      .table('assets')
+      .where({ asset_id: match.assetId })
+      .select('asset_id', 'asset_tag', 'name', 'client_id', 'ownership', 'asset_type')
+      .first();
+    if (!existing) throw new CustodyError('asset_not_found', 'Asset not found.');
+    const { transferred } = await reconcileAssetClientForTicket(trx, tenant, actorUserId, existing, ticket, {
+      transfer: input.transfer_to_ticket_client,
+      authorize: authorizeAssetUpdate,
+      message: `An existing asset (${existing.name ?? existing.asset_id}) already has this ${match.matchKey === 'serial' ? 'serial number' : 'asset tag'} but belongs to a different client than this ticket.`,
+    });
+    if (transferred) existing.client_id = ticket.client_id;
+    assetId = existing.asset_id;
+    reusedExistingAsset = true;
+    const { ownership: _ownership, ...summary } = existing;
+    assetSummary = summary;
+  } else if (input.new_asset) {
     const n = input.new_asset;
-    const assetTag = n.asset_tag ?? (await nextEquipmentTag(trx, tenant, String(ticket.ticket_number)));
+    // New equipment participates in the tenant-wide sequence; a supplied
+    // physical/scanned identifier is retained by createAssetInTransaction.
+    const assetTag = n.asset_tag ?? '';
     // Intake creates a lightweight held asset: the dialog has no custom-field inputs, so do not require
     // every custom attribute. Any attributes that are supplied are still schema-validated.
     const created = await createAssetInTransaction(trx, tenant, actorUserId, {
@@ -136,6 +153,20 @@ export async function receiveEquipmentForTicket(
       client_id: created.client_id,
       asset_type: created.asset_type,
     };
+  }
+
+  if (!match && input.asset_id) {
+    const existing = await db
+      .table('assets')
+      .where({ asset_id: input.asset_id })
+      .select('asset_id', 'client_id', 'ownership', 'name')
+      .first();
+    if (!existing) throw new CustodyError('asset_not_found', 'Asset not found.');
+    await reconcileAssetClientForTicket(trx, tenant, actorUserId, existing, ticket, {
+      transfer: input.transfer_to_ticket_client,
+      authorize: authorizeAssetUpdate,
+      message: `This asset (${existing.name ?? existing.asset_id}) belongs to a different client than this ticket.`,
+    });
   }
 
   // For a new asset this check runs after creation but before custody rows are written; denial rolls the
@@ -194,5 +225,5 @@ export async function receiveEquipmentForTicket(
     });
   }
 
-  return { asset: assetSummary!, createdAsset, custody: opened.custody, event: opened.event };
+  return { asset: assetSummary!, createdAsset, reusedExistingAsset, custody: opened.custody, event: opened.event };
 }

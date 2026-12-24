@@ -8,6 +8,7 @@ import dynamic from 'next/dynamic';
 import { momentLocalizer, NavigateAction, View, ToolbarProps } from 'react-big-calendar';
 import moment from 'moment';
 import CalendarSkeleton from '@alga-psa/ui/components/skeletons/CalendarSkeleton';
+import { useScheduleWorkItemLabel } from './useScheduleWorkItemLabel';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 // Dynamic import for react-big-calendar
@@ -27,13 +28,15 @@ import { PrintableTable } from '@alga-psa/ui/components/PrintableTable';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import EntryPopup from './EntryPopup';
+import type { ScheduleEntryDeepLink } from '@alga-psa/core';
+import { deepLinkFetchId, resolveScheduleDeepLinkTarget } from '../../lib/scheduleEntryDeepLink';
 import { CalendarStyleProvider } from './CalendarStyleProvider';
 import TechnicianSidebar from './TechnicianSidebar';
 import WeeklyScheduleEvent from './WeeklyScheduleEvent';
 import MonthScheduleChip from './MonthScheduleChip';
 import { ScheduleCalendarEventContext, ScheduleCalendarEventRenderer } from './ScheduleCalendarEventRenderer';
 import { workItemFills } from '../../lib/scheduleChipInk';
-import { getScheduleEntries, addScheduleEntry, updateScheduleEntry as updateScheduleEntryAction, deleteScheduleEntry, getAppointmentRequestById, IAppointmentRequest, getCalendarsVisibleToMe, getShareableUsers } from '@alga-psa/scheduling/actions';
+import { getScheduleEntries, addScheduleEntry, getScheduleEntryById, updateScheduleEntry as updateScheduleEntryAction, deleteScheduleEntry, getAppointmentRequestById, IAppointmentRequest, getCalendarsVisibleToMe, getShareableUsers } from '@alga-psa/scheduling/actions';
 import { IEditScope, IScheduleEntry, DeletionValidationResult, IScheduleViewerCapabilities, IVisibleCalendar, IUser } from '@alga-psa/types';
 import ShareCalendarDialog from './sharing/ShareCalendarDialog';
 import GroupCalendarDialog from './sharing/GroupCalendarDialog';
@@ -86,9 +89,13 @@ function normalizeOverlayPreference(value: unknown): ScheduleOverlayPreference {
 
 interface ScheduleCalendarProps {
   headerActionsSlot?: HTMLElement | null;
+  /** `?entryId=` deep link: open this entry (or one occurrence of it) on its date. */
+  deepLink?: ScheduleEntryDeepLink | null;
+  /** Called once the deep link has been acted on (opened or failed), so the page does not replay it. */
+  onDeepLinkHandled?: () => void;
 }
 
-const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot }): React.ReactElement | null => {
+const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot, deepLink = null, onDeepLinkHandled }): React.ReactElement | null => {
   const { t } = useTranslation('msp/schedule');
   const { formatDate } = useFormatters();
   // Use the custom hook for schedule view preference
@@ -269,26 +276,7 @@ const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot }
       : fallbackMap[calendarView];
   }, [t]);
 
-  const getWorkItemLabel = useCallback((type: WorkItemType) => {
-    switch (type) {
-      case 'ticket':
-        return t('calendar.legend.types.ticket', { defaultValue: 'Ticket' });
-      case 'project_task':
-        return t('calendar.legend.types.projectTask', { defaultValue: 'Project task' });
-      case 'non_billable_category':
-        return t('calendar.legend.types.nonBillableCategory', { defaultValue: 'Non-billable category' });
-      case 'ad_hoc':
-        return t('calendar.legend.types.adHoc', { defaultValue: 'Ad-Hoc Entry' });
-      case 'interaction':
-        return t('calendar.legend.types.interaction', { defaultValue: 'Interaction' });
-      case 'appointment_request':
-        return t('calendar.legend.types.appointmentRequest', { defaultValue: 'Appointment Request' });
-      case 'opportunity_step':
-        return t('calendar.legend.types.opportunityStep', { defaultValue: 'Deal step' });
-      default:
-        return type;
-    }
-  }, [t]);
+  const getWorkItemLabel = useScheduleWorkItemLabel();
 
   const Legend = () => (
     <div className="flex justify-between items-center mb-4 p-2 rounded-lg bg-opacity-50">
@@ -299,7 +287,7 @@ const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot }
               className="w-4 h-4 mr-2 rounded"
               style={{ backgroundColor: `rgb(var(${fill}))` }}
             ></div>
-            <span className="capitalize text-sm font-medium text-[rgb(var(--color-text-900))]">
+            <span className="text-sm font-medium text-[rgb(var(--color-text-900))]">
               {getWorkItemLabel(type as WorkItemType)}
             </span>
           </div>
@@ -308,7 +296,7 @@ const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot }
       {canViewOthers && (
         <div className="flex items-center">
           <SwitchWithLabel
-            label={t('calendar.legend.showInactiveUsers', { defaultValue: 'Show Inactive Users' })}
+            label={t('calendar.legend.showInactiveUsers', { defaultValue: 'Show inactive users' })}
             checked={showInactiveUsers}
             onCheckedChange={setShowInactiveUsers}
           />
@@ -663,6 +651,45 @@ const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot }
     setSelectedEvent(scheduleEvent);
     setShowEntryPopup(true);
   };
+
+  // `?entryId=` deep link. The read goes through getScheduleEntryById, which applies permissions and
+  // private-entry masking; a missing or unreadable entry leaves the page as it was, with a toast.
+  useEffect(() => {
+    if (!deepLink) return;
+    let active = true;
+    const unavailable = () => toast.error(t('calendar.errors.deepLinkEntryUnavailable', {
+      defaultValue: 'That schedule entry could not be opened. It may have been deleted, or you may not have access to it.',
+    }));
+    (async () => {
+      try {
+        const result = await getScheduleEntryById(deepLinkFetchId(deepLink.entryId));
+        if (!active) return;
+        // Null (not found / not visible) and action errors both lack an entry id.
+        if (!result || !('entry_id' in result)) {
+          unavailable();
+        } else {
+          const target = resolveScheduleDeepLinkTarget(result, deepLink);
+          setDate(target.date);
+          if (target.entry.access === 'busy') {
+            setBusyEntry(target.entry);
+          } else {
+            setSelectedEvent(target.entry);
+            setShowEntryPopup(true);
+          }
+        }
+      } catch (error) {
+        if (!active) return;
+        console.error('Failed to open schedule entry from deep link:', error);
+        unavailable();
+      }
+      onDeepLinkHandled?.();
+    })();
+    return () => {
+      active = false;
+    };
+    // The link is identified by its entry and occurrence, not by object identity.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deepLink?.entryId, deepLink?.occurrence?.getTime()]);
 
   const handleEntryPopupClose = () => {
     setShowEntryPopup(false);
@@ -1304,7 +1331,7 @@ const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot }
       {isPreparingSchedulePrint && (
         <div className="app-print-root app-print-only">
           <PrintableTable
-            title={t('calendar.print.title', { defaultValue: 'Schedule Agenda' })}
+            title={t('calendar.print.title', { defaultValue: 'Schedule agenda' })}
             subtitle={t('calendar.print.subtitle', {
               defaultValue: '{{count}} scheduled entries',
               count: events.length,
@@ -1486,7 +1513,7 @@ const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot }
           setSelectedEvent(null);
           setPendingDeleteScope(undefined);
         }}
-        title={t('calendar.deleteDialog.title', { defaultValue: 'Delete Schedule Entry' })}
+        title={t('calendar.deleteDialog.title', { defaultValue: 'Delete schedule entry' })}
         message={selectedEvent?.is_recurring
           ? t('calendar.deleteDialog.messageRecurring', {
               defaultValue: 'Select which events to delete:',

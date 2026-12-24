@@ -121,7 +121,7 @@ export function buildTicketStatusFilterOptions(
 
   return [
     { value: TICKET_STATUS_FILTER_OPEN, label: 'All open statuses' },
-    { value: TICKET_STATUS_FILTER_ALL, label: 'All Statuses' },
+    { value: TICKET_STATUS_FILTER_ALL, label: 'All statuses' },
     ...Array.from(groupedStatuses.values()),
   ];
 }

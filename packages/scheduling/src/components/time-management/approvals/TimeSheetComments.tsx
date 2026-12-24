@@ -109,7 +109,7 @@ export function TimeSheetComments({
                 >
                     {isAddingComment ? t('common.actions.adding', { defaultValue: 'Adding...' }) : 
                         timeSheetStatus === 'CHANGES_REQUESTED' ? 
-                        t('comments.respondToChanges', { defaultValue: 'Respond to Changes' }) : t('common.actions.addComment', { defaultValue: 'Add Comment' })}
+                        t('comments.respondToChanges', { defaultValue: 'Respond to changes' }) : t('common.actions.addComment', { defaultValue: 'Add comment' })}
                 </Button>
             </div>
         </div>

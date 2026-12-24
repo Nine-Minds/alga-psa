@@ -31,8 +31,13 @@ import { assertAssetAuthorized, authorizeCustodyEpisode, closeCustodyEpisodeWith
 import { updateCustodyDetails } from './updateCustodyDetails';
 import { getOpenCustodyForAssets, listCustodyEpisodes, listCustodyQueue } from './queries';
 import { publishCustodyChanged } from './publishCustodyChanged';
+import { assertWarrantyTransition, RmaTransitionError } from '@alga-psa/shared/lib/rma/warrantyStateMachine';
+import { recordRmaEvent } from '@alga-psa/shared/lib/rma/recordRmaEvent';
+import { requireWarrantyPermission } from '../warrantyAuthorization';
+import { associateAdvanceReturnWithCustody, lockAdvanceReturnsForEpisode } from './advanceWarrantyAssociation';
 export { resolveCustodyToday } from './today';
 import { locationNames, userNames } from './shared';
+import { getCustodyHistory, type CustodyHistory } from '../custodyHistory';
 export { authorizeCustodyEpisode } from './writeAuthorization';
 
 async function readableCustodyDocuments(
@@ -71,7 +76,8 @@ async function publishAssetStatusChange(
   tenant: string,
   actorUserId: string,
   change: { assetId: string; before: string; after: string } | null,
-  occurredAt: string
+  occurredAt: string,
+  clientId?: string | null,
 ) {
   if (!change) return;
   try {
@@ -79,6 +85,7 @@ async function publishAssetStatusChange(
       eventType: 'ASSET_UPDATED',
       payload: buildAssetUpdatedPayload({
         assetId: change.assetId,
+        ...(clientId ? { clientId } : {}),
         before: { status: change.before },
         after: { status: change.after },
         updatedPaths: ['status'],
@@ -92,12 +99,34 @@ async function publishAssetStatusChange(
   }
 }
 
+/**
+ * Authorizer for the explicit client transfer. Runs before any write: the coarse asset:update permission,
+ * then the record-level check. Either denial is `permission_denied` (the caller already named the asset), so
+ * the refusal rolls the whole transaction back with the asset's client unchanged.
+ */
+function transferAuthorizer(trx: Knex.Transaction, tenant: string, user: AssetAuthUser, ctx: Awaited<ReturnType<typeof createAssetReadContext>>) {
+  return async (assetId: string, options?: { transfer?: boolean }) => {
+    if (options?.transfer && !(await hasPermission({ ...user, tenant } as IUser, 'asset', 'update', trx))) {
+      throw new CustodyError('permission_denied', 'Permission denied: Cannot transfer this asset to another client.');
+    }
+    try {
+      await assertAssetAuthorized(trx, tenant, ctx, assetId, 'update');
+    } catch (error) {
+      if (options?.transfer && error instanceof CustodyError && error.code === 'not_found') {
+        throw new CustodyError('permission_denied', 'Permission denied: Cannot transfer this asset to another client.');
+      }
+      throw error;
+    }
+  };
+}
+
 export async function openCustodyService(knex: Knex, tenant: string, user: AssetAuthUser, input: OpenCustodyInput) {
   const result = await knex.transaction(async (trx) => {
     const ctx = await createAssetReadContext(trx, tenant, user);
-    await assertAssetAuthorized(trx, tenant, ctx, input.asset_id, 'update');
+    const authorize = transferAuthorizer(trx, tenant, user, ctx);
+    await authorize(input.asset_id, { transfer: Boolean(input.transfer_to_ticket_client && input.ticket_id) });
     await assertCustodyDocumentsReadable(trx, tenant, user, input.document_ids);
-    const opened = await openCustody(trx, tenant, user.user_id, input);
+    const opened = await openCustody(trx, tenant, user.user_id, input, authorize);
     await associateCustodyDocuments(trx, tenant, input.asset_id, input.document_ids);
     return opened;
   });
@@ -127,9 +156,8 @@ export async function receiveEquipmentInTransaction(
 ): Promise<ReceiveEquipmentResult> {
   const ctx = await createAssetReadContext(trx, tenant, user);
   await assertCustodyDocumentsReadable(trx, tenant, user, input.document_ids);
-  return receiveEquipmentForTicket(trx, tenant, user.user_id, input, async (assetId) => {
-    await assertAssetAuthorized(trx, tenant, ctx, assetId, 'update');
-  });
+  const authorize = transferAuthorizer(trx, tenant, user, ctx);
+  return receiveEquipmentForTicket(trx, tenant, user.user_id, input, authorize);
 }
 
 export async function publishEquipmentReceived(tenant: string, user: AssetAuthUser, result: ReceiveEquipmentResult): Promise<void> {
@@ -169,9 +197,72 @@ export async function recordCustodyEventService(
 export async function recordCustodyEventInTransaction(
   trx: Knex.Transaction, tenant: string, user: AssetAuthUser, custodyId: string, input: CustodyEventInput
 ) {
-  await authorizeCustodyEpisode(trx, tenant, user, custodyId, 'update');
+  const episode = await authorizeCustodyEpisode(trx, tenant, user, custodyId, 'update');
   await assertCustodyDocumentsReadable(trx, tenant, user, input.document_ids);
+  // Exact links are authoritative. For legacy rows, an eligible unlinked claim may bind to this active
+  // episode; closed episodes only match claims that predate them. Keep RMA-first locks.
+  const linkedRmas = input.event_type === 'shipped'
+    ? await lockAdvanceReturnsForEpisode(trx, tenant, episode)
+    : [];
+  const chargedRmaIds = linkedRmas.filter((rma: any) => rma.status === 'closed').map((rma: any) => rma.rma_id);
+  if (chargedRmaIds.length) {
+    const closeEvents = await tenantDb(trx, tenant).table('rma_events')
+      .whereIn('rma_id', chargedRmaIds)
+      .where({ event_type: 'closed' })
+      .select('rma_id', 'payload');
+    const chargeRecorded = closeEvents.some((event: any) => {
+      const payload = typeof event.payload === 'string' ? JSON.parse(event.payload) : event.payload;
+      return payload?.resolution === 'vendor_non_return_charge';
+    });
+    if (chargeRecorded) {
+      throw new CustodyError('invalid_transition', 'The linked vendor return obligation was resolved by a non-return charge.');
+    }
+  }
+  const eligibleRmas = linkedRmas.filter((rma: any) => ['replaced', 'repaired'].includes(rma.status));
+  if (eligibleRmas.length > 1) {
+    throw new CustodyError('invalid_transition', 'Multiple advance warranty returns are linked to this custody episode. Resolve the duplicate cases before shipping.');
+  }
+  const linkedRma = eligibleRmas[0] ?? null;
+  let reconcileRmaShipment = false;
+  if (linkedRma) {
+    if (!linkedRma.custody_id) {
+      const associated = await associateAdvanceReturnWithCustody(trx, tenant, linkedRma.rma_id, custodyId);
+      if (!associated) throw new CustodyError('invalid_transition', 'The advance warranty claim changed while the unit was being shipped.');
+    }
+    try {
+      assertWarrantyTransition(linkedRma.status, 'ship_dead_unit_to_vendor', linkedRma.rma_type);
+      reconcileRmaShipment = true;
+    } catch (error) {
+      if (error instanceof RmaTransitionError) throw new CustodyError('invalid_transition', error.message);
+      throw error;
+    }
+  }
+  if (linkedRma) {
+    try {
+      await requireWarrantyPermission({ ...user, tenant }, 'update', trx);
+    } catch (error) {
+      throw new CustodyError('permission_denied', error instanceof Error ? error.message : 'Warranty update permission is required.');
+    }
+  }
   const result = await recordCustodyEvent(trx, tenant, user.user_id, custodyId, input);
+  if (linkedRma && reconcileRmaShipment) {
+    const [updatedRma] = await tenantDb(trx, tenant).table('rma_cases')
+      .where({ rma_id: linkedRma.rma_id, status: linkedRma.status })
+      .update({ status: 'dead_unit_owed', outbound_shipped_at: result.event.occurred_at, updated_at: trx.fn.now() })
+      .returning('rma_id');
+    if (!updatedRma) throw new CustodyError('invalid_transition', 'The linked advance warranty return changed while the unit was being shipped.');
+    await recordRmaEvent(trx, tenant, {
+      rmaId: linkedRma.rma_id,
+      eventType: 'dead_unit_shipped',
+      fromStatus: linkedRma.status,
+      toStatus: 'dead_unit_owed',
+      actorUserId: user.user_id,
+      occurredAt: result.event.occurred_at,
+      note: input.note ?? null,
+      payload: { custody_id: custodyId, shipment_source: 'custody' },
+      documentIds: input.document_ids,
+    });
+  }
   await associateCustodyDocuments(trx, tenant, result.event.asset_id, input.document_ids);
   return result;
 }
@@ -198,7 +289,13 @@ export async function publishRecordedCustodyEvent(
     eventType: result.event.event_type,
     occurredAt: result.event.occurred_at,
   });
-  await publishAssetStatusChange(tenant, user.user_id, result.assetStatusChange, result.event.occurred_at);
+  await publishAssetStatusChange(
+    tenant,
+    user.user_id,
+    result.assetStatusChange,
+    result.event.occurred_at,
+    result.custody.client_id,
+  );
 }
 
 export async function updateCustodyService(
@@ -234,6 +331,18 @@ export async function getAssetCustodyService(
   await assertAssetAuthorized(knex, tenant, ctx, assetId);
   const episodes = await listCustodyEpisodes(knex, tenant, assetId);
   return { open: episodes.find((e) => e.closed_at === null) ?? null, episodes };
+}
+
+/** Chain-of-custody timeline for one asset (S45). Read-only; same asset gate as the other custody reads. */
+export async function getCustodyHistoryService(
+  knex: Knex,
+  tenant: string,
+  user: AssetAuthUser,
+  assetId: string
+): Promise<CustodyHistory> {
+  const ctx = await createAssetReadContext(knex, tenant, user);
+  await assertAssetAuthorized(knex, tenant, ctx, assetId);
+  return getCustodyHistory(knex, tenant, ctx, assetId);
 }
 
 export async function listCustodyEventsService(

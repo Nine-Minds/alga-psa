@@ -18,8 +18,11 @@ import { Input } from '@alga-psa/ui/components/Input';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useQuickAddClient } from '@alga-psa/ui/context';
-import { getAllClients, getAllContacts } from '@alga-psa/clients/actions';
-import type { IClient, IContact, ColumnDefinition } from '@alga-psa/types';
+import { getAllContacts } from '@alga-psa/clients/actions';
+import { searchClientsForPicker } from '@alga-psa/clients/actions/clientPickerActions';
+import { lookupClientsByIds, useClientNames } from '@alga-psa/ui/hooks/useClientNames';
+import type { PickerClientOption } from '@alga-psa/ui/components/AsyncClientPicker';
+import type { IContact, ColumnDefinition } from '@alga-psa/types';
 import {
   backfillLevelIoAlerts,
   disconnectLevelIoIntegration,
@@ -70,7 +73,8 @@ export default function LevelIoIntegrationSettings() {
   const [syncError, setSyncError] = useState<string | null>(null);
 
   const [mappings, setMappings] = useState<MappingRow[]>([]);
-  const [clients, setClients] = useState<IClient[]>([]);
+  // The mapped clients, resolved by id in one batch; the row pickers search on the server.
+  const [knownClients, setKnownClients] = useState<PickerClientOption[]>([]);
   const [contacts, setContacts] = useState<IContact[]>([]);
   const { renderQuickAddContact } = useQuickAddClient();
   const [quickAddContactFor, setQuickAddContactFor] = useState<{ mappingId: string; clientId: string } | null>(null);
@@ -97,17 +101,15 @@ export default function LevelIoIntegrationSettings() {
     if (!background) setIsLoading(true);
     setError(null);
     try {
-      const [settingsResult, mappingResult, webhookResult, summaryResult, contactsResult, clientsResult] = await Promise.all([
+      const [settingsResult, mappingResult, webhookResult, summaryResult, contactsResult] = await Promise.all([
         getLevelIoSettings(),
         listLevelIoOrganizationMappings(),
         getLevelIoWebhookInfo(),
         getLevelIoConnectionSummary(),
         getAllContacts('active'),
-        getAllClients(false),
       ]);
 
       setContacts(contactsResult ?? []);
-      setClients(clientsResult ?? []);
 
       if (!settingsResult.success) {
         setError(settingsResult.error || t('integrations.rmm.levelio.errors.loadSettings', { defaultValue: 'Failed to load Level settings' }));
@@ -124,7 +126,14 @@ export default function LevelIoIntegrationSettings() {
       if (!mappingResult.success) {
         setError((prev) => prev || mappingResult.error || t('integrations.rmm.levelio.errors.loadMappings', { defaultValue: 'Failed to load Level group mappings' }));
       } else {
-        setMappings((mappingResult.mappings || []) as MappingRow[]);
+        const mappingRows = (mappingResult.mappings || []) as MappingRow[];
+        setKnownClients(
+          await lookupClientsByIds(
+            searchClientsForPicker,
+            mappingRows.map((m) => m.client_id).filter((id): id is string => !!id),
+          ),
+        );
+        setMappings(mappingRows);
       }
 
       if (!webhookResult.success) {
@@ -358,9 +367,13 @@ export default function LevelIoIntegrationSettings() {
     handleMappingClientChangeConfirmed(mappingId, clientId);
   };
 
+  const pendingClientId = pendingClientChange?.clientId ?? null;
+  const { clients: pendingClients } = useClientNames(pendingClientId ? [pendingClientId] : [], searchClientsForPicker, knownClients);
+  const pendingClientName = pendingClientId ? pendingClients[pendingClientId]?.client_name ?? null : null;
+
   const columns: ColumnDefinition<MappingRow>[] = [
     {
-      title: t('integrations.rmm.levelio.mappings.group', { defaultValue: 'Level Group' }),
+      title: t('integrations.rmm.levelio.mappings.group', { defaultValue: 'Level group' }),
       dataIndex: 'external_organization_id',
       render: (_v, mapping) => (
         <>
@@ -374,13 +387,14 @@ export default function LevelIoIntegrationSettings() {
       ),
     },
     {
-      title: t('integrations.rmm.levelio.mappings.mappedClient', { defaultValue: 'Mapped Client' }),
+      title: t('integrations.rmm.levelio.mappings.mappedClient', { defaultValue: 'Mapped client' }),
       dataIndex: 'client_id',
       sortable: false,
       render: (_v, mapping) => (
         <ClientPicker
           id={`levelio-client-picker-${mapping.mapping_id}`}
-          clients={clients}
+          searchClients={searchClientsForPicker}
+          knownClients={knownClients}
           selectedClientId={mapping.client_id ?? null}
           onSelect={(clientId) => handleMappingClientChange(mapping.mapping_id, clientId)}
           filterState="active"
@@ -420,7 +434,7 @@ export default function LevelIoIntegrationSettings() {
       ),
     },
     {
-      title: t('integrations.rmm.levelio.mappings.defaultContact', { defaultValue: 'Default Contact' }),
+      title: t('integrations.rmm.levelio.mappings.defaultContact', { defaultValue: 'Default contact' }),
       dataIndex: 'default_contact_id',
       sortable: false,
       render: (_v, mapping) => (
@@ -437,7 +451,7 @@ export default function LevelIoIntegrationSettings() {
       ),
     },
     {
-      title: t('integrations.rmm.levelio.mappings.autoSync', { defaultValue: 'Auto Sync' }),
+      title: t('integrations.rmm.levelio.mappings.autoSync', { defaultValue: 'Auto sync' }),
       dataIndex: 'auto_sync_assets',
       sortable: false,
       render: (_v, mapping) => (
@@ -452,7 +466,7 @@ export default function LevelIoIntegrationSettings() {
     <div className="space-y-6" id="levelio-integration-settings">
       <RmmOrganizationClientChangeDialog
         mappingId={pendingClientChange?.mappingId ?? null}
-        pendingClientName={clients.find((c) => c.client_id === pendingClientChange?.clientId)?.client_name ?? null}
+        pendingClientName={pendingClientName}
         isOpen={Boolean(pendingClientChange)}
         onCancel={() => setPendingClientChange(null)}
         onConfirm={() => {
@@ -474,7 +488,7 @@ export default function LevelIoIntegrationSettings() {
 
       <Card>
         <CardHeader>
-          <CardTitle>{t('integrations.rmm.levelio.connection.title', { defaultValue: 'Level Connection' })}</CardTitle>
+          <CardTitle>{t('integrations.rmm.levelio.connection.title', { defaultValue: 'Level connection' })}</CardTitle>
           <CardDescription>
             {t('integrations.rmm.levelio.connection.description', {
               defaultValue: 'Connect to Level (level.io) with an API key. Keys are created in Level under Settings > API.',
@@ -515,10 +529,10 @@ export default function LevelIoIntegrationSettings() {
 
           <div className="flex flex-wrap gap-2">
             <Button id="levelio-save-config" onClick={handleSave} disabled={isSaving || isLoading || (!apiKey.trim() && !hasApiKey)}>
-              {t('integrations.rmm.levelio.actions.saveConfiguration', { defaultValue: 'Save Configuration' })}
+              {t('integrations.rmm.levelio.actions.saveConfiguration', { defaultValue: 'Save configuration' })}
             </Button>
             <Button id="levelio-test-connection" variant="outline" onClick={handleTest} disabled={isTesting || isLoading || !hasApiKey}>
-              {t('integrations.rmm.levelio.actions.testConnection', { defaultValue: 'Test Connection' })}
+              {t('integrations.rmm.levelio.actions.testConnection', { defaultValue: 'Test connection' })}
             </Button>
             <Button id="levelio-disconnect" variant="outline" onClick={handleDisconnect} disabled={isDisconnecting || isLoading || (!isActive && !hasApiKey)}>
               {t('integrations.rmm.levelio.actions.disconnect', { defaultValue: 'Disconnect' })}
@@ -536,7 +550,7 @@ export default function LevelIoIntegrationSettings() {
 
       <Card>
         <CardHeader>
-          <CardTitle>{t('integrations.rmm.levelio.sync.title', { defaultValue: 'Sync & Group Mappings' })}</CardTitle>
+          <CardTitle>{t('integrations.rmm.levelio.sync.title', { defaultValue: 'Sync & group mappings' })}</CardTitle>
           <CardDescription>
             {t('integrations.rmm.levelio.sync.description', {
               defaultValue: 'Discover Level groups, map them to clients, and sync devices. Devices in unmapped groups are skipped; subgroups inherit the nearest mapped ancestor.',
@@ -546,13 +560,13 @@ export default function LevelIoIntegrationSettings() {
         <CardContent className="space-y-4">
           <div className="flex flex-wrap gap-2">
             <Button id="levelio-sync-groups" onClick={handleGroupSync} disabled={isGroupSyncing || isLoading || !isActive}>
-              {t('integrations.rmm.levelio.actions.discoverGroups', { defaultValue: 'Discover Groups' })}
+              {t('integrations.rmm.levelio.actions.discoverGroups', { defaultValue: 'Discover groups' })}
             </Button>
             <Button id="levelio-sync-devices" onClick={handleDeviceSync} disabled={isDeviceSyncing || isLoading || !isActive}>
-              {t('integrations.rmm.levelio.actions.runDeviceSync', { defaultValue: 'Run Device Sync' })}
+              {t('integrations.rmm.levelio.actions.runDeviceSync', { defaultValue: 'Run device sync' })}
             </Button>
             <Button id="levelio-backfill-alerts" variant="outline" onClick={handleAlertBackfill} disabled={isAlertSyncing || isLoading || !isActive}>
-              {t('integrations.rmm.levelio.actions.backfillAlerts', { defaultValue: 'Backfill Alerts' })}
+              {t('integrations.rmm.levelio.actions.backfillAlerts', { defaultValue: 'Backfill alerts' })}
             </Button>
           </div>
 
@@ -593,7 +607,7 @@ export default function LevelIoIntegrationSettings() {
 
       <Card id="levelio-native-webhook-card">
         <CardHeader>
-          <CardTitle>{t('integrations.rmm.levelio.webhook.nativeTitle', { defaultValue: 'Native Webhook (recommended)' })}</CardTitle>
+          <CardTitle>{t('integrations.rmm.levelio.webhook.nativeTitle', { defaultValue: 'Native webhook (recommended)' })}</CardTitle>
           <CardDescription>
             {t('integrations.rmm.levelio.webhook.nativeDescription', {
               defaultValue: 'In Level, open Settings → Webhooks, add a webhook with the URL and signing secret below, and enable the events listed. Level signs every delivery and Alga verifies the signature.',
@@ -673,7 +687,7 @@ export default function LevelIoIntegrationSettings() {
 
       <Card id="levelio-automation-webhook-card">
         <CardHeader>
-          <CardTitle>{t('integrations.rmm.levelio.webhook.fallbackTitle', { defaultValue: 'Fallback: Automation HTTP Request' })}</CardTitle>
+          <CardTitle>{t('integrations.rmm.levelio.webhook.fallbackTitle', { defaultValue: 'Fallback: Automation HTTP request' })}</CardTitle>
           <CardDescription>
             {t('integrations.rmm.levelio.webhook.fallbackDescription', {
               defaultValue: "Use this fallback only when Level's native Settings → Webhooks can't be used. Create an automation with an HTTP POST action using the URL, header, and payload below to push alerts into Alga.",
@@ -774,7 +788,6 @@ export default function LevelIoIntegrationSettings() {
           }
           setQuickAddContactFor(null);
         },
-        clients,
         selectedClientId: quickAddContactFor?.clientId ?? null,
       })}
     </div>

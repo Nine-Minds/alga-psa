@@ -1,5 +1,5 @@
 import { cache } from 'react';
-import { getAssetDetailBundle } from '@alga-psa/assets/actions/assetActions';
+import { getAssetDetailBundle, getAssetSurfaceAccess } from '@alga-psa/assets/actions/assetActions';
 import { assetActionErrorFrom, assetActionErrorMessage } from '@alga-psa/assets/actions/assetActionErrors';
 import { redirect } from 'next/navigation';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
@@ -19,7 +19,7 @@ interface Props {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
-  const fallbackTitle = t('msp.assets.detail.fallbackTitle', { defaultValue: 'Asset Details' });
+  const fallbackTitle = t('msp.assets.detail.fallbackTitle', { defaultValue: 'Asset details' });
 
   try {
     const { asset_id } = await params;
@@ -76,7 +76,7 @@ export default async function AssetPage({ params }: Props) {
           },
         }}
       >
-        <MspAssetDetailClient assetId={resolvedParams.asset_id} />
+        <MspAssetDetailClient assetId={resolvedParams.asset_id} surfaceAccess={await getAssetSurfaceAccess()} />
       </AIChatContextBoundary>
     );
   } catch (error) {

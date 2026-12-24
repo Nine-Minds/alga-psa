@@ -26,6 +26,33 @@ test('inventory identifies uncollected additions and moves independently of a su
   assert.ok(moved.failures.some((failure) => failure.includes('outside candidate inventory')));
 });
 
+test('child-process test workers are inventoried through a collected parent without hiding missing coverage', () => {
+  const worker = 'server/test-workers/cold.test.ts';
+  const parent = 'server/src/test/integration/api/coldParent.integration.test.ts';
+  const delegation = [{ file: worker, parent, reason: 'The parent launches this test in a fresh process.' }];
+  const candidates = ['tests/paid.test.ts', parent, worker];
+  const collections = [{ runner: 'database-integration', status: 'passed', files: [
+    '/repo/tests/paid.test.ts', `/repo/${parent}`,
+  ] }];
+
+  const covered = inspect({ candidates, collections, delegations: delegation });
+  assert.equal(covered.status, 'passed', covered.failures.join('\n'));
+  assert.deepEqual(covered.tests.find(({ file }) => file === worker), {
+    file: worker, runners: ['database-integration'], exclusion: null, delegatedBy: parent,
+  });
+
+  const missingParent = inspect({ candidates, collections: [
+    { runner: 'database-integration', status: 'passed', files: ['/repo/tests/paid.test.ts'] },
+  ], delegations: delegation });
+  assert.equal(missingParent.status, 'failed');
+  assert.ok(missingParent.failures.some((failure) => failure.includes(`No runner collects delegated test parent: ${parent}`)));
+
+  const directlyCollectedWorker = inspect({ candidates, collections: [{
+    runner: 'database-integration', status: 'passed', files: ['/repo/tests/paid.test.ts', `/repo/${parent}`, `/repo/${worker}`],
+  }], delegations: delegation });
+  assert.ok(directlyCollectedWorker.failures.some((failure) => failure.includes(`also directly collected: ${worker}`)));
+});
+
 test('empty, missing, failed and duplicate runner collections cannot satisfy discovery', () => {
   for (const override of [
     { candidates: [] }, { collections: [] },
@@ -56,6 +83,8 @@ test('identities outside the workspace cannot be counted as discovered tests', (
 test('DB-less unit exclusions receive a dedicated DB lane without taking over other lanes', () => {
   for (const file of [
     'server/src/test/unit/migrations/rollback.db.test.ts',
+    'server/src/test/integration/authorization/assetGroupAuthorization.db.test.ts',
+    'server/src/test/integration/rollback.db.test.ts',
     'server/src/test/contract/hotPathQueryBudget.db.test.ts',
     'server/migrations/__tests__/rollback.integration.test.ts',
     'packages/billing/tests/eligibility.db.test.ts',
@@ -65,13 +94,27 @@ test('DB-less unit exclusions receive a dedicated DB lane without taking over ot
     'services/workflow-worker/src/v2/launchSkips.db.test.ts',
   ]) assert.equal(isWorkspaceDbTest(file), true, file);
   for (const file of [
-    'server/src/test/integration/rollback.db.test.ts',
     'server/src/test/infrastructure/fixture.db.test.ts',
     'server/src/test/contract/hotPathScenario.test.ts',
     'packages/billing/tests/eligibility.test.ts',
     'tools/fixture.db.test.ts',
     'services/workflow-worker/dist/v2/launchSkips.db.test.js',
   ]) assert.equal(isWorkspaceDbTest(file), false, file);
+});
+
+test('server integration DB tests reconcile as mandatory workspace DB tests', () => {
+  const file = 'server/src/test/integration/authorization/assetGroupAuthorization.db.test.ts';
+  assert.equal(isWorkspaceDbTest(file), true);
+
+  const collection = { runner: 'workspace-db', status: 'passed', files: [`/repo/${file}`] };
+  const discovered = inspect({ candidates: [file], collections: [collection] });
+  assert.equal(discovered.status, 'passed');
+  assert.deepEqual(discovered.unmatched, []);
+  assert.deepEqual(discovered.tests, [{ file, runners: ['workspace-db'], exclusion: null }]);
+
+  const missingFromCollection = inspect({ candidates: [file], collections: [{ ...collection, files: [] }] });
+  assert.equal(missingFromCollection.status, 'failed');
+  assert.deepEqual(missingFromCollection.unmatched, [file]);
 });
 
 test('service and SDK inventory assigns unit and runtime suites without counting build output', () => {
@@ -121,11 +164,13 @@ test('questionnaire mapping deletion is required by the Temporal readiness inven
 });
 
 test('tenant deletion regressions remain required in the Temporal readiness lane', () => {
-  const files = ['defaultTaxRate', 'workSchedule', 'teamsObservability', 'coManaged', 'servicePrincipals'].map(name =>
+  const files = ['algapayAdjustment', 'defaultTaxRate', 'workSchedule', 'teamsObservability', 'coManaged', 'servicePrincipals'].map(name =>
     `ee/temporal-workflows/src/activities/__tests__/${name}TenantDeletionOrder.test.ts`);
   files.push('ee/temporal-workflows/src/activities/__tests__/coManagedTenantDeletion.test.ts');
   const candidates = files.filter(file => isAdditionalWorkspaceTest(file, 'temporal-readiness'));
   assert.deepEqual(candidates, files);
+  const config = readFileSync(new URL('../../ee/temporal-workflows/vitest.readiness.config.ts', import.meta.url), 'utf8');
+  for (const file of files) assert.ok(config.includes(`'${file.replace('ee/temporal-workflows/', '')}'`), file);
   const collected = { runner: 'temporal-readiness', status: 'passed', files };
   assert.equal(inspect({ candidates, collections: [collected] }).status, 'passed');
   for (const missing of files) {
@@ -162,6 +207,42 @@ test('migration forwarding must execute in Temporal readiness', () => {
   assert.equal(inspect({ candidates, collections: [] }).status, 'failed');
 });
 
+test('Entra tenant sync result recording executes in Temporal readiness', () => {
+  const file = 'ee/temporal-workflows/src/activities/__tests__/entra-sync-record-tenant-result.test.ts';
+  assert.equal(isAdditionalWorkspaceTest(file, 'temporal-readiness'), true);
+  assert.equal(isAdditionalWorkspaceTest(file, 'temporal-engine'), false);
+  assert.equal(isAdditionalWorkspaceTest(file, 'temporal-database'), false);
+  const readinessConfig = readFileSync(new URL('../../ee/temporal-workflows/vitest.readiness.config.ts', import.meta.url), 'utf8');
+  assert.match(readinessConfig, /'src\/activities\/__tests__\/entra-sync-record-tenant-result\.test\.ts'/);
+  const candidates = [file].filter(candidate => isAdditionalWorkspaceTest(candidate, 'temporal-readiness'));
+  assert.equal(inspect({ candidates, collections: [] }).status, 'failed');
+  assert.equal(inspect({ candidates, collections: [{ runner: 'temporal-readiness', status: 'passed', files: [{ file: `/repo/${file}` }] }] }).status, 'passed');
+});
+
+test('Entra sync mapping guard propagation executes in Temporal readiness', () => {
+  const file = 'ee/temporal-workflows/src/activities/__tests__/entra-sync-mapping-guard.test.ts';
+  assert.equal(isAdditionalWorkspaceTest(file, 'temporal-readiness'), true);
+  assert.equal(isAdditionalWorkspaceTest(file, 'temporal-engine'), false);
+  assert.equal(isAdditionalWorkspaceTest(file, 'temporal-database'), false);
+  const readinessConfig = readFileSync(new URL('../../ee/temporal-workflows/vitest.readiness.config.ts', import.meta.url), 'utf8');
+  assert.match(readinessConfig, /'src\/activities\/__tests__\/entra-sync-mapping-guard\.test\.ts'/);
+  const candidates = [file].filter(candidate => isAdditionalWorkspaceTest(candidate, 'temporal-readiness'));
+  assert.equal(inspect({ candidates, collections: [] }).status, 'failed');
+  assert.equal(inspect({ candidates, collections: [{ runner: 'temporal-readiness', status: 'passed', files: [{ file: `/repo/${file}` }] }] }).status, 'passed');
+});
+
+test('Entra directory-planned sync workflows execute in Temporal readiness', () => {
+  const file = 'ee/temporal-workflows/src/workflows/__tests__/entra-directory-sync-workflows.test.ts';
+  assert.equal(isAdditionalWorkspaceTest(file, 'temporal-readiness'), true);
+  assert.equal(isAdditionalWorkspaceTest(file, 'temporal-engine'), false);
+  assert.equal(isAdditionalWorkspaceTest(file, 'temporal-database'), false);
+  const readinessConfig = readFileSync(new URL('../../ee/temporal-workflows/vitest.readiness.config.ts', import.meta.url), 'utf8');
+  assert.match(readinessConfig, /'src\/workflows\/__tests__\/entra-directory-sync-workflows\.test\.ts'/);
+  const candidates = [file].filter(candidate => isAdditionalWorkspaceTest(candidate, 'temporal-readiness'));
+  assert.equal(inspect({ candidates, collections: [] }).status, 'failed');
+  assert.equal(inspect({ candidates, collections: [{ runner: 'temporal-readiness', status: 'passed', files: [{ file: `/repo/${file}` }] }] }).status, 'passed');
+});
+
 test('quote acceptance finalization forwarding executes in Temporal readiness', () => {
   const file = 'ee/temporal-workflows/src/activities/__tests__/quote-acceptance-finalization-forwarding.test.ts';
   assert.equal(isAdditionalWorkspaceTest(file, 'temporal-readiness'), true);
@@ -169,6 +250,18 @@ test('quote acceptance finalization forwarding executes in Temporal readiness', 
   assert.equal(isAdditionalWorkspaceTest(file, 'temporal-database'), false);
   const candidates = [file].filter(candidate => isAdditionalWorkspaceTest(candidate, 'temporal-readiness'));
   assert.equal(inspect({ candidates, collections: [] }).status, 'failed');
+});
+
+test('checkout acceptance receipt forwarding executes in Temporal readiness', () => {
+  const file = 'ee/temporal-workflows/src/activities/__tests__/checkout-acceptance-receipt-forwarding.test.ts';
+  assert.equal(isAdditionalWorkspaceTest(file, 'temporal-readiness'), true);
+  assert.equal(isAdditionalWorkspaceTest(file, 'temporal-engine'), false);
+  assert.equal(isAdditionalWorkspaceTest(file, 'temporal-database'), false);
+  const readinessConfig = readFileSync(new URL('../../ee/temporal-workflows/vitest.readiness.config.ts', import.meta.url), 'utf8');
+  assert.match(readinessConfig, /'src\/activities\/__tests__\/checkout-acceptance-receipt-forwarding\.test\.ts'/);
+  const candidates = [file].filter(candidate => isAdditionalWorkspaceTest(candidate, 'temporal-readiness'));
+  assert.equal(inspect({ candidates, collections: [] }).status, 'failed');
+  assert.equal(inspect({ candidates, collections: [{ runner: 'temporal-readiness', status: 'passed', files: [{ file: `/repo/${file}` }] }] }).status, 'passed');
 });
 
 test('invoice auto-pay Temporal suites are assigned to the lanes that execute them', () => {
@@ -261,4 +354,13 @@ test('worker boot under a failing capability gate must execute in Temporal readi
   assert.equal(isAdditionalWorkspaceTest(file, 'temporal-database'), false);
   const readinessConfig = readFileSync(new URL('../../ee/temporal-workflows/vitest.readiness.config.ts', import.meta.url), 'utf8');
   assert.ok(readinessConfig.includes("'src/__tests__/worker.capabilityBoot.test.ts'"));
+});
+
+test('worker billing catalog loader registration must execute in Temporal readiness', () => {
+  const file = 'ee/temporal-workflows/src/__tests__/worker.billingCatalogLoader.test.ts';
+  assert.equal(isAdditionalWorkspaceTest(file, 'temporal-readiness'), true);
+  assert.equal(isAdditionalWorkspaceTest(file, 'temporal-engine'), false);
+  assert.equal(isAdditionalWorkspaceTest(file, 'temporal-database'), false);
+  const readinessConfig = readFileSync(new URL('../../ee/temporal-workflows/vitest.readiness.config.ts', import.meta.url), 'utf8');
+  assert.ok(readinessConfig.includes("'src/__tests__/worker.billingCatalogLoader.test.ts'"));
 });

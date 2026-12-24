@@ -3,7 +3,9 @@
 import type { Knex } from 'knex';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth, hasPermission } from '@alga-psa/auth';
+import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import type { ContractLineSelectionReason } from '@alga-psa/types';
+import { commercialTimeEntrySql } from '@alga-psa/types';
 import {
   actionError,
   permissionError,
@@ -132,6 +134,7 @@ export const getUnresolvedChargeReview = withAuth(async (
     db.tenantJoin(timeQuery, 'projects as p', 'p.project_id', 'pp.project_id', { type: 'left' });
 
     const timeRows = await timeQuery
+      .whereRaw(commercialTimeEntrySql('te'))
       .whereNull('te.contract_line_id')
       .where('te.invoiced', false)
       .whereNotNull('te.service_id')
@@ -271,6 +274,8 @@ export const assignContractLineToUnresolvedItem = withAuth(async (
     const spec = RECORD_SPECS[input.kind];
 
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      // Distributed usage_tracking has no billing trigger to serialize this write.
+      await lockTenantBilling(trx, tenant);
       const db = tenantDb(trx, tenant);
       const record = await db
         .table(spec.table)
@@ -334,6 +339,7 @@ export const acknowledgeCatalogPricing = withAuth(async (
     const spec = RECORD_SPECS[input.kind];
 
     await withTransaction(knex, async (trx: Knex.Transaction) => {
+      await lockTenantBilling(trx, tenant);
       await tenantDb(trx, tenant)
         .table(spec.table)
         .where({ [spec.idColumn]: input.recordId })

@@ -61,6 +61,7 @@ interface HarnessState {
   getCurrentUser: ReturnType<typeof vi.fn>;
   hasPermission: ReturnType<typeof vi.fn>;
   validateApiKeyAnyTenant: ReturnType<typeof vi.fn>;
+  findUserByIdForApi: ReturnType<typeof vi.fn>;
 }
 
 const STATE_KEY = Symbol.for('alga.operatorRoutes.harness');
@@ -74,6 +75,7 @@ export function state(): HarnessState {
       getCurrentUser: vi.fn(),
       hasPermission: vi.fn(),
       validateApiKeyAnyTenant: vi.fn(),
+      findUserByIdForApi: vi.fn(),
     };
   }
   return g[STATE_KEY];
@@ -86,6 +88,7 @@ function resetState(): void {
   s.getCurrentUser.mockReset();
   s.hasPermission.mockReset();
   s.validateApiKeyAnyTenant.mockReset();
+  s.findUserByIdForApi.mockReset();
 }
 
 // ------------------------------------------------------- mock factories
@@ -130,6 +133,7 @@ export function tripwire(moduleId: string, options: { allowed?: boolean } = {}):
 export function identityMocks() {
   return {
     userComposition: () => ({ getCurrentUser: state().getCurrentUser }),
+    users: () => ({ findUserByIdForApi: state().findUserByIdForApi }),
     auth: () => ({ hasPermission: state().hasPermission }),
     apiKeyService: () => ({
       ApiKeyServiceForApi: { validateApiKeyAnyTenant: state().validateApiKeyAnyTenant },
@@ -139,7 +143,7 @@ export function identityMocks() {
 
 // ------------------------------------------------------------ cases
 
-export type CaseId = 'C1' | 'C2' | 'C3' | 'C4' | 'C5' | 'C6';
+export type CaseId = 'C1' | 'C2' | 'C3' | 'C4' | 'C5' | 'C6' | 'C7';
 
 const permittedMasterUser = {
   tenant: MASTER,
@@ -212,6 +216,19 @@ export const REJECTION_CASES: RejectionCase[] = [
       state().getCurrentUser.mockResolvedValue(permittedMasterUser);
       state().hasPermission.mockResolvedValue(true);
       return { headers: { 'x-api-key': 'valid-but-other-tenant' } };
+    },
+  },
+  {
+    id: 'C7',
+    name: 'master tenant api key whose owner lacks the permission',
+    sessionUntouched: true,
+    setup: () => {
+      state().validateApiKeyAnyTenant.mockResolvedValue({ tenant: MASTER, user_id: 'technician' });
+      state().findUserByIdForApi.mockResolvedValue({ ...permittedMasterUser, user_id: 'technician' });
+      state().hasPermission.mockImplementation(async (user: { user_id: string }) => user.user_id !== 'technician');
+      state().getCurrentUser.mockResolvedValue(permittedMasterUser);
+      // Naming a permitted operator in the header must not help.
+      return { headers: { 'x-api-key': 'technician-key', 'x-user-id': permittedMasterUser.user_id } };
     },
   },
 ];
@@ -301,6 +318,17 @@ export function defineOperatorMatrix(title: string, rows: RouteRow[]): void {
         } else {
           expect(state().calls.length).toBeGreaterThan(0);
         }
+      });
+
+      it('P2 positive control: an api key owned by a permitted master operator gets past the gate', async () => {
+        state().validateApiKeyAnyTenant.mockResolvedValue({ tenant: MASTER, user_id: permittedMasterUser.user_id });
+        state().findUserByIdForApi.mockResolvedValue(permittedMasterUser);
+        state().hasPermission.mockResolvedValue(true);
+
+        const response = await invoke(row, makeRequest(row, { 'x-api-key': 'operator-key' }));
+
+        expect([401, 403]).not.toContain(response.status);
+        expect(state().getCurrentUser).not.toHaveBeenCalled();
       });
     });
   });

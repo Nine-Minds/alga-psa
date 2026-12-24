@@ -4,11 +4,13 @@ import React from 'react';
 import { TimeSheetStatus } from '@alga-psa/types';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Badge } from '@alga-psa/ui/components/Badge';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Label } from '@alga-psa/ui/components/Label';
-import { ArrowLeft, Calendar, ChevronLeft, ChevronRight, Lightbulb, LayoutGrid, List } from 'lucide-react';
+import { Calendar, ChevronLeft, ChevronRight, Lightbulb, LayoutGrid, List } from 'lucide-react';
 import { TimeSheetDateNavigatorState } from './types';
+import { useTimeEntryMode } from '../../../../context/TimeEntryModeContext';
 import ViewSwitcher, { ViewSwitcherOption } from '@alga-psa/ui/components/ViewSwitcher';
 
 export type TimeSheetViewMode = 'grid' | 'list';
@@ -51,12 +53,13 @@ export function TimeSheetHeader({
     onViewModeChange
 }: TimeSheetHeaderProps): React.JSX.Element {
     const { t } = useTranslation('msp/time-entry');
+    const operationalTime = useTimeEntryMode() === 'operational';
     // Badge variants align with TimeSheetApproval.tsx statusConfig and ManagerApprovalDashboard.tsx badgeMap
     const statusBadgeConfig: Record<string, { variant: 'outline' | 'secondary' | 'success' | 'warning'; label: string }> = {
-        DRAFT: { variant: 'outline', label: t('common.states.inProgress', { defaultValue: 'In Progress' }) },
+        DRAFT: { variant: 'outline', label: t('common.states.inProgress', { defaultValue: 'In progress' }) },
         SUBMITTED: { variant: 'secondary', label: t('common.states.submitted', { defaultValue: 'Submitted' }) },
         APPROVED: { variant: 'success', label: t('common.states.approved', { defaultValue: 'Approved' }) },
-        CHANGES_REQUESTED: { variant: 'warning', label: t('common.states.changesRequested', { defaultValue: 'Changes Requested' }) },
+        CHANGES_REQUESTED: { variant: 'warning', label: t('common.states.changesRequested', { defaultValue: 'Changes requested' }) },
     };
     const getStatusBadgeConfig = (s: string) =>
         statusBadgeConfig[s] ?? { variant: 'outline' as const, label: t('common.states.unknown', { defaultValue: 'Unknown' }) };
@@ -73,22 +76,15 @@ export function TimeSheetHeader({
         <>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-6">
                 <div className="flex items-center gap-4 min-w-0 shrink-0">
-                    <Button
-                        id="back-button"
-                        onClick={onBack}
-                        variant="soft"
-                        className="shrink-0"
-                    >
-                        <ArrowLeft className="h-4 w-4 mr-1" /> {t('common.actions.back', { defaultValue: 'Back' })}
-                    </Button>
+                    <BackNav id="back-button" onBack={onBack} backTo="timeEntry" className="shrink-0" />
                     <div className="min-w-0">
                         <h2 className="text-2xl font-bold truncate">
                             {showDelegationInfo && subjectName
                                 ? t('timeSheetHeader.titleFor', {
-                                    defaultValue: 'Time Sheet for {{name}}',
+                                    defaultValue: 'Time sheet for {{name}}',
                                     name: subjectName
                                 })
-                                : t('timeSheetHeader.title', { defaultValue: 'Time Sheet' })}
+                                : t('timeSheetHeader.title', { defaultValue: 'Time sheet' })}
                         </h2>
                         {showDelegationInfo && actorName && (
                             <div className="text-xs text-gray-500 truncate">
@@ -192,14 +188,15 @@ export function TimeSheetHeader({
                         />
                     )}
 
-                    {isEditable && (
+                    {/* Operational (seat technician) time is never submitted for approval: the button does not exist for them. The server refuses submission by principal too. */}
+                    {isEditable && !operationalTime && (
                         <Button
                             id="submit-timesheet-button"
                             onClick={onSubmit}
                             variant="default"
                             className="bg-primary-500 hover:bg-primary-600 text-white"
                         >
-                            {t('common.actions.submitTimeSheet', { defaultValue: 'Submit Time Sheet' })}
+                            {t('common.actions.submitTimeSheet', { defaultValue: 'Submit time sheet' })}
                         </Button>
                     )}
 

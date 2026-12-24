@@ -13,8 +13,6 @@
       "refresh": "⟦Řḗƒřḗşħ⟧",
       "remove": "⟦Řḗḿȯṽḗ⟧",
       "retry": "⟦Řḗŧřẏ⟧",
-      "save": "⟦Şȧṽḗ⟧",
-      "saving": "⟦Şȧṽīƞɠ...⟧",
       "search": "⟦Şḗȧřƈħ⟧",
       "select": "⟦Şḗŀḗƈŧ⟧",
       "update": "⟦Ŭƥḓȧŧḗ⟧",
@@ -54,18 +52,34 @@
       "closed": "⟦Ƈŀȯşḗḓ⟧",
       "warranty_review": "⟦Ẇȧřřȧƞŧẏ řḗṽīḗẇ⟧",
       "repaired": "⟦Řḗƥȧīřḗḓ⟧"
+    },
+    "assetAuditStatus": {
+      "in_progress": "⟦Īƞ ƥřȯɠřḗşş⟧",
+      "completed": "⟦Ƈȯḿƥŀḗŧḗḓ⟧",
+      "cancelled": "⟦Ƈȧƞƈḗŀŀḗḓ⟧"
+    },
+    "assetAuditResult": {
+      "expected": "⟦Ḗẋƥḗƈŧḗḓ⟧",
+      "present": "⟦Ƥřḗşḗƞŧ⟧",
+      "missing": "⟦Ḿīşşīƞɠ⟧",
+      "unexpected": "⟦Ŭƞḗẋƥḗƈŧḗḓ⟧"
+    },
+    "assetAuditMethod": {
+      "scan": "⟦Şƈȧƞ⟧",
+      "manual": "⟦Ḿȧƞŭȧŀ⟧",
+      "register": "⟦Řḗɠīşŧḗřḗḓ ȯƞ şīŧḗ⟧"
     }
   },
   "assetAlertsSection": {
-    "title": "⟦Ȧşşḗŧ Ȧŀḗřŧş Şḗƈŧīȯƞ⟧",
+    "title": "⟦Ȧşşḗŧ ȧŀḗřŧş şḗƈŧīȯƞ⟧",
     "description": "⟦Ḗƞŧḗřƥřīşḗ ȧŀḗřŧ şḗƈŧīȯƞ ẇřȧƥƥḗř ƒȯř ȧşşḗŧ-şƥḗƈīƒīƈ ŘḾḾ ȧŀḗřŧş ȧƞḓ řḗḿḗḓīȧŧīȯƞ ȧƈŧīȯƞş⟧"
   },
   "assetCommandPalette": {
-    "title": "⟦Ƈȯḿḿȧƞḓ Ƥȧŀḗŧŧḗ⟧",
+    "title": "⟦Ƈȯḿḿȧƞḓ ƥȧŀḗŧŧḗ⟧",
     "description": "⟦Ƈȯḿḿȧƞḓ ƥȧŀḗŧŧḗ ƒȯř şḗȧřƈħīƞɠ ȧşşḗŧş ȧƞḓ ŀȧŭƞƈħīƞɠ ȧşşḗŧ ȧƈŧīȯƞş⟧",
     "register": {
-      "label": "⟦Ȧşşḗŧ Ƈȯḿḿȧƞḓ Ƥȧŀḗŧŧḗ⟧",
-      "title": "⟦Ȧşşḗŧ Ƈȯḿḿȧƞḓ Ƥȧŀḗŧŧḗ⟧"
+      "label": "⟦Ȧşşḗŧ ƈȯḿḿȧƞḓ ƥȧŀḗŧŧḗ⟧",
+      "title": "⟦Ȧşşḗŧ ƈȯḿḿȧƞḓ ƥȧŀḗŧŧḗ⟧"
     },
     "actions": {
       "createAsset": {
@@ -97,14 +111,14 @@
     }
   },
   "assetDashboard": {
-    "title": "⟦Ȧşşḗŧ Ḓȧşħƀȯȧřḓ⟧",
+    "title": "⟦Ȧşşḗŧ ḓȧşħƀȯȧřḓ⟧",
     "description": "⟦Ŧȯƥ-ŀḗṽḗŀ ȧşşḗŧ ḓȧşħƀȯȧřḓ ẇřȧƥƥḗř ŧħȧŧ řḗƞḓḗřş ŧħḗ ƈŀīḗƞŧ ȧşşḗŧ ḗẋƥḗřīḗƞƈḗ⟧"
   },
   "assetDashboardClient": {
-    "title": "⟦Ȧşşḗŧ Ḓȧşħƀȯȧřḓ Ƈŀīḗƞŧ⟧",
-    "description": "⟦Ḿȧīƞ ȧşşḗŧ ŀīşŧ ƥȧɠḗ ẇīŧħ ƒīŀŧḗřş, ŧȧƀŀḗ ȧƞḓ ɠřīḓ ṽīḗẇş, ƀŭŀķ ȧƈŧīȯƞş, ȧƞḓ ḓřȧẇḗř ƒŀȯẇş⟧",
+    "title": "⟦Ȧşşḗŧ ẇȯřķşƥȧƈḗ⟧",
+    "description": "⟦Ȯƥḗřȧŧḗ ȧŧ şƈȧŀḗ ẇīŧħ ƒīŀŧḗřş, şȧṽḗḓ ṽīḗẇş, ȧƞḓ ƀŭŀķ ȧƈŧīȯƞş.⟧",
     "reflection": {
-      "label": "⟦Ȧşşḗŧ Ḓȧşħƀȯȧřḓ⟧"
+      "label": "⟦Ȧşşḗŧ ḓȧşħƀȯȧřḓ⟧"
     },
     "errors": {
       "loadDrawerFailed": "⟦Ŭƞȧƀŀḗ ŧȯ ŀȯȧḓ ȧşşḗŧ ḓḗŧȧīŀş řīɠħŧ ƞȯẇ. Ƥŀḗȧşḗ ŧřẏ ȧɠȧīƞ.⟧"
@@ -131,7 +145,8 @@
       "viewDetails": "⟦Ṽīḗẇ ḓḗŧȧīŀş⟧",
       "editAsset": "⟦Ḗḓīŧ ȧşşḗŧ⟧",
       "createTicket": "⟦Ƈřḗȧŧḗ ŧīƈķḗŧ⟧",
-      "refreshData": "⟦Řḗƒřḗşħ ḓȧŧȧ⟧"
+      "refreshData": "⟦Řḗƒřḗşħ ḓȧŧȧ⟧",
+      "fullAdd": "⟦Ƒŭŀŀ ȧḓḓ⟧"
     },
     "table": {
       "name": "⟦Ƞȧḿḗ⟧",
@@ -148,11 +163,18 @@
       "assignedTo": "⟦Ȧşşīɠƞḗḓ ŧȯ⟧",
       "manufacturer": "⟦Ḿȧƞŭƒȧƈŧŭřḗř⟧",
       "model": "⟦Ḿȯḓḗŀ⟧",
-      "group": "⟦Ɠřȯŭƥ⟧"
+      "group": "⟦Ɠřȯŭƥ⟧",
+      "importSource": "⟦Īḿƥȯřŧ şȯŭřƈḗ⟧",
+      "moreImportSources": "⟦+{{count}} ḿȯřḗ⟧",
+      "heldBy": "⟦Ħḗŀḓ ƀẏ⟧",
+      "heldVia": "⟦Ḗƒƒḗƈŧīṽḗ ƈȯƞŧȧƈŧ: {{name}}⟧",
+      "due": "⟦Ḓŭḗ⟧",
+      "noDueDate": "⟦—⟧",
+      "overdue": "⟦Ȯṽḗřḓŭḗ⟧"
     },
     "metrics": {
       "totalAssets": {
-        "title": "⟦Ŧȯŧȧŀ Ȧşşḗŧş⟧",
+        "title": "⟦Ŧȯŧȧŀ ȧşşḗŧş⟧",
         "helper": "⟦Ȧƈřȯşş ȧŀŀ ƈŀīḗƞŧş⟧"
       },
       "filteredView": {
@@ -166,20 +188,20 @@
         "overdue": "⟦Ȯṽḗřḓŭḗ: {{count}}⟧"
       },
       "activeSchedules": {
-        "title": "⟦Ȧƈŧīṽḗ Şƈħḗḓŭŀḗş⟧",
+        "title": "⟦Ȧƈŧīṽḗ şƈħḗḓŭŀḗş⟧",
         "helper": "⟦Ŀīƒḗƈẏƈŀḗ ȧŭŧȯḿȧŧīȯƞ⟧"
       },
       "overdueMaintenance": {
-        "title": "⟦Ḿȧīƞŧḗƞȧƞƈḗ Ȯṽḗřḓŭḗ⟧",
+        "title": "⟦Ḿȧīƞŧḗƞȧƞƈḗ ȯṽḗřḓŭḗ⟧",
         "helper": "⟦Ƞḗḗḓş ȧŧŧḗƞŧīȯƞ⟧"
       },
       "upcomingMaintenance": {
-        "title": "⟦Ŭƥƈȯḿīƞɠ Ḿȧīƞŧḗƞȧƞƈḗ⟧",
+        "title": "⟦Ŭƥƈȯḿīƞɠ ḿȧīƞŧḗƞȧƞƈḗ⟧",
         "helper": "⟦Ƞḗẋŧ 30 ḓȧẏş⟧"
       }
     },
     "filters": {
-      "searchPlaceholder": "⟦Şḗȧřƈħ ƀẏ ƞȧḿḗ, ŧȧɠ, ȯř şḗřīȧŀ ƞŭḿƀḗř⟧",
+      "searchPlaceholder": "⟦Şḗȧřƈħ ƀẏ ƞȧḿḗ, ŧȧɠ, şḗřīȧŀ ƞŭḿƀḗř, ȯř şȯŭřƈḗ ĪḒ⟧",
       "reset": "⟦Řḗşḗŧ⟧",
       "status": "⟦Şŧȧŧŭş⟧",
       "type": "⟦Ŧẏƥḗ⟧",
@@ -191,8 +213,8 @@
         "clear": "⟦Ƈŀḗȧř ƈŀīḗƞŧ ƒīŀŧḗř⟧"
       },
       "rmmManaged": {
-        "managed": "⟦ŘḾḾ Ḿȧƞȧɠḗḓ⟧",
-        "unmanaged": "⟦Ƞȯŧ Ḿȧƞȧɠḗḓ⟧"
+        "managed": "⟦ŘḾḾ ḿȧƞȧɠḗḓ⟧",
+        "unmanaged": "⟦Ƞȯŧ ḿȧƞȧɠḗḓ⟧"
       },
       "allGroups": "⟦Ȧŀŀ ɠřȯŭƥş⟧",
       "ownership": {
@@ -204,19 +226,39 @@
         "any": "⟦Ȧƞẏ ƈŭşŧȯḓẏ⟧",
         "inCustody": "⟦Īƞ ḾŞƤ ƈŭşŧȯḓẏ⟧",
         "notInCustody": "⟦Ƞȯŧ īƞ ḾŞƤ ƈŭşŧȯḓẏ⟧"
+      },
+      "audit": {
+        "any": "⟦Ȧƞẏ ȧŭḓīŧ řḗşŭŀŧ⟧",
+        "present": "⟦Ŀȧşŧ ȧŭḓīŧ: ƥřḗşḗƞŧ⟧",
+        "missing": "⟦Ŀȧşŧ ȧŭḓīŧ: ḿīşşīƞɠ⟧",
+        "never": "⟦Ƞḗṽḗř ȧŭḓīŧḗḓ⟧",
+        "stale": "⟦Ƞȯŧ ȧŭḓīŧḗḓ īƞ 90 ḓȧẏş⟧"
+      },
+      "sourceIdPlaceholder": "⟦Şȯŭřƈḗ ĪḒ⟧",
+      "sourceIdLabel": "⟦Ƒīŀŧḗř ƀẏ şȯŭřƈḗ ĪḒ⟧",
+      "holderKind": {
+        "any": "⟦Ȧƞẏ ħȯŀḓḗř⟧"
+      },
+      "overdue": {
+        "any": "⟦Ȧƞẏ ḓŭḗ ḓȧŧḗ⟧",
+        "overdue": "⟦Ȯṽḗřḓŭḗ⟧"
+      },
+      "acceptance": {
+        "any": "⟦Ȧƞẏ ȧƈƈḗƥŧȧƞƈḗ⟧"
       }
     },
     "activeFilters": {
       "status": "⟦Şŧȧŧŭş: {{value}}⟧",
       "type": "⟦Ŧẏƥḗ: {{value}}⟧",
       "client": "⟦Ƈŀīḗƞŧ: {{value}}⟧",
-      "agent": "⟦Ȧɠḗƞŧ: {{value}}⟧"
+      "agent": "⟦Ȧɠḗƞŧ: {{value}}⟧",
+      "sourceId": "⟦Şȯŭřƈḗ ĪḒ: {{value}}⟧"
     },
     "types": {
       "workstation": "⟦Ẇȯřķşŧȧŧīȯƞ⟧",
       "server": "⟦Şḗřṽḗř⟧",
-      "network_device": "⟦Ƞḗŧẇȯřķ Ḓḗṽīƈḗ⟧",
-      "mobile_device": "⟦Ḿȯƀīŀḗ Ḓḗṽīƈḗ⟧",
+      "network_device": "⟦Ƞḗŧẇȯřķ ḓḗṽīƈḗ⟧",
+      "mobile_device": "⟦Ḿȯƀīŀḗ ḓḗṽīƈḗ⟧",
       "printer": "⟦Ƥřīƞŧḗř⟧"
     },
     "columns": {
@@ -229,11 +271,14 @@
       "agent_status": "⟦ȧɠḗƞŧ şŧȧŧŭş⟧",
       "client_name": "⟦ƈŀīḗƞŧ ƞȧḿḗ⟧",
       "location": "⟦ŀȯƈȧŧīȯƞ⟧",
-      "actions": "⟦ȧƈŧīȯƞş⟧"
+      "actions": "⟦ȧƈŧīȯƞş⟧",
+      "import_source": "⟦īḿƥȯřŧ şȯŭřƈḗ⟧",
+      "held_by": "⟦Ħḗŀḓ ƀẏ⟧",
+      "due": "⟦Ḓŭḗ⟧"
     },
     "print": {
       "title": "⟦Ȧşşḗŧş⟧",
-      "selectedTitle": "⟦Şḗŀḗƈŧḗḓ Ȧşşḗŧş⟧",
+      "selectedTitle": "⟦Şḗŀḗƈŧḗḓ ȧşşḗŧş⟧",
       "subtitle": "⟦{{count}} ȧşşḗŧş⟧",
       "noAssets": "⟦Ƞȯ ȧşşḗŧş ŧȯ ƥřīƞŧ⟧",
       "emptyValue": "⟦-⟧",
@@ -260,7 +305,9 @@
         "assignContact": "⟦Ȧşşīɠƞ ŧȯ ƈȯƞŧȧƈŧ⟧",
         "addToGroup": "⟦Ȧḓḓ ŧȯ ɠřȯŭƥ⟧",
         "printLabels": "⟦Ƥřīƞŧ ŀȧƀḗŀş⟧",
-        "printLabelsLimit": "⟦Ẏȯŭ ƈȧƞ ƥřīƞŧ ȧŧ ḿȯşŧ {{max}} ŀȧƀḗŀş ȧŧ ȧ ŧīḿḗ⟧"
+        "printLabelsLimit": "⟦Ẏȯŭ ƈȧƞ ƥřīƞŧ ȧŧ ḿȯşŧ {{max}} ŀȧƀḗŀş ȧŧ ȧ ŧīḿḗ⟧",
+        "checkOut": "⟦Ƈħḗƈķ ȯŭŧ⟧",
+        "checkIn": "⟦Ƈħḗƈķ īƞ⟧"
       },
       "actions": {
         "apply": "⟦Ȧƥƥŀẏ⟧",
@@ -269,7 +316,9 @@
         "deleting": "⟦Ḓḗŀḗŧīƞɠ...⟧",
         "updateLocation": "⟦Ŀȯƈȧŧīȯƞ ŭƥḓȧŧḗ⟧",
         "updateStatus": "⟦Şŧȧŧŭş ŭƥḓȧŧḗ⟧",
-        "assignContact": "⟦Ȧşşīɠƞḿḗƞŧ⟧"
+        "assignContact": "⟦Ȧşşīɠƞḿḗƞŧ⟧",
+        "checkOut": "⟦Ƈħḗƈķ ȯŭŧ⟧",
+        "checkIn": "⟦Ƈħḗƈķ īƞ⟧"
       },
       "deleteDialog": {
         "description": "⟦Ḓḗŀḗŧḗ {{count}} şḗŀḗƈŧḗḓ ȧşşḗŧ(ş). Ȧşşḗŧş ẇīŧħ ḓḗƥḗƞḓḗƞƈīḗş ḿȧẏ ƀḗ şķīƥƥḗḓ.⟧",
@@ -279,7 +328,9 @@
         "deleteFailed": "⟦Ŭƞȧƀŀḗ ŧȯ ḓḗŀḗŧḗ şḗŀḗƈŧḗḓ ȧşşḗŧş.⟧",
         "updateLocationFailed": "⟦Ŭƞȧƀŀḗ ŧȯ ŭƥḓȧŧḗ şḗŀḗƈŧḗḓ ȧşşḗŧ ŀȯƈȧŧīȯƞş.⟧",
         "updateStatusFailed": "⟦Ŭƞȧƀŀḗ ŧȯ ŭƥḓȧŧḗ şḗŀḗƈŧḗḓ ȧşşḗŧş.⟧",
-        "assignFailed": "⟦Ŭƞȧƀŀḗ ŧȯ ȧşşīɠƞ şḗŀḗƈŧḗḓ ȧşşḗŧş.⟧"
+        "assignFailed": "⟦Ŭƞȧƀŀḗ ŧȯ ȧşşīɠƞ şḗŀḗƈŧḗḓ ȧşşḗŧş.⟧",
+        "checkOutFailed": "⟦Ŭƞȧƀŀḗ ŧȯ ƈħḗƈķ ȯŭŧ şḗŀḗƈŧḗḓ ȧşşḗŧş.⟧",
+        "checkInFailed": "⟦Ŭƞȧƀŀḗ ŧȯ ƈħḗƈķ īƞ şḗŀḗƈŧḗḓ ȧşşḗŧş.⟧"
       },
       "locationDialog": {
         "clearLocation": "⟦Ƈŀḗȧř ŀȯƈȧŧīȯƞ⟧",
@@ -306,17 +357,26 @@
         "title": "⟦Ȧḓḓ ŧȯ ɠřȯŭƥ⟧",
         "description": "⟦Ȧḓḓ {{count}} şḗŀḗƈŧḗḓ ȧşşḗŧ(ş) ŧȯ ȯƞḗ ȯƒ ŧħīş ƈŀīḗƞŧ’ş ɠřȯŭƥş, ȯř ƈřḗȧŧḗ ȧ ƞḗẇ ȯƞḗ.⟧",
         "newGroup": "⟦Ƈřḗȧŧḗ ȧ ƞḗẇ ɠřȯŭƥ⟧"
+      },
+      "checkInNoneOpen": "⟦Ƞȯƞḗ ȯƒ ŧħḗ şḗŀḗƈŧḗḓ ȧşşḗŧş ȧřḗ ƈħḗƈķḗḓ ȯŭŧ.⟧",
+      "checkOutDialog": {
+        "title": "⟦Ƈħḗƈķ ȯŭŧ şḗŀḗƈŧḗḓ ȧşşḗŧş⟧",
+        "summary": "⟦Ƈħḗƈķ ȯŭŧ {{count}} şḗŀḗƈŧḗḓ ȧşşḗŧ(ş) ŧȯ ȯƞḗ ħȯŀḓḗř.⟧"
+      },
+      "checkInDialog": {
+        "title": "⟦Ƈħḗƈķ īƞ şḗŀḗƈŧḗḓ ȧşşḗŧş⟧",
+        "message": "⟦Ƈħḗƈķ īƞ ḗṽḗřẏ şḗŀḗƈŧḗḓ ȧşşḗŧ ŧħȧŧ ħȧş ȧƞ ȯƥḗƞ ƈħḗƈķȯŭŧ ({{count}} şḗŀḗƈŧḗḓ). Ȧşşḗŧş ŧħȧŧ ȧřḗ ƞȯŧ ƈħḗƈķḗḓ ȯŭŧ ȧřḗ şķīƥƥḗḓ.⟧"
       }
     }
   },
   "assetDashboardGrid": {
-    "title": "⟦Ȧşşḗŧ Ḓȧşħƀȯȧřḓ Ɠřīḓ⟧",
+    "title": "⟦Ȧşşḗŧ ḓȧşħƀȯȧřḓ ɠřīḓ⟧",
     "description": "⟦Ƈȯḿƥȯşīŧḗ ɠřīḓ ŀȧẏȯŭŧ ƒȯř ȧşşḗŧ ḓḗŧȧīŀ ƈȧřḓş, ŘḾḾ ƥȧƞḗŀş, ȧƞḓ řḗŀȧŧḗḓ şŧȧŧŭş ẇīḓɠḗŧş⟧"
   },
   "assetDetailDrawer": {
-    "title": "⟦Ȧşşḗŧ Ḓḗŧȧīŀ Ḓřȧẇḗř⟧",
+    "title": "⟦Ȧşşḗŧ ḓḗŧȧīŀ ḓřȧẇḗř⟧",
     "description": "⟦Ḓřȧẇḗř-ƀȧşḗḓ ȧşşḗŧ ʠŭīƈķ ṽīḗẇ ẇīŧħ ȧƈŧīȯƞş, şŭḿḿȧřẏ ḓȧŧȧ, ȧƞḓ ƞȧṽīɠȧŧīȯƞ īƞŧȯ ŧħḗ ƒŭŀŀ řḗƈȯřḓ⟧",
-    "label": "⟦Ȧşşḗŧ Ḓḗŧȧīŀ Ḓřȧẇḗř⟧",
+    "label": "⟦Ȧşşḗŧ ḓḗŧȧīŀ ḓřȧẇḗř⟧",
     "header": {
       "title": "⟦Ȧşşḗŧ ḓḗŧȧīŀş⟧",
       "subtitle": "⟦Şŧȧẏ īƞ ƈȯƞŧḗẋŧ ẇħīŀḗ řḗṽīḗẇīƞɠ ŀīƒḗƈẏƈŀḗ ȧƞḓ ƈȯƞƒīɠŭřȧŧīȯƞ⟧"
@@ -343,12 +403,12 @@
     "overview": {
       "assetTag": "⟦Ȧşşḗŧ ŧȧɠ {{tag}} • {{type}}⟧",
       "client": "⟦Ƈŀīḗƞŧ: {{name}}⟧",
-      "activeSchedules": "⟦Ȧƈŧīṽḗ Şƈħḗḓŭŀḗş⟧",
-      "upcomingMaintenance": "⟦Ŭƥƈȯḿīƞɠ Ḿȧīƞŧḗƞȧƞƈḗ⟧",
+      "activeSchedules": "⟦Ȧƈŧīṽḗ şƈħḗḓŭŀḗş⟧",
+      "upcomingMaintenance": "⟦Ŭƥƈȯḿīƞɠ ḿȧīƞŧḗƞȧƞƈḗ⟧",
       "nextOn": "⟦Ƞḗẋŧ ȯƞ {{date}}⟧",
-      "completedMaintenance": "⟦Ƈȯḿƥŀḗŧḗḓ Ḿȧīƞŧḗƞȧƞƈḗ⟧",
+      "completedMaintenance": "⟦Ƈȯḿƥŀḗŧḗḓ ḿȧīƞŧḗƞȧƞƈḗ⟧",
       "compliance": "⟦Ƈȯḿƥŀīȧƞƈḗ {{percent}}%⟧",
-      "lastMaintenance": "⟦Ŀȧşŧ Ḿȧīƞŧḗƞȧƞƈḗ⟧",
+      "lastMaintenance": "⟦Ŀȧşŧ ḿȧīƞŧḗƞȧƞƈḗ⟧",
       "noHistory": "⟦Ƞȯ ħīşŧȯřẏ⟧",
       "maintenanceDataPending": "⟦Ḿȧīƞŧḗƞȧƞƈḗ ḓȧŧȧ ẇīŀŀ ȧƥƥḗȧř ȯƞƈḗ şƈħḗḓŭŀḗş ȧřḗ ƈȯƞƒīɠŭřḗḓ.⟧",
       "assetSummary": "⟦Ȧşşḗŧ şŭḿḿȧřẏ⟧",
@@ -356,9 +416,9 @@
     },
     "maintenance": {
       "noSchedules": "⟦Ƞȯ ḿȧīƞŧḗƞȧƞƈḗ şƈħḗḓŭŀḗş ƒȯŭƞḓ ƒȯř ŧħīş ȧşşḗŧ ẏḗŧ.⟧",
-      "totalSchedules": "⟦Ŧȯŧȧŀ Şƈħḗḓŭŀḗş⟧",
+      "totalSchedules": "⟦Ŧȯŧȧŀ şƈħḗḓŭŀḗş⟧",
       "active": "⟦Ȧƈŧīṽḗ⟧",
-      "complianceRate": "⟦Ƈȯḿƥŀīȧƞƈḗ Řȧŧḗ⟧",
+      "complianceRate": "⟦Ƈȯḿƥŀīȧƞƈḗ řȧŧḗ⟧",
       "history": "⟦Ḿȧīƞŧḗƞȧƞƈḗ ħīşŧȯřẏ⟧",
       "loggedBy": "⟦Ŀȯɠɠḗḓ ƀẏ {{name}}⟧",
       "system": "⟦şẏşŧḗḿ⟧",
@@ -377,7 +437,9 @@
       "location": "⟦Ŀȯƈȧŧīȯƞ⟧",
       "purchaseDate": "⟦Ƥŭřƈħȧşḗ ḓȧŧḗ⟧",
       "warrantyEnd": "⟦Ẇȧřřȧƞŧẏ ḗƞḓ⟧",
-      "notProvided": "⟦Ƞȯŧ ƥřȯṽīḓḗḓ⟧"
+      "notProvided": "⟦Ƞȯŧ ƥřȯṽīḓḗḓ⟧",
+      "lastAudited": "⟦Ŀȧşŧ ȧŭḓīŧḗḓ⟧",
+      "neverAudited": "⟦Ƞḗṽḗř ȧŭḓīŧḗḓ⟧"
     },
     "info": {
       "client": "⟦Ƈŀīḗƞŧ⟧",
@@ -392,7 +454,9 @@
       "assignedTo": "⟦Ȧşşīɠƞḗḓ ŧȯ⟧",
       "group": "⟦Ɠřȯŭƥ⟧",
       "groupSharedWorkspace": "⟦{{name}} · şħȧřḗḓ ẇȯřķşƥȧƈḗ⟧",
-      "groupBundle": "⟦{{name}} · ƀŭƞḓŀḗ⟧"
+      "groupBundle": "⟦{{name}} · ƀŭƞḓŀḗ⟧",
+      "importedFrom": "⟦Īḿƥȯřŧḗḓ ƒřȯḿ⟧",
+      "heldBy": "⟦Ħḗŀḓ ƀẏ⟧"
     },
     "typeDetails": {
       "workstation": "⟦Ẇȯřķşŧȧŧīȯƞ ḓḗŧȧīŀş⟧",
@@ -448,24 +512,23 @@
     }
   },
   "assetDetailHeader": {
-    "title": "⟦Ȧşşḗŧ Ḓḗŧȧīŀ Ħḗȧḓḗř⟧",
+    "title": "⟦Ȧşşḗŧ ḓḗŧȧīŀ ħḗȧḓḗř⟧",
     "description": "⟦Ħḗȧḓḗř ƈħřȯḿḗ ƒȯř ŧħḗ ȧşşḗŧ ḓḗŧȧīŀ ḗẋƥḗřīḗƞƈḗ īƞƈŀŭḓīƞɠ īḓḗƞŧīŧẏ, ƀȧḓɠḗş, ȧƞḓ řḗƒřḗşħ ȧƈŧīȯƞş⟧",
-    "backToAssets": "⟦Ɓȧƈķ ŧȯ Ȧşşḗŧş⟧",
-    "assetTag": "⟦Ȧşşḗŧ Ŧȧɠ: {{tag}}⟧",
+    "assetTag": "⟦Ȧşşḗŧ ŧȧɠ: {{tag}}⟧",
     "actions": {
-      "createTicket": "⟦Ƈřḗȧŧḗ Ŧīƈķḗŧ⟧",
+      "createTicket": "⟦Ƈřḗȧŧḗ ŧīƈķḗŧ⟧",
       "menu": "⟦Ȧƈŧīȯƞş⟧",
       "refreshing": "⟦Řḗƒřḗşħīƞɠ...⟧",
-      "refreshData": "⟦Řḗƒřḗşħ Ḓȧŧȧ⟧",
-      "rebootDevice": "⟦Řḗƀȯȯŧ Ḓḗṽīƈḗ⟧",
+      "refreshData": "⟦Řḗƒřḗşħ ḓȧŧȧ⟧",
+      "rebootDevice": "⟦Řḗƀȯȯŧ ḓḗṽīƈḗ⟧",
       "rebooting": "⟦Řḗƀȯȯŧīƞɠ...⟧",
-      "editAsset": "⟦Ḗḓīŧ Ȧşşḗŧ⟧",
-      "deleteAsset": "⟦Ḓḗŀḗŧḗ Ȧşşḗŧ⟧",
+      "editAsset": "⟦Ḗḓīŧ ȧşşḗŧ⟧",
+      "deleteAsset": "⟦Ḓḗŀḗŧḗ ȧşşḗŧ⟧",
       "printLabel": "⟦Ƥřīƞŧ ȧşşḗŧ ŀȧƀḗŀ⟧",
       "printPage": "⟦Ƥřīƞŧ ƥȧɠḗ⟧"
     },
     "values": {
-      "unknownClient": "⟦Ŭƞķƞȯẇƞ Ƈŀīḗƞŧ⟧"
+      "unknownClient": "⟦Ŭƞķƞȯẇƞ ƈŀīḗƞŧ⟧"
     },
     "reboot": {
       "title": "⟦Řḗƀȯȯŧ ḓḗṽīƈḗ?⟧",
@@ -474,19 +537,19 @@
     }
   },
   "assetDetailTabs": {
-    "title": "⟦Ȧşşḗŧ Ḓḗŧȧīŀ Ŧȧƀş⟧",
+    "title": "⟦Ȧşşḗŧ ḓḗŧȧīŀ ŧȧƀş⟧",
     "description": "⟦Ŧȧƀƀḗḓ ȧşşḗŧ ḓḗŧȧīŀ ƞȧṽīɠȧŧīȯƞ ƒȯř ȯṽḗřṽīḗẇ, ḿȧīƞŧḗƞȧƞƈḗ, ḓȯƈŭḿḗƞŧş, ħīşŧȯřẏ, ȧƞḓ řḗŀȧŧḗḓ řḗƈȯřḓş⟧",
     "tabs": {
-      "serviceHistory": "⟦Şḗřṽīƈḗ Ħīşŧȯřẏ⟧",
+      "serviceHistory": "⟦Şḗřṽīƈḗ ħīşŧȯřẏ⟧",
       "software": "⟦Şȯƒŧẇȧřḗ⟧",
       "maintenance": "⟦Ḿȧīƞŧḗƞȧƞƈḗ⟧",
-      "relatedAssets": "⟦Řḗŀȧŧḗḓ Ȧşşḗŧş⟧",
-      "documentsPasswords": "⟦Ḓȯƈŭḿḗƞŧş & Ƥȧşşẇȯřḓş⟧",
+      "relatedAssets": "⟦Řḗŀȧŧḗḓ ȧşşḗŧş⟧",
+      "documentsPasswords": "⟦Ḓȯƈŭḿḗƞŧş & ƥȧşşẇȯřḓş⟧",
       "timeline": "⟦Ŧīḿḗŀīƞḗ⟧"
     }
   },
   "assetDetailView": {
-    "title": "⟦Ȧşşḗŧ Ḓḗŧȧīŀ Ṽīḗẇ⟧",
+    "title": "⟦Ȧşşḗŧ ḓḗŧȧīŀ ṽīḗẇ⟧",
     "description": "⟦Ȧşşḗŧ ḓḗŧȧīŀ ƈȯḿƥȯşīŧīȯƞ ẇīŧħ ŀȯȧḓīƞɠ, ḗřřȯř, ḿḗŧřīƈş, ɠřīḓ ƥȧƞḗŀş, ȧƞḓ ḓḗŧȧīŀ ŧȧƀş⟧",
     "loading": "⟦Ŀȯȧḓīƞɠ ȧşşḗŧ ḓḗŧȧīŀş...⟧",
     "errors": {
@@ -494,8 +557,8 @@
       "notFound": "⟦Ȧşşḗŧ ƞȯŧ ƒȯŭƞḓ ȯř ẏȯŭ ḓȯ ƞȯŧ ħȧṽḗ ƥḗřḿīşşīȯƞ ŧȯ ṽīḗẇ īŧ.⟧"
     },
     "fields": {
-      "assetTag": "⟦Ȧşşḗŧ Ŧȧɠ⟧",
-      "serialNumber": "⟦Şḗřīȧŀ Ƞŭḿƀḗř⟧",
+      "assetTag": "⟦Ȧşşḗŧ ŧȧɠ⟧",
+      "serialNumber": "⟦Şḗřīȧŀ ƞŭḿƀḗř⟧",
       "assetType": "⟦Ŧẏƥḗ⟧",
       "client": "⟦Ƈŀīḗƞŧ⟧",
       "status": "⟦Şŧȧŧŭş⟧",
@@ -509,60 +572,60 @@
     }
   },
   "assetDetails": {
-    "title": "⟦Ȧşşḗŧ Ḓḗŧȧīŀş⟧",
+    "title": "⟦Ȧşşḗŧ ḓḗŧȧīŀş⟧",
     "description": "⟦Ƒŭŀŀ ȧşşḗŧ ḓḗŧȧīŀş ƥȧɠḗ ẇīŧħ şŭḿḿȧřẏ ƈȧřḓş, ȧşşȯƈīȧŧīȯƞş, ḓȯƈŭḿḗƞŧş, ȧƞḓ ȯƥḗřȧŧīȯƞȧŀ ȧƈŧīȯƞş⟧",
-    "assetTag": "⟦Ȧşşḗŧ Ŧȧɠ: {{tag}}⟧",
+    "assetTag": "⟦Ȧşşḗŧ ŧȧɠ: {{tag}}⟧",
     "loading": {
       "details": "⟦Ŀȯȧḓīƞɠ ḓḗŧȧīŀş...⟧"
     },
     "fields": {
       "status": "⟦Şŧȧŧŭş⟧",
-      "serialNumber": "⟦Şḗřīȧŀ Ƞŭḿƀḗř⟧",
+      "serialNumber": "⟦Şḗřīȧŀ ƞŭḿƀḗř⟧",
       "location": "⟦Ŀȯƈȧŧīȯƞ⟧",
       "client": "⟦Ƈŀīḗƞŧ⟧",
-      "purchaseDate": "⟦Ƥŭřƈħȧşḗ Ḓȧŧḗ⟧",
-      "warrantyEnd": "⟦Ẇȧřřȧƞŧẏ Ḗƞḓ⟧",
+      "purchaseDate": "⟦Ƥŭřƈħȧşḗ ḓȧŧḗ⟧",
+      "warrantyEnd": "⟦Ẇȧřřȧƞŧẏ ḗƞḓ⟧",
       "cpu": "⟦ƇƤŬ⟧",
       "ram": "⟦ŘȦḾ⟧",
       "storage": "⟦Şŧȯřȧɠḗ⟧",
       "gpu": "⟦ƓƤŬ⟧",
-      "lastLogin": "⟦Ŀȧşŧ Ŀȯɠīƞ⟧",
+      "lastLogin": "⟦Ŀȧşŧ ŀȯɠīƞ⟧",
       "managementIp": "⟦Ḿȧƞȧɠḗḿḗƞŧ ĪƤ⟧",
-      "portCount": "⟦Ƥȯřŧ Ƈȯŭƞŧ⟧",
-      "powerDraw": "⟦Ƥȯẇḗř Ḓřȧẇ⟧",
-      "firmwareVersion": "⟦Ƒīřḿẇȧřḗ Ṽḗřşīȯƞ⟧",
-      "poeSupport": "⟦ƤȯḖ Şŭƥƥȯřŧ⟧",
+      "portCount": "⟦Ƥȯřŧ ƈȯŭƞŧ⟧",
+      "powerDraw": "⟦Ƥȯẇḗř ḓřȧẇ⟧",
+      "firmwareVersion": "⟦Ƒīřḿẇȧřḗ ṽḗřşīȯƞ⟧",
+      "poeSupport": "⟦ƤȯḖ şŭƥƥȯřŧ⟧",
       "type": "⟦Ŧẏƥḗ⟧",
       "hypervisor": "⟦Ħẏƥḗřṽīşȯř⟧",
       "primaryIp": "⟦Ƥřīḿȧřẏ ĪƤ⟧",
-      "operatingSystem": "⟦Ȯƥḗřȧŧīƞɠ Şẏşŧḗḿ⟧",
+      "operatingSystem": "⟦Ȯƥḗřȧŧīƞɠ şẏşŧḗḿ⟧",
       "imei": "⟦ĪḾḖĪ⟧",
-      "phoneNumber": "⟦Ƥħȯƞḗ Ƞŭḿƀḗř⟧",
+      "phoneNumber": "⟦Ƥħȯƞḗ ƞŭḿƀḗř⟧",
       "carrier": "⟦Ƈȧřřīḗř⟧",
-      "supervisionStatus": "⟦Şŭƥḗřṽīşīȯƞ Şŧȧŧŭş⟧",
-      "ipAddress": "⟦ĪƤ Ȧḓḓřḗşş⟧",
-      "networkPrinter": "⟦Ƞḗŧẇȯřķ Ƥřīƞŧḗř⟧",
-      "colorSupport": "⟦Ƈȯŀȯř Şŭƥƥȯřŧ⟧",
-      "duplexSupport": "⟦Ḓŭƥŀḗẋ Şŭƥƥȯřŧ⟧",
-      "monthlyDutyCycle": "⟦Ḿȯƞŧħŀẏ Ḓŭŧẏ Ƈẏƈŀḗ⟧"
+      "supervisionStatus": "⟦Şŭƥḗřṽīşīȯƞ şŧȧŧŭş⟧",
+      "ipAddress": "⟦ĪƤ ȧḓḓřḗşş⟧",
+      "networkPrinter": "⟦Ƞḗŧẇȯřķ ƥřīƞŧḗř⟧",
+      "colorSupport": "⟦Ƈȯŀȯř şŭƥƥȯřŧ⟧",
+      "duplexSupport": "⟦Ḓŭƥŀḗẋ şŭƥƥȯřŧ⟧",
+      "monthlyDutyCycle": "⟦Ḿȯƞŧħŀẏ ḓŭŧẏ ƈẏƈŀḗ⟧"
     },
     "sections": {
-      "basicInformation": "⟦Ɓȧşīƈ Īƞƒȯřḿȧŧīȯƞ⟧",
-      "workstation": "⟦Ẇȯřķşŧȧŧīȯƞ Ḓḗŧȧīŀş⟧",
-      "networkDevice": "⟦Ƞḗŧẇȯřķ Ḓḗṽīƈḗ Ḓḗŧȧīŀş⟧",
-      "server": "⟦Şḗřṽḗř Ḓḗŧȧīŀş⟧",
-      "mobileDevice": "⟦Ḿȯƀīŀḗ Ḓḗṽīƈḗ Ḓḗŧȧīŀş⟧",
-      "printer": "⟦Ƥřīƞŧḗř Ḓḗŧȧīŀş⟧",
-      "relatedAssets": "⟦Řḗŀȧŧḗḓ Ȧşşḗŧş⟧"
+      "basicInformation": "⟦Ɓȧşīƈ īƞƒȯřḿȧŧīȯƞ⟧",
+      "workstation": "⟦Ẇȯřķşŧȧŧīȯƞ ḓḗŧȧīŀş⟧",
+      "networkDevice": "⟦Ƞḗŧẇȯřķ ḓḗṽīƈḗ ḓḗŧȧīŀş⟧",
+      "server": "⟦Şḗřṽḗř ḓḗŧȧīŀş⟧",
+      "mobileDevice": "⟦Ḿȯƀīŀḗ ḓḗṽīƈḗ ḓḗŧȧīŀş⟧",
+      "printer": "⟦Ƥřīƞŧḗř ḓḗŧȧīŀş⟧",
+      "relatedAssets": "⟦Řḗŀȧŧḗḓ ȧşşḗŧş⟧"
     },
     "maintenance": {
-      "activeSchedules": "⟦Ȧƈŧīṽḗ Şƈħḗḓŭŀḗş⟧",
+      "activeSchedules": "⟦Ȧƈŧīṽḗ şƈħḗḓŭŀḗş⟧",
       "overdue": "⟦Ȯṽḗřḓŭḗ⟧",
       "upcoming": "⟦Ŭƥƈȯḿīƞɠ⟧"
     },
     "tabs": {
       "details": "⟦Ḓḗŧȧīŀş⟧",
-      "relatedAssets": "⟦Řḗŀȧŧḗḓ Ȧşşḗŧş⟧",
+      "relatedAssets": "⟦Řḗŀȧŧḗḓ ȧşşḗŧş⟧",
       "documents": "⟦Ḓȯƈŭḿḗƞŧş⟧"
     },
     "relationships": {
@@ -592,8 +655,8 @@
       "switch": "⟦Şẇīŧƈħ⟧",
       "router": "⟦Řȯŭŧḗř⟧",
       "firewall": "⟦Ƒīřḗẇȧŀŀ⟧",
-      "access_point": "⟦Ȧƈƈḗşş Ƥȯīƞŧ⟧",
-      "load_balancer": "⟦Ŀȯȧḓ Ɓȧŀȧƞƈḗř⟧"
+      "access_point": "⟦Ȧƈƈḗşş ƥȯīƞŧ⟧",
+      "load_balancer": "⟦Ŀȯȧḓ ƀȧŀȧƞƈḗř⟧"
     },
     "relationshipTypes": {
       "affected": "⟦Ȧƒƒḗƈŧḗḓ⟧",
@@ -601,13 +664,13 @@
     }
   },
   "assetDocuments": {
-    "title": "⟦Ȧşşḗŧ Ḓȯƈŭḿḗƞŧş⟧",
+    "title": "⟦Ȧşşḗŧ ḓȯƈŭḿḗƞŧş⟧",
     "description": "⟦Ȧşşḗŧ ḓȯƈŭḿḗƞŧ ŀīşŧīƞɠ ȧƞḓ ȧŧŧȧƈħḿḗƞŧ şŭřƒȧƈḗ ƒȯř ƒīŀḗş ȧşşȯƈīȧŧḗḓ ẇīŧħ ȧƞ ȧşşḗŧ⟧"
   },
   "assetForm": {
-    "title": "⟦Ȧşşḗŧ Ƒȯřḿ⟧",
+    "title": "⟦Ȧşşḗŧ ƒȯřḿ⟧",
     "description": "⟦Ƥřīḿȧřẏ ȧşşḗŧ ƈřḗȧŧḗ ȧƞḓ ḗḓīŧ ƒȯřḿ ẇīŧħ īḓḗƞŧīŧẏ, ŀīƒḗƈẏƈŀḗ, ƈȯƞŧřȧƈŧ, ȧƞḓ ḿḗŧȧḓȧŧȧ ƒīḗŀḓş⟧",
-    "heading": "⟦Ḗḓīŧ Ȧşşḗŧ⟧",
+    "heading": "⟦Ḗḓīŧ ȧşşḗŧ⟧",
     "loading": {
       "assetDetails": "⟦Ŀȯȧḓīƞɠ ȧşşḗŧ ḓḗŧȧīŀş...⟧"
     },
@@ -618,61 +681,65 @@
       "locationsLoadFailed": "⟦Ŭƞȧƀŀḗ ŧȯ ŀȯȧḓ ŀȯƈȧŧīȯƞş ƒȯř ŧħīş ƈŀīḗƞŧ⟧",
       "updateFailed": "⟦Ƒȧīŀḗḓ ŧȯ ŭƥḓȧŧḗ ȧşşḗŧ⟧",
       "validation": "⟦Ƥŀḗȧşḗ ƒīẋ ŧħḗ ħīɠħŀīɠħŧḗḓ ƒīḗŀḓş ƀḗƒȯřḗ şȧṽīƞɠ.⟧",
-      "contactsLoadFailed": "⟦Ŭƞȧƀŀḗ ŧȯ ŀȯȧḓ ƈȯƞŧȧƈŧş ƒȯř ŧħīş ƈŀīḗƞŧ⟧"
+      "contactsLoadFailed": "⟦Ŭƞȧƀŀḗ ŧȯ ŀȯȧḓ ƈȯƞŧȧƈŧş ƒȯř ŧħīş ƈŀīḗƞŧ⟧",
+      "mspDefaultCompanyMissing": "⟦Ƞȯ ḓḗƒȧŭŀŧ ƈȯḿƥȧƞẏ īş ƈȯƞƒīɠŭřḗḓ ƒȯř ẏȯŭř ȯřɠȧƞīẑȧŧīȯƞ. Şḗŧ ȧ ḓḗƒȧŭŀŧ ƈȯḿƥȧƞẏ īƞ şḗŧŧīƞɠş ƀḗƒȯřḗ şȧṽīƞɠ ȧƞ ḾŞƤ-ȯẇƞḗḓ ȧşşḗŧ.⟧",
+      "mspDefaultCompanyLoadFailed": "⟦Ŭƞȧƀŀḗ ŧȯ ŀȯȧḓ ẏȯŭř ḓḗƒȧŭŀŧ ƈȯḿƥȧƞẏ řḗƈȯřḓ.⟧",
+      "holderSaveFailed": "⟦Ȧşşḗŧ şȧṽḗḓ, ƀŭŧ ŧħḗ ħȯŀḓḗř ẇȧş ƞȯŧ ƈħȧƞɠḗḓ: {{message}}⟧",
+      "holderSaveFailedCreate": "⟦Ȧşşḗŧ {{tag}} ẇȧş ƈřḗȧŧḗḓ, ƀŭŧ īŧ ƈȯŭŀḓ ƞȯŧ ƀḗ ƈħḗƈķḗḓ ȯŭŧ: {{message}}⟧"
     },
     "actions": {
       "viewClient": "⟦Ṽīḗẇ ƈŀīḗƞŧ⟧",
       "manageClientLocations": "⟦Ḿȧƞȧɠḗ ƈŀīḗƞŧ ŀȯƈȧŧīȯƞş⟧",
-      "saveChanges": "⟦Şȧṽḗ Ƈħȧƞɠḗş⟧",
-      "createVendor": "⟦Ƈřḗȧŧḗ ṽḗƞḓȯř⟧"
+      "createVendor": "⟦Ƈřḗȧŧḗ ṽḗƞḓȯř⟧",
+      "clearHolder": "⟦Ƈŀḗȧř ħȯŀḓḗř⟧"
     },
     "alerts": {
       "noLocationsSaved": "⟦Ŧħīş ƈŀīḗƞŧ ḓȯḗşƞ’ŧ ħȧṽḗ ȧƞẏ şȧṽḗḓ ŀȯƈȧŧīȯƞş ẏḗŧ. Ŭşḗ ƈŭşŧȯḿ ḗƞŧřẏ ȯř ƈřḗȧŧḗ ȯƞḗ ƒřȯḿ ŧħḗ ƈŀīḗƞŧ řḗƈȯřḓ.⟧"
     },
     "sections": {
-      "basicInformation": "⟦Ɓȧşīƈ Īƞƒȯřḿȧŧīȯƞ⟧",
-      "clientAndLocation": "⟦Ƈŀīḗƞŧ & Ŀȯƈȧŧīȯƞ⟧",
-      "assetBasics": "⟦Ȧşşḗŧ Ɓȧşīƈş⟧",
-      "procurement": "⟦Ḿȧķḗ & Ƥŭřƈħȧşḗ⟧"
+      "basicInformation": "⟦Ɓȧşīƈ īƞƒȯřḿȧŧīȯƞ⟧",
+      "clientAndLocation": "⟦Ƈŀīḗƞŧ & ŀȯƈȧŧīȯƞ⟧",
+      "assetBasics": "⟦Ȧşşḗŧ ƀȧşīƈş⟧",
+      "procurement": "⟦Ḿȧķḗ & ƥŭřƈħȧşḗ⟧"
     },
     "fields": {
       "customLocationOption": "⟦Ƈŭşŧȯḿ ŀȯƈȧŧīȯƞ⟧",
-      "osType": "⟦ȮŞ Ŧẏƥḗ⟧",
-      "osVersion": "⟦ȮŞ Ṽḗřşīȯƞ⟧",
-      "cpuModel": "⟦ƇƤŬ Ḿȯḓḗŀ⟧",
-      "cpuCores": "⟦ƇƤŬ Ƈȯřḗş⟧",
+      "osType": "⟦ȮŞ ŧẏƥḗ⟧",
+      "osVersion": "⟦ȮŞ ṽḗřşīȯƞ⟧",
+      "cpuModel": "⟦ƇƤŬ ḿȯḓḗŀ⟧",
+      "cpuCores": "⟦ƇƤŬ ƈȯřḗş⟧",
       "ramGb": "⟦ŘȦḾ (ƓƁ)⟧",
-      "storageType": "⟦Şŧȯřȧɠḗ Ŧẏƥḗ⟧",
-      "storageCapacityGb": "⟦Şŧȯřȧɠḗ Ƈȧƥȧƈīŧẏ (ƓƁ)⟧",
-      "gpuModel": "⟦ƓƤŬ Ḿȯḓḗŀ⟧",
-      "deviceType": "⟦Ḓḗṽīƈḗ Ŧẏƥḗ⟧",
+      "storageType": "⟦Şŧȯřȧɠḗ ŧẏƥḗ⟧",
+      "storageCapacityGb": "⟦Şŧȯřȧɠḗ ƈȧƥȧƈīŧẏ (ƓƁ)⟧",
+      "gpuModel": "⟦ƓƤŬ ḿȯḓḗŀ⟧",
+      "deviceType": "⟦Ḓḗṽīƈḗ ŧẏƥḗ⟧",
       "managementIp": "⟦Ḿȧƞȧɠḗḿḗƞŧ ĪƤ⟧",
-      "portCount": "⟦Ƥȯřŧ Ƈȯŭƞŧ⟧",
-      "firmwareVersion": "⟦Ƒīřḿẇȧřḗ Ṽḗřşīȯƞ⟧",
-      "powerDrawWatts": "⟦Ƥȯẇḗř Ḓřȧẇ (Ẇȧŧŧş)⟧",
+      "portCount": "⟦Ƥȯřŧ ƈȯŭƞŧ⟧",
+      "firmwareVersion": "⟦Ƒīřḿẇȧřḗ ṽḗřşīȯƞ⟧",
+      "powerDrawWatts": "⟦Ƥȯẇḗř ḓřȧẇ (ẇȧŧŧş)⟧",
       "supportsPoe": "⟦Şŭƥƥȯřŧş ƤȯḖ⟧",
       "primaryIp": "⟦Ƥřīḿȧřẏ ĪƤ⟧",
-      "raidConfig": "⟦ŘȦĪḒ Ƈȯƞƒīɠ⟧",
-      "virtualMachine": "⟦Ṽīřŧŭȧŀ Ḿȧƈħīƞḗ⟧",
+      "raidConfig": "⟦ŘȦĪḒ ƈȯƞƒīɠ⟧",
+      "virtualMachine": "⟦Ṽīřŧŭȧŀ ḿȧƈħīƞḗ⟧",
       "hypervisor": "⟦Ħẏƥḗřṽīşȯř⟧",
       "model": "⟦Ḿȯḓḗŀ⟧",
       "imei": "⟦ĪḾḖĪ⟧",
-      "phoneNumber": "⟦Ƥħȯƞḗ Ƞŭḿƀḗř⟧",
+      "phoneNumber": "⟦Ƥħȯƞḗ ƞŭḿƀḗř⟧",
       "carrier": "⟦Ƈȧřřīḗř⟧",
-      "supervisedDevice": "⟦Şŭƥḗřṽīşḗḓ Ḓḗṽīƈḗ⟧",
-      "ipAddress": "⟦ĪƤ Ȧḓḓřḗşş⟧",
-      "monthlyDutyCycle": "⟦Ḿȯƞŧħŀẏ Ḓŭŧẏ Ƈẏƈŀḗ⟧",
-      "networkPrinter": "⟦Ƞḗŧẇȯřķ Ƥřīƞŧḗř⟧",
-      "colorSupport": "⟦Ƈȯŀȯř Şŭƥƥȯřŧ⟧",
-      "duplexSupport": "⟦Ḓŭƥŀḗẋ Şŭƥƥȯřŧ⟧",
+      "supervisedDevice": "⟦Şŭƥḗřṽīşḗḓ ḓḗṽīƈḗ⟧",
+      "ipAddress": "⟦ĪƤ ȧḓḓřḗşş⟧",
+      "monthlyDutyCycle": "⟦Ḿȯƞŧħŀẏ ḓŭŧẏ ƈẏƈŀḗ⟧",
+      "networkPrinter": "⟦Ƞḗŧẇȯřķ ƥřīƞŧḗř⟧",
+      "colorSupport": "⟦Ƈȯŀȯř şŭƥƥȯřŧ⟧",
+      "duplexSupport": "⟦Ḓŭƥŀḗẋ şŭƥƥȯřŧ⟧",
       "client": "⟦Ƈŀīḗƞŧ⟧",
-      "primaryLocation": "⟦Ƥřīḿȧřẏ Ŀȯƈȧŧīȯƞ⟧",
+      "primaryLocation": "⟦Ƥřīḿȧřẏ ŀȯƈȧŧīȯƞ⟧",
       "name": "⟦Ƞȧḿḗ⟧",
-      "assetTag": "⟦Ȧşşḗŧ Ŧȧɠ⟧",
-      "serialNumber": "⟦Şḗřīȧŀ Ƞŭḿƀḗř⟧",
+      "assetTag": "⟦Ȧşşḗŧ ŧȧɠ⟧",
+      "serialNumber": "⟦Şḗřīȧŀ ƞŭḿƀḗř⟧",
       "status": "⟦Şŧȧŧŭş⟧",
-      "purchaseDate": "⟦Ƥŭřƈħȧşḗ Ḓȧŧḗ⟧",
-      "warrantyEndDate": "⟦Ẇȧřřȧƞŧẏ Ḗƞḓ Ḓȧŧḗ⟧",
+      "purchaseDate": "⟦Ƥŭřƈħȧşḗ ḓȧŧḗ⟧",
+      "warrantyEndDate": "⟦Ẇȧřřȧƞŧẏ ḗƞḓ ḓȧŧḗ⟧",
       "assetType": "⟦Ŧẏƥḗ⟧",
       "assignedTo": "⟦Ȧşşīɠƞḗḓ ŧȯ⟧",
       "manufacturer": "⟦Ḿȧƞŭƒȧƈŧŭřḗř⟧",
@@ -680,7 +747,9 @@
       "purchaseCost": "⟦Ƥŭřƈħȧşḗ ƈȯşŧ⟧",
       "orderNumber": "⟦Ȯřḓḗř ƞȯ.⟧",
       "billingProfile": "⟦Ɓīŀŀīƞɠ ƥřȯƒīŀḗ⟧",
-      "ownership": "⟦Ȯẇƞḗřşħīƥ⟧"
+      "ownership": "⟦Ȯẇƞḗřşħīƥ⟧",
+      "heldBy": "⟦Ħḗŀḓ ƀẏ⟧",
+      "requestable": "⟦Řḗʠŭḗşŧȧƀŀḗ⟧"
     },
     "placeholders": {
       "loadingClients": "⟦Ŀȯȧḓīƞɠ ƈŀīḗƞŧş…⟧",
@@ -696,7 +765,8 @@
       "noVendor": "⟦Ƞȯ ṽḗƞḓȯř⟧",
       "selectVendor": "⟦Şḗŀḗƈŧ ȧ ṽḗƞḓȯř⟧",
       "purchaseCost": "⟦0.00⟧",
-      "clientDefaultProfile": "⟦Ƈŀīḗƞŧ ḓḗƒȧŭŀŧ⟧"
+      "clientDefaultProfile": "⟦Ƈŀīḗƞŧ ḓḗƒȧŭŀŧ⟧",
+      "loadingOwnCompany": "⟦Ŀȯȧḓīƞɠ ẏȯŭř ƈȯḿƥȧƞẏ…⟧"
     },
     "statusOptions": {
       "active": "⟦Ȧƈŧīṽḗ⟧",
@@ -707,8 +777,8 @@
       "switch": "⟦Şẇīŧƈħ⟧",
       "router": "⟦Řȯŭŧḗř⟧",
       "firewall": "⟦Ƒīřḗẇȧŀŀ⟧",
-      "access_point": "⟦Ȧƈƈḗşş Ƥȯīƞŧ⟧",
-      "load_balancer": "⟦Ŀȯȧḓ Ɓȧŀȧƞƈḗř⟧"
+      "access_point": "⟦Ȧƈƈḗşş ƥȯīƞŧ⟧",
+      "load_balancer": "⟦Ŀȯȧḓ ƀȧŀȧƞƈḗř⟧"
     },
     "storageTypes": {
       "ssd": "⟦ŞŞḒ⟧",
@@ -725,34 +795,44 @@
       "android": "⟦Ȧƞḓřȯīḓ⟧"
     },
     "typeDetails": {
-      "workstation": "⟦Ẇȯřķşŧȧŧīȯƞ Ḓḗŧȧīŀş⟧",
-      "networkDevice": "⟦Ƞḗŧẇȯřķ Ḓḗṽīƈḗ Ḓḗŧȧīŀş⟧",
-      "server": "⟦Şḗřṽḗř Ḓḗŧȧīŀş⟧",
-      "mobileDevice": "⟦Ḿȯƀīŀḗ Ḓḗṽīƈḗ Ḓḗŧȧīŀş⟧",
-      "printer": "⟦Ƥřīƞŧḗř Ḓḗŧȧīŀş⟧",
-      "custom": "⟦{{typeName}} Ḓḗŧȧīŀş⟧"
+      "workstation": "⟦Ẇȯřķşŧȧŧīȯƞ ḓḗŧȧīŀş⟧",
+      "networkDevice": "⟦Ƞḗŧẇȯřķ ḓḗṽīƈḗ ḓḗŧȧīŀş⟧",
+      "server": "⟦Şḗřṽḗř ḓḗŧȧīŀş⟧",
+      "mobileDevice": "⟦Ḿȯƀīŀḗ ḓḗṽīƈḗ ḓḗŧȧīŀş⟧",
+      "printer": "⟦Ƥřīƞŧḗř ḓḗŧȧīŀş⟧",
+      "custom": "⟦{{typeName}} ḓḗŧȧīŀş⟧"
     },
     "additionalFields": "⟦Ȧḓḓīŧīȯƞȧŀ ƒīḗŀḓş⟧",
     "help": {
-      "assignedTo": "⟦Īƞ ŧħḗ ƈŀīḗƞŧ ƥȯřŧȧŀ, ƥḗȯƥŀḗ ẇīŧħ ŀīḿīŧḗḓ ṽīşīƀīŀīŧẏ şḗḗ ŧħīş ḓḗṽīƈḗ ȯƞŀẏ īƒ īŧ īş ȧşşīɠƞḗḓ ŧȯ ŧħḗḿ ȯř ŧȯ şȯḿḗȯƞḗ ẇħȯ řḗƥȯřŧş ŧȯ ŧħḗḿ.⟧"
+      "assignedTo": "⟦Īƞ ŧħḗ ƈŀīḗƞŧ ƥȯřŧȧŀ, ƥḗȯƥŀḗ ẇīŧħ ŀīḿīŧḗḓ ṽīşīƀīŀīŧẏ şḗḗ ŧħīş ḓḗṽīƈḗ ȯƞŀẏ īƒ īŧ īş ȧşşīɠƞḗḓ ŧȯ ŧħḗḿ ȯř ŧȯ şȯḿḗȯƞḗ ẇħȯ řḗƥȯřŧş ŧȯ ŧħḗḿ.⟧",
+      "mspOwnedClient": "⟦ḾŞƤ-ȯẇƞḗḓ ȧşşḗŧş ƀḗŀȯƞɠ ŧȯ ẏȯŭř ȯẇƞ ƈȯḿƥȧƞẏ ({{companyName}}).⟧",
+      "heldBy": "⟦Şȧṽīƞɠ ƈħḗƈķş ŧħḗ ȧşşḗŧ ȯŭŧ ŧȯ ŧħīş ħȯŀḓḗř. Ƈŀḗȧř īŧ ŧȯ ƈħḗƈķ ŧħḗ ȧşşḗŧ īƞ.⟧"
     },
     "ownership": {
       "client": "⟦Ƈŀīḗƞŧ-ȯẇƞḗḓ⟧",
       "msp": "⟦ḾŞƤ-ȯẇƞḗḓ⟧"
+    },
+    "create": {
+      "success": "⟦Ȧşşḗŧ {{tag}} ƈřḗȧŧḗḓ⟧",
+      "autoTag": "⟦Ȧşşīɠƞ ƞḗẋŧ ȧŭŧȯḿȧŧīƈ ŧȧɠ⟧",
+      "preview": "⟦Ƞḗẋŧ ŧȧɠ ƥřḗṽīḗẇ: {{tag}} (ƥřḗṽīḗẇ ḓȯḗş ƞȯŧ řḗşḗřṽḗ ȧ ƞŭḿƀḗř)⟧",
+      "selectClient": "⟦Şḗŀḗƈŧ ȧ ƈŀīḗƞŧ ŧȯ ƥřḗṽīḗẇ⟧",
+      "addAnother": "⟦Şȧṽḗ ȧƞḓ ȧḓḓ ȧƞȯŧħḗř⟧",
+      "submit": "⟦Ƈřḗȧŧḗ ȧşşḗŧ⟧"
     }
   },
   "assetFormClient": {
-    "title": "⟦Ȧşşḗŧ Ƒȯřḿ Ƈŀīḗƞŧ⟧",
+    "title": "⟦Ȧşşḗŧ ƒȯřḿ ƈŀīḗƞŧ⟧",
     "description": "⟦Ƈŀīḗƞŧ-ȯƞŀẏ ḓẏƞȧḿīƈ ẇřȧƥƥḗř ƒȯř ŧħḗ ȧşşḗŧ ƒȯřḿ ȧƞḓ ḗḓīŧ şķḗŀḗŧȯƞ ḗẋƥḗřīḗƞƈḗ⟧",
-    "loadingTitle": "⟦Ḗḓīŧ Ȧşşḗŧ⟧"
+    "loadingTitle": "⟦Ḗḓīŧ ȧşşḗŧ⟧"
   },
   "assetMetricsBanner": {
-    "title": "⟦Ȧşşḗŧ Ḿḗŧřīƈş Ɓȧƞƞḗř⟧",
+    "title": "⟦Ȧşşḗŧ ḿḗŧřīƈş ƀȧƞƞḗř⟧",
     "description": "⟦Ḿḗŧřīƈ ƈȧřḓş ȧƞḓ řȯŀŀŭƥş ƒȯř ŧīƈķḗŧş, ḿȧīƞŧḗƞȧƞƈḗ, ŭƥŧīḿḗ, ȧƞḓ ȧşşḗŧ ħḗȧŀŧħ īƞḓīƈȧŧȯřş⟧",
     "labels": {
-      "healthStatus": "⟦Ħḗȧŀŧħ Şŧȧŧŭş⟧",
-      "openTickets": "⟦Ȯƥḗƞ Ŧīƈķḗŧş⟧",
-      "securityStatus": "⟦Şḗƈŭřīŧẏ Şŧȧŧŭş⟧",
+      "healthStatus": "⟦Ħḗȧŀŧħ şŧȧŧŭş⟧",
+      "openTickets": "⟦Ȯƥḗƞ ŧīƈķḗŧş⟧",
+      "securityStatus": "⟦Şḗƈŭřīŧẏ şŧȧŧŭş⟧",
       "warranty": "⟦Ẇȧřřȧƞŧẏ⟧"
     },
     "healthStatuses": {
@@ -763,29 +843,29 @@
     },
     "securityStatuses": {
       "secure": "⟦Şḗƈŭřḗ⟧",
-      "missingPatches": "⟦{{count}} Ḿīşşīƞɠ Ƥȧŧƈħḗş⟧",
+      "missingPatches": "⟦{{count}} ḿīşşīƞɠ ƥȧŧƈħḗş⟧",
       "critical": "⟦Ƈřīŧīƈȧŀ⟧",
       "unknown": "⟦Ŭƞķƞȯẇƞ⟧"
     },
     "openTickets": {
-      "active": "⟦[{{count}} Ȧƈŧīṽḗ]⟧"
+      "active": "⟦[{{count}} ȧƈŧīṽḗ]⟧"
     },
     "warrantyStatuses": {
-      "expiresIn": "⟦Ḗẋƥīřḗş īƞ {{count}} Ḓȧẏş⟧",
+      "expiresIn": "⟦Ḗẋƥīřḗş īƞ {{count}} ḓȧẏş⟧",
       "expired": "⟦Ḗẋƥīřḗḓ⟧",
       "unknown": "⟦Ŭƞķƞȯẇƞ⟧"
     }
   },
   "assetPatchStatusSection": {
-    "title": "⟦Ȧşşḗŧ Ƥȧŧƈħ Şŧȧŧŭş Şḗƈŧīȯƞ⟧",
+    "title": "⟦Ȧşşḗŧ ƥȧŧƈħ şŧȧŧŭş şḗƈŧīȯƞ⟧",
     "description": "⟦Ḗƞŧḗřƥřīşḗ ƥȧŧƈħ ȧƞḓ ȧƞŧīṽīřŭş şŧȧŧŭş ẇřȧƥƥḗř şħȯẇƞ īƞ ŧħḗ ȧşşḗŧ ḓḗŧȧīŀ ḗẋƥḗřīḗƞƈḗ⟧",
-    "heading": "⟦Ƥȧŧƈħ Şŧȧŧŭş⟧",
+    "heading": "⟦Ƥȧŧƈħ şŧȧŧŭş⟧",
     "compliance": {
       "unknown": "⟦Ŭƞķƞȯẇƞ⟧",
-      "actionRequired": "⟦Ȧƈŧīȯƞ Řḗʠŭīřḗḓ⟧",
-      "updatesAvailable": "⟦Ŭƥḓȧŧḗş Ȧṽȧīŀȧƀŀḗ⟧",
-      "minorUpdates": "⟦Ḿīƞȯř Ŭƥḓȧŧḗş⟧",
-      "upToDate": "⟦Ŭƥ ŧȯ Ḓȧŧḗ⟧"
+      "actionRequired": "⟦Ȧƈŧīȯƞ řḗʠŭīřḗḓ⟧",
+      "updatesAvailable": "⟦Ŭƥḓȧŧḗş ȧṽȧīŀȧƀŀḗ⟧",
+      "minorUpdates": "⟦Ḿīƞȯř ŭƥḓȧŧḗş⟧",
+      "upToDate": "⟦Ŭƥ ŧȯ ḓȧŧḗ⟧"
     },
     "relativeTime": {
       "never": "⟦Ƞḗṽḗř⟧",
@@ -795,18 +875,18 @@
       "daysAgo": "⟦{{count}}ḓ ȧɠȯ⟧"
     },
     "labels": {
-      "osPatches": "⟦ȮŞ Ƥȧŧƈħḗş⟧",
+      "osPatches": "⟦ȮŞ ƥȧŧƈħḗş⟧",
       "software": "⟦Şȯƒŧẇȧřḗ⟧",
       "failed": "⟦Ƒȧīŀḗḓ⟧",
-      "lastScan": "⟦Ŀȧşŧ Şƈȧƞ⟧",
+      "lastScan": "⟦Ŀȧşŧ şƈȧƞ⟧",
       "pending": "⟦ƥḗƞḓīƞɠ⟧",
       "patches": "⟦ƥȧŧƈħḗş⟧"
     }
   },
   "assetSoftwareInventory": {
-    "title": "⟦Ȧşşḗŧ Şȯƒŧẇȧřḗ Īƞṽḗƞŧȯřẏ⟧",
+    "title": "⟦Ȧşşḗŧ şȯƒŧẇȧřḗ īƞṽḗƞŧȯřẏ⟧",
     "description": "⟦Ḗƞŧḗřƥřīşḗ şȯƒŧẇȧřḗ īƞṽḗƞŧȯřẏ ẇřȧƥƥḗř ƒȯř īƞşŧȧŀŀḗḓ şȯƒŧẇȧřḗ ȧƞḓ ṽḗřşīȯƞ ḓȧŧȧ⟧",
-    "heading": "⟦Şȯƒŧẇȧřḗ Īƞṽḗƞŧȯřẏ⟧",
+    "heading": "⟦Şȯƒŧẇȧřḗ īƞṽḗƞŧȯřẏ⟧",
     "searchPlaceholder": "⟦Şḗȧřƈħ şȯƒŧẇȧřḗ...⟧",
     "appsCount": "⟦{{count}} ȧƥƥş⟧",
     "unknownName": "⟦Ŭƞķƞȯẇƞ⟧",
@@ -820,11 +900,13 @@
     "connectionTypes": {
       "teamviewer": "⟦ŦḗȧḿṼīḗẇḗř⟧",
       "vnc": "⟦ṼȠƇ⟧",
-      "rdp": "⟦ŘḒƤ⟧"
+      "rdp": "⟦ŘḒƤ⟧",
+      "ninjaoneRemote": "⟦ȠīƞĵȧȮƞḗ Řḗḿȯŧḗ⟧",
+      "generic": "⟦Řḗḿȯŧḗ şḗşşīȯƞ⟧"
     },
     "remoteDesktop": "⟦Řḗḿȯŧḗ Ḓḗşķŧȯƥ⟧",
-    "remoteShell": "⟦Řḗḿȯŧḗ Şħḗŀŀ⟧",
-    "remoteAccess": "⟦Řḗḿȯŧḗ Ȧƈƈḗşş⟧",
+    "remoteShell": "⟦Řḗḿȯŧḗ şħḗŀŀ⟧",
+    "remoteAccess": "⟦Řḗḿȯŧḗ ȧƈƈḗşş⟧",
     "deviceOverdue": "⟦Ḓḗṽīƈḗ īş ȯṽḗřḓŭḗ⟧",
     "deviceOffline": "⟦Ḓḗṽīƈḗ īş ȯƒƒŀīƞḗ⟧",
     "errors": {
@@ -849,10 +931,9 @@
       "addTitle": "⟦Ȧḓḓ řḗḿȯŧḗ ȧƈƈḗşş ŀīƞķ⟧",
       "editTitle": "⟦Ḗḓīŧ řḗḿȯŧḗ ȧƈƈḗşş ŀīƞķ⟧",
       "cancel": "⟦Ƈȧƞƈḗŀ⟧",
-      "save": "⟦Şȧṽḗ⟧",
       "label": "⟦Ɓŭŧŧȯƞ ŀȧƀḗŀ⟧",
       "template": "⟦ŬŘĿ ŧḗḿƥŀȧŧḗ⟧",
-      "ninjaExample": "⟦ȠīƞĵȧȮƞḗ ḓḗṽīƈḗ ḓȧşħƀȯȧřḓ ḗẋȧḿƥŀḗ: ħŧŧƥş://ȧƥƥ.ƞīƞĵȧřḿḿ.ƈȯḿ/#/ḓḗṽīƈḗḒȧşħƀȯȧřḓ/{ȧşşḗŧ.řḿḿ_ḓḗṽīƈḗ_īḓ}/ȯṽḗřṽīḗẇ. Řḗƥŀȧƈḗ ŧħḗ ħȯşŧ ẇīŧħ ẏȯŭř ȠīƞĵȧȮƞḗ řḗɠīȯƞ: ȧƥƥ, ḗŭ, ƈȧ, ȯƈ ȯř ŭş2 .ƞīƞĵȧřḿḿ.ƈȯḿ.⟧",
+      "ninjaExample": "⟦ȠīƞĵȧȮƞḗ ḓḗṽīƈḗ ḓȧşħƀȯȧřḓ ḗẋȧḿƥŀḗ: ħŧŧƥş://ȧƥƥ.ƞīƞĵȧřḿḿ.ƈȯḿ/#/ḓḗṽīƈḗḒȧşħƀȯȧřḓ/{ȧşşḗŧ.řḿḿ_ḓḗṽīƈḗ_īḓ}/ȯṽḗřṽīḗẇ. Řḗƥŀȧƈḗ ȧƥƥ īƞ ŧħḗ ħȯşŧ ẇīŧħ ẏȯŭř ȠīƞĵȧȮƞḗ řḗɠīȯƞ: ȧƥƥ, ḗŭ, ƈȧ, ȯƈ, ȯř ŭş2.⟧",
       "tokens": "⟦Ŭşḗ {ȧşşḗŧ.ƞȧḿḗ}, {ȧşşḗŧ.ȧşşḗŧ_ŧȧɠ}, {ȧşşḗŧ.şḗřīȧŀ_ƞŭḿƀḗř}, {ȧşşḗŧ.řḿḿ_ḓḗṽīƈḗ_īḓ}, {ȧşşḗŧ.řḿḿ_ƥřȯṽīḓḗř}, {ȧşşḗŧ.řḿḿ_ȯřɠȧƞīẑȧŧīȯƞ_īḓ}, {ƈŀīḗƞŧ.ƞȧḿḗ}, ȧƞḓ {ƒīḗŀḓ.<key>} ẇīŧħ ƈŭşŧȯḿ ƒīḗŀḓ ķḗẏş ḓḗƒīƞḗḓ īƞ Şḗŧŧīƞɠş → Ȧşşḗŧş → Ȧşşḗŧ ŧẏƥḗş.⟧",
       "errors": {
         "load": "⟦Ƒȧīŀḗḓ ŧȯ ŀȯȧḓ řḗḿȯŧḗ ȧƈƈḗşş ŀīƞķş.⟧",
@@ -883,7 +964,7 @@
     "assetNotFound": "⟦Ȧşşḗŧ ƞȯŧ ƒȯŭƞḓ⟧"
   },
   "assetEdit": {
-    "pageTitle": "⟦Ḗḓīŧ Ȧşşḗŧ⟧"
+    "pageTitle": "⟦Ḗḓīŧ ȧşşḗŧ⟧"
   },
   "associatedAssets": {
     "title": "⟦Ȧşşḗŧş⟧",
@@ -892,7 +973,7 @@
       "assets": "⟦Ŀȯȧḓīƞɠ ȧşşḗŧş...⟧"
     },
     "actions": {
-      "addAsset": "⟦Ȧḓḓ Ȧşşḗŧ⟧",
+      "addAsset": "⟦Ȧḓḓ ȧşşḗŧ⟧",
       "showLess": "⟦Şħȯẇ ŀḗşş⟧",
       "moreAssets_one": "⟦{{count}} ḿȯřḗ ȧşşḗŧ⟧",
       "moreAssets_other": "⟦{{count}} ḿȯřḗ ȧşşḗŧş⟧",
@@ -921,14 +1002,14 @@
     },
     "empty": {
       "noneAssociated": "⟦Ƞȯ ȧşşḗŧş ȧşşȯƈīȧŧḗḓ ẇīŧħ ŧħīş ŧīƈķḗŧ.⟧",
-      "unknownAsset": "⟦Ŭƞķƞȯẇƞ Ȧşşḗŧ⟧"
+      "unknownAsset": "⟦Ŭƞķƞȯẇƞ ȧşşḗŧ⟧"
     },
     "dialog": {
-      "title": "⟦Ȧḓḓ Ȧşşḗŧ⟧",
+      "title": "⟦Ȧḓḓ ȧşşḗŧ⟧",
       "loadingAssets": "⟦Ŀȯȧḓīƞɠ ȧşşḗŧş...⟧",
       "selectedAssetsLabel": "⟦Şḗŀḗƈŧḗḓ:⟧",
       "search": {
-        "label": "⟦Şḗȧřƈħ Ȧşşḗŧş⟧",
+        "label": "⟦Şḗȧřƈħ ȧşşḗŧş⟧",
         "placeholder": "⟦Şḗȧřƈħ ƀẏ ƞȧḿḗ, ŧȧɠ, ȯř şḗřīȧŀ...⟧"
       },
       "empty": {
@@ -939,23 +1020,23 @@
         "placeholder": "⟦Ŧẏƥḗ...⟧"
       },
       "actions": {
-        "addAssets_one": "⟦Ȧḓḓ Ȧşşḗŧ⟧",
-        "addAssets_other": "⟦Ȧḓḓ Ȧşşḗŧş⟧",
-        "addAssets_few": "⟦Ȧḓḓ Ȧşşḗŧş⟧",
-        "addAssets_many": "⟦Ȧḓḓ Ȧşşḗŧş⟧"
+        "addAssets_one": "⟦Ȧḓḓ ȧşşḗŧ⟧",
+        "addAssets_other": "⟦Ȧḓḓ ȧşşḗŧş⟧",
+        "addAssets_few": "⟦Ȧḓḓ ȧşşḗŧş⟧",
+        "addAssets_many": "⟦Ȧḓḓ ȧşşḗŧş⟧"
       }
     },
     "table": {
       "name": "⟦Ƞȧḿḗ⟧",
-      "assetTag": "⟦Ȧşşḗŧ Ŧȧɠ⟧",
+      "assetTag": "⟦Ȧşşḗŧ ŧȧɠ⟧",
       "type": "⟦Ŧẏƥḗ⟧",
       "status": "⟦Şŧȧŧŭş⟧"
     },
     "assetTypes": {
       "workstation": "⟦Ẇȯřķşŧȧŧīȯƞ⟧",
       "server": "⟦Şḗřṽḗř⟧",
-      "network_device": "⟦Ƞḗŧẇȯřķ Ḓḗṽīƈḗ⟧",
-      "mobile_device": "⟦Ḿȯƀīŀḗ Ḓḗṽīƈḗ⟧",
+      "network_device": "⟦Ƞḗŧẇȯřķ ḓḗṽīƈḗ⟧",
+      "mobile_device": "⟦Ḿȯƀīŀḗ ḓḗṽīƈḗ⟧",
       "printer": "⟦Ƥřīƞŧḗř⟧"
     },
     "relationshipTypes": {
@@ -964,16 +1045,16 @@
     }
   },
   "createTicketFromAssetButton": {
-    "title": "⟦Ƈřḗȧŧḗ Ŧīƈķḗŧ ƒřȯḿ Ȧşşḗŧ⟧",
+    "title": "⟦Ƈřḗȧŧḗ ŧīƈķḗŧ ƒřȯḿ ȧşşḗŧ⟧",
     "description": "⟦Ŧīƈķḗŧ ƈřḗȧŧīȯƞ ƒŀȯẇ ŀȧŭƞƈħḗḓ ƒřȯḿ ȧƞ ȧşşḗŧ ẇīŧħ ƀȯȧřḓ, şŧȧŧŭş, ȧƞḓ ƈȧŧḗɠȯřẏ şḗŀḗƈŧīȯƞ⟧",
     "register": {
-      "label": "⟦Ƈřḗȧŧḗ Ŧīƈķḗŧ ƒřȯḿ Ȧşşḗŧ⟧",
-      "title": "⟦Ƈřḗȧŧḗ Ŧīƈķḗŧ ƒřȯḿ Ȧşşḗŧ⟧"
+      "label": "⟦Ƈřḗȧŧḗ ŧīƈķḗŧ ƒřȯḿ ȧşşḗŧ⟧",
+      "title": "⟦Ƈřḗȧŧḗ ŧīƈķḗŧ ƒřȯḿ ȧşşḗŧ⟧"
     },
     "defaultTitle": "⟦Īşşŭḗ ẇīŧħ {{name}}⟧",
     "actions": {
-      "open": "⟦Ƈřḗȧŧḗ Ŧīƈķḗŧ⟧",
-      "create": "⟦Ƈřḗȧŧḗ Ŧīƈķḗŧ⟧",
+      "open": "⟦Ƈřḗȧŧḗ ŧīƈķḗŧ⟧",
+      "create": "⟦Ƈřḗȧŧḗ ŧīƈķḗŧ⟧",
       "creating": "⟦Ƈřḗȧŧīƞɠ...⟧"
     },
     "fields": {
@@ -1009,7 +1090,7 @@
     }
   },
   "deleteAssetButton": {
-    "title": "⟦Ḓḗŀḗŧḗ Ȧşşḗŧ Ɓŭŧŧȯƞ⟧",
+    "title": "⟦Ḓḗŀḗŧḗ ȧşşḗŧ ƀŭŧŧȯƞ⟧",
     "description": "⟦Ḓḗŀḗŧḗ ƈȯƞƒīřḿȧŧīȯƞ ƒŀȯẇ ƒȯř řḗḿȯṽīƞɠ ȧƞ ȧşşḗŧ řḗƈȯřḓ⟧",
     "actions": {
       "removing": "⟦Řḗḿȯṽīƞɠ…⟧"
@@ -1021,36 +1102,37 @@
     }
   },
   "quickAddAsset": {
-    "title": "⟦Ɋŭīƈķ Ȧḓḓ Ȧşşḗŧ⟧",
+    "title": "⟦Ɋŭīƈķ ȧḓḓ ȧşşḗŧ⟧",
     "description": "⟦Ɋŭīƈķ-ƈřḗȧŧḗ ȧşşḗŧ ƒŀȯẇ ẇīŧħ ḗşşḗƞŧīȧŀ ƒīḗŀḓş ƒȯř ȧḓḓīƞɠ ȧ ƞḗẇ ȧşşḗŧ řḗƈȯřḓ⟧",
     "actions": {
-      "addAsset": "⟦Ȧḓḓ Ȧşşḗŧ⟧",
+      "addAsset": "⟦Ȧḓḓ ȧşşḗŧ⟧",
       "creating": "⟦Ƈřḗȧŧīƞɠ...⟧",
-      "createAsset": "⟦Ƈřḗȧŧḗ Ȧşşḗŧ⟧"
+      "createAsset": "⟦Ƈřḗȧŧḗ ȧşşḗŧ⟧"
     },
     "errors": {
       "fetchClientsFailed": "⟦Ƒȧīŀḗḓ ŧȯ ƒḗŧƈħ ƈŀīḗƞŧş⟧",
-      "createFailed": "⟦Ƒȧīŀḗḓ ŧȯ ƈřḗȧŧḗ ȧşşḗŧ⟧"
+      "createFailed": "⟦Ƒȧīŀḗḓ ŧȯ ƈřḗȧŧḗ ȧşşḗŧ⟧",
+      "holderCheckoutFailed": "⟦Ȧşşḗŧ ƈřḗȧŧḗḓ, ƀŭŧ īŧ ƈȯŭŀḓ ƞȯŧ ƀḗ ƈħḗƈķḗḓ ȯŭŧ: {{message}}⟧"
     },
     "validation": {
       "client": "⟦Ƈŀīḗƞŧ⟧",
-      "assetName": "⟦Ȧşşḗŧ Ƞȧḿḗ⟧",
-      "assetTag": "⟦Ȧşşḗŧ Ŧȧɠ⟧",
-      "assetType": "⟦Ȧşşḗŧ Ŧẏƥḗ⟧",
+      "assetName": "⟦Ȧşşḗŧ ƞȧḿḗ⟧",
+      "assetTag": "⟦Ȧşşḗŧ ŧȧɠ⟧",
+      "assetType": "⟦Ȧşşḗŧ ŧẏƥḗ⟧",
       "requiredFields": "⟦Ƥŀḗȧşḗ ƒīŀŀ īƞ ŧħḗ řḗʠŭīřḗḓ ƒīḗŀḓş:⟧"
     },
     "fields": {
-      "osType": "⟦ȮŞ Ŧẏƥḗ⟧",
-      "osVersion": "⟦ȮŞ Ṽḗřşīȯƞ⟧",
-      "deviceType": "⟦Ḓḗṽīƈḗ Ŧẏƥḗ⟧",
+      "osType": "⟦ȮŞ ŧẏƥḗ⟧",
+      "osVersion": "⟦ȮŞ ṽḗřşīȯƞ⟧",
+      "deviceType": "⟦Ḓḗṽīƈḗ ŧẏƥḗ⟧",
       "managementIp": "⟦Ḿȧƞȧɠḗḿḗƞŧ ĪƤ⟧",
       "model": "⟦Ḿȯḓḗŀ⟧",
       "clientRequired": "⟦Ƈŀīḗƞŧ *⟧",
-      "assetNameRequired": "⟦Ȧşşḗŧ Ƞȧḿḗ *⟧",
-      "assetTagRequired": "⟦Ȧşşḗŧ Ŧȧɠ *⟧",
+      "assetNameRequired": "⟦Ȧşşḗŧ ƞȧḿḗ *⟧",
+      "assetTagRequired": "⟦Ȧşşḗŧ ŧȧɠ *⟧",
       "typeRequired": "⟦Ŧẏƥḗ *⟧",
       "status": "⟦Şŧȧŧŭş⟧",
-      "serialNumber": "⟦Şḗřīȧŀ Ƞŭḿƀḗř⟧",
+      "serialNumber": "⟦Şḗřīȧŀ ƞŭḿƀḗř⟧",
       "customLocationOption": "⟦Ƈŭşŧȯḿ ŀȯƈȧŧīȯƞ⟧",
       "location": "⟦Ŀȯƈȧŧīȯƞ⟧",
       "assignedTo": "⟦Ȧşşīɠƞḗḓ ŧȯ⟧",
@@ -1058,7 +1140,10 @@
       "vendor": "⟦Ṽḗƞḓȯř⟧",
       "purchaseCost": "⟦Ƥŭřƈħȧşḗ ƈȯşŧ⟧",
       "orderNumber": "⟦Ȯřḓḗř ƞȯ.⟧",
-      "ownership": "⟦Ȯẇƞḗřşħīƥ⟧"
+      "ownership": "⟦Ȯẇƞḗřşħīƥ⟧",
+      "autoAssetTag": "⟦Ȧşşīɠƞ ȧŭŧȯḿȧŧīƈȧŀŀẏ⟧",
+      "assetTagPreviewLoading": "⟦Şḗŀḗƈŧ ȧ ƈŀīḗƞŧ ŧȯ ƥřḗṽīḗẇ ŧħḗ ƞḗẋŧ ŧȧɠ⟧",
+      "previewNotReserved": "⟦Ƥřḗṽīḗẇ ȯƞŀẏ; ȧşşīɠƞḗḓ ȯƞ şȧṽḗ⟧"
     },
     "placeholders": {
       "workstationOsType": "⟦ḗ.ɠ., Ẇīƞḓȯẇş, ḿȧƈȮŞ, Ŀīƞŭẋ⟧",
@@ -1089,7 +1174,7 @@
       "orderNumber": "⟦Ḗƞŧḗř ȯřḓḗř ƞŭḿƀḗř⟧"
     },
     "sections": {
-      "typeSpecificDetails": "⟦Ŧẏƥḗ-şƥḗƈīƒīƈ Ḓḗŧȧīŀş⟧"
+      "typeSpecificDetails": "⟦Ŧẏƥḗ-şƥḗƈīƒīƈ ḓḗŧȧīŀş⟧"
     },
     "statusOptions": {
       "active": "⟦Ȧƈŧīṽḗ⟧",
@@ -1098,9 +1183,9 @@
     },
     "assetTypes": {
       "workstation": "⟦Ẇȯřķşŧȧŧīȯƞ⟧",
-      "network_device": "⟦Ƞḗŧẇȯřķ Ḓḗṽīƈḗ⟧",
+      "network_device": "⟦Ƞḗŧẇȯřķ ḓḗṽīƈḗ⟧",
       "server": "⟦Şḗřṽḗř⟧",
-      "mobile_device": "⟦Ḿȯƀīŀḗ Ḓḗṽīƈḗ⟧",
+      "mobile_device": "⟦Ḿȯƀīŀḗ ḓḗṽīƈḗ⟧",
       "printer": "⟦Ƥřīƞŧḗř⟧",
       "unknown": "⟦Ŭƞķƞȯẇƞ⟧"
     },
@@ -1108,8 +1193,8 @@
       "switch": "⟦Şẇīŧƈħ⟧",
       "router": "⟦Řȯŭŧḗř⟧",
       "firewall": "⟦Ƒīřḗẇȧŀŀ⟧",
-      "accessPoint": "⟦Ȧƈƈḗşş Ƥȯīƞŧ⟧",
-      "loadBalancer": "⟦Ŀȯȧḓ Ɓȧŀȧƞƈḗř⟧"
+      "accessPoint": "⟦Ȧƈƈḗşş ƥȯīƞŧ⟧",
+      "loadBalancer": "⟦Ŀȯȧḓ ƀȧŀȧƞƈḗř⟧"
     },
     "mobileOsTypes": {
       "ios": "⟦īȮŞ⟧",
@@ -1117,11 +1202,11 @@
     }
   },
   "remoteAccessButton": {
-    "title": "⟦Řḗḿȯŧḗ Ȧƈƈḗşş Ɓŭŧŧȯƞ⟧",
+    "title": "⟦Řḗḿȯŧḗ ȧƈƈḗşş ƀŭŧŧȯƞ⟧",
     "description": "⟦Řḗḿȯŧḗ ȧƈƈḗşş ŀȧŭƞƈħḗř ƒȯř ȧşşḗŧş ẇīŧħ şŭƥƥȯřŧḗḓ ƈȯƞƞḗƈŧīȯƞ īƞŧḗɠřȧŧīȯƞş⟧"
   },
   "rmmStatusIndicator": {
-    "title": "⟦ŘḾḾ Şŧȧŧŭş Īƞḓīƈȧŧȯř⟧",
+    "title": "⟦ŘḾḾ şŧȧŧŭş īƞḓīƈȧŧȯř⟧",
     "description": "⟦Ƈȯƞƞḗƈŧḗḓ/ḓīşƈȯƞƞḗƈŧḗḓ ŘḾḾ şŧȧŧŭş ƈħīƥ ȧƞḓ şŭƥƥȯřŧīƞɠ şŧȧŧḗ ŀȧƀḗŀş⟧",
     "titles": {
       "unknown": "⟦Ȧɠḗƞŧ şŧȧŧŭş ŭƞķƞȯẇƞ⟧",
@@ -1136,7 +1221,7 @@
     }
   },
   "assetInfoPanel": {
-    "title": "⟦Ȧşşḗŧ Īƞƒȯ & Ŀīƒḗƈẏƈŀḗ⟧",
+    "title": "⟦Ȧşşḗŧ īƞƒȯ & ŀīƒḗƈẏƈŀḗ⟧",
     "description": "⟦Ɠḗƞḗřȧŀ ȧşşḗŧ īƞƒȯřḿȧŧīȯƞ ƥȧƞḗŀ ƒȯř īḓḗƞŧīƒīƈȧŧīȯƞ, ȯẇƞḗř, ȧƞḓ ŀīƒḗƈẏƈŀḗ ḓḗŧȧīŀş⟧",
     "actions": {
       "copy": "⟦Ƈȯƥẏ⟧",
@@ -1146,15 +1231,15 @@
       "client": "⟦Ƈŀīḗƞŧ⟧",
       "location": "⟦Ŀȯƈȧŧīȯƞ⟧",
       "model": "⟦Ḿȯḓḗŀ⟧",
-      "serialNumber": "⟦Şḗřīȧŀ Ƞŭḿƀḗř⟧",
-      "purchaseDate": "⟦Ƥŭřƈħȧşḗ Ḓȧŧḗ⟧",
-      "warrantyEnd": "⟦Ẇȧřřȧƞŧẏ Ḗƞḓ⟧",
+      "serialNumber": "⟦Şḗřīȧŀ ƞŭḿƀḗř⟧",
+      "purchaseDate": "⟦Ƥŭřƈħȧşḗ ḓȧŧḗ⟧",
+      "warrantyEnd": "⟦Ẇȧřřȧƞŧẏ ḗƞḓ⟧",
       "assignedTo": "⟦Ȧşşīɠƞḗḓ ŧȯ⟧"
     },
     "values": {
-      "unknownClient": "⟦Ŭƞķƞȯẇƞ Ƈŀīḗƞŧ⟧",
+      "unknownClient": "⟦Ŭƞķƞȯẇƞ ƈŀīḗƞŧ⟧",
       "unassigned": "⟦Ŭƞȧşşīɠƞḗḓ⟧",
-      "unknownModel": "⟦Ŭƞķƞȯẇƞ Ḿȯḓḗŀ⟧"
+      "unknownModel": "⟦Ŭƞķƞȯẇƞ ḿȯḓḗŀ⟧"
     }
   },
   "assetNotesPanel": {
@@ -1168,7 +1253,7 @@
     "lastUpdated": "⟦Ŀȧşŧ ŭƥḓȧŧḗḓ: {{value}}⟧"
   },
   "hardwareSpecsPanel": {
-    "title": "⟦Ħȧřḓẇȧřḗ Şƥḗƈīƒīƈȧŧīȯƞş⟧",
+    "title": "⟦Ħȧřḓẇȧřḗ şƥḗƈīƒīƈȧŧīȯƞş⟧",
     "description": "⟦Ħȧřḓẇȧřḗ şƥḗƈīƒīƈȧŧīȯƞ ƥȧƞḗŀ ƈȯṽḗřīƞɠ ƇƤŬ, ḿḗḿȯřẏ, şŧȯřȧɠḗ, ȧƞḓ ḓḗṽīƈḗ ḿḗŧȧḓȧŧȧ⟧",
     "fields": {
       "cpu": "⟦ƇƤŬ⟧",
@@ -1179,72 +1264,72 @@
     "values": {
       "unknownCpu": "⟦Ŭƞķƞȯẇƞ ƇƤŬ⟧",
       "unknown": "⟦Ŭƞķƞȯẇƞ⟧",
-      "unifiedMemory": "⟦{{size}}ƓƁ Ŭƞīƒīḗḓ Ḿḗḿȯřẏ⟧",
-      "memoryUsed": "⟦ ({{size}}ƓƁ Ŭşḗḓ)⟧",
-      "freeStorage": "⟦{{size}} ƓƁ Ƒřḗḗ⟧",
+      "unifiedMemory": "⟦{{size}}ƓƁ ŭƞīƒīḗḓ ḿḗḿȯřẏ⟧",
+      "memoryUsed": "⟦ ({{size}}ƓƁ ŭşḗḓ)⟧",
+      "freeStorage": "⟦{{size}} ƓƁ ƒřḗḗ⟧",
       "totalStorage": "⟦{{size}} ƓƁ⟧"
     },
     "empty": "⟦Ƞȯ ħȧřḓẇȧřḗ ḓȧŧȧ ȧṽȧīŀȧƀŀḗ⟧",
     "emptyStorage": "⟦Ƞȯ şŧȯřȧɠḗ ḓřīṽḗş ḓḗŧḗƈŧḗḓ⟧"
   },
   "huduDocumentationCard": {
-    "title": "⟦Ħŭḓŭ Ḓȯƈŭḿḗƞŧȧŧīȯƞ⟧",
+    "title": "⟦Ħŭḓŭ ḓȯƈŭḿḗƞŧȧŧīȯƞ⟧",
     "syncedAt": "⟦Ŀȧşŧ şẏƞƈḗḓ ƒřȯḿ Ħŭḓŭ: {{value}}⟧"
   },
   "rmmVitalsPanel": {
-    "title": "⟦ŘḾḾ Ṽīŧȧŀş & Ƈȯƞƞḗƈŧīṽīŧẏ⟧",
+    "title": "⟦ŘḾḾ ṽīŧȧŀş & ƈȯƞƞḗƈŧīṽīŧẏ⟧",
     "description": "⟦ŘḾḾ ṽīŧȧŀş ƥȧƞḗŀ ƒȯř ħḗȧřŧƀḗȧŧ, ḿȯƞīŧȯřīƞɠ, ȧƞḓ ḗƞḓƥȯīƞŧ ħḗȧŀŧħ ḓḗŧȧīŀş⟧",
     "actions": {
       "refresh": "⟦Řḗƒřḗşħ⟧"
     },
     "fields": {
-      "agentStatus": "⟦Ȧɠḗƞŧ Şŧȧŧŭş⟧",
-      "currentUser": "⟦Ƈŭřřḗƞŧ Ŭşḗř⟧",
+      "agentStatus": "⟦Ȧɠḗƞŧ şŧȧŧŭş⟧",
+      "currentUser": "⟦Ƈŭřřḗƞŧ ŭşḗř⟧",
       "lastCheckIn": "⟦(Ŀȧşŧ ƈħḗƈķ-īƞ: {{value}})⟧",
       "uptime": "⟦Ŭƥŧīḿḗ⟧",
-      "lastSync": "⟦Ŀȧşŧ ŘḾḾ Şẏƞƈ⟧",
+      "lastSync": "⟦Ŀȧşŧ ŘḾḾ şẏƞƈ⟧",
       "network": "⟦Ƞḗŧẇȯřķ⟧",
       "networkValue": "⟦ĿȦȠ ĪƤ: {{lan}} | ẆȦȠ ĪƤ: {{wan}}⟧",
-      "taniumCriticality": "⟦Ŧȧƞīŭḿ Ƈřīŧīƈȧŀīŧẏ⟧"
+      "taniumCriticality": "⟦Ŧȧƞīŭḿ ƈřīŧīƈȧŀīŧẏ⟧"
     },
     "values": {
       "never": "⟦Ƞḗṽḗř⟧"
     },
     "empty": {
-      "title": "⟦ŘḾḾ Ṽīŧȧŀş⟧",
+      "title": "⟦ŘḾḾ ṽīŧȧŀş⟧",
       "notConnected": "⟦Ƞȯŧ ƈȯƞƞḗƈŧḗḓ ŧȯ ŘḾḾ⟧"
     },
     "uptime": "⟦{{days}} ḓȧẏş, {{hours}} ħȯŭřş, {{minutes}} ḿīƞŭŧḗş⟧"
   },
   "securityPatchingPanel": {
-    "title": "⟦Şḗƈŭřīŧẏ & Ƥȧŧƈħīƞɠ⟧",
+    "title": "⟦Şḗƈŭřīŧẏ & ƥȧŧƈħīƞɠ⟧",
     "description": "⟦Şḗƈŭřīŧẏ ȧƞḓ ƥȧŧƈħīƞɠ ƥȯşŧŭřḗ ƥȧƞḗŀ ƒȯř ṽŭŀƞḗřȧƀīŀīŧẏ ȧƞḓ ŭƥḓȧŧḗ şŧȧŧŭş īƞḓīƈȧŧȯřş⟧",
     "fields": {
-      "osVersion": "⟦ȮŞ Ṽḗřşīȯƞ⟧",
+      "osVersion": "⟦ȮŞ ṽḗřşīȯƞ⟧",
       "antivirus": "⟦Ȧƞŧīṽīřŭş⟧",
-      "patchStatus": "⟦Ƥȧŧƈħ Şŧȧŧŭş⟧",
+      "patchStatus": "⟦Ƥȧŧƈħ şŧȧŧŭş⟧",
       "firewall": "⟦Ƒīřḗẇȧŀŀ⟧"
     },
     "values": {
       "unknown": "⟦Ŭƞķƞȯẇƞ⟧"
     },
     "antivirus": {
-      "running": "⟦✔ Īƞşŧȧŀŀḗḓ & Řŭƞƞīƞɠ⟧",
+      "running": "⟦✔ Īƞşŧȧŀŀḗḓ & řŭƞƞīƞɠ⟧",
       "inactive": "⟦Īƞȧƈŧīṽḗ⟧",
-      "lastScan": "⟦| Ŀȧşŧ Şƈȧƞ: Ŧȯḓȧẏ, 3:00 ȦḾ⟧"
+      "lastScan": "⟦| Ŀȧşŧ şƈȧƞ: Ŧȯḓȧẏ, 3:00 ȦḾ⟧"
     },
     "patchStatus": {
       "critical": "⟦Ƈřīŧīƈȧŀ⟧",
-      "atRisk": "⟦Ȧŧ Řīşķ⟧",
-      "missingPatches": "⟦- {{count}} Ƈřīŧīƈȧŀ ȮŞ Ƥȧŧƈħḗş ḿīşşīƞɠ.⟧",
-      "upToDate": "⟦✔ Ŭƥ ŧȯ Ḓȧŧḗ⟧"
+      "atRisk": "⟦Ȧŧ řīşķ⟧",
+      "missingPatches": "⟦- {{count}} ƈřīŧīƈȧŀ ȮŞ ƥȧŧƈħḗş ḿīşşīƞɠ.⟧",
+      "upToDate": "⟦✔ Ŭƥ ŧȯ ḓȧŧḗ⟧"
     },
     "firewall": {
       "on": "⟦✔ Ȯƞ⟧"
     }
   },
   "copyableField": {
-    "title": "⟦Ƈȯƥẏȧƀŀḗ Ƒīḗŀḓ⟧",
+    "title": "⟦Ƈȯƥẏȧƀŀḗ ƒīḗŀḓ⟧",
     "description": "⟦Şħȧřḗḓ ƈȯƥẏ-ŧȯ-ƈŀīƥƀȯȧřḓ ƒīḗŀḓ ŭşḗḓ ȧƈřȯşş ȧşşḗŧ ƒȯřḿş ȧƞḓ ḓḗŧȧīŀ ƥȧƞḗŀş⟧",
     "actions": {
       "copy": "⟦Ƈȯƥẏ⟧",
@@ -1252,7 +1337,7 @@
     }
   },
   "statusBadge": {
-    "title": "⟦Şŧȧŧŭş Ɓȧḓɠḗ⟧",
+    "title": "⟦Şŧȧŧŭş ƀȧḓɠḗ⟧",
     "description": "⟦Şħȧřḗḓ ƀȧḓɠḗ řḗƞḓḗřḗř ƒȯř ȧşşḗŧ ŀīƒḗƈẏƈŀḗ ȧƞḓ ḿȯƞīŧȯřīƞɠ şŧȧŧŭşḗş⟧",
     "statuses": {
       "online": "⟦Ȯƞŀīƞḗ⟧",
@@ -1263,43 +1348,43 @@
       "critical": "⟦Ƈřīŧīƈȧŀ⟧",
       "unknown": "⟦Ŭƞķƞȯẇƞ⟧",
       "secure": "⟦Şḗƈŭřḗ⟧",
-      "at_risk": "⟦Ȧŧ Řīşķ⟧",
+      "at_risk": "⟦Ȧŧ řīşķ⟧",
       "active": "⟦Ȧƈŧīṽḗ⟧",
-      "expiring_soon": "⟦Ḗẋƥīřīƞɠ Şȯȯƞ⟧",
+      "expiring_soon": "⟦Ḗẋƥīřīƞɠ şȯȯƞ⟧",
       "expired": "⟦Ḗẋƥīřḗḓ⟧"
     }
   },
   "utilizationBar": {
-    "title": "⟦Ŭŧīŀīẑȧŧīȯƞ Ɓȧř⟧",
+    "title": "⟦Ŭŧīŀīẑȧŧīȯƞ ƀȧř⟧",
     "description": "⟦Şħȧřḗḓ ƥřȯɠřḗşş ƀȧř ƈȯḿƥȯƞḗƞŧ ƒȯř ŭŧīŀīẑȧŧīȯƞ ȧƞḓ ƥḗřƈḗƞŧȧɠḗ-ƀȧşḗḓ ȧşşḗŧ ḿḗŧřīƈş⟧"
   },
   "createMaintenanceScheduleDialog": {
-    "title": "⟦Ƈřḗȧŧḗ Ḿȧīƞŧḗƞȧƞƈḗ Şƈħḗḓŭŀḗ⟧",
+    "title": "⟦Ƈřḗȧŧḗ ḿȧīƞŧḗƞȧƞƈḗ şƈħḗḓŭŀḗ⟧",
     "description": "⟦Ḓīȧŀȯɠ ƒȯř ḓḗƒīƞīƞɠ ḿȧīƞŧḗƞȧƞƈḗ şƈħḗḓŭŀḗş ȧƞḓ řḗƈŭřřḗƞƈḗ řŭŀḗş ƒȯř ȧƞ ȧşşḗŧ⟧",
     "titles": {
-      "create": "⟦Şƈħḗḓŭŀḗ Ḿȧīƞŧḗƞȧƞƈḗ⟧",
-      "edit": "⟦Ḗḓīŧ Ḿȧīƞŧḗƞȧƞƈḗ Şƈħḗḓŭŀḗ⟧"
+      "create": "⟦Şƈħḗḓŭŀḗ ḿȧīƞŧḗƞȧƞƈḗ⟧",
+      "edit": "⟦Ḗḓīŧ ḿȧīƞŧḗƞȧƞƈḗ şƈħḗḓŭŀḗ⟧"
     },
     "actions": {
-      "create": "⟦Ƈřḗȧŧḗ Şƈħḗḓŭŀḗ⟧",
+      "create": "⟦Ƈřḗȧŧḗ şƈħḗḓŭŀḗ⟧",
       "creating": "⟦Ƈřḗȧŧīƞɠ...⟧",
-      "update": "⟦Ŭƥḓȧŧḗ Şƈħḗḓŭŀḗ⟧",
+      "update": "⟦Ŭƥḓȧŧḗ şƈħḗḓŭŀḗ⟧",
       "updating": "⟦Ŭƥḓȧŧīƞɠ...⟧"
     },
     "fields": {
-      "scheduleName": "⟦Şƈħḗḓŭŀḗ Ƞȧḿḗ *⟧",
+      "scheduleName": "⟦Şƈħḗḓŭŀḗ ƞȧḿḗ *⟧",
       "description": "⟦Ḓḗşƈřīƥŧīȯƞ⟧",
-      "maintenanceType": "⟦Ḿȧīƞŧḗƞȧƞƈḗ Ŧẏƥḗ *⟧",
+      "maintenanceType": "⟦Ḿȧīƞŧḗƞȧƞƈḗ ŧẏƥḗ *⟧",
       "frequency": "⟦Ƒřḗʠŭḗƞƈẏ *⟧",
       "interval": "⟦Īƞŧḗřṽȧŀ *⟧",
-      "nextMaintenanceDate": "⟦Ƞḗẋŧ Ḿȧīƞŧḗƞȧƞƈḗ Ḓȧŧḗ *⟧",
+      "nextMaintenanceDate": "⟦Ƞḗẋŧ ḿȧīƞŧḗƞȧƞƈḗ ḓȧŧḗ *⟧",
       "active": "⟦Ȧƈŧīṽḗ⟧",
       "recurrenceUnit": "⟦Ŭƞīŧ *⟧",
       "onWeekdays": "⟦Ȯƞ ẇḗḗķḓȧẏş (ȯƥŧīȯƞȧŀ)⟧",
       "onDayOfMonth": "⟦Ȯƞ ḓȧẏ ȯƒ ŧħḗ ḿȯƞŧħ (ȯƥŧīȯƞȧŀ)⟧"
     },
     "placeholders": {
-      "scheduleName": "⟦ḗ.ɠ., Ḿȯƞŧħŀẏ Şḗřṽḗř Ḿȧīƞŧḗƞȧƞƈḗ⟧",
+      "scheduleName": "⟦ḗ.ɠ., Ḿȯƞŧħŀẏ şḗřṽḗř ḿȧīƞŧḗƞȧƞƈḗ⟧",
       "description": "⟦Ȯƥŧīȯƞȧŀ ḓḗşƈřīƥŧīȯƞ...⟧",
       "maintenanceType": "⟦Şḗŀḗƈŧ ḿȧīƞŧḗƞȧƞƈḗ ŧẏƥḗ⟧",
       "frequency": "⟦Şḗŀḗƈŧ ƒřḗʠŭḗƞƈẏ⟧",
@@ -1336,25 +1421,25 @@
     }
   },
   "maintenanceSchedulesTab": {
-    "title": "⟦Ḿȧīƞŧḗƞȧƞƈḗ Şƈħḗḓŭŀḗş⟧",
+    "title": "⟦Ḿȧīƞŧḗƞȧƞƈḗ şƈħḗḓŭŀḗş⟧",
     "description": "⟦Ḿȧīƞŧḗƞȧƞƈḗ şƈħḗḓŭŀḗ ḿȧƞȧɠḗḿḗƞŧ ŧȧƀ ƒȯř ƥŀȧƞƞḗḓ şḗřṽīƈḗ ȧƞḓ řḗƈŭřřīƞɠ ẇȯřķ⟧",
     "summary": {
-      "complianceRate": "⟦Ƈȯḿƥŀīȧƞƈḗ Řȧŧḗ⟧",
-      "nextMaintenance": "⟦Ƞḗẋŧ Ḿȧīƞŧḗƞȧƞƈḗ⟧",
-      "noneScheduled": "⟦Ƞȯƞḗ Şƈħḗḓŭŀḗḓ⟧"
+      "complianceRate": "⟦Ƈȯḿƥŀīȧƞƈḗ řȧŧḗ⟧",
+      "nextMaintenance": "⟦Ƞḗẋŧ ḿȧīƞŧḗƞȧƞƈḗ⟧",
+      "noneScheduled": "⟦Ƞȯƞḗ şƈħḗḓŭŀḗḓ⟧"
     },
     "actions": {
-      "scheduleMaintenance": "⟦Şƈħḗḓŭŀḗ Ḿȧīƞŧḗƞȧƞƈḗ⟧"
+      "scheduleMaintenance": "⟦Şƈħḗḓŭŀḗ ḿȧīƞŧḗƞȧƞƈḗ⟧"
     },
     "errors": {
       "deleteFailed": "⟦Ƒȧīŀḗḓ ŧȯ ḓḗŀḗŧḗ ḿȧīƞŧḗƞȧƞƈḗ şƈħḗḓŭŀḗ⟧"
     },
     "table": {
-      "scheduleName": "⟦Şƈħḗḓŭŀḗ Ƞȧḿḗ⟧",
+      "scheduleName": "⟦Şƈħḗḓŭŀḗ ƞȧḿḗ⟧",
       "type": "⟦Ŧẏƥḗ⟧",
       "frequency": "⟦Ƒřḗʠŭḗƞƈẏ⟧",
-      "nextMaintenance": "⟦Ƞḗẋŧ Ḿȧīƞŧḗƞȧƞƈḗ⟧",
-      "lastMaintenance": "⟦Ŀȧşŧ Ḿȧīƞŧḗƞȧƞƈḗ⟧",
+      "nextMaintenance": "⟦Ƞḗẋŧ ḿȧīƞŧḗƞȧƞƈḗ⟧",
+      "lastMaintenance": "⟦Ŀȧşŧ ḿȧīƞŧḗƞȧƞƈḗ⟧",
       "status": "⟦Şŧȧŧŭş⟧",
       "actions": "⟦Ȧƈŧīȯƞş⟧"
     },
@@ -1428,18 +1513,18 @@
       "replacement": "⟦Řḗƥŀȧƈḗḿḗƞŧ⟧"
     },
     "empty": {
-      "schedules": "⟦Ƞȯ ḿȧīƞŧḗƞȧƞƈḗ şƈħḗḓŭŀḗş ƒȯŭƞḓ. Ƈŀīƈķ \"Şƈħḗḓŭŀḗ Ḿȧīƞŧḗƞȧƞƈḗ\" ŧȯ ƈřḗȧŧḗ ȯƞḗ.⟧"
+      "schedules": "⟦Ƞȯ ḿȧīƞŧḗƞȧƞƈḗ şƈħḗḓŭŀḗş ƒȯŭƞḓ. Ƈŀīƈķ \"Şƈħḗḓŭŀḗ ḿȧīƞŧḗƞȧƞƈḗ\" ŧȯ ƈřḗȧŧḗ ȯƞḗ.⟧"
     },
     "history": {
-      "title": "⟦Ḿȧīƞŧḗƞȧƞƈḗ Ħīşŧȯřẏ⟧",
-      "performedAt": "⟦Ƥḗřƒȯřḿḗḓ Ȧŧ⟧",
-      "performedBy": "⟦Ƥḗřƒȯřḿḗḓ Ɓẏ⟧",
+      "title": "⟦Ḿȧīƞŧḗƞȧƞƈḗ ħīşŧȯřẏ⟧",
+      "performedAt": "⟦Ƥḗřƒȯřḿḗḓ ȧŧ⟧",
+      "performedBy": "⟦Ƥḗřƒȯřḿḗḓ ƀẏ⟧",
       "notes": "⟦Ƞȯŧḗş⟧",
       "empty": "⟦Ƞȯ ḿȧīƞŧḗƞȧƞƈḗ ħīşŧȯřẏ řḗƈȯřḓḗḓ.⟧"
     },
     "dialog": {
       "delete": {
-        "title": "⟦Ḓḗŀḗŧḗ Ḿȧīƞŧḗƞȧƞƈḗ Şƈħḗḓŭŀḗ⟧",
+        "title": "⟦Ḓḗŀḗŧḗ ḿȧīƞŧḗƞȧƞƈḗ şƈħḗḓŭŀḗ⟧",
         "message": "⟦Ȧřḗ ẏȯŭ şŭřḗ ẏȯŭ ẇȧƞŧ ŧȯ ḓḗŀḗŧḗ \"{{name}}\"? Ŧħīş ȧƈŧīȯƞ ƈȧƞƞȯŧ ƀḗ ŭƞḓȯƞḗ.⟧"
       }
     }
@@ -1631,11 +1716,11 @@
     }
   },
   "relatedAssetsTab": {
-    "title": "⟦Řḗŀȧŧḗḓ Ȧşşḗŧş ({{count}})⟧",
+    "title": "⟦Řḗŀȧŧḗḓ ȧşşḗŧş ({{count}})⟧",
     "description": "⟦Ŧȧƀ ƒȯř ƀřȯẇşīƞɠ ȧƞḓ ḿȧƞȧɠīƞɠ řḗŀȧŧḗḓ ȧşşḗŧ řḗŀȧŧīȯƞşħīƥş⟧",
     "loading": "⟦Ŀȯȧḓīƞɠ řḗŀȧŧḗḓ ȧşşḗŧş...⟧",
     "actions": {
-      "linkAsset": "⟦Ŀīƞķ Ȧşşḗŧ⟧",
+      "linkAsset": "⟦Ŀīƞķ ȧşşḗŧ⟧",
       "unlink": "⟦Ŭƞŀīƞķ⟧",
       "linkEmptyState": "⟦Ŀīƞķ ȧƞ ȧşşḗŧ⟧"
     },
@@ -1649,16 +1734,16 @@
       "unlinkFailed": "⟦Ƒȧīŀḗḓ ŧȯ ŭƞŀīƞķ ȧşşḗŧ⟧"
     },
     "table": {
-      "assetName": "⟦Ȧşşḗŧ Ƞȧḿḗ⟧",
+      "assetName": "⟦Ȧşşḗŧ ƞȧḿḗ⟧",
       "relationship": "⟦Řḗŀȧŧīȯƞşħīƥ⟧",
-      "linkedDate": "⟦Ŀīƞķḗḓ Ḓȧŧḗ⟧",
+      "linkedDate": "⟦Ŀīƞķḗḓ ḓȧŧḗ⟧",
       "actions": "⟦Ȧƈŧīȯƞş⟧"
     },
     "empty": {
       "linked": "⟦Ƞȯ řḗŀȧŧḗḓ ȧşşḗŧş ŀīƞķḗḓ.⟧"
     },
     "dialog": {
-      "title": "⟦Ŀīƞķ Ȧşşḗŧ⟧",
+      "title": "⟦Ŀīƞķ ȧşşḗŧ⟧",
       "loadingAssets": "⟦Ŀȯȧḓīƞɠ ȧşşḗŧş...⟧",
       "empty": "⟦Ƞȯ ȧṽȧīŀȧƀŀḗ ȧşşḗŧş ƒȯŭƞḓ.⟧",
       "search": {
@@ -1685,23 +1770,23 @@
     }
   },
   "serviceHistoryTab": {
-    "title": "⟦Şḗřṽīƈḗ Ħīşŧȯřẏ⟧",
+    "title": "⟦Şḗřṽīƈḗ ħīşŧȯřẏ⟧",
     "description": "⟦Şḗřṽīƈḗ ħīşŧȯřẏ ŧȧƀ şŭḿḿȧřīẑīƞɠ ḿȧīƞŧḗƞȧƞƈḗ ȧƞḓ ŧīƈķḗŧ ȧƈŧīṽīŧẏ ƒȯř ŧħḗ ȧşşḗŧ⟧",
     "actions": {
-      "createTicket": "⟦Ƈřḗȧŧḗ Ŧīƈķḗŧ⟧"
+      "createTicket": "⟦Ƈřḗȧŧḗ ŧīƈķḗŧ⟧"
     },
     "table": {
       "ticketId": "⟦Ŧīƈķḗŧ ĪḒ⟧",
       "subject": "⟦Şŭƀĵḗƈŧ⟧",
       "status": "⟦Şŧȧŧŭş⟧",
       "priority": "⟦Ƥřīȯřīŧẏ⟧",
-      "dateLinked": "⟦Ḓȧŧḗ Ŀīƞķḗḓ⟧"
+      "dateLinked": "⟦Ḓȧŧḗ ŀīƞķḗḓ⟧"
     },
     "empty": "⟦Ƞȯ ŧīƈķḗŧş ŀīƞķḗḓ ŧȯ ŧħīş ȧşşḗŧ.⟧",
-    "clientFallback": "⟦Ŭƞķƞȯẇƞ Ƈŀīḗƞŧ⟧"
+    "clientFallback": "⟦Ŭƞķƞȯẇƞ ƈŀīḗƞŧ⟧"
   },
   "softwareInventoryTab": {
-    "title": "⟦Şȯƒŧẇȧřḗ Īƞṽḗƞŧȯřẏ⟧",
+    "title": "⟦Şȯƒŧẇȧřḗ īƞṽḗƞŧȯřẏ⟧",
     "description": "⟦Şȯƒŧẇȧřḗ īƞṽḗƞŧȯřẏ ŧȧƀ ƒȯř īƞşŧȧŀŀḗḓ şȯƒŧẇȧřḗ, ṽḗřşīȯƞş, ȧƞḓ ḓīşƈȯṽḗřẏ ḿḗŧȧḓȧŧȧ⟧",
     "searchPlaceholder": "⟦Şḗȧřƈħ şȯƒŧẇȧřḗ...⟧",
     "category": {
@@ -1718,14 +1803,57 @@
       "name": "⟦Ƞȧḿḗ⟧",
       "version": "⟦Ṽḗřşīȯƞ⟧",
       "publisher": "⟦Ƥŭƀŀīşħḗř⟧",
-      "installDate": "⟦Īƞşŧȧŀŀ Ḓȧŧḗ⟧"
+      "installDate": "⟦Īƞşŧȧŀŀ ḓȧŧḗ⟧",
+      "actions": "⟦Ȧƈŧīȯƞş⟧"
     },
     "empty": "⟦Ƞȯ şȯƒŧẇȧřḗ ƒȯŭƞḓ ḿȧŧƈħīƞɠ ẏȯŭř şḗȧřƈħ.⟧",
     "noInventory": "⟦Ƞȯ şȯƒŧẇȧřḗ īƞṽḗƞŧȯřẏ ħȧş ƀḗḗƞ ƈȯŀŀḗƈŧḗḓ ƒȯř ŧħīş ḓḗṽīƈḗ ẏḗŧ.⟧",
     "loadError": "⟦Ƈȯŭŀḓ ƞȯŧ ŀȯȧḓ şȯƒŧẇȧřḗ īƞṽḗƞŧȯřẏ.⟧",
-    "totalItems": "⟦Ŧȯŧȧŀ Īŧḗḿş: {{count}}⟧",
+    "totalItems": "⟦Ŧȯŧȧŀ īŧḗḿş: {{count}}⟧",
     "values": {
       "unknown": "⟦Ŭƞķƞȯẇƞ⟧"
+    },
+    "actions": {
+      "add": "⟦Ȧḓḓ şȯƒŧẇȧřḗ⟧",
+      "edit": "⟦Ḗḓīŧ⟧",
+      "remove": "⟦Řḗḿȯṽḗ⟧"
+    },
+    "rmmNotice": "⟦Ŧħīş ḓḗṽīƈḗ'ş şȯƒŧẇȧřḗ ŀīşŧ īş şẏƞƈḗḓ ƒřȯḿ īŧş ŘḾḾ. Ḿȧƞŭȧŀ ƈħȧƞɠḗş ḿȧẏ ƀḗ řḗƥŀȧƈḗḓ ȧŧ ŧħḗ ƞḗẋŧ şẏƞƈ.⟧",
+    "dialog": {
+      "addTitle": "⟦Ȧḓḓ şȯƒŧẇȧřḗ⟧",
+      "editTitle": "⟦Ḗḓīŧ şȯƒŧẇȧřḗ⟧",
+      "clear": "⟦Ƈŀḗȧř⟧",
+      "clearHint": "⟦Ȧƞ ḗḿƥŧẏ ƒīḗŀḓ ƈŀḗȧřş ŧħḗ şŧȯřḗḓ ṽȧŀŭḗ ƒȯř ŧħīş ḓḗṽīƈḗ.⟧",
+      "installDatePlaceholder": "⟦Şḗŀḗƈŧ ȧ ḓȧŧḗ⟧",
+      "identityLocked": "⟦Ƞȧḿḗ ȧƞḓ ƥŭƀŀīşħḗř īḓḗƞŧīƒẏ ŧħḗ şȯƒŧẇȧřḗ īŧşḗŀƒ. Ŧȯ ƈħȧƞɠḗ ŧħḗḿ, řḗḿȯṽḗ ŧħīş ḗƞŧřẏ ȧƞḓ ȧḓḓ ŧħḗ ƈȯřřḗƈŧ ŧīŧŀḗ.⟧",
+      "categoryLabel": "⟦Ƈȧŧḗɠȯřẏ⟧",
+      "categoryTenantWide": "⟦Ƈȧŧḗɠȯřẏ ƀḗŀȯƞɠş ŧȯ ŧħḗ şȯƒŧẇȧřḗ īŧşḗŀƒ: ƈħȧƞɠīƞɠ īŧ ȧƥƥŀīḗş ŧȯ ḗṽḗřẏ ḓḗṽīƈḗ ẇīŧħ ŧħīş şȯƒŧẇȧřḗ.⟧",
+      "categories": {
+        "none": "⟦Ŭƞƈȧŧḗɠȯřīẑḗḓ⟧",
+        "communication": "⟦Ƈȯḿḿŭƞīƈȧŧīȯƞ⟧",
+        "creative": "⟦Ƈřḗȧŧīṽḗ⟧",
+        "runtime": "⟦Řŭƞŧīḿḗ⟧",
+        "driver": "⟦Ḓřīṽḗř⟧"
+      },
+      "errors": {
+        "nameRequired": "⟦Ȧ şȯƒŧẇȧřḗ ƞȧḿḗ īş řḗʠŭīřḗḓ.⟧",
+        "nameUnsupported": "⟦Ȧ şȯƒŧẇȧřḗ ƞȧḿḗ ḿŭşŧ ƈȯƞŧȧīƞ ŀḗŧŧḗřş Ȧ-Ẑ, ḓīɠīŧş, '.', '+' ȯř '-'.⟧",
+        "saveFailed": "⟦Ƈȯŭŀḓ ƞȯŧ şȧṽḗ ŧħīş şȯƒŧẇȧřḗ ḗƞŧřẏ.⟧"
+      }
+    },
+    "remove": {
+      "title": "⟦Řḗḿȯṽḗ şȯƒŧẇȧřḗ⟧",
+      "message": "⟦{{name}} ẇīŀŀ ƀḗ ḿȧřķḗḓ ŭƞīƞşŧȧŀŀḗḓ ȯƞ ŧħīş ḓḗṽīƈḗ. Īŧş īƞşŧȧŀŀ ħīşŧȯřẏ īş ķḗƥŧ.⟧"
+    },
+    "success": {
+      "added": "⟦Şȯƒŧẇȧřḗ ȧḓḓḗḓ⟧",
+      "updated": "⟦Şȯƒŧẇȧřḗ ŭƥḓȧŧḗḓ⟧",
+      "removed": "⟦Şȯƒŧẇȧřḗ ḿȧřķḗḓ ŭƞīƞşŧȧŀŀḗḓ⟧"
+    },
+    "errors": {
+      "removeFailed": "⟦Ƈȯŭŀḓ ƞȯŧ ḿȧřķ ŧħīş şȯƒŧẇȧřḗ ŭƞīƞşŧȧŀŀḗḓ.⟧",
+      "softwareNotFound": "⟦Ŧħīş şȯƒŧẇȧřḗ ḗƞŧřẏ ƞȯ ŀȯƞɠḗř ḗẋīşŧş. Ƥŀḗȧşḗ řḗƒřḗşħ ȧƞḓ ŧřẏ ȧɠȧīƞ.⟧",
+      "updateDenied": "⟦Ẏȯŭ ḓȯ ƞȯŧ ħȧṽḗ ƥḗřḿīşşīȯƞ ŧȯ ƈħȧƞɠḗ ŧħīş ḓḗṽīƈḗ'ş şȯƒŧẇȧřḗ.⟧"
     }
   },
   "alerts": {
@@ -1735,9 +1863,9 @@
       "ticketCreated": "⟦Ŧīƈķḗŧ ƈřḗȧŧḗḓ şŭƈƈḗşşƒŭŀŀẏ⟧",
       "ticketCreateFailed": "⟦Ƒȧīŀḗḓ ŧȯ ƈřḗȧŧḗ ŧīƈķḗŧ⟧"
     },
-    "activeAlerts": "⟦Ȧƈŧīṽḗ Ȧŀḗřŧş⟧",
+    "activeAlerts": "⟦Ȧƈŧīṽḗ ȧŀḗřŧş⟧",
     "acknowledge": "⟦Ȧƈķƞȯẇŀḗḓɠḗ⟧",
-    "createTicket": "⟦Ƈřḗȧŧḗ Ŧīƈķḗŧ⟧"
+    "createTicket": "⟦Ƈřḗȧŧḗ ŧīƈķḗŧ⟧"
   },
   "actions": {
     "print": "⟦Ƥřīƞŧ⟧",
@@ -1752,7 +1880,7 @@
     "title": "⟦Ȧşşḗŧş ƀẏ ŧẏƥḗ⟧"
   },
   "customTypeDetailsPanel": {
-    "title": "⟦{{name}} Ḓḗŧȧīŀş⟧",
+    "title": "⟦{{name}} ḓḗŧȧīŀş⟧",
     "values": {
       "yes": "⟦Ẏḗş⟧",
       "no": "⟦Ƞȯ⟧"
@@ -1789,6 +1917,9 @@
     "antivirus": "⟦Ȧƞŧīṽīřŭş⟧",
     "pendingPatches": "⟦Ƥḗƞḓīƞɠ ƥȧŧƈħḗş⟧",
     "failedPatches": "⟦Ƒȧīŀḗḓ ƥȧŧƈħḗş⟧",
+    "vulnerabilities": "⟦Ṽŭŀƞḗřȧƀīŀīŧīḗş⟧",
+    "vulnerabilitiesCritical": "⟦{{count}} ƈřīŧīƈȧŀ⟧",
+    "vulnerabilitiesOther": "⟦+{{count}} ȯŧħḗř⟧",
     "lastScan": "⟦Ŀȧşŧ şƈȧƞ⟧",
     "agentVersion": "⟦Ȧɠḗƞŧ⟧",
     "noRelated": "⟦Ƞȯŧ ŀīƞķḗḓ ŧȯ ȧƞẏ ȯŧħḗř ȧşşḗŧ.⟧",
@@ -1828,7 +1959,13 @@
     "assignDialogTitle": "⟦Ȧşşīɠƞ ŧħīş ȧşşḗŧ⟧",
     "sharedWorkspace": "⟦Şħȧřḗḓ ẇȯřķşƥȧƈḗ⟧",
     "sharedWorkspaceValue": "⟦{{name}} · {{count}} ƥḗȯƥŀḗ⟧",
-    "billingProfile": "⟦Ɓīŀŀīƞɠ ƥřȯƒīŀḗ⟧"
+    "billingProfile": "⟦Ɓīŀŀīƞɠ ƥřȯƒīŀḗ⟧",
+    "lastAudited": "⟦Ŀȧşŧ ȧŭḓīŧḗḓ⟧",
+    "importedFrom": "⟦Īḿƥȯřŧḗḓ ƒřȯḿ⟧",
+    "owner": "⟦Ȯẇƞḗř⟧",
+    "ownerMsp": "⟦ḾŞƤ⟧",
+    "physicalLocation": "⟦Ƥħẏşīƈȧŀ ŀȯƈȧŧīȯƞ⟧",
+    "inCustody": "⟦Īƞ ƈŭşŧȯḓẏ⟧"
   },
   "assetTimeline": {
     "title": "⟦Ŧīḿḗŀīƞḗ⟧",
@@ -1858,7 +1995,11 @@
       "aGroup": "⟦ȧ ɠřȯŭƥ⟧",
       "autoAssignedFrom": "⟦Ȧŭŧȯ-ȧşşīɠƞḗḓ ŧȯ {{contact}} ƒřȯḿ {{provider}}⟧",
       "groupLocationMoved": "⟦Ḿȯṽḗḓ ŧȯ {{location}} ẇīŧħ {{group}}⟧",
-      "groupLocationCleared": "⟦Ŀȯƈȧŧīȯƞ ƈŀḗȧřḗḓ ẇīŧħ {{group}}⟧"
+      "groupLocationCleared": "⟦Ŀȯƈȧŧīȯƞ ƈŀḗȧřḗḓ ẇīŧħ {{group}}⟧",
+      "audit": "⟦Ȧŭḓīŧ⟧",
+      "auditPresent": "⟦Ȧŭḓīŧ: ƥřḗşḗƞŧ⟧",
+      "auditMissing": "⟦Ȧŭḓīŧ: ḿīşşīƞɠ⟧",
+      "auditMethod": "⟦Ḿȧřķḗḓ ƀẏ {{method}}⟧"
     },
     "changeTypes": {
       "created": "⟦Ƈřḗȧŧḗḓ⟧",
@@ -1948,10 +2089,21 @@
       "removeDocuments": "⟦Ƥḗřḿīşşīȯƞ ḓḗƞīḗḓ: Ƈȧƞƞȯŧ řḗḿȯṽḗ ḓȯƈŭḿḗƞŧş ƒřȯḿ ȧşşḗŧş⟧",
       "readAssetStatuses": "⟦Ƥḗřḿīşşīȯƞ ḓḗƞīḗḓ: Ƈȧƞƞȯŧ řḗȧḓ ȧşşḗŧ şŧȧŧŭşḗş⟧",
       "manageAssetStatuses": "⟦Ƥḗřḿīşşīȯƞ ḓḗƞīḗḓ: Ƈȧƞƞȯŧ ḿȧƞȧɠḗ ȧşşḗŧ şŧȧŧŭşḗş⟧",
-      "updateAssets": "⟦Ƥḗřḿīşşīȯƞ ḓḗƞīḗḓ: Ƈȧƞƞȯŧ ŭƥḓȧŧḗ ȧşşḗŧş⟧"
+      "updateAssets": "⟦Ƥḗřḿīşşīȯƞ ḓḗƞīḗḓ: Ƈȧƞƞȯŧ ŭƥḓȧŧḗ ȧşşḗŧş⟧",
+      "readUsers": "⟦Ƥḗřḿīşşīȯƞ ḓḗƞīḗḓ: Ƈȧƞƞȯŧ řḗȧḓ ŭşḗřş⟧",
+      "readContacts": "⟦Ƥḗřḿīşşīȯƞ ḓḗƞīḗḓ: Ƈȧƞƞȯŧ řḗȧḓ ƈȯƞŧȧƈŧş⟧",
+      "readClients": "⟦Ƥḗřḿīşşīȯƞ ḓḗƞīḗḓ: Ƈȧƞƞȯŧ řḗȧḓ ƈŀīḗƞŧş⟧",
+      "readCheckouts": "⟦Ƥḗřḿīşşīȯƞ ḓḗƞīḗḓ: Ƈȧƞƞȯŧ řḗȧḓ ƈħḗƈķȯŭŧş⟧"
     },
     "asset": {
+      "tagAlreadyExists": "⟦Ŧħīş ȧşşḗŧ ŧȧɠ īş ȧŀřḗȧḓẏ īƞ ŭşḗ ȯř řḗşḗřṽḗḓ. Şƈȧƞ īŧ ŧȯ ƒīƞḓ ŧħḗ ḗẋīşŧīƞɠ ȧşşḗŧ, ȯř ḗƞŧḗř ȧ ḓīƒƒḗřḗƞŧ ŧȧɠ.⟧",
       "notFoundRefresh": "⟦Ȧşşḗŧ ƞȯŧ ƒȯŭƞḓ. Īŧ ḿȧẏ ħȧṽḗ ƀḗḗƞ ḓḗŀḗŧḗḓ. Ƥŀḗȧşḗ řḗƒřḗşħ ȧƞḓ ŧřẏ ȧɠȧīƞ.⟧",
+      "ticketNotFound": "⟦Ŧīƈķḗŧ ƞȯŧ ƒȯŭƞḓ. Īŧ ḿȧẏ ħȧṽḗ ƀḗḗƞ ḓḗŀḗŧḗḓ. Ƥŀḗȧşḗ řḗƒřḗşħ ȧƞḓ ŧřẏ ȧɠȧīƞ.⟧",
+      "teamLeadNotFound": "⟦Ŧħḗ şḗŀḗƈŧḗḓ ŧḗȧḿ ḓȯḗş ƞȯŧ ħȧṽḗ ȧ ŧḗȧḿ ŀḗȧḓ. Ƈħȯȯşḗ ȧƞȯŧħḗř ŧḗȧḿ ȯř ȧşşīɠƞ ȧ ŀḗȧḓ ƒīřşŧ.⟧",
+      "teamNotFound": "⟦Ŧḗȧḿ ƞȯŧ ƒȯŭƞḓ. Īŧ ḿȧẏ ħȧṽḗ ƀḗḗƞ ḓḗŀḗŧḗḓ. Ƥŀḗȧşḗ řḗƒřḗşħ ȧƞḓ ŧřẏ ȧɠȧīƞ.⟧",
+      "assigneeInvalid": "⟦Ȯƞḗ ȯř ḿȯřḗ şḗŀḗƈŧḗḓ ȧɠḗƞŧş ƈȧƞƞȯŧ ƀḗ ȧşşīɠƞḗḓ. Ƈħȯȯşḗ ȧƈŧīṽḗ īƞŧḗřƞȧŀ ȧɠḗƞŧş ȧƞḓ ŧřẏ ȧɠȧīƞ.⟧",
+      "assigneeOutOfScope": "⟦Ŧħīş ẇȯŭŀḓ ŀḗȧṽḗ ȧ ƈŀīḗƞŧ ĪŦ ŧḗƈħƞīƈīȧƞ ȯƞ ẇȯřķ ȯŭŧşīḓḗ ŧħḗīř şƈȯƥḗ. Ƈŀīḗƞŧ ĪŦ ŧḗƈħƞīƈīȧƞş ẇȯřķ ȯƞŀẏ ȯƞ ŧħḗīř ȯẇƞ ƈŀīḗƞŧ'ş ŧīƈķḗŧş, ȯƞ ƀȯȧřḓş şħȧřḗḓ ẇīŧħ ŧħḗḿ.⟧",
+      "alreadyLinkedToTicket": "⟦Ŧħīş ȧşşḗŧ īş ȧŀřḗȧḓẏ ŀīƞķḗḓ ŧȯ ŧħḗ ŧīƈķḗŧ.⟧",
       "clientNotFound": "⟦Ƈŀīḗƞŧ ƞȯŧ ƒȯŭƞḓ. Īŧ ḿȧẏ ħȧṽḗ ƀḗḗƞ ḓḗŀḗŧḗḓ. Ƥŀḗȧşḗ řḗƒřḗşħ ȧƞḓ ŧřẏ ȧɠȧīƞ.⟧",
       "maintenanceNotFound": "⟦Ḿȧīƞŧḗƞȧƞƈḗ şƈħḗḓŭŀḗ ƞȯŧ ƒȯŭƞḓ. Īŧ ḿȧẏ ħȧṽḗ ƀḗḗƞ ḓḗŀḗŧḗḓ. Ƥŀḗȧşḗ řḗƒřḗşħ ȧƞḓ ŧřẏ ȧɠȧīƞ.⟧",
       "maintenanceMismatch": "⟦Ŧħīş ḿȧīƞŧḗƞȧƞƈḗ řḗƈȯřḓ ḓȯḗş ƞȯŧ ḿȧŧƈħ ŧħḗ şḗŀḗƈŧḗḓ ȧşşḗŧ. Ƥŀḗȧşḗ řḗƒřḗşħ ȧƞḓ ŧřẏ ȧɠȧīƞ.⟧",
@@ -1971,7 +2123,9 @@
       "contactUnavailable": "⟦Şḗŀḗƈŧḗḓ ƈȯƞŧȧƈŧ īş ƞȯŧ ȧṽȧīŀȧƀŀḗ ƒȯř ŧħīş ƈŀīḗƞŧ.⟧",
       "vendorUnavailable": "⟦Şḗŀḗƈŧḗḓ ṽḗƞḓȯř īş ƞȯŧ ȧṽȧīŀȧƀŀḗ.⟧",
       "workspaceMember": "⟦Ŧħīş ȧşşḗŧ ƀḗŀȯƞɠş ŧȯ ȧ şħȧřḗḓ ẇȯřķşƥȧƈḗ, şȯ īŧ ƈȧƞƞȯŧ ƀḗ ȧşşīɠƞḗḓ ŧȯ ȯƞḗ ƥḗřşȯƞ.⟧",
-      "billingProfileUnavailable": "⟦Şḗŀḗƈŧḗḓ ƀīŀŀīƞɠ ƥřȯƒīŀḗ īş ƞȯŧ ȧṽȧīŀȧƀŀḗ ƒȯř ŧħīş ƈŀīḗƞŧ.⟧"
+      "billingProfileUnavailable": "⟦Şḗŀḗƈŧḗḓ ƀīŀŀīƞɠ ƥřȯƒīŀḗ īş ƞȯŧ ȧṽȧīŀȧƀŀḗ ƒȯř ŧħīş ƈŀīḗƞŧ.⟧",
+      "mspDefaultCompanyMissing": "⟦Ƈȧƞƞȯŧ şȧṽḗ ȧƞ ḾŞƤ-ȯẇƞḗḓ ȧşşḗŧ ƀḗƈȧŭşḗ ŧħīş ŧḗƞȧƞŧ ħȧş ƞȯ ḓḗƒȧŭŀŧ ƈȯḿƥȧƞẏ ƈȯƞƒīɠŭřḗḓ⟧",
+      "mspClientMismatch": "⟦ḾŞƤ-ȯẇƞḗḓ ȧşşḗŧş ḿŭşŧ ƀḗŀȯƞɠ ŧȯ ẏȯŭř ȯẇƞ ƈȯḿƥȧƞẏ ƈŀīḗƞŧ řḗƈȯřḓ⟧"
     },
     "assetGroup": {
       "not_found": "⟦Ȧşşḗŧ ɠřȯŭƥ ƞȯŧ ƒȯŭƞḓ.⟧",
@@ -2079,7 +2233,7 @@
     }
   },
   "contactAssets": {
-    "title": "⟦Ȧşşḗŧş⟧",
+    "title": "⟦Ḗʠŭīƥḿḗƞŧ⟧",
     "empty": "⟦Ƞȯ ȧşşḗŧş ȧşşīɠƞḗḓ ŧȯ ŧħīş ƈȯƞŧȧƈŧ.⟧",
     "sharedWorkspaces": "⟦Şħȧřḗḓ ẇȯřķşƥȧƈḗş⟧",
     "memberCount_one": "⟦{{count}} ȧşşḗŧ⟧",
@@ -2162,7 +2316,6 @@
     },
     "actions": {
       "cancel": "⟦Ƈȧƞƈḗŀ⟧",
-      "saving": "⟦Şȧṽīƞɠ...⟧",
       "move": "⟦Ḿȯṽḗ⟧",
       "handOff": "⟦Ħȧƞḓ ȯƒƒ⟧",
       "ship": "⟦Şħīƥ ŧȯ ṽḗƞḓȯř⟧",
@@ -2202,8 +2355,7 @@
       "collectedBy": "⟦Ƈȯŀŀḗƈŧḗḓ ƀẏ (ȯƥŧīȯƞȧŀ)⟧"
     },
     "edit": {
-      "title": "⟦Ḗḓīŧ ƈŭşŧȯḓẏ ḓḗŧȧīŀş⟧",
-      "submit": "⟦Şȧṽḗ⟧"
+      "title": "⟦Ḗḓīŧ ƈŭşŧȯḓẏ ḓḗŧȧīŀş⟧"
     },
     "open": {
       "title": "⟦Řḗƈḗīṽḗ īƞŧȯ ƈŭşŧȯḓẏ⟧",
@@ -2296,7 +2448,9 @@
       "printLabel": "⟦Ƥřīƞŧ ȧşşḗŧ ŀȧƀḗŀ⟧",
       "openAsset": "⟦Ȯƥḗƞ ȧşşḗŧ⟧",
       "close": "⟦Ƈŀȯşḗ⟧",
-      "inCustodyOption": "⟦{{asset}} — Īƞ ƈŭşŧȯḓẏ: {{location}}⟧"
+      "inCustodyOption": "⟦{{asset}} — Īƞ ƈŭşŧȯḓẏ: {{location}}⟧",
+      "transferPrompt": "⟦Ẏȯŭ ƈȧƞ ḿȯṽḗ ŧħīş ȧşşḗŧ ŧȯ ŧħīş ŧīƈķḗŧ'ş ƈŀīḗƞŧ ȧƞḓ řḗƈḗīṽḗ īŧ. Ŧħḗ ȧşşḗŧ'ş ƈŀīḗƞŧ ƈħȧƞɠḗş ȧƞḓ ŧħḗ ƈħȧƞɠḗ īş řḗƈȯřḓḗḓ īƞ īŧş ħīşŧȯřẏ. Ẏȯŭ ƞḗḗḓ ƥḗřḿīşşīȯƞ ŧȯ ŭƥḓȧŧḗ ŧħḗ ȧşşḗŧ.⟧",
+      "transferConfirm": "⟦Ŧřȧƞşƒḗř ŧȯ ŧħīş ƈŀīḗƞŧ ȧƞḓ řḗƈḗīṽḗ⟧"
     },
     "photos": {
       "limit": "⟦Ŭƥ ŧȯ 20 ƥħȯŧȯş, 10 ḾƁ ŧȯŧȧŀ. Ƥħȯŧȯş ȧřḗ ħīḓḓḗƞ ƒřȯḿ ƈŀīḗƞŧş.⟧",
@@ -2321,5 +2475,671 @@
     "badge": {
       "label": "⟦ŘḾȦ {{number}} · {{status}}⟧"
     }
+  },
+  "assetAudits": {
+    "title": "⟦Şīŧḗ ȧŭḓīŧş⟧",
+    "startAudit": "⟦Şŧȧřŧ ȧŭḓīŧ⟧",
+    "noLocation": "⟦Ƞȯ ŀȯƈȧŧīȯƞ⟧",
+    "loading": "⟦Ŀȯȧḓīƞɠ ȧŭḓīŧş…⟧",
+    "empty": "⟦Ƞȯ şīŧḗ ȧŭḓīŧş ḿȧŧƈħ ŧħīş ṽīḗẇ ẏḗŧ.⟧",
+    "columns": {
+      "audit": "⟦Ȧŭḓīŧ⟧",
+      "client": "⟦Ƈŀīḗƞŧ⟧",
+      "location": "⟦Ŀȯƈȧŧīȯƞ⟧",
+      "status": "⟦Şŧȧŧŭş⟧",
+      "startedBy": "⟦Şŧȧřŧḗḓ ƀẏ⟧",
+      "started": "⟦Şŧȧřŧḗḓ⟧",
+      "completed": "⟦Ƈȯḿƥŀḗŧḗḓ⟧",
+      "expected": "⟦Ḗẋƥḗƈŧḗḓ⟧",
+      "present": "⟦Ƥřḗşḗƞŧ⟧",
+      "missing": "⟦Ḿīşşīƞɠ⟧",
+      "unexpected": "⟦Ŭƞḗẋƥḗƈŧḗḓ⟧",
+      "portalShared": "⟦Şħȧřḗḓ⟧"
+    },
+    "filters": {
+      "client": "⟦Ƈŀīḗƞŧ⟧",
+      "allLocations": "⟦Ȧŀŀ ŀȯƈȧŧīȯƞş⟧",
+      "allStatuses": "⟦Ȧŀŀ şŧȧŧŭşḗş⟧",
+      "started": "⟦Şŧȧřŧḗḓ⟧"
+    },
+    "stats": {
+      "expected": "⟦ḗẋƥḗƈŧḗḓ⟧",
+      "present": "⟦ƥřḗşḗƞŧ⟧",
+      "missing": "⟦ḿīşşīƞɠ⟧",
+      "remaining": "⟦řḗḿȧīƞīƞɠ⟧",
+      "unexpected": "⟦ŭƞḗẋƥḗƈŧḗḓ⟧"
+    },
+    "segments": {
+      "remaining": "⟦Řḗḿȧīƞīƞɠ⟧",
+      "present": "⟦Ƥřḗşḗƞŧ⟧",
+      "missing": "⟦Ḿīşşīƞɠ⟧",
+      "unexpected": "⟦Ŭƞḗẋƥḗƈŧḗḓ⟧",
+      "all": "⟦Ȧŀŀ⟧"
+    },
+    "start": {
+      "title": "⟦Şŧȧřŧ şīŧḗ ȧŭḓīŧ⟧",
+      "client": "⟦Ƈŀīḗƞŧ⟧",
+      "clientPlaceholder": "⟦Şḗŀḗƈŧ ȧ ƈŀīḗƞŧ⟧",
+      "location": "⟦Ŀȯƈȧŧīȯƞ⟧",
+      "locationHint": "⟦\"Ƞȯ ŀȯƈȧŧīȯƞ\" ȧŭḓīŧş ŧħḗ ƈŀīḗƞŧ ḓḗṽīƈḗş ŧħȧŧ ħȧṽḗ ƞȯ ŀȯƈȧŧīȯƞ ȯƞ řḗƈȯřḓ.⟧",
+      "statuses": "⟦Ȧşşḗŧ şŧȧŧŭşḗş īƞ şƈȯƥḗ⟧",
+      "statusesHint": "⟦Ƞȯ şŧȧŧŭş şḗŀḗƈŧḗḓ ȧŭḓīŧş ḗṽḗřẏ şŧȧŧŭş.⟧",
+      "statusesLoading": "⟦Ŀȯȧḓīƞɠ şŧȧŧŭşḗş…⟧",
+      "notes": "⟦Ƞȯŧḗş⟧",
+      "notesPlaceholder": "⟦Ẇħȧŧ ŧħīş ẇȧŀķ īş ƒȯř (ȯƥŧīȯƞȧŀ)⟧",
+      "pickClient": "⟦Ƥīƈķ ȧ ƈŀīḗƞŧ ŧȯ şḗḗ ẇħȧŧ īş īƞ şƈȯƥḗ.⟧",
+      "counting": "⟦Ƈȯŭƞŧīƞɠ ŧħḗ ḓḗṽīƈḗş īƞ şƈȯƥḗ…⟧",
+      "countUnavailable": "⟦Ŧħḗ ḓḗṽīƈḗ ƈȯŭƞŧ īş ŭƞȧṽȧīŀȧƀŀḗ řīɠħŧ ƞȯẇ.⟧",
+      "expected_one": "⟦1 ḓḗṽīƈḗ ḗẋƥḗƈŧḗḓ īƞ ŧħīş şƈȯƥḗ⟧",
+      "expected_other": "⟦{{count}} ḓḗṽīƈḗş ḗẋƥḗƈŧḗḓ īƞ ŧħīş şƈȯƥḗ⟧",
+      "submit": "⟦Şŧȧřŧ ȧŭḓīŧ⟧",
+      "starting": "⟦Şŧȧřŧīƞɠ…⟧"
+    },
+    "detail": {
+      "reference": "⟦Ȧŭḓīŧ⟧",
+      "untitledClient": "⟦Ƈŀīḗƞŧ⟧",
+      "location": "⟦Ŀȯƈȧŧīȯƞ⟧",
+      "startedBy": "⟦Şŧȧřŧḗḓ ƀẏ⟧",
+      "started": "⟦Şŧȧřŧḗḓ⟧",
+      "completed": "⟦Ƈȯḿƥŀḗŧḗḓ⟧",
+      "scopeStatuses": "⟦Şŧȧŧŭşḗş īƞ şƈȯƥḗ⟧",
+      "allStatuses": "⟦Ḗṽḗřẏ şŧȧŧŭş⟧",
+      "notes": "⟦Ƞȯŧḗş⟧",
+      "exportCsv": "⟦Ḗẋƥȯřŧ ƇŞṼ⟧",
+      "exportStarted": "⟦ƇŞṼ ḗẋƥȯřŧ şŧȧřŧḗḓ.⟧",
+      "exportEmpty": "⟦Ŧħḗřḗ īş ƞȯŧħīƞɠ ŧȯ ḗẋƥȯřŧ īƞ ŧħīş ṽīḗẇ.⟧",
+      "addUnexpected": "⟦Ȧḓḓ ŭƞḗẋƥḗƈŧḗḓ ȧşşḗŧ⟧",
+      "addUnexpectedHint": "⟦Ȧ ḓḗṽīƈḗ ƒȯŭƞḓ ȯƞ şīŧḗ ƀŭŧ ȯŭŧşīḓḗ ŧħīş ȧŭḓīŧ şƈȯƥḗ īş řḗƈȯřḓḗḓ ȧş ŭƞḗẋƥḗƈŧḗḓ, ƞḗṽḗř ȧş ḗẋƥḗƈŧḗḓ.⟧",
+      "addUnexpectedPlaceholder": "⟦Ƒīƞḓ ȧƞ ȧşşḗŧ…⟧",
+      "addUnexpectedEmpty": "⟦Ƞȯ ȯŧħḗř ȧşşḗŧş ƒȯř ŧħīş ƈŀīḗƞŧ.⟧",
+      "complete": "⟦Ƈȯḿƥŀḗŧḗ ȧŭḓīŧ⟧",
+      "completeConfirm_one": "⟦1 ŭƞḿȧřķḗḓ ḓḗṽīƈḗ ẇīŀŀ ƀḗ řḗƈȯřḓḗḓ ȧş ḿīşşīƞɠ.⟧",
+      "completeConfirm_other": "⟦{{count}} ŭƞḿȧřķḗḓ ḓḗṽīƈḗş ẇīŀŀ ƀḗ řḗƈȯřḓḗḓ ȧş ḿīşşīƞɠ.⟧",
+      "cancelAudit": "⟦Ƈȧƞƈḗŀ ȧŭḓīŧ⟧",
+      "cancelConfirm": "⟦Ŧħḗ řŭƞ īş ȧƀȧƞḓȯƞḗḓ ȧƞḓ ƞȯŧħīƞɠ īş ẇřīŧŧḗƞ ŧȯ ŧħḗ ȧşşḗŧş. Ŧħīş ƈȧƞƞȯŧ ƀḗ ŭƞḓȯƞḗ.⟧",
+      "keepAudit": "⟦Ķḗḗƥ ȧŭḓīŧīƞɠ⟧"
+    },
+    "items": {
+      "columns": {
+        "asset": "⟦Ȧşşḗŧ⟧",
+        "type": "⟦Ŧẏƥḗ⟧",
+        "serial": "⟦Şḗřīȧŀ / ŧȧɠ⟧",
+        "result": "⟦Řḗşŭŀŧ⟧",
+        "method": "⟦Ḿḗŧħȯḓ⟧",
+        "markedBy": "⟦Ḿȧřķḗḓ ƀẏ⟧",
+        "markedAt": "⟦Ḿȧřķḗḓ ȧŧ⟧",
+        "actions": "⟦Ȧƈŧīȯƞş⟧"
+      },
+      "searchPlaceholder": "⟦Şḗȧřƈħ ƀẏ ƞȧḿḗ, ŧȧɠ ȯř şḗřīȧŀ⟧",
+      "empty": "⟦Ƞȯ ȧşşḗŧş īƞ ŧħīş ṽīḗẇ.⟧",
+      "markPresent": "⟦Ḿȧřķ ƥřḗşḗƞŧ⟧",
+      "undoMark": "⟦Ŭƞḓȯ⟧",
+      "createTicket": "⟦Ƈřḗȧŧḗ ŧīƈķḗŧ⟧",
+      "ticketTitle": "⟦Ḿīşşīƞɠ ȧŧ şīŧḗ ȧŭḓīŧ: {{asset}}⟧",
+      "ticketDescription": "⟦Ƞȯŧ ƒȯŭƞḓ ḓŭřīƞɠ ŧħḗ şīŧḗ ȧŭḓīŧ şŧȧřŧḗḓ ȯƞ {{date}}.⟧"
+    },
+    "portalShare": {
+      "shared": "⟦Şħȧřḗḓ ŧȯ ƥȯřŧȧŀ⟧",
+      "listShared": "⟦Ẏḗş⟧",
+      "share": "⟦Şħȧřḗ ẇīŧħ ƈŀīḗƞŧ ƥȯřŧȧŀ⟧",
+      "unshare": "⟦Şŧȯƥ şħȧřīƞɠ ẇīŧħ ƈŀīḗƞŧ⟧",
+      "label": "⟦Ƈŀīḗƞŧ ƥȯřŧȧŀ⟧",
+      "sharedOn": "⟦Şħȧřḗḓ ȯƞ {{date}}⟧",
+      "notShared": "⟦Ƞȯŧ şħȧřḗḓ⟧"
+    }
+  },
+  "scanLookup": {
+    "title": "⟦Şƈȧƞ ȧşşḗŧ ŧȧɠ⟧",
+    "help": "⟦Şƈȧƞ ȧ ƥřīƞŧḗḓ ŀȧƀḗŀ ẇīŧħ ȧ ƀȧřƈȯḓḗ şƈȧƞƞḗř, ȯř ŧẏƥḗ ŧħḗ ŧȧɠ ḗẋȧƈŧŀẏ ȧş ƥřīƞŧḗḓ. Ŧħḗ ḿȧŧƈħīƞɠ īƞŧȧķḗ řḗƈȯřḓ ȯƥḗƞş.⟧",
+    "input": "⟦Şƈȧƞ ȯř ḗƞŧḗř ȧ ŧȧɠ⟧",
+    "loading": "⟦Ŀȯȯķīƞɠ ŭƥ…⟧",
+    "find": "⟦Ƒīƞḓ ȧşşḗŧ⟧",
+    "ambiguous": "⟦Ḿȯřḗ ŧħȧƞ ȯƞḗ ṽīşīƀŀḗ ȧşşḗŧ ħȧş ŧħīş ŧȧɠ. Ȧşķ ȧƞ ȧḓḿīƞīşŧřȧŧȯř ŧȯ řḗƈȯƞƈīŀḗ ŧħḗ ḓŭƥŀīƈȧŧḗ ŧȧɠş.⟧",
+    "notFound": "⟦Ƞȯ ṽīşīƀŀḗ ȧşşḗŧ ḿȧŧƈħḗş ŧħīş ḗẋȧƈŧ ŧȧɠ.⟧",
+    "failed": "⟦Ƈȯŭŀḓ ƞȯŧ ŀȯȯķ ŭƥ ŧħīş ŧȧɠ. Ƈħḗƈķ ẏȯŭř ȧƈƈḗşş ȧƞḓ ŧřẏ ȧɠȧīƞ.⟧"
+  },
+  "fullIntake": {
+    "title": "⟦Ȧḓḓ ȧşşḗŧ⟧",
+    "description": "⟦Ƈħȯȯşḗ ȧ ŧḗƞȧƞŧ ƞŭḿƀḗř ȯř ķḗḗƥ ȧƞ ḗẋīşŧīƞɠ ƥřīƞŧḗḓ ŧȧɠ.⟧"
+  },
+  "labelFirstIntake": {
+    "start": "⟦Ŀȧƀḗŀ-ƒīřşŧ īƞŧȧķḗ⟧",
+    "help": "⟦Ƈřḗȧŧḗ ȧ ḿīƞīḿȧŀ ḓŭřȧƀŀḗ ȧşşḗŧ řḗƈȯřḓ, ŧħḗƞ ƥřīƞŧ ŧẇȯ ƈȯƥīḗş ȯƒ īŧş ŧȧɠ. Şƈȧƞ ḗīŧħḗř ƈȯƥẏ ŀȧŧḗř ŧȯ ƒīƞīşħ ŧħīş şȧḿḗ řḗƈȯřḓ.⟧",
+    "client": "⟦Ƈŀīḗƞŧ⟧",
+    "clientRequired": "⟦Ƈħȯȯşḗ ȧ ƈŀīḗƞŧ ŧȯ ƈȯƞŧīƞŭḗ.⟧",
+    "createFailed": "⟦Ƈȯŭŀḓ ƞȯŧ ƈřḗȧŧḗ ŧħḗ īƞŧȧķḗ řḗƈȯřḓ.⟧",
+    "name": "⟦Şħȯřŧ ḓḗşƈřīƥŧīȯƞ (ȯƥŧīȯƞȧŀ)⟧",
+    "creating": "⟦Ƈřḗȧŧīƞɠ…⟧",
+    "createPrint": "⟦Ƈřḗȧŧḗ ȧƞḓ ƥřīƞŧ ƥȧīř⟧",
+    "modePrint": "⟦Ƥřīƞŧ ƞḗẇ ŀȧƀḗŀş⟧",
+    "modeResume": "⟦Řḗşŭḿḗ ƒřȯḿ ŀȧƀḗŀ⟧"
+  },
+  "assetCheckouts": {
+    "holderKinds": {
+      "contact": "⟦Ƈȯƞŧȧƈŧ⟧",
+      "user": "⟦Ŭşḗř⟧",
+      "location": "⟦Ŀȯƈȧŧīȯƞ⟧",
+      "asset": "⟦Ȧşşḗŧ⟧",
+      "client": "⟦Ƈŀīḗƞŧ⟧",
+      "internal": "⟦Īƞŧḗřƞȧŀ⟧"
+    },
+    "acceptance": {
+      "pending": "⟦Ȧƈƈḗƥŧȧƞƈḗ ƥḗƞḓīƞɠ⟧",
+      "accepted": "⟦Ȧƈƈḗƥŧḗḓ⟧",
+      "declined": "⟦Ḓḗƈŀīƞḗḓ⟧",
+      "notRequired": "⟦Ƞȯŧ řḗʠŭīřḗḓ⟧"
+    },
+    "sources": {
+      "manual": "⟦Ḿȧƞŭȧŀ⟧",
+      "api": "⟦ȦƤĪ⟧",
+      "rmm": "⟦ŘḾḾ⟧",
+      "bundle": "⟦Ɓŭƞḓŀḗ⟧",
+      "import": "⟦Īḿƥȯřŧ⟧",
+      "merge": "⟦Ḿḗřɠḗ⟧",
+      "system": "⟦Şẏşŧḗḿ⟧",
+      "request": "⟦Řḗʠŭḗşŧ⟧",
+      "receiving": "⟦Řḗƈḗīṽīƞɠ⟧",
+      "delivery": "⟦Ḓḗŀīṽḗřẏ⟧",
+      "staging": "⟦Şŧȧɠīƞɠ⟧"
+    },
+    "actions": {
+      "checkOut": "⟦Ƈħḗƈķ ȯŭŧ⟧",
+      "checkIn": "⟦Ƈħḗƈķ īƞ⟧",
+      "transfer": "⟦Ŧřȧƞşƒḗř⟧"
+    },
+    "badges": {
+      "overdue": "⟦Ȯṽḗřḓŭḗ⟧",
+      "requested": "⟦Řḗʠŭḗşŧḗḓ⟧",
+      "rejected": "⟦Řḗĵḗƈŧḗḓ⟧"
+    },
+    "states": {
+      "open": "⟦Ȯƥḗƞ⟧"
+    },
+    "holderRow": {
+      "heldBy": "⟦Ħḗŀḓ ƀẏ⟧",
+      "available": "⟦Ȧṽȧīŀȧƀŀḗ⟧",
+      "dueDate": "⟦Ḓŭḗ {{date}}⟧",
+      "editDueDate": "⟦Ḗḓīŧ ḗẋƥḗƈŧḗḓ ƈħḗƈķ-īƞ ḓȧŧḗ⟧",
+      "editDueDateShort": "⟦Ḗḓīŧ⟧",
+      "setDueDate": "⟦Şḗŧ ḓŭḗ ḓȧŧḗ⟧"
+    },
+    "editExpectedCheckin": {
+      "title": "⟦Ḗḓīŧ ḗẋƥḗƈŧḗḓ ƈħḗƈķ-īƞ⟧",
+      "dateLabel": "⟦Ḗẋƥḗƈŧḗḓ ƈħḗƈķ-īƞ ḓȧŧḗ⟧",
+      "heldBy": "⟦Ħḗŀḓ ƀẏ:⟧",
+      "success": "⟦Ḗẋƥḗƈŧḗḓ ƈħḗƈķ-īƞ ḓȧŧḗ ŭƥḓȧŧḗḓ⟧",
+      "errors": {
+        "dateRequired": "⟦Ƈħȯȯşḗ ȧƞ ḗẋƥḗƈŧḗḓ ƈħḗƈķ-īƞ ḓȧŧḗ.⟧",
+        "failed": "⟦Ƒȧīŀḗḓ ŧȯ ŭƥḓȧŧḗ ŧħḗ ḗẋƥḗƈŧḗḓ ƈħḗƈķ-īƞ ḓȧŧḗ.⟧"
+      }
+    },
+    "checkOut": {
+      "title": "⟦Ƈħḗƈķ ȯŭŧ ȧşşḗŧ⟧",
+      "holderKindLabel": "⟦Ƈħḗƈķ ȯŭŧ ŧȯ⟧",
+      "expectedCheckinLabel": "⟦Ḗẋƥḗƈŧḗḓ ƈħḗƈķ-īƞ ḓȧŧḗ⟧",
+      "noteLabel": "⟦Ƞȯŧḗ⟧",
+      "submit": "⟦Ƈħḗƈķ ȯŭŧ⟧",
+      "submitting": "⟦Ƈħḗƈķīƞɠ ȯŭŧ...⟧",
+      "success": "⟦Ȧşşḗŧ ƈħḗƈķḗḓ ȯŭŧ⟧",
+      "requested": "⟦Ƈħḗƈķȯŭŧ řḗʠŭḗşŧḗḓ — ȧẇȧīŧīƞɠ ȧƥƥřȯṽȧŀ⟧",
+      "emptyAssets": "⟦Ƞȯ ȯŧħḗř ȧşşḗŧş ȧṽȧīŀȧƀŀḗ ƒȯř ŧħīş ƈŀīḗƞŧ⟧",
+      "placeholders": {
+        "selectUser": "⟦Şḗŀḗƈŧ ȧ ŭşḗř⟧",
+        "selectLocation": "⟦Şḗŀḗƈŧ ȧ ŀȯƈȧŧīȯƞ⟧",
+        "selectAsset": "⟦Şḗŀḗƈŧ ȧƞ ȧşşḗŧ⟧",
+        "searchAssets": "⟦Şḗȧřƈħ ƈŀīḗƞŧ ȧşşḗŧş...⟧",
+        "expectedCheckin": "⟦Ȯƥŧīȯƞȧŀ řḗŧŭřƞ ḓȧŧḗ⟧",
+        "note": "⟦Ȯƥŧīȯƞȧŀ ƈħḗƈķȯŭŧ ƞȯŧḗ⟧",
+        "selectClient": "⟦Şḗŀḗƈŧ ȧ ƈŀīḗƞŧ⟧"
+      },
+      "errors": {
+        "holderRequired": "⟦Şḗŀḗƈŧ ȧ ħȯŀḓḗř ƀḗƒȯřḗ ƈħḗƈķīƞɠ ȯŭŧ.⟧",
+        "failed": "⟦Ƒȧīŀḗḓ ŧȯ ƈħḗƈķ ȯŭŧ ȧşşḗŧ.⟧"
+      },
+      "thisClient": "⟦Ŧħīş ƈŀīḗƞŧ⟧",
+      "transferTitle": "⟦Ŧřȧƞşƒḗř ȧşşḗŧ⟧",
+      "transferToLabel": "⟦Ŧřȧƞşƒḗř ŧȯ⟧",
+      "transferSubmit": "⟦Ŧřȧƞşƒḗř⟧",
+      "transferring": "⟦Ŧřȧƞşƒḗřřīƞɠ...⟧",
+      "transferSuccess": "⟦Ȧşşḗŧ ŧřȧƞşƒḗřřḗḓ⟧",
+      "clientOwnedClientHint": "⟦Ƈŀīḗƞŧ-ȯẇƞḗḓ ȧşşḗŧş ƈȧƞ ȯƞŀẏ ƀḗ ƈħḗƈķḗḓ ȯŭŧ ŧȯ ŧħḗīř ȯẇƞ ƈŀīḗƞŧ.⟧",
+      "emailHolderLabel": "⟦Ḗḿȧīŀ ŧħḗ ħȯŀḓḗř⟧",
+      "checkOutToOwnClient": "⟦Ƈħḗƈķ ȯŭŧ ŧȯ {{client}}⟧"
+    },
+    "checkIn": {
+      "title": "⟦Ƈħḗƈķ īƞ ȧşşḗŧ⟧",
+      "checkingInFrom": "⟦Ƈħḗƈķīƞɠ īƞ ƒřȯḿ:⟧",
+      "statusLabel": "⟦Şŧȧŧŭş ȧƒŧḗř ƈħḗƈķ-īƞ⟧",
+      "locationLabel": "⟦Řḗŧŭřƞ ŀȯƈȧŧīȯƞ (ȯƥŧīȯƞȧŀ)⟧",
+      "keepCurrentLocation": "⟦Ķḗḗƥ ƈŭřřḗƞŧ ŀȯƈȧŧīȯƞ⟧",
+      "noteLabel": "⟦Ƈȯƞḓīŧīȯƞ ƞȯŧḗ⟧",
+      "submit": "⟦Ƈħḗƈķ īƞ⟧",
+      "submitting": "⟦Ƈħḗƈķīƞɠ īƞ...⟧",
+      "success": "⟦Ȧşşḗŧ ƈħḗƈķḗḓ īƞ⟧",
+      "placeholders": {
+        "note": "⟦Ȯƥŧīȯƞȧŀ ƈȯƞḓīŧīȯƞ ȯř řḗŧŭřƞ ƞȯŧḗ⟧"
+      },
+      "errors": {
+        "failed": "⟦Ƒȧīŀḗḓ ŧȯ ƈħḗƈķ īƞ ȧşşḗŧ.⟧"
+      },
+      "emailHolderLabel": "⟦Ḗḿȧīŀ ŧħḗ ħȯŀḓḗř⟧"
+    },
+    "panel": {
+      "title": "⟦Ƈħḗƈķȯŭŧş⟧",
+      "empty": "⟦Ƞȯ ƈħḗƈķȯŭŧş řḗƈȯřḓḗḓ ƒȯř ŧħīş ȧşşḗŧ ẏḗŧ.⟧",
+      "loadError": "⟦Ŭƞȧƀŀḗ ŧȯ ŀȯȧḓ ƈħḗƈķȯŭŧ ħīşŧȯřẏ.⟧",
+      "showAll": "⟦Şħȯẇ ȧŀŀ ({{count}})⟧",
+      "showLess": "⟦Şħȯẇ ŀḗşş⟧",
+      "byActor": "⟦ƀẏ {{name}}⟧",
+      "outNotePrefix": "⟦Ȯŭŧ:⟧",
+      "inNotePrefix": "⟦Īƞ:⟧",
+      "columns": {
+        "holder": "⟦Ħȯŀḓḗř⟧",
+        "checkedOut": "⟦Ƈħḗƈķḗḓ ȯŭŧ⟧",
+        "due": "⟦Ḗẋƥḗƈŧḗḓ ƈħḗƈķ-īƞ⟧",
+        "checkedIn": "⟦Ƈħḗƈķḗḓ īƞ⟧",
+        "details": "⟦Ḓḗŧȧīŀş⟧"
+      }
+    },
+    "internal": {
+      "usersGroup": "⟦ḾŞƤ ŭşḗřş⟧",
+      "contactsGroup": "⟦Ƈȯḿƥȧƞẏ ƈȯƞŧȧƈŧş⟧",
+      "placeholder": "⟦Şḗŀḗƈŧ ȧƞ ḾŞƤ ŭşḗř ȯř ƈȯḿƥȧƞẏ ƈȯƞŧȧƈŧ⟧",
+      "search": "⟦Şḗȧřƈħ ƥḗȯƥŀḗ...⟧",
+      "empty": "⟦Ƞȯ īƞŧḗřƞȧŀ ƥḗȯƥŀḗ ƒȯŭƞḓ⟧"
+    },
+    "requests": {
+      "pendingApproval": "⟦Řḗʠŭḗşŧḗḓ, ȧẇȧīŧīƞɠ ȧƥƥřȯṽȧŀ⟧",
+      "requestedBy": "⟦Řḗʠŭḗşŧḗḓ ƀẏ {{name}}⟧",
+      "approve": "⟦Ȧƥƥřȯṽḗ⟧",
+      "reject": "⟦Řḗĵḗƈŧ⟧",
+      "approveSuccess": "⟦Ƈħḗƈķȯŭŧ ȧƥƥřȯṽḗḓ⟧",
+      "approveFailed": "⟦Ƒȧīŀḗḓ ŧȯ ȧƥƥřȯṽḗ ƈħḗƈķȯŭŧ.⟧",
+      "rejectTitle": "⟦Řḗĵḗƈŧ ƈħḗƈķȯŭŧ řḗʠŭḗşŧ⟧",
+      "rejectNoteLabel": "⟦Řḗȧşȯƞ ƒȯř řḗĵḗƈŧīȯƞ⟧",
+      "rejectNoteRequired": "⟦Ḗƞŧḗř ȧ řḗȧşȯƞ ƒȯř řḗĵḗƈŧīƞɠ ŧħīş řḗʠŭḗşŧ.⟧",
+      "rejectConfirm": "⟦Řḗĵḗƈŧ řḗʠŭḗşŧ⟧",
+      "rejectSuccess": "⟦Řḗʠŭḗşŧ řḗĵḗƈŧḗḓ⟧",
+      "rejectFailed": "⟦Ƒȧīŀḗḓ ŧȯ řḗĵḗƈŧ řḗʠŭḗşŧ.⟧",
+      "requestCheckin": "⟦Řḗʠŭḗşŧ ƈħḗƈķ-īƞ⟧",
+      "checkinRequestSuccess": "⟦Ƈħḗƈķ-īƞ řḗʠŭḗşŧḗḓ⟧",
+      "checkinRequestFailed": "⟦Ƒȧīŀḗḓ ŧȯ řḗʠŭḗşŧ ƈħḗƈķ-īƞ.⟧",
+      "checkinPending": "⟦Ƈħḗƈķ-īƞ řḗʠŭḗşŧḗḓ, ȧẇȧīŧīƞɠ ȧƞ ȧƥƥřȯṽḗř⟧",
+      "checkinRequestedBy": "⟦Ƈħḗƈķ-īƞ řḗʠŭḗşŧḗḓ ƀẏ {{name}}⟧",
+      "rejectionReason": "⟦Řḗȧşȯƞ: {{note}}⟧"
+    },
+    "acceptanceControls": {
+      "requiresAcceptanceLabel": "⟦Řḗʠŭīřḗş ȧƈƈḗƥŧȧƞƈḗ⟧",
+      "requiresAcceptanceHint": "⟦Ŧħḗ ħȯŀḓḗř īş ȧşķḗḓ ŧȯ ȧƈƈḗƥŧ ŧħḗ ƈħḗƈķȯŭŧ ȧɠřḗḗḿḗƞŧ.⟧",
+      "resend": "⟦Řḗşḗƞḓ⟧",
+      "resendEmailed": "⟦Ƞḗẇ ȧƈƈḗƥŧȧƞƈḗ ŀīƞķ ḗḿȧīŀḗḓ ŧȯ ŧħḗ ħȯŀḓḗř⟧",
+      "resendIssuedOnly": "⟦Ƞḗẇ ȧƈƈḗƥŧȧƞƈḗ ŀīƞķ īşşŭḗḓ, ƀŭŧ ƞȯŧ ḗḿȧīŀḗḓ⟧",
+      "resendFailed": "⟦Ƒȧīŀḗḓ ŧȯ řḗşḗƞḓ ŧħḗ ȧƈƈḗƥŧȧƞƈḗ řḗʠŭḗşŧ.⟧",
+      "markAccepted": "⟦Ḿȧřķ ȧƈƈḗƥŧḗḓ⟧",
+      "markAcceptedTitle": "⟦Ḿȧřķ ƈħḗƈķȯŭŧ ȧƈƈḗƥŧḗḓ⟧",
+      "markAcceptedDescription": "⟦Řḗƈȯřḓ ŧħȧŧ {{name}} ȧƈƈḗƥŧḗḓ ŧħīş ƈħḗƈķȯŭŧ ȯŭŧşīḓḗ ŧħḗ ȧƥƥ. Ẏȯŭř ƞȧḿḗ ȧƞḓ ŧħḗ ƞȯŧḗ ȧřḗ şȧṽḗḓ ẇīŧħ ŧħḗ ḓḗƈīşīȯƞ.⟧",
+      "noteLabel": "⟦Ƞȯŧḗ⟧",
+      "notePlaceholder": "⟦Ħȯẇ ḓīḓ ŧħḗ ħȯŀḓḗř ȧƈƈḗƥŧ? Ƒȯř ḗẋȧḿƥŀḗ, ṽḗřƀȧŀŀẏ ȯƞ şīŧḗ.⟧",
+      "noteRequired": "⟦Ḗƞŧḗř ȧ ƞȯŧḗ ḗẋƥŀȧīƞīƞɠ ħȯẇ ŧħḗ ħȯŀḓḗř ȧƈƈḗƥŧḗḓ.⟧",
+      "markAcceptedSubmit": "⟦Ḿȧřķ ȧƈƈḗƥŧḗḓ⟧",
+      "markAcceptedSuccess": "⟦Ƈħḗƈķȯŭŧ ḿȧřķḗḓ ȧƈƈḗƥŧḗḓ⟧",
+      "markAcceptedFailed": "⟦Ƒȧīŀḗḓ ŧȯ ḿȧřķ ŧħḗ ƈħḗƈķȯŭŧ ȧƈƈḗƥŧḗḓ.⟧"
+    }
+  },
+  "holderEquipment": {
+    "title": "⟦Ḗʠŭīƥḿḗƞŧ⟧",
+    "loading": "⟦Ŀȯȧḓīƞɠ ḗʠŭīƥḿḗƞŧ...⟧",
+    "viaAsset": "⟦Ṽīȧ {{asset}}⟧",
+    "dueDate": "⟦Ḓŭḗ {{date}}⟧",
+    "expiresOn": "⟦Ḗẋƥīřḗş {{date}}⟧",
+    "quantityBadge": "⟦Ɋŧẏ {{quantity}}⟧",
+    "installedIn": "⟦Īƞ {{asset}}⟧",
+    "actions": {
+      "printSheet": "⟦Ƥřīƞŧ ḗʠŭīƥḿḗƞŧ şħḗḗŧ⟧"
+    },
+    "badges": {
+      "overdue": "⟦Ȯṽḗřḓŭḗ⟧"
+    },
+    "sections": {
+      "assets": "⟦Ȧşşḗŧş⟧",
+      "licenseSeats": "⟦Ŀīƈḗƞşḗ şḗȧŧş⟧",
+      "accessories": "⟦Ȧƈƈḗşşȯřīḗş⟧",
+      "components": "⟦Ƈȯḿƥȯƞḗƞŧş⟧"
+    },
+    "empty": {
+      "contact": "⟦Ƞȯ ḗʠŭīƥḿḗƞŧ ƈŭřřḗƞŧŀẏ ħḗŀḓ ƀẏ ŧħīş ƈȯƞŧȧƈŧ.⟧",
+      "user": "⟦Ƞȯ ḗʠŭīƥḿḗƞŧ ƈŭřřḗƞŧŀẏ ħḗŀḓ ƀẏ ŧħīş ŭşḗř.⟧",
+      "location": "⟦Ƞȯ ḗʠŭīƥḿḗƞŧ ƈŭřřḗƞŧŀẏ ħḗŀḓ ȧŧ ŧħīş ŀȯƈȧŧīȯƞ.⟧"
+    },
+    "errors": {
+      "permissionDenied": "⟦Ẏȯŭ ḓȯ ƞȯŧ ħȧṽḗ ƥḗřḿīşşīȯƞ ŧȯ ṽīḗẇ ħḗŀḓ ḗʠŭīƥḿḗƞŧ.⟧"
+    },
+    "sheet": {
+      "title": "⟦Ḗʠŭīƥḿḗƞŧ ħḗŀḓ — {{name}}⟧",
+      "fallbackTitle": "⟦Ḗʠŭīƥḿḗƞŧ ħḗŀḓ⟧",
+      "previewCaption": "⟦Ƥřīƞŧȧƀŀḗ ḗʠŭīƥḿḗƞŧ-ħḗŀḓ şŭḿḿȧřẏ⟧",
+      "direct": "⟦Ḓīřḗƈŧ⟧",
+      "holderKinds": {
+        "contact": "⟦Ƈȯƞŧȧƈŧ⟧",
+        "user": "⟦ḾŞƤ ŭşḗř⟧",
+        "location": "⟦Ƈŀīḗƞŧ ŀȯƈȧŧīȯƞ⟧"
+      },
+      "fields": {
+        "holderType": "⟦Ħȯŀḓḗř ŧẏƥḗ⟧",
+        "client": "⟦Ƈŀīḗƞŧ⟧",
+        "email": "⟦Ḗḿȧīŀ⟧",
+        "address": "⟦Ȧḓḓřḗşş⟧",
+        "generatedAt": "⟦Ɠḗƞḗřȧŧḗḓ⟧"
+      },
+      "sections": {
+        "components": "⟦Ƈȯḿƥȯƞḗƞŧş (īƞşŧȧŀŀḗḓ īƞ ħḗŀḓ ȧşşḗŧş)⟧"
+      },
+      "columns": {
+        "assetName": "⟦Ƞȧḿḗ⟧",
+        "assetTag": "⟦Ȧşşḗŧ ŧȧɠ⟧",
+        "type": "⟦Ŧẏƥḗ⟧",
+        "serialNumber": "⟦Şḗřīȧŀ ƞŭḿƀḗř⟧",
+        "status": "⟦Şŧȧŧŭş⟧",
+        "checkedOut": "⟦Ƈħḗƈķḗḓ ȯŭŧ⟧",
+        "dueDate": "⟦Ḓŭḗ ḓȧŧḗ⟧",
+        "notes": "⟦Ƞȯŧḗş⟧",
+        "licenseName": "⟦Ŀīƈḗƞşḗ⟧",
+        "manufacturer": "⟦Ḿȧƞŭƒȧƈŧŭřḗř⟧",
+        "expiration": "⟦Ḗẋƥīřȧŧīȯƞ⟧",
+        "heldVia": "⟦Ħḗŀḓ ṽīȧ⟧",
+        "accessoryName": "⟦Ȧƈƈḗşşȯřẏ⟧",
+        "quantity": "⟦Ɋŭȧƞŧīŧẏ⟧",
+        "originLocation": "⟦Ȯřīɠīƞ ŀȯƈȧŧīȯƞ⟧",
+        "componentName": "⟦Ƈȯḿƥȯƞḗƞŧ⟧",
+        "installedInAsset": "⟦Īƞşŧȧŀŀḗḓ īƞ ȧşşḗŧ⟧"
+      },
+      "empty": {
+        "assets": "⟦Ƞȯ ȧşşḗŧş ƈŭřřḗƞŧŀẏ ħḗŀḓ.⟧",
+        "licenseSeats": "⟦Ƞȯ ŀīƈḗƞşḗ şḗȧŧş ƈŭřřḗƞŧŀẏ ħḗŀḓ.⟧",
+        "accessories": "⟦Ƞȯ ȧƈƈḗşşȯřīḗş ƈŭřřḗƞŧŀẏ ħḗŀḓ.⟧",
+        "components": "⟦Ƞȯ ƈȯḿƥȯƞḗƞŧş īƞşŧȧŀŀḗḓ īƞ ħḗŀḓ ȧşşḗŧş.⟧"
+      }
+    },
+    "heldBy": "⟦Ħḗŀḓ ƀẏ⟧"
+  },
+  "licenses": {
+    "title": "⟦Ŀīƈḗƞşḗş⟧",
+    "mspInternal": "⟦ḾŞƤ-īƞŧḗřƞȧŀ⟧",
+    "loading": "⟦Ŀȯȧḓīƞɠ ŀīƈḗƞşḗ...⟧",
+    "search": "⟦Şḗȧřƈħ ŀīƈḗƞşḗş⟧",
+    "empty": "⟦Ƞȯ ŀīƈḗƞşḗş ƒȯŭƞḓ.⟧",
+    "noExpiry": "⟦Ƞȯ ḗẋƥīřẏ⟧",
+    "yes": "⟦Ẏḗş⟧",
+    "no": "⟦Ƞȯ⟧",
+    "seatsUsedTitle": "⟦{{used}} ȯƒ {{total}} şḗȧŧş īƞ ŭşḗ⟧",
+    "filters": {
+      "client": "⟦Ƈŀīḗƞŧ⟧"
+    },
+    "columns": {
+      "name": "⟦Ŀīƈḗƞşḗ⟧",
+      "client": "⟦Ƈŀīḗƞŧ⟧",
+      "seats": "⟦Şḗȧŧş⟧",
+      "expires": "⟦Ḗẋƥīřḗş⟧",
+      "actions": "⟦Ȧƈŧīȯƞş⟧"
+    },
+    "expiry": {
+      "expired": "⟦Ḗẋƥīřḗḓ⟧",
+      "expiringSoon": "⟦Ḗẋƥīřīƞɠ şȯȯƞ⟧"
+    },
+    "actions": {
+      "create": "⟦Ƈřḗȧŧḗ ŀīƈḗƞşḗ⟧",
+      "edit": "⟦Ḗḓīŧ⟧",
+      "delete": "⟦Ḓḗŀḗŧḗ⟧",
+      "cancel": "⟦Ƈȧƞƈḗŀ⟧",
+      "checkOutSeat": "⟦Ƈħḗƈķ ȯŭŧ şḗȧŧ⟧",
+      "checkInSeat": "⟦Ƈħḗƈķ īƞ⟧"
+    },
+    "errors": {
+      "deleteFailed": "⟦Ƒȧīŀḗḓ ŧȯ ḓḗŀḗŧḗ ŀīƈḗƞşḗ.⟧",
+      "loadFailed": "⟦Ŭƞȧƀŀḗ ŧȯ ŀȯȧḓ ŀīƈḗƞşḗş.⟧",
+      "seatsLoadFailed": "⟦Ŭƞȧƀŀḗ ŧȯ ŀȯȧḓ şḗȧŧ ħȯŀḓḗřş.⟧"
+    },
+    "delete": {
+      "title": "⟦Ḓḗŀḗŧḗ ŀīƈḗƞşḗ⟧",
+      "message": "⟦Ḓḗŀḗŧḗ \"{{name}}\"? Ŧħīş ƈȧƞƞȯŧ ƀḗ ŭƞḓȯƞḗ. Ŀīƈḗƞşḗş ẇīŧħ şḗȧŧş ƈħḗƈķḗḓ ȯŭŧ ƈȧƞƞȯŧ ƀḗ ḓḗŀḗŧḗḓ.⟧"
+    },
+    "toast": {
+      "created": "⟦Ŀīƈḗƞşḗ ƈřḗȧŧḗḓ⟧",
+      "updated": "⟦Ŀīƈḗƞşḗ ŭƥḓȧŧḗḓ⟧",
+      "deleted": "⟦Ŀīƈḗƞşḗ ḓḗŀḗŧḗḓ⟧",
+      "seatCheckedOut": "⟦Şḗȧŧ ƈħḗƈķḗḓ ȯŭŧ⟧",
+      "seatCheckedIn": "⟦Şḗȧŧ ƈħḗƈķḗḓ īƞ⟧"
+    },
+    "form": {
+      "createTitle": "⟦Ƈřḗȧŧḗ ŀīƈḗƞşḗ⟧",
+      "editTitle": "⟦Ḗḓīŧ ŀīƈḗƞşḗ⟧",
+      "create": "⟦Ƈřḗȧŧḗ ŀīƈḗƞşḗ⟧",
+      "name": "⟦Ŀīƈḗƞşḗ ƞȧḿḗ⟧",
+      "client": "⟦Ƈŀīḗƞŧ⟧",
+      "clientPlaceholder": "⟦ḾŞƤ-īƞŧḗřƞȧŀ (ƞȯ ƈŀīḗƞŧ)⟧",
+      "seats": "⟦Şḗȧŧş⟧",
+      "manufacturer": "⟦Ḿȧƞŭƒȧƈŧŭřḗř⟧",
+      "vendor": "⟦Ṽḗƞḓȯř⟧",
+      "noVendor": "⟦Ƞȯ ṽḗƞḓȯř⟧",
+      "licensedToName": "⟦Ŀīƈḗƞşḗḓ ŧȯ (ƞȧḿḗ)⟧",
+      "licensedToEmail": "⟦Ŀīƈḗƞşḗḓ ŧȯ (ḗḿȧīŀ)⟧",
+      "purchaseDate": "⟦Ƥŭřƈħȧşḗ ḓȧŧḗ⟧",
+      "orderNumber": "⟦Ȯřḓḗř ƞŭḿƀḗř⟧",
+      "purchaseCost": "⟦Ƥŭřƈħȧşḗ ƈȯşŧ⟧",
+      "currency": "⟦Ƈŭřřḗƞƈẏ⟧",
+      "expirationDate": "⟦Ḗẋƥīřȧŧīȯƞ ḓȧŧḗ⟧",
+      "reassignable": "⟦Şḗȧŧş ƈȧƞ ƀḗ řḗȧşşīɠƞḗḓ (ƈħḗƈķḗḓ īƞ)⟧",
+      "notes": "⟦Ƞȯŧḗş⟧",
+      "productKey": "⟦Ƥřȯḓŭƈŧ ķḗẏ⟧",
+      "newProductKey": "⟦Řḗƥŀȧƈḗ ƥřȯḓŭƈŧ ķḗẏ (ŀḗȧṽḗ ƀŀȧƞķ ŧȯ ķḗḗƥ)⟧",
+      "currentKey": "⟦Ƈŭřřḗƞŧ ƥřȯḓŭƈŧ ķḗẏ:⟧",
+      "removeKey": "⟦Řḗḿȯṽḗ ŧħḗ şŧȯřḗḓ ƥřȯḓŭƈŧ ķḗẏ⟧",
+      "errors": {
+        "nameRequired": "⟦Ḗƞŧḗř ȧ ŀīƈḗƞşḗ ƞȧḿḗ.⟧",
+        "seatsInvalid": "⟦Şḗȧŧş ḿŭşŧ ƀḗ ȧ ẇħȯŀḗ ƞŭḿƀḗř ȯƒ ȧŧ ŀḗȧşŧ 1.⟧",
+        "saveFailed": "⟦Ƒȧīŀḗḓ ŧȯ şȧṽḗ ŀīƈḗƞşḗ.⟧"
+      }
+    },
+    "productKey": {
+      "reveal": "⟦Řḗṽḗȧŀ⟧",
+      "hide": "⟦Ħīḓḗ⟧",
+      "none": "⟦Ƞȯ ƥřȯḓŭƈŧ ķḗẏ şŧȯřḗḓ⟧",
+      "revealFailed": "⟦Ŭƞȧƀŀḗ ŧȯ řḗṽḗȧŀ ŧħḗ ƥřȯḓŭƈŧ ķḗẏ.⟧"
+    },
+    "fields": {
+      "seats": "⟦Şḗȧŧş⟧",
+      "expires": "⟦Ḗẋƥīřḗş⟧",
+      "reassignable": "⟦Řḗȧşşīɠƞȧƀŀḗ⟧",
+      "purchaseCost": "⟦Ƥŭřƈħȧşḗ ƈȯşŧ⟧",
+      "manufacturer": "⟦Ḿȧƞŭƒȧƈŧŭřḗř⟧",
+      "vendor": "⟦Ṽḗƞḓȯř⟧",
+      "software": "⟦Şȯƒŧẇȧřḗ⟧",
+      "orderNumber": "⟦Ȯřḓḗř ƞŭḿƀḗř⟧",
+      "purchaseDate": "⟦Ƥŭřƈħȧşḗ ḓȧŧḗ⟧",
+      "licensedTo": "⟦Ŀīƈḗƞşḗḓ ŧȯ⟧",
+      "productKey": "⟦Ƥřȯḓŭƈŧ ķḗẏ⟧",
+      "notes": "⟦Ƞȯŧḗş⟧"
+    },
+    "seatTable": {
+      "title": "⟦Şḗȧŧ ħȯŀḓḗřş⟧",
+      "holder": "⟦Ħȯŀḓḗř⟧",
+      "checkedOut": "⟦Ƈħḗƈķḗḓ ȯŭŧ⟧",
+      "expectedCheckin": "⟦Ḗẋƥḗƈŧḗḓ ƈħḗƈķ-īƞ⟧",
+      "note": "⟦Ƞȯŧḗ⟧",
+      "actions": "⟦Ȧƈŧīȯƞş⟧",
+      "empty": "⟦Ƞȯ şḗȧŧş ȧřḗ ƈħḗƈķḗḓ ȯŭŧ.⟧",
+      "consumedNote": "⟦Ŧħīş ŀīƈḗƞşḗ īş ƞȯŧ řḗȧşşīɠƞȧƀŀḗ: ȧ şḗȧŧ īş ƈȯƞşŭḿḗḓ ẇħḗƞ īŧ īş ƈħḗƈķḗḓ ȯŭŧ ȧƞḓ ƈȧƞƞȯŧ ƀḗ ƈħḗƈķḗḓ īƞ.⟧"
+    },
+    "checkOut": {
+      "title": "⟦Ƈħḗƈķ ȯŭŧ şḗȧŧ⟧",
+      "submit": "⟦Ƈħḗƈķ ȯŭŧ şḗȧŧ⟧",
+      "noSeatsTooltip": "⟦Ȧŀŀ şḗȧŧş ȧřḗ ƈħḗƈķḗḓ ȯŭŧ. Ƈħḗƈķ ȧ şḗȧŧ īƞ ƒīřşŧ.⟧",
+      "errors": {
+        "holderKind": "⟦Şḗȧŧş ƈȧƞ ȯƞŀẏ ƀḗ ƈħḗƈķḗḓ ȯŭŧ ŧȯ ȧ ƈȯƞŧȧƈŧ, ŭşḗř ȯř ȧşşḗŧ.⟧"
+      }
+    },
+    "checkIn": {
+      "title": "⟦Ƈħḗƈķ īƞ şḗȧŧ⟧",
+      "submit": "⟦Ƈħḗƈķ īƞ şḗȧŧ⟧",
+      "submitting": "⟦Ƈħḗƈķīƞɠ īƞ...⟧",
+      "summary": "⟦Řḗŧŭřƞ ȧ {{license}} şḗȧŧ.⟧",
+      "summaryWithHolder": "⟦Řḗŧŭřƞ ŧħḗ {{license}} şḗȧŧ ħḗŀḓ ƀẏ {{holder}}.⟧",
+      "noteLabel": "⟦Ƞȯŧḗ⟧",
+      "notePlaceholder": "⟦Ȯƥŧīȯƞȧŀ řḗŧŭřƞ ƞȯŧḗ⟧",
+      "errors": {
+        "failed": "⟦Ƒȧīŀḗḓ ŧȯ ƈħḗƈķ īƞ şḗȧŧ.⟧"
+      }
+    },
+    "assetCard": {
+      "title": "⟦Ŀīƈḗƞşḗ şḗȧŧş⟧",
+      "checkedOut": "⟦Ƈħḗƈķḗḓ ȯŭŧ {{date}}⟧",
+      "expectedCheckin": "⟦ḓŭḗ {{date}}⟧"
+    }
+  },
+  "acceptance": {
+    "public": {
+      "title": "⟦Ḗʠŭīƥḿḗƞŧ ȧƈƈḗƥŧȧƞƈḗ⟧",
+      "intro": "⟦Ƥŀḗȧşḗ řḗṽīḗẇ ŧħḗ īŧḗḿş ƀḗŀȯẇ ȧƞḓ ŧħḗ ȧɠřḗḗḿḗƞŧ, ŧħḗƞ ȧƈƈḗƥŧ ȯř ḓḗƈŀīƞḗ.⟧",
+      "heldBy": "⟦Īşşŭḗḓ ŧȯ⟧",
+      "items": "⟦Īŧḗḿş⟧",
+      "tag": "⟦Ŧȧɠ⟧",
+      "agreement": "⟦Ȧɠřḗḗḿḗƞŧ⟧",
+      "version": "⟦Ṽḗřşīȯƞ⟧",
+      "signerName": "⟦Ŧẏƥḗ ẏȯŭř ƒŭŀŀ ƞȧḿḗ ŧȯ ȧƈƈḗƥŧ⟧",
+      "accept": "⟦Ȧƈƈḗƥŧ⟧",
+      "decline": "⟦Ḓḗƈŀīƞḗ⟧",
+      "declineComment": "⟦Řḗȧşȯƞ ƒȯř ḓḗƈŀīƞīƞɠ⟧",
+      "confirmDecline": "⟦Şḗƞḓ ḓḗƈŀīƞḗ⟧",
+      "cancel": "⟦Ɓȧƈķ⟧",
+      "nameRequired": "⟦Ḗƞŧḗř ẏȯŭř ƞȧḿḗ ŧȯ ȧƈƈḗƥŧ.⟧",
+      "commentRequired": "⟦Ḗƞŧḗř ȧ řḗȧşȯƞ ƒȯř ḓḗƈŀīƞīƞɠ.⟧",
+      "error": "⟦Şȯḿḗŧħīƞɠ ẇḗƞŧ ẇřȯƞɠ. Ƥŀḗȧşḗ ŧřẏ ȧɠȧīƞ.⟧",
+      "acceptedTitle": "⟦Ŧħȧƞķ ẏȯŭ, ŧħīş īş ȧƈƈḗƥŧḗḓ⟧",
+      "acceptedBody": "⟦Ẏȯŭř ȧƈƈḗƥŧȧƞƈḗ ħȧş ƀḗḗƞ řḗƈȯřḓḗḓ. Ẏȯŭ ƈȧƞ ƈŀȯşḗ ŧħīş ƥȧɠḗ.⟧",
+      "declinedTitle": "⟦Ẏȯŭř řḗşƥȯƞşḗ ẇȧş şḗƞŧ⟧",
+      "declinedBody": "⟦Ẏȯŭ ḓḗƈŀīƞḗḓ. Ŧħḗ şḗƞḓḗř ħȧş ƀḗḗƞ ƞȯŧīƒīḗḓ.⟧",
+      "changed": "⟦Ŧħḗ ȧɠřḗḗḿḗƞŧ ħȧş ƈħȧƞɠḗḓ. Ƥŀḗȧşḗ řḗŀȯȧḓ ŧħīş ƥȧɠḗ.⟧",
+      "outcome": {
+        "invalid": {
+          "title": "⟦Ŧħīş ŀīƞķ īşƞ'ŧ ȧṽȧīŀȧƀŀḗ⟧",
+          "body": "⟦Ŧħḗ ŀīƞķ ḿȧẏ ƀḗ ḿīşŧẏƥḗḓ ȯř ḿȧẏ ƞȯ ŀȯƞɠḗř ƀḗ ȧƈŧīṽḗ.⟧"
+        },
+        "expired": {
+          "title": "⟦Ŧħīş ŀīƞķ ħȧş ḗẋƥīřḗḓ⟧",
+          "body": "⟦Ƒȯř şḗƈŭřīŧẏ, ȧƈƈḗƥŧȧƞƈḗ ŀīƞķş şŧȯƥ ẇȯřķīƞɠ ȧƒŧḗř ȧ ẇħīŀḗ. Ȧşķ ŧħḗ şḗƞḓḗř ƒȯř ȧ ƞḗẇ ȯƞḗ.⟧"
+        },
+        "revoked": {
+          "title": "⟦Ŧħīş ŀīƞķ ẇȧş řḗƥŀȧƈḗḓ⟧",
+          "body": "⟦Ȧ ƞḗẇḗř ŀīƞķ ħȧş ƀḗḗƞ şḗƞŧ. Ƥŀḗȧşḗ ŭşḗ ŧħḗ ŀīƞķ īƞ ŧħḗ ŀȧŧḗşŧ ḗḿȧīŀ.⟧"
+        },
+        "used": {
+          "title": "⟦Ŧħīş ŀīƞķ ħȧş ȧŀřḗȧḓẏ ƀḗḗƞ ŭşḗḓ⟧",
+          "body": "⟦Ȧ řḗşƥȯƞşḗ ħȧş ȧŀřḗȧḓẏ ƀḗḗƞ řḗƈȯřḓḗḓ ƒȯř ŧħīş ŀīƞķ.⟧"
+        },
+        "decided": {
+          "title": "⟦Ŧħīş ħȧş ȧŀřḗȧḓẏ ƀḗḗƞ ȧƞşẇḗřḗḓ⟧",
+          "body": "⟦Ȧ řḗşƥȯƞşḗ ħȧş ȧŀřḗȧḓẏ ƀḗḗƞ řḗƈȯřḓḗḓ, şȯ īŧ ƈȧƞ ƞȯ ŀȯƞɠḗř ƀḗ ƈħȧƞɠḗḓ ƒřȯḿ ŧħīş ŀīƞķ.⟧"
+        },
+        "rate_limited": {
+          "title": "⟦Ŧȯȯ ḿȧƞẏ ȧŧŧḗḿƥŧş⟧",
+          "body": "⟦Ƥŀḗȧşḗ ẇȧīŧ ȧ ƒḗẇ ḿīƞŭŧḗş ȧƞḓ ŧřẏ ȧɠȧīƞ.⟧"
+        },
+        "help": "⟦Ƞḗḗḓ ħḗŀƥ? Řḗƥŀẏ ŧȯ ŧħḗ ḗḿȧīŀ ẏȯŭ řḗƈḗīṽḗḓ ŧħīş ŀīƞķ īƞ.⟧"
+      }
+    }
+  },
+  "assetCustodyHistory": {
+    "title": "⟦Ƈħȧīƞ ȯƒ ƈŭşŧȯḓẏ⟧",
+    "empty": "⟦Ƞȯ ƈŭşŧȯḓẏ ȧƈŧīṽīŧẏ řḗƈȯřḓḗḓ ƒȯř ŧħīş ȧşşḗŧ ẏḗŧ.⟧",
+    "loadError": "⟦Ŭƞȧƀŀḗ ŧȯ ŀȯȧḓ ŧħḗ ƈħȧīƞ ȯƒ ƈŭşŧȯḓẏ.⟧",
+    "showAll": "⟦Şħȯẇ ȧŀŀ ({{count}})⟧",
+    "showLess": "⟦Şħȯẇ ŀḗşş⟧",
+    "holder": "⟦Ħȯŀḓḗř: {{name}}⟧",
+    "location": "⟦Ŀȯƈȧŧīȯƞ: {{name}}⟧",
+    "ticket": "⟦Ŧīƈķḗŧ {{number}}⟧",
+    "by": "⟦Ɓẏ {{name}}⟧",
+    "sources": {
+      "approval": "⟦Ȧƥƥřȯṽȧŀ⟧",
+      "checkout": "⟦Ƈħḗƈķȯŭŧ⟧",
+      "acceptance": "⟦Ȧƈƈḗƥŧȧƞƈḗ⟧",
+      "receiving": "⟦Řḗƈḗīṽīƞɠ⟧",
+      "custody": "⟦Ƈŭşŧȯḓẏ⟧",
+      "delivery": "⟦Ḓḗŀīṽḗřẏ⟧",
+      "staging": "⟦Şŧȧɠīƞɠ⟧"
+    },
+    "kinds": {
+      "checkout_requested": "⟦Ƈħḗƈķȯŭŧ řḗʠŭḗşŧḗḓ⟧",
+      "checkout_approved": "⟦Ƈħḗƈķȯŭŧ ȧƥƥřȯṽḗḓ⟧",
+      "checkout_rejected": "⟦Ƈħḗƈķȯŭŧ řḗĵḗƈŧḗḓ⟧",
+      "checked_out": "⟦Ƈħḗƈķḗḓ ȯŭŧ⟧",
+      "checked_in": "⟦Ƈħḗƈķḗḓ īƞ⟧",
+      "checkin_requested": "⟦Ƈħḗƈķ-īƞ řḗʠŭḗşŧḗḓ⟧",
+      "acceptance_requested": "⟦Ȧƈƈḗƥŧȧƞƈḗ řḗʠŭḗşŧḗḓ⟧",
+      "acceptance_accepted": "⟦Ȧƈƈḗƥŧȧƞƈḗ ȧƈƈḗƥŧḗḓ⟧",
+      "acceptance_declined": "⟦Ȧƈƈḗƥŧȧƞƈḗ ḓḗƈŀīƞḗḓ⟧",
+      "acceptance_cancelled": "⟦Ȧƈƈḗƥŧȧƞƈḗ řḗʠŭḗşŧ ƈȧƞƈḗŀŀḗḓ⟧",
+      "received": "⟦Řḗƈḗīṽḗḓ īƞŧȯ ƈŭşŧȯḓẏ⟧",
+      "custody_opened": "⟦Ƈŭşŧȯḓẏ ȯƥḗƞḗḓ⟧",
+      "custody_closed": "⟦Ƈŭşŧȯḓẏ ƈŀȯşḗḓ⟧",
+      "custody_moved": "⟦Ḿȯṽḗḓ⟧",
+      "custody_handed_off": "⟦Ħȧƞḓḗḓ ȯƒƒ⟧",
+      "custody_shipped": "⟦Şħīƥƥḗḓ⟧",
+      "custody_returned": "⟦Řḗŧŭřƞḗḓ⟧",
+      "delivered": "⟦Ḓḗŀīṽḗřḗḓ⟧",
+      "deployed": "⟦Ḓḗƥŀȯẏḗḓ⟧",
+      "staging_reserved": "⟦Řḗşḗřṽḗḓ ƒȯř ƥřȯĵḗƈŧ şŧȧɠīƞɠ⟧",
+      "staging_staged": "⟦Şŧȧɠḗḓ⟧",
+      "staging_installed": "⟦Īƞşŧȧŀŀḗḓ ƒřȯḿ şŧȧɠīƞɠ⟧",
+      "staging_released": "⟦Řḗŀḗȧşḗḓ ƒřȯḿ şŧȧɠīƞɠ⟧"
+    }
+  },
+  "checkoutLedger": {
+    "title": "⟦Ƈħḗƈķȯŭŧş⟧",
+    "description": "⟦Ḗṽḗřẏ ƈħḗƈķȯŭŧ ȧƈřȯşş ȧşşḗŧş, ŀīƈḗƞşḗş ȧƞḓ şŧȯƈķ: ẇħȯ ħȯŀḓş ẇħȧŧ, ẇħḗƞ īŧ īş ḓŭḗ ȧƞḓ ẇħḗŧħḗř īŧ ħȧş ƀḗḗƞ ȧƈƈḗƥŧḗḓ.⟧",
+    "filters": {
+      "itemKind": "⟦Īŧḗḿ ķīƞḓ⟧",
+      "holderKind": "⟦Ħȯŀḓḗř ķīƞḓ⟧",
+      "client": "⟦Ƈŀīḗƞŧ⟧",
+      "status": "⟦Şŧȧŧŭş⟧",
+      "acceptance": "⟦Ȧƈƈḗƥŧȧƞƈḗ⟧",
+      "from": "⟦Ƈħḗƈķḗḓ ȯŭŧ ƒřȯḿ⟧",
+      "to": "⟦Ƈħḗƈķḗḓ ȯŭŧ ŧȯ⟧",
+      "clear": "⟦Ƈŀḗȧř ƒīŀŧḗřş⟧",
+      "allItemKinds": "⟦Ȧŀŀ īŧḗḿ ķīƞḓş⟧",
+      "allHolderKinds": "⟦Ȧŀŀ ħȯŀḓḗř ķīƞḓş⟧",
+      "allClients": "⟦Ȧŀŀ ƈŀīḗƞŧş⟧",
+      "allStatuses": "⟦Ȧŀŀ şŧȧŧŭşḗş⟧",
+      "allAcceptance": "⟦Ȧŀŀ ȧƈƈḗƥŧȧƞƈḗ şŧȧŧḗş⟧"
+    },
+    "itemKinds": {
+      "asset": "⟦Ȧşşḗŧ⟧",
+      "license": "⟦Ŀīƈḗƞşḗ⟧",
+      "product": "⟦Ƥřȯḓŭƈŧ⟧"
+    },
+    "statuses": {
+      "open": "⟦Ȯƥḗƞ⟧",
+      "overdue": "⟦Ȯṽḗřḓŭḗ⟧",
+      "closed": "⟦Ƈŀȯşḗḓ⟧"
+    },
+    "columns": {
+      "item": "⟦Īŧḗḿ⟧",
+      "holder": "⟦Ħȯŀḓḗř⟧",
+      "client": "⟦Ƈŀīḗƞŧ⟧",
+      "checkedOut": "⟦Ƈħḗƈķḗḓ ȯŭŧ⟧",
+      "due": "⟦Ḓŭḗ⟧",
+      "checkedIn": "⟦Ƈħḗƈķḗḓ īƞ⟧",
+      "acceptance": "⟦Ȧƈƈḗƥŧȧƞƈḗ⟧",
+      "source": "⟦Şȯŭřƈḗ⟧",
+      "note": "⟦Ƞȯŧḗ⟧",
+      "quantity": "⟦Ɋŭȧƞŧīŧẏ⟧",
+      "checkedOutBy": "⟦Ƈħḗƈķḗḓ ȯŭŧ ƀẏ⟧"
+    },
+    "quantity": "⟦× {{quantity}}⟧",
+    "empty": "⟦Ƞȯ ƈħḗƈķȯŭŧş ħȧṽḗ ƀḗḗƞ řḗƈȯřḓḗḓ ẏḗŧ.⟧",
+    "emptyFiltered": "⟦Ƞȯ ƈħḗƈķȯŭŧş ḿȧŧƈħ ŧħḗşḗ ƒīŀŧḗřş.⟧",
+    "loading": "⟦Ŀȯȧḓīƞɠ ƈħḗƈķȯŭŧş…⟧",
+    "loadError": "⟦Ŭƞȧƀŀḗ ŧȯ ŀȯȧḓ ŧħḗ ƈħḗƈķȯŭŧ ŀḗḓɠḗř.⟧",
+    "exportFailed": "⟦Ŭƞȧƀŀḗ ŧȯ ḗẋƥȯřŧ ŧħḗ ƈħḗƈķȯŭŧ ŀḗḓɠḗř.⟧",
+    "exportTruncated": "⟦Ȯƞŀẏ ŧħḗ ƒīřşŧ {{cap}} ȯƒ {{total}} ƈħḗƈķȯŭŧş ẇḗřḗ ḗẋƥȯřŧḗḓ. Ƞȧřřȯẇ ŧħḗ ƒīŀŧḗřş ŧȯ ḗẋƥȯřŧ ŧħḗ řḗşŧ.⟧"
   }
 }

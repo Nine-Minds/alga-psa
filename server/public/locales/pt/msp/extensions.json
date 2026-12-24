@@ -39,10 +39,8 @@
     "heading": "Configurações de extensão",
     "notFound": "Extensão não encontrada",
     "notFoundDescription": "A extensão que você procura não existe ou você não tem acesso a ela.",
-    "backToExtensions": "Voltar para Extensões",
     "nameSuffix": "Configurações {{name}}",
     "resetToDefaults": "Redefinir para os padrões",
-    "saveChanges": "Salvar alterações",
     "confirmReset": "Tem certeza de que deseja redefinir todas as configurações para os valores padrão?",
     "cardTitle": "Configurações de extensão",
     "cardDescription": "Defina as configurações para esta extensão. Essas configurações serão usadas pela extensão para personalizar seu comportamento.",
@@ -73,7 +71,6 @@
       "refresh": "Atualizar",
       "empty": "Nenhuma programação configurada.",
       "lastStatus": "• último: {{status}}",
-      "save": "Salvar",
       "cancel": "Cancelar",
       "edit": "Editar",
       "runNow": "Corra agora",
@@ -81,7 +78,7 @@
       "confirmDelete": "Excluir esta programação?"
     },
     "secrets": {
-      "title": "Valores Secretos",
+      "title": "Valores secretos",
       "descriptionPrefix": "Os segredos são criptografados em repouso.",
       "descriptionHasStored": "Deixe um campo em branco para manter o segredo existente.",
       "descriptionNoStored": "Forneça valores para os segredos necessários antes de salvar.",
@@ -293,7 +290,7 @@
     "description": "Escolha um pacote assinado e instale-o.",
     "bundleLabel": "Pacote de extensão (.tar.zst)",
     "bundleHint": "O manifesto será extraído automaticamente do pacote.",
-    "advancedOptions": "Opções Avançadas",
+    "advancedOptions": "Opções avançadas",
     "customManifestLabel": "Manifesto personalizado (substituição opcional)",
     "customManifestPlaceholder": "Deixe em branco para usar o manifesto do pacote ou cole o manifest.json personalizado aqui",
     "manifestJsonLabel": "Manifesto JSON",
@@ -340,7 +337,6 @@
   "clientPortal": {
     "loadError": "Falha ao carregar informações de tempo de execução da extensão",
     "notFoundTitle": "Extensão não encontrada.",
-    "backToDashboard": "Voltar ao painel",
     "bundleUnavailableTitle": "Pacote de extensão não disponível.",
     "bundleUnavailableDescription": "O pacote de extensões está faltando ou não foi carregado.",
     "runtimeDomainUnavailableTitle": "Domínio de tempo de execução de extensão não disponível.",
@@ -376,7 +372,8 @@
     "extensionRemoved": "Extensão removida",
     "reprovisionFailed": "Falha ao reprovisionar",
     "manifestReadFailed": "Falha ao ler o arquivo de manifesto",
-    "invalidBundleExtension": "O arquivo deve terminar com \".tar.zst\": {{filename}}"
+    "invalidBundleExtension": "O arquivo deve terminar com \".tar.zst\": {{filename}}",
+    "bundleTooLarge": "Este pacote tem {{size}}. O limite atual é de {{limit}} por pacote."
   },
   "debug": {
     "scopeToOneInstall": "Escopo para uma instalação",

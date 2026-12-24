@@ -2,10 +2,19 @@
 
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
-import { createTenantKnex, withTransaction } from '@alga-psa/db';
+import { createTenantKnex, localDateForInstant, resolveEffectiveTimeZone, withTransaction } from '@alga-psa/db';
+import { getAuthorizedDocumentById } from '@alga-psa/shared/lib/documentAccess';
+import { resolveMeetingDocumentBrowserActor } from '@alga-psa/auth/lib/meetingDocumentActor';
+import type { IUser } from '@alga-psa/types';
+import { isDocumentFieldRedacted } from '@alga-psa/shared/lib/documentAuthorization';
 import { toCalendarDateString } from '@alga-psa/core';
 import { deriveClientContractStatus, getTenantLocalToday } from '@alga-psa/shared/billingClients';
 import type { Knex } from 'knex';
+import type { IUserWithRoles } from '@alga-psa/types';
+import { commercialTimeEntrySql } from '@alga-psa/types';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
+import { createTicketReadScope, type TicketReadScope } from '@alga-psa/authorization/ticketScopeAuthorization';
+import { resolveDocumentReadScope, type DocumentReadScope } from '@alga-psa/shared/lib/documentAuthorization';
 import { toClientSinceDate } from '../lib/clientSince';
 import { getContactAvatarUrlsBatchAsync } from '../lib/documentsHelpers';
 import { getContactCountsByLocation } from '../models/contactLocation';
@@ -24,7 +33,6 @@ import type {
   ClientPulseMoney,
   ClientPulseNotes,
   ClientPulsePeople,
-  ClientPulseProfileAr,
   ClientPulseRecord,
   ClientPulseService,
   ClientPulseTicketSla,
@@ -32,7 +40,12 @@ import type {
   ClientPulseWip,
 } from '../lib/commandCenterTypes';
 import { listClientBillingProfiles } from '@alga-psa/shared/billingClients/billingProfiles';
-import { ageInvoicesByProfile, summariseClientAr } from '@alga-psa/shared/billingClients/billingProfileAr';
+import {
+  clientArByCurrency,
+  whereInvoiceIsReceivable,
+  whereInvoiceIsUnpaid,
+  whereSettledPayment,
+} from '@alga-psa/shared/billingClients/billingProfileAr';
 import {
   ticketProjectAttributionJoin,
   ticketProjectIdExpression,
@@ -57,7 +70,6 @@ function clientPulseActionErrorFrom(error: unknown): ClientPulseActionError | nu
 const DAY_MS = 86_400_000;
 const DRAFT_INVOICE_PREVIEW_LIMIT = 5;
 const NOTE_PREVIEW_LINE_LIMIT = 2;
-const COMPLETED_PAYMENT_STATUS = 'completed';
 const DELIVERED_STOCK_UNIT_STATUS = 'delivered';
 const TERMINAL_RMA_STATUSES = ['closed'];
 const TERMINAL_SALES_ORDER_STATUSES = ['fulfilled', 'invoiced', 'closed', 'cancelled'];
@@ -272,6 +284,7 @@ async function fetchLocations(
   trx: Knex.Transaction,
   tenant: string,
   clientId: string,
+  canReadAssets: boolean,
 ): Promise<ClientPulseLocations> {
   const rows = await trx('client_locations')
     .where({ tenant, client_id: clientId, is_active: true })
@@ -295,6 +308,21 @@ async function fetchLocations(
   // reader having to open Manage Locations.
   const contactCounts = await getContactCountsByLocation(trx, tenant, rows.map((row: any) => row.location_id));
 
+  // Site audits are scoped to a location, so "when was this site last walked"
+  // belongs on the location row. One grouped query, and only for a reader who
+  // may see assets at all.
+  const lastAuditByLocation = new Map<string, string | null>();
+  if (canReadAssets && rows.length > 0) {
+    const auditRows = await trx('asset_audits')
+      .where({ tenant, client_id: clientId, status: 'completed' })
+      .whereIn('location_id', rows.map((row: any) => row.location_id))
+      .groupBy('location_id')
+      .select('location_id', trx.raw('MAX(completed_at) as last_audit_at'));
+    for (const row of auditRows as any[]) {
+      lastAuditByLocation.set(row.location_id, toIsoString(row.last_audit_at));
+    }
+  }
+
   return rows.map((row: any) => ({
     location_id: row.location_id,
     location_name: row.location_name ?? null,
@@ -308,6 +336,7 @@ async function fetchLocations(
     is_billing: Boolean(row.is_billing_address),
     is_shipping: Boolean(row.is_shipping_address),
     contact_count: contactCounts.get(row.location_id) ?? 0,
+    ...(canReadAssets ? { last_audit_at: lastAuditByLocation.get(row.location_id) ?? null } : {}),
   }));
 }
 
@@ -330,6 +359,7 @@ function blockNoteBlockText(block: unknown): string {
 async function fetchNotes(
   trx: Knex.Transaction,
   tenant: string,
+  user: IUser,
   notesDocumentId: string | null,
   legacyNotes: string | null,
 ): Promise<ClientPulseNotes> {
@@ -345,6 +375,11 @@ async function fetchNotes(
       : empty;
   };
   if (!notesDocumentId) return legacyPreview();
+
+  if (!await hasPermission(user, 'document', 'read', trx)) return empty;
+  const document = await getAuthorizedDocumentById(trx, tenant, user, notesDocumentId, () => resolveMeetingDocumentBrowserActor(user, tenant));
+  // A denied or redacted document must not reveal its preview or a legacy copy.
+  if (!document || isDocumentFieldRedacted(document, 'content')) return empty;
 
   const contentRow = await trx('document_block_content')
     .where({ tenant, document_id: notesDocumentId })
@@ -418,6 +453,7 @@ async function fetchRecord(
   ]);
 
   return {
+    clientName: clientRow.client_name ?? null,
     url: clientRow.url ?? null,
     accountManagerName: formatUserName(clientRow),
     defaultContactName: defaultContact?.full_name ?? null,
@@ -438,8 +474,11 @@ async function fetchService(
   tenant: string,
   clientId: string,
   nowMs: number,
+  readable: TicketReadScope,
 ): Promise<{ service: ClientPulseService; flags: ClientAttentionFlag[] }> {
-  const openRows = await trx('tickets as t')
+  // Every ticket figure on this card (open, overdue, unassigned, waiting, SLA flags) is computed over the
+  // tickets the viewer may read: the same narrowing as the ticket list, applied to these queries.
+  const openQuery = trx('tickets as t')
     .leftJoin('priorities as p', function joinPriorities() {
       this.on('t.priority_id', '=', 'p.priority_id').andOn('t.tenant', '=', 'p.tenant');
     })
@@ -479,6 +518,7 @@ async function fetchService(
       'assigned_user.username as assigned_username',
       'assigned_user.email as assigned_email',
     );
+  const openRows = await readable.apply(openQuery, 't');
 
   const overdueRows = openRows.filter((row: any) => row.due_date && new Date(row.due_date).getTime() < nowMs);
   const oldestOpen = openRows.reduce<unknown | null>((oldest, row: any) => {
@@ -593,7 +633,7 @@ async function fetchService(
     )
     .as('lc');
 
-  const waitingRows = await trx.from(latestComments)
+  const waitingQuery = trx.from(latestComments)
     .join('tickets as t', function joinTickets() {
       this.on('lc.ticket_id', '=', 't.ticket_id').andOn('lc.tenant', '=', 't.tenant');
     })
@@ -607,6 +647,7 @@ async function fetchService(
     .andWhere('lc.author_type', 'client')
     .select('t.ticket_id', 't.ticket_number', 'lc.created_at')
     .orderBy('lc.created_at', 'asc');
+  const waitingRows = await readable.apply(waitingQuery, 't');
 
   if (waitingRows.length > 0) {
     const longestWaiting = waitingRows[0] as any;
@@ -638,34 +679,45 @@ async function fetchMoney(
   tenant: string,
   clientId: string,
   nowMs: number,
+  userId: string,
+  defaultCurrency: string,
 ): Promise<{ money: ClientPulseMoney; flags: ClientAttentionFlag[] }> {
   // The aggregate carries `tenant` so the join below can match on the
   // distribution key: without it Citus cannot push the join down to a single
   // shard and opens a connection to another node mid-transaction, which is how
   // this query started failing in production once that node hit its ceiling.
-  const completedPayments = trx('invoice_payments')
-    .where({ tenant, status: COMPLETED_PAYMENT_STATUS })
+  const zone = await resolveEffectiveTimeZone(trx, tenant, userId);
+  const today = localDateForInstant(new Date(nowMs), zone).toString();
+  const netPayments = trx('invoice_payments')
+    .modify(whereSettledPayment, today, zone)
+    .where({ tenant })
     .groupBy('tenant', 'invoice_id')
     .select('tenant', 'invoice_id')
     .sum({ paid_amount: 'amount' })
     .as('ip');
 
-  const [invoiceRows, draftRows, draftAggRow, contractAssignments, tenantToday, currencyRow, timeWipRow, ticketMaterialWipRow, projectMaterialWipRow] = await Promise.all([
+  const [invoiceRows, draftRows, draftTotals, contractAssignments, tenantToday, timeWipRow, ticketMaterials, projectMaterials] = await Promise.all([
     trx('invoices as i')
-      .leftJoin(completedPayments, function joinCompletedPayments() {
+      .leftJoin(netPayments, function joinNetPayments() {
         this.on('ip.invoice_id', '=', 'i.invoice_id').andOn('ip.tenant', '=', 'i.tenant');
       })
       .where({ 'i.tenant': tenant, 'i.client_id': clientId })
       .andWhere(function finalizedPredicate() {
         this.whereNotNull('i.finalized_at').orWhere('i.status', '!=', 'draft');
       })
+      // A voided invoice keeps finalized_at and its gross total and loses its
+      // applied credit, and 'cancelled' passes the draft test above — so
+      // without this the card dunned for money the business had written off,
+      // and disagreed with the AR aging report about the same client.
+      .modify((builder) => whereInvoiceIsReceivable(builder, 'i'))
+      .modify((builder) => whereInvoiceIsUnpaid(builder, 'i'))
       .andWhere(function nonPrepaymentPredicate() {
         this.whereNull('i.is_prepayment').orWhere('i.is_prepayment', false);
       })
       .select(
         'i.invoice_id',
         'i.invoice_number',
-        'i.due_date',
+        trx.raw("to_char(i.due_date AT TIME ZONE 'UTC', 'YYYY-MM-DD') as due_date"),
         'i.total_amount',
         'i.credit_applied',
         'i.currency_code',
@@ -675,7 +727,7 @@ async function fetchMoney(
     trx('invoices')
       .where({ tenant, client_id: clientId, status: 'draft' })
       .whereNull('finalized_at')
-      .select('invoice_id', 'invoice_number', 'total_amount', 'created_at')
+      .select('invoice_id', 'invoice_number', 'total_amount', 'created_at', 'currency_code')
       .orderBy('created_at', 'desc')
       .limit(DRAFT_INVOICE_PREVIEW_LIMIT),
     // Full aggregate — the preview above is capped, but the flag and the
@@ -683,9 +735,11 @@ async function fetchMoney(
     trx('invoices')
       .where({ tenant, client_id: clientId, status: 'draft' })
       .whereNull('finalized_at')
-      .count<{ count: string }>('invoice_id as count')
-      .sum({ total: 'total_amount' })
-      .first(),
+      .select('currency_code')
+      .count('invoice_id as count')
+      .sum('total_amount as total')
+      .groupBy('currency_code')
+      .orderBy('currency_code'),
     trx('client_contracts as cc')
       .join('contracts as c', function joinContracts() {
         this.on('cc.contract_id', '=', 'c.contract_id').andOn('cc.tenant', '=', 'c.tenant');
@@ -693,12 +747,6 @@ async function fetchMoney(
       .where({ 'cc.tenant': tenant, 'cc.client_id': clientId, 'cc.is_active': true, 'c.owner_client_id': clientId })
       .select('cc.contract_id', 'cc.is_active', 'cc.start_date', 'cc.end_date', 'c.status as contract_status'),
     getTenantLocalToday(trx, tenant),
-    trx('invoices')
-      .where({ tenant, client_id: clientId })
-      .whereNotNull('currency_code')
-      .select('currency_code')
-      .orderBy('created_at', 'desc')
-      .first(),
     trx('time_entries as te')
       .leftJoin('tickets as wt', function joinWipTickets() {
         this.on('te.work_item_id', '=', 'wt.ticket_id').andOn('te.tenant', '=', 'wt.tenant');
@@ -722,6 +770,8 @@ async function fetchMoney(
       })
       .where({ 'te.tenant': tenant, 'te.invoiced': false })
       .where('te.billable_duration', '>', 0)
+      // Operational (seat technician) time is never unbilled work (S28 / F068).
+      .whereRaw(commercialTimeEntrySql('te'))
       .andWhere(function matchWipClient() {
         this.where(function matchTicketTime() {
           this.where('te.work_item_type', 'ticket').where('wt.client_id', clientId);
@@ -738,19 +788,21 @@ async function fetchMoney(
     trx('ticket_materials')
       .where({ tenant, client_id: clientId, is_billed: false })
       .select(
+        'currency_code',
         trx.raw('COALESCE(SUM(ROUND(quantity::numeric * rate::numeric)), 0) as total_cents'),
         trx.raw('COUNT(ticket_material_id)::int as material_count'),
         trx.raw('MIN(created_at) as oldest_created_at'),
       )
-      .first(),
+      .groupBy('currency_code'),
     trx('project_materials')
       .where({ tenant, client_id: clientId, is_billed: false })
       .select(
+        'currency_code',
         trx.raw('COALESCE(SUM(ROUND(quantity::numeric * rate::numeric)), 0) as total_cents'),
         trx.raw('COUNT(project_material_id)::int as material_count'),
         trx.raw('MIN(created_at) as oldest_created_at'),
       )
-      .first(),
+      .groupBy('currency_code'),
   ]);
 
   const activeContractIds = new Set<string>();
@@ -775,48 +827,47 @@ async function fetchMoney(
   // client totals below are the sum of the rows, computed from the same
   // invoices — so a segmented client comparing the two can never find a gap.
   const profiles = await listClientBillingProfiles(trx, tenant, clientId, { includeInactive: true });
-  const aged = ageInvoicesByProfile(invoiceRows as any[], nowMs);
-  const arSummary = summariseClientAr({
-    profiles,
-    aged,
-    creditByProfile: new Map(),
-  });
-  const { aging, outstandingTotalCents, unpaidInvoiceCount } = arSummary;
-  const agingByProfile: ClientPulseProfileAr[] | undefined = arSummary.isSegmented
-    ? arSummary.rows.map((row) => ({
-        billingProfileId: row.billingProfileId,
-        name: row.name,
-        isDefault: row.isDefault,
-        aging: row.aging,
-        outstandingTotalCents: row.outstandingTotalCents,
-        unpaidInvoiceCount: row.unpaidInvoiceCount,
-      }))
-    : undefined;
+  const byCurrency = clientArByCurrency(
+    profiles, invoiceRows, Date.parse(today), defaultCurrency,
+  ).map(({ currencyCode, aging, outstandingTotalCents, unpaidInvoiceCount, rows, isSegmented }) => ({
+    currencyCode, aging, outstandingTotalCents, unpaidInvoiceCount,
+    ...(isSegmented ? { agingByProfile: rows } : {}),
+  }));
 
   const draftInvoices = (draftRows as any[]).map((row) => ({
     invoice_id: row.invoice_id,
     invoice_number: row.invoice_number ?? null,
+    currencyCode: row.currency_code,
     totalCents: toNumber(row.total_amount),
     created_at: toIsoString(row.created_at) ?? new Date(0).toISOString(),
   }));
 
-  const draftInvoiceCount = toNumber((draftAggRow as any)?.count);
-  const draftTotalCents = toNumber((draftAggRow as any)?.total);
+  const draftInvoiceCount = draftTotals.reduce((sum, row) => sum + toNumber(row.count), 0);
+  const draftAmounts = draftTotals.map(row => ({
+    currencyCode: row.currency_code, amountCents: toNumber(row.total),
+  }));
   const totalWipMinutes = toNumber((timeWipRow as any)?.total_minutes);
   const unbilledEntryCount = toNumber((timeWipRow as any)?.entry_count);
-  const unbilledMaterialsCents =
-    toNumber((ticketMaterialWipRow as any)?.total_cents) + toNumber((projectMaterialWipRow as any)?.total_cents);
-  const unbilledMaterialCount =
-    toNumber((ticketMaterialWipRow as any)?.material_count) + toNumber((projectMaterialWipRow as any)?.material_count);
+  const materials = [...ticketMaterials, ...projectMaterials];
+  const materialTotals = new Map<string, number>();
+  let unbilledMaterialCount = 0;
+  for (const row of materials) {
+    const code = row.currency_code;
+    materialTotals.set(code, (materialTotals.get(code) ?? 0) + toNumber(row.total_cents));
+    unbilledMaterialCount += toNumber(row.material_count);
+  }
+  const materialsByCurrency = [...materialTotals].sort(([a], [b]) => a.localeCompare(b))
+    .map(([currencyCode, amountCents]) => ({ currencyCode, amountCents }));
+  const unbilledMaterialsCents = materialsByCurrency.length > 1 ? null : materialsByCurrency[0]?.amountCents ?? 0;
   const oldestUnbilledAt = minTimestampValue([
     (timeWipRow as any)?.oldest_work_date,
-    (ticketMaterialWipRow as any)?.oldest_created_at,
-    (projectMaterialWipRow as any)?.oldest_created_at,
+    ...materials.map(row => row.oldest_created_at),
   ]);
   const wip: ClientPulseWip = {
     unbilledHours: Math.round((totalWipMinutes / 60) * 10) / 10,
     unbilledEntryCount,
     unbilledMaterialsCents,
+    materialsByCurrency,
     unbilledMaterialCount,
     oldestUnbilledDays: daysSince(oldestUnbilledAt, nowMs),
   };
@@ -828,7 +879,8 @@ async function fetchMoney(
       kind: 'draft_invoices',
       severity: 'amber',
       count: draftInvoiceCount,
-      amountCents: draftTotalCents,
+      amountsByCurrency: draftAmounts,
+      ...(draftAmounts.length === 1 ? { amountCents: draftAmounts[0].amountCents } : {}),
       refType: 'invoice',
       refId: newest.invoice_id,
       refLabel: newest.invoice_number,
@@ -840,21 +892,19 @@ async function fetchMoney(
       kind: 'wip_aging',
       severity: 'amber',
       count: unbilledEntryCount + unbilledMaterialCount,
-      ...(unbilledMaterialsCents > 0 ? { amountCents: unbilledMaterialsCents } : {}),
+      amountsByCurrency: materialsByCurrency,
+      ...(unbilledMaterialsCents ? { amountCents: unbilledMaterialsCents } : {}),
       daysAgo: wip.oldestUnbilledDays,
     });
   }
 
   return {
     money: {
-      aging,
-      ...(agingByProfile ? { agingByProfile } : {}),
-      outstandingTotalCents,
-      unpaidInvoiceCount,
+      ...byCurrency[0],
+      byCurrency,
       draftInvoices,
       draftInvoiceCount,
       activeContractCount: activeContractIds.size,
-      currencyCode: (currencyRow as any)?.currency_code ?? 'USD',
       wip,
     },
     flags,
@@ -870,7 +920,7 @@ async function fetchInstallBase(
 ): Promise<{ installBase: ClientPulseInstallBase; flags: ClientAttentionFlag[] }> {
   const now = new Date(nowMs);
   const warrantySoon = new Date(nowMs + 90 * DAY_MS);
-  const [soldCountRow, recentRows, rmaRows, assetCountRow, partialSoRows, unitWarrantyRow, assetWarrantyRow] = await Promise.all([
+  const [soldCountRow, recentRows, rmaRows, assetCountRow, partialSoRows, unitWarrantyRow, assetWarrantyRow, lastAuditRow] = await Promise.all([
     trx('stock_units')
       .where({ tenant, client_id: clientId, status: DELIVERED_STOCK_UNIT_STATUS })
       .count<{ count: string }>('unit_id as count')
@@ -939,6 +989,16 @@ async function fetchInstallBase(
         )
         .first()
       : Promise.resolve(null),
+    // The client's most recent closed walk, for the tile's "Last audit" stat.
+    // idx_asset_audits_tenant_client_started narrows the (tenant, client_id)
+    // rows; the completed_at ordering is sorted on top of that handful.
+    canReadAssets
+      ? trx('asset_audits')
+        .where({ tenant, client_id: clientId, status: 'completed' })
+        .select('audit_id', 'completed_at', 'missing_count')
+        .orderByRaw('completed_at DESC NULLS LAST')
+        .first()
+      : Promise.resolve(null),
   ]);
 
   const flags: ClientAttentionFlag[] = [];
@@ -982,18 +1042,37 @@ async function fetchInstallBase(
         asset_id: row.asset_id ?? null,
       })),
       warranty: combineWarrantyRows([unitWarrantyRow as any, assetWarrantyRow as any]),
+      // Absent for a reader without asset:read; null when the client has never
+      // had a completed audit — "Never audited" is a fact, an empty stat is not.
+      ...(canReadAssets
+        ? {
+          lastAudit: lastAuditRow
+            ? {
+              audit_id: (lastAuditRow as any).audit_id,
+              completed_at: toIsoString((lastAuditRow as any).completed_at),
+              missing_count: toNumber((lastAuditRow as any).missing_count),
+            }
+            : null,
+        }
+        : {}),
     },
     flags,
   };
 }
 
+/**
+ * The client's documents card. `readable` is the subject's document read scope (null when nothing narrows it),
+ * so the count and the recent titles are of documents the subject may open: a co-managed seat technician sees
+ * client-visible documents only, the same set the client's Documents tab lists.
+ */
 async function fetchDocuments(
   trx: Knex.Transaction,
   tenant: string,
   clientId: string,
+  readable: DocumentReadScope | null,
 ): Promise<ClientPulseDocuments> {
-  const baseQuery = () =>
-    trx('documents as d')
+  const baseQuery = () => {
+    const query = trx('documents as d')
       .join('document_associations as da', function joinDocumentAssociations() {
         this.on('d.document_id', '=', 'da.document_id').andOn('d.tenant', '=', 'da.tenant');
       })
@@ -1003,6 +1082,9 @@ async function fetchDocuments(
         'da.entity_id': clientId,
         'da.entity_type': 'client',
       });
+    readable?.apply(query, 'd');
+    return query;
+  };
 
   const [countRow, recentRows] = await Promise.all([
     baseQuery()
@@ -1093,6 +1175,13 @@ export const getClientPulse = withAuth(async (
     const { knex: db } = await createTenantKnex();
 
     return await withTransaction(db, async (trx: Knex.Transaction) => {
+    // Client scope gate: runs before any client, child or section query. An out-of-scope client is
+    // indistinguishable from a missing one; a failure here propagates, so no data is served.
+    const clientScope = await createClientScopeContext(trx, tenant, user as IUserWithRoles);
+    if (!(await clientScope.permits('client', clientId))) {
+      throw new Error('Client not found');
+    }
+
     const clientRow = await trx('clients as c')
       .leftJoin('users as u', function joinAccountManager() {
         this.on('c.account_manager_id', '=', 'u.user_id').andOn('c.tenant', '=', 'u.tenant');
@@ -1100,8 +1189,10 @@ export const getClientPulse = withAuth(async (
       .where({ 'c.tenant': tenant, 'c.client_id': clientId })
       .select(
         'c.client_id',
+        'c.client_name',
         'c.created_at',
         'c.client_since',
+        'c.default_currency_code',
         'c.url',
         'c.account_manager_id',
         'c.is_inactive',
@@ -1129,24 +1220,25 @@ export const getClientPulse = withAuth(async (
       notes,
     ] = await Promise.all([
       fetchPeople(trx, tenant, clientId, defaultContactId),
-      fetchLocations(trx, tenant, clientId),
+      fetchLocations(trx, tenant, clientId, canReadAssets),
       fetchRecord(trx, tenant, clientRow, defaultContactId),
-      fetchNotes(trx, tenant, clientRow.notes_document_id ?? null, clientRow.notes ?? null),
+      fetchNotes(trx, tenant, user, clientRow.notes_document_id ?? null, clientRow.notes ?? null),
     ]);
 
     // Each optional section degrades on its own (see optionalSection): one
     // broken rollup costs the client screen a card, not the whole page.
     const serviceResult = canReadTickets
-      ? await optionalSection(trx, 'service', () => fetchService(trx, tenant, clientId, nowMs))
+      ? await optionalSection(trx, 'service', async () =>
+          fetchService(trx, tenant, clientId, nowMs, await createTicketReadScope(trx, tenant, user as IUserWithRoles)))
       : null;
     const moneyResult = canReadBilling
-      ? await optionalSection(trx, 'money', () => fetchMoney(trx, tenant, clientId, nowMs))
+      ? await optionalSection(trx, 'money', () => fetchMoney(trx, tenant, clientId, nowMs, user.user_id, clientRow.default_currency_code || 'USD'))
       : null;
     const installBaseResult = canReadInventory
       ? await optionalSection(trx, 'install_base', () => fetchInstallBase(trx, tenant, clientId, canReadAssets, nowMs))
       : null;
     const documents = canReadDocuments
-      ? await optionalSection(trx, 'documents', () => fetchDocuments(trx, tenant, clientId))
+      ? await optionalSection(trx, 'documents', async () => fetchDocuments(trx, tenant, clientId, await resolveDocumentReadScope(trx, tenant, user as IUserWithRoles)))
       : null;
 
     const attention = sortAttention([

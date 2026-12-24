@@ -5,7 +5,7 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   getErrorMessage,
@@ -263,7 +263,7 @@ function RowAction({ row, qboCustomers, onLinked }: RowActionProps) {
           variant="outline"
           onClick={() => setMode(mode === 'pick' ? 'default' : 'pick')}
         >
-          {t('integrations.accounting.customerMapping.linkToCustomer', { defaultValue: 'Link to QBO Customer' })}
+          {t('integrations.accounting.customerMapping.linkToCustomer', { defaultValue: 'Link to QBO customer' })}
         </Button>
         <Button
           id={`qbo-customer-create-${row.billingProfileId ?? row.clientId}`}
@@ -310,11 +310,12 @@ function PickerInline({
   const { t } = useTranslation('msp/integrations');
   return (
     <div className="flex flex-col gap-1">
-      <Input
+      <SearchInput
         placeholder={t('integrations.accounting.customerMapping.searchPlaceholder', { defaultValue: 'Search QBO customers…' })}
         value={searchQuery}
         onChange={(e) => setSearchQuery(e.target.value)}
-        className="h-8 text-sm"
+        onClear={() => setSearchQuery('')}
+        className="h-8 text-sm w-full"
       />
       <div className="max-h-40 overflow-y-auto rounded border bg-background shadow-sm">
         {filtered.length === 0 ? (
@@ -450,7 +451,7 @@ export function QboCustomerMappingPanel() {
             <thead>
               <tr className="border-b text-left text-xs text-muted-foreground">
                 <th className="pb-2 pr-4 font-medium">{t('integrations.accounting.customerMapping.columns.client', { defaultValue: 'Client' })}</th>
-                <th className="pb-2 pr-4 font-medium">{t('integrations.accounting.customerMapping.columns.customer', { defaultValue: 'QBO Customer' })}</th>
+                <th className="pb-2 pr-4 font-medium">{t('integrations.accounting.customerMapping.columns.customer', { defaultValue: 'QBO customer' })}</th>
                 <th className="pb-2 font-medium">{t('integrations.accounting.customerMapping.columns.action', { defaultValue: 'Action' })}</th>
               </tr>
             </thead>

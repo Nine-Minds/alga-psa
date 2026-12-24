@@ -75,6 +75,7 @@
       "loadPermissions": "Die Berechtigungen konnten nicht geladen werden.",
       "loadCurrentUser": "Der aktuelle Benutzer konnte nicht geladen werden.",
       "unknown": "Es ist ein unbekannter Fehler aufgetreten",
+      "deepLinkEntryUnavailable": "Dieser Terminplaneintrag konnte nicht geöffnet werden. Er wurde möglicherweise gelöscht, oder Sie haben keinen Zugriff darauf.",
       "deleteFailed": "Zeitplaneintrag konnte nicht gelöscht werden",
       "deleteUnexpected": "Beim Löschen des Zeitplaneintrags ist ein Fehler aufgetreten",
       "updateFailed": "Zeitplaneintrag konnte nicht aktualisiert werden: {{error}}",
@@ -196,7 +197,6 @@
       }
     },
     "detail": {
-      "back": "← Zurück zur Liste",
       "title": "Details anfordern",
       "section": {
         "requestInformation": "Informationen anfordern"
@@ -411,8 +411,7 @@
       },
       "actions": {
         "save": "Benutzerstunden speichern",
-        "retry": "Erneut versuchen",
-        "saving": "Wird gespeichert..."
+        "retry": "Erneut versuchen"
       },
       "feedback": {
         "selectUserError": "Bitte wählen Sie einen Benutzer aus",
@@ -472,18 +471,37 @@
         "noLimit": "Keine Begrenzung"
       },
       "actions": {
-        "save": "Serviceregeln speichern"
+        "save": "Serviceregeln speichern",
+        "savePortalBooking": "Portal-Buchungseinstellungen speichern"
       },
       "feedback": {
         "selectServiceError": "Bitte wählen Sie eine Dienstleistung aus",
         "saveSuccess": "Serviceregeln gespeichert",
         "saveError": "Dienstregeln konnten nicht gespeichert werden",
         "deleteSuccess": "Serviceregeln gelöscht",
-        "deleteError": "Serviceregeln konnten nicht gelöscht werden"
+        "deleteError": "Serviceregeln konnten nicht gelöscht werden",
+        "portalBookingSaveSuccess": "Buchungseinstellungen für das Kundenportal gespeichert"
       },
       "deleteDialog": {
         "title": "Serviceregeln löschen",
         "message": "Möchten Sie die Regeln für {{serviceName}} wirklich löschen? Diese Aktion kann nicht rückgängig gemacht werden."
+      },
+      "portalBooking": {
+        "title": "Buchung im Kundenportal",
+        "description": "Was Kunden sehen, wenn sie im Portal einen Termin anfragen."
+      },
+      "portalHideContractServices": {
+        "label": "Im Kundenportal nur konfigurierte buchbare Services anzeigen",
+        "help": "Blendet die Services aus, die Kunden über ihre Verträge erhalten. Das Portal zeigt dann nur die oben konfigurierten Services mit „Buchung ohne Vertrag zulassen“."
+      },
+      "portalDefaultService": {
+        "label": "Standard-Buchungsservice",
+        "none": "Kein Standard – Kunde wählt aus",
+        "help": "Wird für Kunden vorausgewählt, damit sie keinen Service auswählen müssen. Wählen Sie einen Ihrer konfigurierten Services – bis dahin wird nichts vorausgewählt."
+      },
+      "portalShowServiceRates": {
+        "label": "Servicesätze für Kunden anzeigen",
+        "help": "Wenn deaktiviert, sehen Kunden bei der Buchung nie einen Preis für einen Service."
       }
     },
     "exceptions": {
@@ -553,8 +571,6 @@
         "placeholder": "00000000-0000-0000-0000-000000000000"
       },
       "actions": {
-        "save": "Speichern",
-        "saving": "Wird gespeichert...",
         "verify": "Verifizieren",
         "verifying": "Wird verifiziert...",
         "openRunbook": "Setup-Runbook öffnen"
@@ -620,7 +636,6 @@
     "actions": {
       "cancel": "Abbrechen",
       "close": "Schließen",
-      "save": "Speichern",
       "delete": "Eintrag löschen"
     },
     "workItem": {
@@ -821,9 +836,7 @@
       "description": "Frei/gebucht zeigt nur, wann Sie beschäftigt sind. Details anzeigen zeigt Ihre Termine außer privaten. Bearbeiten erlaubt zusätzlich, Termine für Sie anzulegen und zu ändern."
     },
     "actions": {
-      "cancel": "Abbrechen",
-      "saving": "Wird gespeichert...",
-      "save": "Speichern"
+      "cancel": "Abbrechen"
     },
     "settings": {
       "title": "Kalenderfreigabe",

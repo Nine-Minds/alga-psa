@@ -172,7 +172,7 @@ describe('TransformsWorkspace', () => {
   it('lists collection bindings and updates source metadata when the source selection changes', async () => {
     renderTransformsWorkspace();
 
-    await selectCustomOption('invoice-designer-transforms-source-binding', 'All Line Items (items)');
+    await selectCustomOption('invoice-designer-transforms-source-binding', 'All line items (items)');
     await waitFor(() => expect(screen.getAllByText('3 rows').length).toBeGreaterThan(0));
     expect(screen.getAllByText('description').length).toBeGreaterThan(0);
     expect(screen.getAllByText('quantity').length).toBeGreaterThan(0);
@@ -226,7 +226,7 @@ describe('TransformsWorkspace', () => {
     };
     const originalEntries = structuredClone(previewData.timeEntries);
     const view = renderTransformsWorkspace(previewData);
-    await selectCustomOption('invoice-designer-transforms-source-binding', 'Billed Time Entries');
+    await selectCustomOption('invoice-designer-transforms-source-binding', 'Billed time entries');
     fireEvent.click(screen.getAllByRole('button', { name: '+ Sort' })[0]!);
     const operationId = useInvoiceDesignerStore.getState().transforms.operations[0].id;
     await selectCustomOption(`transform-sort-field-${operationId}-0`, 'date');

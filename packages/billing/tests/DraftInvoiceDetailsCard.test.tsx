@@ -37,6 +37,11 @@ const draftInvoice = {
   invoice_number: 'INV-1001',
   invoice_date: '2026-04-01',
   due_date: '2026-04-15',
+  payment_term_id: 'net_14',
+  payment_term_name: 'Net 14',
+  payment_term_rule: { kind: 'days', days: 14 },
+  payment_term_source: 'client',
+  due_date_overridden: false,
   status: 'draft',
   total_amount: 10500,
   currencyCode: 'USD',
@@ -57,18 +62,18 @@ describe('DraftInvoiceDetailsCard', () => {
     cleanup();
   });
 
-  it('saves updated invoice properties and clears the dirty state', async () => {
+  it('omits an untouched due date and displays the recalculated date after saving', async () => {
     const onSaved = vi.fn();
     updateDraftInvoicePropertiesMock.mockResolvedValue({
       invoiceId: 'inv-1',
       invoiceNumber: 'INV-2001',
       invoiceDate: '2026-04-02',
-      dueDate: '2026-04-20',
+      dueDate: '2026-04-16',
     });
 
     render(<DraftInvoiceDetailsCard invoice={draftInvoice as any} onSaved={onSaved} />);
 
-    const saveButton = screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement;
+    const saveButton = screen.getByRole('button', { name: 'common:actions.saveChanges' }) as HTMLButtonElement;
     const cancelButton = screen.getByRole('button', { name: 'Cancel' }) as HTMLButtonElement;
     const numberInput = screen.getByDisplayValue('INV-1001') as HTMLInputElement;
     const invoiceDateInput = screen.getByDisplayValue('2026-04-01') as HTMLInputElement;
@@ -88,7 +93,6 @@ describe('DraftInvoiceDetailsCard', () => {
       expect(updateDraftInvoicePropertiesMock).toHaveBeenCalledWith('inv-1', {
         invoiceNumber: 'INV-2001',
         invoiceDate: '2026-04-02',
-        dueDate: '2026-04-15',
       });
     });
 
@@ -97,13 +101,14 @@ describe('DraftInvoiceDetailsCard', () => {
         invoiceId: 'inv-1',
         invoiceNumber: 'INV-2001',
         invoiceDate: '2026-04-02',
-        dueDate: '2026-04-20',
+        dueDate: '2026-04-16',
       });
     });
 
     expect(saveButton.disabled).toBe(true);
     expect(cancelButton.disabled).toBe(true);
     expect(numberInput.value).toBe('INV-2001');
+    expect(screen.getByDisplayValue('2026-04-16')).toBeTruthy();
   });
 
   it('surfaces duplicate invoice number errors inline', async () => {
@@ -117,7 +122,7 @@ describe('DraftInvoiceDetailsCard', () => {
       target: { value: 'INV-0001' },
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
 
     expect(await screen.findByText('Invoice number already exists. Choose a different number.')).toBeTruthy();
   });

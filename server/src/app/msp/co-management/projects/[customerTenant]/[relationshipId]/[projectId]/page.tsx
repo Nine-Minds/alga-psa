@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic';
 // Static title only: never call the native getProject with a customer id from RSC metadata.
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
-  return { title: t('msp.coManagement.sharedTasks.projectTitle', { defaultValue: 'Shared Project' }) };
+  return { title: t('msp.coManagement.sharedTasks.projectTitle', { defaultValue: 'Shared project' }) };
 }
 
 export default async function CoManagedSharedProjectPage({ params }: { params: Promise<{ customerTenant: string; relationshipId: string; projectId: string }> }) {

@@ -39,10 +39,8 @@
     "heading": "Erweiterungseinstellungen",
     "notFound": "Erweiterung nicht gefunden",
     "notFoundDescription": "Die gesuchte Erweiterung existiert nicht oder Sie haben keinen Zugriff darauf.",
-    "backToExtensions": "Zurück zu den Erweiterungen",
     "nameSuffix": "{{name}} Einstellungen",
     "resetToDefaults": "Auf Standardwerte zurücksetzen",
-    "saveChanges": "Änderungen speichern",
     "confirmReset": "Sind Sie sicher, dass Sie alle Einstellungen auf ihre Standardwerte zurücksetzen möchten?",
     "cardTitle": "Erweiterungseinstellungen",
     "cardDescription": "Konfigurieren Sie die Einstellungen für diese Erweiterung. Diese Einstellungen werden von der Erweiterung verwendet, um ihr Verhalten anzupassen.",
@@ -73,7 +71,6 @@
       "refresh": "Aktualisieren",
       "empty": "Keine Zeitpläne konfiguriert.",
       "lastStatus": " • zuletzt: {{status}}",
-      "save": "Speichern",
       "cancel": "Abbrechen",
       "edit": "Bearbeiten",
       "runNow": "Jetzt ausführen",
@@ -340,7 +337,6 @@
   "clientPortal": {
     "loadError": "Laufzeitinformationen der Erweiterung konnten nicht geladen werden",
     "notFoundTitle": "Erweiterung nicht gefunden.",
-    "backToDashboard": "Zurück zum Dashboard",
     "bundleUnavailableTitle": "Erweiterungspaket nicht verfügbar.",
     "bundleUnavailableDescription": "Das Erweiterungspaket fehlt oder wurde nicht hochgeladen.",
     "runtimeDomainUnavailableTitle": "Laufzeitdomain der Erweiterung nicht verfügbar.",
@@ -376,7 +372,8 @@
     "extensionRemoved": "Erweiterung entfernt",
     "reprovisionFailed": "Neubereitstellung fehlgeschlagen",
     "manifestReadFailed": "Manifestdatei konnte nicht gelesen werden",
-    "invalidBundleExtension": "Datei muss mit \".tar.zst\" enden: {{filename}}"
+    "invalidBundleExtension": "Datei muss mit \".tar.zst\" enden: {{filename}}",
+    "bundleTooLarge": "Dieses Paket ist {{size}} groß. Das aktuelle Limit beträgt {{limit}} pro Paket."
   },
   "debug": {
     "scopeToOneInstall": "Auf eine Installation einschränken",

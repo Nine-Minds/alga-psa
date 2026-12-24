@@ -1,9 +1,13 @@
 import type { Knex } from 'knex';
-import { countLiveCoManagedWorkspacesForClient } from '@alga-psa/core/config/deletion';
+import { countLiveCoManagedSeatArrangementsForClient, countLiveCoManagedWorkspacesForClient } from '@alga-psa/core/config/deletion';
 import { tenantDb, admitOperationalWrite } from '@alga-psa/db';
 import { ensureClientDefaultBillingProfile } from '@alga-psa/shared/billingClients/billingProfiles';
+import { moveInvoiceCopyRecipientsForClientMerge } from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
+import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
+import { checkOut } from '@alga-psa/shared/models/assetCheckoutModel';
 import {
   CLIENT_OWNED_MOVE_TABLES,
+  clientColumnOf,
   PROFILE_HISTORY_TABLES,
   evaluateMergeGuards,
   planBillingProfileMoves,
@@ -218,24 +222,6 @@ export interface ClientMergeResult {
 const scoped = (trx: Knex.Transaction, tenant: string, table: string): Knex.QueryBuilder =>
   tenantDb(trx, tenant).table(table);
 
-/**
- * The same lock every billing mutation takes
- * (`packages/billing/src/lib/billing/billingMutationLock.ts`). Re-expressed
- * here rather than imported because `packages/clients` is a vertical feature
- * package and may not depend on `packages/billing`; the two statements must
- * stay identical, so change them together.
- *
- * Without it a billing cycle could change owner halfway through an invoice
- * generation run that had already read it.
- */
-async function lockTenantBilling(trx: Knex.Transaction, tenant: string): Promise<void> {
-  await trx.raw("select pg_advisory_xact_lock(hashtextextended(? || ':billing-semantics', 0))", [tenant]);
-  await trx.raw(
-    'insert into billing_semantics_locks (tenant) values (?) on conflict (tenant) do update set tenant = excluded.tenant',
-    [tenant],
-  );
-}
-
 async function readClientFacts(
   trx: Knex.Transaction,
   tenant: string,
@@ -255,7 +241,8 @@ async function readClientFacts(
     clientName: row.client_name as string,
     mergedIntoClientId: (row.merged_into_client_id as string | null) ?? null,
     isTenantDefault: Boolean(tenantDefault),
-    hasLiveCoManagement: await countLiveCoManagedWorkspacesForClient(trx, { tenant, entityId: clientId }) > 0,
+    hasLiveCoManagement: await countLiveCoManagedWorkspacesForClient(trx, { tenant, entityId: clientId }) > 0 ||
+      await countLiveCoManagedSeatArrangementsForClient(trx, { tenant, entityId: clientId }) > 0,
   };
 }
 
@@ -315,6 +302,7 @@ async function moveClientOwnedRows(
   movedDefaultProfileId: string | null,
   billingStrategy: ClientMergeBillingStrategy = 'source_profile',
 ): Promise<number> {
+  const clientColumn = clientColumnOf(entry);
   if (entry.editionOptional && !(await tableInstalled(trx, entry.table))) return 0;
 
   // FR-F5: `target_default` deliberately leaves the NULLs alone so they inherit
@@ -324,31 +312,31 @@ async function moveClientOwnedRows(
     // because leaving them NULL would re-attribute them to the parent's default
     // the next time the attribution chain ran.
     await scoped(trx, tenant, entry.table)
-      .where({ client_id: sourceClientId })
+      .where({ [clientColumn]: sourceClientId })
       .whereNull('billing_profile_id')
       .update({ billing_profile_id: movedDefaultProfileId });
   }
 
   if (!entry.conflictKeyColumns) {
     return scoped(trx, tenant, entry.table)
-      .where({ client_id: sourceClientId })
-      .update({ client_id: targetClientId });
+      .where({ [clientColumn]: sourceClientId })
+      .update({ [clientColumn]: targetClientId });
   }
 
   const keyColumns = entry.conflictKeyColumns;
   // With no key columns the client is the whole key, so any row on the target
   // collides with any row on the source; they share the empty key.
-  const selectColumns = keyColumns.length > 0 ? keyColumns : ['client_id'];
+  const selectColumns = keyColumns.length > 0 ? keyColumns : [clientColumn];
   const keyOf = (row: Record<string, unknown>) => keyColumns.map((column) => String(row[column])).join('::');
   const whereRow = (row: Record<string, unknown>) => {
-    const where: Record<string, unknown> = { client_id: sourceClientId };
+    const where: Record<string, unknown> = { [clientColumn]: sourceClientId };
     for (const column of keyColumns) where[column] = row[column];
     return where;
   };
 
   const readKeys = async (clientId: string) =>
     (await scoped(trx, tenant, entry.table)
-      .where({ client_id: clientId })
+      .where({ [clientColumn]: clientId })
       .select(...selectColumns)) as Array<Record<string, unknown>>;
 
   const taken = new Set((await readKeys(targetClientId)).map(keyOf));
@@ -364,7 +352,7 @@ async function moveClientOwnedRows(
       continue;
     }
     taken.add(keyOf(row));
-    moved += await scoped(trx, tenant, entry.table).where(whereRow(row)).update({ client_id: targetClientId });
+    moved += await scoped(trx, tenant, entry.table).where(whereRow(row)).update({ [clientColumn]: targetClientId });
   }
 
   return moved;
@@ -716,7 +704,7 @@ export async function previewClientMerge(
   for (const entry of CLIENT_OWNED_MOVE_TABLES) {
     counts[entry.label] = entry.editionOptional && !(await tableInstalled(trx, entry.table))
       ? 0
-      : await countRows(trx, tenant, entry.table, { client_id: source.clientId });
+      : await countRows(trx, tenant, entry.table, { [clientColumnOf(entry)]: source.clientId });
   }
   for (const entry of PROFILE_HISTORY_TABLES) {
     counts[entry.label] = entry.editionOptional && !(await tableInstalled(trx, entry.table))
@@ -825,24 +813,33 @@ async function findUnrestrictedPortalUsers(
   return userIds.filter((userId) => !restrictedIds.has(userId));
 }
 
+// Salesbuildr keeps a row for a client it has not linked yet; it holds no link,
+// so it neither moves nor blocks a real link from moving onto the target.
+const UNLINKED_PLACEHOLDER_PREFIX = 'unlinked:';
+const isUnlinkedPlaceholder = (externalId: unknown): boolean =>
+  String(externalId).startsWith(UNLINKED_PLACEHOLDER_PREFIX);
+
 async function readExternalMappings(
   trx: Knex.Transaction,
   tenant: string,
   sourceClientId: string,
   targetClientId: string,
 ): Promise<MergeExternalMappingPreview[]> {
-  const rows = await scoped(trx, tenant, 'tenant_external_entity_mappings')
+  const rows = (await scoped(trx, tenant, 'tenant_external_entity_mappings')
     .where({ alga_entity_id: sourceClientId })
     .whereNull('deleted_at')
-    .select('id', 'integration_type', 'alga_entity_type', 'external_entity_id', 'external_realm_id');
+    .select('id', 'integration_type', 'alga_entity_type', 'external_entity_id', 'external_realm_id'))
+    .filter((row: any) => !isUnlinkedPlaceholder(row.external_entity_id));
   if (rows.length === 0) return [];
 
   const targetRows = await scoped(trx, tenant, 'tenant_external_entity_mappings')
     .where({ alga_entity_id: targetClientId })
     .whereNull('deleted_at')
-    .select('integration_type', 'alga_entity_type');
+    .select('integration_type', 'alga_entity_type', 'external_entity_id');
   const takenKeys = new Set(
-    targetRows.map((row: any) => `${row.integration_type}::${row.alga_entity_type}`),
+    targetRows
+      .filter((row: any) => !isUnlinkedPlaceholder(row.external_entity_id))
+      .map((row: any) => `${row.integration_type}::${row.alga_entity_type}`),
   );
 
   return rows.map((row: any) => ({
@@ -891,7 +888,15 @@ export async function executeClientMerge(
   actorUserId: string | null,
   input: ClientMergeInput,
 ): Promise<ClientMergeResult> {
+  // Without it a billing cycle could change owner halfway through an invoice
+  // generation run that had already read it.
   await lockTenantBilling(trx, tenant);
+
+  // Seat creation holds a share lock on its client through commit. Lock both
+  // clients before reading arrangements so a new one cannot slip past the guard.
+  await scoped(trx, tenant, 'clients')
+    .whereIn('client_id', [input.sourceClientId, input.targetClientId])
+    .orderBy('client_id').forUpdate().select('client_id');
 
   const source = await readClientFacts(trx, tenant, input.sourceClientId);
   const target = await readClientFacts(trx, tenant, input.targetClientId);
@@ -1125,6 +1130,56 @@ export async function executeClientMerge(
     );
   }
 
+  // F011: Re-key the checkout ledger after contacts, assets, locations, groups,
+  // and stock_units have moved, and transfer open client-held asset checkouts
+  // through the checkout engine so the ledger records source='merge'.
+  if (await tableInstalled(trx, 'checkouts')) {
+    await scoped(trx, tenant, 'checkouts')
+      .where({ client_id: source.clientId })
+      .update({ client_id: target.clientId });
+
+    const openClientAssetCheckouts = (await scoped(trx, tenant, 'checkouts')
+      .where({
+        item_kind: 'asset',
+        holder_kind: 'client',
+        holder_id: source.clientId,
+        state: 'open',
+      })
+      .whereNull('checked_in_at')
+      .select('checkout_id', 'item_id', 'expected_checkin_at', 'checkout_note')) as Array<{
+        checkout_id: string;
+        item_id: string;
+        expected_checkin_at: string | Date | null;
+        checkout_note: string | null;
+      }>;
+
+    for (const row of openClientAssetCheckouts) {
+      await checkOut(
+        trx,
+        tenant,
+        { kind: 'asset', id: row.item_id },
+        { kind: 'client', id: target.clientId },
+        {
+          actorUserId,
+          source: 'merge',
+          transfer: true,
+          expectedCheckinAt: row.expected_checkin_at ?? null,
+          note: row.checkout_note ?? null,
+        },
+      );
+    }
+
+    await scoped(trx, tenant, 'checkouts')
+      .where({
+        holder_kind: 'client',
+        holder_id: source.clientId,
+        state: 'open',
+      })
+      .whereNot({ item_kind: 'asset' })
+      .whereNull('checked_in_at')
+      .update({ holder_id: target.clientId });
+  }
+
   const eventOptions = actorUserId ? { actorUserId } : {};
   for (const before of contactsBeforeMove as any[]) {
     const after = await scoped(trx, tenant, 'contacts').where({ contact_name_id: before.contact_name_id }).first();
@@ -1210,6 +1265,12 @@ export async function executeClientMerge(
       .merge(['is_manager', 'can_view_profile_tickets']);
   }
   counts['profile contact'] = assignments.length;
+
+  counts['invoice copy recipient'] = await moveInvoiceCopyRecipientsForClientMerge(trx, tenant, {
+    sourceClientId: source.clientId,
+    targetClientId: target.clientId,
+    movedProfileIds,
+  });
 
   // --- 8. Portal billing-segment grants ----------------------------------
   counts['portal grant'] = await pinPortalGrants(
@@ -1564,6 +1625,22 @@ export async function applyExternalRemaps(
     if (mapping.targetAlreadyMapped) {
       skipped.push(mapping.mappingId);
       continue;
+    }
+    // The moved link replaces the target's placeholder in the same account
+    // (the per-client unique index would otherwise reject the move).
+    const placeholderIds = (await scoped(trx, tenant, 'tenant_external_entity_mappings')
+      .where({
+        alga_entity_id: targetClientId,
+        integration_type: mapping.integrationType,
+        alga_entity_type: mapping.algaEntityType,
+      })
+      .select('id', 'external_entity_id', 'external_realm_id'))
+      .filter((row: any) =>
+        isUnlinkedPlaceholder(row.external_entity_id)
+        && (row.external_realm_id ?? null) === mapping.externalRealmId)
+      .map((row: any) => row.id);
+    if (placeholderIds.length > 0) {
+      await scoped(trx, tenant, 'tenant_external_entity_mappings').whereIn('id', placeholderIds).del();
     }
     await scoped(trx, tenant, 'tenant_external_entity_mappings')
       .where({ id: mapping.mappingId, alga_entity_id: sourceClientId })

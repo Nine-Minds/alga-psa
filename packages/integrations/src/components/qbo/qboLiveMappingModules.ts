@@ -1,9 +1,9 @@
-import { paymentTermOptions } from '@alga-psa/shared/billingClients/paymentPreferences';
 import {
   createExternalEntityMapping,
   createExternalEntityMappings,
   deleteExternalEntityMapping,
   getExternalEntityMappings,
+  getMappingPaymentTerms,
   getQboAutomatedSalesTaxMode,
   getQboCompanyCountryInfo,
   getQboItems,
@@ -47,12 +47,7 @@ type MappingLoadConfig<TAlga> = {
   mapAlga: (entity: TAlga) => AccountingMappingEntityOption;
 };
 
-type PaymentTermOption = {
-  id: string;
-  name: string;
-};
-
-const PAYMENT_TERMS: PaymentTermOption[] = paymentTermOptions();
+type PaymentTermOption = Awaited<ReturnType<typeof getMappingPaymentTerms>>[number];
 
 type DiscountOption = {
   id: string;
@@ -175,9 +170,9 @@ export function createQboLiveMappingModules(t?: TFn): AccountingMappingModule[] 
   const tab = (key: string, fallback: string) =>
     t ? t(`integrations.accounting.modules.tabs.${key}`, { defaultValue: fallback }) : fallback;
   return [
-    createServiceModule(tab('itemsServices', 'Items / Services')),
-    createTaxCodeModule(tab('taxCodes', 'Tax Codes'), t),
-    createPaymentTermModule(tab('paymentTerms', 'Payment Terms')),
+    createServiceModule(tab('itemsServices', 'Items / services')),
+    createTaxCodeModule(tab('taxCodes', 'Tax codes'), t),
+    createPaymentTermModule(tab('paymentTerms', 'Payment terms')),
     createDiscountModule(tab('discounts', 'Discounts'))
   ];
 }
@@ -192,18 +187,18 @@ function createServiceModule(tabLabel: string): AccountingMappingModule {
       tab: tabLabel,
       description:
         'Map Alga services to QuickBooks items. Items are loaded live from the connected QuickBooks company.',
-      addButton: 'Add Item Mapping',
-      algaColumn: 'Alga Service',
-      externalColumn: 'QuickBooks Item',
+      addButton: 'Add item mapping',
+      algaColumn: 'Alga service',
+      externalColumn: 'QuickBooks item',
       dialog: {
-        addTitle: 'Add Live QuickBooks Item Mapping',
-        editTitle: 'Edit Live QuickBooks Item Mapping',
-        algaField: 'Alga Service',
-        externalField: 'QuickBooks Item',
+        addTitle: 'Add live QuickBooks item mapping',
+        editTitle: 'Edit live QuickBooks item mapping',
+        algaField: 'Alga service',
+        externalField: 'QuickBooks item',
         helpText: 'Choose the QuickBooks item that should be used when exporting this service.'
       },
       deleteConfirmation: {
-        title: 'Delete Item Mapping',
+        title: 'Delete item mapping',
         message: ({ algaName, externalName }) =>
           `Delete mapping${algaName ? ` for ${algaName}` : ''}${
             externalName ? ` ↔ ${externalName}` : ''
@@ -287,18 +282,18 @@ function createTaxCodeModule(tabLabel: string, t?: TFn): AccountingMappingModule
       tab: tabLabel,
       description:
         'Map Alga tax regions to QuickBooks tax codes from the connected QuickBooks company.',
-      addButton: 'Add Tax Code Mapping',
-      algaColumn: 'Alga Tax Region',
-      externalColumn: 'QuickBooks Tax Code',
+      addButton: 'Add tax code mapping',
+      algaColumn: 'Alga tax region',
+      externalColumn: 'QuickBooks tax code',
       dialog: {
-        addTitle: 'Add Live QuickBooks Tax Mapping',
-        editTitle: 'Edit Live QuickBooks Tax Mapping',
-        algaField: 'Alga Tax Region',
-        externalField: 'QuickBooks Tax Code',
+        addTitle: 'Add live QuickBooks tax mapping',
+        editTitle: 'Edit live QuickBooks tax mapping',
+        algaField: 'Alga tax region',
+        externalField: 'QuickBooks tax code',
         helpText: 'Select the QuickBooks tax code that should be exported for this Alga tax region.'
       },
       deleteConfirmation: {
-        title: 'Delete Tax Code Mapping',
+        title: 'Delete tax code mapping',
         message: ({ algaName, externalName }) =>
           `Delete mapping${algaName ? ` for ${algaName}` : ''}${
             externalName ? ` ↔ ${externalName}` : ''
@@ -393,18 +388,18 @@ function createPaymentTermModule(tabLabel: string): AccountingMappingModule {
       tab: tabLabel,
       description:
         'Map Alga payment terms to QuickBooks terms from the connected QuickBooks company.',
-      addButton: 'Add Payment Term Mapping',
-      algaColumn: 'Alga Payment Term',
-      externalColumn: 'QuickBooks Term',
+      addButton: 'Add payment term mapping',
+      algaColumn: 'Alga payment term',
+      externalColumn: 'QuickBooks term',
       dialog: {
-        addTitle: 'Add Live QuickBooks Term Mapping',
-        editTitle: 'Edit Live QuickBooks Term Mapping',
-        algaField: 'Alga Payment Term',
-        externalField: 'QuickBooks Term',
+        addTitle: 'Add live QuickBooks term mapping',
+        editTitle: 'Edit live QuickBooks term mapping',
+        algaField: 'Alga payment term',
+        externalField: 'QuickBooks term',
         helpText: 'Select the QuickBooks term that matches this Alga payment term.'
       },
       deleteConfirmation: {
-        title: 'Delete Payment Term Mapping',
+        title: 'Delete payment term mapping',
         message: ({ algaName, externalName }) =>
           `Delete mapping${algaName ? ` for ${algaName}` : ''}${
             externalName ? ` ↔ ${externalName}` : ''
@@ -425,15 +420,11 @@ function createPaymentTermModule(tabLabel: string): AccountingMappingModule {
       return loadMappings<PaymentTermOption>({
         context,
         algaEntityType: 'payment_term',
-        loadAlgaEntities: async () => PAYMENT_TERMS,
+        loadAlgaEntities: () => getMappingPaymentTerms(),
         loadExternalEntities: async (currentContext) => {
           const termsResult = await getQboTerms({ realmId: currentContext.realmId ?? null });
           throwIfActionError(termsResult);
-          const terms = termsResult as Array<{ id: string; name: string }>;
-          return terms.map((term) => ({
-            id: term.id,
-            name: term.name
-          }));
+          return Array.isArray(termsResult) ? termsResult : [];
         },
         mapAlga: (term) => term
       });
@@ -467,18 +458,18 @@ function createDiscountModule(tabLabel: string): AccountingMappingModule {
       tab: tabLabel,
       description:
         'Choose the QuickBooks item that automatic contract discounts post to. Discount lines have no Alga service, so they need their own item.',
-      addButton: 'Add Discount Mapping',
-      algaColumn: 'Alga Discount',
-      externalColumn: 'QuickBooks Item',
+      addButton: 'Add discount mapping',
+      algaColumn: 'Alga discount',
+      externalColumn: 'QuickBooks item',
       dialog: {
-        addTitle: 'Add Live QuickBooks Discount Mapping',
-        editTitle: 'Edit Live QuickBooks Discount Mapping',
-        algaField: 'Alga Discount',
-        externalField: 'QuickBooks Item',
+        addTitle: 'Add live QuickBooks discount mapping',
+        editTitle: 'Edit live QuickBooks discount mapping',
+        algaField: 'Alga discount',
+        externalField: 'QuickBooks item',
         helpText: 'Select the QuickBooks item that discount lines should be exported as.'
       },
       deleteConfirmation: {
-        title: 'Delete Discount Mapping',
+        title: 'Delete discount mapping',
         message: ({ externalName }) =>
           `Delete the discount mapping${externalName ? ` ↔ ${externalName}` : ''}? Invoices with automatic discounts will not export until a new one is added.`,
         confirmLabel: 'Delete',
@@ -542,6 +533,7 @@ async function loadMappings<TAlga>({
     loadExternalEntities(context)
   ]);
   throwIfActionError(mappings);
+  throwIfActionError(algaEntities);
 
   return {
     mappings: mappings as ExternalEntityMapping[],

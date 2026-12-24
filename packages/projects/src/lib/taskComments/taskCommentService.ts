@@ -10,6 +10,8 @@
  * Errors with the messages the action-layer mapper already understands.
  */
 
+import { resolveMeetingDocumentBrowserActor } from '@alga-psa/auth/lib/meetingDocumentActor';
+import { associateTaskCommentDescriptionImages } from '@shared/lib/taskDescriptionUploadSession';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import { convertBlockNoteToMarkdown } from '@alga-psa/formatting/blocknoteUtils';
 import { getEntityImageUrlsBatch } from '@alga-psa/formatting/avatarUtils';
@@ -22,16 +24,40 @@ import type { IAggregatedReaction, IProjectTaskComment, IProjectTaskCommentWithU
 import type { Knex } from 'knex';
 import { assertNativeTaskNote, collaborationFieldPolicy, type TaskCommentCollaboration } from './taskCommentCollaboration';
 import { projectTaskAudience } from '@alga-psa/co-managed/projectTaskAudience';
+import {
+  CommentAudienceError,
+  audienceIsInternal,
+  nativeReplyAudience,
+  nativeThreadAudience,
+  resolveCommentAudienceForRead,
+  resolveCommentAudienceReader,
+  resolveTaskCommentWriteOwner,
+  type CommentAudience,
+} from '@alga-psa/shared/lib/commentAudience';
+import { isContentAudienceVisible } from '@alga-psa/shared/lib/contentAudience';
 
 export type TaskCommentActor = { user_id: string; user_type: 'internal' | 'client' | 'service' };
 
 /** Present only for an active co-managed workspace (resolved by withTaskCommentAccess); absent = native path. */
-export type TaskCommentCollaborationOptions = { collaboration?: TaskCommentCollaboration };
+export type TaskCommentCollaborationOptions = {
+  collaboration?: TaskCommentCollaboration;
+  /**
+   * A built-in rule resolver governs the author (a seat technician), established by the project decision
+   * (`withTaskCommentAccess`). Such an author must name an audience and is held to the comment audience predicates;
+   * for everyone else nothing here changes and no audience statement is issued.
+   */
+  governed?: boolean;
+};
 
 export type CreateTaskCommentInput = {
   taskId: string;
   note: string;
   parentCommentId?: string | null;
+  /**
+   * Who may read the comment (`shared_it`: MSP staff and the client's technicians; `requester`: everyone admitted).
+   * A seat technician must name it. Ordinary MSP callers leave it out and write the comment they always wrote.
+   */
+  audience?: CommentAudience | null;
 };
 
 /** A stored comment row as the database returns it. */
@@ -63,6 +89,45 @@ function tenantScopedTable(
   tenant: string,
 ): Knex.QueryBuilder {
   return tenantDb(conn, tenant).table(table);
+}
+
+const COMMENT_UPLOAD_ID = /(?:\/api\/documents\/(?:view|download)\/)([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/gi;
+
+async function promoteProjectTaskCommentDrafts(
+  trx: Knex.Transaction,
+  tenant: string,
+  taskId: string,
+  commentId: string,
+  actorId: string,
+  note: string,
+  currentCommentId?: string,
+  previousNote?: string,
+): Promise<void> {
+  const fileIds = [...new Set(Array.from(note.matchAll(COMMENT_UPLOAD_ID), match => match[1].toLowerCase()))];
+  if (!fileIds.length) return;
+  const actor = await tenantScopedTable(trx, 'users', tenant).where({ user_id: actorId }).first();
+  if (!actor) throw new Error('Only internal users can comment on tasks');
+  await associateTaskCommentDescriptionImages(trx, tenant, actor, taskId, note, previousNote, () => resolveMeetingDocumentBrowserActor(actor, tenant));
+  const rows = await tenantScopedTable(trx, 'comment_attachment_drafts', tenant)
+    .where({ entity_type: 'project_task' })
+    .where(builder => builder.whereIn('file_id', fileIds).orWhereIn('document_id', fileIds))
+    .orderBy('draft_id').forUpdate();
+  for (const row of rows) {
+    const retainedOnThisComment = row.state === 'attached' && row.comment_id === currentCommentId;
+    if (!retainedOnThisComment && (row.entity_id !== taskId || row.created_by !== actorId || row.state !== 'draft' || row.comment_id ||
+        new Date(row.expires_at).getTime() <= Date.now())) {
+      throw new Error('A pasted image draft is expired, discarded, or belongs to another task or user');
+    }
+    const document = await tenantScopedTable(trx, 'documents', tenant)
+      .where({ document_id: row.document_id, file_id: row.file_id }).first('document_id');
+    const association = await tenantScopedTable(trx, 'document_associations', tenant)
+      .where({ document_id: row.document_id, entity_type: 'project_task', entity_id: taskId }).first('document_id');
+    if (!document || !association) throw new Error('A pasted image draft no longer has an accessible task document');
+    if (retainedOnThisComment) continue;
+    await tenantScopedTable(trx, 'comment_attachment_drafts', tenant)
+      .where({ draft_id: row.draft_id, entity_type: 'project_task', entity_id: taskId, created_by: actorId, state: 'draft' })
+      .whereNull('comment_id').update({ state: 'attached', comment_id: commentId });
+  }
 }
 
 async function loadTaskContext(
@@ -115,7 +180,7 @@ export async function createTaskCommentWithDb(
   comment: CreateTaskCommentInput,
   options: TaskCommentCollaborationOptions = {},
 ): Promise<string> {
-  const { collaboration } = options;
+  const { collaboration, governed } = options;
   return withTransaction(db, async (trx: Knex.Transaction) => {
     const userId = user.user_id;
 
@@ -140,6 +205,19 @@ export async function createTaskCommentWithDb(
     let taskCommentId: string | undefined;
     let threadId: string | undefined;
 
+    // Audience: decided by the same predicates as a ticket comment (shared/lib/commentAudience), by the author's
+    // organization. Only a governed author (a seat technician) or a caller naming an audience reaches them; a seat
+    // technician that names none is refused, never defaulted. Everyone else is exactly the legacy path.
+    const namedAudience = comment.audience ?? null;
+    const audienceDecided = Boolean(governed) || namedAudience !== null;
+    if (namedAudience !== null && collaboration) throw new CommentAudienceError();
+    if (governed && namedAudience === null && !isReply) throw new CommentAudienceError();
+    const isInternal = namedAudience !== null ? audienceIsInternal(namedAudience) : false;
+    const author = audienceDecided
+      ? await resolveCommentAudienceReader(trx, tenant, { userId, userType: userRecord.user_type })
+      : undefined;
+    let threadAudienceColumns: { collaboration_audience?: CommentAudience } = {};
+
     if (isReply) {
       const parent = await tenantScopedTable(trx, 'project_task_comments', tenant)
         .select(...(collaboration ? ['*'] : ['task_comment_id', 'task_id', 'thread_id', 'deleted_at']))
@@ -160,6 +238,16 @@ export async function createTaskCommentWithDb(
 
       // Co-managed: a native reply may only continue an organization-private thread.
       await assertNativeTaskNote(trx, tenant, parent, collaboration, { reply: true });
+      if (audienceDecided) {
+        // A reply inherits its thread's audience; the author must be able to read the thread they reply into.
+        const thread = await tenantScopedTable(trx, 'comment_threads', tenant)
+          .where({ thread_id: parent.thread_id, project_task_id: comment.taskId }).whereNull('ticket_id')
+          .first('thread_id', 'collaboration_audience', 'is_internal');
+        if (!thread) throw new CommentAudienceError();
+        // A reply that names no audience takes its thread's.
+        const replyAudience = namedAudience ?? resolveCommentAudienceForRead(thread);
+        await nativeReplyAudience(trx, tenant, thread, { isInternal: audienceIsInternal(replyAudience), audience: replyAudience, author, taskId: comment.taskId });
+      }
 
       const idsResult = await trx.raw('SELECT gen_random_uuid() AS task_comment_id');
       taskCommentId = idsResult.rows?.[0]?.task_comment_id;
@@ -170,7 +258,11 @@ export async function createTaskCommentWithDb(
       taskCommentId = generatedIds?.task_comment_id;
       threadId = generatedIds?.thread_id;
 
-      // LEVERAGE: pattern thread-audience-insert — a root comment_threads insert with no audience; insertCommentThread (shared/lib/commentThreadInsert.ts) would own it, left as-is (NULL audience maps to the default container)
+      if (audienceDecided) {
+        threadAudienceColumns = await nativeThreadAudience(trx, tenant, {
+          isInternal, authorType: 'internal', audience: namedAudience, author, taskId: comment.taskId,
+        });
+      }
       await tenantScopedTable(trx, 'comment_threads', tenant).insert({
         tenant,
         thread_id: threadId,
@@ -178,7 +270,7 @@ export async function createTaskCommentWithDb(
         project_task_id: comment.taskId,
         root_comment_id: taskCommentId,
         // Native task comments are organization-private in a co-managed workspace; legacy rows stay NULL.
-        ...(collaboration ? { is_internal: true, collaboration_audience: 'organization_private' } : { is_internal: false }),
+        ...(collaboration ? { is_internal: true, collaboration_audience: 'organization_private' } : { is_internal: isInternal, ...threadAudienceColumns }),
         reply_count: 0,
         last_activity_at: now,
         created_at: now,
@@ -189,6 +281,8 @@ export async function createTaskCommentWithDb(
     if (!taskCommentId || !threadId) {
       throw new Error('Database UUID generation did not return task comment/thread identifiers.');
     }
+
+    await promoteProjectTaskCommentDrafts(trx, tenant, comment.taskId, taskCommentId, userId, comment.note);
 
     // Insert comment (convert camelCase to snake_case for DB)
     const [newComment] = await tenantScopedTable(trx, 'project_task_comments', tenant)
@@ -267,7 +361,7 @@ export async function listTaskCommentsWithDb(
   db: Knex,
   tenant: string,
   taskId: string,
-  options: TaskCommentCollaborationOptions & { viewerUserId?: string } = {},
+  options: TaskCommentCollaborationOptions & { viewerUserId?: string; viewerUserType?: string } = {},
 ): Promise<IProjectTaskCommentWithUser[]> {
   const { collaboration } = options;
   const commentsQuery = tenantScopedTable(db, 'project_task_comments', tenant);
@@ -291,6 +385,24 @@ export async function listTaskCommentsWithDb(
     for (const thread of threads) threadAudience.set(thread.thread_id, projectTaskAudience(thread));
   }
   const rootDeleted = new Set<string>(comments.filter((c: any) => !c.parent_comment_id && c.deleted_at).map((c: any) => c.thread_id));
+
+  // A governed reader (a seat technician) reads a thread only when its audience is visible to their organization,
+  // by the same predicate every other reader uses. Nobody else pays for it: `governed` comes from the project decision.
+  const audienceOf = new Map<string, CommentAudience>();
+  if (options.governed && !collaboration) {
+    const reader = await resolveCommentAudienceReader(db, tenant, { userId: options.viewerUserId ?? '', userType: options.viewerUserType ?? 'internal' });
+    const owner = await resolveTaskCommentWriteOwner(db, tenant, taskId);
+    const threads = await tenantScopedTable(db, 'comment_threads', tenant)
+      .where({ project_task_id: taskId }).whereNull('ticket_id')
+      .select('thread_id', 'collaboration_audience', 'is_internal') as any[];
+    for (const thread of threads) {
+      const audience = resolveCommentAudienceForRead(thread);
+      if (isContentAudienceVisible(audience, owner, reader)) audienceOf.set(thread.thread_id, audience);
+    }
+    for (let i = comments.length - 1; i >= 0; i--) {
+      if (!audienceOf.has(comments[i].thread_id)) comments.splice(i, 1);
+    }
+  }
 
   // Get avatar URLs for all users
   const userIds: string[] = [
@@ -323,7 +435,7 @@ export async function listTaskCommentsWithDb(
       email: comment.email,
       avatarUrl: avatarUrls.get(comment.user_id) || null,
     };
-    if (!collaboration) return base;
+    if (!collaboration) return audienceOf.size > 0 ? { ...base, audience: audienceOf.get(comment.thread_id) } : base;
 
     // A missing author kind is a row written before contact authorship existed: a user.
     const authorKind: 'user' | 'contact' = comment.author_kind === 'contact' ? 'contact' : 'user';
@@ -388,6 +500,10 @@ export async function updateTaskCommentWithDb(
         edited_at: new Date().toISOString(),
         updated_at: new Date().toISOString()
       });
+
+    if (typeof updates.note === 'string') {
+      await promoteProjectTaskCommentDrafts(trx, tenant, existingComment.task_id, taskCommentId, userId, updates.note, taskCommentId, existingComment.note);
+    }
 
     // Get task and project context for notifications
     const task = await loadTaskContext(trx, tenant, existingComment.task_id);

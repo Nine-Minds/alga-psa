@@ -6,7 +6,7 @@ const readSource = (relativePath: string) =>
   readFileSync(path.resolve(__dirname, relativePath), 'utf8');
 
 describe('time/delegation narrowing sweep contracts', () => {
-  const delegationSource = readSource('../src/actions/timeEntryDelegationAuth.ts');
+  const delegationSource = readSource('../src/lib/timeEntryDelegationCore.ts');
   const timeSheetSource = readSource('../src/actions/timeSheetActions.ts');
 
   it('T024: delegation guards keep time_entry kernel semantics and do not allow approve/read_all bypasses', () => {

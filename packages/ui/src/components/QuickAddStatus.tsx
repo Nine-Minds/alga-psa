@@ -122,7 +122,7 @@ export function QuickAddStatus({
     <Dialog
       isOpen={open}
       onClose={() => onOpenChange(false)}
-      title={t('quickAddStatus.title', 'Create New Status')}
+      title={t('quickAddStatus.title', 'Create new status')}
       className="max-w-md"
       id="quick-add-status-dialog"
     >
@@ -132,7 +132,7 @@ export function QuickAddStatus({
             {/* Status Name */}
             <div>
               <Label htmlFor="quick-add-status-name" className="block text-sm font-medium text-gray-700 mb-1">
-                {t('quickAddStatus.statusName', 'Status Name')} *
+                {t('quickAddStatus.statusName', 'Status name')} *
               </Label>
               <Input
                 id="quick-add-status-name"
@@ -147,7 +147,7 @@ export function QuickAddStatus({
                     handleSubmit();
                   }
                 }}
-                placeholder={t('quickAddStatus.namePlaceholder', 'e.g., In Progress, Review, Done')}
+                placeholder={t('quickAddStatus.namePlaceholder', 'e.g., In progress, Review, Done')}
                 autoFocus
                 disabled={isSubmitting}
                 className={error ? 'border-red-500' : ''}
@@ -161,7 +161,7 @@ export function QuickAddStatus({
             {showColorPicker && (
             <div>
               <Label className="block text-sm font-medium text-gray-700 mb-2">
-                {t('quickAddStatus.statusColor', 'Status Color')}
+                {t('quickAddStatus.statusColor', 'Status color')}
               </Label>
               <div className="flex items-center gap-3">
                 <ColorPicker
@@ -226,7 +226,7 @@ export function QuickAddStatus({
               onClick={handleSubmit}
               disabled={isSubmitting || !statusName.trim()}
             >
-              {isSubmitting ? t('quickAddStatus.creating', 'Creating...') : t('quickAddStatus.createButton', 'Create Status')}
+              {isSubmitting ? t('quickAddStatus.creating', 'Creating...') : t('quickAddStatus.createButton', 'Create status')}
             </Button>
           </DialogFooter>
         </div>

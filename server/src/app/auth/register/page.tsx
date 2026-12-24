@@ -133,14 +133,14 @@ function Register() {
                 height={50}
                 className="rounded-full mr-4 "
               />
-          <span className="text-lg font-semibold text-[rgb(var(--color-text-800))]">{t('register.tagline', 'AI-Enhanced PSA Platform for MSPs')}</span>
+          <span className="text-lg font-semibold text-[rgb(var(--color-text-800))]">{t('register.tagline', 'AI-enhanced PSA platform for MSPs')}</span>
         </div>
 
       {/* Left side with logo */}
       <div className="hidden lg:flex lg:w-1/2 bg-card p-12 flex-col justify-center items-center">
         <Image
           src="/images/avatar-purple-big.png"
-          alt={t('register.heroAlt', 'Client Logo')}
+          alt={t('register.heroAlt', 'Client logo')}
           width={200}
           height={200}
           className="rounded-full"
@@ -176,7 +176,7 @@ function Register() {
               </div>
               <div>
                 <Label.Root className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
-                  {t('register.userNameLabel', 'User Name')}
+                  {t('register.userNameLabel', 'User name')}
                 </Label.Root>
                 <Input
                   id="register-user-name-input"

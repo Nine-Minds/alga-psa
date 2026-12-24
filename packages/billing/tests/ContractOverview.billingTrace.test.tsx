@@ -235,7 +235,7 @@ describe('ContractOverview billing terms section', () => {
   it('renders no billing section for a template overview', async () => {
     actionMocks.getContractOverview.mockResolvedValue(overviewWith(null));
     render(<ContractOverview contractId="t1" />);
-    await screen.findByText("What's Included");
+    await screen.findByText("What's included");
     expect(screen.queryByTestId('billing-terms-section')).toBeNull();
   });
 
@@ -243,7 +243,7 @@ describe('ContractOverview billing terms section', () => {
     const { billingTrace: _omitted, ...legacy } = overviewWith(null);
     actionMocks.getContractOverview.mockResolvedValue(legacy);
     render(<ContractOverview contractId="c1" />);
-    await screen.findByText("What's Included");
+    await screen.findByText("What's included");
     expect(screen.queryByTestId('billing-terms-section')).toBeNull();
   });
 

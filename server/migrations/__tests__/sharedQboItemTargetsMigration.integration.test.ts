@@ -9,11 +9,14 @@ import { createTestDbConnection, wireLocalTestDbEnv } from '../../test-utils/dbC
 // Behavioral DB test for alga-2026-0002899 (many-to-one QBO item mappings).
 // Runs the real migration against the real unique indexes of an isolated test
 // database. The suite changes a GLOBAL index, so teardown always restores the
-// LATEST schema (this migration's `up`), even when a test fails.
+// latest schema, even when a test fails.
 
 const require = createRequire(import.meta.url);
 const MIGRATIONS = path.resolve(__dirname, '..');
 const migration = require(path.join(MIGRATIONS, '20261029170000_allow_shared_quickbooks_online_item_targets.cjs')) as Migration;
+const termMigration = require(
+  path.join(MIGRATIONS, '20261214204500_allow_shared_quickbooks_payment_term_targets.cjs')
+) as Migration;
 const tombstoneMigration = require(
   path.join(MIGRATIONS, '20261027130000_exclude_tombstones_from_external_mapping_unique_indexes.cjs')
 ) as Migration;
@@ -107,7 +110,7 @@ const unique = { code: '23505' };
 beforeAll(async () => {
   wireLocalTestDbEnv();
   db = await createTestDbConnection();
-  await migration.up(db); // the bootstrap already applied it; up must be idempotent
+  await termMigration.down(db); // Exercise the historical item migration against its own index.
 }, 300_000);
 
 afterAll(async () => {
@@ -117,6 +120,7 @@ afterAll(async () => {
     // leftover guard or old-shaped canonical index is repaired by `up` itself.
     await db.raw(`DROP INDEX CONCURRENTLY IF EXISTS ${GUARD}`);
     await migration.up(db);
+    await termMigration.up(db);
   } finally {
     for (const tenant of tenantIds) {
       await db(MAPPINGS).where({ tenant }).del();
@@ -215,10 +219,18 @@ describe('shared QBO item targets migration (DB-backed)', () => {
     ).rejects.toMatchObject(unique);
   });
 
-  it('agrees with the runtime policy isSharedMappingTarget for every provider/type/kind', async () => {
+  it('agrees with the runtime policy isSharedMappingTarget for every provider/type/kind', async ({ onTestFinished }) => {
     const tenant = await makeTenant('policy-parity');
+    onTestFinished(async () => {
+      await db(MAPPINGS).where({ tenant }).del();
+      await termMigration.down(db);
+    });
+    await termMigration.up(db);
+    await termMigration.up(db);
+    expect((await indexRow(CANONICAL))?.valid).toBe(true);
+    expect(await indexRow(GUARD)).toBeUndefined();
     const cases: Array<[string, string, Record<string, unknown> | null]> = [];
-    for (const integration of ['xero', 'quickbooks_online', 'quickbooks_desktop']) {
+    for (const integration of ['xero', 'quickbooks_online', 'quickbooks_desktop', 'quickbooks_csv']) {
       for (const type of ['service', 'discount', 'tax_code', 'client', 'invoice', 'payment', 'payment_term', 'service_category']) {
         cases.push([integration, type, null]);
         if (integration === 'xero') {
@@ -245,6 +257,8 @@ describe('shared QBO item targets migration (DB-backed)', () => {
         accepted: isSharedMappingTarget(integration, type, metadata),
       });
     }
+    await expect(termMigration.down(db)).rejects.toThrow(/Remap shared QuickBooks payment terms/);
+    expect((await indexRow(CANONICAL))?.valid).toBe(true);
   });
 
   describe('down', () => {

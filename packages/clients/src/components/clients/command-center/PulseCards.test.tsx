@@ -178,6 +178,17 @@ describe('MoneyCard', () => {
     expect(document.getElementById('money-empty')).toHaveTextContent('Nothing outstanding on finalized invoices.');
   });
 
+  it('formats each aging section with its own currency', () => {
+    const data = { ...base, byCurrency: [
+      { ...base, currencyCode: 'USD', outstandingTotalCents: 2500 },
+      { ...base, currencyCode: 'EUR', outstandingTotalCents: 1500 },
+    ] };
+    render(<MoneyCard id="multi" data={data} formatMoney={(cents, code) => `${code} ${cents / 100}`}
+      onOpen={null} onOpenInvoice={vi.fn()} onOpenBillingSetup={null} onOpenTaxSettings={null} t={t} />);
+    expect(screen.getByText(/USD 25 outstanding/)).toBeInTheDocument();
+    expect(screen.getByText(/EUR 15 outstanding/)).toBeInTheDocument();
+  });
+
   it('caps the draft preview and counts the overflow', () => {
     renderMoney({
       ...base,
@@ -202,6 +213,7 @@ describe('MoneyCard', () => {
         unbilledHours: 6.5,
         unbilledEntryCount: 3,
         unbilledMaterialsCents: 12_300,
+        materialsByCurrency: [{ currencyCode: 'USD', amountCents: 12_300 }],
         unbilledMaterialCount: 2,
         oldestUnbilledDays: 20,
       },
@@ -219,8 +231,22 @@ describe('InstallBaseCard', () => {
     recentUnits: [],
   };
 
-  const renderInstallBase = (data: ClientPulseInstallBase, onOpenAsset = vi.fn()) => {
-    render(<InstallBaseCard id="ib" data={data} onOpen={null} onOpenAssetList={null} onOpenAsset={onOpenAsset} t={t} />);
+  const renderInstallBase = (
+    data: ClientPulseInstallBase,
+    onOpenAsset = vi.fn(),
+    extra: { onOpenAudits?: (() => void) | null } = {},
+  ) => {
+    render(
+      <InstallBaseCard
+        id="ib"
+        data={data}
+        onOpen={null}
+        onOpenAssetList={null}
+        onOpenAudits={extra.onOpenAudits ?? null}
+        onOpenAsset={onOpenAsset}
+        t={t}
+      />,
+    );
     return onOpenAsset;
   };
 
@@ -239,6 +265,41 @@ describe('InstallBaseCard', () => {
 
     expect(document.getElementById('ib-warranty')).toHaveTextContent('2 out of warranty');
     expect(document.getElementById('ib-warranty')).toHaveTextContent('(of 9 tracked)');
+  });
+
+  it('says nothing about audits when the reader cannot see assets', () => {
+    // `lastAudit` absent (not null) is the no-asset:read case: silence, not
+    // "Never audited", which would be a claim the reader cannot verify.
+    renderInstallBase(base);
+    expect(document.getElementById('ib-last-audit')).toBeNull();
+  });
+
+  it('says so when a client with asset visibility has never been audited', () => {
+    renderInstallBase({ ...base, lastAudit: null });
+    expect(document.getElementById('ib-last-audit')).toHaveTextContent('Never audited');
+  });
+
+  it('reports the last completed audit and what it was missing', () => {
+    renderInstallBase({
+      ...base,
+      lastAudit: { audit_id: 'au-1', completed_at: '2026-10-12T12:00:00.000Z', missing_count: 3 },
+    });
+
+    expect(document.getElementById('ib-last-audit')).toHaveTextContent('3 missing');
+    expect(document.getElementById('ib-last-audit')).toHaveTextContent(/Last audit/);
+  });
+
+  it('offers no Site audits link when the client has no Audits tab', () => {
+    renderInstallBase({ ...base, lastAudit: null });
+    expect(document.getElementById('ib-link-audits')).toBeNull();
+  });
+
+  it('opens the Audits focus view from the footer link', () => {
+    const onOpenAudits = vi.fn();
+    renderInstallBase({ ...base, lastAudit: null }, vi.fn(), { onOpenAudits });
+
+    fireEvent.click(document.getElementById('ib-link-audits')!);
+    expect(onOpenAudits).toHaveBeenCalled();
   });
 
   it('opens a unit’s asset when it has one', () => {
@@ -344,6 +405,19 @@ describe('LocationsCard', () => {
     expect(document.getElementById('loc-contact-count-c')).toBeNull();
   });
 
+  it('states when each site was last audited, and when it never was', () => {
+    render(<LocationsCard id="loc" locations={[
+      { ...location('a'), last_audit_at: '2026-10-12T12:00:00.000Z' },
+      { ...location('b'), last_audit_at: null },
+      { ...location('c') },
+    ]} onManage={null} t={t} />);
+
+    expect(document.getElementById('loc-last-audit-a')).toHaveTextContent(/Audited/);
+    expect(document.getElementById('loc-last-audit-b')).toHaveTextContent('Never audited');
+    // No asset:read: the row says nothing about audits at all.
+    expect(document.getElementById('loc-last-audit-c')).toBeNull();
+  });
+
   it('formats extensions and national legacy numbers using the location country', () => {
     render(<LocationsCard id="loc" locations={[
       { ...location('a'), phone: '+13202521658', phone_extension: '42', country_code: 'US' },
@@ -403,12 +477,59 @@ describe('NotesCard', () => {
 });
 
 describe('RecordCard', () => {
+  it('renders Client name as the first row, clickable when onOpen is provided and plain text when null', () => {
+    const onOpen = vi.fn();
+    const data = {
+      clientName: 'Acme Corp', url: null, accountManagerName: 'Dorothy Gale', defaultContactName: null,
+      defaultContactId: null, inboundDomains: [], taxRegion: null, clientSince: '2019-04-01', isInactive: false,
+    };
+
+    const { rerender } = render(
+      <RecordCard id="rec" data={data} onOpen={onOpen} onOpenAdditionalInfo={null} t={t} />,
+    );
+
+    const items = screen.getAllByRole('listitem');
+    expect(items[0]).toHaveTextContent('Client name');
+    expect(items[0]).toHaveTextContent('Acme Corp');
+
+    const nameButton = document.getElementById('rec-row-client-name');
+    expect(nameButton).not.toBeNull();
+    expect(nameButton).toHaveTextContent('Acme Corp');
+    fireEvent.click(nameButton!);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+
+    rerender(<RecordCard id="rec" data={data} onOpen={null} onOpenAdditionalInfo={null} t={t} />);
+    expect(document.getElementById('rec-row-client-name')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Acme Corp' })).toBeNull();
+    expect(screen.getByText('Acme Corp')).toBeInTheDocument();
+  });
+
+  it('shows not set fallback when clientName is null', () => {
+    render(
+      <RecordCard
+        id="rec"
+        data={{
+          clientName: null, url: null, accountManagerName: 'Dorothy Gale', defaultContactName: 'Glinda Good',
+          defaultContactId: null, inboundDomains: [], taxRegion: null, clientSince: '2019-04-01', isInactive: false,
+        }}
+        onOpen={vi.fn()}
+        onOpenAdditionalInfo={null}
+        t={t}
+      />,
+    );
+
+    const items = screen.getAllByRole('listitem');
+    expect(items[0]).toHaveTextContent('Client name');
+    expect(items[0]).toHaveTextContent('not set');
+    expect(document.getElementById('rec-row-client-name')).toBeNull();
+  });
+
   it('marks unset facts rather than hiding the row', () => {
     render(
       <RecordCard
         id="rec"
         data={{
-          url: null, accountManagerName: 'Dorothy Gale', defaultContactName: null, defaultContactId: null,
+          clientName: 'Acme Corp', url: null, accountManagerName: 'Dorothy Gale', defaultContactName: null, defaultContactId: null,
           inboundDomains: [], taxRegion: null, clientSince: '2019-04-01', isInactive: false,
         }}
         onOpen={null}
@@ -428,7 +549,7 @@ describe('RecordCard', () => {
         <RecordCard
           id="rec"
           data={{
-            url: null, accountManagerName: null, defaultContactName: null, defaultContactId: null,
+            clientName: 'Acme Corp', url: null, accountManagerName: null, defaultContactName: null, defaultContactId: null,
             inboundDomains: [], taxRegion: null, clientSince: '2019-04-01', isInactive: false,
           }}
           onOpen={null}
@@ -448,7 +569,7 @@ describe('RecordCard', () => {
       <RecordCard
         id="rec"
         data={{
-          url: null, accountManagerName: null, defaultContactName: null, defaultContactId: null,
+          clientName: 'Acme Corp', url: null, accountManagerName: null, defaultContactName: null, defaultContactId: null,
           inboundDomains: [], taxRegion: null, clientSince: '2015-01-01', isInactive: false,
         }}
         onOpen={null}
@@ -463,7 +584,7 @@ describe('RecordCard', () => {
   it('opens the default contact when there is a handler and a resolved contact', () => {
     const onOpenContact = vi.fn();
     const data = {
-      url: null, accountManagerName: null, defaultContactName: 'Glinda Good',
+      clientName: 'Acme Corp', url: null, accountManagerName: null, defaultContactName: 'Glinda Good',
       defaultContactId: 'contact-1', inboundDomains: [], taxRegion: null,
       clientSince: null, isInactive: false,
     };
@@ -483,7 +604,7 @@ describe('RecordCard', () => {
   it('renders the additional-info footer link only when it has a destination', () => {
     const onOpenAdditionalInfo = vi.fn();
     const data = {
-      url: null, accountManagerName: null, defaultContactName: null, defaultContactId: null,
+      clientName: 'Acme Corp', url: null, accountManagerName: null, defaultContactName: null, defaultContactId: null,
       inboundDomains: [], taxRegion: null, clientSince: null, isInactive: false,
     };
 

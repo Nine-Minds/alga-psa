@@ -183,3 +183,109 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
 - **Missing layer:** one shared implementation. Blocked by the CE/EE packaging boundary and differing
   tenant semantics (server copy has `PROVIDER_TENANT_DISCOVERY`; integrations copy requires `tenant`).
 - **Where:** `// LEVERAGE: pattern calendar-provider-service-triplicate` above `getProviders` in each copy.
+
+
+## asset-identity-claims — friction
+
+- **What:** UI, REST, and ingestion inserted assets before an optional claim. Legacy duplicates also left the tag namespace unoccupied. This allowed persistence callers to bypass identity arbitration and made reservation completion order differ between write paths.
+- **Gate:** Multiple creation paths, high correctness cost, and stable tenant/tag ownership semantics. A shared identity preparation operation serves all concrete callers.
+- **Execution:** Bounded repair within asset numbering. `prepareAssetIdentity` acquires or transfers a claim before insertion. Colocated foreign keys make the relationship mandatory. Exact legacy bindings and holding claims preserve physical tags until reviewed activation.
+- **Rollout:** Identity enforcement follows the existing tenant activation operation. Before activation, N-1 writers can insert and edit assets without identity metadata; reads normalize their live physical tags. Activation locks the tenant policy, reconciles and adopts all assets, then closes the compatibility policy through a composite foreign key. New-code writes lock and read that policy before persistence. This keeps the release overlap compatible without an SQL bypass after activation.
+- **Status:** Revised. Database and shared-service behavior is exercised on PostgreSQL and Citus; evidence lives under `docs/evidence/alga-2026-0003120-draft/`. This ledger entry is not an approved implementation plan.
+
+## numbering-settings-allocation-lock — friction
+
+- **What:** The settings mutation read the counter without the allocator's lock. An administrator could save a stale last-used value after a concurrent allocation, allowing a numeric value to recur under another client prefix.
+- **Gate:** Settings and issuance share one persisted counter and one existing PostgreSQL advisory-lock protocol. A deterministic database race reproduced the counter rewind.
+- **Execution:** Bounded repair of the shared settings action. Initialize with conflict-ignore, acquire the allocator's existing tenant/entity lock, then validate and save the current state. All numbered entity settings use the same protocol. No new counters or asset-specific modes were added.
+- **Status:** Revised. The regression fails against the prior action and passes with the repair. PostgreSQL tests also verify concurrent first use, no-op settings saves, and independent ticket/asset counters.
+
+## asset-fixture-identities — pattern
+
+- **What:** Client and enterprise integration fixtures inserted assets without the normalized identity and ownership claim now required by the database.
+- **Gate:** The same persisted identity contract broke multiple independent suites. Identity acquisition and insertion must be atomic, and fixtures must retain IDs referenced by their scenario data.
+- **Execution:** Bounded CI repair. `server/test-utils/assetFixtures.ts` composes the production claim operation with single or batch inserts in the caller's transaction, opening a transaction when needed. Migrated the failing client and enterprise fixtures; tests that deliberately exercise invalid or legacy identities retain their direct writes.
+- **Status:** Extracted. Existing database scenarios exercise real constraints rather than bypassing them.
+
+---
+
+## page-back-nav — friction
+
+- **What:** Screens build their own back control from a button or link and an arrow: 64 controls in
+  51 files, against 14 files that use `BackNav`. The look, the label and the arrow (icon, typed
+  "←", none) differ from screen to screen.
+- **Root cause (wrong layer):** `BackNav` has no icon and no callback mode. Callers must supply the
+  arrow themselves, and `onBack` panels that go back without changing the route cannot use it.
+  `server/src/components/common/BackButton.tsx` is a second back component to fold in.
+- **Where:** the `ui-back-nav` entries in `eslint-plugin-custom-rules/ui-chrome-baseline.json` and the
+  `back` and `arrow` counts in `tools/i18n/chrome-labels-baseline.json`. These record the sites
+  instead of inline `// LEVERAGE:` markers.
+- **Gate:** friction. Frequency is saturated, the rule is settled
+  (`docs/ui/design_guidelines.md#page-chrome`), and a customer reported the drift.
+- **Axis-2 (how to land):** **staged-migration.** Revise `BackNav` (owns the arrow, takes `href` or
+  `onBack` plus a `backTo` key), then migrate package by package, billing first. The baselines stop
+  new sites meanwhile.
+- **Status:** landed in card 2. `BackNav` owns the arrow and the label. 13 controls in 11 files
+  remain, each listed with its reason in `docs/plans/2026-12-19-page-chrome-consolidation.md`
+  ("Back controls left, and why"). `BackButton.tsx` still serves the two legal pages. Card 3 made
+  it an arrow-only button at the start of the title row, with the label as tooltip and accessible
+  name; no caller changed its props.
+
+---
+
+## page-header-row — pattern
+
+- **What:** Pages write their own `<h1>`, often inside a hand-built "title left, actions right" row:
+  182 headings in 172 files, with dozens of class combinations.
+- **Missing layer:** a `PageHeader` with back slot, title, subtitle and actions. `ListPageHeading` in
+  `packages/ui/src/components/ListToolbar.tsx` already has the row shape but only 2 callers.
+- **Where:** the `ui-page-heading` entries in `eslint-plugin-custom-rules/ui-chrome-baseline.json`,
+  which record the sites instead of inline `// LEVERAGE:` markers.
+- **Gate:** pattern. Frequency is saturated and the shape is stable.
+- **Axis-2 (how to land):** **staged-migration.** Add `PageHeader`, make `ListPageHeading` a caller,
+  then migrate list pages followed by detail pages.
+- **Status:** landed in card 3 of `docs/plans/2026-12-19-page-chrome-consolidation.md`:
+  `packages/ui/src/components/PageHeader.tsx`. 77 `<h1>` in 67 files remain, each with its reason in
+  that plan. About 50 MSP screens whose title is an `<h2>` are still open. The `back` slot is the
+  first item of the title row. Record headers that keep their own title take a `back` prop
+  (`ContractHeader`, `OpportunityDetailView`) and place it the same way.
+
+---
+
+## form-save-actions — pattern
+
+- **What:** Forms lay out their own Save and Cancel buttons and define their own labels. Outside
+  `common.json`, the English locale holds 78 "Save", 41 "Save changes", 124 "Saving…" and 203
+  "Cancel" values, in mixed case and with two spellings of the ellipsis.
+- **Missing layer:** a `FormActions` control whose `mode="create" | "edit"` picks the label from
+  `common.json`, fixes the button order and shows the pending state.
+- **Where:** the `save`, `saveChanges`, `saving` and `cancel` counts in
+  `tools/i18n/chrome-labels-baseline.json`, which record the sites instead of inline
+  `// LEVERAGE:` markers.
+- **Gate:** pattern. Frequency is saturated, and every copy is translated again in each locale.
+- **Axis-2 (how to land):** **staged-migration.** Add `FormActions`, then move forms over and delete
+  their label keys across the 10 locales.
+- **Status:** landed in card 4 of `docs/plans/2026-12-19-page-chrome-consolidation.md`. 107 rows use
+  `FormActions`. Outside `common.json` 1 "Save" is left (a column title), no "Save changes" or
+  "Saving…", and 181 "Cancel".
+
+---
+
+## header-breadcrumb-trail — friction
+
+- **What:** `server/src/components/layout/Header.tsx` renders the breadcrumb trail by hand, while the
+  shared `Breadcrumbs` component is unused there. Nav-group crumbs are plain text that looks like
+  the links beside it.
+- **Root cause (wrong layer):** a nav group with no page of its own reaches the header as `href: '#'`,
+  so the header special-cases it as text instead of linking to the group's first page.
+- **Where:** one site, the trail in `Header.tsx`. No baseline counts it, and this entry is the record
+  instead of an inline `// LEVERAGE:` marker.
+- **Gate:** friction. There is one site, but it frames every MSP screen and a customer reported it.
+- **Axis-2 (how to land):** **staged-migration**, as the last step of the page-chrome series: resolve
+  group links, then render the trail through `Breadcrumbs`.
+- **Status:** landed in card 5 of `docs/plans/2026-12-19-page-chrome-consolidation.md`. The trail helper
+  links each group to its first page in the user's product and edition, and `Header.tsx` renders the
+  trail through `Breadcrumbs`. The open record is the last crumb. `PageHeader` hands its text title to
+  the top bar, and other record pages call `useRecordCrumb`
+  (`packages/ui/src/components/RecordCrumb.tsx`, which replaced the header's own page-leaf store). A
+  crumb is plain text when a later crumb has the same target (operator review, 2026-12-22).

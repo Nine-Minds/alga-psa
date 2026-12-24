@@ -30,7 +30,6 @@ import TaskQuickAdd from './TaskQuickAdd';
 import TaskEdit from './TaskEdit';
 import PhaseQuickAdd from './PhaseQuickAdd';
 import TaskListView from './TaskListView';
-import { useFeatureFlag } from '@alga-psa/ui/hooks';
 import { useDependencyGuard } from './useDependencyGuard';
 import { useUrlTaskOpenGuard } from './useUrlTaskOpenGuard';
 import { addDependencyToMap, removeDependencyFromMap } from '../lib/taskDependencyMap';
@@ -69,6 +68,7 @@ import KanbanZoomControl, { calculateColumnWidth } from './KanbanZoomControl';
 import ViewDensityControl from '@alga-psa/ui/components/ViewDensityControl';
 import DonutChart from './DonutChart';
 import { calculateProjectCompletion } from '@alga-psa/projects/lib/projectUtils';
+import { projectScreenOffers } from '../lib/projectSurface';
 import { HelpCircle, LayoutGrid, List, Search, Pin, X, XCircle, ClipboardList, Bug, Sparkles, TrendingUp, Flag, BookOpen, Columns3, Plus, EyeOff, Eye, Receipt, GanttChart } from 'lucide-react';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -301,11 +301,8 @@ export default function ProjectDetail({
     },
   ]);
   const { value: storedViewMode, setValue: setViewMode, isLoading: isViewModeLoading } = prefs[PROJECT_VIEW_MODE_SETTING];
-  // The timeline ships dark behind the 2.0 release flag. Only its entry point is
-  // gated: a saved preference or ?view=gantt falls back to kanban while it is off.
-  const { enabled: timelineFlagEnabled } = useFeatureFlag('release-v2-0-feature', { defaultValue: false });
   // Gantt and billing read the viewer's own tenant by project id; a shared source offers kanban and list only.
-  const timelineEnabled = timelineFlagEnabled && !sharedMode;
+  const timelineEnabled = !sharedMode;
   const viewMode: ProjectViewMode = (storedViewMode === 'gantt' && !timelineEnabled) || (sharedMode && storedViewMode === 'billing') ? 'kanban' : storedViewMode;
   const { value: isPhasesPanelVisible, setValue: setIsPhasesPanelVisible } = prefs[PROJECT_PHASES_PANEL_VISIBLE_SETTING];
   const { value: kanbanZoomLevel, setValue: setKanbanZoomLevel } = prefs[PROJECT_KANBAN_ZOOM_LEVEL_SETTING];
@@ -639,7 +636,8 @@ export default function ProjectDetail({
       if (stale) return;
       const granted = (resource: string, action: string) =>
         results.some((r) => r.resource === resource && r.action === action && r.granted);
-      setCanViewBilling(granted('billing', 'read'));
+      // A screen that closes project billing (a seat technician's) never shows it, whatever the role holds.
+      setCanViewBilling(granted('billing', 'read') && projectScreenOffers(screen, 'project_billing'));
       setCanManageBilling(granted('invoice', 'create') || granted('invoice', 'generate'));
       setCanCompletePhase(granted('project', 'update'));
     }).catch(() => { if (!stale) { setCanViewBilling(false); setCanManageBilling(false); } });
@@ -713,7 +711,8 @@ export default function ProjectDetail({
   // A ?view= URL parameter (e.g. the Invoicing Hub's review-queue links)
   // overrides the persisted view preference once per navigation; the billing
   // target additionally waits for the permission check so the RBAC fallback
-  // above cannot race it.
+  // above cannot race it. It applies only once the preference has loaded, so
+  // every deep-link target paints the persisted view (default kanban) first.
   const appliedInitialViewRef = useRef(false);
   useEffect(() => {
     if (appliedInitialViewRef.current || !initialViewMode || isViewModeLoading) return;
@@ -1626,12 +1625,13 @@ export default function ProjectDetail({
         ]);
         if (stale) return;
 
-        if (metrics) setProjectMetrics({
+        // A seat technician's metrics carry no budget-derived hours (the keys are absent); there is nothing to show.
+        if (metrics && metrics.budgetedHours !== undefined) setProjectMetrics({
           taskCompletionPercentage: metrics.taskCompletionPercentage,
-          hoursCompletionPercentage: metrics.hoursCompletionPercentage,
+          hoursCompletionPercentage: metrics.hoursCompletionPercentage ?? 0,
           budgetedHours: metrics.budgetedHours,
-          spentHours: metrics.spentHours,
-          remainingHours: metrics.remainingHours
+          spentHours: metrics.spentHours ?? 0,
+          remainingHours: metrics.remainingHours ?? 0
         });
 
         if (!isActionPermissionError(treeData)) {
@@ -3539,7 +3539,11 @@ export default function ProjectDetail({
         setTasksSelected(result.failed.map(f => f.taskId), true);
         if (result.updatedIds.length > 0) {
           toast.success(
-            t('projectDetail.bulkTagsSuccess', 'Tags added to {{count}} task(s)', { count: result.updatedIds.length }),
+            t('projectDetail.bulkTagsSuccess', {
+              count: result.updatedIds.length,
+              defaultValue_one: 'Tags added to {{count}} task',
+              defaultValue_other: 'Tags added to {{count}} tasks',
+            }),
           );
         }
         toast.error(
@@ -3548,7 +3552,11 @@ export default function ProjectDetail({
       } else {
         if (result.updatedIds.length > 0) {
           toast.success(
-            t('projectDetail.bulkTagsSuccess', 'Tags added to {{count}} task(s)', { count: result.updatedIds.length }),
+            t('projectDetail.bulkTagsSuccess', {
+              count: result.updatedIds.length,
+              defaultValue_one: 'Tags added to {{count}} task',
+              defaultValue_other: 'Tags added to {{count}} tasks',
+            }),
           );
         }
         // Keep selection so user can run more bulk actions on the same tasks.
@@ -3609,7 +3617,7 @@ export default function ProjectDetail({
           {/* Top row: Title + Density + Pin + View Switcher */}
           <div className="flex justify-between items-center">
             <h2 className="text-xl font-bold">
-              {viewMode === 'gantt' ? t('projectDetail.timeline', 'Timeline') : t('projectDetail.taskList', 'Task List')}
+              {viewMode === 'gantt' ? t('projectDetail.timeline', 'Timeline') : t('projectDetail.taskList', 'Task list')}
             </h2>
             <div className="flex items-center gap-4">
               {viewMode === 'list' && <ViewDensityControl
@@ -3726,7 +3734,7 @@ export default function ProjectDetail({
                   includeUnassigned={includeUnassignedAgents}
                   onUnassignedChange={setIncludeUnassignedAgents}
                   compactDisplay={true}
-                  placeholder={t('projectDetail.allAgents', 'All Agents')}
+                  placeholder={t('projectDetail.allAgents', 'All agents')}
                 />
               </div>
               {selectedAgentFilter.length === 1 && (
@@ -3747,7 +3755,7 @@ export default function ProjectDetail({
               value={selectedPriorityFilter}
               onValueChange={setSelectedPriorityFilter}
               options={[
-                { value: 'all', label: t('taskTicketLinks.allPriorities', 'All Priorities') },
+                { value: 'all', label: t('taskTicketLinks.allPriorities', 'All priorities') },
                 ...priorities.map(p => ({
                   value: p.priority_id,
                   label: p.priority_name,
@@ -3763,7 +3771,7 @@ export default function ProjectDetail({
               value={selectedTaskTypeFilter}
               onValueChange={setSelectedTaskTypeFilter}
               options={[
-                { value: 'all', label: t('projectDetail.allTypes', 'All Types') },
+                { value: 'all', label: t('projectDetail.allTypes', 'All types') },
                 ...taskTypes.map(taskType => {
                   const Icon = taskTypeIcons[taskType.type_key] || ClipboardList;
                   return {
@@ -3781,7 +3789,7 @@ export default function ProjectDetail({
                 })
               ]}
               className="w-40"
-              placeholder={t('projectDetail.taskType', 'Task Type')}
+              placeholder={t('projectDetail.taskType', 'Task type')}
             />
 
             {/* Reset filters button */}
@@ -3820,8 +3828,8 @@ export default function ProjectDetail({
           <div>
             <h2 className="text-xl font-bold">
               {selectedPhase
-                ? t('projectDetail.kanbanBoardWithPhase', 'Kanban Board: {{phaseName}}', { phaseName: selectedPhase.phase_name })
-                : t('projectDetail.kanbanBoard', 'Kanban Board')}
+                ? t('projectDetail.kanbanBoardWithPhase', 'Kanban board: {{phaseName}}', { phaseName: selectedPhase.phase_name })
+                : t('projectDetail.kanbanBoard', 'Kanban board')}
             </h2>
             {selectedPhase && (
               <div className="mt-1">
@@ -4034,7 +4042,7 @@ export default function ProjectDetail({
                   includeUnassigned={includeUnassignedAgents}
                   onUnassignedChange={setIncludeUnassignedAgents}
                   compactDisplay={true}
-                  placeholder={t('projectDetail.allAgents', 'All Agents')}
+                  placeholder={t('projectDetail.allAgents', 'All agents')}
                 />
               </div>
               {selectedAgentFilter.length === 1 && (
@@ -4055,7 +4063,7 @@ export default function ProjectDetail({
               value={selectedPriorityFilter}
               onValueChange={setSelectedPriorityFilter}
               options={[
-                { value: 'all', label: t('taskTicketLinks.allPriorities', 'All Priorities') },
+                { value: 'all', label: t('taskTicketLinks.allPriorities', 'All priorities') },
                 ...priorities.map(p => ({
                   value: p.priority_id,
                   label: p.priority_name,
@@ -4071,7 +4079,7 @@ export default function ProjectDetail({
               value={selectedTaskTypeFilter}
               onValueChange={setSelectedTaskTypeFilter}
               options={[
-                { value: 'all', label: t('projectDetail.allTypes', 'All Types') },
+                { value: 'all', label: t('projectDetail.allTypes', 'All types') },
                 ...taskTypes.map(taskType => {
                   const Icon = taskTypeIcons[taskType.type_key] || ClipboardList;
                   return {
@@ -4089,7 +4097,7 @@ export default function ProjectDetail({
                 })
               ]}
               className="w-40"
-              placeholder={t('projectDetail.taskType', 'Task Type')}
+              placeholder={t('projectDetail.taskType', 'Task type')}
             />
 
             {/* Reset filters button */}
@@ -4129,7 +4137,7 @@ export default function ProjectDetail({
                 )}
               />
               <span className="text-sm font-medium text-gray-600">
-                {t('projectDetail.completionSummary', '{{completed}} / {{total}} Done', {
+                {t('projectDetail.completionSummary', '{{completed}} / {{total}} done', {
                   completed: completedTasksCount,
                   total: filteredTasks.length,
                 })}
@@ -4611,8 +4619,8 @@ export default function ProjectDetail({
           onConfirm={handleMoveConfirm}
           title={
             moveConfirmation.taskIds && moveConfirmation.taskIds.length > 1
-              ? t('projectDetail.moveTasksTitle', 'Move Tasks')
-              : t('dialogs.moveTask.title', 'Move Task')
+              ? t('projectDetail.moveTasksTitle', 'Move tasks')
+              : t('dialogs.moveTask.title', 'Move task')
           }
           message={
             moveConfirmation.taskIds && moveConfirmation.taskIds.length > 1
@@ -4644,7 +4652,7 @@ export default function ProjectDetail({
           isOpen={true}
           onClose={() => setDeletePhaseConfirmation(null)}
           onConfirm={handleDeletePhase}
-          title={t('projectDetail.deletePhaseTitle', 'Delete Phase')}
+          title={t('projectDetail.deletePhaseTitle', 'Delete phase')}
           message={t(
             'projectDetail.deletePhaseMessage',
             'Are you sure you want to delete phase "{{phaseName}}"? This will also delete all tasks and their checklists in this phase.',
@@ -4772,7 +4780,7 @@ export default function ProjectDetail({
           isOpen={isBulkDeleteOpen}
           onClose={() => setIsBulkDeleteOpen(false)}
           onConfirm={handleBulkDeleteConfirm}
-          title={t('projectDetail.bulkDeleteTitle', 'Delete Tasks')}
+          title={t('projectDetail.bulkDeleteTitle', 'Delete tasks')}
           message={t(
             'projectDetail.bulkDeleteMessage',
             'Are you sure you want to delete {{count}} selected task(s)? This action cannot be undone.',
@@ -4815,7 +4823,7 @@ export default function ProjectDetail({
               setTaskToDelete(null);
             }
           }}
-          title={t('projectDetail.deleteTaskTitle', 'Delete Task')}
+          title={t('projectDetail.deleteTaskTitle', 'Delete task')}
           message={t(
             'projectDetail.deleteTaskMessage',
             'Are you sure you want to delete task "{{taskName}}"? This action cannot be undone.',

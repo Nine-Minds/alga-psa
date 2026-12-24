@@ -233,6 +233,7 @@ export interface CreateChatInteractionInput {
   contactId: string | null;
   clientId: string | null;
   actingUserId?: string | null;
+  user?: import('@alga-psa/types').IUserWithRoles;
 }
 
 /** "Chat with Dorothy Gale" — the visitor's name, else their number, else their email. */
@@ -281,6 +282,7 @@ export async function createChatInteraction(input: CreateChatInteractionInput): 
   const interaction = await createInteractionRecord({
     tenant: input.tenantId,
     trx: input.trx,
+    user: input.user,
     interactionData: {
       type_id: typeId,
       user_id: userId,

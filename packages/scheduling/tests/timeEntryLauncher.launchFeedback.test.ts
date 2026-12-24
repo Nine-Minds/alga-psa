@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { launchTimeEntryForWorkItem } from '../src/lib/timeEntryLauncher';
+import { resolveEntryDefaults } from '../src/lib/timeEntryPeriodSelection';
 
 // Launcher-level behavioral coverage: which stage opens (blocked toast, the
 // new-entry form, or the anchored existing-entry dialog) and the copy shown when
@@ -7,38 +8,20 @@ import { launchTimeEntryForWorkItem } from '../src/lib/timeEntryLauncher';
 // in newWorkItemTimeEntry.test.tsx.
 
 const {
-  getCurrentUser,
-  getTimeEntryUserTimeZone,
-  fetchTimePeriods,
+  bootstrapWorkItemTimeEntry,
   fetchOrCreateTimeSheet,
-  getTimeEntryById,
-  fetchTimeSheet,
   toastError,
 } = vi.hoisted(() => ({
-  getCurrentUser: vi.fn(),
-  getTimeEntryUserTimeZone: vi.fn(),
-  fetchTimePeriods: vi.fn(),
+  bootstrapWorkItemTimeEntry: vi.fn(),
   fetchOrCreateTimeSheet: vi.fn(),
-  getTimeEntryById: vi.fn(),
-  fetchTimeSheet: vi.fn(),
   toastError: vi.fn(),
 }));
 
-vi.mock('@alga-psa/users/actions', () => ({ getCurrentUser }));
-vi.mock('@alga-psa/user-composition/actions', () => ({ getCurrentUser }));
-
-vi.mock('../src/actions/timePeriodsActions', () => ({
-  getTimeEntryUserTimeZone,
-}));
-
 vi.mock('../src/actions/timeEntryActions', () => ({
-  fetchTimePeriods,
+  bootstrapWorkItemTimeEntry,
   fetchOrCreateTimeSheet,
   saveTimeEntry: vi.fn(),
-  getTimeEntryById,
 }));
-
-vi.mock('../src/actions/timeSheetActions', () => ({ fetchTimeSheet }));
 
 vi.mock('react-hot-toast', () => ({ toast: { error: toastError } }));
 
@@ -74,17 +57,30 @@ const periods = [
 
 beforeEach(() => {
   toastError.mockClear();
-  getCurrentUser.mockResolvedValue({ user_id: 'user-1' });
-  getTimeEntryUserTimeZone.mockResolvedValue('America/New_York');
-  fetchTimePeriods.mockResolvedValue(periods);
+  bootstrapWorkItemTimeEntry.mockReset();
+  bootstrapWorkItemTimeEntry.mockImplementation(async (context) => ({
+    kind: 'new',
+    userId: 'user-1',
+    operationalMode: false,
+    periods,
+    userTimeZone: 'America/New_York',
+    defaults: resolveEntryDefaults({ context, periods, timeZone: 'America/New_York' }),
+    commercial: null,
+  }));
   fetchOrCreateTimeSheet.mockResolvedValue({ id: 'sheet-1' });
-  getTimeEntryById.mockResolvedValue(null);
-  fetchTimeSheet.mockReset();
 });
 
 describe('launchTimeEntryForWorkItem launch feedback', () => {
   it('an empty catalog uses the refreshed copy on the deduplicated long-lived toast', async () => {
-    fetchTimePeriods.mockResolvedValueOnce([]);
+    bootstrapWorkItemTimeEntry.mockResolvedValueOnce({
+      kind: 'new',
+      userId: 'user-1',
+      operationalMode: false,
+      periods: [],
+      userTimeZone: 'America/New_York',
+      defaults: null,
+      commercial: null,
+    });
     const openDrawer = vi.fn();
 
     await launchTimeEntryForWorkItem({ openDrawer, closeDrawer: vi.fn(), context: baseContext });
@@ -92,13 +88,21 @@ describe('launchTimeEntryForWorkItem launch feedback', () => {
     expect(openDrawer).not.toHaveBeenCalled();
     expect(toastError).toHaveBeenCalledTimes(1);
     expect(toastError).toHaveBeenCalledWith(
-      'No time periods are set up yet, so time can’t be entered. Ask an administrator to create time periods under Settings → Time Entry.',
+      'No time periods are set up yet, so time can’t be entered. Ask an administrator to create time periods under Settings → Time entry.',
       { id: 'time-entry-launch-blocked', duration: 10000 },
     );
   });
 
   it('repeated blocked launches reuse one toast id', async () => {
-    fetchTimePeriods.mockResolvedValue([]);
+    bootstrapWorkItemTimeEntry.mockResolvedValue({
+      kind: 'new',
+      userId: 'user-1',
+      operationalMode: false,
+      periods: [],
+      userTimeZone: 'America/New_York',
+      defaults: null,
+      commercial: null,
+    });
 
     await launchTimeEntryForWorkItem({ openDrawer: vi.fn(), closeDrawer: vi.fn(), context: baseContext });
     await launchTimeEntryForWorkItem({ openDrawer: vi.fn(), closeDrawer: vi.fn(), context: baseContext });
@@ -110,7 +114,7 @@ describe('launchTimeEntryForWorkItem launch feedback', () => {
   });
 
   it('propagates a period-list failure without opening a stage', async () => {
-    fetchTimePeriods.mockResolvedValueOnce({ actionError: 'Unable to list periods.' });
+    bootstrapWorkItemTimeEntry.mockResolvedValueOnce({ actionError: 'Unable to list periods.' });
     const openDrawer = vi.fn();
 
     await launchTimeEntryForWorkItem({ openDrawer, closeDrawer: vi.fn(), context: baseContext });
@@ -159,7 +163,15 @@ describe('launchTimeEntryForWorkItem launch feedback', () => {
   });
 
   it('blocks with an explanation when every sheet is submitted or approved', async () => {
-    fetchTimePeriods.mockResolvedValueOnce(periods.map((p) => ({ ...p, timeSheetStatus: 'SUBMITTED' })));
+    bootstrapWorkItemTimeEntry.mockResolvedValueOnce({
+      kind: 'new',
+      userId: 'user-1',
+      operationalMode: false,
+      periods: periods.map((p) => ({ ...p, timeSheetStatus: 'SUBMITTED' })),
+      userTimeZone: 'America/New_York',
+      defaults: null,
+      commercial: null,
+    });
     const openDrawer = vi.fn();
 
     await launchTimeEntryForWorkItem({ openDrawer, closeDrawer: vi.fn(), context: baseContext });
@@ -172,17 +184,23 @@ describe('launchTimeEntryForWorkItem launch feedback', () => {
   });
 
   it('anchors an existing entry to its saved sheet period and status without the new-entry catalog', async () => {
-    getTimeEntryById.mockResolvedValueOnce({
-      entry_id: 'entry-1',
-      time_sheet_id: 'sheet-old',
-      start_time: '2026-02-10T14:00:00.000Z',
-      end_time: '2026-02-10T15:00:00.000Z',
-    });
-    fetchTimeSheet.mockResolvedValueOnce({
-      id: 'sheet-old',
-      approval_status: 'CHANGES_REQUESTED',
-      tenant: 'tenant-1',
-      time_period: { period_id: 'period-old', start_date: '2026-02-01', end_date: '2026-02-08' },
+    bootstrapWorkItemTimeEntry.mockResolvedValueOnce({
+      kind: 'existing',
+      userId: 'user-1',
+      operationalMode: false,
+      existingEntry: {
+        entry_id: 'entry-1',
+        time_sheet_id: 'sheet-old',
+        start_time: '2026-02-10T14:00:00.000Z',
+        end_time: '2026-02-10T15:00:00.000Z',
+      },
+      savedSheet: {
+        id: 'sheet-old',
+        approval_status: 'CHANGES_REQUESTED',
+        tenant: 'tenant-1',
+        time_period: { period_id: 'period-old', start_date: '2026-02-01', end_date: '2026-02-08' },
+      },
+      commercial: null,
     });
     const openDrawer = vi.fn();
 
@@ -196,17 +214,23 @@ describe('launchTimeEntryForWorkItem launch feedback', () => {
   });
 
   it('opens a locked existing sheet through the anchored dialog with its locked status', async () => {
-    getTimeEntryById.mockResolvedValueOnce({
-      entry_id: 'entry-2',
-      time_sheet_id: 'sheet-submitted',
-      start_time: '2026-02-10T14:00:00.000Z',
-      end_time: '2026-02-10T15:00:00.000Z',
-    });
-    fetchTimeSheet.mockResolvedValueOnce({
-      id: 'sheet-submitted',
-      approval_status: 'SUBMITTED',
-      tenant: 'tenant-1',
-      time_period: { period_id: 'period-old', start_date: '2026-02-01', end_date: '2026-02-08' },
+    bootstrapWorkItemTimeEntry.mockResolvedValueOnce({
+      kind: 'existing',
+      userId: 'user-1',
+      operationalMode: false,
+      existingEntry: {
+        entry_id: 'entry-2',
+        time_sheet_id: 'sheet-submitted',
+        start_time: '2026-02-10T14:00:00.000Z',
+        end_time: '2026-02-10T15:00:00.000Z',
+      },
+      savedSheet: {
+        id: 'sheet-submitted',
+        approval_status: 'SUBMITTED',
+        tenant: 'tenant-1',
+        time_period: { period_id: 'period-old', start_date: '2026-02-01', end_date: '2026-02-08' },
+      },
+      commercial: null,
     });
     const openDrawer = vi.fn();
 
@@ -218,13 +242,9 @@ describe('launchTimeEntryForWorkItem launch feedback', () => {
   });
 
   it('reports a saved sheet lookup failure and does not open a form', async () => {
-    getTimeEntryById.mockResolvedValueOnce({
-      entry_id: 'entry-3',
-      time_sheet_id: 'sheet-gone',
-      start_time: '2026-02-10T14:00:00.000Z',
-      end_time: '2026-02-10T15:00:00.000Z',
+    bootstrapWorkItemTimeEntry.mockResolvedValueOnce({
+      actionError: 'Time sheet not found. It may have been deleted. Please refresh and try again.',
     });
-    fetchTimeSheet.mockResolvedValueOnce({ actionError: 'Time sheet not found. It may have been deleted. Please refresh and try again.' });
     const openDrawer = vi.fn();
 
     await launchTimeEntryForWorkItem({ openDrawer, closeDrawer: vi.fn(), context: baseContext, existingEntryId: 'entry-3' });
@@ -237,7 +257,14 @@ describe('launchTimeEntryForWorkItem launch feedback', () => {
   });
 
   it('reports a missing existing entry with the deduplicated blocked toast', async () => {
-    getTimeEntryById.mockResolvedValueOnce(null);
+    bootstrapWorkItemTimeEntry.mockResolvedValueOnce({
+      kind: 'existing',
+      userId: 'user-1',
+      operationalMode: false,
+      existingEntry: null,
+      savedSheet: null,
+      commercial: null,
+    });
     const openDrawer = vi.fn();
 
     await launchTimeEntryForWorkItem({ openDrawer, closeDrawer: vi.fn(), context: baseContext, existingEntryId: 'entry-404' });

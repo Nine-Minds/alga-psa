@@ -1,12 +1,14 @@
 'use client';
 
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { MutableRefObject } from 'react';
 import type { PartialBlock } from '@blocknote/core';
+import type { TicketCommentTimeEntryInput } from '@alga-psa/types';
+import type { CommentTimeLogState } from '../CommentTimeLogControl';
 import { dateToWallTimeString, getUserTimeZone, zonedWallTimeToUtc } from '@alga-psa/core';
 import { splitEmbeddedNewlineBlocks } from '@alga-psa/formatting/normalizeBlocks';
 import { hasEditorContent, type EditorContentBlock } from '@alga-psa/ui/editor/hasEditorContent';
-import { audienceIsInternal, nativeComposerAudiences, type ComposerAudience } from '../CommentAudienceControl';
+import { audienceIsInternal, defaultAudienceAmong, nativeComposerAudiences, type ComposerAudience } from '../CommentAudienceControl';
 import { useCommentEmailRecipientsDraft, type CommentEmailRecipientsPayload } from '../CommentEmailRecipientsControl';
 import type { TicketNotificationSuppressionValue } from '../TicketNotificationSuppressionControl';
 import { markPrefilledRichComment } from '../../../lib/ticketRichText';
@@ -28,11 +30,12 @@ export const DEFAULT_BLOCK: PartialBlock[] = [{
 export type ComposerSubmitArgs = [
   isInternal: boolean,
   isResolution: boolean,
-  closeStatusId?: string | null,
+  statusAfterPostingId?: string | null,
   options?: TicketNotificationSuppressionValue,
   schedule?: { publishAt: string; timeZone: string } | null,
   emailRecipients?: CommentEmailRecipientsPayload,
   audienceId?: ComposerAudience | null,
+  timeEntry?: TicketCommentTimeEntryInput,
 ];
 
 export type ComposerPlacement = 'top' | 'bottom';
@@ -44,8 +47,13 @@ export interface TicketCommentComposerParams {
   audienceSelectable: boolean;
   /** Whether the host offers one-off Cc/Bcc on this composer. */
   allowEmailRecipients: boolean;
-  /** The client portal submits `(false, isResolution)` and nothing else. */
+  /** Preferred audience from the host's conversation configuration. */
+  preferredAudience?: ComposerAudience | null;
+  statusAfterPostingOptions?: readonly { value: string; is_closed?: boolean }[];
+  timeLog?: Pick<CommentTimeLogState, 'isActive' | 'input' | 'reset'>;
+  /** The portal can post public comments only. */
   portalSubmit?: boolean;
+  readOnly?: boolean;
   /**
    * Visibility to seed when the composer opens without an audience select; `null` leaves it alone.
    * Host policy as data: classic reads the active tab, Bento reads `defaultReplyInternal`.
@@ -55,9 +63,9 @@ export interface TicketCommentComposerParams {
   initialInternal?: boolean;
 }
 
-function getOfferedAudiences(configuredAudiences: readonly ComposerAudience[] | null, isResolution: boolean) {
+function getOfferedAudiences(configuredAudiences: readonly ComposerAudience[] | null, needsNativeAudience: boolean) {
   const audiences = configuredAudiences ?? [];
-  return isResolution ? nativeComposerAudiences(audiences) : audiences;
+  return needsNativeAudience ? nativeComposerAudiences(audiences) : audiences;
 }
 
 interface PrefilledDraft {
@@ -76,16 +84,20 @@ interface PrefilledDraft {
  * `TicketConversation` and `BentoTimelineTile` each keep their own layout and policy and share this.
  */
 export function useTicketCommentComposer(params: TicketCommentComposerParams) {
-  const { configuredAudiences, audienceSelectable, allowEmailRecipients, portalSubmit = false, seedVisibility, initialInternal = false } = params;
+  const { configuredAudiences, audienceSelectable, allowEmailRecipients, portalSubmit = false, seedVisibility, initialInternal = false,
+    preferredAudience, statusAfterPostingOptions, timeLog, readOnly = false } = params;
+  const defaultAudience = defaultAudienceAmong(configuredAudiences ?? [], preferredAudience);
+  const resetTimeLog = timeLog?.reset;
+  const timeEntry = timeLog?.input;
 
   const [isOpen, setIsOpen] = useState(false);
   const [placement, setPlacement] = useState<ComposerPlacement>('top');
   const [isInternal, setIsInternal] = useState(initialInternal);
-  const [composerAudience, setComposerAudience] = useState<ComposerAudience | null>(null);
+  const [composerAudience, setComposerAudience] = useState<ComposerAudience | null>(defaultAudience);
   const [isResolution, setIsResolution] = useState(false);
   const [isSchedule, setIsSchedule] = useState(false);
   const [scheduledPublishAt, setScheduledPublishAt] = useState<Date | undefined>(undefined);
-  const [resolutionCloseStatusId, setResolutionCloseStatusId] = useState<string>(NO_STATUS_CHANGE);
+  const [statusAfterPostingId, setStatusAfterPostingId] = useState<string>(NO_STATUS_CHANGE);
   const defaultNotificationSuppression = useDefaultNotificationSuppression();
   const [notificationSuppression, setNotificationSuppression] = useState<TicketNotificationSuppressionValue>(
     defaultNotificationSuppression
@@ -103,9 +115,63 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
     prefilledDraft.current = null;
   }, []);
 
-  // A resolution closes the ticket through the native path, so it never offers `shared_it`.
-  const offeredAudiences = getOfferedAudiences(configuredAudiences, isResolution);
-  const chosenAudience = composerAudience != null && offeredAudiences.includes(composerAudience) ? composerAudience : null;
+  // A selection can become invalid when the ticket moves to another board or the screen locks.
+  const selectedStatusAfterPostingOption = statusAfterPostingOptions?.find((option) => option.value === statusAfterPostingId);
+  const statusAfterPostingSelection = selectedStatusAfterPostingOption ? statusAfterPostingId : NO_STATUS_CHANGE;
+  const showStatusAfterPostingSuppression = statusAfterPostingSelection !== NO_STATUS_CHANGE;
+  // Paired status and time writes travel on the native comment path.
+  const needsNativeAudience = isResolution || showStatusAfterPostingSuppression || Boolean(timeLog?.isActive);
+  const offeredAudiences = getOfferedAudiences(configuredAudiences, needsNativeAudience);
+  const chosenAudience = composerAudience != null && offeredAudiences.includes(composerAudience)
+    ? composerAudience
+    : prefilledDraft.current ? null : defaultAudienceAmong(offeredAudiences, preferredAudience);
+  useEffect(() => {
+    if (audienceSelectable && chosenAudience != null) setIsInternal(audienceIsInternal(chosenAudience));
+  }, [audienceSelectable, chosenAudience]);
+  useEffect(() => {
+    if (isInternal) {
+      setIsSchedule(false);
+      setScheduledPublishAt(undefined);
+    }
+  }, [isInternal]);
+  useEffect(() => {
+    if (!isOpen) {
+      setStatusAfterPostingId(NO_STATUS_CHANGE);
+      resetTimeLog?.();
+      setNotificationSuppression(defaultNotificationSuppression());
+    }
+  }, [isOpen, resetTimeLog, defaultNotificationSuppression]);
+  useEffect(() => {
+    // A read-only transition may unmount a prefilled editor and hide its options temporarily.
+    if (readOnly && prefilledDraft.current) return;
+    if (statusAfterPostingId !== NO_STATUS_CHANGE && !selectedStatusAfterPostingOption) {
+      setStatusAfterPostingId(NO_STATUS_CHANGE);
+      setNotificationSuppression(defaultNotificationSuppression());
+    }
+  }, [readOnly, statusAfterPostingId, selectedStatusAfterPostingOption, defaultNotificationSuppression]);
+
+  const isClosedStatusValue = useCallback(
+    (value: string) => statusAfterPostingOptions?.some((option) => option.value === value && option.is_closed),
+    [statusAfterPostingOptions],
+  );
+  const handleStatusAfterPostingChange = (value: string) => {
+    setStatusAfterPostingId(value);
+    if (isClosedStatusValue(value)) setIsResolution(true);
+  };
+  const applyResolutionToggle = useCallback((checked: boolean) => {
+    setIsResolution(checked);
+    if (!checked) {
+      setStatusAfterPostingId((current) => (isClosedStatusValue(current) ? NO_STATUS_CHANGE : current));
+    }
+  }, [isClosedStatusValue]);
+  const handleScheduleToggleChange = (checked: boolean) => {
+    setIsSchedule(checked);
+    // Neither a status change nor time can ride with a scheduled comment.
+    if (checked) {
+      setStatusAfterPostingId(NO_STATUS_CHANGE);
+      resetTimeLog?.();
+    }
+  };
   // Fail closed: a co-managed comment with no audience is never sent.
   const audienceMissing = audienceSelectable && chosenAudience == null;
   const handleAudienceChange = useCallback((next: ComposerAudience | null) => {
@@ -127,14 +193,17 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
   const open = useCallback((nextPlacement: ComposerPlacement) => {
     if (audienceSelectable) {
       // Opening a fresh composer never carries a previous audience; an open draft keeps its choice.
-      if (!isOpen) { setComposerAudience(null); setIsInternal(false); }
+      if (!isOpen) {
+        setComposerAudience(defaultAudience);
+        setIsInternal(audienceIsInternal(defaultAudience));
+      }
     } else {
       const seed = seedVisibility?.(isOpen) ?? null;
       if (seed) setIsInternal(seed === 'internal');
     }
     setPlacement(nextPlacement);
     setIsOpen(true);
-  }, [audienceSelectable, isOpen, seedVisibility]);
+  }, [audienceSelectable, defaultAudience, isOpen, seedVisibility]);
 
   const applyPrefill = (prefill: TicketComposerPrefill, blocks: PartialBlock[], resolutionOnOpen?: boolean) => {
     // Multiple replacements can be accepted before React commits the first one.
@@ -148,7 +217,9 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
     if (audienceSelectable) {
       if (!wasOpen) { audience = null; internal = false; }
       if (prefill.audience != null) {
-        audience = getOfferedAudiences(configuredAudiences, resolution).includes(prefill.audience) ? prefill.audience : null;
+        const keepsStatus = showStatusAfterPostingSuppression && !selectedStatusAfterPostingOption?.is_closed;
+        const needsNativeAudience = resolution || keepsStatus || Boolean(timeLog?.isActive);
+        audience = getOfferedAudiences(configuredAudiences, needsNativeAudience).includes(prefill.audience) ? prefill.audience : null;
         internal = audienceIsInternal(audience);
       }
     } else if (!portalSubmit && prefill.visibility != null) {
@@ -169,7 +240,7 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
     if (!wasOpen) setIsOpen(true);
     setComposerAudience(accepted.audience);
     setIsInternal(accepted.isInternal);
-    setIsResolution(accepted.isResolution);
+    applyResolutionToggle(accepted.isResolution);
     // This render revision is queued after the selection updates. The host's
     // independently owned content is checked at the submit boundary as well.
     setPrefillRevision(accepted.revision);
@@ -194,34 +265,38 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
       || (committedContent !== undefined && pending.writeContent !== committedContent));
   };
 
-  const buildSubmitArgs = useCallback((): ComposerSubmitArgs => {
-    if (portalSubmit) return [false, isResolution];
-    const closeStatusId = isResolution && resolutionCloseStatusId !== NO_STATUS_CHANGE ? resolutionCloseStatusId : null;
+  const buildSubmitArgs = (): ComposerSubmitArgs => {
+    if (portalSubmit) return [false, false];
+    const selectedStatusId = showStatusAfterPostingSuppression ? statusAfterPostingSelection : null;
+    const suppressionOptions = showStatusAfterPostingSuppression ? notificationSuppression : undefined;
+    const audienceAndTime: [audienceId?: ComposerAudience | null, timeEntry?: TicketCommentTimeEntryInput] = timeEntry
+      ? [audienceSelectable ? chosenAudience : undefined, timeEntry]
+      : audienceSelectable ? [chosenAudience] : [];
     return [
       isInternal,
       isResolution,
-      closeStatusId,
-      closeStatusId && notificationSuppression.suppressContactNotifications ? notificationSuppression : undefined,
+      selectedStatusId,
+      suppressionOptions,
       isSchedule && !isInternal && scheduledInstant
         ? { publishAt: scheduledInstant.toISOString(), timeZone: getUserTimeZone() }
         : null,
       // Never sent with an internal note, even though the draft is kept.
       allowEmailRecipients && !isInternal ? emailRecipients.payload : undefined,
-      ...(audienceSelectable ? [chosenAudience] as const : []),
-    ] as ComposerSubmitArgs;
-  }, [portalSubmit, isInternal, isResolution, resolutionCloseStatusId, notificationSuppression, isSchedule, scheduledInstant, allowEmailRecipients, emailRecipients.payload, audienceSelectable, chosenAudience]);
+      ...audienceAndTime,
+    ];
+  };
 
   /** After a confirmed publish. Visibility and open state are the host's: classic resets Internal, Bento keeps it. */
   const resetAfterSubmit = useCallback(() => {
-    setComposerAudience(null);
+    setComposerAudience(defaultAudience);
     emailRecipients.reset();
     setIsResolution(false);
-    setResolutionCloseStatusId(NO_STATUS_CHANGE);
+    setStatusAfterPostingId(NO_STATUS_CHANGE);
     setNotificationSuppression(defaultNotificationSuppression());
     setIsSchedule(false);
     setScheduledPublishAt(undefined);
     clearPrefill();
-  }, [emailRecipients.reset, defaultNotificationSuppression, clearPrefill]);
+  }, [emailRecipients.reset, defaultAudience, defaultNotificationSuppression, clearPrefill]);
 
   return {
     isOpen, setIsOpen, placement, open,
@@ -229,7 +304,8 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
     configuredAudiences, audienceSelectable, portalSubmit, offeredAudiences, chosenAudience, audienceMissing,
     composerAudience, setComposerAudience, handleAudienceChange,
     isResolution, setIsResolution,
-    resolutionCloseStatusId, setResolutionCloseStatusId,
+    statusAfterPostingSelection, showStatusAfterPostingSuppression, handleStatusAfterPostingChange,
+    applyResolutionToggle, handleScheduleToggleChange, defaultAudience,
     notificationSuppression, setNotificationSuppression, defaultNotificationSuppression,
     isSchedule, setIsSchedule, scheduledPublishAt, setScheduledPublishAt, scheduledInstant, scheduleInstantValid,
     emailRecipients,

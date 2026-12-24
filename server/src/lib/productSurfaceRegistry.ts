@@ -1,5 +1,22 @@
 import { PRODUCT_CODES, type ProductCode } from '@alga-psa/types';
 import { getAllowedSettingsTabIds, isSettingsRestrictedProduct } from './settingsProductTabs';
+import {
+  surfaceAllowsCapability,
+  surfaceAllowsRoute,
+  toProductPrincipal,
+  type ProductPrincipalInput,
+} from '@shared/services/productSurfaceKinds';
+
+// The registry answers for a principal: the tenant's product plus the kind of user asking. Every resolver
+// below accepts a bare product code (an ordinary principal, answered exactly as before) or a principal.
+// A principal kind's surface is data in shared/services/productSurfaceKinds.ts and is applied first: what it
+// does not list is closed, whatever the product would allow.
+export {
+  SURFACE_KINDS,
+  toProductPrincipal,
+  type ProductPrincipal,
+  type ProductPrincipalInput,
+} from '@shared/services/productSurfaceKinds';
 
 export type ProductRouteBehavior = 'allowed' | 'upgrade_boundary' | 'not_found';
 export type ProductApiBehavior = 'allowed' | 'denied';
@@ -36,6 +53,14 @@ export const MSP_ROUTE_RULES: readonly RouteRule[] = [
       '/msp/settings/integrations',
       '/msp/integrations',
     ],
+    behaviorByProduct: { psa: 'allowed', algadesk: 'not_found', co_managed: 'not_found' },
+  },
+  {
+    // The softphone link's quick call screen (#alga-2026-0003510). It belongs to telephony, whose
+    // settings are PSA-only above, so it follows them rather than the helpdesk: a product without
+    // the phone integration has no call to log.
+    group: 'msp_telephony_quick_call',
+    staticPrefixes: ['/msp/call'],
     behaviorByProduct: { psa: 'allowed', algadesk: 'not_found', co_managed: 'not_found' },
   },
   {
@@ -87,7 +112,7 @@ export const MSP_ROUTE_RULES: readonly RouteRule[] = [
   {
     // The customer's own upgrade-to-PSA screen. psa stays allowed so the post-upgrade "completed" screen and its
     // "Open AlgaPSA" button still render after the tenant flips to psa; the page's
-    // requireCapabilityForPage('co-managed', …, 'serves') keeps flag-off / no-entitlement tenants at 404.
+    // requireCapabilityForPage('co-managed', …, 'serves') keeps non-participating tenants at 404.
     group: 'msp_co_managed_upgrade',
     staticPrefixes: ['/msp/co-management/upgrade'],
     behaviorByProduct: { psa: 'allowed', algadesk: 'not_found', co_managed: 'allowed' },
@@ -183,10 +208,16 @@ export const PORTAL_ROUTE_RULES: readonly RouteRule[] = [
     staticPrefixes: [
       '/client-portal/billing',
       '/client-portal/devices',
+      '/client-portal/checkouts',
+      '/client-portal/equipment',
       '/client-portal/documents',
       '/client-portal/appointments',
       '/client-portal/request-services',
       '/client-portal/extensions',
+      // The portal's fixed reports (warranty expiry, site audit result, service summary).
+      // Same boundary as /client-portal/devices: they report on managed
+      // devices, which only the PSA product has.
+      '/client-portal/reports',
     ],
     behaviorByProduct: { psa: 'allowed', algadesk: 'upgrade_boundary', co_managed: 'not_found' },
   },
@@ -194,9 +225,24 @@ export const PORTAL_ROUTE_RULES: readonly RouteRule[] = [
 
 export const API_RULES: readonly ApiRule[] = [
   {
+    // The storefront and platform operators authenticate with the master-tenant gate in each route.
+    group: 'api_billing_catalog',
+    staticPrefixes: ['/api/v1/billing-catalog'],
+    behaviorByProduct: { psa: 'allowed', algadesk: 'denied', co_managed: 'denied' },
+    visibleInMetadataByProduct: { psa: false, algadesk: false, co_managed: false },
+  },
+  {
     // Bearer-link quote review belongs to billing, outside the public v1 API.
     group: 'api_public_quote',
     staticPrefixes: ['/api/quote'],
+    behaviorByProduct: { psa: 'allowed', algadesk: 'denied', co_managed: 'denied' },
+    visibleInMetadataByProduct: { psa: false, algadesk: false, co_managed: false },
+  },
+  {
+    // Bearer-link asset checkout acceptance (emailed /accept/<token>, S33). Assets are PSA-only; same decision as the
+    // unmatched default, made explicit. Outside the public v1 API.
+    group: 'api_public_checkout_acceptance',
+    staticPrefixes: ['/api/accept'],
     behaviorByProduct: { psa: 'allowed', algadesk: 'denied', co_managed: 'denied' },
     visibleInMetadataByProduct: { psa: false, algadesk: false, co_managed: false },
   },
@@ -293,6 +339,9 @@ export const API_RULES: readonly ApiRule[] = [
       '/api/email/oauth',
       '/api/email/imap',
       '/api/v1/users',
+      // Client portal invitations follow the client portal itself, which every
+      // product serves: the contacts and users they invite are already here.
+      '/api/v1/portal-invitations',
       '/api/v1/teams',
       '/api/v1/interactions',
       '/api/v1/interaction-types',
@@ -322,6 +371,8 @@ export const API_RULES: readonly ApiRule[] = [
       '/api/v1/asset-groups',
       '/api/v1/asset-statuses',
       '/api/v1/asset-custody',
+      '/api/v1/licenses',
+      '/api/v1/checkouts',
       '/api/v1/time-entries',
       '/api/v1/time-period-settings',
       '/api/v1/stopwatch',
@@ -333,8 +384,10 @@ export const API_RULES: readonly ApiRule[] = [
       '/api/v1/financial',
       '/api/v1/quotes',
       '/api/v1/contracts',
+      '/api/v1/contract-templates',
       '/api/v1/contract-lines',
       '/api/v1/services',
+      '/api/v1/service-requests',
       '/api/v1/service-types',
       '/api/v1/products',
       '/api/v1/accounting-exports',
@@ -452,7 +505,10 @@ function mspSettingsSegment(pathname: string): string | null {
   return normalized.slice('/msp/settings/'.length).split('/')[0] || null;
 }
 
-export function resolveProductRouteBehavior(productCode: ProductCode, pathname: string): ProductRouteBehavior {
+export function resolveProductRouteBehavior(principal: ProductPrincipalInput, pathname: string): ProductRouteBehavior {
+  const { productCode, surfaceKind } = toProductPrincipal(principal);
+  if (surfaceKind && !surfaceAllowsRoute(surfaceKind, pathname)) return 'not_found';
+
   // Settings tab routes are gated per-segment against the same allow-list SettingsTab
   // uses, so the split-out /msp/settings/<tab> routes keep the pre-split ?tab= boundary.
   const settingsSegment = mspSettingsSegment(pathname);
@@ -492,10 +548,19 @@ export function getApiMetadataProducts(path: string): ProductCode[] {
   return PRODUCT_CODES.filter((productCode) => isApiVisibleInMetadata(productCode, path));
 }
 
+/** Whether the principal's surface reaches a server-action capability. Product gating of the capability is the guards' own. */
+export function resolveProductCapabilityBehavior(principal: ProductPrincipalInput, capability: string): 'allowed' | 'denied' {
+  const { surfaceKind } = toProductPrincipal(principal);
+  return !surfaceKind || surfaceAllowsCapability(surfaceKind, capability) ? 'allowed' : 'denied';
+}
+
 type MenuLikeItem = { href?: string; subItems?: MenuLikeItem[] };
 type MenuLikeSection<T extends MenuLikeItem> = { items: T[] };
 
-function includeByHref(productCode: ProductCode, href?: string): boolean {
+function includeByHref(principal: ProductPrincipalInput, href?: string): boolean {
+  const { productCode, surfaceKind } = toProductPrincipal(principal);
+  // A principal kind's menu is its surface: no external link, no link without a route it reaches.
+  if (surfaceKind) return Boolean(href) && !href!.startsWith('http') && resolveProductRouteBehavior(principal, href!) === 'allowed';
   if (!href || href.startsWith('http')) return true;
   if (isSettingsRestrictedProduct(productCode) && href.startsWith('/msp/settings?tab=')) {
     const tab = new URLSearchParams(href.split('?')[1]).get('tab');
@@ -507,7 +572,7 @@ function includeByHref(productCode: ProductCode, href?: string): boolean {
 }
 
 export function filterMenuSectionsByProduct<T extends MenuLikeItem, S extends MenuLikeSection<T>>(
-  productCode: ProductCode,
+  principal: ProductPrincipalInput,
   sections: readonly S[],
 ): S[] {
   return sections
@@ -515,12 +580,12 @@ export function filterMenuSectionsByProduct<T extends MenuLikeItem, S extends Me
       ...section,
       items: section.items
         .map((item) => {
-          const filteredSubItems = item.subItems?.filter((subItem) => includeByHref(productCode, subItem.href));
+          const filteredSubItems = item.subItems?.filter((subItem) => includeByHref(principal, subItem.href));
           if (item.subItems && (!filteredSubItems || filteredSubItems.length === 0)) {
             return null;
           }
 
-          if (!item.subItems && !includeByHref(productCode, item.href)) {
+          if (!item.subItems && !includeByHref(principal, item.href)) {
             return null;
           }
 
@@ -535,8 +600,8 @@ export function filterMenuSectionsByProduct<T extends MenuLikeItem, S extends Me
 }
 
 export function filterPortalNavigationByProduct<T extends { href: string }>(
-  productCode: ProductCode,
+  principal: ProductPrincipalInput,
   navItems: readonly T[],
 ): T[] {
-  return navItems.filter((item) => resolveProductRouteBehavior(productCode, item.href) === 'allowed');
+  return navItems.filter((item) => resolveProductRouteBehavior(principal, item.href) === 'allowed');
 }

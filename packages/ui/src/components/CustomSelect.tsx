@@ -382,7 +382,7 @@ const CustomSelect = ({
                     data-[highlighted]:bg-[rgb(var(--color-destructive)/0.1)]
                   `, customStyles?.item)}
                 >
-                  <RadixSelect.ItemText>Clear Selection</RadixSelect.ItemText>
+                  <RadixSelect.ItemText>{t('form.clearSelection', { defaultValue: 'Clear selection' })}</RadixSelect.ItemText>
                 </RadixSelect.Item>
               )}
               {normalizedOptions.map((option): React.JSX.Element => (

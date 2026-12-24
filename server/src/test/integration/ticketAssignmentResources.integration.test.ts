@@ -85,6 +85,7 @@ import {
   removeTeamFromTicketCore,
 } from '../../../../shared/services/tickets/teamAssignmentCore';
 import { updateTicket } from '../../../../packages/tickets/src/actions/ticketActions';
+import { updateTicketInTransaction } from '../../../../packages/tickets/src/actions/optimizedTicketActions';
 import {
   addTicketResource,
   getTicketResources,
@@ -361,6 +362,73 @@ describe('ticket assignment and additional agents', () => {
       const resources = await resourcesFor(ticketId);
       expect(resources).toHaveLength(1);
       expect(resources[0].assigned_to).toBe(userA);
+    });
+  });
+
+  describe.each(['ordinary', 'optimized'] as const)('%s team updates', (surface) => {
+    const update = (patch: Record<string, unknown>) => surface === 'ordinary'
+      ? updateTicket(ticketId, patch as any)
+      : withTransaction(db, trx => updateTicketInTransaction(trx, userRef.user, tenantId, ticketId, patch as any));
+    const assignments = () => publishWorkflowEventMock.mock.calls
+      .map(([event]: any[]) => event).filter(event => event.eventType === 'TICKET_ASSIGNED');
+
+    it.each([false, true])('drops a cleared principal unless a team is supplied (explicit team: %s)', async explicitTeam => {
+      await scoped('tickets').where({ ticket_id: ticketId }).update({ assigned_to: actorId });
+      await withTransaction(db, trx => assignTeamToTicketCore(trx, tenantId, actorId, ticketId, teamId));
+      expect(await update({ assigned_to: null, ...(explicitTeam ? { assigned_team_id: teamId } : {}) })).toBe('success');
+      expect(await scoped('tickets').where({ ticket_id: ticketId }).first())
+        .toMatchObject({ assigned_to: explicitTeam ? userA : null, assigned_team_id: explicitTeam ? teamId : null });
+      expect(await resourcesFor(ticketId)).toEqual(explicitTeam ? [
+        expect.objectContaining({ assigned_to: userA, additional_user_id: userB, role: 'team_member' }),
+      ] : []);
+      expect(assignments()).toHaveLength(explicitTeam ? 1 : 0);
+      if (explicitTeam) expect(assignments()[0].payload).toMatchObject({ newAssigneeId: userA });
+    });
+
+    it('keeps person-only reassignments individual on a team-owned ticket', async () => {
+      await withTransaction(db, trx => assignTeamToTicketCore(trx, tenantId, actorId, ticketId, teamId));
+      expect(await update({ assigned_to: userC })).toBe('success');
+      expect(assignments()).toHaveLength(1);
+      expect(assignments()[0].payload).toMatchObject({ previousAssigneeId: userA, newAssigneeId: userC });
+      expect(assignments()[0].payload).not.toHaveProperty('assignedTeamId');
+      expect(assignments()[0].payload.changes).not.toHaveProperty('assigned_team_id');
+    });
+
+    it('announces a new team once with an unchanged explicit principal', async () => {
+      const previousTeamId = uuidv4();
+      await scoped('teams').insert({ tenant: tenantId, team_id: previousTeamId, team_name: 'Previous team', manager_id: userA });
+      await withTransaction(db, trx => assignTeamToTicketCore(trx, tenantId, actorId, ticketId, previousTeamId));
+      await addResource(tenantId, ticketId, userA, userC, 'support');
+      expect(await update({ assigned_team_id: teamId })).toBe('success');
+      expect(assignments()).toHaveLength(1);
+      expect(assignments()[0].payload).toMatchObject({ newAssigneeId: userA, assignedTeamId: teamId });
+      expect(assignments()[0].payload.changes).not.toHaveProperty('assigned_team_id');
+      expect((await resourcesFor(ticketId)).map((row: any) => row.additional_user_id).sort()).toEqual([userB, userC].sort());
+      expect(await update({ assigned_team_id: teamId })).toBe('success');
+      expect(assignments()).toHaveLength(1);
+      expect(await resourcesFor(ticketId)).toHaveLength(2);
+    });
+
+    it('allows clearing both team and principal', async () => {
+      await withTransaction(db, trx => assignTeamToTicketCore(trx, tenantId, actorId, ticketId, teamId));
+      expect(await update({ assigned_to: null, assigned_team_id: null })).toBe('success');
+      expect(await scoped('tickets').where({ ticket_id: ticketId }).first())
+        .toMatchObject({ assigned_to: null, assigned_team_id: null });
+      expect(await resourcesFor(ticketId)).toEqual([]);
+      expect(assignments()).toHaveLength(0);
+    });
+
+    it('drops the team even when it has lost its lead', async () => {
+      const leadlessTeamId = uuidv4();
+      await scoped('teams').insert({ tenant: tenantId, team_id: leadlessTeamId, team_name: 'Lost lead', manager_id: userA });
+      await withTransaction(db, trx => assignTeamToTicketCore(trx, tenantId, actorId, ticketId, leadlessTeamId));
+      await addResource(tenantId, ticketId, userA, userB);
+      await scoped('teams').where({ team_id: leadlessTeamId }).update({ manager_id: null });
+      expect(await update({ assigned_to: null })).toBe('success');
+      expect(await scoped('tickets').where({ ticket_id: ticketId }).first())
+        .toMatchObject({ assigned_to: null, assigned_team_id: null });
+      expect(await resourcesFor(ticketId)).toEqual([]);
+      expect(assignments()).toHaveLength(0);
     });
   });
 

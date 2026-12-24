@@ -71,7 +71,7 @@ export default function ExtensionManagement() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t('settings.title', { defaultValue: 'Extension Management' })}</CardTitle>
+        <CardTitle>{t('settings.title', { defaultValue: 'Extension management' })}</CardTitle>
         <CardDescription>
           {t('settings.description', {
             defaultValue: 'Install, configure, and manage extensions to extend AlgaPSA functionality.'
@@ -98,7 +98,7 @@ export default function ExtensionManagement() {
                           className="inline-flex items-center gap-1 px-2 py-1 rounded border border-border text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
                         >
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                          {t('settings.links.debugConsole', { defaultValue: 'Open Service Proxy Demo Debug Console' })}
+                          {t('settings.links.debugConsole', { defaultValue: 'Open Service proxy demo debug console' })}
                         </Link>
                       </div>
                     </div>

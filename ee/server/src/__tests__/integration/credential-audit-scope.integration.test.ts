@@ -672,11 +672,11 @@ describe('credential audit reader — scope + paging + enrichment', () => {
       credentialId: open.id,
       clientId: clientY,
     });
-    // A system action (no user) through the shared auditLog helper, which is
-    // how the writer produces a NULL user_id row (the trigger stamps tenant).
+    // A system action (no user) through the shared auditLog helper produces
+    // a NULL user_id row under the explicit tenant.
     await db.transaction(async (trx) => {
-      await trx.raw('select set_config(?, ?, true)', ['app.current_tenant', tenantId]);
       await auditLog(trx, {
+        tenant: tenantId,
         userId: undefined,
         operation: 'credential_created',
         tableName: 'credentials',

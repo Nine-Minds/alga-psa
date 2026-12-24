@@ -52,7 +52,22 @@ vi.mock('@alga-psa/authorization/rbac', () => ({
 }));
 
 vi.mock('@alga-psa/authorization/bundles/service', () => ({
-  resolveBundleNarrowingRulesForEvaluation: (...args: any[]) => resolveBundleRulesMock(...args)
+  // LEVERAGE: pattern authorization-snapshot-test-fixture — repeated bundle snapshot adapters can move to a shared test helper.
+  bundleNarrowingRuleFromRow: (rule: any) => ({
+    id: rule.rule_id, resource: rule.resource_type, action: rule.action,
+    templateKey: rule.template_key, constraintKey: rule.constraint_key,
+    constraints: rule.config.constraints ?? [], redactedFields: rule.config.redactedFields ?? [],
+    selectedBoardIds: rule.config.selectedBoardIds, selectedClientIds: rule.config.selectedClientIds,
+  }),
+  resolveBundleNarrowingRulesForEvaluation: (...args: any[]) => resolveBundleRulesMock(...args),
+  loadAuthorizationEvaluationSnapshot: async (...args: any[]) => ({
+    roleIds: [], teamIds: [], managedUserIds: [],
+    rules: (await resolveBundleRulesMock(...args)).map((rule: any) => ({
+      rule_id: rule.id, resource_type: rule.resource, action: rule.action,
+      template_key: rule.templateKey, constraint_key: rule.constraintKey ?? null,
+      config: { selectedBoardIds: rule.selectedBoardIds, selectedClientIds: rule.selectedClientIds },
+    })),
+  }),
 }));
 
 vi.mock('@alga-psa/authorization/portal/visibility.server', () => ({
@@ -117,6 +132,20 @@ describe('preCheckDeletion permission mapping', () => {
     const [, resource, action] = hasPermissionMock.mock.calls[0];
     expect(resource).toBe('settings');
     expect(action).toBe('delete');
+  });
+
+  it('checks service:delete (not service_request_definition:delete) for service_request_definition and denies without it', async () => {
+    getDeletionConfigMock.mockReturnValue({ entityType: 'service_request_definition', dependencies: [] });
+    hasPermissionMock.mockResolvedValueOnce(false);
+
+    const result = await preCheckDeletion('service_request_definition', 'def-1');
+
+    const [, resource, action] = hasPermissionMock.mock.calls[0];
+    expect(resource).toBe('service');
+    expect(action).toBe('delete');
+    expect(result.canDelete).toBe(false);
+    expect(result.code).toBe('PERMISSION_DENIED');
+    expect(validateDeletionMock).not.toHaveBeenCalled();
   });
 
   it('checks billing:delete (not quote:delete) when validating quote deletion', async () => {

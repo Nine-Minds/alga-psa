@@ -1,6 +1,7 @@
 import { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import type { AssetQueryParams } from '@alga-psa/types';
+import { openCheckoutOverdueSql } from '@alga-psa/shared/models/checkoutOverdue';
 
 /**
  * The filterable subset of {@link AssetQueryParams}.
@@ -22,11 +23,17 @@ export type AssetListFilterParams =
     | 'status'
     | 'ownership'
     | 'in_custody'
+    | 'holder_kind'
+    | 'checkout_overdue'
+    | 'checkout_acceptance_state'
     | 'vendor_id'
     | 'group_id'
     | 'ungrouped_only'
     | 'search'
+    | 'source_id'
     | 'rmm_managed'
+    | 'last_audit_result'
+    | 'not_audited_days'
   > & { agent_status?: string };
 
 function tenantScopedTable(
@@ -69,6 +76,8 @@ export interface ApplyAssetListFiltersOptions {
      * never zeroes out the remaining bubbles.
      */
     exclude?: 'asset_type';
+    /** Tenant timezone for `checkout_overdue` (see `resolveCheckoutTimezone`); UTC when omitted. */
+    checkoutTimezone?: string;
 }
 
 /**
@@ -77,7 +86,7 @@ export interface ApplyAssetListFiltersOptions {
  */
 export function applyAssetListFilters(
     query: Knex.QueryBuilder,
-    { trx, tenant, params, exclude }: ApplyAssetListFiltersOptions,
+    { trx, tenant, params, exclude, checkoutTimezone }: ApplyAssetListFiltersOptions,
 ): Knex.QueryBuilder {
     if (params.client_id) {
         query.where('assets.client_id', params.client_id);
@@ -108,6 +117,25 @@ export function applyAssetListFilters(
             query.whereNotIn('assets.asset_id', openCustody);
         }
     }
+    if (params.holder_kind || params.checkout_overdue || params.checkout_acceptance_state) {
+        // S36: every checkout filter reads the asset's one open checkout (state 'open'), so the predicates
+        // combine on the same row. Overdue uses the shared SQL twin of isCheckoutOverdue.
+        const openCheckouts = tenantScopedTable(trx, 'checkouts as co', tenant)
+            .where('co.item_kind', 'asset')
+            .where('co.state', 'open')
+            .whereNull('co.checked_in_at')
+            .select('co.item_id');
+        if (params.holder_kind) {
+            openCheckouts.where('co.holder_kind', params.holder_kind);
+        }
+        if (params.checkout_acceptance_state) {
+            openCheckouts.where('co.acceptance_state', params.checkout_acceptance_state);
+        }
+        if (params.checkout_overdue) {
+            openCheckouts.whereRaw(openCheckoutOverdueSql('co', checkoutTimezone ?? 'UTC'));
+        }
+        query.whereIn('assets.asset_id', openCheckouts);
+    }
     if (params.vendor_id) {
         query.where('assets.vendor_id', params.vendor_id);
     }
@@ -127,6 +155,10 @@ export function applyAssetListFilters(
     }
     if (params.search) {
         const searchTerm = `%${params.search}%`;
+        const matchingSourceAssets = tenantScopedTable(trx, 'migration_identity_mappings', tenant)
+            .where('target_entity_type', 'asset')
+            .whereILike('source_record_id', searchTerm)
+            .select('target_entity_id');
         query.where(function () {
             this.whereILike('assets.name', searchTerm)
                 .orWhereILike('assets.asset_tag', searchTerm)
@@ -134,11 +166,38 @@ export function applyAssetListFilters(
                 .orWhereILike('assets.location', searchTerm)
                 .orWhereILike('assets.manufacturer', searchTerm)
                 .orWhereILike('assets.model', searchTerm)
-                .orWhereILike('clients.client_name', searchTerm);
+                .orWhereILike('clients.client_name', searchTerm)
+                .orWhereIn('assets.asset_id', matchingSourceAssets);
         });
+    }
+    const trimmedSourceId = params.source_id?.trim();
+    if (trimmedSourceId) {
+        const sourceTerm = `%${trimmedSourceId}%`;
+        query.whereIn(
+            'assets.asset_id',
+            tenantScopedTable(trx, 'migration_identity_mappings', tenant)
+                .where('target_entity_type', 'asset')
+                .whereILike('source_record_id', sourceTerm)
+                .select('target_entity_id')
+        );
     }
     if (params.agent_status) {
         query.where('assets.agent_status', params.agent_status);
+    }
+    // Site audits: the verdict of the last completed run. 'never' is its own
+    // answer — a device no audit has ever looked for is not "present".
+    if (params.last_audit_result) {
+        if (params.last_audit_result === 'never') {
+            query.whereNull('assets.last_audited_at');
+        } else {
+            query.where('assets.last_audit_result', params.last_audit_result);
+        }
+    }
+    if (params.not_audited_days) {
+        const cutoff = new Date(Date.now() - params.not_audited_days * 86_400_000).toISOString();
+        query.where(function () {
+            this.whereNull('assets.last_audited_at').orWhere('assets.last_audited_at', '<', cutoff);
+        });
     }
     if (params.rmm_managed !== undefined) {
         if (params.rmm_managed) {

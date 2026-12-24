@@ -6,16 +6,21 @@
  * side effects that give the new state its meaning. Callers may request a transition; none may write the column.
  */
 
+import { commercialTimeEntrySql } from '@alga-psa/types';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { tenantDb, withViaPrincipal, type ServiceContext } from '@alga-psa/db';
 import { assertHumanWorkOwner } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
+import { assertCanActOnBehalf } from '@alga-psa/scheduling/actions/timeEntryDelegationAuth';
+import { SeatTimeAccessError, assertTimesheetSubmissionAvailable } from '@alga-psa/scheduling/lib/seatTimeAccess';
+import { authorizeTimeEntryMutation } from '@alga-psa/scheduling/lib/timeEntryAuthorization';
 import { hasApiContextPermission } from '../middleware/apiContextPermission';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../middleware/apiMiddleware';
+import { subjectFromServiceContext } from './serviceContextSubject';
 
 export type TimeSheetStatus = 'DRAFT' | 'SUBMITTED' | 'APPROVED' | 'CHANGES_REQUESTED';
 export type TransitionTarget = 'SUBMITTED' | 'APPROVED' | 'CHANGES_REQUESTED';
-export type TransitionCapability = 'submit-own' | 'approve';
+export type TransitionCapability = 'submit' | 'approve';
 
 export interface TransitionPayload {
   submission_notes?: string;
@@ -35,8 +40,8 @@ export interface TransitionDescriptor {
 
 export const TIME_SHEET_TRANSITIONS: Readonly<Record<TransitionTarget, TransitionDescriptor>> = {
   SUBMITTED: {
-    target: 'SUBMITTED', from: ['DRAFT', 'CHANGES_REQUESTED'], capability: 'submit-own',
-    forbiddenMessage: 'Permission denied: Can only submit your own time sheets',
+    target: 'SUBMITTED', from: ['DRAFT', 'CHANGES_REQUESTED'], capability: 'submit',
+    forbiddenMessage: 'Permission denied: Cannot submit this time sheet',
     conflictMessage: 'Time sheet can only be submitted from DRAFT or CHANGES_REQUESTED status',
   },
   APPROVED: {
@@ -64,16 +69,61 @@ export function resolveTransition(sheet: { approval_status: string }, target: st
   return descriptor;
 }
 
+/**
+ * The UI's delegation rule for another user's sheet: approve or manage, plus read_all or manager-of-subject. Self
+ * always passes. A via principal must hold the approve/manage half too, so it cannot borrow the user's authority.
+ */
+export async function assertContextCanActOnBehalf(
+  db: Knex | Knex.Transaction,
+  context: ServiceContext,
+  ownerUserId: string,
+  forbiddenMessage: string,
+): Promise<void> {
+  if (ownerUserId === context.userId) return;
+  const holdsDelegation = await hasApiContextPermission(context, 'time_sheet', 'approve', db)
+    || await hasApiContextPermission(context, 'time_sheet', 'manage', db);
+  if (!holdsDelegation) throw new ForbiddenError(forbiddenMessage);
+  try {
+    await assertCanActOnBehalf(subjectFromServiceContext(context), context.tenant, ownerUserId, db);
+  } catch (error) {
+    if (error instanceof Error && error.message.startsWith('Permission denied:')) throw new ForbiddenError(forbiddenMessage);
+    throw error;
+  }
+}
+
 export async function assertTransitionCapability(
   trx: Knex.Transaction,
-  sheet: { user_id: string },
+  sheet: { id?: string; user_id: string },
   descriptor: TransitionDescriptor,
   context: ServiceContext,
 ): Promise<void> {
-  const allowed = descriptor.capability === 'submit-own'
-    ? sheet.user_id === context.userId && !!context.user && await hasApiContextPermission(context, 'time_sheet', 'update', trx)
-    : !!context.user && await hasApiContextPermission(context, 'time_sheet', 'approve', trx);
+  const allowed = !!context.user && await hasApiContextPermission(context, 'time_sheet', descriptor.capability, trx);
   if (!allowed) throw new ForbiddenError(descriptor.forbiddenMessage);
+
+  if (descriptor.capability === 'submit') {
+    // Same order as the submitTimeSheet action: operational (seat) time is never submitted, then delegation.
+    try {
+      await assertTimesheetSubmissionAvailable(trx, context.tenant, context.userId);
+    } catch (error) {
+      if (error instanceof SeatTimeAccessError) throw new ForbiddenError(error.message);
+      throw error;
+    }
+    await assertContextCanActOnBehalf(trx, context, sheet.user_id, descriptor.forbiddenMessage);
+  }
+
+  if (descriptor.capability === 'approve') {
+    const decision = await authorizeTimeEntryMutation(trx, {
+      tenant: context.tenant,
+      user: subjectFromServiceContext(context),
+      action: 'approve',
+      ownerUserId: sheet.user_id,
+      entryId: sheet.id ?? sheet.user_id,
+      skipWorkItemClientResolution: true,
+    });
+    if (!decision.allowed) {
+      throw new ForbiddenError(descriptor.forbiddenMessage);
+    }
+  }
 }
 
 function assertTransitionPayload(descriptor: TransitionDescriptor, payload: TransitionPayload): void {
@@ -143,7 +193,8 @@ export async function applyTransition(
         await insertHistory(trx, sheet.id, 'approval', payload.approval_notes, null, context);
         await insertComment(trx, sheet.id, payload.approval_notes, true, context);
       }
-      await db.table('time_entries').where({ time_sheet_id: sheet.id }).update({ approval_status: 'APPROVED', updated_at: new Date() });
+      // Operational (seat technician) entries are never approved.
+      await db.table('time_entries').where({ time_sheet_id: sheet.id }).whereRaw(commercialTimeEntrySql('time_entries')).update({ approval_status: 'APPROVED', updated_at: new Date() });
       return;
     }
     case 'CHANGES_REQUESTED': {

@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 
 import { Activity, ActivityType, ProjectTaskActivity, ScheduleActivity } from "@alga-psa/types";
+import { buildScheduleEntryLink } from '@alga-psa/core/scheduleEntryLinks';
 import { useActivityCrossFeature } from "@alga-psa/ui/context";
 import { Button } from "@alga-psa/ui/components/Button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@alga-psa/ui/components/DropdownMenu";
@@ -126,7 +127,7 @@ export function ActivityActionMenu({ activity, onActionComplete, onViewDetails }
   const handleEditAction = () => {
     switch (activity.type) {
       case ActivityType.SCHEDULE:
-        router.push(`/msp/schedule/entries/${activity.id}`);
+        router.push(buildScheduleEntryLink(activity.id));
         break;
       case ActivityType.PROJECT_TASK: {
         const projectTask = activity as ProjectTaskActivity;
@@ -185,9 +186,12 @@ export function ActivityActionMenu({ activity, onActionComplete, onViewDetails }
     if (activity.type === ActivityType.WORKFLOW_TASK) {
       try {
         await crossFeature.dismissTask?.(activity.id);
-      } catch (error: any) {
+      } catch (error) {
         console.error(`Error dismissing task:`, error);
-        alert(t('drawer.menu.dismissError', { defaultValue: 'Failed to dismiss task. Please try again.' }));
+        alert(t('drawer.menu.dismissError', {
+          defaultValue: 'Failed to dismiss task: {{message}}',
+          message: error instanceof Error ? error.message : String(error),
+        }));
       }
     } else {
       console.warn('Dismiss action is only supported for workflow tasks');

@@ -5,6 +5,7 @@ import { v4 as uuid } from 'uuid';
 import { getAssetDetailBundle } from '@alga-psa/assets/actions/assetActions';
 import { isAssetActionError } from '@alga-psa/assets/actions/assetActionErrors';
 import { getClientById, getContactByContactNameId } from '@alga-psa/clients/actions';
+import { paymentTermDisplayName } from '@alga-psa/shared/billingClients/tenantPaymentTerms';
 import { getProject } from '@alga-psa/projects/actions/projectActions';
 import { getTicketById } from '@alga-psa/tickets/actions/ticketActions';
 import { findCommentsByTicketId } from '@alga-psa/tickets/actions/comment-actions/commentActions';
@@ -15,18 +16,15 @@ import {
   ChatApiRegistryEntry,
 } from '../chat/registry/apiRegistry.schema';
 import { runRegistrySearch, type RegistrySearchHit } from '@alga-psa/agent-tooling/registry/searchResult';
-import {
-  resolveSearchAclPrincipal,
-  verifyResultVisibility,
-  type ClientAccess,
-} from '@alga-psa/search/acl';
+import { verifyResultVisibility } from '@alga-psa/search/acl';
+import { resolveSearchPrincipal } from '@alga-psa/search/runAppSearch';
 import {
   countSearchMatches,
   countSearchMatchesByType,
   encodeSearchCursor,
   runSearchQuery,
 } from '@alga-psa/search/query';
-import { SEARCH_OBJECT_TYPES, type SearchObjectType } from '@alga-psa/types';
+import { SEARCH_OBJECT_TYPES, type IUserWithRoles, type SearchObjectType } from '@alga-psa/types';
 import { TemporaryApiKeyService } from './temporaryApiKeyService';
 import { parseAssistantContent, ParsedAssistantContent } from '../utils/chatContent';
 import { reprovisionExtension } from '../lib/actions/extensionDomainActions';
@@ -1255,8 +1253,7 @@ export class ChatCompletionsService {
           return { error: 'Unable to search business data without a matching authenticated user.' };
         }
 
-        const clientAccess = this.resolveSearchClientAccess(currentUser as unknown as Record<string, unknown>);
-        const principal = await resolveSearchAclPrincipal(knex, currentUser as any, clientAccess);
+        const principal = await resolveSearchPrincipal(knex, tenantId, currentUser as unknown as IUserWithRoles);
         const [hits, totalCount, countsByType] = await Promise.all([
           runSearchQuery({
             knex,
@@ -1317,19 +1314,6 @@ export class ChatCompletionsService {
       this.logWarn('tool_search_business_data_failed', { error: message });
       return { error: message };
     }
-  }
-
-  private static resolveSearchClientAccess(user: Record<string, unknown>): ClientAccess {
-    const clientId =
-      typeof user.clientId === 'string'
-        ? user.clientId
-        : typeof user.client_id === 'string'
-          ? user.client_id
-          : undefined;
-    if (user.user_type === 'client') {
-      return clientId ? { mode: 'scoped', clientIds: [clientId] } : { mode: 'scoped', clientIds: [] };
-    }
-    return { mode: 'all' };
   }
 
   private static async tryAppendAutoToolResultsForMultipleCalls(params: {
@@ -2577,7 +2561,11 @@ export class ChatCompletionsService {
             if (client.city || client.state) lines.push(`  city/state: ${[client.city, client.state, client.zip].filter(Boolean).join(', ')}`);
             if (client.country) lines.push(`  country: ${client.country}`);
             if (c.account_manager_full_name) lines.push(`  account_manager: ${c.account_manager_full_name}${client.account_manager_id ? ` (user_id: ${client.account_manager_id})` : ''}`);
-            if (client.payment_terms) lines.push(`  payment_terms: ${client.payment_terms}`);
+            if (client.payment_terms) {
+              const { knex, tenant } = await createTenantKnex();
+              const name = tenant && await paymentTermDisplayName(knex, tenant, client.payment_terms);
+              if (name) lines.push(`  payment_terms: ${name}`);
+            }
             if (client.billing_cycle) lines.push(`  billing_cycle: ${client.billing_cycle}`);
             if (client.tax_region) lines.push(`  tax_region: ${client.tax_region}`);
             if (client.is_tax_exempt) lines.push(`  tax_exempt: true`);

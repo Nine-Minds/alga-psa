@@ -6,11 +6,14 @@ import type {
 } from '../../../../../temporal-workflows/src/types/entra-sync';
 import { createTenantKnex, runWithTenant } from '@/lib/db';
 import { tenantDb } from '@alga-psa/db';
+import type { EntraSyncUserIssue } from './sync/types';
 
 const DEFAULT_TEMPORAL_ADDRESS = 'temporal-frontend.temporal.svc.cluster.local:7233';
 const DEFAULT_TEMPORAL_NAMESPACE = 'default';
 const DEFAULT_TEMPORAL_TASK_QUEUE = 'tenant-workflows';
 const MANUAL_WORKFLOW_DEDUPE_WINDOW_MS = 5 * 60 * 1000;
+/** Must match ENTRA_SYNC_WORKFLOW_INPUT_VERSION in ee/temporal-workflows/src/types/entra-sync.ts. */
+const ENTRA_SYNC_WORKFLOW_INPUT_VERSION = 2;
 
 export interface EntraWorkflowStartResult {
   available: boolean;
@@ -48,6 +51,8 @@ export interface EntraSyncRunProgressResult {
     updated: number;
     ambiguous: number;
     inactivated: number;
+    failed: number;
+    userIssues: EntraSyncUserIssue[];
     errorMessage: string | null;
     startedAt: string | null;
     completedAt: string | null;
@@ -188,7 +193,10 @@ export async function startEntraInitialSyncWorkflow(
   input: EntraInitialSyncWorkflowInput
 ): Promise<EntraWorkflowStartResult> {
   const workflowId = generateWorkflowId(['entra-initial-sync', input.tenantId], input.requestedAt);
-  return startWorkflow('entraInitialSyncWorkflow', workflowId, input);
+  return startWorkflow('entraInitialSyncWorkflow', workflowId, {
+    ...input,
+    inputVersion: input.inputVersion ?? ENTRA_SYNC_WORKFLOW_INPUT_VERSION,
+  });
 }
 
 export async function startEntraAllTenantsSyncWorkflow(
@@ -198,7 +206,10 @@ export async function startEntraAllTenantsSyncWorkflow(
     ['entra-all-tenants-sync', input.tenantId, input.trigger],
     input.requestedAt
   );
-  return startWorkflow('entraAllTenantsSyncWorkflow', workflowId, input);
+  return startWorkflow('entraAllTenantsSyncWorkflow', workflowId, {
+    ...input,
+    inputVersion: input.inputVersion ?? ENTRA_SYNC_WORKFLOW_INPUT_VERSION,
+  });
 }
 
 export async function startEntraTenantSyncWorkflow(
@@ -208,7 +219,10 @@ export async function startEntraTenantSyncWorkflow(
     ['entra-tenant-sync', input.tenantId, input.managedTenantId, input.clientId || ''],
     input.requestedAt
   );
-  return startWorkflow('entraTenantSyncWorkflow', workflowId, input);
+  return startWorkflow('entraTenantSyncWorkflow', workflowId, {
+    ...input,
+    inputVersion: input.inputVersion ?? ENTRA_SYNC_WORKFLOW_INPUT_VERSION,
+  });
 }
 
 /** Must match ENTRA_SCHEDULE_ID_PREFIX in ee/temporal-workflows/src/schedules/setupSchedules.ts. */
@@ -388,6 +402,10 @@ export async function getEntraSyncRunProgress(
         updated: Number(row.updated_count || 0),
         ambiguous: Number(row.ambiguous_count || 0),
         inactivated: Number(row.inactivated_count || 0),
+        failed: Number(row.failed_count || 0),
+        userIssues: Array.isArray(row.user_issues)
+          ? (row.user_issues as EntraSyncUserIssue[])
+          : [],
         errorMessage: row.error_message ? String(row.error_message) : null,
         startedAt: row.started_at ? String(row.started_at) : null,
         completedAt: row.completed_at ? String(row.completed_at) : null,

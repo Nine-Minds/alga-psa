@@ -1,8 +1,8 @@
 import { isGlobalUnicastAddress, type AddressPolicy } from './ssrf';
 import { sendWithValidatedRedirects } from './transport';
+import { MAX_WEBHOOK_RESPONSE_BODY_CHARS } from './responseBody';
 
 const REQUEST_TIMEOUT_MS = 10_000;
-const MAX_CAPTURED_BODY_CHARS = 8 * 1024;
 
 export type WebhookDeliveryErrorType =
   | 'dns'
@@ -18,7 +18,11 @@ export interface WebhookDeliveryRequest {
   method: string;
   headers: Record<string, string>;
   payload: unknown;
+  /** Pre-serialised payload: the exact bytes that were signed. Defaults to `payload` as JSON. */
+  body?: string;
   verify_ssl: boolean;
+  /** `strictCallback` always sends POST with certificate verification on. */
+  transport_mode?: 'default' | 'strictCallback';
 }
 
 export interface WebhookDeliveryResult {
@@ -32,11 +36,11 @@ export interface WebhookDeliveryResult {
 }
 
 function truncateBody(body: string): string {
-  if (body.length <= MAX_CAPTURED_BODY_CHARS) {
+  if (body.length <= MAX_WEBHOOK_RESPONSE_BODY_CHARS) {
     return body;
   }
 
-  return body.slice(0, MAX_CAPTURED_BODY_CHARS);
+  return body.slice(0, MAX_WEBHOOK_RESPONSE_BODY_CHARS);
 }
 
 function normalizeHeaders(headers: Record<string, string>): Record<string, string> {
@@ -122,11 +126,12 @@ export async function performWebhookDeliveryRequestWithPolicy(
   isAddressAllowed: AddressPolicy,
 ): Promise<WebhookDeliveryResult> {
   const startedAt = Date.now();
-  const method = request.method.toUpperCase();
+  const strictCallback = request.transport_mode === 'strictCallback';
+  const method = strictCallback ? 'POST' : request.method.toUpperCase();
   const body =
     method === 'GET' || method === 'HEAD'
       ? undefined
-      : JSON.stringify(request.payload ?? {});
+      : request.body ?? JSON.stringify(request.payload ?? {});
 
   try {
     const response = await sendWithValidatedRedirects(
@@ -135,7 +140,8 @@ export async function performWebhookDeliveryRequestWithPolicy(
         method,
         headers: normalizeHeaders(request.headers),
         body,
-        verifySsl: request.verify_ssl,
+        verifySsl: strictCallback || request.verify_ssl,
+        ...(strictCallback ? { strictCallback } : {}),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       },
       isAddressAllowed,

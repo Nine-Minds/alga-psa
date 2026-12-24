@@ -19,6 +19,11 @@ export type ClientAttentionSeverity = 'amber' | 'blue' | 'gray';
 
 export type ClientAttentionRefType = 'invoice' | 'sales_order' | 'ticket' | 'rma';
 
+export interface CurrencyAmount {
+  currencyCode: string;
+  amountCents: number;
+}
+
 /**
  * Structured attention flag — labels are built client-side (i18n), so the server
  * only ships facts. A flag is emitted only when its condition is genuinely present
@@ -29,6 +34,7 @@ export interface ClientAttentionFlag {
   severity: ClientAttentionSeverity;
   count: number;
   amountCents?: number | null;
+  amountsByCurrency?: CurrencyAmount[];
   refType?: ClientAttentionRefType;
   refId?: string | null;
   refLabel?: string | null;
@@ -89,6 +95,7 @@ export interface ClientPulseAging {
 }
 
 export interface ClientPulseDraftInvoice {
+  currencyCode?: string;
   invoice_id: string;
   invoice_number: string | null;
   totalCents: number;
@@ -103,7 +110,9 @@ export interface ClientPulseDraftInvoice {
 export interface ClientPulseWip {
   unbilledHours: number;
   unbilledEntryCount: number;
-  unbilledMaterialsCents: number;
+  /** A scalar exists only when materials share a currency. */
+  unbilledMaterialsCents: number | null;
+  materialsByCurrency: CurrencyAmount[];
   unbilledMaterialCount: number;
   /** Days since the oldest unbilled entry or material; null when nothing is unbilled. */
   oldestUnbilledDays: number | null;
@@ -124,7 +133,8 @@ export interface ClientPulseProfileAr {
   unpaidInvoiceCount: number;
 }
 
-export interface ClientPulseMoney {
+export interface ClientPulseCurrencyAr {
+  currencyCode: string;
   aging: ClientPulseAging;
   outstandingTotalCents: number;
   unpaidInvoiceCount: number;
@@ -133,11 +143,14 @@ export interface ClientPulseMoney {
    * Absent for an unsegmented client (decision D6).
    */
   agingByProfile?: ClientPulseProfileAr[];
+}
+
+export interface ClientPulseMoney extends ClientPulseCurrencyAr {
+  byCurrency?: ClientPulseCurrencyAr[];
   /** Preview only (newest first, capped at 5) — draftInvoiceCount is the full count. */
   draftInvoices: ClientPulseDraftInvoice[];
   draftInvoiceCount: number;
   activeContractCount: number;
-  currencyCode: string;
   wip?: ClientPulseWip;
 }
 
@@ -164,6 +177,17 @@ export interface ClientPulseWarranty {
   trackedCount: number;
 }
 
+/**
+ * The client's most recent completed site audit. null means "never audited";
+ * absent (undefined) means the caller cannot read assets, so the tile says
+ * nothing about audits rather than implying there were none.
+ */
+export interface ClientPulseLastAudit {
+  audit_id: string;
+  completed_at: string | null;
+  missing_count: number;
+}
+
 export interface ClientPulseInstallBase {
   /** null when the caller lacks asset:read (inventory:read alone got them here). */
   managedAssetCount: number | null;
@@ -171,6 +195,7 @@ export interface ClientPulseInstallBase {
   openRmaCount: number;
   recentUnits: ClientPulseRecentUnit[];
   warranty?: ClientPulseWarranty | null;
+  lastAudit?: ClientPulseLastAudit | null;
 }
 
 export interface ClientPulseContact {
@@ -204,6 +229,11 @@ export interface ClientPulseLocation {
   is_shipping: boolean;
   /** How many contacts work here — the same count the Manage Locations cards show. */
   contact_count: number;
+  /**
+   * When this site was last audited (audits are scoped to a location). null
+   * when it never was; absent when the caller cannot read assets.
+   */
+  last_audit_at?: string | null;
 }
 
 export interface ClientPulseDocument {
@@ -230,6 +260,7 @@ export interface ClientPulseNotes {
 }
 
 export interface ClientPulseRecord {
+  clientName: string | null;
   /** Client website URL, for the identity strip. */
   url: string | null;
   accountManagerName: string | null;
@@ -296,6 +327,7 @@ export interface ClientTimelineEvent {
   /** Human detail straight from data: ticket title, product name, activity description. */
   summary: string;
   amountCents?: number | null;
+  currencyCode?: string;
   status?: string | null;
   /** unit_delivered: the auto-created/linked asset, when present. */
   linkedAssetId?: string | null;

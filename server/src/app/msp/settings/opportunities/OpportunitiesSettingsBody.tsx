@@ -4,10 +4,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { toast } from 'react-hot-toast';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import CustomTabs, { type TabContent } from '@alga-psa/ui/components/CustomTabs';
+import { TabCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { toMinorUnits, currencyFractionDigits } from '@alga-psa/core';
@@ -208,17 +210,19 @@ export default function OpportunitiesSettingsBody() {
   };
 
   const saveRow = (
-    <div className="flex justify-end">
-      <Button id="opportunities-settings-save" size="sm" onClick={save} disabled={saving}>
-        {t('common.saveChanges', 'Save changes')}
-      </Button>
-    </div>
+    <FormActions
+      id="opportunities-settings"
+      mode="edit"
+      isSaving={saving}
+      onSave={save}
+      size="sm"
+    />
   );
 
   const tabs: TabContent[] = [
     {
       id: 'stages-and-steps',
-      label: t('opportunities.settings.tabs.stagesAndSteps', 'Stages and Steps'),
+      label: t('opportunities.settings.tabs.stagesAndSteps', 'Stages and steps'),
       content: (
         <div className="space-y-6">
           <SettingsCard
@@ -367,7 +371,7 @@ export default function OpportunitiesSettingsBody() {
     },
     {
       id: 'opportunity-numbering',
-      label: t('opportunities.settings.tabs.numbering', 'Opportunity Numbering'),
+      label: t('opportunities.settings.tabs.numbering', 'Opportunity numbering'),
       content: <NumberingSettings entityType="OPPORTUNITY" />,
     },
   ];
@@ -375,7 +379,7 @@ export default function OpportunitiesSettingsBody() {
   if (voiceAvailable && voice) {
     tabs.push({
       id: 'email-drafting',
-      label: t('opportunities.settings.tabs.drafting', 'Email Drafting'),
+      label: t('opportunities.settings.tabs.drafting', 'Email drafting'),
       content: (
         <div className="space-y-6">
           <SettingsCard
@@ -415,26 +419,23 @@ export default function OpportunitiesSettingsBody() {
                   setVoice({ ...voice, steering_instructions: e.target.value })
                 }
               />
-              <div className="flex justify-end">
-                <Button
-                  id="opportunities-settings-voice-save"
-                  size="sm"
-                  disabled={savingVoice}
-                  onClick={async () => {
-                    setSavingVoice(true);
-                    try {
-                      await saveOpportunityVoiceProfile(voice);
-                      toast.success(t('opportunities.settings.voiceSaved', 'Drafting style saved'));
-                    } catch (err) {
-                      toast.error(err instanceof Error ? err.message : String(err));
-                    } finally {
-                      setSavingVoice(false);
-                    }
-                  }}
-                >
-                  {t('common.saveChanges', 'Save changes')}
-                </Button>
-              </div>
+              <FormActions
+                id="opportunities-settings-voice"
+                mode="edit"
+                isSaving={savingVoice}
+                onSave={async () => {
+                  setSavingVoice(true);
+                  try {
+                    await saveOpportunityVoiceProfile(voice);
+                    toast.success(t('opportunities.settings.voiceSaved', 'Drafting style saved'));
+                  } catch (err) {
+                    toast.error(err instanceof Error ? err.message : String(err));
+                  } finally {
+                    setSavingVoice(false);
+                  }
+                }}
+                size="sm"
+              />
             </div>
           </SettingsCard>
         </div>
@@ -458,6 +459,7 @@ export default function OpportunitiesSettingsBody() {
 
   return (
     <div id="opportunities-settings">
+      <TabCrumb label={tabs.find((tab) => tab.id === resolvedTab)?.label} />
       <CustomTabs
         tabs={tabs}
         defaultTab={resolvedTab}

@@ -512,7 +512,7 @@ export const testDattoRmmConnection = withAdvancedAssetsAccess(async (
     const { knex } = await createTenantKnex();
     await tenantScopedTable(knex, 'rmm_integrations', tenant)
       .where('provider', PROVIDER)
-      .update({ is_active: true, connected_at: knex.fn.now(), sync_error: null });
+      .update({ is_active: true, connected_at: knex.fn.now(), sync_error: null, updated_at: new Date().toISOString() });
     await clearDattoReconnectRequired(tenant);
 
     const deviceCount = account?.devicesStatus?.numberOfDevices;
@@ -922,7 +922,7 @@ export const listDattoRmmComponents = withAdvancedAssetsAccess(async (
   try {
     const client = await buildDattoClientForTenant(tenant);
     if (!client) {
-      return { success: false, error: 'Datto RMM is not connected. Save the credentials and run Test Connection first.' };
+      return { success: false, error: 'Datto RMM is not connected. Save the credentials and run Test connection first.' };
     }
 
     const components = await client.listComponents();

@@ -25,7 +25,7 @@
     }
   },
   "archive": {
-    "loading": "Loading…",
+    "loading": "Loading archives…",
     "denied": "You do not have permission to view this archive.",
     "empty": "No archives yet. One is created when a relationship ends.",
     "unknownClient": "Unnamed client",
@@ -59,6 +59,62 @@
       "integrityFailed": "Source attachment failed integrity verification"
     },
     "retentionFailuresHeading": "Attachments not retained",
-    "retentionFailed": "Attachment not retained: {{reason}}"
+    "retentionFailed": "Attachment not retained: {{reason}}",
+    "title": "Co-managed archive",
+    "description": "A read-only record of co-managed relationships that have ended: what was shared with each client, kept after access closes.",
+    "backToList": "All archives",
+    "opening": "Opening…",
+    "loadingMore": "Loading…",
+    "emptyTitle": "No archives yet",
+    "notRetainedHeading": "Not included in this archive",
+    "notRetained": {
+      "records": "{{reason}} ({{total}})"
+    },
+    "kind": {
+      "conversation": "Comment",
+      "privateConversation": "Private comment",
+      "handoff": "Escalation",
+      "time": "Time entry",
+      "workAudit": "Change",
+      "workSnapshot": "Snapshot"
+    },
+    "recordSubtitle": "Archived {{sealed}} · Records up to {{date}} · Read-only",
+    "untitledTicket": "Ticket",
+    "groupCount_one": "{{count}} record",
+    "groupCount_other": "{{count}} records",
+    "recordSubtitleSameDay": "Archived {{sealed}} · Read-only",
+    "missingTitle": "Archive record not found",
+    "missing": "This archive record does not exist or is not available to this workspace.",
+    "loadError": "The archive could not be loaded. Reload the page to try again."
+  },
+  "seatEnd": {
+    "title": "End the seat arrangement for {{name}}?",
+    "intro": "Ending takes effect on each technician's next request and cannot be undone from here.",
+    "effectTechnicians": "Technicians deactivated: {{count}}",
+    "effectInvitations": "Pending invitations withdrawn: {{count}}",
+    "effectTickets": "Tickets handed back to your team: {{count}}",
+    "effectSeats": "Seats released to the pool: {{count}}",
+    "effectNotes": "Shared notes stay readable to your staff.",
+    "confirm": "End arrangement",
+    "cancel": "Cancel",
+    "start": "End seat arrangement",
+    "done": "The seat arrangement has ended.",
+    "errorDenied": "You do not have permission to end this arrangement.",
+    "errorNotFound": "This arrangement could not be found.",
+    "errorGeneric": "The request could not be processed.",
+    "loading": "Loading…"
+  },
+  "seatProjects": {
+    "errorDenied": "You do not have permission to share projects.",
+    "errorProject": "Only a project of this client can be shared.",
+    "errorNotFound": "This arrangement could not be found.",
+    "errorGeneric": "The request could not be processed.",
+    "columnProject": "Project",
+    "columnShared": "Shared with technicians",
+    "inactive": "Inactive",
+    "shareLabel": "Share {{name}} with technicians",
+    "intro": "Technicians see only the projects you share. Unsharing takes effect on their next request.",
+    "loading": "Loading projects…",
+    "empty": "This client has no projects to share."
   }
 }

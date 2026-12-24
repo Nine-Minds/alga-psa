@@ -9,7 +9,7 @@ exports.seed = async function (knex, tenantId) {
   await forCoManagedTenants(knex, tenantId, async (tenant) => {
     const db = tenantDb(knex, tenant);
     for (const def of DEFAULTS) {
-      if (def.entity_type === 'contract') continue;
+      if (def.entity_type === 'contract' || def.entity_type === 'product') continue;
       for (const item of def.items) {
         if (/^\/Clients\/(Contracts|Invoices|Sales Orders)(\/|$)/.test(item.folder_path)) continue;
         const identity = { entity_type: def.entity_type, folder_path: item.folder_path };

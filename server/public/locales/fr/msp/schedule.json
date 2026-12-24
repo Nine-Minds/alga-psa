@@ -75,6 +75,7 @@
       "loadPermissions": "Échec du chargement des autorisations.",
       "loadCurrentUser": "Échec du chargement de l'utilisateur actuel.",
       "unknown": "Une erreur inconnue s'est produite",
+      "deepLinkEntryUnavailable": "Impossible d'ouvrir cette entrée du planning. Elle a peut-être été supprimée, ou vous n'y avez pas accès.",
       "deleteFailed": "Échec de la suppression de l'entrée de planification",
       "deleteUnexpected": "Une erreur s'est produite lors de la suppression de l'entrée de planification",
       "updateFailed": "Échec de la mise à jour de l'entrée de planification : {{error}}",
@@ -196,7 +197,6 @@
       }
     },
     "detail": {
-      "back": "← Retour à la liste",
       "title": "Détails de la demande",
       "section": {
         "requestInformation": "Demander des informations"
@@ -411,8 +411,7 @@
       },
       "actions": {
         "save": "Enregistrer les heures des utilisateurs",
-        "retry": "Réessayer",
-        "saving": "Enregistrement..."
+        "retry": "Réessayer"
       },
       "feedback": {
         "selectUserError": "Veuillez sélectionner un utilisateur",
@@ -472,18 +471,37 @@
         "noLimit": "Aucune limite"
       },
       "actions": {
-        "save": "Enregistrer les règles de service"
+        "save": "Enregistrer les règles de service",
+        "savePortalBooking": "Enregistrer les paramètres de réservation du portail"
       },
       "feedback": {
         "selectServiceError": "Veuillez sélectionner un service",
         "saveSuccess": "Règles de service enregistrées",
         "saveError": "Échec de l'enregistrement des règles de service",
         "deleteSuccess": "Règles de service supprimées",
-        "deleteError": "Échec de la suppression des règles de service"
+        "deleteError": "Échec de la suppression des règles de service",
+        "portalBookingSaveSuccess": "Paramètres de réservation du portail client enregistrés"
       },
       "deleteDialog": {
         "title": "Supprimer les règles de service",
         "message": "Êtes-vous sûr de vouloir supprimer les règles pour {{serviceName}} ? Cette action est irréversible."
+      },
+      "portalBooking": {
+        "title": "Réservation dans le portail client",
+        "description": "Ce que les clients voient lorsqu’ils demandent un rendez-vous depuis le portail."
+      },
+      "portalHideContractServices": {
+        "label": "Afficher uniquement les services configurés pour la réservation dans le portail client",
+        "help": "Masque les services que les clients obtiennent via leurs contrats : le portail n’affiche que les services configurés ci-dessus avec « Autoriser la réservation sans contrat »."
+      },
+      "portalDefaultService": {
+        "label": "Service de réservation par défaut",
+        "none": "Aucun service par défaut — le client choisit",
+        "help": "Présélectionné pour les clients afin qu’ils n’aient jamais à choisir un service. Choisissez l’un de vos services configurés — tant que vous ne le faites pas, rien n’est présélectionné."
+      },
+      "portalShowServiceRates": {
+        "label": "Afficher les tarifs des services aux clients",
+        "help": "Lorsque cette option est désactivée, les clients ne voient jamais le prix d’un service lors de la réservation."
       }
     },
     "exceptions": {
@@ -493,7 +511,7 @@
           "label": "Sélectionnez une date"
         },
         "user": {
-          "label": "Utilisateur (Facultatif - laisser vide pour l'ensemble de l'entreprise)",
+          "label": "Utilisateur (facultatif - laisser vide pour l'ensemble de l'entreprise)",
           "placeholder": "Sélectionner un utilisateur"
         },
         "isAvailable": {
@@ -553,8 +571,6 @@
         "placeholder": "00000000-0000-0000-0000-000000000000"
       },
       "actions": {
-        "save": "Enregistrer",
-        "saving": "Enregistrement...",
         "verify": "Vérifier",
         "verifying": "Vérification...",
         "openRunbook": "Ouvrir le runbook de configuration"
@@ -620,7 +636,6 @@
     "actions": {
       "cancel": "Annuler",
       "close": "Fermer",
-      "save": "Sauvegarder",
       "delete": "Supprimer l'entrée"
     },
     "workItem": {
@@ -821,9 +836,7 @@
       "description": "Disponibilité indique seulement quand vous êtes occupé. Voir les détails affiche vos entrées, sauf les entrées privées. Modifier permet en plus d'ajouter et de modifier des entrées pour vous."
     },
     "actions": {
-      "cancel": "Annuler",
-      "saving": "Enregistrement...",
-      "save": "Enregistrer"
+      "cancel": "Annuler"
     },
     "settings": {
       "title": "Partage du calendrier",

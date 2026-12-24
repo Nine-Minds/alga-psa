@@ -88,11 +88,11 @@ export const AssetDetailView: React.FC<AssetDetailViewProps> = ({ assetId }) => 
             subtitle={[asset.asset_type, asset.client?.client_name].filter(Boolean).join(' — ')}
             fields={[
               {
-                label: t('assetDetailView.fields.assetTag', { defaultValue: 'Asset Tag' }),
+                label: t('assetDetailView.fields.assetTag', { defaultValue: 'Asset tag' }),
                 value: asset.asset_tag,
               },
               {
-                label: t('assetDetailView.fields.serialNumber', { defaultValue: 'Serial Number' }),
+                label: t('assetDetailView.fields.serialNumber', { defaultValue: 'Serial number' }),
                 value: asset.serial_number,
               },
               {

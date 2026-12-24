@@ -6,11 +6,14 @@ import { Button } from "@alga-psa/ui/components/Button";
 import toast from 'react-hot-toast';
 import { handleError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { getDefaultBillingSettings, updateDefaultBillingSettings } from "../../../actions/billingSettingsActions";
+import { updateDefaultBillingSettings } from "../../../actions/billingSettingsActions";
 import type { BillingSettings } from "../../../actions/billingSettingsActions";
+import { useDefaultBillingSettings } from "./DefaultBillingSettingsProvider";
 
 const CreditExpirationSettings = (): React.JSX.Element => {
   const { t } = useTranslation('msp/billing-settings');
+  // One read for the whole General tab; on its own, this card still loads for itself.
+  const { load: loadBillingSettings, applySaved } = useDefaultBillingSettings();
   const [settings, setSettings] = React.useState<BillingSettings>({
     zeroDollarInvoiceHandling: 'normal',
     suppressZeroDollarInvoices: false,
@@ -24,7 +27,7 @@ const CreditExpirationSettings = (): React.JSX.Element => {
   React.useEffect(() => {
     const loadSettings = async () => {
       try {
-        const currentSettings = await getDefaultBillingSettings();
+        const currentSettings = await loadBillingSettings();
         setSettings(currentSettings);
         setNotificationDays(currentSettings.creditExpirationNotificationDays?.join(', ') || '');
       } catch (error) {
@@ -33,7 +36,7 @@ const CreditExpirationSettings = (): React.JSX.Element => {
     };
 
     loadSettings();
-  }, []);
+  }, [loadBillingSettings]);
 
   const handleEnableChange = async (checked: boolean) => {
     try {
@@ -48,6 +51,7 @@ const CreditExpirationSettings = (): React.JSX.Element => {
       }
       if (result.success) {
         setSettings(newSettings);
+        applySaved({ enableCreditExpiration: checked });
         toast.success(t('general.creditExpiration.toast.updated', {
           defaultValue: 'Credit expiration settings have been updated.'
         }));
@@ -96,6 +100,11 @@ const CreditExpirationSettings = (): React.JSX.Element => {
       }
       if (result.success) {
         setSettings(newSettings);
+        applySaved({
+          enableCreditExpiration: newSettings.enableCreditExpiration,
+          creditExpirationDays: newSettings.creditExpirationDays,
+          creditExpirationNotificationDays: days,
+        });
         toast.success(t('general.creditExpiration.toast.updated', {
           defaultValue: 'Credit expiration settings have been updated.'
         }));
@@ -116,7 +125,7 @@ const CreditExpirationSettings = (): React.JSX.Element => {
         <div className="space-y-1">
           <Label htmlFor="enable-credit-expiration">
             {t('general.creditExpiration.fields.enabled.label', {
-              defaultValue: 'Enable Credit Expiration'
+              defaultValue: 'Enable credit expiration'
             })}
           </Label>
           <p className="text-sm text-muted-foreground">
@@ -132,7 +141,7 @@ const CreditExpirationSettings = (): React.JSX.Element => {
           <div className="space-y-2">
             <Label htmlFor="expiration-days">
               {t('general.creditExpiration.fields.expirationDays.label', {
-                defaultValue: 'Expiration Period (Days)'
+                defaultValue: 'Expiration period (days)'
               })}
             </Label>
             <Input
@@ -153,7 +162,7 @@ const CreditExpirationSettings = (): React.JSX.Element => {
           <div className="space-y-2">
             <Label htmlFor="notification-days">
               {t('general.creditExpiration.fields.notificationDays.label', {
-                defaultValue: 'Notification Days'
+                defaultValue: 'Notification days'
               })}
             </Label>
             <div className="flex space-x-2 items-start">
@@ -167,7 +176,7 @@ const CreditExpirationSettings = (): React.JSX.Element => {
                 className="max-w-xs"
               />
               <Button onClick={saveSettings} id="save-notification-days">
-                {t('general.creditExpiration.actions.save', { defaultValue: 'Save' })}
+                {t('common:actions.save')}
               </Button>
             </div>
             <p className="text-sm text-muted-foreground">

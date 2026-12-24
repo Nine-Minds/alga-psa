@@ -1,3 +1,4 @@
+import { assembleAuthorizationSubject } from './subject/assemble';
 import { isClientUserType, isMspPrincipalUserType } from '@alga-psa/types';
 import type { Knex } from 'knex';
 import type { ITicket, IUserWithRoles } from '@alga-psa/types';
@@ -13,7 +14,11 @@ import {
   type RelationshipRule,
 } from './kernel';
 import type { AuthorizationKernel } from './kernel';
-import { resolveBundleNarrowingRulesForEvaluation } from './bundles/service';
+import {
+  authorizationEvaluationSnapshotQuery, bundleNarrowingRuleFromRow, loadAuthorizationEvaluationSnapshot,
+  type AuthorizationEvaluationSnapshot,
+} from './bundles/service';
+import { builtinResolverSubjectsExistExpression, loadBuiltinResolverFacts, resolveAppliedBuiltinResolvers } from './kernel/builtinRuleResolvers';
 import { extractActiveWatcherContactIds } from './portal/visibility';
 import type { ContactVisibilityContext } from './portal/visibility';
 import { getClientContactVisibilityContext } from './portal/visibility.server';
@@ -40,73 +45,7 @@ function tenantScopedTable(conn: Conn, tenant: string, table: string): Knex.Quer
   return tenantDb(conn, tenant).table(table) as Knex.QueryBuilder;
 }
 
-function extractRoleIdsFromUser(user: unknown): string[] {
-  const roles = (user as { roles?: unknown }).roles;
-  if (!Array.isArray(roles)) {
-    return [];
-  }
-
-  return roles
-    .map((role) => {
-      if (typeof role === 'string') {
-        return role;
-      }
-      if (role && typeof role === 'object' && 'role_id' in role) {
-        const roleId = (role as { role_id?: unknown }).role_id;
-        return typeof roleId === 'string' ? roleId : null;
-      }
-      return null;
-    })
-    .filter((value): value is string => Boolean(value));
-}
-
-async function resolveAuthorizationSubjectForUser(
-  trx: Conn,
-  tenant: string,
-  user: IUserWithRoles,
-): Promise<AuthorizationSubject> {
-  let roleIds = extractRoleIdsFromUser(user);
-  if (roleIds.length === 0) {
-    try {
-      const roleRows = await tenantScopedTable(trx, tenant, 'user_roles')
-        .where({ user_id: user.user_id })
-        .select<{ role_id: string }[]>('role_id');
-      roleIds = roleRows.map((row) => row.role_id);
-    } catch {
-      roleIds = [];
-    }
-  }
-
-  let teamRows: Array<{ team_id: string }> = [];
-  let managedRows: Array<{ user_id: string }> = [];
-  try {
-    teamRows = await tenantScopedTable(trx, tenant, 'team_members')
-      .where({ user_id: user.user_id })
-      .select<{ team_id: string }[]>('team_id');
-  } catch {
-    teamRows = [];
-  }
-  try {
-    managedRows = await tenantScopedTable(trx, tenant, 'users')
-      .where({ reports_to: user.user_id })
-      .select<{ user_id: string }[]>('user_id');
-  } catch {
-    managedRows = [];
-  }
-
-  return {
-    tenant,
-    userId: user.user_id,
-    userType: user.user_type,
-    roleIds,
-    teamIds: teamRows.map((row) => row.team_id),
-    managedUserIds: managedRows.map((row) => row.user_id),
-    clientId: user.clientId ?? null,
-    portfolioClientIds: [],
-  };
-}
-
-function toTicketAuthorizationRecord(ticket: Partial<ITicket>): AuthorizationRecord {
+export function toTicketAuthorizationRecord(ticket: Partial<ITicket>): AuthorizationRecord {
   // Only the primary assignee grants ticket read authorization. Do not trust
   // `ticket_resources.additional_user_id` as an authorization assignment because
   // time-entry workflows can create those rows without ticket row-level access.
@@ -126,7 +65,7 @@ function toTicketAuthorizationRecord(ticket: Partial<ITicket>): AuthorizationRec
   };
 }
 
-async function resolveClientVisibility(
+export async function resolveClientVisibility(
   trx: Conn,
   tenant: string,
   user: IUserWithRoles,
@@ -150,13 +89,55 @@ interface TicketAuthorizationContext {
   requestCache: RequestLocalAuthorizationCache;
 }
 
+/**
+ * The evaluation snapshot and, when a built-in rule resolver may have a subject in the tenant, its facts for the
+ * subject. The snapshot statement carries the resolvers' tenant gate (the same one the subject resolver's tenant
+ * probe asks), so a tenant with no resolver subject issues that one statement and never reads a resolver's
+ * feature tables. Only a tenant the gate does not rule out pays a second statement for the facts. With no fact
+ * source registered this is exactly the snapshot load.
+ */
+async function loadSnapshotWithResolverFacts(
+  trx: Conn,
+  subject: Pick<AuthorizationSubject, 'tenant' | 'userId' | 'apiKeyId'>,
+): Promise<{ snapshot: AuthorizationEvaluationSnapshot; resolverFacts?: Record<string, unknown> }> {
+  const subjectsExist = builtinResolverSubjectsExistExpression(trx, subject.tenant);
+  if (!subjectsExist) return { snapshot: await loadAuthorizationEvaluationSnapshot(trx, subject) };
+  const row = await trx.queryBuilder()
+    .select(authorizationEvaluationSnapshotQuery(trx, subject).as('snapshot'), trx.raw('? as "resolverSubjects"', [subjectsExist]))
+    .first();
+  // A missing part is a failed load, never "no facts": the subject gets no decision.
+  if (!row?.snapshot || typeof row.resolverSubjects !== 'boolean') throw new Error('Authorization context unavailable');
+  const snapshot = row.snapshot as AuthorizationEvaluationSnapshot;
+  if (!row.resolverSubjects) return { snapshot };
+  return { snapshot, resolverFacts: await loadBuiltinResolverFacts(trx, subject) };
+}
+
 // LEVERAGE: pattern ticket-authorization-context — near-duplicate of createTicketAuthorizationContext in actions/optimizedTicketActions.ts (and ticketActions.ts); a shared builder would remove the drift that dropped contact visibility here.
 export async function createTicketAuthorizationContext(
   trx: Conn,
   tenant: string,
   user: IUserWithRoles,
 ): Promise<TicketAuthorizationContext> {
-  const authorizationSubject = await resolveAuthorizationSubjectForUser(trx, tenant, user);
+  const { snapshot, resolverFacts } = await loadSnapshotWithResolverFacts(trx, {
+    tenant,
+    userId: user.user_id,
+    apiKeyId:
+      (user as IUserWithRoles & { apiKeyId?: string | null; api_key_id?: string | null }).apiKeyId ??
+      (user as IUserWithRoles & { api_key_id?: string | null }).api_key_id ??
+      null,
+  });
+  // The snapshot is the loaded facts; the subject is assembled by the shared resolver step.
+  const authorizationSubject: AuthorizationSubject = assembleAuthorizationSubject({
+    tenant,
+    user,
+    facts: {
+      roleIds: snapshot.roleIds,
+      teamIds: snapshot.teamIds,
+      managedUserIds: snapshot.managedUserIds,
+      storedPortfolioClientIds: snapshot.portfolioClientIds ?? [],
+      resolverFacts,
+    },
+  });
   const contactVisibility = await resolveClientVisibility(trx, tenant, user);
   const selectedBoardIds =
     contactVisibility === null ? [] : contactVisibility?.visibleBoardIds ?? undefined;
@@ -172,7 +153,7 @@ export async function createTicketAuthorizationContext(
     }),
     bundleProvider: new BundleAuthorizationKernelProvider({
       // A policy lookup failure must not become an empty rule set that grants access.
-      resolveRules: (input) => resolveBundleNarrowingRulesForEvaluation(trx as Knex.Transaction, input),
+      resolveRules: async () => snapshot.rules.map(bundleNarrowingRuleFromRow),
     }),
     rbacEvaluator: async () => true,
   });
@@ -227,6 +208,58 @@ async function resolveTicketRecord(
  * when the principal is not allowed to access this specific ticket (mapped to
  * 403). Returns the resolved row so callers can reuse it.
  */
+/**
+ * The columns of a ticket that decide where it sits (its client, its board and the contact it is for) and which
+ * invoice its charges land on (its billing profile).
+ */
+export type TicketProposedPlacement = Pick<Partial<ITicket>, 'client_id' | 'board_id' | 'contact_name_id' | 'billing_profile_id'>;
+
+async function assertProposedPlacementAllowed(
+  trx: Conn,
+  tenant: string,
+  user: IUserWithRoles,
+  context: TicketAuthorizationContext,
+  evaluation: Parameters<AuthorizationKernel['authorizeMutation']>[0],
+  current: TicketRecordRow,
+  proposed: TicketProposedPlacement,
+): Promise<void> {
+  const next: TicketRecordRow = { ...current };
+  for (const key of ['client_id', 'board_id', 'contact_name_id', 'billing_profile_id'] as const) {
+    if (proposed[key] !== undefined) next[key] = proposed[key] as never;
+  }
+  const record = toTicketAuthorizationRecord(next as Partial<ITicket>);
+  const postImage = { ...evaluation, record };
+  if (resolveAppliedBuiltinResolvers(postImage).length === 0) return;
+  const decision = await context.authorizationKernel.authorizeMutation(postImage);
+  let allowed = decision.allowed;
+  const contactSet = proposed.contact_name_id !== undefined && proposed.contact_name_id !== null
+    && proposed.contact_name_id !== current.contact_name_id;
+  if (allowed && contactSet) {
+    const contact = await tenantScopedTable(trx, tenant, 'contacts')
+      .where({ contact_name_id: proposed.contact_name_id }).first('client_id');
+    allowed = Boolean(contact && record.clientId && contact.client_id === record.clientId);
+  }
+  if (!allowed) throw new Error('Permission denied: Cannot access ticket');
+
+  // The billing profile decides which invoice the ticket's charges land on. A governed subject (a seat technician)
+  // holds no billing permission, so changing or clearing it needs `billing:update`, and a profile must be the
+  // post-image client's own.
+  const proposedProfile = proposed.billing_profile_id === '' ? null : proposed.billing_profile_id;
+  const currentProfile = current.billing_profile_id ?? null;
+  if (proposedProfile !== undefined && proposedProfile !== currentProfile) {
+    if (!(await hasPermission({ ...user, tenant }, 'billing', 'update', trx))) {
+      throw new Error('Permission denied: Cannot change ticket billing profile');
+    }
+    if (proposedProfile !== null) {
+      const profile = await tenantScopedTable(trx, tenant, 'client_billing_profiles')
+        .where({ billing_profile_id: proposedProfile }).first('client_id');
+      if (!profile || !record.clientId || profile.client_id !== record.clientId) {
+        throw new Error('Permission denied: Cannot change ticket billing profile');
+      }
+    }
+  }
+}
+
 export async function authorizeTicketRecordAccess(input: {
   trx: Conn;
   tenant: string;
@@ -235,15 +268,23 @@ export async function authorizeTicketRecordAccess(input: {
   action: 'read' | 'update' | 'delete';
   /** Already-loaded ticket row (must include the authorization columns); skips the reload. */
   ticketRow?: TicketRecordRow;
+  /**
+   * The placement an `update` would leave the ticket in. For a subject a built-in rule resolver governs (a
+   * co-managed seat technician) the ticket as the write leaves it must also be allowed, and a contact the write
+   * sets must belong to the ticket's client (read from the database). The decision above reads the stored row,
+   * so without this a subject could move a ticket they may work to a board or client they may not. Nothing
+   * else is evaluated, and no statement is issued, for any subject no resolver governs.
+   */
+  proposed?: TicketProposedPlacement;
 }): Promise<TicketRecordRow> {
   const ticket =
     input.ticketRow ?? (await resolveTicketRecord(input.trx, input.tenant, input.ticketId));
   if (!ticket) {
-    throw new Error('Ticket not found');
+    throw new TicketRecordNotFoundError();
   }
 
   const context = await createTicketAuthorizationContext(input.trx, input.tenant, input.user);
-  const decision = await context.authorizationKernel.authorizeResource({
+  const evaluation = {
     subject: context.authorizationSubject,
     resource: {
       type: 'ticket',
@@ -255,10 +296,27 @@ export async function authorizeTicketRecordAccess(input: {
     contactVisibility: context.contactVisibility,
     requestCache: context.requestCache,
     knex: input.trx as Knex,
-  });
+  };
+  // A write goes through the kernel's mutation path, which refuses a ticket the
+  // principal's read rules do not allow before it evaluates the write rules.
+  const decision = input.action === 'read'
+    ? await context.authorizationKernel.authorizeResource(evaluation)
+    : await context.authorizationKernel.authorizeMutation(evaluation);
 
   if (!decision.allowed) {
-    throw new Error('Permission denied: Cannot access ticket');
+    // A delete the rules refuse on a ticket the principal can still read is a refused delete, not a hidden
+    // ticket: say so. A ticket they cannot read keeps the access denial, which conceals that it exists.
+    if (input.action === 'delete' && (await context.authorizationKernel.authorizeResource({
+      ...evaluation,
+      resource: { ...evaluation.resource, action: 'read' },
+    })).allowed) {
+      throw new Error('Permission denied: Cannot delete ticket');
+    }
+    throw new TicketRecordAccessDeniedError();
+  }
+
+  if (input.action === 'update' && input.proposed) {
+    await assertProposedPlacementAllowed(input.trx, input.tenant, input.user, context, evaluation, ticket, input.proposed);
   }
 
   if (input.action === 'delete' && !(await hasPermission(
@@ -274,6 +332,25 @@ export async function authorizeTicketRecordAccess(input: {
 }
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export class TicketRecordAccessDeniedError extends Error {
+  readonly code = 'PERMISSION_DENIED';
+
+  constructor() {
+    super('Permission denied: Cannot access ticket');
+    this.name = 'TicketRecordAccessDeniedError';
+  }
+}
+
+/** The ticket does not exist in the tenant. Callers also match on the message, so keep it. */
+export class TicketRecordNotFoundError extends Error {
+  readonly code = 'NOT_FOUND';
+
+  constructor() {
+    super('Ticket not found');
+    this.name = 'TicketRecordNotFoundError';
+  }
+}
 
 /** The actor passed the coarse permission but not the per-record update decision. */
 export class TicketWatcherPermissionError extends Error {

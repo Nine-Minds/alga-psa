@@ -3,6 +3,9 @@ import checkRequiredProps from "./check-required-props.js";
 import noLegacyExtImports from "./no-legacy-ext-imports.js";
 import migrationFilename from "./migration-filename.js";
 import noFeatureToFeatureImports from "./no-feature-to-feature-imports.js";
+import uiBackNav from "./ui-back-nav.js";
+import uiPageHeading from "./ui-page-heading.js";
+import uiRawButton from "./ui-raw-button.js";
 
 export default {
   rules: {
@@ -11,5 +14,8 @@ export default {
     "no-legacy-ext-imports": noLegacyExtImports,
     "no-feature-to-feature-imports": noFeatureToFeatureImports,
     "migration-filename": migrationFilename,
+    "ui-back-nav": uiBackNav,
+    "ui-page-heading": uiPageHeading,
+    "ui-raw-button": uiRawButton,
   },
 };

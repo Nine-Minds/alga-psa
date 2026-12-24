@@ -14,7 +14,6 @@ import {
   getDefaultReactSlashMenuItems,
 } from "@blocknote/react";
 import { BlockNoteView } from '@blocknote/mantine';
-import '@blocknote/core/fonts/inter.css';
 import './blocknote-styles.css';
 import {
   BlockNoteEditor,
@@ -302,6 +301,10 @@ export default function TextEditor({
     if (preserveInitialBlocks) return blocks;
 
     const trimmed = normalizeEditorBlocks(blocks, preserveNestedContent);
+    // Restore a caret paragraph after a final non-editable media block when reopening.
+    if (editable && MEDIA_BLOCK_TYPES.has(trimmed[trimmed.length - 1]?.type ?? '')) {
+      return [...trimmed, ...DEFAULT_BLOCK];
+    }
     return trimmed.length > 0 ? trimmed : DEFAULT_BLOCK;
   })();
 

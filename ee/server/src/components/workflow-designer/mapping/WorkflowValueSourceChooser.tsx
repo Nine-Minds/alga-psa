@@ -79,7 +79,7 @@ export const WorkflowValueSourceChooser: React.FC<{
             ? takesAnArticle(humanizeKind(pickerKind))
               ? t('valueSourceChooser.tierSameKindAn', { defaultValue: 'Also an {{kind}}', kind: humanizeKind(pickerKind) })
               : t('valueSourceChooser.tierSameKindA', { defaultValue: 'Also a {{kind}}', kind: humanizeKind(pickerKind) })
-            : t('valueSourceChooser.tierSameKind', { defaultValue: 'The same kind of record' });
+            : t('valueSourceChooser.tierSameKind', { defaultValue: 'Same kind of record' });
         case 4:
           return t('valueSourceChooser.tierActor', { defaultValue: 'Who did it, not the record itself' });
         default:

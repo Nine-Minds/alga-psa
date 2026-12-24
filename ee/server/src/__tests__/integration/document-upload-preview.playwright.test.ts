@@ -148,7 +148,7 @@ test.describe('Document upload and preview', () => {
     // Handle folder selector modal if it appears
     await page.waitForTimeout(1000);
     const folderModal = page.locator('[role="dialog"]').filter({
-      has: page.getByText(/Select Destination Folder/i)
+      has: page.getByText(/Select destination folder/i)
     });
     const modalVisible = await folderModal.isVisible({ timeout: 3000 }).catch(() => false);
 
@@ -164,7 +164,7 @@ test.describe('Document upload and preview', () => {
     await spinner.waitFor({ state: 'detached', timeout: 30_000 }).catch(() => {});
 
     // Wait for upload interface to close - look for "Document Upload" text to disappear
-    const uploadLabel = page.locator('text=Document Upload');
+    const uploadLabel = page.locator('text=Document upload');
     await uploadLabel.waitFor({ state: 'detached', timeout: 20_000 }).catch(() => {});
 
     // Verify document appears in the list
@@ -287,7 +287,7 @@ test.describe('Document upload and preview', () => {
     // Handle folder selector modal
     await page.waitForTimeout(1000);
     const folderModal = page.locator('[role="dialog"]').filter({
-      has: page.getByText(/Select Destination Folder/i)
+      has: page.getByText(/Select destination folder/i)
     });
     const modalVisible = await folderModal.isVisible({ timeout: 3000 }).catch(() => false);
     if (modalVisible) {
@@ -299,7 +299,7 @@ test.describe('Document upload and preview', () => {
     // Wait for upload to complete
     const spinner = page.locator('[data-testid="spinner"]').or(page.locator('text=Uploading'));
     await spinner.waitFor({ state: 'detached', timeout: 30_000 }).catch(() => {});
-    const uploadLabel = page.locator('text=Document Upload');
+    const uploadLabel = page.locator('text=Document upload');
     await uploadLabel.waitFor({ state: 'detached', timeout: 20_000 }).catch(() => {});
 
     // Verify document appears
@@ -395,7 +395,7 @@ test.describe('Document upload and preview', () => {
     // Handle folder selector modal
     await page.waitForTimeout(1000);
     const folderModal = page.locator('[role="dialog"]').filter({
-      has: page.getByText(/Select Destination Folder/i)
+      has: page.getByText(/Select destination folder/i)
     });
     const modalVisible = await folderModal.isVisible({ timeout: 3000 }).catch(() => false);
     if (modalVisible) {
@@ -407,7 +407,7 @@ test.describe('Document upload and preview', () => {
     // Wait for upload to complete
     const spinner = page.locator('[data-testid="spinner"]').or(page.locator('text=Uploading'));
     await spinner.waitFor({ state: 'detached', timeout: 30_000 }).catch(() => {});
-    const uploadLabel = page.locator('text=Document Upload');
+    const uploadLabel = page.locator('text=Document upload');
     await uploadLabel.waitFor({ state: 'detached', timeout: 20_000 }).catch(() => {});
 
     // Verify document appears
@@ -519,7 +519,7 @@ test.describe('Document upload and preview', () => {
     // Handle folder selector modal
     await page.waitForTimeout(1000);
     const folderModal = page.locator('[role="dialog"]').filter({
-      has: page.getByText(/Select Destination Folder/i)
+      has: page.getByText(/Select destination folder/i)
     });
     const modalVisible = await folderModal.isVisible({ timeout: 3000 }).catch(() => false);
     if (modalVisible) {
@@ -531,7 +531,7 @@ test.describe('Document upload and preview', () => {
     // Wait for upload to complete
     const spinner = page.locator('[data-testid="spinner"]').or(page.locator('text=Uploading'));
     await spinner.waitFor({ state: 'detached', timeout: 30_000 }).catch(() => {});
-    const uploadLabel = page.locator('text=Document Upload');
+    const uploadLabel = page.locator('text=Document upload');
     await uploadLabel.waitFor({ state: 'detached', timeout: 20_000 }).catch(() => {});
 
     // Verify document appears
@@ -635,7 +635,7 @@ test.describe('Document upload and preview', () => {
     // This is expected behavior, not a test failure
 
     // Wait for upload to complete - upload label should disappear
-    const uploadLabel = page.locator('text=Document Upload');
+    const uploadLabel = page.locator('text=Document upload');
     await uploadLabel.waitFor({ state: 'detached', timeout: 20_000 }).catch(() => {});
 
     // Verify document was uploaded successfully
@@ -724,7 +724,7 @@ test.describe('Document upload and preview', () => {
     // Handle folder selector modal
     await page.waitForTimeout(1000);
     const folderModal = page.locator('[role="dialog"]').filter({
-      has: page.getByText(/Select Destination Folder/i)
+      has: page.getByText(/Select destination folder/i)
     });
     const modalVisible = await folderModal.isVisible({ timeout: 3000 }).catch(() => false);
     if (modalVisible) {
@@ -736,7 +736,7 @@ test.describe('Document upload and preview', () => {
     // Wait for upload to complete
     const spinner = page.locator('[data-testid="spinner"]').or(page.locator('text=Uploading'));
     await spinner.waitFor({ state: 'detached', timeout: 30_000 }).catch(() => {});
-    const uploadLabel = page.locator('text=Document Upload');
+    const uploadLabel = page.locator('text=Document upload');
     await uploadLabel.waitFor({ state: 'detached', timeout: 20_000 }).catch(() => {});
 
     // Verify document appears
@@ -805,7 +805,7 @@ test.describe('Document upload and preview', () => {
     await cancelButton.click();
 
     // Verify upload interface is closed
-    const uploadLabel = page.locator('text=Document Upload');
+    const uploadLabel = page.locator('text=Document upload');
     await expect(uploadLabel).not.toBeVisible({ timeout: 5_000 });
 
     // Verify no new documents were created

@@ -1,8 +1,6 @@
 {
   "common": {
     "actions": {
-      "save": "Zapisz ustawienia",
-      "saving": "Zapisywanie...",
       "reset": "Resetuj",
       "refresh": "Odśwież",
       "close": "Zamknij",
@@ -330,7 +328,8 @@
     },
     "badges": {
       "active": "Aktywny",
-      "inactive": "Nieaktywny"
+      "inactive": "Nieaktywny",
+      "priorityNotOnBoard": "Priorytet nie należy do tej tablicy"
     },
     "fields": {
       "board": "Tablica:",
@@ -362,14 +361,6 @@
     }
   },
   "policyManagement": {
-    "resourceSections": {
-      "tickets": "Zgłoszenia",
-      "documents": "Dokumenty",
-      "time": "Czas",
-      "projects": "Projekty",
-      "assets": "Zasoby",
-      "billing": "Rozliczenia"
-    },
     "targetTypes": {
       "role": "Rola",
       "team": "Zespół",
@@ -453,11 +444,13 @@
         "custom": "Niestandardowy"
       },
       "badges": {
-        "starter": "Startowy"
+        "starter": "Startowy",
+        "closed": "Zamknięty"
       },
       "descriptions": {
         "systemStarter": "Systemowy pakiet startowy.",
-        "customBundle": "Niestandardowy pakiet zawężania dla przypisań ról, zespołów, użytkowników lub kluczy API."
+        "customBundle": "Niestandardowy pakiet zawężania dla przypisań ról, zespołów, użytkowników lub kluczy API.",
+        "closed": "Zamknięty: odmawia wszystkiego, czego nie wymienia."
       },
       "effectiveSummary": "Aktywne podsumowanie: pakiet {{status}} z {{count}} aktywnymi przypisaniami.",
       "empty": "Nie znaleziono pakietów autoryzacji.",
@@ -472,7 +465,6 @@
       }
     },
     "workspace": {
-      "backToLibrary": "Powrót do biblioteki",
       "updatedWithAssignments": "Zaktualizowano {{date}} · {{count}} aktywnych przypisań",
       "eyebrow": "Obszar roboczy pakietu",
       "fallbackBundleName": "Wybrany pakiet",
@@ -542,6 +534,17 @@
         "label": "Zredagowane pola",
         "placeholder": "internal_cost, margin",
         "helper": "Oddzielone przecinkami nazwy pól do zredagowania, gdy ta reguła zezwala na dostęp."
+      },
+      "baseline": {
+        "title": "Pakiet zamknięty",
+        "explanation": "Pakiet zamknięty odmawia każdego typu rekordu i działania, których nie wymienia. Pakiet otwarty ogranicza tylko te, które wymienia.",
+        "closedToggle": "Opublikuj jako zamknięty",
+        "openBadge": "Otwarty",
+        "previewTitle": "Ten zamknięty pakiet odmówi",
+        "previewIntro": "Użytkownicy z tym pakietem nie będą mieli dostępu do tych typów rekordów i działań, ponieważ pakiet nie ma dla nich reguły.",
+        "previewNothing": "Pakiet wymienia wszystkie typy rekordów i działania, więc nie odmawia niczego poza własnymi regułami.",
+        "deniedAll": "Wszystkie działania",
+        "deniedActions": "Odmowa: {{actions}}"
       }
     },
     "assignments": {
@@ -556,8 +559,7 @@
       "groupEmpty": "Brak przypisań {{target}}.",
       "statusActions": {
         "disable": "Wyłącz",
-        "enable": "Włącz",
-        "saving": "Zapisywanie..."
+        "enable": "Włącz"
       },
       "statusLabels": {
         "active": "aktywny",
@@ -574,7 +576,7 @@
       "record": "Rekord",
       "useSynthetic": "Użyj syntetycznego scenariusza rekordu",
       "syntheticOwnerPlaceholder": "ID użytkownika właściciela (opcjonalnie)",
-      "syntheticClientPlaceholder": "ID klienta (opcjonalnie)",
+      "syntheticClientPlaceholder": "Klient (opcjonalnie)",
       "syntheticBoardPlaceholder": "ID tablicy (opcjonalnie)",
       "clientVisible": "Widoczne dla klienta",
       "run": "Uruchom symulację",
@@ -584,7 +586,21 @@
       "publishedRevision": "Opublikowana wersja",
       "allowed": "Dozwolone",
       "denied": "Odmówione",
-      "empty": "Uruchom symulację, aby porównać zachowanie wersji roboczej i opublikowanej."
+      "empty": "Uruchom symulację, aby porównać zachowanie wersji roboczej i opublikowanej.",
+      "explanations": {
+        "closedBaseline": "Pakiet jest zamknięty i nie ma reguły dla działania {{action}} na {{resource}}, więc dostęp jest odmówiony.",
+        "clientPortfolio": "Rekord należy do klienta spoza portfela klientów tego użytkownika, więc reguła portfela go odrzuca.",
+        "createOutOfScope": "Tworzenie {{resource}} dla tego klienta jest odmówione: klient jest poza zakresem tego użytkownika.",
+        "readRequired": "Działanie {{action}} na {{resource}} wymaga także dostępu do odczytu rekordu, a reguły odczytu go odmawiają.",
+        "templateDenied": "Reguła w pakiecie ogranicza działanie {{action}} na {{resource}} do rekordów, do których ten użytkownik nie pasuje.",
+        "clientVisibleOnly": "Pakiet zezwala na {{action}} na {{resource}} tylko wtedy, gdy rekord jest widoczny dla klienta.",
+        "notSelfApprover": "Użytkownicy nie mogą zatwierdzać własnych rekordów.",
+        "rulesUnavailable": "Nie udało się wczytać reguł pakietu, więc dostęp jest odmówiony.",
+        "rbacDenied": "Rola użytkownika nie przyznaje działania {{action}} na {{resource}}.",
+        "resolverTemplateDenied": "Wbudowana reguła dostępu ogranicza {{action}} dla {{resource}} do rekordów, które nie pasują do tego użytkownika.",
+        "resolverBoardScope": "Rekord znajduje się na tablicy poza zakresem tablic tego użytkownika, więc {{action}} dla {{resource}} jest odrzucone.",
+        "resolverClientScope": "Rekord należy do innego klienta niż ten, dla którego przydzielono stanowisko temu użytkownikowi, więc {{action}} dla {{resource}} jest odrzucone."
+      }
     },
     "createDialog": {
       "title": "Utwórz pakiet autoryzacji",
@@ -597,7 +613,7 @@
       "descriptionPlaceholder": "Ponownie używalny pakiet zawężania dla określonego zespołu, grupy klientów lub workflow."
     },
     "clone": {
-      "copySuffix": "{{name}} Kopia"
+      "copySuffix": "{{name}} kopia"
     },
     "errors": {
       "loadBundles": "Nie udało się załadować pakietów.",
@@ -622,15 +638,52 @@
       "selectRecord": "Wybierz rekord przed uruchomieniem symulacji.",
       "runSimulation": "Nie udało się uruchomić symulacji.",
       "simulator": {
-        "unsupportedAction": "Symulator obecnie obsługuje tylko sprawdzenia Odczyt i Zatwierdź. Wybierz jedną z tych akcji i spróbuj ponownie.",
+        "unsupportedAction": "Symulator obsługuje sprawdzanie działań Odczyt, Tworzenie, Aktualizacja, Usuwanie i Zatwierdzanie. Wybierz jedno z nich i spróbuj ponownie.",
         "unsupportedResource": "Ten typ rekordu nie jest jeszcze dostępny w symulatorze. Wybierz obsługiwany typ rekordu i spróbuj ponownie.",
-        "clientTicketNotSupported": "Sprawdzenia zgłoszeń dla użytkowników klienta nie są jeszcze dostępne w symulatorze, ponieważ widoczność tablicy zgłoszeń nie jest uwzględniona. Spróbuj z użytkownikiem wewnętrznym lub zweryfikuj dostęp klienta do zgłoszeń w aplikacji."
+        "clientTicketNotSupported": "Sprawdzenia zgłoszeń dla użytkowników klienta nie są jeszcze dostępne w symulatorze, ponieważ widoczność tablicy zgłoszeń nie jest uwzględniona. Spróbuj z użytkownikiem wewnętrznym lub zweryfikuj dostęp klienta do zgłoszeń w aplikacji.",
+        "syntheticRecordRequired": "Ten typ rekordu nie ma zapisanych rekordów do wyboru. Użyj scenariusza rekordu syntetycznego i spróbuj ponownie."
+      },
+      "saveBaseline": "Nie udało się zmienić ustawienia pakietu zamkniętego."
+    },
+    "resourceTypes": {
+      "ticket": "Zgłoszenia",
+      "document": "Dokumenty",
+      "time_entry": "Czas",
+      "project": "Projekty",
+      "asset": "Zasoby",
+      "billing": "Rozliczenia",
+      "tag": "Tagi",
+      "client": "Klienci",
+      "contact": "Kontakty",
+      "interaction": "Interakcje",
+      "schedule_entry": "Wpisy harmonogramu"
+    },
+    "actions": {
+      "read": "Odczyt",
+      "create": "Tworzenie",
+      "update": "Aktualizacja",
+      "delete": "Usuwanie",
+      "approve": "Zatwierdzanie"
+    },
+    "portfolio": {
+      "title": "Portfel klientów",
+      "description": "Klienci, dla których pracuje ten użytkownik. Pakiety z regułą portfela klientów ograniczają użytkownika do tych klientów.",
+      "addClient": "Dodaj klienta",
+      "loading": "Wczytywanie portfela klientów...",
+      "empty": "Brak klientów. Użytkownikowi z pustym portfelem odmawia się wszystkiego, co obejmuje reguła portfela klientów.",
+      "removeClient": "Usuń {{client}}",
+      "save": "Zapisz portfel",
+      "saved": "Portfel klientów zapisany.",
+      "errors": {
+        "load": "Nie udało się wczytać portfela klientów.",
+        "lookup": "Nie udało się wyszukać klienta.",
+        "save": "Nie udało się zapisać portfela klientów."
       }
     }
   },
   "emailLogs": {
     "page": {
-      "title": "Dzienniki Email",
+      "title": "Dzienniki email",
       "description": "Przeglądaj aktywność wychodzących wiadomości email i rozwiązuj problemy z dostarczaniem powiadomień."
     },
     "metrics": {
@@ -643,7 +696,7 @@
       "endDate": "Data końcowa",
       "status": "Status",
       "recipient": "Odbiorca",
-      "recipientPlaceholder": "Szukaj Email…",
+      "recipientPlaceholder": "Szukaj email…",
       "ticket": "Zgłoszenie",
       "ticketPlaceholder": "Nr zgłoszenia…",
       "statusOptions": {
@@ -667,7 +720,7 @@
     "refresh": "Odśwież",
     "close": "Zamknij",
     "detail": {
-      "title": "Szczegóły dziennika Email",
+      "title": "Szczegóły dziennika email",
       "noSubject": "Brak tematu",
       "sentAt": "Wysłano",
       "status": "Status",

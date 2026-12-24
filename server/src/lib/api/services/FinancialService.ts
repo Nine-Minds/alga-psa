@@ -16,14 +16,23 @@
  * that are explicitly service-period aware.
  */
 
+import type { Knex } from 'knex';
 import { hasApiContextPermission } from '../middleware/apiContextPermission';
 import { BaseService, ServiceContext, ListResult, tenantDb } from '@alga-psa/db';
-import { withTransaction } from '@alga-psa/db';
+import { resolveReportClientScope } from '@alga-psa/reporting/lib/reports/clientScope';
+import { localDateForInstant, resolveEffectiveTimeZone, withTransaction } from '@alga-psa/db';
+import { buildArAgingSections, emptyArAgingBucketTotals } from '@alga-psa/shared/billingClients/arAgingReport';
 import { ListOptions } from '../controllers/types';
 import {
   clearDefaultPaymentMethod,
   resolvePaymentBillingProfileId,
 } from '@alga-psa/shared/billingClients/billingProfilePayments';
+import {
+  whereInvoiceIsFinalized,
+  whereInvoiceIsReceivable,
+  whereInvoiceIsUnpaid,
+  whereSettledPayment,
+} from '@alga-psa/shared/billingClients/billingProfileAr';
 import { auditLog } from '../../logging/auditLog';
 import { InvoiceService } from './InvoiceService';
 
@@ -32,6 +41,10 @@ import { assertPsaOnlyTenantAccess, ProductAccessError } from '@shared/services/
 import { v4 as uuidv4 } from 'uuid';
 import { SharedNumberingService } from '@shared/services/numberingService';
 import { applyCreditToInvoiceInternal } from '@alga-psa/billing/actions/creditActions';
+import { findCreditTargetInvoice, getAvailableCredit, restrictRefundCreditEligibility } from '@alga-psa/billing/lib/creditBalance';
+import { isAlgaPayDelegationBlockedError } from '@alga-psa/billing/services/algapay/delegationMutationGuard';
+import { finalizeInvoiceWithKnex } from '@alga-psa/billing/actions/invoiceModification';
+import { voidInvoice } from '@alga-psa/billing/actions/voidInvoiceActions';
 import {
   BadRequestError,
   ConflictError,
@@ -128,7 +141,7 @@ import {
 } from '../../../interfaces/billing.interfaces';
 
 import { BillingEngine as BillingEngineClass } from '@alga-psa/billing/services';
-import { paymentTermOptions } from '@alga-psa/shared/billingClients/paymentPreferences';
+import { listPaymentTerms } from '@alga-psa/shared/billingClients/tenantPaymentTerms';
 
 /**
  * HATEOAS Link interface for API discoverability
@@ -180,9 +193,10 @@ interface FinancialAnalytics {
  * Supported bulk invoice commands. Exhaustive over the schema enum
  * (Record<...> fails to compile if an operation is added to
  * bulkInvoiceOperationSchema without an entry). Each command delegates to the
- * canonical engine and names the permission the dispatcher checks once up
- * front. `cancel` maps to InvoiceService.voidInvoice, whose own invoice:update
- * + accounting_integrations:remote_mutate checks are authoritative. Bulk send
+ * canonical engine and names the permission the dispatcher checks before the
+ * batch and at each item boundary. `cancel` requires bulk void authority;
+ * InvoiceService.voidInvoice also enforces invoice:update and
+ * accounting_integrations:remote_mutate. Bulk send
  * remains unavailable until canonical recipient delivery is implemented.
  */
 interface BulkInvoiceCommand {
@@ -204,7 +218,7 @@ const BULK_INVOICE_COMMANDS: Record<BulkInvoiceOperation['operation'], BulkInvoi
       invoices.finalizeInvoice({ invoice_id } as any, context),
   },
   cancel: {
-    permission: 'update',
+    permission: 'void',
     outcome: 'voided',
     run: (invoices, invoiceId, parameters, context) =>
       invoices.voidInvoice(
@@ -340,6 +354,7 @@ export class FinancialService extends BaseService<ITransaction> {
   async listTaxRates(query: TaxRateListQuery, context: ServiceContext): Promise<ListResult<TaxRateResponse>> {
     await this.validatePermissions('read', 'billing', context);
     try {
+      // LEVERAGE: friction tenant-only-product-guard — a REST context is never a seat principal (its key is refused at validation), so this stays tenant-only; passing the principal would make the guard uniform.
       await assertPsaOnlyTenantAccess(context.tenant, 'billing_actions');
     } catch (error) {
       if (error instanceof ProductAccessError) throw new ForbiddenError('Billing tax rates are not available for this tenant.');
@@ -419,6 +434,7 @@ export class FinancialService extends BaseService<ITransaction> {
 
       // Audit log
       await auditLog(trx, {
+        tenant: context.tenant,
         userId: context.userId,
         viaPrincipalUserId: context.viaPrincipalUserId ?? null,
         operation: 'transaction_created',
@@ -743,6 +759,9 @@ export class FinancialService extends BaseService<ITransaction> {
         request.requested_amount
       ));
     } catch (error) {
+      if (isAlgaPayDelegationBlockedError(error)) {
+        throw new ConflictError(error.message);
+      }
       // The remote-affecting branch of credit application is gated by
       // accounting_integrations:remote_mutate inside the apply engine; surface
       // that denial as a 403 rather than an unhandled 500.
@@ -861,6 +880,9 @@ export class FinancialService extends BaseService<ITransaction> {
       if (!sourceCredit) {
         throw new NotFoundError(`Source credit with ID ${request.source_credit_id} not found`);
       }
+      if (sourceCredit.refund_origin_leg_id) {
+        throw new ConflictError('Refund credits cannot be transferred');
+      }
       if (sourceCredit.is_expired) {
         throw new ConflictError('Cannot transfer from an expired credit');
       }
@@ -957,6 +979,7 @@ export class FinancialService extends BaseService<ITransaction> {
       page = 1,
       limit = 25,
       client_id,
+      invoice_id,
       include_expired = false,
     } = query;
 
@@ -972,6 +995,13 @@ export class FinancialService extends BaseService<ITransaction> {
     let baseQuery = tenantDb(knex, tenant).table('credit_tracking')
       .where('credit_tracking.client_id', client_id);
 
+    if (invoice_id) {
+      const invoice = await findCreditTargetInvoice(knex, tenant, client_id, invoice_id);
+      if (!invoice) throw new NotFoundError('Invoice not found');
+      restrictRefundCreditEligibility(baseQuery, knex, tenant, invoice);
+    } else if (!include_expired) {
+      restrictRefundCreditEligibility(baseQuery, knex, tenant);
+    }
     if (!include_expired) {
       baseQuery = baseQuery.where('credit_tracking.is_expired', false);
     }
@@ -1129,6 +1159,7 @@ export class FinancialService extends BaseService<ITransaction> {
         .returning('*');
 
       await auditLog(trx, {
+        tenant: context.tenant,
         userId: context.userId,
         viaPrincipalUserId: context.viaPrincipalUserId ?? null,
         operation: 'payment_method_created',
@@ -1285,9 +1316,9 @@ export class FinancialService extends BaseService<ITransaction> {
       throw new NotFoundError('Client not found');
     }
 
-    // Get available (non-expired) credits
+    // Current holdings include restricted refund credit.
     const now = new Date().toISOString();
-    const availableCredits = await tenantDb(knex, tenant).table('credit_tracking')
+    const heldCredits = await tenantDb(knex, tenant).table('credit_tracking')
       .where('client_id', clientId)
       .where('is_expired', false)
       .where(function() {
@@ -1306,13 +1337,13 @@ export class FinancialService extends BaseService<ITransaction> {
     const pendingInvoices = (await tenantDb(knex, tenant).table('invoices')
       .where('client_id', clientId)
       .where('status', 'sent')
-      .sum(knex.raw('total_amount - COALESCE(credit_applied, 0) as total'))) as Array<{ total: string | number | null }>;
+      .sum({ total: knex.raw('total_amount - COALESCE(credit_applied, 0)') })) as Array<{ total: string | number | null }>;
 
     // Get overdue invoices
     const overdueInvoices = (await tenantDb(knex, tenant).table('invoices')
       .where('client_id', clientId)
       .where('status', 'overdue')
-      .sum(knex.raw('total_amount - COALESCE(credit_applied, 0) as total'))) as Array<{ total: string | number | null }>;
+      .sum({ total: knex.raw('total_amount - COALESCE(credit_applied, 0)') })) as Array<{ total: string | number | null }>;
 
     // Get last payment
     const lastPayment = await tenantDb(knex, tenant).table('transactions')
@@ -1323,9 +1354,8 @@ export class FinancialService extends BaseService<ITransaction> {
 
     const report: AccountBalanceReport = {
       client_id: clientId,
-      // Derived: current balance IS the available (non-expired) credit.
-      current_balance: Number((availableCredits as Array<{ total: string }>)[0]?.total) || 0,
-      available_credit: Number((availableCredits as Array<{ total: string }>)[0]?.total) || 0,
+      current_balance: Number((heldCredits as Array<{ total: string }>)[0]?.total) || 0,
+      available_credit: await getAvailableCredit(knex, tenant, clientId),
       expired_credit: Number((expiredCredits as Array<{ total: string }>)[0]?.total) || 0,
       pending_invoices: Number(pendingInvoices[0]?.total) || 0,
       overdue_amount: Number(overdueInvoices[0]?.total) || 0,
@@ -1354,7 +1384,20 @@ export class FinancialService extends BaseService<ITransaction> {
   }
 
   /**
-   * Generate aging report for outstanding invoices
+   * Generate aging report for outstanding invoices.
+   *
+   * "Outstanding" is the one definition the whole product ages on (see
+   * `shared/billingClients/arAgingReport.ts`): a finalized, non-prepayment
+   * invoice whose total, less applied credit and less net payments (refunds and
+   * reversals included, since they are negative rows), is still above zero, and
+   * which has not been voided or marked paid. Reading
+   * `status IN ('sent','overdue')` and ignoring payments reported money as owed
+   * that had already been paid, which is not a number a collector can act on;
+   * dropping the status gate entirely would admit voided invoices, which keep
+   * their gross total, so the receivable test is explicit instead. An
+   * unreadable due date is treated as current rather than as 90+ days overdue:
+   * `invoices.due_date` is NOT NULL today, so this only guards against the date
+   * arithmetic on a null silently becoming an accusation.
    */
   async getAgingReport(
     clientId?: string,
@@ -1363,89 +1406,103 @@ export class FinancialService extends BaseService<ITransaction> {
     if (context) {
       await this.validatePermissions('read', 'financial_report', context);
     }
-    
+
     const { knex, tenant: defaultTenant } = await this.getKnex();
     const tenant = context?.tenant || defaultTenant;
-    const reportDate = new Date().toISOString();
-    const now = new Date();
+    const reportDate = new Date();
+    const timeZone = await resolveEffectiveTimeZone(knex, tenant, context?.user?.user_id ?? context?.userId);
+    const today = localDateForInstant(reportDate, timeZone).toString();
 
     const scopedDb = tenantDb(knex, tenant);
     let query = scopedDb.table('invoices as i');
     query = scopedDb.tenantJoin(query, 'clients as c', 'i.client_id', 'c.client_id')
-      .whereIn('i.status', ['sent', 'overdue']);
+      .andWhere(function nonPrepayment(this: Knex.QueryBuilder) {
+        this.whereNull('i.is_prepayment').orWhere('i.is_prepayment', false);
+      });
+    query = whereInvoiceIsReceivable(query, 'i');
+    query = whereInvoiceIsUnpaid(query, 'i');
+    // Finalized means stamped OR no longer a draft, the same rule the invoice
+    // tabs and the AR aging screen read. `finalized_at IS NOT NULL` alone hid
+    // every invoice finalized by a path that never stamped the column, so this
+    // endpoint answered 0 for clients that owe money.
+    query = whereInvoiceIsFinalized(query, 'i');
 
     if (clientId) {
       query = query.where('i.client_id', clientId);
     }
 
-    const invoices = await query.select(
-      'i.*',
-      'c.client_name'
-    );
-
-    // Group by client and calculate aging buckets
-    const clientAging = new Map<string, {
-      client_id: string;
-      client_name: string;
-      current: number;
-      days_30: number;
-      days_60: number;
-      days_90: number;
-      days_over_90: number;
-      total_outstanding: number;
-    }>();
-
-    for (const invoice of invoices) {
-      const dueDate = new Date(invoice.due_date);
-      const daysPastDue = Math.floor((now.getTime() - dueDate.getTime()) / (1000 * 60 * 60 * 24));
-      const amount = invoice.total_amount - (invoice.credit_applied || 0);
-
-      if (!clientAging.has(invoice.client_id)) {
-        clientAging.set(invoice.client_id, {
-          client_id: invoice.client_id,
-          client_name: invoice.client_name,
-          current: 0,
-          days_30: 0,
-          days_60: 0,
-          days_90: 0,
-          days_over_90: 0,
-          total_outstanding: 0
-        });
+    // A client-restricted caller (bundle rule) sees their own clients' receivables
+    // only, and asking about a client outside that set is refused rather than
+    // answered with an empty report. An API key resolves to its owning user, so
+    // the same rule applies to key traffic.
+    const caller = context?.user ?? (context?.userId ? { user_id: context.userId, tenant } : null);
+    if (caller) {
+      const scope = await resolveReportClientScope(knex, { tenant, user: caller as any });
+      if (scope.narrowed) {
+        const narrowed = scope.narrowTable(query, 'invoices as i');
+        if (narrowed.ok === false) {
+          throw new ForbiddenError('Permission denied: this report cannot be limited to your clients');
+        }
+        if (clientId && !(await scope.permitsClient(knex, tenant, clientId))) {
+          throw new ForbiddenError('Permission denied: Cannot read this client');
+        }
       }
-
-      const aging = clientAging.get(invoice.client_id)!;
-
-      if (daysPastDue <= 0) {
-        aging.current += amount;
-      } else if (daysPastDue <= 30) {
-        aging.days_30 += amount;
-      } else if (daysPastDue <= 60) {
-        aging.days_60 += amount;
-      } else if (daysPastDue <= 90) {
-        aging.days_90 += amount;
-      } else {
-        aging.days_over_90 += amount;
-      }
-
-      aging.total_outstanding += amount;
     }
 
-    const clients = Array.from(clientAging.values());
-    
-    // Calculate summary totals
-    const summary = {
-      total_current: clients.reduce((sum, c) => sum + c.current, 0),
-      total_30_days: clients.reduce((sum, c) => sum + c.days_30, 0),
-      total_60_days: clients.reduce((sum, c) => sum + c.days_60, 0),
-      total_90_days: clients.reduce((sum, c) => sum + c.days_90, 0),
-      total_over_90_days: clients.reduce((sum, c) => sum + c.days_over_90, 0),
-      grand_total: clients.reduce((sum, c) => sum + c.total_outstanding, 0)
-    };
+    const invoices = await query.select(
+      'i.invoice_id', 'i.client_id', 'i.currency_code', 'i.total_amount', 'i.credit_applied',
+      'c.client_name', 'c.default_currency_code',
+      knex.raw("to_char(i.due_date AT TIME ZONE 'UTC', 'YYYY-MM-DD') as due_day"),
+    );
+    const paidByInvoice = await this.netPaymentsByInvoice(
+      knex, tenant, invoices.map(invoice => invoice.invoice_id), today, timeZone,
+    );
+    const sections = buildArAgingSections(invoices.map(invoice => ({
+      invoiceId: invoice.invoice_id,
+      invoiceNumber: null,
+      clientId: invoice.client_id,
+      clientName: invoice.client_name,
+      currencyCode: invoice.currency_code,
+      dueDate: invoice.due_day,
+      totalAmount: invoice.total_amount,
+      creditApplied: invoice.credit_applied,
+      paidAmount: paidByInvoice.get(invoice.invoice_id) ?? 0,
+    })), Date.parse(`${today}T00:00:00Z`));
 
+    // The original API has one numeric summary and its matching client rows.
+    // Keep that projection in the configured currency when present, otherwise
+    // the first outstanding currency. Never combine sections to populate it.
+    const preferred = (clientId && invoices[0]?.default_currency_code) ||
+      (await scopedDb.table('default_billing_settings').first('default_currency_code'))?.default_currency_code || 'USD';
+    if (!sections.length) {
+      sections.push({ currencyCode: preferred, clients: [], totals: emptyArAgingBucketTotals(), total: 0, invoiceCount: 0 });
+    }
+    const byCurrency = sections.map(({ currencyCode, clients, totals, total }) => ({
+      currency_code: currencyCode,
+      summary: {
+        total_current: totals.current,
+        total_30_days: totals.d1To30,
+        total_60_days: totals.d31To60,
+        total_90_days: totals.d61To90,
+        total_over_90_days: totals.d90Plus,
+        grand_total: total,
+      },
+      clients: clients.map(row => ({
+        currency_code: currencyCode,
+        client_id: row.clientId,
+        client_name: row.clientName,
+        current: row.buckets.current,
+        days_30: row.buckets.d1To30,
+        days_60: row.buckets.d31To60,
+        days_90: row.buckets.d61To90,
+        days_over_90: row.buckets.d90Plus,
+        total_outstanding: row.total,
+      })),
+    }));
     const report: AgingReport = {
-      report_date: reportDate,
-      summary,
-      clients
+      report_date: reportDate.toISOString(),
+      ...(byCurrency.find(section => section.currency_code === preferred) ?? byCurrency[0]),
+      by_currency: byCurrency,
     };
 
     return {
@@ -1459,6 +1516,39 @@ export class FinancialService extends BaseService<ITransaction> {
         }
       ] : []
     };
+  }
+
+  /**
+   * Net payments per invoice, in cents. Read keyed by the invoice ids the
+   * caller's (already client-narrowed) query admitted, so no payment row is
+   * read for an invoice the caller may not see.
+   */
+  private async netPaymentsByInvoice(
+    knex: Knex,
+    tenant: string,
+    invoiceIds: string[],
+    today: string,
+    timeZone: string,
+  ): Promise<Map<string, number>> {
+    const paid = new Map<string, number>();
+    const ids = invoiceIds.filter(Boolean);
+    if (ids.length === 0) return paid;
+
+    const CHUNK = 1000;
+    for (let index = 0; index < ids.length; index += CHUNK) {
+      const rows = await tenantDb(knex, tenant)
+        .table('invoice_payments')
+        .whereIn('invoice_id', ids.slice(index, index + CHUNK))
+        .modify(whereSettledPayment, today, timeZone)
+        .groupBy('invoice_id')
+        .select('invoice_id')
+        .sum({ paid_amount: 'amount' }) as Array<{ invoice_id: string; paid_amount: string | number | null }>;
+      for (const row of rows) {
+        paid.set(row.invoice_id, (paid.get(row.invoice_id) ?? 0) + Number(row.paid_amount ?? 0));
+      }
+    }
+
+    return paid;
   }
 
   /**
@@ -1625,7 +1715,7 @@ export class FinancialService extends BaseService<ITransaction> {
    *
    * This is a dispatcher, not an engine: each id is one independent canonical
    * command (BULK_INVOICE_COMMANDS) that owns its invariants, locking and audit
-   * row. The per-operation permission is checked once, before any id is touched.
+   * row. Permissions are checked before any id is touched and at each item boundary.
    * Send is unsupported until canonical recipient delivery is implemented.
    * There is deliberately no outer transaction — the canonical engines own theirs,
    * so one failing id cannot roll back (or be committed by) another.
@@ -1639,17 +1729,20 @@ export class FinancialService extends BaseService<ITransaction> {
       throw new BadRequestError(`Unsupported operation: ${String(operation.operation)}`);
     }
 
-    // Coarse gate first, then the command's own lifecycle authority.
+    // Service-level checks protect non-route callers too. Preserve the coarse
+    // API surface permission as well as the canonical lifecycle permission.
     await this.validatePermissions('update', 'invoice', context);
     await this.validatePermissions(command.permission, 'invoice', context);
 
     const { knex } = await this.getKnex();
     const invoices = new InvoiceService();
-
     const results: BulkOperationResult['results'] = [];
 
     for (const invoiceId of operation.invoice_ids) {
       try {
+        // Recheck at the per-invoice boundary so revoked access cannot authorize
+        // later commands in a long batch.
+        await this.validatePermissions(command.permission, 'invoice', context);
         const invoice = await command.run(invoices, invoiceId, operation.parameters ?? {}, context);
         results.push({
           id: invoiceId,
@@ -1672,7 +1765,6 @@ export class FinancialService extends BaseService<ITransaction> {
         } else {
           console.error(`[FinancialService.bulkInvoiceOperation] ${operation.operation} failed for ${invoiceId}`, error);
           results.push({ id: invoiceId, success: false, error: 'Unexpected error processing invoice' });
-
         }
       }
     }
@@ -1680,10 +1772,10 @@ export class FinancialService extends BaseService<ITransaction> {
     const successful = results.filter(r => r.success).length;
     const failed = results.length - successful;
 
-
     // One summary audit row recording the canonical per-id outcomes. The
     // canonical engines wrote their own per-invoice rows already.
     await withTransaction(knex, (trx) => auditLog(trx, {
+      tenant: context.tenant,
       userId: context.userId,
       operation: 'bulk_invoice_operation',
       tableName: 'invoices',
@@ -1723,16 +1815,6 @@ export class FinancialService extends BaseService<ITransaction> {
     };
   }
 
-  /**
-   * Bulk approve / reject / reverse existing transactions.
-   *
-   * `approve` and `reject` set the transaction status. `reverse` posts a
-   * compensating transaction (negated amount, linked to the original via
-   * related_transaction_id), recomputes the running balance, marks the original
-   * reversed. Available credit is derived from credit-tracking rows, so there
-   * is no client balance cache to synchronize.
-   * Each id is processed independently; one failure does not abort the rest.
-   */
   async bulkTransactionOperation(
     operation: BulkTransactionOperation,
     context: ServiceContext
@@ -1824,6 +1906,7 @@ export class FinancialService extends BaseService<ITransaction> {
       }
 
       await auditLog(trx, {
+        tenant: context.tenant,
         userId: context.userId,
         viaPrincipalUserId: context.viaPrincipalUserId ?? null,
         operation: 'bulk_transaction_operation',
@@ -1904,6 +1987,9 @@ export class FinancialService extends BaseService<ITransaction> {
             if (!credit) {
               throw new NotFoundError('Credit not found');
             }
+            if (credit.refund_origin_leg_id) {
+              throw new ConflictError('Refund credits do not expire');
+            }
             const now = new Date().toISOString();
 
             if (operation.operation === 'expire') {
@@ -1965,6 +2051,7 @@ export class FinancialService extends BaseService<ITransaction> {
 
     await withTransaction(knex, async (trx) => {
       await auditLog(trx, {
+        tenant: context.tenant,
         userId: context.userId,
         viaPrincipalUserId: context.viaPrincipalUserId ?? null,
         operation: 'bulk_credit_operation',
@@ -2005,22 +2092,7 @@ export class FinancialService extends BaseService<ITransaction> {
   async getPaymentTerms(context?: ServiceContext): Promise<FinancialResponse<Array<{ id: string; name: string }>>> {
     const { knex, tenant } = await this.getKnex();
 
-    const hasPaymentTermsTable = await knex.schema.hasTable('payment_terms');
-    if (!hasPaymentTermsTable) {
-      return {
-        data: paymentTermOptions(),
-        links: []
-      };
-    }
-
-    const terms = await tenantDb(knex, tenant).unscoped(
-      'payment_terms',
-      'optional global payment terms reference table; clients store selected payment_terms as a column'
-    )
-      .select({ id: 'term_code', name: 'term_name' })
-      .where({ is_active: true })
-      .orderBy('sort_order', 'asc');
-
+    const terms = (await listPaymentTerms(knex, tenant)).map(({ id, name }) => ({ id, name }));
     return {
       data: terms,
       links: []

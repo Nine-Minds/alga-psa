@@ -1,8 +1,9 @@
-import { Agent, fetch } from 'undici';
 import type { LookupFunction } from 'node:net';
+import { Agent, fetch } from 'undici';
+import { isGlobalUnicastAddress } from '../net/publicAddress';
+import { MAX_WEBHOOK_RESPONSE_BODY_CHARS, readBoundedResponseText } from './responseBody';
 import {
   assertSafeWebhookUrl,
-  isGlobalUnicastAddress,
   isPrivateWebhookTargetAllowed,
   resolveValidatedAddresses,
   UnsafeWebhookTargetError,
@@ -28,6 +29,8 @@ export interface TransportRequest {
   headers: Record<string, string>;
   body: string | undefined;
   verifySsl: boolean;
+  /** Callbacks supplied by an MCP client: verified HTTPS only, no redirects, no private-target override. */
+  strictCallback?: boolean;
   signal: AbortSignal;
 }
 
@@ -87,10 +90,20 @@ export async function sendWithValidatedRedirects(
   request: TransportRequest,
   isAddressAllowed: AddressPolicy = isGlobalUnicastAddress,
 ): Promise<TransportResponse> {
-  const allowPrivate = isPrivateWebhookTargetAllowed();
+  const allowPrivate = !request.strictCallback && isPrivateWebhookTargetAllowed();
   const policy: AddressPolicy = allowPrivate ? () => true : isAddressAllowed;
 
   let current = new URL(request.url);
+  if (
+    request.strictCallback
+    && (current.protocol !== 'https:'
+      || !request.verifySsl
+      || current.username
+      || current.password
+      || current.hash)
+  ) {
+    throw new UnsafeWebhookTargetError('Invalid HTTPS callback');
+  }
   let method = request.method;
   let body = request.body;
   let headers = { ...request.headers };
@@ -131,12 +144,19 @@ export async function sendWithValidatedRedirects(
           ok: response.ok,
           status: response.status,
           headers: Object.fromEntries(response.headers.entries()),
-          text: await response.text(),
+          text: await readBoundedResponseText(
+            response.body,
+            MAX_WEBHOOK_RESPONSE_BODY_CHARS,
+            request.signal,
+          ),
         };
       }
 
       await response.body?.cancel().catch(() => undefined);
 
+      if (request.strictCallback) {
+        throw new WebhookRedirectError('Callback redirects are forbidden');
+      }
       if (hop >= MAX_REDIRECT_HOPS) {
         throw new WebhookRedirectError(`Webhook target exceeded ${MAX_REDIRECT_HOPS} redirects`);
       }

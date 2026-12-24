@@ -75,6 +75,7 @@
       "loadPermissions": "No se pudieron cargar los permisos.",
       "loadCurrentUser": "No se pudo cargar el usuario actual.",
       "unknown": "Se produjo un error desconocido",
+      "deepLinkEntryUnavailable": "No se pudo abrir esa entrada de la agenda. Puede que se haya eliminado o que no tengas acceso a ella.",
       "deleteFailed": "No se pudo eliminar la entrada del programa",
       "deleteUnexpected": "Se produjo un error al eliminar la entrada del programa.",
       "updateFailed": "No se pudo actualizar la entrada del cronograma: {{error}}",
@@ -196,7 +197,6 @@
       }
     },
     "detail": {
-      "back": "← Volver a la lista",
       "title": "Detalles de la solicitud",
       "section": {
         "requestInformation": "Solicitar información"
@@ -337,7 +337,7 @@
         "label": "Reserva anticipada predeterminada (días)"
       },
       "minimumNoticeHours": {
-        "label": "Aviso Mínimo (Horas)"
+        "label": "Aviso mínimo (horas)"
       },
       "actions": {
         "save": "Guardar configuración general"
@@ -411,8 +411,7 @@
       },
       "actions": {
         "save": "Guardar horas de usuario",
-        "retry": "Reintentar",
-        "saving": "Guardando..."
+        "retry": "Reintentar"
       },
       "feedback": {
         "selectUserError": "Por favor seleccione un usuario",
@@ -472,18 +471,37 @@
         "noLimit": "Sin límite"
       },
       "actions": {
-        "save": "Guardar reglas de servicio"
+        "save": "Guardar reglas de servicio",
+        "savePortalBooking": "Guardar la configuración de reservas del portal"
       },
       "feedback": {
         "selectServiceError": "Por favor seleccione un servicio",
         "saveSuccess": "Reglas de servicio guardadas",
         "saveError": "No se pudieron guardar las reglas del servicio",
         "deleteSuccess": "Reglas de servicio eliminadas",
-        "deleteError": "No se pudieron eliminar las reglas del servicio"
+        "deleteError": "No se pudieron eliminar las reglas del servicio",
+        "portalBookingSaveSuccess": "Configuración de reservas del portal del cliente guardada"
       },
       "deleteDialog": {
         "title": "Eliminar reglas del servicio",
         "message": "¿Está seguro de que desea eliminar las reglas de {{serviceName}}? Esta acción no se puede deshacer."
+      },
+      "portalBooking": {
+        "title": "Reservas en el portal del cliente",
+        "description": "Lo que ven los clientes cuando solicitan una cita desde el portal."
+      },
+      "portalHideContractServices": {
+        "label": "Mostrar en el portal del cliente solo los servicios configurados para reserva",
+        "help": "Oculta los servicios que los clientes heredan de sus contratos: el portal muestra únicamente los servicios configurados arriba con «Permitir reserva sin contrato»."
+      },
+      "portalDefaultService": {
+        "label": "Servicio de reserva predeterminado",
+        "none": "Sin valor predeterminado: el cliente elige",
+        "help": "Se preselecciona para los clientes, de modo que nunca deban elegir un servicio. Elija uno de sus servicios configurados: hasta entonces no se preselecciona ninguno."
+      },
+      "portalShowServiceRates": {
+        "label": "Mostrar las tarifas de los servicios a los clientes",
+        "help": "Si se desactiva, los clientes nunca ven el precio de un servicio al reservar."
       }
     },
     "exceptions": {
@@ -553,8 +571,6 @@
         "placeholder": "00000000-0000-0000-0000-000000000000"
       },
       "actions": {
-        "save": "Guardar",
-        "saving": "Guardando...",
         "verify": "Verificar",
         "verifying": "Verificando...",
         "openRunbook": "Abrir runbook de configuración"
@@ -620,7 +636,6 @@
     "actions": {
       "cancel": "Cancelar",
       "close": "Cerrar",
-      "save": "Guardar",
       "delete": "Eliminar entrada"
     },
     "workItem": {
@@ -821,9 +836,7 @@
       "description": "Libre/ocupado solo muestra cuándo está ocupado. Ver detalles muestra sus entradas, excepto las privadas. Editar además permite añadir y cambiar entradas por usted."
     },
     "actions": {
-      "cancel": "Cancelar",
-      "saving": "Guardando...",
-      "save": "Guardar"
+      "cancel": "Cancelar"
     },
     "settings": {
       "title": "Uso compartido del calendario",

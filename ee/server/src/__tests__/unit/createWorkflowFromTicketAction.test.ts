@@ -139,6 +139,7 @@ describe('createWorkflowFromTicketAction', () => {
     expect(m.auditLog).toHaveBeenCalledWith(
       m.trx,
       expect.objectContaining({
+        tenant: 'tenant-1',
         userId: 'user-1',
         operation: 'workflow_definition_create_from_ticket',
         tableName: 'workflow_definitions',
@@ -146,10 +147,9 @@ describe('createWorkflowFromTicketAction', () => {
         changedData: { sourceTicketId: TICKET_ID, include: input.include, triggerEventName: null },
       })
     );
-    // The audit must run on the tenant-scoped trx, with the tenant GUC set first.
+    // The audit runs in the transaction with its owner supplied explicitly.
     expect(m.auditLog.mock.calls[0][0]).toBe(m.trx);
-    expect(m.trx.raw).toHaveBeenCalledWith("select set_config('app.current_tenant', ?, true)", ['tenant-1']);
-    expect(m.trx.raw.mock.invocationCallOrder[0]).toBeLessThan(m.auditLog.mock.invocationCallOrder[0]);
+    expect(m.trx.raw).not.toHaveBeenCalled();
   });
 
   it('resolves an event trigger from the catalog server-side, never from the client', async () => {
@@ -169,8 +169,7 @@ describe('createWorkflowFromTicketAction', () => {
       m.trx,
       expect.objectContaining({ changedData: expect.objectContaining({ triggerEventName: 'TICKET_CREATED' }) })
     );
-    expect(m.trx.raw).toHaveBeenCalledWith("select set_config('app.current_tenant', ?, true)", ['tenant-1']);
-    expect(m.trx.raw.mock.invocationCallOrder[0]).toBeLessThan(m.auditLog.mock.invocationCallOrder[0]);
+    expect(m.trx.raw).not.toHaveBeenCalled();
   });
 
   it('maps a Forbidden from createWorkflowDefinitionAction to a permission error and does not audit', async () => {

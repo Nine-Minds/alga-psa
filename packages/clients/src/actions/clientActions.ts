@@ -1,14 +1,19 @@
 'use server'
 
+import { assertPaymentTermAssignment, InvalidPaymentTermError } from '@alga-psa/shared/billingClients/paymentTermValidation';
+import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
+import { removeInvoiceCopyRecipientsForClient } from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
+import { CLIENT_BILLING_PERMISSION, canReadClientBilling, omitClientBillingColumns, projectClientForSubject, projectClientsForSubject } from '@alga-psa/auth/lib/clientBillingProjection';
 import { trackContactUpdates } from '@alga-psa/shared/lib/contacts/contactEvents';
 import { deactivateClientScopedChecklistTemplates } from '@alga-psa/shared/lib/ticketChecklists';
 import { deactivateClientScopedTicketTemplates } from '@alga-psa/shared/lib/ticketTemplates';
-import type { DeletionValidationResult, IClient, IClientWithLocation } from '@alga-psa/types';
+import type { DeletionValidationResult, IClient, IClientWithLocation, IUserWithRoles } from '@alga-psa/types';
 import { createTenantKnex, registerAfterCommit, tenantDb, withTransaction } from '@alga-psa/db';
 import { unparseCSV, isEnterprise } from '@alga-psa/core';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
+import { assertClientPatchKeepsSeatArrangement, ClientSeatArrangementError } from '@alga-psa/core/config/deletion';
 import { preCheckDeletion } from '@alga-psa/auth';
-import { parseClientCsvBoolean } from '../lib/clientCsvFields';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { revalidatePath } from 'next/cache';
 import { localizeActionError, withAuth } from '@alga-psa/auth';
 import {
@@ -16,13 +21,13 @@ import {
   assertMspPermission,
   hasMspOrClientPortalOwnClientPermission,
   hasMspPermission,
+  hasMspPermissions,
   isClientPortalUser,
 } from '../lib/authHelpers';
 import { getClientLogoUrlAsync, getClientLogoUrlsBatchAsync, getClientWideLogoUrlAsync } from '../lib/documentsHelpers';
 import { uploadEntityImage, deleteEntityImage, recropEntityLogo, parseLogoCrop } from '@alga-psa/storage';
 import type { LogoCropRect } from '@alga-psa/storage';
 import { Knex } from 'knex';
-import { createTag, findTagsByEntityId } from '@alga-psa/tags/actions/tagActions';
 import { deleteEntityTags } from '@alga-psa/tags/lib/tagCleanup';
 import { ClientModel } from '@alga-psa/shared/models/clientModel';
 import { publishWorkflowEvent, publishNonCatalogWorkflowEvent } from '@alga-psa/event-bus/publishers';
@@ -46,11 +51,8 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { applyClientListIndexedSearchFilter } from '../lib/listSearchSql';
 import { CLIENT_SINCE_FORMAT_MESSAGE, toClientSinceDate, withClientSinceDateString } from '../lib/clientSince';
-import { normalizeClientType } from '../lib/normalizeClientType';
-import { clientCoreFieldsSchema, normalizePhone, parseSubmittedFields } from '@alga-psa/validation';
+import { clientCoreFieldsSchema, parseSubmittedFields } from '@alga-psa/validation';
 import { isStructuralFailure, type StructuralResult } from '../lib/structuralResult';
-import { resolveTenantDefaultCountry } from '@alga-psa/tenancy/lib/tenantDefaultCountry';
-import { queueClientLocationCreated, queueClientLocationUpdated } from '../lib/clientLocationEvents';
 import { mergeClientWebsiteUpdate } from '../lib/clientWebsiteUpdate';
 
 const CLIENT_PORTAL_MUTABLE_CLIENT_PROPERTIES = new Set([
@@ -90,6 +92,10 @@ function tenantScopedTable(
 }
 
 function updateClientExpectedErrorFrom(error: unknown, clientName?: string | null): ClientUpdateActionError | null {
+  if (error instanceof InvalidPaymentTermError) return actionError(error.message, 'msp/clients:errors.billingProfile.invalidPaymentTerms');
+  if (error instanceof ClientSeatArrangementError) {
+    return actionError(error.message, error.i18nKey);
+  }
   if (error instanceof Error) {
     if (error.message.includes('Permission denied')) {
       return permissionError(error.message);
@@ -354,11 +360,15 @@ export const updateClient = withAuth(async (user, { tenant }, clientId: string, 
         }
       });
 
-      // Explicitly set fields to null if they're not in updateData but should be cleared
-      if (!isClientPortalUpdate && !permittedUpdateData.hasOwnProperty('billing_contact_id')) {
+      // Explicitly set fields to null if they're not in updateData but should be cleared.
+      // Absence only means "cleared" for a subject who was shown these columns: a subject without billing
+      // permission reads the client without them (clientBillingProjection), so saving that row back must
+      // leave them untouched.
+      const billingColumnsWereVisible = !isClientPortalUpdate && await canReadClientBilling(user, trx);
+      if (billingColumnsWereVisible && !permittedUpdateData.hasOwnProperty('billing_contact_id')) {
         updateObject.billing_contact_id = null;
       }
-      if (!isClientPortalUpdate && !permittedUpdateData.hasOwnProperty('billing_email')) {
+      if (billingColumnsWereVisible && !permittedUpdateData.hasOwnProperty('billing_email')) {
         updateObject.billing_email = null;
       }
 
@@ -379,6 +389,10 @@ export const updateClient = withAuth(async (user, { tenant }, clientId: string, 
 
       console.log('Final updateObject being sent to database:', JSON.stringify(updateObject, null, 2));
       console.log('Update contains is_inactive:', 'is_inactive' in updateObject, 'value:', updateObject.is_inactive);
+
+      // LEVERAGE: pattern client-inactive-write — every clients.is_inactive write asks the seat arrangement guard in its transaction
+      await assertPaymentTermAssignment(trx, tenant, updateObject.payment_terms, currentClient.payment_terms);
+      await assertClientPatchKeepsSeatArrangement(trx, tenant, clientId, updateObject);
 
       const [updatedClient] = await tenantScopedTable(trx, 'clients', tenant)
         .where({ client_id: clientId })
@@ -529,7 +543,8 @@ export const updateClient = withAuth(async (user, { tenant }, clientId: string, 
     }
 
     console.log('Updated client data:', updatedClientWithLogo);
-    return updatedClientWithLogo;
+    // Client-portal updates return the portal user's own client unchanged; MSP callers get the billing projection.
+    return isClientPortalUpdate ? updatedClientWithLogo : projectClientForSubject(user, updatedClientWithLogo, db);
   } catch (error) {
     console.error('Error updating client:', error);
     if (error instanceof ClientStructuralError) {
@@ -721,14 +736,28 @@ function buildDefaultClientLocationSubquery(trx: Knex.Transaction, tenant: strin
     .as('cl');
 }
 
+/**
+ * Which record kinds the client-list search may match through. Asked only when
+ * there is a search term: an unfiltered list never reads these permissions.
+ */
+async function clientListSearchPermissions(user: IUserWithRoles, searchTerm: string | undefined): Promise<string[]> {
+  if (!searchTerm?.trim()) return [];
+  const permissions = ['client:read'];
+  if (await hasMspPermission(user, 'document', 'read')) permissions.push('document:read');
+  if (await hasMspPermission(user, 'interaction', 'read')) permissions.push('interaction:read');
+  return permissions;
+}
+
 export const getAllClientsPaginated = withAuth(async (user, { tenant }, params: ClientPaginationParams = {}): Promise<PaginatedClientsResponse> => {
-  await assertMspPermission(user, 'client', 'read', 'Permission denied: Cannot read clients');
-  const searchPermissions = ['client:read'];
-  if (await hasMspPermission(user, 'document', 'read')) {
-    searchPermissions.push('document:read');
-  }
-  if (await hasMspPermission(user, 'interaction', 'read')) {
-    searchPermissions.push('interaction:read');
+  // One roles load answers the read check and the billing projection, so the projection costs the
+  // client list (a budgeted hot path) no extra statement.
+  // LEVERAGE: pattern request-scoped-permissions — each hasPermission reloads the user's roles; hot paths batch by hand (here, getConsolidatedTicketData). A per-request permission set would make every later check free.
+  const [canReadClients, billingVisible] = await hasMspPermissions(user, [
+    { resource: 'client', action: 'read' },
+    CLIENT_BILLING_PERMISSION,
+  ]);
+  if (!canReadClients) {
+    throw new Error('Permission denied: Cannot read clients');
   }
 
   const {
@@ -745,6 +774,7 @@ export const getAllClientsPaginated = withAuth(async (user, { tenant }, params: 
     sortDirection = 'asc'
   } = params;
 
+  const searchPermissions = await clientListSearchPermissions(user, searchTerm);
   const { knex: db } = await createTenantKnex();
 
   try {
@@ -755,6 +785,8 @@ export const getAllClientsPaginated = withAuth(async (user, { tenant }, params: 
       // Build the base query with client_locations join
       const scopedDb = tenantDb(trx, tenant);
       let baseQuery = scopedDb.table('clients as c');
+      // Bundle client scope: part of the query, so the count and the page agree.
+      (await (await createClientScopeContext(trx, tenant, user)).narrowing('client', 'c')).apply(baseQuery);
       scopedDb.tenantJoin(baseQuery, 'users as u', 'c.account_manager_id', 'u.user_id', { type: 'left' });
       scopedDb.tenantJoinSubquery(baseQuery, buildDefaultClientLocationSubquery(trx, tenant), 'c.client_id', 'cl.client_id', {
         type: 'left',
@@ -795,14 +827,15 @@ export const getAllClientsPaginated = withAuth(async (user, { tenant }, params: 
         baseQuery = baseQuery.whereIn('c.client_id', tagSubquery);
       }
 
-      // Get total count
-      const countResult = await baseQuery.clone().countDistinct('c.client_id as count').first();
-      const totalCount = parseInt(countResult?.count as string || '0', 10);
+      // The total is counted from the same scoped, filtered base (before the display-only join below).
+      // It runs after the page read so a short first page can skip it.
+      const countQuery = baseQuery.clone();
 
       // Get paginated clients with location data and default flag
       let clientsQuery = scopedDb
         .tenantJoin(baseQuery, 'tenant_companies as tc', 'c.client_id', 'tc.client_id', { type: 'left' })
         .select(
+          // LEVERAGE: friction client-list-columns — the list select takes every clients column ('c.*'); callers share this query, so a list-only projection needs its own layer
           'c.*',
           'tc.is_default',
           trx.raw(`CASE WHEN u.first_name IS NOT NULL AND u.last_name IS NOT NULL THEN CONCAT(u.first_name, ' ', u.last_name) ELSE NULL END as account_manager_full_name`),
@@ -854,6 +887,16 @@ export const getAllClientsPaginated = withAuth(async (user, { tenant }, params: 
         .limit(pageSize)
         .offset(offset);
 
+      // A first page that is not full holds the whole scoped result, so its distinct ids are the total and
+      // the count statement is skipped; a full first page, or any later page, counts as before.
+      let totalCount: number;
+      if (offset === 0 && pageSize > 0 && clients.length < pageSize) {
+        totalCount = new Set(clients.map((client: { client_id: string }) => client.client_id)).size;
+      } else {
+        const countResult = await countQuery.countDistinct('c.client_id as count').first();
+        totalCount = parseInt(countResult?.count as string || '0', 10);
+      }
+
       return { clients, totalCount };
     });
 
@@ -879,7 +922,7 @@ export const getAllClientsPaginated = withAuth(async (user, { tenant }, params: 
     }
 
     return {
-      clients: clientsWithLogos as IClient[],
+      clients: (billingVisible ? clientsWithLogos : clientsWithLogos.map(omitClientBillingColumns)) as IClient[],
       totalCount: result.totalCount,
       page,
       pageSize,
@@ -897,13 +940,6 @@ export const getClientsWithBillingCycleRangePaginated = withAuth(async (
   params: ClientPaginationParams & { dateRange?: BillingCycleDateRange }
 ): Promise<PaginatedClientsResponse> => {
   await assertMspPermission(user, 'client', 'read', 'Permission denied: Cannot read clients');
-  const searchPermissions = ['client:read'];
-  if (await hasMspPermission(user, 'document', 'read')) {
-    searchPermissions.push('document:read');
-  }
-  if (await hasMspPermission(user, 'interaction', 'read')) {
-    searchPermissions.push('interaction:read');
-  }
 
   const {
     page = 1,
@@ -919,6 +955,7 @@ export const getClientsWithBillingCycleRangePaginated = withAuth(async (
     dateRange
   } = params;
 
+  const searchPermissions = await clientListSearchPermissions(user, searchTerm);
   const { knex: db } = await createTenantKnex();
 
   try {
@@ -927,6 +964,8 @@ export const getClientsWithBillingCycleRangePaginated = withAuth(async (
     const result = await withTransaction(db, async (trx: Knex.Transaction) => {
       const scopedDb = tenantDb(trx, tenant);
       let baseQuery = scopedDb.table('clients as c');
+      // Bundle client scope: part of the query, so the count and the page agree.
+      (await (await createClientScopeContext(trx, tenant, user)).narrowing('client', 'c')).apply(baseQuery);
       scopedDb.tenantJoin(baseQuery, 'users as u', 'c.account_manager_id', 'u.user_id', { type: 'left' });
       scopedDb.tenantJoinSubquery(baseQuery, buildDefaultClientLocationSubquery(trx, tenant), 'c.client_id', 'cl.client_id', {
         type: 'left',
@@ -1052,7 +1091,7 @@ export const getClientsWithBillingCycleRangePaginated = withAuth(async (
     }
 
     return {
-      clients: clientsWithLogos as IClient[],
+      clients: (await projectClientsForSubject(user, clientsWithLogos)) as IClient[],
       totalCount: result.totalCount,
       page,
       pageSize,
@@ -1111,7 +1150,7 @@ export const validateClientDeletion = withAuth(async (
     return {
       canDelete: false,
       code: 'IS_DEFAULT',
-      message: 'Cannot delete the default client. Please set another client as default in General Settings first.',
+      message: 'Cannot delete the default client. Please set another client as default in General settings first.',
       dependencies: [],
       alternatives: []
     };
@@ -1133,18 +1172,21 @@ function tailorClientDeleteAlternatives(
   const contactDependency = result.dependencies.find((d) => d.type === 'contact');
   const hasContacts = (contactDependency?.count ?? 0) > 0;
 
+  // A live seat arrangement refuses inactivation too, so it is not offered as the way out.
+  const hasSeatArrangement = result.dependencies.some((d) => d.type === 'co_managed_seat_arrangement' && d.count > 0);
+
   const alternatives = result.alternatives.flatMap((alt) => {
     if (alt.action !== 'deactivate') return [alt];
-    if (clientIsInactive) return [];
+    if (clientIsInactive || hasSeatArrangement) return [];
     if (hasContacts) {
       return [
         {
           action: 'deactivate_client_only',
-          label: 'Client Only',
+          label: 'Client only',
           description: 'Deactivate the client but leave its contacts active.',
           warning: alt.warning
         },
-        { ...alt, label: 'Client & Contacts' }
+        { ...alt, label: 'Client & contacts' }
       ];
     }
     return [alt];
@@ -1204,14 +1246,26 @@ export const deleteClient = withAuth(async (user, { tenant }, clientId: string):
         success: false,
         canDelete: false,
         code: 'IS_DEFAULT',
-        message: 'Cannot delete the default client. Please set another client as default in General Settings first.',
+        message: 'Cannot delete the default client. Please set another client as default in General settings first.',
         dependencies: [],
         alternatives: []
       };
     }
 
-    const result = await deleteEntityWithValidation('client', clientId, db, tenant, async (trx, tenantId) => {
+    const removeClient = async (trx: Knex.Transaction, tenantId: string) => {
       await deleteEntityTags(trx, clientId, 'client');
+
+      // A knowledge base article restricted to this client loses the client, not the
+      // restriction: it stays `restricted` with one fewer client — hidden — rather than
+      // becoming readable by everyone. Deleted explicitly because a foreign key does not
+      // act on its own on Citus.
+      const deletedArticleRestrictions = await tenantScopedTable(trx, 'kb_article_clients', tenantId)
+        .where({ client_id: clientId })
+        .delete();
+
+      if (deletedArticleRestrictions > 0) {
+        console.log(`Deleted ${deletedArticleRestrictions} knowledge base article client restrictions`);
+      }
 
       const deletedTaxSettings = await tenantScopedTable(trx, 'client_tax_settings', tenantId)
         .where({ client_id: clientId })
@@ -1257,6 +1311,17 @@ export const deleteClient = withAuth(async (user, { tenant }, clientId: string):
       // settings, cycles, contracts, locations — and before the client itself.
       // A restrict-mode FK means a missed reference surfaces here rather than
       // leaving an orphan.
+      // RMM organisations stay mapped to nothing; the client's maintenance
+      // windows go with it. Neither foreign key acts on its own on Citus.
+      await tenantScopedTable(trx, 'rmm_organization_mappings', tenantId)
+        .where({ client_id: clientId })
+        .update({ client_id: null, billing_profile_id: null, updated_at: new Date().toISOString() });
+      await tenantScopedTable(trx, 'rmm_maintenance_windows', tenantId)
+        .where({ client_id: clientId })
+        .delete();
+
+      await removeInvoiceCopyRecipientsForClient(trx, tenantId, clientId);
+
       const deletedBillingProfiles = await tenantScopedTable(trx, 'client_billing_profiles', tenantId)
         .where({ client_id: clientId })
         .delete();
@@ -1317,6 +1382,12 @@ export const deleteClient = withAuth(async (user, { tenant }, clientId: string):
       if (!deleted || deleted === 0) {
         throw new Error('Client record not found or could not be deleted');
       }
+    };
+    const result = await withTransaction(db, async (trx: Knex.Transaction) => {
+      // Billing writers lock billing, then reference the client. Deletion locks
+      // the client row, so it must take the billing lock first or they deadlock.
+      await lockTenantBilling(trx, tenant);
+      return deleteEntityWithValidation('client', clientId, trx, tenant, removeClient);
     });
 
     const counts = result.dependencies.reduce<Record<string, number>>((acc, dependency) => {
@@ -1374,8 +1445,25 @@ export const exportClientsToCSV = withAuth(async (user, { tenant }, clients: ICl
   const { knex } = await createTenantKnex();
 
   const exportData = await withTransaction(knex, async (trx: Knex.Transaction) => {
-    // Fetch location data for all clients
-    const clientIds = clients.map(c => c.client_id);
+    // The browser names WHICH clients to export; it is never trusted for WHAT they contain or whether the caller
+    // may read them. Re-read the requested clients through the same narrowed client query the list uses: an id
+    // outside the caller's client scope (or one that does not exist) is dropped, and every exported value comes
+    // from the database. Rows keep the order the caller asked for.
+    const requestedIds = Array.from(new Set(
+      (Array.isArray(clients) ? clients : [])
+        .map((client) => client?.client_id)
+        .filter((id): id is string => typeof id === 'string' && id.length > 0)
+    ));
+    const readableQuery = tenantDb(trx, tenant).table('clients as c').whereIn('c.client_id', requestedIds);
+    (await (await createClientScopeContext(trx, tenant, user)).narrowing('client', 'c')).apply(readableQuery);
+    const readableRows: IClient[] = requestedIds.length > 0 ? await readableQuery.select('c.*') : [];
+    const readableById = new Map(readableRows.map((row) => [row.client_id, row]));
+    const exportClients = requestedIds
+      .map((id) => readableById.get(id))
+      .filter((client): client is IClient => Boolean(client));
+
+    // Fetch location data for the readable clients
+    const clientIds = exportClients.map(c => c.client_id);
     const locations = await tenantScopedTable(trx, 'client_locations', tenant)
       .whereIn('client_id', clientIds)
       .andWhere('is_default', true);
@@ -1404,7 +1492,7 @@ export const exportClientsToCSV = withAuth(async (user, { tenant }, clients: ICl
     });
 
     // Prepare export data with location fields
-    return clients.map(client => {
+    return exportClients.map(client => {
       const location = locationMap.get(client.client_id) || {};
       const clientTags = tagMap.get(client.client_id) || [];
       const tagNames = clientTags.join(', ');
@@ -1528,6 +1616,8 @@ export const getAllClientIds = withAuth(async (user, { tenant }, params: {
       // Build the base query - same filtering logic as getAllClientsPaginated
       const scopedDb = tenantDb(trx, tenant);
       let baseQuery = scopedDb.table('clients as c');
+      // Bundle client scope: part of the query, so the count and the page agree.
+      (await (await createClientScopeContext(trx, tenant, user)).narrowing('client', 'c')).apply(baseQuery);
 
       // Join with locations for search if needed
       if (searchTerm) {
@@ -1582,11 +1672,15 @@ export const getAllClientIds = withAuth(async (user, { tenant }, params: {
   }
 });
 
+/**
+ * Which of these names already belong to a client the caller may see, ignoring case as the import does. The CSV
+ * import preview asks in batches and needs nothing else of the records.
+ */
 export const checkExistingClients = withAuth(async (
   user,
   { tenant },
   clientNames: string[]
-): Promise<IClient[] | ClientUpdateActionError> => {
+): Promise<string[] | ClientUpdateActionError> => {
   try {
     await assertMspPermission(user, 'client', 'read', 'Permission denied: Cannot read clients');
   } catch (error) {
@@ -1595,481 +1689,15 @@ export const checkExistingClients = withAuth(async (
     throw error;
   }
 
-  const { knex: db } = await createTenantKnex();
-
-  const existingClients = await withTransaction(db, async (trx: Knex.Transaction) => {
-    return await tenantScopedTable(trx, 'clients', tenant)
-      .select('*')
-      .whereIn('client_name', clientNames)
-  });
-
-  return existingClients;
-});
-
-/**
- * Resolve client names (exact, case-sensitive match) to ids. Used by the contacts CSV import so it
- * never needs the whole client list. Returns `{ client_id, client_name }` only.
- */
-export const findClientsByNames = withAuth(async (
-  user,
-  { tenant },
-  names: string[]
-): Promise<Array<{ client_id: string; client_name: string }>> => {
-  await assertMspPermission(user, 'client', 'read', 'Permission denied: Cannot read clients');
-
-  const distinctNames = Array.from(new Set((names ?? []).filter((name) => typeof name === 'string' && name.length > 0)));
-  if (distinctNames.length === 0) return [];
+  const names = Array.from(new Set((clientNames ?? []).map((name) => String(name ?? '').trim().toLowerCase()).filter(Boolean)));
+  if (names.length === 0) return [];
 
   const { knex: db } = await createTenantKnex();
-  return await withTransaction(db, async (trx: Knex.Transaction) => {
-    return await tenantScopedTable(trx, 'clients', tenant)
-      .select('client_id', 'client_name')
-      .whereIn('client_name', distinctNames);
+  return withTransaction(db, async (trx: Knex.Transaction) => {
+    const narrowing = await (await createClientScopeContext(trx, tenant, user)).narrowing('client', 'clients');
+    return narrowing.apply(tenantScopedTable(trx, 'clients', tenant).whereRaw('lower(clients.client_name) = ANY(?)', [names]))
+      .pluck('clients.client_name');
   });
-});
-
-export interface ImportClientResult {
-  success: boolean;
-  message: string;
-  client?: IClient;
-  originalData: Record<string, any>;
-  skipped?: boolean;
-}
-
-function clientImportFailureResults(
-  clientsData: Array<Record<string, any>> | null | undefined,
-  message: string
-): ImportClientResult[] {
-  const rows = clientsData && clientsData.length > 0 ? clientsData : [{}];
-  return rows.map((originalData) => ({
-    success: false,
-    message,
-    originalData,
-  }));
-}
-
-/**
- * CSV import writes clients directly (not through createClient/updateClient), so it reports its own
- * lifecycle events. Publishing waits for the row's transaction to commit.
- */
-function queueImportedClientEvents(
-  trx: Knex.Transaction,
-  tenant: string,
-  userId: string,
-  change: { created: true; after: IClient } | { created: false; before: IClient; after: IClient; updatedFieldKeys: string[] },
-): void {
-  const occurredAt = new Date().toISOString();
-  const actor = maybeUserActor({ user_id: userId });
-  const clientId = change.after.client_id;
-  const ctx = { tenantId: tenant, occurredAt, actor };
-
-  // `in` narrows the union regardless of strictNullChecks (the ee tsconfig is non-strict).
-  if (!('before' in change)) {
-    registerAfterCommit(trx, () => publishWorkflowEvent({
-      eventType: 'CLIENT_CREATED',
-      payload: buildClientCreatedPayload({
-        clientId,
-        clientName: change.after.client_name,
-        createdByUserId: userId,
-        createdAt: occurredAt,
-        status: change.after.is_inactive ? 'inactive' : 'active',
-      }),
-      ctx,
-      idempotencyKey: `client_created:${clientId}`,
-    }), `CLIENT_CREATED client=${clientId}`);
-    return;
-  }
-
-  if (!change.before.is_inactive && change.after.is_inactive) {
-    registerAfterCommit(trx, () => publishWorkflowEvent({
-      eventType: 'CLIENT_ARCHIVED',
-      payload: buildClientArchivedPayload({ clientId, archivedByUserId: userId, archivedAt: occurredAt }),
-      ctx,
-      idempotencyKey: `client_archived:${clientId}:${occurredAt}`,
-    }), `CLIENT_ARCHIVED client=${clientId}`);
-  }
-
-  const updatedPayload = buildClientUpdatedPayload({
-    clientId,
-    before: change.before as any,
-    after: change.after as any,
-    updatedFieldKeys: change.updatedFieldKeys,
-    updatedAt: occurredAt,
-  });
-  if (((updatedPayload as any).updatedFields ?? []).length) {
-    registerAfterCommit(trx, () => publishWorkflowEvent({
-      eventType: 'CLIENT_UPDATED',
-      payload: updatedPayload,
-      ctx,
-      idempotencyKey: `client_updated:${clientId}:${occurredAt}`,
-    }), `CLIENT_UPDATED client=${clientId}`);
-  }
-}
-
-export const importClientsFromCSV = withAuth(async (
-  user,
-  { tenant },
-  clientsData: Array<Record<string, any>>,
-  updateExisting: boolean = false
-): Promise<ImportClientResult[]> => {
-  if (!await hasMspPermission(user, 'client', 'create')) {
-    return clientImportFailureResults(clientsData, 'Permission denied: Cannot create clients');
-  }
-
-  if (updateExisting && !await hasMspPermission(user, 'client', 'update')) {
-    return clientImportFailureResults(clientsData, 'Permission denied: Cannot update clients');
-  }
-
-  const results: ImportClientResult[] = [];
-  const { knex: db } = await createTenantKnex();
-
-  // Resolve the tenant's configured default currency once for the whole import so new
-  // clients adopt it instead of inserting null (which downstream resolves to 'USD').
-  const tenantDefaultBillingSettings = await tenantScopedTable(db, 'default_billing_settings', tenant)
-    .select('default_currency_code')
-    .first();
-  const tenantDefaultCurrencyCode = tenantDefaultBillingSettings?.default_currency_code || 'USD';
-
-  type ImportCountry = { code: string; name: string };
-  const countries = await tenantScopedTable(db, 'countries', tenant)
-    .where({ is_active: true })
-    .select('code', 'name') as ImportCountry[];
-  const countriesByCode = new Map<string, ImportCountry>(
-    countries.map((country) => [country.code.toUpperCase(), country]),
-  );
-  const countriesByName = new Map<string, ImportCountry>(
-    countries.map((country) => [country.name.trim().toLowerCase(), country]),
-  );
-
-  // A row that names no country adopts the tenant's own country, and only then US.
-  const tenantDefaultCountry = await resolveTenantDefaultCountry(db, tenant);
-  const fallbackCountry = (tenantDefaultCountry
-    ? countriesByCode.get(tenantDefaultCountry.code.toUpperCase())
-    : undefined)
-    ?? countriesByCode.get('US');
-
-  const resolveRowCountry = (row: Record<string, any>): ImportCountry => {
-    const rawCode = String(row.country_code ?? '').trim();
-    const rawName = String(row.country ?? '').trim();
-    const country = (rawCode ? countriesByCode.get(rawCode.toUpperCase()) : undefined)
-      ?? (rawName ? countriesByName.get(rawName.toLowerCase()) : undefined)
-      ?? (!rawCode && !rawName ? fallbackCountry : undefined);
-
-    if (!country) {
-      throw new Error(`Unknown country: ${rawCode || rawName}`);
-    }
-
-    return country;
-  };
-
-  const parseCsvBoolean = parseClientCsvBoolean;
-
-  const hasLocationData = (row: Record<string, any>): boolean =>
-    Boolean(row.email || row.phone_number || row.address_line1 || row.city || row.location_name);
-
-  const locationFieldsFromRow = (
-    row: Record<string, any>,
-    country: { code: string; name: string },
-  ) => ({
-    location_name: row.location_name || 'Main Office',
-    address_line1: row.address_line1 || '',
-    address_line2: row.address_line2 || '',
-    city: row.city || '',
-    state_province: row.state_province || '',
-    postal_code: row.postal_code || '',
-    country_code: country.code,
-    country_name: country.name,
-    phone: row.phone_number || '',
-    phone_extension: row.phone_extension || '',
-    email: row.email || ''
-  });
-
-  // Each row gets its own transaction: a failed row rolls back alone instead of
-  // aborting a shared transaction and taking every later row down with it.
-  // LEVERAGE: pattern csv-import-row-isolation — tickets importer solves the same problem with savepoints (ticketImportActions safeInsert); contacts/phase-tasks/xero importers still share one abortable transaction
-  for (const clientData of clientsData) {
-    try {
-      if (!clientData.client_name) {
-        throw new Error('Client name is required');
-      }
-
-      const rowCountry = resolveRowCountry(clientData);
-      const normalizedPhone = normalizePhone(clientData.phone_number, {
-        defaultCountry: rowCountry.code,
-        extension: clientData.phone_extension,
-      });
-      if (normalizedPhone.error) {
-        throw new Error(
-          normalizedPhone.error === 'extensionInvalid'
-            ? 'Please enter a valid phone extension'
-            : 'Please enter a valid phone number',
-        );
-      }
-      clientData.phone_number = normalizedPhone.value;
-      clientData.phone_extension = normalizedPhone.extension;
-
-      // Same structural authority as the server actions and the REST API, applied
-      // per row so one bad row cannot take the import down with it.
-      const rowStructural = parseSubmittedFields(clientCoreFieldsSchema, {
-        client_name: clientData.client_name,
-        url: clientData.website || clientData.url,
-        email: clientData.email,
-        phone_no: clientData.phone_number
-      });
-      if (!rowStructural.success) {
-        throw new Error(rowStructural.error ?? 'Invalid client data');
-      }
-
-      // Store the normalized values, not the raw CSV cells.
-      const normalizedRow = rowStructural.data ?? {};
-      clientData.client_name = normalizedRow.client_name ?? clientData.client_name;
-      if (normalizedRow.url !== undefined) {
-        clientData.url = normalizedRow.url;
-        clientData.website = normalizedRow.url;
-      }
-      if (normalizedRow.email !== undefined) {
-        clientData.email = normalizedRow.email;
-      }
-      if (normalizedRow.phone_no !== undefined) {
-        clientData.phone_number = normalizedRow.phone_no;
-      }
-
-      // Bulk migration is how tenure actually arrives, so a date the source
-      // exported in another shape fails this row by itself rather than landing
-      // in the column as garbage or vanishing silently.
-      const clientSince = toClientSinceDate(clientData.client_since);
-      if (clientSince === undefined) {
-        throw new Error(CLIENT_SINCE_FORMAT_MESSAGE);
-      }
-
-      let savedClient: IClient | undefined;
-      let created = false;
-      let skipped = false;
-
-      await withTransaction(db, async (trx: Knex.Transaction) => {
-        const existingClient = await tenantScopedTable(trx, 'clients', tenant)
-          .where({ client_name: clientData.client_name })
-          .first();
-
-        if (existingClient && !updateExisting) {
-          skipped = true;
-          return;
-        }
-
-        if (existingClient) {
-          // Map CSV fields onto real clients columns only — location data lives
-          // in client_locations, and tenant must never be part of the SET list.
-          const updateData: Record<string, any> = {
-            updated_at: new Date().toISOString()
-          };
-          if (clientData.website !== undefined || clientData.url !== undefined) {
-            updateData.url = clientData.website || clientData.url || '';
-          }
-          if (clientData.client_type !== undefined) {
-            updateData.client_type = normalizeClientType(clientData.client_type);
-          }
-          if (clientData.is_inactive !== undefined) {
-            updateData.is_inactive = parseCsvBoolean(clientData.is_inactive);
-          }
-          if (clientData.is_tax_exempt !== undefined) {
-            updateData.is_tax_exempt = parseCsvBoolean(clientData.is_tax_exempt);
-          }
-          if (clientData.auto_invoice !== undefined) {
-            updateData.auto_invoice = parseCsvBoolean(clientData.auto_invoice);
-          }
-          if (clientData.notes !== undefined) {
-            updateData.notes = clientData.notes || '';
-          }
-          if (clientData.credit_limit !== undefined && clientData.credit_limit !== null && clientData.credit_limit !== '') {
-            updateData.credit_limit = Number(clientData.credit_limit);
-          }
-          if (clientData.account_manager_id !== undefined) {
-            updateData.account_manager_id = clientData.account_manager_id === '' ? null : clientData.account_manager_id;
-          }
-          // Mapped-but-empty clears the date back to the created_at fallback;
-          // an unmapped column leaves whatever is already stored alone.
-          if (clientData.client_since !== undefined) {
-            updateData.client_since = clientSince;
-          }
-
-          [savedClient] = await tenantScopedTable(trx, 'clients', tenant)
-            .where({ client_id: existingClient.client_id })
-            .update(updateData)
-            .returning('*');
-          queueImportedClientEvents(trx, tenant, user.user_id, {
-            created: false,
-            before: existingClient as IClient,
-            after: savedClient as IClient,
-            updatedFieldKeys: Object.keys(updateData),
-          });
-
-          if (hasLocationData(clientData)) {
-            const defaultLocation = await tenantScopedTable(trx, 'client_locations', tenant)
-              .where({ client_id: existingClient.client_id, is_default: true })
-              .first();
-
-            if (defaultLocation) {
-              const [updatedLocation] = await tenantScopedTable(trx, 'client_locations', tenant)
-                .where({ location_id: defaultLocation.location_id })
-                .update({
-                  ...locationFieldsFromRow(clientData, rowCountry),
-                  updated_at: new Date().toISOString()
-                })
-                .returning('*');
-              queueClientLocationUpdated(trx, tenant, defaultLocation, updatedLocation, { actorUserId: user.user_id });
-            } else {
-              const [insertedLocation] = await tenantScopedTable(trx, 'client_locations', tenant).insert({
-                location_id: trx.raw('gen_random_uuid()'),
-                client_id: existingClient.client_id,
-                tenant: tenant,
-                ...locationFieldsFromRow(clientData, rowCountry),
-                is_default: true,
-                is_billing_address: true,
-                is_shipping_address: true,
-                is_active: true,
-                created_at: new Date().toISOString(),
-                updated_at: new Date().toISOString()
-              }).returning('*');
-              queueClientLocationCreated(trx, tenant, insertedLocation, { actorUserId: user.user_id });
-            }
-          }
-        } else {
-          created = true;
-
-          // Create new client with synchronized website fields
-          const properties = clientData.properties ? { ...clientData.properties } : {};
-          const url = clientData.url || '';
-
-          // Sync website and url fields
-          if (properties.website && !url) {
-            // If only properties.website exists, use it for url
-            clientData.url = properties.website;
-          } else if (url && !properties.website) {
-            // If only url exists, use it for properties.website
-            properties.website = url;
-          }
-
-          const clientToCreate = {
-            client_name: clientData.client_name,
-            url: clientData.website || clientData.url || '',
-            is_inactive: parseCsvBoolean(clientData.is_inactive),
-            is_tax_exempt: clientData.is_tax_exempt || false,
-            client_type: normalizeClientType(clientData.client_type),
-            tenant: tenant,
-            properties: properties,
-            account_manager_id: clientData.account_manager_id === '' ? null : clientData.account_manager_id,
-            payment_terms: clientData.payment_terms || '',
-            billing_cycle: clientData.billing_cycle || 'monthly',
-            credit_limit: clientData.credit_limit || 0,
-            preferred_payment_method: clientData.preferred_payment_method || '',
-            auto_invoice: clientData.auto_invoice || false,
-            invoice_delivery_method: clientData.invoice_delivery_method || '',
-            region_code: clientData.region_code || null,
-            default_currency_code: clientData.default_currency_code || undefined,
-            tax_id_number: clientData.tax_id_number || '',
-            tax_exemption_certificate: clientData.tax_exemption_certificate || '',
-            notes: clientData.notes || '',
-            client_since: clientSince,
-          };
-
-          // Imported rows get the same defaults as a hand-created client; the
-          // batch's currency lookup is passed through so it is not repeated per row.
-          savedClient = await createClientWithDefaults(trx, tenant, clientToCreate as CreateClientWithDefaultsData, {
-            defaultCurrencyCode: tenantDefaultCurrencyCode,
-          });
-          queueImportedClientEvents(trx, tenant, user.user_id, { created: true, after: savedClient as IClient });
-
-          if (hasLocationData(clientData)) {
-            const [insertedLocation] = await tenantScopedTable(trx, 'client_locations', tenant).insert({
-              location_id: trx.raw('gen_random_uuid()'),
-              client_id: savedClient!.client_id,
-              tenant: tenant,
-              ...locationFieldsFromRow(clientData, rowCountry),
-              is_default: true,
-              is_billing_address: true,
-              is_shipping_address: true,
-              is_active: true,
-              created_at: new Date().toISOString(),
-              updated_at: new Date().toISOString()
-            }).returning('*');
-            queueClientLocationCreated(trx, tenant, insertedLocation, { actorUserId: user.user_id });
-          }
-        }
-      });
-
-      if (skipped) {
-        results.push({
-          success: false,
-          skipped: true,
-          message: `Client with name ${clientData.client_name} already exists`,
-          originalData: clientData
-        });
-        continue;
-      }
-
-      // Imported clients announce themselves exactly as hand-created ones do,
-      // after the row commits so a subscriber cannot read a rolled-back client.
-      if (created && savedClient) {
-        const createdAt = savedClient.created_at ?? new Date().toISOString();
-        await publishWorkflowEvent({
-          eventType: 'CLIENT_CREATED',
-          payload: buildClientCreatedPayload({
-            clientId: savedClient.client_id,
-            clientName: savedClient.client_name,
-            createdByUserId: user.user_id,
-            createdAt,
-            status: (savedClient as any)?.properties?.status ?? (savedClient.is_inactive ? 'inactive' : 'active'),
-          }),
-          ctx: {
-            tenantId: tenant,
-            occurredAt: createdAt,
-            actor: maybeUserActor(user),
-          },
-          idempotencyKey: `client_created:${savedClient.client_id}`,
-        });
-      }
-
-      // Tags run after the row commits: createTag opens its own connection, so
-      // creating them inside the transaction would leak tags for rolled-back rows.
-      if (savedClient && clientData.tags) {
-        try {
-          const tagTexts = clientData.tags.split(',').map((tag: string) => tag.trim()).filter((tag: string) => tag);
-          const existingTags = created ? [] : await findTagsByEntityId(savedClient.client_id, 'client');
-          const existingTagTexts = new Set(existingTags.map((tag): string => tag.tag_text.toLowerCase()));
-          for (const tagText of tagTexts) {
-            if (existingTagTexts.has(tagText.toLowerCase())) {
-              continue;
-            }
-            await createTag({
-              tag_text: tagText,
-              tagged_id: savedClient.client_id,
-              tagged_type: 'client',
-              created_by: user.user_id
-            });
-          }
-        } catch (tagError) {
-          console.error('Failed to create tags during CSV import:', tagError);
-          // Don't fail the client import if tag creation fails
-        }
-      }
-
-      results.push({
-        success: true,
-        message: created ? 'Client created' : 'Client updated',
-        client: savedClient,
-        originalData: clientData
-      });
-    } catch (error) {
-      console.error('Error processing client:', clientData, error);
-      results.push({
-        success: false,
-        message: error instanceof Error ? error.message : 'Unknown error occurred',
-        originalData: clientData
-      });
-    }
-  }
-
-  return results;
 });
 
 // Paths that render a client logo somewhere; refreshed after every logo change.
@@ -2296,6 +1924,10 @@ export const markClientInactiveWithContacts = withAuth(async (
       const db = tenantDb(trx, tenant);
       let contactsDeactivated = 0;
       let deactivatedContactIds: string[] = [];
+
+      // Before the contact cascade, so a refusal leaves the client's contacts and their users alone.
+      // LEVERAGE: pattern client-inactive-write — every clients.is_inactive write asks the seat arrangement guard in its transaction
+      await assertClientPatchKeepsSeatArrangement(trx, tenant, clientId, { is_inactive: true });
 
       if (deactivateContacts) {
         // Get all active contact IDs for this client

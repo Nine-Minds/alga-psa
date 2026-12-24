@@ -32,6 +32,7 @@ import {
   TableRow,
 } from '@alga-psa/ui/components/Table';
 import { RefreshCw, Sparkles, Zap, AlertTriangle } from 'lucide-react';
+import { toastBillingCustomerUnverified } from '@ee/components/licensing/BillingCustomerUnverifiedNotice';
 import {
   getAiAccountSummary,
   getAiUsageHistory,
@@ -136,6 +137,7 @@ interface AiUsageSectionProps {
 
 export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps): React.JSX.Element {
   const { t } = useTranslation('msp/account');
+  const { t: tLicensing } = useTranslation('msp/licensing');
 
   const [summary, setSummary] = useState<AiAccountSummary | null>(null);
   const [loading, setLoading] = useState(true);
@@ -238,6 +240,11 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
     setSubscribing(true);
     try {
       const result = await startAiAddonCheckout();
+      if (result.status === 'refused') {
+        toastBillingCustomerUnverified(tLicensing);
+        setSubscribing(false);
+        return;
+      }
       if (result.status !== 'ok') {
         setUnavailable(true);
         setSubscribing(false);
@@ -248,13 +255,18 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
       toast.error(t('aiUsage.errors.subscribe', { defaultValue: 'Failed to start checkout' }));
       setSubscribing(false);
     }
-  }, [t]);
+  }, [t, tLicensing]);
 
   const handleTopup = useCallback(
     async (priceId: string) => {
       setTopupPendingPriceId(priceId);
       try {
         const result = await startAiTopupCheckout(priceId);
+        if (result.status === 'refused') {
+          toastBillingCustomerUnverified(tLicensing);
+          setTopupPendingPriceId(null);
+          return;
+        }
         if (result.status !== 'ok') {
           setUnavailable(true);
           setTopupPendingPriceId(null);
@@ -266,7 +278,7 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
         setTopupPendingPriceId(null);
       }
     },
-    [t],
+    [t, tLicensing],
   );
 
   const handleSaveAutoTopup = useCallback(
@@ -351,7 +363,7 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
               <Sparkles className="h-5 w-5 text-indigo-600" />
             </div>
             <div>
-              <CardTitle>{t('aiUsage.title', { defaultValue: 'AI Usage' })}</CardTitle>
+              <CardTitle>{t('aiUsage.title', { defaultValue: 'AI usage' })}</CardTitle>
               <CardDescription>
                 {t('aiUsage.subtitle', { defaultValue: 'Credit-based billing for Alga AI features' })}
               </CardDescription>
@@ -381,7 +393,7 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
               <Sparkles className="h-5 w-5 text-indigo-600" />
             </div>
             <div>
-              <CardTitle>{t('aiUsage.title', { defaultValue: 'AI Usage' })}</CardTitle>
+              <CardTitle>{t('aiUsage.title', { defaultValue: 'AI usage' })}</CardTitle>
               <CardDescription>
                 {t('aiUsage.subtitle', { defaultValue: 'Credit-based billing for Alga AI features' })}
               </CardDescription>
@@ -440,7 +452,7 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
                 <Sparkles className="h-5 w-5 text-indigo-600" />
               </div>
               <div>
-                <CardTitle>{t('aiUsage.title', { defaultValue: 'AI Usage' })}</CardTitle>
+                <CardTitle>{t('aiUsage.title', { defaultValue: 'AI usage' })}</CardTitle>
                 <CardDescription>
                   {t('aiUsage.subtitle', { defaultValue: 'Credit-based billing for Alga AI features' })}
                 </CardDescription>
@@ -682,7 +694,7 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
                 {savingAuto ? (
                   <>
                     <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
-                    {t('aiUsage.autoTopup.saving', { defaultValue: 'Saving…' })}
+                    {t('common:actions.saving')}
                   </>
                 ) : (
                   t('aiUsage.autoTopup.save', { defaultValue: 'Save auto top-up' })

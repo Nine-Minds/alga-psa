@@ -7,7 +7,7 @@ import { DEFAULT_CUSTOMER_TICKETS_HREF } from '@/lib/co-managed/ticketListReturn
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
-  return { title: t('msp.coManagement.customerTickets.title', { defaultValue: 'Customer Tickets' }) };
+  return { title: t('msp.coManagement.customerTickets.title', { defaultValue: 'Customer tickets' }) };
 }
 
 /**

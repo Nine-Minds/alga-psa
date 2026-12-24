@@ -5,6 +5,7 @@ import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { configure, render, screen, waitFor, fireEvent, cleanup } from '@testing-library/react';
 import type { IProjectMaterial, IServicePrice } from '@alga-psa/types';
+import ProjectMaterialsDrawer from '../src/components/ProjectMaterialsDrawer';
 
 // Several assertions here await an async data load — most notably the
 // getServicePrices() fetch that fires from a useEffect after a product is
@@ -132,6 +133,10 @@ vi.mock('../src/actions/materialCatalogActions', () => ({
   updateProjectMaterial: vi.fn(async () => undefined),
 }));
 
+vi.mock('@alga-psa/inventory/actions/availabilityActions', () => ({
+  getProductAvailability: vi.fn(async () => []),
+}));
+
 describe('ProjectMaterialsDrawer', () => {
   beforeEach(async () => {
     cleanup();
@@ -148,10 +153,44 @@ describe('ProjectMaterialsDrawer', () => {
     vi.mocked(actions.getServicePrices).mockImplementation(async () => mockPrices);
     vi.mocked(actions.addProjectMaterial).mockClear();
     vi.mocked(actions.deleteProjectMaterial).mockClear();
+    vi.mocked(actions.listAvailableStockUnitsForMaterial).mockResolvedValue([]);
+    const availability = await import('@alga-psa/inventory/actions/availabilityActions');
+    vi.mocked(availability.getProductAvailability).mockResolvedValue([]);
 
     const toast = await import('react-hot-toast');
     vi.mocked(toast.toast.error).mockClear();
     vi.mocked(toast.toast.success).mockClear();
+  });
+
+  it('locks serialized product quantity to one and submits the selected unit', async () => {
+    mockProducts = [{ service_id: 'service-1', service_name: 'Laptop', sku: 'LAPTOP' } as CatalogPickerItem];
+    mockPrices = [{ service_id: 'service-1', currency_code: 'USD', rate: 1000 } as IServicePrice];
+    const actions = await import('../src/actions/materialCatalogActions');
+    const availability = await import('@alga-psa/inventory/actions/availabilityActions');
+    vi.mocked(actions.listAvailableStockUnitsForMaterial).mockResolvedValue([{
+      unit_id: 'unit-1', serial_number: 'SERIAL-1',
+    } as import('@alga-psa/types').IStockUnit]);
+    vi.mocked(availability.getProductAvailability).mockResolvedValue([{
+      service_id: 'service-1', is_serialized: true, track_stock: true,
+      on_hand_total: 1, available_total: 1, reorder_point: null, locations: [],
+    }]);
+    render(<ProjectMaterialsDrawer projectId="project-1" clientId="client-1" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Add', exact: true }));
+    fireEvent.change(await screen.findByLabelText('Quantity'), { target: { value: '5' } });
+    await screen.findByRole('option', { name: /Laptop/ });
+    fireEvent.change(await screen.findByTestId('async-searchable-select'), { target: { value: 'service-1' } });
+    await waitFor(() => {
+      expect(screen.getByLabelText('Quantity')).toBeDisabled();
+      expect(screen.getByLabelText('Quantity')).toHaveValue(1);
+    });
+    fireEvent.change(await screen.findByTestId('project-materials-drawer-unit-select'), { target: { value: 'unit-1' } });
+    const submit = screen.getAllByRole('button', { name: 'Add material' });
+    // Submitting before the price has loaded only triggers the currency validation.
+    await waitFor(() => expect(screen.getByLabelText('Sale price')).toHaveValue(10));
+    fireEvent.click(submit[submit.length - 1]);
+    await waitFor(() => expect(actions.addProjectMaterial).toHaveBeenCalledWith(
+      expect.objectContaining({ quantity: 1, unit_id: 'unit-1' }),
+    ));
   });
 
   it('shows loading state while materials are fetched (T003)', async () => {
@@ -339,7 +378,7 @@ describe('ProjectMaterialsDrawer', () => {
     const ProjectMaterialsDrawer = (await import('../src/components/ProjectMaterialsDrawer')).default;
     render(<ProjectMaterialsDrawer projectId="project-1" clientId="client-1" />);
 
-    await screen.findByText('Project Materials');
+    await screen.findByText('Project materials');
     await screen.findByRole('button', { name: 'Add' }).then((button) => button.click());
 
     expect(await screen.findByText('Widget (W-1)')).toBeInTheDocument();
@@ -368,6 +407,7 @@ describe('ProjectMaterialsDrawer', () => {
     const addButton = await screen.findByRole('button', { name: 'Add' });
     addButton.click();
 
+    await screen.findByRole('option', { name: /Widget/ });
     const productSelect = await screen.findByTestId('async-searchable-select');
     fireEvent.change(productSelect, { target: { value: 'service-1' } });
 
@@ -406,6 +446,7 @@ describe('ProjectMaterialsDrawer', () => {
     const addButton = await screen.findByRole('button', { name: 'Add' });
     addButton.click();
 
+    await screen.findByRole('option', { name: /Widget/ });
     const productSelect = await screen.findByTestId('async-searchable-select');
     fireEvent.change(productSelect, { target: { value: 'service-1' } });
 
@@ -440,6 +481,7 @@ describe('ProjectMaterialsDrawer', () => {
     const addButton = await screen.findByRole('button', { name: 'Add' });
     addButton.click();
 
+    await screen.findByRole('option', { name: /Widget/ });
     const productSelect = await screen.findByTestId('async-searchable-select');
     fireEvent.change(productSelect, { target: { value: 'service-1' } });
 
@@ -449,7 +491,8 @@ describe('ProjectMaterialsDrawer', () => {
     const descriptionInput = await screen.findByPlaceholderText('Additional notes...');
     fireEvent.change(descriptionInput, { target: { value: 'Install notes' } });
 
-    const submitButton = await screen.findByRole('button', { name: 'Add Material' });
+    await waitFor(() => expect(screen.getByLabelText('Sale price')).toHaveValue(15));
+    const submitButton = await screen.findByRole('button', { name: 'Add material' });
     submitButton.click();
 
     await waitFor(() => {
@@ -486,9 +529,11 @@ describe('ProjectMaterialsDrawer', () => {
       const ProjectMaterialsDrawer = (await import('../src/components/ProjectMaterialsDrawer')).default;
       render(<ProjectMaterialsDrawer projectId="project-1" clientId="client-1" />);
       (await screen.findByRole('button', { name: 'Add' })).click();
+      await screen.findByRole('option', { name: /Widget/ });
       fireEvent.change(await screen.findByTestId('async-searchable-select'), { target: { value: 'service-1' } });
       fireEvent.change(await screen.findByLabelText('Quantity'), { target: { value: '5' } });
-      (await screen.findByRole('button', { name: 'Add Material' })).click();
+      await waitFor(() => expect(screen.getByLabelText('Sale price')).toHaveValue(15));
+      (await screen.findByRole('button', { name: 'Add material' })).click();
     }
 
     it('soft reservation: asks to confirm, then retries with the override', async () => {
@@ -545,11 +590,12 @@ describe('ProjectMaterialsDrawer', () => {
     const addButton = await screen.findByRole('button', { name: 'Add' });
     addButton.click();
 
-    const submitButton = await screen.findByRole('button', { name: 'Add Material' });
+    const submitButton = await screen.findByRole('button', { name: 'Add material' });
     submitButton.click();
 
     expect(toast.toast.error).toHaveBeenCalledWith('Please select a product');
 
+    await screen.findByRole('option', { name: /Widget/ });
     const productSelect = await screen.findByTestId('async-searchable-select');
     fireEvent.change(productSelect, { target: { value: 'service-1' } });
 

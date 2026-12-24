@@ -1,7 +1,7 @@
 /**
  * Hot-path query-budget scenario (CM L0g, plan section 5 "Decision 4").
  *
- * Sixteen canonical psa-tenant steps run sequentially inside ONE outer
+ * Eighteen canonical psa-tenant steps run sequentially inside ONE outer
  * transaction that is always rolled back, so the fixture is identical every
  * run. Each step calls the REAL product code path (server actions, models,
  * services); only external I/O is stubbed, and the stubs live in the runner
@@ -26,6 +26,7 @@
  */
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
+import { vi } from 'vitest';
 import { tenantDb } from '@alga-psa/db';
 
 export const SCENARIO_ID = 'psa-canonical-v1';
@@ -61,9 +62,45 @@ export const STEP_NAMES = [
   'portal.ticketView',
   'inbound.replyHandling',
   'maintenance.fanoutTick',
+  'client.list',
+  'search.query',
 ] as const;
 
 export type StepName = (typeof STEP_NAMES)[number];
+
+/**
+ * Neutrality fence (F034 / T021). The steps a seat-aware slice (D/E/F) is most
+ * likely to touch: native ticket list, ticket detail, comment write and
+ * time-entry create.
+ */
+export const NEUTRALITY_FENCED_STEPS = ['ticket.list', 'ticket.open', 'comment.add', 'timeEntry.create'] as const satisfies readonly StepName[];
+
+/**
+ * A named tenant posture is a scenario dimension: the same 18 steps run with
+ * the `co-managed-seat` gate's real inputs set to one of these states. Each
+ * posture is an "unserved" tenant, so each must cost exactly what the posture-less
+ * psa-canonical run costs. `expect` is what the real gate must answer for the
+ * fixture tenant; the runner probes it before measuring so a posture cannot
+ * silently degrade into some other state.
+ */
+export interface TenantPosture {
+  name: string;
+  description: string;
+  expect: { admitted: string; served: string };
+}
+
+export const UNSERVED_POSTURES: readonly TenantPosture[] = [
+  {
+    name: 'seat-unentitled',
+    description: 'tenant has no co-managed-seat entitlement or arrangement',
+    expect: { admitted: 'not-eligible', served: 'not-participating' },
+  },
+];
+
+export interface RunScenarioOptions {
+  /** Called once the fixture tenant exists and before any step is measured; not captured. */
+  afterFixture?: (tenant: string) => Promise<void>;
+}
 
 export interface StepResult {
   name: string;
@@ -76,6 +113,40 @@ export interface StepResult {
 export interface ScenarioResult {
   steps: StepResult[];
   totals: { statements: number; locks: number };
+}
+
+/**
+ * The scenario's own "now": noon UTC on the 15th of the wall clock's current
+ * month. Product code on the measured path reads the clock (for example, on the
+ * final calendar day of a month the recurring due-work listing offers the open
+ * window for month-end early close and re-validates it, which is real extra
+ * work). A budget that depends on the day the job happens to run is not a
+ * budget, so every scenario run happens on this ordinary mid-month business
+ * day. It is the 14th-16th in every timezone from UTC-12 to UTC+14, so never a
+ * month end anywhere. It stays in the wall clock's month so that the JS clock
+ * and the database's now() are never more than about 16 days apart.
+ */
+export function scenarioClockFor(wallClock: Date): Date {
+  return new Date(Date.UTC(wallClock.getUTCFullYear(), wallClock.getUTCMonth(), 15, 12, 0, 0));
+}
+
+/**
+ * Runs `fn` with Date (and therefore Temporal.Now) pinned to the scenario
+ * clock. Time still advances in real time from there, so timeouts and
+ * durations behave normally. Only Date is faked; timers stay real so the pg
+ * pool and knex keep working. A caller that had already faked Date gets its
+ * own wall-clock reading back afterwards.
+ */
+async function onScenarioClock<T>(fn: () => Promise<T>): Promise<T> {
+  const callerFaked = vi.isFakeTimers();
+  const wallClock = new Date();
+  vi.useFakeTimers({ toFake: ['Date'], now: scenarioClockFor(wallClock), shouldAdvanceTime: true });
+  try {
+    return await fn();
+  } finally {
+    if (callerFaked) vi.setSystemTime(wallClock);
+    else vi.useRealTimers();
+  }
 }
 
 /** The identity the stubbed JWT decode returns for the current step. */
@@ -258,6 +329,8 @@ async function loadProduct() {
     fanout,
     ticketModel,
     lifecycle,
+    clientActions,
+    searchActions,
   ] = await Promise.all([
     import('@alga-psa/auth'),
     import('@alga-psa/licensing'),
@@ -276,6 +349,8 @@ async function loadProduct() {
     import('@alga-psa/jobs/fanout'),
     import('@alga-psa/shared/models/ticketModel'),
     import('@alga-psa/shared/lib/tickets/ticketLifecycleEvents'),
+    import('@alga-psa/clients/actions/clientActions'),
+    import('../../lib/actions/searchActions'),
   ]);
   return {
     auth,
@@ -295,6 +370,8 @@ async function loadProduct() {
     fanout,
     ticketModel,
     lifecycle,
+    clientActions,
+    searchActions,
   };
 }
 
@@ -645,7 +722,7 @@ async function withIdentity<T>(identity: SessionIdentity, fn: () => Promise<T>):
 }
 
 /**
- * The sixteen steps. Each `measure(...)` wraps exactly the product call named in
+ * The eighteen steps. Each `measure(...)` wraps exactly the product call named in
  * the comment above it; anything outside `measure` is fixture glue.
  */
 const STEPS: Record<StepName, StepFn> = {
@@ -687,7 +764,10 @@ const STEPS: Record<StepName, StepFn> = {
         25,
       ),
     );
-    unwrap(result, 'getTicketsForList');
+    const page = unwrap(result, 'getTicketsForList');
+    if (!page.tickets.some((ticket) => ticket.ticket_id === fixture.ticketId)) {
+      throw new Error('hot-path scenario: ticket.list omitted the fixture ticket after authorization');
+    }
   },
 
   // MSP ticket detail page loader (getConsolidatedTicketData).
@@ -855,7 +935,8 @@ const STEPS: Record<StepName, StepFn> = {
   // it (it runs before this function in the real worker), so the provider API
   // call is not exercised. The first email that opens the thread is glue.
   'inbound.replyHandling': async ({ fixture, measure, product }) => {
-    const base = {
+    const { stampSenderAuth } = await import('@alga-psa/shared/lib/email/__tests__/senderAuthFixtures');
+    const base = stampSenderAuth({
       provider: 'google',
       providerId: fixture.inboundProviderId,
       tenant: fixture.tenant,
@@ -866,7 +947,7 @@ const STEPS: Record<StepName, StepFn> = {
       headers: {
         'Authentication-Results': `mx.google.com; dkim=pass header.d=${fixture.contactEmail.split('@')[1]}; spf=pass smtp.mailfrom=${fixture.contactEmail}`,
       },
-    };
+    });
     const first = await product.inbound.processInboundEmailInApp({
       tenantId: fixture.tenant,
       providerId: fixture.inboundProviderId,
@@ -913,13 +994,40 @@ const STEPS: Record<StepName, StepFn> = {
       throw new Error(`hot-path scenario: maintenance fanout reported failures: ${JSON.stringify(outcome)}`);
     }
   },
+
+  // MSP client list page loader (getAllClientsPaginated). Added by the subject
+  // resolver slice so later client-scope segments are measured against main.
+  'client.list': async ({ actAs, measure, product, fixture }) => {
+    actAs(fixture.admin);
+    const result = await measure(() =>
+      product.clientActions.getAllClientsPaginated({ page: 1, pageSize: 25, loadLogos: false }),
+    );
+    unwrap(result, 'getAllClientsPaginated');
+  },
+
+  // MSP full search (searchAppAction -> runAppSearch).
+  'search.query': async ({ actAs, measure, product, fixture }) => {
+    actAs(fixture.admin);
+    const result = await measure(() => product.searchActions.searchAppAction({ query: 'printer' } as never));
+    unwrap(result, 'searchAppAction');
+  },
 };
 
 /**
- * Runs the whole scenario once, in one outer transaction that is always rolled
- * back, and returns per-step statement and lock counts.
+ * Runs the whole scenario once, on the scenario clock, in one outer transaction
+ * that is always rolled back, and returns per-step statement and lock counts.
  */
-export async function runHotPathScenarioOnce(connection: Knex): Promise<ScenarioResult> {
+export async function runHotPathScenarioOnce(
+  connection: Knex,
+  options: RunScenarioOptions = {},
+): Promise<ScenarioResult> {
+  return onScenarioClock(() => runHotPathScenarioOnceOnClock(connection, options));
+}
+
+async function runHotPathScenarioOnceOnClock(
+  connection: Knex,
+  options: RunScenarioOptions,
+): Promise<ScenarioResult> {
   const product = await loadProduct();
   const trx = await connection.transaction();
   const capture = attachQueryCapture(connection);
@@ -928,6 +1036,7 @@ export async function runHotPathScenarioOnce(connection: Knex): Promise<Scenario
     const fixture = await buildFixture(trx, product);
     scenarioRuntime.tenant = fixture.tenant;
     scenarioRuntime.session = fixture.admin;
+    await options.afterFixture?.(fixture.tenant);
 
     const steps: StepResult[] = [];
     for (const name of STEP_NAMES) {
@@ -948,6 +1057,9 @@ export async function runHotPathScenarioOnce(connection: Knex): Promise<Scenario
         },
       };
       await STEPS[name](ctx);
+      if (process.env.HOT_PATH_BUDGET_TRACE === '1') {
+        console.info(`[hot-path SQL] ${name}`, captured.map((s, i) => `${i + 1}. ${s.sql}`).join('\n'));
+      }
       if (captured.length === 0) {
         throw new Error(`hot-path scenario: step ${name} executed no statements`);
       }

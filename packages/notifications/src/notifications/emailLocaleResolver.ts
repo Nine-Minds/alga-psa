@@ -129,12 +129,17 @@ export async function resolveEmailLocale(
   }
 }
 
+/**
+ * `knex` is optional: callers already inside a transaction pass it so the read uses that connection
+ * instead of taking a second one from the pool.
+ */
 export async function getTenantDefaultLocale(
   tenantId: string,
-  userType?: 'client' | 'internal'
+  userType?: 'client' | 'internal',
+  existingKnex?: Knex | Knex.Transaction
 ): Promise<SupportedLocale> {
   try {
-    const knex = await getConnection(tenantId);
+    const knex = existingKnex ?? await getConnection(tenantId);
     const tenantSettings = await tenantScopedTable(knex, 'tenant_settings', tenantId)
       .first();
 
@@ -155,6 +160,36 @@ export async function getTenantDefaultLocale(
   }
 
   return LOCALE_CONFIG.defaultLocale as SupportedLocale;
+}
+
+/**
+ * Batch form of `resolveEmailLocale` for internal users: the user's own locale preference,
+ * else the organization default. One preference read and one settings read for the whole set.
+ */
+export async function resolveInternalUserEmailLocales(
+  knex: Knex | Knex.Transaction,
+  tenantId: string,
+  userIds: readonly string[],
+): Promise<Map<string, SupportedLocale>> {
+  const locales = new Map<string, SupportedLocale>();
+  if (userIds.length === 0) return locales;
+  const preferences: Array<{ user_id: string; setting_value: unknown }> = await tenantDb(knex, tenantId)
+    .table('user_preferences')
+    .whereIn('user_id', [...userIds])
+    .where({ setting_name: 'locale' })
+    .select('user_id', 'setting_value');
+  for (const preference of preferences) {
+    const value = typeof preference.setting_value === 'string'
+      ? preference.setting_value.replace(/"/g, '')
+      : preference.setting_value;
+    const locale = normalizeLocale(value as string);
+    if (locale) locales.set(preference.user_id, locale);
+  }
+  if (locales.size < userIds.length) {
+    const defaultLocale = await getTenantDefaultLocale(tenantId, 'internal', knex);
+    for (const userId of userIds) if (!locales.has(userId)) locales.set(userId, defaultLocale);
+  }
+  return locales;
 }
 
 export async function resolveEmailLocalesForRecipients(

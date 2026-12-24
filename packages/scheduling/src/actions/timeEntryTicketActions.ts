@@ -5,24 +5,19 @@ import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { withAuth, hasPermission } from '@alga-psa/auth';
 import { formatISO } from 'date-fns';
 import { workedMinutes } from '@alga-psa/core';
+import { billableMinutesOf, operationalTimeEntriesOnly } from '@alga-psa/types';
+import { resolveSeatViewerOperationalOnly } from '@alga-psa/shared/lib/humanWork/seatTimeScope';
 import type {
   IUser,
   TimeSheetStatus,
   TicketTimeEntrySummaryEntry,
   TicketTimeEntriesSummary,
 } from '@alga-psa/types';
-import {
-  BuiltinAuthorizationKernelProvider,
-  BundleAuthorizationKernelProvider,
-  RequestLocalAuthorizationCache,
-  createAuthorizationKernel,
-  type AuthorizationSubject,
-} from '@alga-psa/authorization/kernel';
-import { resolveBundleNarrowingRulesForEvaluation } from '@alga-psa/authorization/bundles/service';
-import { resolveManagedSubjectUserIds } from './timeEntryDelegationAuth';
 import { tableHasColumn, resolveViaPrincipalNames } from '@alga-psa/shared/lib/viaPrincipal/viaPrincipalNames';
 import { assertPsaOnlyTenantAccess, ProductAccessError } from '@shared/services/productAccessGuard';
 import { delegateToTimeSource } from '../lib/timeSource';
+import { resolveTimeEntryReadScope } from '../lib/timeEntryAuthorizationSql';
+import { createTimeEntryReadAuthorizer } from '../lib/timeEntryReadAuthorizer';
 import {
   timeSheetActionErrorFrom,
   type TimeSheetActionError,
@@ -36,10 +31,12 @@ interface RawRow {
   end_time: Date;
   work_date: Date | string | null;
   billable_duration: number | string | null;
+  billing_mode: string | null;
   notes: string | null;
   approval_status: TimeSheetStatus;
   service_id: string | null;
   service_name: string | null;
+  source_comment_id: string | null;
 }
 
 function normalizeWorkDate(value: Date | string | null): string | null {
@@ -81,9 +78,16 @@ export async function fetchTimeEntriesForTicketCore(
   }
 
   const scopedDb = tenantDb(db, tenant);
+  // Entries of clients the reader may not see are not entries they can read: they are neither listed nor counted.
+  const readScope = await resolveTimeEntryReadScope(db, tenant, user);
   const query = scopedDb.table('time_entries');
+  readScope.apply(query);
+  // A seat technician sees operational time only: the MSP's commercial entries are not read, so no entry, total or count can carry them.
+  if (await resolveSeatViewerOperationalOnly(db, tenant, user, ticketId)) operationalTimeEntriesOnly(query);
   scopedDb.tenantJoin(query, 'users', 'time_entries.user_id', 'users.user_id', { type: 'left' });
   scopedDb.tenantJoin(query, 'service_catalog', 'time_entries.service_id', 'service_catalog.service_id', { type: 'left' });
+
+  scopedDb.tenantJoin(query, 'comment_time_entries', 'time_entries.entry_id', 'comment_time_entries.entry_id', { type: 'left' });
 
   const rows: RawRow[] = await query
     .where({
@@ -98,10 +102,12 @@ export async function fetchTimeEntriesForTicketCore(
       'time_entries.end_time',
       'time_entries.work_date',
       'time_entries.billable_duration',
+      'time_entries.billing_mode',
       'time_entries.notes',
       'time_entries.approval_status',
       'time_entries.service_id',
       'service_catalog.service_name',
+      'comment_time_entries.comment_id as source_comment_id',
       db.raw(`TRIM(CONCAT_WS(' ', NULLIF(users.first_name, ''), NULLIF(users.last_name, ''))) AS user_name`),
     );
 
@@ -120,30 +126,7 @@ export async function fetchTimeEntriesForTicketCore(
     }
   }
 
-  const managedUserIds = await resolveManagedSubjectUserIds(db, tenant, user);
-
-  const subject: AuthorizationSubject = {
-    tenant,
-    userId: user.user_id,
-    userType: user.user_type,
-    clientId: user.clientId ?? null,
-    roleIds: [],
-    teamIds: [],
-    managedUserIds,
-    portfolioClientIds: user.clientId ? [user.clientId] : [],
-  };
-
-  const kernel = createAuthorizationKernel({
-    builtinProvider: new BuiltinAuthorizationKernelProvider({
-      relationshipRules: [{ template: 'own_or_managed' }],
-    }),
-    bundleProvider: new BundleAuthorizationKernelProvider({
-      resolveRules: async (input) => resolveBundleNarrowingRulesForEvaluation(db, input),
-    }),
-    rbacEvaluator: async () => true,
-  });
-
-  const requestCache = new RequestLocalAuthorizationCache();
+  const authorizeEntry = await createTimeEntryReadAuthorizer(db, tenant, user);
 
   const visible: TicketTimeEntrySummaryEntry[] = [];
   let ownTotal = 0;
@@ -156,7 +139,7 @@ export async function fetchTimeEntriesForTicketCore(
   for (const row of rows) {
     const isOwn = row.user_id === user.user_id;
     // Billing value stays on the entry; totals below are worked time.
-    const minutes = Number(row.billable_duration) || 0;
+    const minutes = billableMinutesOf(row);
     const worked = workedMinutes(row);
 
     if (isOwn) {
@@ -167,19 +150,7 @@ export async function fetchTimeEntriesForTicketCore(
       othersCount += 1;
     }
 
-    const decision = isOwn
-      ? { allowed: true, redactedFields: [] as string[] }
-      : await kernel.authorizeResource({
-          subject,
-          resource: { type: 'time_entry', action: 'read' },
-          record: {
-            id: row.entry_id,
-            ownerUserId: row.user_id,
-            assignedUserIds: [row.user_id],
-          },
-          requestCache,
-          knex: db,
-        });
+    const decision = await authorizeEntry(row);
 
     if (!decision.allowed) {
       continue;
@@ -198,6 +169,7 @@ export async function fetchTimeEntriesForTicketCore(
       service_id: row.service_id,
       service_name: row.service_name,
       is_own: isOwn,
+      source_comment_id: row.source_comment_id ?? null,
       ...(viaNames.has(row.entry_id) ? { via_principal_name: viaNames.get(row.entry_id) } : {}),
     };
 
@@ -237,7 +209,7 @@ export const fetchTimeEntriesForTicket = withAuth(async (
     // extra, and when the source does not serve it the ORIGINAL error is rethrown untouched (same class, message, capability).
     // LEVERAGE: friction product-guard-not-time-source-aware — assertPsaOnlyTenantAccess knows nothing about time sources; the guard should consult the registry itself.
     try {
-      await assertPsaOnlyTenantAccess(tenant, 'scheduling_time_actions');
+      await assertPsaOnlyTenantAccess({ tenantId: tenant, userId: user.user_id }, 'scheduling_time_actions');
     } catch (denied) {
       if (!(denied instanceof ProductAccessError)) throw denied;
       const served = await delegateToTimeSource({ tenant, userId: user.user_id, workItemType: 'ticket', workItemId: ticketId },

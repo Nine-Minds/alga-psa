@@ -11,7 +11,8 @@
       "oneTime": "Engångsdebitering",
       "other": "Övrigt",
       "quarterly": "Kvartalsvis",
-      "semiAnnually": "Halvårsvis"
+      "semiAnnually": "Halvårsvis",
+      "weekly": "Veckovis"
     },
     "cadenceTotal": "{{cadence}} totalt",
     "currency": "Valuta",
@@ -28,7 +29,21 @@
     "invoiceNumber": "Fakturanummer",
     "invoiceTitle": "FAKTURA",
     "issueDate": "Fakturadatum",
+    "licenceBreakdown": {
+      "title": "Licensspecifikation",
+      "billingPeriod": "Faktureringsperiod",
+      "product": "Produkt",
+      "serviceDates": "Tjänstedatum",
+      "quantity": "Antal",
+      "unitPrice": "Enhetspris",
+      "amount": "Belopp",
+      "adjustment": "Justering under perioden",
+      "prorated": "Proportionellt",
+      "proratedDays": "Proportionellt · {{coveredDays}}/{{periodDays}} dagar",
+      "subtotal": "Delsumma för licensspecifikation"
+    },
     "locationSubtotal": "Delsumma per plats",
+    "unassignedLocation": "Hela offerten",
     "monthly": "Månadsvis",
     "monthlyItems": "Månadskostnader",
     "monthlyTotal": "Totalt per månad",
@@ -67,7 +82,8 @@
       "methods": {
         "emailLink": "Länk via e-post",
         "portal": "Kundportal",
-        "msp": "Registrerad av MSP"
+        "msp": "Registrerad av MSP",
+        "external": "Extern beställning"
       }
     },
     "quoteNumber": "Offertnummer",
@@ -140,7 +156,31 @@
     "replacementSerial": "Ersättningens serienummer",
     "shipping": "Frakt",
     "returnBy": "Retur senast",
-    "returnShipTo": "Returnera till"
+    "returnShipTo": "Returnera till",
+    "yes": "Ja",
+    "no": "Nej",
+    "worksheet": {
+      "ticketNumber": "Ärende nr",
+      "customer": "Kund",
+      "assetTag": "Tillgångstagg",
+      "serial": "Serienummer",
+      "custodyLocation": "Förvaringsplats",
+      "nextAction": "Nästa åtgärd",
+      "assetSpecifications": "Tillgångsspecifikationer",
+      "ticketDetails": "Ärendedetaljer",
+      "imageNotIncluded": "[Bild inte medtagen]",
+      "imageNotIncludedNamed": "[Bild inte medtagen: {{name}}]",
+      "assetName": "Namn",
+      "make": "Tillverkare",
+      "model": "Modell",
+      "os": "Operativsystem",
+      "cpu": "Processor",
+      "ram": "Arbetsminne",
+      "storage": "Lagring",
+      "cpuCoreCount_one": "{{count}} kärna",
+      "cpuCoreCount_other": "{{count}} kärnor",
+      "cpuCoreCount_many": "{{count}} kärnor"
+    }
   },
   "errors": {
     "permissions": {
@@ -179,7 +219,11 @@
     "upload": {
       "fileRequired": "Välj en fil innan du laddar upp.",
       "typeNotAllowed": "Denna filtyp är inte tillåten.",
+      "contentMismatch": "Filens innehåll matchar inte dess filtyp, så den laddades inte upp. Kontrollera att du valde rätt fil.",
       "sessionRequired": "Du måste vara inloggad för att ladda upp dokument. Logga in igen."
+    },
+    "productImage": {
+      "notAnImage": "Endast en JPEG, PNG eller annan läsbar bild kan vara produktbild."
     }
   },
   "time": {

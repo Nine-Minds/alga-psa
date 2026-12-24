@@ -2,7 +2,6 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import type { IClient } from '@alga-psa/types';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -20,13 +19,13 @@ import {
   downloadThreecxTemplate,
   getThreecxCardState,
   listThreecxContactQueue,
-  listTelephonyResolutionTargets,
   mapThreecxContactToClient,
   rotateThreecxApiKey,
   runThreecxPhonebookImport,
   runThreecxPhonebookPush,
   saveThreecxPbxCredentials,
   setTelephonyAutoCreateTickets,
+  setTelephonyAutoTicketDirections,
   setTelephonyProviderEnabled,
   setThreecxCallHistoryImport,
   setThreecxExtensionUser,
@@ -37,9 +36,9 @@ import {
 import type {
   ThreecxCardState,
   ThreecxContactQueueItem,
-  TelephonyResolutionTarget,
 } from '../../../../actions/integrations/telephonyActions';
 import { TelephonyStatusBadge } from './TelephonyStatusBadge';
+import { AutoTicketCallKinds } from './AutoTicketCallKinds';
 
 type TFn = ReturnType<typeof useTranslation>['t'];
 type RunBusy = (fn: () => Promise<void>) => Promise<void>;
@@ -539,41 +538,18 @@ interface ContactQueueSectionProps {
 type PendingItem = Extract<ThreecxContactQueueItem, { kind: 'pending' }>;
 type UnmappedItem = Extract<ThreecxContactQueueItem, { kind: 'unmapped' }>;
 
-function targetsToClients(targets: TelephonyResolutionTarget[]): IClient[] {
-  return targets.flatMap((target) => {
-    if (target.contactId || !target.clientId) return [];
-    return [{
-      client_id: target.clientId,
-      client_name: target.label,
-      client_type: target.clientType ?? null,
-      url: '',
-      is_inactive: false,
-      created_at: '',
-      updated_at: '',
-      billing_cycle: 'monthly',
-      is_tax_exempt: false,
-      tenant: '',
-    } as IClient];
-  });
-}
-
 function ContactQueueSection({ t, busy, canManage, runBusy, error, setError, initialPendingId }: ContactQueueSectionProps) {
   const [items, setItems] = useState<ThreecxContactQueueItem[]>([]);
-  const [clients, setClients] = useState<IClient[]>([]);
   const [selection, setSelection] = useState<Record<string, string | null>>({});
   const [completing, setCompleting] = useState<PendingItem | null>(null);
   const [autoOpened, setAutoOpened] = useState(false);
 
   const loadQueue = useCallback(async () => {
-    const [queue, targets] = await Promise.all([
-      listThreecxContactQueue(),
-      listTelephonyResolutionTargets({ clientsOnly: true }),
-    ]);
+    const queue = await listThreecxContactQueue();
     if (!queue.success) {
       setError(queue.error ?? null);
     }
     setItems(queue.items);
-    setClients(targets.success ? targetsToClients(targets.targets) : []);
     setSelection((current) => {
       const next = { ...current };
       for (const item of queue.items) {
@@ -648,7 +624,6 @@ function ContactQueueSection({ t, busy, canManage, runBusy, error, setError, ini
                     <div className="max-w-sm">
                       <ClientPicker
                         id={`threecx-contact-queue-client-${key}`}
-                        clients={clients}
                         selectedClientId={selection[key] ?? null}
                         onSelect={(clientId) => setSelection((current) => ({ ...current, [key]: clientId }))}
                         placeholder={t('integrations.telephony.providers.threecx.queue.chooseClient', { defaultValue: 'Choose a client…' })}
@@ -680,7 +655,6 @@ function ContactQueueSection({ t, busy, canManage, runBusy, error, setError, ini
       {completing && (
         <CompletePendingContactDialog
           item={completing}
-          clients={clients}
           t={t}
           busy={busy}
           onClose={() => setCompleting(null)}
@@ -701,14 +675,12 @@ function ContactQueueSection({ t, busy, canManage, runBusy, error, setError, ini
 
 function CompletePendingContactDialog({
   item,
-  clients,
   t,
   busy,
   onClose,
   onSubmit,
 }: {
   item: PendingItem;
-  clients: IClient[];
   t: TFn;
   busy: boolean;
   onClose: () => void;
@@ -758,7 +730,6 @@ function CompletePendingContactDialog({
         />
         <ClientPicker
           id="threecx-complete-client"
-          clients={clients}
           selectedClientId={clientId}
           onSelect={setClientId}
           placeholder={t('integrations.telephony.providers.threecx.queue.chooseClient', { defaultValue: 'Choose a client…' })}
@@ -872,6 +843,12 @@ export function ThreecxIntegrationSettings() {
   const toggleAutoTicket = (checked: boolean) =>
     runBusy(async () => {
       await setTelephonyAutoCreateTickets({ provider: '3cx', autoCreateTickets: checked });
+      await load();
+    });
+
+  const saveAutoTicketKinds = (directions: string[]) =>
+    runBusy(async () => {
+      resultError(await setTelephonyAutoTicketDirections({ provider: '3cx', directions }), setError);
       await load();
     });
 
@@ -1008,6 +985,15 @@ export function ThreecxIntegrationSettings() {
               onCheckedChange={(checked) => void toggleAutoTicket(checked)}
             />
           </div>
+
+          {Boolean(state?.autoCreateTickets) && (
+            <AutoTicketCallKinds
+              idPrefix="threecx"
+              directions={state?.autoTicketDirections ?? null}
+              disabled={!canManage || busy || !isActive}
+              onChange={(directions) => void saveAutoTicketKinds(directions)}
+            />
+          )}
 
           <div className="flex flex-wrap items-center gap-2">
             <Button

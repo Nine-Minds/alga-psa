@@ -29,7 +29,7 @@
     }
   },
   "archive": {
-    "loading": "Ładowanie…",
+    "loading": "Ładowanie archiwów…",
     "denied": "Nie masz uprawnień do wyświetlenia tego archiwum.",
     "empty": "Brak archiwów. Archiwum powstaje po zakończeniu relacji.",
     "unknownClient": "Klient bez nazwy",
@@ -63,6 +63,64 @@
       "integrityFailed": "Weryfikacja integralności oryginalnego załącznika nie powiodła się"
     },
     "retentionFailuresHeading": "Niezachowane załączniki",
-    "retentionFailed": "Załącznik nie został zachowany: {{reason}}"
+    "retentionFailed": "Załącznik nie został zachowany: {{reason}}",
+    "title": "Archiwum współzarządzania",
+    "description": "Rejestr tylko do odczytu zakończonych relacji współzarządzania: co udostępniono każdemu klientowi, przechowywany po zamknięciu dostępu.",
+    "backToList": "Wszystkie archiwa",
+    "opening": "Otwieranie…",
+    "loadingMore": "Ładowanie…",
+    "emptyTitle": "Brak jeszcze archiwów",
+    "notRetainedHeading": "Nieuwzględnione w tym archiwum",
+    "notRetained": {
+      "records": "{{reason}} ({{total}})"
+    },
+    "kind": {
+      "conversation": "Komentarz",
+      "privateConversation": "Komentarz prywatny",
+      "handoff": "Eskalacja",
+      "time": "Wpis czasu",
+      "workAudit": "Zmiana",
+      "workSnapshot": "Migawka"
+    },
+    "recordSubtitle": "Zarchiwizowano {{sealed}} · Wpisy do {{date}} · Tylko do odczytu",
+    "recordSubtitleSameDay": "Zarchiwizowano {{sealed}} · Tylko do odczytu",
+    "untitledTicket": "Zgłoszenie",
+    "groupCount_one": "{{count}} wpis",
+    "groupCount_few": "{{count}} wpisy",
+    "groupCount_many": "{{count}} wpisów",
+    "groupCount_other": "{{count}} wpisu",
+    "missingTitle": "Nie znaleziono rekordu archiwum",
+    "missing": "Ten rekord archiwum nie istnieje lub nie jest dostępny dla tego obszaru roboczego.",
+    "loadError": "Nie udało się wczytać archiwum. Odśwież stronę, aby spróbować ponownie."
+  },
+  "seatEnd": {
+    "title": "Zakończyć umowę stanowisk dla {{name}}?",
+    "intro": "Zakończenie obowiązuje od następnego żądania każdego technika i nie można go tutaj cofnąć.",
+    "effectTechnicians": "Dezaktywowani technicy: {{count}}",
+    "effectInvitations": "Wycofane oczekujące zaproszenia: {{count}}",
+    "effectTickets": "Zgłoszenia zwrócone do Twojego zespołu: {{count}}",
+    "effectSeats": "Stanowiska zwolnione do puli: {{count}}",
+    "effectNotes": "Wspólne notatki pozostają czytelne dla Twojego personelu.",
+    "confirm": "Zakończ umowę",
+    "cancel": "Anuluj",
+    "start": "Zakończ umowę stanowisk",
+    "done": "Umowa stanowisk została zakończona.",
+    "errorDenied": "Nie masz uprawnień do zakończenia tej umowy.",
+    "errorNotFound": "Nie znaleziono tej umowy.",
+    "errorGeneric": "Nie można przetworzyć żądania.",
+    "loading": "Ładowanie…"
+  },
+  "seatProjects": {
+    "errorDenied": "Nie masz uprawnień do udostępniania projektów.",
+    "errorProject": "Można udostępnić tylko projekt tego klienta.",
+    "errorNotFound": "Nie znaleziono tej umowy.",
+    "errorGeneric": "Nie można przetworzyć żądania.",
+    "columnProject": "Projekt",
+    "columnShared": "Udostępniony technikom",
+    "inactive": "Nieaktywny",
+    "shareLabel": "Udostępnij {{name}} technikom",
+    "intro": "Technicy widzą tylko udostępnione przez Ciebie projekty. Cofnięcie udostępnienia działa od ich następnego żądania.",
+    "loading": "Ładowanie projektów…",
+    "empty": "Ten klient nie ma projektów do udostępnienia."
   }
 }

@@ -272,7 +272,7 @@ describe('Documents list refresh after drawer save', () => {
       expect(screen.getByTestId('fallback-editor')).toBeInTheDocument();
       await act(async () => { await Promise.resolve(); });
 
-      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
       await act(async () => { await vi.advanceTimersByTimeAsync(100); });
 
       expect(updateBlockContent).toHaveBeenCalled();
@@ -289,9 +289,11 @@ describe('Documents list refresh after drawer save', () => {
     await waitFor(() => expect(screen.getByTestId('collab-editor')).toBeInTheDocument());
     fireEvent.change(screen.getByDisplayValue('Runbook'), { target: { value: 'Renamed' } });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
-    await waitFor(() => expect(updateDocument).toHaveBeenCalledWith('doc-1', expect.objectContaining({ document_name: 'Renamed' })));
+    await waitFor(() => expect(updateDocument).toHaveBeenCalledExactlyOnceWith('doc-1', { document_name: 'Renamed' }));
+    expect(vi.mocked(syncCollabSnapshot).mock.invocationCallOrder[0])
+      .toBeLessThan(vi.mocked(updateDocument).mock.invocationCallOrder[0]);
     await waitFor(() => expect(getDocumentsByEntity).toHaveBeenCalled());
   });
 

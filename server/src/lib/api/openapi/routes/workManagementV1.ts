@@ -10,13 +10,22 @@ import {
   calendarResponseSchema,
   createScheduleEntrySchema,
   createTimePeriodSchema,
+  createTimeSheetCommentSchema,
+  submitTimeSheetSchema,
+  timeSheetCommentResponseSchema,
   timeSheetSearchRowSchema,
   timeSheetSummaryResponseSchema,
   timeSheetEntryRowSchema,
   updateScheduleEntrySchema,
   updateTimePeriodSchema,
 } from '../../schemas/timeSheet';
+import { createTicketMaterialSchema, ticketMaterialResponseSchema } from '../../schemas/ticket';
 import { ApiOpenApiRegistry, zOpenApi } from '../registry';
+import {
+  recurringSchedulePreviewInputSchema,
+  recurringTicketClientUpdateSchema,
+  recurringTicketDefinitionInputSchema,
+} from '@alga-psa/tickets/lib/recurring/definitionInput';
 import {
   activeStopwatchQuerySchema,
   logStopwatchSchema,
@@ -150,10 +159,10 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
       period_id: zOpenApi.string().guid().optional(),
       approval_status: zOpenApi.string().optional(),
       approved_by: zOpenApi.string().guid().optional(),
-      submitted_from: zOpenApi.string().datetime().optional(),
-      submitted_to: zOpenApi.string().datetime().optional(),
-      approved_from: zOpenApi.string().datetime().optional(),
-      approved_to: zOpenApi.string().datetime().optional(),
+      submitted_from: zOpenApi.string().datetime({ offset: true }).optional(),
+      submitted_to: zOpenApi.string().datetime({ offset: true }).optional(),
+      approved_from: zOpenApi.string().datetime({ offset: true }).optional(),
+      approved_to: zOpenApi.string().datetime({ offset: true }).optional(),
       has_entries: zOpenApi.string().optional(),
       period_start_from: zOpenApi.string().datetime().optional(),
       period_start_to: zOpenApi.string().datetime().optional(),
@@ -197,6 +206,8 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
       url: zOpenApi.string().url().optional().describe('Optional link-out for the ticket; any URL accepted by the ticket create schema. Omit or supply a valid URL; null is rejected.'),
       client_id: zOpenApi.string().guid().optional(),
       board_id: zOpenApi.string().guid().optional(),
+      assigned_to: zOpenApi.string().guid().nullable().optional(),
+      assigned_team_id: zOpenApi.string().guid().nullable().optional().describe('Assigns the team lead when no primary assignee is set, preserves an explicit or existing assignee, and adds active team members as additional agents. A team without a lead is refused with HTTP 400.'),
       priority_id: zOpenApi.string().guid().optional(),
       status_id: zOpenApi.string().guid().optional(),
       severity_id: zOpenApi.string().guid().optional().describe('Optional severity reference (same tenant); stored as a nullable UUID. Distinct from numeric itil_impact/itil_urgency; null is rejected.'),
@@ -208,6 +219,7 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
         external_parent_id: zOpenApi.string().nullable().optional(),
         realm: zOpenApi.string().nullable().optional().describe('Repo, server, or workspace the record lives in.'),
         url: zOpenApi.string().url().nullable().optional().describe('Explicit link-out; must be http(s).'),
+        title: zOpenApi.string().max(500).nullable().optional().describe('Human title shown instead of the raw external id, e.g. a knowledge-base article name.'),
         relationship: zOpenApi.enum(['origin', 'mirror', 'reference']).optional(),
         actor: zOpenApi.record(zOpenApi.string(), zOpenApi.unknown()).nullable().optional(),
         external_status: zOpenApi.string().nullable().optional(),
@@ -244,6 +256,7 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
       category_id: zOpenApi.string().guid().nullable().optional().describe('Parent category, or null to clear the classification.'),
       subcategory_id: zOpenApi.string().guid().nullable().optional().describe('Child of category_id, or null when the selected category has no subcategory.'),
       assigned_to: zOpenApi.string().guid().nullable().optional(),
+      assigned_team_id: zOpenApi.string().guid().nullable().optional().describe('Assigns the team lead when no primary assignee is set, preserves an explicit or existing assignee, and adds active team members as additional agents. A team without a lead is refused with HTTP 400. Null clears the team while keeping the assignee and additional agents.'),
       priority_id: zOpenApi.string().guid().optional(),
       attributes: zOpenApi.record(zOpenApi.string(), zOpenApi.unknown()).nullable().optional(),
       tags: zOpenApi.array(zOpenApi.string()).optional(),
@@ -306,6 +319,58 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
       text: zOpenApi.string().optional(),
       color: zOpenApi.string().optional(),
       background_color: zOpenApi.string().optional(),
+    }),
+  );
+
+  const TagAssignment = registry.registerSchema(
+    'WorkV1TagAssignment',
+    zOpenApi.object({
+      tag_id: zOpenApi.string().guid(),
+      tag_text: zOpenApi.string(),
+      tagged_id: zOpenApi.string().guid(),
+      tagged_type: zOpenApi.enum(['contact', 'client', 'ticket', 'project', 'project_task', 'workflow_form', 'opportunity']),
+      background_color: zOpenApi.string().nullable(),
+      text_color: zOpenApi.string().nullable(),
+      tenant: zOpenApi.string().guid(),
+      created_at: zOpenApi.string().datetime().optional(),
+      updated_at: zOpenApi.string().datetime().optional(),
+    }).describe('REST tag assignment fields. board_id and created_by are not part of this response contract.'),
+  );
+  const TagByIdResponse = registry.registerSchema(
+    'WorkV1TagByIdResponse',
+    zOpenApi.object({ data: TagAssignment }),
+  );
+  const EntityTagsResponse = registry.registerSchema(
+    'WorkV1EntityTagsResponse',
+    zOpenApi.object({
+      data: zOpenApi.object({
+        entity_id: zOpenApi.string().guid(),
+        entity_type: zOpenApi.enum(['contact', 'client', 'ticket', 'project', 'project_task', 'workflow_form', 'opportunity']),
+        tags: zOpenApi.array(TagAssignment),
+        total_tags: zOpenApi.number().int(),
+      }),
+    }),
+  );
+  const EntityTagsCreatedResponse = registry.registerSchema(
+    'WorkV1EntityTagsCreatedResponse',
+    zOpenApi.object({
+      data: zOpenApi.object({
+        entity_id: zOpenApi.string().guid(),
+        entity_type: zOpenApi.enum(['contact', 'client', 'ticket', 'project', 'project_task', 'workflow_form', 'opportunity']),
+        tags: zOpenApi.array(TagAssignment),
+        created_count: zOpenApi.number().int(),
+      }),
+    }),
+  );
+  const EntityTagsReplacedResponse = registry.registerSchema(
+    'WorkV1EntityTagsReplacedResponse',
+    zOpenApi.object({
+      data: zOpenApi.object({
+        entity_id: zOpenApi.string().guid(),
+        entity_type: zOpenApi.enum(['contact', 'client', 'ticket', 'project', 'project_task', 'workflow_form', 'opportunity']),
+        tags: zOpenApi.array(TagAssignment),
+        replaced_count: zOpenApi.number().int(),
+      }),
     }),
   );
 
@@ -430,6 +495,7 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
     { method: 'delete', path: '/api/v1/tags/entity/{entityType}/{entityId}', summary: 'Remove tags from entity', description: 'Removes tag set from entity route params/body.', family: 'tag' },
     { method: 'get', path: '/api/v1/tags/entity/{entityType}/{entityId}', summary: 'List tags for entity', description: 'Lists tags attached to entity route params.', family: 'tag' },
     { method: 'post', path: '/api/v1/tags/entity/{entityType}/{entityId}', summary: 'Attach tags to entity', description: 'Adds tags to entity route params/body.', family: 'tag' },
+    { method: 'put', path: '/api/v1/tags/entity/{entityType}/{entityId}', summary: 'Replace entity tags', description: 'Replaces the tag set attached to an entity.', family: 'tag' },
     { method: 'get', path: '/api/v1/tags/search', summary: 'Search tags', description: 'Searches tags via ApiTagController.search().', family: 'tag' },
     { method: 'delete', path: '/api/v1/tags/{id}', summary: 'Delete tag', description: 'Deletes tag UUID.', family: 'tag' },
     { method: 'get', path: '/api/v1/tags/{id}', summary: 'Get tag', description: 'Gets tag UUID.', family: 'tag' },
@@ -438,13 +504,13 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
     { method: 'put', path: '/api/v1/tags/{id}/text', summary: 'Update tag text', description: 'Updates tag display text.', family: 'tag' },
 
     { method: 'get', path: '/api/v1/tickets', summary: 'List tickets', description: 'Lists tickets via ApiTicketController.list() with authorization-aware pagination. `sort` is validated against an allowlist (unknown values return 400) and supports latest_activity_at, which is also selectable through `fields`.', family: 'ticket' },
-    { method: 'post', path: '/api/v1/tickets', summary: 'Create ticket', description: 'Creates ticket via ApiTicketController.create(). Optional suppression flags make this operation silent for customer notifications or for all human notifications while preserving audit, workflow, and webhook records.', family: 'ticket' },
+    { method: 'post', path: '/api/v1/tickets', summary: 'Create ticket', description: 'Creates ticket via ApiTicketController.create(). Supplying assigned_team_id assigns the lead when no user is supplied and adds active members as additional agents; an explicit user is preserved. Teams without a lead are now refused with 400. Optional `project_task` ({task_id, bill_under_project}) links the new ticket to a project task in the same transaction, asking for the time later logged on it to bill as project work unless bill_under_project is false — the billing resolver still requires the project to belong to the ticket\'s own client, so read bills_as_project_time from GET /api/v1/tickets/{id}/project-links for the effective answer. A task that does not exist, or that the caller cannot read or update, refuses the create and writes no ticket. Optional suppression flags make this operation silent for customer notifications or for all human notifications while preserving audit, workflow, and webhook records.', family: 'ticket' },
     { method: 'post', path: '/api/v1/tickets/from-asset', summary: 'Create ticket from asset', description: 'Creates ticket from asset context via ApiTicketController.createFromAsset().', family: 'ticket' },
     { method: 'get', path: '/api/v1/tickets/search', summary: 'Search tickets', description: 'Searches tickets via ApiTicketController.search().', family: 'ticket' },
     { method: 'get', path: '/api/v1/tickets/stats', summary: 'Get ticket stats', description: 'Returns ticket aggregate stats for authorized tickets.', family: 'ticket' },
     { method: 'delete', path: '/api/v1/tickets/{id}', summary: 'Delete ticket', description: 'Deletes ticket UUID.', family: 'ticket' },
     { method: 'get', path: '/api/v1/tickets/{id}', summary: 'Get ticket', description: 'Gets ticket UUID with authorization check.', family: 'ticket' },
-    { method: 'put', path: '/api/v1/tickets/{id}', summary: 'Update ticket', description: 'Updates ticket fields. Optional suppression flags make this operation silent for customer notifications or for all human notifications while preserving audit, workflow, and webhook records.', family: 'ticket' },
+    { method: 'put', path: '/api/v1/tickets/{id}', summary: 'Update ticket', description: 'Updates ticket fields. Supplying assigned_team_id preserves an explicit or existing assignee, otherwise assigns the lead, and adds active members as additional agents. Teams without a lead are now refused with 400. Null assigned_team_id clears the team while retaining the assignee and resources. Setting assigned_to to null without supplying a team also removes the team and all additional agents. Optional suppression flags make this operation silent for customer notifications or for all human notifications while preserving audit, workflow, and webhook records.', family: 'ticket' },
     { method: 'put', path: '/api/v1/tickets/{id}/assignment', summary: 'Update ticket assignment', description: 'Updates the primary ticket assignment, with optional per-operation notification suppression.', family: 'ticket' },
     { method: 'get', path: '/api/v1/tickets/{id}/comments', summary: 'List ticket comments', description: 'Lists comments for ticket UUID.', family: 'ticket' },
     { method: 'post', path: '/api/v1/tickets/{id}/comments', summary: 'Add ticket comment', description: 'Adds a comment to the ticket, with optional per-operation notification suppression.', family: 'ticket' },
@@ -495,12 +561,14 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
     { method: 'put', path: '/api/v1/time-sheets/{id}', summary: 'Update time sheet', description: 'Updates time sheet UUID.', family: 'time_sheet' },
     { method: 'post', path: '/api/v1/time-sheets/{id}/add-entry', summary: 'Add time sheet entry', description: 'Current route delegates to ApiTimeSheetController.create() (time sheet create path), not entry-add-specific logic.', family: 'time_sheet' },
     { method: 'post', path: '/api/v1/time-sheets/{id}/approve', summary: 'Approve time sheet', description: 'Approves time sheet UUID via approve().', family: 'time_sheet' },
+    { method: 'get', path: '/api/v1/time-sheets/{id}/comments', summary: 'List time sheet comments', description: 'Returns the comments of the time sheet in the path, newest first. Requires `time_sheet:read`; for another user\'s sheet the caller must also be allowed to act for that user (`time_sheet:approve` or `time_sheet:manage`, plus `time_sheet:read_all` or being their manager), else 403.', family: 'time_sheet' },
+    { method: 'post', path: '/api/v1/time-sheets/{id}/comments', summary: 'Add time sheet comment', description: 'Adds a free-form comment to the time sheet in the path, in any approval status, without changing the sheet. Requires `time_sheet:read`. The owner can always comment; for another user\'s sheet the caller also needs `time_sheet:approve` and must hold `time_sheet:read_all` or be that user\'s manager, else 403.', family: 'time_sheet' },
     { method: 'get', path: '/api/v1/time-sheets/{id}/entries', summary: 'List time sheet entries', description: 'Returns the time_entries of the time sheet in the path (ordered by start_time) via ApiTimeSheetController.getEntries(). 404 when the sheet does not exist in the caller\'s tenant.', family: 'time_sheet' },
     { method: 'post', path: '/api/v1/time-sheets/{id}/reject', summary: 'Reject time sheet', description: 'Current route delegates to ApiTimeSheetController.update() instead of reject-specific flow.', family: 'time_sheet' },
     { method: 'delete', path: '/api/v1/time-sheets/{id}/remove-entry', summary: 'Remove time sheet entry', description: 'Current route delegates to ApiTimeSheetController.delete() instead of entry-remove-specific flow.', family: 'time_sheet' },
     { method: 'post', path: '/api/v1/time-sheets/{id}/request-changes', summary: 'Request time sheet changes', description: 'Requests changes via requestChanges().', family: 'time_sheet' },
     { method: 'post', path: '/api/v1/time-sheets/{id}/reverse-approval', summary: 'Reverse time sheet approval', description: 'Reverses approval via reverseApproval().', family: 'time_sheet' },
-    { method: 'post', path: '/api/v1/time-sheets/{id}/submit', summary: 'Submit time sheet', description: 'Submits time sheet for approval via submit().', family: 'time_sheet' },
+    { method: 'post', path: '/api/v1/time-sheets/{id}/submit', summary: 'Submit time sheet', description: 'Submits the time sheet for approval. Requires `time_sheet:submit`. For another user\'s sheet the caller must also be allowed to act for that user (`time_sheet:approve` or `time_sheet:manage`, plus `time_sheet:read_all` or being their manager), else 403. The sheet must be DRAFT or CHANGES_REQUESTED and have at least one time entry, else 409.', family: 'time_sheet' },
     { method: 'get', path: '/api/v1/time-sheets/{id}/summary', summary: 'Get time sheet summary', description: 'Returns the summary (hours totals, billable split, approval_ready) of the time sheet in the path via ApiTimeSheetController.getSummary(). 404 when the sheet does not exist in the caller\'s tenant.', family: 'time_sheet' },
   ];
 
@@ -570,6 +638,19 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
     'WorkV1TimeSheetSummaryResponse',
     zOpenApi.object({ data: timeSheetSummaryResponseSchema }),
   );
+  const TimeSheetCommentsResponse = registry.registerSchema(
+    'WorkV1TimeSheetCommentsResponse',
+    zOpenApi.object({
+      data: zOpenApi.array(
+        timeSheetCommentResponseSchema.omit({ user: true }).extend({ user_name: zOpenApi.string().nullable() }),
+      ),
+    }),
+  );
+  const timeSheetBodySchemas: Record<string, ZodTypeAny> = {
+    'post /api/v1/time-sheets': CreateTimeSheetBody,
+    'post /api/v1/time-sheets/{id}/comments': registry.registerSchema('WorkV1CreateTimeSheetCommentBody', createTimeSheetCommentSchema),
+    'post /api/v1/time-sheets/{id}/submit': registry.registerSchema('WorkV1SubmitTimeSheetBody', submitTimeSheetSchema),
+  };
   // Query strings are all strings on the wire; the controller's timeSheetSearchSchema
   // parses them (a contract test keeps this in step with it).
   const TimeSheetSearchQuery = registry.registerSchema(
@@ -598,6 +679,9 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
     'get /api/v1/time-sheets/search': {
       query: TimeSheetSearchQuery,
       success: { description: 'Matching time sheets (at most `limit`).', schema: TimeSheetSearchResponse },
+    },
+    'get /api/v1/time-sheets/{id}/comments': {
+      success: { description: 'Comments of the sheet, newest first.', schema: TimeSheetCommentsResponse },
     },
     'get /api/v1/time-sheets/{id}/entries': {
       success: { description: 'Time entries of the sheet, ordered by start_time.', schema: TimeSheetEntriesResponse },
@@ -654,7 +738,7 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
     if (def.path.startsWith('/api/v1/time-periods')) {
       if (def.method === 'post' && def.path === '/api/v1/time-periods') req.body = { schema: CreateTimePeriodBody };
       if (def.method === 'put' && def.path === '/api/v1/time-periods/{id}') req.body = { schema: UpdateTimePeriodBody };
-    } else if ((def.path.startsWith('/api/v1/time-sheets') || def.path.startsWith('/api/v1/schedules')) && (def.method === 'post' || def.method === 'put' || def.method === 'delete')) req.body = { schema: def.path === '/api/v1/time-sheets' && def.method === 'post' ? CreateTimeSheetBody : GenericBody };
+    } else if ((def.path.startsWith('/api/v1/time-sheets') || def.path.startsWith('/api/v1/schedules')) && (def.method === 'post' || def.method === 'put' || def.method === 'delete')) req.body = { schema: timeSheetBodySchemas[`${def.method} ${def.path}`] ?? GenericBody };
     if (def.path === '/api/v1/schedules' && def.method === 'post') req.body = { schema: CreateScheduleEntryBody };
     if (def.path === '/api/v1/schedules/{id}' && def.method === 'put') req.body = { schema: UpdateScheduleEntryBody };
 
@@ -663,6 +747,7 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
       if (timeSheetRead.query) req.query = timeSheetRead.query;
       else delete req.query;
     }
+    if (def.method === 'post' && def.path === '/api/v1/time-sheets/{id}/comments') delete req.query;
 
     return req;
   }
@@ -729,6 +814,18 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
         description: 'Conflict: the period overlaps an existing period, is closed (reopen it first), or has time sheets that block the change.',
         schema: ApiError,
       };
+    }
+
+    if (def.method === 'get' && def.path === '/api/v1/tags/{id}') {
+      responses[200] = { description: 'Tag assignment. The response omits board_id and created_by.', schema: TagByIdResponse };
+    } else if (def.path === '/api/v1/tags/entity/{entityType}/{entityId}') {
+      if (def.method === 'get') {
+        responses[200] = { description: 'Tag assignments for the entity; assignment objects omit board_id and created_by.', schema: EntityTagsResponse };
+      } else if (def.method === 'post') {
+        responses[201] = { description: 'Created tag assignments; assignment objects omit board_id and created_by.', schema: EntityTagsCreatedResponse };
+      } else if (def.method === 'put') {
+        responses[200] = { description: 'Replacement tag assignments; assignment objects omit board_id and created_by.', schema: EntityTagsReplacedResponse };
+      }
     }
 
     if (def.path.includes('/{id}') || def.path.includes('/{taskId}') || def.path.includes('/{sessionId}') || def.path.includes('/{entityId}')) {
@@ -837,7 +934,8 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
     zOpenApi.object({
       data: zOpenApi.object({
         session: StopwatchSessionSchema,
-        time_entry: zOpenApi.record(zOpenApi.string(), zOpenApi.unknown()).describe('The persisted time entry.'),
+        time_entry: zOpenApi.record(zOpenApi.string(), zOpenApi.unknown()).describe('The persisted time entry (the first one when the session spans several work days).'),
+        time_entries: zOpenApi.array(zOpenApi.record(zOpenApi.string(), zOpenApi.unknown())).describe('Every persisted time entry, one per work day with active time.'),
       }),
     }),
   );
@@ -969,7 +1067,7 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
     method: 'post',
     path: '/api/v1/stopwatch/{id}/log',
     summary: 'Log stopwatch as time entry',
-    description: 'Logs the session as exactly one time entry: start = first segment start (to the minute), end = start + active duration, billable_duration = active minutes (min 1). Any body field overrides the derived value. The time sheet is resolved server-side from the start date; a locked (submitted/approved) sheet returns 409 and the session is left untouched.',
+    description: 'Logs the session as one time entry per work day (in the entry user timezone) that has active time: each entry starts at the first active instant of that day (to the minute) and lasts the active minutes of that day, ending no later than 23:59; paused time is never booked. A session within one day is one entry (billable_duration = active minutes, min 1). An explicit start_time/end_time in the body produces exactly one entry over that span. Other body fields override the derived value. The time sheet is resolved server-side from the start date; a locked (submitted/approved) sheet returns 409 and the session is left untouched.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: { params: IdParam, body: { schema: StopwatchLogBody } },
@@ -1027,6 +1125,16 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
     'WorkV1TicketCategoriesQuery',
     zOpenApi.object({ board_id: zOpenApi.string().uuid().optional().describe('Filter categories to this board.') }),
   );
+  const TicketPrioritiesQuery = registry.registerSchema(
+    'WorkV1TicketPrioritiesQuery',
+    zOpenApi.object({
+      board_id: zOpenApi
+        .string()
+        .uuid()
+        .optional()
+        .describe('Return only the priorities this board accepts.'),
+    }),
+  );
   const TicketCommentUpdateBody = registry.registerSchema(
     'WorkV1TicketCommentUpdateBody',
     zOpenApi.object({ comment_text: zOpenApi.string().min(1).max(5000).describe('Updated comment text (1–5000 visible chars).') }),
@@ -1037,13 +1145,18 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
   );
   const TicketMaterialBody = registry.registerSchema(
     'WorkV1TicketMaterialBody',
-    zOpenApi.object({
-      service_id: zOpenApi.string().guid(),
-      quantity: zOpenApi.number().positive(),
-      rate: zOpenApi.number().min(0),
-      currency_code: zOpenApi.string().length(3),
-      description: zOpenApi.string().max(1000).nullable().optional(),
-    }),
+    createTicketMaterialSchema.describe(
+      'Material to add to a ticket. rate is integer minor units. billing_mode defaults to billable; asset_ownership applies only to serialized products that create an asset on delivery.',
+    ),
+  );
+  const TicketMaterialResource = registry.registerSchema('WorkV1TicketMaterialResource', ticketMaterialResponseSchema);
+  const TicketMaterialEnvelope = registry.registerSchema(
+    'WorkV1TicketMaterialEnvelope',
+    zOpenApi.object({ data: TicketMaterialResource }),
+  );
+  const TicketMaterialListEnvelope = registry.registerSchema(
+    'WorkV1TicketMaterialListEnvelope',
+    zOpenApi.object({ data: zOpenApi.array(TicketMaterialResource) }),
   );
   const TicketChecklistItemParams = registry.registerSchema(
     'WorkV1TicketChecklistItemParams',
@@ -1090,6 +1203,7 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
       external_parent_id: zOpenApi.string().nullable().optional(),
       realm: zOpenApi.string().nullable().optional(),
       url: zOpenApi.string().url().nullable().optional().describe('Optional explicit link-out; must be http(s).'),
+      title: zOpenApi.string().max(500).nullable().optional().describe('Human title shown instead of the raw external id, e.g. a knowledge-base article name.'),
       relationship: zOpenApi.enum(['origin', 'mirror', 'reference']).optional(),
       actor: ExternalLinkActor.nullable().optional(),
       external_status: zOpenApi.string().nullable().optional(),
@@ -1102,6 +1216,7 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
     zOpenApi.object({
       relationship: zOpenApi.enum(['origin', 'mirror', 'reference']).optional(),
       url: zOpenApi.string().url().nullable().optional(),
+      title: zOpenApi.string().max(500).nullable().optional().describe('Human title shown instead of the raw external id, e.g. a knowledge-base article name.'),
       actor: ExternalLinkActor.nullable().optional(),
       external_status: zOpenApi.string().nullable().optional(),
       external_updated_at: zOpenApi.string().nullable().optional(),
@@ -1117,6 +1232,43 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
       external_parent_id: zOpenApi.string().optional().describe('Ticket-level external id, for comment-level records.'),
     }),
   );
+
+  const ProjectLinkParams = registry.registerSchema(
+    'WorkV1TicketProjectLinkParams',
+    zOpenApi.object({
+      id: zOpenApi.string().guid().describe('Ticket UUID.'),
+      linkId: zOpenApi.string().guid().describe('Project link UUID from project_ticket_links.link_id, as returned by GET /api/v1/tickets/{id}/project-links.'),
+    }),
+  );
+  // One sentence, reused across the three write descriptions: an agent that
+  // links or unlinks a ticket is changing where its time bills. It states the
+  // request, and then the two conditions the billing resolver adds, so neither
+  // an agent nor a client reports billing that no invoice run will perform.
+  const PROJECT_LINK_BILLING = "Linking asks for the ticket's uninvoiced time to bill as project work, which it does unless bill_under_project is false. Two further conditions decide the outcome, and both are the resolver's, not this request's: the project must belong to the ticket's own client, and the ticket must have exactly one such link, because a ticket linked into two projects attributes its time to neither. Read bills_as_project_time on the returned link for the effective answer rather than assuming bill_under_project settles it";
+  const PROJECT_LINK_LIST = 'GET /api/v1/tickets/{id}/project-links returns';
+  const ProjectLinkCreateBody = registry.registerSchema(
+    'WorkV1TicketProjectLinkCreateBody',
+    zOpenApi.object({
+      task_id: zOpenApi.string().guid().describe('Required. Project task to link the ticket to, from GET /api/v1/projects/{id}/tasks or GET /api/v1/projects/{id}/phases/{phaseId}/tasks. Its phase and project are resolved server-side.'),
+      phase_id: zOpenApi.string().guid().optional().describe("Optional assertion about the task's own phase, from GET /api/v1/projects/{id}/phases. When sent it must be the phase that task belongs to, or the request is refused with 400; it is never needed, since the task resolves its own phase."),
+      bill_under_project: zOpenApi.boolean().optional().describe("Whether the ticket's uninvoiced time is asked to bill as project work. Defaults to true; send false to keep billing it at the ticket's client."),
+    }).describe('A link always names one project task: a link with no task would be a row the product shows nowhere while still counting for billing, so task_id is required and a body without it is refused with 400.'),
+  );
+  const ProjectLinkUpdateBody = registry.registerSchema(
+    'WorkV1TicketProjectLinkUpdateBody',
+    zOpenApi.object({
+      bill_under_project: zOpenApi.boolean().describe("Required. True bills the ticket's uninvoiced time as project work; false bills it at the ticket's client."),
+    }),
+  );
+  // A project link is a project-side record: project:update decides the write,
+  // ticket:read gates the ticket named in the path.
+  const projectLinkExt = () => ({
+    'x-tenant-scoped': true,
+    'x-rbac-resource': 'project',
+    'x-rbac-action': 'update',
+    'x-rbac-additional-required': 'ticket:read',
+    'x-chat-approval-required': true,
+  });
 
   const ticketStdResponses = (success: { code: number; description: string }, withNotFound = true) => ({
     [success.code]: { description: success.description, schema: ApiSuccess },
@@ -1144,8 +1296,9 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
   registry.registerRoute({
     method: 'get', path: '/api/v1/tickets/priorities',
     summary: 'List ticket priorities',
-    description: 'Returns the tenant ticket priorities (item_type=ticket), ordered by name.',
+    description: 'Returns the tenant ticket priorities (item_type=ticket), ordered by name, each with is_from_itil_standard and itil_priority_level. With board_id, only the priorities that board accepts: a board whose priority_type is itil accepts only ITIL priorities, any other board only the custom ones.',
     tags: [tag], security: [{ ApiKeyAuth: [] }],
+    request: { query: TicketPrioritiesQuery },
     responses: ticketStdResponses({ code: 200, description: 'Ticket priorities.' }, false),
     extensions: ticketExt('read'), edition: 'both',
   });
@@ -1265,6 +1418,15 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
     is_required: zOpenApi.boolean().describe('Whether the item gates ticket closure.'),
     checklist_template_id: zOpenApi.string().guid().nullable().optional().describe('Checklist template the item came from; leave null for a plain item.'),
   });
+  // LEVERAGE: friction openapi-mirrored-schemas — this shape hand-mirrors ticketTemplateInputSchema (and server/src/lib/api/schemas/ticketTemplate.ts mirrors it again); the recurring ticket routes below register the real package schemas instead. Templates should move to the same approach.
+  const TicketTemplateLink = zOpenApi.object({
+    system: zOpenApi.string().min(1).describe("Registry key of the external system: a built-in key ('hudu', 'generic', 'github', ...) or custom:<slug>."),
+    external_id: zOpenApi.string().min(1).describe('Identifier of the record in the external system, e.g. the Hudu article id.'),
+    realm: zOpenApi.string().nullable().optional().describe('Repository, server or workspace, for systems whose URL template needs one.'),
+    url: zOpenApi.string().url().nullable().optional().describe('Absolute http(s) link-out. Required for systems with no URL template (hudu, generic). Stored as given and never re-resolved when tickets are created.'),
+    title: zOpenApi.string().max(500).nullable().optional().describe('Human title shown on the ticket, e.g. the article name.'),
+    metadata: zOpenApi.record(zOpenApi.string(), zOpenApi.unknown()).nullable().optional().describe('Free-form details, e.g. { hudu: { article_id, company_id } }.'),
+  });
   const ticketTemplateBodyShape = {
     name: zOpenApi.string().min(1).max(200).describe('Template name, unique among active templates in the tenant.'),
     notes: zOpenApi.string().max(2000).nullable().optional().describe('Note for your team; never copied onto tickets.'),
@@ -1275,12 +1437,13 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
     category_id: zOpenApi.string().guid().nullable().optional().describe('Category on that board; a subcategory requires its parent category.'),
     subcategory_id: zOpenApi.string().guid().nullable().optional(),
     priority_id: zOpenApi.string().guid().nullable().optional().describe('Priority. Resolve with GET /api/v1/tickets/priorities first.'),
-    itil_impact: zOpenApi.number().int().min(1).max(5).nullable().optional(),
-    itil_urgency: zOpenApi.number().int().min(1).max(5).nullable().optional(),
+    itil_impact: zOpenApi.number().int().min(1).max(5).nullable().optional().describe('ITIL Impact, 1 (widest) to 5 (one user). Stored only when the template’s board uses ITIL priorities; supplying it with itil_urgency decides the priority through the ITIL matrix and any priority_id is ignored.'),
+    itil_urgency: zOpenApi.number().int().min(1).max(5).nullable().optional().describe('ITIL Urgency, 1 (work stopped) to 5 (work continues). Supply it together with itil_impact; one without the other is refused.'),
     tags: zOpenApi.array(zOpenApi.string().min(1).max(100)).max(50).optional().describe('Tag text applied to the created ticket (tag definitions are created as needed).'),
     custom_fields: zOpenApi.record(zOpenApi.string(), zOpenApi.unknown()).optional().describe('Custom field values copied onto the ticket.'),
     offer_for_manual_use: zOpenApi.boolean().optional().describe('Whether the template is offered for manual ticket creation. Defaults to true; turn it off for templates only recurring schedules use.'),
     checklist: zOpenApi.array(TicketTemplateChecklistItem).max(200).optional().describe('The whole checklist, in order. On update this list replaces the stored items.'),
+    links: zOpenApi.array(TicketTemplateLink).max(50).optional().describe('Documentation links (for example Hudu articles), in order. Every ticket created from the template (recurring schedule, instantiate, or manual) gets them as reference external links, readable at GET /api/v1/tickets/{id}/external-links. Duplicate (system, external_id) pairs are refused. On update this list replaces the stored links.'),
   };
   const TicketTemplateCreateBody = registry.registerSchema(
     'WorkV1TicketTemplateCreateBody',
@@ -1313,7 +1476,7 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
   registry.registerRoute({
     method: 'get', path: '/api/v1/tickets/templates',
     summary: 'List ticket templates',
-    description: 'Returns the tenant ticket templates: the ticket fields, tags, custom fields and checklist each one produces, with how many recurring schedules and tickets use it. Filter with client_id to see what one client can use (its own templates plus the tenant-wide ones). Use a template with POST /api/v1/tickets/templates/{templateId}/instantiate instead of creating a ticket and then adding its checklist item by item.',
+    description: 'Returns the tenant ticket templates: the ticket fields, tags, custom fields and checklist each one produces, with how many recurring schedules and tickets use it. Filter with client_id to see what one client can use (its own templates plus the tenant-wide ones). Use a template with POST /api/v1/tickets/templates/{templateId}/instantiate instead of creating a ticket and then adding its checklist item by item. To create tickets on a schedule (for example a yearly renewal), schedule a template with POST /api/v1/tickets/recurring.',
     tags: [tag], security: [{ ApiKeyAuth: [] }],
     request: { query: TicketTemplateListQuery },
     responses: {
@@ -1346,7 +1509,7 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
   registry.registerRoute({
     method: 'get', path: '/api/v1/tickets/templates/{templateId}',
     summary: 'Get a ticket template',
-    description: 'Returns one ticket template with its checklist items in order, its client scope, usage counts, and referenceProblems: fields pointing at a board, category or priority that no longer exists (they are left blank when the template is applied).',
+    description: 'Returns one ticket template with its checklist items and documentation links in order, its client scope, usage counts, and referenceProblems: fields pointing at a board, category or priority that no longer exists (they are left blank when the template is applied).',
     tags: [tag], security: [{ ApiKeyAuth: [] }],
     request: { params: TicketTemplateParams },
     responses: {
@@ -1414,6 +1577,227 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
     edition: 'both',
   });
 
+  // ==========================================================================
+  // Recurring ticket definitions (schedules that create tickets from a ticket template)
+  // ==========================================================================
+  // The request bodies are the real package schemas the server actions parse, registered as-is:
+  // nothing is mirrored here, and the field descriptions live next to the schemas.
+  const RecurringDefinitionParams = registry.registerSchema(
+    'WorkV1RecurringTicketParams',
+    zOpenApi.object({
+      definitionId: zOpenApi.string().guid().describe('Recurring ticket definition UUID, from GET /api/v1/tickets/recurring or the create response (definition.definition_id).'),
+    }),
+  );
+  const RecurringDefinitionClientParams = registry.registerSchema(
+    'WorkV1RecurringTicketClientParams',
+    zOpenApi.object({
+      definitionId: zOpenApi.string().guid().describe('Recurring ticket definition UUID.'),
+      clientId: zOpenApi.string().guid().describe('The client’s client_id (from GET /api/v1/clients), NOT a definition_client_id. The client must already be on this definition, otherwise 404.'),
+    }),
+  );
+  const RecurringListQuery = registry.registerSchema(
+    'WorkV1RecurringTicketListQuery',
+    zOpenApi.object({
+      status: zOpenApi.enum(['active', 'paused', 'archived', 'all']).optional().describe("Filter by state. Default 'all', which includes archived definitions."),
+      search: zOpenApi.string().optional().describe('Case-insensitive substring of the definition name.'),
+      page: zOpenApi.string().optional().describe('1-based page number. Default 1.'),
+      limit: zOpenApi.string().optional().describe('Page size, 1-100. Default 25.'),
+    }),
+  );
+  const RecurringOccurrencesQuery = registry.registerSchema(
+    'WorkV1RecurringTicketOccurrencesQuery',
+    zOpenApi.object({
+      status: zOpenApi.enum(['created', 'skipped', 'missed', 'failed']).optional().describe('Filter by what happened to the occurrence.'),
+      client_id: zOpenApi.string().guid().optional().describe('Only occurrences for this client (client_id).'),
+      page: zOpenApi.string().optional().describe('1-based page number. Default 1.'),
+      limit: zOpenApi.string().optional().describe('Page size, 1-200. Default 25.'),
+    }),
+  );
+  const RecurringDefinitionBody = registry.registerSchema('WorkV1RecurringTicketDefinitionBody', recurringTicketDefinitionInputSchema);
+  const RecurringPreviewBody = registry.registerSchema('WorkV1RecurringTicketPreviewBody', recurringSchedulePreviewInputSchema);
+  const RecurringClientUpdateBody = registry.registerSchema('WorkV1RecurringTicketClientUpdateBody', recurringTicketClientUpdateSchema);
+  const RecurringAddClientsBody = registry.registerSchema(
+    'WorkV1RecurringTicketAddClientsBody',
+    zOpenApi.object({
+      client_ids: zOpenApi.array(zOpenApi.string().guid()).min(1).max(100).describe('client_id values (from GET /api/v1/clients) to add. Clients already on the definition are ignored. Adding a client is what starts ticket generation for it.'),
+    }),
+  );
+
+  const recurringExt = (action: string, opts: { approval?: boolean; template?: boolean } = {}) => ({
+    'x-tenant-scoped': true,
+    'x-rbac-resource': 'recurring_ticket',
+    'x-rbac-action': action,
+    ...(opts.template ? { 'x-rbac-additional-required': 'ticket_template:read' } : {}),
+    ...(opts.approval ? { 'x-chat-approval-required': true } : {}),
+  });
+  const recurringResponses = (
+    success: { code: number; description: string; emptyBody?: boolean; paginated?: boolean },
+    action: string,
+    extra: Record<number, string> = {},
+  ) => ({
+    [success.code]: success.emptyBody
+      ? { description: success.description, emptyBody: true as const }
+      : { description: success.description, schema: success.paginated ? ApiPaginated : ApiSuccess },
+    400: { description: 'Validation failure, an invalid id, or a reference that does not exist.', schema: ApiError },
+    401: { description: 'API key missing/invalid.', schema: ApiError },
+    403: { description: `RBAC denied for recurring_ticket ${action}.`, schema: ApiError },
+    ...Object.fromEntries(Object.entries(extra).map(([code, description]) => [code, { description, schema: ApiError }])),
+    500: { description: 'Unexpected controller/service failure.', schema: ApiError },
+  });
+  const NOT_FOUND_DEFINITION = 'Recurring ticket definition not found.';
+  const ARCHIVED_409 = 'The definition is archived and read-only.';
+  const DETAIL_SHAPE = 'definition, clients (each with client_id, client_name, is_active and asset_ids), next_due_at, time_zone and effective_fields';
+
+  registry.registerRoute({
+    method: 'get', path: '/api/v1/tickets/recurring',
+    summary: 'List recurring ticket definitions',
+    description: 'Lists the schedules that create tickets automatically (for example a yearly certificate renewal): name, status (active, paused or archived), recurrence rule, client_count, next_due_at, time_zone and has_failure. Use it to find a schedule by name (search), to see what is paused (status=paused), or to see which one is failing: has_failure means the latest occurrence for some client failed, and GET /api/v1/tickets/recurring/{definitionId}/occurrences?status=failed gives the reason. status defaults to all, which includes archived definitions. Due and create times are wall-clock in time_zone, the tenant time zone.',
+    tags: [tag], security: [{ ApiKeyAuth: [] }],
+    request: { query: RecurringListQuery },
+    responses: recurringResponses({ code: 200, description: 'Recurring ticket definitions.', paginated: true }, 'read'),
+    extensions: recurringExt('read'), edition: 'both',
+  });
+
+  registry.registerRoute({
+    method: 'post', path: '/api/v1/tickets/recurring',
+    summary: 'Create a recurring ticket definition',
+    description: `Creates a schedule that creates a ticket every time it falls due, for example "every year on 1 March, created 30 days early". What the ticket looks like (title, description, checklist, tags, board, priority) comes from a ticket template: create one first with POST /api/v1/tickets/templates and pass its template_id as ticket_template_id; ticket content fields such as title are rejected here with 400. recurrence.frequency is daily, weekly, monthly or yearly; a yearly rule is { frequency: "yearly", month, day, end } and means every year (it has no interval). A new definition generates nothing until clients are added with POST /api/v1/tickets/recurring/{definitionId}/clients. Use POST /api/v1/tickets/recurring/preview to check the dates first. Requires recurring_ticket:create and ticket_template:read. Returns 201 with ${DETAIL_SHAPE}.`,
+    tags: [tag], security: [{ ApiKeyAuth: [] }],
+    request: { body: { schema: RecurringDefinitionBody } },
+    responses: recurringResponses({ code: 201, description: 'The created definition (no clients yet).' }, 'create'),
+    extensions: recurringExt('create', { template: true }), edition: 'both',
+  });
+
+  registry.registerRoute({
+    method: 'post', path: '/api/v1/tickets/recurring/preview',
+    summary: 'Preview the next due dates of an unsaved recurring schedule',
+    description: 'Computes the next 5 occurrences (nominal date, due date, create_at and due_at instants) of a draft schedule without saving anything, in the tenant time zone and with the business-day calendar the non_business_day_policy uses. Pass ticket_template_id to also get sample_title, the template title rendered for the first occurrence. Use it to check a rule before POST /api/v1/tickets/recurring. For a saved definition use GET /api/v1/tickets/recurring/{definitionId}/upcoming.',
+    tags: [tag], security: [{ ApiKeyAuth: [] }],
+    request: { body: { schema: RecurringPreviewBody } },
+    responses: recurringResponses({ code: 200, description: 'The next 5 occurrences, time_zone, calendar and sample_title.' }, 'read'),
+    extensions: recurringExt('read'), edition: 'both',
+  });
+
+  registry.registerRoute({
+    method: 'get', path: '/api/v1/tickets/recurring/{definitionId}',
+    summary: 'Get a recurring ticket definition',
+    description: `Returns one definition with ${DETAIL_SHAPE}. clients lists every client the schedule runs for; effective_fields is what a client without its own overrides gets (template, then dispatch, then schedule overrides). An archived definition stays readable: definition.archived_at is set.`,
+    tags: [tag], security: [{ ApiKeyAuth: [] }],
+    request: { params: RecurringDefinitionParams },
+    responses: recurringResponses({ code: 200, description: 'The recurring ticket definition.' }, 'read', { 404: NOT_FOUND_DEFINITION }),
+    extensions: recurringExt('read'), edition: 'both',
+  });
+
+  registry.registerRoute({
+    method: 'put', path: '/api/v1/tickets/recurring/{definitionId}',
+    summary: 'Replace a recurring ticket definition',
+    description: `Replaces the whole definition: every field you omit goes back to its default (create_time 08:00, due_time 17:00, lead_days 0, overrides {}, no assignee), it does not keep its current value. GET the definition first and send it back edited. Clients attached to the definition are not touched. Archived definitions are read-only (409). Requires recurring_ticket:update, and ticket_template:read when the template changes. Returns ${DETAIL_SHAPE}.`,
+    tags: [tag], security: [{ ApiKeyAuth: [] }],
+    request: { params: RecurringDefinitionParams, body: { schema: RecurringDefinitionBody } },
+    responses: recurringResponses({ code: 200, description: 'The updated definition.' }, 'update', { 404: NOT_FOUND_DEFINITION, 409: ARCHIVED_409 }),
+    extensions: recurringExt('update', { approval: true, template: true }), edition: 'both',
+  });
+
+  registry.registerRoute({
+    method: 'delete', path: '/api/v1/tickets/recurring/{definitionId}',
+    summary: 'Archive a recurring ticket definition',
+    description: 'Archives the definition: it stops creating tickets and becomes read-only. Occurrence history and the tickets already created are kept, and the definition stays readable with status archived. There is no unarchive, so to pause temporarily use POST /api/v1/tickets/recurring/{definitionId}/pause instead. Returns 204.',
+    tags: [tag], security: [{ ApiKeyAuth: [] }],
+    request: { params: RecurringDefinitionParams },
+    responses: recurringResponses({ code: 204, description: 'Archived; no content.', emptyBody: true }, 'delete', { 404: NOT_FOUND_DEFINITION, 409: 'Already archived.' }),
+    extensions: recurringExt('delete', { approval: true }), edition: 'both',
+  });
+
+  registry.registerRoute({
+    method: 'post', path: '/api/v1/tickets/recurring/{definitionId}/pause',
+    summary: 'Pause a recurring ticket definition',
+    description: `Stops the whole definition from creating tickets until it is resumed. Reversible with POST /api/v1/tickets/recurring/{definitionId}/resume. To stop only one client use the client pause endpoint. Returns ${DETAIL_SHAPE}, with definition.is_active false.`,
+    tags: [tag], security: [{ ApiKeyAuth: [] }],
+    request: { params: RecurringDefinitionParams },
+    responses: recurringResponses({ code: 200, description: 'The paused definition.' }, 'update', { 404: NOT_FOUND_DEFINITION, 409: ARCHIVED_409 }),
+    extensions: recurringExt('update'), edition: 'both',
+  });
+
+  registry.registerRoute({
+    method: 'post', path: '/api/v1/tickets/recurring/{definitionId}/resume',
+    summary: 'Resume a recurring ticket definition',
+    description: `Restarts ticket creation for a paused definition. Occurrences that fell due while it was paused are not backfilled: generation continues from now. Returns ${DETAIL_SHAPE}, with definition.is_active true.`,
+    tags: [tag], security: [{ ApiKeyAuth: [] }],
+    request: { params: RecurringDefinitionParams },
+    responses: recurringResponses({ code: 200, description: 'The resumed definition.' }, 'update', { 404: NOT_FOUND_DEFINITION, 409: ARCHIVED_409 }),
+    extensions: recurringExt('update', { approval: true }), edition: 'both',
+  });
+
+  registry.registerRoute({
+    method: 'get', path: '/api/v1/tickets/recurring/{definitionId}/upcoming',
+    summary: 'Get the next due dates of a recurring ticket definition',
+    description: 'Returns the next 5 due dates of the saved definition: each with nominal date, due date, create_at and due_at instants, plus time_zone, the business-day calendar used and sample_title. The dates are computed from the schedule rule only: they ignore whether the definition or a client is paused and ignore occurrences already generated, so read definition_status (active, paused or archived) before telling someone a ticket will be created. For the per-client next_due_at use GET /api/v1/tickets/recurring/{definitionId}.',
+    tags: [tag], security: [{ ApiKeyAuth: [] }],
+    request: { params: RecurringDefinitionParams },
+    responses: recurringResponses({ code: 200, description: 'The next 5 occurrences with definition_status.' }, 'read', { 404: NOT_FOUND_DEFINITION }),
+    extensions: recurringExt('read'), edition: 'both',
+  });
+
+  registry.registerRoute({
+    method: 'get', path: '/api/v1/tickets/recurring/{definitionId}/occurrences',
+    summary: 'List the occurrence history of a recurring ticket definition',
+    description: 'The history of what the schedule did, newest first: for each client and due date the status (created, skipped, missed or failed), the ticket_id and ticket_number it created, the reason a skip or failure happened, and the number of attempts. History survives removing a client. Filter with status=failed to see why a schedule is failing, or with client_id for one client.',
+    tags: [tag], security: [{ ApiKeyAuth: [] }],
+    request: { params: RecurringDefinitionParams, query: RecurringOccurrencesQuery },
+    responses: recurringResponses({ code: 200, description: 'Occurrence history.', paginated: true }, 'read', { 404: NOT_FOUND_DEFINITION }),
+    extensions: recurringExt('read'), edition: 'both',
+  });
+
+  registry.registerRoute({
+    method: 'post', path: '/api/v1/tickets/recurring/{definitionId}/clients',
+    summary: 'Add clients to a recurring ticket definition',
+    description: `Adds clients to the definition; this is what starts ticket generation for them, one ticket per client per occurrence. Resolve client_ids with GET /api/v1/clients first. Clients already on the definition are ignored, so the call is safe to repeat. A new client is not backfilled: tickets start from the next occurrence. Returns ${DETAIL_SHAPE}, plus added (how many were new). A client_id that does not exist is 400.`,
+    tags: [tag], security: [{ ApiKeyAuth: [] }],
+    request: { params: RecurringDefinitionParams, body: { schema: RecurringAddClientsBody } },
+    responses: recurringResponses({ code: 200, description: 'The definition with the added count.' }, 'update', { 404: NOT_FOUND_DEFINITION, 409: ARCHIVED_409 }),
+    extensions: recurringExt('update', { approval: true }), edition: 'both',
+  });
+
+  registry.registerRoute({
+    method: 'put', path: '/api/v1/tickets/recurring/{definitionId}/clients/{clientId}',
+    summary: 'Replace a client’s settings on a recurring ticket definition',
+    description: `Replaces the per-client settings (overrides, contact_id, location_id, asset_ids): all four are required, send {}, null or [] to clear one. {clientId} is the client_id, and the client must already be on this definition (404 otherwise). Returns ${DETAIL_SHAPE}.`,
+    tags: [tag], security: [{ ApiKeyAuth: [] }],
+    request: { params: RecurringDefinitionClientParams, body: { schema: RecurringClientUpdateBody } },
+    responses: recurringResponses({ code: 200, description: 'The updated definition.' }, 'update', { 404: 'Definition not found, or the client is not on it.', 409: ARCHIVED_409 }),
+    extensions: recurringExt('update', { approval: true }), edition: 'both',
+  });
+
+  registry.registerRoute({
+    method: 'post', path: '/api/v1/tickets/recurring/{definitionId}/clients/{clientId}/pause',
+    summary: 'Pause one client on a recurring ticket definition',
+    description: `Stops ticket creation for this client only; the other clients keep running. {clientId} is the client_id and must already be on the definition (404 otherwise). Reversible with the client resume endpoint. Returns ${DETAIL_SHAPE}.`,
+    tags: [tag], security: [{ ApiKeyAuth: [] }],
+    request: { params: RecurringDefinitionClientParams },
+    responses: recurringResponses({ code: 200, description: 'The definition with the client paused.' }, 'update', { 404: 'Definition not found, or the client is not on it.', 409: ARCHIVED_409 }),
+    extensions: recurringExt('update'), edition: 'both',
+  });
+
+  registry.registerRoute({
+    method: 'post', path: '/api/v1/tickets/recurring/{definitionId}/clients/{clientId}/resume',
+    summary: 'Resume one client on a recurring ticket definition',
+    description: `Restarts ticket creation for a paused client; occurrences missed while it was paused are not backfilled. {clientId} is the client_id and must already be on the definition (404 otherwise). Returns ${DETAIL_SHAPE}.`,
+    tags: [tag], security: [{ ApiKeyAuth: [] }],
+    request: { params: RecurringDefinitionClientParams },
+    responses: recurringResponses({ code: 200, description: 'The definition with the client resumed.' }, 'update', { 404: 'Definition not found, or the client is not on it.', 409: ARCHIVED_409 }),
+    extensions: recurringExt('update', { approval: true }), edition: 'both',
+  });
+
+  registry.registerRoute({
+    method: 'delete', path: '/api/v1/tickets/recurring/{definitionId}/clients/{clientId}',
+    summary: 'Remove a client from a recurring ticket definition',
+    description: 'Removes the client from the schedule so it no longer gets tickets. Its occurrence history and the tickets already created are kept. To stop a client temporarily use the client pause endpoint instead. {clientId} is the client_id and must be on the definition (404 otherwise). Returns 204.',
+    tags: [tag], security: [{ ApiKeyAuth: [] }],
+    request: { params: RecurringDefinitionClientParams },
+    responses: recurringResponses({ code: 204, description: 'Client removed; no content.', emptyBody: true }, 'update', { 404: 'Definition not found, or the client is not on it.', 409: ARCHIVED_409 }),
+    extensions: recurringExt('update', { approval: true }), edition: 'both',
+  });
+
   registry.registerRoute({
     method: 'get', path: '/api/v1/tickets/{id}/external-links',
     summary: 'List ticket external links',
@@ -1427,7 +1811,7 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
   registry.registerRoute({
     method: 'post', path: '/api/v1/tickets/{id}/external-links',
     summary: 'Add a ticket external link',
-    description: 'Adds a ticket-level external-system reference. Only one origin link is allowed per ticket. URL must be http(s).',
+    description: 'Adds a ticket-level external-system reference. Only one origin link is allowed per ticket. A mirror or origin record can be linked to one ticket only, but a reference may cite the same external record on many tickets (once per ticket). Optional title is shown instead of the raw external id. URL must be http(s).',
     tags: [tag], security: [{ ApiKeyAuth: [] }],
     request: { params: IdParam, body: { schema: ExternalLinkCreateBody } },
     responses: ticketStdResponses({ code: 201, description: 'External link created.' }),
@@ -1457,11 +1841,41 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
   registry.registerRoute({
     method: 'get', path: '/api/v1/tickets/{id}/project-links',
     summary: 'List the project tasks a ticket is linked to',
-    description: 'Returns each project task the ticket is linked to, with its project, phase and current status (custom status name, then project status, then standard), is_closed, and when the task last changed. Requires read on the ticket and on project; links to projects the caller cannot read are omitted.',
+    description: "Returns each project task the ticket is linked to, with its project, phase and current status (custom status name, then project status, then standard), is_closed, and when the task last changed. Each link carries both bill_under_project (what was asked for) and bills_as_project_time (what the billing resolver actually does with it — false when the project belongs to another client, or when the ticket is linked into more than one project and so attributes its time to none). Requires read on the ticket and on project; links to projects the caller cannot read are omitted.",
     tags: [tag], security: [{ ApiKeyAuth: [] }],
     request: { params: IdParam },
     responses: ticketStdResponses({ code: 200, description: 'Linked project tasks.' }),
     extensions: ticketExt('read'), edition: 'both',
+  });
+
+  registry.registerRoute({
+    method: 'post', path: '/api/v1/tickets/{id}/project-links',
+    summary: 'Link a ticket to a project task',
+    description: `Links the ticket to a project task, so the work on the ticket is tracked as part of the project. ${PROJECT_LINK_BILLING}. A ticket may be linked to several tasks; the same ticket and task pair twice returns 409. Needs project read and update plus ticket:read, and the caller must be able to update the task's project — the same rules the Projects UI applies. Returns the created link in the same shape ${PROJECT_LINK_LIST}.`,
+    tags: [tag], security: [{ ApiKeyAuth: [] }],
+    request: { params: IdParam, body: { schema: ProjectLinkCreateBody } },
+    responses: ticketStdResponses({ code: 201, description: 'Project link created.' }),
+    extensions: projectLinkExt(), edition: 'both',
+  });
+
+  registry.registerRoute({
+    method: 'patch', path: '/api/v1/tickets/{id}/project-links/{linkId}',
+    summary: 'Change whether a project link bills as project work',
+    description: `Flips bill_under_project on a link that belongs to this ticket (404 otherwise). ${PROJECT_LINK_BILLING}; setting it false hands that time back to the ticket's own client billing. Invoiced time is never re-attributed either way. Returns the updated link in the same shape ${PROJECT_LINK_LIST}.`,
+    tags: [tag], security: [{ ApiKeyAuth: [] }],
+    request: { params: ProjectLinkParams, body: { schema: ProjectLinkUpdateBody } },
+    responses: ticketStdResponses({ code: 200, description: 'Project link updated.' }),
+    extensions: projectLinkExt(), edition: 'both',
+  });
+
+  registry.registerRoute({
+    method: 'delete', path: '/api/v1/tickets/{id}/project-links/{linkId}',
+    summary: 'Unlink a ticket from a project task',
+    description: "Removes a link that belongs to this ticket (404 otherwise). Only the link is deleted: the ticket and the project task both remain, as does any time already logged. The ticket's uninvoiced time stops billing as that project's work from then on; invoiced time is untouched. Note the one case where unlinking starts attribution instead of stopping it: a ticket linked into two projects attributes its time to neither, so removing one of the two links leaves the remaining project carrying it.",
+    tags: [tag], security: [{ ApiKeyAuth: [] }],
+    request: { params: ProjectLinkParams },
+    responses: ticketStdResponses({ code: 200, description: 'Project link removed.' }),
+    extensions: projectLinkExt(), edition: 'both',
   });
 
   registry.registerRoute({
@@ -1477,7 +1891,7 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
   registry.registerRoute({
     method: 'post', path: '/api/v1/tickets/{id}/documents',
     summary: 'Upload a ticket document',
-    description: 'Uploads a file as a document attachment to a ticket. Send multipart/form-data with a `file` field. Returns the created document. Multipart only: MCP and JSON clients should use `POST /api/v1/documents` (or the `attach_file` MCP tool) instead.',
+    description: 'Uploads a file as a document attachment to a ticket. Send multipart/form-data with a `file` field and, optionally, `is_client_visible` (`true` or `false`, default `false`: internal only). Client-visible needs document:update in addition to the ticket update permission, and the returned document shows `is_client_visible`. Returns the created document. Multipart only: MCP and JSON clients should use `POST /api/v1/documents` (or the `attach_file` MCP tool) instead.',
     tags: [tag], security: [{ ApiKeyAuth: [] }],
     request: { params: IdParam },
     responses: ticketStdResponses({ code: 201, description: 'Document uploaded.' }),
@@ -1700,17 +2114,24 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
     description: 'Returns the materials (service items/supplies) recorded against a ticket.',
     tags: [tag], security: [{ ApiKeyAuth: [] }],
     request: { params: IdParam },
-    responses: ticketStdResponses({ code: 200, description: 'Ticket materials.' }),
+    responses: {
+      ...ticketStdResponses({ code: 200, description: 'Ticket materials.' }),
+      200: { description: 'Ticket materials, newest first, with billing_mode, contract_id, contract_name and asset_ownership.', schema: TicketMaterialListEnvelope },
+    },
     extensions: ticketExt('read'), edition: 'both',
   });
 
   registry.registerRoute({
     method: 'post', path: '/api/v1/tickets/{id}/materials',
     summary: 'Add a ticket material',
-    description: 'Associates a service item (material/supply) with a ticket, specifying quantity, rate, and currency. Returns the created material.',
+    description: 'Associates a service item (material/supply) with a ticket, specifying quantity, rate, and currency. Optional billing_mode (billable, non_billable, contract_covered), contract_id and asset_ownership are validated by the materials core: non-billable and contract-covered rows require rate 0, contract_id requires contract_covered and an active contract of the ticket client. The delivered asset for a serialized product is created after the transaction commits, so the returned material can show asset_ownership null; a later GET returns the resolved value. Returns the created material.',
     tags: [tag], security: [{ ApiKeyAuth: [] }],
     request: { params: IdParam, body: { schema: TicketMaterialBody } },
-    responses: ticketStdResponses({ code: 201, description: 'Material added.' }),
+    responses: {
+      ...ticketStdResponses({ code: 201, description: 'Material added.' }),
+      201: { description: 'Material added.', schema: TicketMaterialEnvelope },
+      400: { description: 'Invalid body or billing combination (field path reported, e.g. contract_id or rate); insufficient or reserved stock (path: quantity).', schema: ApiError },
+    },
     extensions: ticketExt('update'), edition: 'both',
   });
 

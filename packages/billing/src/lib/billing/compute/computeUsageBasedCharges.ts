@@ -12,6 +12,8 @@ import type {
 } from "./types";
 import { resolveChargeProfileFor } from "../billingProfileResolution";
 import { formatCurrencyWithSymbol } from "@alga-psa/core/formatters";
+import { explicitNonTaxableFields } from "./explicitTaxExemption";
+import { formatInvoiceQuantity } from "../../invoiceQuantity";
 
 export interface UsageRecordComputeRow {
   usage_id: string;
@@ -68,10 +70,6 @@ export interface UsageBasedChargeComputeResult {
 function formatCents(cents: number, currencyCode: string): string {
   // LEVERAGE: pattern currency-minor-units — hard-coded /100 assumes a 2-digit currency; display/compute formatting should go through formatCurrencyFromMinorUnits (alga0002091 follow-up)
   return formatCurrencyWithSymbol(cents / 100, "en-US", currencyCode || "USD");
-}
-
-function formatQuantity(quantity: number): string {
-  return Number.isInteger(quantity) ? String(quantity) : quantity.toFixed(2);
 }
 
 export function computeUsageBasedCharges(
@@ -149,7 +147,7 @@ export function computeUsageBasedCharges(
           total += tierAmount;
           remainingQuantity -= tierQuantity;
           tierSteps.push(
-            `${formatQuantity(tierQuantity)} × ${formatCents(tierRate, contractCurrency)} = ${formatCents(tierAmount, contractCurrency)}`,
+            `${formatInvoiceQuantity(tierQuantity)} × ${formatCents(tierRate, contractCurrency)} = ${formatCents(tierAmount, contractCurrency)}`,
           );
         }
       }
@@ -202,14 +200,14 @@ export function computeUsageBasedCharges(
     const steps = tiered
       ? [...tierSteps, `Total = ${formatCents(total, contractCurrency)}`]
       : [
-          `${formatQuantity(quantity)} × ${formatCents(rate, contractCurrency)} = ${formatCents(total, contractCurrency)}`,
+          `${formatInvoiceQuantity(quantity)} × ${formatCents(rate, contractCurrency)} = ${formatCents(total, contractCurrency)}`,
         ];
     explanations.push({
       chargeKey: `${serviceConfig?.config.config_id ?? clientContractLine.client_contract_line_id}:${record.service_id}:${record.usage_id}`,
       serviceName,
       chargeType: "usage",
       inputs: [
-        { label: "Usage", value: formatQuantity(quantity) },
+        { label: "Usage", value: formatInvoiceQuantity(quantity) },
         ...(tiered
           ? [
               {
@@ -222,7 +220,7 @@ export function computeUsageBasedCharges(
       steps,
       ...(minimumApplied
         ? {
-            note: `Minimum usage applied: ${formatQuantity(rawQuantity)} → ${formatQuantity(quantity)}`,
+            note: `Minimum usage applied: ${formatInvoiceQuantity(rawQuantity)} → ${formatInvoiceQuantity(quantity)}`,
           }
         : {}),
       markers,
@@ -248,6 +246,7 @@ export function computeUsageBasedCharges(
           }
         : {}),
       is_taxable: isTaxable,
+      ...explicitNonTaxableFields(taxPorts, resolvedProfile?.billingProfileId),
       servicePeriodStart: timing.servicePeriodStart,
       servicePeriodEnd: timing.servicePeriodEnd,
       servicePeriodRecordId: timing.servicePeriodRecordId ?? null,

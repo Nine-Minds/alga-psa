@@ -2,13 +2,16 @@
 
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
+import { AsyncClientPicker } from '@alga-psa/ui/components/AsyncClientPicker';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { toast } from 'react-hot-toast';
 import {
   getErrorMessage,
@@ -21,7 +24,6 @@ import {
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   Save,
-  ArrowLeft,
   Eye,
   ThumbsUp,
   ThumbsDown,
@@ -46,10 +48,12 @@ import {
   deleteArticle,
   IKBArticleWithDocument,
   IUpdateArticleInput,
+  IKBArticleCategory,
   ArticleType,
   ArticleAudience,
   ArticleStatus,
 } from '../../actions/kbArticleActions';
+import type { KbArticleClientScopeValue } from '@alga-psa/types';
 import { TagManager, findTagsByEntityId, isTagActionError } from '@alga-psa/tags';
 import type { ITag } from '@alga-psa/types';
 import {
@@ -84,7 +88,7 @@ interface KBArticleEditorProps {
   tenantId?: string;
   aiAssistantEnabled?: boolean;
   onBack?: () => void;
-  categories?: Array<{ id: string; name: string }>;
+  categories?: IKBArticleCategory[];
 }
 
 export default function KBArticleEditor({
@@ -139,10 +143,20 @@ export default function KBArticleEditor({
   const [audience, setAudience] = useState<ArticleAudience>('internal');
   const [categoryId, setCategoryId] = useState<string>('');
   const [reviewCycleDays, setReviewCycleDays] = useState<string>('');
+  // The optional per-client restriction. Only meaningful for the `client`
+  // audience: internal staff always see every article and `public` means the
+  // whole internet, which a client list cannot narrow.
+  const [clientScope, setClientScope] = useState<KbArticleClientScopeValue>('all');
+  const [restrictedClientIds, setRestrictedClientIds] = useState<string[]>([]);
 
   const formatStatus = useFormatArticleStatus();
   const typeOptions: SelectOption[] = useArticleTypeOptions();
   const audienceOptions: SelectOption[] = useArticleAudienceOptions();
+
+  const clientScopeOptions: SelectOption[] = [
+    { value: 'all', label: t('editor.metadata.fields.clientScopeAll', { defaultValue: 'All clients' }) },
+    { value: 'restricted', label: t('editor.metadata.fields.clientScopeRestricted', { defaultValue: 'Selected clients' }) },
+  ];
 
   const reviewCycleOptions: SelectOption[] = REVIEW_CYCLE_OPTION_DEFAULTS.map((option) => ({
     ...option,
@@ -156,12 +170,17 @@ export default function KBArticleEditor({
     { value: '', label: t('editor.metadata.fields.noCategory', { defaultValue: 'No category' }) },
     ...categories.map((cat) => ({ value: cat.id, label: cat.name })),
   ];
+  // Resolve only the displayed option. Loading or saving other metadata must preserve the
+  // article's board-owned category id even if another board becomes the representative.
+  const displayedCategoryId = categories.find(cat =>
+    cat.id === categoryId || cat.aliasIds?.includes(categoryId)
+  )?.id ?? categoryId;
 
   const loadArticle = useCallback(async () => {
     setIsLoading(true);
     try {
       const result = await getArticle(articleId);
-      if (result && typeof result === 'object' && 'code' in result) {
+      if (isDocumentActionError(result)) {
         toast.error(tRef.current('editor.feedback.permissionDenied', { defaultValue: 'Permission denied' }));
         return;
       }
@@ -177,6 +196,8 @@ export default function KBArticleEditor({
       setAudience(articleData.audience);
       setCategoryId(articleData.category_id || '');
       setReviewCycleDays(articleData.review_cycle_days?.toString() || '');
+      setClientScope(articleData.client_scope === 'restricted' ? 'restricted' : 'all');
+      setRestrictedClientIds(articleData.client_ids ?? []);
 
       // Load tags for the article
       try {
@@ -226,6 +247,18 @@ export default function KBArticleEditor({
       if (newReviewCycleDays !== article.review_cycle_days) {
         updates.reviewCycleDays = newReviewCycleDays;
       }
+      // A public article cannot be restricted, so moving to `public` sends the
+      // restriction off in the same call rather than letting the server refuse.
+      const nextScope: KbArticleClientScopeValue = audience === 'public' ? 'all' : clientScope;
+      const storedClientIds = article.client_ids ?? [];
+      const clientIdsChanged =
+        nextScope === 'restricted' &&
+        (restrictedClientIds.length !== storedClientIds.length ||
+          restrictedClientIds.some((id) => !storedClientIds.includes(id)));
+      if (nextScope !== (article.client_scope ?? 'all') || clientIdsChanged) {
+        updates.clientScope = nextScope;
+        updates.clientIds = nextScope === 'restricted' ? restrictedClientIds : [];
+      }
 
       if (Object.keys(updates).length === 0) {
         toast.success(t('editor.feedback.noChanges', { defaultValue: 'No changes to save' }));
@@ -233,7 +266,7 @@ export default function KBArticleEditor({
       }
 
       const result = await updateArticle(article.article_id, updates);
-      if (typeof result === 'object' && 'code' in result) {
+      if (isDocumentActionError(result)) {
         toast.error(t('editor.feedback.saveError', { defaultValue: 'Failed to save article' }));
         return;
       }
@@ -307,14 +340,14 @@ export default function KBArticleEditor({
     try {
       if (newStatus === 'published') {
         const result = await publishArticle(article.article_id);
-        if (typeof result === 'object' && 'code' in result) {
+        if (isDocumentActionError(result)) {
           toast.error(t('editor.feedback.publishError', { defaultValue: 'Failed to publish article' }));
           return;
         }
         toast.success(t('editor.feedback.publishSuccess', { defaultValue: 'Article published' }));
       } else {
         const result = await updateArticle(article.article_id, { status: newStatus });
-        if (typeof result === 'object' && 'code' in result) {
+        if (isDocumentActionError(result)) {
           toast.error(t('editor.feedback.statusChangeError', { defaultValue: 'Failed to change article status' }));
           return;
         }
@@ -342,7 +375,7 @@ export default function KBArticleEditor({
     setIsDeleting(true);
     try {
       const result = await deleteArticle(article.article_id);
-      if (typeof result === 'object' && 'code' in result) {
+      if (isDocumentActionError(result)) {
         toast.error(t('editor.feedback.deleteError', { defaultValue: 'Failed to delete article' }));
         setIsDeleting(false);
         return;
@@ -377,73 +410,93 @@ export default function KBArticleEditor({
 
   if (!article) {
     return (
-      <div className="text-center py-12">
-        <p className="text-muted-foreground">{t('editor.feedback.notFound', { defaultValue: 'Article not found' })}</p>
+      <div className="flex items-start gap-3">
         {onBack && (
-          <Button id="kb-editor-back" variant="outline" onClick={onBack} className="mt-4">
-            <ArrowLeft className="w-4 h-4 mr-2" />
-            {t('editor.header.back', { defaultValue: 'Back' })}
-          </Button>
+          <BackNav id="kb-editor-back" onBack={onBack} backTo="knowledgeBase" />
         )}
+        <div className="flex-1 text-center py-12">
+          <p className="text-muted-foreground">{t('editor.feedback.notFound', { defaultValue: 'Article not found' })}</p>
+        </div>
       </div>
     );
   }
+
+  const articleName = title || t('editor.header.untitled', { defaultValue: 'Untitled article' });
 
   return (
     <div className="flex flex-col lg:flex-row gap-6">
       {/* Main Editor */}
       <div className="flex-1 min-w-0">
-        {/* Header */}
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-3">
-            {onBack && (
-              <Button id="kb-editor-back-nav" variant="ghost" size="sm" onClick={onBack}>
-                <ArrowLeft className="w-4 h-4" />
-              </Button>
-            )}
-            <div>
-              <h2 className="text-lg font-semibold">{title || t('editor.header.untitled', { defaultValue: 'Untitled Article' })}</h2>
-              <div className="flex items-center gap-2 mt-1">
-                <Badge className={STATUS_COLORS[article.status]}>
-                  {formatStatus(article.status)}
+        <PageHeader
+          className="mb-4"
+          back={onBack && <BackNav id="kb-editor-back-nav" onBack={onBack} backTo="knowledgeBase" />}
+          title={articleName}
+          crumb={articleName}
+          badges={
+            <>
+              <Badge className={STATUS_COLORS[article.status]}>
+                {formatStatus(article.status)}
+              </Badge>
+              {isStale && (
+                <Badge className="bg-orange-100 text-orange-700">
+                  <AlertCircle className="w-3 h-3 mr-1" />
+                  {t('editor.badges.reviewOverdue', { defaultValue: 'Review overdue' })}
                 </Badge>
-                {isStale && (
-                  <Badge className="bg-orange-100 text-orange-700">
-                    <AlertCircle className="w-3 h-3 mr-1" />
-                    {t('editor.badges.reviewOverdue', { defaultValue: 'Review Overdue' })}
-                  </Badge>
-                )}
-              </div>
-            </div>
-          </div>
-          {/* Status Actions */}
-          <div className="flex items-center gap-2">
-            {!isFallbackMode && (
-              <Button
-                id="kb-editor-save-content"
-                variant="outline"
-                size="sm"
-                onClick={() => void saveContent()}
-                disabled={isSavingContent}
-              >
-                <Save className="w-4 h-4 mr-2" />
-                {isSavingContent
-                  ? t('editor.actions.saving', { defaultValue: 'Saving...' })
-                  : t('editor.actions.saveContent', { defaultValue: 'Save' })}
-              </Button>
-            )}
-            {article.status === 'draft' && (
-              <>
+              )}
+            </>
+          }
+          actions={
+            <>
+              {(article.status === 'draft' || article.status === 'archived') && (
                 <Button
-                  id="kb-editor-submit-review"
+                  id="kb-editor-delete"
+                  variant="destructive"
+                  size="sm"
+                  onClick={() => setDeleteDialogOpen(true)}
+                  disabled={isSaving || isDeleting}
+                >
+                  <Trash2 className="w-4 h-4 mr-2" />
+                  {t('editor.actions.delete', { defaultValue: 'Delete permanently' })}
+                </Button>
+              )}
+              {!isFallbackMode && (
+                <Button
+                  id="kb-editor-save-content"
                   variant="outline"
                   size="sm"
-                  onClick={() => handleStatusChange('review')}
-                  disabled={isSaving}
+                  onClick={() => void saveContent()}
+                  disabled={isSavingContent}
                 >
-                  <Send className="w-4 h-4 mr-2" />
-                  {t('editor.actions.submitForReview', { defaultValue: 'Submit for Review' })}
+                  <Save className="w-4 h-4 mr-2" />
+                  {isSavingContent
+                    ? t('common:actions.saving')
+                    : t('common:actions.saveChanges')}
                 </Button>
+              )}
+              {article.status === 'draft' && (
+                <>
+                  <Button
+                    id="kb-editor-submit-review"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleStatusChange('review')}
+                    disabled={isSaving}
+                  >
+                    <Send className="w-4 h-4 mr-2" />
+                    {t('editor.actions.submitForReview', { defaultValue: 'Submit for review' })}
+                  </Button>
+                  <Button
+                    id="kb-editor-publish"
+                    size="sm"
+                    onClick={() => handleStatusChange('published')}
+                    disabled={isSaving}
+                  >
+                    <CheckCircle className="w-4 h-4 mr-2" />
+                    {t('editor.actions.publish', { defaultValue: 'Publish' })}
+                  </Button>
+                </>
+              )}
+              {article.status === 'review' && (
                 <Button
                   id="kb-editor-publish"
                   size="sm"
@@ -453,45 +506,22 @@ export default function KBArticleEditor({
                   <CheckCircle className="w-4 h-4 mr-2" />
                   {t('editor.actions.publish', { defaultValue: 'Publish' })}
                 </Button>
-              </>
-            )}
-            {article.status === 'review' && (
-              <Button
-                id="kb-editor-publish"
-                size="sm"
-                onClick={() => handleStatusChange('published')}
-                disabled={isSaving}
-              >
-                <CheckCircle className="w-4 h-4 mr-2" />
-                {t('editor.actions.publish', { defaultValue: 'Publish' })}
-              </Button>
-            )}
-            {article.status === 'published' && (
-              <Button
-                id="kb-editor-archive"
-                variant="outline"
-                size="sm"
-                onClick={() => setArchiveDialogOpen(true)}
-                disabled={isSaving}
-              >
-                <Archive className="w-4 h-4 mr-2" />
-                {t('editor.actions.archive', { defaultValue: 'Archive' })}
-              </Button>
-            )}
-            {(article.status === 'draft' || article.status === 'archived') && (
-              <Button
-                id="kb-editor-delete"
-                variant="destructive"
-                size="sm"
-                onClick={() => setDeleteDialogOpen(true)}
-                disabled={isSaving || isDeleting}
-              >
-                <Trash2 className="w-4 h-4 mr-2" />
-                {t('editor.actions.delete', { defaultValue: 'Delete permanently' })}
-              </Button>
-            )}
-          </div>
-        </div>
+              )}
+              {article.status === 'published' && (
+                <Button
+                  id="kb-editor-archive"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setArchiveDialogOpen(true)}
+                  disabled={isSaving}
+                >
+                  <Archive className="w-4 h-4 mr-2" />
+                  {t('editor.actions.archive', { defaultValue: 'Archive' })}
+                </Button>
+              )}
+            </>
+          }
+        />
 
         {/* Document Editor */}
         {isFallbackMode ? (
@@ -585,7 +615,7 @@ export default function KBArticleEditor({
             {/* Slug */}
             <div>
               <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
-                {t('editor.metadata.fields.slug', { defaultValue: 'URL Slug' })}
+                {t('editor.metadata.fields.slug', { defaultValue: 'URL slug' })}
               </label>
               <Input
                 type="text"
@@ -600,7 +630,7 @@ export default function KBArticleEditor({
             {/* Article Type */}
             <div>
               <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
-                {t('editor.metadata.fields.articleType', { defaultValue: 'Article Type' })}
+                {t('editor.metadata.fields.articleType', { defaultValue: 'Article type' })}
               </label>
               <CustomSelect
                 options={typeOptions}
@@ -627,6 +657,58 @@ export default function KBArticleEditor({
               />
             </div>
 
+            {/* Client restriction — every audience a per-client list can narrow.
+                Not `public` (the whole internet; the save path forces `all`
+                there), but internal counts: it is what a co-managed seat
+                technician reads, and a Hudu-imported article is internal and
+                restricted, so hiding it here left that article's restriction
+                invisible to the person editing it. */}
+            {audience !== 'public' && (
+              <div>
+                <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
+                  {t('editor.metadata.fields.clientScope', { defaultValue: 'Visible to' })}
+                </label>
+                <CustomSelect
+                  id="kb-editor-client-scope"
+                  options={clientScopeOptions}
+                  value={clientScope}
+                  onValueChange={(value) => {
+                    setClientScope(value as KbArticleClientScopeValue);
+                    handleMetadataChange();
+                  }}
+                />
+                {clientScope === 'restricted' && (
+                  <div className="mt-2">
+                    <AsyncClientPicker
+                      id="kb-editor-client-restriction"
+                      selectedClientIds={restrictedClientIds}
+                      onSelectedClientIdsChange={(ids) => {
+                        setRestrictedClientIds(ids);
+                        handleMetadataChange();
+                      }}
+                      placeholder={t('editor.metadata.fields.clientScopePlaceholder', {
+                        defaultValue: 'Select clients...',
+                      })}
+                    />
+                    {restrictedClientIds.length === 0 && (
+                      <p className="mt-1 text-xs text-[rgb(var(--color-status-warning))]">
+                        {t('editor.metadata.fields.clientScopeEmpty', {
+                          defaultValue: 'With no client selected, no client can see this article.',
+                        })}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+            {audience === 'public' && (article.client_scope === 'restricted' || clientScope === 'restricted') && (
+              <p className="text-xs text-[rgb(var(--color-status-warning))]">
+                {t('editor.metadata.fields.clientScopePublicConflict', {
+                  defaultValue: 'A public article cannot be limited to particular clients. Saving will remove the restriction.',
+                })}
+              </p>
+            )}
+
             {/* Category */}
             {categories.length > 0 && (
               <div>
@@ -634,8 +716,9 @@ export default function KBArticleEditor({
                   {t('editor.metadata.fields.category', { defaultValue: 'Category' })}
                 </label>
                 <CustomSelect
+                  id="kb-editor-category"
                   options={categoryOptions}
-                  value={categoryId}
+                  value={displayedCategoryId}
                   onValueChange={(value) => {
                     setCategoryId(value);
                     handleMetadataChange();
@@ -647,7 +730,7 @@ export default function KBArticleEditor({
             {/* Review Cycle */}
             <div>
               <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
-                {t('editor.metadata.fields.reviewCycle', { defaultValue: 'Review Cycle' })}
+                {t('editor.metadata.fields.reviewCycle', { defaultValue: 'Review cycle' })}
               </label>
               <CustomSelect
                 options={reviewCycleOptions}
@@ -673,8 +756,8 @@ export default function KBArticleEditor({
             >
               <Save className="w-4 h-4 mr-2" />
               {isSaving
-                ? t('editor.actions.saving', { defaultValue: 'Saving...' })
-                : t('editor.actions.saveMetadata', { defaultValue: 'Save Metadata' })}
+                ? t('common:actions.saving')
+                : t('editor.actions.saveMetadata', { defaultValue: 'Save metadata' })}
             </Button>
           </CardContent>
         </Card>
@@ -707,7 +790,7 @@ export default function KBArticleEditor({
         isOpen={archiveDialogOpen}
         onClose={() => setArchiveDialogOpen(false)}
         onConfirm={handleArchive}
-        title={t('editor.dialogs.archive.title', { defaultValue: 'Archive Article' })}
+        title={t('editor.dialogs.archive.title', { defaultValue: 'Archive article' })}
         message={t('editor.dialogs.archive.message', {
           defaultValue:
             'Are you sure you want to archive "{{title}}"? Archived articles are hidden from the client portal and can be deleted permanently later.',
@@ -723,7 +806,7 @@ export default function KBArticleEditor({
         isOpen={deleteDialogOpen}
         onClose={() => setDeleteDialogOpen(false)}
         onConfirm={handleDelete}
-        title={t('editor.dialogs.delete.title', { defaultValue: 'Delete Article' })}
+        title={t('editor.dialogs.delete.title', { defaultValue: 'Delete article' })}
         message={t('editor.dialogs.delete.message', {
           defaultValue:
             'Are you sure you want to permanently delete "{{title}}"? This will remove the article and its content, and cannot be undone.',

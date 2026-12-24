@@ -348,16 +348,13 @@ async function performBulkSsoAssignment(
 
   if (!preview) {
     if (mode === 'link' && inserts.length > 0) {
+      // Rows present at read time were already skipped above; ignore conflicts so a
+      // concurrently created genuine OAuth link (e.g. an Entra OID) cannot be
+      // overwritten with a bulk-SSO email placeholder.
       await db.table(ACCOUNT_TABLE)
         .insert(inserts)
         .onConflict(['tenant', 'user_id', 'provider'])
-        .merge({
-          provider_account_id: adminDb.raw('excluded.provider_account_id'),
-          provider_email: adminDb.raw('excluded.provider_email'),
-          metadata: adminDb.raw('excluded.metadata'),
-          last_used_at: adminDb.raw('excluded.last_used_at'),
-          updated_at: new Date().toISOString(),
-        });
+        .ignore();
     } else if (mode === 'unlink' && deleteTuples.length > 0) {
       await db.table(ACCOUNT_TABLE)
         .whereIn(['user_id', 'provider'], deleteTuples.map(([, userId, provider]) => [userId, provider]))

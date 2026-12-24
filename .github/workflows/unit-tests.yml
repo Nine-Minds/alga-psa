@@ -24,7 +24,7 @@ jobs:
           node-version: '22'
           cache: 'npm'
       - name: Verify test selection and execution accounting
-        run: node --test scripts/tests/integration-selection.test.mjs scripts/tests/test-execution-evidence.test.mjs scripts/tests/test-discovery.test.mjs scripts/tests/playwright-execution-evidence.test.mjs scripts/tests/test-sharding.test.mjs scripts/tests/react-test-environment.test.mjs scripts/tests/gate-metrics.test.mjs scripts/tests/unit-lane-pdf-tools.test.mjs
+        run: node --test scripts/tests/integration-selection.test.mjs scripts/tests/test-execution-evidence.test.mjs scripts/tests/test-discovery.test.mjs scripts/tests/playwright-execution-evidence.test.mjs scripts/tests/test-sharding.test.mjs scripts/tests/unit-scheduling.test.mjs scripts/tests/react-test-environment.test.mjs scripts/tests/gate-metrics.test.mjs scripts/tests/unit-lane-pdf-tools.test.mjs scripts/tests/unit-lane-hocuspocus-deps.test.mjs
       - name: Check skip budget
         run: node scripts/check-skip-budget.mjs
 
@@ -43,7 +43,11 @@ jobs:
         run: npm run check:workflow-event-emit-sites
 
   unit-tests:
-    name: Nx affected unit tests
+    name: Nx affected unit tests (${{ matrix.lane }})
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [long, standard]
     runs-on: ubuntu-latest
     # A microtask-spinning test starves vitest's own timeout timer entirely
     # (see billing's RenewalAutomationSettings hang), so the job needs its own
@@ -86,7 +90,10 @@ jobs:
       # swapped vitest 3→4 and silently broke test-file serialization. Fail
       # loudly instead.
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --prefer-offline
+
+      - name: Install locked collaboration server for relay authorization tests
+        run: npm ci --prefix hocuspocus --ignore-scripts
 
       - name: Verify workflow worker build workspace inputs
         run: npm run check:build-workspaces --workspace=workflow-worker
@@ -131,7 +138,7 @@ jobs:
             base="${{ github.event.before }}"
             if ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
               git fetch --no-tags origin main
-              base="$(git rev-parse refs/remotes/origin/main^{commit})"
+              base="$(git rev-parse 'refs/remotes/origin/main^{commit}')"
             fi
             echo "NX_BASE=${base}" >> "$GITHUB_ENV"
             echo "NX_HEAD=${{ github.sha }}" >> "$GITHUB_ENV"
@@ -152,34 +159,89 @@ jobs:
       # each package's own `npm run test` -> vitest — not the broken
       # @nx/vite:test executor). A red step here is a real test failure; fix the
       # cause, never re-add continue-on-error.
+      - name: Partition and verify the affected task graph
+        id: partition
+        env:
+          NX_DAEMON: 'false'
+          NODE_OPTIONS: '--max-old-space-size=4096'
+          VITEST_SEED: '20260610'
+        run: node scripts/ci/unit-scheduling.mjs "${{ matrix.lane }}" >> "$GITHUB_OUTPUT"
       # Stream output so a failed task cannot lose its final diagnostics when
       # Nx exits after printing a large buffered test log.
       - name: Nx affected tests (libraries, parallel)
-        run: npx nx affected -t test --base="$NX_BASE" --head="$NX_HEAD" --output-style=stream --parallel=3 --exclude=server,sebastian-ee,temporal-workflows
+        run: npx nx affected -t test --base="$NX_BASE" --head="$NX_HEAD" --output-style=stream --parallel=3 --exclude="${NX_TEST_EXCLUSIONS:?}"
         env:
+          NX_TEST_EXCLUSIONS: ${{ steps.partition.outputs.exclude }}
           NX_DAEMON: 'false'
           NODE_OPTIONS: '--max-old-space-size=4096'
           # Fixed shuffle seed so order-dependent failures are reproducible across reruns.
           VITEST_SEED: '20260610'
 
-  # The full server unit suite with coverage, partitioned across shards. This
-  # is the only gate that runs the entire suite, so it fails loudly on PRs and
-  # protected-branch pushes rather than leaving a required check skipped.
-  # Scope: src/test/unit plus the workspace package/shared unit tests the
-  # server vitest config already includes — running them here is what gets
-  # package sources into the coverage report (the v8 provider only measures
-  # loaded files, and its untested-file crawl never leaves server/).
-  # src/test/infrastructure is DB-backed and runs in integration-tests.yml
-  # with a Postgres service.
-  #
-  # Every shard collects the full inventory and takes its modulo partition
-  # (scripts/lib/test-sharding.mjs); server-unit-complete proves the
-  # partitions tile that inventory before merging reports and coverage.
-  # Each file still gets a fresh forked process (a shared worker once stalled
-  # during InvoicePreviewPanel's import after 20 minutes of good files), but
-  # the forks now run in parallel: recycling processes serially cost ~40
-  # minutes of spawn gaps for ~10 minutes of test time.
+  # Freeze one plan before running any server tests. Every consumer checks
+  # its digest against this job output and its inventory against discovery.
+  server-unit-plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    outputs:
+      digest: ${{ steps.plan.outputs.digest }}
+      shards: ${{ steps.plan.outputs.shards }}
+      total: ${{ steps.plan.outputs.total }}
+      baseline: ${{ steps.restore.outputs.cache-matched-key }}
+      mode: ${{ steps.plan.outputs.mode }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 32
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      # This job only downloads TypeScript. Saving its npm cache under
+      # the root lockfile key would crowd out full workspace installs.
+      - name: Install only the locked TypeScript compiler for import analysis
+        run: |
+          compiler="$(node -p "require('./package-lock.json').packages['node_modules/typescript'].version")"
+          npm install --prefix "$RUNNER_TEMP/impact" --ignore-scripts --no-audit --no-fund "typescript@$compiler"
+          mkdir -p node_modules
+          ln -s "$RUNNER_TEMP/impact/node_modules/typescript" node_modules/typescript
+      - name: Resolve the tested diff
+        id: base
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+        run: echo "sha=$(node scripts/ci/resolve-base.mjs)" >> "$GITHUB_OUTPUT"
+      - name: Restore main runtime evidence
+        id: restore
+        uses: actions/cache/restore@v4
+        continue-on-error: true
+        with:
+          path: test-results/test-impact/state.json
+          key: unit-impact-v1-${{ steps.base.outputs.sha }}
+          restore-keys: unit-impact-v1-
+      - name: Select required server units and smaller comparison plans
+        id: plan
+        env:
+          IMPACT_BASE: ${{ steps.base.outputs.sha }}
+          # Preserve the four-file minimum independently of runner count.
+          SERVER_UNIT_SHARD_TOTAL: '4'
+        run: |
+          node scripts/server-unit-impact.mjs plan
+          plan=test-results/test-impact/prediction.json
+          {
+            node scripts/ci/unit-scheduling.mjs server "$plan"
+            echo "digest=$(sha256sum "$plan" | cut -d' ' -f1)"
+          } >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: server-unit-plan
+          path: test-results/test-impact/prediction.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 30
+
   server-unit:
+    needs: server-unit-plan
     name: Server unit shard ${{ matrix.shard }}
     runs-on: ubuntu-latest
     # Shards land at 27-29 minutes (~6 min collection, ~8 min tests, then v8
@@ -199,10 +261,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: ${{ fromJSON(needs.server-unit-plan.outputs.shards) }}
     env:
+      SERVER_UNIT_PLAN_SHA: ${{ needs.server-unit-plan.outputs.digest }}
       SERVER_UNIT_SHARD_INDEX: ${{ matrix.shard }}
-      SERVER_UNIT_SHARD_TOTAL: '4'
+      SERVER_UNIT_SHARD_TOTAL: ${{ needs.server-unit-plan.outputs.total }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -219,6 +282,11 @@ jobs:
         env:
           FFMPEG_STATIC_DOWNLOAD_RETRY: 'true'
         run: node scripts/install-api-test-dependencies.mjs
+      # The ticket live-update relay suites drive the real installed Hocuspocus
+      # server from hocuspocus/node_modules, which is not a workspace.
+      # scripts/tests/unit-lane-hocuspocus-deps.test.mjs keeps this in place.
+      - name: Install locked collaboration server for relay authorization tests
+        run: npm ci --prefix hocuspocus --ignore-scripts
       # A few contract tests shell out to ripgrep; it isn't on the runner by
       # default. Installed from its GitHub release, not apt (the apt mirror hang
       # here once stalled this job for ~6h). See the composite action for why.
@@ -273,10 +341,16 @@ jobs:
           path: test-results/calendar-timezones/
           if-no-files-found: error
           retention-days: 7
+      - name: Download frozen server unit selection
+        uses: actions/download-artifact@v4
+        with:
+          name: server-unit-plan
+          path: test-results/test-impact
       - name: Collect, execute and reconcile the assigned server unit partition
         run: node scripts/run-server-unit-shard.mjs
         env:
           SERVER_UNIT_WORKERS: '4'
+          TEST_IMPACT_JOURNAL: '../test-results/server-coverage/impact.jsonl'
           NODE_OPTIONS: '--max-old-space-size=8192'
           # This job has no database; *.db.test.* suites are DB-backed
           # integration tests (see the exclude block in server/vitest.config.ts).
@@ -316,15 +390,20 @@ jobs:
 
   server-unit-complete:
     name: Server unit execution complete
-    needs: [server-unit]
-    if: always()
+    needs: [server-unit-plan, server-unit]
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # Preserve the original 25 minutes for required work. The optional
+    # prediction, cache and upload steps below are capped at five in total.
+    timeout-minutes: 30
     env:
+      SERVER_UNIT_PLAN_SHA: ${{ needs.server-unit-plan.outputs.digest }}
       SERVER_UNIT_JOB_RESULT: ${{ needs.server-unit.result }}
-      SERVER_UNIT_SHARD_TOTAL: '4'
+      SERVER_UNIT_SHARD_TOTAL: ${{ needs.server-unit-plan.outputs.total }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 32
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -334,9 +413,14 @@ jobs:
       # `vitest --merge-reports` replays the shard blobs through the server
       # config and its coverage provider, so this job needs the workspace.
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --prefer-offline
       - name: Verify the shard runner, reunion and merged verification end to end
         run: node --test scripts/tests/server-unit-shards.test.mjs
+      - name: Download frozen server unit selection
+        uses: actions/download-artifact@v4
+        with:
+          name: server-unit-plan
+          path: test-results/test-impact
       - name: Download every shard's raw execution evidence
         if: always()
         uses: actions/download-artifact@v4
@@ -347,7 +431,7 @@ jobs:
         id: shards
         if: always()
         run: node scripts/merge-server-unit-shards.mjs
-      # The custom provider is the one the shards ran: it adds the four maps
+      # The custom provider is the one the shards ran: it adds the shard maps
       # and crawls the files no shard loaded once, here, before rendering.
       - name: Merge shard reports and render coverage
         id: merge
@@ -357,6 +441,7 @@ jobs:
         env:
           # AST-aware remapping of the merged package/shared/server map and the
           # untested-file crawl still need the headroom the single full run had.
+          SERVER_UNIT_COVERAGE_SCOPE: ${{ needs.server-unit-plan.outputs.mode }}
           NODE_OPTIONS: '--max-old-space-size=14336'
           SKIP_DB_TESTS: '1'
           DB_USER_ADMIN: ''
@@ -370,18 +455,17 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: server-unit-coverage
+          name: ${{ needs.server-unit-plan.outputs.mode == 'full' && 'server-unit-coverage' || 'server-unit-selected-coverage' }}
           path: server/coverage/lcov.info
           retention-days: 30
-      # Same layout the single full run produced, so the repository inventory
-      # and readiness consumers read it unchanged; shard-aggregate.json adds
-      # the partition verdict.
+      # Discovery covers the whole inventory. Execution covers the plan.
       - name: Upload unit execution diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: server-unit-execution
           path: |
+            test-results/server-coverage/collected-all.json
             test-results/server-coverage/collected.json
             test-results/server-coverage/collected-tests.json
             test-results/server-coverage/progress.jsonl
@@ -406,7 +490,7 @@ jobs:
       # Appends pass/coverage numbers to the shared metrics sheet
       # (docs/reference/test-metrics.md). No-op until the Google secrets exist.
       - name: Record metrics to Google Sheet
-        if: always()
+        if: always() && needs.server-unit-plan.outputs.mode == 'full'
         continue-on-error: true
         run: node scripts/record-test-metrics.mjs
         env:
@@ -417,6 +501,40 @@ jobs:
           TEST_METRICS_DETAIL: '1'
           GOOGLE_SA_KEY: ${{ secrets.TEST_METRICS_GOOGLE_SA_KEY }}
           TEST_METRICS_SHEET_ID: ${{ vars.TEST_METRICS_SHEET_ID }}
+
+      # Restore the exact pre-run baseline for a partial main cache update.
+      - name: Restore input map for unexecuted files
+        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.server-unit-plan.outputs.baseline != '' }}
+        continue-on-error: true
+        uses: actions/cache/restore@v4
+        with:
+          path: test-results/test-impact/state.json
+          key: ${{ needs.server-unit-plan.outputs.baseline }}
+      - name: Compare the smaller budgets against executed tests
+        id: impact
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 3
+        run: node scripts/server-unit-impact.mjs observe
+      - name: Retain test impact predictions and comparison
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 1
+        uses: actions/upload-artifact@v4
+        with:
+          name: server-unit-impact-${{ github.run_attempt }}
+          path: |
+            test-results/test-impact/prediction.json
+            test-results/test-impact/observation.json
+          retention-days: 30
+      - name: Save observed runtime map for later predictions
+        if: ${{ !cancelled() && steps.impact.outcome == 'success' && steps.shards.outcome == 'success' && steps.merge.outcome == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        continue-on-error: true
+        timeout-minutes: 1
+        uses: actions/cache/save@v4
+        with:
+          path: test-results/test-impact/state.json
+          key: unit-impact-v1-${{ github.sha }}
 
   # DB-backed infrastructure tests run inside integration-tests.yml (sharing its
   # Postgres job): Tier-1 subset on PRs, full suite nightly — both non-blocking.

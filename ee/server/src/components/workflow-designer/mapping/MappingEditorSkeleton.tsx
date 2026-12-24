@@ -208,7 +208,7 @@ export const MappingEditorError: React.FC<MappingEditorErrorProps> = ({
       </div>
 
       <h3 className="text-lg font-semibold text-gray-900 mb-2">
-        {t('mappingEditor.error.title', { defaultValue: 'Failed to Load Schema' })}
+        {t('mappingEditor.error.title', { defaultValue: 'Failed to load schema' })}
       </h3>
 
       <p className="text-sm text-gray-500 mb-4 max-w-md">
@@ -255,7 +255,7 @@ export const MappingEditorError: React.FC<MappingEditorErrorProps> = ({
             rel="noopener noreferrer"
             className="text-sm text-primary-600 hover:text-primary-700 hover:underline"
           >
-            {t('mappingEditor.error.contactSupport', { defaultValue: 'Contact Support →' })}
+            {t('mappingEditor.error.contactSupport', { defaultValue: 'Contact support →' })}
           </a>
         </div>
       )}

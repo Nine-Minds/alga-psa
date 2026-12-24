@@ -6,6 +6,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { Upload } from 'lucide-react';
 import PhaseListItem from './PhaseListItem';
 import { getServices } from '../actions/serviceCatalogActions';
+import { projectScreenOffers } from '../lib/projectSurface';
 import type { PhaseBillingBadge, TimeEntryServiceChoice } from '@alga-psa/core';
 import styles from './ProjectDetail.module.css';
 import { useTranslation } from 'react-i18next';
@@ -111,7 +112,7 @@ export const ProjectPhases: React.FC<ProjectPhasesProps> = ({
   // One catalog load for the whole list — the picker in the phase editor and the
   // service name on phases that already have a default both read from it.
   const [services, setServices] = useState<TimeEntryServiceChoice[]>([]);
-  const needsServices = !sharedMode && (Boolean(editingPhaseId) || phases.some((phase) => Boolean(phase.service_id)));
+  const needsServices = !sharedMode && projectScreenOffers(screen, 'service_catalog') && (Boolean(editingPhaseId) || phases.some((phase) => Boolean(phase.service_id)));
   useEffect(() => {
     if (!needsServices || services.length > 0) return;
     let cancelled = false;
@@ -198,7 +199,7 @@ export const ProjectPhases: React.FC<ProjectPhasesProps> = ({
     <div className={styles.phasesPanel}>
       {/* Fixed header section */}
       <div className={styles.phasesPanelHeader}>
-        <h2 className="text-xl font-bold mb-2">{t('projectPhases.title', 'Project Phases')}</h2>
+        <h2 className="text-xl font-bold mb-2">{t('projectPhases.title', 'Project phases')}</h2>
         <div className="flex gap-2 flex-wrap">
           {!createHidden && <Button
             id="add-task-button"
@@ -206,7 +207,7 @@ export const ProjectPhases: React.FC<ProjectPhasesProps> = ({
             size="sm"
             disabled={!selectedPhase || isAddingTask}
           >
-            {isAddingTask ? t('projectPhases.adding', 'Adding...') : t('projectPhases.addTask', '+ Add Task')}
+            {isAddingTask ? t('projectPhases.adding', 'Adding...') : t('projectPhases.addTask', 'Add task')}
           </Button>}
           {viewMode !== 'billing' && !createHidden && (
             <Button
@@ -214,7 +215,7 @@ export const ProjectPhases: React.FC<ProjectPhasesProps> = ({
               onClick={onAddPhase}
               size="sm"
             >
-              {t('projectPhases.addPhase', '+ Add Phase')}
+              {t('projectPhases.addPhase', 'Add phase')}
             </Button>
           )}
           {viewMode !== 'billing' && !createHidden && onImport && (

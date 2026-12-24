@@ -1,0 +1,637 @@
+import { randomUUID } from 'node:crypto';
+import knex, { type Knex } from 'knex';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import '../../../test-utils/nextApiMock';
+import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
+import { createTenant } from '../../../test-utils/testDataFactory';
+import { algapayAdjustmentTables, runWithTenant, tenantDb, type ServiceContext } from '@alga-psa/db';
+import { computeBalanceDue } from '@alga-psa/billing/lib/balanceDue';
+import { getAvailableCredit, getAvailableCreditByProfile, getProfileCreditsByCurrency, getUnattributedCredit } from '@alga-psa/billing/lib/creditBalance';
+import { issueRefundCredit } from '@alga-psa/billing/services/algapay/issueRefundCredit';
+import { applyCreditToInvoice, listClientCredits, manuallyExpireCredit, transferCredit, updateCreditExpiration } from '@alga-psa/billing/actions/creditActions';
+import { expiredCreditsHandler } from '@alga-psa/jobs/handlers/expiredCreditsHandler';
+import { expiringCreditsNotificationHandler } from '@alga-psa/jobs/handlers/expiringCreditsNotificationHandler';
+import { finalizeInvoiceWithKnex } from '@alga-psa/billing/actions/invoiceModification';
+import { FinancialService } from '../../lib/api/services/FinancialService';
+import { InvoiceService } from '../../lib/api/services/InvoiceService';
+import { creditListQuerySchema } from '../../lib/api/schemas/financialSchemas';
+
+const context = vi.hoisted(() => ({ db: null as unknown as Knex, tenant: '', actor: '' }));
+const publishEvent = vi.hoisted(() => vi.fn());
+vi.mock('@alga-psa/event-bus/publishers', async (importOriginal) => ({
+  ...await importOriginal<object>(),
+  publishEvent,
+  publishWorkflowEvent: vi.fn(),
+  publishNonCatalogWorkflowEvent: vi.fn(),
+}));
+vi.mock('@alga-psa/db', async (importOriginal) => ({
+  ...await importOriginal<object>(),
+  getConnection: async () => context.db,
+  createTenantKnex: async () => ({ knex: context.db, tenant: context.tenant }),
+}));
+vi.mock('@alga-psa/auth', async (importOriginal) => ({
+  ...await importOriginal<object>(),
+  withAuth: (action: (...args: any[]) => unknown) => (...args: any[]) =>
+    action({ user_id: context.actor, tenant: context.tenant, user_type: 'internal' }, { tenant: context.tenant }, ...args),
+}));
+
+vi.mock('@alga-psa/auth/rbac', async (importOriginal) => ({
+  ...await importOriginal<object>(),
+  hasPermission: async () => true,
+}));
+
+const date = '2026-01-01T12:00:00Z';
+const currency = 'CAD';
+const transactionRef = 'settled-transaction';
+const allocationRef = 'settled-allocation';
+
+async function fixture({ legacy = false, amount = 15000, switchDefault = true, sourceCurrency = currency } = {}) {
+  const tenant = await createTenant(context.db, 'Refund credit issuance');
+  const db = tenantDb(context.db, tenant);
+  const [client] = await db.table('clients').insert({
+    tenant, client_name: 'Refund credit client', billing_cycle: 'monthly', default_currency_code: sourceCurrency,
+  }).returning('client_id');
+  const [originalProfile, newDefault] = await db.table('client_billing_profiles').insert([
+    { tenant, client_id: client.client_id, name: 'Original profile', is_default: true },
+    { tenant, client_id: client.client_id, name: 'New default', is_default: false },
+  ]).returning('billing_profile_id');
+  const actor = randomUUID();
+  await db.table('users').insert({
+    tenant, user_id: actor, email: `${actor}@example.test`, username: actor,
+    hashed_password: 'synthetic-disabled-account', user_type: 'internal',
+  });
+  await db.table('default_billing_settings').insert({
+    tenant, enable_credit_expiration: true, credit_expiration_days: 30, credit_expiration_notification_days: [7],
+  });
+  await db.table('client_billing_settings').insert({
+    tenant, client_id: client.client_id, enable_credit_expiration: true, credit_expiration_days: 60,
+    zero_dollar_invoice_handling: 'normal', suppress_zero_dollar_invoices: false,
+  });
+  const [invoice] = await db.table('invoices').insert({
+    tenant, client_id: client.client_id, billing_profile_id: legacy ? null : originalProfile.billing_profile_id,
+    invoice_number: 'INV-000001', invoice_date: date, due_date: date, finalized_at: date,
+    subtotal: 45000, tax: 5000, total_amount: 50000, currency_code: sourceCurrency, status: 'paid',
+  }).returning('*');
+  const [item] = await db.table('invoice_charges').insert({
+    tenant, invoice_id: invoice.invoice_id, description: 'Settled service',
+    quantity: 1, unit_price: 45000, net_amount: 45000, tax_amount: 5000, total_price: 50000,
+  }).returning('item_id');
+  const [payment] = await db.table('invoice_payments').insert({
+    tenant, invoice_id: invoice.invoice_id, amount: 50000, payment_method: 'algapay', status: 'completed',
+  }).returning('*');
+
+  const connection_id = randomUUID();
+  await db.table('algapay_connections').insert({
+    tenant, connection_id, installation_ref: tenant, tenant_ref: tenant,
+  });
+  const [mapping] = await db.table('algapay_merchant_mappings').insert({
+    tenant, connection_id, merchant_ref: 'merchant', provider: 'stripe',
+  }).returning('mapping_id');
+  const [delegation] = await db.table('algapay_invoice_delegations').insert({
+    tenant, connection_id, ...mapping, invoice_id: invoice.invoice_id, merchant_ref: 'merchant', provider: 'stripe',
+  }).returning('delegation_id');
+  const addHistoricalProfile = (profile: string) => db.table('algapay_command_outbox').insert({
+    tenant, connection_id, ...delegation, operation: 'payment_request.publish', status: 'succeeded',
+    idempotency_key: randomUUID(),
+    payload: { invoice_id: invoice.invoice_id, client_id: client.client_id, currency: sourceCurrency, billing_profile_id: profile },
+  });
+  await db.table('algapay_transaction_identities').insert({
+    tenant, connection_id, ...delegation, transaction_id: transactionRef,
+    transaction_kind: 'payment', amount_minor: 50000, currency_code: sourceCurrency, applied_at: date,
+  });
+  const [allocation] = await db.table('algapay_allocation_identities').insert({
+    tenant, connection_id, allocation_id: allocationRef,
+    transaction_id: transactionRef, invoice_id: invoice.invoice_id, alga_payment_id: payment.payment_id,
+    amount_minor: 50000, currency_code: sourceCurrency, applied_at: date,
+  }).returning('*');
+
+  const ledger = algapayAdjustmentTables(context.db, tenant);
+  const components = {
+    gross_minor: amount, discounted_base_minor: amount * 0.9, discount_minor: 0, tax_minor: amount * 0.1,
+  };
+  const [adjustment] = await ledger.adjustments().insert({
+    connection_id, source_invoice_id: invoice.invoice_id, source_payment_id: payment.payment_id,
+    source_transaction_id: transactionRef, source_allocation_id: allocationRef,
+    client_id: client.client_id, billing_profile_id: originalProfile.billing_profile_id, currency_code: sourceCurrency,
+    mode: 'credit', reason: 'Service correction', actor_user_id: actor, ...components,
+    credit_minor: amount, cash_minor: 0,
+    quote_version: 'v1', submission_key: 'submission', payload_fingerprint: 'fixture',
+  });
+  const { adjustment_id, billing_profile_id } = adjustment;
+  const [leg] = await ledger.legs().insert({
+    adjustment_id, connection_id, billing_profile_id, kind: 'credit', reserved_minor: amount,
+  });
+  const attemptIds = await ledger.attempts().insert([1, 2].map(attempt_number => ({
+    adjustment_id, connection_id, leg_id: leg.leg_id, attempt_number,
+  })));
+  const [component] = await ledger.components().insert({
+    adjustment_id, source_invoice_id: invoice.invoice_id, source_item_id: item.item_id, quantity: String(amount / 50000),
+    ...components,
+    tax_components: [{ code: 'sales-tax', amount_minor: components.tax_minor }], accounting_dimensions: {},
+  });
+  await ledger.componentAllocations().insert({
+    adjustment_id, component_id: component.component_id, leg_id: leg.leg_id,
+    ...components,
+    tax_components: [{ code: 'sales-tax', amount_minor: components.tax_minor }], accounting_dimensions: {},
+  });
+
+  const changeDefault = () => context.db.transaction(async trx => {
+    const tenantTx = tenantDb(trx, tenant);
+    await tenantTx.table('client_billing_profiles').where(originalProfile).update({ is_default: false });
+    await tenantTx.table('client_billing_profiles').where(newDefault).update({ is_default: true });
+    await tenantTx.table('clients').where(client).update({ default_currency_code: 'USD' });
+  });
+  if (switchDefault) await changeDefault();
+  context.tenant = tenant;
+  context.actor = actor;
+  return {
+    db, ledger, tenant, invoice, payment, allocation, client, actor, originalProfile, newDefault, addHistoricalProfile, changeDefault,
+    secondAttemptId: attemptIds[1].attempt_id,
+    request: { tenant, adjustmentId: adjustment_id, legId: leg.leg_id, attemptId: attemptIds[0].attempt_id },
+  };
+}
+
+type Fixture = Awaited<ReturnType<typeof fixture>>;
+
+async function postingCounts({ db, request, ledger }: Fixture) {
+  const origin = { refund_origin_leg_id: request.legId };
+  return Promise.all([
+    db.table('invoices').where(origin).then(rows => rows.length),
+    db.table('transactions').where(origin).then(rows => rows.length),
+    db.table('credit_tracking').where(origin).then(rows => rows.length),
+    ledger.effects().findMany({ leg_id: request.legId, effect_kind: 'credit_issuance' }).then(rows => rows.length),
+    ledger.creditOrigins().findMany({ credit_origin_id: request.legId }).then(rows => rows.length),
+  ]);
+}
+
+describe('T010 AlgaPay refund credit issuance and permanence', () => {
+  beforeAll(async () => {
+    wireLocalTestDbEnv();
+    context.db = await createTestDbConnection({ runSeeds: false });
+  }, 240_000);
+
+  afterAll(async () => {
+    await context.db?.destroy();
+  });
+
+  it('issues one numbered permanent credit from a paid invoice and recovers it across concurrent and sequential attempts', async () => {
+    const f = await fixture();
+    const fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Unexpected processor call'));
+    try {
+      const [result, concurrent] = await Promise.all([
+        issueRefundCredit(context.db, f.request),
+        issueRefundCredit(context.db, { ...f.request, attemptId: f.secondAttemptId }),
+      ]);
+      expect(concurrent).toEqual(result);
+      expect(await issueRefundCredit(context.db, f.request)).toEqual(result);
+      expect(await issueRefundCredit(context.db, { ...f.request, attemptId: f.secondAttemptId })).toEqual(result);
+      expect(fetch).not.toHaveBeenCalled();
+      expect(await f.db.table('algapay_command_outbox')).toEqual([]);
+      expect(await postingCounts(f)).toEqual([1, 1, 1, 1, 1]);
+      expect(await f.ledger.legs().findOne({ leg_id: f.request.legId })).toMatchObject({ state: 'succeeded' });
+      expect(await f.ledger.attempts().findOne({ attempt_id: result.attemptId })).toMatchObject({ state: 'succeeded' });
+      await expect(issueRefundCredit(context.db, { ...f.request, tenant: randomUUID() })).rejects.toThrow('not found');
+
+      const [note] = await f.db.table('invoices').where({ invoice_id: result.creditNoteInvoiceId });
+      const [transaction] = await f.db.table('transactions').where({ transaction_id: result.transactionId });
+      const [tracking] = await f.db.table('credit_tracking').where({ credit_id: result.creditTrackingId });
+      expect(note).toMatchObject({
+        invoice_type: 'credit_note', status: 'sent', credit_expiration_date: null, finalized_at: expect.any(Date),
+      });
+      expect(note.invoice_number).toMatch(/^CM/);
+      expect(Number(note.total_amount)).toBe(-15000);
+      expect(Number(note.tax)).toBe(-1500);
+      expect(transaction).toMatchObject({
+        type: 'credit_issuance_from_negative_invoice', invoice_id: note.invoice_id, expiration_date: null,
+      });
+      expect(tracking).toMatchObject({ transaction_id: transaction.transaction_id, expiration_date: null, is_expired: false });
+      expect(Number(transaction.amount)).toBe(15000);
+      expect(Number(tracking.amount)).toBe(15000);
+      expect(Number(tracking.remaining_amount)).toBe(15000);
+      expect(await getAvailableCredit(context.db, f.tenant, f.client.client_id, currency, f.originalProfile.billing_profile_id)).toBe(15000);
+      expect(await getAvailableCredit(context.db, f.tenant, f.client.client_id, currency, f.newDefault.billing_profile_id)).toBe(0);
+      for (const record of [note, transaction, tracking]) {
+        expect(record).toMatchObject({
+          billing_profile_id: f.originalProfile.billing_profile_id,
+          refund_origin_leg_id: f.request.legId,
+          currency_code: currency,
+        });
+      }
+      expect(await f.db.table('invoices').where({ invoice_id: f.invoice.invoice_id }).first()).toEqual(f.invoice);
+      expect(await f.db.table('invoice_payments')).toEqual([f.payment]);
+      expect(await f.db.table('algapay_allocation_identities')).toEqual([f.allocation]);
+      expect(await f.db.table('credit_allocations')).toEqual([]);
+      expect(computeBalanceDue({
+        totalAmount: Number(f.invoice.total_amount),
+        creditApplied: Number(f.invoice.credit_applied ?? 0),
+        totalPaid: Number(f.payment.amount),
+      })).toBe(0);
+    } finally {
+      fetch.mockRestore();
+    }
+  });
+
+  it('rolls back all financial writes and numbering when the issuance effect insert fails', async () => {
+    const f = await fixture();
+    // An isolated migrated database lets us fail the final financial write
+    // without mocking the ledger helper or transaction implementation.
+    const admin = knex({
+      client: 'pg',
+      connection: {
+        host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
+        database: await context.db.raw('select current_database() as name').then(result => result.rows[0].name),
+        user: process.env.DB_USER_ADMIN || 'postgres', password: process.env.DB_PASSWORD_ADMIN,
+      },
+    });
+    try {
+      await admin.raw(`ALTER TABLE algapay_adjustment_effects
+        ADD CONSTRAINT t010_fail_issuance CHECK (effect_kind <> 'credit_issuance') NOT VALID`);
+      try {
+        await expect(issueRefundCredit(context.db, f.request)).rejects.toThrow('t010_fail_issuance');
+        expect(await postingCounts(f)).toEqual([0, 0, 0, 0, 0]);
+        expect(await f.db.table('invoice_charges')).toHaveLength(1);
+        expect(await f.db.table('next_number').where({ entity_type: 'CREDIT_NOTE' })).toEqual([]);
+        expect(await f.ledger.legs().findOne({ leg_id: f.request.legId })).toMatchObject({ state: 'reserved' });
+      } finally {
+        await admin.raw('ALTER TABLE algapay_adjustment_effects DROP CONSTRAINT t010_fail_issuance');
+      }
+    } finally {
+      await admin.destroy();
+    }
+    const result = await issueRefundCredit(context.db, f.request);
+    expect(await issueRefundCredit(context.db, f.request)).toEqual(result);
+    expect(await postingCounts(f)).toEqual([1, 1, 1, 1, 1]);
+  });
+
+  it('rejects a conflicting settlement currency and an attempt from a different leg', async () => {
+    const f = await fixture();
+    const other = await fixture();
+    await expect(issueRefundCredit(context.db, { ...f.request, attemptId: other.request.attemptId }))
+      .rejects.toThrow('attempt does not belong to the leg');
+    await f.db.table('algapay_transaction_identities').where({ transaction_id: transactionRef }).update({ currency_code: 'USD' });
+    await expect(issueRefundCredit(context.db, f.request)).rejects.toThrow('does not match a settled AlgaPay transaction');
+    expect(await postingCounts(f)).toEqual([0, 0, 0, 0, 0]);
+  });
+
+  it('uses unique historical evidence for a legacy invoice and rejects missing or ambiguous evidence', async () => {
+    const f = await fixture({ legacy: true });
+    await expect(issueRefundCredit(context.db, f.request)).rejects.toThrow('Cannot resolve the original billing profile');
+    await f.addHistoricalProfile(f.originalProfile.billing_profile_id);
+    const [conflict] = await f.addHistoricalProfile(f.newDefault.billing_profile_id).returning('command_id');
+    await expect(issueRefundCredit(context.db, f.request)).rejects.toThrow('Cannot resolve the original billing profile');
+    expect(await postingCounts(f)).toEqual([0, 0, 0, 0, 0]);
+    await f.db.table('algapay_command_outbox').where(conflict).del();
+    const result = await issueRefundCredit(context.db, f.request);
+    expect(await f.db.table('invoices').where({ invoice_id: result.creditNoteInvoiceId }).first())
+      .toMatchObject({ billing_profile_id: f.originalProfile.billing_profile_id });
+  });
+
+  it('guards manual operations and both jobs by provenance while ordinary credit still expires', async () => {
+    const f = await fixture();
+    const result = await issueRefundCredit(context.db, f.request);
+    const tracking = f.db.table('credit_tracking').where({ credit_id: result.creditTrackingId });
+    const original = await tracking.clone().first();
+    const initialTransactions = await f.db.table('transactions');
+    const [target] = await f.db.table('clients').insert({
+      tenant: f.tenant, client_name: 'Target', billing_cycle: 'monthly', default_currency_code: currency,
+    }).returning('client_id');
+    await f.db.table('client_billing_profiles').insert({
+      tenant: f.tenant, client_id: target.client_id, name: 'Target default', is_default: true,
+    });
+    expect(await updateCreditExpiration(result.creditTrackingId, date, f.actor)).toMatchObject({ actionError: 'Refund credits do not expire' });
+    expect(await manuallyExpireCredit(result.creditTrackingId, f.actor)).toMatchObject({ actionError: 'Refund credits do not expire' });
+    expect(await transferCredit(result.creditTrackingId, target.client_id, 100, f.actor))
+      .toMatchObject({ actionError: 'Refund credits cannot be transferred' });
+    expect(await tracking.clone().first()).toEqual(original);
+    expect(await f.db.table('transactions')).toEqual(initialTransactions);
+
+    const expires = '2090-02-10T12:00:00Z';
+    const [ordinaryTransaction] = await f.db.table('transactions').insert({
+      tenant: f.tenant, client_id: f.client.client_id, type: 'credit_issuance', status: 'completed',
+      currency_code: currency, amount: 2600,
+    }).returning('transaction_id');
+    const [ordinary] = await f.db.table('credit_tracking').insert({
+      tenant: f.tenant, client_id: f.client.client_id, ...ordinaryTransaction,
+      currency_code: currency, amount: 2600, remaining_amount: 2600, is_expired: false,
+    }).returning('credit_id');
+    expect(await updateCreditExpiration(ordinary.credit_id, expires, f.actor)).toMatchObject({ credit_id: ordinary.credit_id });
+    const transferred = await transferCredit(ordinary.credit_id, target.client_id, 100, f.actor);
+    expect(transferred).toMatchObject({ credit_id: expect.any(String), client_id: target.client_id });
+    if (!('credit_id' in transferred)) throw new Error('Ordinary credit transfer failed');
+    expect(await manuallyExpireCredit(transferred.credit_id, f.actor)).toMatchObject({ is_expired: true });
+    // Simulate a bad legacy date on a protected row. Both jobs must filter it
+    // even when its date matches an ordinary credit's date.
+    await tracking.clone().update({ expiration_date: expires });
+    const protectedWithDate = await tracking.clone().first();
+    publishEvent.mockClear();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date('2090-02-03T12:00:00Z'));
+      await expiringCreditsNotificationHandler({ tenantId: f.tenant });
+      expect(publishEvent).toHaveBeenCalledTimes(1);
+      expect(publishEvent.mock.calls[0][0]).toMatchObject({
+        eventType: 'CREDIT_EXPIRING',
+        payload: { credits: [{ creditId: ordinary.credit_id, amount: 2500 }] },
+      });
+
+      vi.setSystemTime(new Date('2090-02-11T12:00:00Z'));
+      await expiredCreditsHandler({ tenantId: f.tenant });
+      expect(await tracking.clone().first()).toEqual(protectedWithDate);
+      const ordinaryTracking = await f.db.table('credit_tracking').where(ordinary).first();
+      expect(ordinaryTracking.is_expired).toBe(true);
+      expect(Number(ordinaryTracking.remaining_amount)).toBe(0);
+      expect(await f.db.table('transactions').where({
+        type: 'credit_expiration', related_transaction_id: ordinaryTransaction.transaction_id,
+      })).toHaveLength(1);
+      expect(await f.db.table('transactions').where({ related_transaction_id: result.transactionId })).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+async function targetInvoice(
+  f: Fixture,
+  profile: string | null,
+  currencyCode: string,
+  draft = false,
+  total = 10000,
+) {
+  const [invoice] = await f.db.table('invoices').insert({
+    tenant: f.tenant, client_id: f.client.client_id, billing_profile_id: profile,
+    invoice_number: `INV-${randomUUID()}`, invoice_date: date, due_date: date,
+    finalized_at: draft ? null : date, status: draft ? 'draft' : 'sent',
+    subtotal: total, total_amount: total, tax: 0, credit_applied: 0, currency_code: currencyCode,
+    is_manual: true, tax_source: 'internal',
+  }).returning('invoice_id');
+  await f.db.table('invoice_charges').insert({
+    tenant: f.tenant, ...invoice, description: 'Eligible manual service', is_manual: true,
+    quantity: 1, unit_price: total, net_amount: total, total_price: total, tax_amount: 0,
+  });
+  return invoice.invoice_id as string;
+}
+
+async function addLegacyCredit(f: Fixture, amount: number) {
+  const identity = { tenant: f.tenant, client_id: f.client.client_id, currency_code: currency, amount };
+  const [transaction] = await f.db.table('transactions').insert({
+    ...identity, type: 'credit_issuance', status: 'completed',
+  }).returning('transaction_id');
+  const [credit] = await f.db.table('credit_tracking').insert({
+    ...identity, ...transaction, remaining_amount: amount, billing_profile_id: null, is_expired: false,
+    created_at: date,
+  }).returning('credit_id');
+  return credit.credit_id as string;
+}
+
+async function expectInvoiceCredit(f: Fixture, invoiceId: string, amount: number) {
+  const invoice = await f.db.table('invoices').where({ invoice_id: invoiceId }).first();
+  expect(Number(invoice.credit_applied)).toBe(amount);
+  for (const records of [
+    await f.db.table('credit_allocations').where({ invoice_id: invoiceId }),
+    await f.db.table('transactions').where({ invoice_id: invoiceId, type: 'credit_application' }),
+  ]) {
+    expect(records.map(row => Math.abs(Number(row.amount)))).toEqual(amount ? [amount] : []);
+  }
+}
+
+function apiServices(f: Fixture) {
+  const financial = new FinancialService();
+  const invoices = new InvoiceService();
+  for (const service of [financial, invoices]) {
+    vi.spyOn(service as any, 'validatePermissions').mockResolvedValue(undefined);
+    vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: context.db });
+  }
+  const ctx = {
+    tenant: f.tenant, userId: f.actor,
+    user: { user_id: f.actor, tenant: f.tenant, user_type: 'internal' },
+  } as ServiceContext;
+  return { financial, invoices, ctx };
+}
+
+describe('T011 AlgaPay refund credit spendability', () => {
+  beforeAll(async () => {
+    wireLocalTestDbEnv();
+    context.db = await createTestDbConnection({ runSeeds: false });
+  }, 240_000);
+
+  afterAll(async () => {
+    await context.db?.destroy();
+  });
+
+  it('preserves ordinary-only preview rows and pagination when the invoice scope is supplied', async () => {
+    const f = await fixture();
+    const clientId = f.client.client_id;
+    const invoiceId = await targetInvoice(f, f.originalProfile.billing_profile_id, currency);
+    const ordinaryRows = [
+      { billing_profile_id: f.newDefault.billing_profile_id },
+      { currency_code: 'USD' },
+      { remaining_amount: 0 },
+      { expiration_date: date },
+    ];
+    const creditIds: string[] = [];
+    for (const [index, row] of ordinaryRows.entries()) {
+      const creditId = await addLegacyCredit(f, 400);
+      creditIds.push(creditId);
+      await f.db.table('credit_tracking').where({ credit_id: creditId })
+        .update({ created_at: new Date(Date.parse(date) + index * 1000), ...row });
+    }
+    const expired = await addLegacyCredit(f, 400);
+    await f.db.table('credit_tracking').where({ credit_id: expired }).update({ is_expired: true });
+
+    const { financial, ctx } = apiServices(f);
+    const previewIds: string[] = [];
+    const apiIds: string[] = [];
+    for (const page of [1, 2]) {
+      const previous = await listClientCredits(clientId, false, page, 2);
+      const preview = await listClientCredits(clientId, false, page, 2, undefined, invoiceId);
+      expect(preview).toEqual(previous);
+      if (!('credits' in preview)) throw new Error('Missing preview result');
+      expect(preview).toMatchObject({ total: 4, totalPages: 2 });
+      previewIds.push(...preview.credits.map(credit => credit.credit_id));
+
+      const apiQuery = { client_id: clientId, include_expired: false, page, limit: 2 };
+      const previousApi = await financial.listClientCredits(apiQuery, ctx);
+      const scopedApi = await financial.listClientCredits({ ...apiQuery, invoice_id: invoiceId }, ctx);
+      expect(scopedApi).toEqual(previousApi);
+      expect(scopedApi.total).toBe(4);
+      apiIds.push(...scopedApi.data.map(credit => credit.data.credit_id));
+    }
+    expect(previewIds.sort()).toEqual([...creditIds].sort());
+    expect(apiIds.sort()).toEqual([...creditIds].sort());
+  });
+
+  it.each(['sibling', 'wrong currency', 'missing profile', 'missing currency', 'archived'] as const)(
+    'excludes protected credit from previews and all application paths for %s',
+    async (scenario) => {
+      const f = await fixture({ amount: 5000, sourceCurrency: scenario === 'missing currency' ? 'USD' : currency });
+      const issued = await issueRefundCredit(context.db, f.request);
+      const profile = scenario === 'missing profile' ? null : scenario === 'sibling'
+        ? f.newDefault.billing_profile_id : f.originalProfile.billing_profile_id;
+      const invoiceCurrency = scenario === 'wrong currency' ? 'USD' : scenario === 'missing currency' ? '' : currency;
+      if (scenario === 'archived') {
+        await f.db.table('client_billing_profiles').where(f.originalProfile).update({ is_active: false });
+      }
+      // The legacy row can still be spent on a sibling, archived or unscoped
+      // invoice, provided the invoice uses its currency.
+      const legacyId = await addLegacyCredit(f, 400);
+      const eligibleLegacy = invoiceCurrency === currency ? 400 : 0;
+      const invoiceId = await targetInvoice(f, profile, invoiceCurrency);
+      const { financial, invoices, ctx } = apiServices(f);
+      const clientId = f.client.client_id;
+      const readCredit = () => f.db.table('credit_tracking').where({ credit_id: issued.creditTrackingId }).first();
+      const original = await readCredit();
+      const expectScopedListings = async () => {
+        const action = await listClientCredits(clientId, false, 1, 1, undefined, invoiceId);
+        expect(action).toMatchObject({
+          total: 1, totalPages: 1,
+          credits: [expect.objectContaining({ credit_id: legacyId })],
+        });
+        const api = await financial.listClientCredits(creditListQuerySchema.parse({
+          client_id: clientId, invoice_id: invoiceId, limit: '1',
+        }), ctx);
+        expect(api.total).toBe(1);
+        expect(api.data.map(row => row.data.credit_id)).toEqual([legacyId]);
+      };
+      await expectScopedListings();
+      expect(await getAvailableCredit(context.db, f.tenant, clientId, invoiceCurrency || undefined, profile))
+        .toBe(scenario === 'missing currency' ? 400 : eligibleLegacy);
+
+      const expectApplication = async (apply: () => Promise<unknown>, targetId: string) => {
+        if (!eligibleLegacy) {
+          await expect(apply()).rejects.toThrow('credits available');
+        } else {
+          await apply();
+        }
+        await expectInvoiceCredit(f, targetId, eligibleLegacy);
+        expect(await readCredit()).toEqual(original);
+      };
+
+      const manualResult = await applyCreditToInvoice(clientId, invoiceId, 5000);
+      if (eligibleLegacy) {
+        expect(manualResult).toBeUndefined();
+      } else {
+        expect(manualResult).toMatchObject({ actionError: expect.stringContaining('credits available') });
+      }
+      await expectInvoiceCredit(f, invoiceId, eligibleLegacy);
+      expect(await readCredit()).toEqual(original);
+      if (eligibleLegacy) await addLegacyCredit(f, eligibleLegacy);
+      const financialTarget = await targetInvoice(f, profile, invoiceCurrency);
+      await expectApplication(() => financial.applyCreditToInvoice({
+        client_id: clientId, invoice_id: financialTarget, requested_amount: 5000,
+      }, ctx), financialTarget);
+      if (eligibleLegacy) await addLegacyCredit(f, eligibleLegacy);
+      const apiTarget = await targetInvoice(f, profile, invoiceCurrency);
+      await expectApplication(() => runWithTenant(f.tenant, () =>
+        invoices.applyCredit({ invoice_id: apiTarget, credit_amount: 5000 }, ctx)), apiTarget);
+
+      if (eligibleLegacy) await addLegacyCredit(f, eligibleLegacy);
+      const automaticTarget = await targetInvoice(f, profile, invoiceCurrency, true);
+      const finalized = await finalizeInvoiceWithKnex(automaticTarget, context.db, f.tenant, null, { internalValidation: true });
+      expect(finalized.warnings).toEqual([]);
+      await expectInvoiceCredit(f, automaticTarget, eligibleLegacy);
+      expect(await readCredit()).toEqual(original);
+    },
+  );
+
+  it('retains the exact permanent residual on the original profile through a default switch, archival and reactivation', async () => {
+    const f = await fixture({ amount: 5000, switchDefault: false });
+    const issued = await issueRefundCredit(context.db, f.request);
+    const clientId = f.client.client_id;
+    const profile = f.originalProfile.billing_profile_id;
+    const balance = (billingProfileId?: string) =>
+      getAvailableCredit(context.db, f.tenant, clientId, currency, billingProfileId);
+    const tracking = () => f.db.table('credit_tracking').where({ credit_id: issued.creditTrackingId }).first();
+    const { financial, ctx } = apiServices(f);
+    const listing = (id?: string, history = false, page = 1) => financial.listClientCredits(
+      { client_id: clientId, invoice_id: id, include_expired: history, page, limit: 1 }, ctx,
+    );
+    expect(await balance(profile)).toBe(5000);
+    await f.changeDefault();
+    expect(await balance(profile)).toBe(5000);
+    expect(await balance(f.newDefault.billing_profile_id)).toBe(0);
+    expect(await balance()).toBe(0);
+    expect(await getAvailableCredit(context.db, f.tenant, clientId, undefined, profile)).toBe(0);
+    const legacyId = await addLegacyCredit(f, 400);
+    expect(await balance(profile)).toBe(5400);
+    expect(await getUnattributedCredit(context.db, f.tenant, clientId, currency)).toBe(400);
+    expect(await getAvailableCreditByProfile(context.db, f.tenant, clientId, currency)).toEqual(new Map([[profile, 5000]]));
+    expect(await getAvailableCreditByProfile(context.db, f.tenant, clientId)).toEqual(new Map());
+    const grouped = await getProfileCreditsByCurrency(context.db, f.tenant, clientId);
+    expect(grouped.map(row => row.currency_code)).toEqual([currency, currency]);
+    expect(new Map(grouped.map(row => [row.billing_profile_id, Number(row.total)])))
+      .toEqual(new Map([[profile, 5000], [null, 400]]));
+
+    const invoiceId = await targetInvoice(f, profile, currency);
+    const preview = await listClientCredits(clientId, false, 1, 10, undefined, invoiceId);
+    expect(preview).toMatchObject({ total: 2 });
+    const [first, second] = await Promise.all([listing(invoiceId), listing(invoiceId, false, 2)]);
+    expect([first.total, second.total]).toEqual([2, 2]);
+    expect([...first.data, ...second.data].map(entry => entry.data.credit_id).sort())
+      .toEqual([issued.creditTrackingId, legacyId].sort());
+    expect((await listing()).data.map(entry => entry.data.credit_id)).toEqual([legacyId]);
+
+    // Use the legacy credit on a sibling before taking a partial draw from the refund.
+    const sibling = await targetInvoice(f, f.newDefault.billing_profile_id, currency);
+    await applyCreditToInvoice(clientId, sibling, 3000);
+    await expectInvoiceCredit(f, sibling, 400);
+    await applyCreditToInvoice(clientId, invoiceId, 3000);
+    await expectInvoiceCredit(f, invoiceId, 3000);
+    const residual = await tracking();
+    expect(Number(residual.remaining_amount)).toBe(2000);
+    expect(residual).toMatchObject({
+      refund_origin_leg_id: f.request.legId, billing_profile_id: profile, currency_code: currency,
+      expiration_date: null, is_expired: false, transaction_id: issued.transactionId,
+    });
+    expect(await f.db.table('credit_tracking')).toHaveLength(2);
+
+    const [recipient] = await f.db.table('clients').insert({
+      tenant: f.tenant, client_name: 'Transfer recipient', billing_cycle: 'monthly', default_currency_code: currency,
+    }).returning('client_id');
+    const archive = (is_active: boolean) => f.db.table('client_billing_profiles').where(f.originalProfile).update({ is_active });
+    const beforeTransfer = await f.db.table('transactions');
+    for (const active of [true, false]) {
+      await archive(active);
+      expect(await transferCredit(issued.creditTrackingId, recipient.client_id, 100, f.actor))
+        .toMatchObject({ actionError: 'Refund credits cannot be transferred' });
+      await expect(financial.transferCredit({
+        source_credit_id: issued.creditTrackingId, target_client_id: recipient.client_id, amount: 100, user_id: f.actor,
+      }, ctx)).rejects.toThrow('Refund credits cannot be transferred');
+    }
+    for (const operation of ['expire', 'extend_expiration', 'transfer'] as const) {
+      const bulk = await financial.bulkCreditOperation({
+        operation, credit_ids: [issued.creditTrackingId],
+        parameters: { expiration_date: '2090-01-01', target_client_id: recipient.client_id },
+      }, ctx);
+      expect(bulk.data).toMatchObject({
+        successful: 0, failed: 1,
+        results: [{ success: false, error: operation === 'transfer'
+          ? 'Refund credits cannot be transferred' : 'Refund credits do not expire' }],
+      });
+    }
+    expect(await f.db.table('transactions')).toEqual(beforeTransfer);
+    expect(await tracking()).toEqual(residual);
+    expect(await balance(profile)).toBe(0);
+    expect(await getProfileCreditsByCurrency(context.db, f.tenant, clientId))
+      .toEqual([expect.objectContaining({ billing_profile_id: null })]);
+    const archivedListing = await listing(invoiceId);
+    expect(archivedListing.total).toBe(1);
+    expect(archivedListing.data.map(entry => entry.data.credit_id)).toEqual([legacyId]);
+    expect((await listing(undefined, true)).total).toBe(2);
+    expect((await financial.getAccountBalanceReport(clientId, undefined, ctx)).data)
+      .toMatchObject({ current_balance: 2000, available_credit: 0 });
+
+    await archive(true);
+    expect(await balance(profile)).toBe(2000);
+    expect((await listing(invoiceId)).total).toBe(2);
+    const automaticTarget = await targetInvoice(f, profile, currency, true, 1000);
+    const finalized = await finalizeInvoiceWithKnex(automaticTarget, context.db, f.tenant, null, { internalValidation: true });
+    expect(finalized.warnings).toEqual([]);
+    await expectInvoiceCredit(f, automaticTarget, 1000);
+    const afterAuto = await tracking();
+    expect(Number(afterAuto.remaining_amount)).toBe(1000);
+    expect(afterAuto).toMatchObject({
+      refund_origin_leg_id: f.request.legId, billing_profile_id: profile, currency_code: currency,
+      expiration_date: null, is_expired: false, transaction_id: issued.transactionId,
+    });
+  });
+});

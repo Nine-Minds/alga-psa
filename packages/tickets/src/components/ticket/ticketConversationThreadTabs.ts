@@ -1,5 +1,6 @@
 import type { IComment } from '@alga-psa/types';
 import type { CommentThreadGroup } from '@alga-psa/ui/components';
+import { isOpenerOnlyThreadGroup } from '../../lib/ticketOpenerComment';
 
 export interface TicketThreadTabState {
   allTabComments: IComment[];
@@ -46,7 +47,7 @@ export const NATIVE_THREAD_TABS: readonly TicketThreadTabDefinition[] = [
     id: 'all-comments',
     containerId: 'all-comments',
     labelKey: 'conversation.allComments',
-    labelDefault: 'All Comments',
+    labelDefault: 'All comments',
     // The portal's "All Comments" excludes internal threads; the MSP app's includes everything.
     includes: (group, ctx) => !ctx.hideInternal || !group.root.is_internal,
     portal: true,
@@ -57,7 +58,7 @@ export const NATIVE_THREAD_TABS: readonly TicketThreadTabDefinition[] = [
     labelKey: 'conversation.client',
     labelDefault: 'Client',
     containerLabelKey: 'conversation.clientComments',
-    containerLabelDefault: 'Client Comments',
+    containerLabelDefault: 'Client comments',
     includes: (group) => !group.root.is_internal,
     portal: false,
     trailing: 'external-comments',
@@ -68,7 +69,7 @@ export const NATIVE_THREAD_TABS: readonly TicketThreadTabDefinition[] = [
     labelKey: 'conversation.internal',
     labelDefault: 'Internal',
     containerLabelKey: 'conversation.internalComments',
-    containerLabelDefault: 'Internal Comments',
+    containerLabelDefault: 'Internal comments',
     heading: true,
     includes: (group) => Boolean(group.root.is_internal),
     portal: false,
@@ -79,7 +80,7 @@ export const NATIVE_THREAD_TABS: readonly TicketThreadTabDefinition[] = [
     labelKey: 'conversation.resolution',
     labelDefault: 'Resolution',
     containerLabelKey: 'conversation.resolutionComments',
-    containerLabelDefault: 'Resolution Comments',
+    containerLabelDefault: 'Resolution comments',
     heading: true,
     includes: (group, ctx) =>
       (!ctx.hideInternal || !group.root.is_internal) &&
@@ -101,7 +102,7 @@ function evaluateTab(
   ctx: ThreadTabContext,
 ): BuiltThreadTab {
   const groups = threadGroups.filter((group) => tab.includes(group, ctx));
-  return { id: tab.id, comments: groups.flatMap((group) => group.comments), count: groups.length };
+  return { id: tab.id, comments: groups.flatMap((group) => group.comments), count: groups.filter((group) => !isOpenerOnlyThreadGroup(group)).length };
 }
 
 /** The tabs `ctx` shows (the portal sees only `portal` tabs), each with its threads' comments and count. */

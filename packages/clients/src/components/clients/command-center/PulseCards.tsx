@@ -19,6 +19,7 @@ import {
 import type {
   ClientPulseService,
   ClientPulseMoney,
+  ClientPulseCurrencyAr,
   ClientPulseInstallBase,
   ClientPulseNotes,
   ClientPulsePeople,
@@ -128,12 +129,14 @@ function SlaChip({ sla, t }: { sla: ClientPulseTicketSla; t: TFn }) {
 
 // ── Service ──────────────────────────────────────────────────────────────────
 
-export function ServiceCard({ id, data, onOpen, onOpenTicket, onNewTicket, className, t }: {
+export function ServiceCard({ id, data, onOpen, onOpenTicket, onNewTicket, onOpenServiceSummary, className, t }: {
   id: string;
   data: ClientPulseService;
   onOpen: (() => void) | null;
   onOpenTicket: (ticketId: string) => void;
   onNewTicket: () => void;
+  /** Service summary focus view; null when the client has no such tab. */
+  onOpenServiceSummary?: (() => void) | null;
   className?: string;
   t: TFn;
 }) {
@@ -143,6 +146,16 @@ export function ServiceCard({ id, data, onOpen, onOpenTicket, onNewTicket, class
       title={t('clientCommandCenter.cards.service', { defaultValue: 'Service' })}
       action={onOpen ? { label: t('clientCommandCenter.openView', { defaultValue: 'Open' }), onClick: onOpen } : null}
       className={className}
+      footerLinks={[
+        onOpenServiceSummary
+          ? {
+            id: 'service-summary',
+            label: t('clientCommandCenter.service.summaryLink', { defaultValue: 'Service summary' }),
+            icon: <ArrowUpRight className="w-3 h-3" aria-hidden="true" />,
+            onClick: onOpenServiceSummary,
+          }
+          : null,
+      ]}
     >
       <div className="flex gap-6 mb-3">
         <BentoStat value={data.openCount} label={t('clientCommandCenter.service.open', { defaultValue: 'open tickets' })} />
@@ -191,7 +204,7 @@ export function ServiceCard({ id, data, onOpen, onOpenTicket, onNewTicket, class
                     ticket.assigned_to_name ? (
                       <span className="text-[rgb(var(--color-text-500))] truncate">{ticket.assigned_to_name}</span>
                     ) : (
-                      <span className="text-[rgb(var(--color-text-400))] italic">
+                      <span className="text-[rgb(var(--color-text-400))]">
                         {t('clientCommandCenter.service.unassigned', { defaultValue: 'Unassigned' })}
                       </span>
                     )
@@ -218,15 +231,9 @@ export function ServiceCard({ id, data, onOpen, onOpenTicket, onNewTicket, class
 
 // ── Money ────────────────────────────────────────────────────────────────────
 
-export function MoneyCard({ id, data, formatMoney, onOpen, onOpenInvoice, onOpenBillingSetup, onOpenTaxSettings, className, t }: {
-  id: string;
-  data: ClientPulseMoney;
+function CurrencyAging({ data, formatMoney, t }: {
+  data: ClientPulseCurrencyAr;
   formatMoney: (cents: number) => string;
-  onOpen: (() => void) | null;
-  onOpenInvoice: (invoiceId: string) => void;
-  onOpenBillingSetup: (() => void) | null;
-  onOpenTaxSettings: (() => void) | null;
-  className?: string;
   t: TFn;
 }) {
   const buckets = [
@@ -236,7 +243,71 @@ export function MoneyCard({ id, data, formatMoney, onOpen, onOpenInvoice, onOpen
     { key: 'd90', label: '60d+', cents: data.aging.d90PlusCents, warn: true },
   ];
   const maxCents = Math.max(...buckets.map((bucket) => bucket.cents), 1);
-  const hasOutstanding = data.outstandingTotalCents > 0;
+  return (
+    <>
+      <div className="flex items-end gap-2 h-16 mt-4 border-b border-[rgb(var(--color-border-200))]">
+        {buckets.map((bucket) => (
+          <div
+            key={bucket.key}
+            className="flex-1 flex flex-col justify-end items-stretch"
+            title={`${bucket.label}: ${formatMoney(bucket.cents)}`}
+          >
+            <div className="text-center text-[10px] text-[rgb(var(--color-text-500))] mb-0.5">
+              {bucket.cents > 0 ? formatMoney(bucket.cents) : ''}
+            </div>
+            {/* A bucket with $0 renders no bar at all — a visibility floor on
+                zero would fake data the honesty rules forbid (D6). */}
+            {bucket.cents > 0 && (
+              <div
+                className={`rounded-t ${bucket.warn ? 'bg-amber-200 dark:bg-amber-500/40' : 'bg-primary-100'}`}
+                style={{ height: `${Math.max(4, Math.round((bucket.cents / maxCents) * 44))}px` }}
+              />
+            )}
+          </div>
+        ))}
+      </div>
+      <div className="flex gap-2 mb-1">
+        {buckets.map((bucket) => (
+          <div key={bucket.key} className="flex-1 text-center text-[10px] text-[rgb(var(--color-text-400))]">{bucket.label}</div>
+        ))}
+      </div>
+      <p className="text-xs text-[rgb(var(--color-text-400))] mb-2">
+        {t('clientCommandCenter.money.agingNote', {
+          defaultValue: '{{total}} outstanding · recorded payments deducted',
+          total: formatMoney(data.outstandingTotalCents),
+        })}
+      </p>
+      {/* Who inside the client actually owes it (F113). Present only when
+          the client is segmented, and the rows sum to the total above —
+          a collections call needs to name the entity, not the client. */}
+      {data.agingByProfile && data.agingByProfile.length > 0 && (
+        <div className="mb-2 border-t border-[rgb(var(--color-border-100))] pt-1.5">
+          {data.agingByProfile
+            .filter((profile) => profile.outstandingTotalCents > 0)
+            .map((profile) => (
+              <div key={profile.billingProfileId} className="flex justify-between text-[11px] text-[rgb(var(--color-text-500))]">
+                <span className="truncate pr-2">{profile.name}</span>
+                <span className="tabular-nums">{formatMoney(profile.outstandingTotalCents)}</span>
+              </div>
+            ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+export function MoneyCard({ id, data, formatMoney, onOpen, onOpenInvoice, onOpenBillingSetup, onOpenTaxSettings, className, t }: {
+  id: string;
+  data: ClientPulseMoney;
+  formatMoney: (cents: number, currency?: string) => string;
+  onOpen: (() => void) | null;
+  onOpenInvoice: (invoiceId: string) => void;
+  onOpenBillingSetup: (() => void) | null;
+  onOpenTaxSettings: (() => void) | null;
+  className?: string;
+  t: TFn;
+}) {
+  const outstanding = (data.byCurrency ?? [data]).filter(section => section.outstandingTotalCents > 0);
 
   return (
     <CardShell
@@ -258,64 +329,19 @@ export function MoneyCard({ id, data, formatMoney, onOpen, onOpenInvoice, onOpen
           : null,
       ]}
     >
-      {hasOutstanding ? (
-        <>
-          <div className="flex items-end gap-2 h-16 mt-4 border-b border-[rgb(var(--color-border-200))]">
-            {buckets.map((bucket) => (
-              <div
-                key={bucket.key}
-                className="flex-1 flex flex-col justify-end items-stretch"
-                title={`${bucket.label}: ${formatMoney(bucket.cents)}`}
-              >
-                <div className="text-center text-[10px] text-[rgb(var(--color-text-500))] mb-0.5">
-                  {bucket.cents > 0 ? formatMoney(bucket.cents) : ''}
-                </div>
-                {/* A bucket with $0 renders no bar at all — a visibility floor on
-                    zero would fake data the honesty rules forbid (D6). */}
-                {bucket.cents > 0 && (
-                  <div
-                    className={`rounded-t ${bucket.warn ? 'bg-amber-200 dark:bg-amber-500/40' : 'bg-primary-100'}`}
-                    style={{ height: `${Math.max(4, Math.round((bucket.cents / maxCents) * 44))}px` }}
-                  />
-                )}
-              </div>
-            ))}
-          </div>
-          <div className="flex gap-2 mb-1">
-            {buckets.map((bucket) => (
-              <div key={bucket.key} className="flex-1 text-center text-[10px] text-[rgb(var(--color-text-400))]">{bucket.label}</div>
-            ))}
-          </div>
-          <p className="text-xs text-[rgb(var(--color-text-400))] mb-2">
-            {t('clientCommandCenter.money.agingNote', {
-              defaultValue: '{{total}} outstanding · recorded payments deducted',
-              total: formatMoney(data.outstandingTotalCents),
-            })}
-          </p>
-          {/* Who inside the client actually owes it (F113). Present only when
-              the client is segmented, and the rows sum to the total above —
-              a collections call needs to name the entity, not the client. */}
-          {data.agingByProfile && data.agingByProfile.length > 0 && (
-            <div className="mb-2 border-t border-[rgb(var(--color-border-100))] pt-1.5">
-              {data.agingByProfile
-                .filter((profile) => profile.outstandingTotalCents > 0)
-                .map((profile) => (
-                  <div key={profile.billingProfileId} className="flex justify-between text-[11px] text-[rgb(var(--color-text-500))]">
-                    <span className="truncate pr-2">{profile.name}</span>
-                    <span className="tabular-nums">{formatMoney(profile.outstandingTotalCents)}</span>
-                  </div>
-                ))}
-            </div>
-          )}
-        </>
-      ) : (
+      {outstanding.length ? outstanding.map(section => (
+        <div key={section.currencyCode}>
+          {outstanding.length > 1 && <div className="text-xs font-semibold">{section.currencyCode}</div>}
+          <CurrencyAging data={section} formatMoney={cents => formatMoney(cents, section.currencyCode)} t={t} />
+        </div>
+      )) : (
         <BentoTileEmpty id={`${id}-empty`}>
           {t('clientCommandCenter.money.nothingOutstanding', { defaultValue: 'Nothing outstanding on finalized invoices.' })}
         </BentoTileEmpty>
       )}
       <BentoRowList className="mt-1 border-t border-[rgb(var(--color-border-100))] pt-1.5">
         {data.draftInvoices.map((invoice) => (
-          <BentoRow key={invoice.invoice_id} meta={formatMoney(invoice.totalCents)}>
+          <BentoRow key={invoice.invoice_id} meta={formatMoney(invoice.totalCents, invoice.currencyCode)}>
             <button
               type="button"
               onClick={() => onOpenInvoice(invoice.invoice_id)}
@@ -357,7 +383,8 @@ export function MoneyCard({ id, data, formatMoney, onOpen, onOpenInvoice, onOpen
                 data.wip.unbilledMaterialCount > 0
                   ? t('clientCommandCenter.money.unbilledMaterials', {
                     defaultValue: '{{amount}} materials',
-                    amount: formatMoney(data.wip.unbilledMaterialsCents),
+                    amount: data.wip.materialsByCurrency.map(entry =>
+                      formatMoney(entry.amountCents, entry.currencyCode)).join(' · '),
                   })
                   : null,
               ].filter(Boolean).join(' · ')}
@@ -377,16 +404,19 @@ export function MoneyCard({ id, data, formatMoney, onOpen, onOpenInvoice, onOpen
 
 // ── Install base ─────────────────────────────────────────────────────────────
 
-export function InstallBaseCard({ id, data, onOpen, onOpenAssetList, onOpenAsset, className, t }: {
+export function InstallBaseCard({ id, data, onOpen, onOpenAssetList, onOpenAudits, onOpenAsset, className, t }: {
   id: string;
   data: ClientPulseInstallBase;
   onOpen: (() => void) | null;
   /** Assets focus view, when Equipment holds the header action (both tabs exist). */
   onOpenAssetList: (() => void) | null;
+  /** Audits focus view; null when the client has no Audits tab (no asset:read). */
+  onOpenAudits?: (() => void) | null;
   onOpenAsset: (assetId: string) => void;
   className?: string;
   t: TFn;
 }) {
+  const { formatDate } = useFormatters();
   return (
     <CardShell
       id={id}
@@ -402,6 +432,14 @@ export function InstallBaseCard({ id, data, onOpen, onOpenAssetList, onOpenAsset
             onClick: onOpenAssetList,
           }
           : null,
+        onOpenAudits
+          ? {
+            id: 'audits',
+            label: t('clientCommandCenter.installBase.auditsLink', { defaultValue: 'Site audits' }),
+            icon: <ArrowUpRight className="w-3 h-3" aria-hidden="true" />,
+            onClick: onOpenAudits,
+          }
+          : null,
       ]}
     >
       <div className="flex gap-6 mb-3">
@@ -411,6 +449,34 @@ export function InstallBaseCard({ id, data, onOpen, onOpenAssetList, onOpenAsset
         <BentoStat value={data.soldUnitCount} label={t('clientCommandCenter.installBase.sold', { defaultValue: 'sold units' })} />
         <BentoStat value={data.openRmaCount} label={t('clientCommandCenter.installBase.rmas', { defaultValue: 'open RMAs' })} />
       </div>
+      {/* Only for a reader who may see assets: `lastAudit` is absent (not null)
+          without asset:read, and null means the site was never walked. */}
+      {data.lastAudit !== undefined && (
+        <p id={`${id}-last-audit`} className="mb-2 text-xs text-[rgb(var(--color-text-600))]">
+          {data.lastAudit === null
+            ? t('clientCommandCenter.installBase.neverAudited', { defaultValue: 'Never audited' })
+            : (
+              <>
+                <span>
+                  {t('clientCommandCenter.installBase.lastAudit', {
+                    defaultValue: 'Last audit {{date}}',
+                    date: data.lastAudit.completed_at
+                      ? formatDate(data.lastAudit.completed_at, { day: 'numeric', month: 'short' })
+                      : '—',
+                  })}
+                </span>
+                <span className="text-[rgb(var(--color-text-300))]"> · </span>
+                <span className={data.lastAudit.missing_count > 0 ? 'font-semibold text-red-600 dark:text-red-400' : ''}>
+                  {t('clientCommandCenter.installBase.lastAuditMissing', {
+                    defaultValue_one: '1 missing',
+                    defaultValue_other: '{{count}} missing',
+                    count: data.lastAudit.missing_count,
+                  })}
+                </span>
+              </>
+            )}
+        </p>
+      )}
       {/* W4: renders only when at least one unit/asset carries a warranty date —
           a fleet that doesn't track warranties shows nothing, not zeros. */}
       {data.warranty && (
@@ -547,7 +613,7 @@ export function PeopleCard({ id, data, onOpen, onOpenContact, onAddContact, clas
                     </a>
                   )}
                   {!contact.phone && !contact.email && (
-                    <span className="text-[rgb(var(--color-text-400))] italic">
+                    <span className="text-[rgb(var(--color-text-400))]">
                       {t('clientCommandCenter.people.noContactInfo', { defaultValue: 'no contact info on file' })}
                     </span>
                   )}
@@ -586,6 +652,7 @@ export function LocationsCard({ id, locations, onManage, className, t }: {
   className?: string;
   t: TFn;
 }) {
+  const { formatDate } = useFormatters();
   return (
     <CardShell
       id={id}
@@ -642,6 +709,18 @@ export function LocationsCard({ id, locations, onManage, className, t }: {
                 {location.is_shipping && (
                   <BentoChip tone="success">
                     {t('clientCommandCenter.locations.shipping', { defaultValue: 'Shipping' })}
+                  </BentoChip>
+                )}
+                {/* Audits are scoped to a location, so when this site was last
+                    walked belongs on its row. Absent without asset:read. */}
+                {location.last_audit_at !== undefined && (
+                  <BentoChip id={`${id}-last-audit-${location.location_id}`}>
+                    {location.last_audit_at
+                      ? t('clientCommandCenter.locations.lastAudit', {
+                        defaultValue: 'Audited {{date}}',
+                        date: formatDate(location.last_audit_at, { day: 'numeric', month: 'short' }),
+                      })
+                      : t('clientCommandCenter.locations.neverAudited', { defaultValue: 'Never audited' })}
                   </BentoChip>
                 )}
               </div>
@@ -761,17 +840,26 @@ export function RecordCard({ id, data, onOpen, onOpenAdditionalInfo, onOpenConta
   const { formatDate } = useFormatters();
   // W5: tax region + inbound domains were plumbing on the overview (they live
   // in the Details/Tax focus views); the card keeps the who-owns-this facts.
-  const rows: Array<{ label: string; value: string | null; onClick?: () => void }> = [
+  const rows: Array<{ key: string; label: string; value: string | null; onClick?: () => void }> = [
     {
+      key: 'client-name',
+      label: t('clientCommandCenter.record.clientName', { defaultValue: 'Client name' }),
+      value: data.clientName,
+      onClick: onOpen ?? undefined,
+    },
+    {
+      key: 'account-manager',
       label: t('clientCommandCenter.record.accountManager', { defaultValue: 'Account manager' }),
       value: data.accountManagerName,
     },
     {
+      key: 'default-contact',
       label: t('clientCommandCenter.record.defaultContact', { defaultValue: 'Default contact' }),
       value: data.defaultContactName,
       onClick: defaultContactId && onOpenContact ? () => onOpenContact(defaultContactId) : undefined,
     },
     {
+      key: 'client-since',
       label: t('clientCommandCenter.record.clientSince', { defaultValue: 'Client since' }),
       // The full day, in the tenant country's digit order and separator. The
       // value stays the raw calendar date string on the way in: formatDate
@@ -797,10 +885,11 @@ export function RecordCard({ id, data, onOpen, onOpenAdditionalInfo, onOpenConta
     >
       <BentoRowList>
         {rows.map((row) => (
-          <BentoRow key={row.label} className="gap-3">
+          <BentoRow key={row.key} className="gap-3">
             <span className="text-[rgb(var(--color-text-600))]">{row.label}</span>
             {row.value && row.onClick ? (
               <button
+                id={`${id}-row-${row.key}`}
                 type="button"
                 onClick={row.onClick}
                 className="ml-auto text-right truncate text-[rgb(var(--color-text-900))] hover:text-primary-700 hover:underline"
@@ -809,7 +898,7 @@ export function RecordCard({ id, data, onOpen, onOpenAdditionalInfo, onOpenConta
               </button>
             ) : (
               <span
-                className={`ml-auto text-right truncate ${row.value ? 'text-[rgb(var(--color-text-900))]' : 'text-[rgb(var(--color-text-400))] italic'}`}
+                className={`ml-auto text-right truncate ${row.value ? 'text-[rgb(var(--color-text-900))]' : 'text-[rgb(var(--color-text-400))]'}`}
               >
                 {row.value ?? t('clientCommandCenter.record.unset', { defaultValue: 'not set' })}
               </span>

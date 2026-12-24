@@ -18,7 +18,8 @@ import { useClientTags } from '../context/ClientTagsContext';
 import { useClientPickerSearch } from '../context/ClientPickerSearchContext';
 import type { EntityAvatarProps } from './EntityAvatar';
 import { useTranslation } from '../lib/i18n/client';
-import { AsyncClientPicker, type ClientPickerSearchFn } from './AsyncClientPicker';
+import { AsyncClientPicker, type ClientPickerSearchFn, type PickerClientOption } from './AsyncClientPicker';
+export type { PickerClientOption } from './AsyncClientPicker';
 
 import { ReflectionContainer } from '../ui-reflection/ReflectionContainer';
 import { useAutomationIdAndRegister } from '../ui-reflection/useAutomationIdAndRegister';
@@ -42,7 +43,7 @@ interface ClientPickerProps {
    * in-memory picker, which is only intended for small, pre-filtered lists.
    * Ignored when `searchClients` is set.
    */
-  clients?: IClient[];
+  clients?: Array<Pick<IClient, 'client_id' | 'client_name' | 'client_type' | 'is_inactive'> & Partial<Pick<IClient, 'displayTags'>>>;
   /**
    * Async mode: server-side search override (e.g. `searchClientsForPicker`). Optional; the
    * MSP shells supply it through `ClientPickerSearchProvider`. The picker pages,
@@ -51,6 +52,8 @@ interface ClientPickerProps {
   searchClients?: ClientPickerSearchFn;
   /** Async mode only: ids removed from results on the server (not the same as disabledClientIds). */
   excludeIds?: string[];
+  /** Async mode only: rows already resolved by id (`lookupClientsByIds`), so a picker per row does not look each up. */
+  knownClients?: readonly PickerClientOption[];
   onSelect: (clientId: string | null) => void;
   selectedClientId: string | null;
   filterState?: ClientFilterState;
@@ -142,9 +145,16 @@ export const ClientPicker: React.FC<ClientPickerProps & AutomationProps> = (prop
         disabledClientIds={props.disabledClientIds}
         disabledTooltip={props.disabledTooltip}
         excludeIds={props.excludeIds}
+        knownClients={props.knownClients}
         className={props.className}
         placeholder={props.placeholder}
         modal={props.modal}
+        fitContent={props.fitContent}
+        size={props.size}
+        triggerVariant={props.triggerVariant}
+        triggerSize={props.triggerSize}
+        triggerButtonClassName={props.triggerButtonClassName}
+        data-automation-type={props['data-automation-type']}
         onAddNew={props.onAddNew}
         disabled={props.disabled}
       />
@@ -166,7 +176,7 @@ const InMemoryClientPicker: React.FC<ClientPickerProps & AutomationProps> = ({
   disabledTooltip = 'Has active contract',
   fitContent = false,
   className = '',
-  placeholder = 'Select Client',
+  placeholder = 'Select client',
   modal = true,
   size = 'sm',
   triggerVariant = 'outline',
@@ -401,16 +411,16 @@ const InMemoryClientPicker: React.FC<ClientPickerProps & AutomationProps> = ({
 
   const opts = useMemo(
     () => [
-      { value: 'active', label: 'Active Clients' },
-      { value: 'inactive', label: 'Inactive Clients' },
-      { value: 'all', label: 'All Clients' },
+      { value: 'active', label: 'Active clients' },
+      { value: 'inactive', label: 'Inactive clients' },
+      { value: 'all', label: 'All clients' },
     ],
     []
   );
 
   const clientTypes = useMemo(
     () => [
-      { value: 'all', label: 'All Types' },
+      { value: 'all', label: 'All types' },
       { value: 'company', label: 'Companies' },
       { value: 'individual', label: 'Individuals' },
     ],

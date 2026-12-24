@@ -2,7 +2,7 @@
 
 Tenant-scoped SCIM 2.0 service provider (EE, Pro tier or higher) that lets Microsoft Entra de/reactivate **existing** internal Alga users — closing the offboarding gap SSO leaves. Never creates users, never mutates profiles/roles/licenses, revokes all sessions immediately on deactivation.
 
-- **Status:** Design approved 2026-07-23, not yet implemented
+- **Status:** Shipped (design approved 2026-07-23)
 - **Branch:** `feature/scim-support`
 
 ## Artifacts
