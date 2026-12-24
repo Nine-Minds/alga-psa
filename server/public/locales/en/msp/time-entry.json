@@ -331,7 +331,8 @@
       }
     },
     "errors": {
-      "actionFailed": "This action could not be completed. Please try again."
+      "actionFailed": "This action could not be completed. Please try again.",
+      "ownSheetSkipped": "Your own time sheet was skipped; another approver must approve it."
     }
   },
   "workItemDrawer": {

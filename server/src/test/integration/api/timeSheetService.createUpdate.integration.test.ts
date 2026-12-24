@@ -925,11 +925,37 @@ describe('TimeSheetService.create / update (real Postgres)', () => {
     expect(await requestChangesForTimeSheet(self.sheetId, f.actor)).toEqual(refusal);
     expect(await snapshot()).toEqual(before);
 
-    // The refused sheet comes second: the approvable sheet before it must roll back with it.
-    expect(await bulkApproveTimeSheets([other.sheetId, self.sheetId], f.actor)).toEqual(refusal);
-    expect(await snapshot()).toEqual(before);
+    // A mixed bulk approval skips the approver's own sheet (in either order) and approves the rest;
+    // see 'UI bulk approval skips the approver's own sheet' below. Only-own selections stay refused.
     expect(await bulkApproveTimeSheets([self.sheetId], f.actor)).toEqual(refusal);
     expect(await snapshot()).toEqual(before);
+  });
+
+  it("UI bulk approval skips the approver's own sheet and approves the other employee's sheet", async () => {
+    const f = await seed();
+    const self = await seedUiApprovalSheet(f, 'SUBMITTED', f.actor);
+    const other = await seedUiApprovalSheet(f, 'SUBMITTED');
+    actAsUiApprover(f);
+    grants.byUser.set(f.actor, new Set(['time_sheet:approve', 'time_sheet:read_all']));
+    const snapshotSelf = async () => ({
+      sheet: await tenantTable(f.tenantId, 'time_sheets').where({ id: self.sheetId }).first(),
+      entries: await tenantTable(f.tenantId, 'time_entries').where({ time_sheet_id: self.sheetId }).orderBy('entry_id').select('*'),
+      comments: await tenantTable(f.tenantId, 'time_sheet_comments').where({ time_sheet_id: self.sheetId }).orderBy('comment_id').select('*'),
+      notes: await tenantTable(f.tenantId, 'time_sheet_notes').where({ time_sheet_id: self.sheetId }).orderBy('created_at').select('*'),
+    });
+    const selfBefore = await snapshotSelf();
+
+    // The own sheet comes second: the approvable sheet before it must NOT roll back with it.
+    const result = await bulkApproveTimeSheets([other.sheetId, self.sheetId], f.actor);
+
+    expect(result).toEqual({ success: true, skipped: [{ time_sheet_id: self.sheetId, reason: 'self_approval' }] });
+    expect(await tenantTable(f.tenantId, 'time_sheets').where({ id: other.sheetId }).first())
+      .toMatchObject({ approval_status: 'APPROVED', approved_by: f.actor, approved_at: expect.anything() });
+    const otherEntries = await tenantTable(f.tenantId, 'time_entries').where({ time_sheet_id: other.sheetId }).select('approval_status');
+    expect(otherEntries.length).toBeGreaterThan(0);
+    expect(otherEntries.every((entry: any) => entry.approval_status === 'APPROVED')).toBe(true);
+    expect(await snapshotSelf()).toEqual(selfBefore);
+    expect(selfBefore.sheet.approval_status).toBe('SUBMITTED');
   });
 
   describe('every lifecycle writer goes through the shared row-locked engine', () => {

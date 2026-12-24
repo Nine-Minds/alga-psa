@@ -331,7 +331,8 @@
       }
     },
     "errors": {
-      "actionFailed": "Cette action n'a pas pu être effectuée. Veuillez réessayer."
+      "actionFailed": "Cette action n'a pas pu être effectuée. Veuillez réessayer.",
+      "ownSheetSkipped": "Votre propre feuille de temps a été ignorée ; un autre approbateur doit l'approuver."
     }
   },
   "workItemDrawer": {

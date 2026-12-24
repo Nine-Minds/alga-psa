@@ -14,6 +14,7 @@ import {
 import { resolveBundleNarrowingRulesForEvaluation } from '@alga-psa/authorization/bundles/service';
 import type { SubjectUserInput } from '@alga-psa/authorization/subject';
 import { buildTimeEntryAuthorizationRecord } from './timeEntryAuthorization';
+import { SELF_APPROVAL_DENIED_MESSAGE, SelfApprovalDeniedError } from './selfApprovalDeniedError';
 
 export type DelegationScope = 'self' | 'tenant-wide' | 'manager';
 
@@ -244,7 +245,8 @@ export async function assertCanApproveSubject(
   });
 
   if (!approvalDecision.allowed) {
-    throw new Error('Permission denied: Cannot approve your own time submissions');
+    if (subjectUserId === actor.user_id) throw new SelfApprovalDeniedError();
+    throw new Error(SELF_APPROVAL_DENIED_MESSAGE);
   }
 
   return scope;

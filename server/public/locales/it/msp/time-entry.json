@@ -331,7 +331,8 @@
       }
     },
     "errors": {
-      "actionFailed": "Impossibile completare questa azione. Riprova."
+      "actionFailed": "Impossibile completare questa azione. Riprova.",
+      "ownSheetSkipped": "Il tuo foglio ore è stato saltato; deve approvarlo un altro approvatore."
     }
   },
   "workItemDrawer": {

@@ -49,8 +49,13 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
   const { openDrawer, closeDrawer } = useDrawer();
   const selectedTimeSheetSet = useMemo(() => new Set(selectedTimeSheets), [selectedTimeSheets]);
   const selectableTimeSheets = useMemo(
-    () => timeSheets.filter((sheet) => sheet.approval_status !== 'CHANGES_REQUESTED' && sheet.approval_status !== 'APPROVED'),
-    [timeSheets],
+    () => timeSheets.filter((sheet) => (
+      sheet.approval_status !== 'CHANGES_REQUESTED'
+      && sheet.approval_status !== 'APPROVED'
+      // Approvers can never approve their own sheet; it is not offered for bulk selection.
+      && sheet.user_id !== currentUser.user_id
+    )),
+    [timeSheets, currentUser.user_id],
   );
   const rangeSelect = useRangeSelection<ITimeSheetApprovalView>({
     items: selectableTimeSheets,
@@ -127,6 +132,11 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
     const result = await bulkApproveTimeSheets(selectedTimeSheets, currentUser.user_id);
     if (showReturnedActionError(result)) {
       return;
+    }
+    if (result.skipped?.length) {
+      toast(t('managerDashboard.errors.ownSheetSkipped', {
+        defaultValue: 'Your own time sheet was skipped; another approver must approve it.',
+      }));
     }
     await loadTimeSheets();
     setSelectedTimeSheets([]);
@@ -248,7 +258,9 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
             width: '10%',
             sortable: false, // Non-data column, sorting disabled
             render: (_, record) => {
-              const isDisabled = record.approval_status === 'CHANGES_REQUESTED' || record.approval_status === 'APPROVED';
+              const isDisabled = record.approval_status === 'CHANGES_REQUESTED'
+                || record.approval_status === 'APPROVED'
+                || record.user_id === currentUser.user_id;
               const isChecked = rangeSelect.isSelected(record.id);
               return (
                 <div onClick={(e) => e.stopPropagation()}>

@@ -3,6 +3,7 @@
 import { delegateToTimeSource } from '../lib/timeSource';
 import { approveSubmittedTimeSheet, reverseApprovedTimeSheet, runTimeSheetTransition } from '../lib/timeSheetApprovalTransition';
 import { sessionLifecycleActor } from '../lib/timeSheetLifecycleActor';
+import { isSelfApprovalDeniedError, type SelfApprovalDeniedError } from '../lib/selfApprovalDeniedError';
 import { resolveTimeEntryReadScope } from '../lib/timeEntryAuthorizationSql';
 import { OPERATIONAL_PROBE_ALIAS, commercialEntriesOnly, excludeOperationalOnlyTimeSheets } from '../lib/timeApprovalScope';
 import {
@@ -269,7 +270,19 @@ export const addCommentToTimeSheet = withAuth(async (
   }
 });
 
-export const bulkApproveTimeSheets = withAuth(async (user, { tenant }, timeSheetIds: string[], managerId: string): Promise<{ success: true } | TimeSheetActionError> => {
+/** A sheet a bulk approval left untouched, with why. */
+export interface BulkApprovalSkippedSheet {
+  time_sheet_id: string;
+  reason: 'self_approval';
+}
+
+/**
+ * `skipped` is present only when some selected sheets were left untouched. Today the only skip is the
+ * approver's own sheet (`self_approval`); every other refusal rolls back the whole batch.
+ */
+export type BulkApproveTimeSheetsResult = { success: true; skipped?: BulkApprovalSkippedSheet[] };
+
+export const bulkApproveTimeSheets = withAuth(async (user, { tenant }, timeSheetIds: string[], managerId: string): Promise<BulkApproveTimeSheetsResult | TimeSheetActionError> => {
   // Time-source seam: a registered non-native source may own this call; native falls through untouched (0 statements).
   const delegated = await delegateToTimeSource({ tenant, userId: user.user_id }, (source, ctx) => source.sheets.bulkApprove(ctx, timeSheetIds, managerId));
   if (delegated.handled) return delegated.value;
@@ -277,6 +290,8 @@ export const bulkApproveTimeSheets = withAuth(async (user, { tenant }, timeSheet
     const { knex: db } = await createTenantKnex();
 
     const approvedSheets: any[] = [];
+    const skipped: BulkApprovalSkippedSheet[] = [];
+    let firstSelfRefusal: SelfApprovalDeniedError | null = null;
 
     await db.transaction(async (trx) => {
       if (!await hasPermission(user, 'time_sheet', 'approve', trx)) {
@@ -287,12 +302,22 @@ export const bulkApproveTimeSheets = withAuth(async (user, { tenant }, timeSheet
       }
 
       for (const id of timeSheetIds) {
-        const approval = await approveSubmittedTimeSheet({
-          knex: trx,
-          tenant,
-          timeSheetId: id,
-          actor: sessionLifecycleActor(user, tenant),
-        });
+        // Each sheet runs in its own savepoint so the engine's typed self-approval refusal
+        // discards only that sheet's work. Any other refusal propagates and rolls back the batch.
+        let approval: Awaited<ReturnType<typeof approveSubmittedTimeSheet>>;
+        try {
+          approval = await trx.transaction((sheetTrx) => approveSubmittedTimeSheet({
+            knex: sheetTrx,
+            tenant,
+            timeSheetId: id,
+            actor: sessionLifecycleActor(user, tenant),
+          }));
+        } catch (error) {
+          if (!isSelfApprovalDeniedError(error)) throw error;
+          firstSelfRefusal ??= error;
+          skipped.push({ time_sheet_id: id, reason: 'self_approval' });
+          continue;
+        }
 
         approvedSheets.push({
           time_sheet_id: id,
@@ -301,6 +326,9 @@ export const bulkApproveTimeSheets = withAuth(async (user, { tenant }, timeSheet
           total_hours: parseFloat(String(approval.totalHours ?? '0'))
         });
       }
+
+      // Nothing but the approver's own sheets: keep the localized permission refusal.
+      if (approvedSheets.length === 0 && firstSelfRefusal) throw firstSelfRefusal;
     });
 
     // Track analytics for each approved sheet
@@ -314,7 +342,7 @@ export const bulkApproveTimeSheets = withAuth(async (user, { tenant }, timeSheet
       }, user.user_id);
     }
 
-    return { success: true };
+    return skipped.length ? { success: true, skipped } : { success: true };
   } catch (error) {
     console.error('Error bulk approving time sheets:', error);
     const expected = timeSheetActionErrorFrom(error);

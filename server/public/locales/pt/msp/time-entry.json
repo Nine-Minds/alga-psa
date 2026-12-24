@@ -331,7 +331,8 @@
       }
     },
     "errors": {
-      "actionFailed": "Não foi possível concluir esta ação. Tente novamente."
+      "actionFailed": "Não foi possível concluir esta ação. Tente novamente.",
+      "ownSheetSkipped": "Sua própria folha de horas foi ignorada; outro aprovador deve aprová-la."
     }
   },
   "workItemDrawer": {

@@ -331,7 +331,8 @@
       }
     },
     "errors": {
-      "actionFailed": "Deze actie kon niet worden voltooid. Probeer het opnieuw."
+      "actionFailed": "Deze actie kon niet worden voltooid. Probeer het opnieuw.",
+      "ownSheetSkipped": "Uw eigen urenstaat is overgeslagen; een andere goedkeurder moet deze goedkeuren."
     }
   },
   "workItemDrawer": {

@@ -331,7 +331,8 @@
       }
     },
     "errors": {
-      "actionFailed": "Diese Aktion konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut."
+      "actionFailed": "Diese Aktion konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut.",
+      "ownSheetSkipped": "Ihr eigener Stundenzettel wurde übersprungen; ein anderer Genehmiger muss ihn genehmigen."
     }
   },
   "workItemDrawer": {

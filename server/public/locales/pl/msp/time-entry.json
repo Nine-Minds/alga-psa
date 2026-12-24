@@ -331,7 +331,8 @@
       }
     },
     "errors": {
-      "actionFailed": "Nie udało się wykonać tej czynności. Spróbuj ponownie."
+      "actionFailed": "Nie udało się wykonać tej czynności. Spróbuj ponownie.",
+      "ownSheetSkipped": "Twoja własna karta czasu pracy została pominięta; musi ją zatwierdzić inny zatwierdzający."
     }
   },
   "workItemDrawer": {

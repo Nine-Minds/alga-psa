@@ -9,9 +9,10 @@ import {
   bucketUsageErrorMessageKey,
   findBucketUsageError,
 } from '@alga-psa/shared/billingClients/bucketUsageErrors';
+import { SELF_APPROVAL_DENIED_MESSAGE } from '../lib/selfApprovalDeniedError';
 
 /** Thrown by `assertCanApproveSubject` (timeEntryDelegationCore) when the approver owns the subject's time. */
-const SELF_APPROVAL_DENIED_MARKER = 'Permission denied: Cannot approve your own time submissions';
+const SELF_APPROVAL_DENIED_MARKER = SELF_APPROVAL_DENIED_MESSAGE;
 
 export type TimeSheetActionError = ActionMessageError | ActionPermissionError;
 

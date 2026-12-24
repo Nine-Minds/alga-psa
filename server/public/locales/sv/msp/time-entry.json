@@ -331,7 +331,8 @@
       }
     },
     "errors": {
-      "actionFailed": "Åtgärden kunde inte slutföras. Försök igen."
+      "actionFailed": "Åtgärden kunde inte slutföras. Försök igen.",
+      "ownSheetSkipped": "Ditt eget tidrapportblad hoppades över; en annan godkännare måste godkänna det."
     }
   },
   "workItemDrawer": {
