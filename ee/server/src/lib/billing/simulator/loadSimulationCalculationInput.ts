@@ -184,10 +184,15 @@ export async function loadSimulationCalculationInput(
     scenario.client_binding,
   );
 
+  // A removed line stays in the scenario for its historical schedule bindings,
+  // but billing no longer charges it. Older snapshots and scenario-added lines
+  // omit the status and are billed.
+  const billedLines = scenario.lines.filter((line) => line.is_active !== false);
+
   const taxPorts = await createReadOnlyTaxPorts(knex, tenant, {
     clientId: client.client_id,
     clientIsTaxExempt: Boolean(client.is_tax_exempt),
-    locationIds: scenario.lines.flatMap((line) =>
+    locationIds: billedLines.flatMap((line) =>
       line.location_id ? [line.location_id] : [],
     ),
     profileBinding,
@@ -230,7 +235,7 @@ export async function loadSimulationCalculationInput(
     semantics: RECURRING_RANGE_SEMANTICS,
   };
 
-  for (const line of scenario.lines) {
+  for (const line of billedLines) {
     simulateLineDiagnostics(line, diagnostics, currencyCode);
 
     const lineCycle = line.cadence_owner === "contract"

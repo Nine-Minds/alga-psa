@@ -733,7 +733,8 @@ async function buildScenarioLine(
   return {
     key: lineRow.contract_line_id,
     origin_contract_line_id: lineRow.contract_line_id,
-    is_active: lineRow.is_active,
+    // Nullable column; billing requires true.
+    is_active: Boolean(lineRow.is_active),
     contract_line_name: lineRow.contract_line_name,
     contract_line_type: contractLineType,
     billing_frequency: lineRow.billing_frequency || contract.billing_frequency,

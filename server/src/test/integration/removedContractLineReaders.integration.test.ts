@@ -69,6 +69,7 @@ import {
   reconcileLineAllocations,
 } from '@alga-psa/shared/billingClients/hourBlockService';
 import { createWorkflowTimeEntry } from '@alga-psa/shared/workflow/runtime/actions/businessOperations/timeDomain';
+import { simulateContractScenario, snapshotContractToScenario } from '@ee/lib/billing/simulator';
 import { ContractLineService } from '@/lib/api/services/ContractLineService';
 import { getEligibleContractLines as serverPicker } from '@/lib/utils/contractLineDisambiguation';
 
@@ -470,6 +471,50 @@ describe('the value of a contract after a line was removed', () => {
     await remove(removed);
     expect(await values()).toEqual([2_500, 2_500, 2_500, 2_500, 2_500]);
     expect(await lineCounts()).toEqual([1, 1]);
+  }, TIMEOUT);
+
+  it('leaves the line out of simulated invoices and keeps its pricing schedule', async () => {
+    const billed = async (custom_rate: number): Promise<string> => {
+      const lineId = await fixed(custom_rate);
+      const [service_id, config_id] = [await fixture.service(), uuidv4()];
+      await table('contract_line_services').insert({ tenant: fixture.tenant, contract_line_id: lineId, service_id });
+      await table('contract_line_service_configuration').insert({
+        tenant: fixture.tenant, config_id, contract_line_id: lineId, service_id, configuration_type: 'Fixed', quantity: 1,
+      });
+      await table('contract_line_service_fixed_config').insert({ tenant: fixture.tenant, config_id });
+      return lineId;
+    };
+    const removed = await billed(10_000);
+    const kept = await billed(5_000);
+    await table('contract_pricing_schedules').insert({
+      tenant: fixture.tenant, schedule_id: uuidv4(), contract_id: contractId, contract_line_id: removed,
+      effective_date: '2026-01-01', custom_rate: 10_000,
+    });
+    const simulate = async () => {
+      const scenario = await snapshotContractToScenario(db, fixture.tenant, { contractId, clientContractId });
+      const { periods, diagnostics } = await simulateContractScenario(db, fixture.tenant, scenario);
+      expect(diagnostics.filter(({ severity }) => severity === 'error')).toEqual([]);
+      expect(periods.length).toBeGreaterThan(1);
+      return {
+        lines: Object.fromEntries(scenario.lines.map((line) => [line.key, line.is_active])),
+        scheduledLines: scenario.pricing_schedules.map((schedule) => schedule.contract_line_key),
+        // The same charges in every simulated invoice.
+        charges: [...new Set(periods.map((period) =>
+          JSON.stringify(period.lines.map((line) => [line.origin_contract_line_id, line.net_amount]).sort())))],
+        subtotals: [...new Set(periods.map((period) => period.subtotal))],
+      };
+    };
+
+    expect(await simulate()).toEqual({
+      lines: { [removed]: true, [kept]: true }, scheduledLines: [removed],
+      charges: [JSON.stringify([[removed, 10_000], [kept, 5_000]].sort())], subtotals: [15_000],
+    });
+
+    await remove(removed);
+    expect(await simulate()).toEqual({
+      lines: { [removed]: false, [kept]: true }, scheduledLines: [removed],
+      charges: [JSON.stringify([[kept, 5_000]])], subtotals: [5_000],
+    });
   }, TIMEOUT);
 
   it('reports zero, and marks the line inactive, once the only line is removed', async () => {
