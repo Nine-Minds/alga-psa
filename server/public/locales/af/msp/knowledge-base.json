@@ -135,17 +135,14 @@
   },
   "editor": {
     "header": {
-      "untitled": "Artikel sonder titel",
-      "back": "Terug"
+      "untitled": "Artikel sonder titel"
     },
     "actions": {
       "submitForReview": "Dien vir hersiening in",
       "publish": "Publiseer",
       "archive": "Argiveer",
       "delete": "Skrap permanent",
-      "saveMetadata": "Stoor metadata",
-      "saving": "Word gestoor...",
-      "saveContent": "Stoor"
+      "saveMetadata": "Stoor metadata"
     },
     "feedback": {
       "permissionDenied": "Toestemming geweier",

@@ -109,7 +109,7 @@ export const ContactPicker = ({
   onValueChange,
   clientId,
   label = 'Contact',
-  placeholder = 'Select Contact',
+  placeholder = 'Select contact',
   disabled = false,
   className = '',
   buttonWidth = 'full',

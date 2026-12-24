@@ -1,48 +1,44 @@
 {
   "timeEntryList": {
     "actions": {
-      "addEntry": "Add Entry"
+      "addEntry": "Add entry"
     }
   },
   "common": {
     "actions": {
       "view": "View",
-      "back": "Back",
-      "save": "Save Entry",
-      "saveGeneric": "Save",
-      "saving": "Saving...",
       "cancel": "Cancel",
       "reset": "Reset",
       "delete": "Delete",
       "change": "Change",
       "select": "Select",
-      "getStarted": "Get Started",
-      "addItem": "Add Item",
+      "getStarted": "Get started",
+      "addItem": "Add item",
       "addEntry": "Entry",
-      "addComment": "Add Comment",
+      "addComment": "Add comment",
       "adding": "Adding...",
       "approve": "Approve",
       "reject": "Reject",
-      "requestChanges": "Request Changes",
-      "reverseApproval": "Reverse Approval",
+      "requestChanges": "Request changes",
+      "reverseApproval": "Reverse approval",
       "reopen": "Reopen",
       "reopenForEdits": "Reopen for edits",
-      "submitTimeSheet": "Submit Time Sheet",
-      "showDetails": "Show Details",
-      "hideDetails": "Hide Details",
+      "submitTimeSheet": "Submit time sheet",
+      "showDetails": "Show details",
+      "hideDetails": "Hide details",
       "copyToAnotherDay": "Copy to another day",
       "viewDetails": "View details",
-      "manageTimePeriods": "Manage Time Periods",
-      "selectWorkItem": "Select Work Item",
+      "manageTimePeriods": "Manage time periods",
+      "selectWorkItem": "Select work item",
       "clearFilter": "Clear filter",
       "remove": "Remove",
       "clear": "Clear"
     },
     "states": {
-      "inProgress": "In Progress",
+      "inProgress": "In progress",
       "submitted": "Submitted",
       "approved": "Approved",
-      "changesRequested": "Changes Requested",
+      "changesRequested": "Changes requested",
       "unknown": "Unknown",
       "current": "Current",
       "active": "Active",
@@ -70,15 +66,15 @@
       "percentBillable": "{{value}}% billable"
     },
     "types": {
-      "all": "All Types",
+      "all": "All types",
       "ticket": "Ticket",
       "tickets": "Tickets",
-      "projectTask": "Project Task",
-      "projectTasks": "Project Tasks",
+      "projectTask": "Project task",
+      "projectTasks": "Project tasks",
       "interaction": "Interaction",
       "interactions": "Interactions",
-      "adHocEntry": "Ad-hoc Entry",
-      "adHocEntries": "Ad-hoc Entries",
+      "adHocEntry": "Ad-hoc entry",
+      "adHocEntries": "Ad-hoc entries",
       "billable": "Billable"
     }
   },
@@ -91,13 +87,13 @@
     }
   },
   "timePeriodList": {
-    "title": "Select a Time Period",
+    "title": "Select a time period",
     "columns": {
       "period": "Period",
       "status": "Status",
-      "hoursEntered": "Hours Entered",
-      "daysLogged": "Days Logged",
-      "lastEntry": "Last Entry",
+      "hoursEntered": "Hours entered",
+      "daysLogged": "Days logged",
+      "lastEntry": "Last entry",
       "actions": "Actions"
     },
     "lastEntry": {
@@ -126,12 +122,12 @@
     "labels": {
       "service": "Service",
       "date": "Date",
-      "startTime": "Start Time",
-      "endTime": "End Time",
+      "startTime": "Start time",
+      "endTime": "End time",
       "duration": "Duration",
       "billable": "Billable",
       "notes": "Notes",
-      "deleteTimeEntry": "Delete Time Entry",
+      "deleteTimeEntry": "Delete time entry",
       "unsavedChanges": "Unsaved changes",
       "contractLine": "Contract line",
       "operational": "Operational - not billed"
@@ -169,7 +165,7 @@
   },
   "workItemPicker": {
     "actions": {
-      "createAdHocEntry": "Create Ad-hoc Entry"
+      "createAdHocEntry": "Create ad-hoc entry"
     },
     "placeholders": {
       "search": "Search work items...",
@@ -195,7 +191,7 @@
   "workItemList": {
     "meta": {
       "assignedTo": "Assigned to: {{value}}",
-      "dueDate": "Due Date: {{value}}",
+      "dueDate": "Due date: {{value}}",
       "contact": "Contact: {{value}}",
       "scheduledEnd": "Scheduled end: {{value}}"
     },
@@ -216,8 +212,8 @@
     "currentSelection": "Current work item"
   },
   "timeSheetHeader": {
-    "title": "Time Sheet",
-    "titleFor": "Time Sheet for {{name}}",
+    "title": "Time sheet",
+    "titleFor": "Time sheet for {{name}}",
     "editedBy": "Edited by {{name}}",
     "aria": {
       "previousWeek": "Previous week",
@@ -234,32 +230,32 @@
     }
   },
   "approval": {
-    "titleFor": "Time Sheet Approval for {{name}}",
+    "titleFor": "Time sheet approval for {{name}}",
     "sections": {
       "summary": "Summary",
-      "breakdownByWorkItemType": "Breakdown by Work Item Type",
-      "dailyBreakdown": "Daily Breakdown",
-      "detailedEntries": "Detailed Time Entries",
+      "breakdownByWorkItemType": "Breakdown by work item type",
+      "dailyBreakdown": "Daily breakdown",
+      "detailedEntries": "Detailed time entries",
       "comments": "Comments",
-      "timeEntryDetails": "Time Entry Details"
+      "timeEntryDetails": "Time entry details"
     },
     "labels": {
       "period": "Period",
       "submitted": "Submitted",
       "total": "Total",
       "billable": "Billable",
-      "nonBillable": "Non-Billable",
-      "workItem": "Work Item",
+      "nonBillable": "Non-billable",
+      "workItem": "Work item",
       "service": "Service",
       "duration": "Duration",
       "notes": "Notes",
-      "entryChangeSuggestion": "Entry Change Suggestion",
+      "entryChangeSuggestion": "Entry change suggestion",
       "approver": "Approver",
       "employee": "Employee"
     },
     "table": {
       "date": "Date",
-      "workItem": "Work Item",
+      "workItem": "Work item",
       "start": "Start",
       "end": "End",
       "billable": "Billable",
@@ -269,30 +265,30 @@
       "changesRequestedHint": "(Changes have been requested - please review comments)",
       "responsePlaceholder": "Add your response to the requested changes...",
       "placeholder": "Add a comment...",
-      "respondToChanges": "Respond to Changes"
+      "respondToChanges": "Respond to changes"
     },
     "changeSuggestionPlaceholder": "Tell the employee exactly what to fix on this entry"
   },
   "approvalActions": {
     "dialogs": {
-      "rejectTitle": "Reject Time Sheet",
-      "requestChangesTitle": "Request Changes"
+      "rejectTitle": "Reject time sheet",
+      "requestChangesTitle": "Request changes"
     },
     "labels": {
-      "rejectionReason": "Rejection Reason"
+      "rejectionReason": "Rejection reason"
     },
     "placeholders": {
       "rejectionReason": "Enter reason for rejection"
     },
     "confirm": {
-      "reject": "Confirm Reject",
-      "changes": "Confirm Changes"
+      "reject": "Confirm reject",
+      "changes": "Confirm changes"
     }
   },
   "comments": {
     "placeholder": "Add a comment...",
     "responsePlaceholder": "Respond to the requested changes...",
-    "respondToChanges": "Respond to Changes",
+    "respondToChanges": "Respond to changes",
     "loading": "Loading comments..."
   },
   "feedback": {
@@ -304,13 +300,13 @@
     "access": {
       "title": "Team lead access required",
       "description": "To approve time sheets for your team members, you need to be a team lead.",
-      "goToTeamSettings": "Go to Team Settings"
+      "goToTeamSettings": "Go to team settings"
     },
-    "title": "Time Sheet Approvals",
+    "title": "Time sheet approvals",
     "actions": {
-      "hideApproved": "Hide Approved",
-      "showApproved": "Show Approved",
-      "bulkApproveSelected": "Bulk Approve Selected",
+      "hideApproved": "Hide approved",
+      "showApproved": "Show approved",
+      "bulkApproveSelected": "Bulk approve selected",
       "reverse": "Reverse"
     },
     "columns": {
@@ -366,29 +362,29 @@
       "success": "Time sheet reopened for edits",
       "reason": "Reopened for edits",
       "title": "Reopen for edits?",
-      "message": "This will move the time sheet back to Changes Requested so time entries can be edited."
+      "message": "This will move the time sheet back to Changes requested so time entries can be edited."
     }
   },
   "timeSheetTable": {
     "empty": {
       "title": "No work items on your time sheet",
       "description": "Add a new work item to get started tracking your time for this week.",
-      "getStarted": "Get Started"
+      "getStarted": "Get started"
     },
-    "reflectionLabel": "Time Sheet Data Table",
+    "reflectionLabel": "Time sheet data table",
     "deleteWorkItem": {
-      "title": "Delete Work Item",
+      "title": "Delete work item",
       "message": "This will permanently delete all time entries for this work item. This action cannot be undone."
     },
     "bundled": "Bundled",
     "bundledTo": "Bundled → {{ticketNumber}}",
     "addEntryForCell": "Add time entry for {{workItem}} on {{date}}",
     "saveTimeEntry": "Save time entry",
-    "weeklyTotal": "Weekly Total"
+    "weeklyTotal": "Weekly total"
   },
   "timeSheetList": {
     "delete": {
-      "title": "Delete Work Item",
+      "title": "Delete work item",
       "message": "This will permanently delete all time entries for this work item. This action cannot be undone."
     },
     "summary": {
@@ -403,10 +399,10 @@
       "noEntries": "No entries"
     },
     "columns": {
-      "workItem": "Work Item",
-      "timeEntry": "Time Entry",
+      "workItem": "Work item",
+      "timeEntry": "Time entry",
       "duration": "Duration",
-      "billableDuration": "Billable Duration",
+      "billableDuration": "Billable duration",
       "actions": "Actions"
     },
     "dayGroup": {
@@ -429,11 +425,11 @@
     "multipleEligible": "Multiple contract lines are eligible for this date. Select a contract line to persist assignment."
   },
   "billableLegend": {
-    "title": "Billable Legend",
+    "title": "Billable legend",
     "description": "Color indicators for billable time ratios"
   },
   "addWorkItemDialog": {
-    "title": "Add Work Item",
+    "title": "Add work item",
     "description": "Select a work item to add to timesheet",
     "close": "Close add work item dialog",
     "focus": "Focus on add work item dialog"
@@ -528,7 +524,7 @@
       "DRAFT": "Draft",
       "SUBMITTED": "Submitted",
       "APPROVED": "Approved",
-      "CHANGES_REQUESTED": "Changes Requested",
+      "CHANGES_REQUESTED": "Changes requested",
       "UNKNOWN": "Unknown"
     },
     "sheetHint": "Time sheet: {{range}} · {{status}}",
@@ -553,7 +549,7 @@
     "entryNotFound": "Time entry not found.",
     "entryMissingSheet": "This time entry is not attached to a time sheet, so it can’t be edited here.",
     "entryMissingPeriod": "The time sheet for this entry is missing its period and can’t be opened.",
-    "noPeriods": "No time periods are set up yet, so time can’t be entered. Ask an administrator to create time periods under Settings → Time Entry.",
+    "noPeriods": "No time periods are set up yet, so time can’t be entered. Ask an administrator to create time periods under Settings → Time entry.",
     "noEditablePeriods": "Every time sheet is submitted or approved, so there is no day to add time to. Ask an approver to reopen a sheet, or an administrator to add a time period.",
     "prepareFailed": "An error occurred while preparing the time entry. Please try again.",
     "periodRange": "{{start}} – {{end}}"
@@ -607,7 +603,7 @@
     "pausedNotice_many": "Tracked {{active}} across {{count}} segments (paused {{paused}})"
   },
   "timeSheet": {
-    "reflectionLabel": "Time Sheet Management",
+    "reflectionLabel": "Time sheet management",
     "delegationDisabledPrefix": "Delegated time entry is currently disabled. Enable the",
     "delegationDisabledSuffix": "feature flag to edit other users' time sheets."
   }

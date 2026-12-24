@@ -188,7 +188,7 @@ export function registerDataStoreActions(): void {
     sideEffectful: false,
     idempotency: { mode: 'engineProvided' },
     ui: {
-      label: 'Get Stored Value',
+      label: 'Get stored value',
       category: 'Data Store',
       description: 'Read a value saved earlier, by namespace and key.',
     },
@@ -216,7 +216,7 @@ export function registerDataStoreActions(): void {
     sideEffectful: true,
     idempotency: { mode: 'actionProvided', key: actionProvidedKey },
     ui: {
-      label: 'Set Stored Value',
+      label: 'Set stored value',
       category: 'Data Store',
       description: 'Save a value under a namespace and key so later runs can read it.',
     },
@@ -257,7 +257,7 @@ export function registerDataStoreActions(): void {
     sideEffectful: true,
     idempotency: { mode: 'actionProvided', key: actionProvidedKey },
     ui: {
-      label: 'Delete Stored Value',
+      label: 'Delete stored value',
       category: 'Data Store',
       description: 'Delete a saved value by namespace and key.',
     },
@@ -281,7 +281,7 @@ export function registerDataStoreActions(): void {
     sideEffectful: true,
     idempotency: { mode: 'actionProvided', key: actionProvidedKey },
     ui: {
-      label: 'Increment Stored Number',
+      label: 'Increment stored number',
       category: 'Data Store',
       description: 'Add to a saved number, such as a counter or tally, by namespace and key.',
     },
@@ -324,7 +324,7 @@ export function registerDataStoreActions(): void {
     sideEffectful: false,
     idempotency: { mode: 'engineProvided' },
     ui: {
-      label: 'List Stored Values',
+      label: 'List stored values',
       category: 'Data Store',
       description: 'List the values saved in one namespace.',
     },
@@ -360,7 +360,7 @@ export function registerDataStoreActions(): void {
     sideEffectful: false,
     idempotency: { mode: 'engineProvided' },
     ui: {
-      label: 'List Store Namespaces',
+      label: 'List store namespaces',
       category: 'Data Store',
       description: 'List workflow data-store namespaces used by this tenant.',
     },

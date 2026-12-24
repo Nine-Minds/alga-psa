@@ -19,7 +19,6 @@
       "requestChanges": "Solicitar cambios",
       "resend": "Reenviar",
       "revise": "Revisar",
-      "save": "Guardar",
       "saveQuote": "Guardar cotización",
       "saveTemplate": "Guardar plantilla",
       "send": "Enviar",
@@ -55,7 +54,7 @@
       "client": "Cliente",
       "contact": "Contacto",
       "currency": "Divisa",
-      "description": "Descripción / Alcance",
+      "description": "Descripción / alcance",
       "discounts": "Descuentos",
       "lineItems": "Artículos de línea",
       "poNumber": "Número de orden de compra",
@@ -71,7 +70,6 @@
     "states": {
       "generating": "Generando...",
       "loading": "Cargando...",
-      "saving": "Guardando...",
       "sending": "Envío..."
     }
   },
@@ -85,6 +83,11 @@
       "approval": "Cola de aprobación",
       "closed": "Cerrado ({{count}})",
       "sent": "Enviado ({{count}})"
+    },
+    "tabCrumbs": {
+      "active": "Activo",
+      "sent": "Enviado",
+      "closed": "Cerrado"
     },
     "filters": {
       "allClients": "Todos los clientes",
@@ -140,7 +143,6 @@
       "convertToInvoice": "Convertir a factura",
       "createNewRevision": "Crear nueva revisión",
       "sendQuote": "Enviar cotización",
-      "saving": "Guardando…",
       "saveTemplate": "Guardar plantilla",
       "saveQuote": "Guardar cotización",
       "requestApproval": "Solicitar aprobación",
@@ -156,8 +158,6 @@
       "moreActions": "Más acciones",
       "cancel": "Cancelar",
       "previewPdf": "Vista previa del PDF",
-      "backToQuotes": "Volver a cotizaciones",
-      "backToTemplates": "Volver a plantillas de cotización",
       "convertToSalesOrder": "Convertir a orden de venta",
       "convert": "Convertir en…",
       "markAccepted": "Marcar como aceptada"
@@ -262,7 +262,8 @@
       "resent": "Cita resentida.",
       "sent": "Cotización enviada al cliente.",
       "submittedForApproval": "Cotización enviada para aprobación interna.",
-      "markedAccepted": "Cotización marcada como aceptada."
+      "markedAccepted": "Cotización marcada como aceptada.",
+      "imagesLeftOut": "La cotización se envió sin imagen para: {{lines}}"
     },
     "readOnlyNotice": "Esta cita es de sólo lectura. Para realizar cambios, cree una nueva revisión.",
     "validation": {
@@ -279,10 +280,8 @@
       "quoteTotalLabel": "Total de la cotización"
     },
     "breadcrumb": {
-      "billing": "Facturación",
-      "quoteTemplates": "Plantillas de cotización",
-      "quotes": "Cotizaciones",
-      "newQuote": "Nueva cotización"
+      "newQuote": "Nueva cotización",
+      "newQuoteTemplate": "Nueva plantilla de cotización"
     },
     "subtitle": {
       "template": "Plantilla · {{description}}",
@@ -304,7 +303,7 @@
       "title": "Esenciales",
       "subtitle": "Se muestra al cliente en el documento de la cotización.",
       "titleField": "Título",
-      "descriptionField": "Descripción / Alcance",
+      "descriptionField": "Descripción / alcance",
       "descriptionHelp": "Un breve párrafo que aparece justo debajo del título en el PDF.",
       "client": "Cliente",
       "clientPlaceholder": "Seleccionar cliente",
@@ -363,7 +362,6 @@
     },
     "footer": {
       "savedAgo": "Cambios guardados · {{ago}}",
-      "saving": "Guardando…",
       "unsaved": "Cambios sin guardar"
     },
     "sidebar": {
@@ -407,7 +405,6 @@
       "openConvertedInvoice": "Abrir factura convertida",
       "preview": "Avance",
       "saveAsTemplate": "Guardar como plantilla",
-      "back": "Atrás",
       "openConvertedSalesOrder": "Convertido a {{number}}"
     },
     "sections": {
@@ -550,7 +547,7 @@
       "itemCountOther": "{{count}} artículos",
       "noPriceInCurrency": "Sin precio en {{currencyCode}}",
       "optional": "Opcional",
-      "phaseSection": "Fase/Tramo",
+      "phaseSection": "Fase/tramo",
       "preselected": "Preseleccionado",
       "recurring": "Periódico",
       "service": "servicio",
@@ -607,6 +604,11 @@
       "needMoreLocations": "Este cliente solo tiene una ubicación activa. Añada una segunda ubicación en la configuración del cliente para habilitar cotizaciones multi-sede.",
       "allLocationsInUse": "Todas las ubicaciones activas de este cliente ya tienen un grupo en esta cotización.",
       "emptyGroup": "Aún no hay elementos para esta ubicación."
+    },
+    "image": {
+      "afterSave": "La imagen actual del producto se usará después de guardar.",
+      "none": "Sin imagen",
+      "useProduct": "Usar la imagen actual del producto"
     }
   },
   "quoteRecipients": {
@@ -714,9 +716,6 @@
   "quoteApproval": {
     "title": "Aprobaciones de cotizaciones",
     "description": "Revise las cotizaciones en espera de la aprobación del gerente antes de poder enviarlas a los clientes.",
-    "actions": {
-      "backToQuotes": "Volver a cotizaciones"
-    },
     "settings": {
       "label": "Se requiere aprobación antes de enviar",
       "enabled": "Los borradores de cotizaciones deben ser aprobados antes de enviarlos.",
@@ -797,7 +796,6 @@
   },
   "templateEditor": {
     "actions": {
-      "back": "Volver a diseños de cotizaciones",
       "rerun": "Repetición",
       "saveLayout": "Guardar diseño"
     },

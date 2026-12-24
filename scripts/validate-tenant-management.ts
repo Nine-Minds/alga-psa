@@ -52,6 +52,9 @@ const EXEMPT_FK_CONSTRAINTS: Set<string> = new Set([
   'inbound_ticket_defaults_tenant_client_id_foreign', // NULL'd via breakCircularDependencies (inbound_ticket_defaults.client_id)
   'assets_tenant_stock_unit_id_foreign', // NULL'd via breakCircularDependencies (assets.stock_unit_id)
   'fk_stock_units_allocated_staging_line', // NULL'd via breakCircularDependencies (stock_units.allocated_staging_line_id)
+  'invoices_refund_origin_fk', // NULL'd during whole-tenant deletion (refund_origin_leg_id)
+  'transactions_refund_origin_fk',
+  'credit_tracking_refund_origin_fk',
   'fk_opportunities_suggestion', // NULL'd via breakCircularDependencies (opportunities.suggestion_id)
 ]);
 

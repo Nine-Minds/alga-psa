@@ -15,6 +15,7 @@ import {
 import { MoreVertical, PlusCircle, Info, Calendar, CalendarDays } from 'lucide-react';
 
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Input } from '@alga-psa/ui/components/Input';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
@@ -265,12 +266,12 @@ export function TaxHolidayManager({ taxRateId, taxRateName, isReadOnly = false }
 
   const columns: ColumnDefinition<ITaxHoliday>[] = [
     {
-      title: t('common.columns.startDate', { defaultValue: 'Start Date' }),
+      title: t('common.columns.startDate', { defaultValue: 'Start date' }),
       dataIndex: 'start_date',
       render: (value: string) => formatDate(value),
     },
     {
-      title: t('common.columns.endDate', { defaultValue: 'End Date' }),
+      title: t('common.columns.endDate', { defaultValue: 'End date' }),
       dataIndex: 'end_date',
       render: (value: string) => formatDate(value),
     },
@@ -342,9 +343,9 @@ export function TaxHolidayManager({ taxRateId, taxRateName, isReadOnly = false }
             {taxRateName
               ? t('tax.holidays.titleWithName', {
                   name: taxRateName,
-                  defaultValue: 'Tax Holidays for {{name}}'
+                  defaultValue: 'Tax holidays for {{name}}'
                 })
-              : t('tax.holidays.title', { defaultValue: 'Tax Holidays' })}
+              : t('tax.holidays.title', { defaultValue: 'Tax holidays' })}
           </h4>
           <Tooltip content={t('tax.holidays.tooltip', {
             defaultValue: 'Tax holidays are temporary periods where this tax is not applied. Use them for promotions, seasonal exemptions, or government-mandated tax holidays.'
@@ -360,7 +361,7 @@ export function TaxHolidayManager({ taxRateId, taxRateName, isReadOnly = false }
             disabled={isSubmitting}
           >
             <PlusCircle className="mr-2 h-4 w-4" />
-            {t('tax.holidays.actions.add', { defaultValue: 'Add Holiday' })}
+            {t('tax.holidays.actions.add', { defaultValue: 'Add holiday' })}
           </Button>
         )}
       </div>
@@ -426,8 +427,8 @@ export function TaxHolidayManager({ taxRateId, taxRateName, isReadOnly = false }
         onClose={handleCloseDialog}
         title={
           editingHoliday
-            ? t('tax.holidays.dialog.editTitle', { defaultValue: 'Edit Tax Holiday' })
-            : t('tax.holidays.dialog.addTitle', { defaultValue: 'Add Tax Holiday' })
+            ? t('tax.holidays.dialog.editTitle', { defaultValue: 'Edit tax holiday' })
+            : t('tax.holidays.dialog.addTitle', { defaultValue: 'Add tax holiday' })
         }
         id="tax-holiday-dialog"
       >
@@ -435,7 +436,7 @@ export function TaxHolidayManager({ taxRateId, taxRateName, isReadOnly = false }
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1">
               <Label htmlFor="tax-holiday-start-date-field">
-                {t('tax.holidays.fields.startDate.label', { defaultValue: 'Start Date *' })}
+                {t('tax.holidays.fields.startDate.label', { defaultValue: 'Start date *' })}
               </Label>
               <Controller
                 control={form.control}
@@ -443,8 +444,8 @@ export function TaxHolidayManager({ taxRateId, taxRateName, isReadOnly = false }
                 render={({ field }) => (
                   <DatePicker
                     id="tax-holiday-start-date-field"
-                    label={t('tax.holidays.fields.startDate.label', { defaultValue: 'Start Date *' })}
-                    placeholder={t('tax.holidays.fields.startDate.label', { defaultValue: 'Start Date *' })}
+                    label={t('tax.holidays.fields.startDate.label', { defaultValue: 'Start date *' })}
+                    placeholder={t('tax.holidays.fields.startDate.label', { defaultValue: 'Start date *' })}
                     clearable
                     className="w-full"
                     disabled={isSubmitting}
@@ -462,7 +463,7 @@ export function TaxHolidayManager({ taxRateId, taxRateName, isReadOnly = false }
 
             <div className="space-y-1">
               <Label htmlFor="tax-holiday-end-date-field">
-                {t('tax.holidays.fields.endDate.label', { defaultValue: 'End Date *' })}
+                {t('tax.holidays.fields.endDate.label', { defaultValue: 'End date *' })}
               </Label>
               <Controller
                 control={form.control}
@@ -470,8 +471,8 @@ export function TaxHolidayManager({ taxRateId, taxRateName, isReadOnly = false }
                 render={({ field }) => (
                   <DatePicker
                     id="tax-holiday-end-date-field"
-                    label={t('tax.holidays.fields.endDate.label', { defaultValue: 'End Date *' })}
-                    placeholder={t('tax.holidays.fields.endDate.label', { defaultValue: 'End Date *' })}
+                    label={t('tax.holidays.fields.endDate.label', { defaultValue: 'End date *' })}
+                    placeholder={t('tax.holidays.fields.endDate.label', { defaultValue: 'End date *' })}
                     clearable
                     className="w-full"
                     disabled={isSubmitting}
@@ -491,13 +492,13 @@ export function TaxHolidayManager({ taxRateId, taxRateName, isReadOnly = false }
           <div className="space-y-1">
             <Label htmlFor="tax-holiday-description-field">
               {t('tax.holidays.fields.description.label', {
-                defaultValue: 'Description (Optional)'
+                defaultValue: 'Description (optional)'
               })}
             </Label>
             <Input
               id="tax-holiday-description-field"
               placeholder={t('tax.holidays.fields.description.placeholder', {
-                defaultValue: 'e.g., Black Friday Sale, Government Tax Holiday'
+                defaultValue: 'e.g., Black Friday sale, Government tax holiday'
               })}
               {...form.register('description')}
               disabled={isSubmitting}
@@ -510,16 +511,15 @@ export function TaxHolidayManager({ taxRateId, taxRateName, isReadOnly = false }
             )}
           </div>
 
-          <div className="flex justify-end space-x-2 pt-4">
-            <Button type="button" variant="outline" onClick={handleCloseDialog} id="tax-holiday-dialog-cancel-button">
-              {t('tax.holidays.actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button type="submit" disabled={isSubmitting} id="tax-holiday-dialog-save-button">
-              {isSubmitting
-                ? t('tax.holidays.actions.saving', { defaultValue: 'Saving...' })
-                : t('tax.holidays.actions.save', { defaultValue: 'Save' })}
-            </Button>
-          </div>
+          <FormActions
+            id="tax-holiday-dialog"
+            cancelId="tax-holiday-dialog-cancel-button"
+            saveId="tax-holiday-dialog-save-button"
+            mode={editingHoliday ? 'edit' : 'create'}
+            isSaving={isSubmitting}
+            onCancel={handleCloseDialog}
+            className="pt-4"
+          />
         </form>
       </GenericDialog>
 
@@ -527,7 +527,7 @@ export function TaxHolidayManager({ taxRateId, taxRateName, isReadOnly = false }
       <GenericDialog
         isOpen={isDeleteDialogOpen}
         onClose={handleCloseDeleteDialog}
-        title={t('tax.holidays.dialog.deleteTitle', { defaultValue: 'Delete Tax Holiday' })}
+        title={t('tax.holidays.dialog.deleteTitle', { defaultValue: 'Delete tax holiday' })}
         id="tax-holiday-delete-dialog"
       >
         <div className="py-4">

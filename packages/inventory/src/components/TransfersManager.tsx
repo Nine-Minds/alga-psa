@@ -9,6 +9,7 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { LabelPrintDialog } from '@alga-psa/ui/components/labels/LabelPrintDialog';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { usePageCreateShortcut, useDialogSubmitShortcut } from '@alga-psa/ui/keyboard-shortcuts';
 import {
@@ -433,22 +434,24 @@ export function TransfersManager({
 
   return (
     <div className="p-6 space-y-4" id="transfers-page">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">{t('transfers.title', 'Transfers')}</h1>
-        <div className="flex gap-2">
-          <Button
-            id="transfers-load-list-button"
-            variant="outline"
-            onClick={openLoadList}
-            disabled={loadListOpening}
-          >
-            {t('transfers.loadList', 'Load list')}
-          </Button>
-          <Button id="transfers-add-button" onClick={openCreate}>
-            {t('transfers.dispatchTransfer', 'Dispatch Transfer')}
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        title={t('transfers.title', 'Transfers')}
+        actions={
+          <>
+            <Button
+              id="transfers-load-list-button"
+              variant="outline"
+              onClick={openLoadList}
+              disabled={loadListOpening}
+            >
+              {t('transfers.loadList', 'Load list')}
+            </Button>
+            <Button id="transfers-add-button" onClick={openCreate}>
+              {t('transfers.dispatchTransfer', 'Dispatch transfer')}
+            </Button>
+          </>
+        }
+      />
 
       <DataTable id="transfers-table" data={transfers} columns={columns} />
 
@@ -470,7 +473,7 @@ export function TransfersManager({
       <Dialog
         isOpen={dialogOpen}
         onClose={() => setDialogOpen(false)}
-        title={t('transfers.dispatchTransfer', 'Dispatch Transfer')}
+        title={t('transfers.dispatchTransfer', 'Dispatch transfer')}
         id="transfer-dialog"
       >
         <div className="space-y-4 p-1">
@@ -497,7 +500,7 @@ export function TransfersManager({
             <div className="flex items-center justify-between">
               <label className="block text-sm font-medium">{t('transfers.linesLabel', 'Lines *')}</label>
               <Button id="transfer-add-line" variant="outline" size="sm" onClick={addLine}>
-                {t('transfers.addLine', 'Add Line')}
+                {t('transfers.addLine', 'Add line')}
               </Button>
             </div>
             {form.lines.map((line, idx) => (

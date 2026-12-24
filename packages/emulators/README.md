@@ -32,6 +32,7 @@ This starts every emulator on its default port and the console at
 | `threecx` | `@alga-psa/emulator-threecx` | 4070 | 3CX both ways: the CRM engine client that dials the AlgaPSA 3CX routes (lookup, search, report-call, contacts, report-chat) with the bearer key, and the PBX that AlgaPSA dials back — `/connect/token`, XAPI (users, contacts, call history, recordings), call control with its WebSocket event feed |
 | `yeastar` | `@alga-psa/emulator-yeastar` | 4120 | Yeastar P-Series both ways: the Open API AlgaPSA dials (`get_token`/`refresh_token` with the 8-token cap, `extension/list`, `recording/download`, `call/dial`) and Webhook Event Push back to AlgaPSA — signed test, Call Status Changed (30011) and Call End Details (30012) |
 | `algapay` | `@alga-psa/emulator-algapay` | 4130 | AlgaPay v1 sandbox API (`/v1`): outbound onboarding & writer-generation fencing, customers, payment requests (`If-Match`, `Idempotency-Key`, 24h collection authority), deliveries, automatic confirmations, ordered events, frozen paginated snapshots, payments, payouts, refunds, and fault injection (`lost-response`, `operation-fault`, `event-anomaly`) |
+| `salesbuildr` | `@alga-psa/emulator-salesbuildr` | 4150 | Salesbuildr public API (`/public-api`): companies, contacts, products (single and batch), inventory and categories with `api-key` auth, rate-limit headers, a switchable 429 and lost responses. Comes up with a small account from a previous PSA |
 
 The control API and console share port 9500. Override ports with
 `ALGASIM_CONTROL_PORT` and `ALGASIM_PORT_<ID>` (e.g. `ALGASIM_PORT_SMTP_SINK`).
@@ -81,6 +82,7 @@ Emulators implement the vendor protocol subsets listed in this guide and the
 | Action1 | `ACTION1_API_BASE_URL=http://localhost:4110`, then connect with client id `algasim-action1-client` and secret `algasim-action1-secret` on any region. The variable is server-environment only; with it unset Alga reaches nothing but the five fixed https action1.com origins (see [Action1](#action1)) |
 | Huntress | `HUNTRESS_API_BASE_URL=http://localhost:4090`, then connect with API key `algasim-huntress-key` and secret `algasim-huntress-secret`. No env var is needed either way: the connect card's **Base URL** field is stored as `rmm_integrations.instance_url` and wins over the env default (see [Huntress](#huntress)) |
 | AlgaPay | Sandbox `AlgaPayClient` pointed at `http://localhost:4130/v1` (with `environment: 'sandbox'`); see `packages/emulators/algapay/README.md` for onboarding/seeders, actions, and `lost-response`/`operation-fault`/`event-anomaly` controls |
+| Salesbuildr | `SALESBUILDR_API_BASE_URL=http://localhost:4150` on the web app **and** the Temporal worker, then connect with any `https://<name>.salesbuildr.com` address and the key `algasim-salesbuildr-key` (see [salesbuildr/README.md](salesbuildr/README.md)) |
 
 `TEAMS_EMULATOR_MODE` is the single gate for every Teams override, and it is
 deny-by-default: unless it is explicitly `true` (or `1`), the Teams surface
@@ -1144,3 +1146,16 @@ code exchange no longer inserts implicit default scopes. This follows the
 [Xero authorization flow](https://developer.xero.com/documentation/guides/oauth2/auth-flow/).
 This covers token lifetime and offline-consent behavior, not live sandbox drift,
 JWT signatures, or complete authorization-scope validation.
+
+## Zoom Phone
+
+Set `ZOOM_PHONE_EMULATOR_URL=http://127.0.0.1:4140` on the local EE app and job runner. In the Zoom Phone settings card use account ID `algasim-zoom`, client ID `algasim-client`, client secret `algasim-secret` and webhook token `algasim-webhook`. Seed extensions before connecting with `algasim seed zoom-phone user -p '{"extension":123,"email":"agent@example.org"}'`.
+
+Use the card's event URL for the `validate` and `send` actions. The latter takes the Zoom event name and its payload object. For media, use the emulator origin visible to the worker. The following commands assume `EVENT_URL` is set to the copied URL.
+
+```sh
+algasim action zoom-phone validate -p "{\"url\":\"$EVENT_URL\"}"
+algasim action zoom-phone send -p "{\"url\":\"$EVENT_URL\",\"event\":\"phone.voicemail_received\",\"object\":{\"id\":\"vm1\",\"call_id\":\"call1\",\"caller_number\":\"+12025550100\",\"download_url\":\"http://127.0.0.1:4140/audio/vm1\"}}"
+```
+
+The Playwright test uses `BASE_URL`, `ZOOM_PHONE_EMULATOR_URL` and `ALGASIM_CONTROL_URL` (the suite control origin). Run it against a dedicated EE test stack with a job worker.

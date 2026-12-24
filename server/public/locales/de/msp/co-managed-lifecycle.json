@@ -62,7 +62,6 @@
     "retentionFailed": "Anhang nicht aufbewahrt: {{reason}}",
     "title": "Archiv der gemeinsamen Verwaltung",
     "description": "Ein schreibgeschütztes Protokoll beendeter Co-Managed-Beziehungen: was mit jedem Kunden geteilt wurde, aufbewahrt nach Ende des Zugriffs.",
-    "backToOverview": "Gemeinsam verwaltete IT",
     "backToList": "Alle Archive",
     "opening": "Wird geöffnet…",
     "loadingMore": "Wird geladen…",

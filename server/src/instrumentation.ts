@@ -31,12 +31,29 @@ export async function register() {
       console.error('Failed to register the co-managed capability:', error);
     }
 
+    // Entra co-managed contact-authority admission guard (S11): registers read-only authority
+    // checks into @alga-psa/co-managed before server actions can admit seat invitations.
+    // The CE alias resolves to a no-op stub; on registration failure in EE, installs a
+    // fail-closed recovery guard (or rethrows if that fails) so admission is never unguarded.
+    const { registerEntraCoManagedContactAuthorityAtBoot } = await import(
+      './lib/co-managed/entraContactAuthorityBoot'
+    );
+    await registerEntraCoManagedContactAuthorityAtBoot();
+
     // Register the scheduling policy before initializeApp starts accepting
     // reminder jobs from pg-boss and Temporal.
     try {
       await import('@alga-psa/co-managed/schedulingRegistration');
     } catch (error) {
       console.error('Failed to register the co-managed scheduling providers:', error);
+    }
+
+    // Tenant exports read conversation files through this registration. Without it an export of a
+    // workspace that has such files fails rather than leaving them out.
+    try {
+      await import('@alga-psa/co-managed/attachmentExport');
+    } catch (error) {
+      console.error('Failed to register the conversation file export reader:', error);
     }
 
     try {

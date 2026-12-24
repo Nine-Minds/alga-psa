@@ -30,6 +30,11 @@ const assignmentMigration = require(
 // schema for every file that runs after this one. T008 compares the whole
 // public schema before and after the round trip, so a missing entry fails here.
 const dependentMigrationsNewestFirst = [
+  '20261222120100_add_no_invoice_copies_to_billing_profiles.cjs',
+  '20261222120000_create_client_invoice_copy_recipients.cjs',
+  '20261220130100_validate_algapay_refund_origins.cjs',
+  '20261220130000_create_algapay_adjustment_ledger.cjs',
+  '20261220125900_index_algapay_adjustment_sources.cjs',
   '20261215120000_create_algapay_payer_autopay.cjs',
   '20261214010000_add_algapay_publish_preferences_and_hosted_url.cjs',
   '20261030110500_add_co_managed_work_reference_billing_profile.cjs',

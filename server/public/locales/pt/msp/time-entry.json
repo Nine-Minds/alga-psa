@@ -7,10 +7,6 @@
   "common": {
     "actions": {
       "view": "Visualizar",
-      "back": "Voltar",
-      "save": "Salvar entrada",
-      "saveGeneric": "Salvar",
-      "saving": "Salvando...",
       "cancel": "Cancelar",
       "reset": "Reiniciar",
       "delete": "Excluir",
@@ -33,7 +29,7 @@
       "copyToAnotherDay": "Copiar para outro dia",
       "viewDetails": "Ver detalhes",
       "manageTimePeriods": "Gerenciar períodos de tempo",
-      "selectWorkItem": "Selecione Item de Trabalho",
+      "selectWorkItem": "Selecione item de trabalho",
       "clearFilter": "Limpar filtro",
       "remove": "Remover",
       "clear": "Limpar"
@@ -73,8 +69,8 @@
       "all": "Todos os tipos",
       "ticket": "Ticket",
       "tickets": "Tickets",
-      "projectTask": "Tarefa do Projeto",
-      "projectTasks": "Tarefas do Projeto",
+      "projectTask": "Tarefa do projeto",
+      "projectTasks": "Tarefas do projeto",
       "interaction": "Interação",
       "interactions": "Interações",
       "adHocEntry": "Entrada ad hoc",
@@ -238,7 +234,7 @@
     "sections": {
       "summary": "Resumo",
       "breakdownByWorkItemType": "Divisão por tipo de item de trabalho",
-      "dailyBreakdown": "Repartição Diária",
+      "dailyBreakdown": "Repartição diária",
       "detailedEntries": "Entradas de tempo detalhadas",
       "comments": "Comentários",
       "timeEntryDetails": "Detalhes de entrada de tempo"
@@ -406,7 +402,7 @@
       "workItem": "Item de trabalho",
       "timeEntry": "Entrada de tempo",
       "duration": "Duração",
-      "billableDuration": "Duração Faturável",
+      "billableDuration": "Duração faturável",
       "actions": "Ações"
     },
     "dayGroup": {

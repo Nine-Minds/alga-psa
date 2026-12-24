@@ -13,8 +13,6 @@
       "refresh": "Odśwież",
       "remove": "Usuń",
       "retry": "Spróbuj ponownie",
-      "save": "Zapisz",
-      "saving": "Zapisywanie...",
       "search": "Szukaj",
       "select": "Wybierz",
       "update": "Aktualizuj",
@@ -117,8 +115,8 @@
     "description": "Opakowanie pulpitu nawigacyjnego zasobów najwyższego poziomu, które renderuje środowisko zasobów klienta"
   },
   "assetDashboardClient": {
-    "title": "Klient panelu zasobów",
-    "description": "Główna strona listy zasobów z filtrami, widokami tabeli i siatki, działaniami zbiorczymi i przepływami szuflad",
+    "title": "Obszar roboczy zasobów",
+    "description": "Pracuj na dużą skalę dzięki filtrom, zapisanym widokom i działaniom zbiorczym.",
     "reflection": {
       "label": "Panel zasobów"
     },
@@ -516,7 +514,6 @@
   "assetDetailHeader": {
     "title": "Nagłówek szczegółów zasobu",
     "description": "Chrome nagłówka, aby wyświetlić szczegółowe informacje o zasobach, w tym tożsamość, plakietki i akcje odświeżania",
-    "backToAssets": "Powrót do zasobów",
     "assetTag": "Etykieta zasobu: {{tag}}",
     "actions": {
       "createTicket": "Utwórz zgłoszenie",
@@ -693,7 +690,6 @@
     "actions": {
       "viewClient": "Zobacz klienta",
       "manageClientLocations": "Zarządzaj lokalizacjami klientów",
-      "saveChanges": "Zapisz zmiany",
       "createVendor": "Utwórz dostawcę",
       "clearHolder": "Wyczyść posiadacza"
     },
@@ -847,12 +843,12 @@
     },
     "securityStatuses": {
       "secure": "Bezpieczny",
-      "missingPatches": "{{count}} Brakujące poprawki",
+      "missingPatches": "{{count}} brakujące poprawki",
       "critical": "Krytyczny",
       "unknown": "Nieznany"
     },
     "openTickets": {
-      "active": "[{{count}} Aktywnych]"
+      "active": "[{{count}} aktywnych]"
     },
     "warrantyStatuses": {
       "expiresIn": "Wygasa za {{count}} dni",
@@ -935,7 +931,6 @@
       "addTitle": "Dodaj łącze dostępu zdalnego",
       "editTitle": "Edytuj łącze dostępu zdalnego",
       "cancel": "Anuluj",
-      "save": "Zapisz",
       "label": "Etykieta przycisku",
       "template": "Szablon adresu URL",
       "ninjaExample": "Przykład pulpitu urządzenia NinjaOne: https://app.ninjarmm.com/#/deviceDashboard/{asset.rmm_device_id}/overview. Zastąp app w hoście swoim regionem NinjaOne: app, eu, ca, oc lub us2.",
@@ -1269,7 +1264,7 @@
     "values": {
       "unknownCpu": "Nieznany procesor",
       "unknown": "Nieznany",
-      "unifiedMemory": "{{size}}GB Pamięci zunifikowanej",
+      "unifiedMemory": "{{size}}GB pamięci zunifikowanej",
       "memoryUsed": " ({{size}}GB używane)",
       "freeStorage": "{{size}} GB wolnego miejsca",
       "totalStorage": "{{size}} GB"
@@ -1283,7 +1278,7 @@
   },
   "rmmVitalsPanel": {
     "title": "Parametry RMM i łączność",
-    "description": "Panel RMM Vitals zawierający informacje o pulsie, monitorowaniu i stanie punktów końcowych",
+    "description": "Panel RMM vitals zawierający informacje o pulsie, monitorowaniu i stanie punktów końcowych",
     "actions": {
       "refresh": "Odśwież"
     },
@@ -1829,8 +1824,6 @@
     "dialog": {
       "addTitle": "Dodaj oprogramowanie",
       "editTitle": "Edytuj oprogramowanie",
-      "cancel": "Anuluj",
-      "save": "Zapisz",
       "clear": "Wyczyść",
       "clearHint": "Puste pole usuwa zapisaną wartość dla tego urządzenia.",
       "installDatePlaceholder": "Wybierz datę",
@@ -2327,7 +2320,6 @@
     },
     "actions": {
       "cancel": "Anuluj",
-      "saving": "Zapisywanie...",
       "move": "Przenieś",
       "handOff": "Przekaż",
       "ship": "Wyślij do dostawcy",
@@ -2367,8 +2359,7 @@
       "collectedBy": "Odebrał(a) (opcjonalnie)"
     },
     "edit": {
-      "title": "Edytuj szczegóły przechowania",
-      "submit": "Zapisz"
+      "title": "Edytuj szczegóły przechowania"
     },
     "open": {
       "title": "Przyjmij na przechowanie",
@@ -2617,8 +2608,7 @@
   },
   "fullIntake": {
     "title": "Dodaj zasób",
-    "description": "Wybierz numer organizacji lub zachowaj istniejącą wydrukowaną etykietę.",
-    "back": "Powrót do zasobów"
+    "description": "Wybierz numer organizacji lub zachowaj istniejącą wydrukowaną etykietę."
   },
   "labelFirstIntake": {
     "start": "Przyjęcie z etykietą wstępną",
@@ -2685,8 +2675,6 @@
       "title": "Edytuj oczekiwany zwrot",
       "dateLabel": "Oczekiwana data zwrotu",
       "heldBy": "Posiadacz:",
-      "submit": "Zapisz",
-      "submitting": "Zapisywanie...",
       "success": "Oczekiwana data zwrotu została zaktualizowana",
       "errors": {
         "dateRequired": "Wybierz oczekiwaną datę zwrotu.",
@@ -2802,7 +2790,6 @@
       "notePlaceholder": "Jak posiadacz zaakceptował? Na przykład ustnie na miejscu.",
       "noteRequired": "Wpisz notatkę wyjaśniającą, jak posiadacz zaakceptował.",
       "markAcceptedSubmit": "Oznacz jako zaakceptowane",
-      "markAcceptedSubmitting": "Zapisywanie...",
       "markAcceptedSuccess": "Wydanie oznaczono jako zaakceptowane",
       "markAcceptedFailed": "Nie udało się oznaczyć wydania jako zaakceptowanego."
     }
@@ -2838,7 +2825,6 @@
     "sheet": {
       "title": "Posiadany sprzęt — {{name}}",
       "fallbackTitle": "Posiadany sprzęt",
-      "back": "Wstecz",
       "previewCaption": "Podsumowanie posiadanego sprzętu do druku",
       "direct": "Bezpośrednio",
       "holderKinds": {
@@ -2888,7 +2874,6 @@
     "title": "Licencje",
     "mspInternal": "Wewnętrzna MSP",
     "loading": "Ładowanie licencji...",
-    "backToList": "Wszystkie licencje",
     "search": "Szukaj licencji",
     "empty": "Nie znaleziono licencji.",
     "noExpiry": "Brak daty wygaśnięcia",
@@ -2937,8 +2922,6 @@
       "createTitle": "Utwórz licencję",
       "editTitle": "Edytuj licencję",
       "create": "Utwórz licencję",
-      "save": "Zapisz zmiany",
-      "saving": "Zapisywanie...",
       "name": "Nazwa licencji",
       "client": "Klient",
       "clientPlaceholder": "Wewnętrzna MSP (brak klienta)",

@@ -1,48 +1,44 @@
 {
   "timeEntryList": {
     "actions": {
-      "addEntry": "⟦Ȧḓḓ Ḗƞŧřẏ⟧"
+      "addEntry": "⟦Ȧḓḓ ḗƞŧřẏ⟧"
     }
   },
   "common": {
     "actions": {
       "view": "⟦Ṽīḗẇ⟧",
-      "back": "⟦Ɓȧƈķ⟧",
-      "save": "⟦Şȧṽḗ Ḗƞŧřẏ⟧",
-      "saveGeneric": "⟦Şȧṽḗ⟧",
-      "saving": "⟦Şȧṽīƞɠ...⟧",
       "cancel": "⟦Ƈȧƞƈḗŀ⟧",
       "reset": "⟦Řḗşḗŧ⟧",
       "delete": "⟦Ḓḗŀḗŧḗ⟧",
       "change": "⟦Ƈħȧƞɠḗ⟧",
       "select": "⟦Şḗŀḗƈŧ⟧",
-      "getStarted": "⟦Ɠḗŧ Şŧȧřŧḗḓ⟧",
-      "addItem": "⟦Ȧḓḓ Īŧḗḿ⟧",
+      "getStarted": "⟦Ɠḗŧ şŧȧřŧḗḓ⟧",
+      "addItem": "⟦Ȧḓḓ īŧḗḿ⟧",
       "addEntry": "⟦Ḗƞŧřẏ⟧",
-      "addComment": "⟦Ȧḓḓ Ƈȯḿḿḗƞŧ⟧",
+      "addComment": "⟦Ȧḓḓ ƈȯḿḿḗƞŧ⟧",
       "adding": "⟦Ȧḓḓīƞɠ...⟧",
       "approve": "⟦Ȧƥƥřȯṽḗ⟧",
       "reject": "⟦Řḗĵḗƈŧ⟧",
-      "requestChanges": "⟦Řḗʠŭḗşŧ Ƈħȧƞɠḗş⟧",
-      "reverseApproval": "⟦Řḗṽḗřşḗ Ȧƥƥřȯṽȧŀ⟧",
+      "requestChanges": "⟦Řḗʠŭḗşŧ ƈħȧƞɠḗş⟧",
+      "reverseApproval": "⟦Řḗṽḗřşḗ ȧƥƥřȯṽȧŀ⟧",
       "reopen": "⟦Řḗȯƥḗƞ⟧",
       "reopenForEdits": "⟦Řḗȯƥḗƞ ƒȯř ḗḓīŧş⟧",
-      "submitTimeSheet": "⟦Şŭƀḿīŧ Ŧīḿḗ Şħḗḗŧ⟧",
-      "showDetails": "⟦Şħȯẇ Ḓḗŧȧīŀş⟧",
-      "hideDetails": "⟦Ħīḓḗ Ḓḗŧȧīŀş⟧",
+      "submitTimeSheet": "⟦Şŭƀḿīŧ ŧīḿḗ şħḗḗŧ⟧",
+      "showDetails": "⟦Şħȯẇ ḓḗŧȧīŀş⟧",
+      "hideDetails": "⟦Ħīḓḗ ḓḗŧȧīŀş⟧",
       "copyToAnotherDay": "⟦Ƈȯƥẏ ŧȯ ȧƞȯŧħḗř ḓȧẏ⟧",
       "viewDetails": "⟦Ṽīḗẇ ḓḗŧȧīŀş⟧",
-      "manageTimePeriods": "⟦Ḿȧƞȧɠḗ Ŧīḿḗ Ƥḗřīȯḓş⟧",
-      "selectWorkItem": "⟦Şḗŀḗƈŧ Ẇȯřķ Īŧḗḿ⟧",
+      "manageTimePeriods": "⟦Ḿȧƞȧɠḗ ŧīḿḗ ƥḗřīȯḓş⟧",
+      "selectWorkItem": "⟦Şḗŀḗƈŧ ẇȯřķ īŧḗḿ⟧",
       "clearFilter": "⟦Ƈŀḗȧř ƒīŀŧḗř⟧",
       "remove": "⟦Řḗḿȯṽḗ⟧",
       "clear": "⟦Ƈŀḗȧř⟧"
     },
     "states": {
-      "inProgress": "⟦Īƞ Ƥřȯɠřḗşş⟧",
+      "inProgress": "⟦Īƞ ƥřȯɠřḗşş⟧",
       "submitted": "⟦Şŭƀḿīŧŧḗḓ⟧",
       "approved": "⟦Ȧƥƥřȯṽḗḓ⟧",
-      "changesRequested": "⟦Ƈħȧƞɠḗş Řḗʠŭḗşŧḗḓ⟧",
+      "changesRequested": "⟦Ƈħȧƞɠḗş řḗʠŭḗşŧḗḓ⟧",
       "unknown": "⟦Ŭƞķƞȯẇƞ⟧",
       "current": "⟦Ƈŭřřḗƞŧ⟧",
       "active": "⟦Ȧƈŧīṽḗ⟧",
@@ -70,15 +66,15 @@
       "percentBillable": "⟦{{value}}% ƀīŀŀȧƀŀḗ⟧"
     },
     "types": {
-      "all": "⟦Ȧŀŀ Ŧẏƥḗş⟧",
+      "all": "⟦Ȧŀŀ ŧẏƥḗş⟧",
       "ticket": "⟦Ŧīƈķḗŧ⟧",
       "tickets": "⟦Ŧīƈķḗŧş⟧",
-      "projectTask": "⟦Ƥřȯĵḗƈŧ Ŧȧşķ⟧",
-      "projectTasks": "⟦Ƥřȯĵḗƈŧ Ŧȧşķş⟧",
+      "projectTask": "⟦Ƥřȯĵḗƈŧ ŧȧşķ⟧",
+      "projectTasks": "⟦Ƥřȯĵḗƈŧ ŧȧşķş⟧",
       "interaction": "⟦Īƞŧḗřȧƈŧīȯƞ⟧",
       "interactions": "⟦Īƞŧḗřȧƈŧīȯƞş⟧",
-      "adHocEntry": "⟦Ȧḓ-ħȯƈ Ḗƞŧřẏ⟧",
-      "adHocEntries": "⟦Ȧḓ-ħȯƈ Ḗƞŧřīḗş⟧",
+      "adHocEntry": "⟦Ȧḓ-ħȯƈ ḗƞŧřẏ⟧",
+      "adHocEntries": "⟦Ȧḓ-ħȯƈ ḗƞŧřīḗş⟧",
       "billable": "⟦Ɓīŀŀȧƀŀḗ⟧"
     }
   },
@@ -91,13 +87,13 @@
     }
   },
   "timePeriodList": {
-    "title": "⟦Şḗŀḗƈŧ ȧ Ŧīḿḗ Ƥḗřīȯḓ⟧",
+    "title": "⟦Şḗŀḗƈŧ ȧ ŧīḿḗ ƥḗřīȯḓ⟧",
     "columns": {
       "period": "⟦Ƥḗřīȯḓ⟧",
       "status": "⟦Şŧȧŧŭş⟧",
-      "hoursEntered": "⟦Ħȯŭřş Ḗƞŧḗřḗḓ⟧",
-      "daysLogged": "⟦Ḓȧẏş Ŀȯɠɠḗḓ⟧",
-      "lastEntry": "⟦Ŀȧşŧ Ḗƞŧřẏ⟧",
+      "hoursEntered": "⟦Ħȯŭřş ḗƞŧḗřḗḓ⟧",
+      "daysLogged": "⟦Ḓȧẏş ŀȯɠɠḗḓ⟧",
+      "lastEntry": "⟦Ŀȧşŧ ḗƞŧřẏ⟧",
       "actions": "⟦Ȧƈŧīȯƞş⟧"
     },
     "lastEntry": {
@@ -126,12 +122,12 @@
     "labels": {
       "service": "⟦Şḗřṽīƈḗ⟧",
       "date": "⟦Ḓȧŧḗ⟧",
-      "startTime": "⟦Şŧȧřŧ Ŧīḿḗ⟧",
-      "endTime": "⟦Ḗƞḓ Ŧīḿḗ⟧",
+      "startTime": "⟦Şŧȧřŧ ŧīḿḗ⟧",
+      "endTime": "⟦Ḗƞḓ ŧīḿḗ⟧",
       "duration": "⟦Ḓŭřȧŧīȯƞ⟧",
       "billable": "⟦Ɓīŀŀȧƀŀḗ⟧",
       "notes": "⟦Ƞȯŧḗş⟧",
-      "deleteTimeEntry": "⟦Ḓḗŀḗŧḗ Ŧīḿḗ Ḗƞŧřẏ⟧",
+      "deleteTimeEntry": "⟦Ḓḗŀḗŧḗ ŧīḿḗ ḗƞŧřẏ⟧",
       "unsavedChanges": "⟦Ŭƞşȧṽḗḓ ƈħȧƞɠḗş⟧",
       "contractLine": "⟦Ƈȯƞŧřȧƈŧ ŀīƞḗ⟧",
       "operational": "⟦Ȯƥḗřȧŧīȯƞȧŀ - ƞȯŧ ƀīŀŀḗḓ⟧"
@@ -169,7 +165,7 @@
   },
   "workItemPicker": {
     "actions": {
-      "createAdHocEntry": "⟦Ƈřḗȧŧḗ Ȧḓ-ħȯƈ Ḗƞŧřẏ⟧"
+      "createAdHocEntry": "⟦Ƈřḗȧŧḗ ȧḓ-ħȯƈ ḗƞŧřẏ⟧"
     },
     "placeholders": {
       "search": "⟦Şḗȧřƈħ ẇȯřķ īŧḗḿş...⟧",
@@ -195,7 +191,7 @@
   "workItemList": {
     "meta": {
       "assignedTo": "⟦Ȧşşīɠƞḗḓ ŧȯ: {{value}}⟧",
-      "dueDate": "⟦Ḓŭḗ Ḓȧŧḗ: {{value}}⟧",
+      "dueDate": "⟦Ḓŭḗ ḓȧŧḗ: {{value}}⟧",
       "contact": "⟦Ƈȯƞŧȧƈŧ: {{value}}⟧",
       "scheduledEnd": "⟦Şƈħḗḓŭŀḗḓ ḗƞḓ: {{value}}⟧"
     },
@@ -216,8 +212,8 @@
     "currentSelection": "⟦Ƈŭřřḗƞŧ ẇȯřķ īŧḗḿ⟧"
   },
   "timeSheetHeader": {
-    "title": "⟦Ŧīḿḗ Şħḗḗŧ⟧",
-    "titleFor": "⟦Ŧīḿḗ Şħḗḗŧ ƒȯř {{name}}⟧",
+    "title": "⟦Ŧīḿḗ şħḗḗŧ⟧",
+    "titleFor": "⟦Ŧīḿḗ şħḗḗŧ ƒȯř {{name}}⟧",
     "editedBy": "⟦Ḗḓīŧḗḓ ƀẏ {{name}}⟧",
     "aria": {
       "previousWeek": "⟦Ƥřḗṽīȯŭş ẇḗḗķ⟧",
@@ -234,32 +230,32 @@
     }
   },
   "approval": {
-    "titleFor": "⟦Ŧīḿḗ Şħḗḗŧ Ȧƥƥřȯṽȧŀ ƒȯř {{name}}⟧",
+    "titleFor": "⟦Ŧīḿḗ şħḗḗŧ ȧƥƥřȯṽȧŀ ƒȯř {{name}}⟧",
     "sections": {
       "summary": "⟦Şŭḿḿȧřẏ⟧",
-      "breakdownByWorkItemType": "⟦Ɓřḗȧķḓȯẇƞ ƀẏ Ẇȯřķ Īŧḗḿ Ŧẏƥḗ⟧",
-      "dailyBreakdown": "⟦Ḓȧīŀẏ Ɓřḗȧķḓȯẇƞ⟧",
-      "detailedEntries": "⟦Ḓḗŧȧīŀḗḓ Ŧīḿḗ Ḗƞŧřīḗş⟧",
+      "breakdownByWorkItemType": "⟦Ɓřḗȧķḓȯẇƞ ƀẏ ẇȯřķ īŧḗḿ ŧẏƥḗ⟧",
+      "dailyBreakdown": "⟦Ḓȧīŀẏ ƀřḗȧķḓȯẇƞ⟧",
+      "detailedEntries": "⟦Ḓḗŧȧīŀḗḓ ŧīḿḗ ḗƞŧřīḗş⟧",
       "comments": "⟦Ƈȯḿḿḗƞŧş⟧",
-      "timeEntryDetails": "⟦Ŧīḿḗ Ḗƞŧřẏ Ḓḗŧȧīŀş⟧"
+      "timeEntryDetails": "⟦Ŧīḿḗ ḗƞŧřẏ ḓḗŧȧīŀş⟧"
     },
     "labels": {
       "period": "⟦Ƥḗřīȯḓ⟧",
       "submitted": "⟦Şŭƀḿīŧŧḗḓ⟧",
       "total": "⟦Ŧȯŧȧŀ⟧",
       "billable": "⟦Ɓīŀŀȧƀŀḗ⟧",
-      "nonBillable": "⟦Ƞȯƞ-Ɓīŀŀȧƀŀḗ⟧",
-      "workItem": "⟦Ẇȯřķ Īŧḗḿ⟧",
+      "nonBillable": "⟦Ƞȯƞ-ƀīŀŀȧƀŀḗ⟧",
+      "workItem": "⟦Ẇȯřķ īŧḗḿ⟧",
       "service": "⟦Şḗřṽīƈḗ⟧",
       "duration": "⟦Ḓŭřȧŧīȯƞ⟧",
       "notes": "⟦Ƞȯŧḗş⟧",
-      "entryChangeSuggestion": "⟦Ḗƞŧřẏ Ƈħȧƞɠḗ Şŭɠɠḗşŧīȯƞ⟧",
+      "entryChangeSuggestion": "⟦Ḗƞŧřẏ ƈħȧƞɠḗ şŭɠɠḗşŧīȯƞ⟧",
       "approver": "⟦Ȧƥƥřȯṽḗř⟧",
       "employee": "⟦Ḗḿƥŀȯẏḗḗ⟧"
     },
     "table": {
       "date": "⟦Ḓȧŧḗ⟧",
-      "workItem": "⟦Ẇȯřķ Īŧḗḿ⟧",
+      "workItem": "⟦Ẇȯřķ īŧḗḿ⟧",
       "start": "⟦Şŧȧřŧ⟧",
       "end": "⟦Ḗƞḓ⟧",
       "billable": "⟦Ɓīŀŀȧƀŀḗ⟧",
@@ -269,30 +265,30 @@
       "changesRequestedHint": "⟦(Ƈħȧƞɠḗş ħȧṽḗ ƀḗḗƞ řḗʠŭḗşŧḗḓ - ƥŀḗȧşḗ řḗṽīḗẇ ƈȯḿḿḗƞŧş)⟧",
       "responsePlaceholder": "⟦Ȧḓḓ ẏȯŭř řḗşƥȯƞşḗ ŧȯ ŧħḗ řḗʠŭḗşŧḗḓ ƈħȧƞɠḗş...⟧",
       "placeholder": "⟦Ȧḓḓ ȧ ƈȯḿḿḗƞŧ...⟧",
-      "respondToChanges": "⟦Řḗşƥȯƞḓ ŧȯ Ƈħȧƞɠḗş⟧"
+      "respondToChanges": "⟦Řḗşƥȯƞḓ ŧȯ ƈħȧƞɠḗş⟧"
     },
     "changeSuggestionPlaceholder": "⟦Ŧḗŀŀ ŧħḗ ḗḿƥŀȯẏḗḗ ḗẋȧƈŧŀẏ ẇħȧŧ ŧȯ ƒīẋ ȯƞ ŧħīş ḗƞŧřẏ⟧"
   },
   "approvalActions": {
     "dialogs": {
-      "rejectTitle": "⟦Řḗĵḗƈŧ Ŧīḿḗ Şħḗḗŧ⟧",
-      "requestChangesTitle": "⟦Řḗʠŭḗşŧ Ƈħȧƞɠḗş⟧"
+      "rejectTitle": "⟦Řḗĵḗƈŧ ŧīḿḗ şħḗḗŧ⟧",
+      "requestChangesTitle": "⟦Řḗʠŭḗşŧ ƈħȧƞɠḗş⟧"
     },
     "labels": {
-      "rejectionReason": "⟦Řḗĵḗƈŧīȯƞ Řḗȧşȯƞ⟧"
+      "rejectionReason": "⟦Řḗĵḗƈŧīȯƞ řḗȧşȯƞ⟧"
     },
     "placeholders": {
       "rejectionReason": "⟦Ḗƞŧḗř řḗȧşȯƞ ƒȯř řḗĵḗƈŧīȯƞ⟧"
     },
     "confirm": {
-      "reject": "⟦Ƈȯƞƒīřḿ Řḗĵḗƈŧ⟧",
-      "changes": "⟦Ƈȯƞƒīřḿ Ƈħȧƞɠḗş⟧"
+      "reject": "⟦Ƈȯƞƒīřḿ řḗĵḗƈŧ⟧",
+      "changes": "⟦Ƈȯƞƒīřḿ ƈħȧƞɠḗş⟧"
     }
   },
   "comments": {
     "placeholder": "⟦Ȧḓḓ ȧ ƈȯḿḿḗƞŧ...⟧",
     "responsePlaceholder": "⟦Řḗşƥȯƞḓ ŧȯ ŧħḗ řḗʠŭḗşŧḗḓ ƈħȧƞɠḗş...⟧",
-    "respondToChanges": "⟦Řḗşƥȯƞḓ ŧȯ Ƈħȧƞɠḗş⟧",
+    "respondToChanges": "⟦Řḗşƥȯƞḓ ŧȯ ƈħȧƞɠḗş⟧",
     "loading": "⟦Ŀȯȧḓīƞɠ ƈȯḿḿḗƞŧş...⟧"
   },
   "feedback": {
@@ -304,13 +300,13 @@
     "access": {
       "title": "⟦Ŧḗȧḿ ŀḗȧḓ ȧƈƈḗşş řḗʠŭīřḗḓ⟧",
       "description": "⟦Ŧȯ ȧƥƥřȯṽḗ ŧīḿḗ şħḗḗŧş ƒȯř ẏȯŭř ŧḗȧḿ ḿḗḿƀḗřş, ẏȯŭ ƞḗḗḓ ŧȯ ƀḗ ȧ ŧḗȧḿ ŀḗȧḓ.⟧",
-      "goToTeamSettings": "⟦Ɠȯ ŧȯ Ŧḗȧḿ Şḗŧŧīƞɠş⟧"
+      "goToTeamSettings": "⟦Ɠȯ ŧȯ ŧḗȧḿ şḗŧŧīƞɠş⟧"
     },
-    "title": "⟦Ŧīḿḗ Şħḗḗŧ Ȧƥƥřȯṽȧŀş⟧",
+    "title": "⟦Ŧīḿḗ şħḗḗŧ ȧƥƥřȯṽȧŀş⟧",
     "actions": {
-      "hideApproved": "⟦Ħīḓḗ Ȧƥƥřȯṽḗḓ⟧",
-      "showApproved": "⟦Şħȯẇ Ȧƥƥřȯṽḗḓ⟧",
-      "bulkApproveSelected": "⟦Ɓŭŀķ Ȧƥƥřȯṽḗ Şḗŀḗƈŧḗḓ⟧",
+      "hideApproved": "⟦Ħīḓḗ ȧƥƥřȯṽḗḓ⟧",
+      "showApproved": "⟦Şħȯẇ ȧƥƥřȯṽḗḓ⟧",
+      "bulkApproveSelected": "⟦Ɓŭŀķ ȧƥƥřȯṽḗ şḗŀḗƈŧḗḓ⟧",
       "reverse": "⟦Řḗṽḗřşḗ⟧"
     },
     "columns": {
@@ -366,29 +362,29 @@
       "success": "⟦Ŧīḿḗ şħḗḗŧ řḗȯƥḗƞḗḓ ƒȯř ḗḓīŧş⟧",
       "reason": "⟦Řḗȯƥḗƞḗḓ ƒȯř ḗḓīŧş⟧",
       "title": "⟦Řḗȯƥḗƞ ƒȯř ḗḓīŧş?⟧",
-      "message": "⟦Ŧħīş ẇīŀŀ ḿȯṽḗ ŧħḗ ŧīḿḗ şħḗḗŧ ƀȧƈķ ŧȯ Ƈħȧƞɠḗş Řḗʠŭḗşŧḗḓ şȯ ŧīḿḗ ḗƞŧřīḗş ƈȧƞ ƀḗ ḗḓīŧḗḓ.⟧"
+      "message": "⟦Ŧħīş ẇīŀŀ ḿȯṽḗ ŧħḗ ŧīḿḗ şħḗḗŧ ƀȧƈķ ŧȯ Ƈħȧƞɠḗş řḗʠŭḗşŧḗḓ şȯ ŧīḿḗ ḗƞŧřīḗş ƈȧƞ ƀḗ ḗḓīŧḗḓ.⟧"
     }
   },
   "timeSheetTable": {
     "empty": {
       "title": "⟦Ƞȯ ẇȯřķ īŧḗḿş ȯƞ ẏȯŭř ŧīḿḗ şħḗḗŧ⟧",
       "description": "⟦Ȧḓḓ ȧ ƞḗẇ ẇȯřķ īŧḗḿ ŧȯ ɠḗŧ şŧȧřŧḗḓ ŧřȧƈķīƞɠ ẏȯŭř ŧīḿḗ ƒȯř ŧħīş ẇḗḗķ.⟧",
-      "getStarted": "⟦Ɠḗŧ Şŧȧřŧḗḓ⟧"
+      "getStarted": "⟦Ɠḗŧ şŧȧřŧḗḓ⟧"
     },
-    "reflectionLabel": "⟦Ŧīḿḗ Şħḗḗŧ Ḓȧŧȧ Ŧȧƀŀḗ⟧",
+    "reflectionLabel": "⟦Ŧīḿḗ şħḗḗŧ ḓȧŧȧ ŧȧƀŀḗ⟧",
     "deleteWorkItem": {
-      "title": "⟦Ḓḗŀḗŧḗ Ẇȯřķ Īŧḗḿ⟧",
+      "title": "⟦Ḓḗŀḗŧḗ ẇȯřķ īŧḗḿ⟧",
       "message": "⟦Ŧħīş ẇīŀŀ ƥḗřḿȧƞḗƞŧŀẏ ḓḗŀḗŧḗ ȧŀŀ ŧīḿḗ ḗƞŧřīḗş ƒȯř ŧħīş ẇȯřķ īŧḗḿ. Ŧħīş ȧƈŧīȯƞ ƈȧƞƞȯŧ ƀḗ ŭƞḓȯƞḗ.⟧"
     },
     "bundled": "⟦Ɓŭƞḓŀḗḓ⟧",
     "bundledTo": "⟦Ɓŭƞḓŀḗḓ → {{ticketNumber}}⟧",
     "addEntryForCell": "⟦Ȧḓḓ ŧīḿḗ ḗƞŧřẏ ƒȯř {{workItem}} ȯƞ {{date}}⟧",
     "saveTimeEntry": "⟦Şȧṽḗ ŧīḿḗ ḗƞŧřẏ⟧",
-    "weeklyTotal": "⟦Ẇḗḗķŀẏ Ŧȯŧȧŀ⟧"
+    "weeklyTotal": "⟦Ẇḗḗķŀẏ ŧȯŧȧŀ⟧"
   },
   "timeSheetList": {
     "delete": {
-      "title": "⟦Ḓḗŀḗŧḗ Ẇȯřķ Īŧḗḿ⟧",
+      "title": "⟦Ḓḗŀḗŧḗ ẇȯřķ īŧḗḿ⟧",
       "message": "⟦Ŧħīş ẇīŀŀ ƥḗřḿȧƞḗƞŧŀẏ ḓḗŀḗŧḗ ȧŀŀ ŧīḿḗ ḗƞŧřīḗş ƒȯř ŧħīş ẇȯřķ īŧḗḿ. Ŧħīş ȧƈŧīȯƞ ƈȧƞƞȯŧ ƀḗ ŭƞḓȯƞḗ.⟧"
     },
     "summary": {
@@ -403,10 +399,10 @@
       "noEntries": "⟦Ƞȯ ḗƞŧřīḗş⟧"
     },
     "columns": {
-      "workItem": "⟦Ẇȯřķ Īŧḗḿ⟧",
-      "timeEntry": "⟦Ŧīḿḗ Ḗƞŧřẏ⟧",
+      "workItem": "⟦Ẇȯřķ īŧḗḿ⟧",
+      "timeEntry": "⟦Ŧīḿḗ ḗƞŧřẏ⟧",
       "duration": "⟦Ḓŭřȧŧīȯƞ⟧",
-      "billableDuration": "⟦Ɓīŀŀȧƀŀḗ Ḓŭřȧŧīȯƞ⟧",
+      "billableDuration": "⟦Ɓīŀŀȧƀŀḗ ḓŭřȧŧīȯƞ⟧",
       "actions": "⟦Ȧƈŧīȯƞş⟧"
     },
     "dayGroup": {
@@ -429,11 +425,11 @@
     "multipleEligible": "⟦Ḿŭŀŧīƥŀḗ ƈȯƞŧřȧƈŧ ŀīƞḗş ȧřḗ ḗŀīɠīƀŀḗ ƒȯř ŧħīş ḓȧŧḗ. Şḗŀḗƈŧ ȧ ƈȯƞŧřȧƈŧ ŀīƞḗ ŧȯ ƥḗřşīşŧ ȧşşīɠƞḿḗƞŧ.⟧"
   },
   "billableLegend": {
-    "title": "⟦Ɓīŀŀȧƀŀḗ Ŀḗɠḗƞḓ⟧",
+    "title": "⟦Ɓīŀŀȧƀŀḗ ŀḗɠḗƞḓ⟧",
     "description": "⟦Ƈȯŀȯř īƞḓīƈȧŧȯřş ƒȯř ƀīŀŀȧƀŀḗ ŧīḿḗ řȧŧīȯş⟧"
   },
   "addWorkItemDialog": {
-    "title": "⟦Ȧḓḓ Ẇȯřķ Īŧḗḿ⟧",
+    "title": "⟦Ȧḓḓ ẇȯřķ īŧḗḿ⟧",
     "description": "⟦Şḗŀḗƈŧ ȧ ẇȯřķ īŧḗḿ ŧȯ ȧḓḓ ŧȯ ŧīḿḗşħḗḗŧ⟧",
     "close": "⟦Ƈŀȯşḗ ȧḓḓ ẇȯřķ īŧḗḿ ḓīȧŀȯɠ⟧",
     "focus": "⟦Ƒȯƈŭş ȯƞ ȧḓḓ ẇȯřķ īŧḗḿ ḓīȧŀȯɠ⟧"
@@ -528,7 +524,7 @@
       "DRAFT": "⟦Ḓřȧƒŧ⟧",
       "SUBMITTED": "⟦Şŭƀḿīŧŧḗḓ⟧",
       "APPROVED": "⟦Ȧƥƥřȯṽḗḓ⟧",
-      "CHANGES_REQUESTED": "⟦Ƈħȧƞɠḗş Řḗʠŭḗşŧḗḓ⟧",
+      "CHANGES_REQUESTED": "⟦Ƈħȧƞɠḗş řḗʠŭḗşŧḗḓ⟧",
       "UNKNOWN": "⟦Ŭƞķƞȯẇƞ⟧"
     },
     "sheetHint": "⟦Ŧīḿḗ şħḗḗŧ: {{range}} · {{status}}⟧",
@@ -553,7 +549,7 @@
     "entryNotFound": "⟦Ŧīḿḗ ḗƞŧřẏ ƞȯŧ ƒȯŭƞḓ.⟧",
     "entryMissingSheet": "⟦Ŧħīş ŧīḿḗ ḗƞŧřẏ īş ƞȯŧ ȧŧŧȧƈħḗḓ ŧȯ ȧ ŧīḿḗ şħḗḗŧ, şȯ īŧ ƈȧƞ’ŧ ƀḗ ḗḓīŧḗḓ ħḗřḗ.⟧",
     "entryMissingPeriod": "⟦Ŧħḗ ŧīḿḗ şħḗḗŧ ƒȯř ŧħīş ḗƞŧřẏ īş ḿīşşīƞɠ īŧş ƥḗřīȯḓ ȧƞḓ ƈȧƞ’ŧ ƀḗ ȯƥḗƞḗḓ.⟧",
-    "noPeriods": "⟦Ƞȯ ŧīḿḗ ƥḗřīȯḓş ȧřḗ şḗŧ ŭƥ ẏḗŧ, şȯ ŧīḿḗ ƈȧƞ’ŧ ƀḗ ḗƞŧḗřḗḓ. Ȧşķ ȧƞ ȧḓḿīƞīşŧřȧŧȯř ŧȯ ƈřḗȧŧḗ ŧīḿḗ ƥḗřīȯḓş ŭƞḓḗř Şḗŧŧīƞɠş → Ŧīḿḗ Ḗƞŧřẏ.⟧",
+    "noPeriods": "⟦Ƞȯ ŧīḿḗ ƥḗřīȯḓş ȧřḗ şḗŧ ŭƥ ẏḗŧ, şȯ ŧīḿḗ ƈȧƞ’ŧ ƀḗ ḗƞŧḗřḗḓ. Ȧşķ ȧƞ ȧḓḿīƞīşŧřȧŧȯř ŧȯ ƈřḗȧŧḗ ŧīḿḗ ƥḗřīȯḓş ŭƞḓḗř Şḗŧŧīƞɠş → Ŧīḿḗ ḗƞŧřẏ.⟧",
     "noEditablePeriods": "⟦Ḗṽḗřẏ ŧīḿḗ şħḗḗŧ īş şŭƀḿīŧŧḗḓ ȯř ȧƥƥřȯṽḗḓ, şȯ ŧħḗřḗ īş ƞȯ ḓȧẏ ŧȯ ȧḓḓ ŧīḿḗ ŧȯ. Ȧşķ ȧƞ ȧƥƥřȯṽḗř ŧȯ řḗȯƥḗƞ ȧ şħḗḗŧ, ȯř ȧƞ ȧḓḿīƞīşŧřȧŧȯř ŧȯ ȧḓḓ ȧ ŧīḿḗ ƥḗřīȯḓ.⟧",
     "prepareFailed": "⟦Ȧƞ ḗřřȯř ȯƈƈŭřřḗḓ ẇħīŀḗ ƥřḗƥȧřīƞɠ ŧħḗ ŧīḿḗ ḗƞŧřẏ. Ƥŀḗȧşḗ ŧřẏ ȧɠȧīƞ.⟧",
     "periodRange": "⟦{{start}} – {{end}}⟧"
@@ -607,7 +603,7 @@
     "pausedNotice_many": "⟦Ŧřȧƈķḗḓ {{active}} ȧƈřȯşş {{count}} şḗɠḿḗƞŧş (ƥȧŭşḗḓ {{paused}})⟧"
   },
   "timeSheet": {
-    "reflectionLabel": "⟦Ŧīḿḗ Şħḗḗŧ Ḿȧƞȧɠḗḿḗƞŧ⟧",
+    "reflectionLabel": "⟦Ŧīḿḗ şħḗḗŧ ḿȧƞȧɠḗḿḗƞŧ⟧",
     "delegationDisabledPrefix": "⟦Ḓḗŀḗɠȧŧḗḓ ŧīḿḗ ḗƞŧřẏ īş ƈŭřřḗƞŧŀẏ ḓīşȧƀŀḗḓ. Ḗƞȧƀŀḗ ŧħḗ⟧",
     "delegationDisabledSuffix": "⟦ƒḗȧŧŭřḗ ƒŀȧɠ ŧȯ ḗḓīŧ ȯŧħḗř ŭşḗřş' ŧīḿḗ şħḗḗŧş.⟧"
   }

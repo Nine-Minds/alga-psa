@@ -149,12 +149,12 @@ const ScheduleViewPanel: React.FC<ScheduleViewPanelProps> = ({
       <div className="flex flex-col mb-4 gap-4 pb-4">
         <div className="flex justify-between items-center">
           <h2 className="text-xl font-bold text-[rgb(var(--color-text-900))]">
-            {t('page.title', { defaultValue: 'Technician Dispatch' })}
+            {t('page.title', { defaultValue: 'Technician dispatch' })}
           </h2>
           <div className="flex items-center gap-4">
             {/* Show Inactive Users Switch */}
             <SwitchWithLabel
-              label={t('schedule.showInactive', { defaultValue: 'Show Inactive Users' })}
+              label={t('schedule.showInactive', { defaultValue: 'Show inactive users' })}
               checked={showInactiveUsers}
               onCheckedChange={onShowInactiveUsersChange || (() => {})}
             />

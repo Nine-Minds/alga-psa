@@ -69,10 +69,10 @@ function renderList(fields: string[]) {
 }
 
 describe('ClientTaskListView start date', () => {
-  it('shows a Start Date column before Due Date when the project enables it', () => {
+  it('shows a Start date column before Due date when the project enables it', () => {
     const { headers, text } = renderList(['task_name', 'start_date', 'due_date']);
-    expect(headers).toContain('Start Date');
-    expect(headers.indexOf('Start Date')).toBe(headers.indexOf('tasks.dueDate') - 1);
+    expect(headers).toContain('Start date');
+    expect(headers.indexOf('Start date')).toBe(headers.indexOf('tasks.dueDate') - 1);
     expect(text).toContain('Rack the switch');
     expect(text).toContain('Oct 5, 2026');
     expect(text).toContain('Oct 9, 2026');
@@ -87,7 +87,7 @@ describe('ClientTaskListView start date', () => {
 
   it('shows neither the column nor the date when the project has not enabled it', () => {
     const { headers, text } = renderList(['task_name', 'due_date']);
-    expect(headers).not.toContain('Start Date');
+    expect(headers).not.toContain('Start date');
     expect(text).toContain('Rack the switch');
     // The start date is in the task data here, yet must not be rendered.
     expect(text).not.toContain('Oct 5, 2026');

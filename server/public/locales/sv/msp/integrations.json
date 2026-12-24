@@ -95,7 +95,6 @@
         "noKindOptions": "Inga användbara poster av den här typen hittades i den anslutna organisationen.",
         "realmIdLabel": "Realm-ID",
         "saveMapping": "Spara mappning",
-        "saving": "Sparar…",
         "selectPlaceholder": "Välj {{field}}…"
       },
       "manager": {
@@ -748,7 +747,6 @@
           "saveFailed": "Det gick inte att spara schemat.",
           "saved": "Schemat har sparats.",
           "savedPending": "Inställningen har sparats. Själva schemat uppdateras vid bakgrundsprocessens nästa avstämning.",
-          "saving": "Sparar…",
           "title": "Automatisk synkronisering"
         },
         "sideRail": {
@@ -873,7 +871,6 @@
           "runInitialSync": "Kör första synkroniseringen",
           "runInitialSyncRunning": "Startar första synkroniseringen…",
           "saveFieldSync": "Spara inställningar för fältsynkronisering",
-          "savingFieldSync": "Sparar…",
           "syncAll": "Synkronisera alla klientorganisationer nu",
           "syncAllStarting": "Startar…"
         },
@@ -1001,7 +998,6 @@
           "save": "Spara regler",
           "saveFailed": "Det gick inte att spara fältreglerna.",
           "saved": "Fältreglerna har sparats.",
-          "saving": "Sparar…",
           "title": "Fältregler"
         },
         "guidedStep": {
@@ -1214,7 +1210,6 @@
         "title": "Konfigurera Microsoft Entra"
       },
       "summary": {
-        "backToIntegrations": "Tillbaka till integrationer",
         "description": "Identifiera de klientorganisationer du hanterar, mappa dem till kunder och håll kontakterna synkroniserade.",
         "open": "Öppna",
         "title": "Microsoft Entra"
@@ -1261,7 +1256,6 @@
       },
       "tenantMapping": {
         "actions": {
-          "cancel": "Avbryt",
           "confirmSelected": "Bekräfta valda mappningar",
           "confirming": "Bekräftar…",
           "import": "Importera som ny kund",
@@ -1352,7 +1346,6 @@
         "invalidPattern": "Ogiltigt reguljärt uttryck.",
         "addPattern": "Lägg till mönster",
         "remove": "Ta bort",
-        "saving": "Sparar…",
         "saveFailed": "Det gick inte att spara importfiltret.",
         "broadGroupWarning": "Det här filtret inkluderar eller utesluter en bred grupp, till exempel All Users. Kontrollera effekten innan du sparar.",
         "deactivateExcludedContacts": "Inaktivera länkade kontakter som utesluts av det här filtret",
@@ -1383,9 +1376,7 @@
           "disconnectProviders": "Koppla från Google-anslutningar",
           "refresh": "Uppdatera",
           "resetProviders": "Koppla från Google-anslutningar",
-          "resetting": "Återställer…",
-          "save": "Spara",
-          "saving": "Sparar…"
+          "resetting": "Återställer…"
         },
         "afterSaveNotice": "Auktorisera Gmail och Google Kalender igen från respektive integrationssida efter att du sparat. Befintliga Google-anslutningar för e-post och kalender migreras inte. Personalinloggningen använder den sparade Google OAuth-klienten och klienthemligheten.",
         "consoleLink": "Google Cloud Console",
@@ -1500,7 +1491,6 @@
           "import": "Importera",
           "importing": "Importerar…",
           "save": "Spara mappningar",
-          "saving": "Sparar…",
           "discard": "Kasta ändringar"
         },
         "counters": {
@@ -1601,7 +1591,6 @@
           "refresh": "Hämta företag",
           "refreshing": "Hämtar…",
           "save": "Spara mappningar",
-          "saving": "Sparar…",
           "discard": "Kasta ändringar"
         },
         "counters": {
@@ -1677,8 +1666,7 @@
         },
         "excludeOption": "Importera inte",
         "buttons": {
-          "save": "Spara layoutmappning",
-          "saving": "Sparar…"
+          "save": "Spara layoutmappning"
         },
         "success": {
           "saved": "Mappningen av tillgångslayouter har sparats."
@@ -1813,7 +1801,6 @@
           "suggest": "Föreslå utifrån layouten",
           "suggesting": "Föreslår...",
           "save": "Spara kontaktsynkroniseringen",
-          "saving": "Sparar...",
           "run": "Synkronisera kontakter nu",
           "running": "Synkroniserar...",
           "clear": "Koppla bort",
@@ -1871,7 +1858,6 @@
         },
         "buttons": {
           "save": "Spara synkroniseringen av kunskapsbasen",
-          "saving": "Sparar...",
           "run": "Synkronisera kunskapsbasen nu",
           "running": "Synkroniserar...",
           "clear": "Koppla bort",
@@ -2032,7 +2018,6 @@
           "boundProfileLabel": "Microsoft-app",
           "createFirst": "Skapa en app först",
           "needsAttention": "Kräver konfiguration",
-          "saving": "Sparar…",
           "selectProfile": "Välj en app",
           "unbound": "Inte kopplad",
           "noCapablePlaceholder": "Ingen aktiverad app"
@@ -2100,8 +2085,6 @@
           "displayName": "Visningsnamn",
           "displayNamePlaceholder": "Acmes produktionsapp",
           "editTitle": "Redigera Microsoft-appregistrering",
-          "saveChanges": "Spara ändringar",
-          "saving": "Sparar…",
           "setDefault": "Ange som standardapp för Microsoft",
           "setDefaultHelp": "Vissa konfigurationsflöden behöver fortfarande en standardapp. Tjänstevalen ovan avgör vilken app varje tjänst använder.",
           "storedSecretHint": "Lagrad hemlighet: {{secret}}. Lämna fältet tomt för att behålla den oförändrad.",
@@ -2256,7 +2239,6 @@
           "reconnect": "Återanslut QuickBooks",
           "refresh": "Uppdatera",
           "saveCredentials": "Spara QuickBooks-autentiseringsuppgifter",
-          "saving": "Sparar…",
           "retryDisconnect": "Försök koppla från igen",
           "forceFinalizeDisconnect": "Tvinga slutförande"
         },
@@ -2421,7 +2403,6 @@
         "depositAccount": "Insättningskonto",
         "makeDefault": "Ange som standard",
         "noDefault": "Ingen standard",
-        "saving": "Sparar…",
         "undepositedFunds": "Undeposited Funds (standard)",
         "catalogLoadError": "Det gick inte att läsa in konfigurationsalternativ för QuickBooks-synkronisering.",
         "healthCardTitleProvider": "Synkroniseringsaktivitet för {{provider}}",
@@ -2549,8 +2530,7 @@
           "moveUp": "Flytta upp",
           "savePolling": "Spara avfrågningsinställningar",
           "saveRule": "Spara regel",
-          "saveWindow": "Spara tidsfönster",
-          "saving": "Sparar…"
+          "saveWindow": "Spara tidsfönster"
         },
         "days": {
           "sun": "Sön",
@@ -2773,7 +2753,6 @@
           "clientSecretPlaceholder": "Ange din NinjaOne-klienthemlighet",
           "clientSecretUpdatePlaceholder": "Ange en ny hemlighet för att uppdatera",
           "secretMaskedLabel": "Hemlighet",
-          "saving": "Sparar…",
           "save": "Spara autentiseringsuppgifter"
         },
         "region": {
@@ -2868,7 +2847,6 @@
         "configure": "Konfigurera integration",
         "selected": "{{title}} har valts",
         "title": "RMM-integrationer",
-        "backToList": "Alla RMM-integrationer",
         "loadingProvider": "Läser in integrationsinställningar för {{title}}…",
         "status": {
           "connected": "Ansluten",
@@ -2885,8 +2863,6 @@
           "ingestSoftware": "Läs in programvara",
           "ingesting": "Läser in…",
           "refresh": "Uppdatera",
-          "save": "Spara",
-          "saving": "Sparar…",
           "syncAlerts": "Synkronisera larm",
           "syncClients": "Synkronisera kunder",
           "syncDevices": "Synkronisera enheter",
@@ -3131,8 +3107,6 @@
         "actions": {
           "disconnect": "Koppla från",
           "refresh": "Uppdatera",
-          "saving": "Sparar...",
-          "save": "Spara",
           "testing": "Testar...",
           "testConnection": "Testa anslutning",
           "disconnecting": "Kopplar från...",
@@ -3599,8 +3573,7 @@
           "ingestEscalationsHelp": "Eskaleringar använder samma inställningar för tavla, kategori, prioritetsmappning och automatisk stängning som incidenter. En eskalering som omfattar flera organisationer skapar ett ärende per organisation.",
           "closedStatus": "Status för stängt ärende",
           "selectStatus": "Välj status",
-          "save": "Spara ärendefördelning",
-          "saving": "Sparar…"
+          "save": "Spara ärendefördelning"
         },
         "messages": {
           "connected": "Ansluten till Huntress-kontot ”{{account}}”. Slutför konfigurationen av ärendefördelning nedan för att börja skapa ärenden.",
@@ -3666,8 +3639,7 @@
         "lastAnySyncNever": "Ingen enhetssynkronisering av någon typ har körts ännu.",
         "lastSyncError": "Den senaste synkroniseringen misslyckades: {{error}}",
         "actions": {
-          "save": "Spara synkroniseringsschema",
-          "saving": "Sparar…"
+          "save": "Spara synkroniseringsschema"
         },
         "success": {
           "saved": "Enhetssynkroniseringsschemat har sparats. Schemaläggaren tillämpar det inom några minuter."
@@ -3968,7 +3940,6 @@
           "resetChallenge": "Återställ verifieringsuppgift",
           "revoke": "Återkalla",
           "saveDomains": "Spara domäner",
-          "saving": "Sparar…",
           "verify": "Verifiera"
         },
         "addDomainLabel": "Lägg till inloggningsdomän",
@@ -4056,9 +4027,7 @@
             "description": "Tillåt snabbåtgärder för svar som är synliga för kunden.",
             "label": "Svara kontakten"
           },
-          "saveChanges": "Spara ändringar",
           "saveDraft": "Spara utkast",
-          "saving": "Sparar…",
           "teamsActive": "Teams är aktivt",
           "changeStatus": {
             "label": "Ändra status",
@@ -4699,7 +4668,6 @@
           "reconnect": "Återanslut Xero",
           "refresh": "Uppdatera",
           "saveCredentials": "Spara Xero-autentiseringsuppgifter",
-          "saving": "Sparar…",
           "retryDisconnect": "Försök koppla från igen",
           "forceFinalizeDisconnect": "Tvinga slutförande",
           "replaceCredentials": "Ersätt autentiseringsuppgifter"
@@ -4883,6 +4851,28 @@
           "prerequisite": "Konfigurera Microsoft Teams-integrationen först – Teams Phone återanvänder dess Microsoft-profil.",
           "label": "Teams Phone"
         },
+        "zoomPhone": {
+          "label": "Zoom Phone",
+          "description": "Logga Zoom Phone-samtal, identifiera uppringare och skapa ärenden från röstmeddelanden.",
+          "accountId": "Konto-ID",
+          "clientId": "Klient-ID",
+          "clientSecret": "Klienthemlighet",
+          "webhookSecret": "Hemlig webhook-token",
+          "eventUrl": "URL för händelseaviseringar",
+          "copy": "Kopiera",
+          "copied": "URL:en har kopierats",
+          "scopes": "Obligatoriska behörighetsomfång",
+          "test": "Testa",
+          "connect": "Anslut",
+          "disconnect": "Koppla från",
+          "passed": "Ansluten till Zoom Phone.",
+          "voicemail": "Skapa ärenden för matchade röstmeddelanden",
+          "badCredentials": "Kontrollera konto-ID, klient-ID och hemligheter.",
+          "missingScopes": "Bevilja de behörighetsomfång som krävs för Zoom Phone.",
+          "requestFailed": "Begäran misslyckades. Försök igen.",
+          "permission": "Du behöver behörighet att hantera systeminställningar.",
+          "heading": "Zoom Phone · OAuth mellan servrar"
+        },
         "threecx": {
           "label": "3CX",
           "description": "Registrera 3CX-samtal som interaktioner och identifiera uppringare i 3CX-klienten via CRM-mallen.",
@@ -5029,11 +5019,25 @@
         "resolved": "Löst"
       },
       "callsPanel": {
-        "title": "Samtal"
+        "title": "Samtal",
+        "errors": {
+          "chooseClient": "Kontakten är inte kopplad till någon kund. Välj en kund i stället.",
+          "assignToLink": "Tilldela samtalet till en kund innan du länkar ett ärende.",
+          "ticketClient": "Välj ett ärende för samma kund som samtalet.",
+          "actionDenied": "Du har inte behörighet att utföra den här åtgärden.",
+          "changed": "Posten är inte längre tillgänglig. Uppdatera listan och försök igen.",
+          "partyMismatch": "Kunden eller kontakten i interaktionen stämmer inte med samtalet. Rätta interaktionen och försök igen.",
+          "alreadyLinked": "Samtalets interaktion är redan kopplad till ett ärende.",
+          "failed": "Begäran misslyckades. Försök igen.",
+          "permission": "Du har inte behörighet att skapa ärenden.",
+          "assign": "Koppla samtalet till en kund innan du skapar ett ärende.",
+          "board": "Ange en standardtavla och en öppen status för ärenden.",
+          "priority": "Ange en standardprioritet för standardtavlan."
+        }
       },
       "recentCalls": {
         "title": "Senaste samtal",
-        "description": "Registreras efter varje avslutat samtal – Microsoft Graph publicerar samtalsposter i efterhand, så detta är historik och inte ett realtidsflöde.",
+        "description": "Samtal visas här när de har avslutats.",
         "empty": "Inga samtal har registrerats ännu.",
         "createTicket": "Skapa ärende",
         "openTicket": "Öppna ärende",
@@ -5045,6 +5049,7 @@
         "title": "Samtal som behöver kopplas",
         "description": "Nummer som vi inte kunde matcha och nummer som delas av flera kontakter. När du kopplar ett samtal placeras det på rätt tidslinje.",
         "empty": "Alla registrerade samtal har kopplats.",
+        "restricted": "Du har inte behörighet att visa samtal som behöver kopplas.",
         "assignTo": "Tilldela till",
         "searchPlaceholder": "Sök kontakter och kunder…",
         "noTargets": "Inga matchande kontakter eller kunder.",
@@ -5133,6 +5138,173 @@
           "nonInventory": "Icke-lagerförd artikel",
           "inventory": "Lagerförd artikel"
         }
+      }
+    },
+    "salesbuildr": {
+      "proFeature": {
+        "description": "Salesbuildr-integrationen finns i Enterprise Edition."
+      },
+      "title": "Salesbuildr",
+      "description": "AlgaPSA skickar kunder, kontakter, produkter med priser och lagernivåer till ditt Salesbuildr-konto. Inget läses tillbaka utom för att matcha poster.",
+      "loading": "Läser in Salesbuildr-inställningar...",
+      "connection": {
+        "active": "Ansluten",
+        "inactive": "Inte ansluten",
+        "host": "Salesbuildr-adress",
+        "hostHelp": "Din Salesbuildr-adress, till exempel https://yourcompany.salesbuildr.com, eller https://yourcompany.eu1-salesbuildr.com för EU-konton. Du kan också klistra in API-adressen som slutar med /public-api.",
+        "apiKey": "API-nyckel",
+        "apiKeyStored": "En nyckel är sparad. Ange en ny för att ersätta den.",
+        "apiKeyHelp": "Skapa en nyckel för det offentliga API:et i Salesbuildr. Den sparas som en hemlighet och visas aldrig igen.",
+        "saved": "Anslutningen har sparats. Testa den för att slå på integrationen.",
+        "test": "Testa anslutningen",
+        "tested": "Ansluten. AlgaPSA letar nu efter matchande poster.",
+        "disconnect": "Koppla från",
+        "disconnected": "Salesbuildr är frånkopplat.",
+        "disconnectTitle": "Vill du koppla från Salesbuildr?",
+        "disconnectMessage": "API-nyckeln tas bort och synkroniseringen upphör. Posterna i Salesbuildr ändras inte, och länkarna behålls om du ansluter samma konto igen."
+      },
+      "phases": {
+        "client": "Företag",
+        "contact": "Kontakter",
+        "service": "Produkter",
+        "stock": "Lager"
+      },
+      "status": {
+        "title": "Synkroniseringsstatus",
+        "running": "En synkronisering pågår eller börjar strax.",
+        "lastRun": "Senaste körning {{time}}: {{result}}",
+        "never": "Ingen synkronisering har körts ännu.",
+        "syncNow": "Synkronisera nu",
+        "queued": "Synkroniseringen börjar strax.",
+        "partialHelp": "Den senaste körningen avbröts i förtid, oftast på grund av Salesbuildrs gräns för antal anrop. Nästa körning fortsätter där den slutade.",
+        "states": {
+          "idle": "inte startad",
+          "running": "pågår",
+          "completed": "slutförd",
+          "partial": "delvis slutförd",
+          "failed": "misslyckad"
+        },
+        "outcomes": {
+          "ok": "Slutfört",
+          "partial": "Delvis slutfört",
+          "failed": "Misslyckades",
+          "skipped": "Inte körd"
+        },
+        "columns": {
+          "type": "Typ",
+          "result": "Resultat",
+          "checked": "Kontrollerade",
+          "sent": "Skickade",
+          "attention": "Behöver åtgärdas",
+          "finished": "Klar"
+        }
+      },
+      "setup": {
+        "help": "Granska matchningarna nedan först. Inget skapas eller ändras i Salesbuildr förrän du slutför konfigurationen.",
+        "finish": "Slutför konfigurationen",
+        "finished": "Konfigurationen är slutförd. Den första fullständiga synkroniseringen börjar strax.",
+        "finishTitle": "Slutföra konfigurationen och börja synkronisera?",
+        "finishMessage": "AlgaPSA skapar nya poster i Salesbuildr ({{create}}) och uppdaterar dem du har länkat. Matchningar som väntar på granskning ({{review}}) skickas inte förrän du har bestämt dig."
+      },
+      "settings": {
+        "title": "Synkroniseringsinställningar",
+        "description": "Vad som skickas till Salesbuildr och hur ofta.",
+        "interval": "Synkronisera var",
+        "intervalOption": "{{minutes}}:e minut",
+        "defaultCategory": "Standardkategori i Salesbuildr",
+        "defaultCategoryHelp": "Salesbuildr kräver en kategori för varje ny produkt. Läs in listan för att välja en, och om du vill en annan för varje AlgaPSA-kategori.",
+        "noCategory": "Ingen standardkategori",
+        "useDefault": "Använd standardkategorin",
+        "loadCategories": "Läs in kategorier",
+        "includeServices": "Skicka även tjänster",
+        "includeServicesHelp": "Tjänster skickas som produkter. Tjänster med fast pris markeras som månatliga.",
+        "stock": "Skicka lagernivåer",
+        "stockHelp": "För produkter med lagerhållning. Reserverat och spärrat lager räknas inte, och inte heller lager som förvaras åt en kund.",
+        "mode": "Så skickas lagret",
+        "modeTotal": "En summa för de valda platserna",
+        "modePerLocation": "Separat för varje plats",
+        "locationIdsHelp": "Salesbuildr listar inte sina platser, så fråga Salesbuildr efter ID för var och en. Platser utan ID skickas inte.",
+        "locationIdPlaceholder": "Plats-ID i Salesbuildr",
+        "save": "Spara inställningar",
+        "saved": "Inställningarna har sparats."
+      },
+      "records": {
+        "title": "Postmappning",
+        "description": "Hur AlgaPSA-poster är länkade till Salesbuildr. Ändringar gäller från nästa synkronisering.",
+        "counts": "Länkade: {{linked}} · Väntar på att skickas: {{pending}} · Att granska: {{review}} · Problem: {{failed}} · Undantagna: {{excluded}}",
+        "search": "Sök på namn",
+        "empty": "Inga matchande poster.",
+        "companyNumberNote": "Salesbuildr kräver ett företagsnummer och visar inte det nuvarande. När du länkar ett företag ersätts dess nummer med ett från AlgaPSA.",
+        "confirmAll": "Bekräfta alla entydiga matchningar",
+        "confirmedCount": "Bekräftade matchningar: {{confirmed}}.",
+        "saved": "Sparat. Det gäller från nästa synkronisering.",
+        "filters": {
+          "all": "Alla poster",
+          "review": "Att granska",
+          "pending": "Väntar på att skickas",
+          "linked": "Länkade",
+          "attention": "Behöver åtgärdas",
+          "excluded": "Undantagna"
+        },
+        "columns": {
+          "name": "AlgaPSA-post",
+          "match": "Salesbuildr-post",
+          "status": "Status",
+          "actions": "Åtgärder"
+        },
+        "statuses": {
+          "proposed": "Granska matchning",
+          "create": "Skapas",
+          "confirmed": "Länkas",
+          "excluded": "Undantagen",
+          "synced": "Synkroniserad",
+          "error": "Har problem",
+          "inactive": "Inaktiv i Salesbuildr"
+        },
+        "actions": {
+          "confirm": "Bekräfta",
+          "create": "Skapa i Salesbuildr",
+          "exclude": "Undanta",
+          "include": "Ta med igen",
+          "change": "Välj en annan",
+          "retry": "Försök igen"
+        },
+        "issues": {
+          "no_price": "Inget pris gäller i dag i din standardvaluta, så produkten erbjuds inte.",
+          "no_category": "Välj en standardkategori i Salesbuildr innan produkten kan skapas."
+        },
+        "stockIssues": {
+          "no_cost": "Lagret skickas inte: produkten har ingen kostnad i din standardvaluta.",
+          "rejected": "Salesbuildr nekade lageruppdateringen. Ett nytt försök görs vid nästa synkronisering."
+        },
+        "dialog": {
+          "title": "Länka {{name}}",
+          "help": "Sök i Salesbuildr och välj posten som den här ska länkas till.",
+          "search": "Sök i Salesbuildr",
+          "noResults": "Inget hittades.",
+          "select": "Länka"
+        }
+      },
+      "errors": {
+        "not_configured": "Salesbuildr är inte konfigurerat ännu.",
+        "invalid_host": "Ange en adress som https://yourcompany.salesbuildr.com eller https://yourcompany.eu1-salesbuildr.com.",
+        "invalid_settings": "Inställningarna är inte giltiga. Kontrollera att minst en lagerplats är vald.",
+        "missing_api_key": "Ange API-nyckeln för Salesbuildr. En annan adress behöver en egen nyckel.",
+        "unauthorized": "Salesbuildr nekade API-nyckeln.",
+        "forbidden": "Du har inte behörighet att göra detta, eller så saknar API-nyckeln åtkomst.",
+        "not_found": "Posten finns inte längre i Salesbuildr.",
+        "rate_limited": "Salesbuildr begränsar antalet anrop. Försök igen om några minuter.",
+        "rejected": "Salesbuildr nekade posten.",
+        "unavailable": "Det gick inte att nå Salesbuildr.",
+        "address_refused": "Salesbuildr-adressen leder inte till en offentlig internetadress.",
+        "bad_response": "Salesbuildr skickade ett svar som AlgaPSA inte kunde läsa.",
+        "conflict": "Den här Salesbuildr-posten är redan länkad till en annan post.",
+        "already_running": "En synkronisering pågår fortfarande. Försök igen när den är klar.",
+        "configuration_changed": "Anslutningen ändrades under testet. Testa den igen.",
+        "inactive": "Testa anslutningen först.",
+        "tier": "Salesbuildr kräver Pro-planen.",
+        "cancelled": "Begäran avbröts.",
+        "internal": "Något gick fel. Försök igen."
       }
     }
   },

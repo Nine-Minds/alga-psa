@@ -13,8 +13,8 @@ export const ASSET_SPEC_OPTIONS = {
     { value: 'switch', label: 'Switch' },
     { value: 'router', label: 'Router' },
     { value: 'firewall', label: 'Firewall' },
-    { value: 'access_point', label: 'Access Point' },
-    { value: 'load_balancer', label: 'Load Balancer' },
+    { value: 'access_point', label: 'Access point' },
+    { value: 'load_balancer', label: 'Load balancer' },
   ],
   mobileOs: [
     { value: 'ios', label: 'iOS' },
@@ -43,16 +43,16 @@ export interface AssetSpecField {
 }
 
 const OS_FIELDS: AssetSpecField[] = [
-  { key: 'os_type', labelKey: 'osType', label: 'OS Type', options: 'os' },
-  { key: 'os_version', labelKey: 'osVersion', label: 'OS Version' },
+  { key: 'os_type', labelKey: 'osType', label: 'OS type', options: 'os' },
+  { key: 'os_version', labelKey: 'osVersion', label: 'OS version' },
 ];
 /** Model for asset types whose extension table has no `model` column. */
 const BASE_MODEL_FIELD: AssetSpecField = { key: 'model', labelKey: 'model', label: 'Model', baseColumn: 'model' };
 /** Model for asset types that carry their own `model` column (mobile_device, printer). */
 const EXTENSION_MODEL_FIELD: AssetSpecField = { key: 'model', labelKey: 'model', label: 'Model' };
 const CPU_FIELDS: AssetSpecField[] = [
-  { key: 'cpu_model', labelKey: 'cpuModel', label: 'CPU Model' },
-  { key: 'cpu_cores', labelKey: 'cpuCores', label: 'CPU Cores', type: 'number' },
+  { key: 'cpu_model', labelKey: 'cpuModel', label: 'CPU model' },
+  { key: 'cpu_cores', labelKey: 'cpuCores', label: 'CPU cores', type: 'number' },
   { key: 'ram_gb', labelKey: 'ramGb', label: 'RAM (GB)', type: 'number' },
 ];
 
@@ -61,17 +61,17 @@ export const BUILTIN_ASSET_SPEC_FIELDS: Record<string, readonly AssetSpecField[]
     BASE_MODEL_FIELD,
     ...OS_FIELDS,
     ...CPU_FIELDS,
-    { key: 'storage_type', labelKey: 'storageType', label: 'Storage Type', options: 'storage' },
-    { key: 'storage_capacity_gb', labelKey: 'storageCapacityGb', label: 'Storage Capacity (GB)', type: 'number' },
-    { key: 'gpu_model', labelKey: 'gpuModel', label: 'GPU Model' },
+    { key: 'storage_type', labelKey: 'storageType', label: 'Storage type', options: 'storage' },
+    { key: 'storage_capacity_gb', labelKey: 'storageCapacityGb', label: 'Storage capacity (GB)', type: 'number' },
+    { key: 'gpu_model', labelKey: 'gpuModel', label: 'GPU model' },
   ],
   network_device: [
     BASE_MODEL_FIELD,
-    { key: 'device_type', labelKey: 'deviceType', label: 'Device Type', options: 'network', defaultValue: 'switch' },
+    { key: 'device_type', labelKey: 'deviceType', label: 'Device type', options: 'network', defaultValue: 'switch' },
     { key: 'management_ip', labelKey: 'managementIp', label: 'Management IP' },
-    { key: 'port_count', labelKey: 'portCount', label: 'Port Count', type: 'number' },
-    { key: 'firmware_version', labelKey: 'firmwareVersion', label: 'Firmware Version' },
-    { key: 'power_draw_watts', labelKey: 'powerDrawWatts', label: 'Power Draw (Watts)', type: 'number' },
+    { key: 'port_count', labelKey: 'portCount', label: 'Port count', type: 'number' },
+    { key: 'firmware_version', labelKey: 'firmwareVersion', label: 'Firmware version' },
+    { key: 'power_draw_watts', labelKey: 'powerDrawWatts', label: 'Power draw (watts)', type: 'number' },
     { key: 'supports_poe', labelKey: 'supportsPoe', label: 'Supports PoE', type: 'boolean' },
   ],
   server: [
@@ -79,26 +79,26 @@ export const BUILTIN_ASSET_SPEC_FIELDS: Record<string, readonly AssetSpecField[]
     ...OS_FIELDS,
     ...CPU_FIELDS,
     { key: 'primary_ip', labelKey: 'primaryIp', label: 'Primary IP' },
-    { key: 'raid_config', labelKey: 'raidConfig', label: 'RAID Config' },
-    { key: 'is_virtual', labelKey: 'virtualMachine', label: 'Virtual Machine', type: 'boolean' },
+    { key: 'raid_config', labelKey: 'raidConfig', label: 'RAID config' },
+    { key: 'is_virtual', labelKey: 'virtualMachine', label: 'Virtual machine', type: 'boolean' },
     { key: 'hypervisor', labelKey: 'hypervisor', label: 'Hypervisor', when: 'is_virtual' },
   ],
   mobile_device: [
     EXTENSION_MODEL_FIELD,
-    { key: 'os_type', labelKey: 'osType', label: 'OS Type', options: 'mobileOs' },
-    { key: 'os_version', labelKey: 'osVersion', label: 'OS Version' },
+    { key: 'os_type', labelKey: 'osType', label: 'OS type', options: 'mobileOs' },
+    { key: 'os_version', labelKey: 'osVersion', label: 'OS version' },
     { key: 'imei', labelKey: 'imei', label: 'IMEI' },
-    { key: 'phone_number', labelKey: 'phoneNumber', label: 'Phone Number' },
+    { key: 'phone_number', labelKey: 'phoneNumber', label: 'Phone number' },
     { key: 'carrier', labelKey: 'carrier', label: 'Carrier' },
-    { key: 'is_supervised', labelKey: 'supervisedDevice', label: 'Supervised Device', type: 'boolean' },
+    { key: 'is_supervised', labelKey: 'supervisedDevice', label: 'Supervised device', type: 'boolean' },
   ],
   printer: [
     EXTENSION_MODEL_FIELD,
-    { key: 'ip_address', labelKey: 'ipAddress', label: 'IP Address' },
-    { key: 'monthly_duty_cycle', labelKey: 'monthlyDutyCycle', label: 'Monthly Duty Cycle', type: 'number' },
-    { key: 'is_network_printer', labelKey: 'networkPrinter', label: 'Network Printer', type: 'boolean' },
-    { key: 'supports_color', labelKey: 'colorSupport', label: 'Color Support', type: 'boolean' },
-    { key: 'supports_duplex', labelKey: 'duplexSupport', label: 'Duplex Support', type: 'boolean' },
+    { key: 'ip_address', labelKey: 'ipAddress', label: 'IP address' },
+    { key: 'monthly_duty_cycle', labelKey: 'monthlyDutyCycle', label: 'Monthly duty cycle', type: 'number' },
+    { key: 'is_network_printer', labelKey: 'networkPrinter', label: 'Network printer', type: 'boolean' },
+    { key: 'supports_color', labelKey: 'colorSupport', label: 'Color support', type: 'boolean' },
+    { key: 'supports_duplex', labelKey: 'duplexSupport', label: 'Duplex support', type: 'boolean' },
   ],
 };
 

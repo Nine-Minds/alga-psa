@@ -5,6 +5,10 @@ const createTenantKnexMock = vi.fn();
 const runWithTenantMock = vi.fn();
 const upsertOAuthAccountLinkMock = vi.fn();
 const handleEligibleClientPortalProvisioningMock = vi.fn();
+const revokeClientPortalUserSessionsInTrxMock = vi.fn(async () => ({
+  sessionsRevoked: 1,
+  ottsCleared: 0,
+}));
 
 /**
  * The role is assigned through addUserRoles (@alga-psa/db), which carries the
@@ -33,6 +37,7 @@ vi.mock('@ee/lib/auth/oauthAccountLinks', () => ({
 
 vi.mock('@ee/lib/integrations/entra/sync/clientPortalProvisioning', () => ({
   handleEligibleClientPortalProvisioning: handleEligibleClientPortalProvisioningMock,
+  revokeClientPortalUserSessionsInTrx: revokeClientPortalUserSessionsInTrxMock,
 }));
 
 function buildUser(overrides: Partial<EntraSyncUser> = {}): EntraSyncUser {
@@ -60,6 +65,11 @@ describe('workflow portal access actions', () => {
     runWithTenantMock.mockReset();
     upsertOAuthAccountLinkMock.mockReset();
     handleEligibleClientPortalProvisioningMock.mockReset();
+    revokeClientPortalUserSessionsInTrxMock.mockReset();
+    revokeClientPortalUserSessionsInTrxMock.mockResolvedValue({
+      sessionsRevoked: 1,
+      ottsCleared: 0,
+    });
     runWithTenantMock.mockImplementation(async (_tenant: string, fn: () => Promise<unknown>) => fn());
   });
 
@@ -183,6 +193,52 @@ describe('workflow portal access actions', () => {
 
     expect(deactivate).toEqual({ outcome: 'deactivated' });
     expect(reactivate).toEqual({ outcome: 'reactivated' });
+    expect(revokeClientPortalUserSessionsInTrxMock).toHaveBeenCalledTimes(1);
+    expect(revokeClientPortalUserSessionsInTrxMock).toHaveBeenCalledWith(
+      trxMock,
+      'tenant-403',
+      'user-403'
+    );
     expect(updateMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('F032: skips portal state mutation when workflowSetEntraManagedPortalAccessState targets a different owning client', async () => {
+    const updateMock = vi.fn(async () => 1);
+    const trxMock: any = vi.fn((table: string) => {
+      if (table === 'users') {
+        const chain: any = {
+          andWhereRaw: vi.fn(() => chain),
+          first: vi.fn(async () => ({
+            user_id: 'user-sibling-beta',
+            contact_id: 'contact-beta',
+            is_inactive: false,
+            client_portal_entra_metadata: { managed: true, clientId: 'client-beta' },
+          })),
+          update: updateMock,
+        };
+        return { where: vi.fn(() => chain) };
+      }
+      throw new Error(`Unexpected table ${table}`);
+    });
+    trxMock.fn = { now: vi.fn(() => 'db-now') };
+
+    createTenantKnexMock.mockResolvedValue({
+      knex: { transaction: vi.fn(async (cb: (trx: any) => Promise<unknown>) => cb(trxMock)) },
+    });
+
+    const { workflowSetEntraManagedPortalAccessState } = await import('@ee/lib/integrations/entra/sync/workflowPortalAccessActions');
+    const result = await workflowSetEntraManagedPortalAccessState({
+      tenantId: 'tenant-404',
+      entraTenantId: 'entra-tenant-404',
+      entraObjectId: 'entra-object-404',
+      clientId: 'client-alpha',
+      contactNameId: 'contact-alpha',
+      active: false,
+      reason: 'removed',
+    });
+
+    expect(result).toEqual({ outcome: 'none' });
+    expect(revokeClientPortalUserSessionsInTrxMock).not.toHaveBeenCalled();
+    expect(updateMock).not.toHaveBeenCalled();
   });
 });

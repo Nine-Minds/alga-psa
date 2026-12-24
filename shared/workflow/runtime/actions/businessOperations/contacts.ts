@@ -7,6 +7,10 @@ import { deleteEntityWithValidation } from '@alga-psa/core/server';
 import { getActionRegistryV2 } from '../../registries/actionRegistry';
 import { withWorkflowPicker, withWorkflowNotFoundPolicy, withWorkflowRequireOneOf } from '@alga-psa/event-schemas';
 import { ContactModel, clearContactLinksBeforeDelete } from '../../../../models/contactModel';
+import {
+  INVOICE_COPY_RECIPIENTS_TABLE,
+  removeInvoiceCopyRecipientsForContact,
+} from '../../../../billingClients/invoiceCopyRecipients';
 import { createContactAs, type ContactCreateActor } from '../../../../models/contactCreateCommand';
 import type {
   ContactEmailAddressInput as ContactModelEmailInput,
@@ -478,6 +482,7 @@ async function cleanupContactDeleteArtifacts(
     tagged_type: 'contact',
     tagged_id: contactId,
   });
+  await deleteFromTableIfExists(trx, tenant, INVOICE_COPY_RECIPIENTS_TABLE, { contact_name_id: contactId });
   await deleteFromTableIfExists(trx, tenant, 'contact_phone_numbers', { contact_name_id: contactId });
   await deleteFromTableIfExists(trx, tenant, 'contact_additional_email_addresses', { contact_name_id: contactId });
   await deleteFromTableIfExists(trx, tenant, 'comments', { contact_id: contactId });
@@ -1838,6 +1843,7 @@ export function registerContactActions(): void {
           await tenantScopedTable(tx, 'contacts')
             .where({ contact_name_id: input.contact_id })
             .update({ client_id: input.client_id, updated_at: new Date().toISOString() });
+          await removeInvoiceCopyRecipientsForContact(tx.trx, tx.tenantId, input.contact_id);
           after = await ensureContactExists(ctx, tx, input.contact_id);
         }
 
@@ -1926,6 +1932,7 @@ export function registerContactActions(): void {
           await tenantScopedTable(tx, 'contacts')
             .where({ contact_name_id: input.contact_id })
             .update({ client_id: input.target_client_id, updated_at: new Date().toISOString() });
+          await removeInvoiceCopyRecipientsForContact(tx.trx, tx.tenantId, input.contact_id);
           after = await ensureContactExists(ctx, tx, input.contact_id);
         }
 

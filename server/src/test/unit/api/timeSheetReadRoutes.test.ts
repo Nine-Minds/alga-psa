@@ -33,6 +33,7 @@ function makeService() {
       entries_by_day: {},
       approval_ready: true,
     })),
+    getCommentsForCaller: vi.fn(async () => [{ comment_id: 'c1', time_sheet_id: sheetA }]),
     search: vi.fn().mockResolvedValue([{ id: sheetB }]),
   };
 }
@@ -113,6 +114,13 @@ describe('time sheet read controllers', () => {
     expect(service.getTimeSheetSummary).not.toHaveBeenCalled();
   });
 
+  it('comments go through the caller-checked reader for the path sheet', async () => {
+    const res = await controller.getComments()(withParams(get(`/api/v1/time-sheets/${sheetA}/comments`), sheetA));
+    expect(res.status).toBe(200);
+    expect((await res.json()).data).toEqual([{ comment_id: 'c1', time_sheet_id: sheetA }]);
+    expect(service.getCommentsForCaller).toHaveBeenCalledWith(sheetA, expect.objectContaining({ userId }));
+  });
+
   it('search passes the query and filters to the service', async () => {
     const res = await controller.search()(get(`/api/v1/time-sheets/search?query=weekly&fields=user_name&user_ids=${userId}&approval_statuses=DRAFT,SUBMITTED&include_entries=true&limit=5`));
     expect(res.status).toBe(200);
@@ -185,9 +193,9 @@ describe('time sheet read controllers', () => {
 });
 
 describe('time sheet route files dispatch to the dedicated handlers', () => {
-  async function dispatch(modulePath: string, url: string, params?: { id: string }) {
+  async function dispatch(modulePath: string, url: string, params?: { id: string }, method: 'GET' | 'POST' = 'GET') {
     const calls: string[] = [];
-    const spies = ['list', 'getEntries', 'getSummary', 'search'] as const;
+    const spies = ['list', 'getEntries', 'getSummary', 'search', 'getComments', 'addComment'] as const;
     for (const name of spies) {
       vi.spyOn(ApiTimeSheetController.prototype, name).mockImplementation((() => async () => {
         calls.push(name);
@@ -195,7 +203,7 @@ describe('time sheet route files dispatch to the dedicated handlers', () => {
       }) as any);
     }
     const mod = await import(modulePath);
-    await mod.GET(new Request(`http://localhost${url}`), { params: Promise.resolve(params) });
+    await mod[method](new Request(`http://localhost${url}`, { method }), { params: Promise.resolve(params) });
     vi.restoreAllMocks();
     return calls;
   }
@@ -205,6 +213,9 @@ describe('time sheet route files dispatch to the dedicated handlers', () => {
   });
   it('summary route -> getSummary()', async () => {
     expect(await dispatch('../../../app/api/v1/time-sheets/[id]/summary/route', `/api/v1/time-sheets/${sheetA}/summary`, { id: sheetA })).toEqual(['getSummary']);
+  });
+  it.each([['GET', 'getComments'], ['POST', 'addComment']] as const)('comments route %s -> %s()', async (method, handler) => {
+    expect(await dispatch('../../../app/api/v1/time-sheets/[id]/comments/route', `/api/v1/time-sheets/${sheetA}/comments`, { id: sheetA }, method)).toEqual([handler]);
   });
   it('search route -> search()', async () => {
     expect(await dispatch('../../../app/api/v1/time-sheets/search/route', '/api/v1/time-sheets/search?query=x')).toEqual(['search']);

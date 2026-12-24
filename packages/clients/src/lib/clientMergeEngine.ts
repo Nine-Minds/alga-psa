@@ -2,6 +2,7 @@ import type { Knex } from 'knex';
 import { countLiveCoManagedSeatArrangementsForClient, countLiveCoManagedWorkspacesForClient } from '@alga-psa/core/config/deletion';
 import { tenantDb, admitOperationalWrite } from '@alga-psa/db';
 import { ensureClientDefaultBillingProfile } from '@alga-psa/shared/billingClients/billingProfiles';
+import { moveInvoiceCopyRecipientsForClientMerge } from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
 import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
 import { checkOut } from '@alga-psa/shared/models/assetCheckoutModel';
 import {
@@ -812,24 +813,33 @@ async function findUnrestrictedPortalUsers(
   return userIds.filter((userId) => !restrictedIds.has(userId));
 }
 
+// Salesbuildr keeps a row for a client it has not linked yet; it holds no link,
+// so it neither moves nor blocks a real link from moving onto the target.
+const UNLINKED_PLACEHOLDER_PREFIX = 'unlinked:';
+const isUnlinkedPlaceholder = (externalId: unknown): boolean =>
+  String(externalId).startsWith(UNLINKED_PLACEHOLDER_PREFIX);
+
 async function readExternalMappings(
   trx: Knex.Transaction,
   tenant: string,
   sourceClientId: string,
   targetClientId: string,
 ): Promise<MergeExternalMappingPreview[]> {
-  const rows = await scoped(trx, tenant, 'tenant_external_entity_mappings')
+  const rows = (await scoped(trx, tenant, 'tenant_external_entity_mappings')
     .where({ alga_entity_id: sourceClientId })
     .whereNull('deleted_at')
-    .select('id', 'integration_type', 'alga_entity_type', 'external_entity_id', 'external_realm_id');
+    .select('id', 'integration_type', 'alga_entity_type', 'external_entity_id', 'external_realm_id'))
+    .filter((row: any) => !isUnlinkedPlaceholder(row.external_entity_id));
   if (rows.length === 0) return [];
 
   const targetRows = await scoped(trx, tenant, 'tenant_external_entity_mappings')
     .where({ alga_entity_id: targetClientId })
     .whereNull('deleted_at')
-    .select('integration_type', 'alga_entity_type');
+    .select('integration_type', 'alga_entity_type', 'external_entity_id');
   const takenKeys = new Set(
-    targetRows.map((row: any) => `${row.integration_type}::${row.alga_entity_type}`),
+    targetRows
+      .filter((row: any) => !isUnlinkedPlaceholder(row.external_entity_id))
+      .map((row: any) => `${row.integration_type}::${row.alga_entity_type}`),
   );
 
   return rows.map((row: any) => ({
@@ -1256,6 +1266,12 @@ export async function executeClientMerge(
   }
   counts['profile contact'] = assignments.length;
 
+  counts['invoice copy recipient'] = await moveInvoiceCopyRecipientsForClientMerge(trx, tenant, {
+    sourceClientId: source.clientId,
+    targetClientId: target.clientId,
+    movedProfileIds,
+  });
+
   // --- 8. Portal billing-segment grants ----------------------------------
   counts['portal grant'] = await pinPortalGrants(
     trx,
@@ -1609,6 +1625,22 @@ export async function applyExternalRemaps(
     if (mapping.targetAlreadyMapped) {
       skipped.push(mapping.mappingId);
       continue;
+    }
+    // The moved link replaces the target's placeholder in the same account
+    // (the per-client unique index would otherwise reject the move).
+    const placeholderIds = (await scoped(trx, tenant, 'tenant_external_entity_mappings')
+      .where({
+        alga_entity_id: targetClientId,
+        integration_type: mapping.integrationType,
+        alga_entity_type: mapping.algaEntityType,
+      })
+      .select('id', 'external_entity_id', 'external_realm_id'))
+      .filter((row: any) =>
+        isUnlinkedPlaceholder(row.external_entity_id)
+        && (row.external_realm_id ?? null) === mapping.externalRealmId)
+      .map((row: any) => row.id);
+    if (placeholderIds.length > 0) {
+      await scoped(trx, tenant, 'tenant_external_entity_mappings').whereIn('id', placeholderIds).del();
     }
     await scoped(trx, tenant, 'tenant_external_entity_mappings')
       .where({ id: mapping.mappingId, alga_entity_id: sourceClientId })

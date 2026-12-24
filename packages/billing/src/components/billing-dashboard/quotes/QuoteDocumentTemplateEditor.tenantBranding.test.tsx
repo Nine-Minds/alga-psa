@@ -9,6 +9,7 @@ const getTenantBrandingForDocumentPreviewMock = vi.hoisted(() => vi.fn());
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 vi.mock('@monaco-editor/react', () => ({

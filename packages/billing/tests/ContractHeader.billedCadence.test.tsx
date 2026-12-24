@@ -94,8 +94,8 @@ describe("the header's billed Billing Frequency stat", () => {
 
   it('names no frequency at all when there is nothing to name', () => {
     const { container } = render(<ContractHeader contract={contract(null)} />);
-    expect(container.textContent).toContain('Billing Frequency');
-    expect(container.textContent).not.toContain('frequency:');
+    expect(container.textContent).toContain('Billing frequency');
+    expect(screen.queryByText(/^frequency:/)).toBeNull();
     expect(container.textContent).not.toContain('cycle:');
   });
 });

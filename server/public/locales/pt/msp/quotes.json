@@ -19,7 +19,6 @@
       "requestChanges": "Solicitar alterações",
       "resend": "Reenviar",
       "revise": "Rever",
-      "save": "Salvar",
       "saveQuote": "Salvar cotação",
       "saveTemplate": "Salvar modelo",
       "send": "Enviar",
@@ -55,7 +54,7 @@
       "client": "Cliente",
       "contact": "Contato",
       "currency": "Moeda",
-      "description": "Descrição/Escopo",
+      "description": "Descrição/escopo",
       "discounts": "Descontos",
       "lineItems": "Itens de linha",
       "poNumber": "Número do pedido de compra",
@@ -63,7 +62,7 @@
       "quoteLayout": "Layout de cotação",
       "subtotal": "Subtotal",
       "tax": "Imposto",
-      "termsAndConditions": "Termos e Condições",
+      "termsAndConditions": "Termos e condições",
       "title": "Título",
       "total": "Total",
       "validUntil": "Válido até"
@@ -71,7 +70,6 @@
     "states": {
       "generating": "Gerando...",
       "loading": "Carregando...",
-      "saving": "Salvando...",
       "sending": "Enviando..."
     }
   },
@@ -85,6 +83,11 @@
       "approval": "Fila de aprovação",
       "closed": "Fechado ({{count}})",
       "sent": "Enviado ({{count}})"
+    },
+    "tabCrumbs": {
+      "active": "Ativo",
+      "sent": "Enviado",
+      "closed": "Fechado"
     },
     "filters": {
       "allClients": "Todos os clientes",
@@ -101,7 +104,7 @@
         "description": "Esta ação não pode ser desfeita."
       },
       "send": {
-        "additionalEmails": "Destinatários Adicionais",
+        "additionalEmails": "Destinatários adicionais",
         "additionalEmailsPlaceholder": "email@exemplo.com, outro@exemplo.com",
         "additionalRecipients": "Destinatários adicionais (separados por vírgula)",
         "description": "Isso enviará o PDF da cotação por e-mail para os contatos de cobrança do cliente e alterará seu status para \"Enviado\".",
@@ -140,7 +143,6 @@
       "convertToInvoice": "Converter em fatura",
       "createNewRevision": "Criar nova revisão",
       "sendQuote": "Enviar cotação",
-      "saving": "Salvando…",
       "saveTemplate": "Salvar modelo",
       "saveQuote": "Salvar cotação",
       "requestApproval": "Solicitar aprovação",
@@ -156,8 +158,6 @@
       "moreActions": "Mais ações",
       "cancel": "Cancelar",
       "previewPdf": "Visualizar PDF",
-      "backToQuotes": "Voltar para cotações",
-      "backToTemplates": "Voltar aos modelos de cotação",
       "convertToSalesOrder": "Converter em pedido de venda",
       "convert": "Converter em…",
       "markAccepted": "Marcar como aceita"
@@ -215,7 +215,7 @@
       "send": {
         "description": "Isso enviará a cotação por e-mail aos contatos de cobrança do cliente e alterará seu status para \"Enviado\".",
         "title": "Enviar cotação ao cliente",
-        "additionalEmails": "Destinatários Adicionais",
+        "additionalEmails": "Destinatários adicionais",
         "message": "Mensagem",
         "from": "De",
         "useDefault": "Usar remetente predefinido"
@@ -262,7 +262,8 @@
       "resent": "Cotação reenviada.",
       "sent": "Cotação enviada ao cliente.",
       "submittedForApproval": "Cotação submetida para aprovação interna.",
-      "markedAccepted": "Cotação marcada como aceita."
+      "markedAccepted": "Cotação marcada como aceita.",
+      "imagesLeftOut": "A cotação foi enviada sem imagem para: {{lines}}"
     },
     "readOnlyNotice": "Esta cotação é somente leitura. Para fazer alterações, crie uma nova revisão.",
     "validation": {
@@ -279,10 +280,8 @@
       "quoteTotalLabel": "Cotação total"
     },
     "breadcrumb": {
-      "billing": "Faturamento",
-      "quoteTemplates": "Modelos de cotação",
-      "quotes": "Cotações",
-      "newQuote": "Nova cotação"
+      "newQuote": "Nova cotação",
+      "newQuoteTemplate": "Novo modelo de cotação"
     },
     "subtitle": {
       "template": "Modelo · {{description}}",
@@ -304,7 +303,7 @@
       "title": "Fundamentos",
       "subtitle": "Mostrado ao cliente no documento de cotação.",
       "titleField": "Título",
-      "descriptionField": "Descrição/Escopo",
+      "descriptionField": "Descrição/escopo",
       "descriptionHelp": "Um pequeno parágrafo que aparece logo abaixo do título do PDF.",
       "client": "Cliente",
       "clientPlaceholder": "Selecione o cliente",
@@ -363,7 +362,6 @@
     },
     "footer": {
       "savedAgo": "Alterações salvas · {{ago}}",
-      "saving": "Salvando…",
       "unsaved": "Alterações não salvas"
     },
     "sidebar": {
@@ -403,11 +401,10 @@
     "title": "Detalhes da cotação",
     "actions": {
       "backToQuotes": "Voltar para cotações",
-      "openConvertedContract": "Contrato Convertido Aberto",
+      "openConvertedContract": "Contrato convertido aberto",
       "openConvertedInvoice": "Abrir fatura convertida",
       "preview": "Visualização",
       "saveAsTemplate": "Salvar como modelo",
-      "back": "Voltar",
       "openConvertedSalesOrder": "Convertido em {{number}}"
     },
     "sections": {
@@ -416,8 +413,8 @@
       "internalNotes": "Notas internas",
       "lineItems": "Itens de linha",
       "quoteLayout": "Layout de cotação",
-      "scopeOfWork": "Escopo do Trabalho",
-      "termsAndConditions": "Termos e Condições",
+      "scopeOfWork": "Escopo do trabalho",
+      "termsAndConditions": "Termos e condições",
       "versionHistory": "Histórico de versões"
     },
     "alerts": {
@@ -550,7 +547,7 @@
       "itemCountOther": "Itens {{count}}",
       "noPriceInCurrency": "Sem preço em {{currencyCode}}",
       "optional": "Opcional",
-      "phaseSection": "Fase/Seção",
+      "phaseSection": "Fase/seção",
       "preselected": "Pré-selecionado",
       "recurring": "Recorrente",
       "service": "serviço",
@@ -607,6 +604,11 @@
       "needMoreLocations": "Este cliente possui apenas um local ativo. Adicione um segundo local nas configurações do cliente para ativar a cotação de vários sites.",
       "allLocationsInUse": "Todos os locais ativos deste cliente já têm um grupo nesta cotação.",
       "emptyGroup": "Ainda não há itens para este local."
+    },
+    "image": {
+      "afterSave": "A imagem atual do produto será usada depois de salvar.",
+      "none": "Sem imagem",
+      "useProduct": "Usar a imagem atual do produto"
     }
   },
   "quoteRecipients": {
@@ -660,7 +662,7 @@
       "invoiceItems": "Itens de fatura",
       "itemMappingPreview": "Visualização do mapeamento de itens",
       "onSalesOrder": "No pedido de venda {{soNumber}}",
-      "quoteTotal": "Cotação Total",
+      "quoteTotal": "Cotação total",
       "salesOrderItems": "Linhas do pedido de venda",
       "statusAfterConversion": "Status após a conversão",
       "willBecomeContractLines": "Se tornarão linhas de contrato",
@@ -686,7 +688,7 @@
       "contractCreated": "Um contrato foi criado.",
       "invoiceCreated": "Uma fatura foi criada.",
       "remainingItems": "Você pode converter os itens restantes.",
-      "title": "Conversão Parcial",
+      "title": "Conversão parcial",
       "description": "Alguns registros desta cotação já existem."
     },
     "actions": {
@@ -714,9 +716,6 @@
   "quoteApproval": {
     "title": "Aprovações de cotação",
     "description": "Revise as cotações que aguardam a aprovação do gerente antes de serem enviadas aos clientes.",
-    "actions": {
-      "backToQuotes": "Voltar para cotações"
-    },
     "settings": {
       "label": "Aprovação necessária antes do envio",
       "enabled": "Os rascunhos de cotações devem ser aprovados antes do envio.",
@@ -797,7 +796,6 @@
   },
   "templateEditor": {
     "actions": {
-      "back": "Voltar para Layouts de cotação",
       "rerun": "Executar novamente",
       "saveLayout": "Salvar layout"
     },
@@ -880,7 +878,7 @@
       "openMenu": "Abrir menu"
     },
     "cards": {
-      "availableLayouts": "Layouts Disponíveis"
+      "availableLayouts": "Layouts disponíveis"
     },
     "dialogs": {
       "deleteConfirm": "Tem certeza de que deseja excluir \"{{name}}\"?"

@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import CustomTabs, { TabContent } from '@alga-psa/ui/components/CustomTabs';
+import { useTabCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import NumberingSettings from '@alga-psa/reference-data/components/settings/NumberingSettings';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import DefaultCurrencySettings from './DefaultCurrencySettings';
@@ -266,7 +267,7 @@ const BillingSettings: React.FC<BillingSettingsProps> = ({ priceBooksTab }) => {
 
           <Card>
             <CardHeader>
-              <CardTitle>{t('general.zeroDollar.title', { defaultValue: 'Zero-Dollar Invoices' })}</CardTitle>
+              <CardTitle>{t('general.zeroDollar.title', { defaultValue: 'Zero-dollar invoices' })}</CardTitle>
               <CardDescription>
                 {t('general.zeroDollar.description', {
                   defaultValue: 'Control how invoices with no charges are handled.'
@@ -280,7 +281,7 @@ const BillingSettings: React.FC<BillingSettingsProps> = ({ priceBooksTab }) => {
 
           <Card>
             <CardHeader>
-              <CardTitle>{t('general.creditExpiration.title', { defaultValue: 'Credit Expiration' })}</CardTitle>
+              <CardTitle>{t('general.creditExpiration.title', { defaultValue: 'Credit expiration' })}</CardTitle>
               <CardDescription>
                 {t('general.creditExpiration.description', {
                   defaultValue: 'Configure when and how client credits expire.'
@@ -294,7 +295,7 @@ const BillingSettings: React.FC<BillingSettingsProps> = ({ priceBooksTab }) => {
 
           <Card>
             <CardHeader>
-              <CardTitle>{t('general.creditDrawdown.title', { defaultValue: 'Credit Draw-Down' })}</CardTitle>
+              <CardTitle>{t('general.creditDrawdown.title', { defaultValue: 'Credit draw-down' })}</CardTitle>
               <CardDescription>
                 {t('general.creditDrawdown.description', {
                   defaultValue: 'Control when client credits are applied to invoices and how they are consumed.'
@@ -308,7 +309,7 @@ const BillingSettings: React.FC<BillingSettingsProps> = ({ priceBooksTab }) => {
 
           <Card>
             <CardHeader>
-              <CardTitle>{t('general.renewal.title', { defaultValue: 'Renewal Automation' })}</CardTitle>
+              <CardTitle>{t('general.renewal.title', { defaultValue: 'Renewal automation' })}</CardTitle>
               <CardDescription>
                 {t('general.renewal.description', {
                   defaultValue: 'Configure default behavior when contracts reach their renewal date.'
@@ -325,11 +326,11 @@ const BillingSettings: React.FC<BillingSettingsProps> = ({ priceBooksTab }) => {
     },
     {
       id: 'cost-rates',
-      label: t('tabs.costRates', { defaultValue: 'Cost Rates' }),
+      label: t('tabs.costRates', { defaultValue: 'Cost rates' }),
       content: (
         <Card>
           <CardHeader>
-            <CardTitle>{t('costRates.title', { defaultValue: 'Cost Rates' })}</CardTitle>
+            <CardTitle>{t('costRates.title', { defaultValue: 'Cost rates' })}</CardTitle>
             <CardDescription>
               {t('costRates.description', {
                 defaultValue: 'Manage fully burdened internal labor cost rates used by profitability reporting.'
@@ -350,7 +351,7 @@ const BillingSettings: React.FC<BillingSettingsProps> = ({ priceBooksTab }) => {
           <CollapsibleNumberingCard
             id="billing-numbering-invoice"
             preferenceKey="billing_numbering_invoice_collapsed"
-            title={t('general.invoiceNumbering.title', { defaultValue: 'Invoice Numbering' })}
+            title={t('general.invoiceNumbering.title', { defaultValue: 'Invoice numbering' })}
             description={t('general.invoiceNumbering.description', {
               defaultValue: 'Customize how invoice numbers are generated and displayed.'
             })}
@@ -361,7 +362,7 @@ const BillingSettings: React.FC<BillingSettingsProps> = ({ priceBooksTab }) => {
           <CollapsibleNumberingCard
             id="billing-numbering-credit-note"
             preferenceKey="billing_numbering_credit_note_collapsed"
-            title={t('general.creditNoteNumbering.title', { defaultValue: 'Credit Note Numbering' })}
+            title={t('general.creditNoteNumbering.title', { defaultValue: 'Credit note numbering' })}
             description={t('general.creditNoteNumbering.description', {
               defaultValue: 'Customize how credit note numbers are generated and displayed.'
             })}
@@ -372,7 +373,7 @@ const BillingSettings: React.FC<BillingSettingsProps> = ({ priceBooksTab }) => {
           <CollapsibleNumberingCard
             id="billing-numbering-quote"
             preferenceKey="billing_numbering_quote_collapsed"
-            title={t('quoting.quoteNumbering.title', { defaultValue: 'Quote Numbering' })}
+            title={t('quoting.quoteNumbering.title', { defaultValue: 'Quote numbering' })}
             description={t('quoting.quoteNumbering.description', {
               defaultValue: 'Customize how quote numbers are generated and displayed.'
             })}
@@ -383,7 +384,7 @@ const BillingSettings: React.FC<BillingSettingsProps> = ({ priceBooksTab }) => {
           <CollapsibleNumberingCard
             id="billing-numbering-sales-order"
             preferenceKey="billing_numbering_sales_order_collapsed"
-            title={t('quoting.salesOrderNumbering.title', { defaultValue: 'Sales Order Numbering' })}
+            title={t('quoting.salesOrderNumbering.title', { defaultValue: 'Sales order numbering' })}
             description={t('quoting.salesOrderNumbering.description', {
               defaultValue: 'Customize how sales order numbers are generated and displayed.'
             })}
@@ -399,7 +400,7 @@ const BillingSettings: React.FC<BillingSettingsProps> = ({ priceBooksTab }) => {
       content: (
         <Card>
           <CardHeader>
-            <CardTitle>{t('payments.title', { defaultValue: 'Payment Settings' })}</CardTitle>
+            <CardTitle>{t('payments.title', { defaultValue: 'Payment settings' })}</CardTitle>
             <CardDescription>
               {t('payments.description', {
                 defaultValue: 'Configure how payment links work with your invoices.'
@@ -427,6 +428,7 @@ const BillingSettings: React.FC<BillingSettingsProps> = ({ priceBooksTab }) => {
         }]
       : []),
   ];
+  useTabCrumb(tabContent.find((tab) => tab.id === activeTab)?.label);
 
   return (
     <CustomTabs

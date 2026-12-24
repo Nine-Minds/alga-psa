@@ -62,7 +62,6 @@
     "retentionFailed": "Bijlage niet bewaard: {{reason}}",
     "title": "Archief gezamenlijk beheer",
     "description": "Een alleen-lezen overzicht van beëindigde relaties voor gezamenlijk beheer: wat met elke klant is gedeeld, bewaard nadat de toegang is gesloten.",
-    "backToOverview": "Gezamenlijk beheerde IT",
     "backToList": "Alle archieven",
     "opening": "Openen…",
     "loadingMore": "Laden…",

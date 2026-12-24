@@ -48,7 +48,7 @@
     }
   },
   "list": {
-    "title": "Knowledge Base-artikelen",
+    "title": "Knowledge base-artikelen",
     "countSummary": "{{count}} artikel(en)",
     "itemLabel": "artikelen",
     "empty": "Geen artikelen gevonden",
@@ -135,17 +135,14 @@
   },
   "editor": {
     "header": {
-      "untitled": "Naamloos artikel",
-      "back": "Terug"
+      "untitled": "Naamloos artikel"
     },
     "actions": {
       "submitForReview": "Ter beoordeling indienen",
       "publish": "Publiceren",
       "archive": "Archiveren",
       "saveMetadata": "Metagegevens opslaan",
-      "saving": "Opslaan...",
-      "delete": "Permanent verwijderen",
-      "saveContent": "Opslaan"
+      "delete": "Permanent verwijderen"
     },
     "feedback": {
       "permissionDenied": "Toestemming geweigerd",

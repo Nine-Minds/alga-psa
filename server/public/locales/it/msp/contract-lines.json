@@ -2,17 +2,12 @@
   "common": {
     "actions": {
       "add": "Aggiungere",
-      "cancel": "Cancellare",
       "configure": "Configura",
       "delete": "Eliminare",
       "edit": "Modificare",
       "openMenu": "Apri il menu",
       "remove": "Rimuovere",
-      "reset": "Ripristina",
-      "save": "Salva",
-      "saveChanges": "Salva modifiche",
-      "saveChangesDirty": "Salva modifiche *",
-      "saving": "Salvataggio..."
+      "reset": "Ripristina"
     },
     "errors": {
       "errorWithMessage": "Errore: {{message}}"
@@ -165,7 +160,7 @@
       "basics": {
         "billingFrequencyLabel": "Frequenza di fatturazione *",
         "billingFrequencyPlaceholder": "Seleziona la frequenza di fatturazione",
-        "cardTitle": "Modifica riga contratto: {{name}} (Utilizzo)",
+        "cardTitle": "Modifica riga contratto: {{name}} (utilizzo)",
         "description": "Assegna un nome alla riga del contratto e scegli come fatturare per impostazione predefinita.",
         "heading": "Nozioni di base sulla linea di contratto",
         "nameLabel": "Nome della linea di contratto *",
@@ -217,7 +212,6 @@
     "actions": {
       "cancel": "Cancellare",
       "createPreset": "Crea preimpostazione linea contratto",
-      "saving": "Salvataggio...",
       "updatePreset": "Aggiorna la preimpostazione della linea di contratto"
     },
     "basics": {
@@ -287,7 +281,7 @@
       "addHourlyService": "Aggiungi servizio orario",
       "alertBody": "Questi servizi vengono fatturati in base al tempo effettivo monitorato. Ogni inserimento verrà moltiplicato per la tariffa oraria per calcolare l'importo della fattura.",
       "alertTitle": "Cosa sono i servizi orari?",
-      "description": "Configura i servizi fatturati in base al tempo registrato. Perfetto per il lavoro T&M (Time & Materials).",
+      "description": "Configura i servizi fatturati in base al tempo registrato. Perfetto per il lavoro T&M (time & materials).",
       "emptyState": "Nessun servizio orario ancora aggiunto. Fai clic su \"Aggiungi servizio orario\" qui sopra per iniziare.",
       "enterHourlyRate": "Inserisci la tariffa oraria",
       "heading": "Servizi orari",
@@ -424,7 +418,7 @@
         "addTier": "Aggiungi livello"
       },
       "aria": {
-        "fromAmount": "Livello {{tier}} Dall'importo",
+        "fromAmount": "Livello {{tier}} dall'importo",
         "rate": "Tasso di livello {{tier}}",
         "removeTier": "Rimuovere il livello {{tier}}",
         "toAmount": "Livello {{tier}} all'importo"
@@ -631,7 +625,7 @@
       "basics": {
         "billingFrequencyLabel": "Frequenza di fatturazione *",
         "billingFrequencyPlaceholder": "Seleziona la frequenza di fatturazione",
-        "cardTitle": "Modifica preimpostazione linea contratto: {{name}} (Utilizzo)",
+        "cardTitle": "Modifica preimpostazione linea contratto: {{name}} (utilizzo)",
         "description": "Assegna un nome alla riga di contratto preimpostata e scegli la modalità di fatturazione per impostazione predefinita.",
         "heading": "Nozioni di base sulla preimpostazione della linea di contratto",
         "nameLabel": "Nome preimpostato linea contratto *",

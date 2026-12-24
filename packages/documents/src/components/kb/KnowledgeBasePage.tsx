@@ -5,6 +5,7 @@ import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Tabs, TabsList, TabsTrigger } from '@alga-psa/ui/components/Tabs';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import {
   BookOpen,
@@ -82,7 +83,6 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
     router.push(`${pathname}${qs ? `?${qs}` : ''}`, { scroll: false });
   }, [router, pathname, searchParams]);
 
-  // Fetch articles when filters, page, pageSize, or listKey change
   const fetchArticles = useCallback(async () => {
     setIsLoadingArticles(true);
     try {
@@ -114,9 +114,12 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
     }
   }, [currentPage, pageSize, filters]);
 
+  const isEditorOpen = Boolean(editingArticleId && userId);
+
+  // Closing the editor refetches the list, whichever link or button closed it.
   useEffect(() => {
-    fetchArticles();
-  }, [fetchArticles, listKey]);
+    if (!isEditorOpen) void fetchArticles();
+  }, [fetchArticles, listKey, isEditorOpen]);
 
   useEffect(() => {
     let isMounted = true;
@@ -189,7 +192,7 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
   const handleCreateNew = useCallback(async () => {
     try {
       const result = await createArticle({
-        title: t('page.newArticleTitle', { defaultValue: 'New Article' }),
+        title: t('page.newArticleTitle', { defaultValue: 'New article' }),
         articleType: 'how_to',
         audience: 'internal',
       });
@@ -212,7 +215,6 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
 
   const handleBack = useCallback(() => {
     router.push(KB_BASE_PATH);
-    setListKey((k) => k + 1);
   }, [router]);
 
   const handleClearFilters = useCallback(() => {
@@ -220,7 +222,7 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
   }, []);
 
   // Render editor if article is selected
-  if (editingArticleId && userId) {
+  if (editingArticleId && isEditorOpen) {
     return (
       <div className="p-6">
         <KBArticleEditor
@@ -239,20 +241,12 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
   return (
     <div className="p-6">
       {/* Header */}
-      <div className="flex items-center justify-between mb-6">
-        <div className="flex items-center gap-3">
-          <BookOpen className="w-8 h-8 text-primary" />
-          <div>
-            <h1 className="text-2xl font-bold">
-              {t('page.title', { defaultValue: 'Knowledge Base' })}
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              {t('page.subtitle', { defaultValue: 'Create and manage knowledge base articles' })}
-            </p>
-          </div>
-        </div>
-        {activeTab === 'articles' && (
-          <div className="flex items-center gap-2">
+      <PageHeader
+        className="mb-6"
+        title={t('page.title', { defaultValue: 'Knowledge base' })}
+        subtitle={t('page.subtitle', { defaultValue: 'Create and manage knowledge base articles' })}
+        actions={activeTab === 'articles' && (
+          <>
             <Button
               id="kb-import-articles"
               variant="outline"
@@ -264,11 +258,11 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
             </Button>
             <Button id="kb-new-article" onClick={handleCreateNew} disabled={!userId}>
               <Plus className="w-4 h-4 mr-2" />
-              {t('page.actions.newArticle', { defaultValue: 'New Article' })}
+              {t('page.actions.newArticle', { defaultValue: 'New article' })}
             </Button>
-          </div>
+          </>
         )}
-      </div>
+      />
 
       {userLoadError && (
         <div className="mb-4 p-3 rounded-md bg-destructive/10 text-destructive text-sm">
@@ -285,7 +279,7 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
           </TabsTrigger>
           <TabsTrigger value="review">
             <Clock className="w-4 h-4 mr-2" />
-            {t('page.tabs.reviewDashboard', { defaultValue: 'Review Dashboard' })}
+            {t('page.tabs.reviewDashboard', { defaultValue: 'Review dashboard' })}
           </TabsTrigger>
         </TabsList>
       </Tabs>

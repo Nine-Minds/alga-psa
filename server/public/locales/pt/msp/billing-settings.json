@@ -76,13 +76,10 @@
           "help": "Número de dias após os quais os créditos expirarão"
         },
         "notificationDays": {
-          "label": "Dias de Notificação",
+          "label": "Dias de notificação",
           "placeholder": "por exemplo, 30, 7, 1",
           "help": "Dias antes da expiração para enviar notificações (separadas por vírgula)"
         }
-      },
-      "actions": {
-        "save": "Salvar"
       },
       "toast": {
         "updated": "As configurações de expiração de crédito foram atualizadas."
@@ -138,7 +135,7 @@
           "help": "Escolha se as datas de vencimento da renovação devem criar tickets ou permanecer apenas na fila por padrão."
         },
         "ticketBoard": {
-          "label": "Quadro de Renovação de Tickets",
+          "label": "Quadro de renovação de tickets",
           "placeholderLoading": "Carregando quadros...",
           "placeholderSelect": "Selecione o quadro"
         },
@@ -156,10 +153,6 @@
       },
       "states": {
         "unnamedBoard": "Quadro sem nome"
-      },
-      "actions": {
-        "save": "Salvar",
-        "saving": "Salvando..."
       },
       "toast": {
         "updated": "As configurações de automação de renovação foram atualizadas."
@@ -193,9 +186,6 @@
           "help": "As novas cotações são válidas por este número de dias."
         }
       },
-      "actions": {
-        "save": "Salvar"
-      },
       "toast": {
         "updated": "As configurações de cotações foram atualizadas."
       },
@@ -213,9 +203,6 @@
           "label": "Condições de pagamento",
           "help": "Aplica-se apenas a novas faturas. Faturas existentes e clientes com condições próprias as mantêm."
         }
-      },
-      "actions": {
-        "save": "Salvar"
       },
       "toast": {
         "updated": "As condições de pagamento padrão foram atualizadas."
@@ -253,8 +240,7 @@
       },
       "help": "Sem taxa predefinida, novos itens ficam isentos e clientes usam a taxa ativa mais antiga, se existir.",
       "actions": {
-        "save": "Guardar predefinição",
-        "saving": "A guardar..."
+        "save": "Guardar predefinição"
       },
       "toast": {
         "saved": "Taxa predefinida guardada."
@@ -307,7 +293,7 @@
           "description": "Os impostos são calculados automaticamente com base nas alíquotas configuradas no AlgaPSA."
         },
         "external": {
-          "label": "Externo (Pacote Contábil)",
+          "label": "Externo (pacote contábil)",
           "description": "As faturas são exportadas sem impostos. O imposto é calculado pelo seu sistema contábil e importado de volta."
         }
       },
@@ -324,8 +310,7 @@
       "loading": "Carregando configurações...",
       "actions": {
         "cancel": "Cancelar",
-        "save": "Salvar configurações",
-        "saving": "Salvando..."
+        "save": "Salvar configurações"
       },
       "toast": {
         "saved": "Configurações de origem de imposto salvas com sucesso."
@@ -360,10 +345,7 @@
         "add": "Adicionar região fiscal",
         "edit": "Editar",
         "activate": "Ativar",
-        "deactivate": "Desativar",
-        "cancel": "Cancelar",
-        "save": "Salvar alterações",
-        "saving": "Salvando..."
+        "deactivate": "Desativar"
       },
       "toast": {
         "created": "Região fiscal criada com sucesso.",
@@ -478,8 +460,6 @@
         "edit": "Editar",
         "delete": "Excluir",
         "cancel": "Cancelar",
-        "save": "Salvar",
-        "saving": "Salvando...",
         "deleting": "Excluindo..."
       },
       "delete": {
@@ -528,7 +508,7 @@
           "placeholder": "por exemplo, 1"
         },
         "compound": {
-          "label": "Imposto Composto",
+          "label": "Imposto composto",
           "help": "Calcular na base + impostos anteriores"
         },
         "startDate": {
@@ -548,8 +528,6 @@
         "edit": "Editar",
         "delete": "Excluir",
         "cancel": "Cancelar",
-        "save": "Salvar",
-        "saving": "Salvando...",
         "deleting": "Excluindo..."
       },
       "delete": {
@@ -600,8 +578,6 @@
         "edit": "Editar",
         "delete": "Excluir",
         "cancel": "Cancelar",
-        "save": "Salvar",
-        "saving": "Salvando...",
         "deleting": "Excluindo..."
       },
       "delete": {
@@ -763,7 +739,6 @@
     "actions": {
       "add": "Adicionar tipo personalizado",
       "importFromStandard": "Importar de tipos de serviço padrão",
-      "save": "Salvar",
       "close": "Fechar"
     },
     "validation": {
@@ -856,7 +831,7 @@
       },
       "taxRate": {
         "label": "Taxa de imposto (opcional)",
-        "placeholder": "Selecione Taxa de Imposto (ou deixe em branco para Não Tributável)",
+        "placeholder": "Selecione taxa de imposto (ou deixe em branco para não tributável)",
         "loading": "Carregando taxas..."
       },
       "sku": {
@@ -872,7 +847,7 @@
         "placeholder": "Limite de assentos"
       },
       "licenseTerm": {
-        "label": "Prazo de Licença",
+        "label": "Prazo de licença",
         "placeholder": "Selecione o termo da licença..."
       }
     },
@@ -881,8 +856,7 @@
       "delete": "Excluir",
       "addCurrency": "+ Adicionar moeda",
       "remove": "Remover",
-      "cancel": "Cancelar",
-      "saveChanges": "Salvar alterações"
+      "cancel": "Cancelar"
     },
     "bulk": {
       "selectedCount": "{{count}} selecionado",
@@ -918,7 +892,7 @@
       "pricing": "Preços",
       "unit": "Unidade",
       "taxRate": "Taxa de imposto",
-      "nonTaxable": "Não Tributável",
+      "nonTaxable": "Não tributável",
       "thisService": "este serviço",
       "contractUsage": "Contratos",
       "contractUsageNone": "Não utilizada",
@@ -1005,7 +979,7 @@
       "pricing": "Preços",
       "taxRate": "Taxa de imposto",
       "active": "Ativo",
-      "nonTaxable": "Não Tributável"
+      "nonTaxable": "Não tributável"
     },
     "archive": {
       "title": "Arquivar produto",
@@ -1094,7 +1068,7 @@
         "placeholder": "Limite de assentos"
       },
       "licenseTerm": {
-        "label": "Prazo de Licença",
+        "label": "Prazo de licença",
         "placeholder": "Selecione o termo da licença..."
       }
     },
@@ -1102,6 +1076,7 @@
       "summary": "Corrija os seguintes erros:",
       "serviceNameRequired": "O nome do serviço é obrigatório",
       "serviceTypeRequired": "O tipo de serviço é obrigatório",
+      "currencyRequired": "Selecione uma moeda ou aguarde o carregamento da moeda padrão.",
       "priceRequired": "É necessário pelo menos um preço",
       "billingMethodRequired": "O método de faturamento é obrigatório",
       "skuRequiredForHardware": "SKU é necessário para hardware",
@@ -1124,8 +1099,7 @@
       "addCurrency": "+ Adicionar moeda",
       "remove": "Remover",
       "cancel": "Cancelar",
-      "create": "Criar",
-      "save": "Salvar"
+      "create": "Criar"
     },
     "fields": {
       "productName": {
@@ -1174,7 +1148,7 @@
       },
       "taxRate": {
         "label": "Taxa de imposto",
-        "placeholder": "Não Tributável",
+        "placeholder": "Não tributável",
         "loading": "Carregando...",
         "inherit": "Usar predefinição do inquilino",
         "inheritNamed": "Usar predefinição do inquilino ({{rate}})",
@@ -1191,7 +1165,7 @@
         "label": "Licença?"
       },
       "licenseTerm": {
-        "label": "Prazo de Licença"
+        "label": "Prazo de licença"
       },
       "description": {
         "label": "Descrição"
@@ -1223,6 +1197,11 @@
       },
       "barcode": {
         "label": "Código de barras (UPC/EAN)"
+      },
+      "documents": {
+        "label": "Imagens e arquivos",
+        "help": "Somente para uso interno. Use um JPEG ou PNG como imagem do produto; arquivos HEIC não podem ser exibidos.",
+        "saveFirst": "Para adicionar imagens e arquivos, crie primeiro o produto e depois edite-o."
       }
     },
     "options": {
@@ -1292,8 +1271,7 @@
       },
       "actions": {
         "cancel": "Cancelar",
-        "save": "Salvar status de isenção fiscal",
-        "saving": "Salvando..."
+        "save": "Salvar status de isenção fiscal"
       }
     },
     "advanced": {
@@ -1314,11 +1292,11 @@
         "options": {
           "default": "Usar padrão do locatário",
           "internal": "AlgaPSA calcula imposto",
-          "external": "Pacote Contábil Calcula Imposto"
+          "external": "Pacote contábil calcula imposto"
         },
         "effective": {
           "label": "Fonte tributária efetiva atual:",
-          "pendingExternal": "Pendente Externo",
+          "pendingExternal": "Pendente externo",
           "overridden": "(substituído)"
         },
         "notAvailable": {
@@ -1346,7 +1324,6 @@
       "importWithResolutions": "Importar com resoluções",
       "remove": "Remover",
       "reset": "Reiniciar",
-      "save": "Salvar",
       "update": "Atualizar"
     },
     "columns": {
@@ -1365,7 +1342,7 @@
     },
     "billingMethod": {
       "fixed": "Fixo",
-      "fixedFee": "Taxa Fixa",
+      "fixedFee": "Taxa fixa",
       "hourly": "De hora em hora",
       "usage": "Uso",
       "usageBased": "Baseado no uso"
@@ -1384,7 +1361,7 @@
       "disabled": "Desabilitado",
       "yes": "Sim",
       "no": "Não",
-      "nonTaxable": "Não Tributável"
+      "nonTaxable": "Não tributável"
     },
     "emptyValue": "-",
     "notAvailable": "N / D",
@@ -1475,11 +1452,11 @@
         "tokensHint": "Marcadores: {YYYY} ano com quatro dígitos, {YY} ano com dois dígitos, {MM} mês, {DD} dia. A data é calculada no momento em que o número é atribuído, no fuso horário padrão configurado em Configurações. A sequência é contínua — ela não recomeça a cada ano, mês ou dia."
       },
       "minimumDigits": {
-        "label": "Dígitos Mínimos",
+        "label": "Dígitos mínimos",
         "help": "Número mínimo de dígitos para o número sequencial. Por exemplo, 6 faz com que '1' se torne '000001'."
       },
       "initialValue": {
-        "label": "Valor Inicial",
+        "label": "Valor inicial",
         "help": "Defina o número inicial da sequência. Isso só pode ser definido uma vez.",
         "placeholder": "Insira o valor"
       },
@@ -1491,10 +1468,6 @@
         "label": "Visualização do próximo número",
         "help": "Este é o número que será atribuído ao próximo registro."
       }
-    },
-    "actions": {
-      "save": "Salvar alterações",
-      "cancel": "Cancelar"
     },
     "dialog": {
       "title": "Atualizar configurações de numeração",
@@ -1661,8 +1634,7 @@
         "description": "Por quanto tempo o link de pagamento nos e-mails de fatura continua a funcionar (de 1 hora a 30 dias). Cada clique abre um novo pagamento seguro enquanto a fatura estiver por pagar."
       },
       "actions": {
-        "save": "Salvar configurações",
-        "saving": "Salvando..."
+        "save": "Salvar configurações"
       },
       "autopay": {
         "label": "Permitir pagamento automático",
@@ -1769,8 +1741,6 @@
       "edit": "Editar",
       "delete": "Excluir",
       "cancel": "Cancelar",
-      "save": "Salvar",
-      "saving": "Salvando...",
       "continue": "Continuar"
     },
     "warning": {
@@ -1807,7 +1777,6 @@
     "previewFailed": "Não foi possível carregar a pré-visualização da alteração de preço.",
     "skip": "Apenas guardar o preço",
     "apply": "Aplicar às linhas herdadas",
-    "applying": "A guardar…",
     "effectiveDate": "Data de vigência",
     "effectiveDateHint": "Por predefinição, o próximo limite do período de faturação.",
     "willChange": "Vai alterar",
@@ -2042,9 +2011,9 @@
         "columns": {
           "product": "Produto",
           "offer": "Oferta do fornecedor",
-          "wholesale": "Custo grossista (Oferta)",
-          "msrp": "Preço sugerido (Apenas ref.)",
-          "sell": "Preço de venda MSP (Catálogo)",
+          "wholesale": "Custo grossista (oferta)",
+          "msrp": "Preço sugerido (apenas ref.)",
+          "sell": "Preço de venda MSP (catálogo)",
           "authority": "Fonte de autoridade"
         },
         "competingBadge": "Concorrentes: {{sources}}",
@@ -2143,11 +2112,11 @@
   },
   "marketplace": {
     "errors": {
-      "notEnabled": "O núcleo de Marketplace não está ativado para esta conta.",
-      "permissionDenied": "Permissão recusada para a configuração de Marketplace."
+      "notEnabled": "O núcleo de marketplace não está ativado para esta conta.",
+      "permissionDenied": "Permissão recusada para a configuração de marketplace."
     },
     "policies": {
-      "title": "Políticas de preços de Marketplace",
+      "title": "Políticas de preços de marketplace",
       "description": "Regras de preços reutilizáveis com histórico imutável para margem sobre custo, margem bruta alvo, tarifa fixa ou publicação no catálogo.",
       "showArchived": "Mostrar políticas arquivadas",
       "loading": "A carregar políticas de preços...",
@@ -2224,7 +2193,7 @@
       }
     },
     "product": {
-      "title": "Ofertas de fornecedores e preços de Marketplace",
+      "title": "Ofertas de fornecedores e preços de marketplace",
       "subtitle": "Associe vários SKU e prazos de distribuidores a este produto, escolha a autoridade de custo quando as fontes competem e pré-visualize preços baseados em regras.",
       "loading": "A carregar ofertas de fornecedores e regras de preços...",
       "actions": {
@@ -2255,7 +2224,7 @@
         "authorityPolicy": "Fonte de autoridade",
         "authorityUnset": "Não definida",
         "recordManualCost": "Custo manual",
-        "empty": "Ainda não existem ofertas de fornecedores de Marketplace associadas a este produto."
+        "empty": "Ainda não existem ofertas de fornecedores de marketplace associadas a este produto."
       },
       "policy": {
         "title": "Política de preços do produto",

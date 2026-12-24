@@ -223,7 +223,7 @@ export function AssetAlertsSection({ asset, className = '' }: AssetAlertsSection
                         {alert.ticket_id && (
                           <span className="chip-primary inline-flex items-center px-2 py-0.5 text-xs font-medium rounded">
                             <Ticket className="h-3 w-3 mr-1" />
-                            Ticket Created
+                            Ticket created
                           </span>
                         )}
                       </div>

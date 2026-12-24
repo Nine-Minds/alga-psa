@@ -2287,6 +2287,7 @@
       "Datto",
       "Huntress",
       "Teams",
+      "Zoom Phone",
       "Outlook",
       "Gmail",
       "IMAP",
@@ -2448,7 +2449,9 @@
       "Xcitium",
       "{{devices}}; {{contacts}}.",
       "Action1",
+      "Salesbuildr",
       "{{kilobytes}} KB",
+      "SHA-256",
       "{{value}} h"
     ],
     "caseInsensitive": [

@@ -13,7 +13,7 @@
  */
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ITicketImportReferenceData } from '@alga-psa/types';
 
 const BOARD_OWN = 'board-own';
@@ -25,11 +25,12 @@ const boards = [
 ];
 
 const referenceData: ITicketImportReferenceData = {
-  boards: boards.map(({ board_id, board_name, is_default, priority_type }) => ({
+  boards: boards.map(({ board_id, board_name, is_default, priority_type, category_type }) => ({
     board_id,
     board_name,
     is_default,
     priority_type: priority_type as 'custom' | 'itil',
+    category_type: category_type as 'custom' | 'itil',
   })),
   users: [],
   teams: [],
@@ -53,12 +54,16 @@ const referenceData: ITicketImportReferenceData = {
   contactLookupByClient: {},
   statusLookupByBoard: { [BOARD_OWN]: { open: 'status-own' }, [BOARD_ITIL]: { open: 'status-itil' } },
   categoryLookupByBoard: { [BOARD_OWN]: {}, [BOARD_ITIL]: {} },
+  canCreate: { clients: true, contacts: true, priorities: true, ticketSettings: true },
 };
 
 vi.mock('../actions/ticketImportActions', () => ({
   getTicketImportReferenceData: vi.fn(async () => referenceData),
   generateTicketCSVTemplate: vi.fn(async () => ''),
-  importTickets: vi.fn(),
+}));
+
+vi.mock('@alga-psa/ui/components/recordsImport/useRecordsImport', () => ({
+  useRecordsImport: () => ({ shown: false, ready: true, previous: null, upload: null, status: null, error: null, start: vi.fn() }),
 }));
 
 vi.mock('../actions/clientLookupActions', () => ({
@@ -145,7 +150,7 @@ vi.mock('@alga-psa/ui/components/Alert', () => ({
 
 import TicketImportDialog from './TicketImportDialog';
 
-const CSV = ['title,client,priority', 'Printer offline,Northwind,Sev1'].join('\n');
+const CSV = ['title,client,priority,category', 'Printer offline,Northwind,Sev1,Hardware'].join('\n');
 
 /** Drive upload → board choice → mapping → preview → resolve. */
 async function openResolveStep(boardId: string) {
@@ -209,15 +214,31 @@ describe('ticket CSV import priority resolution', () => {
     await openResolveStep(BOARD_OWN);
 
     expect(resolutionActions()).toEqual(['Create new', 'Map to existing', 'Use default']);
-    fireEvent.click(screen.getByText('Map to existing'));
+    fireEvent.click(within(screen.getByTestId('radio-prio-Sev1')).getByText('Map to existing'));
     await waitFor(() => expect(mappingOptions()).toEqual(['High']));
+  });
+
+  it('on a board with ITIL categories, an unmatched category defaults to skip and create is not offered', async () => {
+    await openResolveStep(BOARD_ITIL);
+
+    const buttons = Array.from(screen.getByTestId('radio-cat-Hardware').querySelectorAll('button'));
+    expect(buttons.map((button) => button.textContent)).toEqual(['Map to existing', 'Skip (leave uncategorized)']);
+    expect(buttons.find((button) => button.dataset.selected === 'true')?.textContent).toBe('Skip (leave uncategorized)');
+  });
+
+  it('on a board with its own categories, an unmatched category defaults to create', async () => {
+    await openResolveStep(BOARD_OWN);
+
+    const selected = Array.from(screen.getByTestId('radio-cat-Hardware').querySelectorAll('button'))
+      .find((button) => button.dataset.selected === 'true');
+    expect(selected?.textContent).toBe('Create new');
   });
 
   it('T179: on a board with ITIL priorities, create is refused and mapping offers the ITIL priorities', async () => {
     await openResolveStep(BOARD_ITIL);
 
     expect(resolutionActions()).toEqual(['Map to existing', 'Use default']);
-    fireEvent.click(screen.getByText('Map to existing'));
+    fireEvent.click(within(screen.getByTestId('radio-prio-Sev1')).getByText('Map to existing'));
     await waitFor(() => expect(mappingOptions()).toEqual(['P1 - Critical', 'P3 - Medium']));
   });
 });

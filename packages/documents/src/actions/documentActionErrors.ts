@@ -54,7 +54,7 @@ export function documentActionErrorFrom(error: unknown): DocumentActionError | n
     if (message.startsWith('Document not found')) {
       return actionError('Document not found. It may have been deleted or moved. Please refresh and try again.', 'documents:errors.document.notFound');
     }
-    if (message.startsWith('File not found')) {
+    if (message.startsWith('File not found') || error.name === 'ProductArtifactAccessError') {
       return actionError('The document file is no longer available. Please refresh and try again.', 'documents:errors.document.fileUnavailable');
     }
     if (message.startsWith('Folder not found')) {

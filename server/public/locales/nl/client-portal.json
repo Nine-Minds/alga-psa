@@ -620,7 +620,7 @@
       "client": "Bedrijf",
       "address": "Adres",
       "city": "Stad",
-      "state": "Staat/Provincie",
+      "state": "Staat/provincie",
       "postalCode": "Postcode",
       "country": "Land",
       "timezone": "Tijdzone",
@@ -664,8 +664,6 @@
       "unreadCount_many": "{{count}} ongelezen meldingen"
     },
     "actions": {
-      "save": "Wijzigingen opslaan",
-      "cancel": "Annuleren",
       "edit": "Profiel bewerken",
       "uploadPhoto": "Foto uploaden",
       "removePhoto": "Foto verwijderen"
@@ -897,7 +895,6 @@
       "scopeSummaryOwn": "Eigen"
     },
     "messages": {
-      "saveChanges": "Wijzigingen opslaan",
       "failedToLoad": "Accountinformatie laden is mislukt",
       "updateSuccess": "Bedrijfsinstellingen succesvol bijgewerkt",
       "userAdded": "Gebruiker succesvol toegevoegd",
@@ -1130,8 +1127,7 @@
       "commentPlaceholder": "Laat uw provider weten waarom u weigert (optioneel)",
       "confirmAccept": "Uitrusting accepteren",
       "confirmDecline": "Uitrusting weigeren",
-      "cancel": "Annuleren",
-      "saving": "Opslaan…"
+      "cancel": "Annuleren"
     },
     "toast": {
       "accepted": "Bedankt, u hebt deze uitrusting geaccepteerd.",
@@ -1205,7 +1201,7 @@
         "status": "Status",
         "date": "Datum"
       },
-      "draftQuote": "Conceptofferte {{count}}",
+      "draftQuote": "Conceptofferte {{quoteId}}",
       "empty": "Geen offertes gevonden",
       "errors": {
         "loadFailed": "Offertes laden is mislukt"
@@ -1458,7 +1454,6 @@
       "truncated": "Er worden {{count}} apparaten weergegeven, ontbrekende en onverwachte eerst; de aantallen hierboven gelden voor de hele controle.",
       "noLocation": "Alle locaties",
       "auditedOn": "Gecontroleerd op {{date}}",
-      "backToList": "Terug naar controles op locatie",
       "unavailable": "Deze controle op locatie is niet langer beschikbaar.",
       "sectionEmpty": "Niets in deze lijst.",
       "redactedDevice": "Een apparaat dat niet in uw inventaris staat",

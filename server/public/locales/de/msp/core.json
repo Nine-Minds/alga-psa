@@ -77,7 +77,8 @@
       "usageTracking": "Nutzungsverfolgung",
       "reports": "Berichte",
       "accountingExports": "Buchhaltungsexporte",
-      "payments": "Zahlungen"
+      "payments": "Zahlungen",
+      "marketplaceIssues": "Problemwarteschlange"
     },
     "schedule": "Zeitplan",
     "technicianDispatch": "Techniker-Dispatch",
@@ -272,12 +273,13 @@
       "openJobCenter": "Job-Center öffnen"
     },
     "breadcrumb": {
-      "label": "Navigationspfad",
       "dashboard": "Dashboard",
       "home": "Startseite"
     },
-    "tenantBadge": {
-      "ariaLabel": "Aktiver Mandant {{tenant}}"
+    "tenantId": {
+      "label": "Mandanten-ID",
+      "copyAriaLabel": "Mandanten-ID kopieren",
+      "copied": "Kopiert"
     },
     "themeToggle": {
       "ariaLabel": "Theme umschalten",
@@ -493,7 +495,6 @@
   "marketing": {
     "dialogs": {
       "cancel": "Abbrechen",
-      "save": "Speichern",
       "create": "Erstellen"
     },
     "actions": {
@@ -885,6 +886,20 @@
   },
   "telephony": {
     "incomingCall": {
+      "types": {
+        "Call": "Anruf",
+        "Email": "E-Mail",
+        "Meeting": "Besprechung",
+        "Note": "Notiz",
+        "General": "Allgemein",
+        "Chat": "Chat",
+        "OnlineMeeting": "Onlinebesprechung",
+        "MarketingPostPublished": "Marketingbeitrag veröffentlicht",
+        "MarketingEmailSent": "Marketing-E-Mail gesendet",
+        "MarketingEmailOpened": "Marketing-E-Mail geöffnet",
+        "MarketingEmailClicked": "Link in Marketing-E-Mail angeklickt",
+        "MarketingFormSubmitted": "Marketingformular gesendet"
+      },
       "title": "Eingehender Anruf",
       "unknownCaller": "Unbekannter Anrufer",
       "noNumber": "Keine Rufnummer",
@@ -952,10 +967,10 @@
       "assignedTo": "Zugewiesen an",
       "timeMinutes": "Zu erfassende Zeit (Minuten)",
       "timeFromCall": "Aus dem Anruf vorbelegt. 0 eintragen, um keine Zeit zu erfassen.",
-      "save": "Speichern",
       "saveAndClose": "Speichern und schließen",
       "saveFailed": "Der Anruf konnte nicht gespeichert werden.",
       "ticketExists": "Ticket {{number}} ist gespeichert – zum Abschließen erneut auf Speichern klicken.",
+      "callNotLinked": "Das Ticket wurde gespeichert. Der Anruf ist nicht damit verknüpft, weil er zu einem anderen Kunden gehört.",
       "alreadyTicketed": "Für diesen Anruf gibt es bereits ein Ticket. Notizen und Zeit werden dort ergänzt.",
       "signInRequired": "Melden Sie sich an, um diesen Anruf zu dokumentieren.",
       "noTicketPermission": "Sie haben keine Berechtigung, Tickets zu erstellen.",

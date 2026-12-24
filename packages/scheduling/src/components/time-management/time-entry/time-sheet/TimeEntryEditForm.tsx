@@ -5,10 +5,10 @@ import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useTimeEntryMode } from '../../../../context/TimeEntryModeContext';
 import { getEligibleContractLinesForUI, getClientIdForWorkItem } from '../../../../lib/contractLineDisambiguation';
 import { BillingAttributionInspector } from '@alga-psa/ui/components/BillingAttributionInspector';
-import { getSchedulingClientById } from '../../../../actions/clientInteractionLookupActions';
 import { formatISO, parseISO, setHours, setMinutes, setSeconds } from 'date-fns';
 import { IService } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { TimePicker } from '@alga-psa/ui/components/TimePicker';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -43,7 +43,7 @@ const SHEET_STATUS_FALLBACKS: Record<string, string> = {
   DRAFT: 'Draft',
   SUBMITTED: 'Submitted',
   APPROVED: 'Approved',
-  CHANGES_REQUESTED: 'Changes Requested',
+  CHANGES_REQUESTED: 'Changes requested',
 };
 
 const parseDateOnlyLocal = (value: string): Date => {
@@ -95,6 +95,7 @@ const TimeEntryEditForm = memo(function TimeEntryEditForm({
   serviceOptional = false,
   errors: externalErrors,
   showErrors: externalShowErrors = false,
+  initialEligibleContractLines,
 }: TimeEntryFormProps) {
   const { t } = useTranslation('msp/time-entry');
   const { formatDate } = useFormatters();
@@ -171,7 +172,7 @@ const TimeEntryEditForm = memo(function TimeEntryEditForm({
   const showErrors = localShowErrors || externalShowErrors;
   // null = eligibility still loading (or nothing to look up yet).
   const [eligibleContractLines, setEligibleContractLines] = useState<EligiblePlanUI[] | null>(null);
-  const [clientId, setClientId] = useState<string | null>(null);
+  const [clientId, setClientId] = useState<string | null>(() => entry?.client_id ?? null);
   // Provenance (decision A): the picker shows only when the choice is ambiguous
   // (several eligible lines, no single bucket-overlay line), or when the entry
   // already carries a user-picked ('explicit') line among several. When the
@@ -308,32 +309,14 @@ const TimeEntryEditForm = memo(function TimeEntryEditForm({
     }
   }, [entry?.start_time, useSubjectZone, workTimeZone]);
 
-  // Load eligible contract lines and set default tax region when service or client ID changes
+  // Load eligible contract lines when service, date, or client ID changes
   useEffect(() => {
     if (operationalMode) return; // No client, contract or tax lookup on the operational surface.
     let cancelled = false;
     const loadDataAndSetDefaults = async () => {
-      // --- Removed Tax Region / Default Rate Logic ---
-      // Tax details are now determined by the backend based on service_id's tax_rate_id
-      // --- End Removed Logic ---
-
-      let clientDetails: any | null = null;
       let currentEligiblePlans: EligiblePlanUI[] = [];
 
-      // 1. Fetch Client Details (if clientId exists) - Still needed for plan logic
-      if (clientId) {
-        try {
-          clientDetails = await getSchedulingClientById(clientId);
-          console.log('Fetched client details:', clientDetails);
-        } catch (error) {
-          console.error('Error fetching client details:', error);
-          clientDetails = null; // Ensure it's null on error
-        }
-      } else {
-        console.log('No client ID available, cannot fetch client details.');
-      }
-
-      // 2. Load Eligible Contract Lines (dependent on service and client)
+      // Load Eligible Contract Lines (dependent on service and client)
       if (cancelled) return;
       const basisKey = String(entry?.entry_id ?? entry?.tempId ?? '');
       const prevBasis = lineBasisRef.current;
@@ -361,6 +344,23 @@ const TimeEntryEditForm = memo(function TimeEntryEditForm({
         console.log('No client ID available, using default contract line logic (no specific lines loaded)');
         setEligibleContractLines([]);
       } else {
+        const matchesPreloaded =
+          !lineNeedsRevalidationRef.current &&
+          initialEligibleContractLines &&
+          initialEligibleContractLines.clientId === clientId &&
+          initialEligibleContractLines.serviceId === entry.service_id &&
+          (!workDate || initialEligibleContractLines.workDate === workDate);
+
+        if (matchesPreloaded) {
+          const filteredPlans = (initialEligibleContractLines.lines as EligiblePlanUI[]).filter(plan => {
+            const start = String(plan.start_date).slice(0, 10);
+            const end = plan.end_date ? String(plan.end_date).slice(0, 10) : null;
+            return !workDate || (start <= workDate && (!end || end >= workDate));
+          });
+          setEligibleContractLines(filteredPlans);
+          return;
+        }
+
         // Fetch and filter plans only if service and client are known
         setEligibleContractLines(null);
         try {
@@ -383,7 +383,7 @@ const TimeEntryEditForm = memo(function TimeEntryEditForm({
           setEligibleContractLines(currentEligiblePlans);
           console.log('Eligible contract lines loaded:', currentEligiblePlans);
 
-          // 3. Drop a stale choice. If the service/date/client changed and the chosen
+          // Drop a stale choice. If the service/date/client changed and the chosen
           // line is no longer eligible, clear it so it can't be saved against a
           // line that doesn't cover this entry. We deliberately do NOT auto-fill a
           // default here: a line the form sends is stamped 'explicit' by
@@ -418,7 +418,7 @@ const TimeEntryEditForm = memo(function TimeEntryEditForm({
       loadDataAndSetDefaults();
     }
     return () => { cancelled = true; };
-  }, [operationalMode, entry?.entry_id, entry?.tempId, entry?.work_item_id, entry?.service_id, clientId, entry?.start_time, workDate, index, onUpdateEntry]);
+  }, [operationalMode, entry?.entry_id, entry?.tempId, entry?.work_item_id, entry?.service_id, clientId, entry?.start_time, workDate, index, onUpdateEntry, initialEligibleContractLines]);
 
 const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDuration: number) => {
   const durationToSet = Math.max(0, newDuration);
@@ -598,7 +598,7 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
               variant="destructive"
               disabled={!isEditable}
             >
-              {t('timeEntryForm.labels.deleteTimeEntry', { defaultValue: 'Delete Time Entry' })}
+              {t('timeEntryForm.labels.deleteTimeEntry', { defaultValue: 'Delete time entry' })}
             </Button>
           </div>
         </div>
@@ -798,7 +798,7 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
       <div className="grid gap-4 md:grid-cols-2">
         <div className="space-y-1.5">
           <label className="block text-sm font-medium text-gray-700">
-            {t('timeEntryForm.labels.startTime', { defaultValue: 'Start Time' })}
+            {t('timeEntryForm.labels.startTime', { defaultValue: 'Start time' })}
           </label>
           <TimePicker
             id={`${id}-start-time-${index}`}
@@ -814,7 +814,7 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
         </div>
         <div className="space-y-1.5">
           <label className="block text-sm font-medium text-gray-700">
-            {t('timeEntryForm.labels.endTime', { defaultValue: 'End Time' })}
+            {t('timeEntryForm.labels.endTime', { defaultValue: 'End time' })}
           </label>
           <TimePicker
             id={`${id}-end-time-${index}`}
@@ -897,20 +897,14 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
       {/* Only show save button for multi-entry editing (when onSave is provided) */}
       {isEditable && onSave && (
         <div className="flex justify-end border-t border-gray-200 pt-4">
-          <div className="flex flex-col items-end gap-2">
-            <Button
-              id={`${id}-save-entry-${index}-btn`}
-              onClick={handleSave}
-              variant="default"
-              size="default"
-              className="w-32"
-              disabled={disableSave}
-            >
-              {isSaving
-                ? t('common.actions.saving', { defaultValue: 'Saving...' })
-                : t('common.actions.saveGeneric', { defaultValue: 'Save' })}
-            </Button>
-          </div>
+          <FormActions
+            id={`${id}-entry-${index}`}
+            saveId={`${id}-save-entry-${index}-btn`}
+            mode={entry?.entry_id && !isNewEntry ? 'edit' : 'create'}
+            isSaving={isSaving}
+            saveDisabled={disableSave}
+            onSave={handleSave}
+          />
         </div>
       )}
     </div>

@@ -11,10 +11,6 @@
       "refresh": "Vernieuwen",
       "remove": "Verwijderen",
       "retry": "Opnieuw proberen",
-      "save": "Redden",
-      "saveChanges": "Wijzigingen opslaan",
-      "saveChangesDirty": "Wijzigingen opslaan *",
-      "saving": "Opslaan...",
       "view": "Weergave",
       "openMenu": "Menu openen"
     },
@@ -113,7 +109,6 @@
     "loadFailed": "Kan contract niet laden",
     "invoicesLoadFailed": "Kan facturen voor deze contracttoewijzing niet laden.",
     "deleteFailed": "Kan contract niet verwijderen",
-    "backToContracts": "Terug naar contracten",
     "viewSourceQuote": "Oorspronkelijke offerte bekijken",
     "clientDrawer": {
       "loading": "Laden…",
@@ -213,7 +208,6 @@
     },
     "dialogs": {
       "delete": {
-        "cancel": "Annuleren",
         "confirm": "Contract verwijderen",
         "deleting": "Bezig met verwijderen…",
         "description": "Weet u zeker dat u dit contract wilt verwijderen? Deze actie kan niet ongedaan worden gemaakt.",
@@ -487,7 +481,7 @@
       "clientLabel": "Klant *",
       "clientPlaceholder": "Selecteer een klant",
       "contractNameLabel": "Contractnaam *",
-      "contractNamePlaceholder": "bijv. Standard MSP Services",
+      "contractNamePlaceholder": "bijv. Standard MSP services",
       "currencyHint": "Valuta is gebaseerd op de standaardvaluta-instelling van de klant.",
       "descriptionLabel": "Beschrijving (optioneel)",
       "descriptionPlaceholder": "Voeg eventuele aanvullende notities over dit contract toe...",
@@ -573,10 +567,6 @@
     }
   },
   "contractForm": {
-    "actions": {
-      "saveChanges": "Wijzigingen opslaan",
-      "saving": "Bezig met opslaan..."
-    },
     "errors": {
       "failedToUpdateContract": "Contract bijwerken is mislukt"
     },
@@ -814,11 +804,6 @@
     }
   },
   "contractLineEdit": {
-    "actions": {
-      "cancel": "Annuleren",
-      "saveChanges": "Wijzigingen opslaan",
-      "saving": "Bezig met opslaan..."
-    },
     "errors": {
       "failedToSaveChanges": "Wijzigingen opslaan is mislukt"
     },
@@ -866,8 +851,8 @@
   },
   "addLines": {
     "actions": {
-      "addPlural": "({{count}}) Presets toevoegen",
-      "addSingle": "({{count}}) Preset toevoegen",
+      "addPlural": "({{count}}) presets toevoegen",
+      "addSingle": "({{count}}) preset toevoegen",
       "adding": "Bezig met toevoegen..."
     },
     "empty": {
@@ -966,7 +951,7 @@
     "chooseBillingModel": "Kies een factureermodel *",
     "chooseBillingModelDescription": "Selecteer het facturatiegedrag dat bij dit aanbod past.",
     "contractLineNameLabel": "Contractregelnaam *",
-    "contractLineNamePlaceholder": "bijv. Managed Support - Gold",
+    "contractLineNamePlaceholder": "bijv. Managed support - Gold",
     "create": "Contractregel aanmaken",
     "creating": "Bezig met aanmaken...",
     "defaultUnit": "eenheid",
@@ -1086,7 +1071,6 @@
       "actions": {
         "addSchedule": "Schema toevoegen",
         "cancel": "Annuleren",
-        "saving": "Bezig met opslaan...",
         "updateSchedule": "Schema bijwerken"
       },
       "durationUnits": {
@@ -1155,7 +1139,7 @@
       "quickAdd": "Snel toevoegen",
       "resume": "Hervatten",
       "restore": "Herstellen",
-      "setToActive": "Op Actief zetten",
+      "setToActive": "Op actief zetten",
       "terminate": "Beëindigen"
     },
     "columns": {
@@ -1408,8 +1392,6 @@
     }
   },
   "templateDetail": {
-    "backToTemplates": "Terug naar sjablonen",
-    "backToTemplatesArrow": "← Terug naar sjablonen",
     "composition": {
       "addContractLinesBeforeManaging": "Voeg contractregels toe aan dit sjabloon voordat u services beheert.",
       "additionalPlans": "Aanvullende plannen",
@@ -1456,7 +1438,7 @@
       "recommendedBillingFrequencyLabel": "Aanbevolen factureerfrequentie *",
       "recommendedBillingFrequencyPlaceholder": "Selecteer facturatiecadans",
       "templateNameLabel": "Sjabloonnaam *",
-      "templateNamePlaceholder": "Managed Services Starter, Premium Support Bundle, enz."
+      "templateNamePlaceholder": "Managed services starter, Premium support bundle, enz."
     },
     "guidance": {
       "noCadenceProvided": "Geen aanbevolen cadans opgegeven.",
@@ -1561,7 +1543,7 @@
     },
     "bestPractices": {
       "items": {
-        "clearNames": "Gebruik duidelijke, beschrijvende contractnamen (bijv. \"Acme Corp - MSP Services Q4 2024\")",
+        "clearNames": "Gebruik duidelijke, beschrijvende contractnamen (bijv. \"Acme Corp - MSP services Q4 2024\")",
         "endDates": "Stel einddatums in voor fixed-term-contracten om verlengingsdatums te volgen",
         "partialPeriodAdjustment": "Gebruik aanpassing voor gedeeltelijke periode wanneer contractdatums slechts een deel van een serviceperiode bestrijken",
         "poNumbers": "Voeg PO-nummers toe wanneer dit door het inkoopbeleid van de klant wordt vereist"
@@ -1717,7 +1699,6 @@
       "skip": "Overslaan",
       "finish": "Installatie voltooien",
       "saveDraft": "Opslaan als concept",
-      "saving": "Opslaan...",
       "completing": "Voltooien..."
     },
     "simulation": {
@@ -1787,7 +1768,7 @@
     "contractName": {
       "hint": "Geef dit contract een beschrijvende naam.",
       "label": "Contractnaam",
-      "placeholder": "bijv. Standard MSP Services, Premium Support Package"
+      "placeholder": "bijv. Standard MSP services, Premium support package"
     },
     "currency": {
       "hint": "Valuta voor dit contract. Standaard de voorkeursvaluta van de klant.",
@@ -1967,7 +1948,7 @@
       "addHourlyService": "Uurservice toevoegen"
     },
     "alternateFrequencyLabel": "Alternatieve factureerfrequentie (optioneel)",
-    "description": "Configureer services die worden gefactureerd op basis van geregistreerde tijd. Perfect voor T&M-werk (Time & Materials).",
+    "description": "Configureer services die worden gefactureerd op basis van geregistreerde tijd. Perfect voor T&M-werk (time & materials).",
     "emptyState": "Nog geen uurservices toegevoegd. Klik hierboven op “Uurservice toevoegen” of op “Overslaan” als u geen T&M-facturatie nodig heeft.",
     "explainer": {
       "description": "Deze services worden gefactureerd op basis van werkelijk geregistreerde tijd. Elke tijdregistratie wordt vermenigvuldigd met het uurtarief om het factuurbedrag te berekenen.",
@@ -2316,7 +2297,7 @@
       "recommendedBillingFrequency": "Aanbevolen factureerfrequentie *"
     },
     "placeholders": {
-      "templateName": "Managed Services Starter, Premium Support Bundle, enz.",
+      "templateName": "Managed services starter, Premium support bundle, enz.",
       "internalNotes": "Beschrijf waar dit sjabloon van toepassing is, onboardingtips of goedkeuringsvereisten.",
       "billingFrequency": "Selecteer facturatiecadans"
     },
@@ -3075,9 +3056,7 @@
       "detach": "Loskoppelen van dit contract",
       "toggleActive": "Kortingsstatus wijzigen",
       "add": "Korting toevoegen",
-      "cancel": "Annuleren",
-      "save": "Opslaan",
-      "saving": "Opslaan…"
+      "cancel": "Annuleren"
     },
     "attachment": {
       "shared": "Contractkoppeling",
@@ -3158,8 +3137,6 @@
     "actions": {
       "edit": "Bewerken",
       "remove": "Blokconfiguratie verwijderen",
-      "cancel": "Annuleren",
-      "save": "Opslaan",
       "issueNext": "Volgend blok uitgeven"
     },
     "warnings": {

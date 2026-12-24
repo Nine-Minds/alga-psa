@@ -43,6 +43,7 @@ vi.mock('@alga-psa/db', () => ({
         whereNull: () => query,
         tenantJoin: () => query,
         select: () => query,
+        orderBy: () => query,
         forUpdate: () => query,
         update: async () => 1,
         then: (resolve: (value: any) => unknown) => Promise.resolve(

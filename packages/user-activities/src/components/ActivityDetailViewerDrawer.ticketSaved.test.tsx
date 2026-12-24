@@ -21,6 +21,11 @@ const mocks = vi.hoisted(() => ({
   fetchActivities: vi.fn(),
 }));
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+
 vi.mock('@alga-psa/ui/lib/i18n/client', async () => ({
   useTranslation: (await import('react-i18next')).useTranslation,
 }));

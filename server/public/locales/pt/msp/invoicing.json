@@ -33,7 +33,7 @@
         }
       },
       "columns": {
-        "group": "Cliente/Grupo",
+        "group": "Cliente/grupo",
         "servicePeriod": "Período de serviço",
         "invoiceWindow": "Janela de fatura",
         "included": "Incluído",
@@ -224,7 +224,7 @@
       "filterPlaceholder": "Filtrar clientes...",
       "columns": {
         "client": "Cliente",
-        "assignmentScope": "Escopo da Atribuição",
+        "assignmentScope": "Escopo da atribuição",
         "cadenceSource": "Fonte de cadência",
         "servicePeriod": "Período de serviço",
         "invoiceWindow": "Janela de fatura",
@@ -381,7 +381,6 @@
       "addCharge": "Adicionar cobrança",
       "addDiscount": "Adicionar desconto",
       "generate": "Gerar fatura",
-      "saveChanges": "Salvar alterações",
       "processing": "Processamento...",
       "generateSalesOrderInvoice": "Gerar fatura do pedido de venda",
       "clearSalesOrderSource": "Limpar pedido de venda de origem",
@@ -606,7 +605,7 @@
       "invoiceNumber": "Número da fatura",
       "client": "Cliente",
       "amount": "Quantia",
-      "finalizedDate": "Data Finalizada",
+      "finalizedDate": "Data finalizada",
       "status": "Status",
       "actions": "Ações",
       "quickbooks": "QuickBooks",
@@ -624,7 +623,8 @@
       "viewPayments": "Pagamentos"
     },
     "status": {
-      "finalized": "Finalizado"
+      "finalized": "Finalizado",
+      "voided": "Anulada"
     },
     "empty": {
       "title": "Sem faturas finalizadas",
@@ -988,7 +988,6 @@
       "refreshing": "Atualizando...",
       "statusRefreshed": "Atualização de status do AlgaPay colocada na fila.",
       "markReconciled": "Marcar como conciliado",
-      "reconciling": "Salvando...",
       "reconciled": "Divergência do AlgaPay marcada como conciliada.",
       "renewAuthority": "Renovar autorização",
       "renewing": "Renovando...",
@@ -1022,10 +1021,7 @@
   },
   "templateEditor": {
     "actions": {
-      "back": "Voltar para Layouts de fatura",
-      "cancel": "Cancelar",
       "save": "Salvar modelo",
-      "saving": "Salvando...",
       "close": "Fechar"
     },
     "titles": {
@@ -1097,7 +1093,7 @@
     }
   },
   "externalTax": {
-    "title": "Importação Fiscal Externa",
+    "title": "Importação fiscal externa",
     "description": "Revise as faturas que aguardam cálculo de imposto externo e importe os valores resultantes.",
     "columns": {
       "invoice": "Fatura",
@@ -1135,9 +1131,9 @@
     },
     "helpText": "As faturas aparecem aqui quando são exportadas com a delegação fiscal externa habilitada. Importe o imposto assim que seu sistema contábil calcular os valores dos impostos.",
     "alerts": {
-      "pendingTitle": "Imposto Pendente de Importação",
+      "pendingTitle": "Imposto pendente de importação",
       "pendingDescription": "Esta fatura foi exportada para {{adapter}} sem valores de impostos. Importe o imposto calculado assim que a fatura for processada.",
-      "importedTitle": "Imposto Importado de {{adapter}}",
+      "importedTitle": "Imposto importado de {{adapter}}",
       "significantDifference": "Diferença ultrapassa 1%",
       "significantDifferenceTitle": "Diferença fiscal significativa",
       "significantDifferenceDescription": "O imposto externo difere do cálculo interno em mais de 1%. Revise as cobranças para garantir a precisão."
@@ -1149,7 +1145,7 @@
       "history": "Histórico de importação"
     },
     "reconciliationView": {
-      "title": "Reconciliação Fiscal",
+      "title": "Reconciliação fiscal",
       "description": "Compare cálculos de impostos internos e externos.",
       "tooltips": {
         "significantDifference": "Diferença ultrapassa 1%",
@@ -1157,7 +1153,7 @@
       },
       "summary": {
         "internal": "Interno (AlgaPSA)",
-        "external": "Externo (Contabilidade)"
+        "external": "Externo (contabilidade)"
       },
       "alerts": {
         "significantDifferenceTitle": "Diferença fiscal significativa detectada",
@@ -1168,8 +1164,8 @@
       },
       "columns": {
         "description": "Descrição",
-        "internalTax": "Imposto Interno",
-        "externalTax": "Imposto Externo",
+        "internalTax": "Imposto interno",
+        "externalTax": "Imposto externo",
         "difference": "Diferença"
       },
       "labels": {
@@ -1191,7 +1187,7 @@
     },
     "values": {
       "unknownSystem": "Desconhecido",
-      "externalSystem": "Sistema Externo",
+      "externalSystem": "Sistema externo",
       "notAvailable": "N / D"
     },
     "toasts": {
@@ -1241,7 +1237,7 @@
     },
     "fields": {
       "due": "Devido",
-      "additionalMessage": "Mensagem Adicional",
+      "additionalMessage": "Mensagem adicional",
       "additionalMessagePlaceholder": "Adicione uma nota pessoal para incluir no e-mail...",
       "from": "De",
       "useDefault": "Usar remetente predefinido"
@@ -1299,6 +1295,24 @@
       "pdfTransferProhibited": "A entrega delegada do AlgaPay não pode anexar o PDF da fatura porque o consentimento para compartilhamento de PDF ou o recurso pdf_transfer está desativado.",
       "contactSharingProhibited": "A entrega delegada do AlgaPay exige consentimento para compartilhar os dados de contato do destinatário antes do envio.",
       "communicationOwnerConflict": "Esta comunicação de fatura já pertence a outro canal de entrega e não pode alterar o proprietário."
+    },
+    "copies": {
+      "label": "Cópias",
+      "remove": "Não enviar cópia para {{name}}",
+      "addLabel": "Adicionar endereço para este envio",
+      "add": "Adicionar",
+      "full": "Você pode adicionar até {{limit}} endereços a uma fatura.",
+      "invalidEmail": "Insira um endereço de e-mail válido.",
+      "alreadyAdded": "{{email}} já recebe esta fatura.",
+      "algaPayNote": "As cópias não são enviadas quando a AlgaPay entrega a fatura.",
+      "skipped": {
+        "inactiveContact": "contato inativo",
+        "invalidEmail": "nenhum e-mail válido",
+        "contactNotOnClient": "não pertence mais a este cliente",
+        "addressRemoved": "endereço removido do contato",
+        "sameAsTo": "já é o destinatário principal",
+        "duplicate": "já está na lista"
+      }
     }
   },
   "generateTab": {
@@ -1306,7 +1320,7 @@
       "invoiceType": "Tipo de fatura"
     },
     "types": {
-      "automatic": "Faturas Automáticas",
+      "automatic": "Faturas automáticas",
       "manual": "Fatura manual",
       "prepayment": "Pré-pagamento"
     },
@@ -1354,7 +1368,7 @@
       "rate": "Avaliar",
       "amount": "Quantia",
       "salesOrder": "Pedido de venda",
-      "cogsMargin": "Custo / Margem"
+      "cogsMargin": "Custo / margem"
     },
     "labels": {
       "contractSubtotal": "Subtotal do contrato:",
@@ -1445,7 +1459,6 @@
       "openMenu": "Abrir menu",
       "refresh": "Atualizar",
       "retry": "Tente novamente",
-      "save": "Salvar",
       "search": "Procurar"
     },
     "labels": {
@@ -1656,7 +1669,7 @@
       "layoutMode": {
         "flex": {
           "label": "Pilha",
-          "tooltip": "Pilha (Flex)"
+          "tooltip": "Pilha (flex)"
         },
         "grid": {
           "label": "Grade",
@@ -1955,7 +1968,7 @@
         "description": "Linhas repetidas para itens de linha da fatura."
       },
       "dynamic-table": {
-        "label": "Tabela Dinâmica",
+        "label": "Tabela dinâmica",
         "description": "Tabela de dados avançada com ligações de colunas."
       },
       "field": {
@@ -2019,7 +2032,7 @@
         "description": "Inicia o próximo bloco em uma nova página."
       },
       "container": {
-        "label": "Caixa Recipiente",
+        "label": "Caixa recipiente",
         "description": "Contêiner estilizado para agrupar conteúdo (bordas, planos de fundo)."
       }
     },
@@ -2062,7 +2075,7 @@
       },
       "modern-invoice-complete": {
         "label": "Modelo de fatura moderno",
-        "description": "Layout completo com Cabeçalho, Informações de Faturamento, Tabela de Itens e Rodapé."
+        "description": "Layout completo com Cabeçalho, Informações de faturamento, Tabela de itens e Rodapé."
       },
       "billed-time-entries": {
         "label": "Detalhes dos registros de tempo faturado",
@@ -2998,9 +3011,6 @@
     "sessionExpired": "A sessão expirou durante o carregamento dos detalhes da fatura. Inicie sessão novamente e volte a carregar os detalhes.",
     "title": "Detalhes da fatura",
     "description": "Edite os metadados do rascunho da fatura antes de finalizá-la.",
-    "actions": {
-      "saving": "Salvando..."
-    },
     "errors": {
       "invoiceNumberRequired": "O número da fatura é obrigatório.",
       "invoiceDateRequired": "A data da fatura é obrigatória."
@@ -3028,7 +3038,7 @@
       "labelClass": "Classe"
     },
     "values": {
-      "nameWithStandardSuffix": "{{name}} (Padrão)",
+      "nameWithStandardSuffix": "{{name}} (padrão)",
       "copyName": "{{name}} (Cópia)"
     },
     "toasts": {
@@ -3066,7 +3076,6 @@
         "templateName": "Modelo de {{type}}"
       },
       "actions": {
-        "back": "Voltar para Layouts de {{type}}",
         "labelSettings": "Configurações de etiqueta",
         "save": "Salvar layout"
       },
@@ -3095,7 +3104,7 @@
       "salesOrder": "Pedido de venda",
       "packingSlip": "Nota de entrega",
       "pickList": "Lista de separação",
-      "workTag": "Etiqueta de trabalho / Etiqueta",
+      "workTag": "Etiqueta de trabalho / etiqueta",
       "stagingManifest": "Manifesto de embalagem",
       "rmaReturnSlip": "Comprovante de devolução de RMA"
     },
@@ -3218,6 +3227,10 @@
       "integrationOwned": "Este pagamento veio do pagamento {{reference}} do {{provider}}. Exclua-o ou edite-o no {{provider}} e a próxima sincronização o reverterá aqui.",
       "remoteMutateRequired": "Permissão negada: reverter um pagamento sincronizado somente no AlgaPSA exige a permissão de alteração remota da contabilidade.",
       "reverseFailed": "Falha ao reverter o pagamento. Tente novamente."
+    },
+    "copies": {
+      "limit": "Você pode adicionar até {{limit}} endereços a uma fatura.",
+      "invalidEmail": "\"{{email}}\" não é um endereço de e-mail válido."
     }
   },
   "periodTotal": {
@@ -3228,9 +3241,7 @@
     "correct": "Corrigir a contagem informada de {{quantity}} para {{service}} ({{periodStart}} a {{periodEnd}})",
     "report": "Informar uma contagem do período para {{service}} ({{periodStart}} a {{periodEnd}})",
     "quantityLabel": "Contagem do período para {{service}}",
-    "saving": "Salvando…",
-    "saveCorrection": "Salvar correção",
-    "save": "Salvar"
+    "saveCorrection": "Salvar correção"
   },
   "draftInvoiceAdjustments": {
     "sessionExpired": "A sessão expirou durante o carregamento dos ajustes da fatura. Inicie sessão novamente e volte a carregar esta fatura.",

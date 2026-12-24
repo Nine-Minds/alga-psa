@@ -451,6 +451,15 @@ describe('ScheduleCalendar ?entryId= deep link', () => {
     consoleError.mockRestore();
   });
 
+  it('renders the work item legend in sentence case without a title-case transform', async () => {
+    await renderWith(null);
+
+    for (const label of ['Project task', 'Ad-hoc entry']) {
+      const item = await screen.findByText(label);
+      expect(item.closest('.capitalize')).toBeNull();
+    }
+  });
+
   it('does nothing without a deep link', async () => {
     await renderWith(null);
     await act(async () => {});

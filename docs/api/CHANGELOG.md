@@ -2,6 +2,119 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2026-12-24 — Time sheets: submit uses `time_sheet:submit`, UTC offsets are accepted, comments have their own endpoints
+
+**Affected endpoints:** `POST /api/v1/time-sheets/{id}/submit`, `PUT /api/v1/time-sheets/{id}` with `approval_status: "SUBMITTED"`, new `GET` and `POST /api/v1/time-sheets/{id}/comments`, `/api/v1/time-entries` (create, update, bulk, list, export, stop-tracking), `POST /api/v1/stopwatch/{id}/log`, `GET /api/v1/time-sheets`
+
+**Changes:**
+
+- **Submit permission.** Submitting a time sheet requires `time_sheet:submit`, as in the UI, instead of `time_sheet:update`. A role with only `time_sheet:update` now gets `403`; a role with only `time_sheet:submit`, such as the default Finance role, can use `/submit`. `PUT` still requires `time_sheet:update` for the request itself.
+- **Submitting for someone else.** `/submit` now also accepts another user's sheet when the caller could submit it in the UI: `time_sheet:approve` or `time_sheet:manage`, plus either `time_sheet:read_all` or being that user's manager. Before, only the owner could submit. `PUT` additionally keeps its own rule that changing another user's sheet requires `time_sheet:manage`.
+- **Co-managed seat technicians** cannot submit time sheets over the API, as in the UI (`403`).
+- **UTC offsets.** Date-times can be sent with `Z` or a numeric offset, for example `2026-10-19T20:00:00-04:00`. This covers `start_time` and `end_time` on time entries, stop-tracking and stopwatch log, the `start_time_*` and `end_time_*` filters, and the `submitted_*` and `approved_*` time sheet filters. In a query string, encode `+` as `%2B`. A date-time without a zone is still rejected. Responses stay in UTC, and an entry's `work_date` still follows the user's profile time zone, not the offset sent.
+- **Comments.** `GET /time-sheets/{id}/comments` lists a sheet's comments and `POST` with `{ "comment": "..." }` adds one in any approval status, without submitting. Both require `time_sheet:read`. The owner can always comment; for another user's sheet, reading follows the delegation rule above and adding also requires `time_sheet:approve`. `is_approver` is never `true` for a comment on the caller's own sheet.
+- **Unchanged.** `notes` sent on `PUT /time-sheets/{id}` is still ignored. Use the comments endpoint for free-form text.
+
+**Migration note:** If an integration submits time sheets with a custom role, make sure the role has `time_sheet:submit`.
+
+## 2026-12-23 — Error messages and API descriptions use sentence case
+
+**Affected:** human-readable `message` text in REST error responses; OpenAPI and MCP tool descriptions; notification emails
+
+The product UI moved to sentence case ("Create ticket", "General settings", "MCP server"), and server messages that name screens or controls were updated to match.
+
+**Changes:**
+
+- **Error text.** Validation and API error messages that name a screen or field now use the new casing. For example, `DELETE /api/v1/clients/{id}` on the default client returns `400 VALIDATION_ERROR` with the message `Cannot delete the default client. Please set another client as default in General settings first.`, and the `FETCH_HOST_NOT_ALLOWED` message now points to `Settings > MCP server > Allowed download hosts`.
+- **Codes are unchanged.** Error codes (such as `VALIDATION_ERROR` and `FETCH_HOST_NOT_ALLOWED`), HTTP statuses, field paths and response shapes did not change. A client that matches on the exact `message` string, or compares it case-sensitively, must be updated; match on the error code instead.
+- **Descriptions.** Generated OpenAPI and MCP tool descriptions use the same casing. Only wording changed, not parameters or schemas.
+
+## 2026-12-22 — Invoice copy recipients
+
+**New endpoints:** `GET` and `PUT /api/v1/clients/{id}/invoice-copy-recipients`, `GET` and `PUT /api/v1/clients/{id}/billing-profiles/{profileId}/invoice-copy-recipients`
+
+A client can now have people who get a copy (Cc) of its invoice emails and payment receipts. The invoice is still addressed to the billing recipient.
+
+**Changes:**
+
+- `PUT` replaces the whole list, up to 10 recipients. Each entry is either a contact of the client (`contact_name_id`, optionally `contact_email_address` for one of the contact's additional addresses) or a plain address (`email`, optional `name`).
+- A billing profile without its own list uses the client's list. `no_copies: true` with an empty list turns copies off for the profile. Omitting `no_copies` means `false`.
+- A repeated or invalid address, a contact of another client, or an address the contact does not have returns `400` with a `code` in `details`, and the stored list is unchanged. The checks compare the address each entry resolves to, ignoring case.
+- `GET` returns the current address of each recipient, and `status: "skipped"` with a `skip_reason` for one that cannot be sent to at the moment, such as an inactive contact.
+- The lists are client billing data. Reading requires `client:read` and `billing:read`, changing requires `client:update` and `billing:update`; otherwise the request is refused with `403 FORBIDDEN`. A profile of another client returns `404`.
+- Billing profile responses include `no_invoice_copies`.
+
+## 2026-12-22 — Inbound webhooks return `503` and outbound deliveries are dropped for a suspended workspace
+
+**Affected:** `POST /api/inbound/{tenantSlug}/{webhookSlug}`; inbound webhook test and replay; outbound webhook delivery
+
+A workspace can now be held while an admin imports a full tenant export into it from Settings, in addition to the existing suspensions (for example a cancelled workspace).
+
+**Changes:**
+
+- **Inbound.** A request to a suspended workspace runs nothing and returns `503` with `{"error": "temporarily_unavailable"}` and `Retry-After: 3600`. Senders should retry later. Tests and replays of stored deliveries are recorded as failed with response status `503` instead of running.
+- **Outbound.** Deliveries for a suspended workspace are dropped, not queued for later.
+
+## 2026-12-22 — Webhook deliveries that wait no longer use up attempts; new `wait_expired` delivery status
+
+**Affected:** outbound webhook delivery; `GET /api/v1/webhooks/{id}/deliveries` (status values and filter); `POST /api/v1/webhooks/{id}/retry-failed`
+
+A delivery refused by the per-webhook outbound rate limit, or blocked by another delivery of the same event still in progress, used to count as a failed attempt. A burst could use up all five attempts without a request being sent, and the event was then dropped with no delivery log row.
+
+**Changes:**
+
+- Such a delivery now waits and keeps its attempt number. Waiting deliveries of one webhook are released one by one at its rate limit. Real delivery failures still follow the existing retry schedule.
+- A delivery still held back after one hour is recorded with the new status `wait_expired`; `error_message` is `rate_limited` or `lease_held`. No request was sent for it. These rows do not count toward webhook statistics or the auto-disable window.
+- `retry-failed` now re-queues `wait_expired` deliveries along with failed and abandoned ones. Clients that switch on delivery `status` should accept the new value.
+
+## 2026-12-22 — MCP event subscriptions are stored as webhooks; `owner_kind` filter and `WEBHOOK_MANAGED_BY_MCP`
+
+**Affected:** `GET /api/v1/webhooks`, `GET /api/v1/webhooks/analytics`, webhook records, `PUT`/`POST` operations on webhooks, delivery status values; new `GET`/`PUT /api/v1/mcp/events/settings` (Enterprise)
+
+MCP clients can subscribe to ticket events through the remote MCP server (Enterprise, off until an Admin turns it on). Each subscription is a row of the outbound webhook system owned by the MCP client. See `docs/mcp-events.md`.
+
+**Changes:**
+
+- **List and analytics.** Subscriptions are left out by default, so existing callers see no change. `owner_kind=mcp` (every subscription) or `owner_kind=all` includes them; the list also accepts `mcp_user`, `mcp_agent` and `mcp_api_key`, and `owner_user_id` to list one user's subscriptions. Analytics for a single `webhook_id` ignore `owner_kind`.
+- **Records.** Webhook records carry the read-only fields `owner_kind` (`tenant` for webhooks you create), `owner_user_id`, `expires_at` and `delivery_profile`.
+- **Owner guard.** A webhook not owned by the tenant can only be paused or resumed (an update that changes only `is_active`) or deleted. Any other update, a test delivery or a retry returns `409` with `WEBHOOK_MANAGED_BY_MCP`.
+- **Delivery log.** A delivery not sent because the owner no longer had access, or because the subscription had expired, is recorded with the status `skipped_access` and the reason in `error_message`.
+- **Workspace switch.** `GET`/`PUT /api/v1/mcp/events/settings` (`{ "enabled": true }`) reads and changes whether MCP event subscriptions are allowed. Turning it off pauses every subscription; turning it on again resumes none.
+- **Permission.** New `mcp_event:subscribe` permission (Enterprise, MSP-only), granted to the MSP Admin role.
+
+## 2026-12-22 — Ticket webhooks no longer carry an outdated copy of the ticket
+
+**Affected:** `ticket.*` outbound webhooks and MCP event subscriptions
+
+A ticket event sent within a minute of another event for the same ticket could carry the ticket as it was before the change. For example, `ticket.closed` could arrive with `is_closed: false` and the old `status_name`. `event_filter` conditions were checked against the same outdated values.
+
+**Changes:**
+
+- `data` on every ticket event, and the values `event_filter` is checked against, are now read when the event is processed. `ticket.closed`, `ticket.status_changed` and `ticket.assigned` always show the close, status or assignee they report. Event names, fields and payload shape do not change.
+
+## 2026-12-22 — `ticket.priority_changed`, `ticket.unassigned`, `ticket.reopened` and `ticket.sla_stage_breached` webhook events
+
+**Affected:** outbound webhooks (`event_types`, `payload_fields.ticket`, `event_filter` conditions); `GET /api/v1/webhooks/events`; MCP `events/list`
+
+**Changes:**
+
+- Four new ticket events. Existing events and their payloads do not change, and a webhook receives the new events only after they are selected.
+- New ticket payload fields, each sent only on the event it describes: `previous_priority_id`, `previous_priority_name`, `new_priority_id`, `new_priority_name`, `previous_assigned_to`, `previous_assigned_to_name`, `sla_policy_id`, `sla_policy_name`, `sla_stage`, `sla_target_at`, `sla_breached_at` and `sla_overdue_seconds`. `ticket.reopened` uses the existing `previous_status_id` and `previous_status_name`. A webhook with a saved ticket field list receives the new fields only after they are added to it.
+- `ticket.sla_stage_breached` is sent when a ticket is closed after its resolution deadline, not when the deadline passes.
+- Some changes do not send these events, such as a priority changed from the User Activities list. See "Transition Events" in `docs/api/api-rate-limiting-and-webhooks.md`.
+
+## 2026-12-19 — `POST /api/v1/invoices/manual` returns the full invoice, billed to the selected billing profile
+
+**Affected endpoint:** `POST /api/v1/invoices/manual`
+
+The response to a REST manual invoice used to be assembled by hand and could differ from the same invoice created in the web app: it did not reflect who the invoice was billed to when a billing profile supplied the bill-to name or address.
+
+**Changes:**
+
+- **Response.** The `201` response is now the same full invoice view the web app uses for a manual invoice. `client.name` and `client.address` come from the selected billing profile's bill-to name and bill-to location when it has them, and `billing_profile_id` is the profile that was used.
+- **Billing profile and terms.** The request field is `billingProfileId` (camelCase, like `clientId`; there is no `billing_profile_id` alias on this endpoint), and it must be a UUID. When it is omitted, the client's default billing profile is used. The due date and payment terms are resolved from that profile first, then from the client, so a client on `net_30` with a `net_7` default profile gets a due date 7 days out.
+- **Errors.** A `billingProfileId` that does not belong to the client or is inactive returns `400` with `BILLING_PROFILE_NOT_FOUND`, and no invoice is created.
+
 ## 2026-12-18 — Import quotes already ordered in an outside quoting tool
 
 **Affected endpoints:** new `POST /api/v1/quotes/import-ordered`; `GET /api/v1/quotes/{id}/convert/preview`, `POST /api/v1/quotes/{id}/convert`

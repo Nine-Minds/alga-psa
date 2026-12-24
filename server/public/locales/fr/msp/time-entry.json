@@ -7,10 +7,6 @@
   "common": {
     "actions": {
       "view": "Voir",
-      "back": "Retour",
-      "save": "Enregistrer l'entrée",
-      "saveGeneric": "Enregistrer",
-      "saving": "Enregistrement...",
       "cancel": "Annuler",
       "reset": "Réinitialiser",
       "delete": "Supprimer",

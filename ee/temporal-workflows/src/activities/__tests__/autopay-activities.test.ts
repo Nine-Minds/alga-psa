@@ -1,21 +1,26 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { getTemporalClientMock, getConnectionMock, createServiceMock, resolveOwnerMock } = vi.hoisted(() => ({
+const { getTemporalClientMock, getConnectionMock, createServiceMock, resolveOwnerMock, heldMock } = vi.hoisted(() => ({
   getTemporalClientMock: vi.fn(),
   getConnectionMock: vi.fn(),
   createServiceMock: vi.fn(),
   resolveOwnerMock: vi.fn(async () => ({ owner: 'direct' })),
+  heldMock: vi.fn(async (_knex: unknown, _tenant: string) => false),
 }));
 
 vi.mock('@ee/lib/temporal/client', () => ({ getTemporalClient: getTemporalClientMock }));
 vi.mock('@alga-psa/db', () => ({ getConnection: getConnectionMock, tenantDb: vi.fn() }));
+vi.mock('@alga-psa/jobs/lib/migrations/tenantHold', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/jobs/lib/migrations/tenantHold')>()),
+  isHeldForTenantImport: heldMock,
+}));
 vi.mock('@ee/lib/payments/AutopayService', () => ({ AutopayService: { create: createServiceMock } }));
 vi.mock('@alga-psa/billing/services/invoiceCollectionOwner', () => ({
   resolveInvoiceCollectionOwner: resolveOwnerMock,
   ownerPermitsDirectAutopay: (owner: string) => owner === 'direct' || owner === 'none',
 }));
 
-import { listAutopayReconcileWork, startInvoiceAutopayWorkflow } from '../autopay-activities';
+import { executeAutopayAttempt, finishAutopayWithFallback, listAutopayReconcileWork, prepareInvoiceAutopay, startInvoiceAutopayWorkflow } from '../autopay-activities';
 
 describe('listAutopayReconcileWork', () => {
   beforeEach(() => {
@@ -60,6 +65,21 @@ describe('listAutopayReconcileWork', () => {
       { invoiceId: 'lost-start', hasOpenAttempt: false, tenantId: 'tenant-1' },
     ]);
     expect(createServiceMock).toHaveBeenCalledWith('tenant-1');
+  });
+
+  it('charges nothing while a full import holds the tenant, and fails so that the reconcile starts it again', async () => {
+    heldMock.mockResolvedValue(true);
+    try {
+      const input = { tenantId: 'tenant-1', invoiceId: 'inv-1' };
+      await expect(prepareInvoiceAutopay(input)).rejects.toMatchObject({ code: 'TENANT_IMPORT_ACTIVE' });
+      await expect(executeAutopayAttempt({ ...input, attemptId: 'attempt-1' })).rejects.toMatchObject({ code: 'TENANT_IMPORT_ACTIVE' });
+      await expect(finishAutopayWithFallback({ ...input, reason: 'payment_failed' })).rejects.toMatchObject({ code: 'TENANT_IMPORT_ACTIVE' });
+      await expect(listAutopayReconcileWork()).resolves.toEqual([]);
+      expect(createServiceMock).not.toHaveBeenCalled();
+    } finally {
+      heldMock.mockResolvedValue(false);
+    }
+    await expect(listAutopayReconcileWork()).resolves.toContainEqual({ invoiceId: 'failed', hasOpenAttempt: true, tenantId: 'tenant-1' });
   });
 
   it('startInvoiceAutopayWorkflow skips AlgaPay-owned and offline invoices without starting Temporal', async () => {

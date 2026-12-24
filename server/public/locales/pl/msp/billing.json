@@ -17,8 +17,6 @@
     "refresh": "Odśwież",
     "remove": "Usuń",
     "reset": "Resetuj",
-    "save": "Zapisz",
-    "saving": "Zapisywanie...",
     "success": "Sukces",
     "update": "Aktualizuj",
     "yes": "Tak",
@@ -32,7 +30,6 @@
       "description": "Nasz ulepszony system rozliczeniowy jest obecnie w fazie beta. Mogą wystąpić problemy lub niekompletne funkcje. Dziękujemy za cierpliwość w dalszym ulepszaniu naszej usługi."
     },
     "errorPrefix": "Błąd:",
-    "backToPresets": "Powrót do listy ustawień linii kontraktowej",
     "quoteTemplatesHeading": "Szablony ofert",
     "tabs": {
       "quotes": "Oferty",
@@ -53,7 +50,8 @@
       "serviceCategories": "Kategorie usług",
       "serviceCatalog": "Usługi",
       "products": "Produkty",
-      "payments": "Płatności"
+      "payments": "Płatności",
+      "marketplaceIssues": "Kolejka problemów"
     }
   },
   "overview": {
@@ -158,7 +156,7 @@
       "service": "Usługa",
       "clientPlaceholder": "Filtruj według klienta",
       "servicePlaceholder": "Filtruj według usługi",
-      "allClients": "Wszyscy Klienci",
+      "allClients": "Wszyscy klienci",
       "allServices": "Wszystkie usługi"
     },
     "table": {
@@ -373,9 +371,6 @@
       "remove": "Usuń",
       "addSelectedServices": "Dodaj wybrane usługi",
       "addSelectedServicesWithCount": "Dodaj wybrane usługi ({{count}})",
-      "saveChanges": "Zapisz zmiany",
-      "saveChangesDirty": "Zapisz zmiany *",
-      "saving": "Zapisywanie...",
       "reset": "Resetuj"
     },
     "navigationDialog": {
@@ -471,6 +466,7 @@
     "toast": {
       "created": "Utworzono partię eksportu księgowego",
       "executing": "Rozpoczęto wykonywanie wsadowe",
+      "copiesOmitted": "Pole kopii na fakturach QuickBooks jest pełne. Nie dodano: {{emails}}",
       "loadBatchesError": "Nie udało się załadować partii eksportu księgowego",
       "loadDetailError": "Nie udało się załadować szczegółów partii",
       "createError": "Nie udało się utworzyć partii eksportu",
@@ -573,8 +569,7 @@
     },
     "actions": {
       "cancel": "Anuluj",
-      "saveQuantity": "Zapisz ilość",
-      "saving": "Zapisywanie..."
+      "saveQuantity": "Zapisz ilość"
     },
     "errors": {
       "saveFailed": "Nie udało się zaktualizować ilości. Spróbuj ponownie."
@@ -924,6 +919,8 @@
       "abandonedBody": "Poprzednia sesja wdrożeniowa została przerwana przed zatwierdzeniem. Uruchom wdrożenie ponownie, gdy będziesz gotowy do połączenia."
     },
     "pendingRequirements": {
+      "reviewTitle": "Weryfikacja w toku",
+      "reviewDescription": "AlgaPay sprawdza przesłane dane weryfikacyjne. Odśwież status, aby sprawdzić, czy są aktualizacje.",
       "title": "Wymagana dodatkowa weryfikacja",
       "description": "Uzupełnij pozostałe wymagania weryfikacyjne w AlgaPay, zanim rozpocznie się pobieranie płatności produkcyjnych."
     },
@@ -1176,7 +1173,7 @@
       "columns": {
         "reference": "Wypłata",
         "status": "Status",
-        "arrival": "Wpływ / Wypłacono",
+        "arrival": "Wpływ / wypłacono",
         "gross": "Brutto",
         "fees": "Opłaty",
         "net": "Netto",
@@ -1198,7 +1195,6 @@
       "resolveDialogBody": "Opisz, jak konflikt został sprawdzony i rozstrzygnięty. Wcześniejsza historia oraz zapisy księgowe pozostają niezmienne.",
       "resolveNoteLabel": "Notatka z rozstrzygnięcia",
       "resolveNotePlaceholder": "np. Potwierdzono zwrot płatności w błędnej walucie w konsoli sprzedawcy",
-      "resolving": "Zapisywanie...",
       "confirmResolve": "Oznacz jako rozstrzygnięte",
       "filters": {
         "open": "Otwarte",
@@ -1233,5 +1229,34 @@
       "queued": "Żądanie zwrotu przesłano do AlgaPay.",
       "error": "Nie udało się przesłać żądania zwrotu."
     }
+  },
+  "marketplaceIssues": {
+    "accessDeniedDescription": "Nie masz uprawnień do przeglądania kolejki problemów rozliczeniowych Marketplace.",
+    "actions": {
+      "refresh": "Odśwież"
+    },
+    "description": "Porównuj ilości zakupione, przypisane/zużyte i rozliczone w umowie w zgodnych okresach, naprawiaj niezmapowane pozycje i rozwiązuj blokady bez wpływu na pozostałych klientów.",
+    "errors": {
+      "loadFailed": "Nie udało się wczytać kolejki problemów rozliczeniowych marketplace."
+    },
+    "loading": "Ładowanie kolejki problemów rozliczeniowych...",
+    "notices": {
+      "acknowledged": "Problem potwierdzony. Aktywna blokada rozliczeń pozostaje w mocy do czasu naprawienia danych źródłowych.",
+      "mapped": "Mapowanie zaktualizowane. Ponownie oceniono {{evaluated}} powiązań i rozwiązano {{resolved}} problem(ów); pozostali klienci i szkice nie zostały zmienione.",
+      "resolved": "Problem rozwiązany i zapisany w historii audytu.",
+      "retryCleared": "Ponowienie zakończone: usunięto {{count}} problem(ów) po ponownej ocenie.",
+      "retryRefreshed": "Ponowienie zakończone: dane problemu zostały ponownie ocenione."
+    },
+    "proFeature": {
+      "description": "Kolejka problemów rozliczeniowych Marketplace wymaga Alga PSA Pro.",
+      "title": "Funkcja Enterprise Edition"
+    },
+    "readOnlyNotice": "Widok tylko do odczytu: możesz przeglądać problemy, linki do dowodów i historię audytu, ale do mapowania, ponawiania, potwierdzania i rozwiązywania wyjątków wymagane są uprawnienia edycji rozliczeń.",
+    "sections": {
+      "actionable": "Wyjątki rozliczeniowe wymagające działania",
+      "expectedVariances": "Oczekiwane rozbieżności i zwykła niewykorzystana pojemność puli",
+      "mappingReviews": "Niezmapowane i niejednoznaczne pozycje"
+    },
+    "title": "Kolejka problemów rozliczeniowych marketplace"
   }
 }

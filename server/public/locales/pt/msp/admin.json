@@ -1,8 +1,6 @@
 {
   "common": {
     "actions": {
-      "save": "Salvar configurações",
-      "saving": "Salvando...",
       "reset": "Reiniciar",
       "refresh": "Atualizar",
       "close": "Fechar",
@@ -34,7 +32,7 @@
     },
     "toggles": {
       "enableTelemetry": {
-        "title": "Habilitar Telemetria",
+        "title": "Habilitar telemetria",
         "description": "Permitir a coleta de dados de uso anônimos para melhorar a plataforma (habilitado por padrão)"
       },
       "allowUserOptOut": {
@@ -55,7 +53,7 @@
           "description": "Colete dados como estão (não recomendado)"
         },
         "partial": {
-          "title": "Anonimização Parcial",
+          "title": "Anonimização parcial",
           "description": "Remova PII, mantenha os IDs de correlação"
         },
         "full": {
@@ -65,7 +63,7 @@
       }
     },
     "compliance": {
-      "title": "Notas de Conformidade"
+      "title": "Notas de conformidade"
     },
     "privacy": {
       "collectTitle": "O que coletamos",
@@ -180,7 +178,7 @@
       "requiredDnsRecords": "Registros DNS necessários:"
     },
     "general": {
-      "title": "Configurações Gerais",
+      "title": "Configurações gerais",
       "trackingEnabled": "Habilitar rastreamento de e-mail",
       "dailyLimit": "Limite diário de e-mail"
     },
@@ -467,7 +465,6 @@
       }
     },
     "workspace": {
-      "backToLibrary": "De volta à biblioteca",
       "updatedWithAssignments": "Atribuições ativas {{date}} · {{count}} atualizadas",
       "eyebrow": "Espaço de trabalho do pacote",
       "fallbackBundleName": "Pacote selecionado",
@@ -562,8 +559,7 @@
       "groupEmpty": "Nenhuma designação {{target}}.",
       "statusActions": {
         "disable": "Desativar",
-        "enable": "Habilitar",
-        "saving": "Salvando..."
+        "enable": "Habilitar"
       },
       "statusLabels": {
         "active": "ativo",
@@ -677,7 +673,6 @@
       "empty": "Sem clientes. Um usuário com a carteira vazia não tem acesso a nada do que uma regra de carteira de clientes abrange.",
       "removeClient": "Remover {{client}}",
       "save": "Salvar carteira",
-      "saving": "Salvando...",
       "saved": "Carteira de clientes salva.",
       "errors": {
         "load": "Não foi possível carregar a carteira de clientes.",

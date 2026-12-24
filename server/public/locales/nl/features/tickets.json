@@ -1,17 +1,11 @@
 {
   "importDialog": {
-    "errorCount_one": "{{count}} fout:",
-    "errorCount_other": "{{count}} fouten:",
-    "warningCount_one": "{{count}} waarschuwing:",
-    "warningCount_other": "{{count}} waarschuwingen:",
     "unmatchedPriorities_one": "{{count}} prioriteit",
     "unmatchedPriorities_other": "{{count}} prioriteiten",
     "unmatchedStatuses_one": "{{count}} status",
     "unmatchedStatuses_other": "{{count}} statussen",
     "unmatchedCategories_one": "{{count}} categorie",
     "unmatchedCategories_other": "{{count}} categorieën",
-    "skippedCount_one": "{{count}} ticket is overgeslagen.",
-    "skippedCount_other": "{{count}} tickets zijn overgeslagen.",
     "importTickets_one": "{{count}} ticket importeren",
     "importTickets_other": "{{count}} tickets importeren",
     "unmatchedClients_one": "{{count}} klant",
@@ -30,8 +24,6 @@
     "ticketCount_other": "({{count}} tickets)",
     "skipDropped_one": "Overslaan ({{count}} ticket vervalt)",
     "skipDropped_other": "Overslaan ({{count}} tickets vervallen)",
-    "createdSuccess_one": "{{count}} ticket succesvol aangemaakt.",
-    "createdSuccess_other": "{{count}} tickets succesvol aangemaakt.",
     "rowLimitExceeded": "Rijlimiet overschreden:",
     "rowLimitDescription": "Uw CSV heeft {{original}} rijen, maar alleen de eerste {{kept}} worden geïmporteerd. Splits het bestand in kleinere batches voor de overige rijen.",
     "title": "Tickets importeren",
@@ -40,7 +32,7 @@
       "selectDefaultBoard": "Selecteer een standaardbord",
       "requiredFieldNotMapped": "Het verplichte veld \"{{field}}\" is niet toegewezen",
       "processCsv": "Fout bij het verwerken van de CSV-gegevens",
-      "importTickets": "Fout bij het importeren van tickets"
+      "rowTooLarge": "Deze rij is te lang om te importeren. Kort de beschrijving in."
     },
     "unnamedBoard": "Naamloos bord",
     "boardOptionDefault": "{{board}} (standaard)",
@@ -149,31 +141,14 @@
           "ymdDot": "Jaar.maand.dag",
           "dmyDot": "Dag.maand.jaar"
         }
-      }
+      },
+      "createNotPermitted": "Geen toestemming om aan te maken",
+      "tooManyNewNames": "Eén bestand kan hoogstens {{max}} nieuwe statussen, {{max}} nieuwe prioriteiten en {{max}} nieuwe categorieën aanmaken. Koppel er enkele aan bestaande waarden of controleer of de juiste kolommen zijn gekoppeld."
     },
-    "importing": {
-      "title": "Tickets importeren...",
-      "help": "Bij grote imports kan dit even duren."
-    },
-    "complete": {
-      "heading": "Import voltooid",
-      "ticketNumbers": "Ticketnummers:",
-      "andMore": "... en nog {{count}}",
-      "failedHeading": "Import mislukt",
-      "noneCreated": "Er zijn geen tickets aangemaakt.",
-      "allSkipped_one": "{{count}} ticket is overgeslagen vanwege fouten.",
-      "allSkipped_other": "Alle {{count}} tickets zijn overgeslagen vanwege fouten."
-    },
-    "createdSuccess_few": "{{count}} tickets succesvol aangemaakt.",
-    "createdSuccess_many": "{{count}} tickets succesvol aangemaakt.",
-    "errorCount_few": "{{count}} fouten:",
-    "errorCount_many": "{{count}} fouten:",
     "importTickets_few": "{{count}} tickets importeren",
     "importTickets_many": "{{count}} tickets importeren",
     "skipDropped_few": "Overslaan ({{count}} tickets vervallen)",
     "skipDropped_many": "Overslaan ({{count}} tickets vervallen)",
-    "skippedCount_few": "{{count}} tickets zijn overgeslagen.",
-    "skippedCount_many": "{{count}} tickets zijn overgeslagen.",
     "ticketCount_few": "({{count}} tickets)",
     "ticketCount_many": "({{count}} tickets)",
     "unmatchedAgents_few": "{{count}} medewerkers",
@@ -194,8 +169,11 @@
     "unmatchedTeams_many": "{{count}} teams",
     "unmatchedValuesIntro_few": "{{count}} waarden uit uw CSV konden niet automatisch worden gekoppeld.",
     "unmatchedValuesIntro_many": "{{count}} waarden uit uw CSV konden niet automatisch worden gekoppeld.",
-    "warningCount_few": "{{count}} waarschuwingen:",
-    "warningCount_many": "{{count}} waarschuwingen:"
+    "rowCreated": "Ticket {{number}} aangemaakt",
+    "repeatedFile": {
+      "title": "Dit lijkt het bestand dat u het laatst hebt geïmporteerd",
+      "help": "Het heeft dezelfde naam en hetzelfde aantal tickets. Ik begrijp dat elk ticket opnieuw wordt aangemaakt."
+    }
   },
   "title": "Supporttickets",
   "subtitle": "Bekijk en beheer uw supporttickets",
@@ -207,7 +185,6 @@
       "internalHelper": "Slaat ook hun e-mails en in-app-meldingen over"
     }
   },
-  "backToTickets": "Terug naar tickets",
   "createNew": "Nieuw ticket aanmaken",
   "createButton": "Supportticket aanmaken",
   "viewAll": "Alle tickets bekijken",
@@ -357,7 +334,7 @@
     "enteredAt": "Ingevoerd op",
     "closedAt": "Gesloten om",
     "responseSource": "Antwoordbron",
-    "ticketOrigin": "Ticket Herkomst",
+    "ticketOrigin": "Ticket herkomst",
     "isClosed": "is gesloten",
     "tags": "Labels",
     "sla": "SLA",
@@ -387,7 +364,6 @@
     "uploadFile": "Bestand uploaden",
     "changeStatus": "Status wijzigen",
     "confirmStatusChange": "Weet u zeker dat u de status van dit ticket wilt wijzigen?",
-    "save": "Opslaan",
     "cancel": "Annuleren",
     "delete": "Verwijderen",
     "confirm": "Bevestigen",
@@ -545,7 +521,6 @@
     "typeComment": "Typ hier uw opmerking...",
     "submit": "Verzenden",
     "cancel": "Annuleren",
-    "save": "Opslaan",
     "edit": "Bewerken",
     "delete": "Verwijderen",
     "reply": "Beantwoorden",
@@ -596,6 +571,7 @@
     "ccBcc": "Cc/Bcc",
     "cc": "Cc",
     "bcc": "Bcc",
+    "sentTo": "Verzonden naar",
     "ccBccInvalid": "Corrigeer de gemarkeerde adressen voordat u verzendt.",
     "ccBccTooMany": "Er kunnen maximaal {{max}} Cc- en Bcc-ontvangers op één opmerking worden gekopieerd.",
     "ccBccNotSentOnInternal": "Cc en Bcc worden niet verzonden bij een interne notitie. Zet Intern uit om ze te gebruiken.",
@@ -619,8 +595,7 @@
         "audienceUnresolved": "Kies wie deze opmerking kan zien voordat u hem plaatst.",
         "unknownOutcome": "We konden niet bevestigen dat de opmerking is geplaatst. Controleer de conversatie voordat u hem opnieuw verstuurt."
       },
-      "unavailable": "Dit ticket is niet beschikbaar.",
-      "back": "Terug naar klanttickets"
+      "unavailable": "Dit ticket is niet beschikbaar."
     },
     "opener": {
       "openedBy": "Geopend via e-mail door {{sender}}",
@@ -657,7 +632,7 @@
   },
   "origin": {
     "internal": "Intern aangemaakt",
-    "clientPortal": "Aangemaakt via Klantenportaal",
+    "clientPortal": "Aangemaakt via klantenportaal",
     "inboundEmail": "Aangemaakt via inkomende e-mail",
     "api": "Aangemaakt via API",
     "import": "Aangemaakt via import",
@@ -665,7 +640,7 @@
     "recurring": "Aangemaakt door terugkerend schema"
   },
   "responseSource": {
-    "clientPortal": "Ontvangen via Klantenportaal",
+    "clientPortal": "Ontvangen via klantenportaal",
     "inboundEmail": "Ontvangen via e-mail"
   },
   "originalEmail": {
@@ -983,7 +958,7 @@
       "selectMasterTicket": "Hoofdticket selecteren...",
       "syncUpdates": "Wijzigingen synchroniseren van hoofd- naar onderliggende tickets (openbare reacties + workflowwijzigingen)",
       "syncUpdatesHelp": "Kindtickets behouden hun huidige status wanneer ze worden gebundeld. Als synchronisatie is ingeschakeld, sluit of heropent het sluiten of heropenen van de master alle kindtickets, worden wijzigingen van status, toegewezene en prioriteit op de master op hen toegepast en zijn hun workflowvelden vergrendeld. Zonder synchronisatie beheren kindtickets zelf hun status, toegewezene en prioriteit. Interne notities blijven op de master.",
-      "childrenDescription": "Kindtickets behouden hun huidige status. Workflowvelden zijn alleen in de modus Sync Updates vergrendeld. Inkomende reacties op kindtickets worden hieronder als alleen-lezen weergegeven.",
+      "childrenDescription": "Kindtickets behouden hun huidige status. Workflowvelden zijn alleen in de modus Sync updates vergrendeld. Inkomende reacties op kindtickets worden hieronder als alleen-lezen weergegeven.",
       "checkingMasters": "Bestaande bundels controleren...",
       "existingMasterSuffix": "(bestaand hoofdticket)",
       "existingMasterLocked": "Eén geselecteerd ticket is al een hoofdticket. Dit wordt als hoofdticket gebruikt; de andere worden als onderliggende tickets toegevoegd.",
@@ -1138,8 +1113,8 @@
   },
   "quickAdd": {
     "dialogTitle": "Ticket toevoegen",
-    "dialogLabel": "Dialoog Ticket toevoegen",
-    "formLabel": "Formulier Ticket toevoegen",
+    "dialogLabel": "Dialoog ticket toevoegen",
+    "formLabel": "Formulier ticket toevoegen",
     "requiredFieldsTitle": "Vul de verplichte velden in:",
     "descriptionLabel": "Beschrijving",
     "clientPlaceholder": "Klant selecteren *",
@@ -1233,7 +1208,7 @@
   "itil": {
     "calculatedPriority": "Prioriteit (berekend)",
     "selectImpactUrgency": "Selecteer impact en urgentie om prioriteit te berekenen",
-    "matrixTitle": "ITIL-prioriteitenmatrix (Impact × Urgentie)",
+    "matrixTitle": "ITIL-prioriteitenmatrix (impact × urgentie)",
     "impactHelp": "Hoeveel gebruikers/bedrijfsfuncties worden getroffen?",
     "urgencyHelp": "Hoe snel moet dit worden opgelost?",
     "impactOptions": {
@@ -1314,8 +1289,6 @@
   "info": {
     "saveTitle": "Titel opslaan",
     "editTitle": "Titel bewerken",
-    "saveChanges": "Wijzigingen opslaan",
-    "saving": "Bezig met opslaan...",
     "unsavedChanges": "U heeft niet-opgeslagen wijzigingen. Klik op \"Wijzigingen opslaan\" om ze toe te passen.",
     "saveSuccess": "Wijzigingen succesvol opgeslagen!",
     "discardChangesTitle": "Wijzigingen verwerpen",
@@ -1544,7 +1517,6 @@
       "displayInSeparateColumn": "In een aparte kolom weergeven",
       "saveSuccess": "Ticketweergave-instellingen opgeslagen",
       "saveFailed": "Ticketweergave-instellingen opslaan is mislukt",
-      "saving": "Opslaan…",
       "preferencesTitle": "Ticketweergavevoorkeuren",
       "preferencesDescription": "Configureer hoe het ticketdashboard kolommen en tijdstempels voor uw team weergeeft.",
       "columnsTitle": "Kolommen ticketlijst",
@@ -1765,8 +1737,7 @@
   "navigation": {
     "previousTicket": "Vorige ticket",
     "nextTicket": "Volgende ticket",
-    "backTo": "Terug naar",
-    "tickets": "Tickets"
+    "backTo": "Terug naar"
   },
   "debug": {
     "commentMetadata": "Reactiemetadata",
@@ -1955,16 +1926,28 @@
     },
     "import": {
       "saveRowFailed": "Deze importrij kan niet worden opgeslagen. Controleer de verplichte velden en gekoppelde verwijzingen.",
-      "teamLeadMissingRow": "Rij {{row}}: team \"{{team}}\" heeft geen teamleider",
-      "rowCreateFailed": "Rij {{row}}: ticket \"{{title}}\" kon niet worden aangemaakt: {{reason}}",
       "invalidValue": "Een van de geïmporteerde ticketwaarden is ongeldig. Vernieuw de referentiegegevens en probeer het opnieuw.",
       "conflict": "Een ticketimportrecord is in conflict met een bestaand record. Controleer dubbele klanten, contactpersonen, statussen, prioriteiten, categorieën of labels.",
       "referenceMissing": "Een gerefereerde klant, contactpersoon, bord, status, prioriteit, categorie, team of gebruiker is niet gevonden. Vernieuw de referentiegegevens en probeer het opnieuw.",
-      "missingValue": "Er ontbreekt een verplichte importwaarde.",
       "missingValueNamed": "Er ontbreekt een verplichte importwaarde: {{field}}.",
       "invalidForField": "Een van de geïmporteerde waarden is ongeldig voor dit veld.",
-      "boardFieldRow": "Rij {{row}}: kan \"{{title}}\" niet importeren — {{reason}}",
-      "noBoardPriorityRow": "Rij {{row}}: kan \"{{title}}\" niet importeren — geen prioriteit past bij het doelbord"
+      "titleMissing": "De titel is verplicht",
+      "clientMissing": "Het bedrijf is verplicht",
+      "clientAmbiguous": "Meerdere klanten heten {{name}}, met verschillende hoofdletters",
+      "clientInactive": "De klant {{name}} is inactief. Heractiveer de klant of koppel deze rijen aan een andere klant.",
+      "clientMerged": "De klant {{name}} is samengevoegd met {{target}}. Het ticket is daarom onder {{target}} geregistreerd.",
+      "contactCleared": "De contactpersoon hoort bij een andere klant. Het ticket is daarom zonder contactpersoon geïmporteerd.",
+      "statusNotOnBoard": "De geselecteerde status hoort niet bij het bord van deze import",
+      "noStatuses": "Het bord van deze import heeft geen ticketstatussen. Voeg er eerst een toe aan het bord.",
+      "noClosedStatus": "Dit ticket is gesloten, maar het bord van deze import heeft geen gesloten status. Voeg er een toe aan het bord of kies een ander bord.",
+      "noBoardPriority": "Geen prioriteit past bij het bord van deze import",
+      "teamLeadMissing": "Team \"{{team}}\" heeft geen teamleider",
+      "nameNotConfirmed": "\"{{name}}\" bestaat niet en het aanmaken ervan is niet bevestigd",
+      "createNotPermitted": "U hebt geen toestemming om \"{{name}}\" aan te maken. De rij is niet geïmporteerd.",
+      "priorityOnItilBoard": "Prioriteit \"{{name}}\" kan niet worden aangemaakt op een bord dat ITIL-prioriteiten gebruikt",
+      "categoryOnItilBoard": "Categorie \"{{name}}\" kan niet worden aangemaakt op een bord dat de standaard ITIL-categorieën gebruikt",
+      "closedBeforeEntered": "De sluitingsdatum ligt vóór de aanmaakdatum.",
+      "dateInFuture": "De aanmaakdatum of de sluitingsdatum ligt in de toekomst."
     },
     "checklist": {
       "invalidReference": "Het geselecteerde checklistitem, de sjabloon of de regel is ongeldig. Vernieuw de pagina en probeer het opnieuw.",
@@ -2046,7 +2029,7 @@
   },
   "details": {
     "bundle": {
-      "childrenDescription": "Kindtickets behouden hun huidige status wanneer ze worden gebundeld. In de modus Sync Updates sluit of heropent het sluiten of heropenen van de master alle kindtickets, worden wijzigingen van status, toegewezene en prioriteit op de master op hen toegepast en zijn hun workflowvelden vergrendeld. In de modus Link Only beheren kindtickets zelf hun status, toegewezene en prioriteit. Interne notities blijven op de master.",
+      "childrenDescription": "Kindtickets behouden hun huidige status wanneer ze worden gebundeld. In de modus Sync updates sluit of heropent het sluiten of heropenen van de master alle kindtickets, worden wijzigingen van status, toegewezene en prioriteit op de master op hen toegepast en zijn hun workflowvelden vergrendeld. In de modus Link only beheren kindtickets zelf hun status, toegewezene en prioriteit. Interne notities blijven op de master.",
       "title": "Bundel",
       "masterBanner": "Dit ticket is het hoofdticket van een bundel ({{count}} onderliggende tickets). Modus: {{mode}}.",
       "childLockedNotice": "Workflowvelden zijn vergrendeld; werk vanuit het masterticket.",
@@ -2087,8 +2070,8 @@
       "reopenMasterLabel": "Toevoegen en hoofdticket heropenen",
       "reopenMasterHelp": "Heropent alleen het hoofdticket. Al gesloten onderliggende tickets in deze bundel blijven gesloten; heropeningsmeldingen en SLA gelden voor het hoofdticket.",
       "closedMasterGating": "De sluitregels van het bord staan geen open onderliggende tickets onder een gesloten hoofdticket toe, dus het hoofdticket gesloten houden is geen optie.",
-      "modeSwitchDialogIntro": "Het hoofdticket is gesloten. Kies wat er met de open onderliggende tickets moet gebeuren wanneer de bundel naar Sync Updates overschakelt.",
-      "modeSwitchConfirm": "Overschakelen naar Sync Updates",
+      "modeSwitchDialogIntro": "Het hoofdticket is gesloten. Kies wat er met de open onderliggende tickets moet gebeuren wanneer de bundel naar Sync updates overschakelt.",
+      "modeSwitchConfirm": "Overschakelen naar Sync updates",
       "keepClosedSwitchLabel": "Overschakelen en hoofdticket gesloten houden",
       "keepClosedSwitchHelp": "Open onderliggende tickets blijven open met een eigen SLA-klok. De bundel wordt als inconsistent weergegeven totdat ze zijn opgelost.",
       "applyResolutionSwitchLabel": "Overschakelen en de oplossing van het hoofdticket op open onderliggende tickets toepassen",
@@ -2417,7 +2400,6 @@
       "selectOrChangeContact": "Contact selecteren of wijzigen",
       "clearContact": "Contact wissen",
       "cancel": "Annuleren",
-      "save": "Opslaan",
       "addContact": "Contact toevoegen",
       "setClientToAddContact": "Stel eerst een klant in om een contact toe te voegen",
       "logInteraction": "Gesprek of e-mail vastleggen",
@@ -2567,7 +2549,6 @@
       "edit": "Bewerken",
       "remove": "Verwijderen",
       "cancel": "Annuleren",
-      "save": "Opslaan",
       "menu": "Koppelingsacties",
       "openRecord": "Extern record openen"
     },
@@ -2670,8 +2651,6 @@
     "actions": {
       "done": "Gereed",
       "cancel": "Annuleren",
-      "saving": "Opslaan…",
-      "save": "Opslaan",
       "pause": "Pauzeren",
       "resume": "Hervatten",
       "archive": "Archiveren"
@@ -2793,7 +2772,6 @@
     "editor": {
       "created": "Terugkerend ticket aangemaakt. Voeg de klanten toe waarvoor het moet worden uitgevoerd.",
       "saved": "Terugkerend ticket opgeslagen",
-      "back": "Terugkerende tickets",
       "newTitle": "Nieuw terugkerend ticket",
       "archivedNotice": "Dit terugkerende ticket is gearchiveerd en kan niet meer worden gewijzigd.",
       "clientsAfterSave": "Sla het terugkerende ticket eerst op en voeg daarna de klanten toe waarvoor het moet worden uitgevoerd.",
@@ -3119,12 +3097,9 @@
       "add": "Veld toevoegen"
     },
     "editor": {
-      "back": "Ticketsjablonen",
       "newTitle": "Nieuw ticketsjabloon",
       "created": "Sjabloon gemaakt",
       "saved": "Sjabloon opgeslagen",
-      "saving": "Opslaan…",
-      "save": "Opslaan",
       "fromTicket": "Vooraf ingevuld vanuit ticket #{{number}}. Er wordt niets opgeslagen tot u op Opslaan klikt.",
       "inlineImages": "De beschrijving bevat afbeeldingen die bij het brionticket horen. Ze worden mogelijk niet meer getoond als dat ticket wordt verwijderd. Verwijder ze of upload ze opnieuw als het sjabloon het ticket moet overleven.",
       "viewOnly": "U kunt dit sjabloon bekijken maar niet wijzigen.",
@@ -3270,10 +3245,7 @@
     },
     "loading": "Laden…",
     "editor": {
-      "back": "Standaardantwoorden",
       "newTitle": "Nieuw standaardantwoord",
-      "save": "Opslaan",
-      "saving": "Opslaan…",
       "saved": "Standaardantwoord opgeslagen",
       "created": "Standaardantwoord aangemaakt",
       "viewOnly": "U kunt dit standaardantwoord bekijken maar niet wijzigen."
@@ -3649,7 +3621,6 @@
   },
   "chargeEdit": {
     "title": "Ticketkosten bewerken",
-    "save": "Wijzigingen opslaan",
     "edit": "Kosten bewerken",
     "errors": {
       "save": "Deze kosten konden niet worden opgeslagen. Probeer het opnieuw.",

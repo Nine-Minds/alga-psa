@@ -15,7 +15,7 @@
       "filterPlaceholder": "Filtra le righe pronte per la fatturazione",
       "dateRange": "Finestra fattura",
       "search": "Cerca",
-      "groupedPreviewUnavailable": "L'anteprima supporta selezioni raggruppate; La funzione \"Genera da anteprima\" diretta rimane solo a selezione singola.",
+      "groupedPreviewUnavailable": "L'anteprima supporta selezioni raggruppate; la funzione \"Genera da anteprima\" diretta rimane solo a selezione singola.",
       "selectionHintCombined": "1 fattura se selezionato dal genitore",
       "selectionHintSeparate": "Seleziona gli elementi individualmente",
       "needsApproval": {
@@ -381,7 +381,6 @@
       "addCharge": "Aggiungi addebito",
       "addDiscount": "Aggiungi sconto",
       "generate": "Genera fattura",
-      "saveChanges": "Salva modifiche",
       "processing": "Elaborazione...",
       "generateSalesOrderInvoice": "Genera fattura dell'ordine di vendita",
       "clearSalesOrderSource": "Cancella ordine di vendita di origine",
@@ -624,7 +623,8 @@
       "viewPayments": "Pagamenti"
     },
     "status": {
-      "finalized": "Finalizzata"
+      "finalized": "Finalizzata",
+      "voided": "Annullata"
     },
     "empty": {
       "title": "Nessuna fattura definitiva",
@@ -988,7 +988,6 @@
       "refreshing": "Aggiornamento...",
       "statusRefreshed": "Aggiornamento dello stato AlgaPay accodato.",
       "markReconciled": "Segna come riconciliato",
-      "reconciling": "Salvataggio...",
       "reconciled": "Discrepanza AlgaPay segnata come riconciliata.",
       "renewAuthority": "Rinnova autorizzazione",
       "renewing": "Rinnovo...",
@@ -1022,10 +1021,7 @@
   },
   "templateEditor": {
     "actions": {
-      "back": "Torna ai layout di fattura",
-      "cancel": "Annulla",
       "save": "Salva modello",
-      "saving": "Salvataggio...",
       "close": "Chiudi"
     },
     "titles": {
@@ -1221,8 +1217,8 @@
     "title": "Invia e-mail di fatturazione",
     "loading": "Caricamento delle informazioni sul destinatario...",
     "summary": {
-      "invoices_one": "{{count}} Fattura",
-      "invoices_other": "{{count}} Fatture",
+      "invoices_one": "{{count}} fattura",
+      "invoices_other": "{{count}} fatture",
       "readyToSend_one": "{{count}} pronto per l'invio",
       "readyToSend_other": "{{count}} pronto per l'invio",
       "missingEmail_one": "{{count}} e-mail mancante",
@@ -1299,6 +1295,24 @@
       "pdfTransferProhibited": "Il recapito delegato AlgaPay non può allegare il PDF della fattura perché il consenso alla condivisione del PDF o la funzionalità pdf_transfer è disabilitata.",
       "contactSharingProhibited": "Il recapito delegato AlgaPay richiede il consenso alla condivisione dei dati di contatto del destinatario prima dell’invio.",
       "communicationOwnerConflict": "Questa comunicazione di fattura appartiene già a un altro canale di recapito e non può cambiare titolare."
+    },
+    "copies": {
+      "label": "Copie",
+      "remove": "Non inviare una copia a {{name}}",
+      "addLabel": "Aggiungi un indirizzo per questo invio",
+      "add": "Aggiungi",
+      "full": "Puoi aggiungere fino a {{limit}} indirizzi a una fattura.",
+      "invalidEmail": "Inserisci un indirizzo e-mail valido.",
+      "alreadyAdded": "{{email}} riceve già questa fattura.",
+      "algaPayNote": "Le copie non vengono inviate quando è AlgaPay a recapitare la fattura.",
+      "skipped": {
+        "inactiveContact": "contatto inattivo",
+        "invalidEmail": "nessuna e-mail valida",
+        "contactNotOnClient": "non appartiene più a questo cliente",
+        "addressRemoved": "indirizzo rimosso dal contatto",
+        "sameAsTo": "già destinatario principale",
+        "duplicate": "già nell'elenco"
+      }
     }
   },
   "generateTab": {
@@ -1354,7 +1368,7 @@
       "rate": "Tariffa",
       "amount": "Importo",
       "salesOrder": "Ordine di vendita",
-      "cogsMargin": "Costo del venduto / Margine"
+      "cogsMargin": "Costo del venduto / margine"
     },
     "labels": {
       "contractSubtotal": "Totale parziale del contratto:",
@@ -1445,7 +1459,6 @@
       "openMenu": "Apri il menu",
       "refresh": "Aggiorna",
       "retry": "Riprova",
-      "save": "Salva",
       "search": "Cerca"
     },
     "labels": {
@@ -1656,7 +1669,7 @@
       "layoutMode": {
         "flex": {
           "label": "Pila",
-          "tooltip": "Pila (Flex)"
+          "tooltip": "Pila (flex)"
         },
         "grid": {
           "label": "Griglia",
@@ -2129,7 +2142,7 @@
             },
             "display": {
               "options": {
-                "flex": "Pila (Flex)",
+                "flex": "Pila (flex)",
                 "grid": "Griglia"
               }
             }
@@ -2998,9 +3011,6 @@
     "sessionExpired": "La sessione è scaduta durante il caricamento dei dettagli della fattura. Accedi di nuovo e ricarica i dettagli.",
     "title": "Dettagli della fattura",
     "description": "Modifica i metadati della bozza di fattura prima di finalizzarla.",
-    "actions": {
-      "saving": "Salvataggio..."
-    },
     "errors": {
       "invoiceNumberRequired": "Il numero della fattura è obbligatorio.",
       "invoiceDateRequired": "La data della fattura è obbligatoria."
@@ -3066,7 +3076,6 @@
         "templateName": "Modello per {{type}}"
       },
       "actions": {
-        "back": "Torna ai layout di {{type}}",
         "labelSettings": "Impostazioni etichetta",
         "save": "Salva layout"
       },
@@ -3095,7 +3104,7 @@
       "salesOrder": "Ordine di vendita",
       "packingSlip": "Documento di trasporto",
       "pickList": "Lista di prelievo",
-      "workTag": "Etichetta di lavoro / Etichetta",
+      "workTag": "Etichetta di lavoro / etichetta",
       "stagingManifest": "Distinta di imballaggio",
       "rmaReturnSlip": "Bolla di reso RMA"
     },
@@ -3218,6 +3227,10 @@
       "integrationOwned": "Questo pagamento proviene dal pagamento {{reference}} di {{provider}}. Eliminalo o modificalo in {{provider}} e la prossima sincronizzazione lo stornerà qui.",
       "remoteMutateRequired": "Autorizzazione negata: stornare un pagamento sincronizzato solo in AlgaPSA richiede l’autorizzazione di modifica remota della contabilità.",
       "reverseFailed": "Storno del pagamento non riuscito. Riprova."
+    },
+    "copies": {
+      "limit": "Puoi aggiungere fino a {{limit}} indirizzi a una fattura.",
+      "invalidEmail": "\"{{email}}\" non è un indirizzo e-mail valido."
     }
   },
   "periodTotal": {
@@ -3228,9 +3241,7 @@
     "correct": "Correggi il conteggio comunicato di {{quantity}} per {{service}} (dal {{periodStart}} al {{periodEnd}})",
     "report": "Comunica un conteggio di periodo per {{service}} (dal {{periodStart}} al {{periodEnd}})",
     "quantityLabel": "Conteggio del periodo per {{service}}",
-    "saving": "Salvataggio…",
-    "saveCorrection": "Salva correzione",
-    "save": "Salva"
+    "saveCorrection": "Salva correzione"
   },
   "draftInvoiceAdjustments": {
     "sessionExpired": "La sessione è scaduta durante il caricamento delle rettifiche della fattura. Accedi di nuovo e ricarica questa fattura.",

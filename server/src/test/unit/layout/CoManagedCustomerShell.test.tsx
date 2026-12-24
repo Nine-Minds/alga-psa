@@ -35,7 +35,7 @@ describe('customer workspace', () => {
     expect(await screen.findByText('Ticket queue')).toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Customer workspace' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Tickets' })).toHaveAttribute('href', '/msp/tickets');
-    expect(screen.getByRole('link', { name: 'Knowledge Base' })).toHaveAttribute('href', '/msp/knowledge-base');
+    expect(screen.getByRole('link', { name: 'Knowledge base' })).toHaveAttribute('href', '/msp/knowledge-base');
     expect(screen.getByRole('link', { name: 'Profile' })).toHaveAttribute('href', '/msp/profile');
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
     expect(screen.queryByText('Billing')).not.toBeInTheDocument();

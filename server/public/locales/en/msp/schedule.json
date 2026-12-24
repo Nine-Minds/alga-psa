@@ -2,17 +2,17 @@
   "page": {
     "title": "Schedule",
     "actions": {
-      "configureAvailability": "Configure Availability",
-      "appointmentRequests": "Appointment Requests"
+      "configureAvailability": "Configure availability",
+      "appointmentRequests": "Appointment requests"
     }
   },
   "sidebar": {
     "actions": {
-      "compareAll": "Compare All",
-      "clearAll": "Clear All",
-      "viewWeek": "View Week",
+      "compareAll": "Compare all",
+      "clearAll": "Clear all",
+      "viewWeek": "View week",
       "compare": "Compare",
-      "stopComparing": "Stop Comparing",
+      "stopComparing": "Stop comparing",
       "shareMyCalendar": "Share my calendar",
       "newGroupCalendar": "New group calendar",
       "manageGroupCalendar": "Manage calendar"
@@ -59,12 +59,12 @@
         "ticket": "Ticket",
         "projectTask": "Project task",
         "nonBillableCategory": "Non-billable category",
-        "adHoc": "Ad-Hoc Entry",
+        "adHoc": "Ad-hoc entry",
         "interaction": "Interaction",
-        "appointmentRequest": "Appointment Request",
+        "appointmentRequest": "Appointment request",
         "opportunityStep": "Deal step"
       },
-      "showInactiveUsers": "Show Inactive Users"
+      "showInactiveUsers": "Show inactive users"
     },
     "loading": {
       "initial": "Loading schedule...",
@@ -109,7 +109,7 @@
       "busy": "Busy"
     },
     "deleteDialog": {
-      "title": "Delete Schedule Entry",
+      "title": "Delete schedule entry",
       "messageRecurring": "Select which events to delete:",
       "messageSingle": "Are you sure you want to delete this schedule entry? This action cannot be undone.",
       "confirm": "Delete",
@@ -122,7 +122,7 @@
       "messageWithTeamsWarning": "Are you sure you want to delete this schedule entry? This action cannot be undone. This will also delete the Microsoft Teams meeting."
     },
     "print": {
-      "title": "Schedule Agenda",
+      "title": "Schedule agenda",
       "subtitle": "{{count}} scheduled entries",
       "noEntries": "No scheduled entries to print",
       "emptyValue": "-",
@@ -147,7 +147,7 @@
   },
   "weeklyEvent": {
     "actions": {
-      "delete": "Delete Entry"
+      "delete": "Delete entry"
     },
     "continuation": {
       "previousWeek": "Continues from previous week"
@@ -173,7 +173,7 @@
       "teamsMeetingGenerated": "Microsoft Teams meeting created"
     },
     "filters": {
-      "statusLabel": "Filter by Status",
+      "statusLabel": "Filter by status",
       "statusOptions": {
         "all": "All",
         "pending": "Pending",
@@ -186,21 +186,20 @@
       "invalidDateTime": "Invalid date/time"
     },
     "list": {
-      "title": "Appointment Requests",
+      "title": "Appointment requests",
       "badgeTotal": "Total",
       "loading": "Loading requests...",
       "empty": "No {{status}} requests found",
       "duration": "{{count}} minutes",
       "ticketFallback": "Ticket #{{ticket}}",
       "fallbacks": {
-        "publicRequest": "Public Request"
+        "publicRequest": "Public request"
       }
     },
     "detail": {
-      "back": "← Back to List",
-      "title": "Request Details",
+      "title": "Request details",
       "section": {
-        "requestInformation": "Request Information"
+        "requestInformation": "Request information"
       },
       "labels": {
         "reference": "Reference",
@@ -210,27 +209,27 @@
         "email": "Email",
         "phone": "Phone",
         "service": "Service",
-        "requestedTime": "Requested Time",
+        "requestedTime": "Requested time",
         "duration": "Duration",
-        "teamsMeeting": "Teams Meeting",
+        "teamsMeeting": "Teams meeting",
         "status": "Status",
-        "linkedTicket": "Linked Ticket",
+        "linkedTicket": "Linked ticket",
         "description": "Description"
       },
       "actions": {
-        "joinTeamsMeeting": "Join Teams Meeting",
+        "joinTeamsMeeting": "Join Teams meeting",
         "generateTeamsMeeting": "Generate Teams meeting"
       },
       "teamsMeetingMissing": "This approved appointment has no Teams meeting link yet."
     },
     "approval": {
-      "title": "Approval Details",
+      "title": "Approval details",
       "fields": {
-        "assignedTechnician": "Assign Technician *",
-        "finalDateTime": "Final Date & Time",
+        "assignedTechnician": "Assign technician *",
+        "finalDateTime": "Final date & time",
         "generateTeamsMeeting": "Generate Microsoft Teams meeting link",
-        "internalNotes": "Internal Notes (Optional)",
-        "linkedTicket": "Link to Ticket (Optional)"
+        "internalNotes": "Internal notes (optional)",
+        "linkedTicket": "Link to ticket (optional)"
       },
       "placeholders": {
         "assignedTechnician": "Select technician",
@@ -249,15 +248,15 @@
       }
     },
     "decline": {
-      "title": "Decline Request",
+      "title": "Decline request",
       "fields": {
-        "reason": "Reason for Declining *"
+        "reason": "Reason for declining *"
       },
       "placeholders": {
         "reason": "Please provide a reason for declining this request..."
       },
       "actions": {
-        "confirm": "Confirm Decline",
+        "confirm": "Confirm decline",
         "cancel": "Cancel"
       }
     },
@@ -265,7 +264,7 @@
       "title": "Reschedule",
       "teamsNote": "Attendees will receive an updated Microsoft Teams meeting invite.",
       "fields": {
-        "newDateTime": "New Date & Time"
+        "newDateTime": "New date & time"
       },
       "actions": {
         "open": "Reschedule appointment",
@@ -276,15 +275,15 @@
   },
   "availabilitySettings": {
     "dialog": {
-      "title": "Availability Settings"
+      "title": "Availability settings"
     },
     "loading": "Loading settings...",
     "tabs": {
-      "general": "General Settings",
-      "userHours": "User Hours",
-      "serviceRules": "Service Rules",
+      "general": "General settings",
+      "userHours": "User hours",
+      "serviceRules": "Service rules",
       "exceptions": "Exceptions",
-      "teamsMeetings": "Teams Meetings"
+      "teamsMeetings": "Teams meetings"
     },
     "days": {
       "sunday": "Sunday",
@@ -320,9 +319,9 @@
     },
     "general": {
       "autoApproval": {
-        "title": "Enable Auto-Approval",
+        "title": "Enable auto-approval",
         "description": "Automatically approve appointments that meet the criteria configured below",
-        "criteriaTitle": "Auto-Approval Criteria:",
+        "criteriaTitle": "Auto-approval criteria:",
         "criteria": {
           "requireAvailability": "Technician must have availability configured for requested time",
           "requireContract": "Client must have active contract (if service requires it)",
@@ -332,16 +331,16 @@
       },
       "defaultApprover": {
         "label": "Approvers",
-        "help": "Company-wide approvers for appointment requests that require manual approval. Add multiple users and/or teams — everyone selected is notified and can approve. This can be overridden per technician in User Hours settings."
+        "help": "Company-wide approvers for appointment requests that require manual approval. Add multiple users and/or teams — everyone selected is notified and can approve. This can be overridden per technician in User hours settings."
       },
       "advanceBookingDays": {
-        "label": "Default Advance Booking (Days)"
+        "label": "Default advance booking (days)"
       },
       "minimumNoticeHours": {
-        "label": "Minimum Notice (Hours)"
+        "label": "Minimum notice (hours)"
       },
       "actions": {
-        "save": "Save General Settings"
+        "save": "Save general settings"
       },
       "feedback": {
         "saveSuccess": "General settings saved",
@@ -350,7 +349,7 @@
     },
     "userHours": {
       "roleManager": {
-        "label": "Team Manager:",
+        "label": "Team manager:",
         "description": "You can configure booking availability only for authorized team members and direct reports. The table below follows the current team filter."
       },
       "roleAdmin": {
@@ -363,14 +362,14 @@
         "placeholder": "Select a technician to configure"
       },
       "appointmentSettings": {
-        "title": "Appointment Settings",
+        "title": "Appointment settings",
         "defaultDuration": {
-          "label": "Default Appointment Duration (Minutes)",
-          "help": "Technician-specific duration override. Leave empty to use the service-specific duration from Service Rules.",
+          "label": "Default appointment duration (minutes)",
+          "help": "Technician-specific duration override. Leave empty to use the service-specific duration from Service rules.",
           "placeholder": "Leave empty to use service default"
         },
         "bufferAfter": {
-          "label": "Buffer Time Between Appointments (Minutes)",
+          "label": "Buffer time between appointments (minutes)",
           "placeholder": "15"
         },
         "defaultApprover": {
@@ -378,7 +377,7 @@
           "help": "Who should review and approve appointment requests for this technician that require manual approval. Add multiple users and/or teams. Leave empty to use the company-wide approvers."
         },
         "allowClientPreference": {
-          "label": "Allow Client Preference",
+          "label": "Allow client preference",
           "help": "Let clients request this technician specifically"
         }
       },
@@ -387,19 +386,19 @@
         "columns": {
           "day": "Day",
           "available": "Available",
-          "startTime": "Start Time",
-          "endTime": "End Time"
+          "startTime": "Start time",
+          "endTime": "End time"
         },
         "availableFor": "{{day}} available",
         "startTimeFor": "{{day}} start time",
         "endTimeFor": "{{day}} end time"
       },
       "configuredUsers": {
-        "title": "Configured Users",
+        "title": "Configured users",
         "description": "Technicians with saved booking availability in the current filter",
         "empty": "No technicians in this filter have saved booking availability yet",
         "columns": {
-          "userName": "User Name",
+          "userName": "User name",
           "status": "Status"
         },
         "status": {
@@ -411,9 +410,8 @@
         }
       },
       "actions": {
-        "save": "Save User Hours",
-        "retry": "Retry",
-        "saving": "Saving..."
+        "save": "Save user hours",
+        "retry": "Retry"
       },
       "feedback": {
         "selectUserError": "Please select a user",
@@ -423,7 +421,7 @@
         "deleteError": "Failed to delete user availability"
       },
       "deleteDialog": {
-        "title": "Delete User Availability",
+        "title": "Delete user availability",
         "message": "Are you sure you want to delete availability settings for {{userName}}? This will remove all their configured working hours. This action cannot be undone."
       },
       "scope": {
@@ -441,40 +439,40 @@
     },
     "serviceRules": {
       "serviceSelect": {
-        "label": "Select Service to Configure",
+        "label": "Select service to configure",
         "placeholder": "Select a service to configure"
       },
       "editor": {
-        "title": "Edit Rules: {{serviceName}}",
+        "title": "Edit rules: {{serviceName}}",
         "allowWithoutContract": {
-          "label": "Allow Booking Without Contract"
+          "label": "Allow booking without contract"
         },
         "maxAppointmentsPerDay": {
-          "label": "Max Appointments Per Day"
+          "label": "Max appointments per day"
         },
         "defaultDuration": {
-          "label": "Default Appointment Duration (Minutes)",
-          "help": "Default duration for appointments of this service type. Can be overridden by technician-specific settings in User Hours.",
+          "label": "Default appointment duration (minutes)",
+          "help": "Default duration for appointments of this service type. Can be overridden by technician-specific settings in User hours.",
           "placeholder": "e.g., 60 (minutes)"
         }
       },
       "configuredServices": {
-        "title": "Configured Services",
+        "title": "Configured services",
         "description": "Services with appointment rules configured",
         "empty": "No services configured yet",
         "columns": {
-          "serviceName": "Service Name",
+          "serviceName": "Service name",
           "duration": "Duration (min)",
-          "withoutContract": "Without Contract",
-          "maxPerDay": "Max Per Day"
+          "withoutContract": "Without contract",
+          "maxPerDay": "Max per day"
         }
       },
       "common": {
         "noLimit": "No limit"
       },
       "actions": {
-        "save": "Save Service Rules",
-        "savePortalBooking": "Save Portal Booking Settings"
+        "save": "Save service rules",
+        "savePortalBooking": "Save portal booking settings"
       },
       "feedback": {
         "selectServiceError": "Please select a service",
@@ -485,16 +483,16 @@
         "portalBookingSaveSuccess": "Client portal booking settings saved"
       },
       "deleteDialog": {
-        "title": "Delete Service Rules",
+        "title": "Delete service rules",
         "message": "Are you sure you want to delete the rules for {{serviceName}}? This action cannot be undone."
       },
       "portalBooking": {
-        "title": "Client Portal Booking",
+        "title": "Client portal booking",
         "description": "What clients see when they request an appointment from the portal."
       },
       "portalHideContractServices": {
         "label": "Only show configured bookable services in the client portal",
-        "help": "Hides the services clients inherit from their contracts, so the portal lists only the services configured above with \"Allow Booking Without Contract\"."
+        "help": "Hides the services clients inherit from their contracts, so the portal lists only the services configured above with \"Allow booking without contract\"."
       },
       "portalDefaultService": {
         "label": "Default booking service",
@@ -508,12 +506,12 @@
     },
     "exceptions": {
       "form": {
-        "title": "Add Exception",
+        "title": "Add exception",
         "date": {
-          "label": "Select Date"
+          "label": "Select date"
         },
         "user": {
-          "label": "User (Optional - leave empty for company-wide)",
+          "label": "User (optional - leave empty for company-wide)",
           "placeholder": "Select user"
         },
         "isAvailable": {
@@ -521,17 +519,17 @@
         },
         "reason": {
           "label": "Reason",
-          "placeholder": "Holiday, Time off, etc."
+          "placeholder": "Holiday, time off, etc."
         }
       },
       "common": {
         "companyWide": "Company-wide"
       },
       "actions": {
-        "add": "Add Exception"
+        "add": "Add exception"
       },
       "list": {
-        "title": "Existing Exceptions",
+        "title": "Existing exceptions",
         "empty": "No exceptions configured",
         "status": {
           "available": "Available",
@@ -573,8 +571,6 @@
         "placeholder": "00000000-0000-0000-0000-000000000000"
       },
       "actions": {
-        "save": "Save",
-        "saving": "Saving...",
         "verify": "Verify",
         "verifying": "Verifying...",
         "openRunbook": "Open setup runbook"
@@ -600,10 +596,10 @@
   },
   "entryPopup": {
     "title": {
-      "appointmentRequest": "Appointment Request",
-      "view": "View Entry",
-      "edit": "Edit Entry",
-      "new": "New Entry",
+      "appointmentRequest": "Appointment request",
+      "view": "View entry",
+      "edit": "Edit entry",
+      "new": "New entry",
       "newForWorkItem": "Schedule {{name}}"
     },
     "alerts": {
@@ -625,7 +621,7 @@
     },
     "fields": {
       "title": "Title",
-      "assignedUsers": "Assigned Users *",
+      "assignedUsers": "Assigned users *",
       "privateEntry": "Private entry (not visible to other users)",
       "start": "Start *",
       "end": "End *",
@@ -635,13 +631,12 @@
       "calendarPersonal": "Personal",
       "calendarUnavailable": "Group calendar",
       "calendar": "Calendar",
-      "assignedUsersOptional": "Assigned Users"
+      "assignedUsersOptional": "Assigned users"
     },
     "actions": {
       "cancel": "Cancel",
       "close": "Close",
-      "save": "Save",
-      "delete": "Delete Entry"
+      "delete": "Delete entry"
     },
     "workItem": {
       "adHocFallback": "Ad-hoc entry (no work item)",
@@ -653,45 +648,45 @@
     },
     "appointmentRequest": {
       "approved": {
-        "title": "Approved Appointment",
+        "title": "Approved appointment",
         "descriptionWithDate": "This appointment originated from a client request and was approved on {{date}}.",
         "description": "This appointment originated from a client request.",
-        "joinTeamsMeeting": "Join Teams Meeting",
+        "joinTeamsMeeting": "Join Teams meeting",
         "downloadRecording": "Download recording",
         "viewTranscript": "View transcript"
       },
       "pending": {
-        "title": "Pending Appointment Request",
+        "title": "Pending appointment request",
         "description": "This is an appointment request from a client. You can approve or decline it below."
       },
       "declined": {
-        "title": "Declined Appointment Request",
+        "title": "Declined appointment request",
         "descriptionWithReason": "This appointment request was declined: {{reason}}",
         "description": "This appointment request was declined."
       },
       "cancelled": {
-        "title": "Cancelled Appointment Request",
+        "title": "Cancelled appointment request",
         "description": "This appointment request was cancelled by the client."
       },
       "requesterInfo": {
-        "title": "Requester Info",
+        "title": "Requester info",
         "company": "Company",
         "name": "Name",
         "email": "Email",
         "phone": "Phone"
       },
-      "requestedDateTimeLabel": "Requested Date & Time",
-      "assignTechnicianLabel": "Assign Technician *",
+      "requestedDateTimeLabel": "Requested date & time",
+      "assignTechnicianLabel": "Assign technician *",
       "assignTechnicianPlaceholder": "Select technician",
-      "scheduledDateTimeLabel": "Scheduled Date & Time",
+      "scheduledDateTimeLabel": "Scheduled date & time",
       "generateTeamsMeeting": "Generate Microsoft Teams meeting link",
       "noNotes": "No notes provided",
-      "declineReasonLabel": "Reason for Declining *",
+      "declineReasonLabel": "Reason for declining *",
       "declineReasonPlaceholder": "Please provide a reason for declining this request...",
       "actions": {
         "approve": "Approve",
         "decline": "Decline",
-        "confirmDecline": "Confirm Decline"
+        "confirmDecline": "Confirm decline"
       },
       "toasts": {
         "assignTechnicianRequired": "Please assign a technician",
@@ -706,7 +701,7 @@
       "label": "Recurrence",
       "intervalLabel": "Interval",
       "endLabel": "End",
-      "endDateLabel": "End Date",
+      "endDateLabel": "End date",
       "occurrencesLabel": "Occurrences",
       "workdaysOnly": "Workdays only (Mon-Fri, excluding holidays)",
       "options": {
@@ -718,11 +713,11 @@
       },
       "endOptions": {
         "never": "Never",
-        "date": "On Date",
+        "date": "On date",
         "count": "After"
       },
       "applyDialog": {
-        "title": "Apply Changes To",
+        "title": "Apply changes to",
         "message": "Select which events to update:"
       }
     },
@@ -732,7 +727,7 @@
       "confirm": "Are you sure you want to delete this schedule entry? This action cannot be undone.",
       "confirmWithTeamsWarning": "Are you sure you want to delete this schedule entry? This action cannot be undone. This will also delete the Microsoft Teams meeting.",
       "scopeDialog": {
-        "title": "Delete Schedule Entry",
+        "title": "Delete schedule entry",
         "message": "Select which events to delete:",
         "confirm": "Continue"
       }
@@ -748,7 +743,7 @@
     "teamsMeeting": {
       "create": "Create Teams meeting",
       "creating": "Creating Teams meeting…",
-      "join": "Join Teams Meeting",
+      "join": "Join Teams meeting",
       "created": "Microsoft Teams meeting created",
       "createFailed": "Failed to create Teams meeting",
       "recurringUnsupported": "Teams meetings can only be added to standalone entries, not recurring series."
@@ -768,9 +763,9 @@
       "client": "Client",
       "contact": "Contact",
       "duration": "Duration",
-      "endTime": "End Time",
+      "endTime": "End time",
       "notes": "Notes",
-      "startTime": "Start Time",
+      "startTime": "Start time",
       "status": "Status",
       "title": "Title",
       "user": "User"
@@ -779,7 +774,7 @@
     "noContact": "No contact associated",
     "noTitle": "No title",
     "notAvailable": "N/A",
-    "title": "Interaction Details",
+    "title": "Interaction details",
     "unknownUser": "Unknown"
   },
   "errors": {
@@ -841,9 +836,7 @@
       "description": "Free/busy shows only when you are busy. View details shows your entries, except private ones. Edit also lets them add and change entries for you."
     },
     "actions": {
-      "cancel": "Cancel",
-      "saving": "Saving...",
-      "save": "Save"
+      "cancel": "Cancel"
     },
     "settings": {
       "title": "Calendar sharing",
@@ -875,7 +868,7 @@
     }
   },
   "ticketDetails": {
-    "title": "Ticket Details",
+    "title": "Ticket details",
     "numberedTitle": "Ticket #{{number}}",
     "untitled": "Untitled ticket",
     "noDescription": "No description",
@@ -904,7 +897,7 @@
         "label": "Contact"
       },
       "assignedUser": {
-        "label": "Assigned User"
+        "label": "Assigned user"
       },
       "entered": {
         "label": "Entered"
@@ -918,7 +911,7 @@
     }
   },
   "projectTaskDetails": {
-    "title": "Project Task",
+    "title": "Project task",
     "noDescription": "No description",
     "notAvailable": "N/A",
     "unassigned": "Unassigned",
@@ -935,10 +928,10 @@
         "label": "Phase"
       },
       "assignedTo": {
-        "label": "Assigned To"
+        "label": "Assigned to"
       },
       "dueDate": {
-        "label": "Due Date"
+        "label": "Due date"
       },
       "checklist": {
         "label": "Checklist"

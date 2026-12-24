@@ -17,8 +17,6 @@
     "refresh": "Atualizar",
     "remove": "Remover",
     "reset": "Reiniciar",
-    "save": "Salvar",
-    "saving": "Salvando...",
     "success": "Sucesso",
     "update": "Atualizar",
     "yes": "Sim",
@@ -32,14 +30,13 @@
       "description": "Nosso sistema de faturamento renovado está atualmente em versão beta. Você pode encontrar problemas ou recursos incompletos. Agradecemos sua paciência enquanto continuamos a melhorar a experiência."
     },
     "errorPrefix": "Erro:",
-    "backToPresets": "Voltar à lista de predefinições de linha de contrato",
     "quoteTemplatesHeading": "Modelos de cotação",
     "tabs": {
       "quotes": "Cotações",
       "quoteLayouts": "Layouts de cotação",
       "quoteTemplates": "Modelos de cotação",
       "clientContracts": "Contratos de clientes",
-      "accountingExports": "Exportações Contábeis",
+      "accountingExports": "Exportações contábeis",
       "contractTemplates": "Modelos de contrato",
       "invoicing": "Faturamento",
       "invoiceLayouts": "Layouts de fatura",
@@ -53,7 +50,8 @@
       "serviceCategories": "Categorias de serviço",
       "serviceCatalog": "Serviços",
       "products": "Produtos",
-      "payments": "Pagamentos"
+      "payments": "Pagamentos",
+      "marketplaceIssues": "Fila de ocorrências"
     }
   },
   "overview": {
@@ -63,16 +61,16 @@
     },
     "metrics": {
       "activeContractLines": {
-        "title": "Linhas de Contrato Ativas",
-        "subtitle": "Linhas de Contrato Ativas"
+        "title": "Linhas de contrato ativas",
+        "subtitle": "Linhas de contrato ativas"
       },
       "billingClients": {
         "title": "Clientes de cobrança",
         "subtitle": "Total de clientes"
       },
       "monthlyRevenue": {
-        "title": "Receita Mensal",
-        "subtitle": "Mês Atual"
+        "title": "Receita mensal",
+        "subtitle": "Mês atual"
       },
       "activeServices": {
         "title": "Serviços ativos",
@@ -99,7 +97,7 @@
     },
     "sections": {
       "monthlyActivity": {
-        "title": "Atividade Mensal",
+        "title": "Atividade mensal",
         "subtitle": "Horas faturáveis ​​este mês"
       },
       "serviceCatalog": {
@@ -111,7 +109,7 @@
     },
     "features": {
       "paymentProcessing": {
-        "title": "Processamento de Pagamento",
+        "title": "Processamento de pagamento",
         "description": "Rastreie e gerencie pagamentos de clientes, processe reembolsos e resolva disputas de pagamento"
       },
       "billingCycles": {
@@ -131,7 +129,7 @@
         "description": "Monitorar e acompanhar pagamentos em atraso e lembretes de pagamento"
       },
       "serviceCatalog": {
-        "title": "Catálogo de Serviços",
+        "title": "Catálogo de serviços",
         "description": "Gerencie suas ofertas de serviços, preços e contratos"
       }
     },
@@ -166,10 +164,10 @@
       "service": "Serviço",
       "quantity": "Quantidade",
       "usageDate": "Data de uso",
-      "contractLine": "Linha de Contrato",
+      "contractLine": "Linha de contrato",
       "actions": "Ações",
       "defaultContractLine": "Linha de contrato padrão",
-      "contractLineLabel": "Linha de Contrato: {{id}}..."
+      "contractLineLabel": "Linha de contrato: {{id}}..."
     },
     "states": {
       "loadingRecords": "Carregando registros de uso",
@@ -184,7 +182,7 @@
         "quantity": "Quantidade",
         "usageDate": "Data de uso",
         "comments": "Comentários (opcional)",
-        "contractLine": "Linha de Contrato"
+        "contractLine": "Linha de contrato"
       },
       "servicePlaceholder": "Selecione o serviço"
     },
@@ -230,7 +228,7 @@
       "appliedTo": "Aplicado a: {{description}}",
       "selectService": "Selecione o serviço",
       "taxable": "(Tributável)",
-      "nonTaxable": "(Não Tributável)",
+      "nonTaxable": "(Não tributável)",
       "calculatedOnSave": "(calculado ao salvar)",
       "credit": "Crédito"
     },
@@ -274,7 +272,7 @@
     },
     "summary": {
       "percentageDiscount": "Desconto percentual",
-      "fixedDiscount": "Desconto Fixo",
+      "fixedDiscount": "Desconto fixo",
       "itemTotal": "{{percentage}}% do total do item",
       "invoiceTotal": "{{percentage}}% do total da fatura",
       "amount": "Quantidade: -{{currencySymbol}}{{amount}}",
@@ -284,7 +282,7 @@
     },
     "options": {
       "percentage": "Percentagem",
-      "fixedAmount": "Valor Fixo"
+      "fixedAmount": "Valor fixo"
     },
     "errors": {
       "serviceRequired": "Atribua um serviço a este encargo antes de guardar.",
@@ -301,7 +299,7 @@
       "actions": "Ações"
     },
     "billingMethods": {
-      "fixed": "Preço Fixo",
+      "fixed": "Preço fixo",
       "hourly": "De hora em hora",
       "usageBased": "Baseado no uso",
       "usage": "Uso"
@@ -373,9 +371,6 @@
       "remove": "Remover",
       "addSelectedServices": "Adicionar serviços selecionados",
       "addSelectedServicesWithCount": "Adicionar serviços selecionados ({{count}})",
-      "saveChanges": "Salvar alterações",
-      "saveChangesDirty": "Salvar alterações *",
-      "saving": "Salvando...",
       "reset": "Reiniciar"
     },
     "navigationDialog": {
@@ -401,7 +396,7 @@
     }
   },
   "accountingExports": {
-    "title": "Exportações Contábeis",
+    "title": "Exportações contábeis",
     "description": "Crie lotes de exportação, valide mapeamentos e entregue arquivos para importação manual em seu sistema de contabilidade.",
     "table": {
       "batch": "Lote",
@@ -440,7 +435,7 @@
         "clientSearch": "Pesquisa de cliente",
         "invoiceStatuses": "Status da fatura",
         "notes": "Notas",
-        "realm": "Empresa Alvo (Reino)"
+        "realm": "Empresa alvo (reino)"
       },
       "placeholders": {
         "clientSearch": "Filtro opcional de nome de cliente",
@@ -471,6 +466,7 @@
     "toast": {
       "created": "Lote de exportação contábil criado",
       "executing": "Execução em lote iniciada",
+      "copiesOmitted": "O campo de cópia das faturas do QuickBooks está cheio. Endereços não adicionados: {{emails}}",
       "loadBatchesError": "Falha ao carregar lotes de exportação contábil",
       "loadDetailError": "Falha ao carregar detalhes do lote",
       "createError": "Falha ao criar lote de exportação",
@@ -546,7 +542,7 @@
     },
     "conditionalRules": {
       "title": "Regras de exibição condicional",
-      "selectAction": "Selecione Ação",
+      "selectAction": "Selecione ação",
       "show": "Mostrar",
       "hide": "Esconder",
       "format": "Formatar",
@@ -573,8 +569,7 @@
     },
     "actions": {
       "cancel": "Cancelar",
-      "saveQuantity": "Salvar quantidade",
-      "saving": "Salvando..."
+      "saveQuantity": "Salvar quantidade"
     },
     "errors": {
       "saveFailed": "Falha ao atualizar a quantidade. Por favor, tente novamente."
@@ -924,6 +919,8 @@
       "abandonedBody": "A sessão de integração anterior foi abandonada antes da aprovação. Reinicie a integração quando estiver pronto para conectar."
     },
     "pendingRequirements": {
+      "reviewTitle": "Verificação em análise",
+      "reviewDescription": "A AlgaPay está analisando as informações enviadas para verificação. Atualize o status para verificar se há novidades.",
       "title": "Verificação adicional necessária",
       "description": "Conclua os requisitos de verificação restantes no AlgaPay antes que a cobrança em produção possa começar."
     },
@@ -1176,7 +1173,7 @@
       "columns": {
         "reference": "Repasse",
         "status": "Status",
-        "arrival": "Previsão / Pago",
+        "arrival": "Previsão / pago",
         "gross": "Bruto",
         "fees": "Taxas",
         "net": "Líquido",
@@ -1198,7 +1195,6 @@
       "resolveDialogBody": "Registre como este conflito foi analisado e resolvido. O histórico anterior e os lançamentos financeiros permanecem imutáveis.",
       "resolveNoteLabel": "Nota de resolução",
       "resolveNotePlaceholder": "ex.: Reembolso de pagamento em moeda incorreta verificado no console do comerciante",
-      "resolving": "Salvando...",
       "confirmResolve": "Marcar como resolvido",
       "filters": {
         "open": "Abertos",
@@ -1233,5 +1229,34 @@
       "queued": "Solicitação de reembolso enviada ao AlgaPay.",
       "error": "Não foi possível enviar a solicitação de reembolso."
     }
+  },
+  "marketplaceIssues": {
+    "accessDeniedDescription": "Você não tem permissão para visualizar a fila de ocorrências de faturamento do Marketplace.",
+    "actions": {
+      "refresh": "Atualizar"
+    },
+    "description": "Compare quantidades adquiridas, atribuídas/utilizadas e faturadas em contrato em períodos compatíveis, corrija itens não mapeados e resolva retenções sem afetar outros clientes.",
+    "errors": {
+      "loadFailed": "Falha ao carregar a fila de ocorrências de faturamento do marketplace."
+    },
+    "loading": "Carregando fila de ocorrências de faturamento...",
+    "notices": {
+      "acknowledged": "Ocorrência reconhecida. Qualquer retenção de faturamento ativa permanece em vigor até que a evidência subjacente seja corrigida.",
+      "mapped": "Mapeamento atualizado. {{evaluated}} vínculo(s) afetado(s) reavaliado(s) e {{resolved}} ocorrência(s) resolvida(s); outros clientes e rascunhos não foram alterados.",
+      "resolved": "Ocorrência resolvida e registrada no histórico de auditoria.",
+      "retryCleared": "Nova tentativa concluída: {{count}} ocorrência(s) resolvida(s) após reavaliação.",
+      "retryRefreshed": "Nova tentativa concluída: evidências da ocorrência reavaliadas."
+    },
+    "proFeature": {
+      "description": "A fila de ocorrências de faturamento do Marketplace requer o Alga PSA Pro.",
+      "title": "Recurso Enterprise Edition"
+    },
+    "readOnlyNotice": "Visualização somente leitura: você pode inspecionar ocorrências, links de evidências e histórico de auditoria, mas permissões de atualização de faturamento são necessárias para mapear, repetir, reconhecer ou resolver exceções.",
+    "sections": {
+      "actionable": "Exceções de faturamento acionáveis",
+      "expectedVariances": "Variações esperadas e capacidade ociosa normal do pool",
+      "mappingReviews": "Itens não mapeados e ambíguos"
+    },
+    "title": "Fila de ocorrências de faturamento do marketplace"
   }
 }

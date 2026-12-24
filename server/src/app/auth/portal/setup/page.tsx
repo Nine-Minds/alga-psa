@@ -253,7 +253,7 @@ function PortalSetupContent() {
       <div className="min-h-screen flex items-center justify-center bg-[rgb(var(--color-border-50))]">
         <Card className="w-full max-w-md">
           <CardHeader>
-            <CardTitle className="text-destructive">{t('auth.portalSetup.invalidInvitation', 'Invalid Invitation')}</CardTitle>
+            <CardTitle className="text-destructive">{t('auth.portalSetup.invalidInvitation', 'Invalid invitation')}</CardTitle>
             <CardDescription>
               {t('auth.portalSetup.invalidInvitationDescription', 'There was a problem with your portal invitation')}
             </CardDescription>
@@ -274,7 +274,7 @@ function PortalSetupContent() {
               id="btn-signin"
               className="w-full"
             >
-              {t('auth.portalSetup.goToPortalSignIn', 'Go to Portal Sign In')}
+              {t('auth.portalSetup.goToPortalSignIn', 'Go to portal sign in')}
             </Button>
           </CardContent>
         </Card>
@@ -288,7 +288,7 @@ function PortalSetupContent() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Lock className="h-5 w-5" />
-            {t('auth.portalSetup.title', 'Set Up Portal Access')}
+            {t('auth.portalSetup.title', 'Set up portal access')}
           </CardTitle>
           <CardDescription>
             {t('auth.portalSetup.subtitle', 'Complete your client portal account setup')}
@@ -300,7 +300,7 @@ function PortalSetupContent() {
           <div className="space-y-4 p-4 bg-[rgb(var(--color-border-50))] rounded-lg">
             <div className="flex items-center gap-2 text-sm font-medium">
               <User className="h-4 w-4" />
-              {t('auth.portalSetup.accountInformation', 'Account Information')}
+              {t('auth.portalSetup.accountInformation', 'Account information')}
             </div>
 
             <div className="space-y-2 text-sm">
@@ -348,7 +348,7 @@ function PortalSetupContent() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="confirmPassword">{t('auth.portalSetup.confirmPassword', 'Confirm Password')}</Label>
+              <Label htmlFor="confirmPassword">{t('auth.portalSetup.confirmPassword', 'Confirm password')}</Label>
               <div className="relative">
                 <Input
                   id="confirmPassword"
@@ -377,7 +377,7 @@ function PortalSetupContent() {
 
             {/* Password Requirements */}
             <div className="space-y-2">
-              <Label className="text-sm font-medium">{t('auth.portalSetup.passwordRequirements', 'Password Requirements')}</Label>
+              <Label className="text-sm font-medium">{t('auth.portalSetup.passwordRequirements', 'Password requirements')}</Label>
               <div className="space-y-1 text-xs">
                 <div className={`flex items-center gap-2 ${passwordRequirements.minLength ? 'text-success' : 'text-[rgb(var(--color-text-500))]'}`}>
                   <div className={`w-2 h-2 rounded-full ${passwordRequirements.minLength ? 'bg-success' : 'bg-[rgb(var(--color-border-300))]'}`}></div>
@@ -412,7 +412,7 @@ function PortalSetupContent() {
               className="w-full"
               disabled={!isPasswordValid() || isSubmitting}
             >
-              {isSubmitting ? t('auth.portalSetup.creatingAccount', 'Creating Account...') : t('auth.portalSetup.createAccount', 'Create Portal Account')}
+              {isSubmitting ? t('auth.portalSetup.creatingAccount', 'Creating account...') : t('auth.portalSetup.createAccount', 'Create portal account')}
             </Button>
           </form>
 

@@ -175,7 +175,6 @@
     "searchPlaceholder": "Sök dokument…",
     "foldersLabel": "Mappar",
     "folderHint": "i mappen ”{{folder}}”",
-    "saving": "Sparar…",
     "selectDocument": "Välj dokument",
     "associateSelected": "Koppla markerade",
     "errors": {
@@ -243,7 +242,6 @@
     "loadError": "Det gick inte att läsa in artiklarna. Försök igen.",
     "noContent": "Inget innehåll är tillgängligt",
     "articleNotFound": "Artikeln hittades inte",
-    "backToArticles": "Tillbaka till artiklar",
     "views": "visningar",
     "wasHelpful": "Var den här artikeln till hjälp?",
     "yes": "Ja",
@@ -310,8 +308,6 @@
     "edit": "Redigera",
     "upload": "Ladda upp",
     "closePreview": "Stäng förhandsvisning",
-    "save": "Spara",
-    "saving": "Sparar…",
     "cancel": "Avbryt"
   },
   "card": {

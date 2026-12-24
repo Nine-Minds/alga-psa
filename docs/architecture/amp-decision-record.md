@@ -91,11 +91,21 @@ six-entity roster above.
    (`created_target`, `target_policies`) can claim these policies; editable configuration cannot. A package is
    admitted only into a target it created, or into that same target on retry (package hash and target UUID bind
    the job). Cross-tenant and native identifiers are never trusted: references resolve through the target's
-   identity ledger only.
+   identity ledger only. Since 2026-12-21 a second admission lets the admin of an existing new tenant restore a
+   tenant-owner export into it from Settings (`existingTarget` with `admission: 'tenant_admin'`, suspension
+   reason `amp_tenant_import`); there, packaged settings are matched to the ones tenant creation made.
 9. **Neutral extended entities.** About a hundred workspace entities travel as opaque package identities with
    typed business fields. `AMP_WORKSPACE_FIELDS` and the conformance fixture are the semantic catalog; the
    Alga-schema mapping lives on the Alga side. Consumers without a native domain report the limitation instead
    of discarding records.
+
+10. **A tenant's stock and orders are its own entities.** `suppliers`, `inventory_locations`, `inventory_levels`
+   and the others of AMP 2.8 (2026-12-22) are separate from the core `products`, `vendor_products`,
+   `stock_locations` and `product_stock`, which import another system's lists and match them by SKU. A native
+   record needs every field and never a guess, as with `billing_contracts` and `contracts`. A pointer to one of
+   several record types becomes typed references and a kind (`AMP_SOURCE_REFERENCES`). What the format still
+   leaves out is planned in three more minors: contract buckets, usage totals and discounts (2.9), contract
+   templates (2.10), marketplace pricing (2.11). Each can be released on its own.
 
 Export is served only through the capability-gated co-managed customer-admin surface (`co-managed:serves`). The
 tenant comes from the verified session. The package is written to private temporary disk and streamed from disk

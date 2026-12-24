@@ -507,7 +507,7 @@ export default function AppointmentsPage() {
                     <ExternalLink className="h-5 w-5 text-gray-500 mt-0.5" />
                     <div className="flex-1">
                       <div className="text-sm font-medium text-gray-700">
-                        {t('details.teamsMeeting', 'Teams Meeting')}
+                        {t('details.teamsMeeting', 'Teams meeting')}
                       </div>
                       <Button
                         id="join-teams-meeting-client-portal-list"
@@ -516,7 +516,7 @@ export default function AppointmentsPage() {
                         className="mt-2"
                       >
                         <ExternalLink className="h-4 w-4 mr-2" />
-                        {t('details.joinTeamsMeeting', 'Join Teams Meeting')}
+                        {t('details.joinTeamsMeeting', 'Join Teams meeting')}
                       </Button>
                       {renderOnlineMeetingArtifacts(
                         selectedAppointment,

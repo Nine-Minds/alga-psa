@@ -898,7 +898,8 @@ export class TimeEntryService extends BaseService<any> {
           this.assertServiceIdPresent(data.service_id ?? session.service_id);
         }
         return logSession(trx, context.tenant, subjectFromServiceContext(context), sessionId, {
-          end_time: data.end_time,
+          // Canonical UTC: the save path re-validates with a stricter ISO pattern than the request schema.
+          end_time: data.end_time ? new Date(data.end_time).toISOString() : undefined,
           notes: data.notes || undefined,
           service_id: data.service_id,
           is_billable: data.is_billable,

@@ -1696,6 +1696,17 @@
   },
   {
     "edition": "CE",
+    "route_path": "/api/migrations/exports/{exportJobId}/download",
+    "methods": [
+      "GET"
+    ],
+    "route_file": "server/src/app/api/migrations/exports/[exportJobId]/download/route.ts",
+    "controller": "",
+    "controller_import": "",
+    "controller_file": ""
+  },
+  {
+    "edition": "CE",
     "route_path": "/api/migrations/jobs",
     "methods": [
       "POST"
@@ -3118,11 +3129,35 @@
   },
   {
     "edition": "CE",
+    "route_path": "/api/v1/clients/{id}/billing-profiles/{profileId}/invoice-copy-recipients",
+    "methods": [
+      "GET",
+      "PUT"
+    ],
+    "route_file": "server/src/app/api/v1/clients/[id]/billing-profiles/[profileId]/invoice-copy-recipients/route.ts",
+    "controller": "ApiClientController",
+    "controller_import": "@/lib/api/controllers/ApiClientController",
+    "controller_file": "server/src/lib/api/controllers/ApiClientController.ts"
+  },
+  {
+    "edition": "CE",
     "route_path": "/api/v1/clients/{id}/contacts",
     "methods": [
       "GET"
     ],
     "route_file": "server/src/app/api/v1/clients/[id]/contacts/route.ts",
+    "controller": "ApiClientController",
+    "controller_import": "@/lib/api/controllers/ApiClientController",
+    "controller_file": "server/src/lib/api/controllers/ApiClientController.ts"
+  },
+  {
+    "edition": "CE",
+    "route_path": "/api/v1/clients/{id}/invoice-copy-recipients",
+    "methods": [
+      "GET",
+      "PUT"
+    ],
+    "route_file": "server/src/app/api/v1/clients/[id]/invoice-copy-recipients/route.ts",
     "controller": "ApiClientController",
     "controller_import": "@/lib/api/controllers/ApiClientController",
     "controller_file": "server/src/lib/api/controllers/ApiClientController.ts"
@@ -5297,6 +5332,18 @@
       "GET"
     ],
     "route_file": "server/src/app/api/v1/mcp/connections/route.ts",
+    "controller": "",
+    "controller_import": "",
+    "controller_file": ""
+  },
+  {
+    "edition": "CE",
+    "route_path": "/api/v1/mcp/events/settings",
+    "methods": [
+      "GET",
+      "PUT"
+    ],
+    "route_file": "server/src/app/api/v1/mcp/events/settings/route.ts",
     "controller": "",
     "controller_import": "",
     "controller_file": ""

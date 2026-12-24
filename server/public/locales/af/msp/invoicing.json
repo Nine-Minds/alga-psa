@@ -381,7 +381,6 @@
       "addCharge": "Voeg heffing by",
       "addDiscount": "Voeg afslag by",
       "generate": "Genereer faktuur",
-      "saveChanges": "Stoor wysigings",
       "processing": "Word verwerk…",
       "generateSalesOrderInvoice": "Genereer faktuur vir verkoopsbestelling",
       "clearSalesOrderSource": "Maak seleksie skoon",
@@ -624,7 +623,8 @@
       "viewPayments": "Betalings"
     },
     "status": {
-      "finalized": "Gefinaliseer"
+      "finalized": "Gefinaliseer",
+      "voided": "Nietig verklaar"
     },
     "empty": {
       "title": "Geen gefinaliseerde fakture nie",
@@ -988,7 +988,6 @@
       "refreshing": "Verfris tans...",
       "statusRefreshed": "AlgaPay-statusverfrissing is in die tou geplaas.",
       "markReconciled": "Merk as gerekonsilieer",
-      "reconciling": "Stoor tans...",
       "reconciled": "AlgaPay-verskil is as gerekonsilieer gemerk.",
       "renewAuthority": "Hernu magtiging",
       "renewing": "Hernu tans...",
@@ -1022,10 +1021,7 @@
   },
   "templateEditor": {
     "actions": {
-      "back": "Terug na faktuuruitlegte",
-      "cancel": "Kanselleer",
       "save": "Stoor sjabloon",
-      "saving": "Word gestoor…",
       "close": "Sluit"
     },
     "titles": {
@@ -1299,6 +1295,24 @@
       "pdfTransferProhibited": "AlgaPay-gedelegeerde aflewering kan nie die faktuur-PDF aanheg nie omdat toestemming vir PDF-deling of die pdf_transfer-vermoë gedeaktiveer is.",
       "contactSharingProhibited": "AlgaPay-gedelegeerde aflewering vereis toestemming om die ontvanger se kontakinligting te deel voordat dit gestuur word.",
       "communicationOwnerConflict": "Hierdie faktuurkommunikasie behoort reeds aan ’n ander afleweringskanaal en kan nie van eienaar verander nie."
+    },
+    "copies": {
+      "label": "Afskrifte",
+      "remove": "Moenie ’n afskrif aan {{name}} stuur nie",
+      "addLabel": "Voeg adres by slegs vir hierdie keer",
+      "add": "Voeg by",
+      "full": "U kan tot {{limit}} adresse by een faktuur voeg.",
+      "invalidEmail": "Voer ’n geldige e-posadres in.",
+      "alreadyAdded": "{{email}} kry reeds hierdie faktuur.",
+      "algaPayNote": "Afskrifte word nie gestuur wanneer AlgaPay die faktuur aflewer nie.",
+      "skipped": {
+        "inactiveContact": "onaktiewe kontakpersoon",
+        "invalidEmail": "geen geldige e-posadres nie",
+        "contactNotOnClient": "behoort nie meer aan hierdie kliënt nie",
+        "addressRemoved": "adres van kontakpersoon verwyder",
+        "sameAsTo": "reeds die hoofontvanger",
+        "duplicate": "reeds in die lys"
+      }
     }
   },
   "generateTab": {
@@ -1445,7 +1459,6 @@
       "openMenu": "Maak kieslys oop",
       "refresh": "Verfris",
       "retry": "Probeer weer",
-      "save": "Stoor",
       "search": "Soek"
     },
     "labels": {
@@ -1656,7 +1669,7 @@
       "layoutMode": {
         "flex": {
           "label": "Stapel",
-          "tooltip": "Stapel (Flex)"
+          "tooltip": "Stapel (flex)"
         },
         "grid": {
           "label": "Rooster",
@@ -1833,8 +1846,8 @@
       "flexItemHint": "Hierdie instellings bepaal hoe die item die beskikbare {{axis}} met ander items in die stapel deel (rigting: {{direction}}).",
       "flexBehavior": "Gedrag vir {{axis}}",
       "flexBehaviorAria": "Gedrag vir {{axis}}: {{preset}}",
-      "flexCustomNotice": "Hierdie item het pasgemaakte Flex-waardes. Kies ’n voorinstelling om dit te vereenvoudig of pas die gevorderde waardes hieronder aan.",
-      "advancedFlexValues": "Gevorderde Flex-waardes",
+      "flexCustomNotice": "Hierdie item het pasgemaakte flex-waardes. Kies ’n voorinstelling om dit te vereenvoudig of pas die gevorderde waardes hieronder aan.",
+      "advancedFlexValues": "Gevorderde flex-waardes",
       "flexGrow": "Gebruik ekstra ruimte",
       "flexShrink": "Laat krimp toe",
       "flexBasis": "Voorkeurgrootte vir {{axis}}",
@@ -2129,7 +2142,7 @@
             },
             "display": {
               "options": {
-                "flex": "Stapel (Flex)",
+                "flex": "Stapel (flex)",
                 "grid": "Rooster"
               }
             }
@@ -2998,9 +3011,6 @@
     "sessionExpired": "U sessie het verval terwyl die faktuurbesonderhede gelaai is. Meld weer aan en probeer dit dan weer laai.",
     "title": "Faktuurbesonderhede",
     "description": "Wysig die konsepfaktuur se metadata voordat u dit finaliseer.",
-    "actions": {
-      "saving": "Word gestoor…"
-    },
     "errors": {
       "invoiceNumberRequired": "’n Faktuurnommer word vereis.",
       "invoiceDateRequired": "’n Faktuurdatum word vereis."
@@ -3066,7 +3076,6 @@
         "templateName": "Sjabloon vir {{type}}"
       },
       "actions": {
-        "back": "Terug na uitlegte vir {{type}}",
         "labelSettings": "Etiketinstellings",
         "save": "Stoor uitleg"
       },
@@ -3218,6 +3227,10 @@
       "integrationOwned": "Hierdie betaling is uit {{provider}} ingevoer (verwysing {{reference}}). Skrap of wysig die betaling in {{provider}}. Met die volgende sinchronisasie word dit hier omgekeer.",
       "remoteMutateRequired": "Toegang geweier. Om ’n gesinchroniseerde betaling slegs in AlgaPSA om te keer, het u toestemming nodig om rekeningkundige data op afstand te wysig (remote-mutate).",
       "reverseFailed": "Die betaling kon nie omgekeer word nie. Probeer weer."
+    },
+    "copies": {
+      "limit": "U kan tot {{limit}} adresse by een faktuur voeg.",
+      "invalidEmail": "“{{email}}” is nie ’n geldige e-posadres nie."
     }
   },
   "periodTotal": {
@@ -3228,9 +3241,7 @@
     "correct": "Stel die gerapporteerde hoeveelheid van {{quantity}} vir {{service}} reg ({{periodStart}} tot {{periodEnd}})",
     "report": "Rapporteer die hoeveelheid vir {{service}} ({{periodStart}} tot {{periodEnd}})",
     "quantityLabel": "Hoeveelheid vir {{service}} in die tydperk",
-    "saving": "Word gestoor…",
-    "saveCorrection": "Stoor regstelling",
-    "save": "Stoor"
+    "saveCorrection": "Stoor regstelling"
   },
   "draftInvoiceAdjustments": {
     "sessionExpired": "U sessie het verval terwyl die faktuuraanpassings gelaai is. Meld weer aan en probeer dan weer hierdie faktuur laai.",

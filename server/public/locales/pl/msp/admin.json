@@ -1,8 +1,6 @@
 {
   "common": {
     "actions": {
-      "save": "Zapisz ustawienia",
-      "saving": "Zapisywanie...",
       "reset": "Resetuj",
       "refresh": "Odśwież",
       "close": "Zamknij",
@@ -467,7 +465,6 @@
       }
     },
     "workspace": {
-      "backToLibrary": "Powrót do biblioteki",
       "updatedWithAssignments": "Zaktualizowano {{date}} · {{count}} aktywnych przypisań",
       "eyebrow": "Obszar roboczy pakietu",
       "fallbackBundleName": "Wybrany pakiet",
@@ -562,8 +559,7 @@
       "groupEmpty": "Brak przypisań {{target}}.",
       "statusActions": {
         "disable": "Wyłącz",
-        "enable": "Włącz",
-        "saving": "Zapisywanie..."
+        "enable": "Włącz"
       },
       "statusLabels": {
         "active": "aktywny",
@@ -617,7 +613,7 @@
       "descriptionPlaceholder": "Ponownie używalny pakiet zawężania dla określonego zespołu, grupy klientów lub workflow."
     },
     "clone": {
-      "copySuffix": "{{name}} Kopia"
+      "copySuffix": "{{name}} kopia"
     },
     "errors": {
       "loadBundles": "Nie udało się załadować pakietów.",
@@ -677,7 +673,6 @@
       "empty": "Brak klientów. Użytkownikowi z pustym portfelem odmawia się wszystkiego, co obejmuje reguła portfela klientów.",
       "removeClient": "Usuń {{client}}",
       "save": "Zapisz portfel",
-      "saving": "Zapisywanie...",
       "saved": "Portfel klientów zapisany.",
       "errors": {
         "load": "Nie udało się wczytać portfela klientów.",
@@ -688,7 +683,7 @@
   },
   "emailLogs": {
     "page": {
-      "title": "Dzienniki Email",
+      "title": "Dzienniki email",
       "description": "Przeglądaj aktywność wychodzących wiadomości email i rozwiązuj problemy z dostarczaniem powiadomień."
     },
     "metrics": {
@@ -701,7 +696,7 @@
       "endDate": "Data końcowa",
       "status": "Status",
       "recipient": "Odbiorca",
-      "recipientPlaceholder": "Szukaj Email…",
+      "recipientPlaceholder": "Szukaj email…",
       "ticket": "Zgłoszenie",
       "ticketPlaceholder": "Nr zgłoszenia…",
       "statusOptions": {
@@ -725,7 +720,7 @@
     "refresh": "Odśwież",
     "close": "Zamknij",
     "detail": {
-      "title": "Szczegóły dziennika Email",
+      "title": "Szczegóły dziennika email",
       "noSubject": "Brak tematu",
       "sentAt": "Wysłano",
       "status": "Status",

@@ -167,12 +167,12 @@ test('Hourly Contract Line Happy Path', async ({ page }) => {
 
     // Next to Fixed Fee, then to Hourly
     await page.locator('[data-automation-id="wizard-next"]').click();
-    await expect(page.getByRole('heading', { name: 'Fixed Fee Services' }).first()).toBeVisible({ timeout: 3000 });
+    await expect(page.getByRole('heading', { name: 'Fixed fee services' }).first()).toBeVisible({ timeout: 3000 });
     await page.locator('[data-automation-id="wizard-next"]').click();
-    await expect(page.getByRole('heading', { name: 'Hourly Services' }).first()).toBeVisible({ timeout: 3000 });
+    await expect(page.getByRole('heading', { name: 'Hourly services' }).first()).toBeVisible({ timeout: 3000 });
 
     // Add Hourly Service and configure
-    await page.getByRole('button', { name: /Add Hourly Service/i }).click();
+    await page.getByRole('button', { name: /Add hourly service/i }).click();
     const serviceSelect = page.getByRole('combobox', { name: /Select a service/i }).last();
     await serviceSelect.click();
     await page.getByRole('option', { name: serviceName }).click();
@@ -182,7 +182,7 @@ test('Hourly Contract Line Happy Path', async ({ page }) => {
     await page.fill('#round_up_to_nearest', String(roundUpMinutes));
 
     // Proceed through remaining steps
-    const remaining: string[] = ['Usage-Based Services', 'Bucket Services', 'Review Contract'];
+    const remaining: string[] = ['Usage-based services', 'Bucket services', 'Review contract'];
     for (const heading of remaining) {
       await page.locator('[data-automation-id="wizard-next"]').click();
       await expect(page.getByRole('heading', { name: heading }).first()).toBeVisible({ timeout: 3000 });

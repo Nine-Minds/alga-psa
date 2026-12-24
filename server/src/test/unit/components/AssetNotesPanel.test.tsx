@@ -129,7 +129,7 @@ describe('AssetNotesPanel', () => {
 
     expect(screen.getByRole('heading', { name: 'Notes' })).toBeInTheDocument();
     expect(container.querySelector('section#asset-bento-notes .animate-pulse')).toHaveClass('min-h-[100px]');
-    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'common:actions.save' })).toBeNull();
   });
 
   it('shows the error, disables saving, and retries loading', () => {
@@ -142,7 +142,7 @@ describe('AssetNotesPanel', () => {
     renderBentoPanel();
 
     expect(screen.getByText('Notes failed to load')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'common:actions.save' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(refresh).toHaveBeenCalledOnce();
   });
@@ -157,7 +157,7 @@ describe('AssetNotesPanel', () => {
       | { onContentChange?: (content: unknown) => void }
       | undefined;
     act(() => editorProps?.onContentChange?.(editedBlocks));
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common:actions.save' }));
 
     expect(saveNote).toHaveBeenCalledWith(editedBlocks);
   });
@@ -175,6 +175,6 @@ describe('AssetNotesPanel', () => {
       '[&_.editor-paper]:p-0',
       '[&_.bn-editor]:!px-0'
     );
-    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'common:actions.save' })).toBeEnabled();
   });
 });

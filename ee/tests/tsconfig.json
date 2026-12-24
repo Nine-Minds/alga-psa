@@ -1,0 +1,13 @@
+{
+  "extends": "../server/tsconfig.json",
+  "compilerOptions": {
+    "incremental": false,
+    "strictNullChecks": true
+  },
+  "include": [
+    "integration/**/*.integration.test.ts",
+    "../../server/src/types/**/*.d.ts",
+    "../server/src/**/*.d.ts"
+  ],
+  "exclude": ["../server/src/types/next-server.d.ts"]
+}

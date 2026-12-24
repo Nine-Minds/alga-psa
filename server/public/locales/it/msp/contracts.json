@@ -11,10 +11,6 @@
       "refresh": "Aggiorna",
       "remove": "Rimuovere",
       "retry": "Riprova",
-      "save": "Salva",
-      "saveChanges": "Salva modifiche",
-      "saveChangesDirty": "Salva modifiche *",
-      "saving": "Salvataggio...",
       "view": "Visualizzazione",
       "openMenu": "Apri menu"
     },
@@ -103,7 +99,7 @@
     "labels": {
       "amount": "Importo dell'ordine di acquisto",
       "number": "Numero dell'ordine d'acquisto",
-      "required": "PO Obbligatorio"
+      "required": "PO obbligatorio"
     }
   },
   "contractDetail": {
@@ -113,7 +109,6 @@
     "loadFailed": "Impossibile caricare il contratto",
     "invoicesLoadFailed": "Impossibile caricare le fatture per questa assegnazione del contratto.",
     "deleteFailed": "Impossibile eliminare il contratto",
-    "backToContracts": "Torna ai contratti",
     "viewSourceQuote": "Visualizza preventivo di origine",
     "clientDrawer": {
       "loading": "Caricamento…",
@@ -213,7 +208,6 @@
     },
     "dialogs": {
       "delete": {
-        "cancel": "Annulla",
         "confirm": "Elimina contratto",
         "deleting": "Eliminazione in corso…",
         "description": "Sei sicuro di voler eliminare questo contratto? Questa azione non può essere annullata.",
@@ -487,7 +481,7 @@
       "clientLabel": "Cliente *",
       "clientPlaceholder": "Seleziona un cliente",
       "contractNameLabel": "Nome del contratto *",
-      "contractNamePlaceholder": "es., Standard MSP Services",
+      "contractNamePlaceholder": "es., Standard MSP services",
       "currencyHint": "La valuta si basa sull'impostazione della valuta predefinita del cliente.",
       "descriptionLabel": "Descrizione (opzionale)",
       "descriptionPlaceholder": "Aggiungi eventuali note aggiuntive su questo contratto...",
@@ -573,10 +567,6 @@
     }
   },
   "contractForm": {
-    "actions": {
-      "saveChanges": "Salva modifiche",
-      "saving": "Salvataggio..."
-    },
     "errors": {
       "failedToUpdateContract": "Impossibile aggiornare il contratto"
     },
@@ -810,15 +800,10 @@
     },
     "frequencyMismatch": "Impostata su {{frequency}} — fattura per ogni periodo {{cycle}}",
     "marketplaceBinding": {
-      "openPanel": "Collegamento Marketplace, regole di prezzo e anteprima impatto"
+      "openPanel": "Collegamento marketplace, regole di prezzo e anteprima impatto"
     }
   },
   "contractLineEdit": {
-    "actions": {
-      "cancel": "Annulla",
-      "saveChanges": "Salva modifiche",
-      "saving": "Salvataggio..."
-    },
     "errors": {
       "failedToSaveChanges": "Impossibile salvare le modifiche"
     },
@@ -966,7 +951,7 @@
     "chooseBillingModel": "Scegli un modello di fatturazione *",
     "chooseBillingModelDescription": "Seleziona il comportamento di fatturazione adatto a questa offerta.",
     "contractLineNameLabel": "Nome della linea contrattuale *",
-    "contractLineNamePlaceholder": "es. Managed Support - Gold",
+    "contractLineNamePlaceholder": "es. Managed support - Gold",
     "create": "Crea linea contrattuale",
     "creating": "Creazione in corso...",
     "defaultUnit": "unità",
@@ -1086,7 +1071,6 @@
       "actions": {
         "addSchedule": "Aggiungi pianificazione",
         "cancel": "Annulla",
-        "saving": "Salvataggio...",
         "updateSchedule": "Aggiorna pianificazione"
       },
       "durationUnits": {
@@ -1408,8 +1392,6 @@
     }
   },
   "templateDetail": {
-    "backToTemplates": "Torna ai modelli",
-    "backToTemplatesArrow": "← Torna ai modelli",
     "composition": {
       "addContractLinesBeforeManaging": "Aggiungi linee contrattuali a questo modello prima di gestire i servizi.",
       "additionalPlans": "Piani aggiuntivi",
@@ -1456,7 +1438,7 @@
       "recommendedBillingFrequencyLabel": "Frequenza di fatturazione raccomandata *",
       "recommendedBillingFrequencyPlaceholder": "Seleziona cadenza di fatturazione",
       "templateNameLabel": "Nome del modello *",
-      "templateNamePlaceholder": "Managed Services Starter, Premium Support Bundle, ecc."
+      "templateNamePlaceholder": "Managed services starter, Premium support bundle, ecc."
     },
     "guidance": {
       "noCadenceProvided": "Nessuna cadenza raccomandata fornita.",
@@ -1561,7 +1543,7 @@
     },
     "bestPractices": {
       "items": {
-        "clearNames": "Utilizza nomi di contratto chiari e descrittivi (es., \"Acme Corp - MSP Services Q4 2024\")",
+        "clearNames": "Utilizza nomi di contratto chiari e descrittivi (es., \"Acme Corp - MSP services Q4 2024\")",
         "endDates": "Imposta date di fine per i contratti a termine fisso per tenere traccia delle date di rinnovo",
         "partialPeriodAdjustment": "Utilizza l'adeguamento per periodo parziale quando le date del contratto coprono solo una parte di un periodo di servizio",
         "poNumbers": "Aggiungi i numeri d'ordine d'acquisto quando richiesto dalle politiche di approvvigionamento del cliente"
@@ -1717,7 +1699,6 @@
       "skip": "Salta",
       "finish": "Completa configurazione",
       "saveDraft": "Salva come bozza",
-      "saving": "Salvataggio...",
       "completing": "Completamento..."
     },
     "simulation": {
@@ -1787,7 +1768,7 @@
     "contractName": {
       "hint": "Assegna a questo contratto un nome descrittivo.",
       "label": "Nome del contratto",
-      "placeholder": "es., Standard MSP Services, Premium Support Package"
+      "placeholder": "es., Standard MSP services, Premium support package"
     },
     "currency": {
       "hint": "Valuta per questo contratto. Predefinita sulla valuta preferita del cliente.",
@@ -1967,7 +1948,7 @@
       "addHourlyService": "Aggiungi servizio orario"
     },
     "alternateFrequencyLabel": "Frequenza di fatturazione alternativa (opzionale)",
-    "description": "Configura i servizi che vengono fatturati in base al tempo registrato. Ideale per lavori T&M (Tempo e Materiali).",
+    "description": "Configura i servizi che vengono fatturati in base al tempo registrato. Ideale per lavori T&M (tempo e materiali).",
     "emptyState": "Nessun servizio orario ancora aggiunto. Fai clic su “Aggiungi servizio orario” sopra o “Salta” se non hai bisogno della fatturazione a tempo e materiali.",
     "explainer": {
       "description": "Questi servizi vengono fatturati in base al tempo effettivamente registrato. Ogni registrazione di tempo verrà moltiplicata per la tariffa oraria per calcolare l'importo della fattura.",
@@ -2115,7 +2096,7 @@
       "disabled": "Disabilitato",
       "bucketLabel": "Pacchetto:",
       "billingFrequencyOverrideLabel": "Override della frequenza di fatturazione:",
-      "serviceQuantityRow": "{{serviceName}} (Qtà: {{quantity}})",
+      "serviceQuantityRow": "{{serviceName}} (qtà: {{quantity}})",
       "unitSingular": "unità",
       "unitsFallback": "unità",
       "hourSingular": "ora"
@@ -2316,7 +2297,7 @@
       "recommendedBillingFrequency": "Frequenza di fatturazione raccomandata *"
     },
     "placeholders": {
-      "templateName": "Managed Services Starter, Premium Support Bundle, ecc.",
+      "templateName": "Managed services starter, Premium support bundle, ecc.",
       "internalNotes": "Descrivi dove si applica questo modello, suggerimenti di onboarding o requisiti di approvazione.",
       "billingFrequency": "Seleziona cadenza di fatturazione"
     },
@@ -3075,9 +3056,7 @@
       "detach": "Scollega da questo contratto",
       "toggleActive": "Modifica lo stato dello sconto",
       "add": "Aggiungi sconto",
-      "cancel": "Annulla",
-      "save": "Salva",
-      "saving": "Salvataggio…"
+      "cancel": "Annulla"
     },
     "attachment": {
       "shared": "Associazione al contratto",
@@ -3158,8 +3137,6 @@
     "actions": {
       "edit": "Modifica",
       "remove": "Rimuovi configurazione del blocco",
-      "cancel": "Annulla",
-      "save": "Salva",
       "issueNext": "Emetti il blocco successivo"
     },
     "warnings": {
@@ -3315,9 +3292,9 @@
     "bundleRateScope": "Le tariffe del pacchetto escludono i servizi con prezzo unitario. Questi servizi vengono addebitati separatamente secondo il calendario selezionato."
   },
   "marketplaceBinding": {
-    "title": "Collegamento quantità Marketplace e regole di prezzo",
+    "title": "Collegamento quantità marketplace e regole di prezzo",
     "subtitle": "Strettamente limitato a questa assegnazione di contratto cliente ({{currency}}). Autorità di quantità e regola di prezzo sono configurate in modo indipendente.",
-    "loading": "Caricamento collegamento Marketplace e controlli prezzo...",
+    "loading": "Caricamento collegamento marketplace e controlli prezzo...",
     "errors": {
       "subjectRequired": "Seleziona una mappatura di pool o abbonamento collegata per l'autorità di quantità acquisita/assegnata.",
       "policyRequired": "Seleziona una regola di prezzo riutilizzabile per la sovrascrittura della voce di contratto.",

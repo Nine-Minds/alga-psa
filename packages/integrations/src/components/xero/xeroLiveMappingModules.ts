@@ -110,8 +110,8 @@ export function createXeroLiveMappingModules(t?: TFn): AccountingMappingModule[]
   const tab = (key: string, fallback: string) =>
     t ? t(`integrations.accounting.modules.tabs.${key}`, { defaultValue: fallback }) : fallback;
   return [
-    createServiceModule(tab('itemsServices', 'Items / Services')),
-    createTaxCodeModule(tab('taxCodes', 'Tax Codes')),
+    createServiceModule(tab('itemsServices', 'Items / services')),
+    createTaxCodeModule(tab('taxCodes', 'Tax codes')),
     createDiscountModule(tab('discounts', 'Discounts'))
   ];
 }
@@ -179,20 +179,20 @@ function createServiceModule(tabLabel: string): AccountingMappingModule {
     labels: {
       tab: tabLabel,
       description:
-        'Map each Alga service to a Xero target. "Xero Item" sends the item code (ItemCode) from your Products and Services catalog. "Xero Revenue Account" is for organisations that invoice without items: lines are sent with the account code (AccountCode) only. Item codes and account codes are different Xero concepts — a value like 200 can exist in both catalogs, so pick the target type explicitly. Tracking categories may be referenced in the metadata JSON as `tracking`.',
-      addButton: 'Add Service Mapping',
-      algaColumn: 'Alga Service',
-      externalColumn: 'Xero Target',
+        'Map each Alga service to a Xero target. "Xero item" sends the item code (ItemCode) from your Products and Services catalog. "Xero revenue account" is for organisations that invoice without items: lines are sent with the account code (AccountCode) only. Item codes and account codes are different Xero concepts — a value like 200 can exist in both catalogs, so pick the target type explicitly. Tracking categories may be referenced in the metadata JSON as `tracking`.',
+      addButton: 'Add service mapping',
+      algaColumn: 'Alga service',
+      externalColumn: 'Xero target',
       dialog: {
-        addTitle: 'Add Live Xero Service Mapping',
-        editTitle: 'Edit Live Xero Service Mapping',
-        algaField: 'Alga Service',
-        externalField: 'Xero Item or Account',
+        addTitle: 'Add live Xero service mapping',
+        editTitle: 'Edit live Xero service mapping',
+        algaField: 'Alga service',
+        externalField: 'Xero item or account',
         helpText:
-          'Xero Item Code and Account Code are different concepts: an item comes from Products and Services, while a revenue account comes from the chart of accounts. Choose the target type first, then pick the record. Optional metadata JSON may include {"tracking":[{"name":"Region","option":"North"}]}; item mappings may also set {"accountCode":"200"}.'
+          'Xero item code and account code are different concepts: an item comes from Products and Services, while a revenue account comes from the chart of accounts. Choose the target type first, then pick the record. Optional metadata JSON may include {"tracking":[{"name":"Region","option":"North"}]}; item mappings may also set {"accountCode":"200"}.'
       },
       deleteConfirmation: {
-        title: 'Delete Service Mapping',
+        title: 'Delete service mapping',
         message: ({ algaName, externalName }) =>
           `Delete mapping${algaName ? ` for ${algaName}` : ''}${
             externalName ? ` ↔ ${externalName}` : ''
@@ -205,10 +205,10 @@ function createServiceModule(tabLabel: string): AccountingMappingModule {
       enableJsonEditor: true
     },
     externalTarget: {
-      label: 'Map To',
+      label: 'Map to',
       kinds: [
-        { id: 'item', label: 'Xero Item' },
-        { id: 'account', label: 'Xero Revenue Account' }
+        { id: 'item', label: 'Xero item' },
+        { id: 'account', label: 'Xero revenue account' }
       ],
       defaultKindId: 'item',
       kindForMapping: (mapping) =>
@@ -224,7 +224,7 @@ function createServiceModule(tabLabel: string): AccountingMappingModule {
       // Items are one-to-one; revenue accounts are shareable (shared mapping policy).
       isExclusiveKind: (kindId) => !xeroKindIsShareable(kindId),
       invalidNotice:
-        'This mapping no longer matches a usable record in the connected Xero organisation. Pick a valid Xero Item, or explicitly switch it to a Xero Revenue Account — it will not convert automatically.'
+        'This mapping no longer matches a usable record in the connected Xero organisation. Pick a valid Xero item, or explicitly switch it to a Xero revenue account — it will not convert automatically.'
     },
     elements: {
       addButton: 'add-xero-live-item-mapping-button',
@@ -322,19 +322,19 @@ function createDiscountModule(tabLabel: string): AccountingMappingModule {
     labels: {
       tab: tabLabel,
       description:
-        'Choose where automatic contract discounts post in Xero. Discount lines have no Alga service, so they need their own Xero Item or Revenue Account.',
-      addButton: 'Add Discount Mapping',
-      algaColumn: 'Alga Discount',
-      externalColumn: 'Xero Target',
+        'Choose where automatic contract discounts post in Xero. Discount lines have no Alga service, so they need their own Xero item or revenue account.',
+      addButton: 'Add discount mapping',
+      algaColumn: 'Alga discount',
+      externalColumn: 'Xero target',
       dialog: {
-        addTitle: 'Add Live Xero Discount Mapping',
-        editTitle: 'Edit Live Xero Discount Mapping',
-        algaField: 'Alga Discount',
-        externalField: 'Xero Target',
-        helpText: 'Pick the Xero Item or Revenue Account that discount lines should be exported as.'
+        addTitle: 'Add live Xero discount mapping',
+        editTitle: 'Edit live Xero discount mapping',
+        algaField: 'Alga discount',
+        externalField: 'Xero target',
+        helpText: 'Pick the Xero item or revenue account that discount lines should be exported as.'
       },
       deleteConfirmation: {
-        title: 'Delete Discount Mapping',
+        title: 'Delete discount mapping',
         message: ({ externalName }) =>
           `Delete the discount mapping${externalName ? ` ↔ ${externalName}` : ''}? Invoices with automatic discounts will not export until a new one is added.`,
         confirmLabel: 'Delete',
@@ -342,10 +342,10 @@ function createDiscountModule(tabLabel: string): AccountingMappingModule {
       }
     },
     externalTarget: {
-      label: 'Map To',
+      label: 'Map to',
       kinds: [
-        { id: 'item', label: 'Xero Item' },
-        { id: 'account', label: 'Xero Revenue Account' }
+        { id: 'item', label: 'Xero item' },
+        { id: 'account', label: 'Xero revenue account' }
       ],
       defaultKindId: 'item',
       kindForMapping: (mapping) => readXeroServiceTargetKind(mapping.metadata ?? null) ?? 'item',
@@ -354,7 +354,7 @@ function createDiscountModule(tabLabel: string): AccountingMappingModule {
       // Items are one-to-one; revenue accounts are shareable (shared mapping policy).
       isExclusiveKind: (kindId) => !xeroKindIsShareable(kindId),
       invalidNotice:
-        'This mapping no longer matches a usable record in the connected Xero organisation. Pick a valid Xero Item or Revenue Account.'
+        'This mapping no longer matches a usable record in the connected Xero organisation. Pick a valid Xero item or revenue account.'
     },
     elements: {
       addButton: 'add-xero-live-discount-mapping-button',
@@ -395,19 +395,19 @@ function createTaxCodeModule(tabLabel: string): AccountingMappingModule {
       tab: tabLabel,
       description:
         'Map Alga tax regions to Xero tax types from the default connected Xero organisation.',
-      addButton: 'Add Tax Code Mapping',
-      algaColumn: 'Alga Tax Region',
-      externalColumn: 'Xero Tax Type',
+      addButton: 'Add tax code mapping',
+      algaColumn: 'Alga tax region',
+      externalColumn: 'Xero tax type',
       dialog: {
-        addTitle: 'Add Live Xero Tax Mapping',
-        editTitle: 'Edit Live Xero Tax Mapping',
-        algaField: 'Alga Tax Region',
-        externalField: 'Xero Tax Type',
+        addTitle: 'Add live Xero tax mapping',
+        editTitle: 'Edit live Xero tax mapping',
+        algaField: 'Alga tax region',
+        externalField: 'Xero tax type',
         helpText:
           'Select the Xero tax type that should be exported for this Alga tax region.'
       },
       deleteConfirmation: {
-        title: 'Delete Tax Code Mapping',
+        title: 'Delete tax code mapping',
         message: ({ algaName, externalName }) =>
           `Delete mapping${algaName ? ` for ${algaName}` : ''}${
             externalName ? ` ↔ ${externalName}` : ''

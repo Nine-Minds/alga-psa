@@ -2,17 +2,12 @@
   "common": {
     "actions": {
       "add": "Ajouter",
-      "cancel": "Annuler",
       "configure": "Configurer",
       "delete": "Supprimer",
       "edit": "Modifier",
       "openMenu": "Ouvrir le menu",
       "remove": "Retirer",
-      "reset": "Réinitialiser",
-      "save": "Sauvegarder",
-      "saveChanges": "Enregistrer les modifications",
-      "saveChangesDirty": "Enregistrer les modifications *",
-      "saving": "Économie..."
+      "reset": "Réinitialiser"
     },
     "errors": {
       "errorWithMessage": "Erreur : {{message}}"
@@ -165,7 +160,7 @@
       "basics": {
         "billingFrequencyLabel": "Fréquence de facturation *",
         "billingFrequencyPlaceholder": "Sélectionnez la fréquence de facturation",
-        "cardTitle": "Modifier la ligne de contrat : {{name}} (Utilisation)",
+        "cardTitle": "Modifier la ligne de contrat : {{name}} (utilisation)",
         "description": "Nommez la ligne de contrat et choisissez le mode de facturation par défaut.",
         "heading": "Notions de base sur les lignes de contrat",
         "nameLabel": "Nom de la ligne de contrat *",
@@ -217,7 +212,6 @@
     "actions": {
       "cancel": "Annuler",
       "createPreset": "Créer un préréglage de ligne de contrat",
-      "saving": "Économie...",
       "updatePreset": "Mettre à jour le préréglage de la ligne de contrat"
     },
     "basics": {
@@ -287,7 +281,7 @@
       "addHourlyService": "Ajouter un service horaire",
       "alertBody": "Ces services sont facturés en fonction du temps réel suivi. Chaque saisie de temps sera multipliée par le taux horaire pour calculer le montant de la facture.",
       "alertTitle": "Que sont les services horaires ?",
-      "description": "Configurez les services facturés en fonction du temps suivi. Parfait pour les travaux T&M (Time & Materials).",
+      "description": "Configurez les services facturés en fonction du temps suivi. Parfait pour les travaux T&M (time & materials).",
       "emptyState": "Aucun service horaire ajouté pour l'instant. Cliquez sur « Ajouter un service horaire » ci-dessus pour commencer.",
       "enterHourlyRate": "Entrez le taux horaire",
       "heading": "Services horaires",
@@ -424,10 +418,10 @@
         "addTier": "Ajouter un niveau"
       },
       "aria": {
-        "fromAmount": "Niveau {{tier}} De Montant",
+        "fromAmount": "Niveau {{tier}} de montant",
         "rate": "Taux {{tier}} de niveau",
         "removeTier": "Supprimer le niveau {{tier}}",
-        "toAmount": "Niveau {{tier}} Au Montant"
+        "toAmount": "Niveau {{tier}} au montant"
       },
       "cardTitle": "Niveaux de tarification",
       "columns": {

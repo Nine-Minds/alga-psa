@@ -34,7 +34,7 @@ export function EmailProviderSelector({
       {!hideHeader && (
         <div className="text-center">
           <h3 className="text-lg font-semibold">{t('selector.header.title', {
-            defaultValue: 'Choose Your Email Provider',
+            defaultValue: 'Choose your email provider',
           })}</h3>
           <p className="text-muted-foreground mt-2">
             {t('selector.header.description', {
@@ -72,7 +72,7 @@ export function EmailProviderSelector({
             })}</CardTitle>
             <CardDescription className="text-base text-[rgb(var(--color-text-600))]">
               {t('selector.cards.google.description', {
-                defaultValue: 'Google Workspace / Gmail Integration',
+                defaultValue: 'Google Workspace / Gmail integration',
               })}
             </CardDescription>
           </CardHeader>
@@ -117,7 +117,7 @@ export function EmailProviderSelector({
             })}</CardTitle>
             <CardDescription className="text-base text-[rgb(var(--color-text-600))]">
               {t('selector.cards.microsoft.description', {
-                defaultValue: 'Microsoft 365 / Outlook Integration',
+                defaultValue: 'Microsoft 365 / Outlook integration',
               })}
             </CardDescription>
           </CardHeader>
@@ -162,7 +162,7 @@ export function EmailProviderSelector({
             })}</CardTitle>
             <CardDescription className="text-base text-[rgb(var(--color-text-600))]">
               {t('selector.cards.imap.description', {
-                defaultValue: 'Custom IMAP Server Integration',
+                defaultValue: 'Custom IMAP server integration',
               })}
             </CardDescription>
           </CardHeader>

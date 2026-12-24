@@ -109,7 +109,7 @@ export function registerDefaultNodes(): void {
       };
     },
     ui: {
-      label: 'Set State',
+      label: 'Set state',
       category: 'Core',
       description: 'Update the workflow state'
     }
@@ -157,7 +157,7 @@ export function registerDefaultNodes(): void {
       return env;
     },
     ui: {
-      label: 'Wait for Event',
+      label: 'Wait for event',
       category: 'Core',
       description: 'Wait for an external event'
     }
@@ -229,7 +229,7 @@ export function registerDefaultNodes(): void {
       return env;
     },
     ui: {
-      label: 'Wait for Time',
+      label: 'Wait for time',
       category: 'Core',
       description: 'Wait for a duration or until a date/time'
     }
@@ -319,7 +319,7 @@ export function registerDefaultNodes(): void {
       }
     },
     ui: {
-      label: 'Call Action',
+      label: 'Call action',
       category: 'Action',
       description: 'Invoke a registered action'
     }
@@ -339,7 +339,7 @@ export function registerDefaultNodes(): void {
       });
     },
     ui: {
-      label: 'Parse Email Body',
+      label: 'Parse email body',
       category: 'Email',
       description: 'Parse and sanitize email reply body'
     }
@@ -359,7 +359,7 @@ export function registerDefaultNodes(): void {
       });
     },
     ui: {
-      label: 'Render Comment Blocks',
+      label: 'Render comment blocks',
       category: 'Email',
       description: 'Render comment blocks from email content'
     }
@@ -449,7 +449,7 @@ export function registerDefaultNodes(): void {
       return env;
     },
     ui: {
-      label: 'Human Task',
+      label: 'Human task',
       category: 'Core',
       description: 'Pause for human task completion'
     }

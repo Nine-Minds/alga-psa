@@ -431,7 +431,7 @@ export function EmailBrandingPanel({
                   )
                 ) : (
                   <p className="text-xs text-gray-500">
-                    {t('notifications.emailBranding.enterprise.noLogo', 'Upload a logo in Settings → Client Portal → Branding to use it here.')}
+                    {t('notifications.emailBranding.enterprise.noLogo', 'Upload a logo in Settings → Client portal → Branding to use it here.')}
                   </p>
                 )}
 
@@ -511,7 +511,7 @@ export function EmailBrandingPanel({
             onClick={handleSave}
           >
             {saving
-              ? t('notifications.emailBranding.actions.saving', 'Saving...')
+              ? t('common:actions.saving')
               : t('notifications.emailBranding.actions.save', 'Save palette')}
           </Button>
 

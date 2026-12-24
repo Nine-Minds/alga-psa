@@ -5,7 +5,7 @@
     "quoting": "Quoting",
     "tax": "Tax",
     "payments": "Payments",
-    "costRates": "Cost Rates",
+    "costRates": "Cost rates",
     "priceBooks": "Price books",
     "pricingPolicies": "Pricing policies"
   },
@@ -30,11 +30,11 @@
       "propagationNote": "Changing this updates clients currently using the previous default currency. Clients with a different currency are preserved, and existing documents and templates do not change."
     },
     "invoiceNumbering": {
-      "title": "Invoice Numbering",
+      "title": "Invoice numbering",
       "description": "Customize how invoice numbers are generated and displayed."
     },
     "creditNoteNumbering": {
-      "title": "Credit Note Numbering",
+      "title": "Credit note numbering",
       "description": "Customize how credit note numbers are generated and displayed."
     },
     "timeEntryService": {
@@ -52,22 +52,22 @@
       }
     },
     "zeroDollar": {
-      "title": "Zero-Dollar Invoices",
+      "title": "Zero-dollar invoices",
       "description": "Control how invoices with no charges are handled.",
       "fields": {
         "handling": {
-          "label": "Invoice Handling",
+          "label": "Invoice handling",
           "placeholder": "Select handling option",
           "help": "Choose how zero-dollar invoices should be handled when generated"
         },
         "suppress": {
-          "label": "Suppress Empty Invoices",
+          "label": "Suppress empty invoices",
           "help": "Skip creation of invoices with no line items"
         }
       },
       "options": {
-        "draft": "Create as Draft",
-        "finalized": "Create and Finalize"
+        "draft": "Create as draft",
+        "finalized": "Create and finalize"
       },
       "toast": {
         "updated": "Zero-dollar invoice settings have been updated."
@@ -78,25 +78,22 @@
       }
     },
     "creditExpiration": {
-      "title": "Credit Expiration",
+      "title": "Credit expiration",
       "description": "Configure when and how client credits expire.",
       "fields": {
         "enabled": {
-          "label": "Enable Credit Expiration",
+          "label": "Enable credit expiration",
           "help": "When enabled, credits will expire after the specified period"
         },
         "expirationDays": {
-          "label": "Expiration Period (Days)",
+          "label": "Expiration period (days)",
           "help": "Number of days after which credits will expire"
         },
         "notificationDays": {
-          "label": "Notification Days",
+          "label": "Notification days",
           "placeholder": "e.g., 30, 7, 1",
           "help": "Days before expiration to send notifications (comma-separated)"
         }
-      },
-      "actions": {
-        "save": "Save"
       },
       "toast": {
         "updated": "Credit expiration settings have been updated."
@@ -107,7 +104,7 @@
       }
     },
     "creditDrawdown": {
-      "title": "Credit Draw-Down",
+      "title": "Credit draw-down",
       "description": "Control when client credits are applied to invoices and how they are consumed.",
       "fields": {
         "autoApply": {
@@ -144,20 +141,20 @@
       }
     },
     "renewal": {
-      "title": "Renewal Automation",
+      "title": "Renewal automation",
       "description": "Configure default behavior when contracts reach their renewal date.",
       "fields": {
         "dueDateAction": {
-          "label": "Due Date Action",
+          "label": "Due date action",
           "help": "Choose whether renewal due dates should create tickets or stay queue-only by default."
         },
         "ticketBoard": {
-          "label": "Renewal Ticket Board",
+          "label": "Renewal ticket board",
           "placeholderLoading": "Loading boards...",
           "placeholderSelect": "Select board"
         },
         "ticketStatus": {
-          "label": "Renewal Ticket Status",
+          "label": "Renewal ticket status",
           "placeholderLoading": "Loading statuses...",
           "placeholderSelect": "Select status",
           "placeholderSelectBoardFirst": "Select a board first",
@@ -170,10 +167,6 @@
       },
       "states": {
         "unnamedBoard": "Unnamed board"
-      },
-      "actions": {
-        "save": "Save",
-        "saving": "Saving..."
       },
       "toast": {
         "updated": "Renewal automation settings have been updated."
@@ -193,9 +186,6 @@
           "help": "New quotes are valid for this many days."
         }
       },
-      "actions": {
-        "save": "Save"
-      },
       "toast": {
         "updated": "Quote settings have been updated."
       },
@@ -214,9 +204,6 @@
           "help": "Applies to new invoices only. Existing invoices and clients that already have their own terms keep them."
         }
       },
-      "actions": {
-        "save": "Save"
-      },
       "toast": {
         "updated": "Default payment terms have been updated."
       },
@@ -229,11 +216,11 @@
   },
   "quoting": {
     "quoteNumbering": {
-      "title": "Quote Numbering",
+      "title": "Quote numbering",
       "description": "Customize how quote numbers are generated and displayed."
     },
     "salesOrderNumbering": {
-      "title": "Sales Order Numbering",
+      "title": "Sales order numbering",
       "description": "Customize how sales order numbers are generated and displayed."
     }
   },
@@ -253,8 +240,7 @@
       },
       "help": "When unset, new catalog items remain non-taxable and new clients use the oldest active rate when one exists.",
       "actions": {
-        "save": "Save default",
-        "saving": "Saving..."
+        "save": "Save default"
       },
       "toast": {
         "saved": "Default tax rate saved."
@@ -289,16 +275,16 @@
       }
     },
     "taxRegions": {
-      "title": "Tax Regions",
+      "title": "Tax regions",
       "description": "Manage tax regions and related settings."
     },
     "source": {
-      "title": "Tax Calculation Source",
+      "title": "Tax calculation source",
       "tooltip": "Choose whether taxes are calculated by AlgaPSA or delegated to your external accounting system",
       "description": "Configure how tax amounts are calculated for invoices.",
       "fields": {
         "defaultMethod": {
-          "label": "Default Tax Calculation Method"
+          "label": "Default tax calculation method"
         }
       },
       "options": {
@@ -307,12 +293,12 @@
           "description": "Taxes are calculated automatically based on tax rates configured in AlgaPSA."
         },
         "external": {
-          "label": "External (Accounting Package)",
+          "label": "External (accounting package)",
           "description": "Invoices are exported without tax. Tax is calculated by your accounting system and imported back."
         }
       },
       "workflow": {
-        "title": "External Tax Calculation Workflow",
+        "title": "External tax calculation workflow",
         "step1": "Invoice is created without tax amounts",
         "step2": "Invoice is exported to your connected accounting system (QuickBooks, Xero, etc.)",
         "step3": "Tax is calculated by the accounting system based on its tax rules",
@@ -324,8 +310,7 @@
       "loading": "Loading settings...",
       "actions": {
         "cancel": "Cancel",
-        "save": "Save Settings",
-        "saving": "Saving..."
+        "save": "Save settings"
       },
       "toast": {
         "saved": "Tax source settings saved successfully."
@@ -336,16 +321,16 @@
       }
     },
     "regions": {
-      "title": "Tax Regions and Rates",
+      "title": "Tax regions and rates",
       "loading": "Loading regions...",
       "fields": {
         "code": {
-          "label": "Region Code",
+          "label": "Region code",
           "placeholder": "e.g., CA, NY, VAT-UK",
           "immutableHint": "The region code identifies this region to tax rates, clients and locations, so it cannot be changed."
         },
         "name": {
-          "label": "Region Name",
+          "label": "Region name",
           "placeholder": "e.g., California, New York, United Kingdom VAT"
         },
         "active": {
@@ -353,17 +338,14 @@
         }
       },
       "dialog": {
-        "addTitle": "Add New Tax Region",
-        "editTitle": "Edit Tax Region"
+        "addTitle": "Add new tax region",
+        "editTitle": "Edit tax region"
       },
       "actions": {
-        "add": "Add Tax Region",
+        "add": "Add tax region",
         "edit": "Edit",
         "activate": "Activate",
-        "deactivate": "Deactivate",
-        "cancel": "Cancel",
-        "save": "Save Changes",
-        "saving": "Saving..."
+        "deactivate": "Deactivate"
       },
       "toast": {
         "created": "Tax region created successfully.",
@@ -433,39 +415,39 @@
       }
     },
     "thresholds": {
-      "title": "Progressive Tax Brackets",
+      "title": "Progressive tax brackets",
       "tooltip": "Define progressive tax brackets where different rates apply to different portions of the amount. Each bracket applies only to the amount within its range.",
       "loading": "Loading brackets...",
       "empty": "No tax brackets defined. Add brackets to use progressive taxation.",
       "noLimit": "No limit",
       "above": "above",
       "table": {
-        "minAmount": "Min Amount",
-        "maxAmount": "Max Amount"
+        "minAmount": "Min amount",
+        "maxAmount": "Max amount"
       },
       "issuesTitle": "Bracket configuration issues:",
       "issueNoMax": "Bracket starting at {{from}} has no max but is not the last bracket.",
       "issueGap": "Gap between {{from}} and {{to}}",
       "issueOverlap": "Overlap between brackets at {{at}}",
       "preview": {
-        "title": "Calculation Preview",
+        "title": "Calculation preview",
         "amount": "Amount:",
         "taxable": "{{amount}} taxable = {{tax}}",
-        "totalTax": "Total Tax:",
+        "totalTax": "Total tax:",
         "effective": "Effective: {{rate}}%"
       },
       "dialog": {
-        "addTitle": "Add Tax Bracket",
-        "editTitle": "Edit Tax Bracket",
-        "deleteTitle": "Delete Tax Bracket"
+        "addTitle": "Add tax bracket",
+        "editTitle": "Edit tax bracket",
+        "deleteTitle": "Delete tax bracket"
       },
       "fields": {
         "minAmount": {
-          "label": "Min Amount *",
+          "label": "Min amount *",
           "placeholder": "e.g., 0"
         },
         "maxAmount": {
-          "label": "Max Amount (leave empty for no limit)",
+          "label": "Max amount (leave empty for no limit)",
           "placeholder": "e.g., 10000 or empty"
         },
         "rate": {
@@ -474,12 +456,10 @@
         }
       },
       "actions": {
-        "add": "Add Bracket",
+        "add": "Add bracket",
         "edit": "Edit",
         "delete": "Delete",
         "cancel": "Cancel",
-        "save": "Save",
-        "saving": "Saving...",
         "deleting": "Deleting..."
       },
       "delete": {
@@ -499,25 +479,25 @@
       }
     },
     "components": {
-      "title": "Tax Components",
+      "title": "Tax components",
       "tooltip": "Components are applied in sequence order. Compound components calculate tax on the base amount plus previous taxes.",
       "loading": "Loading components...",
       "empty": "No tax components defined. Add components to create a composite tax.",
       "preview": {
-        "title": "Calculation Preview ({{amount}} base)",
+        "title": "Calculation preview ({{amount}} base)",
         "compoundSuffix": ", compound",
-        "totalTax": "Total Tax:",
+        "totalTax": "Total tax:",
         "effective": "Effective: {{rate}}%"
       },
       "dialog": {
-        "addTitle": "Add Tax Component",
-        "editTitle": "Edit Tax Component",
-        "deleteTitle": "Delete Tax Component"
+        "addTitle": "Add tax component",
+        "editTitle": "Edit tax component",
+        "deleteTitle": "Delete tax component"
       },
       "fields": {
         "name": {
           "label": "Name *",
-          "placeholder": "e.g., Federal Tax, State Tax"
+          "placeholder": "e.g., Federal tax, State tax"
         },
         "rate": {
           "label": "Rate (%) *",
@@ -528,14 +508,14 @@
           "placeholder": "e.g., 1"
         },
         "compound": {
-          "label": "Compound Tax",
+          "label": "Compound tax",
           "help": "Calculate on base + previous taxes"
         },
         "startDate": {
-          "label": "Start Date (Optional)"
+          "label": "Start date (optional)"
         },
         "endDate": {
-          "label": "End Date (Optional)"
+          "label": "End date (optional)"
         }
       },
       "dateRange": {
@@ -544,12 +524,10 @@
         "ongoing": "Ongoing"
       },
       "actions": {
-        "add": "Add Component",
+        "add": "Add component",
         "edit": "Edit",
         "delete": "Delete",
         "cancel": "Cancel",
-        "save": "Save",
-        "saving": "Saving...",
         "deleting": "Deleting..."
       },
       "delete": {
@@ -568,8 +546,8 @@
       }
     },
     "holidays": {
-      "title": "Tax Holidays",
-      "titleWithName": "Tax Holidays for {{name}}",
+      "title": "Tax holidays",
+      "titleWithName": "Tax holidays for {{name}}",
       "tooltip": "Tax holidays are temporary periods where this tax is not applied. Use them for promotions, seasonal exemptions, or government-mandated tax holidays.",
       "loading": "Loading holidays...",
       "empty": "No tax holidays defined. Add holidays to temporarily exempt this tax during specific periods.",
@@ -579,29 +557,27 @@
         "expired": "{{count}} expired"
       },
       "dialog": {
-        "addTitle": "Add Tax Holiday",
-        "editTitle": "Edit Tax Holiday",
-        "deleteTitle": "Delete Tax Holiday"
+        "addTitle": "Add tax holiday",
+        "editTitle": "Edit tax holiday",
+        "deleteTitle": "Delete tax holiday"
       },
       "fields": {
         "startDate": {
-          "label": "Start Date *"
+          "label": "Start date *"
         },
         "endDate": {
-          "label": "End Date *"
+          "label": "End date *"
         },
         "description": {
-          "label": "Description (Optional)",
-          "placeholder": "e.g., Black Friday Sale, Government Tax Holiday"
+          "label": "Description (optional)",
+          "placeholder": "e.g., Black Friday sale, Government tax holiday"
         }
       },
       "actions": {
-        "add": "Add Holiday",
+        "add": "Add holiday",
         "edit": "Edit",
         "delete": "Delete",
         "cancel": "Cancel",
-        "save": "Save",
-        "saving": "Saving...",
         "deleting": "Deleting..."
       },
       "delete": {
@@ -647,7 +623,7 @@
       },
       "nudge": {
         "title": "Let {{provider}} calculate tax on future invoices?",
-        "description": "Recommended. New invoices will post to {{provider}} without tax amounts, {{provider}} will apply its tax rules, and the calculated tax will sync back to Alga — keeping your two ledgers aligned. You can change this anytime in Billing → Tax Settings.",
+        "description": "Recommended. New invoices will post to {{provider}} without tax amounts, {{provider}} will apply its tax rules, and the calculated tax will sync back to Alga — keeping your two ledgers aligned. You can change this anytime in Billing → Tax settings.",
         "actions": {
           "enable": "Yes, use {{provider}}",
           "keepInternal": "Keep Alga calculating tax"
@@ -662,21 +638,21 @@
     }
   },
   "payments": {
-    "title": "Payment Settings",
+    "title": "Payment settings",
     "description": "Configure how payment links work with your invoices.",
     "loading": "Loading payment settings..."
   },
   "serviceCategories": {
-    "title": "Service Categories",
-    "description": "Optional groups for your products. Categories drive the Category column and filter on the Products tab, and are separate from Service Types, which are required and used in reporting and time entry.",
+    "title": "Service categories",
+    "description": "Optional groups for your products. Categories drive the Category column and filter on the Products tab, and are separate from Service types, which are required and used in reporting and time entry.",
     "dialog": {
-      "addTitle": "Add Service Category",
-      "editTitle": "Edit Service Category",
-      "deleteTitle": "Delete Service Category"
+      "addTitle": "Add service category",
+      "editTitle": "Edit service category",
+      "deleteTitle": "Delete service category"
     },
     "fields": {
       "categoryName": {
-        "label": "Category Name *",
+        "label": "Category name *",
         "placeholder": "Enter category name"
       },
       "description": {
@@ -684,27 +660,27 @@
         "placeholder": "Enter description"
       },
       "displayOrder": {
-        "label": "Display Order",
+        "label": "Display order",
         "placeholder": "Enter display order",
         "help": "Controls the order in which service categories appear in dropdown menus throughout the platform. Lower numbers appear first."
       }
     },
     "actions": {
-      "add": "Add Service Category",
-      "importFromStandard": "Import from Standard Categories",
+      "add": "Add service category",
+      "importFromStandard": "Import from standard categories",
       "create": "Create",
       "update": "Update"
     },
     "empty": {
       "title": "No service categories yet",
       "description": "Import the standard list to get started, or add your own. Categories are optional and only needed if you want to group products.",
-      "importPrimary": "Import Standard Service Categories"
+      "importPrimary": "Import standard service categories"
     },
     "delete": {
       "message": "Are you sure you want to delete \"{{name}}\"? This action cannot be undone."
     },
     "import": {
-      "title": "Import Standard Service Categories",
+      "title": "Import standard service categories",
       "empty": "No standard service categories available to import.",
       "description": "Select standard service categories to import into your organization:",
       "fetchError": "Failed to fetch available service categories for import"
@@ -732,43 +708,42 @@
     }
   },
   "serviceTypes": {
-    "title": "Custom Service Types",
+    "title": "Custom service types",
     "description": "Manage your organization's custom service types.",
     "loading": "Loading service types...",
     "dialog": {
-      "addTitle": "Add Custom Service Type",
-      "editTitle": "Edit Custom Service Type",
-      "deleteTitle": "Delete Service Type"
+      "addTitle": "Add custom service type",
+      "editTitle": "Edit custom service type",
+      "deleteTitle": "Delete service type"
     },
     "fields": {
       "name": {
         "label": "Name *",
-        "placeholder": "e.g., Custom Support Tier *"
+        "placeholder": "e.g., Custom support tier *"
       },
       "description": {
-        "label": "Description (Optional)",
+        "label": "Description (optional)",
         "placeholder": "Describe this service type"
       },
       "billingMethod": {
-        "label": "Billing Method *",
+        "label": "Billing method *",
         "placeholder": "Select billing method..."
       },
       "displayOrder": {
-        "label": "Display Order *",
+        "label": "Display order *",
         "placeholder": "e.g., 1, 2, 3...",
         "help": "Controls the order in which service types appear in dropdown menus throughout the platform. Lower numbers appear first.",
         "usedOrders": "Used orders: {{orders}}"
       }
     },
     "actions": {
-      "add": "Add Custom Type",
-      "importFromStandard": "Import from Standard Service Types",
-      "save": "Save",
+      "add": "Add custom type",
+      "importFromStandard": "Import from standard service types",
       "close": "Close"
     },
     "validation": {
       "summary": "Please fill in the required fields:",
-      "name": "Service Type name",
+      "name": "Service type name",
       "billingMethod": "Billing method",
       "displayOrder": "Display order",
       "orderInUse": "Order {{order}} is already used by \"{{name}}\""
@@ -778,7 +753,7 @@
       "errorPrefix": "Error: {{error}}"
     },
     "import": {
-      "title": "Import Standard Service Types",
+      "title": "Import standard service types",
       "empty": "No standard service types available to import.",
       "description": "Select standard service types to import into your organization:"
     },
@@ -805,29 +780,29 @@
   "serviceCatalog": {
     "scheduledPriceBadge": "Next change {{date}}",
     "scheduledPriceNotice": "A price change is scheduled for {{date}}. Saving here updates the current price and does not cancel the scheduled change.",
-    "title": "Service Catalog Management",
+    "title": "Service catalog management",
     "loading": "Loading services",
     "dialog": {
-      "editTitle": "Edit Service"
+      "editTitle": "Edit service"
     },
     "filters": {
-      "allServiceTypes": "All Service Types",
+      "allServiceTypes": "All service types",
       "serviceTypePlaceholder": "Filter by service type...",
-      "allBillingMethods": "All Billing Methods",
+      "allBillingMethods": "All billing methods",
       "billingMethodPlaceholder": "Filter by billing method...",
       "searchPlaceholder": "Search services by name, SKU, or description..."
     },
     "fields": {
       "serviceName": {
-        "label": "Service Name",
-        "placeholder": "Service Name"
+        "label": "Service name",
+        "placeholder": "Service name"
       },
       "serviceType": {
-        "label": "Service Type",
+        "label": "Service type",
         "placeholder": "Select service type..."
       },
       "billingMethod": {
-        "label": "Billing Method",
+        "label": "Billing method",
         "placeholder": "Select billing method..."
       },
       "description": {
@@ -844,19 +819,19 @@
         },
         "rateType": {
           "monthly": "Monthly",
-          "perHour": "Per Hour",
+          "perHour": "Per hour",
           "usage": "Usage",
           "rate": "Rate"
         }
       },
       "unitOfMeasure": {
-        "label": "Unit of Measure",
+        "label": "Unit of measure",
         "placeholder": "e.g., GB, API call, user",
         "help": "The measurable unit for billing (e.g., GB, API call, user)"
       },
       "taxRate": {
-        "label": "Tax Rate (Optional)",
-        "placeholder": "Select Tax Rate (or leave blank for Non-Taxable)",
+        "label": "Tax rate (optional)",
+        "placeholder": "Select tax rate (or leave blank for non-taxable)",
         "loading": "Loading rates..."
       },
       "sku": {
@@ -864,25 +839,24 @@
         "placeholder": "SKU"
       },
       "inventoryCount": {
-        "label": "Inventory Count",
-        "placeholder": "Inventory Count"
+        "label": "Inventory count",
+        "placeholder": "Inventory count"
       },
       "seatLimit": {
-        "label": "Seat Limit",
-        "placeholder": "Seat Limit"
+        "label": "Seat limit",
+        "placeholder": "Seat limit"
       },
       "licenseTerm": {
-        "label": "License Term",
+        "label": "License term",
         "placeholder": "Select license term..."
       }
     },
     "actions": {
       "edit": "Edit",
       "delete": "Delete",
-      "addCurrency": "+ Add Currency",
+      "addCurrency": "+ Add currency",
       "remove": "Remove",
-      "cancel": "Cancel",
-      "saveChanges": "Save Changes"
+      "cancel": "Cancel"
     },
     "bulk": {
       "selectedCount": "{{count}} selected",
@@ -894,7 +868,7 @@
         "delete": "Delete"
       },
       "deleteDialog": {
-        "title": "Delete Services",
+        "title": "Delete services",
         "message": "Permanently delete {{count}} selected service(s)? Services still referenced by contracts or invoices are skipped. This cannot be undone."
       },
       "feedback": {
@@ -912,13 +886,13 @@
       }
     },
     "table": {
-      "serviceName": "Service Name",
-      "serviceType": "Service Type",
-      "billingMethod": "Billing Method",
+      "serviceName": "Service name",
+      "serviceType": "Service type",
+      "billingMethod": "Billing method",
       "pricing": "Pricing",
       "unit": "Unit",
-      "taxRate": "Tax Rate",
-      "nonTaxable": "Non-Taxable",
+      "taxRate": "Tax rate",
+      "nonTaxable": "Non-taxable",
       "thisService": "this service",
       "contractUsage": "Contracts",
       "contractUsageNone": "Not used",
@@ -930,7 +904,7 @@
       "fetchCategories": "Failed to fetch categories",
       "fetchServiceTypesUnknown": "An unknown error occurred while fetching service types",
       "fetchTaxRates": "Failed to load tax rates.",
-      "serviceTypeRequired": "Service Type is required",
+      "serviceTypeRequired": "Service type is required",
       "priceRequired": "At least one price is required",
       "missingId": "Cannot update service without an ID.",
       "update": "Failed to update service",
@@ -951,7 +925,7 @@
     "loading": "Loading products",
     "thisProduct": "this product",
     "actions": {
-      "add": "Add Product",
+      "add": "Add product",
       "search": "Search",
       "edit": "Edit",
       "restore": "Restore",
@@ -970,7 +944,7 @@
         "printLabels": "Print labels"
       },
       "deleteDialog": {
-        "title": "Delete Products Permanently",
+        "title": "Delete products permanently",
         "message": "Permanently delete {{count}} selected product(s)? Products associated with existing data are skipped. This action cannot be undone."
       },
       "feedback": {
@@ -989,11 +963,11 @@
     },
     "filters": {
       "searchPlaceholder": "Search by name, SKU, description...",
-      "allStatuses": "All Statuses",
+      "allStatuses": "All statuses",
       "active": "Active",
       "inactive": "Inactive",
-      "allCategories": "All Categories",
-      "allTypes": "All Types",
+      "allCategories": "All categories",
+      "allTypes": "All types",
       "loading": "Loading..."
     },
     "table": {
@@ -1003,16 +977,16 @@
       "category": "Category",
       "label": "Label",
       "pricing": "Pricing",
-      "taxRate": "Tax Rate",
+      "taxRate": "Tax rate",
       "active": "Active",
-      "nonTaxable": "Non-Taxable"
+      "nonTaxable": "Non-taxable"
     },
     "archive": {
-      "title": "Archive Product",
+      "title": "Archive product",
       "message": "Archive {{name}}? It will be hidden from pickers by default and cannot be attached to new contracts/invoices until restored."
     },
     "permanentDelete": {
-      "title": "Delete Product Permanently",
+      "title": "Delete product permanently",
       "checking": "Checking if product can be deleted...",
       "confirm": "Are you sure you want to permanently delete \"{{name}}\"? This action cannot be undone.",
       "blocked": "Cannot delete \"{{name}}\" because it is associated with existing data:",
@@ -1028,31 +1002,31 @@
   },
   "quickAddService": {
     "dialog": {
-      "title": "Add New Service"
+      "title": "Add new service"
     },
     "actions": {
-      "trigger": "Add Service",
-      "addCurrency": "+ Add Currency",
+      "trigger": "Add service",
+      "addCurrency": "+ Add currency",
       "remove": "Remove",
       "cancel": "Cancel",
-      "save": "Save Service"
+      "save": "Save service"
     },
     "fields": {
       "serviceName": {
-        "label": "Service Name *",
-        "placeholder": "Service Name"
+        "label": "Service name *",
+        "placeholder": "Service name"
       },
       "serviceType": {
-        "label": "Service Type *",
+        "label": "Service type *",
         "placeholder": "Select service type..."
       },
       "billingMethod": {
-        "label": "Billing Method *",
+        "label": "Billing method *",
         "placeholder": "Select billing method..."
       },
       "description": {
         "label": "Description",
-        "placeholder": "Service Description"
+        "placeholder": "Service description"
       },
       "pricing": {
         "label": "Pricing *",
@@ -1063,19 +1037,19 @@
         },
         "rateType": {
           "monthly": "Monthly",
-          "perHour": "Per Hour",
+          "perHour": "Per hour",
           "usage": "Usage",
           "rate": "Rate"
         }
       },
       "unitOfMeasure": {
-        "label": "Unit of Measure",
+        "label": "Unit of measure",
         "placeholder": "e.g., GB, API call, user",
         "help": "The measurable unit for billing (e.g., GB, API call, user)"
       },
       "taxRate": {
-        "label": "Tax Rate (Optional)",
-        "placeholder": "Select Tax Rate (optional)",
+        "label": "Tax rate (optional)",
+        "placeholder": "Select tax rate (optional)",
         "loading": "Loading tax rates...",
         "inherit": "Use tenant default",
         "inheritNamed": "Use tenant default ({{rate}})",
@@ -1086,15 +1060,15 @@
         "placeholder": "SKU"
       },
       "inventoryCount": {
-        "label": "Inventory Count",
-        "placeholder": "Inventory Count"
+        "label": "Inventory count",
+        "placeholder": "Inventory count"
       },
       "seatLimit": {
-        "label": "Seat Limit",
-        "placeholder": "Seat Limit"
+        "label": "Seat limit",
+        "placeholder": "Seat limit"
       },
       "licenseTerm": {
-        "label": "License Term",
+        "label": "License term",
         "placeholder": "Select license term..."
       }
     },
@@ -1102,10 +1076,11 @@
       "summary": "Please fix the following errors:",
       "serviceNameRequired": "Service name is required",
       "serviceTypeRequired": "Service type is required",
+      "currencyRequired": "Select a currency or wait for the default currency to load.",
       "priceRequired": "At least one price is required",
       "billingMethodRequired": "Billing method is required",
-      "skuRequiredForHardware": "SKU is required for Hardware",
-      "licenseTermRequired": "License term is required for Software Licenses",
+      "skuRequiredForHardware": "SKU is required for hardware",
+      "licenseTermRequired": "License term is required for Software licenses",
       "selectedTypeNotFound": "Selected service type not found",
       "unitOfMeasureRequired": "Unit of measure is required"
     },
@@ -1117,19 +1092,18 @@
   },
   "quickAddProduct": {
     "dialog": {
-      "addTitle": "Add Product",
-      "editTitle": "Edit Product"
+      "addTitle": "Add product",
+      "editTitle": "Edit product"
     },
     "actions": {
-      "addCurrency": "+ Add Currency",
+      "addCurrency": "+ Add currency",
       "remove": "Remove",
       "cancel": "Cancel",
-      "create": "Create",
-      "save": "Save"
+      "create": "Create"
     },
     "fields": {
       "productName": {
-        "label": "Product Name *"
+        "label": "Product name *"
       },
       "type": {
         "label": "Type *",
@@ -1144,7 +1118,7 @@
         "loading": "Loading..."
       },
       "label": {
-        "label": "Category Label",
+        "label": "Category label",
         "placeholder": "Optional freeform label",
         "help": "Internal identifier such as manufacturer/model; searchable, never shown to customers."
       },
@@ -1159,7 +1133,7 @@
         "placeholder": "0.00"
       },
       "billingMethod": {
-        "label": "Billing Method"
+        "label": "Billing method"
       },
       "pricing": {
         "label": "Pricing *",
@@ -1173,8 +1147,8 @@
         }
       },
       "taxRate": {
-        "label": "Tax Rate",
-        "placeholder": "Non-Taxable",
+        "label": "Tax rate",
+        "placeholder": "Non-taxable",
         "loading": "Loading...",
         "inherit": "Use tenant default",
         "inheritNamed": "Use tenant default ({{rate}})",
@@ -1184,14 +1158,14 @@
         "label": "Active"
       },
       "unitOfMeasure": {
-        "label": "Unit of Measure",
+        "label": "Unit of measure",
         "placeholder": "e.g., each, item, license"
       },
       "license": {
         "label": "License?"
       },
       "licenseTerm": {
-        "label": "License Term"
+        "label": "License term"
       },
       "description": {
         "label": "Description"
@@ -1208,9 +1182,9 @@
         "assetOwnershipMsp": "MSP-owned",
         "specDefaults": "Default specs for delivered assets",
         "specDefaultsHint": "Applied when a delivered serialized unit automatically creates its asset.",
-        "reorderPoint": "Reorder Point",
-        "reorderQuantity": "Reorder Quantity",
-        "kitPricingMode": "Kit Pricing Mode",
+        "reorderPoint": "Reorder point",
+        "reorderQuantity": "Reorder quantity",
+        "kitPricingMode": "Kit pricing mode",
         "kitPricingSum": "Sum of components",
         "kitPricingFixed": "Fixed price",
         "assetRole": "Asset role",
@@ -1223,6 +1197,11 @@
       },
       "barcode": {
         "label": "Barcode (UPC/EAN)"
+      },
+      "documents": {
+        "label": "Images and files",
+        "help": "Internal only. Use a JPEG or PNG for the product image; HEIC files cannot be shown.",
+        "saveFirst": "To add images and files, create the product first, then edit it."
       }
     },
     "options": {
@@ -1247,10 +1226,10 @@
     }
   },
   "clientTaxSettings": {
-    "title": "Client Tax Settings",
+    "title": "Client tax settings",
     "loading": "Loading tax settings...",
     "noSettingsFound": "No tax settings found for this client.",
-    "createDefaultButton": "Create Default Tax Settings",
+    "createDefaultButton": "Create default tax settings",
     "alerts": {
       "dismissError": "Dismiss error",
       "dismissSuccess": "Dismiss success message"
@@ -1273,31 +1252,30 @@
       "holidayEndBeforeStart": "Holiday {{index}} has an end date before its start date"
     },
     "taxExempt": {
-      "title": "Tax Exempt Status",
+      "title": "Tax exempt status",
       "description": "Tax exempt clients will not have taxes applied to their invoices.",
-      "label": "Tax Exempt",
+      "label": "Tax exempt",
       "tooltip": "When enabled, no taxes will be calculated for this client's invoices. Changes are logged for audit purposes.",
       "status": {
         "exempt": "Exempt",
-        "notExempt": "Not Exempt"
+        "notExempt": "Not exempt"
       },
       "certificate": {
-        "label": "Tax Exemption Certificate Number",
+        "label": "Tax exemption certificate number",
         "placeholder": "Enter certificate number (optional)",
         "help": "Optional: Store the client's tax exemption certificate number for reference."
       },
       "alert": {
-        "title": "Tax Exempt Client",
+        "title": "Tax exempt client",
         "description": "This client will not be charged any taxes on invoices. Make sure to keep their exemption certificate on file."
       },
       "actions": {
         "cancel": "Cancel",
-        "save": "Save Tax Exempt Status",
-        "saving": "Saving..."
+        "save": "Save tax exempt status"
       }
     },
     "advanced": {
-      "title": "Advanced Tax Options",
+      "title": "Advanced tax options",
       "description": "Configure special tax handling for this client.",
       "reverseCharge": {
         "label": "Apply reverse charge",
@@ -1308,17 +1286,17 @@
         }
       },
       "taxSourceOverride": {
-        "label": "Tax Source Override",
+        "label": "Tax source override",
         "tooltip": "Override the tenant default tax source for this client. 'Internal' uses Alga's tax calculation. 'External' delegates tax calculation to the accounting system when invoices are exported.",
         "placeholder": "Select tax source...",
         "options": {
-          "default": "Use Tenant Default",
-          "internal": "AlgaPSA Calculates Tax",
-          "external": "Accounting Package Calculates Tax"
+          "default": "Use tenant default",
+          "internal": "AlgaPSA calculates tax",
+          "external": "Accounting package calculates tax"
         },
         "effective": {
           "label": "Current effective tax source:",
-          "pendingExternal": "Pending External",
+          "pendingExternal": "Pending external",
           "overridden": "(overridden)"
         },
         "notAvailable": {
@@ -1328,8 +1306,8 @@
         }
       },
       "actions": {
-        "reset": "Reset Changes",
-        "update": "Update Tax Settings",
+        "reset": "Reset changes",
+        "update": "Update tax settings",
         "updating": "Updating..."
       }
     }
@@ -1342,11 +1320,10 @@
       "create": "Create",
       "delete": "Delete",
       "edit": "Edit",
-      "importSelected": "Import Selected",
-      "importWithResolutions": "Import with Resolutions",
+      "importSelected": "Import selected",
+      "importWithResolutions": "Import with resolutions",
       "remove": "Remove",
       "reset": "Reset",
-      "save": "Save",
       "update": "Update"
     },
     "columns": {
@@ -1356,19 +1333,19 @@
       "order": "Order",
       "code": "Code",
       "status": "Status",
-      "billingMethod": "Billing Method",
+      "billingMethod": "Billing method",
       "rate": "Rate",
-      "dateRange": "Date Range",
-      "startDate": "Start Date",
-      "endDate": "End Date",
+      "dateRange": "Date range",
+      "startDate": "Start date",
+      "endDate": "End date",
       "sequence": "Seq"
     },
     "billingMethod": {
       "fixed": "Fixed",
-      "fixedFee": "Fixed Fee",
+      "fixedFee": "Fixed fee",
       "hourly": "Hourly",
       "usage": "Usage",
-      "usageBased": "Usage Based"
+      "usageBased": "Usage based"
     },
     "licenseTerm": {
       "monthly": "Monthly",
@@ -1384,7 +1361,7 @@
       "disabled": "Disabled",
       "yes": "Yes",
       "no": "No",
-      "nonTaxable": "Non-Taxable"
+      "nonTaxable": "Non-taxable"
     },
     "emptyValue": "-",
     "notAvailable": "N/A",
@@ -1394,14 +1371,14 @@
     }
   },
   "import": {
-    "title": "Resolve Import Conflicts",
+    "title": "Resolve import conflicts",
     "selectAll": "Select all",
     "skipItem": "Skip this item",
     "headers": {
       "name": "Name",
       "description": "Description",
       "order": "Order",
-      "billingMethod": "Billing Method"
+      "billingMethod": "Billing method"
     }
   },
   "validation": {
@@ -1461,45 +1438,41 @@
   },
   "numbering": {
     "section": {
-      "title": "Number Format",
+      "title": "Number format",
       "description": "Define the prefix, digit padding, and current sequence."
     },
     "fields": {
       "prefix": {
-        "label": "Number Prefix",
-        "help": "Optional literal prefix for the number sequence. Leave empty for no prefix or enter a custom prefix. To include the issue date, use the Date Format field below instead of typing it here."
+        "label": "Number prefix",
+        "help": "Optional literal prefix for the number sequence. Leave empty for no prefix or enter a custom prefix. To include the issue date, use the Date format field below instead of typing it here."
       },
       "dateFormat": {
-        "label": "Date Format",
+        "label": "Date format",
         "help": "Optional date inserted between the prefix and the sequential number. For example, {YYYY}-{MM}- produces INV-2026-08-000001. Leave empty to keep numbers without a date.",
         "tokensHint": "Tokens: {YYYY} four-digit year, {YY} two-digit year, {MM} month, {DD} day. The date is evaluated when the number is issued, in the default timezone configured in Settings. The sequence stays continuous — it does not restart each year, month or day."
       },
       "minimumDigits": {
-        "label": "Minimum Digits",
+        "label": "Minimum digits",
         "help": "Minimum number of digits for the sequential number. For example, 6 makes '1' become '000001'."
       },
       "initialValue": {
-        "label": "Initial Value",
+        "label": "Initial value",
         "help": "Set the starting number for the sequence. This can only be set once.",
         "placeholder": "Enter value"
       },
       "lastUsedNumber": {
-        "label": "Last Used Number",
+        "label": "Last used number",
         "help": "The last number that was assigned. The next number will be one higher than this value."
       },
       "nextPreview": {
-        "label": "Next Number Preview",
+        "label": "Next number preview",
         "help": "This is the number that will be assigned to the next record."
       }
     },
-    "actions": {
-      "save": "Save Changes",
-      "cancel": "Cancel"
-    },
     "dialog": {
-      "title": "Update Numbering Settings",
+      "title": "Update numbering settings",
       "message": "Changing these settings will affect how new numbers are generated. This change will not affect existing records. Are you sure you want to proceed?",
-      "confirm": "Update Settings"
+      "confirm": "Update settings"
     },
     "toast": {
       "updated": "Settings updated successfully."
@@ -1643,26 +1616,25 @@
       "willExpireAfter": "The emailed payment link will work for {{duration}}"
     },
     "notConnected": {
-      "title": "Stripe Not Connected",
+      "title": "Stripe not connected",
       "description": "To configure payment settings, you need to connect your Stripe account first.",
       "connectButton": "Connect Stripe"
     },
     "settings": {
       "paymentLinksInEmails": {
-        "label": "Include Payment Links in Invoice Emails",
-        "description": "Add a \"Pay Now\" button to invoice emails"
+        "label": "Include payment links in invoice emails",
+        "description": "Add a \"Pay now\" button to invoice emails"
       },
       "paymentConfirmations": {
-        "label": "Send Payment Confirmation Emails",
+        "label": "Send payment confirmation emails",
         "description": "Email customers when their payment is received"
       },
       "paymentLinkExpiration": {
-        "label": "Payment Link Expiration",
+        "label": "Payment link expiration",
         "description": "How long the payment link in invoice emails keeps working (1 hour to 30 days). Each click opens a fresh secure checkout while the invoice is unpaid."
       },
       "actions": {
-        "save": "Save Settings",
-        "saving": "Saving..."
+        "save": "Save settings"
       },
       "autopay": {
         "label": "Allow auto-pay",
@@ -1677,9 +1649,9 @@
     "stripe": {
       "cardTitle": "Stripe Payments",
       "cardDescription": "Accept credit card payments for your invoices",
-      "connectedTitle": "Stripe Connected",
+      "connectedTitle": "Stripe connected",
       "publishableKey": "Publishable key: {{key}}...",
-      "testConnection": "Test Connection",
+      "testConnection": "Test connection",
       "disconnect": "Disconnect",
       "disconnectDialog": {
         "title": "Disconnect Stripe",
@@ -1688,20 +1660,20 @@
         "cancel": "Cancel"
       },
       "webhook": {
-        "label": "Webhook Configuration",
+        "label": "Webhook configuration",
         "configuredTitle": "Webhooks configured automatically",
         "configuredDescription": "AlgaPSA will receive payment notifications for:",
         "failedTitle": "Webhook configuration failed",
         "failedDescription": "Automatic webhook configuration failed. Click retry to attempt configuration again.",
         "configuring": "Configuring...",
-        "retry": "Retry Configuration"
+        "retry": "Retry configuration"
       },
       "connectForm": {
-        "secretKeyLabel": "Secret Key",
+        "secretKeyLabel": "Secret key",
         "secretKeyPlaceholder": "sk_live_... or sk_test_...",
         "secretKeyHelpPrefix": "Find this in your",
-        "secretKeyHelpLink": "Stripe Dashboard → API Keys",
-        "publishableKeyLabel": "Publishable Key",
+        "secretKeyHelpLink": "Stripe Dashboard → API keys",
+        "publishableKeyLabel": "Publishable key",
         "publishableKeyPlaceholder": "pk_live_... or pk_test_...",
         "connecting": "Connecting...",
         "connect": "Connect Stripe",
@@ -1712,13 +1684,13 @@
         "connectButton": "Connect Stripe"
       },
       "settingsCard": {
-        "title": "Payment Settings",
+        "title": "Payment settings",
         "description": "Configure how payment links work with your invoices"
       }
     }
   },
   "costRates": {
-    "title": "Cost Rates",
+    "title": "Cost rates",
     "description": "Manage fully burdened internal labor cost rates used by profitability reporting.",
     "loading": "Loading cost rates...",
     "default": {
@@ -1733,7 +1705,7 @@
       "description": "Set the tenant default first so reports can cost labor for users without overrides."
     },
     "table": {
-      "currentRate": "Current Rate",
+      "currentRate": "Current rate",
       "actions": "Actions",
       "usesDefault": "Uses default",
       "uncosted": "Uncosted",
@@ -1744,7 +1716,7 @@
       "empty": "No user-specific rates."
     },
     "dialog": {
-      "title": "Cost Rate",
+      "title": "Cost rate",
       "description": "Enter fully burdened hourly labor cost in the tenant default currency."
     },
     "fields": {
@@ -1753,24 +1725,22 @@
         "default": "Tenant default"
       },
       "rate": {
-        "label": "Hourly Cost"
+        "label": "Hourly cost"
       },
       "effectiveFrom": {
-        "label": "Effective From"
+        "label": "Effective from"
       },
       "effectiveTo": {
-        "label": "Effective To"
+        "label": "Effective to"
       }
     },
     "actions": {
-      "setDefault": "Set Default",
-      "addRate": "Add Rate",
+      "setDefault": "Set default",
+      "addRate": "Add rate",
       "addUserRate": "Add user rate",
       "edit": "Edit",
       "delete": "Delete",
       "cancel": "Cancel",
-      "save": "Save",
-      "saving": "Saving...",
       "continue": "Continue"
     },
     "warning": {
@@ -1807,7 +1777,6 @@
     "previewFailed": "Could not load the price-change preview.",
     "skip": "Just save the price",
     "apply": "Apply to inherited lines",
-    "applying": "Saving…",
     "effectiveDate": "Effective date",
     "effectiveDateHint": "Defaults to the next billing period boundary.",
     "willChange": "Will change",
@@ -2042,9 +2011,9 @@
         "columns": {
           "product": "Product",
           "offer": "Supplier offer",
-          "wholesale": "Wholesale cost (Offer)",
-          "msrp": "Suggested retail (Ref only)",
-          "sell": "MSP sell price (Catalogue)",
+          "wholesale": "Wholesale cost (offer)",
+          "msrp": "Suggested retail (ref only)",
+          "sell": "MSP sell price (catalogue)",
           "authority": "Source of authority"
         },
         "competingBadge": "Competing: {{sources}}",
@@ -2147,7 +2116,7 @@
       "permissionDenied": "Permission denied for marketplace configuration."
     },
     "policies": {
-      "title": "Marketplace Pricing Policies",
+      "title": "Marketplace pricing policies",
       "description": "Reusable append-only pricing rules for markup, target gross margin, fixed rate, or catalogue price publication.",
       "showArchived": "Show archived policies",
       "loading": "Loading pricing policies...",
@@ -2224,7 +2193,7 @@
       }
     },
     "product": {
-      "title": "Supplier Offers & Marketplace Pricing",
+      "title": "Supplier offers & marketplace pricing",
       "subtitle": "Map multiple distributor SKUs and terms to this product, choose cost authority when sources compete, and preview rule-driven sell prices.",
       "loading": "Loading supplier offers & pricing rules...",
       "actions": {
@@ -2258,7 +2227,7 @@
         "empty": "No marketplace supplier offers are linked to this product yet."
       },
       "policy": {
-        "title": "Product Pricing Policy",
+        "title": "Product pricing policy",
         "selectPolicy": "Pricing policy",
         "none": "None (manual catalogue pricing)",
         "costBasisOffer": "Cost basis offer",
@@ -2272,7 +2241,7 @@
         "previewPublish": "Preview catalogue price"
       },
       "preview": {
-        "title": "Catalogue Publication Preview",
+        "title": "Catalogue publication preview",
         "proposedPrice": "Proposed sell price:",
         "effectiveDate": "Effective date:",
         "costBasis": "Wholesale cost: {{cost}} ({{source}})",

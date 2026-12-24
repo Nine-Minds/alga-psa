@@ -5,6 +5,9 @@ import { JobHandlerRegistry } from './jobHandlerRegistry';
 import { BaseJobData } from './interfaces';
 import { StorageService } from '@alga-psa/storage/StorageService';
 import { JobService } from '../../services/job.service';
+// Reserves the seat role's name in the process that runs migration_prepare, so a package using it is
+// refused. The Temporal worker gets this from its co-managed activities.
+import '@alga-psa/co-managed/seatRole';
 
 // Import all job handlers
 import { generateInvoiceHandler, GenerateInvoiceData } from './handlers/generateInvoiceHandler';
@@ -30,6 +33,8 @@ import {
 } from '@alga-psa/jobs/handlers/migrationPullHandler';
 import { MIGRATION_PREPARE_JOB, MIGRATION_PULL_JOB } from '@alga-psa/jobs/lib/migrations/migrationJobNames';
 import { startPullRunnerAddressReporting } from '@alga-psa/jobs/lib/migrations/pullRunnerAddress';
+import { handleTenantExportJob, type TenantExportJobData } from '@alga-psa/jobs/handlers/tenantExportHandler';
+import { TENANT_EXPORT_JOB_NAME } from '@alga-psa/jobs/lib/migrations/types';
 import {
   KB_ARTICLE_IMPORT_JOB,
   kbArticleImportHandler,
@@ -122,6 +127,9 @@ import {
   TelephonyCallArtifactSweepJobData,
   TELEPHONY_CALL_ARTIFACT_SWEEP_JOB,
 } from '@alga-psa/jobs/handlers/telephonyCallArtifactHandler';
+import {
+  processZoomPhoneEvent, ZoomPhoneEventJobData, ZOOM_PHONE_EVENT_JOB,
+} from '@alga-psa/jobs/handlers/zoomPhoneEventHandler';
 import {
   recheckDeferredAutoTickets,
   TelephonyDeferredAutoTicketJobData,
@@ -635,6 +643,24 @@ export async function registerAllJobHandlers(
     registerOpts
   );
 
+  // Self-serve tenant data export. Community runs it here, under pg-boss;
+  // Enterprise runs the same handler in the Temporal worker and reads only the
+  // budgets below. Not retried by pg-boss: a failed attempt has recorded its
+  // reason and freed the per-tenant slot, and a server that died under an
+  // export is reported to the admin, who runs it again.
+  JobHandlerRegistry.register<TenantExportJobData & BaseJobData>(
+    {
+      name: TENANT_EXPORT_JOB_NAME,
+      handler: async (jobId, data) => {
+        await handleTenantExportJob({ id: jobId, data } as any);
+      },
+      retry: { maxAttempts: 1 },
+      timeoutMs: 2 * 60 * 60 * 1000, // a whole book of business with files
+      workflowExecutionTimeoutMs: 7 * 60 * 60 * 1000, // three two-hour activities plus retry backoff
+    },
+    registerOpts
+  );
+
   // KB article import handler — parses staged markdown/HTML off the web
   // request. Retries are safe: kb_import_files rows are consumed only while
   // they are still 'pending'.
@@ -980,6 +1006,17 @@ export async function registerAllJobHandlers(
       registerOpts
     );
 
+    JobHandlerRegistry.register<ZoomPhoneEventJobData & BaseJobData>(
+      {
+        name: ZOOM_PHONE_EVENT_JOB,
+        handler: async (_jobId, data) => {
+          await processZoomPhoneEvent(data);
+        },
+        retry: { maxAttempts: 3 },
+      },
+      registerOpts
+    );
+
     // The automatic ticket a technician's claim deferred: created here if they
     // never finished the quick call form, so no call ends without a ticket.
     JobHandlerRegistry.register<TelephonyDeferredAutoTicketJobData & BaseJobData>(
@@ -1148,6 +1185,21 @@ export async function registerAllJobHandlers(
   // ============================================================================
 
   if (includeEnterprise) {
+    // Salesbuildr sync runs natively in the Temporal worker. This entry only
+    // gives its workflow room for the activity's two attempts; the web app must
+    // never do the work, so a runner that calls the handler here is told so.
+    JobHandlerRegistry.register<BaseJobData>(
+      {
+        name: 'salesbuildr-sync',
+        handler: async () => {
+          throw new Error('salesbuildr-sync runs in the Temporal worker; this server uses a job runner that cannot execute it');
+        },
+        retry: { maxAttempts: 1 },
+        workflowExecutionTimeoutMs: 65 * 60 * 1000,
+      },
+      registerOpts
+    );
+
     JobHandlerRegistry.register<WorkflowQuotaResumeScanJobData & BaseJobData>(
       {
         name: 'workflow-quota-resume-scan',
@@ -1338,7 +1390,7 @@ export function getAvailableJobHandlers(): string[] {
       process.env.EDITION === 'enterprise'
       || process.env.EDITION === 'ee'
       || process.env.NEXT_PUBLIC_EDITION === 'enterprise'
-        ? ['renew-teams-meeting-artifact-subscriptions', 'process-teams-meeting-artifact-notification', 'renew-telephony-call-subscriptions', 'process-telephony-call-notification', 'process-telephony-canonical-call', TELEPHONY_CALL_ARTIFACT_SWEEP_JOB, TELEPHONY_DEFERRED_AUTO_TICKET_JOB, THREECX_CALL_EVENT_JOB, THREECX_CHAT_JOB, THREECX_PHONEBOOK_CONTACT_JOB, YEASTAR_CALL_EVENT_JOB, YEASTAR_EXTENSION_REFRESH_JOB]
+        ? ['renew-teams-meeting-artifact-subscriptions', 'process-teams-meeting-artifact-notification', 'renew-telephony-call-subscriptions', 'process-telephony-call-notification', 'process-telephony-canonical-call', TELEPHONY_CALL_ARTIFACT_SWEEP_JOB, ZOOM_PHONE_EVENT_JOB, TELEPHONY_DEFERRED_AUTO_TICKET_JOB, THREECX_CALL_EVENT_JOB, THREECX_CHAT_JOB, THREECX_PHONEBOOK_CONTACT_JOB, YEASTAR_CALL_EVENT_JOB, YEASTAR_EXTENSION_REFRESH_JOB]
         : []
     ),
     // SLA

@@ -719,7 +719,7 @@ function TreeSelect<T extends string>({
                 )}
                 {isSearching && displayedOptions.length === 0 ? (
                   <div className="px-3 py-2 text-sm text-gray-500 whitespace-nowrap">
-                    {t('form.noResults', { defaultValue: 'No results' })}
+                    {t('form.noResults', { defaultValue: 'No results found' })}
                   </div>
                 ) : (
                   displayedOptions.flatMap((option: TreeSelectOption<T>) => renderOption(option))

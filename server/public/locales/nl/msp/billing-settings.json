@@ -81,9 +81,6 @@
           "help": "Dagen vóór de vervaldatum voor het verzenden van meldingen (door komma's gescheiden)"
         }
       },
-      "actions": {
-        "save": "Redden"
-      },
       "toast": {
         "updated": "Instellingen voor het verlopen van tegoeden zijn bijgewerkt."
       },
@@ -157,10 +154,6 @@
       "states": {
         "unnamedBoard": "Naamloos bord"
       },
-      "actions": {
-        "save": "Redden",
-        "saving": "Opslaan..."
-      },
       "toast": {
         "updated": "De automatiseringsinstellingen voor verlenging zijn bijgewerkt."
       },
@@ -193,9 +186,6 @@
           "help": "Nieuwe offertes zijn dit aantal dagen geldig."
         }
       },
-      "actions": {
-        "save": "Opslaan"
-      },
       "toast": {
         "updated": "Offerte-instellingen zijn bijgewerkt."
       },
@@ -213,9 +203,6 @@
           "label": "Betalingsvoorwaarden",
           "help": "Geldt alleen voor nieuwe facturen. Bestaande facturen en klanten met eigen voorwaarden behouden die."
         }
-      },
-      "actions": {
-        "save": "Opslaan"
       },
       "toast": {
         "updated": "De standaard betalingsvoorwaarden zijn bijgewerkt."
@@ -253,8 +240,7 @@
       },
       "help": "Zonder standaard blijven nieuwe catalogusitems onbelast en gebruiken klanten het oudste actieve tarief, indien aanwezig.",
       "actions": {
-        "save": "Standaard opslaan",
-        "saving": "Opslaan..."
+        "save": "Standaard opslaan"
       },
       "toast": {
         "saved": "Standaardtarief opgeslagen."
@@ -324,8 +310,7 @@
       "loading": "Instellingen laden...",
       "actions": {
         "cancel": "Annuleren",
-        "save": "Instellingen opslaan",
-        "saving": "Opslaan..."
+        "save": "Instellingen opslaan"
       },
       "toast": {
         "saved": "Belastingbroninstellingen zijn succesvol opgeslagen."
@@ -360,10 +345,7 @@
         "add": "Belastingregio toevoegen",
         "edit": "Bewerking",
         "activate": "Activeren",
-        "deactivate": "Deactiveren",
-        "cancel": "Annuleren",
-        "save": "Wijzigingen opslaan",
-        "saving": "Opslaan..."
+        "deactivate": "Deactiveren"
       },
       "toast": {
         "created": "Belastingregio is succesvol aangemaakt.",
@@ -478,8 +460,6 @@
         "edit": "Bewerking",
         "delete": "Verwijderen",
         "cancel": "Annuleren",
-        "save": "Redden",
-        "saving": "Opslaan...",
         "deleting": "Verwijderen..."
       },
       "delete": {
@@ -548,8 +528,6 @@
         "edit": "Bewerking",
         "delete": "Verwijderen",
         "cancel": "Annuleren",
-        "save": "Redden",
-        "saving": "Opslaan...",
         "deleting": "Verwijderen..."
       },
       "delete": {
@@ -600,8 +578,6 @@
         "edit": "Bewerking",
         "delete": "Verwijderen",
         "cancel": "Annuleren",
-        "save": "Redden",
-        "saving": "Opslaan...",
         "deleting": "Verwijderen..."
       },
       "delete": {
@@ -763,7 +739,6 @@
     "actions": {
       "add": "Aangepast type toevoegen",
       "importFromStandard": "Importeren uit standaard servicetypen",
-      "save": "Redden",
       "close": "Dichtbij"
     },
     "validation": {
@@ -856,7 +831,7 @@
       },
       "taxRate": {
         "label": "Belastingtarief (optioneel)",
-        "placeholder": "Selecteer belastingtarief (of laat leeg voor Niet-belastbaar)",
+        "placeholder": "Selecteer belastingtarief (of laat leeg voor niet-belastbaar)",
         "loading": "Tarieven laden..."
       },
       "sku": {
@@ -881,8 +856,7 @@
       "delete": "Verwijderen",
       "addCurrency": "+ Valuta toevoegen",
       "remove": "Verwijderen",
-      "cancel": "Annuleren",
-      "saveChanges": "Wijzigingen opslaan"
+      "cancel": "Annuleren"
     },
     "bulk": {
       "selectedCount": "{{count}} geselecteerd",
@@ -1102,6 +1076,7 @@
       "summary": "Los de volgende fouten op:",
       "serviceNameRequired": "Servicenaam is vereist",
       "serviceTypeRequired": "Servicetype is vereist",
+      "currencyRequired": "Selecteer een valuta of wacht tot de standaardvaluta is geladen.",
       "priceRequired": "Er is minimaal één prijs vereist",
       "billingMethodRequired": "Factureringsmethode is vereist",
       "skuRequiredForHardware": "SKU is vereist voor hardware",
@@ -1124,8 +1099,7 @@
       "addCurrency": "+ Valuta toevoegen",
       "remove": "Verwijderen",
       "cancel": "Annuleren",
-      "create": "Creëren",
-      "save": "Redden"
+      "create": "Creëren"
     },
     "fields": {
       "productName": {
@@ -1223,6 +1197,11 @@
       },
       "barcode": {
         "label": "Streepjescode (UPC/EAN)"
+      },
+      "documents": {
+        "label": "Afbeeldingen en bestanden",
+        "help": "Alleen intern zichtbaar. Gebruik een JPEG of PNG voor de productafbeelding; HEIC-bestanden kunnen niet worden weergegeven.",
+        "saveFirst": "Als u afbeeldingen en bestanden wilt toevoegen, maakt u eerst het product aan en bewerkt u het daarna."
       }
     },
     "options": {
@@ -1292,8 +1271,7 @@
       },
       "actions": {
         "cancel": "Annuleren",
-        "save": "Belastingvrijstellingsstatus opslaan",
-        "saving": "Opslaan..."
+        "save": "Belastingvrijstellingsstatus opslaan"
       }
     },
     "advanced": {
@@ -1346,7 +1324,6 @@
       "importWithResolutions": "Importeren met resoluties",
       "remove": "Verwijderen",
       "reset": "Opnieuw instellen",
-      "save": "Redden",
       "update": "Bijwerken"
     },
     "columns": {
@@ -1491,10 +1468,6 @@
         "label": "Voorbeeld van volgend nummer",
         "help": "Dit is het nummer dat aan het volgende record wordt toegewezen."
       }
-    },
-    "actions": {
-      "save": "Wijzigingen opslaan",
-      "cancel": "Annuleren"
     },
     "dialog": {
       "title": "Nummeringsinstellingen bijwerken",
@@ -1661,8 +1634,7 @@
         "description": "Hoe lang de betaallink in factuurmails werkt (1 uur tot 30 dagen). Elke klik opent een nieuwe beveiligde betaalpagina zolang de factuur openstaat."
       },
       "actions": {
-        "save": "Instellingen opslaan",
-        "saving": "Opslaan..."
+        "save": "Instellingen opslaan"
       },
       "autopay": {
         "label": "Automatische betaling toestaan",
@@ -1769,8 +1741,6 @@
       "edit": "Bewerken",
       "delete": "Verwijderen",
       "cancel": "Annuleren",
-      "save": "Opslaan",
-      "saving": "Bezig met opslaan...",
       "continue": "Doorgaan"
     },
     "warning": {
@@ -1807,7 +1777,6 @@
     "previewFailed": "Kan de voorvertoning van de prijswijziging niet laden.",
     "skip": "Alleen de prijs opslaan",
     "apply": "Toepassen op overgenomen regels",
-    "applying": "Opslaan…",
     "effectiveDate": "Ingangsdatum",
     "effectiveDateHint": "Standaard de volgende grens van de factuurperiode.",
     "willChange": "Verandert",
@@ -2042,9 +2011,9 @@
         "columns": {
           "product": "Product",
           "offer": "Leveranciersaanbieding",
-          "wholesale": "Inkoopkosten (Aanbieding)",
-          "msrp": "Adviesprijs (Alleen referentie)",
-          "sell": "MSP-verkoopprijs (Catalogus)",
+          "wholesale": "Inkoopkosten (aanbieding)",
+          "msrp": "Adviesprijs (alleen referentie)",
+          "sell": "MSP-verkoopprijs (catalogus)",
           "authority": "Gezaghebbende bron"
         },
         "competingBadge": "Concurrerend: {{sources}}",

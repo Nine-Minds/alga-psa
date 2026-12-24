@@ -5,7 +5,7 @@ import { toast } from 'react-hot-toast';
 import type { AssetCheckoutSettings as AssetCheckoutSettingsData } from '@alga-psa/types';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
@@ -443,13 +443,12 @@ export default function AssetCheckoutSettings() {
           </p>
         </div>
 
-        <div className="flex justify-end">
-          <Button id="asset-checkout-settings-save" type="submit" disabled={disabled}>
-            {saving
-              ? t('actions.saving', { ns: 'common', defaultValue: 'Saving...' })
-              : t('actions.save', { ns: 'common', defaultValue: 'Save' })}
-          </Button>
-        </div>
+        <FormActions
+          id="asset-checkout-settings"
+          mode="edit"
+          isSaving={saving}
+          saveDisabled={disabled}
+        />
       </form>
     </section>
   );

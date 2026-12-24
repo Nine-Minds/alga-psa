@@ -624,7 +624,7 @@ export function InboundEmailRuleForm({ rule, onSuccess, onCancel }: InboundEmail
             {extractionType === 'regex' && (
               <div>
                 <Label htmlFor="rule-extraction-pattern">
-                  {t('inboundRules.form.pattern', { defaultValue: 'Pattern (capture group 1 is the value to match)' })}
+                  {t('inboundRules.form.pattern', { defaultValue: 'Pattern (capture group 1 is the client name)' })}
                 </Label>
                 <Input
                   id="rule-extraction-pattern"
@@ -797,7 +797,7 @@ export function InboundEmailRuleForm({ rule, onSuccess, onCancel }: InboundEmail
               id="rule-test-subject"
               value={sampleSubject}
               onChange={(e) => setSampleSubject(e.target.value)}
-              placeholder="Critical Alert (Acme Corp) - EDR detection"
+              placeholder="Critical alert (Acme Corp) - EDR detection"
             />
           </div>
           <div>
@@ -849,7 +849,7 @@ export function InboundEmailRuleForm({ rule, onSuccess, onCancel }: InboundEmail
                           testTrace.clientMatch.matchedBy === 'alias'
                             ? t('inboundRules.tester.alias', { defaultValue: 'alias' })
                             : testTrace.clientMatch.matchedBy === 'contact_email'
-                              ? t('inboundRules.tester.contactEmail', { defaultValue: 'contact email' })
+                              ? t('inboundRules.tester.contactEmail', { defaultValue: 'Contact email' })
                               : testTrace.clientMatch.matchedBy === 'asset_name'
                                 ? t('inboundRules.tester.deviceName', { defaultValue: 'device name' })
                                 : t('inboundRules.tester.clientName', { defaultValue: 'client name' }),
@@ -867,7 +867,7 @@ export function InboundEmailRuleForm({ rule, onSuccess, onCancel }: InboundEmail
                   <AlertDescription>{t('inboundRules.tester.ambiguous', {
                     defaultValue: '{{target}} matches at {{count}} clients — not assigned',
                     target: item.target === 'asset_name'
-                      ? t('inboundRules.tester.deviceName', { defaultValue: 'Device name' })
+                      ? t('inboundRules.tester.deviceName', { defaultValue: 'device name' })
                       : t('inboundRules.tester.contactEmail', { defaultValue: 'Contact email' }),
                     count: item.clientCount,
                   })}</AlertDescription>
@@ -919,7 +919,7 @@ export function InboundEmailRuleForm({ rule, onSuccess, onCancel }: InboundEmail
         </Button>
         <Button id="rule-save" type="submit" disabled={saving}>
           {saving
-            ? t('inboundRules.form.saving', { defaultValue: 'Saving…' })
+            ? t('common:actions.saving')
             : rule
               ? t('inboundRules.form.update', { defaultValue: 'Update rule' })
               : t('inboundRules.form.create', { defaultValue: 'Create rule' })}

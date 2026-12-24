@@ -95,7 +95,6 @@
         "noKindOptions": "Nenhum registro utilizável desse tipo foi encontrado na organização conectada.",
         "realmIdLabel": "ID do reino",
         "saveMapping": "Salvar mapeamento",
-        "saving": "A guardar…",
         "selectPlaceholder": "Selecione {{field}}..."
       },
       "manager": {
@@ -170,7 +169,7 @@
       "modules": {
         "tabs": {
           "clients": "Clientes",
-          "itemsServices": "Itens/Serviços",
+          "itemsServices": "Itens/serviços",
           "taxCodes": "Códigos fiscais",
           "paymentTerms": "Condições de pagamento",
           "discounts": "Descontos"
@@ -277,8 +276,8 @@
         "importSummary": {
           "difference": "Diferença:",
           "failedUpdates": "Atualizações com falha:",
-          "importedTax": "Imposto Importado:",
-          "originalTax": "Imposto Original:",
+          "importedTax": "Imposto importado:",
+          "originalTax": "Imposto original:",
           "successfulUpdates": "Atualizações bem-sucedidas:",
           "title": "Resumo de importação"
         },
@@ -286,7 +285,7 @@
         "stats": {
           "matchedInvoices": "Faturas correspondentes",
           "totalRows": "Total de linhas",
-          "uniqueInvoices": "Faturas Únicas",
+          "uniqueInvoices": "Faturas únicas",
           "validRows": "Linhas válidas"
         },
         "status": {
@@ -310,13 +309,13 @@
           "managedTitle": "Gerenciado a partir do faturamento",
           "openButton": "Exportações contábeis abertas",
           "path": "Faturamento → Exportações contábeis",
-          "title": "Exportações Contábeis"
+          "title": "Exportações contábeis"
         },
         "qbo": {
           "bullets": {
             "exportLabel": "Exportar",
             "exportText": "Gere arquivos CSV compatíveis com o recurso de importação de faturas do QuickBooks",
-            "taxImportLabel": "Importação Fiscal",
+            "taxImportLabel": "Importação fiscal",
             "taxImportText": "Ao usar o cálculo de impostos externo, importe valores de impostos dos relatórios fiscais do QuickBooks"
           },
           "description": "Exporte faturas para CSV para importação manual para QuickBooks e importe dados fiscais de relatórios QuickBooks.",
@@ -375,14 +374,14 @@
           "errorsTitle": "Erros ({{count}})",
           "matched": "Correspondido",
           "matchedInvoices": "Faturas correspondentes",
-          "notPendingDescription": "Essas faturas foram criadas com cálculo interno de impostos. Para importar impostos do Xero, as faturas devem ser configuradas com fonte de imposto \"Pendente Externa\" quando exportadas.",
+          "notPendingDescription": "Essas faturas foram criadas com cálculo interno de impostos. Para importar impostos do Xero, as faturas devem ser configuradas com fonte de imposto \"Pendente externa\" quando exportadas.",
           "notPendingSkip": "As faturas {{count}} não possuem impostos externos pendentes e serão ignoradas.",
           "notPendingTitle": "As faturas {{count}} não usam cálculo de imposto externo.",
           "showingFirst20": "Mostrando as primeiras 20 linhas {{count}}",
-          "taxToImport": "Imposto para Importar",
+          "taxToImport": "Imposto para importar",
           "title": "Resultados de validação",
           "totalRows": "Total de linhas",
-          "uniqueInvoices": "Faturas Únicas",
+          "uniqueInvoices": "Faturas únicas",
           "unmatched": "Incomparável",
           "validRows": "Linhas válidas",
           "warningsTitle": "Avisos ({{count}})"
@@ -748,7 +747,6 @@
           "saveFailed": "Não foi possível salvar o agendamento.",
           "saved": "Agendamento salvo.",
           "savedPending": "Configuração salva. O agendamento será atualizado na próxima reconciliação do worker.",
-          "saving": "Salvando…",
           "title": "Sincronização automática"
         },
         "sideRail": {
@@ -873,7 +871,6 @@
           "runInitialSync": "Execute a sincronização inicial",
           "runInitialSyncRunning": "Iniciando a sincronização inicial…",
           "saveFieldSync": "Salvar controles de sincronização de campo",
-          "savingFieldSync": "Salvando…",
           "syncAll": "Sincronize todos os locatários agora",
           "syncAllStarting": "Começando…"
         },
@@ -1001,7 +998,6 @@
           "save": "Salvar regras",
           "saveFailed": "Não foi possível salvar as regras de campo.",
           "saved": "Regras de campo salvas.",
-          "saving": "Salvando…",
           "title": "Regras de campos"
         },
         "guidedStep": {
@@ -1214,7 +1210,6 @@
         "title": "Configurar o Microsoft Entra"
       },
       "summary": {
-        "backToIntegrations": "Voltar às integrações",
         "description": "Descubra os tenants que você gerencia, associe-os a clientes e mantenha os contatos atualizados.",
         "open": "Abrir",
         "title": "Microsoft Entra"
@@ -1261,7 +1256,6 @@
       },
       "tenantMapping": {
         "actions": {
-          "cancel": "Cancelar",
           "confirmSelected": "Confirmar mapeamentos selecionados",
           "confirming": "Confirmando…",
           "import": "Importar como novo cliente",
@@ -1278,7 +1272,7 @@
           "defaultRole": "Função padrão",
           "entraTenant": "Tenant do Entra",
           "portalAccessGroup": "Grupo de acesso ao portal",
-          "primaryDomain": "Domínio Primário",
+          "primaryDomain": "Domínio primário",
           "provisioningModeOverride": "Substituição do modo de provisionamento",
           "selectClient": "Selecione o cliente",
           "status": "Status",
@@ -1352,7 +1346,6 @@
         "invalidPattern": "Expressão regular inválida.",
         "addPattern": "Adicionar padrão",
         "remove": "Remover",
-        "saving": "A guardar…",
         "saveFailed": "Não foi possível guardar o filtro de importação.",
         "broadGroupWarning": "Este filtro inclui ou exclui um grupo abrangente, como Todos os usuários. Verifique o impacto antes de salvar.",
         "deactivateExcludedContacts": "Desativar contatos vinculados excluídos por este filtro",
@@ -1383,9 +1376,7 @@
           "disconnectProviders": "Desconectar provedores do Google",
           "refresh": "Atualizar",
           "resetProviders": "Redefinir provedores do Google",
-          "resetting": "Redefinindo…",
-          "save": "Salvar",
-          "saving": "Salvando…"
+          "resetting": "Redefinindo…"
         },
         "afterSaveNotice": "Depois de salvar, vá para Integrações de e-mail de entrada e calendário e autorize novamente os provedores. Os provedores existentes do Google não são migrados.",
         "consoleLink": "Console do Google Cloud",
@@ -1500,7 +1491,6 @@
           "import": "Importar",
           "importing": "Importando...",
           "save": "Salvar mapeamentos",
-          "saving": "Salvando...",
           "discard": "Descartar"
         },
         "counters": {
@@ -1601,7 +1591,6 @@
           "refresh": "Atualizar empresas",
           "refreshing": "Refrescante...",
           "save": "Salvar mapeamentos",
-          "saving": "Salvando...",
           "discard": "Descartar"
         },
         "counters": {
@@ -1677,8 +1666,7 @@
         },
         "excludeOption": "Não importe",
         "buttons": {
-          "save": "Salvar mapa de layout",
-          "saving": "Salvando..."
+          "save": "Salvar mapa de layout"
         },
         "success": {
           "saved": "Mapa de layout de ativos salvo."
@@ -1813,7 +1801,6 @@
           "suggest": "Sugerir a partir do layout",
           "suggesting": "Sugerindo...",
           "save": "Salvar sincronização de contatos",
-          "saving": "Salvando...",
           "run": "Sincronizar contatos agora",
           "running": "Sincronizando...",
           "clear": "Desvincular",
@@ -1871,7 +1858,6 @@
         },
         "buttons": {
           "save": "Salvar sincronização da base de conhecimento",
-          "saving": "Salvando...",
           "run": "Sincronizar a base de conhecimento agora",
           "running": "Sincronizando...",
           "clear": "Desvincular",
@@ -1935,7 +1921,7 @@
         "complete": {
           "consentDone": "Aprovado pelo seu administrador do Microsoft 365. Agora você pode conectar uma caixa de correio.",
           "consentPending": "Um administrador do Microsoft 365 da sua organização precisa aprovar o acesso antes que as caixas de correio possam ser conectadas.",
-          "profileCreated": "Microsoft Email profile created and bound",
+          "profileCreated": "Microsoft email profile created and bound",
           "ready": "A Microsoft está pronta",
           "waiting": "Aguardando a aprovação do administrador"
         },
@@ -2032,7 +2018,6 @@
           "boundProfileLabel": "Perfil vinculado",
           "createFirst": "Crie um perfil primeiro",
           "needsAttention": "Precisa de atenção",
-          "saving": "Salvando…",
           "selectProfile": "Selecione um perfil",
           "unbound": "Não vinculado",
           "noCapablePlaceholder": "Nenhum aplicativo ativado"
@@ -2100,8 +2085,6 @@
           "displayName": "Nome de exibição",
           "displayNamePlaceholder": "Inquilino de produção Acme",
           "editTitle": "Editar perfil da Microsoft",
-          "saveChanges": "Salvar alterações",
-          "saving": "Salvando…",
           "setDefault": "Defina este perfil como o perfil padrão da Microsoft",
           "setDefaultHelp": "Os perfis padrão permanecem disponíveis para fluxos de trabalho de gerenciamento de perfis e metadados seguros para migração, e não para roteamento do consumidor.",
           "storedSecretHint": "Segredo armazenado: {{secret}}. Deixe este campo vazio para mantê-lo inalterado.",
@@ -2242,7 +2225,7 @@
         "label": "Microsoft"
       },
       "selectorLabel": "Provider credential paths",
-      "title": "Provider Credentials"
+      "title": "Provider credentials"
     },
     "qbo": {
       "live": {
@@ -2256,7 +2239,6 @@
           "reconnect": "Reconectar QuickBooks",
           "refresh": "Atualizar",
           "saveCredentials": "Salvar credenciais do QuickBooks",
-          "saving": "Salvando…",
           "retryDisconnect": "Tentar desconectar novamente",
           "forceFinalizeDisconnect": "Finalizar à força"
         },
@@ -2414,14 +2396,13 @@
         "viewExceptionsLink": "Ver exceções",
         "autoApplyCreditsWarning": "QuickBooks está configurado para aplicar créditos automaticamente, o que entra em conflito com os aplicativos de crédito gerados pela Alga: QuickBooks pode aplicar notas de crédito exportadas a uma fatura diferente antes da sincronização. No QuickBooks, vá para Conta e Configurações → Avançado → Automação e desative “Aplicar créditos automaticamente”.",
         "configTitle": "Configuração de sincronização",
-        "connectedCompanies": "Empresas Conectadas",
+        "connectedCompanies": "Empresas conectadas",
         "defaultClass": "Classe padrão",
         "defaultDepartment": "Departamento padrão",
         "defaultRealm": "Padrão",
-        "depositAccount": "Conta de Depósito",
+        "depositAccount": "Conta de depósito",
         "makeDefault": "Tornar padrão",
         "noDefault": "Sem padrão",
-        "saving": "Salvando…",
         "undepositedFunds": "Fundos não depositados (padrão)",
         "catalogLoadError": "Falha ao carregar as opções de configuração da sincronização com o QuickBooks.",
         "healthCardTitleProvider": "Status de sincronização do {{provider}}",
@@ -2549,8 +2530,7 @@
           "moveUp": "Mover para cima",
           "savePolling": "Salvar configurações de consulta",
           "saveRule": "Salvar regra",
-          "saveWindow": "Salvar janela",
-          "saving": "Salvando…"
+          "saveWindow": "Salvar janela"
         },
         "days": {
           "sun": "Dom",
@@ -2773,7 +2753,6 @@
           "clientSecretPlaceholder": "Insira o segredo do seu cliente NinjaOne",
           "clientSecretUpdatePlaceholder": "Insira o novo segredo para atualizar",
           "secretMaskedLabel": "Segredo",
-          "saving": "Salvando...",
           "save": "Salvar credenciais"
         },
         "region": {
@@ -2785,7 +2764,7 @@
           "refreshStatus": "Atualizar status",
           "syncing": "Sincronizando...",
           "syncOrganizations": "Sincronizar organizações",
-          "syncingDevices": "Sincronizando Dispositivos...",
+          "syncingDevices": "Sincronizando dispositivos...",
           "syncDevices": "Sincronizar dispositivos",
           "disconnecting": "Desconectando...",
           "disconnect": "Desconectar",
@@ -2803,8 +2782,8 @@
           "connectFailedWithDetail": "Falha na conexão NinjaOne: {{detail}}",
           "disconnectSuccess": "Conexão NinjaOne desconectada com sucesso.",
           "credentialsSaved": "Credenciais da API NinjaOne salvas com sucesso.",
-          "orgSyncSuccess": "Sincronização da organização concluída. Processado: {{processed}}, Criado: {{created}}, Atualizado: {{updated}}",
-          "deviceSyncSuccess": "Sincronização do dispositivo concluída. Processado: {{processed}}, Criado: {{created}}, Atualizado: {{updated}}"
+          "orgSyncSuccess": "Sincronização da organização concluída. Processado: {{processed}}, criado: {{created}}, atualizado: {{updated}}",
+          "deviceSyncSuccess": "Sincronização do dispositivo concluída. Processado: {{processed}}, criado: {{created}}, atualizado: {{updated}}"
         },
         "errors": {
           "loadStatus": "Falha ao carregar o status da conexão NinjaOne.",
@@ -2859,7 +2838,7 @@
             "truncated": "Mostrando os primeiros {{shown}} de {{total}} erros",
             "updated": "Dispositivos atualizados: {{value}}"
           },
-          "title": "Conformidade de Frota"
+          "title": "Conformidade de frota"
         }
       },
       "setup": {
@@ -2868,7 +2847,6 @@
         "configure": "Configurar integração",
         "selected": "{{title}} selecionado",
         "title": "Integrações RMM",
-        "backToList": "Todas as integrações RMM",
         "loadingProvider": "Carregando configurações de integração {{title}}...",
         "status": {
           "connected": "Conectado",
@@ -2885,8 +2863,6 @@
           "ingestSoftware": "Ingerir software",
           "ingesting": "Ingerindo...",
           "refresh": "Atualizar",
-          "save": "Salvar",
-          "saving": "Salvando...",
           "syncAlerts": "Alertas de sincronização",
           "syncClients": "Sincronizar clientes",
           "syncDevices": "Sincronizar dispositivos",
@@ -2950,13 +2926,13 @@
           "alerts": "Alertas",
           "alertsDescription": "Opcional: preencha alertas históricos ou ativos do Tactical no Alga.",
           "devices": "Dispositivos",
-          "devicesDescription": "Sincronize Agentes Táticos com Alga Assets para organizações mapeadas.",
-          "orgMapping": "Mapeamento da Organização",
+          "devicesDescription": "Sincronize agentes Táticos com Alga assets para organizações mapeadas.",
+          "orgMapping": "Mapeamento da organização",
           "orgMappingDescription": "Atribua cada cliente tático a um cliente Alga e controle a sincronização automática por organização.",
           "orgMappingEmpty": "Nenhuma organização encontrada. Execute \"Sincronizar clientes\" primeiro.",
           "organizations": "Organizações",
           "organizationsDescription": "Sincronize clientes táticos com mapeamentos organizacionais da Alga e, em seguida, mapeie-os para clientes da Alga.",
-          "softwareInventory": "Inventário de Software",
+          "softwareInventory": "Inventário de software",
           "softwareInventoryDescription": "Opcional: ingerir inventário de software em cache via Tactical /api/software/ (sem chamadas de atualização por agente).",
           "webhooks": "Webhooks (alertas)",
           "webhooksDescription": "Configure um webhook de ação de alerta tático usando o cabeçalho secreto compartilhado abaixo."
@@ -2972,11 +2948,11 @@
           "notConfigured": "Status: Não configurado"
         },
         "success": {
-          "alertBackfillCompleted": "Preenchimento de alerta concluído. Processado: {{processed}}, Criado: {{created}}, Atualizado: {{updated}}, Falha: {{failed}}",
+          "alertBackfillCompleted": "Preenchimento de alerta concluído. Processado: {{processed}}, criado: {{created}}, atualizado: {{updated}}, falha: {{failed}}",
           "connection": "Conexão bem-sucedida.",
-          "deviceSyncCompleted": "Sincronização do dispositivo concluída. Processado: {{processed}}, Criado: {{created}}, Atualizado: {{updated}}, Excluído: {{deleted}}, Falha: {{failed}}",
+          "deviceSyncCompleted": "Sincronização do dispositivo concluída. Processado: {{processed}}, criado: {{created}}, atualizado: {{updated}}, excluído: {{deleted}}, falha: {{failed}}",
           "disconnected": "Desconectado.",
-          "orgSyncCompleted": "Sincronização da organização concluída. Processado: {{processed}}, Criado: {{created}}, Atualizado: {{updated}}, Falha: {{failed}}",
+          "orgSyncCompleted": "Sincronização da organização concluída. Processado: {{processed}}, criado: {{created}}, atualizado: {{updated}}, falha: {{failed}}",
           "saved": "Configuração RMM tática salva.",
           "softwareIngestionCompleted": "Ingestão de software concluída. Processado: {{processed}}, instalado/atualizado: {{created}}, ativos atualizados: {{updated}}, com falha: {{failed}}"
         },
@@ -3077,13 +3053,13 @@
         "success": {
           "saved": "Configuração do Datto RMM salva. Execute \"Testar conexão\" para ativá-la.",
           "unnamedAccount": "sua conta",
-          "connection": "Conexão bem-sucedida. Conta: {{account}}. Sites: {{sites}}, Dispositivos: {{devices}}.",
+          "connection": "Conexão bem-sucedida. Conta: {{account}}. Sites: {{sites}}, dispositivos: {{devices}}.",
           "disconnected": "Desconectado.",
-          "siteSyncCompleted": "Sincronização de sites concluída. Processados: {{processed}}, Criados: {{created}}, Atualizados: {{updated}}, Com falha: {{failed}}",
-          "deviceSyncCompleted": "Sincronização de dispositivos concluída. Processados: {{processed}}, Criados: {{created}}, Atualizados: {{updated}}, Com falha: {{failed}}",
-          "alertBackfillCompleted": "Preenchimento de alertas concluído. Processados: {{processed}}, Criados: {{created}}, Atualizados: {{updated}}, Com falha: {{failed}}",
-          "softwareIngestionCompleted": "Ingestão de software concluída. Processados: {{processed}}, Instalados/Atualizados: {{created}}, Ativos atualizados: {{updated}}, Com falha: {{failed}}",
-          "clientsCreated": "Criados {{created}} clientes e associados {{linked}} existentes. Ignorados: {{skipped}}, Falhados: {{failed}}"
+          "siteSyncCompleted": "Sincronização de sites concluída. Processados: {{processed}}, criados: {{created}}, atualizados: {{updated}}, com falha: {{failed}}",
+          "deviceSyncCompleted": "Sincronização de dispositivos concluída. Processados: {{processed}}, criados: {{created}}, atualizados: {{updated}}, com falha: {{failed}}",
+          "alertBackfillCompleted": "Preenchimento de alertas concluído. Processados: {{processed}}, criados: {{created}}, atualizados: {{updated}}, com falha: {{failed}}",
+          "softwareIngestionCompleted": "Ingestão de software concluída. Processados: {{processed}}, instalados/atualizados: {{created}}, ativos atualizados: {{updated}}, com falha: {{failed}}",
+          "clientsCreated": "Criados {{created}} clientes e associados {{linked}} existentes. Ignorados: {{skipped}}, falhados: {{failed}}"
         },
         "mappings": {
           "site": "Site do Datto",
@@ -3131,8 +3107,6 @@
         "actions": {
           "disconnect": "Desconectar",
           "refresh": "Atualizar",
-          "saving": "Salvando...",
-          "save": "Salvar",
           "testing": "Testando...",
           "testConnection": "Testar conexão",
           "disconnecting": "Desconectando...",
@@ -3270,7 +3244,7 @@
           "autoSyncDisabled": "Desabilitado",
           "autoSyncEnabled": "Habilitado",
           "defaultContact": "Contato padrão",
-          "externalScope": "Escopo Externo",
+          "externalScope": "Escopo externo",
           "loading": "Carregando mapeamentos...",
           "mappedClient": "Cliente mapeado",
           "noScopes": "Nenhum escopo Tanium descoberto ainda.",
@@ -3287,8 +3261,8 @@
           "configurationSaved": "Configuração do Tanium salva.",
           "connectionTestSucceeded": "O teste de conexão Tanium foi bem-sucedido.",
           "disconnected": "Integração Tanium desconectada.",
-          "inventorySyncCompleted": "Sincronização de inventário concluída. Processado: {{processed}}, Criado: {{created}}, Atualizado: {{updated}}",
-          "scopeDiscoveryCompleted": "Descoberta do escopo concluída. Processado: {{processed}}, Criado: {{created}}, Atualizado: {{updated}}"
+          "inventorySyncCompleted": "Sincronização de inventário concluída. Processado: {{processed}}, criado: {{created}}, atualizado: {{updated}}",
+          "scopeDiscoveryCompleted": "Descoberta do escopo concluída. Processado: {{processed}}, criado: {{created}}, atualizado: {{updated}}"
         },
         "sync": {
           "description": "Descubra escopos de grupos de computadores Tanium, mapeie-os para clientes e execute a sincronização de inventário.",
@@ -3344,7 +3318,7 @@
           "groupIdLabel": "ID: {{id}}",
           "loading": "Carregando…",
           "mappedClient": "Cliente mapeado",
-          "noGroups": "Nenhum grupo descoberto ainda. Execute o Discover Groups primeiro.",
+          "noGroups": "Nenhum grupo descoberto ainda. Execute o Discover groups primeiro.",
           "unmapped": "Não mapeado",
           "defaultContact": "Contato padrão",
           "selectContact": "Selecione o contato"
@@ -3545,7 +3519,7 @@
           "mapped": "Mapeado",
           "unmapped": "Não mapeado → triagem"
         },
-        "title": "Mapeamento da Organização",
+        "title": "Mapeamento da organização",
         "description": "Mapeie organizações Huntress para clientes. Os incidentes de organizações não mapeadas vão para o cliente substituto e para o quadro de triagem.",
         "unmappedSuffix": "({{count}} não mapeado)",
         "syncButton": "Sincronizar organizações",
@@ -3599,8 +3573,7 @@
           "ingestEscalationsHelp": "As escalações usam as mesmas configurações de quadro, categoria, mapeamento de prioridades e fechamento automático dos incidentes. Uma escalação que abrange várias organizações cria um ticket por organização.",
           "closedStatus": "Status de encerramento",
           "selectStatus": "Selecionar status",
-          "save": "Salvar configuração de roteamento",
-          "saving": "Salvando…"
+          "save": "Salvar configuração de roteamento"
         },
         "messages": {
           "connected": "Conectado à conta da Huntress \"{{account}}\". Conclua a configuração de roteamento abaixo para iniciar a criação de tickets.",
@@ -3626,7 +3599,7 @@
           "mapped": "Mapeado",
           "unmapped": "Não mapeado"
         },
-        "title": "Mapeamentos de Organização",
+        "title": "Mapeamentos de organização",
         "description": "Mapeie organizações NinjaOne para empresas Alga para permitir a sincronização de dispositivos",
         "loading": "Carregando mapeamentos da organização...",
         "syncing": "Sincronizando...",
@@ -3666,8 +3639,7 @@
         "lastAnySyncNever": "Nenhuma sincronização de dispositivos de qualquer tipo foi executada ainda.",
         "lastSyncError": "A última sincronização falhou: {{error}}",
         "actions": {
-          "save": "Salvar programação de sincronização",
-          "saving": "Salvando..."
+          "save": "Salvar programação de sincronização"
         },
         "success": {
           "saved": "Programação de sincronização de dispositivos salva. O agendador a aplica em alguns minutos."
@@ -3778,7 +3750,7 @@
         "loading": "Carregando empresas…",
         "emptyCompanies": "Nenhuma empresa encontrada. Clique em Sincronizar empresas para carregá-las do Xcitium.",
         "noMatches": "Nenhuma empresa corresponde à sua busca ou ao filtro.",
-        "capabilitiesHelp": "Explore os dispositivos de cada empresa e importe os selecionados. A sincronização agendada de dispositivos da integração atualiza apenas os dispositivos importados de todas as empresas mapeadas. A Área de Trabalho Remota abre o aplicativo cliente do Xcitium instalado.",
+        "capabilitiesHelp": "Explore os dispositivos de cada empresa e importe os selecionados. A sincronização agendada de dispositivos da integração atualiza apenas os dispositivos importados de todas as empresas mapeadas. A Área de trabalho remota abre o aplicativo cliente do Xcitium instalado.",
         "monitorAlertsHelp": "Alertas de monitores: ative a Consulta de alertas abaixo para verificar os monitores do Xcitium dos dispositivos importados. Um monitor acionado se torna um alerta, suas regras de alerta decidem se um ticket é aberto e o alerta é resolvido quando o Xcitium informa que o monitor se recuperou. Cada verificação faz uma chamada ao Xcitium por dispositivo importado. As detecções de antivírus e EDR não estão incluídas.",
         "selectedClient": "o cliente selecionado",
         "viewDevices": "Ver dispositivos",
@@ -3968,7 +3940,6 @@
           "resetChallenge": "Redefinir desafio",
           "revoke": "Revogar",
           "saveDomains": "Salvar domínios",
-          "saving": "Salvando…",
           "verify": "Verificar"
         },
         "addDomainLabel": "Adicionar domínio de login",
@@ -4056,9 +4027,7 @@
             "description": "Permita ações rápidas de resposta visíveis ao cliente.",
             "label": "Responder ao contato"
           },
-          "saveChanges": "Salvar alterações",
           "saveDraft": "Salvar rascunho",
-          "saving": "Salvando...",
           "teamsActive": "Equipes ativas",
           "changeStatus": {
             "label": "Alterar status",
@@ -4256,7 +4225,7 @@
             "packageMetadata": "Metadados do pacote do Teams",
             "botConnector": "Credenciais do conector de bot",
             "userLinkage": "Vinculação de conta de administrador da Microsoft",
-            "conversationReference": "Referência de conversa do Admin Teams",
+            "conversationReference": "Referência de conversa do admin Teams",
             "recentDeliveryHealth": "Integridade recente da entrega do Teams"
           },
           "recommendation": {
@@ -4338,7 +4307,7 @@
           },
           "exposeRecordingsInPortal": {
             "label": "Mostrar gravações e transcrições no portal do cliente",
-            "description": "Desativado por padrão; Os usuários MSP ainda podem visualizar artefatos de interação e detalhes de compromissos."
+            "description": "Desativado por padrão; os usuários MSP ainda podem visualizar artefatos de interação e detalhes de compromissos."
           }
         },
         "botCredentialsBanner": {
@@ -4611,7 +4580,7 @@
           "dateFormat": "Formato de data",
           "dateFormatHelp": "Combine isso com as configurações da sua região Xero.",
           "dateFormatOptions": {
-            "dmy": "DD/MM/AAAA (Dia/Mês/Ano)",
+            "dmy": "DD/MM/AAAA (dia/mês/ano)",
             "mdy": "MM/DD/AAAA (mês/dia/ano)"
           },
           "defaultCurrency": "Moeda padrão",
@@ -4638,7 +4607,7 @@
             "exportText": "Gere arquivos CSV compatíveis com o recurso de importação de faturas do Xero",
             "intro": "Esta integração oferece uma alternativa à conectividade Xero baseada em OAuth:",
             "note": "Observação: configure os mapeamentos abaixo antes de exportar. As exportações de CSV e as importações de impostos são gerenciadas em Faturamento → Exportações contábeis.",
-            "taxImportLabel": "Importação Fiscal",
+            "taxImportLabel": "Importação fiscal",
             "taxImportText": "Ao usar o cálculo de imposto externo, importe valores de imposto do Relatório de detalhes da fatura do Xero",
             "title": "Integração Xero CSV"
           },
@@ -4663,7 +4632,7 @@
           "workflow": {
             "description": "Como exportar faturas e importar cálculos de impostos.",
             "export": {
-              "s1": "Vá para Faturamento → Exportações Contábeis",
+              "s1": "Vá para Faturamento → Exportações contábeis",
               "s2": "Selecione faturas e escolha \"Xero CSV\" como adaptador",
               "s3": "Baixe o arquivo CSV gerado",
               "s4": "No Xero: Negócios → Faturas → Importar",
@@ -4674,11 +4643,11 @@
             "import": {
               "s1": "No Xero: Relatórios → Todos os relatórios → Detalhes da fatura",
               "s2": "Definir intervalo de datas e exportar como CSV",
-              "s3": "Na Alga: Faturamento → Exportação Contábil → Imposto de Importação",
+              "s3": "Na Alga: Faturamento → Exportação contábil → Imposto de importação",
               "s4": "Carregar o relatório CSV do Xero",
               "s5": "Revise as faturas conciliadas e confirme a importação"
             },
-            "importTax": "Cálculos de Imposto de Importação",
+            "importTax": "Cálculos de imposto de importação",
             "title": "Fluxo de trabalho CSV",
             "trackingDescription": "A exportação CSV inclui colunas de categoria de rastreamento que vinculam cada fatura Xero à sua origem Alga. Quando você importa impostos do Xero, essas categorias de rastreamento são usadas para conciliar faturas automaticamente - sem necessidade de reconciliação manual.",
             "trackingTitle": "Categorias de rastreamento para reconciliação"
@@ -4699,7 +4668,6 @@
           "reconnect": "Reconectar o Xero",
           "refresh": "Atualizar",
           "saveCredentials": "Salvar credenciais Xero",
-          "saving": "Salvando…",
           "retryDisconnect": "Tentar desconectar novamente",
           "forceFinalizeDisconnect": "Finalizar à força",
           "replaceCredentials": "Substituir credenciais"
@@ -4883,6 +4851,28 @@
           "prerequisite": "Configure primeiro a integração com o Microsoft Teams — o Teams Phone reaproveita o perfil Microsoft dela.",
           "label": "Teams Phone"
         },
+        "zoomPhone": {
+          "label": "Zoom Phone",
+          "description": "Registre chamadas do Zoom Phone, identifique quem liga e crie tickets a partir de mensagens de voz.",
+          "accountId": "ID da conta",
+          "clientId": "ID do cliente",
+          "clientSecret": "Segredo do cliente",
+          "webhookSecret": "Token secreto do webhook",
+          "eventUrl": "URL de notificação de eventos",
+          "copy": "Copiar",
+          "copied": "URL copiada",
+          "scopes": "Escopos necessários",
+          "test": "Testar",
+          "connect": "Conectar",
+          "disconnect": "Desconectar",
+          "passed": "Conectado ao Zoom Phone.",
+          "voicemail": "Criar tickets para mensagens de voz associadas a um cliente",
+          "badCredentials": "Verifique o ID da conta, o ID do cliente, o segredo do cliente e o token secreto do webhook.",
+          "missingScopes": "Conceda os escopos necessários do Zoom Phone.",
+          "requestFailed": "A solicitação falhou. Tente novamente.",
+          "permission": "Você precisa de permissão para gerenciar as configurações do sistema.",
+          "heading": "Zoom Phone · OAuth de servidor para servidor"
+        },
         "threecx": {
           "label": "3CX",
           "description": "Registra chamadas do 3CX como interações e reconhece os autores das chamadas no cliente 3CX por meio do modelo CRM.",
@@ -5029,11 +5019,25 @@
         "resolved": "Resolvida"
       },
       "callsPanel": {
-        "title": "Chamadas"
+        "title": "Chamadas",
+        "errors": {
+          "chooseClient": "Este contato não está associado a um cliente. Selecione um cliente.",
+          "assignToLink": "Atribua a chamada a um cliente antes de vincular um ticket.",
+          "ticketClient": "Escolha um ticket do cliente ao qual a chamada foi atribuída.",
+          "actionDenied": "Você não tem permissão para executar esta ação.",
+          "changed": "O registro não está mais disponível. Atualize a lista e tente novamente.",
+          "partyMismatch": "O cliente ou o contato da interação não corresponde à chamada. Corrija a interação e tente novamente.",
+          "alreadyLinked": "A interação desta chamada já está vinculada a um ticket.",
+          "failed": "A solicitação falhou. Tente novamente.",
+          "permission": "Você não tem permissão para criar tickets.",
+          "assign": "Atribua a chamada a um cliente antes de criar um ticket.",
+          "board": "Defina um quadro padrão e um status aberto para os tickets.",
+          "priority": "Defina uma prioridade padrão para o quadro padrão."
+        }
       },
       "recentCalls": {
         "title": "Chamadas recentes",
-        "description": "Capturadas após o fim de cada chamada: o Microsoft Graph publica os registros depois da chamada, portanto isto é histórico e não um fluxo ao vivo.",
+        "description": "As chamadas aparecem aqui após o término.",
         "empty": "Nenhuma chamada capturada ainda.",
         "createTicket": "Criar chamado",
         "openTicket": "Abrir chamado",
@@ -5045,6 +5049,7 @@
         "title": "Chamadas sem atribuição",
         "description": "Números que não conseguimos identificar e números compartilhados por mais de um contato. Resolver uma chamada a arquiva na linha do tempo certa.",
         "empty": "Todas as chamadas capturadas estão atribuídas.",
+        "restricted": "Você não tem permissão para ver chamadas sem atribuição.",
         "assignTo": "Atribuir a",
         "searchPlaceholder": "Pesquisar contatos e clientes…",
         "noTargets": "Nenhum contato ou cliente correspondente.",
@@ -5133,6 +5138,173 @@
           "nonInventory": "Peça sem estoque",
           "inventory": "Peça de estoque"
         }
+      }
+    },
+    "salesbuildr": {
+      "proFeature": {
+        "description": "A integração com o Salesbuildr está disponível na Enterprise Edition."
+      },
+      "title": "Salesbuildr",
+      "description": "O AlgaPSA envia clientes, contatos, produtos com preços e níveis de estoque para a sua conta do Salesbuildr. Nada é lido de volta, exceto para encontrar registros correspondentes.",
+      "loading": "Carregando as configurações do Salesbuildr...",
+      "connection": {
+        "active": "Conectado",
+        "inactive": "Não conectado",
+        "host": "Endereço do Salesbuildr",
+        "hostHelp": "Seu endereço do Salesbuildr, por exemplo https://yourcompany.salesbuildr.com, ou https://yourcompany.eu1-salesbuildr.com para contas da UE. Você também pode colar o endereço da API que termina em /public-api.",
+        "apiKey": "Chave de API",
+        "apiKeyStored": "Há uma chave salva. Insira uma nova para substituí-la.",
+        "apiKeyHelp": "Crie uma chave da API pública no Salesbuildr. Ela é salva como segredo e não é exibida novamente.",
+        "saved": "Conexão salva. Teste-a para ativar a integração.",
+        "test": "Testar conexão",
+        "tested": "Conectado. O AlgaPSA está procurando registros correspondentes.",
+        "disconnect": "Desconectar",
+        "disconnected": "O Salesbuildr está desconectado.",
+        "disconnectTitle": "Desconectar o Salesbuildr?",
+        "disconnectMessage": "A chave de API é excluída e a sincronização é interrompida. Os registros no Salesbuildr permanecem como estão, e os vínculos são mantidos caso você conecte a mesma conta novamente."
+      },
+      "phases": {
+        "client": "Empresas",
+        "contact": "Contatos",
+        "service": "Produtos",
+        "stock": "Estoque"
+      },
+      "status": {
+        "title": "Status da sincronização",
+        "running": "Uma sincronização está em andamento ou prestes a começar.",
+        "lastRun": "Última execução {{time}}: {{result}}",
+        "never": "Nenhuma sincronização foi executada ainda.",
+        "syncNow": "Sincronizar agora",
+        "queued": "A sincronização começará em instantes.",
+        "partialHelp": "A última execução parou antes do fim, geralmente por causa do limite de solicitações do Salesbuildr. A próxima continua de onde ela parou.",
+        "states": {
+          "idle": "não iniciada",
+          "running": "em andamento",
+          "completed": "concluída",
+          "partial": "concluída em parte",
+          "failed": "com falha"
+        },
+        "outcomes": {
+          "ok": "Concluído",
+          "partial": "Concluído em parte",
+          "failed": "Falhou",
+          "skipped": "Não executado"
+        },
+        "columns": {
+          "type": "Tipo",
+          "result": "Resultado",
+          "checked": "Verificados",
+          "sent": "Enviados",
+          "attention": "Precisam de atenção",
+          "finished": "Término"
+        }
+      },
+      "setup": {
+        "help": "Revise primeiro as correspondências abaixo. Nada é criado nem alterado no Salesbuildr até você concluir a configuração.",
+        "finish": "Concluir configuração",
+        "finished": "A configuração foi concluída. A primeira sincronização completa começará em instantes.",
+        "finishTitle": "Concluir a configuração e começar a sincronizar?",
+        "finishMessage": "O AlgaPSA criará novos registros no Salesbuildr ({{create}}) e atualizará os que você vinculou. As correspondências que ainda aguardam revisão ({{review}}) só são enviadas depois que você decidir."
+      },
+      "settings": {
+        "title": "Configurações de sincronização",
+        "description": "O que é enviado ao Salesbuildr e com que frequência.",
+        "interval": "Sincronizar a cada",
+        "intervalOption": "{{minutes}} minutos",
+        "defaultCategory": "Categoria padrão do Salesbuildr",
+        "defaultCategoryHelp": "O Salesbuildr exige uma categoria para cada produto novo. Carregue a lista para escolher uma e, se quiser, outra para cada categoria do AlgaPSA.",
+        "noCategory": "Sem categoria padrão",
+        "useDefault": "Usar a categoria padrão",
+        "loadCategories": "Carregar categorias",
+        "includeServices": "Enviar também os serviços",
+        "includeServicesHelp": "Os serviços são enviados como produtos. Os de preço fixo são marcados como mensais.",
+        "stock": "Enviar níveis de estoque",
+        "stockHelp": "Para produtos com controle de estoque. O estoque reservado ou retido não é contado, nem o estoque guardado para um cliente.",
+        "mode": "Como o estoque é enviado",
+        "modeTotal": "Um total para os locais selecionados",
+        "modePerLocation": "Separadamente para cada local",
+        "locationIdsHelp": "O Salesbuildr não lista os locais dele; peça ao Salesbuildr o ID de cada um. Locais sem ID não são enviados.",
+        "locationIdPlaceholder": "ID do local no Salesbuildr",
+        "save": "Salvar configurações",
+        "saved": "Configurações salvas."
+      },
+      "records": {
+        "title": "Mapeamento de registros",
+        "description": "Como os registros do AlgaPSA estão vinculados ao Salesbuildr. As alterações entram em vigor na próxima sincronização.",
+        "counts": "Vinculados: {{linked}} · Aguardando envio: {{pending}} · Para revisar: {{review}} · Problemas: {{failed}} · Excluídos: {{excluded}}",
+        "search": "Pesquisar por nome",
+        "empty": "Nenhum registro correspondente.",
+        "companyNumberNote": "O Salesbuildr exige um número de empresa e não mostra o atual. Ao vincular uma empresa, o número dela é substituído por um do AlgaPSA.",
+        "confirmAll": "Confirmar todas as correspondências únicas",
+        "confirmedCount": "Correspondências confirmadas: {{confirmed}}.",
+        "saved": "Salvo. Entra em vigor na próxima sincronização.",
+        "filters": {
+          "all": "Todos os registros",
+          "review": "Para revisar",
+          "pending": "Aguardando envio",
+          "linked": "Vinculados",
+          "attention": "Precisam de atenção",
+          "excluded": "Excluídos"
+        },
+        "columns": {
+          "name": "Registro do AlgaPSA",
+          "match": "Registro do Salesbuildr",
+          "status": "Status",
+          "actions": "Ações"
+        },
+        "statuses": {
+          "proposed": "Revisar correspondência",
+          "create": "Será criado",
+          "confirmed": "Será vinculado",
+          "excluded": "Excluído",
+          "synced": "Sincronizado",
+          "error": "Problema",
+          "inactive": "Inativo no Salesbuildr"
+        },
+        "actions": {
+          "confirm": "Confirmar",
+          "create": "Criar no Salesbuildr",
+          "exclude": "Excluir da sincronização",
+          "include": "Incluir novamente",
+          "change": "Escolher outro",
+          "retry": "Tentar novamente"
+        },
+        "issues": {
+          "no_price": "Nenhum preço se aplica hoje na sua moeda padrão, portanto o produto não é oferecido.",
+          "no_category": "Escolha uma categoria padrão do Salesbuildr para que este produto possa ser criado."
+        },
+        "stockIssues": {
+          "no_cost": "O estoque não é enviado: o produto não tem custo na sua moeda padrão.",
+          "rejected": "O Salesbuildr recusou a atualização do estoque. Uma nova tentativa será feita na próxima sincronização."
+        },
+        "dialog": {
+          "title": "Vincular {{name}}",
+          "help": "Pesquise no Salesbuildr e escolha o registro ao qual este deve ser vinculado.",
+          "search": "Pesquisar no Salesbuildr",
+          "noResults": "Nada encontrado.",
+          "select": "Vincular"
+        }
+      },
+      "errors": {
+        "not_configured": "O Salesbuildr ainda não foi configurado.",
+        "invalid_host": "Insira um endereço como https://yourcompany.salesbuildr.com ou https://yourcompany.eu1-salesbuildr.com.",
+        "invalid_settings": "Essas configurações não são válidas. Verifique se há pelo menos um local de estoque selecionado.",
+        "missing_api_key": "Insira a chave de API do Salesbuildr. Um endereço diferente precisa da própria chave.",
+        "unauthorized": "O Salesbuildr recusou a chave de API.",
+        "forbidden": "Você não tem permissão para fazer isso, ou a chave de API não tem acesso.",
+        "not_found": "O registro não existe mais no Salesbuildr.",
+        "rate_limited": "O Salesbuildr está limitando as solicitações. Tente novamente em alguns minutos.",
+        "rejected": "O Salesbuildr recusou o registro.",
+        "unavailable": "Não foi possível acessar o Salesbuildr.",
+        "address_refused": "O endereço do Salesbuildr não leva a um endereço público da internet.",
+        "bad_response": "O Salesbuildr enviou uma resposta que o AlgaPSA não conseguiu ler.",
+        "conflict": "Este registro do Salesbuildr já está vinculado a outro registro.",
+        "already_running": "Uma sincronização ainda está em andamento. Tente novamente quando ela terminar.",
+        "configuration_changed": "A conexão mudou durante o teste. Teste-a novamente.",
+        "inactive": "Teste primeiro a conexão.",
+        "tier": "O Salesbuildr requer o plano Pro.",
+        "cancelled": "A solicitação foi cancelada.",
+        "internal": "Algo deu errado. Tente novamente."
       }
     }
   },

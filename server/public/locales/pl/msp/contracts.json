@@ -11,10 +11,6 @@
       "refresh": "Odświeżać",
       "remove": "Usunąć",
       "retry": "Spróbować ponownie",
-      "save": "Ratować",
-      "saveChanges": "Zapisz zmiany",
-      "saveChangesDirty": "Zapisz zmiany *",
-      "saving": "Zapisywanie...",
       "view": "Pogląd",
       "openMenu": "Otwórz menu"
     },
@@ -113,7 +109,6 @@
     "loadFailed": "Nie udało się wczytać umowy",
     "invoicesLoadFailed": "Nie udało się wczytać faktur dla tego przypisania umowy.",
     "deleteFailed": "Nie udało się usunąć umowy",
-    "backToContracts": "Wróć do umów",
     "viewSourceQuote": "Zobacz ofertę źródłową",
     "clientDrawer": {
       "loading": "Ładowanie…",
@@ -213,7 +208,6 @@
     },
     "dialogs": {
       "delete": {
-        "cancel": "Anuluj",
         "confirm": "Usuń umowę",
         "deleting": "Usuwanie…",
         "description": "Czy na pewno chcesz usunąć tę umowę? Tej akcji nie można cofnąć.",
@@ -573,10 +567,6 @@
     }
   },
   "contractForm": {
-    "actions": {
-      "saveChanges": "Zapisz zmiany",
-      "saving": "Zapisywanie..."
-    },
     "errors": {
       "failedToUpdateContract": "Nie udało się zaktualizować umowy"
     },
@@ -810,15 +800,10 @@
     },
     "frequencyMismatch": "Zapisano jako {{frequency}} — rozlicza w każdym okresie {{cycle}}",
     "marketplaceBinding": {
-      "openPanel": "Powiązanie Marketplace, reguły cenowe i podgląd wpływu"
+      "openPanel": "Powiązanie marketplace, reguły cenowe i podgląd wpływu"
     }
   },
   "contractLineEdit": {
-    "actions": {
-      "cancel": "Anuluj",
-      "saveChanges": "Zapisz zmiany",
-      "saving": "Zapisywanie..."
-    },
     "errors": {
       "failedToSaveChanges": "Nie udało się zapisać zmian"
     },
@@ -966,7 +951,7 @@
     "chooseBillingModel": "Wybierz model rozliczeń *",
     "chooseBillingModelDescription": "Wybierz zachowanie rozliczeń pasujące do tej oferty.",
     "contractLineNameLabel": "Nazwa linii kontraktowej *",
-    "contractLineNamePlaceholder": "np. Managed Support - Gold",
+    "contractLineNamePlaceholder": "np. Managed support - Gold",
     "create": "Utwórz linię kontraktową",
     "creating": "Tworzenie...",
     "defaultUnit": "jednostka",
@@ -1086,7 +1071,6 @@
       "actions": {
         "addSchedule": "Dodaj harmonogram",
         "cancel": "Anuluj",
-        "saving": "Zapisywanie...",
         "updateSchedule": "Zaktualizuj harmonogram"
       },
       "durationUnits": {
@@ -1408,8 +1392,6 @@
     }
   },
   "templateDetail": {
-    "backToTemplates": "Powrót do szablonów",
-    "backToTemplatesArrow": "← Powrót do szablonów",
     "composition": {
       "addContractLinesBeforeManaging": "Dodaj linie kontraktowe do tego szablonu przed zarządzaniem usługami.",
       "additionalPlans": "Dodatkowe plany",
@@ -1456,7 +1438,7 @@
       "recommendedBillingFrequencyLabel": "Zalecana częstotliwość rozliczeń *",
       "recommendedBillingFrequencyPlaceholder": "Wybierz rytm rozliczeń",
       "templateNameLabel": "Nazwa szablonu *",
-      "templateNamePlaceholder": "Managed Services Starter, Premium Support Bundle itp."
+      "templateNamePlaceholder": "Managed services starter, Premium support bundle itp."
     },
     "guidance": {
       "noCadenceProvided": "Nie podano zalecanego rytmu.",
@@ -1717,7 +1699,6 @@
       "skip": "Pomiń",
       "finish": "Zakończ konfigurację",
       "saveDraft": "Zapisz jako wersję roboczą",
-      "saving": "Zapisywanie...",
       "completing": "Kończenie..."
     },
     "simulation": {
@@ -1787,7 +1768,7 @@
     "contractName": {
       "hint": "Nadaj tej umowie opisową nazwę.",
       "label": "Nazwa umowy",
-      "placeholder": "np. Standardowe usługi MSP, pakiet wsparcia Premium"
+      "placeholder": "np. Standardowe usługi MSP, pakiet wsparcia premium"
     },
     "currency": {
       "hint": "Waluta dla tej umowy. Domyślnie używana jest preferowana waluta klienta.",
@@ -1971,7 +1952,7 @@
       "addHourlyService": "Dodaj usługę godzinową"
     },
     "alternateFrequencyLabel": "Alternatywna częstotliwość rozliczeń (opcjonalnie)",
-    "description": "Skonfiguruj usługi rozliczane na podstawie zarejestrowanego czasu. Idealne dla pracy w modelu T&M (Time & Materials).",
+    "description": "Skonfiguruj usługi rozliczane na podstawie zarejestrowanego czasu. Idealne dla pracy w modelu T&M (time & materials).",
     "emptyState": "Nie dodano jeszcze żadnych usług godzinowych. Kliknij „Dodaj usługę godzinową” powyżej lub „Pomiń”, jeśli nie potrzebujesz rozliczeń w modelu T&M.",
     "explainer": {
       "description": "Te usługi są rozliczane na podstawie rzeczywiście zarejestrowanego czasu. Każdy wpis czasu zostanie pomnożony przez stawkę godzinową w celu obliczenia kwoty faktury.",
@@ -2326,7 +2307,7 @@
       "recommendedBillingFrequency": "Zalecana częstotliwość rozliczeń *"
     },
     "placeholders": {
-      "templateName": "Managed Services Starter, Premium Support Bundle itp.",
+      "templateName": "Managed services starter, Premium support bundle itp.",
       "internalNotes": "Opisz, gdzie stosowany jest ten szablon, wskazówki wdrożeniowe lub wymagania zatwierdzania.",
       "billingFrequency": "Wybierz rytm rozliczeń"
     },
@@ -3089,9 +3070,7 @@
       "detach": "Odłącz od tej umowy",
       "toggleActive": "Zmień status rabatu",
       "add": "Dodaj rabat",
-      "cancel": "Anuluj",
-      "save": "Zapisz",
-      "saving": "Zapisywanie…"
+      "cancel": "Anuluj"
     },
     "attachment": {
       "shared": "Przypisanie do umowy",
@@ -3172,8 +3151,6 @@
     "actions": {
       "edit": "Edytuj",
       "remove": "Usuń konfigurację bloku",
-      "cancel": "Anuluj",
-      "save": "Zapisz",
       "issueNext": "Wystaw następny blok"
     },
     "warnings": {
@@ -3331,9 +3308,9 @@
     "bundleRateScope": "Stawki pakietowe nie obejmują usług rozliczanych za jednostkę. Te usługi są naliczane oddzielnie według wybranego harmonogramu."
   },
   "marketplaceBinding": {
-    "title": "Powiązanie ilości Marketplace i reguły cenowe",
+    "title": "Powiązanie ilości marketplace i reguły cenowe",
     "subtitle": "Ograniczone wyłącznie do tego przypisania kontraktu klienta ({{currency}}). Źródło ilości i zasada cenowa są konfigurowane niezależnie.",
-    "loading": "Ładowanie powiązania Marketplace i ustawień cenowych...",
+    "loading": "Ładowanie powiązania marketplace i ustawień cenowych...",
     "errors": {
       "subjectRequired": "Wybierz powiązaną pulę lub subskrypcję dla zakupionego/przypisanego źródła ilości.",
       "policyRequired": "Wybierz zasadę cenową wielokrotnego użytku dla nadpisania pozycji kontraktu.",

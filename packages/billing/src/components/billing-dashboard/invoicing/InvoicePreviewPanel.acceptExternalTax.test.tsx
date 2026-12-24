@@ -73,7 +73,7 @@ describe('InvoicePreviewPanel "Accept <provider> tax" drift action', () => {
     renderPanel();
     expect(await screen.findByRole('button', { name: 'Accept Xero tax' })).toBeTruthy();
     // The general drift actions stay available alongside it.
-    expect(screen.getByRole('button', { name: 'Accept Xero Version' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Accept Xero version' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Re-export to Xero' })).toBeTruthy();
   });
 

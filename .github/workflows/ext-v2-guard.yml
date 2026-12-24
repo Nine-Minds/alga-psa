@@ -38,8 +38,15 @@ jobs:
       - name: Check page-chrome labels
         run: node tools/i18n/check-chrome-labels.cjs
 
+      # docs/ui/design_guidelines.md#capitalisation
+      - name: Check sentence case
+        run: node tools/i18n/sentence-case.cjs --check
+
       - name: Check page-chrome lint baseline
         run: npm run lint:ui-chrome:check
+
+      - name: Run page-chrome self-tests
+        run: node --test eslint-plugin-custom-rules/ui-chrome.test.js scripts/tests/ui-chrome-baseline.test.mjs tools/i18n/tests/chrome-labels.test.mjs tools/i18n/tests/sentence-case.test.mjs
 
       - name: Run ESLint (errors only)
         env:

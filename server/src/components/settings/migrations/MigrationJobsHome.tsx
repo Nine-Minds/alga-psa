@@ -40,13 +40,14 @@ import {
 import MigrationConnectForm, { connectionDefaults, type ConnectionValues } from './MigrationConnectForm';
 import MigrationConnectionsCard from './MigrationConnectionsCard';
 import {
+  AMP_DOCS_URL,
   formatMigrationTimestamp,
   isMigrationStateTransient,
   MIGRATION_SOURCE_PICKER,
   migrationEntityLabel,
   migrationDisplayErrorMessage,
   type MigrationDisplayError,
-  migrationOutcomeBadge,
+  migrationJobBadge,
   migrationSourceTypeLabel,
   migrationUploadErrorCopy,
 } from './migrationUi';
@@ -88,8 +89,6 @@ const SOURCE_UPLOAD: Partial<Record<MigrationSourceType, { accept: string; instr
     accountHelp: 'importExport.migration.haloPsa.accountHelp',
   },
 };
-
-const AMP_DOCS_URL = 'https://github.com/nine-minds/alga-psa/tree/main/docs/reference/amp';
 
 interface MigrationJobsHomeProps {
   onSelectJob: (migrationJobId: string) => void;
@@ -182,7 +181,7 @@ const MigrationJobsHome = ({ onSelectJob }: MigrationJobsHomeProps): React.JSX.E
               </TableHeader>
               <TableBody>
                 {jobs.map((job) => {
-                  const badge = migrationOutcomeBadge(job.state, job.entityCounts, t);
+                  const badge = migrationJobBadge(job, t);
                   return (
                     <TableRow
                       key={job.migrationJobId}
@@ -610,7 +609,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
             <p className="text-xs text-muted-foreground">
               {limitMegabytes === null
                 ? t('importExport.migration.upload.fileHintNoLimit', { defaultValue: 'AMP (.amp) or CSV/XLSX. Spreadsheets and source exports are converted in the background; nothing is imported until you run the migration.' })
-                : t('importExport.migration.upload.fileHint', { defaultValue: 'AMP (.amp) or CSV/XLSX, up to {{megabytes}} MB per file. Spreadsheets become an AMP package before staging; nothing is imported until you run the migration.', megabytes: limitMegabytes })}
+                : t('importExport.migration.upload.fileHint', { defaultValue: 'AMP (.amp) or CSV/XLSX, up to {{megabytes}} MB per file. Spreadsheets and source exports are converted in the background; nothing is imported until you run the migration.', megabytes: limitMegabytes })}
             </p>
           </div>
           {spreadsheetSelected && (

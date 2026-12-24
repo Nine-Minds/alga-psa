@@ -93,13 +93,13 @@ describe('Billing → Billing Cycles summary view', () => {
     render(<BillingCycles />);
 
     await waitFor(() => {
-      expect(screen.getByText('View Client Billing')).toBeTruthy();
+      expect(screen.getByText('View client billing')).toBeTruthy();
     });
 
     expect(screen.queryByText('Edit Anchor')).toBeNull();
     expect(screen.queryByText('Create Next Cycle')).toBeNull();
 
-    const link = screen.getByText('View Client Billing').closest('a');
+    const link = screen.getByText('View client billing').closest('a');
     expect(link?.getAttribute('href')).toBe('/msp/clients/client-1?tab=Billing');
   });
 });

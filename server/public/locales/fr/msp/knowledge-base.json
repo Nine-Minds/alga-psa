@@ -135,17 +135,14 @@
   },
   "editor": {
     "header": {
-      "untitled": "Article sans titre",
-      "back": "Dos"
+      "untitled": "Article sans titre"
     },
     "actions": {
       "submitForReview": "Soumettre pour examen",
       "publish": "Publier",
       "archive": "Archiver",
       "saveMetadata": "Enregistrer les métadonnées",
-      "saving": "Économie...",
-      "delete": "Supprimer définitivement",
-      "saveContent": "Enregistrer"
+      "delete": "Supprimer définitivement"
     },
     "feedback": {
       "permissionDenied": "Autorisation refusée",

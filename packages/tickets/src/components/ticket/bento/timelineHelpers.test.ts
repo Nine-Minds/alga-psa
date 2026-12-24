@@ -148,3 +148,20 @@ describe('isReplyEchoEvent', () => {
     expect(isReplyEchoEvent(undefined)).toBe(false);
   });
 });
+
+describe('opener-only nodes', () => {
+  const nodes = [
+    { ...node('2026-06-01T09:00:00Z', 'opener', 'reply'), openerOnly: true },
+    node('2026-06-01T10:00:00Z', 'a', 'reply'),
+    node('2026-06-01T11:00:00Z', 'c', 'time'),
+  ];
+
+  it('excludes them from the reply count only', () => {
+    expect(laneCounts(nodes)).toEqual({ reply: 1, time: 1, system: 0, alert: 0 });
+  });
+
+  it('keeps them under everything but not in the reply lane', () => {
+    expect(filterByLane(nodes, 'everything')).toHaveLength(3);
+    expect(filterByLane(nodes, 'reply').map((n) => n.sortId)).toEqual(['a']);
+  });
+});

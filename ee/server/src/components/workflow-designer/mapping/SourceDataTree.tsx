@@ -391,7 +391,7 @@ export const SourceDataTree: React.FC<SourceDataTreeProps> = ({
           {/* Vars section (from previous steps) */}
           <div>
             <SectionHeader
-              title={t('sourceDataTree.sections.vars', { defaultValue: 'Step Outputs (vars)' })}
+              title={t('sourceDataTree.sections.vars', { defaultValue: 'Step outputs (vars)' })}
               icon={<Variable className="w-4 h-4 text-green-600" />}
               count={context.vars.reduce((acc, v) => acc + countFields(v.fields) + 1, 0)}
               expanded={expandedSections.vars}
@@ -453,7 +453,7 @@ export const SourceDataTree: React.FC<SourceDataTreeProps> = ({
           {context.forEach && (
             <div>
               <SectionHeader
-                title={t('sourceDataTree.sections.loopContext', { defaultValue: 'Loop Context' })}
+                title={t('sourceDataTree.sections.loopContext', { defaultValue: 'Loop context' })}
                 icon={<List className="w-4 h-4 text-orange-600" />}
                 count={2}
                 expanded={expandedSections.forEach}
@@ -500,7 +500,7 @@ export const SourceDataTree: React.FC<SourceDataTreeProps> = ({
           {context.meta.length > 0 && (
             <div>
               <SectionHeader
-                title={t('sourceDataTree.sections.workflowMeta', { defaultValue: 'Workflow Meta' })}
+                title={t('sourceDataTree.sections.workflowMeta', { defaultValue: 'Workflow meta' })}
                 icon={<Tag className="w-4 h-4 text-gray-600" />}
                 count={context.meta.length}
                 expanded={expandedSections.meta}
@@ -529,7 +529,7 @@ export const SourceDataTree: React.FC<SourceDataTreeProps> = ({
           {context.error.length > 0 && (
             <div>
               <SectionHeader
-                title={t('sourceDataTree.sections.errorContext', { defaultValue: 'Error Context' })}
+                title={t('sourceDataTree.sections.errorContext', { defaultValue: 'Error context' })}
                 icon={<AlertTriangle className="w-4 h-4 text-red-600" />}
                 count={context.error.length}
                 expanded={expandedSections.error}

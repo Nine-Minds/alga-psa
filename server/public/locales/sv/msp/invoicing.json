@@ -381,7 +381,6 @@
       "addCharge": "Lägg till debitering",
       "addDiscount": "Lägg till rabatt",
       "generate": "Skapa faktura",
-      "saveChanges": "Spara ändringar",
       "processing": "Bearbetar…",
       "generateSalesOrderInvoice": "Skapa faktura från försäljningsorder",
       "clearSalesOrderSource": "Rensa ursprunglig försäljningsorder",
@@ -624,7 +623,8 @@
       "viewPayments": "Betalningar"
     },
     "status": {
-      "finalized": "Fastställd"
+      "finalized": "Fastställd",
+      "voided": "Makulerad"
     },
     "empty": {
       "title": "Inga fastställda fakturor",
@@ -988,7 +988,6 @@
       "refreshing": "Uppdaterar...",
       "statusRefreshed": "Statusuppdatering för AlgaPay har köats.",
       "markReconciled": "Markera som avstämd",
-      "reconciling": "Sparar...",
       "reconciled": "AlgaPay-avvikelse markerad som avstämd.",
       "renewAuthority": "Förnya behörighet",
       "renewing": "Förnyar...",
@@ -1022,10 +1021,7 @@
   },
   "templateEditor": {
     "actions": {
-      "back": "Tillbaka till fakturalayouter",
-      "cancel": "Avbryt",
       "save": "Spara mall",
-      "saving": "Sparar…",
       "close": "Stäng"
     },
     "titles": {
@@ -1299,6 +1295,24 @@
       "pdfTransferProhibited": "Delegerad AlgaPay-leverans kan inte bifoga fakturans PDF eftersom samtycke till PDF-delning eller funktionen pdf_transfer är inaktiverad.",
       "contactSharingProhibited": "Delegerad AlgaPay-leverans kräver samtycke till att dela mottagarens kontaktuppgifter före utskick.",
       "communicationOwnerConflict": "Den här fakturakommunikationen ägs redan av en annan leveranskanal och kan inte byta ägare."
+    },
+    "copies": {
+      "label": "Kopior",
+      "remove": "Skicka ingen kopia till {{name}}",
+      "addLabel": "Lägg till adress för det här utskicket",
+      "add": "Lägg till",
+      "full": "Du kan lägga till upp till {{limit}} adresser på en faktura.",
+      "invalidEmail": "Ange en giltig e-postadress.",
+      "alreadyAdded": "{{email}} får redan den här fakturan.",
+      "algaPayNote": "Kopior skickas inte när AlgaPay levererar fakturan.",
+      "skipped": {
+        "inactiveContact": "inaktiv kontakt",
+        "invalidEmail": "ingen giltig e-postadress",
+        "contactNotOnClient": "tillhör inte längre kunden",
+        "addressRemoved": "adressen är borttagen från kontakten",
+        "sameAsTo": "är redan huvudmottagare",
+        "duplicate": "finns redan i listan"
+      }
     }
   },
   "generateTab": {
@@ -1445,7 +1459,6 @@
       "openMenu": "Öppna meny",
       "refresh": "Uppdatera",
       "retry": "Försök igen",
-      "save": "Spara",
       "search": "Sök"
     },
     "labels": {
@@ -1656,7 +1669,7 @@
       "layoutMode": {
         "flex": {
           "label": "Stapel",
-          "tooltip": "Stapel (Flex)"
+          "tooltip": "Stapel (flex)"
         },
         "grid": {
           "label": "Rutnät",
@@ -2129,7 +2142,7 @@
             },
             "display": {
               "options": {
-                "flex": "Stapel (Flex)",
+                "flex": "Stapel (flex)",
                 "grid": "Rutnät"
               }
             }
@@ -2998,9 +3011,6 @@
     "sessionExpired": "Sessionen gick ut när fakturauppgifterna lästes in. Logga in igen och läs sedan in uppgifterna på nytt.",
     "title": "Fakturauppgifter",
     "description": "Redigera fakturautkastets metadata innan det fastställs.",
-    "actions": {
-      "saving": "Sparar…"
-    },
     "errors": {
       "invoiceNumberRequired": "Fakturanummer krävs.",
       "invoiceDateRequired": "Fakturadatum krävs."
@@ -3028,7 +3038,7 @@
       "labelClass": "Klass"
     },
     "values": {
-      "nameWithStandardSuffix": "{{name}} (Standard)",
+      "nameWithStandardSuffix": "{{name}} (standard)",
       "copyName": "{{name}} (Kopia)"
     },
     "toasts": {
@@ -3066,7 +3076,6 @@
         "templateName": "Mall – {{type}}"
       },
       "actions": {
-        "back": "Tillbaka till layouter ({{type}})",
         "labelSettings": "Etikettinställningar",
         "save": "Spara layout"
       },
@@ -3095,7 +3104,7 @@
       "salesOrder": "Försäljningsorder",
       "packingSlip": "Följesedel",
       "pickList": "Plocklista",
-      "workTag": "Arbetsetikett / Etikett",
+      "workTag": "Arbetsetikett / etikett",
       "stagingManifest": "Packlista",
       "rmaReturnSlip": "RMA-returfölje"
     },
@@ -3218,6 +3227,10 @@
       "integrationOwned": "Den här betalningen kommer från betalning {{reference}} i {{provider}}. Ta bort eller redigera den i {{provider}} så återför nästa synkronisering den här.",
       "remoteMutateRequired": "Åtkomst nekad: att återföra en synkroniserad betalning endast i AlgaPSA kräver behörigheten för fjärrändringar i bokföringen.",
       "reverseFailed": "Det gick inte att återföra betalningen. Försök igen."
+    },
+    "copies": {
+      "limit": "Du kan lägga till upp till {{limit}} adresser på en faktura.",
+      "invalidEmail": "”{{email}}” är inte en giltig e-postadress."
     }
   },
   "periodTotal": {
@@ -3228,9 +3241,7 @@
     "correct": "Rätta det rapporterade antalet {{quantity}} för {{service}} ({{periodStart}} till {{periodEnd}})",
     "report": "Rapportera ett periodantal för {{service}} ({{periodStart}} till {{periodEnd}})",
     "quantityLabel": "Periodantal för {{service}}",
-    "saving": "Sparar…",
-    "saveCorrection": "Spara rättelse",
-    "save": "Spara"
+    "saveCorrection": "Spara rättelse"
   },
   "draftInvoiceAdjustments": {
     "sessionExpired": "Sessionen gick ut när fakturajusteringarna lästes in. Logga in igen och läs sedan in fakturan på nytt.",

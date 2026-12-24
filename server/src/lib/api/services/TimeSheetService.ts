@@ -61,6 +61,7 @@ import {
 } from '@alga-psa/scheduling/lib/calendarAccess';
 import { assertCanActOnBehalf, assertCanApproveSubject, resolveManagedSubjectUserIds } from '@alga-psa/scheduling/actions/timeEntryDelegationAuth';
 import { runTimeSheetTransition, TimeSheetTransitionError, type TimeSheetLifecycleActor } from '@alga-psa/scheduling/lib/timeSheetApprovalTransition';
+import { SeatTimeAccessError, assertTimesheetSubmissionAvailable } from '@alga-psa/scheduling/lib/seatTimeAccess';
 import { loadVisibleCalendars } from '@alga-psa/scheduling/lib/visibleCalendars';
 import type { IVisibleCalendar } from '@alga-psa/types';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../middleware/apiMiddleware';
@@ -670,7 +671,17 @@ export class TimeSheetService extends BaseService<any> {
       userId: context.userId,
       viaPrincipalUserId: context.viaPrincipalUserId,
       hasPermission: async (permission, trx) => {
-        if (permission === 'submit') return this.canSubmitTimeSheets(context, trx);
+        if (permission === 'submit') {
+          if (!await this.canSubmitTimeSheets(context, trx)) return false;
+          // Operational (seat) time is never submitted: refused by principal, same as the submitTimeSheet action.
+          try {
+            await assertTimesheetSubmissionAvailable(trx, context.tenant, context.userId);
+          } catch (error) {
+            if (error instanceof SeatTimeAccessError) throw new ForbiddenError(error.message);
+            throw error;
+          }
+          return true;
+        }
         if (permission === 'approve') return this.canApproveTimeSheets(context, trx);
         return await this.canReverseTimeSheets(context, trx) && await this.canManageTimeSheets(context, trx);
       },
@@ -679,13 +690,30 @@ export class TimeSheetService extends BaseService<any> {
           if (rule === 'approveSubject') {
             await assertCanApproveSubject(subjectFromServiceContext(context) as any, context.tenant, subjectUserId, trx);
           } else {
-            await assertCanActOnBehalf(subjectFromServiceContext(context) as any, context.tenant, subjectUserId, trx);
+            await this.assertActsOnBehalf(context, subjectUserId, trx);
           }
         } catch {
           throw new ForbiddenError('Permission denied: Cannot act on this time sheet');
         }
       },
     };
+  }
+
+  /**
+   * The UI's delegation rule for another user's sheet (assertCanActOnBehalf: approve or manage, plus read_all or
+   * manager-of-subject), with the via principal held to the approve/manage half too so it cannot borrow the user's
+   * authority. Self always passes. Throws Error('Permission denied: ...') like the shared helper.
+   */
+  private async assertActsOnBehalf(
+    context: ServiceContext,
+    ownerUserId: string,
+    db: Knex | Knex.Transaction,
+  ): Promise<void> {
+    if (ownerUserId === context.userId) return;
+    if (!await this.canApproveTimeSheets(context, db) && !await this.canManageTimeSheets(context, db)) {
+      throw new Error('Permission denied: Cannot access other users time sheets');
+    }
+    await assertCanActOnBehalf(subjectFromServiceContext(context) as any, context.tenant, ownerUserId, db);
   }
 
   /** Run a lifecycle operation through the shared row-locked engine, mapping its failures to HTTP errors. */
@@ -847,7 +875,8 @@ export class TimeSheetService extends BaseService<any> {
     trx: Knex | Knex.Transaction,
     id: string,
     data: CreateTimeSheetCommentData,
-    context: ServiceContext
+    context: ServiceContext,
+    isApprover?: boolean
   ): Promise<any> {
     // time_sheet_comments columns: comment_id, time_sheet_id, user_id, comment, created_at, is_approver, tenant
     const [comment] = await tenantDb(trx, context.tenant).table('time_sheet_comments')
@@ -855,12 +884,43 @@ export class TimeSheetService extends BaseService<any> {
         time_sheet_id: id,
         comment: data.comment,
         user_id: context.userId,
-        is_approver: await this.canApproveTimeSheets(context),
+        is_approver: isApprover ?? await this.canApproveTimeSheets(context),
         tenant: context.tenant,
         created_at: new Date()
       })
       .returning('*');
     return comment;
+  }
+
+  /**
+   * Same rule as the addCommentToTimeSheet action: the owner always may; anyone else needs time_sheet:approve and
+   * the delegation rule. Returns whether the comment is an approver's, never true on one's own sheet.
+   */
+  private async authorizeCommenter(
+    trx: Knex.Transaction,
+    ownerUserId: string,
+    context: ServiceContext
+  ): Promise<boolean> {
+    if (ownerUserId === context.userId) return false;
+
+    const forbiddenMessage = 'Permission denied: Cannot add comments to this time sheet';
+    if (!await hasApiContextPermission(context, 'time_sheet', 'approve', trx)) {
+      throw new ForbiddenError(forbiddenMessage);
+    }
+    try {
+      await this.assertActsOnBehalf(context, ownerUserId, trx);
+    } catch (error) {
+      if (error instanceof Error && error.message.startsWith('Permission denied:')) throw new ForbiddenError(forbiddenMessage);
+      throw error;
+    }
+
+    try {
+      await assertCanApproveSubject(subjectFromServiceContext(context), context.tenant, ownerUserId, trx);
+      return true;
+    } catch (error) {
+      if (error instanceof Error && error.message.startsWith('Permission denied:')) return false;
+      throw error;
+    }
   }
 
   async addComment(id: string, data: CreateTimeSheetCommentData, context: ServiceContext): Promise<any> {
@@ -870,7 +930,16 @@ export class TimeSheetService extends BaseService<any> {
       const { knex } = await this.getKnex();
       
       return withTransaction(knex, async (trx) => {
-        const comment = await this.insertComment(trx, id, data, context);
+        // Same read scope as details/entries/summary: a sheet outside it is 404, never a 403 that confirms it exists.
+        const sheetQuery = tenantDb(trx, context.tenant).table('time_sheets').where({ id });
+        await this.authorizeTimeSheetRead(sheetQuery, context, trx);
+        const timeSheet = await sheetQuery.first('user_id');
+        if (!timeSheet) {
+          throw new NotFoundError('Time sheet not found');
+        }
+
+        const isApprover = await this.authorizeCommenter(trx, timeSheet.user_id, context);
+        const comment = await this.insertComment(trx, id, data, context, isApprover);
   
         return {
           ...comment,
@@ -878,6 +947,25 @@ export class TimeSheetService extends BaseService<any> {
         };
       });
     }
+
+
+  /** Comments of one sheet for GET /time-sheets/{id}/comments: the sheet's owner, or a caller who may act for them. */
+  async getCommentsForCaller(id: string, context: ServiceContext): Promise<any[]> {
+    const timeSheet = await this.getById(id, context);
+    if (!timeSheet) {
+      throw new NotFoundError('Time sheet not found');
+    }
+    const { knex } = await this.getKnex();
+    try {
+      await this.assertActsOnBehalf(context, timeSheet.user_id, knex);
+    } catch (error) {
+      if (error instanceof Error && error.message.startsWith('Permission denied:')) {
+        throw new ForbiddenError('Permission denied: Cannot read comments of this time sheet');
+      }
+      throw error;
+    }
+    return this.getTimeSheetComments(id, context);
+  }
 
 
   async getTimeSheetComments(timeSheetId: string, context: ServiceContext): Promise<any[]> {

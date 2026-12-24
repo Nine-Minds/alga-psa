@@ -45,7 +45,7 @@ export const isValidQuoteValidityDays = (value: unknown): value is number =>
 export const CONTRACT_LINE_TYPE_LABEL_DEFAULTS: Record<ContractLineType, string> = {
   Fixed: 'Fixed',
   Hourly: 'Hourly',
-  Usage: 'Usage Based',
+  Usage: 'Usage based',
 };
 
 /**

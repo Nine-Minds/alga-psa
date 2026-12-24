@@ -206,7 +206,7 @@
         "allowOverages": "Autoriser les excédents (générer toutes les factures)",
         "skipInvoices": "Évitez les factures qui dépasseraient leur bon de commande",
         "continue": "Continuer",
-        "singleDescription": "Cette facture dépasserait le montant du Bon de Commande autorisé par {{amount}}.",
+        "singleDescription": "Cette facture dépasserait le montant du bon de commande autorisé par {{amount}}.",
         "proceedAnyway": "Continuer quand même ?",
         "proceedConfirm": "Continuer quand même",
         "skippedError": "Ignoré en raison d'un dépassement du bon de commande ({{poLabel}}) : terminé par {{amount}}."
@@ -381,7 +381,6 @@
       "addCharge": "Ajouter des frais",
       "addDiscount": "Ajouter une remise",
       "generate": "Générer une facture",
-      "saveChanges": "Enregistrer les modifications",
       "processing": "Traitement...",
       "generateSalesOrderInvoice": "Générer la facture de la commande client",
       "clearSalesOrderSource": "Effacer la commande client source",
@@ -624,7 +623,8 @@
       "viewPayments": "Paiements"
     },
     "status": {
-      "finalized": "Finalisée"
+      "finalized": "Finalisée",
+      "voided": "Annulée"
     },
     "empty": {
       "title": "Aucune facture finalisée",
@@ -988,7 +988,6 @@
       "refreshing": "Actualisation...",
       "statusRefreshed": "Actualisation du statut AlgaPay mise en file d’attente.",
       "markReconciled": "Marquer comme rapproché",
-      "reconciling": "Enregistrement...",
       "reconciled": "Écart AlgaPay marqué comme rapproché.",
       "renewAuthority": "Renouveler l’autorisation",
       "renewing": "Renouvellement...",
@@ -1022,10 +1021,7 @@
   },
   "templateEditor": {
     "actions": {
-      "back": "Retour aux présentations de facture",
-      "cancel": "Annuler",
       "save": "Enregistrer le modèle",
-      "saving": "Enregistrement...",
       "close": "Fermer"
     },
     "titles": {
@@ -1157,7 +1153,7 @@
       },
       "summary": {
         "internal": "Interne (Algue PSA)",
-        "external": "Externe (Comptabilité)"
+        "external": "Externe (comptabilité)"
       },
       "alerts": {
         "significantDifferenceTitle": "Différence fiscale importante détectée",
@@ -1222,7 +1218,7 @@
     "loading": "Chargement des informations sur le destinataire...",
     "summary": {
       "invoices_one": "Facture {{count}}",
-      "invoices_other": "{{count}} Factures",
+      "invoices_other": "{{count}} factures",
       "readyToSend_one": "{{count}} prêt à envoyer",
       "readyToSend_other": "{{count}} prêt à envoyer",
       "missingEmail_one": "{{count}} e-mail manquant",
@@ -1299,6 +1295,24 @@
       "pdfTransferProhibited": "L’envoi délégué AlgaPay ne peut pas joindre le PDF de la facture car le consentement au partage du PDF ou la capacité pdf_transfer est désactivé.",
       "contactSharingProhibited": "L’envoi délégué AlgaPay nécessite le consentement au partage des coordonnées du destinataire avant l’envoi.",
       "communicationOwnerConflict": "Cette communication de facture appartient déjà à un autre canal d’envoi et ne peut pas changer de propriétaire."
+    },
+    "copies": {
+      "label": "En copie",
+      "remove": "Ne pas envoyer de copie à {{name}}",
+      "addLabel": "Ajouter une adresse pour cet envoi",
+      "add": "Ajouter",
+      "full": "Vous pouvez ajouter jusqu’à {{limit}} adresses à une facture.",
+      "invalidEmail": "Saisissez une adresse e-mail valide.",
+      "alreadyAdded": "{{email}} reçoit déjà cette facture.",
+      "algaPayNote": "Les copies ne sont pas envoyées lorsque AlgaPay transmet la facture.",
+      "skipped": {
+        "inactiveContact": "contact inactif",
+        "invalidEmail": "aucune adresse e-mail valide",
+        "contactNotOnClient": "ne fait plus partie de ce client",
+        "addressRemoved": "adresse retirée du contact",
+        "sameAsTo": "déjà le destinataire principal",
+        "duplicate": "déjà dans la liste"
+      }
     }
   },
   "generateTab": {
@@ -1354,7 +1368,7 @@
       "rate": "Taux",
       "amount": "Montant",
       "salesOrder": "Commande client",
-      "cogsMargin": "Coût des ventes / Marge"
+      "cogsMargin": "Coût des ventes / marge"
     },
     "labels": {
       "contractSubtotal": "Sous-total du contrat :",
@@ -1445,7 +1459,6 @@
       "openMenu": "Ouvrir le menu",
       "refresh": "Actualiser",
       "retry": "Réessayer",
-      "save": "Enregistrer",
       "search": "Rechercher"
     },
     "labels": {
@@ -1656,7 +1669,7 @@
       "layoutMode": {
         "flex": {
           "label": "Empiler",
-          "tooltip": "Empiler (Flex)"
+          "tooltip": "Empiler (flex)"
         },
         "grid": {
           "label": "Grille",
@@ -2129,7 +2142,7 @@
             },
             "display": {
               "options": {
-                "flex": "Empiler (Flex)",
+                "flex": "Empiler (flex)",
                 "grid": "Grille"
               }
             }
@@ -2998,9 +3011,6 @@
     "sessionExpired": "Votre session a expiré pendant le chargement des détails de la facture. Reconnectez-vous, puis rechargez les détails.",
     "title": "Détails de la facture",
     "description": "Modifiez les métadonnées du brouillon de facture avant sa finalisation.",
-    "actions": {
-      "saving": "Enregistrement..."
-    },
     "errors": {
       "invoiceNumberRequired": "Le numéro de facture est obligatoire.",
       "invoiceDateRequired": "La date de la facture est obligatoire."
@@ -3066,7 +3076,6 @@
         "templateName": "Modèle pour {{type}}"
       },
       "actions": {
-        "back": "Retour aux présentations de {{type}}",
         "labelSettings": "Réglages d’étiquette",
         "save": "Enregistrer la mise en page"
       },
@@ -3095,7 +3104,7 @@
       "salesOrder": "Commande client",
       "packingSlip": "Bon de livraison",
       "pickList": "Liste de prélèvement",
-      "workTag": "Étiquette de travail / Label",
+      "workTag": "Étiquette de travail / label",
       "stagingManifest": "Manifeste de colisage",
       "rmaReturnSlip": "Bordereau de retour RMA"
     },
@@ -3218,6 +3227,10 @@
       "integrationOwned": "Ce paiement provient du paiement {{reference}} de {{provider}}. Supprimez-le ou modifiez-le dans {{provider}} et la prochaine synchronisation l’annulera ici.",
       "remoteMutateRequired": "Accès refusé : annuler un paiement synchronisé uniquement dans AlgaPSA nécessite l’autorisation de modification distante de la comptabilité.",
       "reverseFailed": "Échec de l’annulation du paiement. Veuillez réessayer."
+    },
+    "copies": {
+      "limit": "Vous pouvez ajouter jusqu’à {{limit}} adresses à une facture.",
+      "invalidEmail": "« {{email}} » n’est pas une adresse e-mail valide."
     }
   },
   "periodTotal": {
@@ -3228,9 +3241,7 @@
     "correct": "Corriger le décompte déclaré de {{quantity}} pour {{service}} (du {{periodStart}} au {{periodEnd}})",
     "report": "Déclarer un décompte de période pour {{service}} (du {{periodStart}} au {{periodEnd}})",
     "quantityLabel": "Décompte de période pour {{service}}",
-    "saving": "Enregistrement…",
-    "saveCorrection": "Enregistrer la correction",
-    "save": "Enregistrer"
+    "saveCorrection": "Enregistrer la correction"
   },
   "draftInvoiceAdjustments": {
     "sessionExpired": "Votre session a expiré pendant le chargement des ajustements de facture. Reconnectez-vous, puis rechargez cette facture.",

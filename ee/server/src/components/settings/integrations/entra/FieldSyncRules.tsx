@@ -257,7 +257,7 @@ export function FieldSyncRules({
           <Button id="entra-user-filter-add-pattern-button" type="button" variant="outline" onClick={() => { try { new RegExp(patternDraft, 'i'); setUserFilter(current => ({ ...current, exclusionPatterns: [...new Set([...current.exclusionPatterns, patternDraft])] })); setPatternDraft(''); setError(null); } catch { setError(t('integrations.entra.userImportFilter.invalidPattern', { defaultValue: 'Invalid regular expression.' })); } }}>{t('integrations.entra.userImportFilter.addPattern', { defaultValue: 'Add pattern' })}</Button>
         </div>
         <ul className="mt-2 space-y-1 text-sm">{userFilter.exclusionPatterns.map(pattern => <li key={pattern} className="flex items-center justify-between"><code>{pattern}</code><button id={`entra-user-filter-remove-pattern-${userFilter.exclusionPatterns.indexOf(pattern)}`} type="button" className="text-destructive" onClick={() => setUserFilter(current => ({ ...current, exclusionPatterns: current.exclusionPatterns.filter(item => item !== pattern) }))}>{t('integrations.entra.userImportFilter.remove', { defaultValue: 'Remove' })}</button></li>)}</ul>
-        <Button id="entra-user-filter-save-button" className="mt-3" type="button" size="sm" disabled={filterSaving} onClick={() => void saveUserFilter()}>{filterSaving ? t('integrations.entra.userImportFilter.saving', { defaultValue: 'Saving…' }) : t('integrations.entra.userImportFilter.save', { defaultValue: 'Save filter' })}</Button>
+        <Button id="entra-user-filter-save-button" className="mt-3" type="button" size="sm" disabled={filterSaving} onClick={() => void saveUserFilter()}>{filterSaving ? t('common:actions.saving') : t('integrations.entra.userImportFilter.save', { defaultValue: 'Save filter' })}</Button>
       </div>
 
       {/* Save commits the rules above; the preview is a separate job against a
@@ -273,7 +273,7 @@ export function FieldSyncRules({
           disabled={saving}
         >
           {saving
-            ? t('integrations.entra.settings.fieldSync.saving')
+            ? t('common:actions.saving')
             : t('integrations.entra.settings.fieldSync.save')}
         </Button>
       </div>

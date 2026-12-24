@@ -1,25 +1,25 @@
 {
   "profile": {
-    "pageTitle": "Your Profile",
+    "pageTitle": "Your profile",
     "tabs": {
       "profile": "Profile",
       "security": "Security",
-      "sso": "Single Sign-On",
-      "apiKeys": "API Keys",
+      "sso": "Single sign-on",
+      "apiKeys": "API keys",
       "notifications": "Notifications",
       "calendar": "Calendar",
-      "keyboardShortcuts": "Keyboard Shortcuts",
+      "keyboardShortcuts": "Keyboard shortcuts",
       "equipment": "Equipment"
     },
     "basicInfo": {
-      "title": "Basic Information"
+      "title": "Basic information"
     },
     "fields": {
       "firstName": {
-        "label": "First Name *"
+        "label": "First name *"
       },
       "lastName": {
-        "label": "Last Name *"
+        "label": "Last name *"
       },
       "email": {
         "label": "Email *"
@@ -31,14 +31,11 @@
         "label": "Extension"
       },
       "timeZone": {
-        "label": "Time Zone"
+        "label": "Time zone"
       }
     },
-    "actions": {
-      "saveChanges": "Save Changes"
-    },
     "notifications": {
-      "title": "Notification Preferences",
+      "title": "Notification preferences",
       "viewSwitcher": {
         "email": "Email",
         "internal": "Internal"
@@ -63,13 +60,13 @@
       "lastNameRequired": "Last name is required"
     },
     "changePassword": {
-      "title": "Change Password",
-      "current": "Current Password",
-      "new": "New Password",
-      "confirm": "Confirm New Password",
+      "title": "Change password",
+      "current": "Current password",
+      "new": "New password",
+      "confirm": "Confirm new password",
       "validationFailed": "Password does not meet all requirements",
       "requirements": "Password must be at least 8 characters",
-      "submit": "Change Password",
+      "submit": "Change password",
       "success": "Password changed successfully",
       "error": "Failed to change password",
       "passwordMismatch": "New passwords do not match",
@@ -77,7 +74,7 @@
     },
     "loadingStates": {
       "sso": {
-        "title": "Single Sign-On",
+        "title": "Single sign-on",
         "description": "Loading SSO settings..."
       },
       "calendar": {
@@ -87,15 +84,15 @@
     }
   },
   "security": {
-    "title": "Security Settings",
+    "title": "Security settings",
     "tabs": {
       "roles": "Roles",
       "sessions": "Sessions",
-      "sso": "Single Sign-On",
+      "sso": "Single sign-on",
       "permissions": "Permissions",
-      "userRoles": "User Roles",
+      "userRoles": "User roles",
       "policies": "Policies",
-      "apiKeys": "API Keys",
+      "apiKeys": "API keys",
       "webhooks": "Webhooks",
       "userProvisioning": "User provisioning",
       "servicePrincipals": "Service principals"
@@ -193,22 +190,22 @@
       }
     },
     "userRoles": {
-      "title": "Assign Roles to Users",
+      "title": "Assign roles to users",
       "description": {
         "msp": "Manage user role assignments for MSP users",
-        "client": "Manage user role assignments for Client Portal users"
+        "client": "Manage user role assignments for client portal users"
       },
       "viewSwitcher": {
         "msp": "MSP",
-        "clientPortal": "Client Portal"
+        "clientPortal": "Client portal"
       },
-      "showInactive": "Show Inactive Users",
+      "showInactive": "Show inactive users",
       "fields": {
-        "selectUser": "Select User",
-        "selectRole": "Select Role"
+        "selectUser": "Select user",
+        "selectRole": "Select role"
       },
       "actions": {
-        "assignRole": "Assign Role"
+        "assignRole": "Assign role"
       },
       "table": {
         "user": "User",
@@ -216,7 +213,7 @@
         "roles": "Roles",
         "actions": "Actions"
       },
-      "unnamedUser": "Unnamed User",
+      "unnamedUser": "Unnamed user",
       "noRolesAssigned": "No roles assigned",
       "removeRole": "Remove {{role}}",
       "emptyState": {
@@ -237,16 +234,16 @@
       }
     },
     "sessions": {
-      "title": "All User Sessions",
+      "title": "All user sessions",
       "filters": {
         "search": "Search",
         "searchPlaceholder": "Search by name, email, device, or IP...",
         "user": "User",
-        "allUsers": "All Users",
-        "loginMethod": "Login Method",
-        "allMethods": "All Methods",
-        "userType": "User Type",
-        "allTypes": "All Types",
+        "allUsers": "All users",
+        "loginMethod": "Login method",
+        "allMethods": "All methods",
+        "userType": "User type",
+        "allTypes": "All types",
         "from": "From",
         "to": "To",
         "selectDate": "Select date",
@@ -263,8 +260,8 @@
         "client": "Client"
       },
       "session": {
-        "yourSession": "Your Session",
-        "unknownDevice": "Unknown Device",
+        "yourSession": "Your session",
+        "unknownDevice": "Unknown device",
         "lastActive": "Last active {{time}}",
         "logout": "Logout",
         "revoke": "Revoke",
@@ -287,9 +284,9 @@
       "subtitle_other": "{{sessionCount}} active sessions across {{userCount}} users"
     },
     "webhooks": {
-      "title": "Outbound Webhooks",
+      "title": "Outbound webhooks",
       "description": "Create signed subscriptions for ticket, project, client, contact and location events, filter them to specific IDs, inspect delivery history, and rotate secrets without leaving settings.",
-      "newWebhook": "New Webhook",
+      "newWebhook": "New webhook",
       "tabs": {
         "configuration": "Configuration",
         "deliveries": "Deliveries",
@@ -297,19 +294,19 @@
         "outbound": "Outbound"
       },
       "inbound": {
-        "title": "Inbound Webhooks",
+        "title": "Inbound webhooks",
         "description": "Accept authenticated requests from external systems and dispatch them to direct actions or workflows.",
         "placeholder": "Configure incoming webhook endpoints that verify requests, deduplicate deliveries, and dispatch to actions or workflows.",
-        "newWebhook": "New Webhook",
+        "newWebhook": "New webhook",
         "list": {
-          "title": "Configured Inbound Webhooks",
+          "title": "Configured inbound webhooks",
           "loading": "Loading…",
           "configuredCount": "{{count}} configured",
           "empty": "No inbound webhooks configured yet.",
           "columns": {
             "name": "Name",
             "handler": "Handler",
-            "lastDelivery": "Last Delivery",
+            "lastDelivery": "Last delivery",
             "active": "Active",
             "actions": "Actions"
           }
@@ -331,11 +328,10 @@
           "missingRequiredFields": "Map a value for required fields: {{fields}}"
         },
         "dialog": {
-          "createTitle": "Create Inbound Webhook",
-          "editTitle": "Edit Inbound Webhook",
+          "createTitle": "Create inbound webhook",
+          "editTitle": "Edit inbound webhook",
           "cancel": "Cancel",
-          "create": "Create Webhook",
-          "save": "Save Changes",
+          "create": "Create webhook",
           "saveUnavailable": "Continue"
         },
         "identity": {
@@ -351,23 +347,23 @@
         "auth": {
           "title": "Auth",
           "help": "Choose how incoming requests prove they are allowed to use this endpoint.",
-          "method": "Auth Method",
+          "method": "Auth method",
           "types": {
             "hmacSha256": "HMAC-SHA256",
             "bearer": "Bearer token",
             "ipAllowlist": "IP allowlist",
             "pathToken": "Shared secret in path"
           },
-          "signatureHeader": "Signature Header",
+          "signatureHeader": "Signature header",
           "signatureHeaderPlaceholder": "X-Alga-Signature",
-          "bearerToken": "Bearer Token",
+          "bearerToken": "Bearer token",
           "bearerTokenPlaceholder": "Paste token or leave blank to generate one",
           "secretUnchangedPlaceholder": "Leave blank to keep the current secret",
           "ipCidrs": "Allowed IPs / CIDRs",
           "ipCidrsPlaceholder": "203.0.113.10\n198.51.100.0/24",
-          "queryParam": "Query Parameter",
+          "queryParam": "Query parameter",
           "queryParamPlaceholder": "token",
-          "pathToken": "Path Token",
+          "pathToken": "Path token",
           "pathTokenPlaceholder": "Paste token or leave blank to generate one"
         },
         "secret": {
@@ -380,19 +376,19 @@
         "idempotency": {
           "title": "Idempotency",
           "help": "Use a stable key to detect duplicate deliveries inside the configured window.",
-          "source": "Key Source",
+          "source": "Key source",
           "types": {
             "header": "HTTP header",
             "jsonata": "JSONata expression"
           },
-          "headerName": "Header Name",
+          "headerName": "Header name",
           "headerNamePlaceholder": "X-Idempotency-Key",
-          "jsonataExpression": "JSONata Expression",
+          "jsonataExpression": "JSONata expression",
           "jsonataExpressionPlaceholder": "alert.id",
-          "windowSeconds": "Duplicate Window (seconds)"
+          "windowSeconds": "Duplicate window (seconds)"
         },
         "active": {
-          "title": "Active State",
+          "title": "Active state",
           "help": "Pause the endpoint without deleting its URL, mappings, or delivery history.",
           "toggle": "Webhook is active",
           "autoDisabled": "Auto-disabled at {{date}} after repeated failures.",
@@ -401,7 +397,7 @@
         "handler": {
           "title": "Handler",
           "help": "Choose what Alga should do after the request is verified and deduplicated.",
-          "type": "Handler Type",
+          "type": "Handler type",
           "types": {
             "directAction": "Direct action",
             "workflow": "Workflow"
@@ -466,7 +462,7 @@
           "loadFailed": "Failed to load inbound webhook deliveries.",
           "pageSummary": "Page {{page}} of {{total}}",
           "durationMs": "{{duration}} ms",
-          "allStatuses": "All Statuses",
+          "allStatuses": "All statuses",
           "columns": {
             "received": "Received",
             "status": "Status",
@@ -501,11 +497,11 @@
         },
         "test": {
           "openButton": "Send test",
-          "title": "Send Test Request",
-          "body": "Request Body JSON",
+          "title": "Send test request",
+          "body": "Request body JSON",
           "headers": "Headers",
           "cancel": "Cancel",
-          "send": "Send Test",
+          "send": "Send test",
           "sendFailed": "Failed to send inbound webhook test."
         }
       },
@@ -648,26 +644,24 @@
         }
       },
       "form": {
-        "createTitle": "Create Webhook",
-        "editTitle": "Edit Webhook",
+        "createTitle": "Create webhook",
+        "editTitle": "Edit webhook",
         "helper": "Retry config is stored as JSON; delivery cadence still uses the platform's standard backoff schedule in v1.",
         "name": "Name",
         "namePlaceholder": "Ticket assignment feed",
         "url": "URL",
         "urlPlaceholder": "https://example.com/hooks/alga",
         "events": "Events",
-        "customHeaders": "Custom Headers",
+        "customHeaders": "Custom headers",
         "customHeadersPlaceholder": "Authorization: Bearer abc123\nX-Source: alga-psa",
-        "ticketFilter": "Entity ID Filter",
+        "ticketFilter": "Entity ID filter",
         "ticketFilterPlaceholder": "One UUID per line (ticket, project, client, contact or location). For contacts and locations either the record ID or its client ID matches. Leave blank to receive all matching events.",
         "legacyEventsHelp": "These event types are no longer supported. They are kept on this webhook but never deliver. Uncheck one to remove it.",
         "legacyEventLabel": "unsupported",
-        "retryConfig": "Retry Config JSON",
+        "retryConfig": "Retry config JSON",
         "verifySsl": "Verify SSL certificates",
         "webhookActive": "Webhook is active",
-        "save": "Save Changes",
-        "saving": "Saving…",
-        "create": "Create Webhook",
+        "create": "Create webhook",
         "clear": "Clear",
         "delete": "Delete",
         "payloadFields": "Delivered fields",
@@ -676,14 +670,14 @@
         "payloadFieldsClear": "Clear"
       },
       "list": {
-        "title": "Configured Webhooks",
+        "title": "Configured webhooks",
         "loading": "Loading…",
         "configuredCount": "{{count}} configured",
         "empty": "No webhooks configured yet.",
         "columns": {
           "name": "Name",
           "status": "Status",
-          "lastDelivery": "Last Delivery",
+          "lastDelivery": "Last delivery",
           "success": "Success",
           "actions": "Actions"
         },
@@ -698,16 +692,15 @@
       },
       "detail": {
         "summary": "{{total}} deliveries, {{successful}} successful, {{failed}} failed.",
-        "sendTest": "Send Test",
+        "sendTest": "Send test",
         "sending": "Sending…",
-        "rotateSecret": "Rotate Secret",
+        "rotateSecret": "Rotate secret",
         "rotating": "Rotating…",
-        "retryFailed": "Retry Failed Deliveries",
-        "retryingFailed": "Retrying…",
-        "back": "Back to webhooks"
+        "retryFailed": "Retry failed deliveries",
+        "retryingFailed": "Retrying…"
       },
       "deliveries": {
-        "title": "Delivery History",
+        "title": "Delivery history",
         "page": "Page {{page}} of {{total}}",
         "empty": "No deliveries recorded yet.",
         "columns": {
@@ -723,7 +716,31 @@
         "noResponseBody": "No response body captured.",
         "retry": "Retry",
         "previous": "Previous",
-        "next": "Next"
+        "next": "Next",
+        "skipReasons": {
+          "connection_inactive": "The client was disconnected or its key is no longer valid.",
+          "user_inactive": "The owner's account is inactive.",
+          "user_type_refused": "This type of user cannot receive events.",
+          "principal_tier": "The current plan does not cover this service principal.",
+          "principal_archived": "The service principal is archived.",
+          "credentials_refused": "The owner can no longer use API credentials.",
+          "ticket_read_refused": "The owner can no longer read tickets.",
+          "edition_unavailable": "MCP is not available in this edition.",
+          "events_disabled": "MCP event notifications were turned off.",
+          "tenant_suspended": "The workspace is suspended.",
+          "tenant_awaiting_acceptance": "The co-managed workspace has not been accepted yet.",
+          "product_unavailable": "Tickets are not available in this product.",
+          "unsupported_event": "MCP subscriptions do not support this event type.",
+          "ticket_missing": "The ticket no longer exists.",
+          "board_refused": "The owner cannot read this ticket's board.",
+          "ticket_refused": "The owner cannot read this ticket.",
+          "comment_refused": "The owner cannot read this comment.",
+          "subscription_expired": "The subscription had expired."
+        },
+        "waitReasons": {
+          "rate_limited": "The webhook stayed over its per-minute limit for too long, so the event was not sent.",
+          "lease_held": "Another delivery of the same event held it for too long, so this one was given up."
+        }
       },
       "messages": {
         "loadFailed": "Failed to load webhook settings.",
@@ -762,12 +779,43 @@
         "delivered": "delivered",
         "retrying": "retrying",
         "abandoned": "abandoned",
-        "pending": "pending"
+        "pending": "pending",
+        "failed": "failed",
+        "rejected": "rejected",
+        "skipped_access": "skipped, no access",
+        "wait_expired": "not sent, waited too long"
+      },
+      "mcp": {
+        "title": "MCP subscriptions",
+        "description": "Ticket event notifications that MCP clients asked for. AlgaPSA sends them to the address shown with each subscription, which is outside your workspace.",
+        "total": "Total subscriptions",
+        "empty": "No MCP subscriptions.",
+        "ownerFilter": "Owner",
+        "allOwners": "All owners",
+        "unknownOwner": "Unknown owner",
+        "expired": "Expired {{date}}",
+        "readOnly": "An MCP client manages this subscription. You can pause, resume or delete it, but not change it.",
+        "accessPaused": "Paused on {{date}} because the owner lost access. Restore the access before you resume it.",
+        "scope": {
+          "label": "Webhook type",
+          "webhooks": "Webhooks",
+          "subscriptions": "MCP subscriptions"
+        },
+        "columns": {
+          "owner": "Owner",
+          "connection": "Client connection",
+          "expires": "Expires"
+        },
+        "ownerKind": {
+          "mcp_user": "User",
+          "mcp_agent": "Agent",
+          "mcp_api_key": "API key"
+        }
       }
     },
     "apiKeys": {
       "rateLimit": {
-        "columnTitle": "Rate Limit",
+        "columnTitle": "Rate limit",
         "loading": "Loading…",
         "summary": "{{maxTokens}} burst / {{refillPerMin}} per min",
         "source": "Source: {{label}}",
@@ -781,7 +829,6 @@
         "actions": {
           "edit": "Edit",
           "override": "Override",
-          "save": "Save",
           "cancel": "Cancel",
           "reset": "Reset"
         },
@@ -791,18 +838,18 @@
         }
       },
       "generate": {
-        "title": "Generate API Key",
+        "title": "Generate API key",
         "description": "Description",
-        "descriptionPlaceholder": "e.g., Development API Key",
-        "expiration": "Expiration Date (Optional)",
-        "submit": "Generate New API Key",
+        "descriptionPlaceholder": "e.g., Development API key",
+        "expiration": "Expiration date (optional)",
+        "submit": "Generate new API key",
         "createFailed": "Failed to create API key"
       },
       "list": {
-        "title": "Your API Keys",
+        "title": "Your API keys",
         "searchPlaceholder": "Search by description",
         "filters": {
-          "allStatuses": "All Statuses",
+          "allStatuses": "All statuses",
           "active": "Active",
           "inactive": "Inactive",
           "lastUsedAfter": "Last used after",
@@ -812,7 +859,7 @@
         "columns": {
           "description": "Description",
           "created": "Created",
-          "lastUsed": "Last Used",
+          "lastUsed": "Last used",
           "expires": "Expires",
           "status": "Status",
           "actions": "Actions"
@@ -826,16 +873,16 @@
         "deactivateFailed": "Failed to deactivate API key"
       },
       "newKeyDialog": {
-        "title": "API Key Generated",
+        "title": "API key generated",
         "warning": "Please copy your API key now. For security reasons, it will not be shown again.",
-        "copy": "Copy to Clipboard",
+        "copy": "Copy to clipboard",
         "download": "Download as .txt",
         "copySuccess": "API key copied to clipboard!",
         "copyFailed": "Failed to copy API key to clipboard",
         "downloadFailed": "Failed to download API key"
       },
       "admin": {
-        "title": "API Keys Administration",
+        "title": "API keys administration",
         "searchPlaceholder": "Search by user or description",
         "columns": {
           "user": "User"
@@ -849,7 +896,6 @@
   },
   "platformUpdates": {
     "detail": {
-      "back": "Back",
       "labels": {
         "info": "Info",
         "warning": "Warning",
@@ -880,7 +926,7 @@
       "currentPassword": "Current password",
       "twoFactorCode": "Two-factor code",
       "twoFactorPlaceholder": "123456",
-      "verifyCredentials": "Verify Credentials",
+      "verifyCredentials": "Verify credentials",
       "verifying": "Verifying...",
       "reset": "Reset",
       "linkedSuccess": "Provider linked successfully.",
@@ -933,6 +979,8 @@
       "signingSecretMissing": "Webhook signing secret is missing. Rotate the signing secret and try again.",
       "deliveryNotFound": "Delivery not found.",
       "testNotRetryable": "Test deliveries cannot be retried.",
+      "managedByMcp": "This webhook is managed by an MCP client. You can only pause, resume or delete it.",
+      "tenantImportActive": "No webhook is sent until the full import into this workspace is confirmed.",
       "payloadInvalid": "This delivery cannot be retried because the stored payload is invalid.",
       "unsupportedEventType": "Unsupported event type: {{eventTypes}}",
       "validation": {

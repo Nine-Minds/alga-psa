@@ -652,7 +652,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
         <div className="mb-4">
           <div className="flex items-center justify-between mb-2">
             <h3 className="text-lg font-semibold">
-              {t('invoicePreview.title', { defaultValue: 'Invoice Preview' })}
+              {t('invoicePreview.title', { defaultValue: 'Invoice preview' })}
             </h3>
             <div className="flex items-center gap-2">
               <InvoiceTaxSourceBadge taxSource={taxSource} />
@@ -879,7 +879,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                     }
                   }}
                 >
-                  {t('invoicePreview.actions.driftAccept', { provider: syncProviderLabel, defaultValue: 'Accept {{provider}} Version' })}
+                  {t('invoicePreview.actions.driftAccept', { provider: syncProviderLabel, defaultValue: 'Accept {{provider}} version' })}
                 </Button>
 
                 <ConfirmationDialog
@@ -965,7 +965,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
               onClick={() => router.push(`/msp/billing?tab=quotes&quoteId=${sourceQuote.quote_id}`)}
             >
               {t('invoicePreview.actions.viewSourceQuote', {
-                defaultValue: 'View Source Quote',
+                defaultValue: 'View source quote',
               })}{' '}
               {sourceQuote.quote_number ? `(${sourceQuote.quote_number})` : ''}
             </Button>
@@ -980,7 +980,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
           <div className="flex items-center justify-center h-64">
             <LoadingIndicator
               text={t('invoicePreview.loading', {
-                defaultValue: 'Loading Preview...',
+                defaultValue: 'Loading preview...',
               })}
               spinnerProps={{ size: "sm" }}
             />
@@ -1059,7 +1059,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                   className="flex-1"
                 >
                   {t('invoicePreview.actions.finalizeInvoice', {
-                    defaultValue: 'Finalize Invoice',
+                    defaultValue: 'Finalize invoice',
                   })}
                 </Button>
               )}
@@ -1073,7 +1073,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                   className="flex-1"
                 >
                   {t('invoicePreview.actions.editItems', {
-                    defaultValue: 'Edit Items',
+                    defaultValue: 'Edit items',
                   })}
                 </Button>
               )}
@@ -1104,7 +1104,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                   className="flex-1"
                 >
                   {t('invoicePreview.actions.reverseDraft', {
-                    defaultValue: 'Reverse Draft',
+                    defaultValue: 'Reverse draft',
                   })}
                 </Button>
               )}
@@ -1120,7 +1120,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                   className="flex-1"
                 >
                   {t('invoicePreview.actions.sendEmail', {
-                    defaultValue: 'Send Email',
+                    defaultValue: 'Send email',
                   })}
                 </Button>
               )}
@@ -1161,7 +1161,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                   disabled={isActionLoading}
                   className="flex-1"
                 >
-                  {t('invoicePreview.actions.applyCredit', { defaultValue: 'Apply Credit' })}
+                  {t('invoicePreview.actions.applyCredit', { defaultValue: 'Apply credit' })}
                 </Button>
               )}
 
@@ -1194,7 +1194,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                   disabled={isActionLoading}
                   className="flex-1"
                 >
-                  {t('invoicePreview.actions.voidInvoice', { defaultValue: 'Void Invoice' })}
+                  {t('invoicePreview.actions.voidInvoice', { defaultValue: 'Void invoice' })}
                 </Button>
               )}
             </div>
@@ -1204,7 +1204,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                 id="apply-credit-dialog"
                 isOpen={applyCreditOpen}
                 onClose={() => setApplyCreditOpen(false)}
-                title={t('invoicePreview.applyCreditDialog.title', { defaultValue: 'Apply Credit' })}
+                title={t('invoicePreview.applyCreditDialog.title', { defaultValue: 'Apply credit' })}
               >
                 <CreditApplicationUI
                   clientId={clientId}
@@ -1266,7 +1266,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
               id="void-invoice-dialog"
               isOpen={voidDialogOpen}
               onClose={() => setVoidDialogOpen(false)}
-              title={t('invoicePreview.voidDialog.title', { defaultValue: 'Void Invoice' })}
+              title={t('invoicePreview.voidDialog.title', { defaultValue: 'Void invoice' })}
             >
               <div className="space-y-4 p-4">
                 <p className="text-sm text-muted-foreground">
@@ -1338,7 +1338,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                   >
                     {voidLoading
                       ? t('invoicePreview.voidDialog.voiding', { defaultValue: 'Voiding...' })
-                      : t('invoicePreview.voidDialog.confirm', { defaultValue: 'Void Invoice' })}
+                      : t('invoicePreview.voidDialog.confirm', { defaultValue: 'Void invoice' })}
                   </Button>
                 </div>
               </div>

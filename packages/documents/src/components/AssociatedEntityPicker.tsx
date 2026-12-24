@@ -5,6 +5,7 @@ import type { DocumentAssociationEntityType, IContact } from '@alga-psa/types';
 import SearchableSelect, { type SelectOption as SearchableSelectOption } from '@alga-psa/ui/components/SearchableSelect';
 import AsyncSearchableSelect, { type SelectOption as AsyncSelectOption } from '@alga-psa/ui/components/AsyncSearchableSelect';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
+import { formatEntityTypeLabel } from '../lib/documentUtils';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useClientPickerSearch } from '@alga-psa/ui/context';
 import { useClientNames } from '@alga-psa/ui/hooks';
@@ -15,7 +16,7 @@ import {
 
 export type PickerAssociationEntityType = Extract<
   DocumentAssociationEntityType,
-  'client' | 'contact' | 'ticket' | 'asset' | 'project_task' | 'contract' | 'quote' | 'opportunity'
+  'client' | 'contact' | 'ticket' | 'asset' | 'project_task' | 'contract' | 'quote' | 'opportunity' | 'product'
 >;
 
 interface AssociatedEntityPickerProps {
@@ -43,6 +44,7 @@ const SEARCHABLE_ENTITY_TYPES = new Set<string>([
   'contract',
   'quote',
   'opportunity',
+  'product',
 ]);
 
 const DEFAULT_ENTITY_TYPES: PickerAssociationEntityType[] = [
@@ -54,14 +56,8 @@ const DEFAULT_ENTITY_TYPES: PickerAssociationEntityType[] = [
   'contract',
   'quote',
   'opportunity',
+  'product',
 ];
-
-function formatEntityTypeLabel(entityType: string): string {
-  return entityType
-    .split('_')
-    .map((segment) => segment.charAt(0).toUpperCase() + segment.slice(1))
-    .join(' ');
-}
 
 export default function AssociatedEntityPicker({
   id,
@@ -86,8 +82,8 @@ export default function AssociatedEntityPicker({
   const selectedSearchableEntityType = SEARCHABLE_ENTITY_TYPES.has(selectedEntityType)
     ? selectedEntityType as PickerAssociationEntityType
     : undefined;
-  const emptyTypeLabel = noEntityTypeLabel ?? t('documents.associatedEntityPicker.allEntities', 'All Entities');
-  const typeLabel = entityTypeLabel ?? t('documents.associatedEntityPicker.typeLabel', 'Associated Entity Type');
+  const emptyTypeLabel = noEntityTypeLabel ?? t('documents.associatedEntityPicker.allEntities', 'All entities');
+  const typeLabel = entityTypeLabel ?? t('documents.associatedEntityPicker.typeLabel', 'Associated entity type');
   const selectedEntityTypeLabel = selectedEntityType ? formatEntityTypeLabel(selectedEntityType) : '';
 
   const typeOptions = useMemo<SearchableSelectOption[]>(() => {

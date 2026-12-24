@@ -94,6 +94,7 @@ vi.mock('../src/actions/timeEntryChangeRequestActions', () => ({
 
 type DbStubConfig = {
   existingEntry: Record<string, any>;
+  scheduleTitle?: string;
   updatedEntry?: Record<string, any>;
   timeSheetStatus?: string;
   initialBillableDuration?: number;
@@ -151,6 +152,9 @@ function createDbStub(config: DbStubConfig) {
         }
         if (table === 'tickets') {
           return Promise.resolve({ client_id: 'client-1' });
+        }
+        if (table === 'schedule_entries') {
+          return Promise.resolve(config.scheduleTitle ? { title: config.scheduleTitle } : undefined);
         }
 
         throw new Error(`Unexpected first() call for table ${table}`);
@@ -597,6 +601,24 @@ describe('time entry change-request action integration', () => {
       user_id: 'user-1',
       tenant: 'tenant-1',
     })).toThrowError(ZodError);
+  });
+
+  it.each([
+    [undefined, 'Ad hoc entry'],
+    ['Main Office Visit', 'Main Office Visit'],
+  ] as const)('uses sentence case only for the fallback when the schedule title is %s', async (scheduleTitle, expected) => {
+    const date = new Date('2026-03-10T09:00:00Z');
+    const { db } = createDbStub({
+      scheduleTitle,
+      existingEntry: {
+        user_id: 'user-1', work_item_type: 'ad_hoc', work_item_id: 'schedule-1',
+        start_time: date, end_time: date, created_at: date, updated_at: date,
+      },
+    });
+    createTenantKnexMock.mockResolvedValue({ knex: db });
+    const { getTimeEntryById } = await import('../src/actions/timeEntryCrudActions');
+    const result = await (getTimeEntryById as any)({ user_id: 'user-1' }, { tenant: 'tenant-1' }, 'entry-1');
+    expect(result.workItem.name).toBe(expected);
   });
 
   it('T012: fetchTimeEntriesForTimeSheet returns entry-level feedback alongside entry data', async () => {

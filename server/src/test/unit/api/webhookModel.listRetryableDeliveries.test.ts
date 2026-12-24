@@ -116,7 +116,7 @@ describe('webhookModel.listRetryableDeliveries', () => {
     for (const call of [page, total]) {
       expect(call.table).toBe('webhook_deliveries');
       expect(call.where).toEqual([{ webhook_id: WEBHOOK_ID, is_test: false }]);
-      expect(call.whereIn).toEqual([['status', ['failed', 'abandoned']]]);
+      expect(call.whereIn).toEqual([['status', ['failed', 'abandoned', 'wait_expired']]]);
     }
 
     expect(page.orderBy).toEqual([['attempted_at', 'asc']]);

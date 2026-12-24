@@ -91,6 +91,8 @@ export type UpdateConfigurationResult = {
   updated: true;
   /** Editable draft invoice whose materialized true-up changed; the caller must recalculate it. */
   settledInvoiceId: string | null;
+  /** Every such draft, when the change reached true-ups on any. */
+  settledInvoiceIds?: string[];
   replayed: boolean;
   unchanged: boolean;
   revision?: Record<string, unknown> | null;
@@ -417,7 +419,17 @@ export class ContractLineServiceConfigurationService {
      */
     expectedRevisionVersion: number | null | undefined = null,
   ): Promise<boolean> {
-    await this.updateConfigurationWithResult(configId, baseConfig, typeConfig, rateTiers, expectedRevisionVersion);
+    await this.initKnex();
+    await this.knex.transaction(async (trx) => {
+      const { settledInvoiceIds = [] } = await new ContractLineServiceConfigurationService(trx, this.tenant)
+        .updateConfigurationWithResult(configId, baseConfig, typeConfig, rateTiers, expectedRevisionVersion);
+      if (settledInvoiceIds.length === 0) return;
+      // Same transaction: the revision, its true-ups and the drafts move together.
+      const { BillingEngine } = await import('../lib/billing/billingEngine');
+      for (const invoiceId of settledInvoiceIds) {
+        await new BillingEngine().recalculateInvoice(invoiceId, trx, this.tenant);
+      }
+    });
     return true;
   }
 
@@ -443,6 +455,7 @@ export class ContractLineServiceConfigurationService {
       const currentConfig = await new ContractLineServiceConfiguration(trx, this.tenant).getById(configId);
       if (!currentConfig) throw new Error(`Configuration with ID ${configId} not found`);
       let settledInvoiceId: string | null = null;
+      let settledInvoiceIds: string[] | undefined;
       let didWrite = false;
       if (midPeriod?.allowMidPeriod) {
         return await this.applyMidPeriodTrueUp(trx, currentConfig, baseConfig, typeConfig, rateTiers, midPeriod);
@@ -530,6 +543,7 @@ export class ContractLineServiceConfigurationService {
               });
               if (scheduled.ok === false) throw new RecurringUnitRevisionError(scheduled.error);
               settledInvoiceId = scheduled.settledInvoiceId ?? null;
+              settledInvoiceIds = scheduled.settledInvoiceIds;
               didWrite = true;
             }
             const { quantity, custom_rate, ...restBase } = baseConfig ?? {};
@@ -625,7 +639,7 @@ export class ContractLineServiceConfigurationService {
       }
       // User type rates are plan-wide and not updated here.
       
-      return { updated: true as const, settledInvoiceId, replayed: false, unchanged: !didWrite };
+      return { updated: true as const, settledInvoiceId, settledInvoiceIds, replayed: false, unchanged: !didWrite };
     });
   }
 
@@ -761,6 +775,7 @@ export class ContractLineServiceConfigurationService {
     return {
       updated: true,
       settledInvoiceId: scheduled.settledInvoiceId ?? null,
+      settledInvoiceIds: scheduled.settledInvoiceIds,
       replayed: false,
       unchanged: false,
       revision: (stamped ?? scheduled.revision) as unknown as Record<string, unknown>,

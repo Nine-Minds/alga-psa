@@ -3,9 +3,9 @@
     "loading": "Loading..."
   },
   "moduleFrame": {
-    "title": "Customer Satisfaction Surveys",
+    "title": "Customer satisfaction surveys",
     "description": "Monitor response quality, analyse satisfaction trends, and follow up on feedback.",
-    "badge": "Satisfaction Insights",
+    "badge": "Satisfaction insights",
     "nav": {
       "dashboard": "Dashboard",
       "responses": "Responses",
@@ -15,7 +15,7 @@
   },
   "settings": {
     "tabLabel": "Surveys",
-    "title": "Customer Satisfaction Surveys",
+    "title": "Customer satisfaction surveys",
     "subtitle": "Configure templates, triggers, and delivery to collect post-ticket feedback.",
     "tabs": {
       "templates": "Templates",
@@ -92,7 +92,6 @@
       },
       "actions": {
         "create": "Create template",
-        "save": "Save changes",
         "delete": "Delete template"
       },
       "delete": {
@@ -176,7 +175,6 @@
       },
       "actions": {
         "create": "Create trigger",
-        "save": "Save changes",
         "delete": "Delete trigger"
       },
       "noTemplates": "Create a survey template before adding triggers.",
@@ -199,7 +197,7 @@
     }
   },
   "response": {
-    "pageTitle": "Customer Satisfaction Survey",
+    "pageTitle": "Customer satisfaction survey",
     "invalidTitle": "Survey unavailable",
     "invalidMessage": "This feedback link is no longer valid or has already been used.",
     "ratingPrompt": "How was your experience?",
@@ -258,7 +256,7 @@
         "template": "Template",
         "technician": "Technician",
         "client": "Client",
-        "dateRange": "Date Range"
+        "dateRange": "Date range"
       },
       "placeholders": {
         "allTemplates": "All templates",
@@ -271,7 +269,7 @@
       }
     },
     "page": {
-      "filterTitle": "Filter Responses",
+      "filterTitle": "Filter responses",
       "loading": "Refreshing responses...",
       "error": "Unable to load survey responses. Please try again.",
       "pageSizeOptions": {
@@ -282,10 +280,10 @@
       "itemLabel": "responses"
     },
     "detail": {
-      "title": "Survey Response Detail",
+      "title": "Survey response detail",
       "empty": "No response selected.",
       "labels": {
-        "submittedAt": "Submitted At",
+        "submittedAt": "Submitted at",
         "client": "Client",
         "contact": "Contact",
         "technician": "Technician",
@@ -305,15 +303,15 @@
   },
   "dashboard": {
     "loadingInsights": "Loading survey insights...",
-    "printTitle": "Survey Dashboard",
+    "printTitle": "Survey dashboard",
     "responseMetrics": {
       "cards": {
-        "sent": "Invitations Sent",
-        "responses": "Responses Received",
-        "responseRate": "Response Rate",
-        "averageRating": "Average Rating",
-        "outstanding": "Outstanding Invitations",
-        "negative": "Negative Responses (bottom 40% of scale)"
+        "sent": "Invitations sent",
+        "responses": "Responses received",
+        "responseRate": "Response rate",
+        "averageRating": "Average rating",
+        "outstanding": "Outstanding invitations",
+        "negative": "Negative responses (bottom 40% of scale)"
       },
       "badges": {
         "awaitingResponses": "Awaiting responses",
@@ -321,17 +319,17 @@
       }
     },
     "responseTrend": {
-      "title": "Response Trend",
+      "title": "Response trend",
       "emptyTitle": "No responses captured for the selected period.",
       "emptyDescription": "Check back after customers submit feedback.",
       "tooltip": {
-        "averageRating": "Average Rating",
+        "averageRating": "Average rating",
         "responses": "Responses",
         "date": "Date: {{label}}"
       }
     },
     "responsesList": {
-      "title": "Recent Responses",
+      "title": "Recent responses",
       "emptyTitle": "No survey responses available yet.",
       "emptyDescription": "Encourage customers to provide feedback to populate this view.",
       "table": {
@@ -341,16 +339,16 @@
         "rating": "Rating",
         "comment": "Comment",
         "ticket": "Ticket",
-        "subject": "Ticket / Project"
+        "subject": "Ticket / project"
       },
       "fallbacks": {
-        "unknownClient": "Unknown Client",
+        "unknownClient": "Unknown client",
         "unassigned": "Unassigned",
         "noComment": "No comment"
       }
     },
     "satisfactionDistribution": {
-      "title": "Satisfaction Distribution",
+      "title": "Satisfaction distribution",
       "emptyTitle": "No survey ratings recorded yet.",
       "emptyDescription": "Distribution will appear after feedback is collected.",
       "axes": {
@@ -364,11 +362,11 @@
       }
     },
     "topIssues": {
-      "title": "Top Issues",
+      "title": "Top issues",
       "emptyTitle": "No negative feedback recorded for the selected filters.",
       "emptyDescription": "This is a good sign! Keep up the great work.",
       "fallbacks": {
-        "unknownClient": "Unknown Client",
+        "unknownClient": "Unknown client",
         "ticket": "Ticket {{ticket}}",
         "noComment": "No comment left.",
         "assignedTo": "Assigned to: {{name}}",
@@ -388,10 +386,10 @@
   "analytics": {
     "filters": {
       "labels": {
-        "customerSegment": "Customer Segment",
-        "surveyTemplate": "Survey Template",
+        "customerSegment": "Customer segment",
+        "surveyTemplate": "Survey template",
         "timeframe": "Timeframe",
-        "calendarView": "Calendar View"
+        "calendarView": "Calendar view"
       },
       "defaults": {
         "segments": {
@@ -410,42 +408,42 @@
         }
       },
       "actions": {
-        "apply": "Apply Filters",
+        "apply": "Apply filters",
         "reset": "Reset",
         "calendar": "Coming soon"
       }
     },
     "page": {
-      "filtersTitle": "Analytics Filters",
-      "overviewTitle": "Satisfaction Overview",
+      "filtersTitle": "Analytics filters",
+      "overviewTitle": "Satisfaction overview",
       "overviewDescription": "Compare average satisfaction and response rates over time. Additional segmentation will arrive in later iterations."
     },
     "chart": {
       "empty": "Select filters above to explore advanced analytics. (Coming soon)",
       "tooltip": {
-        "averageRating": "Average Rating",
-        "responseRate": "Response Rate"
+        "averageRating": "Average rating",
+        "responseRate": "Response rate"
       },
       "legend": {
-        "averageRating": "Average Rating",
-        "responseRate": "Response Rate"
+        "averageRating": "Average rating",
+        "responseRate": "Response rate"
       }
     },
     "export": {
       "csv": "Export CSV",
-      "shareSnapshot": "Share Snapshot",
-      "emailDigest": "Email Digest"
+      "shareSnapshot": "Share snapshot",
+      "emailDigest": "Email digest"
     }
   },
   "clientSummary": {
     "title": "Satisfaction",
     "empty": "No survey data available for this client yet. Surveys sent after ticket closures will populate this view.",
     "labels": {
-      "averageRating": "Average Rating",
-      "responseRate": "Response Rate",
+      "averageRating": "Average rating",
+      "responseRate": "Response rate",
       "totalResponses": "Total responses",
       "lastResponse": "Last response",
-      "rollingTrend": "Rolling Trend"
+      "rollingTrend": "Rolling trend"
     },
     "fallbacks": {
       "none": "-",
@@ -453,10 +451,10 @@
     }
   },
   "ticketSummary": {
-    "title": "Customer Feedback",
+    "title": "Customer feedback",
     "empty": "No survey responses received for this ticket yet.",
     "labels": {
-      "latestRating": "Latest Rating",
+      "latestRating": "Latest rating",
       "comment": "Comment",
       "totalResponses": "Total responses"
     },
@@ -468,7 +466,7 @@
     "emptyValue": "—",
     "columns": {
       "date": "Date",
-      "averageRating": "Average Rating",
+      "averageRating": "Average rating",
       "responses": "Responses",
       "rating": "Rating",
       "share": "Share",
@@ -479,22 +477,22 @@
       "technician": "Technician",
       "submitted": "Submitted",
       "comment": "Comment",
-      "subject": "Ticket / Project",
+      "subject": "Ticket / project",
       "answers": "Answers"
     },
     "metrics": {
       "invitations": "Invitations",
       "responses": "Responses",
-      "responseRate": "Response Rate",
-      "averageRating": "Average Rating",
+      "responseRate": "Response rate",
+      "averageRating": "Average rating",
       "outstanding": "Outstanding",
-      "recentNegative": "Recent Negative"
+      "recentNegative": "Recent negative"
     },
     "sections": {
-      "trend": "Response Trend",
-      "distribution": "Satisfaction Distribution",
-      "topIssues": "Top Issues",
-      "recentResponses": "Recent Responses"
+      "trend": "Response trend",
+      "distribution": "Satisfaction distribution",
+      "topIssues": "Top issues",
+      "recentResponses": "Recent responses"
     },
     "empty": {
       "trend": "No responses in this period.",
