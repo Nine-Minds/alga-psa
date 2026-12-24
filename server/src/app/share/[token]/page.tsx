@@ -142,7 +142,7 @@ function ShareLandingContent() {
         <Card className="w-full max-w-md">
           <CardContent className="py-12 text-center">
             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
-            <p className="mt-4 text-muted-foreground">Loading...</p>
+            <p className="mt-4 text-muted-foreground">{t('status.loading', 'Loading...')}</p>
           </CardContent>
         </Card>
       </div>
@@ -203,7 +203,7 @@ function ShareLandingContent() {
             <Alert>
               <Lock className="h-4 w-4" />
               <AlertDescription>
-                This file requires authentication. Please sign in to download.
+                {t('share.loginRequired', 'This file requires authentication. Please sign in to download.')}
               </AlertDescription>
             </Alert>
           )}
@@ -212,7 +212,7 @@ function ShareLandingContent() {
             <div className="space-y-2">
               <label className="text-sm font-medium flex items-center gap-2">
                 <Lock className="w-4 h-4" />
-                Password required
+                {t('share.errors.passwordRequired', 'Password required')}
               </label>
               <Input
                 type="password"
@@ -257,12 +257,12 @@ function ShareLandingContent() {
             {isDownloading ? (
               <>
                 <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                Downloading...
+                {t('share.downloading', { defaultValue: 'Downloading...' })}
               </>
             ) : (
               <>
                 <Download className="w-4 h-4 mr-2" />
-                Download file
+                {t('share.downloadFile', { defaultValue: 'Download file' })}
               </>
             )}
           </Button>
