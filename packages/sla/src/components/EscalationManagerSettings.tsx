@@ -8,7 +8,7 @@
  * who will be notified and added as a resource when tickets reach that level.
  */
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Button } from '@alga-psa/ui/components/Button';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
@@ -41,6 +41,9 @@ const isReturnedActionError = (value: unknown): value is { actionError: string }
 
 export const EscalationManagerSettings: React.FC = () => {
   const { t } = useTranslation('msp/settings');
+  // Read through a ref: a language switch must not reload and drop unsaved changes.
+  const tRef = useRef(t);
+  tRef.current = t;
   const [configs, setConfigs] = useState<IBoardEscalationConfig[]>([]);
   const [users, setUsers] = useState<IUser[]>([]);
   const [loading, setLoading] = useState(true);
@@ -68,13 +71,13 @@ export const EscalationManagerSettings: React.FC = () => {
       setUsers(usersData);
       setPendingChanges(new Map());
     } catch (err) {
-      const message = t('escalationManager.loadError', { defaultValue: 'Failed to load escalation configurations' });
+      const message = tRef.current('escalationManager.loadError', { defaultValue: 'Failed to load escalation configurations' });
       handleError(err, message);
       setError(message);
     } finally {
       setLoading(false);
     }
-  }, [t]);
+  }, []);
 
   useEffect(() => {
     fetchData();
