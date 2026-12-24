@@ -1063,6 +1063,7 @@
       "deleteMembers": "Estes contatos são removidos do grupo:",
       "deleteFullAccessNote": "Os membros que nenhum outro grupo limita recebem acesso total no portal do cliente.",
       "deleteForms": "Formulários de solicitação de serviço oferecidos a este grupo: {{count}}. O grupo é removido deles.",
+      "deleteTickets": "Tickets compartilhados com este grupo: {{count}}. O grupo é removido deles.",
       "showMembers": "Mostrar membros",
       "hideMembers": "Ocultar membros",
       "noMembers": "Ainda não há membros",

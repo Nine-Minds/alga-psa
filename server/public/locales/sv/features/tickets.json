@@ -184,6 +184,7 @@
     "allStatuses": "Alla statusar",
     "allClients": "Alla kunder",
     "unknownClient": "Okänd kund",
+    "unknownContactGroup": "Okänd grupp",
     "allOpen": "Alla öppna ärenden",
     "allClosed": "Alla stängda ärenden",
     "allPriorities": "Alla prioriteter",
@@ -288,6 +289,7 @@
     "requester": "Beställare",
     "client": "Kund",
     "contact": "Kontakt",
+    "contactGroup": "Kontaktgrupp",
     "dueDate": "Måldatum",
     "resolution": "Lösning",
     "timeSpent": "Nedlagd tid",
@@ -455,6 +457,8 @@
     "updateContactFailed": "Det gick inte att uppdatera kontakten",
     "updateClientFailed": "Det gick inte att uppdatera kunden",
     "updateLocationFailed": "Det gick inte att uppdatera platsen",
+    "contactGroupUpdated": "Kontaktgruppen har uppdaterats",
+    "updateContactGroupFailed": "Det gick inte att uppdatera kontaktgruppen",
     "deleteCommentFailed": "Det gick inte att radera kommentaren",
     "pastedImagesDeleted_one": "{{count}} inklistrad bild har raderats.",
     "pastedImagesDeleted_other": "{{count}} inklistrade bilder har raderats.",
@@ -1712,6 +1716,7 @@
       "ticketResourceNotFound": "Ärenderesursen hittades inte. Ladda om sidan och försök igen.",
       "agentAlreadyAssigned": "Den här användaren är redan tilldelad som ytterligare handläggare.",
       "teamNotFound": "Teamet hittades inte. Det kan ha raderats. Ladda om sidan och försök igen.",
+      "contactGroupUnavailable": "Den här kontaktgruppen är inte tillgänglig för ärendets kund. Välj en annan grupp.",
       "teamLeadNotFound": "Det valda teamet har ingen teamledare. Välj ett annat team eller tilldela en teamledare först.",
       "commentNotFound": "Kommentaren hittades inte. Den kan ha raderats. Ladda om sidan och försök igen.",
       "boardNotFound": "Tavlan hittades inte. Den kan ha raderats. Ladda om sidan och försök igen.",
@@ -2309,6 +2314,7 @@
         "client": "kund",
         "contact_name": "kontakt",
         "contact": "kontakt",
+        "contact_group": "kontaktgrupp",
         "due_date": "måldatum",
         "response_state": "svarsstatus",
         "closed_at": "stängningsdatum",
@@ -3286,6 +3292,7 @@
       "subcategory": "underkategori",
       "client": "kund",
       "contact": "kontakt",
+      "contactGroup": "kontaktgrupp",
       "dueDate": "måldatum",
       "responseState": "svarsstatus",
       "closedAt": "stängningstid",
@@ -3520,5 +3527,17 @@
       "codeEmailSubject": "Din kod för att ladda ner bilagan",
       "codeEmailBody": "Din kod för att ladda ner bilagan är {{code}}. Den gäller i tio minuter. Om du inte har begärt den kan du ignorera det här e-postmeddelandet."
     }
+  },
+  "contactGroup": {
+    "none": "Ingen",
+    "optionWithCount_one": "{{name}} ({{count}} medlem)",
+    "optionWithCount_few": "{{name}} ({{count}} medlemmar)",
+    "optionWithCount_many": "{{name}} ({{count}} medlemmar)",
+    "optionWithCount_other": "{{name}} ({{count}} medlemmar)",
+    "nobodyNotified": "Ingen kommer att meddelas",
+    "portalBlocked_one": "{{count}} medlem kan inte öppna det här ärendet i portalen",
+    "portalBlocked_few": "{{count}} medlemmar kan inte öppna det här ärendet i portalen",
+    "portalBlocked_many": "{{count}} medlemmar kan inte öppna det här ärendet i portalen",
+    "portalBlocked_other": "{{count}} medlemmar kan inte öppna det här ärendet i portalen"
   }
 }

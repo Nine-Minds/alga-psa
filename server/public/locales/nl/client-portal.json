@@ -893,6 +893,7 @@
       "deleteMembers": "Deze contactpersonen worden uit de groep verwijderd:",
       "deleteFullAccessNote": "Leden die door geen andere groep worden beperkt, krijgen volledige toegang in het klantenportaal.",
       "deleteForms": "Serviceaanvraagformulieren voor deze groep: {{count}}. De groep wordt eruit verwijderd.",
+      "deleteTickets": "Tickets gedeeld met deze groep: {{count}}. De groep wordt eruit verwijderd.",
       "showMembers": "Leden tonen",
       "hideMembers": "Leden verbergen",
       "noMembers": "Nog geen leden",

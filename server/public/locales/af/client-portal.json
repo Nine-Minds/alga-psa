@@ -1078,6 +1078,7 @@
       "deleteMembers": "Hierdie kontakpersone word uit die groep verwyder:",
       "deleteFullAccessNote": "Lede wat deur geen ander groep beperk word nie, kry volle toegang op die kliënteportaal.",
       "deleteForms": "Diensversoekvorms wat aan hierdie groep aangebied word: {{count}}. Die groep word daaruit verwyder.",
+      "deleteTickets": "Kaartjies wat met hierdie groep gedeel word: {{count}}. Die groep word daaruit verwyder.",
       "showMembers": "Wys lede",
       "hideMembers": "Versteek lede",
       "noMembers": "Nog geen lede nie",

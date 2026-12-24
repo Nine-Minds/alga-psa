@@ -216,6 +216,7 @@
     "allStatuses": "Tutti gli stati",
     "allClients": "Tutti i clienti",
     "unknownClient": "Cliente sconosciuto",
+    "unknownContactGroup": "Gruppo sconosciuto",
     "allOpen": "Tutti i ticket aperti",
     "allClosed": "Tutti i ticket chiusi",
     "allPriorities": "Tutte le priorità",
@@ -320,6 +321,7 @@
     "requester": "Richiedente",
     "client": "Azienda",
     "contact": "Contatto",
+    "contactGroup": "Gruppo di contatti",
     "dueDate": "Scadenza",
     "resolution": "Risoluzione",
     "timeSpent": "Tempo impiegato",
@@ -487,6 +489,8 @@
     "updateContactFailed": "Impossibile aggiornare il contatto",
     "updateClientFailed": "Impossibile aggiornare il cliente",
     "updateLocationFailed": "Impossibile aggiornare la sede",
+    "contactGroupUpdated": "Gruppo di contatti aggiornato",
+    "updateContactGroupFailed": "Impossibile aggiornare il gruppo di contatti",
     "deleteCommentFailed": "Impossibile eliminare il commento",
     "pastedImagesDeleted_one": "{{count}} immagine incollata eliminata.",
     "pastedImagesDeleted_other": "{{count}} immagini incollate eliminate.",
@@ -1850,6 +1854,7 @@
       "ticketResourceNotFound": "Risorsa del ticket non trovata. Aggiornare la pagina e riprovare.",
       "agentAlreadyAssigned": "Questo utente è già assegnato come operatore aggiuntivo.",
       "teamNotFound": "Team non trovato. Potrebbe essere stato eliminato. Aggiornare la pagina e riprovare.",
+      "contactGroupUnavailable": "Questo gruppo di contatti non è disponibile per il cliente del ticket. Scegliere un altro gruppo.",
       "teamLeadNotFound": "Il team selezionato non ha un responsabile. Scegliere un altro team o assegnare prima un responsabile.",
       "commentNotFound": "Commento non trovato. Potrebbe essere stato eliminato. Aggiornare la pagina e riprovare.",
       "boardNotFound": "Bacheca non trovata. Potrebbe essere stata eliminata. Aggiornare la pagina e riprovare.",
@@ -2455,6 +2460,7 @@
         "client": "cliente",
         "contact_name": "contatto",
         "contact": "contatto",
+        "contact_group": "gruppo di contatti",
         "due_date": "scadenza",
         "response_state": "stato risposta",
         "closed_at": "data di chiusura",
@@ -3432,6 +3438,7 @@
       "subcategory": "sottocategoria",
       "client": "cliente",
       "contact": "contatto",
+      "contactGroup": "gruppo di contatti",
       "dueDate": "scadenza",
       "responseState": "stato risposta",
       "closedAt": "data di chiusura",
@@ -3666,5 +3673,17 @@
       "codeEmailSubject": "Il tuo codice per scaricare l’allegato",
       "codeEmailBody": "Il tuo codice per scaricare l’allegato è {{code}}. Scade tra dieci minuti. Se non l’hai richiesto, ignora questa email."
     }
+  },
+  "contactGroup": {
+    "none": "Nessuno",
+    "optionWithCount_one": "{{name}} ({{count}} membro)",
+    "optionWithCount_few": "{{name}} ({{count}} membri)",
+    "optionWithCount_many": "{{name}} ({{count}} membri)",
+    "optionWithCount_other": "{{name}} ({{count}} membri)",
+    "nobodyNotified": "Nessuno riceverà una notifica",
+    "portalBlocked_one": "{{count}} membro non può aprire questo ticket nel portale",
+    "portalBlocked_few": "{{count}} membri non possono aprire questo ticket nel portale",
+    "portalBlocked_many": "{{count}} membri non possono aprire questo ticket nel portale",
+    "portalBlocked_other": "{{count}} membri non possono aprire questo ticket nel portale"
   }
 }

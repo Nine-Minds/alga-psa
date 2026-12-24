@@ -216,6 +216,7 @@
     "allStatuses": "Todos los estados",
     "allClients": "Todos los clientes",
     "unknownClient": "Cliente desconocido",
+    "unknownContactGroup": "Grupo desconocido",
     "allOpen": "Todos los tickets abiertos",
     "allClosed": "Todos los tickets cerrados",
     "allPriorities": "Todas las prioridades",
@@ -320,6 +321,7 @@
     "requester": "Solicitante",
     "client": "Empresa",
     "contact": "Contacto",
+    "contactGroup": "Grupo de contactos",
     "dueDate": "Fecha de vencimiento",
     "resolution": "Resolución",
     "timeSpent": "Tiempo invertido",
@@ -487,6 +489,8 @@
     "updateContactFailed": "Error al actualizar el contacto",
     "updateClientFailed": "Error al actualizar el cliente",
     "updateLocationFailed": "Error al actualizar la ubicación",
+    "contactGroupUpdated": "Grupo de contactos actualizado",
+    "updateContactGroupFailed": "No se pudo actualizar el grupo de contactos",
     "deleteCommentFailed": "Error al eliminar el comentario",
     "pastedImagesDeleted_one": "Se eliminó {{count}} imagen pegada.",
     "pastedImagesDeleted_other": "Se eliminaron {{count}} imágenes pegadas.",
@@ -1850,6 +1854,7 @@
       "ticketResourceNotFound": "Recurso del ticket no encontrado. Actualice la página e inténtelo de nuevo.",
       "agentAlreadyAssigned": "Este usuario ya está asignado como agente adicional.",
       "teamNotFound": "Equipo no encontrado. Es posible que se haya eliminado. Actualice la página e inténtelo de nuevo.",
+      "contactGroupUnavailable": "Este grupo de contactos no está disponible para el cliente del ticket. Elija otro grupo.",
       "teamLeadNotFound": "El equipo seleccionado no tiene responsable. Elija otro equipo o asigne un responsable primero.",
       "commentNotFound": "Comentario no encontrado. Es posible que se haya eliminado. Actualice la página e inténtelo de nuevo.",
       "boardNotFound": "Tablero no encontrado. Es posible que se haya eliminado. Actualice la página e inténtelo de nuevo.",
@@ -2455,6 +2460,7 @@
         "client": "cliente",
         "contact_name": "contacto",
         "contact": "contacto",
+        "contact_group": "grupo de contactos",
         "due_date": "fecha de vencimiento",
         "response_state": "estado de respuesta",
         "closed_at": "fecha de cierre",
@@ -3432,6 +3438,7 @@
       "subcategory": "subcategoría",
       "client": "cliente",
       "contact": "contacto",
+      "contactGroup": "grupo de contactos",
       "dueDate": "fecha de vencimiento",
       "responseState": "estado de respuesta",
       "closedAt": "fecha de cierre",
@@ -3666,5 +3673,17 @@
       "codeEmailSubject": "Su código para descargar el archivo adjunto",
       "codeEmailBody": "Su código para descargar el archivo adjunto es {{code}}. Vence en diez minutos. Si no lo solicitó, ignore este correo electrónico."
     }
+  },
+  "contactGroup": {
+    "none": "Ninguno",
+    "optionWithCount_one": "{{name}} ({{count}} miembro)",
+    "optionWithCount_few": "{{name}} ({{count}} miembros)",
+    "optionWithCount_many": "{{name}} ({{count}} miembros)",
+    "optionWithCount_other": "{{name}} ({{count}} miembros)",
+    "nobodyNotified": "No se notificará a nadie",
+    "portalBlocked_one": "{{count}} miembro no puede abrir este ticket en el portal",
+    "portalBlocked_few": "{{count}} miembros no pueden abrir este ticket en el portal",
+    "portalBlocked_many": "{{count}} miembros no pueden abrir este ticket en el portal",
+    "portalBlocked_other": "{{count}} miembros no pueden abrir este ticket en el portal"
   }
 }

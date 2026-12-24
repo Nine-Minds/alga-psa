@@ -216,6 +216,7 @@
     "allStatuses": "Alle statussen",
     "allClients": "Alle klanten",
     "unknownClient": "Onbekende klant",
+    "unknownContactGroup": "Onbekende groep",
     "allOpen": "Alle open tickets",
     "allClosed": "Alle gesloten tickets",
     "allPriorities": "Alle prioriteiten",
@@ -320,6 +321,7 @@
     "requester": "Aanvrager",
     "client": "Bedrijf",
     "contact": "Contactpersoon",
+    "contactGroup": "Contactgroep",
     "dueDate": "Vervaldatum",
     "resolution": "Oplossing",
     "timeSpent": "Bestede tijd",
@@ -487,6 +489,8 @@
     "updateContactFailed": "Contact kon niet worden bijgewerkt",
     "updateClientFailed": "Klant kon niet worden bijgewerkt",
     "updateLocationFailed": "Locatie kon niet worden bijgewerkt",
+    "contactGroupUpdated": "Contactgroep bijgewerkt",
+    "updateContactGroupFailed": "Contactgroep kon niet worden bijgewerkt",
     "deleteCommentFailed": "Opmerking kon niet worden verwijderd",
     "pastedImagesDeleted_one": "{{count}} geplakte afbeelding verwijderd.",
     "pastedImagesDeleted_other": "{{count}} geplakte afbeeldingen verwijderd.",
@@ -1850,6 +1854,7 @@
       "ticketResourceNotFound": "Ticketresource niet gevonden. Vernieuw de pagina en probeer het opnieuw.",
       "agentAlreadyAssigned": "Deze gebruiker is al toegewezen als extra behandelaar.",
       "teamNotFound": "Team niet gevonden. Het is mogelijk verwijderd. Vernieuw de pagina en probeer het opnieuw.",
+      "contactGroupUnavailable": "Deze contactgroep is niet beschikbaar voor de klant van het ticket. Kies een andere groep.",
       "teamLeadNotFound": "Het geselecteerde team heeft geen teamleider. Kies een ander team of wijs eerst een teamleider toe.",
       "commentNotFound": "Reactie niet gevonden. Deze is mogelijk verwijderd. Vernieuw de pagina en probeer het opnieuw.",
       "boardNotFound": "Bord niet gevonden. Dit is mogelijk verwijderd. Vernieuw de pagina en probeer het opnieuw.",
@@ -2455,6 +2460,7 @@
         "client": "klant",
         "contact_name": "contact",
         "contact": "contact",
+        "contact_group": "contactgroep",
         "due_date": "vervaldatum",
         "response_state": "reactiestatus",
         "closed_at": "afsluitdatum",
@@ -3432,6 +3438,7 @@
       "subcategory": "subcategorie",
       "client": "klant",
       "contact": "contact",
+      "contactGroup": "contactgroep",
       "dueDate": "vervaldatum",
       "responseState": "antwoordstatus",
       "closedAt": "gesloten op",
@@ -3666,5 +3673,17 @@
       "codeEmailSubject": "Uw code om de bijlage te downloaden",
       "codeEmailBody": "Uw code om de bijlage te downloaden is {{code}}. De code verloopt over tien minuten. Als u deze niet hebt aangevraagd, kunt u deze e-mail negeren."
     }
+  },
+  "contactGroup": {
+    "none": "Geen",
+    "optionWithCount_one": "{{name}} ({{count}} lid)",
+    "optionWithCount_few": "{{name}} ({{count}} leden)",
+    "optionWithCount_many": "{{name}} ({{count}} leden)",
+    "optionWithCount_other": "{{name}} ({{count}} leden)",
+    "nobodyNotified": "Niemand krijgt een melding",
+    "portalBlocked_one": "{{count}} lid kan dit ticket niet openen in het portaal",
+    "portalBlocked_few": "{{count}} leden kunnen dit ticket niet openen in het portaal",
+    "portalBlocked_many": "{{count}} leden kunnen dit ticket niet openen in het portaal",
+    "portalBlocked_other": "{{count}} leden kunnen dit ticket niet openen in het portaal"
   }
 }

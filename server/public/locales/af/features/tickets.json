@@ -216,6 +216,7 @@
     "allStatuses": "Alle statusse",
     "allClients": "Alle kliënte",
     "unknownClient": "Onbekende kliënt",
+    "unknownContactGroup": "Onbekende groep",
     "allOpen": "Alle oop ondersteuningskaartjies",
     "allClosed": "Alle geslote ondersteuningskaartjies",
     "allPriorities": "Alle prioriteite",
@@ -320,6 +321,7 @@
     "requester": "Versoeker",
     "client": "Kliënt",
     "contact": "Kontakpersoon",
+    "contactGroup": "Kontakgroep",
     "dueDate": "Sperdatum",
     "resolution": "Oplossing",
     "timeSpent": "Tyd bestee",
@@ -487,6 +489,8 @@
     "updateContactFailed": "Kon nie die kontakpersoon bywerk nie.",
     "updateClientFailed": "Kon nie die kliënt bywerk nie.",
     "updateLocationFailed": "Kon nie die ligging bywerk nie.",
+    "contactGroupUpdated": "Die kontakgroep is bygewerk.",
+    "updateContactGroupFailed": "Kon nie die kontakgroep bywerk nie.",
     "deleteCommentFailed": "Kon nie die opmerking skrap nie.",
     "pastedImagesDeleted_one": "{{count}} geplakte prent is geskrap.",
     "pastedImagesDeleted_other": "{{count}} geplakte prente is geskrap.",
@@ -1850,6 +1854,7 @@
       "ticketResourceNotFound": "Die hulpbron vir die ondersteuningskaartjie is nie gevind nie. Verfris en probeer weer.",
       "agentAlreadyAssigned": "Hierdie gebruiker is reeds as ’n bykomende agent toegewys.",
       "teamNotFound": "Die span is nie gevind nie. Dit is moontlik geskrap. Verfris en probeer weer.",
+      "contactGroupUnavailable": "Hierdie kontakgroep is nie vir die kaartjie se kliënt beskikbaar nie. Kies ’n ander groep.",
       "teamLeadNotFound": "Die gekose span het geen spanleier nie. Kies ’n ander span of wys eers ’n spanleier aan.",
       "commentNotFound": "Die opmerking is nie gevind nie. Dit is moontlik geskrap. Verfris en probeer weer.",
       "boardNotFound": "Die bord is nie gevind nie. Dit is moontlik geskrap. Verfris en probeer weer.",
@@ -2455,6 +2460,7 @@
         "client": "kliënt",
         "contact_name": "kontakpersoon",
         "contact": "kontakpersoon",
+        "contact_group": "kontakgroep",
         "due_date": "sperdatum",
         "response_state": "antwoordstatus",
         "closed_at": "sluitingsdatum",
@@ -3432,6 +3438,7 @@
       "subcategory": "subkategorie",
       "client": "kliënt",
       "contact": "kontakpersoon",
+      "contactGroup": "kontakgroep",
       "dueDate": "sperdatum",
       "responseState": "antwoordstatus",
       "closedAt": "sluitingstyd",
@@ -3666,5 +3673,17 @@
       "codeEmailSubject": "U kode om die aanhegsel af te laai",
       "codeEmailBody": "U kode om die aanhegsel af te laai, is {{code}}. Dit verval binne tien minute. As u dit nie aangevra het nie, ignoreer hierdie e-pos."
     }
+  },
+  "contactGroup": {
+    "none": "Geen",
+    "optionWithCount_one": "{{name}} ({{count}} lid)",
+    "optionWithCount_few": "{{name}} ({{count}} lede)",
+    "optionWithCount_many": "{{name}} ({{count}} lede)",
+    "optionWithCount_other": "{{name}} ({{count}} lede)",
+    "nobodyNotified": "Niemand sal in kennis gestel word nie",
+    "portalBlocked_one": "{{count}} lid kan nie hierdie kaartjie op die portaal oopmaak nie",
+    "portalBlocked_few": "{{count}} lede kan nie hierdie kaartjie op die portaal oopmaak nie",
+    "portalBlocked_many": "{{count}} lede kan nie hierdie kaartjie op die portaal oopmaak nie",
+    "portalBlocked_other": "{{count}} lede kan nie hierdie kaartjie op die portaal oopmaak nie"
   }
 }

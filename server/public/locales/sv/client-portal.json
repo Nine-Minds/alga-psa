@@ -1078,6 +1078,7 @@
       "deleteMembers": "Följande kontakter tas bort från gruppen:",
       "deleteFullAccessNote": "Medlemmar som ingen annan grupp begränsar får full åtkomst i kundportalen.",
       "deleteForms": "Formulär för tjänstebegäran som erbjuds gruppen: {{count}}. Gruppen tas bort från dem.",
+      "deleteTickets": "Ärenden som delas med gruppen: {{count}}. Gruppen tas bort från dem.",
       "showMembers": "Visa medlemmar",
       "hideMembers": "Dölj medlemmar",
       "noMembers": "Inga medlemmar ännu",

@@ -216,6 +216,7 @@
     "allStatuses": "All statuses",
     "allClients": "All clients",
     "unknownClient": "Unknown client",
+    "unknownContactGroup": "Unknown group",
     "allOpen": "All open tickets",
     "allClosed": "All closed tickets",
     "allPriorities": "All priorities",
@@ -320,6 +321,7 @@
     "requester": "Requester",
     "client": "Client",
     "contact": "Contact",
+    "contactGroup": "Contact group",
     "dueDate": "Due date",
     "resolution": "Resolution",
     "timeSpent": "Time spent",
@@ -487,6 +489,8 @@
     "updateContactFailed": "Failed to update contact",
     "updateClientFailed": "Failed to update client",
     "updateLocationFailed": "Failed to update location",
+    "contactGroupUpdated": "Contact group updated",
+    "updateContactGroupFailed": "Failed to update the contact group",
     "deleteCommentFailed": "Failed to delete comment",
     "pastedImagesDeleted_one": "Deleted {{count}} pasted image.",
     "pastedImagesDeleted_other": "Deleted {{count}} pasted images.",
@@ -1850,6 +1854,7 @@
       "ticketResourceNotFound": "Ticket resource not found. Please refresh and try again.",
       "agentAlreadyAssigned": "This user is already assigned as an additional agent.",
       "teamNotFound": "Team not found. It may have been deleted. Please refresh and try again.",
+      "contactGroupUnavailable": "This contact group is not available for the ticket's client. Choose another group.",
       "teamLeadNotFound": "The selected team does not have a team lead. Choose another team or assign a lead first.",
       "commentNotFound": "Comment not found. It may have been deleted. Please refresh and try again.",
       "boardNotFound": "Board not found. It may have been deleted. Please refresh and try again.",
@@ -2455,6 +2460,7 @@
         "client": "client",
         "contact_name": "contact",
         "contact": "contact",
+        "contact_group": "contact group",
         "due_date": "due date",
         "response_state": "response state",
         "closed_at": "closed date",
@@ -3432,6 +3438,7 @@
       "subcategory": "subcategory",
       "client": "client",
       "contact": "contact",
+      "contactGroup": "contact group",
       "dueDate": "due date",
       "responseState": "response state",
       "closedAt": "closed-at",
@@ -3666,5 +3673,17 @@
       "codeEmailSubject": "Your attachment download code",
       "codeEmailBody": "Your attachment download code is {{code}}. It expires in ten minutes. If you did not request it, ignore this email."
     }
+  },
+  "contactGroup": {
+    "none": "None",
+    "optionWithCount_one": "{{name}} ({{count}} member)",
+    "optionWithCount_few": "{{name}} ({{count}} members)",
+    "optionWithCount_many": "{{name}} ({{count}} members)",
+    "optionWithCount_other": "{{name}} ({{count}} members)",
+    "nobodyNotified": "Nobody will be notified",
+    "portalBlocked_one": "{{count}} member cannot open this ticket in the portal",
+    "portalBlocked_few": "{{count}} members cannot open this ticket in the portal",
+    "portalBlocked_many": "{{count}} members cannot open this ticket in the portal",
+    "portalBlocked_other": "{{count}} members cannot open this ticket in the portal"
   }
 }

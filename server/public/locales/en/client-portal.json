@@ -1078,6 +1078,7 @@
       "deleteMembers": "These contacts are removed from the group:",
       "deleteFullAccessNote": "Members that no other group limits get full access in the client portal.",
       "deleteForms": "Service request forms offered to this group: {{count}}. The group is removed from them.",
+      "deleteTickets": "Tickets shared with this group: {{count}}. The group is removed from them.",
       "showMembers": "Show members",
       "hideMembers": "Hide members",
       "noMembers": "No members yet",

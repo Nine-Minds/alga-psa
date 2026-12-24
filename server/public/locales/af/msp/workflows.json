@@ -1623,6 +1623,9 @@
       "contact": {
         "client_id": "Kies eers ’n vaste kliënt om die opsies vir kontakpersone te laai."
       },
+      "contact-group": {
+        "client_id": "Kies eers ’n vaste kliënt om die opsies vir kontakgroepe te laai."
+      },
       "client-location": {
         "client_id": "Kies eers ’n vaste kliënt om die liggingsopsies te laai."
       },

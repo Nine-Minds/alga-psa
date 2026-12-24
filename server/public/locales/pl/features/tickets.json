@@ -218,6 +218,7 @@
     "allStatuses": "Wszystkie statusy",
     "allClients": "Wszyscy klienci",
     "unknownClient": "Nieznany klient",
+    "unknownContactGroup": "Nieznana grupa",
     "allOpen": "Wszystkie otwarte zgłoszenia",
     "allClosed": "Wszystkie zamknięte zgłoszenia",
     "allPriorities": "Wszystkie priorytety",
@@ -322,6 +323,7 @@
     "requester": "Zgłaszający",
     "client": "Klient",
     "contact": "Kontakt",
+    "contactGroup": "Grupa kontaktów",
     "dueDate": "Termin",
     "resolution": "Rozwiązanie",
     "timeSpent": "Poświęcony czas",
@@ -489,6 +491,8 @@
     "updateContactFailed": "Nie udało się zaktualizować kontaktu",
     "updateClientFailed": "Nie udało się zaktualizować klienta",
     "updateLocationFailed": "Nie udało się zaktualizować lokalizacji",
+    "contactGroupUpdated": "Zaktualizowano grupę kontaktów",
+    "updateContactGroupFailed": "Nie udało się zaktualizować grupy kontaktów",
     "deleteCommentFailed": "Nie udało się usunąć komentarza",
     "pastedImagesDeleted_one": "Usunięto {{count}} wklejony obraz.",
     "pastedImagesDeleted_other": "Usunięto {{count}} wklejone obrazy.",
@@ -1860,6 +1864,7 @@
       "ticketResourceNotFound": "Nie znaleziono zasobu zgłoszenia. Odśwież stronę i spróbuj ponownie.",
       "agentAlreadyAssigned": "Ten użytkownik jest już przypisany jako dodatkowy agent.",
       "teamNotFound": "Nie znaleziono zespołu. Mógł zostać usunięty. Odśwież stronę i spróbuj ponownie.",
+      "contactGroupUnavailable": "Ta grupa kontaktów nie jest dostępna dla klienta tego zgłoszenia. Wybierz inną grupę.",
       "teamLeadNotFound": "Wybrany zespół nie ma lidera. Wybierz inny zespół lub najpierw wyznacz lidera.",
       "commentNotFound": "Nie znaleziono komentarza. Mógł zostać usunięty. Odśwież stronę i spróbuj ponownie.",
       "boardNotFound": "Nie znaleziono tablicy. Mogła zostać usunięta. Odśwież stronę i spróbuj ponownie.",
@@ -2465,6 +2470,7 @@
         "client": "klient",
         "contact_name": "kontakt",
         "contact": "kontakt",
+        "contact_group": "grupa kontaktów",
         "due_date": "termin realizacji",
         "response_state": "status odpowiedzi",
         "closed_at": "data zamknięcia",
@@ -3454,6 +3460,7 @@
       "subcategory": "podkategoria",
       "client": "klient",
       "contact": "kontakt",
+      "contactGroup": "grupa kontaktów",
       "dueDate": "termin",
       "responseState": "stan odpowiedzi",
       "closedAt": "data zamknięcia",
@@ -3688,5 +3695,17 @@
       "codeEmailSubject": "Kod do pobrania załącznika",
       "codeEmailBody": "Kod do pobrania załącznika to {{code}}. Wygasa po dziesięciu minutach. Jeśli nie wysłano takiej prośby, zignoruj tę wiadomość."
     }
+  },
+  "contactGroup": {
+    "none": "Brak",
+    "optionWithCount_one": "{{name}} ({{count}} członek)",
+    "optionWithCount_few": "{{name}} ({{count}} członków)",
+    "optionWithCount_many": "{{name}} ({{count}} członków)",
+    "optionWithCount_other": "{{name}} ({{count}} członka)",
+    "nobodyNotified": "Nikt nie otrzyma powiadomienia",
+    "portalBlocked_one": "{{count}} członek nie może otworzyć tego zgłoszenia w portalu",
+    "portalBlocked_few": "{{count}} członkowie nie mogą otworzyć tego zgłoszenia w portalu",
+    "portalBlocked_many": "{{count}} członków nie może otworzyć tego zgłoszenia w portalu",
+    "portalBlocked_other": "{{count}} członka nie może otworzyć tego zgłoszenia w portalu"
   }
 }

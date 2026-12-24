@@ -1076,6 +1076,7 @@
       "deleteMembers": "Diese Kontakte werden aus der Gruppe entfernt:",
       "deleteFullAccessNote": "Mitglieder, die keine andere Gruppe einschränkt, erhalten vollen Zugriff im Kundenportal.",
       "deleteForms": "Serviceanfrage-Formulare für diese Gruppe: {{count}}. Die Gruppe wird daraus entfernt.",
+      "deleteTickets": "Mit dieser Gruppe geteilte Tickets: {{count}}. Die Gruppe wird daraus entfernt.",
       "showMembers": "Mitglieder anzeigen",
       "hideMembers": "Mitglieder ausblenden",
       "noMembers": "Noch keine Mitglieder",

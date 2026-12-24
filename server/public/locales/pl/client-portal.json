@@ -1082,6 +1082,7 @@
       "deleteMembers": "Te kontakty zostaną usunięte z grupy:",
       "deleteFullAccessNote": "Członkowie, których nie ogranicza żadna inna grupa, uzyskają pełny dostęp w portalu klienta.",
       "deleteForms": "Formularze zgłoszeń serwisowych oferowane tej grupie: {{count}}. Grupa zostanie z nich usunięta.",
+      "deleteTickets": "Zgłoszenia udostępnione tej grupie: {{count}}. Grupa zostanie z nich usunięta.",
       "showMembers": "Pokaż członków",
       "hideMembers": "Ukryj członków",
       "noMembers": "Brak członków",
