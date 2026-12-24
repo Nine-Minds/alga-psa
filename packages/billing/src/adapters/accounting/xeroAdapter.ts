@@ -35,7 +35,7 @@ import { createHash } from 'node:crypto';
 import { createTenantKnex, registerAfterCommit, tenantDb, withTransaction } from '@alga-psa/db';
 import { publishEvent } from '@alga-psa/event-bus/publishers';
 import { startInvoiceAutopay } from '../../services/autopayBridge';
-import { issueReplenishmentAwaitingInvoiceNumber } from '../../lib/prepaidAutoReplenishment';
+import { issueReplenishmentAwaitingInvoiceNumber } from '../../lib/prepaidReplenishmentEmail';
 import { lockInvoiceForExternalSync } from '../../lib/invoiceExternalSyncLock';
 import { discountTaxDonorItemId } from '../../lib/billing/invoiceDiscountPools';
 import { AccountingMappingResolver, MappingResolution } from '../../services/accountingMappingResolver';
