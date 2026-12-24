@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { RefreshCw, Save, Unlink } from 'lucide-react';
 import type { ColumnDefinition } from '@alga-psa/types';
+import { SALESBUILDR_EVERY_RUN_PHASES, SALESBUILDR_PHASES, type SalesbuildrPhase } from '@alga-psa/ee-salesbuildr/lib/contracts';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -23,10 +24,11 @@ import {
   type SalesbuildrStatus,
 } from '../../../lib/actions/integrations/salesbuildrActions';
 import { SalesbuildrMappingManager } from './salesbuildr/SalesbuildrMappingManager';
+import { SalesbuildrOrdersTable } from './salesbuildr/SalesbuildrOrdersTable';
 import { SalesbuildrSyncSettings } from './salesbuildr/SalesbuildrSyncSettings';
+import { SalesbuildrWebhookCard } from './salesbuildr/SalesbuildrWebhookCard';
 
-const PHASES = ['client', 'contact', 'service', 'stock'] as const;
-type PhaseRow = { phase: (typeof PHASES)[number] } & NonNullable<SalesbuildrStatus['results']['client']>;
+type PhaseRow = { phase: SalesbuildrPhase } & NonNullable<SalesbuildrStatus['results']['client']>;
 
 /** While a run is going, or was just asked for, look again this often. */
 const POLL_MS = 5000;
@@ -42,7 +44,8 @@ export default function SalesbuildrIntegrationSettings(): React.JSX.Element {
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<'disconnect' | 'finish' | null>(null);
-  const [awaitingRun, setAwaitingRun] = useState<{ since: string | null; until: number } | null>(null);
+  const [awaitingRun, setAwaitingRun] = useState<{ since: string | null; until: number; follow: boolean } | null>(null);
+  const [followed, setFollowed] = useState(0);
   const hostTouched = useRef(false);
 
   const describe = useCallback((result: { error: string; detail?: string }) => {
@@ -64,15 +67,22 @@ export default function SalesbuildrIntegrationSettings(): React.JSX.Element {
 
   const waiting = awaitingRun !== null && awaitingRun.since === (status?.lastSyncAt ?? null);
   const polling = Boolean(status?.running) || waiting;
+  // The web app applies orders and decisions a moment after the run itself has ended.
+  const following = awaitingRun !== null && (awaitingRun.follow || (status?.orders?.waiting ?? 0) > 0);
   useEffect(() => {
-    if (!polling) return undefined;
+    if (!polling && !following) return undefined;
     const timer = setTimeout(() => {
       if (awaitingRun && Date.now() > awaitingRun.until) setAwaitingRun(null);
       // A missed poll is not worth an error; the next one answers.
-      void load().catch(() => undefined);
+      void load().then(() => { if (following) setFollowed((value) => value + 1); }).catch(() => undefined);
     }, POLL_MS);
     return () => clearTimeout(timer);
-  }, [polling, status, awaitingRun, load]);
+  }, [polling, following, status, awaitingRun, load]);
+
+  const followRun = useCallback(async () => {
+    setAwaitingRun({ since: status?.lastSyncAt ?? null, until: Date.now() + AWAIT_RUN_MS, follow: true });
+    await load();
+  }, [status?.lastSyncAt, load]);
 
   async function perform<R>(work: () => Promise<SalesbuildrActionResult<R>>, success: string, startsRun = false): Promise<boolean> {
     setBusy(true);
@@ -85,7 +95,7 @@ export default function SalesbuildrIntegrationSettings(): React.JSX.Element {
         return false;
       }
       setMessage(success);
-      if (startsRun) setAwaitingRun({ since: status?.lastSyncAt ?? null, until: Date.now() + AWAIT_RUN_MS });
+      if (startsRun) setAwaitingRun({ since: status?.lastSyncAt ?? null, until: Date.now() + AWAIT_RUN_MS, follow: false });
       await load();
       return true;
     } catch {
@@ -115,10 +125,13 @@ export default function SalesbuildrIntegrationSettings(): React.JSX.Element {
       : <p className="py-6 text-center text-sm text-muted-foreground">{t('integrations.salesbuildr.loading')}</p>;
   }
 
-  const phaseRows: PhaseRow[] = PHASES.flatMap((phase) => {
+  const phaseRows: PhaseRow[] = SALESBUILDR_PHASES.flatMap((phase) => {
     const result = status.results[phase];
-    return result ? [{ phase, ...result }] : [];
+    // Skipped on every run means the feature behind it is off.
+    return result && !(result.outcome === 'skipped' && SALESBUILDR_EVERY_RUN_PHASES.includes(phase)) ? [{ phase, ...result }] : [];
   });
+  const refreshKey = `${status.lastSyncAt ?? ''}:${followed}`;
+  const undecided = status.settings?.opportunities.enabled ? status.counts?.opportunity.review ?? 0 : 0;
   const phaseColumns: ColumnDefinition<PhaseRow>[] = [
     {
       title: t('integrations.salesbuildr.status.columns.type'), dataIndex: 'phase', sortable: false,
@@ -138,6 +151,7 @@ export default function SalesbuildrIntegrationSettings(): React.JSX.Element {
       title: t('integrations.salesbuildr.status.columns.attention'), dataIndex: 'failed', sortable: false,
       render: (_value, row) => row.failed + row.issues,
     },
+    { title: t('integrations.salesbuildr.status.columns.conflicts'), dataIndex: 'conflicts', sortable: false, render: (_value, row) => row.conflicts ?? 0 },
     { title: t('integrations.salesbuildr.status.columns.finished'), dataIndex: 'at', sortable: false, render: (_value, row) => when(row.at) },
   ];
 
@@ -255,6 +269,11 @@ export default function SalesbuildrIntegrationSettings(): React.JSX.Element {
                 </AlertDescription>
               </Alert>
             )}
+            {undecided > 0 && (
+              <Alert variant="warning" id="salesbuildr-review-notice">
+                <AlertDescription>{t('integrations.salesbuildr.status.opportunitiesToReview', { opportunities: undecided })}</AlertDescription>
+              </Alert>
+            )}
             {phaseRows.length > 0 && <DataTable id="salesbuildr-phase-results" data={phaseRows} columns={phaseColumns} pagination={false} />}
           </CardContent>
         </Card>
@@ -263,13 +282,21 @@ export default function SalesbuildrIntegrationSettings(): React.JSX.Element {
       {status.isActive && status.settings && (
         <SalesbuildrSyncSettings status={status} describeError={describe} onSaved={load} />
       )}
+      {status.isActive && <SalesbuildrWebhookCard webhook={status.webhook} describeError={describe} formatTime={when} onChanged={load} />}
+      {status.isActive && status.orders && (status.settings?.intake.enabled || status.orders.imported + status.orders.attention + status.orders.waiting > 0) && (
+        <SalesbuildrOrdersTable
+          summary={status.orders} refreshKey={refreshKey} describeError={describe} formatTime={when} onChanged={load} onRunRequested={followRun}
+        />
+      )}
       {status.isActive && (
         <SalesbuildrMappingManager
           counts={status.counts}
-          refreshKey={status.lastSyncAt ?? ''}
+          showOpportunities={status.canSeeOpportunities && (status.settings?.opportunities.enabled ?? false)}
+          refreshKey={refreshKey}
           describeError={describe}
           formatTime={when}
           onChanged={load}
+          onRunRequested={followRun}
         />
       )}
 

@@ -5145,7 +5145,7 @@
         "description": "Die Salesbuildr-integrasie is in Enterprise Edition beskikbaar."
       },
       "title": "Salesbuildr",
-      "description": "AlgaPSA stuur kliënte, kontakpersone, produkte met pryse en voorraadvlakke na u Salesbuildr-rekening. Niks word teruggelees nie, behalwe om rekords te pas.",
+      "description": "AlgaPSA stuur kliënte, kontakpersone, produkte met pryse en voorraadvlakke na u Salesbuildr-rekening. Dit kan ook bestellings uit Salesbuildr invoer en verkoopsgeleenthede aan albei kante dieselfde hou.",
       "loading": "Laai tans Salesbuildr-instellings...",
       "connection": {
         "active": "Gekoppel",
@@ -5161,13 +5161,16 @@
         "disconnect": "Ontkoppel",
         "disconnected": "Salesbuildr is ontkoppel.",
         "disconnectTitle": "Ontkoppel Salesbuildr?",
-        "disconnectMessage": "Die API-sleutel word uitgevee en sinchronisering stop. Rekords in Salesbuildr bly soos hulle is, en die skakels word behou ingeval u dieselfde rekening weer koppel."
+        "disconnectMessage": "Die API-sleutel en die webhook-geheim word uitgevee en sinchronisering stop. Rekords in Salesbuildr bly soos hulle is, en die skakels word behou ingeval u dieselfde rekening weer koppel."
       },
       "phases": {
         "client": "Maatskappye",
         "contact": "Kontakpersone",
         "service": "Produkte",
-        "stock": "Voorraad"
+        "stock": "Voorraad",
+        "incoming": "Lees uit Salesbuildr",
+        "opportunity": "Verkoopsgeleenthede",
+        "report": "Bestellingsresultate teruggestuur"
       },
       "status": {
         "title": "Sinchroniseringstatus",
@@ -5196,8 +5199,10 @@
           "checked": "Nagegaan",
           "sent": "Gestuur",
           "attention": "Benodig aandag",
-          "finished": "Klaar"
-        }
+          "finished": "Klaar",
+          "conflicts": "Konflikte"
+        },
+        "opportunitiesToReview": "Verkoopsgeleenthede om te hersien: {{opportunities}}. U kan in die kartering hieronder besluit."
       },
       "setup": {
         "help": "Hersien eers die passings hieronder. Niks word in Salesbuildr geskep of verander voordat u die opstelling voltooi nie.",
@@ -5208,7 +5213,7 @@
       },
       "settings": {
         "title": "Sinchroniseringinstellings",
-        "description": "Wat na Salesbuildr gestuur word, en hoe gereeld.",
+        "description": "Wat AlgaPSA en Salesbuildr uitruil, en hoe gereeld.",
         "interval": "Sinchroniseer elke",
         "intervalOption": "{{minutes}} minute",
         "defaultCategory": "Verstekkategorie in Salesbuildr",
@@ -5226,7 +5231,41 @@
         "locationIdsHelp": "Salesbuildr lys nie sy liggings nie; vra Salesbuildr vir die ID van elkeen. Liggings sonder ’n ID word nie gestuur nie.",
         "locationIdPlaceholder": "Salesbuildr-ligging-ID",
         "save": "Stoor instellings",
-        "saved": "Instellings gestoor."
+        "saved": "Instellings gestoor.",
+        "owner": {
+          "current": "Nuwe rekords word geskep op die naam van {{name}}, wat dit aangeskakel het.",
+          "you": "Nuwe rekords sal op u naam geskep word.",
+          "unusable": "{{name}} kan nie meer hierdie rekords skep nie, dus word niks ingevoer nie. Stoor die instellings om hulle op u naam te laat skep.",
+          "missing": "Die gebruiker wat dit aangeskakel het, bestaan nie meer nie, dus word niks ingevoer nie. Stoor die instellings om nuwe rekords op u naam te laat skep."
+        },
+        "intake": {
+          "enabled": "Voer bestellings uit Salesbuildr in",
+          "enabledHelp": "Wanneer ’n kliënt ’n kwotasie in Salesbuildr bestel, voeg AlgaPSA dit as ’n aanvaarde kwotasie by en skep wat u hieronder kies. Bestellings van voor u dit aanskakel, word nie ingevoer nie.",
+          "products": "Eenmalige produkte",
+          "productsSalesOrder": "Voeg by ’n konsep-verkoopsbestelling",
+          "productsTicket": "Voeg as materiaal by ’n nuwe ondersteuningskaartjie vir elke bestelling",
+          "keepOnQuote": "Hou slegs op die kwotasie",
+          "board": "Bord vir die bestellingskaartjies",
+          "boardPlaceholder": "Kies ’n bord",
+          "recurring": "Herhalende lyne",
+          "recurringContract": "Voeg by ’n konsepkontrak",
+          "win": "Merk die gekoppelde verkoopsgeleentheid as gewen",
+          "createProducts": "Skep produkte wat AlgaPSA nie het nie",
+          "createProductsHelp": "Wanneer dit af is, wag ’n bestelling met ’n onbekende produk totdat u die produk koppel.",
+          "serviceType": "Dienstipe vir nuwe produkte",
+          "serviceTypePlaceholder": "Kies ’n dienstipe"
+        },
+        "opportunities": {
+          "enabled": "Sinchroniseer verkoopsgeleenthede in albei rigtings",
+          "enabledHelp": "Die stadium, die uitslag en die bedrae word aan albei kante dieselfde gehou. Die naam, maatskappy, kontakpersoon en verwagte sluitingsdatum kom altyd van AlgaPSA.",
+          "conflictHint": "Wanneer albei kante dieselfde ding verander, word niks geskryf nie. Die verkoopsgeleentheid word hieronder gemerk en wag dat u kies watter kant behou word.",
+          "create": "Skep verkoopsgeleenthede in AlgaPSA wat in Salesbuildr begin",
+          "stages": "Salesbuildr-stadium vir elke AlgaPSA-stadium",
+          "loadStages": "Laai stadiums",
+          "stagesHelp": "Salesbuildr lys nie sy stadiums nie, dus word hulle uit u verkoopsgeleenthede daar gehaal. Kies die stadiums voordat u dit aanskakel, sodat minder verkoopsgeleenthede hersien hoef te word.",
+          "noStages": "Geen stadiums gevind nie. Skep ’n verkoopsgeleentheid in Salesbuildr in elke stadium wat u gebruik en laai hulle weer.",
+          "stageNotSynced": "Stadium word nie gesinchroniseer nie"
+        }
       },
       "records": {
         "title": "Rekordkartering",
@@ -5259,7 +5298,8 @@
           "excluded": "Uitgesluit",
           "synced": "Gesinchroniseer",
           "error": "Probleem",
-          "inactive": "Onaktief in Salesbuildr"
+          "inactive": "Onaktief in Salesbuildr",
+          "conflict": "Konflik"
         },
         "actions": {
           "confirm": "Bevestig",
@@ -5267,11 +5307,16 @@
           "exclude": "Sluit uit",
           "include": "Sluit weer in",
           "change": "Kies ’n ander een",
-          "retry": "Probeer weer"
+          "retry": "Probeer weer",
+          "review": "Hersien"
         },
         "issues": {
           "no_price": "Geen prys geld vandag in u verstekgeldeenheid nie, dus word die produk nie aangebied nie.",
-          "no_category": "Kies ’n verstekkategorie in Salesbuildr voordat hierdie produk geskep kan word."
+          "no_category": "Kies ’n verstekkategorie in Salesbuildr voordat hierdie produk geskep kan word.",
+          "stage_unmapped": "Die stadium word nie gesinchroniseer nie, want dit het geen eweknie in die instellings nie.",
+          "currency_mismatch": "Die bedrae word nie gesinchroniseer nie, want die geldeenhede verskil.",
+          "both_quote_driven": "Die bedrae word nie gesinchroniseer nie, want ’n kwotasie bepaal hulle aan albei kante.",
+          "remote_deleted": "Die verkoopsgeleentheid is in Salesbuildr uitgevee."
         },
         "stockIssues": {
           "no_cost": "Voorraad word nie gestuur nie: die produk het geen koste in u verstekgeldeenheid nie.",
@@ -5283,12 +5328,13 @@
           "search": "Soek in Salesbuildr",
           "noResults": "Niks gevind nie.",
           "select": "Koppel"
-        }
+        },
+        "applying": "U keuse word toegepas"
       },
       "errors": {
         "not_configured": "Salesbuildr is nog nie opgestel nie.",
         "invalid_host": "Voer ’n adres soos https://yourcompany.salesbuildr.com of https://yourcompany.eu1-salesbuildr.com in.",
-        "invalid_settings": "Hierdie instellings is nie geldig nie. Maak seker dat ten minste een voorraadligging gekies is.",
+        "invalid_settings": "Hierdie instellings is nie geldig nie. Gaan die voorraadliggings, die bord vir bestellingskaartjies en die dienstipe vir nuwe produkte na.",
         "missing_api_key": "Voer die Salesbuildr-API-sleutel in. ’n Ander adres benodig sy eie sleutel.",
         "unauthorized": "Salesbuildr het die API-sleutel geweier.",
         "forbidden": "U het nie toestemming om dit te doen nie, of die API-sleutel het nie toegang nie.",
@@ -5305,6 +5351,116 @@
         "tier": "Salesbuildr benodig die Pro-plan.",
         "cancelled": "Die versoek is gekanselleer.",
         "internal": "Iets het verkeerd geloop. Probeer weer."
+      },
+      "webhook": {
+        "title": "Webhook",
+        "description": "Salesbuildr kan AlgaPSA dadelik van bestellings en verkoopsgeleenthede laat weet. Sonder die webhook kom hulle met die volgende geskeduleerde sinchronisering aan.",
+        "enable": "Stel webhook op",
+        "refused": "’n Aflewering met ’n verkeerde geheim is geweier ({{time}}). Gaan die kopwaarde in Salesbuildr na.",
+        "received": "Laaste aflewering {{time}}: {{event}}",
+        "waiting": "Wag vir die eerste aflewering van Salesbuildr.",
+        "help": "Voeg in Salesbuildr ’n webhook met hierdie adres en hierdie gebeurtenisse by, en dan ’n pasgemaakte kop met die naam en geheim hieronder.",
+        "url": "Webhook-adres",
+        "events": "Gebeurtenisse",
+        "header": "Kopnaam",
+        "secret": "Kopwaarde (geheim)",
+        "copy": "Kopieer",
+        "copied": "Gekopieer",
+        "copyField": "Kopieer: {{field}}",
+        "showSecret": "Wys geheim",
+        "replaceSecret": "Vervang geheim",
+        "replaceTitle": "Vervang die webhook-geheim?",
+        "replaceMessage": "Aflewerings word geweier totdat u die nuwe geheim in Salesbuildr invoer. Die geskeduleerde sinchronisering vind steeds bestellings."
+      },
+      "orders": {
+        "title": "Bestellings uit Salesbuildr",
+        "description": "Wat van elke bestelde kwotasie geword het.",
+        "counts": "Ingevoer: {{imported}} · Wag: {{waiting}} · Benodig aandag: {{attention}}",
+        "lastImported": "Laaste ingevoer: {{order}} ({{time}})",
+        "attentionOnly": "Slegs bestellings wat aandag benodig",
+        "empty": "Nog geen bestellings nie.",
+        "notWaiting": "Hierdie bestelling word reeds ingevoer of is reeds ingevoer. Herlaai die bladsy om die status te sien.",
+        "retry": "Probeer weer",
+        "ignore": "Ignoreer",
+        "importAnyway": "Voer tog in",
+        "columns": {
+          "order": "Bestelling",
+          "received": "Ontvang",
+          "status": "Status",
+          "actions": "Aksies"
+        },
+        "statuses": {
+          "pending_fetch": "Wag om gelees te word",
+          "pending_apply": "Wag om ingevoer te word",
+          "imported": "Ingevoer",
+          "attention": "Benodig aandag",
+          "failed": "Het misluk",
+          "ignored": "Geïgnoreer"
+        },
+        "result": {
+          "quote": "Kwotasie {{number}}",
+          "contract": "Kontrak",
+          "salesOrder": "Verkoopsbestelling {{number}}",
+          "ticket": "Ondersteuningskaartjie {{number}}",
+          "opportunity": "Verkoopsgeleentheid",
+          "openLines": "Lyne wat slegs op die kwotasie is: {{lines}}."
+        },
+        "steps": {
+          "contract": "Die kontrak is nie geskep nie.",
+          "products": "Die produkte is nie bygevoeg nie.",
+          "opportunity": "Die verkoopsgeleentheid is nie as gewen gemerk nie."
+        },
+        "codes": {
+          "unknown_company": "Die maatskappy is nie aan ’n kliënt gekoppel nie. Koppel dit in die kartering hieronder en probeer weer.",
+          "unknown_product": "’n Produk is nie gekoppel nie. Koppel dit in die kartering hieronder of laat nuwe produkte toe, en probeer weer.",
+          "fractional_quantity": "’n Hoeveelheid is nie ’n heelgetal nie.",
+          "invalid_price": "’n Prys ontbreek of kan nie gelees word nie.",
+          "unknown_term": "AlgaPSA het nie hierdie faktureringstermyn nie.",
+          "recurring_free_text": "’n Herhalende lyn het geen produk nie. Gee dit ’n produk in Salesbuildr en probeer weer.",
+          "no_lines": "Die kwotasie het geen lyne nie.",
+          "no_acting_user": "Die gebruiker wat die invoer van bestellings aangeskakel het, kan nie meer rekords skep nie. Stoor die instellings om oor te neem en probeer weer.",
+          "forbidden": "Die gebruiker wat die invoer van bestellings aangeskakel het, kort ’n toestemming wat hierdie bestelling nodig het.",
+          "refused": "AlgaPSA kon nie die kwotasie aanvaar nie.",
+          "fetch_failed": "Die kwotasie kon nie uit Salesbuildr gelees word nie.",
+          "internal": "Iets het verkeerd geloop. Dit word met die volgende sinchronisering weer probeer.",
+          "total_mismatch": "Die totale in Salesbuildr en AlgaPSA verskil. Gaan die kwotasie na.",
+          "contact_not_linked": "Die kontakpersoon is nie gekoppel nie en is dus nie op die kwotasie nie.",
+          "opportunity_not_linked": "Die verkoopsgeleentheid is nie gekoppel nie en is dus nie op die kwotasie nie.",
+          "content_changed": "Die kwotasie is ná die invoer in Salesbuildr verander."
+        }
+      },
+      "conflict": {
+        "title": "Hersien {{name}}",
+        "loading": "Laai albei kante...",
+        "asOf": "Salesbuildr-waardes van {{time}}",
+        "gone": "Hierdie verkoopsgeleentheid benodig nie meer ’n besluit nie.",
+        "saved": "Gestoor. U keuse word toegepas.",
+        "apply": "Pas toe",
+        "applyHelp": "U keuse word toegepas deur ’n sinchronisering wat dadelik begin. In AlgaPSA word die verandering op u naam aangeteken.",
+        "amounts": "{{monthly}} per maand, {{onetime}} eenmalig",
+        "noStage": "Geen stadium nie",
+        "nothingToDecide": "Hier is niks om te besluit nie.",
+        "lossReasonPlaceholder": "Kies ’n rede",
+        "items": {
+          "progress": "Stadium en uitslag",
+          "value": "Bedrae"
+        },
+        "keep": {
+          "alga": "Hou AlgaPSA",
+          "salesbuildr": "Hou Salesbuildr",
+          "leave": "Laat albei soos hulle is"
+        },
+        "again": {
+          "alga": "Stuur die AlgaPSA-waarde weer",
+          "salesbuildr": "Pas die Salesbuildr-waarde weer toe"
+        },
+        "codes": {
+          "alga_closed": "AlgaPSA kan nie ’n geslote verkoopsgeleentheid heropen nie.",
+          "remote_closed": "AlgaPSA kan nie ’n verkoopsgeleentheid in Salesbuildr heropen nie. Heropen dit daar.",
+          "remote_refused": "Salesbuildr het nie die AlgaPSA-waarde aanvaar nie.",
+          "close_gate": "AlgaPSA kon nie die verkoopsgeleentheid as gewen merk nie.",
+          "changed_again": "Die verkoopsgeleentheid het verander nadat dit gewys of besluit is. Gaan die waardes na en kies weer."
+        }
       }
     }
   },

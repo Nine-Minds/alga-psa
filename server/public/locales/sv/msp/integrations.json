@@ -5145,7 +5145,7 @@
         "description": "Salesbuildr-integrationen finns i Enterprise Edition."
       },
       "title": "Salesbuildr",
-      "description": "AlgaPSA skickar kunder, kontakter, produkter med priser och lagernivåer till ditt Salesbuildr-konto. Inget läses tillbaka utom för att matcha poster.",
+      "description": "AlgaPSA skickar kunder, kontakter, produkter med priser och lagernivåer till ditt Salesbuildr-konto. Det kan också importera beställningar från Salesbuildr och hålla affärsmöjligheter lika på båda sidor.",
       "loading": "Läser in Salesbuildr-inställningar...",
       "connection": {
         "active": "Ansluten",
@@ -5161,13 +5161,16 @@
         "disconnect": "Koppla från",
         "disconnected": "Salesbuildr är frånkopplat.",
         "disconnectTitle": "Vill du koppla från Salesbuildr?",
-        "disconnectMessage": "API-nyckeln tas bort och synkroniseringen upphör. Posterna i Salesbuildr ändras inte, och länkarna behålls om du ansluter samma konto igen."
+        "disconnectMessage": "API-nyckeln och webhookens hemlighet tas bort och synkroniseringen upphör. Posterna i Salesbuildr ändras inte, och länkarna behålls om du ansluter samma konto igen."
       },
       "phases": {
         "client": "Företag",
         "contact": "Kontakter",
         "service": "Produkter",
-        "stock": "Lager"
+        "stock": "Lager",
+        "incoming": "Läsning från Salesbuildr",
+        "opportunity": "Affärsmöjligheter",
+        "report": "Återrapporterade beställningar"
       },
       "status": {
         "title": "Synkroniseringsstatus",
@@ -5196,8 +5199,10 @@
           "checked": "Kontrollerade",
           "sent": "Skickade",
           "attention": "Behöver åtgärdas",
-          "finished": "Klar"
-        }
+          "finished": "Klar",
+          "conflicts": "Konflikter"
+        },
+        "opportunitiesToReview": "Affärsmöjligheter att granska: {{opportunities}}. Du kan bestämma i mappningen nedan."
       },
       "setup": {
         "help": "Granska matchningarna nedan först. Inget skapas eller ändras i Salesbuildr förrän du slutför konfigurationen.",
@@ -5208,7 +5213,7 @@
       },
       "settings": {
         "title": "Synkroniseringsinställningar",
-        "description": "Vad som skickas till Salesbuildr och hur ofta.",
+        "description": "Vad AlgaPSA och Salesbuildr utbyter och hur ofta.",
         "interval": "Synkronisera var",
         "intervalOption": "{{minutes}}:e minut",
         "defaultCategory": "Standardkategori i Salesbuildr",
@@ -5226,7 +5231,41 @@
         "locationIdsHelp": "Salesbuildr listar inte sina platser, så fråga Salesbuildr efter ID för var och en. Platser utan ID skickas inte.",
         "locationIdPlaceholder": "Plats-ID i Salesbuildr",
         "save": "Spara inställningar",
-        "saved": "Inställningarna har sparats."
+        "saved": "Inställningarna har sparats.",
+        "owner": {
+          "current": "Nya poster skapas i namnet {{name}}, som aktiverade detta.",
+          "you": "Nya poster skapas i ditt namn.",
+          "unusable": "{{name}} kan inte längre skapa dessa poster, så inget importeras. Spara inställningarna så skapas de i ditt namn.",
+          "missing": "Användaren som aktiverade detta finns inte längre, så inget importeras. Spara inställningarna så skapas nya poster i ditt namn."
+        },
+        "intake": {
+          "enabled": "Importera beställningar från Salesbuildr",
+          "enabledHelp": "När en kund beställer en offert i Salesbuildr lägger AlgaPSA till den som en accepterad offert och skapar det du väljer nedan. Beställningar som gjordes innan du aktiverade detta importeras inte.",
+          "products": "Engångsprodukter",
+          "productsSalesOrder": "Lägg till i ett utkast till försäljningsorder",
+          "productsTicket": "Lägg till som material i ett nytt ärende för varje beställning",
+          "keepOnQuote": "Behåll bara i offerten",
+          "board": "Tavla för beställningsärenden",
+          "boardPlaceholder": "Välj en tavla",
+          "recurring": "Återkommande rader",
+          "recurringContract": "Lägg till i ett avtalsutkast",
+          "win": "Markera den länkade affärsmöjligheten som vunnen",
+          "createProducts": "Skapa produkter som saknas i AlgaPSA",
+          "createProductsHelp": "När detta är av väntar en beställning med en okänd produkt tills du länkar produkten.",
+          "serviceType": "Tjänstetyp för nya produkter",
+          "serviceTypePlaceholder": "Välj en tjänstetyp"
+        },
+        "opportunities": {
+          "enabled": "Synkronisera affärsmöjligheter åt båda hållen",
+          "enabledHelp": "Stadium, utfall och belopp hålls lika på båda sidor. Namn, företag, kontakt och förväntat avslutsdatum kommer alltid från AlgaPSA.",
+          "conflictHint": "När båda sidor ändrar samma sak skrivs ingenting. Affärsmöjligheten flaggas nedan och väntar på att du väljer vilken sida som ska gälla.",
+          "create": "Skapa affärsmöjligheter i AlgaPSA som börjar i Salesbuildr",
+          "stages": "Salesbuildr-stadium för varje AlgaPSA-stadium",
+          "loadStages": "Läs in stadier",
+          "stagesHelp": "Salesbuildr har ingen lista över stadier, så de hämtas från dina affärsmöjligheter där. Välj stadierna innan du aktiverar detta, så blir det färre affärsmöjligheter att granska.",
+          "noStages": "Inga stadier hittades. Skapa en affärsmöjlighet i Salesbuildr i varje stadium du använder och läs in dem igen.",
+          "stageNotSynced": "Stadiet synkroniseras inte"
+        }
       },
       "records": {
         "title": "Postmappning",
@@ -5259,7 +5298,8 @@
           "excluded": "Undantagen",
           "synced": "Synkroniserad",
           "error": "Har problem",
-          "inactive": "Inaktiv i Salesbuildr"
+          "inactive": "Inaktiv i Salesbuildr",
+          "conflict": "Konflikt"
         },
         "actions": {
           "confirm": "Bekräfta",
@@ -5267,11 +5307,16 @@
           "exclude": "Undanta",
           "include": "Ta med igen",
           "change": "Välj en annan",
-          "retry": "Försök igen"
+          "retry": "Försök igen",
+          "review": "Granska"
         },
         "issues": {
           "no_price": "Inget pris gäller i dag i din standardvaluta, så produkten erbjuds inte.",
-          "no_category": "Välj en standardkategori i Salesbuildr innan produkten kan skapas."
+          "no_category": "Välj en standardkategori i Salesbuildr innan produkten kan skapas.",
+          "stage_unmapped": "Stadiet synkroniseras inte eftersom det saknar motsvarighet i inställningarna.",
+          "currency_mismatch": "Beloppen synkroniseras inte eftersom valutorna skiljer sig åt.",
+          "both_quote_driven": "Beloppen synkroniseras inte eftersom en offert styr dem på båda sidor.",
+          "remote_deleted": "Affärsmöjligheten togs bort i Salesbuildr."
         },
         "stockIssues": {
           "no_cost": "Lagret skickas inte: produkten har ingen kostnad i din standardvaluta.",
@@ -5283,12 +5328,13 @@
           "search": "Sök i Salesbuildr",
           "noResults": "Inget hittades.",
           "select": "Länka"
-        }
+        },
+        "applying": "Ditt val verkställs"
       },
       "errors": {
         "not_configured": "Salesbuildr är inte konfigurerat ännu.",
         "invalid_host": "Ange en adress som https://yourcompany.salesbuildr.com eller https://yourcompany.eu1-salesbuildr.com.",
-        "invalid_settings": "Inställningarna är inte giltiga. Kontrollera att minst en lagerplats är vald.",
+        "invalid_settings": "Inställningarna är inte giltiga. Kontrollera lagerplatserna, tavlan för beställningsärenden och tjänstetypen för nya produkter.",
         "missing_api_key": "Ange API-nyckeln för Salesbuildr. En annan adress behöver en egen nyckel.",
         "unauthorized": "Salesbuildr nekade API-nyckeln.",
         "forbidden": "Du har inte behörighet att göra detta, eller så saknar API-nyckeln åtkomst.",
@@ -5305,6 +5351,116 @@
         "tier": "Salesbuildr kräver Pro-planen.",
         "cancelled": "Begäran avbröts.",
         "internal": "Något gick fel. Försök igen."
+      },
+      "webhook": {
+        "title": "Webhook",
+        "description": "Salesbuildr kan meddela AlgaPSA direkt om beställningar och affärsmöjligheter. Utan webhooken kommer de med nästa schemalagda synkronisering.",
+        "enable": "Konfigurera webhook",
+        "refused": "En leverans med fel hemlighet nekades ({{time}}). Kontrollera rubrikens värde i Salesbuildr.",
+        "received": "Senaste leverans {{time}}: {{event}}",
+        "waiting": "Väntar på den första leveransen från Salesbuildr.",
+        "help": "Lägg till en webhook i Salesbuildr med den här adressen och de här händelserna, och sedan en egen rubrik med namnet och hemligheten nedan.",
+        "url": "Webhookens adress",
+        "events": "Händelser",
+        "header": "Rubrikens namn",
+        "secret": "Rubrikens värde (hemlighet)",
+        "copy": "Kopiera",
+        "copied": "Kopierat",
+        "copyField": "Kopiera: {{field}}",
+        "showSecret": "Visa hemlighet",
+        "replaceSecret": "Byt ut hemlighet",
+        "replaceTitle": "Byta ut webhookens hemlighet?",
+        "replaceMessage": "Leveranser nekas tills du anger den nya hemligheten i Salesbuildr. Den schemalagda synkroniseringen hittar fortfarande beställningar."
+      },
+      "orders": {
+        "title": "Beställningar från Salesbuildr",
+        "description": "Vad varje beställd offert blev.",
+        "counts": "Importerade: {{imported}} · Väntar: {{waiting}} · Behöver åtgärdas: {{attention}}",
+        "lastImported": "Senast importerad: {{order}} ({{time}})",
+        "attentionOnly": "Bara beställningar som behöver åtgärdas",
+        "empty": "Inga beställningar än.",
+        "notWaiting": "Beställningen importeras redan eller har importerats. Läs in sidan igen för att se dess status.",
+        "retry": "Försök igen",
+        "ignore": "Ignorera",
+        "importAnyway": "Importera ändå",
+        "columns": {
+          "order": "Beställning",
+          "received": "Mottagen",
+          "status": "Status",
+          "actions": "Åtgärder"
+        },
+        "statuses": {
+          "pending_fetch": "Väntar på läsning",
+          "pending_apply": "Väntar på import",
+          "imported": "Importerad",
+          "attention": "Behöver åtgärdas",
+          "failed": "Misslyckades",
+          "ignored": "Ignorerad"
+        },
+        "result": {
+          "quote": "Offert {{number}}",
+          "contract": "Avtal",
+          "salesOrder": "Försäljningsorder {{number}}",
+          "ticket": "Ärende {{number}}",
+          "opportunity": "Affärsmöjlighet",
+          "openLines": "Rader som bara finns i offerten: {{lines}}."
+        },
+        "steps": {
+          "contract": "Avtalet skapades inte.",
+          "products": "Produkterna lades inte till.",
+          "opportunity": "Affärsmöjligheten markerades inte som vunnen."
+        },
+        "codes": {
+          "unknown_company": "Företaget är inte länkat till en kund. Länka det i mappningen nedan och försök igen.",
+          "unknown_product": "En produkt är inte länkad. Länka den i mappningen nedan eller tillåt nya produkter och försök igen.",
+          "fractional_quantity": "Ett antal är inte ett heltal.",
+          "invalid_price": "Ett pris saknas eller kan inte läsas.",
+          "unknown_term": "AlgaPSA har inte den här faktureringsperioden.",
+          "recurring_free_text": "En återkommande rad saknar produkt. Ge den en produkt i Salesbuildr och försök igen.",
+          "no_lines": "Offerten har inga rader.",
+          "no_acting_user": "Användaren som aktiverade importen av beställningar kan inte längre skapa poster. Spara inställningarna för att ta över och försök igen.",
+          "forbidden": "Användaren som aktiverade importen av beställningar saknar en behörighet som den här beställningen kräver.",
+          "refused": "AlgaPSA kunde inte ta emot offerten.",
+          "fetch_failed": "Offerten kunde inte läsas från Salesbuildr.",
+          "internal": "Något gick fel. Ett nytt försök görs vid nästa synkronisering.",
+          "total_mismatch": "Summorna i Salesbuildr och AlgaPSA skiljer sig åt. Kontrollera offerten.",
+          "contact_not_linked": "Kontakten är inte länkad och saknas därför i offerten.",
+          "opportunity_not_linked": "Affärsmöjligheten är inte länkad och saknas därför i offerten.",
+          "content_changed": "Offerten ändrades i Salesbuildr efter importen."
+        }
+      },
+      "conflict": {
+        "title": "Granska {{name}}",
+        "loading": "Läser in båda sidor...",
+        "asOf": "Salesbuildr-värden från {{time}}",
+        "gone": "Den här affärsmöjligheten behöver inte längre något beslut.",
+        "saved": "Sparat. Ditt val verkställs.",
+        "apply": "Verkställ",
+        "applyHelp": "Ditt val verkställs av en synkronisering som startar direkt. I AlgaPSA registreras ändringen i ditt namn.",
+        "amounts": "{{monthly}} per månad, {{onetime}} engångsbelopp",
+        "noStage": "Inget stadium",
+        "nothingToDecide": "Inget att bestämma här.",
+        "lossReasonPlaceholder": "Välj en orsak",
+        "items": {
+          "progress": "Stadium och utfall",
+          "value": "Belopp"
+        },
+        "keep": {
+          "alga": "Behåll AlgaPSA",
+          "salesbuildr": "Behåll Salesbuildr",
+          "leave": "Lämna båda som de är"
+        },
+        "again": {
+          "alga": "Skicka AlgaPSA-värdet igen",
+          "salesbuildr": "Använd Salesbuildr-värdet igen"
+        },
+        "codes": {
+          "alga_closed": "AlgaPSA kan inte öppna en stängd affärsmöjlighet igen.",
+          "remote_closed": "AlgaPSA kan inte öppna en affärsmöjlighet igen i Salesbuildr. Öppna den där.",
+          "remote_refused": "Salesbuildr godtog inte AlgaPSA-värdet.",
+          "close_gate": "AlgaPSA kunde inte markera affärsmöjligheten som vunnen.",
+          "changed_again": "Affärsmöjligheten har ändrats sedan den visades eller avgjordes. Kontrollera värdena och välj igen."
+        }
       }
     }
   },

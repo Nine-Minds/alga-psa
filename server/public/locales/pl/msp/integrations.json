@@ -5167,7 +5167,7 @@
         "description": "Integracja z Salesbuildr jest dostępna w Enterprise Edition."
       },
       "title": "Salesbuildr",
-      "description": "AlgaPSA wysyła na konto Salesbuildr klientów, kontakty, produkty z cenami i stany zapasów. Dane są odczytywane zwrotnie tylko w celu dopasowania rekordów.",
+      "description": "AlgaPSA wysyła na konto Salesbuildr klientów, kontakty, produkty z cenami i stany zapasów. Może też importować zamówienia z Salesbuildr i utrzymywać zgodność szans sprzedaży po obu stronach.",
       "loading": "Wczytywanie ustawień Salesbuildr...",
       "connection": {
         "active": "Połączono",
@@ -5183,13 +5183,16 @@
         "disconnect": "Rozłącz",
         "disconnected": "Salesbuildr został rozłączony.",
         "disconnectTitle": "Rozłączyć Salesbuildr?",
-        "disconnectMessage": "Klucz API zostanie usunięty, a synchronizacja zatrzymana. Rekordy w Salesbuildr pozostaną bez zmian, a powiązania zostaną zachowane na wypadek ponownego połączenia tego samego konta."
+        "disconnectMessage": "Klucz API i klucz tajny webhooka zostaną usunięte, a synchronizacja zatrzymana. Rekordy w Salesbuildr pozostaną bez zmian, a powiązania zostaną zachowane na wypadek ponownego połączenia tego samego konta."
       },
       "phases": {
         "client": "Firmy",
         "contact": "Kontakty",
         "service": "Produkty",
-        "stock": "Zapas"
+        "stock": "Zapas",
+        "incoming": "Odczyt z Salesbuildr",
+        "opportunity": "Szanse sprzedaży",
+        "report": "Odesłane wyniki zamówień"
       },
       "status": {
         "title": "Stan synchronizacji",
@@ -5218,8 +5221,10 @@
           "checked": "Sprawdzono",
           "sent": "Wysłano",
           "attention": "Wymaga uwagi",
-          "finished": "Zakończenie"
-        }
+          "finished": "Zakończenie",
+          "conflicts": "Konflikty"
+        },
+        "opportunitiesToReview": "Szanse sprzedaży do sprawdzenia: {{opportunities}}. Decyzję można podjąć w mapowaniu poniżej."
       },
       "setup": {
         "help": "Najpierw sprawdź poniższe dopasowania. Do czasu zakończenia konfiguracji w Salesbuildr nic nie zostanie utworzone ani zmienione.",
@@ -5230,7 +5235,7 @@
       },
       "settings": {
         "title": "Ustawienia synchronizacji",
-        "description": "Co i jak często jest wysyłane do Salesbuildr.",
+        "description": "Co i jak często wymieniają AlgaPSA i Salesbuildr.",
         "interval": "Synchronizuj co",
         "intervalOption": "{{minutes}} min",
         "defaultCategory": "Domyślna kategoria w Salesbuildr",
@@ -5248,7 +5253,41 @@
         "locationIdsHelp": "Salesbuildr nie udostępnia listy swoich lokalizacji. Identyfikator każdej z nich należy uzyskać od Salesbuildr. Lokalizacje bez identyfikatora nie są wysyłane.",
         "locationIdPlaceholder": "Identyfikator lokalizacji w Salesbuildr",
         "save": "Zapisz ustawienia",
-        "saved": "Zapisano ustawienia."
+        "saved": "Zapisano ustawienia.",
+        "owner": {
+          "current": "Nowe rekordy są tworzone w imieniu użytkownika {{name}}, który włączył tę opcję.",
+          "you": "Nowe rekordy będą tworzone w imieniu bieżącego użytkownika.",
+          "unusable": "Użytkownik {{name}} nie może już tworzyć tych rekordów, więc nic nie jest importowane. Po zapisaniu ustawień będą tworzone w imieniu bieżącego użytkownika.",
+          "missing": "Użytkownik, który włączył tę opcję, już nie istnieje, więc nic nie jest importowane. Po zapisaniu ustawień nowe rekordy będą tworzone w imieniu bieżącego użytkownika."
+        },
+        "intake": {
+          "enabled": "Importuj zamówienia z Salesbuildr",
+          "enabledHelp": "Gdy klient zamówi ofertę w Salesbuildr, AlgaPSA doda ją jako ofertę zaakceptowaną i utworzy elementy wybrane poniżej. Zamówienia złożone przed włączeniem tej opcji nie są importowane.",
+          "products": "Produkty jednorazowe",
+          "productsSalesOrder": "Dodaj do wersji roboczej zamówienia sprzedaży",
+          "productsTicket": "Dodaj jako materiały do nowego zgłoszenia dla każdego zamówienia",
+          "keepOnQuote": "Zostaw tylko w ofercie",
+          "board": "Tablica dla zgłoszeń z zamówień",
+          "boardPlaceholder": "Wybierz tablicę",
+          "recurring": "Pozycje cykliczne",
+          "recurringContract": "Dodaj do wersji roboczej umowy",
+          "win": "Oznacz powiązaną szansę sprzedaży jako wygraną",
+          "createProducts": "Twórz produkty, których nie ma w AlgaPSA",
+          "createProductsHelp": "Gdy ta opcja jest wyłączona, zamówienie z nieznanym produktem czeka na powiązanie produktu.",
+          "serviceType": "Typ usługi dla nowych produktów",
+          "serviceTypePlaceholder": "Wybierz typ usługi"
+        },
+        "opportunities": {
+          "enabled": "Synchronizuj szanse sprzedaży w obu kierunkach",
+          "enabledHelp": "Etap, wynik i kwoty są takie same po obu stronach. Nazwa, firma, kontakt i przewidywana data zamknięcia zawsze pochodzą z AlgaPSA.",
+          "conflictHint": "Gdy obie strony zmienią to samo, nic nie zostaje zapisane. Szansa sprzedaży jest oznaczana poniżej i czeka na wybór strony, która ma obowiązywać.",
+          "create": "Twórz w AlgaPSA szanse sprzedaży rozpoczęte w Salesbuildr",
+          "stages": "Etap w Salesbuildr dla każdego etapu w AlgaPSA",
+          "loadStages": "Wczytaj etapy",
+          "stagesHelp": "Salesbuildr nie udostępnia listy etapów, dlatego są one odczytywane z istniejących tam szans sprzedaży. Wybór etapów przed włączeniem tej opcji zmniejsza liczbę szans do sprawdzenia.",
+          "noStages": "Nie znaleziono etapów. Utwórz w Salesbuildr szansę sprzedaży na każdym używanym etapie, a następnie wczytaj etapy ponownie.",
+          "stageNotSynced": "Etap nie jest synchronizowany"
+        }
       },
       "records": {
         "title": "Mapowanie rekordów",
@@ -5281,7 +5320,8 @@
           "excluded": "Wykluczony",
           "synced": "Zsynchronizowany",
           "error": "Wystąpił problem",
-          "inactive": "Nieaktywny w Salesbuildr"
+          "inactive": "Nieaktywny w Salesbuildr",
+          "conflict": "Konflikt"
         },
         "actions": {
           "confirm": "Potwierdź",
@@ -5289,11 +5329,16 @@
           "exclude": "Wyklucz",
           "include": "Uwzględnij ponownie",
           "change": "Wybierz inny",
-          "retry": "Ponów"
+          "retry": "Ponów",
+          "review": "Sprawdź"
         },
         "issues": {
           "no_price": "Dziś nie obowiązuje żadna cena w domyślnej walucie, więc produkt nie jest oferowany.",
-          "no_category": "Wybierz domyślną kategorię w Salesbuildr, aby można było utworzyć ten produkt."
+          "no_category": "Wybierz domyślną kategorię w Salesbuildr, aby można było utworzyć ten produkt.",
+          "stage_unmapped": "Etap nie jest synchronizowany, ponieważ nie ma odpowiednika w ustawieniach.",
+          "currency_mismatch": "Kwoty nie są synchronizowane, ponieważ waluty są różne.",
+          "both_quote_driven": "Kwoty nie są synchronizowane, ponieważ po obu stronach ustala je oferta.",
+          "remote_deleted": "Szansa sprzedaży została usunięta w Salesbuildr."
         },
         "stockIssues": {
           "no_cost": "Zapas nie jest wysyłany: produkt nie ma kosztu w domyślnej walucie.",
@@ -5305,12 +5350,13 @@
           "search": "Szukaj w Salesbuildr",
           "noResults": "Nic nie znaleziono.",
           "select": "Powiąż"
-        }
+        },
+        "applying": "Trwa stosowanie wyboru"
       },
       "errors": {
         "not_configured": "Salesbuildr nie jest jeszcze skonfigurowany.",
         "invalid_host": "Wpisz adres w postaci https://yourcompany.salesbuildr.com lub https://yourcompany.eu1-salesbuildr.com.",
-        "invalid_settings": "Te ustawienia są nieprawidłowe. Sprawdź, czy wybrano co najmniej jedną lokalizację zapasów.",
+        "invalid_settings": "Te ustawienia są nieprawidłowe. Sprawdź lokalizacje zapasów, tablicę dla zgłoszeń z zamówień i typ usługi dla nowych produktów.",
         "missing_api_key": "Wpisz klucz API Salesbuildr. Inny adres wymaga osobnego klucza.",
         "unauthorized": "Salesbuildr odrzucił klucz API.",
         "forbidden": "Brak uprawnień do tej operacji lub klucz API nie ma dostępu.",
@@ -5327,6 +5373,116 @@
         "tier": "Salesbuildr wymaga planu Pro.",
         "cancelled": "Żądanie zostało anulowane.",
         "internal": "Coś poszło nie tak. Spróbuj ponownie."
+      },
+      "webhook": {
+        "title": "Webhook",
+        "description": "Salesbuildr może od razu powiadamiać AlgaPSA o zamówieniach i szansach sprzedaży. Bez webhooka trafiają one do AlgaPSA przy następnej zaplanowanej synchronizacji.",
+        "enable": "Skonfiguruj webhook",
+        "refused": "Odrzucono dostarczenie z nieprawidłowym kluczem tajnym ({{time}}). Sprawdź wartość nagłówka w Salesbuildr.",
+        "received": "Ostatnie dostarczenie {{time}}: {{event}}",
+        "waiting": "Oczekiwanie na pierwsze dostarczenie z Salesbuildr.",
+        "help": "Dodaj w Salesbuildr webhook z tym adresem i tymi zdarzeniami, a następnie własny nagłówek z nazwą i kluczem tajnym podanymi poniżej.",
+        "url": "Adres webhooka",
+        "events": "Zdarzenia",
+        "header": "Nazwa nagłówka",
+        "secret": "Wartość nagłówka (klucz tajny)",
+        "copy": "Kopiuj",
+        "copied": "Skopiowano",
+        "copyField": "Kopiuj: {{field}}",
+        "showSecret": "Pokaż klucz tajny",
+        "replaceSecret": "Zastąp klucz tajny",
+        "replaceTitle": "Zastąpić klucz tajny webhooka?",
+        "replaceMessage": "Dostarczenia będą odrzucane do czasu wpisania nowego klucza tajnego w Salesbuildr. Zaplanowana synchronizacja nadal znajdzie zamówienia."
+      },
+      "orders": {
+        "title": "Zamówienia z Salesbuildr",
+        "description": "Co powstało z każdej zamówionej oferty.",
+        "counts": "Zaimportowane: {{imported}} · Oczekujące: {{waiting}} · Wymagające uwagi: {{attention}}",
+        "lastImported": "Ostatnio zaimportowane: {{order}} ({{time}})",
+        "attentionOnly": "Tylko zamówienia wymagające uwagi",
+        "empty": "Nie ma jeszcze zamówień.",
+        "notWaiting": "To zamówienie jest już importowane lub zostało zaimportowane. Odśwież stronę, aby zobaczyć jego status.",
+        "retry": "Ponów",
+        "ignore": "Ignoruj",
+        "importAnyway": "Mimo to importuj",
+        "columns": {
+          "order": "Zamówienie",
+          "received": "Otrzymano",
+          "status": "Status",
+          "actions": "Akcje"
+        },
+        "statuses": {
+          "pending_fetch": "Oczekuje na odczyt",
+          "pending_apply": "Oczekuje na import",
+          "imported": "Zaimportowano",
+          "attention": "Wymaga uwagi",
+          "failed": "Niepowodzenie",
+          "ignored": "Zignorowano"
+        },
+        "result": {
+          "quote": "Oferta {{number}}",
+          "contract": "Umowa",
+          "salesOrder": "Zamówienie sprzedaży {{number}}",
+          "ticket": "Zgłoszenie {{number}}",
+          "opportunity": "Szansa sprzedaży",
+          "openLines": "Pozycje, które są tylko w ofercie: {{lines}}."
+        },
+        "steps": {
+          "contract": "Nie utworzono umowy.",
+          "products": "Nie dodano produktów.",
+          "opportunity": "Nie oznaczono szansy sprzedaży jako wygranej."
+        },
+        "codes": {
+          "unknown_company": "Firma nie jest powiązana z klientem. Powiąż ją w mapowaniu poniżej i ponów próbę.",
+          "unknown_product": "Produkt nie jest powiązany. Powiąż go w mapowaniu poniżej lub zezwól na nowe produkty i ponów próbę.",
+          "fractional_quantity": "Ilość nie jest liczbą całkowitą.",
+          "invalid_price": "Brakuje ceny lub nie można jej odczytać.",
+          "unknown_term": "AlgaPSA nie obsługuje tego okresu rozliczeniowego.",
+          "recurring_free_text": "Pozycja cykliczna nie ma produktu. Przypisz jej produkt w Salesbuildr i ponów próbę.",
+          "no_lines": "Oferta nie ma pozycji.",
+          "no_acting_user": "Użytkownik, który włączył import zamówień, nie może już tworzyć rekordów. Zapisz ustawienia, aby przejąć tę rolę, i ponów próbę.",
+          "forbidden": "Użytkownik, który włączył import zamówień, nie ma uprawnienia potrzebnego do tego zamówienia.",
+          "refused": "AlgaPSA nie może przyjąć tej oferty.",
+          "fetch_failed": "Nie udało się odczytać oferty z Salesbuildr.",
+          "internal": "Coś poszło nie tak. Próba zostanie ponowiona przy następnej synchronizacji.",
+          "total_mismatch": "Sumy w Salesbuildr i AlgaPSA się różnią. Sprawdź ofertę.",
+          "contact_not_linked": "Kontakt nie jest powiązany, więc nie ma go w ofercie.",
+          "opportunity_not_linked": "Szansa sprzedaży nie jest powiązana, więc nie ma jej w ofercie.",
+          "content_changed": "Oferta została zmieniona w Salesbuildr po zaimportowaniu."
+        }
+      },
+      "conflict": {
+        "title": "Sprawdź: {{name}}",
+        "loading": "Wczytywanie obu stron...",
+        "asOf": "Wartości z Salesbuildr: {{time}}",
+        "gone": "Ta szansa sprzedaży nie wymaga już decyzji.",
+        "saved": "Zapisano. Trwa stosowanie wyboru.",
+        "apply": "Zastosuj",
+        "applyHelp": "Wybór zostanie zastosowany podczas synchronizacji, która rozpocznie się od razu. W AlgaPSA zmiana zostanie zapisana w imieniu bieżącego użytkownika.",
+        "amounts": "{{monthly}} miesięcznie, {{onetime}} jednorazowo",
+        "noStage": "Brak etapu",
+        "nothingToDecide": "Tu nie trzeba nic wybierać.",
+        "lossReasonPlaceholder": "Wybierz powód",
+        "items": {
+          "progress": "Etap i wynik",
+          "value": "Kwoty"
+        },
+        "keep": {
+          "alga": "Zachowaj wartość z AlgaPSA",
+          "salesbuildr": "Zachowaj wartość z Salesbuildr",
+          "leave": "Zostaw obie strony bez zmian"
+        },
+        "again": {
+          "alga": "Wyślij ponownie wartość z AlgaPSA",
+          "salesbuildr": "Zastosuj ponownie wartość z Salesbuildr"
+        },
+        "codes": {
+          "alga_closed": "AlgaPSA nie może ponownie otworzyć zamkniętej szansy sprzedaży.",
+          "remote_closed": "AlgaPSA nie może ponownie otworzyć szansy sprzedaży w Salesbuildr. Należy otworzyć ją tam.",
+          "remote_refused": "Salesbuildr nie przyjął wartości z AlgaPSA.",
+          "close_gate": "AlgaPSA nie może oznaczyć tej szansy sprzedaży jako wygranej.",
+          "changed_again": "Szansa sprzedaży zmieniła się po wyświetleniu lub podjęciu decyzji. Sprawdź wartości i wybierz ponownie."
+        }
       }
     }
   },

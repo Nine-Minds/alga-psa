@@ -3,7 +3,9 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { getVisibleIntegrationCategoryIds } from '@alga-psa/integrations/lib/calendarAvailability';
 import { isReservedInboundWebhookIntegrationType } from 'server/src/lib/inboundWebhooks/reservedIntegrationTypes';
-import { SALESBUILDR_RECORD_STATUSES, SALESBUILDR_SYNC_JOB, type SalesbuildrErrorCode } from '@alga-psa/ee-salesbuildr/lib/contracts';
+import {
+  SALESBUILDR_APPLY_JOB, SALESBUILDR_INBOUND_STATUSES, SALESBUILDR_OPPORTUNITY_CODES, SALESBUILDR_ORDER_CODES, SALESBUILDR_PHASES, SALESBUILDR_RECORD_STATUSES, SALESBUILDR_SYNC_JOB, type SalesbuildrErrorCode,
+} from '@alga-psa/ee-salesbuildr/lib/contracts';
 
 const root = path.resolve(__dirname, '../../../../../../..');
 const read = (file: string) => fs.readFileSync(path.join(root, file), 'utf8');
@@ -24,6 +26,13 @@ describe('where the work runs', () => {
     expect(server).toContain(`name: '${SALESBUILDR_SYNC_JOB}'`);
     expect(server).toContain('salesbuildr-sync runs in the Temporal worker');
     expect(server).not.toContain('runSalesbuildrSyncJob');
+  });
+
+  it('forwards the second half to the server, which owns the only handler that writes AlgaPSA records', () => {
+    expect(worker).toMatch(/registerJobHandlerForActivities\(\s*SALESBUILDR_APPLY_JOB,\s*forwardJobToServerAndAwait\(\s*SALESBUILDR_APPLY_JOB/);
+    expect(read('server/src/lib/jobs/registerAllHandlers.ts')).toContain('name: SALESBUILDR_APPLY_JOB,');
+    expect(read('server/src/lib/jobs/handlers/salesbuildrApplyHandler.ts')).toContain(`'${SALESBUILDR_APPLY_JOB}'`);
+    for (const file of sources('ee/packages/salesbuildr/src')) expect(read(file), file).not.toMatch(/orderedQuoteImport|opportunities\/lib/);
   });
 
   it('fails the worker build and image when the job cannot load', () => {
@@ -58,9 +67,9 @@ describe('editions', () => {
   });
 });
 
-it('adds no REST route or download', () => {
+it('adds the webhook and no other route', () => {
   const routes = [...sources('server/src/app/api'), ...sources('ee/server/src/app/api')].filter((file) => /salesbuildr/i.test(file));
-  expect(routes).toEqual([]);
+  expect(routes).toEqual(['server/src/app/api/webhooks/salesbuildr/route.ts', 'ee/server/src/app/api/webhooks/salesbuildr/route.ts']);
   expect(isReservedInboundWebhookIntegrationType('salesbuildr')).toBe(true);
 });
 
@@ -77,7 +86,13 @@ describe('text', () => {
     const en = integrations('en');
     expect(Object.keys(en.errors).sort()).toEqual(Object.keys(codes).sort());
     expect(Object.keys(en.records.statuses).sort()).toEqual([...SALESBUILDR_RECORD_STATUSES].sort());
-    const sync = read('ee/packages/salesbuildr/src/lib/sync.ts');
+    expect(Object.keys(en.phases).sort()).toEqual([...SALESBUILDR_PHASES].sort());
+    expect(Object.keys(en.orders.statuses).sort()).toEqual([...SALESBUILDR_INBOUND_STATUSES].sort());
+    expect(Object.keys(en.orders.codes).sort()).toEqual([...SALESBUILDR_ORDER_CODES].sort());
+    // Every opportunity code is either a note on the row or a text in the dialog.
+    expect([...Object.keys(en.records.issues).filter((issue) => !['no_price', 'no_category'].includes(issue)), ...Object.keys(en.conflict.codes)].sort())
+      .toEqual([...SALESBUILDR_OPPORTUNITY_CODES].sort());
+    const sync = ['sync', 'opportunitySync', 'opportunityReconcile'].map((name) => read(`ee/packages/salesbuildr/src/lib/${name}.ts`)).join('\n');
     for (const issue of Object.keys(en.records.issues)) expect(sync).toContain(`'${issue}'`);
     for (const issue of Object.keys(en.records.stockIssues)) expect(sync).toContain(`'${issue}'`);
   });
@@ -92,8 +107,11 @@ describe('text', () => {
 
   it('uses only keys that exist', () => {
     const en = integrations('en');
-    for (const file of ['SalesbuildrIntegrationSettings.tsx', 'salesbuildr/SalesbuildrSyncSettings.tsx', 'salesbuildr/SalesbuildrMappingManager.tsx']) {
-      for (const match of read(`ee/server/src/components/settings/integrations/${file}`).matchAll(/t\('integrations\.salesbuildr\.([\w.]+)'/g)) {
+    const screens = 'ee/server/src/components/settings/integrations';
+    const files = [`${screens}/SalesbuildrIntegrationSettings.tsx`, ...sources(`${screens}/salesbuildr`)];
+    expect(files.length).toBeGreaterThan(6);
+    for (const file of files) {
+      for (const match of read(file).matchAll(/'integrations\.salesbuildr\.([\w.]+)'/g)) {
         expect(match[1].split('.').reduce((node: any, key) => node?.[key], en), match[1]).toEqual(expect.any(String));
       }
     }

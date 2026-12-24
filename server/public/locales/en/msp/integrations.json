@@ -5145,7 +5145,7 @@
         "description": "The Salesbuildr integration is available in Enterprise Edition."
       },
       "title": "Salesbuildr",
-      "description": "AlgaPSA sends clients, contacts, products with prices, and stock levels to your Salesbuildr account. Nothing is read back beyond matching records.",
+      "description": "AlgaPSA sends clients, contacts, products with prices, and stock levels to your Salesbuildr account. It can also import orders from Salesbuildr and keep opportunities the same on both sides.",
       "loading": "Loading Salesbuildr settings...",
       "connection": {
         "active": "Connected",
@@ -5161,13 +5161,16 @@
         "disconnect": "Disconnect",
         "disconnected": "Salesbuildr is disconnected.",
         "disconnectTitle": "Disconnect Salesbuildr?",
-        "disconnectMessage": "The API key is deleted and syncing stops. Records in Salesbuildr stay as they are, and the links are kept in case you connect the same account again."
+        "disconnectMessage": "The API key and the webhook secret are deleted and syncing stops. Records in Salesbuildr stay as they are, and the links are kept in case you connect the same account again."
       },
       "phases": {
         "client": "Companies",
         "contact": "Contacts",
         "service": "Products",
-        "stock": "Stock"
+        "stock": "Stock",
+        "incoming": "Reading from Salesbuildr",
+        "opportunity": "Opportunities",
+        "report": "Order results sent back"
       },
       "status": {
         "title": "Sync status",
@@ -5196,8 +5199,10 @@
           "checked": "Checked",
           "sent": "Sent",
           "attention": "Need attention",
-          "finished": "Finished"
-        }
+          "finished": "Finished",
+          "conflicts": "Conflicts"
+        },
+        "opportunitiesToReview": "Opportunities to review: {{opportunities}}. You can decide in the mapping below."
       },
       "setup": {
         "help": "Review the matches below first. Nothing is created or changed in Salesbuildr until you finish setup.",
@@ -5208,7 +5213,7 @@
       },
       "settings": {
         "title": "Sync settings",
-        "description": "What is sent to Salesbuildr, and how often.",
+        "description": "What AlgaPSA and Salesbuildr exchange, and how often.",
         "interval": "Sync every",
         "intervalOption": "{{minutes}} minutes",
         "defaultCategory": "Default Salesbuildr category",
@@ -5226,7 +5231,41 @@
         "locationIdsHelp": "Salesbuildr does not list its locations, so ask Salesbuildr for the ID of each one. Locations without an ID are not sent.",
         "locationIdPlaceholder": "Salesbuildr location ID",
         "save": "Save settings",
-        "saved": "Settings saved."
+        "saved": "Settings saved.",
+        "owner": {
+          "current": "New records are created under the name of {{name}}, who turned this on.",
+          "you": "New records will be created under your name.",
+          "unusable": "{{name}} can no longer create these records, so nothing is imported. Save the settings to have them created under your name.",
+          "missing": "The user who turned this on no longer exists, so nothing is imported. Save the settings to have new records created under your name."
+        },
+        "intake": {
+          "enabled": "Import orders from Salesbuildr",
+          "enabledHelp": "When a client orders a quote in Salesbuildr, AlgaPSA adds it as an accepted quote and creates what you choose below. Orders placed before you turn this on are not imported.",
+          "products": "One-time products",
+          "productsSalesOrder": "Add to a draft sales order",
+          "productsTicket": "Add as materials to a new ticket for each order",
+          "keepOnQuote": "Keep on the quote only",
+          "board": "Board for the order tickets",
+          "boardPlaceholder": "Choose a board",
+          "recurring": "Recurring lines",
+          "recurringContract": "Add to a draft contract",
+          "win": "Mark the linked opportunity as won",
+          "createProducts": "Create products that AlgaPSA does not have",
+          "createProductsHelp": "When this is off, an order with an unknown product waits until you link the product.",
+          "serviceType": "Service type for new products",
+          "serviceTypePlaceholder": "Choose a service type"
+        },
+        "opportunities": {
+          "enabled": "Sync opportunities both ways",
+          "enabledHelp": "The stage, the outcome and the amounts are kept the same on both sides. The name, company, contact and expected close date always come from AlgaPSA.",
+          "conflictHint": "When both sides change the same thing, nothing is written. The opportunity is flagged below and waits for you to choose which side to keep.",
+          "create": "Create opportunities in AlgaPSA that start in Salesbuildr",
+          "stages": "Salesbuildr stage for each AlgaPSA stage",
+          "loadStages": "Load stages",
+          "stagesHelp": "Salesbuildr does not list its stages, so they are taken from your opportunities there. Choose the stages before you turn this on, so that fewer opportunities need a review.",
+          "noStages": "No stages found. Create an opportunity in Salesbuildr in each stage you use, then load them again.",
+          "stageNotSynced": "Stage is not synced"
+        }
       },
       "records": {
         "title": "Record mapping",
@@ -5259,7 +5298,8 @@
           "excluded": "Excluded",
           "synced": "Synced",
           "error": "Problem",
-          "inactive": "Inactive in Salesbuildr"
+          "inactive": "Inactive in Salesbuildr",
+          "conflict": "Conflict"
         },
         "actions": {
           "confirm": "Confirm",
@@ -5267,11 +5307,16 @@
           "exclude": "Exclude",
           "include": "Include again",
           "change": "Choose another",
-          "retry": "Retry"
+          "retry": "Retry",
+          "review": "Review"
         },
         "issues": {
           "no_price": "No price applies today in your default currency, so the product is not offered.",
-          "no_category": "Choose a default Salesbuildr category before this product can be created."
+          "no_category": "Choose a default Salesbuildr category before this product can be created.",
+          "stage_unmapped": "The stage is not synced because it has no counterpart in the settings.",
+          "currency_mismatch": "The amounts are not synced because the currencies differ.",
+          "both_quote_driven": "The amounts are not synced because a quote sets them on both sides.",
+          "remote_deleted": "The opportunity was deleted in Salesbuildr."
         },
         "stockIssues": {
           "no_cost": "Stock is not sent: the product has no cost in your default currency.",
@@ -5283,12 +5328,13 @@
           "search": "Search Salesbuildr",
           "noResults": "Nothing found.",
           "select": "Link"
-        }
+        },
+        "applying": "Applying your choice"
       },
       "errors": {
         "not_configured": "Salesbuildr is not set up yet.",
         "invalid_host": "Enter an address like https://yourcompany.salesbuildr.com or https://yourcompany.eu1-salesbuildr.com.",
-        "invalid_settings": "These settings are not valid. Check that at least one stock location is selected.",
+        "invalid_settings": "These settings are not valid. Check the stock locations, the board for order tickets and the service type for new products.",
         "missing_api_key": "Enter the Salesbuildr API key. A different address needs its own key.",
         "unauthorized": "Salesbuildr refused the API key.",
         "forbidden": "You do not have permission to do this, or the API key lacks access.",
@@ -5305,6 +5351,116 @@
         "tier": "Salesbuildr needs the Pro plan.",
         "cancelled": "The request was cancelled.",
         "internal": "Something went wrong. Try again."
+      },
+      "webhook": {
+        "title": "Webhook",
+        "description": "Salesbuildr can tell AlgaPSA about orders and opportunities as they happen. Without the webhook they arrive with the next scheduled sync.",
+        "enable": "Set up webhook",
+        "refused": "A delivery with a wrong secret was refused at {{time}}. Check the header value in Salesbuildr.",
+        "received": "Last delivery {{time}}: {{event}}",
+        "waiting": "Waiting for the first delivery from Salesbuildr.",
+        "help": "Add a webhook in Salesbuildr with this address and these events, then add a custom header with the name and secret below.",
+        "url": "Webhook address",
+        "events": "Events",
+        "header": "Header name",
+        "secret": "Header value (secret)",
+        "copy": "Copy",
+        "copied": "Copied",
+        "copyField": "Copy: {{field}}",
+        "showSecret": "Show secret",
+        "replaceSecret": "Replace secret",
+        "replaceTitle": "Replace the webhook secret?",
+        "replaceMessage": "Deliveries are refused until you enter the new secret in Salesbuildr. Orders are still found by the scheduled sync."
+      },
+      "orders": {
+        "title": "Orders from Salesbuildr",
+        "description": "What became of each ordered quote.",
+        "counts": "Imported: {{imported}} · Waiting: {{waiting}} · Need attention: {{attention}}",
+        "lastImported": "Last imported: {{order}} ({{time}})",
+        "attentionOnly": "Only orders that need attention",
+        "empty": "No orders yet.",
+        "notWaiting": "This order is already being imported, or has been. Reload the page to see its status.",
+        "retry": "Retry",
+        "ignore": "Ignore",
+        "importAnyway": "Import after all",
+        "columns": {
+          "order": "Order",
+          "received": "Received",
+          "status": "Status",
+          "actions": "Actions"
+        },
+        "statuses": {
+          "pending_fetch": "Waiting to be read",
+          "pending_apply": "Waiting to be imported",
+          "imported": "Imported",
+          "attention": "Needs attention",
+          "failed": "Failed",
+          "ignored": "Ignored"
+        },
+        "result": {
+          "quote": "Quote {{number}}",
+          "contract": "Contract",
+          "salesOrder": "Sales order {{number}}",
+          "ticket": "Ticket {{number}}",
+          "opportunity": "Opportunity",
+          "openLines": "Lines that are only on the quote: {{lines}}."
+        },
+        "steps": {
+          "contract": "The contract was not created.",
+          "products": "The products were not added.",
+          "opportunity": "The opportunity was not marked as won."
+        },
+        "codes": {
+          "unknown_company": "The company is not linked to a client. Link it in the mapping below, then retry.",
+          "unknown_product": "A product is not linked. Link it in the mapping below, or allow new products, then retry.",
+          "fractional_quantity": "A quantity is not a whole number.",
+          "invalid_price": "A price is missing or cannot be read.",
+          "unknown_term": "AlgaPSA does not have this billing term.",
+          "recurring_free_text": "A recurring line has no product. Give it a product in Salesbuildr, then retry.",
+          "no_lines": "The quote has no lines.",
+          "no_acting_user": "The user who turned on order import can no longer create records. Save the settings to take over, then retry.",
+          "forbidden": "The user who turned on order import lacks a permission that this order needs.",
+          "refused": "AlgaPSA could not accept the quote.",
+          "fetch_failed": "The quote could not be read from Salesbuildr.",
+          "internal": "Something went wrong. It is tried again on the next sync.",
+          "total_mismatch": "The totals in Salesbuildr and AlgaPSA differ. Check the quote.",
+          "contact_not_linked": "The contact is not linked, so the quote has none.",
+          "opportunity_not_linked": "The opportunity is not linked, so the quote has none.",
+          "content_changed": "The quote was changed in Salesbuildr after it was imported."
+        }
+      },
+      "conflict": {
+        "title": "Review {{name}}",
+        "loading": "Loading both sides...",
+        "asOf": "Salesbuildr values as of {{time}}",
+        "gone": "This opportunity no longer needs a decision.",
+        "saved": "Saved. Your choice is being applied.",
+        "apply": "Apply",
+        "applyHelp": "Your choice is applied by a sync that starts right away. In AlgaPSA the change is recorded under your name.",
+        "amounts": "{{monthly}} per month, {{onetime}} one-time",
+        "noStage": "No stage",
+        "nothingToDecide": "Nothing to decide here.",
+        "lossReasonPlaceholder": "Choose a reason",
+        "items": {
+          "progress": "Stage and outcome",
+          "value": "Amounts"
+        },
+        "keep": {
+          "alga": "Keep AlgaPSA",
+          "salesbuildr": "Keep Salesbuildr",
+          "leave": "Leave both as they are"
+        },
+        "again": {
+          "alga": "Try again to send the AlgaPSA value",
+          "salesbuildr": "Try again to use the Salesbuildr value"
+        },
+        "codes": {
+          "alga_closed": "AlgaPSA cannot reopen a closed opportunity.",
+          "remote_closed": "AlgaPSA cannot reopen an opportunity in Salesbuildr. Reopen it there.",
+          "remote_refused": "Salesbuildr did not accept the AlgaPSA value.",
+          "close_gate": "AlgaPSA could not mark the opportunity as won.",
+          "changed_again": "The opportunity changed after it was shown or decided. Check the values and choose again."
+        }
       }
     }
   },
