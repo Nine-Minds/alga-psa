@@ -14,7 +14,12 @@ export function isNumberPendingExternal(invoice: { invoice_number_source?: strin
 }
 
 /**
- * Decide the numbering mode a newly finalized invoice records (alga-2026-0002746).
+ * Decide the numbering mode a finalized invoice records (alga-2026-0002746).
+ *
+ * An invoice already `external` stays `external`: once the accounting system
+ * has numbered it, that number is permanent, so re-finalizing after an
+ * unfinalize never downgrades it. This is checked first, before any setting or
+ * integration lookup.
  *
  * `pending_external` only when the invoice type exports to Xero (not a
  * prepayment, not a credit note) and the connected integration resolves to a
@@ -29,9 +34,13 @@ export function isNumberPendingExternal(invoice: { invoice_number_source?: strin
 export async function resolveInitialInvoiceNumberSource(
   trx: Knex | Knex.Transaction,
   tenant: string,
-  invoice: { invoice_type?: string | null; is_prepayment?: boolean | null },
+  invoice: { invoice_type?: string | null; is_prepayment?: boolean | null; invoice_number_source?: string | null },
   handlingKind: string | null | undefined
 ): Promise<InvoiceNumberSource> {
+  if (invoice.invoice_number_source === 'external') {
+    return 'external';
+  }
+
   if (
     handlingKind === 'negative_total' ||
     handlingKind === 'prepayment' ||

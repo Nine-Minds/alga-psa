@@ -178,6 +178,7 @@ describe('invoice_number_source at finalize / unfinalize', () => {
     expect(await resolveInitialInvoiceNumberSource(db, tenant, { invoice_type: 'prepayment' }, 'prepayment')).toBe('alga');
     expect(await resolveInitialInvoiceNumberSource(db, tenant, { invoice_type: 'standard', is_prepayment: true }, null)).toBe('alga');
     expect(await resolveInitialInvoiceNumberSource(db, tenant, { invoice_type: 'standard' }, null)).toBe('pending_external');
+    expect(await resolveInitialInvoiceNumberSource(db, tenant, { invoice_type: 'standard', invoice_number_source: 'external' }, null)).toBe('external');
   });
 
   it('turning the setting off does not change existing rows', async () => {
@@ -212,5 +213,20 @@ describe('invoice_number_source at finalize / unfinalize', () => {
     const result = await unfinalizeInvoice(invoiceId);
     expect((result as any)?.success).toBe(true);
     expect(await sourceOf(invoiceId)).toBe('external');
+  });
+
+  it('re-finalizing an external invoice keeps it external and starts autopay', async () => {
+    const invoiceId = await seedDraft('EXT-REFIN');
+    await finalize(invoiceId);
+    await db('invoices').where({ tenant, invoice_id: invoiceId }).update({ invoice_number_source: 'external' });
+
+    const { unfinalizeInvoice } = await import('./invoiceModification');
+    const result = await unfinalizeInvoice(invoiceId);
+    expect((result as any)?.success).toBe(true);
+
+    autopaySpy.mockClear();
+    await finalize(invoiceId);
+    expect(await sourceOf(invoiceId)).toBe('external');
+    expect(autopaySpy).toHaveBeenCalledTimes(1);
   });
 });
