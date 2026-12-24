@@ -2055,7 +2055,10 @@
     "notConfigured": "Smart sökning är inte konfigurerad på den här servern",
     "failedCount": "Det gick inte att bedöma relevansen för {{count}} projekt",
     "unscored": "Det gick inte att bedöma relevansen",
-    "addOnRequired": "Smart sökning kräver tillägget AI Assistant"
+    "addOnRequired": "Smart sökning kräver tillägget AI Assistant",
+    "failed": "Smart sökning misslyckades",
+    "endedEarly": "Sökningen avslutades innan allt hade bedömts",
+    "interrupted": "Anslutningen stängdes innan sökningen var klar"
   },
   "dependencyGuard": {
     "blockedTitle": "Den här uppgiften är blockerad",

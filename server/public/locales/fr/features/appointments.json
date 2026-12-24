@@ -161,5 +161,6 @@
     "moreAria": "Afficher {{count}} de plus le {{date}}",
     "requestOnDate": "Demander un rendez-vous le {{date}}",
     "eventAtTime": "{{name}} à {{time}}"
-  }
+  },
+  "notAvailable": "N/D"
 }

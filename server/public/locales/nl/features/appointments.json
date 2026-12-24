@@ -161,5 +161,6 @@
     "moreAria": "Toon nog {{count}} op {{date}}",
     "requestOnDate": "Afspraak aanvragen op {{date}}",
     "eventAtTime": "{{name}} om {{time}}"
-  }
+  },
+  "notAvailable": "n.v.t."
 }

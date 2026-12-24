@@ -151,7 +151,21 @@
       "serviceUsageRecord": "Dienstnutzungsaufzeichnung",
       "serviceUsageRecords": "Dienstnutzungsaufzeichnungen",
       "bucketUsageRecord": "Nutzungsdatensatz für ein Stundenkontingent",
-      "bucketUsageRecords": "Nutzungsdatensätze für Stundenkontingente"
+      "bucketUsageRecords": "Nutzungsdatensätze für Stundenkontingente",
+      "surveyInvitation": "Umfrageeinladung",
+      "surveyInvitations": "Umfrageeinladungen",
+      "surveyResponse": "Umfrageantwort",
+      "surveyResponses": "Umfrageantworten",
+      "ticketMaterial": "Ticket-Material",
+      "ticketMaterials": "Ticket-Materialien",
+      "projectMaterial": "Projektmaterial",
+      "projectMaterials": "Projektmaterialien",
+      "assetAssociation": "Asset-Zuordnung",
+      "assetAssociations": "Asset-Zuordnungen",
+      "coManagedWorkspace": "Co-Managed-IT-Arbeitsbereich",
+      "coManagedWorkspaces": "Co-Managed-IT-Arbeitsbereiche",
+      "coManagedSeatArrangement": "Co-Managed-IT-Platzvereinbarung",
+      "coManagedSeatArrangements": "Co-Managed-IT-Platzvereinbarungen"
     },
     "deleteSelectedPrompt_one": "Sind Sie sicher, dass Sie {{count}} ausgewählten Kunden löschen möchten? Diese Aktion kann nicht rückgängig gemacht werden.",
     "deleteSelectedPrompt_other": "Sind Sie sicher, dass Sie {{count}} ausgewählte Kunden löschen möchten? Diese Aktion kann nicht rückgängig gemacht werden.",
@@ -335,7 +349,16 @@
     "marketplaceAllocations": "Abonnements & Zuweisungen",
     "taxId": "Steuer-ID",
     "tags": "Tags",
-    "inboundDestinationInactive": "{{name}} ({{shortName}}) [inaktiv]"
+    "inboundDestinationInactive": "{{name}} ({{shortName}}) [inaktiv]",
+    "entraSyncStatus": {
+      "queued": "Entra-Synchronisierung in Warteschlange",
+      "running": "Entra-Synchronisierung läuft",
+      "completed": "Entra-Synchronisierung abgeschlossen",
+      "failed": "Entra-Synchronisierung fehlgeschlagen",
+      "partial": "Entra-Synchronisierung mit Problemen abgeschlossen",
+      "other": "Entra-Synchronisierung: {{status}}",
+      "started": "Entra-Synchronisierung für diesen Kunden gestartet."
+    }
   },
   "clientCommandCenter": {
     "cards": {

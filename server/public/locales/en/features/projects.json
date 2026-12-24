@@ -2055,7 +2055,10 @@
     "notConfigured": "Smart search is not configured on this server",
     "failedCount": "{{count}} projects could not be scored",
     "unscored": "Could not be scored",
-    "addOnRequired": "Smart search requires the AI Assistant add-on"
+    "addOnRequired": "Smart search requires the AI Assistant add-on",
+    "failed": "Smart search failed",
+    "endedEarly": "The search ended before everything was scored",
+    "interrupted": "The connection closed before the search finished"
   },
   "dependencyGuard": {
     "blockedTitle": "This task is blocked",

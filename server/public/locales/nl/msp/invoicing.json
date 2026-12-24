@@ -3121,7 +3121,12 @@
       "badgeDragHint": "Sleep om dit blok te verplaatsen",
       "emptyText": "Tekst",
       "discounts": "Kortingen",
-      "placeholderContent": "Tijdelijke inhoud"
+      "placeholderContent": "Tijdelijke inhoud",
+      "optionalValue": "Optioneel",
+      "sampleValue": "Voorbeeldwaarde",
+      "sampleYes": "Ja",
+      "sampleNo": "Nee",
+      "layoutNotEvaluated": "De huidige lay-out kan niet worden geëvalueerd."
     },
     "dragOverlay": {
       "component": "Component"
@@ -3390,6 +3395,12 @@
       "valuePreview": {
         "items_one": "[{{count}} element]",
         "items_other": "[{{count}} elementen]"
+      },
+      "issues": {
+        "missingSource": "Kies een bronverzameling voordat u transformaties maakt.",
+        "missingOutput": "Stel een ID van de uitvoerbinding in voordat u transformaties bekijkt of opslaat.",
+        "missingOperations": "Voeg ten minste één transformatiebewerking toe voordat u de keten opslaat.",
+        "invalidSequence": "Bewerking \"{{id}}\" ({{type}}) kan niet worden uitgevoerd na gegroepeerde uitvoer."
       }
     },
     "tableEditor": {

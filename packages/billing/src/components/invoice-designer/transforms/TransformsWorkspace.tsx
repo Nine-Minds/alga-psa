@@ -42,6 +42,7 @@ import {
   cloneDesignerTransformWorkspace,
   suggestTransformOutputBindingId,
   validateDesignerTransformWorkspace,
+  type DesignerTransformValidationIssue,
 } from './transformWorkspace';
 
 type CollectionOption = {
@@ -179,6 +180,31 @@ const operationTypeLabel = (type: TemplateTransformOperation['type'], t: TFuncti
       return t('invoiceDesigner.transforms.operationTypes.totalsCompose', { defaultValue: 'Totals' });
     default:
       return type;
+  }
+};
+
+const describeValidationIssue = (
+  issue: DesignerTransformValidationIssue,
+  operations: TemplateTransformOperation[],
+  t: TFunction
+): string => {
+  switch (issue.code) {
+    case 'MISSING_SOURCE':
+      return t('invoiceDesigner.transforms.issues.missingSource', { defaultValue: 'Choose a source collection before authoring transforms.' });
+    case 'MISSING_OUTPUT':
+      return t('invoiceDesigner.transforms.issues.missingOutput', { defaultValue: 'Set an output binding ID before previewing or saving transforms.' });
+    case 'MISSING_OPERATIONS':
+      return t('invoiceDesigner.transforms.issues.missingOperations', { defaultValue: 'Add at least one transform operation before saving the pipeline.' });
+    case 'INVALID_SEQUENCE': {
+      const operation = operations.find((candidate) => candidate.id === issue.operationId);
+      return t('invoiceDesigner.transforms.issues.invalidSequence', {
+        defaultValue: 'Operation "{{id}}" ({{type}}) cannot run after grouped output.',
+        id: issue.operationId,
+        type: operation ? operationTypeLabel(operation.type, t) : '',
+      });
+    }
+    default:
+      return issue.message;
   }
 };
 
@@ -541,12 +567,14 @@ const TransformsWorkspace: React.FC<Props> = ({
         };
       }
       if (error instanceof Error) {
+        // The export refuses with the first validation issue, in English.
+        const refusedBy = transformValidationIssues.find((issue) => issue.message === error.message);
         return {
           issues: [
             {
               key: 'export-error',
               tone: 'destructive' as const,
-              text: error.message,
+              text: refusedBy ? describeValidationIssue(refusedBy, transforms.operations, t) : error.message,
             },
           ],
           rowPaths: [],
@@ -567,18 +595,18 @@ const TransformsWorkspace: React.FC<Props> = ({
         rows: [],
       };
     }
-  }, [nodes, previewData, t, workspaceSnapshot]);
+  }, [nodes, previewData, t, transforms.operations, transformValidationIssues, workspaceSnapshot]);
 
   const combinedIssues = useMemo(
     () => [
       ...transformValidationIssues.map((issue, index) => ({
         key: `${issue.code}-${issue.operationId ?? 'global'}-${index}`,
         tone: issue.code === 'INVALID_SEQUENCE' ? ('destructive' as const) : ('warning' as const),
-        text: issue.message,
+        text: describeValidationIssue(issue, transforms.operations, t),
       })),
       ...outputPreview.issues,
     ],
-    [outputPreview.issues, transformValidationIssues]
+    [outputPreview.issues, t, transforms.operations, transformValidationIssues]
   );
 
   const updateTransforms = (updater: (current: typeof transforms) => typeof transforms, commit = true) => {

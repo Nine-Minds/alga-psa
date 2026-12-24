@@ -431,7 +431,7 @@ export function UserManagementSettings() {
       dataIndex: 'phone',
       width: '12%',
       render: (value, record) => (
-        <PhoneText value={record.phone} fallback="N/A" />
+        <PhoneText value={record.phone} fallback={tProfile('account.notAvailable', { defaultValue: 'N/A' })} />
       ),
     },
     {

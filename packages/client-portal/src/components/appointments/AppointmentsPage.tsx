@@ -190,7 +190,7 @@ export default function AppointmentsPage() {
               month: 'short', day: 'numeric', year: 'numeric',
               hour: '2-digit', minute: '2-digit',
             })
-          : 'N/A';
+          : t('notAvailable', { defaultValue: 'N/A' });
 
         return (
           <div className="text-sm">
@@ -492,7 +492,7 @@ export default function AppointmentsPage() {
                               weekday: 'long', month: 'long', day: 'numeric', year: 'numeric',
                               hour: '2-digit', minute: '2-digit',
                             })
-                          : 'N/A';
+                          : t('notAvailable', { defaultValue: 'N/A' });
                       })()}
                     </div>
                     <div className="text-sm text-gray-600 mt-1">

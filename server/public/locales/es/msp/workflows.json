@@ -837,7 +837,10 @@
       "statusAgeRepeatEvery": "Repetir cada (días)",
       "statusAgeNoActivity": "Solo si no ha habido actividad (comentarios o cambios de personas) durante ese tiempo",
       "statusAgeSummary": "Se ejecuta a diario a las {{time}} ({{timezone}}) para cada ticket que lleve el número de días indicado en el estado elegido",
-      "saveSettings": "Guardar configuración"
+      "saveSettings": "Guardar configuración",
+      "eventCategoryOther": "Otros",
+      "eventCategoryUnknown": "Evento desconocido",
+      "unknownEventOption": "Evento desconocido ({{eventName}})"
     },
     "stepPanel": {
       "readOnly": "Acceso de solo lectura: la edición de pasos está deshabilitada.",
@@ -1514,7 +1517,12 @@
       "copyPath": "Copiar {{path}}",
       "copied": "¡Copiado!",
       "noPreviousSteps": "No hay pasos anteriores con \"Guardar salida como\" configurado",
-      "globals": "Variables globales"
+      "globals": "Variables globales",
+      "transformedObject": "Salida del objeto transformado",
+      "environmentVariables": "Variables de entorno",
+      "workflowSecrets": "Secretos del flujo de trabajo",
+      "caughtErrorStep": "Error capturado por este bloque intentar/capturar",
+      "caughtErrorOption": "error (capturado por este bloque intentar/capturar)"
     },
     "logoAlt": "Logotipo del editor de flujos de trabajo",
     "nodes": {
@@ -1981,7 +1989,13 @@
     "toggleLabel": "Guardar salida",
     "placeholder": "p. ej. ticketDefaults",
     "copyPathTitle": "Copiar ruta completa",
-    "accessibleAs": "Accesible como:"
+    "accessibleAs": "Accesible como:",
+    "validation": {
+      "reservedName": "\"{{name}}\" es un nombre de variable reservado",
+      "pointerField": "Las rutas de guardado con puntero JSON deben apuntar a un campo de payload",
+      "pathShape": "La ruta de salida debe ser un nombre de variable o una ruta con ámbito como payload.result",
+      "segmentNames": "Los segmentos de la ruta deben comenzar con una letra y contener solo letras, números y guiones bajos"
+    }
   },
   "aiSchemaSection": {
     "heading": "Formato de respuesta de IA",
@@ -2149,6 +2163,14 @@
       "state": "Estado del flujo de trabajo",
       "traceId": "ID de seguimiento",
       "tags": "Etiquetas del flujo de trabajo"
+    },
+    "errorFields": {
+      "message": "Qué salió mal",
+      "code": "Código de error de la acción que falló, p. ej. NOT_FOUND",
+      "category": "Tipo de error, p. ej. ActionError o ValidationError",
+      "nodePath": "Qué paso falló",
+      "at": "Cuándo falló (ISO 8601)",
+      "details": "Detalles adicionales de la acción que falló"
     }
   },
   "sourceDataTree": {
@@ -2319,7 +2341,14 @@
     "partialMatchSuffix": "(nombre similar: compruebe antes de usar)",
     "kindMatchSuffix": "(mismo tipo de registro)",
     "kindMatchSuffixAn": "(también {{kind}})",
-    "kindMatchSuffixA": "(también {{kind}})"
+    "kindMatchSuffixA": "(también {{kind}})",
+    "compatibility": {
+      "exact": "Coincidencia exacta",
+      "coercible": "Se puede convertir",
+      "incompatible": "Tipos incompatibles",
+      "unknown": "Compatibilidad desconocida",
+      "unknownType": "desconocido"
+    }
   },
   "schemaReference": {
     "selectAction": "Seleccione una acción para ver su esquema de entrada/salida",

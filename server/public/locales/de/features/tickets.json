@@ -2513,7 +2513,10 @@
     "notConfigured": "Die intelligente Suche ist auf diesem Server nicht konfiguriert",
     "failedCount": "{{count}} Tickets konnten nicht bewertet werden",
     "unscored": "Nicht bewertet",
-    "addOnRequired": "Die intelligente Suche erfordert das KI-Assistent-Add-on"
+    "addOnRequired": "Die intelligente Suche erfordert das KI-Assistent-Add-on",
+    "failed": "Intelligente Suche fehlgeschlagen",
+    "endedEarly": "Die Suche wurde beendet, bevor alles bewertet war",
+    "interrupted": "Die Verbindung wurde getrennt, bevor die Suche abgeschlossen war"
   },
   "recurring": {
     "actions": {

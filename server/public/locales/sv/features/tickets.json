@@ -2513,7 +2513,10 @@
     "notConfigured": "Smart sökning är inte konfigurerad på den här servern",
     "failedCount": "Ej bedömda ärenden: {{count}}",
     "unscored": "Ej bedömt",
-    "addOnRequired": "Smart sökning kräver tillägget AI Assistant"
+    "addOnRequired": "Smart sökning kräver tillägget AI Assistant",
+    "failed": "Smart sökning misslyckades",
+    "endedEarly": "Sökningen avslutades innan allt hade bedömts",
+    "interrupted": "Anslutningen stängdes innan sökningen var klar"
   },
   "recurring": {
     "actions": {

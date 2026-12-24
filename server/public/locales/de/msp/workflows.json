@@ -837,7 +837,10 @@
       "statusAgeRepeatEvery": "Wiederholen alle (Tage)",
       "statusAgeNoActivity": "Nur wenn in dieser Zeit keine Aktivität (Kommentare oder Änderungen durch Personen) stattgefunden hat",
       "statusAgeSummary": "Läuft täglich um {{time}} ({{timezone}}) für jedes Ticket, das die festgelegte Anzahl von Tagen im gewählten Status war",
-      "saveSettings": "Einstellungen speichern"
+      "saveSettings": "Einstellungen speichern",
+      "eventCategoryOther": "Sonstige",
+      "eventCategoryUnknown": "Unbekanntes Ereignis",
+      "unknownEventOption": "Unbekanntes Ereignis ({{eventName}})"
     },
     "stepPanel": {
       "readOnly": "Schreibgeschützter Zugriff: Schrittbearbeitung ist deaktiviert.",
@@ -1514,7 +1517,12 @@
       "copyPath": "{{path}} kopieren",
       "copied": "Kopiert!",
       "noPreviousSteps": "Keine vorherigen Schritte mit konfigurierter Option „Ergebnis speichern als“",
-      "globals": "Globale Variablen"
+      "globals": "Globale Variablen",
+      "transformedObject": "Ausgabe des transformierten Objekts",
+      "environmentVariables": "Umgebungsvariablen",
+      "workflowSecrets": "Workflow-Geheimnisse",
+      "caughtErrorStep": "Von diesem Try/Catch abgefangener Fehler",
+      "caughtErrorOption": "error (von diesem Try/Catch abgefangen)"
     },
     "logoAlt": "Workflow-Editor-Logo",
     "nodes": {
@@ -1981,7 +1989,13 @@
     "toggleLabel": "Ausgabe speichern",
     "placeholder": "z. B. ticketDefaults",
     "copyPathTitle": "Vollständigen Pfad kopieren",
-    "accessibleAs": "Verfügbar als:"
+    "accessibleAs": "Verfügbar als:",
+    "validation": {
+      "reservedName": "„{{name}}“ ist ein reservierter Variablenname",
+      "pointerField": "JSON-Pointer-Speicherpfade müssen auf ein Payload-Feld verweisen",
+      "pathShape": "Der Ausgabepfad muss ein Variablenname oder ein Pfad mit Bereich wie payload.result sein",
+      "segmentNames": "Pfadsegmente sollten mit einem Buchstaben beginnen und nur Buchstaben, Zahlen und Unterstriche enthalten"
+    }
   },
   "aiSchemaSection": {
     "heading": "KI-Antwortformat",
@@ -2149,6 +2163,14 @@
       "state": "Workflow-Status",
       "traceId": "Trace-ID",
       "tags": "Workflow-Tags"
+    },
+    "errorFields": {
+      "message": "Was schiefgelaufen ist",
+      "code": "Fehlercode der fehlgeschlagenen Aktion, z. B. NOT_FOUND",
+      "category": "Art des Fehlers, z. B. ActionError oder ValidationError",
+      "nodePath": "Welcher Schritt fehlgeschlagen ist",
+      "at": "Wann der Fehler auftrat (ISO 8601)",
+      "details": "Weitere Details der fehlgeschlagenen Aktion"
     }
   },
   "sourceDataTree": {
@@ -2319,7 +2341,14 @@
     "partialMatchSuffix": "(ähnlicher Name: vor der Verwendung prüfen)",
     "kindMatchSuffix": "(gleiche Art von Datensatz)",
     "kindMatchSuffixAn": "(auch {{kind}})",
-    "kindMatchSuffixA": "(auch {{kind}})"
+    "kindMatchSuffixA": "(auch {{kind}})",
+    "compatibility": {
+      "exact": "Exakte Übereinstimmung",
+      "coercible": "Kann konvertiert werden",
+      "incompatible": "Inkompatible Typen",
+      "unknown": "Unbekannte Kompatibilität",
+      "unknownType": "unbekannt"
+    }
   },
   "schemaReference": {
     "selectAction": "Wählen Sie eine Aktion, um ihr Eingabe-/Ausgabeschema anzuzeigen",

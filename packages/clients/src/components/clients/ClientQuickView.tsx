@@ -443,7 +443,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
       try {
         const nextStatus = await fetchEntraSyncRunStatus(entraSyncRunId);
         if (cancelled || !nextStatus) return;
-        setEntraSyncStatus(formatEntraRunStatusLabel(nextStatus));
+        setEntraSyncStatus(formatEntraRunStatusLabel(nextStatus, t));
         if (isTerminalEntraRunStatus(nextStatus)) {
           setEntraSyncRunId(null);
           await refreshClientData();
@@ -974,7 +974,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
         return;
       }
 
-      const syncState = resolveEntraClientSyncStartState(result.data?.workflowId || result.data?.runId);
+      const syncState = resolveEntraClientSyncStartState(result.data?.workflowId || result.data?.runId, t);
       if (syncState.shouldPoll && syncState.runId) {
         setEntraSyncRunId(syncState.runId);
         setEntraSyncStatus(syncState.statusMessage);

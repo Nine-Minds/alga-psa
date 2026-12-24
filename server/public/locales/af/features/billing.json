@@ -624,5 +624,11 @@
       "creditCard": "Kredietkaart"
     },
     "tenantDefault": "Huurderverstek ({{value}})"
+  },
+  "dates": {
+    "notAvailable": "n.v.t.",
+    "invalidDate": "Ongeldige datum",
+    "unknownStart": "Begindatum onbekend",
+    "unknownEnd": "Einddatum onbekend"
   }
 }

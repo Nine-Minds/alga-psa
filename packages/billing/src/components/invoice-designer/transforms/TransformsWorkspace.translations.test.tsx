@@ -96,4 +96,27 @@ describe('TransformsWorkspace operation summaries', () => {
     expect(screen.getAllByText(/\[2 elementy\]/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/\[5 elementów\]/).length).toBeGreaterThan(0);
   });
+
+  it('explains an incomplete pipeline in the language of the reader', async () => {
+    await renderOperations('de');
+    act(() => {
+      useInvoiceDesignerStore.getState().setTransforms({ sourceBindingId: '', outputBindingId: '', operations: [filterOn('one', ['a'])] });
+    });
+
+    expect(screen.getAllByText('Wählen Sie eine Quellsammlung aus, bevor Sie Transformationen erstellen.').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Choose a source collection before authoring transforms.')).toBeNull();
+  });
+
+  it('names the operation that cannot follow a grouping', async () => {
+    await renderOperations('de');
+    act(() => {
+      useInvoiceDesignerStore.getState().setTransforms({
+        sourceBindingId: 'lineItems',
+        outputBindingId: 'lineItems.shaped',
+        operations: [{ id: 'by-category', type: 'group', key: 'category' }, filterOn('late', ['a'])],
+      });
+    });
+
+    expect(screen.getAllByText('Der Vorgang „late“ (Filter) kann nicht nach einer gruppierten Ausgabe ausgeführt werden.').length).toBeGreaterThan(0);
+  });
 });

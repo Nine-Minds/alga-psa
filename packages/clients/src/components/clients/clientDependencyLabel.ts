@@ -11,6 +11,13 @@ const DEPENDENCY_KEYS: Record<string, [string, string, string, string]> = {
   asset: ['clientsPage.dependency.asset', 'asset', 'clientsPage.dependency.assets', 'assets'],
   usage: ['clientsPage.dependency.serviceUsageRecord', 'service usage record', 'clientsPage.dependency.serviceUsageRecords', 'service usage records'],
   bucket_usage: ['clientsPage.dependency.bucketUsageRecord', 'bucket usage record', 'clientsPage.dependency.bucketUsageRecords', 'bucket usage records'],
+  survey_invitation: ['clientsPage.dependency.surveyInvitation', 'survey invitation', 'clientsPage.dependency.surveyInvitations', 'survey invitations'],
+  survey_response: ['clientsPage.dependency.surveyResponse', 'survey response', 'clientsPage.dependency.surveyResponses', 'survey responses'],
+  ticket_material: ['clientsPage.dependency.ticketMaterial', 'ticket material', 'clientsPage.dependency.ticketMaterials', 'ticket materials'],
+  project_material: ['clientsPage.dependency.projectMaterial', 'project material', 'clientsPage.dependency.projectMaterials', 'project materials'],
+  asset_association: ['clientsPage.dependency.assetAssociation', 'asset association', 'clientsPage.dependency.assetAssociations', 'asset associations'],
+  co_managed_workspace: ['clientsPage.dependency.coManagedWorkspace', 'co-managed IT workspace', 'clientsPage.dependency.coManagedWorkspaces', 'co-managed IT workspaces'],
+  co_managed_seat_arrangement: ['clientsPage.dependency.coManagedSeatArrangement', 'co-managed IT seat arrangement', 'clientsPage.dependency.coManagedSeatArrangements', 'co-managed IT seat arrangements'],
 };
 
 export function clientDependencyLabel(type: string, count: number, fallback: string, t: TFunction): string {

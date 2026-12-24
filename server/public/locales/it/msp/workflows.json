@@ -837,7 +837,10 @@
       "statusAgeRepeatEvery": "Ripeti ogni (giorni)",
       "statusAgeNoActivity": "Solo se non c'è stata alcuna attività (commenti o modifiche da parte di persone) per quel periodo",
       "statusAgeSummary": "Viene eseguito ogni giorno alle {{time}} ({{timezone}}) per ogni ticket che è rimasto nello stato scelto per il numero di giorni impostato",
-      "saveSettings": "Salva impostazioni"
+      "saveSettings": "Salva impostazioni",
+      "eventCategoryOther": "Altro",
+      "eventCategoryUnknown": "Evento sconosciuto",
+      "unknownEventOption": "Evento sconosciuto ({{eventName}})"
     },
     "stepPanel": {
       "readOnly": "Accesso in sola lettura: la modifica dei passaggi è disabilitata.",
@@ -1514,7 +1517,12 @@
       "copyPath": "Copia {{path}}",
       "copied": "Copiato!",
       "noPreviousSteps": "Nessun passaggio precedente con \"Salva risultato come\" configurato",
-      "globals": "Variabili globali"
+      "globals": "Variabili globali",
+      "transformedObject": "Output dell'oggetto trasformato",
+      "environmentVariables": "Variabili d'ambiente",
+      "workflowSecrets": "Segreti del workflow",
+      "caughtErrorStep": "Errore intercettato da questo try/catch",
+      "caughtErrorOption": "error (intercettato da questo try/catch)"
     },
     "logoAlt": "Logo dell'editor di workflow",
     "nodes": {
@@ -1981,7 +1989,13 @@
     "toggleLabel": "Salva output",
     "placeholder": "es. ticketDefaults",
     "copyPathTitle": "Copia percorso completo",
-    "accessibleAs": "Accessibile come:"
+    "accessibleAs": "Accessibile come:",
+    "validation": {
+      "reservedName": "\"{{name}}\" è un nome di variabile riservato",
+      "pointerField": "I percorsi di salvataggio con puntatore JSON devono indicare un campo payload",
+      "pathShape": "Il percorso di output deve essere un nome di variabile o un percorso con ambito come payload.result",
+      "segmentNames": "I segmenti del percorso devono iniziare con una lettera e contenere solo lettere, numeri e trattini bassi"
+    }
   },
   "aiSchemaSection": {
     "heading": "Formato risposta AI",
@@ -2149,6 +2163,14 @@
       "state": "Stato del workflow",
       "traceId": "ID traccia",
       "tags": "Tag del workflow"
+    },
+    "errorFields": {
+      "message": "Che cosa è andato storto",
+      "code": "Codice di errore dell'azione non riuscita, ad es. NOT_FOUND",
+      "category": "Tipo di errore, ad es. ActionError o ValidationError",
+      "nodePath": "Quale passaggio non è riuscito",
+      "at": "Quando si è verificato l'errore (ISO 8601)",
+      "details": "Dettagli aggiuntivi dell'azione non riuscita"
     }
   },
   "sourceDataTree": {
@@ -2319,7 +2341,14 @@
     "partialMatchSuffix": "(nome simile: verifica prima di usare)",
     "kindMatchSuffix": "(stesso tipo di record)",
     "kindMatchSuffixAn": "(anche di tipo {{kind}})",
-    "kindMatchSuffixA": "(anche di tipo {{kind}})"
+    "kindMatchSuffixA": "(anche di tipo {{kind}})",
+    "compatibility": {
+      "exact": "Corrispondenza esatta",
+      "coercible": "Può essere convertito",
+      "incompatible": "Tipi incompatibili",
+      "unknown": "Compatibilità sconosciuta",
+      "unknownType": "sconosciuto"
+    }
   },
   "schemaReference": {
     "selectAction": "Seleziona un’azione per vederne lo schema di input/output",

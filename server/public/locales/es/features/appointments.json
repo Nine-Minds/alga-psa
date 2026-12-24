@@ -161,5 +161,6 @@
     "moreAria": "Mostrar {{count}} más el {{date}}",
     "requestOnDate": "Solicitar cita el {{date}}",
     "eventAtTime": "{{name}} a las {{time}}"
-  }
+  },
+  "notAvailable": "N/D"
 }

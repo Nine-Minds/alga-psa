@@ -145,11 +145,25 @@
       "interaction": "interazione",
       "interactions": "interazioni",
       "asset": "asset",
-      "assets": "attività",
+      "assets": "asset",
       "serviceUsageRecord": "registro dell'utilizzo del servizio",
       "serviceUsageRecords": "registri di utilizzo del servizio",
       "bucketUsageRecord": "record di utilizzo del pacchetto ore",
-      "bucketUsageRecords": "record di utilizzo dei pacchetti ore"
+      "bucketUsageRecords": "record di utilizzo dei pacchetti ore",
+      "surveyInvitation": "invito al sondaggio",
+      "surveyInvitations": "inviti ai sondaggi",
+      "surveyResponse": "risposta al sondaggio",
+      "surveyResponses": "risposte ai sondaggi",
+      "ticketMaterial": "materiale del ticket",
+      "ticketMaterials": "materiali dei ticket",
+      "projectMaterial": "materiale del progetto",
+      "projectMaterials": "materiali dei progetti",
+      "assetAssociation": "associazione di asset",
+      "assetAssociations": "associazioni di asset",
+      "coManagedWorkspace": "area di lavoro IT in co-gestione",
+      "coManagedWorkspaces": "aree di lavoro IT in co-gestione",
+      "coManagedSeatArrangement": "accordo di postazioni IT in co-gestione",
+      "coManagedSeatArrangements": "accordi di postazioni IT in co-gestione"
     },
     "deleteSelectedPrompt_one": "Sei sicuro di voler eliminare {{count}} cliente selezionato? Questa azione non può essere annullata.",
     "deleteSelectedPrompt_other": "Sei sicuro di voler eliminare {{count}} clienti selezionati? Questa azione non può essere annullata.",
@@ -335,7 +349,16 @@
     "marketplaceAllocations": "Abbonamenti e allocazioni",
     "taxId": "Partita IVA",
     "tags": "Tag",
-    "inboundDestinationInactive": "{{name}} ({{shortName}}) [inattivo]"
+    "inboundDestinationInactive": "{{name}} ({{shortName}}) [inattivo]",
+    "entraSyncStatus": {
+      "queued": "Sincronizzazione Entra in coda",
+      "running": "Sincronizzazione Entra in corso",
+      "completed": "Sincronizzazione Entra completata",
+      "failed": "Sincronizzazione Entra non riuscita",
+      "partial": "Sincronizzazione Entra completata con problemi",
+      "other": "Sincronizzazione Entra: {{status}}",
+      "started": "Sincronizzazione Entra avviata per questo cliente."
+    }
   },
   "clientCommandCenter": {
     "cards": {

@@ -150,8 +150,22 @@
       "assets": "assets",
       "serviceUsageRecord": "servicegebruiksrecord",
       "serviceUsageRecords": "servicegebruiksrecords",
-      "bucketUsageRecord": "record voor emmergebruik",
-      "bucketUsageRecords": "registraties van emmergebruik"
+      "bucketUsageRecord": "registratie van urenbundelgebruik",
+      "bucketUsageRecords": "registraties van urenbundelgebruik",
+      "surveyInvitation": "enquête-uitnodiging",
+      "surveyInvitations": "enquête-uitnodigingen",
+      "surveyResponse": "enquêtereactie",
+      "surveyResponses": "enquêtereacties",
+      "ticketMaterial": "ticketmateriaal",
+      "ticketMaterials": "ticketmaterialen",
+      "projectMaterial": "projectmateriaal",
+      "projectMaterials": "projectmaterialen",
+      "assetAssociation": "assetkoppeling",
+      "assetAssociations": "assetkoppelingen",
+      "coManagedWorkspace": "werkruimte voor co-managed IT",
+      "coManagedWorkspaces": "werkruimten voor co-managed IT",
+      "coManagedSeatArrangement": "seatregeling voor co-managed IT",
+      "coManagedSeatArrangements": "seatregelingen voor co-managed IT"
     },
     "deleteSelectedPrompt_one": "Weet u zeker dat u {{count}} geselecteerde klant wilt verwijderen? Deze actie kan niet ongedaan worden gemaakt.",
     "deleteSelectedPrompt_other": "Weet u zeker dat u {{count}} geselecteerde klanten wilt verwijderen? Deze actie kan niet ongedaan worden gemaakt.",
@@ -335,7 +349,16 @@
     "marketplaceAllocations": "Abonnementen & toewijzingen",
     "taxId": "Btw-nummer",
     "tags": "Labels",
-    "inboundDestinationInactive": "{{name}} ({{shortName}}) [inactief]"
+    "inboundDestinationInactive": "{{name}} ({{shortName}}) [inactief]",
+    "entraSyncStatus": {
+      "queued": "Entra-synchronisatie in wachtrij",
+      "running": "Entra-synchronisatie wordt uitgevoerd",
+      "completed": "Entra-synchronisatie voltooid",
+      "failed": "Entra-synchronisatie mislukt",
+      "partial": "Entra-synchronisatie voltooid met problemen",
+      "other": "Entra-synchronisatie: {{status}}",
+      "started": "Entra-synchronisatie gestart voor deze klant."
+    }
   },
   "clientCommandCenter": {
     "cards": {

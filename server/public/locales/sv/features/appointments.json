@@ -161,5 +161,6 @@
     "on": "den",
     "declined": "Avböjd:",
     "invalidDateTime": "Ogiltigt datum eller klockslag"
-  }
+  },
+  "notAvailable": "Saknas"
 }

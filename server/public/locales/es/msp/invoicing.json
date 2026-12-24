@@ -3158,7 +3158,12 @@
       "badgeDragHint": "Arrastra para mover este bloque",
       "emptyText": "Texto",
       "discounts": "Descuentos",
-      "placeholderContent": "Contenido de ejemplo"
+      "placeholderContent": "Contenido de ejemplo",
+      "optionalValue": "Opcional",
+      "sampleValue": "Valor de ejemplo",
+      "sampleYes": "Sí",
+      "sampleNo": "No",
+      "layoutNotEvaluated": "No se puede evaluar el diseño actual."
     },
     "dragOverlay": {
       "component": "Componente"
@@ -3427,6 +3432,12 @@
       "valuePreview": {
         "items_one": "[{{count}} elemento]",
         "items_other": "[{{count}} elementos]"
+      },
+      "issues": {
+        "missingSource": "Elija una colección de origen antes de crear transformaciones.",
+        "missingOutput": "Establezca un ID de vinculación de salida antes de previsualizar o guardar transformaciones.",
+        "missingOperations": "Agregue al menos una operación de transformación antes de guardar la secuencia.",
+        "invalidSequence": "La operación \"{{id}}\" ({{type}}) no se puede ejecutar después de una salida agrupada."
       }
     },
     "tableEditor": {

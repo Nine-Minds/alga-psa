@@ -76,8 +76,8 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
       return null;
     }
 
-    return getRecurringServicePeriodSummary(selectedInvoice, formatDate);
-  }, [formatDate, selectedInvoice]);
+    return getRecurringServicePeriodSummary(selectedInvoice, formatDate, t);
+  }, [formatDate, selectedInvoice, t]);
 
   // Function to update URL parameters
   const updateUrlParams = (params: { [key: string]: string | null }) => {

@@ -75,13 +75,13 @@ export default function ProjectsOverviewPage() {
       title: t('fields.startDate'),
       dataIndex: 'start_date',
       width: '15%',
-      render: (value) => value ? formatDateOnly(new Date(value)) : 'N/A'
+      render: (value) => value ? formatDateOnly(new Date(value)) : t('projectList.notAvailable', { defaultValue: 'N/A' })
     },
     {
       title: t('fields.endDate'),
       dataIndex: 'end_date',
       width: '15%',
-      render: (value) => value ? formatDateOnly(new Date(value)) : 'N/A'
+      render: (value) => value ? formatDateOnly(new Date(value)) : t('projectList.notAvailable', { defaultValue: 'N/A' })
     },
     {
       title: t('details'),

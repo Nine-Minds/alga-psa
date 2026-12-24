@@ -161,5 +161,6 @@
     "moreAria": "{{count}} weitere am {{date}} anzeigen",
     "requestOnDate": "Termin am {{date}} anfragen",
     "eventAtTime": "{{name}} um {{time}}"
-  }
+  },
+  "notAvailable": "k. A."
 }

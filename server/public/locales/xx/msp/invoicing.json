@@ -3121,7 +3121,12 @@
       "badgeDragHint": "⟦Ḓřȧɠ ŧȯ ḿȯṽḗ ŧħīş ƀŀȯƈķ⟧",
       "emptyText": "⟦Ŧḗẋŧ⟧",
       "discounts": "⟦Ḓīşƈȯŭƞŧş⟧",
-      "placeholderContent": "⟦Ƥŀȧƈḗħȯŀḓḗř ƈȯƞŧḗƞŧ⟧"
+      "placeholderContent": "⟦Ƥŀȧƈḗħȯŀḓḗř ƈȯƞŧḗƞŧ⟧",
+      "optionalValue": "⟦Ȯƥŧīȯƞȧŀ⟧",
+      "sampleValue": "⟦Şȧḿƥŀḗ ṽȧŀŭḗ⟧",
+      "sampleYes": "⟦Ẏḗş⟧",
+      "sampleNo": "⟦Ƞȯ⟧",
+      "layoutNotEvaluated": "⟦Ŧħḗ ƈŭřřḗƞŧ ŀȧẏȯŭŧ ƈȧƞƞȯŧ ƀḗ ḗṽȧŀŭȧŧḗḓ.⟧"
     },
     "dragOverlay": {
       "component": "⟦Ƈȯḿƥȯƞḗƞŧ⟧"
@@ -3390,6 +3395,12 @@
       "valuePreview": {
         "items_one": "⟦[{{count}} īŧḗḿ]⟧",
         "items_other": "⟦[{{count}} īŧḗḿş]⟧"
+      },
+      "issues": {
+        "missingSource": "⟦Ƈħȯȯşḗ ȧ şȯŭřƈḗ ƈȯŀŀḗƈŧīȯƞ ƀḗƒȯřḗ ȧŭŧħȯřīƞɠ ŧřȧƞşƒȯřḿş.⟧",
+        "missingOutput": "⟦Şḗŧ ȧƞ ȯŭŧƥŭŧ ƀīƞḓīƞɠ ĪḒ ƀḗƒȯřḗ ƥřḗṽīḗẇīƞɠ ȯř şȧṽīƞɠ ŧřȧƞşƒȯřḿş.⟧",
+        "missingOperations": "⟦Ȧḓḓ ȧŧ ŀḗȧşŧ ȯƞḗ ŧřȧƞşƒȯřḿ ȯƥḗřȧŧīȯƞ ƀḗƒȯřḗ şȧṽīƞɠ ŧħḗ ƥīƥḗŀīƞḗ.⟧",
+        "invalidSequence": "⟦Ȯƥḗřȧŧīȯƞ \"{{id}}\" ({{type}}) ƈȧƞƞȯŧ řŭƞ ȧƒŧḗř ɠřȯŭƥḗḓ ȯŭŧƥŭŧ.⟧"
       }
     },
     "tableEditor": {

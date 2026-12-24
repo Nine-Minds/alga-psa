@@ -3121,7 +3121,12 @@
       "badgeDragHint": "Sleep om hierdie blok te skuif",
       "emptyText": "Teks",
       "discounts": "Afslag",
-      "placeholderContent": "Plekhouerinhoud"
+      "placeholderContent": "Plekhouerinhoud",
+      "optionalValue": "Opsioneel",
+      "sampleValue": "Voorbeeldwaarde",
+      "sampleYes": "Ja",
+      "sampleNo": "Nee",
+      "layoutNotEvaluated": "Die huidige uitleg kan nie geëvalueer word nie."
     },
     "dragOverlay": {
       "component": "Komponent"
@@ -3390,6 +3395,12 @@
       "valuePreview": {
         "items_one": "[items: {{count}}]",
         "items_other": "[items: {{count}}]"
+      },
+      "issues": {
+        "missingSource": "Kies ’n bronversameling voordat u transformasies skep.",
+        "missingOutput": "Stel ’n ID van die uitvoerbinding in voordat u transformasies bekyk of stoor.",
+        "missingOperations": "Voeg ten minste een transformasiebewerking by voordat u die pyplyn stoor.",
+        "invalidSequence": "Bewerking “{{id}}” ({{type}}) kan nie ná gegroepeerde uitvoer uitgevoer word nie."
       }
     },
     "tableEditor": {

@@ -2055,7 +2055,10 @@
     "notConfigured": "Inteligentne wyszukiwanie nie jest skonfigurowane na tym serwerze",
     "failedCount": "Nie udało się ocenić {{count}} projektów",
     "unscored": "Nieocenione",
-    "addOnRequired": "Inteligentne wyszukiwanie wymaga dodatku Asystent AI"
+    "addOnRequired": "Inteligentne wyszukiwanie wymaga dodatku Asystent AI",
+    "failed": "Inteligentne wyszukiwanie nie powiodło się",
+    "endedEarly": "Wyszukiwanie zakończyło się, zanim wszystko zostało ocenione",
+    "interrupted": "Połączenie zostało zamknięte przed zakończeniem wyszukiwania"
   },
   "dependencyGuard": {
     "blockedTitle": "To zadanie jest zablokowane",

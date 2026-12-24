@@ -624,5 +624,11 @@
       "creditCard": "Tarjeta de crédito"
     },
     "tenantDefault": "Predeterminado del inquilino ({{value}})"
+  },
+  "dates": {
+    "notAvailable": "N/D",
+    "invalidDate": "Fecha no válida",
+    "unknownStart": "Inicio desconocido",
+    "unknownEnd": "Fin desconocido"
   }
 }

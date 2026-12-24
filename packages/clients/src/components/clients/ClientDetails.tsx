@@ -506,7 +506,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
           return;
         }
 
-        setEntraSyncStatus(formatEntraRunStatusLabel(nextStatus));
+        setEntraSyncStatus(formatEntraRunStatusLabel(nextStatus, t));
         if (isTerminalEntraRunStatus(nextStatus)) {
           setEntraSyncRunId(null);
         }
@@ -524,7 +524,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       cancelled = true;
       window.clearInterval(intervalId);
     };
-  }, [entraSyncRunId, fetchEntraSyncRunStatus]);
+  }, [entraSyncRunId, fetchEntraSyncRunStatus, t]);
 
   const localizeClientDeleteValidation = useCallback((result: DeletionValidationResult): DeletionValidationResult => {
     const hasClientOnlyAlternative = result.alternatives.some((alternative) => alternative.action === 'deactivate_client_only');
@@ -1227,7 +1227,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       // Prefer workflowId because the upstream `runId` here is Temporal's
       // firstExecutionRunId, which has no row in entra_sync_runs — polling it
       // would never reach a terminal state.
-      const syncState = resolveEntraClientSyncStartState(result.data?.workflowId || result.data?.runId);
+      const syncState = resolveEntraClientSyncStartState(result.data?.workflowId || result.data?.runId, t);
       if (syncState.shouldPoll && syncState.runId) {
         setEntraSyncRunId(syncState.runId);
         setEntraSyncStatus(syncState.statusMessage);

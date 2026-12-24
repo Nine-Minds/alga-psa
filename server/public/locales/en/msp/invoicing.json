@@ -3121,7 +3121,12 @@
       "badgeDragHint": "Drag to move this block",
       "emptyText": "Text",
       "discounts": "Discounts",
-      "placeholderContent": "Placeholder content"
+      "placeholderContent": "Placeholder content",
+      "optionalValue": "Optional",
+      "sampleValue": "Sample value",
+      "sampleYes": "Yes",
+      "sampleNo": "No",
+      "layoutNotEvaluated": "The current layout cannot be evaluated."
     },
     "dragOverlay": {
       "component": "Component"
@@ -3390,6 +3395,12 @@
       "valuePreview": {
         "items_one": "[{{count}} item]",
         "items_other": "[{{count}} items]"
+      },
+      "issues": {
+        "missingSource": "Choose a source collection before authoring transforms.",
+        "missingOutput": "Set an output binding ID before previewing or saving transforms.",
+        "missingOperations": "Add at least one transform operation before saving the pipeline.",
+        "invalidSequence": "Operation \"{{id}}\" ({{type}}) cannot run after grouped output."
       }
     },
     "tableEditor": {

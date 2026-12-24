@@ -3121,7 +3121,12 @@
       "badgeDragHint": "Dra för att flytta det här blocket",
       "emptyText": "Text",
       "discounts": "Rabatter",
-      "placeholderContent": "Platshållarinnehåll"
+      "placeholderContent": "Platshållarinnehåll",
+      "optionalValue": "Valfritt",
+      "sampleValue": "Exempelvärde",
+      "sampleYes": "Ja",
+      "sampleNo": "Nej",
+      "layoutNotEvaluated": "Den aktuella layouten kan inte utvärderas."
     },
     "dragOverlay": {
       "component": "Komponent"
@@ -3390,6 +3395,12 @@
       "valuePreview": {
         "items_one": "[{{count}} post]",
         "items_other": "[{{count}} poster]"
+      },
+      "issues": {
+        "missingSource": "Välj en källsamling innan du skapar transformeringar.",
+        "missingOutput": "Ange ett ID för utdatabindningen innan du förhandsgranskar eller sparar transformeringar.",
+        "missingOperations": "Lägg till minst en transformeringsåtgärd innan du sparar pipelinen.",
+        "invalidSequence": "Åtgärden ”{{id}}” ({{type}}) kan inte köras efter grupperade utdata."
       }
     },
     "tableEditor": {

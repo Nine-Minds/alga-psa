@@ -2055,7 +2055,10 @@
     "notConfigured": "La búsqueda inteligente no está configurada en este servidor",
     "failedCount": "No se pudieron puntuar {{count}} proyectos",
     "unscored": "Sin puntuar",
-    "addOnRequired": "La búsqueda inteligente requiere el complemento Asistente de IA"
+    "addOnRequired": "La búsqueda inteligente requiere el complemento Asistente de IA",
+    "failed": "Error en la búsqueda inteligente",
+    "endedEarly": "La búsqueda terminó antes de puntuar todos los resultados",
+    "interrupted": "La conexión se cerró antes de que terminara la búsqueda"
   },
   "dependencyGuard": {
     "blockedTitle": "Esta tarea está bloqueada",

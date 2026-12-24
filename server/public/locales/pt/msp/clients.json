@@ -150,8 +150,22 @@
       "assets": "ativos",
       "serviceUsageRecord": "registro de uso do serviço",
       "serviceUsageRecords": "registros de uso de serviço",
-      "bucketUsageRecord": "registro de uso do bucket",
-      "bucketUsageRecords": "registros de uso de bucket"
+      "bucketUsageRecord": "registro de uso do banco de horas",
+      "bucketUsageRecords": "registros de uso de bancos de horas",
+      "surveyInvitation": "convite de pesquisa",
+      "surveyInvitations": "convites de pesquisa",
+      "surveyResponse": "resposta de pesquisa",
+      "surveyResponses": "respostas de pesquisas",
+      "ticketMaterial": "material do ticket",
+      "ticketMaterials": "materiais de tickets",
+      "projectMaterial": "material do projeto",
+      "projectMaterials": "materiais de projetos",
+      "assetAssociation": "associação de ativo",
+      "assetAssociations": "associações de ativos",
+      "coManagedWorkspace": "espaço de trabalho de TI cogerenciada",
+      "coManagedWorkspaces": "espaços de trabalho de TI cogerenciada",
+      "coManagedSeatArrangement": "acordo de licenças de TI cogerenciada",
+      "coManagedSeatArrangements": "acordos de licenças de TI cogerenciada"
     },
     "deleteSelectedPrompt_one": "Tem certeza de que deseja excluir o cliente selecionado {{count}}? Esta ação não pode ser desfeita.",
     "deleteSelectedPrompt_other": "Tem certeza de que deseja excluir os clientes selecionados {{count}}? Esta ação não pode ser desfeita.",
@@ -252,7 +266,7 @@
     "markInactiveError": "Ocorreu um erro ao marcar o cliente como inativo. Por favor, tente novamente.",
     "reactivateError": "Ocorreu um erro ao reativar o cliente. Por favor, tente novamente.",
     "entraSyncError": "Falha ao iniciar a sincronização do Entra.",
-    "entraSyncStarted": "A sincronização de entrada foi iniciada. ID de execução: {{runId}}",
+    "entraSyncStarted": "Sincronização do Entra iniciada. ID de execução: {{runId}}",
     "entraSyncStatusUnknown": "Status de sincronização indisponível",
     "inboundDomainAdded": "Domínio de e-mail de entrada adicionado",
     "inboundDomainAddFailed": "Falha ao adicionar domínio",
@@ -335,7 +349,16 @@
     "marketplaceAllocations": "Subscrições e alocações",
     "taxId": "ID fiscal",
     "tags": "Etiquetas",
-    "inboundDestinationInactive": "{{name}} ({{shortName}}) [inativo]"
+    "inboundDestinationInactive": "{{name}} ({{shortName}}) [inativo]",
+    "entraSyncStatus": {
+      "queued": "Sincronização do Entra na fila",
+      "running": "Sincronização do Entra em andamento",
+      "completed": "Sincronização do Entra concluída",
+      "failed": "Falha na sincronização do Entra",
+      "partial": "Sincronização do Entra concluída com problemas",
+      "other": "Sincronização do Entra: {{status}}",
+      "started": "Sincronização do Entra iniciada para este cliente."
+    }
   },
   "clientCommandCenter": {
     "cards": {

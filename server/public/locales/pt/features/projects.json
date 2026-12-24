@@ -2055,7 +2055,10 @@
     "notConfigured": "A pesquisa inteligente não está configurada neste servidor",
     "failedCount": "Não foi possível pontuar {{count}} projetos",
     "unscored": "Não pontuados",
-    "addOnRequired": "A pesquisa inteligente requer o complemento Assistente de IA"
+    "addOnRequired": "A pesquisa inteligente requer o complemento Assistente de IA",
+    "failed": "Falha na pesquisa inteligente",
+    "endedEarly": "A pesquisa terminou antes que tudo fosse pontuado",
+    "interrupted": "A conexão foi encerrada antes do fim da pesquisa"
   },
   "dependencyGuard": {
     "blockedTitle": "Esta tarefa está bloqueada",

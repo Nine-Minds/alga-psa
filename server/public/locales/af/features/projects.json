@@ -2055,7 +2055,10 @@
     "notConfigured": "Slim soektogte is nie op hierdie bediener opgestel nie.",
     "failedCount": "Projekte wat nie beoordeel kon word nie: {{count}}",
     "unscored": "Kon nie beoordeel word nie",
-    "addOnRequired": "Slim soektogte vereis die AI Assistant-byvoeging."
+    "addOnRequired": "Slim soektogte vereis die AI Assistant-byvoeging.",
+    "failed": "Slim soektog het misluk",
+    "endedEarly": "Die soektog het geëindig voordat alles beoordeel is",
+    "interrupted": "Die verbinding het gesluit voordat die soektog klaar was"
   },
   "dependencyGuard": {
     "blockedTitle": "Hierdie taak is geblokkeer.",

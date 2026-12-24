@@ -151,7 +151,21 @@
       "serviceUsageRecord": "service usage record",
       "serviceUsageRecords": "service usage records",
       "bucketUsageRecord": "bucket usage record",
-      "bucketUsageRecords": "bucket usage records"
+      "bucketUsageRecords": "bucket usage records",
+      "surveyInvitation": "survey invitation",
+      "surveyInvitations": "survey invitations",
+      "surveyResponse": "survey response",
+      "surveyResponses": "survey responses",
+      "ticketMaterial": "ticket material",
+      "ticketMaterials": "ticket materials",
+      "projectMaterial": "project material",
+      "projectMaterials": "project materials",
+      "assetAssociation": "asset association",
+      "assetAssociations": "asset associations",
+      "coManagedWorkspace": "co-managed IT workspace",
+      "coManagedWorkspaces": "co-managed IT workspaces",
+      "coManagedSeatArrangement": "co-managed IT seat arrangement",
+      "coManagedSeatArrangements": "co-managed IT seat arrangements"
     },
     "deleteSelectedPrompt_one": "Are you sure you want to delete {{count}} selected client? This action cannot be undone.",
     "deleteSelectedPrompt_other": "Are you sure you want to delete {{count}} selected clients? This action cannot be undone.",
@@ -335,7 +349,16 @@
     "marketplaceAllocations": "Subscriptions & allocations",
     "taxId": "Tax ID",
     "tags": "Tags",
-    "inboundDestinationInactive": "{{name}} ({{shortName}}) [inactive]"
+    "inboundDestinationInactive": "{{name}} ({{shortName}}) [inactive]",
+    "entraSyncStatus": {
+      "queued": "Entra sync queued",
+      "running": "Entra sync running",
+      "completed": "Entra sync completed",
+      "failed": "Entra sync failed",
+      "partial": "Entra sync completed with issues",
+      "other": "Entra sync: {{status}}",
+      "started": "Entra sync started for this client."
+    }
   },
   "clientCommandCenter": {
     "cards": {

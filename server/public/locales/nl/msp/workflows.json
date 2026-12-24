@@ -837,7 +837,10 @@
       "statusAgeRepeatEvery": "Herhaal elke (dagen)",
       "statusAgeNoActivity": "Alleen als er in die tijd geen activiteit is geweest (reacties of wijzigingen door personen)",
       "statusAgeSummary": "Wordt dagelijks om {{time}} ({{timezone}}) uitgevoerd voor elk ticket dat het ingestelde aantal dagen in de gekozen status staat",
-      "saveSettings": "Instellingen opslaan"
+      "saveSettings": "Instellingen opslaan",
+      "eventCategoryOther": "Overig",
+      "eventCategoryUnknown": "Onbekende gebeurtenis",
+      "unknownEventOption": "Onbekende gebeurtenis ({{eventName}})"
     },
     "stepPanel": {
       "readOnly": "Alleen-lezentoegang: het bewerken van stappen is uitgeschakeld.",
@@ -1514,7 +1517,12 @@
       "copyPath": "{{path}} kopiëren",
       "copied": "Gekopieerd!",
       "noPreviousSteps": "Geen eerdere stappen waarvoor \"Resultaat opslaan als\" is ingesteld",
-      "globals": "Globale variabelen"
+      "globals": "Globale variabelen",
+      "transformedObject": "Uitvoer van het getransformeerde object",
+      "environmentVariables": "Omgevingsvariabelen",
+      "workflowSecrets": "Workflowgeheimen",
+      "caughtErrorStep": "Fout die door deze try/catch is opgevangen",
+      "caughtErrorOption": "error (opgevangen door deze try/catch)"
     },
     "logoAlt": "Logo van de workfloweditor",
     "nodes": {
@@ -1981,7 +1989,13 @@
     "toggleLabel": "Uitvoer opslaan",
     "placeholder": "bijv. ticketDefaults",
     "copyPathTitle": "Volledig pad kopiëren",
-    "accessibleAs": "Toegankelijk als:"
+    "accessibleAs": "Toegankelijk als:",
+    "validation": {
+      "reservedName": "\"{{name}}\" is een gereserveerde variabelenaam",
+      "pointerField": "Opslagpaden met een JSON-pointer moeten naar een payload-veld verwijzen",
+      "pathShape": "Het uitvoerpad moet een variabelenaam zijn of een pad met bereik, zoals payload.result",
+      "segmentNames": "Padsegmenten moeten met een letter beginnen en mogen alleen letters, cijfers en onderstrepingstekens bevatten"
+    }
   },
   "aiSchemaSection": {
     "heading": "AI-antwoordformaat",
@@ -2149,6 +2163,14 @@
       "state": "Workflowstatus",
       "traceId": "Trace-ID",
       "tags": "Workflowlabels"
+    },
+    "errorFields": {
+      "message": "Wat er misging",
+      "code": "Foutcode van de mislukte actie, bijv. NOT_FOUND",
+      "category": "Soort fout, bijv. ActionError of ValidationError",
+      "nodePath": "Welke stap is mislukt",
+      "at": "Wanneer het misging (ISO 8601)",
+      "details": "Extra details van de mislukte actie"
     }
   },
   "sourceDataTree": {
@@ -2319,7 +2341,14 @@
     "partialMatchSuffix": "(vergelijkbare naam: controleer voor gebruik)",
     "kindMatchSuffix": "(zelfde soort record)",
     "kindMatchSuffixAn": "(ook een {{kind}})",
-    "kindMatchSuffixA": "(ook een {{kind}})"
+    "kindMatchSuffixA": "(ook een {{kind}})",
+    "compatibility": {
+      "exact": "Exacte overeenkomst",
+      "coercible": "Kan worden geconverteerd",
+      "incompatible": "Incompatibele typen",
+      "unknown": "Onbekende compatibiliteit",
+      "unknownType": "onbekend"
+    }
   },
   "schemaReference": {
     "selectAction": "Selecteer een actie om het invoer-/uitvoerschema ervan te zien",

@@ -837,7 +837,10 @@
       "statusAgeRepeatEvery": "Powtarzaj co (dni)",
       "statusAgeNoActivity": "Tylko jeśli w tym czasie nie było aktywności (komentarzy ani zmian wprowadzonych przez osoby)",
       "statusAgeSummary": "Uruchamiany codziennie o {{time}} ({{timezone}}) dla każdego zgłoszenia, które jest w wybranym statusie przez ustaloną liczbę dni",
-      "saveSettings": "Zapisz ustawienia"
+      "saveSettings": "Zapisz ustawienia",
+      "eventCategoryOther": "Inne",
+      "eventCategoryUnknown": "Nieznane zdarzenie",
+      "unknownEventOption": "Nieznane zdarzenie ({{eventName}})"
     },
     "stepPanel": {
       "readOnly": "Dostęp tylko do odczytu: edycja kroków jest wyłączona.",
@@ -1514,7 +1517,12 @@
       "copyPath": "Kopiuj {{path}}",
       "copied": "Skopiowano!",
       "noPreviousSteps": "Brak wcześniejszych kroków ze skonfigurowaną opcją „Zapisz wynik jako”",
-      "globals": "Zmienne globalne"
+      "globals": "Zmienne globalne",
+      "transformedObject": "Wynik przekształconego obiektu",
+      "environmentVariables": "Zmienne środowiskowe",
+      "workflowSecrets": "Sekrety workflow",
+      "caughtErrorStep": "Błąd przechwycony przez ten blok try/catch",
+      "caughtErrorOption": "error (przechwycony przez ten blok try/catch)"
     },
     "logoAlt": "Logo edytora workflow",
     "nodes": {
@@ -1981,7 +1989,13 @@
     "toggleLabel": "Zapisz wyjście",
     "placeholder": "np. ticketDefaults",
     "copyPathTitle": "Kopiuj pełną ścieżkę",
-    "accessibleAs": "Dostępne jako:"
+    "accessibleAs": "Dostępne jako:",
+    "validation": {
+      "reservedName": "„{{name}}” to zastrzeżona nazwa zmiennej",
+      "pointerField": "Ścieżki zapisu ze wskaźnikiem JSON muszą wskazywać pole ładunku",
+      "pathShape": "Ścieżka wyjścia musi być nazwą zmiennej lub ścieżką z zakresem, np. payload.result",
+      "segmentNames": "Segmenty ścieżki powinny zaczynać się od litery i zawierać tylko litery, cyfry i podkreślenia"
+    }
   },
   "aiSchemaSection": {
     "heading": "Format odpowiedzi AI",
@@ -2149,6 +2163,14 @@
       "state": "Stan workflow",
       "traceId": "Identyfikator śledzenia",
       "tags": "Tagi workflow"
+    },
+    "errorFields": {
+      "message": "Co poszło nie tak",
+      "code": "Kod błędu akcji, która się nie powiodła, np. NOT_FOUND",
+      "category": "Rodzaj błędu, np. ActionError lub ValidationError",
+      "nodePath": "Który krok się nie powiódł",
+      "at": "Kiedy wystąpił błąd (ISO 8601)",
+      "details": "Dodatkowe szczegóły akcji, która się nie powiodła"
     }
   },
   "sourceDataTree": {
@@ -2327,7 +2349,14 @@
     "partialMatchSuffix": "(podobna nazwa: sprawdź przed użyciem)",
     "kindMatchSuffix": "(ten sam rodzaj rekordu)",
     "kindMatchSuffixAn": "(także: {{kind}})",
-    "kindMatchSuffixA": "(także: {{kind}})"
+    "kindMatchSuffixA": "(także: {{kind}})",
+    "compatibility": {
+      "exact": "Dokładne dopasowanie",
+      "coercible": "Można przekonwertować",
+      "incompatible": "Niezgodne typy",
+      "unknown": "Nieznana zgodność",
+      "unknownType": "nieznany"
+    }
   },
   "schemaReference": {
     "selectAction": "Proszę wybrać akcję, aby zobaczyć jej schemat wejścia/wyjścia",

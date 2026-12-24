@@ -624,5 +624,11 @@
       "creditCard": "Carta di credito"
     },
     "tenantDefault": "Predefinito del tenant ({{value}})"
+  },
+  "dates": {
+    "notAvailable": "N/D",
+    "invalidDate": "Data non valida",
+    "unknownStart": "Inizio sconosciuto",
+    "unknownEnd": "Fine sconosciuta"
   }
 }

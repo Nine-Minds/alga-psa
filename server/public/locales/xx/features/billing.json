@@ -624,5 +624,11 @@
       "creditCard": "⟦Ƈřḗḓīŧ ƈȧřḓ⟧"
     },
     "tenantDefault": "⟦Ŧḗƞȧƞŧ ḓḗƒȧŭŀŧ ({{value}})⟧"
+  },
+  "dates": {
+    "notAvailable": "⟦Ƞ/Ȧ⟧",
+    "invalidDate": "⟦Īƞṽȧŀīḓ ḓȧŧḗ⟧",
+    "unknownStart": "⟦Ŭƞķƞȯẇƞ şŧȧřŧ⟧",
+    "unknownEnd": "⟦Ŭƞķƞȯẇƞ ḗƞḓ⟧"
   }
 }

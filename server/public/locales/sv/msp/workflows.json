@@ -837,7 +837,10 @@
       "statusAgeRepeatEvery": "Upprepa var (dagar)",
       "statusAgeNoActivity": "Endast om det inte har förekommit någon aktivitet (kommentarer eller ändringar av personer) under den tiden",
       "statusAgeSummary": "Körs dagligen kl. {{time}} ({{timezone}}) för varje ärende som har varit i den valda statusen under det angivna antalet dagar",
-      "saveSettings": "Spara inställningar"
+      "saveSettings": "Spara inställningar",
+      "eventCategoryOther": "Övrigt",
+      "eventCategoryUnknown": "Okänd händelse",
+      "unknownEventOption": "Okänd händelse ({{eventName}})"
     },
     "stepPanel": {
       "readOnly": "Skrivskyddad åtkomst: stegredigering är inaktiverad.",
@@ -1392,7 +1395,12 @@
       "copyPath": "Kopiera {{path}}",
       "copied": "Kopierat",
       "noPreviousSteps": "Inga tidigare steg med ”Spara resultat som” konfigurerat",
-      "globals": "Globala variabler"
+      "globals": "Globala variabler",
+      "transformedObject": "Utdata för transformerat objekt",
+      "environmentVariables": "Miljövariabler",
+      "workflowSecrets": "Arbetsflödets hemligheter",
+      "caughtErrorStep": "Fel som fångades av detta try/catch",
+      "caughtErrorOption": "error (fångat av detta try/catch)"
     },
     "logoAlt": "Arbetsflödesredigerarens logotyp",
     "nodes": {
@@ -1859,7 +1867,13 @@
     "toggleLabel": "Spara utdata",
     "placeholder": "t.ex. ticketDefaults",
     "copyPathTitle": "Kopiera fullständig sökväg",
-    "accessibleAs": "Tillgängligt som:"
+    "accessibleAs": "Tillgängligt som:",
+    "validation": {
+      "reservedName": "”{{name}}” är ett reserverat variabelnamn",
+      "pointerField": "Sökvägar med JSON-pekare måste peka på ett nyttolastfält",
+      "pathShape": "Sökvägen för utdata måste vara ett variabelnamn eller en sökväg med omfång, till exempel payload.result",
+      "segmentNames": "Sökvägssegment bör börja med en bokstav och endast innehålla bokstäver, siffror och understreck"
+    }
   },
   "aiSchemaSection": {
     "heading": "Format för AI-svar",
@@ -2027,6 +2041,14 @@
       "state": "Arbetsflödets tillstånd",
       "traceId": "Spårnings-ID",
       "tags": "Arbetsflödets taggar"
+    },
+    "errorFields": {
+      "message": "Vad som gick fel",
+      "code": "Felkod från åtgärden som misslyckades, t.ex. NOT_FOUND",
+      "category": "Typ av fel, t.ex. ActionError eller ValidationError",
+      "nodePath": "Vilket steg som misslyckades",
+      "at": "När det misslyckades (ISO 8601)",
+      "details": "Mer information från åtgärden som misslyckades"
     }
   },
   "sourceDataTree": {
@@ -2197,7 +2219,14 @@
     "partialMatchSuffix": "(liknande namn: kontrollera före användning)",
     "kindMatchSuffix": "(samma typ av post)",
     "kindMatchSuffixAn": "(även {{kind}})",
-    "kindMatchSuffixA": "(även {{kind}})"
+    "kindMatchSuffixA": "(även {{kind}})",
+    "compatibility": {
+      "exact": "Exakt matchning",
+      "coercible": "Kan konverteras",
+      "incompatible": "Inkompatibla typer",
+      "unknown": "Okänd kompatibilitet",
+      "unknownType": "okänd"
+    }
   },
   "schemaReference": {
     "selectAction": "Välj en åtgärd för att visa dess indata- och utdataschema",

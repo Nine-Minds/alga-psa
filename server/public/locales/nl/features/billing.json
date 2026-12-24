@@ -624,5 +624,11 @@
       "creditCard": "Creditcard"
     },
     "tenantDefault": "Standaard van de tenant ({{value}})"
+  },
+  "dates": {
+    "notAvailable": "n.v.t.",
+    "invalidDate": "Ongeldige datum",
+    "unknownStart": "Onbekend begin",
+    "unknownEnd": "Onbekend einde"
   }
 }

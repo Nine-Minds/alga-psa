@@ -151,7 +151,21 @@
       "serviceUsageRecord": "post för tjänsteförbrukning",
       "serviceUsageRecords": "poster för tjänsteförbrukning",
       "bucketUsageRecord": "post för timpottförbrukning",
-      "bucketUsageRecords": "poster för timpottförbrukning"
+      "bucketUsageRecords": "poster för timpottförbrukning",
+      "surveyInvitation": "enkätinbjudan",
+      "surveyInvitations": "enkätinbjudningar",
+      "surveyResponse": "enkätsvar",
+      "surveyResponses": "enkätsvar",
+      "ticketMaterial": "ärendematerial",
+      "ticketMaterials": "ärendematerial",
+      "projectMaterial": "projektmaterial",
+      "projectMaterials": "projektmaterial",
+      "assetAssociation": "tillgångskoppling",
+      "assetAssociations": "tillgångskopplingar",
+      "coManagedWorkspace": "arbetsyta för samförvaltad IT",
+      "coManagedWorkspaces": "arbetsytor för samförvaltad IT",
+      "coManagedSeatArrangement": "platsavtal för samförvaltad IT",
+      "coManagedSeatArrangements": "platsavtal för samförvaltad IT"
     },
     "deleteSelectedPrompt_one": "Vill du verkligen radera {{count}} markerad kund? Åtgärden kan inte ångras.",
     "deleteSelectedPrompt_other": "Vill du verkligen radera {{count}} markerade kunder? Åtgärden kan inte ångras.",
@@ -335,7 +349,16 @@
     "marketplaceAllocations": "Prenumerationer & tilldelningar",
     "taxId": "Skatte-ID",
     "tags": "Taggar",
-    "inboundDestinationInactive": "{{name}} ({{shortName}}) [inaktiv]"
+    "inboundDestinationInactive": "{{name}} ({{shortName}}) [inaktiv]",
+    "entraSyncStatus": {
+      "queued": "Entra-synkronisering i kö",
+      "running": "Entra-synkronisering pågår",
+      "completed": "Entra-synkronisering slutförd",
+      "failed": "Entra-synkronisering misslyckades",
+      "partial": "Entra-synkronisering slutförd med problem",
+      "other": "Entra-synkronisering: {{status}}",
+      "started": "Entra-synkronisering har startats för den här kunden."
+    }
   },
   "clientCommandCenter": {
     "cards": {

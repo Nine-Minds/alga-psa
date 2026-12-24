@@ -161,5 +161,6 @@
     "moreAria": "Pokaż {{count}} więcej {{date}}",
     "requestOnDate": "Zarezerwuj wizytę na {{date}}",
     "eventAtTime": "{{name}} o {{time}}"
-  }
+  },
+  "notAvailable": "Brak"
 }

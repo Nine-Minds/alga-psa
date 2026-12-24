@@ -161,5 +161,6 @@
     "on": "sobre",
     "declined": "Recusado:",
     "invalidDateTime": "Data/hora inválida"
-  }
+  },
+  "notAvailable": "N/D"
 }

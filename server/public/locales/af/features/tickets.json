@@ -2659,7 +2659,10 @@
     "notConfigured": "Slimsoektog is nie op hierdie bediener opgestel nie.",
     "failedCount": "Ondersteuningskaartjies wat nie beoordeel kon word nie: {{count}}",
     "unscored": "Kon nie beoordeel word nie",
-    "addOnRequired": "Slimsoektog vereis die AI Assistant-byvoeging."
+    "addOnRequired": "Slimsoektog vereis die AI Assistant-byvoeging.",
+    "failed": "Slimsoektog het misluk",
+    "endedEarly": "Die soektog het geëindig voordat alles beoordeel is",
+    "interrupted": "Die verbinding het gesluit voordat die soektog klaar was"
   },
   "recurring": {
     "actions": {

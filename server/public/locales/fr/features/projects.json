@@ -2055,7 +2055,10 @@
     "notConfigured": "La recherche intelligente n’est pas configurée sur ce serveur",
     "failedCount": "{{count}} projets n’ont pas pu être évalués",
     "unscored": "Non évalués",
-    "addOnRequired": "La recherche intelligente nécessite le module complémentaire Assistant IA"
+    "addOnRequired": "La recherche intelligente nécessite le module complémentaire Assistant IA",
+    "failed": "Échec de la recherche intelligente",
+    "endedEarly": "La recherche s'est terminée avant que tout soit évalué",
+    "interrupted": "La connexion s'est fermée avant la fin de la recherche"
   },
   "dependencyGuard": {
     "blockedTitle": "Cette tâche est bloquée",

@@ -3121,7 +3121,12 @@
       "badgeDragHint": "Ziehen, um diesen Block zu verschieben",
       "emptyText": "Text",
       "discounts": "Rabatte",
-      "placeholderContent": "Platzhalterinhalt"
+      "placeholderContent": "Platzhalterinhalt",
+      "optionalValue": "Optional",
+      "sampleValue": "Beispielwert",
+      "sampleYes": "Ja",
+      "sampleNo": "Nein",
+      "layoutNotEvaluated": "Das aktuelle Layout kann nicht ausgewertet werden."
     },
     "dragOverlay": {
       "component": "Komponente"
@@ -3390,6 +3395,12 @@
       "valuePreview": {
         "items_one": "[{{count}} Element]",
         "items_other": "[{{count}} Elemente]"
+      },
+      "issues": {
+        "missingSource": "Wählen Sie eine Quellsammlung aus, bevor Sie Transformationen erstellen.",
+        "missingOutput": "Legen Sie eine ID der Ausgabebindung fest, bevor Sie Transformationen in der Vorschau anzeigen oder speichern.",
+        "missingOperations": "Fügen Sie mindestens einen Transformationsvorgang hinzu, bevor Sie die Pipeline speichern.",
+        "invalidSequence": "Der Vorgang „{{id}}“ ({{type}}) kann nicht nach einer gruppierten Ausgabe ausgeführt werden."
       }
     },
     "tableEditor": {

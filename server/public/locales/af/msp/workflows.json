@@ -837,7 +837,10 @@
       "statusAgeRepeatEvery": "Herhalingsinterval (dae)",
       "statusAgeNoActivity": "Slegs as daar vir dié tydperk geen aktiwiteit (opmerkings of wysigings deur mense) was nie",
       "statusAgeSummary": "Die werkvloei word daagliks om {{time}} ({{timezone}}) uitgevoer vir elke ondersteuningskaartjie wat die gekose status vir die vasgestelde aantal dae behou het.",
-      "saveSettings": "Stoor instellings"
+      "saveSettings": "Stoor instellings",
+      "eventCategoryOther": "Ander",
+      "eventCategoryUnknown": "Onbekende gebeurtenis",
+      "unknownEventOption": "Onbekende gebeurtenis ({{eventName}})"
     },
     "stepPanel": {
       "readOnly": "U het slegs leestoegang. Redigering van stappe is gedeaktiveer.",
@@ -1392,7 +1395,12 @@
       "copyPath": "Kopieer {{path}}",
       "copied": "Gekopieer!",
       "noPreviousSteps": "Geen vorige stappe waarvoor “Stoor uitvoer as” opgestel is nie",
-      "globals": "Globale veranderlikes"
+      "globals": "Globale veranderlikes",
+      "transformedObject": "Uitvoer van die getransformeerde objek",
+      "environmentVariables": "Omgewingsveranderlikes",
+      "workflowSecrets": "Werkvloeigeheime",
+      "caughtErrorStep": "Fout wat deur hierdie probeer/vang op-blok opgevang is",
+      "caughtErrorOption": "error (opgevang deur hierdie probeer/vang op-blok)"
     },
     "logoAlt": "Logo van die werkvloeiredigeerder",
     "nodes": {
@@ -1859,7 +1867,13 @@
     "toggleLabel": "Stoor uitvoer",
     "placeholder": "bv. ticketDefaults",
     "copyPathTitle": "Kopieer volledige pad",
-    "accessibleAs": "Toeganklik as:"
+    "accessibleAs": "Toeganklik as:",
+    "validation": {
+      "reservedName": "“{{name}}” is ’n gereserveerde veranderlikenaam",
+      "pointerField": "Stoorpaaie met ’n JSON-wyser moet na ’n dataladingveld verwys",
+      "pathShape": "Die uitvoerpad moet ’n veranderlikenaam wees of ’n pad met ’n bestek, soos payload.result",
+      "segmentNames": "Padsegmente moet met ’n letter begin en slegs letters, syfers en onderstrepe bevat"
+    }
   },
   "aiSchemaSection": {
     "heading": "Formaat van AI-antwoord",
@@ -2027,6 +2041,14 @@
       "state": "Werkvloeitoestand",
       "traceId": "Nasporings-ID",
       "tags": "Werkvloei-etikette"
+    },
+    "errorFields": {
+      "message": "Wat verkeerd geloop het",
+      "code": "Foutkode van die aksie wat misluk het, bv. NOT_FOUND",
+      "category": "Soort fout, bv. ActionError of ValidationError",
+      "nodePath": "Watter stap misluk het",
+      "at": "Wanneer dit misluk het (ISO 8601)",
+      "details": "Bykomende besonderhede van die aksie wat misluk het"
     }
   },
   "sourceDataTree": {
@@ -2197,7 +2219,14 @@
     "partialMatchSuffix": "(soortgelyke naam: kontroleer eers die veld)",
     "kindMatchSuffix": "(dieselfde soort rekord)",
     "kindMatchSuffixAn": "(ook ’n {{kind}})",
-    "kindMatchSuffixA": "(ook ’n {{kind}})"
+    "kindMatchSuffixA": "(ook ’n {{kind}})",
+    "compatibility": {
+      "exact": "Presiese passing",
+      "coercible": "Kan omgeskakel word",
+      "incompatible": "Onversoenbare tipes",
+      "unknown": "Onbekende versoenbaarheid",
+      "unknownType": "onbekend"
+    }
   },
   "schemaReference": {
     "selectAction": "Kies ’n aksie om die invoer- en uitvoerskema daarvan te sien",

@@ -837,7 +837,10 @@
       "statusAgeRepeatEvery": "Repetir a cada (dias)",
       "statusAgeNoActivity": "Somente se não houve atividade (comentários ou alterações feitas por pessoas) nesse período",
       "statusAgeSummary": "Executa diariamente às {{time}} ({{timezone}}) para cada ticket que esteja no status escolhido pelo número de dias definido",
-      "saveSettings": "Salvar configurações"
+      "saveSettings": "Salvar configurações",
+      "eventCategoryOther": "Outros",
+      "eventCategoryUnknown": "Evento desconhecido",
+      "unknownEventOption": "Evento desconhecido ({{eventName}})"
     },
     "stepPanel": {
       "readOnly": "Acesso somente leitura: a edição de etapas está desativada.",
@@ -1392,7 +1395,12 @@
       "copyPath": "Copiar {{path}}",
       "copied": "Copiado!",
       "noPreviousSteps": "Nenhuma etapa anterior com \"Salvar saída como\" configurado",
-      "globals": "Variáveis globais"
+      "globals": "Variáveis globais",
+      "transformedObject": "Saída do objeto transformado",
+      "environmentVariables": "Variáveis de ambiente",
+      "workflowSecrets": "Segredos do fluxo de trabalho",
+      "caughtErrorStep": "Erro capturado por este bloco tentar/pegar",
+      "caughtErrorOption": "error (capturado por este bloco tentar/pegar)"
     },
     "logoAlt": "Logotipo do editor de fluxos de trabalho",
     "nodes": {
@@ -1859,7 +1867,13 @@
     "toggleLabel": "Salvar saída",
     "placeholder": "por exemplo, ticketDefaults",
     "copyPathTitle": "Copiar caminho completo",
-    "accessibleAs": "Acessível como:"
+    "accessibleAs": "Acessível como:",
+    "validation": {
+      "reservedName": "\"{{name}}\" é um nome de variável reservado",
+      "pointerField": "Os caminhos de salvamento com ponteiro JSON devem apontar para um campo de carga útil",
+      "pathShape": "O caminho de saída deve ser um nome de variável ou um caminho com escopo, como payload.result",
+      "segmentNames": "Os segmentos do caminho devem começar com uma letra e conter apenas letras, números e sublinhados"
+    }
   },
   "aiSchemaSection": {
     "heading": "Formato de resposta de IA",
@@ -2027,6 +2041,14 @@
       "state": "Estado do fluxo de trabalho",
       "traceId": "ID de rastreamento",
       "tags": "Etiquetas do fluxo de trabalho"
+    },
+    "errorFields": {
+      "message": "O que deu errado",
+      "code": "Código de erro da ação que falhou, por exemplo, NOT_FOUND",
+      "category": "Tipo de erro, por exemplo, ActionError ou ValidationError",
+      "nodePath": "Qual etapa falhou",
+      "at": "Quando falhou (ISO 8601)",
+      "details": "Detalhes adicionais da ação que falhou"
     }
   },
   "sourceDataTree": {
@@ -2197,7 +2219,14 @@
     "partialMatchSuffix": "(nome semelhante: verifique antes de usar)",
     "kindMatchSuffix": "(mesmo tipo de registro)",
     "kindMatchSuffixAn": "(também {{kind}})",
-    "kindMatchSuffixA": "(também {{kind}})"
+    "kindMatchSuffixA": "(também {{kind}})",
+    "compatibility": {
+      "exact": "Correspondência exata",
+      "coercible": "Pode ser convertido",
+      "incompatible": "Tipos incompatíveis",
+      "unknown": "Compatibilidade desconhecida",
+      "unknownType": "desconhecido"
+    }
   },
   "schemaReference": {
     "selectAction": "Selecione uma ação para ver seu esquema de entrada/saída",

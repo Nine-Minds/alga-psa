@@ -2055,7 +2055,10 @@
     "notConfigured": "La ricerca intelligente non è configurata su questo server",
     "failedCount": "{{count}} progetti non sono stati valutati",
     "unscored": "Non valutati",
-    "addOnRequired": "La ricerca intelligente richiede il componente aggiuntivo Assistente IA"
+    "addOnRequired": "La ricerca intelligente richiede il componente aggiuntivo Assistente IA",
+    "failed": "Ricerca intelligente non riuscita",
+    "endedEarly": "La ricerca è terminata prima che tutto fosse valutato",
+    "interrupted": "La connessione si è chiusa prima della fine della ricerca"
   },
   "dependencyGuard": {
     "blockedTitle": "Questa attività è bloccata",

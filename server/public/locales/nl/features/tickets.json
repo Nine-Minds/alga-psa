@@ -2659,7 +2659,10 @@
     "notConfigured": "Slim zoeken is niet geconfigureerd op deze server",
     "failedCount": "{{count}} tickets konden niet worden beoordeeld",
     "unscored": "Niet beoordeeld",
-    "addOnRequired": "Slim zoeken vereist de AI-assistent-add-on"
+    "addOnRequired": "Slim zoeken vereist de AI-assistent-add-on",
+    "failed": "Slim zoeken mislukt",
+    "endedEarly": "Het zoeken is beëindigd voordat alles was beoordeeld",
+    "interrupted": "De verbinding werd verbroken voordat het zoeken was voltooid"
   },
   "recurring": {
     "actions": {

@@ -837,7 +837,10 @@
       "statusAgeRepeatEvery": "Répéter tous les (jours)",
       "statusAgeNoActivity": "Uniquement s'il n'y a eu aucune activité (commentaires ou modifications par des personnes) pendant cette durée",
       "statusAgeSummary": "S'exécute chaque jour à {{time}} ({{timezone}}) pour chaque ticket resté dans le statut choisi pendant le nombre de jours défini",
-      "saveSettings": "Enregistrer les paramètres"
+      "saveSettings": "Enregistrer les paramètres",
+      "eventCategoryOther": "Autres",
+      "eventCategoryUnknown": "Événement inconnu",
+      "unknownEventOption": "Événement inconnu ({{eventName}})"
     },
     "stepPanel": {
       "readOnly": "Accès en lecture seule : l’édition des étapes est désactivée.",
@@ -1514,7 +1517,12 @@
       "copyPath": "Copier {{path}}",
       "copied": "Copié !",
       "noPreviousSteps": "Aucune étape précédente avec l’option « Enregistrer le résultat sous » configurée",
-      "globals": "Variables globales"
+      "globals": "Variables globales",
+      "transformedObject": "Sortie de l'objet transformé",
+      "environmentVariables": "Variables d'environnement",
+      "workflowSecrets": "Secrets du workflow",
+      "caughtErrorStep": "Erreur capturée par ce bloc tenter/capturer",
+      "caughtErrorOption": "error (capturée par ce bloc tenter/capturer)"
     },
     "logoAlt": "Logo de l'éditeur de workflows",
     "nodes": {
@@ -1981,7 +1989,13 @@
     "toggleLabel": "Enregistrer la sortie",
     "placeholder": "ex. ticketDefaults",
     "copyPathTitle": "Copier le chemin complet",
-    "accessibleAs": "Accessible via :"
+    "accessibleAs": "Accessible via :",
+    "validation": {
+      "reservedName": "« {{name}} » est un nom de variable réservé",
+      "pointerField": "Les chemins d'enregistrement par pointeur JSON doivent cibler un champ de charge utile",
+      "pathShape": "Le chemin de sortie doit être un nom de variable ou un chemin avec portée tel que payload.result",
+      "segmentNames": "Les segments du chemin doivent commencer par une lettre et ne contenir que des lettres, des chiffres et des traits de soulignement"
+    }
   },
   "aiSchemaSection": {
     "heading": "Format de réponse de l’IA",
@@ -2149,6 +2163,14 @@
       "state": "État du workflow",
       "traceId": "ID de trace",
       "tags": "Étiquettes du workflow"
+    },
+    "errorFields": {
+      "message": "Ce qui s'est mal passé",
+      "code": "Code d'erreur de l'action en échec, par ex. NOT_FOUND",
+      "category": "Type d'erreur, par ex. ActionError ou ValidationError",
+      "nodePath": "Quelle étape a échoué",
+      "at": "Quand l'échec s'est produit (ISO 8601)",
+      "details": "Détails supplémentaires de l'action en échec"
     }
   },
   "sourceDataTree": {
@@ -2319,7 +2341,14 @@
     "partialMatchSuffix": "(nom similaire : vérifiez avant d’utiliser)",
     "kindMatchSuffix": "(même type d’enregistrement)",
     "kindMatchSuffixAn": "(également de type {{kind}})",
-    "kindMatchSuffixA": "(également de type {{kind}})"
+    "kindMatchSuffixA": "(également de type {{kind}})",
+    "compatibility": {
+      "exact": "Correspondance exacte",
+      "coercible": "Peut être converti",
+      "incompatible": "Types incompatibles",
+      "unknown": "Compatibilité inconnue",
+      "unknownType": "inconnu"
+    }
   },
   "schemaReference": {
     "selectAction": "Sélectionnez une action pour voir son schéma d’entrée/sortie",

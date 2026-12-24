@@ -101,8 +101,6 @@ import {
   updateWorkflowDefinitionMetadataAction
 } from '@alga-psa/workflows/actions';
 import {
-  WORKFLOW_CAUGHT_ERROR_FIELDS,
-  WORKFLOW_CAUGHT_ERROR_SCHEMA,
   buildWorkflowDesignerActionCatalog,
   dateTriggerSourceDefinitions,
   getDateTriggerSourceByCatalogEvent,
@@ -185,7 +183,11 @@ import {
   type WorkflowEntityLookupSuggestion,
 } from './workflowEntityLookupSuggestions';
 import { ExpressionSyntaxHelp } from './expression-editor/ExpressionSyntaxHelp';
-import { getWorkflowMetaDescriptions } from './expression-editor/workflowMetaDescriptions';
+import {
+  getWorkflowCaughtErrorFields,
+  getWorkflowCaughtErrorSchema,
+  getWorkflowMetaDescriptions,
+} from './expression-editor/workflowMetaDescriptions';
 import { resolveLocalJsonSchemaRef } from './jsonSchemaRefs';
 import { buildWorkflowReferenceFieldOptions } from './workflowReferenceOptions';
 import { shouldRenderWorkflowAiSchemaSection } from './workflowAiStepUtils';
@@ -1190,7 +1192,7 @@ const buildExpressionContext = (
 
   // Error schema (only relevant in catch blocks)
   const errorSchema: ExprJsonSchema | undefined = dataContext?.inCatchBlock
-    ? (WORKFLOW_CAUGHT_ERROR_SCHEMA as unknown as ExprJsonSchema)
+    ? (getWorkflowCaughtErrorSchema(t) as unknown as ExprJsonSchema)
     : undefined;
 
   return {
@@ -1761,7 +1763,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
         { name: 'traceId', type: 'string', required: false, nullable: true, description: metaDescriptions.traceId },
         { name: 'tags', type: 'object', required: false, nullable: true, description: metaDescriptions.tags }
       ] as SchemaField[],
-      error: WORKFLOW_CAUGHT_ERROR_FIELDS.map((field) => ({
+      error: getWorkflowCaughtErrorFields(t).map((field) => ({
         name: field.name,
         type: field.type,
         required: field.alwaysPresent,
@@ -1776,7 +1778,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
       steps: [],
       globals
     };
-  }, [metaDescriptions, triggerSourceSchema]);
+  }, [metaDescriptions, t, triggerSourceSchema]);
 
   const triggerMappingFieldOptions = useMemo(() => {
     const base = buildFieldOptions(triggerSourceSchema);
@@ -4514,11 +4516,12 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                     const showTriggerSchemaDetails = contractSettingsExpanded;
                     const showEventConfiguration = currentTriggerSelection === 'event';
                     const dateTrigger = activeDefinition?.trigger?.type === 'date' ? activeDefinition.trigger : null;
-                    const eventCategoryOptions = buildWorkflowTriggerEventCategoryOptions(eventCatalogOptions, selectedEventName);
+                    const eventCategoryOptions = buildWorkflowTriggerEventCategoryOptions(eventCatalogOptions, selectedEventName, t);
                     const eventOptions = buildWorkflowTriggerEventOptions(
                       eventCatalogOptions,
                       selectedTriggerEventCategory,
-                      selectedEventName
+                      selectedEventName,
+                      t
                     );
                     const eventPickerDisabled =
                       !canManage ||
@@ -7043,8 +7046,8 @@ export const StepConfigPanel: React.FC<{
 
   // Build data context for this step position
   const dataContext = useMemo(() =>
-    buildDataContext(definition, step.id, actionRegistry, payloadSchema),
-    [definition, step.id, actionRegistry, payloadSchema]
+    buildDataContext(definition, step.id, actionRegistry, payloadSchema, t),
+    [definition, step.id, actionRegistry, payloadSchema, t]
   );
 
   // For action.call steps, get the selected action
@@ -7155,8 +7158,8 @@ export const StepConfigPanel: React.FC<{
   const effectivePayloadSchema = dataContext.payloadSchema ?? payloadSchema;
 
   const enhancedFieldOptions = useMemo(() =>
-    buildWorkflowReferenceFieldOptions(effectivePayloadSchema, dataContext),
-    [effectivePayloadSchema, dataContext]
+    buildWorkflowReferenceFieldOptions(effectivePayloadSchema, dataContext, t),
+    [effectivePayloadSchema, dataContext, t]
   );
 
   const conditionFields = useMemo(
@@ -7210,8 +7213,8 @@ export const StepConfigPanel: React.FC<{
       };
     }
 
-    return validateWorkflowSaveAsPathShape(saveAs);
-  }, [saveAs, dataContext.steps]);
+    return validateWorkflowSaveAsPathShape(saveAs, t);
+  }, [saveAs, dataContext.steps, t]);
 
   const removeInvalidWaitConfigFields = useCallback((config: Record<string, unknown>): Record<string, unknown> => {
     const nextConfig = { ...config };

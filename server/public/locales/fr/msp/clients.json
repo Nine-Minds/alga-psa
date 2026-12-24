@@ -149,7 +149,21 @@
       "serviceUsageRecord": "enregistrement d'utilisation du service",
       "serviceUsageRecords": "enregistrements d'utilisation des services",
       "bucketUsageRecord": "enregistrement d'utilisation du forfait d'heures",
-      "bucketUsageRecords": "enregistrements d'utilisation du forfait d'heures"
+      "bucketUsageRecords": "enregistrements d'utilisation du forfait d'heures",
+      "surveyInvitation": "invitation à une enquête",
+      "surveyInvitations": "invitations à des enquêtes",
+      "surveyResponse": "réponse à une enquête",
+      "surveyResponses": "réponses aux enquêtes",
+      "ticketMaterial": "matériel de ticket",
+      "ticketMaterials": "matériels de ticket",
+      "projectMaterial": "matériel de projet",
+      "projectMaterials": "matériels de projet",
+      "assetAssociation": "association d'actif",
+      "assetAssociations": "associations d'actifs",
+      "coManagedWorkspace": "espace de travail d'informatique cogérée",
+      "coManagedWorkspaces": "espaces de travail d'informatique cogérée",
+      "coManagedSeatArrangement": "accord de postes d'informatique cogérée",
+      "coManagedSeatArrangements": "accords de postes d'informatique cogérée"
     },
     "deleteSelectedPrompt_one": "Êtes-vous sûr de vouloir supprimer {{count}} client sélectionné ? Cette action ne peut pas être annulée.",
     "deleteSelectedPrompt_other": "Êtes-vous sûr de vouloir supprimer {{count}} clients sélectionnés ? Cette action ne peut pas être annulée.",
@@ -335,7 +349,16 @@
     "marketplaceAllocations": "Abonnements et allocations",
     "taxId": "Numéro fiscal",
     "tags": "Étiquettes",
-    "inboundDestinationInactive": "{{name}} ({{shortName}}) [inactif]"
+    "inboundDestinationInactive": "{{name}} ({{shortName}}) [inactif]",
+    "entraSyncStatus": {
+      "queued": "Synchronisation Entra en file d'attente",
+      "running": "Synchronisation Entra en cours",
+      "completed": "Synchronisation Entra terminée",
+      "failed": "Échec de la synchronisation Entra",
+      "partial": "Synchronisation Entra terminée avec des problèmes",
+      "other": "Synchronisation Entra : {{status}}",
+      "started": "Synchronisation Entra démarrée pour ce client."
+    }
   },
   "clientCommandCenter": {
     "cards": {

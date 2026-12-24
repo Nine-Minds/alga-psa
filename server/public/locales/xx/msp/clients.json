@@ -151,7 +151,21 @@
       "serviceUsageRecord": "⟦şḗřṽīƈḗ ŭşȧɠḗ řḗƈȯřḓ⟧",
       "serviceUsageRecords": "⟦şḗřṽīƈḗ ŭşȧɠḗ řḗƈȯřḓş⟧",
       "bucketUsageRecord": "⟦ƀŭƈķḗŧ ŭşȧɠḗ řḗƈȯřḓ⟧",
-      "bucketUsageRecords": "⟦ƀŭƈķḗŧ ŭşȧɠḗ řḗƈȯřḓş⟧"
+      "bucketUsageRecords": "⟦ƀŭƈķḗŧ ŭşȧɠḗ řḗƈȯřḓş⟧",
+      "surveyInvitation": "⟦şŭřṽḗẏ īƞṽīŧȧŧīȯƞ⟧",
+      "surveyInvitations": "⟦şŭřṽḗẏ īƞṽīŧȧŧīȯƞş⟧",
+      "surveyResponse": "⟦şŭřṽḗẏ řḗşƥȯƞşḗ⟧",
+      "surveyResponses": "⟦şŭřṽḗẏ řḗşƥȯƞşḗş⟧",
+      "ticketMaterial": "⟦ŧīƈķḗŧ ḿȧŧḗřīȧŀ⟧",
+      "ticketMaterials": "⟦ŧīƈķḗŧ ḿȧŧḗřīȧŀş⟧",
+      "projectMaterial": "⟦ƥřȯĵḗƈŧ ḿȧŧḗřīȧŀ⟧",
+      "projectMaterials": "⟦ƥřȯĵḗƈŧ ḿȧŧḗřīȧŀş⟧",
+      "assetAssociation": "⟦ȧşşḗŧ ȧşşȯƈīȧŧīȯƞ⟧",
+      "assetAssociations": "⟦ȧşşḗŧ ȧşşȯƈīȧŧīȯƞş⟧",
+      "coManagedWorkspace": "⟦ƈȯ-ḿȧƞȧɠḗḓ ĪŦ ẇȯřķşƥȧƈḗ⟧",
+      "coManagedWorkspaces": "⟦ƈȯ-ḿȧƞȧɠḗḓ ĪŦ ẇȯřķşƥȧƈḗş⟧",
+      "coManagedSeatArrangement": "⟦ƈȯ-ḿȧƞȧɠḗḓ ĪŦ şḗȧŧ ȧřřȧƞɠḗḿḗƞŧ⟧",
+      "coManagedSeatArrangements": "⟦ƈȯ-ḿȧƞȧɠḗḓ ĪŦ şḗȧŧ ȧřřȧƞɠḗḿḗƞŧş⟧"
     },
     "deleteSelectedPrompt_one": "⟦Ȧřḗ ẏȯŭ şŭřḗ ẏȯŭ ẇȧƞŧ ŧȯ ḓḗŀḗŧḗ {{count}} şḗŀḗƈŧḗḓ ƈŀīḗƞŧ? Ŧħīş ȧƈŧīȯƞ ƈȧƞƞȯŧ ƀḗ ŭƞḓȯƞḗ.⟧",
     "deleteSelectedPrompt_other": "⟦Ȧřḗ ẏȯŭ şŭřḗ ẏȯŭ ẇȧƞŧ ŧȯ ḓḗŀḗŧḗ {{count}} şḗŀḗƈŧḗḓ ƈŀīḗƞŧş? Ŧħīş ȧƈŧīȯƞ ƈȧƞƞȯŧ ƀḗ ŭƞḓȯƞḗ.⟧",
@@ -335,7 +349,16 @@
     "marketplaceAllocations": "⟦Şŭƀşƈřīƥŧīȯƞş & ȧŀŀȯƈȧŧīȯƞş⟧",
     "taxId": "⟦Ŧȧẋ ĪḒ⟧",
     "tags": "⟦Ŧȧɠş⟧",
-    "inboundDestinationInactive": "⟦{{name}} ({{shortName}}) [īƞȧƈŧīṽḗ]⟧"
+    "inboundDestinationInactive": "⟦{{name}} ({{shortName}}) [īƞȧƈŧīṽḗ]⟧",
+    "entraSyncStatus": {
+      "queued": "⟦Ḗƞŧřȧ şẏƞƈ ʠŭḗŭḗḓ⟧",
+      "running": "⟦Ḗƞŧřȧ şẏƞƈ řŭƞƞīƞɠ⟧",
+      "completed": "⟦Ḗƞŧřȧ şẏƞƈ ƈȯḿƥŀḗŧḗḓ⟧",
+      "failed": "⟦Ḗƞŧřȧ şẏƞƈ ƒȧīŀḗḓ⟧",
+      "partial": "⟦Ḗƞŧřȧ şẏƞƈ ƈȯḿƥŀḗŧḗḓ ẇīŧħ īşşŭḗş⟧",
+      "other": "⟦Ḗƞŧřȧ şẏƞƈ: {{status}}⟧",
+      "started": "⟦Ḗƞŧřȧ şẏƞƈ şŧȧřŧḗḓ ƒȯř ŧħīş ƈŀīḗƞŧ.⟧"
+    }
   },
   "clientCommandCenter": {
     "cards": {

@@ -837,7 +837,10 @@
       "statusAgeRepeatEvery": "Repeat every (days)",
       "statusAgeNoActivity": "Only if there has been no activity (comments or changes by people) for that long",
       "statusAgeSummary": "Runs daily at {{time}} ({{timezone}}) for each ticket that has been in the chosen status for the set number of days",
-      "saveSettings": "Save settings"
+      "saveSettings": "Save settings",
+      "eventCategoryOther": "Other",
+      "eventCategoryUnknown": "Unknown event",
+      "unknownEventOption": "Unknown event ({{eventName}})"
     },
     "stepPanel": {
       "readOnly": "Read-only access: step editing is disabled.",
@@ -1392,7 +1395,12 @@
       "copyPath": "Copy {{path}}",
       "copied": "Copied!",
       "noPreviousSteps": "No previous steps with \"Save output as\" configured",
-      "globals": "Globals"
+      "globals": "Globals",
+      "transformedObject": "Transformed object output",
+      "environmentVariables": "Environment variables",
+      "workflowSecrets": "Workflow secrets",
+      "caughtErrorStep": "Error caught by this try/catch",
+      "caughtErrorOption": "error (caught by this try/catch)"
     },
     "logoAlt": "Workflow editor logo",
     "nodes": {
@@ -1859,7 +1867,13 @@
     "toggleLabel": "Save output",
     "placeholder": "e.g., ticketDefaults",
     "copyPathTitle": "Copy full path",
-    "accessibleAs": "Accessible as:"
+    "accessibleAs": "Accessible as:",
+    "validation": {
+      "reservedName": "\"{{name}}\" is a reserved variable name",
+      "pointerField": "JSON pointer save paths must target a payload field",
+      "pathShape": "Save output path must be a variable name or a scoped path such as payload.result",
+      "segmentNames": "Path segments should start with a letter and contain only letters, numbers, and underscores"
+    }
   },
   "aiSchemaSection": {
     "heading": "AI response format",
@@ -2027,6 +2041,14 @@
       "state": "Workflow state",
       "traceId": "Trace ID",
       "tags": "Workflow tags"
+    },
+    "errorFields": {
+      "message": "What went wrong",
+      "code": "Error code from the failing action, e.g. NOT_FOUND",
+      "category": "Kind of error, e.g. ActionError or ValidationError",
+      "nodePath": "Which step failed",
+      "at": "When it failed (ISO 8601)",
+      "details": "Extra details from the failing action"
     }
   },
   "sourceDataTree": {
@@ -2197,7 +2219,14 @@
     "partialMatchSuffix": "(similar name: check before using)",
     "kindMatchSuffix": "(same kind of record)",
     "kindMatchSuffixAn": "(also an {{kind}})",
-    "kindMatchSuffixA": "(also a {{kind}})"
+    "kindMatchSuffixA": "(also a {{kind}})",
+    "compatibility": {
+      "exact": "Exact match",
+      "coercible": "Can be converted",
+      "incompatible": "Incompatible types",
+      "unknown": "Unknown compatibility",
+      "unknownType": "unknown"
+    }
   },
   "schemaReference": {
     "selectAction": "Select an action to see its input/output schema",

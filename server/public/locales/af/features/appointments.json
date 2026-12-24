@@ -161,5 +161,6 @@
     "on": "op",
     "declined": "Afgewys:",
     "invalidDateTime": "Ongeldige datum/tyd"
-  }
+  },
+  "notAvailable": "n.v.t."
 }

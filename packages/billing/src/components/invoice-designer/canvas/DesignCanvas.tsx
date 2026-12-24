@@ -18,7 +18,7 @@ import { parseTemplateToken } from '../../../lib/invoice-template-ast/templateIn
 import { AlignmentGuide } from '../utils/layout';
 import { DesignerNode } from '../state/designerStore';
 import { DESIGNER_CANVAS_WIDTH, DESIGNER_CANVAS_HEIGHT } from '../constants/layout';
-import { resolveFieldPreviewScaffold, resolveLabelPreviewScaffold } from './previewScaffolds';
+import { resolveFieldPreviewScaffold, resolveLabelPreviewScaffold, type DesignerTranslator } from './previewScaffolds';
 import { resolveContainerLayoutStyle, resolveNodeBoxStyle } from '../utils/cssLayout';
 import { resolveMediaFrameSize } from '../utils/mediaSizing';
 import { getNodeLayout, getNodeMetadata, getNodeName, getNodeStyle } from '../utils/nodeProps';
@@ -46,7 +46,6 @@ import {
 import { evaluateTemplateAst, type TemplateEvaluationResult } from '../../../lib/invoice-template-ast/evaluator';
 import { getDocumentBindingFields } from '../fields/documentBindingCatalog';
 
-type DesignerTranslator = (key: string, options?: Record<string, unknown>) => string;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -717,7 +716,13 @@ const renderTablePreview = (
         borderConfig.outer && ['border', INVOICE_BORDER_STRONG_COLOR_CLASS]
       )}
     >
-      {diagnostic && <div role="alert">{diagnostic}</div>}
+      {diagnostic && (
+        <div role="alert">
+          {options.ast === null
+            ? options.t?.('designer.canvas.layoutNotEvaluated', { defaultValue: 'The current layout cannot be evaluated.' }) ?? diagnostic
+            : diagnostic}
+        </div>
+      )}
       <div
         className={clsx(
           'grid gap-0 pb-1 uppercase tracking-wide',
@@ -1106,7 +1111,7 @@ const getPreviewContent = (node: DesignerNode, previewData: WasmInvoiceViewModel
           singleLine: !boundValue.multiline,
         };
       }
-      const preview = resolveFieldPreviewScaffold(node, previewData?.currencyCode ?? 'USD', dateFormat);
+      const preview = resolveFieldPreviewScaffold(node, previewData?.currencyCode ?? 'USD', dateFormat, t);
       if (preview.isPlaceholder) {
         return {
           content: renderPlaceholderPreview(preview.text),
@@ -1120,7 +1125,7 @@ const getPreviewContent = (node: DesignerNode, previewData: WasmInvoiceViewModel
       };
     }
     case 'label': {
-      const preview = resolveLabelPreviewScaffold(node);
+      const preview = resolveLabelPreviewScaffold(node, t);
       if (preview.isPlaceholder) {
         return {
           content: renderPlaceholderPreview(preview.text),

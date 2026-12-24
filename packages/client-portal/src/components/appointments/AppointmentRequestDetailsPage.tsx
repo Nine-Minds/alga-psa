@@ -185,16 +185,16 @@ export function AppointmentRequestDetailsPage() {
   const formatRequestedDateTime = (dateValue: unknown, timeValue: unknown, tz?: string | null) => {
     const dateStr = normalizeDateValue(dateValue);
     const timeStr = normalizeTimeValue(timeValue);
-    if (!dateStr || !timeStr) return 'N/A';
+    if (!dateStr || !timeStr) return t('notAvailable', { defaultValue: 'N/A' });
     try {
       const dt = fromZonedTime(`${dateStr}T${timeStr}:00`, tz || 'UTC');
-      if (isNaN(dt.getTime())) return 'N/A';
+      if (isNaN(dt.getTime())) return t('notAvailable', { defaultValue: 'N/A' });
       return formatDate(dt, {
         weekday: 'long', month: 'long', day: 'numeric', year: 'numeric',
         hour: '2-digit', minute: '2-digit'
       });
     } catch {
-      return 'N/A';
+      return t('notAvailable', { defaultValue: 'N/A' });
     }
   };
 

@@ -624,5 +624,11 @@
       "creditCard": "Kreditkarte"
     },
     "tenantDefault": "Mandantenstandard ({{value}})"
+  },
+  "dates": {
+    "notAvailable": "k. A.",
+    "invalidDate": "Ungültiges Datum",
+    "unknownStart": "Unbekannter Beginn",
+    "unknownEnd": "Unbekanntes Ende"
   }
 }

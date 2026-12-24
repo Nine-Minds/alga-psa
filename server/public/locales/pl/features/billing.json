@@ -624,5 +624,11 @@
       "creditCard": "Karta kredytowa"
     },
     "tenantDefault": "Domyślne dla organizacji ({{value}})"
+  },
+  "dates": {
+    "notAvailable": "Brak",
+    "invalidDate": "Nieprawidłowa data",
+    "unknownStart": "Nieznany początek",
+    "unknownEnd": "Nieznany koniec"
   }
 }

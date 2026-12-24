@@ -624,5 +624,11 @@
       "creditCard": "Credit card"
     },
     "tenantDefault": "Tenant default ({{value}})"
+  },
+  "dates": {
+    "notAvailable": "N/A",
+    "invalidDate": "Invalid date",
+    "unknownStart": "Unknown start",
+    "unknownEnd": "Unknown end"
   }
 }

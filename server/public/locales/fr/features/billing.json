@@ -624,5 +624,11 @@
       "creditCard": "Carte de crédit"
     },
     "tenantDefault": "Valeur par défaut du locataire ({{value}})"
+  },
+  "dates": {
+    "notAvailable": "N/D",
+    "invalidDate": "Date invalide",
+    "unknownStart": "Début inconnu",
+    "unknownEnd": "Fin inconnue"
   }
 }

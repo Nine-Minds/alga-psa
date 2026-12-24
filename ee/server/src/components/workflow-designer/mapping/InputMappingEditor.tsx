@@ -587,12 +587,12 @@ export const MappingFieldEditor: React.FC<{
     const classes = getCompatibilityClasses(compatibility);
 
     return {
-      label: getCompatibilityLabel(compatibility),
+      label: getCompatibilityLabel(compatibility, t),
       classes,
       sourceType,
       targetType: field.type
     };
-  }, [valueType, value, field.type, resolveReferenceType, targetTypeForReference]);
+  }, [valueType, value, field.type, resolveReferenceType, targetTypeForReference, t]);
 
   const [showBrowseSources, setShowBrowseSources] = useState(false);
   const currentSourceMode = effectiveValueType === 'legacy' ? deriveWorkflowActionInputSourceMode(value).mode : effectiveValueType;
@@ -735,7 +735,7 @@ export const MappingFieldEditor: React.FC<{
                 {compatibilityBadge && (
                   <Badge
                     className={`text-[10px] ${compatibilityBadge.classes.bg} ${compatibilityBadge.classes.text} ${compatibilityBadge.classes.border}`}
-                    title={`${compatibilityBadge.label}: ${compatibilityBadge.sourceType ?? 'unknown'} → ${compatibilityBadge.targetType}`}
+                    title={`${compatibilityBadge.label}: ${compatibilityBadge.sourceType ?? t('inputMappingEditor.compatibility.unknownType', { defaultValue: 'unknown' })} → ${compatibilityBadge.targetType}`}
                   >
                     {compatibilityBadge.label}
                   </Badge>
