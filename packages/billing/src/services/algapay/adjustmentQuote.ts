@@ -31,9 +31,10 @@ const REFUND_COMMAND_STATES = ['pending', 'in_flight', 'succeeded'];
 // Match String.trim() when selecting refund evidence in PostgreSQL.
 const REFUND_REFERENCE_WHITESPACE = '\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005'
   + '\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff';
+const PAYOUT_EVENTS = ['payout.paid', 'payout.failed'];
 const FINANCIAL_EVENTS = [
-  'payment.succeeded', 'payment.failed', 'payment.returned', 'refund.succeeded', 'refund.failed',
-  'dispute.opened', 'dispute.resolved',
+  'payment.processing', 'payment.succeeded', 'payment.failed', 'payment.returned', 'refund.succeeded', 'refund.failed',
+  'dispute.opened', 'dispute.resolved', ...PAYOUT_EVENTS,
 ];
 
 function currentInvoiceReference(tenant: string, invoiceId: string): string | undefined {
@@ -108,6 +109,17 @@ async function requireUniqueOwnership(
     }).first('command_id');
   requireEvidence(!command, 'Reconcile conflicting ownership of an AlgaPay refund command.');
 
+  // Openings and wins can claim allocations without a negative payment or
+  // allocation posting. Exclude only the disputes verified on this connection.
+  const dispute = await db.table('algapay_disputes').where(query => {
+    for (const { connection_id, allocationIds, disputeIds } of evidence) {
+      query.orWhere(match => match.where({ connection_id }).whereNotIn('dispute_id', disputeIds)
+        .andWhere(ids => ids.whereIn('allocation_id', allocationIds)
+          .orWhereIn('resolution_allocation_id', allocationIds)));
+    }
+  }).first('dispute_id');
+  requireEvidence(!dispute, 'Reconcile conflicting ownership of an AlgaPay dispute allocation.');
+
   // An applied transaction can claim an identity even without an allocation
   // (for example a dispute win), or when its linked payment disagrees.
   const claims = db.table('algapay_transaction_identities as posting')
@@ -149,7 +161,11 @@ async function requireUniqueOwnership(
             .whereRaw("billing.metadata->>'algapay_connection_id' = posting.connection_id::text")
             .whereRaw("billing.metadata->>'algapay_transaction_id' = posting.transaction_id")
             .whereRaw("billing.metadata->>'algapay_allocation_id' = allocation.allocation_id")
-            .andWhere(id => addRefundReferenceMatches(id, 'billing.metadata', refundIds, ['algapay_refund_id'])));
+            .andWhere(id => {
+              id.whereRaw("billing.metadata->>'algapay_original_transaction_id' = ANY(?::text[])", [transactionIds])
+                .orWhereRaw("billing.metadata->>'algapay_payment_id' = ANY(?::text[])", [paymentIds]);
+              addRefundReferenceMatches(id, 'billing.metadata', refundIds, ['algapay_refund_id']);
+            }));
         }));
       }));
     }
@@ -702,6 +718,17 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
             .flatMap(row => row.remote_request_id ?? []);
           query.orWhere(onConnection => onConnection.where({ connection_id }).andWhere(match => match
             .whereIn('request_id', requestIds)
+            .orWhere(payout => payout.whereIn('event_type', PAYOUT_EVENTS).andWhere(arrays => {
+              for (const [field, ids] of [['payment_ids', paymentIds], ['transaction_ids', transactionIds]] as const) {
+                // Quarantined payloads may lack an array. Match only string elements.
+                arrays.orWhereRaw(`EXISTS (
+                  SELECT 1 FROM jsonb_array_elements(
+                    CASE WHEN jsonb_typeof(payload->?) = 'array' THEN payload->? ELSE '[]'::jsonb END
+                  ) AS item
+                  WHERE jsonb_typeof(item) = 'string' AND btrim(item #>> '{}', ?) = ANY(?::text[])
+                )`, [field, field, REFUND_REFERENCE_WHITESPACE, ids]);
+              }
+            }))
             .orWhereRaw("payload->>'original_transaction_id' = ANY(?::text[])", [transactionIds])
             .orWhereRaw("payload->>'payment_id' = ANY(?::text[])", [paymentIds])
             .orWhereRaw("btrim(payload->>'refund_id', ?) = ANY(?::text[])", [REFUND_REFERENCE_WHITESPACE, refundIds])
