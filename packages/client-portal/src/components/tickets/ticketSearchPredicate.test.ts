@@ -517,4 +517,13 @@ describe('buildTicketSearchPredicate', () => {
     expect(rows.filter(buildTicketSearchPredicate('Ticket #ALGA-2026-000282', rows)).map(({ id }) => id)).toEqual([]);
     expect(rows.filter(buildTicketSearchPredicate('TIC0002826', rows)).map(({ id }) => id)).toEqual([]);
   });
+  it('keeps unmarked partial ALGA serials incremental while labels and complete references stay exact', () => {
+    const row = (id: string, ticket_number: string) => ({ id, ticket_number, title: 'Unrelated', status_name: 'Waiting', priority_name: 'Low' });
+    const longer = row('longer', 'ALGA-2026-0002826');
+    expect([longer].filter(buildTicketSearchPredicate('ALGA-2026-000282', [longer])).map(({ id }) => id)).toEqual(['longer']);
+    expect([longer].filter(buildTicketSearchPredicate('Ticket #ALGA-2026-000282', [longer])).map(({ id }) => id)).toEqual([]);
+    const distractor = row('distractor', 'ALGA-2026-00028260');
+    expect([distractor].filter(buildTicketSearchPredicate('ALGA-2026-0002826', [distractor])).map(({ id }) => id)).toEqual([]);
+  });
+
 });

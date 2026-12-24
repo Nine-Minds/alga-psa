@@ -39,14 +39,10 @@ export function parseTicketSearchQuery(rawQuery: string): TicketSearchQuery {
   const literalText = /^ticket\s*#/i.test(text) ? emailReferenceText : cleaned;
   const literalReference = compactTicketReference(cleanSearchIdentifierQuery(literalText));
   const isExplicitLabel = /^(?:ticket\s*#|#|ticket\s+)/i.test(text);
-  // Ticket number templates use an alphabetic prefix, an optional four-digit year
-  // segment, and a serial. Classify after removing spaces and hyphens so pasted
-  // separator placement cannot change whether the reference is complete.
-  // Explicit year/month/serial templates, and slash-separated year/serial
-  // templates, have complete segment shapes even when their serial is six digits.
-  const completeShape = canonicalizeSearchIdentifierToken(cleanSearchIdentifierQuery(labelText));
-  const isCompleteReference = /^[a-z]+(?:\d{4})?\d{7,}$/i.test(completeShape) ||
-    /^[a-z]+\d{4}\d{2}\d{6,}$/i.test(completeShape);
+  // ALGA includes a four-digit year before its seven-digit serial.
+  const isCompleteReference = /^alga\d/i.test(reference)
+    ? /^alga\d{11,}$/i.test(reference)
+    : /^[a-z]+\d{7,}$/i.test(reference);
   return { text, reference, literalReference, isExplicitLabel, isCompleteReference };
 }
 
@@ -77,9 +73,7 @@ export function resolveTicketNumberMatches(
     return new Set([query.literalReference]);
   }
   if (query.isCompleteReference || query.isExplicitLabel) {
-    const identity = !query.isExplicitLabel && query.literalReference !== query.reference &&
-      numbers.includes(query.literalReference) ? query.literalReference : query.reference;
-    return numbers.includes(identity) ? new Set([identity]) : new Set();
+    return numbers.includes(query.reference) ? new Set([query.reference]) : new Set();
   }
   // Only unmarked incomplete queries use substring search, even when an exact row exists.
   return new Set(numbers.filter((number) => references.some((reference) => number.includes(reference))));

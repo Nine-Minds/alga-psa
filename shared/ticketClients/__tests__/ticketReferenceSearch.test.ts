@@ -249,4 +249,10 @@ describe('ticketReferenceSearch', () => {
   ])('requires exact identity for %j with loaded numbers %j', (query, numbers, expected) => {
     expect([...resolveTicketNumberMatches(numbers, parseTicketSearchQuery(query))]).toEqual(expected);
   });
+  it('keeps unmarked partial ALGA serials incremental while labels and complete references stay exact', () => {
+    expect([...resolveTicketNumberMatches(['ALGA-2026-0002826'], parseTicketSearchQuery('ALGA-2026-000282'))]).toEqual(['alga20260002826']);
+    expect([...resolveTicketNumberMatches(['ALGA-2026-0002826'], parseTicketSearchQuery('Ticket #ALGA-2026-000282'))]).toEqual([]);
+    expect([...resolveTicketNumberMatches(['ALGA-2026-00028260'], parseTicketSearchQuery('ALGA-2026-0002826'))]).toEqual([]);
+  });
+
 });
