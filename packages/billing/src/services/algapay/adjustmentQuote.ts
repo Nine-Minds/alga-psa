@@ -14,6 +14,11 @@ import {
 import {
   readAdjustmentCommitments, type PostedReversal, type RefundCommandEntitlement,
 } from './adjustmentQuoteLedger';
+import {
+  holdPolicy, identityFields, metadataReferences, staffReviewedPayment, type IdentityFields, type Namespace,
+} from './adjustmentQuoteEvidence';
+import { hasUnresolvedOutsideSettlementMismatch } from './delegationMutationGuard';
+import { isNonPayableInvoiceStatus } from '../accountingSync/recordExternalPayment';
 import { readFinalizedAdjustmentLines } from './adjustmentQuoteLines';
 import { isAlgaPayConfigured, loadAlgaPayServerConfig } from './connectionConfig';
 import { ALGAPAY_OPERATION_PAYMENT_REQUEST_PUBLISH } from './publishHandlers';
@@ -26,7 +31,11 @@ export { calculateSettlementCapacity } from './adjustmentQuoteCalculation';
 
 const REVERSALS = new Set(['refund', 'payment_return', 'dispute_lost']);
 const DISPUTE_LIFECYCLE = new Set(['dispute_opened', 'dispute_won']);
-const REFUND_REFERENCE_FIELDS = ['algapay_refund_id', 'refund_id'] as const;
+const REFUND_REFERENCE_FIELDS = identityFields('failure').map(([key]) => key);
+const TRANSACTION_IDENTITIES = identityFields('posting');
+const PAYMENT_IDENTITIES = identityFields('payment');
+const BILLING_IDENTITIES = identityFields('billing');
+const HISTORY_IDENTITIES = identityFields('history');
 const REFUND_COMMAND_STATES = ['pending', 'in_flight', 'succeeded'];
 // Match String.trim() when selecting refund evidence in PostgreSQL.
 const REFUND_REFERENCE_WHITESPACE = '\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005'
@@ -70,17 +79,7 @@ function addRefundReferenceMatches(
   }
 }
 
-type SettlementEvidence = {
-  connection_id: string;
-  paymentIds: string[];
-  localPaymentIds: string[];
-  transactionIds: string[];
-  allocationIds: string[];
-  refundIds: string[];
-  disputeIds: string[];
-};
-
-type Namespace = Exclude<keyof SettlementEvidence, 'connection_id'>;
+type SettlementEvidence = { connection_id: string } & Record<Namespace, string[]>;
 
 function emptyEvidence(connectionId: string): SettlementEvidence {
   return {
@@ -129,45 +128,15 @@ function settlementOwnership(sources: readonly SettlementSource[]) {
 
 type Ownership = ReturnType<typeof settlementOwnership>;
 
-// Use the same fields for local ownership and foreign lookups. The original
-// local payment on a reversal is separately verified against its source.
-type IdentityFields = readonly [string, Namespace][];
-// Refund aliases apply to every posting, including refund_failed. Only
-// payments, reversals and dispute lifecycle rows claim these other fields.
-const TRANSACTION_IDENTITIES: IdentityFields = [
-  ['alga_payment_id', 'localPaymentIds'],
-  ['payment_id', 'paymentIds'],
-  ['dispute_id', 'disputeIds'],
-  ['algapay_dispute_id', 'disputeIds'],
-];
-const POSTING_IDENTITIES: IdentityFields = [
-  ['algapay_transaction_id', 'transactionIds'],
-  ['algapay_original_transaction_id', 'transactionIds'],
-  ['algapay_allocation_id', 'allocationIds'],
-  ['algapay_payment_id', 'paymentIds'],
-  ['algapay_refund_id', 'refundIds'],
-  ['algapay_dispute_id', 'disputeIds'],
-];
-const PAYMENT_IDENTITIES: IdentityFields = [...POSTING_IDENTITIES, ['refund_id', 'refundIds']];
-const BILLING_IDENTITIES: IdentityFields = [
-  ...POSTING_IDENTITIES,
-  ['algapay_original_payment_id', 'localPaymentIds'],
-  ['original_alga_payment_id', 'localPaymentIds'],
-];
-
-function metadataReferences(metadata: AlgapayTransactionIdentityRow['metadata'], fields: IdentityFields) {
-  return fields.flatMap(([field, namespace]) => {
-    const value = metadata?.[field];
-    if (typeof value !== 'string' || !value.trim()) return [];
-    return [{ namespace, id: namespace === 'refundIds' ? value.trim() : value }];
-  });
-}
-
 function addMetadataMatches(
   query: Knex.QueryBuilder, column: string, fields: IdentityFields, owner: SettlementEvidence,
 ) {
   for (const [field, namespace] of fields) {
-    if (namespace === 'refundIds') {
+    if (!owner[namespace].length) continue;
+    if (namespace === 'localPaymentIds') {
+      query.orWhereRaw("jsonb_typeof(??->?) = 'string' AND lower(??->>?) = ANY(?::text[])",
+        [column, field, column, field, owner[namespace]]);
+    } else if (namespace === 'refundIds') {
       addRefundReferenceMatches(query, column, owner[namespace], [field]);
     } else {
       query.orWhereRaw("jsonb_typeof(??->?) = 'string' AND ??->>? = ANY(?::text[])",
@@ -376,14 +345,12 @@ async function requireUniqueOwnership(
       query.orWhere(match => match.where('posting.connection_id', connection_id).andWhere(ids => {
         ids.whereIn('posting.transaction_id', transactionIds)
           .orWhereIn('posting.original_transaction_id', transactionIds);
-        addRefundReferenceMatches(ids, 'posting.metadata', refundIds);
+        ids.orWhere(failure => failure.where('posting.transaction_kind', 'refund_failed')
+          .andWhere(refs => addRefundReferenceMatches(refs, 'posting.metadata', refundIds)));
         ids.orWhere(posting => posting.whereNot('posting.transaction_kind', 'refund_failed').andWhere(remote => {
-          remote.whereIn('allocation.allocation_id', allocationIds);
+          remote.whereIn('allocation.allocation_id', allocationIds)
+            .orWhereRaw('allocation.alga_payment_id::text = ANY(?::text[])', [localPaymentIds]);
           addMetadataMatches(remote, 'posting.metadata', TRANSACTION_IDENTITIES, owner);
-          remote.orWhere(reversal => reversal.whereIn('posting.transaction_kind', [...REVERSALS])
-            .andWhere(local => local
-              .whereRaw("posting.metadata->>'original_alga_payment_id' = ANY(?::text[])", [localPaymentIds])
-              .orWhereRaw("payment.metadata->>'algapay_original_payment_id' = ANY(?::text[])", [localPaymentIds])));
           addMetadataMatches(remote, 'payment.metadata', PAYMENT_IDENTITIES, owner);
         }));
       }));
@@ -860,7 +827,7 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
   const db = tenantDb(trx, tenant);
   const pay = algapayTables(trx, tenant);
   const invoice = await db.table('invoices').where({ invoice_id: ids.invoiceId }).first();
-  if (!invoice?.finalized_at || ['draft', 'cancelled', 'void'].includes(invoice.status)
+  if (!invoice?.finalized_at || isNonPayableInvoiceStatus(invoice.status)
       || invoice.invoice_type !== 'standard' || invoice.is_prepayment || Number(invoice.total_amount) <= 0) {
     throw new AdjustmentQuoteError('ineligible_invoice', 'Choose a finalized positive standard invoice.');
   }
@@ -984,9 +951,6 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
     for (const { namespace, id } of metadataReferences(posting.metadata, TRANSACTION_IDENTITIES)) {
       ownership.claim(original, namespace, id);
     }
-    for (const id of refundReferences(posting.metadata).filter(isRefundReference)) {
-      ownership.claim(original, 'refundIds', id);
-    }
     verifiedTransactions.push([posting.connection_id, posting.transaction_id]);
   }
   await requireConsistentBillingClaims(db, invoiceId, ownership, unmatched);
@@ -1004,20 +968,15 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
         .orWhereIn(['connection_id', 'transaction_id'], evidenceTransactionKeys)
         .orWhereIn(['connection_id', 'original_transaction_id'], evidenceTransactionKeys)
         .orWhereIn(['connection_id', 'allocation_id'], evidenceAllocationKeys);
-      for (const { connection_id, paymentIds, localPaymentIds, refundIds, disputeIds } of ownership.evidence) {
-        query.orWhere(match => match.where({ connection_id }).whereRaw(`EXISTS (
-          SELECT 1 FROM jsonb_array_elements(
-            CASE WHEN jsonb_typeof(history) = 'array' THEN history ELSE '[]'::jsonb END
-          ) AS entry
-          WHERE (jsonb_typeof(entry->'metadata'->'payment_id') = 'string'
-            AND entry->'metadata'->>'payment_id' = ANY(?::text[]))
-          OR (jsonb_typeof(entry->'metadata'->'alga_payment_id') = 'string'
-            AND entry->'metadata'->>'alga_payment_id' = ANY(?::text[]))
-          OR (jsonb_typeof(entry->'metadata'->'refund_id') = 'string'
-            AND btrim(entry->'metadata'->>'refund_id', ?) = ANY(?::text[]))
-          OR (jsonb_typeof(entry->'metadata'->'dispute_id') = 'string'
-            AND entry->'metadata'->>'dispute_id' = ANY(?::text[]))
-        )`, [paymentIds, localPaymentIds, REFUND_REFERENCE_WHITESPACE, refundIds, disputeIds]));
+      for (const owner of ownership.evidence) {
+        if (!HISTORY_IDENTITIES.some(([, namespace]) => owner[namespace].length)) continue;
+        query.orWhere(match => match.where({ connection_id: owner.connection_id }).whereExists(
+          trx.select(trx.raw('1')).from(trx.raw(`LATERAL (
+            SELECT entry->'metadata' AS metadata FROM jsonb_array_elements(
+              CASE WHEN jsonb_typeof(history) = 'array' THEN history ELSE '[]'::jsonb END
+            ) AS entry
+          ) AS detection`)).where(ids => addMetadataMatches(ids, 'detection.metadata', HISTORY_IDENTITIES, owner)),
+        ));
       }
     });
   requireEvidence(discrepancies.every(row => row.status === 'resolved' || row.conflict_kind === 'payout_failed'
@@ -1025,8 +984,7 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
 
   // Processing can own first_event_id. Staff resolves the later quarantined
   // success, leaving the delegation blocked and the inbox row unchanged.
-  const resolvedPayments = discrepancies.filter(issue => issue.status === 'resolved' && issue.invoice_id === invoiceId
-    && issue.transaction_id && issue.allocation_id && ['currency', 'balance', 'overpayment'].includes(issue.conflict_kind));
+  const resolvedPayments = discrepancies.filter(issue => staffReviewedPayment(issue, invoiceId));
   const currencyEventKeys = resolvedPayments.filter(issue => issue.conflict_kind === 'currency' && issue.event_id)
     .map(issue => [issue.connection_id, issue.event_id]);
   const currencyEvents = currencyEventKeys.length ? await pay.eventInbox()
@@ -1042,14 +1000,12 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
     if (!invoiceAllocations.some(row => row.connection_id === issue.connection_id && !row.applied_at && !row.alga_payment_id
       && row.transaction_id === txn.transaction_id && row.allocation_id === issue.allocation_id
       && row.currency_code === txn.currency_code && minor(row.amount_minor, 'quarantined allocation', 1) === amount)) return false;
-    if (issue.event_id == null) {
-      // Snapshot repair records the provider payment in detection history instead of the inbox.
-      return typeof paymentId === 'string' && paymentId.trim() !== '' && txn.currency_code !== currency
-        && issue.expected_currency === currency && issue.actual_currency === txn.currency_code
-        && Number(issue.actual_amount_minor) === amount && Array.isArray(issue.history)
-        && issue.history.some(entry => entry?.action === 'detected' && entry.metadata?.event_id === null
-          && entry.metadata.payment_id === paymentId);
-    }
+    if (typeof paymentId !== 'string' || !paymentId.trim() || txn.currency_code === currency
+      || issue.expected_currency !== currency || issue.actual_currency !== txn.currency_code
+      || Number(issue.actual_amount_minor) !== amount || !issue.history.some(entry => entry?.action === 'detected'
+        && entry.metadata?.event_id === issue.event_id && entry.metadata.payment_id === paymentId)) return false;
+    // Snapshots have no inbox event. Processing can own first_event_id.
+    if (issue.event_id == null) return true;
     const event = currencyEvents.find(row => row.connection_id === issue.connection_id && row.event_id === issue.event_id);
     return event && event.payload.transaction_id === txn.transaction_id
       && event.payload.payment_id === paymentId && event.payload.allocation_id === issue.allocation_id
@@ -1062,25 +1018,35 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
       || issue.expected_currency !== currency || issue.actual_currency !== currency
       || Number(issue.actual_amount_minor) !== payment.settled || issue.expected_amount_minor == null) return false;
     const due = Number(issue.expected_amount_minor);
-    return (issue.conflict_kind === 'balance' ? due === 0 : due > 0 && due < payment.settled)
-      && Array.isArray(issue.history) && issue.history.some(entry => entry?.action === 'detected'
-        && entry.metadata?.payment_id === payment.remotePaymentId && entry.metadata.alga_payment_id === payment.paymentId);
+    return issue.history.some(entry => {
+      const metadata = entry?.metadata;
+      if (entry?.action !== 'detected' || metadata?.event_id !== issue.event_id
+        || metadata.payment_id !== payment.remotePaymentId || metadata.alga_payment_id !== payment.paymentId
+        || typeof metadata.invoice_status !== 'string' || typeof metadata.balance_due_before !== 'number'
+        || Math.max(0, metadata.balance_due_before) !== due) return false;
+      const nonPayable = isNonPayableInvoiceStatus(metadata.invoice_status);
+      switch (issue.conflict_kind) {
+        case 'non_payable_invoice': return nonPayable;
+        case 'balance': return !nonPayable && due === 0;
+        case 'overpayment': return !nonPayable && due > 0 && due < payment.settled;
+        default: return false;
+      }
+    });
   }
 
   requireEvidence(delegations.every(row => {
     const state = row.coordination_state;
-    if (!state?.reconciliation_required) return true;
-    if (state.outside_settlement_mismatches?.length) return false;
-    const reason = state.blocked_reason;
-    if (reason === 'currency_mismatch' || reason === 'balance' || reason === 'overpayment') {
+    const policy = holdPolicy(state?.blocked_reason);
+    if (policy === 'blocked' || hasUnresolvedOutsideSettlementMismatch(state)) return false;
+    if (!state?.reconciliation_required) return policy === 'unnamed' && state?.pending_action !== 'reconciliation_required';
+    if (policy !== 'unnamed') {
       return resolvedPayments.some(issue => issue.connection_id === row.connection_id && issue.delegation_id === row.delegation_id
-        && (reason === 'currency_mismatch' ? issue.conflict_kind === 'currency' && matchesResolvedCurrency(issue)
-          : issue.conflict_kind === reason && matchesResolvedBalance(issue)));
+        && issue.conflict_kind === policy && (policy === 'currency' ? matchesResolvedCurrency(issue) : matchesResolvedBalance(issue)));
     }
-    return !state.blocked_reason
-      && (disputes.some(dispute => dispute.status !== 'opened' && dispute.delegation_id === row.delegation_id)
-        || [...reversals.values()].some(reversal => reversal.kind === 'payment_return'
-          && matchingTxn(reversal.source.connectionId, reversal.transactionId)?.delegation_id === row.delegation_id));
+    return disputes.some(dispute => dispute.connection_id === row.connection_id && dispute.status !== 'opened'
+      && dispute.delegation_id === row.delegation_id)
+      || [...reversals.values()].some(reversal => reversal.kind === 'payment_return' && reversal.source.connectionId === row.connection_id
+        && matchingTxn(row.connection_id, reversal.transactionId)?.delegation_id === row.delegation_id);
   }), 'Reconcile conflicting settlement or reversal evidence on the invoice.');
 
   const opaqueInvoiceRef = currentInvoiceReference(tenant, invoiceId);
