@@ -35,6 +35,13 @@ function buildKnexDouble(options?: {
   priorLinks?: Array<Record<string, unknown>>;
   fieldSyncConfig?: Record<string, unknown>;
   userFilterConfig?: Record<string, unknown>;
+  portalUsers?: Array<Record<string, unknown>>;
+  portalInvitations?: Array<Record<string, unknown>>;
+  portalSessions?: Array<Record<string, unknown>>;
+  portalOtts?: Array<Record<string, unknown>>;
+  portalResetTokens?: Array<Record<string, unknown>>;
+  portalUserRoles?: Array<Record<string, unknown>>;
+  portalBillingProfiles?: Array<Record<string, unknown>>;
 }) {
   const insertMock = vi.fn(async () => [1]);
   const mappingRows = options?.mappingRows ?? [
@@ -55,13 +62,16 @@ function buildKnexDouble(options?: {
   const createChain = (rows: unknown[], firstRow?: unknown) => {
     const chain: Record<string, any> = {
       where: vi.fn(() => chain),
+      whereIn: vi.fn(() => chain),
       andWhere: vi.fn(() => chain),
+      andWhereRaw: vi.fn(() => chain),
       whereNotNull: vi.fn(() => chain),
       whereNull: vi.fn(() => chain),
       select: vi.fn(() => chain),
       orderBy: vi.fn(() => chain),
       orderByRaw: vi.fn(() => chain),
       join: vi.fn(() => chain),
+      leftJoin: vi.fn(() => chain),
       first: vi.fn(async () => (firstRow !== undefined ? firstRow : rows[0])),
       then: (resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) =>
         Promise.resolve(rows).then(resolve, reject),
@@ -72,6 +82,15 @@ function buildKnexDouble(options?: {
   const knexMock = vi.fn((table: string) => {
     if (table.startsWith('entra_client_tenant_mappings')) {
       return withTenantScope(createChain(mappingRows));
+    }
+    if (table === 'clients') {
+      return withTenantScope(
+        createChain(
+          mappingRows
+            .filter((row) => row.client_id && row.client_name)
+            .map((row) => ({ client_id: row.client_id, client_name: row.client_name }))
+        )
+      );
     }
     if (table === 'entra_sync_settings') {
       return withTenantScope(
@@ -92,6 +111,27 @@ function buildKnexDouble(options?: {
     }
     if (table === 'entra_contact_reconciliation_queue') {
       return withTenantScope(createChain([]));
+    }
+    if (table.startsWith('users')) {
+      return withTenantScope(createChain(options?.portalUsers ?? []));
+    }
+    if (table === 'portal_invitations') {
+      return withTenantScope(createChain(options?.portalInvitations ?? []));
+    }
+    if (table === 'sessions') {
+      return withTenantScope(createChain(options?.portalSessions ?? []));
+    }
+    if (table === 'portal_domain_session_otts') {
+      return withTenantScope(createChain(options?.portalOtts ?? []));
+    }
+    if (table === 'password_reset_tokens') {
+      return withTenantScope(createChain(options?.portalResetTokens ?? []));
+    }
+    if (table === 'user_roles') {
+      return withTenantScope(createChain(options?.portalUserRoles ?? []));
+    }
+    if (table.startsWith('client_portal_user_billing_profiles')) {
+      return withTenantScope(createChain(options?.portalBillingProfiles ?? []));
     }
     if (table === 'entra_sync_runs') {
       return withTenantScope({ insert: insertMock });
@@ -756,6 +796,8 @@ describe('runEntraPreflight', () => {
 
     expect(executeEntraSyncMock).toHaveBeenCalledTimes(2);
     expect(result.directoryPreview.isSharedDirectory).toBe(true);
+    // 2 distinct directory identities (1 transfer + 1 2-client conflict), NOT 4.
+    expect(result.directoryPreview.totalDirectoryIdentities).toBe(2);
     expect(result.directoryPreview.clients.map((c) => c.clientName)).toEqual(['Alpha Co', 'Beta LLC']);
 
     const alphaGroup = result.directoryPreview.clients.find((c) => c.clientId === 'client-a')!;
@@ -795,6 +837,135 @@ describe('runEntraPreflight', () => {
           }),
         }),
       ],
+    });
+    expect(insertMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('S15: reports sourcePendingInvitationsRevoked without conflating into sourceAccessRevoked for an invitation-only contact', async () => {
+    const { knexMock, insertMock } = buildKnexDouble({
+      mappingRows: [
+        {
+          mapping_id: 'map-a',
+          managed_tenant_id: 'managed-1',
+          client_id: 'client-a',
+          client_name: 'Alpha Co',
+          revision: 3,
+          partition_criteria: { version: 1, groupIds: ['grp-alpha'] },
+          deactivate_excluded_contacts: true,
+          entra_tenant_id: 'entra-1',
+          display_name: 'Shared Holding Corp',
+          primary_domain: 'holding.test',
+          client_portal_entra_provisioning_mode: 'built_in',
+        },
+        {
+          mapping_id: 'map-b',
+          managed_tenant_id: 'managed-1',
+          client_id: 'client-b',
+          client_name: 'Beta LLC',
+          revision: 4,
+          partition_criteria: { version: 1, groupIds: ['grp-beta'] },
+          deactivate_excluded_contacts: true,
+          entra_tenant_id: 'entra-1',
+          display_name: 'Shared Holding Corp',
+          primary_domain: 'holding.test',
+          client_portal_entra_provisioning_mode: 'disabled',
+        },
+      ],
+      priorLinks: [
+        {
+          link_id: 'link-inv-only',
+          contact_name_id: 'contact-inv-only',
+          client_id: 'client-a',
+          entra_tenant_id: 'entra-1',
+          entra_object_id: 'o-inv-only',
+          is_active: true,
+          link_status: 'active',
+        },
+      ],
+      // No active portal user; only an unaccepted pending portal invitation exists for contact-inv-only.
+      portalUsers: [],
+      portalInvitations: [{ invitation_id: 'inv-pending-1' }],
+    });
+    createTenantKnexMock.mockResolvedValue({ knex: knexMock });
+
+    const collectDirectorySnapshot = vi.fn(async () =>
+      buildSnapshot({
+        groups: {
+          status: 'known',
+          pages: 1,
+          groups: [
+            { id: 'grp-alpha', displayName: 'Alpha Staff', kind: 'security', securityEnabled: true, groupTypes: [] },
+            { id: 'grp-beta', displayName: 'Beta Staff', kind: 'security', securityEnabled: true, groupTypes: [] },
+          ],
+        },
+        groupMemberships: {
+          'grp-alpha': { status: 'known', groupId: 'grp-alpha', memberObjectIds: [], pages: 1 },
+          'grp-beta': { status: 'known', groupId: 'grp-beta', memberObjectIds: ['o-inv-only'], pages: 1 },
+        },
+        users: {
+          status: 'complete',
+          pages: 1,
+          reasons: [],
+          items: [
+            {
+              entraTenantId: 'entra-1',
+              entraObjectId: 'o-inv-only',
+              userPrincipalName: 'invited@holding.test',
+              email: 'invited@holding.test',
+              displayName: 'Ivy Invited',
+              givenName: 'Ivy',
+              surname: 'Invited',
+              accountEnabled: true,
+              userType: 'Member',
+              assignedLicenseCount: 1,
+              jobTitle: null,
+              mobilePhone: null,
+              businessPhones: [],
+              department: null,
+              companyName: null,
+              assignedLicenseSkuIds: ['sku-1'],
+              directoryStatus: 'active',
+              completeness: { status: 'complete' },
+              raw: {},
+            },
+          ],
+        },
+      })
+    );
+    getEntraProviderAdapterMock.mockReturnValue({ collectDirectorySnapshot });
+
+    executeEntraSyncMock.mockImplementation(async (input: { clientId: string }) => ({
+      dryRun: true,
+      counters:
+        input.clientId === 'client-a'
+          ? { created: 0, linked: 0, updated: 0, ambiguous: 0, inactivated: 1, skipped: 0, failed: 0 }
+          : { created: 1, linked: 0, updated: 0, ambiguous: 0, inactivated: 0, skipped: 0, failed: 0 },
+      userIssues: [],
+      excludedContactsOutOfScope: 0,
+      preview: [
+        {
+          bucket: input.clientId === 'client-a' ? 'mark_inactive' : 'create',
+          entraObjectId: 'o-inv-only',
+          displayName: 'Ivy Invited',
+          email: 'invited@holding.test',
+          userPrincipalName: 'invited@holding.test',
+        },
+      ],
+    }));
+
+    const { runEntraPreflight } = await import('@ee/lib/integrations/entra/sync/preflightService');
+    const result = await runEntraPreflight({
+      tenantId: 'tenant-1',
+      managedTenantId: 'managed-1',
+      clientId: 'client-a',
+      userId: 'user-1',
+    });
+
+    expect(result.directoryPreview.totalDirectoryIdentities).toBe(1);
+    expect(result.directoryPreview.transfers.count).toBe(1);
+    expect(result.directoryPreview.transfers.samples[0].portalConsequence).toMatchObject({
+      sourceAccessRevoked: false,
+      sourcePendingInvitationsRevoked: 1,
     });
     expect(insertMock).toHaveBeenCalledTimes(1);
   });

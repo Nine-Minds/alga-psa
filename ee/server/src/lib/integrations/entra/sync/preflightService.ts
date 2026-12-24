@@ -224,6 +224,7 @@ export interface EntraPreflightDirectoryPreview {
   primaryDomain: string | null;
   isSharedDirectory: boolean;
   selectedClientId: string;
+  totalDirectoryIdentities: number;
   snapshotComplete: boolean;
   snapshotIncompleteReasons: string[];
   clients: EntraPreflightClientGroup[];
@@ -534,19 +535,21 @@ async function previewSourcePortalConsequencesWithDb(
         ? pendingInvitationRows.filter((row) => Boolean(row?.invitation_id)).length
         : 0;
 
-      const hasCleanup =
-        pendingInvitationsCount > 0 ||
-        (affectedUsers.length > 0 &&
-          (await hasPendingSourcePortalCleanupInTrx(knex, {
-            tenantId,
-            sourceClientId: request.sourceClientId,
-            sourceContactNameId: request.sourceContactNameId,
-            users: affectedUsers,
-            transitionKind: request.transitionKind,
-          })));
+      // Check portal account/session/OTT/role/attachment cleanup independently from
+      // unaccepted pending invitations so invitation-only contacts do not report
+      // active portal access revocation alongside invitation revocation.
+      const hasAccountCleanup =
+        affectedUsers.length > 0 &&
+        (await hasPendingSourcePortalCleanupInTrx(knex, {
+          tenantId,
+          sourceClientId: request.sourceClientId,
+          sourceContactNameId: null,
+          users: affectedUsers,
+          transitionKind: request.transitionKind,
+        }));
 
       results.set(request.key, {
-        sourceAccessRevoked: hasCleanup,
+        sourceAccessRevoked: hasAccountCleanup,
         sourcePendingInvitationsRevoked: pendingInvitationsCount,
         sourcePortalMode: request.sourcePortalPolicy?.provisioningMode ?? 'disabled',
       });
@@ -810,6 +813,13 @@ function buildDirectoryPreview(params: {
   }
 
   const clientGroups: EntraPreflightClientGroup[] = [];
+  const distinctDirectoryObjectIds = new Set<string>();
+  const recordDistinctIdentity = (entraObjectId: string | null | undefined) => {
+    const key = normalizeKey(entraObjectId);
+    if (key) {
+      distinctDirectoryObjectIds.add(key);
+    }
+  };
 
   for (const slice of plan.clientSlices) {
     const clientId = slice.mapping.clientId;
@@ -1048,6 +1058,14 @@ function buildDirectoryPreview(params: {
       }
     }
 
+    for (const item of joins) recordDistinctIdentity(item.entraObjectId);
+    for (const item of updates) recordDistinctIdentity(item.entraObjectId);
+    for (const item of transfers) recordDistinctIdentity(item.entraObjectId);
+    for (const item of exclusions) recordDistinctIdentity(item.entraObjectId);
+    for (const item of departures) recordDistinctIdentity(item.entraObjectId);
+    for (const item of unchanged) recordDistinctIdentity(item.entraObjectId);
+    for (const item of ambiguous) recordDistinctIdentity(item.entraObjectId);
+
     const totalForClient =
       joins.length +
       updates.length +
@@ -1158,12 +1176,18 @@ function buildDirectoryPreview(params: {
     })
   );
 
+  for (const item of directoryTransfers) recordDistinctIdentity(item.entraObjectId);
+  for (const item of unassignedSamples) recordDistinctIdentity(item.entraObjectId);
+  for (const item of ownershipConflictSamples) recordDistinctIdentity(item.entraObjectId);
+  for (const item of deferredSamples) recordDistinctIdentity(item.entraObjectId);
+
   return {
     managedTenantId: plan.managedTenantId,
     directoryDisplayName,
     primaryDomain,
     isSharedDirectory: plan.mappings.length > 1,
     selectedClientId,
+    totalDirectoryIdentities: distinctDirectoryObjectIds.size,
     snapshotComplete: plan.snapshotComplete,
     snapshotIncompleteReasons: [...plan.snapshotIncompleteReasons],
     clients: clientGroups,

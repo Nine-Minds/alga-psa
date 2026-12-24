@@ -939,6 +939,16 @@
           "legacyReviews": "Unverknüpfte Legacy-Co-Managed-Plätze zur manuellen Prüfung (unverändert belassen): {{count}}",
           "stateInvited": "Ausstehende Einladung",
           "stateActive": "Aktiver Platz"
+        },
+        "deferredReasons": {
+          "unknown_group_membership": "Gruppenmitgliedschaft nicht verfügbar",
+          "incomplete_directory_read": "Unvollständiger Verzeichnisabruf",
+          "incomplete_delta": "Unvollständige Delta-Synchronisierung",
+          "incomplete_user_facts": "Unvollständige Benutzerdaten",
+          "unavailable_attribute": "Benutzerattribut nicht verfügbar",
+          "unknown_eligibility_group": "Berechtigungsgruppe nicht verfügbar",
+          "fresh_read_required": "Neuer Verzeichnisabruf erforderlich",
+          "fallback": "Unvollständige Verzeichnisdaten"
         }
       },
       "reconciliation": {

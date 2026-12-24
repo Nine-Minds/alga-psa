@@ -939,6 +939,16 @@
           "legacyReviews": "Postes cogérés hérités sans lien signalés pour examen manuel (laissés intacts) : {{count}}",
           "stateInvited": "Invitation en attente",
           "stateActive": "Poste actif"
+        },
+        "deferredReasons": {
+          "unknown_group_membership": "Appartenance aux groupes indisponible",
+          "incomplete_directory_read": "Lecture incomplète de l’annuaire",
+          "incomplete_delta": "Synchronisation différentielle incomplète",
+          "incomplete_user_facts": "Informations utilisateur incomplètes",
+          "unavailable_attribute": "Attribut utilisateur indisponible",
+          "unknown_eligibility_group": "Groupe d’éligibilité indisponible",
+          "fresh_read_required": "Nouvelle lecture de l’annuaire requise",
+          "fallback": "Données d’annuaire incomplètes"
         }
       },
       "reconciliation": {

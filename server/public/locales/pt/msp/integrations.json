@@ -939,6 +939,16 @@
           "legacyReviews": "Licenças cogerenciadas legadas sem vínculo para revisão manual (mantidas inalteradas): {{count}}",
           "stateInvited": "Convite pendente",
           "stateActive": "Licença ativa"
+        },
+        "deferredReasons": {
+          "unknown_group_membership": "Associação a grupos indisponível",
+          "incomplete_directory_read": "Leitura incompleta do diretório",
+          "incomplete_delta": "Sincronização incremental incompleta",
+          "incomplete_user_facts": "Dados de usuário incompletos",
+          "unavailable_attribute": "Atributo de usuário indisponível",
+          "unknown_eligibility_group": "Grupo de elegibilidade indisponível",
+          "fresh_read_required": "Nova leitura do diretório obrigatória",
+          "fallback": "Dados do diretório incompletos"
         }
       },
       "reconciliation": {

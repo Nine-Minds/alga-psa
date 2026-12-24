@@ -939,6 +939,16 @@
           "legacyReviews": "〖Unlinked legacy co-managed seats flagged for manual review (left untouched): {{count}} ·····〗",
           "stateInvited": "〖Pending invitation ·····〗",
           "stateActive": "〖Active seat ·····〗"
+        },
+        "deferredReasons": {
+          "unknown_group_membership": "[YY Group membership unavailable YY]",
+          "incomplete_directory_read": "[YY Incomplete directory read YY]",
+          "incomplete_delta": "[YY Incomplete delta sync YY]",
+          "incomplete_user_facts": "[YY Incomplete user details YY]",
+          "unavailable_attribute": "[YY User attribute unavailable YY]",
+          "unknown_eligibility_group": "[YY Eligibility group unavailable YY]",
+          "fresh_read_required": "[YY Fresh directory read required YY]",
+          "fallback": "[YY Incomplete directory data YY]"
         }
       },
       "reconciliation": {

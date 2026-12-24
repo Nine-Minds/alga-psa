@@ -939,6 +939,16 @@
           "legacyReviews": "Plazas co-gestionadas heredadas sin vínculo para revisión manual (sin cambios): {{count}}",
           "stateInvited": "Invitación pendiente",
           "stateActive": "Plaza activa"
+        },
+        "deferredReasons": {
+          "unknown_group_membership": "Pertenencia a grupos no disponible",
+          "incomplete_directory_read": "Lectura incompleta del directorio",
+          "incomplete_delta": "Sincronización incremental incompleta",
+          "incomplete_user_facts": "Datos de usuario incompletos",
+          "unavailable_attribute": "Atributo de usuario no disponible",
+          "unknown_eligibility_group": "Grupo de elegibilidad no disponible",
+          "fresh_read_required": "Se requiere una nueva lectura del directorio",
+          "fallback": "Datos del directorio incompletos"
         }
       },
       "reconciliation": {

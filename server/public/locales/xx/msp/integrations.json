@@ -939,6 +939,16 @@
           "legacyReviews": "⟦Unlinked legacy co-managed seats flagged for manual review (left untouched): {{count}}⟧",
           "stateInvited": "⟦Pending invitation⟧",
           "stateActive": "⟦Active seat⟧"
+        },
+        "deferredReasons": {
+          "unknown_group_membership": "[!! Grøup mêmbêrshîp ûnâvâîlâblê !!]",
+          "incomplete_directory_read": "[!! Încømplêtê dîrêctøry rêâd !!]",
+          "incomplete_delta": "[!! Încømplêtê dêltâ sync !!]",
+          "incomplete_user_facts": "[!! Încømplêtê ûsêr dêtâîls !!]",
+          "unavailable_attribute": "[!! Ûsêr âttrîbûtê ûnâvâîlâblê !!]",
+          "unknown_eligibility_group": "[!! Êlîgîbîlîty grøup ûnâvâîlâblê !!]",
+          "fresh_read_required": "[!! Frêsh dîrêctøry rêâd rêquîrêd !!]",
+          "fallback": "[!! Încømplêtê dîrêctøry dâtâ !!]"
         }
       },
       "reconciliation": {

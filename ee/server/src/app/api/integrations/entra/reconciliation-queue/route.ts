@@ -2,13 +2,151 @@ import { badRequest, dynamic, ok, runtime } from '../_responses';
 import { requireEntraAccess } from '../_guards';
 import { createTenantKnex, runWithTenant } from '@/lib/db';
 import { tenantDb } from '@alga-psa/db';
-import { listOpenEntraReconciliationQueue } from '@ee/lib/integrations/entra/reconciliationQueueService';
+import { getActiveEntraPartnerConnection } from '@ee/lib/integrations/entra/connectionRepository';
+import { normalizeEntraId } from '@ee/lib/integrations/entra/ownership/criteria';
+import { getEntraProviderAdapter } from '@ee/lib/integrations/entra/providers';
+import {
+  ENTRA_OWNERSHIP_CONFLICT_REASON,
+  listOpenEntraReconciliationQueue,
+  type EntraReconciliationQueueItem,
+} from '@ee/lib/integrations/entra/reconciliationQueueService';
 import {
   listIncompleteEntraTransitionReconciliations,
   type IncompleteEntraTransitionReconciliationSummary,
 } from '@ee/lib/integrations/entra/sync/transitionEffectsLedger';
 
 export { dynamic, runtime };
+
+function hasUnresolvedConflictGroups(item: EntraReconciliationQueueItem): boolean {
+  if (item.reason !== ENTRA_OWNERSHIP_CONFLICT_REASON) {
+    return false;
+  }
+  if (!item.managedTenantId || !Array.isArray(item.competingOwners)) {
+    return false;
+  }
+  return item.competingOwners.some((owner) =>
+    owner.matchedCriteria.groups.some((group) => !group.displayName)
+  );
+}
+
+/**
+ * Best-effort read-only hydration of missing Entra group display names for open
+ * `ownership_conflict` queue items (real syncs run with `includeGroupCatalog: false`).
+ * Batches at most one group-catalog call per distinct `managedTenantId` that has
+ * unresolved group refs, and degrades gracefully if the provider is unavailable.
+ */
+async function hydrateMissingOwnershipConflictGroupNames(
+  tenantId: string,
+  items: readonly EntraReconciliationQueueItem[]
+): Promise<EntraReconciliationQueueItem[]> {
+  const managedTenantIds = new Set<string>();
+  for (const item of items) {
+    if (hasUnresolvedConflictGroups(item) && item.managedTenantId) {
+      managedTenantIds.add(item.managedTenantId);
+    }
+  }
+  if (managedTenantIds.size === 0) {
+    return [...items];
+  }
+
+  const groupNameByManagedTenant = new Map<string, Map<string, string>>();
+  try {
+    const connection = await getActiveEntraPartnerConnection(tenantId);
+    if (!connection?.connection_type) {
+      return [...items];
+    }
+    const adapter = getEntraProviderAdapter(connection.connection_type);
+
+    for (const managedTenantId of managedTenantIds) {
+      try {
+        const groups =
+          typeof adapter.listDirectoryGroupsForTenant === 'function'
+            ? await adapter.listDirectoryGroupsForTenant({
+                tenant: tenantId,
+                managedTenantId,
+              })
+            : await adapter.listSecurityGroupsForTenant({
+                tenant: tenantId,
+                managedTenantId,
+              });
+
+        const byId = new Map<string, string>();
+        for (const group of Array.isArray(groups) ? groups : []) {
+          const id = typeof group?.id === 'string' ? group.id.trim() : '';
+          const displayName =
+            typeof group?.displayName === 'string' ? group.displayName.trim() : '';
+          if (!id || !displayName) {
+            continue;
+          }
+          byId.set(id, displayName);
+          const normalized = normalizeEntraId(id);
+          if (normalized) {
+            byId.set(normalized, displayName);
+          }
+        }
+        if (byId.size > 0) {
+          groupNameByManagedTenant.set(managedTenantId, byId);
+        }
+      } catch {
+        // Best-effort read-only hydration: preserve items with fallback labels if lookup fails.
+      }
+    }
+  } catch {
+    return [...items];
+  }
+
+  if (groupNameByManagedTenant.size === 0) {
+    return [...items];
+  }
+
+  return items.map((item) => {
+    if (!hasUnresolvedConflictGroups(item) || !item.managedTenantId || !item.competingOwners) {
+      return item;
+    }
+    const catalog = groupNameByManagedTenant.get(item.managedTenantId);
+    if (!catalog || catalog.size === 0) {
+      return item;
+    }
+
+    let hydratedAny = false;
+    const mergedGroupDisplayNames: Record<string, string> = {
+      ...(item.groupDisplayNames ?? {}),
+    };
+
+    const competingOwners = item.competingOwners.map((owner) => ({
+      ...owner,
+      matchedCriteria: {
+        ...owner.matchedCriteria,
+        groups: owner.matchedCriteria.groups.map((group) => {
+          if (group.displayName) {
+            return group;
+          }
+          const resolved =
+            catalog.get(group.id) ?? catalog.get(normalizeEntraId(group.id)) ?? null;
+          if (!resolved) {
+            return group;
+          }
+          hydratedAny = true;
+          mergedGroupDisplayNames[group.id] = resolved;
+          return {
+            ...group,
+            displayName: resolved,
+          };
+        }),
+      },
+    }));
+
+    if (!hydratedAny) {
+      return item;
+    }
+
+    return {
+      ...item,
+      competingOwners,
+      groupDisplayNames: mergedGroupDisplayNames,
+    };
+  });
+}
 
 async function enrichIncompleteReconciliationsForDisplay(
   tenantId: string,
@@ -135,7 +273,7 @@ export async function GET(request: Request): Promise<Response> {
     return badRequest('limit must be a positive number');
   }
 
-  const [items, rawIncomplete] = await Promise.all([
+  const [rawItems, rawIncomplete] = await Promise.all([
     listOpenEntraReconciliationQueue(accessGate.tenantId, parsedLimit),
     listIncompleteEntraTransitionReconciliations({
       tenantId: accessGate.tenantId,
@@ -143,10 +281,10 @@ export async function GET(request: Request): Promise<Response> {
     }),
   ]);
 
-  const incompleteReconciliations = await enrichIncompleteReconciliationsForDisplay(
-    accessGate.tenantId,
-    rawIncomplete
-  );
+  const [items, incompleteReconciliations] = await Promise.all([
+    hydrateMissingOwnershipConflictGroupNames(accessGate.tenantId, rawItems),
+    enrichIncompleteReconciliationsForDisplay(accessGate.tenantId, rawIncomplete),
+  ]);
 
   return ok({ items, incompleteReconciliations });
 }

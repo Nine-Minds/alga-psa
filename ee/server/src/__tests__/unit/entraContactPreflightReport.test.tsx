@@ -535,4 +535,116 @@ describe('ContactPreflightReport', () => {
     expect(document.getElementById('entra-preflight-deferred')).toBeNull();
     expect(document.getElementById('entra-preflight-access-consequences')).toBeNull();
   });
+
+  it('does not double-count transfers or multi-client ownership conflicts in totalChecked and localizes deferred reason badges', () => {
+    const buildSharedReport = (includeTotalDirectoryIdentities: boolean): EntraPreflightResponse => ({
+      runId: 'run-dedup',
+      managedTenantId: 'managed-shared',
+      clientId: 'client-a',
+      checkedAt: '2026-12-24T00:00:00.000Z',
+      totalIdentities: 2,
+      excludedByReason: {},
+      unknownFieldCounts: { userType: 0, assignedLicenseCount: 0 },
+      warnings: [],
+      excludedContactsOutOfScope: 0,
+      counters: { created: 0, linked: 0, updated: 0, ambiguous: 1, inactivated: 1 },
+      buckets: [],
+      directoryPreview: {
+        managedTenantId: 'managed-shared',
+        directoryDisplayName: 'Holding Corp',
+        primaryDomain: 'holding.test',
+        isSharedDirectory: true,
+        selectedClientId: 'client-a',
+        ...(includeTotalDirectoryIdentities ? { totalDirectoryIdentities: 4 } : {}),
+        snapshotComplete: false,
+        snapshotIncompleteReasons: ['group_membership_unknown'],
+        clients: [
+          {
+            clientId: 'client-a',
+            clientName: 'Alpha Co',
+            mappingId: 'map-a',
+            directoryDisplayName: 'Holding Corp',
+            primaryDomain: 'holding.test',
+            deactivateExcludedContacts: true,
+            totalIdentities: 3, // 1 join + 1 outgoing transfer + 1 3-way conflict
+            joins: { count: 1, createdCount: 1, linkedCount: 0, returnedCount: 0, samples: [] },
+            updates: { count: 0, samples: [] },
+            transfers: { count: 1, incomingCount: 0, outgoingCount: 1, samples: [] },
+            exclusions: { count: 0, deactivatedCount: 0, retainedCount: 0, samples: [] },
+            departures: { count: 0, disabledCount: 0, deletedCount: 0, samples: [] },
+            unchanged: { count: 0, samples: [] },
+            ambiguous: { count: 1, localMatchCount: 0, ownershipConflictCount: 1, samples: [] },
+          },
+          {
+            clientId: 'client-b',
+            clientName: 'Beta LLC',
+            mappingId: 'map-b',
+            directoryDisplayName: 'Holding Corp',
+            primaryDomain: 'holding.test',
+            deactivateExcludedContacts: true,
+            totalIdentities: 2, // 1 incoming transfer + 1 3-way conflict
+            joins: { count: 0, createdCount: 0, linkedCount: 0, returnedCount: 0, samples: [] },
+            updates: { count: 0, samples: [] },
+            transfers: { count: 1, incomingCount: 1, outgoingCount: 0, samples: [] },
+            exclusions: { count: 0, deactivatedCount: 0, retainedCount: 0, samples: [] },
+            departures: { count: 0, disabledCount: 0, deletedCount: 0, samples: [] },
+            unchanged: { count: 0, samples: [] },
+            ambiguous: { count: 1, localMatchCount: 0, ownershipConflictCount: 1, samples: [] },
+          },
+          {
+            clientId: 'client-c',
+            clientName: 'Gamma Inc',
+            mappingId: 'map-c',
+            directoryDisplayName: 'Holding Corp',
+            primaryDomain: 'holding.test',
+            deactivateExcludedContacts: true,
+            totalIdentities: 1, // 1 3-way conflict
+            joins: { count: 0, createdCount: 0, linkedCount: 0, returnedCount: 0, samples: [] },
+            updates: { count: 0, samples: [] },
+            transfers: { count: 0, incomingCount: 0, outgoingCount: 0, samples: [] },
+            exclusions: { count: 0, deactivatedCount: 0, retainedCount: 0, samples: [] },
+            departures: { count: 0, disabledCount: 0, deletedCount: 0, samples: [] },
+            unchanged: { count: 0, samples: [] },
+            ambiguous: { count: 1, localMatchCount: 0, ownershipConflictCount: 1, samples: [] },
+          },
+        ],
+        // Distinct identities: 1 join + 1 transfer + 1 3-way conflict + 1 deferred = 4 (naive sum would be 7)
+        transfers: { count: 1, samples: [] },
+        unassigned: { count: 0, byReason: {}, samples: [] },
+        ownershipConflicts: { count: 1, samples: [] },
+        deferred: {
+          count: 1,
+          samples: [
+            {
+              entraObjectId: 'obj-deferred-1',
+              displayName: 'Devon Deferred',
+              email: 'devon@holding.test',
+              userPrincipalName: 'devon@holding.test',
+              reason: 'unknown_group_membership',
+              reasons: ['unknown_group_membership'],
+              missingFacts: ['group:grp-1'],
+              affectedClientNames: ['Alpha Co'],
+            },
+          ],
+        },
+        coManagedSeatConsequences: { withdrawInvitationCount: 0, revokeSeatCount: 0, total: 0, items: [] },
+        legacyCoManagedSeatReviews: { count: 0, items: [] },
+      },
+    });
+
+    // 1. With explicit totalDirectoryIdentities = 4
+    const { rerender } = render(<ContactPreflightReport report={buildSharedReport(true)} />);
+    expect(screen.getByText(/4 identities checked\./)).toBeInTheDocument();
+    expect(screen.queryByText(/7 identities checked\./)).toBeNull();
+
+    // Expand deferred section and verify localized deferred reason is rendered (no raw snake_case / spaced token)
+    fireEvent.click(document.getElementById('entra-preflight-expand-deferred')!);
+    expect(screen.getByText('Group membership unavailable')).toBeInTheDocument();
+    expect(screen.queryByText('unknown group membership')).toBeNull();
+
+    // 2. Without totalDirectoryIdentities (deduplicated fallback must also produce 4, not 7)
+    rerender(<ContactPreflightReport report={buildSharedReport(false)} />);
+    expect(screen.getByText(/4 identities checked\./)).toBeInTheDocument();
+    expect(screen.queryByText(/7 identities checked\./)).toBeNull();
+  });
 });

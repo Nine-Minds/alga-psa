@@ -111,6 +111,23 @@ function readableExclusionReason(reason: string, t: TFunction): string {
   return key ? t(key) : reason.replaceAll('_', ' ');
 }
 
+const KNOWN_DEFERRED_REASONS = new Set([
+  'unknown_group_membership',
+  'incomplete_directory_read',
+  'incomplete_delta',
+  'incomplete_user_facts',
+  'unavailable_attribute',
+  'unknown_eligibility_group',
+  'fresh_read_required',
+]);
+
+function formatDeferredReason(reason: string, t: TFunction): string {
+  if (KNOWN_DEFERRED_REASONS.has(reason)) {
+    return t(`integrations.entra.preflight.deferredReasons.${reason}`);
+  }
+  return t('integrations.entra.preflight.deferredReasons.fallback');
+}
+
 function formatCriteriaTags(criteria: EntraPreflightMatchedCriteria, t: TFunction): string[] {
   const tags: string[] = [];
   if (criteria.legacyUnrestricted) {
@@ -483,13 +500,29 @@ export function ContactPreflightReport({
   const personFallback = t('integrations.entra.preflight.unnamedPerson');
   const clientFallback = t('integrations.entra.preflight.unnamedClient');
 
+  const resolvedDirectoryTotal = hasGroupedPreview
+    ? typeof directoryPreview!.totalDirectoryIdentities === 'number' &&
+      Number.isFinite(directoryPreview!.totalDirectoryIdentities)
+      ? directoryPreview!.totalDirectoryIdentities
+      : directoryPreview!.clients.reduce(
+          (sum, client) =>
+            sum +
+            client.joins.count +
+            client.updates.count +
+            client.exclusions.count +
+            client.departures.count +
+            client.unchanged.count +
+            client.ambiguous.localMatchCount,
+          0
+        ) +
+        directoryPreview!.transfers.count +
+        directoryPreview!.ownershipConflicts.count +
+        directoryPreview!.unassigned.count +
+        directoryPreview!.deferred.count
+    : 0;
+
   const totalChecked = hasGroupedPreview
-    ? Math.max(
-        report.totalIdentities || 0,
-        directoryPreview!.clients.reduce((sum, client) => sum + client.totalIdentities, 0) +
-          directoryPreview!.unassigned.count +
-          directoryPreview!.deferred.count
-      )
+    ? Math.max(report.totalIdentities || 0, resolvedDirectoryTotal)
     : Math.max(
         report.totalIdentities || 0,
         (report.buckets ?? []).reduce((sum, bucket) => sum + (bucket.count || 0), 0)
@@ -1192,7 +1225,7 @@ export function ContactPreflightReport({
                               : ''}
                           </span>
                           <Badge variant="warning" size="sm">
-                            {sample.reason.replaceAll('_', ' ')}
+                            {formatDeferredReason(sample.reason, t)}
                           </Badge>
                         </li>
                       );

@@ -939,6 +939,16 @@
           "legacyReviews": "Okopplade äldre samförvaltade platser för manuell granskning (lämnas orörda): {{count}}",
           "stateInvited": "Väntande inbjudan",
           "stateActive": "Aktiv plats"
+        },
+        "deferredReasons": {
+          "unknown_group_membership": "Gruppmedlemskap inte tillgängligt",
+          "incomplete_directory_read": "Ofullständig kataloginläsning",
+          "incomplete_delta": "Ofullständig deltasynkronisering",
+          "incomplete_user_facts": "Ofullständiga användaruppgifter",
+          "unavailable_attribute": "Användarattribut inte tillgängligt",
+          "unknown_eligibility_group": "Behörighetsgrupp inte tillgänglig",
+          "fresh_read_required": "Ny kataloginläsning krävs",
+          "fallback": "Ofullständiga katalogdata"
         }
       },
       "reconciliation": {

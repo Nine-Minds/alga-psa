@@ -939,6 +939,16 @@
           "legacyReviews": "Ongekoppelde verouderde mede-bestuurde sitplekke vir handmatige hersiening (onaangeraak gelaat): {{count}}",
           "stateInvited": "Hangende uitnodiging",
           "stateActive": "Aktiewe sitplek"
+        },
+        "deferredReasons": {
+          "unknown_group_membership": "Groeplidmaatskap nie beskikbaar nie",
+          "incomplete_directory_read": "Onvolledige gidslesing",
+          "incomplete_delta": "Onvolledige delta-sinchronisasie",
+          "incomplete_user_facts": "Onvolledige gebruikerbesonderhede",
+          "unavailable_attribute": "Gebruikerkenmerk nie beskikbaar nie",
+          "unknown_eligibility_group": "Geskiktheidsgroep nie beskikbaar nie",
+          "fresh_read_required": "Vars gidslesing vereis",
+          "fallback": "Onvolledige gidsdata"
         }
       },
       "reconciliation": {

@@ -939,6 +939,16 @@
           "legacyReviews": "Postazioni co-gestite legacy non collegate segnalate per revisione manuale (invariate): {{count}}",
           "stateInvited": "Invito in sospeso",
           "stateActive": "Postazione attiva"
+        },
+        "deferredReasons": {
+          "unknown_group_membership": "Appartenenza ai gruppi non disponibile",
+          "incomplete_directory_read": "Lettura incompleta della directory",
+          "incomplete_delta": "Sincronizzazione incrementale incompleta",
+          "incomplete_user_facts": "Dettagli utente incompleti",
+          "unavailable_attribute": "Attributo utente non disponibile",
+          "unknown_eligibility_group": "Gruppo di idoneità non disponibile",
+          "fresh_read_required": "Richiesta nuova lettura della directory",
+          "fallback": "Dati della directory incompleti"
         }
       },
       "reconciliation": {

@@ -945,6 +945,16 @@
           "legacyReviews": "Niepowiązane starsze stanowiska współzarządzane do ręcznej weryfikacji (bez zmian): {{count}}",
           "stateInvited": "Oczekujące zaproszenie",
           "stateActive": "Aktywne stanowisko"
+        },
+        "deferredReasons": {
+          "unknown_group_membership": "Członkostwo w grupach niedostępne",
+          "incomplete_directory_read": "Niepełny odczyt katalogu",
+          "incomplete_delta": "Niepełna synchronizacja różnicowa",
+          "incomplete_user_facts": "Niepełne dane użytkownika",
+          "unavailable_attribute": "Atrybut użytkownika niedostępny",
+          "unknown_eligibility_group": "Grupa uprawnień niedostępna",
+          "fresh_read_required": "Wymagany ponowny odczyt katalogu",
+          "fallback": "Niepełne dane katalogu"
         }
       },
       "reconciliation": {

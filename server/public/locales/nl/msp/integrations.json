@@ -939,6 +939,16 @@
           "legacyReviews": "Niet-gekoppelde legacy co-managed-plaatsen voor handmatige controle (ongewijzigd gelaten): {{count}}",
           "stateInvited": "Openstaande uitnodiging",
           "stateActive": "Actieve plaats"
+        },
+        "deferredReasons": {
+          "unknown_group_membership": "Groepslidmaatschap niet beschikbaar",
+          "incomplete_directory_read": "Onvolledige directory-uitlezing",
+          "incomplete_delta": "Onvolledige deltasynchronisatie",
+          "incomplete_user_facts": "Onvolledige gebruikersgegevens",
+          "unavailable_attribute": "Gebruikerskenmerk niet beschikbaar",
+          "unknown_eligibility_group": "Toegangsgroep niet beschikbaar",
+          "fresh_read_required": "Nieuwe directory-uitlezing vereist",
+          "fallback": "Onvolledige directorygegevens"
         }
       },
       "reconciliation": {

@@ -594,6 +594,7 @@ export type EntraPreflightDirectoryPreview = {
   primaryDomain: string | null;
   isSharedDirectory: boolean;
   selectedClientId: string;
+  totalDirectoryIdentities?: number;
   snapshotComplete: boolean;
   snapshotIncompleteReasons: string[];
   clients: EntraPreflightClientGroup[];
