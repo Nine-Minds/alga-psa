@@ -846,6 +846,38 @@ export class StripePaymentProvider implements PaymentProvider {
     return this.getPaymentLinkStatus(externalLinkId, true);
   }
 
+  private async hasNoCheckoutPayment(
+    stripe: Stripe, session: Stripe.Checkout.Session, customer: string,
+  ): Promise<boolean> {
+    // Stripe timestamps have second precision. Include both boundaries so a
+    // payment at expiry cannot be missed, but later invoices cannot block recovery.
+    if (!Number.isSafeInteger(session.created) || session.created <= 0 ||
+        !Number.isSafeInteger(session.expires_at) || session.expires_at < session.created) return false;
+    const created = { gte: session.created, lte: session.expires_at };
+    const seen = new Set<string>();
+    let cursor: string | undefined;
+    for (;;) {
+      const page: Stripe.ApiList<Stripe.PaymentIntent> = await stripe.paymentIntents.list({
+        customer, created, limit: 100, ...(cursor ? { starting_after: cursor } : {}),
+      });
+      if (!Array.isArray(page.data) || typeof page.has_more !== 'boolean' ||
+          (page.has_more && !page.data.length)) return false;
+      for (const intent of page.data) {
+        if (!intent.id || seen.has(intent.id) || intent.customer !== customer) return false;
+        seen.add(intent.id);
+        // Overlapping Checkouts can share a customer. Only Stripe's positive
+        // association with another session excludes an in-window candidate.
+        const matches = await stripe.checkout.sessions.list({ payment_intent: intent.id, limit: 1 });
+        if (matches.has_more !== false || !Array.isArray(matches.data) || matches.data.length !== 1) return false;
+        const [other] = matches.data;
+        if (!other.id || other.id === session.id || other.customer !== customer ||
+            other.payment_intent !== intent.id) return false;
+        cursor = intent.id;
+      }
+      if (!page.has_more) return true;
+    }
+  }
+
   /** Retrieves the current status of a payment link/Checkout session. */
   async getPaymentLinkStatus(externalLinkId: string, verifyUnused = false): Promise<PaymentDetails | null> {
     const stripe = await this.getStripe();
@@ -860,15 +892,7 @@ export class StripePaymentProvider implements PaymentProvider {
         if (session.id !== externalLinkId || session.mode !== 'payment' || session.status !== 'expired' ||
             session.payment_status !== 'unpaid' || session.payment_intent !== null ||
             !customer || typeof customer === 'string' || customer.deleted || !customer.id.startsWith('cus_') ||
-            !Number.isSafeInteger(session.created) || session.created <= 0) return null;
-
-        // Checkout associates its intents with the session's existing customer.
-        // Any intent created in the window might belong to this session. Only
-        // an exhausted empty list can corroborate the missing session intent.
-        const intents = await stripe.paymentIntents.list({
-          customer: customer.id, created: { gte: session.created }, limit: 1,
-        });
-        if (intents.has_more !== false || !Array.isArray(intents.data) || intents.data.length !== 0) return null;
+            !await this.hasNoCheckoutPayment(stripe, session, customer.id)) return null;
       }
 
       const checkout = {

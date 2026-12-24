@@ -50,7 +50,7 @@ describe('Stripe Checkout closure evidence', () => {
     { outcome: 'possible payment', data: [{ id: 'pi_processing' }], hasMore: false, verified: false },
   ])('requires independent intent history for unused closure ($outcome)', async ({ data, hasMore, verified }) => {
     const retrieve = vi.fn().mockResolvedValue({
-      id: 'cs_checkout', mode: 'payment', customer: { id: 'cus_checkout' }, created: 1_750_000_000,
+      id: 'cs_checkout', mode: 'payment', customer: { id: 'cus_checkout' }, created: 1_750_000_000, expires_at: 1_750_086_400,
       status: 'expired', payment_status: 'unpaid', payment_intent: null, amount_total: 45_000, currency: 'usd',
     });
     const list = vi.fn().mockResolvedValue({ data, has_more: hasMore });
@@ -61,12 +61,51 @@ describe('Stripe Checkout closure evidence', () => {
       ? expect.objectContaining({ status: 'cancelled', paymentId: 'cs_checkout', amount: 45_000, currency: 'USD' })
       : null);
     expect(retrieve).toHaveBeenCalledExactlyOnceWith('cs_checkout', { expand: ['payment_intent', 'customer'] });
-    expect(list).toHaveBeenCalledExactlyOnceWith({ customer: 'cus_checkout', created: { gte: 1_750_000_000 }, limit: 1 });
+    expect(list).toHaveBeenCalledExactlyOnceWith({ customer: 'cus_checkout', created: { gte: 1_750_000_000, lte: 1_750_086_400 }, limit: 100 });
+  });
+
+  it('excludes only payments positively linked to another Checkout and checks every page', async () => {
+    const customer = 'cus_checkout';
+    const created = 1_750_000_000;
+    const expiresAt = created + 86_400;
+    const retrieve = vi.fn().mockResolvedValue({
+      id: 'cs_checkout', mode: 'payment', customer: { id: customer }, created, expires_at: expiresAt,
+      status: 'expired', payment_status: 'unpaid', payment_intent: null, amount_total: 45_000, currency: 'usd',
+    });
+    const other = { id: 'pi_other', customer, created: expiresAt };
+    const candidate = { id: 'pi_candidate', customer, created };
+    const list = vi.fn().mockImplementation(({ starting_after }) => starting_after
+      ? { data: [candidate], has_more: false }
+      : { data: [other], has_more: true });
+    const sessions = vi.fn().mockImplementation(({ payment_intent }) => ({
+      data: [{ id: 'cs_other', customer, payment_intent }], has_more: false,
+    }));
+    const provider = new StripePaymentProvider('tenant_1');
+    Object.assign(provider, { stripe: { checkout: { sessions: { retrieve, list: sessions } }, paymentIntents: { list } } });
+
+    expect(await provider.getVerifiedUnusedCheckout('cs_checkout')).toMatchObject({ paymentId: 'cs_checkout' });
+    expect(list).toHaveBeenLastCalledWith({
+      customer, created: { gte: created, lte: expiresAt }, limit: 100, starting_after: other.id,
+    });
+    expect(sessions).toHaveBeenLastCalledWith({ payment_intent: candidate.id, limit: 1 });
+
+    for (const result of [
+      { data: [], has_more: false },
+      { data: [{ id: 'cs_checkout', customer, payment_intent: candidate.id }], has_more: false },
+      { data: [{ id: 'cs_other', customer, payment_intent: 'pi_wrong' }], has_more: false },
+      { data: [{ id: 'cs_other', customer, payment_intent: candidate.id }], has_more: true },
+    ]) {
+      sessions.mockResolvedValueOnce({ data: [{ id: 'cs_other', customer, payment_intent: other.id }], has_more: false })
+        .mockResolvedValueOnce(result);
+      expect(await provider.getVerifiedUnusedCheckout('cs_checkout')).toBeNull();
+    }
+    list.mockResolvedValue({ data: [other], has_more: true });
+    expect(await provider.getVerifiedUnusedCheckout('cs_checkout')).toBeNull();
   });
 
   it('requires an exact payment-mode session with an existing customer and explicit null intent', async () => {
     const session = {
-      id: 'cs_checkout', mode: 'payment', customer: { id: 'cus_checkout' }, created: 1_750_000_000,
+      id: 'cs_checkout', mode: 'payment', customer: { id: 'cus_checkout' }, created: 1_750_000_000, expires_at: 1_750_086_400,
       status: 'expired', payment_status: 'unpaid', payment_intent: null, amount_total: 45_000, currency: 'usd',
     };
     const retrieve = vi.fn();
@@ -77,6 +116,7 @@ describe('Stripe Checkout closure evidence', () => {
     for (const mismatch of [
       { id: 'cs_other' }, { mode: 'subscription' }, { customer: null }, { customer: 'cus_checkout' },
       { customer: { id: 'cus_checkout', deleted: true } }, { created: undefined },
+      { expires_at: undefined }, { expires_at: 1_749_999_999 }, { expires_at: 1_750_000_000.5 },
       { payment_intent: undefined }, { payment_intent: 'pi_checkout' }, { status: 'open' }, { payment_status: 'paid' },
     ]) {
       retrieve.mockResolvedValueOnce({ ...session, ...mismatch });

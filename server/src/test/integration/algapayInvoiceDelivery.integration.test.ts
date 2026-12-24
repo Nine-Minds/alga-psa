@@ -592,6 +592,8 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     'signed expiration interrupted at legacy receipt ownership', 'signed expiration interrupted at tenant receipt ownership',
     'signed expiration interrupted at legacy marker acknowledgement', 'signed expiration interrupted at tenant marker acknowledgement',
     'signed expiration interrupted at legacy owner loss', 'signed expiration interrupted at tenant owner loss',
+    'signed expiration interrupted at legacy owner loss with later payment',
+    'signed expiration interrupted at tenant owner loss with later payment',
   ])(
     'T022 clears the original email hold after credit recovery (%s)', async (scenario) => {
     const tenant = await createTenant(db, 'T022 Local Reminder');
@@ -809,7 +811,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
           const service = await PaymentService.create(tenant);
           const { knex: receiptKnex } = service as unknown as { knex: Knex };
           const markerInterrupted = scenario.endsWith('marker acknowledgement');
-          const ownerLost = scenario.endsWith('owner loss');
+          const ownerLost = scenario.includes('owner loss');
           stripe.lookup.mockReset();
           const deliver = () => deliverCheckoutEvent(linkId);
           const response = ownerLost
@@ -838,20 +840,33 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
           if (needsIndependentProof) {
             const { StripePaymentProvider } = await import('../../../../ee/server/src/lib/payments/StripePaymentProvider');
             const adapter = new StripePaymentProvider(tenant);
-            const created = Math.floor(host.clock.now().getTime() / 1000);
+            const expiresAt = Math.floor(host.clock.now().getTime() / 1000) - 86_400;
+            const created = expiresAt - 86_400;
             const customer = 'cus_t022_delivery';
             const retrieve = vi.fn().mockResolvedValue({
               id: sessionId, mode: 'payment', status: 'expired', payment_status: 'unpaid', payment_intent: null,
-              amount_total: 50_000, currency: 'usd', customer: { id: customer }, created, metadata: checkoutMetadata,
+              amount_total: 50_000, currency: 'usd', customer: { id: customer }, created, expires_at: expiresAt, metadata: checkoutMetadata,
             });
-            const list = vi.fn()
-              .mockResolvedValueOnce({ data: [{ id: 'pi_possible', status: 'processing' }], has_more: false })
-              .mockResolvedValue({ data: [], has_more: false });
-            Object.assign(adapter, { stripe: { checkout: { sessions: { retrieve } }, paymentIntents: { list } } });
+            const laterPayment = {
+              id: 'pi_later_invoice', status: 'succeeded', customer, created: expiresAt + 3600,
+              metadata: { tenant_id: tenant, invoice_id: unrelated.invoiceId },
+            };
+            const list = vi.fn(({ created: range }: { created: { lte?: number } }) => {
+              const includeLater = scenario.endsWith('with later payment') &&
+                (range.lte === undefined || range.lte >= laterPayment.created);
+              return Promise.resolve({ data: includeLater ? [laterPayment] : [], has_more: false });
+            }).mockResolvedValueOnce({
+              data: [{ ...laterPayment, id: 'pi_possible', status: 'processing', created: expiresAt,
+                metadata: { tenant_id: tenant, invoice_id: invoiceId } }],
+              has_more: false,
+            });
+            const sessions = vi.fn().mockResolvedValue({ data: [], has_more: false });
+            Object.assign(adapter, { stripe: { checkout: { sessions: { retrieve, list: sessions } }, paymentIntents: { list } } });
             stripe.verifiedUnused.mockImplementation(adapter.getVerifiedUnusedCheckout.bind(adapter));
             await syncDue();
             await expectDelayed();
-            expect(list).toHaveBeenCalledExactlyOnceWith({ customer, created: { gte: created }, limit: 1 });
+            expect(list).toHaveBeenCalledExactlyOnceWith({ customer, created: { gte: created, lte: expiresAt }, limit: 100 });
+            expect(sessions).toHaveBeenCalledExactlyOnceWith({ payment_intent: 'pi_possible', limit: 1 });
           }
           await syncDue();
           await syncDue();
