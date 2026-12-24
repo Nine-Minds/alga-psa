@@ -5,8 +5,8 @@ const mocks = vi.hoisted(() => ({
   withTransaction: vi.fn(),
   lookupAlgaEntityByExternalId: vi.fn(),
   writeEntityMapping: vi.fn(),
-  addTask: vi.fn(),
-  updateTaskStatus: vi.fn(),
+  createProjectTask: vi.fn(),
+  moveProjectTaskStatus: vi.fn(),
 }));
 
 vi.mock('@alga-psa/db', () => ({
@@ -48,11 +48,10 @@ vi.mock('@alga-psa/shared/inboundWebhooks/externalEntityMappings', () => ({
   writeEntityMapping: mocks.writeEntityMapping,
 }));
 
-vi.mock('@alga-psa/projects/models/projectTask', () => ({
-  default: {
-    addTask: mocks.addTask,
-    updateTaskStatus: mocks.updateTaskStatus,
-  },
+vi.mock('@alga-psa/shared/lib/projects/projectTaskWriteCore', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/shared/lib/projects/projectTaskWriteCore')>()),
+  createProjectTask: mocks.createProjectTask,
+  moveProjectTaskStatus: mocks.moveProjectTaskStatus,
 }));
 
 async function loadProjectInboundActions() {
@@ -113,15 +112,13 @@ describe('project task inbound webhook actions', () => {
       externalEntityId: 'ext-project-1',
       metadata: {},
     });
-    mocks.addTask.mockResolvedValue({
+    mocks.createProjectTask.mockResolvedValue({
       task_id: 'task-1',
       phase_id: 'phase-1',
       project_status_mapping_id: 'status-1',
     });
-    mocks.updateTaskStatus.mockResolvedValue({
-      task_id: 'task-1',
-      phase_id: 'phase-1',
-      project_status_mapping_id: 'status-2',
+    mocks.moveProjectTaskStatus.mockResolvedValue({
+      task: { task_id: 'task-1', phase_id: 'phase-1', project_status_mapping_id: 'status-2' },
     });
   });
 
@@ -182,11 +179,9 @@ describe('project task inbound webhook actions', () => {
       tenant: 'tenant-a',
       project_status_mapping_id: 'status-1',
     });
-    expect(mocks.addTask).toHaveBeenCalledWith(
-      trx,
-      'tenant-a',
-      'phase-1',
-      {
+    expect(mocks.createProjectTask).toHaveBeenCalledWith(trx, 'tenant-a', null, {
+      phaseId: 'phase-1',
+      data: {
         task_name: 'Replace firewall',
         description: 'Cutover task from external PM system',
         assigned_to: 'user-1',
@@ -197,7 +192,7 @@ describe('project task inbound webhook actions', () => {
         task_type_key: 'implementation',
         service_id: 'service-1',
       },
-    );
+    });
     expect(mocks.writeEntityMapping).toHaveBeenCalledWith(
       'tenant-a',
       'project-feed',
@@ -262,6 +257,9 @@ describe('project task inbound webhook actions', () => {
       tenant: 'tenant-a',
       project_status_mapping_id: 'status-2',
     });
-    expect(mocks.updateTaskStatus).toHaveBeenCalledWith(trx, 'tenant-a', 'task-1', 'status-2');
+    expect(mocks.moveProjectTaskStatus).toHaveBeenCalledWith(trx, 'tenant-a', null, {
+      taskId: 'task-1',
+      statusMappingId: 'status-2',
+    });
   });
 });

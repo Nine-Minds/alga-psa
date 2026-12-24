@@ -28,6 +28,7 @@ import {
 // Bucket usage MUST go through the shared canonical service. See the note in
 // actions/timeEntryCrudActions.ts history: a local fork once queried the dropped
 // `client_contract_lines` table and caused a prod outage on time-entry save.
+import { applySystemTaskPatch } from '@alga-psa/shared/lib/projects/projectTaskWriteCore';
 import { assertHumanWorkAssignee, assertHumanWorkOwner, timeEntryWorkItem } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
 import { adjustTimeSpanDraw } from '@alga-psa/shared/billingClients/drawAdjustments';
 import { isBucketUsageError } from '@alga-psa/shared/billingClients/bucketUsageErrors';
@@ -672,14 +673,7 @@ export async function persistTimeEntry(
             }
           } else if (!task.assigned_to) {
             // If task has no assignee, only update the task's assigned_to field
-            await tenantScopedDb.table('project_tasks')
-              .where({
-                task_id: work_item_id,
-              })
-              .update({
-                assigned_to: timeEntryUserId,
-                updated_at: new Date(),
-              });
+            await applySystemTaskPatch(trx, tenant, { userId: actor.user_id }, { taskId: work_item_id }, { assigned_to: timeEntryUserId }, { skipAssigneeGuard: true });
             // No task_resources record is created when there's no additional user
           }
         }
