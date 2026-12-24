@@ -12,6 +12,7 @@ const state = vi.hoisted(() => ({
   projectDecisions: new Map<string, { allowed: boolean; redactedFields: string[] }>(),
   clientDecisions: new Map<string, { allowed: boolean; redactedFields: string[] }>(),
   clientScopePermitted: true,
+  pickerScopeIds: null as string[] | null,
   permission: vi.fn(async (..._args: any[]) => true),
   projectRead: vi.fn(),
   updateProject: vi.fn(),
@@ -39,11 +40,13 @@ function queryFor(rows: any[], projectSelection = false) {
   let contactIds: string[] | undefined;
   let activeContactsOnly = false;
   let locationIds: string[] | undefined;
+  let clientIds: string[] | undefined;
   const filters: Record<string, unknown> = {};
   let selected: string[] = [];
   const matchingRows = () => rows.filter(row =>
     Object.entries(filters).every(([field, value]) => !Object.hasOwn(row, field) || row[field] === value)
       && (!locationIds || locationIds.includes(row.location_id))
+      && (!clientIds || clientIds.includes(row.client_id))
       && (!contactIds || contactIds.includes(row.contact_name_id))
       && (!activeContactsOnly || !row.is_inactive));
   const query: any = {
@@ -52,6 +55,7 @@ function queryFor(rows: any[], projectSelection = false) {
     whereIn: (field: string, ids: string[]) => {
       if (field === 'contacts.contact_name_id') contactIds = contactIds ? contactIds.filter(id => ids.includes(id)) : ids;
       if (field === 'cl.location_id') locationIds = ids;
+      if (field === 'c.client_id') clientIds = ids;
       return query;
     },
     whereNotNull: () => query,
@@ -191,6 +195,7 @@ vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
   createClientScopeContext: async () => ({
     narrowing: async (resource: string) => ({ apply: (query: any) => {
       if (resource === 'contact' && !state.contactScope) query.whereIn('contacts.contact_name_id', []);
+      if (resource === 'client' && state.pickerScopeIds) query.whereIn('c.client_id', state.pickerScopeIds);
       return query;
     } }),
     permits: async () => state.clientScopePermitted,
@@ -212,6 +217,7 @@ describe('project action authorization boundaries', () => {
     state.contactDecision.mockReset().mockResolvedValue({ allowed: true, redactedFields: [] });
     state.clientDecisions.clear();
     state.clientScopePermitted = true;
+    state.pickerScopeIds = null;
     state.permission.mockReset().mockResolvedValue(true);
     state.getByIds.mockReset();
     state.getById.mockReset();
@@ -277,13 +283,56 @@ describe('project action authorization boundaries', () => {
     expect(state.getMaskedByIds).toHaveBeenCalledWith(expect.anything(), 't1', ['p1'], ['description']);
   });
 
+  it.each([
+    ['initial project list', () => getProjects()],
+    ['by-ID project refresh', () => loadProjectListItemsByIds(['p1', 'p2', 'p3'])],
+  ] as const)('serializes only authorized rows and permitted values for the %s', async (path, load) => {
+    const restricted = {
+      project_id: 'p1', project_name: 'Visible project', client_id: 'RESTRICTED-CLIENT-ID',
+      client_name: 'RESTRICTED-CLIENT-NAME', clientName: 'RESTRICTED-CLIENT-ALIAS',
+      description: 'RESTRICTED-DESCRIPTION', budgeted_hours: 43127,
+    };
+    const excluded = { project_id: 'p2', project_name: 'EXCLUDED-PROJECT', client_id: 'c2' };
+    const unrestricted = {
+      project_id: 'p3', project_name: 'Open project', client_id: 'c3',
+      client_name: 'Open client', description: 'Open description', budgeted_hours: 12,
+    };
+    state.projectRows = [restricted, excluded, unrestricted];
+    state.projectDecisions.set('p1', { allowed: true, redactedFields: [
+      'fields.description', 'fields.budgeted_hours', 'clients.client_name',
+    ] });
+    state.projectDecisions.set('p2', { allowed: false, redactedFields: [] });
+    state.projectDecisions.set('p3', { allowed: true, redactedFields: [] });
+    // Return raw fixture rows to exercise the action's projection independently of the SQL mask.
+    const loadRows = async (_trx: unknown, _tenant: string, ids: string[]) =>
+      state.projectRows.filter(({ project_id }) => ids.includes(project_id));
+    state.getMaskedByIds.mockImplementation(loadRows);
+    state.getByIds.mockImplementation(loadRows);
+
+    const serialized = JSON.stringify(await load());
+    const expectedRows = [{
+      project_id: 'p1', project_name: 'Visible project', client_id: null,
+      client_name: null, description: null, budgeted_hours: null,
+    }, unrestricted];
+    expect(JSON.parse(serialized)).toEqual(path === 'initial project list'
+      ? expectedRows
+      : { projects: expectedRows, metadata: { projectTags: {} } });
+    expect(serialized).not.toMatch(/RESTRICTED-|EXCLUDED-PROJECT|43127/);
+    expect(state.getMaskedByIds).toHaveBeenCalledWith(expect.anything(), 't1', ['p1'], [
+      'clients.client_name', 'fields.budgeted_hours', 'fields.description',
+    ]);
+    expect(state.getByIds).toHaveBeenCalledWith(expect.anything(), 't1', ['p3']);
+  });
+
   it('getAllClientsForProjects denies coarse permission and record access at the exported boundary', async () => {
+    state.clientRows = [{ client_id: 'c1', client_name: 'Acme', client_type: 'company', is_inactive: false }];
+    state.clientDecisions.set('c1', { allowed: true, redactedFields: [] });
     state.permission.mockResolvedValue(false);
-    await expect(getAllClientsForProjects()).resolves.toEqual([]);
+    expect(JSON.stringify(await getAllClientsForProjects())).toBe('[]');
     expect(state.queryTable).not.toHaveBeenCalled();
+    expect(state.logoUrls).not.toHaveBeenCalled();
 
     state.permission.mockResolvedValue(true);
-    state.clientRows = [{ client_id: 'c1', client_name: 'Acme', client_type: 'company', is_inactive: false }];
     state.clientDecisions.set('c1', { allowed: false, redactedFields: [] });
     await expect(getAllClientsForProjects()).resolves.toEqual([]);
   });
@@ -319,26 +368,32 @@ describe('project action authorization boundaries', () => {
     expect(JSON.stringify(result)).not.toContain('https://cdn.example.test/acme-secret.png');
   });
 
-  it('keeps logos for unrestricted clients and applies mixed client decisions independently', async () => {
+  it('serializes only permitted picker fields for scoped and record-authorized clients', async () => {
     state.clientRows = [
-      { client_id: 'c1', client_name: 'Restricted', client_type: 'company', is_inactive: false },
-      { client_id: 'c2', client_name: 'Open', client_type: 'company', is_inactive: false },
+      { client_id: 'c1', client_name: 'Visible client', client_type: 'RESTRICTED-TYPE', is_inactive: false, properties: { billing: 'PRIVATE-BILLING' } },
+      { client_id: 'c2', client_name: 'Open', client_type: 'company', is_inactive: false, notes: 'PRIVATE-NOTES' },
+      { client_id: 'c3', client_name: 'HIDDEN-CLIENT-NAME', client_type: 'company', is_inactive: false },
+      { client_id: 'c4', client_name: 'RECORD-DENIED-CLIENT', client_type: 'company', is_inactive: false },
+      { client_id: 'c5', client_name: 'OUT-OF-SCOPE-CLIENT', client_type: 'company', is_inactive: false },
     ];
-    state.clientDecisions.set('c1', { allowed: true, redactedFields: ['clients.properties.logo'] });
+    state.pickerScopeIds = ['c1', 'c2', 'c3', 'c4'];
+    state.clientDecisions.set('c1', { allowed: true, redactedFields: ['client_type', 'clients.properties.logo'] });
     state.clientDecisions.set('c2', { allowed: true, redactedFields: [] });
+    state.clientDecisions.set('c3', { allowed: true, redactedFields: ['client_name'] });
+    state.clientDecisions.set('c4', { allowed: false, redactedFields: [] });
+    state.clientDecisions.set('c5', { allowed: true, redactedFields: [] });
     state.logoUrls.mockResolvedValue(new Map([
-      ['c1', 'https://cdn.example.test/restricted-secret.png'],
+      ['c1', 'https://cdn.example.test/RESTRICTED-LOGO.png'],
       ['c2', 'https://cdn.example.test/open.png'],
+      ['c3', 'https://cdn.example.test/HIDDEN-LOGO.png'],
     ]));
 
-    const result = await getAllClientsForProjects();
-    expect(result.map(({ client_id, logoUrl }) => ({ client_id, logoUrl }))).toEqual([
-      { client_id: 'c1', logoUrl: null },
-      { client_id: 'c2', logoUrl: 'https://cdn.example.test/open.png' },
+    const serialized = JSON.stringify(await getAllClientsForProjects());
+    expect(JSON.parse(serialized)).toEqual([
+      { client_id: 'c1', client_name: 'Visible client', client_type: null, is_inactive: false, logoUrl: null },
+      { client_id: 'c2', client_name: 'Open', client_type: 'company', is_inactive: false, logoUrl: 'https://cdn.example.test/open.png' },
     ]);
-    const serialized = JSON.stringify(result);
-    expect(serialized).not.toContain('https://cdn.example.test/restricted-secret.png');
-    expect(serialized).toContain('https://cdn.example.test/open.png');
+    expect(serialized).not.toMatch(/RESTRICTED-|PRIVATE-|HIDDEN-|RECORD-DENIED-|OUT-OF-SCOPE-/);
     expect(state.logoUrls).toHaveBeenCalledWith(['c2'], 't1');
   });
 

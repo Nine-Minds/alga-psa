@@ -7,13 +7,14 @@
  */
 import '@testing-library/jest-dom/vitest';
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const hoisted = vi.hoisted(() => ({
   getClientLocations: vi.fn(),
   getClientLocationContacts: vi.fn(),
   deleteClientLocation: vi.fn(),
+  setDefaultClientLocation: vi.fn(),
   toast: vi.fn(),
 }));
 
@@ -40,7 +41,7 @@ vi.mock('@alga-psa/clients/actions', () => ({
   createClientLocation: vi.fn(),
   updateClientLocation: vi.fn(),
   deleteClientLocation: hoisted.deleteClientLocation,
-  setDefaultClientLocation: vi.fn(),
+  setDefaultClientLocation: hoisted.setDefaultClientLocation,
   getAllCountries: vi.fn().mockResolvedValue([]),
   getTenantDefaultCountry: vi.fn().mockResolvedValue(null),
 }));
@@ -78,6 +79,57 @@ beforeEach(() => {
 });
 
 describe('ClientLocations contact chip', () => {
+  it('does not request or render the contact roster when contacts are disabled', async () => {
+    render(<ClientLocations clientId="acme" isEditing showContacts={false} />);
+
+    expect(await screen.findByText('Warehouse')).toBeInTheDocument();
+    expect(hoisted.getClientLocationContacts).not.toHaveBeenCalled();
+    expect(screen.queryByText('2 contacts')).not.toBeInTheDocument();
+  });
+
+  it('keeps authorized locations and management available after a contact roster rejection', async () => {
+    hoisted.getClientLocationContacts.mockRejectedValueOnce(new Error('Contact roster unavailable'));
+
+    await act(async () => { render(<ClientLocations clientId="acme" isEditing />); });
+
+    expect(hoisted.getClientLocationContacts).toHaveBeenCalledWith('acme');
+    expect(screen.getByText('Warehouse')).toBeInTheDocument();
+    expect(screen.queryByText('2 contacts')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add Location' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Edit location' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Delete location' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Set as default' })).toBeEnabled();
+    expect(hoisted.toast).not.toHaveBeenCalled();
+  });
+
+  it('refreshes locations while a roster is pending and clears contacts from the previous load', async () => {
+    hoisted.setDefaultClientLocation.mockResolvedValue(undefined);
+    const { reject, promise } = Promise.withResolvers<never>();
+    render(<ClientLocations clientId="acme" isEditing />);
+
+    fireEvent.click(await screen.findByRole('button', { name: '2 contacts' }));
+    expect(screen.getByText('Dorothy Gale')).toBeInTheDocument();
+    hoisted.getClientLocations.mockResolvedValueOnce([{ ...warehouse, is_default: true }]);
+    hoisted.getClientLocationContacts.mockReturnValueOnce(promise);
+
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'Set as default' }));
+
+      await waitFor(() => expect(hoisted.getClientLocationContacts).toHaveBeenCalledTimes(2));
+      expect(hoisted.setDefaultClientLocation).toHaveBeenCalledWith('loc-warehouse');
+      expect(screen.getByText('Warehouse')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Add Location' })).toBeEnabled();
+      expect(screen.queryByRole('button', { name: 'Set as default' })).not.toBeInTheDocument();
+      expect(screen.queryByText('2 contacts')).not.toBeInTheDocument();
+      expect(screen.queryByText('Dorothy Gale')).not.toBeInTheDocument();
+    } finally {
+      // Settle the deferred request even when a regression interrupts the assertions.
+      await act(async () => { reject(new Error('Contact roster unavailable')); });
+    }
+    expect(screen.getByText('Warehouse')).toBeInTheDocument();
+    expect(screen.queryByText('2 contacts')).not.toBeInTheDocument();
+  });
+
   it('T036: counts the contacts on the card and expands to links to each of them', async () => {
     render(<ClientLocations clientId="acme" isEditing />);
 

@@ -575,6 +575,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
   const loadLocations = useCallback(async () => {
     const requestId = ++loadRequestRef.current;
     setLocations([]);
+    setContactsByLocation({});
     setIsLocationsLoading(true);
     try {
       const fetchedLocations: ClientLocationView[] | null = loadAuthorizedLocations
@@ -603,12 +604,6 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
         setContactsByLocation(Object.fromEntries(fetchedLocations.map((location) => [
           location.location_id, showContacts ? location.quickViewResources?.contacts ?? [] : [],
         ])));
-      } else if (showContacts) {
-        const fetchedContacts = await getClientLocationContacts(clientId);
-        if (requestId !== loadRequestRef.current) return;
-        setContactsByLocation(isClientLocationActionError(fetchedContacts) ? {} : fetchedContacts);
-      } else {
-        setContactsByLocation({});
       }
       setLocations(fetchedLocations);
     } catch (error) {
@@ -620,9 +615,23 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
         description: t('clients.locations.errors.loadLocations', 'Failed to load client locations'),
         variant: 'destructive',
       });
+      return;
     } finally {
       if (requestId === loadRequestRef.current) setIsLocationsLoading(false);
     }
+
+    if (loadAuthorizedLocations || !showContacts) return;
+    void (async () => {
+      try {
+        const fetchedContacts = await getClientLocationContacts(clientId);
+        if (requestId !== loadRequestRef.current) return;
+        setContactsByLocation(isClientLocationActionError(fetchedContacts) ? {} : fetchedContacts);
+      } catch (error) {
+        if (requestId !== loadRequestRef.current) return;
+        console.error('Error loading location contacts:', error);
+        setContactsByLocation({});
+      }
+    })();
   }, [clientId, loadAuthorizedLocations, showContacts, t, toast]);
 
   useEffect(() => {
