@@ -16,6 +16,8 @@ interface UseTicketRichTextUploadSessionOptions {
   trackDraftUploads: boolean;
   onDocumentsChanged?: () => Promise<void> | void;
   onDiscard: () => void;
+  /** Lets a composer own the draft until any close or confirmed discard settles. */
+  runDiscard?: (discard: () => void | Promise<void>) => Promise<void>;
   uploadDocumentAction?: (formData: FormData, params: { userId: string; ticketId: string }) => Promise<any>;
   resolveDocumentViewUrl?: (document: { document_id?: string; file_id?: string }) => string;
   deleteDraftClipboardImagesAction?: (input: { ticketId: string; documentIds: string[] }) => Promise<{ deletedDocumentIds: string[]; failures: Array<{ documentId: string; reason: string }> }>;
@@ -68,5 +70,13 @@ export function useTicketRichTextUploadSession(options: UseTicketRichTextUploadS
     if (!options.ticketId) throw new Error('Ticket ID is required for clipboard image upload.');
     return session.uploadFile(file);
   } : undefined, [options.ticketId, session.uploadFile]);
-  return { ...session, uploadFile };
+  const { runDiscard } = options;
+  if (!runDiscard) return { ...session, uploadFile };
+  return {
+    ...session,
+    uploadFile,
+    requestDiscard: () => runDiscard(session.requestDiscard),
+    keepDraftClipboardImages: () => runDiscard(session.keepDraftClipboardImages),
+    deleteTrackedDraftClipboardImages: () => runDiscard(session.deleteTrackedDraftClipboardImages),
+  };
 }

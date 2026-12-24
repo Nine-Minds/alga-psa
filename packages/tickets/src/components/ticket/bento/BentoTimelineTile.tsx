@@ -2,7 +2,7 @@
 
 import { toast } from 'react-hot-toast';
 import { useComposerAudiences, usePreferredComposerAudience, type ComposerAudience } from '../CommentAudienceControl';
-import React, { use, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
+import React, { use, useCallback, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import dynamic from 'next/dynamic';
 import type { BlockNoteEditor, PartialBlock } from '@blocknote/core';
 import { Activity, AlertTriangle, ArrowDownUp, CheckCircle, Clock, Lock, MessageSquare, MessageSquarePlus } from 'lucide-react';
@@ -21,7 +21,7 @@ import RichTextEditorSkeleton from '@alga-psa/ui/components/skeletons/RichTextEd
 import { buildCommentThreadGroups, HybridThreadNode, type CommentThreadGroup } from '@alga-psa/ui/components';
 import InlineReplyComposer from '@alga-psa/ui/components/InlineReplyComposer';
 import { COMPOSER_MAX_HEIGHT } from '@alga-psa/ui/components/composerSizing';
-import { useTicketCommentComposer, useComposerPrefill, NO_STATUS_CHANGE, type ComposerSubmitInFlightRef, type TicketComposerHandle } from './../composer/useTicketCommentComposer';
+import { useTicketCommentComposer, useComposerPrefill, NO_STATUS_CHANGE, type TicketComposerHandle } from '../composer/useTicketCommentComposer';
 import { ComposerAudienceOrVisibility } from '../composer/ComposerAudienceOrVisibility';
 import { useComposerDirtyGuard } from '@alga-psa/ui/editor/useComposerDirtyGuard';
 import { ClampedContent } from '@alga-psa/ui/components/ClampedContent';
@@ -55,6 +55,7 @@ import { ticketActivityAttribution } from '../../../lib/ticketActivityAttributio
 import type { TicketReactionsBootstrap } from '../../../lib/ticketScreenBootstrap';
 import { filterHiddenNoiseComments } from '../../../lib/commentNoise';
 import { BentoTile, BentoTileEmpty, BentoTileEmptyScope } from '@alga-psa/ui/components/bento/BentoTile';
+import { BentoBoardMainVisibleContext } from '@alga-psa/ui/components/bento/BentoBoard';
 import TicketNotificationSuppressionControl, {
   type TicketNotificationSuppressionValue,
 } from '../TicketNotificationSuppressionControl';
@@ -510,15 +511,18 @@ export function BentoTimelineTile({
     (wasOpen: boolean) => (!wasOpen && defaultReplyInternal ? 'internal' as const : null),
     [defaultReplyInternal],
   );
+  const [replyingToCommentId, setReplyingToCommentId] = useState<string | null>(null);
+  const bottomOccupied = Boolean(replyingToCommentId);
+  const surfaceVisible = useContext(BentoBoardMainVisibleContext);
   const composerState = useTicketCommentComposer({
-    configuredAudiences, preferredAudience, statusAfterPostingOptions, timeLog, readOnly,
+    configuredAudiences, preferredAudience, statusAfterPostingOptions, timeLog, readOnly, bottomOccupied, surfaceVisible,
     audienceSelectable: configuredAudiences != null,
     allowEmailRecipients,
     seedVisibility: seedComposerVisibility,
     initialInternal: defaultReplyInternal,
   });
   const {
-    isOpen: showComposer, setIsOpen: setShowComposer, placement: composerPlacement, open: openComposer,
+    isOpen: showComposer, setIsOpen: setShowComposer, open: openComposer,
     setIsInternal: setComposerInternal,
     offeredAudiences, chosenAudience, audienceMissing, handleAudienceChange,
     isResolution: isResolutionToggle, setIsResolution: setIsResolutionToggle,
@@ -536,8 +540,6 @@ export function BentoTimelineTile({
   const [hasDraft, setHasDraft] = useState(false);
   const [reactionsMap, setReactionsMap] = useState<Record<string, IAggregatedReaction[]>>({});
   const [reactionUserNames, setReactionUserNames] = useState<Record<string, string>>({});
-  // Threading: which comment currently has its inline reply composer open.
-  const [replyingToCommentId, setReplyingToCommentId] = useState<string | null>(null);
   const composerRef = useRef<HTMLDivElement>(null);
   // Composer is collapsed until asked for. Both slots are sticky, so a
   // half-typed draft follows the reader down a long timeline either way.
@@ -552,10 +554,9 @@ export function BentoTimelineTile({
     trackComposeContent(content, hasPrefilledContent);
   }, [onNewCommentContentChange, trackComposeContent]);
   const composeEditorRef = useRef<BlockNoteEditor<any, any, any> | null>(null);
-  const submitInFlightRef: ComposerSubmitInFlightRef = useRef(false);
-  const { handle: composerPrefill, onEditorContentChange, releaseSubmitAfterCommit } = useComposerPrefill({
+  const { handle: composerPrefill, onEditorContentChange, canSubmit } = useComposerPrefill({
     composer: composerState, readOnly, hasContent: composeHasContent, editorRef: composeEditorRef,
-    submitInFlightRef, onContentChange: handleComposeContentChange,
+    onContentChange: handleComposeContentChange,
   });
   useImperativeHandle(composerHandleRef, () => composerPrefill, [composerPrefill]);
   // Proxy for "the tile header is still on screen" — the header itself lives
@@ -582,15 +583,21 @@ export function BentoTimelineTile({
     userId: currentUser?.id,
     trackDraftUploads: true,
     onDocumentsChanged: onClipboardImageUploaded,
-    onDiscard: () => {
+    runDiscard: composerState.runDiscard,
+    onDiscard: () => composerState.completeDiscard(() => {
       onNewCommentContentChange(DEFAULT_BLOCK);
       composerState.clearPrefill();
-      setHasDraft(false); clearComposeContent(); setShowComposer(false); setIsScheduleToggle(false); setScheduledPublishAt(undefined);
+      setHasDraft(false);
+      clearComposeContent();
+      setShowComposer(false);
+      composerState.resetPlacement();
+      setIsScheduleToggle(false);
+      setScheduledPublishAt(undefined);
       setIsResolutionToggle(false);
       // onDiscard runs only on a real discard (not on submit, not on "Continue editing"), so the host
       // can drop staged state (e.g. co-managed attach-picker files) that must not outlive a cancelled draft.
       dataSource.screen.onComposerCancel?.();
-    },
+    }),
     uploadDocumentAction: uploadTicketAttachmentAction,
     deleteDraftClipboardImagesAction: deleteDraftTicketAttachmentImagesAction,
     resolveDocumentViewUrl: resolveTicketAttachmentViewUrl,
@@ -819,44 +826,32 @@ export function BentoTimelineTile({
   const streamRef = useRef<HTMLOListElement>(null);
   useFocusComment(focusComment, streamRef, () => setFilter((current) => (current === 'reply' ? current : 'everything')));
 
-  const handleSend = useCallback(async () => {
-    if (composeUploadSession.isUploading || isSubmitting || submitInFlightRef.current) return;
-    if (composerState.shouldBlockPrefilledSubmit(readOnly, committedCommentContent)) return;
-    // Fail closed: a co-managed comment with no audience is never sent.
-    if (audienceMissing || timeLog.blocksSubmit) return false;
-    submitInFlightRef.current = true;
-    let cleanupQueued = false;
-    try {
-      const success = await onAddNewComment(...composerState.buildSubmitArgs());
-      // An unconfirmed publish (false) leaves the composer, draft and audience untouched.
-      if (success) {
-        composerState.resetAfterSubmit();
-        resetTimeLog();
-        setHasDraft(false);
-        clearComposeContent();
-        setShowComposer(false);
-        composeUploadSession.resetDraftTracking();
-        releaseSubmitAfterCommit();
-        cleanupQueued = true;
+  const handleSend = async () => {
+    if (composeUploadSession.isUploading || isSubmitting || timeLog.blocksSubmit || !canSubmit(committedCommentContent)) return;
+    return composerState.runDraftOperation('submitting', async (complete) => {
+      try {
+        const success = await onAddNewComment(...composerState.buildSubmitArgs());
+        if (success) complete(() => {
+          composerState.resetAfterSubmit();
+          resetTimeLog();
+          setHasDraft(false);
+          clearComposeContent();
+          setShowComposer(false);
+          composeUploadSession.resetDraftTracking();
+        });
+        return success;
+      } catch (error) {
+        console.error('Error during comment submission process:', error);
+        return false;
       }
-      return success;
-    } catch (error) {
-      console.error('Error during comment submission process:', error);
-      return false;
-    } finally {
-      if (!cleanupQueued) submitInFlightRef.current = false;
-    }
-  }, [isSubmitting, readOnly, committedCommentContent, onAddNewComment, audienceMissing, composerState, composeUploadSession, clearComposeContent, setShowComposer, releaseSubmitAfterCommit, timeLog.blocksSubmit, resetTimeLog]);
+    });
+  };
 
   // The composer remounts empty after a successful submit (editorKey bump).
   useEffect(() => {
     clearComposeContent();
     resetTimeLog();
   }, [editorKey, clearComposeContent, resetTimeLog]);
-
-  const handleCancelCompose = useCallback(async () => {
-    await composeUploadSession.requestDiscard();
-  }, [composeUploadSession]);
 
   // Keyboard parity with the conversation view: "c" focuses the composer, and
   // mod+s/mod+Enter sends the draft. The dialog scope only activates while a
@@ -872,7 +867,7 @@ export function BentoTimelineTile({
     });
   });
   useDialogSubmitShortcut(() => { void handleSend(); }, {
-    active: hasDraft,
+    active: composerState.editorVisible && hasDraft,
     enabled: !isSubmitting && !composeUploadSession.isUploading && hasDraft && scheduleIsValid && !timeLog.blocksSubmit,
   });
 
@@ -1059,7 +1054,7 @@ export function BentoTimelineTile({
           id={`${id}-composer-cancel`}
           size="sm"
           variant="outline"
-          onClick={handleCancelCompose}
+          onClick={composeUploadSession.requestDiscard}
           disabled={isSubmitting}
         >
           {t('common.cancel', 'Cancel')}
@@ -1217,7 +1212,7 @@ export function BentoTimelineTile({
       <StickyComposerDock
         id={`${id}-composer-top`}
         side="top"
-        visible={!readOnly && showComposer && composerPlacement === 'top'}
+        visible={composerState.showEditorAt('top')}
         expanded
       >
         {composer}
@@ -1385,8 +1380,8 @@ export function BentoTimelineTile({
 
       <StickyComposerDock
         id={`${id}-composer-dock`}
-        visible={!readOnly && !replyingToCommentId && (showComposer ? composerPlacement === 'bottom' : order === 'asc' || !headerAnchorVisible)}
-        expanded={showComposer && composerPlacement === 'bottom'}
+        visible={showComposer ? composerState.showEditorAt('bottom') : !readOnly && !bottomOccupied && (order === 'asc' || !headerAnchorVisible)}
+        expanded={composerState.showEditorAt('bottom')}
         placeholder={
           contactFirstName
             ? t('bento.timeline.replyTo', 'Reply to {{name}}', { name: contactFirstName })

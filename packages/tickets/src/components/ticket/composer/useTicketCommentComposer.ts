@@ -54,6 +54,10 @@ export interface TicketCommentComposerParams {
   /** The portal can post public comments only. */
   portalSubmit?: boolean;
   readOnly?: boolean;
+  /** An inline reply occupies the bottom slot and takes priority over opening a closed draft by prefill. */
+  bottomOccupied?: boolean;
+  /** The conversation can be hidden by its host while keeping the draft mounted. */
+  surfaceVisible?: boolean;
   /**
    * Visibility to seed when the composer opens without an audience select; `null` leaves it alone.
    * Host policy as data: classic reads the active tab, Bento reads `defaultReplyInternal`.
@@ -69,14 +73,23 @@ function getOfferedAudiences(configuredAudiences: readonly ComposerAudience[] | 
 }
 
 interface PrefilledDraft {
-  readonly revision: number;
+  readonly epoch: number;
   readonly blocks: PartialBlock[];
   /** The normalized write projection of these blocks, also passed to the host. */
   readonly writeContent: PartialBlock[];
   readonly audience: ComposerAudience | null;
   readonly isInternal: boolean;
   readonly isResolution: boolean;
+  readonly requiresAudiencePicker: boolean;
 }
+
+type DraftOperationKind = 'submitting' | 'discarding';
+interface DraftOperation {
+  epoch: number;
+  kind: DraftOperationKind;
+  committing: boolean;
+}
+type CompleteDraftOperation = (cleanup: () => void) => void;
 
 /**
  * The headless, non-visual state of a ticket comment composer: visibility and audience, resolution,
@@ -84,8 +97,10 @@ interface PrefilledDraft {
  * `TicketConversation` and `BentoTimelineTile` each keep their own layout and policy and share this.
  */
 export function useTicketCommentComposer(params: TicketCommentComposerParams) {
-  const { configuredAudiences, audienceSelectable, allowEmailRecipients, portalSubmit = false, seedVisibility, initialInternal = false,
-    preferredAudience, statusAfterPostingOptions, timeLog, readOnly = false } = params;
+  const { configuredAudiences, audienceSelectable: hasAudiencePicker, allowEmailRecipients, portalSubmit = false, seedVisibility, initialInternal = false,
+    preferredAudience, statusAfterPostingOptions, timeLog, readOnly = false, bottomOccupied = false,
+    surfaceVisible = true } = params;
+  const audienceSelectable = hasAudiencePicker && !portalSubmit;
   const defaultAudience = defaultAudienceAmong(configuredAudiences ?? [], preferredAudience);
   const resetTimeLog = timeLog?.reset;
   const timeEntry = timeLog?.input;
@@ -107,14 +122,53 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
   // Each accepted prefill or editor transaction replaces the whole snapshot.
   // Keep it synchronous for replacements and submit attempts in the same turn.
   const prefilledDraft = useRef<PrefilledDraft | null>(null);
-  const nextPrefillRevision = useRef(0);
-  const [prefillRevision, setPrefillRevision] = useState(0);
+  const draftEpoch = useRef(0);
+  const [prefillEpoch, setPrefillEpoch] = useState(0);
+  const pendingOperation = useRef<DraftOperation | null>(null);
+  const [completedOperation, setCompletedOperation] = useState<DraftOperation | null>(null);
+  const ownsDraft = (operation: DraftOperation) =>
+    pendingOperation.current === operation && draftEpoch.current === operation.epoch;
+  const completeOperation = (operation: DraftOperation, cleanup: () => void) => {
+    if (!ownsDraft(operation) || operation.committing) return;
+    operation.committing = true;
+    try {
+      cleanup();
+    } finally {
+      setCompletedOperation(operation);
+    }
+  };
+  const runDraftOperation = async <T,>(kind: DraftOperationKind, run: (complete: CompleteDraftOperation) => T) => {
+    if (pendingOperation.current) return;
+    const operation = { kind, epoch: ++draftEpoch.current, committing: false };
+    pendingOperation.current = operation;
+    try {
+      return await run((cleanup) => completeOperation(operation, cleanup));
+    } finally {
+      if (!operation.committing && ownsDraft(operation)) pendingOperation.current = null;
+    }
+  };
+  // The reset may queue state in both the host and the controller. Keep ownership
+  // until the render that clears the previous draft has committed.
+  useLayoutEffect(() => {
+    if (completedOperation && ownsDraft(completedOperation)) pendingOperation.current = null;
+  }, [completedOperation]);
+
+  const completeDiscard = (cleanup: () => void) => {
+    const operation = pendingOperation.current;
+    if (operation?.kind === 'discarding') completeOperation(operation, cleanup);
+    else if (!operation) void runDraftOperation('discarding', (complete) => complete(cleanup));
+  };
   const preservePrefilledDescendants = useMemo(() => ({
     get current() { return prefilledDraft.current !== null; },
   }), []);
   const clearPrefill = useCallback(() => {
     prefilledDraft.current = null;
   }, []);
+
+  const showEditorAt = (slot: ComposerPlacement) =>
+    !readOnly && isOpen && placement === slot && (slot === 'top' || !bottomOccupied);
+  const editorVisible = surfaceVisible && showEditorAt(placement);
+  const canPrefill = surfaceVisible && !readOnly && (isOpen ? editorVisible : !bottomOccupied);
 
   // A selection can become invalid when the ticket moves to another board or the screen locks.
   const selectedStatusAfterPostingOption = statusAfterPostingOptions?.find((option) => option.value === statusAfterPostingId);
@@ -178,7 +232,9 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
     }
   };
   // Fail closed: a co-managed comment with no audience is never sent.
-  const audienceMissing = audienceSelectable && chosenAudience == null;
+  const audienceMissing = audienceSelectable
+    ? chosenAudience == null
+    : prefilledDraft.current?.requiresAudiencePicker === true;
   const handleAudienceChange = useCallback((next: ComposerAudience | null) => {
     setComposerAudience(next);
     setIsInternal(audienceIsInternal(next));
@@ -210,22 +266,27 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
     setIsOpen(true);
   }, [audienceSelectable, defaultAudience, isOpen, seedVisibility]);
 
-  const applyPrefill = (prefill: TicketComposerPrefill, blocks: PartialBlock[], resolutionOnOpen?: boolean) => {
+  const preparePrefillDestination = (prefill: TicketComposerPrefill, resolutionOnOpen?: boolean) => {
     // Multiple replacements can be accepted before React commits the first one.
     const pending = prefilledDraft.current;
-    const preceding = pending && pending.revision !== prefillRevision ? pending : null;
+    const preceding = pending && pending.epoch !== prefillEpoch ? pending : null;
     const wasOpen = isOpen || preceding != null;
     const resolution = prefill.resolution ?? (wasOpen ? undefined : resolutionOnOpen)
       ?? preceding?.isResolution ?? isResolution;
     let audience = preceding ? preceding.audience : composerAudience;
     let internal = preceding?.isInternal ?? isInternal;
-    if (audienceSelectable) {
-      if (!wasOpen) { audience = null; internal = false; }
-      if (prefill.audience != null) {
-        const keepsStatus = showStatusAfterPostingSuppression && !selectedStatusAfterPostingOption?.is_closed;
-        const needsNativeAudience = resolution || keepsStatus || Boolean(timeLog?.isActive);
-        audience = getOfferedAudiences(configuredAudiences, needsNativeAudience).includes(prefill.audience) ? prefill.audience : null;
-        internal = audienceIsInternal(audience);
+    const keepsStatus = showStatusAfterPostingSuppression && !selectedStatusAfterPostingOption?.is_closed;
+    const needsNativeAudience = resolution || keepsStatus || Boolean(timeLog?.isActive);
+    const destinations = audienceSelectable ? getOfferedAudiences(configuredAudiences, needsNativeAudience) : ['requester'];
+    if (prefill.audience != null) {
+      const offered = destinations.includes(prefill.audience);
+      if (!offered && (!audienceSelectable || destinations.length === 0)) return null;
+      audience = audienceSelectable && offered ? prefill.audience : null;
+      internal = audienceIsInternal(audience);
+    } else if (audienceSelectable) {
+      if (!wasOpen) {
+        audience = null;
+        internal = false;
       }
     } else if (!portalSubmit && prefill.visibility != null) {
       internal = prefill.visibility === 'internal';
@@ -233,22 +294,29 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
       const seed = seedVisibility?.(false);
       if (seed != null) internal = seed === 'internal';
     }
+    return {
+      wasOpen, audience, isInternal: internal, isResolution: resolution,
+      requiresAudiencePicker: audienceSelectable || (pending?.requiresAudiencePicker === true && prefill.audience == null),
+    };
+  };
 
+  const applyPrefill = (destination: NonNullable<ReturnType<typeof preparePrefillDestination>>, blocks: PartialBlock[]) => {
     const hasDraft = hasAuthoredEditorContent(blocks);
     // Preserve editor line breaks in the snapshot. Before the first edit,
     // multiline parents also need the write path's one-copy subtree handling.
     const writeContent = hasDraft ? preservePrefilledComment(blocks.flatMap((block) => block.children?.length
       ? splitEmbeddedNewlineBlocks([block], { preserveChildSubtrees: true })
       : [block])) : DEFAULT_BLOCK;
-    const accepted = { revision: ++nextPrefillRevision.current, blocks, writeContent, audience, isInternal: internal, isResolution: resolution };
+    const { wasOpen, ...selection } = destination;
+    const accepted = { ...selection, epoch: ++draftEpoch.current, blocks, writeContent };
     prefilledDraft.current = accepted;
     if (!wasOpen) setIsOpen(true);
     setComposerAudience(accepted.audience);
     setIsInternal(accepted.isInternal);
     applyResolutionToggle(accepted.isResolution);
-    // This render revision is queued after the selection updates. The host's
+    // This render epoch is queued after the selection updates. The host's
     // independently owned content is checked at the submit boundary as well.
-    setPrefillRevision(accepted.revision);
+    setPrefillEpoch(accepted.epoch);
     return { writeContent, hasDraft };
   };
 
@@ -262,11 +330,11 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
     return { writeContent, hasDraft };
   };
 
-  const shouldBlockPrefilledSubmit = (readOnly: boolean, committedContent?: PartialBlock[]) => {
+  const shouldBlockPrefilledSubmit = (editor: PrefillEditor | null, committedContent?: PartialBlock[]) => {
     const pending = prefilledDraft.current;
     // Compare against this handler's render, so an older handler can never
     // use a later render to authorize its own captured submit arguments.
-    return pending != null && (readOnly || pending.revision !== prefillRevision
+    return pending != null && (!editor?.isEditable || pending.epoch !== prefillEpoch
       || !hasAuthoredEditorContent(pending.writeContent)
       || (committedContent !== undefined && pending.writeContent !== committedContent));
   };
@@ -305,7 +373,8 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
   }, [emailRecipients.reset, defaultAudience, defaultNotificationSuppression, clearPrefill]);
 
   return {
-    isOpen, setIsOpen, placement, open,
+    isOpen, setIsOpen, placement, open, showEditorAt, editorVisible, canPrefill,
+    resetPlacement: () => setPlacement('top'),
     isInternal, setIsInternal,
     configuredAudiences, audienceSelectable, portalSubmit, offeredAudiences, chosenAudience, audienceMissing,
     composerAudience, setComposerAudience, handleAudienceChange,
@@ -316,7 +385,9 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
     isSchedule, setIsSchedule, scheduledPublishAt, setScheduledPublishAt, scheduledInstant, scheduleInstantValid,
     emailRecipients,
     prefilledInitialContent: prefilledDraft.current?.blocks,
-    preservePrefilledDescendants, clearPrefill, applyPrefill, trackPrefillEdit, shouldBlockPrefilledSubmit,
+    preservePrefilledDescendants, clearPrefill, preparePrefillDestination, applyPrefill, trackPrefillEdit, shouldBlockPrefilledSubmit,
+    pendingOperation, runDraftOperation, completeDiscard,
+    runDiscard: (discard: () => void | Promise<void>) => runDraftOperation('discarding', discard),
     buildSubmitArgs, resetAfterSubmit,
   };
 }
@@ -335,9 +406,10 @@ export interface TicketComposerPrefill {
   resolution?: boolean;
 }
 
-export type TicketComposerPrefillResult = { ok: true } | { ok: false; reason: 'dirty' | 'read-only' | 'submitting' };
-
-export type ComposerSubmitInFlightRef = MutableRefObject<boolean | 'closing'>;
+export type TicketComposerPrefillResult = { ok: true } | {
+  ok: false;
+  reason: 'dirty' | 'read-only' | 'unavailable-audience' | 'unavailable-editor' | DraftOperationKind;
+};
 
 export interface TicketComposerHandle {
   prefill(prefill: TicketComposerPrefill, opts?: { replace?: boolean }): TicketComposerPrefillResult;
@@ -347,6 +419,7 @@ export interface TicketComposerHandle {
 
 /** The slice of BlockNote's editor a prefill needs; keeps this file free of editor internals. */
 export interface PrefillEditor {
+  isEditable?: boolean;
   document: readonly (EditorContentBlock & { id: string })[];
   replaceBlocks(blocksToRemove: string[], blocksToInsert: PartialBlock[]): void;
 }
@@ -360,7 +433,6 @@ export interface ComposerPrefillParams {
   /** The host's normal resolution default when opening a closed composer, if it has one. */
   resolutionOnOpen?: boolean;
   editorRef: MutableRefObject<PrefillEditor | null>;
-  submitInFlightRef?: ComposerSubmitInFlightRef;
   /** Forward the editor content and the content decision when editing a prefill. */
   onContentChange: (content: PartialBlock[], hasPrefilledContent?: boolean) => void;
 }
@@ -412,28 +484,14 @@ function normalizePrefillBlocks(blocks: PartialBlock[]): PartialBlock[] {
 }
 
 /**
- * Rules: refuse when read-only or submitting; refuse a dirty composer unless `replace`; open a closed composer keeping the
- * current placement; apply resolution, then audience through the controller's own rules (an audience that is
- * not offered clears the selection, so resolution + `shared_it` keeps the resolution and requires a new choice); a bare
- * visibility is ignored when an audience is required or on the portal, which cannot post internally. Never
- * confirms: whether to ask first is the caller's UI.
+ * Admit a draft only when the host can show its editor and no earlier operation owns it.
+ * Resolve the destination before touching the editor. A visible picker with valid choices
+ * can require a fresh selection when the requested audience is unavailable.
  */
-export function useComposerPrefill({ composer, readOnly, hasContent, resolutionOnOpen, editorRef, submitInFlightRef, onContentChange }: ComposerPrefillParams) {
+export function useComposerPrefill({ composer, readOnly, hasContent, resolutionOnOpen, editorRef, onContentChange }: ComposerPrefillParams) {
   const latest = useRef({ composer, readOnly, hasContent, resolutionOnOpen, onContentChange });
   latest.current = { composer, readOnly, hasContent, resolutionOnOpen, onContentChange };
   const replacingEditorContent = useRef(false);
-  const [completedSubmissions, setCompletedSubmissions] = useState(0);
-  const releaseSubmitAfterCommit = () => {
-    if (!submitInFlightRef) return;
-    submitInFlightRef.current = 'closing';
-    setCompletedSubmissions((count) => count + 1);
-  };
-  // Successful hosts can queue a content reset and editor remount. Keep the
-  // lock until the layout's corresponding close and reset have committed.
-  useLayoutEffect(() => {
-    if (submitInFlightRef?.current === 'closing') submitInFlightRef.current = false;
-  }, [completedSubmissions, submitInFlightRef]);
-
   const onEditorContentChange = useCallback((content: PartialBlock[]) => {
     if (replacingEditorContent.current) return;
     const draft = latest.current.composer.trackPrefillEdit(editorRef.current, content);
@@ -445,14 +503,19 @@ export function useComposerPrefill({ composer, readOnly, hasContent, resolutionO
     prefill(prefill, opts) {
       const { composer: c, readOnly: ro, hasContent: dirty, resolutionOnOpen, onContentChange: changed } = latest.current;
       if (ro) return { ok: false, reason: 'read-only' };
-      if (submitInFlightRef?.current) return { ok: false, reason: 'submitting' };
+      const operation = c.pendingOperation.current;
+      if (operation) return { ok: false, reason: operation.kind };
+      if (!c.canPrefill) return { ok: false, reason: 'unavailable-editor' };
       const editor = editorRef.current;
+      if (editor?.isEditable === false) return { ok: false, reason: 'read-only' };
       // An ordinary editor can have authored descendants that its change callback trimmed.
       const hasLiveContent = c.preservePrefilledDescendants.current
         ? hasAuthoredEditorContent(editor?.document)
         : hasEditorContent(editor?.document);
       if (!opts?.replace && (dirty || hasLiveContent)) return { ok: false, reason: 'dirty' };
 
+      const destination = c.preparePrefillDestination(prefill, resolutionOnOpen);
+      if (!destination) return { ok: false, reason: 'unavailable-audience' };
       const content = normalizePrefillBlocks(prefill.content);
 
       if (editor) {
@@ -465,14 +528,21 @@ export function useComposerPrefill({ composer, readOnly, hasContent, resolutionO
           replacingEditorContent.current = false;
         }
       }
-      const { writeContent, hasDraft } = c.applyPrefill(prefill, content, resolutionOnOpen);
+      const { writeContent, hasDraft } = c.applyPrefill(destination, content);
       latest.current.hasContent = hasDraft;
       changed(writeContent, hasDraft);
       return { ok: true };
     },
     isOpen: () => latest.current.composer.isOpen,
     hasContent: () => latest.current.hasContent,
-  }), [editorRef, submitInFlightRef]);
+  }), [editorRef]);
 
-  return { handle, onEditorContentChange, releaseSubmitAfterCommit };
+  const canSubmit = (committedContent?: PartialBlock[]) => {
+    const current = latest.current.composer;
+    const editor = editorRef.current;
+    return current.editorVisible && !current.audienceMissing && !current.pendingOperation.current
+      && editor?.isEditable !== false && !composer.shouldBlockPrefilledSubmit(editor, committedContent);
+  };
+
+  return { handle, onEditorContentChange, canSubmit };
 }

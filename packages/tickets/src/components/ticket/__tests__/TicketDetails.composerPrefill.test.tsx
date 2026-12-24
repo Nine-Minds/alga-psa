@@ -159,7 +159,11 @@ const ticket = {
 const board = { board_id: 'board-1', board_name: 'Board' };
 const paragraph = (content: string): PartialBlock[] => [{ type: 'paragraph', content }];
 
-function setup(layout: 'entry' | 'grid' = 'entry', initialComment?: IComment, multipleAudiences = false) {
+function setup(layout: 'entry' | 'grid' = 'entry', initialComment?: IComment, multipleAudiences = false, options: {
+  native?: boolean;
+  oldestFirst?: boolean;
+  platform?: 'mac' | 'other';
+} = {}) {
   const writeComment = vi.fn<NonNullable<React.ComponentProps<typeof TicketDetails>['onAddComment']>>(async () => true);
   let savedComment = initialComment;
   const updateComment = vi.fn(async (_commentId: string, changes: Partial<IComment>) => {
@@ -168,16 +172,28 @@ function setup(layout: 'entry' | 'grid' = 'entry', initialComment?: IComment, mu
   const updateTicket = vi.fn(async () => {});
   const onSaved = vi.fn<() => unknown>();
   const checkTicketClosure = vi.fn(async () => ({ wouldClose: true, allowed: true, failures: [], canOverride: false }));
+  const writeReply = vi.fn<typeof nativeTicketDataSource.comments.createComment>(async () => 'saved-reply');
+  const discardAttachments = vi.fn<typeof nativeTicketDataSource.comments.discardCommentAttachmentDrafts>(
+    async ({ documentIds }) => ({ deletedDocumentIds: documentIds ?? [], failures: [] }),
+  );
+  const onComposerCancel = vi.fn();
+  const uploadAttachment = vi.fn(async () => ({
+    success: true,
+    document: { document_id: 'attachment-document', file_id: 'attachment-file', document_name: 'original.txt' },
+  }));
   const dataSource = composeTicketDataSource(nativeTicketDataSource, {
-    conversation: { audiences: multipleAudiences ? ['requester', 'organization_private'] : ['requester'] },
+    conversation: { audiences: options.native ? undefined : multipleAudiences ? ['requester', 'organization_private'] : ['requester'] },
+    screen: { onComposerCancel },
     capabilities: {
       checklist: false, externalLinks: false, documents: false, credentials: false,
       timeEntry: false, billing: false, scheduling: false, sla: false, materials: false,
     },
     comments: {
-      findCommentsByTicketId: vi.fn(async () => []),
+      findCommentsByTicketId: vi.fn(async () => initialComment ? [initialComment] : []),
       findCommentById: vi.fn(async () => savedComment ?? null),
       updateComment,
+      createComment: writeReply,
+      discardCommentAttachmentDrafts: discardAttachments,
     },
     viewer: {
       getCurrentUserPermissions: vi.fn(async () => []),
@@ -208,12 +224,12 @@ function setup(layout: 'entry' | 'grid' = 'entry', initialComment?: IComment, mu
   }
   const renderScreen = (readOnly: boolean) => {
     const screenView = (
-      <KeyboardShortcutsProvider platform="other">
+      <KeyboardShortcutsProvider platform={options.platform ?? 'other'}>
         <TicketDataSourceProvider dataSource={readOnly ? readOnlySource : dataSource}>
           <TicketDetails
             bootstrap={layout === 'entry' ? entryLayoutBootstrap : {
               ...entryLayoutBootstrap,
-              layoutPreference: { layout, timelineOrder: 'desc' },
+              layoutPreference: { layout, timelineOrder: options.oldestFirst ? 'asc' : 'desc' },
             }}
             initialTicket={ticket}
             initialBoard={board}
@@ -222,6 +238,7 @@ function setup(layout: 'entry' | 'grid' = 'entry', initialComment?: IComment, mu
             onAddComment={writeComment}
             onTicketUpdate={updateTicket}
             onSaved={onSaved}
+            uploadTicketAttachmentAction={uploadAttachment}
           />
         </TicketDataSourceProvider>
       </KeyboardShortcutsProvider>
@@ -230,7 +247,7 @@ function setup(layout: 'entry' | 'grid' = 'entry', initialComment?: IComment, mu
       <FeatureFlagBootstrapProvider initialFeatureFlags={{ 'capability:co-managed': true }}>
         <UnsavedChangesProvider><DismissGuardHarness>{screenView}</DismissGuardHarness></UnsavedChangesProvider>
       </FeatureFlagBootstrapProvider>
-    ) : screenView;
+    ) : options.native ? <UnsavedChangesProvider><DismissGuardHarness>{screenView}</DismissGuardHarness></UnsavedChangesProvider> : screenView;
   };
   const view = render(renderScreen(false));
   const prefix = layout === 'entry' ? 'ticket-details-conversation' : 'ticket-details-bento-timeline-tile';
@@ -238,6 +255,9 @@ function setup(layout: 'entry' | 'grid' = 'entry', initialComment?: IComment, mu
   const editor = () => view.container.querySelector<HTMLElement>('.block-note-editor')!;
   return {
     writeComment,
+    writeReply,
+    discardAttachments,
+    onComposerCancel,
     updateComment,
     updateTicket,
     onSaved,
@@ -404,6 +424,211 @@ const closeStatusWrite = {
 const closeStatusCheck = ['ticket-1', 'status-closed', null, { resolutionComment: true }] as const;
 
 const inlineText = (text: string) => [{ type: 'text', text, styles: {} }];
+
+describe.each(['entry', 'grid'] as const)('TicketDetails %s native prefill destinations', (layout) => {
+  it.each(['organization_private', 'shared_it'] as const)('refuses %s for closed and open public composers', async (audience) => {
+    const composer = setup(layout, undefined, false, { native: true });
+    await waitFor(() => expect(composerHandleRef.current).not.toBeNull());
+    const handle = composerHandleRef.current!;
+    const replacement = { content: paragraph('Private replacement'), audience, resolution: true };
+    const tryPrefill = (replace = false) => {
+      act(() => { expect.soft(handle.prefill(replacement, { replace })).toEqual({ ok: false, reason: 'unavailable-audience' }); });
+    };
+    tryPrefill();
+    expect.soft(handle.isOpen()).toBe(false);
+    expect.soft(reportDraft).not.toHaveBeenCalled();
+    expect.soft(composer.editor()).toBeNull();
+    await act(async () => {
+      fireEvent.keyDown(document.body, { key: 'Enter', code: 'Enter', ctrlKey: true });
+    });
+    expect.soft(composer.writeComment).not.toHaveBeenCalled();
+
+    if (!handle.isOpen()) await composer.open();
+    else await waitFor(() => expect(composer.editor()).toBeInTheDocument());
+    const editor = getEditor()!;
+    act(() => { editor.updateBlock(editor.document[0].id, { content: 'Original public draft' }); });
+    const original = structuredClone(editor.document);
+    const callbackCount = reportDraft.mock.calls.length;
+    tryPrefill(true);
+    expect.soft(editor.document).toEqual(original);
+    expect.soft(reportDraft).toHaveBeenCalledTimes(callbackCount);
+    expect.soft(composer.control(layout === 'entry' ? 'resolution-toggle' : 'composer-resolution-toggle')).not.toBeChecked();
+    expect.soft(composer.dismissIsGuarded()).toBe(true);
+    await act(async () => { fireEvent.click(composer.send()); });
+    expect(composer.writeComment).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining('Original public draft'), false, false, false, null, undefined, undefined, undefined, undefined,
+    );
+    expect(handle.isOpen()).toBe(false);
+    expect(composer.dismissIsGuarded()).toBe(false);
+  });
+});
+
+describe.each(['entry', 'grid'] as const)('TicketDetails %s attachment discard', (layout) => {
+  it.each(['success', 'failure', 'rejection'] as const)('keeps draft ownership through cleanup %s', async (outcome) => {
+    const composer = setup(layout, undefined, true);
+    await composer.prefill(paragraph('Original attached draft'), false, false);
+    const handle = composerHandleRef.current!;
+    const attachment = new File(['original'], 'original.txt', { type: 'text/plain' });
+    await act(async () => {
+      fireEvent.change(composer.control(layout === 'entry' ? 'editor-attachment-input' : 'composer-editor-attachment-input'), {
+        target: { files: [attachment] },
+      });
+    });
+    const editor = getEditor()!;
+    expect(editor.document.some((block) => block.type === 'file')).toBe(true);
+    const original = structuredClone(editor.document);
+    let finish!: (value: Awaited<ReturnType<typeof composer.discardAttachments>>) => void;
+    let reject!: (error: Error) => void;
+    composer.discardAttachments.mockReturnValueOnce(new Promise((resolve, rejectCleanup) => {
+      finish = resolve;
+      reject = rejectCleanup;
+    }));
+    const replacement = { content: paragraph('New private draft'), audience: 'organization_private' } as const;
+    const replace = () => handle.prefill(replacement, { replace: true });
+    const reentrant = vi.fn(() => replace());
+    composer.onComposerCancel.mockImplementationOnce(reentrant);
+    const cancel = composer.control(layout === 'entry' ? 'cancel-comment-btn' : 'composer-cancel');
+    const audience = composer.control(layout === 'entry' ? 'audience-select' : 'composer-audience');
+    await act(async () => {
+      fireEvent.click(cancel);
+      expect.soft(replace()).toEqual({ ok: false, reason: 'discarding' });
+    });
+    expect(composer.discardAttachments).toHaveBeenCalledExactlyOnceWith({
+      ticketId: 'ticket-1', documentIds: ['attachment-document'],
+    });
+    const callbackCount = reportDraft.mock.calls.length;
+    await act(async () => {
+      expect.soft(replace()).toEqual({ ok: false, reason: 'discarding' });
+      fireEvent.keyDown(composer.editor(), { key: 's', code: 'KeyS', ctrlKey: true });
+    });
+    expect.soft(reportDraft).toHaveBeenCalledTimes(callbackCount);
+    expect.soft(composer.writeComment).not.toHaveBeenCalled();
+    expect.soft(editor.document).toEqual(original);
+    expect.soft(composer.dismissIsGuarded()).toBe(true);
+    expect.soft(audience).toHaveValue('requester');
+    await act(async () => {
+      if (outcome === 'rejection') reject(new Error('Deferred cleanup rejected'));
+      else finish(outcome === 'success'
+        ? { deletedDocumentIds: ['attachment-document'], failures: [] }
+        : { deletedDocumentIds: [], failures: [{ documentId: 'attachment-document', reason: 'Cleanup unavailable' }] });
+    });
+
+    if (outcome === 'success') {
+      expect.soft(reentrant).toHaveReturnedWith({ ok: false, reason: 'discarding' });
+      expect.soft(handle.isOpen()).toBe(false);
+      expect.soft(handle.hasContent()).toBe(false);
+      expect.soft(composer.editor()).toBeNull();
+      expect.soft(composer.dismissIsGuarded()).toBe(false);
+      act(() => { expect(handle.prefill(replacement)).toEqual({ ok: true }); });
+      await waitFor(() => expect(composer.editor()).toHaveTextContent('New private draft'));
+      await act(async () => { fireEvent.click(composer.send()); });
+      expect(composer.writeComment).toHaveBeenCalledExactlyOnceWith(
+        expect.stringContaining('New private draft'), true, false, false, null, undefined, 'organization_private', undefined, undefined,
+      );
+    } else {
+      expect.soft(composer.onComposerCancel).not.toHaveBeenCalled();
+      expect.soft(handle.isOpen()).toBe(true);
+      expect.soft(handle.hasContent()).toBe(true);
+      expect.soft(composer.dismissIsGuarded()).toBe(true);
+      expect.soft(editor.document).toEqual(original);
+      expect.soft(audience).toHaveValue('requester');
+      act(() => { editor.updateBlock(editor.document[0].id, { content: 'Edited after failed discard' }); });
+      expect(composer.editor()).toHaveTextContent('Edited after failed discard');
+      await act(async () => { fireEvent.click(composer.send()); });
+      expect(composer.writeComment).toHaveBeenCalledExactlyOnceWith(
+        expect.stringContaining('Edited after failed discard'), false, false, false, null, undefined, 'requester', undefined, undefined,
+      );
+    }
+    expect(composer.checkTicketClosure).not.toHaveBeenCalled();
+    expect(handle.isOpen()).toBe(false);
+    expect(composer.dismissIsGuarded()).toBe(false);
+  });
+});
+
+describe.each(['mac', 'other'] as const)('TicketDetails Grid oldest first on %s', (platform) => {
+  it.each(['after cancellation', 'with a draft'] as const)('keeps Reply usable %s', async (scenario) => {
+    const root: IComment = {
+      tenant: ticket.tenant, ticket_id: ticket.ticket_id, comment_id: 'reply-root',
+      user_id: 'user-1', author_type: 'internal', created_at: ticket.entered_at,
+      note: JSON.stringify([{ type: 'paragraph', content: inlineText('Original reply target') }]),
+      is_internal: false, is_resolution: false, audience: 'requester',
+    };
+    const composer = setup('grid', root, true, { oldestFirst: true, platform });
+    await waitFor(() => expect(composer.control('composer-dock-trigger')).toBeInTheDocument());
+    fireEvent.click(composer.control('composer-dock-trigger'));
+    await composer.prefill(paragraph('Bottom top-level draft'), false, false);
+    const handle = composerHandleRef.current!;
+    if (scenario === 'after cancellation') {
+      await act(async () => { fireEvent.click(composer.control('composer-cancel')); });
+      expect(handle.isOpen()).toBe(false);
+    }
+    fireEvent.click(document.getElementById('reply-comment-reply-root-button')!);
+    const reply = composer.control('reply-reply-root');
+    const replyEditor = await within(reply).findByRole('textbox');
+    vi.stubGlobal('ClipboardEvent', Event);
+    fireEvent.paste(replyEditor, {
+      clipboardData: { types: ['text/plain'], getData: (type: string) => type === 'text/plain' ? 'Distinct reply text' : '' },
+    });
+    expect(replyEditor).toHaveTextContent('Distinct reply text');
+    if (scenario === 'after cancellation') {
+      act(() => {
+        expect.soft(handle.prefill({ content: paragraph('Unauthorized hidden draft'), audience: 'requester' }))
+          .toEqual({ ok: false, reason: 'unavailable-editor' });
+      });
+      expect.soft(handle.isOpen()).toBe(false);
+    }
+    expect(composer.control('composer-editor')).toBeNull();
+    const modifier = platform === 'mac' ? { metaKey: true } : { ctrlKey: true };
+    for (const key of [{ key: 'Enter', code: 'Enter' }, { key: 's', code: 'KeyS' }]) {
+      await act(async () => { fireEvent.keyDown(replyEditor, { ...key, ...modifier }); });
+      expect.soft(composer.writeComment).not.toHaveBeenCalled();
+      expect.soft(composer.writeReply).not.toHaveBeenCalled();
+      expect.soft(replyEditor).toHaveTextContent('Distinct reply text');
+    }
+    await act(async () => { fireEvent.click(composer.control('reply-reply-root-submit')); });
+    expect(composer.writeReply).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      note: expect.stringContaining('Distinct reply text'), parent_comment_id: 'reply-root', is_internal: false,
+    }), undefined);
+    expect(composer.control('reply-reply-root')).toBeNull();
+    if (scenario === 'with a draft') {
+      await waitFor(() => expect(composer.editor()).toHaveTextContent('Bottom top-level draft'));
+      expect(composer.dismissIsGuarded()).toBe(true);
+      await act(async () => { fireEvent.click(composer.send()); });
+      expect(composer.writeComment).toHaveBeenCalledExactlyOnceWith(
+        expect.stringContaining('Bottom top-level draft'), false, false, false, null, undefined, 'requester', undefined, undefined,
+      );
+    } else {
+      await composer.prefill(paragraph('Fresh top-level draft'), false, false);
+      expect(composer.control('composer-top')).toContainElement(composer.editor());
+      expect(composer.writeComment).not.toHaveBeenCalled();
+    }
+  });
+});
+
+it('retains the Grid draft while the narrow board shows Details', async () => {
+  const composer = setup('grid', undefined, true);
+  await composer.prefill(paragraph('Visible conversation draft'), false, false);
+  const handle = composerHandleRef.current!;
+  fireEvent.click(screen.getByRole('button', { name: 'Details', exact: true }));
+  expect(composer.editor()).toBeInTheDocument();
+  const replacement = { content: paragraph('Hidden replacement'), audience: 'requester' } as const;
+  act(() => {
+    expect(handle.prefill(replacement, { replace: true })).toEqual({ ok: false, reason: 'unavailable-editor' });
+  });
+  await act(async () => {
+    fireEvent.click(composer.send());
+    fireEvent.keyDown(document.body, { key: 'Enter', code: 'Enter', ctrlKey: true });
+    fireEvent.keyDown(document.body, { key: 's', code: 'KeyS', ctrlKey: true });
+  });
+  expect(composer.writeComment).not.toHaveBeenCalled();
+  expect(composer.dismissIsGuarded()).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Conversation', exact: true }));
+  expect(composer.editor()).toHaveTextContent('Visible conversation draft');
+  await act(async () => { fireEvent.click(composer.send()); });
+  expect(composer.writeComment).toHaveBeenCalledExactlyOnceWith(
+    expect.stringContaining('Visible conversation draft'), false, false, false, null, undefined, 'requester', undefined, undefined,
+  );
+});
 
 describe.each([
   { layout: 'entry', button: 'Add Comment' },

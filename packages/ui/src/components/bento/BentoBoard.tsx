@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { BentoBoardSlotContext } from './BentoTile';
 import ViewSwitcher from '../ViewSwitcher';
 
@@ -23,6 +23,9 @@ export interface BentoBoardTile {
 }
 
 export type BentoBoardTier = 'narrow' | 'medium' | 'wide';
+
+/** The main column stays mounted when the narrow layout shows Details. */
+export const BentoBoardMainVisibleContext = createContext(true);
 
 interface BentoBoardProps {
   id: string;
@@ -217,20 +220,26 @@ export function BentoBoard({ id, main, tiles, groups = [], emptyShelfLabel, narr
   const sectionOf = (tile: BentoBoardTile) => (tile.group ? groupOrder.get(tile.group) ?? groups.length : groups.length);
   const ranked = [...tiles].sort((a, b) => sectionOf(a) - sectionOf(b) || a.rank - b.rank);
   const byRank = [...tiles].sort((a, b) => a.rank - b.rank);
+  const mainVisible = tier !== 'narrow' || !narrowTabs || narrowPane === 'main';
+  const mainColumn = (
+    <BentoBoardMainVisibleContext.Provider value={mainVisible}>
+      {main}
+    </BentoBoardMainVisibleContext.Provider>
+  );
 
   let body: React.ReactNode;
   if (tier === 'wide') {
     body = (
       <div className="grid gap-4 items-start grid-cols-[minmax(260px,1fr)_minmax(0,2fr)_minmax(260px,1fr)]">
         <Column {...columnProps} labels={labels} tiles={ranked.filter((tile) => tile.zone === 'start')} />
-        <div className="min-w-0">{main}</div>
+        <div className="min-w-0">{mainColumn}</div>
         <Column {...columnProps} labels={labels} tiles={ranked.filter((tile) => tile.zone === 'end')} />
       </div>
     );
   } else if (tier === 'medium') {
     body = (
       <div className="grid gap-4 items-start grid-cols-[minmax(0,1fr)_minmax(300px,360px)]">
-        <div className="min-w-0">{main}</div>
+        <div className="min-w-0">{mainColumn}</div>
         <Column {...columnProps} labels={labels} tiles={ranked} />
       </div>
     );
@@ -248,7 +257,7 @@ export function BentoBoard({ id, main, tiles, groups = [], emptyShelfLabel, narr
             { value: 'side', label: narrowTabs.side, id: `${id}-pane-side` },
           ]}
         />
-        <div className={narrowPane === 'main' ? 'min-w-0' : 'hidden'}>{main}</div>
+        <div className={mainVisible ? 'min-w-0' : 'hidden'}>{mainColumn}</div>
         <div className={narrowPane === 'side' ? 'min-w-0' : 'hidden'}>
           <Column {...columnProps} labels={labels} tiles={ranked.filter((tile) => !tile.pinned)} />
         </div>
@@ -258,7 +267,7 @@ export function BentoBoard({ id, main, tiles, groups = [], emptyShelfLabel, narr
     body = (
       <div className="space-y-4">
         <Column {...columnProps} emptyLabel={undefined} tiles={byRank.filter((tile) => tile.pinned)} />
-        <div className="min-w-0">{main}</div>
+        <div className="min-w-0">{mainColumn}</div>
         <Column {...columnProps} labels={labels} tiles={ranked.filter((tile) => !tile.pinned)} />
       </div>
     );

@@ -4,6 +4,7 @@ import { act, renderHook } from '@testing-library/react';
 import type { PartialBlock } from '@blocknote/core';
 import { useComposerDirtyGuard } from '@alga-psa/ui/editor/useComposerDirtyGuard';
 import { useTicketCommentComposer, useComposerPrefill, type PrefillEditor } from './useTicketCommentComposer';
+import type { ComposerAudience } from '../CommentAudienceControl';
 
 const text = (value: string): PartialBlock[] => [{ type: 'paragraph', content: [{ type: 'text', text: value, styles: {} }] } as PartialBlock];
 
@@ -149,6 +150,61 @@ describe('composer prefill handle', () => {
     const portal = setup({ portalSubmit: true });
     act(() => { portal.result.current.handle.prefill({ content: text('x'), visibility: 'internal' }); });
     expect(portal.result.current.composer.isInternal).toBe(false);
+  });
+
+  it('validates portal destinations before editor mutation and keeps requester posting public', () => {
+    const { result, editor, onContentChange } = setup({
+      portalSubmit: true, configuredAudiences: ['requester', 'organization_private', 'shared_it'],
+      audienceSelectable: true, withEditor: true,
+    });
+    const privateDraft = { content: text('Private portal replacement'), audience: 'organization_private', resolution: true } as const;
+    expect(result.current.handle.prefill(privateDraft)).toEqual({ ok: false, reason: 'unavailable-audience' });
+    expect(editor.replaceBlocks).not.toHaveBeenCalled();
+    expect(onContentChange).not.toHaveBeenCalled();
+    expect(result.current.composer.isOpen).toBe(false);
+    expect(result.current.composer.isResolution).toBe(false);
+    act(() => {
+      expect(result.current.handle.prefill({
+        content: text('Public portal draft'), audience: 'requester', visibility: 'internal',
+      })).toEqual({ ok: true });
+    });
+    expect(onContentChange).toHaveBeenCalledExactlyOnceWith(text('Public portal draft'));
+    expect(result.current.composer.buildSubmitArgs()).toEqual([false, false]);
+  });
+
+  it('refuses an unavailable resolution destination when the picker has no valid choices', () => {
+    const { result, editor, onContentChange } = setup({
+      configuredAudiences: ['shared_it'], audienceSelectable: true, withEditor: true,
+    });
+    expect(result.current.handle.prefill({
+      content: text('Resolution draft'), audience: 'shared_it', resolution: true,
+    })).toEqual({ ok: false, reason: 'unavailable-audience' });
+    expect(editor.replaceBlocks).not.toHaveBeenCalled();
+    expect(onContentChange).not.toHaveBeenCalled();
+    expect(result.current.composer.isResolution).toBe(false);
+    expect(result.current.composer.isOpen).toBe(false);
+  });
+
+  it('blocks submission if the selected destination disappears and recovers when it returns', () => {
+    const editorRef = { current: { document: [], replaceBlocks: vi.fn(), isEditable: true } };
+    const { result, rerender } = renderHook(({ audiences }: { audiences: ComposerAudience[] | null }) => {
+      const composer = useTicketCommentComposer({
+        configuredAudiences: audiences, audienceSelectable: audiences != null, allowEmailRecipients: false,
+      });
+      return useComposerPrefill({ composer, readOnly: false, hasContent: false, editorRef, onContentChange: vi.fn() });
+    }, { initialProps: { audiences: ['organization_private', 'requester'] } });
+    act(() => {
+      expect(result.current.handle.prefill({
+        content: text('Private draft'), audience: 'organization_private',
+      })).toEqual({ ok: true });
+    });
+    expect(result.current.canSubmit()).toBe(true);
+    rerender({ audiences: ['requester'] });
+    expect(result.current.canSubmit()).toBe(false);
+    rerender({ audiences: null });
+    expect(result.current.canSubmit()).toBe(false);
+    rerender({ audiences: ['organization_private', 'requester'] });
+    expect(result.current.canSubmit()).toBe(true);
   });
 
   it('marks the draft dirty so the dismiss and unsaved-changes guards engage, and arms the host', () => {

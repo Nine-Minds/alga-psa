@@ -8,7 +8,7 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Label } from '@alga-psa/ui/components/Label';
 import { audienceIsInternal, useComposerAudiences, usePreferredComposerAudience, type ComposerAudience } from './CommentAudienceControl';
-import { useTicketCommentComposer, useComposerPrefill, DEFAULT_BLOCK, NO_STATUS_CHANGE, type ComposerSubmitInFlightRef, type TicketComposerHandle } from './composer/useTicketCommentComposer';
+import { useTicketCommentComposer, useComposerPrefill, DEFAULT_BLOCK, NO_STATUS_CHANGE, type TicketComposerHandle } from './composer/useTicketCommentComposer';
 import { ComposerAudienceOrVisibility } from './composer/ComposerAudienceOrVisibility';
 import { ArrowUpDown } from 'lucide-react';
 import { IComment, ITicket, TicketCommentTimeEntryInput } from '@alga-psa/types';
@@ -213,7 +213,6 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
   // The composer owns its own in-flight state so every host (the client portal
   // passes no isSubmitting) gets a single submission and a pending button.
   const [isSubmittingComment, setIsSubmittingComment] = useState(false);
-  const submitInFlightRef: ComposerSubmitInFlightRef = useRef(false);
   const isSubmitting = isSubmittingFromParent || isSubmittingComment;
   const [reverseOrder, setReverseOrder] = useState(defaultNewestFirst);
   // The data source decides when audience choices replace the native Internal toggle.
@@ -301,9 +300,9 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
 
   // Lets a caller put text into the composer (see `useComposerPrefill`); unset hosts are unaffected.
   const composeEditorRef = useRef<BlockNoteEditor<any, any, any> | null>(null);
-  const { handle: composerPrefill, onEditorContentChange, releaseSubmitAfterCommit } = useComposerPrefill({
+  const { handle: composerPrefill, onEditorContentChange, canSubmit } = useComposerPrefill({
     composer, readOnly, hasContent: composeHasContent, resolutionOnOpen,
-    editorRef: composeEditorRef, submitInFlightRef, onContentChange: handleComposeContentChange,
+    editorRef: composeEditorRef, onContentChange: handleComposeContentChange,
   });
   useImperativeHandle(composerHandleRef, () => composerPrefill, [composerPrefill]);
 
@@ -313,14 +312,14 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
     resetTimeLog();
   }, [editorKey, clearComposeContent, resetTimeLog]);
 
-  const discardComposeEditor = React.useCallback(() => {
+  const discardComposeEditor = () => composer.completeDiscard(() => {
     onNewCommentContentChange(DEFAULT_BLOCK);
     clearComposeContent();
     composer.clearPrefill();
     setShowEditor(false);
     // Runs only when the discard really happens (not on 'keep editing'), so a host can drop what it staged beside the composer.
     dataSource.screen.onComposerCancel?.();
-  }, [onNewCommentContentChange, clearComposeContent, composer.clearPrefill, dataSource.screen]);
+  });
 
   const composeUploadSession = useTicketRichTextUploadSession({
     commentAttachments: true,
@@ -330,6 +329,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
     trackDraftUploads: true,
     onDocumentsChanged: onClipboardImageUploaded,
     onDiscard: discardComposeEditor,
+    runDiscard: composer.runDiscard,
     uploadDocumentAction: uploadTicketAttachmentAction,
     deleteDraftClipboardImagesAction: deleteDraftTicketAttachmentImagesAction,
     resolveDocumentViewUrl: resolveTicketAttachmentViewUrl,
@@ -372,38 +372,24 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
     composer.open(placement);
   };
   const handleSubmitComment = async () => {
-    if (composeUploadSession.isUploading || isSubmittingFromParent || submitInFlightRef.current) return;
-    if (composer.shouldBlockPrefilledSubmit(readOnly, committedCommentContent)) return;
-    // Fail closed: a co-managed comment with no audience is never sent.
-    if (audienceMissing || timeLog.blocksSubmit) return;
-    submitInFlightRef.current = true;
-    setIsSubmittingComment(true);
-    let success = false;
-    let cleanupQueued = false;
-    try {
-      success = await onAddNewComment(...composer.buildSubmitArgs());
-      if (success) {
-        composer.resetAfterSubmit();
-        resetTimeLog();
-        if (!hideInternalTab) setIsInternalToggle(audienceIsInternal(defaultAudience));
+    if (composeUploadSession.isUploading || isSubmittingFromParent || timeLog.blocksSubmit || !canSubmit(committedCommentContent)) return;
+    await composer.runDraftOperation('submitting', async (complete) => {
+      setIsSubmittingComment(true);
+      try {
+        const success = await onAddNewComment(...composer.buildSubmitArgs());
+        if (success) complete(() => {
+          composer.resetAfterSubmit();
+          resetTimeLog();
+          if (!hideInternalTab) setIsInternalToggle(audienceIsInternal(defaultAudience));
+          composeUploadSession.resetDraftTracking();
+          setShowEditor(false);
+        });
+      } catch (error) {
+        console.error('Error during comment submission process:', error);
+      } finally {
+        setIsSubmittingComment(false);
       }
-
-      if (success) {
-        console.log('Comment added successfully, closing editor');
-        composeUploadSession.resetDraftTracking();
-        composer.clearPrefill();
-        setShowEditor(false);
-        releaseSubmitAfterCommit();
-        cleanupQueued = true;
-      } else {
-        console.log('Comment addition failed, keeping editor open');
-      }
-    } catch (error) {
-      console.error('Error during comment submission process:', error);
-    } finally {
-      if (!cleanupQueued) submitInFlightRef.current = false;
-      setIsSubmittingComment(false);
-    }
+    });
   };
 
   const handleCancelComment = () => {
@@ -412,7 +398,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
 
   usePageCreateShortcut(() => { handleAddCommentClick(headerAnchorVisible ? 'top' : 'bottom'); }, { enabled: !showEditor && !readOnly });
   useDialogSubmitShortcut(() => { void handleSubmitComment(); }, {
-    active: showEditor,
+    active: composer.editorVisible,
     enabled: !isSubmitting,
   });
 
@@ -1018,7 +1004,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
         <StickyComposerDock
           id={`${compId}-composer-top`}
           side="top"
-          visible={!readOnly && showEditor && editorPlacement === 'top'}
+          visible={composer.showEditorAt('top')}
           expanded
         >
           <div className="p-3">{composerBlock}</div>
@@ -1043,7 +1029,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
             composer right here rather than sending the reader back up. */}
         <StickyComposerDock
           id={`${compId}-composer-dock`}
-          visible={!readOnly && (showEditor ? editorPlacement === 'bottom' : !headerAnchorVisible)}
+          visible={showEditor ? composer.showEditorAt('bottom') : !readOnly && !headerAnchorVisible}
           expanded={showEditor && editorPlacement === 'bottom'}
           placeholder={t('conversation.typeComment', 'Type your comment here...')}
           onExpand={() => handleAddCommentClick('bottom')}
