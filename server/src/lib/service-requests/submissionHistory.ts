@@ -34,11 +34,11 @@ export interface ServiceRequestClientSubmissionListRow {
   submission_id: string;
   request_name: string;
   execution_status?: 'pending' | 'succeeded' | 'failed' | 'cancelled';
-  submitted_at: Date;
-  /** Ticket created by the execution provider, if any. */
-  created_ticket_id: string | null;
+  submitted_at?: Date | string;
+  /** Null when no ticket was created, omitted when the reference is redacted. */
+  created_ticket_id?: string | null;
   /** Display number of the linked ticket (joined from tickets table). */
-  ticket_number: string | null;
+  ticket_number?: string | null;
 }
 
 /**
@@ -49,16 +49,16 @@ export interface ServiceRequestClientSubmissionListRow {
 export interface ServiceRequestClientSubmissionDetail {
   submission_id: string;
   request_name: string;
-  submitted_payload: Record<string, unknown>;
+  submitted_payload?: Record<string, unknown>;
   execution_status?: 'pending' | 'succeeded' | 'failed' | 'cancelled';
-  created_ticket_id: string | null;
+  created_ticket_id?: string | null;
   /** Display number of the linked ticket (joined from tickets table). */
-  ticket_number: string | null;
-  submitted_at: Date;
-  form_schema_snapshot: Record<string, unknown>;
+  ticket_number?: string | null;
+  submitted_at?: Date | string;
+  form_schema_snapshot?: Record<string, unknown>;
   /** Live display labels for lookup answers, keyed by field key; the payload itself holds ids. */
-  lookup_labels: Record<string, string>;
-  attachments: ServiceRequestClientSubmissionAttachment[];
+  lookup_labels?: Record<string, string>;
+  attachments?: ServiceRequestClientSubmissionAttachment[];
   audit_events: ServiceRequestClientSubmissionHistoryEvent[];
 }
 
@@ -68,7 +68,7 @@ export interface ServiceRequestClientSubmissionHistoryEvent {
   operation: ClientVisibleSubmissionAuditOperation;
   /** Display name resolved from the acting user, when one is recorded. */
   actor_name: string | null;
-  timestamp: Date;
+  timestamp?: Date;
 }
 
 /** Client-visible attachment: no file id, size or storage timestamps. */
@@ -434,6 +434,8 @@ export async function getClientServiceRequestSubmissionSuccessMessage(
   readScope: ServiceRequestReadScope,
   submissionId: string
 ): Promise<string | null> {
+  if (!UUID_PATTERN.test(submissionId)) return null;
+
   const db = tenantDb(knex, tenant);
   const query = db.table('service_request_submissions as submission');
   db.tenantJoin(
@@ -484,9 +486,11 @@ export async function getClientServiceRequestSubmissionDetail(
   query.where({
     'submission.submission_id': submissionId,
   });
-  type DetailRow = ServiceRequestAuthorizationRow & Pick<ServiceRequestClientSubmissionDetail, 'execution_status'> & {
+  type DetailRow = ServiceRequestAuthorizationRow & Pick<ServiceRequestClientSubmissionDetail, 'execution_status' | 'submitted_at'> & {
     audit_actor_name?: boolean;
     audit_events?: boolean;
+    lookup_labels?: boolean;
+    attachments?: boolean;
   };
   const [authorizedRow] = await selectReadableServiceRequests<DetailRow>(knex, readScope, query, {
     columns: [
@@ -504,15 +508,25 @@ export async function getClientServiceRequestSubmissionDetail(
       'version.form_schema_snapshot',
     ],
     limit: 1,
-    // Joined history fields use the same redaction decision as the submission.
-    prepareProjection: row => ({ ...row, audit_actor_name: true, audit_events: true }),
+    // Project the fields before querying their data. Lookups also depend on the projected answers.
+    prepareProjection: row => ({
+      ...row,
+      audit_actor_name: true,
+      audit_events: true,
+      lookup_labels: true,
+      attachments: true,
+    }),
   });
   if (!authorizedRow) {
     return null;
   }
-  const { audit_actor_name: showActorName, audit_events: showHistory, ...row } = authorizedRow;
-
-  const attachments = await listSubmissionAttachments(db, submissionId);
+  const {
+    audit_actor_name: showActorName,
+    audit_events: showHistory,
+    lookup_labels: showLookupLabels,
+    attachments: showAttachments,
+    ...row
+  } = authorizedRow;
 
   // Fail closed: only operations the catalog marks client-visible are loaded.
   const auditRows = showHistory ? await listServiceRequestSubmissionAuditEvents(knex, tenant, submissionId, {
@@ -524,7 +538,10 @@ export async function getClientServiceRequestSubmissionDetail(
     audit_id: event.audit_id,
     operation: event.operation as ClientVisibleSubmissionAuditOperation,
     actor_name: showActorName ? event.actor_name : null,
-    timestamp: event.timestamp,
+    // The creation audit is written in the submission transaction and can repeat its timestamp.
+    ...(event.operation === 'service_request_submission_created' && row.submitted_at === undefined
+      ? {}
+      : { timestamp: event.timestamp }),
   }));
 
   // `contact_id`/`client_id`/requester fields are selected to scope authorization and
@@ -544,18 +561,18 @@ export async function getClientServiceRequestSubmissionDetail(
     requester_user_id?: string | null;
     submitted_by_user_id?: string | null;
   };
-  const lookupLabels = await resolveLookupLabels(
-    knex,
-    tenant,
-    clientRow.form_schema_snapshot?.fields,
-    clientRow.submitted_payload ?? {},
-    { clientId: rowClientId ?? readScope.contactVisibility?.clientId ?? '', contactId: submissionContactId }
-  );
-
   return {
     ...clientRow,
-    lookup_labels: lookupLabels,
-    attachments,
+    ...(showLookupLabels && {
+      lookup_labels: await resolveLookupLabels(
+        knex,
+        tenant,
+        clientRow.form_schema_snapshot?.fields,
+        clientRow.submitted_payload ?? {},
+        { clientId: rowClientId ?? readScope.contactVisibility?.clientId ?? '', contactId: submissionContactId }
+      ),
+    }),
+    ...(showAttachments && { attachments: await listSubmissionAttachments(db, submissionId) }),
     audit_events: auditEvents,
   };
 }

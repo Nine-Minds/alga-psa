@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { JSDOM } from 'jsdom';
 import type { Knex } from 'knex';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { compileRelationshipTemplateSql, evaluateRelationshipTemplate } from '@alga-psa/authorization/kernel';
 import { getClientContactVisibilityContext } from '@alga-psa/authorization/portal/visibility.server';
 import { createServiceRequestRelationshipSqlAdapter } from '@alga-psa/authorization/serviceRequestReadAuthorization';
@@ -18,7 +20,10 @@ import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { createClient, createContact, createTenant, createUser } from '../../../test-utils/testDataFactory';
 import { listMyServiceRequestSubmissionsAction, getMyServiceRequestSubmissionDetailAction } from '../../app/client-portal/request-services/my-requests/actions';
 import { listMyRecentServiceRequestsAction } from '../../app/client-portal/request-services/actions';
-import { getMyServiceRequestSubmissionSuccessMessage } from '../../app/client-portal/request-services/submissionSuccessMessage';
+import { readMyCatalogSubmissions } from '../../app/client-portal/request-services/catalogSubmissionReads';
+import ServiceRequestsPage from '../../app/client-portal/request-services/page';
+import MyRequestsPage from '../../app/client-portal/request-services/my-requests/page';
+import MyRequestDetailPage from '../../app/client-portal/request-services/my-requests/[submissionId]/page';
 import { getDashboardMetrics, getRecentActivity } from '../../../../packages/client-portal/src/actions/client-portal-actions/dashboard';
 import {
   assignClientPortalVisibilityGroupToContact,
@@ -52,6 +57,13 @@ vi.mock('@alga-psa/db', async (importOriginal) => ({
 vi.mock('next/cache', async (importOriginal) => ({
   ...await importOriginal<typeof import('next/cache')>(),
   revalidatePath: vi.fn(),
+}));
+
+vi.mock('@/lib/serverProductRouteGuard', () => ({ enforceServerProductRoute: async () => null }));
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...await importOriginal<typeof import('next/navigation')>(),
+  useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 const type = 'service_request_submission' as const;
@@ -199,7 +211,7 @@ async function expectPortalAndSearch(fixture: Fixture, expected: Marker[]) {
     .toEqual(expected.slice(0, 3).map(key => fixture.names[key]));
   for (const key of markers) {
     const detail = await getMyServiceRequestSubmissionDetailAction(fixture.ids[key]);
-    const confirmation = await getMyServiceRequestSubmissionSuccessMessage(fixture.ids[key]);
+    const { successMessage: confirmation } = await readMyCatalogSubmissions(1, fixture.ids[key]);
     if (expected.includes(key)) {
       expect(detail).toMatchObject({ request_name: fixture.names[key], submitted_payload: { publicNote: `orchid public${key}` } });
       expect(confirmation).toBe(`Confirmation for ${key}`);
@@ -305,6 +317,127 @@ describe('service-request visibility across search and portal reads', () => {
     } finally {
       trx.removeListener('query', onQuery);
     }
+  });
+
+  it('resolves group membership once per catalog render and observes membership changes on the next render', async () => {
+    const { ids, table, contactIds, group } = await seed();
+    const membershipQueries: string[] = [];
+    const onQuery = ({ sql }: { sql: string }) => {
+      if (/select "contact_name_id" from "contacts".*"portal_visibility_group_id" =/i.test(sql)) membershipQueries.push(sql);
+    };
+    const renderCatalog = async (submitted: string) => {
+      membershipQueries.length = 0;
+      const markup = renderToStaticMarkup(await ServiceRequestsPage({ searchParams: Promise.resolve({ submitted }) }));
+      expect(membershipQueries).toHaveLength(1);
+      return markup;
+    };
+    trx.on('query', onQuery);
+    try {
+      expect(await renderCatalog(ids.same)).toContain('Confirmation for same');
+      const denied = await renderCatalog(ids.different);
+      expect(denied).not.toContain('Confirmation for different');
+      expect(denied).not.toContain('titletestdifferent');
+      expect(await renderCatalog(randomUUID())).not.toContain('Confirmation for');
+      expect(await renderCatalog('not-a-uuid')).not.toContain('Confirmation for');
+      await table('contacts').where({ contact_name_id: contactIds.different }).update({ portal_visibility_group_id: group });
+      expect(await renderCatalog(ids.different)).toContain('Confirmation for different');
+    } finally {
+      trx.removeListener('query', onQuery);
+    }
+  });
+
+  it('omits the creation timestamp across projected responses and rendered portal pages', async () => {
+    const fixture = await seed();
+    const { ids, names, table } = fixture;
+    const date = new Date('2026-12-21T12:07:00Z');
+    const listRow = async () => (await listMyServiceRequestSubmissionsAction()).find(row => row.submission_id === ids.viewer);
+    const recentRow = async () => (await listMyRecentServiceRequestsAction(2)).find(row => row.submission_id === ids.viewer);
+    const detail = () => getMyServiceRequestSubmissionDetailAction(ids.viewer);
+    const renderDetail = async () => renderToStaticMarkup(
+      await MyRequestDetailPage({ params: Promise.resolve({ submissionId: ids.viewer }) })
+    );
+    const renderCatalog = async () => renderToStaticMarkup(
+      await ServiceRequestsPage({ searchParams: Promise.resolve({ submitted: ids.viewer }) })
+    );
+    await table('audit_logs').where({ record_id: ids.viewer, operation: 'service_request_submission_created' })
+      .update({ timestamp: date });
+
+    for (const row of [await listRow(), await recentRow(), await detail()]) {
+      expect(row).toHaveProperty('submitted_at', date);
+    }
+    expect(await renderDetail()).toContain('Submitted:');
+    expect(await renderCatalog()).toContain(`${names.viewer}, submitted`);
+
+    await publishPolicy(fixture, viewer, 'selected_clients', ['service_request_submissions.created_at']);
+    for (const row of [await listRow(), await recentRow(), await detail()]) {
+      expect(row).toHaveProperty('submission_id', ids.viewer);
+      expect(row).not.toHaveProperty('submitted_at');
+    }
+    const createdEvent = (await detail())?.audit_events.find(event => event.operation === 'service_request_submission_created');
+    expect(createdEvent).toBeDefined();
+    expect(createdEvent).not.toHaveProperty('timestamp');
+    const catalog = await renderCatalog();
+    expect(catalog).toContain('Confirmation for viewer');
+    expect(catalog).not.toContain(`${names.viewer}, submitted`);
+    expect(await renderDetail()).not.toMatch(/Submitted:|Invalid Date|Unknown date/);
+    for (const html of [catalog, renderToStaticMarkup(await MyRequestsPage())]) {
+      const row = JSDOM.fragment(html).querySelector(`a[href$="/${ids.viewer}"]`)?.closest('tr');
+      expect(row?.querySelectorAll('td')[1]?.textContent?.trim()).toBe('');
+    }
+  });
+
+  it.each(['lookup_labels', 'attachments'] as const)('redacts %s independently in the detail response and both answer displays', async (field) => {
+    const fixture = await seed();
+    const { ids, table, tenant, contactIds } = fixture;
+    const uploadName = 'private-supporting-quote.pdf';
+    const mimeType = 'application/pdf';
+    const attachmentId = randomUUID();
+    const submission = await table('service_request_submissions').where({ submission_id: ids.viewer }).first('definition_version_id');
+    await table('service_request_definition_versions').where({ version_id: submission.definition_version_id }).update({
+      form_schema_snapshot: { fields: [
+        { key: 'approver', type: 'lookup', label: 'Approver', lookup: { entity: 'contact', scope: 'requester-client' } },
+        { key: 'quote', type: 'file-upload', label: 'Supporting Quote' },
+      ] },
+    });
+    await table('service_request_submissions').where({ submission_id: ids.viewer })
+      .update({ submitted_payload: { approver: contactIds.same } });
+    await table('service_request_submission_attachments').insert({
+      tenant, submission_id: ids.viewer, submission_attachment_id: attachmentId,
+      field_key: 'quote', file_id: randomUUID(), file_name: uploadName, mime_type: mimeType,
+    });
+
+    const readDetail = () => getMyServiceRequestSubmissionDetailAction(ids.viewer);
+    const renderDetail = async () => renderToStaticMarkup(
+      await MyRequestDetailPage({ params: Promise.resolve({ submissionId: ids.viewer }) })
+    );
+    const checkDisplay = (html: string, { lookup, attachments }: { lookup: boolean; attachments: boolean }) => {
+      const fragment = JSDOM.fragment(html);
+      const sections = Array.from(fragment.querySelectorAll('section'));
+      const answers = sections.find(section => section.querySelector('h2')?.textContent === 'Submitted Answers');
+      const attachmentsSection = sections.find(section => section.querySelector('h2')?.textContent === 'Attachments');
+      expect(answers).toBeDefined();
+      expect(answers?.textContent?.includes('Same Group')).toBe(lookup);
+      expect(answers?.textContent?.includes(uploadName)).toBe(attachments);
+      expect(attachmentsSection?.textContent?.includes(uploadName) ?? false).toBe(attachments);
+      expect(attachmentsSection?.textContent?.includes(mimeType) ?? false).toBe(attachments);
+      expect(html).not.toContain(contactIds.same);
+    };
+    const permittedLookup = { approver: 'Same Group' };
+    const permittedAttachments = [{ submission_attachment_id: attachmentId, field_key: 'quote', file_name: uploadName, mime_type: mimeType }];
+    expect(await readDetail()).toMatchObject({ lookup_labels: permittedLookup, attachments: permittedAttachments });
+    checkDisplay(await renderDetail(), { lookup: true, attachments: true });
+
+    await publishPolicy(fixture, viewer, 'selected_clients', [field]);
+    const restricted = await readDetail();
+    expect(restricted).not.toHaveProperty(field);
+    if (field === 'lookup_labels') {
+      expect(restricted?.attachments).toEqual(permittedAttachments);
+      expect(JSON.stringify(restricted)).not.toContain('Same Group');
+    } else {
+      expect(restricted?.lookup_labels).toEqual(permittedLookup);
+      expect(JSON.stringify(restricted)).not.toMatch(/private-supporting-quote|application\/pdf/);
+    }
+    checkDisplay(await renderDetail(), { lookup: field !== 'lookup_labels', attachments: field !== 'attachments' });
   });
 
   it('agrees for ownership, including an internal submission made on behalf of the viewer', async () => {
@@ -594,6 +727,19 @@ describe('service-request visibility across search and portal reads', () => {
     const unredactedStatuses = await listMyServiceRequestSubmissionsAction();
     expect(unredactedStatuses.map(row => row.execution_status)).toEqual(['failed', 'cancelled', 'pending', 'succeeded']);
     expect(unredactedStatuses[1]).toMatchObject({ created_ticket_id: ticketId, ticket_number: '3687' });
+    const readTicketCells = async (submissionId: string) => {
+      const pages = [await MyRequestsPage(), await ServiceRequestsPage({})];
+      return pages.map(page => {
+        const row = JSDOM.fragment(renderToStaticMarkup(page)).querySelector(`a[href$="/${submissionId}"]`)?.closest('tr');
+        const ticketCell = row?.querySelectorAll('td')[3];
+        if (!ticketCell) throw new Error(`Ticket cell missing for submission ${submissionId}`);
+        return ticketCell;
+      });
+    };
+    for (const cell of await readTicketCells(ids.direct)) {
+      expect(cell.querySelector('a')?.getAttribute('href')).toBe(`/client-portal/tickets/${ticketId}`);
+    }
+    for (const cell of await readTicketCells(ids.viewer)) expect(cell.textContent?.trim()).toBe('No ticket');
     expect((await listMyRecentServiceRequestsAction(2)).map(row => row.execution_status)).toEqual(['failed', 'cancelled']);
     const unrestrictedActivity = await getRecentActivity();
     expect(Array.isArray(unrestrictedActivity) && unrestrictedActivity.filter(row => row.type === 'service_request').map(row => row.status))
@@ -658,6 +804,7 @@ describe('service-request visibility across search and portal reads', () => {
     }
     const hiddenList = await listMyServiceRequestSubmissionsAction();
     const hiddenRecent = await listMyRecentServiceRequestsAction(2);
+    for (const cell of await readTicketCells(ids.direct)) expect(cell.textContent?.trim()).toBe('');
     for (const rows of [hiddenList, hiddenRecent]) {
       expect(rows.slice(0, 2).map(row => row.submission_id)).toEqual([ids.viewer, ids.direct]);
       for (const row of rows) {

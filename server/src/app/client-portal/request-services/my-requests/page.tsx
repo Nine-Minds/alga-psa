@@ -25,7 +25,7 @@ export default async function MyServiceRequestsPage() {
     submitted_at:
       submission.submitted_at instanceof Date
         ? submission.submitted_at.toISOString()
-        : String(submission.submitted_at),
+        : submission.submitted_at,
     created_ticket_id: submission.created_ticket_id,
     ticket_number: submission.ticket_number,
   }));

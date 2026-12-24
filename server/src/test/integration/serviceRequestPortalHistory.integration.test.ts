@@ -433,7 +433,7 @@ describe('service request portal history', () => {
         mime_type: 'application/pdf',
       },
     ]);
-    expect(detail?.attachments[0]).not.toHaveProperty('file_id');
+    expect(detail?.attachments?.[0]).not.toHaveProperty('file_id');
     expect(JSON.stringify(detail)).not.toContain(attachmentFileId);
   });
 
@@ -532,7 +532,7 @@ describe('service request portal history', () => {
       expect(detail).not.toHaveProperty(key);
     }
     expect(detail?.form_schema_snapshot).toBeTruthy();
-    expect(detail?.attachments[0]).not.toHaveProperty('file_id');
+    expect(detail?.attachments?.[0]).not.toHaveProperty('file_id');
     expect(JSON.stringify(detail)).not.toContain('raw exception text');
 
     const adminDetail = await getServiceRequestSubmissionDetailForDefinition(

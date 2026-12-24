@@ -4,11 +4,8 @@ import { formatDate, getServerLocale, getServerTranslation } from '@alga-psa/ui/
 import { SYSTEM_DATE_FORMAT } from '@alga-psa/core/i18n/countryDateFormat';
 import { getDateFormatPreference } from '@alga-psa/clients/actions/countryActions';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
-import {
-  listRequestServiceCatalogGroupsAction,
-  listMyRecentServiceRequestsAction,
-} from './actions';
-import { getMyServiceRequestSubmissionSuccessMessage } from './submissionSuccessMessage';
+import { listRequestServiceCatalogGroupsAction } from './actions';
+import { readMyCatalogSubmissions } from './catalogSubmissionReads';
 import { ServiceRequestTicketLink } from './ServiceRequestTicketLink';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -44,13 +41,10 @@ export default async function ServiceRequestsPage(props: ServiceRequestsPageProp
   // Fetching all submissions here keeps the page a single round-trip; the table
   // paginates client-side, which is fine for the small per-client volume.
   // The author's own confirmation wording is only looked up when a submit just landed here.
-  const [groups, allSubmissions, { t }, submittedSuccessMessage] = await Promise.all([
+  const [groups, { recentSubmissions, successMessage }, { t }] = await Promise.all([
     listRequestServiceCatalogGroupsAction(),
-    listMyRecentServiceRequestsAction(1000),
+    readMyCatalogSubmissions(1000, submittedRequestId),
     getServerTranslation(undefined, 'client-portal/service-requests'),
-    submittedRequestId
-      ? getMyServiceRequestSubmissionSuccessMessage(submittedRequestId)
-      : Promise.resolve(null),
   ]);
 
   // The banner is resolved from the signed-in client's own submissions (newest
@@ -58,25 +52,26 @@ export default async function ServiceRequestsPage(props: ServiceRequestsPageProp
   // submission id is read from the URL, and an id that is not one of the
   // caller's own submissions renders no banner.
   const submittedSummary = submittedRequestId
-    ? allSubmissions.find((submission) => submission.submission_id === submittedRequestId) ?? null
+    ? recentSubmissions.find((submission) => submission.submission_id === submittedRequestId) ?? null
     : null;
 
-  // Locale and date pattern (a DB lookup) are only needed to render the banner.
-  const [locale, dateFormat] = submittedSummary
+  const submittedAt = submittedSummary?.submitted_at;
+  // Locale and date pattern (a DB lookup) are only needed for a visible timestamp.
+  const [locale, dateFormat] = submittedAt !== undefined
     ? await Promise.all([
         getServerLocale(),
         getDateFormatPreference().catch(() => SYSTEM_DATE_FORMAT),
       ])
     : [null, null];
 
-  const rows: MyRequestsTableRow[] = allSubmissions.map((submission) => ({
+  const rows: MyRequestsTableRow[] = recentSubmissions.map((submission) => ({
     submission_id: submission.submission_id,
     request_name: submission.request_name,
     execution_status: submission.execution_status,
     submitted_at:
       submission.submitted_at instanceof Date
         ? submission.submitted_at.toISOString()
-        : String(submission.submitted_at),
+        : submission.submitted_at,
     created_ticket_id: submission.created_ticket_id,
     ticket_number: submission.ticket_number,
   }));
@@ -87,24 +82,26 @@ export default async function ServiceRequestsPage(props: ServiceRequestsPageProp
 
       {/* Success banner: rendered after a redirect from the form-submit action. This is where
           a submit lands, so it is where the form's own success message has to be said. */}
-      {submittedSummary && locale && dateFormat && (
+      {submittedSummary && (
         <Alert variant="success">
           <AlertTitle>{t('detail.submitted')}</AlertTitle>
           <AlertDescription>
-            {submittedSuccessMessage ? (
-              <p className="mb-1">{submittedSuccessMessage}</p>
+            {successMessage ? (
+              <p className="mb-1">{successMessage}</p>
             ) : null}
-            <p>
-              {t('submittedBanner.summary', {
-                requestName: submittedSummary.request_name,
-                date: formatDate(
-                  new Date(submittedSummary.submitted_at),
-                  locale,
-                  { dateStyle: 'medium', timeStyle: 'short' },
-                  dateFormat
-                ),
-              })}
-            </p>
+            {submittedAt !== undefined && locale && dateFormat ? (
+              <p>
+                {t('submittedBanner.summary', {
+                  requestName: submittedSummary.request_name,
+                  date: formatDate(
+                    new Date(submittedAt),
+                    locale,
+                    { dateStyle: 'medium', timeStyle: 'short' },
+                    dateFormat
+                  ),
+                })}
+              </p>
+            ) : submittedSummary.request_name && <p>{submittedSummary.request_name}</p>}
             {submittedSummary.created_ticket_id && (
               <p>
                 {t('ticketReference.label')}{' '}

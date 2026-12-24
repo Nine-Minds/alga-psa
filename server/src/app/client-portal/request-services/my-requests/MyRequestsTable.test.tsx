@@ -9,11 +9,14 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useFormatters: () => ({ locale:
 vi.mock('@alga-psa/ui/components/DataTable', () => ({
   DataTable: ({ data, columns }: { data: MyRequestsTableRow[]; columns: ColumnDefinition<MyRequestsTableRow>[] }) => (
     <table>
+      <thead><tr>{columns.map(column => <th key={String(column.dataIndex)}>{column.title}</th>)}</tr></thead>
       <tbody>
         {data.map((row, index) => (
-          <tr key={row.submission_id}>
-            <th>{row.request_name}</th>
-            <td>{columns.find(column => column.dataIndex === 'execution_status')?.render?.(row.execution_status, row, index)}</td>
+          <tr key={row.submission_id} aria-label={row.request_name}>
+            {columns.map(column => {
+              const field = column.dataIndex as keyof MyRequestsTableRow;
+              return <td key={field}>{column.render?.(row[field], row, index)}</td>;
+            })}
           </tr>
         ))}
       </tbody>
@@ -21,12 +24,19 @@ vi.mock('@alga-psa/ui/components/DataTable', () => ({
   ),
 }));
 
+const labels = {
+  request: 'Request', submitted: 'Submitted', status: 'Status', ticket: 'Ticket',
+  noTicket: 'No ticket', details: 'Details', view: 'View', viewTicket: 'View ticket', unknownDate: 'Unknown date',
+  statuses: { pending: 'Pending', succeeded: 'Succeeded', failed: 'Failed', cancelled: 'Cancelled' },
+};
+
+function cell(row: string, column: string) {
+  const headers = screen.getAllByRole('columnheader');
+  const index = headers.indexOf(screen.getByRole('columnheader', { name: column }));
+  return within(screen.getByRole('row', { name: row })).getAllByRole('cell')[index];
+}
+
 it('leaves hidden status empty in the shared My Requests and recent requests table', () => {
-  const labels = {
-    request: 'Request', submitted: 'Submitted', status: 'Status', ticket: 'Ticket',
-    noTicket: 'No ticket', details: 'Details', view: 'View', viewTicket: 'View ticket', unknownDate: 'Unknown date',
-    statuses: { pending: 'Pending', succeeded: 'Succeeded', failed: 'Failed', cancelled: 'Cancelled' },
-  };
   const makeRow = (name: string, execution_status?: MyRequestsTableRow['execution_status']) => ({
     submission_id: name, request_name: name, submitted_at: '2026-12-21T14:30:00Z', execution_status,
   });
@@ -35,7 +45,26 @@ it('leaves hidden status empty in the shared My Requests and recent requests tab
     makeRow('Successful request', 'succeeded'), makeRow('Failed request', 'failed'), makeRow('Cancelled request', 'cancelled'),
   ]} />);
   for (const name of ['Masked request A', 'Masked request B']) {
-    expect(within(screen.getByRole('row', { name })).getByRole('cell')).toBeEmptyDOMElement();
+    expect(cell(name, labels.status)).toBeEmptyDOMElement();
   }
   for (const status of Object.values(labels.statuses)) expect(screen.getByText(status)).toBeInTheDocument();
+});
+
+it('distinguishes redacted, absent and visible ticket references and leaves a hidden date empty', () => {
+  const submittedAt = '2026-12-21T14:30:00Z';
+  render(<MyRequestsTable labels={labels} rows={[
+    { submission_id: 'hidden', request_name: 'Hidden ticket' },
+    { submission_id: 'undefined', request_name: 'Undefined ticket', created_ticket_id: undefined },
+    { submission_id: 'unlinked', request_name: 'No linked ticket', created_ticket_id: null },
+    { submission_id: 'linked', request_name: 'Linked ticket', created_ticket_id: 'ticket-id', ticket_number: '3687', submitted_at: submittedAt },
+  ]} />);
+
+  expect(cell('Hidden ticket', labels.ticket)).toBeEmptyDOMElement();
+  expect(cell('Undefined ticket', labels.ticket)).toBeEmptyDOMElement();
+  expect(cell('No linked ticket', labels.ticket)).toHaveTextContent(labels.noTicket);
+  expect(within(cell('Linked ticket', labels.ticket)).getByRole('link', { name: '#3687' }))
+    .toHaveAttribute('href', '/client-portal/tickets/ticket-id');
+  expect(cell('Hidden ticket', labels.submitted)).toBeEmptyDOMElement();
+  const formatted = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(submittedAt));
+  expect(cell('Linked ticket', labels.submitted).textContent).toBe(formatted);
 });

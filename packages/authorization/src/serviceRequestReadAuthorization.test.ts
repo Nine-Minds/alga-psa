@@ -140,4 +140,23 @@ describe('service request read authorization helper', () => {
     for (const field of ['execution_status', 'created_ticket_id', 'ticket_number']) expect(row).not.toHaveProperty(field);
   });
 
+  it.each(['created_at', 'createdAt', 'values.created_at', 'fields.service_request_submissions.created_at'])(
+    'omits the submission timestamp alias when %s is hidden',
+    async (redaction) => {
+      const submittedAt = new Date('2026-12-21T14:30:00Z');
+      const input = { submission_id: 's1', client_id: 'client-1', contact_id: 'contact-1', submitted_at: submittedAt };
+      const scoped = scope({
+        subject,
+        rules: [{
+          id: 'redact', resource: 'service_request_submission', action: 'read', templateKey: null,
+          constraintKey: 'hide_sensitive_fields', redactedFields: [redaction],
+        }],
+      });
+      const [hidden] = await projectReadableServiceRequestRows(db, scoped, [input]);
+      expect(hidden).toHaveProperty('submission_id', 's1');
+      expect(hidden).not.toHaveProperty('submitted_at');
+      const [visible] = await projectReadableServiceRequestRows(db, scope({ subject }), [input]);
+      expect(visible.submitted_at).toEqual(submittedAt);
+    }
+  );
 });

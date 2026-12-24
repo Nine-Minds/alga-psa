@@ -1,4 +1,4 @@
-import { getFieldElementKind } from '@alga-psa/ui/form-fields';
+import { getFieldElementKind, getFieldType } from '@alga-psa/ui/form-fields';
 import {
   describeFormAnswer,
   readEquipmentNames,
@@ -29,7 +29,7 @@ export interface SubmissionFieldDisplay {
   attachments?: SubmissionAttachmentSnapshot[];
 }
 
-function getFileUploadFields(fields: SubmissionFieldSnapshot[]): SubmissionFieldSnapshot[] {
+function getFileUploadFields(fields: readonly SubmissionFieldSnapshot[]): SubmissionFieldSnapshot[] {
   return fields.filter(
     (field) => field?.type === 'file-upload' && typeof field?.key === 'string'
   );
@@ -47,7 +47,7 @@ export function getSubmissionFieldDisplay(
   field: SubmissionFieldSnapshot,
   fields: SubmissionFieldSnapshot[],
   payload: Record<string, unknown>,
-  attachments: SubmissionAttachmentSnapshot[],
+  attachments: readonly SubmissionAttachmentSnapshot[],
   format: FormAnswerDisplayFormat
 ): SubmissionFieldDisplay {
   const key = typeof field?.key === 'string' ? field.key : null;
@@ -57,6 +57,11 @@ export function getSubmissionFieldDisplay(
 
   // A display block carries no answer; it has nothing to read back.
   if (getFieldElementKind(field.type) === 'display') {
+    return { kind: 'missing' };
+  }
+
+  // An omitted label map is redacted. An authorized empty map can use the unresolved label.
+  if (getFieldType(field.type)?.valueIsReference && format.referenceLabels === undefined) {
     return { kind: 'missing' };
   }
 

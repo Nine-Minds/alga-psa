@@ -1090,6 +1090,8 @@ const DEFINITIONS: Record<ProjectableResource, ResourceDefinition> = {
       client_name: commonClientName,
       execution_status: ['executionStatus', 'status'],
       status_name: ['execution_status'],
+      submitted_at: ['created_at', 'createdAt', 'submittedAt'],
+      lookup_labels: ['lookupLabels'],
       created_ticket_id: ['createdTicketId', 'execution_status'],
       ticket_number: ['created_ticket_id'],
       source_updated_at: ['updated_at', 'created_at', 'updatedAt'],

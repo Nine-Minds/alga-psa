@@ -429,11 +429,11 @@ describe('service request store-only submissions', () => {
     expect(detail?.created_ticket_id).toBeNull();
     expect(detail).not.toHaveProperty('workflow_execution_id');
     expect(detail?.attachments).toHaveLength(1);
-    expect(detail?.attachments[0]).toMatchObject({
+    expect(detail?.attachments?.[0]).toMatchObject({
       field_key: 'evidence',
       file_name: 'evidence.pdf',
     });
-    expect(detail?.attachments[0]).not.toHaveProperty('file_id');
+    expect(detail?.attachments?.[0]).not.toHaveProperty('file_id');
   });
 
   it('rejects whitespace-only required long-text answers before creating a submission', async () => {

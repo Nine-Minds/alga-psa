@@ -13,7 +13,7 @@ export interface MyRequestsTableRow {
   submission_id: string;
   request_name: string;
   execution_status?: 'pending' | 'succeeded' | 'failed' | 'cancelled';
-  submitted_at: string;
+  submitted_at?: string;
   created_ticket_id?: string | null;
   ticket_number?: string | null;
 }
@@ -67,7 +67,7 @@ export function MyRequestsTable({ rows, labels }: MyRequestsTableProps) {
       {
         title: labels.submitted,
         dataIndex: 'submitted_at',
-        render: (value) => formatDateTime(value as string, locale, labels.unknownDate),
+        render: (value) => typeof value === 'string' ? formatDateTime(value, locale, labels.unknownDate) : null,
       },
       {
         title: labels.status,
@@ -82,7 +82,8 @@ export function MyRequestsTable({ rows, labels }: MyRequestsTableProps) {
         dataIndex: 'created_ticket_id',
         sortable: false,
         render: (_value, row) => {
-          if (!row.created_ticket_id) {
+          if (row.created_ticket_id === undefined) return null;
+          if (row.created_ticket_id === null) {
             return <span className="text-[rgb(var(--color-text-500))]">{labels.noTicket}</span>;
           }
           return (

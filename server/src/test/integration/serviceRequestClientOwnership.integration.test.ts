@@ -259,7 +259,7 @@ describe('service request client ownership and attachment authorization', () => 
 
     expect(allowedDetail).not.toBeNull();
     expect(allowedDetail?.attachments).toHaveLength(1);
-    expect(allowedDetail?.attachments[0].file_name).toBe('notes.txt');
+    expect(allowedDetail?.attachments?.[0].file_name).toBe('notes.txt');
     expect(deniedDetail).toBeNull();
   });
 });
