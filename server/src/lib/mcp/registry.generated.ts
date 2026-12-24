@@ -53746,12 +53746,12 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "start_time": {
           "type": "string",
           "format": "date-time",
-          "description": "ISO 8601 datetime. Duration is computed from start_time and end_time and cannot be submitted."
+          "description": "ISO 8601 datetime with `Z` or a numeric offset such as `-04:00`. Duration is computed from start_time and end_time and cannot be submitted."
         },
         "end_time": {
           "type": "string",
           "format": "date-time",
-          "description": "ISO 8601 datetime. Must be after start_time. Duration is computed and cannot be submitted."
+          "description": "ISO 8601 datetime with `Z` or a numeric offset such as `-04:00`. Must be after start_time. Duration is computed and cannot be submitted."
         },
         "notes": {
           "type": "string"
@@ -54002,12 +54002,12 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               "start_time": {
                 "type": "string",
                 "format": "date-time",
-                "description": "ISO 8601 datetime. Duration is computed from start_time and end_time and cannot be submitted."
+                "description": "ISO 8601 datetime with `Z` or a numeric offset such as `-04:00`. Duration is computed from start_time and end_time and cannot be submitted."
               },
               "end_time": {
                 "type": "string",
                 "format": "date-time",
-                "description": "ISO 8601 datetime. Must be after start_time. Duration is computed and cannot be submitted."
+                "description": "ISO 8601 datetime with `Z` or a numeric offset such as `-04:00`. Must be after start_time. Duration is computed and cannot be submitted."
               },
               "notes": {
                 "type": "string"
@@ -54127,12 +54127,12 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                   "start_time": {
                     "type": "string",
                     "format": "date-time",
-                    "description": "ISO 8601 datetime. Duration is computed from start_time and end_time and cannot be submitted."
+                    "description": "ISO 8601 datetime with `Z` or a numeric offset such as `-04:00`. Duration is computed from start_time and end_time and cannot be submitted."
                   },
                   "end_time": {
                     "type": "string",
                     "format": "date-time",
-                    "description": "ISO 8601 datetime. Must be after start_time. Duration is computed and cannot be submitted."
+                    "description": "ISO 8601 datetime with `Z` or a numeric offset such as `-04:00`. Must be after start_time. Duration is computed and cannot be submitted."
                   },
                   "notes": {
                     "type": "string"
@@ -55006,12 +55006,12 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "start_time": {
           "type": "string",
           "format": "date-time",
-          "description": "ISO 8601 datetime. Duration is computed from start_time and end_time and cannot be submitted."
+          "description": "ISO 8601 datetime with `Z` or a numeric offset such as `-04:00`. Duration is computed from start_time and end_time and cannot be submitted."
         },
         "end_time": {
           "type": "string",
           "format": "date-time",
-          "description": "ISO 8601 datetime. Must be after start_time. Duration is computed and cannot be submitted."
+          "description": "ISO 8601 datetime with `Z` or a numeric offset such as `-04:00`. Must be after start_time. Duration is computed and cannot be submitted."
         },
         "notes": {
           "type": "string"
@@ -56877,6 +56877,153 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     }
   },
   {
+    "id": "get-_api_v1_timesheets_id_comments",
+    "method": "get",
+    "path": "/api/v1/time-sheets/{id}/comments",
+    "displayName": "List time sheet comments",
+    "summary": "List time sheet comments",
+    "description": "Returns the comments of the time sheet in the path, newest first. Requires `time_sheet:read`; for another user's sheet the caller must also be allowed to act for that user (`time_sheet:approve` or `time_sheet:manage`, plus `time_sheet:read_all` or being their manager), else 403.",
+    "tags": [
+      "Work Management v1"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "UUID path identifier from underlying resource tables.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "UUID path identifier from underlying resource tables."
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "comment_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "time_sheet_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "comment": {
+                "type": "string"
+              },
+              "user_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "is_approver": {
+                "type": "boolean"
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "tenant": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "user_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "comment_id",
+              "time_sheet_id",
+              "comment",
+              "user_id",
+              "is_approver",
+              "created_at",
+              "tenant",
+              "user_name"
+            ]
+          }
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "post-_api_v1_timesheets_id_comments",
+    "method": "post",
+    "path": "/api/v1/time-sheets/{id}/comments",
+    "displayName": "Add time sheet comment",
+    "summary": "Add time sheet comment",
+    "description": "Adds a free-form comment to the time sheet in the path, in any approval status, without changing the sheet. Requires `time_sheet:read`. The owner can always comment; for another user's sheet the caller also needs `time_sheet:approve` and must hold `time_sheet:read_all` or be that user's manager, else 403.",
+    "tags": [
+      "Work Management v1"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "UUID path identifier from underlying resource tables.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "UUID path identifier from underlying resource tables."
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "comment": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "comment"
+      ]
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": {}
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": {}
+              }
+            }
+          ]
+        },
+        "meta": {
+          "type": "object",
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
     "id": "get-_api_v1_timesheets_id_entries",
     "method": "get",
     "path": "/api/v1/time-sheets/{id}/entries",
@@ -57374,7 +57521,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/time-sheets/{id}/submit",
     "displayName": "Submit time sheet",
     "summary": "Submit time sheet",
-    "description": "Submits time sheet for approval via submit().",
+    "description": "Submits the time sheet for approval. Requires `time_sheet:submit`. For another user's sheet the caller must also be allowed to act for that user (`time_sheet:approve` or `time_sheet:manage`, plus `time_sheet:read_all` or being their manager), else 403. The sheet must be DRAFT or CHANGES_REQUESTED and have at least one time entry, else 409.",
     "tags": [
       "Work Management v1"
     ],
@@ -57394,8 +57541,11 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     ],
     "requestBodySchema": {
       "type": "object",
-      "additionalProperties": {},
-      "description": "Controller/service-specific payload; see source route/controller for exact required shape."
+      "properties": {
+        "submission_notes": {
+          "type": "string"
+        }
+      }
     },
     "responseBodySchema": {
       "type": "object",
