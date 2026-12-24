@@ -25,6 +25,7 @@ import {
 } from '../../lib/authHelpers';
 import type { IBoard } from '@alga-psa/types';
 import { createContactAs, isContactEmailInUseError } from '@alga-psa/shared/models/contactCreateCommand';
+import { removeInvoiceCopyRecipientsForContact } from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
 import { assertContactIsNotSharedMailbox, deleteContactCascade, ContactModel, CreateContactInput } from '@alga-psa/shared/models/contactModel';
 import { localizeActionError, withAuth } from '@alga-psa/auth';
 import { publishWorkflowEvent, publishNonCatalogWorkflowEvent } from '@alga-psa/event-bus/publishers';
@@ -990,6 +991,14 @@ export const updateContactsForClient = withAuth(async (
 
       if (!updated) {
         throw new Error(await contactText('errors.contact.bulkUpdateFailed'));
+      }
+
+      if ('client_id' in sanitizedData && sanitizedData.client_id !== clientId) {
+        for (const row of beforeRows) {
+          await removeInvoiceCopyRecipientsForContact(trx, tenant, row.contact_name_id, {
+            keepClientId: sanitizedData.client_id ?? undefined,
+          });
+        }
       }
 
       // One contact.updated (and contact.deactivated on an active -> inactive flip) per affected contact.

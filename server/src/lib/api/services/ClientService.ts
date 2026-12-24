@@ -4,6 +4,14 @@
  */
 
 import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
+import {
+  INVOICE_COPY_RECIPIENTS_TABLE,
+  InvoiceCopyRecipientError,
+  listInvoiceCopyRecipients,
+  replaceInvoiceCopyRecipients,
+  type InvoiceCopyRecipientInput,
+  type InvoiceCopyRecipientRow,
+} from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
 import { assertPaymentTermAssignment, InvalidPaymentTermError } from '@alga-psa/shared/billingClients/paymentTermValidation';
 import {
   CLIENT_BILLING_COLUMNS,
@@ -33,7 +41,11 @@ import {
   deleteLocation as deleteClientLocation,
   updateLocation as updateClientLocation,
 } from '@alga-psa/clients/models';
-import type { ClientBillingProfileResponse } from '../schemas/client';
+import type {
+  BillingProfileInvoiceCopyRecipientsResponse,
+  ClientBillingProfileResponse,
+  InvoiceCopyRecipientsResponse
+} from '../schemas/client';
 import { withClientSinceDateString } from '@alga-psa/clients/lib/clientSince';
 import {
   CreateClientData,
@@ -609,6 +621,7 @@ export class ClientService extends BaseService<IClient> {
     await this.deleteFromTenantTableIfExists(trx, tenant, 'client_tax_settings', { client_id: clientId });
     await this.deleteFromTenantTableIfExists(trx, tenant, 'client_tax_rates', { client_id: clientId });
     await this.deleteFromTenantTableIfExists(trx, tenant, 'client_locations', { client_id: clientId });
+    await this.deleteFromTenantTableIfExists(trx, tenant, INVOICE_COPY_RECIPIENTS_TABLE, { client_id: clientId });
     await this.deleteFromTenantTableIfExists(trx, tenant, 'client_billing_profiles', { client_id: clientId });
     await this.deleteFromTenantTableIfExists(trx, tenant, 'client_payment_customers', { client_id: clientId });
     await this.deleteFromTenantTableIfExists(trx, tenant, 'tag_mappings', {
@@ -1499,6 +1512,7 @@ export class ClientService extends BaseService<IClient> {
       'cbp.billing_cycle',
       'cbp.payment_terms',
       'cbp.preferred_payment_method',
+      'cbp.no_invoice_copies',
       'cbp.created_at',
       'cbp.updated_at'
     );
@@ -1532,6 +1546,7 @@ export class ClientService extends BaseService<IClient> {
       billing_cycle: row.billing_cycle ?? null,
       payment_terms: row.payment_terms ?? null,
       preferred_payment_method: row.preferred_payment_method ?? null,
+      no_invoice_copies: Boolean(row.no_invoice_copies),
       created_at: iso(row.created_at),
       updated_at: iso(row.updated_at),
     };
@@ -1583,6 +1598,110 @@ export class ClientService extends BaseService<IClient> {
         })));
       }
     });
+  }
+
+  /** Who gets a copy of the client's invoices: the client's own list, as stored. */
+  async getInvoiceCopyRecipients(clientId: string, context: ServiceContext): Promise<InvoiceCopyRecipientsResponse> {
+    return this.withCopyRecipientList('read', clientId, null, context, async (trx) =>
+      listInvoiceCopyRecipients(trx, context.tenant, { clientId }));
+  }
+
+  /** Replaces the client's own list. */
+  async setInvoiceCopyRecipients(
+    clientId: string,
+    recipients: InvoiceCopyRecipientInput[],
+    context: ServiceContext
+  ): Promise<InvoiceCopyRecipientsResponse> {
+    return this.withCopyRecipientList('update', clientId, null, context, async (trx) =>
+      replaceInvoiceCopyRecipients(trx, context.tenant, {
+        clientId, rows: recipients, actorUserId: context.userId,
+      }));
+  }
+
+  /** One profile's own list. Empty with `no_copies: false` means the profile uses the client's list. */
+  async getBillingProfileInvoiceCopyRecipients(
+    clientId: string,
+    billingProfileId: string,
+    context: ServiceContext
+  ): Promise<BillingProfileInvoiceCopyRecipientsResponse> {
+    let noCopies = false;
+    const list = await this.withCopyRecipientList('read', clientId, billingProfileId, context, async (trx) => {
+      const profile = await tenantDb(trx, context.tenant).table('client_billing_profiles')
+        .where({ billing_profile_id: billingProfileId, client_id: clientId })
+        .first('no_invoice_copies');
+      noCopies = Boolean(profile?.no_invoice_copies);
+      return listInvoiceCopyRecipients(trx, context.tenant, { clientId, billingProfileId });
+    });
+    return { ...list, no_copies: noCopies };
+  }
+
+  /** Replaces one profile's list and its "no copies" switch; an omitted switch is off. */
+  async setBillingProfileInvoiceCopyRecipients(
+    clientId: string,
+    billingProfileId: string,
+    input: { recipients: InvoiceCopyRecipientInput[]; no_copies?: boolean },
+    context: ServiceContext
+  ): Promise<BillingProfileInvoiceCopyRecipientsResponse> {
+    const noCopies = input.no_copies ?? false;
+    const list = await this.withCopyRecipientList('update', clientId, billingProfileId, context, async (trx) =>
+      replaceInvoiceCopyRecipients(trx, context.tenant, {
+        clientId, billingProfileId, rows: input.recipients, noCopies, actorUserId: context.userId,
+      }));
+    return { ...list, no_copies: noCopies };
+  }
+
+  /**
+   * Billing permission, scope and ownership checks, one transaction, and the shared model's refusals as
+   * API errors. The lists are billing data like `billing_contact_id` and `billing_email`, so they need
+   * the same billing permission on top of the client permission the controller checks.
+   */
+  private async withCopyRecipientList(
+    access: 'read' | 'update',
+    clientId: string,
+    billingProfileId: string | null,
+    context: ServiceContext,
+    run: (trx: Knex.Transaction) => Promise<InvoiceCopyRecipientRow[]>
+  ): Promise<InvoiceCopyRecipientsResponse> {
+    const { knex } = await this.getKnex();
+    try {
+      const rows = await withTransaction(knex, async (trx) => {
+        const allowed = access === 'read'
+          ? await this.clientBillingVisible(context, trx)
+          : await this.clientBillingWritable(context, trx);
+        if (!allowed) {
+          throw new ForbiddenError(`Permission denied: Cannot ${access} invoice copy recipients without billing:${access}`);
+        }
+        if (billingProfileId) {
+          await this.assertProfileBelongsToClient(trx, clientId, billingProfileId, context);
+        } else {
+          await this.assertClientInScope(trx, clientId, context);
+          // An unscoped caller passes the scope check for any id; an unknown client is still a 404.
+          const client = await tenantDb(trx, context.tenant).table('clients')
+            .where({ client_id: clientId })
+            .first('client_id');
+          if (!client) throw new NotFoundError('Client not found');
+        }
+        return run(trx);
+      });
+      return {
+        recipients: rows.map((row) => ({
+          recipient_id: row.recipientId,
+          contact_name_id: row.contactNameId,
+          contact_email_address: row.contactEmailAddress,
+          name: row.name,
+          email: row.email,
+          status: row.status,
+          // 'same_as_to' depends on an invoice's recipient, so a stored list never carries it.
+          skip_reason: row.skipReason && row.skipReason !== 'same_as_to' ? row.skipReason : null,
+        })),
+      };
+    } catch (error) {
+      if (!(error instanceof InvoiceCopyRecipientError)) throw error;
+      if (error.code === 'client_not_found' || error.code === 'profile_not_on_client') {
+        throw new NotFoundError(error.message);
+      }
+      throw new ValidationError(error.message, { code: error.code, ...error.params });
+    }
   }
 
   private async assertProfileBelongsToClient(

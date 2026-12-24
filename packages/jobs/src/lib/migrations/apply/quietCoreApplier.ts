@@ -1,4 +1,5 @@
 import { contactInactive, locationTaxRegion, locationBillingDetails, clientBillingDefaults } from '../workspaceBillingSupport';
+import { builtInLayoutId, clientInvoiceLayout } from '../layoutChoices';
 import { randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
@@ -32,6 +33,9 @@ export async function applyQuietCore(trx: Knex.Transaction, context: ApplierCont
   if (entity === 'organizations') {
     table = 'clients'; key = 'client_id'; values = { ...base, ...aged, client_name: row.name, url: row.website,
       ...(transfer ? { ...clientBillingDefaults(row.extension_json), auto_invoice: false } : {}), properties: { phone: row.phone ?? null } };
+    // A layout of the tenant's own is written once it exists.
+    const builtIn = transfer ? clientInvoiceLayout(row.extension_json).standardCode : null;
+    if (builtIn) values.invoice_template_id = await builtInLayoutId(own, 'invoice_layouts', builtIn);
   } else if (entity === 'locations') {
     table = 'client_locations'; key = 'location_id'; values = { ...base, ...aged, client_id: await ref('organization_package_record_id', 'organizations'), location_name: row.name,
       address_line1: row.address_line1, address_line2: row.address_line2, city: row.city, state_province: row.region, postal_code: row.postal_code,

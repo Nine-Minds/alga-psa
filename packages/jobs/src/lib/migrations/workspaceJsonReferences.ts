@@ -18,7 +18,13 @@ const DOCUMENTS: Readonly<Record<string, readonly string[]>> = {
   quote_activities: ['details'],
   quote_decisions: ['selections'],
   hour_block_history: ['details'],
+  return_events: ['details', 'documents'],
+  purchase_orders: ['drop_ship_address'],
+  sales_orders: ['ship_to'],
 };
+
+/** Rows the database refuses to change after they are written. Their documents are resolved while they are written. */
+export const IMMUTABLE_ENTITIES: ReadonlySet<string> = new Set(['inventory_movements', 'return_events']);
 
 /**
  * Every key a product writer stores an identity under; `workspaceJsonWriters.test.ts`
@@ -60,23 +66,34 @@ const KEYS: Readonly<Record<string, AmpEntityType | null | 'text'>> = {
   document_id: 'documents',
   accepted_by: 'people',
   time_entry_ids: 'time_records',
-  // Emailed links, delivery claims, materials, sales orders, quantity revisions and their mid-period adjustments are not carried.
+  ticket_id: 'tickets',
+  asset_id: 'assets',
+  client_id: 'organizations',
+  vendor_id: 'suppliers',
+  so_id: 'sales_orders',
+  salesOrderId: 'sales_orders',
+  // Emailed links, delivery claims, quantity revisions, their mid-period adjustments and the custody of an asset are not carried.
   link_id: null,
   claim_id: null,
-  material_ids: null,
-  so_id: null,
-  salesOrderId: null,
   adjustmentId: null,
   revisionId: null,
+  custody_id: null,
   // Issued by the email provider, and by the quoting tool an order came from.
   message_id: 'text',
   external_quote_id: 'text',
+  // Given by a manufacturer; a virtual machine's is often a UUID.
+  serial_number: 'text',
+  dead_unit_serial_number: 'text',
+  replacement_serial_number: 'text',
 };
 /** Keys whose record type is named by a sibling key. */
 const TYPED_KEYS: Readonly<Record<string, { type: string; targets: Readonly<Record<string, AmpEntityType>> }>> = {
   workItemId: { type: 'workItemType', targets: { ticket: 'tickets', project_task: 'work_items', ad_hoc: 'calendar_entries' } },
   parent_id: { type: 'parent_type', targets: { ticket: 'tickets', project: 'projects' } },
+  material_ids: { type: 'parent_type', targets: { ticket: 'ticket_materials', project: 'project_materials' } },
 };
+/** Documents that are a bare list of identities. */
+const LISTS: Readonly<Record<string, AmpEntityType>> = { credit_eligible_service_type_ids: 'service_types', documents: 'documents' };
 export const jsonReferenceKeys: ReadonlySet<string> = new Set([...Object.keys(KEYS), ...Object.keys(TYPED_KEYS)]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -99,7 +116,7 @@ export function mapJsonReferences(column: string, document: unknown, map: MapRef
         if (Object.hasOwn(TYPED_KEYS, key)) {
           const { type, targets } = TYPED_KEYS[key];
           const target = targets[String(record[type])];
-          return [key, target ? reference(target, item) : item === null ? null : (unknown?.(), null)];
+          return [key, target ? reference(target, item) : item === null ? null : (unknown?.(), Array.isArray(item) ? [] : null)];
         }
         if (!Object.hasOwn(KEYS, key)) return [key, walk(item)];
         const target = KEYS[key];
@@ -109,7 +126,7 @@ export function mapJsonReferences(column: string, document: unknown, map: MapRef
     if (typeof value === 'string' && UUID.test(value)) { unknown?.(); return null; }
     return value;
   };
-  return column === 'credit_eligible_service_type_ids' ? reference('service_types', document) : walk(document);
+  return Object.hasOwn(LISTS, column) ? reference(LISTS[column], document) : walk(document);
 }
 
 /** The destination's own form of a packaged document. A record deleted at the source has no mapping and clears its link. */

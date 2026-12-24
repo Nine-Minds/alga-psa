@@ -66,6 +66,10 @@ import { admittedApplyDelivery, admittedTransferDelivery } from '@alga-psa/jobs/
 import { createRecordsImport } from '@alga-psa/jobs/lib/migrations/recordsImport/service';
 import { TenantExportJobRepository } from '@alga-psa/jobs/lib/migrations/tenantExportJob';
 import { exportRestoreVerdict } from '@alga-psa/jobs/lib/migrations/transferBlockers';
+import { latestEffectivePriceRowsByCurrency } from '@alga-psa/billing/lib/catalog/publishedPriceBookRows';
+import { todayCalendarDate, writeServiceCatalogPricing } from '@alga-psa/billing/lib/catalog/serviceCatalogPricing';
+import { findOwnWork } from '@alga-psa/jobs/lib/migrations/tenantImportFreshness';
+import { seedCommerce } from '../../../test-utils/commerceFixture';
 import { completeUploadSession, createUploadSession, receiveChunk } from '@alga-psa/documents/lib/documentUploadSessions';
 import { requirePuller } from '@alga-psa/migration-sources';
 import { createMigrationJob } from './migrationJobCreation';
@@ -288,6 +292,9 @@ async function fillSource(source: Workspace, sharedEmail: string, options: { gap
     await put('purchase_orders', { po_id: id.order, po_number: 'PO-1', vendor_id: id.vendor, status: 'draft' });
     await put('invoice_templates', { template_id: id.layout, name: 'Our own layout', version: 1, templateAst: JSON.stringify({}) });
     await rows('clients', source.tenant, { client_id: id.client }).update({ invoice_template_id: id.layout });
+    // Money the format has no record for yet.
+    await put('discounts', { discount_id: id.discount, discount_name: 'Loyalty', discount_type: 'percentage', value: 5, start_date: '2026-01-01', is_active: true });
+    await put('contract_templates', { template_id: id.contractTemplate, template_name: 'Standard', currency_code: 'USD' });
     for (const name of ['photo.png', 'contract scan.pdf']) {
       const file = randomUUID();
       await put('external_files', { file_id: file, file_name: file, original_name: name, mime_type: 'image/png', file_size: 10, storage_path: `${source.tenant}/uploads/${file}`, uploaded_by_id: source.admin });
@@ -339,7 +346,7 @@ let lastApplyError: unknown;
 const jobOf = (target: Workspace, migrationJobId: string) => only('migration_jobs', target.tenant, { migration_job_id: migrationJobId });
 async function start(migrationJobId: string) {
   const { review } = (await getTenantImport(migrationJobId))!;
-  return startTenantImport(migrationJobId, { fingerprint: review!.fingerprint, acceptGaps: true });
+  return startTenantImport(migrationJobId, { fingerprint: review!.fingerprint, acceptGaps: true, acceptReplacements: true });
 }
 const failedOutcomes = async (target: Workspace) => (await rows('migration_record_outcomes', target.tenant, { action: 'failed' })).map(row => row.errors);
 
@@ -438,7 +445,9 @@ describe('a tenant admin restores a full export into their own new tenant', { ti
     expect(review!.blockers).toEqual([]);
     expect(review!.state, JSON.stringify(review!.found)).toBe('ready');
     const money = review!.gaps.filter(gap => gap.category === 'money').map(gap => gap.entity);
-    expect(money).toEqual(expect.arrayContaining(['materials', 'purchasing', 'stock', 'billing_layouts', 'organizations']));
+    expect(money).toEqual(expect.arrayContaining(['discounts', 'contract_templates']));
+    for (const carried of ['materials', 'purchasing', 'stock', 'billing_layouts', 'suppliers']) expect(review!.gaps.map(gap => gap.entity)).not.toContain(carried);
+    expect(money).not.toContain('organizations');
     expect(review!.gaps.slice(0, money.length).every(gap => gap.category === 'money')).toBe(true);
     expect(review!.gaps.find(gap => gap.code === 'FILE_UNREADABLE')!.names).toEqual(expect.arrayContaining(['contract scan.pdf', 'photo.png']));
     expect(review!.gaps.filter(gap => gap.category === 'unknown')).toEqual([]);
@@ -463,8 +472,8 @@ describe('a tenant admin restores a full export into their own new tenant', { ti
     // The steps of an ordinary import do not start this one, and the start needs the admin's word.
     await expect(executeMigrationJob(migrationJobId)).rejects.toThrow();
     await expect(saveMigrationConfiguration(migrationJobId, {})).rejects.toThrow();
-    expect(await startTenantImport(migrationJobId, { fingerprint: review!.fingerprint, acceptGaps: false })).toEqual({ ok: false, code: 'NOT_ACCEPTED' });
-    expect(await startTenantImport(migrationJobId, { fingerprint: 'another review', acceptGaps: true })).toEqual({ ok: false, code: 'CHANGED' });
+    expect(await startTenantImport(migrationJobId, { fingerprint: review!.fingerprint, acceptGaps: false, acceptReplacements: false })).toEqual({ ok: false, code: 'NOT_ACCEPTED' });
+    expect(await startTenantImport(migrationJobId, { fingerprint: 'another review', acceptGaps: true, acceptReplacements: false })).toEqual({ ok: false, code: 'CHANGED' });
     expect(await getTenantImportMode()).toEqual({ active: false, migrationJobId: null });
 
     // The worker is lost in the middle of a record type.
@@ -563,6 +572,241 @@ describe('a tenant admin restores a full export into their own new tenant', { ti
   });
 });
 
+describe('the products, stock and orders of a tenant admin', { timeout: WHOLE_IMPORT_TIMEOUT_MS }, () => {
+  it('restores them beside what was set up here, and merges only what can exist once', async () => {
+    const source = await createWorkspace('community', 'Hardware MSP');
+    const id = await seedCommerce(db, { tenant: source.tenant, user: source.admin,
+      store: (path, bytes) => storage.upload(Readable.from([bytes]), path, { size: bytes.length, mime_type: 'image/png' }) });
+    const { record, bytes } = await exportPackage(source);
+    expect(exportRestoreVerdict(record).reasons.filter(reason => reason.category === 'money')).toEqual([]);
+
+    // Setting up: the same vendor and location under the names people type, one product that is already sold, a layout.
+    const target = await createWorkspace('community', 'Hardware MSP, new'), own = (table: string) => rows(table, target.tenant);
+    const here = new Proxy({} as Record<string, string>, { get: (known, key: string) => known[key] ??= randomUUID() });
+    const put = (table: string, row: Record<string, unknown>) => insert(table, target.tenant, row);
+    await put('vendors', { vendor_id: here.vendor, vendor_name: 'distributor', phone: '555-0999' });
+    await put('vendors', { vendor_id: here.otherVendor, vendor_name: 'Corner shop' });
+    await put('stock_locations', { location_id: here.main, name: 'Main' });
+    await put('stock_locations', { location_id: here.warehouse, name: 'Warehouse', is_default: true });
+    await db('service_types').insert({ tenant: target.tenant, id: here.type, name: `Products ${here.type}`, is_active: true });
+    await put('service_catalog', { service_id: here.firewall, service_name: 'Firewall', item_kind: 'product', sku: 'FW-9000', custom_service_type_id: here.type, billing_method: 'usage', description: 'Typed here', unit_of_measure: 'box' });
+    await put('service_catalog', { service_id: here.cable, service_name: 'Patch cable', item_kind: 'product', sku: 'OTHER-1', custom_service_type_id: here.type, billing_method: 'usage' });
+    await put('product_inventory_settings', { service_id: here.firewall, track_stock: false, cost_currency: 'EUR' });
+    await put('vendor_products', { service_id: here.firewall, vendor_id: here.vendor, unit_cost: 1 });
+    await put('vendor_products', { service_id: here.firewall, vendor_id: here.otherVendor, unit_cost: 2, is_preferred: true });
+    await put('stock_levels', { service_id: here.firewall, location_id: here.main });
+    await put('stock_levels', { service_id: here.firewall, location_id: here.warehouse, reorder_point: 5 });
+    await put('kit_components', { kit_service_id: here.firewall, component_service_id: here.cable, quantity: 2 });
+    await put('kit_components', { kit_service_id: here.cable, component_service_id: here.firewall, quantity: 1 });
+    await put('service_catalog_mode_defaults', { service_id: here.firewall, billing_mode: 'fixed', currency_code: 'USD', rate: 4000 });
+    // A price is dated the day it is typed, which is later than any of the source's.
+    await db.transaction(trx => writeServiceCatalogPricing(trx, target.tenant, here.firewall, { current: [{ currency_code: 'USD', rate: 5000 }, { currency_code: 'EUR', rate: 4500 }], actorUserId: target.admin }));
+    await db.transaction(trx => writeServiceCatalogPricing(trx, target.tenant, here.cable, { current: [{ currency_code: 'USD', rate: 700 }], actorUserId: target.admin }));
+    await put('invoice_templates', { template_id: here.layout, name: 'House style', version: 1, is_default: true, templateAst: JSON.stringify({ kind: 'invoice-template-ast' }) });
+    // Sign-up may have chosen a layout for the workspace.
+    await own('invoice_template_assignments').where({ scope_type: 'tenant' }).delete();
+    await put('invoice_template_assignments', { assignment_id: here.assignment, scope_type: 'tenant', template_source: 'custom', invoice_template_id: here.layout });
+
+    vi.mocked(publishEvent).mockClear(); vi.mocked(publishWorkflowEvent).mockClear();
+    const migrationJobId = await uploadPackage(target, bytes);
+    const { review } = (await getTenantImport(migrationJobId))!;
+    expect(review!.state, JSON.stringify([review!.blockers, review!.found])).toBe('ready');
+    expect(review!.gaps.filter(gap => gap.category === 'money')).toEqual([]);
+    // The product with the same SKU becomes one; the cable is another product with the same name.
+    expect(review!.duplicates.find(entry => entry.area === 'services')).toEqual({ area: 'services', count: 1, names: ['Patch cable'] });
+    expect(review!.replaces).toEqual({ codes: [], records: [
+      expect.objectContaining({ entity: 'services', id: here.firewall, name: 'Firewall', incoming: 'Firewall 9000', code: 'sku', value: 'FW-9000' }),
+      expect.objectContaining({ entity: 'suppliers', id: here.vendor, name: 'distributor', incoming: 'Distributor' }),
+      expect.objectContaining({ entity: 'inventory_locations', id: here.main, name: 'Main', incoming: 'Main' }),
+    ] });
+    expect(await start(migrationJobId)).toEqual({ ok: true });
+    await work();
+    expect(await failedOutcomes(target)).toEqual([]);
+    const job = await jobOf(target, migrationJobId);
+    expect(job.state, job.error).toBe('completed');
+
+    const { report } = (await getTenantImport(migrationJobId))!;
+    expect(report!.commerce).toMatchObject({ stock: { onHand: '95', levelsOffLedger: { source: 0, restored: 0 } }, money: { USD: { received: '300000', materialsBilled: '9900', materialsUnbilled: '2800' }, EUR: { billed: '7000' } } });
+    expect(report!.made).toEqual([]);
+    expect(report!.kept).toEqual(expect.arrayContaining([{ area: 'suppliers', count: 1, names: ['Corner shop'] }, { area: 'inventory_locations', count: 1, names: ['Warehouse'] },
+      { area: 'invoice_layouts', count: 1, names: ['House style'] }]));
+
+    // One vendor, one Main and one Firewall, with the source's values; its default and its preferred vendor win.
+    expect(await only('vendors', target.tenant, { vendor_id: here.vendor })).toMatchObject({ vendor_name: 'Distributor', phone: '555-0101', account_number: 'AC-9' });
+    expect(await own('vendors').whereRaw("lower(vendor_name) = 'distributor'")).toHaveLength(1);
+    expect(await only('stock_locations', target.tenant, { location_id: here.main })).toMatchObject({ is_default: true, address_line1: '9 Dock Rd' });
+    expect(await only('stock_locations', target.tenant, { location_id: here.warehouse })).toMatchObject({ is_default: false, is_active: true });
+    expect(await only('service_catalog', target.tenant, { service_id: here.firewall })).toMatchObject({ service_name: 'Firewall 9000', manufacturer: 'Acme', default_rate: '9900', description: null, unit_of_measure: null });
+    expect(await own('service_catalog').where({ service_name: 'Patch cable' })).toHaveLength(2);
+    expect(await only('product_inventory_settings', target.tenant, { service_id: here.firewall })).toMatchObject({ track_stock: true, cost_currency: 'USD', average_cost: '5120', default_location_id: here.main });
+    expect(await own('vendor_products').where({ service_id: here.firewall }).orderBy('unit_cost')).toEqual([expect.objectContaining({ vendor_id: here.vendor, unit_cost: '5000', is_preferred: true }),
+      expect.objectContaining({ unit_cost: '5600', is_preferred: false })]);
+    // What was typed here for the merged product is gone, so its price is the source's. The other product keeps its own.
+    const effective = async (service_id: string) => [...latestEffectivePriceRowsByCurrency((await own('service_prices').where({ service_id })) as any[], todayCalendarDate()).values()].map(price => [price.currency_code, Number(price.rate)]);
+    expect(await effective(here.firewall)).toEqual([['USD', 9900]]);
+    expect(await effective(here.cable)).toEqual([['USD', 700]]);
+    expect(await own('service_catalog_mode_defaults').where({ service_id: here.firewall })).toEqual([expect.objectContaining({ billing_mode: 'usage', rate: 9900 })]);
+    expect(await own('kit_components').where({ kit_service_id: here.firewall })).toEqual([]);
+    expect(await own('kit_components').where({ kit_service_id: here.cable })).toEqual([expect.objectContaining({ component_service_id: here.firewall })]);
+    expect(await own('stock_levels').where({ service_id: here.firewall })).toHaveLength((await rows('stock_levels', source.tenant, { service_id: id.firewall })).length);
+    expect(await only('stock_levels', target.tenant, { service_id: here.firewall, location_id: here.main })).toMatchObject({ quantity_on_hand: 2, reserved_quantity: 2 });
+    expect(await only('invoice_templates', target.tenant, { template_id: here.layout })).toMatchObject({ name: 'House style', is_default: false });
+    const layout = await only('invoice_templates', target.tenant, { is_default: true });
+    expect(layout.name).toBe('Our invoice');
+    expect(await own('invoice_template_assignments').where({ scope_type: 'tenant' })).toEqual([expect.objectContaining({ assignment_id: here.assignment, invoice_template_id: layout.template_id })]);
+
+    // The orders, bills and movements hang on the merged records, and nothing went out because of them.
+    const order = await only('purchase_orders', target.tenant, { po_number: 'PO-1' });
+    expect(order.vendor_id).toBe(here.vendor);
+    expect(await own('stock_movements').where({ service_id: here.firewall, source_doc_type: 'purchase_order', source_doc_id: order.po_id })).toHaveLength(2);
+    expect(await own('stock_movements')).toHaveLength((await rows('stock_movements', source.tenant)).length);
+    expect(await own('stock_movements').where({ source_doc_id: id.salesOrder })).toEqual([]);
+    expect(publishEvent).not.toHaveBeenCalled();
+    expect(publishWorkflowEvent).not.toHaveBeenCalled();
+    expect(await confirmTenantImport(migrationJobId)).toEqual({ ok: true });
+  });
+
+  it('gives the SKU and the barcode of a restored product to that product, however they are spread here', async () => {
+    const types: Record<string, string> = {};
+    const product = async (tenant: string, service_name: string, codes: Record<string, unknown>) => {
+      const service_id = randomUUID();
+      await insert('service_catalog', tenant, { service_id, service_name, item_kind: 'product', custom_service_type_id: types[tenant], billing_method: 'usage', ...codes });
+      return service_id;
+    };
+    const source = await createWorkspace('community', 'Codes MSP'), target = await createWorkspace('community', 'Codes MSP, new');
+    for (const { tenant } of [source, target]) await db('service_types').insert({ tenant, id: types[tenant] = randomUUID(), name: 'Hardware', is_active: true });
+    // The first two share one product here; the third is two products here.
+    await product(source.tenant, 'Switch', { sku: 'SW-1' });
+    await product(source.tenant, 'Switch, boxed', { barcode: '0400' });
+    await product(source.tenant, 'Router', { sku: 'RT-1', barcode: '0500' });
+    const both = await product(target.tenant, 'Some switch', { sku: 'SW-1', barcode: '0400' });
+    const bySku = await product(target.tenant, 'Some router', { sku: 'RT-1' }), byBarcode = await product(target.tenant, 'Scanned router', { sku: 'OWN-1', barcode: '0500' });
+
+    const migrationJobId = await uploadPackage(target, (await exportPackage(source)).bytes);
+    const { review } = (await getTenantImport(migrationJobId))!;
+    // One router becomes the package's; the other only gives its barcode up.
+    expect(review!.replaces).toEqual({
+      records: [expect.objectContaining({ id: bySku, incoming: 'Router', code: 'sku', value: 'RT-1' }), expect.objectContaining({ id: both, incoming: 'Switch', code: 'sku', value: 'SW-1' })],
+      codes: [{ id: byBarcode, name: 'Scanned router', code: 'barcode', value: '0500', incoming: 'Router' }],
+    });
+    expect(await start(migrationJobId)).toEqual({ ok: true });
+    await work();
+    expect(await failedOutcomes(target)).toEqual([]);
+    expect((await jobOf(target, migrationJobId)).state).toBe('completed');
+    const products = await rows('service_catalog', target.tenant, { item_kind: 'product' });
+    const named = (service_name: string) => products.filter(row => row.service_name === service_name).map(({ sku, barcode }) => ({ sku, barcode }));
+    expect(named('Switch')).toEqual([{ sku: 'SW-1', barcode: null }]);
+    expect(named('Switch, boxed')).toEqual([{ sku: null, barcode: '0400' }]);
+    expect(named('Router')).toEqual([{ sku: 'RT-1', barcode: '0500' }]);
+    // One switch and one router became the package's; the router that did not is still here under its own name.
+    expect(products).toHaveLength(4);
+    expect(products.map(row => row.service_id)).toEqual(expect.arrayContaining([both, bySku, byBarcode]));
+    expect(products.find(row => row.service_id === byBarcode)).toMatchObject({ service_name: 'Scanned router', sku: 'OWN-1', barcode: null });
+    expect(await confirmTenantImport(migrationJobId)).toEqual({ ok: true });
+  });
+
+  it('replaces nothing the admin did not agree to, whenever it was made', async () => {
+    const source = await createWorkspace('community', 'Asking MSP'), target = await createWorkspace('community', 'Asking MSP, new');
+    const own = (table: string) => rows(table, target.tenant);
+    const types: Record<string, string> = {};
+    for (const { tenant } of [source, target]) await db('service_types').insert({ tenant, id: types[tenant] = randomUUID(), name: 'Hardware', is_active: true });
+    const product = (tenant: string, service_name: string, sku: string) => insert('service_catalog', tenant,
+      { service_id: randomUUID(), service_name, sku, item_kind: 'product', custom_service_type_id: types[tenant], billing_method: 'usage' });
+    for (const vendor_name of ['Distributor', 'Second source', 'Late vendor']) await insert('vendors', source.tenant, { vendor_name, phone: 'theirs' });
+    await product(source.tenant, 'Firewall', 'FW-1');
+    await insert('vendors', target.tenant, { vendor_name: 'distributor', phone: 'ours' });
+    await product(target.tenant, 'Our firewall', 'FW-1');
+    const migrationJobId = await uploadPackage(target, (await exportPackage(source)).bytes);
+    const named = async () => (await getTenantImport(migrationJobId))!.review!.replaces?.records.map(row => row.name) ?? [];
+    const untouched = async () => {
+      expect((await own('vendors')).map(row => row.phone)).not.toContain('theirs');
+      expect((await own('service_catalog').where({ item_kind: 'product' })).map(row => row.service_name)).toEqual(['Our firewall']);
+      expect((await only('tenants', target.tenant)).suspended_at).toBeNull();
+    };
+    expect(await named()).toEqual(['Our firewall', 'distributor']);
+
+    // The server asks for the consent itself, whatever the screen sent.
+    const { fingerprint } = (await getTenantImport(migrationJobId))!.review!;
+    for (const input of [{ fingerprint, acceptGaps: true }, { fingerprint, acceptGaps: true, acceptReplacements: 'yes' }]) {
+      expect(await startTenantImport(migrationJobId, input as any)).toEqual({ ok: false, code: 'NOT_ACCEPTED' });
+    }
+    expect((await jobOf(target, migrationJobId)).state).toBe('transfer_review');
+    expect(scheduled).toEqual([]);
+
+    // Renamed or given another SKU, they are no longer in the way.
+    await own('vendors').update({ vendor_name: 'Our distributor' });
+    expect(await recheckTenantImport(migrationJobId)).toEqual({ ok: true });
+    await work();
+    expect(await named()).toEqual(['Our firewall']);
+
+    // A vendor made after the start is not on the list that was agreed to: the import does not begin, and says why.
+    expect(await start(migrationJobId)).toEqual({ ok: true });
+    await insert('vendors', target.tenant, { vendor_name: 'second source', phone: 'ours' });
+    await work();
+    await untouched();
+    expect((await getTenantImport(migrationJobId))!).toMatchObject({ started: null, held: false, review: { state: 'ready', replacesChanged: true } });
+    expect((await tenantImportStages(db, target.tenant, [await jobOf(target, migrationJobId)])).get(migrationJobId)).toBe('review');
+    expect(await named()).toEqual(['Our firewall', 'second source']);
+    // What was on the screen before is no longer what would be started.
+    expect(await startTenantImport(migrationJobId, { fingerprint, acceptGaps: true, acceptReplacements: true })).toEqual({ ok: false, code: 'CHANGED' });
+    await own('service_catalog').where({ sku: 'FW-1' }).update({ sku: 'OURS-1' });
+
+    // Made while the import runs, a record stops it instead of being written over.
+    expect(await start(migrationJobId)).toEqual({ ok: true });
+    await prepareOnly();
+    await insert('vendors', target.tenant, { vendor_name: 'Late vendor', phone: 'made meanwhile' });
+    await work();
+    expect(await only('vendors', target.tenant, { vendor_name: 'Late vendor' })).toMatchObject({ phone: 'made meanwhile' });
+    expect((await getTenantImport(migrationJobId))!.stop!.records).toEqual([expect.objectContaining({ entity: 'suppliers', name: 'Late vendor', reason: 'DUPLICATE' })]);
+    await own('vendors').where({ vendor_name: 'Late vendor' }).update({ vendor_name: 'Our late vendor' });
+    expect(await resumeTenantImport(migrationJobId)).toEqual({ ok: true });
+    await work();
+    expect((await jobOf(target, migrationJobId)).state).toBe('completed');
+    expect((await own('vendors').orderBy('vendor_name')).map(row => [row.vendor_name, row.phone])).toEqual(expect.arrayContaining([
+      ['Distributor', 'theirs'], ['Late vendor', 'theirs'], ['Our distributor', 'ours'], ['Our late vendor', 'made meanwhile'], ['Second source', 'theirs']]));
+    expect(await own('vendors')).toHaveLength(5);
+    expect((await own('service_catalog').where({ item_kind: 'product' }).orderBy('sku')).map(row => [row.service_name, row.sku])).toEqual([['Firewall', 'FW-1'], ['Our firewall', 'OURS-1']]);
+    expect(await confirmTenantImport(migrationJobId)).toEqual({ ok: true });
+  });
+
+  it('restores a source that still has the layouts of clients deleted since', async () => {
+    const source = await createWorkspace('community', 'Layout MSP'), layout = randomUUID(), quoteLayout = randomUUID();
+    const templateAst = JSON.stringify({ kind: 'invoice-template-ast', version: 1, layout: { id: 'root', type: 'document', children: [] } });
+    await insert('invoice_templates', source.tenant, { template_id: layout, name: 'Our invoice', version: 1, templateAst });
+    await insert('quote_document_templates', source.tenant, { template_id: quoteLayout, name: 'Our quote', version: 1, templateAst });
+    const kept = await only('clients', source.tenant);
+    for (const scope_id of [kept.client_id, randomUUID()]) {
+      await insert('invoice_template_assignments', source.tenant, { scope_type: 'company', scope_id, template_source: 'custom', invoice_template_id: layout });
+      await insert('quote_document_template_assignments', source.tenant, { scope_type: 'company', scope_id, template_source: 'custom', quote_document_template_id: quoteLayout });
+    }
+    const { bytes } = await exportPackage(source);
+
+    const target = await createWorkspace('community', 'Layout MSP, new');
+    const migrationJobId = await uploadPackage(target, bytes);
+    const { review } = (await getTenantImport(migrationJobId))!;
+    expect(review!.state, JSON.stringify([review!.blockers, review!.found])).toBe('ready');
+    expect(await start(migrationJobId)).toEqual({ ok: true });
+    await work();
+    expect(await failedOutcomes(target)).toEqual([]);
+    const job = await jobOf(target, migrationJobId);
+    expect(job.state, job.error).toBe('completed');
+    for (const table of ['invoice_template_assignments', 'quote_document_template_assignments']) {
+      const assigned = await rows(table, target.tenant, { scope_type: 'company' });
+      expect(assigned, table).toHaveLength(1);
+      expect(await only('clients', target.tenant, { client_id: assigned[0].scope_id }), table).toBeDefined();
+    }
+    expect(await confirmTenantImport(migrationJobId)).toEqual({ ok: true });
+  });
+
+  it('refuses a workspace that already moved stock, by the names of what it holds', async () => {
+    const target = await createWorkspace('community', 'Busy MSP');
+    await insert('vendors', target.tenant, { vendor_id: target.admin, vendor_name: 'Distributor' });
+    await insert('purchase_orders', target.tenant, { po_number: 'PO-7', vendor_id: target.admin, status: 'draft' });
+    await insert('vendor_bills', target.tenant, { bill_number: 'B-7', vendor_id: target.admin });
+    expect(await findOwnWork(db, target.tenant)).toEqual([{ area: 'purchase_orders', count: 1, names: ['PO-7'] }, { area: 'supplier_bills', count: 1, names: ['B-7'] }]);
+  });
+});
+
 /** The background check and staging of a started import, up to the apply it queues. */
 async function prepareOnly(): Promise<void> {
   const { data } = scheduled.shift()!;
@@ -634,7 +878,7 @@ describe('what a tenant admin cannot import, and who cannot', { timeout: WHOLE_I
     await insert('vendor_bills', target.tenant, { bill_id: randomUUID(), bill_number: 'BILL-1', vendor_id: vendor });
     expect(await recheckTenantImport(migrationJobId)).toEqual({ ok: true });
     await work();
-    expect((await getTenantImport(migrationJobId))!.review!.found).toEqual([{ area: 'purchasing', count: 2, names: [] }]);
+    expect((await getTenantImport(migrationJobId))!.review!.found).toEqual([{ area: 'purchase_orders', count: 1, names: ['PO-1'] }, { area: 'supplier_bills', count: 1, names: ['BILL-1'] }]);
     for (const table of ['vendor_bills', 'purchase_orders', 'vendors']) await rows(table, target.tenant).delete();
     expect(await recheckTenantImport(migrationJobId)).toEqual({ ok: true });
     await work();
@@ -1018,14 +1262,14 @@ describe('what a tenant admin cannot import, and who cannot', { timeout: WHOLE_I
     for (const user_id of [portal, importer]) await insert('user_roles', target.tenant, { user_id, role_id: role });
     for (const user of [technician, portal, importer]) {
       signIn({ tenant: target.tenant, admin: user });
-      expect(await startTenantImport(migrationJobId, { fingerprint, acceptGaps: true }), user).toEqual({ ok: false, code: 'PERMISSION_DENIED' });
+      expect(await startTenantImport(migrationJobId, { fingerprint, acceptGaps: true, acceptReplacements: false }), user).toEqual({ ok: false, code: 'PERMISSION_DENIED' });
     }
     signIn({ tenant: target.tenant, admin: portal });
     await expect(getTenantImport(migrationJobId)).rejects.toThrow();
     // Another tenant's admin does not find the job at all.
     signIn(source);
     expect(await getTenantImport(migrationJobId)).toBeNull();
-    expect(await startTenantImport(migrationJobId, { fingerprint, acceptGaps: true })).toEqual({ ok: false, code: 'NOT_FOUND' });
+    expect(await startTenantImport(migrationJobId, { fingerprint, acceptGaps: true, acceptReplacements: false })).toEqual({ ok: false, code: 'NOT_FOUND' });
     expect(await jobOf(target, migrationJobId)).toMatchObject({ state: 'transfer_review' });
   });
 
@@ -1035,13 +1279,15 @@ describe('what a tenant admin cannot import, and who cannot', { timeout: WHOLE_I
       ['TRANSFER_ROLE_RESERVED', (records: any) => { records.roles.push({ ...identity('seat'), name: 'Seat Technician', internal: 1, external: 0 }); }],
       ['TRANSFER_CREDIT_HISTORY', (records: any) => { records.financial_transactions[0] = { ...records.financial_transactions[0], kind: 'credit_application' }; }],
       ['TRANSFER_PRINCIPAL_UNSUPPORTED', (records: any) => { records.people[0].principal_type = 'service'; }],
+      // As an export wrote it that kept the layout of a deleted client.
+      ['TRANSFER_OWNER_MISSING', (records: any) => { records.invoice_layout_assignments.push({ ...identity('orphan'), scope: 'company', source: 'standard', standard_layout_code: 'standard-default' }); }],
       ['TRANSFER_SOURCE_EQUALS_TARGET', (_records: any, manifest: any) => { manifest.source_instance_id = target.tenant; }],
     ] as const) {
       const migrationJobId = await uploadPackage(target, await rewritten(bytes, change));
       const job = await jobOf(target, migrationJobId);
       expect(job.state, job.error).toBe('blocked');
       expect((await getTenantImport(migrationJobId))!.review!.blockers.map(blocker => blocker.code)).toContain(code);
-      expect(await startTenantImport(migrationJobId, { fingerprint: (await getTenantImport(migrationJobId))!.review!.fingerprint, acceptGaps: true })).toMatchObject({ ok: false });
+      expect(await startTenantImport(migrationJobId, { fingerprint: (await getTenantImport(migrationJobId))!.review!.fingerprint, acceptGaps: true, acceptReplacements: false })).toMatchObject({ ok: false });
     }
     // Same package, a product that has no screens for most of it.
     await rows('tenants', target.tenant).update({ product_code: 'algadesk' });

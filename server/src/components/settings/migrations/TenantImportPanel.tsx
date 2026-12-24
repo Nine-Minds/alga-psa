@@ -15,7 +15,7 @@ import {
   confirmTenantImport, getTenantImport, recheckTenantImport, resumeTenantImport, startTenantImport,
   type TenantImportResult, type TenantImportView,
 } from '@/lib/migrations/tenantImportActions';
-import { MIGRATION_PHASE_ORDER, type MigrationJobDetails, type NamedRecords, type TenantImportReport, type TenantImportReview, type TenantImportStop, type TransferGap } from '@/lib/migrations/types';
+import { MIGRATION_PHASE_ORDER, type MigrationJobDetails, type NamedRecords, type TenantImportReplacements, type TenantImportReport, type TenantImportReview, type TenantImportStop, type TransferGap } from '@/lib/migrations/types';
 import { TENANT_IMPORT_CHANGED } from './TenantImportBanner';
 import {
   exportExclusionDetailMessage, formatMigrationCount, formatMigrationTimestamp, migrationFailureMessage,
@@ -39,6 +39,7 @@ const TenantImportPanel = ({ details, onStateChanged }: TenantImportPanelProps):
   const [error, setError] = useState<Extract<TenantImportResult, { ok: false }> | null>(null);
   const [busy, setBusy] = useState(false);
   const [accepted, setAccepted] = useState(false);
+  const [replacing, setReplacing] = useState(false);
   const [asking, setAsking] = useState<'start' | 'pause' | null>(null);
   const { migrationJobId, updatedAt } = details;
   const stage = details.tenantImport;
@@ -48,6 +49,10 @@ const TenantImportPanel = ({ details, onStateChanged }: TenantImportPanelProps):
     getTenantImport(migrationJobId).then(next => { if (current) setView(next); }, () => { if (current) setError(FAILED); });
     return () => { current = false; };
   }, [migrationJobId, updatedAt, stage]);
+
+  // What was agreed to is the review that was on the screen, not the next one.
+  const fingerprint = view?.review?.fingerprint;
+  useEffect(() => { setAccepted(false); setReplacing(false); }, [fingerprint]);
 
   const run = useCallback(async (action: () => Promise<TenantImportResult>) => {
     setBusy(true);
@@ -131,6 +136,9 @@ const TenantImportPanel = ({ details, onStateChanged }: TenantImportPanelProps):
 
       {stage === 'review' && review && (
         <>
+          {review.replacesChanged && (
+            <Alert variant="warning"><AlertDescription>{t('importExport.tenantImport.review.replaces.changed', { defaultValue: 'The import did not start, and nothing was imported. It would now replace other records here than the ones you agreed to. Read the list again.' })}</AlertDescription></Alert>
+          )}
           <p className="text-sm text-muted-foreground">
             {t('importExport.tenantImport.review.intro', { defaultValue: 'This package holds a whole workspace, exported {{date}}. Read what it contains and what stays behind, then start the import.', date: when(review.exportedAt) })}
           </p>
@@ -152,10 +160,11 @@ const TenantImportPanel = ({ details, onStateChanged }: TenantImportPanelProps):
           </Section>
           {review.duplicates.length > 0 && (
             <Section title={t('importExport.tenantImport.review.duplicates', { defaultValue: 'Possible duplicates' })}
-              text={t('importExport.tenantImport.review.duplicatesText', { defaultValue: 'These names exist here already. Both records are kept; nothing is merged by name.' })}>
+              text={t('importExport.tenantImport.review.duplicatesText', { defaultValue: 'These names exist here already. Both records are kept, and nothing is merged.' })}>
               <RecordsList records={review.duplicates} />
             </Section>
           )}
+          {review.replaces && <Replacements replaces={review.replaces} />}
           <Section title={t('importExport.tenantImport.review.before', { defaultValue: 'Before you start' })}>
             <ul className="list-disc space-y-1 pl-5 text-sm">
               <li>{t('importExport.tenantImport.review.noUndo', { defaultValue: 'An import cannot be undone. If it stops, you resume it and nothing is imported twice.' })}</li>
@@ -170,9 +179,16 @@ const TenantImportPanel = ({ details, onStateChanged }: TenantImportPanelProps):
                 <Checkbox id="tenant-import-accept-checkbox" checked={accepted} onChange={event => setAccepted((event.target as HTMLInputElement).checked)}
                   label={t('importExport.tenantImport.review.accept', { defaultValue: 'I have read what will not come across as it was, and I accept it. The import will stay marked as partial.' })} />
               )}
-              <Button id="tenant-import-start-button" disabled={busy || (review.gaps.length > 0 && !accepted)} onClick={() => setAsking('start')}>
-                {t('importExport.tenantImport.actions.start', { defaultValue: 'Start the import' })}
-              </Button>
+              {review.replaces && (
+                <Checkbox id="tenant-import-replace-checkbox" checked={replacing} onChange={event => setReplacing((event.target as HTMLInputElement).checked)}
+                  label={t('importExport.tenantImport.review.replaces.accept', { defaultValue: 'I agree that the import changes the records listed above. What they hold now cannot be restored.' })} />
+              )}
+              <div className="flex flex-wrap gap-3">
+                <Button id="tenant-import-start-button" disabled={busy || (review.gaps.length > 0 && !accepted) || (Boolean(review.replaces) && !replacing)} onClick={() => setAsking('start')}>
+                  {t('importExport.tenantImport.actions.start', { defaultValue: 'Start the import' })}
+                </Button>
+                {review.replaces && recheck}
+              </div>
             </div>
           )}
         </>
@@ -236,6 +252,7 @@ const TenantImportPanel = ({ details, onStateChanged }: TenantImportPanelProps):
             </Section>
           )}
           <Money report={report} />
+          <Commerce report={report} />
           <GapList gaps={report.gaps} title={t('importExport.tenantImport.confirm.gaps', { defaultValue: 'What did not come across as it was' })}
             text={view.started ? t('importExport.tenantImport.confirm.acceptedBy', { defaultValue: 'Accepted by {{name}} on {{date}}.', name: view.started.by, date: when(view.started.at) }) : undefined} />
           <Adjustments report={report} />
@@ -252,7 +269,7 @@ const TenantImportPanel = ({ details, onStateChanged }: TenantImportPanelProps):
         id="tenant-import-start-dialog"
         isOpen={asking === 'start'}
         onClose={() => setAsking(null)}
-        onConfirm={() => run(() => startTenantImport(migrationJobId, { fingerprint: review?.fingerprint ?? '', acceptGaps: accepted }))}
+        onConfirm={() => run(() => startTenantImport(migrationJobId, { fingerprint: review?.fingerprint ?? '', acceptGaps: accepted, acceptReplacements: replacing }))}
         isConfirming={busy}
         title={t('importExport.tenantImport.startDialog.title', { defaultValue: 'Import this workspace?' })}
         message={t('importExport.tenantImport.startDialog.message', { defaultValue: 'The records are added to the workspace you are signed in to. This cannot be undone.' })}
@@ -300,6 +317,46 @@ const RecordsList = ({ records }: { records: NamedRecords[] }): React.JSX.Elemen
         </li>
       ))}
     </ul>
+  );
+};
+
+/** Every record here that the import writes over, by both names. A product that only gives up a code stands apart. */
+const Replacements = ({ replaces: { records, codes } }: { replaces: TenantImportReplacements }): React.JSX.Element => {
+  const { t, i18n } = useTranslation('msp/settings');
+  const count = (list: readonly unknown[]) => formatMigrationCount(list.length, i18n.language);
+  const of = (entity: TenantImportReplacements['records'][number]['entity']) => records.filter(record => record.entity === entity);
+  const [products, vendors, locations] = [of('services'), of('suppliers'), of('inventory_locations')];
+  const becomes = ({ name: here, incoming, code, value }: TenantImportReplacements['records'][number]) =>
+    code === 'sku' ? t('importExport.tenantImport.review.replaces.bySku', { defaultValue: '“{{here}}” becomes “{{incoming}}” (same SKU: {{value}})', here, incoming, value })
+      : code === 'barcode' ? t('importExport.tenantImport.review.replaces.byBarcode', { defaultValue: '“{{here}}” becomes “{{incoming}}” (same barcode: {{value}})', here, incoming, value })
+        : t('importExport.tenantImport.review.replaces.byName', { defaultValue: '“{{here}}” becomes “{{incoming}}”', here, incoming });
+  const groups: Array<[string, string[]]> = [
+    [t('importExport.tenantImport.review.replaces.products', { defaultValue: 'Products: {{number}}. Their prices, vendor prices, stock settings and kit components are replaced too.', number: count(products) }), products.map(becomes)],
+    [t('importExport.tenantImport.review.replaces.vendors', { defaultValue: 'Vendors: {{number}}. Their contact details, payment terms, account number and notes are replaced.', number: count(vendors) }), vendors.map(becomes)],
+    [t('importExport.tenantImport.review.replaces.locations', { defaultValue: 'Stock locations: {{number}}. Their type, address and assignment are replaced, and whether they are active or the default.', number: count(locations) }), locations.map(becomes)],
+    [t('importExport.tenantImport.review.replaces.codes', { defaultValue: 'Products that only lose a SKU or barcode: {{number}}. A product in the package has the same one. Nothing else about them changes.', number: count(codes) }), codes.map(({ name: here, incoming, code, value }) => code === 'sku'
+      ? t('importExport.tenantImport.review.replaces.losesSku', { defaultValue: '“{{here}}” loses the SKU {{value}} to “{{incoming}}”', here, incoming, value })
+      : t('importExport.tenantImport.review.replaces.losesBarcode', { defaultValue: '“{{here}}” loses the barcode {{value}} to “{{incoming}}”', here, incoming, value }))],
+  ];
+  return (
+    <Section title={t('importExport.tenantImport.review.replaces.title', { defaultValue: 'Records here that the import replaces or changes' })}
+      text={t('importExport.tenantImport.review.replaces.text', { defaultValue: 'A workspace can have only one product with a SKU or barcode, and one vendor or stock location with a name. A record that becomes the one in the package takes over all its fields, also the empty ones.' })}>
+      <Alert variant="warning">
+        <AlertDescription>
+          <div className="space-y-3" data-testid="tenant-import-replaces">
+            {groups.filter(([, lines]) => lines.length > 0).map(([label, lines]) => (
+              <div key={label}>
+                <p className="font-medium">{label}</p>
+                <ul className="mt-1 max-h-64 list-disc space-y-1 overflow-y-auto break-words pl-5">
+                  {lines.map((line, index) => <li key={index}>{line}</li>)}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </AlertDescription>
+      </Alert>
+      <p className="text-sm text-muted-foreground">{t('importExport.tenantImport.review.replaces.keep', { defaultValue: 'To keep a record as it is, rename the vendor or stock location, or change the SKU and barcode of the product or delete it. Then select “Check again”. Deactivating a record is not enough.' })}</p>
+    </Section>
   );
 };
 
@@ -439,39 +496,79 @@ const StopFindings = ({ stop }: { stop: TenantImportStop }): React.JSX.Element =
   );
 };
 
-const Money = ({ report }: { report: TenantImportReport }): React.JSX.Element | null => {
+const AmountsByCurrency = ({ amounts, columns }: { amounts: Record<string, Record<string, string>>; columns: ReadonlyArray<readonly [string, string]> }): React.JSX.Element => {
   const { t, i18n } = useTranslation('msp/settings');
-  const currencies = Object.entries(report.currencies);
-  if (!currencies.length) return null;
-  const columns = [
-    ['total', t('importExport.tenantImport.money.total', { defaultValue: 'Invoiced' })],
-    ['tax', t('importExport.tenantImport.money.tax', { defaultValue: 'Of which tax' })],
-    ['paid', t('importExport.tenantImport.money.paid', { defaultValue: 'Paid' })],
-    ['appliedCredit', t('importExport.tenantImport.money.credit', { defaultValue: 'Credit applied' })],
-    ['outstanding', t('importExport.tenantImport.money.outstanding', { defaultValue: 'Outstanding' })],
-  ] as const;
+  return (
+    <div className="overflow-x-auto rounded-md border border-border">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>{t('importExport.tenantImport.money.currency', { defaultValue: 'Currency' })}</TableHead>
+            {columns.map(([column, label]) => <TableHead key={column} className="text-right">{label}</TableHead>)}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {Object.entries(amounts).map(([currency, totals]) => (
+            <TableRow key={currency}>
+              <TableCell>{currency}</TableCell>
+              {columns.map(([column]) => (
+                <TableCell key={column} className="text-right tabular-nums">{formatCurrencyFromMinorUnits(Number(totals[column]), i18n.language, currency)}</TableCell>
+              ))}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  );
+};
+
+const Money = ({ report }: { report: TenantImportReport }): React.JSX.Element | null => {
+  const { t } = useTranslation('msp/settings');
+  if (!Object.keys(report.currencies).length) return null;
   return (
     <Section title={t('importExport.tenantImport.money.title', { defaultValue: 'Invoice totals, equal to the package' })}>
-      <div className="overflow-x-auto rounded-md border border-border">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t('importExport.tenantImport.money.currency', { defaultValue: 'Currency' })}</TableHead>
-              {columns.map(([column, label]) => <TableHead key={column} className="text-right">{label}</TableHead>)}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {currencies.map(([currency, totals]) => (
-              <TableRow key={currency}>
-                <TableCell>{currency}</TableCell>
-                {columns.map(([column]) => (
-                  <TableCell key={column} className="text-right tabular-nums">{formatCurrencyFromMinorUnits(Number(totals[column]), i18n.language, currency)}</TableCell>
-                ))}
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
+      <AmountsByCurrency amounts={report.currencies} columns={[
+        ['total', t('importExport.tenantImport.money.total', { defaultValue: 'Invoiced' })],
+        ['tax', t('importExport.tenantImport.money.tax', { defaultValue: 'Of which tax' })],
+        ['paid', t('importExport.tenantImport.money.paid', { defaultValue: 'Paid' })],
+        ['appliedCredit', t('importExport.tenantImport.money.credit', { defaultValue: 'Credit applied' })],
+        ['outstanding', t('importExport.tenantImport.money.outstanding', { defaultValue: 'Outstanding' })],
+      ]} />
+    </Section>
+  );
+};
+
+/** What stock, orders, vendor bills and materials add up to. A level its own history does not explain is copied and said. */
+const Commerce = ({ report }: { report: TenantImportReport }): React.JSX.Element | null => {
+  const { t, i18n } = useTranslation('msp/settings');
+  if (!report.commerce) return null;
+  const { stock, money } = report.commerce, off = stock.levelsOffLedger.restored;
+  const quantity = (value: string) => formatMigrationCount(Number(value), i18n.language);
+  const stocked = [stock.onHand, stock.reserved, stock.held].some(value => value !== '0');
+  if (!stocked && !off && !Object.keys(money).length) return null;
+  return (
+    <Section title={t('importExport.tenantImport.commerce.title', { defaultValue: 'Stock, orders and materials, equal to the package' })}>
+      {stocked && (
+        <p className="text-sm">{t('importExport.tenantImport.commerce.stock', { defaultValue: 'Items in stock: {{onHand}}. Reserved for orders: {{reserved}}. Set aside: {{held}}.',
+          onHand: quantity(stock.onHand), reserved: quantity(stock.reserved), held: quantity(stock.held) })}</p>
+      )}
+      {off > 0 && (
+        <p className="text-sm">{t('importExport.tenantImport.commerce.levelsOff', {
+          defaultValue: 'Stock quantities that did not match their movement history in the exported workspace: {{number}}. They were copied as they were. To correct them, open Inventory > Stock and select “Rebuild stock caches”.',
+          number: formatMigrationCount(off, i18n.language) })}</p>
+      )}
+      {Object.keys(money).length > 0 && (
+        <AmountsByCurrency amounts={money} columns={[
+          ['ordered', t('importExport.tenantImport.commerce.ordered', { defaultValue: 'Purchase orders' })],
+          ['received', t('importExport.tenantImport.commerce.received', { defaultValue: 'Of which received' })],
+          ['landedCosts', t('importExport.tenantImport.commerce.landedCosts', { defaultValue: 'Freight and other costs' })],
+          ['billed', t('importExport.tenantImport.commerce.billed', { defaultValue: 'Vendor bills' })],
+          ['sold', t('importExport.tenantImport.commerce.sold', { defaultValue: 'Sales orders' })],
+          ['soldInvoiced', t('importExport.tenantImport.commerce.soldInvoiced', { defaultValue: 'Of which invoiced' })],
+          ['materialsBilled', t('importExport.tenantImport.commerce.materialsBilled', { defaultValue: 'Materials billed' })],
+          ['materialsUnbilled', t('importExport.tenantImport.commerce.materialsUnbilled', { defaultValue: 'Materials not billed' })],
+        ]} />
+      )}
     </Section>
   );
 };

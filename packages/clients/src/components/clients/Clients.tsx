@@ -495,6 +495,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
 
   const localizeClientDeleteValidation = useCallback((result: DeletionValidationResult): DeletionValidationResult => {
     const hasClientOnlyAlternative = result.alternatives.some((alternative) => alternative.action === 'deactivate_client_only');
+
     const message = (() => {
       if (result.code === 'DEPENDENCIES_EXIST') {
         return t('clientsPage.deleteClientUnable', { defaultValue: 'Unable to delete this client.' });

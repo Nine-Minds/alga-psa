@@ -152,6 +152,8 @@
       "serviceUsageRecords": "rekords van diensverbruik",
       "bucketUsageRecord": "rekord van urepoelverbruik",
       "bucketUsageRecords": "rekords van urepoelverbruik",
+      "invoiceCopyRecipient": "ontvanger van faktuurafskrifte",
+      "invoiceCopyRecipients": "ontvangers van faktuurafskrifte",
       "surveyInvitation": "opname-uitnodiging",
       "surveyInvitations": "opname-uitnodigings",
       "surveyResponse": "antwoord op opname",
@@ -2067,7 +2069,35 @@
     "cardExpiry": ", verval {{month}}/{{year}}",
     "legacyPaymentTerms": "“{{value}}” is nie ’n erkende betalingsvoorwaarde nie en is nooit toegepas nie. Die waarde word uitgevee wanneer u stoor.",
     "cardOnFile": "{{type}} wat op {{last4}} eindig{{expiry}}",
-    "tenantDefaultValue": "Huurderverstek: {{value}}"
+    "tenantDefaultValue": "Huurderverstek: {{value}}",
+    "usingClientCopyList": "Die kliënt se lys word gebruik. Voeg iemand hier by om ’n aparte lys vir hierdie profiel te gebruik.",
+    "noInvoiceCopies": "Moenie afskrifte vir hierdie profiel stuur nie",
+    "noInvoiceCopiesHint": "Fakture op hierdie profiel gaan slegs na die hoofontvanger. Wanneer u stoor, word hierdie profiel se lys leeggemaak."
+  },
+  "invoiceCopyRecipients": {
+    "label": "Stuur fakture ook aan",
+    "help": "Hierdie mense kry ’n afskrif van elke faktuur-e-pos en betalingskwitansie. Die faktuur bly gerig aan die kontakpersoon vir rekeningadministrasie.",
+    "remove": "Verwyder {{name}}",
+    "contact": "Kontakpersoon",
+    "selectContact": "Kies ’n kontakpersoon",
+    "primaryEmail": "Primêre e-posadres: {{email}}",
+    "noPrimaryEmail": "Primêre e-posadres (nog geen)",
+    "name": "Naam (opsioneel)",
+    "email": "E-pos",
+    "add": "Voeg by lys",
+    "addContact": "Voeg kontakpersoon by",
+    "addAddress": "Voeg adres by",
+    "full": "Die lys is vol: dit kan {{limit}} mense bevat.",
+    "duplicate": "{{email}} is reeds in die lys.",
+    "invalidEmail": "Voer ’n geldige e-posadres in.",
+    "chooseContact": "Kies ’n kontakpersoon.",
+    "skipped": {
+      "inactiveContact": "Nie gestuur nie: die kontakpersoon is onaktief",
+      "addressRemoved": "Nie gestuur nie: die kontakpersoon het nie meer hierdie adres nie",
+      "contactNotOnClient": "Nie gestuur nie: die kontakpersoon behoort nie meer aan hierdie kliënt nie",
+      "duplicate": "Nie twee keer gestuur nie: hierdie adres is reeds in die lys",
+      "invalidEmail": "Nie gestuur nie: geen geldige e-posadres nie"
+    }
   },
   "clientPrepaidBalanceAlertSettings": {
     "title": "Waarskuwings oor vooruitbetaalde saldo’s",
@@ -2242,6 +2272,15 @@
     "profileContacts": {
       "duplicateManager": "’n Faktureringsprofiel kan net een bestuurder hê.",
       "notThisClient": "Een van die gekose kontakpersone behoort nie aan die kliënt van hierdie faktureringsprofiel nie."
+    },
+    "invoiceCopyRecipients": {
+      "limit": "’n Lys kan hoogstens {{limit}} mense bevat.",
+      "invalidRecipient": "Elke ontvanger het óf ’n kontakpersoon óf ’n e-posadres nodig.",
+      "invalidEmail": "“{{email}}” is nie ’n geldige e-posadres nie.",
+      "contactNotOnClient": "Een van die gekose kontakpersone behoort nie aan hierdie kliënt nie. Verfris die bladsy en probeer weer.",
+      "addressNotOnContact": "“{{email}}” is nie meer een van {{name}} se e-posadresse nie. Verfris die bladsy en probeer weer.",
+      "duplicate": "“{{email}}” is reeds in die lys.",
+      "noCopiesWithRecipients": "Afskrifte kan nie afgeskakel word terwyl daar mense in die lys is nie."
     },
     "algapay": {
       "notEnabled": "AlgaPay is nie vir hierdie rekening geaktiveer nie.",
