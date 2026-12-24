@@ -80,7 +80,7 @@ export default function ContactGroupMembersEditor({ group, contacts, canManage, 
               </span>
               {canManage && (
                 <Button
-                  id={`client-contact-groups-remove-member-${member.contact_name_id}`}
+                  id={`client-contact-groups-remove-member-${group.group_id}-${member.contact_name_id}`}
                   variant="ghost"
                   size="sm"
                   aria-label={t('clientDetails.contactGroups.removeMemberLabel', { name: member.full_name })}

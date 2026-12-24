@@ -195,16 +195,32 @@ describe('ClientContactGroupsTab', () => {
   it('removes a member at once, but asks first when that gives them full portal access', async () => {
     await renderTab();
     click('client-contact-groups-members-toggle-g-named');
-    click('client-contact-groups-remove-member-c-dorothy');
+    click('client-contact-groups-remove-member-g-named-c-dorothy');
     await waitFor(() => expect(actions.removeContactFromGroup).toHaveBeenCalledWith('g-named', 'c-dorothy'));
     await waitFor(() => expect(actions.listClientContactGroups).toHaveBeenCalledTimes(2));
 
     click('client-contact-groups-members-toggle-g-limited');
-    click('client-contact-groups-remove-member-c-tin');
+    click('client-contact-groups-remove-member-g-limited-c-tin');
     expect(await screen.findByText(/Tin Man leaves this group\. If no other group limits them/)).toBeInTheDocument();
     expect(actions.removeContactFromGroup).toHaveBeenCalledTimes(1);
     click('client-contact-groups-remove-member-dialog-confirm');
     await waitFor(() => expect(actions.removeContactFromGroup).toHaveBeenLastCalledWith('g-limited', 'c-tin'));
+  });
+
+  it('tells apart the remove buttons of one contact in two open groups', async () => {
+    actions.listClientContactGroups.mockResolvedValue({
+      canManage: true,
+      groups: [named, { ...limited, limits_portal_visibility: false, members: named.members }],
+    });
+    await renderTab();
+    click('client-contact-groups-members-toggle-g-named');
+    click('client-contact-groups-members-toggle-g-limited');
+
+    const ids = screen.getAllByRole('button', { name: /Dorothy Gale/ }).map((button) => button.id);
+    expect(ids).toHaveLength(2);
+    expect(new Set(ids).size).toBe(2);
+    click('client-contact-groups-remove-member-g-limited-c-dorothy');
+    await waitFor(() => expect(actions.removeContactFromGroup).toHaveBeenCalledWith('g-limited', 'c-dorothy'));
   });
 
   it('names what a delete touches before running it', async () => {
