@@ -1518,5 +1518,15 @@
       "assigned": "Przypisane: {{quantity}}",
       "unusedPool": "Niewykorzystana pojemność puli: {{quantity}}"
     }
+  },
+  "proFeature": {
+    "title": "Funkcja Pro",
+    "billingFeatures": "Zaawansowane funkcje rozliczeń wymagają planu Pro. Zmień plan na wyższy, aby korzystać z tej funkcji.",
+    "invoiceTemplates": "Niestandardowe szablony faktur wymagają planu Pro. Zmień plan na wyższy, aby korzystać z tej funkcji.",
+    "paymentProcessing": "Zaawansowane przetwarzanie płatności wymaga planu Pro. Zmień plan na wyższy, aby korzystać z tej funkcji.",
+    "billingReports": "Zaawansowane raporty rozliczeniowe wymagają planu Pro. Zmień plan na wyższy, aby korzystać z tej funkcji.",
+    "paymentProviders": "Integracja z dostawcą płatności (Stripe) jest dostępna w AlgaPSA Pro.",
+    "stripe": "Integracja płatności Stripe jest dostępna w AlgaPSA Pro.",
+    "paymentSettings": "Konfiguracja ustawień płatności jest dostępna w AlgaPSA Pro."
   }
 }

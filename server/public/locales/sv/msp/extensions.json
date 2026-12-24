@@ -387,7 +387,46 @@
   "debug": {
     "scopeToOneInstall": "Begränsa till en installation",
     "overrideTenantContext": "Åsidosätt organisationskontext",
-    "matchRequestId": "Matcha x-request-id / context.request_id"
+    "matchRequestId": "Matcha x-request-id / context.request_id",
+    "title": "Felsökningskonsol för tillägg",
+    "description": "Direktsänd stdout/stderr och strukturerade loggar som strömmas från körmiljön för det här tillägget. Använd filtren nedan för att avgränsa till en organisation, en installation eller ett visst anropsflöde.",
+    "extensionId": "Tilläggs-ID",
+    "installIdLabel": "Installations-ID (valfritt, filter på klientsidan)",
+    "tenantIdLabel": "Organisations-ID (valfritt, åsidosättning av administratör)",
+    "requestIdLabel": "Anrops-ID (valfritt, filter på klientsidan)",
+    "stop": "Stoppa",
+    "clear": "Rensa",
+    "empty": "Inga felsökningshändelser ännu. Starta strömmen och anropa ditt tillägg.",
+    "emptyHelp": "Kontrollera att körmiljöns felsökningsström är aktiverad och att tillägget loggar via de tillhandahållna loggnings-API:erna (alga.log) eller stderr för fel.",
+    "event": {
+      "truncated": "[avkortad]",
+      "request": "anrop:",
+      "tenant": "organisation:",
+      "install": "installation:"
+    },
+    "help": {
+      "title": "Så använder du konsolen",
+      "runner": "Starta körmiljön för tillägg med felsökningsströmmen aktiverad och tjänsttoken konfigurerad så att `/api/ext-debug/stream` kan prenumerera. Om du ser ett anslutningsfel ovan kontrollerar du att `RUNNER_BASE_URL` (eller den konfigurerade slutpunkten för körmiljön) kan nås från den här servern.",
+      "logging": "Använd tilläggens loggningsfunktioner (t.ex. `alga.log`) i stället för att skriva ut hemligheter. Loggar visas här när det är tillåtet.",
+      "requestFlow": "Om du vill följa ett visst anropsflöde kopierar du dess anrops-ID (t.ex. `x-request-id` eller `context.request_id`) till filtret för anrops-ID och startar om strömmen.",
+      "scope": "Konsolen visar endast loggar för anroparens organisation, vilket servern upprätthåller. Det går inte att komma åt andra organisationer härifrån."
+    },
+    "sseFallback": "SSE-anslutningen misslyckades. Växlar till avsökningsläge. Klicka på ”Starta ström” för att fortsätta med avsökning.",
+    "openFailed": "Det gick inte att öppna felsökningsströmmen: {{error}}",
+    "sseUnavailable": "SSE är inte tillgängligt - använder avsökning",
+    "selectMode": "Välj anslutningsläge",
+    "sseUnavailableOption": "SSE (inte tillgängligt)",
+    "polling": "Avsökning",
+    "connecting": "Ansluter…",
+    "startStream": "Starta ström",
+    "showLogs": "loggar",
+    "autoScroll": "automatisk rullning",
+    "status": {
+      "polling": "avsöker",
+      "connected": "ansluten",
+      "connecting": "ansluter",
+      "idle": "inaktiv"
+    }
   },
   "permissions": {
     "categoryHeadings": {

@@ -358,7 +358,12 @@
       "partial": "Entra-synkronisering slutförd med problem",
       "other": "Entra-synkronisering: {{status}}",
       "started": "Entra-synkronisering har startats för den här kunden."
-    }
+    },
+    "accountManagerHelp": "Välj kundansvarig för den här kunden",
+    "defaultContactMatchHelp": "Används när avsändaren av inkommande e-post inte är en känd kontakt men matchar kunden via den konfigurerade domänen för inkommande e-post.",
+    "nameAliasesHelp": "Alternativa namn på kunden så som de visas i e-post från tredje part (t.ex. ämnesrader i övervakningslarm). Används av regler för inkommande e-post. Varje alias måste vara unikt för en kund.",
+    "nameAliasPlaceholder": "ACME Corp",
+    "slaPolicyHelp": "Välj SLA-policy för den här kunden"
   },
   "clientCommandCenter": {
     "cards": {

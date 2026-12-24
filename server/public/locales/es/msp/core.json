@@ -137,7 +137,9 @@
     "collapseSection": "Contraer {{section}}",
     "expandSection": "Expandir {{section}}",
     "appLogoAlt": "Logotipo de {{appName}}",
-    "poweredBy": "Con tecnología de"
+    "poweredBy": "Con tecnología de",
+    "version": "Versión {{version}}",
+    "poweredByVersion": "Con tecnología de AlgaPSA v{{version}}"
   },
   "settings": {
     "sections": {
@@ -380,7 +382,8 @@
       "opportunity": "Nueva oportunidad",
       "project": "Agregar proyecto",
       "service": "Agregar servicio"
-    }
+    },
+    "contactFallbackName": "Contacto"
   },
   "rightSidebar": {
     "title": "Chat",

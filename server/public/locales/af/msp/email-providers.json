@@ -329,7 +329,8 @@
         "pendingConsentEmpty": "U Microsoft-toepassing wag op goedkeuring deur ’n Microsoft 365-administrateur. Keer hierheen terug om aan te meld sodra die toepassing onder “Verskaffers” goedgekeur is.",
         "pendingConsentHint": "U eie Microsoft-toepassing wag nog op goedkeuring deur ’n Microsoft 365-administrateur.",
         "ownAppPrompt": "Wil u eerder met u eie Microsoft-toepassing aanmeld?",
-        "ownAppSetupLink": "Stel dit onder “Verskaffers” op"
+        "ownAppSetupLink": "Stel dit onder “Verskaffers” op",
+        "loadFailed": "Die Microsoft-toepassingsopsies kon nie gelaai word nie."
       },
       "advanced": {
         "title": "Gevorderde instellings",
@@ -1123,7 +1124,8 @@
       "to": "Aan",
       "contactEmail": "kontakpersoon se e-posadres",
       "deviceName": "toestelnaam",
-      "ambiguous": "Die soektog volgens {{target}} het {{count}} kliënte opgelewer. Geen kliënt is toegewys nie."
+      "ambiguous": "Die soektog volgens {{target}} het {{count}} kliënte opgelewer. Geen kliënt is toegewys nie.",
+      "subjectPlaceholder": "Kritieke waarskuwing (Acme Corp) - EDR-opsporing"
     }
   },
   "errors": {

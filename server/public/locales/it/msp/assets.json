@@ -108,6 +108,14 @@
     },
     "values": {
       "unassigned": "Non assegnato"
+    },
+    "assetTypes": {
+      "workstation": "Stazione di lavoro",
+      "server": "Server",
+      "network_device": "Dispositivo di rete",
+      "mobile_device": "Dispositivo mobile",
+      "printer": "Stampante",
+      "unknown": "Sconosciuto"
     }
   },
   "assetDashboard": {
@@ -1293,7 +1301,8 @@
       "taniumCriticality": "Criticità Tanium"
     },
     "values": {
-      "never": "Mai"
+      "never": "Mai",
+      "unknown": "Sconosciuto"
     },
     "empty": {
       "title": "Vitali RMM",
@@ -1429,10 +1438,14 @@
       "noneScheduled": "Nessuno pianificato"
     },
     "actions": {
-      "scheduleMaintenance": "Pianifica manutenzione"
+      "scheduleMaintenance": "Pianifica manutenzione",
+      "pause": "Sospendi piano di manutenzione",
+      "reactivate": "Riattiva piano di manutenzione"
     },
     "errors": {
-      "deleteFailed": "Impossibile eliminare il programma di manutenzione"
+      "deleteFailed": "Impossibile eliminare il programma di manutenzione",
+      "noOpenOccurrence": "Nessuna occorrenza di manutenzione aperta trovata per questa pianificazione",
+      "completeFailed": "Impossibile completare la manutenzione"
     },
     "table": {
       "scheduleName": "Nome pianificazione",
@@ -1713,7 +1726,13 @@
     "errors": {
       "performedDateRequired": "È richiesta una data di esecuzione.",
       "completeFailed": "Impossibile completare la manutenzione."
-    }
+    },
+    "nextDue": "Da questa data di completamento, la prossima scadenza passa al {{date}}.",
+    "nextDueUnavailable": "Impossibile calcolare la prossima scadenza da questa data di completamento.",
+    "complete": "Completa",
+    "performedDate": "Data di esecuzione",
+    "checklist": "Lista di controllo",
+    "notes": "Note"
   },
   "relatedAssetsTab": {
     "title": "Asset correlati ({{count}})",
@@ -1988,7 +2007,8 @@
     "owner": "Proprietario",
     "ownerMsp": "MSP",
     "physicalLocation": "Posizione fisica",
-    "inCustody": "In custodia"
+    "inCustody": "In custodia",
+    "diskFree": "{{free}} GB liberi su {{total}} GB"
   },
   "assetTimeline": {
     "title": "Cronologia",

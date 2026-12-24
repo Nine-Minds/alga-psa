@@ -488,7 +488,9 @@
     "collapseSection": "Fäll ihop {{section}}",
     "expandSection": "Expandera {{section}}",
     "appLogoAlt": "Logotyp för {{appName}}",
-    "poweredBy": "Drivs av"
+    "poweredBy": "Drivs av",
+    "version": "Version {{version}}",
+    "poweredByVersion": "Drivs av AlgaPSA v{{version}}"
   },
   "settings": {
     "sections": {
@@ -731,7 +733,8 @@
       "opportunity": "Ny affärsmöjlighet",
       "project": "Lägg till nytt projekt",
       "service": "Lägg till ny tjänst"
-    }
+    },
+    "contactFallbackName": "Kontakt"
   },
   "rightSidebar": {
     "title": "Chatt",

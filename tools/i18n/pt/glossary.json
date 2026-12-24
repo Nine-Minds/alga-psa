@@ -2772,7 +2772,12 @@
       "SKU: {{sku}}",
       "Pool",
       "Link",
-      "{{count}} item"
+      "{{count}} item",
+      "Aa",
+      "ACME Corp",
+      "LAN/WAN",
+      "tenant:",
+      "logs"
     ],
     "caseInsensitive": [
       "api",

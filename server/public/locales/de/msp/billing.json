@@ -1508,5 +1508,15 @@
       "assigned": "Zugewiesen: {{quantity}}",
       "unusedPool": "Ungenutzte Poolkapazität: {{quantity}}"
     }
+  },
+  "proFeature": {
+    "title": "Pro-Funktion",
+    "billingFeatures": "Erweiterte Abrechnungsfunktionen erfordern Pro. Bitte führen Sie ein Upgrade durch, um diese Funktion zu nutzen.",
+    "invoiceTemplates": "Benutzerdefinierte Rechnungsvorlagen erfordern Pro. Bitte führen Sie ein Upgrade durch, um diese Funktion zu nutzen.",
+    "paymentProcessing": "Die erweiterte Zahlungsabwicklung erfordert Pro. Bitte führen Sie ein Upgrade durch, um diese Funktion zu nutzen.",
+    "billingReports": "Erweiterte Abrechnungsberichte erfordern Pro. Bitte führen Sie ein Upgrade durch, um diese Funktion zu nutzen.",
+    "paymentProviders": "Die Integration von Zahlungsanbietern (Stripe) ist in AlgaPSA Pro verfügbar.",
+    "stripe": "Die Stripe-Zahlungsintegration ist in AlgaPSA Pro verfügbar.",
+    "paymentSettings": "Die Konfiguration der Zahlungseinstellungen ist in AlgaPSA Pro verfügbar."
   }
 }

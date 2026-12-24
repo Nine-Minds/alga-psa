@@ -544,7 +544,10 @@
       "resetExpiration": "1 hora",
       "verificationExpiration": "24 horas",
       "superadminRole": "Rol de superadministrador"
-    }
+    },
+    "clientLogoAlt": "Logotipo de la empresa",
+    "logoAlt": "Logotipo",
+    "errorTitle": "Error"
   },
   "account": {
     "title": "Cuenta",
@@ -898,7 +901,10 @@
       "recropError": "No se pudo actualizar la marca.",
       "fileNameLabel": "Archivo almacenado",
       "changeLogo": "Cambiar logotipo",
-      "changeAvatar": "Cambiar avatar"
+      "changeAvatar": "Cambiar avatar",
+      "logoLinked": "Logotipo vinculado correctamente",
+      "avatarLinked": "Avatar vinculado correctamente",
+      "linkError": "No se pudo vincular el documento"
     },
     "validation": {
       "clientNameRequired": "El nombre de la empresa es obligatorio",

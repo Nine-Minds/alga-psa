@@ -56,7 +56,10 @@
     "hint": "Bewegen Sie den Mauszeiger über eine Taste für eine Vorschau, klicken Sie zum Neubelegen. Schalten Sie oben die Modifikator-Ebenen um, um Kürzel mit Präfix zu sehen.",
     "modified": "Geändert",
     "notSet": "Nicht festgelegt",
-    "modHint": "mod entspricht auf diesem Gerät {{modKey}}"
+    "modHint": "mod entspricht auf diesem Gerät {{modKey}}",
+    "layers": {
+      "plain": "Ohne Modifikator"
+    }
   },
   "help": {
     "title": "Tastenkürzel",
@@ -432,5 +435,10 @@
       "recordPrompt": "Makro aufzeichnen: Register drücken",
       "playPrompt": "Makro abspielen: Register drücken"
     }
+  },
+  "profiles": {
+    "default": "Standard",
+    "vim": "Vim-Stil",
+    "emacs": "Emacs-Stil"
   }
 }

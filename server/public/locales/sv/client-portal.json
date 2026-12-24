@@ -544,7 +544,10 @@
       "resetExpiration": "1 timme",
       "verificationExpiration": "24 timmar",
       "superadminRole": "Superadministratörsroll"
-    }
+    },
+    "clientLogoAlt": "Kundlogotyp",
+    "logoAlt": "Logotyp",
+    "errorTitle": "Fel"
   },
   "account": {
     "title": "Konto",
@@ -898,7 +901,10 @@
       "recropError": "Det gick inte att uppdatera logotypen.",
       "fileNameLabel": "Sparad fil",
       "changeLogo": "Byt logotyp",
-      "changeAvatar": "Byt profilbild"
+      "changeAvatar": "Byt profilbild",
+      "logoLinked": "Logotypen har länkats",
+      "avatarLinked": "Profilbilden har länkats",
+      "linkError": "Det gick inte att länka dokumentet"
     },
     "validation": {
       "clientNameRequired": "Kundnamn krävs",

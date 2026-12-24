@@ -358,7 +358,12 @@
       "partial": "Entra-Synchronisierung mit Problemen abgeschlossen",
       "other": "Entra-Synchronisierung: {{status}}",
       "started": "Entra-Synchronisierung für diesen Kunden gestartet."
-    }
+    },
+    "accountManagerHelp": "Wählen Sie den Account-Manager für diesen Kunden aus",
+    "defaultContactMatchHelp": "Wird verwendet, wenn der Absender einer eingehenden E-Mail kein bekannter Kontakt ist, aber über die konfigurierte Domäne für eingehende E-Mails diesem Kunden zugeordnet wird.",
+    "nameAliasesHelp": "Alternative Namen dieses Kunden, wie sie in E-Mails von Drittanbietern erscheinen (z. B. in Betreffzeilen von Monitoring-Warnungen). Sie werden von Regeln für eingehende E-Mails verwendet; Aliasse müssen für alle Kunden eindeutig sein.",
+    "nameAliasPlaceholder": "ACME Corp",
+    "slaPolicyHelp": "Wählen Sie die SLA-Richtlinie für diesen Kunden aus"
   },
   "clientCommandCenter": {
     "cards": {

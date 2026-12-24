@@ -3475,7 +3475,11 @@
       "SKU: {{sku}}",
       "{{count}} binding",
       "{{count}} bindings",
-      "{{count}} item"
+      "{{count}} item",
+      "Aa",
+      "ACME Corp",
+      "LAN/WAN",
+      "Afrikaans"
     ],
     "caseInsensitive": [
       "agent",

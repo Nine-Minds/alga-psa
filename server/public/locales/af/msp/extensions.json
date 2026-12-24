@@ -387,7 +387,46 @@
   "debug": {
     "scopeToOneInstall": "Beperk tot een installasie",
     "overrideTenantContext": "Vervang huurderkonteks",
-    "matchRequestId": "Filtreer volgens x-request-id / context.request_id"
+    "matchRequestId": "Filtreer volgens x-request-id / context.request_id",
+    "title": "Ontfoutkonsole vir uitbreidings",
+    "description": "Regstreekse stdout/stderr en gestruktureerde logboeke wat vanaf die uitvoeromgewing vir hierdie uitbreiding gestroom word. Gebruik die filters hieronder om volgens huurder, installasie of ’n spesifieke versoekvloei te beperk.",
+    "extensionId": "Uitbreidings-ID",
+    "installIdLabel": "Installasie-ID (opsioneel, filter aan kliëntkant)",
+    "tenantIdLabel": "Huurder-ID (opsioneel, administrateuroorheersing)",
+    "requestIdLabel": "Versoek-ID (opsioneel, filter aan kliëntkant)",
+    "stop": "Staak",
+    "clear": "Vee uit",
+    "empty": "Nog geen ontfoutgebeurtenisse nie. Begin die stroom en roep u uitbreiding op.",
+    "emptyHelp": "Maak seker dat die uitvoeromgewing se ontfoutstroom geaktiveer is en dat u uitbreiding foute via die verskafde log-API’s (alga.log) of stderr aanteken.",
+    "event": {
+      "truncated": "[afgekap]",
+      "request": "versoek:",
+      "tenant": "huurder:",
+      "install": "installasie:"
+    },
+    "help": {
+      "title": "Hoe om hierdie konsole te gebruik",
+      "runner": "Begin die uitvoeromgewing vir uitbreidings met die ontfoutstroom geaktiveer en die dienstoken gekonfigureer sodat `/api/ext-debug/stream` daarop kan inteken. As u hierbo ’n verbindingsfout sien, kontroleer of `RUNNER_BASE_URL` (of die gekonfigureerde eindpunt van die uitvoeromgewing) vanaf hierdie bediener bereikbaar is.",
+      "logging": "Gebruik die uitbreiding se loghulpfunksies (bv. `alga.log`) en moenie geheime druk nie. Logboeke verskyn in hierdie aansig wanneer dit toegelaat word.",
+      "requestFlow": "Om ’n spesifieke versoekvloei te volg, kopieer die versoek-ID (bv. `x-request-id` of `context.request_id`) na die versoek-ID-filter en begin die stroom weer.",
+      "scope": "Hierdie konsole wys slegs logboeke vir die oproeper se huurderkonteks, soos die bediener dit afdwing. Toegang oor huurders heen is nie vanuit hierdie koppelvlak moontlik nie."
+    },
+    "sseFallback": "Die SSE-verbinding het misluk. Skakel oor na peilingmodus. Klik op “Begin stroom” om met peiling voort te gaan.",
+    "openFailed": "Die ontfoutstroom kon nie oopgemaak word nie: {{error}}",
+    "sseUnavailable": "SSE nie beskikbaar nie - gebruik peiling",
+    "selectMode": "Kies verbindingsmodus",
+    "sseUnavailableOption": "SSE (nie beskikbaar nie)",
+    "polling": "Peiling",
+    "connecting": "Koppel tans…",
+    "startStream": "Begin stroom",
+    "showLogs": "logboeke",
+    "autoScroll": "outomatiese rol",
+    "status": {
+      "polling": "peil tans",
+      "connected": "gekoppel",
+      "connecting": "koppel tans",
+      "idle": "onaktief"
+    }
   },
   "permissions": {
     "categoryHeadings": {

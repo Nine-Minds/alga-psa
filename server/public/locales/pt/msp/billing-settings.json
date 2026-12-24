@@ -1951,7 +1951,11 @@
         "monthly": "Variação da receita mensal ({{currency}}): {{amount}}",
         "title": "Impacto nos contratos",
         "unreviewed": "Ainda não revistos",
-        "willChange": "Vão mudar"
+        "willChange": "Vão mudar",
+        "rateLine": "{{service}}: {{current}} → {{next}} / {{unit}}",
+        "userTypeRate": "{{userType}}: {{rate}} / hora (tarifa por tipo de usuário)",
+        "tierRate": "{{min}}–{{max}} unidades: {{rate}} / unidade (faixa configurada)",
+        "alreadyInvoiced": "Já faturado: {{start}} – {{end}}"
       },
       "kind": {
         "product": "Produto",

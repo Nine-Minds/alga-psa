@@ -633,7 +633,12 @@
       "fromTicketView": "Tyd op hierdie kaartjie. Pas dit aan indien nodig.",
       "chip": "Tyd saam met hierdie opmerking aangeteken",
       "unavailableScheduled": "Tyd kan nie saam met ’n geskeduleerde opmerking aangeteken word nie"
-    }
+    },
+    "publishTimeRequired": "Kies ’n publikasietyd",
+    "publishTimeInPast": "Kies ’n publikasietyd in die toekoms",
+    "publishTimeInvalid": "Kies ’n geldige publikasietyd",
+    "publishesTimeZone": "Word gepubliseer: {{timeZone}}",
+    "deletedPlaceholder": "[geskrap]"
   },
   "responseState": {
     "awaitingYourResponse": "Wag op u antwoord",
@@ -2091,12 +2096,15 @@
       "modes": {
         "sync_updates": "Sinchroniseer bywerkings",
         "link_only": "Slegs koppel"
-      }
+      },
+      "childBanner": "Hierdie ondersteuningskaartjie is onder {{ticket}} gebundel."
     },
     "autoClose": "Sal op {{date}} outomaties sluit tensy daar nuwe aktiwiteit is.",
     "autoCloseWarned": "Die kliënt is gewaarsku.",
     "duplicatedFrom": "Gedupliseer vanaf #{{number}}",
-    "fromTemplate": "Uit sjabloon: {{name}}"
+    "fromTemplate": "Uit sjabloon: {{name}}",
+    "checklistProgress_one": "{{done}} van {{count}} vereiste kontrolelysitem voltooi",
+    "checklistProgress_other": "{{done}} van {{count}} vereiste kontrolelysitems voltooi"
   },
   "invalidTicketData": "Ongeldige data vir ondersteuningskaartjie",
   "timeEntries": {
@@ -3584,7 +3592,8 @@
     "toggleChildren": "Wys of versteek ondergeskikte ondersteuningskaartjies",
     "bundledTo": "Gebundel → {{ticketNumber}}",
     "master": "Hoofondersteuningskaartjie",
-    "openChildrenShort": "oop"
+    "openChildrenShort": "oop",
+    "masterCount": "Bundel · {{childCount}}"
   },
   "statusChange": {
     "title": "Werk status van ondersteuningskaartjie by",

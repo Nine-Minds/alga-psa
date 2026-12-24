@@ -318,7 +318,25 @@
     "bulkTagsSuccess_many": "Tags zu {{count}} Aufgaben hinzugefügt",
     "tasksLoadFailed": "Projektaufgaben konnten nicht geladen werden",
     "checklistLabel": "Checkliste:",
-    "phasesLoadFailed": "Projektphasen konnten nicht geladen werden"
+    "phasesLoadFailed": "Projektphasen konnten nicht geladen werden",
+    "taskMoveFailed": "Aufgabe konnte nicht verschoben werden",
+    "initialDataLoadFailed": "Die anfänglichen Daten konnten nicht geladen werden",
+    "phaseTasksLoadFailed": "Aufgaben der ausgewählten Phase konnten nicht geladen werden",
+    "taskLoadFailed": "Aufgabe konnte nicht geladen werden",
+    "tasksMoveFailed": "Aufgaben konnten nicht verschoben werden",
+    "phaseReorderFailed": "Phase konnte nicht neu angeordnet werden",
+    "taskAddFailed": "Neue Aufgabe konnte nicht hinzugefügt werden. Bitte versuchen Sie es erneut.",
+    "taskUpdateFailed": "Aufgabe konnte nicht aktualisiert werden",
+    "taskAssigneeUpdateFailed": "Die zugewiesene Person der Aufgabe konnte nicht aktualisiert werden. Bitte versuchen Sie es erneut.",
+    "taskUpdateFailedRetry": "Aufgabe konnte nicht aktualisiert werden. Bitte versuchen Sie es erneut.",
+    "dependencyAddFailed": "Abhängigkeit konnte nicht hinzugefügt werden. Bitte versuchen Sie es erneut.",
+    "dependencyRemoveFailed": "Abhängigkeit konnte nicht entfernt werden. Bitte versuchen Sie es erneut.",
+    "phaseUpdateFailed": "Phase konnte nicht aktualisiert werden. Bitte versuchen Sie es erneut.",
+    "phaseDeleteFailed": "Phase konnte nicht gelöscht werden. Bitte versuchen Sie es erneut.",
+    "tasksReorderFailed": "Aufgaben konnten nicht neu angeordnet werden",
+    "taskDuplicateLoadFailed": "Aufgabendetails für die Duplizierung konnten nicht geladen werden.",
+    "taskDuplicateFailed": "Aufgabe konnte nicht dupliziert werden.",
+    "taskDeleteFailed": "Aufgabe konnte nicht gelöscht werden."
   },
   "taskForm": {
     "addTitle": "Aufgabe hinzufügen",
@@ -789,7 +807,8 @@
     "statusFallbackTooltip": "Verwendung des Standard-Ersatzstatus für diese Phase.",
     "inPhaseBadge": "Phase {{phase}}",
     "taskCountLabel_few": "({{count}} Aufgaben)",
-    "taskCountLabel_many": "({{count}} Aufgaben)"
+    "taskCountLabel_many": "({{count}} Aufgaben)",
+    "unnamedStatus": "Unbenannt"
   },
   "dialogs": {
     "moveTask": {
@@ -1030,7 +1049,17 @@
       "rename_impact_following": "Übernimmt diese Umbenennung sofort: {{columns}} Spalte(n) in {{projects}}.",
       "rename_impact_keeping": "Behält den Namen „{{name}}“: {{columns}} Spalte(n) in {{projects}}. Diese Spalten sind nicht mit diesem Status aus Ihrer Aufgaben-Statusbibliothek verknüpft, daher melden diese Projekte weiterhin den alten Namen, bis Sie die Spalte dort umbenennen.",
       "rename_impact_more": "und {{remaining}} weitere",
-      "rename_impact_none": "Dieser Status wird noch in keinem Projekt als Spalte verwendet."
+      "rename_impact_none": "Dieser Status wird noch in keinem Projekt als Spalte verwendet.",
+      "unnamed": "Unbenannter Status",
+      "icon_categories": {
+        "Status": "Status",
+        "Progress": "Fortschritt",
+        "Tasks": "Aufgaben",
+        "Time": "Zeit",
+        "Markers": "Markierungen",
+        "Alerts": "Warnungen",
+        "Actions": "Aktionen"
+      }
     }
   },
   "templates": {
@@ -1062,7 +1091,12 @@
       "replace_failed": "Statusspalte konnte nicht ersetzt werden",
       "repair_status_columns": "Statusspalten reparieren",
       "unresolved_apply_guard": "Statusspalten müssen repariert werden ({{count}})",
-      "pending_row_hint": "Füllen Sie die leere Statusspalte aus, bevor Sie eine weitere hinzufügen."
+      "pending_row_hint": "Füllen Sie die leere Statusspalte aus, bevor Sie eine weitere hinzufügen.",
+      "add_failed": "Statusspalte konnte nicht hinzugefügt werden",
+      "remove_failed": "Statusspalte konnte nicht entfernt werden",
+      "reorder_failed": "Statusspalten konnten nicht neu angeordnet werden",
+      "copy_failed": "Vorlagenstandards konnten nicht kopiert werden",
+      "revert_failed": "Phasenstatus konnten nicht zurückgesetzt werden"
     },
     "list": {
       "title": "Projektvorlagen",
@@ -1289,7 +1323,8 @@
       "additionalAgentsLabel": "Zusätzliche Agenten",
       "additionalAgentsHelp": "Weitere Teammitglieder, die dieser Aufgabe zugewiesen werden",
       "assignedWhenApplied": "Dieser Benutzer wird zugewiesen, wenn die Vorlage angewendet wird",
-      "dependenciesLabel": "Abhängigkeiten"
+      "dependenciesLabel": "Abhängigkeiten",
+      "newDependency": "Neu"
     },
     "wizard": {
       "next": "Weiter",
@@ -1386,7 +1421,9 @@
         "estimatedHours": "Geschätzte Std.",
         "taskDetailsByPhase": "Aufgabendetails nach Phase",
         "readyToCreate": "Bereit zum Erstellen",
-        "readyDescription": "Nach dem Erstellen dieser Vorlage können Sie damit schnell neue Projekte mit dieser Struktur starten. Klicken Sie auf „{{action}}\", um abzuschließen."
+        "readyDescription": "Nach dem Erstellen dieser Vorlage können Sie damit schnell neue Projekte mit dieser Struktur starten. Klicken Sie auf „{{action}}\", um abzuschließen.",
+        "itemCount_one": "{{count}} Element",
+        "itemCount_other": "{{count}} Elemente"
       },
       "clientPortal": {
         "title": "Sichtbarkeit im Kundenportal",
@@ -1532,7 +1569,13 @@
     "loading": "Laden...",
     "empty": "Noch keine Kommentare. Seien Sie der Erste!",
     "loadError": "Kommentare konnten nicht geladen werden.",
-    "retry": "Erneut versuchen"
+    "retry": "Erneut versuchen",
+    "audiences": {
+      "requester": "Anfragende Person und IT",
+      "shared_it": "Mit IT-Teams geteilt",
+      "organization_private": "Nur unsere Organisation"
+    },
+    "deletedPlaceholder": "[gelöscht]"
   },
   "clientPortal": {
     "clientsWillSee": "Kunden werden sehen:",
@@ -1600,7 +1643,8 @@
     "nameRequired": "Statusname ist erforderlich",
     "duplicateName": "Ein Status mit diesem Namen existiert bereits",
     "createdSuccess": "Status \"{{name}}\" erfolgreich erstellt",
-    "createFailed": "Status konnte nicht erstellt werden"
+    "createFailed": "Status konnte nicht erstellt werden",
+    "clickToChangeColor": "Klicken Sie, um die Farbe zu ändern"
   },
   "dependencies": {
     "dependsOn": "Abhängig von",
@@ -2268,5 +2312,9 @@
     }
   },
   "allOpenProjects": "Alle offenen Projekte",
-  "allClosedProjects": "Alle abgeschlossenen Projekte"
+  "allClosedProjects": "Alle abgeschlossenen Projekte",
+  "taskList": {
+    "clickToEdit": "Klicken Sie zum Bearbeiten"
+  },
+  "taskCompletionHelp": "Zeigt den Prozentsatz der abgeschlossenen Aufgaben im gesamten Projekt"
 }

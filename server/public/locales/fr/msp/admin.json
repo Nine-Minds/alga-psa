@@ -168,7 +168,8 @@
         "label": "Boîte aux lettres d'envoi",
         "placeholder": "Sélectionner une boîte aux lettres Microsoft 365 connectée",
         "none": "Ajoutez et autorisez d'abord un fournisseur Microsoft 365 dans l'onglet E-mail entrant.",
-        "help": "Les messages sont envoyés depuis cette boîte aux lettres via Microsoft Graph et enregistrés dans Éléments envoyés. Reconnectez les boîtes aux lettres existantes pour accorder Mail.Send."
+        "help": "Les messages sont envoyés depuis cette boîte aux lettres via Microsoft Graph et enregistrés dans Éléments envoyés. Reconnectez les boîtes aux lettres existantes pour accorder Mail.Send.",
+        "loadFailed": "Échec du chargement des boîtes aux lettres Microsoft 365"
       }
     },
     "domains": {
@@ -271,6 +272,11 @@
         "saveFailed": "Impossible d’ajouter l’expéditeur. Vérifiez l’adresse et réessayez.",
         "duplicateRoute": "Cette route d’expéditeur existe déjà.",
         "saveRoutingFailed": "Impossible d’enregistrer la route d’expéditeur. Réessayez."
+      },
+      "status": {
+        "unverified": "Non vérifié",
+        "verified": "Vérifié",
+        "failed": "Échec"
       }
     }
   },

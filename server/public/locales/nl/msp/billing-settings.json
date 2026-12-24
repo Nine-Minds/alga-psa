@@ -1951,7 +1951,11 @@
         "monthly": "Maandelijkse omzetwijziging ({{currency}}): {{amount}}",
         "title": "Gevolgen voor contracten",
         "unreviewed": "Nog niet beoordeeld",
-        "willChange": "Wordt gewijzigd"
+        "willChange": "Wordt gewijzigd",
+        "rateLine": "{{service}}: {{current}} → {{next}} / {{unit}}",
+        "userTypeRate": "{{userType}}: {{rate}} / uur (tarief per gebruikerstype)",
+        "tierRate": "{{min}}–{{max}} eenheden: {{rate}} / eenheid (ingestelde staffel)",
+        "alreadyInvoiced": "Al gefactureerd: {{start}} – {{end}}"
       },
       "kind": {
         "product": "Product",

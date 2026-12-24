@@ -108,6 +108,14 @@
     },
     "values": {
       "unassigned": "Niet toegewezen"
+    },
+    "assetTypes": {
+      "workstation": "Werkstation",
+      "server": "Server",
+      "network_device": "Netwerkapparaat",
+      "mobile_device": "Mobiel apparaat",
+      "printer": "Printer",
+      "unknown": "Onbekend"
     }
   },
   "assetDashboard": {
@@ -1293,7 +1301,8 @@
       "taniumCriticality": "Tanium-kritikaliteit"
     },
     "values": {
-      "never": "Nooit"
+      "never": "Nooit",
+      "unknown": "Onbekend"
     },
     "empty": {
       "title": "RMM-vitaliteit",
@@ -1429,10 +1438,14 @@
       "noneScheduled": "Geen gepland"
     },
     "actions": {
-      "scheduleMaintenance": "Plan onderhoud"
+      "scheduleMaintenance": "Plan onderhoud",
+      "pause": "Onderhoudsplan pauzeren",
+      "reactivate": "Onderhoudsplan opnieuw activeren"
     },
     "errors": {
-      "deleteFailed": "Kan onderhoudsschema niet verwijderen"
+      "deleteFailed": "Kan onderhoudsschema niet verwijderen",
+      "noOpenOccurrence": "Geen open onderhoudsmoment gevonden voor dit schema",
+      "completeFailed": "Kan het onderhoud niet voltooien"
     },
     "table": {
       "scheduleName": "Schemanaam",
@@ -1713,7 +1726,13 @@
     "errors": {
       "performedDateRequired": "Een uitvoeringsdatum is vereist.",
       "completeFailed": "Onderhoud kan niet worden voltooid."
-    }
+    },
+    "nextDue": "Vanaf deze voltooiingsdatum verschuift de volgende onderhoudsdatum naar {{date}}.",
+    "nextDueUnavailable": "De volgende onderhoudsdatum kan niet vanaf deze voltooiingsdatum worden berekend.",
+    "complete": "Voltooien",
+    "performedDate": "Uitvoeringsdatum",
+    "checklist": "Controlelijst",
+    "notes": "Notities"
   },
   "relatedAssetsTab": {
     "title": "Gerelateerde assets ({{count}})",
@@ -1988,7 +2007,8 @@
     "owner": "Eigenaar",
     "ownerMsp": "MSP",
     "physicalLocation": "Fysieke locatie",
-    "inCustody": "In bewaring"
+    "inCustody": "In bewaring",
+    "diskFree": "{{free}} GB vrij van {{total}} GB"
   },
   "assetTimeline": {
     "title": "Tijdlijn",

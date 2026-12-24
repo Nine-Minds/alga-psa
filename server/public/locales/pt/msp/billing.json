@@ -1508,5 +1508,15 @@
       "assigned": "Atribuído: {{quantity}}",
       "unusedPool": "Capacidade ociosa do pool: {{quantity}}"
     }
+  },
+  "proFeature": {
+    "title": "Recurso Pro",
+    "billingFeatures": "Os recursos avançados de faturamento exigem o Pro. Faça upgrade para acessar este recurso.",
+    "invoiceTemplates": "Os modelos de fatura personalizados exigem o Pro. Faça upgrade para acessar este recurso.",
+    "paymentProcessing": "O processamento avançado de pagamentos exige o Pro. Faça upgrade para acessar este recurso.",
+    "billingReports": "Os relatórios avançados de faturamento exigem o Pro. Faça upgrade para acessar este recurso.",
+    "paymentProviders": "A integração com provedores de pagamento (Stripe) está disponível no AlgaPSA Pro.",
+    "stripe": "A integração de pagamentos com o Stripe está disponível no AlgaPSA Pro.",
+    "paymentSettings": "A configuração de pagamentos está disponível no AlgaPSA Pro."
   }
 }

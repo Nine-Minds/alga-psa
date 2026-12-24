@@ -2635,7 +2635,17 @@
       "SKU: {{sku}}",
       "Pool",
       "Provider",
-      "Team: {{name}}"
+      "Team: {{name}}",
+      "Aa",
+      "ACME Corp",
+      "LAN/WAN",
+      "{{count}} item",
+      "{{count}} items",
+      "tenant:",
+      "Polling",
+      "Database",
+      "Conflict: {{reason}}",
+      "Afrikaans"
     ],
     "caseInsensitive": [
       "account",

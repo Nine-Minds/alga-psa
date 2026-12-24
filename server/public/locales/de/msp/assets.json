@@ -108,6 +108,14 @@
     },
     "values": {
       "unassigned": "Nicht zugewiesen"
+    },
+    "assetTypes": {
+      "workstation": "Arbeitsplatz",
+      "server": "Server",
+      "network_device": "Netzwerkgerät",
+      "mobile_device": "Mobilgerät",
+      "printer": "Drucker",
+      "unknown": "Unbekannt"
     }
   },
   "assetDashboard": {
@@ -1293,7 +1301,8 @@
       "taniumCriticality": "Tanium-Kritikalität"
     },
     "values": {
-      "never": "Nie"
+      "never": "Nie",
+      "unknown": "Unbekannt"
     },
     "empty": {
       "title": "RMM Vitalwerte",
@@ -1429,10 +1438,14 @@
       "noneScheduled": "Keine geplant"
     },
     "actions": {
-      "scheduleMaintenance": "Wartung planen"
+      "scheduleMaintenance": "Wartung planen",
+      "pause": "Wartungsplan pausieren",
+      "reactivate": "Wartungsplan reaktivieren"
     },
     "errors": {
-      "deleteFailed": "Der Wartungsplan konnte nicht gelöscht werden"
+      "deleteFailed": "Der Wartungsplan konnte nicht gelöscht werden",
+      "noOpenOccurrence": "Für diesen Plan wurde kein offener Wartungstermin gefunden",
+      "completeFailed": "Wartung konnte nicht abgeschlossen werden"
     },
     "table": {
       "scheduleName": "Zeitplanname",
@@ -1713,7 +1726,13 @@
     "errors": {
       "performedDateRequired": "Ein Durchführungsdatum ist erforderlich.",
       "completeFailed": "Die Wartung konnte nicht abgeschlossen werden."
-    }
+    },
+    "nextDue": "Die nächste Fälligkeit verschiebt sich ab diesem Abschlussdatum auf den {{date}}.",
+    "nextDueUnavailable": "Die nächste Fälligkeit kann ab diesem Abschlussdatum nicht ermittelt werden.",
+    "complete": "Abschließen",
+    "performedDate": "Durchführungsdatum",
+    "checklist": "Checkliste",
+    "notes": "Notizen"
   },
   "relatedAssetsTab": {
     "title": "Zugehörige Assets ({{count}})",
@@ -1988,7 +2007,8 @@
     "owner": "Eigentümer",
     "ownerMsp": "MSP",
     "physicalLocation": "Physischer Standort",
-    "inCustody": "In Verwahrung"
+    "inCustody": "In Verwahrung",
+    "diskFree": "{{free}} GB von {{total}} GB frei"
   },
   "assetTimeline": {
     "title": "Verlauf",

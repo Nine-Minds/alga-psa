@@ -318,7 +318,25 @@
     "bulkTagsSuccess_many": "Taggar har lagts till på {{count}} uppgifter",
     "tasksLoadFailed": "Det gick inte att läsa in projektuppgifterna",
     "checklistLabel": "Checklista:",
-    "phasesLoadFailed": "Det gick inte att läsa in projektfaserna"
+    "phasesLoadFailed": "Det gick inte att läsa in projektfaserna",
+    "taskMoveFailed": "Det gick inte att flytta uppgiften",
+    "initialDataLoadFailed": "Det gick inte att läsa in startdata",
+    "phaseTasksLoadFailed": "Det gick inte att läsa in uppgifterna för den valda fasen",
+    "taskLoadFailed": "Det gick inte att läsa in uppgiften",
+    "tasksMoveFailed": "Det gick inte att flytta uppgifterna",
+    "phaseReorderFailed": "Det gick inte att ändra fasens ordning",
+    "taskAddFailed": "Det gick inte att lägga till den nya uppgiften. Försök igen.",
+    "taskUpdateFailed": "Det gick inte att uppdatera uppgiften",
+    "taskAssigneeUpdateFailed": "Det gick inte att uppdatera vem som ansvarar för uppgiften. Försök igen.",
+    "taskUpdateFailedRetry": "Det gick inte att uppdatera uppgiften. Försök igen.",
+    "dependencyAddFailed": "Det gick inte att lägga till beroendet. Försök igen.",
+    "dependencyRemoveFailed": "Det gick inte att ta bort beroendet. Försök igen.",
+    "phaseUpdateFailed": "Det gick inte att uppdatera fasen. Försök igen.",
+    "phaseDeleteFailed": "Det gick inte att radera fasen. Försök igen.",
+    "tasksReorderFailed": "Det gick inte att ändra uppgifternas ordning",
+    "taskDuplicateLoadFailed": "Det gick inte att läsa in uppgiftsinformationen för duplicering.",
+    "taskDuplicateFailed": "Det gick inte att duplicera uppgiften.",
+    "taskDeleteFailed": "Det gick inte att radera uppgiften."
   },
   "taskForm": {
     "addTitle": "Lägg till ny uppgift",
@@ -789,7 +807,8 @@
     "statusFallbackTooltip": "Använder standardstatusen som reserv för den här fasen.",
     "inPhaseBadge": "i {{phase}}",
     "taskCountLabel_few": "({{count}} uppgifter)",
-    "taskCountLabel_many": "({{count}} uppgifter)"
+    "taskCountLabel_many": "({{count}} uppgifter)",
+    "unnamedStatus": "Namnlös"
   },
   "dialogs": {
     "moveTask": {
@@ -1030,7 +1049,17 @@
       "rename_impact_following": "Följer namnbytet direkt: {{columns}} kolumn(er) i {{projects}}.",
       "rename_impact_keeping": "Behåller namnet ”{{name}}”: {{columns}} kolumn(er) i {{projects}}. Dessa kolumner är inte kopplade till den här statusen i statusbiblioteket för uppgifter, så de projekten rapporterar det gamla namnet till du byter namn på kolumnen där.",
       "rename_impact_more": "och {{remaining}} till",
-      "rename_impact_none": "Den här statusen används inte som kolumn i något projekt ännu."
+      "rename_impact_none": "Den här statusen används inte som kolumn i något projekt ännu.",
+      "unnamed": "Namnlös status",
+      "icon_categories": {
+        "Status": "Status",
+        "Progress": "Förlopp",
+        "Tasks": "Uppgifter",
+        "Time": "Tid",
+        "Markers": "Markörer",
+        "Alerts": "Larm",
+        "Actions": "Åtgärder"
+      }
     }
   },
   "templates": {
@@ -1062,7 +1091,12 @@
       "replace_failed": "Det gick inte att ersätta statuskolumnen",
       "repair_status_columns": "Reparera statuskolumner",
       "unresolved_apply_guard": "Statuskolumner behöver repareras ({{count}})",
-      "pending_row_hint": "Fyll i den tomma statuskolumnen innan du lägger till en till."
+      "pending_row_hint": "Fyll i den tomma statuskolumnen innan du lägger till en till.",
+      "add_failed": "Det gick inte att lägga till statuskolumnen",
+      "remove_failed": "Det gick inte att ta bort statuskolumnen",
+      "reorder_failed": "Det gick inte att ändra statuskolumnernas ordning",
+      "copy_failed": "Det gick inte att kopiera mallens standardvärden",
+      "revert_failed": "Det gick inte att återställa fasens statusar"
     },
     "list": {
       "title": "Projektmallar",
@@ -1289,7 +1323,8 @@
       "additionalAgentsLabel": "Ytterligare handläggare",
       "additionalAgentsHelp": "Ytterligare teammedlemmar att tilldela uppgiften",
       "assignedWhenApplied": "Den här användaren tilldelas när mallen tillämpas",
-      "dependenciesLabel": "Beroenden"
+      "dependenciesLabel": "Beroenden",
+      "newDependency": "Nytt"
     },
     "wizard": {
       "next": "Nästa",
@@ -1388,7 +1423,9 @@
         "estimatedHours": "Uppsk. timmar",
         "taskDetailsByPhase": "Uppgiftsdetaljer per fas",
         "readyToCreate": "Klar att skapa",
-        "readyDescription": "När du har skapat mallen kan du använda den för att snabbt starta nya projekt med den här strukturen. Klicka på ”{{action}}” för att slutföra."
+        "readyDescription": "När du har skapat mallen kan du använda den för att snabbt starta nya projekt med den här strukturen. Klicka på ”{{action}}” för att slutföra.",
+        "itemCount_one": "{{count}} objekt",
+        "itemCount_other": "{{count}} objekt"
       },
       "clientPortal": {
         "title": "Synlighet i kundportalen",
@@ -1506,7 +1543,13 @@
     "loading": "Läser in…",
     "empty": "Inga kommentarer ännu. Skriv den första kommentaren.",
     "loadError": "Det gick inte att läsa in kommentarerna.",
-    "retry": "Försök igen"
+    "retry": "Försök igen",
+    "audiences": {
+      "requester": "Beställare och IT",
+      "shared_it": "Delas med IT-team",
+      "organization_private": "Endast vår organisation"
+    },
+    "deletedPlaceholder": "[raderad]"
   },
   "taskStatusSelect": {
     "ariaLabel": "Uppgiftsstatus",
@@ -1600,7 +1643,8 @@
     "nameRequired": "Statusnamn krävs",
     "duplicateName": "En status med det här namnet finns redan",
     "createdSuccess": "Statusen ”{{name}}” har skapats",
-    "createFailed": "Det gick inte att skapa statusen"
+    "createFailed": "Det gick inte att skapa statusen",
+    "clickToChangeColor": "Klicka för att ändra färg"
   },
   "dependencies": {
     "dependsOn": "Beror på",
@@ -2268,5 +2312,9 @@
     }
   },
   "allOpenProjects": "Alla öppna projekt",
-  "allClosedProjects": "Alla avslutade projekt"
+  "allClosedProjects": "Alla avslutade projekt",
+  "taskList": {
+    "clickToEdit": "Klicka för att redigera"
+  },
+  "taskCompletionHelp": "Visar andelen slutförda uppgifter i hela projektet"
 }

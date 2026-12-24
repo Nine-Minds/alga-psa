@@ -2392,7 +2392,12 @@
       "SHA-256",
       "Format",
       "SKU: {{sku}}",
-      "Link"
+      "Link",
+      "Aa",
+      "ACME Corp",
+      "LAN/WAN",
+      "Agenda",
+      "Afrikaans"
     ],
     "caseInsensitive": [
       "api",

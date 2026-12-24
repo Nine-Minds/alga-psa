@@ -168,7 +168,8 @@
         "label": "Postvak voor verzending",
         "placeholder": "Selecteer een verbonden Microsoft 365-postvak",
         "none": "Voeg eerst een Microsoft 365-provider toe en autoriseer deze op het tabblad Inkomende e-mail.",
-        "help": "Berichten worden als dit postvak via Microsoft Graph verzonden en opgeslagen in Verzonden items. Verbind bestaande postvakken opnieuw om Mail.Send toe te kennen."
+        "help": "Berichten worden als dit postvak via Microsoft Graph verzonden en opgeslagen in Verzonden items. Verbind bestaande postvakken opnieuw om Mail.Send toe te kennen.",
+        "loadFailed": "Kan de Microsoft 365-postvakken niet laden"
       }
     },
     "domains": {
@@ -271,6 +272,11 @@
         "saveFailed": "Afzender toevoegen mislukt. Controleer het adres en probeer het opnieuw.",
         "duplicateRoute": "Deze afzenderroute bestaat al.",
         "saveRoutingFailed": "Afzenderroute opslaan is mislukt. Probeer het opnieuw."
+      },
+      "status": {
+        "unverified": "Niet geverifieerd",
+        "verified": "Geverifieerd",
+        "failed": "Mislukt"
       }
     }
   },

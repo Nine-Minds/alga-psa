@@ -16,7 +16,8 @@
     "textColor": "Tekstkleur",
     "preview": "Voorbeeld",
     "sampleTag": "Voorbeeldlabel",
-    "resetToDefault": "Standaardwaarden herstellen"
+    "resetToDefault": "Standaardwaarden herstellen",
+    "textSample": "Aa"
   },
   "clientNameCell": {
     "noClient": "Geen klant"
@@ -27,7 +28,11 @@
     "ariaSummary_other": "{{emoji}} {{count}} reacties",
     "ariaYouReacted": ", u heeft gereageerd",
     "ariaSummary_few": "{{emoji}} {{count}} reacties",
-    "ariaSummary_many": "{{emoji}} {{count}} reacties"
+    "ariaSummary_many": "{{emoji}} {{count}} reacties",
+    "someone": "Iemand",
+    "namesAndMore_one": "{{names}} en nog {{count}}",
+    "namesAndMore_other": "{{names}} en nog {{count}}",
+    "addReaction": "Reactie toevoegen"
   },
   "credits": {
     "expiresInDaysOn_one": "Verloopt over {{count}} dag, op {{date}}",
@@ -37,7 +42,20 @@
     "expiresInDaysOn_few": "Verloopt over {{count}} dagen, op {{date}}",
     "expiresInDaysOn_many": "Verloopt over {{count}} dagen, op {{date}}",
     "expiringForClient_few": "{{count}} tegoeden van {{clientName}} verlopen binnenkort",
-    "expiringForClient_many": "{{count}} tegoeden van {{clientName}} verlopen binnenkort"
+    "expiringForClient_many": "{{count}} tegoeden van {{clientName}} verlopen binnenkort",
+    "expiringSoon": "Verloopt binnenkort",
+    "expired": "Verlopen",
+    "noExpiration": "Geen vervaldatum",
+    "noExpirationDate": "Dit tegoed heeft geen vervaldatum",
+    "expiredOn": "Verlopen op {{date}}",
+    "expiredOnUnknownDate": "Verlopen op onbekende datum",
+    "expiresOn": "Verloopt op {{date}}",
+    "expiringTitle": "Tegoeden die binnenkort verlopen",
+    "totalAmount": "Totaalbedrag:",
+    "earliestExpiration": "Vroegste vervaldatum:",
+    "expiringBetween_one": "{{count}} tegoed verloopt tussen {{start}} en {{end}}",
+    "expiringBetween_other": "{{count}} tegoeden verlopen tussen {{start}} en {{end}}",
+    "viewCredits": "Tegoeden bekijken"
   },
   "staleAction": {
     "message": "Deze pagina is verouderd. Vernieuw de pagina om live-updates en acties te herstellen."
@@ -140,7 +158,8 @@
     "closeDialog": "Dialoogvenster sluiten",
     "insertField": "Veld invoegen",
     "clearSearch": "Zoekopdracht wissen",
-    "exportCsv": "CSV exporteren"
+    "exportCsv": "CSV exporteren",
+    "dismiss": "Sluiten"
   },
   "upgradePrompt": {
     "editionLabel": "Pro",
@@ -994,7 +1013,20 @@
       "rateLimited_one": "Te veel verzoeken om opnieuw in te stellen voor dit adres. Er is dit keer niets verzonden. Wacht {{count}} minuut en probeer het opnieuw.",
       "rateLimited_other": "Te veel verzoeken om opnieuw in te stellen voor dit adres. Er is dit keer niets verzonden. Wacht {{count}} minuten en probeer het opnieuw.",
       "whatsNext": "Wat nu?",
-      "didntReceive": "E-mail niet ontvangen?"
+      "didntReceive": "E-mail niet ontvangen?",
+      "logoAlt": "Bedrijfslogo",
+      "title": "Controleer uw e-mail",
+      "subtitle": "We hebben u een link gestuurd om uw wachtwoord opnieuw in te stellen",
+      "linkNote": "Als er een account met het e-mailadres {{email}} bestaat, ontvangt u binnenkort een link om uw wachtwoord opnieuw in te stellen.",
+      "stepInbox": "Controleer uw inbox",
+      "stepLink": "Klik op de resetlink in de e-mail",
+      "stepPassword": "Stel uw nieuwe wachtwoord in",
+      "hintSpam": "Controleer uw map met spam of ongewenste e-mail",
+      "hintAddress": "Controleer of u het juiste e-mailadres hebt ingevoerd",
+      "hintExpiry": "De link verloopt over 1 uur",
+      "sending": "Verzenden...",
+      "requestAnother": "Nieuwe link aanvragen",
+      "backToSignIn": "Terug naar aanmelden"
     },
     "sso": {
       "signInWithMicrosoft": "Aanmelden met Microsoft",
@@ -1022,6 +1054,16 @@
         "tooCommon": "Wachtwoord komt te vaak voor. Kies een sterker wachtwoord",
         "sequentialCharacters": "Wachtwoord mag geen opeenvolgende tekens bevatten"
       }
+    },
+    "handoff": {
+      "missingToken": "Het aanmeldtoken ontbreekt of is ongeldig. Probeer u opnieuw aan te melden.",
+      "networkIssue": "Er is een netwerkprobleem opgetreden bij het afronden van uw aanmelding.",
+      "sessionFailed": "Er kon geen sessie op dit domein worden gemaakt. Probeer u opnieuw aan te melden.",
+      "tokenExpired": "Het eenmalige toegangstoken is niet meer geldig. Ga terug naar de aanmeldpagina en probeer het opnieuw.",
+      "failedTitle": "Uw aanmelding kon niet worden afgerond",
+      "redirectHint": "U wordt doorgestuurd naar onze beveiligde aanmeldpagina om opnieuw te beginnen.",
+      "preparing": "Uw beveiligde sessie wordt voorbereid",
+      "preparingHint": "Een ogenblik geduld, dit duurt meestal maar een seconde."
     }
   },
   "share": {
@@ -1039,7 +1081,10 @@
     "downloadStarted": "Download succesvol gestart!",
     "enterPassword": "Wachtwoord invoeren",
     "downloadsUsed": "{{used}} van {{max}} downloads gebruikt",
-    "expiresAt": "Verloopt: {{date}}"
+    "expiresAt": "Verloopt: {{date}}",
+    "loginRequired": "Voor dit bestand is verificatie vereist. Meld u aan om het te downloaden.",
+    "downloading": "Downloaden...",
+    "downloadFile": "Bestand downloaden"
   },
   "tickets": {
     "responseSource": {
@@ -1522,7 +1567,10 @@
     "noResults": "Geen resultaten gevonden",
     "searchPlaceholder": "Zoeken...",
     "showingOfTotal": "{{shown}} van {{total}} weergegeven — typ om te verfijnen",
-    "selected": "Geselecteerd"
+    "selected": "Geselecteerd",
+    "selectedOption": "{{label}} geselecteerd",
+    "useCustomValue": "Gebruik \"{{value}}\"",
+    "addNew": "Nieuw toevoegen"
   },
   "pickers": {
     "addNewClient": "Nieuwe klant toevoegen",
@@ -1553,7 +1601,28 @@
     "boards": "Borden",
     "inactiveSuffix": "(Inactief)",
     "searchClients": "Klanten zoeken...",
-    "noClientsFound": "Geen klanten gevonden."
+    "noClientsFound": "Geen klanten gevonden.",
+    "hasActiveContract": "Heeft een actief contract",
+    "selectClient": "Klant selecteren",
+    "activeClients": "Actieve klanten",
+    "inactiveClients": "Inactieve klanten",
+    "allClients": "Alle klanten",
+    "allClientTypes": "Alle typen",
+    "companies": "Bedrijven",
+    "individuals": "Individuen",
+    "clientType": "Type",
+    "selectContact": "Contact selecteren",
+    "none": "Geen",
+    "searchContacts": "Contacten zoeken...",
+    "contacts": "Contacten",
+    "noContactsFound": "Geen contacten gevonden",
+    "selectUsers": "Selecteer gebruikers...",
+    "teams": "Teams",
+    "team": "Team",
+    "unknownLead": "Onbekende teamleider",
+    "teamMembersAndLead_one": "{{count}} lid · Teamleider: {{lead}}",
+    "teamMembersAndLead_other": "{{count}} leden · Teamleider: {{lead}}",
+    "clearAll": "Alles wissen"
   },
   "serviceTypeSelect": {
     "placeholder": "Servicetype selecteren...",
@@ -1624,6 +1693,8 @@
       "teamsTabEnableHint": "Vraag een PSA-beheerder om de Teams-integratie voor deze tenant in te schakelen voordat u het tabblad opnieuw opent.",
       "ssoSettingsLoadFailed": "Er is een onverwachte fout opgetreden bij het laden van de SSO-instellingen",
       "ssoAccountsLoadFailed": "Kan uw gekoppelde SSO-accounts niet laden. Probeer het opnieuw.",
+      "teamsProOnly": "De Microsoft Teams-integratie is alleen beschikbaar in Pro.",
+      "withMessage": "Fout: {{message}}",
       "teamsSetupNotFinished": "Teams-configuratie niet voltooid",
       "teamsSetupNotFinishedHint": "Vraag een PSA-beheerder om de Teams-configuratie te voltooien en open daarna het persoonlijke tabblad opnieuw.",
       "teamsTabAdminHint": "Vraag een PSA-beheerder om de Teams-configuratie te voltooien en open daarna het tabblad opnieuw."
@@ -1645,7 +1716,8 @@
       "editAsset": "Asset bewerken",
       "slaSettings": "SLA-instellingen",
       "documentEditor": "Documenteditor",
-      "accountManagement": "Accountbeheer"
+      "accountManagement": "Accountbeheer",
+      "activityFeedFor": "Activiteitenfeed van {{name}}"
     },
     "teamsTab": {
       "signedInAs": "Aangemeld als {{name}}",
@@ -1714,6 +1786,9 @@
       "finished": "De configuratie is voltooid. U kunt dit venster sluiten.",
       "notFinished": "De configuratie is niet voltooid. Ga terug naar AlgaPSA om de fout te bekijken.",
       "returnLink": "Terug naar AlgaPSA"
+    },
+    "descriptions": {
+      "emailLogs": "Bekijk uitgaande e-mailactiviteit en los problemen met meldingsbezorging op."
     }
   },
   "feedback": {
@@ -1731,7 +1806,8 @@
       "remoteValue": "Externe waarde:",
       "keepYours": "Eigen behouden",
       "takeTheirs": "Externe gebruiken"
-    }
+    },
+    "unnamedUser": "Gebruiker"
   },
   "labels": {
     "printColumns": "Afdrukkolommen",
@@ -1848,7 +1924,8 @@
       "range_few": "{{first}}–{{last}} van {{count}} items",
       "range_many": "{{first}}–{{last}} van {{count}} items",
       "perPage": "{{count}} per pagina"
-    }
+    },
+    "resizeColumn": "Breedte van kolom {{column}} wijzigen"
   },
   "richTextEditorSkeleton": {
     "loading": "Editor laden…"
@@ -1997,7 +2074,9 @@
     "errors": {
       "providerRequired": "useTags moet binnen een TagProvider worden gebruikt"
     },
-    "empty": "Geen labels gevonden"
+    "empty": "Geen labels gevonden",
+    "moreCount_one": "+{{count}} meer",
+    "moreCount_other": "+{{count}} meer"
   },
   "statusDialog": {
     "nameRequired": "De statusnaam is verplicht",
@@ -2050,7 +2129,8 @@
       "noUsername": "geen gebruikersnaam",
       "userTitle": "{{displayName}} ({{username}})",
       "fallback": "vermelding"
-    }
+    },
+    "placeholder": "Begin met typen..."
   },
   "emailPreferences": {
     "loading": "E-mailvoorkeuren laden…",
@@ -2559,5 +2639,9 @@
     "workflowEvents": "Terug naar gebeurtenissen",
     "deadLetter": "Terug naar dead-letter",
     "tasks": "Terug naar taken"
+  },
+  "treeSelect": {
+    "includeCategory": "Categorie opnemen",
+    "excludeCategory": "Categorie uitsluiten"
   }
 }

@@ -488,7 +488,9 @@
     "collapseSection": "Recolher {{section}}",
     "expandSection": "Expandir {{section}}",
     "appLogoAlt": "Logotipo do {{appName}}",
-    "poweredBy": "Com tecnologia de"
+    "poweredBy": "Com tecnologia de",
+    "version": "Versão {{version}}",
+    "poweredByVersion": "Desenvolvido com AlgaPSA v{{version}}"
   },
   "settings": {
     "sections": {
@@ -731,7 +733,8 @@
       "opportunity": "Nova oportunidade",
       "project": "Adicionar novo projeto",
       "service": "Adicionar novo serviço"
-    }
+    },
+    "contactFallbackName": "Contato"
   },
   "rightSidebar": {
     "title": "Bater papo",

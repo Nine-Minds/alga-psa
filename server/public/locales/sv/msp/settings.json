@@ -3,7 +3,26 @@
     "unsavedChanges_one": "{{count}} osparad ändring",
     "unsavedChanges_other": "{{count}} osparade ändringar",
     "unsavedChanges_few": "{{count}} osparade ändringar",
-    "unsavedChanges_many": "{{count}} osparade ändringar"
+    "unsavedChanges_many": "{{count}} osparade ändringar",
+    "loadError": "Det gick inte att läsa in eskaleringsinställningarna",
+    "saveSuccess": "Eskaleringsansvariga har uppdaterats",
+    "saveError": "Det gick inte att spara eskaleringsansvariga",
+    "columns": {
+      "board": "Tavla",
+      "levelManager": "Ansvarig för nivå {{level}}"
+    },
+    "noManager": "Ingen",
+    "title": "Eskaleringsansvariga",
+    "description": "Ange eskaleringsansvariga för varje tavla. När ett ärende når en eskaleringströskel läggs den tilldelade ansvariga till i ärendet och aviseras i appen och via e-post.",
+    "levels": {
+      "title": "Eskaleringsnivåer:",
+      "label": "Nivå {{level}}:",
+      "trigger": "Utlöses vanligen när {{percent}} % av SLA-tiden har gått",
+      "triggerBreach": "Utlöses vanligen när {{percent}} % av SLA-tiden har gått (SLA-brott)",
+      "thresholdsHint": "Eskaleringströsklar kan ställas in per prioritet i målen för varje SLA-policy."
+    },
+    "noBoards": "Inga tavlor hittades. Skapa först en tavla för att ange eskaleringsansvariga.",
+    "refresh": "Uppdatera"
   },
   "page": {
     "title": "Administrationsinställningar"
@@ -306,7 +325,9 @@
         "revokeInvitation": "Det gick inte att återkalla inbjudan",
         "invitationNotFound": "Inbjudan hittades inte eller har redan använts",
         "createContact": "Det gick inte att skapa kontakten: {{reason}}",
-        "unknown": "Okänt fel"
+        "unknown": "Okänt fel",
+        "validateDeletion": "Det gick inte att kontrollera om användaren kan raderas",
+        "deleteUser": "Det gick inte att radera användaren"
       }
     },
     "invitations": {
@@ -352,6 +373,10 @@
         "close": "Stäng",
         "unavailable": "Effektiv åtkomst kan inte kontrolleras för det här ärendet i den här utgåvan eller konfigurationen."
       }
+    },
+    "list": {
+      "unnamedClient": "Namnlös kund",
+      "thisUser": "den här användaren"
     }
   },
   "userDetails": {
@@ -442,7 +467,8 @@
         "invalidWorkSchedule": "Arbetstiderna måste vara giltiga tidsintervall som slutar efter att de börjar."
       }
     },
-    "loading": "Läser in användaruppgifter…"
+    "loading": "Läser in användaruppgifter…",
+    "errorWithMessage": "Fel: {{message}}"
   },
   "teams": {
     "title": "Teamhantering",
@@ -510,9 +536,11 @@
         "deleteFailed": "Det gick inte att radera teamet",
         "updateName": "Det gick inte att uppdatera teamnamnet",
         "updateDescription": "Det gick inte att uppdatera teambeskrivningen",
-        "saveChanges": "Det gick inte att spara ändringarna. Försök igen."
+        "saveChanges": "Det gick inte att spara ändringarna. Försök igen.",
+        "validateDeletion": "Det gick inte att kontrollera om teamet kan raderas."
       }
-    }
+    },
+    "thisTeam": "det här teamet"
   },
   "ticketing": {
     "title": "Ärendeinställningar",
@@ -684,7 +712,8 @@
           "label": "SLA-policy",
           "placeholder": "Välj SLA-policy",
           "help": "SLA-policyn som ska tillämpas på tavlans ärenden",
-          "none": "Ingen"
+          "none": "Ingen",
+          "defaultOption": "{{name}} (standard)"
         },
         "ticketStatusSetup": {
           "label": "Konfiguration av ärendestatusar",
@@ -790,7 +819,11 @@
         "urgencyDescription": "Brådskenivåer anger hur snabbt problemet behöver lösas",
         "priorityDescription": "Prioriteten beräknas utifrån påverkan och brådska",
         "categories": {
-          "serviceRequest": "Tjänsteförfrågan"
+          "serviceRequest": "Tjänsteförfrågan",
+          "hardware": "Maskinvara",
+          "software": "Programvara",
+          "network": "Nätverk",
+          "security": "Säkerhet"
         },
         "priorityMatrix": {
           "urgencyHeaderLine1": {
@@ -821,6 +854,38 @@
             "low": "Låg (4)",
             "planning": "Planerad (5)"
           }
+        },
+        "subcategories": {
+          "server": "Server",
+          "desktopLaptop": "Stationär/bärbar dator",
+          "networkEquipment": "Nätverksutrustning",
+          "printer": "Skrivare",
+          "storage": "Lagring",
+          "mobileDevice": "Mobil enhet",
+          "operatingSystem": "Operativsystem",
+          "businessApplication": "Verksamhetsapplikation",
+          "database": "Databas",
+          "emailCollaboration": "E-post/samarbete",
+          "securitySoftware": "Säkerhetsprogramvara",
+          "customApplication": "Anpassad applikation",
+          "connectivity": "Anslutning",
+          "vpn": "VPN",
+          "wiFi": "Wi-Fi",
+          "internetAccess": "Internetåtkomst",
+          "lanWan": "LAN/WAN",
+          "firewall": "Brandvägg",
+          "malwareVirus": "Skadlig programvara/virus",
+          "unauthorizedAccess": "Obehörig åtkomst",
+          "dataBreach": "Dataintrång",
+          "phishingSpam": "Nätfiske/skräppost",
+          "policyViolation": "Policyöverträdelse",
+          "accountLockout": "Kontolåsning",
+          "accessRequest": "Åtkomstbegäran",
+          "newUserSetup": "Konfiguration av ny användare",
+          "softwareInstallation": "Programvaruinstallation",
+          "equipmentRequest": "Utrustningsförfrågan",
+          "informationRequest": "Informationsförfrågan",
+          "changeRequest": "Ändringsbegäran"
         }
       },
       "messages": {
@@ -850,7 +915,9 @@
           "updateStatusFailed": "Det gick inte att uppdatera tavlans status",
           "updateDefaultFailed": "Det gick inte att uppdatera standardtavlan",
           "hasEmailSenderRoute": "Det går inte att radera tavlan: den har en egen routning för utgående avsändare. Ta först bort ärendeavsändaren i tavelredigeraren.",
-          "referencedByAutomations": "Det går inte att radera tavlan: andra inställningar pekar fortfarande på den. Rikta om dem till en annan tavla eller ta bort dem först."
+          "referencedByAutomations": "Det går inte att radera tavlan: andra inställningar pekar fortfarande på den. Rikta om dem till en annan tavla eller ta bort dem först.",
+          "loadSendersFailed": "Det gick inte att läsa in ärendeavsändare.",
+          "cannotDelete": "Det går inte att radera tavlan"
         }
       },
       "closeRules": {
@@ -1400,7 +1467,8 @@
           "skipItem": "Hoppa över denna post",
           "importDifferentName": "Importera med ett annat namn:",
           "importDifferentOrder": "Importera med ordning {{order}}",
-          "resolve": "Importera med lösta konflikter"
+          "resolve": "Importera med lösta konflikter",
+          "summary": "Konflikt: {{reason}}"
         }
       },
       "messages": {
@@ -1454,7 +1522,11 @@
           "skipped": "{{count}} statusar hoppades över ({{reason}})",
           "importFailed": "Det gick inte att importera statusar",
           "defaultRequired": "En status måste förbli standard – ange en annan status som standard i stället.",
-          "closedCannotBeDefault": "En stängd status kan inte vara standard för nya interaktioner."
+          "closedCannotBeDefault": "En stängd status kan inte vara standard för nya interaktioner.",
+          "updateFailed": "Det gick inte att uppdatera statusen",
+          "updateDefaultFailed": "Det gick inte att uppdatera standardstatusen",
+          "deleteFailed": "Det gick inte att radera statusen",
+          "skippedNames": "Överhoppade: {{names}}"
         }
       },
       "defaultLabels": {
@@ -1595,7 +1667,8 @@
       "warnings": {
         "expectSquare": "Bilden är mycket bredare än den är hög. Den här platsen fyller kvadratiska ytor – du vill förmodligen använda platsen för en bred logotyp.",
         "expectWide": "Bilden är nästan kvadratisk. Platsen för en bred logotyp är avsedd för en liggande ordlogotyp – en kvadratisk logotyp hör hemma på platsen ovan."
-      }
+      },
+      "saveFailed": "Det gick inte att spara varumärkesinställningarna"
     },
     "dashboardPreview": {
       "title": "Din kundportal",
@@ -1630,7 +1703,8 @@
       "upcomingShort": "Kommande",
       "upcomingVisits": "Kommande besök",
       "welcomeBack": "Välkommen tillbaka",
-      "workspaceSection": "Arbetsyta"
+      "workspaceSection": "Arbetsyta",
+      "clientName": "Din kund"
     },
     "signInPreview": {
       "portalTitle": "Kundportal",
@@ -1663,7 +1737,9 @@
         "passwordPlaceholder": "Ange ditt lösenord",
         "forgotPassword": "Glömt lösenordet?",
         "mspStaffLogin": "MSP-personal? Logga in här →"
-      }
+      },
+      "clientLogoAlt": "Kundlogotyp",
+      "logoAlt": "Logotyp"
     },
     "domain": {
       "title": "Egen domän",
@@ -1811,7 +1887,9 @@
       "custom": {
         "label": "Anpassad",
         "description": "Dina egna färger, som du redigerar nedan."
-      }
+      },
+      "lightPreview": "{{pair}} ljust",
+      "darkPreview": "{{pair}} mörkt"
     },
     "custom": {
       "title": "Anpassat tema",
@@ -1924,6 +2002,11 @@
     "help": {
       "defaultLanguage": "Tillämpas överallt om inte användarens personliga inställning eller kundens konfigurerade standard anger något annat.",
       "availableLanguages": "Välj vilka språk användarna ska kunna välja mellan."
+    },
+    "messages": {
+      "defaultUpdated": "Organisationens standardspråk har ändrats till {{language}}",
+      "updateFailed": "Det gick inte att uppdatera organisationens språkinställningar",
+      "availableUpdateFailed": "Det gick inte att uppdatera tillgängliga språk"
     }
   },
   "notifications": {
@@ -2067,7 +2150,8 @@
         "it": "Italienska",
         "pl": "Polska",
         "pt": "Portugisiska",
-        "sv": "Svenska"
+        "sv": "Svenska",
+        "af": "Afrikaans"
       }
     },
     "emailBranding": {
@@ -5136,7 +5220,9 @@
         "percentRange": "Måste vara mellan 0 och 200",
         "policyNameRequired": "Policynamn krävs",
         "targetRequired": "Minst en prioritet bör ha ett mål för svars- eller lösningstid"
-      }
+      },
+      "editTitle": "Redigera SLA-policy",
+      "createTitle": "Skapa SLA-policy"
     },
     "policyList": {
       "actions": {
@@ -5283,7 +5369,14 @@
         "addHoliday": "Det gick inte att lägga till helgdagen",
         "deleteHoliday": "Det gick inte att radera helgdagen"
       }
-    }
+    },
+    "loading": {
+      "policies": "Läser in SLA-policyer…",
+      "businessHours": "Läser in öppettider…",
+      "pauseRules": "Läser in pausinställningar…",
+      "escalation": "Läser in eskaleringsinställningar…"
+    },
+    "subtitle": "Konfigurera SLA-policyer, öppettider och pausregler"
   },
   "clientPortalLanguage": {
     "title": "Kundportalens språk",
@@ -5401,7 +5494,12 @@
     "description": "Låt AI-agenter logga in i AlgaPSA och agera med de roller du tilldelar dem.",
     "errors": {
       "load": "Det gick inte att läsa in MCP-inställningarna.",
-      "update": "Det gick inte att uppdatera MCP-inställningarna."
+      "update": "Det gick inte att uppdatera MCP-inställningarna.",
+      "notAvailable": "MCP-inställningarna är inte tillgängliga här. MCP-servern kan vara avstängd.",
+      "sessionExpired": "Din session har gått ut. Logga in igen.",
+      "status": "Något gick fel ({{status}}).",
+      "popupBlocked": "Popupfönstret blockerades – tillåt popupfönster för den här webbplatsen och försök igen.",
+      "connectFailed": "Det gick inte att ansluta."
     },
     "status": {
       "active": "Aktiv",
@@ -5439,7 +5537,8 @@
         "audienceWhy": "Token som din leverantör har utfärdat till andra appar godkänns inte här.",
         "subjectClaimHelp": "Lämna tomt om inte identitetsleverantören anger något annat.",
         "issuer": "Utfärdare",
-        "jwksUri": "URL för signeringsnycklar"
+        "jwksUri": "URL för signeringsnycklar",
+        "subjectClaimPlaceholder": "azp (standard)"
       },
       "actions": {
         "add": "Lägg till identitetsleverantör"
@@ -5992,7 +6091,8 @@
     },
     "errors": {
       "saveFailed": "Det gick inte att spara inställningarna"
-    }
+    },
+    "updateFailed": "Det gick inte att uppdatera kundportalens standardspråk"
   },
   "enums": {
     "locale": {

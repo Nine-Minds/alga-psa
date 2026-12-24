@@ -108,6 +108,14 @@
     },
     "values": {
       "unassigned": "Non attribué"
+    },
+    "assetTypes": {
+      "workstation": "Poste de travail",
+      "server": "Serveur",
+      "network_device": "Périphérique réseau",
+      "mobile_device": "Appareil mobile",
+      "printer": "Imprimante",
+      "unknown": "Inconnu"
     }
   },
   "assetDashboard": {
@@ -1293,7 +1301,8 @@
       "taniumCriticality": "Criticité Tanium"
     },
     "values": {
-      "never": "Jamais"
+      "never": "Jamais",
+      "unknown": "Inconnu"
     },
     "empty": {
       "title": "RMM vitalités",
@@ -1429,10 +1438,14 @@
       "noneScheduled": "Aucun programmé"
     },
     "actions": {
-      "scheduleMaintenance": "Planifier l'entretien"
+      "scheduleMaintenance": "Planifier l'entretien",
+      "pause": "Suspendre le plan d’entretien",
+      "reactivate": "Réactiver le plan d’entretien"
     },
     "errors": {
-      "deleteFailed": "Échec de la suppression du calendrier de maintenance"
+      "deleteFailed": "Échec de la suppression du calendrier de maintenance",
+      "noOpenOccurrence": "Aucune occurrence d’entretien ouverte trouvée pour cette planification",
+      "completeFailed": "Impossible de terminer l’entretien"
     },
     "table": {
       "scheduleName": "Nom du programme",
@@ -1713,7 +1726,13 @@
     "errors": {
       "performedDateRequired": "Une date d’exécution est requise.",
       "completeFailed": "Impossible de terminer la maintenance."
-    }
+    },
+    "nextDue": "À partir de cette date de réalisation, la prochaine échéance passe au {{date}}.",
+    "nextDueUnavailable": "La prochaine échéance ne peut pas être calculée à partir de cette date de réalisation.",
+    "complete": "Terminer",
+    "performedDate": "Date de réalisation",
+    "checklist": "Liste de contrôle",
+    "notes": "Notes"
   },
   "relatedAssetsTab": {
     "title": "Actifs associés ({{count}})",
@@ -1988,7 +2007,8 @@
     "owner": "Propriétaire",
     "ownerMsp": "MSP",
     "physicalLocation": "Emplacement physique",
-    "inCustody": "En dépôt"
+    "inCustody": "En dépôt",
+    "diskFree": "{{free}} Go libres sur {{total}} Go"
   },
   "assetTimeline": {
     "title": "Chronologie",

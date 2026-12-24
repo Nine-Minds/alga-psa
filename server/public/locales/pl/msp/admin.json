@@ -168,7 +168,8 @@
         "label": "Skrzynka nadawcza",
         "placeholder": "Wybierz połączoną skrzynkę Microsoft 365",
         "none": "Najpierw dodaj i autoryzuj dostawcę Microsoft 365 na karcie Poczta przychodząca.",
-        "help": "Wiadomości są wysyłane jako ta skrzynka przez Microsoft Graph i zapisywane w Elementach wysłanych. Połącz ponownie istniejące skrzynki, aby przyznać Mail.Send."
+        "help": "Wiadomości są wysyłane jako ta skrzynka przez Microsoft Graph i zapisywane w Elementach wysłanych. Połącz ponownie istniejące skrzynki, aby przyznać Mail.Send.",
+        "loadFailed": "Nie udało się wczytać skrzynek pocztowych Microsoft 365"
       }
     },
     "domains": {
@@ -271,6 +272,11 @@
         "saveFailed": "Nie można dodać nadawcy. Sprawdź adres i spróbuj ponownie.",
         "duplicateRoute": "Ta trasa nadawcy już istnieje.",
         "saveRoutingFailed": "Nie można zapisać trasy nadawcy. Spróbuj ponownie."
+      },
+      "status": {
+        "unverified": "Niezweryfikowane",
+        "verified": "Zweryfikowano",
+        "failed": "Niepowodzenie"
       }
     }
   },

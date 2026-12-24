@@ -168,7 +168,8 @@
         "label": "Caixa de correio de envio",
         "placeholder": "Selecione uma caixa de correio do Microsoft 365 conectada",
         "none": "Primeiro, adicione e autorize um provedor do Microsoft 365 na guia E-mail recebido.",
-        "help": "As mensagens são enviadas como esta caixa de correio pelo Microsoft Graph e salvas em Itens Enviados. Reconecte as caixas de correio existentes para conceder Mail.Send."
+        "help": "As mensagens são enviadas como esta caixa de correio pelo Microsoft Graph e salvas em Itens Enviados. Reconecte as caixas de correio existentes para conceder Mail.Send.",
+        "loadFailed": "Falha ao carregar as caixas de correio do Microsoft 365"
       }
     },
     "domains": {
@@ -271,6 +272,11 @@
         "saveFailed": "Não foi possível adicionar o remetente. Verifique o endereço e tente novamente.",
         "duplicateRoute": "Esta rota de remetente já existe.",
         "saveRoutingFailed": "Não foi possível salvar a rota do remetente. Tente novamente."
+      },
+      "status": {
+        "unverified": "Não verificado",
+        "verified": "Verificado",
+        "failed": "Falhou"
       }
     }
   },

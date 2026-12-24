@@ -369,7 +369,10 @@
       "resetExpiration": "1 uur",
       "verificationExpiration": "24 uur",
       "superadminRole": "Superbeheerdersrol"
-    }
+    },
+    "clientLogoAlt": "Bedrijfslogo",
+    "logoAlt": "Logo",
+    "errorTitle": "Fout"
   },
   "account": {
     "title": "Account",
@@ -723,7 +726,10 @@
       "recropError": "Het beeldmerk kon niet worden bijgewerkt.",
       "fileNameLabel": "Opgeslagen bestand",
       "changeLogo": "Logo wijzigen",
-      "changeAvatar": "Avatar wijzigen"
+      "changeAvatar": "Avatar wijzigen",
+      "logoLinked": "Logo gekoppeld",
+      "avatarLinked": "Avatar gekoppeld",
+      "linkError": "Kan document niet koppelen"
     },
     "validation": {
       "clientNameRequired": "Bedrijfsnaam is verplicht",

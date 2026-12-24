@@ -1951,7 +1951,11 @@
         "monthly": "Cambio de ingresos mensuales ({{currency}}): {{amount}}",
         "title": "Impacto en los contratos",
         "unreviewed": "Aún sin revisar",
-        "willChange": "Cambiará"
+        "willChange": "Cambiará",
+        "rateLine": "{{service}}: {{current}} → {{next}} / {{unit}}",
+        "userTypeRate": "{{userType}}: {{rate}} / hora (tarifa por tipo de usuario)",
+        "tierRate": "{{min}}–{{max}} unidades: {{rate}} / unidad (nivel configurado)",
+        "alreadyInvoiced": "Ya facturado: {{start}} – {{end}}"
       },
       "kind": {
         "product": "Producto",

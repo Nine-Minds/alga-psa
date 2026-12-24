@@ -534,6 +534,10 @@
   "identicalAllowlist": {
     "exact": [
       "AlgaPay",
+      "Aa",
+      "ACME Corp",
+      "LAN/WAN",
+      "Afrikaans",
       "true",
       "Import/export",
       "MacBook Air 13\"",

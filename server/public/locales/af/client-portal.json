@@ -544,7 +544,10 @@
       "resetExpiration": "1 uur",
       "verificationExpiration": "24 uur",
       "superadminRole": "Rol van superadministrateur"
-    }
+    },
+    "clientLogoAlt": "Kliëntlogo",
+    "logoAlt": "Logo",
+    "errorTitle": "Fout"
   },
   "account": {
     "title": "Rekening",
@@ -898,7 +901,10 @@
       "recropError": "Die vierkantige logo kon nie bygewerk word nie.",
       "fileNameLabel": "Gestoorde lêer",
       "changeLogo": "Verander logo",
-      "changeAvatar": "Verander profielprent"
+      "changeAvatar": "Verander profielprent",
+      "logoLinked": "Die logo is suksesvol gekoppel.",
+      "avatarLinked": "Die profielprent is suksesvol gekoppel.",
+      "linkError": "Die dokument kon nie gekoppel word nie."
     },
     "validation": {
       "clientNameRequired": "Die kliëntnaam word vereis.",

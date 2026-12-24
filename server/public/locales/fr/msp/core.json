@@ -137,7 +137,9 @@
     "collapseSection": "Réduire {{section}}",
     "expandSection": "Développer {{section}}",
     "appLogoAlt": "Logo {{appName}}",
-    "poweredBy": "Propulsé par"
+    "poweredBy": "Propulsé par",
+    "version": "Version {{version}}",
+    "poweredByVersion": "Propulsé par AlgaPSA v{{version}}"
   },
   "settings": {
     "sections": {
@@ -380,7 +382,8 @@
       "opportunity": "Nouvelle opportunité",
       "project": "Ajouter un projet",
       "service": "Ajouter un service"
-    }
+    },
+    "contactFallbackName": "Contact"
   },
   "rightSidebar": {
     "title": "Discussion",

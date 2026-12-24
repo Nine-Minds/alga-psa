@@ -870,7 +870,15 @@
       "target": "Datensatz",
       "technician": "Techniker",
       "unavailable": "Nicht mehr verfügbar",
-      "userProfile": "Benutzerprofil"
+      "userProfile": "Benutzerprofil",
+      "fields": {
+        "board_name": "Board-Name",
+        "description": "Beschreibung",
+        "enable_live_ticket_timer": "Live-Ticket-Timer",
+        "first_name": "Vorname",
+        "last_name": "Nachname",
+        "timezone": "Zeitzone"
+      }
     },
     "policy": {
       "access": "Zugriff",
@@ -929,7 +937,21 @@
       "viewOnly": "Nur Ansicht",
       "visibility": "Ticket-Sichtbarkeit",
       "whyTitle": "Warum kann jemand dies nicht sehen?",
-      "readOnly": "Sie können diese Konfiguration ansehen, aber nicht ändern."
+      "readOnly": "Sie können diese Konfiguration ansehen, aber nicht ändern.",
+      "reasons": {
+        "relationship_not_active": "Die Beziehung ist nicht aktiv.",
+        "workspace_unavailable": "Einer der Workspaces ist nicht verfügbar.",
+        "no_staff_assignment": "Diese Person ist dem Kunden nicht zugewiesen.",
+        "no_customer_grant": "Der Kunde hat dieses Board nicht geteilt.",
+        "grant_dormant_escalation_only": "Der Kunde teilt nur einzelne Tickets, die er eskaliert; die Board-Freigabe ruht.",
+        "home_permission_denied": "Dieser Person fehlt die Ticket-Berechtigung in Ihrem Workspace."
+      },
+      "layers": {
+        "lifecycle": "Beziehung",
+        "staff": "Zuweisung",
+        "grant": "Freigabe durch den Kunden",
+        "home": "Ihre Berechtigungen"
+      }
     },
     "sharedTasks": {
       "link": "Geteilte Aufgaben",

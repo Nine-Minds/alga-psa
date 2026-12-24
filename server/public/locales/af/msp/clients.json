@@ -358,7 +358,12 @@
       "partial": "Entra-sinchronisasie voltooi met probleme",
       "other": "Entra-sinchronisasie: {{status}}",
       "started": "Entra-sinchronisasie het vir hierdie kliënt begin."
-    }
+    },
+    "accountManagerHelp": "Kies die rekeningbestuurder vir hierdie kliënt",
+    "defaultContactMatchHelp": "Word gebruik wanneer die afsender van inkomende e-pos nie ’n bekende kontakpersoon is nie, maar wel via ’n gekonfigureerde domein vir inkomende e-pos by hierdie kliënt pas.",
+    "nameAliasesHelp": "Alternatiewe name vir hierdie kliënt soos dit in e-pos van derde partye verskyn (bv. onderwerpe van moniteringswaarskuwings). Reëls vir inkomende e-pos gebruik dit. Elke alternatiewe naam mag aan net een kliënt behoort.",
+    "nameAliasPlaceholder": "ACME Corp",
+    "slaPolicyHelp": "Kies die SLA-beleid vir hierdie kliënt"
   },
   "clientCommandCenter": {
     "cards": {

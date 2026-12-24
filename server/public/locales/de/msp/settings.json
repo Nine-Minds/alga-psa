@@ -3,7 +3,26 @@
     "unsavedChanges_one": "{{count}} ungespeicherte Änderung",
     "unsavedChanges_other": "{{count}} ungespeicherte Änderungen",
     "unsavedChanges_few": "{{count}} ungespeicherte Änderungen",
-    "unsavedChanges_many": "{{count}} ungespeicherte Änderungen"
+    "unsavedChanges_many": "{{count}} ungespeicherte Änderungen",
+    "loadError": "Eskalationskonfigurationen konnten nicht geladen werden",
+    "saveSuccess": "Eskalationsmanager erfolgreich aktualisiert",
+    "saveError": "Eskalationsmanager konnten nicht gespeichert werden",
+    "columns": {
+      "board": "Board",
+      "levelManager": "Manager Stufe {{level}}"
+    },
+    "noManager": "Keiner",
+    "title": "Eskalationsmanager",
+    "description": "Konfigurieren Sie Eskalationsmanager für jedes Board. Wenn ein Ticket einen Eskalationsschwellenwert erreicht, wird der zugewiesene Manager zum Ticket hinzugefügt und per In-App-Benachrichtigung und E-Mail informiert.",
+    "levels": {
+      "title": "Eskalationsstufen:",
+      "label": "Stufe {{level}}:",
+      "trigger": "Wird üblicherweise bei {{percent}} % der verstrichenen SLA-Zeit ausgelöst",
+      "triggerBreach": "Wird üblicherweise bei {{percent}} % der verstrichenen SLA-Zeit ausgelöst (Verstoß)",
+      "thresholdsHint": "Eskalationsschwellenwerte können pro Priorität in den Zielen der jeweiligen SLA-Richtlinie konfiguriert werden."
+    },
+    "noBoards": "Keine Boards gefunden. Erstellen Sie zuerst ein Board, um Eskalationsmanager zu konfigurieren.",
+    "refresh": "Aktualisieren"
   },
   "page": {
     "title": "Admin-Einstellungen"
@@ -306,7 +325,9 @@
         "revokeInvitation": "Einladung konnte nicht widerrufen werden",
         "invitationNotFound": "Einladung nicht gefunden oder bereits verwendet",
         "createContact": "Kontakt konnte nicht erstellt werden: {{reason}}",
-        "unknown": "Unbekannter Fehler"
+        "unknown": "Unbekannter Fehler",
+        "validateDeletion": "Löschung konnte nicht geprüft werden",
+        "deleteUser": "Benutzer konnte nicht gelöscht werden"
       }
     },
     "invitations": {
@@ -352,6 +373,10 @@
         "close": "Schließen",
         "unavailable": "Der effektive Zugriff kann für dieses Ticket in dieser Edition oder Konfiguration nicht geprüft werden."
       }
+    },
+    "list": {
+      "unnamedClient": "Unbenannter Kunde",
+      "thisUser": "diesen Benutzer"
     }
   },
   "userDetails": {
@@ -442,7 +467,8 @@
         "invalidWorkSchedule": "Arbeitszeiten müssen gültige Zeiträume sein, die nach ihrem Beginn enden."
       }
     },
-    "loading": "Benutzerdetails werden geladen..."
+    "loading": "Benutzerdetails werden geladen...",
+    "errorWithMessage": "Fehler: {{message}}"
   },
   "teams": {
     "title": "Teamverwaltung",
@@ -510,9 +536,11 @@
         "deleteFailed": "Team konnte nicht gelöscht werden",
         "updateName": "Teamname konnte nicht aktualisiert werden",
         "updateDescription": "Teambeschreibung konnte nicht aktualisiert werden",
-        "saveChanges": "Änderungen konnten nicht gespeichert werden. Bitte versuche es erneut."
+        "saveChanges": "Änderungen konnten nicht gespeichert werden. Bitte versuche es erneut.",
+        "validateDeletion": "Die Löschung des Teams konnte nicht geprüft werden."
       }
-    }
+    },
+    "thisTeam": "dieses Team"
   },
   "ticketing": {
     "title": "Ticket-Einstellungen",
@@ -684,7 +712,8 @@
           "label": "SLA-Richtlinie",
           "placeholder": "SLA-Richtlinie auswählen",
           "help": "Die SLA-Richtlinie, die auf Tickets in diesem Board angewendet wird",
-          "none": "Keine"
+          "none": "Keine",
+          "defaultOption": "{{name}} (Standard)"
         },
         "ticketStatusSetup": {
           "label": "Ticket-Status-Einrichtung",
@@ -790,7 +819,11 @@
         "urgencyDescription": "Dringlichkeitsstufen definieren, wie schnell das Problem gelöst werden muss",
         "priorityDescription": "Die Priorität wird aus Auswirkung und Dringlichkeit berechnet",
         "categories": {
-          "serviceRequest": "Serviceanfrage"
+          "serviceRequest": "Serviceanfrage",
+          "hardware": "Hardware",
+          "software": "Software",
+          "network": "Netzwerk",
+          "security": "Sicherheit"
         },
         "priorityMatrix": {
           "urgencyHeaderLine1": {
@@ -821,6 +854,38 @@
             "low": "Niedrig (4)",
             "planning": "Planung (5)"
           }
+        },
+        "subcategories": {
+          "server": "Server",
+          "desktopLaptop": "Desktop/Laptop",
+          "networkEquipment": "Netzwerkgeräte",
+          "printer": "Drucker",
+          "storage": "Speicher",
+          "mobileDevice": "Mobilgerät",
+          "operatingSystem": "Betriebssystem",
+          "businessApplication": "Geschäftsanwendung",
+          "database": "Datenbank",
+          "emailCollaboration": "E-Mail/Zusammenarbeit",
+          "securitySoftware": "Sicherheitssoftware",
+          "customApplication": "Benutzerdefinierte Anwendung",
+          "connectivity": "Konnektivität",
+          "vpn": "VPN",
+          "wiFi": "WLAN",
+          "internetAccess": "Internetzugang",
+          "lanWan": "LAN/WAN",
+          "firewall": "Firewall",
+          "malwareVirus": "Malware/Virus",
+          "unauthorizedAccess": "Unbefugter Zugriff",
+          "dataBreach": "Datenpanne",
+          "phishingSpam": "Phishing/Spam",
+          "policyViolation": "Richtlinienverstoß",
+          "accountLockout": "Konto gesperrt",
+          "accessRequest": "Zugriffsanfrage",
+          "newUserSetup": "Neue Benutzeranlage",
+          "softwareInstallation": "Softwareinstallation",
+          "equipmentRequest": "Geräteanfrage",
+          "informationRequest": "Informationsanfrage",
+          "changeRequest": "Änderungsanfrage"
         }
       },
       "messages": {
@@ -850,7 +915,9 @@
           "updateStatusFailed": "Boardstatus konnte nicht aktualisiert werden",
           "updateDefaultFailed": "Standard-Board konnte nicht aktualisiert werden",
           "hasEmailSenderRoute": "Board kann nicht gelöscht werden: Es hat eine eigene Route für ausgehende E-Mail-Absender. Entfernen Sie zuerst den Ticket-Absender im Board-Editor.",
-          "referencedByAutomations": "Board kann nicht gelöscht werden: Andere Einstellungen verweisen weiterhin darauf. Richten Sie diese zuerst auf ein anderes Board aus oder entfernen Sie sie."
+          "referencedByAutomations": "Board kann nicht gelöscht werden: Andere Einstellungen verweisen weiterhin darauf. Richten Sie diese zuerst auf ein anderes Board aus oder entfernen Sie sie.",
+          "loadSendersFailed": "Ticketabsender konnten nicht geladen werden.",
+          "cannotDelete": "Board kann nicht gelöscht werden"
         }
       },
       "closeRules": {
@@ -1400,7 +1467,8 @@
           "skipItem": "Diesen Eintrag überspringen",
           "importDifferentName": "Mit anderem Namen importieren:",
           "importDifferentOrder": "Mit Reihenfolge {{order}} importieren",
-          "resolve": "Mit Auflösungen importieren"
+          "resolve": "Mit Auflösungen importieren",
+          "summary": "Konflikt: {{reason}}"
         }
       },
       "messages": {
@@ -1454,7 +1522,11 @@
           "skipped": "{{count}} Status übersprungen ({{reason}})",
           "importFailed": "Status konnten nicht importiert werden",
           "defaultRequired": "Ein Status muss der Standard bleiben – legen Sie stattdessen einen anderen Status als Standard fest.",
-          "closedCannotBeDefault": "Ein abgeschlossener Status kann nicht der Standard für neue Interaktionen sein."
+          "closedCannotBeDefault": "Ein abgeschlossener Status kann nicht der Standard für neue Interaktionen sein.",
+          "updateFailed": "Der Status konnte nicht aktualisiert werden",
+          "updateDefaultFailed": "Standardstatus konnte nicht aktualisiert werden",
+          "deleteFailed": "Fehler beim Löschen des Status",
+          "skippedNames": "Übersprungen: {{names}}"
         }
       },
       "defaultLabels": {
@@ -1595,7 +1667,8 @@
       "warnings": {
         "expectSquare": "Dieses Bild ist deutlich breiter als hoch. Dieser Platz füllt quadratische Flächen — gemeint ist vermutlich der Platz für das breite Logo.",
         "expectWide": "Dieses Bild ist nahezu quadratisch. Der Platz für das breite Logo erwartet ein Querformat-Logo — ein quadratisches Zeichen gehört in den Platz darüber."
-      }
+      },
+      "saveFailed": "Branding-Einstellungen konnten nicht gespeichert werden"
     },
     "dashboardPreview": {
       "title": "Ihr Kundenportal",
@@ -1630,7 +1703,8 @@
       "upcomingShort": "Anstehend",
       "upcomingVisits": "Anstehende Besuche",
       "welcomeBack": "Willkommen zurück",
-      "workspaceSection": "Arbeitsbereich"
+      "workspaceSection": "Arbeitsbereich",
+      "clientName": "Ihr Kunde"
     },
     "signInPreview": {
       "portalTitle": "Kundenportal",
@@ -1663,7 +1737,9 @@
         "passwordPlaceholder": "Passwort eingeben",
         "forgotPassword": "Passwort vergessen?",
         "mspStaffLogin": "MSP-Mitarbeiter? Hier anmelden →"
-      }
+      },
+      "clientLogoAlt": "Unternehmenslogo",
+      "logoAlt": "Logo"
     },
     "domain": {
       "title": "Benutzerdefinierte Domain",
@@ -1811,7 +1887,9 @@
       "custom": {
         "label": "Benutzerdefiniert",
         "description": "Ihre eigenen Farben, unten bearbeitet."
-      }
+      },
+      "lightPreview": "{{pair}} hell",
+      "darkPreview": "{{pair}} dunkel"
     },
     "custom": {
       "title": "Eigenes Design",
@@ -1924,6 +2002,11 @@
     "help": {
       "defaultLanguage": "Gilt überall, sofern nicht durch die persönliche Präferenz eines Benutzers oder die konfigurierte Sprache eines Kunden überschrieben.",
       "availableLanguages": "Wählen Sie aus, welche Sprachen den Benutzern zur Auswahl stehen."
+    },
+    "messages": {
+      "defaultUpdated": "Standardsprache der Organisation auf {{language}} geändert",
+      "updateFailed": "Spracheinstellungen der Organisation konnten nicht aktualisiert werden",
+      "availableUpdateFailed": "Verfügbare Sprachen konnten nicht aktualisiert werden"
     }
   },
   "notifications": {
@@ -2067,7 +2150,8 @@
         "it": "Italienisch",
         "pl": "Polnisch",
         "pt": "Portugiesisch",
-        "sv": "Schwedisch"
+        "sv": "Schwedisch",
+        "af": "Afrikaans"
       }
     },
     "emailBranding": {
@@ -5136,7 +5220,9 @@
         "percentRange": "Muss zwischen 0 und 200 liegen",
         "policyNameRequired": "Richtlinienname ist erforderlich",
         "targetRequired": "Mindestens eine Priorität muss einen Zielwert für die Reaktions- oder Lösungszeit haben"
-      }
+      },
+      "editTitle": "SLA-Richtlinie bearbeiten",
+      "createTitle": "SLA-Richtlinie erstellen"
     },
     "policyList": {
       "actions": {
@@ -5283,7 +5369,14 @@
         "addHoliday": "Feiertag konnte nicht hinzugefügt werden",
         "deleteHoliday": "Feiertag konnte nicht gelöscht werden"
       }
-    }
+    },
+    "loading": {
+      "policies": "SLA-Richtlinien werden geladen...",
+      "businessHours": "Geschäftszeiten werden geladen...",
+      "pauseRules": "Pauseneinstellungen werden geladen...",
+      "escalation": "Eskalationseinstellungen werden geladen..."
+    },
+    "subtitle": "Konfigurieren Sie SLA-Richtlinien, Geschäftszeiten und Pausenregeln"
   },
   "clientPortalLanguage": {
     "title": "Client-Portal-Sprache",
@@ -5401,7 +5494,12 @@
     "description": "Ermöglichen Sie KI-Agenten, sich bei AlgaPSA anzumelden und mit den von Ihnen zugewiesenen Rollen zu agieren.",
     "errors": {
       "load": "MCP-Einstellungen konnten nicht geladen werden.",
-      "update": "MCP-Einstellungen konnten nicht aktualisiert werden."
+      "update": "MCP-Einstellungen konnten nicht aktualisiert werden.",
+      "notAvailable": "MCP-Einstellungen sind hier nicht verfügbar. Möglicherweise ist der MCP-Server deaktiviert.",
+      "sessionExpired": "Ihre Sitzung ist abgelaufen. Melden Sie sich erneut an.",
+      "status": "Etwas ist schiefgelaufen ({{status}}).",
+      "popupBlocked": "Pop-up blockiert – erlauben Sie Pop-ups für diese Website und versuchen Sie es erneut.",
+      "connectFailed": "Verbindung fehlgeschlagen."
     },
     "status": {
       "active": "Aktiv",
@@ -5439,7 +5537,8 @@
         "audienceWhy": "Token, die Ihr Anbieter für andere Apps ausgestellt hat, werden hier nicht akzeptiert.",
         "subjectClaimHelp": "Leer lassen, sofern Ihr Anbieter nichts anderes vorgibt.",
         "issuer": "Aussteller",
-        "jwksUri": "URL für Signaturschlüssel"
+        "jwksUri": "URL für Signaturschlüssel",
+        "subjectClaimPlaceholder": "azp (Standard)"
       },
       "actions": {
         "add": "Anbieter hinzufügen"
@@ -5992,7 +6091,8 @@
     },
     "errors": {
       "saveFailed": "Einstellungen konnten nicht gespeichert werden"
-    }
+    },
+    "updateFailed": "Standardsprache des Kundenportals konnte nicht aktualisiert werden"
   },
   "enums": {
     "locale": {

@@ -318,7 +318,25 @@
     "bulkTagsSuccess_many": "Etikette by {{count}} take gevoeg",
     "tasksLoadFailed": "Kon nie die projektake laai nie.",
     "checklistLabel": "Kontrolelys:",
-    "phasesLoadFailed": "Kon nie die projekfases laai nie."
+    "phasesLoadFailed": "Kon nie die projekfases laai nie.",
+    "taskMoveFailed": "Die taak kon nie geskuif word nie.",
+    "initialDataLoadFailed": "Die aanvanklike data kon nie gelaai word nie.",
+    "phaseTasksLoadFailed": "Die take vir die gekose fase kon nie gelaai word nie.",
+    "taskLoadFailed": "Die taak kon nie gelaai word nie.",
+    "tasksMoveFailed": "Die take kon nie geskuif word nie.",
+    "phaseReorderFailed": "Die fasevolgorde kon nie verander word nie.",
+    "taskAddFailed": "Die nuwe taak kon nie bygevoeg word nie. Probeer weer.",
+    "taskUpdateFailed": "Die taak kon nie bygewerk word nie.",
+    "taskAssigneeUpdateFailed": "Die taak se toegewysde persoon kon nie bygewerk word nie. Probeer weer.",
+    "taskUpdateFailedRetry": "Die taak kon nie bygewerk word nie. Probeer weer.",
+    "dependencyAddFailed": "Die afhanklikheid kon nie bygevoeg word nie. Probeer weer.",
+    "dependencyRemoveFailed": "Die afhanklikheid kon nie verwyder word nie. Probeer weer.",
+    "phaseUpdateFailed": "Die fase kon nie bygewerk word nie. Probeer weer.",
+    "phaseDeleteFailed": "Die fase kon nie geskrap word nie. Probeer weer.",
+    "tasksReorderFailed": "Die taakvolgorde kon nie verander word nie.",
+    "taskDuplicateLoadFailed": "Die taakbesonderhede vir die duplikaat kon nie gelaai word nie.",
+    "taskDuplicateFailed": "Die taak kon nie gedupliseer word nie.",
+    "taskDeleteFailed": "Die taak kon nie geskrap word nie."
   },
   "taskForm": {
     "addTitle": "Voeg nuwe taak by",
@@ -789,7 +807,8 @@
     "statusFallbackTooltip": "Die verstekstatus vir hierdie fase word gebruik.",
     "inPhaseBadge": "in {{phase}}",
     "taskCountLabel_few": "({{count}} take)",
-    "taskCountLabel_many": "({{count}} take)"
+    "taskCountLabel_many": "({{count}} take)",
+    "unnamedStatus": "Sonder naam"
   },
   "dialogs": {
     "moveTask": {
@@ -1030,7 +1049,17 @@
       "rename_impact_following": "Kolomme in {{projects}} wat dadelik die nuwe naam kry: {{columns}}.",
       "rename_impact_keeping": "Kolomme in {{projects}} wat die naam “{{name}}” behou: {{columns}}. Hierdie kolomme is nie aan dié status in u taakstatusbiblioteek gekoppel nie. Die ou naam sal dus in die projekte se verslae verskyn totdat u die kolom daar hernoem.",
       "rename_impact_more": "en nog {{remaining}}",
-      "rename_impact_none": "Hierdie status word nog in geen projek as ’n kolom gebruik nie."
+      "rename_impact_none": "Hierdie status word nog in geen projek as ’n kolom gebruik nie.",
+      "unnamed": "Status sonder naam",
+      "icon_categories": {
+        "Status": "Status",
+        "Progress": "Vordering",
+        "Tasks": "Take",
+        "Time": "Tyd",
+        "Markers": "Merkers",
+        "Alerts": "Waarskuwings",
+        "Actions": "Aksies"
+      }
     }
   },
   "templates": {
@@ -1062,7 +1091,12 @@
       "replace_failed": "Die statuskolom kon nie vervang word nie.",
       "repair_status_columns": "Herstel statuskolomme",
       "unresolved_apply_guard": "Statuskolomme wat herstel moet word ({{count}})",
-      "pending_row_hint": "Vul die leë statuskolom in voordat u nog een byvoeg."
+      "pending_row_hint": "Vul die leë statuskolom in voordat u nog een byvoeg.",
+      "add_failed": "Die statuskolom kon nie bygevoeg word nie.",
+      "remove_failed": "Die statuskolom kon nie verwyder word nie.",
+      "reorder_failed": "Die volgorde van die statuskolomme kon nie verander word nie.",
+      "copy_failed": "Die sjabloon se verstekwaardes kon nie gekopieer word nie.",
+      "revert_failed": "Die fase se statusse kon nie teruggestel word nie."
     },
     "list": {
       "title": "Projeksjablone",
@@ -1289,7 +1323,8 @@
       "additionalAgentsLabel": "Bykomende agente",
       "additionalAgentsHelp": "Bykomende spanlede om aan hierdie taak toe te wys",
       "assignedWhenApplied": "Hierdie gebruiker sal toegewys word wanneer die sjabloon toegepas word.",
-      "dependenciesLabel": "Afhanklikhede"
+      "dependenciesLabel": "Afhanklikhede",
+      "newDependency": "Nuut"
     },
     "wizard": {
       "next": "Volgende",
@@ -1388,7 +1423,9 @@
         "estimatedHours": "Geraamde ure",
         "taskDetailsByPhase": "Taakbesonderhede per fase",
         "readyToCreate": "Gereed om te skep",
-        "readyDescription": "Sodra u hierdie sjabloon geskep het, kan u dit gebruik om vinnig nuwe projekte met dieselfde struktuur te begin. Klik op “{{action}}” om klaar te maak."
+        "readyDescription": "Sodra u hierdie sjabloon geskep het, kan u dit gebruik om vinnig nuwe projekte met dieselfde struktuur te begin. Klik op “{{action}}” om klaar te maak.",
+        "itemCount_one": "{{count}} item",
+        "itemCount_other": "{{count}} items"
       },
       "clientPortal": {
         "title": "Sigbaarheid in die kliënteportaal",
@@ -1506,7 +1543,13 @@
     "loading": "Laai tans...",
     "empty": "Nog geen opmerkings nie. Wees die eerste om ’n opmerking te maak!",
     "loadError": "Die opmerkings kon nie gelaai word nie.",
-    "retry": "Probeer weer"
+    "retry": "Probeer weer",
+    "audiences": {
+      "requester": "Versoeker en IT",
+      "shared_it": "Met IT-spanne gedeel",
+      "organization_private": "Slegs ons organisasie"
+    },
+    "deletedPlaceholder": "[geskrap]"
   },
   "taskStatusSelect": {
     "ariaLabel": "Taakstatus",
@@ -1600,7 +1643,8 @@
     "nameRequired": "’n Statusnaam word vereis.",
     "duplicateName": "’n Status met hierdie naam bestaan reeds.",
     "createdSuccess": "Status “{{name}}” suksesvol geskep",
-    "createFailed": "Die status kon nie geskep word nie."
+    "createFailed": "Die status kon nie geskep word nie.",
+    "clickToChangeColor": "Klik om kleur te verander"
   },
   "dependencies": {
     "dependsOn": "Hang af van",
@@ -2268,5 +2312,9 @@
     }
   },
   "allOpenProjects": "Alle oop projekte",
-  "allClosedProjects": "Alle afgeslote projekte"
+  "allClosedProjects": "Alle afgeslote projekte",
+  "taskList": {
+    "clickToEdit": "Klik om te wysig"
+  },
+  "taskCompletionHelp": "Wys die persentasie voltooide take in die hele projek"
 }

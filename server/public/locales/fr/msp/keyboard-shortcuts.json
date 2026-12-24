@@ -56,7 +56,10 @@
     "hint": "Survolez une touche pour un aperçu, cliquez pour réassigner. Activez les couches de modificateurs ci-dessus pour voir les raccourcis préfixés.",
     "modified": "Modifié",
     "notSet": "Non défini",
-    "modHint": "mod correspond à {{modKey}} sur cet appareil"
+    "modHint": "mod correspond à {{modKey}} sur cet appareil",
+    "layers": {
+      "plain": "Sans modificateur"
+    }
   },
   "help": {
     "title": "Raccourcis clavier",
@@ -432,5 +435,10 @@
       "recordPrompt": "Enregistrer une macro : appuyez sur un registre",
       "playPrompt": "Exécuter une macro : appuyez sur un registre"
     }
+  },
+  "profiles": {
+    "default": "Par défaut",
+    "vim": "Style Vim",
+    "emacs": "Style Emacs"
   }
 }

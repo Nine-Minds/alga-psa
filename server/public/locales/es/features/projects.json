@@ -318,7 +318,25 @@
     "bulkTagsSuccess_many": "Etiquetas añadidas a {{count}} tareas",
     "tasksLoadFailed": "No se pudieron cargar las tareas del proyecto",
     "checklistLabel": "Lista de verificación:",
-    "phasesLoadFailed": "No se pudieron cargar las fases del proyecto"
+    "phasesLoadFailed": "No se pudieron cargar las fases del proyecto",
+    "taskMoveFailed": "Error al mover la tarea",
+    "initialDataLoadFailed": "No se pudieron cargar los datos iniciales",
+    "phaseTasksLoadFailed": "No se pudieron cargar las tareas de la fase seleccionada",
+    "taskLoadFailed": "No se pudo cargar la tarea",
+    "tasksMoveFailed": "No se pudieron mover las tareas",
+    "phaseReorderFailed": "Error al reordenar la fase",
+    "taskAddFailed": "No se pudo agregar la nueva tarea. Inténtelo de nuevo.",
+    "taskUpdateFailed": "No se pudo actualizar la tarea",
+    "taskAssigneeUpdateFailed": "No se pudo actualizar la persona asignada a la tarea. Inténtelo de nuevo.",
+    "taskUpdateFailedRetry": "No se pudo actualizar la tarea. Inténtelo de nuevo.",
+    "dependencyAddFailed": "No se pudo agregar la dependencia. Inténtelo de nuevo.",
+    "dependencyRemoveFailed": "No se pudo eliminar la dependencia. Inténtelo de nuevo.",
+    "phaseUpdateFailed": "No se pudo actualizar la fase. Inténtelo de nuevo.",
+    "phaseDeleteFailed": "No se pudo eliminar la fase. Inténtelo de nuevo.",
+    "tasksReorderFailed": "No se pudieron reordenar las tareas",
+    "taskDuplicateLoadFailed": "No se pudieron cargar los detalles de la tarea para duplicarla.",
+    "taskDuplicateFailed": "Error al duplicar la tarea.",
+    "taskDeleteFailed": "No se pudo eliminar la tarea."
   },
   "taskForm": {
     "addTitle": "Agregar tarea",
@@ -789,7 +807,8 @@
     "statusFallbackTooltip": "Usando el estado predeterminado de respaldo para esta fase.",
     "inPhaseBadge": "en {{phase}}",
     "taskCountLabel_few": "({{count}} tareas)",
-    "taskCountLabel_many": "({{count}} tareas)"
+    "taskCountLabel_many": "({{count}} tareas)",
+    "unnamedStatus": "Sin nombre"
   },
   "dialogs": {
     "moveTask": {
@@ -1030,7 +1049,17 @@
       "rename_impact_following": "Adopta este cambio de nombre de inmediato: {{columns}} columna(s) en {{projects}}.",
       "rename_impact_keeping": "Conserva el nombre «{{name}}»: {{columns}} columna(s) en {{projects}}. Estas columnas no están vinculadas a este estado de su Biblioteca de estados de tareas, por lo que esos proyectos seguirán informando el nombre anterior hasta que cambie el nombre de la columna allí.",
       "rename_impact_more": "y {{remaining}} más",
-      "rename_impact_none": "Este estado todavía no se usa como columna en ningún proyecto."
+      "rename_impact_none": "Este estado todavía no se usa como columna en ningún proyecto.",
+      "unnamed": "Estado sin nombre",
+      "icon_categories": {
+        "Status": "Estado",
+        "Progress": "Progreso",
+        "Tasks": "Tareas",
+        "Time": "Tiempo",
+        "Markers": "Marcadores",
+        "Alerts": "Alertas",
+        "Actions": "Acciones"
+      }
     }
   },
   "templates": {
@@ -1062,7 +1091,12 @@
       "replace_failed": "No se pudo reemplazar la columna de estado",
       "repair_status_columns": "Reparar columnas de estado",
       "unresolved_apply_guard": "Las columnas de estado requieren reparación ({{count}})",
-      "pending_row_hint": "Complete la columna de estado vacía antes de agregar otra."
+      "pending_row_hint": "Complete la columna de estado vacía antes de agregar otra.",
+      "add_failed": "No se pudo agregar la columna de estado",
+      "remove_failed": "No se pudo quitar la columna de estado",
+      "reorder_failed": "No se pudieron reordenar las columnas de estado",
+      "copy_failed": "No se pudieron copiar los valores predeterminados de la plantilla",
+      "revert_failed": "No se pudieron restablecer los estados de la fase"
     },
     "list": {
       "title": "Plantillas de proyecto",
@@ -1289,7 +1323,8 @@
       "additionalAgentsLabel": "Agentes adicionales",
       "additionalAgentsHelp": "Miembros adicionales del equipo asignados a esta tarea",
       "assignedWhenApplied": "Este usuario se asignará cuando se aplique la plantilla",
-      "dependenciesLabel": "Dependencias"
+      "dependenciesLabel": "Dependencias",
+      "newDependency": "Nueva"
     },
     "wizard": {
       "next": "Siguiente",
@@ -1386,7 +1421,9 @@
         "estimatedHours": "Horas est.",
         "taskDetailsByPhase": "Detalles de tareas por fase",
         "readyToCreate": "Listo para crear",
-        "readyDescription": "Una vez que cree esta plantilla, podrá usarla para iniciar rápidamente nuevos proyectos con esta estructura. Haga clic en «{{action}}» para finalizar."
+        "readyDescription": "Una vez que cree esta plantilla, podrá usarla para iniciar rápidamente nuevos proyectos con esta estructura. Haga clic en «{{action}}» para finalizar.",
+        "itemCount_one": "{{count}} elemento",
+        "itemCount_other": "{{count}} elementos"
       },
       "clientPortal": {
         "title": "Visibilidad en el portal del cliente",
@@ -1532,7 +1569,13 @@
     "loading": "Cargando...",
     "empty": "Aún no hay comentarios. ¡Sé el primero en comentar!",
     "loadError": "No se pudieron cargar los comentarios.",
-    "retry": "Reintentar"
+    "retry": "Reintentar",
+    "audiences": {
+      "requester": "Solicitante y TI",
+      "shared_it": "Compartido con los equipos de TI",
+      "organization_private": "Solo nuestra organización"
+    },
+    "deletedPlaceholder": "[eliminado]"
   },
   "clientPortal": {
     "clientsWillSee": "Los clientes verán:",
@@ -1600,7 +1643,8 @@
     "nameRequired": "El nombre del estado es obligatorio",
     "duplicateName": "Ya existe un estado con este nombre",
     "createdSuccess": "Estado \"{{name}}\" creado correctamente",
-    "createFailed": "Error al crear el estado"
+    "createFailed": "Error al crear el estado",
+    "clickToChangeColor": "Haga clic para cambiar el color"
   },
   "dependencies": {
     "dependsOn": "Depende de",
@@ -2268,5 +2312,9 @@
     }
   },
   "allOpenProjects": "Todos los proyectos abiertos",
-  "allClosedProjects": "Todos los proyectos cerrados"
+  "allClosedProjects": "Todos los proyectos cerrados",
+  "taskList": {
+    "clickToEdit": "Haga clic para editar"
+  },
+  "taskCompletionHelp": "Muestra el porcentaje de tareas completadas en todo el proyecto"
 }

@@ -548,7 +548,10 @@
       "resetExpiration": "1 godzina",
       "verificationExpiration": "24 godziny",
       "superadminRole": "Rola superadministratora"
-    }
+    },
+    "clientLogoAlt": "Logo klienta",
+    "logoAlt": "Logotyp",
+    "errorTitle": "Błąd"
   },
   "account": {
     "title": "Konto",
@@ -902,7 +905,10 @@
       "recropError": "Nie udało się zaktualizować znaku.",
       "fileNameLabel": "Zapisany plik",
       "changeLogo": "Zmień logo",
-      "changeAvatar": "Zmień awatar"
+      "changeAvatar": "Zmień awatar",
+      "logoLinked": "Logo zostało powiązane",
+      "avatarLinked": "Awatar został powiązany",
+      "linkError": "Nie udało się powiązać dokumentu"
     },
     "validation": {
       "clientNameRequired": "Nazwa klienta jest wymagana",

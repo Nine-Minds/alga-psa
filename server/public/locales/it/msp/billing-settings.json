@@ -1951,7 +1951,11 @@
         "monthly": "Variazione dei ricavi mensili ({{currency}}): {{amount}}",
         "title": "Impatto sui contratti",
         "unreviewed": "Non ancora rivisto",
-        "willChange": "Cambierà"
+        "willChange": "Cambierà",
+        "rateLine": "{{service}}: {{current}} → {{next}} / {{unit}}",
+        "userTypeRate": "{{userType}}: {{rate}} / ora (tariffa per tipo di utente)",
+        "tierRate": "{{min}}–{{max}} unità: {{rate}} / unità (fascia configurata)",
+        "alreadyInvoiced": "Già fatturato: {{start}} – {{end}}"
       },
       "kind": {
         "product": "Prodotto",

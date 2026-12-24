@@ -318,7 +318,25 @@
     "bulkTagsSuccess_many": "Étiquettes ajoutées à {{count}} tâches",
     "tasksLoadFailed": "Impossible de charger les tâches du projet",
     "checklistLabel": "Liste de contrôle :",
-    "phasesLoadFailed": "Impossible de charger les phases du projet"
+    "phasesLoadFailed": "Impossible de charger les phases du projet",
+    "taskMoveFailed": "Échec du déplacement de la tâche",
+    "initialDataLoadFailed": "Échec du chargement des données initiales",
+    "phaseTasksLoadFailed": "Échec du chargement des tâches de la phase sélectionnée",
+    "taskLoadFailed": "Échec du chargement de la tâche",
+    "tasksMoveFailed": "Échec du déplacement des tâches",
+    "phaseReorderFailed": "Échec du réordonnancement de la phase",
+    "taskAddFailed": "Impossible d’ajouter la nouvelle tâche. Veuillez réessayer.",
+    "taskUpdateFailed": "Impossible de mettre à jour la tâche",
+    "taskAssigneeUpdateFailed": "Impossible de mettre à jour la personne affectée à la tâche. Veuillez réessayer.",
+    "taskUpdateFailedRetry": "Impossible de mettre à jour la tâche. Veuillez réessayer.",
+    "dependencyAddFailed": "Impossible d’ajouter la dépendance. Veuillez réessayer.",
+    "dependencyRemoveFailed": "Impossible de supprimer la dépendance. Veuillez réessayer.",
+    "phaseUpdateFailed": "Impossible de mettre à jour la phase. Veuillez réessayer.",
+    "phaseDeleteFailed": "Impossible de supprimer la phase. Veuillez réessayer.",
+    "tasksReorderFailed": "Échec du réordonnancement des tâches",
+    "taskDuplicateLoadFailed": "Échec du chargement des détails de la tâche à dupliquer.",
+    "taskDuplicateFailed": "Échec de la duplication de la tâche.",
+    "taskDeleteFailed": "Échec de la suppression de la tâche."
   },
   "taskForm": {
     "addTitle": "Ajouter une tâche",
@@ -789,7 +807,8 @@
     "statusFallbackTooltip": "Utilisation du statut de repli par défaut pour cette phase.",
     "inPhaseBadge": "dans {{phase}}",
     "taskCountLabel_few": "({{count}} tâches)",
-    "taskCountLabel_many": "({{count}} tâches)"
+    "taskCountLabel_many": "({{count}} tâches)",
+    "unnamedStatus": "Sans nom"
   },
   "dialogs": {
     "moveTask": {
@@ -1030,7 +1049,17 @@
       "rename_impact_following": "Reprend ce renommage immédiatement : {{columns}} colonne(s) dans {{projects}}.",
       "rename_impact_keeping": "Conserve le nom « {{name}} » : {{columns}} colonne(s) dans {{projects}}. Ces colonnes ne sont pas liées à ce statut de votre Bibliothèque des statuts de tâches, donc ces projets continueront d’afficher l’ancien nom jusqu’à ce que vous renommiez la colonne sur place.",
       "rename_impact_more": "et {{remaining}} de plus",
-      "rename_impact_none": "Ce statut n'est encore utilisé comme colonne dans aucun projet."
+      "rename_impact_none": "Ce statut n'est encore utilisé comme colonne dans aucun projet.",
+      "unnamed": "Statut sans nom",
+      "icon_categories": {
+        "Status": "Statut",
+        "Progress": "Progression",
+        "Tasks": "Tâches",
+        "Time": "Temps",
+        "Markers": "Marqueurs",
+        "Alerts": "Alertes",
+        "Actions": "Actions"
+      }
     }
   },
   "templates": {
@@ -1062,7 +1091,12 @@
       "replace_failed": "Échec du remplacement de la colonne de statut",
       "repair_status_columns": "Réparer les colonnes de statut",
       "unresolved_apply_guard": "Les colonnes de statut doivent être réparées ({{count}})",
-      "pending_row_hint": "Complétez la colonne de statut vide avant d’en ajouter une autre."
+      "pending_row_hint": "Complétez la colonne de statut vide avant d’en ajouter une autre.",
+      "add_failed": "Impossible d’ajouter la colonne de statut",
+      "remove_failed": "Impossible de supprimer la colonne de statut",
+      "reorder_failed": "Impossible de réordonner les colonnes de statut",
+      "copy_failed": "Impossible de copier les valeurs par défaut du modèle",
+      "revert_failed": "Impossible de rétablir les statuts de la phase"
     },
     "list": {
       "title": "Modèles de projet",
@@ -1289,7 +1323,8 @@
       "additionalAgentsLabel": "Agents supplémentaires",
       "additionalAgentsHelp": "Membres d'équipe supplémentaires à affecter à cette tâche",
       "assignedWhenApplied": "Cet utilisateur sera affecté lorsque le modèle sera appliqué",
-      "dependenciesLabel": "Dépendances"
+      "dependenciesLabel": "Dépendances",
+      "newDependency": "Nouvelle"
     },
     "wizard": {
       "next": "Suivant",
@@ -1386,7 +1421,9 @@
         "estimatedHours": "Heures estimées",
         "taskDetailsByPhase": "Détails des tâches par phase",
         "readyToCreate": "Prêt à créer",
-        "readyDescription": "Une fois ce modèle créé, vous pourrez l'utiliser pour démarrer rapidement de nouveaux projets avec cette structure. Cliquez sur « {{action}} » pour terminer."
+        "readyDescription": "Une fois ce modèle créé, vous pourrez l'utiliser pour démarrer rapidement de nouveaux projets avec cette structure. Cliquez sur « {{action}} » pour terminer.",
+        "itemCount_one": "{{count}} élément",
+        "itemCount_other": "{{count}} éléments"
       },
       "clientPortal": {
         "title": "Visibilité sur le portail client",
@@ -1532,7 +1569,13 @@
     "loading": "Chargement...",
     "empty": "Pas encore de commentaires. Soyez le premier à commenter !",
     "loadError": "Impossible de charger les commentaires.",
-    "retry": "Réessayer"
+    "retry": "Réessayer",
+    "audiences": {
+      "requester": "Demandeur et informatique",
+      "shared_it": "Partagé avec les équipes informatiques",
+      "organization_private": "Notre organisation uniquement"
+    },
+    "deletedPlaceholder": "[supprimé]"
   },
   "clientPortal": {
     "clientsWillSee": "Les clients verront :",
@@ -1600,7 +1643,8 @@
     "nameRequired": "Le nom du statut est requis",
     "duplicateName": "Un statut avec ce nom existe déjà",
     "createdSuccess": "Statut \"{{name}}\" créé avec succès",
-    "createFailed": "Échec de la création du statut"
+    "createFailed": "Échec de la création du statut",
+    "clickToChangeColor": "Cliquer pour changer la couleur"
   },
   "dependencies": {
     "dependsOn": "Dépend de",
@@ -2268,5 +2312,9 @@
     }
   },
   "allOpenProjects": "Tous les projets ouverts",
-  "allClosedProjects": "Tous les projets clôturés"
+  "allClosedProjects": "Tous les projets clôturés",
+  "taskList": {
+    "clickToEdit": "Cliquer pour modifier"
+  },
+  "taskCompletionHelp": "Affiche le pourcentage de tâches terminées sur l’ensemble du projet"
 }

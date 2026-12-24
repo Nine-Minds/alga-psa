@@ -2415,7 +2415,14 @@
       "SKU: {{sku}}",
       "Pool",
       "Provider",
-      "Team: {{name}}"
+      "Team: {{name}}",
+      "Aa",
+      "ACME Corp",
+      "LAN/WAN",
+      "tenant:",
+      "Polling",
+      "Database",
+      "Afrikaans"
     ],
     "caseInsensitive": [
       "account",

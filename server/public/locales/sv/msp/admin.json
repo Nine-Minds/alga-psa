@@ -168,7 +168,8 @@
         "label": "Avsändarpostlåda",
         "placeholder": "Välj en ansluten Microsoft 365-postlåda",
         "none": "Lägg först till och auktorisera en Microsoft 365-anslutning på fliken Inkommande e-post.",
-        "help": "Meddelanden skickas från den här postlådan via Microsoft Graph och sparas i Skickat. Återanslut befintliga postlådor för att bevilja Mail.Send."
+        "help": "Meddelanden skickas från den här postlådan via Microsoft Graph och sparas i Skickat. Återanslut befintliga postlådor för att bevilja Mail.Send.",
+        "loadFailed": "Det gick inte att läsa in Microsoft 365-postlådor"
       }
     },
     "domains": {
@@ -271,6 +272,11 @@
         "saveFailed": "Det gick inte att lägga till avsändaren. Kontrollera adressen och försök igen.",
         "duplicateRoute": "Den avsändarroutningen finns redan.",
         "saveRoutingFailed": "Det gick inte att spara avsändarroutningen. Försök igen."
+      },
+      "status": {
+        "unverified": "Overifierad",
+        "verified": "Verifierad",
+        "failed": "Misslyckades"
       }
     }
   },

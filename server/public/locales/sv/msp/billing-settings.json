@@ -1951,7 +1951,11 @@
         "monthly": "Förändring av månadsintäkt ({{currency}}): {{amount}}",
         "title": "Påverkan på avtal",
         "unreviewed": "Inte granskade ännu",
-        "willChange": "Kommer att ändras"
+        "willChange": "Kommer att ändras",
+        "rateLine": "{{service}}: {{current}} → {{next}} / {{unit}}",
+        "userTypeRate": "{{userType}}: {{rate}} / timme (pris per användartyp)",
+        "tierRate": "{{min}}–{{max}} enheter: {{rate}} / enhet (konfigurerad prisnivå)",
+        "alreadyInvoiced": "Redan fakturerat: {{start}} – {{end}}"
       },
       "kind": {
         "product": "Produkt",

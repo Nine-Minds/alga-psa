@@ -591,7 +591,12 @@
       "fromTicketView": "Zeit auf diesem Ticket. Bei Bedarf anpassen.",
       "chip": "Mit diesem Kommentar erfasste Zeit",
       "unavailableScheduled": "Mit einem geplanten Kommentar kann keine Zeit erfasst werden"
-    }
+    },
+    "publishTimeRequired": "Wählen Sie einen Veröffentlichungszeitpunkt",
+    "publishTimeInPast": "Wählen Sie einen Veröffentlichungszeitpunkt in der Zukunft",
+    "publishTimeInvalid": "Wählen Sie einen gültigen Veröffentlichungszeitpunkt",
+    "publishesTimeZone": "Veröffentlichung: {{timeZone}}",
+    "deletedPlaceholder": "[gelöscht]"
   },
   "responseState": {
     "awaitingYourResponse": "Warten auf Ihre Antwort",
@@ -1953,12 +1958,15 @@
       "modes": {
         "sync_updates": "Aktualisierungen synchronisieren",
         "link_only": "Nur verknüpfen"
-      }
+      },
+      "childBanner": "Dieses Ticket ist unter {{ticket}} gebündelt."
     },
     "autoClose": "Wird am {{date}} automatisch geschlossen, sofern keine neue Aktivität erfolgt.",
     "autoCloseWarned": "Der Kunde wurde benachrichtigt.",
     "duplicatedFrom": "Dupliziert von #{{number}}",
-    "fromTemplate": "Aus Vorlage: {{name}}"
+    "fromTemplate": "Aus Vorlage: {{name}}",
+    "checklistProgress_one": "{{done}} von {{count}} erforderlichen Checklistenpunkt erledigt",
+    "checklistProgress_other": "{{done}} von {{count}} erforderlichen Checklistenpunkten erledigt"
   },
   "invalidTicketData": "Ungültige Ticketdaten",
   "timeEntries": {
@@ -3438,7 +3446,8 @@
     "toggleChildren": "Untertickets des Bündels ein-/ausblenden",
     "bundledTo": "Gebündelt → {{ticketNumber}}",
     "master": "Hauptticket",
-    "openChildrenShort": "offen"
+    "openChildrenShort": "offen",
+    "masterCount": "Bündel · {{childCount}}"
   },
   "statusChange": {
     "title": "Ticketstatus aktualisieren",

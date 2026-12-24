@@ -108,6 +108,14 @@
     },
     "values": {
       "unassigned": "Nieprzypisany"
+    },
+    "assetTypes": {
+      "workstation": "Stacja robocza",
+      "server": "Serwer",
+      "network_device": "Urządzenie sieciowe",
+      "mobile_device": "Urządzenie mobilne",
+      "printer": "Drukarka",
+      "unknown": "Nieznany"
     }
   },
   "assetDashboard": {
@@ -1293,7 +1301,8 @@
       "taniumCriticality": "Krytyczność Tanium"
     },
     "values": {
-      "never": "Nigdy"
+      "never": "Nigdy",
+      "unknown": "Nieznany"
     },
     "empty": {
       "title": "Najważniejsze elementy RMM",
@@ -1429,10 +1438,14 @@
       "noneScheduled": "Brak zaplanowanych"
     },
     "actions": {
-      "scheduleMaintenance": "Zaplanuj konserwację"
+      "scheduleMaintenance": "Zaplanuj konserwację",
+      "pause": "Wstrzymaj plan konserwacji",
+      "reactivate": "Aktywuj ponownie plan konserwacji"
     },
     "errors": {
-      "deleteFailed": "Nie udało się usunąć harmonogramu konserwacji"
+      "deleteFailed": "Nie udało się usunąć harmonogramu konserwacji",
+      "noOpenOccurrence": "Nie znaleziono otwartego wystąpienia konserwacji dla tego harmonogramu",
+      "completeFailed": "Nie udało się ukończyć konserwacji"
     },
     "table": {
       "scheduleName": "Nazwa harmonogramu",
@@ -1715,7 +1728,13 @@
     "errors": {
       "performedDateRequired": "Wymagana jest data wykonania.",
       "completeFailed": "Nie udało się ukończyć konserwacji."
-    }
+    },
+    "nextDue": "Od tej daty ukończenia następny termin przesuwa się na {{date}}.",
+    "nextDueUnavailable": "Nie można obliczyć następnego terminu na podstawie tej daty ukończenia.",
+    "complete": "Ukończ",
+    "performedDate": "Data wykonania",
+    "checklist": "Lista kontrolna",
+    "notes": "Notatki"
   },
   "relatedAssetsTab": {
     "title": "Powiązane zasoby ({{count}})",
@@ -1990,7 +2009,8 @@
     "owner": "Właściciel",
     "ownerMsp": "MSP",
     "physicalLocation": "Lokalizacja fizyczna",
-    "inCustody": "W przechowaniu"
+    "inCustody": "W przechowaniu",
+    "diskFree": "{{free}} GB wolne z {{total}} GB"
   },
   "assetTimeline": {
     "title": "Oś czasu",

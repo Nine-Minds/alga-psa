@@ -2454,7 +2454,10 @@
       "{{kilobytes}} KB",
       "SHA-256",
       "{{value}} h",
-      "SKU: {{sku}}"
+      "SKU: {{sku}}",
+      "Aa",
+      "ACME Corp",
+      "LAN/WAN"
     ],
     "caseInsensitive": [
       "api",

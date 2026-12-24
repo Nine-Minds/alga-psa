@@ -137,7 +137,9 @@
     "collapseSection": "{{section}} samenvouwen",
     "expandSection": "{{section}} uitvouwen",
     "appLogoAlt": "{{appName}}-logo",
-    "poweredBy": "Mogelijk gemaakt door"
+    "poweredBy": "Mogelijk gemaakt door",
+    "version": "Versie {{version}}",
+    "poweredByVersion": "Mogelijk gemaakt door AlgaPSA v{{version}}"
   },
   "settings": {
     "sections": {
@@ -380,7 +382,8 @@
       "opportunity": "Nieuwe kans",
       "project": "Nieuw project toevoegen",
       "service": "Nieuwe dienst toevoegen"
-    }
+    },
+    "contactFallbackName": "Contact"
   },
   "rightSidebar": {
     "title": "Chat",

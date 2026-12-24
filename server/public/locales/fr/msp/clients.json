@@ -358,7 +358,12 @@
       "partial": "Synchronisation Entra terminée avec des problèmes",
       "other": "Synchronisation Entra : {{status}}",
       "started": "Synchronisation Entra démarrée pour ce client."
-    }
+    },
+    "accountManagerHelp": "Sélectionnez le gestionnaire de compte de ce client",
+    "defaultContactMatchHelp": "Utilisé lorsque l’expéditeur d’un e-mail entrant n’est pas un contact connu, mais correspond à ce client par le domaine de messagerie entrant configuré.",
+    "nameAliasesHelp": "Autres noms de ce client tels qu’ils apparaissent dans les e-mails de tiers (par ex. objets d’alertes de supervision). Utilisés par les règles d’e-mail entrant ; les alias doivent être uniques pour tous les clients.",
+    "nameAliasPlaceholder": "ACME Corp",
+    "slaPolicyHelp": "Sélectionnez la politique SLA de ce client"
   },
   "clientCommandCenter": {
     "cards": {

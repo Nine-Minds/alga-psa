@@ -318,7 +318,25 @@
     "bulkTagsSuccess_many": "Labels toegevoegd aan {{count}} taken",
     "tasksLoadFailed": "Kan projecttaken niet laden",
     "checklistLabel": "Controlelijst:",
-    "phasesLoadFailed": "Kan projectfasen niet laden"
+    "phasesLoadFailed": "Kan projectfasen niet laden",
+    "taskMoveFailed": "Kon taak niet verplaatsen",
+    "initialDataLoadFailed": "Kan de eerste gegevens niet laden",
+    "phaseTasksLoadFailed": "Kan de taken van de geselecteerde fase niet laden",
+    "taskLoadFailed": "Kan taak niet laden",
+    "tasksMoveFailed": "Kan taken niet verplaatsen",
+    "phaseReorderFailed": "Kon fase niet herordenen",
+    "taskAddFailed": "Kan de nieuwe taak niet toevoegen. Probeer het opnieuw.",
+    "taskUpdateFailed": "Taak kon niet worden bijgewerkt",
+    "taskAssigneeUpdateFailed": "Kan de toegewezen persoon van de taak niet bijwerken. Probeer het opnieuw.",
+    "taskUpdateFailedRetry": "Kan taak niet bijwerken. Probeer het opnieuw.",
+    "dependencyAddFailed": "Kan afhankelijkheid niet toevoegen. Probeer het opnieuw.",
+    "dependencyRemoveFailed": "Kan afhankelijkheid niet verwijderen. Probeer het opnieuw.",
+    "phaseUpdateFailed": "Kan fase niet bijwerken. Probeer het opnieuw.",
+    "phaseDeleteFailed": "Kan fase niet verwijderen. Probeer het opnieuw.",
+    "tasksReorderFailed": "Kan de volgorde van taken niet wijzigen",
+    "taskDuplicateLoadFailed": "Kan de taakdetails voor het dupliceren niet laden.",
+    "taskDuplicateFailed": "Kon taak niet dupliceren.",
+    "taskDeleteFailed": "Kan taak niet verwijderen."
   },
   "taskForm": {
     "addTitle": "Nieuwe taak toevoegen",
@@ -789,7 +807,8 @@
     "statusFallbackTooltip": "De standaard fallback-status voor deze fase wordt gebruikt.",
     "inPhaseBadge": "binnen {{phase}}",
     "taskCountLabel_few": "({{count}} taken)",
-    "taskCountLabel_many": "({{count}} taken)"
+    "taskCountLabel_many": "({{count}} taken)",
+    "unnamedStatus": "Naamloos"
   },
   "dialogs": {
     "moveTask": {
@@ -1030,7 +1049,17 @@
       "rename_impact_following": "Neemt deze naamswijziging direct over: {{columns}} kolom(men) in {{projects}}.",
       "rename_impact_keeping": "Houdt de naam ‘{{name}}’: {{columns}} kolom(men) in {{projects}}. Deze kolommen zijn niet gekoppeld aan deze status uit de Taakstatusbibliotheek, dus die projecten blijven de oude naam rapporteren totdat u de kolom daar hernoemt.",
       "rename_impact_more": "en {{remaining}} meer",
-      "rename_impact_none": "Deze status wordt nog in geen enkel project als kolom gebruikt."
+      "rename_impact_none": "Deze status wordt nog in geen enkel project als kolom gebruikt.",
+      "unnamed": "Naamloze status",
+      "icon_categories": {
+        "Status": "Status",
+        "Progress": "Voortgang",
+        "Tasks": "Taken",
+        "Time": "Tijd",
+        "Markers": "Markeringen",
+        "Alerts": "Waarschuwingen",
+        "Actions": "Acties"
+      }
     }
   },
   "templates": {
@@ -1062,7 +1091,12 @@
       "replace_failed": "Statuskolom vervangen mislukt",
       "repair_status_columns": "Statuskolommen repareren",
       "unresolved_apply_guard": "Statuskolommen moeten worden gerepareerd ({{count}})",
-      "pending_row_hint": "Vul de lege statuskolom in voordat u er een toevoegt."
+      "pending_row_hint": "Vul de lege statuskolom in voordat u er een toevoegt.",
+      "add_failed": "Kan statuskolom niet toevoegen",
+      "remove_failed": "Kan statuskolom niet verwijderen",
+      "reorder_failed": "Kan de volgorde van statuskolommen niet wijzigen",
+      "copy_failed": "Kan de standaardwaarden van het sjabloon niet kopiëren",
+      "revert_failed": "Kan de fasestatussen niet herstellen"
     },
     "list": {
       "title": "Projectsjablonen",
@@ -1289,7 +1323,8 @@
       "additionalAgentsLabel": "Extra agenten",
       "additionalAgentsHelp": "Extra teamleden om aan deze taak toe te wijzen",
       "assignedWhenApplied": "Deze gebruiker wordt toegewezen wanneer het sjabloon wordt toegepast",
-      "dependenciesLabel": "Afhankelijkheden"
+      "dependenciesLabel": "Afhankelijkheden",
+      "newDependency": "Nieuw"
     },
     "wizard": {
       "next": "Volgende",
@@ -1386,7 +1421,9 @@
         "estimatedHours": "Geschat. Uur",
         "taskDetailsByPhase": "Taakdetails per fase",
         "readyToCreate": "Klaar om te creëren",
-        "readyDescription": "Zodra u dit sjabloon hebt aangemaakt, kunt u het gebruiken om snel nieuwe projecten met deze structuur te starten. Klik op \"{{action}}\" om af te ronden."
+        "readyDescription": "Zodra u dit sjabloon hebt aangemaakt, kunt u het gebruiken om snel nieuwe projecten met deze structuur te starten. Klik op \"{{action}}\" om af te ronden.",
+        "itemCount_one": "{{count}} item",
+        "itemCount_other": "{{count}} items"
       },
       "clientPortal": {
         "title": "Zichtbaarheid van het klantportaal",
@@ -1532,7 +1569,13 @@
     "loading": "Laden...",
     "empty": "Nog geen opmerkingen. Wees de eerste om te reageren!",
     "loadError": "Opmerkingen konden niet worden geladen.",
-    "retry": "Opnieuw proberen"
+    "retry": "Opnieuw proberen",
+    "audiences": {
+      "requester": "Aanvrager en IT",
+      "shared_it": "Gedeeld met IT-teams",
+      "organization_private": "Alleen onze organisatie"
+    },
+    "deletedPlaceholder": "[verwijderd]"
   },
   "clientPortal": {
     "clientsWillSee": "Klanten zullen zien:",
@@ -1600,7 +1643,8 @@
     "nameRequired": "Statusnaam is verplicht",
     "duplicateName": "Een status met deze naam bestaat al",
     "createdSuccess": "Status \"{{name}}\" succesvol aangemaakt",
-    "createFailed": "Kan status niet aanmaken"
+    "createFailed": "Kan status niet aanmaken",
+    "clickToChangeColor": "Klik om de kleur te wijzigen"
   },
   "dependencies": {
     "dependsOn": "Afhankelijk van",
@@ -2268,5 +2312,9 @@
     }
   },
   "allOpenProjects": "Alle open projecten",
-  "allClosedProjects": "Alle gesloten projecten"
+  "allClosedProjects": "Alle gesloten projecten",
+  "taskList": {
+    "clickToEdit": "Klik om te bewerken"
+  },
+  "taskCompletionHelp": "Toont het percentage voltooide taken in het hele project"
 }

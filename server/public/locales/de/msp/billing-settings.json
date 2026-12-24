@@ -1951,7 +1951,11 @@
         "monthly": "Monatliche Umsatzänderung ({{currency}}): {{amount}}",
         "title": "Auswirkung auf Verträge",
         "unreviewed": "Noch nicht geprüft",
-        "willChange": "Wird sich ändern"
+        "willChange": "Wird sich ändern",
+        "rateLine": "{{service}}: {{current}} → {{next}} / {{unit}}",
+        "userTypeRate": "{{userType}}: {{rate}} / Stunde (Preis nach Benutzertyp)",
+        "tierRate": "{{min}}–{{max}} Einheiten: {{rate}} / Einheit (konfigurierte Preisstufe)",
+        "alreadyInvoiced": "Bereits abgerechnet: {{start}} – {{end}}"
       },
       "kind": {
         "product": "Produkt",

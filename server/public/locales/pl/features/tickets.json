@@ -637,7 +637,12 @@
       "fromTicketView": "Czas spędzony na tym zgłoszeniu. W razie potrzeby zmień go.",
       "chip": "Czas zarejestrowany z tym komentarzem",
       "unavailableScheduled": "Nie można zarejestrować czasu z zaplanowanym komentarzem"
-    }
+    },
+    "publishTimeRequired": "Wybierz czas publikacji",
+    "publishTimeInPast": "Wybierz przyszły czas publikacji",
+    "publishTimeInvalid": "Wybierz prawidłowy czas publikacji",
+    "publishesTimeZone": "Publikacja: {{timeZone}}",
+    "deletedPlaceholder": "[usunięto]"
   },
   "responseState": {
     "awaitingYourResponse": "Oczekuje na Twoją odpowiedź",
@@ -2101,12 +2106,17 @@
       "modes": {
         "sync_updates": "Synchronizuj aktualizacje",
         "link_only": "Tylko powiązanie"
-      }
+      },
+      "childBanner": "To zgłoszenie jest zgrupowane pod {{ticket}}."
     },
     "autoClose": "Zostanie automatycznie zamknięte {{date}}, jeśli nie pojawi się nowa aktywność.",
     "autoCloseWarned": "Klient został powiadomiony.",
     "duplicatedFrom": "Zduplikowano ze zgłoszenia #{{number}}",
-    "fromTemplate": "Z szablonu: {{name}}"
+    "fromTemplate": "Z szablonu: {{name}}",
+    "checklistProgress_one": "Ukończono {{done}} z {{count}} wymaganego elementu listy kontrolnej",
+    "checklistProgress_other": "Ukończono {{done}} z {{count}} wymaganych elementów listy kontrolnej",
+    "checklistProgress_many": "Ukończono {{done}} z {{count}} wymaganych elementów listy kontrolnej",
+    "checklistProgress_few": "Ukończono {{done}} z {{count}} wymaganych elementów listy kontrolnej"
   },
   "invalidTicketData": "Nieprawidłowe dane zgłoszenia",
   "timeEntries": {
@@ -3606,7 +3616,8 @@
     "toggleChildren": "Pokaż lub ukryj zgłoszenia podrzędne pakietu",
     "bundledTo": "W pakiecie → {{ticketNumber}}",
     "master": "Nadrzędne",
-    "openChildrenShort": "otw."
+    "openChildrenShort": "otw.",
+    "masterCount": "Pakiet · {{childCount}}"
   },
   "statusChange": {
     "title": "Zaktualizuj status zgłoszenia",

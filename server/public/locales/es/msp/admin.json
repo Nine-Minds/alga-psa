@@ -168,7 +168,8 @@
         "label": "Buzón de envío",
         "placeholder": "Seleccione un buzón de Microsoft 365 conectado",
         "none": "Primero agregue y autorice un proveedor de Microsoft 365 en la pestaña Correo entrante.",
-        "help": "Los mensajes se envían como este buzón mediante Microsoft Graph y se guardan en Elementos enviados. Vuelva a conectar los buzones existentes para conceder Mail.Send."
+        "help": "Los mensajes se envían como este buzón mediante Microsoft Graph y se guardan en Elementos enviados. Vuelva a conectar los buzones existentes para conceder Mail.Send.",
+        "loadFailed": "No se pudieron cargar los buzones de Microsoft 365"
       }
     },
     "domains": {
@@ -271,6 +272,11 @@
         "saveFailed": "No se pudo añadir el remitente. Compruebe la dirección e inténtelo de nuevo.",
         "duplicateRoute": "Esta ruta de remitente ya existe.",
         "saveRoutingFailed": "No se pudo guardar la ruta del remitente. Inténtelo de nuevo."
+      },
+      "status": {
+        "unverified": "Sin verificar",
+        "verified": "Verificado",
+        "failed": "Fallido"
       }
     }
   },

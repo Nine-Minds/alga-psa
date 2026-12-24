@@ -168,7 +168,8 @@
         "label": "Posbus vir uitgaande e-pos",
         "placeholder": "Kies ’n gekoppelde Microsoft 365-posbus",
         "none": "Voeg eers ’n Microsoft 365-verskaffer op die oortjie “Inkomende e-pos” by en magtig die verskaffer.",
-        "help": "Microsoft Graph stuur boodskappe met hierdie posbus as afsender en stoor dit in “Sent Items”. Koppel bestaande posbusse weer om die Mail.Send-toestemming te verleen."
+        "help": "Microsoft Graph stuur boodskappe met hierdie posbus as afsender en stoor dit in “Sent Items”. Koppel bestaande posbusse weer om die Mail.Send-toestemming te verleen.",
+        "loadFailed": "Die Microsoft 365-posbusse kon nie gelaai word nie."
       }
     },
     "domains": {
@@ -271,6 +272,11 @@
         "saveFailed": "Die afsender kon nie bygevoeg word nie. Gaan die adres na en probeer weer.",
         "duplicateRoute": "Daardie afsenderroete bestaan reeds.",
         "saveRoutingFailed": "Die afsenderroetering kon nie gestoor word nie. Probeer asseblief weer."
+      },
+      "status": {
+        "unverified": "Ongeverifieer",
+        "verified": "Geverifieer",
+        "failed": "Misluk"
       }
     }
   },

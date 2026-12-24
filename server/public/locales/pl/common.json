@@ -16,7 +16,8 @@
     "textColor": "Kolor tekstu",
     "preview": "Podgląd",
     "sampleTag": "Przykładowy tag",
-    "resetToDefault": "Przywróć ustawienia domyślne"
+    "resetToDefault": "Przywróć ustawienia domyślne",
+    "textSample": "Aa"
   },
   "clientNameCell": {
     "noClient": "Brak klienta"
@@ -26,6 +27,12 @@
     "ariaSummary_one": "{{emoji}} {{count}} reakcja",
     "ariaSummary_few": "{{emoji}} {{count}} reakcje",
     "ariaSummary_many": "{{emoji}} {{count}} reakcji",
+    "someone": "Ktoś",
+    "namesAndMore_one": "{{names}} i jeszcze {{count}}",
+    "namesAndMore_other": "{{names}} i jeszcze {{count}}",
+    "addReaction": "Dodaj reakcję",
+    "namesAndMore_many": "{{names}} i jeszcze {{count}}",
+    "namesAndMore_few": "{{names}} i jeszcze {{count}}",
     "ariaSummary_other": "{{emoji}} {{count}} reakcji",
     "ariaYouReacted": ", w tym Twoja reakcja"
   },
@@ -37,6 +44,21 @@
     "expiringForClient_one": "{{count}} kredyt klienta {{clientName}} wkrótce wygaśnie",
     "expiringForClient_few": "{{count}} kredyty klienta {{clientName}} wkrótce wygasną",
     "expiringForClient_many": "{{count}} kredytów klienta {{clientName}} wkrótce wygaśnie",
+    "expiringSoon": "Wkrótce wygasa",
+    "expired": "Wygasł",
+    "noExpiration": "Brak wygaśnięcia",
+    "noExpirationDate": "Ten kredyt nie ma daty wygaśnięcia",
+    "expiredOn": "Wygasł dnia {{date}}",
+    "expiredOnUnknownDate": "Wygasł w nieznanym dniu",
+    "expiresOn": "Wygasa dnia {{date}}",
+    "expiringTitle": "Kredyty wkrótce wygasające",
+    "totalAmount": "Łączna kwota:",
+    "earliestExpiration": "Najwcześniejsze wygaśnięcie:",
+    "expiringBetween_one": "{{count}} kredyt wygaśnie między {{start}} a {{end}}",
+    "expiringBetween_other": "Kredyty, które wygasną między {{start}} a {{end}}: {{count}}",
+    "viewCredits": "Wyświetl kredyty",
+    "expiringBetween_many": "{{count}} kredytów wygaśnie między {{start}} a {{end}}",
+    "expiringBetween_few": "{{count}} kredyty wygasną między {{start}} a {{end}}",
     "expiringForClient_other": "{{count}} kredytów klienta {{clientName}} wkrótce wygaśnie"
   },
   "staleAction": {
@@ -140,7 +162,8 @@
     "closeDialog": "Zamknij okno dialogowe",
     "insertField": "Wstaw pole",
     "clearSearch": "Wyczyść wyszukiwanie",
-    "exportCsv": "Eksportuj CSV"
+    "exportCsv": "Eksportuj CSV",
+    "dismiss": "Odrzuć"
   },
   "upgradePrompt": {
     "editionLabel": "Pro",
@@ -302,7 +325,20 @@
       "rateLimited_many": "Zbyt wiele próśb o reset dla tego adresu. Tym razem nic nie wysłano. Odczekaj {{count}} minut i spróbuj ponownie.",
       "rateLimited_other": "Zbyt wiele próśb o reset dla tego adresu. Tym razem nic nie wysłano. Odczekaj {{count}} minuty i spróbuj ponownie.",
       "whatsNext": "Co dalej?",
-      "didntReceive": "Nie otrzymałeś e-maila?"
+      "didntReceive": "Nie otrzymałeś e-maila?",
+      "logoAlt": "Logo klienta",
+      "title": "Sprawdź swoją skrzynkę",
+      "subtitle": "Wysłaliśmy Ci link do resetowania hasła",
+      "linkNote": "Jeśli istnieje konto z adresem e-mail {{email}}, wkrótce otrzymasz link do resetowania hasła.",
+      "stepInbox": "Sprawdź swoją skrzynkę odbiorczą",
+      "stepLink": "Kliknij link do resetowania w wiadomości e-mail",
+      "stepPassword": "Ustaw nowe hasło",
+      "hintSpam": "Sprawdź folder ze spamem lub wiadomościami-śmieciami",
+      "hintAddress": "Upewnij się, że podany adres e-mail jest poprawny",
+      "hintExpiry": "Link wygasa za 1 godzinę",
+      "sending": "Wysyłanie...",
+      "requestAnother": "Poproś o kolejny link",
+      "backToSignIn": "Wróć do logowania"
     },
     "sso": {
       "signInWithMicrosoft": "Zaloguj się za pomocą konta Microsoft",
@@ -330,6 +366,16 @@
         "tooCommon": "Hasło jest zbyt popularne. Proszę wybrać silniejsze hasło",
         "sequentialCharacters": "Hasło nie może zawierać znaków następujących po sobie"
       }
+    },
+    "handoff": {
+      "missingToken": "Brak tokenu logowania lub jest on nieprawidłowy. Spróbuj zalogować się ponownie.",
+      "networkIssue": "Podczas finalizowania logowania wystąpił problem z siecią.",
+      "sessionFailed": "Nie udało się utworzyć sesji w tej domenie. Spróbuj zalogować się ponownie.",
+      "tokenExpired": "Jednorazowy token dostępu nie jest już ważny. Wróć do strony logowania i spróbuj ponownie.",
+      "failedTitle": "Nie udało się dokończyć logowania",
+      "redirectHint": "Nastąpi przekierowanie na naszą bezpieczną stronę logowania, aby rozpocząć od nowa.",
+      "preparing": "Przygotowywanie bezpiecznej sesji",
+      "preparingHint": "Chwileczkę — zwykle trwa to tylko sekundę."
     }
   },
   "share": {
@@ -347,7 +393,10 @@
     "downloadStarted": "Pobieranie pomyślnie rozpoczęte!",
     "enterPassword": "Wprowadź hasło",
     "downloadsUsed": "Wykorzystano {{used}} z {{max}} pobrań",
-    "expiresAt": "Wygasa: {{date}}"
+    "expiresAt": "Wygasa: {{date}}",
+    "loginRequired": "Ten plik wymaga uwierzytelnienia. Zaloguj się, aby go pobrać.",
+    "downloading": "Pobieranie...",
+    "downloadFile": "Pobierz plik"
   },
   "tickets": {
     "responseSource": {
@@ -1524,7 +1573,10 @@
     "noResults": "Nie znaleziono wyników",
     "searchPlaceholder": "Szukaj...",
     "showingOfTotal": "Wyświetlono {{shown}} z {{total}} — wpisz, aby zawęzić",
-    "selected": "Wybrano"
+    "selected": "Wybrano",
+    "selectedOption": "Wybrano {{label}}",
+    "useCustomValue": "Użyj \"{{value}}\"",
+    "addNew": "Dodaj nowy"
   },
   "pickers": {
     "addNewClient": "Dodaj nowego klienta",
@@ -1555,7 +1607,30 @@
     "boards": "Tablice",
     "inactiveSuffix": "(Nieaktywna)",
     "searchClients": "Szukaj klientów...",
-    "noClientsFound": "Nie znaleziono klientów."
+    "noClientsFound": "Nie znaleziono klientów.",
+    "hasActiveContract": "Ma aktywną umowę",
+    "selectClient": "Wybierz klienta",
+    "activeClients": "Aktywni klienci",
+    "inactiveClients": "Nieaktywni klienci",
+    "allClients": "Wszyscy klienci",
+    "allClientTypes": "Wszystkie typy",
+    "companies": "Firmy",
+    "individuals": "Osoby fizyczne",
+    "clientType": "Typ",
+    "selectContact": "Wybierz kontakt",
+    "none": "Brak",
+    "searchContacts": "Szukaj kontaktów...",
+    "contacts": "Kontakty",
+    "noContactsFound": "Nie znaleziono kontaktów",
+    "selectUsers": "Wybierz użytkowników...",
+    "teams": "Zespoły",
+    "team": "Zespół",
+    "unknownLead": "Nieznany lider",
+    "teamMembersAndLead_one": "{{count}} członek · Lider: {{lead}}",
+    "teamMembersAndLead_other": "{{count}} członków · Lider: {{lead}}",
+    "clearAll": "Wyczyść wszystko",
+    "teamMembersAndLead_many": "{{count}} członków · Lider: {{lead}}",
+    "teamMembersAndLead_few": "{{count}} członków · Lider: {{lead}}"
   },
   "serviceTypeSelect": {
     "placeholder": "Wybierz rodzaj usługi...",
@@ -1626,6 +1701,8 @@
       "teamsTabEnableHint": "Poproś administratora PSA o włączenie integracji Teams dla tego tenanta przed ponownym otwarciem karty.",
       "ssoSettingsLoadFailed": "Wystąpił nieoczekiwany błąd podczas ładowania ustawień SSO",
       "ssoAccountsLoadFailed": "Nie udało się załadować połączonych kont SSO. Spróbuj ponownie.",
+      "teamsProOnly": "Integracja z Microsoft Teams jest dostępna tylko w Pro.",
+      "withMessage": "Błąd: {{message}}",
       "teamsSetupNotFinished": "Konfiguracja Teams nie została ukończona",
       "teamsSetupNotFinishedHint": "Poproś administratora PSA o dokończenie konfiguracji Teams, a następnie otwórz ponownie kartę osobistą.",
       "teamsTabAdminHint": "Poproś administratora PSA o dokończenie konfiguracji Teams, a następnie otwórz kartę ponownie."
@@ -1647,7 +1724,8 @@
       "editAsset": "Edytuj zasób",
       "slaSettings": "Ustawienia SLA",
       "documentEditor": "Edytor dokumentów",
-      "accountManagement": "Zarządzanie kontem"
+      "accountManagement": "Zarządzanie kontem",
+      "activityFeedFor": "Kanał aktywności: {{name}}"
     },
     "teamsTab": {
       "signedInAs": "Zalogowany jako {{name}}",
@@ -1716,6 +1794,9 @@
       "finished": "Konfiguracja zakończona. Możesz zamknąć to okno.",
       "notFinished": "Nie udało się zakończyć konfiguracji. Wróć do AlgaPSA, aby sprawdzić błąd.",
       "returnLink": "Wróć do AlgaPSA"
+    },
+    "descriptions": {
+      "emailLogs": "Przeglądaj aktywność wychodzących wiadomości email i rozwiązuj problemy z dostarczaniem powiadomień."
     }
   },
   "feedback": {
@@ -1733,7 +1814,8 @@
       "remoteValue": "Wartość zdalna:",
       "keepYours": "Zachowaj swoje",
       "takeTheirs": "Użyj zdalnej"
-    }
+    },
+    "unnamedUser": "Użytkownik"
   },
   "labels": {
     "printColumns": "Kolumny wydruku",
@@ -1866,7 +1948,8 @@
       "range_few": "{{first}}–{{last}} z {{count}} elementów",
       "range_many": "{{first}}–{{last}} z {{count}} elementów",
       "perPage": "{{count}} na stronę"
-    }
+    },
+    "resizeColumn": "Zmień szerokość kolumny {{column}}"
   },
   "richTextEditorSkeleton": {
     "loading": "Ładowanie edytora…"
@@ -2015,7 +2098,11 @@
     "errors": {
       "providerRequired": "useTags musi być używany wewnątrz TagProvider"
     },
-    "empty": "Nie znaleziono tagów"
+    "empty": "Nie znaleziono tagów",
+    "moreCount_one": "+{{count}} więcej",
+    "moreCount_other": "+{{count}} więcej",
+    "moreCount_many": "+{{count}} więcej",
+    "moreCount_few": "+{{count}} więcej"
   },
   "statusDialog": {
     "nameRequired": "Nazwa statusu jest wymagana",
@@ -2068,7 +2155,8 @@
       "noUsername": "brak nazwy użytkownika",
       "userTitle": "{{displayName}} ({{username}})",
       "fallback": "wzmianka"
-    }
+    },
+    "placeholder": "Zacznij pisać..."
   },
   "emailPreferences": {
     "loading": "Ładowanie preferencji e-mail…",
@@ -2577,5 +2665,9 @@
     "workflowEvents": "Wróć do zdarzeń",
     "deadLetter": "Wróć do kolejki martwych komunikatów",
     "tasks": "Wróć do zadań"
+  },
+  "treeSelect": {
+    "includeCategory": "Uwzględnij kategorię",
+    "excludeCategory": "Wyklucz kategorię"
   }
 }

@@ -591,7 +591,12 @@
       "fromTicketView": "Tid på det här ärendet. Justera vid behov.",
       "chip": "Tid registrerad med den här kommentaren",
       "unavailableScheduled": "Tid kan inte registreras med en schemalagd kommentar"
-    }
+    },
+    "publishTimeRequired": "Välj en publiceringstid",
+    "publishTimeInPast": "Välj en publiceringstid i framtiden",
+    "publishTimeInvalid": "Välj en giltig publiceringstid",
+    "publishesTimeZone": "Publiceras: {{timeZone}}",
+    "deletedPlaceholder": "[raderad]"
   },
   "responseState": {
     "awaitingYourResponse": "Väntar på ditt svar",
@@ -1953,12 +1958,15 @@
       "modes": {
         "sync_updates": "Synkronisera uppdateringar",
         "link_only": "Endast länka"
-      }
+      },
+      "childBanner": "Ärendet är grupperat under {{ticket}}."
     },
     "autoClose": "Stängs automatiskt {{date}} om ingen ny aktivitet sker.",
     "autoCloseWarned": "Kunden har varnats.",
     "duplicatedFrom": "Duplicerat från #{{number}}",
-    "fromTemplate": "Från mall: {{name}}"
+    "fromTemplate": "Från mall: {{name}}",
+    "checklistProgress_one": "{{done}} av {{count}} obligatorisk punkt i checklistan klar",
+    "checklistProgress_other": "{{done}} av {{count}} obligatoriska punkter i checklistan klara"
   },
   "invalidTicketData": "Ogiltiga ärendedata",
   "timeEntries": {
@@ -3438,7 +3446,8 @@
     "toggleChildren": "Visa eller dölj gruppens underärenden",
     "bundledTo": "Grupperat → {{ticketNumber}}",
     "master": "Huvudärende",
-    "openChildrenShort": "kvar"
+    "openChildrenShort": "kvar",
+    "masterCount": "Grupp · {{childCount}}"
   },
   "statusChange": {
     "title": "Uppdatera ärendestatus",

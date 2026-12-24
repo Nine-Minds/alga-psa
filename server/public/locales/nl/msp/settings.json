@@ -3,7 +3,26 @@
     "unsavedChanges_one": "{{count}} niet-opgeslagen wijziging",
     "unsavedChanges_other": "{{count}} niet-opgeslagen wijzigingen",
     "unsavedChanges_few": "{{count}} niet-opgeslagen wijzigingen",
-    "unsavedChanges_many": "{{count}} niet-opgeslagen wijzigingen"
+    "unsavedChanges_many": "{{count}} niet-opgeslagen wijzigingen",
+    "loadError": "Kan de escalatieconfiguraties niet laden",
+    "saveSuccess": "Escalatiebeheerders bijgewerkt",
+    "saveError": "Kan de escalatiebeheerders niet opslaan",
+    "columns": {
+      "board": "Bord",
+      "levelManager": "Beheerder niveau {{level}}"
+    },
+    "noManager": "Geen",
+    "title": "Escalatiebeheerders",
+    "description": "Stel escalatiebeheerders in voor elk bord. Wanneer een ticket een escalatiedrempel bereikt, wordt de toegewezen beheerder aan het ticket toegevoegd en via een in-appmelding en e-mail op de hoogte gebracht.",
+    "levels": {
+      "title": "Escalatieniveaus:",
+      "label": "Niveau {{level}}:",
+      "trigger": "Wordt doorgaans geactiveerd wanneer {{percent}}% van de SLA-tijd is verstreken",
+      "triggerBreach": "Wordt doorgaans geactiveerd wanneer {{percent}}% van de SLA-tijd is verstreken (overschrijding)",
+      "thresholdsHint": "Escalatiedrempels kunnen per prioriteit worden ingesteld in de doelen van elk SLA-beleid."
+    },
+    "noBoards": "Geen borden gevonden. Maak eerst een bord om escalatiebeheerders in te stellen.",
+    "refresh": "Vernieuwen"
   },
   "page": {
     "title": "Beheerdersinstellingen"
@@ -306,7 +325,9 @@
         "revokeInvitation": "Uitnodiging intrekken mislukt",
         "invitationNotFound": "Uitnodiging niet gevonden of al gebruikt",
         "createContact": "Contactpersoon kon niet worden aangemaakt: {{reason}}",
-        "unknown": "Onbekende fout"
+        "unknown": "Onbekende fout",
+        "validateDeletion": "Kan niet controleren of verwijderen mogelijk is",
+        "deleteUser": "Gebruiker kon niet worden verwijderd"
       }
     },
     "invitations": {
@@ -352,6 +373,10 @@
         "close": "Sluiten",
         "unavailable": "Effectieve toegang kan voor dit ticket in deze editie of configuratie niet worden gecontroleerd."
       }
+    },
+    "list": {
+      "unnamedClient": "Naamloze klant",
+      "thisUser": "deze gebruiker"
     }
   },
   "userDetails": {
@@ -442,7 +467,8 @@
         "invalidWorkSchedule": "Werktijden moeten geldige tijdvakken zijn die eindigen na de starttijd."
       }
     },
-    "loading": "Gebruikersdetails laden..."
+    "loading": "Gebruikersdetails laden...",
+    "errorWithMessage": "Fout: {{message}}"
   },
   "teams": {
     "title": "Teambeheer",
@@ -510,9 +536,11 @@
         "deleteFailed": "Kan team niet verwijderen",
         "updateName": "Kan teamnaam niet bijwerken",
         "updateDescription": "Kan teambeschrijving niet bijwerken",
-        "saveChanges": "Kan wijzigingen niet opslaan. Probeer het opnieuw."
+        "saveChanges": "Kan wijzigingen niet opslaan. Probeer het opnieuw.",
+        "validateDeletion": "Kan niet controleren of het team kan worden verwijderd."
       }
-    }
+    },
+    "thisTeam": "dit team"
   },
   "ticketing": {
     "title": "Ticketinstellingen",
@@ -684,7 +712,8 @@
           "label": "SLA-beleid",
           "placeholder": "Selecteer SLA-beleid",
           "help": "Het SLA-beleid dat op tickets op dit bord wordt toegepast",
-          "none": "Geen"
+          "none": "Geen",
+          "defaultOption": "{{name}} (standaard)"
         },
         "ticketStatusSetup": {
           "label": "Ticketstatus-configuratie",
@@ -790,7 +819,11 @@
         "urgencyDescription": "Urgentieniveaus definiëren hoe snel het probleem moet worden opgelost",
         "priorityDescription": "Prioriteit wordt berekend op basis van impact en urgentie",
         "categories": {
-          "serviceRequest": "Serviceaanvraag"
+          "serviceRequest": "Serviceaanvraag",
+          "hardware": "Hardware",
+          "software": "Software",
+          "network": "Netwerk",
+          "security": "Beveiliging"
         },
         "priorityMatrix": {
           "urgencyHeaderLine1": {
@@ -821,6 +854,38 @@
             "low": "Laag (4)",
             "planning": "Planning (5)"
           }
+        },
+        "subcategories": {
+          "server": "Server",
+          "desktopLaptop": "Desktop/laptop",
+          "networkEquipment": "Netwerkapparatuur",
+          "printer": "Printer",
+          "storage": "Opslag",
+          "mobileDevice": "Mobiel apparaat",
+          "operatingSystem": "Besturingssysteem",
+          "businessApplication": "Bedrijfsapplicatie",
+          "database": "Database",
+          "emailCollaboration": "E-mail/samenwerking",
+          "securitySoftware": "Beveiligingssoftware",
+          "customApplication": "Maatwerkapplicatie",
+          "connectivity": "Connectiviteit",
+          "vpn": "VPN",
+          "wiFi": "Wi-Fi",
+          "internetAccess": "Internettoegang",
+          "lanWan": "LAN/WAN",
+          "firewall": "Firewall",
+          "malwareVirus": "Malware/virus",
+          "unauthorizedAccess": "Ongeautoriseerde toegang",
+          "dataBreach": "Datalek",
+          "phishingSpam": "Phishing/spam",
+          "policyViolation": "Beleidsovertreding",
+          "accountLockout": "Accountvergrendeling",
+          "accessRequest": "Toegangsverzoek",
+          "newUserSetup": "Nieuwe gebruiker instellen",
+          "softwareInstallation": "Software-installatie",
+          "equipmentRequest": "Apparatuuraanvraag",
+          "informationRequest": "Informatieverzoek",
+          "changeRequest": "Wijzigingsverzoek"
         }
       },
       "messages": {
@@ -850,7 +915,9 @@
           "updateStatusFailed": "Bordstatus kon niet worden bijgewerkt",
           "updateDefaultFailed": "Standaardbord kon niet worden bijgewerkt",
           "hasEmailSenderRoute": "Dit bord kan niet worden verwijderd: het heeft een eigen route voor uitgaande e-mailafzenders. Verwijder eerst de ticketafzender in de bordeditor.",
-          "referencedByAutomations": "Dit bord kan niet worden verwijderd: er verwijzen nog andere instellingen naar. Richt deze eerst op een ander bord of verwijder ze."
+          "referencedByAutomations": "Dit bord kan niet worden verwijderd: er verwijzen nog andere instellingen naar. Richt deze eerst op een ander bord of verwijder ze.",
+          "loadSendersFailed": "Kan de ticketafzenders niet laden.",
+          "cannotDelete": "Kan bord niet verwijderen"
         }
       },
       "closeRules": {
@@ -1400,7 +1467,8 @@
           "skipItem": "Dit item overslaan",
           "importDifferentName": "Importeren met andere naam:",
           "importDifferentOrder": "Importeren met volgorde {{order}}",
-          "resolve": "Importeren met oplossingen"
+          "resolve": "Importeren met oplossingen",
+          "summary": "Conflict: {{reason}}"
         }
       },
       "messages": {
@@ -1454,7 +1522,11 @@
           "skipped": "{{count}} statussen overgeslagen ({{reason}})",
           "importFailed": "Kan statussen niet importeren",
           "defaultRequired": "Eén status moet de standaard blijven — stel in plaats daarvan een andere status als standaard in.",
-          "closedCannotBeDefault": "Een afgesloten status kan niet de standaard voor nieuwe interacties zijn."
+          "closedCannotBeDefault": "Een afgesloten status kan niet de standaard voor nieuwe interacties zijn.",
+          "updateFailed": "Status kon niet worden bijgewerkt",
+          "updateDefaultFailed": "Kan de standaardstatus niet bijwerken",
+          "deleteFailed": "Kan status niet verwijderen",
+          "skippedNames": "Overgeslagen: {{names}}"
         }
       },
       "defaultLabels": {
@@ -1595,7 +1667,8 @@
       "warnings": {
         "expectSquare": "Die afbeelding is veel breder dan hoog. Deze plek vult vierkante ruimtes — u bedoelt waarschijnlijk de plek voor het brede logo.",
         "expectWide": "Die afbeelding is bijna vierkant. De plek voor het brede logo verwacht een liggend logo — een vierkant merkteken hoort in de plek hierboven."
-      }
+      },
+      "saveFailed": "Kan de huisstijlinstellingen niet opslaan"
     },
     "dashboardPreview": {
       "title": "Uw klantenportaal",
@@ -1630,7 +1703,8 @@
       "upcomingShort": "Aankomend",
       "upcomingVisits": "Aankomende bezoeken",
       "welcomeBack": "Welkom terug",
-      "workspaceSection": "Werkruimte"
+      "workspaceSection": "Werkruimte",
+      "clientName": "Uw klant"
     },
     "signInPreview": {
       "portalTitle": "Klantenportaal",
@@ -1663,7 +1737,9 @@
         "passwordPlaceholder": "Voer uw wachtwoord in",
         "forgotPassword": "Wachtwoord vergeten?",
         "mspStaffLogin": "MSP-medewerker? Log hier in →"
-      }
+      },
+      "clientLogoAlt": "Bedrijfslogo",
+      "logoAlt": "Logo"
     },
     "domain": {
       "title": "Aangepast domein",
@@ -1811,7 +1887,9 @@
       "custom": {
         "label": "Aangepast",
         "description": "Uw eigen kleuren, hieronder bewerkt."
-      }
+      },
+      "lightPreview": "{{pair}} licht",
+      "darkPreview": "{{pair}} donker"
     },
     "custom": {
       "title": "Eigen thema",
@@ -1924,6 +2002,11 @@
     "help": {
       "defaultLanguage": "Overal toegepast, tenzij overschreven door de persoonlijke voorkeur van een gebruiker of de ingestelde taal van een specifieke klant.",
       "availableLanguages": "Selecteer uit welke talen gebruikers kunnen kiezen."
+    },
+    "messages": {
+      "defaultUpdated": "Standaardtaal van de organisatie gewijzigd in {{language}}",
+      "updateFailed": "Kan de taalinstellingen van de organisatie niet bijwerken",
+      "availableUpdateFailed": "Kan de beschikbare talen niet bijwerken"
     }
   },
   "notifications": {
@@ -2067,7 +2150,8 @@
         "it": "Italiaans",
         "pl": "Pools",
         "pt": "Portugees",
-        "sv": "Zweeds"
+        "sv": "Zweeds",
+        "af": "Afrikaans"
       }
     },
     "emailBranding": {
@@ -5136,7 +5220,9 @@
         "percentRange": "Moet tussen 0 en 200 liggen",
         "policyNameRequired": "De naam van het SLA-beleid is vereist",
         "targetRequired": "Ten minste één prioriteit moet een doel voor de reactie- of oplossingstijd hebben"
-      }
+      },
+      "editTitle": "SLA-beleid bewerken",
+      "createTitle": "SLA-beleid maken"
     },
     "policyList": {
       "actions": {
@@ -5283,7 +5369,14 @@
         "addHoliday": "De feestdag kon niet worden toegevoegd",
         "deleteHoliday": "De feestdag kon niet worden verwijderd"
       }
-    }
+    },
+    "loading": {
+      "policies": "SLA-beleid laden...",
+      "businessHours": "Kantooruren laden...",
+      "pauseRules": "Pauze-instellingen laden...",
+      "escalation": "Escalatie-instellingen laden..."
+    },
+    "subtitle": "Configureer beleid voor serviceniveauovereenkomsten, kantooruren en pauzeregels"
   },
   "clientPortalLanguage": {
     "title": "Klantportaaltaal",
@@ -5401,7 +5494,12 @@
     "description": "Laat AI-agenten zich aanmelden bij AlgaPSA en handelen met de rollen die u hun toekent.",
     "errors": {
       "load": "Kan MCP-instellingen niet laden.",
-      "update": "Kan MCP-instellingen niet bijwerken."
+      "update": "Kan MCP-instellingen niet bijwerken.",
+      "notAvailable": "MCP-instellingen zijn hier niet beschikbaar. Mogelijk is de MCP-server uitgeschakeld.",
+      "sessionExpired": "Uw sessie is verlopen. Meld u opnieuw aan.",
+      "status": "Er is iets misgegaan ({{status}}).",
+      "popupBlocked": "Pop-up geblokkeerd — sta pop-ups toe voor deze site en probeer het opnieuw.",
+      "connectFailed": "Verbinden mislukt."
     },
     "status": {
       "active": "Actief",
@@ -5439,7 +5537,8 @@
         "audienceWhy": "Tokens die uw provider voor andere apps heeft uitgegeven, worden hier niet geaccepteerd.",
         "subjectClaimHelp": "Laat leeg, tenzij uw provider anders aangeeft.",
         "issuer": "Uitgever",
-        "jwksUri": "URL van ondertekeningssleutels"
+        "jwksUri": "URL van ondertekeningssleutels",
+        "subjectClaimPlaceholder": "azp (standaard)"
       },
       "actions": {
         "add": "Provider toevoegen"
@@ -5992,7 +6091,8 @@
     },
     "errors": {
       "saveFailed": "Instellingen opslaan mislukt"
-    }
+    },
+    "updateFailed": "Kan de standaardtaal van het klantenportaal niet bijwerken"
   },
   "enums": {
     "locale": {

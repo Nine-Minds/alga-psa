@@ -3,7 +3,26 @@
     "unsavedChanges_one": "{{count}} wysiging wat nog nie gestoor is nie",
     "unsavedChanges_other": "{{count}} wysigings wat nog nie gestoor is nie",
     "unsavedChanges_few": "{{count}} wysigings wat nog nie gestoor is nie",
-    "unsavedChanges_many": "{{count}} wysigings wat nog nie gestoor is nie"
+    "unsavedChanges_many": "{{count}} wysigings wat nog nie gestoor is nie",
+    "loadError": "Die eskalasie-instellings kon nie gelaai word nie.",
+    "saveSuccess": "Die eskalasiebestuurders is suksesvol bygewerk.",
+    "saveError": "Die eskalasiebestuurders kon nie gestoor word nie.",
+    "columns": {
+      "board": "Bord",
+      "levelManager": "Bestuurder vir vlak {{level}}"
+    },
+    "noManager": "Geen",
+    "title": "Eskalasiebestuurders",
+    "description": "Stel eskalasiebestuurders vir elke bord op. Wanneer ’n ondersteuningskaartjie ’n eskalasiedrempel bereik, word die toegewysde bestuurder by die ondersteuningskaartjie gevoeg en deur ’n kennisgewing in die toepassing en per e-pos in kennis gestel.",
+    "levels": {
+      "title": "Eskalasievlakke:",
+      "label": "Vlak {{level}}:",
+      "trigger": "Word gewoonlik geaktiveer wanneer {{percent}}% van die SLA-tyd verstryk het",
+      "triggerBreach": "Word gewoonlik geaktiveer wanneer {{percent}}% van die SLA-tyd verstryk het (oortreding)",
+      "thresholdsHint": "Eskalasiedrempels kan per prioriteit in elke SLA-beleid se teikens opgestel word."
+    },
+    "noBoards": "Geen borde gevind nie. Skep eers ’n bord om eskalasiebestuurders op te stel.",
+    "refresh": "Verfris"
   },
   "page": {
     "title": "Administrateurinstellings"
@@ -306,7 +325,9 @@
         "revokeInvitation": "Uitnodiging kon nie herroep word nie.",
         "invitationNotFound": "Uitnodiging nie gevind nie of reeds gebruik.",
         "createContact": "Kontakpersoon kon nie geskep word nie: {{reason}}",
-        "unknown": "Onbekende fout"
+        "unknown": "Onbekende fout",
+        "validateDeletion": "Daar kon nie bepaal word of die gebruiker geskrap mag word nie.",
+        "deleteUser": "Die gebruiker kon nie geskrap word nie."
       }
     },
     "invitations": {
@@ -352,6 +373,10 @@
         "close": "Sluit",
         "unavailable": "In hierdie uitgawe of opstelling kan die werklike toegang tot hierdie ondersteuningskaartjie nie gekontroleer word nie."
       }
+    },
+    "list": {
+      "unnamedClient": "Kliënt sonder naam",
+      "thisUser": "hierdie gebruiker"
     }
   },
   "userDetails": {
@@ -442,7 +467,8 @@
         "invalidWorkSchedule": "Werksure moet geldige tydintervalle wees wat ná die begintyd eindig."
       }
     },
-    "loading": "Laai gebruikersbesonderhede…"
+    "loading": "Laai gebruikersbesonderhede…",
+    "errorWithMessage": "Fout: {{message}}"
   },
   "teams": {
     "title": "Spanbestuur",
@@ -510,9 +536,11 @@
         "deleteFailed": "Span kon nie geskrap word nie.",
         "updateName": "Spannaam kon nie bygewerk word nie.",
         "updateDescription": "Spanbeskrywing kon nie bygewerk word nie.",
-        "saveChanges": "Wysigings kon nie gestoor word nie. Probeer weer."
+        "saveChanges": "Wysigings kon nie gestoor word nie. Probeer weer.",
+        "validateDeletion": "Daar kon nie bepaal word of die span geskrap mag word nie."
       }
-    }
+    },
+    "thisTeam": "hierdie span"
   },
   "ticketing": {
     "title": "Instellings vir ondersteuningskaartjies",
@@ -684,7 +712,8 @@
           "label": "SLA-beleid",
           "placeholder": "Kies SLA-beleid",
           "help": "Die SLA-beleid wat op ondersteuningskaartjies op hierdie bord van toepassing is",
-          "none": "Geen"
+          "none": "Geen",
+          "defaultOption": "{{name}} (verstek)"
         },
         "ticketStatusSetup": {
           "label": "Opstelling van ondersteuningskaartjiestatusse",
@@ -790,7 +819,11 @@
         "urgencyDescription": "Dringendheidsvlakke bepaal hoe gou die probleem opgelos moet word.",
         "priorityDescription": "Prioriteit word volgens impak en dringendheid bereken.",
         "categories": {
-          "serviceRequest": "Diensversoek"
+          "serviceRequest": "Diensversoek",
+          "hardware": "Hardeware",
+          "software": "Sagteware",
+          "network": "Netwerk",
+          "security": "Sekuriteit"
         },
         "priorityMatrix": {
           "urgencyHeaderLine1": {
@@ -821,6 +854,38 @@
             "low": "Laag (4)",
             "planning": "Beplanning (5)"
           }
+        },
+        "subcategories": {
+          "server": "Bediener",
+          "desktopLaptop": "Tafelrekenaar/skootrekenaar",
+          "networkEquipment": "Netwerktoerusting",
+          "printer": "Drukker",
+          "storage": "Berging",
+          "mobileDevice": "Mobiele toestel",
+          "operatingSystem": "Bedryfstelsel",
+          "businessApplication": "Besigheidstoepassing",
+          "database": "Databasis",
+          "emailCollaboration": "E-pos/samewerking",
+          "securitySoftware": "Sekuriteitsagteware",
+          "customApplication": "Pasgemaakte toepassing",
+          "connectivity": "Konnektiwiteit",
+          "vpn": "VPN",
+          "wiFi": "Wi-Fi",
+          "internetAccess": "Internettoegang",
+          "lanWan": "LAN/WAN",
+          "firewall": "Brandmuur",
+          "malwareVirus": "Kwaadwillige sagteware/virus",
+          "unauthorizedAccess": "Ongemagtigde toegang",
+          "dataBreach": "Dataskending",
+          "phishingSpam": "Uitvissing/gemorspos",
+          "policyViolation": "Beleidsoortreding",
+          "accountLockout": "Rekeningvergrendeling",
+          "accessRequest": "Toegangsversoek",
+          "newUserSetup": "Opstelling vir ’n nuwe gebruiker",
+          "softwareInstallation": "Sagteware-installasie",
+          "equipmentRequest": "Versoek om toerusting",
+          "informationRequest": "Inligtingsversoek",
+          "changeRequest": "Wysigingsversoek"
         }
       },
       "messages": {
@@ -850,7 +915,9 @@
           "updateStatusFailed": "Bordstatus kon nie bygewerk word nie.",
           "updateDefaultFailed": "Verstekbord kon nie bygewerk word nie.",
           "hasEmailSenderRoute": "Die bord kan nie geskrap word nie omdat dit ’n eie afsenderroete vir uitgaande e-pos het. Maak eers die afsenderveld vir ondersteuningskaartjies in die bordredigeerder skoon.",
-          "referencedByAutomations": "Die bord kan nie geskrap word nie omdat ander instellings nog daarna verwys. Laat hulle eers na ’n ander bord verwys of verwyder hulle."
+          "referencedByAutomations": "Die bord kan nie geskrap word nie omdat ander instellings nog daarna verwys. Laat hulle eers na ’n ander bord verwys of verwyder hulle.",
+          "loadSendersFailed": "Die afsenders van ondersteuningskaartjies kon nie gelaai word nie.",
+          "cannotDelete": "Bord kan nie geskrap word nie"
         }
       },
       "closeRules": {
@@ -1400,7 +1467,8 @@
           "skipItem": "Slaan hierdie item oor",
           "importDifferentName": "Voer onder ’n ander naam in:",
           "importDifferentOrder": "Voer by posisie {{order}} in",
-          "resolve": "Voer met gekose oplossings in"
+          "resolve": "Voer met gekose oplossings in",
+          "summary": "Konflik: {{reason}}"
         }
       },
       "messages": {
@@ -1454,7 +1522,11 @@
           "skipped": "Statusse oorgeslaan: {{count}} ({{reason}})",
           "importFailed": "Statusse kon nie ingevoer word nie.",
           "defaultRequired": "Een status moet die verstek bly. Stel ’n ander status as verstek in.",
-          "closedCannotBeDefault": "’n Geslote status kan nie die verstek vir nuwe interaksies wees nie."
+          "closedCannotBeDefault": "’n Geslote status kan nie die verstek vir nuwe interaksies wees nie.",
+          "updateFailed": "Die status kon nie bygewerk word nie.",
+          "updateDefaultFailed": "Die verstekstatus kon nie bygewerk word nie.",
+          "deleteFailed": "Die status kon nie geskrap word nie.",
+          "skippedNames": "Oorgeslaan: {{names}}"
         }
       },
       "defaultLabels": {
@@ -1595,7 +1667,8 @@
       "warnings": {
         "expectSquare": "Hierdie beeld is baie breër as wat dit hoog is. Hierdie plek is vir vierkantige beelde. Die plek vir die breë logo sal waarskynlik beter werk.",
         "expectWide": "Hierdie beeld is byna vierkantig. Die plek vir die breë logo is vir ’n horisontale woordmerk. Plaas ’n vierkantige beeldmerk hier bo."
-      }
+      },
+      "saveFailed": "Die handelsmerkinstellings kon nie gestoor word nie."
     },
     "dashboardPreview": {
       "title": "U kliënteportaal",
@@ -1630,7 +1703,8 @@
       "upcomingShort": "Komende",
       "upcomingVisits": "Komende besoeke",
       "welcomeBack": "Welkom terug",
-      "workspaceSection": "Werkruimte"
+      "workspaceSection": "Werkruimte",
+      "clientName": "U kliënt"
     },
     "signInPreview": {
       "portalTitle": "Kliënteportaal",
@@ -1663,7 +1737,9 @@
         "passwordPlaceholder": "Voer u wagwoord in",
         "forgotPassword": "Wagwoord vergeet?",
         "mspStaffLogin": "MSP-personeel? Meld hier aan →"
-      }
+      },
+      "clientLogoAlt": "Kliëntlogo",
+      "logoAlt": "Logo"
     },
     "domain": {
       "title": "Pasgemaakte domein",
@@ -1811,7 +1887,9 @@
       "custom": {
         "label": "Pasgemaak",
         "description": "U eie kleure, wat u hier onder kan wysig."
-      }
+      },
+      "lightPreview": "{{pair}} lig",
+      "darkPreview": "{{pair}} donker"
     },
     "custom": {
       "title": "Pasgemaakte tema",
@@ -1924,6 +2002,11 @@
     "help": {
       "defaultLanguage": "Geld oral tensy die gebruiker ’n persoonlike voorkeur of die kliënt ’n ander verstek ingestel het.",
       "availableLanguages": "Kies die tale wat vir gebruikers beskikbaar is."
+    },
+    "messages": {
+      "defaultUpdated": "Die organisasie se verstektaal is na {{language}} verander.",
+      "updateFailed": "Die organisasie se taalinstellings kon nie bygewerk word nie.",
+      "availableUpdateFailed": "Die beskikbare tale kon nie bygewerk word nie."
     }
   },
   "notifications": {
@@ -2067,7 +2150,8 @@
         "it": "Italiaans",
         "pl": "Pools",
         "pt": "Portugees",
-        "sv": "Sweeds"
+        "sv": "Sweeds",
+        "af": "Afrikaans"
       }
     },
     "emailBranding": {
@@ -5136,7 +5220,9 @@
         "percentRange": "Moet tussen 0 en 200 wees.",
         "policyNameRequired": "’n Beleidsnaam word vereis.",
         "targetRequired": "Minstens een prioriteit moet ’n teiken vir reaksie- of oplossingstyd hê."
-      }
+      },
+      "editTitle": "Wysig SLA-beleid",
+      "createTitle": "Skep SLA-beleid"
     },
     "policyList": {
       "actions": {
@@ -5283,7 +5369,14 @@
         "addHoliday": "Vakansiedag kon nie bygevoeg word nie.",
         "deleteHoliday": "Vakansiedag kon nie geskrap word nie."
       }
-    }
+    },
+    "loading": {
+      "policies": "Laai SLA-beleide…",
+      "businessHours": "Laai besigheidsure...",
+      "pauseRules": "Laai onderbrekingsinstellings...",
+      "escalation": "Laai eskalasie-instellings..."
+    },
+    "subtitle": "Stel diensvlakooreenkomste se beleide, besigheidsure en onderbrekingsreëls op"
   },
   "clientPortalLanguage": {
     "title": "Taal van kliënteportaal",
@@ -5401,7 +5494,12 @@
     "description": "Laat AI-agente by AlgaPSA aanmeld en optree volgens die rolle wat u aan hulle toewys.",
     "errors": {
       "load": "MCP-instellings kon nie gelaai word nie.",
-      "update": "MCP-instellings kon nie bygewerk word nie."
+      "update": "MCP-instellings kon nie bygewerk word nie.",
+      "notAvailable": "MCP-instellings is nie hier beskikbaar nie. Die MCP-bediener is dalk afgeskakel.",
+      "sessionExpired": "U sessie het verval. Meld weer aan.",
+      "status": "Iets het verkeerd geloop ({{status}}).",
+      "popupBlocked": "Die opspringvenster is geblokkeer. Laat opspringvensters vir hierdie werf toe en probeer weer.",
+      "connectFailed": "Die koppeling het misluk."
     },
     "status": {
       "active": "Aktief",
@@ -5439,7 +5537,8 @@
         "audienceWhy": "Tokens wat u verskaffer aan ander toepassings uitgereik het, word nie hier aanvaar nie.",
         "subjectClaimHelp": "Laat leeg tensy u verskaffer anders aandui.",
         "issuer": "Uitreiker",
-        "jwksUri": "URL vir ondertekeningsleutels"
+        "jwksUri": "URL vir ondertekeningsleutels",
+        "subjectClaimPlaceholder": "azp (verstek)"
       },
       "actions": {
         "add": "Voeg verskaffer by"
@@ -5992,7 +6091,8 @@
     },
     "errors": {
       "saveFailed": "Instellings kon nie gestoor word nie."
-    }
+    },
+    "updateFailed": "Die kliënteportaal se verstektaal kon nie bygewerk word nie."
   },
   "enums": {
     "locale": {

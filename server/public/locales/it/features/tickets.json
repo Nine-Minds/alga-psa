@@ -633,7 +633,12 @@
       "fromTicketView": "Tempo su questo ticket. Modificalo se necessario.",
       "chip": "Tempo registrato con questo commento",
       "unavailableScheduled": "Non è possibile registrare tempo con un commento pianificato"
-    }
+    },
+    "publishTimeRequired": "Scegli un orario di pubblicazione",
+    "publishTimeInPast": "Scegli un orario di pubblicazione futuro",
+    "publishTimeInvalid": "Scegli un orario di pubblicazione valido",
+    "publishesTimeZone": "Pubblicazione: {{timeZone}}",
+    "deletedPlaceholder": "[eliminato]"
   },
   "responseState": {
     "awaitingYourResponse": "In attesa della tua risposta",
@@ -2091,12 +2096,15 @@
       "modes": {
         "sync_updates": "Sincronizza aggiornamenti",
         "link_only": "Solo collegamento"
-      }
+      },
+      "childBanner": "Questo ticket è raggruppato sotto {{ticket}}."
     },
     "autoClose": "Verrà chiuso automaticamente il {{date}} salvo nuove attività.",
     "autoCloseWarned": "Il cliente è stato avvisato.",
     "duplicatedFrom": "Duplicato da #{{number}}",
-    "fromTemplate": "Da modello: {{name}}"
+    "fromTemplate": "Da modello: {{name}}",
+    "checklistProgress_one": "{{done}} di {{count}} elemento obbligatorio della lista di controllo completato",
+    "checklistProgress_other": "{{done}} di {{count}} elementi obbligatori della lista di controllo completati"
   },
   "invalidTicketData": "Dati del ticket non validi",
   "timeEntries": {
@@ -3584,7 +3592,8 @@
     "toggleChildren": "Mostra/nascondi i ticket figli del gruppo",
     "bundledTo": "Raggruppato → {{ticketNumber}}",
     "master": "Principale",
-    "openChildrenShort": "aperti"
+    "openChildrenShort": "aperti",
+    "masterCount": "Gruppo · {{childCount}}"
   },
   "statusChange": {
     "title": "Aggiorna stato del ticket",

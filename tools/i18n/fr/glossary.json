@@ -2319,7 +2319,11 @@
       "Pool",
       "Classification",
       "Source inactive",
-      "Public"
+      "Public",
+      "Aa",
+      "ACME Corp",
+      "LAN/WAN",
+      "Afrikaans"
     ],
     "caseInsensitive": [
       "api",

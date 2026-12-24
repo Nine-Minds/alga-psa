@@ -1508,5 +1508,15 @@
       "assigned": "Toegewys: {{quantity}}",
       "unusedPool": "Ongebruikte poelkapasiteit: {{quantity}}"
     }
+  },
+  "proFeature": {
+    "title": "Pro-funksie",
+    "billingFeatures": "Gevorderde faktureringsfunksies vereis Pro. Gradeer op om toegang tot hierdie funksie te kry.",
+    "invoiceTemplates": "Pasgemaakte faktuursjablone vereis Pro. Gradeer op om toegang tot hierdie funksie te kry.",
+    "paymentProcessing": "Gevorderde betalingsverwerking vereis Pro. Gradeer op om toegang tot hierdie funksie te kry.",
+    "billingReports": "Gevorderde faktureringsverslae vereis Pro. Gradeer op om toegang tot hierdie funksie te kry.",
+    "paymentProviders": "Integrasie met ’n betalingsverskaffer (Stripe) is in AlgaPSA Pro beskikbaar.",
+    "stripe": "Stripe-betalingsintegrasie is in AlgaPSA Pro beskikbaar.",
+    "paymentSettings": "Betalingsinstellings is in AlgaPSA Pro beskikbaar."
   }
 }

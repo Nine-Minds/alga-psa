@@ -1951,7 +1951,11 @@
         "monthly": "Verandering in maandelikse inkomste ({{currency}}): {{amount}}",
         "title": "Uitwerking op kontrakte",
         "unreviewed": "Nog nie nagegaan nie",
-        "willChange": "Sal verander"
+        "willChange": "Sal verander",
+        "rateLine": "{{service}}: {{current}} → {{next}} / {{unit}}",
+        "userTypeRate": "{{userType}}: {{rate}} / uur (tarief per gebruikertipe)",
+        "tierRate": "{{min}}–{{max}} eenhede: {{rate}} / eenheid (gekonfigureerde vlak)",
+        "alreadyInvoiced": "Reeds gefaktureer: {{start}} – {{end}}"
       },
       "kind": {
         "product": "Produk",

@@ -488,7 +488,9 @@
     "collapseSection": "Vou {{section}} in",
     "expandSection": "Vou {{section}} uit",
     "appLogoAlt": "Logo van {{appName}}",
-    "poweredBy": "Aangedryf deur"
+    "poweredBy": "Aangedryf deur",
+    "version": "Weergawe {{version}}",
+    "poweredByVersion": "Aangedryf deur AlgaPSA v{{version}}"
   },
   "settings": {
     "sections": {
@@ -731,7 +733,8 @@
       "opportunity": "Nuwe verkoopsgeleentheid",
       "project": "Voeg nuwe projek by",
       "service": "Voeg nuwe diens by"
-    }
+    },
+    "contactFallbackName": "Kontakpersoon"
   },
   "rightSidebar": {
     "title": "Klets",

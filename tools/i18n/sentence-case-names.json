@@ -53,6 +53,7 @@
     "Dell",
     "Dell Latitude",
     "Directory.Read.All",
+    "Emacs",
     "Endpoint Manager",
     "Enterprise",
     "Enterprise Edition",
@@ -804,6 +805,9 @@
     "features/projects": {
       "import.noStatusSpecified": "*",
       "templates.editor.newTaskFallback": "*"
+    },
+    "msp/clients": {
+      "clientDetails.nameAliasPlaceholder": "*"
     },
     "msp/contacts": {
       "csvTemplate.*": "*"

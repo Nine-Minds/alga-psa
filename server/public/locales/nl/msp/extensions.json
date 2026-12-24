@@ -387,7 +387,46 @@
   "debug": {
     "scopeToOneInstall": "Beperken tot één installatie",
     "overrideTenantContext": "Tenantcontext overschrijven",
-    "matchRequestId": "x-request-id / context.request_id matchen"
+    "matchRequestId": "x-request-id / context.request_id matchen",
+    "title": "Foutopsporingsconsole voor extensies",
+    "description": "Live stdout/stderr en gestructureerde logboeken die de runner voor deze extensie streamt. Gebruik de onderstaande filters om te beperken tot een tenant, installatie of specifieke aanvraagstroom.",
+    "extensionId": "Extensie-ID",
+    "installIdLabel": "Installatie-ID (optioneel, filter aan clientzijde)",
+    "tenantIdLabel": "Tenant-ID (optioneel, overschrijving door beheerder)",
+    "requestIdLabel": "Aanvraag-ID (optioneel, filter aan clientzijde)",
+    "stop": "Stoppen",
+    "clear": "Wissen",
+    "empty": "Nog geen foutopsporingsgebeurtenissen. Start de stream en roep uw extensie aan.",
+    "emptyHelp": "Controleer of de foutopsporingsstream van de runner is ingeschakeld en of uw extensie logt via de aangeboden logging-API's (alga.log) of via stderr voor fouten.",
+    "event": {
+      "truncated": "[afgekapt]",
+      "request": "aanvraag:",
+      "tenant": "tenant:",
+      "install": "installatie:"
+    },
+    "help": {
+      "title": "Zo gebruikt u deze console",
+      "runner": "Start de extensierunner met de foutopsporingsstream ingeschakeld en het servicetoken geconfigureerd, zodat `/api/ext-debug/stream` zich kan abonneren. Als u hierboven een verbindingsfout ziet, controleer dan of `RUNNER_BASE_URL` (of het geconfigureerde eindpunt van de runner) vanaf deze server bereikbaar is.",
+      "logging": "Gebruik de logfuncties voor extensies (bijv. `alga.log`) in plaats van geheimen af te drukken; logboeken verschijnen in deze weergave wanneer dat is toegestaan.",
+      "requestFlow": "Als u een specifieke aanvraagstroom wilt volgen, kopieert u de aanvraag-ID (bijv. `x-request-id` of `context.request_id`) naar het aanvraag-ID-filter en start u de stream opnieuw.",
+      "scope": "Deze console toont alleen logboeken voor de tenantcontext van de aanroeper, zoals afgedwongen op de server; toegang tot andere tenants is vanuit deze interface niet mogelijk."
+    },
+    "sseFallback": "SSE-verbinding mislukt. Er wordt overgeschakeld naar de pollingmodus. Klik op \"Stream starten\" om door te gaan met polling.",
+    "openFailed": "Kan de foutopsporingsstream niet openen: {{error}}",
+    "sseUnavailable": "SSE niet beschikbaar - polling wordt gebruikt",
+    "selectMode": "Verbindingsmodus selecteren",
+    "sseUnavailableOption": "SSE (niet beschikbaar)",
+    "polling": "Polling",
+    "connecting": "Verbinden…",
+    "startStream": "Stream starten",
+    "showLogs": "logboeken",
+    "autoScroll": "automatisch scrollen",
+    "status": {
+      "polling": "polling actief",
+      "connected": "verbonden",
+      "connecting": "verbinding maken",
+      "idle": "inactief"
+    }
   },
   "permissions": {
     "severity": {

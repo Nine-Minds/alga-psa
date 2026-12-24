@@ -1951,7 +1951,11 @@
         "monthly": "Variation du revenu mensuel ({{currency}}) : {{amount}}",
         "title": "Impact sur les contrats",
         "unreviewed": "Pas encore vérifié",
-        "willChange": "Sera modifié"
+        "willChange": "Sera modifié",
+        "rateLine": "{{service}} : {{current}} → {{next}} / {{unit}}",
+        "userTypeRate": "{{userType}} : {{rate}} / heure (tarif par type d’utilisateur)",
+        "tierRate": "{{min}}–{{max}} unités : {{rate}} / unité (palier configuré)",
+        "alreadyInvoiced": "Déjà facturé : {{start}} – {{end}}"
       },
       "kind": {
         "product": "Produit",

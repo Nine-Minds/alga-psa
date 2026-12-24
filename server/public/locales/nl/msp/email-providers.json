@@ -337,7 +337,8 @@
         "pendingConsentEmpty": "Uw Microsoft-app wacht op goedkeuring van een Microsoft 365-beheerder. Zodra deze bij Aanbieders is goedgekeurd, komt u terug om u aan te melden.",
         "pendingConsentHint": "Uw eigen Microsoft-app wacht nog op goedkeuring van een Microsoft 365-beheerder.",
         "ownAppPrompt": "Liever aanmelden met uw eigen Microsoft-app?",
-        "ownAppSetupLink": "Instellen bij Aanbieders"
+        "ownAppSetupLink": "Instellen bij Aanbieders",
+        "loadFailed": "Kan de Microsoft-app-opties niet laden"
       }
     },
     "gmail": {
@@ -1123,7 +1124,8 @@
       "to": "Aan",
       "contactEmail": "e-mailadres contact",
       "deviceName": "apparaatnaam",
-      "ambiguous": "{{target}} komt overeen bij {{count}} klanten — niet toegewezen"
+      "ambiguous": "{{target}} komt overeen bij {{count}} klanten — niet toegewezen",
+      "subjectPlaceholder": "Kritieke waarschuwing (Acme Corp) - EDR-detectie"
     }
   },
   "errors": {

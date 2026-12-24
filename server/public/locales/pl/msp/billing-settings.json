@@ -1953,7 +1953,11 @@
         "monthly": "Zmiana przychodu miesięcznego ({{currency}}): {{amount}}",
         "title": "Wpływ na umowy",
         "unreviewed": "Jeszcze nieprzejrzane",
-        "willChange": "Zostaną zmienione"
+        "willChange": "Zostaną zmienione",
+        "rateLine": "{{service}}: {{current}} → {{next}} / {{unit}}",
+        "userTypeRate": "{{userType}}: {{rate}} / godzina (stawka dla typu użytkownika)",
+        "tierRate": "{{min}}–{{max}} jednostek: {{rate}} / jednostka (skonfigurowany próg)",
+        "alreadyInvoiced": "Już zafakturowano: {{start}} – {{end}}"
       },
       "kind": {
         "product": "Produkt",

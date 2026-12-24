@@ -108,6 +108,14 @@
     },
     "values": {
       "unassigned": "Nie toegewys nie"
+    },
+    "assetTypes": {
+      "workstation": "Werkstasie",
+      "server": "Bediener",
+      "network_device": "Netwerktoestel",
+      "mobile_device": "Mobiele toestel",
+      "printer": "Drukker",
+      "unknown": "Onbekend"
     }
   },
   "assetDashboard": {
@@ -1293,7 +1301,8 @@
       "taniumCriticality": "Belangrikheid volgens Tanium"
     },
     "values": {
-      "never": "Nooit"
+      "never": "Nooit",
+      "unknown": "Onbekend"
     },
     "empty": {
       "title": "RMM-kernaanwysers",
@@ -1429,10 +1438,14 @@
       "noneScheduled": "Niks geskeduleer nie"
     },
     "actions": {
-      "scheduleMaintenance": "Skeduleer onderhoud"
+      "scheduleMaintenance": "Skeduleer onderhoud",
+      "pause": "Onderbreek onderhoudsplan",
+      "reactivate": "Heraktiveer onderhoudsplan"
     },
     "errors": {
-      "deleteFailed": "Die onderhoudskedule kon nie geskrap word nie."
+      "deleteFailed": "Die onderhoudskedule kon nie geskrap word nie.",
+      "noOpenOccurrence": "Geen oop onderhoudsbeurt vir hierdie skedule gevind nie.",
+      "completeFailed": "Die onderhoud kon nie voltooi word nie."
     },
     "table": {
       "scheduleName": "Skedulenaam",
@@ -1713,7 +1726,13 @@
     "errors": {
       "performedDateRequired": "Die datum waarop die onderhoud uitgevoer is, word vereis.",
       "completeFailed": "Die onderhoud kon nie voltooi word nie."
-    }
+    },
+    "nextDue": "Die volgende sperdatum skuif vanaf hierdie voltooiingsdatum na {{date}}.",
+    "nextDueUnavailable": "Die volgende sperdatum kan nie vanaf hierdie voltooiingsdatum bereken word nie.",
+    "complete": "Voltooi",
+    "performedDate": "Datum uitgevoer",
+    "checklist": "Kontrolelys",
+    "notes": "Notas"
   },
   "relatedAssetsTab": {
     "title": "Verwante bates ({{count}})",
@@ -1988,7 +2007,8 @@
     "owner": "Eienaar",
     "ownerMsp": "MSP",
     "physicalLocation": "Fisiese ligging",
-    "inCustody": "In bewaring"
+    "inCustody": "In bewaring",
+    "diskFree": "{{free}} GB van {{total}} GB beskikbaar"
   },
   "assetTimeline": {
     "title": "Tydlyn",

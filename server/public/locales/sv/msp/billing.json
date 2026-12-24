@@ -1508,5 +1508,15 @@
       "assigned": "Tilldelat: {{quantity}}",
       "unusedPool": "Outnyttjad poolkapacitet: {{quantity}}"
     }
+  },
+  "proFeature": {
+    "title": "Pro-funktion",
+    "billingFeatures": "Avancerade faktureringsfunktioner kräver Pro. Uppgradera för att få tillgång till funktionen.",
+    "invoiceTemplates": "Anpassade fakturamallar kräver Pro. Uppgradera för att få tillgång till funktionen.",
+    "paymentProcessing": "Avancerad betalningshantering kräver Pro. Uppgradera för att få tillgång till funktionen.",
+    "billingReports": "Avancerade faktureringsrapporter kräver Pro. Uppgradera för att få tillgång till funktionen.",
+    "paymentProviders": "Integration med betalningsleverantörer (Stripe) är tillgänglig i AlgaPSA Pro.",
+    "stripe": "Betalningsintegrationen med Stripe är tillgänglig i AlgaPSA Pro.",
+    "paymentSettings": "Konfiguration av betalningsinställningar är tillgänglig i AlgaPSA Pro."
   }
 }

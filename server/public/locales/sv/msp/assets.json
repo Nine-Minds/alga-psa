@@ -108,6 +108,14 @@
     },
     "values": {
       "unassigned": "Ej tilldelad"
+    },
+    "assetTypes": {
+      "workstation": "Arbetsstation",
+      "server": "Server",
+      "network_device": "Nätverksenhet",
+      "mobile_device": "Mobil enhet",
+      "printer": "Skrivare",
+      "unknown": "Okänd"
     }
   },
   "assetDashboard": {
@@ -1293,7 +1301,8 @@
       "taniumCriticality": "Kritikalitet i Tanium"
     },
     "values": {
-      "never": "Aldrig"
+      "never": "Aldrig",
+      "unknown": "Okänd"
     },
     "empty": {
       "title": "RMM-driftvärden",
@@ -1429,10 +1438,14 @@
       "noneScheduled": "Inget schemalagt"
     },
     "actions": {
-      "scheduleMaintenance": "Schemalägg underhåll"
+      "scheduleMaintenance": "Schemalägg underhåll",
+      "pause": "Pausa underhållsplan",
+      "reactivate": "Återaktivera underhållsplan"
     },
     "errors": {
-      "deleteFailed": "Det gick inte att radera underhållsschemat"
+      "deleteFailed": "Det gick inte att radera underhållsschemat",
+      "noOpenOccurrence": "Inget öppet underhållstillfälle hittades för det här schemat",
+      "completeFailed": "Det gick inte att slutföra underhållet"
     },
     "table": {
       "scheduleName": "Schemanamn",
@@ -1713,7 +1726,13 @@
     "errors": {
       "performedDateRequired": "Ett datum för utförandet krävs.",
       "completeFailed": "Det gick inte att slutföra underhållet."
-    }
+    },
+    "nextDue": "Nästa måldatum flyttas från det här slutförandedatumet till {{date}}.",
+    "nextDueUnavailable": "Det går inte att beräkna nästa måldatum från det här slutförandedatumet.",
+    "complete": "Slutför",
+    "performedDate": "Datum för utförande",
+    "checklist": "Checklista",
+    "notes": "Anteckningar"
   },
   "relatedAssetsTab": {
     "title": "Relaterade tillgångar ({{count}})",
@@ -1988,7 +2007,8 @@
     "owner": "Ägare",
     "ownerMsp": "MSP",
     "physicalLocation": "Fysisk plats",
-    "inCustody": "I förvar"
+    "inCustody": "I förvar",
+    "diskFree": "{{free}} GB ledigt av {{total}} GB"
   },
   "assetTimeline": {
     "title": "Tidslinje",

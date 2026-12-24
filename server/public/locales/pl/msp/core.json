@@ -137,7 +137,9 @@
     "collapseSection": "Zwiń {{section}}",
     "expandSection": "Rozwiń {{section}}",
     "appLogoAlt": "Logo {{appName}}",
-    "poweredBy": "Obsługiwane przez"
+    "poweredBy": "Obsługiwane przez",
+    "version": "Wersja {{version}}",
+    "poweredByVersion": "Obsługiwane przez AlgaPSA v{{version}}"
   },
   "settings": {
     "sections": {
@@ -380,7 +382,8 @@
       "opportunity": "Nowa możliwość",
       "project": "Dodaj nowy projekt",
       "service": "Dodaj nową usługę"
-    }
+    },
+    "contactFallbackName": "Kontakt"
   },
   "rightSidebar": {
     "title": "Czat",
