@@ -129,18 +129,44 @@ function settlementOwnership(sources: readonly SettlementSource[]) {
 
 type Ownership = ReturnType<typeof settlementOwnership>;
 
-// Both directions use the same persisted fields. A billing claim can hold
-// a quote even when it cannot establish a financial posting.
-const BILLING_IDENTITIES: readonly [string, Namespace][] = [
+// Use the same fields for local ownership and foreign lookups. The original
+// local payment on a reversal is separately verified against its source.
+type IdentityFields = readonly [string, Namespace][];
+const POSTING_IDENTITIES: IdentityFields = [
   ['algapay_transaction_id', 'transactionIds'],
   ['algapay_original_transaction_id', 'transactionIds'],
   ['algapay_allocation_id', 'allocationIds'],
   ['algapay_payment_id', 'paymentIds'],
-  ['algapay_original_payment_id', 'localPaymentIds'],
-  ['original_alga_payment_id', 'localPaymentIds'],
   ['algapay_refund_id', 'refundIds'],
   ['algapay_dispute_id', 'disputeIds'],
 ];
+const PAYMENT_IDENTITIES: IdentityFields = [...POSTING_IDENTITIES, ['refund_id', 'refundIds']];
+const BILLING_IDENTITIES: IdentityFields = [
+  ...POSTING_IDENTITIES,
+  ['algapay_original_payment_id', 'localPaymentIds'],
+  ['original_alga_payment_id', 'localPaymentIds'],
+];
+
+function metadataReferences(metadata: Record<string, unknown> | null, fields: IdentityFields) {
+  return fields.flatMap(([field, namespace]) => {
+    const value = metadata?.[field];
+    if (typeof value !== 'string' || !value.trim()) return [];
+    return [{ namespace, id: namespace === 'refundIds' ? value.trim() : value }];
+  });
+}
+
+function addMetadataMatches(
+  query: Knex.QueryBuilder, column: string, fields: IdentityFields, owner: SettlementEvidence,
+) {
+  for (const [field, namespace] of fields) {
+    if (namespace === 'refundIds') {
+      addRefundReferenceMatches(query, column, owner[namespace], [field]);
+    } else {
+      query.orWhereRaw("jsonb_typeof(??->?) = 'string' AND ??->>? = ANY(?::text[])",
+        [column, field, column, field, owner[namespace]]);
+    }
+  }
+}
 
 // Legacy reverseExternalPayment writes a billing transaction without a cash
 // effect. Require the exact posting pair for financial attribution.
@@ -178,12 +204,9 @@ async function requireConsistentBillingClaims(
   const claims = rows.map(({ type, metadata }) => {
     const connection = metadata?.algapay_connection_id;
     if (!ownership.evidence.some(owner => owner.connection_id === connection)) return;
-    const references = BILLING_IDENTITIES.flatMap(([field, namespace]) => {
-      const value = metadata?.[field];
-      if (typeof value !== 'string' || !value.trim()) return [];
-      const id = namespace === 'refundIds' ? value.trim() : value;
-      return [{ namespace, id, owner: ownership.lookup(connection, namespace, id)?.owner }];
-    });
+    const references = metadataReferences(metadata, BILLING_IDENTITIES).map(({ namespace, id }) => ({
+      namespace, id, owner: ownership.lookup(connection, namespace, id)?.owner,
+    }));
     const owner = references.find(ref => ref.owner)?.owner;
     if (!owner) {
       // All posting IDs may have been replaced. Check this invoice's direct
@@ -218,16 +241,7 @@ async function requireConsistentBillingClaims(
   const conflict = await billing.whereRaw('billing.invoice_id IS DISTINCT FROM ?', [invoiceId]).andWhere(query => {
     for (const owner of ownership.evidence) {
       query.orWhere(match => match.whereRaw("billing.metadata->>'algapay_connection_id' = ?", [owner.connection_id])
-        .andWhere(ids => {
-          for (const [field, namespace] of BILLING_IDENTITIES) {
-            if (namespace === 'refundIds') {
-              addRefundReferenceMatches(ids, 'billing.metadata', owner[namespace], [field]);
-            } else {
-              ids.orWhereRaw("jsonb_typeof(billing.metadata->?) = 'string' AND billing.metadata->>? = ANY(?::text[])",
-                [field, field, owner[namespace]]);
-            }
-          }
-        }));
+        .andWhere(ids => addMetadataMatches(ids, 'billing.metadata', BILLING_IDENTITIES, owner)));
     }
   }).first('billing.transaction_id');
   requireEvidence(!conflict, message);
@@ -286,7 +300,8 @@ async function requireUniqueOwnership(
   });
   db.tenantJoin(claims, 'invoice_payments as payment', 'allocation.alga_payment_id', 'payment.payment_id', { type: 'left' });
   const conflict = await claims.andWhere(query => {
-    for (const { connection_id, paymentIds, localPaymentIds, transactionIds, allocationIds, refundIds, disputeIds } of evidence) {
+    for (const owner of evidence) {
+      const { connection_id, paymentIds, localPaymentIds, transactionIds, allocationIds, refundIds, disputeIds } = owner;
       query.orWhere(match => match.where('posting.connection_id', connection_id).andWhere(ids => {
         ids.whereIn('posting.transaction_id', transactionIds)
           .orWhereIn('posting.original_transaction_id', transactionIds);
@@ -295,18 +310,13 @@ async function requireUniqueOwnership(
           remote.whereIn('allocation.allocation_id', allocationIds)
             .orWhereRaw("posting.metadata->>'alga_payment_id' = ANY(?::text[])", [localPaymentIds])
             .orWhereRaw("posting.metadata->>'payment_id' = ANY(?::text[])", [paymentIds])
-            .orWhereRaw("payment.metadata->>'algapay_payment_id' = ANY(?::text[])", [paymentIds])
-            .orWhereRaw("payment.metadata->>'algapay_transaction_id' = ANY(?::text[])", [transactionIds])
-            .orWhereRaw("payment.metadata->>'algapay_original_transaction_id' = ANY(?::text[])", [transactionIds])
-            .orWhereRaw("payment.metadata->>'algapay_allocation_id' = ANY(?::text[])", [allocationIds])
             .orWhereRaw("posting.metadata->>'dispute_id' = ANY(?::text[])", [disputeIds])
-            .orWhereRaw("posting.metadata->>'algapay_dispute_id' = ANY(?::text[])", [disputeIds])
-            .orWhereRaw("payment.metadata->>'algapay_dispute_id' = ANY(?::text[])", [disputeIds]);
+            .orWhereRaw("posting.metadata->>'algapay_dispute_id' = ANY(?::text[])", [disputeIds]);
           remote.orWhere(reversal => reversal.whereIn('posting.transaction_kind', [...REVERSALS])
             .andWhere(local => local
               .whereRaw("posting.metadata->>'original_alga_payment_id' = ANY(?::text[])", [localPaymentIds])
               .orWhereRaw("payment.metadata->>'algapay_original_payment_id' = ANY(?::text[])", [localPaymentIds])));
-          addRefundReferenceMatches(remote, 'payment.metadata', refundIds);
+          addMetadataMatches(remote, 'payment.metadata', PAYMENT_IDENTITIES, owner);
         }));
       }));
     }
@@ -888,6 +898,17 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
       requireEvidence(!ownership.lookup(failure.connection_id, 'refundIds', refundId),
         'Reconcile conflicting ownership of an AlgaPay refund failure.');
       ownership.claim(original, 'refundIds', refundId);
+    }
+  }
+
+  // A verified payment can still name another settlement in its metadata.
+  // Anchor each claim to the applied local payment, never to the claimed ID.
+  for (const payment of payments) {
+    if (payment.payment_method !== ALGAPAY_PROVIDER) continue;
+    const source = ownership.lookup(payment.metadata.algapay_connection_id, 'localPaymentIds', payment.payment_id)?.owner.source;
+    requireEvidence(source, 'Reconcile an AlgaPay payment with its applied settlement.');
+    for (const { namespace, id } of metadataReferences(payment.metadata, PAYMENT_IDENTITIES)) {
+      ownership.claim(source, namespace, id);
     }
   }
 

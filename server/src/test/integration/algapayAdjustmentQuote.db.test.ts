@@ -929,6 +929,54 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     expectUnresolvedEvidence(await quote());
   });
 
+  it.each([
+    ['completed', 'algapay_original_transaction_id'],
+    ['reversed', 'algapay_refund_id'],
+    ['reversed', 'algapay_dispute_id'],
+    ['reversed', 'refund_id'],
+  ] as const)('checks linked %s invoice payment metadata via %s on both invoices', async (status, field) => {
+    const a = await fixture('snapshot');
+    const b = await fixture('snapshot', false, a.ids.connectionId, a.tenant);
+    async function identities(owner: typeof a) {
+      const win = await recordResolution(owner, 'won', randomUUID(), {
+        transactionId: randomUUID(), allocationId: randomUUID(),
+      });
+      const refund = await owner.settle(3000, 'refund', owner.ids);
+      await owner.command(3000, 'succeeded', { remote_transaction_id: refund.transactionId });
+      return {
+        algapay_original_transaction_id: owner.ids.transactionId,
+        algapay_refund_id: refund.refundId,
+        refund_id: ` ${refund.refundId}\t`,
+        algapay_dispute_id: win.disputeId,
+      };
+    }
+    const claim = await identities(a);
+    await snapshotReversal(b, 'return');
+    const payment = b.db.table('invoice_payments').where({ invoice_id: b.ids.invoiceId, status });
+    const { metadata } = await payment.clone().first();
+    const quote = (owner: typeof a) => owner.quote(request('credit', 1000, 0, owner.itemId));
+    const beforeA = success(await quote(a));
+    const beforeB = success(await quote(b));
+    expect(beforeA.capacity.payment.remaining).toBe(47000);
+    expect(beforeB.capacity.payment.remaining).toBe(46000);
+
+    expect(await payment.clone().update({ metadata: { ...metadata, [field]: claim[field] } })).toBe(1);
+    expectUnresolvedEvidence(await quote(a));
+    expectUnresolvedEvidence(await quote(b));
+    await payment.clone().update({ metadata });
+    expect(success(await quote(a))).toEqual(beforeA);
+    expect(success(await quote(b))).toEqual(beforeB);
+
+    for (const other of [await fixture('snapshot', false, undefined, a.tenant), await fixture('snapshot', false, a.ids.connectionId)]) {
+      const isolated = await identities(other);
+      const beforeOther = success(await quote(other));
+      await payment.clone().update({ metadata: { ...metadata, [field]: isolated[field] } });
+      expect(success(await quote(other))).toEqual(beforeOther);
+      expect(success(await quote(a))).toEqual(beforeA);
+      expect(success(await quote(b))).toEqual(beforeB);
+    }
+  });
+
   it.each(['return', 'dispute'] as const)('checks completed billing ownership for a snapshot %s', async kind => {
     const a = await fixture();
     const b = await fixture(50000, false, a.ids.connectionId, a.tenant);
