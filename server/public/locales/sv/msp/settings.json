@@ -2762,7 +2762,7 @@
         "canned_responses": "Standardsvar",
         "surveys": "Enkäter och svar",
         "service_requests": "Formulär och inskickade tjänstebegäranden",
-        "client_relationships": "Kontakters platser, kundportföljer och kundalias",
+        "client_relationships": "Kontakters platser, mottagare av fakturakopior, kundportföljer och kundalias",
         "portal_content": "Synlighetsgrupper och meddelanden i kundportalen",
         "asset_tracking": "Tilldelningar, utlåning, grupper och granskningar av tillgångar",
         "software_licenses": "Programvarulicenser",

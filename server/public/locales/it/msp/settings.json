@@ -2762,7 +2762,7 @@
         "canned_responses": "Risposte predefinite",
         "surveys": "Sondaggi e risposte",
         "service_requests": "Moduli e invii delle richieste di servizio",
-        "client_relationships": "Sedi dei contatti, portafogli di account e alias dei clienti",
+        "client_relationships": "Sedi dei contatti, destinatari in copia delle fatture, portafogli di account e alias dei clienti",
         "portal_content": "Gruppi di visibilità e avvisi del portale clienti",
         "asset_tracking": "Assegnazioni, prestiti, gruppi e verifiche degli asset",
         "software_licenses": "Licenze software",

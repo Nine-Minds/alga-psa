@@ -19610,6 +19610,322 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     }
   },
   {
+    "id": "get-_api_v1_clients_id_invoicecopyrecipients",
+    "method": "get",
+    "path": "/api/v1/clients/{id}/invoice-copy-recipients",
+    "displayName": "List client invoice copy recipients",
+    "summary": "List client invoice copy recipients",
+    "description": "People who get a copy (Cc) of invoice emails and payment receipts, besides the billing recipient. email is the address the copy goes to now. status is \"skipped\", with a skip_reason, for a recipient that cannot be sent to at the moment, such as an inactive contact. Billing profiles without a list of their own use this one. Requires client:read and billing:read.",
+    "tags": [
+      "Clients"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Client UUID from clients.client_id.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Client UUID from clients.client_id."
+        }
+      },
+      {
+        "name": "X-Alga-Act-As",
+        "in": "header",
+        "required": false,
+        "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "$ref": "#/components/schemas/InvoiceCopyRecipients"
+        },
+        "meta": {
+          "type": "object",
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "put-_api_v1_clients_id_invoicecopyrecipients",
+    "method": "put",
+    "path": "/api/v1/clients/{id}/invoice-copy-recipients",
+    "displayName": "Replace client invoice copy recipients",
+    "summary": "Replace client invoice copy recipients",
+    "description": "People who get a copy (Cc) of invoice emails and payment receipts, besides the billing recipient. Replaces the whole list. Refused with 400: more than 10 recipients, an invalid or repeated address, a contact of another client, or an address the contact does not have. Billing profiles without a list of their own use this one. Requires client:update and billing:update.",
+    "tags": [
+      "Clients"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Client UUID from clients.client_id.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Client UUID from clients.client_id."
+        }
+      },
+      {
+        "name": "X-Alga-Act-As",
+        "in": "header",
+        "required": false,
+        "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "recipients": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "contact_name_id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "A contact of this client. Send this or email, not both."
+              },
+              "contact_email_address": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "One of the contact's additional email addresses. Null or omitted means the contact's primary email."
+              },
+              "email": {
+                "type": "string",
+                "description": "An address that is not a contact. Send this or contact_name_id, not both."
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Display name for a plain address. Ignored for a contact."
+              }
+            },
+            "additionalProperties": false
+          },
+          "maxItems": 10,
+          "description": "The whole list, in order. An empty list removes everybody."
+        }
+      },
+      "required": [
+        "recipients"
+      ],
+      "additionalProperties": false
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "$ref": "#/components/schemas/InvoiceCopyRecipients"
+        },
+        "meta": {
+          "type": "object",
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "get-_api_v1_clients_id_billingprofiles_profileid_invoicecopyrecipients",
+    "method": "get",
+    "path": "/api/v1/clients/{id}/billing-profiles/{profileId}/invoice-copy-recipients",
+    "displayName": "List billing profile invoice copy recipients",
+    "summary": "List billing profile invoice copy recipients",
+    "description": "People who get a copy (Cc) of invoice emails and payment receipts, besides the billing recipient. email is the address the copy goes to now. status is \"skipped\", with a skip_reason, for a recipient that cannot be sent to at the moment, such as an inactive contact. An empty list with no_copies false means the profile uses the client's list. Requires client:read and billing:read.",
+    "tags": [
+      "Clients"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Client UUID from clients.client_id.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Client UUID from clients.client_id."
+        }
+      },
+      {
+        "name": "profileId",
+        "in": "path",
+        "required": true,
+        "description": "Billing profile UUID from client_billing_profiles.billing_profile_id. Must belong to the client in the path.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Billing profile UUID from client_billing_profiles.billing_profile_id. Must belong to the client in the path."
+        }
+      },
+      {
+        "name": "X-Alga-Act-As",
+        "in": "header",
+        "required": false,
+        "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "$ref": "#/components/schemas/BillingProfileInvoiceCopyRecipients"
+        },
+        "meta": {
+          "type": "object",
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "put-_api_v1_clients_id_billingprofiles_profileid_invoicecopyrecipients",
+    "method": "put",
+    "path": "/api/v1/clients/{id}/billing-profiles/{profileId}/invoice-copy-recipients",
+    "displayName": "Replace billing profile invoice copy recipients",
+    "summary": "Replace billing profile invoice copy recipients",
+    "description": "People who get a copy (Cc) of invoice emails and payment receipts, besides the billing recipient. Replaces the whole list. Refused with 400: more than 10 recipients, an invalid or repeated address, a contact of another client, or an address the contact does not have. An empty list with no_copies false means the profile uses the client's list. Requires client:update and billing:update.",
+    "tags": [
+      "Clients"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Client UUID from clients.client_id.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Client UUID from clients.client_id."
+        }
+      },
+      {
+        "name": "profileId",
+        "in": "path",
+        "required": true,
+        "description": "Billing profile UUID from client_billing_profiles.billing_profile_id. Must belong to the client in the path.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Billing profile UUID from client_billing_profiles.billing_profile_id. Must belong to the client in the path."
+        }
+      },
+      {
+        "name": "X-Alga-Act-As",
+        "in": "header",
+        "required": false,
+        "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "recipients": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "contact_name_id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "A contact of this client. Send this or email, not both."
+              },
+              "contact_email_address": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "One of the contact's additional email addresses. Null or omitted means the contact's primary email."
+              },
+              "email": {
+                "type": "string",
+                "description": "An address that is not a contact. Send this or contact_name_id, not both."
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Display name for a plain address. Ignored for a contact."
+              }
+            },
+            "additionalProperties": false
+          },
+          "maxItems": 10,
+          "description": "The whole list, in order. An empty list removes everybody."
+        },
+        "no_copies": {
+          "type": "boolean",
+          "description": "True: invoices on this profile are sent without copies; recipients must be empty. Omitted means false."
+        }
+      },
+      "required": [
+        "recipients"
+      ],
+      "additionalProperties": false
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "$ref": "#/components/schemas/BillingProfileInvoiceCopyRecipients"
+        },
+        "meta": {
+          "type": "object",
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
     "id": "post-_api_v1_clients_id_portalinvitations",
     "method": "post",
     "path": "/api/v1/clients/{id}/portal-invitations",

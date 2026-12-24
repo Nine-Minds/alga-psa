@@ -20,6 +20,7 @@ export * from './algapayBillingProfileActions';
 export * from './clientBillingSetupBundleActions';
 export * from './portalBillingProfileAccessActions';
 export * from './billingProfileContactActions';
+export * from './invoiceCopyRecipientActions';
 export * from './clientMergeActions';
 export * from './clientContractLineActions';
 export * from './clientContractActions';

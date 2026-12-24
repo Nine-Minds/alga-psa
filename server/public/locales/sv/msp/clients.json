@@ -151,7 +151,9 @@
       "serviceUsageRecord": "post för tjänsteförbrukning",
       "serviceUsageRecords": "poster för tjänsteförbrukning",
       "bucketUsageRecord": "post för timpottförbrukning",
-      "bucketUsageRecords": "poster för timpottförbrukning"
+      "bucketUsageRecords": "poster för timpottförbrukning",
+      "invoiceCopyRecipient": "mottagare av fakturakopior",
+      "invoiceCopyRecipients": "mottagare av fakturakopior"
     },
     "deleteSelectedPrompt_one": "Vill du verkligen radera {{count}} markerad kund? Åtgärden kan inte ångras.",
     "deleteSelectedPrompt_other": "Vill du verkligen radera {{count}} markerade kunder? Åtgärden kan inte ångras.",
@@ -1965,7 +1967,35 @@
     "cardExpiry": ", giltigt t.o.m. {{month}}/{{year}}",
     "legacyPaymentTerms": "”{{value}}” är inte ett känt betalningsvillkor och har aldrig tillämpats. Det rensas när du sparar.",
     "cardOnFile": "{{type}} som slutar på {{last4}}{{expiry}}",
-    "tenantDefaultValue": "Hyresgästens standard: {{value}}"
+    "tenantDefaultValue": "Hyresgästens standard: {{value}}",
+    "usingClientCopyList": "Kundens lista används. Lägg till någon här om profilen ska ha en egen lista.",
+    "noInvoiceCopies": "Skicka inga kopior för den här profilen",
+    "noInvoiceCopiesHint": "Fakturor på den här profilen går bara till huvudmottagaren. När du sparar töms profilens lista."
+  },
+  "invoiceCopyRecipients": {
+    "label": "Skicka även fakturor till",
+    "help": "De här personerna får en kopia av varje fakturamejl och betalningskvitto. Fakturan är fortfarande ställd till faktureringskontakten.",
+    "remove": "Ta bort {{name}}",
+    "contact": "Kontakt",
+    "selectContact": "Välj en kontakt",
+    "primaryEmail": "Primär e-postadress: {{email}}",
+    "noPrimaryEmail": "Primär e-postadress (ingen än)",
+    "name": "Namn (valfritt)",
+    "email": "E-post",
+    "add": "Lägg till i listan",
+    "addContact": "Lägg till kontakt",
+    "addAddress": "Lägg till adress",
+    "full": "Listan är full: den rymmer {{limit}} personer.",
+    "duplicate": "{{email}} finns redan i listan.",
+    "invalidEmail": "Ange en giltig e-postadress.",
+    "chooseContact": "Välj en kontakt.",
+    "skipped": {
+      "inactiveContact": "Skickas inte: kontakten är inaktiv",
+      "addressRemoved": "Skickas inte: kontakten har inte längre den här adressen",
+      "contactNotOnClient": "Skickas inte: kontakten tillhör inte längre kunden",
+      "duplicate": "Skickas inte två gånger: adressen finns redan i listan",
+      "invalidEmail": "Skickas inte: ingen giltig e-postadress"
+    }
   },
   "clientPrepaidBalanceAlertSettings": {
     "title": "Aviseringar om förbetalt saldo",
@@ -2140,6 +2170,15 @@
     "profileContacts": {
       "duplicateManager": "En faktureringsprofil kan bara ha en ansvarig.",
       "notThisClient": "En av de valda kontakterna tillhör inte den kund som faktureringsprofilen hör till."
+    },
+    "invoiceCopyRecipients": {
+      "limit": "En lista kan innehålla högst {{limit}} personer.",
+      "invalidRecipient": "Varje mottagare behöver en kontakt eller en e-postadress.",
+      "invalidEmail": "”{{email}}” är inte en giltig e-postadress.",
+      "contactNotOnClient": "En av de valda kontakterna tillhör inte kunden. Uppdatera sidan och försök igen.",
+      "addressNotOnContact": "”{{email}}” är inte längre en av e-postadresserna för {{name}}. Uppdatera sidan och försök igen.",
+      "duplicate": "”{{email}}” finns redan i listan.",
+      "noCopiesWithRecipients": "Kopior kan inte stängas av så länge det finns personer i listan."
     }
   },
   "clientDefaultTimeEntryServiceSettings": {

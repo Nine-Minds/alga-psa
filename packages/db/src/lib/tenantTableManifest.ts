@@ -1059,6 +1059,7 @@ export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   { table: 'user_invitations', deletion: 'ordered' },
   { table: 'client_portal_user_billing_profiles', deletion: 'ordered' },
   { table: 'billing_profile_contacts', deletion: 'ordered' },
+  { table: 'client_invoice_copy_recipients', deletion: 'ordered', clientKeyed: { by: 'column', column: 'client_id' } },
   { table: 'client_billing_profiles', deletion: 'ordered', clientKeyed: { by: 'column', column: 'client_id' } },
   { table: 'client_merges', deletion: 'ordered' },
   { table: 'client_tax_id_migration_conflicts', deletion: 'ordered', clientKeyed: { by: 'column', column: 'client_id', enforced: false } },
