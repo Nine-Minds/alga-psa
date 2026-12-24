@@ -64,6 +64,7 @@ import {
 import { resolveCadenceOwner } from '@shared/billingClients/recurringTiming';
 import { resolveBillingCycleAlignmentForCompatibility } from '@shared/billingClients/billingCycleAlignmentCompatibility';
 import { getOwnerClientBillingCycleForContract } from '@shared/billingClients/clientCadenceLineFrequency';
+import { getContractLineDeactivationRefusal } from '@shared/billingClients/contractLineDeactivationGuard';
 import {
   resolveCopiedClientCadenceFrequency,
   type DivergentFrequencyResolution,
@@ -2210,18 +2211,20 @@ export class ContractLineService extends BaseService<IContractLine> {
 
     return withTransaction(knex, async (trx) => {
       await lockTenantBilling(trx, context.tenant);
-      const assignment = await tenantDb(trx, context.tenant).table('contract_lines as cl')
+      const line = await tenantDb(trx, context.tenant).table('contract_lines as cl')
         .modify((q) => tenantDb(trx, context.tenant).tenantJoin(q, 'contracts as c', 'cl.contract_id', 'c.contract_id'))
         .where('cl.contract_line_id', clientContractLineId)
-        .select({ client_id: 'c.owner_client_id' })
+        .select({ contract_id: 'cl.contract_id', is_active: 'cl.is_active', owner_client_id: 'c.owner_client_id' })
         .first();
 
-      if (!assignment) {
+      if (!line) {
         throw new NotFoundError('Client contract line assignment not found');
       }
 
-      // Check if there are pending invoices or active usage
-      await this.validateSafeUnassignment(clientContractLineId, assignment.client_id, context, trx);
+      await assertContractLineClientScope(trx, context.tenant, subjectFromServiceContext(context), clientContractLineId);
+      if (line.is_active === false) return;
+
+      await this.assertSafeUnassignment(clientContractLineId, line, context, trx);
 
       const updateData = await this.addUpdateAuditFields(trx, {
         is_active: false
@@ -3231,35 +3234,39 @@ export class ContractLineService extends BaseService<IContractLine> {
     }
   }
 
-  private async validateSafeUnassignment(
-      clientContractLineId: string,
-      clientId: string,
-      context: ServiceContext,
-      trx: Knex.Transaction
-    ): Promise<void> {
-      // Check for pending invoices
-      const pendingInvoices = await tenantDb(trx, context.tenant).table('invoices')
-        .where('client_contract_line_id', clientContractLineId)
-        .where('status', 'pending')
-        .count('* as count')
-        .first();
+  /** Refuses (409) to deactivate a line that is invoiced ahead, still burning its bucket, or shared. */
+  private async assertSafeUnassignment(
+    contractLineId: string,
+    line: { contract_id: string; owner_client_id: string | null },
+    context: ServiceContext,
+    trx: Knex.Transaction
+  ): Promise<void> {
+    const now = new Date();
+    const refusal = await getContractLineDeactivationRefusal(trx, context.tenant, {
+      contractLineId,
+      contractId: line.contract_id,
+      ownerClientId: line.owner_client_id,
+      today: now.toISOString().slice(0, 10),
+      now,
+    });
+    if (!refusal) return;
 
-      if (parseInt(String(pendingInvoices?.count || '0')) > 0) {
-        throw new ConflictError('Cannot unassign plan: there are pending invoices');
-      }
-
-      // Check for active usage tracking for this client
-      const activeUsage = await tenantDb(trx, context.tenant).table('bucket_usage')
-        .where('client_id', clientId)
-        .where('period_end', '>', new Date())
-        .count('* as count')
-        .first();
-
-      if (parseInt(String(activeUsage?.count || '0')) > 0) {
-        throw new ConflictError('Cannot unassign plan: there is active usage tracking');
-      }
+    const { reason } = refusal;
+    if (reason === 'SHARED_BY_ASSIGNMENTS') {
+      throw new ConflictError(
+        'Cannot remove this contract line: its contract has more than one active assignment for this client.',
+        { reason },
+      );
     }
-
+    const { date } = refusal;
+    throw new ConflictError(
+      reason === 'INVOICED_THROUGH'
+        ? `Cannot remove this contract line before ${date}: it has been invoiced through that date. `
+          + `If that invoice is still a draft, delete the draft first; otherwise remove the line on or after ${date}.`
+        : `Cannot remove this contract line: its bucket of hours has usage recorded for a period that ends on ${date}.`,
+      { reason, date },
+    );
+  }
 
   private async getServiceById(
     serviceId: string,

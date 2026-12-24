@@ -82,6 +82,7 @@ import {
   BulkAssignPlansToClientData,
   BulkUnassignPlansFromClientData
 } from '../schemas/contractLineSchemas';
+import { uuidSchema } from '../schemas/common';
 import { z } from 'zod';
 import { createApiResponse, createErrorResponse, createPaginatedResponse } from '../utils/response';
 import { getHateoasLinks } from '../utils/hateoas';
@@ -100,6 +101,9 @@ function idListParam(params: URLSearchParams, name: string): string[] | null {
     .filter(Boolean);
   return values.length > 0 ? values : null;
 }
+
+const invalidContractLineId = () =>
+  createErrorResponse('Contract line id must be a UUID', 400, 'VALIDATION_ERROR');
 
 export class ApiContractLineController {
   private contractLineService: ContractLineService;
@@ -885,9 +889,11 @@ export class ApiContractLineController {
    */
   unassignPlanFromClient() {
     return async (req: NextRequest, context: { params: Promise<{ id: string }> }): Promise<NextResponse> => {
-      const params = await context.params;
       const requestContext = requireRequestContext(req);
-      
+      await this.requireBillingPermission(requestContext, 'delete');
+      const params = await context.params;
+      if (!uuidSchema.safeParse(params.id).success) return invalidContractLineId();
+
       await this.contractLineService.unassignPlanFromClient(params.id, requestContext);
       
       return new NextResponse(null, { status: 204 });
