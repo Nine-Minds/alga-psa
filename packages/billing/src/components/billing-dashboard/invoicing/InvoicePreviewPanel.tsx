@@ -367,7 +367,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
         if (isAuthenticationFailure(templateId)) throw Object.assign(new Error('AuthenticationError'), { name: 'AuthenticationError' });
         if (isReturnedActionError(templateId)) throw new Error(getErrorMessage(templateId));
         if (!viewModel) {
-          throw new Error(`Invoice data for ID ${invoiceId} not found.`);
+          throw new Error(t('invoicePreview.errors.notFound', { defaultValue: 'Invoice not found.' }));
         }
 
         // Extract tax source from the enriched view model (mapped as taxSource).

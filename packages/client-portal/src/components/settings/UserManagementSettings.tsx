@@ -44,12 +44,13 @@ import { useDrawer } from "@alga-psa/ui";
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { ColumnDefinition } from '@alga-psa/types';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { preCheckDeletion } from '@alga-psa/auth/lib/preCheckDeletion';
 
 export function UserManagementSettings() {
   const { t: tProfile } = useTranslation('client-portal');
   const { t: tCommon } = useTranslation('common');
+  const { formatDate } = useFormatters();
   const router = useRouter();
   const [users, setUsers] = useState<IUser[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
@@ -457,8 +458,7 @@ export function UserManagementSettings() {
         if (!lastLoginAt) {
           return <span className="text-gray-400 text-sm">{tProfile('clientSettings.users.never', 'Never')}</span>;
         }
-        const date = new Date(lastLoginAt);
-        const formattedDate = date.toLocaleDateString('en-US', {
+        const formattedDate = formatDate(new Date(lastLoginAt), {
           month: 'short',
           day: 'numeric',
           year: 'numeric'
