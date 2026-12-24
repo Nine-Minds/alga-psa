@@ -74,8 +74,11 @@ line, the corrected total is skipped with a message that gives both quantities.
 - **Van rule** `isLocationWritableBy`, taken out of `assertLocationWritable`, which now calls it.
 - **A product that has settings** is judged by them. Rows with and without serial numbers only refuse each other when the product
   has no settings yet.
-- **Average cost** is updated with every row that has a cost, not once per file. Quantities the batch adds without a cost are left out,
-  as before. Because it is rounded at every row, the result can differ by a few minor units for a product with many rows.
+- **Average cost** is updated with every row that has a cost, not once per file, with the formula for stock received by hand
+  (`averageCostAfterReceipt`, taken out of `receiveStockCore`). As before, quantities without a cost do not affect the average that
+  the other rows of the same file give: the dialog sends them last. So the results list them last too, with the row numbers of the
+  user's file. Stock from earlier imports counts as stock on hand, also as before. Because the average is rounded at every row, the
+  result can differ by a few minor units for a product with many rows.
 - **Removed:** `applyOpeningBalance`, `applyOpeningBalanceImport`, their error mapping and texts. A search of the REST API, workflows,
   onboarding, extensions and the AI/MCP registry found no other caller.
 - **Unchanged:** no event is published for new units, so search is not told about them. A SKU shared by two products still
@@ -86,10 +89,11 @@ line, the corrected total is skipped with a message that gives both quantities.
 
 - `openingStockRecordsImport` on PostgreSQL and on a single-node Citus 12.1 with the combined migrations: created, skipped and refused
   rows, a restricted user, the same file twice, two users at once, a job delivered again, an interruption in the middle of a row, a
-  lost permission. A file that is imported with bad rows left out, corrected and imported again ends with the right totals (this case
-  ran on PostgreSQL only). With the check for repeats taken out, seven of its cases fail.
-- 20,000 rows, compared with the file and the database: 19,980 created in 173 seconds, 20 listed by the preview. The same file
-  again: 19,980 skipped in 102 seconds. The test delivered the jobs itself. See `TRACKING.md`.
+  lost permission. A file that is imported with bad rows left out, corrected and imported again ends with the right totals. A
+  second import under the same label, after stock was used up, gives the same average cost as receiving by hand. These two cases ran
+  on PostgreSQL only. With the check for repeats taken out, seven of its cases fail.
+- 20,000 rows, compared with the file and the database: 19,980 created in 201 seconds, 20 listed by the preview. The same file
+  again: 19,980 skipped in 196 seconds. The test delivered the jobs itself. See `TRACKING.md`.
 - The engine, actions and project tasks suites on PostgreSQL. `openingBalance.db.test.ts` for the preview. The unit and dialog tests
   of inventory and jobs.
 - The i18n checks, the theme, page-chrome and Citus SQL guards, type checks of the server, inventory and jobs, and the Enterprise worker

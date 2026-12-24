@@ -234,8 +234,8 @@ sent.
 
 | Run | Rows in the CSV | Sent | Created | Updated | Skipped | Failed | Seconds |
 |---|---|---|---|---|---|---|---|
-| First | 20,000 | 19,980 | 19,980 | 0 | 0 | 0 | 173 |
-| Same file again | 20,000 | 19,980 | 0 | 0 | 19,980 | 0 | 102 |
+| First | 20,000 | 19,980 | 19,980 | 0 | 0 | 0 | 201 |
+| Same file again | 20,000 | 19,980 | 0 | 0 | 19,980 | 0 | 196 |
 
 After each run the quantities on hand equal the sum of the file's quantities, the units equal its serial numbers, there is one
 movement per row sent, and the average cost of every product equals the cost in the file.
@@ -246,7 +246,14 @@ balance that the old import wrote.
 
 **A corrected file.** The preview refuses every line of a repeated product and location, so importing the valid rows, correcting the
 file and importing it again ends with the right totals. A skipped row with another quantity than the one imported gives both. The
-suite covers this and passes on PostgreSQL. It was added after the 20,000-row, Citus and worker build runs, which were not repeated.
+suite covers this and passes on PostgreSQL.
+
+**Average cost.** A row with a cost moves the average over all stock on hand, with the formula for stock received by hand. The suite
+imports 100 without a cost and 20 at 4.00, uses the 100 up, and imports 10 at 6.00 under the same label. The average is then 4.67, the
+same as for the same stock received by hand. It also checks this for a balance that the old import wrote.
+
+The times above are from the final code. The Citus and worker build runs below came before the cases for a corrected file and for
+the average cost, and were not repeated.
 
 **Enterprise worker.** It builds with the inventory code, and `verify-migration-build.mjs` finds no server action and no Next.js
 module in it.

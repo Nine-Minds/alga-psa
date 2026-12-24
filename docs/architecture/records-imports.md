@@ -210,5 +210,7 @@ The files are in `packages/inventory/src/lib/recordsImport`, and the dialog is
 - **Locations have rules of their own.** A location at a client outside the user's scope and a van of another technician get the same
   answer as a location that does not exist, in the preview too. A van is open to its technician and its manager, as on the
   other stock screens (`isLocationWritableBy` in `packages/inventory/src/lib/scope.ts`).
-- **The average cost** of a product moves with every row that has a cost, as it does when stock is received by hand. Quantities that
-  the batch adds without a cost are left out of it, so the order of the rows does not matter.
+- **The average cost** of a product moves with every row that has a cost. The formula is the one for stock received by hand
+  (`averageCostAfterReceipt`), so all stock on hand counts, whatever import or receipt it came from. The dialog sends quantities
+  without a cost last (`inImportOrder`). They therefore do not distort the average of the other rows of their file, wherever they
+  stand in it. From the next import on they count as stock on hand, like any other.

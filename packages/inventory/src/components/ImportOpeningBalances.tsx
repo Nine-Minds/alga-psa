@@ -25,7 +25,7 @@ import {
   MAX_OPENING_BALANCE_BATCH_LABEL_LENGTH,
   OPENING_BALANCE_RECORDS_IMPORT_FIELDS,
 } from '../lib/recordsImport/fields';
-import { readOpeningBalanceRows, toImportFileRow } from '../lib/recordsImport/openingBalanceRows';
+import { inImportOrder, readOpeningBalanceRows, toImportFileRow } from '../lib/recordsImport/openingBalanceRows';
 
 /**
  * CSV opening-balance import (Sam review P1 — the migration switch-blocker): stand up day-one stock from a spreadsheet
@@ -132,7 +132,7 @@ export function ImportOpeningBalances({
   const runImport = async () => {
     if (!preview || !canImport) return;
     const refused = new Set(preview.error_rows);
-    const rows = readOpeningBalanceRows(csvText).rows.filter((row) => !refused.has(row.rowNumber));
+    const rows = inImportOrder(readOpeningBalanceRows(csvText).rows.filter((row) => !refused.has(row.rowNumber)));
     const started = await run.start(
       serializeRecordsImportFile(OPENING_BALANCE_RECORDS_IMPORT_FIELDS, rows.map(toImportFileRow), rows.map((row) => row.rowNumber)),
       fileName, 'skip', { batchLabel, createMissingSettings: createSettings },

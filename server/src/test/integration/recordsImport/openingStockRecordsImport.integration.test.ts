@@ -32,8 +32,10 @@ vi.mock('@alga-psa/shared/lib/inventory/stockMovements', async (importOriginal) 
 });
 
 import { validateOpeningBalance } from '@alga-psa/inventory/lib/openingBalanceCsv';
-import { readOpeningBalanceRows, toImportFileRow } from '@alga-psa/inventory/lib/recordsImport/openingBalanceRows';
+import { receiveStockCore } from '@alga-psa/inventory/lib/receive';
+import { inImportOrder, readOpeningBalanceRows, toImportFileRow } from '@alga-psa/inventory/lib/recordsImport/openingBalanceRows';
 import * as imports from '@alga-psa/jobs/lib/migrations/recordsImport/service';
+import { recordStockMovement } from '@alga-psa/shared/lib/inventory/stockMovements';
 
 // RECORDS_IMPORT_MEASURE_ROWS=20000 makes the whole-file case the measurement in the plan folder.
 const FILE_ROWS = Number(process.env.RECORDS_IMPORT_MEASURE_ROWS || 1000);
@@ -98,6 +100,9 @@ describe('opening stock balances CSV import', () => {
   ));
   /** The rows a dialog would send if it sent every row. */
   const fileRows = (csv: string) => readOpeningBalanceRows(csv).rows.map(toImportFileRow);
+  /** The rows the dialog sends, without the ones the preview refused. */
+  const sentRows = (csv: string, refused: readonly number[] = []) =>
+    inImportOrder(readOpeningBalanceRows(csv).rows.filter((row) => !refused.includes(row.rowNumber))).map(toImportFileRow);
 
   beforeAll(async () => {
     db = await createTestDbConnection();
@@ -162,12 +167,38 @@ describe('opening stock balances CSV import', () => {
   it('moves the average cost as receipts do, and leaves quantities without a cost out of it', async () => {
     const product = await createProduct({ average: 100 });
     await db('stock_levels').insert({ tenant, service_id: product.id, location_id: locations.alphaSite, quantity_on_hand: 10 });
-    const rows = [
-      { sku: product.sku, location: 'Main Warehouse', quantity: '10' },
-      { sku: product.sku, location: 'Second Warehouse', quantity: '10', unit_cost: '4' },
-    ];
+    const csv = [HEADER, `${product.sku},,Main Warehouse,10,,,`, `${product.sku},,Second Warehouse,10,,,4`].join('\n');
+    expect(told(await run(sentRows(csv)))).toEqual(['created', 'created']);
+    expect((await settingsOf(product.id)).average_cost).toBe('250'); // (10 x 1.00 + 10 x 4.00) / 20, whatever the order in the file
+  });
+
+  it('keeps the average cost of the stock on hand when the same label is used again later', async () => {
+    const consume = (product: TestProduct, quantity: number) => db.transaction((trx) => recordStockMovement(trx, tenant, {
+      movement_type: 'consume', service_id: product.id, quantity, from_location_id: locations.main, performed_by: adminId,
+    }));
+    const [product, legacy, byHand] = [await createProduct(), await createProduct({ average: 400 }), await createProduct({ average: 400 })];
+
+    // 100 without a cost and 20 at 4.00, of which the 100 are used up before the next import.
+    await run(sentRows([HEADER, `${product.sku},,Main Warehouse,100,,,`, `${product.sku},,Second Warehouse,20,,,4`].join('\n')));
+    expect((await settingsOf(product.id)).average_cost).toBe('400');
+    await consume(product, 100);
+
+    // The same with 100 that the import before this one added.
+    await db.transaction((trx) => recordStockMovement(trx, tenant, {
+      movement_type: 'receipt', service_id: legacy.id, quantity: 100, to_location_id: locations.main, reason: 'opening_balance_import: opening-balance',
+    }));
+    await consume(legacy, 100);
+    for (const { id } of [legacy, byHand]) {
+      await db('stock_levels').insert({ tenant, service_id: id, location_id: locations.second, quantity_on_hand: 20 });
+    }
+
+    const rows = [product, legacy].map(({ sku }) => ({ sku, location: 'Alpha site', quantity: '10', unit_cost: '6' }));
     expect(told(await run(rows))).toEqual(['created', 'created']);
-    expect((await settingsOf(product.id)).average_cost).toBe('250'); // (10 x 1.00 + 10 x 4.00) / 20, whatever the order of the rows
+    await db.transaction((trx) => receiveStockCore(trx, tenant, adminId, {
+      service_id: byHand.id, location_id: locations.alphaSite, quantity: 10, unit_cost: 600,
+    }));
+    // (20 x 4.00 + 10 x 6.00) / 30
+    for (const { id } of [product, legacy, byHand]) expect((await settingsOf(id)).average_cost).toBe('467');
   });
 
   describe('nothing is added twice', () => {
@@ -234,9 +265,7 @@ describe('opening stock balances CSV import', () => {
       const importValid = async (lines: string[], options?: Options) => {
         const csv = [HEADER, ...lines].join('\n');
         const checked = await preview(csv, options);
-        const refused = new Set(checked.error_rows);
-        const rows = readOpeningBalanceRows(csv).rows.filter((row) => !refused.has(row.rowNumber)).map(toImportFileRow);
-        return { refused: checked.error_rows, outcomes: told(await run(rows, options)) };
+        return { refused: checked.error_rows, outcomes: told(await run(sentRows(csv, checked.error_rows), options)) };
       };
       const [pair, broken, typo, other] = await Promise.all(Array.from({ length: 4 }, () => createProduct()));
       const line = (product: TestProduct, quantity: number | string) => `${product.sku},,Main Warehouse,${quantity},,,`;
@@ -348,18 +377,18 @@ describe('opening stock balances CSV import', () => {
 
   it('gives one answer for a location that is hidden, somebody else\'s van or missing, also in the preview', async () => {
     const product = await createProduct({});
-    await db('stock_levels').insert({ tenant, service_id: product.id, location_id: locations.charlieSite, quantity_on_hand: 77 });
+    await db('stock_levels').insert({ tenant, service_id: product.id, location_id: locations.charlieSite, quantity_on_hand: 7654321 });
     const names = ['Charlie site', 'Other van', 'Atlantis', 'Alpha site', 'Own van', 'Managed van', 'Main Warehouse'];
     const csv = [HEADER, ...names.map((name) => `${product.sku},,${name},1,,,`)].join('\n');
     const checked = await preview(csv, { userId: restrictedId });
     expect(checked.error_rows).toEqual([1, 2, 3]);
     expect(new Set(checked.errors.first.map(({ message }) => JSON.stringify(message))).size).toBe(1);
-    expect(JSON.stringify(checked)).not.toMatch(/77|Charlie/);
+    expect(JSON.stringify(checked)).not.toMatch(/7654321|Charlie/);
 
     const result = await run(fileRows(csv), { userId: restrictedId });
     expect(told(result)).toEqual([...Array(3).fill('failed locationNotFound'), ...Array(4).fill('created')]);
     expect(new Set(result.rows.slice(0, 3).map(({ message, messageKey, messageParams }) => JSON.stringify([message, messageKey, messageParams]))).size).toBe(1);
-    expect([await onHand(product.id, locations.charlieSite), await onHand(product.id, locations.otherVan)]).toEqual([77, 0]);
+    expect([await onHand(product.id, locations.charlieSite), await onHand(product.id, locations.otherVan)]).toEqual([7654321, 0]);
     // Someone without a limit still may not fill another technician's van, but reaches both client sites.
     expect(told(await run(fileRows(csv), { batchLabel: 'admin' }))).toEqual([
       'created', 'failed locationNotFound', 'failed locationNotFound', 'created', 'failed locationNotFound', 'failed locationNotFound', 'created',
@@ -424,8 +453,7 @@ describe('opening stock balances CSV import', () => {
       data_rows: FILE_ROWS, errors: { count: unknown }, skipped: { count: 0 },
       summary: { rows: FILE_ROWS - unknown, bulk_quantity: quantity, serialized_units: FILE_ROWS / 2 - unknown, settings_to_create: 70 },
     });
-    const refused = new Set(checked.error_rows);
-    const rows = readOpeningBalanceRows(csv).rows.filter((row) => !refused.has(row.rowNumber)).map(toImportFileRow);
+    const rows = sentRows(csv, checked.error_rows);
 
     const sent = FILE_ROWS - unknown;
     const expected = async (counts: object) => {

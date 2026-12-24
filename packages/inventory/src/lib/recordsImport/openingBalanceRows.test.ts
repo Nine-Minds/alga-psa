@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { serializeRecordsImportFile } from '@alga-psa/shared/lib/recordsImport/file';
 import { OPENING_BALANCE_RECORDS_IMPORT_FIELDS, parseOpeningBalanceImportOptions } from './fields';
-import { parseCsv, readOpeningBalanceRows, shapeOpeningBalanceRow, toImportFileRow } from './openingBalanceRows';
+import { inImportOrder, parseCsv, readOpeningBalanceRows, shapeOpeningBalanceRow, toImportFileRow } from './openingBalanceRows';
 
 /**
  * Opening-balance import is how a tenant's physical stock first enters the
@@ -110,6 +110,11 @@ describe('readOpeningBalanceRows', () => {
       '"Radio","","Radio","Van","","SN-1","","","3"',
       '',
     ]);
+  });
+
+  it('puts quantities without a cost last, and keeps the order of the file otherwise', () => {
+    const { rows } = readOpeningBalanceRows(csv('A,,Main,1,,,', 'B,,Main,1,,,2', 'C,,Main,,SN-1,,', 'D,,Main,1,, , ', 'E,,Main,1,,,0'));
+    expect(inImportOrder(rows).map((row) => row.rowNumber)).toEqual([2, 3, 5, 1, 4]);
   });
 });
 

@@ -136,7 +136,6 @@ export interface BatchReceipt {
   service_id: string;
   to_location_id: string;
   quantity: number;
-  unit_cost: number | string | null;
 }
 
 /** The bulk quantities this batch label has already added for these products. */
@@ -144,7 +143,7 @@ export const batchReceipts = ({ trx, tenant }: StockImportContext, serviceIds: I
   inChunks(serviceIds, (chunk) => tenantDb(trx, tenant).table('stock_movements')
     .whereIn('service_id', chunk).where({ movement_type: 'receipt' }).whereNull('unit_id')
     .whereRaw('lower(reason) = lower(?)', [openingBalanceReason(batchLabel)])
-    .select('service_id', 'to_location_id', 'quantity', 'unit_cost') as unknown as Promise<BatchReceipt[]>);
+    .select('service_id', 'to_location_id', 'quantity') as unknown as Promise<BatchReceipt[]>);
 
 /** Quantities on hand, as `pairKey(service, location)`. */
 export async function stockOnHand({ trx, tenant }: StockImportContext, serviceIds: Iterable<string>): Promise<Map<string, number>> {

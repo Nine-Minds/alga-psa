@@ -118,6 +118,15 @@ export function readOpeningBalanceRows(csvText: string): { rows: OpeningBalanceF
   };
 }
 
+/**
+ * The rows in the order the import writes them: quantities without a cost last. A row with a cost moves the average cost
+ * over all stock on hand, so a quantity without one that this file added before it would distort the result.
+ */
+export function inImportOrder(rows: readonly OpeningBalanceFileRow[]): OpeningBalanceFileRow[] {
+  const uncosted = ({ values }: OpeningBalanceFileRow) => !cell(values.serial_number) && !cell(values.unit_cost);
+  return [...rows.filter((row) => !uncosted(row)), ...rows.filter(uncosted)];
+}
+
 /** The row for the import file. `item` lets the results name a row that has no saved record. */
 export const toImportFileRow = ({ values }: OpeningBalanceFileRow) => ({
   item: [values.sku, values.product].map((name) => name?.trim()).filter(Boolean).join(' / '),

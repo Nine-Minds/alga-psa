@@ -4,7 +4,7 @@ import { ROW_NOT_PERMITTED, isPermissionDenied } from '@alga-psa/shared/lib/reco
 import { RecordsImportRowError, type RecordsImportMessage } from '@alga-psa/shared/lib/recordsImport/types';
 import { lockStockLevel } from '@alga-psa/shared/lib/inventory/stockMovements';
 import { recordStockMovement } from '../movements';
-import { totalProductOnHand } from '../receive';
+import { averageCostAfterReceipt, totalProductOnHand } from '../receive';
 import { openingBalanceReason, type OpeningBalanceImportOptions } from './fields';
 import {
   LOCATION_NOT_FOUND, MAC_EXISTS, PRODUCT_NOT_FOUND, SERIAL_EXISTS, alreadyImported, stockMessage,
@@ -84,22 +84,17 @@ export function createOpeningBalanceRowImporter(
     const { trx, tenant, user } = context;
     const serviceId = settings.service_id;
     await lockStockLevel(trx, tenant, serviceId, locationId);
-    const batch = await batchReceipts(context, [serviceId], batchLabel);
-    const here = batch.filter((receipt) => receipt.to_location_id === locationId);
+    const here = (await batchReceipts(context, [serviceId], batchLabel)).filter((receipt) => receipt.to_location_id === locationId);
     if (here.length > 0) return alreadyImported(here.reduce((sum, receipt) => sum + Number(receipt.quantity), 0), row.quantity);
 
-    // Quantities this batch added without a cost say nothing about it, wherever they stand in the file.
-    const uncosted = batch.reduce((sum, receipt) => sum + (receipt.unit_cost === null ? Number(receipt.quantity) : 0), 0);
-    const costed = row.unit_cost_cents === null ? 0 : Math.max(0, await totalProductOnHand(trx, tenant, serviceId) - uncosted);
+    const before = await totalProductOnHand(trx, tenant, serviceId);
     const movement = await recordStockMovement(trx, tenant, {
       movement_type: 'receipt', service_id: serviceId, quantity: row.quantity, to_location_id: locationId,
       unit_cost: row.unit_cost_cents, cost_currency: settings.cost_currency ?? currencyCode, reason, performed_by: user.user_id,
     });
     if (row.unit_cost_cents !== null) {
-      // The same moving average as a receipt by hand.
-      const value = costed * Number(settings.average_cost ?? 0) + row.quantity * row.unit_cost_cents;
       await tenantDb(trx, tenant).table('product_inventory_settings').where({ service_id: serviceId })
-        .update({ average_cost: Math.round(value / (costed + row.quantity)), updated_at: trx.fn.now() });
+        .update({ average_cost: averageCostAfterReceipt(before, settings.average_cost, row.quantity, row.unit_cost_cents), updated_at: trx.fn.now() });
     }
     return movement.movement_id;
   }

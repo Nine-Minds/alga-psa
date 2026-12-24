@@ -100,8 +100,8 @@ describe('ImportOpeningBalances with a background import', () => {
     expect(await uploaded()).toEqual([
       '"item","sku","product","location","quantity","serial_number","mac_address","unit_cost","__row"',
       '"A-1","A-1","","Main","5","","","1.50","1"',
-      '"NOPE","NOPE","","Main","1","","","","2"',
       '"Radio","","Radio","Van","","SN-1","","","3"',
+      '"NOPE","NOPE","","Main","1","","","","2"', // a quantity without a cost goes last
     ]);
     expect(client.start).toHaveBeenCalledWith({
       recordType: 'opening_stock_balances', fileId: 'file-1', fileName: 'stock.csv', existing: 'skip',
