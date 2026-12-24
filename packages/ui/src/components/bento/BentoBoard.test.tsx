@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BentoBoard, type BentoBoardTile } from './BentoBoard';
 import { BentoCollapseEmptyTiles, BentoTile, BentoTileEmpty, BentoTileEmptyScope } from './BentoTile';
+import { ContentCard } from '../ContentCard';
 
 /**
  * The board measures its own width (not the viewport) to pick a tier. jsdom has
@@ -209,6 +210,56 @@ describe('BentoBoard empty-section shelf', () => {
     expect(screen.getByText('report.pdf')).toBeVisible();
     expect(scrollIntoView).not.toHaveBeenCalled();
     expect(slot.contains(document.activeElement)).toBe(false);
+  });
+});
+
+describe('BentoBoard column without content', () => {
+  function endColumn(node: React.ReactNode) {
+    setBoardWidth(1500);
+    render(
+      <BentoBoard
+        id="board"
+        main={<div />}
+        groups={groups}
+        emptyShelfLabel="Nothing here yet"
+        tiles={[plainTile('contact', 'start', 'customer', 10), { key: 'checklist', zone: 'end', group: 'work', rank: 24, node }]}
+      />,
+    );
+    return document.getElementById('board-slot-checklist')!.parentElement!;
+  }
+
+  /** jsdom has no Tailwind: match the column against the selector its `hidden` variant compiles to. */
+  function isHidden(column: HTMLElement) {
+    const selector = column.className.match(/\[(&:not\S+)\]:hidden/)?.[1];
+    expect(selector).toBeDefined();
+    return column.matches(selector!.replace('&', '*'));
+  }
+
+  function Checklist({ items }: { items: string[] }) {
+    return (
+      <ContentCard id="checklist" collapsible title="Checklist" count={items.length}>
+        <ul>{items.map((item) => <li key={item}>{item}</li>)}</ul>
+      </ContentCard>
+    );
+  }
+
+  it('shows a column that holds only a ContentCard', () => {
+    const column = endColumn(<Checklist items={['Check backups']} />);
+    expect(screen.getByText('Check backups')).toBeInTheDocument();
+    expect(isHidden(column)).toBe(false);
+  });
+
+  it('keeps the column when its only ContentCard is opened from the shelf', () => {
+    const column = endColumn(<Checklist items={[]} />);
+    expect(isHidden(column)).toBe(false);
+    fireEvent.click(document.getElementById('checklist-open')!);
+    expect(document.getElementById('checklist-toggle')).not.toBeNull();
+    expect(isHidden(column)).toBe(false);
+  });
+
+  it('hides a column whose only tile renders nothing', () => {
+    const Nothing = () => null;
+    expect(isHidden(endColumn(<Nothing />))).toBe(true);
   });
 });
 

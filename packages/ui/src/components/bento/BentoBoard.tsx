@@ -104,8 +104,8 @@ function Column({
   }
   return (
     // Wrapping flex: live tiles and headings take the full row; shelved
-    // sections flow as a row of chips. A column whose tiles all render nothing takes no room.
-    <div className="min-w-0 flex flex-wrap gap-x-1.5 gap-y-block [&>*]:min-w-0 [&:not(:has(section))]:hidden">
+    // sections flow as a row of chips. A column whose slots are all empty takes no room.
+    <div className="min-w-0 flex flex-wrap gap-x-1.5 gap-y-block [&>*]:min-w-0 [&:not(:has(>div:not(:empty)))]:hidden">
       {eyebrows.map((eyebrow) => (
         <h3
           key={eyebrow.key}
