@@ -351,6 +351,8 @@ export interface EffectiveRecurringUnitPricingReadResult {
   coveredStart?: string;
   coveredEnd?: string | null;
   protectedLifecycle?: string | null;
+  /** Whether the covering period refuses quantity and price changes. */
+  periodProtected?: boolean;
   currencyCode?: string;
   baselineQuantity?: number;
   baselineUnitRateCents?: number | null;

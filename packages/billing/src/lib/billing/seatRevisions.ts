@@ -56,6 +56,35 @@ function tenantScopedTable(
   return tenantDb(conn, tenant).table(table);
 }
 
+/**
+ * Which service periods refuse quantity and price changes: `billed`, or
+ * `locked` that still carries an invoice link. Deleting a draft invoice
+ * releases its periods to `locked` with the link cleared; nothing is invoiced
+ * there, so those stay open for changes.
+ */
+function isSeatPeriodProtected(period: { lifecycle_state?: unknown; invoice_id?: unknown }): boolean {
+  return period.lifecycle_state === 'billed'
+    || (period.lifecycle_state === 'locked' && period.invoice_id != null);
+}
+
+/** SQL form of `isSeatPeriodProtected`; `prefix` is the table alias with its dot. */
+function whereSeatPeriodProtected<T extends Knex.QueryBuilder>(query: T, prefix = ''): T {
+  return query
+    .whereIn(`${prefix}lifecycle_state`, ['billed', 'locked'])
+    .where((qb) => {
+      qb.where(`${prefix}lifecycle_state`, 'billed').orWhereNotNull(`${prefix}invoice_id`);
+    }) as T;
+}
+
+/** Current (not superseded/archived) periods that `isSeatPeriodProtected` leaves open. */
+function whereSeatPeriodOpenForChange<T extends Knex.QueryBuilder>(query: T): T {
+  return query
+    .whereNotIn('lifecycle_state', ['billed', 'superseded', 'archived'])
+    .where((qb) => {
+      qb.whereNot('lifecycle_state', 'locked').orWhereNull('invoice_id');
+    }) as T;
+}
+
 const ASSIGNMENT_REVISIONS_TABLE = 'contract_assignment_unit_pricing_revisions';
 const ADJUSTMENT_SEGMENTS_TABLE = 'contract_recurring_unit_adjustment_segments';
 
@@ -161,10 +190,12 @@ async function resolveClientSeatBoundaryOnOrAfter(
 
 /**
  * The earliest not-yet-billed service-period boundary for a contract line —
- * where a "change the seats now" edit takes effect: billed/locked periods stay
- * immutable, the first unbilled period (in-flight or future) picks up the new
- * values. Without materialized periods, derive a boundary from the effective
- * schedule; unassigned authoring configuration returns null.
+ * where a "change the seats now" edit takes effect: invoiced periods stay
+ * immutable, the first open period after the last invoiced one (in-flight or
+ * future) picks up the new values. An open period before an invoiced one is
+ * skipped, because `rejectBilledSeatBoundary` refuses it. Without materialized
+ * periods, derive a boundary from the effective schedule; unassigned authoring
+ * configuration returns null.
  */
 export async function resolveNextUnbilledSeatBoundary(params: {
   trx: Knex.Transaction;
@@ -173,13 +204,24 @@ export async function resolveNextUnbilledSeatBoundary(params: {
   clientContractId?: string | null;
 }): Promise<string | null> {
   const { trx, tenant, contractLineId, clientContractId } = params;
-  const nextUnbilled = !clientContractId
+  const periods: Array<{
+    service_period_start: unknown;
+    service_period_end: unknown;
+    lifecycle_state: string;
+    invoice_id: string | null;
+  }> = !clientContractId
     ? await tenantScopedTable(trx, tenant, 'recurring_service_periods')
         .where({ tenant, obligation_id: contractLineId })
-        .whereNotIn('lifecycle_state', ['billed', 'locked', 'superseded', 'archived'])
+        .whereNotIn('lifecycle_state', ['superseded', 'archived'])
         .orderBy('service_period_start', 'asc')
-        .first<{ service_period_start: unknown }>('service_period_start')
-    : undefined;
+        .select('service_period_start', 'service_period_end', 'lifecycle_state', 'invoice_id')
+    : [];
+  const protectedEnd = periods
+    .filter(isSeatPeriodProtected)
+    .map((period) => toBoundaryDay(period.service_period_end))
+    .reduce((latest, end) => (end > latest ? end : latest), '');
+  const nextUnbilled = periods.find((period) =>
+    !isSeatPeriodProtected(period) && toBoundaryDay(period.service_period_start) >= protectedEnd);
   if (!nextUnbilled) {
     const latest = !clientContractId
       ? await tenantScopedTable(trx, tenant, 'recurring_service_periods')
@@ -251,9 +293,8 @@ export async function rejectBilledSeatBoundary(params: {
     const sharedTemplate = await hasMultipleActiveAssignments(trx, tenant, assignment?.contract_id);
     const periodQuery = db.table('recurring_service_periods as rsp');
     db.tenantJoin(periodQuery, 'invoices as inv', 'inv.invoice_id', 'rsp.invoice_id', { type: 'left' });
-    conflicting = await periodQuery
+    conflicting = await whereSeatPeriodProtected(periodQuery, 'rsp.')
       .where('rsp.obligation_id', contractLineId)
-      .whereIn('rsp.lifecycle_state', ['billed', 'locked'])
       .where('rsp.service_period_end', '>', effectivePeriodStart)
       .where((qb) => {
         if (sharedTemplate) {
@@ -271,9 +312,10 @@ export async function rejectBilledSeatBoundary(params: {
       })
       .first('rsp.record_id');
   } else {
-    conflicting = await tenantScopedTable(trx, tenant, 'recurring_service_periods')
+    conflicting = await whereSeatPeriodProtected(
+      tenantScopedTable(trx, tenant, 'recurring_service_periods'),
+    )
       .where({ tenant, obligation_id: contractLineId })
-      .whereIn('lifecycle_state', ['billed', 'locked'])
       .where('service_period_end', '>', effectivePeriodStart)
       .first('record_id');
   }
@@ -607,7 +649,7 @@ async function resolveClientAssignmentServicePeriodForDate(params: {
  * The single canonical, not-yet-billed service period that strictly contains
  * `midDate` (`start <= midDate < end`), or null when no such period exists. A
  * mid-period quantity change is only allowed inside an eligible unbilled
- * period; billed/locked/superseded periods are never eligible.
+ * period; invoiced and superseded periods are never eligible.
  */
 export async function resolveMidPeriodServicePeriod(params: {
   trx: Knex.Transaction;
@@ -642,9 +684,8 @@ export async function resolveMidPeriodServicePeriod(params: {
       if (!assignment) return null;
       const blockedPeriodQuery = db.table('recurring_service_periods as rsp');
       db.tenantJoin(blockedPeriodQuery, 'invoices as inv', 'inv.invoice_id', 'rsp.invoice_id', { type: 'left' });
-      const blocked = await blockedPeriodQuery
+      const blocked = await whereSeatPeriodProtected(blockedPeriodQuery, 'rsp.')
         .where('rsp.obligation_id', params.contractLineId)
-        .whereIn('rsp.lifecycle_state', ['billed', 'locked'])
         .where('rsp.service_period_start', '<=', params.midDate)
         .andWhere('rsp.service_period_end', '>', params.midDate)
         .where((qb) => {
@@ -667,9 +708,10 @@ export async function resolveMidPeriodServicePeriod(params: {
     }
   }
 
-  const period = await tenantScopedTable(params.trx, params.tenant, 'recurring_service_periods')
+  const period = await whereSeatPeriodOpenForChange(
+    tenantScopedTable(params.trx, params.tenant, 'recurring_service_periods'),
+  )
     .where({ tenant: params.tenant, obligation_id: params.contractLineId })
-    .whereNotIn('lifecycle_state', ['billed', 'locked', 'superseded', 'archived'])
     .where('service_period_start', '<=', params.midDate)
     .andWhere('service_period_end', '>', params.midDate)
     .orderBy('service_period_start', 'asc')
@@ -692,9 +734,8 @@ export async function resolveMidPeriodServicePeriod(params: {
   if (!assignment) return null;
   const blockedPeriodQuery = db.table('recurring_service_periods as rsp');
   db.tenantJoin(blockedPeriodQuery, 'invoices as inv', 'inv.invoice_id', 'rsp.invoice_id', { type: 'left' });
-  const blocked = await blockedPeriodQuery
+  const blocked = await whereSeatPeriodProtected(blockedPeriodQuery, 'rsp.')
     .where('rsp.obligation_id', params.contractLineId)
-    .whereIn('rsp.lifecycle_state', ['billed', 'locked'])
     .where('rsp.service_period_start', '<=', params.midDate)
     .andWhere('rsp.service_period_end', '>', params.midDate)
     .where((qb) => {
@@ -1505,8 +1546,10 @@ export interface EffectiveRecurringUnitDisplayPricing extends EffectiveRecurring
   /** Covered service period containing the boundary, when materialized. */
   coveredStart: string;
   coveredEnd: string | null;
-  /** Lifecycle state of the covering period (e.g. `billed` = protected). */
+  /** Lifecycle state of the covering period, for display. */
   protectedLifecycle: string | null;
+  /** Whether the covering period refuses quantity and price changes. */
+  periodProtected: boolean;
   currencyCode: string;
   /** Legacy baseline quantity/rate before any applicable revision. */
   baselineQuantity: number;
@@ -1584,16 +1627,20 @@ export async function resolveRecurringUnitDisplayPricing(params: {
   const catalogEffectiveDate =
     effective.pricePolicy === 'catalog' ? catalogUnitEffectiveDate : null;
 
-  const period = await db
+  const coveringPeriods: Array<{
+    service_period_start: unknown;
+    service_period_end: unknown;
+    lifecycle_state: string | null;
+    invoice_id: string | null;
+  }> = await db
     .table('recurring_service_periods')
     .where({ tenant, obligation_id: contractLineId })
+    .whereNotIn('lifecycle_state', ['superseded', 'archived'])
     .where('service_period_start', '<=', boundary)
     .andWhere('service_period_end', '>', boundary)
-    .first<{
-      service_period_start: unknown;
-      service_period_end: unknown;
-      lifecycle_state: string | null;
-    }>('service_period_start', 'service_period_end', 'lifecycle_state');
+    .orderBy('revision', 'desc')
+    .select('service_period_start', 'service_period_end', 'lifecycle_state', 'invoice_id');
+  const period = coveringPeriods.find(isSeatPeriodProtected) ?? coveringPeriods[0];
 
   const baseline = await loadRecurringUnitBaseline(trx, tenant, {
     contractLineId,
@@ -1613,6 +1660,7 @@ export async function resolveRecurringUnitDisplayPricing(params: {
     coveredStart: period ? toBoundaryDay(period.service_period_start) : boundary,
     coveredEnd: period ? toBoundaryDay(period.service_period_end) : null,
     protectedLifecycle: period?.lifecycle_state ?? null,
+    periodProtected: Boolean(period && isSeatPeriodProtected(period)),
     currencyCode,
     baselineQuantity: baseline.quantity,
     baselineUnitRateCents: baseline.unitRateCents,

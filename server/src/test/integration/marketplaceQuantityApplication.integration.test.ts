@@ -513,6 +513,51 @@ async function seedSharedTemplatePoolScenario(
   };
 }
 
+/** Client A's February period on the shared line, optionally linked to an invoice. */
+async function seedFebruaryPeriod(
+  conn: Knex,
+  tenant: string,
+  fx: { clientAId: string; sharedLineId: string },
+  lifecycleState: string,
+  invoiceId: string | null = null,
+): Promise<string> {
+  const recordId = randomUUID();
+  await tenantDb(conn, tenant).table('recurring_service_periods').insert({
+    tenant,
+    record_id: recordId,
+    schedule_key: `client:${fx.clientAId}:${fx.sharedLineId}`,
+    period_key: '2026-02-01/2026-03-01',
+    revision: 1,
+    obligation_id: fx.sharedLineId,
+    charge_family: 'product',
+    cadence_owner: 'client',
+    due_position: 'advance',
+    service_period_start: '2026-02-01',
+    service_period_end: '2026-03-01',
+    invoice_window_start: '2026-02-01',
+    invoice_window_end: '2026-03-01',
+    lifecycle_state: lifecycleState,
+    invoice_id: invoiceId,
+    invoice_charge_id: invoiceId ? randomUUID() : null,
+    invoice_charge_detail_id: invoiceId ? randomUUID() : null,
+    invoice_linked_at: invoiceId ? conn.fn.now() : null,
+    provenance_kind: 'generated',
+    source_rule_version: 'client_cadence:v1',
+  });
+  return recordId;
+}
+
+/** What deleting a draft invoice writes to its periods. */
+async function releasePeriod(conn: Knex, tenant: string, recordId: string): Promise<void> {
+  await tenantDb(conn, tenant).table('recurring_service_periods').where({ record_id: recordId }).update({
+    lifecycle_state: 'locked',
+    invoice_id: null,
+    invoice_charge_id: null,
+    invoice_charge_detail_id: null,
+    invoice_linked_at: null,
+  });
+}
+
 function makePartitionResolver(
   assignments: Record<string, { status: 'unique'; clientId: string } | { status: 'conflicting'; candidateClientIds: string[] }>,
 ): MarketplaceIdentityPartitionResolver {
@@ -1767,6 +1812,82 @@ describeDb('T010: Mid-period seat changes, shared-template isolation, idempotent
           .where({ contract_line_id: fx.sharedLineId }),
       ).toHaveLength(0);
     }
+  }, 120_000);
+
+  it('refuses a quantity at a billed boundary and applies it once the draft is deleted', async () => {
+    const tenant = await createTenant(db, `S10 Released Boundary ${randomUUID().slice(0, 6)}`);
+    const fx = await seedSharedTemplatePoolScenario(db, tenant, { suffix: 'rel1', enableProration: false });
+    // A single active assignment, so the lifecycle rule applies without client scoping.
+    await tenantDb(db, tenant)
+      .table('client_contracts')
+      .where({ client_contract_id: fx.clientContractBId })
+      .update({ is_active: false });
+    const recordId = await seedFebruaryPeriod(db, tenant, fx, 'billed');
+
+    const subjects = Array.from({ length: 12 }, (_, i) => ({
+      allocationSubjectKey: `rel-u${i + 1}@rel.test`,
+      quantity: '1.000000',
+      unit: 'seat',
+    }));
+    await applyIdentityPartitionResolver(db, tenant, {
+      poolSubjectMappingId: fx.poolMapping.subject_mapping_id,
+      effectiveAt: '2026-01-01T00:00:00.000Z',
+      effectiveDateBasis: 'source_effective',
+      observedAt: '2026-01-01T00:05:00.000Z',
+      subjects,
+      resolver: makePartitionResolver(
+        Object.fromEntries(subjects.map((s) => [s.allocationSubjectKey, { status: 'unique', clientId: fx.clientAId }])),
+      ),
+    });
+    const applyJanuary = () => applyMarketplaceContractItemQuantity(db, tenant, {
+      bindingId: fx.bindingA.binding_id,
+      periodStart: '2026-01-01',
+      periodEnd: '2026-02-01',
+    });
+
+    const refused = await applyJanuary();
+    expect(refused.status).toBe('ineligible');
+    expect(refused.reason).toContain('already-billed');
+
+    await releasePeriod(db, tenant, recordId);
+    const applied = await applyJanuary();
+    expect(applied.status).toBe('applied');
+    expect(applied.canonicalBoundary).toBe('2026-02-01');
+    expect(applied.standingQuantity).toBe(12);
+  }, 120_000);
+
+  it('keeps a shared template line blocked only for the client whose period is billed, until it is released', async () => {
+    const tenant = await createTenant(db, `S10 Shared Released ${randomUUID().slice(0, 6)}`);
+    const fx = await seedSharedTemplatePoolScenario(db, tenant, { suffix: 'rel2', enableProration: false });
+    const invoiceId = randomUUID();
+    await tenantDb(db, tenant).table('invoices').insert({
+      tenant,
+      invoice_id: invoiceId,
+      invoice_number: `INV-REL-${invoiceId.slice(0, 6)}`,
+      invoice_date: '2026-02-01T00:00:00Z',
+      due_date: '2026-02-15T00:00:00Z',
+      subtotal: 0,
+      tax: 0,
+      total_amount: 0,
+      status: 'draft',
+      client_id: fx.clientAId,
+      client_contract_id: fx.clientContractAId,
+      currency_code: 'USD',
+      is_manual: false,
+    });
+    const recordId = await seedFebruaryPeriod(db, tenant, fx, 'billed', invoiceId);
+    const validate = (clientContractId?: string) => db.transaction((trx) =>
+      validateProspectivePricingBoundary(trx, tenant, fx.sharedLineId, '2026-02-01', clientContractId),
+    );
+
+    expect(await validate(fx.clientContractAId)).toContain('already-billed');
+    expect(await validate(fx.clientContractBId)).toBeNull();
+    expect(await validate()).toContain('already-billed');
+
+    await releasePeriod(db, tenant, recordId);
+    expect(await validate(fx.clientContractAId)).toBeNull();
+    expect(await validate(fx.clientContractBId)).toBeNull();
+    expect(await validate()).toBeNull();
   }, 120_000);
 
   it('resolves independent mid-period and boundary schedules on a shared template when sibling clients have different billing cycles and materialized recurring_service_periods exist', async () => {
