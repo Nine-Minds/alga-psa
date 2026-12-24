@@ -9,8 +9,8 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({
-    t: (_key: string, fallback: string | { defaultValue: string }) =>
-      typeof fallback === 'string' ? fallback : fallback.defaultValue,
+    t: (key: string, fallback?: string | { defaultValue?: string }) =>
+      (typeof fallback === 'object' ? fallback.defaultValue : fallback) ?? key,
   }),
 }));
 vi.mock('@alga-psa/ui/lib/errorHandling', () => ({ handleError: vi.fn() }));
