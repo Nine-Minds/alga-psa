@@ -2338,7 +2338,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                   <Alert id="quote-form-sidebar-total-error" variant="destructive" className="mt-3">
                     <AlertDescription>
                       {t('quoteForm.sidebar.totalsError', {
-                        defaultValue: 'Tax and totals could not be calculated and are hidden until the next successful update. Edit the line items again or reload.',
+                        defaultValue: 'Tax and totals could not be calculated and are hidden until the next successful update — try editing the line items again or reload.',
                       })}
                     </AlertDescription>
                   </Alert>
