@@ -5,8 +5,9 @@
 
 export type CsvDecimalMark = 'point' | 'comma';
 
+/** `reason` is on both sides because projects compiled without `strict` do not narrow the else branch of `ok`. */
 export type CsvDecimalResult =
-  | { ok: true; canonical: string }
+  | { ok: true; canonical: string; reason?: undefined }
   | { ok: false; reason: 'ambiguous' | 'invalid' };
 
 const DECIMAL_COMMA = /^([+-]?)([1-9]\d{0,2}(?:\.\d{3})+|\d*),(\d+)$/;
