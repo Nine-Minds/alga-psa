@@ -541,6 +541,7 @@ export function BentoTimelineTile({
   const [reactionsMap, setReactionsMap] = useState<Record<string, IAggregatedReaction[]>>({});
   const [reactionUserNames, setReactionUserNames] = useState<Record<string, string>>({});
   const composerRef = useRef<HTMLDivElement>(null);
+  const replyDockRef = useRef<HTMLDivElement>(null);
   // Composer is collapsed until asked for. Both slots are sticky, so a
   // half-typed draft follows the reader down a long timeline either way.
   // Whether the open composer holds text a reader would be upset to lose. Unlike
@@ -866,7 +867,12 @@ export function BentoTimelineTile({
         ?.focus({ preventScroll: true });
     });
   });
-  useDialogSubmitShortcut(() => { void handleSend(); }, {
+  useDialogSubmitShortcut((event) => {
+    // Newest-first can show both composers. Leave keystrokes in Reply with its editor.
+    const replyDock = replyDockRef.current;
+    if (replyDock && event.composedPath().includes(replyDock)) return false;
+    void handleSend();
+  }, {
     active: composerState.editorVisible && hasDraft,
     enabled: !isSubmitting && !composeUploadSession.isUploading && hasDraft && scheduleIsValid && !timeLog.blocksSubmit,
   });
@@ -1315,7 +1321,7 @@ export function BentoTimelineTile({
       )}
 
       {!readOnly && replyTargetComment && replyingToCommentId && (
-        <div id={`${id}-reply-dock`} className="sticky bottom-2 z-20 pt-3">
+        <div id={`${id}-reply-dock`} ref={replyDockRef} className="sticky bottom-2 z-20 pt-3">
           <div className="max-h-[70vh] overflow-y-auto rounded-lg bg-[rgb(var(--color-card))] shadow-lg">
             <p className="px-3 pt-2 text-xs font-medium text-[rgb(var(--color-text-500))]">
               {t('bento.timeline.replyingToComment', 'Replying to {{name}}', {

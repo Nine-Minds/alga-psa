@@ -1,6 +1,6 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { BlockNoteEditor, PartialBlock } from '@blocknote/core';
 import type { IComment, ITicket } from '@alga-psa/types';
 import { KeyboardShortcutsProvider } from '@alga-psa/ui/keyboard-shortcuts';
@@ -548,15 +548,87 @@ describe.each(['entry', 'grid'] as const)('TicketDetails %s attachment discard',
   });
 });
 
+const replyRoot: IComment = {
+  tenant: ticket.tenant, ticket_id: ticket.ticket_id, comment_id: 'reply-root',
+  user_id: 'user-1', author_type: 'internal', created_at: ticket.entered_at,
+  note: JSON.stringify([{ type: 'paragraph', content: inlineText('Original reply target') }]),
+  is_internal: false, is_resolution: false, audience: 'requester',
+};
+
+async function openGridReply(composer: ReturnType<typeof setup>, content: string) {
+  fireEvent.click(document.getElementById('reply-comment-reply-root-button')!);
+  const replyEditor = await within(composer.control('reply-reply-root')).findByRole('textbox');
+  vi.stubGlobal('ClipboardEvent', Event);
+  fireEvent.paste(replyEditor, {
+    clipboardData: { types: ['text/plain'], getData: (type: string) => type === 'text/plain' ? content : '' },
+  });
+  expect(replyEditor).toHaveTextContent(content);
+  return replyEditor;
+}
+
+describe.each(['mac', 'other'] as const)('TicketDetails Grid newest first on %s', (platform) => {
+  beforeEach(() => {
+    // BlockNote measures the selection when focus moves between editors. JSDOM has no range geometry.
+    if (typeof Range.prototype.getClientRects === 'function') return;
+    Object.defineProperties(Range.prototype, {
+      getClientRects: { configurable: true, value: () => [] },
+      getBoundingClientRect: { configurable: true, value: () => new DOMRect() },
+    });
+    onTestFinished(() => {
+      Reflect.deleteProperty(Range.prototype, 'getClientRects');
+      Reflect.deleteProperty(Range.prototype, 'getBoundingClientRect');
+    });
+  });
+
+  it.each([
+    { key: 'Enter', code: 'Enter' },
+    { key: 's', code: 'KeyS' },
+  ])('keeps Reply and top composer separate for mod+$key', async (key) => {
+    const composer = setup('grid', replyRoot, true, { platform });
+    const topDraft = 'Top Requester draft';
+    const replyDraft = 'Reply to the seeded root';
+    await composer.open();
+    await composer.prefill(paragraph(topDraft), false, false);
+    const mainEditor = within(composer.control('composer-top')).getByRole('textbox');
+    const replyEditor = await openGridReply(composer, replyDraft);
+    const shortcut = { ...key, ...(platform === 'mac' ? { metaKey: true } : { ctrlKey: true }) };
+
+    act(() => { replyEditor.focus(); });
+    expect(replyEditor).toHaveFocus();
+    await act(async () => { fireEvent.keyDown(replyEditor, shortcut); });
+    expect(composer.writeComment).not.toHaveBeenCalled();
+    expect(composer.writeReply).not.toHaveBeenCalled();
+    expect(mainEditor).toBeInTheDocument();
+    expect(mainEditor).toHaveTextContent(topDraft);
+    expect(replyEditor).toHaveTextContent(replyDraft);
+    expect(composer.control('composer-audience')).toHaveValue('requester');
+    expect(composer.dismissIsGuarded()).toBe(true);
+
+    act(() => { mainEditor.focus(); });
+    expect(mainEditor).toHaveFocus();
+    await act(async () => { fireEvent.keyDown(mainEditor, shortcut); });
+    expect(composer.writeComment).toHaveBeenCalledExactlyOnceWith(
+      JSON.stringify([{ type: 'paragraph', content: inlineText(topDraft) }]),
+      false, false, false, null, undefined, 'requester', undefined, undefined,
+    );
+    expect(composer.control('composer-top')).toBeNull();
+    expect(replyEditor).toHaveTextContent(replyDraft);
+    expect(composer.dismissIsGuarded()).toBe(true);
+    expect(composer.writeReply).not.toHaveBeenCalled();
+
+    await act(async () => { fireEvent.click(composer.control('reply-reply-root-submit')); });
+    expect(composer.writeReply).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      note: expect.stringContaining(replyDraft), parent_comment_id: replyRoot.comment_id, is_internal: false,
+    }), undefined);
+    expect(composer.writeComment).toHaveBeenCalledTimes(1);
+    expect(composer.control('reply-dock')).toBeNull();
+    expect(composer.dismissIsGuarded()).toBe(false);
+  });
+});
+
 describe.each(['mac', 'other'] as const)('TicketDetails Grid oldest first on %s', (platform) => {
   it.each(['after cancellation', 'with a draft'] as const)('keeps Reply usable %s', async (scenario) => {
-    const root: IComment = {
-      tenant: ticket.tenant, ticket_id: ticket.ticket_id, comment_id: 'reply-root',
-      user_id: 'user-1', author_type: 'internal', created_at: ticket.entered_at,
-      note: JSON.stringify([{ type: 'paragraph', content: inlineText('Original reply target') }]),
-      is_internal: false, is_resolution: false, audience: 'requester',
-    };
-    const composer = setup('grid', root, true, { oldestFirst: true, platform });
+    const composer = setup('grid', replyRoot, true, { oldestFirst: true, platform });
     await waitFor(() => expect(composer.control('composer-dock-trigger')).toBeInTheDocument());
     fireEvent.click(composer.control('composer-dock-trigger'));
     await composer.prefill(paragraph('Bottom top-level draft'), false, false);
@@ -565,14 +637,7 @@ describe.each(['mac', 'other'] as const)('TicketDetails Grid oldest first on %s'
       await act(async () => { fireEvent.click(composer.control('composer-cancel')); });
       expect(handle.isOpen()).toBe(false);
     }
-    fireEvent.click(document.getElementById('reply-comment-reply-root-button')!);
-    const reply = composer.control('reply-reply-root');
-    const replyEditor = await within(reply).findByRole('textbox');
-    vi.stubGlobal('ClipboardEvent', Event);
-    fireEvent.paste(replyEditor, {
-      clipboardData: { types: ['text/plain'], getData: (type: string) => type === 'text/plain' ? 'Distinct reply text' : '' },
-    });
-    expect(replyEditor).toHaveTextContent('Distinct reply text');
+    const replyEditor = await openGridReply(composer, 'Distinct reply text');
     if (scenario === 'after cancellation') {
       act(() => {
         expect.soft(handle.prefill({ content: paragraph('Unauthorized hidden draft'), audience: 'requester' }))
