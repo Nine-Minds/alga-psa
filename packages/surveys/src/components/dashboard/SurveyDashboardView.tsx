@@ -165,7 +165,7 @@ export default function SurveyDashboardView({
 
       <SurveyPrintReport
         data={data}
-        title={t('dashboard.printTitle', { defaultValue: 'Survey Dashboard' })}
+        title={t('dashboard.printTitle', { defaultValue: 'Survey dashboard' })}
         sections={['trend', 'distribution', 'topIssues', 'recentResponses']}
       />
     </div>

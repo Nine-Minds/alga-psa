@@ -293,7 +293,7 @@
           "description": "Les taxes sont calculées automatiquement en fonction des taux de taxe configurés dans AlgaPSA."
         },
         "external": {
-          "label": "Externe (Pack Comptabilité)",
+          "label": "Externe (pack comptabilité)",
           "description": "Les factures sont exportées sans taxe. La taxe est calculée par votre système comptable et réimportée."
         }
       },
@@ -569,7 +569,7 @@
           "label": "Date de fin *"
         },
         "description": {
-          "label": "Description (Facultatif)",
+          "label": "Description (facultatif)",
           "placeholder": "par exemple, soldes du Black Friday, congé fiscal du gouvernement"
         }
       },
@@ -722,7 +722,7 @@
         "placeholder": "par exemple, niveau de support personnalisé *"
       },
       "description": {
-        "label": "Description (Facultatif)",
+        "label": "Description (facultatif)",
         "placeholder": "Décrire ce type de service"
       },
       "billingMethod": {
@@ -2011,9 +2011,9 @@
         "columns": {
           "product": "Produit",
           "offer": "Offre fournisseur",
-          "wholesale": "Coût d'achat (Offre)",
-          "msrp": "Prix public conseillé (Référence)",
-          "sell": "Prix de vente MSP (Catalogue)",
+          "wholesale": "Coût d'achat (offre)",
+          "msrp": "Prix public conseillé (référence)",
+          "sell": "Prix de vente MSP (catalogue)",
           "authority": "Source d'autorité"
         },
         "competingBadge": "Concurrentes : {{sources}}",
@@ -2112,11 +2112,11 @@
   },
   "marketplace": {
     "errors": {
-      "notEnabled": "Le cœur Marketplace n'est pas activé pour ce compte.",
-      "permissionDenied": "Autorisation refusée pour la configuration du Marketplace."
+      "notEnabled": "Le cœur marketplace n'est pas activé pour ce compte.",
+      "permissionDenied": "Autorisation refusée pour la configuration du marketplace."
     },
     "policies": {
-      "title": "Règles de tarification Marketplace",
+      "title": "Règles de tarification marketplace",
       "description": "Règles de tarification réutilisables et horodatées pour majoration, marge brute cible, tarif fixe ou publication au catalogue.",
       "showArchived": "Afficher les règles archivées",
       "loading": "Chargement des règles de tarification...",
@@ -2193,7 +2193,7 @@
       }
     },
     "product": {
-      "title": "Offres fournisseurs et tarification Marketplace",
+      "title": "Offres fournisseurs et tarification marketplace",
       "subtitle": "Associez plusieurs SKU et durées distributeurs à ce produit, choisissez l'autorité de coût en cas de conflit et prévisualisez les prix issus de règles.",
       "loading": "Chargement des offres fournisseurs et règles de tarification...",
       "actions": {
@@ -2224,7 +2224,7 @@
         "authorityPolicy": "Source d'autorité",
         "authorityUnset": "Non définie",
         "recordManualCost": "Coût manuel",
-        "empty": "Aucune offre fournisseur Marketplace n'est encore liée à ce produit."
+        "empty": "Aucune offre fournisseur marketplace n'est encore liée à ce produit."
       },
       "policy": {
         "title": "Règle de tarification du produit",

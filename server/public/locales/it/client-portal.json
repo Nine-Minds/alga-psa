@@ -346,7 +346,7 @@
     "forgotPasswordPage": {
       "title": "Password dimenticata?",
       "subtitle": "Nessun problema, ti invieremo le istruzioni per il reset.",
-      "logoAlt": "Logo del Portale Clienti",
+      "logoAlt": "Logo del portale clienti",
       "emailLabel": "E-mail",
       "emailPlaceholder": "Inserisci la tua email",
       "sendResetButton": "Invia link di reset",
@@ -548,16 +548,16 @@
     "notAvailable": "N/D",
     "licenseManagement": {
       "title": "Account",
-      "subtitle": "La gestione delle licenze è disponibile nel Portale MSP",
+      "subtitle": "La gestione delle licenze è disponibile nel portale MSP",
       "howToPurchaseTitle": "Come acquistare licenze aggiuntive:",
-      "step1": "Accedi al Portale MSP (se hai accesso amministratore)",
+      "step1": "Accedi al portale MSP (se hai accesso amministratore)",
       "step2": "Vai a Impostazioni → Gestione account",
       "step3": "Fai clic su \"Aggiungi licenze\" per acquistare altre licenze",
       "step4": "Completa il processo di acquisto",
       "needHelpTitle": "Hai bisogno di aiuto?",
       "needHelpDescription": "Solo gli utenti con permessi di gestione account possono acquistare licenze. Se non hai accesso, contatta il tuo amministratore AlgaPSA.",
       "backToDashboard": "Torna alla dashboard",
-      "goToMSPPortal": "Vai al Portale MSP",
+      "goToMSPPortal": "Vai al portale MSP",
       "signingOut": "Disconnessione in corso..."
     },
     "services": {
@@ -794,7 +794,7 @@
       "client": "Azienda",
       "address": "Indirizzo",
       "city": "Città",
-      "state": "Stato/Provincia",
+      "state": "Stato/provincia",
       "postalCode": "CAP",
       "country": "Paese",
       "timezone": "Fuso orario",
@@ -1216,7 +1216,7 @@
         "status": "Stato",
         "date": "Data"
       },
-      "draftQuote": "Preventivo in bozza {{count}}",
+      "draftQuote": "Preventivo in bozza {{quoteId}}",
       "empty": "Nessun preventivo trovato",
       "errors": {
         "loadFailed": "Impossibile caricare i preventivi"

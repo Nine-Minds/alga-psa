@@ -313,28 +313,28 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
    const { automationIdProps: containerProps, updateMetadata } = useAutomationIdAndRegister({
      id: 'clients-page',
      type: 'container',
-     label: 'Clients Page',
+     label: 'Clients page',
      helperText: "Main clients management page with search, filters, and client grid/list view"
    });
 
    const { automationIdProps: createButtonProps } = useAutomationIdAndRegister({
      id: 'create-client-btn',
      type: 'button',
-     label: 'Create Client',
+     label: 'Create client',
      helperText: "Opens dialog to create a new client/client"
    });
 
    const { automationIdProps: actionsMenuProps } = useAutomationIdAndRegister({
      id: 'actions-menu-btn',
      type: 'button',
-     label: 'Actions Menu',
+     label: 'Actions menu',
      helperText: "Menu for importing/exporting clients"
    });
 
    const { automationIdProps: deleteSelectedProps } = useAutomationIdAndRegister({
      id: 'delete-selected-btn',
      type: 'button',
-     label: 'Delete Selected',
+     label: 'Delete selected',
      helperText: "Delete multiple selected clients"
    });
 
@@ -480,13 +480,13 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
   const formatSelectedSummary = useCallback((count: number) => {
     if (count === 1) {
       return t('clientsPage.selectedSingle', {
-        defaultValue: '{{count}} Selected',
+        defaultValue: '{{count}} selected',
         count,
       });
     }
 
     return t('clientsPage.selectedPlural', {
-      defaultValue: '{{count}} Selected',
+      defaultValue: '{{count}} selected',
       count,
     });
   }, [t]);
@@ -520,7 +520,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
       }
       if (result.code === 'IS_DEFAULT') {
         return t('clientsPage.defaultClientDeleteError', {
-          defaultValue: 'Cannot delete the default client. Please set another client as default in General Settings first.',
+          defaultValue: 'Cannot delete the default client. Please set another client as default in General settings first.',
         });
       }
       if (result.code === 'NOT_FOUND') {
@@ -545,7 +545,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
         if (alternative.action === 'deactivate_client_only') {
           return {
             ...alternative,
-            label: t('clientDetails.clientOnly', { defaultValue: 'Client Only' }),
+            label: t('clientDetails.clientOnly', { defaultValue: 'Client only' }),
             description: t('clientDetails.deactivateClientOnlyDescription', {
               defaultValue: 'Deactivate the client but leave its contacts active.',
             }),
@@ -556,8 +556,8 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
           return {
             ...alternative,
             label: hasClientOnlyAlternative
-              ? t('clientDetails.clientAndContacts', { defaultValue: 'Client & Contacts' })
-              : t('clientsPage.markAsInactive', { defaultValue: 'Mark as Inactive' }),
+              ? t('clientDetails.clientAndContacts', { defaultValue: 'Client & contacts' })
+              : t('clientsPage.markAsInactive', { defaultValue: 'Mark as inactive' }),
             description: t('clientDetails.deactivateClientDescription', {
               defaultValue: 'Deactivates the record without deleting its data.',
             }),
@@ -1053,7 +1053,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
           const client = loadedClients.find(c => c.client_id === clientId);
             const clientName = client
               ? client.client_name
-              : t('clientsPage.unknownClient', { defaultValue: 'Unknown Client' });
+              : t('clientsPage.unknownClient', { defaultValue: 'Unknown client' });
 
           if ('code' in result && result.code === 'DEPENDENCIES_EXIST' && result.dependencies?.length > 0) {
             const reason = formatDependencyText(result);
@@ -1332,8 +1332,8 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
     },
     {
       key: 'account_manager_full_name',
-      label: t('clientsList.accountManager', { defaultValue: 'Account Manager' }),
-      header: t('clientsList.accountManager', { defaultValue: 'Account Manager' }),
+      label: t('clientsList.accountManager', { defaultValue: 'Account manager' }),
+      header: t('clientsList.accountManager', { defaultValue: 'Account manager' }),
       render: (client) => client.account_manager_full_name || t('common.states.na', { defaultValue: 'N/A' }),
     },
     {
@@ -1409,7 +1409,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
               id="create-client-button"
               onClick={openCreateClient}
             >
-              {t('clientsPage.createClientShort', { defaultValue: '+ Create Client' })}
+              {t('clientsPage.createClientShort', { defaultValue: '+ Create client' })}
             </Button>
 
             <DropdownMenu.Root>
@@ -1499,12 +1499,12 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
                   setCurrentPage(1);
                 }}
                 options={[
-                  { value: 'active', label: t('clientsPage.activeClients', { defaultValue: 'Active Clients' }) },
-                  { value: 'inactive', label: t('clientsPage.inactiveClients', { defaultValue: 'Inactive Clients' }) },
-                  { value: 'all', label: t('clientsPage.allClients', { defaultValue: 'All Clients' }) }
+                  { value: 'active', label: t('clientsPage.activeClients', { defaultValue: 'Active clients' }) },
+                  { value: 'inactive', label: t('clientsPage.inactiveClients', { defaultValue: 'Inactive clients' }) },
+                  { value: 'all', label: t('clientsPage.allClients', { defaultValue: 'All clients' }) }
                 ]}
                 placeholder={t('clientsPage.filterByStatus', { defaultValue: 'Filter by status' })}
-                label={t('clientsPage.statusFilterLabel', { defaultValue: 'Status Filter' })}
+                label={t('clientsPage.statusFilterLabel', { defaultValue: 'Status filter' })}
               />
             </div>
 
@@ -1517,13 +1517,13 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
                   setCurrentPage(1);
                 }}
                 options={[
-                  { value: 'active', label: t('clientLifecycle.active', { defaultValue: 'Active clients' }) },
-                  { value: 'prospect', label: t('clientLifecycle.prospect', { defaultValue: 'Prospects' }) },
-                  { value: 'former', label: t('clientLifecycle.former', { defaultValue: 'Former clients' }) },
+                  { value: 'active', label: t('clientLifecycle.active', { defaultValue: 'Active client' }) },
+                  { value: 'prospect', label: t('clientLifecycle.prospect', { defaultValue: 'Prospect' }) },
+                  { value: 'former', label: t('clientLifecycle.former', { defaultValue: 'Former client' }) },
                   { value: 'all', label: t('clientLifecycle.all', { defaultValue: 'All lifecycle stages' }) }
                 ]}
                 placeholder={t('clientsPage.filterByLifecycle', { defaultValue: 'Filter by lifecycle' })}
-                label={t('clientsPage.lifecycleFilterLabel', { defaultValue: 'Lifecycle Filter' })}
+                label={t('clientsPage.lifecycleFilterLabel', { defaultValue: 'Lifecycle filter' })}
               />
             </div>
 
@@ -1536,12 +1536,12 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
                   setCurrentPage(1);
                 }}
                 options={[
-                  { value: 'all', label: t('clientsPage.allTypes', { defaultValue: 'All Types' }) },
+                  { value: 'all', label: t('clientsPage.allTypes', { defaultValue: 'All types' }) },
                   { value: 'company', label: t('clientsPage.companies', { defaultValue: 'Companies' }) },
                   { value: 'individual', label: t('clientsPage.individuals', { defaultValue: 'Individuals' }) }
                 ]}
                 placeholder={t('clientsPage.filterByType', { defaultValue: 'Filter by type' })}
-                label={t('clientsPage.clientTypeFilterLabel', { defaultValue: 'Client Type Filter' })}
+                label={t('clientsPage.clientTypeFilterLabel', { defaultValue: 'Client type filter' })}
               />
             </div>
 
@@ -1603,7 +1603,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
           title={selectedClients.length > 0
             ? t('clientsPage.print.selectedTitle', {
                 count: selectedClients.length,
-                defaultValue: 'Selected Clients',
+                defaultValue: 'Selected clients',
               })
             : t('clientsPage.print.title', { defaultValue: 'Clients' })}
           subtitle={t('clientsPage.print.subtitle', {
@@ -1696,8 +1696,8 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
         }}
         id="multi-delete-confirmation-dialog"
         title={multiDeleteResults
-          ? t('clientsPage.deleteResults', { defaultValue: 'Delete Results' })
-          : t('clientsPage.deleteSelectedClients', { defaultValue: 'Delete Selected Clients' })}
+          ? t('clientsPage.deleteResults', { defaultValue: 'Delete results' })
+          : t('clientsPage.deleteSelectedClients', { defaultValue: 'Delete selected clients' })}
       >
         <DialogContent>
           <div className="space-y-4">
@@ -1744,7 +1744,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
                               {t('clientsPage.table.client', { defaultValue: 'Client' })}
                             </th>
                             <th className="text-left p-2 font-medium text-[rgb(var(--color-text-700))]">
-                              {t('clientsPage.associatedRecords', { defaultValue: 'Associated Records' })}
+                              {t('clientsPage.associatedRecords', { defaultValue: 'Associated records' })}
                             </th>
                           </tr>
                         </thead>
@@ -1802,7 +1802,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
                   id="multi-delete-mark-inactive"
                 >
                   {t('clientsPage.markFailedAsInactive', {
-                    defaultValue: 'Mark {{count}} as Inactive',
+                    defaultValue: 'Mark {{count}} as inactive',
                     count: multiDeleteResults.failedClients.length,
                   })}
                 </Button>
@@ -1856,7 +1856,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
         actions={[
           {
             id: 'mark-inactive',
-            label: t('clientsPage.bulk.actionBar.markInactive', { defaultValue: 'Mark Inactive' }),
+            label: t('clientsPage.bulk.actionBar.markInactive', { defaultValue: 'Mark inactive' }),
             icon: <Power className="h-4 w-4" />,
             onClick: () => void handleBulkMarkInactive(),
           },

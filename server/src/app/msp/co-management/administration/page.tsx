@@ -8,7 +8,7 @@ import { CoManagedFeatureBoundary } from '@/components/co-managed/CoManagedFeatu
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
-  return { title: t('msp.coManagement.administration.title', { defaultValue: 'Co-Managed Administration' }) };
+  return { title: t('msp.coManagement.administration.title', { defaultValue: 'Co-managed administration' }) };
 }
 
 export const dynamic = 'force-dynamic';

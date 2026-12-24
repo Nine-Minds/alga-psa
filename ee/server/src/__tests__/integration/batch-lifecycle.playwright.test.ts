@@ -285,8 +285,8 @@ test.describe('Accounting Exports – BatchLifecycle', () => {
     await page.click('#accounting-export-new');
     const createDialog = page.locator('#accounting-export-create-dialog');
     await expect(createDialog).toBeVisible();
-    await createDialog.getByLabel('Start Date').fill('2025-01-01');
-    await createDialog.getByLabel('End Date').fill('2025-01-31');
+    await createDialog.getByLabel('Start date').fill('2025-01-01');
+    await createDialog.getByLabel('End date').fill('2025-01-31');
     await createDialog.getByLabel('Target Realm / Connection').fill('Realm-001');
     await createDialog.locator('#accounting-export-create-submit').click();
 
@@ -308,8 +308,8 @@ test.describe('Accounting Exports – BatchLifecycle', () => {
     // Step 4: Attempt duplicate creation and expect warning
     await page.click('#accounting-export-new');
     await expect(createDialog).toBeVisible();
-    await createDialog.getByLabel('Start Date').fill('2025-01-01');
-    await createDialog.getByLabel('End Date').fill('2025-01-31');
+    await createDialog.getByLabel('Start date').fill('2025-01-01');
+    await createDialog.getByLabel('End date').fill('2025-01-31');
     await createDialog.locator('#accounting-export-create-submit').click();
     await expect(createDialog.getByText(/Failed to create export batch/)).toBeVisible();
     await createDialog.locator('#accounting-export-create-cancel').click();
@@ -317,8 +317,8 @@ test.describe('Accounting Exports – BatchLifecycle', () => {
     // Step 5: Create a second batch and cancel it before delivery
     await page.click('#accounting-export-new');
     await expect(createDialog).toBeVisible();
-    await createDialog.getByLabel('Start Date').fill('2025-02-01');
-    await createDialog.getByLabel('End Date').fill('2025-02-28');
+    await createDialog.getByLabel('Start date').fill('2025-02-01');
+    await createDialog.getByLabel('End date').fill('2025-02-28');
     await createDialog.locator('#accounting-export-create-submit').click();
 
     // New batch should appear at the top of the table

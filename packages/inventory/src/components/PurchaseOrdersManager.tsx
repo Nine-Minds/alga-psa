@@ -513,7 +513,7 @@ export function PurchaseOrdersManager({
     {
       // The row's identity — the string operators say out loud and search for. Give it
       // weight so it out-ranks the data around it.
-      title: t('purchaseOrders.columns.poNumber', 'PO Number'),
+      title: t('purchaseOrders.columns.poNumber', 'PO number'),
       dataIndex: 'po_number',
       render: (v: any) => <span className="font-medium text-gray-900">{v}</span>,
     },
@@ -638,7 +638,7 @@ export function PurchaseOrdersManager({
   return (
     <div className="p-6 space-y-4" id="purchase-orders-page">
       <PageHeader
-        title={t('purchaseOrders.title', 'Purchase Orders')}
+        title={t('purchaseOrders.title', 'Purchase orders')}
         subtitle={!loadFailed && (
           <>
             {pos.length === 1
@@ -656,7 +656,7 @@ export function PurchaseOrdersManager({
         )}
         actions={
           <Button id="purchase-orders-add-button" onClick={openCreate}>
-            {t('purchaseOrders.addPurchaseOrder', 'Add Purchase Order')}
+            {t('purchaseOrders.addPurchaseOrder', 'Add purchase order')}
           </Button>
         }
       />
@@ -714,7 +714,7 @@ export function PurchaseOrdersManager({
           description={t('purchaseOrders.emptyDescription', "Create a purchase order to track what's on order from your vendors.")}
           action={
             <Button id="purchase-orders-empty-add" onClick={openCreate}>
-              {t('purchaseOrders.addPurchaseOrder', 'Add Purchase Order')}
+              {t('purchaseOrders.addPurchaseOrder', 'Add purchase order')}
             </Button>
           }
         />
@@ -734,7 +734,7 @@ export function PurchaseOrdersManager({
       <Dialog
         isOpen={dialogOpen}
         onClose={() => setDialogOpen(false)}
-        title={t('purchaseOrders.addPurchaseOrder', 'Add Purchase Order')}
+        title={t('purchaseOrders.addPurchaseOrder', 'Add purchase order')}
         id="purchase-order-dialog"
       >
         <div className="space-y-4 p-1">
@@ -845,7 +845,7 @@ export function PurchaseOrdersManager({
       <Dialog
         isOpen={receiveOpen}
         onClose={() => setReceiveOpen(false)}
-        title={receivePo ? t('purchaseOrders.receiveTitle', 'Receive {{poNumber}}', { poNumber: receivePo.po_number }) : t('purchaseOrders.receiveTitleDefault', 'Receive Purchase Order')}
+        title={receivePo ? t('purchaseOrders.receiveTitle', 'Receive {{poNumber}}', { poNumber: receivePo.po_number }) : t('purchaseOrders.receiveTitleDefault', 'Receive purchase order')}
         id="receive-po-dialog"
       >
         <div className="space-y-4 p-1">

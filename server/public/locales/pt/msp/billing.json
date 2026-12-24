@@ -36,7 +36,7 @@
       "quoteLayouts": "Layouts de cotação",
       "quoteTemplates": "Modelos de cotação",
       "clientContracts": "Contratos de clientes",
-      "accountingExports": "Exportações Contábeis",
+      "accountingExports": "Exportações contábeis",
       "contractTemplates": "Modelos de contrato",
       "invoicing": "Faturamento",
       "invoiceLayouts": "Layouts de fatura",
@@ -61,16 +61,16 @@
     },
     "metrics": {
       "activeContractLines": {
-        "title": "Linhas de Contrato Ativas",
-        "subtitle": "Linhas de Contrato Ativas"
+        "title": "Linhas de contrato ativas",
+        "subtitle": "Linhas de contrato ativas"
       },
       "billingClients": {
         "title": "Clientes de cobrança",
         "subtitle": "Total de clientes"
       },
       "monthlyRevenue": {
-        "title": "Receita Mensal",
-        "subtitle": "Mês Atual"
+        "title": "Receita mensal",
+        "subtitle": "Mês atual"
       },
       "activeServices": {
         "title": "Serviços ativos",
@@ -97,7 +97,7 @@
     },
     "sections": {
       "monthlyActivity": {
-        "title": "Atividade Mensal",
+        "title": "Atividade mensal",
         "subtitle": "Horas faturáveis ​​este mês"
       },
       "serviceCatalog": {
@@ -109,7 +109,7 @@
     },
     "features": {
       "paymentProcessing": {
-        "title": "Processamento de Pagamento",
+        "title": "Processamento de pagamento",
         "description": "Rastreie e gerencie pagamentos de clientes, processe reembolsos e resolva disputas de pagamento"
       },
       "billingCycles": {
@@ -129,7 +129,7 @@
         "description": "Monitorar e acompanhar pagamentos em atraso e lembretes de pagamento"
       },
       "serviceCatalog": {
-        "title": "Catálogo de Serviços",
+        "title": "Catálogo de serviços",
         "description": "Gerencie suas ofertas de serviços, preços e contratos"
       }
     },
@@ -164,10 +164,10 @@
       "service": "Serviço",
       "quantity": "Quantidade",
       "usageDate": "Data de uso",
-      "contractLine": "Linha de Contrato",
+      "contractLine": "Linha de contrato",
       "actions": "Ações",
       "defaultContractLine": "Linha de contrato padrão",
-      "contractLineLabel": "Linha de Contrato: {{id}}..."
+      "contractLineLabel": "Linha de contrato: {{id}}..."
     },
     "states": {
       "loadingRecords": "Carregando registros de uso",
@@ -182,7 +182,7 @@
         "quantity": "Quantidade",
         "usageDate": "Data de uso",
         "comments": "Comentários (opcional)",
-        "contractLine": "Linha de Contrato"
+        "contractLine": "Linha de contrato"
       },
       "servicePlaceholder": "Selecione o serviço"
     },
@@ -228,7 +228,7 @@
       "appliedTo": "Aplicado a: {{description}}",
       "selectService": "Selecione o serviço",
       "taxable": "(Tributável)",
-      "nonTaxable": "(Não Tributável)",
+      "nonTaxable": "(Não tributável)",
       "calculatedOnSave": "(calculado ao salvar)",
       "credit": "Crédito"
     },
@@ -272,7 +272,7 @@
     },
     "summary": {
       "percentageDiscount": "Desconto percentual",
-      "fixedDiscount": "Desconto Fixo",
+      "fixedDiscount": "Desconto fixo",
       "itemTotal": "{{percentage}}% do total do item",
       "invoiceTotal": "{{percentage}}% do total da fatura",
       "amount": "Quantidade: -{{currencySymbol}}{{amount}}",
@@ -282,7 +282,7 @@
     },
     "options": {
       "percentage": "Percentagem",
-      "fixedAmount": "Valor Fixo"
+      "fixedAmount": "Valor fixo"
     },
     "errors": {
       "serviceRequired": "Atribua um serviço a este encargo antes de guardar.",
@@ -299,7 +299,7 @@
       "actions": "Ações"
     },
     "billingMethods": {
-      "fixed": "Preço Fixo",
+      "fixed": "Preço fixo",
       "hourly": "De hora em hora",
       "usageBased": "Baseado no uso",
       "usage": "Uso"
@@ -396,7 +396,7 @@
     }
   },
   "accountingExports": {
-    "title": "Exportações Contábeis",
+    "title": "Exportações contábeis",
     "description": "Crie lotes de exportação, valide mapeamentos e entregue arquivos para importação manual em seu sistema de contabilidade.",
     "table": {
       "batch": "Lote",
@@ -435,7 +435,7 @@
         "clientSearch": "Pesquisa de cliente",
         "invoiceStatuses": "Status da fatura",
         "notes": "Notas",
-        "realm": "Empresa Alvo (Reino)"
+        "realm": "Empresa alvo (reino)"
       },
       "placeholders": {
         "clientSearch": "Filtro opcional de nome de cliente",
@@ -542,7 +542,7 @@
     },
     "conditionalRules": {
       "title": "Regras de exibição condicional",
-      "selectAction": "Selecione Ação",
+      "selectAction": "Selecione ação",
       "show": "Mostrar",
       "hide": "Esconder",
       "format": "Formatar",
@@ -1173,7 +1173,7 @@
       "columns": {
         "reference": "Repasse",
         "status": "Status",
-        "arrival": "Previsão / Pago",
+        "arrival": "Previsão / pago",
         "gross": "Bruto",
         "fees": "Taxas",
         "net": "Líquido",
@@ -1237,7 +1237,7 @@
     },
     "description": "Compare quantidades adquiridas, atribuídas/utilizadas e faturadas em contrato em períodos compatíveis, corrija itens não mapeados e resolva retenções sem afetar outros clientes.",
     "errors": {
-      "loadFailed": "Falha ao carregar a fila de ocorrências de faturamento do Marketplace."
+      "loadFailed": "Falha ao carregar a fila de ocorrências de faturamento do marketplace."
     },
     "loading": "Carregando fila de ocorrências de faturamento...",
     "notices": {
@@ -1257,6 +1257,6 @@
       "expectedVariances": "Variações esperadas e capacidade ociosa normal do pool",
       "mappingReviews": "Itens não mapeados e ambíguos"
     },
-    "title": "Fila de ocorrências de faturamento do Marketplace"
+    "title": "Fila de ocorrências de faturamento do marketplace"
   }
 }

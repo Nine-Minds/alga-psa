@@ -619,7 +619,7 @@ const ContactAdditionalEmailRow: React.FC<ContactEmailRowProps> = ({
       <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(240px,0.9fr)] xl:items-start">
         <div className="space-y-1">
           <Label htmlFor={`${id}-email-${index}`} className="block text-gray-700">
-            {t('contactEmailAddressesEditor.fields.emailAddress', { defaultValue: 'Email Address' })}
+            {t('contactEmailAddressesEditor.fields.emailAddress', { defaultValue: 'Email address' })}
           </Label>
           <Input
             id={`${id}-email-${index}`}
@@ -633,7 +633,7 @@ const ContactAdditionalEmailRow: React.FC<ContactEmailRowProps> = ({
         </div>
         <div className="space-y-1">
           <Label htmlFor={`${id}-type-${index}`} className="block text-gray-700">
-            {t('contactEmailAddressesEditor.fields.emailLabel', { defaultValue: 'Email Label' })}
+            {t('contactEmailAddressesEditor.fields.emailLabel', { defaultValue: 'Email label' })}
           </Label>
           <CustomSelect
             id={`${id}-type-${index}`}
@@ -656,7 +656,7 @@ const ContactAdditionalEmailRow: React.FC<ContactEmailRowProps> = ({
           {typeValue === 'custom' && (
             <div className="space-y-1">
               <Label htmlFor={`${id}-custom-type-${index}`} className="block text-[rgb(var(--color-text-700))]">
-                {t('contactEmailAddressesEditor.fields.customEmailLabel', { defaultValue: 'Custom Email Label' })}
+                {t('contactEmailAddressesEditor.fields.customEmailLabel', { defaultValue: 'Custom email label' })}
               </Label>
               <SearchableSelect
                 id={`${id}-custom-type-${index}`}
@@ -1047,7 +1047,7 @@ const ContactEmailAddressesEditor: React.FC<ContactEmailAddressesEditorProps> = 
       <div className="flex items-center justify-between gap-3">
         <div>
           <Label className="text-sm font-medium text-gray-900">
-            {t('contactEmailAddressesEditor.title', { defaultValue: 'Email Addresses' })}
+            {t('contactEmailAddressesEditor.title', { defaultValue: 'Email addresses' })}
           </Label>
           <p className="text-xs text-gray-500">
             {t('contactEmailAddressesEditor.description', { defaultValue: 'Add one or more email addresses and choose exactly one default.' })}
@@ -1063,7 +1063,7 @@ const ContactEmailAddressesEditor: React.FC<ContactEmailAddressesEditorProps> = 
           className="inline-flex items-center gap-2"
         >
           <Plus className="h-4 w-4" />
-          {t('contactEmailAddressesEditor.actions.addEmail', { defaultValue: 'Add Email' })}
+          {t('contactEmailAddressesEditor.actions.addEmail', { defaultValue: 'Add email' })}
         </Button>
       </div>
 
@@ -1097,7 +1097,7 @@ const ContactEmailAddressesEditor: React.FC<ContactEmailAddressesEditorProps> = 
         <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(240px,0.9fr)] xl:items-start">
           <div className="space-y-1">
             <Label htmlFor={primaryEmailDomId} className="block text-gray-700">
-              {t('contactEmailAddressesEditor.fields.emailAddress', { defaultValue: 'Email Address' })}
+              {t('contactEmailAddressesEditor.fields.emailAddress', { defaultValue: 'Email address' })}
             </Label>
             <Input
               id={primaryEmailDomId}
@@ -1123,7 +1123,7 @@ const ContactEmailAddressesEditor: React.FC<ContactEmailAddressesEditorProps> = 
           </div>
           <div className="space-y-1">
             <Label htmlFor={`${id}-primary-type`} className="block text-gray-700">
-              {t('contactEmailAddressesEditor.fields.emailLabel', { defaultValue: 'Email Label' })}
+              {t('contactEmailAddressesEditor.fields.emailLabel', { defaultValue: 'Email label' })}
             </Label>
             <CustomSelect
               id={`${id}-primary-type`}
@@ -1136,7 +1136,7 @@ const ContactEmailAddressesEditor: React.FC<ContactEmailAddressesEditorProps> = 
             {primaryTypeValue === 'custom' && (
               <div className="space-y-1">
                 <Label htmlFor={`${id}-primary-custom-type`} className="block text-[rgb(var(--color-text-700))]">
-                  {t('contactEmailAddressesEditor.fields.customEmailLabel', { defaultValue: 'Custom Email Label' })}
+                  {t('contactEmailAddressesEditor.fields.customEmailLabel', { defaultValue: 'Custom email label' })}
                 </Label>
                 <SearchableSelect
                   id={`${id}-primary-custom-type`}

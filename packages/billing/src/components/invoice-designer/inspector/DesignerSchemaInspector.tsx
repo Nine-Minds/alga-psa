@@ -36,7 +36,7 @@ import { getNodeMetadata } from '../utils/nodeProps';
 import { isPlainObject, readFieldValue, isFieldSetOnNode, isRuleVisible } from './fieldState';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { type InvoiceFieldCategory } from '../fields/fieldCatalog';
-import { designerFieldTranslationKey } from '../fields/fieldTranslationKey';
+import { designerLabelFallback, designerFieldTranslationKey } from '../fields/fieldTranslationKey';
 import { resolveDesignerDocumentKind } from '../utils/documentKind';
 import {
   buildDocumentExpressionPathOptions,
@@ -87,6 +87,7 @@ type BindingOption = {
   path: string;
   label: string;
   category: InvoiceFieldCategory;
+  documentLabel: string;
   description: string;
   searchText: string;
 };
@@ -97,11 +98,13 @@ const toBindingOption = (
 ): BindingOption | null => {
   const described = describeBindingOption(option);
   if (!described) return null;
-  const label = translate(designerFieldTranslationKey(option.path, 'label'), described.label, option.path);
+  const fallback = designerLabelFallback(described.label);
+  const label = translate(designerFieldTranslationKey(option.path, 'label'), fallback, option.path);
   const description = translate(designerFieldTranslationKey(option.path, 'description'), described.description, option.path);
   return {
     path: option.path,
     ...described,
+    documentLabel: label === fallback ? described.label : label,
     label,
     description,
     searchText: `${label} ${option.path} ${description} ${described.category}`.toLowerCase(),
@@ -283,10 +286,10 @@ const FieldBindingPicker: React.FC<FieldBindingPickerProps> = ({
     const shouldSyncPlaceholder =
       currentPlaceholder.length === 0 || currentPlaceholder === autoPlaceholderLabel;
     if (shouldSyncPlaceholder) {
-      applyNormalized('metadata.placeholder', option.label, false);
+      applyNormalized('metadata.placeholder', option.documentLabel, false);
     }
     // Format, label and layer name follow the binding as one undo step (shared with the FIELDS tab).
-    rebindDataField(nodeId, option.path, option.label);
+    rebindDataField(nodeId, option.path, option.documentLabel);
     setQuery('');
   };
 
@@ -294,7 +297,7 @@ const FieldBindingPicker: React.FC<FieldBindingPickerProps> = ({
 
   const currentLabel = normalizedBinding
     ? t(designerFieldTranslationKey(normalizedBinding, 'label'), {
-        defaultValue: resolveDocumentFieldLabel(normalizedBinding),
+        defaultValue: designerLabelFallback(resolveDocumentFieldLabel(normalizedBinding)),
       })
     : t('designer.inspector.binding.noFieldSelected', { defaultValue: 'No field selected' });
 
@@ -371,7 +374,7 @@ const FieldBindingPicker: React.FC<FieldBindingPickerProps> = ({
           Object.entries(groupedOptions).map(([category, categoryOptions]) => (
             <div key={category} className="space-y-1">
               <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                {t(`designer.palette.fields.categories.${category.toLowerCase().replace(/\s+/g, '-')}`, { defaultValue: category })}
+                {t(`designer.palette.fields.categories.${category.toLowerCase().replace(/\s+/g, '-')}`, { defaultValue: designerLabelFallback(category) })}
               </p>
               {categoryOptions.map((option) => {
                 const selected = option.path === normalizedBinding;

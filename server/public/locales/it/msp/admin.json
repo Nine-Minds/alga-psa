@@ -613,7 +613,7 @@
       "descriptionPlaceholder": "Pacchetto di restrizione riutilizzabile per un team, gruppo di clienti o workflow specifico."
     },
     "clone": {
-      "copySuffix": "{{name}} Copia"
+      "copySuffix": "{{name}} copia"
     },
     "errors": {
       "loadBundles": "Impossibile caricare i pacchetti.",
@@ -683,7 +683,7 @@
   },
   "emailLogs": {
     "page": {
-      "title": "Log Email",
+      "title": "Log email",
       "description": "Esamini l'attività delle email in uscita e risolva i problemi di consegna delle notifiche."
     },
     "metrics": {
@@ -718,7 +718,7 @@
     "refresh": "Aggiorna",
     "close": "Chiudi",
     "detail": {
-      "title": "Dettagli Log Email",
+      "title": "Dettagli log email",
       "noSubject": "Nessun oggetto",
       "sentAt": "Inviata il",
       "status": "Stato",

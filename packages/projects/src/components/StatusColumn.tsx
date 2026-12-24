@@ -399,7 +399,7 @@ export const StatusColumn: React.FC<StatusColumnProps> = ({
                 size="sm"
                 onClick={() => onAddCard(status)}
                 disabled={isAddingTask || !selectedPhase}
-                tooltipText={t('projectDetail.addTask', 'Add Task')}
+                tooltipText={t('projectDetail.addTask', 'Add task')}
                 tooltip={true}
                 className={zoomLevel <= 30 ? '!w-5 !h-5 !p-0 !min-w-0' : '!w-6 !h-6 !p-0 !min-w-0'}
                 data-project-tree-data={JSON.stringify(projectTreeData)}

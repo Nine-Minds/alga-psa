@@ -2,6 +2,18 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2026-12-23 — Error messages and API descriptions use sentence case
+
+**Affected:** human-readable `message` text in REST error responses; OpenAPI and MCP tool descriptions; notification emails
+
+The product UI moved to sentence case ("Create ticket", "General settings", "MCP server"), and server messages that name screens or controls were updated to match.
+
+**Changes:**
+
+- **Error text.** Validation and API error messages that name a screen or field now use the new casing. For example, `DELETE /api/v1/clients/{id}` on the default client returns `400 VALIDATION_ERROR` with the message `Cannot delete the default client. Please set another client as default in General settings first.`, and the `FETCH_HOST_NOT_ALLOWED` message now points to `Settings > MCP server > Allowed download hosts`.
+- **Codes are unchanged.** Error codes (such as `VALIDATION_ERROR` and `FETCH_HOST_NOT_ALLOWED`), HTTP statuses, field paths and response shapes did not change. A client that matches on the exact `message` string, or compares it case-sensitively, must be updated; match on the error code instead.
+- **Descriptions.** Generated OpenAPI and MCP tool descriptions use the same casing. Only wording changed, not parameters or schemas.
+
 ## 2026-12-22 — Invoice copy recipients
 
 **New endpoints:** `GET` and `PUT /api/v1/clients/{id}/invoice-copy-recipients`, `GET` and `PUT /api/v1/clients/{id}/billing-profiles/{profileId}/invoice-copy-recipients`

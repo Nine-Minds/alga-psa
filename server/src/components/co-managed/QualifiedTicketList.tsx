@@ -164,7 +164,7 @@ export default function QualifiedTicketList({ scope, presentation, idPrefix = 'c
     `${ticketListDetailHref(ticketListIdentityFromQueueItem(item))}?returnTo=${encodeURIComponent(returnTo)}`, [returnTo]);
 
   const items = result?.items ?? [];
-  const unknown = t('coManaged.ticket.restricted', 'Restricted');
+  const unknown = t('coManaged.ticket.restricted', 'Restricted ticket');
   const keyOf = (item: CoManagedTicketQueueItem) => ticketListIdentityKey(ticketListIdentityFromQueueItem(item));
   const eligible = useMemo(() => admitted ? items.filter(isQualifiedHandbackEligible) : [], [admitted, items]);
   const eligibleKeys = useMemo(() => new Set(eligible.map(keyOf)), [eligible]);
@@ -234,7 +234,7 @@ export default function QualifiedTicketList({ scope, presentation, idPrefix = 'c
         ),
       },
       { title: t('coManaged.queue.columns.title', 'Title'), dataIndex: 'title', render: (_value, record) => record.fields.title ?? unknown },
-      { title: t('coManaged.queue.columns.workspace', 'Customer'), dataIndex: 'workspace', sortable: false, render: (_value, record) => record.workspaceName },
+      { title: t('coManaged.queue.columns.workspace', 'Workspace'), dataIndex: 'workspace', sortable: false, render: (_value, record) => record.workspaceName },
       { title: t('coManaged.queue.columns.state', 'Status'), dataIndex: 'status_name', sortable: false, render: (_value, record) => record.fields.status_name ?? unknown },
       { title: t('coManaged.queue.columns.priority', 'Priority'), dataIndex: 'priority_name', sortable: false, render: (_value, record) => record.fields.priority_name ?? unknown },
       {
@@ -282,7 +282,7 @@ export default function QualifiedTicketList({ scope, presentation, idPrefix = 'c
   return (
     <div id={idPrefix} data-automation-id={idPrefix} className="p-6">
       <ListPageHeading
-        title={t('coManaged.customerTickets.title', 'Customer Tickets')}
+        title={t('coManaged.customerTickets.title', 'Customer tickets')}
         subtitle={t(`coManaged.queue.${scope.view}Description`)}
         actions={(
           <ShareActionsMenu
@@ -352,7 +352,7 @@ export default function QualifiedTicketList({ scope, presentation, idPrefix = 'c
               </Button>
             </div>
           ) : !result ? (
-            <p role="status">{t('coManaged.ticket.loading', 'Loading tickets…')}</p>
+            <p role="status">{t('coManaged.ticket.loading', 'Loading…')}</p>
           ) : (
             <>
               <p role="status" className="text-sm text-[rgb(var(--color-text-500))]">

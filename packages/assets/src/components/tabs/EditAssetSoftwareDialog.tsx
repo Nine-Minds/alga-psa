@@ -242,7 +242,7 @@ export const EditAssetSoftwareDialog: React.FC<EditAssetSoftwareDialogProps> = (
 
           <div>
             <Label htmlFor="asset-software-dialog-install-date">
-              {t('softwareInventoryTab.table.installDate', { defaultValue: 'Install Date' })}
+              {t('softwareInventoryTab.table.installDate', { defaultValue: 'Install date' })}
             </Label>
             {/*
               The shared picker, as every other date field in this package has
@@ -252,7 +252,7 @@ export const EditAssetSoftwareDialog: React.FC<EditAssetSoftwareDialogProps> = (
             */}
             <DatePicker
               id="asset-software-dialog-install-date"
-              label={t('softwareInventoryTab.table.installDate', { defaultValue: 'Install Date' })}
+              label={t('softwareInventoryTab.table.installDate', { defaultValue: 'Install date' })}
               placeholder={t('softwareInventoryTab.dialog.installDatePlaceholder', { defaultValue: 'Select a date' })}
               clearable
               disabled={isSubmitting}

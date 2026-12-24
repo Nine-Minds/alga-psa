@@ -169,7 +169,7 @@
   },
   "payment": {
     "method": "Método de pagamento",
-    "date": "Data de Pagamento",
+    "date": "Data de pagamento",
     "amount": "Quantia",
     "reference": "Referência",
     "status": "Status"
@@ -177,7 +177,7 @@
   "bucket": {
     "allServices": "Todos os serviços",
     "pool": "Pacote de horas",
-    "title": "Horário de Atendimento",
+    "title": "Horário de atendimento",
     "remaining": "Horas restantes",
     "used": "Horas usadas",
     "total": "Total de horas",
@@ -420,7 +420,7 @@
       "title": "Fundamentos",
       "subtitle": "Mostrado ao cliente no documento de cotação.",
       "titleField": "Título",
-      "descriptionField": "Descrição/Escopo",
+      "descriptionField": "Descrição/escopo",
       "descriptionHelp": "Um pequeno parágrafo que aparece logo abaixo do título do PDF.",
       "client": "Cliente",
       "clientPlaceholder": "Selecione o cliente",
@@ -528,7 +528,7 @@
       "cancelled": "Cancelado",
       "pending": "Pendente",
       "prepayment": "Pré-pagamento",
-      "partially_applied": "Parcialmente Aplicado"
+      "partially_applied": "Parcialmente aplicado"
     },
     "invoiceStatusDescription": {
       "draft": "Faturas de trabalho em andamento que não foram enviadas ao cliente",
@@ -607,7 +607,7 @@
       "net7": "Líquido 7"
     },
     "paymentMethods": {
-      "bankTransfer": "Transferência Bancária",
+      "bankTransfer": "Transferência bancária",
       "check": "Verificar",
       "creditCard": "Cartão de crédito"
     },

@@ -265,7 +265,7 @@ export function ClientBillingProfileSettings({
                 defaultValue: ', exp {{month}}/{{year}}',
               })
             : '',
-        defaultValue: '{{type}} •••• {{last4}}{{expiry}}',
+        defaultValue: '{{type}} ending in {{last4}}{{expiry}}',
       })
     : t('clientBillingProfileSettings.noCardOnFile', { defaultValue: 'No card on file' });
 
@@ -367,7 +367,7 @@ export function ClientBillingProfileSettings({
           }),
           t('clientBillingProfileSettings.paymentMethodHint', {
             defaultValue:
-              'Invoices for Check or Bank Transfer do not include an online "Pay now" link.',
+              'Invoices for check or bank transfer do not include an online "Pay now" link.',
           }),
         )}
       </div>

@@ -40,7 +40,7 @@ const BASE_STEPS: WizardStepDef[] = [
   { key: 'golive', label: 'Go-live' },
 ];
 
-const ITEM_IMPORT_STEP: WizardStepDef = { key: 'items', label: 'Products & Services' };
+const ITEM_IMPORT_STEP: WizardStepDef = { key: 'items', label: 'Products & services' };
 
 function useWizardSteps(): WizardStepDef[] {
   const flag = useFeatureFlag('qbo-item-import');
@@ -239,7 +239,7 @@ function StepHistory() {
                   <thead>
                     <tr className="border-b text-muted-foreground">
                       <th className="pb-1 pr-3 text-left font-medium">Alga #</th>
-                      <th className="pb-1 pr-3 text-left font-medium">QBO Doc #</th>
+                      <th className="pb-1 pr-3 text-left font-medium">QBO doc #</th>
                       <th className="pb-1 text-right font-medium">Total</th>
                     </tr>
                   </thead>
@@ -305,7 +305,7 @@ function StepHistory() {
                   <thead>
                     <tr className="border-b text-muted-foreground">
                       <th className="pb-1 pr-3 text-left font-medium">Alga #</th>
-                      <th className="pb-1 pr-3 text-left font-medium">QBO Doc #</th>
+                      <th className="pb-1 pr-3 text-left font-medium">QBO doc #</th>
                       <th className="pb-1 pr-3 text-left font-medium">Reason</th>
                     </tr>
                   </thead>
@@ -473,7 +473,7 @@ export function QboOnboardingWizard({ back }: { back?: React.ReactNode }) {
         <div className="flex items-center gap-3">
           {back}
           <div className="min-w-0 space-y-1.5">
-            <CardTitle>QuickBooks Reconciliation Wizard</CardTitle>
+            <CardTitle>QuickBooks reconciliation wizard</CardTitle>
             <CardDescription>
               Map customers, link historical invoices, and set your go-live cutoff.
             </CardDescription>

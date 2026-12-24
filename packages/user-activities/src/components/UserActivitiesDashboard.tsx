@@ -95,8 +95,8 @@ export function UserActivitiesDashboard() {
   const tableViewContent = (
     <ActivitiesDataTableSection
       title={hasOverride
-        ? t('dashboard.filteredTitle', { defaultValue: 'Filtered Activities' })
-        : t('dashboard.allActivitiesTitle', { defaultValue: 'All Activities' })}
+        ? t('dashboard.filteredTitle', { defaultValue: 'Filtered activities' })
+        : t('dashboard.allActivitiesTitle', { defaultValue: 'All activities' })}
       id="all-activities-table-section"
       focusActivityKey={focusActivityKey}
       onFocusConsumed={handleFocusConsumed}
@@ -145,7 +145,7 @@ export function UserActivitiesDashboard() {
     <div className="container mx-auto p-6">
       <PageHeader
         className="mb-6"
-        title={t('dashboard.title', { defaultValue: 'User Activities' })}
+        title={t('dashboard.title', { defaultValue: 'User activities' })}
         actions={
           <ViewSwitcher
             options={viewOptions}

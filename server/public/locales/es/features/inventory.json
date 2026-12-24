@@ -1144,7 +1144,7 @@
     "setDefaultSuccess": "«{{name}}» es ahora la ubicación predeterminada.",
     "showInactive": "Mostrar inactivas",
     "showInactiveCount": "Mostrar inactivas ({{n}})",
-    "statePlaceholder": "Estado/Provincia",
+    "statePlaceholder": "Estado/provincia",
     "stock": {
       "loadFailed": "No se pudieron cargar las existencias de la ubicación."
     },

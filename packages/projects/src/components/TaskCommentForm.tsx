@@ -138,7 +138,7 @@ export function TaskCommentForm({
             ? t('comments.submitting', 'Submitting...')
             : parentCommentId
               ? t('comments.reply', 'Reply')
-              : t('comments.addComment', 'Add Comment')}
+              : t('comments.addComment', 'Add comment')}
         </Button>
         {onCancel && (
           <Button

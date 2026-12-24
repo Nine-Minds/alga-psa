@@ -1216,7 +1216,7 @@
         "status": "Status",
         "date": "Datum"
       },
-      "draftQuote": "Konsep {{count}}",
+      "draftQuote": "Konsep {{quoteId}}",
       "empty": "Geen kwotasies gevind nie",
       "errors": {
         "loadFailed": "Die kwotasies kon nie gelaai word nie."

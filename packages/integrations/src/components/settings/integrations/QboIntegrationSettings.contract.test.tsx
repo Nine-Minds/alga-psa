@@ -167,7 +167,7 @@ describe('QboIntegrationSettings contracts', () => {
     const { default: QboIntegrationSettings } = await import('./QboIntegrationSettings');
 
     render(<QboIntegrationSettings />);
-    expect(await screen.findByRole('link', { name: 'Open Accounting Exports' })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: 'Open Accounting exports' })).toHaveAttribute(
       'href',
       '/msp/billing?tab=accounting-exports',
     );
@@ -180,7 +180,7 @@ describe('QboIntegrationSettings contracts', () => {
     render(<QboIntegrationSettings />);
 
     await waitFor(() => expect(getQboConnectionStatusMock).toHaveBeenCalled());
-    expect(screen.queryByRole('link', { name: 'Open Accounting Exports' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Open Accounting exports' })).not.toBeInTheDocument();
   });
 
   it('T052: the environment selector shows Production when the tenant is on production', async () => {
@@ -384,7 +384,7 @@ describe('QboIntegrationSettings contracts', () => {
     render(<QboIntegrationSettings />);
 
     expect((await screen.findAllByText('QuickBooks CSV remains available')).length).toBeGreaterThan(0);
-    expect(screen.getByText(/Billing → Accounting Exports/)).toBeInTheDocument();
+    expect(screen.getByText(/Billing → Accounting exports/)).toBeInTheDocument();
   });
 
   it('T063: syncHealthSlot is rendered when a default connection exists', async () => {
@@ -663,10 +663,10 @@ describe('QboIntegrationSettings contracts', () => {
 
     // Nothing asks for keys: no fields, no redirect URI, no save button.
     expect(document.getElementById('qbo-client-id')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Save QuickBooks Credentials' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save QuickBooks credentials' })).not.toBeInTheDocument();
     expect(screen.queryByText('https://example.com/api/integrations/qbo/callback')).not.toBeInTheDocument();
     expect(screen.getByText(/No credentials needed/i)).toBeInTheDocument();
-    expect(screen.getByText('Shared Intuit App')).toBeInTheDocument();
+    expect(screen.getByText('Shared Intuit app')).toBeInTheDocument();
     // Connect is live without any credential work.
     await waitFor(() => {
       expect(screen.getAllByRole('button', { name: 'Connect QuickBooks' })[0]).not.toBeDisabled();
@@ -677,7 +677,7 @@ describe('QboIntegrationSettings contracts', () => {
     await waitFor(() => {
       expect(document.getElementById('qbo-client-id')).not.toBeNull();
     });
-    expect(screen.getByRole('button', { name: 'Save QuickBooks Credentials' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save QuickBooks credentials' })).toBeInTheDocument();
     expect(screen.getByText('https://example.com/api/integrations/qbo/callback')).toBeInTheDocument();
   });
 

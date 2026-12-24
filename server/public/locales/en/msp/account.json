@@ -1,6 +1,6 @@
 {
   "messages": {
-    "noPermissionAccount": "You do not have permission to access Account Management",
+    "noPermissionAccount": "You do not have permission to access Account management",
     "noPermissionPayment": "You do not have permission to update payment methods",
     "noPermissionCancel": "You do not have permission to cancel subscription",
     "noPermissionLicenses": "You do not have permission to manage licenses",
@@ -50,24 +50,24 @@
     "clientServiceSummary": "Client service summary",
     "integrations": "Integrations — connect calendar, Teams, Entra, and other external services",
     "extensions": "Extensions — install and manage marketplace extensions for your workspace",
-    "sso": "Single Sign-On — configure SSO and OAuth identity providers for your team",
-    "advancedAssets": "Advanced Assets — unlock RMM-linked asset discovery and richer asset controls",
-    "clientPortalAdmin": "Client Portal Admin — manage advanced client portal branding and administration",
-    "workflowDesigner": "Workflow Designer — build and maintain custom workflow automations",
-    "mobileAccess": "Mobile Access — sign in from the AlgaPSA mobile app",
-    "entraSync": "Microsoft Entra Sync — auto-discover tenants and sync contacts from Entra ID",
-    "cipp": "CIPP Integration — connect your CIPP instance for multi-tenant Entra management",
+    "sso": "Single sign-on — configure SSO and OAuth identity providers for your team",
+    "advancedAssets": "Advanced assets — unlock RMM-linked asset discovery and richer asset controls",
+    "clientPortalAdmin": "Client portal admin — manage advanced client portal branding and administration",
+    "workflowDesigner": "Workflow designer — build and maintain custom workflow automations",
+    "mobileAccess": "Mobile access — sign in from the AlgaPSA mobile app",
+    "entraSync": "Microsoft Entra sync — auto-discover tenants and sync contacts from Entra ID",
+    "cipp": "CIPP integration — connect your CIPP instance for multi-tenant Entra management",
     "teamsIntegration": "Microsoft Teams — meetings integration and Teams bot for ticket notifications",
-    "scimProvisioning": "SCIM User Provisioning — synchronize user activation from your identity provider",
-    "advancedAuthorizationBundles": "Advanced Authorization Bundles — create and manage reusable ABAC narrowing bundles",
-    "pbxTelephony": "PBX Telephony — connect a 3CX PBX for caller lookup and call journaling"
+    "scimProvisioning": "SCIM user provisioning — synchronize user activation from your identity provider",
+    "advancedAuthorizationBundles": "Advanced authorization bundles — create and manage reusable ABAC narrowing bundles",
+    "pbxTelephony": "PBX telephony — connect a 3CX PBX for caller lookup and call journaling"
   },
   "summary": {
-    "licensesUsed": "Licenses Used",
-    "perYear": "Per Year",
-    "perMonth": "Per Month",
+    "licensesUsed": "Licenses used",
+    "perYear": "Per year",
+    "perMonth": "Per month",
     "status": "Status",
-    "nextBilling": "Next Billing"
+    "nextBilling": "Next billing"
   },
   "iapBanner": {
     "upgradePendingTitle": "Your upgrade is pending",
@@ -78,28 +78,28 @@
     "appleManagedBody": "Your subscription is managed by Apple. Current billing period ends {{date}}. You can upgrade to a larger plan at any time — we'll align the new billing to your Apple period so you never pay for both at once."
   },
   "paymentFailure": {
-    "title": "Payment Failed",
+    "title": "Payment failed",
     "body": "Your last payment was unsuccessful. Please update your payment method to avoid service interruption.",
-    "updatePaymentMethod": "Update Payment Method"
+    "updatePaymentMethod": "Update payment method"
   },
   "soloProTrial": {
-    "title": "Pro Trial",
+    "title": "Pro trial",
     "trialActive": "Trial active",
     "trialEnds": "Trial ends {{date}}",
     "proFeaturesActive": "Pro features are active",
     "billingBody": "You're still billed on Solo during this trial. Upgrade to paid Pro before {{date}} to keep Pro access after the trial expires.",
-    "switchToPaidPro": "Switch to Paid Pro"
+    "switchToPaidPro": "Switch to paid Pro"
   },
   "trialStatus": {
-    "title": "Trial Status",
+    "title": "Trial status",
     "trialStarted": "Trial started",
     "trialEnds": "Trial ends {{date}}",
-    "proTrial": "Pro Trial",
+    "proTrial": "Pro trial",
     "cardChargeBody": "Your card will be charged on {{date}}. Cancel anytime before then."
   },
   "planTier": {
-    "sectionTitle": "Plan & Tier",
-    "currentTier": "Current Tier",
+    "sectionTitle": "Plan & tier",
+    "currentTier": "Current tier",
     "tierDescription": "Your subscription tier determines which features are available",
     "soloNotice": "Your Solo plan includes core PSA features, the workflow designer, and mobile access. Upgrade to Pro for advanced integrations and team collaboration.",
     "misconfigured": "Your plan is not configured correctly. Please contact support.",
@@ -146,7 +146,7 @@
     "addButton": "Add AI Assistant"
   },
   "scheduledChanges": {
-    "title": "Scheduled License Change",
+    "title": "Scheduled license change",
     "body": "Your license count will change from <strong>{{current}}</strong> to <strong>{{scheduled}}</strong> on <strong>{{date}}</strong>.",
     "currentMonthlyCost": "Current monthly cost:",
     "newMonthlyCost": "New monthly cost:",
@@ -155,53 +155,53 @@
   "primaryActions": {
     "needMoreUsersTitle": "Need more users?",
     "needMoreUsersBody": "Solo is a single-user plan. Upgrade to Pro to add team members and manage licenses.",
-    "addLicenses": "Add Licenses",
-    "removeLicenses": "Remove Licenses"
+    "addLicenses": "Add licenses",
+    "removeLicenses": "Remove licenses"
   },
   "licenseDetails": {
-    "sectionTitle": "License Details",
-    "currentPlan": "Current Plan",
-    "planLabel": "{{plan}} Plan",
-    "totalLicenses": "Total Licenses",
+    "sectionTitle": "License details",
+    "currentPlan": "Current plan",
+    "planLabel": "{{plan}} plan",
+    "totalLicenses": "Total licenses",
     "unlimited": "Unlimited",
-    "activeUsers": "Active Users",
+    "activeUsers": "Active users",
     "available": "Available",
-    "pricePerLicense": "Price per License",
+    "pricePerLicense": "Price per license",
     "pricePerMonth": "${{amount}}/month",
-    "currentMonthlyTotal": "Current Monthly Total",
-    "contactSales": "Contact Sales"
+    "currentMonthlyTotal": "Current monthly total",
+    "contactSales": "Contact sales"
   },
   "paymentInfo": {
-    "sectionTitle": "Payment Information",
-    "currentPaymentMethod": "Current Payment Method",
+    "sectionTitle": "Payment information",
+    "currentPaymentMethod": "Current payment method",
     "expires": "Expires {{month}}/{{year}}",
-    "billingEmail": "Billing Email",
-    "updatePaymentMethod": "Update Payment Method"
+    "billingEmail": "Billing email",
+    "updatePaymentMethod": "Update payment method"
   },
   "subscriptionDetails": {
-    "sectionTitle": "Subscription Details",
-    "subscriptionStatus": "Subscription Status",
-    "billingCycle": "Billing Cycle",
+    "sectionTitle": "Subscription details",
+    "subscriptionStatus": "Subscription status",
+    "billingCycle": "Billing cycle",
     "annual": "Annual",
     "monthly": "Monthly",
-    "switchToMonthly": "Switch to Monthly",
-    "switchToAnnual": "Switch to Annual",
-    "currentPeriod": "Current Period",
-    "nextBillingDate": "Next Billing Date",
-    "annualAmount": "Annual Amount",
-    "monthlyAmount": "Monthly Amount"
+    "switchToMonthly": "Switch to monthly",
+    "switchToAnnual": "Switch to annual",
+    "currentPeriod": "Current period",
+    "nextBillingDate": "Next billing date",
+    "annualAmount": "Annual amount",
+    "monthlyAmount": "Monthly amount"
   },
   "invoices": {
-    "sectionTitle": "Recent Invoices",
+    "sectionTitle": "Recent invoices",
     "paidOn": "Paid on {{date}}",
     "statusLine": "Status: {{status}}",
     "viewPdf": "View PDF",
     "noInvoices": "No invoices found"
   },
   "dangerZone": {
-    "title": "Danger Zone",
+    "title": "Danger zone",
     "body": "Canceling your subscription will disable access for all users at the end of the current billing period.",
-    "cancelSubscription": "Cancel Subscription",
+    "cancelSubscription": "Cancel subscription",
     "scheduledBody": "Your subscription is scheduled to end on {{date}}. Everyone can keep using AlgaPSA until then."
   },
   "aiCheckoutDialog": {
@@ -235,10 +235,10 @@
     "body2": "If you want to continue the upgrade later, you can start it again any time."
   },
   "intervalSwitchDialog": {
-    "titleAnnual": "Switch to Annual Billing",
-    "titleMonthly": "Switch to Monthly Billing",
+    "titleAnnual": "Switch to annual billing",
+    "titleMonthly": "Switch to monthly billing",
     "switching": "Switching...",
-    "confirm": "Confirm Switch",
+    "confirm": "Confirm switch",
     "toAnnualIntro": "Switch to annual billing and save on your subscription.",
     "currentMonthlyTotal": "Current monthly total",
     "annualTotal": "Annual total",
@@ -256,14 +256,14 @@
   "cancelAiDialog": {
     "title": "Cancel AI Assistant",
     "cancelling": "Cancelling...",
-    "confirm": "Confirm Cancel",
+    "confirm": "Confirm cancel",
     "body1": "You are about to cancel the <strong>AI Assistant</strong> add-on.",
     "body2": "AI chat, document assistance, and other add-on-only AI features will be disabled once the add-on is removed from your subscription."
   },
   "upgradeDialog": {
     "title": "Upgrade to {{tier}}",
     "upgrading": "Upgrading...",
-    "confirm": "Confirm Upgrade",
+    "confirm": "Confirm upgrade",
     "intro": "You are about to upgrade to the <strong>{{tier}}</strong> plan.",
     "currentMonthlyTotal": "Current monthly total",
     "baseFee": "{{tier}} base fee",
@@ -294,7 +294,7 @@
     "dueTodayLabel": "Prorated amount due today",
     "dueTodayUnknown": "Shown at confirmation",
     "prorationFallback": "The exact prorated amount will be shown at confirmation in Stripe.",
-    "confirm": "Confirm Upgrade",
+    "confirm": "Confirm upgrade",
     "confirming": "Starting upgrade...",
     "cancel": "Cancel",
     "inProgressTitle": "Upgrading to AlgaPSA...",
@@ -317,7 +317,7 @@
   "downgradeDialog": {
     "title": "Downgrade to Solo",
     "downgrading": "Downgrading...",
-    "confirm": "Confirm Downgrade",
+    "confirm": "Confirm downgrade",
     "intro": "You are about to downgrade to the <strong>Solo</strong> plan.",
     "currentActiveUsers": "Current active users",
     "targetTier": "Target tier",
@@ -327,9 +327,9 @@
     "footer": "Integrations, managed email, workflow design, and mobile access will no longer be available after the downgrade."
   },
   "soloProTrialDialog": {
-    "title": "Start 30-Day Pro Trial",
+    "title": "Start 30-day Pro trial",
     "starting": "Starting...",
-    "confirm": "Start Pro Trial",
+    "confirm": "Start Pro trial",
     "intro": "You are about to start a <strong>30-day free trial</strong> of Pro features.",
     "trialPeriod": "Trial period",
     "thirtyDays": "30 days",
@@ -360,7 +360,7 @@
     }
   },
   "aiUsage": {
-    "title": "AI Usage",
+    "title": "AI usage",
     "subtitle": "Credit-based billing for Alga AI features",
     "refresh": "Refresh",
     "errors": {
@@ -433,6 +433,6 @@
     "selfHostedDescription": "Self-hosted Community Edition has unlimited users with no license restrictions or billing."
   },
   "page": {
-    "title": "Account Management"
+    "title": "Account management"
   }
 }

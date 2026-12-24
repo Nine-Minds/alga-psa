@@ -620,7 +620,7 @@
       "client": "Bedrijf",
       "address": "Adres",
       "city": "Stad",
-      "state": "Staat/Provincie",
+      "state": "Staat/provincie",
       "postalCode": "Postcode",
       "country": "Land",
       "timezone": "Tijdzone",
@@ -1201,7 +1201,7 @@
         "status": "Status",
         "date": "Datum"
       },
-      "draftQuote": "Conceptofferte {{count}}",
+      "draftQuote": "Conceptofferte {{quoteId}}",
       "empty": "Geen offertes gevonden",
       "errors": {
         "loadFailed": "Offertes laden is mislukt"

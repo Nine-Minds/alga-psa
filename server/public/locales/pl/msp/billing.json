@@ -156,7 +156,7 @@
       "service": "Usługa",
       "clientPlaceholder": "Filtruj według klienta",
       "servicePlaceholder": "Filtruj według usługi",
-      "allClients": "Wszyscy Klienci",
+      "allClients": "Wszyscy klienci",
       "allServices": "Wszystkie usługi"
     },
     "table": {
@@ -1173,7 +1173,7 @@
       "columns": {
         "reference": "Wypłata",
         "status": "Status",
-        "arrival": "Wpływ / Wypłacono",
+        "arrival": "Wpływ / wypłacono",
         "gross": "Brutto",
         "fees": "Opłaty",
         "net": "Netto",
@@ -1237,7 +1237,7 @@
     },
     "description": "Porównuj ilości zakupione, przypisane/zużyte i rozliczone w umowie w zgodnych okresach, naprawiaj niezmapowane pozycje i rozwiązuj blokady bez wpływu na pozostałych klientów.",
     "errors": {
-      "loadFailed": "Nie udało się wczytać kolejki problemów rozliczeniowych Marketplace."
+      "loadFailed": "Nie udało się wczytać kolejki problemów rozliczeniowych marketplace."
     },
     "loading": "Ładowanie kolejki problemów rozliczeniowych...",
     "notices": {
@@ -1257,6 +1257,6 @@
       "expectedVariances": "Oczekiwane rozbieżności i zwykła niewykorzystana pojemność puli",
       "mappingReviews": "Niezmapowane i niejednoznaczne pozycje"
     },
-    "title": "Kolejka problemów rozliczeniowych Marketplace"
+    "title": "Kolejka problemów rozliczeniowych marketplace"
   }
 }

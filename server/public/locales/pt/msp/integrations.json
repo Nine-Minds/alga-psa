@@ -169,7 +169,7 @@
       "modules": {
         "tabs": {
           "clients": "Clientes",
-          "itemsServices": "Itens/Serviços",
+          "itemsServices": "Itens/serviços",
           "taxCodes": "Códigos fiscais",
           "paymentTerms": "Condições de pagamento",
           "discounts": "Descontos"
@@ -276,8 +276,8 @@
         "importSummary": {
           "difference": "Diferença:",
           "failedUpdates": "Atualizações com falha:",
-          "importedTax": "Imposto Importado:",
-          "originalTax": "Imposto Original:",
+          "importedTax": "Imposto importado:",
+          "originalTax": "Imposto original:",
           "successfulUpdates": "Atualizações bem-sucedidas:",
           "title": "Resumo de importação"
         },
@@ -285,7 +285,7 @@
         "stats": {
           "matchedInvoices": "Faturas correspondentes",
           "totalRows": "Total de linhas",
-          "uniqueInvoices": "Faturas Únicas",
+          "uniqueInvoices": "Faturas únicas",
           "validRows": "Linhas válidas"
         },
         "status": {
@@ -309,13 +309,13 @@
           "managedTitle": "Gerenciado a partir do faturamento",
           "openButton": "Exportações contábeis abertas",
           "path": "Faturamento → Exportações contábeis",
-          "title": "Exportações Contábeis"
+          "title": "Exportações contábeis"
         },
         "qbo": {
           "bullets": {
             "exportLabel": "Exportar",
             "exportText": "Gere arquivos CSV compatíveis com o recurso de importação de faturas do QuickBooks",
-            "taxImportLabel": "Importação Fiscal",
+            "taxImportLabel": "Importação fiscal",
             "taxImportText": "Ao usar o cálculo de impostos externo, importe valores de impostos dos relatórios fiscais do QuickBooks"
           },
           "description": "Exporte faturas para CSV para importação manual para QuickBooks e importe dados fiscais de relatórios QuickBooks.",
@@ -374,14 +374,14 @@
           "errorsTitle": "Erros ({{count}})",
           "matched": "Correspondido",
           "matchedInvoices": "Faturas correspondentes",
-          "notPendingDescription": "Essas faturas foram criadas com cálculo interno de impostos. Para importar impostos do Xero, as faturas devem ser configuradas com fonte de imposto \"Pendente Externa\" quando exportadas.",
+          "notPendingDescription": "Essas faturas foram criadas com cálculo interno de impostos. Para importar impostos do Xero, as faturas devem ser configuradas com fonte de imposto \"Pendente externa\" quando exportadas.",
           "notPendingSkip": "As faturas {{count}} não possuem impostos externos pendentes e serão ignoradas.",
           "notPendingTitle": "As faturas {{count}} não usam cálculo de imposto externo.",
           "showingFirst20": "Mostrando as primeiras 20 linhas {{count}}",
-          "taxToImport": "Imposto para Importar",
+          "taxToImport": "Imposto para importar",
           "title": "Resultados de validação",
           "totalRows": "Total de linhas",
-          "uniqueInvoices": "Faturas Únicas",
+          "uniqueInvoices": "Faturas únicas",
           "unmatched": "Incomparável",
           "validRows": "Linhas válidas",
           "warningsTitle": "Avisos ({{count}})"
@@ -1272,7 +1272,7 @@
           "defaultRole": "Função padrão",
           "entraTenant": "Tenant do Entra",
           "portalAccessGroup": "Grupo de acesso ao portal",
-          "primaryDomain": "Domínio Primário",
+          "primaryDomain": "Domínio primário",
           "provisioningModeOverride": "Substituição do modo de provisionamento",
           "selectClient": "Selecione o cliente",
           "status": "Status",
@@ -1921,7 +1921,7 @@
         "complete": {
           "consentDone": "Aprovado pelo seu administrador do Microsoft 365. Agora você pode conectar uma caixa de correio.",
           "consentPending": "Um administrador do Microsoft 365 da sua organização precisa aprovar o acesso antes que as caixas de correio possam ser conectadas.",
-          "profileCreated": "Microsoft Email profile created and bound",
+          "profileCreated": "Microsoft email profile created and bound",
           "ready": "A Microsoft está pronta",
           "waiting": "Aguardando a aprovação do administrador"
         },
@@ -2225,7 +2225,7 @@
         "label": "Microsoft"
       },
       "selectorLabel": "Provider credential paths",
-      "title": "Provider Credentials"
+      "title": "Provider credentials"
     },
     "qbo": {
       "live": {
@@ -2396,11 +2396,11 @@
         "viewExceptionsLink": "Ver exceções",
         "autoApplyCreditsWarning": "QuickBooks está configurado para aplicar créditos automaticamente, o que entra em conflito com os aplicativos de crédito gerados pela Alga: QuickBooks pode aplicar notas de crédito exportadas a uma fatura diferente antes da sincronização. No QuickBooks, vá para Conta e Configurações → Avançado → Automação e desative “Aplicar créditos automaticamente”.",
         "configTitle": "Configuração de sincronização",
-        "connectedCompanies": "Empresas Conectadas",
+        "connectedCompanies": "Empresas conectadas",
         "defaultClass": "Classe padrão",
         "defaultDepartment": "Departamento padrão",
         "defaultRealm": "Padrão",
-        "depositAccount": "Conta de Depósito",
+        "depositAccount": "Conta de depósito",
         "makeDefault": "Tornar padrão",
         "noDefault": "Sem padrão",
         "undepositedFunds": "Fundos não depositados (padrão)",
@@ -2764,7 +2764,7 @@
           "refreshStatus": "Atualizar status",
           "syncing": "Sincronizando...",
           "syncOrganizations": "Sincronizar organizações",
-          "syncingDevices": "Sincronizando Dispositivos...",
+          "syncingDevices": "Sincronizando dispositivos...",
           "syncDevices": "Sincronizar dispositivos",
           "disconnecting": "Desconectando...",
           "disconnect": "Desconectar",
@@ -2782,8 +2782,8 @@
           "connectFailedWithDetail": "Falha na conexão NinjaOne: {{detail}}",
           "disconnectSuccess": "Conexão NinjaOne desconectada com sucesso.",
           "credentialsSaved": "Credenciais da API NinjaOne salvas com sucesso.",
-          "orgSyncSuccess": "Sincronização da organização concluída. Processado: {{processed}}, Criado: {{created}}, Atualizado: {{updated}}",
-          "deviceSyncSuccess": "Sincronização do dispositivo concluída. Processado: {{processed}}, Criado: {{created}}, Atualizado: {{updated}}"
+          "orgSyncSuccess": "Sincronização da organização concluída. Processado: {{processed}}, criado: {{created}}, atualizado: {{updated}}",
+          "deviceSyncSuccess": "Sincronização do dispositivo concluída. Processado: {{processed}}, criado: {{created}}, atualizado: {{updated}}"
         },
         "errors": {
           "loadStatus": "Falha ao carregar o status da conexão NinjaOne.",
@@ -2838,7 +2838,7 @@
             "truncated": "Mostrando os primeiros {{shown}} de {{total}} erros",
             "updated": "Dispositivos atualizados: {{value}}"
           },
-          "title": "Conformidade de Frota"
+          "title": "Conformidade de frota"
         }
       },
       "setup": {
@@ -2926,13 +2926,13 @@
           "alerts": "Alertas",
           "alertsDescription": "Opcional: preencha alertas históricos ou ativos do Tactical no Alga.",
           "devices": "Dispositivos",
-          "devicesDescription": "Sincronize Agentes Táticos com Alga Assets para organizações mapeadas.",
-          "orgMapping": "Mapeamento da Organização",
+          "devicesDescription": "Sincronize agentes Táticos com Alga assets para organizações mapeadas.",
+          "orgMapping": "Mapeamento da organização",
           "orgMappingDescription": "Atribua cada cliente tático a um cliente Alga e controle a sincronização automática por organização.",
           "orgMappingEmpty": "Nenhuma organização encontrada. Execute \"Sincronizar clientes\" primeiro.",
           "organizations": "Organizações",
           "organizationsDescription": "Sincronize clientes táticos com mapeamentos organizacionais da Alga e, em seguida, mapeie-os para clientes da Alga.",
-          "softwareInventory": "Inventário de Software",
+          "softwareInventory": "Inventário de software",
           "softwareInventoryDescription": "Opcional: ingerir inventário de software em cache via Tactical /api/software/ (sem chamadas de atualização por agente).",
           "webhooks": "Webhooks (alertas)",
           "webhooksDescription": "Configure um webhook de ação de alerta tático usando o cabeçalho secreto compartilhado abaixo."
@@ -2948,11 +2948,11 @@
           "notConfigured": "Status: Não configurado"
         },
         "success": {
-          "alertBackfillCompleted": "Preenchimento de alerta concluído. Processado: {{processed}}, Criado: {{created}}, Atualizado: {{updated}}, Falha: {{failed}}",
+          "alertBackfillCompleted": "Preenchimento de alerta concluído. Processado: {{processed}}, criado: {{created}}, atualizado: {{updated}}, falha: {{failed}}",
           "connection": "Conexão bem-sucedida.",
-          "deviceSyncCompleted": "Sincronização do dispositivo concluída. Processado: {{processed}}, Criado: {{created}}, Atualizado: {{updated}}, Excluído: {{deleted}}, Falha: {{failed}}",
+          "deviceSyncCompleted": "Sincronização do dispositivo concluída. Processado: {{processed}}, criado: {{created}}, atualizado: {{updated}}, excluído: {{deleted}}, falha: {{failed}}",
           "disconnected": "Desconectado.",
-          "orgSyncCompleted": "Sincronização da organização concluída. Processado: {{processed}}, Criado: {{created}}, Atualizado: {{updated}}, Falha: {{failed}}",
+          "orgSyncCompleted": "Sincronização da organização concluída. Processado: {{processed}}, criado: {{created}}, atualizado: {{updated}}, falha: {{failed}}",
           "saved": "Configuração RMM tática salva.",
           "softwareIngestionCompleted": "Ingestão de software concluída. Processado: {{processed}}, instalado/atualizado: {{created}}, ativos atualizados: {{updated}}, com falha: {{failed}}"
         },
@@ -3053,13 +3053,13 @@
         "success": {
           "saved": "Configuração do Datto RMM salva. Execute \"Testar conexão\" para ativá-la.",
           "unnamedAccount": "sua conta",
-          "connection": "Conexão bem-sucedida. Conta: {{account}}. Sites: {{sites}}, Dispositivos: {{devices}}.",
+          "connection": "Conexão bem-sucedida. Conta: {{account}}. Sites: {{sites}}, dispositivos: {{devices}}.",
           "disconnected": "Desconectado.",
-          "siteSyncCompleted": "Sincronização de sites concluída. Processados: {{processed}}, Criados: {{created}}, Atualizados: {{updated}}, Com falha: {{failed}}",
-          "deviceSyncCompleted": "Sincronização de dispositivos concluída. Processados: {{processed}}, Criados: {{created}}, Atualizados: {{updated}}, Com falha: {{failed}}",
-          "alertBackfillCompleted": "Preenchimento de alertas concluído. Processados: {{processed}}, Criados: {{created}}, Atualizados: {{updated}}, Com falha: {{failed}}",
-          "softwareIngestionCompleted": "Ingestão de software concluída. Processados: {{processed}}, Instalados/Atualizados: {{created}}, Ativos atualizados: {{updated}}, Com falha: {{failed}}",
-          "clientsCreated": "Criados {{created}} clientes e associados {{linked}} existentes. Ignorados: {{skipped}}, Falhados: {{failed}}"
+          "siteSyncCompleted": "Sincronização de sites concluída. Processados: {{processed}}, criados: {{created}}, atualizados: {{updated}}, com falha: {{failed}}",
+          "deviceSyncCompleted": "Sincronização de dispositivos concluída. Processados: {{processed}}, criados: {{created}}, atualizados: {{updated}}, com falha: {{failed}}",
+          "alertBackfillCompleted": "Preenchimento de alertas concluído. Processados: {{processed}}, criados: {{created}}, atualizados: {{updated}}, com falha: {{failed}}",
+          "softwareIngestionCompleted": "Ingestão de software concluída. Processados: {{processed}}, instalados/atualizados: {{created}}, ativos atualizados: {{updated}}, com falha: {{failed}}",
+          "clientsCreated": "Criados {{created}} clientes e associados {{linked}} existentes. Ignorados: {{skipped}}, falhados: {{failed}}"
         },
         "mappings": {
           "site": "Site do Datto",
@@ -3244,7 +3244,7 @@
           "autoSyncDisabled": "Desabilitado",
           "autoSyncEnabled": "Habilitado",
           "defaultContact": "Contato padrão",
-          "externalScope": "Escopo Externo",
+          "externalScope": "Escopo externo",
           "loading": "Carregando mapeamentos...",
           "mappedClient": "Cliente mapeado",
           "noScopes": "Nenhum escopo Tanium descoberto ainda.",
@@ -3261,8 +3261,8 @@
           "configurationSaved": "Configuração do Tanium salva.",
           "connectionTestSucceeded": "O teste de conexão Tanium foi bem-sucedido.",
           "disconnected": "Integração Tanium desconectada.",
-          "inventorySyncCompleted": "Sincronização de inventário concluída. Processado: {{processed}}, Criado: {{created}}, Atualizado: {{updated}}",
-          "scopeDiscoveryCompleted": "Descoberta do escopo concluída. Processado: {{processed}}, Criado: {{created}}, Atualizado: {{updated}}"
+          "inventorySyncCompleted": "Sincronização de inventário concluída. Processado: {{processed}}, criado: {{created}}, atualizado: {{updated}}",
+          "scopeDiscoveryCompleted": "Descoberta do escopo concluída. Processado: {{processed}}, criado: {{created}}, atualizado: {{updated}}"
         },
         "sync": {
           "description": "Descubra escopos de grupos de computadores Tanium, mapeie-os para clientes e execute a sincronização de inventário.",
@@ -3318,7 +3318,7 @@
           "groupIdLabel": "ID: {{id}}",
           "loading": "Carregando…",
           "mappedClient": "Cliente mapeado",
-          "noGroups": "Nenhum grupo descoberto ainda. Execute o Discover Groups primeiro.",
+          "noGroups": "Nenhum grupo descoberto ainda. Execute o Discover groups primeiro.",
           "unmapped": "Não mapeado",
           "defaultContact": "Contato padrão",
           "selectContact": "Selecione o contato"
@@ -3519,7 +3519,7 @@
           "mapped": "Mapeado",
           "unmapped": "Não mapeado → triagem"
         },
-        "title": "Mapeamento da Organização",
+        "title": "Mapeamento da organização",
         "description": "Mapeie organizações Huntress para clientes. Os incidentes de organizações não mapeadas vão para o cliente substituto e para o quadro de triagem.",
         "unmappedSuffix": "({{count}} não mapeado)",
         "syncButton": "Sincronizar organizações",
@@ -3599,7 +3599,7 @@
           "mapped": "Mapeado",
           "unmapped": "Não mapeado"
         },
-        "title": "Mapeamentos de Organização",
+        "title": "Mapeamentos de organização",
         "description": "Mapeie organizações NinjaOne para empresas Alga para permitir a sincronização de dispositivos",
         "loading": "Carregando mapeamentos da organização...",
         "syncing": "Sincronizando...",
@@ -3750,7 +3750,7 @@
         "loading": "Carregando empresas…",
         "emptyCompanies": "Nenhuma empresa encontrada. Clique em Sincronizar empresas para carregá-las do Xcitium.",
         "noMatches": "Nenhuma empresa corresponde à sua busca ou ao filtro.",
-        "capabilitiesHelp": "Explore os dispositivos de cada empresa e importe os selecionados. A sincronização agendada de dispositivos da integração atualiza apenas os dispositivos importados de todas as empresas mapeadas. A Área de Trabalho Remota abre o aplicativo cliente do Xcitium instalado.",
+        "capabilitiesHelp": "Explore os dispositivos de cada empresa e importe os selecionados. A sincronização agendada de dispositivos da integração atualiza apenas os dispositivos importados de todas as empresas mapeadas. A Área de trabalho remota abre o aplicativo cliente do Xcitium instalado.",
         "monitorAlertsHelp": "Alertas de monitores: ative a Consulta de alertas abaixo para verificar os monitores do Xcitium dos dispositivos importados. Um monitor acionado se torna um alerta, suas regras de alerta decidem se um ticket é aberto e o alerta é resolvido quando o Xcitium informa que o monitor se recuperou. Cada verificação faz uma chamada ao Xcitium por dispositivo importado. As detecções de antivírus e EDR não estão incluídas.",
         "selectedClient": "o cliente selecionado",
         "viewDevices": "Ver dispositivos",
@@ -4225,7 +4225,7 @@
             "packageMetadata": "Metadados do pacote do Teams",
             "botConnector": "Credenciais do conector de bot",
             "userLinkage": "Vinculação de conta de administrador da Microsoft",
-            "conversationReference": "Referência de conversa do Admin Teams",
+            "conversationReference": "Referência de conversa do admin Teams",
             "recentDeliveryHealth": "Integridade recente da entrega do Teams"
           },
           "recommendation": {
@@ -4307,7 +4307,7 @@
           },
           "exposeRecordingsInPortal": {
             "label": "Mostrar gravações e transcrições no portal do cliente",
-            "description": "Desativado por padrão; Os usuários MSP ainda podem visualizar artefatos de interação e detalhes de compromissos."
+            "description": "Desativado por padrão; os usuários MSP ainda podem visualizar artefatos de interação e detalhes de compromissos."
           }
         },
         "botCredentialsBanner": {
@@ -4580,7 +4580,7 @@
           "dateFormat": "Formato de data",
           "dateFormatHelp": "Combine isso com as configurações da sua região Xero.",
           "dateFormatOptions": {
-            "dmy": "DD/MM/AAAA (Dia/Mês/Ano)",
+            "dmy": "DD/MM/AAAA (dia/mês/ano)",
             "mdy": "MM/DD/AAAA (mês/dia/ano)"
           },
           "defaultCurrency": "Moeda padrão",
@@ -4607,7 +4607,7 @@
             "exportText": "Gere arquivos CSV compatíveis com o recurso de importação de faturas do Xero",
             "intro": "Esta integração oferece uma alternativa à conectividade Xero baseada em OAuth:",
             "note": "Observação: configure os mapeamentos abaixo antes de exportar. As exportações de CSV e as importações de impostos são gerenciadas em Faturamento → Exportações contábeis.",
-            "taxImportLabel": "Importação Fiscal",
+            "taxImportLabel": "Importação fiscal",
             "taxImportText": "Ao usar o cálculo de imposto externo, importe valores de imposto do Relatório de detalhes da fatura do Xero",
             "title": "Integração Xero CSV"
           },
@@ -4632,7 +4632,7 @@
           "workflow": {
             "description": "Como exportar faturas e importar cálculos de impostos.",
             "export": {
-              "s1": "Vá para Faturamento → Exportações Contábeis",
+              "s1": "Vá para Faturamento → Exportações contábeis",
               "s2": "Selecione faturas e escolha \"Xero CSV\" como adaptador",
               "s3": "Baixe o arquivo CSV gerado",
               "s4": "No Xero: Negócios → Faturas → Importar",
@@ -4643,11 +4643,11 @@
             "import": {
               "s1": "No Xero: Relatórios → Todos os relatórios → Detalhes da fatura",
               "s2": "Definir intervalo de datas e exportar como CSV",
-              "s3": "Na Alga: Faturamento → Exportação Contábil → Imposto de Importação",
+              "s3": "Na Alga: Faturamento → Exportação contábil → Imposto de importação",
               "s4": "Carregar o relatório CSV do Xero",
               "s5": "Revise as faturas conciliadas e confirme a importação"
             },
-            "importTax": "Cálculos de Imposto de Importação",
+            "importTax": "Cálculos de imposto de importação",
             "title": "Fluxo de trabalho CSV",
             "trackingDescription": "A exportação CSV inclui colunas de categoria de rastreamento que vinculam cada fatura Xero à sua origem Alga. Quando você importa impostos do Xero, essas categorias de rastreamento são usadas para conciliar faturas automaticamente - sem necessidade de reconciliação manual.",
             "trackingTitle": "Categorias de rastreamento para reconciliação"

@@ -60,13 +60,13 @@ export function TemplateServicePreviewSection({
   const getServiceTypeLabel = () => {
     switch (serviceType) {
       case 'fixed':
-        return t('templatePreview.serviceType.fixedFee', { defaultValue: 'Fixed Fee' });
+        return t('templatePreview.serviceType.fixedFee', { defaultValue: 'Fixed fee' });
       case 'products':
         return t('templatePreview.serviceType.products', { defaultValue: 'Products' });
       case 'hourly':
         return t('templatePreview.serviceType.hourly', { defaultValue: 'Hourly' });
       case 'usage':
-        return t('templatePreview.serviceType.usageBased', { defaultValue: 'Usage-Based' });
+        return t('templatePreview.serviceType.usageBased', { defaultValue: 'Usage-based' });
     }
   };
 
@@ -108,7 +108,7 @@ export function TemplateServicePreviewSection({
             {t('templatePreview.selectedHeading', {
               type: getServiceTypeLabel(),
               count: services.length,
-              defaultValue: 'Selected {{type}} Services ({{count}})',
+              defaultValue: 'Selected {{type}} services ({{count}})',
             })}
           </h4>
 
@@ -181,7 +181,7 @@ export function TemplateServicePreviewSection({
         onClose={() => setConfirmDialog(null)}
         onConfirm={handleConfirmRemove}
         title={t('templatePreview.removeDialog.title', {
-          defaultValue: 'Remove Contract Line Preset',
+          defaultValue: 'Remove contract line preset',
         })}
         message={t('templatePreview.removeDialog.message', {
           serviceName: confirmDialog?.serviceName,
@@ -189,7 +189,7 @@ export function TemplateServicePreviewSection({
           defaultValue:
             'Are you sure you want to remove "{{serviceName}}" from "{{presetName}}"? This will remove all other services associated with this contract line preset as well.',
         })}
-        confirmLabel={t('templatePreview.removeDialog.confirm', { defaultValue: 'Remove All' })}
+        confirmLabel={t('templatePreview.removeDialog.confirm', { defaultValue: 'Remove all' })}
         cancelLabel={t('templatePreview.removeDialog.cancel', { defaultValue: 'Cancel' })}
         id="remove-preset-service-confirmation"
       />

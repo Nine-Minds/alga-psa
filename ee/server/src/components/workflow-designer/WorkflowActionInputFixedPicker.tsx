@@ -179,45 +179,45 @@ type DependencyHintDefaults = Partial<Record<string, Record<string, string>>>;
 
 const TICKET_PICKER_DEPENDENCY_HINT_DEFAULTS: DependencyHintDefaults = {
   contact: {
-    client_id: 'Choose a fixed Client first to load contact options.',
+    client_id: 'Choose a fixed client first to load contact options.',
   },
   'client-location': {
-    client_id: 'Choose a fixed Client first to load location options.',
+    client_id: 'Choose a fixed client first to load location options.',
   },
   'ticket-category': {
-    board_id: 'Choose a fixed Board first to load category options.',
+    board_id: 'Choose a fixed board first to load category options.',
   },
   'ticket-category-any': {
-    board_id: 'Choose a fixed Board first to load category options.',
+    board_id: 'Choose a fixed board first to load category options.',
   },
   'ticket-status': {
-    board_id: 'Choose a fixed Board first to load status options.',
-    ticket_id: 'Choose a fixed Ticket first to load status options.',
+    board_id: 'Choose a fixed board first to load status options.',
+    ticket_id: 'Choose a fixed ticket first to load status options.',
   },
   'ticket-subcategory': {
-    board_id: 'Choose a fixed Board first to load subcategory options.',
-    category_id: 'Choose a fixed Category first to load subcategory options.',
+    board_id: 'Choose a fixed board first to load subcategory options.',
+    category_id: 'Choose a fixed category first to load subcategory options.',
   },
   'project-phase': {
-    project_id: 'Choose a fixed Project first to load phase options.',
-    target_project_id: 'Choose a fixed Project first to load phase options.',
-    'filters.project_id': 'Choose a fixed Project first to load phase options.',
+    project_id: 'Choose a fixed project first to load phase options.',
+    target_project_id: 'Choose a fixed project first to load phase options.',
+    'filters.project_id': 'Choose a fixed project first to load phase options.',
   },
   'project-task': {
-    project_id: 'Choose a fixed Project first to load task options.',
-    phase_id: 'Choose a fixed Phase first to load task options.',
-    target_project_id: 'Choose a fixed Project first to load task options.',
-    target_phase_id: 'Choose a fixed Phase first to load task options.',
-    'filters.project_id': 'Choose a fixed Project first to load task options.',
-    'filters.phase_id': 'Choose a fixed Phase first to load task options.',
+    project_id: 'Choose a fixed project first to load task options.',
+    phase_id: 'Choose a fixed phase first to load task options.',
+    target_project_id: 'Choose a fixed project first to load task options.',
+    target_phase_id: 'Choose a fixed phase first to load task options.',
+    'filters.project_id': 'Choose a fixed project first to load task options.',
+    'filters.phase_id': 'Choose a fixed phase first to load task options.',
   },
   'project-task-status': {
-    project_id: 'Choose a fixed Project first to load status options.',
-    phase_id: 'Choose a fixed Phase first to load status options.',
-    target_project_id: 'Choose a fixed Project first to load status options.',
-    target_phase_id: 'Choose a fixed Phase first to load status options.',
-    'filters.project_id': 'Choose a fixed Project first to load status options.',
-    'filters.phase_id': 'Choose a fixed Phase first to load status options.',
+    project_id: 'Choose a fixed project first to load status options.',
+    phase_id: 'Choose a fixed phase first to load status options.',
+    target_project_id: 'Choose a fixed project first to load status options.',
+    target_phase_id: 'Choose a fixed phase first to load status options.',
+    'filters.project_id': 'Choose a fixed project first to load status options.',
+    'filters.phase_id': 'Choose a fixed phase first to load status options.',
   },
 };
 
@@ -1000,7 +1000,7 @@ const renderDedicatedPicker = ({
           onSelect={(nextValue) => onChange(nextValue)}
           filterState="active"
           onFilterStateChange={() => {}}
-          placeholder={field.editor?.fixedValueHint?.trim() ?? field.picker?.fixedValueHint?.trim() ?? t('actionInputFixedPicker.placeholders.board', { defaultValue: 'Select Board' })}
+          placeholder={field.editor?.fixedValueHint?.trim() ?? field.picker?.fixedValueHint?.trim() ?? t('actionInputFixedPicker.placeholders.board', { defaultValue: 'Select board' })}
         />
       );
     }
@@ -1015,7 +1015,7 @@ const renderDedicatedPicker = ({
           onFilterStateChange={() => {}}
           clientTypeFilter="all"
           onClientTypeFilterChange={() => {}}
-          placeholder={field.editor?.fixedValueHint?.trim() ?? field.picker?.fixedValueHint?.trim() ?? t('actionInputFixedPicker.placeholders.client', { defaultValue: 'Select Client' })}
+          placeholder={field.editor?.fixedValueHint?.trim() ?? field.picker?.fixedValueHint?.trim() ?? t('actionInputFixedPicker.placeholders.client', { defaultValue: 'Select client' })}
         />
       );
     }
@@ -1029,7 +1029,7 @@ const renderDedicatedPicker = ({
           clientId={getResolvedDependencyValue(dependencyResolutions, 'client_id')}
           label={field.name.replace(/_/g, ' ')}
           labelStyle={hideLabel ? 'none' : undefined}
-          placeholder={field.editor?.fixedValueHint?.trim() ?? field.picker?.fixedValueHint?.trim() ?? t('actionInputFixedPicker.placeholders.contact', { defaultValue: 'Select Contact' })}
+          placeholder={field.editor?.fixedValueHint?.trim() ?? field.picker?.fixedValueHint?.trim() ?? t('actionInputFixedPicker.placeholders.contact', { defaultValue: 'Select contact' })}
         />
       );
     case 'user':
@@ -1043,7 +1043,7 @@ const renderDedicatedPicker = ({
           users={data.users}
           userTypeFilter="internal"
           getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
-          placeholder={field.editor?.fixedValueHint?.trim() ?? field.picker?.fixedValueHint?.trim() ?? t('actionInputFixedPicker.placeholders.user', { defaultValue: 'Select User' })}
+          placeholder={field.editor?.fixedValueHint?.trim() ?? field.picker?.fixedValueHint?.trim() ?? t('actionInputFixedPicker.placeholders.user', { defaultValue: 'Select user' })}
           buttonWidth="full"
         />
       );
@@ -1070,7 +1070,7 @@ const renderDedicatedPicker = ({
           userTypeFilter="internal"
           getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
           getTeamAvatarUrlsBatch={getTeamAvatarUrlsBatchAction}
-          placeholder={field.editor?.fixedValueHint?.trim() ?? field.picker?.fixedValueHint?.trim() ?? t('actionInputFixedPicker.placeholders.userOrTeam', { defaultValue: 'Select User or Team' })}
+          placeholder={field.editor?.fixedValueHint?.trim() ?? field.picker?.fixedValueHint?.trim() ?? t('actionInputFixedPicker.placeholders.userOrTeam', { defaultValue: 'Select user or team' })}
           buttonWidth="full"
         />
       );
@@ -1263,7 +1263,7 @@ export const WorkflowActionInputFixedMultiPicker: React.FC<{
         loading={isLoading}
         error={loadError}
         disabled={disabled || Boolean(disabledExplanation) || Boolean(loadError)}
-        placeholder={field.editor?.fixedValueHint?.trim() ?? field.picker?.fixedValueHint?.trim() ?? 'Select Users'}
+        placeholder={field.editor?.fixedValueHint?.trim() ?? field.picker?.fixedValueHint?.trim() ?? 'Select users'}
       />
       {(disabledExplanation || loadError) && (
         <p className="text-[11px] text-gray-500">

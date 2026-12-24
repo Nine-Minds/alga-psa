@@ -33,7 +33,7 @@ test('Add Usage selects the usage line over an overlapping bucket and previews t
   };
   await assertBucketBalance();
   await page.locator('#add-usage-button').click();
-  const dialog = page.getByRole('dialog', { name: 'Add Usage Record', exact: true });
+  const dialog = page.getByRole('dialog', { name: 'Add usage record', exact: true });
   await expect(dialog.locator('#client-select-trigger')).toContainText(client.name);
   await expect(dialog.locator('#service-select')).toContainText(service.name);
   await expect(dialog.getByText('This service appears in multiple contract lines. Please select which contract line to bill against.', { exact: true })).toBeVisible();
@@ -71,7 +71,7 @@ test('Add Usage selects the usage line over an overlapping bucket and previews t
   // and editing them must preserve the measured quantity and selected line.
   await page.locator(`#usage-actions-menu-${record.usage_id}`).click();
   await page.locator(`#edit-usage-${record.usage_id}`).click();
-  const editDialog = page.getByRole('dialog', { name: 'Edit Usage Record', exact: true });
+  const editDialog = page.getByRole('dialog', { name: 'Edit usage record', exact: true });
   await expect(editDialog.locator('#comments-input')).toHaveValue(comment);
   const editedComment = `${comment} — confirmed`;
   await editDialog.locator('#comments-input').fill(editedComment);
@@ -95,7 +95,7 @@ test('Add Usage selects the usage line over an overlapping bucket and previews t
   await expect(dueRow).toHaveCount(1);
   await dueRow.getByRole('checkbox').check();
   await page.locator('#preview-selected-button').click();
-  const preview = page.getByRole('dialog', { name: 'Invoice Preview', exact: true });
+  const preview = page.getByRole('dialog', { name: 'Invoice preview', exact: true });
   await expect(preview).toBeVisible();
   await expect(preview.getByTestId('preview-invoice-count-summary')).toContainText('one combined invoice');
   const billedLine = preview.getByRole('row').filter({ hasText: service.name })

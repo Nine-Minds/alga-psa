@@ -27,31 +27,31 @@ describe('UsageTracking i18n wiring contract', () => {
     const source = read('../../src/components/billing-dashboard/UsageTracking.tsx');
 
     expect(source).toContain("const { t } = useTranslation('msp/billing');");
-    expect(source).toContain("t('usage.bucketHoursOverview', { defaultValue: 'Bucket Hours Overview' })");
-    expect(source).toContain("t('usage.usageRecords', { defaultValue: 'Usage Records' })");
+    expect(source).toContain("t('usage.bucketHoursOverview', { defaultValue: 'Bucket hours overview' })");
+    expect(source).toContain("t('usage.usageRecords', { defaultValue: 'Usage records' })");
     expect(source).toContain("t('usage.table.client', { defaultValue: 'Client' })");
     expect(source).toContain("t('usage.table.service', { defaultValue: 'Service' })");
     expect(source).toContain("t('usage.table.quantity', { defaultValue: 'Quantity' })");
-    expect(source).toContain("t('usage.table.usageDate', { defaultValue: 'Usage Date' })");
-    expect(source).toContain("t('usage.table.contractLine', { defaultValue: 'Contract Line' })");
+    expect(source).toContain("t('usage.table.usageDate', { defaultValue: 'Usage date' })");
+    expect(source).toContain("t('usage.table.contractLine', { defaultValue: 'Contract line' })");
     expect(source).toContain("t('usage.table.actions', { defaultValue: 'Actions' })");
     expect(source).toContain("t('usage.actions.edit', { defaultValue: 'Edit' })");
     expect(source).toContain("t('usage.actions.delete', { defaultValue: 'Delete' })");
-    expect(source).toContain("t('usage.actions.addUsage', { defaultValue: 'Add Usage' })");
+    expect(source).toContain("t('usage.actions.addUsage', { defaultValue: 'Add usage' })");
   });
 
   it('T013: wires the add/edit dialog labels, delete confirmation, and toast messages through msp/billing translations', () => {
     const source = read('../../src/components/billing-dashboard/UsageTracking.tsx');
 
-    expect(source).toContain("t('usage.dialog.editTitle', { defaultValue: 'Edit Usage Record' })");
-    expect(source).toContain("t('usage.dialog.addTitle', { defaultValue: 'Add Usage Record' })");
+    expect(source).toContain("t('usage.dialog.editTitle', { defaultValue: 'Edit usage record' })");
+    expect(source).toContain("t('usage.dialog.addTitle', { defaultValue: 'Add usage record' })");
     expect(source).toContain("t('usage.dialog.fields.client', { defaultValue: 'Client' })");
     expect(source).toContain("t('usage.dialog.fields.service', { defaultValue: 'Service' })");
     expect(source).toContain("t('usage.dialog.fields.quantity', { defaultValue: 'Quantity' })");
-    expect(source).toContain("t('usage.dialog.fields.usageDate', { defaultValue: 'Usage Date' })");
-    expect(source).toContain("t('usage.dialog.fields.comments', { defaultValue: 'Comments (Optional)' })");
-    expect(source).toContain("t('usage.actions.updateUsage', { defaultValue: 'Update Usage' })");
-    expect(source).toContain("t('usage.deleteDialog.title', { defaultValue: 'Delete Usage Record' })");
+    expect(source).toContain("t('usage.dialog.fields.usageDate', { defaultValue: 'Usage date' })");
+    expect(source).toContain("t('usage.dialog.fields.comments', { defaultValue: 'Comments (optional)' })");
+    expect(source).toContain("t('usage.actions.updateUsage', { defaultValue: 'Update usage' })");
+    expect(source).toContain("t('usage.deleteDialog.title', { defaultValue: 'Delete usage record' })");
     expect(source).toContain("t('usage.deleteDialog.message', { defaultValue: 'Are you sure you want to delete this usage record? This action cannot be undone.' })");
     expect(source).toContain("t('usage.toast.createSuccess', { defaultValue: 'Usage record created successfully' })");
     expect(source).toContain("t('usage.toast.updateSuccess', { defaultValue: 'Usage record updated successfully' })");

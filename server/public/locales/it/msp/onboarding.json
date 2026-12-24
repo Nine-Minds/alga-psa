@@ -147,7 +147,7 @@
         "fields": {
           "name": {
             "label": "Nome *",
-            "placeholder": "es. Supporto Premium"
+            "placeholder": "es. Supporto premium"
           },
           "description": {
             "label": "Descrizione",
@@ -273,7 +273,7 @@
         "placeholder": "john.smith@example.com"
       },
       "contactRole": {
-        "label": "Ruolo/Titolo",
+        "label": "Ruolo/titolo",
         "placeholder": "Responsabile IT"
       }
     },
@@ -346,7 +346,7 @@
           "label": "Città"
         },
         "stateProvince": {
-          "label": "Stato/Provincia"
+          "label": "Stato/provincia"
         },
         "postalCode": {
           "label": "Codice postale"
@@ -883,7 +883,7 @@
         }
       },
       "matrix": {
-        "title": "Matrice priorità ITIL (Impatto × Urgenza)",
+        "title": "Matrice priorità ITIL (impatto × urgenza)",
         "urgency": {
           "high": "Alta",
           "label": "Urgenza",
@@ -909,7 +909,7 @@
         "explanation": {
           "impact": "Impatto: quanti utenti/funzioni aziendali sono coinvolti?",
           "urgency": "Urgenza: quanto rapidamente deve essere risolto?",
-          "priority": "Priorità: calcolata automaticamente in base alla matrice Impatto × Urgenza sopra."
+          "priority": "Priorità: calcolata automaticamente in base alla matrice impatto × urgenza sopra."
         }
       }
     },

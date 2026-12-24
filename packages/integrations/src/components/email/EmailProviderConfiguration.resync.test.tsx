@@ -98,7 +98,7 @@ vi.mock('./EmailProviderList', () => ({
           disabled={reconnecting}
           onClick={() => void onResyncProvider(provider)}
         >
-          Resync Mailbox
+          Resync mailbox
         </button>
       </div>
     );
@@ -152,7 +152,7 @@ async function renderConfiguration() {
 }
 
 async function startResync() {
-  fireEvent.click(screen.getByRole('button', { name: 'Resync Mailbox' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Resync mailbox' }));
   await act(async () => {});
 }
 
@@ -178,7 +178,7 @@ describe('IMAP resync status recovery', () => {
     await startResync();
 
     expect(screen.getByTestId('provider-presentation')).toHaveTextContent('Reconnecting');
-    expect(screen.getByRole('button', { name: 'Resync Mailbox' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Resync mailbox' })).toBeDisabled();
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5_000);

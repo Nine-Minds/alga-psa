@@ -74,7 +74,7 @@
       },
       "activeServices": {
         "title": "Actieve diensten",
-        "subtitle": "In Catalogus"
+        "subtitle": "In catalogus"
       },
       "outstandingAmount": {
         "title": "Uitstaand bedrag",
@@ -226,7 +226,7 @@
       "itemDiscount": "Artikelkorting",
       "invoiceDiscount": "Factuurkorting",
       "appliedTo": "Toegepast op: {{description}}",
-      "selectService": "Selecteer Dienst",
+      "selectService": "Selecteer dienst",
       "taxable": "(belastbaar)",
       "nonTaxable": "(Niet-belastbaar)",
       "calculatedOnSave": "(berekend bij opslaan)",
@@ -1173,7 +1173,7 @@
       "columns": {
         "reference": "Uitbetaling",
         "status": "Status",
-        "arrival": "Aankomst / Uitbetaald",
+        "arrival": "Aankomst / uitbetaald",
         "gross": "Bruto",
         "fees": "Kosten",
         "net": "Netto",
@@ -1237,7 +1237,7 @@
     },
     "description": "Vergelijk ingekochte, toegewezen/verbruikte en contractueel gefactureerde aantallen over compatibele periodes, herstel niet-gekoppelde objecten en los factureringsblokkades op zonder andere klanten te verstoren.",
     "errors": {
-      "loadFailed": "Kon de Marketplace-factureringsprobleemwachtrij niet laden."
+      "loadFailed": "Kon de marketplace-factureringsprobleemwachtrij niet laden."
     },
     "loading": "Factureringsprobleemwachtrij laden...",
     "notices": {

@@ -147,7 +147,7 @@
         "fields": {
           "name": {
             "label": "Nom *",
-            "placeholder": "ex. : Support Premium"
+            "placeholder": "ex. : Support premium"
           },
           "description": {
             "label": "Description",
@@ -273,7 +273,7 @@
         "placeholder": "john.smith@example.com"
       },
       "contactRole": {
-        "label": "Rôle/Titre",
+        "label": "Rôle/titre",
         "placeholder": "Responsable informatique"
       }
     },
@@ -346,7 +346,7 @@
           "label": "Ville"
         },
         "stateProvince": {
-          "label": "État/Province"
+          "label": "État/province"
         },
         "postalCode": {
           "label": "Code postal"
@@ -909,7 +909,7 @@
         "explanation": {
           "impact": "Impact : combien d'utilisateurs ou de fonctions métier sont affectés ?",
           "urgency": "Urgence : à quelle vitesse cela doit-il être résolu ?",
-          "priority": "Priorité : calculée automatiquement à partir de la matrice Impact × Urgence ci-dessus."
+          "priority": "Priorité : calculée automatiquement à partir de la matrice impact × urgence ci-dessus."
         }
       }
     },

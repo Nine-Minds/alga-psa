@@ -115,8 +115,8 @@
     "description": "Överordnad komponent för tillgångsöversikten som visar tillgångsvyn på klientsidan"
   },
   "assetDashboardClient": {
-    "title": "Klientkomponent för tillgångsöversikten",
-    "description": "Huvudsida för tillgångslistan med filter, tabell- och rutnätsvyer, massåtgärder och flöden i sidopaneler",
+    "title": "Arbetsyta för tillgångar",
+    "description": "Arbeta i stor skala med filter, sparade vyer och massåtgärder.",
     "reflection": {
       "label": "Tillgångsöversikt"
     },

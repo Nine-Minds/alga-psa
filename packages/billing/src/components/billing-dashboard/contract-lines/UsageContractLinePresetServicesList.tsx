@@ -42,9 +42,9 @@ const isReturnedActionError = (value: unknown) =>
   isActionMessageError(value) || isActionPermissionError(value);
 
 const BILLING_METHOD_OPTIONS: Array<{ value: 'fixed' | 'hourly' | 'usage'; labelKey: string; defaultLabel: string }> = [
-  { value: 'fixed', labelKey: 'services.usagePreset.billingMethod.fixed', defaultLabel: 'Fixed Price' },
+  { value: 'fixed', labelKey: 'services.usagePreset.billingMethod.fixed', defaultLabel: 'Fixed price' },
   { value: 'hourly', labelKey: 'services.usagePreset.billingMethod.hourly', defaultLabel: 'Hourly' },
-  { value: 'usage', labelKey: 'services.usagePreset.billingMethod.usage', defaultLabel: 'Usage Based' }
+  { value: 'usage', labelKey: 'services.usagePreset.billingMethod.usage', defaultLabel: 'Usage based' }
 ];
 
 interface UsageContractLinePresetServicesListProps {
@@ -115,7 +115,7 @@ const UsageContractLinePresetServicesList: React.FC<UsageContractLinePresetServi
 
         return {
           ...presetService,
-          service_name: serviceDetails?.service_name || t('services.usagePreset.unknownService', { defaultValue: 'Unknown Service' }),
+          service_name: serviceDetails?.service_name || t('services.usagePreset.unknownService', { defaultValue: 'Unknown service' }),
           service_type_name: serviceDetails?.service_type_name || t('common.notAvailable', { defaultValue: 'N/A' }),
           billing_method: serviceDetails?.billing_method,
           default_rate: serviceDetails?.default_rate,
@@ -234,7 +234,7 @@ const UsageContractLinePresetServicesList: React.FC<UsageContractLinePresetServi
         tenant: '',
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
-        service_name: service?.service_name || t('services.usagePreset.unknownService', { defaultValue: 'Unknown Service' }),
+        service_name: service?.service_name || t('services.usagePreset.unknownService', { defaultValue: 'Unknown service' }),
         service_type_name: service?.service_type_name || t('common.notAvailable', { defaultValue: 'N/A' }),
         billing_method: service?.billing_method,
         default_rate: service?.default_rate,
@@ -366,7 +366,7 @@ const UsageContractLinePresetServicesList: React.FC<UsageContractLinePresetServi
                         <h4 className="font-medium">{service.service_name}</h4>
                         <p className="text-sm text-muted-foreground">
                           {t('services.usagePreset.serviceMetadata', {
-                            defaultValue: 'Service Type: {{type}} | Method: {{method}}',
+                            defaultValue: 'Service type: {{type}} | Method: {{method}}',
                             type: service.service_type_name,
                             method: BILLING_METHOD_OPTIONS.find(opt => opt.value === service.billing_method)
                               ? t(BILLING_METHOD_OPTIONS.find(opt => opt.value === service.billing_method)!.labelKey, {
@@ -406,7 +406,7 @@ const UsageContractLinePresetServicesList: React.FC<UsageContractLinePresetServi
                     <div className="grid grid-cols-2 gap-4 mb-3">
                       <div className="flex items-center gap-2">
                         <label className="text-sm font-medium">
-                          {t('services.usagePreset.ratePerUnitLabel', { defaultValue: 'Rate per Unit:' })}
+                          {t('services.usagePreset.ratePerUnitLabel', { defaultValue: 'Rate per unit:' })}
                         </label>
                         <span className="text-muted-foreground">{symbol()}</span>
                       <Input
@@ -465,7 +465,7 @@ const UsageContractLinePresetServicesList: React.FC<UsageContractLinePresetServi
           <div className="mt-6 border-t pt-4">
             <h4 className="text-md font-medium mb-2">
               {t('services.usagePreset.addServicesHeading', {
-                defaultValue: 'Add Services to Contract Line Preset',
+                defaultValue: 'Add services to contract line preset',
               })}
             </h4>
             {servicesAvailableToAdd.length === 0 ? (
@@ -507,7 +507,7 @@ const UsageContractLinePresetServicesList: React.FC<UsageContractLinePresetServi
                             <span>{service.service_name}</span>
                             <span className="text-xs text-muted-foreground">
                               {t('services.usagePreset.serviceToAddMetadata', {
-                                defaultValue: 'Service Type: {{type}} | Method: {{method}} | Default Rate: {{rate}} | Unit: {{unit}}',
+                                defaultValue: 'Service type: {{type}} | Method: {{method}} | Default rate: {{rate}} | Unit: {{unit}}',
                                 type: serviceTypeName,
                                 method: billingMethod,
                                 rate: service.default_rate == null ? '—' : money(Number(service.default_rate)),
@@ -528,7 +528,7 @@ const UsageContractLinePresetServicesList: React.FC<UsageContractLinePresetServi
                 >
                   <Plus className="h-4 w-4 mr-2" />
                   {t('services.usagePreset.addSelectedServices', {
-                    defaultValue: 'Add Selected ({{count}}) Services',
+                    defaultValue: 'Add selected ({{count}}) services',
                     count: selectedServicesToAdd.length,
                   })}
                 </Button>
@@ -570,16 +570,16 @@ const UsageContractLinePresetServicesList: React.FC<UsageContractLinePresetServi
         onClose={handleNavigateAwayDismiss}
         onConfirm={handleNavigateAwayConfirm}
         title={t('services.usagePreset.unsavedChanges.dialogTitle', {
-          defaultValue: 'Unsaved Changes',
+          defaultValue: 'Unsaved changes',
         })}
         message={t('services.usagePreset.unsavedChanges.dialogMessage', {
           defaultValue: 'You have unsaved changes. Are you sure you want to leave this page? All changes will be lost.',
         })}
         confirmLabel={t('services.usagePreset.unsavedChanges.confirmLabel', {
-          defaultValue: 'Leave Page',
+          defaultValue: 'Leave page',
         })}
         cancelLabel={t('services.usagePreset.unsavedChanges.cancelLabel', {
-          defaultValue: 'Stay on Page',
+          defaultValue: 'Stay on page',
         })}
       />
     </div>

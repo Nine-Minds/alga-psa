@@ -281,7 +281,7 @@
       "rejectionReason": "Ingrese el motivo del rechazo"
     },
     "confirm": {
-      "reject": "Confirmar Rechazar",
+      "reject": "Confirmar rechazar",
       "changes": "Confirmar cambios"
     }
   },

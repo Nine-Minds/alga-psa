@@ -171,7 +171,7 @@ const AssetTypeSchemaEditor: React.FC<AssetTypeSchemaEditorProps> = ({ fields, o
                     })
                   }
                   placeholder={t('settings.assetTypes.editor.fieldLabelPlaceholder', {
-                    defaultValue: 'e.g. Serial Number',
+                    defaultValue: 'e.g. Serial number',
                   })}
                 />
               </div>

@@ -104,7 +104,7 @@ export function AddClientStep({ data, updateData }: StepProps) {
       <div className="space-y-2">
         <h2 className="text-xl font-semibold">
           {t('addClientStep.header.title', {
-            defaultValue: 'Add Your First Client'
+            defaultValue: 'Add your first client'
           })}
         </h2>
         <p className="text-sm text-gray-600">
@@ -136,7 +136,7 @@ export function AddClientStep({ data, updateData }: StepProps) {
         <div className="space-y-2">
           <Label htmlFor="clientName">
             {t('addClientStep.fields.clientName.label', {
-              defaultValue: 'Client Name'
+              defaultValue: 'Client name'
             })}
           </Label>
           <Input
@@ -158,7 +158,7 @@ export function AddClientStep({ data, updateData }: StepProps) {
         <div className="space-y-2">
           <Label htmlFor="clientEmail">
             {t('addClientStep.fields.clientEmail.label', {
-              defaultValue: 'Client Email'
+              defaultValue: 'Client email'
             })}
           </Label>
           <Input
@@ -189,7 +189,7 @@ export function AddClientStep({ data, updateData }: StepProps) {
         <div className="space-y-2">
           <Label htmlFor="clientPhone">
             {t('addClientStep.fields.clientPhone.label', {
-              defaultValue: 'Phone Number'
+              defaultValue: 'Phone number'
             })}
           </Label>
           <Input
@@ -267,7 +267,7 @@ export function AddClientStep({ data, updateData }: StepProps) {
                 })}
               </span>{' '}
               {t('addClientStep.note.optional', {
-                defaultValue: 'Nothing here is final — you can skip this step and add or change clients anytime from your dashboard.'
+                defaultValue: 'You can skip this step and add or change clients anytime from your dashboard.'
               })}
             </p>
           </AlertDescription>

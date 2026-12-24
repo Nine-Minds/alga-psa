@@ -310,7 +310,7 @@ describe('Documents drawer', () => {
       entityId="ticket-1" entityType="ticket" drawerOnly documentToOpen={document}
       onDocumentClosed={onDocumentClosed} />);
     await waitFor(() => expect(screen.getByTestId('collab-editor')).toBeInTheDocument());
-    expect(screen.getByText('Edit Document')).toBeInTheDocument();
+    expect(screen.getByText('Edit document')).toBeInTheDocument();
     expect(screen.getByText('PDF')).toBeInTheDocument();
     expect(screen.getByText('Markdown')).toBeInTheDocument();
     expect(screen.getByText('Print')).toBeInTheDocument();
@@ -751,7 +751,7 @@ describe('Documents drawer', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
-    expect(screen.getByTestId('confirmation-dialog')).toHaveTextContent('Unsaved Changes');
+    expect(screen.getByTestId('confirmation-dialog')).toHaveTextContent('Unsaved changes');
 
     vi.useRealTimers();
   });

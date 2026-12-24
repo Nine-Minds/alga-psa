@@ -80,16 +80,16 @@ const ContactsImportDialog: React.FC<ContactsImportDialogProps> = ({
   const contactFields = useMemo(() => ({
     full_name: t('contactsImportDialog.fields.name', { defaultValue: 'Name *' }),
     email: t('contactsImportDialog.fields.email', { defaultValue: 'Email *' }),
-    primary_email_type: t('contactsImportDialog.fields.primaryEmailLabel', { defaultValue: 'Primary Email Label' }),
-    additional_email_addresses: t('contactsImportDialog.fields.additionalEmails', { defaultValue: 'Additional Email Addresses' }),
-    phone_number: t('contactsImportDialog.fields.defaultPhoneNumber', { defaultValue: 'Default Phone Number' }),
+    primary_email_type: t('contactsImportDialog.fields.primaryEmailLabel', { defaultValue: 'Primary email label' }),
+    additional_email_addresses: t('contactsImportDialog.fields.additionalEmails', { defaultValue: 'Additional email addresses' }),
+    phone_number: t('contactsImportDialog.fields.defaultPhoneNumber', { defaultValue: 'Default phone number' }),
     client: t('contactsImportDialog.fields.client', { defaultValue: 'Client' }),
     tags: t('contactsImportDialog.fields.tags', { defaultValue: 'Tags' }),
     role: t('contactsImportDialog.fields.role', { defaultValue: 'Role' }),
     notes: t('contactsImportDialog.fields.notes', { defaultValue: 'Notes' }),
-    work_arrangement: t('contactsImportDialog.fields.workArrangement', { defaultValue: 'Work Arrangement' }),
+    work_arrangement: t('contactsImportDialog.fields.workArrangement', { defaultValue: 'Work arrangement' }),
     locations: t('contactsImportDialog.fields.locations', { defaultValue: 'Locations' }),
-    primary_location: t('contactsImportDialog.fields.primaryLocation', { defaultValue: 'Primary Location' })
+    primary_location: t('contactsImportDialog.fields.primaryLocation', { defaultValue: 'Primary location' })
   } as const satisfies Record<MappableField, string>), [t]);
 
   // Handle page size change - reset to page 1
@@ -174,9 +174,10 @@ const ContactsImportDialog: React.FC<ContactsImportDialogProps> = ({
 
       setColumnMappings(autoMappings);
       setStep('mapping');
-    } catch {
+    } catch (error) {
       setErrors([t('contactsImportDialog.errors.readingCsv', {
-        defaultValue: 'Error reading CSV file. Please check the file and try again.',
+        defaultValue: 'Error reading CSV file: {{message}}',
+        message: error instanceof Error ? error.message : String(error),
       })]);
     }
   };
@@ -450,7 +451,7 @@ const ContactsImportDialog: React.FC<ContactsImportDialogProps> = ({
       <Dialog
         isOpen={isOpen}
         onClose={handleClose}
-        title={t('contactsImportDialog.title', { defaultValue: 'Import Contacts' })}
+        title={t('contactsImportDialog.title', { defaultValue: 'Import contacts' })}
         className="max-w-5xl"
         footer={run.shown
           ? <RecordsImportFooter idPrefix="contacts" run={run} onClose={handleClose} />
@@ -484,7 +485,7 @@ const ContactsImportDialog: React.FC<ContactsImportDialogProps> = ({
                     className="flex items-center gap-2"
                   >
                     <Download size={16} />
-                    {t('contactsImportDialog.results.downloadFailedRecords', { defaultValue: 'Download Failed Records' })}
+                    {t('contactsImportDialog.results.downloadFailedRecords', { defaultValue: 'Download failed records' })}
                   </Button>
                 </div>
               )}
@@ -540,7 +541,7 @@ const ContactsImportDialog: React.FC<ContactsImportDialogProps> = ({
                   }}
                   className="w-full"
                 >
-                  {t('contactsImportDialog.upload.downloadTemplate', { defaultValue: 'Download CSV Template' })}
+                  {t('contactsImportDialog.upload.downloadTemplate', { defaultValue: 'Download CSV template' })}
                 </Button>
                 <PreviousRecordsImportButton idPrefix="contacts" run={run} />
               </div>
@@ -549,14 +550,14 @@ const ContactsImportDialog: React.FC<ContactsImportDialogProps> = ({
 
           {!run.shown && step === 'mapping' && previewData && (
             <div>
-              <h3 className="text-lg font-medium mb-4">{t('contactsImportDialog.mapping.title', { defaultValue: 'Map Contact Fields to CSV Columns' })}</h3>
+              <h3 className="text-lg font-medium mb-4">{t('contactsImportDialog.mapping.title', { defaultValue: 'Map contact fields to CSV columns' })}</h3>
               <p className="text-sm text-gray-600 mb-4">
                 {t('contactsImportDialog.mapping.description', { defaultValue: 'Select which CSV column contains the data for each contact field. Fields marked with * are required.' })}
               </p>
               <div className="max-h-[60vh] overflow-y-auto pr-2">
                 <div className="mb-2 flex items-center gap-4 text-sm font-semibold text-gray-700">
-                  <span className="w-1/3">{t('contactsImportDialog.mapping.contactFieldHeader', { defaultValue: 'Contact Field' })}</span>
-                  <span className="w-2/3">{t('contactsImportDialog.mapping.csvColumnHeader', { defaultValue: 'Select CSV Column' })}</span>
+                  <span className="w-1/3">{t('contactsImportDialog.mapping.contactFieldHeader', { defaultValue: 'Contact field' })}</span>
+                  <span className="w-2/3">{t('contactsImportDialog.mapping.csvColumnHeader', { defaultValue: 'Select CSV column' })}</span>
                 </div>
                 <div className="border-t pt-4 space-y-3">
                   {Object.entries(contactFields).map(([fieldKey, fieldLabel]: [string, string]): React.JSX.Element => {
@@ -627,7 +628,7 @@ const ContactsImportDialog: React.FC<ContactsImportDialogProps> = ({
 
           {!run.shown && step === 'preview' && validationResults.length > 0 && (
             <div>
-              <h3 className="text-lg font-medium mb-4">{t('contactsImportDialog.preview.title', { defaultValue: 'Preview Import' })}</h3>
+              <h3 className="text-lg font-medium mb-4">{t('contactsImportDialog.preview.title', { defaultValue: 'Preview import' })}</h3>
               <Alert variant="info" className="mb-4">
                 <AlertDescription>
                   <strong>{t('contactsImportDialog.preview.totalRecords', { defaultValue: 'Total records:' })}</strong> {validationResults.length} |
@@ -748,7 +749,7 @@ const ContactsImportDialog: React.FC<ContactsImportDialogProps> = ({
           setShowUpdateConfirmation(false);
           setImportOptions(prev => ({ ...prev, updateExisting: true }));
         }}
-        title={t('contactsImportDialog.confirmUpdate.title', { defaultValue: 'Update Existing Contacts' })}
+        title={t('contactsImportDialog.confirmUpdate.title', { defaultValue: 'Update existing contacts' })}
         message={t('contactsImportDialog.confirmUpdate.message', {
           defaultValue: '{{count}} contacts already exist. Do you want to update them with the new data?',
           count: existingContactsCount

@@ -12,7 +12,7 @@ const read = (relative: string) => readFileSync(path.resolve(__dirname, relative
 describe('task list start date column', () => {
   const list = read('TaskListView.tsx');
 
-  it('declares a resizable Start Date column next to Due Date that yields before it when space is short', () => {
+  it('declares a resizable Start date column next to Due date that yields before it when space is short', () => {
     const start = list.match(/\{ key: 'start_date',\s*priority: ([\d.]+),[^}]*resizable: true/);
     const due = list.match(/\{ key: 'due_date',\s*priority: ([\d.]+),/);
     expect(start).not.toBeNull();
@@ -20,7 +20,7 @@ describe('task list start date column', () => {
     // Lower priority number survives longer; the due date outlasts the start date.
     expect(Number(start![1])).toBeGreaterThan(Number(due![1]));
     expect(list.indexOf("{ key: 'start_date'")).toBeLessThan(list.indexOf("{ key: 'due_date'"));
-    expect(list).toContain("start_date: t('startDate', 'Start Date'),");
+    expect(list).toContain("start_date: t('startDate', 'Start date'),");
   });
 
   it('edits the start date inline through the shared update handler, capped at the due date', () => {
@@ -33,7 +33,7 @@ describe('task list start date column', () => {
   });
 
   it('includes the start date in the printable columns', () => {
-    expect(list).toMatch(/key: 'startDate',\s*label: t\('startDate', 'Start Date'\),/);
+    expect(list).toMatch(/key: 'startDate',\s*label: t\('startDate', 'Start date'\),/);
   });
 });
 

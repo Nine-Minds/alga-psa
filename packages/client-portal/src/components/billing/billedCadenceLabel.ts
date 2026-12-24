@@ -11,9 +11,6 @@ type TranslateCadence = (key: string, options: { defaultValue: string }) => stri
  */
 export function formatBilledCadence(t: TranslateCadence, cadence: string): string {
   return t(`enums.billingFrequency.${cadence}`, {
-    defaultValue: cadence
-      .split('-')
-      .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-      .join('-'),
+    defaultValue: cadence.charAt(0).toUpperCase() + cadence.slice(1),
   });
 }

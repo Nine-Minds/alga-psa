@@ -129,7 +129,7 @@ describe('ScheduleReportDialog', () => {
     await waitFor(() => expect(createReportSchedule).toHaveBeenCalledTimes(1));
     expect(createReportSchedule).toHaveBeenCalledWith({
       reportId: 'ticket-workload',
-      name: 'Ticket Workload digest',
+      name: 'Ticket workload digest',
       // The report's first offered window is the default.
       parameters: { rangeToken: 'last7Days', filters: {} },
       recurrence: { frequency: 'weekly', weekday: 1 },

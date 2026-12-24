@@ -89,11 +89,11 @@ export default function SendStatusUpdateDialog({ isOpen, onClose, projectId }: S
   const recipientSourceLabel = (source: ProjectStatusUpdateRecipient['recipientSource']) => {
     switch (source) {
       case 'project_contact':
-        return t('statusUpdate.recipientSource.projectContact', 'Project Contact');
+        return t('statusUpdate.recipientSource.projectContact', 'Project contact');
       case 'client_location':
-        return t('statusUpdate.recipientSource.clientEmail', 'Client Email');
+        return t('statusUpdate.recipientSource.clientEmail', 'Client email');
       default:
-        return t('statusUpdate.recipientSource.none', 'No Email Found');
+        return t('statusUpdate.recipientSource.none', 'No email found');
     }
   };
 
@@ -132,7 +132,7 @@ export default function SendStatusUpdateDialog({ isOpen, onClose, projectId }: S
     <Dialog
       isOpen={isOpen}
       onClose={onClose}
-      title={t('statusUpdate.title', 'Send Status Update')}
+      title={t('statusUpdate.title', 'Send status update')}
       id="send-status-update-dialog"
       className="max-w-2xl"
       footer={(
@@ -153,7 +153,7 @@ export default function SendStatusUpdateDialog({ isOpen, onClose, projectId }: S
             ) : (
               <>
                 <Mail className="h-4 w-4 mr-2" />
-                {t('statusUpdate.send', 'Send Update')}
+                {t('statusUpdate.send', 'Send update')}
               </>
             )}
           </Button>
@@ -227,7 +227,7 @@ export default function SendStatusUpdateDialog({ isOpen, onClose, projectId }: S
               <div className="space-y-2">
                 <TextArea
                   id="send-status-update-message"
-                  label={t('statusUpdate.additionalMessage', 'Additional Message')}
+                  label={t('statusUpdate.additionalMessage', 'Additional message')}
                   value={customMessage}
                   onChange={(e) => setCustomMessage(e.target.value)}
                   placeholder={t('statusUpdate.additionalMessagePlaceholder', 'Add a personal note to include in the update...')}

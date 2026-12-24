@@ -62,7 +62,7 @@ export default function BulkMoveTaskDialog({
     <Dialog
       isOpen={isOpen}
       onClose={onClose}
-      title={t('dialogs.bulkMoveTask.title', 'Move Tasks')}
+      title={t('dialogs.bulkMoveTask.title', 'Move tasks')}
       className="max-w-lg max-h-[90vh] overflow-y-auto"
     >
       <DialogContent>
@@ -98,7 +98,7 @@ export default function BulkMoveTaskDialog({
           >
             {isSubmitting
               ? t('dialogs.moveTask.moving', 'Moving...')
-              : t('dialogs.bulkMoveTask.confirm', 'Move Tasks')}
+              : t('dialogs.bulkMoveTask.confirm', 'Move tasks')}
           </Button>
         </div>
       </DialogContent>

@@ -23,7 +23,7 @@
     "timeEntry": "Registro de tiempo",
     "billing": "Facturación",
     "secrets": "Secretos",
-    "importExport": "Importar/Exportar",
+    "importExport": "Importar/exportar",
     "email": "Correo",
     "integrations": "Integraciones",
     "extensions": "Extensiones",
@@ -294,7 +294,7 @@
         "contactInactive": "Este contacto está inactivo. Reactive el contacto antes de invitarlo al portal de clientes.",
         "invitationRateLimited": "Demasiados intentos de invitación para este contacto. Vuelva a intentarlo más tarde.",
         "invalidEmail": "Por favor ingrese una dirección de correo electrónico válida",
-        "noDefaultClient": "No hay un cliente predeterminado configurado para este tenant. Configure un cliente predeterminado en Configuración General.",
+        "noDefaultClient": "No hay un cliente predeterminado configurado para este tenant. Configure un cliente predeterminado en Configuración general.",
         "noDefaultLocation": "El cliente predeterminado debe tener una ubicación predeterminada configurada para enviar invitaciones al portal.",
         "noLocationEmail": "La ubicación del cliente predeterminado debe tener un correo electrónico de contacto configurado.",
         "noBaseUrl": "La URL base no está configurada para las invitaciones al portal.",
@@ -413,7 +413,7 @@
     },
     "dialog": {
       "setPassword": {
-        "title": "Establecer contraseña del usuario (Administrador)"
+        "title": "Establecer contraseña del usuario (administrador)"
       }
     },
     "messages": {
@@ -795,9 +795,9 @@
         "priorityMatrix": {
           "urgencyHeaderLine1": {
             "high": "Alta",
-            "mediumHigh": "Media-Alta",
+            "mediumHigh": "Media-alta",
             "medium": "Media",
-            "mediumLow": "Media-Baja",
+            "mediumLow": "Media-baja",
             "low": "Baja"
           },
           "urgencyHeaderLine2": {
@@ -2624,7 +2624,7 @@
     "export": {
       "home": {
         "title": "Exportaciones",
-        "description": "Exporte los registros y archivos de este espacio de trabajo como paquete AMP, ZIP de CSV o ambos. Las descargas caducan a los siete días. Los secretos quedan excluidos. Para trasladarse a un espacio de trabajo nuevo, incluya los archivos y cargue allí el paquete AMP {{version}} en Configuración > Importar/Exportar.",
+        "description": "Exporte los registros y archivos de este espacio de trabajo como paquete AMP, ZIP de CSV o ambos. Las descargas caducan a los siete días. Los secretos quedan excluidos. Para trasladarse a un espacio de trabajo nuevo, incluya los archivos y cargue allí el paquete AMP {{version}} en Configuración > Importar/exportar.",
         "activeExplanation": "Solo se ejecuta una exportación a la vez. Espere a que termine la actual o cancélela.",
         "progress": "{{entity}} · {{rows}} registros · {{files}} archivos",
         "empty": {
@@ -2839,7 +2839,7 @@
         "tooLarge": "Esta exportación necesita unos {{required}} de memoria, más de los {{available}} que esta instalación asigna a las exportaciones. {{entity}} es la parte más grande. Pida a su administrador que aumente el límite de memoria para exportaciones.",
         "runnerLost": "El worker que ejecutaba esta exportación informó un error. No se guardó nada; vuelva a ejecutar la exportación.",
         "noProgress": "Esta exportación dejó de informar progreso durante más de {{minutes}} minutos y se marcó como fallida. Vuelva a ejecutarla.",
-        "tenantImportActive": "Una importación completa en este espacio de trabajo no ha terminado, por lo que no se puede ejecutar ninguna exportación. Reanude o confirme la importación en Configuración > Importar/Exportar > Importaciones y, después, inicie de nuevo la exportación.",
+        "tenantImportActive": "Una importación completa en este espacio de trabajo no ha terminado, por lo que no se puede ejecutar ninguna exportación. Reanude o confirme la importación en Configuración > Importar/exportar > Importaciones y, después, inicie de nuevo la exportación.",
         "unknown": "La exportación falló antes de poder escribirse. Inténtelo de nuevo; si sigue fallando, contacte con el soporte."
       },
       "errors": {
@@ -2970,7 +2970,7 @@
         "snipeItPullFailed": "No se pudieron extraer los datos de Snipe-IT. Compruebe la URL base, la conectividad y el token de API.",
         "recordTypeInvalid": "Seleccione los tipos de registros disponibles para este origen.",
         "recordTypeRequired": "No se puede excluir un tipo de registro obligatorio.",
-        "tenantImportActive": "Una importación completa en este espacio de trabajo no ha terminado. Ábrala en Configuración > Importar/Exportar > Importaciones para reanudarla o confirmarla y, después, inicie otra importación."
+        "tenantImportActive": "Una importación completa en este espacio de trabajo no ha terminado. Ábrala en Configuración > Importar/exportar > Importaciones para reanudarla o confirmarla y, después, inicie otra importación."
       },
       "carried": {
         "title": "Historial conservado",
@@ -3076,9 +3076,9 @@
           "phone": "Teléfono",
           "client_since": "Cliente desde",
           "address_line2": "Dirección línea 2",
-          "state_province": "Estado / Provincia",
+          "state_province": "Estado / provincia",
           "postal_code": "Código postal",
-          "role": "Rol / Cargo",
+          "role": "Rol / cargo",
           "work_phone": "Teléfono laboral",
           "mobile_phone": "Teléfono móvil",
           "customAttribute": "Campo personalizado: {{name}}"
@@ -4063,7 +4063,7 @@
         "TENANT_SUSPENDED": "Este espacio de trabajo está retenido o hay otra importación completa sin terminar. Abra esa importación en la lista para reanudarla o confirmarla.",
         "SOURCE_ALREADY_IMPORTED": "Este espacio de trabajo ya recibió registros del mismo origen en una importación anterior. Aquí no se puede completar una segunda importación de ese origen, aunque esos registros se hayan eliminado. Cree otro espacio de trabajo nuevo e importe el paquete allí.",
         "TENANT_PRODUCT_UNSUPPORTED": "Este espacio de trabajo usa AlgaDesk. Una importación completa necesita un espacio de trabajo con AlgaPSA.",
-        "TRANSFER_SOURCE_UNSUPPORTED": "El paquete no procede de la exportación de un espacio de trabajo de Alga. Exporte de nuevo el espacio de trabajo en Configuración > Importar/Exportar > Exportaciones.",
+        "TRANSFER_SOURCE_UNSUPPORTED": "El paquete no procede de la exportación de un espacio de trabajo de Alga. Exporte de nuevo el espacio de trabajo en Configuración > Importar/exportar > Exportaciones.",
         "TRANSFER_SOURCE_EQUALS_TARGET": "El paquete se exportó de este mismo espacio de trabajo. Inicie sesión en el espacio de trabajo nuevo y cárguelo allí.",
         "TRANSFER_CAPABILITY_MISSING": "El paquete se creó con una versión anterior y le falta lo que necesita una importación completa. Actualice la instalación exportada y exporte de nuevo.",
         "TRANSFER_DEFAULTS_MISSING": "Faltan en el paquete, o están dañados, ajustes de facturación de clientes, ubicaciones o contactos. Exporte de nuevo el espacio de trabajo.",
@@ -4514,7 +4514,7 @@
       "payments": "Cargando configuración de pagos...",
       "hudu": "Cargando la configuración de integración de Hudu...",
       "salesbuildr": "Cargando la configuración de Salesbuildr...",
-      "marketplace": "Cargando estado de sincronización del Marketplace..."
+      "marketplace": "Cargando estado de sincronización del marketplace..."
     },
     "categories": {
       "accounting": {
@@ -4619,14 +4619,14 @@
         "description": "Mantenga al día en Salesbuildr las empresas, los contactos, los productos y las existencias desde AlgaPSA."
       },
       "marketplace": {
-        "name": "Integraciones del Marketplace",
+        "name": "Integraciones del marketplace",
         "description": "Conecta lectores de distribución y consumo, supervisa la salud y cobertura de sincronización y reintenta ejecuciones fallidas."
       }
     },
     "addOnRequired": {
       "heading": "{{featureName}} requiere el complemento {{addOnName}}",
       "manageAddOns": "Administrar complementos",
-      "entraDescription": "Adquiera el complemento Enterprise para activar Microsoft Entra Sync, que incluye descubrimiento de inquilinos, asignación de clientes, sincronización de contactos y flujos de trabajo de conciliación."
+      "entraDescription": "Adquiera el complemento Enterprise para activar Microsoft Entra sync, que incluye descubrimiento de inquilinos, asignación de clientes, sincronización de contactos y flujos de trabajo de conciliación."
     },
     "marketplace": {
       "actions": {
@@ -4645,10 +4645,10 @@
         "stale": "Obsoleto"
       },
       "description": "Configura lectores de distribución y consumo con referencias de secretos por inquilino, supervisa cobertura y obsolescencia, reintenta páginas fallidas e inspecciona observaciones.",
-      "emptyConnections": "No hay conexiones del Marketplace configuradas para este espacio de trabajo.",
+      "emptyConnections": "No hay conexiones del marketplace configuradas para este espacio de trabajo.",
       "errors": {
-        "inspectFailed": "No se pudieron inspeccionar los detalles del origen del Marketplace.",
-        "loadFailed": "No se pudo cargar el estado de sincronización del Marketplace."
+        "inspectFailed": "No se pudieron inspeccionar los detalles del origen del marketplace.",
+        "loadFailed": "No se pudo cargar el estado de sincronización del marketplace."
       },
       "inspection": {
         "affectedBindings": "Vínculos de contrato afectados",
@@ -4663,14 +4663,14 @@
         "title": "Inspección de ejecución de origen"
       },
       "lastSync": "Última sincronización correcta: {{time}}",
-      "loading": "Cargando estado de sincronización de orígenes del Marketplace...",
+      "loading": "Cargando estado de sincronización de orígenes del marketplace...",
       "noProviders": {
         "description": "Se podrán crear nuevas conexiones cuando se registre un adaptador de proveedor de adquisición o consumo en el registro Enterprise. Las conexiones existentes y la evidencia histórica siguen disponibles abajo.",
-        "title": "Aún no hay adaptadores de proveedores del Marketplace registrados"
+        "title": "Aún no hay adaptadores de proveedores del marketplace registrados"
       },
       "noSources": "No hay orígenes de ingesta configurados en esta conexión.",
       "notices": {
-        "connectionCreated": "Conexión del Marketplace creada.",
+        "connectionCreated": "Conexión del marketplace creada.",
         "connectionDisabled": "Conexión desactivada. Se conservan la evidencia y el historial retenidos.",
         "connectionEnabled": "Conexión activada.",
         "retryCompleted": "Reintento finalizado con estado «{{status}}» ({{accepted}} registros aceptados).",
@@ -4678,14 +4678,14 @@
       },
       "openIssuesLabel": "{{count}} incidencias abiertas",
       "proFeature": {
-        "description": "La salud de sincronización de orígenes del Marketplace y los flujos de suscripción requieren Alga PSA Pro.",
+        "description": "La salud de sincronización de orígenes del marketplace y los flujos de suscripción requieren Alga PSA Pro.",
         "title": "Función de Enterprise Edition"
       },
       "providerUnregistered": "Adaptador no cargado",
-      "readOnlyNotice": "Tiene acceso de solo lectura al estado de sincronización del Marketplace. Comuníquese con un administrador con permisos de actualización de ajustes para configurar conexiones o reintentar ejecuciones.",
+      "readOnlyNotice": "Tiene acceso de solo lectura al estado de sincronización del marketplace. Comuníquese con un administrador con permisos de actualización de ajustes para configurar conexiones o reintentar ejecuciones.",
       "secretRefsLabel": "Referencias de secretos: {{slots}}",
       "setupDialog": {
-        "title": "Añadir conexión del Marketplace"
+        "title": "Añadir conexión del marketplace"
       },
       "summary": {
         "activeConnections": "Conexiones activas",
@@ -4701,9 +4701,9 @@
         "coverage": "Cobertura y período",
         "health": "Estado y fallos",
         "lastSync": "Última sincronización correcta",
-        "source": "Origen / Flujo"
+        "source": "Origen / flujo"
       },
-      "title": "Salud de sincronización de orígenes del Marketplace"
+      "title": "Salud de sincronización de orígenes del marketplace"
     }
   },
   "orgChart": {
@@ -4777,6 +4777,13 @@
     }
   },
   "sla": {
+    "tabs": {
+      "dashboard": "Panel",
+      "policies": "Políticas",
+      "businessHours": "Horario de atención",
+      "pauseRules": "Reglas de pausa",
+      "escalation": "Escalación"
+    },
     "messages": {
       "scheduleNotFound": "Horario no encontrado",
       "scheduleUpdated": "Horario actualizado correctamente",
@@ -5239,7 +5246,7 @@
           "date": "Fecha",
           "select": "Selección",
           "url": "URL",
-          "boolean": "Sí / No"
+          "boolean": "Sí / no"
         },
         "errors": {
           "invalidKey": "La clave debe comenzar con una letra minúscula y usar solo letras minúsculas, números y guiones bajos.",

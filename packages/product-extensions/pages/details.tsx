@@ -9,7 +9,7 @@ export default async function ExtensionDetailsPage() {
   return (
     <div className="p-6">
       <PageHeader
-        title={t('detailsPage.title', { defaultValue: 'Extension Details' })}
+        title={t('detailsPage.title', { defaultValue: 'Extension details' })}
         subtitle={t('detailsPage.description', {
           defaultValue: 'Extension details are available in Pro.'
         })}
@@ -19,6 +19,6 @@ export default async function ExtensionDetailsPage() {
 }
 
 export const metadata = {
-  title: 'Extension Details',
+  title: 'Extension details',
   description: 'View extension details',
 };

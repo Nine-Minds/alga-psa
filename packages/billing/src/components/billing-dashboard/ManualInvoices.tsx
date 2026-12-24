@@ -244,7 +244,7 @@ const AutomatedItemsTable: React.FC<{
   return (
     <div className="mb-6">
       <h3 className="text-sm font-medium mb-2">
-        {t('manualInvoices.automatedItems.title', { defaultValue: 'Generated Line Items' })}
+        {t('manualInvoices.automatedItems.title', { defaultValue: 'Automated line items' })}
       </h3>
       <table className="w-full">
         <thead className="text-sm text-muted-foreground">
@@ -1249,7 +1249,7 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
           && updateResult.params.overlapItemIds) {
           const overlapIds = updateResult.params.overlapItemIds.split(',').filter(Boolean);
           if (!window.confirm(t('manualInvoices.partialPeriod.overlapConfirm', {
-            defaultValue: 'A companion contract-change adjustment now overlaps this partial-period change. Save both adjustments?',
+            defaultValue: 'An automatic contract change adjustment already overlaps this period. Add this separate manual adjustment anyway?',
           }))) {
             setError(translateManualInvoiceError(updateResult));
             return;
@@ -1460,13 +1460,13 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
 
     if (!currentInvoiceData && selectedSalesOrder) {
       return t('manualInvoices.actions.generateSalesOrderInvoice', {
-        defaultValue: 'Generate Sales Order Invoice',
+        defaultValue: 'Generate sales order invoice',
       });
     }
 
     return currentInvoiceData
       ? t('common:actions.saveChanges')
-      : t('manualInvoices.actions.generate', { defaultValue: 'Generate Invoice' });
+      : t('manualInvoices.actions.generate', { defaultValue: 'Generate invoice' });
   };
 
   const automatedSubtotal = useMemo(() => {
@@ -1631,8 +1631,8 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
                   {isDraftAdjustments
                     ? t('manualInvoices.draftAdjustments.title', { defaultValue: 'Invoice adjustments' })
                     : (currentInvoiceData || invoice)
-                      ? t('manualInvoices.detailsTitle', { defaultValue: 'Invoice Details' })
-                      : t('manualInvoices.title', { defaultValue: 'Generate Manual Invoice' })}
+                      ? t('manualInvoices.detailsTitle', { defaultValue: 'Invoice details' })
+                      : t('manualInvoices.title', { defaultValue: 'Generate manual invoice' })}
                 </h2>
                 <p className="mt-1 text-sm text-muted-foreground">
                   {isDraftAdjustments
@@ -1644,7 +1644,7 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
                         defaultValue: 'Manual edits stay periodless by default, while recurring detail-backed lines keep their canonical service periods.',
                       })
                       : t('manualInvoices.description', {
-                        defaultValue: 'Use manual invoices for one-off or adjustment lines. They coexist with recurring invoices without redefining recurring service periods.',
+                        defaultValue: 'Create a manual invoice and optionally include automated recurring items.',
                       })}
                 </p>
               </div>
@@ -1667,7 +1667,7 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
             {currentInvoiceData && !isDraftAdjustments && (
               <div className="mb-6">
                 <label htmlFor="invoice-number-input" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
-                  {t('manualInvoices.fields.invoiceNumber', { defaultValue: 'Invoice Number' })}
+                  {t('manualInvoices.fields.invoiceNumber', { defaultValue: 'Invoice number' })}
                 </label>
                 <input
                   id="invoice-number-input"
@@ -1720,7 +1720,7 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
             {(readAuthenticationExpired || attributionAuthenticationExpired) && (
               <Alert variant="warning" className="mb-4">
                 <AlertDescription>
-                  {t('draftInvoiceAdjustments.sessionExpired', { defaultValue: 'Your session expired while loading invoice details. Your current edits remain here. Sign in again, then retry loading.' })}
+                  {t('draftInvoiceAdjustments.sessionExpired', { defaultValue: 'Your session expired while loading invoice adjustments. Sign in again, then retry loading this invoice.' })}
                   <span className="ml-3 inline-flex gap-3">
                     <a id="manual-invoice-read-sign-in" href="/auth/msp/signin" target="_blank" rel="noreferrer" className="underline">{t('draftInvoiceAdjustments.signIn', { defaultValue: 'Sign in' })}</a>
                     <Button id="manual-invoice-read-retry" type="button" variant="secondary" onClick={() => setReadRetry((value) => value + 1)}>{t('draftInvoiceAdjustments.retry', { defaultValue: 'Retry loading' })}</Button>
@@ -1841,7 +1841,7 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
                 <div>
                   <CustomSelect
                     id="manual-invoice-billing-profile"
-                    label={t('manualInvoices.fields.billingProfile', { defaultValue: 'Billing Profile' })}
+                    label={t('manualInvoices.fields.billingProfile', { defaultValue: 'Billing profile' })}
                     options={billingProfiles.map((profile) => ({
                       value: profile.billing_profile_id,
                       label: profile.is_default
@@ -1893,7 +1893,7 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
                 <div className="mb-6">
                   <label htmlFor="new-invoice-number-input" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
                     {t('manualInvoices.fields.invoiceNumberOptional', {
-                      defaultValue: 'Invoice Number (Optional)',
+                      defaultValue: 'Invoice number (optional)',
                     })}
                   </label>
                   <input
@@ -1918,7 +1918,7 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
                         services.find(s => s.service_id === item.service_id)?.service_name
                         || item.description
                         || t('manualInvoices.automatedItems.unknownService', {
-                          defaultValue: 'Unknown Service',
+                          defaultValue: 'Unknown service',
                         }),
                       total: item.total_price, // Pass total_price (in cents)
                       description: item.description,
@@ -1955,17 +1955,17 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
                     <div>
                       <label htmlFor="expiration-date-input" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
                         {t('manualInvoices.creditExpiration.label', {
-                          defaultValue: 'Credit Expiration Date',
+                          defaultValue: 'Credit expiration date',
                         })}
                       </label>
                       <div className="flex items-center">
                         <DatePicker
                           id="expiration-date-input"
                           label={t('manualInvoices.creditExpiration.label', {
-                            defaultValue: 'Credit Expiration Date',
+                            defaultValue: 'Credit expiration date',
                           })}
                           placeholder={t('manualInvoices.creditExpiration.label', {
-                            defaultValue: 'Credit Expiration Date',
+                            defaultValue: 'Credit expiration date',
                           })}
                           clearable
                           className="w-full max-w-xs"
@@ -1987,8 +1987,8 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
                 <div>
                 <h3 className="text-sm font-medium mb-2">
                   {currentInvoiceData && !currentInvoiceData.is_manual
-                    ? t('manualInvoices.lineItems.manual', { defaultValue: 'Manual Line Items' })
-                    : t('manualInvoices.lineItems.all', { defaultValue: 'Line Items' })}
+                    ? t('manualInvoices.lineItems.manual', { defaultValue: 'Manual line items' })
+                    : t('manualInvoices.lineItems.all', { defaultValue: 'Line items' })}
                 </h3>
                 <div className="space-y-2">
                   {items.map((item, index) => (
@@ -2138,11 +2138,11 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
                 <div className="flex gap-2">
                   <Button id='add-line-item-button' type="button" onClick={() => handleAddItem(false)} variant="secondary" disabled={isGenerating || expandedItems.size > 0}>
                     <PlusIcon className="w-4 h-4 mr-2" />
-                    {t('manualInvoices.actions.addCharge', { defaultValue: 'Add Charge' })}
+                    {t('manualInvoices.actions.addCharge', { defaultValue: 'Add charge' })}
                   </Button>
                   <Button id='add-discount-button' type="button" onClick={() => handleAddItem(true)} variant="secondary" disabled={isGenerating || expandedItems.size > 0}>
                     <MinusCircleIcon className="w-4 h-4 mr-2" />
-                    {t('manualInvoices.actions.addDiscount', { defaultValue: 'Add Discount' })}
+                    {t('manualInvoices.actions.addDiscount', { defaultValue: 'Add discount' })}
                   </Button>
                   <Button
                     id='add-partial-period-charge-button'

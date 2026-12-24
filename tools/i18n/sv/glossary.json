@@ -534,6 +534,7 @@
   "identicalAllowlist": {
     "exact": [
       "true",
+      "Import/export",
       "MacBook Air 13\"",
       "Dell Latitude 5450",
       "Lenovo ThinkPad T14",
@@ -640,7 +641,7 @@
       "Maximum",
       "+ Filter",
       "Operator",
-      "{{name}} (Standard)",
+      "{{name}} (standard)",
       "{{type}} {{qty}} × {{name}}",
       "T-{{days}}",
       "T+{{days}}",
@@ -727,7 +728,7 @@
       "Plan", "Port", "Portal", "Pro", "Region", "Region:", "Revision", "Schema", "Simulator", "Solo", "Standard", "Start", "Start *", "System", "Test", "Text", "Version", "Video",
       "Alt", "Ctrl", "Shift", "Cmd/Ctrl+K", "h", "min", "s", "ms", "m", "cm", "mm", "kg", "g", "Hz", "kHz", "kB", "kbit/s", "Mbit/s", "Gbit/s",
       "John", "Jane", "Smith", "John Smith", "Doe", "alert.id", "workflow-id", "workflow.event", "task_name",
-      "my-project-id", "MY_API_KEY", "Try/Catch", "X-Alga-Signature", "X-Idempotency-Key",
+      "my-project-id", "MY_API_KEY", "Try/catch", "X-Alga-Signature", "X-Idempotency-Key",
       "Authorization: Bearer abc123\nX-Source: alga-psa",
       "internal_cost, margin",
       "phase_name, task_description, assigned_to, estimated_hours, start_date, due_date, priority, service, task_type, status, tags",

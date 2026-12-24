@@ -26,7 +26,7 @@ describe('ComponentPalette fields tab', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'FIELDS' }));
-    fireEvent.click(screen.getByRole('button', { name: /Tenant Address/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Tenant address/i }));
 
     expect(onInsertTemplateVariable).toHaveBeenCalledTimes(1);
     expect(onInsertTemplateVariable).toHaveBeenCalledWith('tenant.address');
@@ -44,8 +44,8 @@ describe('ComponentPalette fields tab', () => {
       target: { value: 'currency' },
     });
 
-    expect(screen.getByText('Currency Code')).toBeTruthy();
-    expect(screen.queryByText('Tenant Address')).toBeNull();
+    expect(screen.getByText('Currency code')).toBeTruthy();
+    expect(screen.queryByText('Tenant address')).toBeNull();
   });
 
   it('shows recurring service period fields in the fields tab', () => {
@@ -60,9 +60,9 @@ describe('ComponentPalette fields tab', () => {
       target: { value: 'recurring service period' },
     });
 
-    expect(screen.getByText('Recurring Service Period')).toBeTruthy();
-    expect(screen.getByText('Recurring Service Period Start')).toBeTruthy();
-    expect(screen.getByText('Recurring Service Period End')).toBeTruthy();
+    expect(screen.getByText('Recurring service period')).toBeTruthy();
+    expect(screen.getByText('Recurring service period start')).toBeTruthy();
+    expect(screen.getByText('Recurring service period end')).toBeTruthy();
   });
 
   it('keeps address field descriptions neutral in the fields tab', () => {

@@ -166,7 +166,7 @@ describe('RightSidebarContent history toggle', () => {
 
     const { rerender } = render(<RightSidebarContent {...props} />);
 
-    expect(screen.queryByText('Recent Chats')).not.toBeInTheDocument();
+    expect(screen.queryByText('Recent chats')).not.toBeInTheDocument();
     expect(listCurrentUserChatsAction).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Show chat history' })).toBeInTheDocument();
 
@@ -175,18 +175,18 @@ describe('RightSidebarContent history toggle', () => {
     await waitFor(() => {
       expect(listCurrentUserChatsAction).toHaveBeenCalledTimes(1);
     });
-    expect(await screen.findByText('Recent Chats')).toBeInTheDocument();
+    expect(await screen.findByText('Recent chats')).toBeInTheDocument();
     expect(await screen.findByText('Saved chat')).toBeInTheDocument();
 
     rerender(<RightSidebarContent {...props} isOpen={false} />);
 
     await waitFor(() => {
-      expect(screen.queryByText('Recent Chats')).not.toBeInTheDocument();
+      expect(screen.queryByText('Recent chats')).not.toBeInTheDocument();
     });
 
     rerender(<RightSidebarContent {...props} isOpen />);
 
-    expect(screen.queryByText('Recent Chats')).not.toBeInTheDocument();
+    expect(screen.queryByText('Recent chats')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Show chat history' })).toBeInTheDocument();
     expect(listCurrentUserChatsAction).toHaveBeenCalledTimes(1);
   });

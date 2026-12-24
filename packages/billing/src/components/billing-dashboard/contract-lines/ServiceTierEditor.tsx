@@ -111,7 +111,7 @@ export function ServiceTierEditor({
     <Card className="bg-muted/40">
       <CardHeader className="flex flex-row items-center justify-between pb-2">
         <CardTitle className="text-base">
-          {t('forms.tierEditor.cardTitle', { defaultValue: 'Pricing Tiers' })}
+          {t('forms.tierEditor.cardTitle', { defaultValue: 'Pricing tiers' })}
         </CardTitle>
         <Button
           id={`add-tier-button-${serviceId}`}
@@ -121,7 +121,7 @@ export function ServiceTierEditor({
           onClick={handleAddTier}
           disabled={disabled}
         >
-          <Plus className="h-4 w-4 mr-1" /> {t('forms.tierEditor.actions.addTier', { defaultValue: 'Add Tier' })}
+          <Plus className="h-4 w-4 mr-1" /> {t('forms.tierEditor.actions.addTier', { defaultValue: 'Add tier' })}
         </Button>
       </CardHeader>
       <CardContent className="space-y-3">
@@ -133,7 +133,7 @@ export function ServiceTierEditor({
         )}
         {tiers.length === 0 && !validationError ? (
           <p className="text-sm text-muted-foreground">
-            {t('forms.tierEditor.emptyState', { defaultValue: 'No tiers defined. Click "Add Tier".' })}
+            {t('forms.tierEditor.emptyState', { defaultValue: 'No tiers defined. Click "Add tier".' })}
           </p>
         ) : null}
         {tiers.length > 0 && (
@@ -173,7 +173,7 @@ export function ServiceTierEditor({
                     min={0}
                     step={1}
                     aria-label={t('forms.tierEditor.aria.fromAmount', {
-                      defaultValue: 'Tier {{tier}} From Amount',
+                      defaultValue: 'Tier {{tier}} from amount',
                       tier: index + 1,
                     })}
                   />
@@ -192,7 +192,7 @@ export function ServiceTierEditor({
                     min={tier.fromAmount}
                     step={1}
                     aria-label={t('forms.tierEditor.aria.toAmount', {
-                      defaultValue: 'Tier {{tier}} To Amount',
+                      defaultValue: 'Tier {{tier}} to amount',
                       tier: index + 1,
                     })}
                   />
@@ -207,7 +207,7 @@ export function ServiceTierEditor({
                     min={0}
                     step={0.01}
                     aria-label={t('forms.tierEditor.aria.rate', {
-                      defaultValue: 'Tier {{tier}} Rate',
+                      defaultValue: 'Tier {{tier}} rate',
                       tier: index + 1,
                     })}
                   />
@@ -222,7 +222,7 @@ export function ServiceTierEditor({
                     disabled={disabled || tiers.length <= 1} // Cannot remove if only one tier exists
                     className="text-destructive hover:bg-destructive/10"
                     aria-label={t('forms.tierEditor.aria.removeTier', {
-                      defaultValue: 'Remove Tier {{tier}}',
+                      defaultValue: 'Remove tier {{tier}}',
                       tier: index + 1,
                     })}
                   >

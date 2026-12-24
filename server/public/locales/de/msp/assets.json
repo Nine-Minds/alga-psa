@@ -115,8 +115,8 @@
     "description": "Asset-Dashboard-Wrapper der obersten Ebene, der das Client-Asset-Erlebnis wiedergibt"
   },
   "assetDashboardClient": {
-    "title": "Asset Dashboard-Client",
-    "description": "Hauptseite der Asset-Liste mit Filtern, Tabellen- und Rasteransichten, Massenaktionen und Schubladenabläufen",
+    "title": "Asset-Arbeitsbereich",
+    "description": "Arbeiten Sie auch bei großen Beständen effizient – mit Filtern, gespeicherten Ansichten und Massenaktionen.",
     "reflection": {
       "label": "Asset-Dashboard"
     },

@@ -490,7 +490,7 @@
       "title": "Esenciales",
       "subtitle": "Se muestra al cliente en el documento de la cotización.",
       "titleField": "Título",
-      "descriptionField": "Descripción / Alcance",
+      "descriptionField": "Descripción / alcance",
       "descriptionHelp": "Un breve párrafo que aparece justo debajo del título en el PDF.",
       "client": "Cliente",
       "clientPlaceholder": "Seleccionar cliente",

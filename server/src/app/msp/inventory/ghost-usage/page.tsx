@@ -18,7 +18,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
 
   return {
-    title: t('msp.inventory.ghostUsage.title', { defaultValue: 'Ghost Usage' }),
+    title: t('msp.inventory.ghostUsage.title', { defaultValue: 'Ghost usage' }),
   };
 }
 

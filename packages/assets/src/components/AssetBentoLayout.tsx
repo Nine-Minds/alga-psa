@@ -538,20 +538,20 @@ export function AssetBentoLayout({
                 <div id="asset-bento-network-device" className="space-y-1.5 text-sm">
                   <BentoLabelValue
                     id="asset-bento-network-device-type"
-                    label={t('assetForm.fields.deviceType', { defaultValue: 'Device Type' })}
+                    label={t('assetForm.fields.deviceType', { defaultValue: 'Device type' })}
                     value={networkDevice.device_type
                       ? t(`assetDetails.deviceTypes.${networkDevice.device_type}`, { defaultValue: networkDevice.device_type })
                       : undefined}
                   />
                   <BentoLabelValue label={t('assetDetails.fields.managementIp', { defaultValue: 'Management IP' })} value={networkDevice.management_ip || undefined} mono />
-                  <BentoLabelValue label={t('assetDetails.fields.portCount', { defaultValue: 'Port Count' })} value={networkDevice.port_count ?? undefined} />
-                  <BentoLabelValue label={t('assetDetails.fields.firmwareVersion', { defaultValue: 'Firmware Version' })} value={networkDevice.firmware_version || undefined} />
+                  <BentoLabelValue label={t('assetDetails.fields.portCount', { defaultValue: 'Port count' })} value={networkDevice.port_count ?? undefined} />
+                  <BentoLabelValue label={t('assetDetails.fields.firmwareVersion', { defaultValue: 'Firmware version' })} value={networkDevice.firmware_version || undefined} />
                   <BentoLabelValue
-                    label={t('assetDetails.fields.powerDraw', { defaultValue: 'Power Draw' })}
+                    label={t('assetDetails.fields.powerDraw', { defaultValue: 'Power draw' })}
                     value={networkDevice.power_draw_watts != null ? `${networkDevice.power_draw_watts} W` : undefined}
                   />
                   <BentoLabelValue
-                    label={t('assetDetails.fields.poeSupport', { defaultValue: 'PoE Support' })}
+                    label={t('assetDetails.fields.poeSupport', { defaultValue: 'PoE support' })}
                     value={networkDevice.supports_poe ? t('common.yes', { defaultValue: 'Yes' }) : t('common.no', { defaultValue: 'No' })}
                   />
                 </div>

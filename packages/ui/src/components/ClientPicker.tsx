@@ -176,7 +176,7 @@ const InMemoryClientPicker: React.FC<ClientPickerProps & AutomationProps> = ({
   disabledTooltip = 'Has active contract',
   fitContent = false,
   className = '',
-  placeholder = 'Select Client',
+  placeholder = 'Select client',
   modal = true,
   size = 'sm',
   triggerVariant = 'outline',
@@ -411,16 +411,16 @@ const InMemoryClientPicker: React.FC<ClientPickerProps & AutomationProps> = ({
 
   const opts = useMemo(
     () => [
-      { value: 'active', label: 'Active Clients' },
-      { value: 'inactive', label: 'Inactive Clients' },
-      { value: 'all', label: 'All Clients' },
+      { value: 'active', label: 'Active clients' },
+      { value: 'inactive', label: 'Inactive clients' },
+      { value: 'all', label: 'All clients' },
     ],
     []
   );
 
   const clientTypes = useMemo(
     () => [
-      { value: 'all', label: 'All Types' },
+      { value: 'all', label: 'All types' },
       { value: 'company', label: 'Companies' },
       { value: 'individual', label: 'Individuals' },
     ],

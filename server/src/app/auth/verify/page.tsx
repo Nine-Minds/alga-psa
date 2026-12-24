@@ -11,7 +11,7 @@ export default async function VerifyPage() {
       <div className="w-full max-w-md space-y-8">
         <div>
           <h2 className="text-center text-3xl font-bold tracking-tight">
-            {t('auth.verify.title', { defaultValue: 'Email Verification No Longer Available' })}
+            {t('auth.verify.title', { defaultValue: 'Email verification no longer available' })}
           </h2>
           <p className="mt-2 text-center text-gray-600">
             {t('auth.verify.selfRegistrationRemoved', {
@@ -41,7 +41,7 @@ export default async function VerifyPage() {
               variant="outline"
               className="mt-4"
             >
-              {t('auth.verify.returnToSignIn', { defaultValue: 'Return to Sign In' })}
+              {t('auth.verify.returnToSignIn', { defaultValue: 'Return to sign in' })}
             </Button>
           </Link>
         </div>

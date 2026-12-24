@@ -38,7 +38,7 @@ export const BoardPicker: React.FC<BoardPickerProps & AutomationProps> = ({
   "data-automation-type": dataAutomationType = 'picker'
 }) => {
   const { t } = useTranslation('common');
-  const resolvedPlaceholder = placeholder ?? t('pickers.selectBoard', { defaultValue: 'Select Board' });
+  const resolvedPlaceholder = placeholder ?? t('pickers.selectBoard', { defaultValue: 'Select board' });
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const dropdownRef = useRef<HTMLButtonElement>(null);
@@ -163,13 +163,13 @@ export const BoardPicker: React.FC<BoardPickerProps & AutomationProps> = ({
   }, [isOpen]);
 
   const opts = useMemo(() => [
-    { value: 'active', label: t('pickers.activeBoards', { defaultValue: 'Active Boards' }) },
-    { value: 'inactive', label: t('pickers.inactiveBoards', { defaultValue: 'Inactive Boards' }) },
-    { value: 'all', label: t('pickers.allBoards', { defaultValue: 'All Boards' }) },
+    { value: 'active', label: t('pickers.activeBoards', { defaultValue: 'Active boards' }) },
+    { value: 'inactive', label: t('pickers.inactiveBoards', { defaultValue: 'Inactive boards' }) },
+    { value: 'all', label: t('pickers.allBoards', { defaultValue: 'All boards' }) },
   ], [t]);
 
   return (
-    <ReflectionContainer id={`${id}-board`} data-automation-type={dataAutomationType} label={t('pickers.boardPicker', { defaultValue: 'Board Picker' })}>
+    <ReflectionContainer id={`${id}-board`} data-automation-type={dataAutomationType} label={t('pickers.boardPicker', { defaultValue: 'Board picker' })}>
       <Popover.Root open={isOpen} onOpenChange={setIsOpen}>
         <Popover.Trigger asChild>
           <Button
@@ -225,7 +225,7 @@ export const BoardPicker: React.FC<BoardPickerProps & AutomationProps> = ({
                   onValueChange={(value) => onFilterStateChange(value as 'active' | 'inactive' | 'all')}
                   options={opts}
                   placeholder={t('pickers.filterByStatus', { defaultValue: 'Filter by status' })}
-                  label={t('pickers.statusFilter', { defaultValue: 'Status Filter' })}
+                  label={t('pickers.statusFilter', { defaultValue: 'Status filter' })}
                   modal={modal}
                 />
               </div>
@@ -238,7 +238,7 @@ export const BoardPicker: React.FC<BoardPickerProps & AutomationProps> = ({
                   onChange={(e) => {
                     setSearchTerm(e.target.value);
                   }}
-                  label={t('pickers.searchBoardsLabel', { defaultValue: 'Search Boards' })}
+                  label={t('pickers.searchBoardsLabel', { defaultValue: 'Search boards' })}
                 />
               </div>
             </div>

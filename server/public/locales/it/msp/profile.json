@@ -74,7 +74,7 @@
     },
     "loadingStates": {
       "sso": {
-        "title": "Single Sign-On (SSO)",
+        "title": "Single sign-on (SSO)",
         "description": "Caricamento impostazioni SSO..."
       },
       "calendar": {

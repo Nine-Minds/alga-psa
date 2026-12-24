@@ -11,14 +11,14 @@ export function buildSurveyDashboardCsv(data: SurveyDashboardData, t: Translator
     filename: csvFilename(['csat-dashboard']),
     sections: [
       {
-        title: t('dashboard.printTitle', { defaultValue: 'Survey Dashboard' }),
+        title: t('dashboard.printTitle', { defaultValue: 'Survey dashboard' }),
         headers: [
           t('print.metrics.invitations', { defaultValue: 'Invitations' }),
           t('print.metrics.responses', { defaultValue: 'Responses' }),
-          t('print.metrics.responseRate', { defaultValue: 'Response Rate' }),
-          t('print.metrics.averageRating', { defaultValue: 'Average Rating' }),
+          t('print.metrics.responseRate', { defaultValue: 'Response rate' }),
+          t('print.metrics.averageRating', { defaultValue: 'Average rating' }),
           t('print.metrics.outstanding', { defaultValue: 'Outstanding' }),
-          t('print.metrics.recentNegative', { defaultValue: 'Recent Negative' }),
+          t('print.metrics.recentNegative', { defaultValue: 'Recent negative' }),
         ],
         rows: [[
           data.metrics.totalInvitations,
@@ -30,16 +30,16 @@ export function buildSurveyDashboardCsv(data: SurveyDashboardData, t: Translator
         ]],
       },
       {
-        title: t('print.sections.trend', { defaultValue: 'Response Trend' }),
+        title: t('print.sections.trend', { defaultValue: 'Response trend' }),
         headers: [
           t('print.columns.date', { defaultValue: 'Date' }),
-          t('print.columns.averageRating', { defaultValue: 'Average Rating' }),
+          t('print.columns.averageRating', { defaultValue: 'Average rating' }),
           t('print.columns.responses', { defaultValue: 'Responses' }),
         ],
         rows: data.trend.map((point) => [point.date, point.averageRating ?? '', point.responseCount]),
       },
       {
-        title: t('print.sections.distribution', { defaultValue: 'Satisfaction Distribution' }),
+        title: t('print.sections.distribution', { defaultValue: 'Satisfaction distribution' }),
         headers: [
           t('print.columns.rating', { defaultValue: 'Rating' }),
           t('print.columns.responses', { defaultValue: 'Responses' }),
@@ -48,7 +48,7 @@ export function buildSurveyDashboardCsv(data: SurveyDashboardData, t: Translator
         rows: data.distribution.map((bucket) => [bucket.rating, bucket.count, bucket.percentage]),
       },
       {
-        title: t('print.sections.recentResponses', { defaultValue: 'Recent Responses' }),
+        title: t('print.sections.recentResponses', { defaultValue: 'Recent responses' }),
         headers: [
           t('print.columns.submitted', { defaultValue: 'Submitted' }),
           t('print.columns.ticket', { defaultValue: 'Ticket' }),

@@ -613,7 +613,7 @@
       "descriptionPlaceholder": "Ponownie używalny pakiet zawężania dla określonego zespołu, grupy klientów lub workflow."
     },
     "clone": {
-      "copySuffix": "{{name}} Kopia"
+      "copySuffix": "{{name}} kopia"
     },
     "errors": {
       "loadBundles": "Nie udało się załadować pakietów.",
@@ -683,7 +683,7 @@
   },
   "emailLogs": {
     "page": {
-      "title": "Dzienniki Email",
+      "title": "Dzienniki email",
       "description": "Przeglądaj aktywność wychodzących wiadomości email i rozwiązuj problemy z dostarczaniem powiadomień."
     },
     "metrics": {
@@ -696,7 +696,7 @@
       "endDate": "Data końcowa",
       "status": "Status",
       "recipient": "Odbiorca",
-      "recipientPlaceholder": "Szukaj Email…",
+      "recipientPlaceholder": "Szukaj email…",
       "ticket": "Zgłoszenie",
       "ticketPlaceholder": "Nr zgłoszenia…",
       "statusOptions": {
@@ -720,7 +720,7 @@
     "refresh": "Odśwież",
     "close": "Zamknij",
     "detail": {
-      "title": "Szczegóły dziennika Email",
+      "title": "Szczegóły dziennika email",
       "noSubject": "Brak tematu",
       "sentAt": "Wysłano",
       "status": "Status",

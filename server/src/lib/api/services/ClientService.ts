@@ -564,7 +564,7 @@ export class ClientService extends BaseService<IClient> {
       .first();
     if (isDefaultClient) {
       throw new ValidationError(
-        'Cannot delete the default client. Please set another client as default in General Settings first.'
+        'Cannot delete the default client. Please set another client as default in General settings first.'
       );
     }
 

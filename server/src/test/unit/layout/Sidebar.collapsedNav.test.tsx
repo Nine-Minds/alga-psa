@@ -65,7 +65,7 @@ describe('collapsed rail sub-items', () => {
   it('shows no sub-item labels until the section is opened', () => {
     renderSidebar();
 
-    expect(screen.queryByText('Recurring Tickets')).toBeNull();
+    expect(screen.queryByText('Recurring tickets')).toBeNull();
   });
 
   it('opens a flyout with full-text sub-item labels when the section icon is clicked', async () => {
@@ -75,12 +75,12 @@ describe('collapsed rail sub-items', () => {
     await user.click(within(sectionRow('menu-tickets')).getByRole('button'));
 
     const flyout = await screen.findByLabelText('Tickets');
-    expect(within(flyout).getByText('All Tickets')).toBeTruthy();
-    expect(within(flyout).getByText('Recurring Tickets')).toBeTruthy();
-    expect(within(flyout).getByText('Ticket Templates')).toBeTruthy();
-    expect(within(flyout).getByText('Canned Responses')).toBeTruthy();
+    expect(within(flyout).getByText('All tickets')).toBeTruthy();
+    expect(within(flyout).getByText('Recurring tickets')).toBeTruthy();
+    expect(within(flyout).getByText('Ticket templates')).toBeTruthy();
+    expect(within(flyout).getByText('Canned responses')).toBeTruthy();
     // Each label is a real link, so the flyout is the way to the page too.
-    expect(within(flyout).getByText('Recurring Tickets').closest('a')?.getAttribute('href'))
+    expect(within(flyout).getByText('Recurring tickets').closest('a')?.getAttribute('href'))
       .toBe('/msp/tickets/recurring');
   });
 

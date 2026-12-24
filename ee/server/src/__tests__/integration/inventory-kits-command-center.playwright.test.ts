@@ -162,7 +162,7 @@ test('Inventory Kits command center end-to-end workflow', async ({ page }) => {
 
     await page.locator('#kit-create-sales-order-link').click();
     await page.waitForURL(/\/msp\/inventory\/sales-orders\?create=1&service_id=/);
-    await expect(page.getByRole('dialog', { name: 'Add Sales Order' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Add sales order' })).toBeVisible();
     await expect(page.locator('#sales-order-line-0')).toContainText(kitName);
     await expect(page.locator('#sales-order-line-0')).toContainText('Calculated from components');
 

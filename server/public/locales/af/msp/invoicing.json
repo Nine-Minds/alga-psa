@@ -1669,7 +1669,7 @@
       "layoutMode": {
         "flex": {
           "label": "Stapel",
-          "tooltip": "Stapel (Flex)"
+          "tooltip": "Stapel (flex)"
         },
         "grid": {
           "label": "Rooster",
@@ -1846,8 +1846,8 @@
       "flexItemHint": "Hierdie instellings bepaal hoe die item die beskikbare {{axis}} met ander items in die stapel deel (rigting: {{direction}}).",
       "flexBehavior": "Gedrag vir {{axis}}",
       "flexBehaviorAria": "Gedrag vir {{axis}}: {{preset}}",
-      "flexCustomNotice": "Hierdie item het pasgemaakte Flex-waardes. Kies ’n voorinstelling om dit te vereenvoudig of pas die gevorderde waardes hieronder aan.",
-      "advancedFlexValues": "Gevorderde Flex-waardes",
+      "flexCustomNotice": "Hierdie item het pasgemaakte flex-waardes. Kies ’n voorinstelling om dit te vereenvoudig of pas die gevorderde waardes hieronder aan.",
+      "advancedFlexValues": "Gevorderde flex-waardes",
       "flexGrow": "Gebruik ekstra ruimte",
       "flexShrink": "Laat krimp toe",
       "flexBasis": "Voorkeurgrootte vir {{axis}}",
@@ -2142,7 +2142,7 @@
             },
             "display": {
               "options": {
-                "flex": "Stapel (Flex)",
+                "flex": "Stapel (flex)",
                 "grid": "Rooster"
               }
             }

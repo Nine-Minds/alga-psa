@@ -73,7 +73,7 @@ export default function StopwatchHeaderIndicator() {
   const isTicket = session.work_item_type === 'ticket' && !!session.work_item_id;
   const label = session.ticket_number
     ? `#${session.ticket_number}${session.work_item_title ? ` ${session.work_item_title}` : ''}`
-    : session.work_item_title || session.project_name || t('header.stopwatch.untitled', { defaultValue: 'Stopwatch' });
+    : session.work_item_title || session.project_name || t('header.stopwatch.untitled', { defaultValue: 'Untitled' });
   const clock = formatStopwatchClock(elapsedMs);
   const href = isTicket ? `/msp/tickets/${session.work_item_id}` : null;
 

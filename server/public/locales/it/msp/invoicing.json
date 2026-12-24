@@ -15,7 +15,7 @@
       "filterPlaceholder": "Filtra le righe pronte per la fatturazione",
       "dateRange": "Finestra fattura",
       "search": "Cerca",
-      "groupedPreviewUnavailable": "L'anteprima supporta selezioni raggruppate; La funzione \"Genera da anteprima\" diretta rimane solo a selezione singola.",
+      "groupedPreviewUnavailable": "L'anteprima supporta selezioni raggruppate; la funzione \"Genera da anteprima\" diretta rimane solo a selezione singola.",
       "selectionHintCombined": "1 fattura se selezionato dal genitore",
       "selectionHintSeparate": "Seleziona gli elementi individualmente",
       "needsApproval": {
@@ -1217,8 +1217,8 @@
     "title": "Invia e-mail di fatturazione",
     "loading": "Caricamento delle informazioni sul destinatario...",
     "summary": {
-      "invoices_one": "{{count}} Fattura",
-      "invoices_other": "{{count}} Fatture",
+      "invoices_one": "{{count}} fattura",
+      "invoices_other": "{{count}} fatture",
       "readyToSend_one": "{{count}} pronto per l'invio",
       "readyToSend_other": "{{count}} pronto per l'invio",
       "missingEmail_one": "{{count}} e-mail mancante",
@@ -1368,7 +1368,7 @@
       "rate": "Tariffa",
       "amount": "Importo",
       "salesOrder": "Ordine di vendita",
-      "cogsMargin": "Costo del venduto / Margine"
+      "cogsMargin": "Costo del venduto / margine"
     },
     "labels": {
       "contractSubtotal": "Totale parziale del contratto:",
@@ -1669,7 +1669,7 @@
       "layoutMode": {
         "flex": {
           "label": "Pila",
-          "tooltip": "Pila (Flex)"
+          "tooltip": "Pila (flex)"
         },
         "grid": {
           "label": "Griglia",
@@ -2142,7 +2142,7 @@
             },
             "display": {
               "options": {
-                "flex": "Pila (Flex)",
+                "flex": "Pila (flex)",
                 "grid": "Griglia"
               }
             }
@@ -3104,7 +3104,7 @@
       "salesOrder": "Ordine di vendita",
       "packingSlip": "Documento di trasporto",
       "pickList": "Lista di prelievo",
-      "workTag": "Etichetta di lavoro / Etichetta",
+      "workTag": "Etichetta di lavoro / etichetta",
       "stagingManifest": "Distinta di imballaggio",
       "rmaReturnSlip": "Bolla di reso RMA"
     },

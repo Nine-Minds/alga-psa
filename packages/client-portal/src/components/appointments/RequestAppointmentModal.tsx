@@ -636,7 +636,7 @@ export function RequestAppointmentModal({
                 {timeSlots.length === 0 ? (
                   <div className="p-4 bg-[rgb(var(--color-border-50))] border border-[rgb(var(--color-border-200))] rounded-lg text-center text-[rgb(var(--color-text-600))]">
                     <Clock className="h-8 w-8 text-[rgb(var(--color-text-400))] mx-auto mb-2" />
-                    <p className="text-sm">{t('step3.noTimeSlotsAvailable') || 'No time slots available for this date'}</p>
+                    <p className="text-sm">{t('step3.noTimeSlotsAvailable') || 'No time slots available for this date. Please select a different date.'}</p>
                   </div>
                 ) : (
                   <div className="grid grid-cols-3 gap-2">

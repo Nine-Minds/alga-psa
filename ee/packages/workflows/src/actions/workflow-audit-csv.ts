@@ -127,12 +127,12 @@ const pickFirst = (...values: unknown[]): string => {
 };
 
 const operationFallbackLabel = (operation: string): string => {
-  const parts = operation
+  const label = operation
     .split('_')
     .map((part) => part.trim())
     .filter(Boolean)
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1));
-  return parts.length ? parts.join(' ') : 'Workflow audit event';
+    .join(' ');
+  return label ? label.charAt(0).toUpperCase() + label.slice(1) : 'Workflow audit event';
 };
 
 const summarizeUnmappedValue = (value: unknown): string | null => {

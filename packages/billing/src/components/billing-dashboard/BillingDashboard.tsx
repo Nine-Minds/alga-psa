@@ -221,7 +221,7 @@ const BillingDashboard: React.FC<BillingDashboardProps> = ({
         <Alert variant="destructive" id="marketplace-issues-access-denied">
           <AlertDescription>
             {t('marketplaceIssues.accessDeniedDescription', {
-              defaultValue: 'You do not have permission to view the Marketplace Billing Issue Queue.',
+              defaultValue: 'You do not have permission to view the Marketplace billing issue queue.',
             })}
           </AlertDescription>
         </Alert>
@@ -269,7 +269,7 @@ const BillingDashboard: React.FC<BillingDashboardProps> = ({
         <Tabs.Content value="quote-business-templates">
             <div className="space-y-4">
               <h2 className="text-2xl font-bold">
-                {t('dashboard.quoteTemplatesHeading', { defaultValue: 'Quote Templates' })}
+                {t('dashboard.quoteTemplatesHeading', { defaultValue: 'Quote templates' })}
               </h2>
               <QuoteTemplatesList
                 onEdit={(id) => router.push(`/msp/billing?tab=quotes&quoteId=${id}&mode=edit`)}

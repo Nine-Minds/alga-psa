@@ -65,7 +65,7 @@ export default function TimeUtilizationView({ range, onWindowLoaded }: { range: 
   }));
   const byWorkType = report.byWorkType.map(bucket => ({ ...bucket, label: reportBucketLabel(bucket, t) }));
   const byService = report.byService.map(bucket => ({ ...bucket, label: reportBucketLabel(bucket, t) }));
-  const printTitle = t('reportsPage.reportCatalog.timeUtilization.title', { defaultValue: 'Time Utilization' });
+  const printTitle = t('reportsPage.reportCatalog.timeUtilization.title', { defaultValue: 'Time utilization' });
   const printSubtitle = rangeSubtitle(report, t, formatDay);
 
   type ByUserRow = (typeof report.byUser)[number];
@@ -146,7 +146,7 @@ export function buildCsv(report: TimeUtilizationReport, t: TranslateFn): CsvDocu
     filename: csvFilename(['time-utilization', rangeFilenamePart(report)]),
     sections: [
       {
-        title: t('reportsPage.reportCatalog.timeUtilization.title', { defaultValue: 'Time Utilization' }),
+        title: t('reportsPage.reportCatalog.timeUtilization.title', { defaultValue: 'Time utilization' }),
         headers: [t('reportsPage.table.metric', { defaultValue: 'Metric' }), t('reportsPage.table.value', { defaultValue: 'Value' })],
         rows: [
           [t('reportsPage.metrics.totalHours', { defaultValue: 'Total hours' }), report.summary.totalHours],

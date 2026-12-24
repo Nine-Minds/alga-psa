@@ -130,7 +130,7 @@ describe('RmmVitalsPanel', () => {
       />
     );
 
-    expect(html).toContain('Tanium Criticality');
+    expect(html).toContain('Tanium criticality');
     expect(html).toContain('High');
   });
 });

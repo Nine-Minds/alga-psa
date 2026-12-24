@@ -29,7 +29,7 @@ import {
 
 const ENTITY_TYPE_LABELS: Record<string, string> = {
   ticket: 'Ticket',
-  project_task: 'Project Task',
+  project_task: 'Project task',
   client: 'Client',
   contact: 'Contact',
   asset: 'Asset',
@@ -292,11 +292,11 @@ export default function DocumentTemplatesSettings() {
               disabled={isLoadingSuggested}
             >
               <Download className="w-4 h-4 mr-2" />
-              {isLoadingSuggested ? 'Loading...' : 'Load Suggested Defaults'}
+              {isLoadingSuggested ? 'Loading...' : 'Load suggested defaults'}
             </Button>
             <Button id="default-folders-add-type" onClick={handleAddEntityType} variant="outline">
               <Plus className="w-4 h-4 mr-2" />
-              Add Entity Type
+              Add entity type
             </Button>
           </div>
         </div>
@@ -413,7 +413,7 @@ export default function DocumentTemplatesSettings() {
           <div className="flex gap-2 pt-2">
             <Button id="default-folders-add-type" onClick={handleAddEntityType} variant="outline" size="sm">
               <Plus className="w-4 h-4 mr-2" />
-              Add Entity Type
+              Add entity type
             </Button>
             <Button
               id="default-folders-load-suggested"
@@ -423,7 +423,7 @@ export default function DocumentTemplatesSettings() {
               disabled={isLoadingSuggested}
             >
               <Download className="w-4 h-4 mr-2" />
-              {isLoadingSuggested ? 'Loading...' : 'Load Suggested Defaults'}
+              {isLoadingSuggested ? 'Loading...' : 'Load suggested defaults'}
             </Button>
           </div>
         </div>

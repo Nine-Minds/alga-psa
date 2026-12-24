@@ -303,7 +303,7 @@
   },
   "contactPhoneNumbersEditor": {
     "title": "Numery telefonu",
-    "description": "Edytor numerów telefonu z zarządzaniem typami, walidacją, wartościami domyślnymi i obsługą rozszerzeń",
+    "description": "Dodaj co najmniej jeden numer telefonu i wybierz dokładnie jeden domyślny.",
     "actions": {
       "addPhone": "Dodaj numer"
     },
@@ -354,7 +354,7 @@
     "boardCount_one": "{{count}} tablica",
     "boardCount_other": "{{count}} tablic",
     "title": "Dostęp do portalu",
-    "description": "Zarządzanie dostępem kontaktu do portalu klienta, w tym zaproszeniami i aktualizacją ról",
+    "description": "Zarządzaj dostępem do portalu klienta i uprawnieniami tego kontaktu",
     "loadingDescription": "Ładowanie informacji o portalu...",
     "information": "E-maile z zaproszeniami będą wysyłane z systemu pocztowego Twojej organizacji. Odpowiedzi trafią na domyślny adres e-mail lokalizacji klienta.",
     "activeAccess": "Dostęp do portalu aktywny",

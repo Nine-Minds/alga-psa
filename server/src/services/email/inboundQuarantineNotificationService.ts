@@ -50,7 +50,7 @@ export function buildQuarantineAnnouncement(params: InboundQuarantineNotificatio
   return (
     `Inbound email quarantined on ${mailbox}: a message from ${params.sender || 'an unknown sender'} ` +
     `with subject ${subject} was not added to your PSA because ${describeQuarantineReason(params.reason)}.${ticket} ` +
-    `Review quarantined email in Email Settings.`
+    `Review quarantined email in Email settings.`
   );
 }
 

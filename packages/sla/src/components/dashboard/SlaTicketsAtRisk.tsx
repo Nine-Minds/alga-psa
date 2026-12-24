@@ -28,7 +28,7 @@ export const SlaTicketsAtRisk: React.FC<SlaTicketsAtRiskProps> = ({ data, loadin
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <AlertTriangle className="h-5 w-5 text-amber-500" />
-            {t('sla.dashboard.atRisk.title', { defaultValue: 'Tickets At Risk' })}
+            {t('sla.dashboard.atRisk.title', { defaultValue: 'Tickets at risk' })}
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -48,7 +48,7 @@ export const SlaTicketsAtRisk: React.FC<SlaTicketsAtRiskProps> = ({ data, loadin
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <AlertTriangle className="h-5 w-5 text-amber-500" />
-            {t('sla.dashboard.atRisk.title', { defaultValue: 'Tickets At Risk' })}
+            {t('sla.dashboard.atRisk.title', { defaultValue: 'Tickets at risk' })}
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -88,7 +88,7 @@ export const SlaTicketsAtRisk: React.FC<SlaTicketsAtRiskProps> = ({ data, loadin
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <AlertTriangle className="h-5 w-5 text-amber-500" />
-          {t('sla.dashboard.atRisk.title', { defaultValue: 'Tickets At Risk' })}
+          {t('sla.dashboard.atRisk.title', { defaultValue: 'Tickets at risk' })}
         </CardTitle>
       </CardHeader>
       <CardContent>
@@ -99,8 +99,8 @@ export const SlaTicketsAtRisk: React.FC<SlaTicketsAtRiskProps> = ({ data, loadin
                 <th className="text-left py-2 px-3 text-sm font-medium text-gray-600">{t('sla.dashboard.columns.ticket', { defaultValue: 'Ticket' })}</th>
                 <th className="text-left py-2 px-3 text-sm font-medium text-gray-600">{t('sla.dashboard.columns.client', { defaultValue: 'Client' })}</th>
                 <th className="text-left py-2 px-3 text-sm font-medium text-gray-600">{t('sla.dashboard.columns.priority', { defaultValue: 'Priority' })}</th>
-                <th className="text-left py-2 px-3 text-sm font-medium text-gray-600">{t('sla.dashboard.columns.slaType', { defaultValue: 'SLA Type' })}</th>
-                <th className="text-left py-2 px-3 text-sm font-medium text-gray-600">{t('sla.dashboard.columns.timeRemaining', { defaultValue: 'Time Remaining' })}</th>
+                <th className="text-left py-2 px-3 text-sm font-medium text-gray-600">{t('sla.dashboard.columns.slaType', { defaultValue: 'SLA type' })}</th>
+                <th className="text-left py-2 px-3 text-sm font-medium text-gray-600">{t('sla.dashboard.columns.timeRemaining', { defaultValue: 'Time remaining' })}</th>
                 <th className="text-left py-2 px-3 text-sm font-medium text-gray-600">{t('sla.dashboard.columns.progress', { defaultValue: 'Progress' })}</th>
               </tr>
             </thead>
