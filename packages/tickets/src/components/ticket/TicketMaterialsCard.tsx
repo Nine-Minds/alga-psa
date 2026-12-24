@@ -558,6 +558,7 @@ export default function TicketMaterialsCard({
                         key={priceCurrency}
                         id={`${id}-price-input`}
                         currencyCode={priceCurrency}
+                        allowNegative={false}
                         value={zeroRate ? 0 : priceMajor}
                         onChange={(major) => {
                           if (catalog.status === 'ready') setPriceDraft({ catalog, currency: selectedCurrency, major });

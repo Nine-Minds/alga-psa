@@ -13,6 +13,7 @@ interface CurrencyInputProps {
   value?: number;
   onChange?: (value: number | undefined) => void;
   currencyCode?: string;
+  allowNegative?: boolean;
   disabled?: boolean;
   required?: boolean;
   placeholder?: string;
@@ -76,6 +77,7 @@ export function CurrencyInput({
   value,
   onChange,
   currencyCode = 'USD',
+  allowNegative = true,
   disabled = false,
   required,
   placeholder,
@@ -89,6 +91,8 @@ export function CurrencyInput({
   // Emit the same currency precision that blur displays, including submission before blur.
   const parseValue = (raw: string) => {
     const numeric = parseCurrencyValue(raw, locale);
+    // Check before currency rounding can turn a negative fraction into zero.
+    if (!allowNegative && numeric < 0) return NaN;
     return Number.isFinite(numeric)
       ? parseCurrencyValue(formatCurrencyValue(numeric, locale, currencyCode), locale)
       : NaN;

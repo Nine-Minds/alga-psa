@@ -142,6 +142,7 @@ export default function TicketChargeEditDialog({
               contractSelection={contractSelection} disabled={saving} />
             <Label htmlFor={`${id}-rate-input`}>{t('materials.rate', 'Rate')}</Label>
             <CurrencyInput id={`${id}-rate-input`} currencyCode={pricing.currency} disabled={saving || zeroRate}
+              allowNegative={false}
               value={zeroRate ? 0 : billableRate} onChange={setBillableRate} />
           </>}
           {error && <p role="alert" className="text-sm text-[rgb(var(--badge-error-text))]">{error}</p>}

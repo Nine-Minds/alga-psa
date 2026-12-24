@@ -395,6 +395,77 @@ const priceSymbol = (symbol: string) => within(price().parentElement!).getByText
 const modeSelect = () => document.getElementById('ticket-materials-card-billing-mode-select') as HTMLSelectElement;
 const contractSelect = () => screen.getByLabelText('materials.contract');
 
+describe.each(['Add', 'Edit'])('Billable material %s', (editor) => {
+  it.each([
+    { currency: 'USD', negative: '-0.001', submission: 'click', correction: '0', rate: 0 },
+    { currency: 'USD', negative: '-0.001', submission: 'Enter', correction: '0', rate: 0 },
+    { currency: 'USD', negative: '-0.001', submission: 'click', correction: '22.567', rate: 2257 },
+    { currency: 'USD', negative: '-0.001', submission: 'Enter', correction: '22.567', rate: 2257 },
+    { currency: 'JPY', negative: '-0.1', submission: 'click', correction: '22.567', rate: 23 },
+    { currency: 'KWD', negative: '-0.0001', submission: 'Enter', correction: '22.5678', rate: 22568 },
+  ])('rejects $negative $currency by $submission and accepts $correction', async ({
+    currency, negative, submission, correction, rate,
+  }) => {
+    const user = userEvent.setup();
+    const adding = editor === 'Add';
+    if (adding) {
+      state.materials.getServicePrices.mockResolvedValue([
+        { currency_code: 'USD', rate: 2500 }, { currency_code: 'JPY', rate: 25 }, { currency_code: 'KWD', rate: 25000 },
+      ]);
+      await openAddForm();
+      const select = document.getElementById('ticket-materials-card-currency-select');
+      if (!select) throw new Error('Expected a currency selector');
+      fireEvent.change(select, { target: { value: currency } });
+    } else {
+      state.materials.listTicketMaterials.mockResolvedValue([{
+        ticket_material_id: 'm1', service_name: 'Widget', quantity: 1, rate: 2500,
+        currency_code: currency, billing_mode: 'billable', is_billed: false,
+      }]);
+      render(<TicketMaterialsCard ticketId="ticket-1" clientId="client-1" />);
+      await user.click(await screen.findByRole('button', { name: 'chargeEdit.edit' }));
+    }
+    const input = adding ? price() : screen.getByLabelText('materials.rate');
+    const save = adding ? addButton() : screen.getByRole('button', { name: 'actions.saveChanges' });
+    const submit = async () => {
+      expect(input).toHaveFocus();
+      if (submission === 'Enter') {
+        await user.keyboard('{Enter}');
+      } else {
+        await user.tab();
+        expect(input).not.toHaveFocus();
+        await user.click(save);
+      }
+    };
+
+    await user.clear(input);
+    await user.type(input, negative);
+    await submit();
+    expect(state.materials.addTicketMaterial).not.toHaveBeenCalled();
+    expect(state.materials.updateTicketMaterial).not.toHaveBeenCalled();
+    expect(save).toBeDisabled();
+    // Exercise the submit handler even if the browser suppresses implicit submission.
+    const form = input.closest('form');
+    if (!form) throw new Error('Expected a material form');
+    fireEvent.submit(form);
+    expect(state.materials.addTicketMaterial).not.toHaveBeenCalled();
+    expect(state.materials.updateTicketMaterial).not.toHaveBeenCalled();
+
+    await user.clear(input);
+    await user.type(input, correction);
+    expect(save).toBeEnabled();
+    await submit();
+    if (adding) {
+      await waitFor(() => expect(state.materials.addTicketMaterial).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ billing_mode: 'billable', currency_code: currency, rate }),
+      ));
+    } else {
+      await waitFor(() => expect(state.materials.updateTicketMaterial).toHaveBeenCalledExactlyOnceWith(
+        'm1', { quantity: 1, description: '', rate },
+      ));
+    }
+  });
+});
+
 describe('ticket material add form: billing mode, price and ownership', () => {
   it.each([
     { raw: '22,50', submission: 'click' }, { raw: '22.50', submission: 'click' },

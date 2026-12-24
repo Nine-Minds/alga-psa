@@ -95,6 +95,26 @@ describe('CurrencyInput component', () => {
     mockLocale = 'en';
   });
 
+  it.each([
+    ['fr', '-0,001', '1,235'],
+    ['fr', '-0.001', '1.235'],
+    ['sv', '−0,001', '1,235'],
+    ['sv', '-0,001', '1,235'],
+  ])('checks the sign before rounding %s input %s when negatives are disabled', (locale, negative, positive) => {
+    mockLocale = locale;
+    const onChange = vi.fn();
+    render(<CurrencyInput id="c" allowNegative={false} onChange={onChange} />);
+    const input = screen.getByRole('textbox') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: negative } });
+    expect(onChange).toHaveBeenLastCalledWith(undefined);
+    fireEvent.blur(input);
+    expect(input.value).toBe('');
+    fireEvent.change(input, { target: { value: positive } });
+    expect(onChange).toHaveBeenLastCalledWith(1.24);
+    fireEvent.blur(input);
+    expect(input.value).toBe('1,24');
+  });
+
   it('formats initial value per locale (de: 1.234,56 / fr: 1 234,56)', () => {
     mockLocale = 'de';
     const { unmount } = render(<CurrencyInput id="c" value={1234.56} />);
