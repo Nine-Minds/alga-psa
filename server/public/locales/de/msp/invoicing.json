@@ -339,7 +339,8 @@
         "status": "Status"
       },
       "nextInvoice": "Wird mit der nächsten Rechnung abgerechnet",
-      "outsideLookback": "Außerhalb des Rückblickzeitraums — nicht abgerechnet"
+      "outsideLookback": "Außerhalb des Rückblickzeitraums — nicht abgerechnet",
+      "lineInactive": "Vertragszeile inaktiv — nicht abgerechnet"
     },
     "billingProfile": {
       "label": "Abrechnungsprofil — {{client}}, Rechnung {{index}}",

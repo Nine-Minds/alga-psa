@@ -339,7 +339,8 @@
         "status": "Status"
       },
       "nextInvoice": "Word op die volgende faktuur ingesluit",
-      "outsideLookback": "Buite die terugbliktydperk — nie gefaktureer nie"
+      "outsideLookback": "Buite die terugbliktydperk — nie gefaktureer nie",
+      "lineInactive": "Kontrakreël onaktief — nie gefaktureer nie"
     },
     "billingProfile": {
       "label": "Faktureringsprofiel — {{client}}, faktuur {{index}}",

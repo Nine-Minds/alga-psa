@@ -339,7 +339,8 @@
         "status": "Status"
       },
       "nextInvoice": "Faktureras på nästa faktura",
-      "outsideLookback": "Utanför tillbakablicksperioden — faktureras inte"
+      "outsideLookback": "Utanför tillbakablicksperioden — faktureras inte",
+      "lineInactive": "Avtalsraden är inaktiv — faktureras inte"
     },
     "billingProfile": {
       "label": "Faktureringsprofil — {{client}}, faktura {{index}}",

@@ -339,7 +339,8 @@
         "status": "Status"
       },
       "nextInvoice": "Wordt gefactureerd op de volgende factuur",
-      "outsideLookback": "Buiten de terugkijkperiode — niet gefactureerd"
+      "outsideLookback": "Buiten de terugkijkperiode — niet gefactureerd",
+      "lineInactive": "Contractregel inactief — niet gefactureerd"
     },
     "billingProfile": {
       "label": "Facturatieprofiel — {{client}}, factuur {{index}}",

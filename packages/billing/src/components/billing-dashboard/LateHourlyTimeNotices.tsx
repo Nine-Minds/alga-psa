@@ -14,8 +14,8 @@ interface LateHourlyTimeNoticesProps {
 
 /**
  * Approved hourly time dated inside a service period an issued invoice already
- * closed. Entries inside the lookback bill on the next invoice; older ones are
- * listed so an operator can see them, but are not billed.
+ * closed. Entries inside the lookback bill on the next invoice; older ones and
+ * those on an inactive line are listed so an operator can see them, but are not billed.
  */
 export function LateHourlyTimeNotices({ notices }: LateHourlyTimeNoticesProps) {
   const { t } = useTranslation('msp/invoicing');
@@ -26,7 +26,7 @@ export function LateHourlyTimeNotices({ notices }: LateHourlyTimeNoticesProps) {
   const day = (iso: string) => formatDate(iso, { timeZone: 'UTC', year: 'numeric', month: 'short', day: 'numeric' });
   const hours = (minutes: number) => (minutes / 60).toFixed(2);
   const waiting = notices.filter((notice) => notice.disposition === 'next_invoice').length;
-  const outside = notices.length - waiting;
+  const outside = notices.filter((notice) => notice.disposition === 'outside_lookback').length;
 
   return (
     <Alert variant="info" className="mb-4" data-testid="late-hourly-time-notices">
@@ -84,9 +84,16 @@ export function LateHourlyTimeNotices({ notices }: LateHourlyTimeNoticesProps) {
                 {
                   title: t('automaticInvoices.lateTime.columns.status', { defaultValue: 'Status' }),
                   dataIndex: 'disposition',
-                  render: (value) => value === 'outside_lookback'
-                    ? <Badge variant="warning">{t('automaticInvoices.lateTime.outsideLookback', { defaultValue: 'Outside lookback — not billed' })}</Badge>
-                    : <Badge variant="info">{t('automaticInvoices.lateTime.nextInvoice', { defaultValue: 'Bills on next invoice' })}</Badge>,
+                  render: (value) => {
+                    switch (value as ILateHourlyTimeNotice['disposition']) {
+                      case 'line_inactive':
+                        return <Badge variant="warning">{t('automaticInvoices.lateTime.lineInactive', { defaultValue: 'Contract line inactive — not billed' })}</Badge>;
+                      case 'outside_lookback':
+                        return <Badge variant="warning">{t('automaticInvoices.lateTime.outsideLookback', { defaultValue: 'Outside lookback — not billed' })}</Badge>;
+                      default:
+                        return <Badge variant="info">{t('automaticInvoices.lateTime.nextInvoice', { defaultValue: 'Bills on next invoice' })}</Badge>;
+                    }
+                  },
                 },
               ]}
             />

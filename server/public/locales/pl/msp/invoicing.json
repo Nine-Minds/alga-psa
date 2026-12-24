@@ -359,7 +359,8 @@
         "status": "Status"
       },
       "nextInvoice": "Zostanie rozliczony na następnej fakturze",
-      "outsideLookback": "Poza okresem wstecznym — nie rozliczono"
+      "outsideLookback": "Poza okresem wstecznym — nie rozliczono",
+      "lineInactive": "Wiersz kontraktu nieaktywny — nie rozliczono"
     },
     "billingProfile": {
       "label": "Profil rozliczeniowy — {{client}}, faktura {{index}}",

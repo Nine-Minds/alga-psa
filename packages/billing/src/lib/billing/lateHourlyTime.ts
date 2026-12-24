@@ -155,8 +155,9 @@ export async function loadCarriedForwardWindows(
 
 /**
  * Approved, uninvoiced hourly entries assigned to a contract line and dated in a
- * CLOSED window: those that will bill on the next invoice, and those older than
- * the lookback (listed as `outside_lookback`; they are not billed).
+ * CLOSED window: those that will bill on the next invoice, those older than the
+ * lookback (`outside_lookback`) and those whose line is inactive (`line_inactive`).
+ * The last two are not billed and are listed so the time stays visible.
  */
 export async function findLateApprovedHourlyTime(
   knex: Knex,
@@ -192,6 +193,7 @@ export async function findLateApprovedHourlyTime(
     knex.raw('COALESCE(t.client_id, p.client_id) as client_id'),
     'c.client_name',
     'cl.contract_line_name',
+    'cl.is_active as line_is_active',
     'sc.service_name',
     't.ticket_number',
     't.title as ticket_title',
@@ -246,10 +248,13 @@ export async function findLateApprovedHourlyTime(
       closedPeriodEnd: window.source.servicePeriodEnd,
       closedByInvoiceNumber: window.invoiceNumber,
       closedByInvoiceStatus: window.invoiceStatus,
-      disposition: startDay(entry.start_time) >= cutoff ? 'next_invoice' : 'outside_lookback',
+      disposition: entry.line_is_active === false
+        ? 'line_inactive'
+        : startDay(entry.start_time) >= cutoff ? 'next_invoice' : 'outside_lookback',
     });
   }
+  const order: Array<ILateHourlyTimeNotice['disposition']> = ['next_invoice', 'line_inactive', 'outside_lookback'];
   return notices.sort((a, b) =>
-    a.disposition === b.disposition ? a.workDate.localeCompare(b.workDate) : a.disposition === 'next_invoice' ? -1 : 1,
+    order.indexOf(a.disposition) - order.indexOf(b.disposition) || a.workDate.localeCompare(b.workDate),
   );
 }

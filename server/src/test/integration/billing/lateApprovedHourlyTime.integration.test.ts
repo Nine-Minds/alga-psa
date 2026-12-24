@@ -441,6 +441,25 @@ describe('late approved hourly time in an already-invoiced service period', () =
     expect((oldRow as any).invoiced).toBe(false);
   }, HOOK_TIMEOUT);
 
+  it('reports late time as not billed while its line is removed, and as waiting once the line is active again', async () => {
+    const { ContractLineService } = await import('@/lib/api/services/ContractLineService');
+    const service = new ContractLineService();
+    vi.spyOn(service as any, 'getKnex').mockImplementation(async () => ({ knex: db, tenant: tenantId }));
+    const context = {
+      tenant: tenantId, userId: currentUser.user_id,
+      user: { ...currentUser, tenant: tenantId, roles: [{ role_name: 'Admin' }] },
+    } as any;
+    const fixture = await seedHourlyClient();
+    await issueDecember(fixture, true);
+    const entry = await logApprovedHours(fixture, '2024-12-20T10:00:00Z', 60);
+
+    await service.unassignPlanFromClient(fixture.contractLineId, context);
+    expect(await late(fixture.clientId)).toMatchObject([{ entryId: entry.entry_id, disposition: 'line_inactive' }]);
+
+    await service.setPlanActivation(fixture.contractLineId, { is_active: true } as any, context);
+    expect(await late(fixture.clientId)).toMatchObject([{ entryId: entry.entry_id, disposition: 'next_invoice' }]);
+  }, HOOK_TIMEOUT);
+
   it('a second generation run adds no late line and leaves the total unchanged', async () => {
     const fixture = await seedHourlyClient();
     await issueDecember(fixture, true);

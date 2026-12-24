@@ -339,7 +339,8 @@
         "status": "Stato"
       },
       "nextInvoice": "Verrà fatturato nella prossima fattura",
-      "outsideLookback": "Oltre il periodo di retrospettiva — non fatturato"
+      "outsideLookback": "Oltre il periodo di retrospettiva — non fatturato",
+      "lineInactive": "Riga di contratto inattiva — non fatturato"
     },
     "billingProfile": {
       "label": "Profilo di fatturazione — {{client}}, fattura {{index}}",

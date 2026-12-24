@@ -291,6 +291,7 @@ export interface IBillingCharge extends TenantEntity {
  * Approved, uninvoiced hourly time dated inside a service period an issued
  * invoice already closed. `next_invoice`: bills on the line's next invoice.
  * `outside_lookback`: older than the lookback; listed for the operator but not billed.
+ * `line_inactive`: the line was removed or deactivated, so no next invoice reads it.
  */
 export interface ILateHourlyTimeNotice {
   entryId: string;
@@ -307,7 +308,7 @@ export interface ILateHourlyTimeNotice {
   closedPeriodEnd: ISO8601String;
   closedByInvoiceNumber: string | null;
   closedByInvoiceStatus: string | null;
-  disposition: 'next_invoice' | 'outside_lookback';
+  disposition: 'next_invoice' | 'outside_lookback' | 'line_inactive';
 }
 
 export interface ILateServicePeriodSource {

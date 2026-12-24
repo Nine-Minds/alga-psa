@@ -339,7 +339,8 @@
         "status": "Status"
       },
       "nextInvoice": "Será faturado na próxima fatura",
-      "outsideLookback": "Fora do período de retroação — não faturado"
+      "outsideLookback": "Fora do período de retroação — não faturado",
+      "lineInactive": "Linha de contrato inativa — não faturado"
     },
     "billingProfile": {
       "label": "Perfil de faturamento — {{client}}, fatura {{index}}",

@@ -376,7 +376,8 @@
         "status": "Estado"
       },
       "nextInvoice": "Se factura en la próxima factura",
-      "outsideLookback": "Fuera del período de revisión — no se factura"
+      "outsideLookback": "Fuera del período de revisión — no se factura",
+      "lineInactive": "Línea de contrato inactiva — no se factura"
     },
     "billingProfile": {
       "label": "Perfil de facturación — {{client}}, factura {{index}}",

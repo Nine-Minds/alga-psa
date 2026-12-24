@@ -339,7 +339,8 @@
         "status": "Status"
       },
       "nextInvoice": "Bills on next invoice",
-      "outsideLookback": "Outside lookback — not billed"
+      "outsideLookback": "Outside lookback — not billed",
+      "lineInactive": "Contract line inactive — not billed"
     },
     "billingProfile": {
       "label": "Billing profile — {{client}}, invoice {{index}}",
