@@ -271,11 +271,15 @@ async function hasRefundFailureConflict(
   db: ReturnType<typeof tenantDb>,
   idsByConnection: ReadonlyMap<string, string[]>,
   pendingTransactions: readonly [string, string][],
+  excludedFailures: readonly [string, string][] = [],
 ) {
   if (!idsByConnection.size && !pendingTransactions.length) return false;
 
   const failures = db.table('algapay_transaction_identities as refund')
     .where('refund.transaction_kind', 'refund_failed').whereNotNull('refund.applied_at');
+  if (excludedFailures.length) {
+    failures.whereNotIn(['refund.connection_id', 'refund.transaction_id'], excludedFailures);
+  }
   if (pendingTransactions.length) {
     const claimed = failures.clone().whereIn(['refund.connection_id', 'refund.transaction_id'], pendingTransactions);
     db.tenantJoin(claimed, 'algapay_transaction_identities as original', 'refund.original_transaction_id', 'original.transaction_id', {
@@ -810,22 +814,49 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
       legacy.pendingRefundIds, legacy.failureIdsByConnection,
       [...verifiedPostingKeys, ...refundTransactionKeys]),
     'Reconcile conflicting ownership of an AlgaPay refund.');
-  // Reconciled failure aliases must not conflict with their own outcome.
+  // A failure releases the reservation but retains ownership of its refund ID.
+  // Exclude local outcomes only when comparing failures with other failures.
+  const localFailureKeys: [string, string][] = refundFailures.map(row => [row.connection_id, row.transaction_id]);
   const postedOrPendingIds = new Map(refundIdsByConnection);
   for (const [connection, ids] of legacy.pendingRefundIds) {
     postedOrPendingIds.set(connection, [...(refundIdsByConnection.get(connection) ?? []), ...ids]);
   }
   requireEvidence(!await hasRefundFailureConflict(db, postedOrPendingIds, pendingTransactions)
+    && !await hasRefundFailureConflict(db, legacy.failureIdsByConnection, [], localFailureKeys)
     && !await hasRefundPostingConflict(db, legacy.failureIdsByConnection),
     'Reconcile a refund claim with a conflicting failure.');
 
+  // Snapshot discrepancies may have no inbox event or known original transaction.
+  // Match their history against the same connection-scoped identities as inbox events.
+  const evidenceByConnection = Array.from(settlementsByConnection, ([connection_id, settlements]) => ({
+    connection_id, settlements,
+    refundIds: [...new Set([
+      ...(claimedIds.get(connection_id) ?? []),
+      ...(legacy.failureIdsByConnection.get(connection_id) ?? []),
+    ])],
+    disputeIds: disputes.filter(row => row.connection_id === connection_id).map(row => row.dispute_id),
+  }));
   const evidenceTransactionKeys = [...transactionKeys, ...disputeTransactionKeys, ...refundTransactionKeys];
   const discrepancies = await pay.reconciliationDiscrepancies()
-    .andWhere(query => query.where({ invoice_id: invoiceId })
-      .orWhereIn(['connection_id', 'delegation_id'], delegationKeys)
-      .orWhereIn(['connection_id', 'transaction_id'], evidenceTransactionKeys)
-      .orWhereIn(['connection_id', 'original_transaction_id'], evidenceTransactionKeys)
-      .orWhereIn(['connection_id', 'allocation_id'], [...allocationKeys, ...disputeAllocationKeys]));
+    .andWhere(query => {
+      query.where({ invoice_id: invoiceId })
+        .orWhereIn(['connection_id', 'delegation_id'], delegationKeys)
+        .orWhereIn(['connection_id', 'transaction_id'], evidenceTransactionKeys)
+        .orWhereIn(['connection_id', 'original_transaction_id'], evidenceTransactionKeys)
+        .orWhereIn(['connection_id', 'allocation_id'], [...allocationKeys, ...disputeAllocationKeys]);
+      for (const { connection_id, refundIds, disputeIds } of evidenceByConnection) {
+        if (!refundIds.length && !disputeIds.length) continue;
+        query.orWhere(match => match.where({ connection_id }).whereRaw(`EXISTS (
+          SELECT 1 FROM jsonb_array_elements(
+            CASE WHEN jsonb_typeof(history) = 'array' THEN history ELSE '[]'::jsonb END
+          ) AS entry
+          WHERE (jsonb_typeof(entry->'metadata'->'refund_id') = 'string'
+            AND btrim(entry->'metadata'->>'refund_id', ?) = ANY(?::text[]))
+          OR (jsonb_typeof(entry->'metadata'->'dispute_id') = 'string'
+            AND entry->'metadata'->>'dispute_id' = ANY(?::text[]))
+        )`, [REFUND_REFERENCE_WHITESPACE, refundIds, disputeIds]));
+      }
+    });
   requireEvidence(discrepancies.every(row => row.status === 'resolved' || row.conflict_kind === 'payout_failed'
     || matchesVerifiedOpening(row)), 'Resolve the outstanding AlgaPay financial discrepancy before quoting.');
 
@@ -842,17 +873,9 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
       .andWhere(query => {
         query.whereRaw(`${inboxUuid} = ?`, [invoiceId])
           .orWhereIn(inboxReferenceKey, publishedReferences.clone().whereRaw("payload->>'invoice_id' = ?", [invoiceId]));
-        for (const [connection_id, settlements] of settlementsByConnection) {
+        for (const { connection_id, settlements, refundIds, disputeIds } of evidenceByConnection) {
           const requestIds = delegations.filter(row => row.connection_id === connection_id)
             .flatMap(row => row.remote_request_id ?? []);
-          const commandReferences = legacy.commandReferences.filter(row => row.connectionId === connection_id);
-          const refundIds = [
-            ...(refundIdsByConnection.get(connection_id) ?? []),
-            ...commandReferences.flatMap(row => row.refundId ?? []),
-            ...(legacy.failureIdsByConnection.get(connection_id) ?? []),
-          ];
-          const connectionDisputes = disputes.filter(row => row.connection_id === connection_id);
-          const disputeIds = connectionDisputes.map(row => row.dispute_id);
           const connectionReversals = [...reversals.values()].filter(row => row.source.connectionId === connection_id);
           const allocationIds = [
             ...settlements.map(row => row.allocationId),

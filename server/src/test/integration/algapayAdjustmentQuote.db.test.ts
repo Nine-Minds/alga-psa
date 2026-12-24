@@ -913,19 +913,21 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     expect(success(await quoteB())).toEqual(beforeB);
   });
 
-  it('checks pending refund ID ownership against a command-free applied failure', async () => {
+  it.each(['pending', 'reconciled'])('checks %s refund ID ownership against a command-free applied failure', async state => {
     const a = await fixture();
     const b = await fixture(50000, false, a.ids.connectionId, a.tenant);
     const refundId = 'Refund-Pending';
     const distinctId = refundId.toLowerCase();
     await a.command(3000, 'succeeded', { remote_refund_id: `\u00a0${refundId}\t` });
+    if (state === 'reconciled') await applyRefundFailure(a, randomUUID(), refundId);
+    const pending = state === 'pending' ? 3000 : 0;
     const transactionId = randomUUID();
     const metadata = await applyRefundFailure(b, transactionId, distinctId);
-    const quoteA = () => a.quote(request('credit', 47000, 0, a.itemId));
+    const quoteA = () => a.quote(request('credit', 50000 - pending, 0, a.itemId));
     const quoteB = () => b.quote(request('credit', 50000, 0, b.itemId));
     const beforeA = success(await quoteA());
     const beforeB = success(await quoteB());
-    expect(beforeA.capacity.payment).toMatchObject({ pending: 3000, remaining: 47000 });
+    expect(beforeA.capacity.payment).toMatchObject({ pending, remaining: 50000 - pending });
     expect(beforeB.capacity.payment).toMatchObject({ pending: 0, remaining: 50000 });
 
     const failure = b.db.table('algapay_transaction_identities')
@@ -2184,6 +2186,40 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     } else {
       expect(result).toMatchObject({ kind: 'unavailable', code: 'unresolved_evidence' });
     }
+  });
+
+  it.each(['refund', 'dispute'])('blocks snapshot conflicts linked only by %s ID in discrepancy history', async kind => {
+    const f = await fixture();
+    const otherConnection = await addUnappliedConnection(f);
+    const refund = kind === 'refund' ? await f.settle(3000, 'refund', f.ids) : null;
+    if (refund) await linkRepayment(f, refund, 3000);
+    const id = refund ? refund.refundId : (await recordResolution(f, 'won')).disputeId;
+    const remaining = refund ? 47000 : 50000;
+    const quote = () => f.quote(request('credit', remaining, 0, f.itemId));
+    const before = success(await quote());
+    expect(before.capacity.payment.remaining).toBe(remaining);
+
+    const transactionId = randomUUID();
+    const dedupeKey = `missing_original:${transactionId}`;
+    const history = (reference: string) => JSON.stringify([{
+      action: 'detected', at: date, actor_id: null, note: 'Original transaction missing',
+      metadata: refund ? { refund_id: `\u00a0${reference}\t`, event_id: null }
+        : { dispute_id: reference, outcome: 'lost', event_id: null },
+    }]);
+    await f.db.table('algapay_reconciliation_discrepancies').insert({
+      tenant: f.tenant, connection_id: f.ids.connectionId, invoice_id: null, delegation_id: null, event_id: null,
+      transaction_id: transactionId, allocation_id: randomUUID(), original_transaction_id: randomUUID(),
+      actual_amount_minor: refund ? 3000 : 5000, actual_currency: currency, history: history(id),
+      dedupe_key: dedupeKey, conflict_kind: 'identity', detail: 'Original transaction missing', status: 'open',
+    });
+    expectUnresolvedEvidence(await quote());
+    const conflict = f.db.table('algapay_reconciliation_discrepancies').where({ dedupe_key: dedupeKey });
+    await conflict.clone().update({ status: 'resolved', resolved_at: date });
+    expect(success(await quote())).toEqual(before);
+    await conflict.clone().update({ status: 'open', resolved_at: null, history: history(`${id}-other`) });
+    expect(success(await quote())).toEqual(before);
+    await conflict.update({ connection_id: otherConnection, history: history(id) });
+    expect(success(await quote())).toEqual(before);
   });
 
   function expectUnresolvedEvidence(result: AdjustmentQuoteResult) {
