@@ -2784,7 +2784,8 @@
         "extensions": "Installerade tillägg och deras data",
         "monitoring_alerts": "Övervakningslarm och larmregler",
         "marketplace_renewals": "Regler för förnyelsefrister i marketplace",
-        "webhooks": "Webhookar"
+        "webhooks": "Webhookar",
+        "price_list_drafts": "Priser som väntar i oavslutade prisboksimporter"
       },
       "uncarriedDetails": {
         "notes": "anteckningar",
@@ -3625,7 +3626,30 @@
         "invoice_layout_blocks": "Block i fakturalayouter",
         "invoice_layout_rules": "Regler för fakturalayouter",
         "quote_layouts": "Offertlayouter",
-        "quote_layout_assignments": "Standardlayouter för offerter"
+        "quote_layout_assignments": "Standardlayouter för offerter",
+        "contract_buckets": "Timpotter i avtal",
+        "contract_bucket_services": "Tjänster som använder timpotter",
+        "prepaid_block_terms": "Inställningar för förbetalda block",
+        "prepaid_block_issuances": "Köp av förbetalda block",
+        "contract_service_defaults": "Standardvärden för avtalsradens tjänster",
+        "unit_pricing_revisions": "Ändringar av antal och styckpris",
+        "assignment_unit_pricing_revisions": "Ändringar av antal och styckpris för en kund",
+        "unit_pricing_revision_history": "Historik över antalsändringar",
+        "unit_adjustments": "Justeringar av antal under perioden",
+        "unit_adjustment_segments": "Steg i justeringar under perioden",
+        "service_rate_tiers": "Prisnivåer för tjänster",
+        "usage_period_totals": "Förbrukningssummor per period",
+        "usage_measurement_revisions": "Ändringar av förbrukningsmätning",
+        "bucket_usage": "Användning av timpotter",
+        "discounts": "Rabatter",
+        "contract_line_discounts": "Rabatter på avtalsrader",
+        "contract_discount_assignments": "Rabatter på avtal",
+        "tax_holidays": "Skattefria perioder",
+        "tax_thresholds": "Skattetrösklar",
+        "tax_composites": "Delar av sammansatta skattesatser",
+        "external_tax_imports": "Importerade externa skatteposter",
+        "billing_profile_contacts": "Kontakter för faktureringsprofiler",
+        "portal_billing_profile_access": "Portalåtkomst till faktureringsprofiler"
       },
       "states": {
         "uploaded": "Uppladdad",
@@ -3687,6 +3711,7 @@
         "AMP_23_REQUIRED": "Den här tabellen kräver AMP 2.3.0 eller senare.",
         "AMP_27_REQUIRED": "Den här tabellen kräver AMP 2.7.0 eller senare.",
         "AMP_28_REQUIRED": "Den här tabellen kräver AMP 2.8.0 eller senare.",
+        "AMP_29_REQUIRED": "Den här tabellen kräver AMP 2.9.0 eller senare.",
         "CONTRACT_DATE_INVALID": "Använd giltiga avtalsdatum i formatet YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "Avtalet löper ut innan det börjar gälla.",
         "TIME_ENTRY_DURATION_INVALID": "Tidpostens längd måste vara ett helt antal minuter mellan 0 och 2147483647.",
@@ -4095,6 +4120,14 @@
         "soldInvoiced": "Varav fakturerat",
         "materialsBilled": "Fakturerat material",
         "materialsUnbilled": "Ej fakturerat material"
+      },
+      "contractUsage": {
+        "title": "Ingående och förbetalda timmar, förbrukning och rabatter, samma som i paketet",
+        "buckets": "Timpottstimmar i alla perioder: {{used}} förbrukade, {{overage}} överförbrukning, {{rolledOver}} överförda.",
+        "bucketsOff": "Timpottsperioder som inte stämde med sina tids- och förbrukningsposter i den exporterade arbetsytan: {{number}}. De kopierades som de var. En period räknas om när någon av dess poster ändras.",
+        "prepaid": "Förbetalda timmar: {{purchased}} köpta, {{remaining}} kvar. Block som väntar på köp: {{scheduled}}.",
+        "usage": "Förbrukningssummor: {{recorded}} ännu inte fakturerade, {{billed}} fakturerade.",
+        "discounts": "Rabatter: {{number}}."
       },
       "adjustments": {
         "title": "Ändrat för att passa den här arbetsytan",

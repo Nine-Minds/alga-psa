@@ -2784,7 +2784,8 @@
         "extensions": "Geïnstalleerde uitbreidings en hul data",
         "monitoring_alerts": "Moniteringswaarskuwings en waarskuwingsreëls",
         "marketplace_renewals": "Reëls vir marketplace-hernuwingstydperke",
-        "webhooks": "Webhooks"
+        "webhooks": "Webhooks",
+        "price_list_drafts": "Pryse wat wag in onvoltooide prysboekinvoere"
       },
       "uncarriedDetails": {
         "notes": "notas",
@@ -3625,7 +3626,30 @@
         "invoice_layout_blocks": "Blokke van faktuuruitlegte",
         "invoice_layout_rules": "Reëls vir faktuuruitlegte",
         "quote_layouts": "Kwotasie-uitlegte",
-        "quote_layout_assignments": "Verstekuitlegte vir kwotasies"
+        "quote_layout_assignments": "Verstekuitlegte vir kwotasies",
+        "contract_buckets": "Kontrakuurbondels",
+        "contract_bucket_services": "Dienste wat uurbondels gebruik",
+        "prepaid_block_terms": "Instellings vir voorafbetaalde blokke",
+        "prepaid_block_issuances": "Aankope van voorafbetaalde blokke",
+        "contract_service_defaults": "Verstekwaardes vir dienste op kontrakreëls",
+        "unit_pricing_revisions": "Veranderinge aan hoeveelheid en eenheidsprys",
+        "assignment_unit_pricing_revisions": "Veranderinge aan hoeveelheid en eenheidsprys vir een kliënt",
+        "unit_pricing_revision_history": "Geskiedenis van hoeveelheidsveranderinge",
+        "unit_adjustments": "Hoeveelheidsaanpassings binne ’n tydperk",
+        "unit_adjustment_segments": "Stappe van aanpassings binne ’n tydperk",
+        "service_rate_tiers": "Tariefvlakke vir dienste",
+        "usage_period_totals": "Gebruikstotale per tydperk",
+        "usage_measurement_revisions": "Veranderinge aan gebruiksmeting",
+        "bucket_usage": "Gebruik van uurbondels",
+        "discounts": "Afslag",
+        "contract_line_discounts": "Afslag op kontrakreëls",
+        "contract_discount_assignments": "Afslag op kontrakte",
+        "tax_holidays": "Belastingvrye tydperke",
+        "tax_thresholds": "Belastingdrempels",
+        "tax_composites": "Dele van saamgestelde belastingkoerse",
+        "external_tax_imports": "Ingevoerde eksterne belastingrekords",
+        "billing_profile_contacts": "Kontakte van faktureringsprofiele",
+        "portal_billing_profile_access": "Portaaltoegang tot faktureringsprofiele"
       },
       "states": {
         "uploaded": "Opgelaai",
@@ -3687,6 +3711,7 @@
         "AMP_23_REQUIRED": "Hierdie tabel vereis AMP 2.3.0 of later.",
         "AMP_27_REQUIRED": "Hierdie tabel vereis AMP 2.7.0 of later.",
         "AMP_28_REQUIRED": "Hierdie tabel vereis AMP 2.8.0 of later.",
+        "AMP_29_REQUIRED": "Hierdie tabel vereis AMP 2.9.0 of later.",
         "CONTRACT_DATE_INVALID": "Gebruik geldige kontrakdatums in die formaat YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "Die kontrak eindig voordat dit begin.",
         "TIME_ENTRY_DURATION_INVALID": "Die tydsduur moet ’n heelgetal tussen 0 en 2147483647 minute wees.",
@@ -4095,6 +4120,14 @@
         "soldInvoiced": "Waarvan gefaktureer",
         "materialsBilled": "Materiaal gefaktureer",
         "materialsUnbilled": "Materiaal nie gefaktureer nie"
+      },
+      "contractUsage": {
+        "title": "Ingeslote en vooruitbetaalde ure, gebruik en afslag, gelyk aan die pakket",
+        "buckets": "Bondelure in alle tydperke: {{used}} gebruik, {{overage}} oorskryding, {{rolledOver}} oorgedra.",
+        "bucketsOff": "Bondeltydperke wat nie met hul tyd- en gebruiksinskrywings in die uitgevoerde werkruimte ooreengestem het nie: {{number}}. Hulle is onveranderd gekopieer. ’n Tydperk word weer bereken wanneer een van sy inskrywings verander.",
+        "prepaid": "Vooruitbetaalde ure: {{purchased}} gekoop, {{remaining}} oor. Blokke wat nog gekoop moet word: {{scheduled}}.",
+        "usage": "Gebruikstotale: {{recorded}} nog nie gefaktureer nie, {{billed}} gefaktureer.",
+        "discounts": "Afslag: {{number}}."
       },
       "adjustments": {
         "title": "Verander om by hierdie werkruimte te pas",
