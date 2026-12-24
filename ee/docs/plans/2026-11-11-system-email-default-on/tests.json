@@ -78,5 +78,13 @@
       "F011",
       "F012"
     ]
+  },
+  {
+    "id": "T010",
+    "description": "registerUser with VERIFY_EMAIL_ENABLED=true (real resolver registered into the auth email registry): credentials present and EMAIL_ENABLE unset sends the verification email and creates no user until verifyRegisterUser; EMAIL_ENABLE=false with credentials, and no credentials, send none and create the account immediately (packages/auth/src/actions/useRegister.verificationGate.test.ts)",
+    "implemented": true,
+    "featureIds": [
+      "F009"
+    ]
   }
 ]
