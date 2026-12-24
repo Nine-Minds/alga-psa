@@ -385,7 +385,7 @@
       "customLayout": "Personalizado",
       "tenantDefault": "Padrão do locatário",
       "changeLayout": "Mudar",
-      "totalsError": "Não foi possível atualizar o imposto e o total. Os valores exibidos podem estar desatualizados."
+      "totalsError": "Não foi possível calcular o imposto e os totais, que ficam ocultos até a próxima atualização bem-sucedida: edite os itens novamente ou recarregue a página."
     },
     "sectionTitles": {
       "title": "Títulos das seções da cotação agrupada",

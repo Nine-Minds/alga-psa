@@ -385,7 +385,7 @@
       "customLayout": "Aangepast",
       "tenantDefault": "Tenant-standaard",
       "changeLayout": "Wijzigen",
-      "totalsError": "Belasting en totaal konden niet worden bijgewerkt. De getoonde bedragen zijn mogelijk verouderd."
+      "totalsError": "Belasting en totalen konden niet worden berekend en blijven verborgen tot de volgende geslaagde update: pas de regels opnieuw aan of laad de pagina opnieuw."
     },
     "sectionTitles": {
       "title": "Sectietitels voor gegroepeerde offertes",

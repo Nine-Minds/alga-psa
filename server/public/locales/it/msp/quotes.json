@@ -385,7 +385,7 @@
       "customLayout": "Personalizzato",
       "tenantDefault": "Predefinito tenant",
       "changeLayout": "Modifica",
-      "totalsError": "Impossibile aggiornare imposte e totale. Gli importi mostrati potrebbero non essere aggiornati."
+      "totalsError": "Non è stato possibile calcolare imposte e totali, che restano nascosti fino al prossimo aggiornamento riuscito: modifica di nuovo le voci o ricarica la pagina."
     },
     "sectionTitles": {
       "title": "Titoli delle sezioni del preventivo raggruppato",

@@ -385,7 +385,7 @@
       "customLayout": "Pasgemaak",
       "tenantDefault": "Huurderverstek",
       "changeLayout": "Verander",
-      "totalsError": "Belasting en totaal kon nie opgedateer word nie. Die syfers wat gewys word, kan verouderd wees."
+      "totalsError": "Belasting en totale kon nie bereken word nie en is versteek tot die volgende suksesvolle opdatering: wysig die reëls weer of herlaai die bladsy."
     },
     "sectionTitles": {
       "title": "Afdelingstitels vir gegroepeerde kwotasies",

@@ -385,7 +385,7 @@
       "customLayout": "Personalizado",
       "tenantDefault": "Predeterminado del tenant",
       "changeLayout": "Cambiar",
-      "totalsError": "No se pudieron actualizar los impuestos ni el total. Las cifras mostradas pueden estar desactualizadas."
+      "totalsError": "No se pudieron calcular los impuestos y los totales, y se ocultan hasta la siguiente actualización correcta: edite de nuevo las partidas o recargue la página."
     },
     "sectionTitles": {
       "title": "Títulos de sección de cotización agrupada",

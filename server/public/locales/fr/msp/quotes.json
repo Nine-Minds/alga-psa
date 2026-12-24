@@ -385,7 +385,7 @@
       "customLayout": "Personnalisé",
       "tenantDefault": "Valeur par défaut du locataire",
       "changeLayout": "Modifier",
-      "totalsError": "Impossible de mettre à jour la taxe et le total. Les montants affichés peuvent être obsolètes."
+      "totalsError": "La taxe et les totaux n’ont pas pu être calculés et sont masqués jusqu’à la prochaine mise à jour réussie : modifiez à nouveau les lignes ou rechargez la page."
     },
     "sectionTitles": {
       "title": "Titres des sections du devis groupé",

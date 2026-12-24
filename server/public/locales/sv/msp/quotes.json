@@ -385,7 +385,7 @@
       "customLayout": "Anpassad",
       "tenantDefault": "Organisationens standardinställning",
       "changeLayout": "Ändra",
-      "totalsError": "Moms och totalsumma kunde inte uppdateras. De visade beloppen kan vara inaktuella."
+      "totalsError": "Moms och totaler kunde inte beräknas och är dolda tills nästa lyckade uppdatering – redigera raderna igen eller ladda om sidan."
     },
     "sectionTitles": {
       "title": "Avsnittsrubriker för grupperad offert",

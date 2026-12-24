@@ -385,7 +385,7 @@
       "customLayout": "Niestandardowy",
       "tenantDefault": "Domyślny dla organizacji",
       "changeLayout": "Zmień",
-      "totalsError": "Nie udało się zaktualizować podatku i sumy. Wyświetlane kwoty mogą być nieaktualne."
+      "totalsError": "Nie udało się obliczyć podatku i sum, dlatego są ukryte do następnej udanej aktualizacji – edytuj pozycje ponownie lub odśwież stronę."
     },
     "sectionTitles": {
       "title": "Tytuły sekcji oferty grupowanej",

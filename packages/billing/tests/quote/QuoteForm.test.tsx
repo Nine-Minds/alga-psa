@@ -910,8 +910,69 @@ describe('QuoteForm engine-sourced totals (alga-2026-0003321)', () => {
 
     await waitFor(() => expect(document.getElementById('quote-form-header-total-error')).not.toBeNull(), { timeout: 3000 });
     expect(document.getElementById('quote-form-header-total-error')?.textContent).toContain('not current');
-    expect(document.body.textContent).toContain('Tax and total could not be updated');
+    expect(document.body.textContent).toContain('could not be calculated and are hidden');
     expect(document.getElementById('quote-form-header-total')?.textContent).toBe('—');
     expect(document.getElementById('quote-form-sidebar-total')?.textContent).toBe('—');
+  });
+
+  it('hides every engine-backed figure after a failed call: optional total, discount sign, badges and note', async () => {
+    const richResult = {
+      rows: {
+        'cap-1': { taxAmount: 0, taxPercentage: 0, taxRegion: 'QTX-CAP', taxUnresolved: true },
+        'cap-2': { taxAmount: 3500, taxPercentage: 10, taxRegion: 'QTX-CAP', taxUnresolved: false },
+      },
+      totals: {
+        subtotal: 110000, discount_total: 4200, tax: 3500, total_amount: 109300,
+        optional_subtotal: 7700, optional_tax: 0, optional_total: 7700,
+      },
+    };
+    const rowsOf = () => (lineItemsEditorMock.current as any)?.rowTaxById as Record<string, any> | null | undefined;
+    const hasUnresolvedRows = () => Object.values(rowsOf() ?? {}).some((row: any) => row.taxUnresolved);
+
+    actions.calculateQuoteDraftTax.mockResolvedValueOnce(richResult);
+    renderForm({ quoteId: 'quote-1' });
+    await screen.findByLabelText('Title');
+    await waitFor(() => expect(document.getElementById('quote-form-header-total')?.textContent).toBe('$1093.00'), { timeout: 3000 });
+
+    expect(document.body.textContent).toContain('Optional if selected');
+    expect(document.body.textContent).toContain('$77.00');
+    expect(document.body.textContent).toContain('−$42.00');
+    expect(document.getElementById('quote-tax-unresolved-note')).not.toBeNull();
+    expect(hasUnresolvedRows()).toBe(true);
+
+    actions.calculateQuoteDraftTax.mockRejectedValue(new Error('boom'));
+    const edit = async (extra: string) => {
+      await act(async () => {
+        (lineItemsEditorMock.current as any)?.onChange?.([
+          ...capQuote.quote_items.map((q) => ({ ...q, local_id: q.quote_item_id })),
+          { local_id: extra, description: 'x', quantity: 1, unit_price: 5, is_taxable: true },
+        ]);
+      });
+    };
+    await edit('new-1');
+    await waitFor(() => expect(document.getElementById('quote-form-header-total-error')).not.toBeNull(), { timeout: 3000 });
+
+    const text = document.body.textContent ?? '';
+    expect(text).not.toContain('$77.00');
+    expect(text).not.toContain('Optional if selected');
+    expect(text).not.toContain('−—');
+    expect(text).not.toContain('−$42.00');
+    expect(document.getElementById('quote-tax-unresolved-note')).toBeNull();
+    expect(hasUnresolvedRows()).toBe(false);
+    // The Alert stub drops ids, so assert the new sidebar copy on the page text.
+    expect(text).toContain('Tax and totals could not be calculated and are hidden until the next successful update');
+    expect(text).not.toContain('may be out of date');
+    const discountRow = Array.from(document.querySelectorAll('dt'))
+      .find((dt) => dt.textContent === 'Discounts')?.parentElement;
+    expect(discountRow?.querySelector('dd')?.textContent).toBe('—');
+
+    // A following successful call brings the figures back.
+    actions.calculateQuoteDraftTax.mockResolvedValue(richResult);
+    await edit('new-2');
+    await waitFor(() => expect(document.getElementById('quote-form-header-total-error')).toBeNull(), { timeout: 3000 });
+    await waitFor(() => expect(document.body.textContent).toContain('−$42.00'));
+    expect(document.body.textContent).toContain('$77.00');
+    expect(document.getElementById('quote-tax-unresolved-note')).not.toBeNull();
+    expect(hasUnresolvedRows()).toBe(true);
   });
 });

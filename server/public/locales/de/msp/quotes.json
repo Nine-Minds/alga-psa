@@ -385,7 +385,7 @@
       "customLayout": "Benutzerdefiniert",
       "tenantDefault": "Mandanten-Standard",
       "changeLayout": "Ändern",
-      "totalsError": "Steuer und Gesamtsumme konnten nicht aktualisiert werden. Die angezeigten Beträge sind möglicherweise veraltet."
+      "totalsError": "Steuer und Summen konnten nicht berechnet werden und werden bis zur nächsten erfolgreichen Aktualisierung ausgeblendet – bearbeiten Sie die Positionen erneut oder laden Sie die Seite neu."
     },
     "sectionTitles": {
       "title": "Abschnittstitel für gruppierte Angebote",

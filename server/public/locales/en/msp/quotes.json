@@ -385,7 +385,7 @@
       "customLayout": "Custom",
       "tenantDefault": "Tenant default",
       "changeLayout": "Change",
-      "totalsError": "Tax and total could not be updated. The figures shown may be out of date."
+      "totalsError": "Tax and totals could not be calculated and are hidden until the next successful update — try editing the line items again or reload."
     },
     "sectionTitles": {
       "title": "Grouped quote section titles",

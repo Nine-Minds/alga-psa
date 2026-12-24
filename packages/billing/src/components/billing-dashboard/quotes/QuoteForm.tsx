@@ -652,7 +652,13 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
     currencyCode: form.currency_code || null,
     enabled: !isLoading,
   });
-  const draftTotals = draftTax.result?.totals ?? null;
+  // A failed engine call leaves the previous result in the hook. The screen must
+  // not read it: every engine-backed figure (totals, optional total, per-row tax
+  // for badges and the totals note) derives from this one usable result.
+  const draftTaxFailed = Boolean(draftTax.error);
+  const usableDraftTax = draftTax.result && !draftTaxFailed ? draftTax.result : null;
+  const draftTotals = usableDraftTax?.totals ?? null;
+  const draftRowTaxById = usableDraftTax?.rows ?? null;
 
   // Derived: recurring per-month figure after the shared discount allocation,
   // expressed in the quote's minor currency units. Used for the sidebar "$X
@@ -1697,22 +1703,25 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
   // ---------------------------------------------------------------------------
 
   const PENDING_TAX_PLACEHOLDER = '—';
-  // A failed engine call leaves the previous figures stale: show the placeholder
-  // instead of them, plus an alert, until the next successful result.
-  const draftTaxFailed = Boolean(draftTax.error);
-  const formatEngineMoney = (minorUnits: number | undefined): string =>
-    draftTotals && !draftTaxFailed && minorUnits !== undefined
-      ? formatDraftQuoteMoney(minorUnits, form.currency_code)
+  // Until there is a usable engine result (none yet, or the last call failed)
+  // engine figures show the placeholder; a failure also shows an alert.
+  const formatEngineMoney = (minorUnits: number | undefined, prefix = ''): string =>
+    draftTotals && minorUnits !== undefined
+      ? `${prefix}${formatDraftQuoteMoney(minorUnits, form.currency_code)}`
       : PENDING_TAX_PLACEHOLDER;
   const formattedTotal = formatEngineMoney(draftTotals?.total_amount);
   const formattedSubtotal = formatEngineMoney(draftTotals?.subtotal);
-  const formattedDiscount = formatEngineMoney(draftTotals?.discount_total);
+  const formattedDiscount = formatEngineMoney(
+    draftTotals?.discount_total,
+    draftTotals && draftTotals.discount_total > 0 ? '−' : '',
+  );
   const formattedTax = formatEngineMoney(draftTotals?.tax);
   const formattedRecurringMonthly = recurringMonthlySubtotal > 0
     ? formatDraftQuoteMoney(recurringMonthlySubtotal, form.currency_code)
     : null;
+  // No row at all (rather than a placeholder) without a usable result or optional total.
   const formattedOptionalTotal = draftTotals && draftTotals.optional_total > 0
-    ? formatDraftQuoteMoney(draftTotals.optional_total, form.currency_code)
+    ? formatEngineMoney(draftTotals.optional_total)
     : null;
   const formattedCadenceSummary = cadenceSummary
     .filter((entry) => entry.net > 0)
@@ -2149,7 +2158,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                 items={lineItems}
                 currencyCode={form.currency_code}
                 taxRegionNames={taxRegionNames}
-                rowTaxById={draftTax.result?.rows}
+                rowTaxById={draftRowTaxById}
                 onChange={setLineItems}
                 lineImages={lineImages}
                 disabled={isSaving || isReadOnly}
@@ -2329,7 +2338,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                   <Alert id="quote-form-sidebar-total-error" variant="destructive" className="mt-3">
                     <AlertDescription>
                       {t('quoteForm.sidebar.totalsError', {
-                        defaultValue: 'Tax and total could not be updated. The figures shown may be out of date.',
+                        defaultValue: 'Tax and totals could not be calculated and are hidden until the next successful update. Edit the line items again or reload.',
                       })}
                     </AlertDescription>
                   </Alert>
@@ -2346,13 +2355,13 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                   </div>
                   <div className="flex items-center justify-between">
                     <dt className="text-muted-foreground">{t('quoteForm.sidebar.discounts', { defaultValue: 'Discounts' })}</dt>
-                    <dd>{draftTotals && draftTotals.discount_total > 0 ? `−${formattedDiscount}` : formattedDiscount}</dd>
+                    <dd>{formattedDiscount}</dd>
                   </div>
                   <div className="flex items-center justify-between">
                     <dt className="text-muted-foreground">{t('quoteForm.sidebar.tax', { defaultValue: 'Tax' })}</dt>
                     <dd>{formattedTax}</dd>
                   </div>
-                  <QuoteTaxUnresolvedNote items={lineItems} rowTaxById={draftTax.result?.rows} />
+                  <QuoteTaxUnresolvedNote items={lineItems} rowTaxById={draftRowTaxById} />
                   {formattedCadenceSummary.map((entry) => (
                     <div key={entry.cadence_key} className="flex items-center justify-between">
                       <dt className="text-muted-foreground">
