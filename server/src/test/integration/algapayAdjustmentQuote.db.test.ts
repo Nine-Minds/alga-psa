@@ -845,6 +845,50 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     expect(success(await quote(b))).toEqual(beforeB);
   });
 
+  it.each((['payment', 'return'] as const).flatMap(kind =>
+    (['command transaction', 'won dispute allocation', 'both settlement IDs'] as const).map(claim => ({ kind, claim })),
+  ))('checks completed $kind billing against $claim on another invoice', async ({ kind, claim }) => {
+    const a = await fixture('snapshot');
+    const b = await fixture('snapshot', false, a.ids.connectionId, a.tenant);
+    async function evidence(owner: typeof a) {
+      const transactionId = randomUUID();
+      await owner.command(3000, 'succeeded', { remote_transaction_id: transactionId });
+      const win = await recordResolution(owner, 'won', randomUUID(), {
+        transactionId: randomUUID(), allocationId: randomUUID(),
+      });
+      if (claim === 'command transaction') return { algapay_transaction_id: transactionId };
+      if (claim === 'won dispute allocation') return { algapay_allocation_id: win.allocationId };
+      return { algapay_transaction_id: owner.ids.transactionId, algapay_allocation_id: owner.ids.allocationId };
+    }
+    const collision = await evidence(a);
+    if (kind === 'return') await snapshotReversal(b, 'return');
+    const billing = b.db.table('transactions').where({
+      invoice_id: b.ids.invoiceId, type: kind === 'payment' ? 'payment' : 'payment_reversal', status: 'completed',
+    });
+    const { metadata } = await billing.clone().first();
+    const quote = (owner: typeof a) => owner.quote(request('credit', 1000, 0, owner.itemId));
+    const beforeA = success(await quote(a));
+    const beforeB = success(await quote(b));
+    expect(beforeA.capacity.payment.remaining).toBe(47000);
+    expect(beforeB.capacity.payment.remaining).toBe(kind === 'return' ? 46000 : 50000);
+
+    await billing.clone().update({ metadata: { ...metadata, ...collision } });
+    expectUnresolvedEvidence(await quote(a));
+    expectUnresolvedEvidence(await quote(b));
+    await billing.clone().update({ metadata });
+    expect(success(await quote(a))).toEqual(beforeA);
+    expect(success(await quote(b))).toEqual(beforeB);
+
+    for (const other of [await fixture('snapshot', false, undefined, a.tenant), await fixture('snapshot', false, a.ids.connectionId)]) {
+      const unrelated = await evidence(other);
+      const isolated = success(await quote(other));
+      await billing.clone().update({ metadata: { ...metadata, ...unrelated } });
+      expect(success(await quote(other))).toEqual(isolated);
+      expect(success(await quote(a))).toEqual(beforeA);
+      expect(success(await quote(b))).toEqual(beforeB);
+    }
+  });
+
   it.each(['settlement', 'reversal'])('checks local payment history for a %s', async kind => {
     const a = await fixture();
     const b = await fixture(50000, false, a.ids.connectionId, a.tenant);
