@@ -834,7 +834,7 @@ describe('create a client contract from a template (alga-2026-0002371)', () => {
       const request = new NextRequest(`http://localhost:3110/api/v1/contract-lines/${originalLine.contract_line_id}`, {
         method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(terms),
       });
-      (request as any).context = { tenant: tenantId, userId: authRef.user.user_id };
+      (request as any).context = { tenant: tenantId, userId: authRef.user.user_id, user: authRef.user };
       const response = await PUT(request, { params: Promise.resolve({ id: originalLine.contract_line_id }) });
       expect(response.status).toBe(200);
       expect((await response.json()).data).toMatchObject(terms);
