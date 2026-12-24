@@ -132,6 +132,14 @@ type Ownership = ReturnType<typeof settlementOwnership>;
 // Use the same fields for local ownership and foreign lookups. The original
 // local payment on a reversal is separately verified against its source.
 type IdentityFields = readonly [string, Namespace][];
+// Refund aliases apply to every posting, including refund_failed. Only
+// payments, reversals and dispute lifecycle rows claim these other fields.
+const TRANSACTION_IDENTITIES: IdentityFields = [
+  ['alga_payment_id', 'localPaymentIds'],
+  ['payment_id', 'paymentIds'],
+  ['dispute_id', 'disputeIds'],
+  ['algapay_dispute_id', 'disputeIds'],
+];
 const POSTING_IDENTITIES: IdentityFields = [
   ['algapay_transaction_id', 'transactionIds'],
   ['algapay_original_transaction_id', 'transactionIds'],
@@ -147,7 +155,7 @@ const BILLING_IDENTITIES: IdentityFields = [
   ['original_alga_payment_id', 'localPaymentIds'],
 ];
 
-function metadataReferences(metadata: Record<string, unknown> | null, fields: IdentityFields) {
+function metadataReferences(metadata: AlgapayTransactionIdentityRow['metadata'], fields: IdentityFields) {
   return fields.flatMap(([field, namespace]) => {
     const value = metadata?.[field];
     if (typeof value !== 'string' || !value.trim()) return [];
@@ -301,17 +309,14 @@ async function requireUniqueOwnership(
   db.tenantJoin(claims, 'invoice_payments as payment', 'allocation.alga_payment_id', 'payment.payment_id', { type: 'left' });
   const conflict = await claims.andWhere(query => {
     for (const owner of evidence) {
-      const { connection_id, paymentIds, localPaymentIds, transactionIds, allocationIds, refundIds, disputeIds } = owner;
+      const { connection_id, localPaymentIds, transactionIds, allocationIds, refundIds } = owner;
       query.orWhere(match => match.where('posting.connection_id', connection_id).andWhere(ids => {
         ids.whereIn('posting.transaction_id', transactionIds)
           .orWhereIn('posting.original_transaction_id', transactionIds);
         addRefundReferenceMatches(ids, 'posting.metadata', refundIds);
         ids.orWhere(posting => posting.whereNot('posting.transaction_kind', 'refund_failed').andWhere(remote => {
-          remote.whereIn('allocation.allocation_id', allocationIds)
-            .orWhereRaw("posting.metadata->>'alga_payment_id' = ANY(?::text[])", [localPaymentIds])
-            .orWhereRaw("posting.metadata->>'payment_id' = ANY(?::text[])", [paymentIds])
-            .orWhereRaw("posting.metadata->>'dispute_id' = ANY(?::text[])", [disputeIds])
-            .orWhereRaw("posting.metadata->>'algapay_dispute_id' = ANY(?::text[])", [disputeIds]);
+          remote.whereIn('allocation.allocation_id', allocationIds);
+          addMetadataMatches(remote, 'posting.metadata', TRANSACTION_IDENTITIES, owner);
           remote.orWhere(reversal => reversal.whereIn('posting.transaction_kind', [...REVERSALS])
             .andWhere(local => local
               .whereRaw("posting.metadata->>'original_alga_payment_id' = ANY(?::text[])", [localPaymentIds])
@@ -495,6 +500,7 @@ async function readPostingEvidence(
   ]);
   const paymentRows = new Map(payments.map(row => [row.payment_id, row]));
   const sources: SettlementSource[] = [];
+  const verifiedPostings = new Map<AlgapayTransactionIdentityRow, SettlementSource>();
   const sourceByTxn = (connection: string, transaction: string | null) => sources.find(row =>
     row.connectionId === connection && row.transactionId === transaction);
   const matchingTxn = (connection: string, transaction: string) => transactions.find(row =>
@@ -530,10 +536,12 @@ async function readPostingEvidence(
       && !sources.some(row => row.paymentId === payment.payment_id
         || (row.connectionId === txn.connection_id && row.remotePaymentId === remotePaymentId)),
     'Resolve multiple allocations or conflicting identities for an original settlement.');
-    sources.push({
+    const settlement = {
       invoiceId, connectionId: txn.connection_id, paymentId: payment.payment_id, transactionId: txn.transaction_id,
       allocationId: allocation.allocation_id, delegationId: delegation.delegation_id, remotePaymentId, settled, allocated,
-    });
+    };
+    sources.push(settlement);
+    verifiedPostings.set(txn, settlement);
   }
   const source = sources.find(row => row.connectionId === selected.connection_id && row.allocationId === selected.allocation_id);
   if (!source) throw new AdjustmentQuoteError('ineligible_settlement', 'Choose a settled AlgaPay payment allocation on this invoice.');
@@ -589,6 +597,7 @@ async function readPostingEvidence(
       requireEvidence(!reversalReferences.has(key), 'Reconcile multiple postings of the same AlgaPay reversal.');
       reversalReferences.add(key);
     }
+    verifiedPostings.set(txn, original);
     ownership.claim(original, 'localPaymentIds', reversalPayment.payment_id);
     ownership.claim(original, 'transactionIds', txn.transaction_id);
     ownership.claim(original, 'allocationIds', allocation.allocation_id);
@@ -625,7 +634,6 @@ async function readPostingEvidence(
     original: SettlementSource;
     transaction: AlgapayTransactionIdentityRow;
   }>();
-  const verifiedDisputeTransactions: AlgapayTransactionIdentityRow[] = [];
   for (const txn of transactions.filter(row => DISPUTE_LIFECYCLE.has(row.transaction_kind)
     || row.transaction_kind === 'dispute_lost')) {
     const opened = txn.transaction_kind === 'dispute_opened';
@@ -648,10 +656,8 @@ async function readPostingEvidence(
     // A late opening can exist only in the applied transactions while the
     // dispute row retains the resolution transaction in both fields.
     claimDisputeIdentity('transactionIds', dispute, txn.transaction_id);
-    if (opened) {
-      verifiedDisputeTransactions.push(txn);
-      continue;
-    }
+    verifiedPostings.set(txn, original);
+    if (opened) continue;
 
     const paymentId = txn.metadata?.alga_payment_id;
     const reversal = typeof paymentId === 'string' ? reversals.get(paymentId) : undefined;
@@ -660,7 +666,6 @@ async function readPostingEvidence(
     'Reconcile the recorded dispute resolution transaction and allocation.');
     ownership.claim(original, 'disputeIds', dispute.dispute_id);
     verifiedResolutions.set(dispute, { original, transaction: txn });
-    if (!lost) verifiedDisputeTransactions.push(txn);
   }
   if (disputes.some(row => row.status === 'opened') || delegations.some(row => row.coordination_state?.active_dispute)) {
     throw new AdjustmentQuoteError('open_dispute', 'Resolve the open AlgaPay dispute before making an adjustment.');
@@ -702,7 +707,6 @@ async function readPostingEvidence(
 
   // Openings and wins need not have invoice allocations. Keep their remote
   // identities paired with the connection for both discrepancy and inbox reads.
-  const disputeTransactionKeys = verifiedDisputeTransactions.map(row => [row.connection_id, row.transaction_id]);
   for (const row of disputes) {
     // The verified resolution transaction was claimed above. The recorded
     // opening can name a different transaction from the applied opening.
@@ -745,7 +749,7 @@ async function readPostingEvidence(
   return {
     payments, invoiceAllocations, delegations, delegationKeys, ownership, transactions,
     sources, source, sourceByTxn, matchingTxn, reversals, reversalReferences, refundPostings, settlementConnections,
-    settlementsByConnection, disputes, disputeTransactionKeys,
+    settlementsByConnection, disputes, verifiedPostings,
     matchesVerifiedOpening,
   };
 }
@@ -812,7 +816,7 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
   const {
     payments, invoiceAllocations, delegations, delegationKeys, ownership, transactions,
     sources, source, sourceByTxn, matchingTxn, reversals, reversalReferences, refundPostings, settlementConnections,
-    settlementsByConnection, disputes, disputeTransactionKeys,
+    settlementsByConnection, disputes, verifiedPostings,
     matchesVerifiedOpening,
   } = await readPostingEvidence(db, pay, { ...ids, invoiceId }, currency);
   const [commands, ledger, lines, policy] = await Promise.all([
@@ -878,7 +882,7 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
   }
   // The failure is evidence once applied to a verified source, even when no
   // local command created it. Include any additional aliases learned from commands.
-  const failureKeys: [string, string][] = [];
+  const verifiedTransactions: [string, string][] = [];
   for (const failure of transactions) {
     if (failure.transaction_kind !== 'refund_failed' || !failure.applied_at) continue;
     const original = sourceByTxn(failure.connection_id, failure.original_transaction_id);
@@ -888,7 +892,7 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
       && (failure.metadata?.payment_id == null || failure.metadata.payment_id === original.remotePaymentId)
       && (failure.metadata?.status === undefined || failure.metadata.status === 'failed'),
     'Reconcile an applied refund failure with its original settlement.');
-    failureKeys.push([failure.connection_id, failure.transaction_id]);
+    verifiedTransactions.push([failure.connection_id, failure.transaction_id]);
     if (failure.transaction_id.trim()) ownership.claimRefundTransaction(original, failure.transaction_id);
     // Collapse aliases on this failure only. Another local failure may claim the same ID.
     const ids = new Set(refundReferences(failure.metadata).filter(isRefundReference));
@@ -912,13 +916,18 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
     }
   }
 
-  // Only exclude actual postings after all sibling claims have been checked.
-  // A returned command ID or a billing alias alone never proves a posting.
-  const verifiedTransactions = [
-    ...invoiceAllocations.filter(row => row.applied_at).map(row => [row.connection_id, row.transaction_id]),
-    ...disputeTransactionKeys,
-    ...failureKeys,
-  ];
+  // Exclude a posting from the foreign scan only after checking its claims
+  // against the settlement verified from its allocation or dispute lifecycle.
+  // These aliases establish ownership only, never a financial refund match.
+  for (const [posting, original] of verifiedPostings) {
+    for (const { namespace, id } of metadataReferences(posting.metadata, TRANSACTION_IDENTITIES)) {
+      ownership.claim(original, namespace, id);
+    }
+    for (const id of refundReferences(posting.metadata).filter(isRefundReference)) {
+      ownership.claim(original, 'refundIds', id);
+    }
+    verifiedTransactions.push([posting.connection_id, posting.transaction_id]);
+  }
   await requireConsistentBillingClaims(db, invoiceId, ownership, [...reversals.values()]);
   await requireUniqueOwnership(db, ownership.evidence, verifiedTransactions,
     disputes.map(row => [row.connection_id, row.dispute_id]), commands);
