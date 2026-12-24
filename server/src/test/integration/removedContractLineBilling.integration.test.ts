@@ -62,7 +62,7 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({
 
 import { editClientContractLine, removeClientContractLine, updateClientContractLine } from '@alga-psa/clients/actions/clientContractLineActions';
 import { getAvailableRecurringDueWork } from '@alga-psa/billing/actions/billingAndTax';
-import { previewRecurringRevisionInvoiceImpact } from '@alga-psa/billing/actions/invoiceGeneration';
+import { previewGroupedInvoicesForSelectionInputs, previewRecurringRevisionInvoiceImpact } from '@alga-psa/billing/actions/invoiceGeneration';
 import {
   generateCalendarMonthEndCloseInvoices,
   generateGroupedInvoicesAsRecurringBillingRun,
@@ -71,7 +71,9 @@ import { syncRecurringServicePeriodsForContractLine } from '@alga-psa/billing/ac
 import { syncPrepaidBlockIssuancesForContractLine } from '@alga-psa/billing/services/prepaidBlockIssuanceSync';
 import { ContractLineServiceConfigurationService } from '@alga-psa/billing/services/contractLineServiceConfigurationService';
 import { upsertContractLinePrepaidBlockInTransaction } from '@alga-psa/billing/services/prepaidBlockConfigService';
+import { BillingEngine } from '@alga-psa/billing/lib/billing/billingEngine';
 import { ContractLineService } from '@/lib/api/services/ContractLineService';
+import { FinancialService } from '@/lib/api/services/FinancialService';
 
 const table = (name: string) => tenantTable<any>(db, tenant, name);
 const context = () => ({ tenant, userId, user: { user_id: userId, tenant, user_type: 'internal' } }) as any;
@@ -145,6 +147,38 @@ async function siblingOf({ clientName, clientContractId, lineId }: Line): Promis
   await scheduleLine(siblingId, service.serviceId);
   return { clientName, clientContractId, lineId: siblingId };
 }
+
+/** Adds a metered line to the contract of `line`; lines given the same service share it. */
+async function meteredLine(line: Line, type: 'Hourly' | 'Usage', serviceId: string, rate: number): Promise<Line> {
+  const { contract_id } = await table('contract_lines').where({ contract_line_id: line.lineId }).first();
+  const lineId = uuidv4();
+  await table('contract_lines').insert({
+    tenant, contract_line_id: lineId, contract_id, contract_line_name: `${type} ${rate}`, contract_line_type: type,
+    billing_frequency: 'monthly', billing_timing: 'arrears', cadence_owner: 'client', is_active: true,
+  });
+  await table('contract_line_services').insert({ tenant, contract_line_id: lineId, service_id: serviceId });
+  await db.transaction(async (trx) => {
+    await new ContractLineServiceConfigurationService(trx, tenant).createConfiguration(
+      { contract_line_id: lineId, service_id: serviceId, tenant, quantity: 1, configuration_type: type, custom_rate: rate } as any,
+      (type === 'Hourly'
+        ? { hourly_rate: rate, minimum_billable_time: 0, round_up_to_nearest: 0 }
+        : { unit_of_measure: 'unit', base_rate: rate, enable_tiered_pricing: false }) as any,
+    );
+    await syncRecurringServicePeriodsForContractLine(trx, { tenant, contractLineId: lineId, sourceRunPrefix: 'test' });
+  });
+  return { ...line, lineId };
+}
+
+/** An approved hour with no contract line, on the 10th of `month`. */
+const looseHour = (month: string, work_item_type: 'ticket' | 'project_task', work_item_id: string, service_id: string) =>
+  table('time_entries').insert({
+    tenant, entry_id: uuidv4(), user_id: userId, work_item_id, work_item_type, service_id, contract_line_id: null,
+    start_time: `${month}-10T09:00:00.000Z`, end_time: `${month}-10T10:00:00.000Z`, work_date: `${month}-10`,
+    work_timezone: 'UTC', billable_duration: 60, approval_status: 'APPROVED', invoiced: false,
+  });
+
+/** The last calendar month that has ended. */
+const lastMonth = () => dayFromToday(-Number(dayFromToday(0).slice(8))).slice(0, 7);
 
 async function dueWork({ clientName }: Line): Promise<any[]> {
   return ((await getAvailableRecurringDueWork({ clientName, pageSize: 100 } as any)) as any).invoiceCandidates;
@@ -262,6 +296,70 @@ describe('billing after a contract line is removed', () => {
       }).where('i.client_id', client_id).select('ic.net_amount');
       expect(charges.map((charge: any) => Number(charge.net_amount)).filter(Boolean)).toEqual([5_000]);
       expect(await table('time_entries').whereIn('entry_id', entries).pluck('invoiced')).toEqual([true, true]);
+    }, TIMEOUT);
+
+    it.each(['Hourly', 'Usage'] as const)('the billing calculation prices unassigned %s work like the invoice preview', async (type) => {
+      const fixed = await billedLine('client', undefined, 'arrears');
+      const [{ serviceId }] = await createSeatCatalog(db, tenant, [{ name: `Shared ${type}`, rateCents: 10_000 }]);
+      await meteredLine(fixed, type, serviceId, 8_000);
+      await remove(await meteredLine(fixed, type, serviceId, 12_000));
+      const { client_id } = await table('client_contracts').where({ client_contract_id: fixed.clientContractId }).first();
+      const month = lastMonth();
+      if (type === 'Hourly') {
+        const ticketId = uuidv4();
+        await table('tickets').insert({ tenant, ticket_id: ticketId, ticket_number: ticketId.slice(0, 8), title: 'Work', client_id });
+        await looseHour(month, 'ticket', ticketId, serviceId);
+      } else {
+        await table('usage_tracking').insert({
+          tenant, usage_id: uuidv4(), client_id, service_id: serviceId, usage_date: `${month}-10`, quantity: 1, contract_line_id: null, invoiced: false,
+        });
+      }
+      const candidate = (await dueWork(fixed)).find(({ servicePeriodStart }) => servicePeriodStart === `${month}-01`);
+      await seedBillingCycle(db, tenant, {
+        tenant, billing_cycle_id: uuidv4(), client_id, billing_cycle: 'monthly', effective_date: candidate.windowStart,
+        period_start_date: candidate.windowStart, period_end_date: candidate.windowEnd,
+      });
+
+      const { data } = await new FinancialService().calculateBilling(client_id, candidate.windowStart, candidate.windowEnd);
+      const preview = await previewGroupedInvoicesForSelectionInputs(
+        [{ previewGroupKey: 'g', selectorInputs: candidate.members.map((member: any) => member.selectorInput) }] as any) as any;
+
+      // 100.00 of the Fixed line plus one hour or unit of the kept line.
+      expect(preview).toMatchObject({ success: true, previews: [{ data: { subtotal: 18_000 } }] });
+      expect(data.total_amount).toBe(18_000);
+    }, TIMEOUT);
+
+    it('a project invoice charges an unassigned hour once, at the rate of the line that is left', async () => {
+      const kept = await billedLine('client', undefined, 'arrears');
+      const [{ serviceId }] = await createSeatCatalog(db, tenant, [{ name: 'Project work', rateCents: 10_000 }]);
+      await meteredLine(kept, 'Hourly', serviceId, 8_000);
+      const removed = await meteredLine(kept, 'Hourly', serviceId, 12_000);
+      const { client_id } = await table('client_contracts').where({ client_contract_id: kept.clientContractId }).first();
+      const [projectId, phaseId, taskId, statusId] = [uuidv4(), uuidv4(), uuidv4(), uuidv4()];
+      const month = lastMonth();
+      await table('statuses').insert({
+        tenant, status_id: statusId, name: `Open ${statusId}`, status_type: 'project', is_closed: false, created_by: userId,
+        order_number: parseInt(statusId.slice(0, 6), 16),
+      });
+      await table('projects').insert({
+        tenant, project_id: projectId, client_id, project_name: 'Project', project_number: projectId.slice(0, 8),
+        wbs_code: projectId.slice(0, 8), status: statusId, start_date: `${month}-01`,
+      });
+      await table('project_phases').insert({
+        tenant, phase_id: phaseId, project_id: projectId, phase_name: 'Phase', wbs_code: '1', status: 'open', order_number: 1,
+      });
+      await table('project_tasks').insert({ tenant, task_id: taskId, phase_id: phaseId, task_name: 'Task', wbs_code: '1.1' });
+      await table('project_billing_configs').insert({
+        tenant, config_id: uuidv4(), project_id: projectId, billing_model: 'time_and_materials', currency: 'USD', invoice_mode: 'standalone',
+      });
+      await looseHour(month, 'project_task', taskId, serviceId);
+      const totals = async () => (await new BillingEngine().calculateProjectBilling(projectId)).charges.map(({ total }) => total);
+      // Two lines cover the service, so neither prices the hour.
+      expect(await totals()).toEqual([10_000]);
+
+      await remove(removed);
+
+      expect(await totals()).toEqual([8_000]);
     }, TIMEOUT);
 
     it('refuses a line whose every-period prepaid block is invoiced for a running period', async () => {
