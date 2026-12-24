@@ -961,7 +961,6 @@
       "childrenDescription": "Ondergeskikte ondersteuningskaartjies behou hul huidige status. Die werkvloeivelde is slegs leesalleen wanneer bywerkings gesinchroniseer word. U kan inkomende antwoorde op dié ondersteuningskaartjies hieronder lees, maar nie wysig nie.",
       "checkingMasters": "Gaan tans bestaande bundels na...",
       "existingMasterSuffix": "(bestaande hoofondersteuningskaartjie)",
-      "existingMasterLocked": "Een van die geselekteerde ondersteuningskaartjies is reeds die hoofondersteuningskaartjie van ’n bundel. Dit bly die hoofondersteuningskaartjie en die ander word as ondergeskikte ondersteuningskaartjies bygevoeg.",
       "multipleExistingMasters": "Verskeie geselekteerde ondersteuningskaartjies is reeds hoofondersteuningskaartjies ({{count}}). Hef eers al die bundels behalwe een op.",
       "propagationSummary": "Geselekteerde hoofondersteuningskaartjies met sinchronisasie aan: {{masters}}. Ondergeskikte ondersteuningskaartjies wat gesluit of heropen sal word: {{children}}.",
       "masterSummary": "Ondergeskikte ondersteuningskaartjies: {{children}}",
@@ -980,7 +979,11 @@
       "unresolvedSelectedTickets_other": "Kon nie {{count}} geselekteerde ondersteuningskaartjies laai nie.",
       "badgeClosed": "Gesluit",
       "unresolvedSelectedTickets_few": "Kon nie {{count}} geselekteerde ondersteuningskaartjies laai nie.",
-      "unresolvedSelectedTickets_many": "Kon nie {{count}} geselekteerde ondersteuningskaartjies laai nie."
+      "unresolvedSelectedTickets_many": "Kon nie {{count}} geselekteerde ondersteuningskaartjies laai nie.",
+      "existingMasterChangeable": "Een van die geselekteerde ondersteuningskaartjies is reeds die hoofondersteuningskaartjie van ’n bundel. As jy ’n ander kaartjie as hoofondersteuningskaartjie kies, word dit die hoofondersteuningskaartjie, skuif die bundel se instellings (modus, heropen by ondergeskikte se antwoord) na dit toe, en word die huidige hoofondersteuningskaartjie ’n ondergeskikte.",
+      "changeMasterSummary": "{{newMaster}} word die hoofondersteuningskaartjie van die bundel en {{oldMaster}} word ’n ondergeskikte. Die bundel se instellings skuif na {{newMaster}}.",
+      "closedStateMismatch": "{{oldMaster}} en {{newMaster}} moet albei oop of albei toe wees voordat {{newMaster}} die hoofondersteuningskaartjie kan word. Heropen of sluit eers een van hulle.",
+      "syncUpdatesKeptHelp": "Die bestaande bundel se modus word behou en skuif na die nuwe hoofondersteuningskaartjie."
     },
     "auth": {
       "moveRequired": "U moet aangemeld wees om ondersteuningskaartjies te skuif.",
@@ -1850,7 +1853,8 @@
       "closedMasterChoiceNotAllowed": "Dié keuse word nie vir hierdie hoofondersteuningskaartjie toegelaat nie. Kies een van die volgende: {{choices}}.",
       "choiceOnOpenMaster": "Dié keuse geld net wanneer die hoofondersteuningskaartjie van die bundel gesluit is.",
       "closeRuleFailed": "Hierdie ondersteuningskaartjie kan nog nie gesluit word nie: {{reason}}",
-      "reopenUnavailable": "Die hoofondersteuningskaartjie kan nie heropen word nie omdat geen status vir oop ondersteuningskaartjies opgestel is nie."
+      "reopenUnavailable": "Die hoofondersteuningskaartjie kan nie heropen word nie omdat geen status vir oop ondersteuningskaartjies opgestel is nie.",
+      "masterClosedStateMismatch": "Die huidige en die nuwe hoofondersteuningskaartjie moet albei oop of albei toe wees. Heropen of sluit eers een van hulle."
     },
     "ticket": {
       "validationDetails": "Korrigeer die besonderhede van die ondersteuningskaartjie: {{details}}",
@@ -2077,7 +2081,11 @@
       "applyResolutionSwitchLabel": "Skakel oor en pas die hoofondersteuningskaartjie se oplossing toe",
       "applyResolutionSwitchHelp": "Sluit elke oop ondergeskikte ondersteuningskaartjie met die status {{status}} en plaas die hoofondersteuningskaartjie se oplossing as ’n openbare opmerking daarop.",
       "applyResolutionSwitchHelpNoComment": "Sluit elke oop ondergeskikte ondersteuningskaartjie met die status {{status}}. Die hoofondersteuningskaartjie het geen openbare opmerking oor die oplossing om te plaas nie.",
-      "reopenMasterSwitchLabel": "Skakel oor en heropen die hoofondersteuningskaartjie"
+      "reopenMasterSwitchLabel": "Skakel oor en heropen die hoofondersteuningskaartjie",
+      "makeMaster": "Maak hoofondersteuningskaartjie",
+      "promoteConfirmTitle": "Verander die bundel se hoofondersteuningskaartjie?",
+      "promoteConfirmMessage": "Maak {{newMaster}} die hoofondersteuningskaartjie van hierdie bundel? Die bundel se instellings (modus, heropen by ondergeskikte se antwoord) skuif na {{newMaster}}, en die huidige hoofondersteuningskaartjie {{oldMaster}} word ’n ondergeskikte.",
+      "promoteConfirmLabel": "Maak hoofondersteuningskaartjie"
     },
     "autoClose": "Sal op {{date}} outomaties sluit tensy daar nuwe aktiwiteit is.",
     "autoCloseWarned": "Die kliënt is gewaarsku.",
