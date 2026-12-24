@@ -309,10 +309,39 @@ describe('buildTicketSearchPredicate', () => {
     ];
     const run = (loaded: typeof rows, query: string) => loaded.filter(buildTicketSearchPredicate(query, loaded)).map(({ id }) => id);
 
-    expect(run([rows[0]], 'Ticket ALGA-2026-0002826')).toEqual([]);
+    expect(run([rows[0]], 'Ticket ALGA-2026-0002826')).toEqual(['A']);
     expect(run(rows, 'Ticket ALGA-2026-0002826')).toEqual(['B']);
     expect(run([rows[0]], 'Ticket #ALGA-2026-0002826')).toEqual(['A']);
     expect(run(rows, 'Ticket #ALGA-2026-0002826')).toEqual(['A']);
+  });
+
+  it('selects short complete identifiers by exact loaded row identity', () => {
+    const rows = [
+      { id: 'short', title: 'Unrelated printer', ticket_number: 'ABC123', status_name: 'Waiting', priority_name: 'Low' },
+      { id: 'long', title: 'Unrelated VPN', ticket_number: 'ABC1234', status_name: 'Escalated', priority_name: 'Urgent' },
+    ];
+    for (const query of ['ABC123', 'ABC-123', 'ABC 123']) {
+      expect(rows.filter(buildTicketSearchPredicate(query, rows)).map(({ id }) => id)).toEqual(['short']);
+      expect(rows.slice(1).filter(buildTicketSearchPredicate(query, rows.slice(1))).map(({ id }) => id)).toEqual([]);
+    }
+  });
+
+  it('keeps TICKET NO complete references literal instead of matching numeric lookalikes', () => {
+    const rows = [
+      { id: 'literal', title: 'Unrelated printer', ticket_number: 'TICKET-NO-2026-0002826', status_name: 'Waiting', priority_name: 'Low' },
+      { id: 'numeric', title: 'Unrelated VPN', ticket_number: '2026-0002826', status_name: 'Escalated', priority_name: 'Urgent' },
+    ];
+    for (const query of ['TICKET NO-2026-0002826', 'TICKET-NO-2026-0002826', 'TICKETNO20260002826']) {
+      expect(rows.filter(buildTicketSearchPredicate(query, rows)).map(({ id }) => id)).toEqual(['literal']);
+      expect(rows.slice(1).filter(buildTicketSearchPredicate(query, rows.slice(1))).map(({ id }) => id)).toEqual([]);
+    }
+  });
+
+  it('uses padded ALGA references without allowing unrelated fields to satisfy the lookup', () => {
+    const row = { id: 'alga', title: 'Unrelated printer', ticket_number: 'ALGA-2026-0002826', status_name: 'Waiting', priority_name: 'Low' };
+    for (const query of ['Ticket ALGA-2026-0002826', 'ticket alga 2026 0002826', 'Ticket ALGA20260002826', 'Ticket #ALGA-2026-000282']) {
+      expect([row].filter(buildTicketSearchPredicate(query, [row])).map(({ id }) => id)).toEqual(['alga']);
+    }
   });
 
   it.each([

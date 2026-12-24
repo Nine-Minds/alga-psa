@@ -29,7 +29,8 @@ export function parseTicketSearchQuery(rawQuery: string): TicketSearchQuery {
   // Keep this label boundary narrow: "Ticket North-..." can be a literal ID.
   const namedTicketLabel = /^ticket(?:\s*:|\s+number\b\.?\s*|\s+no\b\.?\s*)/i;
   const bareNumericLabel = /^ticket\s+([\d\s-]+)$/i;
-  const namedLabelMatch = normalized.match(namedTicketLabel);
+  const isLiteralTicketNo = /^ticket\s+no\s*-/i.test(normalized);
+  const namedLabelMatch = isLiteralTicketNo ? null : normalized.match(namedTicketLabel);
   const isTicketHash = ticketHash.test(normalized);
   const isHashAfterNamedLabel = Boolean(namedLabelMatch && /^\s*#/.test(normalized.slice(namedLabelMatch[0].length)));
   const isEmailLabel = isTicketHash || Boolean(namedLabelMatch);
@@ -45,11 +46,15 @@ export function parseTicketSearchQuery(rawQuery: string): TicketSearchQuery {
   else if (isBareNumericLabel) identifierText = normalized.replace(/^ticket\s+/i, '');
 
   const reference = compactTicketReference(identifierText);
+  // Preserve the whole unmarked input while also allowing the whitespace form
+  // "Ticket ALGA…" to resolve as an email-style label when no literal exists.
   const literalReference = !hasLeadingHash && !isEmailLabel && !isBareNumericLabel
-    ? reference
-    : isBareNumericLabel
-      ? compactTicketReference(normalized)
-      : reference;
+    ? compactTicketReference(normalized)
+    : reference;
+  const bareTicketAlpha = !hasLeadingHash && !isEmailLabel && /^ticket\s+(alga[\s-]*\d)/i.exec(normalized);
+  const candidateReference = bareTicketAlpha
+    ? compactTicketReference(normalized.replace(/^ticket\s+/i, ''))
+    : reference;
   const isHashMarked = hasLeadingHash || isTicketHash || isHashAfterNamedLabel;
   const hashPayload = hasLeadingHash
     ? normalized.slice(1)
@@ -59,10 +64,10 @@ export function parseTicketSearchQuery(rawQuery: string): TicketSearchQuery {
         ? normalized.slice(namedLabelMatch[0].length).replace(/^\s*#\s*/, '')
         : '';
   const isHashMarkedNumeric = isHashMarked && /^\d[\d\s-]*$/.test(cleanSearchIdentifierQuery(hashPayload));
-  const isCompleteReference = /^(?:alga\d{11,}|(?!alga)[a-z]+\d{7,})$/i.test(reference);
+  const isCompleteReference = /^(?:alga\d{11,}|(?!alga)[a-z]+\d+)$/i.test(candidateReference);
   return {
     text,
-    reference,
+    reference: candidateReference,
     literalReference,
     isExplicitLabel: hasLeadingHash || isEmailLabel || isBareNumericLabel,
     isCompleteReference,
@@ -86,6 +91,12 @@ export function resolveTicketNumberMatches(
   const reference = query.reference;
   if (!reference) return new Set();
   const numbers = ticketNumbers.map((number) => compactTicketReference(number ?? ''));
+
+  // Ambiguous whitespace-delimited "Ticket ALGA…" prefers an exact literal
+  // TICKET-prefixed row. If absent, use the valid ALGA label interpretation.
+  if (query.literalReference !== reference && numbers.includes(query.literalReference)) {
+    return new Set([query.literalReference]);
+  }
 
   const isIncompleteAlgaReference = /^alga\d{1,10}$/i.test(reference);
   if (query.isCompleteReference || (query.isHashMarkedNumeric && !isIncompleteAlgaReference) || (query.isHashMarked && !isIncompleteAlgaReference)) {
