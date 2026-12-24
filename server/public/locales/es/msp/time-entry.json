@@ -329,6 +329,9 @@
         "selectedCount": "{{count}} seleccionados",
         "clear": "Limpiar selección"
       }
+    },
+    "errors": {
+      "actionFailed": "No se pudo completar esta acción. Inténtelo de nuevo."
     }
   },
   "workItemDrawer": {
@@ -469,7 +472,8 @@
       "removeEntriesFirst": "Quite las entradas de tiempo antes de quitar esta hoja de horas.",
       "onlyApprovedReopenable": "Solo se pueden reabrir las hojas de horas aprobadas.",
       "invoicedCannotReopen": "Esta hoja de horas contiene tiempo facturado y no se puede reabrir.",
-      "notEditable": "Esta hoja de tiempo está bloqueada. Elige una hoja borrador o una hoja con cambios solicitados."
+      "notEditable": "Esta hoja de tiempo está bloqueada. Elige una hoja borrador o una hoja con cambios solicitados.",
+      "selfApprovalDenied": "Los aprobadores no pueden aprobar sus propios registros de tiempo."
     },
     "timeEntry": {
       "notFoundRefresh": "No se encontró la entrada de tiempo. Es posible que se haya eliminado. Actualice la página e inténtelo de nuevo.",

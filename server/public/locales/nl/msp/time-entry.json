@@ -329,6 +329,9 @@
         "selectedCount": "{{count}} geselecteerd",
         "clear": "Selectie wissen"
       }
+    },
+    "errors": {
+      "actionFailed": "Deze actie kon niet worden voltooid. Probeer het opnieuw."
     }
   },
   "workItemDrawer": {
@@ -469,7 +472,8 @@
       "removeEntriesFirst": "Verwijder de tijdregistraties voordat u deze urenstaat verwijdert.",
       "onlyApprovedReopenable": "Alleen goedgekeurde urenstaten kunnen worden heropend.",
       "invoicedCannotReopen": "Deze urenstaat bevat gefactureerde tijd en kan niet worden heropend.",
-      "notEditable": "Deze urenstaat is vergrendeld. Kies een conceptstaat of een staat met aangevraagde wijzigingen."
+      "notEditable": "Deze urenstaat is vergrendeld. Kies een conceptstaat of een staat met aangevraagde wijzigingen.",
+      "selfApprovalDenied": "Goedkeurders kunnen hun eigen tijdregistraties niet goedkeuren."
     },
     "timeEntry": {
       "notFoundRefresh": "Tijdregistratie niet gevonden. Mogelijk is deze verwijderd. Vernieuw de pagina en probeer het opnieuw.",

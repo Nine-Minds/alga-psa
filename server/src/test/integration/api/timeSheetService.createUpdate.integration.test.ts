@@ -899,6 +899,39 @@ describe('TimeSheetService.create / update (real Postgres)', () => {
     expect(await tenantTable(f.tenantId, 'time_sheets').where({ id: unrelated.sheetId }).first()).toEqual(unrelatedBefore);
   });
 
+  it('self-approval refusals return a user-facing permission error and leave sheet, entries and comments untouched (single, request-changes and bulk)', async () => {
+    const f = await seed();
+    const self = await seedUiApprovalSheet(f, 'SUBMITTED', f.actor);
+    const other = await seedUiApprovalSheet(f, 'SUBMITTED');
+    actAsUiApprover(f);
+    grants.byUser.set(f.actor, new Set(['time_sheet:approve', 'time_sheet:read_all']));
+    const ids = [self.sheetId, other.sheetId];
+    const snapshot = async () => ({
+      sheets: await tenantTable(f.tenantId, 'time_sheets').whereIn('id', ids).orderBy('id').select('*'),
+      entries: await tenantTable(f.tenantId, 'time_entries').whereIn('time_sheet_id', ids).orderBy('entry_id').select('*'),
+      comments: await tenantTable(f.tenantId, 'time_sheet_comments').whereIn('time_sheet_id', ids).orderBy('comment_id').select('*'),
+      notes: await tenantTable(f.tenantId, 'time_sheet_notes').whereIn('time_sheet_id', ids).orderBy('created_at').select('*'),
+    });
+    const before = await snapshot();
+    const refusal = {
+      permissionError: 'Approvers cannot approve their own time submissions.',
+      messageKey: 'msp/time-entry:errors.timeSheet.selfApprovalDenied',
+    };
+
+    expect(await approveTimeSheetAction(self.sheetId, f.actor)).toEqual(refusal);
+    expect(await snapshot()).toEqual(before);
+
+    const { requestChangesForTimeSheet } = await import('@alga-psa/scheduling/actions/timeSheetActions');
+    expect(await requestChangesForTimeSheet(self.sheetId, f.actor)).toEqual(refusal);
+    expect(await snapshot()).toEqual(before);
+
+    // The refused sheet comes second: the approvable sheet before it must roll back with it.
+    expect(await bulkApproveTimeSheets([other.sheetId, self.sheetId], f.actor)).toEqual(refusal);
+    expect(await snapshot()).toEqual(before);
+    expect(await bulkApproveTimeSheets([self.sheetId], f.actor)).toEqual(refusal);
+    expect(await snapshot()).toEqual(before);
+  });
+
   describe('every lifecycle writer goes through the shared row-locked engine', () => {
     const snapshot = async (tenantId: string, sheetId: string) => ({
       sheet: await tenantTable(tenantId, 'time_sheets').where({ id: sheetId }).first(),

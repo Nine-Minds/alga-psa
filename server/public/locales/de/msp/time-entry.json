@@ -329,6 +329,9 @@
         "selectedCount": "{{count}} ausgewählt",
         "clear": "Auswahl aufheben"
       }
+    },
+    "errors": {
+      "actionFailed": "Diese Aktion konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut."
     }
   },
   "workItemDrawer": {
@@ -469,7 +472,8 @@
       "removeEntriesFirst": "Entfernen Sie die Zeiteinträge, bevor Sie diesen Stundenzettel entfernen.",
       "onlyApprovedReopenable": "Nur genehmigte Stundenzettel können wieder geöffnet werden.",
       "invoicedCannotReopen": "Dieser Stundenzettel enthält abgerechnete Zeit und kann nicht wieder geöffnet werden.",
-      "notEditable": "Dieser Stundenzettel ist gesperrt. Wählen Sie einen Entwurf oder einen Stundenzettel mit angeforderten Änderungen."
+      "notEditable": "Dieser Stundenzettel ist gesperrt. Wählen Sie einen Entwurf oder einen Stundenzettel mit angeforderten Änderungen.",
+      "selfApprovalDenied": "Genehmiger können ihre eigenen Zeiterfassungen nicht genehmigen."
     },
     "timeEntry": {
       "notFoundRefresh": "Zeiteintrag nicht gefunden. Er wurde möglicherweise gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",

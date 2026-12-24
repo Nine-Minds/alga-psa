@@ -19,6 +19,7 @@ export default defineConfig({
       'tests/calendarSharePicker.component.test.tsx',
       'tests/timeEntryDialog.saveFailure.test.tsx',
       'src/components/time-management/time-entry/time-sheet/TimeEntryDialog.stopwatch.test.tsx',
+      'src/components/time-management/approvals/ManagerApprovalDashboard.selfApproval.test.tsx',
       'tests/agentScheduleView.test.tsx',
       'tests/SchedulePage.accessRetry.test.tsx',
       'tests/SchedulePage.dialogRestore.test.tsx',
@@ -78,6 +79,7 @@ export default defineConfig({
       // package's exports map before the catch-all.
       ...exportedSourceAliases('@alga-psa/db', path.resolve(__dirname, '../db')),
       { find: /^@alga-psa\/db(.*)$/, replacement: path.resolve(__dirname, '../db/src$1') },
+      { find: /^@alga-psa\/teams\/hooks$/, replacement: path.resolve(__dirname, '../teams/src/hooks/index.ts') },
       { find: /^@alga-psa\/types(.*)$/, replacement: path.resolve(__dirname, '../types/src$1') },
       { find: /^@alga-psa\/ui(.*)$/, replacement: path.resolve(__dirname, '../ui/src$1') },
       { find: /^@alga-psa\/validation(.*)$/, replacement: path.resolve(__dirname, '../validation/src$1') },

@@ -363,6 +363,20 @@ export function userFacingErrorMessage(error: unknown, fallback: string): string
 }
 
 /**
+ * Toast a *returned* actionError/permissionError payload and report whether one was shown.
+ * Callers use it as the early-out after awaiting a server action:
+ * `if (toastReturnedActionError(result)) return;`. The message is the payload's own (already
+ * localized by the `withAuth` boundary), so nothing client-side guesses at the cause.
+ */
+export function toastReturnedActionError(result: unknown): boolean {
+  if (isActionMessageError(result) || isActionPermissionError(result)) {
+    toast.error(getErrorMessage(result));
+    return true;
+  }
+  return false;
+}
+
+/**
  * Handle errors with appropriate UI feedback.
  * Shows permission errors with a ShieldAlert icon and other errors normally.
  */

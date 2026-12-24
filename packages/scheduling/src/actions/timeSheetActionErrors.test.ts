@@ -23,6 +23,13 @@ describe('timeSheetActionErrorFrom', () => {
     });
   });
 
+  it('maps self-approval to a localizable permission refusal an approver can act on', () => {
+    expect(timeSheetActionErrorFrom(new Error('Permission denied: Cannot approve your own time submissions'))).toEqual({
+      permissionError: 'Approvers cannot approve their own time submissions.',
+      messageKey: 'msp/time-entry:errors.timeSheet.selfApprovalDenied',
+    });
+  });
+
   it('leaves unexpected failures unhandled', () => {
     expect(timeSheetActionErrorFrom(new Error('database connection lost'))).toBeNull();
   });

@@ -329,6 +329,9 @@
         "selectedCount": "{{count}} sélectionnés",
         "clear": "Effacer la sélection"
       }
+    },
+    "errors": {
+      "actionFailed": "Cette action n'a pas pu être effectuée. Veuillez réessayer."
     }
   },
   "workItemDrawer": {
@@ -469,7 +472,8 @@
       "removeEntriesFirst": "Supprimez les entrées de temps avant de supprimer cette feuille de temps.",
       "onlyApprovedReopenable": "Seules les feuilles de temps approuvées peuvent être rouvertes.",
       "invoicedCannotReopen": "Cette feuille de temps contient du temps facturé et ne peut pas être rouverte.",
-      "notEditable": "Cette feuille de temps est verrouillée. Choisissez une feuille brouillon ou une feuille avec modifications demandées."
+      "notEditable": "Cette feuille de temps est verrouillée. Choisissez une feuille brouillon ou une feuille avec modifications demandées.",
+      "selfApprovalDenied": "Les approbateurs ne peuvent pas approuver leurs propres saisies de temps."
     },
     "timeEntry": {
       "notFoundRefresh": "Entrée de temps introuvable. Elle a peut-être été supprimée. Veuillez actualiser la page et réessayer.",

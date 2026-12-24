@@ -329,6 +329,9 @@
         "selectedCount": "{{count}} selecionado",
         "clear": "Limpar seleção"
       }
+    },
+    "errors": {
+      "actionFailed": "Não foi possível concluir esta ação. Tente novamente."
     }
   },
   "workItemDrawer": {
@@ -469,7 +472,8 @@
       "removeEntriesFirst": "Remova os lançamentos de horas antes de remover esta planilha de horas.",
       "onlyApprovedReopenable": "Somente planilhas de horas aprovadas podem ser reabertas.",
       "invoicedCannotReopen": "Esta planilha de horas contém horas faturadas e não pode ser reaberta.",
-      "notEditable": "Esta folha de horas está bloqueada. Escolha uma folha de rascunho ou uma folha com alterações solicitadas."
+      "notEditable": "Esta folha de horas está bloqueada. Escolha uma folha de rascunho ou uma folha com alterações solicitadas.",
+      "selfApprovalDenied": "Os aprovadores não podem aprovar os seus próprios registos de tempo."
     },
     "timeEntry": {
       "notFoundRefresh": "Lançamento de horas não encontrado. Ele pode ter sido excluído. Atualize a página e tente novamente.",

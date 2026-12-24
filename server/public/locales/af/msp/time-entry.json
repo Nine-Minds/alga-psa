@@ -329,6 +329,9 @@
         "selectedCount": "{{count}} gekies",
         "clear": "Maak seleksie skoon"
       }
+    },
+    "errors": {
+      "actionFailed": "Hierdie handeling kon nie voltooi word nie. Probeer asseblief weer."
     }
   },
   "workItemDrawer": {
@@ -469,7 +472,8 @@
       "removeEntriesFirst": "Verwyder die tydinskrywings voordat u hierdie tydstaat verwyder.",
       "onlyApprovedReopenable": "Slegs goedgekeurde tydstate kan heropen word.",
       "invoicedCannotReopen": "Hierdie tydstaat bevat tyd wat reeds gefaktureer is en kan nie heropen word nie.",
-      "notEditable": "Hierdie tydstaat is gesluit. Kies ’n konseptydstaat of ’n tydstaat waarvoor wysigings versoek is."
+      "notEditable": "Hierdie tydstaat is gesluit. Kies ’n konseptydstaat of ’n tydstaat waarvoor wysigings versoek is.",
+      "selfApprovalDenied": "Goedkeurders kan nie hul eie tydinskrywings goedkeur nie."
     },
     "timeEntry": {
       "notFoundRefresh": "Die tydinskrywing is nie gevind nie. Dit is moontlik geskrap. Verfris en probeer weer.",

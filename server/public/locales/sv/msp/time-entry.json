@@ -329,6 +329,9 @@
         "selectedCount": "Markerade: {{count}}",
         "clear": "Rensa"
       }
+    },
+    "errors": {
+      "actionFailed": "Åtgärden kunde inte slutföras. Försök igen."
     }
   },
   "workItemDrawer": {
@@ -469,7 +472,8 @@
       "removeEntriesFirst": "Ta bort tidposterna innan du tar bort den här tidrapporten.",
       "onlyApprovedReopenable": "Endast godkända tidrapporter kan öppnas igen.",
       "invoicedCannotReopen": "Den här tidrapporten innehåller fakturerad tid och kan inte öppnas igen.",
-      "notEditable": "Den här tidrapporten är låst. Välj en tidrapport i utkastform eller en där ändringar har begärts."
+      "notEditable": "Den här tidrapporten är låst. Välj en tidrapport i utkastform eller en där ändringar har begärts.",
+      "selfApprovalDenied": "Godkännare kan inte godkänna sina egna tidsrapporter."
     },
     "timeEntry": {
       "notFoundRefresh": "Tidposten hittades inte. Den kan ha raderats. Ladda om sidan och försök igen.",

@@ -329,6 +329,9 @@
         "selectedCount": "Zaznaczono {{count}}",
         "clear": "Wyczyść zaznaczenie"
       }
+    },
+    "errors": {
+      "actionFailed": "Nie udało się wykonać tej czynności. Spróbuj ponownie."
     }
   },
   "workItemDrawer": {
@@ -469,7 +472,8 @@
       "removeEntriesFirst": "Usuń wpisy czasu przed usunięciem tego arkusza czasu pracy.",
       "onlyApprovedReopenable": "Ponownie otworzyć można tylko zatwierdzone arkusze czasu pracy.",
       "invoicedCannotReopen": "Ten arkusz czasu pracy zawiera rozliczony czas i nie można go ponownie otworzyć.",
-      "notEditable": "Ten arkusz czasu jest zablokowany. Wybierz arkusz roboczy lub arkusz z poproszonymi zmianami."
+      "notEditable": "Ten arkusz czasu jest zablokowany. Wybierz arkusz roboczy lub arkusz z poproszonymi zmianami.",
+      "selfApprovalDenied": "Zatwierdzający nie mogą zatwierdzać własnych zgłoszeń czasu."
     },
     "timeEntry": {
       "notFoundRefresh": "Nie znaleziono wpisu czasu. Mógł zostać usunięty. Odśwież stronę i spróbuj ponownie.",
