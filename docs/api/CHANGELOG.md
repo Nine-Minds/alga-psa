@@ -2,6 +2,21 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2026-12-24 — Time sheets: submit uses `time_sheet:submit`, UTC offsets are accepted, comments have their own endpoints
+
+**Affected endpoints:** `POST /api/v1/time-sheets/{id}/submit`, `PUT /api/v1/time-sheets/{id}` with `approval_status: "SUBMITTED"`, new `GET` and `POST /api/v1/time-sheets/{id}/comments`, `/api/v1/time-entries` (create, update, bulk, list, export, stop-tracking), `POST /api/v1/stopwatch/{id}/log`, `GET /api/v1/time-sheets`
+
+**Changes:**
+
+- **Submit permission.** Submitting a time sheet requires `time_sheet:submit`, as in the UI, instead of `time_sheet:update`. A role with only `time_sheet:update` now gets `403`; a role with only `time_sheet:submit`, such as the default Finance role, can use `/submit`. `PUT` still requires `time_sheet:update` for the request itself.
+- **Submitting for someone else.** `/submit` now also accepts another user's sheet when the caller could submit it in the UI: `time_sheet:approve` or `time_sheet:manage`, plus either `time_sheet:read_all` or being that user's manager. Before, only the owner could submit. `PUT` additionally keeps its own rule that changing another user's sheet requires `time_sheet:manage`.
+- **Co-managed seat technicians** cannot submit time sheets over the API, as in the UI (`403`).
+- **UTC offsets.** Date-times can be sent with `Z` or a numeric offset, for example `2026-10-19T20:00:00-04:00`. This covers `start_time` and `end_time` on time entries, stop-tracking and stopwatch log, the `start_time_*` and `end_time_*` filters, and the `submitted_*` and `approved_*` time sheet filters. In a query string, encode `+` as `%2B`. A date-time without a zone is still rejected. Responses stay in UTC, and an entry's `work_date` still follows the user's profile time zone, not the offset sent.
+- **Comments.** `GET /time-sheets/{id}/comments` lists a sheet's comments and `POST` with `{ "comment": "..." }` adds one in any approval status, without submitting. Both require `time_sheet:read`. The owner can always comment; for another user's sheet, reading follows the delegation rule above and adding also requires `time_sheet:approve`. `is_approver` is never `true` for a comment on the caller's own sheet.
+- **Unchanged.** `notes` sent on `PUT /time-sheets/{id}` is still ignored. Use the comments endpoint for free-form text.
+
+**Migration note:** If an integration submits time sheets with a custom role, make sure the role has `time_sheet:submit`.
+
 ## 2026-12-22 — Inbound webhooks return `503` and outbound deliveries are dropped for a suspended workspace
 
 **Affected:** `POST /api/inbound/{tenantSlug}/{webhookSlug}`; inbound webhook test and replay; outbound webhook delivery

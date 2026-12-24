@@ -28966,12 +28966,12 @@
           "start_time": {
             "type": "string",
             "format": "date-time",
-            "description": "ISO 8601 datetime. Duration is computed from start_time and end_time and cannot be submitted."
+            "description": "ISO 8601 datetime with `Z` or a numeric offset such as `-04:00`. Duration is computed from start_time and end_time and cannot be submitted."
           },
           "end_time": {
             "type": "string",
             "format": "date-time",
-            "description": "ISO 8601 datetime. Must be after start_time. Duration is computed and cannot be submitted."
+            "description": "ISO 8601 datetime with `Z` or a numeric offset such as `-04:00`. Must be after start_time. Duration is computed and cannot be submitted."
           },
           "notes": {
             "type": "string"
@@ -29031,12 +29031,12 @@
           "start_time": {
             "type": "string",
             "format": "date-time",
-            "description": "ISO 8601 datetime. Duration is computed from start_time and end_time and cannot be submitted."
+            "description": "ISO 8601 datetime with `Z` or a numeric offset such as `-04:00`. Duration is computed from start_time and end_time and cannot be submitted."
           },
           "end_time": {
             "type": "string",
             "format": "date-time",
-            "description": "ISO 8601 datetime. Must be after start_time. Duration is computed and cannot be submitted."
+            "description": "ISO 8601 datetime with `Z` or a numeric offset such as `-04:00`. Must be after start_time. Duration is computed and cannot be submitted."
           },
           "notes": {
             "type": "string"
@@ -29094,12 +29094,12 @@
                 "start_time": {
                   "type": "string",
                   "format": "date-time",
-                  "description": "ISO 8601 datetime. Duration is computed from start_time and end_time and cannot be submitted."
+                  "description": "ISO 8601 datetime with `Z` or a numeric offset such as `-04:00`. Duration is computed from start_time and end_time and cannot be submitted."
                 },
                 "end_time": {
                   "type": "string",
                   "format": "date-time",
-                  "description": "ISO 8601 datetime. Must be after start_time. Duration is computed and cannot be submitted."
+                  "description": "ISO 8601 datetime with `Z` or a numeric offset such as `-04:00`. Must be after start_time. Duration is computed and cannot be submitted."
                 },
                 "notes": {
                   "type": "string"
@@ -29179,12 +29179,12 @@
                     "start_time": {
                       "type": "string",
                       "format": "date-time",
-                      "description": "ISO 8601 datetime. Duration is computed from start_time and end_time and cannot be submitted."
+                      "description": "ISO 8601 datetime with `Z` or a numeric offset such as `-04:00`. Duration is computed from start_time and end_time and cannot be submitted."
                     },
                     "end_time": {
                       "type": "string",
                       "format": "date-time",
-                      "description": "ISO 8601 datetime. Must be after start_time. Duration is computed and cannot be submitted."
+                      "description": "ISO 8601 datetime with `Z` or a numeric offset such as `-04:00`. Must be after start_time. Duration is computed and cannot be submitted."
                     },
                     "notes": {
                       "type": "string"
@@ -29884,6 +29884,84 @@
         "required": [
           "data"
         ]
+      },
+      "WorkV1TimeSheetCommentsResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "comment_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "time_sheet_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "comment": {
+                  "type": "string"
+                },
+                "user_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "is_approver": {
+                  "type": "boolean"
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "tenant": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "user_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "comment_id",
+                "time_sheet_id",
+                "comment",
+                "user_id",
+                "is_approver",
+                "created_at",
+                "tenant",
+                "user_name"
+              ]
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "WorkV1CreateTimeSheetCommentBody": {
+        "type": "object",
+        "properties": {
+          "comment": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "comment"
+        ]
+      },
+      "WorkV1SubmitTimeSheetBody": {
+        "type": "object",
+        "properties": {
+          "submission_notes": {
+            "type": "string"
+          }
+        }
       },
       "WorkV1TimeSheetSearchQuery": {
         "type": "object",
@@ -149484,6 +149562,304 @@
         }
       }
     },
+    "/api/v1/time-sheets/{id}/comments": {
+      "get": {
+        "summary": "List time sheet comments",
+        "description": "Returns the comments of the time sheet in the path, newest first. Requires `time_sheet:read`; for another user's sheet the caller must also be allowed to act for that user (`time_sheet:approve` or `time_sheet:manage`, plus `time_sheet:read_all` or being their manager), else 403.",
+        "tags": [
+          "Work Management v1"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-auth-mechanism": "x-api-key validated in ApiBaseController.authenticate() or controller-specific equivalent",
+          "x-tenant-header": "x-tenant-id (optional; inferred from API key when omitted)",
+          "x-rbac-resource": "time_sheet"
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "UUID path identifier from underlying resource tables."
+            },
+            "required": true,
+            "description": "UUID path identifier from underlying resource tables.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+            },
+            "required": false,
+            "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+            "name": "X-Alga-Act-As",
+            "in": "header"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Comments of the sheet, newest first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1TimeSheetCommentsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request parsing failure. ACT_AS_NOT_SUPPORTED: the act-as header was sent with a key that cannot act as another user.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing/invalid or associated user missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "RBAC denied for time_sheet resource action. ACT_AS_NOT_ALLOWED: the service principal is not allowed to act as users.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Target resource not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "ACT_AS_INVALID_TARGET: the act-as user is missing, inactive, client or service.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected controller/service failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Add time sheet comment",
+        "description": "Adds a free-form comment to the time sheet in the path, in any approval status, without changing the sheet. Requires `time_sheet:read`. The owner can always comment; for another user's sheet the caller also needs `time_sheet:approve` and must hold `time_sheet:read_all` or be that user's manager, else 403.",
+        "tags": [
+          "Work Management v1"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-auth-mechanism": "x-api-key validated in ApiBaseController.authenticate() or controller-specific equivalent",
+          "x-tenant-header": "x-tenant-id (optional; inferred from API key when omitted)",
+          "x-rbac-resource": "time_sheet"
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "UUID path identifier from underlying resource tables."
+            },
+            "required": true,
+            "description": "UUID path identifier from underlying resource tables.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+            },
+            "required": false,
+            "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+            "name": "X-Alga-Act-As",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkV1CreateTimeSheetCommentBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operation succeeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiSuccess"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Create-like operation succeeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiSuccess"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request parsing failure. ACT_AS_NOT_SUPPORTED: the act-as header was sent with a key that cannot act as another user.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing/invalid or associated user missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "RBAC denied for time_sheet resource action. ACT_AS_NOT_ALLOWED: the service principal is not allowed to act as users.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Target resource not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "ACT_AS_REQUIRED: a service principal performed human work without the act-as header; ACT_AS_INVALID_TARGET: the act-as user is missing, inactive, client or service; HUMAN_WORK_ASSIGNEE_INVALID: a service user was given as assignee/resource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected controller/service failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/time-sheets/{id}/entries": {
       "get": {
         "summary": "List time sheet entries",
@@ -150262,7 +150638,7 @@
     "/api/v1/time-sheets/{id}/submit": {
       "post": {
         "summary": "Submit time sheet",
-        "description": "Submits time sheet for approval via submit().",
+        "description": "Submits the time sheet for approval. Requires `time_sheet:submit`. For another user's sheet the caller must also be allowed to act for that user (`time_sheet:approve` or `time_sheet:manage`, plus `time_sheet:read_all` or being their manager), else 403. The sheet must be DRAFT or CHANGES_REQUESTED and have at least one time entry, else 409.",
         "tags": [
           "Work Management v1"
         ],
@@ -150309,7 +150685,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/WorkV1GenericBody"
+                "$ref": "#/components/schemas/WorkV1SubmitTimeSheetBody"
               }
             }
           }
