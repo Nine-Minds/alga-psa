@@ -256,10 +256,10 @@ export const AsyncClientPicker: React.FC<AsyncClientPickerProps & AutomationProp
   clientTypeFilter,
   onClientTypeFilterChange,
   disabledClientIds,
-  disabledTooltip = 'Has active contract',
+  disabledTooltip: disabledTooltipProp,
   excludeIds,
   className = '',
-  placeholder = 'Select client',
+  placeholder: placeholderProp,
   modal = true,
   fitContent = false,
   size = 'sm',
@@ -276,6 +276,8 @@ export const AsyncClientPicker: React.FC<AsyncClientPickerProps & AutomationProp
   'data-automation-type': dataAutomationType = 'picker',
 }) => {
   const { t } = useTranslation('common');
+  const disabledTooltip = disabledTooltipProp ?? t('pickers.hasActiveContract', { defaultValue: 'Has active contract' });
+  const placeholder = placeholderProp ?? t('pickers.selectClient', { defaultValue: 'Select client' });
   const contextSearch = useClientPickerSearch();
   const searchClients: ClientPickerSearchFn =
     searchClientsProp ?? contextSearch.searchClients ?? missingSearcher;

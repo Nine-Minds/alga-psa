@@ -173,10 +173,10 @@ const InMemoryClientPicker: React.FC<ClientPickerProps & AutomationProps> = ({
   clientTypeFilter,
   onClientTypeFilterChange,
   disabledClientIds,
-  disabledTooltip = 'Has active contract',
+  disabledTooltip: disabledTooltipProp,
   fitContent = false,
   className = '',
-  placeholder = 'Select client',
+  placeholder: placeholderProp,
   modal = true,
   size = 'sm',
   triggerVariant = 'outline',
@@ -187,6 +187,8 @@ const InMemoryClientPicker: React.FC<ClientPickerProps & AutomationProps> = ({
   'data-automation-type': dataAutomationType = 'picker',
 }) => {
   const { t } = useTranslation('common');
+  const disabledTooltip = disabledTooltipProp ?? t('pickers.hasActiveContract', { defaultValue: 'Has active contract' });
+  const placeholder = placeholderProp ?? t('pickers.selectClient', { defaultValue: 'Select client' });
   const { fetchClientTags } = useClientTags();
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -411,20 +413,20 @@ const InMemoryClientPicker: React.FC<ClientPickerProps & AutomationProps> = ({
 
   const opts = useMemo(
     () => [
-      { value: 'active', label: 'Active clients' },
-      { value: 'inactive', label: 'Inactive clients' },
-      { value: 'all', label: 'All clients' },
+      { value: 'active', label: t('pickers.activeClients', { defaultValue: 'Active clients' }) },
+      { value: 'inactive', label: t('pickers.inactiveClients', { defaultValue: 'Inactive clients' }) },
+      { value: 'all', label: t('pickers.allClients', { defaultValue: 'All clients' }) },
     ],
-    []
+    [t]
   );
 
   const clientTypes = useMemo(
     () => [
-      { value: 'all', label: 'All types' },
-      { value: 'company', label: 'Companies' },
-      { value: 'individual', label: 'Individuals' },
+      { value: 'all', label: t('pickers.allClientTypes', { defaultValue: 'All types' }) },
+      { value: 'company', label: t('pickers.companies', { defaultValue: 'Companies' }) },
+      { value: 'individual', label: t('pickers.individuals', { defaultValue: 'Individuals' }) },
     ],
-    []
+    [t]
   );
 
   const mappedOptions = useMemo(
@@ -508,7 +510,7 @@ const InMemoryClientPicker: React.FC<ClientPickerProps & AutomationProps> = ({
               ref={searchInputRef}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search clients..."
+              placeholder={t('pickers.searchClients', { defaultValue: 'Search clients...' })}
               autoFocus
               className="h-9"
             />
@@ -537,7 +539,7 @@ const InMemoryClientPicker: React.FC<ClientPickerProps & AutomationProps> = ({
               value={resolvedFilterState}
               onValueChange={(value) => handleFilterStateChange(value as ClientFilterState)}
               options={opts}
-              placeholder="Filter"
+              placeholder={t('actions.filter', { defaultValue: 'Filter' })}
               className="flex-1 min-w-0"
             />
             <CustomSelect
@@ -545,7 +547,7 @@ const InMemoryClientPicker: React.FC<ClientPickerProps & AutomationProps> = ({
               value={resolvedClientTypeFilter}
               onValueChange={(value) => handleClientTypeFilterChange(value as ClientTypeFilter)}
               options={clientTypes}
-              placeholder="Type"
+              placeholder={t('pickers.clientType', { defaultValue: 'Type' })}
               className="flex-1 min-w-0"
             />
           </div>
@@ -560,7 +562,7 @@ const InMemoryClientPicker: React.FC<ClientPickerProps & AutomationProps> = ({
           onWheel={(e) => e.stopPropagation()}
         >
           {filteredClients.length === 0 ? (
-            <div className="p-4 text-sm text-gray-500">No clients found.</div>
+            <div className="p-4 text-sm text-gray-500">{t('pickers.noClientsFound', { defaultValue: 'No clients found.' })}</div>
           ) : (
             filteredClients.map((client) => {
               const isDisabled = disabledClientIds?.has(client.client_id) ?? false;
@@ -587,7 +589,7 @@ const InMemoryClientPicker: React.FC<ClientPickerProps & AutomationProps> = ({
                     </div>
                     <div className="text-xs text-gray-500 truncate">
                       {client.client_type ? client.client_type : '—'}
-                      {client.is_inactive ? ' • Inactive' : ''}
+                      {client.is_inactive ? ` • ${t('status.inactive', { defaultValue: 'Inactive' })}` : ''}
                     </div>
                   </div>
                   {isDisabled && (
