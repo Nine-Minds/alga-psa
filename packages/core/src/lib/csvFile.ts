@@ -33,7 +33,7 @@ export interface CsvReadErrorDetail {
 const COPY: Record<CsvReadErrorCode, { key: string; defaultValue: string }> = {
   empty: { key: 'csvFile.errors.empty', defaultValue: 'This file is empty or has no rows below its header row.' },
   no_header: { key: 'csvFile.errors.noHeader', defaultValue: 'This file has no header row. The first row must hold the column names.' },
-  column_count: { key: 'csvFile.errors.columnCount', defaultValue: 'Row {{row}} has {{found}} columns instead of {{expected}}.' },
+  column_count: { key: 'csvFile.errors.columnCount', defaultValue: 'Row {{row}} has the wrong number of columns: {{found}} instead of {{expected}}.' },
   unclosed_quote: { key: 'csvFile.errors.unclosedQuote', defaultValue: 'A quotation mark in row {{row}} is not closed correctly.' },
   encoding: { key: 'csvFile.errors.encoding', defaultValue: 'The text encoding of this file could not be read. Save it as "CSV UTF-8" and try again.' },
 };

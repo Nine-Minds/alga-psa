@@ -2424,6 +2424,38 @@
       "message": "Message"
     }
   },
+  "csvFile": {
+    "format": {
+      "encoding": "Encodage du texte",
+      "delimiter": "Séparateur de colonnes",
+      "decimalMark": "Séparateur décimal",
+      "comma": "Virgule (,)",
+      "semicolon": "Point-virgule (;)",
+      "tab": "Tabulation",
+      "pipe": "Barre verticale (|)",
+      "decimalPoint": "Point décimal (12.50)",
+      "decimalComma": "Virgule (12,50)",
+      "detected": "{{name}} – détecté",
+      "help": "Modifiez ces réglages si des lettres s’affichent mal ou si les colonnes ne correspondent pas.",
+      "sample": "Exemple de ligne :"
+    },
+    "unevenRows": {
+      "heading": "Lignes avec un nombre de colonnes incorrect, qui seront ignorées : {{rows}}",
+      "none": "Aucune ligne n’a autant de colonnes que la ligne d’en-tête, donc rien ne peut être importé. Vérifiez le séparateur de colonnes ou corrigez le fichier.",
+      "more": "…et {{rows}} de plus"
+    },
+    "values": {
+      "ambiguousNumber": "{{column}} : « {{value}} » peut désigner un nombre décimal ou des milliers, la valeur n’est donc pas importée. Modifiez le séparateur décimal ou corrigez le fichier.",
+      "ambiguousDate": "{{column}} : « {{value}} » n’indique pas quel nombre est le jour et lequel est le mois, la valeur n’est donc pas importée. Écrivez-la sous la forme 2026-12-24 ou 24.12.2026."
+    },
+    "errors": {
+      "empty": "Ce fichier est vide ou n’a aucune ligne sous sa ligne d’en-tête.",
+      "noHeader": "Ce fichier n’a pas de ligne d’en-tête. La première ligne doit contenir les noms des colonnes.",
+      "columnCount": "La ligne {{row}} a un nombre de colonnes incorrect : {{found}} au lieu de {{expected}}.",
+      "unclosedQuote": "Un guillemet de la ligne {{row}} n’est pas correctement fermé.",
+      "encoding": "L’encodage du texte de ce fichier n’a pas pu être lu. Enregistrez-le au format « CSV UTF-8 » et réessayez."
+    }
+  },
   "backTo": {
     "previous": "Retour",
     "tickets": "Retour aux tickets",

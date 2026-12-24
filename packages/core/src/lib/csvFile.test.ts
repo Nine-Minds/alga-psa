@@ -131,9 +131,9 @@ describe('readCsvFile', () => {
 
     it('in words, with a key for translation', () => {
       const error = new CsvReadError('column_count', { row: 7, found: 5, expected: 4 });
-      expect(error.message).toBe('Row 7 has 5 columns instead of 4.');
+      expect(error.message).toBe('Row 7 has the wrong number of columns: 5 instead of 4.');
       expect(csvReadErrorCopy(error.code, error.detail)).toEqual({
-        key: 'csvFile.errors.columnCount', defaultValue: 'Row {{row}} has {{found}} columns instead of {{expected}}.', params: error.detail,
+        key: 'csvFile.errors.columnCount', defaultValue: 'Row {{row}} has the wrong number of columns: {{found}} instead of {{expected}}.', params: error.detail,
       });
     });
   });
