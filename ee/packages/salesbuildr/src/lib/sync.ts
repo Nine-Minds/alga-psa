@@ -1,5 +1,7 @@
 /**
- * One Salesbuildr sync run: clients, contacts, products, then stock.
+ * One Salesbuildr sync run: what happened in Salesbuildr is read first, then
+ * clients, contacts, opportunities, products and stock are sent, and imported
+ * orders are reported back.
  *
  * Every run compares everything in scope: it builds each payload from a page of
  * rows, hashes it, and touches neither Salesbuildr nor the database when the
@@ -17,6 +19,7 @@ import { todayCalendarDate } from '@alga-psa/billing/lib/catalog/serviceCatalogP
 import { availableQuantity } from '@alga-psa/shared/lib/inventory/stockMovements';
 import type { SalesbuildrClient, SalesbuildrContact, SalesbuildrInventory } from './client';
 import {
+  SALESBUILDR_EVERY_RUN_PHASES,
   SALESBUILDR_PHASES,
   SalesbuildrError,
   SalesbuildrSyncInterruptedError,
@@ -30,6 +33,7 @@ import {
   type SalesbuildrRecordStatus,
   type SalesbuildrResumeCursor,
 } from './contracts';
+import { SalesbuildrIncoming } from './incoming';
 import {
   deleteUnlinkedRows,
   getLinks,
@@ -38,6 +42,7 @@ import {
   isLinked,
   markBatchAttempted,
   pageLinks,
+  patchLink,
   updateLink,
   type LinkScope,
   type NewLink,
@@ -64,6 +69,8 @@ import {
   type CatalogRow,
   type Payload,
 } from './payloads';
+import { SalesbuildrOpportunitySync } from './opportunitySync';
+import { reportOrders } from './orderReport';
 import type { SalesbuildrIntegration } from './repository';
 import {
   SOURCE_PAGE_SIZE,
@@ -99,6 +106,8 @@ export interface SyncRunInput {
   deadline: number;
   signal?: AbortSignal;
   now?: () => number;
+  /** Only what Salesbuildr sent and opportunities: a webhook does not compare the whole catalog. */
+  inboundOnly?: boolean;
 }
 
 export interface SyncRunOutcome {
@@ -111,7 +120,7 @@ export interface SyncRunOutcome {
 class BudgetExhausted extends Error {}
 
 /** Errors that say nothing about one record and so end the run. */
-function isRunLevel(error: unknown): boolean {
+export function isRunLevel(error: unknown): boolean {
   if (!(error instanceof SalesbuildrError)) return true;
   return ['unauthorized', 'forbidden', 'rate_limited', 'address_refused', 'cancelled', 'invalid_host', 'missing_api_key'].includes(error.code);
 }
@@ -136,7 +145,7 @@ export class SalesbuildrSyncRun {
   private outages = 0;
   private result!: SalesbuildrPhaseResult;
   /** Where the next run starts if this one stops now; read by the heartbeat. */
-  resume: SalesbuildrResumeCursor | null = null;
+  resume: SalesbuildrResumeCursor | null;
 
   constructor(private readonly input: SyncRunInput) {
     this.knex = input.knex;
@@ -146,19 +155,23 @@ export class SalesbuildrSyncRun {
     this.scope = { tenant: this.tenant, realm: input.integration.host };
     this.now = input.now ?? Date.now;
     this.setupDone = Boolean(input.integration.setup_completed_at);
+    this.resume = input.integration.resume;
     this.client.deadline = input.deadline;
     this.client.signal = input.signal;
   }
 
   async run(): Promise<SyncRunOutcome> {
     const results: SalesbuildrLastResults = { ...this.integration.last_results };
+    const resumable = SALESBUILDR_PHASES.filter((phase) => !SALESBUILDR_EVERY_RUN_PHASES.includes(phase));
     const start = this.integration.resume;
-    const firstPhase = start ? Math.max(0, SALESBUILDR_PHASES.indexOf(start.phase)) : 0;
-    for (const phase of SALESBUILDR_PHASES.slice(firstPhase)) {
+    const firstPhase = start ? Math.max(0, resumable.indexOf(start.phase)) : 0;
+    const due = this.input.inboundOnly ? [] : resumable.slice(firstPhase);
+    for (const phase of SALESBUILDR_PHASES.filter((candidate) => SALESBUILDR_EVERY_RUN_PHASES.includes(candidate) || due.includes(candidate))) {
       const afterId = start && start.phase === phase ? start.afterId : null;
-      this.resume = { phase, afterId };
+      // Until a comparing phase starts, stopping leaves the cursor where the last run left it.
+      if (due.includes(phase)) this.resume = { phase, afterId };
       const startedAt = this.now();
-      this.result = { at: '', outcome: 'ok', checked: 0, pushed: 0, created: 0, unchanged: 0, failed: 0, issues: 0, durationMs: 0 };
+      this.result = { at: '', outcome: 'ok', checked: 0, pushed: 0, created: 0, unchanged: 0, failed: 0, issues: 0, conflicts: 0, durationMs: 0 };
       const close = (outcome: SalesbuildrPhaseResult['outcome'], errorCode?: SalesbuildrErrorCode) => {
         results[phase] = {
           ...this.result, outcome, at: new Date(this.now()).toISOString(), durationMs: this.now() - startedAt,
@@ -168,6 +181,10 @@ export class SalesbuildrSyncRun {
       try {
         const ran = await this.runPhase(phase, afterId);
         close(ran ? 'ok' : 'skipped');
+        if (due.includes(phase)) {
+          const next = due[due.indexOf(phase) + 1];
+          this.resume = next ? { phase: next, afterId: null } : null;
+        }
       } catch (error) {
         if (error instanceof SalesbuildrSyncInterruptedError || this.input.signal?.aborted
           || (error instanceof SalesbuildrError && error.code === 'cancelled')) {
@@ -183,11 +200,24 @@ export class SalesbuildrSyncRun {
         return { status: 'failed', errorCode: error.code, resume: this.resume, results };
       }
     }
-    this.resume = null;
-    return { status: 'completed', errorCode: null, resume: null, results };
+    return { status: 'completed', errorCode: null, resume: this.resume, results };
   }
 
-  private runPhase(phase: SalesbuildrPhase, afterId: string | null): Promise<boolean> {
+  private async runPhase(phase: SalesbuildrPhase, afterId: string | null): Promise<boolean> {
+    if (SALESBUILDR_EVERY_RUN_PHASES.includes(phase)) {
+      // Nothing is imported or matched before the first review of clients and products.
+      if (!this.setupDone) return false;
+      const checkpoint = () => this.checkpoint();
+      const context = { knex: this.knex, scope: this.scope, integration: this.integration, client: this.client, result: this.result, now: this.now, checkpoint, isRunLevel };
+      if (phase === 'incoming') return new SalesbuildrIncoming(context).run();
+      if (phase === 'report') return reportOrders(context);
+      return new SalesbuildrOpportunitySync({
+        ...context,
+        linksFor: (rows, idOf, propose) => this.linksFor('opportunity', rows, idOf, propose),
+        attempt: (link, hash, work) => this.attempt(link, hash, work, 'opportunity'),
+        sweep: (inScope, retire) => this.sweep('opportunity', inScope, retire),
+      }).run();
+    }
     if (phase === 'client') return this.clients(afterId);
     if (phase === 'contact') return this.contacts(afterId);
     if (phase === 'service') return this.catalog(afterId);
@@ -229,16 +259,13 @@ export class SalesbuildrSyncRun {
       const outage = failure.code === 'unavailable';
       this.outages = outage ? this.outages + 1 : 0;
       if (this.outages >= MAX_CONSECUTIVE_OUTAGES) throw failure;
-      const metadata: SalesbuildrLinkMetadata = {
-        ...link.metadata,
-        error: {
-          code: failure.code, status: failure.status, message: failure.message.slice(0, 240),
-          ...(failure.vendorDetail ? { detail: failure.vendorDetail.slice(0, 240) } : {}),
-          at: new Date(this.now()).toISOString(), hash, permanent: !failure.retryable,
-        },
+      const reason: SalesbuildrLinkMetadata['error'] = {
+        code: failure.code, status: failure.status, message: failure.message.slice(0, 240),
+        ...(failure.vendorDetail ? { detail: failure.vendorDetail.slice(0, 240) } : {}),
+        at: new Date(this.now()).toISOString(), hash, permanent: !failure.retryable,
       };
-      await updateLink(this.knex, this.scope, link.id, { status: 'error', metadata });
-      Object.assign(link, { status: 'error', metadata });
+      await patchLink(this.knex, this.scope, link, { error: reason }, { status: 'error' });
+      Object.assign(link, { status: 'error', metadata: { ...link.metadata, error: reason } });
       this.result.failed += 1;
     }
   }
@@ -253,6 +280,8 @@ export class SalesbuildrSyncRun {
     try {
       if (entity === 'service') {
         await this.client.updateProduct(oldId, { externalIdentifier });
+      } else if (entity === 'opportunity') {
+        await this.client.updateOpportunity(oldId, { externalIdentifier });
       } else if (entity === 'contact') {
         const old = await this.client.getContact(oldId);
         await this.client.updateContact(oldId, { ...contactFields(old), isActive: !old.deleted, externalIdentifier });

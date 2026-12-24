@@ -7,14 +7,24 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import {
+  SALESBUILDR_OPPORTUNITY_ITEMS,
   SalesbuildrError,
   salesbuildrSettingsSchema,
+  type SalesbuildrConflictChoice,
   type SalesbuildrEntity,
   type SalesbuildrLinkMetadata,
+  type SalesbuildrOpportunityCode,
+  type SalesbuildrOpportunityConflict,
+  type SalesbuildrOpportunityItem,
+  type SalesbuildrOpportunitySide,
   type SalesbuildrRecordStatus,
   type SalesbuildrSettings,
 } from './contracts';
-import { getLinks, isLinked, linkQuery, unlinkedId, updateLink, type LinkScope, type SalesbuildrLink } from './links';
+import { getInbound, seenStages } from './inbound';
+import { getLinks, isLinked, linkQuery, lockLink, patchLink, unlinkedId, updateLink, type LinkScope, type SalesbuildrLink } from './links';
+import { choiceRefusal, comparePair, reconcileOpportunity, seenKey, type OpportunitySnapshot } from './opportunityReconcile';
+import { toAlgaOpportunity } from './opportunitySync';
+import type { OpportunityRow } from './payloads';
 import { ownStockLocations } from './sources';
 
 type Conn = Knex | Knex.Transaction;
@@ -23,9 +33,10 @@ export const RECORD_FILTERS = ['all', 'review', 'pending', 'linked', 'attention'
 export type RecordFilter = (typeof RECORD_FILTERS)[number];
 
 export interface SalesbuildrRecordRow {
+  linkId: string;
   algaId: string;
   name: string;
-  /** Client name for a contact, SKU for a product. */
+  /** Client name for a contact or an opportunity, SKU for a product. */
   detail: string | null;
   status: SalesbuildrRecordStatus;
   /** Null until the record is linked. */
@@ -37,11 +48,13 @@ export interface SalesbuildrRecordRow {
   error: { code: string; status: number | null; detail: string | null; at: string } | null;
   issue: string | null;
   stockIssue: string | null;
+  /** What both sides changed; `applying` once the admin has chosen. */
+  conflict: { items: SalesbuildrOpportunityItem[]; applying: boolean } | null;
   lastSyncedAt: string | null;
 }
 
 const FILTER_STATUSES: Partial<Record<RecordFilter, SalesbuildrRecordStatus[]>> = {
-  review: ['proposed'],
+  review: ['proposed', 'conflict'],
   pending: ['create', 'confirmed'],
   linked: ['synced', 'inactive'],
   excluded: ['excluded'],
@@ -82,6 +95,7 @@ export async function listRecords(
 function toRow(link: SalesbuildrLink, label: { name: string; detail: string | null } | undefined): SalesbuildrRecordRow {
   const { metadata } = link;
   return {
+    linkId: link.id,
     algaId: link.algaId,
     name: label?.name ?? metadata.name ?? link.algaId,
     detail: label?.detail ?? null,
@@ -93,6 +107,7 @@ function toRow(link: SalesbuildrLink, label: { name: string; detail: string | nu
     error: metadata.error ? { code: metadata.error.code, status: metadata.error.status ?? null, detail: metadata.error.detail ?? null, at: metadata.error.at } : null,
     issue: metadata.issue ?? null,
     stockIssue: metadata.stockIssue ?? null,
+    conflict: link.status === 'conflict' ? { items: metadata.conflict?.items ?? [], applying: Boolean(metadata.resolution) } : null,
     lastSyncedAt: link.lastSyncedAt ? new Date(link.lastSyncedAt).toISOString() : null,
   };
 }
@@ -108,11 +123,21 @@ async function recordLabels(conn: Conn, tenant: string, entity: SalesbuildrEntit
     const rows = await db.table('service_catalog').whereIn('service_id', ids).select('service_id', 'service_name', 'sku');
     return new Map(rows.map((row: any) => [row.service_id, { name: row.service_name, detail: row.sku ?? null }]));
   }
+  if (entity === 'opportunity') {
+    const rows = await db.table('opportunities').whereIn('opportunity_id', ids).select('opportunity_id', 'title', 'client_id');
+    const names = await clientNames(conn, tenant, rows.map((row: any) => row.client_id));
+    return new Map(rows.map((row: any) => [row.opportunity_id, { name: row.title, detail: names.get(row.client_id) ?? null }]));
+  }
   const contacts = await db.table('contacts').whereIn('contact_name_id', ids).select('contact_name_id', 'full_name', 'email', 'client_id');
-  const clientIds = [...new Set(contacts.map((row: any) => row.client_id).filter(Boolean))] as string[];
-  const clients = clientIds.length ? await db.table('clients').whereIn('client_id', clientIds).select('client_id', 'client_name') : [];
-  const names = new Map(clients.map((row: any) => [row.client_id, row.client_name]));
+  const names = await clientNames(conn, tenant, contacts.map((row: any) => row.client_id));
   return new Map(contacts.map((row: any) => [row.contact_name_id, { name: row.full_name ?? row.email ?? '', detail: names.get(row.client_id) ?? null }]));
+}
+
+async function clientNames(conn: Conn, tenant: string, ids: Array<string | null>): Promise<Map<string, string>> {
+  const clientIds = [...new Set(ids.filter(Boolean))] as string[];
+  if (clientIds.length === 0) return new Map();
+  const rows = await tenantDb(conn, tenant).table('clients').whereIn('client_id', clientIds).select('client_id', 'client_name');
+  return new Map(rows.map((row: any) => [row.client_id, row.client_name]));
 }
 
 export type RecordDecision =
@@ -130,7 +155,7 @@ export async function decideRecord(conn: Conn, scope: LinkScope, entity: Salesbu
   const { name, releaseId, sent, delisted, stockHash, matchSource, externalName, batchAttempted } = link.metadata;
 
   if (decision.type === 'exclude') {
-    await updateLink(conn, scope, link.id, { status: 'excluded', metadata: { ...link.metadata, error: null, issue: null } });
+    await updateLink(conn, scope, link.id, { status: 'excluded', metadata: { ...link.metadata, error: null, issue: null, conflict: null, blocked: null, resolution: null } });
     return;
   }
   if (decision.type === 'retry') {
@@ -193,23 +218,137 @@ export async function confirmSingleMatches(
   return { confirmed, remaining: ids.length > limit && confirmed > 0 };
 }
 
+// ── Opportunity conflicts ─────────────────────────────────────────────────
+
+export interface OpportunityConflictView {
+  linkId: string;
+  opportunityId: string;
+  opportunityNumber: string;
+  title: string;
+  clientName: string | null;
+  alga: SalesbuildrOpportunitySide;
+  remote: SalesbuildrOpportunityConflict['remote'];
+  /** When Salesbuildr's values were read. */
+  remoteFetchedAt: string;
+  /** An earlier choice was dropped because a side moved after it. */
+  changedAgain: boolean;
+  items: Array<{
+    item: SalesbuildrOpportunityItem;
+    /** False when both sides agree, or the difference needs no decision. */
+    needsChoice: boolean;
+    block: { code: SalesbuildrOpportunityCode; detail: string | null } | null;
+    /** Why a side cannot be kept; null when it can. */
+    refusals: { alga: SalesbuildrOpportunityCode | null; salesbuildr: SalesbuildrOpportunityCode | null };
+    seen: string;
+  }>;
+}
+
+async function loadConflict(conn: Conn, scope: LinkScope, link: SalesbuildrLink | null, stageMap: SalesbuildrSettings['opportunities']['stageMap']): Promise<OpportunityConflictView> {
+  if (!link || link.status !== 'conflict' || !link.metadata.conflict) throw new SalesbuildrError('not_found', 'This opportunity is not waiting for a decision.');
+  const db = tenantDb(conn, scope.tenant);
+  const row = await db.table('opportunities').where({ opportunity_id: link.algaId }).first() as (OpportunityRow & { opportunity_number: string }) | undefined;
+  const record = (await getInbound<OpportunitySnapshot>(conn, scope, 'opportunity', [link.externalId])).get(link.externalId);
+  if (!row || !record?.snapshot) throw new SalesbuildrError('not_found', 'This opportunity is not waiting for a decision.');
+  const pair = comparePair(toAlgaOpportunity(row), record.snapshot, stageMap);
+  const { items } = reconcileOpportunity(pair, { ...link.metadata, resolution: null });
+  return {
+    linkId: link.id,
+    opportunityId: link.algaId,
+    opportunityNumber: row.opportunity_number,
+    title: row.title,
+    clientName: (await clientNames(conn, scope.tenant, [row.client_id])).get(row.client_id) ?? null,
+    alga: pair.alga,
+    remote: pair.remote,
+    remoteFetchedAt: new Date(record.updatedAt).toISOString(),
+    changedAgain: link.metadata.conflict.changedAgain === true,
+    items: SALESBUILDR_OPPORTUNITY_ITEMS.map((item) => {
+      const blocked = items[item].action === 'blocked';
+      return {
+        item,
+        needsChoice: blocked || items[item].action === 'conflict',
+        block: blocked ? { code: items[item].code!, detail: link.metadata.blocked?.[item]?.detail ?? null } : null,
+        refusals: { alga: choiceRefusal(pair, item, 'alga'), salesbuildr: choiceRefusal(pair, item, 'salesbuildr') },
+        seen: seenKey(pair, item),
+      };
+    }),
+  };
+}
+
+export async function getOpportunityConflict(
+  conn: Conn, scope: LinkScope, linkId: string, stageMap: SalesbuildrSettings['opportunities']['stageMap'],
+): Promise<OpportunityConflictView> {
+  const algaId: string | undefined = (await linkQuery(conn, scope, 'opportunity').where({ id: linkId }).first('alga_entity_id'))?.alga_entity_id;
+  const link = algaId ? (await getLinks(conn, scope, 'opportunity', [algaId])).get(algaId) ?? null : null;
+  return loadConflict(conn, scope, link, stageMap);
+}
+
+export interface OpportunityResolutionInput {
+  linkId: string;
+  choices: Partial<Record<SalesbuildrOpportunityItem, SalesbuildrConflictChoice>>;
+  loss?: { loss_reason: string; loss_notes: string | null };
+  /** `seen` of every chosen item, as the dialog showed it. */
+  seen: Partial<Record<SalesbuildrOpportunityItem, string>>;
+}
+
+/** Store the admin's choice. Nothing is written to either side here; the next run carries it out. */
+export async function resolveOpportunityConflict(
+  trx: Knex.Transaction, scope: LinkScope, input: OpportunityResolutionInput, stageMap: SalesbuildrSettings['opportunities']['stageMap'], userId: string,
+): Promise<void> {
+  const link = await lockLink(trx, scope, 'opportunity', { id: input.linkId });
+  const view = await loadConflict(trx, scope, link, stageMap);
+  const choices: OpportunityResolutionInput['choices'] = {};
+  const seen: OpportunityResolutionInput['seen'] = {};
+  for (const entry of view.items.filter((candidate) => candidate.needsChoice)) {
+    const choice = input.choices[entry.item];
+    if (!choice || (choice !== 'leave' && entry.refusals[choice])) throw new SalesbuildrError('invalid_settings', 'Choose a value for every difference.');
+    if (input.seen[entry.item] !== entry.seen) throw new SalesbuildrError('configuration_changed', 'The opportunity changed since it was shown.');
+    choices[entry.item] = choice;
+    seen[entry.item] = entry.seen;
+  }
+  const losing = choices.progress === 'salesbuildr' && view.remote.status === 'lost';
+  if (losing && !input.loss) throw new SalesbuildrError('invalid_settings', 'Choose a loss reason.');
+  await patchLink(trx, scope, link!, { resolution: { choices, seen, ...(losing ? { loss: input.loss } : {}), by: userId, at: new Date().toISOString() } });
+}
+
+// ── Settings ──────────────────────────────────────────────────────────────
+
 export interface SettingsChoices {
   categories: Array<{ id: string; name: string }>;
   locations: Array<{ id: string; name: string }>;
+  /** Boards a ticket can be opened on for an order's materials. */
+  boards: Array<{ id: string; name: string }>;
+  /** Billing types a product created from an order can have. */
+  serviceTypes: Array<{ id: string; name: string }>;
+  /** Pipeline stages seen on opportunities read so far; the API has no list of them. */
+  stages: Array<{ id: string; name: string }>;
 }
 
 export async function settingsChoices(conn: Conn, tenant: string, options: { locations: boolean }): Promise<SettingsChoices> {
   const categories = await tenantDb(conn, tenant).table('service_categories').where({ is_active: true })
     .orderBy('display_order').orderBy('category_name').select('category_id', 'category_name');
   const locations = options.locations ? await ownStockLocations(conn, tenant) : [];
+  const boards = await activeBoards(conn, tenant).orderBy('board_name').select('board_id', 'board_name');
+  const serviceTypes = await tenantDb(conn, tenant).table('service_types').where({ is_active: true }).orderBy('name').select('id', 'name');
   return {
+    boards: boards.map((row: any) => ({ id: row.board_id, name: row.board_name })),
+    serviceTypes: serviceTypes.map((row: any) => ({ id: row.id, name: row.name })),
+    stages: await seenStages(conn, tenant),
     categories: categories.map((row: any) => ({ id: row.category_id, name: row.category_name })),
     locations: locations.map((row) => ({ id: row.location_id, name: row.name })),
   };
 }
 
-/** Validate settings from the screen; ids must name this tenant's own records. */
-export async function validateSettings(conn: Conn, tenant: string, input: unknown): Promise<SalesbuildrSettings> {
+const activeBoards = (conn: Conn, tenant: string): Knex.QueryBuilder => tenantDb(conn, tenant).table('boards')
+  .where((query: Knex.QueryBuilder) => { query.where('is_inactive', false).orWhereNull('is_inactive'); });
+
+/**
+ * Validate settings from the screen; ids must name this tenant's own records.
+ * Whoever turns order intake or two-way opportunities on is remembered as the
+ * user its records are created by; the screen cannot name somebody else.
+ */
+export async function validateSettings(
+  conn: Conn, tenant: string, input: unknown, author: { userId: string; current: SalesbuildrSettings } | null = null,
+): Promise<SalesbuildrSettings> {
   const parsed = salesbuildrSettingsSchema.safeParse(input);
   if (!parsed.success) throw new SalesbuildrError('invalid_settings', 'These Salesbuildr settings are not valid.');
   const settings = parsed.data;
@@ -224,6 +363,22 @@ export async function validateSettings(conn: Conn, tenant: string, input: unknow
   stock.locationMap = Object.fromEntries(Object.entries(stock.locationMap).filter(([id]) => own.has(id)));
   if (stock.enabled && stock.mode === 'total' && stock.locationIds?.length === 0) {
     throw new SalesbuildrError('invalid_settings', 'Select at least one stock location.');
+  }
+  const { intake } = settings;
+  if (intake.ticketBoardId && !await activeBoards(conn, tenant).where({ board_id: intake.ticketBoardId }).first('board_id')) intake.ticketBoardId = null;
+  if (intake.productServiceTypeId
+    && !await tenantDb(conn, tenant).table('service_types').where({ id: intake.productServiceTypeId }).first('id')) intake.productServiceTypeId = null;
+  if (intake.enabled && intake.oneTimeProducts === 'ticket_materials' && !intake.ticketBoardId) {
+    throw new SalesbuildrError('invalid_settings', 'Choose the board for the order tickets.');
+  }
+  if (intake.enabled && intake.createMissingProducts && !intake.productServiceTypeId) {
+    throw new SalesbuildrError('invalid_settings', 'Choose the billing type for new products.');
+  }
+  const now = new Date().toISOString();
+  for (const key of ['intake', 'opportunities'] as const) {
+    const before = author?.current[key];
+    const kept = before?.enabled ? { userId: before.userId, since: before.since } : { userId: author?.userId ?? null, since: now };
+    Object.assign(settings[key], settings[key].enabled ? kept : { userId: null, since: null });
   }
   return settings;
 }

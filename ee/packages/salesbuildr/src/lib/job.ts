@@ -8,11 +8,21 @@
  */
 import type { Knex } from 'knex';
 import logger from '@alga-psa/core/logger';
+import { getJobRunner } from '@alga-psa/core/jobRunnerAccessor';
 import { createTenantKnex, isTenantSuspended, runWithTenant } from '@alga-psa/db';
 import { resolveTenantTier } from '@alga-psa/licensing';
 import { TIER_FEATURES, tierHasFeature } from '@alga-psa/types';
 import { buildSalesbuildrClient } from './connection';
-import { SalesbuildrError, SalesbuildrSyncInterruptedError, type SalesbuildrErrorCode, type SalesbuildrLastResults } from './contracts';
+import {
+  SALESBUILDR_APPLY_JOB,
+  SALESBUILDR_SYNC_JOB,
+  SalesbuildrError,
+  SalesbuildrSyncInterruptedError,
+  type SalesbuildrErrorCode,
+  type SalesbuildrInboundKind,
+  type SalesbuildrLastResults,
+} from './contracts';
+import { hasInbound, hasNewHints } from './inbound';
 import {
   claimSalesbuildrRun,
   finishSalesbuildrRun,
@@ -38,7 +48,8 @@ export const SALESBUILDR_WORKFLOW_TIMEOUT_MS = 65 * 60 * 1000;
 export interface SalesbuildrSyncJobData extends Record<string, unknown> {
   tenantId: string;
   integrationId: string;
-  trigger?: 'schedule' | 'manual' | 'setup';
+  /** `webhook` and `retry` read what Salesbuildr sent and leave the catalog compare to the schedule. */
+  trigger?: 'schedule' | 'manual' | 'setup' | 'webhook' | 'retry';
 }
 
 export interface SalesbuildrSyncJobContext {
@@ -82,11 +93,38 @@ export async function runSalesbuildrSyncJob(data: SalesbuildrSyncJobData, contex
       logger.info('[salesbuildr-sync] another run is in progress', { tenantId, integrationId });
       return { outcome: 'skipped', reason: 'already_running' };
     }
-    return execute(knex, integration, runId, context);
+    const result = await execute(knex, integration, runId, data.trigger, context);
+    await enqueueFollowUps(knex, integration, result.outcome === 'completed');
+    return result;
   });
 }
 
-async function execute(knex: Knex, integration: SalesbuildrIntegration, runId: string, context: SalesbuildrSyncJobContext): Promise<SalesbuildrSyncJobResult> {
+/**
+ * After the claim is given back. Fetched records go to the web app, the only
+ * place that can import them. A delivery that arrived while this run held the
+ * claim had its own job skipped, so its hint is still waiting: run once more.
+ */
+async function enqueueFollowUps(knex: Knex, integration: SalesbuildrIntegration, finished: boolean): Promise<void> {
+  const { tenant, integration_id: integrationId, settings } = integration;
+  const scope = { tenant, realm: integration.host };
+  const kinds: SalesbuildrInboundKind[] = [...(settings.intake.enabled ? ['quote' as const] : []), ...(settings.opportunities.enabled ? ['opportunity' as const] : [])];
+  if (!integration.setup_completed_at || kinds.length === 0) return;
+  try {
+    const waiting = await hasInbound(knex, scope, kinds, 'pending_apply');
+    // After a run that failed, the same hints would only fail again.
+    const missed = finished && await hasNewHints(knex, scope, kinds);
+    if (!waiting && !missed) return;
+    const runner = await getJobRunner();
+    const data = { tenantId: tenant, integrationId };
+    if (waiting) await runner.scheduleJob(SALESBUILDR_APPLY_JOB, data);
+    if (missed) await runner.scheduleJob(SALESBUILDR_SYNC_JOB, { ...data, trigger: 'webhook' });
+  } catch (error) {
+    // The next scheduled run finds the same rows.
+    logger.warn('[salesbuildr-sync] could not queue the follow-up', { tenantId: tenant, error: error instanceof Error ? error.message : String(error) });
+  }
+}
+
+async function execute(knex: Knex, integration: SalesbuildrIntegration, runId: string, trigger: SalesbuildrSyncJobData['trigger'], context: SalesbuildrSyncJobContext): Promise<SalesbuildrSyncJobResult> {
   const tenantId = integration.tenant;
   const startedAt = Date.now();
   const controller = new AbortController();
@@ -99,7 +137,7 @@ async function execute(knex: Knex, integration: SalesbuildrIntegration, runId: s
   const timer = setInterval(() => {
     if (beating) return;
     beating = true;
-    heartbeatSalesbuildrRun(knex, tenantId, runId, run?.resume ?? integration.resume)
+    heartbeatSalesbuildrRun(knex, tenantId, runId, run ? run.resume : integration.resume)
       // A lost claim means the tenant disconnected or another worker took over.
       .then((held) => { if (!held) interrupt(); })
       .catch((error) => logger.warn('[salesbuildr-sync] heartbeat failed', { tenantId, error: error instanceof Error ? error.message : String(error) }))
@@ -109,7 +147,7 @@ async function execute(knex: Knex, integration: SalesbuildrIntegration, runId: s
 
   const fail = async (errorCode: SalesbuildrErrorCode): Promise<SalesbuildrSyncJobResult> => {
     await finishSalesbuildrRun(knex, tenantId, runId, {
-      status: 'failed', errorCode, resume: run?.resume ?? integration.resume, results: integration.last_results,
+      status: 'failed', errorCode, resume: run ? run.resume : integration.resume, results: integration.last_results,
     });
     return { outcome: 'failed', reason: errorCode, durationMs: Date.now() - startedAt };
   };
@@ -118,6 +156,7 @@ async function execute(knex: Knex, integration: SalesbuildrIntegration, runId: s
     const client = await buildSalesbuildrClient(tenantId, integration.host);
     run = new SalesbuildrSyncRun({
       knex, integration, client, signal: controller.signal, deadline: startedAt + (context.budgetMs ?? SALESBUILDR_RUN_BUDGET_MS),
+      inboundOnly: trigger === 'webhook' || trigger === 'retry',
     });
     const outcome = await run.run();
     await finishSalesbuildrRun(knex, tenantId, runId, outcome);
@@ -126,7 +165,7 @@ async function execute(knex: Knex, integration: SalesbuildrIntegration, runId: s
     return { ...summary, ...(outcome.errorCode ? { reason: outcome.errorCode } : {}) };
   } catch (error) {
     if (error instanceof SalesbuildrSyncInterruptedError || controller.signal.aborted) {
-      await releaseSalesbuildrRun(knex, tenantId, runId, run?.resume ?? integration.resume);
+      await releaseSalesbuildrRun(knex, tenantId, runId, run ? run.resume : integration.resume);
       logger.info('[salesbuildr-sync] interrupted', { tenantId, cancelled: context.signal?.aborted === true });
       // Only a cancelled activity is worth another attempt; after a lost claim
       // there is nothing left for this job to do.

@@ -9,7 +9,7 @@ import { tenantDb } from '@alga-psa/db';
 import { priceBookCreatedCatalogItemIds } from '@alga-psa/billing/lib/catalog/publishedPriceBookRows';
 import { selectEffectiveCatalogRate } from '@alga-psa/billing/lib/catalog/effectiveCatalogRate';
 import type { SourceId } from './matching';
-import type { CatalogRow, ClientLocationRow, ClientRow, ContactPhoneRow, ContactRow, StockLevelRow } from './payloads';
+import type { CatalogRow, ClientLocationRow, ClientRow, ContactPhoneRow, ContactRow, OpportunityRow, StockLevelRow } from './payloads';
 
 export const SOURCE_PAGE_SIZE = 500;
 
@@ -181,4 +181,18 @@ export async function stockLevelsByService(conn: Conn, tenant: string, serviceId
     .whereIn('service_id', [...serviceIds])
     .select('service_id', 'location_id', 'quantity_on_hand', 'reserved_quantity', 'held_quantity');
   return groupBy(rows, (row) => row.service_id);
+}
+
+/** Every opportunity, closed ones included: a deal won here is closed there. */
+export async function pageOpportunities(conn: Conn, tenant: string, afterId: string | null, limit = SOURCE_PAGE_SIZE): Promise<OpportunityRow[]> {
+  const query = tenantDb(conn, tenant).table('opportunities').orderBy('opportunity_id').limit(limit)
+    .select('opportunity_id', 'client_id', 'contact_id', 'title', 'expected_close_date', 'status', 'stage',
+      'mrr_cents', 'nrr_cents', 'hardware_cents', 'currency_code', 'values_locked_by_quote');
+  if (afterId) query.where('opportunity_id', '>', afterId);
+  return query;
+}
+
+export async function existingOpportunityIds(conn: Conn, tenant: string, ids: readonly string[]): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  return new Set(await tenantDb(conn, tenant).table('opportunities').whereIn('opportunity_id', [...ids]).pluck('opportunity_id'));
 }

@@ -11,6 +11,7 @@ import { tenantDb } from '@alga-psa/db';
 import {
   parseSalesbuildrSettings,
   safeJson,
+  type SalesbuildrCursors,
   type SalesbuildrErrorCode,
   type SalesbuildrLastResults,
   type SalesbuildrResumeCursor,
@@ -33,7 +34,11 @@ export interface SalesbuildrIntegration {
   connected_at: Date | null;
   setup_completed_at: Date | null;
   settings: SalesbuildrSettings;
+  cursors: SalesbuildrCursors;
   resume: SalesbuildrResumeCursor | null;
+  webhook_last_received_at: Date | null;
+  webhook_last_event: string | null;
+  webhook_last_refused_at: Date | null;
   last_results: SalesbuildrLastResults;
   last_sync_at: Date | null;
   sync_status: SalesbuildrSyncStatus;
@@ -49,14 +54,19 @@ const object = (value: unknown): Record<string, unknown> =>
   (typeof value === 'string' ? safeJson(value) : value ?? {}) as Record<string, unknown>;
 
 function toIntegration(row: Record<string, any>): SalesbuildrIntegration {
-  const { cursors, ...rest } = row;
+  const cursors = object(row.cursors) as SalesbuildrCursors;
   return {
-    ...(rest as SalesbuildrIntegration),
+    ...(row as SalesbuildrIntegration),
     settings: parseSalesbuildrSettings(row.settings),
     last_results: object(row.last_results) as SalesbuildrLastResults,
-    resume: (object(cursors).resume as SalesbuildrResumeCursor | undefined) ?? null,
+    cursors,
+    resume: cursors.resume ?? null,
   };
 }
+
+/** Replace the resume cursor and keep every other cursor in the column. */
+const withResume = (conn: Conn, resume: SalesbuildrResumeCursor | null): Knex.Raw =>
+  conn.raw("(cursors - 'resume') || ?::jsonb", [JSON.stringify(resume ? { resume } : {})]);
 
 export async function getSalesbuildrIntegration(conn: Conn, tenant: string): Promise<SalesbuildrIntegration | null> {
   const row = await tenantDb(conn, tenant).table(TABLE).first();
@@ -80,7 +90,10 @@ export async function saveSalesbuildrConnection(trx: Knex.Transaction, tenant: s
   const existing = await getSalesbuildrIntegration(trx, tenant);
   const moved = existing !== null && existing.host !== host;
   const settings = existing && moved
-    ? { ...existing.settings, defaultCategoryId: null, categoryMap: {}, stock: { ...existing.settings.stock, locationMap: {} } }
+    ? {
+      ...existing.settings, defaultCategoryId: null, categoryMap: {}, stock: { ...existing.settings.stock, locationMap: {} },
+      opportunities: { ...existing.settings.opportunities, stageMap: {} },
+    }
     : existing?.settings ?? parseSalesbuildrSettings({});
   const patch = {
     host,
@@ -92,8 +105,11 @@ export async function saveSalesbuildrConnection(trx: Knex.Transaction, tenant: s
     ...(moved ? {
       setup_completed_at: null, cursors: JSON.stringify({}), last_results: JSON.stringify({}),
       last_sync_at: null, sync_status: 'idle', sync_error: null,
+      webhook_last_received_at: null, webhook_last_event: null, webhook_last_refused_at: null,
     } : {}),
   };
+  // Orders and opportunities of the old account mean nothing in the new one.
+  if (moved) await db.table('salesbuildr_inbound_records').delete();
   await db.table(TABLE).insert({ tenant, ...patch, created_at: now }).onConflict(['tenant']).merge(patch);
   return (await getSalesbuildrIntegration(trx, tenant))!;
 }
@@ -115,7 +131,7 @@ export async function completeSalesbuildrSetup(conn: Conn, tenant: string): Prom
   const now = new Date();
   const updated = await tenantDb(conn, tenant).table(TABLE)
     .where({ is_active: true }).whereNull('setup_completed_at')
-    .update({ setup_completed_at: now, cursors: JSON.stringify({}), updated_at: now });
+    .update({ setup_completed_at: now, cursors: withResume(conn, null), updated_at: now });
   return updated > 0;
 }
 
@@ -153,7 +169,7 @@ export async function heartbeatSalesbuildrRun(
 ): Promise<boolean> {
   const updated = await tenantDb(conn, tenant).table(TABLE)
     .where({ run_id: runId, is_active: true })
-    .update({ run_heartbeat_at: new Date(), cursors: JSON.stringify(resume ? { resume } : {}) });
+    .update({ run_heartbeat_at: new Date(), cursors: withResume(conn, resume) });
   return updated > 0;
 }
 
@@ -174,7 +190,7 @@ export async function finishSalesbuildrRun(
     last_sync_at: new Date(),
     sync_status: outcome.status,
     sync_error: outcome.errorCode,
-    cursors: JSON.stringify(outcome.resume ? { resume: outcome.resume } : {}),
+    cursors: withResume(conn, outcome.resume),
     last_results: JSON.stringify(outcome.results),
   });
   return updated > 0;
@@ -183,8 +199,37 @@ export async function finishSalesbuildrRun(
 /** Give the claim back without recording a result (an interrupted run). */
 export async function releaseSalesbuildrRun(conn: Conn, tenant: string, runId: string, resume: SalesbuildrResumeCursor | null): Promise<void> {
   await tenantDb(conn, tenant).table(TABLE).where({ run_id: runId }).update({
-    run_id: null, run_heartbeat_at: null, sync_status: 'partial', cursors: JSON.stringify(resume ? { resume } : {}),
+    run_id: null, run_heartbeat_at: null, sync_status: 'partial', cursors: withResume(conn, resume),
   });
+}
+
+/** Change some cursors and leave the others, the resume cursor included, as they are. */
+export async function saveSalesbuildrCursors(
+  conn: Conn, tenant: string, integrationId: string, patch: Partial<Omit<SalesbuildrCursors, 'resume'>>,
+): Promise<void> {
+  await tenantDb(conn, tenant).table(TABLE).where({ integration_id: integrationId })
+    .update({ cursors: conn.raw('cursors || ?::jsonb', [JSON.stringify(patch)]) });
+}
+
+/** An accepted delivery: the screen shows that the webhook works. */
+export async function recordSalesbuildrWebhook(conn: Conn, tenant: string, event: string): Promise<void> {
+  await tenantDb(conn, tenant).table(TABLE)
+    .update({ webhook_last_received_at: new Date(), webhook_last_event: event.slice(0, 100) });
+}
+
+/** A delivery with a wrong secret. At most one write a minute: the sender is not authenticated. */
+export async function recordSalesbuildrWebhookRefused(conn: Conn, tenant: string): Promise<void> {
+  const now = new Date();
+  await tenantDb(conn, tenant).table(TABLE)
+    .where((query: Knex.QueryBuilder) => {
+      query.whereNull('webhook_last_refused_at').orWhere('webhook_last_refused_at', '<', new Date(now.getTime() - 60_000));
+    })
+    .update({ webhook_last_refused_at: now });
+}
+
+export async function clearSalesbuildrWebhookState(conn: Conn, tenant: string): Promise<void> {
+  await tenantDb(conn, tenant).table(TABLE)
+    .update({ webhook_last_received_at: null, webhook_last_event: null, webhook_last_refused_at: null });
 }
 
 /** Every tenant's desired schedule state, for the reconciler. */

@@ -131,6 +131,43 @@ export async function updateLink(
   }
 }
 
+/**
+ * Change some metadata keys and leave the rest as they are in the database,
+ * where the web app may have written meanwhile. `null` and `undefined` remove a key.
+ */
+export async function patchLink(
+  conn: Conn, scope: LinkScope, link: Pick<SalesbuildrLink, 'id'>,
+  patch: Partial<Record<keyof SalesbuildrLinkMetadata, unknown>>,
+  columns: { externalId?: string; status?: SalesbuildrRecordStatus; syncedAt?: Date } = {},
+): Promise<void> {
+  const removed = Object.keys(patch).filter((key) => patch[key as keyof SalesbuildrLinkMetadata] == null);
+  const written = Object.fromEntries(Object.entries(patch).filter(([, value]) => value != null));
+  await tenantDb(conn, scope.tenant).table(TABLE).where({ id: link.id, integration_type: SALESBUILDR_INTEGRATION_TYPE }).update({
+    metadata: conn.raw(`(COALESCE(metadata, '{}'::jsonb) - ?::text[]) || ?::jsonb`, [removed, JSON.stringify(written)]),
+    ...(columns.externalId !== undefined ? { external_entity_id: columns.externalId } : {}),
+    ...(columns.status !== undefined ? { sync_status: columns.status } : {}),
+    ...(columns.syncedAt !== undefined ? { last_synced_at: columns.syncedAt } : {}),
+    updated_at: new Date(),
+  });
+}
+
+/** Lock one opportunity's link by its AlgaPSA or its Salesbuildr id. */
+export async function lockLink(
+  trx: Knex.Transaction, scope: LinkScope, entity: SalesbuildrEntity, by: { algaId: string } | { externalId: string } | { id: string },
+): Promise<SalesbuildrLink | null> {
+  const where = 'algaId' in by ? { alga_entity_id: by.algaId } : 'externalId' in by ? { external_entity_id: by.externalId } : { id: by.id };
+  const row = await linkQuery(trx, scope, entity).where(where).forUpdate().first(...COLUMNS);
+  return row ? toLink(row) : null;
+}
+
+/** AlgaPSA ids by Salesbuildr id, for records that are linked and not held back. */
+export async function getAlgaIds(conn: Conn, scope: LinkScope, entity: SalesbuildrEntity, externalIds: readonly string[]): Promise<Map<string, string>> {
+  if (externalIds.length === 0) return new Map();
+  const rows = await linkQuery(conn, scope, entity).whereIn('external_entity_id', [...externalIds])
+    .whereNotIn('sync_status', ['proposed', 'excluded']).select('external_entity_id', 'alga_entity_id');
+  return new Map(rows.map((row: Record<string, any>) => [String(row.external_entity_id), String(row.alga_entity_id)]));
+}
+
 /** Remember, before a batch create leaves, that its records may exist afterwards. */
 export async function markBatchAttempted(conn: Conn, scope: LinkScope, ids: readonly string[]): Promise<void> {
   await tenantDb(conn, scope.tenant).table(TABLE).whereIn('id', [...ids]).where({ integration_type: SALESBUILDR_INTEGRATION_TYPE })
@@ -147,7 +184,7 @@ export type LinkCounts = Record<SalesbuildrEntity, { linked: number; pending: nu
 
 export async function countLinks(conn: Conn, scope: LinkScope): Promise<LinkCounts> {
   const empty = () => ({ linked: 0, pending: 0, review: 0, failed: 0, excluded: 0 });
-  const counts: LinkCounts = { client: empty(), contact: empty(), service: empty() };
+  const counts: LinkCounts = { client: empty(), contact: empty(), service: empty(), opportunity: empty() };
   const rows = await tenantDb(conn, scope.tenant).table(TABLE)
     .where({ integration_type: SALESBUILDR_INTEGRATION_TYPE, external_realm_id: scope.realm })
     .whereNull('deleted_at')
@@ -160,7 +197,7 @@ export async function countLinks(conn: Conn, scope: LinkScope): Promise<LinkCoun
     const count = Number(row.count);
     const status = row.sync_status as SalesbuildrRecordStatus;
     if (status === 'synced' || status === 'inactive') bucket.linked += count;
-    else if (status === 'proposed') bucket.review += count;
+    else if (status === 'proposed' || status === 'conflict') bucket.review += count;
     else if (status === 'create' || status === 'confirmed') bucket.pending += count;
     else if (status === 'error') bucket.failed += count;
     else if (status === 'excluded') bucket.excluded += count;

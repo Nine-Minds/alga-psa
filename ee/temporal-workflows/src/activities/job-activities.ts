@@ -41,7 +41,11 @@ import { handleMigrationPullJob } from '@alga-psa/jobs/handlers/migrationPullHan
 // Salesbuildr sync is native too, so its package (ee/packages/salesbuildr) must
 // stay loadable in plain Node; scripts/verify-salesbuildr-build.mjs enforces it.
 import { runSalesbuildrSyncJob } from '@alga-psa/ee-salesbuildr/lib/job';
-import { SALESBUILDR_SYNC_JOB, SalesbuildrSyncInterruptedError } from '@alga-psa/ee-salesbuildr/lib/contracts';
+import {
+  SALESBUILDR_APPLY_JOB,
+  SALESBUILDR_SYNC_JOB,
+  SalesbuildrSyncInterruptedError,
+} from '@alga-psa/ee-salesbuildr/lib/contracts';
 import {
   TenantExportInterruptedError,
   WorkspaceExportCancelledError,
@@ -583,6 +587,13 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
   // rejects a quote. The handler lives server-side (billing/notifications/db),
   // so the worker forwards it over the event bus, like invoice_email.
   registerForwardedJobHandler(QUOTE_DECISION_MSP_NOTIFICATION_JOB);
+
+  // Salesbuildr orders and opportunities the sync has read. Applying them runs the
+  // billing import and the opportunity close gates, which are server-side.
+  registerJobHandlerForActivities(
+    SALESBUILDR_APPLY_JOB,
+    forwardJobToServerAndAwait(SALESBUILDR_APPLY_JOB),
+  );
 
   // User-defined workflow schedules: after the pg-boss → Temporal cutover these
   // arrive as Temporal Schedules (TemporalJobRunner.scheduleJobAt /

@@ -134,6 +134,11 @@ export function matchContact(
     }));
 }
 
+/** By name, within the company the opportunity's client is linked to. */
+export function opportunityMatchKey(companyId: string | null, name: string | null): string {
+  return `${companyId ?? ''}|${normalizeCompanyName(name)}`;
+}
+
 export interface ProductIndex {
   byMpn: Map<string, SalesbuildrProduct[]>;
   byInternalId: Map<string, SalesbuildrProduct[]>;

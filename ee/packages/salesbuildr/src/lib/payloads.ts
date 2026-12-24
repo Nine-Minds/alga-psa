@@ -8,6 +8,7 @@
  */
 import { createHash } from 'node:crypto';
 import { fromMinorUnits } from '@alga-psa/core/formatters';
+import type { IOpportunity } from '@alga-psa/types';
 import { externalIdFor, SALESBUILDR_EXTERNAL_ID_PREFIX, type SalesbuildrStockSettings } from './contracts';
 import type { SalesbuildrInventory } from './client';
 
@@ -207,6 +208,37 @@ export function buildContactPayload(
     companyExtId: contact.client_id ? externalIdFor(contact.client_id) : '',
     isActive: contact.is_inactive !== true,
     externalIdentifier: externalIdFor(contact.contact_name_id),
+  };
+}
+
+// ── Opportunities ─────────────────────────────────────────────────────────
+
+export interface OpportunityRow {
+  opportunity_id: string;
+  client_id: string;
+  contact_id: string | null;
+  title: string;
+  expected_close_date: Date | string | null;
+  status: 'open' | 'won' | 'lost';
+  stage: IOpportunity['stage'];
+  mrr_cents: number | string;
+  nrr_cents: number | string;
+  hardware_cents: number | string;
+  currency_code: string;
+  values_locked_by_quote: boolean;
+}
+
+/** The fields AlgaPSA owns: written on every change, never read back. */
+export function buildOpportunityPayload(row: Pick<OpportunityRow, 'opportunity_id' | 'title' | 'expected_close_date'>, companyId: string, contactId: string | null): Payload {
+  const date = row.expected_close_date;
+  return {
+    name: row.title.trim(),
+    companyId,
+    contactId,
+    expectedCloseDate: date instanceof Date
+      ? `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+      : date ? String(date).slice(0, 10) : null,
+    externalIdentifier: externalIdFor(row.opportunity_id),
   };
 }
 

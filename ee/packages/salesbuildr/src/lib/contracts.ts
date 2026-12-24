@@ -11,6 +11,14 @@ import { z } from 'zod';
 export const SALESBUILDR_INTEGRATION_TYPE = 'salesbuildr';
 export const SALESBUILDR_API_KEY_SECRET = 'salesbuildr_api_key';
 export const SALESBUILDR_SYNC_JOB = 'salesbuildr-sync';
+/** Runs in the web app: turns what the worker fetched into AlgaPSA records. */
+export const SALESBUILDR_APPLY_JOB = 'salesbuildr-apply';
+export const SALESBUILDR_WEBHOOK_SECRET = 'salesbuildr_webhook_secret';
+/** The admin adds this header, with the secret, to the webhook in Salesbuildr. */
+export const SALESBUILDR_WEBHOOK_HEADER = 'x-alga-webhook-secret';
+export const SALESBUILDR_WEBHOOK_PATH = '/api/webhooks/salesbuildr';
+/** The events worth subscribing to; any other is answered and ignored. */
+export const SALESBUILDR_WEBHOOK_EVENTS = ['quote.ordered', 'opportunity.created', 'opportunity.updated', 'opportunity.status_changed'] as const;
 /** The external identifier we write on every record we own: `alga-<uuid>`. */
 export const SALESBUILDR_EXTERNAL_ID_PREFIX = 'alga-';
 /** Stands in for a Salesbuildr id on a mapping row that has none yet. */
@@ -22,9 +30,12 @@ export const SALESBUILDR_BASE_URL_ENV = 'SALESBUILDR_API_BASE_URL';
 export const SALESBUILDR_INTERVAL_CHOICES = [5, 10, 15, 20, 30, 60] as const;
 export const SALESBUILDR_DEFAULT_INTERVAL = 15;
 
-export type SalesbuildrEntity = 'client' | 'contact' | 'service';
-export type SalesbuildrPhase = SalesbuildrEntity | 'stock';
-export const SALESBUILDR_PHASES: readonly SalesbuildrPhase[] = ['client', 'contact', 'service', 'stock'];
+export type SalesbuildrEntity = 'client' | 'contact' | 'service' | 'opportunity';
+export type SalesbuildrPhase = SalesbuildrEntity | 'stock' | 'incoming' | 'report';
+/** In run order: what Salesbuildr sent is read before anything is written to it. */
+export const SALESBUILDR_PHASES: readonly SalesbuildrPhase[] = ['incoming', 'client', 'contact', 'opportunity', 'service', 'stock', 'report'];
+/** Short phases that start over on every run; a webhook runs only these. */
+export const SALESBUILDR_EVERY_RUN_PHASES: readonly SalesbuildrPhase[] = ['incoming', 'opportunity', 'report'];
 
 /**
  * Per-record state, kept in `tenant_external_entity_mappings.sync_status`.
@@ -34,8 +45,9 @@ export const SALESBUILDR_PHASES: readonly SalesbuildrPhase[] = ['client', 'conta
  * - `confirmed`: linked by the admin; the next run writes our identifier.
  * - `excluded`: never pushed.
  * - `synced`, `error`, `inactive`: after a push.
+ * - `conflict`: an opportunity both sides changed; it waits for the admin's choice.
  */
-export const SALESBUILDR_RECORD_STATUSES = ['proposed', 'create', 'confirmed', 'excluded', 'synced', 'error', 'inactive'] as const;
+export const SALESBUILDR_RECORD_STATUSES = ['proposed', 'create', 'confirmed', 'excluded', 'synced', 'error', 'inactive', 'conflict'] as const;
 export type SalesbuildrRecordStatus = (typeof SALESBUILDR_RECORD_STATUSES)[number];
 
 export type SalesbuildrErrorCode =
@@ -160,6 +172,37 @@ export const salesbuildrStockSettingsSchema = z.object({
   locationMap: z.record(z.string().uuid(), z.string().trim().min(1).max(200)).default({}),
 });
 
+/** AlgaPSA's open stages, in order. */
+export const SALESBUILDR_OPEN_STAGES = ['identified', 'qualified', 'assessment', 'proposed', 'verbal'] as const;
+export type SalesbuildrOpenStage = (typeof SALESBUILDR_OPEN_STAGES)[number];
+
+/** Who turned a feature on, and when. Written by the server, never taken from the screen. */
+const activation = {
+  userId: z.string().uuid().nullable().default(null),
+  since: z.string().datetime().nullable().default(null),
+};
+
+export const salesbuildrIntakeSettingsSchema = z.object({
+  enabled: z.boolean().default(false),
+  ...activation,
+  oneTimeProducts: z.enum(['sales_order', 'ticket_materials', 'none']).default('sales_order'),
+  /** Board of the ticket opened per order, with `ticket_materials`. */
+  ticketBoardId: z.string().uuid().nullable().default(null),
+  recurringLines: z.enum(['draft_contract', 'none']).default('draft_contract'),
+  createMissingProducts: z.boolean().default(false),
+  productServiceTypeId: z.string().uuid().nullable().default(null),
+  winOpportunity: z.boolean().default(true),
+});
+
+export const salesbuildrOpportunitySettingsSchema = z.object({
+  enabled: z.boolean().default(false),
+  ...activation,
+  /** Create opportunities in AlgaPSA that start in Salesbuildr. */
+  createInAlgaPsa: z.boolean().default(true),
+  /** AlgaPSA stage → Salesbuildr pipeline stage id. */
+  stageMap: z.partialRecord(z.enum(SALESBUILDR_OPEN_STAGES), z.string().trim().min(1).max(200)).default({}),
+});
+
 export const salesbuildrSettingsSchema = z.object({
   intervalMinutes: intervalSchema.default(SALESBUILDR_DEFAULT_INTERVAL),
   includeServices: z.boolean().default(false),
@@ -167,10 +210,14 @@ export const salesbuildrSettingsSchema = z.object({
   /** AlgaPSA service category → Salesbuildr category. */
   categoryMap: z.record(z.string().uuid(), z.string().trim().min(1).max(200)).default({}),
   stock: salesbuildrStockSettingsSchema.default({ enabled: true, mode: 'total', locationIds: null, locationMap: {} }),
+  intake: salesbuildrIntakeSettingsSchema.default(salesbuildrIntakeSettingsSchema.parse({})),
+  opportunities: salesbuildrOpportunitySettingsSchema.default(salesbuildrOpportunitySettingsSchema.parse({})),
 });
 
 export type SalesbuildrSettings = z.infer<typeof salesbuildrSettingsSchema>;
 export type SalesbuildrStockSettings = z.infer<typeof salesbuildrStockSettingsSchema>;
+export type SalesbuildrIntakeSettings = z.infer<typeof salesbuildrIntakeSettingsSchema>;
+export type SalesbuildrOpportunitySettings = z.infer<typeof salesbuildrOpportunitySettingsSchema>;
 
 /** Stored settings, with every default applied; unreadable values fall back field by field. */
 export function parseSalesbuildrSettings(raw: unknown): SalesbuildrSettings {
@@ -206,6 +253,8 @@ export interface SalesbuildrPhaseResult {
   unchanged: number;
   failed: number;
   issues: number;
+  /** Opportunities waiting for the admin's choice; absent in results stored by an older version. */
+  conflicts?: number;
   durationMs: number;
   errorCode?: SalesbuildrErrorCode;
 }
@@ -216,6 +265,86 @@ export interface SalesbuildrResumeCursor {
   phase: SalesbuildrPhase;
   afterId: string | null;
 }
+
+/** `salesbuildr_integrations.cursors`. Every writer changes only its own key. */
+export interface SalesbuildrCursors {
+  resume?: SalesbuildrResumeCursor;
+  incoming?: {
+    /** Approved quotes are read from here. */
+    approvedFrom?: string;
+    /** Newest `updatedAt` of the last complete opportunity read. */
+    opportunitiesFrom?: string;
+  };
+  /** Quote statuses besides `ordered` that a `quote.ordered` event taught us. */
+  orderedStatuses?: string[];
+  /** This account clears fields an opportunity update leaves out, so all of them are sent. */
+  fullPayloads?: boolean;
+}
+
+// ── Opportunities ─────────────────────────────────────────────────────────
+
+/** The two things that can change on either side. Name, company, contact and close date are AlgaPSA's. */
+export const SALESBUILDR_OPPORTUNITY_ITEMS = ['progress', 'value'] as const;
+export type SalesbuildrOpportunityItem = (typeof SALESBUILDR_OPPORTUNITY_ITEMS)[number];
+export type SalesbuildrConflictChoice = 'alga' | 'salesbuildr' | 'leave';
+
+/** Why an item is not synced, or why a side's value cannot be used. */
+export const SALESBUILDR_OPPORTUNITY_CODES = [
+  'stage_unmapped', 'currency_mismatch', 'both_quote_driven', 'remote_deleted',
+  'alga_closed', 'remote_closed', 'remote_refused', 'close_gate', 'changed_again',
+] as const;
+export type SalesbuildrOpportunityCode = (typeof SALESBUILDR_OPPORTUNITY_CODES)[number];
+
+/** One side of an opportunity as the review dialog shows it. Amounts are minor units. */
+export interface SalesbuildrOpportunitySide {
+  status: 'open' | 'won' | 'lost';
+  /** AlgaPSA stage name, or the name (else id) of the Salesbuildr stage. */
+  stage: string | null;
+  monthly: number;
+  onetime: number;
+  currency: string;
+}
+
+export interface SalesbuildrOpportunityConflict {
+  items: SalesbuildrOpportunityItem[];
+  at: string;
+  alga: SalesbuildrOpportunitySide;
+  remote: SalesbuildrOpportunitySide & { lossNotes: string | null };
+  remoteFetchedAt: string;
+  /** An earlier choice was dropped because a side moved after it was made. */
+  changedAgain?: boolean;
+}
+
+export interface SalesbuildrOpportunityBlock {
+  code: SalesbuildrOpportunityCode;
+  /** A close gate's own reason. */
+  detail?: string;
+  at: string;
+  /** Both sides' values when it was refused; it is tried again once either moves. */
+  seen: string;
+}
+
+export interface SalesbuildrOpportunityResolution {
+  choices: Partial<Record<SalesbuildrOpportunityItem, SalesbuildrConflictChoice>>;
+  loss?: { loss_reason: string; loss_notes: string | null };
+  /** Per chosen item, the values the admin saw. */
+  seen: Partial<Record<SalesbuildrOpportunityItem, string>>;
+  by: string;
+  at: string;
+}
+
+// ── Inbound records ───────────────────────────────────────────────────────
+
+export const SALESBUILDR_INBOUND_STATUSES = ['pending_fetch', 'pending_apply', 'imported', 'attention', 'failed', 'ignored'] as const;
+export type SalesbuildrInboundStatus = (typeof SALESBUILDR_INBOUND_STATUSES)[number];
+export type SalesbuildrInboundKind = 'quote' | 'opportunity';
+
+/** Why an order was not imported, or what to check on one that was. */
+export const SALESBUILDR_ORDER_CODES = [
+  'unknown_company', 'unknown_product', 'fractional_quantity', 'invalid_price', 'unknown_term', 'recurring_free_text', 'no_lines', 'no_acting_user',
+  'forbidden', 'refused', 'fetch_failed', 'internal', 'total_mismatch', 'contact_not_linked', 'opportunity_not_linked', 'content_changed',
+] as const;
+export type SalesbuildrOrderCode = (typeof SALESBUILDR_ORDER_CODES)[number];
 
 /** Shape of `tenant_external_entity_mappings.metadata` for this integration. */
 export interface SalesbuildrLinkMetadata {
@@ -245,4 +374,9 @@ export interface SalesbuildrLinkMetadata {
   externalName?: string | null;
   /** Salesbuildr record this one was linked to before; it still carries our identifier. */
   releaseId?: string;
+  /** Opportunities: each side's value when the two were last settled. */
+  base?: Partial<Record<SalesbuildrOpportunityItem, { alga: string; remote: string }>>;
+  conflict?: SalesbuildrOpportunityConflict | null;
+  blocked?: Partial<Record<SalesbuildrOpportunityItem, SalesbuildrOpportunityBlock>> | null;
+  resolution?: SalesbuildrOpportunityResolution | null;
 }
