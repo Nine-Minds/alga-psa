@@ -7,6 +7,10 @@ import Priority from '../models/priority';
 // server actions themselves: a caller supplies the already-authenticated tenant, as the withAuth
 // wrappers in ../actions do. The batched reference-list loader calls them directly.
 
+// One definition of the tenant-scoped statuses table, shared by the status actions and `loadStatuses`.
+export const statusesQuery = (trx: Knex | Knex.Transaction, tenant: string) =>
+  tenantDb(trx, tenant).table<IStatus>('statuses');
+
 /** Body of `getAllBoards`. Like the action, a failed query yields an empty list. */
 export async function loadBoards(db: Knex, tenant: string, includeAll: boolean = true): Promise<IBoard[]> {
   try {
@@ -31,7 +35,7 @@ export async function loadStatuses(
   boardId?: string | null
 ): Promise<IStatus[]> {
   return await withTransaction(db, async (trx: Knex.Transaction) => {
-    const query = tenantDb(trx, tenant).table<IStatus>('statuses')
+    const query = statusesQuery(trx, tenant)
       .select('*')
       .orderBy('order_number');
 

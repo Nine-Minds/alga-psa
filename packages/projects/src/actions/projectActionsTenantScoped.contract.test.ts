@@ -27,7 +27,9 @@ describe('project actions tenant-scoped query contract', () => {
     expect(source).toContain("tenantScopedTable(trx, 'project_phases', tenant)");
     expect(source).toContain("tenantScopedTable(trx, 'project_status_mappings', tenant)");
     expect(source).toContain("tenantScopedTable(trx, 'projects', tenant)");
-    expect(projectsWithPhasesSource).toContain("tenantDb(trx, tenant).table('project_status_mappings as psm')");
+    expect(projectsWithPhasesSource).toContain("tenantScopedTable(trx, 'project_status_mappings as psm', tenant)");
+    expect(projectsWithPhasesSource).toContain("tenantScopedTable(trx, 'projects', tenant)");
+    expect(projectsWithPhasesSource).toContain("tenantScopedTable(trx, 'project_phases', tenant)");
     expect(projectsWithPhasesSource).toContain("db.tenantJoin(statusMappingsQuery, 'standard_statuses as ss'");
     expect(source).toContain("tenantScopedTable(trx as Knex.Transaction, 'project_tasks', tenantId)");
     expect(source).toContain("tenantScopedTable(trx as Knex.Transaction, 'project_ticket_links', tenantId)");

@@ -62,6 +62,7 @@ import {
   loadProjectsWithPhases,
 } from '../lib/projectsWithPhases';
 import { projectFamilyRow, projectFamilyRows } from '../lib/projectFamilyProjection';
+import { tenantScopedTable } from '../lib/tenantScopedTable';
 import { resolveResourceSurface } from '@alga-psa/authorization/recordCreateAuthorization';
 import type { ProjectAuthorizationAction } from '../lib/projectReadAuthorization';
 import { createProjectReadDecider } from '../lib/projectReadAuthorization';
@@ -218,14 +219,6 @@ function projectDeleteErrorMessage(error: unknown): string {
 }
 
 type DbConnection = Knex | Knex.Transaction;
-
-function tenantScopedTable(
-  conn: DbConnection,
-  table: string,
-  tenant: string,
-): Knex.QueryBuilder {
-  return tenantDb(conn, tenant).table(table);
-}
 
 function tenantScopedDerivedTableSql(
   facade: ReturnType<typeof tenantDb>,

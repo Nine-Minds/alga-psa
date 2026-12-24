@@ -5,6 +5,7 @@ import type { IProject, IUser, IUserWithRoles, ProjectPhaseStatus, ProjectWithPh
 import { permissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { createProjectReadDecider } from './projectReadAuthorization';
+import { tenantScopedTable } from './tenantScopedTable';
 import { projectReadableRecord } from '@alga-psa/authorization/recordProjection';
 
 // Plain (non-'use server') helpers behind the project read actions. They are not server actions
@@ -94,7 +95,7 @@ export async function loadProjectsWithPhases(
 
   return await withTransaction(knex, async (trx: Knex.Transaction) => {
     const db = tenantDb(trx, tenant);
-    const statusMappingsQuery = tenantDb(trx, tenant).table('project_status_mappings as psm');
+    const statusMappingsQuery = tenantScopedTable(trx, 'project_status_mappings as psm', tenant);
     db.tenantJoin(statusMappingsQuery, 'standard_statuses as ss', 'psm.standard_status_id', 'ss.standard_status_id', { type: 'left' });
     db.tenantJoin(statusMappingsQuery, 'statuses as s', 'psm.status_id', 's.status_id', { type: 'left' });
     statusMappingsQuery
@@ -109,10 +110,10 @@ export async function loadProjectsWithPhases(
       .orderBy('psm.display_order');
 
     const [projects, phases, statusMappings] = await Promise.all([
-      db.table('projects')
+      tenantScopedTable(trx, 'projects', tenant)
         .select('project_id', 'project_name', 'is_inactive', 'client_id', 'assigned_to')
         .orderBy('project_name'),
-      db.table('project_phases')
+      tenantScopedTable(trx, 'project_phases', tenant)
         .select('phase_id', 'project_id', 'phase_name', 'wbs_code')
         .orderBy('wbs_code'),
       // Fetch all project status mappings with resolved names

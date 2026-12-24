@@ -7,15 +7,12 @@ import { deleteEntityWithValidation } from '@alga-psa/core/server';
 import { publishEvent } from '@alga-psa/event-bus/publishers';
 import type { DeletionValidationResult } from '@alga-psa/types';
 import { IStatus, ItemType } from '@alga-psa/types';
-import { loadStatuses } from '../../lib/referenceListQueries';
+import { loadStatuses, statusesQuery } from '../../lib/referenceListQueries';
 import { createWorkItemStatusNameFilterValue } from './workItemStatusFilter';
 import { actionError } from '@alga-psa/ui/lib/errorHandling';
 import { statusActionErrorFrom, type StatusActionError } from './statusActionErrors';
 
 type StatusSearchEventType = 'STATUS_CREATED' | 'STATUS_UPDATED' | 'STATUS_DELETED';
-
-const statusesQuery = (trx: Knex | Knex.Transaction, tenant: string) =>
-  tenantDb(trx, tenant).table<IStatus>('statuses');
 
 function statusDeleteErrorMessage(error: unknown): string {
   const message = error instanceof Error ? error.message : typeof error === 'string' ? error : '';

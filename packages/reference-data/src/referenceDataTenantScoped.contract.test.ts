@@ -36,6 +36,7 @@ describe('reference-data tenant-scoped query contract', () => {
 
     expect(source).toContain("tenantDb(trx, tenant).table<IStatus>('statuses')");
     expect(source).toContain('statusesQuery(trx, tenant)');
+    expect(readFileSync(resolve(__dirname, 'lib/referenceListQueries.ts'), 'utf8')).toContain('statusesQuery(trx, tenant)');
     expect(source).toContain('statusesQuery(knex, tenant)');
     expect(source).toContain('statusesQuery(trx, tenantId)');
 
