@@ -435,7 +435,8 @@ Documented and modeled:
   external identifier, `POST /opportunity/ext/{id}/win` and `/lose` with an empty 201.
 - `GET /quote/approved` with an `approvedAt` range as a bare array, `GET /quote/{id}`,
   amounts in `tenantCurrency`.
-- `PUT /sync-state/{entityType}/{id}` with all three fields required.
+- `PUT /sync-state/{entityType}/{id}` for `quote` and `product`, with all three fields
+  required.
 - Webhooks: `event`, `eventId`, `timestamp`, `data` and `metadata`, custom headers, no
   signature, any 2xx accepted, 3 retries with exponential backoff from 2 seconds and a
   10 second timeout. `opportunity.status_changed` carries the old and new `statusId`.

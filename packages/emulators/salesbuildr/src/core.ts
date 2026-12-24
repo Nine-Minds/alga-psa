@@ -513,8 +513,8 @@ export class SalesbuildrEmulatorCore implements EmulatorCore {
   }
 
   setSyncState(entityType: string, id: string, body: Record<string, unknown>): void {
-    if (!(SALESBUILDR_RESOURCES as readonly string[]).includes(entityType)) throw new SalesbuildrWireError(400, 'entityType is not supported');
-    this.get(entityType as SalesbuildrResource, id);
+    if (entityType !== 'quote' && entityType !== 'product') throw new SalesbuildrWireError(400, 'entityType is not supported');
+    this.get(entityType, id);
     if (body.state !== 'ok' && body.state !== 'error') throw new SalesbuildrWireError(400, 'state must be one of the following values: ok, error');
     for (const key of ['error', 'externalIdentifier']) if (typeof body[key] !== 'string') throw new SalesbuildrWireError(400, `${key} must be a string`);
     this.syncStates.set(`${entityType}/${id}`, structuredClone(body));

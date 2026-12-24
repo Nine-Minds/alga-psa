@@ -1,8 +1,14 @@
 # Salesbuildr integration (Enterprise)
 
 AlgaPSA keeps the companies, contacts, products with prices, and stock levels in
-a Salesbuildr account current. The sync is one way, from AlgaPSA to Salesbuildr.
-The only thing read back is what is needed to match existing records.
+a Salesbuildr account current. Two features work in the other direction, and both
+are off until an admin turns them on:
+
+- **Orders.** A quote that a client orders in Salesbuildr becomes an accepted quote
+  in AlgaPSA, with a sales order or ticket materials, a draft contract and a won
+  opportunity.
+- **Opportunities.** The stage, the outcome and the amounts are kept the same on
+  both sides.
 
 **Nothing here has been exercised against a live Salesbuildr account.** It is
 built from Salesbuildr's published API document and tested against the
@@ -18,6 +24,10 @@ first real account still has to confirm is under
 - **Client**, **Contact** and **Service: Read** for the matching mapping tabs, and
   **Inventory: Read** to see stock settings and stock problems. A user limited to
   some clients sees and confirms only those clients and their contacts.
+- **Billing: Read** to see the orders, and **Billing: Create** and **Update** to turn
+  order import on. **Opportunities: Read** to see the opportunities, **Update** to
+  turn the two-way sync on or to settle a conflict, and also **Create** when
+  opportunities that start in Salesbuildr are created in AlgaPSA.
 
 ## Set up
 
@@ -46,12 +56,136 @@ the **Contacts** tab after the first full run to confirm those matches.
 | Company | A source-system ID that an AlgaPSA migration import recorded for the client, compared with the company's external identifiers. If none matches, the exact name, ignoring case and extra spaces |
 | Contact | Email address, within the linked company |
 | Product | SKU, against the manufacturer number or the internal product ID |
+| Opportunity | Name, within the linked company, while the two-way sync is on |
 
 Several possible matches are all shown; none is picked for you. After setup, a new
 record without a match is created, and one with a match waits for your review.
 
 Linking a company replaces its **number** in Salesbuildr. The API requires a
 number and does not return the current one, so AlgaPSA sends its own.
+
+## Orders
+
+Turn on **Import orders from Salesbuildr** in the sync settings. An order is a quote
+that Salesbuildr marks as ordered; an approval alone is not enough. The import adds
+the quote as accepted, with the client's PO number and approver, and then creates
+what the settings say:
+
+| Setting | Choices | Default |
+|---|---|---|
+| One-time products | A draft sales order, materials on a new ticket for each order, or nothing | Draft sales order |
+| Recurring lines | A draft contract, or nothing | Draft contract |
+| Mark the linked opportunity as won | On or off | On |
+| Create products that AlgaPSA does not have | On or off; needs a service type | Off |
+
+What is not created, such as one-time labour or a line without a product, stays on
+the quote. The list names how many lines that is, and you can invoice them from there.
+
+- **Every order is imported once**, however often Salesbuildr announces it. A quote that
+  changes in Salesbuildr after its import does not change AlgaPSA.
+- **Nothing is guessed.** The company and the products are found by their links, and an
+  unlinked product also by its manufacturer number. An unknown company or product, a
+  quantity that is not a whole number, an unknown billing term, or a recurring line
+  without a product stops the order. The **Orders from Salesbuildr** list says what is
+  wrong. Fix it and select **Retry**, or select **Ignore**.
+- **Amounts** are taken in the currency of the Salesbuildr account. A discount on the
+  whole quote is kept as a discount. When the totals on both sides do not agree, the
+  order is imported and marked for a check.
+- **Salesbuildr is told the result.** The next sync marks the quote there as imported or
+  shows the reason.
+
+Orders placed before you turn the import on are not imported.
+
+### Who creates the records
+
+Orders and opportunities are created under the name of the admin who turned the
+feature on. The settings show who that is. If that person leaves or loses the
+permissions, orders wait with a message and opportunities stop changing in AlgaPSA.
+Another admin with the permissions takes over by saving the settings.
+
+That person also needs **Ticket: Create** for order tickets, **Service: Create** for new
+products and **Opportunities: Update** to win the opportunity. Without a permission it
+needs, the order waits and says so.
+
+## Opportunities
+
+Turn on **Sync opportunities both ways**. Select **Load stages** first and choose a
+Salesbuildr stage for each AlgaPSA stage. Salesbuildr does not list its stages, so they
+are taken from the opportunities you have there. A stage without a counterpart is
+not synced, and the record says so.
+
+| Item | Direction |
+|---|---|
+| Name, company, contact, expected close date | AlgaPSA to Salesbuildr |
+| Stage and outcome: open, won or lost | Both |
+| Monthly and one-time amounts | Both. The one-time amount in Salesbuildr is AlgaPSA's one-time and hardware amounts together; the hardware part is kept when a change comes back |
+
+- An existing opportunity is matched by its name within the linked company and waits
+  for your review. Without a match, an open AlgaPSA opportunity is created in Salesbuildr.
+- An open opportunity that starts in Salesbuildr is created in AlgaPSA when its company
+  is linked. You can turn this off.
+- An opportunity lost in Salesbuildr gets the loss reason **Other** in AlgaPSA, with
+  Salesbuildr's reason and details in the notes.
+- Winning in Salesbuildr runs AlgaPSA's own checks for winning. If one refuses, the
+  opportunity stays open and is flagged with the reason.
+- When an accepted quote sets the amounts on one side, that side's amounts are used
+  and nobody is asked. When quotes set them on both sides, the amounts are not synced.
+- Amounts in different currencies are not synced.
+
+### Change detection and conflicts
+
+Each link stores the values both sides last agreed on, for the stage and outcome and
+for the amounts separately. A sync compares them with the current values:
+
+- A change on one side is applied to the other. AlgaPSA's own writes are read back
+  and stored as agreed, so they do not return as changes.
+- Changes to different items on each side are both applied.
+- The same change on both sides needs nothing.
+- When both sides changed the same item to different values, it is a **conflict**.
+  Nothing is written to either side for that item. The rest of the opportunity stays
+  in step.
+- Two records that are linked for the first time and differ are a conflict too.
+
+Conflicts are counted in the sync results. Find them under **Record mapping**, in the
+**Opportunities** tab, with the filter **To review**. **Review** shows both sides, and you
+choose for each item:
+
+| Choice | What happens |
+|---|---|
+| Keep AlgaPSA | The AlgaPSA value is written to Salesbuildr |
+| Keep Salesbuildr | The Salesbuildr value is written to AlgaPSA, under your name. A loss asks for the AlgaPSA loss reason |
+| Leave both as they are | Nothing is written. The difference is accepted until one side changes again, and that change is then applied |
+
+The choice is carried out by a sync that starts right away. If either side changed
+after you looked, the choice is dropped and the opportunity is shown again.
+
+A choice that cannot be carried out is disabled, with the reason. AlgaPSA does not
+reopen a closed opportunity, and Salesbuildr's API cannot reopen one either.
+
+## Webhook
+
+With a webhook, orders and opportunity changes arrive within moments. Without one, or
+when a delivery is lost, the next scheduled sync finds them.
+
+Salesbuildr has no API for webhooks, so you add it by hand:
+
+1. In AlgaPSA, select **Set up webhook** in the Salesbuildr settings. The card shows the
+   address, the events, a header name and a secret.
+2. In Salesbuildr, open **Settings → Webhooks** and create an endpoint with that
+   address and those events: `quote.ordered`, `opportunity.created`,
+   `opportunity.updated` and `opportunity.status_changed`.
+3. Add a custom header with the name `x-alga-webhook-secret` and the secret as its value.
+
+The card then shows the last delivery. Salesbuildr does not sign its webhooks, so the
+secret is the only proof of the sender. A delivery with a wrong or missing secret is
+refused and the card says when. **Replace secret** makes a new one; deliveries are
+refused until Salesbuildr has it.
+
+AlgaPSA takes only the event name and the record ID from a delivery. The record itself
+is always read from the Salesbuildr API with your key.
+
+Changing the address of the account or disconnecting deletes the secret. Remove the
+webhook in Salesbuildr yourself.
 
 ## What is sent
 
@@ -94,14 +228,21 @@ Salesbuildr has no way to list them, so ask Salesbuildr for the IDs.
 - It runs every 5, 10, 15 (default), 20, 30 or 60 minutes, and when you select
   **Sync now**. Each tenant has its own minute, so tenants do not all start together.
 - Every run compares every record in scope and sends only what differs. An
-  unchanged tenant costs page reads: no request and no write to a record.
+  unchanged tenant costs page reads: no request and no write to a record. Order import
+  and the two-way sync each add one or two requests to look for news.
 - Only one run per tenant is active at a time.
 - A run stops after 20 minutes, or sooner when Salesbuildr's limit (500 requests
   in 10 minutes) needs a longer wait than that allows. The next run continues
   there, so a large first load takes several runs.
 - A refused record keeps its error and does not stop the others. It is sent again
   when it changes, when you select **Retry**, or after a day.
-- Disconnecting deletes the key and the schedule. A run in progress stops within
+- A webhook, **Retry** and a decided conflict start a short run. It reads what is new
+  and syncs opportunities, and leaves the other records to the schedule.
+- Orders and opportunities that were read are written to AlgaPSA by the web app, in
+  a job that follows the sync. A technical failure is tried again on later syncs, up to
+  five times.
+- Approved quotes that are not ordered yet are looked at again for 30 days.
+- Disconnecting deletes the key, the webhook secret and the schedule. A run in progress stops within
   about 10 seconds. Links are kept for that account.
 
 ### Measured
@@ -121,7 +262,11 @@ region) from both:
 | From | For |
 |---|---|
 | Temporal worker | Every sync, including matching and **Sync now** |
-| Web app | **Test connection**, **Load categories** and the search when you choose another record |
+| Web app | **Test connection**, **Load categories**, **Load stages** and the search when you choose another record |
+
+The webhook is the only inbound connection. It needs the web app to be reachable from
+the internet over HTTPS at `/api/webhooks/salesbuildr`. If you cannot allow that,
+leave the webhook out; the scheduled sync finds the same orders and changes.
 
 A passing connection test therefore does not prove that the worker can connect. If
 it cannot, the first run reports that Salesbuildr could not be reached.
@@ -143,9 +288,17 @@ tenant-secret store it shares with the web app. No extra setting is needed.
 - **Product images are not synced.** The published product endpoints have no
   documented image field. They accept a string named `logo` without describing it,
   so AlgaPSA does not send it.
-- Webhooks, opportunities, quotes, orders, pricing books, discount groups,
-  storefront categories, add-ons and bundles are not part of this integration.
-- Nothing is imported from Salesbuildr.
+- **Closed opportunities are not reopened**, on either side. Reopen it on the side where
+  it was closed. Only open opportunities are created on the other side.
+- **No loss reason is sent.** Salesbuildr's API marks an opportunity as lost without one.
+- Materials of an order go to a new ticket, not to a project.
+- Salesbuildr's `order.*` events are not used, because its API has no orders to read.
+- A quote approved before the import was turned on is only imported when its order
+  arrives by webhook.
+- Companies, contacts and products are never imported from Salesbuildr, except a
+  product that an order needs, when you allow it.
+- Quotes that are not ordered, pricing books, discount groups, storefront categories,
+  add-ons and bundles are not part of this integration.
 - Merging two clients in AlgaPSA moves the link only when the remaining client has
   none. Merge the two companies in Salesbuildr yourself.
 
@@ -160,6 +313,11 @@ Verified means that the published document states it and the emulator enforces i
 | Required fields | Name, number and type for a company; every contact field; name and category for a new product; cost and quantity for stock |
 | Linking | Updating a record by ID accepts our external identifier |
 | Batch size | Up to 100 products |
+| Webhooks | Set up in the portal only, with custom headers and no signature. Any 2xx answer is accepted; otherwise 3 retries, starting after 2 seconds |
+| Webhook content | The event, an event ID and the ID of the quote or opportunity under `metadata` |
+| Quotes | `GET /quote/approved` by approval time, `GET /quote/{id}` with lines, totals, discount, PO number and approvers. Line prices are in the account's currency |
+| Opportunities | Updating needs no field and cannot change the outcome; winning and losing are separate calls by external identifier, without a reason |
+| Order result | `PUT /sync-state/quote/{id}` with `ok` or `error`, not counted against the rate limit |
 | Addresses | Each account has its own host under `salesbuildr.com`, or `eu1-salesbuildr.com` for the EU region, with the API under `/public-api`. An unknown host gets Salesbuildr's answer naming both forms |
 
 Assumed, and to be checked with the first real account:
@@ -181,6 +339,15 @@ Assumed, and to be checked with the first real account:
 | An identifier can be replaced on the old record when you choose another | The new link is refused and shown as already linked |
 | `X-RateLimit-Reset` is seconds from now, epoch seconds or epoch milliseconds; all are read | Pacing is off; a 429 is still waited out |
 | `country` takes a two-letter code | Addresses show an odd country |
+| An ordered quote is in the approved list with the status `ordered` | The schedule misses orders until one webhook teaches it the account's name for that status |
+| The ID in a webhook can be read through the API | Deliveries are accepted and nothing is read; the schedule finds the record |
+| The configured header arrives unchanged | Every delivery is refused and the card says so |
+| A line's `price` is the unit price after the line discount | The totals do not agree and the order is marked for a check |
+| A line's `term` is `one-time`, `month` or `year` | The order waits with that reason |
+| `statusId` of an opportunity is `won`, `lost` or `open`. The closing dates are used for any other value | An outcome is read wrongly |
+| Opportunities can be listed by `-updatedDate`. The order is checked on every page | The whole list is read on every sync |
+| An opportunity update keeps the fields it leaves out. The record is read back after each update | AlgaPSA notices, restores the values and sends every field from then on |
+| Winning or losing an opportunity that is closed already is refused or harmless | The record is read back, and a difference is shown as a conflict |
 | `eu1` is the only regional domain. Other regions would need another suffix | Such an account cannot connect |
 | An account with a custom hostname can still use its `salesbuildr.com` address | Such an account cannot connect |
 
@@ -190,6 +357,16 @@ Assumed, and to be checked with the first real account:
   `src/lib/job.ts` natively, so nothing reachable from it may import Next.js or a
   server action. `ee/temporal-workflows/scripts/verify-salesbuildr-build.mjs`
   fails the worker build and image otherwise.
+- Orders and opportunities are applied by the `salesbuildr-apply` job in the web app
+  (`ee/server/src/lib/integrations/salesbuildr/applyInbound.ts`), because the quote
+  import and the rules for winning an opportunity cannot load in the worker. The worker
+  forwards the job. Orders use the shared import described in
+  [Quoting system](../billing/quoting-system.md).
+- What was read is kept in `salesbuildr_inbound_records`, one row for each quote or
+  opportunity, reduced to the fields that are used. The customer's share link, which
+  opens a quote without a login, is never stored.
+- `src/lib/opportunityReconcile.ts` decides every push, pull and conflict. The worker,
+  the apply job and the review dialog all use it.
 - `src/lib/schedule.ts` runs in the web app and must not be imported from `job.ts`.
 - Links are rows in `tenant_external_entity_mappings` with integration type
   `salesbuildr` and the host as the realm. `unlinked:<id>` stands in for a
