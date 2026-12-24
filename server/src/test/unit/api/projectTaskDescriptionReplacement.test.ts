@@ -15,7 +15,7 @@ vi.mock('@alga-psa/db', async original => ({
   tenantDb: () => ({ tenantJoin: vi.fn(), table: (table: string) => {
     const query: any = {
       where: () => query, whereRaw: () => query, whereIn: () => query, orWhereIn: () => query,
-      orderBy: () => query, forUpdate: () => query, select: () => query,
+      orderBy: () => query, orderByRaw: () => query, forUpdate: () => query, select: () => query,
       onConflict: () => query, ignore: () => query, whereNotNull: () => query, pluck: async () => [],
       then: (resolve: any) => Promise.resolve(table === 'documents' ? state.documents
         : table === 'project_tasks' ? [{ ...state.task }]

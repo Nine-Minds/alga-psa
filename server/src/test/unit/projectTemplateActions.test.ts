@@ -1719,6 +1719,7 @@ function createKnexStub() {
         orWhere: vi.fn().mockReturnThis(),
         limit: vi.fn().mockReturnThis(),
         orderBy: vi.fn().mockReturnThis(),
+        orderByRaw: vi.fn().mockReturnThis(),
         select: vi.fn().mockResolvedValue([]),
         pluck: vi.fn().mockResolvedValue([]),
         count: vi.fn().mockReturnThis(),
