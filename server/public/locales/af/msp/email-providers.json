@@ -1,4 +1,16 @@
 {
+  "blocklist": {
+    "title": "Geblokkeerde ontvangers",
+    "description": "Blokkeer uitgaande e-pos na ’n spesifieke adres vir u hele organisasie, insluitend kaartjieantwoorde en rekening-e-pos. Inkomende e-pos word nie geraak nie.",
+    "automatic": "Nuwe kaartjies blokkeer outomaties geverifieerde afsenders met adresse soos no-reply@example.com. As u ’n adres deblokkeer, bly dit gedeblokkeer vir toekomstige kaartjies.",
+    "manage": "Bestuur uitgaande e-pos",
+    "address": "E-posadres",
+    "block": "Blokkeer",
+    "unblock": "Deblokkeer",
+    "duplicate": "Hierdie adres is reeds geblokkeer.",
+    "empty": "Geen adresse is geblokkeer nie.",
+    "error": "Kon nie geblokkeerde ontvangers laai of opdateer nie. Probeer weer."
+  },
   "configuration": {
     "loading": "E-posverskaffers word gelaai...",
     "feedback": {

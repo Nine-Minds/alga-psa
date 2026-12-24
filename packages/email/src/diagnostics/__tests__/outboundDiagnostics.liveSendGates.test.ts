@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
+  blocked: vi.fn(async (): Promise<string[]> => []),
   isTenantSuspended: vi.fn(),
   initialize: vi.fn(),
   sendEmail: vi.fn(),
@@ -24,7 +25,7 @@ vi.mock('@alga-psa/core/rateLimit', () => ({
 vi.mock('@alga-psa/db', () => ({
   getConnection: vi.fn(async () => ({})),
   isTenantSuspended: mocks.isTenantSuspended,
-  tenantDb: vi.fn(),
+  tenantDb: () => ({ table: () => ({ where: vi.fn().mockReturnThis(), whereIn: () => ({ pluck: mocks.blocked }) }) }),
 }));
 
 vi.mock('../../providers/EmailProviderManager', () => ({
@@ -61,6 +62,23 @@ describe('diagnostics live-send gates', () => {
 
     expect(result).toMatchObject({ success: false, definitelyNotSent: true, retryable: false, errorCode: 'TENANT_SUSPENDED' });
     expect(mocks.initialize).not.toHaveBeenCalled();
+    expect(mocks.sendEmail).not.toHaveBeenCalled();
+  });
+
+  it('checks the blocklist before consuming quota or contacting a provider', async () => {
+    mocks.blocked.mockResolvedValueOnce([input.recipient]);
+    expect(await defaultSendLive(input)).toMatchObject({
+      success: false, definitelyNotSent: true, retryable: false, errorCode: 'RECIPIENT_BLOCKED',
+    });
+    expect(mocks.tryConsumeAtomic).not.toHaveBeenCalled();
+    expect(mocks.initialize).not.toHaveBeenCalled();
+  });
+
+  it('does not send when the blocklist lookup fails', async () => {
+    mocks.blocked.mockRejectedValueOnce(new Error('Database unavailable'));
+    expect(await defaultSendLive(input)).toMatchObject({
+      success: false, definitelyNotSent: true, retryable: true, errorCode: 'RECIPIENT_CHECK_FAILED',
+    });
     expect(mocks.sendEmail).not.toHaveBeenCalled();
   });
 

@@ -3,6 +3,7 @@ import { EmailProviderError } from '@alga-psa/types';
 import { connectionFingerprint, verifyProviderSecretFingerprint } from '@alga-psa/core/providerConnectionIdentity';
 
 const runtime = vi.hoisted(() => ({
+  blocked: new Set<string>(),
   companyName: 'Example MSP',
   initializedSettings: [] as Array<Record<string, any>>,
   sent: [] as Array<{ config: Record<string, any>; message: Record<string, any> }>,
@@ -72,6 +73,11 @@ vi.mock('@alga-psa/db', () => ({
   isTenantSuspended: vi.fn(async () => false),
   tenantDb: () => ({
     table: (table: string) => {
+      if (table === 'email_blocked_recipients') return {
+        where: vi.fn().mockReturnThis(), whereIn: (_column: string, addresses: string[]) => ({
+          pluck: async () => addresses.filter(address => runtime.blocked.has(address)),
+        }),
+      };
       if (table === 'tenant_email_settings') {
         const predicates: Array<[string, unknown]> = [];
         const query: any = {
@@ -224,6 +230,7 @@ function buildSettingsRow(
 
 describe('TenantEmailService settings freshness', () => {
   beforeEach(async () => {
+    runtime.blocked.clear();
     runtime.initializedSettings.length = 0;
     runtime.sent.length = 0;
     runtime.companyName = 'Example MSP';
@@ -245,6 +252,42 @@ describe('TenantEmailService settings freshness', () => {
     runtime.smtpTransports = 0;
     process.env.EMAIL_FROM = 'system@example.test';
     await TenantEmailService.invalidateTenantSettings('tenant-settings-freshness');
+  });
+
+  it('checks current blocks on retries before provider setup and never promotes a blind copy', async () => {
+    const tenantId = 'tenant-settings-freshness';
+    const service = TenantEmailService.getInstance(tenantId);
+    const address = 'no-reply@accounts.google.com';
+    const params = { tenantId, mailClass: 'ticket' as const, to: ' Google <NO-REPLY@accounts.google.com> ', bcc: ['staff@example.test'], _retryCount: 1 };
+    runtime.blocked.add(address);
+    expect(await service.sendEmail(params)).toMatchObject({
+      success: false, metadata: { errorCode: 'RECIPIENT_BLOCKED', definitelyNotSent: true, retryable: false },
+    });
+    expect(runtime.initializedSettings).toHaveLength(0);
+    expect(runtime.sent).toHaveLength(0);
+    runtime.blocked.delete(address);
+    expect((await service.sendEmail(params)).success).toBe(true);
+    expect(runtime.sent).toHaveLength(1);
+  });
+
+  it('filters only exact matches across To, Cc and Bcc before logging and delivery', async () => {
+    const tenantId = 'tenant-settings-freshness';
+    const blocked = 'no-reply@accounts.google.com';
+    runtime.blocked.add(blocked);
+    const result = await TenantEmailService.getInstance(tenantId).sendEmail({
+      tenantId, mailClass: 'ticket',
+      to: [{ email: blocked.toUpperCase() }, { email: 'help@accounts.google.com', name: 'Help' }],
+      cc: ['no-reply@example.com, Google <no-reply@accounts.google.com>'],
+      bcc: [{ email: ' ' + blocked + ' ' }, { email: 'private@example.test' }],
+    });
+    expect(result).toMatchObject({ success: true, blockedRecipients: [blocked] });
+    expect(runtime.sent[0].message).toMatchObject({
+      to: [{ email: 'help@accounts.google.com', name: 'Help' }],
+      cc: [{ email: 'no-reply@example.com' }],
+      bcc: [{ email: 'private@example.test' }],
+    });
+    expect(runtime.logged).toHaveLength(1);
+    expect(JSON.stringify(runtime.logged).toLowerCase()).not.toContain(blocked);
   });
 
   it('reloads provider credentials and notification identity on a reused instance', async () => {

@@ -16,7 +16,11 @@ export async function isSuppressed(
   const row = await db.table('marketing_suppressions')
     .where({ tenant, email: normalizeEmail(email) })
     .first('suppression_id');
-  return Boolean(row);
+  if (row) return true;
+  // Stop a blocked enrollment before claiming a step. A send failure would
+  // otherwise rewind the sequence for another attempt every 30 minutes.
+  return Boolean(await db.table('email_blocked_recipients')
+    .where({ email_address: normalizeEmail(email), is_blocked: true }).first('email_address'));
 }
 
 /**

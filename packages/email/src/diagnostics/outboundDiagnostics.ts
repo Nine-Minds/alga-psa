@@ -30,6 +30,7 @@ import {
   type GraphFailure,
 } from '@alga-psa/shared/services/diagnostics';
 import type { EmailProviderConfig as InboundEmailProviderConfig } from '@alga-psa/shared/interfaces/inbound-email.interfaces';
+import { checkOutboundRecipients } from '../recipientBlocklist';
 import { TenantEmailService } from '../TenantEmailService';
 import { resolveDefaultFromAddress, resolveTenantCompanyName } from '../senderIdentity';
 import { EmailProviderManager } from '../providers/EmailProviderManager';
@@ -186,7 +187,8 @@ export async function defaultSendLive(input: OutboundLiveSendInput): Promise<Out
   // Same gates as TenantEmailService.sendEmail, applied before any provider is
   // initialized so a refused test send never touches the provider.
   // isTenantSuspended fails open.
-  const suspended = await isTenantSuspended(await getConnection(input.tenant), input.tenant);
+  const knex = await getConnection(input.tenant);
+  const suspended = await isTenantSuspended(knex, input.tenant);
   if (suspended) {
     return {
       success: false,
@@ -194,6 +196,15 @@ export async function defaultSendLive(input: OutboundLiveSendInput): Promise<Out
       errorCode: 'TENANT_SUSPENDED',
       definitelyNotSent: true,
       retryable: false,
+    };
+  }
+
+  const check = await checkOutboundRecipients(knex, input.tenant, { to: input.recipient });
+  if (check.allowed === false) return { ...check.result, ...check.result.metadata };
+  if (check.blocked.length) {
+    return {
+      success: false, error: 'The test address includes a blocked recipient.',
+      errorCode: 'RECIPIENT_BLOCKED', definitelyNotSent: true, retryable: false,
     };
   }
 

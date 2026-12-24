@@ -18,6 +18,10 @@ import dynamic from 'next/dynamic';
 
 const InlineFallback = () => <div className="min-h-[96px] animate-pulse rounded bg-[rgb(var(--color-border-100))]" aria-hidden="true" />;
 
+export const LazyEmailBlocklist = dynamic(
+  () => import('@alga-psa/integrations/components/email/admin/EmailBlocklist').then((m) => m.EmailBlocklist),
+  { ssr: false }
+);
 export const LazyQuickAddTicket = dynamic(
   () => import('@alga-psa/tickets/components/QuickAddTicket').then((m) => m.QuickAddTicket),
   { ssr: false }

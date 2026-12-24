@@ -8,6 +8,14 @@ const mocks = vi.hoisted(() => ({
   runDiagnostics: vi.fn(),
   invalidate: vi.fn(),
   tableCalls: [] as string[],
+  recipients: {
+    where: vi.fn().mockReturnThis(),
+    update: vi.fn(),
+    insert: vi.fn().mockReturnThis(),
+    onConflict: vi.fn().mockReturnThis(),
+    merge: vi.fn(),
+    del: vi.fn(),
+  },
   sessionUser: { user_id: 'user-1', user_type: 'internal' as 'internal' | 'client', tenant: 'tenant-123' },
 }));
 
@@ -16,6 +24,7 @@ vi.mock('@alga-psa/db', () => ({
   tenantDb: () => ({
     table: (table: string) => {
       mocks.tableCalls.push(table);
+      if (table === 'email_blocked_recipients') return mocks.recipients;
       throw new Error(`unexpected DB access: ${table}`);
     },
   }),
@@ -56,6 +65,38 @@ beforeEach(() => {
   mocks.testConnection.mockResolvedValue({ success: true, message: 'SMTP connection verified.' });
   mocks.invalidate.mockResolvedValue(undefined);
   grant('ticket_settings:update');
+});
+
+describe('outbound recipient blocks', () => {
+  it('remembers an explicit no-reply exception and lets an admin reverse it', async () => {
+    const { setRecipientBlocked } = await import('./emailBlocklistActions');
+    await setRecipientBlocked(' NO-REPLY@example.com ', false);
+    expect(mocks.recipients.where).toHaveBeenCalledWith({ email_address: 'no-reply@example.com' });
+    expect(mocks.recipients.update).toHaveBeenCalledWith({ is_blocked: false });
+    expect(mocks.recipients.del).not.toHaveBeenCalled();
+
+    await setRecipientBlocked('no-reply@example.com', true);
+    expect(mocks.recipients.onConflict).toHaveBeenCalledWith(['tenant', 'email_address']);
+    expect(mocks.recipients.merge).toHaveBeenCalledWith({ is_blocked: true });
+
+    await setRecipientBlocked('person@example.com', false);
+    expect(mocks.recipients.del).toHaveBeenCalledOnce();
+  });
+
+  it.each(['client', 'internal'] as const)('hides and protects the list for unauthorized %s users', async userType => {
+    mocks.sessionUser.user_type = userType;
+    if (userType === 'internal') grant('ticket_settings:read');
+    const { listBlockedRecipients, setRecipientBlocked } = await import('./emailBlocklistActions');
+    expect(await listBlockedRecipients()).toBeNull();
+    await expect(setRecipientBlocked('someone@example.com', true)).rejects.toThrow('Permission denied');
+    expect(mocks.tableCalls).toEqual([]);
+  });
+
+  it.each(['', '*@example.com', 'foo', 'one@example.com,two@example.com'])('rejects invalid recipient %s', async value => {
+    const { setRecipientBlocked } = await import('./emailBlocklistActions');
+    await expect(setRecipientBlocked(value, true)).rejects.toThrow('Invalid recipient');
+    expect(mocks.tableCalls).toEqual([]);
+  });
 });
 
 describe('updateEmailSettings authorization', () => {

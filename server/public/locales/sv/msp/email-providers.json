@@ -1,4 +1,16 @@
 {
+  "blocklist": {
+    "title": "Blockerade mottagare",
+    "description": "Blockera utgående e-post till en specifik adress för hela organisationen, inklusive ärendesvar och kontomeddelanden. Inkommande e-post påverkas inte.",
+    "automatic": "Nya ärenden blockerar automatiskt verifierade avsändare med adresser som no-reply@example.com. Om du avblockerar en adress förblir den avblockerad vid framtida ärenden.",
+    "manage": "Hantera utgående e-post",
+    "address": "E-postadress",
+    "block": "Blockera",
+    "unblock": "Avblockera",
+    "duplicate": "Den här adressen är redan blockerad.",
+    "empty": "Inga adresser är blockerade.",
+    "error": "Det gick inte att läsa in eller uppdatera blockerade mottagare. Försök igen."
+  },
   "configuration": {
     "loading": "Läser in e-postanslutningar…",
     "feedback": {

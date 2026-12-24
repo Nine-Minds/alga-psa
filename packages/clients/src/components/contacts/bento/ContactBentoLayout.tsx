@@ -273,8 +273,12 @@ export function ContactBentoLayout({
   }, []);
   // Composition-provided ticket drawer (MSP + AlgaDesk); rows fall back to
   // navigation when no provider is mounted.
-  const openTicketDetails = useOptionalClientCrossFeature()?.openTicketDetails ?? null;
+  const { openTicketDetails, renderContactEmailBlocklist } = useOptionalClientCrossFeature() ?? {};
   const [contact, setContact] = useState(initialContact);
+  const emailAddresses = React.useMemo(() => [
+    ...(contact.email ? [contact.email] : []),
+    ...(contact.additional_email_addresses ?? []).map(row => row.email_address),
+  ], [contact.email, contact.additional_email_addresses]);
   useRecordCrumb(contact.full_name);
   const [roleDraft, setRoleDraft] = useState(contact.role ?? '');
   const [isEditingRole, setIsEditingRole] = useState(false);
@@ -699,6 +703,7 @@ export function ContactBentoLayout({
           ) : null}
         </div>
       ) : null}
+      {emailAddresses.length > 0 && renderContactEmailBlocklist?.({ id: `${id}-email-blocklist`, addresses: emailAddresses })}
       <Eyebrow>{t('contactBento.reach.phone', { defaultValue: 'Phone' })}</Eyebrow>
       {contact.phone_numbers?.length ? (
         <TileRows>

@@ -1,4 +1,16 @@
 {
+  "blocklist": {
+    "title": "Destinataires bloqués",
+    "description": "Bloquez les envois à une adresse précise pour toute votre organisation, y compris les réponses aux tickets et les e-mails de compte. Les e-mails entrants restent inchangés.",
+    "automatic": "Les nouveaux tickets bloquent automatiquement les expéditeurs vérifiés dont l’adresse ressemble à no-reply@example.com. Si vous débloquez une adresse, les prochains tickets ne la bloqueront plus.",
+    "manage": "Gérer les e-mails sortants",
+    "address": "Adresse e-mail",
+    "block": "Bloquer",
+    "unblock": "Débloquer",
+    "duplicate": "Cette adresse est déjà bloquée.",
+    "empty": "Aucune adresse bloquée.",
+    "error": "Impossible de charger ou de mettre à jour les destinataires bloqués. Veuillez réessayer."
+  },
   "configuration": {
     "loading": "Chargement des fournisseurs de messagerie...",
     "feedback": {

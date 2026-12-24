@@ -17,6 +17,9 @@ export class TenantEmailOutboundAdapter implements OutboundMailPort {
         userId: message.userId,
         templateProcessor: new StaticTemplateProcessor(message.subject, message.html, message.text),
       });
+      if (result.metadata?.errorCode === 'RECIPIENT_BLOCKED') {
+        return { status: 'skipped', reason: result.error || 'Recipient blocked' };
+      }
       return result.success
         ? { status: 'sent', messageId: result.messageId }
         : {

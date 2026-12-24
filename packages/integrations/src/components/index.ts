@@ -15,6 +15,7 @@ export type {
 } from './accounting-mappings/types';
 export {
   EmailProviderConfiguration,
+  EmailBlocklist,
   EmailSenderAddressesCard,
   EmailSenderCardsProvider,
   EmailSenderRoutingCard,

@@ -474,6 +474,7 @@ export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   { table: 'algapay_merchant_mappings', deletion: 'ordered' },
   { table: 'algapay_connections', deletion: 'ordered' },
   { table: 'email_sender_routes', deletion: 'ordered' },
+  { table: 'email_blocked_recipients', deletion: 'ordered' },
   { table: 'email_sender_addresses', deletion: 'ordered' },
   { table: 'rma_events', deletion: 'ordered' },
   { table: 'rma_cases', deletion: 'ordered', clientKeyed: { by: 'column', column: 'client_id' } },

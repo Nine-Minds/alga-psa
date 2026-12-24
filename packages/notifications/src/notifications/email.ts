@@ -448,6 +448,7 @@ export class EmailNotificationService implements NotificationService {
         html: compiledBody,
         text: compiledBody.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim(),
       });
+      if (result.status === 'skipped') return result;
       const success = result.status === 'sent';
 
       await tenantDb(knex, params.tenant).table('notification_logs').insert({

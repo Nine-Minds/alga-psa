@@ -1,3 +1,4 @@
+import { checkOutboundRecipients } from './recipientBlocklist';
 import type { Knex } from 'knex';
 import { createHash } from 'node:crypto';
 import { tenantDb, getConnection, isTenantSuspended } from '@alga-psa/db';
@@ -151,6 +152,10 @@ export class TenantEmailService extends BaseEmailService {
       };
     }
 
+    const check = await checkOutboundRecipients(suspensionKnex, this.tenantId, params);
+    if (check.allowed === false) return check.result;
+    params = { ...params, ...check.recipients };
+
     // Check rate limits before sending
     const rateLimitResult = await this.checkRateLimits(params);
     if (!rateLimitResult.allowed) {
@@ -289,7 +294,7 @@ export class TenantEmailService extends BaseEmailService {
       }
     }
 
-    return super.sendEmail({
+    const result = await super.sendEmail({
       ...params,
       resolvedTenantCompanyName,
       resolvedTenantFromAddress: providerSnapshot.fromAddress,
@@ -300,6 +305,7 @@ export class TenantEmailService extends BaseEmailService {
         resolvedSystemFallbackReplyTo: providerSnapshot.fromAddress,
       } : {}),
     });
+    return check.blocked.length ? { ...result, blockedRecipients: check.blocked } : result;
   }
 
   private async logSenderValidationFailure(params: BaseEmailParams, settings: TenantEmailSettings, error: string): Promise<void> {

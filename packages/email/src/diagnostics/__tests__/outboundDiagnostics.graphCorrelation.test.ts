@@ -3,7 +3,7 @@
  *
  * The real MicrosoftGraphAdapter (with only its Axios client stubbed), the real
  * MicrosoftGraphEmailProvider.toProviderError boundary, and the real outbound
- * diagnostics runner are chained together. Only EmailProviderManager is mocked
+ * diagnostics runner are chained together. The database and EmailProviderManager are mocked
  * (the runner's default live-send dependency) so the production
  * adapter -> provider -> report/export path is what actually runs.
  */
@@ -16,6 +16,12 @@ import type { ResolvedOutboundProvider } from '../outboundTypes';
 
 const { providerHolder } = vi.hoisted(() => ({
   providerHolder: { current: undefined as unknown },
+}));
+
+vi.mock('@alga-psa/db', () => ({
+  getConnection: async () => ({}),
+  isTenantSuspended: async () => false,
+  tenantDb: () => ({ table: () => ({ where: vi.fn().mockReturnThis(), whereIn: () => ({ pluck: async () => [] }) }) }),
 }));
 
 vi.mock('../../providers/EmailProviderManager', () => ({

@@ -1147,6 +1147,8 @@ export async function createTicketFromEmail(
      * the ticket was filed under that client's contact.
      */
     sender_contact_id?: string | null;
+    /** Set only by inbound processing after verifying the no-reply sender. */
+    autoBlockSender?: string;
   },
   tenant: string,
   userId?: string,
@@ -1224,6 +1226,15 @@ export async function createTicketFromEmail(
         // another ITIL board's copy of a standard one) must not drop the email — the model
         // translates what it can and drops the rest.
       }, tenant, trx, { boardFieldPolicy: 'fallback' }, creationEvents, analyticsTracker, userId, 3);
+
+      // Commit the block with the ticket, before either the after-commit
+      // publisher or the durable outbox can trigger its first acknowledgement.
+      // An existing row may be an administrator's explicit unblock.
+      if (ticketData.autoBlockSender) {
+        await tenantDb(trx, tenant).table('email_blocked_recipients')
+          .insert({ tenant, email_address: ticketData.autoBlockSender })
+          .onConflict(['tenant', 'email_address']).ignore();
+      }
 
       // Shared creation may apply a board user or team lead. Use the persisted
       // assignment while retaining the publisher's transaction/outbox semantics.

@@ -41,6 +41,8 @@ export interface EmailAddress {
 }
 
 export interface EmailSendResult {
+  /** Excluded addresses for callers maintaining per-recipient delivery records. */
+  blockedRecipients?: string[];
   success: boolean;
   messageId?: string;
   providerMessageId?: string;

@@ -221,6 +221,37 @@ describe('processInboundEmailInApp auto-create contact', () => {
     processInboundEmailArtifactsBestEffortMock.mockResolvedValue(undefined);
   });
 
+  it('blocks the verified no-reply From address on ticket creation without requiring a contact', async () => {
+    const { processInboundEmailInApp } = await import('../processInboundEmailInApp');
+    const emailData = buildEmailData({
+      from: { email: 'Google <NO-REPLY@accounts.google.com>' },
+      headers: { 'authentication-results': 'mx.example; dkim=pass header.d=accounts.google.com' },
+    });
+    const result = await processInboundEmailInApp({ tenantId: 'tenant-1', providerId: 'provider-1', emailData });
+    expect(result.outcome).toBe('created');
+    expect(createTicketFromEmailMock).toHaveBeenCalledWith(expect.objectContaining({
+      autoBlockSender: 'no-reply@accounts.google.com',
+    }), 'tenant-1');
+    expect(createCommentFromEmailMock).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['unauthenticated', 'no-reply@example.com', 'mx.example; spf=fail'],
+    ['own mailbox', 'noreply@example.com', 'mx.example; spf=pass smtp.mailfrom=example.com'],
+    ['display name', 'No-Reply <person@example.com>', 'mx.example; spf=pass smtp.mailfrom=example.com'],
+    ['partial parse', 'someone!noreply@example.com', 'mx.example; spf=pass smtp.mailfrom=example.com'],
+  ])('does not auto-block on a %s match', async (_case, email, auth) => {
+    findEmailProviderMailboxAddressMock.mockResolvedValue('noreply@example.com');
+    const { processInboundEmailInApp } = await import('../processInboundEmailInApp');
+    const emailData = buildEmailData({
+      from: { email }, headers: { 'authentication-results': auth },
+      cc: [{ email: 'do-not-reply@example.com' }],
+      body: { text: 'From: no-reply@example.com' },
+    });
+    await processInboundEmailInApp({ tenantId: 'tenant-1', providerId: 'provider-1', emailData });
+    expect(createTicketFromEmailMock.mock.calls[0][0]).not.toHaveProperty('autoBlockSender');
+  });
+
   it('creates and attributes a contact for an aligned sender on an opted-in mapped domain', async () => {
     findInboundEmailDomainMappingMock.mockResolvedValue({ clientId: 'client-domain', autoCreateContacts: true });
     findValidClientPrimaryContactIdMock.mockResolvedValue('primary-contact');

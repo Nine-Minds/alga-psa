@@ -28,6 +28,7 @@ import {
 import { getEmailProviders } from '../../../actions/email-actions/emailProviderActions';
 import type { PublicEmailProvider } from '../types';
 import { OutboundEmailDiagnosticsDialog } from './OutboundEmailDiagnosticsDialog';
+import { EmailBlocklist } from './EmailBlocklist';
 import { EmailSenderAddressesCard, EmailSenderCardsProvider, EmailSenderRoutingCard } from './EmailSenderRoutingCards';
 import {
   getEmailDomains,
@@ -705,8 +706,7 @@ export const EmailSettings: React.FC<EmailSettingsProps> = () => {
               <EmailSenderAddressesCard transport={selectedProvider} verifiedDomains={domains.filter(domain => domain.status === 'verified').map(domain => domain.domain)} microsoftMailboxes={microsoftMailboxes.map(mailbox => ({ providerId: mailbox.providerId, mailbox: mailbox.mailbox, providerName: mailbox.providerName }))} />
               <EmailSenderRoutingCard transport={selectedProvider} />
             </EmailSenderCardsProvider>
-
-
+            <EmailBlocklist />
 
             {/* Outbound diagnostics */}
             <Card>

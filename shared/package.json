@@ -119,6 +119,7 @@
     "./lib/ticketStatusClock": "./dist/lib/ticketStatusClock.js",
     "./lib/projects/projectCompletion": "./dist/lib/projects/projectCompletion.js",
     "./lib/ticketStatusClock.js": "./dist/lib/ticketStatusClock.js",
+    "./lib/email/noReplyAddress": "./dist/lib/email/noReplyAddress.js",
     "./lib/email/normalizeEmailHtml": "./dist/lib/email/normalizeEmailHtml.js",
     "./lib/email/sanitizeEmailHtml": "./dist/lib/email/sanitizeEmailHtml.js",
     "./lib/ticketActivity": "./dist/lib/ticketActivity/index.js",

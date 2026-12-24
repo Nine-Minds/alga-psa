@@ -30,6 +30,15 @@ describe('TenantEmailOutboundAdapter', () => {
     });
   });
 
+  it('reports blocked notifications as skipped', async () => {
+    const sendEmail = vi.fn().mockResolvedValue({
+      success: false, error: 'Recipient blocked', metadata: { errorCode: 'RECIPIENT_BLOCKED' },
+    });
+    const adapter = new TenantEmailOutboundAdapter(() => ({ sendEmail } as never));
+    await expect(adapter.send({ tenantId: 't', to: 'x@y.test', subject: '', html: '', text: '', mailClass: 'ticket' }))
+      .resolves.toEqual({ status: 'skipped', reason: 'Recipient blocked' });
+  });
+
   it('preserves the transport retryability signal on failure', async () => {
     const smtpError = Object.assign(new Error('SMTP unavailable'), { isRetryable: true });
     const adapter = new TenantEmailOutboundAdapter(() => ({

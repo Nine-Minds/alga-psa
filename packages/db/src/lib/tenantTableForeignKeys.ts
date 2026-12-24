@@ -471,6 +471,7 @@ export const TENANT_TABLE_FOREIGN_KEYS: readonly TenantTableForeignKey[] = [
   { child: 'documents', parent: 'storage_configurations', column: 'storage_bucket_id', deleteRule: 'SET NULL', name: 'documents_tenant_storage_bucket_id_foreign' },
   { child: 'documents', parent: 'tenants', column: '', deleteRule: 'NO ACTION', name: 'documents_tenant_foreign' },
   { child: 'documents', parent: 'users', column: 'created_by', deleteRule: 'NO ACTION', name: 'documents_tenant_created_by_foreign' },
+  { child: 'email_blocked_recipients', parent: 'tenants', column: '', deleteRule: 'CASCADE', name: 'email_blocked_recipients_tenant_fk' },
   { child: 'email_domains', parent: 'tenants', column: '', deleteRule: 'CASCADE', name: 'email_domains_tenant_fkey' },
   { child: 'email_processed_messages', parent: 'tenants', column: '', deleteRule: 'CASCADE', name: 'email_processed_messages_tenant_foreign' },
   { child: 'email_provider_configs', parent: 'tenants', column: '', deleteRule: 'CASCADE', name: 'email_provider_configs_tenant_foreign' },

@@ -21,6 +21,7 @@ import { SupportedLocale, LOCALE_CONFIG, isSupportedLocale } from '../lib/locale
 import { resolveEmailLocale } from '../emailLocaleResolver';
 import Handlebars from 'handlebars';
 import { applyFromNameOverride } from '../senderIdentity';
+import { checkOutboundRecipients } from '../recipientBlocklist';
 import { TenantEmailService } from '../TenantEmailService';
 
 const SYSTEM_EMAIL_TEMPLATE_LOOKUP_TENANT = '__system_email_template_lookup__';
@@ -275,7 +276,12 @@ export class SystemEmailService extends BaseEmailService {
    * Override sendEmail to handle both direct params and template processor
    */
   public async sendEmail(params: SystemEmailParams): Promise<EmailSendResult> {
-    // SystemEmailService can accept subject/html/text directly
+    // Tenant-scoped fallbacks (including invitations) must honor the same policy.
+    if (params.tenantId && params.tenantId !== 'system') {
+      const check = await checkOutboundRecipients(await getConnection(params.tenantId), params.tenantId, params);
+      if (check.allowed === false) return check.result;
+      params = { ...params, ...check.recipients };
+    }
     const providerSnapshot = await this.refreshProviderState();
     return super.sendEmail({
       ...params,

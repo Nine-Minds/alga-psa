@@ -283,6 +283,7 @@
     "document_upload_sessions": "distributed",
     "document_versions": "distributed",
     "documents": "distributed",
+    "email_blocked_recipients": "distributed",
     "email_domains": "local",
     "email_oauth_grants": "distributed",
     "email_processed_attachments": "distributed",

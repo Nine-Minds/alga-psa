@@ -73,6 +73,7 @@ vi.mock('react-hot-toast', () => ({
 
 vi.mock('@alga-psa/integrations/components', () => ({
   EmailProviderConfiguration: () => <div id="email-provider-configuration-stub" />,
+  EmailBlocklist: () => <div data-testid="email-blocklist" />,
   EmailSenderCardsProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   EmailSenderAddressesCard: () => <div data-testid="email-sender-addresses-card" />,
   EmailSenderRoutingCard: () => <div data-testid="email-sender-routing-card" />,
@@ -284,6 +285,7 @@ describe('ManagedEmailSettings removal actions', () => {
 
     expect(await screen.findByTestId('email-sender-addresses-card')).toBeInTheDocument();
     expect(screen.getByTestId('email-sender-routing-card')).toBeInTheDocument();
+    expect(screen.getByTestId('email-blocklist')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /clear ticket identity/i })).not.toBeInTheDocument();
   });
 
@@ -434,6 +436,7 @@ describe('ManagedEmailSettings outbound SMTP test and TLS controls', () => {
 
     expect(await screen.findByTestId('email-sender-addresses-card')).toBeInTheDocument();
     expect(screen.getByTestId('email-sender-routing-card')).toBeInTheDocument();
+    expect(screen.getByTestId('email-blocklist')).toBeInTheDocument();
     expect(screen.queryByLabelText(/notification from/i)).not.toBeInTheDocument();
   });
 
@@ -632,6 +635,7 @@ describe('ManagedEmailSettings outbound SMTP test and TLS controls', () => {
     });
     expect(await screen.findByTestId('email-sender-addresses-card')).toBeInTheDocument();
     expect(screen.getByTestId('email-sender-routing-card')).toBeInTheDocument();
+    expect(screen.getByTestId('email-blocklist')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /save smtp settings/i }));
 
     await waitFor(() => {
