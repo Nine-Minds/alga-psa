@@ -18,7 +18,7 @@ Title, status, and priority retain case-insensitive substring matching against t
 
 ## Focused verification on repaired source
 
-The following commands were run against the repair based on `e57869bc420e54232d1b0aff620843d93abf206f`; after commit, these results belong to the resulting repair commit (recorded in the PR and final handoff), not to `e57869` itself.
+The following commands were run against repair commit `edc64165a5cc0702d2f4a566ab8bd62a596c18d6`, pushed to the existing PR branch. The documentation-only follow-up does not change the tested code.
 
 | Command | Result |
 | --- | --- |
@@ -44,4 +44,4 @@ The existing [e578 browser walkthrough](http://100.82.172.57:8174/evidence/e578/
 - The 94 portal / 63 shared results belong to `9f60ecf9337985dce614342bd456cea3aa20391a`.
 - The 105 portal / 75 shared results belong to `66ff825fa5672f8ff05a5483d01c567e11f2d116`.
 
-No external CI result is implied by the local test, typecheck, and build outcomes above.
+External CI is separate from the builder execution: the PR is open at the pushed revision, and GitHub returned an empty `statusCheckRollup` when queried. No external CI result is available from that response.
