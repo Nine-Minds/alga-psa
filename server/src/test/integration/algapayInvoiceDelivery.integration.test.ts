@@ -816,7 +816,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
             const request = { expires_at: 1, metadata: { ...checkoutMetadata, psa_checkout_reservation: linkId } };
             const row = db('invoice_payment_links').where({ tenant, link_id: linkId });
             if (creationLookup) {
-              await row.update({
+              await row.clone().update({
                 status: 'creating', external_link_id: `creating:${linkId}`, amount: creationPromotion ? paid : 50_000,
                 expires_at: new Date(0), metadata: { request },
               });
@@ -837,16 +837,24 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
               await db.raw(`
                 CREATE FUNCTION fail_t022_creation_receipt_promotion() RETURNS trigger LANGUAGE plpgsql AS $$
                 BEGIN RAISE EXCEPTION 'T022 interrupted creation receipt promotion'; END; $$;
-                CREATE TRIGGER fail_t022_creation_receipt_promotion BEFORE UPDATE ON payment_webhook_events
+                CREATE TRIGGER fail_t022_creation_receipt_promotion BEFORE INSERT OR UPDATE ON payment_webhook_events
                 FOR EACH ROW WHEN (NEW.event_type = 'psa.checkout.credit_recovery_read' AND NEW.processed)
                 EXECUTE FUNCTION fail_t022_creation_receipt_promotion();
               `);
               try {
                 await expect(service.recoverExpiredCheckoutCreations(invoiceId)).rejects.toThrow(/interrupted creation receipt promotion/);
+                expect(await row.clone().first()).toMatchObject({
+                  status: 'creating', external_link_id: `creating:${linkId}`,
+                  metadata: {
+                    payment_intent: intentId,
+                    creation_observation: { session_id: sessionId, payment_status: 'paid' },
+                  },
+                });
+                featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+                await syncDue();
               } finally {
                 await db.raw('DROP FUNCTION fail_t022_creation_receipt_promotion() CASCADE');
               }
-              featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
             } else {
               await db.raw(`
                 CREATE FUNCTION fail_t022_lookup_link_write() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -869,22 +877,23 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
                 await db.raw('DROP FUNCTION fail_t022_lookup_link_write() CASCADE');
               }
             }
-            await syncDue();
+            if (!creationPromotion) await syncDue();
             await expectDelayed();
+            const reads = () => db('payment_webhook_events').where({
+              tenant, invoice_id: invoiceId, event_type: 'psa.checkout.credit_recovery_read',
+            });
             if (creationPromotion) {
+              expect(await reads().where({ processed: true })).toEqual([]);
               expect(stripe.reconcileReservation).toHaveBeenCalledTimes(2);
               expect(stripe.reconcileReservation).toHaveBeenLastCalledWith(request, linkId, true);
               expect(await link()).toMatchObject({
                 status: 'completed', external_link_id: sessionId, metadata: { payment_intent: intentId },
               });
+            } else {
+              expect(await reads()).toMatchObject([{
+                processed: true, event_data: { data: { object: { id: sessionId, payment_intent: intentId } } },
+              }]);
             }
-            expect(await db('payment_webhook_events').where({
-              tenant, invoice_id: invoiceId, event_type: 'psa.checkout.credit_recovery_read',
-            })).toMatchObject([{
-              processed: true, event_data: { data: { object: {
-                id: sessionId, payment_intent: intentId, ...(creationPromotion ? { payment_status: 'paid' } : {}),
-              } } },
-            }]);
           }
 
           featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);

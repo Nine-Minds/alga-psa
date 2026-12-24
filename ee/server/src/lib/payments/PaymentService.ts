@@ -89,7 +89,11 @@ export const CHECKOUT_SESSION_TTL_HOURS = 24;
 
 type CheckoutCreation = Omit<IInvoicePaymentLink, 'status' | 'metadata'> & {
   status: string;
-  metadata: { request?: Stripe.Checkout.SessionCreateParams; payment_intent?: string } | null;
+  metadata: {
+    request?: Stripe.Checkout.SessionCreateParams;
+    payment_intent?: string;
+    creation_observation?: { session_id: string; payment_status?: string };
+  } | null;
 };
 
 type CheckoutReceiptOwner = Pick<IInvoicePaymentLink, 'invoice_id' | 'link_id'>;
@@ -522,10 +526,11 @@ export class PaymentService {
     if (!request) return;
     const stripe = createStripePaymentProvider(this.tenantId);
     const claim = this.checkoutLinkRow(creation).whereIn('status', STRIPE_CHECKOUT_CREATION_STATES);
-    const creditProtected = await this.isProtectedCheckoutCreation(creation);
+    const recorded = creation.metadata?.creation_observation;
+    const creditProtected = Boolean(recorded) || await this.isProtectedCheckoutCreation(creation);
     const fixedExpiryPassed = Number.isSafeInteger(request.expires_at) && Number(request.expires_at) * 1000 <= Date.now();
     const lookup = async () => {
-      const session = await stripe.submitReservedCheckout(request, creation.link_id, mode === 'reconcile');
+      const session = await stripe.submitReservedCheckout(request, creation.link_id, mode === 'reconcile' || Boolean(recorded));
       if (creditProtected && !session && (session !== null || !fixedExpiryPassed)) {
         throw new Error('Stripe Checkout creation outcome is still uncertain');
       }
@@ -548,10 +553,13 @@ export class PaymentService {
         if (!await claim.clone().first('link_id')) return { result: null };
         const result = await lookup();
         if (result.intent) await this.readCheckoutCreationIntent(creation, result.session?.id, result.intent);
+        const alreadyRecorded = recorded && recorded.session_id === result.session?.id &&
+          creation.metadata?.payment_intent === result.intent &&
+          (recorded.payment_status === 'paid' || recorded.payment_status === result.session?.payment_status);
         return {
           result,
           sessionId: result.session?.id,
-          intent: result.intent,
+          intent: alreadyRecorded ? undefined : result.intent,
           paymentStatus: result.session?.payment_status,
         };
       }, { creation })
@@ -561,9 +569,9 @@ export class PaymentService {
     const { session } = observed;
     // A later empty search cannot supersede an exact paid observation.
     const paidReceipt = creditProtected && session === null ? await this.paidCheckoutCreationReceipt(creation) : undefined;
-    const sessionId = session?.id ?? paidReceipt?.session_id;
-    const settled = session?.payment_status === 'paid' || Boolean(paidReceipt);
-    const row = paidReceipt ? this.checkoutCreationSnapshot(creation) : claim.clone();
+    const sessionId = session?.id ?? recorded?.session_id ?? paidReceipt?.session_id;
+    const settled = session?.payment_status === 'paid' || recorded?.payment_status === 'paid' || Boolean(paidReceipt);
+    const row = recorded || paidReceipt ? this.checkoutCreationSnapshot(creation) : claim.clone();
     let intent = observed.intent ?? paidReceipt?.payment_intent;
     if (creditProtected) {
       intent = await this.readCheckoutCreationIntent(creation, sessionId, intent);
@@ -573,15 +581,15 @@ export class PaymentService {
         && this.matchesCheckoutMetadata(creation, session.metadata)
         && session.amount_total === Number(creation.amount) && session.currency?.toUpperCase() === creation.currency
         ? abandoned.readIds : session === null && fixedExpiryPassed ? abandoned?.readIds : undefined;
-      this.guardCheckoutCreation(row, creation, sessionId, intent, corroboratedReads);
+      this.guardCheckoutCreation(row, creation, sessionId, intent, { corroboratedReads, settled });
       if (session?.status === 'open') {
         row.whereNotExists(this.checkoutIntentReceipts(creation, session.id).select(this.knex.raw('1')));
       }
     }
     const expiredWithoutPayment = session?.status === 'expired' && session.payment_status === 'unpaid' && !intent;
     const status = settled ? 'completed'
-      : !session || expiredWithoutPayment ? 'expired'
-      : session.status === 'open' ? 'active' : 'expire_pending';
+      : (!session && !sessionId) || expiredWithoutPayment ? 'expired'
+      : session?.status === 'open' ? 'active' : 'expire_pending';
     const finish = (query: typeof row) => query.update({
       external_link_id: sessionId ?? creation.external_link_id,
       url: session?.url ?? '',
@@ -593,7 +601,7 @@ export class PaymentService {
         ...(status === 'expire_pending' ? { expire_state: 'awaiting_checkout_outcome' } : {}),
       },
     }).returning<IInvoicePaymentLink[]>('*');
-    const [updated] = creditProtected && session === null && !paidReceipt
+    const [updated] = creditProtected && session === null && !sessionId
       ? await this.knex.transaction(async (trx) => {
         // Serialize absence with other creation read reservations. Check the
         // receipts in a new statement after taking the original claim lock.
@@ -757,16 +765,20 @@ export class PaymentService {
           });
         } catch (error) {
           if (creation && sessionId) {
-            // Replace the placeholder atomically with a durable receipt for
-            // the exact session. An empty search can fence only placeholders.
-            await this.tenantTable<IPaymentWebhookEvent>('payment_webhook_events').transacting(trx).insert({
-              ...event,
-              external_event_id: `psa:checkout-read:${randomUUID()}`,
-              tenant: this.tenantId,
-              invoice_id: link.invoice_id,
-              ...evidence,
-            });
-            await read.clone().transacting(trx).delete();
+            const prior = creation.metadata?.creation_observation;
+            // Keep the original reservation and attach the exact observation
+            // to the guarded link while this worker still owns its read.
+            await this.checkoutCreationSnapshot(creation).transacting(trx)
+              .whereRaw("(metadata->'creation_observation'->>'session_id' IS NULL OR metadata->'creation_observation'->>'session_id' = ?)", [sessionId])
+              .whereRaw("(metadata->>'payment_intent' IS NULL OR metadata->>'payment_intent' = ?)", [intent])
+              .update({ metadata: {
+                ...creation.metadata,
+                payment_intent: intent,
+                creation_observation: {
+                  session_id: sessionId,
+                  payment_status: prior?.payment_status === 'paid' ? 'paid' : paymentStatus,
+                },
+              } });
           } else {
             const write = options?.obligation
               ? this.observeLegacyCheckoutIntent(link, options.obligation, intent)
@@ -910,7 +922,7 @@ export class PaymentService {
     claim: CheckoutReceiptOwner & { metadata?: { payment_intent?: unknown } | null },
     sessionId?: string,
     intent?: string,
-    corroboratedReads?: string[],
+    { corroboratedReads, settled = false }: { corroboratedReads?: string[]; settled?: boolean } = {},
   ) {
     // A receipt for a different session under the same claim contradicts the
     // lookup. A receipt also contradicts a lookup reporting no session.
@@ -925,7 +937,9 @@ export class PaymentService {
       });
     }
     row.whereNotExists(otherSessions.select(this.knex.raw('1')))
-      .whereRaw("metadata->>'payment_intent' IS NOT DISTINCT FROM ?", [claim.metadata?.payment_intent ?? null]);
+      .whereRaw("metadata->>'payment_intent' IS NOT DISTINCT FROM ?", [claim.metadata?.payment_intent ?? null])
+      .whereRaw("(metadata->'creation_observation' IS NULL OR metadata->'creation_observation'->>'session_id' = ?)", [sessionId ?? null]);
+    if (!settled) row.whereRaw("metadata->'creation_observation'->>'payment_status' IS DISTINCT FROM 'paid'");
     if (sessionId) this.guardCheckoutReceiptIntent(row, claim, sessionId, intent);
     return row;
   }
@@ -1281,7 +1295,7 @@ export class PaymentService {
       // Associate a lost creation response with this exact signed session.
       // The confirmed row holds collection until its payment reaches the ledger.
       if (claim && reserved && (!reserved.metadata?.payment_intent || reserved.metadata.payment_intent === event.paymentIntentId)) {
-        await this.guardCheckoutCreation(claim, reserved, event.externalLinkId, event.paymentIntentId).update({
+        await this.guardCheckoutCreation(claim, reserved, event.externalLinkId, event.paymentIntentId, { settled: true }).update({
           external_link_id: event.externalLinkId,
           status: 'completed',
           completed_at: this.knex.fn.now(),
