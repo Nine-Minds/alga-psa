@@ -12,7 +12,6 @@ import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import {
   ICSVColumnMapping,
-  ICSVPreviewData,
   ICSVValidationResult,
   MappableField,
   ICSVImportOptions,
@@ -20,7 +19,10 @@ import {
 import { checkExistingEmails, generateContactCSVTemplate } from '@alga-psa/clients/actions';
 import { Upload, AlertTriangle, Check, Download } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { parseCSV, unparseCSV } from '@alga-psa/core';
+import { unparseCSV } from '@alga-psa/core';
+import type { CsvFormat } from '@alga-psa/core/csvFile';
+import { CsvFileFormatControls, CsvUnevenRowsNotice } from '@alga-psa/ui/components/csvFile/CsvFileFormatControls';
+import { useCsvFile } from '@alga-psa/ui/components/csvFile/useCsvFile';
 import {
   formatContactCsvAdditionalEmailAddresses,
   isValidContactCsvEmailValue,
@@ -33,6 +35,13 @@ import { PreviousRecordsImportButton, RecordsImportFooter, RecordsImportProgress
 import { useRecordsImport } from '@alga-psa/ui/components/recordsImport/useRecordsImport';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage } from '@alga-psa/ui/lib/errorHandling';
+
+interface PreviewRow extends ICSVValidationResult {
+  /** The row's number in the user's file, where row 1 holds the headers. */
+  rowNumber: number;
+  /** The row has more or fewer cells than the header row, so its data is not known. */
+  uneven?: true;
+}
 
 interface ContactsImportDialogProps {
   isOpen: boolean;
@@ -49,18 +58,47 @@ interface ImportOptionsProps {
 /** Addresses per existence check, so a large file does not become one huge query. */
 const EXISTING_CHECK_CHUNK = 1000;
 
+function autoMapColumns(headers: string[]): ICSVColumnMapping[] {
+  return headers.map((header: string): ICSVColumnMapping => {
+    const headerLower = header.toLowerCase();
+    let contactField: MappableField | null = null;
+
+    // Check more specific patterns first
+    if (headerLower === 'client' || headerLower === 'client_name' || headerLower === 'client name') contactField = 'client';
+    else if (headerLower === 'full_name' || headerLower === 'full name' || headerLower === 'name') contactField = 'full_name';
+    else if (headerLower === 'primary_email_type' || headerLower === 'primary email type' || headerLower === 'email label' || headerLower === 'primary email label') contactField = 'primary_email_type';
+    else if (headerLower === 'additional_email_addresses' || headerLower === 'additional email addresses' || headerLower === 'additional emails') contactField = 'additional_email_addresses';
+    else if (headerLower.includes('client')) contactField = 'client';
+    else if (headerLower === 'email') contactField = 'email';
+    else if (headerLower.includes('additional') && headerLower.includes('email')) contactField = 'additional_email_addresses';
+    else if (headerLower.includes('primary') && headerLower.includes('email') && headerLower.includes('type')) contactField = 'primary_email_type';
+    else if (headerLower.includes('email')) contactField = 'email';
+    else if (headerLower.includes('phone')) contactField = 'phone_number';
+    else if (headerLower.includes('tag')) contactField = 'tags';
+    else if (headerLower.includes('role')) contactField = 'role';
+    else if (headerLower.includes('note')) contactField = 'notes';
+    else if (headerLower.includes('name')) contactField = 'full_name';
+
+    return {
+      csvHeader: header,
+      contactField,
+    };
+  });
+}
+
 const ContactsImportDialog: React.FC<ContactsImportDialogProps> = ({
   isOpen,
   onClose,
   onImportComplete,
 }) => {
   const { t } = useTranslation('msp/contacts');
+  const { t: tCommon } = useTranslation('common');
   // LEVERAGE: pattern spreadsheet-column-mapping — hand-rolled header-to-field mapping step; see SpreadsheetColumnMappingStep (packages/ui), used first by the price book import.
   const [step, setStep] = useState<'upload' | 'mapping' | 'preview'>('upload');
-  const [previewData, setPreviewData] = useState<ICSVPreviewData | null>(null);
-  const [fullCSVData, setFullCSVData] = useState<string[][] | null>(null);
+  const csv = useCsvFile();
+  const { contents, clear: clearCsv } = csv;
   const [columnMappings, setColumnMappings] = useState<ICSVColumnMapping[]>([]);
-  const [validationResults, setValidationResults] = useState<ICSVValidationResult[]>([]);
+  const [validationResults, setValidationResults] = useState<PreviewRow[]>([]);
   const [errors, setErrors] = useState<string[]>([]);
   const [importOptions, setImportOptions] = useState<ICSVImportOptions>({
     updateExisting: false,
@@ -100,8 +138,7 @@ const ContactsImportDialog: React.FC<ContactsImportDialogProps> = ({
 
   const resetSteps = useCallback(() => {
     setStep('upload');
-    setPreviewData(null);
-    setFullCSVData(null);
+    clearCsv();
     setColumnMappings([]);
     setValidationResults([]);
     setErrors([]);
@@ -115,12 +152,17 @@ const ContactsImportDialog: React.FC<ContactsImportDialogProps> = ({
     setExistingContactsCount(0);
     setCurrentPage(1);
     setPageSize(10);
-  }, []);
+  }, [clearCsv]);
 
   // Reset state when dialog opens
   useEffect(() => {
     if (isOpen) resetSteps();
   }, [isOpen, resetSteps]);
+
+  const readErrorText = (error: unknown) => csv.errorText(error) ?? t('contactsImportDialog.errors.readingCsv', {
+    defaultValue: 'Error reading CSV file: {{message}}',
+    message: error instanceof Error ? error.message : String(error),
+  });
 
   const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const uploadedFile = event.target.files?.[0];
@@ -130,55 +172,24 @@ const ContactsImportDialog: React.FC<ContactsImportDialogProps> = ({
     setFileName(uploadedFile.name);
 
     try {
-      const text = await uploadedFile.text();
-      const rows = parseCSV(text) as string[][];
-      
-      if (rows.length < 2) {
-        throw new Error(t('contactsImportDialog.errors.emptyCsv', { defaultValue: 'CSV file is empty or invalid' }));
-      }
-
-      const headers = rows[0];
-      const dataRows = rows.slice(1); // All data rows (excluding header)
-
-      setFullCSVData(dataRows); // Store all rows for import
-      setPreviewData({
-        headers,
-        rows: dataRows.slice(0, 5) // First 5 rows for preview only
-      });
-
-      const autoMappings: ICSVColumnMapping[] = headers.map((header: string): ICSVColumnMapping => {
-        const headerLower = header.toLowerCase();
-        let contactField: MappableField | null = null;
-
-        // Check more specific patterns first
-        if (headerLower === 'client' || headerLower === 'client_name' || headerLower === 'client name') contactField = 'client';
-        else if (headerLower === 'full_name' || headerLower === 'full name' || headerLower === 'name') contactField = 'full_name';
-        else if (headerLower === 'primary_email_type' || headerLower === 'primary email type' || headerLower === 'email label' || headerLower === 'primary email label') contactField = 'primary_email_type';
-        else if (headerLower === 'additional_email_addresses' || headerLower === 'additional email addresses' || headerLower === 'additional emails') contactField = 'additional_email_addresses';
-        else if (headerLower.includes('client')) contactField = 'client';
-        else if (headerLower === 'email') contactField = 'email';
-        else if (headerLower.includes('additional') && headerLower.includes('email')) contactField = 'additional_email_addresses';
-        else if (headerLower.includes('primary') && headerLower.includes('email') && headerLower.includes('type')) contactField = 'primary_email_type';
-        else if (headerLower.includes('email')) contactField = 'email';
-        else if (headerLower.includes('phone')) contactField = 'phone_number';
-        else if (headerLower.includes('tag')) contactField = 'tags';
-        else if (headerLower.includes('role')) contactField = 'role';
-        else if (headerLower.includes('note')) contactField = 'notes';
-        else if (headerLower.includes('name')) contactField = 'full_name';
-
-        return {
-          csvHeader: header,
-          contactField,
-        };
-      });
-
-      setColumnMappings(autoMappings);
+      const { headers } = await csv.open(uploadedFile);
+      setColumnMappings(autoMapColumns(headers));
       setStep('mapping');
     } catch (error) {
-      setErrors([t('contactsImportDialog.errors.readingCsv', {
-        defaultValue: 'Error reading CSV file: {{message}}',
-        message: error instanceof Error ? error.message : String(error),
-      })]);
+      setErrors([readErrorText(error)]);
+    }
+  };
+
+  const handleFormatChange = (change: Partial<CsvFormat>) => {
+    try {
+      const { headers } = csv.change(change);
+      setErrors([]);
+      // The user's own choices stay unless the columns changed.
+      setColumnMappings(prev => prev.length === headers.length && prev.every((mapping, index) => mapping.csvHeader === headers[index])
+        ? prev
+        : autoMapColumns(headers));
+    } catch (error) {
+      setErrors([readErrorText(error)]);
     }
   };
 
@@ -215,13 +226,12 @@ const ContactsImportDialog: React.FC<ContactsImportDialogProps> = ({
       return;
     }
 
-    if (fullCSVData) {
+    if (contents) {
       setIsProcessing(true);
       setErrors([]);
 
       try {
-        // Process ALL rows from fullCSVData, not just preview rows
-        const results = fullCSVData.map((row: string[]): ICSVValidationResult => {
+        const results = contents.rows.map((row, rowIndex): PreviewRow => {
           const mappedData: Record<MappableField, string> = {} as Record<MappableField, string>;
           const errors: string[] = [];
           const warnings: string[] = [];
@@ -246,6 +256,7 @@ const ContactsImportDialog: React.FC<ContactsImportDialogProps> = ({
           errors.push(...additionalEmailParse.errors);
 
           return {
+            rowNumber: contents.rowNumbers[rowIndex],
             isValid: errors.length === 0,
             errors,
             warnings,
@@ -296,7 +307,17 @@ const ContactsImportDialog: React.FC<ContactsImportDialogProps> = ({
           setShowUpdateConfirmation(true);
         }
 
-        setValidationResults(resultsWithExisting);
+        setValidationResults([
+          ...resultsWithExisting,
+          ...contents.unevenRows.map((row): PreviewRow => ({
+            rowNumber: row.row,
+            isValid: false,
+            errors: [csv.unevenRowText(row)],
+            warnings: [],
+            data: {} as PreviewRow['data'],
+            uneven: true,
+          })),
+        ].sort((a, b) => a.rowNumber - b.rowNumber));
         setStep('preview');
       } catch (error) {
         console.error('Error processing contact CSV data:', error);
@@ -308,11 +329,9 @@ const ContactsImportDialog: React.FC<ContactsImportDialogProps> = ({
   };
 
   const handleImport = async () => {
-    // Numbered as in the user's file, where row 1 holds the headers. Invalid rows go along when the user allows
-    // them: the import refuses each one and says why.
-    const rows = validationResults
-      .map((result, index) => ({ ...result, rowNumber: index + 2 }))
-      .filter((result) => result.isValid || importOptions.skipInvalid);
+    // Invalid rows go along when the user allows them: the import refuses each one and says why. A row whose cells
+    // cannot be assigned to columns has nothing to send.
+    const rows = validationResults.filter((result) => result.isValid || (importOptions.skipInvalid && !result.uneven));
     const records = rows.map((row): ContactCsvRecord => row.data);
 
     const started = await run.start(
@@ -420,10 +439,10 @@ const ContactsImportDialog: React.FC<ContactsImportDialogProps> = ({
 
   const footer = (
     <>
-      {step === 'mapping' && previewData && (
+      {step === 'mapping' && contents && (
         <div className="flex justify-end space-x-2">
           <Button id='back-to-upload' variant="outline" onClick={() => setStep('upload')} disabled={isProcessing}>{t('common.actions.back', { defaultValue: 'Back' })}</Button>
-          <Button id='preview-import' onClick={handlePreview} disabled={isProcessing}>
+          <Button id='preview-import' onClick={handlePreview} disabled={isProcessing || contents.rows.length === 0}>
             {isProcessing ? t('contactsImportDialog.mapping.processing', { defaultValue: 'Processing...' }) : t('contactsImportDialog.mapping.preview', { defaultValue: 'Preview' })}
           </Button>
         </div>
@@ -548,12 +567,26 @@ const ContactsImportDialog: React.FC<ContactsImportDialogProps> = ({
             </div>
           )}
 
-          {!run.shown && step === 'mapping' && previewData && (
+          {!run.shown && step === 'mapping' && contents && (
             <div>
               <h3 className="text-lg font-medium mb-4">{t('contactsImportDialog.mapping.title', { defaultValue: 'Map contact fields to CSV columns' })}</h3>
               <p className="text-sm text-gray-600 mb-4">
                 {t('contactsImportDialog.mapping.description', { defaultValue: 'Select which CSV column contains the data for each contact field. Fields marked with * are required.' })}
               </p>
+              <CsvFileFormatControls
+                id="contacts-import"
+                format={contents.format}
+                detected={contents.detected}
+                onChange={handleFormatChange}
+                sampleRows={contents.rows}
+                disabled={isProcessing}
+              />
+              <CsvUnevenRowsNotice
+                id="contacts-import"
+                rows={contents.unevenRows}
+                hasUsableRows={contents.rows.length > 0}
+                textOf={csv.unevenRowText}
+              />
               <div className="max-h-[60vh] overflow-y-auto pr-2">
                 <div className="mb-2 flex items-center gap-4 text-sm font-semibold text-gray-700">
                   <span className="w-1/3">{t('contactsImportDialog.mapping.contactFieldHeader', { defaultValue: 'Contact field' })}</span>
@@ -576,7 +609,7 @@ const ContactsImportDialog: React.FC<ContactsImportDialogProps> = ({
                         <CustomSelect
                           options={[
                             { value: 'unassigned', label: t('contactsImportDialog.mapping.notMapped', { defaultValue: 'Not mapped' }) },
-                            ...previewData.headers
+                            ...contents.headers
                               .filter(header => !mappedHeaders.includes(header))
                               .map(header => ({
                                 value: header,
@@ -613,12 +646,12 @@ const ContactsImportDialog: React.FC<ContactsImportDialogProps> = ({
               <div className="mt-6 text-xs text-gray-500">
                 <p>{t('contactsImportDialog.mapping.requiredFieldsNote', { defaultValue: '* Required fields must be mapped for import to proceed' })}</p>
               </div>
-              {fullCSVData && fullCSVData.length > 100 && (
+              {contents.rows.length > 100 && (
                 <Alert variant="warning" className="mt-4">
                   <AlertDescription>
                     {t('contactsImportDialog.mapping.largeImportWarning', {
                       defaultValue: 'You are importing {{count}} records. Processing may take a moment.',
-                      count: fullCSVData.length
+                      count: contents.rows.length
                     })}
                   </AlertDescription>
                 </Alert>
@@ -649,29 +682,22 @@ const ContactsImportDialog: React.FC<ContactsImportDialogProps> = ({
                   onPageChange={setCurrentPage}
                   pageSize={pageSize}
                   onItemsPerPageChange={handlePageSizeChange}
-                  data={validationResults.map((result: ICSVValidationResult, index: number): Record<string, any> => {
-                    const rowData = (fullCSVData?.[index] || []).reduce((
-                      acc: Record<string, string>,
-                      cell: string,
-                      idx: number
-                    ): Record<string, string> => {
-                      const mapping = columnMappings[idx];
-                      if (mapping.contactField) {
-                        acc[mapping.contactField] = cell;
-                      }
-                      return acc;
-                    }, {});
-
+                  data={validationResults.map((result): Record<string, any> => {
                     return {
+                      row: result.rowNumber,
                       status: result.isValid,
-                      full_name: rowData.full_name || '',
-                      email: rowData.email || '',
+                      full_name: result.data.full_name || '',
+                      email: result.data.email || '',
                       exists: (result as any).isExisting ? t('common.yes', { defaultValue: 'Yes' }) : t('common.no', { defaultValue: 'No' }),
                       errors: result.errors,
                       warnings: result.warnings
                     };
                   })}
                   columns={[
+                    {
+                      title: tCommon('recordsImport.table.row', { defaultValue: 'Row' }),
+                      dataIndex: 'row',
+                    },
                     {
                       title: t('contactsImportDialog.table.status', { defaultValue: 'Status' }),
                       dataIndex: 'status',
