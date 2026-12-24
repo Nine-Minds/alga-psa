@@ -5,7 +5,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { ColumnDefinition } from '@alga-psa/types';
-import type { InvoiceViewModel } from '@alga-psa/types';
+import type { ClientPortalInvoiceViewModel } from '../../actions/client-portal-actions/client-billing';
 import { isOfflinePaymentMethod } from '@alga-psa/shared/billingClients/paymentPreferences';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -51,12 +51,12 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
   const router = useRouter();
   const searchParams = useSearchParams();
   
-  const [invoices, setInvoices] = useState<InvoiceViewModel[]>([]);
+  const [invoices, setInvoices] = useState<ClientPortalInvoiceViewModel[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-  const [selectedInvoice, setSelectedInvoice] = useState<InvoiceViewModel | null>(null);
+  const [selectedInvoice, setSelectedInvoice] = useState<ClientPortalInvoiceViewModel | null>(null);
   const [downloadingInvoices, setDownloadingInvoices] = useState<Set<string>>(new Set());
   const [sendingEmails, setSendingEmails] = useState<Set<string>>(new Set());
   const [autopayContexts, setAutopayContexts] = useState<Record<string, { scheduledFor: string; brand: string | null; last4: string; status: string }>>({});
@@ -127,7 +127,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
     }
   }, [selectedInvoiceId, invoices]);
 
-  const handleInvoiceClick = (invoice: InvoiceViewModel) => {
+  const handleInvoiceClick = (invoice: ClientPortalInvoiceViewModel) => {
     updateUrlParams({
       invoiceId: invoice.invoice_id
     });
@@ -196,23 +196,24 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
   };
 
   // A credit note is money the MSP owes the client — never payable.
-  const isCreditNote = (invoice: InvoiceViewModel): boolean =>
+  const isCreditNote = (invoice: ClientPortalInvoiceViewModel): boolean =>
     invoice.invoice_type === 'credit_note' || invoice.total < 0;
 
   // Check if invoice can be paid online (finalized, not a credit note, not
   // fully covered, and not issued for payment by check or bank transfer)
-  const canPayInvoice = (invoice: InvoiceViewModel): boolean => {
+  const canPayInvoice = (invoice: ClientPortalInvoiceViewModel): boolean => {
     // Must be finalized
     if (!invoice.finalized_at) return false;
     if (isCreditNote(invoice)) return false;
     if (isOfflinePaymentMethod(invoice.payment_method)) return false;
-    // Check if already paid (total matches credit_applied or has paid status)
-    if (invoice.credit_applied >= invoice.total) return false;
+    // A recorded settlement or non-positive canonical balance means there is
+    // nothing left to pay, even when finalized_at remains set.
+    if (invoice.status === 'paid' || invoice.remaining_balance <= 0) return false;
     return true;
   };
 
   // Memoize the columns to prevent unnecessary re-creation
-  const invoiceColumns: ColumnDefinition<InvoiceViewModel>[] = useMemo(() => [
+  const invoiceColumns: ColumnDefinition<ClientPortalInvoiceViewModel>[] = useMemo(() => [
     {
       title: t('invoice.number'),
       dataIndex: 'invoice_number',
@@ -245,16 +246,16 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
     {
       title: t('invoice.status'),
       dataIndex: 'finalized_at',
-      render: (value) => (
+      render: (value, record) => (
         <Badge variant={value ? 'success' : 'warning'}>
-          {value ? t('invoice.finalized') : t('invoice.draft')}
+          {record.status === 'paid' ? t('invoice.paid', 'Paid') : value ? t('invoice.finalized') : t('invoice.draft')}
         </Badge>
       )
     },
     {
       title: tCommon('common.actions'),
       dataIndex: 'invoice_id',
-      render: (value: string, record: InvoiceViewModel) => (
+      render: (value: string, record: ClientPortalInvoiceViewModel) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
@@ -268,10 +269,9 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            {!isOfflinePaymentMethod(record.payment_method) && (
+            {canPayInvoice(record) && !isOfflinePaymentMethod(record.payment_method) && (
               <DropdownMenuItem
                 id={`pay-invoice-${record.invoice_number}-menu-item`}
-                disabled={!canPayInvoice(record)}
                 onClick={(e) => {
                   e.stopPropagation();
                   if (canPayInvoice(record)) {
@@ -383,6 +383,15 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
               className="p-4"
             />
 
+            <div className="mx-4 mb-4 flex flex-wrap gap-x-8 gap-y-2 rounded-md border p-4 text-sm">
+              <p><span className="font-medium">{t('invoice.status', 'Status')}:</span>{' '}
+                {selectedInvoice.status === 'paid' ? t('invoice.paid', 'Paid') : t('invoice.finalized', 'Finalized')}
+              </p>
+              <p><span className="font-medium">{t('invoice.remainingBalance', 'Remaining')}:</span>{' '}
+                {formatCurrency(selectedInvoice.remaining_balance, selectedInvoice.currencyCode)}
+              </p>
+            </div>
+
             {/* Show credit information if credits were applied */}
             {selectedInvoice.credit_applied > 0 && (
               <div className="mx-4 mb-4 p-4 bg-primary/10 rounded-md">
@@ -426,10 +435,9 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
                 <Download className="mr-2 h-4 w-4" />
                 {downloadingInvoices.has(selectedInvoice.invoice_id) ? 'Preparing...' : 'Download PDF'}
               </Button>
-              {!isOfflinePaymentMethod(selectedInvoice.payment_method) && (
+              {canPayInvoice(selectedInvoice) && !isOfflinePaymentMethod(selectedInvoice.payment_method) && (
                 <Button
                   id={`pay-invoice-${selectedInvoice.invoice_number}`}
-                  disabled={!canPayInvoice(selectedInvoice)}
                   onClick={() => handlePayInvoice(selectedInvoice.invoice_id)}
                 >
                   <CreditCard className="mr-2 h-4 w-4" />

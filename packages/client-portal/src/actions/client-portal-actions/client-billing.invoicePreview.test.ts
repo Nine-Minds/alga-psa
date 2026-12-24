@@ -9,6 +9,8 @@ const mocks = vi.hoisted(() => ({
   getInvoiceForRendering: vi.fn(),
   getInvoiceTemplates: vi.fn(),
   getResolvedInvoiceTemplateId: vi.fn(),
+  fetchInvoicesByClient: vi.fn(),
+  paymentRows: [] as Array<{ invoice_id: string; amount: number }>,
   download: vi.fn(),
   findById: vi.fn(),
   invoiceRow: undefined as Record<string, unknown> | undefined,
@@ -37,6 +39,13 @@ vi.mock('@alga-psa/db', () => ({
   // Applies the tenant filter like the real tenantDb: a row only matches for its own tenant.
   tenantDb: (conn: any, tenant: string) => ({
     table: (table: string) => {
+      if (table === 'invoice_payments') {
+        const query: any = {
+          whereIn: vi.fn(() => query),
+          select: vi.fn(async () => mocks.paymentRows),
+        };
+        return query;
+      }
       if (table === 'external_files') {
         let id = '';
         const c: any = {
@@ -71,7 +80,7 @@ vi.mock('@alga-psa/billing/models/quote', () => ({ default: {} }));
 vi.mock('@alga-psa/billing/models/quoteActivity', () => ({ default: {} }));
 vi.mock('@alga-psa/billing/services', () => ({ recalculateQuoteFinancials: vi.fn(), getStoredInvoicePdf: vi.fn() }));
 vi.mock('@alga-psa/billing/actions/invoiceQueries', () => ({
-  fetchInvoicesByClient: vi.fn(),
+  fetchInvoicesByClient: (...a: any[]) => mocks.fetchInvoicesByClient(...a),
   getInvoiceLineItems: vi.fn(),
   getInvoiceForRendering: (...a: any[]) => mocks.getInvoiceForRendering(...a),
   getResolvedInvoiceTemplateId: (...a: any[]) => mocks.getResolvedInvoiceTemplateId(...a),
@@ -215,5 +224,29 @@ describe('getClientInvoicePreview', () => {
       const { getClientInvoicePreview } = await import('./client-billing');
       expect(((await getClientInvoicePreview('inv-1')) as any).template).toBeNull();
     });
+  });
+});
+
+describe('getClientInvoices settlement balance', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.paymentRows = [{ invoice_id: 'paid-invoice', amount: 27500 }];
+    mocks.fetchInvoicesByClient.mockResolvedValue([
+      { invoice_id: 'paid-invoice', invoice_number: 'INV-STRIPE-4450', total: 27500, total_amount: 27500, credit_applied: 0, finalized_at: '2026-12-01', status: 'paid' },
+      { invoice_id: 'open-invoice', invoice_number: 'INV-OPEN', total: 10000, total_amount: 10000, credit_applied: 0, finalized_at: '2026-12-01', status: 'sent' },
+      { invoice_id: 'draft-invoice', invoice_number: 'DRAFT', total: 5000, total_amount: 5000, credit_applied: 0, finalized_at: null, status: 'draft' },
+    ]);
+    mocks.getConnection.mockResolvedValue(() => undefined);
+  });
+
+  it('returns canonical remaining balances for finalized tenant invoices and omits drafts', async () => {
+    const { getClientInvoices } = await import('./client-billing');
+    const result: any = await getClientInvoices();
+
+    expect(mocks.fetchInvoicesByClient).toHaveBeenCalledWith('client-1');
+    expect(result).toEqual([
+      expect.objectContaining({ invoice_id: 'paid-invoice', status: 'paid', total: 27500, remaining_balance: 0 }),
+      expect.objectContaining({ invoice_id: 'open-invoice', status: 'sent', remaining_balance: 10000 }),
+    ]);
   });
 });
