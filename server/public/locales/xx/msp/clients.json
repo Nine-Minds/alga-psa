@@ -1417,7 +1417,23 @@
     "disabled": "⟦Ȧŭŧȯ-ƥȧẏ ḓīşȧƀŀḗḓ⟧",
     "linkCopied": "⟦Ƈȧřḓ şḗŧŭƥ ŀīƞķ ƈȯƥīḗḓ⟧",
     "recentAttempts": "⟦Řḗƈḗƞŧ ȧŧŧḗḿƥŧş⟧",
-    "noAttempts": "⟦Ƞȯ ȧŧŧḗḿƥŧş ẏḗŧ⟧"
+    "noAttempts": "⟦Ƞȯ ȧŧŧḗḿƥŧş ẏḗŧ⟧",
+    "setupLinkFailed": "⟦Ŭƞȧƀŀḗ ŧȯ ƈřḗȧŧḗ şḗŧŭƥ ŀīƞķ⟧",
+    "source": {
+      "clientPortal": "⟦Ƈŀīḗƞŧ ƥȯřŧȧŀ⟧",
+      "msp": "⟦ḾŞƤ⟧"
+    },
+    "attemptStatus": {
+      "scheduled": "⟦Şƈħḗḓŭŀḗḓ⟧",
+      "processing": "⟦Ƥřȯƈḗşşīƞɠ⟧",
+      "succeeded": "⟦Şŭƈƈḗḗḓḗḓ⟧",
+      "failed": "⟦Ƒȧīŀḗḓ⟧",
+      "requiresAction": "⟦Řḗʠŭīřḗş ȧƈŧīȯƞ⟧",
+      "cancelled": "⟦Ƈȧƞƈḗŀŀḗḓ⟧"
+    },
+    "cardStatus": {
+      "active": "⟦Ȧƈŧīṽḗ⟧"
+    }
   },
   "actions": {
     "cancel": "⟦Ƈȧƞƈḗŀ⟧",

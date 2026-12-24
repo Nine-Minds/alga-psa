@@ -1417,7 +1417,23 @@
     "disabled": "Automatische Zahlung deaktiviert",
     "linkCopied": "Link zur Karteneinrichtung kopiert",
     "recentAttempts": "Letzte Versuche",
-    "noAttempts": "Noch keine Versuche"
+    "noAttempts": "Noch keine Versuche",
+    "setupLinkFailed": "Der Einrichtungslink konnte nicht erstellt werden",
+    "source": {
+      "clientPortal": "Kundenportal",
+      "msp": "MSP"
+    },
+    "attemptStatus": {
+      "scheduled": "Geplant",
+      "processing": "In Bearbeitung",
+      "succeeded": "Erfolgreich",
+      "failed": "Fehlgeschlagen",
+      "requiresAction": "Aktion erforderlich",
+      "cancelled": "Abgebrochen"
+    },
+    "cardStatus": {
+      "active": "Aktiv"
+    }
   },
   "actions": {
     "cancel": "Abbrechen",

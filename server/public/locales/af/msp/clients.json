@@ -1417,7 +1417,23 @@
     "disabled": "Outomatiese betaling gedeaktiveer",
     "linkCopied": "Skakel vir kaartopstelling gekopieer",
     "recentAttempts": "Onlangse pogings",
-    "noAttempts": "Nog geen pogings nie"
+    "noAttempts": "Nog geen pogings nie",
+    "setupLinkFailed": "Kon nie die opstellingskakel skep nie",
+    "source": {
+      "clientPortal": "Kliënteportaal",
+      "msp": "MSP"
+    },
+    "attemptStatus": {
+      "scheduled": "Geskeduleer",
+      "processing": "Verwerk tans",
+      "succeeded": "Geslaag",
+      "failed": "Misluk",
+      "requiresAction": "Aksie vereis",
+      "cancelled": "Gekanselleer"
+    },
+    "cardStatus": {
+      "active": "Aktief"
+    }
   },
   "actions": {
     "cancel": "Kanselleer",

@@ -1417,7 +1417,23 @@
     "disabled": "Automatische betaling uitgeschakeld",
     "linkCopied": "Link voor kaartinstelling gekopieerd",
     "recentAttempts": "Recente pogingen",
-    "noAttempts": "Nog geen pogingen"
+    "noAttempts": "Nog geen pogingen",
+    "setupLinkFailed": "De instellingslink kan niet worden gemaakt",
+    "source": {
+      "clientPortal": "Klantenportaal",
+      "msp": "MSP"
+    },
+    "attemptStatus": {
+      "scheduled": "Gepland",
+      "processing": "In verwerking",
+      "succeeded": "Geslaagd",
+      "failed": "Mislukt",
+      "requiresAction": "Actie vereist",
+      "cancelled": "Geannuleerd"
+    },
+    "cardStatus": {
+      "active": "Actief"
+    }
   },
   "actions": {
     "cancel": "Annuleren",

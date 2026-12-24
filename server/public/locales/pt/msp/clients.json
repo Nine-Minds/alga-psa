@@ -2197,7 +2197,23 @@
     "disabled": "Pagamento automático desativado",
     "linkCopied": "Link de configuração do cartão copiado",
     "recentAttempts": "Tentativas recentes",
-    "noAttempts": "Nenhuma tentativa ainda"
+    "noAttempts": "Nenhuma tentativa ainda",
+    "setupLinkFailed": "Não foi possível criar o link de configuração",
+    "source": {
+      "clientPortal": "Portal do cliente",
+      "msp": "MSP"
+    },
+    "attemptStatus": {
+      "scheduled": "Agendada",
+      "processing": "Em processamento",
+      "succeeded": "Bem-sucedida",
+      "failed": "Falhou",
+      "requiresAction": "Requer ação",
+      "cancelled": "Cancelada"
+    },
+    "cardStatus": {
+      "active": "Ativo"
+    }
   },
   "mergeClients": {
     "title": "Mesclar um cliente neste",

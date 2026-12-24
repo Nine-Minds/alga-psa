@@ -2259,7 +2259,23 @@
     "disabled": "Płatność automatyczna wyłączona",
     "linkCopied": "Skopiowano link do konfiguracji karty",
     "recentAttempts": "Ostatnie próby",
-    "noAttempts": "Brak prób"
+    "noAttempts": "Brak prób",
+    "setupLinkFailed": "Nie udało się utworzyć linku konfiguracji",
+    "source": {
+      "clientPortal": "Portal klienta",
+      "msp": "MSP"
+    },
+    "attemptStatus": {
+      "scheduled": "Zaplanowana",
+      "processing": "W toku",
+      "succeeded": "Udana",
+      "failed": "Nieudana",
+      "requiresAction": "Wymaga działania",
+      "cancelled": "Anulowana"
+    },
+    "cardStatus": {
+      "active": "Aktywna"
+    }
   },
   "mergeClients": {
     "title": "Scal klienta z tym klientem",

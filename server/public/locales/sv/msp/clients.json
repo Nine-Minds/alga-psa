@@ -1408,7 +1408,23 @@
     "disabled": "Automatisk betalning har inaktiverats",
     "linkCopied": "Länken för kortregistrering har kopierats",
     "recentAttempts": "Senaste försöken",
-    "noAttempts": "Inga försök än"
+    "noAttempts": "Inga försök än",
+    "setupLinkFailed": "Det gick inte att skapa registreringslänken",
+    "source": {
+      "clientPortal": "Kundportal",
+      "msp": "MSP"
+    },
+    "attemptStatus": {
+      "scheduled": "Schemalagt",
+      "processing": "Behandlas",
+      "succeeded": "Lyckades",
+      "failed": "Misslyckades",
+      "requiresAction": "Kräver åtgärd",
+      "cancelled": "Avbrutet"
+    },
+    "cardStatus": {
+      "active": "Aktivt"
+    }
   },
   "actions": {
     "cancel": "Avbryt",

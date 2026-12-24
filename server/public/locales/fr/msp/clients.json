@@ -2197,7 +2197,23 @@
     "disabled": "Prélèvement automatique désactivé",
     "linkCopied": "Lien de configuration de la carte copié",
     "recentAttempts": "Tentatives récentes",
-    "noAttempts": "Aucune tentative pour le moment"
+    "noAttempts": "Aucune tentative pour le moment",
+    "setupLinkFailed": "Impossible de créer le lien de configuration",
+    "source": {
+      "clientPortal": "Portail client",
+      "msp": "MSP"
+    },
+    "attemptStatus": {
+      "scheduled": "Planifiée",
+      "processing": "En cours",
+      "succeeded": "Réussie",
+      "failed": "Échouée",
+      "requiresAction": "Action requise",
+      "cancelled": "Annulée"
+    },
+    "cardStatus": {
+      "active": "Active"
+    }
   },
   "mergeClients": {
     "title": "Fusionner un client dans celui-ci",

@@ -6,7 +6,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { toast } from 'react-hot-toast';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -31,6 +31,7 @@ const defaultChargeableMethod = (enrollmentMethodId: string | undefined, chargea
 
 export function ClientAutopaySettings({ clientId, billingProfileId, profileName, initialOverview }: { clientId: string; billingProfileId: string; profileName: string; initialOverview?: unknown }) {
   const { t } = useTranslation('msp/clients');
+  const { formatDate } = useFormatters();
   const [overview, setOverview] = useState<AutopayOverview | null>(null);
   const [methodId, setMethodId] = useState('');
   const [attested, setAttested] = useState(false);
@@ -82,7 +83,8 @@ export function ClientAutopaySettings({ clientId, billingProfileId, profileName,
     setBusy(true);
     try {
       const result = await startClientAutopaySetup(clientId, billingProfileId);
-      if (isActionError(result) || !result?.url) throw new Error(getErrorMessage(result) || 'Unable to create setup link');
+      if (isActionError(result)) throw new Error(getErrorMessage(result));
+      if (!result?.url) throw new Error(t('clientAutopay.setupLinkFailed', { defaultValue: 'Unable to create setup link' }));
       try {
         if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
         await navigator.clipboard.writeText(result.url);
@@ -104,8 +106,25 @@ export function ClientAutopaySettings({ clientId, billingProfileId, profileName,
   // Re-enrolling on another card keeps auto-pay on; a pending retry charges the new card promptly.
   const canChangeCard = enrolled && overview.chargeableMethods.some((method) => method.payment_method_id !== enrolledMethodId);
   const cardLabel = t('clientBillingProfileSettings.cardType.card', { defaultValue: 'Card' });
+  // Stored codes stay as they are; only the displayed label is translated.
+  const authorizationSources: Record<string, string> = {
+    client_portal: t('clientAutopay.source.clientPortal', { defaultValue: 'Client portal' }),
+    msp: t('clientAutopay.source.msp', { defaultValue: 'MSP' }),
+  };
+  const attemptStatuses: Record<string, string> = {
+    scheduled: t('clientAutopay.attemptStatus.scheduled', { defaultValue: 'Scheduled' }),
+    processing: t('clientAutopay.attemptStatus.processing', { defaultValue: 'Processing' }),
+    succeeded: t('clientAutopay.attemptStatus.succeeded', { defaultValue: 'Succeeded' }),
+    failed: t('clientAutopay.attemptStatus.failed', { defaultValue: 'Failed' }),
+    requires_action: t('clientAutopay.attemptStatus.requiresAction', { defaultValue: 'Requires action' }),
+    cancelled: t('clientAutopay.attemptStatus.cancelled', { defaultValue: 'Cancelled' }),
+  };
+  const cardStatuses: Record<string, string> = {
+    active: t('clientAutopay.cardStatus.active', { defaultValue: 'Active' }),
+  };
+  const authorizationSource = overview.enrollment?.authorization_source ?? '';
   const cardAuthorization = <>
-    <CustomSelect id={`msp-autopay-card-${billingProfileId}`} value={methodId} onValueChange={setMethodId} options={overview.chargeableMethods.map((method) => ({ value: method.payment_method_id, label: `${method.brand ?? cardLabel} •••• ${method.last4} (${method.exp_month}/${method.exp_year}) · ${method.status}` }))} />
+    <CustomSelect id={`msp-autopay-card-${billingProfileId}`} value={methodId} onValueChange={setMethodId} options={overview.chargeableMethods.map((method) => ({ value: method.payment_method_id, label: `${method.brand ?? cardLabel} •••• ${method.last4} (${method.exp_month}/${method.exp_year}) · ${cardStatuses[method.status] ?? method.status}` }))} />
     <p className="text-sm text-muted-foreground">{overview.consentText}</p>
     <Checkbox id={`msp-autopay-attestation-${billingProfileId}`} checked={attested} onChange={(event) => setAttested((event.target as HTMLInputElement).checked)} label={t('clientAutopay.attestation', { defaultValue: 'Client has authorized recurring charges' })} />
   </>;
@@ -115,7 +134,7 @@ export function ClientAutopaySettings({ clientId, billingProfileId, profileName,
     <CardContent className="space-y-3">
       {enrolled ? <>
         <p className="text-sm">{t('clientAutopay.active', { defaultValue: 'Enabled' })}: {overview.methods.find((method) => method.payment_method_id === overview.enrollment?.payment_method_id)?.brand ?? cardLabel} •••• {overview.methods.find((method) => method.payment_method_id === overview.enrollment?.payment_method_id)?.last4}</p>
-        <p className="text-xs text-muted-foreground">{t('clientAutopay.authorization', { source: overview.enrollment?.authorization_source, user: (overview.enrollment as typeof overview.enrollment & { authorized_by_display_name?: string } | null)?.authorized_by_display_name ?? t('clientAutopay.unknownUser', { defaultValue: 'Unknown user' }), date: new Date(overview.enrollment!.authorized_at).toLocaleString(), defaultValue: 'Authorized by {{user}} on {{date}} ({{source}})' })}</p>
+        <p className="text-xs text-muted-foreground">{t('clientAutopay.authorization', { source: authorizationSources[authorizationSource] ?? authorizationSource, user: (overview.enrollment as typeof overview.enrollment & { authorized_by_display_name?: string } | null)?.authorized_by_display_name ?? t('clientAutopay.unknownUser', { defaultValue: 'Unknown user' }), date: formatDate(overview.enrollment!.authorized_at, { dateStyle: 'medium', timeStyle: 'short' }), defaultValue: 'Authorized by {{user}} on {{date}} ({{source}})' })}</p>
         {canChangeCard && <>
           {cardAuthorization}
           <Button id={`msp-change-autopay-card-${billingProfileId}`} disabled={busy || !selectedMethod || methodId === enrolledMethodId || !attested} onClick={() => void changeEnrollment(true)}>{t('clientAutopay.changeCard', { defaultValue: 'Use this card for auto-pay' })}</Button>
@@ -130,7 +149,7 @@ export function ClientAutopaySettings({ clientId, billingProfileId, profileName,
       </>}
       <div className="space-y-1">
         <p className="text-sm font-medium">{t('clientAutopay.recentAttempts', { defaultValue: 'Recent attempts' })}</p>
-        {overview.attempts.length === 0 ? <p className="text-sm text-muted-foreground">{t('clientAutopay.noAttempts', { defaultValue: 'No attempts yet' })}</p> : overview.attempts.map((attempt) => <p key={attempt.attempt_id} className="text-xs text-muted-foreground">{new Date(attempt.scheduled_for).toLocaleDateString()} · {attempt.status}{attempt.failure_code ? ` · ${attempt.failure_code}` : ''}{attempt.failure_message ? `: ${attempt.failure_message}` : ''}</p>)}
+        {overview.attempts.length === 0 ? <p className="text-sm text-muted-foreground">{t('clientAutopay.noAttempts', { defaultValue: 'No attempts yet' })}</p> : overview.attempts.map((attempt) => <p key={attempt.attempt_id} className="text-xs text-muted-foreground">{formatDate(attempt.scheduled_for)} · {attemptStatuses[attempt.status] ?? attempt.status}{attempt.failure_code ? ` · ${attempt.failure_code}` : ''}{attempt.failure_message ? `: ${attempt.failure_message}` : ''}</p>)}
       </div>
     </CardContent>
   </Card><Dialog isOpen={!!setupUrl} onClose={() => setSetupUrl(null)} title={t('clientAutopay.setupLinkTitle', { defaultValue: 'Card setup link' })} className="max-w-lg"><DialogContent><p className="mb-3 text-sm text-muted-foreground">{t('clientAutopay.setupLinkFallback', { defaultValue: 'Copy this link to share it with your client.' })}</p><Input id={`msp-card-setup-link-${billingProfileId}`} readOnly value={setupUrl ?? ''} onFocus={(event) => event.currentTarget.select()} /></DialogContent></Dialog></>;

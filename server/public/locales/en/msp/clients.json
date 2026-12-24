@@ -1417,7 +1417,23 @@
     "disabled": "Auto-pay disabled",
     "linkCopied": "Card setup link copied",
     "recentAttempts": "Recent attempts",
-    "noAttempts": "No attempts yet"
+    "noAttempts": "No attempts yet",
+    "setupLinkFailed": "Unable to create setup link",
+    "source": {
+      "clientPortal": "Client portal",
+      "msp": "MSP"
+    },
+    "attemptStatus": {
+      "scheduled": "Scheduled",
+      "processing": "Processing",
+      "succeeded": "Succeeded",
+      "failed": "Failed",
+      "requiresAction": "Requires action",
+      "cancelled": "Cancelled"
+    },
+    "cardStatus": {
+      "active": "Active"
+    }
   },
   "actions": {
     "cancel": "Cancel",
