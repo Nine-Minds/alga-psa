@@ -1,4 +1,7 @@
 import { toMinorUnits } from '@alga-psa/core';
+import type { CsvFileContents } from '@alga-psa/core/csvFile';
+import { readCsvDecimal } from '@alga-psa/core/csvValues';
+import { RECORDS_IMPORT_ROW_COLUMN } from '@alga-psa/shared/lib/recordsImport/file';
 import { RECORDS_IMPORT_MAX_ROWS, type RecordsImportMessage } from '@alga-psa/shared/lib/recordsImport/types';
 import { stockMessage } from './openingBalanceImportMessages';
 
@@ -83,12 +86,45 @@ const OPENING_BALANCE_HEADERS = ['sku', 'product', 'location', 'quantity', 'seri
 export type OpeningBalanceValues = Partial<Record<(typeof OPENING_BALANCE_HEADERS)[number], string>>;
 
 export interface OpeningBalanceFileRow {
-  /** Counts data rows: the row under the headers is 1. */
+  /** From the text's own row number column. Without one it counts data rows: the row under the headers is 1. */
   rowNumber: number;
   values: OpeningBalanceValues;
 }
 
 const headerKey = (value: string) => value.trim().replace(/^\uFEFF/, '').toLowerCase();
+
+export interface AmbiguousOpeningBalanceValue {
+  row: number;
+  column: 'quantity' | 'unit_cost';
+  value: string;
+}
+
+/**
+ * The user's file as `readOpeningBalanceRows` reads it: commas, decimal points, and the row numbers of the file. A number
+ * that can mean two things is made unreadable, so that its row is refused and still counts as one of its product.
+ */
+export function openingBalanceFileText(contents: CsvFileContents): { csvText: string; ambiguous: AmbiguousOpeningBalanceValue[] } {
+  const ambiguous: AmbiguousOpeningBalanceValue[] = [];
+  const headers = contents.headers.map(headerKey);
+  const numbers = (['quantity', 'unit_cost'] as const).map((name) => [name, headers.indexOf(name)] as const);
+  const rows = contents.rows.map((cells, index) => {
+    const row = contents.rowNumbers[index];
+    const written = [...cells];
+    for (const [name, column] of numbers) {
+      if (!cells[column]?.trim()) continue;
+      const number = readCsvDecimal(cells[column], contents.format.decimalMark);
+      if (number.ok) written[column] = number.canonical;
+      else if (number.reason === 'ambiguous') {
+        written[column] = `${cells[column]} ?`;
+        ambiguous.push({ row, column: name, value: cells[column] });
+      }
+    }
+    return [...written, String(row)];
+  });
+  const quoted = (value: string) => (/[",\r\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value);
+  const csvText = [[...contents.headers, RECORDS_IMPORT_ROW_COLUMN], ...rows].map((cells) => cells.map(quoted).join(',')).join('\n');
+  return { csvText, ambiguous };
+}
 
 /** The rows of the user's file, or what is wrong with the file as a whole. */
 export function readOpeningBalanceRows(csvText: string): { rows: OpeningBalanceFileRow[]; errors: RecordsImportMessage[] } {
@@ -109,9 +145,10 @@ export function readOpeningBalanceRows(csvText: string): { rows: OpeningBalanceF
     return { rows: [], errors: missing.map((column) => stockMessage('columnMissing', `Missing column: ${column}`, { column })) };
   }
   const columns = OPENING_BALANCE_HEADERS.map((name) => [name, headers.indexOf(name)] as const);
+  const numberColumn = headers.lastIndexOf(RECORDS_IMPORT_ROW_COLUMN);
   return {
     rows: parsed.rows.map((cells, index) => ({
-      rowNumber: index + 1,
+      rowNumber: Number(cells[numberColumn]) || index + 1,
       values: Object.fromEntries(columns.map(([name, column]) => [name, cells[column]])),
     })),
     errors: [],
