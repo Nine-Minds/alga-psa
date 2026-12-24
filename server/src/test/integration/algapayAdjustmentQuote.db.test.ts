@@ -1037,11 +1037,10 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     });
   }
 
-  it.each(['resolution_allocation_id', 'allocation_id'] as const)(
+  it.each(['resolution_allocation_id', 'allocation_id', 'resolution_transaction_id', 'transaction_id'] as const)(
     'checks both invoices when a verified win claims another settlement via %s', async field => {
       const a = await fixture();
       const b = await fixture(50000, false, a.ids.connectionId, a.tenant);
-      const separate = await fixture(50000, false, undefined, a.tenant);
       const win = await recordResolution(b, 'won');
       const opening = randomUUID();
       const openingAllocation = randomUUID();
@@ -1051,23 +1050,30 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
       const quote = (f: typeof a) => f.quote(request('credit', 50000, 0, f.itemId));
       const beforeA = success(await quote(a));
       const beforeB = success(await quote(b));
-      const isolated = success(await quote(separate));
+      const original = await dispute.clone().first(field);
       expect(beforeB.capacity.payment.remaining).toBe(50000);
 
-      await dispute.clone().update({ [field]: a.ids.allocationId });
+      const claim = (ids: FixtureSettlement) => field.endsWith('transaction_id') ? ids.transactionId : ids.allocationId;
+      await dispute.clone().update({ [field]: claim(a.ids) });
       expectUnresolvedEvidence(await quote(a));
       expectUnresolvedEvidence(await quote(b));
-      await dispute.clone().update({ [field]: separate.ids.allocationId });
-      expect(success(await quote(separate))).toEqual(isolated);
-      expect(success(await quote(a))).toEqual(beforeA);
-      expect(success(await quote(b))).toEqual(beforeB);
-      await dispute.update({ [field]: field === 'allocation_id' ? openingAllocation : win.allocationId });
+      for (const separate of [
+        await fixture(50000, false, undefined, a.tenant),
+        await fixture(50000, false, a.ids.connectionId),
+      ]) {
+        const isolated = success(await quote(separate));
+        await dispute.clone().update({ [field]: claim(separate.ids) });
+        expect(success(await quote(separate))).toEqual(isolated);
+        expect(success(await quote(a))).toEqual(beforeA);
+        if (field.endsWith('allocation_id')) expect(success(await quote(b))).toEqual(beforeB);
+      }
+      await dispute.update(original);
       expect(success(await quote(a))).toEqual(beforeA);
       expect(success(await quote(b))).toEqual(beforeB);
     },
   );
 
-  it.each(['algapay_original_transaction_id', 'algapay_payment_id'])(
+  it.each(['algapay_original_transaction_id', 'algapay_payment_id', 'algapay_transaction_id', 'algapay_allocation_id'])(
     'checks both invoices when a linked billing reversal claims another settlement via %s', async field => {
       const a = await fixture();
       const b = await fixture(50000, false, a.ids.connectionId, a.tenant);
@@ -1081,10 +1087,23 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
       expect(beforeB.capacity.payment.remaining).toBe(47000);
 
       const billing = b.db.table('transactions').where({ transaction_id: transaction });
-      const claim = field === 'algapay_payment_id' ? a.ids.remotePaymentId : a.ids.transactionId;
-      await billing.clone().update({ metadata: { ...metadata, [field]: claim } });
+      const claim = (ids: FixtureSettlement) => {
+        if (field === 'algapay_payment_id') return ids.remotePaymentId;
+        if (field === 'algapay_allocation_id') return ids.allocationId;
+        return ids.transactionId;
+      };
+      await billing.clone().update({ metadata: { ...metadata, [field]: claim(a.ids) } });
       expectUnresolvedEvidence(await quote(a));
       expectUnresolvedEvidence(await quote(b));
+      for (const separate of [
+        await fixture(50000, false, undefined, a.tenant),
+        await fixture(50000, false, a.ids.connectionId),
+      ]) {
+        const isolated = success(await quote(separate));
+        await billing.clone().update({ metadata: { ...metadata, [field]: claim(separate.ids) } });
+        expect(success(await quote(separate))).toEqual(isolated);
+        expect(success(await quote(a))).toEqual(beforeA);
+      }
       await billing.update({ metadata });
       expect(success(await quote(a))).toEqual(beforeA);
       expect(success(await quote(b))).toEqual(beforeB);

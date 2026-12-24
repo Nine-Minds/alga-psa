@@ -109,16 +109,18 @@ async function requireUniqueOwnership(
     }).first('command_id');
   requireEvidence(!command, 'Reconcile conflicting ownership of an AlgaPay refund command.');
 
-  // Openings and wins can claim allocations without a negative payment or
+  // Openings and wins can claim remote IDs without a negative payment or
   // allocation posting. Exclude only the disputes verified on this connection.
   const dispute = await db.table('algapay_disputes').where(query => {
-    for (const { connection_id, allocationIds, disputeIds } of evidence) {
+    for (const { connection_id, transactionIds, allocationIds, disputeIds } of evidence) {
       query.orWhere(match => match.where({ connection_id }).whereNotIn('dispute_id', disputeIds)
-        .andWhere(ids => ids.whereIn('allocation_id', allocationIds)
+        .andWhere(ids => ids.whereIn('transaction_id', transactionIds)
+          .orWhereIn('resolution_transaction_id', transactionIds)
+          .orWhereIn('allocation_id', allocationIds)
           .orWhereIn('resolution_allocation_id', allocationIds)));
     }
   }).first('dispute_id');
-  requireEvidence(!dispute, 'Reconcile conflicting ownership of an AlgaPay dispute allocation.');
+  requireEvidence(!dispute, 'Reconcile conflicting ownership of an AlgaPay dispute.');
 
   // An applied transaction can claim an identity even without an allocation
   // (for example a dispute win), or when its linked payment disagrees.
@@ -159,10 +161,10 @@ async function requireUniqueOwnership(
             .whereRaw('billing.currency_code = posting.currency_code')
             .whereRaw('billing.amount = payment.amount')
             .whereRaw("billing.metadata->>'algapay_connection_id' = posting.connection_id::text")
-            .whereRaw("billing.metadata->>'algapay_transaction_id' = posting.transaction_id")
-            .whereRaw("billing.metadata->>'algapay_allocation_id' = allocation.allocation_id")
             .andWhere(id => {
-              id.whereRaw("billing.metadata->>'algapay_original_transaction_id' = ANY(?::text[])", [transactionIds])
+              id.whereRaw("billing.metadata->>'algapay_transaction_id' = ANY(?::text[])", [transactionIds])
+                .orWhereRaw("billing.metadata->>'algapay_allocation_id' = ANY(?::text[])", [allocationIds])
+                .orWhereRaw("billing.metadata->>'algapay_original_transaction_id' = ANY(?::text[])", [transactionIds])
                 .orWhereRaw("billing.metadata->>'algapay_payment_id' = ANY(?::text[])", [paymentIds]);
               addRefundReferenceMatches(id, 'billing.metadata', refundIds, ['algapay_refund_id']);
             }));
@@ -652,7 +654,11 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
     ...failureKeys,
   ];
   const evidenceTransactionKeys = [
-    ...transactionKeys, ...disputeTransactionKeys, ...failureKeys.filter(([, id]) => id.trim()), ...legacy.commandTransactionKeys,
+    ...transactionKeys, ...disputeTransactionKeys,
+    // A dispute can name another settlement even when its applied opening
+    // carries a different ID. Only the applied posting is verified above.
+    ...disputes.map(row => [row.connection_id, row.transaction_id]),
+    ...failureKeys.filter(([, id]) => id.trim()), ...legacy.commandTransactionKeys,
   ];
   const evidenceAllocationKeys = [...allocationKeys, ...disputeAllocationKeys];
   const evidenceByConnection: SettlementEvidence[] = [];
