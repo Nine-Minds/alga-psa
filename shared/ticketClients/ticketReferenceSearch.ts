@@ -25,10 +25,11 @@ export function parseTicketSearchQuery(rawQuery: string): TicketSearchQuery {
   const text = rawQuery.trim();
   const normalized = text.replace(/\s*-\s*/g, '-');
   const ticketHash = /^ticket\s*#\s*/i;
-  const namedLabel = /^ticket(?:\s*:|\s+number\b\.?\s*|\s+no\b\.?\s*)/i;
+  const namedLabel = /^ticket(?:\s+no\.?|\s+number\.?)?\s*(#|:)\s*/i;
   const bareTicket = /^ticket\s+(.+)$/i;
   let payload = normalized;
   let label: 'hash' | 'ticket-hash' | 'named' | 'bare-numeric' | 'literal-ticket-number' | 'none' = 'none';
+  let namedHashMarked = false;
 
   // The branches are exclusive: consume no more than one leading label.
   if (ticketHash.test(normalized)) {
@@ -38,17 +39,9 @@ export function parseTicketSearchQuery(rawQuery: string): TicketSearchQuery {
     label = 'hash';
     payload = normalized.slice(1);
   } else if (namedLabel.test(normalized)) {
-    const namedPayload = normalized.replace(namedLabel, '');
-    // A hyphen joining No/Number to the payload is part of a literal ticket
-    // number (TICKET-NO-ABC123). Whitespace marks a human label instead.
-    const namedHyphenPayload = /^ticket\s+(?:no|number)\s*-\s*/i.test(normalized);
-    if (namedHyphenPayload && !/^\s*#/i.test(namedPayload)) {
-      payload = normalized;
-      label = 'literal-ticket-number';
-    } else {
-      label = 'named';
-      payload = namedPayload;
-    }
+    label = 'named';
+    namedHashMarked = normalized.match(namedLabel)?.[1] === '#';
+    payload = normalized.replace(namedLabel, '');
   } else if (bareTicket.test(normalized)) {
     const barePayload = normalized.replace(/^ticket\s+/i, '');
     // A full year and serial after TICKET can spell a literal TICKET identifier.
@@ -61,13 +54,9 @@ export function parseTicketSearchQuery(rawQuery: string): TicketSearchQuery {
 
   payload = cleanSearchIdentifierQuery(payload);
   const reference = compactTicketReference(payload);
-  const isBareWhitespaceIdentifier = label === 'none' && /^ticket\s+.+$/i.test(normalized) && /[a-z]/i.test(normalized.replace(/^ticket\s+/i, ''));
-  const isUnhashedNamedLabel = label === 'named' && /^ticket\s+(?:no|number)\s+\S/i.test(normalized) && !/^\s*#/.test(normalized.replace(namedLabel, ''));
-  const literalReference = isBareWhitespaceIdentifier || isUnhashedNamedLabel ? compactTicketReference(normalized) : reference;
-  const candidateReference = isBareWhitespaceIdentifier
-    ? compactTicketReference(normalized.replace(/^ticket\s+/i, ''))
-    : reference;
-  const isHashMarked = label === 'hash' || label === 'ticket-hash' || (label === 'named' && /^\s*#/.test(normalized.replace(namedLabel, '')));
+  const literalReference = reference;
+  const candidateReference = reference;
+  const isHashMarked = label === 'hash' || label === 'ticket-hash' || (label === 'named' && namedHashMarked);
   const isHashMarkedNumeric = isHashMarked && /^\d+$/.test(reference);
   const isCompleteReference = /[a-z]/i.test(candidateReference) && /\d/.test(candidateReference);
   return {

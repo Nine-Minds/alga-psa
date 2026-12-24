@@ -40,28 +40,28 @@ describe('buildTicketSearchPredicate', () => {
     expect(run(rows, hashQuery)).toEqual(['short']);
   });
 
-  it('keeps whitespace-delimited Ticket No labels and explicit hashes on the payload ticket', () => {
+  it('keeps unpunctuated Ticket No literal and explicit hashes on the payload ticket', () => {
     const standalone = { id: 'alga', title: 'Printer issue', ticket_number: 'ALGA-2026-0002826', status_name: 'Waiting', priority_name: 'Low' };
     const literal = { id: 'literal', title: 'VPN issue', ticket_number: 'TICKET-NO-ALGA-2026-0002826', status_name: 'Open', priority_name: 'Urgent' };
     const run = (rows: typeof standalone[], query: string) => rows.filter(buildTicketSearchPredicate(query, rows)).map(({ id }) => id);
-    expect(run([standalone], 'Ticket No ALGA-2026-0002826')).toEqual(['alga']);
+    expect(run([standalone], 'Ticket No ALGA-2026-0002826')).toEqual([]);
     expect(run([standalone, literal], 'Ticket No. #ALGA-2026-0002826')).toEqual(['alga']);
   });
 
-  it('prefers literal only for undotted Ticket No and Number labels', () => {
+  it('keeps unpunctuated Ticket No and Number as literal identifiers', () => {
     const rows = [
       { id: 'payload', title: 'Printer', ticket_number: 'ABC123', status_name: 'Waiting', priority_name: 'Low' },
       { id: 'literal', title: 'VPN', ticket_number: 'TICKET-NO-ABC123', status_name: 'Open', priority_name: 'Urgent' },
     ];
     const run = (loaded: typeof rows, query: string) => loaded.filter(buildTicketSearchPredicate(query, loaded)).map(({ id }) => id);
     expect(run(rows, 'Ticket No ABC123')).toEqual(['literal']);
-    expect(run([rows[0]], 'Ticket No ABC123')).toEqual(['payload']);
-    for (const [query, number] of [
-      ['Ticket No. ABC123', 'TICKETNO.ABC123'],
-      ['Ticket Number. ABC123', 'TICKETNUMBER.ABC123'],
-      ['Ticket: ABC123', 'TICKET:ABC123'],
+    expect(run([rows[0]], 'Ticket No ABC123')).toEqual([]);
+    for (const [query, number, expectedId] of [
+      ['Ticket No. ABC123', 'TICKETNO.ABC123', 'literal'],
+      ['Ticket Number. ABC123', 'TICKETNUMBER.ABC123', 'literal'],
+      ['Ticket: ABC123', 'TICKET:ABC123', 'payload'],
     ]) {
-      expect(run([rows[0], { ...rows[1], ticket_number: number }], query)).toEqual(['payload']);
+      expect(run([rows[0], { ...rows[1], ticket_number: number }], query)).toEqual([expectedId]);
     }
   });
 
@@ -314,7 +314,7 @@ describe('buildTicketSearchPredicate', () => {
 
     expect(run([rows[1]], 'Ticket #ALGA-2026-0002826')).toEqual([]);
     expect(run(rows, 'Ticket No #ALGA-2026-0002826')).toEqual(['A']);
-    expect(run(rows, 'Ticket No ALGA-2026-0002826')).toEqual(['A']);
+    expect(run(rows, 'Ticket No ALGA-2026-0002826')).toEqual([]);
     expect(run(rows, 'Ticket #ALGA-2026-0002826')).toEqual(['A']);
     expect(run([rows[0]], '#TICKET ALGA 2026 0002826')).toEqual([]);
     expect(run(rows, '#TICKET ALGA 2026 0002826')).toEqual(['B']);
@@ -350,7 +350,7 @@ describe('buildTicketSearchPredicate', () => {
     ];
     const run = (loaded: typeof rows, query: string) => loaded.filter(buildTicketSearchPredicate(query, loaded)).map(({ id }) => id);
 
-    expect(run([rows[0]], 'Ticket ALGA-2026-0002826')).toEqual(['A']);
+    expect(run([rows[0]], 'Ticket ALGA-2026-0002826')).toEqual([]);
     expect(run(rows, 'Ticket ALGA-2026-0002826')).toEqual(['B']);
     expect(run([rows[0]], 'Ticket #ALGA-2026-0002826')).toEqual(['A']);
     expect(run(rows, 'Ticket #ALGA-2026-0002826')).toEqual(['A']);
@@ -367,13 +367,13 @@ describe('buildTicketSearchPredicate', () => {
     }
   });
 
-  it('returns ABC123 identity for bare Ticket references across separators and rejects longer identities', () => {
+  it('does not treat arbitrary bare Ticket prefixes as numeric rules', () => {
     const rows = [
       { id: 'abc-short', title: 'Unrelated printer', ticket_number: 'ABC123', status_name: 'Waiting', priority_name: 'Low' },
       { id: 'abc-long', title: 'Unrelated VPN', ticket_number: 'ABC1234', status_name: 'Escalated', priority_name: 'Urgent' },
     ];
     for (const query of ['Ticket ABC123', 'Ticket ABC-123', 'Ticket ABC 123']) {
-      expect(rows.filter(buildTicketSearchPredicate(query, rows)).map(({ id }) => id)).toEqual(['abc-short']);
+      expect(rows.filter(buildTicketSearchPredicate(query, rows)).map(({ id }) => id)).toEqual([]);
       expect(rows.slice(1).filter(buildTicketSearchPredicate(query, rows.slice(1))).map(({ id }) => id)).toEqual([]);
     }
   });
@@ -412,11 +412,43 @@ describe('buildTicketSearchPredicate', () => {
       { id: 'literal', title: 'Unrelated printer', ticket_number: 'TICKET-NO-2026-0002826', status_name: 'Waiting', priority_name: 'Low' },
       { id: 'numeric', title: 'Unrelated VPN', ticket_number: '2026-0002826', status_name: 'Escalated', priority_name: 'Urgent' },
     ];
-    for (const query of ['TICKET NO-2026-0002826', 'TICKET NO 2026 0002826', 'TICKET-NO-2026-0002826', 'TICKETNO20260002826']) {
+    for (const query of ['TICKET NO 2026 0002826', 'TICKET NO-2026-0002826', 'TICKET-NO-2026-0002826', 'TICKETNO20260002826']) {
       expect(rows.filter(buildTicketSearchPredicate(query, rows)).map(({ id }) => id)).toEqual(['literal']);
-      expect(rows.slice(1).filter(buildTicketSearchPredicate(query, rows.slice(1))).map(({ id }) => id)).toEqual(
-        query === 'TICKET NO 2026 0002826' ? ['numeric'] : []
-      );
+      expect(rows.slice(1).filter(buildTicketSearchPredicate(query, rows.slice(1))).map(({ id }) => id)).toEqual([]);
+    }
+    for (const loaded of [rows, rows.slice(1)]) {
+      expect(loaded.filter(buildTicketSearchPredicate('Ticket No. #2026-0002826', loaded)).map(({ id }) => id)).toEqual(['numeric']);
+    }
+  });
+
+  it('returns the required TICKET NO identities for every spelling and fixture state', () => {
+    const literal = { id: 'literal', title: 'Printer outage', ticket_number: 'TICKET-NO-2026-0002826', status_name: 'Waiting', priority_name: 'Low' };
+    const numeric = { id: 'numeric', title: 'VPN renewal', ticket_number: '2026-0002826', status_name: 'Escalated', priority_name: 'Urgent' };
+    const matrix: Array<[string, string[]]> = [
+      ['TICKET NO 2026 0002826', ['literal']],
+      ['TICKET NO-2026-0002826', ['literal']],
+      ['TICKET-NO-2026-0002826', ['literal']],
+      ['TICKETNO20260002826', ['literal']],
+      ['Ticket No. #2026-0002826', ['numeric']],
+    ];
+    for (const [query, expectedBoth] of matrix) {
+      const expectedNumericOnly = query.startsWith('Ticket No.') ? ['numeric'] : [];
+      expect([literal, numeric].filter(buildTicketSearchPredicate(query, [literal, numeric])).map(({ id }) => id)).toEqual(expectedBoth);
+      expect([numeric].filter(buildTicketSearchPredicate(query, [numeric])).map(({ id }) => id)).toEqual(expectedNumericOnly);
+    }
+  });
+
+  it('returns the required numeric overlap identities in both fixture states', () => {
+    const numeric = { id: 'whole', title: 'Printer details', ticket_number: '2826', status_name: 'Queued', priority_name: 'Medium' };
+    const alga = { id: 'alga', title: 'VPN renewal', ticket_number: 'ALGA-2026-0002826', status_name: 'Escalated', priority_name: 'Urgent' };
+    for (const fragment of ['2826', '28 26', '28-26']) {
+      for (const query of [fragment, `Ticket ${fragment}`]) {
+        expect([numeric, alga].filter(buildTicketSearchPredicate(query, [numeric, alga])).map(({ id }) => id)).toEqual(['whole', 'alga']);
+        expect([alga].filter(buildTicketSearchPredicate(query, [alga])).map(({ id }) => id)).toEqual(['alga']);
+      }
+      const hash = `Ticket #${fragment}`;
+      expect([numeric, alga].filter(buildTicketSearchPredicate(hash, [numeric, alga])).map(({ id }) => id)).toEqual(['whole']);
+      expect([alga].filter(buildTicketSearchPredicate(hash, [alga])).map(({ id }) => id)).toEqual([]);
     }
   });
 
@@ -475,7 +507,7 @@ describe('buildTicketSearchPredicate', () => {
 
   it('uses padded ALGA references without allowing unrelated fields to satisfy the lookup', () => {
     const row = { id: 'alga', title: 'Unrelated printer', ticket_number: 'ALGA-2026-0002826', status_name: 'Waiting', priority_name: 'Low' };
-    for (const query of ['Ticket ALGA-2026-0002826', 'ticket alga 2026 0002826', 'Ticket ALGA20260002826', 'Ticket #ALGA-2026-000282']) {
+    for (const query of ['ALGA-2026-0002826', 'alga 2026 0002826', 'ALGA20260002826', 'Ticket #ALGA-2026-000282']) {
       expect([row].filter(buildTicketSearchPredicate(query, [row])).map(({ id }) => id)).toEqual(['alga']);
     }
   });
@@ -483,7 +515,7 @@ describe('buildTicketSearchPredicate', () => {
   it.each([
     ['Ticket 28A', '28A'],
     ['Ticket ABC123', 'ABC123'],
-  ])('resolves %j against its stripped candidate when no literal prefixed row exists', (query, ticket_number) => {
+  ])('does not strip arbitrary bare Ticket prefix from %j', (query, ticket_number) => {
     const rows = [{
       id: 'unrelated',
       title: 'Different subject',
@@ -491,7 +523,7 @@ describe('buildTicketSearchPredicate', () => {
       status_name: 'Different status',
       priority_name: 'Different priority',
     }];
-    expect(rows.filter(buildTicketSearchPredicate(query, rows)).map(({ id }) => id)).toEqual(['unrelated']);
+    expect(rows.filter(buildTicketSearchPredicate(query, rows)).map(({ id }) => id)).toEqual([]);
   });
 
   it.each([

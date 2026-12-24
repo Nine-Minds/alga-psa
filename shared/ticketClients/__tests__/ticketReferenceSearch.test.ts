@@ -18,22 +18,22 @@ describe('ticketReferenceSearch', () => {
     expect([...resolveTicketNumberMatches(rows, parseTicketSearchQuery(labeledHash))]).toEqual(['abc123']);
   });
 
-  it('keeps whitespace Ticket No as a label and a hyphenated Ticket No as a literal', () => {
-    expect([...resolveTicketNumberMatches(['ALGA-2026-0002826'], parseTicketSearchQuery('Ticket No ALGA-2026-0002826'))]).toEqual(['alga20260002826']);
+  it('keeps unpunctuated Ticket No literal and strips explicitly marked labels', () => {
+    expect([...resolveTicketNumberMatches(['ALGA-2026-0002826'], parseTicketSearchQuery('Ticket No ALGA-2026-0002826'))]).toEqual([]);
     expect([...resolveTicketNumberMatches(['TICKET-NO-ALGA-2026-0002826'], parseTicketSearchQuery('Ticket No-ALGA-2026-0002826'))]).toEqual(['ticketnoalga20260002826']);
     expect([...resolveTicketNumberMatches(['ALGA-2026-0002826', 'TICKET-NO-ALGA-2026-0002826'], parseTicketSearchQuery('Ticket No. #ALGA-2026-0002826'))]).toEqual(['alga20260002826']);
   });
 
-  it('prefers only undotted named labels over their stripped payload', () => {
+  it('does not infer named labels without punctuation', () => {
     const rows = ['ABC123', 'TICKET-NO-ABC123'];
     expect([...resolveTicketNumberMatches(rows, parseTicketSearchQuery('Ticket No ABC123'))]).toEqual(['ticketnoabc123']);
-    expect([...resolveTicketNumberMatches(['ABC123'], parseTicketSearchQuery('Ticket No ABC123'))]).toEqual(['abc123']);
-    for (const [query, literal] of [
-      ['Ticket No. ABC123', 'TICKETNO.ABC123'],
-      ['Ticket Number. ABC123', 'TICKETNUMBER.ABC123'],
-      ['Ticket: ABC123', 'TICKET:ABC123'],
+    expect([...resolveTicketNumberMatches(['ABC123'], parseTicketSearchQuery('Ticket No ABC123'))]).toEqual([]);
+    for (const [query, literal, expected] of [
+      ['Ticket No. ABC123', 'TICKETNO.ABC123', 'ticketnoabc123'],
+      ['Ticket Number. ABC123', 'TICKETNUMBER.ABC123', 'ticketnumberabc123'],
+      ['Ticket: ABC123', 'TICKET:ABC123', 'abc123'],
     ]) {
-      expect([...resolveTicketNumberMatches(['ABC123', literal], parseTicketSearchQuery(query))]).toEqual(['abc123']);
+      expect([...resolveTicketNumberMatches(['ABC123', literal], parseTicketSearchQuery(query))]).toEqual([expected]);
     }
   });
 
@@ -76,6 +76,21 @@ describe('ticketReferenceSearch', () => {
     expect([...resolveTicketNumberMatches(['2826', 'ALGA-2026-0002826'], parseTicketSearchQuery('2826'))]).toEqual(['2826', 'alga20260002826']);
   });
 
+  it('keeps all nine numeric overlap queries stable as the whole-number row is removed', () => {
+    const alga = 'ALGA-2026-0002826';
+    const numeric = '2826';
+    const cases = ['2826', '28 26', '28-26'];
+    for (const fragment of cases) {
+      for (const query of [fragment, `Ticket ${fragment}`]) {
+        expect([...resolveTicketNumberMatches([numeric, alga], parseTicketSearchQuery(query))]).toEqual(['2826', 'alga20260002826']);
+        expect([...resolveTicketNumberMatches([alga], parseTicketSearchQuery(query))]).toEqual(['alga20260002826']);
+      }
+      const hash = `Ticket #${fragment}`;
+      expect([...resolveTicketNumberMatches([numeric, alga], parseTicketSearchQuery(hash))]).toEqual(['2826']);
+      expect([...resolveTicketNumberMatches([alga], parseTicketSearchQuery(hash))]).toEqual([]);
+    }
+  });
+
 
   it.each([
     'ALGA-2026-0002826',
@@ -114,12 +129,10 @@ describe('ticketReferenceSearch', () => {
     'TICKETALGA20260002826',
   ])('classifies %j as a complete literal TICKET-prefixed identifier without row context', (queryText) => {
     const query = parseTicketSearchQuery(queryText);
-    expect(query.reference).toBe(queryText === 'Ticket ALGA-2026-0002826' ? 'alga20260002826' : 'ticketalga20260002826');
+    expect(query.reference).toBe('ticketalga20260002826');
     expect(query.isExplicitLabel).toBe(false);
     expect(query.isCompleteReference).toBe(true);
-    expect([...resolveTicketNumberMatches(['ALGA-2026-0002826'], query)]).toEqual(
-      queryText === 'Ticket ALGA-2026-0002826' ? ['alga20260002826'] : []
-    );
+    expect([...resolveTicketNumberMatches(['ALGA-2026-0002826'], query)]).toEqual([]);
     expect([...resolveTicketNumberMatches(['TICKET-ALGA-2026-0002826'], query)]).toEqual([
       'ticketalga20260002826',
     ]);
@@ -128,8 +141,8 @@ describe('ticketReferenceSearch', () => {
   it.each([
     ['Ticket #ALGA-2026-0002826', 'alga20260002826'],
     ['Ticket: ALGA-2026-0002826', 'alga20260002826'],
-    ['Ticket number ALGA-2026-0002826', 'alga20260002826'],
-    ['Ticket no. ALGA-2026-0002826', 'alga20260002826'],
+    ['Ticket number: ALGA-2026-0002826', 'alga20260002826'],
+    ['Ticket no.: ALGA-2026-0002826', 'alga20260002826'],
   ])('strips explicit label %j before reference classification', (queryText, reference) => {
     const query = parseTicketSearchQuery(queryText);
     expect(query.reference).toBe(reference);
@@ -140,24 +153,25 @@ describe('ticketReferenceSearch', () => {
     const query = parseTicketSearchQuery('TICKET ALGA 2026 0002826');
     expect(query.literalReference).toBe('ticketalga20260002826');
     expect(ticketNumberMatchesQuery('TICKET-ALGA-2026-0002826', query)).toBe(true);
-    expect(matches('Ticket ALGA-2026-0002826', 'ALGA-2026-0002826')).toBe(true);
+    expect(matches('Ticket ALGA-2026-0002826', 'ALGA-2026-0002826')).toBe(false);
   });
 
   it('resolves whitespace Ticket ALGA against loaded identities and explicit hash directly to ALGA', () => {
     const numbers = ['ALGA-2026-0002826', 'TICKET-ALGA-2026-0002826'];
     expect([...resolveTicketNumberMatches(numbers, parseTicketSearchQuery('Ticket ALGA-2026-0002826'))]).toEqual(['ticketalga20260002826']);
-    expect([...resolveTicketNumberMatches(['ALGA-2026-0002826'], parseTicketSearchQuery('Ticket ALGA-2026-0002826'))]).toEqual(['alga20260002826']);
+    expect([...resolveTicketNumberMatches(['ALGA-2026-0002826'], parseTicketSearchQuery('Ticket ALGA-2026-0002826'))]).toEqual([]);
     expect([...resolveTicketNumberMatches(numbers, parseTicketSearchQuery('Ticket #ALGA-2026-0002826'))]).toEqual(['alga20260002826']);
     expect([...resolveTicketNumberMatches(numbers, parseTicketSearchQuery('Ticket No #ALGA-2026-0002826'))]).toEqual(['alga20260002826']);
   });
 
   it('keeps TICKET NO references literal through whitespace, hyphenated, and compact spellings', () => {
     const rows = ['TICKET-NO-2026-0002826', '2026-0002826'];
-    for (const query of ['TICKET NO-2026-0002826', 'TICKET NO 2026 0002826', 'TICKET-NO-2026-0002826', 'TICKETNO20260002826']) {
+    for (const query of ['TICKET NO 2026 0002826', 'TICKET NO-2026-0002826', 'TICKET-NO-2026-0002826', 'TICKETNO20260002826']) {
       expect([...resolveTicketNumberMatches(rows, parseTicketSearchQuery(query))]).toEqual(['ticketno20260002826']);
-      expect([...resolveTicketNumberMatches(['2026-0002826'], parseTicketSearchQuery(query))]).toEqual(
-        query === 'TICKET NO 2026 0002826' ? ['20260002826'] : []
-      );
+      expect([...resolveTicketNumberMatches(['2026-0002826'], parseTicketSearchQuery(query))]).toEqual([]);
+    }
+    for (const loaded of [rows, ['2026-0002826']]) {
+      expect([...resolveTicketNumberMatches(loaded, parseTicketSearchQuery('Ticket No. #2026-0002826'))]).toEqual(['20260002826']);
     }
   });
 
@@ -224,10 +238,10 @@ describe('ticketReferenceSearch', () => {
     expect(matches('Ticket #2826')).toBe(false);
   });
 
-  it.each(['Ticket 28A', 'Ticket ABC123'])('considers the stripped bare Ticket candidate for %j', (queryText) => {
+  it.each(['Ticket 28A', 'Ticket ABC123'])('does not strip arbitrary bare Ticket prefixes from %j', (queryText) => {
     const query = parseTicketSearchQuery(queryText);
     expect(query.isExplicitLabel).toBe(false);
-    expect([...resolveTicketNumberMatches([queryText.replace(/^Ticket\s+/i, '')], query)]).not.toEqual([]);
+    expect([...resolveTicketNumberMatches([queryText.replace(/^Ticket\s+/i, '')], query)]).toEqual([]);
   });
 
   it('recognizes the named Ticket Number hash label without consuming payload labels twice', () => {
