@@ -548,7 +548,7 @@ export default function TicketMaterialsCard({
                     )}
                     {pricelessProduct && !zeroRate && (
                       <div className="text-sm text-[rgb(var(--badge-warning-text))]">
-                        {t('materials.noPricesConfigured', 'No prices configured for this product')}
+                        {t('materials.noPrices', 'No prices configured for this product')}
                       </div>
                     )}
                     {priceCurrency && (

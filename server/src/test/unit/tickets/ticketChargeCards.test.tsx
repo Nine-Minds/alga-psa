@@ -529,7 +529,7 @@ describe('ticket material add form: billing mode, price and ownership', () => {
     await selectProduct('Onsite setup');
     fireEvent.change(modeSelect(), { target: { value: mode } });
     expect(await screen.findByRole('alert')).toHaveTextContent('materials.pricesLoadError');
-    expect(screen.queryByText('materials.noPricesConfigured')).toBeNull();
+    expect(screen.queryByText('materials.noPrices')).toBeNull();
     expect(price()).toBeNull();
     expect(addButton()).toBeDisabled();
     submitAdd();
@@ -706,7 +706,7 @@ describe('ticket material add form: billing mode, price and ownership', () => {
       state.materials.getServicePrices.mockResolvedValue([]);
       const view = await openAddPicker();
       await selectProduct('Onsite setup');
-      await screen.findByText('materials.noPricesConfigured');
+      await screen.findByText('materials.noPrices');
       fireEvent.change(modeSelect(), { target: { value: mode } });
       return view;
     };
@@ -801,7 +801,7 @@ describe('ticket material add form: billing mode, price and ownership', () => {
       id === 'client-1' ? first.promise : second.promise);
     const { rerender } = await openAddPicker();
     await selectProduct('Onsite setup');
-    await screen.findByText('materials.noPricesConfigured');
+    await screen.findByText('materials.noPrices');
     fireEvent.change(modeSelect(), { target: { value: 'non_billable' } });
     expect(state.materials.getClientDefaultCurrencyForMaterial).toHaveBeenCalledWith('client-1');
     rerender(<TicketMaterialsCard ticketId="ticket-1" clientId="client-2" />);
@@ -819,20 +819,21 @@ describe('ticket material add form: billing mode, price and ownership', () => {
     })));
   });
 
-  it('records zero-rate modes for a product with no prices using the default currency, but blocks billable', async () => {
+  it('shows the French no-price warning and blocks Billable but allows Non-billable in the default currency', async () => {
+    state.locale = 'fr';
+    state.translate = true;
     state.materials.getServicePrices.mockResolvedValue([]);
     state.materials.searchServiceCatalogForPicker.mockResolvedValue({
       items: [{ service_id: 'service-1', service_name: 'Onsite setup' }], totalCount: 1,
     });
     render(<TicketMaterialsCard ticketId="ticket-1" clientId="client-1" />);
-    fireEvent.click(await screen.findByRole('button', { name: 'materials.addMaterial' }));
-    fireEvent.click(screen.getByRole('combobox'));
-    fireEvent.click(await screen.findByText('Onsite setup'));
-    expect(await screen.findByText('materials.noPricesConfigured')).toBeInTheDocument();
-    const save = () => screen.getAllByRole('button', { name: 'materials.addMaterial' }).at(-1)!;
+    fireEvent.click(await screen.findByRole('button', { name: fr.materials.addMaterial }));
+    await selectProduct('Onsite setup');
+    expect(await screen.findByText(fr.materials.noPrices)).toBeInTheDocument();
+    const save = () => screen.getByRole('button', { name: fr.materials.addMaterial });
     expect(save()).toBeDisabled();
     fireEvent.change(modeSelect(), { target: { value: 'non_billable' } });
-    expect(screen.queryByText('materials.noPricesConfigured')).toBeNull();
+    expect(screen.queryByText(fr.materials.noPrices)).toBeNull();
     await waitFor(() => expect(save()).not.toBeDisabled());
     fireEvent.click(save());
     await waitFor(() => expect(state.materials.addTicketMaterial).toHaveBeenCalledWith(expect.objectContaining({
