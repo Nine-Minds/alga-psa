@@ -53,17 +53,22 @@ import {
     updateTaskDependencySchema,
 } from '../schemas/project.schemas';
 import { OrderingService } from '../lib/orderingUtils';
-import { buildProjectTaskWebhookChanges } from '../lib/projectTaskWebhookChanges';
+import {
+    assignProjectTask,
+    createProjectTask,
+    deleteProjectTasks,
+    moveProjectTaskStatus,
+    moveProjectTaskToPhase,
+    reorderProjectTask,
+    reorderProjectTasksByWbs,
+    type NewProjectTask,
+    type ProjectTaskActor,
+} from '@alga-psa/shared/lib/projects/projectTaskWriteCore';
 import { applyTicketLinkRestriction } from '../lib/taskTicketMapping';
 import { repairTaskOrderKeys } from '../services/projectOrderingService';
 import {
-  buildProjectTaskAssignedPayload,
-  buildProjectTaskCompletedPayload,
-  buildProjectTaskCreatedPayload,
   buildProjectTaskDependencyBlockedPayload,
   buildProjectTaskDependencyUnblockedPayload,
-  buildProjectTaskStatusChangedPayload,
-  buildProjectTaskUpdatedPayload,
   buildProjectTaskAdditionalAgentAssignedPayload,
 } from '@alga-psa/workflow-streams';
 import { createProjectMutationAuthorizer, createProjectReadAuthorizer } from '../lib/projectReadAuthorization';
@@ -285,32 +290,10 @@ async function projectDependencyEndpointsForDisplay<T extends Record<string, any
     return visible;
 }
 
-// Helper functions for workflow events
-async function resolveProjectStatusInfo(
-  trx: Knex.Transaction,
-  tenant: string,
-  projectStatusMappingId: string
-): Promise<{ status: string; isClosed: boolean }> {
-  const query = tenantScopedTable(trx, 'project_status_mappings as psm', tenant);
-  tenantDb(trx, tenant).tenantJoin(query, 'statuses as s', 'psm.status_id', 's.status_id', { type: 'left' });
-  tenantDb(trx, tenant).tenantJoin(query, 'standard_statuses as ss', 'psm.standard_status_id', 'ss.standard_status_id', { type: 'left' });
-  const row = await query
-    .where({ 'psm.project_status_mapping_id': projectStatusMappingId })
-    .select(
-      trx.raw(
-        'COALESCE(psm.custom_name, s.name, ss.name, psm.project_status_mapping_id::text) as status_name'
-      ),
-      trx.raw('COALESCE(s.is_closed, ss.is_closed, false) as is_closed')
-    )
-    .first<{ status_name: string; is_closed: boolean }>();
-
-  if (!row) {
-    return { status: projectStatusMappingId, isClosed: false };
-  }
-
-  return { status: row.status_name, isClosed: Boolean(row.is_closed) };
+/** Whoever is acting, as the task events name them. */
+function taskActor(user: IUser): NonNullable<ProjectTaskActor> {
+  return { userId: user.user_id, name: [user.first_name, user.last_name].filter(Boolean).join(' ') || undefined };
 }
-
 
 // LEVERAGE: pattern project-effective-status-scope — shared task choices must preserve this phase-over-project fallback rule.
 async function getEffectiveProjectStatusMappings(
@@ -794,7 +777,6 @@ export const updateTaskWithChecklist = withAuth(async (
         const {knex: db} = await createTenantKnex();
 
         return await withTransaction(db, async (trx: Knex.Transaction) => {
-            const { publishWorkflowEvent, publishEvent } = projectEventsAfterCommit(trx);
             await assertTaskWritePermission(trx, tenant, user);
             const descriptionSession = descriptionUpload ? await lockTaskDescriptionSession(trx, tenant, user, descriptionUpload) : null;
             if (descriptionSession && (descriptionSession.committed_task_id ?? descriptionSession.task_id) !== taskId) throw new Error('Description session task mismatch');
@@ -847,98 +829,12 @@ export const updateTaskWithChecklist = withAuth(async (
             if (descriptionSession || taskData.description !== undefined || taskData.description_rich_text !== undefined) {
                 await validateTaskDescriptionImageReferences(trx, tenant, user, { ...existingTask, ...validatedTaskData }, descriptionUpload?.sessionId, existingTask, () => resolveMeetingDocumentBrowserActor(user, tenant));
             }
-            const updatedTask = await ProjectTaskModel.updateTask(trx, tenant, taskId, persistenceTaskData as Partial<IProjectTask>);
+            const updatedTask = await ProjectTaskModel.updateTask(trx, tenant, taskId, persistenceTaskData as Partial<IProjectTask>, taskActor(user));
             if (descriptionSession) await commitTaskDescriptionImages(trx, tenant, user, descriptionSession, taskId, updatedTask, () => resolveMeetingDocumentBrowserActor(user, tenant));
             // Commit pending uploads first, then authorize and associate every copied image.
             if (descriptionSession || taskData.description !== undefined || taskData.description_rich_text !== undefined) {
                 await associateCopiedTaskDescriptionImages(trx, tenant, user, taskId, updatedTask, 'task', existingTask, { identify: () => resolveMeetingDocumentBrowserActor(user!, tenant) });
             }
-            const webhookChanges = buildProjectTaskWebhookChanges(
-                existingTask,
-                updatedTask,
-                Object.keys(validatedTaskData)
-            );
-
-            const phase = await ProjectModel.getPhaseById(trx, tenant, updatedTask.phase_id);
-            if (phase) {
-                const occurredAt = updatedTask.updated_at instanceof Date ? updatedTask.updated_at : new Date();
-                const ctx = {
-                    tenantId: tenant,
-                    occurredAt,
-                    actor: { actorType: 'USER' as const, actorUserId: user.user_id },
-                };
-
-                if ('assigned_to' in taskData && existingTask.assigned_to !== updatedTask.assigned_to && updatedTask.assigned_to) {
-                    await publishWorkflowEvent({
-                        eventType: 'PROJECT_TASK_ASSIGNED',
-                        ctx,
-                        payload: buildProjectTaskAssignedPayload({
-                            projectId: phase.project_id,
-                            taskId,
-                            assignedToId: updatedTask.assigned_to,
-                            assignedToType: 'user',
-                            assignedByUserId: user.user_id,
-                            assignedByName: user.first_name && user.last_name ? `${user.first_name} ${user.last_name}` : undefined,
-                            assignedAt: occurredAt,
-                        }),
-                    });
-                }
-
-                if (
-                    'project_status_mapping_id' in taskData &&
-                    existingTask.project_status_mapping_id !== updatedTask.project_status_mapping_id
-                ) {
-                    const [beforeStatus, afterStatus] = await Promise.all([
-                        resolveProjectStatusInfo(trx, tenant, existingTask.project_status_mapping_id),
-                        resolveProjectStatusInfo(trx, tenant, updatedTask.project_status_mapping_id),
-                    ]);
-
-                    await publishWorkflowEvent({
-                        eventType: 'PROJECT_TASK_STATUS_CHANGED',
-                        ctx,
-                        payload: buildProjectTaskStatusChangedPayload({
-                            projectId: phase.project_id,
-                            taskId,
-                            previousStatus: beforeStatus.status,
-                            newStatus: afterStatus.status,
-                            changedAt: occurredAt,
-                        }),
-                    });
-
-                    if (!beforeStatus.isClosed && afterStatus.isClosed) {
-                        await publishWorkflowEvent({
-                            eventType: 'PROJECT_TASK_COMPLETED',
-                            ctx,
-                            payload: buildProjectTaskCompletedPayload({
-                                projectId: phase.project_id,
-                                taskId,
-                                completedByUserId: user.user_id,
-                                completedAt: occurredAt,
-                            }),
-                        });
-                    }
-                }
-
-                // Single shared PROJECT_TASK_UPDATED emit. Search reindexes on
-                // any change (treats `changes` opaquely); the webhook builder
-                // needs the rich {previous,new} diff, so emit that and gate on
-                // a real field change (PRD F003 — no no-op deliveries).
-                if (Object.keys(webhookChanges).length > 0) {
-                    await publishWorkflowEvent({
-                        eventType: 'PROJECT_TASK_UPDATED',
-                        ctx,
-                        payload: buildProjectTaskUpdatedPayload({
-                            projectId: phase.project_id,
-                            phaseId: phase.phase_id,
-                            taskId,
-                            userId: user.user_id,
-                            updatedAt: occurredAt,
-                            changes: webhookChanges,
-                        }),
-                    });
-                }
-            }
-
             if (validatedChecklistItems) {
                 await ProjectTaskModel.deleteChecklistItems(trx, tenant, taskId);
 
@@ -975,7 +871,6 @@ export const addTaskToPhase = withAuth(async (
         const {knex: db} = await createTenantKnex();
 
         return await withTransaction(db, async (trx: Knex.Transaction) => {
-            const { publishWorkflowEvent } = projectEventsAfterCommit(trx);
             await checkPermission(user, 'project', 'update', trx);
             const descriptionSession = descriptionUpload ? await lockTaskDescriptionSession(trx, tenant, user, descriptionUpload) : null;
             if (descriptionSession && (descriptionSession.task_id || descriptionSession.phase_id !== phaseId)) throw new Error('Description session phase mismatch');
@@ -989,66 +884,22 @@ export const addTaskToPhase = withAuth(async (
             const validatedChecklistItems = validateArray(createChecklistItemSchema, checklistItems);
             await validateTaskDescriptionImageReferences(trx, tenant, user, validatedTaskData as any, descriptionUpload?.sessionId, undefined, () => resolveMeetingDocumentBrowserActor(user, tenant));
             await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update');
-            const taskInsert = await ProjectTaskModel.prepareTaskInsert(
-                trx,
-                tenant,
+            const newTask = await createProjectTask(trx, tenant, taskActor(user), {
                 phaseId,
-                validatedTaskData as Parameters<typeof ProjectTaskModel.prepareTaskInsert>[3],
-            );
-            await assertTaskMutationAllowed(
-                trx,
-                tenant,
-                user as IUserWithRoles,
-                [projectId],
-                Object.keys(taskInsert),
-                checklistMutationFields([], validatedChecklistItems),
-            );
-
-            const newTask = await ProjectTaskModel.insertPreparedTask(trx, tenant, taskInsert);
+                data: validatedTaskData as NewProjectTask,
+            }, {
+                beforeInsert: (row) => assertTaskMutationAllowed(
+                    trx,
+                    tenant,
+                    user as IUserWithRoles,
+                    [projectId],
+                    Object.keys(row),
+                    checklistMutationFields([], validatedChecklistItems),
+                ),
+            });
 
             if (descriptionSession) await commitTaskDescriptionImages(trx, tenant, user, descriptionSession, newTask.task_id, newTask, () => resolveMeetingDocumentBrowserActor(user, tenant));
             await associateCopiedTaskDescriptionImages(trx, tenant, user, newTask.task_id, newTask, undefined, undefined, { identify: () => resolveMeetingDocumentBrowserActor(user!, tenant) });
-
-            const phase = await ProjectModel.getPhaseById(trx, tenant, phaseId);
-            if (phase) {
-                const occurredAt = newTask.created_at instanceof Date ? newTask.created_at : new Date();
-                const ctx = {
-                    tenantId: tenant,
-                    occurredAt,
-                    actor: { actorType: 'USER' as const, actorUserId: user.user_id },
-                };
-                const statusInfo = await resolveProjectStatusInfo(trx, tenant, newTask.project_status_mapping_id);
-
-                await publishWorkflowEvent({
-                    eventType: 'PROJECT_TASK_CREATED',
-                    ctx,
-                    payload: buildProjectTaskCreatedPayload({
-                        projectId: phase.project_id,
-                        taskId: newTask.task_id,
-                        title: newTask.task_name,
-                        dueDate: newTask.due_date,
-                        status: statusInfo.status,
-                        createdByUserId: user.user_id,
-                        createdAt: occurredAt,
-                    }),
-                });
-
-                if (newTask.assigned_to) {
-                    await publishWorkflowEvent({
-                        eventType: 'PROJECT_TASK_ASSIGNED',
-                        ctx,
-                        payload: buildProjectTaskAssignedPayload({
-                            projectId: phase.project_id,
-                            taskId: newTask.task_id,
-                            assignedToId: newTask.assigned_to,
-                            assignedToType: 'user',
-                            assignedByUserId: user.user_id,
-                            assignedByName: user.first_name && user.last_name ? `${user.first_name} ${user.last_name}` : undefined,
-                            assignedAt: occurredAt,
-                        }),
-                    });
-                }
-            }
 
             for (const item of validatedChecklistItems) {
                 await ProjectTaskModel.addChecklistItem(trx, tenant, newTask.task_id, item as Omit<ITaskChecklistItem, 'checklist_item_id' | 'task_id' | 'created_at' | 'updated_at' | 'tenant'>);
@@ -1079,7 +930,6 @@ export const updateTaskStatus = withAuth(async (
         const {knex: db} = await createTenantKnex();
 
         return await withTransaction(db, async (trx: Knex.Transaction) => {
-            const { publishWorkflowEvent } = projectEventsAfterCommit(trx);
             await assertTaskWritePermission(trx, tenant, user);
 
         try {
@@ -1131,7 +981,6 @@ export const updateTaskStatus = withAuth(async (
                     throw new Error('Task reorder neighbor must belong to the same phase and status');
                 }
                 beforeKey = beforeTask?.order_key || null;
-                console.log('Before task:', beforeTaskId, 'key:', beforeKey);
             }
 
             if (afterTaskId) {
@@ -1142,79 +991,15 @@ export const updateTaskStatus = withAuth(async (
                     throw new Error('Task reorder neighbor must belong to the same phase and status');
                 }
                 afterKey = afterTask?.order_key || null;
-                console.log('After task:', afterTaskId, 'key:', afterKey);
             }
 
-            // If no position specified (checking for both null and undefined), add to end of target status
-            if ((beforeKey === null || beforeKey === undefined) && (afterKey === null || afterKey === undefined)) {
-                const lastTask = await tenantScopedTable(trx, 'project_tasks', tenant)
-                    .where({
-                        phase_id: task.phase_id,
-                        project_status_mapping_id: projectStatusMappingId
-                    })
-                    .orderBy('order_key', 'desc')
-                    .first();
-                beforeKey = lastTask?.order_key || null;
-                console.log('No position specified, adding to end. Last task key:', beforeKey);
-            }
-
-            const newOrderKey = OrderingService.generateKeyForPosition(beforeKey, afterKey);
-            console.log('Generated new order key:', newOrderKey, 'between:', beforeKey, 'and', afterKey);
-
-            // Update the task
-            await tenantScopedTable(trx, 'project_tasks', tenant)
-                .where('task_id', taskId)
-                .update({
-                    project_status_mapping_id: projectStatusMappingId,
-                    order_key: newOrderKey,
-                    updated_at: trx.fn.now()
-                });
-
-            const updatedTask = await tenantScopedTable(trx, 'project_tasks', tenant)
-                .where('task_id', taskId)
-                .first() as IProjectTask | undefined;
-            if (!updatedTask) {
-                throw new Error('Task not found after status update');
-            }
-
-            const phase = await ProjectModel.getPhaseById(trx, tenant, updatedTask.phase_id);
-            if (phase) {
-                const occurredAt = updatedTask.updated_at instanceof Date ? updatedTask.updated_at : new Date();
-                const ctx = {
-                    tenantId: tenant,
-                    occurredAt,
-                    actor: { actorType: 'USER' as const, actorUserId: user.user_id },
-                };
-                const [beforeStatus, afterStatus] = await Promise.all([
-                    resolveProjectStatusInfo(trx, tenant, task.project_status_mapping_id),
-                    resolveProjectStatusInfo(trx, tenant, updatedTask.project_status_mapping_id),
-                ]);
-
-                await publishWorkflowEvent({
-                    eventType: 'PROJECT_TASK_STATUS_CHANGED',
-                    ctx,
-                    payload: buildProjectTaskStatusChangedPayload({
-                        projectId: phase.project_id,
-                        taskId,
-                        previousStatus: beforeStatus.status,
-                        newStatus: afterStatus.status,
-                        changedAt: occurredAt,
-                    }),
-                });
-
-                if (!beforeStatus.isClosed && afterStatus.isClosed) {
-                    await publishWorkflowEvent({
-                        eventType: 'PROJECT_TASK_COMPLETED',
-                        ctx,
-                        payload: buildProjectTaskCompletedPayload({
-                            projectId: phase.project_id,
-                            taskId,
-                            completedByUserId: user.user_id,
-                            completedAt: occurredAt,
-                        }),
-                    });
-                }
-            }
+            // With no neighbour to sit between, the card goes to the end of the target column.
+            const orderKey = beforeKey || afterKey ? OrderingService.generateKeyForPosition(beforeKey, afterKey) : null;
+            const { task: updatedTask } = await moveProjectTaskStatus(trx, tenant, taskActor(user), {
+                taskId,
+                statusMappingId: projectStatusMappingId,
+                orderKey,
+            });
 
             return projectFamilyRow('task', updatedTask, redactions);
         } catch (error) {
@@ -1369,7 +1154,6 @@ export const deleteTask = withAuth(async (
         const {knex: db} = await createTenantKnex();
 
         await withTransaction(db, async (trx: Knex.Transaction) => {
-            const { publishEvent } = projectEventsAfterCommit(trx);
             await checkPermission(user, 'project', 'delete', trx);
             const projectId = await resolveProjectIdForTask(trx, tenant, taskId);
             if (!projectId) {
@@ -1384,41 +1168,9 @@ export const deleteTask = withAuth(async (
                 { resource: 'project_task_dependencies', fields: ['dependency_id', 'tenant', 'predecessor_task_id', 'successor_task_id', 'dependency_type', 'lead_lag_days', 'notes', 'created_at', 'updated_at'] },
             ]);
 
-            // Check for associated time entries before proceeding
-            const timeEntryCount = await tenantScopedTable(trx, 'time_entries', tenant)
-                .where({
-                    work_item_id: taskId,
-                    work_item_type: 'project_task',
-                })
-                .count('* as count')
-                .first();
-
-            if (timeEntryCount && Number(timeEntryCount.count) > 0) {
-                throw new Error(`Cannot delete task: ${timeEntryCount.count} associated time entries exist.`);
-            }
-
-            const ticketLinks = await ProjectTaskModel.getTaskTicketLinks(trx, tenant, taskId);
-
-            for (const link of ticketLinks) {
-                await ProjectTaskModel.deleteTaskTicketLink(trx, tenant, link.link_id);
-            }
-
-            await ProjectTaskModel.deleteChecklistItems(trx, tenant, taskId);
-
-            // C6: return staging claims on the task (and detach installed lines / boxes) so nothing is left phantom-claimed.
-            await releaseStagingForTask(trx, tenant, taskId, user.user_id);
-
-            await ProjectTaskModel.deleteTask(trx, tenant, taskId);
-
-            await publishEvent({
-                eventType: 'PROJECT_TASK_DELETED',
-                payload: {
-                    tenantId: tenant,
-                    projectId,
-                    taskId,
-                    userId: user.user_id,
-                    timestamp: new Date().toISOString(),
-                }
+            await deleteProjectTasks(trx, tenant, taskActor(user), [taskId], {
+                // C6: return staging claims on the task (and detach installed lines / boxes) so nothing is left phantom-claimed.
+                beforeDelete: () => releaseStagingForTask(trx, tenant, taskId, user.user_id),
             });
         });
     } catch (error) {
@@ -1988,7 +1740,7 @@ export const assignTeamToProjectTask = withAuth(async (
 ): Promise<void | ProjectTaskActionError> => {
     try {
         const {knex: db} = await createTenantKnex();
-        const eventData = await withTransaction(db, async (trx: Knex.Transaction) => {
+        await withTransaction(db, async (trx: Knex.Transaction) => {
             await checkPermission(user, 'project', 'update', trx);
 
             const task = await tenantScopedTable(trx, 'project_tasks', tenant)
@@ -2017,14 +1769,6 @@ export const assignTeamToProjectTask = withAuth(async (
                 throw new Error('Team lead not found');
             }
 
-            // Resolve project_id via phase
-            const phase = task.phase_id
-                ? await tenantScopedTable(trx, 'project_phases', tenant)
-                    .where({ phase_id: task.phase_id })
-                    .select('project_id')
-                    .first()
-                : null;
-
             const teamMembersQuery = tenantScopedTable(trx, 'team_members', tenant);
             tenantDb(trx, tenant).tenantJoin(teamMembersQuery, 'users', 'team_members.user_id', 'users.user_id');
             const teamMembers = await teamMembersQuery
@@ -2036,9 +1780,6 @@ export const assignTeamToProjectTask = withAuth(async (
             // overwriting any previous primary (e.g. the prior team's lead).
             const assignedTo: string = team.manager_id;
 
-            // Human-work guard: the new primary agent (team lead) is set by this write.
-            await assertHumanWorkAssignee(trx, tenant, [assignedTo], { kind: 'project_task', taskId });
-
             // The new lead can't be both primary and an additional resource
             // (CHECK assigned_to != additional_user_id + unique index), so drop
             // any existing resource row for them before promoting to primary.
@@ -2046,13 +1787,7 @@ export const assignTeamToProjectTask = withAuth(async (
                 .where({ task_id: taskId, additional_user_id: assignedTo })
                 .delete();
 
-            await tenantScopedTable(trx, 'project_tasks', tenant)
-                .where({ task_id: taskId })
-                .update({
-                    assigned_team_id: teamId,
-                    assigned_to: assignedTo,
-                    updated_at: new Date()
-                });
+            await assignProjectTask(trx, tenant, taskActor(user), { taskId, userId: assignedTo, teamId });
 
             const memberIds = teamMembers
                 .map((member: { user_id: string }) => member.user_id)
@@ -2082,34 +1817,7 @@ export const assignTeamToProjectTask = withAuth(async (
                     );
                 }
             }
-
-            return {
-                projectId: phase?.project_id,
-                assignedTo,
-            };
         });
-
-        // Emit event after transaction commits so subscribers can see the data
-        if (eventData?.projectId) {
-            const occurredAt = new Date();
-            await publishWorkflowEventNow({
-                eventType: 'PROJECT_TASK_ASSIGNED',
-                ctx: {
-                    tenantId: tenant,
-                    occurredAt,
-                    actor: { actorType: 'USER' as const, actorUserId: user.user_id },
-                },
-                payload: buildProjectTaskAssignedPayload({
-                    projectId: eventData.projectId,
-                    taskId,
-                    assignedToId: teamId,
-                    assignedToType: 'team',
-                    assignedByUserId: user.user_id,
-                    assignedByName: user.first_name && user.last_name ? `${user.first_name} ${user.last_name}` : undefined,
-                    assignedAt: occurredAt,
-                }),
-            });
-        }
     } catch (error) {
         const expected = projectTaskActionErrorFrom(error);
         if (expected) {
@@ -2195,13 +1903,7 @@ export const removeTeamFromProjectTask = withAuth(async (
             // 'selective' keep people assigned, so the lead stays as primary.
             const clearPrimary = mode === 'remove_all' && !!teamLeadId && task.assigned_to === teamLeadId;
 
-            await tenantScopedTable(trx, 'project_tasks', tenant)
-                .where({ task_id: taskId })
-                .update({
-                    assigned_team_id: null,
-                    ...(clearPrimary ? { assigned_to: null } : {}),
-                    updated_at: new Date()
-                });
+            await assignProjectTask(trx, tenant, taskActor(user), { taskId, teamId: null, ...(clearPrimary ? { userId: null } : {}) });
         });
     } catch (error) {
         const expected = projectTaskActionErrorFrom(error);
@@ -2340,7 +2042,6 @@ export const moveTaskToPhase = withAuth(async (
         const {knex: db} = await createTenantKnex();
 
         return await withTransaction(db, async (trx: Knex.Transaction) => {
-            const { publishWorkflowEvent } = projectEventsAfterCommit(trx);
             await checkPermission(user, 'project', 'update', trx);
 
             // Get the existing task to preserve its data
@@ -2466,9 +2167,6 @@ export const moveTaskToPhase = withAuth(async (
                 throw new Error('Target status mapping not associated with target phase');
             }
 
-            // Generate new WBS code for the task
-            const newWbsCode = await ProjectModel.generateNextWbsCode(trx, tenant, newPhase.wbs_code);
-
             // Get order key for new position
             let beforeKey: string | null = null;
             let afterKey: string | null = null;
@@ -2495,85 +2193,14 @@ export const moveTaskToPhase = withAuth(async (
                 afterKey = afterTask?.order_key || null;
             }
 
-            // If no position specified, add to end of target status
-            if (!beforeKey && !afterKey) {
-                const lastTask = await tenantScopedTable(trx, 'project_tasks', tenant)
-                    .where({
-                        phase_id: newPhaseId,
-                        project_status_mapping_id: finalStatusMappingId
-                    })
-                    .orderBy('order_key', 'desc')
-                    .first();
-                beforeKey = lastTask?.order_key || null;
-            }
-
-            const newOrderKey = OrderingService.generateKeyForPosition(beforeKey, afterKey);
-
-            const updateData: any = {
-                phase_id: newPhaseId,
-                wbs_code: newWbsCode,
-                project_status_mapping_id: finalStatusMappingId,
-                order_key: newOrderKey,
-                // Preserve other important fields
-                task_name: existingTask.task_name,
-                description: existingTask.description,
-                description_rich_text: existingTask.description_rich_text,
-                assigned_to: existingTask.assigned_to,
-                estimated_hours: existingTask.estimated_hours,
-                actual_hours: existingTask.actual_hours,
-                due_date: existingTask.due_date,
-                updated_at: trx.fn.now()
-            };
-
-
-            const [updatedTask] = await tenantScopedTable(trx, 'project_tasks', tenant)
-                .where('task_id', taskId)
-                .update(updateData)
-                .returning('*');
-
-            // Update all ticket links to point to new project and phase
-            await tenantScopedTable(trx, 'project_ticket_links', tenant)
-                .where('task_id', taskId)
-                .update({
-                    project_id: newPhase.project_id,
-                    phase_id: newPhaseId
-                });
-
-            // If this is a cross-project move, update ticket links
-            if (currentPhase.project_id !== newPhase.project_id) {
-                const ticketLinks = await ProjectTaskModel.getTaskTicketLinks(trx, tenant, taskId);
-                for (const link of ticketLinks) {
-                    await ProjectTaskModel.updateTaskTicketLink(trx, tenant, link.link_id, {
-                        project_id: newPhase.project_id,
-                        phase_id: newPhaseId
-                    });
-                }
-            }
-
-            // A phase move is a task update: emit PROJECT_TASK_UPDATED with a
-            // rich {previous,new} diff so the webhook delivers a meaningful
-            // changes body (search treats `changes` opaquely either way).
-            const moveChanges = buildProjectTaskWebhookChanges(
-                existingTask,
-                updatedTask,
-                ['phase_id', 'project_status_mapping_id']
-            );
-            if (Object.keys(moveChanges).length > 0) {
-                await publishWorkflowEvent({
-                    eventType: 'PROJECT_TASK_UPDATED',
-                    payload: buildProjectTaskUpdatedPayload({
-                        projectId: newPhase.project_id,
-                        phaseId: newPhaseId,
-                        taskId,
-                        userId: user.user_id,
-                        changes: moveChanges,
-                    }),
-                    ctx: {
-                        tenantId: tenant,
-                        actor: { actorType: 'USER', actorUserId: user.user_id },
-                    },
-                });
-            }
+            // With no neighbour to sit between, the task goes to the end of the target column.
+            const orderKey = beforeKey || afterKey ? OrderingService.generateKeyForPosition(beforeKey, afterKey) : null;
+            const { task: updatedTask } = await moveProjectTaskToPhase(trx, tenant, taskActor(user), {
+                taskId,
+                phaseId: newPhaseId,
+                statusMappingId: finalStatusMappingId,
+                orderKey,
+            });
 
             return updatedTask;
         });
@@ -2605,7 +2232,6 @@ export const duplicateTaskToPhase = withAuth(async (
         const {knex: db} = await createTenantKnex();
 
         return await withTransaction(db, async (trx: Knex.Transaction) => {
-            const { publishWorkflowEvent } = projectEventsAfterCommit(trx);
             // Use 'create' permission as we are creating a new task entity
             await checkPermission(user, 'project', 'create', trx);
 
@@ -2723,21 +2349,7 @@ export const duplicateTaskToPhase = withAuth(async (
                 throw new Error('Target status mapping not associated with target phase');
             }
 
-            // 3. Get order key for end of target status
-            const lastTask = await tenantScopedTable(trx, 'project_tasks', tenant)
-                .where({
-                    phase_id: newPhaseId,
-                    project_status_mapping_id: finalStatusMappingId,
-                })
-                .orderBy('order_key', 'desc')
-                .first();
-
-            const orderKey = OrderingService.generateKeyForPosition(
-                lastTask?.order_key || null,
-                null
-            );
-
-            // 4. Prepare new task data
+            // 3. Prepare new task data
             const newTaskData: Omit<IProjectTask, 'task_id' | 'phase_id' | 'wbs_code' | 'created_at' | 'updated_at' | 'tenant' | 'actual_hours'> = {
                 task_name: originalTask.task_name + ' (Copy)', // Add (Copy) suffix
                 description: originalTask.description,
@@ -2747,13 +2359,12 @@ export const duplicateTaskToPhase = withAuth(async (
                 estimated_hours: originalTask.estimated_hours,
                 assigned_to: options?.duplicatePrimaryAssignee ? originalTask.assigned_to : null,
                 project_status_mapping_id: finalStatusMappingId,
-                order_key: orderKey,
                 task_type_key: originalTask.task_type_key || 'task',
                 // Fields omitted: task_id, phase_id, wbs_code, created_at, updated_at, tenant (handled by model)
             };
 
-            // 5. Create the new task
-            const newTask = await ProjectTaskModel.addTask(trx, tenant, newPhaseId, newTaskData);
+            // 4. Create the new task
+            const newTask = await createProjectTask(trx, tenant, taskActor(user), { phaseId: newPhaseId, data: newTaskData });
             await associateCopiedTaskDescriptionImages(trx, tenant, user, newTask.task_id, newTaskData, undefined, undefined, { identify: () => resolveMeetingDocumentBrowserActor(user!, tenant) });
 
             // 5. Optionally duplicate related data
@@ -2806,44 +2417,6 @@ export const duplicateTaskToPhase = withAuth(async (
                         link.bill_under_project ?? true
                     );
                 }
-            }
-
-            const occurredAt = newTask.created_at instanceof Date ? newTask.created_at : new Date();
-            const ctx = {
-                tenantId: tenant,
-                occurredAt,
-                actor: { actorType: 'USER' as const, actorUserId: user.user_id },
-            };
-            const statusInfo = await resolveProjectStatusInfo(trx, tenant, newTask.project_status_mapping_id);
-
-            await publishWorkflowEvent({
-                eventType: 'PROJECT_TASK_CREATED',
-                ctx,
-                payload: buildProjectTaskCreatedPayload({
-                    projectId: newPhase.project_id,
-                    taskId: newTask.task_id,
-                    title: newTask.task_name,
-                    dueDate: newTask.due_date,
-                    status: statusInfo.status,
-                    createdByUserId: user.user_id,
-                    createdAt: occurredAt,
-                }),
-            });
-
-            if (newTask.assigned_to) {
-                await publishWorkflowEvent({
-                    eventType: 'PROJECT_TASK_ASSIGNED',
-                    ctx,
-                    payload: buildProjectTaskAssignedPayload({
-                        projectId: newPhase.project_id,
-                        taskId: newTask.task_id,
-                        assignedToId: newTask.assigned_to,
-                        assignedToType: 'user',
-                        assignedByUserId: user.user_id,
-                        assignedByName: user.first_name && user.last_name ? `${user.first_name} ${user.last_name}` : undefined,
-                        assignedAt: occurredAt,
-                    }),
-                });
             }
 
             // 6. Return the newly created task object
@@ -2995,9 +2568,7 @@ export const reorderTask = withAuth(async (
                 if (!wasFixed) throw error;
                 newOrderKey = await generateKey();
             }
-            await tenantScopedTable(trx, 'project_tasks', tenant)
-                .where({ task_id: taskId })
-                .update({ order_key: newOrderKey, updated_at: trx.fn.now() });
+            await reorderProjectTask(trx, tenant, taskId, newOrderKey);
         });
     } catch (error) {
         const expected = projectTaskActionErrorFrom(error);
@@ -3029,27 +2600,7 @@ export const reorderTasksInStatus = withAuth(async (
                 ]);
             }
 
-            const taskRecords = await tenantScopedTable(trx, 'project_tasks', tenant)
-                .whereIn('task_id', tasks.map((t): string => t.taskId))
-                .select('task_id', 'phase_id') as Array<{ task_id: string; phase_id: string }>;
-
-            if (taskRecords.length !== tasks.length) {
-                throw new Error('Some tasks not found');
-            }
-
-            const phaseId = taskRecords[0].phase_id;
-            if (!taskRecords.every(t => t.phase_id === phaseId)) {
-                throw new Error('All tasks must be in the same phase');
-            }
-
-            await Promise.all(tasks.map(({taskId, newWbsCode}): Promise<number> =>
-                tenantScopedTable(trx, 'project_tasks', tenant)
-                    .where('task_id', taskId)
-                    .update({
-                        wbs_code: newWbsCode,
-                        updated_at: trx.fn.now()
-                    })
-            ));
+            await reorderProjectTasksByWbs(trx, tenant, tasks);
         });
     } catch (error) {
         const expected = projectTaskActionErrorFrom(error);

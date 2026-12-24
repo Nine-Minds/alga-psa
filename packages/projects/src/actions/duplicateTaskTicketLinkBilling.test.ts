@@ -100,7 +100,6 @@ vi.mock('../models/projectTask', () => ({
             project_status_mapping_id: 'psm-1',
           },
     ),
-    addTask: addTaskMock,
     getTaskTicketLinks: getTaskTicketLinksMock,
     addTaskTicketLink: addTaskTicketLinkMock,
     getChecklistItems: vi.fn(async () => []),
@@ -119,6 +118,7 @@ vi.mock('@alga-psa/projects/models/project', () => ({
   },
 }));
 
+vi.mock('@alga-psa/shared/lib/projects/projectTaskWriteCore', () => ({ createProjectTask: addTaskMock }));
 vi.mock('../models/taskType', () => ({ default: {} }));
 vi.mock('../models/taskDependency', () => ({ default: {} }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({

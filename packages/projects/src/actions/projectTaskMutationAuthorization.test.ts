@@ -36,31 +36,6 @@ vi.mock('../models/projectTask', () => ({ default: {
     Object.assign(state.task, changes);
     return { ...state.task };
   },
-  addTask: async (_trx: unknown, _tenant: string, phaseId: string, input: Record<string, unknown>) => {
-    state.writes.push('task');
-    state.persistedNewTaskPhase = phaseId;
-    Object.assign(state.task, input);
-    return { ...state.task };
-  },
-  prepareTaskInsert: async (_trx: unknown, _tenant: string, phaseId: string, input: Record<string, unknown>) => ({
-    ...input,
-    task_id: 'generated-task-id',
-    tenant: 't1',
-    phase_id: phaseId,
-    wbs_code: '1.1.1',
-    order_key: 'a0',
-    task_type_key: input.task_type_key || 'task',
-    actual_hours: 0,
-    service_id: input.service_id || null,
-    created_at: new Date('2026-12-04T00:00:00.000Z'),
-    updated_at: new Date('2026-12-04T00:00:00.000Z'),
-  }),
-  insertPreparedTask: async (_trx: unknown, _tenant: string, input: Record<string, unknown>) => {
-    state.writes.push('task');
-    state.persistedNewTaskPhase = input.phase_id as string;
-    Object.assign(state.task, input);
-    return { ...state.task };
-  },
   getChecklistItems: async () => state.checklist.map((item) => ({ ...item })),
   deleteChecklistItems: async () => { state.writes.push('checklist-delete'); state.checklist = []; },
   addChecklistItem: async (_trx: unknown, _tenant: string, taskId: string, input: Record<string, unknown>) => {
@@ -69,6 +44,28 @@ vi.mock('../models/projectTask', () => ({ default: {
     state.checklist.push({ ...input } as typeof state.checklist[number]);
   },
 } }));
+vi.mock('@alga-psa/shared/lib/projects/projectTaskWriteCore', () => ({
+  createProjectTask: async (_trx: unknown, _tenant: string, _actor: unknown, input: { phaseId: string; data: Record<string, unknown> }, options: { beforeInsert: (row: Record<string, unknown>) => Promise<void> }) => {
+    const row = {
+      ...input.data,
+      task_id: 'generated-task-id',
+      tenant: 't1',
+      phase_id: input.phaseId,
+      wbs_code: '1.1.1',
+      order_key: 'a0',
+      task_type_key: input.data.task_type_key || 'task',
+      actual_hours: 0,
+      service_id: input.data.service_id || null,
+      created_at: new Date('2026-12-04T00:00:00.000Z'),
+      updated_at: new Date('2026-12-04T00:00:00.000Z'),
+    };
+    await options.beforeInsert(row);
+    state.writes.push('task');
+    state.persistedNewTaskPhase = input.phaseId;
+    Object.assign(state.task, row);
+    return { ...state.task };
+  },
+}));
 vi.mock('@alga-psa/projects/models/project', () => ({ default: {
   getById: async (_trx: unknown, _tenant: string, project_id: string) => ({ project_id, client_id: 'c1', assigned_to: 'u1' }),
   getPhaseById: async () => ({ phase_id: 'phase1', project_id: 'p1' }),

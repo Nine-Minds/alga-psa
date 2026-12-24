@@ -8,10 +8,15 @@ import type {
   IProjectTaskCardInfo,
   ITicketLinkedTask,
 } from '@alga-psa/types';
-import { tenantDb } from '@alga-psa/db';
+import { tenantDb, withTransaction } from '@alga-psa/db';
 import { assertHumanWorkAssignee } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
+import {
+  createProjectTask,
+  updateProjectTask,
+  type ProjectTaskActor,
+  type ProjectTaskPatch,
+} from '@alga-psa/shared/lib/projects/projectTaskWriteCore';
 import { billableTicketProjectsQuery } from '@alga-psa/shared/billingClients/ticketProjectAttribution';
-import ProjectModel from './project';
 
 function tenantScopedTable<Row extends object = Record<string, any>>(
   conn: Knex | Knex.Transaction,
@@ -21,211 +26,49 @@ function tenantScopedTable<Row extends object = Record<string, any>>(
   return tenantDb(conn, tenant).table<Row>(table) as Knex.QueryBuilder<Row, any[]>;
 }
 
+const NULLABLE_TASK_COLUMNS = ['description', 'description_rich_text', 'assigned_to', 'priority_id', 'service_id', 'start_date', 'due_date'];
+const REQUIRED_TASK_COLUMNS = ['task_name', 'wbs_code', 'project_status_mapping_id', 'order_key', 'task_type_key', 'estimated_hours'];
+
+/** The columns a task edit may write. Null clears the optional ones and is ignored for the rest. */
+export function editableTaskColumns(taskData: Partial<IProjectTask>): ProjectTaskPatch {
+  // A service left undefined by the form means "no service of its own".
+  const data = 'service_id' in taskData ? { ...taskData, service_id: taskData.service_id ?? null } : taskData;
+  return Object.fromEntries(Object.entries(data).filter(([key, value]) =>
+    value !== undefined
+      && (NULLABLE_TASK_COLUMNS.includes(key) || (value !== null && REQUIRED_TASK_COLUMNS.includes(key)))));
+}
+
 const ProjectTaskModel = {
-  prepareTaskInsert: async (
+  /**
+   * Thin fronts for the shared task write core. Pass the acting user so the events name them; without one the
+   * change is announced as made by the system.
+   */
+  addTask: async (
     knexOrTrx: Knex | Knex.Transaction,
     tenant: string,
     phaseId: string,
-    taskData: Omit<IProjectTask, 'task_id' | 'phase_id' | 'created_at' | 'updated_at' | 'tenant' | 'wbs_code' | 'actual_hours'> & { order_key?: string },
-  ): Promise<Record<string, unknown>> => {
-    try {
-      if (!tenant) {
-        throw new Error('Tenant context is required');
-      }
-      const phase = await ProjectModel.getPhaseById(knexOrTrx, tenant, phaseId);
-
-      if (!phase) {
-        throw new Error('Phase not found');
-      }
-  
-      const newWbsCode = await ProjectModel.generateNextWbsCode(knexOrTrx, tenant, phase.wbs_code);
-  
-      // If no order_key provided, generate one at the end
-      let orderKey = taskData.order_key;
-      if (!orderKey) {
-        const { generateKeyBetween } = await import('fractional-indexing');
-        const lastTask = await tenantScopedTable(knexOrTrx, 'project_tasks', tenant)
-          .where({ 
-            phase_id: phaseId, 
-            project_status_mapping_id: taskData.project_status_mapping_id
-          })
-          .orderBy('order_key', 'desc')
-          .first();
-        orderKey = generateKeyBetween(lastTask?.order_key || null, null);
-      }
-  
-      // Human-work guard: a task's assignee must be an active internal user.
-      await assertHumanWorkAssignee(knexOrTrx, tenant, [taskData.assigned_to], { kind: 'project_phase', phaseId });
-
-      return {
-        ...taskData,
-        task_id: uuidv4(),
-        assigned_to: taskData.assigned_to === '' || taskData.assigned_to === null ? undefined : taskData.assigned_to,
-        service_id: taskData.service_id === '' ? null : (taskData.service_id || null),
-        phase_id: phaseId,
-        project_status_mapping_id: taskData.project_status_mapping_id,
-        wbs_code: newWbsCode,
-        order_key: orderKey,
-        task_type_key: taskData.task_type_key || 'task',
-        actual_hours: 0,
-        tenant,
-        created_at: knexOrTrx.fn.now(),
-        updated_at: knexOrTrx.fn.now(),
-      };
-    } catch (error) {
-      console.error('Error preparing task insert:', error);
-      throw error;
+    taskData: Omit<IProjectTask, 'task_id' | 'phase_id' | 'created_at' | 'updated_at' | 'tenant' | 'wbs_code' | 'actual_hours'>,
+    actor: ProjectTaskActor = null,
+  ): Promise<IProjectTask> => {
+    if (!tenant) {
+      throw new Error('Tenant context is required');
     }
+    return withTransaction(knexOrTrx, (trx) => createProjectTask(trx, tenant, actor, { phaseId, data: taskData }));
   },
 
-  insertPreparedTask: async (
+  updateTask: async (
     knexOrTrx: Knex | Knex.Transaction,
     tenant: string,
-    taskInsert: Record<string, unknown>,
+    taskId: string,
+    taskData: Partial<IProjectTask>,
+    actor: ProjectTaskActor = null,
   ): Promise<IProjectTask> => {
-    const [newTask] = await tenantScopedTable<IProjectTask>(knexOrTrx, 'project_tasks', tenant)
-      .insert(taskInsert)
-      .returning('*');
-    return newTask;
-  },
-
-  addTask: async (knexOrTrx: Knex | Knex.Transaction, tenant: string, phaseId: string, taskData: Omit<IProjectTask, 'task_id' | 'phase_id' | 'created_at' | 'updated_at' | 'tenant' | 'wbs_code' | 'actual_hours'> & { order_key?: string }): Promise<IProjectTask> => {
-    const taskInsert = await ProjectTaskModel.prepareTaskInsert(knexOrTrx, tenant, phaseId, taskData);
-    return ProjectTaskModel.insertPreparedTask(knexOrTrx, tenant, taskInsert);
-  },
-
-  updateTask: async (knexOrTrx: Knex | Knex.Transaction, tenant: string, taskId: string, taskData: Partial<IProjectTask>): Promise<IProjectTask> => {
-    try {
-      if (!tenant) {
-        throw new Error('Tenant context is required');
-      }
-
-      // Filter out invalid columns and transform data
-      const validColumns = [
-        'task_name',
-        'description',
-        'description_rich_text',
-        'assigned_to',
-        'estimated_hours',
-        'start_date',
-        'due_date',
-        'wbs_code',
-        'project_status_mapping_id',
-        'order_key',
-        'priority_id',
-        'task_type_key',
-        'service_id'
-      ];
-      
-      const finalTaskData: Partial<IProjectTask> = {
-        updated_at: taskData.updated_at ?? new Date()
-      };
-      
-      for (const key of Object.keys(taskData)) {
-        if (validColumns.includes(key)) {
-          const typedKey = key as keyof IProjectTask;
-          const value = taskData[typedKey];
-          
-          switch(typedKey) {
-            case 'assigned_to':
-              finalTaskData[typedKey] = value === '' ? null : value as string | null;
-              break;
-            case 'priority_id':
-              finalTaskData[typedKey] = value === '' ? null : value as string | null;
-              break;
-            case 'description':
-            case 'description_rich_text':
-              // The editor sends null for an emptied description; writing it is
-              // how clearing a description sticks.
-              if (typeof value === 'string' || value === null) {
-                finalTaskData[typedKey] = value as string | null;
-              }
-              break;
-            case 'task_name':
-            case 'wbs_code':
-            case 'project_status_mapping_id':
-            case 'order_key':
-            case 'task_type_key':
-              if (typeof value === 'string') {
-                finalTaskData[typedKey] = value;
-              }
-              break;
-            case 'estimated_hours':
-              if (typeof value === 'number') {
-                finalTaskData[typedKey] = value;
-              }
-              break;
-            case 'start_date':
-            case 'due_date':
-              // Convert string to Date if needed
-              if (typeof value === 'string') {
-                finalTaskData[typedKey] = new Date(value);
-              } else if (value instanceof Date || value === null) {
-                finalTaskData[typedKey] = value as Date | null;
-              }
-              break;
-            case 'service_id':
-              finalTaskData[typedKey] = (value === '' || value === undefined) ? null : value as string | null;
-              break;
-          }
-        }
-      }
-
-      // Human-work guard: validate assigned_to only when this write changes it, so legacy
-      // references (e.g. a former agent user) never block unrelated edits.
-      if (finalTaskData.assigned_to) {
-        const current = await tenantScopedTable(knexOrTrx, 'project_tasks', tenant)
-          .where('task_id', taskId)
-          .first('assigned_to');
-        if (finalTaskData.assigned_to !== current?.assigned_to) {
-          await assertHumanWorkAssignee(knexOrTrx, tenant, [finalTaskData.assigned_to], { kind: 'project_task', taskId });
-        }
-      }
-
-      const [updatedTask] = await tenantScopedTable<IProjectTask>(knexOrTrx, 'project_tasks', tenant)
-        .where('task_id', taskId)
-        .update(finalTaskData)
-        .returning('*');
-
-      return updatedTask;
-    } catch (error) {
-      console.error('Error updating task:', error);
-      throw error;
+    if (!tenant) {
+      throw new Error('Tenant context is required');
     }
-  },
-
-  updateTaskStatus: async (knexOrTrx: Knex | Knex.Transaction, tenant: string, taskId: string, projectStatusMappingId: string): Promise<IProjectTask> => {
-    try {
-      if (!tenant) {
-        throw new Error('Tenant context is required');
-      }
-      
-      // Get current task to preserve phase information
-      const task = await tenantScopedTable(knexOrTrx, 'project_tasks', tenant)
-        .where('task_id', taskId)
-        .first() as IProjectTask | undefined;
-      
-      if (!task) {
-        throw new Error('Task not found');
-      }
-
-      // Generate new WBS code for the task in its current phase
-      const parentWbs = task.wbs_code.split('.').slice(0, -1).join('.');
-      const newWbsCode = await ProjectModel.generateNextWbsCode(knexOrTrx, tenant, parentWbs);
-
-      const [updatedTask] = await tenantScopedTable<IProjectTask>(knexOrTrx, 'project_tasks', tenant)
-        .where('task_id', taskId)
-        .update({
-          project_status_mapping_id: projectStatusMappingId,
-          wbs_code: newWbsCode,
-          updated_at: knexOrTrx.fn.now()
-        })
-        .returning('*');
-      return updatedTask;
-    } catch (error) {
-      console.error('Error updating task status:', error);
-      throw error;
-    }
+    const { task } = await withTransaction(knexOrTrx, (trx) =>
+      updateProjectTask(trx, tenant, actor, { taskId, patch: editableTaskColumns(taskData) }));
+    return task;
   },
 
   getTaskById: async (knexOrTrx: Knex | Knex.Transaction, tenant: string, taskId: string): Promise<IProjectTask | null> => {
@@ -239,65 +82,6 @@ const ProjectTaskModel = {
       return task || null;
     } catch (error) {
       console.error('Error getting task by ID:', error);
-      throw error;
-    }
-  },
-
-  deleteTask: async (knexOrTrx: Knex | Knex.Transaction, tenant: string, taskId: string): Promise<void> => {
-    try {
-      if (!tenant) {
-        throw new Error('Tenant context is required');
-      }
-      
-      const isTransaction = (knexOrTrx as any).isTransaction || false;
-      const trx = isTransaction ? knexOrTrx as Knex.Transaction : await knexOrTrx.transaction();
-      
-      try {
-        // Delete task dependencies (both as predecessor and successor)
-        await tenantScopedTable(trx, 'project_task_dependencies', tenant)
-          .where(function() {
-            this.where('predecessor_task_id', taskId)
-              .orWhere('successor_task_id', taskId);
-          })
-          .del();
-
-        // Delete task comment reactions before comments (CitusDB doesn't support ON DELETE CASCADE)
-        const taskCommentIds = await tenantScopedTable(trx, 'project_task_comments', tenant)
-          .where('task_id', taskId)
-          .pluck('task_comment_id');
-        if (taskCommentIds.length > 0) {
-          await tenantScopedTable(trx, 'project_task_comment_reactions', tenant)
-            .whereIn('task_comment_id', taskCommentIds)
-            .del();
-        }
-
-        // Delete task comments
-        await tenantScopedTable(trx, 'project_task_comments', tenant)
-          .where('task_id', taskId)
-          .del();
-
-        await tenantScopedTable(trx, 'task_resources', tenant)
-          .where('task_id', taskId)
-          .del();
-        await tenantScopedTable(trx, 'task_checklist_items', tenant)
-          .where('task_id', taskId)
-          .del();
-
-        await tenantScopedTable(trx, 'project_tasks', tenant)
-          .where('task_id', taskId)
-          .del();
-          
-        if (!isTransaction) {
-          await trx.commit();
-        }
-      } catch (error) {
-        if (!isTransaction) {
-          await trx.rollback();
-        }
-        throw error;
-      }
-    } catch (error) {
-      console.error('Error deleting task:', error);
       throw error;
     }
   },
@@ -336,53 +120,6 @@ const ProjectTaskModel = {
       });
     } catch (error) {
       console.error('Error getting project tasks:', error);
-      throw error;
-    }
-  },
-
-  reorderTasksInStatus: async (knexOrTrx: Knex | Knex.Transaction, tenant: string, tasks: { taskId: string, newWbsCode: string }[]): Promise<void> => {
-    try {
-      if (!tenant) {
-        throw new Error('Tenant context is required');
-      }
-      
-      const isTransaction = (knexOrTrx as any).isTransaction || false;
-      const trx = isTransaction ? knexOrTrx as Knex.Transaction : await knexOrTrx.transaction();
-      
-      try {
-        const taskRecords = await tenantScopedTable(trx, 'project_tasks', tenant)
-          .whereIn('task_id', tasks.map((t): string => t.taskId))
-          .select('task_id', 'phase_id') as Array<{ task_id: string; phase_id: string }>;
-
-        if (taskRecords.length !== tasks.length) {
-          throw new Error('Some tasks not found');
-        }
-
-        const phaseId = taskRecords[0].phase_id;
-        if (!taskRecords.every(t => t.phase_id === phaseId)) {
-          throw new Error('All tasks must be in the same phase');
-        }
-
-        await Promise.all(tasks.map(({taskId, newWbsCode}): Promise<number> =>
-          tenantScopedTable(trx, 'project_tasks', tenant)
-            .where('task_id', taskId)
-            .update({
-              wbs_code: newWbsCode,
-              updated_at: trx.fn.now()
-            })
-        ));
-        
-        if (!isTransaction) {
-          await trx.commit();
-        }
-      } catch (error) {
-        if (!isTransaction) {
-          await trx.rollback();
-        }
-        throw error;
-      }
-    } catch (error) {
-      console.error('Error reordering tasks:', error);
       throw error;
     }
   },
