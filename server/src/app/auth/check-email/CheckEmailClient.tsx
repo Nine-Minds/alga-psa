@@ -151,7 +151,7 @@ const CheckEmailClient: React.FC<CheckEmailClientProps> = ({ branding, portalDom
               onClick={handleBackToSignIn}
               className="w-full"
             >
-              Back to Sign in
+              Back to sign in
             </Button>
           </div>
         </div>

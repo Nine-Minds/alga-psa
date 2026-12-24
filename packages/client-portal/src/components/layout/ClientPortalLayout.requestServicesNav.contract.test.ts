@@ -10,6 +10,6 @@ describe('ClientPortalLayout request services navigation contract', () => {
     );
 
     expect(source).toMatch(/['"]\/client-portal\/request-services['"]/);
-    expect(source).toContain("t('nav.requestServices', 'Service Requests')");
+    expect(source).toContain("t('nav.requestServices', 'Service requests')");
   });
 });

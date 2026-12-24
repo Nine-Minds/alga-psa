@@ -212,7 +212,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps): React.JS
       id="command-palette"
       isOpen={open}
       onClose={onClose}
-      title={t('commandPalette.title', { defaultValue: 'Command Palette' })}
+      title={t('commandPalette.title', { defaultValue: 'Command palette' })}
       className="max-w-2xl"
       hideCloseButton
     >

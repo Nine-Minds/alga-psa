@@ -140,7 +140,7 @@ describe('UsageMetricsTab export', () => {
     });
   });
 
-  it.each(['Start Date', 'End Date'])('keeps unfiltered history exportable after clearing %s', (label) => {
+  it.each(['Start date', 'End date'])('keeps unfiltered history exportable after clearing %s', (label) => {
     function FilteredTab() {
       const [dateRange, setDateRange] = React.useState({ startDate: '2026-03-01', endDate: '2026-03-31' });
       return (
@@ -176,12 +176,12 @@ describe('UsageMetricsTab export', () => {
     expect(downloads).toHaveLength(1);
     expect(downloads[0].filename).toBe('usage-metrics-2026-03-01-to-2026-03-31.csv');
     expect(downloads[0].body.split('\n')).toEqual([
-      '\uFEFFUsage Metrics',
-      'Service,Unit of Measure,Quantity',
+      '\uFEFFUsage metrics',
+      'Service,Unit of measure,Quantity',
       'Backup storage,GB,12.50',
       '"Email, archived",N/A,3.00',
       '',
-      'Bucket Hours Usage History',
+      'Bucket hours usage history',
       'Service,Period start,Period end,Hours used,Hours total,% used',
       'Support block,2026-01-01,2026-01-31,8.00,10.00,80',
       'Support block,2026-02-01,2026-02-28,5.00,10.00,50',

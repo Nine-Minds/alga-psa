@@ -1363,5 +1363,15 @@
     "doc": "sdk/docs/openapi/alga-openapi.ee.json",
     "pointer": "/components/schemas/ProductCatalogEntry/properties/default_rate/type",
     "reason": "A product created by an ordered-quote import has no catalog price yet. Null says so; 0 would be a price. No existing product changes: every other write path still stores a number."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/paths/~1api~1v1~1time-sheets~1{id}~1submit/post/requestBody/content/application~1json/schema/$ref",
+    "reason": "GitHub #3806: the submit body was the untyped WorkV1GenericBody record (any keys, any values), so the spec did not name submission_notes. It now points at a schema generated from the runtime zod shape (submitTimeSheetSchema). Nothing the server accepts changed: the controller already parsed exactly this shape."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1time-sheets~1{id}~1submit/post/requestBody/content/application~1json/schema/$ref",
+    "reason": "GitHub #3806: the submit body was the untyped WorkV1GenericBody record (any keys, any values), so the spec did not name submission_notes. It now points at a schema generated from the runtime zod shape (submitTimeSheetSchema). Nothing the server accepts changed: the controller already parsed exactly this shape."
   }
 ]

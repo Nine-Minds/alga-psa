@@ -339,7 +339,7 @@
         "rating": "Valoración",
         "comment": "Comentario",
         "ticket": "Ticket",
-        "subject": "Ticket / Proyecto"
+        "subject": "Ticket / proyecto"
       },
       "fallbacks": {
         "unknownClient": "Cliente desconocido",
@@ -477,7 +477,7 @@
       "technician": "Técnico",
       "submitted": "Enviado",
       "comment": "Comentario",
-      "subject": "Ticket / Proyecto",
+      "subject": "Ticket / proyecto",
       "answers": "Respuestas"
     },
     "metrics": {

@@ -5,7 +5,7 @@ import { copyFile, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { LocalStorageProvider } from '@alga-psa/storage/providers/LocalStorageProvider';
-import { AMP_BILLING_TABLES, AMP_ENTITY_TABLES } from '@alga-psa/migration-spec';
+import { AMP_BILLING_TABLES } from '@alga-psa/migration-spec';
 import { AmpSqliteReader } from '@alga-psa/migration-sdk';
 
 let storage: LocalStorageProvider, db: Knex, directory: string;
@@ -377,16 +377,18 @@ describe('billing details of a full transfer', () => {
     expect((await activate()).state).toBe('activated');
   }, 180_000);
 
-  it('numbers its declarations uniquely after withdrawing one', async () => {
-    // No products withdraws the catalog statement between the two declared below.
-    const source = randomUUID(), user = randomUUID(), document = randomUUID();
+  it('gives every declaration an id of its own', async () => {
+    const source = randomUUID(), user = randomUUID(), document = randomUUID(), unknown = randomUUID();
     await db('tenants').insert({ tenant: source, client_name: 'Small', email: `owner-${source}@example.invalid`, product_code: 'psa' });
     await db('users').insert({ tenant: source, user_id: user, username: user, email: `${user}@example.invalid`, hashed_password: 'not-a-login', user_type: 'internal' });
     await db('contract_templates').insert({ tenant: source, template_id: randomUUID(), template_name: 'Standard', currency_code: 'USD' });
     await db('documents').insert({ tenant: source, document_id: document, document_name: 'Datasheet', user_id: user, created_by: user });
-    await db('document_associations').insert({ tenant: source, association_id: randomUUID(), document_id: document, entity_type: 'product', entity_id: randomUUID() });
+    // A kind of record nobody files documents under any more, and one nothing is known about.
+    await db('document_associations').insert({ tenant: source, association_id: randomUUID(), document_id: document, entity_type: 'billing_plan', entity_id: randomUUID() });
+    await db('documents').insert({ tenant: source, document_id: unknown, document_name: 'Notes', user_id: user, created_by: user });
+    await db('document_associations').insert({ tenant: source, association_id: randomUUID(), document_id: unknown, entity_type: 'shipment', entity_id: randomUUID() });
     const { notes } = await exportPackage(source, 'renumbered');
-    expect(blocking(notes)).toEqual(['FINANCIAL_HISTORY_UNSUPPORTED:contract_templates', 'DOCUMENTS_COMMERCIAL:undefined', 'PARENT_UNAVAILABLE:document_links']);
+    expect(blocking(notes).sort()).toEqual(['DOCUMENTS_COMMERCIAL:undefined', 'FINANCIAL_HISTORY_UNSUPPORTED:contract_templates', 'PARENT_UNAVAILABLE:document_links', 'PARENT_UNAVAILABLE:document_links']);
     expect(new Set(notes.map(note => note.packageRecordId)).size).toBe(notes.length);
   });
 
@@ -429,7 +431,7 @@ describe('billing details of a full transfer', () => {
     expect(await db('quotes').where({ tenant: target })).toEqual([expect.objectContaining({ quote_number: 'Q-1', status: 'accepted', opportunity_id: null })]);
   }, 180_000);
 
-  it('leaves products and their prices out, as its catalog statement says', async () => {
+  it('carries products with their prices, and every record that names one', async () => {
     const source = randomUUID(), id = await seed(source), product = randomUUID();
     const add = (table: string, row: Record<string, unknown>) => db(table).insert({ ...row, tenant: source });
     const measured = async () => (await estimateExportMemory(db, source, { includeBilling: true })).rows;
@@ -438,8 +440,8 @@ describe('billing details of a full transfer', () => {
     await add('service_catalog', { service_id: product, service_name: 'Firewall 9000', item_kind: 'product', custom_service_type_id: id.serviceType, billing_method: 'usage', default_rate: 500, sku: 'FW-9000', cost: 300, cost_currency: 'USD' });
     await add('service_prices', { service_id: product, currency_code: 'USD', rate: 500 });
     await add('service_catalog_mode_defaults', { service_id: product, billing_mode: 'usage', currency_code: 'USD', rate: 500 });
-    expect(await measured()).toBe(rows);
-    // Records that name the product: each travels without it, or is declared as left out.
+    // The memory check counts what the export reads.
+    expect(await measured()).toBe(rows + 3);
     await db('invoice_charges').where({ tenant: source, item_id: id.credit }).update({ service_id: product });
     await db('project_tasks').where({ tenant: source, task_id: id.task }).update({ service_id: product });
     await add('contract_line_services', { contract_line_id: id.line, service_id: product, quantity: 1 });
@@ -447,22 +449,28 @@ describe('billing details of a full transfer', () => {
     const { path, notes } = await exportPackage(source, 'products');
     const reader = new AmpSqliteReader(path);
     try {
-      expect(reader.allRows('services').map(row => row.name).sort()).toEqual(['Project hour', 'Support hour']);
-      expect(reader.allRows('service_prices').map(row => row.rate_minor)).toEqual([9900]);
-      expect(reader.allRows('service_mode_prices')).toHaveLength(1);
-      expect(reader.allRows('contract_line_services')).toHaveLength(1);
-      expect(reader.allRows('invoice_charges').find(row => row.description === 'Goodwill')).toMatchObject({ service_package_record_id: null });
-      expect(reader.allRows('exclusions')).toContainEqual(expect.objectContaining({ package_record_id: 'commercial-catalog-excluded', reason: 'commercial' }));
-      for (const entity of AMP_ENTITY_TABLES) expect(JSON.stringify(reader.allRows(entity)), entity).not.toMatch(/Firewall 9000|FW-9000/);
+      expect(reader.allRows('services').map(row => [row.name, row.item_kind]).sort()).toEqual([['Firewall 9000', 'product'], ['Project hour', 'service'], ['Support hour', 'service']]);
+      expect(reader.allRows('exclusions').map(row => row.package_record_id)).not.toContain('commercial-catalog-excluded');
     } finally { reader.close(); }
-    expect(blocking(notes).sort()).toEqual(['PARENT_UNAVAILABLE:contract_line_services', 'REFERENCE_CLEARED:invoice_charges', 'REFERENCE_CLEARED:work_items']);
-    expect((await preflightWorkspaceTransfer(db, path, randomUUID())).issues.map(issue => issue.code)).toEqual(['TRANSFER_EXCLUSIONS']);
+    expect(blocking(notes)).toEqual([]);
+    expect(await preflightWorkspaceTransfer(db, path, randomUUID())).toMatchObject({ state: 'ready', issues: [] });
 
-    // The co-managed export keeps the catalog rows it has always had, without rates, SKU or cost.
+    // The co-managed export keeps the catalog rows it has always had, without rates, SKU, cost or what makes one a product.
     const coManaged = await new AmpExportService(db, source).exportWorkspace(), shared = new AmpSqliteReader(coManaged.path);
     try {
-      expect(shared.allRows('services').find(row => row.name === 'Firewall 9000')).toMatchObject({ default_rate: null, sku: null, cost_minor: null });
+      expect(shared.allRows('services').find(row => row.name === 'Firewall 9000')).toMatchObject({ default_rate: null, sku: null, cost_minor: null, item_kind: null });
+      expect(shared.allRows('exclusions')).toContainEqual(expect.objectContaining({ package_record_id: 'commercial-catalog-excluded', reason: 'commercial' }));
     } finally { shared.close(); await coManaged.dispose(); }
+
+    const { target, activate } = await transfer(path);
+    const own = (table: string) => db(table).where({ tenant: target });
+    const restored = await own('service_catalog').where({ service_name: 'Firewall 9000' }).first();
+    expect(restored).toMatchObject({ item_kind: 'product', sku: 'FW-9000', default_rate: '500', cost: '300' });
+    expect(await own('service_prices').where({ service_id: restored.service_id })).toEqual([expect.objectContaining({ rate: 500, currency_code: 'USD' })]);
+    expect((await own('invoice_charges').where({ description: 'Goodwill' }).first()).service_id).toBe(restored.service_id);
+    expect((await own('project_tasks').first()).service_id).toBe(restored.service_id);
+    expect(await own('contract_line_services').where({ service_id: restored.service_id })).toHaveLength(1);
+    expect((await activate()).state).toBe('activated');
   }, 180_000);
 
   it('refuses a tenant whose billing has a table or a column AMP does not carry', async () => {
@@ -470,14 +478,10 @@ describe('billing details of a full transfer', () => {
     const add = (table: string, row: Record<string, unknown>) => db(table).insert({ ...row, tenant: source });
     // What is added, how it is removed, and the area the declaration names when it is a whole table.
     const unsupported: Array<[string, () => Promise<unknown>, () => Promise<unknown>, string?]> = [
-      ['ticket_materials', () => add('ticket_materials', { ticket_id: id.ticket, client_id: id.client, service_id: id.service, quantity: 1, rate: 100, currency_code: 'USD' }), () => db('ticket_materials').where({ tenant: source }).delete(), 'materials'],
       ['discounts', () => add('discounts', { discount_id: randomUUID(), discount_name: 'Loyalty', discount_type: 'percentage', value: 5, start_date: '2026-01-01', is_active: true }), () => db('discounts').where({ tenant: source }).delete(), 'discounts'],
-      ['invoice_templates', () => add('invoice_templates', { name: 'Own layout', version: 1, templateAst: {} }), () => db('invoice_templates').where({ tenant: source }).delete(), 'billing_layouts'],
       // These name no tenant of their own; it is their tax rate's.
       ['tax_holidays', () => db('tax_holidays').insert({ tax_holiday_id: randomUUID(), tax_rate_id: id.rate, start_date: '2026-11-01', end_date: '2026-11-30' }), () => db('tax_holidays').where({ tax_rate_id: id.rate }).delete(), 'special_tax_rules'],
       ['tax_rate_thresholds', () => db('tax_rate_thresholds').insert({ tax_rate_threshold_id: randomUUID(), tax_rate_id: id.rate, min_amount: 0, rate: 2 }), () => db('tax_rate_thresholds').where({ tax_rate_id: id.rate }).delete(), 'special_tax_rules'],
-      ['vendor_bills', async () => { await add('vendors', { vendor_id: source, vendor_name: 'Distributor' }); await add('vendor_bills', { vendor_id: source, bill_number: 'B-1', bill_date: '2026-10-01' }); },
-        async () => { await db('vendor_bills').where({ tenant: source }).delete(); await db('vendors').where({ tenant: source }).delete(); }, 'purchasing'],
       ['contract_assignment_unit_pricing_revisions', () => add('contract_assignment_unit_pricing_revisions', { client_contract_id: id.assignment, contract_line_id: id.line, service_id: id.service, config_id: id.config, quantity: 5, effective_period_start: '2026-11-01' }),
         () => db('contract_assignment_unit_pricing_revisions').where({ tenant: source }).delete(), 'contract_pricing'],
       // A column of a record whose other fields travel.
@@ -494,7 +498,7 @@ describe('billing details of a full transfer', () => {
       const { path, notes } = await exportPackage(source, `unsupported-${entity}`);
       expect(blocking(notes)).toEqual([`FINANCIAL_HISTORY_UNSUPPORTED:${named ?? entity}`]);
       // The records of a carried type arrive, so the declaration names what does not.
-      const gap = exportRestoreVerdict({ formats: ['amp'], rowCounts: {}, exclusions: notes }).reasons.find(reason => reason.category === 'money' && reason.code !== 'PRODUCT_CATALOG');
+      const gap = exportRestoreVerdict({ formats: ['amp'], rowCounts: {}, exclusions: notes }).reasons.find(reason => reason.category === 'money');
       expect(gap?.fields, entity).toBe(named ? undefined : { invoice_charges: 'adjustment_source', quote_activities: 'record_links' }[entity]);
       const target = randomUUID(), refused = await preflightWorkspaceTransfer(db, path, target);
       expect(refused.issues.map(issue => issue.code), entity).toEqual(['TRANSFER_EXCLUSIONS']);
@@ -533,14 +537,10 @@ describe('billing details of a full transfer', () => {
       uncarried.push(...uncarriedBillingColumns(entity, Object.keys(await db(table).columnInfo())).map(column => `${table}.${column}`));
     }
     expect(uncarried.sort()).toEqual([
-      'client_billing_profiles.invoice_template_id', 'client_contracts.template_contract_id', 'credit_tracking.refund_origin_leg_id',
+      'client_contracts.template_contract_id', 'credit_tracking.refund_origin_leg_id',
       'hour_blocks.issuance_id', 'hour_blocks.replenishment_bucket_usage_id',
-      'invoice_charge_details.effective_pricing', 'invoice_charges.adjustment_source_id', 'invoice_charges.so_line_id',
-      'invoices.custom_fields', 'invoices.refund_origin_leg_id', 'invoices.template_id',
-      'quote_items.image_document_id', 'quote_items.image_file_id', 'quote_items.image_hidden', 'quotes.template_id',
-      'service_catalog.barcode', 'service_catalog.is_license', 'service_catalog.license_billing_cadence', 'service_catalog.license_term',
-      'service_catalog.manufacturer', 'service_catalog.product_category', 'service_catalog.vendor',
-      'transactions.refund_origin_leg_id',
+      'invoice_charge_details.effective_pricing', 'invoice_charges.adjustment_source_id',
+      'invoices.custom_fields', 'invoices.refund_origin_leg_id', 'transactions.refund_origin_leg_id',
     ]);
     expect(uncarried.filter(column => !Object.hasOwn(BILLING_DETAIL_OF, column.split('.')[1])), 'details an admin cannot be told by name').toEqual([]);
     for (const table of Object.keys(UNCARRIED_PARENT_SCOPED_TABLES)) expect(await db.schema.hasTable(table), table).toBe(true);

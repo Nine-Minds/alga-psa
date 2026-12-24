@@ -115,8 +115,8 @@
     "description": "Hoofkomponent van die batekontrolepaneel wat die batekoppelvlak aan die kliëntkant vertoon"
   },
   "assetDashboardClient": {
-    "title": "Kliëntkomponent van die batekontrolepaneel",
-    "description": "Hoofblad vir die batelys met filters, tabel- en roosteraansigte, grootmaataksies en sypanele",
+    "title": "Batewerkruimte",
+    "description": "Werk op groot skaal met filters, gestoorde aansigte en grootmaataksies.",
     "reflection": {
       "label": "Batekontrolepaneel"
     },

@@ -358,7 +358,7 @@ export function VisibilityGroupsSettings() {
     <div className="space-y-8">
       <Card>
         <CardHeader>
-          <CardTitle>{t('clientSettings.visibilityGroups.title', 'Visibility Groups')}</CardTitle>
+          <CardTitle>{t('clientSettings.visibilityGroups.title', 'Visibility groups')}</CardTitle>
           <CardDescription>
             {t('clientSettings.visibilityGroups.description', 'Manage which ticket boards each client portal contact can access.')}
           </CardDescription>

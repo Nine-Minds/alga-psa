@@ -60,7 +60,7 @@ export default function EmployeeUtilizationView({ range, onWindowLoaded }: { ran
 
   const emptyText = t('reportsPage.empty.noData', { defaultValue: 'No data for this report.' });
   const noCapacityText = t('reportsPage.empty.noCapacity', { defaultValue: 'n/a — no capacity set' });
-  const printTitle = t('reportsPage.reportCatalog.employeeUtilization.title', { defaultValue: 'Employee Utilization' });
+  const printTitle = t('reportsPage.reportCatalog.employeeUtilization.title', { defaultValue: 'Employee utilization' });
   const printSubtitle = rangeSubtitle(report, t, formatDay);
   const formatPercent = (value: number | null) => (value === null ? noCapacityText : `${value}%`);
   const formatCapacity = (value: number | null) => (value === null ? noCapacityText : formatHours(value));
@@ -186,7 +186,7 @@ export function buildCsv(report: EmployeeUtilizationReport, t: TranslateFn): Csv
     filename: csvFilename(['employee-utilization', rangeFilenamePart(report)]),
     sections: [
       {
-        title: t('reportsPage.reportCatalog.employeeUtilization.title', { defaultValue: 'Employee Utilization' }),
+        title: t('reportsPage.reportCatalog.employeeUtilization.title', { defaultValue: 'Employee utilization' }),
         headers: [t('reportsPage.table.metric', { defaultValue: 'Metric' }), t('reportsPage.table.value', { defaultValue: 'Value' })],
         rows: [
           [t('reportsPage.metrics.activeUsers', { defaultValue: 'Active users' }), report.summary.activeUsers],

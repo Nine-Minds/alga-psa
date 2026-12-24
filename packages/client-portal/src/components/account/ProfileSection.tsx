@@ -160,7 +160,7 @@ export default function ProfileSection() {
         <div className="space-y-6">
           <div>
             <label htmlFor="name" className="block text-sm font-medium mb-1">
-              {tProfile('clientSettings.fields.clientName', 'Client Name')} *
+              {tProfile('clientSettings.fields.clientName', 'Client name')} *
             </label>
             <Input
               id="name"
@@ -180,7 +180,7 @@ export default function ProfileSection() {
 
           <div>
             <label htmlFor="email" className="block text-sm font-medium mb-1">
-              {tProfile('profile.fields.email', 'Email Address')} *
+              {tProfile('profile.fields.email', 'Email address')} *
             </label>
             <Input
               id="email"
@@ -201,7 +201,7 @@ export default function ProfileSection() {
 
           <div>
             <label htmlFor="phone" className="block text-sm font-medium mb-1">
-              {tProfile('profile.fields.phone', 'Phone Number')}
+              {tProfile('profile.fields.phone', 'Phone number')}
             </label>
             <Input
               id="phone"

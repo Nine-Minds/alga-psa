@@ -50,8 +50,8 @@ export function AssetCommandPalette({
   const registerPalette = useRegisterUIComponent({
     id: 'asset-command-palette',
     type: 'dialog',
-    label: t('assetCommandPalette.register.label', { defaultValue: 'Asset Command Palette' }),
-    title: t('assetCommandPalette.register.title', { defaultValue: 'Asset Command Palette' }),
+    label: t('assetCommandPalette.register.label', { defaultValue: 'Asset command palette' }),
+    title: t('assetCommandPalette.register.title', { defaultValue: 'Asset command palette' }),
     open: isOpen
   });
 
@@ -148,7 +148,7 @@ export function AssetCommandPalette({
       hideCloseButton
       draggable={false}
       className="max-w-2xl"
-      title={t('assetCommandPalette.title', { defaultValue: 'Command Palette' })}
+      title={t('assetCommandPalette.title', { defaultValue: 'Command palette' })}
     >
       <div
         className="flex flex-col gap-4"

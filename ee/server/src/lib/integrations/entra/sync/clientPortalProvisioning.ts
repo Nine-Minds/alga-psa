@@ -11,8 +11,12 @@ import {
   assertClientPortalContactAvailable,
   lockClientPortalMutations,
   resolveInitialPortalRoleId,
+  setUserRoles,
   syncContactClientAdminFlagsForUserLinkChange,
+  tenantDb,
 } from '@alga-psa/db';
+import { UserSession } from '@alga-psa/db/models/UserSession';
+import type { Knex } from 'knex';
 import {
   OAuthAccountLinkConflictError,
   upsertOAuthAccountLink,
@@ -135,10 +139,132 @@ function matchesOwningClientScope(
 }
 
 function parseEntraMetadata(value: unknown): EntraMetadata {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    return {};
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    return value as EntraMetadata;
   }
-  return value as EntraMetadata;
+  if (typeof value === 'string' && value.trim().length > 0) {
+    try {
+      const parsed = JSON.parse(value);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        return parsed as EntraMetadata;
+      }
+    } catch {
+      return {};
+    }
+  }
+  return {};
+}
+
+/**
+ * Returns true strictly when a client portal user row represents an account
+ * cleanly released from a prior client by S10 transfer block
+ * (`is_inactive = true`, `contact_id = null`, `clientId = null`,
+ * `lifecycle = { state: 'deactivated', owner: 'entra_sync', reason: 'transferred_out' }`,
+ * and matching Entra tenant + object IDs).
+ */
+export function isReleasedTransferredOutPortalUser(
+  row: {
+    is_inactive?: unknown;
+    contact_id?: unknown;
+    client_portal_entra_metadata?: unknown;
+  },
+  expected: {
+    entraTenantId: string;
+    entraObjectId: string;
+  }
+): boolean {
+  if (!Boolean(row.is_inactive)) {
+    return false;
+  }
+  if (normalizeOptionalId(row.contact_id) !== null) {
+    return false;
+  }
+
+  const metadata = parseEntraMetadata(row.client_portal_entra_metadata);
+  if (metadata.managed !== true) {
+    return false;
+  }
+  if (normalizeOptionalId(metadata.clientId) !== null) {
+    return false;
+  }
+  if (
+    metadata.lifecycle?.state !== 'deactivated' ||
+    metadata.lifecycle?.owner !== 'entra_sync' ||
+    metadata.lifecycle?.reason !== 'transferred_out'
+  ) {
+    return false;
+  }
+
+  const existingTenantId = normalizeEntraId(
+    typeof metadata.entraTenantId === 'string' ? metadata.entraTenantId : null
+  );
+  const expectedTenantId = normalizeEntraId(expected.entraTenantId);
+  if (!existingTenantId || !expectedTenantId || existingTenantId !== expectedTenantId) {
+    return false;
+  }
+
+  const existingObjectId = normalizeEntraId(
+    typeof metadata.entraObjectId === 'string' ? metadata.entraObjectId : null
+  );
+  const expectedObjectId = normalizeEntraId(expected.entraObjectId);
+  if (!existingObjectId || !expectedObjectId || existingObjectId !== expectedObjectId) {
+    return false;
+  }
+
+  return true;
+}
+
+/**
+ * Clears `client_portal_user_billing_profiles` rows for a client portal user
+ * scoped either to `clientId` (`mode: 'for_client'`) or to every client OTHER
+ * than `clientId` (`mode: 'not_for_client'`).
+ */
+export async function clearBillingProfileRestrictionsInTrx(
+  trx: Knex.Transaction,
+  params: {
+    tenantId: string;
+    userId: string;
+    mode: 'for_client' | 'not_for_client';
+    clientId: string;
+  }
+): Promise<number> {
+  const db = tenantDb(trx, params.tenantId);
+  const query = db
+    .table('client_portal_user_billing_profiles as access')
+    .where({ 'access.user_id': params.userId })
+    .select(['access.billing_profile_id']);
+  db.tenantJoin(
+    query,
+    'client_billing_profiles as p',
+    'p.billing_profile_id',
+    'access.billing_profile_id',
+    { rootTenantColumn: 'access.tenant' }
+  );
+  if (params.mode === 'for_client') {
+    query.where({ 'p.client_id': params.clientId });
+  } else {
+    query.whereNot('p.client_id', params.clientId);
+  }
+
+  const rows = (await query) as Array<{ billing_profile_id?: unknown }>;
+  const profileIds = Array.from(
+    new Set(
+      (Array.isArray(rows) ? rows : [])
+        .map((row) => normalizeOptionalId(row?.billing_profile_id))
+        .filter((id): id is string => id !== null)
+    )
+  );
+  if (profileIds.length === 0) {
+    return 0;
+  }
+
+  const deleted = await db
+    .table('client_portal_user_billing_profiles')
+    .where({ user_id: params.userId })
+    .whereIn('billing_profile_id', profileIds)
+    .del();
+
+  return typeof deleted === 'number' ? deleted : profileIds.length;
 }
 
 function shouldReactivateUser(isInactive: boolean, metadataRaw: unknown): boolean {
@@ -180,6 +306,82 @@ export function evaluateClientPortalProvisioningEligibility(
     return { eligible: false, reason: 'missing_entitlement' };
   }
   return { eligible: true, reason: 'eligible' };
+}
+
+/**
+ * Revokes all active durable sessions for a client portal user via the owning
+ * `UserSession` service (`UserSession.revokeAllForUser`), purges any
+ * unconsumed one-time portal domain session tokens (`portal_domain_session_otts`),
+ * and invalidates any unused `password_reset_tokens` rows inside the caller's
+ * transaction so neither a pending OTT nor an older password-reset token can
+ * mint a fresh session or regain access after revocation or re-activation.
+ */
+export async function revokeClientPortalUserSessionsInTrx(
+  trx: Knex.Transaction,
+  tenantId: string,
+  userId: string,
+  deps?: {
+    revokeAllSessionsForUser?: (
+      tenantId: string,
+      userId: string,
+      trx: Knex.Transaction
+    ) => Promise<number>;
+  }
+): Promise<{
+  sessionsRevoked: number;
+  ottsCleared: number;
+  passwordResetTokensInvalidated: number;
+}> {
+  const revokeSessions =
+    deps?.revokeAllSessionsForUser ??
+    ((tenant: string, uid: string, tx: Knex.Transaction) =>
+      UserSession.revokeAllForUser(tenant, uid, tx));
+
+  const sessionsRevoked = await revokeSessions(tenantId, userId, trx);
+  const db = tenantDb(trx, tenantId);
+  const deletedOtts = await db
+    .table('portal_domain_session_otts')
+    .where({ user_id: userId })
+    .whereNull('consumed_at')
+    .del();
+
+  const openResetTokens = (await db
+    .table('password_reset_tokens')
+    .where({ user_id: userId })
+    .whereNull('used_at')
+    .select(['token_id', 'metadata'])) as Array<{ token_id?: unknown; metadata?: unknown }>;
+
+  let passwordResetTokensInvalidated = 0;
+  if (Array.isArray(openResetTokens) && openResetTokens.length > 0) {
+    const nowIso = new Date().toISOString();
+    for (const tokenRow of openResetTokens) {
+      const tokenId = normalizeOptionalId(tokenRow?.token_id);
+      if (!tokenId) {
+        continue;
+      }
+      const mergedMetadata = {
+        ...parseEntraMetadata(tokenRow.metadata),
+        invalidated: true,
+        invalidated_at: nowIso,
+        reason: 'entra_portal_access_revoked',
+      };
+      const updated = await db
+        .table('password_reset_tokens')
+        .where({ token_id: tokenId, user_id: userId })
+        .whereNull('used_at')
+        .update({
+          used_at: trx.fn.now(),
+          metadata: trx.raw('?::jsonb', [JSON.stringify(mergedMetadata)]),
+        });
+      passwordResetTokensInvalidated += typeof updated === 'number' ? updated : 1;
+    }
+  }
+
+  return {
+    sessionsRevoked: Number(sessionsRevoked || 0),
+    ottsCleared: typeof deletedOtts === 'number' ? deletedOtts : 0,
+    passwordResetTokensInvalidated,
+  };
 }
 
 export async function handleIneligibleClientPortalLifecycle(
@@ -275,6 +477,8 @@ export async function handleIneligibleClientPortalLifecycle(
           updatedAt: new Date().toISOString(),
         },
       };
+      await revokeClientPortalUserSessionsInTrx(trx, context.tenantId, String(existing.user_id));
+
       await trx('users')
         .where({
           tenant: context.tenantId,
@@ -340,6 +544,7 @@ export async function handleEligibleClientPortalProvisioning(
           : null;
         let matchedUserRow = existingForContact[0] ?? null;
         let attachMatchedUserToContact = false;
+        let isReleasedTransferAdoption = false;
 
         if (matchedUserRow) {
           const contactUserMetadataConflict = detectMetadataIdentityConflict(
@@ -404,6 +609,58 @@ export async function handleEligibleClientPortalProvisioning(
             userId = String(byEmailRows[0].user_id);
             matchedUserRow = byEmailRows[0];
             attachMatchedUserToContact = true;
+            isReleasedTransferAdoption = isReleasedTransferredOutPortalUser(byEmailRows[0], {
+              entraTenantId: user.entraTenantId,
+              entraObjectId: user.entraObjectId,
+            });
+          }
+        }
+
+        const normalizedExpectedTenantId = normalizeEntraId(user.entraTenantId);
+        const normalizedExpectedObjectId = normalizeEntraId(user.entraObjectId);
+
+        // If still unmatched (e.g., email changed between an unentitled A -> B transfer
+        // and later destination entitlement), locate a verified released transferred-out
+        // client portal user for this exact Entra identity.
+        if (!userId && normalizedExpectedTenantId && normalizedExpectedObjectId) {
+          const releasedByProvenanceRows = await trx('users')
+            .where({
+              tenant: context.tenantId,
+              user_type: 'client',
+              is_inactive: true,
+            })
+            .andWhereRaw(
+              `contact_id IS NULL
+                AND client_portal_entra_metadata->>'managed' = 'true'
+                AND COALESCE(client_portal_entra_metadata->>'clientId', '') = ''
+                AND lower(client_portal_entra_metadata->>'entraTenantId') = ?
+                AND lower(client_portal_entra_metadata->>'entraObjectId') = ?
+                AND client_portal_entra_metadata->'lifecycle'->>'state' = 'deactivated'
+                AND client_portal_entra_metadata->'lifecycle'->>'owner' = 'entra_sync'
+                AND client_portal_entra_metadata->'lifecycle'->>'reason' = 'transferred_out'`,
+              [normalizedExpectedTenantId, normalizedExpectedObjectId]
+            )
+            .select(['user_id', 'email', 'contact_id', 'is_inactive', 'client_portal_entra_metadata'])
+            .orderBy('updated_at', 'desc');
+
+          if (Array.isArray(releasedByProvenanceRows) && releasedByProvenanceRows.length > 1) {
+            return {
+              outcome: 'skipped_conflict',
+              reason: 'oauth_link_conflict',
+            } as ClientPortalProvisioningResult;
+          }
+          if (
+            Array.isArray(releasedByProvenanceRows) &&
+            releasedByProvenanceRows.length === 1 &&
+            isReleasedTransferredOutPortalUser(releasedByProvenanceRows[0], {
+              entraTenantId: user.entraTenantId,
+              entraObjectId: user.entraObjectId,
+            })
+          ) {
+            userId = String(releasedByProvenanceRows[0].user_id);
+            matchedUserRow = releasedByProvenanceRows[0];
+            attachMatchedUserToContact = true;
+            isReleasedTransferAdoption = true;
           }
         }
 
@@ -423,11 +680,10 @@ export async function handleEligibleClientPortalProvisioning(
               userId
             ) ?? null
           );
-          const expectedObjectId = normalizeEntraId(user.entraObjectId);
           if (
             existingProviderAccountId &&
-            expectedObjectId &&
-            existingProviderAccountId !== expectedObjectId
+            normalizedExpectedObjectId &&
+            existingProviderAccountId !== normalizedExpectedObjectId
           ) {
             return {
               outcome: 'skipped_conflict',
@@ -436,7 +692,6 @@ export async function handleEligibleClientPortalProvisioning(
           }
         }
 
-        const normalizedExpectedObjectId = normalizeEntraId(user.entraObjectId);
         const existingMicrosoftLinkQuery = trx('user_auth_accounts')
           .where({
             tenant: context.tenantId,
@@ -460,10 +715,39 @@ export async function handleEligibleClientPortalProvisioning(
 
         const existingMicrosoftLink = await existingMicrosoftLinkQuery.first(['user_id']);
         if (existingMicrosoftLink?.user_id) {
-          return {
-            outcome: 'skipped_conflict',
-            reason: 'oauth_link_conflict',
-          } as ClientPortalProvisioningResult;
+          if (userId) {
+            return {
+              outcome: 'skipped_conflict',
+              reason: 'oauth_link_conflict',
+            } as ClientPortalProvisioningResult;
+          }
+
+          const oauthCandidateRows = await trx('users')
+            .where({
+              tenant: context.tenantId,
+              user_id: String(existingMicrosoftLink.user_id),
+              user_type: 'client',
+            })
+            .select(['user_id', 'email', 'contact_id', 'is_inactive', 'client_portal_entra_metadata'])
+            .orderBy('updated_at', 'desc');
+          const oauthCandidate = Array.isArray(oauthCandidateRows) ? oauthCandidateRows[0] : null;
+          if (
+            oauthCandidate &&
+            isReleasedTransferredOutPortalUser(oauthCandidate, {
+              entraTenantId: user.entraTenantId,
+              entraObjectId: user.entraObjectId,
+            })
+          ) {
+            userId = String(oauthCandidate.user_id);
+            matchedUserRow = oauthCandidate;
+            attachMatchedUserToContact = true;
+            isReleasedTransferAdoption = true;
+          } else {
+            return {
+              outcome: 'skipped_conflict',
+              reason: 'oauth_link_conflict',
+            } as ClientPortalProvisioningResult;
+          }
         }
 
         if (
@@ -488,9 +772,6 @@ export async function handleEligibleClientPortalProvisioning(
         }
 
         if (userId && matchedUserRow) {
-          if (attachMatchedUserToContact) {
-            await assertClientPortalContactAvailable(trx, context.tenantId, 'client', context.contactNameId, userId);
-          }
           const didReactivate = shouldReactivateUser(
             Boolean(matchedUserRow.is_inactive),
             matchedUserRow.client_portal_entra_metadata
@@ -498,6 +779,66 @@ export async function handleEligibleClientPortalProvisioning(
           const existingMetadata = parseEntraMetadata(
             matchedUserRow.client_portal_entra_metadata
           );
+
+          // Resolve default portal role BEFORE mutating user/contact/sessions so an
+          // unresolvable role returns `role_conflict` with zero partial state mutation.
+          let roleIdToAssign: string | null = null;
+          let replaceRoles = false;
+          if (isReleasedTransferAdoption) {
+            const defaultRoleName = (context.defaultRoleName || 'User').trim() || 'User';
+            const resolvedRoleId = await resolveInitialPortalRoleId(
+              trx,
+              context.tenantId,
+              null,
+              defaultRoleName,
+            );
+            if (!resolvedRoleId) {
+              return {
+                outcome: 'skipped_conflict',
+                reason: 'role_conflict',
+              } as ClientPortalProvisioningResult;
+            }
+            roleIdToAssign = resolvedRoleId;
+            replaceRoles = true;
+          } else if (didReactivate) {
+            const existingRole = await trx('user_roles')
+              .where({
+                tenant: context.tenantId,
+                user_id: userId,
+              })
+              .first(['role_id']);
+            if (!existingRole?.role_id) {
+              const defaultRoleName = (context.defaultRoleName || 'User').trim() || 'User';
+              const resolvedRoleId = await resolveInitialPortalRoleId(
+                trx,
+                context.tenantId,
+                null,
+                defaultRoleName,
+              );
+              if (!resolvedRoleId) {
+                return {
+                  outcome: 'skipped_conflict',
+                  reason: 'role_conflict',
+                } as ClientPortalProvisioningResult;
+              }
+              roleIdToAssign = resolvedRoleId;
+            }
+          }
+
+          if (attachMatchedUserToContact) {
+            await assertClientPortalContactAvailable(trx, context.tenantId, 'client', context.contactNameId, userId);
+          }
+
+          if (isReleasedTransferAdoption) {
+            await revokeClientPortalUserSessionsInTrx(trx, context.tenantId, userId);
+            await clearBillingProfileRestrictionsInTrx(trx, {
+              tenantId: context.tenantId,
+              userId,
+              mode: 'not_for_client',
+              clientId: context.clientId,
+            });
+          }
+
           await trx('users')
             .where({
               tenant: context.tenantId,
@@ -514,7 +855,7 @@ export async function handleEligibleClientPortalProvisioning(
                   ? {
                       state: 'active',
                       owner: 'entra_sync',
-                      reason: 'entitlement_restored',
+                      reason: isReleasedTransferAdoption ? 'transfer_entitled' : 'entitlement_restored',
                       updatedAt: new Date().toISOString(),
                     }
                   : existingMetadata.lifecycle ?? null,
@@ -522,7 +863,23 @@ export async function handleEligibleClientPortalProvisioning(
               updated_at: trx.fn.now(),
             });
 
-          if (attachMatchedUserToContact) {
+          if (roleIdToAssign) {
+            if (replaceRoles) {
+              // LEVERAGE: pattern user-roles-write — every user_roles writer goes through @alga-psa/db
+              await setUserRoles(trx, context.tenantId, userId, [roleIdToAssign]);
+            } else {
+              // LEVERAGE: pattern user-roles-write — every user_roles writer goes through @alga-psa/db
+              await addUserRoles(trx, context.tenantId, userId, [roleIdToAssign]);
+            }
+            if (attachMatchedUserToContact) {
+              await syncContactClientAdminFlagsForUserLinkChange(
+                trx,
+                context.tenantId,
+                userId,
+                matchedUserRow?.contact_id ?? null,
+              );
+            }
+          } else if (attachMatchedUserToContact) {
             // Adopting an existing account for this contact changes the link
             // without writing a role, and the roles it already holds are what
             // the contact's portal-admin flag mirrors from now on

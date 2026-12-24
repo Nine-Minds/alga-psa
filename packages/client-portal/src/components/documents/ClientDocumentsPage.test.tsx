@@ -494,7 +494,7 @@ describe('ClientDocumentsPage', () => {
     render(<ClientDocumentsPage />);
 
     await waitFor(() => {
-      expect(screen.getByText('All Documents')).toBeInTheDocument();
+      expect(screen.getByText('All documents')).toBeInTheDocument();
     });
   });
 

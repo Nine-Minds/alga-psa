@@ -5,6 +5,7 @@ import type { DocumentAssociationEntityType, IContact } from '@alga-psa/types';
 import SearchableSelect, { type SelectOption as SearchableSelectOption } from '@alga-psa/ui/components/SearchableSelect';
 import AsyncSearchableSelect, { type SelectOption as AsyncSelectOption } from '@alga-psa/ui/components/AsyncSearchableSelect';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
+import { formatEntityTypeLabel } from '../lib/documentUtils';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useClientPickerSearch } from '@alga-psa/ui/context';
 import { useClientNames } from '@alga-psa/ui/hooks';
@@ -57,13 +58,6 @@ const DEFAULT_ENTITY_TYPES: PickerAssociationEntityType[] = [
   'opportunity',
   'product',
 ];
-
-function formatEntityTypeLabel(entityType: string): string {
-  return entityType
-    .split('_')
-    .map((segment) => segment.charAt(0).toUpperCase() + segment.slice(1))
-    .join(' ');
-}
 
 export default function AssociatedEntityPicker({
   id,

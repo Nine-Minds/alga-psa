@@ -418,7 +418,7 @@
       "assetAging": "{{clientName}} actualisation de l'élément",
       "inboundLead": "{{clientName}} opportunité entrante",
       "renewal": "Renouvellement de {{contractName}}",
-      "tmConversion": "{{clientName}} Conversion de l'accord T&M",
+      "tmConversion": "{{clientName}} conversion de l'accord T&M",
       "whitespace": "{{clientName}} : opportunité {{serviceName}}"
     },
     "suggestions": {

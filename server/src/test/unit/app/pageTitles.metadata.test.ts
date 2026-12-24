@@ -90,14 +90,14 @@ describe('route title metadata coverage', () => {
 
   it('T003: Client Portal layout exports the client portal title template', () => {
     const content = read('server/src/app/client-portal/layout.tsx');
-    expect(content).toContain("defaultValue: '%s | Client Portal'");
-    expect(content).toContain("defaultValue: 'Dashboard | Client Portal'");
+    expect(content).toContain("defaultValue: '%s | Client portal'");
+    expect(content).toContain("defaultValue: 'Dashboard | Client portal'");
   });
 
   it('T004: Auth layout exports the AlgaPSA auth title template', () => {
     const content = read('server/src/app/auth/layout.tsx');
     expect(content).toContain("template: '%s | AlgaPSA'");
-    expect(content).toContain("defaultValue: 'Sign In | AlgaPSA'");
+    expect(content).toContain("defaultValue: 'Sign in | AlgaPSA'");
   });
 
   it('T005: Static layout translates the AlgaPSA default title', () => {
@@ -116,43 +116,43 @@ describe('route title metadata coverage', () => {
       ['server/src/app/msp/contacts/page.tsx', 'Contacts'],
       ['server/src/app/msp/interactions/page.tsx', 'Interactions'],
       ['server/src/app/msp/projects/page.tsx', 'Projects'],
-      ['server/src/app/msp/projects/templates/layout.tsx', 'Project Templates'],
+      ['server/src/app/msp/projects/templates/layout.tsx', 'Project templates'],
       ['server/src/app/msp/assets/page.tsx', 'Assets'],
-      ['server/src/app/msp/assets/automation/page.tsx', 'Asset Automation'],
-      ['server/src/app/msp/assets/imports/page.tsx', 'Asset Imports'],
-      ['server/src/app/msp/assets/integrations/page.tsx', 'Asset Integrations'],
-      ['server/src/app/msp/assets/maintenance/page.tsx', 'Asset Maintenance'],
-      ['server/src/app/msp/assets/policies/page.tsx', 'Asset Policies'],
+      ['server/src/app/msp/assets/automation/page.tsx', 'Asset automation'],
+      ['server/src/app/msp/assets/imports/page.tsx', 'Asset imports'],
+      ['server/src/app/msp/assets/integrations/page.tsx', 'Asset integrations'],
+      ['server/src/app/msp/assets/maintenance/page.tsx', 'Asset maintenance'],
+      ['server/src/app/msp/assets/policies/page.tsx', 'Asset policies'],
       ['server/src/app/msp/billing/credits/page.tsx', 'Credits'],
-      ['server/src/app/msp/time-entry/page.tsx', 'Time Entry'],
-      ['server/src/app/msp/time-sheet-approvals/page.tsx', 'Timesheet Approvals'],
+      ['server/src/app/msp/time-entry/page.tsx', 'Time entry'],
+      ['server/src/app/msp/time-sheet-approvals/page.tsx', 'Timesheet approvals'],
       ['server/src/app/msp/chat/page.tsx', 'Chat'],
-      ['server/src/app/msp/email-logs/page.tsx', 'Email Logs'],
+      ['server/src/app/msp/email-logs/page.tsx', 'Email logs'],
       ['server/src/app/msp/schedule/page.tsx', 'Schedule'],
       ['server/src/app/msp/jobs/page.tsx', 'Jobs'],
-      ['server/src/app/msp/technician-dispatch/page.tsx', 'Technician Dispatch'],
+      ['server/src/app/msp/technician-dispatch/page.tsx', 'Technician dispatch'],
       ['server/src/app/msp/surveys/page.tsx', 'Surveys'],
-      ['server/src/app/msp/surveys/dashboard/page.tsx', 'Survey Dashboard'],
-      ['server/src/app/msp/surveys/analytics/page.tsx', 'Survey Analytics'],
-      ['server/src/app/msp/surveys/responses/page.tsx', 'Survey Responses'],
-      ['server/src/app/msp/surveys/settings/page.tsx', 'Survey Settings'],
-      ['server/src/app/msp/workflow-editor/page.tsx', 'Workflow Editor'],
-      ['server/src/app/msp/workflow-editor/new/page.tsx', 'New Workflow'],
-      ['server/src/app/msp/workflow-control/page.tsx', 'Workflow Control'],
+      ['server/src/app/msp/surveys/dashboard/page.tsx', 'Survey dashboard'],
+      ['server/src/app/msp/surveys/analytics/page.tsx', 'Survey analytics'],
+      ['server/src/app/msp/surveys/responses/page.tsx', 'Survey responses'],
+      ['server/src/app/msp/surveys/settings/page.tsx', 'Survey settings'],
+      ['server/src/app/msp/workflow-editor/page.tsx', 'Workflow editor'],
+      ['server/src/app/msp/workflow-editor/new/page.tsx', 'New workflow'],
+      ['server/src/app/msp/workflow-control/page.tsx', 'Workflow control'],
       ['server/src/app/msp/workflows/page.tsx', 'Workflows'],
-      ['server/src/app/msp/settings/extensions/layout.tsx', 'Extension Settings'],
-      ['server/src/app/msp/settings/notifications/layout.tsx', 'Notification Settings'],
-      ['server/src/app/msp/settings/sla/layout.tsx', 'SLA Settings'],
-      ['server/src/app/msp/security-settings/page.tsx', 'Security Settings'],
+      ['server/src/app/msp/settings/extensions/layout.tsx', 'Extension settings'],
+      ['server/src/app/msp/settings/notifications/layout.tsx', 'Notification settings'],
+      ['server/src/app/msp/settings/sla/layout.tsx', 'SLA settings'],
+      ['server/src/app/msp/security-settings/page.tsx', 'Security settings'],
       ['server/src/app/msp/extensions/layout.tsx', 'Extensions'],
       ['server/src/app/msp/reports/page.tsx', 'Reports'],
-      ['server/src/app/msp/user-activities/page.tsx', 'User Activities'],
+      ['server/src/app/msp/user-activities/page.tsx', 'User activities'],
       ['server/src/app/msp/onboarding/layout.tsx', 'Onboarding'],
-      ['server/src/app/msp/share_document/page.tsx', 'Share Document'],
+      ['server/src/app/msp/share_document/page.tsx', 'Share document'],
       ['server/src/app/msp/test/layout.tsx', 'Test'],
-      ['server/src/app/msp/test/ui-kit/layout.tsx', 'UI Kit'],
-      ['server/src/app/msp/test/collab/page.tsx', 'Collaboration Test'],
-      ['server/src/app/msp/test/onboarding/layout.tsx', 'Onboarding Test'],
+      ['server/src/app/msp/test/ui-kit/layout.tsx', 'UI kit'],
+      ['server/src/app/msp/test/collab/page.tsx', 'Collaboration test'],
+      ['server/src/app/msp/test/onboarding/layout.tsx', 'Onboarding test'],
     ] as const;
 
     for (const [relativePath, title] of staticMspRoutes) {
@@ -162,12 +162,12 @@ describe('route title metadata coverage', () => {
 
   it('T007: dynamic MSP routes with static fallback titles use generateMetadata', () => {
     const dynamicMspRoutes = [
-      ['server/src/app/msp/tickets/[id]/page.tsx', 'Ticket Details'],
-      ['server/src/app/msp/clients/[id]/page.tsx', 'Client Details'],
-      ['server/src/app/msp/contacts/[id]/page.tsx', 'Contact Details'],
-      ['server/src/app/msp/contacts/[id]/activity/page.tsx', 'Contact Activity'],
-      ['server/src/app/msp/projects/[id]/page.tsx', 'Project Details'],
-      ['server/src/app/msp/assets/[asset_id]/page.tsx', 'Asset Details'],
+      ['server/src/app/msp/tickets/[id]/page.tsx', 'Ticket details'],
+      ['server/src/app/msp/clients/[id]/page.tsx', 'Client details'],
+      ['server/src/app/msp/contacts/[id]/page.tsx', 'Contact details'],
+      ['server/src/app/msp/contacts/[id]/activity/page.tsx', 'Contact activity'],
+      ['server/src/app/msp/projects/[id]/page.tsx', 'Project details'],
+      ['server/src/app/msp/assets/[asset_id]/page.tsx', 'Asset details'],
       // One URL per report; an inaccessible id falls back to the plain hub title rather than naming itself.
       ['server/src/app/msp/reports/[reportId]/page.tsx', 'Reports'],
     ] as const;
@@ -179,14 +179,14 @@ describe('route title metadata coverage', () => {
 
   it('T007b: dynamic MSP routes with static-only titles translate them via generateMetadata', () => {
     const staticDynamicRoutes = [
-      ['server/src/app/msp/projects/templates/[templateId]/layout.tsx', 'Template Details'],
+      ['server/src/app/msp/projects/templates/[templateId]/layout.tsx', 'Template details'],
       ['server/src/app/msp/time-entry/timesheet/[id]/page.tsx', 'Timesheet'],
-      ['server/src/app/msp/surveys/responses/[id]/page.tsx', 'Response Details'],
-      ['server/src/app/msp/workflow-editor/[workflowId]/page.tsx', 'Edit Workflow'],
-      ['server/src/app/msp/workflows/runs/[runId]/layout.tsx', 'Workflow Run'],
-      ['server/src/app/msp/settings/extensions/[id]/layout.tsx', 'Extension Settings'],
-      ['server/src/app/msp/settings/extensions/[id]/settings/layout.tsx', 'Extension Configuration'],
-      ['server/src/app/msp/extensions/[id]/debug/layout.tsx', 'Extension Debug'],
+      ['server/src/app/msp/surveys/responses/[id]/page.tsx', 'Response details'],
+      ['server/src/app/msp/workflow-editor/[workflowId]/page.tsx', 'Edit workflow'],
+      ['server/src/app/msp/workflows/runs/[runId]/layout.tsx', 'Workflow run'],
+      ['server/src/app/msp/settings/extensions/[id]/layout.tsx', 'Extension settings'],
+      ['server/src/app/msp/settings/extensions/[id]/settings/layout.tsx', 'Extension configuration'],
+      ['server/src/app/msp/extensions/[id]/debug/layout.tsx', 'Extension debug'],
     ] as const;
 
     for (const [relativePath, title] of staticDynamicRoutes) {
@@ -276,8 +276,8 @@ describe('route title metadata coverage', () => {
 
   it('T009: dynamic Client Portal routes with data-driven titles use generateMetadata', () => {
     const dynamicClientPortalRoutes = [
-      ['server/src/app/client-portal/tickets/[ticketId]/page.tsx', 'Ticket Details'],
-      ['server/src/app/client-portal/projects/[projectId]/page.tsx', 'Project Details'],
+      ['server/src/app/client-portal/tickets/[ticketId]/page.tsx', 'Ticket details'],
+      ['server/src/app/client-portal/projects/[projectId]/page.tsx', 'Project details'],
     ] as const;
 
     for (const [relativePath, title] of dynamicClientPortalRoutes) {
@@ -287,12 +287,12 @@ describe('route title metadata coverage', () => {
 
   it('T009b: dynamic Client Portal routes with static-only titles translate them via generateMetadata', () => {
     const staticDynamicRoutes = [
-      ['server/src/app/client-portal/appointments/[appointmentRequestId]/layout.tsx', 'Appointment Details'],
-      ['server/src/app/client-portal/billing/invoices/[invoiceId]/pay/page.tsx', 'Pay Invoice'],
-      ['server/src/app/client-portal/billing/invoices/[invoiceId]/payment-success/page.tsx', 'Payment Success'],
-      ['server/src/app/client-portal/billing/payment-methods/setup-complete/page.tsx', 'Card Setup'],
-      ['server/src/app/payment-methods/setup-complete/page.tsx', 'Card Setup'],
-      ['server/src/app/pay/[token]/page.tsx', 'Pay Invoice'],
+      ['server/src/app/client-portal/appointments/[appointmentRequestId]/layout.tsx', 'Appointment details'],
+      ['server/src/app/client-portal/billing/invoices/[invoiceId]/pay/page.tsx', 'Pay invoice'],
+      ['server/src/app/client-portal/billing/invoices/[invoiceId]/payment-success/page.tsx', 'Payment success'],
+      ['server/src/app/client-portal/billing/payment-methods/setup-complete/page.tsx', 'Card setup'],
+      ['server/src/app/payment-methods/setup-complete/page.tsx', 'Card setup'],
+      ['server/src/app/pay/[token]/page.tsx', 'Pay invoice'],
     ] as const;
 
     for (const [relativePath, title] of staticDynamicRoutes) {
@@ -302,18 +302,18 @@ describe('route title metadata coverage', () => {
 
   it('T010: auth routes export the expected titles', () => {
     const authRoutes = [
-      ['server/src/app/auth/signin/page.tsx', 'Sign In'],
+      ['server/src/app/auth/signin/page.tsx', 'Sign in'],
       ['server/src/app/auth/register/layout.tsx', 'Register'],
-      ['server/src/app/auth/verify-email/layout.tsx', 'Verify Email'],
-      ['server/src/app/auth/check-email/layout.tsx', 'Check Email'],
-      ['server/src/app/auth/portal/setup/layout.tsx', 'Portal Setup'],
-      ['server/src/app/auth/msp/signin/page.tsx', 'MSP Sign In'],
-      ['server/src/app/auth/msp/forgot-password/layout.tsx', 'Forgot Password'],
-      ['server/src/app/auth/client-portal/signin/page.tsx', 'Client Portal Sign In'],
-      ['server/src/app/auth/client-portal/forgot-password/layout.tsx', 'Forgot Password'],
-      ['server/src/app/auth/client-portal/handoff/page.tsx', 'Signing In'],
-      ['server/src/app/auth/password-reset/confirmation/layout.tsx', 'Password Reset'],
-      ['server/src/app/auth/password-reset/set-new-password/layout.tsx', 'Set New Password'],
+      ['server/src/app/auth/verify-email/layout.tsx', 'Verify email'],
+      ['server/src/app/auth/check-email/layout.tsx', 'Check email'],
+      ['server/src/app/auth/portal/setup/layout.tsx', 'Portal setup'],
+      ['server/src/app/auth/msp/signin/page.tsx', 'MSP sign in'],
+      ['server/src/app/auth/msp/forgot-password/layout.tsx', 'Forgot password'],
+      ['server/src/app/auth/client-portal/signin/page.tsx', 'Client portal sign in'],
+      ['server/src/app/auth/client-portal/forgot-password/layout.tsx', 'Forgot password'],
+      ['server/src/app/auth/client-portal/handoff/page.tsx', 'Signing in'],
+      ['server/src/app/auth/password-reset/confirmation/layout.tsx', 'Password reset'],
+      ['server/src/app/auth/password-reset/set-new-password/layout.tsx', 'Set new password'],
     ] as const;
 
     for (const [relativePath, title] of authRoutes) {
@@ -322,32 +322,32 @@ describe('route title metadata coverage', () => {
   });
 
   it('T011: static and public routes export the expected titles', () => {
-    expectTranslatedTitle('server/src/app/static/master_terms/layout.tsx', 'Master Terms');
-    expectTranslatedTitle('server/src/app/static/privacy_policy/layout.tsx', 'Privacy Policy');
+    expectTranslatedTitle('server/src/app/static/master_terms/layout.tsx', 'Master terms');
+    expectTranslatedTitle('server/src/app/static/privacy_policy/layout.tsx', 'Privacy policy');
   });
 
   it('T012: existing asset edit metadata stays template-compatible', () => {
-    expectTranslatedTitle('server/src/app/msp/assets/[asset_id]/edit/page.tsx', 'Edit Asset');
+    expectTranslatedTitle('server/src/app/msp/assets/[asset_id]/edit/page.tsx', 'Edit asset');
   });
 
   it('T013: auth verify layout metadata stays template-compatible', () => {
-    expectTranslatedTitle('server/src/app/auth/verify/layout.tsx', 'Verify Email');
+    expectTranslatedTitle('server/src/app/auth/verify/layout.tsx', 'Verify email');
   });
 
   it('T014: client settings page metadata stays template-compatible', () => {
-    expectTranslatedTitle('server/src/app/client-portal/client-settings/page.tsx', 'Company Settings');
+    expectTranslatedTitle('server/src/app/client-portal/client-settings/page.tsx', 'Company settings');
   });
 
   it('T015: MSP extension re-export remains metadata-compatible', () => {
     expect(read('server/src/app/msp/extensions/[id]/page.tsx')).toContain("export { default, generateMetadata } from '@product/extensions/entry';");
-    expect(read('packages/product-extensions/oss/entry.tsx')).toContain("title: 'Extensions - Pro Feature'");
+    expect(read('packages/product-extensions/oss/entry.tsx')).toContain("title: 'Extensions - Pro feature'");
     expect(read('packages/product-extensions/ee/entry.tsx')).toContain('export async function generateMetadata()');
     expect(read('packages/product-extensions/ee/entry.tsx')).toContain("defaultValue: 'Extension'");
   });
 
   it('T016: Client Portal extension re-export remains metadata-compatible', () => {
     expect(read('server/src/app/client-portal/extensions/[id]/page.tsx')).toContain("export { default, generateMetadata } from '@product/extensions/entry';");
-    expect(read('packages/product-extensions/oss/entry.tsx')).toContain("title: 'Extensions - Pro Feature'");
+    expect(read('packages/product-extensions/oss/entry.tsx')).toContain("title: 'Extensions - Pro feature'");
     expect(read('packages/product-extensions/ee/entry.tsx')).toContain('export async function generateMetadata()');
     expect(read('packages/product-extensions/ee/entry.tsx')).toContain("defaultValue: 'Extension'");
   });
@@ -368,13 +368,13 @@ describe('route title metadata coverage', () => {
 
   it('T021: layout defaults cover pages without page-level metadata', () => {
     expect(read('server/src/app/msp/layout.tsx')).toContain("defaultValue: 'Dashboard | AlgaPSA'");
-    expect(read('server/src/app/client-portal/layout.tsx')).toContain("defaultValue: 'Dashboard | Client Portal'");
-    expect(read('server/src/app/auth/layout.tsx')).toContain("defaultValue: 'Sign In | AlgaPSA'");
+    expect(read('server/src/app/client-portal/layout.tsx')).toContain("defaultValue: 'Dashboard | Client portal'");
+    expect(read('server/src/app/auth/layout.tsx')).toContain("defaultValue: 'Sign in | AlgaPSA'");
 
     expect(read('server/src/app/auth/verify/page.tsx')).not.toMatch(/export const metadata|generateMetadata/);
     expect(read('server/src/app/msp/account/page.tsx')).not.toMatch(/export const metadata|generateMetadata/);
 
-    expectTranslatedTitle('server/src/app/auth/verify/layout.tsx', 'Verify Email');
+    expectTranslatedTitle('server/src/app/auth/verify/layout.tsx', 'Verify email');
     expectTranslatedTitle('server/src/app/msp/account/layout.tsx', 'Account');
   });
 
@@ -392,8 +392,8 @@ describe('route title metadata coverage', () => {
     expect(eeMspLayout).toContain("defaultValue: 'Dashboard | AlgaPSA'");
 
     const eeClientPortalLayout = read('ee/server/src/app/client-portal/layout.tsx');
-    expect(eeClientPortalLayout).toContain("defaultValue: '%s | Client Portal'");
-    expect(eeClientPortalLayout).toContain("defaultValue: 'Dashboard | Client Portal'");
+    expect(eeClientPortalLayout).toContain("defaultValue: '%s | Client portal'");
+    expect(eeClientPortalLayout).toContain("defaultValue: 'Dashboard | Client portal'");
   });
 
   it('T024: EE MSP routes export the expected titles', () => {
@@ -417,24 +417,24 @@ describe('route title metadata coverage', () => {
   it('T027: newly covered routes export the expected titles', () => {
     const newStaticRoutes = [
       // MSP
-      ['server/src/app/msp/knowledge-base/page.tsx', 'Knowledge Base'],
-      ['server/src/app/msp/knowledge-base/review/page.tsx', 'Knowledge Base Review'],
-      ['server/src/app/msp/platform-updates/[notificationId]/page.tsx', 'Platform Update'],
+      ['server/src/app/msp/knowledge-base/page.tsx', 'Knowledge base'],
+      ['server/src/app/msp/knowledge-base/review/page.tsx', 'Knowledge base review'],
+      ['server/src/app/msp/platform-updates/[notificationId]/page.tsx', 'Platform update'],
       ['server/src/app/msp/search/page.tsx', 'Search'],
       // Teams (CE + EE)
       ['server/src/app/teams/tab/page.tsx', 'Teams'],
-      ['server/src/app/teams/auth/popup-complete/page.tsx', 'Teams Authentication'],
+      ['server/src/app/teams/auth/popup-complete/page.tsx', 'Teams authentication'],
       ['ee/server/src/app/teams/tab/page.tsx', 'Teams'],
-      ['ee/server/src/app/teams/auth/popup-complete/page.tsx', 'Teams Authentication'],
+      ['ee/server/src/app/teams/auth/popup-complete/page.tsx', 'Teams authentication'],
       // Client Portal
       ['server/src/app/client-portal/documents/page.tsx', 'Documents'],
-      ['server/src/app/client-portal/request-services/page.tsx', 'Request Services'],
-      ['server/src/app/client-portal/request-services/[definitionId]/page.tsx', 'Service Request'],
-      ['server/src/app/client-portal/request-services/my-requests/page.tsx', 'My Requests'],
-      ['server/src/app/client-portal/request-services/my-requests/[submissionId]/page.tsx', 'Request Details'],
+      ['server/src/app/client-portal/request-services/page.tsx', 'Request services'],
+      ['server/src/app/client-portal/request-services/[definitionId]/page.tsx', 'Service request'],
+      ['server/src/app/client-portal/request-services/my-requests/page.tsx', 'My requests'],
+      ['server/src/app/client-portal/request-services/my-requests/[submissionId]/page.tsx', 'Request details'],
       // Client components covered via a sibling layout
-      ['server/src/app/client-portal/knowledge-base/layout.tsx', 'Knowledge Base'],
-      ['server/src/app/share/[token]/layout.tsx', 'Shared Document'],
+      ['server/src/app/client-portal/knowledge-base/layout.tsx', 'Knowledge base'],
+      ['server/src/app/share/[token]/layout.tsx', 'Shared document'],
     ] as const;
 
     for (const [relativePath, title] of newStaticRoutes) {

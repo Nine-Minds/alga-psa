@@ -556,9 +556,9 @@
     },
     "filters": {
       "eventNameLabel": "Gebeurtenisnaam",
-      "eventNamePlaceholder": "workflow.event",
+      "eventNamePlaceholder": "Gebeurtenisnaam…",
       "correlationKeyLabel": "Correlatiesleutel",
-      "correlationKeyPlaceholder": "corr-123",
+      "correlationKeyPlaceholder": "Correlatiesleutel…",
       "statusLabel": "Status",
       "fromLabel": "Van",
       "toLabel": "Tot",
@@ -1173,7 +1173,7 @@
           "description": "Itereren over items"
         },
         "control.tryCatch": {
-          "label": "Try/Catch",
+          "label": "Try/catch",
           "description": "Fouten afhandelen"
         },
         "control.callWorkflow": {
@@ -1194,7 +1194,7 @@
             "description": "Itereren over items"
           },
           "tryCatch": {
-            "label": "Try/Catch",
+            "label": "Try/catch",
             "description": "Fouten afhandelen"
           },
           "callWorkflow": {
@@ -2144,7 +2144,7 @@
     "askAi": {
       "ariaLabel": "Vraag AI om hulp bij transformaties",
       "title": "Vraag AI",
-      "shortcutHint": "Open Quick Ask voor transformatiehulp"
+      "shortcutHint": "Open Quick ask voor transformatiehulp"
     },
     "applySuggestions": "Suggesties toepassen ({{count}})",
     "applySuggestionTitle": "Suggestie toepassen: {{sourcePath}}",
@@ -2488,7 +2488,7 @@
       "action": "Actie: {{actionId}}",
       "ifCondition": "Als-voorwaarde",
       "forEach": "Voor elk",
-      "tryCatch": "Try/Catch",
+      "tryCatch": "Try/catch",
       "waitForEvent": "Wachten op gebeurtenis",
       "waitForTime": "Wachten op tijd",
       "humanTask": "Handmatige taak",
