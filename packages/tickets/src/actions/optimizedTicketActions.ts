@@ -80,6 +80,7 @@ import { Knex } from 'knex';
 import { runGatedPreloads, gatedPreload } from '../lib/ticketPreloads';
 import { NATIVE_TICKET_CAPABILITIES, type TicketCapabilities } from '../lib/ticketDataSource';
 import { prepareTicketFieldPatchOrThrow } from '../lib/ticketFieldReferences';
+import { prepareTicketContactGroupPatch } from '@alga-psa/shared/lib/tickets/ticketContactGroup';
 import { safeRevalidatePath as revalidatePath } from '../lib/safeRevalidate';
 import { checkMultiplePermissions, hasPermission } from '@alga-psa/auth/rbac';
 import { z } from 'zod';
@@ -711,6 +712,7 @@ export const getConsolidatedTicketData = withAuth(async (user, { tenant }, ticke
         's.is_closed',
         'src.ticket_number as duplicated_from_ticket_number',
         'tt.name as created_from_template_name',
+        'tcg.name as contact_group_name',
         'cl.location_id as location_location_id',
         'cl.location_name',
         'cl.address_line1',
@@ -733,6 +735,7 @@ export const getConsolidatedTicketData = withAuth(async (user, { tenant }, ticke
     tenantLeftJoin(trx, tenant, ticketQuery, 'client_locations as cl', 't.location_id', 'cl.location_id');
     tenantLeftJoin(trx, tenant, ticketQuery, 'tickets as src', 't.duplicated_from_ticket_id', 'src.ticket_id');
     tenantLeftJoin(trx, tenant, ticketQuery, 'ticket_templates as tt', 't.created_from_template_id', 'tt.template_id');
+    tenantLeftJoin(trx, tenant, ticketQuery, 'client_portal_visibility_groups as tcg', 't.contact_group_id', 'tcg.group_id');
     const ticket = await ticketQuery
       .where({ 't.ticket_id': ticketId })
       .first();
@@ -1620,6 +1623,7 @@ async function buildTicketListBaseQuery(
     tenantLeftJoin(trx, tenant, baseQuery, 'clients as comp', 't.client_id', 'comp.client_id');
     tenantLeftJoin(trx, tenant, baseQuery, 'contacts as cn', 't.contact_name_id', 'cn.contact_name_id');
     tenantLeftJoin(trx, tenant, baseQuery, 'client_locations as tloc', 't.location_id', 'tloc.location_id');
+    tenantLeftJoin(trx, tenant, baseQuery, 'client_portal_visibility_groups as tcg', 't.contact_group_id', 'tcg.group_id');
     tenantLeftJoin(trx, tenant, baseQuery, 'users as u', 't.entered_by', 'u.user_id');
     tenantLeftJoin(trx, tenant, baseQuery, 'users as au', 't.assigned_to', 'au.user_id');
     tenantLeftJoin(trx, tenant, baseQuery, 'teams as tm', 't.assigned_team_id', 'tm.team_id');
@@ -3225,6 +3229,7 @@ export async function updateTicketInTransaction(
     // the category must be the board's own copy. Runs only when the patch touches one of those
     // fields or the board (D3).
     await prepareTicketFieldPatchOrThrow(trx, tenant, currentTicket, updateData, 'refuse');
+    await prepareTicketContactGroupPatch(trx, tenant, currentTicket, updateData);
 
     // Check if we're updating the assigned_to field
     const isChangingAssignment = 'assigned_to' in updateData &&

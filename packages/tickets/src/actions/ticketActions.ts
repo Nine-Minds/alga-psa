@@ -96,8 +96,10 @@ import {
   TICKET_ACTIVITY_ENTITY,
   TICKET_ACTIVITY_EVENT,
   TICKET_ACTIVITY_SOURCE,
+  buildCuratedTicketDiffWithLabels,
   writeTicketActivity,
 } from '@alga-psa/shared/lib/ticketActivity';
+import { prepareTicketContactGroupPatch } from '@alga-psa/shared/lib/tickets/ticketContactGroup';
 import { TicketModelEventPublisher } from '@alga-psa/shared/services/tickets/ticketModelEventPublisher';
 import { createTicketWithSideEffects } from '@alga-psa/shared/services/tickets/createTicketWithSideEffects';
 import { TicketModelAnalyticsTracker } from '../lib/adapters/TicketModelAnalyticsTracker';
@@ -669,6 +671,7 @@ export const addTicket = withAuth(async (user, { tenant }, data: FormData): Prom
           ? undefined
           : (billing_profile_id as string),
         contact_id: contact_name_id === '' ? undefined : (contact_name_id as string), // Note: maps to contact_name_id
+        contact_group_id: (data.get('contact_group_id') as string | null) || null,
         status_id: data.get('status_id') as string,
         // Missing means omitted (board defaults may apply); an empty submitted
         // value means the caller explicitly cleared assignment.
@@ -797,6 +800,7 @@ export const addTicket = withAuth(async (user, { tenant }, data: FormData): Prom
         client_id: createTicketInput.client_id,
         board_id: createTicketInput.board_id,
         contact_name_id: createTicketInput.contact_id,
+        contact_group_id: createTicketInput.contact_group_id,
         assigned_to: createTicketInput.assigned_to,
         assigned_team_id: createTicketInput.assigned_team_id,
         entered_by: user.user_id,
@@ -1015,6 +1019,7 @@ async function loadTicketCloneSource(
     priorityName,
     assignee,
     teamName,
+    contactGroupName,
   ] = await Promise.all([
     tenantScopedTable(trx, 'clients', tenant)
       .where({ client_id: source.client_id })
@@ -1046,6 +1051,7 @@ async function loadTicketCloneSource(
           .first()
       : Promise.resolve(undefined),
     nameOf('teams', 'team_id', 'team_name', source.assigned_team_id),
+    nameOf('client_portal_visibility_groups', 'group_id', 'name', source.contact_group_id),
   ]);
   const assigneeName = assignee
     ? `${assignee.first_name ?? ''} ${assignee.last_name ?? ''}`.trim() || null
@@ -1065,6 +1071,9 @@ async function loadTicketCloneSource(
     },
     contact: source.contact_name_id
       ? { id: source.contact_name_id, name: contact?.full_name ?? '' }
+      : null,
+    contact_group: source.contact_group_id
+      ? { id: source.contact_group_id, name: contactGroupName ?? '' }
       : null,
     location_id: source.location_id ?? null,
     board_id: source.board_id ?? null,
@@ -1248,6 +1257,7 @@ export const duplicateTicketBatch = withAuth(async (
             client_id: source.client_id,
             board_id: source.board_id,
             contact_name_id: copy.contactId,
+            contact_group_id: source.contact_group_id,
             assigned_to: source.assigned_to,
             entered_by: user.user_id,
           });
@@ -1271,6 +1281,7 @@ export const duplicateTicketBatch = withAuth(async (
               title: copy.title,
               client_id: source.client_id as string,
               contact_id: copy.contactId ?? undefined,
+              contact_group_id: source.contact_group_id ?? undefined,
               board_id: source.board_id ?? undefined,
               location_id: source.location_id ?? undefined,
               category_id: source.category_id ?? undefined,
@@ -1429,6 +1440,7 @@ export const getTicketWorkflowBlueprint = withAuth(async (
         description: duplicate.description,
         client: duplicate.client,
         contact: duplicate.contact,
+        contact_group: duplicate.contact_group,
         location_id: duplicate.location_id,
         board_id: duplicate.board_id,
         category_id: duplicate.category_id,
@@ -1600,6 +1612,7 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
       // board, so an unrelated edit still saves on a legacy ticket whose stored values already
       // mismatch (D3).
       await prepareTicketFieldPatchOrThrow(trx, tenant, currentTicket, updateData, 'refuse');
+      await prepareTicketContactGroupPatch(trx, tenant, currentTicket, updateData);
 
       // Validate location belongs to the client if provided
       if ('location_id' in updateData && updateData.location_id) {
@@ -1899,6 +1912,12 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
           old: currentTicket.due_date,
           new: updateData.due_date
         };
+      }
+
+      if (updateData.contact_group_id !== undefined) {
+        Object.assign(structuredChanges, await buildCuratedTicketDiffWithLabels(
+          trx, tenant, currentTicket, { contact_group_id: updateData.contact_group_id }
+        ));
       }
 
       const hasChangedTicketFields = Object.entries(updateData).some(([field, value]) =>

@@ -27,6 +27,7 @@ export interface TicketDuplicateSource {
   description: string;
   client: { id: string; name: string; type: string | null };
   contact: { id: string; name: string } | null;
+  contact_group: { id: string; name: string } | null;
   location_id: string | null;
   board_id: string | null;
   category_id: string | null;

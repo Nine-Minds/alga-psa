@@ -52,6 +52,11 @@ import {
   type BoardFieldSelection,
 } from '../lib/tickets/boardFieldFallbackTrace';
 import { buildTicketCommentAddedPayload, buildTicketModelChanges } from '../lib/tickets/ticketWorkflowEventPayloads';
+import {
+  prepareTicketContactGroupPatch,
+  recordTicketContactGroupChange,
+  resolveTicketContactGroupForCreate,
+} from '../lib/tickets/ticketContactGroup';
 import { TICKET_ACTIVITY_SOURCE } from '../lib/ticketActivity';
 
 // LEVERAGE: pattern ticket-origins-duplicate — copy of TICKET_ORIGINS in @alga-psa/types (shared cannot import types); keep both in sync
@@ -127,6 +132,7 @@ export const ticketSchema = z.object({
   location_id: z.string().guid().nullable().optional(),
   billing_profile_id: z.string().guid().nullable().optional(),
   contact_name_id: z.string().guid().nullable(),
+  contact_group_id: z.string().guid().nullable().optional(),
   status_id: z.string().guid(),
   category_id: z.string().guid().nullable(),
   subcategory_id: z.string().guid().nullable(),
@@ -213,6 +219,8 @@ export interface CreateTicketInput {
   description?: string;
   client_id?: string;
   contact_id?: string; // Note: Maps to contact_name_id in database
+  /** A contact group of the ticket's client, next to the requester and never instead of one. */
+  contact_group_id?: string | null;
   /** undefined = nobody said (resolved from the contact); null = explicitly none. */
   location_id?: string | null;
   /**
@@ -292,6 +300,7 @@ export interface UpdateTicketInput {
   client_id?: string;
   location_id?: string | null;
   contact_name_id?: string | null;
+  contact_group_id?: string | null;
   status_id?: string;
   board_id?: string;
   category_id?: string | null;
@@ -320,6 +329,8 @@ export interface ValidationOptions {
    * path funnels through `createTicket`, so this is where the rule is applied once.
    */
   boardFieldPolicy?: BoardFieldPolicy;
+  /** One of TICKET_ACTIVITY_SOURCE, for the timeline entries `updateTicket` writes itself. */
+  activitySource?: string;
 }
 
 export interface BusinessRuleResult {
@@ -542,7 +553,7 @@ export function validateData<T>(schema: z.ZodSchema<T>, data: unknown): T {
  */
 export function cleanNullableFields(data: Record<string, any>): Record<string, any> {
   const cleaned = { ...data };
-  const nullableFields = ['contact_name_id', 'category_id', 'subcategory_id', 'location_id', 'assigned_to', 'assigned_team_id'];
+  const nullableFields = ['contact_name_id', 'contact_group_id', 'category_id', 'subcategory_id', 'location_id', 'assigned_to', 'assigned_team_id'];
   
   for (const field of nullableFields) {
     if (cleaned[field] === '') {
@@ -571,6 +582,7 @@ export const INPUT_DRIVEN_TICKET_COLUMNS = [
   'url',
   'client_id',
   'contact_name_id',
+  'contact_group_id',
   'location_id',
   'billing_profile_id',
   'status_id',
@@ -650,6 +662,7 @@ const CREATE_TICKET_FIELD_HANDLING: { [K in keyof CreateTicketInput]-?: TicketCr
     kind: 'resolve',
     build: ({ cleanedInput }) => ({ contact_name_id: cleanedInput.contact_id || null }),
   },
+  contact_group_id: { kind: 'column', column: 'contact_group_id', nullish: true },
   location_id: { kind: 'column', column: 'location_id' },
   billing_profile_id: {
     kind: 'resolve',
@@ -1164,6 +1177,11 @@ export class TicketModel {
       }
     }
 
+    cleanedInput.contact_group_id = await resolveTicketContactGroupForCreate(trx, tenant, {
+      clientId: cleanedInput.client_id,
+      contactGroupId: cleanedInput.contact_group_id,
+    });
+
     // R2/R4/R6 for every create path, applied once in the funnel they all reach. The policy says
     // whether a value that does not fit the board is refused (a person or API caller sees the
     // error) or repaired (nobody would).
@@ -1312,6 +1330,17 @@ export class TicketModel {
           category_id: dbData.category_id ?? null,
           subcategory_id: dbData.subcategory_id ?? null,
         },
+        source: ticketActivitySourceForOrigin(cleanedInput.ticket_origin, cleanedInput.source),
+        userId,
+        occurredAt: enteredAt,
+      });
+    }
+
+    if (dbData.contact_group_id) {
+      await recordTicketContactGroupChange(trx, tenant, {
+        ticketId,
+        from: null,
+        to: dbData.contact_group_id,
         source: ticketActivitySourceForOrigin(cleanedInput.ticket_origin, cleanedInput.source),
         userId,
         occurredAt: enteredAt,
@@ -1593,6 +1622,7 @@ export class TicketModel {
     );
     const [patchProblem] = patchProblems;
     if (patchProblem) throw new BoardFieldRuleError(patchProblem);
+    await prepareTicketContactGroupPatch(trx, tenant, currentTicket, updateData);
 
     // Human-work guard: validate assigned_to only when this write changes it, so legacy
     // references (e.g. a former agent user) never block unrelated edits.
@@ -1658,6 +1688,16 @@ export class TicketModel {
       await finalizeResourceReassignment(updatedTicket.assigned_to);
       // Settle placement after explicit team resolution and resource finalization.
       await releaseSeatTicketOnMove(trx, tenant, ticketId, currentTicket, updatedTicket);
+    }
+
+    if ('contact_group_id' in updateData) {
+      await recordTicketContactGroupChange(trx, tenant, {
+        ticketId,
+        from: currentTicket.contact_group_id ?? null,
+        to: updateData.contact_group_id ?? null,
+        source: validationOptions.activitySource,
+        userId: input.updated_by ?? userId ?? null,
+      });
     }
 
     const finalChanges = Object.fromEntries(Object.keys(updateData).map((key) => [key, updatedTicket[key]]));

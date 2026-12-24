@@ -4,9 +4,11 @@ import { randomUUID } from 'node:crypto';
 import Handlebars from 'handlebars';
 import { describe, expect, it, vi } from 'vitest';
 
+import { NotificationAccumulator } from '../../../notifications/NotificationAccumulator';
 import { ticketEmailSubscriberTestHarness } from '../ticketEmailSubscriber';
 
 const {
+  handleTicketUpdated,
   resolveChangeItems,
   resolveAccumulatedChangeGroups,
   flattenChangeGroups,
@@ -68,6 +70,24 @@ describe('ticket email change items', () => {
       { label: 'Title', oldValue: 'Printer jam', newValue: 'Printer jam on floor 3', updatedBy: '', updatedAt: '' },
       { label: 'Is Closed', oldValue: '', newValue: 'Yes', updatedBy: '', updatedAt: '' },
     ]);
+  });
+
+  it('sends nothing for a contact group change, and leaves it out of an email about other changes', async () => {
+    const accumulate = vi.fn();
+    const accumulator = vi.spyOn(NotificationAccumulator, 'getInstance').mockReturnValue({ isReady: () => true, accumulate } as any);
+    try {
+      const group = { contact_group_id: { old: null, new: randomUUID() } };
+      const updated = (changes: Record<string, unknown>) =>
+        handleTicketUpdated({ id: randomUUID(), eventType: 'TICKET_UPDATED', payload: { tenantId: tenant, ticketId: randomUUID(), changes } } as any);
+      await updated(group);
+      expect(accumulate).not.toHaveBeenCalled();
+      await updated({ ...group, title: { old: 'a', new: 'b' } });
+      expect(accumulate).toHaveBeenCalledTimes(1);
+
+      expect((await resolveChangeItems(makeDb(), { ...group, title: { old: 'a', new: 'b' } }, tenant)).map((item) => item.label)).toEqual(['Title']);
+    } finally {
+      accumulator.mockRestore();
+    }
   });
 
   it('flattens bundled updates, putting the updater on the first item of each update only', async () => {

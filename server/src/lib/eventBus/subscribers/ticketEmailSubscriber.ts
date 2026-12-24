@@ -1068,12 +1068,15 @@ function renderChangeItemsHtml(items: EmailChangeItem[]): string {
   return `<ul style="${CHANGE_LIST_STYLE}">${items.map(renderChangeItemHtml).join('')}</ul>`;
 }
 
+/** Sharing a ticket with a contact group notifies nobody, so the change is left out of every email. */
+const NOT_EMAILED_CHANGE_FIELD = 'contact_group_id';
+
 /**
  * Resolve a changes record (ids → names, dates → local time) into change items.
  */
 async function resolveChangeItems(db: any, changes: Record<string, unknown>, tenantId: string, timeZone: string = 'UTC', locale: string = 'en'): Promise<EmailChangeItem[]> {
   return Promise.all(
-    Object.entries(changes).map(async ([field, value]): Promise<EmailChangeItem> => {
+    Object.entries(changes).filter(([field]) => field !== NOT_EMAILED_CHANGE_FIELD).map(async ([field, value]): Promise<EmailChangeItem> => {
       const fieldLabel = formatFieldName(field);
       if (typeof value === 'object' && value !== null && ('old' in value || 'new' in value)) {
         const { old: oldVal, new: newVal } = value as { old?: unknown; new?: unknown };
@@ -1923,6 +1926,8 @@ async function handleTicketUpdated(event: TicketUpdatedEvent): Promise<void> {
 
   const { payload } = event;
   const { tenantId } = payload;
+  const changedFields = Object.keys(payload.changes ?? {});
+  if (changedFields.length === 1 && changedFields[0] === NOT_EMAILED_CHANGE_FIELD) return;
   // Resolve userId from domain-specific field (updatedByUserId) or base field (actorUserId),
   // falling back to legacy userId for backward compatibility
   const updaterUserId = (payload as any).updatedByUserId || payload.actorUserId || (payload as any).userId;

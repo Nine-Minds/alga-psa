@@ -50,6 +50,10 @@ export interface ITicket extends TenantEntity, ITaggable {
    */
   billing_profile_id?: string | null;
   contact_name_id: string | null;
+  /** A contact group of the ticket's client the ticket is shared with, next to its requester. */
+  contact_group_id?: string | null;
+  /** Display-only: name of that group, joined on read. */
+  contact_group_name?: string | null;
   status_id: string;
   category_id: string | null;
   subcategory_id: string | null;

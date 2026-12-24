@@ -58,6 +58,7 @@ export default defineConfig({
     'lib/tickets/boardFieldRules': 'lib/tickets/boardFieldRules.ts',
     'lib/tickets/boardPriorityOptions': 'lib/tickets/boardPriorityOptions.ts',
     'lib/tickets/standardCategoryFilterOptions': 'lib/tickets/standardCategoryFilterOptions.ts',
+    'lib/tickets/ticketContactGroup': 'lib/tickets/ticketContactGroup.ts',
     'services/entra/entraCallbackUrl': 'services/entra/entraCallbackUrl.ts',
     'workflow/index': 'workflow/index.ts',
     'workflow/runtime/index': 'workflow/runtime/index.ts',

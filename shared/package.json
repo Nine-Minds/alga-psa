@@ -114,6 +114,8 @@
     "./lib/tickets/boardFieldRules.js": "./dist/lib/tickets/boardFieldRules.js",
     "./lib/tickets/boardPriorityOptions": "./dist/lib/tickets/boardPriorityOptions.js",
     "./lib/tickets/boardPriorityOptions.js": "./dist/lib/tickets/boardPriorityOptions.js",
+    "./lib/tickets/ticketContactGroup": "./dist/lib/tickets/ticketContactGroup.js",
+    "./lib/tickets/ticketContactGroup.js": "./dist/lib/tickets/ticketContactGroup.js",
     "./lib/tickets/standardCategoryFilterOptions": "./dist/lib/tickets/standardCategoryFilterOptions.js",
     "./lib/tickets/standardCategoryFilterOptions.js": "./dist/lib/tickets/standardCategoryFilterOptions.js",
     "./lib/ticketStatusClock": "./dist/lib/ticketStatusClock.js",

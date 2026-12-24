@@ -32,6 +32,12 @@ vi.mock('@alga-psa/auth', async (importOriginal) => ({
   ...(await import('../../../../test-utils/rbacStandIn')).rbacStandIn(vi.fn(async () => true)),
 }));
 
+// Ticket updates read the coarse grant from this path.
+vi.mock('@alga-psa/auth/rbac', async (importOriginal) => ({
+  ...(await importOriginal<any>()),
+  ...(await import('../../../../test-utils/rbacStandIn')).rbacStandIn(vi.fn(async () => true)),
+}));
+
 vi.mock('@alga-psa/event-bus/publishers', async (importOriginal) => ({
   ...(await importOriginal<any>()),
   publishEvent: vi.fn(),
@@ -49,6 +55,8 @@ import { getContactByContactNameId, getContactByEmail, getContactsEligibleForInv
 import * as contactGroups from '../../../../../packages/clients/src/actions/contactGroupActions';
 import * as portalGroups from '../../../../../packages/client-portal/src/actions/client-portal-actions/visibilityGroupActions';
 import * as ticketLookups from '../../../../../packages/tickets/src/actions/clientLookupActions';
+import { addTicket } from '../../../../../packages/tickets/src/actions/ticketActions';
+import { updateTicketWithCache } from '../../../../../packages/tickets/src/actions/optimizedTicketActions';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { getClientById as getClientByIdModel } from '@alga-psa/shared/ticketClients/clients';
 import {
@@ -308,6 +316,46 @@ describe('client and contact reads narrowed by a client-scoped bundle (real kern
       expect(mineLocs(await ticketLookups.listTicketFilterLocations())).toEqual([locations.a, locations.b].sort());
       expect(await ticketLookups.listTicketFilterLocations(clients.c)).toEqual([]);
       expect(mineLocs(await ticketLookups.listTicketFilterLocations(clients.a))).toEqual([locations.a]);
+    }, HOOK_TIMEOUT);
+
+    it('a ticket can only be shared with a contact group of a client in scope, on create and on update', async () => {
+      const ids = { board: uuidv4(), status: uuidv4(), priority: uuidv4(), groupA: uuidv4(), groupC: uuidv4() };
+      await db('boards').insert({ tenant, board_id: ids.board, board_name: `Board ${mark}`, is_default: true });
+      await db('statuses').insert({
+        tenant, status_id: ids.status, board_id: ids.board, name: 'New', status_type: 'ticket', item_type: 'ticket', order_number: 1, is_default: true, is_closed: false,
+      });
+      await db('priorities').insert({ tenant, priority_id: ids.priority, priority_name: 'Medium', item_type: 'ticket', order_number: 1, color: '#ccc', created_by: adminId });
+      await db('client_portal_visibility_groups').insert([
+        { tenant, group_id: ids.groupA, client_id: clients.a, name: `Group a ${mark}` },
+        { tenant, group_id: ids.groupC, client_id: clients.c, name: `Group c ${mark}` },
+      ]);
+      const create = (client_id: string, contact_group_id: string) => {
+        const form = new FormData();
+        const fields = { title: 'Scoped', description: '', board_id: ids.board, status_id: ids.status, priority_id: ids.priority, client_id, contact_group_id };
+        for (const [key, value] of Object.entries(fields)) form.append(key, value);
+        return addTicket(form) as Promise<any>;
+      };
+      const unavailable = { messageKey: 'features/tickets:errors.action.contactGroupUnavailable' };
+      const groupOf = async (ticket_id: string) => (await db('tickets').where({ tenant, ticket_id }).first('contact_group_id')).contact_group_id;
+
+      asUser(unrestrictedId);
+      const ofC = (await create(clients.c, '')).ticket_id as string;
+      expect(await updateTicketWithCache(ofC, { contact_group_id: ids.groupC })).toBe('success');
+      expect(await updateTicketWithCache(ofC, { contact_group_id: null })).toBe('success');
+
+      asUser(restrictedId);
+      expect(await create(clients.c, ids.groupC)).toMatchObject(unavailable);
+      expect(await updateTicketWithCache(ofC, { contact_group_id: ids.groupC })).toMatchObject(unavailable);
+      expect(await groupOf(ofC)).toBeNull();
+      const ofA = (await create(clients.a, ids.groupA)).ticket_id as string;
+      expect(await groupOf(ofA)).toBe(ids.groupA);
+      expect(await updateTicketWithCache(ofA, { contact_group_id: null })).toBe('success');
+
+      expect(await ticketLookups.listTicketContactGroupOptions(clients.c)).toEqual([]);
+      expect((await ticketLookups.listTicketContactGroupOptions(clients.a)).map((group) => group.group_id)).toContain(ids.groupA);
+      const offered = (await ticketLookups.listTicketFilterContactGroups()).map((group) => group.group_id);
+      expect(offered).toContain(ids.groupA);
+      expect(offered).not.toContain(ids.groupC);
     }, HOOK_TIMEOUT);
 
     it('a user outside the bundle gets the unnarrowed answers', async () => {

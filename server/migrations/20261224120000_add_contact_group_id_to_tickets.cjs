@@ -37,11 +37,14 @@ exports.up = async function up(knex) {
     console.log(`tickets and ${GROUPS} have incompatible distribution - skipping foreign key ${FOREIGN_KEY}`);
     return;
   }
-  await inLockBoundedTransaction(knex, (trx) => trx.raw(`
-    ALTER TABLE tickets
-    ADD CONSTRAINT ${FOREIGN_KEY} FOREIGN KEY (tenant, contact_group_id)
-    REFERENCES ${GROUPS} (tenant, group_id) NOT VALID
-  `));
+  await inLockBoundedTransaction(knex, async (trx) => {
+    await trx.raw(`ALTER TABLE tickets DROP CONSTRAINT IF EXISTS ${FOREIGN_KEY}`);
+    await trx.raw(`
+      ALTER TABLE tickets
+      ADD CONSTRAINT ${FOREIGN_KEY} FOREIGN KEY (tenant, contact_group_id)
+      REFERENCES ${GROUPS} (tenant, group_id) NOT VALID
+    `);
+  });
 };
 
 exports.down = async function down(knex) {

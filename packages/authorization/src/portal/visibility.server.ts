@@ -263,6 +263,60 @@ async function resolveGroupBoards(
 }
 
 /**
+ * For each of the client's `groupIds`, how many members with an active portal login cannot see the
+ * board there: it is hidden from the portal, or none of the groups that limit the member allows it.
+ * A group with no such member is absent.
+ */
+export async function countGroupMembersWithoutBoard(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  { clientId, groupIds, boardId }: { clientId: string; groupIds: readonly string[]; boardId: string }
+): Promise<Map<string, number>> {
+  if (groupIds.length === 0) return new Map();
+  const db = tenantDb(conn, tenant);
+
+  const memberQuery = db.table('client_portal_visibility_group_contacts as cvgc');
+  db.tenantJoin(memberQuery, 'contacts as c', 'c.contact_name_id', 'cvgc.contact_name_id');
+  db.tenantJoin(memberQuery, 'users as u', 'u.contact_id', 'c.contact_name_id');
+  const members: Array<{ group_id: string; contact_name_id: string }> = await memberQuery
+    .where({ 'c.client_id': clientId, 'u.user_type': 'client', 'u.is_inactive': false })
+    .whereIn('cvgc.group_id', [...groupIds])
+    .distinct('cvgc.group_id', 'cvgc.contact_name_id');
+  if (members.length === 0) return new Map();
+
+  const board = await tenantScopedTable<{ board_id: string; client_portal_visible: boolean | null }>(conn, 'boards', tenant)
+    .where({ board_id: boardId })
+    .first('client_portal_visible');
+  const allowedByContact = new Map<string, boolean>();
+  if (board?.client_portal_visible !== false) {
+    const limitingQuery = db.table('client_portal_visibility_group_contacts as cvgc');
+    db.tenantJoin(limitingQuery, 'client_portal_visibility_groups as cvg', 'cvg.group_id', 'cvgc.group_id');
+    const memberships: Array<{ contact_name_id: string; group_id: string; limits_portal_visibility: boolean | null }> = await limitingQuery
+      .where('cvg.client_id', clientId)
+      .whereIn('cvgc.contact_name_id', [...new Set(members.map((member) => member.contact_name_id))])
+      .select('cvgc.contact_name_id', 'cvg.group_id', 'cvg.limits_portal_visibility');
+    const limiting = memberships.filter(groupLimitsPortalVisibility);
+    const groupsWithBoard = new Set<string>(limiting.length === 0 ? [] : await tenantScopedTable(conn, 'client_portal_visibility_group_boards', tenant)
+      .where({ board_id: boardId })
+      .whereIn('group_id', [...new Set(limiting.map((membership) => membership.group_id))])
+      .pluck('group_id'));
+    for (const { contact_name_id, group_id } of limiting) {
+      allowedByContact.set(contact_name_id, Boolean(allowedByContact.get(contact_name_id)) || groupsWithBoard.has(group_id));
+    }
+    // A member no group limits sees every board that is not hidden.
+    for (const { contact_name_id } of members) {
+      if (!allowedByContact.has(contact_name_id)) allowedByContact.set(contact_name_id, true);
+    }
+  }
+
+  const blocked = new Map<string, number>();
+  for (const { group_id, contact_name_id } of members) {
+    if (!allowedByContact.get(contact_name_id)) blocked.set(group_id, (blocked.get(group_id) ?? 0) + 1);
+  }
+  return blocked;
+}
+
+/**
  * What a contact may read in the portal, from all the contact groups it is in.
  *
  * Only groups that limit take part. Each one grants its own boards with its own ticket scope and the

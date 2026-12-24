@@ -22,6 +22,7 @@ import { builtinResolverSubjectsExistExpression, loadBuiltinResolverFacts, resol
 import { extractActiveWatcherContactIds } from './portal/visibility';
 import type { ContactVisibilityContext } from './portal/visibility';
 import { getClientContactVisibilityContext } from './portal/visibility.server';
+import { createClientScopeContext } from './clientScopeAuthorization';
 
 /**
  * Per-record ticket authorization for server actions.
@@ -176,6 +177,7 @@ export interface TicketRecordRow {
   board_id: string | null;
   assigned_team_id: string | null;
   contact_name_id?: string | null;
+  contact_group_id?: string | null;
   billing_profile_id?: string | null;
   attributes?: Record<string, unknown> | null;
 }
@@ -195,6 +197,7 @@ async function resolveTicketRecord(
       'board_id',
       'assigned_team_id',
       'contact_name_id',
+      'contact_group_id',
       'billing_profile_id',
       'attributes',
     )) as TicketRecordRow | undefined;
@@ -209,10 +212,46 @@ async function resolveTicketRecord(
  * 403). Returns the resolved row so callers can reuse it.
  */
 /**
- * The columns of a ticket that decide where it sits (its client, its board and the contact it is for) and which
- * invoice its charges land on (its billing profile).
+ * The columns of a ticket that decide where it sits (its client, its board, the contact it is for and the contact
+ * group it is shared with) and which invoice its charges land on (its billing profile).
  */
-export type TicketProposedPlacement = Pick<Partial<ITicket>, 'client_id' | 'board_id' | 'contact_name_id' | 'billing_profile_id'>;
+export type TicketProposedPlacement = Pick<
+  Partial<ITicket>,
+  'client_id' | 'board_id' | 'contact_name_id' | 'contact_group_id' | 'billing_profile_id'
+>;
+
+/**
+ * The refusal of `TicketContactGroupError` (shared/lib/tickets/ticketContactGroup.ts, which this package cannot
+ * import): same code, so a group outside the caller's scope reads exactly like one that does not exist.
+ */
+class TicketContactGroupScopeError extends Error {
+  readonly code = 'TICKET_CONTACT_GROUP_UNAVAILABLE';
+  readonly field = 'contact_group_id';
+  readonly messageKey = 'features/tickets:errors.action.contactGroupUnavailable';
+
+  constructor() {
+    super("This contact group is not available for the ticket's client. Choose another group.");
+    this.name = 'TicketContactGroupError';
+  }
+}
+
+/**
+ * A caller whose client scope is narrowed may only set a contact group of a client in that scope. Whether the group
+ * belongs to the ticket's own client is the writers' own check (`ticketContactGroup.ts`).
+ */
+export async function assertTicketContactGroupInScope(
+  conn: Conn,
+  tenant: string,
+  user: IUserWithRoles,
+  groupId: string | null | undefined,
+): Promise<void> {
+  if (!groupId) return;
+  const scope = await createClientScopeContext(conn, tenant, user);
+  if (!(await scope.narrowing('client')).narrowed) return;
+  const group = await tenantScopedTable(conn, tenant, 'client_portal_visibility_groups')
+    .where({ group_id: groupId }).first('client_id');
+  if (!group || !(await scope.permits('client', group.client_id))) throw new TicketContactGroupScopeError();
+}
 
 async function assertProposedPlacementAllowed(
   trx: Conn,
@@ -224,7 +263,7 @@ async function assertProposedPlacementAllowed(
   proposed: TicketProposedPlacement,
 ): Promise<void> {
   const next: TicketRecordRow = { ...current };
-  for (const key of ['client_id', 'board_id', 'contact_name_id', 'billing_profile_id'] as const) {
+  for (const key of ['client_id', 'board_id', 'contact_name_id', 'contact_group_id', 'billing_profile_id'] as const) {
     if (proposed[key] !== undefined) next[key] = proposed[key] as never;
   }
   const record = toTicketAuthorizationRecord(next as Partial<ITicket>);
@@ -238,6 +277,11 @@ async function assertProposedPlacementAllowed(
     const contact = await tenantScopedTable(trx, tenant, 'contacts')
       .where({ contact_name_id: proposed.contact_name_id }).first('client_id');
     allowed = Boolean(contact && record.clientId && contact.client_id === record.clientId);
+  }
+  if (allowed && proposed.contact_group_id && proposed.contact_group_id !== current.contact_group_id) {
+    const group = await tenantScopedTable(trx, tenant, 'client_portal_visibility_groups')
+      .where({ group_id: proposed.contact_group_id }).first('client_id');
+    allowed = Boolean(group && record.clientId && group.client_id === record.clientId);
   }
   if (!allowed) throw new Error('Permission denied: Cannot access ticket');
 
@@ -272,8 +316,8 @@ export async function authorizeTicketRecordAccess(input: {
    * The placement an `update` would leave the ticket in. For a subject a built-in rule resolver governs (a
    * co-managed seat technician) the ticket as the write leaves it must also be allowed, and a contact the write
    * sets must belong to the ticket's client (read from the database). The decision above reads the stored row,
-   * so without this a subject could move a ticket they may work to a board or client they may not. Nothing
-   * else is evaluated, and no statement is issued, for any subject no resolver governs.
+   * so without this a subject could move a ticket they may work to a board or client they may not. For any
+   * subject no resolver governs, only a contact group the write sets is checked, against their client scope.
    */
   proposed?: TicketProposedPlacement;
 }): Promise<TicketRecordRow> {
@@ -316,6 +360,9 @@ export async function authorizeTicketRecordAccess(input: {
   }
 
   if (input.action === 'update' && input.proposed) {
+    if (input.proposed.contact_group_id && input.proposed.contact_group_id !== ticket.contact_group_id) {
+      await assertTicketContactGroupInScope(input.trx, input.tenant, input.user, input.proposed.contact_group_id);
+    }
     await assertProposedPlacementAllowed(input.trx, input.tenant, input.user, context, evaluation, ticket, input.proposed);
   }
 
