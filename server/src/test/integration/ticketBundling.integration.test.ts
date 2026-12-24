@@ -678,6 +678,57 @@ describe('Ticket bundling integration', () => {
       expect(await masterOf(b)).toBe(a);
     });
 
+    it('T002: two closed masters with different allowed choices accept only a choice allowed for both', async () => {
+      const { make } = await setup();
+      const a = await make('A closed existing master'); const b = await make('B closed child');
+      const c = await make('C closed, to become master'); const d = await make('D open new ticket');
+      await runWithTenant(tenantId, () =>
+        bundleTicketsAction({ masterTicketId: a, childTicketIds: [b], mode: 'link_only' }, internalUser as any));
+
+      // A's board forbids open children under a closed master, so keep_closed is allowed for C but not for A.
+      const strictBoardId = uuidv4();
+      const strictClosedId = uuidv4();
+      await scoped().table('boards').insert({
+        tenant: tenantId, board_id: strictBoardId, board_name: `CHM strict ${strictBoardId.slice(0, 6)}`,
+        display_order: 900, is_default: false, is_inactive: false, category_type: 'custom', priority_type: 'custom',
+      });
+      await scoped().table('statuses').insert({
+        tenant: tenantId, status_id: strictClosedId, name: 'Strict closed', status_type: 'ticket', board_id: strictBoardId,
+        order_number: 1, created_by: internalUser.user_id, is_closed: true, is_default: false,
+      });
+      await upsertBoardCloseRules(db, tenantId, strictBoardId, { require_no_open_children: true, is_enabled: true });
+      try {
+        await scoped().table('tickets').whereIn('ticket_id', [a, b]).update({ board_id: strictBoardId });
+        await closeTicketRow(db, tenantId, a, strictClosedId, internalUser.user_id);
+        await closeTicketRow(db, tenantId, b, strictClosedId, internalUser.user_id);
+        await closeTicketRow(db, tenantId, c, statusClosedId, internalUser.user_id);
+
+        const [existing, chosen] = await Promise.all([a, c].map((masterTicketId) => runWithTenant(tenantId, () =>
+          getBundleMasterClosedContextAction({ masterTicketId }, internalUser as any))));
+        expect(existing).toMatchObject({ isClosed: true, allowedChoices: ['apply_resolution', 'reopen_master'] });
+        expect(chosen).toMatchObject({ isClosed: true, allowedChoices: ['keep_closed', 'apply_resolution', 'reopen_master'] });
+
+        // keep_closed is valid for C alone; the server checks the existing master and changes nothing.
+        const rejected = await runWithTenant(tenantId, () =>
+          bundleTicketsAction({ masterTicketId: c, childTicketIds: [a, b, d], mode: 'sync_updates', onClosedMaster: 'keep_closed' }, internalUser as any));
+        expect(rejected).toMatchObject({ actionError: expect.stringMatching(/not allowed/i) });
+        expect(await masterOf(a)).toBeNull();
+        expect(await masterOf(b)).toBe(a);
+        expect(await masterOf(c)).toBeNull();
+        expect(await masterOf(d)).toBeNull();
+
+        // A choice allowed for both succeeds: C becomes the master and takes A's settings.
+        const result = await runWithTenant(tenantId, () =>
+          bundleTicketsAction({ masterTicketId: c, childTicketIds: [a, b, d], mode: 'sync_updates', onClosedMaster: 'apply_resolution' }, internalUser as any));
+        expect(result).toMatchObject({ masterTicketId: c, mode: 'link_only' });
+        expect(await masterOf(c)).toBeNull();
+        for (const child of [a, b, d]) expect(await masterOf(child)).toBe(c);
+        expect((await scoped().table('tickets').where({ ticket_id: d }).first())?.is_closed).toBe(true);
+      } finally {
+        await clearBoardCloseRules(db, tenantId, strictBoardId);
+      }
+    });
+
     it('T003: two existing masters in the selection are rejected and nothing changes', async () => {
       const { make } = await setup();
       const a = await make('A'); const b = await make('B'); const e = await make('E'); const f = await make('F'); const c = await make('C');

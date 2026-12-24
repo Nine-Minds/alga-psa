@@ -308,6 +308,35 @@ describe('BulkBundleDialog', () => {
       expect(screen.getByRole('button', { name: 'Bundle Tickets' })).toBeDisabled();
     });
 
+    it('preselects a closed-master choice valid for both closed masters and sends it', async () => {
+      // Existing master 'one' is on a board that forbids open children under a closed master, so
+      // keep_closed is allowed for the chosen master 'two' but not for the bundle being attached to.
+      existingMaster(['one']);
+      mocks.closedContext.mockImplementation(async ({ masterTicketId }: { masterTicketId: string }) => ({
+        isClosed: true,
+        allowedChoices: masterTicketId === 'one'
+          ? ['apply_resolution', 'reopen_master']
+          : ['keep_closed', 'apply_resolution', 'reopen_master'],
+        hasResolutionComment: false,
+        masterStatusName: 'Closed',
+      }));
+      mocks.bundle.mockResolvedValue({ masterTicketId: 'two', childTicketIds: ['one'] });
+      renderDialog({ initialTicketIds: ['one', 'two'], knownRows: [[ticket('one'), ticket('two')]] });
+      const select = getElement('bundle-test-bundle-master-select') as HTMLSelectElement;
+      await waitFor(() => expect(select.value).toBe('one'));
+      fireEvent.change(select, { target: { value: 'two' } });
+
+      await waitFor(() => expect(getElement('bundle-test-bundle-closed-master-apply_resolution')).toBeChecked());
+      expect(document.getElementById('bundle-test-bundle-closed-master-keep_closed')).toBeNull();
+      expect(getElement('bundle-test-bundle-closed-master-reopen_master')).not.toBeChecked();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Bundle Tickets' }));
+      await waitFor(() => expect(mocks.bundle).toHaveBeenCalledWith(expect.objectContaining({
+        masterTicketId: 'two',
+        onClosedMaster: 'apply_resolution',
+      })));
+    });
+
     it('keeps the dropdown disabled with two existing masters', async () => {
       existingMaster(['one', 'two']);
       renderDialog({ initialTicketIds: ['one', 'two'], knownRows: [[ticket('one'), ticket('two')]] });

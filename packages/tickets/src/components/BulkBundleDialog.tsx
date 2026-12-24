@@ -16,7 +16,7 @@ import { handleError, isActionMessageError, isActionPermissionError, getErrorMes
 import { bundleTicketsAction, getBundleMasterStatusAction, getBundleMasterClosedContextAction, type BundleMasterClosedContextActionResult } from '../actions/ticketBundleActions';
 import { fetchTicketsWithPagination, loadTicketListItemsByIds } from '../actions/optimizedTicketActions';
 import { ClosedMasterChoiceFields } from './ticket/ClosedMasterChoiceFields';
-import type { ClosedMasterChoice } from '../lib/ticketBundlePolicy';
+import { defaultClosedMasterChoice, type ClosedMasterChoice } from '../lib/ticketBundlePolicy';
 import { TICKET_STATUS_FILTER_ALL } from '../lib/ticketStatusFilter';
 
 interface Props {
@@ -40,6 +40,7 @@ export default function BulkBundleDialog({ id, isOpen, onClose, initialTicketIds
   const [closedChoice, setClosedChoice] = useState<ClosedMasterChoice | null>(null);
   const [loadingMasters, setLoadingMasters] = useState(false);
   const [loadingClosed, setLoadingClosed] = useState(false);
+  const [loadingExistingClosed, setLoadingExistingClosed] = useState(false);
   const [multiClientOpen, setMultiClientOpen] = useState(false);
   const [portalEl, setPortalEl] = useState<HTMLDivElement | null>(null);
   const searchRowsRef = useRef(new Map<string, ITicketListItem>());
@@ -176,9 +177,6 @@ export default function BulkBundleDialog({ id, isOpen, onClose, initialTicketIds
       }
 
       setChosenClosedContext(context);
-      setClosedChoice(context.isClosed
-        ? context.allowedChoices.includes('keep_closed') ? 'keep_closed' : context.allowedChoices[0] ?? null
-        : null);
     }).catch(loadError => {
       if (!cancelled) setError(getErrorMessage(loadError));
     }).finally(() => {
@@ -197,15 +195,30 @@ export default function BulkBundleDialog({ id, isOpen, onClose, initialTicketIds
     }
 
     let cancelled = false;
+    setLoadingExistingClosed(true);
     void getBundleMasterClosedContextAction({ masterTicketId: existingMasterId }).then(context => {
       if (cancelled) return;
       setExistingClosedContext(isActionMessageError(context) || isActionPermissionError(context) ? null : context);
     }).catch(loadError => {
       if (!cancelled) setError(getErrorMessage(loadError));
+    }).finally(() => {
+      if (!cancelled) setLoadingExistingClosed(false);
     });
 
     return () => { cancelled = true; };
   }, [isOpen, existingMasterId, masterId]);
+
+  // The preselected closed-master choice always comes from the choices actually offered (when the
+  // master changes, those valid for both the existing and the chosen master), and a choice that is
+  // no longer offered is replaced by that default.
+  useEffect(() => {
+    setClosedChoice(previous => {
+      if (!closedContext?.isClosed) return null;
+      return previous && closedContext.allowedChoices.includes(previous)
+        ? previous
+        : defaultClosedMasterChoice(closedContext.allowedChoices);
+    });
+  }, [closedContext]);
 
   const loadOptions = React.useCallback(async ({ search, page, limit }: { search: string; page: number; limit: number }) => {
     if (!search.trim()) return { options: [], total: 0 };
@@ -467,7 +480,7 @@ export default function BulkBundleDialog({ id, isOpen, onClose, initialTicketIds
 
             <div className="flex justify-end gap-2">
               <Button id={`${id}-bundle-cancel`} variant="outline" onClick={onClose}>{t('actions.cancel', 'Cancel')}</Button>
-              <Button id={`${id}-bundle-confirm`} onClick={confirm} disabled={members.length < 2 || !masterId || loadingMasters || loadingClosed || !choiceReady || hasMultipleMasters || closedStateMismatch}>
+              <Button id={`${id}-bundle-confirm`} onClick={confirm} disabled={members.length < 2 || !masterId || loadingMasters || loadingClosed || loadingExistingClosed || !choiceReady || hasMultipleMasters || closedStateMismatch}>
                 {t('bulk.bundleTickets', 'Bundle Tickets')}
               </Button>
             </div>

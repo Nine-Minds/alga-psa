@@ -114,7 +114,7 @@ import type {
 } from '../../actions/ticketBundleActions';
 import { ClosedMasterChoiceFields } from './ClosedMasterChoiceFields';
 import { isChildWorkflowLocked } from '../../lib/bundleWorkflowLock';
-import type { ClosedMasterChoice } from '../../lib/ticketBundlePolicy';
+import { defaultClosedMasterChoice, type ClosedMasterChoice } from '../../lib/ticketBundlePolicy';
 import {
     resolveCommentReferencedImageDocuments,
     type CommentImageDocumentReference,
@@ -3398,11 +3398,7 @@ const handleClose = () => {
                 return;
             }
             setClosedMasterContext(context);
-            setClosedMasterChoice(
-                context.allowedChoices.includes('keep_closed')
-                    ? 'keep_closed'
-                    : (context.allowedChoices[0] ?? null)
-            );
+            setClosedMasterChoice(defaultClosedMasterChoice(context.allowedChoices));
             setPendingClosedMasterChildId(childTicketId);
             setIsClosedMasterChoiceOpen(true);
         } catch (error) {
@@ -3681,11 +3677,7 @@ const handleClose = () => {
                 return;
             }
             setClosedMasterContext(context);
-            setClosedMasterChoice(
-                context.allowedChoices.includes('keep_closed')
-                    ? 'keep_closed'
-                    : (context.allowedChoices[0] ?? null)
-            );
+            setClosedMasterChoice(defaultClosedMasterChoice(context.allowedChoices));
             setPendingClosedMasterChildId(null);
             setIsModeSwitchPending(true);
             setIsClosedMasterChoiceOpen(true);
