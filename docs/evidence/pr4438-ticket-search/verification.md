@@ -31,7 +31,7 @@ The numeric-overlap matrix is covered through the portal predicate. For each of 
 
 ## Browser evidence handoff
 
-Prepare Human Review owns the new same-revision browser recording, observed row IDs in both numeric fixture states, fixture reset, and walkthrough link. That capture is **pending**. Unit, typecheck, and build results do not replace the live browser walkthrough.
+Prepare Human Review owns the new same-revision browser recording, observed row IDs in both numeric fixture states, fixture reset, and walkthrough link. That capture is **pending**. For the numeric walkthrough, start with only `ALGA-2026-0002826`, then add whole-number row `2826`. In each state enter `2826`, `28 26`, and `28-26` under each of the unmarked, `Ticket `, and `Ticket #` forms. Record visible row IDs: unmarked and bare forms should show ALGA alone in the first state and ALGA plus `2826` in the second; hash-marked forms should show zero rows in the first and only `2826` in the second. Include the fixture reset and same-revision walkthrough link in the handoff. Unit, typecheck, and build results do not replace the live browser walkthrough.
 
 ## Historical evidence
 
