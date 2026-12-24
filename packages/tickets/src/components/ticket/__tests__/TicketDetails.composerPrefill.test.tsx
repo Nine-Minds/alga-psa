@@ -1,8 +1,8 @@
 import React from 'react';
-import { act, fireEvent, render, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BlockNoteEditor, PartialBlock } from '@blocknote/core';
-import type { ITicket } from '@alga-psa/types';
+import type { IComment, ITicket } from '@alga-psa/types';
 import { KeyboardShortcutsProvider } from '@alga-psa/ui/keyboard-shortcuts';
 import { composeTicketDataSource } from '../../../lib/ticketDataSource';
 import { nativeTicketDataSource } from '../../../lib/nativeTicketDataSource';
@@ -11,8 +11,9 @@ import { TicketDataSourceProvider } from '../TicketDataSourceContext';
 import type { TicketComposerHandle } from '../composer/useTicketCommentComposer';
 import { entryLayoutBootstrap } from './entryLayoutBootstrap';
 
-const { composerHandleRef } = vi.hoisted(() => ({
+const { composerHandleRef, reportDraft } = vi.hoisted(() => ({
   composerHandleRef: { current: null as TicketComposerHandle | null },
+  reportDraft: vi.fn<(content: PartialBlock[]) => void>(),
 }));
 let getEditor: () => BlockNoteEditor<any, any, any> | null | undefined;
 
@@ -23,7 +24,10 @@ vi.mock('../TicketConversation', async (importOriginal) => {
   return {
     ...actual,
     default: (props: React.ComponentProps<typeof actual.default>) => (
-      <actual.default {...props} composerHandleRef={composerHandleRef} />
+      <actual.default {...props} composerHandleRef={composerHandleRef} onNewCommentContentChange={(content) => {
+        reportDraft(content);
+        props.onNewCommentContentChange(content);
+      }} />
     ),
   };
 });
@@ -32,7 +36,10 @@ vi.mock('../bento/BentoTimelineTile', async (importOriginal) => {
   return {
     ...actual,
     BentoTimelineTile: (props: React.ComponentProps<typeof actual.BentoTimelineTile>) => (
-      <actual.BentoTimelineTile {...props} composerHandleRef={composerHandleRef} />
+      <actual.BentoTimelineTile {...props} composerHandleRef={composerHandleRef} onNewCommentContentChange={(content) => {
+        reportDraft(content);
+        props.onNewCommentContentChange(content);
+      }} />
     ),
   };
 });
@@ -41,13 +48,17 @@ vi.mock('next/dynamic', () => ({
 }));
 vi.mock('@alga-psa/ui/editor', async () => {
   const editor = await import('@alga-psa/ui/editor/TextEditor');
+  const viewer = await import('@alga-psa/ui/editor/RichTextViewer');
   const TextEditor = editor.default;
   return {
     TextEditor: (props: React.ComponentProps<typeof TextEditor>) => {
-      getEditor = () => props.editorRef?.current;
-      return <TextEditor {...props} />;
+      const commentEditor = React.useRef<BlockNoteEditor<any, any, any> | null>(null);
+      const editorRef = props.editorRef ?? commentEditor;
+      getEditor = () => editorRef.current;
+      return <TextEditor {...props} editorRef={editorRef} />;
     },
     DEFAULT_BLOCK: editor.DEFAULT_BLOCK,
+    RichTextViewer: viewer.default,
   };
 });
 vi.mock('next/navigation', () => ({
@@ -106,6 +117,10 @@ vi.mock('../../templates/useTicketTemplatePermissions', () => ({
 vi.mock('../../cannedResponses/useCannedResponseSnippets', () => ({
   useCannedResponseSnippets: () => undefined,
 }));
+vi.mock('../../../actions/comment-actions/commentReactionActions', () => ({
+  getCommentsReactionsBatch: vi.fn(async () => ({ reactions: {}, userNames: {} })),
+  toggleCommentReaction: vi.fn(),
+}));
 vi.mock('../TicketInfo', () => ({ default: () => null }));
 vi.mock('../TicketProperties', () => ({ default: () => null }));
 vi.mock('../TicketActivityTimeline', () => ({ TicketActivityTimeline: () => null }));
@@ -113,7 +128,6 @@ vi.mock('../TicketDocumentsSection', () => ({ default: () => null }));
 vi.mock('../TicketEmailNotifications', () => ({ default: () => null }));
 vi.mock('../TicketOriginBadge', () => ({ default: () => null }));
 vi.mock('../TicketNavigation', () => ({ default: () => null }));
-vi.mock('../CommentItem', () => ({ default: () => null }));
 vi.mock('../bento/BentoHero', () => ({ BentoHero: () => null }));
 
 const ticket = {
@@ -140,8 +154,12 @@ const ticket = {
 const board = { board_id: 'board-1', board_name: 'Board' };
 const paragraph = (content: string): PartialBlock[] => [{ type: 'paragraph', content }];
 
-function setup(layout: 'entry' | 'grid' = 'entry') {
+function setup(layout: 'entry' | 'grid' = 'entry', initialComment?: IComment) {
   const writeComment = vi.fn<NonNullable<React.ComponentProps<typeof TicketDetails>['onAddComment']>>(async () => true);
+  let savedComment = initialComment;
+  const updateComment = vi.fn(async (_commentId: string, changes: Partial<IComment>) => {
+    savedComment = { ...savedComment!, ...changes };
+  });
   const updateTicket = vi.fn(async () => {});
   const checkTicketClosure = vi.fn(async () => ({ wouldClose: true, allowed: true, failures: [], canOverride: false }));
   const dataSource = composeTicketDataSource(nativeTicketDataSource, {
@@ -150,7 +168,11 @@ function setup(layout: 'entry' | 'grid' = 'entry') {
       checklist: false, externalLinks: false, documents: false, credentials: false,
       timeEntry: false, billing: false, scheduling: false, sla: false, materials: false,
     },
-    comments: { findCommentsByTicketId: vi.fn(async () => []) },
+    comments: {
+      findCommentsByTicketId: vi.fn(async () => []),
+      findCommentById: vi.fn(async () => savedComment ?? null),
+      updateComment,
+    },
     viewer: {
       getCurrentUserPermissions: vi.fn(async () => []),
       getTicketingDisplaySettings: vi.fn(async () => ({})),
@@ -181,6 +203,7 @@ function setup(layout: 'entry' | 'grid' = 'entry') {
           }}
           initialTicket={ticket}
           initialBoard={board}
+          initialComments={initialComment ? [initialComment] : []}
           statusOptions={[{ value: 'status-closed', label: 'Closed', is_closed: true, board_id: 'board-1' }]}
           onAddComment={writeComment}
           onTicketUpdate={updateTicket}
@@ -190,12 +213,14 @@ function setup(layout: 'entry' | 'grid' = 'entry') {
   );
   const prefix = layout === 'entry' ? 'ticket-details-conversation' : 'ticket-details-bento-timeline-tile';
   const control = (suffix: string) => document.getElementById(`${prefix}-${suffix}`)!;
-  const editor = () => view.container.querySelector('.block-note-editor')!;
+  const editor = () => view.container.querySelector<HTMLElement>('.block-note-editor')!;
   return {
     writeComment,
+    updateComment,
     updateTicket,
     checkTicketClosure,
     editor,
+    unmount: view.unmount,
     send: () => control(layout === 'entry' ? 'add-comment-btn' : 'composer-send'),
     async open() {
       const openButton = layout === 'entry' ? 'show-comment-editor-btn' : 'add-comment-btn';
@@ -229,6 +254,7 @@ function setup(layout: 'entry' | 'grid' = 'entry') {
 }
 
 beforeEach(() => {
+  reportDraft.mockClear();
   vi.stubGlobal('matchMedia', vi.fn(() => ({
     matches: false,
     addEventListener: vi.fn(),
@@ -241,6 +267,11 @@ describe.each(['Add Comment', 'Ctrl+Enter'])('TicketDetails Classic prefill via 
   it.each([
     { label: 'empty text', content: paragraph(''), state: 'closed' },
     { label: 'whitespace', content: paragraph(' \t '), state: 'closed' },
+    {
+      label: 'a whitespace-only tree', state: 'replacing', content: [{
+        type: 'paragraph', content: [], children: paragraph(' \t '),
+      }] as PartialBlock[],
+    },
     { label: 'empty text', content: paragraph(''), state: 'mounted' },
     { label: 'whitespace', content: paragraph(' \t '), state: 'mounted' },
     { label: 'empty text', content: paragraph(''), state: 'replacing' },
@@ -337,5 +368,126 @@ describe.each(['entry', 'grid'] as const)('TicketDetails %s layout nested prefil
       }),
     ]);
     expect(composer.updateTicket).not.toHaveBeenCalled();
+  });
+});
+
+const inlineText = (text: string) => [{ type: 'text', text, styles: {} }];
+const parentLines = ['First line', 'Second line'] as const;
+
+describe.each(['entry', 'grid'] as const)('TicketDetails %s saved prefill round trip', (layout) => {
+  describe.each(['closed', 'mounted'] as const)('from a %s composer', (state) => {
+    async function prefillAndEdit(content: PartialBlock[]) {
+      const composer = setup(layout);
+      if (state === 'mounted') {
+        await composer.open();
+        const editor = getEditor()!;
+        act(() => { editor.updateBlock(editor.document[0].id, { content: 'Previous draft' }); });
+        expect(composer.editor()).toHaveTextContent('Previous draft');
+      }
+
+      await composer.prefill(content, state === 'mounted', false);
+      const editor = getEditor()!;
+      expect(within(composer.editor()).getAllByText('Original nested text')).toHaveLength(1);
+      expect(editor.getBlock('child')).toBeDefined();
+      return { composer, editor };
+    }
+
+    async function submitAndReload(composer: ReturnType<typeof setup>) {
+      expect(composer.send()).toBeEnabled();
+      await act(async () => { fireEvent.click(composer.send()); });
+      expect(composer.writeComment).toHaveBeenCalledExactlyOnceWith(
+        expect.any(String), false, false, false, null, undefined, 'requester',
+      );
+      const saved: IComment = {
+        tenant: ticket.tenant,
+        ticket_id: ticket.ticket_id,
+        comment_id: 'saved-comment',
+        user_id: 'user-1',
+        author_type: 'internal',
+        created_at: ticket.entered_at,
+        note: composer.writeComment.mock.calls[0][0],
+      };
+      composer.unmount();
+      return { saved, reloaded: setup(layout, saved) };
+    }
+
+    const commentBody = () => within(document.getElementById('saved-comment-clamp')!);
+
+    it.each(['shallow', 'deep'] as const)('displays and re-edits a %s nested-only comment', async (depth) => {
+      const nestedParent = (child: PartialBlock): PartialBlock => ({
+        id: 'parent', type: 'paragraph', content: [], children: [depth === 'shallow' ? child : {
+          id: 'middle', type: 'paragraph', content: [], children: [child],
+        }],
+      });
+      const { composer, editor } = await prefillAndEdit([
+        nestedParent({ id: 'child', type: 'paragraph', content: 'Original nested text' }),
+      ]);
+      const expectedNote = (text: string) => {
+        const child = expect.objectContaining({ id: 'child', type: 'paragraph', content: inlineText(text), children: [] });
+        const nested = depth === 'shallow' ? child : expect.objectContaining({
+          id: 'middle', type: 'paragraph', content: [], children: [child],
+        });
+        return [expect.objectContaining({ id: 'parent', type: 'paragraph', content: [], children: [nested] })];
+      };
+      act(() => {
+        editor.updateBlock('child', { content: 'Edited nested text' });
+        editor.insertBlocks([{ id: 'placeholder', type: 'paragraph' }], 'parent', 'after');
+      });
+      const { saved, reloaded } = await submitAndReload(composer);
+      expect(JSON.parse(saved.note!)).toEqual(expectedNote('Edited nested text'));
+      await waitFor(() => expect(commentBody().getAllByText('Edited nested text')).toHaveLength(1));
+
+      fireEvent.click(document.getElementById('edit-comment-saved-comment-button')!);
+      const commentEditor = getEditor()!;
+      expect(within(reloaded.editor()).getAllByText('Edited nested text')).toHaveLength(1);
+      expect(commentEditor.getBlock('child')).toBeDefined();
+      act(() => {
+        commentEditor.updateBlock('child', { content: 'Latest nested text' });
+        commentEditor.insertBlocks([{ type: 'paragraph', content: ' \t ' }], 'parent', 'after');
+      });
+
+      await act(async () => { fireEvent.click(document.getElementById('saved-comment-save-btn')!); });
+      expect(reloaded.updateComment).toHaveBeenCalledTimes(1);
+      const updatedNote = reloaded.updateComment.mock.calls[0][1].note!;
+      expect(JSON.parse(updatedNote)).toEqual(expectedNote('Latest nested text'));
+
+      reloaded.unmount();
+      setup(layout, { ...saved, note: updatedNote });
+      await waitFor(() => expect(commentBody().getAllByText('Latest nested text')).toHaveLength(1));
+      expect(commentBody().queryByText('Edited nested text')).not.toBeInTheDocument();
+    });
+
+    it('submits and displays multiline parent text before one identified child', async () => {
+      const { composer, editor } = await prefillAndEdit([{
+        id: 'parent', type: 'paragraph', content: parentLines.join('\n'),
+        children: [{ id: 'child', type: 'paragraph', content: 'Original nested text' }],
+      }]);
+      const parent = composer.editor().querySelector('[data-id="parent"] p')!;
+      expect(parent.textContent).toBe(parentLines.join(''));
+      expect(parent.querySelector('br')).toBeInTheDocument();
+      expect(editor.getBlock('parent')!.children.map((child) => child.id)).toEqual(['child']);
+
+      for (const text of ['Edited child', 'Latest child edit']) {
+        act(() => { editor.updateBlock('child', { content: text }); });
+        expect(reportDraft).toHaveBeenLastCalledWith([
+          expect.objectContaining({ content: inlineText(parentLines[0]), children: [] }),
+          expect.objectContaining({ content: inlineText(parentLines[1]), children: [
+            expect.objectContaining({ id: 'child', content: inlineText(text) }),
+          ] }),
+        ]);
+      }
+
+      const { saved } = await submitAndReload(composer);
+      expect(saved.note!.match(/"id":"child"/g)).toHaveLength(1);
+      expect(saved.note!.match(/Latest child edit/g)).toHaveLength(1);
+      await waitFor(() => {
+        const lastLine = commentBody().getByText(parentLines[1]);
+        const firstLine = commentBody().getByText(parentLines[0]);
+        const children = commentBody().getAllByText('Latest child edit');
+        expect(children).toHaveLength(1);
+        expect(firstLine.compareDocumentPosition(lastLine)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+        expect(lastLine.compareDocumentPosition(children[0])).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      });
+    });
   });
 });

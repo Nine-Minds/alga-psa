@@ -436,6 +436,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
           {...withDataAutomationId({ id: `${commentId}-text-editor` })}
           roomName={`ticket-${ticketId}-comment-${currentComment.comment_id}`}
           initialContent={editedContent}
+          preserveNestedContent
           onContentChange={handleContentChange}
           searchMentions={searchUsersForMentions}
           uploadFile={uploadFile}
@@ -878,6 +879,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                       <RichTextViewer
                         key={`${conversation.comment_id}-${conversation.updated_at || conversation.created_at}`}
                         content={displayContent as any}
+                        preserveNestedContent
                         className="w-full min-w-0 max-w-full"
                       />
                     )}

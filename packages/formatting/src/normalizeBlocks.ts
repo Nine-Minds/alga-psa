@@ -57,10 +57,20 @@ function splitBlock(block: PartialBlock): PartialBlock[] {
     }
   }
 
-  return segments.map((content) => ({
+  let childSegment = segments.length - 1;
+  if (block.children?.length) {
+    // Keep children after the parent text. Trailing whitespace lines can be
+    // trimmed as placeholders, so they must not own the subtree.
+    while (childSegment > 0 && !segments[childSegment].some((item) => item.type !== 'text' || item.text?.trim())) {
+      childSegment--;
+    }
+  }
+
+  return segments.map((content, index) => ({
     ...block,
     id: undefined,
     content: content.length > 0 ? content : [{ type: 'text', text: '', styles: {} }],
+    ...(block.children?.length && index !== childSegment ? { children: [] } : {}),
   })) as PartialBlock[];
 }
 

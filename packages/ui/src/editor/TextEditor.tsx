@@ -26,6 +26,7 @@ import {
 import { TextSelection } from '@tiptap/pm/state';
 import { Mention } from './Mention';
 import { splitEmbeddedNewlineBlocks } from './normalizeBlocks';
+import { hasMeaningfulDescendants } from './hasEditorContent';
 import { Emoticon } from './EmoticonExtension';
 import { useShortcutScope } from '../keyboard-shortcuts';
 import { SnippetPicker } from './SnippetPicker';
@@ -83,7 +84,7 @@ interface TextEditorProps {
   initialContent?: string | PartialBlock[];
   /** Keep a prepared draft's blocks, including intentional spacing and nested content. */
   preserveInitialBlocks?: boolean;
-  /** Keep a trailing parent with meaningful descendants when reporting edits. */
+  /** Keep a trailing parent with meaningful descendants when loading content and reporting edits. */
   preserveNestedContent?: boolean;
   onContentChange?: (blocks: PartialBlock[]) => void;
   children?: React.ReactNode;
@@ -193,13 +194,6 @@ const blockHasContent = (block: PartialBlock): boolean => {
   return false;
 };
 
-const descendantHasContent = (block: PartialBlock): boolean => {
-  const { content, children } = block;
-  if (typeof content === 'string' && content.trim() !== '') return true;
-  if (content && typeof content === 'object' && !Array.isArray(content)) return true;
-  return blockHasContent(block) || Boolean(children?.some(descendantHasContent));
-};
-
 /**
  * Strip trailing empty placeholder-prone blocks (paragraph, heading, list
  * items, code, quote). Leaves media and tables alone — those are intentional
@@ -216,7 +210,7 @@ export function trimTrailingPlaceholderBlocks(
     const isTrimmable =
       typeof block.type === 'string' && PLACEHOLDER_PRONE_BLOCK_TYPES.has(block.type);
     if (!isTrimmable) break;
-    if (blockHasContent(block) || (preserveNestedContent && block.children?.some(descendantHasContent))) break;
+    if (blockHasContent(block) || (preserveNestedContent && hasMeaningfulDescendants(block))) break;
     i--;
   }
   return i >= 0 ? blocks.slice(0, i + 1) : [];
@@ -298,7 +292,10 @@ export default function TextEditor({
     }
     if (preserveInitialBlocks) return blocks;
 
-    const trimmed = trimTrailingPlaceholderBlocks(splitEmbeddedNewlineBlocks(blocks));
+    const trimmed = trimTrailingPlaceholderBlocks(
+      splitEmbeddedNewlineBlocks(blocks),
+      { preserveNestedContent },
+    );
     return trimmed.length > 0 ? trimmed : DEFAULT_BLOCK;
   })();
 

@@ -8,7 +8,7 @@ export interface EditorContentBlock {
 // LEVERAGE: pattern block-has-content — TextEditor.tsx (blockHasContent) and RichTextViewer.tsx (hasContent) answer the same "is this block non-empty" question; kept dependency-free here so dirty-state checks do not import the whole editor
 const MEDIA_BLOCK_TYPES = new Set(['image', 'video', 'audio', 'file']);
 
-function blockHasContent(block: EditorContentBlock): boolean {
+function hasOwnContent(block: EditorContentBlock): boolean {
   if (Array.isArray(block.content)) {
     const hasInline = (block.content as Array<{ type?: string; text?: unknown }>).some((item) =>
       item?.type === 'text' && typeof item.text === 'string' ? item.text.trim() !== '' : true,
@@ -28,7 +28,22 @@ function blockHasContent(block: EditorContentBlock): boolean {
     }
   }
 
-  return (block.children ?? []).some(blockHasContent);
+  return false;
+}
+
+function blockHasContent(block: EditorContentBlock): boolean {
+  return hasOwnContent(block) || (block.children ?? []).some(blockHasContent);
+}
+
+function descendantHasContent(block: EditorContentBlock): boolean {
+  if (!block || typeof block !== 'object') return false;
+  // PartialBlock accepts plain text shorthand before BlockNote initializes it.
+  return (typeof block.content === 'string' && block.content.trim() !== '') ||
+    hasOwnContent(block) || hasMeaningfulDescendants(block);
+}
+
+export function hasMeaningfulDescendants(block: { children?: unknown } | null | undefined): boolean {
+  return Array.isArray(block?.children) && block.children.some(descendantHasContent);
 }
 
 /**

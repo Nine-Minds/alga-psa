@@ -50,6 +50,14 @@ describe('isHiddenNoiseComment', () => {
     expect(isHiddenNoiseComment(comment(note))).toBe(false);
   });
 
+  it('keeps deeply nested text visible and hides a whitespace-only tree', () => {
+    const note = (text: string) => JSON.stringify([{
+      ...paragraphBlock(''), children: [{ ...paragraphBlock(''), children: [paragraphBlock(text)] }],
+    }]);
+    expect(isHiddenNoiseComment(comment(note('Nested comment')))).toBe(false);
+    expect(isHiddenNoiseComment(comment(note(' \t ')))).toBe(true);
+  });
+
   it('keeps a comment mixing text and an image visible', () => {
     const note = JSON.stringify([paragraphBlock('hello?'), imageBlock('/api/documents/view/file-2')]);
     expect(isHiddenNoiseComment(comment(note))).toBe(false);
@@ -77,6 +85,14 @@ describe('isHiddenNoiseComment', () => {
       paragraphBlock('[ALGA-REPLY-TOKEN abc-123 ticketId=TICKET-1]'),
       imageBlock('https://tracker.test/pixel.gif'),
     ]);
+    expect(isHiddenNoiseComment(comment(note))).toBe(true);
+  });
+
+  it('still hides a top-level reply token when the blocks have nested content', () => {
+    const note = JSON.stringify([{
+      ...paragraphBlock('[ALGA-REPLY-TOKEN abc-123 ticketId=TICKET-1]'),
+      children: [paragraphBlock('Email footer')],
+    }]);
     expect(isHiddenNoiseComment(comment(note))).toBe(true);
   });
 
