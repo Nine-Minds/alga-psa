@@ -106,6 +106,20 @@ describe('getClientPortalInvoicePaymentLink — offline payment methods', () => 
     },
   );
 
+  it('keeps unknown provider permissions out of portal administrator detail', async () => {
+    const cause = Object.assign(new Error('Permission denied: unknown_future_write'), {
+      type: 'StripePermissionError',
+    });
+    mocks.getOrCreateInvoicePaymentLinkUrl.mockRejectedValueOnce(
+      new PaymentLinkError('payment_link_creation_failed', 'Checkout failed', { cause }),
+    );
+
+    const result = await getClientPortalInvoicePaymentLink('invoice-1');
+    expect(result.error?.code).toBe('payment_link_creation_failed');
+    expect(result.error?.stripePermission).toBeUndefined();
+    expect(JSON.stringify(result)).not.toContain('unknown_future_write');
+  });
+
   it('returns only the allowlisted Checkout permission diagnosis and does not make denial retryable', async () => {
     mocks.getOrCreateInvoicePaymentLinkUrl.mockRejectedValueOnce(new PaymentLinkError(
       'payment_link_creation_failed',

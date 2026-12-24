@@ -102,9 +102,11 @@ export function withStripePermissionErrors<T extends object>(client: T): T {
   const translate = (error: unknown, operation: string): unknown => {
     const permissionId = getStripePermissionId(error, operation);
     if (!permissionId) return error;
+    const capability = STRIPE_PERMISSION_MANIFEST.find((permission) => permission.id === permissionId)?.capabilities[0];
+    if (!capability) return error;
     const translated = new Error(describeStripePermissionFailure(permissionId), { cause: error }) as Error & { stripePermissionId: string; stripeCapability: StripeCapability };
     translated.stripePermissionId = permissionId;
-    translated.stripeCapability = STRIPE_PERMISSION_MANIFEST.find((permission) => permission.id === permissionId)!.capabilities[0];
+    translated.stripeCapability = capability;
     return translated;
   };
   return wrap(client, []) as T;

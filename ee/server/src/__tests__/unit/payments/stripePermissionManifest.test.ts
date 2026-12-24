@@ -59,6 +59,13 @@ describe('Stripe restricted key manifest', () => {
     await expect(client.accounts.retrieve()).rejects.toMatchObject({ type: 'StripeAuthenticationError' });
   });
 
+  it('propagates unknown Stripe permission IDs without fabricating portal capability context', async () => {
+    const original = { type: 'StripePermissionError', message: 'Permission denied: unknown_future_write.' };
+    const client = withStripePermissionErrors({ checkout: { sessions: { create: async () => { throw original; } } } });
+    await expect(client.checkout.sessions.create()).rejects.toBe(original);
+    expect(original).not.toHaveProperty('stripeCapability');
+  });
+
   it('covers Stripe operations in each tenant-key SDK file and detects an uncovered call', () => {
     const root = resolve(process.cwd(), 'src/lib');
     for (const file of [

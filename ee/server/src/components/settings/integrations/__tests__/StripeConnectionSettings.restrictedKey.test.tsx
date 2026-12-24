@@ -5,10 +5,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const actions = vi.hoisted(() => ({
   getPaymentConfigAction: vi.fn(), retryStripeWebhookConfigurationAction: vi.fn(),
-  testStripeConnectionAction: vi.fn(),
+  testStripeConnectionAction: vi.fn(), updatePaymentSettingsAction: vi.fn(),
 }));
 const toastMocks = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock('@ee/lib/actions/payment-actions', () => ({
+  updatePaymentSettingsAction: actions.updatePaymentSettingsAction,
   getPaymentConfigAction: actions.getPaymentConfigAction,
   connectStripeAction: vi.fn(), disconnectStripeAction: vi.fn(), testStripeConnectionAction: actions.testStripeConnectionAction,
   retryStripeWebhookConfigurationAction: actions.retryStripeWebhookConfigurationAction,
@@ -20,6 +21,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => {
 vi.mock('react-hot-toast', () => ({ default: toastMocks }));
 vi.mock('../../billing/StripeCustomerImport', () => ({ default: () => null }));
 
+import BillingPayments from '../../billing/PaymentSettingsConfig';
 import { StripeConnectionSettings } from '../StripeConnectionSettings';
 
 describe('StripeConnectionSettings restricted-key replacement UI', () => {
@@ -33,6 +35,36 @@ describe('StripeConnectionSettings restricted-key replacement UI', () => {
       created_at: '', updated_at: '', publishable_key: 'pk_test_123',
       has_webhook_secret: true, webhook_status: 'enabled', webhook_events: [], webhook_events_out_of_date: false,
     } });
+  });
+
+  it('tests standard and restricted connections and reloads saved Billing Payments preferences', async () => {
+    let settings = { paymentLinksInEmails: false, autopayEnabled: false };
+    actions.getPaymentConfigAction.mockImplementation(async () => ({
+      success: true, data: { is_enabled: true, has_webhook_secret: true, webhook_events: [], settings },
+    }));
+    actions.updatePaymentSettingsAction.mockImplementation(async (updated) => {
+      settings = updated;
+      return { success: true, data: settings };
+    });
+    actions.testStripeConnectionAction
+      .mockResolvedValueOnce({ success: true, data: { status: 'Connected to Stripe' } })
+      .mockResolvedValueOnce({ success: false, error: 'checkout_session_write for core-payments checked on first use' });
+
+    const view = render(<BillingPayments />);
+    const testButton = await screen.findByRole('button', { name: 'Test Connection' });
+    fireEvent.click(testButton);
+    await waitFor(() => expect(toastMocks.success).toHaveBeenCalledWith(expect.stringContaining('Connected to Stripe')));
+    fireEvent.click(testButton);
+    await waitFor(() => expect(toastMocks.error).toHaveBeenCalledWith(expect.stringContaining('checked on first use')));
+    const switches = await screen.findAllByRole('switch');
+    fireEvent.click(switches[0]);
+    fireEvent.click(document.getElementById('autopay-enabled')!);
+    fireEvent.click(screen.getByRole('button', { name: 'payment.settings.actions.save' }));
+    await waitFor(() => expect(settings).toMatchObject({ paymentLinksInEmails: true, autopayEnabled: true }));
+    view.unmount();
+    render(<BillingPayments />);
+    expect((await screen.findAllByRole('switch'))[0].getAttribute('aria-checked')).toBe('true');
+    expect(document.getElementById('autopay-enabled')?.getAttribute('aria-checked')).toBe('true');
   });
 
   it('shows the translated permission error when webhook retry is denied', async () => {

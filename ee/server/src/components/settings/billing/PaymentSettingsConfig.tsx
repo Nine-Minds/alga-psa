@@ -9,6 +9,7 @@
  */
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { StripeConnectionSettings } from '../integrations/StripeConnectionSettings';
 import toast from 'react-hot-toast';
 import Link from 'next/link';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -159,7 +160,7 @@ interface PaymentConfigDisplay {
   updated_at: string;
 }
 
-export const PaymentSettingsConfig: React.FC = () => {
+const PaymentPreferences: React.FC = () => {
   const { t } = useTranslation('msp/billing-settings');
   const [config, setConfig] = useState<PaymentConfigDisplay | null>(null);
   const [loading, setLoading] = useState(true);
@@ -360,5 +361,14 @@ export const PaymentSettingsConfig: React.FC = () => {
     </div>
   );
 };
+
+export function PaymentSettingsConfig() {
+  return (
+    <>
+      <StripeConnectionSettings />
+      <PaymentPreferences />
+    </>
+  );
+}
 
 export default PaymentSettingsConfig;
