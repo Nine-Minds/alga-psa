@@ -19,6 +19,7 @@ export const TICKET_FIELD_PROJECTIONS: readonly TicketFieldProjection[] = [
   { field: 'description', sources: ['attributes.description', 'description'], aliases: ['description'], neutral: null },
   { field: 'client_id', sources: ['client_id', 'clients.client_name'], aliases: ['client_name', 'client_tags', 'client_logo_url', 'bundle_distinct_client_count'], neutral: null },
   { field: 'contact_name_id', sources: ['contact_name_id', 'contacts.full_name'], aliases: ['contact_name', 'contact_tags', 'contact_avatar_url'], neutral: null },
+  { field: 'contact_group_id', sources: ['contact_group_id', 'client_portal_visibility_groups.name'], aliases: ['contact_group_id', 'contact_group_name'], neutral: null },
   { field: 'status_id', sources: ['status_id', 'statuses.name', 'statuses.is_closed'], aliases: ['status_name', 'is_closed'], neutral: null },
   { field: 'priority_id', sources: ['priority_id', 'priorities.priority_name', 'priorities.color'], aliases: ['priority_name', 'priority_color'], neutral: null },
   { field: 'board_id', sources: ['board_id', 'boards.board_name'], aliases: ['board_name'], neutral: null },

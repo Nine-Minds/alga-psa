@@ -63,6 +63,7 @@ import {
 } from '../lib/ticketListViewAdapter';
 import type { BoardIdentity, BoardListStats } from '../actions/board-actions/boardActions';
 import type { WhereLocationOption } from './WhereLocationFilter';
+import type { WhereContactGroupOption } from '../lib/ticketWhereFilters';
 import type { TicketTemplatePermissions } from './templates/useTicketTemplatePermissions';
 import type { TagPermissions } from '@alga-psa/tags/context';
 
@@ -248,6 +249,8 @@ interface TicketingDashboardContainerProps {
   initialFilterLocations?: WhereLocationOption[];
   /** The client the server loaded those locations for (null = tenant-wide). */
   initialFilterLocationsClientId?: string | null;
+  /** Loaded for the same client as the locations. */
+  initialFilterContactGroups?: WhereContactGroupOption[];
   initialBoardStats?: Record<string, BoardListStats> | null;
   initialBoardIdentities?: BoardIdentity[] | null;
   initialCanManageViewDefaults?: boolean;
@@ -279,6 +282,7 @@ export default function TicketingDashboardContainer({
   initialLastActiveBoardPreference,
   initialFilterLocations,
   initialFilterLocationsClientId = null,
+  initialFilterContactGroups,
   initialBoardStats,
   initialBoardIdentities,
   initialCanManageViewDefaults,
@@ -1380,6 +1384,7 @@ export default function TicketingDashboardContainer({
         listCallout={listCallout}
         initialFilterLocations={initialFilterLocations}
         initialFilterLocationsClientId={initialFilterLocationsClientId}
+        initialFilterContactGroups={initialFilterContactGroups}
         initialBoardStats={initialBoardStats}
         initialBoardIdentities={initialBoardIdentities}
         initialCanManageViewDefaults={initialCanManageViewDefaults}

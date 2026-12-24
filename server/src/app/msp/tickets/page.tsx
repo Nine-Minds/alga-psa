@@ -11,7 +11,7 @@ import {
   getBoardIdentities,
   getBoardListStats,
 } from '@alga-psa/tickets/actions/board-actions/boardActions';
-import { listTicketFilterLocations } from '@alga-psa/tickets/actions/clientLookupActions';
+import { listTicketFilterContactGroups, listTicketFilterLocations } from '@alga-psa/tickets/actions/clientLookupActions';
 import { checkCurrentUserPermissions } from '@alga-psa/auth/actions/permissionActions';
 import { listListViews } from '@alga-psa/list-views/actions/listViewActions';
 import { LIST_VIEW_URL_PARAM } from '@alga-psa/list-views/lib/registry';
@@ -486,6 +486,9 @@ export default async function TicketsPage({ searchParams }: TicketsPageProps) {
     const initialFilterLocations = await listTicketFilterLocations(filterLocationsClientId)
       .then(rows => (Array.isArray(rows) ? rows : []))
       .catch(() => []);
+    const initialFilterContactGroups = await listTicketFilterContactGroups(filterLocationsClientId)
+      .then(rows => (Array.isArray(rows) ? rows : []))
+      .catch(() => []);
     const initialBoardStats = await getBoardListStats().catch(() => null);
     const initialBoardIdentities = await getBoardIdentities()
       .then(rows => (Array.isArray(rows) ? rows : []))
@@ -547,6 +550,7 @@ export default async function TicketsPage({ searchParams }: TicketsPageProps) {
           }
           initialFilterLocations={initialFilterLocations}
           initialFilterLocationsClientId={filterLocationsClientId}
+          initialFilterContactGroups={initialFilterContactGroups}
           initialBoardStats={initialBoardStats}
           initialBoardIdentities={initialBoardIdentities}
           initialCanManageViewDefaults={canManageViewDefaults}

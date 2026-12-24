@@ -11,6 +11,7 @@ import {
   flipWhereMode,
   getSingleClientScope,
   whereFiltersFor,
+  contactGroupFilterLabel,
 } from './ticketWhereFilters';
 
 const group = (...clauses: any[]) => ({ join: 'and' as const, clauses });
@@ -76,7 +77,7 @@ describe('ticket where location filters (descriptor table)', () => {
       ['location_id', 'ticket', 'filters.location', 'Location'],
       ['contact.locations', 'contact', 'filters.requesterLocation', 'Requester location'],
     ]);
-    expect(WHERE_FILTERS).toHaveLength(5);
+    expect(WHERE_FILTERS).toHaveLength(6);
   });
 
   it('writes, reads and clears a location selection the same way a tag selection works', () => {
@@ -177,5 +178,25 @@ describe('ticket where client filter (T007)', () => {
     expect(getSingleClientScope(group({ path: 'client.id', operator: 'in', value: [A, B] }))).toBeNull();
     expect(getSingleClientScope(group({ path: 'client.id', operator: 'not_in', value: [A] }))).toBeNull();
     expect(getSingleClientScope(undefined)).toBeNull();
+  });
+});
+
+describe('ticket where contact group filter', () => {
+  const [descriptor] = WHERE_FILTERS.filter((d) => d.path === 'contact_group_id');
+  const chips = (where: any, names: Record<string, string>) =>
+    whereFilterChips(where, (_d, id) => names[id], (d) => d.defaultLabel, [descriptor]).map((chip) => chip.label);
+
+  it('is a secondary row on contact_group_id', () => {
+    expect(descriptor).toMatchObject({ options: { contactGroups: 'ticket' }, placement: 'secondary' });
+  });
+
+  it('names its chips, with a label instead of the id for a group that no longer exists', () => {
+    const where = setWhereTagSelection(undefined, 'contact_group_id', { mode: 'in', ids: ['g1', 'gone'] });
+    expect(chips(where, { g1: 'Approvers' })).toEqual(['Contact group = Approvers', 'Contact group = Unknown group']);
+  });
+
+  it('prefixes the client only when the options span clients', () => {
+    expect(contactGroupFilterLabel({ group_id: 'g1', name: 'Approvers', client_name: 'Acme' })).toBe('Acme · Approvers');
+    expect(contactGroupFilterLabel({ group_id: 'g1', name: 'Approvers', client_name: null })).toBe('Approvers');
   });
 });

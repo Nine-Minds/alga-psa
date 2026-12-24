@@ -67,6 +67,7 @@ vi.mock('@alga-psa/tickets/actions/board-actions/boardActions', () => ({
 
 vi.mock('@alga-psa/tickets/actions/clientLookupActions', () => ({
   listTicketFilterLocations: listTicketFilterLocationsMock,
+  listTicketFilterContactGroups: async () => [],
 }));
 
 vi.mock('@alga-psa/list-views/actions/listViewActions', () => ({

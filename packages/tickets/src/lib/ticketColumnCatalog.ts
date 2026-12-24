@@ -53,6 +53,7 @@ export const TICKET_COLUMNS = [
   // OQ2: available in the column picker, off by default — the list already shows the client, and
   // most tenants are single-site.
   { key: 'location',      dataIndex: 'ticket_location_name', kind: 'optional', defaultVisible: false, titleKey: 'fields.location',   titleFallback: 'Location' },
+  { key: 'contact_group', dataIndex: 'contact_group_name', kind: 'optional', defaultVisible: false, titleKey: 'fields.contactGroup', titleFallback: 'Contact group' },
   { key: 'assigned_to',   dataIndex: 'assigned_to_name', kind: 'optional', defaultVisible: true,  titleKey: 'fields.assignedTo',   titleFallback: 'Assigned to' },
   { key: 'due_date',      dataIndex: 'due_date',         kind: 'optional', defaultVisible: true,  titleKey: 'fields.dueDate',      titleFallback: 'Due date' },
   { key: 'created',       dataIndex: 'entered_at',       kind: 'optional', defaultVisible: false, titleKey: 'fields.created',      titleFallback: 'Created' },

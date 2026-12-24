@@ -52,17 +52,20 @@ import { TagFilter } from '@alga-psa/ui/components/tags/TagFilter';
 import { WhereTagFilter } from './WhereTagFilter';
 import {
   WHERE_FILTERS,
+  contactGroupFilterLabel,
   getSingleClientScope,
   getWhereTagSelection,
   setWhereTagSelection,
   whereFilterChips,
   whereFiltersFor,
+  type WhereContactGroupOption,
   type WhereFilterDescriptor,
   type WhereSelection,
 } from '../lib/ticketWhereFilters';
 import { WhereClientFilter } from './WhereClientFilter';
 import { WhereLocationFilter, locationFilterLabel, type WhereLocationOption } from './WhereLocationFilter';
-import { listTicketFilterLocations } from '../actions/clientLookupActions';
+import { WhereContactGroupFilter } from './WhereContactGroupFilter';
+import { listTicketFilterContactGroups, listTicketFilterLocations } from '../actions/clientLookupActions';
 import type { TagSize } from '@alga-psa/ui/components/tags';
 import { usePrintAction } from '@alga-psa/ui/components/PrintButton';
 import {
@@ -282,6 +285,8 @@ interface TicketingDashboardProps {
   initialFilterLocations?: WhereLocationOption[];
   /** The client the server loaded the locations for (null = tenant-wide). */
   initialFilterLocationsClientId?: string | null;
+  /** The contact group filter's options, loaded for the same client as the locations. */
+  initialFilterContactGroups?: WhereContactGroupOption[];
   initialBoardStats?: Record<string, BoardListStats> | null;
   initialBoardIdentities?: BoardIdentity[] | null;
   /** Presentation gate on the save/reset view items; the actions enforce it too. */
@@ -433,6 +438,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
   listCallout,
   initialFilterLocations,
   initialFilterLocationsClientId = null,
+  initialFilterContactGroups,
   initialBoardStats,
   initialBoardIdentities,
   initialCanManageViewDefaults,
@@ -716,9 +722,10 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
   const clientNames = useClientNames(clientRowIds, searchClientsForPicker);
   const scopedClientId = getSingleClientScope(selectedWhere);
 
-  // The filtered client's locations, or every active tenant location grouped by client when no
+  // The filtered client's locations and contact groups, or the tenant's grouped by client when no
   // client narrows the list. Both Location filters share the one list.
   const [whereLocationOptions, setWhereLocationOptions] = useState<WhereLocationOption[]>(initialFilterLocations ?? []);
+  const [whereContactGroupOptions, setWhereContactGroupOptions] = useState<WhereContactGroupOption[]>(initialFilterContactGroups ?? []);
   // The scope the server's options are for, while they are still what state
   // holds. Cleared on the first fetch of our own, so coming back to that scope
   // loads it again rather than showing another client's locations.
@@ -741,12 +748,23 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
         console.error('Error loading the ticket location filter options:', error);
         if (!cancelled) setWhereLocationOptions([]);
       }
+      try {
+        const rows = await listTicketFilterContactGroups(scopedClientId);
+        if (!cancelled) setWhereContactGroupOptions(Array.isArray(rows) ? rows : []);
+      } catch (error) {
+        console.error('Error loading the ticket contact group filter options:', error);
+        if (!cancelled) setWhereContactGroupOptions([]);
+      }
     })();
     return () => { cancelled = true; };
   }, [scopedClientId]);
   const whereLocationLabelById = useMemo(
     () => new Map(whereLocationOptions.map((option) => [option.location_id, locationFilterLabel(option)])),
     [whereLocationOptions],
+  );
+  const whereContactGroupLabelById = useMemo(
+    () => new Map(whereContactGroupOptions.map((option) => [option.group_id, contactGroupFilterLabel(option)])),
+    [whereContactGroupOptions],
   );
   const [tagsVersion, setTagsVersion] = useState(0); // Used to force re-render when tags are fetched
 
@@ -2676,6 +2694,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
           // to the descriptor's "Unknown client" label.
           return clientNames.clients[valueId]?.client_name ?? (clientNames.unresolved.has(valueId) ? undefined : '…');
         }
+        if ('contactGroups' in descriptor.options) return whereContactGroupLabelById.get(valueId);
         return whereLocationLabelById.get(valueId);
       },
       (descriptor) => t(descriptor.labelKey, descriptor.defaultLabel),
@@ -2693,7 +2712,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
       ...chip,
       removeLabel: t('filters.removeFilterChip', 'Remove filter: {{label}}', { label: chip.label }),
     }));
-  }, [selectedBoards, excludedBoards, boards, selectedContact, contactOptions, selectedAssignees, initialUsers, selectedTeams, teams, includeUnassigned, selectedStatus, statusOptions, selectedResponseState, selectedPriority, priorityOptions, selectedDueDateFilter, dueDateFilterValue, allowSlaStatusFilter, selectedSlaStatus, selectedCategories, excludedCategories, categories, selectedTags, selectedWhere, whereTagDefinitions, whereLocationLabelById, clientNames, handleWhereChange, handleBoardSelect, handleContactSelect, handleCategorySelect, onFilterChange, t]);
+  }, [selectedBoards, excludedBoards, boards, selectedContact, contactOptions, selectedAssignees, initialUsers, selectedTeams, teams, includeUnassigned, selectedStatus, statusOptions, selectedResponseState, selectedPriority, priorityOptions, selectedDueDateFilter, dueDateFilterValue, allowSlaStatusFilter, selectedSlaStatus, selectedCategories, excludedCategories, categories, selectedTags, selectedWhere, whereTagDefinitions, whereLocationLabelById, whereContactGroupLabelById, clientNames, handleWhereChange, handleBoardSelect, handleContactSelect, handleCategorySelect, onFilterChange, t]);
 
   // One control per `where` descriptor row; the row's options source picks the control, and its
   // placement picks the toolbar row. Every change goes through handleWhereChange.
@@ -2725,6 +2744,19 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
           onFilterStateChange={handleClientFilterStateChange}
           clientTypeFilter={clientTypeFilter}
           onClientTypeFilterChange={handleClientTypeFilterChange}
+        />
+      );
+    }
+    if ('contactGroups' in descriptor.options) {
+      return (
+        <WhereContactGroupFilter
+          key={descriptor.path}
+          id={`${id}-where-contact-group`}
+          label={t(descriptor.labelKey, descriptor.defaultLabel)}
+          options={whereContactGroupOptions}
+          selection={selection}
+          onChange={onChange}
+          unknownLabel={t(descriptor.unknownValue!.labelKey, descriptor.unknownValue!.defaultLabel)}
         />
       );
     }

@@ -16,6 +16,7 @@ export type WhereTagMode = 'in' | 'not_in';
 export type WhereFilterOptionsSource =
   | { tags: 'contact' | 'client' }
   | { locations: 'ticket' | 'contact' }
+  | { contactGroups: 'ticket' }
   /** Clients, found by server-side search (never a loaded list) and named by an id lookup. */
   | { clients: 'search' };
 
@@ -24,7 +25,7 @@ export type WhereFilterPlacement = 'primary' | 'secondary';
 
 export interface WhereFilterDescriptor {
   /** Path in the ticket query schema. */
-  path: 'contact.tags' | 'client.tags' | 'location_id' | 'contact.locations' | 'client.id';
+  path: 'contact.tags' | 'client.tags' | 'location_id' | 'contact.locations' | 'contact_group_id' | 'client.id';
   options: WhereFilterOptionsSource;
   labelKey: string;
   defaultLabel: string;
@@ -38,6 +39,14 @@ export const WHERE_FILTERS: readonly WhereFilterDescriptor[] = [
   { path: 'client.tags', options: { tags: 'client' }, labelKey: 'filters.clientTags', defaultLabel: 'Client tags', placement: 'secondary' },
   { path: 'location_id', options: { locations: 'ticket' }, labelKey: 'filters.location', defaultLabel: 'Location', placement: 'secondary' },
   { path: 'contact.locations', options: { locations: 'contact' }, labelKey: 'filters.requesterLocation', defaultLabel: 'Requester location', placement: 'secondary' },
+  {
+    path: 'contact_group_id',
+    options: { contactGroups: 'ticket' },
+    labelKey: 'fields.contactGroup',
+    defaultLabel: 'Contact group',
+    placement: 'secondary',
+    unknownValue: { labelKey: 'filters.unknownContactGroup', defaultLabel: 'Unknown group' },
+  },
   {
     path: 'client.id',
     options: { clients: 'search' },
@@ -87,6 +96,18 @@ export interface WhereLocationOption {
 /** How one location reads in a filter control: "Client · Location" when the list spans clients. */
 export function locationFilterLabel(option: WhereLocationOption): string {
   return option.client_name ? `${option.client_name} · ${option.location_name}` : option.location_name;
+}
+
+export interface WhereContactGroupOption {
+  group_id: string;
+  name: string;
+  /** Prefixed to the label when the list spans clients. */
+  client_name?: string | null;
+}
+
+/** How one contact group reads in a filter control: "Client · Group" when the list spans clients. */
+export function contactGroupFilterLabel(option: WhereContactGroupOption): string {
+  return option.client_name ? `${option.client_name} · ${option.name}` : option.name;
 }
 
 export interface WhereTagSelection {

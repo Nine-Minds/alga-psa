@@ -113,7 +113,7 @@ export function buildTicketListItemsQuery(
     .select(
       // Ticket columns (explicit list avoids fetching large unused columns)
       ticketColumn('ticket_id', 'uuid'), ticketColumn('ticket_number'), ticketColumn('title'), ticketColumn('url'),
-      ticketColumn('board_id', 'uuid'), ticketColumn('client_id', 'uuid'), ticketColumn('location_id', 'uuid'), ticketColumn('contact_name_id', 'uuid'),
+      ticketColumn('board_id', 'uuid'), ticketColumn('client_id', 'uuid'), ticketColumn('location_id', 'uuid'), ticketColumn('contact_name_id', 'uuid'), ticketColumn('contact_group_id', 'uuid'),
       ticketColumn('status_id', 'uuid'), ticketColumn('category_id', 'uuid'), ticketColumn('subcategory_id', 'uuid'), ticketColumn('priority_id', 'uuid'),
       ticketColumn('entered_by', 'uuid'), ticketColumn('updated_by', 'uuid'), ticketColumn('closed_by', 'uuid'),
       ticketColumn('assigned_to', 'uuid'), ticketColumn('assigned_team_id', 'uuid'), ticketColumn('billing_profile_id', 'uuid'),
@@ -153,6 +153,7 @@ export function buildTicketListItemsQuery(
       joined("CONCAT(au.first_name, ' ', au.last_name)", 'assigned_to_name', 'text', 'assigned_to_name'),
       joined('tm.team_name', 'assigned_team_name', 'text', 'assigned_team_id'),
       joined('tloc.location_name', 'ticket_location_name', 'text', 'location_name'),
+      joined('tcg.name', 'contact_group_name', 'text', 'contact_group_name'),
       // Additional agents from pre-aggregated JOIN
       mask.redactDerived ? trx.raw('NULL::integer as additional_agent_count') : trx.raw('COALESCE(ags.additional_agent_count, 0)::int as additional_agent_count'),
       mask.redactDerived ? trx.raw("'[]'::json as additional_agents") : trx.raw("COALESCE(ags.additional_agents, '[]'::json) as additional_agents"),
