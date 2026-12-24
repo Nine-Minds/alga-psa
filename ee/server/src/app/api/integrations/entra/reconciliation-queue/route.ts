@@ -1,7 +1,9 @@
 import { badRequest, dynamic, ok, runtime } from '../_responses';
 import { requireEntraAccess } from '../_guards';
 import { createTenantKnex, runWithTenant } from '@/lib/db';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { tenantDb } from '@alga-psa/db';
+import type { IUserWithRoles } from '@alga-psa/types';
 import { getActiveEntraPartnerConnection } from '@ee/lib/integrations/entra/connectionRepository';
 import { normalizeEntraId } from '@ee/lib/integrations/entra/ownership/criteria';
 import { getEntraProviderAdapter } from '@ee/lib/integrations/entra/providers';
@@ -150,6 +152,7 @@ async function hydrateMissingOwnershipConflictGroupNames(
 
 async function enrichIncompleteReconciliationsForDisplay(
   tenantId: string,
+  user: IUserWithRoles,
   items: readonly IncompleteEntraTransitionReconciliationSummary[]
 ): Promise<Array<IncompleteEntraTransitionReconciliationSummary & {
   personDisplayName?: string | null;
@@ -180,10 +183,16 @@ async function enrichIncompleteReconciliationsForDisplay(
     const contactIdList = Array.from(contactIds);
     if (contactIdList.length > 0) {
       try {
-        const contactRows = (await db
+        const contactQuery = db
           .table('contacts')
           .whereIn('contact_name_id', contactIdList)
-          .select(['contact_name_id', 'full_name', 'email'])) as Array<{
+          .select(['contact_name_id', 'full_name', 'email']);
+        const clientScope = await createClientScopeContext(knex, tenantId, user);
+        const contactNarrowing = await clientScope.narrowing('contact', 'contacts');
+        if (contactNarrowing.narrowed) {
+          contactNarrowing.apply(contactQuery);
+        }
+        const contactRows = (await contactQuery) as Array<{
           contact_name_id?: unknown;
           full_name?: unknown;
           email?: unknown;
@@ -283,7 +292,11 @@ export async function GET(request: Request): Promise<Response> {
 
   const [items, incompleteReconciliations] = await Promise.all([
     hydrateMissingOwnershipConflictGroupNames(accessGate.tenantId, rawItems),
-    enrichIncompleteReconciliationsForDisplay(accessGate.tenantId, rawIncomplete),
+    enrichIncompleteReconciliationsForDisplay(
+      accessGate.tenantId,
+      accessGate.user as IUserWithRoles,
+      rawIncomplete
+    ),
   ]);
 
   return ok({ items, incompleteReconciliations });

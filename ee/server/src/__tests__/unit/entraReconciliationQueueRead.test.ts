@@ -8,10 +8,16 @@ const listOpenEntraReconciliationQueueMock = vi.fn();
 const listIncompleteEntraTransitionReconciliationsMock = vi.fn();
 const getActiveEntraPartnerConnectionMock = vi.fn();
 const getEntraProviderAdapterMock = vi.fn();
+const createClientScopeContextMock = vi.fn();
+const contactNarrowingApplyMock = vi.fn();
 
 vi.mock('@/lib/db', () => ({
   createTenantKnex: createTenantKnexMock,
   runWithTenant: runWithTenantMock,
+}));
+
+vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
+  createClientScopeContext: createClientScopeContextMock,
 }));
 
 vi.mock('@ee/app/api/integrations/entra/_guards', () => ({
@@ -47,6 +53,12 @@ describe('Entra reconciliation queue read enrichment (S15)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     runWithTenantMock.mockImplementation(async (_tenant: string, fn: () => Promise<unknown>) => fn());
+    createClientScopeContextMock.mockResolvedValue({
+      narrowing: vi.fn().mockResolvedValue({
+        narrowed: false,
+        apply: contactNarrowingApplyMock,
+      }),
+    });
   });
 
   it('enriches open queue rows with client names, directory display/domain, competing owners, prior owner, and group display names', async () => {
@@ -164,7 +176,11 @@ describe('Entra reconciliation queue read enrichment (S15)', () => {
   });
 
   it('GET /api/integrations/entra/reconciliation-queue returns items and contact-enriched incompleteReconciliations', async () => {
-    requireEntraAccessMock.mockResolvedValue({ tenantId: 'tenant-1', userId: 'user-1' });
+    requireEntraAccessMock.mockResolvedValue({
+      tenantId: 'tenant-1',
+      userId: 'user-1',
+      user: { user_id: 'user-1', tenant: 'tenant-1' },
+    });
     const knexMock = vi.fn((table: string) => {
       if (table === 'entra_contact_reconciliation_queue') return withTenantScope(buildChain([]));
       if (table === 'contacts') {
