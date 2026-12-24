@@ -1808,6 +1808,34 @@ describe('Contract quantity & usage semantics — period totals and recurring se
         expect(regenerated.subtotal).toBe(189000 + trueUp);
       });
 
+      it.each([
+        ['the starting quantity', { quantity: 11, effective_period_start: '2023-01-01', expected_version: null }, 199000 + 10323],
+        ['the mid-period quantity', {
+          quantity: 13, allow_mid_period: true, mid_period_effective_date: '2023-01-16',
+          effective_period_start: '2023-02-01', expected_version: 1,
+        }, 189000 + 15484],
+      ] as const)('previews the invoice that generation will create after correcting %s', async (_name, change, expectedAfter) => {
+        const setup = await setupSeatLine({ year: 2023, month: 2, day: 1 });
+        expect(await scheduleStandard(setup, {
+          quantity: 12, allow_mid_period: true, mid_period_effective_date: '2023-01-16', effective_period_start: '2023-02-01',
+        })).toHaveProperty('revision_id');
+        const draft = await generateThenDeleteDraft(setup.contractLineId, setup.billingCycleId, '2023-01-01');
+
+        const impact = await previewRecurringRevisionInvoiceImpact({
+          contract_line_id: setup.contractLineId, service_id: setup.standard.serviceId, config_id: setup.standard.configId,
+          unit_rate_cents: 10000, price_policy: 'override', ...change,
+        });
+        if (!impact.success) throw new Error(impact.error);
+        expect(impact.before.subtotal).toBe(draft.subtotal);
+        expect(impact.after.subtotal).toBe(expectedAfter);
+
+        expect(await scheduleStandard(setup, change)).toHaveProperty('revision_id');
+        const preview = await previewInvoice(setup.billingCycleId);
+        expect(preview.success && preview.data.subtotal).toBe(expectedAfter);
+        const regenerated = unwrapInvoiceResult(await generateInvoiceForCycle(setup.billingCycleId));
+        expect(regenerated.subtotal).toBe(expectedAfter);
+      });
+
       it('frees dated segments settled on the deleted draft', async () => {
         const setup = await setupSeatLine({ year: 2023, month: 2, day: 1 });
         const scheduleSegments = (middle: number, last: number, expectedVersion: number | null) =>
