@@ -301,6 +301,12 @@ function mapTicketTeamAssignmentError(error: unknown): unknown {
   }
 }
 
+/** A contact group the ticket cannot carry is a 400 on its field, whichever check refused it. */
+function throwTicketContactGroupApiError(error: unknown): never {
+  if (!isTicketContactGroupError(error)) throw error;
+  throw new ValidationError('Validation failed', [{ path: [error.field], message: error.message }]);
+}
+
 /** Exported for the writers-create tests: the model's refusals must answer 400, not 500. */
 export function throwTicketModelCreateApiError(error: unknown): never {
   // The team rule runs inside the create funnel, so a create refuses for it too.
@@ -2042,7 +2048,8 @@ export class TicketService extends BaseService<ITicket> {
 
       const { fullTicket, externalLinks } = await withTransaction(knex, async (trx) => {
         // Same create gate as the MSP ticket actions: the candidate ticket must be one the caller's scope includes.
-        await assertTicketCreateAllowed(trx, context.tenant, subjectFromServiceContext(context), data);
+        await assertTicketCreateAllowed(trx, context.tenant, subjectFromServiceContext(context), data)
+          .catch(throwTicketContactGroupApiError);
 
         // Validate status belongs to the specified board before proceeding
         const statusBelongsToBoard = await TicketModel.validateStatusBelongsToBoard(
@@ -2309,7 +2316,11 @@ export class TicketService extends BaseService<ITicket> {
       }
       // A subject scoped to a client and boards (a co-managed seat technician) must also be allowed where this
       // write would leave the ticket; the hook above judges the stored row only.
-      await assertTicketUpdateAllowed(trx, context.tenant, subjectFromServiceContext(context), currentTicket as any, data as any);
+      try {
+        await assertTicketUpdateAllowed(trx, context.tenant, subjectFromServiceContext(context), currentTicket as any, data as any);
+      } catch (error) {
+        throwTicketContactGroupApiError(error);
+      }
 
       if (enteredAt !== undefined) {
         // Preserve the chronology enforced when historical comments and closes are created.
@@ -2416,12 +2427,8 @@ export class TicketService extends BaseService<ITicket> {
           fieldProblems.map((problem) => ({ path: [problem.field], message: problem.message })),
         );
       }
-      try {
-        await prepareTicketContactGroupPatch(trx, context.tenant, currentTicket, cleanedData);
-      } catch (error) {
-        if (!isTicketContactGroupError(error)) throw error;
-        throw new ValidationError('Validation failed', [{ path: [error.field], message: error.message }]);
-      }
+      await prepareTicketContactGroupPatch(trx, context.tenant, currentTicket, cleanedData)
+        .catch(throwTicketContactGroupApiError);
 
       if (cleanedData.status_id && cleanedData.status_id !== currentTicket.status_id) {
         const effectiveBoardId = cleanedData.board_id ?? currentTicket.board_id;

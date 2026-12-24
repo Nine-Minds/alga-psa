@@ -24,6 +24,11 @@ vi.mock('@alga-psa/db', async (importOriginal) => ({
   createTenantKnex: vi.fn(async () => ({ knex: ref.knex, tenant: ref.tenant })),
   getConnection: vi.fn(async () => ref.knex),
 }));
+// The REST service resolves its connection from this path.
+vi.mock('@alga-psa/db/tenant', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/db/tenant')>()),
+  createTenantKnex: vi.fn(async () => ({ knex: ref.knex, tenant: ref.tenant })),
+}));
 
 vi.mock('@alga-psa/auth', async (importOriginal) => ({
   ...(await importOriginal<any>()),
@@ -57,6 +62,8 @@ import * as portalGroups from '../../../../../packages/client-portal/src/actions
 import * as ticketLookups from '../../../../../packages/tickets/src/actions/clientLookupActions';
 import { addTicket } from '../../../../../packages/tickets/src/actions/ticketActions';
 import { updateTicketWithCache } from '../../../../../packages/tickets/src/actions/optimizedTicketActions';
+import { TicketService } from '../../../lib/api/services/TicketService';
+import { handleApiError } from '../../../lib/api/middleware/apiMiddleware';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { getClientById as getClientByIdModel } from '@alga-psa/shared/ticketClients/clients';
 import {
@@ -356,6 +363,31 @@ describe('client and contact reads narrowed by a client-scoped bundle (real kern
       const ofA = (await create(clients.a, ids.groupA)).ticket_id as string;
       expect(await groupOf(ofA)).toBe(ids.groupA);
       expect(await updateTicketWithCache(ofA, { contact_group_id: null })).toBe('success');
+
+      // REST answers the same refusals with a 400 on the field.
+      const service = new TicketService();
+      const context = { tenant, userId: restrictedId, user: ref.user } as any;
+      const restCreate = (client_id: string, contact_group_id: string) => service.create({
+        title: 'Scoped REST', board_id: ids.board, status_id: ids.status, priority_id: ids.priority, client_id, contact_group_id,
+      } as any, context) as Promise<any>;
+      const restUpdate = (ticket_id: string, contact_group_id: string) => service.update(ticket_id, { contact_group_id } as any, context);
+      const refusal = async (run: Promise<unknown>) => {
+        const response = handleApiError(await run.then(() => { throw new Error('was not refused'); }, (error) => error));
+        return { status: response.status, details: (await response.json()).error.details };
+      };
+      const badGroup = { status: 400, details: [{ path: ['contact_group_id'] }] };
+      const written = await db('tickets').where({ tenant }).count('* as n').first();
+      expect(await refusal(restCreate(clients.c, ids.groupC))).toMatchObject(badGroup);
+      expect(await refusal(restCreate(clients.a, uuidv4()))).toMatchObject(badGroup);
+      expect(await db('tickets').where({ tenant }).count('* as n').first()).toEqual(written);
+      const restOfA = (await restCreate(clients.a, ids.groupA)).ticket_id as string;
+      for (const unavailableGroup of [ids.groupC, uuidv4()]) {
+        expect(await refusal(restUpdate(restOfA, unavailableGroup))).toMatchObject(badGroup);
+      }
+      expect(await groupOf(restOfA)).toBe(ids.groupA);
+      await db('tickets').where({ tenant, ticket_id: restOfA }).update({ contact_group_id: null });
+      await restUpdate(restOfA, ids.groupA);
+      expect(await groupOf(restOfA)).toBe(ids.groupA);
 
       expect(await ticketLookups.listTicketContactGroupOptions(clients.c)).toEqual([]);
       expect((await ticketLookups.listTicketContactGroupOptions(clients.a)).map((group) => group.group_id)).toContain(ids.groupA);
