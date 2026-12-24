@@ -310,9 +310,11 @@ export function evaluateClientPortalProvisioningEligibility(
 
 /**
  * Revokes all active durable sessions for a client portal user via the owning
- * `UserSession` service (`UserSession.revokeAllForUser`) and purges any
- * unconsumed one-time portal domain session tokens (`portal_domain_session_otts`)
- * inside the caller's transaction so a pending OTT cannot mint a fresh session.
+ * `UserSession` service (`UserSession.revokeAllForUser`), purges any
+ * unconsumed one-time portal domain session tokens (`portal_domain_session_otts`),
+ * and invalidates any unused `password_reset_tokens` rows inside the caller's
+ * transaction so neither a pending OTT nor an older password-reset token can
+ * mint a fresh session or regain access after revocation or re-activation.
  */
 export async function revokeClientPortalUserSessionsInTrx(
   trx: Knex.Transaction,
@@ -325,22 +327,60 @@ export async function revokeClientPortalUserSessionsInTrx(
       trx: Knex.Transaction
     ) => Promise<number>;
   }
-): Promise<{ sessionsRevoked: number; ottsCleared: number }> {
+): Promise<{
+  sessionsRevoked: number;
+  ottsCleared: number;
+  passwordResetTokensInvalidated: number;
+}> {
   const revokeSessions =
     deps?.revokeAllSessionsForUser ??
     ((tenant: string, uid: string, tx: Knex.Transaction) =>
       UserSession.revokeAllForUser(tenant, uid, tx));
 
   const sessionsRevoked = await revokeSessions(tenantId, userId, trx);
-  const deletedOtts = await tenantDb(trx, tenantId)
+  const db = tenantDb(trx, tenantId);
+  const deletedOtts = await db
     .table('portal_domain_session_otts')
     .where({ user_id: userId })
     .whereNull('consumed_at')
     .del();
 
+  const openResetTokens = (await db
+    .table('password_reset_tokens')
+    .where({ user_id: userId })
+    .whereNull('used_at')
+    .select(['token_id', 'metadata'])) as Array<{ token_id?: unknown; metadata?: unknown }>;
+
+  let passwordResetTokensInvalidated = 0;
+  if (Array.isArray(openResetTokens) && openResetTokens.length > 0) {
+    const nowIso = new Date().toISOString();
+    for (const tokenRow of openResetTokens) {
+      const tokenId = normalizeOptionalId(tokenRow?.token_id);
+      if (!tokenId) {
+        continue;
+      }
+      const mergedMetadata = {
+        ...parseEntraMetadata(tokenRow.metadata),
+        invalidated: true,
+        invalidated_at: nowIso,
+        reason: 'entra_portal_access_revoked',
+      };
+      const updated = await db
+        .table('password_reset_tokens')
+        .where({ token_id: tokenId, user_id: userId })
+        .whereNull('used_at')
+        .update({
+          used_at: trx.fn.now(),
+          metadata: trx.raw('?::jsonb', [JSON.stringify(mergedMetadata)]),
+        });
+      passwordResetTokensInvalidated += typeof updated === 'number' ? updated : 1;
+    }
+  }
+
   return {
     sessionsRevoked: Number(sessionsRevoked || 0),
     ottsCleared: typeof deletedOtts === 'number' ? deletedOtts : 0,
+    passwordResetTokensInvalidated,
   };
 }
 

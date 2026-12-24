@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import type { Knex } from 'knex';
+import logger from '@alga-psa/core/logger';
 import {
   MICROSOFT_PROVIDER_ACCOUNT_ID_MATCH_SQL,
   resolveEffectiveMicrosoftProviderAccountId,
@@ -89,8 +90,17 @@ export interface EntraClientPortalBlockResult {
   readonly matchedUserIds: string[];
   readonly sessionsRevoked: number;
   readonly ottsCleared: number;
+  readonly passwordResetTokensInvalidated: number;
+  readonly invitationsRevoked: number;
   readonly billingProfilesCleared: number;
   readonly workflowEventPublished: WorkflowManagedPortalEventType | null;
+  readonly workflowEventPublishError?: string;
+}
+
+export interface ResolveMappingPortalPolicyScope {
+  readonly requireActive?: boolean;
+  readonly expectedClientId?: string | null;
+  readonly expectedManagedTenantId?: string | null;
 }
 
 export interface EntraClientPortalEnableResult {
@@ -670,24 +680,58 @@ export async function findVerifiedSourcePortalUsersForContact(
 }
 
 /**
+ * Filters verified source portal users according to the source mapping's portal
+ * provisioning mode and transition kind:
+ *
+ * - On `transfer` (A -> B): ALWAYS includes all verified source Client A portal
+ *   users (both Entra-managed and manually invited) because the identity has
+ *   changed client owners and must lose stale Client A access (PRD §6, §7).
+ * - On `departure` / `exclusion` when `sourcePortalPolicy?.provisioningMode === 'disabled'`:
+ *   excludes manually invited users (`metadata.managed !== true`) so disabling
+ *   Entra portal provisioning protects manually managed accounts that nothing
+ *   in Entra sync will restore on return, while still revoking any previously
+ *   Entra-managed (`metadata.managed === true`) accounts.
+ */
+export function filterSourcePortalUsersForTransitionPolicy(
+  users: readonly VerifiedSourcePortalUser[],
+  params: {
+    transitionKind: 'transfer' | 'departure' | 'exclusion';
+    sourcePortalPolicy?: ResolvedMappingClientPortalPolicy | null;
+  }
+): VerifiedSourcePortalUser[] {
+  if (
+    params.transitionKind !== 'transfer' &&
+    params.sourcePortalPolicy?.provisioningMode === 'disabled'
+  ) {
+    return users.filter((user) => user.metadata.managed === true);
+  }
+  return [...users];
+}
+
+/**
  * Strictly read-only (`ACCESS SHARE` only) precheck for `planInTrx` to decide
- * whether any matched verified source portal user still has active access, live
- * sessions, unconsumed OTTs, assigned roles, or (on `transfer` only) stale
- * source contact/client attachment or source billing-profile rows.
+ * whether any matched verified source portal user (or pending source contact
+ * invitation) still has active access, live sessions, unconsumed OTTs,
+ * unexpired password-reset tokens, unexpired unused portal invitations,
+ * assigned roles, or (on `transfer` only) stale source contact/client
+ * attachment or source billing-profile rows.
  */
 export async function hasPendingSourcePortalCleanupInTrx(
   conn: Knex | Knex.Transaction,
   params: {
     tenantId: string;
     sourceClientId: string;
+    sourceContactNameId?: string | null;
     users: readonly VerifiedSourcePortalUser[];
     transitionKind?: 'transfer' | 'departure' | 'exclusion';
   }
 ): Promise<boolean> {
-  if (params.users.length === 0) {
-    return false;
-  }
   const isTransfer = (params.transitionKind ?? 'transfer') === 'transfer';
+  const db = tenantDb(conn, params.tenantId);
+  const nowExpr: Knex.Raw | string =
+    typeof conn.fn?.now === 'function'
+      ? conn.fn.now()
+      : new Date().toISOString();
 
   if (params.users.some((u) => !u.isInactive)) {
     return true;
@@ -703,8 +747,24 @@ export async function hasPendingSourcePortalCleanupInTrx(
     return true;
   }
 
+  const sourceContactNameId = normalizeOptionalId(params.sourceContactNameId);
+  if (sourceContactNameId) {
+    const openInvitation = await db
+      .table('portal_invitations')
+      .where({ contact_id: sourceContactNameId })
+      .whereNull('used_at')
+      .where('expires_at', '>', nowExpr)
+      .first(['invitation_id']);
+    if (openInvitation?.invitation_id) {
+      return true;
+    }
+  }
+
+  if (params.users.length === 0) {
+    return false;
+  }
+
   const userIds = params.users.map((u) => u.userId);
-  const db = tenantDb(conn, params.tenantId);
 
   const liveSession = await db
     .table('sessions')
@@ -721,6 +781,16 @@ export async function hasPendingSourcePortalCleanupInTrx(
     .whereNull('consumed_at')
     .first(['id']);
   if (unconsumedOtt?.id) {
+    return true;
+  }
+
+  const openResetToken = await db
+    .table('password_reset_tokens')
+    .whereIn('user_id', userIds)
+    .whereNull('used_at')
+    .where('expires_at', '>', nowExpr)
+    .first(['token_id']);
+  if (openResetToken?.token_id) {
     return true;
   }
 
@@ -758,23 +828,41 @@ export async function hasPendingSourcePortalCleanupInTrx(
 /**
  * Strictly read-only (`ACCESS SHARE` only) lookup of a mapping's effective
  * client-portal policy from `entra_client_tenant_mappings` and `tenant_settings`.
+ *
+ * When `scope` is provided, verifies that the live mapping row is active
+ * (`is_active = true`) and still targets the expected `client_id` and
+ * `managed_tenant_id`, returning `null` if the mapping was deactivated or retargeted.
  */
 export async function resolveMappingPortalPolicyInTrx(
   conn: Knex | Knex.Transaction,
   tenantId: string,
-  mappingId: string | null | undefined
+  mappingId: string | null | undefined,
+  scope?: ResolveMappingPortalPolicyScope
 ): Promise<ResolvedMappingClientPortalPolicy | null> {
   const normalizedMappingId = normalizeOptionalId(mappingId);
   if (!normalizedMappingId) {
     return null;
   }
 
+  const expectedClientId = normalizeOptionalId(scope?.expectedClientId);
+  const expectedManagedTenantId = normalizeOptionalId(scope?.expectedManagedTenantId);
+
   const db = tenantDb(conn, tenantId);
+  const whereClause: Record<string, unknown> = {
+    mapping_id: normalizedMappingId,
+    ...(scope?.requireActive ? { is_active: true } : {}),
+    ...(expectedClientId ? { client_id: expectedClientId } : {}),
+    ...(expectedManagedTenantId ? { managed_tenant_id: expectedManagedTenantId } : {}),
+  };
+
   const [mappingRow, tenantSettingsRow] = await Promise.all([
     db
       .table('entra_client_tenant_mappings')
-      .where({ mapping_id: normalizedMappingId })
+      .where(whereClause)
       .first([
+        'is_active',
+        'client_id',
+        'managed_tenant_id',
         'client_portal_entra_provisioning_mode',
         'client_portal_entitlement_group_id',
         'client_portal_entitlement_membership_mode',
@@ -786,6 +874,24 @@ export async function resolveMappingPortalPolicyInTrx(
   ]);
 
   if (!mappingRow) {
+    return null;
+  }
+
+  if (scope?.requireActive && mappingRow.is_active === false) {
+    return null;
+  }
+  if (
+    expectedClientId &&
+    mappingRow.client_id !== undefined &&
+    normalizeOptionalId(mappingRow.client_id) !== expectedClientId
+  ) {
+    return null;
+  }
+  if (
+    expectedManagedTenantId &&
+    mappingRow.managed_tenant_id !== undefined &&
+    normalizeOptionalId(mappingRow.managed_tenant_id) !== expectedManagedTenantId
+  ) {
     return null;
   }
 
@@ -868,12 +974,54 @@ export async function executeSourceClientPortalBlockWithDb(
   let matchedUserIds: string[] = [];
   let totalSessionsRevoked = 0;
   let totalOttsCleared = 0;
+  let totalPasswordResetTokensInvalidated = 0;
+  let totalInvitationsRevoked = 0;
   let totalBillingProfilesCleared = 0;
+  let resolvedSourcePolicy: ResolvedMappingClientPortalPolicy | null =
+    params.sourcePortalPolicy ?? null;
 
   await withTransaction(knex, async (trx) => {
     await lockClientPortalMutations(trx, params.tenantId);
 
-    const matchedUsers = await findSourceUsers(trx, {
+    const db = tenantDb(trx, params.tenantId);
+    const nowIso = new Date().toISOString();
+
+    // 0. Revoke all unused portal_invitations for sourceContactNameId even if zero
+    //    `users` rows exist (e.g. a pending invite before acceptance on transfer with
+    //    deactivateExcludedContacts = false, or on departure/exclusion). Uses a
+    //    Citus-safe SELECT-then-UPDATE pattern with parameterized JSONB.
+    const openInvitations = (await db
+      .table('portal_invitations')
+      .where({ contact_id: sourceContactNameId })
+      .whereNull('used_at')
+      .select(['invitation_id', 'metadata'])) as Array<{
+      invitation_id?: unknown;
+      metadata?: unknown;
+    }>;
+    for (const invRow of Array.isArray(openInvitations) ? openInvitations : []) {
+      const invitationId = normalizeOptionalId(invRow?.invitation_id);
+      if (!invitationId) {
+        continue;
+      }
+      const mergedInvMetadata = {
+        ...parseObject(invRow.metadata),
+        revoked: true,
+        revoked_at: nowIso,
+        revoked_reason: 'entra_transition_block',
+        transition_kind: params.transitionKind,
+      };
+      const updatedInv = await db
+        .table('portal_invitations')
+        .where({ invitation_id: invitationId, contact_id: sourceContactNameId })
+        .whereNull('used_at')
+        .update({
+          used_at: trx.fn.now(),
+          metadata: trx.raw('?::jsonb', [JSON.stringify(mergedInvMetadata)]),
+        });
+      totalInvitationsRevoked += typeof updatedInv === 'number' ? updatedInv : 1;
+    }
+
+    const rawMatchedUsers = await findSourceUsers(trx, {
       tenantId: params.tenantId,
       sourceClientId,
       sourceContactNameId,
@@ -881,18 +1029,36 @@ export async function executeSourceClientPortalBlockWithDb(
       entraObjectId: params.entraObjectId,
     });
 
-    if (matchedUsers.length === 0) {
+    if (rawMatchedUsers.length === 0) {
       return;
     }
 
-    const db = tenantDb(trx, params.tenantId);
-    const nowIso = new Date().toISOString();
+    // Mirror planInTrx's disabled-mode guard for manually invited users on
+    // departure/exclusion so direct or replayed executions enforce the same boundary.
+    if (
+      params.transitionKind !== 'transfer' &&
+      !resolvedSourcePolicy &&
+      params.sourceMappingId &&
+      rawMatchedUsers.some((u) => u.metadata.managed !== true)
+    ) {
+      resolvedSourcePolicy = await resolvePolicy(trx, params.tenantId, params.sourceMappingId);
+    }
+
+    const matchedUsers = filterSourcePortalUsersForTransitionPolicy(rawMatchedUsers, {
+      transitionKind: params.transitionKind,
+      sourcePortalPolicy: resolvedSourcePolicy,
+    });
+
+    if (matchedUsers.length === 0) {
+      return;
+    }
 
     for (const portalUser of matchedUsers) {
       matchedUserIds.push(portalUser.userId);
       const isTransfer = params.transitionKind === 'transfer';
 
-      // 1. Revoke all durable sessions via owning UserSession service + clear pending OTTs.
+      // 1. Revoke all durable sessions via owning UserSession service + clear pending OTTs
+      //    + invalidate any unused password-reset tokens.
       const sessionRevocation = await revokeClientPortalUserSessionsInTrx(
         trx,
         params.tenantId,
@@ -901,6 +1067,7 @@ export async function executeSourceClientPortalBlockWithDb(
       );
       totalSessionsRevoked += sessionRevocation.sessionsRevoked;
       totalOttsCleared += sessionRevocation.ottsCleared;
+      totalPasswordResetTokensInvalidated += sessionRevocation.passwordResetTokensInvalidated;
 
       // 2. On transfer, clear stale source-client billing-profile restrictions so zero
       //    source-client profile rows survive. On same-client departure/exclusion, preserve
@@ -981,9 +1148,13 @@ export async function executeSourceClientPortalBlockWithDb(
   });
 
   // 5. Publish source workflow-managed removal event outside the DB transaction if applicable.
+  //    Post-commit publish isolation: all DB revocation work above has already committed, so a
+  //    workflow-event publish failure (including known defect alga-2026-0002675) is caught and
+  //    logged rather than throwing and falsely failing/re-running the committed block effect.
   let workflowEventPublished: WorkflowManagedPortalEventType | null = null;
+  let workflowEventPublishError: string | undefined;
   const sourcePolicy =
-    params.sourcePortalPolicy ??
+    resolvedSourcePolicy ??
     (params.sourceMappingId
       ? await resolvePolicy(knex, params.tenantId, params.sourceMappingId)
       : null);
@@ -1018,17 +1189,39 @@ export async function executeSourceClientPortalBlockWithDb(
       workflowTarget: sourcePolicy.workflowTarget,
       workflowConfig: sourcePolicy.workflowConfig,
     };
-    workflowEventPublished = deps?.publishWorkflowManagedPortalEvent
-      ? await deps.publishWorkflowManagedPortalEvent(removalContext, removalUser)
-      : await publishWorkflowManagedPortalProvisioningEvent(removalContext, removalUser);
+    try {
+      workflowEventPublished = deps?.publishWorkflowManagedPortalEvent
+        ? await deps.publishWorkflowManagedPortalEvent(removalContext, removalUser)
+        : await publishWorkflowManagedPortalProvisioningEvent(removalContext, removalUser);
+    } catch (error) {
+      workflowEventPublishError = error instanceof Error ? error.message : String(error);
+      logger.warn(
+        'Entra client portal block workflow removal event publish failed after DB revocation committed',
+        {
+          tenantId: params.tenantId,
+          managedTenantId: params.managedTenantId,
+          sourceClientId,
+          sourceContactNameId,
+          sourceMappingId: params.sourceMappingId,
+          entraTenantId: params.entraTenantId,
+          entraObjectId: params.entraObjectId,
+          transitionKind: params.transitionKind,
+          matchedUserIds,
+          error: workflowEventPublishError,
+        }
+      );
+    }
   }
 
   return {
     matchedUserIds,
     sessionsRevoked: totalSessionsRevoked,
     ottsCleared: totalOttsCleared,
+    passwordResetTokensInvalidated: totalPasswordResetTokensInvalidated,
+    invitationsRevoked: totalInvitationsRevoked,
     billingProfilesCleared: totalBillingProfilesCleared,
     workflowEventPublished,
+    ...(workflowEventPublishError ? { workflowEventPublishError } : {}),
   };
 }
 
@@ -1072,15 +1265,6 @@ export async function executeDestinationClientPortalEnableWithDb(
     );
   }
 
-  const resolvePolicy = deps?.resolveMappingPortalPolicy ?? resolveMappingPortalPolicyInTrx;
-  const destinationPolicy =
-    params.destinationPortalPolicy ??
-    (await resolvePolicy(knex, params.tenantId, destinationMappingId));
-
-  if (!destinationPolicy || destinationPolicy.provisioningMode === 'disabled') {
-    return { outcome: 'denied', reason: 'mode_disabled' };
-  }
-
   if (!params.user) {
     return { outcome: 'denied', reason: 'missing_identity' };
   }
@@ -1094,59 +1278,7 @@ export async function executeDestinationClientPortalEnableWithDb(
     return { outcome: 'denied', reason: 'missing_identity' };
   }
 
-  const normalizedPolicyGroup = normalizeEntraId(destinationPolicy.entitlementGroupId);
-  const normalizedUserGroup = normalizeEntraId(params.user.clientPortalEntitlement?.groupId ?? null);
-  const entitlementMatchesPolicy =
-    normalizedPolicyGroup !== null &&
-    normalizedUserGroup === normalizedPolicyGroup &&
-    normalizeEntitlementMembershipMode(params.user.clientPortalEntitlement?.membershipMode) ===
-      destinationPolicy.entitlementMembershipMode;
-
-  const destinationSyncUser = toEntraSyncUser(params.user, {
-    groupId: destinationPolicy.entitlementGroupId,
-    membershipMode: destinationPolicy.entitlementMembershipMode,
-    isMember: entitlementMatchesPolicy
-      ? (params.user.clientPortalEntitlement?.isMember ?? null)
-      : null,
-  });
-
-  if (destinationPolicy.provisioningMode === 'workflow_managed') {
-    if (!destinationPolicy.entitlementGroupId) {
-      return { outcome: 'denied', reason: 'missing_group' };
-    }
-    const destinationContext = {
-      tenantId: params.tenantId,
-      clientId: destinationClientId,
-      managedTenantId: params.managedTenantId,
-      mappingId: destinationMappingId,
-      contactNameId: destinationContactNameId,
-      defaultRoleName: destinationPolicy.defaultRoleName,
-      syncRunId: params.syncRunId ?? undefined,
-      workflowTarget: destinationPolicy.workflowTarget,
-      workflowConfig: destinationPolicy.workflowConfig,
-    };
-    const eventType = deps?.publishWorkflowManagedPortalEvent
-      ? await deps.publishWorkflowManagedPortalEvent(destinationContext, destinationSyncUser)
-      : await publishWorkflowManagedPortalProvisioningEvent(
-          destinationContext,
-          destinationSyncUser
-        );
-    return {
-      outcome: 'workflow_published',
-      workflowEventPublished: eventType,
-    };
-  }
-
-  // `built_in` destination policy evaluation.
-  const eligibility = evaluateClientPortalProvisioningEligibility(destinationSyncUser, {
-    provisioningMode: 'built_in',
-    groupId: destinationPolicy.entitlementGroupId,
-    membershipMode: destinationPolicy.entitlementMembershipMode,
-  });
-  if (!eligibility.eligible) {
-    return { outcome: 'denied', reason: eligibility.reason };
-  }
-
+  const resolvePolicy = deps?.resolveMappingPortalPolicy ?? resolveMappingPortalPolicyInTrx;
   const normalizedSourceClientId = normalizeOptionalId(params.sourceClientId);
   const normalizedSourceContactId = normalizeOptionalId(params.sourceContactNameId);
   const normalizedExpectedObjectId = normalizeEntraId(params.entraObjectId);
@@ -1154,10 +1286,91 @@ export async function executeDestinationClientPortalEnableWithDb(
   const findSourceUsers =
     deps?.findSourcePortalUsers ?? findVerifiedSourcePortalUsersForContact;
 
-  let txResult: EntraClientPortalEnableResult;
+  type EnableTxOutcome =
+    | { kind: 'result'; result: EntraClientPortalEnableResult; livePolicy: ResolvedMappingClientPortalPolicy | null }
+    | {
+        kind: 'workflow_managed';
+        livePolicy: ResolvedMappingClientPortalPolicy;
+        destinationSyncUser: EntraSyncUser;
+      };
+
+  let txOutcome: EnableTxOutcome;
   try {
-    txResult = await withTransaction(knex, async (trx): Promise<EntraClientPortalEnableResult> => {
+    txOutcome = await withTransaction(knex, async (trx): Promise<EnableTxOutcome> => {
       await lockClientPortalMutations(trx, params.tenantId);
+
+      // Re-read the live active destination mapping and live tenant settings inside
+      // the enable transaction under lockClientPortalMutations. Never trust a cached
+      // payload policy to authorize enabling.
+      const destinationPolicy = await resolvePolicy(trx, params.tenantId, destinationMappingId, {
+        requireActive: true,
+        expectedClientId: destinationClientId,
+        expectedManagedTenantId: params.managedTenantId,
+      });
+
+      if (!destinationPolicy) {
+        return {
+          kind: 'result',
+          result: { outcome: 'denied', reason: 'inactive_mapping' },
+          livePolicy: null,
+        };
+      }
+
+      if (destinationPolicy.provisioningMode === 'disabled') {
+        return {
+          kind: 'result',
+          result: { outcome: 'denied', reason: 'mode_disabled' },
+          livePolicy: destinationPolicy,
+        };
+      }
+
+      const normalizedPolicyGroup = normalizeEntraId(destinationPolicy.entitlementGroupId);
+      const normalizedUserGroup = normalizeEntraId(
+        params.user!.clientPortalEntitlement?.groupId ?? null
+      );
+      const entitlementMatchesPolicy =
+        normalizedPolicyGroup !== null &&
+        normalizedUserGroup === normalizedPolicyGroup &&
+        normalizeEntitlementMembershipMode(params.user!.clientPortalEntitlement?.membershipMode) ===
+          destinationPolicy.entitlementMembershipMode;
+
+      const destinationSyncUser = toEntraSyncUser(params.user!, {
+        groupId: destinationPolicy.entitlementGroupId,
+        membershipMode: destinationPolicy.entitlementMembershipMode,
+        isMember: entitlementMatchesPolicy
+          ? (params.user!.clientPortalEntitlement?.isMember ?? null)
+          : null,
+      });
+
+      if (destinationPolicy.provisioningMode === 'workflow_managed') {
+        if (!destinationPolicy.entitlementGroupId) {
+          return {
+            kind: 'result',
+            result: { outcome: 'denied', reason: 'missing_group' },
+            livePolicy: destinationPolicy,
+          };
+        }
+        return {
+          kind: 'workflow_managed',
+          livePolicy: destinationPolicy,
+          destinationSyncUser,
+        };
+      }
+
+      // `built_in` destination policy evaluation against live policy.
+      const eligibility = evaluateClientPortalProvisioningEligibility(destinationSyncUser, {
+        provisioningMode: 'built_in',
+        groupId: destinationPolicy.entitlementGroupId,
+        membershipMode: destinationPolicy.entitlementMembershipMode,
+      });
+      if (!eligibility.eligible) {
+        return {
+          kind: 'result',
+          result: { outcome: 'denied', reason: eligibility.reason },
+          livePolicy: destinationPolicy,
+        };
+      }
+
       const db = tenantDb(trx, params.tenantId);
 
       // 1. Check any portal account already linked to the destination contact.
@@ -1177,7 +1390,11 @@ export async function executeDestinationClientPortalEnableWithDb(
         ])) as Array<Record<string, unknown>>;
 
       if (existingForDestContact.length > 1) {
-        return { outcome: 'skipped_conflict', conflictReason: 'contact_conflict' };
+        return {
+          kind: 'result',
+          result: { outcome: 'skipped_conflict', conflictReason: 'contact_conflict' },
+          livePolicy: destinationPolicy,
+        };
       }
 
       const destContactUser = existingForDestContact[0] ?? null;
@@ -1212,12 +1429,20 @@ export async function executeDestinationClientPortalEnableWithDb(
       const oauthOwnerRows = (await oauthOwnerQuery) as Array<Record<string, unknown>>;
 
       if (oauthOwnerRows.length > 1) {
-        return { outcome: 'skipped_conflict', conflictReason: 'oauth_link_conflict' };
+        return {
+          kind: 'result',
+          result: { outcome: 'skipped_conflict', conflictReason: 'oauth_link_conflict' },
+          livePolicy: destinationPolicy,
+        };
       }
       const oauthOwner = oauthOwnerRows[0] ?? null;
       if (oauthOwner && String(oauthOwner.user_type ?? '') !== 'client') {
         // Never touch an internal technician or service account holding this Microsoft link.
-        return { outcome: 'skipped_conflict', conflictReason: 'oauth_link_conflict' };
+        return {
+          kind: 'result',
+          result: { outcome: 'skipped_conflict', conflictReason: 'oauth_link_conflict' },
+          livePolicy: destinationPolicy,
+        };
       }
 
       // 3. Check verified source portal user(s) when transferring from a source contact
@@ -1234,7 +1459,11 @@ export async function executeDestinationClientPortalEnableWithDb(
             })
           : [];
       if (verifiedSourceUsers.length > 1) {
-        return { outcome: 'skipped_conflict', conflictReason: 'contact_conflict' };
+        return {
+          kind: 'result',
+          result: { outcome: 'skipped_conflict', conflictReason: 'contact_conflict' },
+          livePolicy: destinationPolicy,
+        };
       }
       const verifiedSourceUser = verifiedSourceUsers[0] ?? null;
 
@@ -1261,13 +1490,25 @@ export async function executeDestinationClientPortalEnableWithDb(
             normalizedExpectedTenantId &&
             destMetaTenantId !== normalizedExpectedTenantId)
         ) {
-          return { outcome: 'skipped_conflict', conflictReason: 'oauth_link_conflict' };
+          return {
+            kind: 'result',
+            result: { outcome: 'skipped_conflict', conflictReason: 'oauth_link_conflict' },
+            livePolicy: destinationPolicy,
+          };
         }
         if (destMetaClientId && destMetaClientId !== destinationClientId) {
-          return { outcome: 'skipped_conflict', conflictReason: 'email_conflict' };
+          return {
+            kind: 'result',
+            result: { outcome: 'skipped_conflict', conflictReason: 'email_conflict' },
+            livePolicy: destinationPolicy,
+          };
         }
         if (oauthOwner?.user_id && String(oauthOwner.user_id) !== destUserId) {
-          return { outcome: 'skipped_conflict', conflictReason: 'oauth_link_conflict' };
+          return {
+            kind: 'result',
+            result: { outcome: 'skipped_conflict', conflictReason: 'oauth_link_conflict' },
+            livePolicy: destinationPolicy,
+          };
         }
 
         targetUserId = destUserId;
@@ -1288,7 +1529,11 @@ export async function executeDestinationClientPortalEnableWithDb(
           normalizedExpectedTenantId &&
           oauthMetaTenantId !== normalizedExpectedTenantId
         ) {
-          return { outcome: 'skipped_conflict', conflictReason: 'oauth_link_conflict' };
+          return {
+            kind: 'result',
+            result: { outcome: 'skipped_conflict', conflictReason: 'oauth_link_conflict' },
+            livePolicy: destinationPolicy,
+          };
         }
 
         // The OAuth-linked client portal account must belong to the transferring source
@@ -1309,17 +1554,29 @@ export async function executeDestinationClientPortalEnableWithDb(
               oauthMetaClientId === destinationClientId));
 
         if (!belongsToTransferSourceOrDest) {
-          return { outcome: 'skipped_conflict', conflictReason: 'oauth_link_conflict' };
+          return {
+            kind: 'result',
+            result: { outcome: 'skipped_conflict', conflictReason: 'oauth_link_conflict' },
+            livePolicy: destinationPolicy,
+          };
         }
         if (
           oauthMetaClientId &&
           oauthMetaClientId !== normalizedSourceClientId &&
           oauthMetaClientId !== destinationClientId
         ) {
-          return { outcome: 'skipped_conflict', conflictReason: 'oauth_link_conflict' };
+          return {
+            kind: 'result',
+            result: { outcome: 'skipped_conflict', conflictReason: 'oauth_link_conflict' },
+            livePolicy: destinationPolicy,
+          };
         }
         if (verifiedSourceUser && verifiedSourceUser.userId !== oauthUserId) {
-          return { outcome: 'skipped_conflict', conflictReason: 'oauth_link_conflict' };
+          return {
+            kind: 'result',
+            result: { outcome: 'skipped_conflict', conflictReason: 'oauth_link_conflict' },
+            livePolicy: destinationPolicy,
+          };
         }
 
         targetUserId = oauthUserId;
@@ -1349,7 +1606,11 @@ export async function executeDestinationClientPortalEnableWithDb(
           ) ?? null
         );
         if (storedOid && normalizedExpectedObjectId && storedOid !== normalizedExpectedObjectId) {
-          return { outcome: 'skipped_conflict', conflictReason: 'oauth_link_conflict' };
+          return {
+            kind: 'result',
+            result: { outcome: 'skipped_conflict', conflictReason: 'oauth_link_conflict' },
+            livePolicy: destinationPolicy,
+          };
         }
       }
 
@@ -1362,10 +1623,14 @@ export async function executeDestinationClientPortalEnableWithDb(
       }
       const existingEmailOwner = await emailOwnerQuery.first(['user_id']);
       if (existingEmailOwner?.user_id) {
-        return { outcome: 'skipped_conflict', conflictReason: 'email_conflict' };
+        return {
+          kind: 'result',
+          result: { outcome: 'skipped_conflict', conflictReason: 'email_conflict' },
+          livePolicy: destinationPolicy,
+        };
       }
 
-      // 7. Resolve destination mapping's default portal role BEFORE mutating user/roles.
+      // 7. Resolve destination mapping's live default portal role BEFORE mutating user/roles.
       const defaultRoleName = (destinationPolicy.defaultRoleName || 'User').trim() || 'User';
       const initialRoleId = await resolveInitialPortalRoleId(
         trx,
@@ -1374,7 +1639,11 @@ export async function executeDestinationClientPortalEnableWithDb(
         defaultRoleName
       );
       if (!initialRoleId) {
-        return { outcome: 'skipped_conflict', conflictReason: 'role_conflict' };
+        return {
+          kind: 'result',
+          result: { outcome: 'skipped_conflict', conflictReason: 'role_conflict' },
+          livePolicy: destinationPolicy,
+        };
       }
 
       const nowIso = new Date().toISOString();
@@ -1411,7 +1680,7 @@ export async function executeDestinationClientPortalEnableWithDb(
           targetUserId
         );
 
-        // Defense in depth: if re-binding from a different contact, ensure zero stale sessions/OTTs survive.
+        // Defense in depth: if re-binding from a different contact, ensure zero stale sessions/OTTs/reset tokens survive.
         if (targetPreviousContactId !== destinationContactNameId) {
           await revokeClientPortalUserSessionsInTrx(trx, params.tenantId, targetUserId, deps);
         }
@@ -1545,20 +1814,57 @@ export async function executeDestinationClientPortalEnableWithDb(
         });
 
       return {
-        outcome: 'enabled',
-        userId: targetUserId,
-        reboundExistingUser,
-        billingProfilesCleared,
+        kind: 'result',
+        result: {
+          outcome: 'enabled',
+          userId: targetUserId,
+          reboundExistingUser,
+          billingProfilesCleared,
+        },
+        livePolicy: destinationPolicy,
       };
     });
   } catch (error) {
     if (error instanceof OAuthAccountLinkConflictError) {
-      txResult = { outcome: 'skipped_conflict', conflictReason: 'oauth_link_conflict' };
+      txOutcome = {
+        kind: 'result',
+        result: { outcome: 'skipped_conflict', conflictReason: 'oauth_link_conflict' },
+        livePolicy: null,
+      };
     } else {
       throw error;
     }
   }
 
+  if (txOutcome.kind === 'workflow_managed') {
+    const livePolicy = txOutcome.livePolicy;
+    const destinationContext = {
+      tenantId: params.tenantId,
+      clientId: destinationClientId,
+      managedTenantId: params.managedTenantId,
+      mappingId: destinationMappingId,
+      contactNameId: destinationContactNameId,
+      defaultRoleName: livePolicy.defaultRoleName,
+      syncRunId: params.syncRunId ?? undefined,
+      workflowTarget: livePolicy.workflowTarget,
+      workflowConfig: livePolicy.workflowConfig,
+    };
+    const eventType = deps?.publishWorkflowManagedPortalEvent
+      ? await deps.publishWorkflowManagedPortalEvent(
+          destinationContext,
+          txOutcome.destinationSyncUser
+        )
+      : await publishWorkflowManagedPortalProvisioningEvent(
+          destinationContext,
+          txOutcome.destinationSyncUser
+        );
+    return {
+      outcome: 'workflow_published',
+      workflowEventPublished: eventType,
+    };
+  }
+
+  const txResult = txOutcome.result;
   if (txResult.outcome === 'skipped_conflict') {
     const conflictReason: EntraPortalConflictType = txResult.conflictReason ?? 'email_conflict';
     const message = describePortalConflict(txResult.conflictReason ?? 'email_conflict');
@@ -1586,9 +1892,9 @@ export async function executeDestinationClientPortalEnableWithDb(
         sourceContactNameId: normalizedSourceContactId,
         destinationClientId,
         destinationContactNameId,
-        groupId: destinationPolicy.entitlementGroupId,
-        membershipMode: destinationPolicy.entitlementMembershipMode,
-        defaultRoleName: destinationPolicy.defaultRoleName,
+        groupId: txOutcome.livePolicy?.entitlementGroupId ?? null,
+        membershipMode: txOutcome.livePolicy?.entitlementMembershipMode ?? null,
+        defaultRoleName: txOutcome.livePolicy?.defaultRoleName ?? null,
       },
     });
   }
@@ -1720,12 +2026,15 @@ export function createEntraClientPortalTransitionEffectHandler(
       });
 
       // Phase 1 ('block'): strictly read-only precheck (ACCESS SHARE only).
-      // Only emit a block row when verified source portal state requires cleanup
-      // OR when the source mapping is workflow_managed with an entitlement group.
+      // Only emit a block row when verified source portal state (eligible users
+      // or unexpired unused portal_invitations) requires cleanup OR when the
+      // source mapping is workflow_managed with an entitlement group.
       if (doesEntraTransitionRequirePortalBlock(context)) {
         const sourceClientId = context.sourceClientId!.trim();
         const sourceContactNameId = context.sourceContactNameId!.trim();
-        const matchedSourceUsers = await findSourceUsers(trx, {
+        const transitionKind = context.transitionKind as 'transfer' | 'departure' | 'exclusion';
+
+        const rawMatchedSourceUsers = await findSourceUsers(trx, {
           tenantId: context.tenantId,
           sourceClientId,
           sourceContactNameId,
@@ -1733,19 +2042,38 @@ export function createEntraClientPortalTransitionEffectHandler(
           entraObjectId: context.entraObjectId,
         });
 
-        const needsUserCleanup =
-          matchedSourceUsers.length > 0
-            ? await hasCleanupWork(trx, {
-                tenantId: context.tenantId,
-                sourceClientId,
-                users: matchedSourceUsers,
-                transitionKind: context.transitionKind as 'transfer' | 'departure' | 'exclusion',
-              })
-            : false;
-
         let sourcePortalPolicy = parseResolvedPortalPolicy(
           context.metadata?.sourcePortalPolicy
         );
+        if (
+          !sourcePortalPolicy &&
+          context.sourceMappingId &&
+          transitionKind !== 'transfer' &&
+          rawMatchedSourceUsers.some((u) => u.metadata.managed !== true)
+        ) {
+          sourcePortalPolicy = await resolvePolicy(
+            trx,
+            context.tenantId,
+            context.sourceMappingId
+          );
+        }
+
+        const matchedSourceUsers = filterSourcePortalUsersForTransitionPolicy(
+          rawMatchedSourceUsers,
+          {
+            transitionKind,
+            sourcePortalPolicy,
+          }
+        );
+
+        const needsUserCleanup = await hasCleanupWork(trx, {
+          tenantId: context.tenantId,
+          sourceClientId,
+          sourceContactNameId,
+          users: matchedSourceUsers,
+          transitionKind,
+        });
+
         if (!sourcePortalPolicy && !needsUserCleanup && context.sourceMappingId && userSnapshot) {
           sourcePortalPolicy = await resolvePolicy(
             trx,
@@ -1901,7 +2229,6 @@ export function createEntraClientPortalTransitionEffectHandler(
           destinationContactNameId,
           destinationMappingId,
           syncRunId: effect.syncRunId,
-          destinationPortalPolicy: parseResolvedPortalPolicy(payload.destinationPortalPolicy),
           user: parseUserSnapshot(payload.user, {
             entraTenantId: effect.entraTenantId,
             entraObjectId: effect.entraObjectId,

@@ -1,4 +1,5 @@
 import type { Knex } from 'knex';
+import logger from '@alga-psa/core/logger';
 import type { EntraDirectorySnapshot } from '../snapshot/types';
 import { normalizeEntraId } from '../ownership/criteria';
 import { normalizeEntitlementMembershipMode } from './clientPortalEntitlementResolution';
@@ -15,7 +16,7 @@ import {
 import {
   type DrainPendingEntraTransitionEffectsResult,
   type EntraTransitionEffectRegistry,
-  drainPendingEntraTransitionEffectsWithDb,
+  drainAllPendingEntraTransitionEffectsWithDb,
 } from './transitionEffectsLedger';
 import {
   type EntraDirectorySyncPlan,
@@ -213,6 +214,21 @@ export async function executeManagedDirectorySyncWithReevaluation<TResult>(
       if (!dryRun && isEntraStaleTransitionError(error)) {
         staleErrorCodesEncountered.push(error.code);
         if (attempt >= maxReevaluations) {
+          if (input.drainPendingEffects) {
+            try {
+              await input.drainPendingEffects('after_apply', attempt);
+            } catch (drainError) {
+              logger.warn(
+                'Best-effort post-apply Entra transition effect drain failed after stale re-evaluation exhaustion',
+                {
+                  tenantId: input.tenantId,
+                  managedTenantId: input.managedTenantId,
+                  attempt,
+                  error: drainError instanceof Error ? drainError.message : String(drainError),
+                }
+              );
+            }
+          }
           throw new EntraStaleDirectorySyncExhaustedError({
             managedTenantId: context.managedTenantId,
             attempts: attempt + 1,
@@ -231,6 +247,22 @@ export async function executeManagedDirectorySyncWithReevaluation<TResult>(
           refreshSnapshot,
         });
         continue;
+      }
+
+      if (!dryRun && input.drainPendingEffects) {
+        try {
+          await input.drainPendingEffects('after_apply', attempt);
+        } catch (drainError) {
+          logger.warn(
+            'Best-effort post-apply Entra transition effect drain failed after applyPlan error',
+            {
+              tenantId: input.tenantId,
+              managedTenantId: input.managedTenantId,
+              attempt,
+              error: drainError instanceof Error ? drainError.message : String(drainError),
+            }
+          );
+        }
       }
 
       throw error;
@@ -307,7 +339,7 @@ export async function runManagedDirectorySyncWithDb(
       }),
     collectSnapshot: input.collectSnapshot,
     drainPendingEffects: async () =>
-      drainPendingEntraTransitionEffectsWithDb(knex, {
+      drainAllPendingEntraTransitionEffectsWithDb(knex, {
         tenantId: input.tenantId,
         managedTenantId: input.managedTenantId,
         registry: input.effectRegistry,

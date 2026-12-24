@@ -471,6 +471,24 @@ describe('S10 clientPortalTransitionEffect — block-phase and enable-phase exec
           };
           return withTenantScope(chain);
         }
+        if (table === 'portal_invitations') {
+          const chain: any = {
+            where: vi.fn(() => chain),
+            whereNull: vi.fn(() => chain),
+            select: vi.fn(async () => [{ invitation_id: 'inv-a-1', metadata: { invited_by: 'admin' } }]),
+            update: vi.fn(async () => 1),
+          };
+          return withTenantScope(chain);
+        }
+        if (table === 'password_reset_tokens') {
+          const chain: any = {
+            where: vi.fn(() => chain),
+            whereNull: vi.fn(() => chain),
+            select: vi.fn(async () => [{ token_id: 'prt-a-1', metadata: { password_fingerprint: 'fp1' } }]),
+            update: vi.fn(async () => 1),
+          };
+          return withTenantScope(chain);
+        }
         if (table === 'client_portal_user_billing_profiles as access') {
           const chain: any = {
             where: vi.fn(() => chain),
@@ -556,6 +574,8 @@ describe('S10 clientPortalTransitionEffect — block-phase and enable-phase exec
       matchedUserIds: ['portal-user-a'],
       sessionsRevoked: 2,
       ottsCleared: 1,
+      passwordResetTokensInvalidated: 1,
+      invitationsRevoked: 1,
       billingProfilesCleared: 1,
       workflowEventPublished: 'ENTRA_PORTAL_ACCESS_REMOVED',
     });
@@ -605,47 +625,62 @@ describe('S10 clientPortalTransitionEffect — block-phase and enable-phase exec
   });
 
   it('enable phase keeps access disabled when destination policy is disabled, unentitled, account disabled, or shared mailbox', async () => {
-    const knex: any = { transaction: vi.fn() };
+    const trxStub: any = { isTransaction: true, fn: { now: vi.fn(() => 'db-now') } };
+    const knex: any = {
+      transaction: vi.fn(async (cb: (tx: any) => Promise<unknown>) => cb(trxStub)),
+    };
 
-    const disabledRes = await executeDestinationClientPortalEnableWithDb(knex, {
-      tenantId: TENANT_ID,
-      managedTenantId: MANAGED_TENANT_ID,
-      entraTenantId: ENTRA_TENANT_ID,
-      entraObjectId: ENTRA_OBJECT_ID,
-      sourceClientId: CLIENT_A,
-      sourceContactNameId: CONTACT_A,
-      destinationClientId: CLIENT_B,
-      destinationContactNameId: CONTACT_B,
-      destinationMappingId: MAPPING_B,
-      syncRunId: null,
-      destinationPortalPolicy: makePolicy({ provisioningMode: 'disabled' }),
-      user: makeUserSnapshot(),
-    });
+    const disabledRes = await executeDestinationClientPortalEnableWithDb(
+      knex,
+      {
+        tenantId: TENANT_ID,
+        managedTenantId: MANAGED_TENANT_ID,
+        entraTenantId: ENTRA_TENANT_ID,
+        entraObjectId: ENTRA_OBJECT_ID,
+        sourceClientId: CLIENT_A,
+        sourceContactNameId: CONTACT_A,
+        destinationClientId: CLIENT_B,
+        destinationContactNameId: CONTACT_B,
+        destinationMappingId: MAPPING_B,
+        syncRunId: null,
+        destinationPortalPolicy: makePolicy({ provisioningMode: 'built_in' }),
+        user: makeUserSnapshot(),
+      },
+      {
+        resolveMappingPortalPolicy: async () => makePolicy({ provisioningMode: 'disabled' }),
+      }
+    );
     expect(disabledRes).toEqual({ outcome: 'denied', reason: 'mode_disabled' });
 
-    const unentitledRes = await executeDestinationClientPortalEnableWithDb(knex, {
-      tenantId: TENANT_ID,
-      managedTenantId: MANAGED_TENANT_ID,
-      entraTenantId: ENTRA_TENANT_ID,
-      entraObjectId: ENTRA_OBJECT_ID,
-      sourceClientId: CLIENT_A,
-      sourceContactNameId: CONTACT_A,
-      destinationClientId: CLIENT_B,
-      destinationContactNameId: CONTACT_B,
-      destinationMappingId: MAPPING_B,
-      syncRunId: null,
-      destinationPortalPolicy: makePolicy({ provisioningMode: 'built_in' }),
-      user: makeUserSnapshot({
-        clientPortalEntitlement: {
-          groupId: 'grp-portal-b',
-          membershipMode: 'transitive',
-          isMember: false,
-        },
-      }),
-    });
+    const unentitledRes = await executeDestinationClientPortalEnableWithDb(
+      knex,
+      {
+        tenantId: TENANT_ID,
+        managedTenantId: MANAGED_TENANT_ID,
+        entraTenantId: ENTRA_TENANT_ID,
+        entraObjectId: ENTRA_OBJECT_ID,
+        sourceClientId: CLIENT_A,
+        sourceContactNameId: CONTACT_A,
+        destinationClientId: CLIENT_B,
+        destinationContactNameId: CONTACT_B,
+        destinationMappingId: MAPPING_B,
+        syncRunId: null,
+        user: makeUserSnapshot({
+          clientPortalEntitlement: {
+            groupId: 'grp-portal-b',
+            membershipMode: 'transitive',
+            isMember: false,
+          },
+        }),
+      },
+      {
+        resolveMappingPortalPolicy: async () => makePolicy({ provisioningMode: 'built_in' }),
+      }
+    );
     expect(unentitledRes).toEqual({ outcome: 'denied', reason: 'missing_entitlement' });
 
-    const sharedRes = await executeDestinationClientPortalEnableWithDb(knex, {
+    const sharedKnex: any = { transaction: vi.fn() };
+    const sharedRes = await executeDestinationClientPortalEnableWithDb(sharedKnex, {
       tenantId: TENANT_ID,
       managedTenantId: MANAGED_TENANT_ID,
       entraTenantId: ENTRA_TENANT_ID,
@@ -656,16 +691,18 @@ describe('S10 clientPortalTransitionEffect — block-phase and enable-phase exec
       destinationContactNameId: CONTACT_B,
       destinationMappingId: MAPPING_B,
       syncRunId: null,
-      destinationPortalPolicy: makePolicy({ provisioningMode: 'built_in' }),
       user: makeUserSnapshot({ mailboxKind: 'shared' }),
     });
     expect(sharedRes).toEqual({ outcome: 'denied', reason: 'shared_mailbox' });
-    expect(knex.transaction).not.toHaveBeenCalled();
+    expect(sharedKnex.transaction).not.toHaveBeenCalled();
   });
 
   it('enable phase publishes workflow event with destination config for workflow_managed destination', async () => {
     hoisted.publishWorkflowEventMock.mockResolvedValue('ENTRA_PORTAL_ACCESS_ELIGIBLE');
-    const knex: any = { transaction: vi.fn() };
+    const trxStub: any = { isTransaction: true, fn: { now: vi.fn(() => 'db-now') } };
+    const knex: any = {
+      transaction: vi.fn(async (cb: (tx: any) => Promise<unknown>) => cb(trxStub)),
+    };
 
     const res = await executeDestinationClientPortalEnableWithDb(
       knex,
@@ -680,13 +717,6 @@ describe('S10 clientPortalTransitionEffect — block-phase and enable-phase exec
         destinationContactNameId: CONTACT_B,
         destinationMappingId: MAPPING_B,
         syncRunId: 'run-wf-2',
-        destinationPortalPolicy: makePolicy({
-          provisioningMode: 'workflow_managed',
-          entitlementGroupId: 'grp-wf-b',
-          defaultRoleName: 'Admin',
-          workflowTarget: 'wf-client-b-target',
-          workflowConfig: { channel: 'client-b-onboarding' },
-        }),
         user: makeUserSnapshot({
           clientPortalEntitlement: {
             groupId: 'grp-wf-b',
@@ -695,7 +725,17 @@ describe('S10 clientPortalTransitionEffect — block-phase and enable-phase exec
           },
         }),
       },
-      { publishWorkflowManagedPortalEvent: hoisted.publishWorkflowEventMock }
+      {
+        resolveMappingPortalPolicy: async () =>
+          makePolicy({
+            provisioningMode: 'workflow_managed',
+            entitlementGroupId: 'grp-wf-b',
+            defaultRoleName: 'Admin',
+            workflowTarget: 'wf-client-b-target',
+            workflowConfig: { channel: 'client-b-onboarding' },
+          }),
+        publishWorkflowManagedPortalEvent: hoisted.publishWorkflowEventMock,
+      }
     );
 
     expect(res).toEqual({
@@ -814,6 +854,7 @@ describe('S10 clientPortalTransitionEffect — block-phase and enable-phase exec
       },
       {
         findSourcePortalUsers: async () => [],
+        resolveMappingPortalPolicy: async () => makePolicy(),
         queuePortalConflict: hoisted.queuePortalConflictMock,
       }
     );
@@ -841,6 +882,7 @@ describe('S10 clientPortalTransitionEffect — block-phase and enable-phase exec
       },
       {
         findSourcePortalUsers: async () => [],
+        resolveMappingPortalPolicy: async () => makePolicy(),
         queuePortalConflict: hoisted.queuePortalConflictMock,
       }
     );
@@ -869,6 +911,8 @@ describe('S10 clientPortalTransitionEffect — block-phase and enable-phase exec
       },
       {
         findSourcePortalUsers: async () => [],
+        resolveMappingPortalPolicy: async () =>
+          makePolicy({ defaultRoleName: 'Nonexistent Role' }),
         queuePortalConflict: hoisted.queuePortalConflictMock,
       }
     );
@@ -1151,6 +1195,15 @@ describe('S10 clientPortalTransitionEffect — block-phase and enable-phase exec
             };
             return withTenantScope(chain);
           }
+          if (table === 'portal_invitations' || table === 'password_reset_tokens') {
+            const chain: any = {
+              where: vi.fn(() => chain),
+              whereNull: vi.fn(() => chain),
+              select: vi.fn(async () => []),
+              update: vi.fn(async () => 0),
+            };
+            return withTenantScope(chain);
+          }
           if (table.startsWith('client_portal_user_billing_profiles')) {
             billingProfilesTouched = true;
             throw new Error('Should not clear billing profiles on departure/exclusion');
@@ -1217,8 +1270,15 @@ describe('S10 clientPortalTransitionEffect — block-phase and enable-phase exec
     // even when same-client billing-profile restrictions exist, but returns true for transfer.
     const checkConn: any = Object.assign(
       vi.fn((table: string) => {
-        if (table === 'sessions' || table === 'portal_domain_session_otts' || table === 'user_roles') {
+        if (
+          table === 'sessions' ||
+          table === 'portal_domain_session_otts' ||
+          table === 'password_reset_tokens' ||
+          table === 'portal_invitations' ||
+          table === 'user_roles'
+        ) {
           const chain: any = {
+            where: vi.fn(() => chain),
             whereIn: vi.fn(() => chain),
             whereNull: vi.fn(() => chain),
             first: vi.fn(async () => undefined),
@@ -1358,6 +1418,15 @@ describe('S10 clientPortalTransitionEffect — block-phase and enable-phase exec
             };
             return withTenantScope(chain);
           }
+          if (table === 'password_reset_tokens') {
+            const chain: any = {
+              where: vi.fn(() => chain),
+              whereNull: vi.fn(() => chain),
+              select: vi.fn(async () => []),
+              update: vi.fn(async () => 0),
+            };
+            return withTenantScope(chain);
+          }
           if (table === 'client_portal_user_billing_profiles as access') {
             const chain: any = {
               where: vi.fn(() => chain),
@@ -1409,6 +1478,7 @@ describe('S10 clientPortalTransitionEffect — block-phase and enable-phase exec
                 ]
               : [];
           },
+          resolveMappingPortalPolicy: async () => makePolicy(),
           revokeAllSessionsForUser: hoisted.revokeAllSessionsMock,
         }
       );
@@ -1438,5 +1508,428 @@ describe('S10 clientPortalTransitionEffect — block-phase and enable-phase exec
       expect(finalMeta.transferredOutFromClientId).toBeUndefined();
       expect(finalMeta.transferredOutFromContactId).toBeUndefined();
     }
+  });
+
+  it('S10 Repair Item 1: provisioningMode=disabled preserves manually invited users on departure/exclusion while still blocking Entra-managed users and cross-client transfers', async () => {
+    const manuallyInvitedUser = {
+      userId: 'manual-user-1',
+      email: 'manual@shared.test',
+      contactId: CONTACT_A,
+      isInactive: false,
+      metadata: {},
+    };
+    const entraManagedUser = {
+      userId: 'managed-user-1',
+      email: 'managed@shared.test',
+      contactId: CONTACT_A,
+      isInactive: false,
+      metadata: { managed: true, clientId: CLIENT_A },
+    };
+
+    const disabledPolicy = makePolicy({ provisioningMode: 'disabled', entitlementGroupId: null });
+    const noOpenInvitesTrx: any = Object.assign(
+      vi.fn((table: string) => {
+        if (table === 'portal_invitations' || table === 'password_reset_tokens') {
+          const chain: any = {
+            where: vi.fn(() => chain),
+            whereIn: vi.fn(() => chain),
+            whereNull: vi.fn(() => chain),
+            first: vi.fn(async () => undefined),
+            select: vi.fn(async () => []),
+            update: vi.fn(async () => 0),
+          };
+          return withTenantScope(chain);
+        }
+        throw new Error(`Unexpected table ${table}`);
+      }),
+      { isTransaction: true, fn: { now: vi.fn(() => 'db-now') } }
+    );
+
+    const manualHandler = createEntraClientPortalTransitionEffectHandler({
+      findSourcePortalUsers: async () => [manuallyInvitedUser],
+      resolveMappingPortalPolicy: async () => disabledPolicy,
+    });
+
+    // Departure & exclusion in disabled mapping -> zero block effects planned for manually invited user
+    for (const transitionKind of ['departure', 'exclusion'] as const) {
+      const planned = await manualHandler.planInTrx!(
+        noOpenInvitesTrx,
+        makePlanContext({
+          transitionKind,
+          destinationClientId: null,
+          destinationContactNameId: null,
+          destinationMappingId: null,
+          sourceDeactivated: true,
+          metadata: { user: makeUserSnapshot() },
+        })
+      );
+      expect(planned).toEqual([]);
+
+      // Direct block execution enforces the same boundary: zero role/session/user writes
+      const directBlock = await executeSourceClientPortalBlockWithDb(
+        { transaction: vi.fn(async (cb: (tx: any) => Promise<unknown>) => cb(noOpenInvitesTrx)) } as any,
+        {
+          tenantId: TENANT_ID,
+          managedTenantId: MANAGED_TENANT_ID,
+          entraTenantId: ENTRA_TENANT_ID,
+          entraObjectId: ENTRA_OBJECT_ID,
+          transitionKind,
+          sourceClientId: CLIENT_A,
+          sourceContactNameId: CONTACT_A,
+          sourceMappingId: MAPPING_A,
+          reason: transitionKind === 'departure' ? 'disabled_upstream' : 'excluded_by_filter',
+          syncRunId: null,
+          user: makeUserSnapshot(),
+        },
+        {
+          findSourcePortalUsers: async () => [manuallyInvitedUser],
+          resolveMappingPortalPolicy: async () => disabledPolicy,
+          revokeAllSessionsForUser: hoisted.revokeAllSessionsMock,
+        }
+      );
+      expect(directBlock.matchedUserIds).toEqual([]);
+      expect(hoisted.revokeAllSessionsMock).not.toHaveBeenCalled();
+      expect(hoisted.setUserRolesMock).not.toHaveBeenCalled();
+    }
+
+    // Entra-managed user in disabled mapping on departure -> still plans block
+    const managedHandler = createEntraClientPortalTransitionEffectHandler({
+      findSourcePortalUsers: async () => [entraManagedUser],
+      resolveMappingPortalPolicy: async () => disabledPolicy,
+    });
+    const managedPlanned = await managedHandler.planInTrx!(
+      noOpenInvitesTrx,
+      makePlanContext({
+        transitionKind: 'departure',
+        destinationClientId: null,
+        destinationContactNameId: null,
+        destinationMappingId: null,
+        sourceDeactivated: true,
+        metadata: { user: makeUserSnapshot() },
+      })
+    );
+    expect(managedPlanned.map((p) => p.phase)).toEqual(['block']);
+
+    // Cross-client transfer A -> B even when Client A is disabled -> still plans block for manually invited user
+    const transferPlanned = await manualHandler.planInTrx!(
+      noOpenInvitesTrx,
+      makePlanContext({
+        transitionKind: 'transfer',
+        metadata: {
+          user: makeUserSnapshot(),
+          sourcePortalPolicy: disabledPolicy,
+          destinationPortalPolicy: disabledPolicy,
+        },
+      })
+    );
+    expect(transferPlanned.map((p) => p.phase)).toEqual(['block']);
+  });
+
+  it('S10 Repair Item 2c: post-commit workflow-event publish error in block phase does not fail or repeat the committed block effect', async () => {
+    const trx: any = Object.assign(
+      vi.fn((table: string) => {
+        if (table === 'portal_invitations' || table === 'password_reset_tokens') {
+          const chain: any = {
+            where: vi.fn(() => chain),
+            whereNull: vi.fn(() => chain),
+            select: vi.fn(async () => []),
+            update: vi.fn(async () => 0),
+          };
+          return withTenantScope(chain);
+        }
+        if (table === 'portal_domain_session_otts') {
+          const chain: any = {
+            where: vi.fn(() => chain),
+            whereNull: vi.fn(() => chain),
+            del: vi.fn(async () => 1),
+          };
+          return withTenantScope(chain);
+        }
+        if (table === 'client_portal_user_billing_profiles as access') {
+          const chain: any = {
+            where: vi.fn(() => chain),
+            join: vi.fn(() => chain),
+            select: vi.fn(() => chain),
+            then: (resolve: (v: unknown) => unknown) => Promise.resolve([]).then(resolve),
+          };
+          return withTenantScope(chain);
+        }
+        if (table === 'users') {
+          const chain: any = {
+            where: vi.fn(() => chain),
+            update: vi.fn(async () => 1),
+          };
+          return withTenantScope(chain);
+        }
+        throw new Error(`Unexpected table ${table}`);
+      }),
+      {
+        isTransaction: true,
+        fn: { now: vi.fn(() => 'db-now') },
+        raw: vi.fn((sql: string, bindings?: unknown[]) => ({ sql, bindings })),
+      }
+    );
+
+    const publishThrows = vi.fn(async () => {
+      throw new Error('Unknown event type ENTRA_PORTAL_ACCESS_REMOVED (alga-2026-0002675)');
+    });
+
+    const result = await executeSourceClientPortalBlockWithDb(
+      { transaction: vi.fn(async (cb: (tx: any) => Promise<unknown>) => cb(trx)) } as any,
+      {
+        tenantId: TENANT_ID,
+        managedTenantId: MANAGED_TENANT_ID,
+        entraTenantId: ENTRA_TENANT_ID,
+        entraObjectId: ENTRA_OBJECT_ID,
+        transitionKind: 'transfer',
+        sourceClientId: CLIENT_A,
+        sourceContactNameId: CONTACT_A,
+        sourceMappingId: MAPPING_A,
+        reason: 'transferred_out',
+        syncRunId: 'run-wf-err',
+        sourcePortalPolicy: makePolicy({
+          provisioningMode: 'workflow_managed',
+          entitlementGroupId: 'grp-wf-a',
+        }),
+        user: makeUserSnapshot(),
+      },
+      {
+        findSourcePortalUsers: async () => [
+          {
+            userId: 'portal-user-a',
+            email: 'alice@shared.test',
+            contactId: CONTACT_A,
+            isInactive: false,
+            metadata: { managed: true, clientId: CLIENT_A },
+          },
+        ],
+        revokeAllSessionsForUser: hoisted.revokeAllSessionsMock,
+        publishWorkflowManagedPortalEvent: publishThrows,
+      }
+    );
+
+    expect(publishThrows).toHaveBeenCalledTimes(1);
+    expect(result.matchedUserIds).toEqual(['portal-user-a']);
+    expect(result.sessionsRevoked).toBe(2);
+    expect(result.workflowEventPublished).toBeNull();
+    expect(result.workflowEventPublishError).toContain('alga-2026-0002675');
+  });
+
+  it('S10 Repair Item 4: enable phase re-reads live mapping & policy and refuses stale payload when policy disabled, group changed, or mapping inactive/retargeted', async () => {
+    const trxStub: any = { isTransaction: true, fn: { now: vi.fn(() => 'db-now') } };
+    const knex: any = {
+      transaction: vi.fn(async (cb: (tx: any) => Promise<unknown>) => cb(trxStub)),
+    };
+
+    const capturedScopes: Array<Record<string, unknown> | undefined> = [];
+
+    // 1. Stale payload says built_in/grp-portal-b, live DB mapping is now disabled -> denied
+    const resDisabled = await executeDestinationClientPortalEnableWithDb(
+      knex,
+      {
+        tenantId: TENANT_ID,
+        managedTenantId: MANAGED_TENANT_ID,
+        entraTenantId: ENTRA_TENANT_ID,
+        entraObjectId: ENTRA_OBJECT_ID,
+        sourceClientId: CLIENT_A,
+        sourceContactNameId: CONTACT_A,
+        destinationClientId: CLIENT_B,
+        destinationContactNameId: CONTACT_B,
+        destinationMappingId: MAPPING_B,
+        syncRunId: null,
+        destinationPortalPolicy: makePolicy({ provisioningMode: 'built_in', entitlementGroupId: 'grp-portal-b' }),
+        user: makeUserSnapshot(),
+      },
+      {
+        resolveMappingPortalPolicy: async (_conn, _tenantId, _mappingId, scope) => {
+          capturedScopes.push(scope as Record<string, unknown> | undefined);
+          return makePolicy({ provisioningMode: 'disabled', entitlementGroupId: null });
+        },
+      }
+    );
+    expect(resDisabled).toEqual({ outcome: 'denied', reason: 'mode_disabled' });
+    expect(capturedScopes[0]).toEqual({
+      requireActive: true,
+      expectedClientId: CLIENT_B,
+      expectedManagedTenantId: MANAGED_TENANT_ID,
+    });
+
+    // 2. Stale payload says grp-portal-b, live DB mapping changed entitlement group to grp-new -> denied
+    const resGroupChanged = await executeDestinationClientPortalEnableWithDb(
+      knex,
+      {
+        tenantId: TENANT_ID,
+        managedTenantId: MANAGED_TENANT_ID,
+        entraTenantId: ENTRA_TENANT_ID,
+        entraObjectId: ENTRA_OBJECT_ID,
+        sourceClientId: CLIENT_A,
+        sourceContactNameId: CONTACT_A,
+        destinationClientId: CLIENT_B,
+        destinationContactNameId: CONTACT_B,
+        destinationMappingId: MAPPING_B,
+        syncRunId: null,
+        destinationPortalPolicy: makePolicy({ provisioningMode: 'built_in', entitlementGroupId: 'grp-portal-b' }),
+        user: makeUserSnapshot(),
+      },
+      {
+        resolveMappingPortalPolicy: async () =>
+          makePolicy({ provisioningMode: 'built_in', entitlementGroupId: 'grp-new-b' }),
+      }
+    );
+    expect(resGroupChanged).toEqual({ outcome: 'denied', reason: 'missing_entitlement' });
+
+    // 3. Live destination mapping unmapped (is_active=false) or retargeted -> resolver returns null -> denied
+    const resInactive = await executeDestinationClientPortalEnableWithDb(
+      knex,
+      {
+        tenantId: TENANT_ID,
+        managedTenantId: MANAGED_TENANT_ID,
+        entraTenantId: ENTRA_TENANT_ID,
+        entraObjectId: ENTRA_OBJECT_ID,
+        sourceClientId: CLIENT_A,
+        sourceContactNameId: CONTACT_A,
+        destinationClientId: CLIENT_B,
+        destinationContactNameId: CONTACT_B,
+        destinationMappingId: MAPPING_B,
+        syncRunId: null,
+        destinationPortalPolicy: makePolicy({ provisioningMode: 'built_in', entitlementGroupId: 'grp-portal-b' }),
+        user: makeUserSnapshot(),
+      },
+      {
+        resolveMappingPortalPolicy: async () => null,
+      }
+    );
+    expect(resInactive).toEqual({ outcome: 'denied', reason: 'inactive_mapping' });
+    expect(hoisted.setUserRolesMock).not.toHaveBeenCalled();
+    expect(hoisted.upsertOAuthAccountLinkMock).not.toHaveBeenCalled();
+  });
+
+  it('S10 Repair Item 5: detects and revokes unused portal_invitations (even with zero users) and unused password_reset_tokens', async () => {
+    // 1. Precheck detects unexpired unused portal_invitations even when users=[]
+    const invCheckConn: any = Object.assign(
+      vi.fn((table: string) => {
+        if (table === 'portal_invitations') {
+          const chain: any = {
+            where: vi.fn(() => chain),
+            whereNull: vi.fn(() => chain),
+            first: vi.fn(async () => ({ invitation_id: 'inv-pending-1' })),
+          };
+          return withTenantScope(chain);
+        }
+        throw new Error(`Unexpected table ${table}`);
+      }),
+      { isTransaction: true, fn: { now: vi.fn(() => 'db-now') } }
+    );
+    expect(
+      await hasPendingSourcePortalCleanupInTrx(invCheckConn, {
+        tenantId: TENANT_ID,
+        sourceClientId: CLIENT_A,
+        sourceContactNameId: CONTACT_A,
+        users: [],
+        transitionKind: 'transfer',
+      })
+    ).toBe(true);
+
+    // 2. Precheck detects unexpired unused password_reset_tokens on an already-inactive user
+    const prtCheckConn: any = Object.assign(
+      vi.fn((table: string) => {
+        if (table === 'sessions' || table === 'portal_domain_session_otts' || table === 'portal_invitations') {
+          const chain: any = {
+            where: vi.fn(() => chain),
+            whereIn: vi.fn(() => chain),
+            whereNull: vi.fn(() => chain),
+            first: vi.fn(async () => undefined),
+          };
+          return withTenantScope(chain);
+        }
+        if (table === 'password_reset_tokens') {
+          const chain: any = {
+            where: vi.fn(() => chain),
+            whereIn: vi.fn(() => chain),
+            whereNull: vi.fn(() => chain),
+            first: vi.fn(async () => ({ token_id: 'prt-pending-1' })),
+          };
+          return withTenantScope(chain);
+        }
+        throw new Error(`Unexpected table ${table}`);
+      }),
+      { isTransaction: true, fn: { now: vi.fn(() => 'db-now') } }
+    );
+    expect(
+      await hasPendingSourcePortalCleanupInTrx(prtCheckConn, {
+        tenantId: TENANT_ID,
+        sourceClientId: CLIENT_A,
+        sourceContactNameId: CONTACT_A,
+        users: [
+          {
+            userId: 'portal-user-a',
+            email: 'alice@shared.test',
+            contactId: CONTACT_A,
+            isInactive: true,
+            metadata: { managed: true, clientId: CLIENT_A },
+          },
+        ],
+        transitionKind: 'departure',
+      })
+    ).toBe(true);
+
+    // 3. Block revokes unused portal_invitations even when zero users exist
+    const invitationUpdates: Array<Record<string, unknown>> = [];
+    const invOnlyTrx: any = Object.assign(
+      vi.fn((table: string) => {
+        if (table === 'portal_invitations') {
+          const chain: any = {
+            where: vi.fn(() => chain),
+            whereNull: vi.fn(() => chain),
+            select: vi.fn(async () => [{ invitation_id: 'inv-pending-1', metadata: { existing: 1 } }]),
+            update: vi.fn(async (patch: Record<string, unknown>) => {
+              invitationUpdates.push(patch);
+              return 1;
+            }),
+          };
+          return withTenantScope(chain);
+        }
+        throw new Error(`Unexpected table ${table}`);
+      }),
+      {
+        isTransaction: true,
+        fn: { now: vi.fn(() => 'db-now') },
+        raw: vi.fn((sql: string, bindings?: unknown[]) => ({ sql, bindings })),
+      }
+    );
+
+    const invBlockRes = await executeSourceClientPortalBlockWithDb(
+      { transaction: vi.fn(async (cb: (tx: any) => Promise<unknown>) => cb(invOnlyTrx)) } as any,
+      {
+        tenantId: TENANT_ID,
+        managedTenantId: MANAGED_TENANT_ID,
+        entraTenantId: ENTRA_TENANT_ID,
+        entraObjectId: ENTRA_OBJECT_ID,
+        transitionKind: 'transfer',
+        sourceClientId: CLIENT_A,
+        sourceContactNameId: CONTACT_A,
+        sourceMappingId: MAPPING_A,
+        reason: 'transferred_out',
+        syncRunId: null,
+        sourcePortalPolicy: makePolicy({ provisioningMode: 'built_in' }),
+        user: makeUserSnapshot(),
+      },
+      {
+        findSourcePortalUsers: async () => [],
+      }
+    );
+
+    expect(invBlockRes.matchedUserIds).toEqual([]);
+    expect(invBlockRes.invitationsRevoked).toBe(1);
+    expect(invitationUpdates).toHaveLength(1);
+    const mergedInvMeta = JSON.parse(
+      (invitationUpdates[0].metadata as { bindings: [string] }).bindings[0]
+    );
+    expect(mergedInvMeta).toMatchObject({
+      existing: 1,
+      revoked: true,
+      revoked_reason: 'entra_transition_block',
+      transition_kind: 'transfer',
+    });
   });
 });

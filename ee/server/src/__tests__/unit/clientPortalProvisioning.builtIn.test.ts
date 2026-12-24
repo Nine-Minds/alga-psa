@@ -298,6 +298,15 @@ function setupKnexHarness(params: {
       };
       return chain;
     }
+    if (table === 'password_reset_tokens') {
+      const chain: any = {
+        where: vi.fn(() => chain),
+        whereNull: vi.fn(() => chain),
+        select: vi.fn(async () => []),
+        update: vi.fn(async () => 0),
+      };
+      return chain;
+    }
     if (table === 'client_portal_user_billing_profiles as access') {
       const chain: any = {
         where: vi.fn(() => chain),

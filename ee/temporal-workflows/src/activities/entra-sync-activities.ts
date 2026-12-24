@@ -29,7 +29,7 @@ import {
   isEntraStaleTransitionError,
 } from '@ee/lib/integrations/entra/sync/transitionCommitGuards';
 import {
-  drainPendingEntraTransitionEffectsWithDb,
+  drainAllPendingEntraTransitionEffectsWithDb,
   registerEntraClientPortalTransitionEffect,
   registerEntraCoManagedSeatTransitionEffect,
 } from '@ee/lib/integrations/entra/sync/transitionEffectsLedger';
@@ -849,7 +849,7 @@ export async function syncManagedDirectoryActivity(
     drainPendingEffects: async (stage, attempt) =>
       runWithTenant(input.tenantId, async () => {
         const { knex } = await createTenantKnex();
-        const drained = await drainPendingEntraTransitionEffectsWithDb(knex, {
+        const drained = await drainAllPendingEntraTransitionEffectsWithDb(knex, {
           tenantId: input.tenantId,
           managedTenantId: input.managedTenantId,
         });

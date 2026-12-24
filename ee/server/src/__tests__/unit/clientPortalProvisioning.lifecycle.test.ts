@@ -89,6 +89,15 @@ function setupLifecycleHarness(existingUser?: { user_id: string; is_inactive: bo
       };
       return chain;
     }
+    if (table === 'password_reset_tokens') {
+      const chain: any = {
+        where: vi.fn(() => chain),
+        whereNull: vi.fn(() => chain),
+        select: vi.fn(async () => []),
+        update: vi.fn(async () => 0),
+      };
+      return chain;
+    }
     throw new Error(`Unexpected table ${table}`);
   });
   trxFn.fn = { now: vi.fn(() => 'db-now') };

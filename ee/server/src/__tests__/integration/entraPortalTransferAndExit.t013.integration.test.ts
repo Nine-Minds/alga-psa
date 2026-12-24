@@ -19,6 +19,7 @@ const state = vi.hoisted(() => ({
   conn: null as unknown as Knex,
   activeTenantId: '' as string,
   publishedWorkflowEvents: [] as Array<{ eventType: string; payload: Record<string, unknown> }>,
+  publishWorkflowEventError: null as Error | null,
   cookies: new Map<string, string>(),
 }));
 const T013_NEXTAUTH_SECRET = state.nextAuthSecret;
@@ -161,6 +162,9 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({
     eventType: string;
     payload: Record<string, unknown>;
   }) => {
+    if (state.publishWorkflowEventError) {
+      throw state.publishWorkflowEventError;
+    }
     state.publishedWorkflowEvents.push(event);
   },
   publishEvent: async () => undefined,
@@ -169,15 +173,20 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({
 
 import { UserSession } from '@alga-psa/db/models/UserSession';
 import { getPermittedBillingProfileIds } from '../../../../../packages/client-portal/src/actions/client-portal-actions/clientBillingProfileAccess';
+import { PortalInvitationService } from '../../../../../packages/portal-shared/src/services/PortalInvitationService';
+import { PasswordResetService } from '../../../../../packages/auth/src/services/PasswordResetService';
 import { runManagedDirectorySyncWithDb } from '@ee/lib/integrations/entra/sync/directorySyncOrchestrator';
 import {
   ENTRA_CLIENT_PORTAL_TRANSITION_EFFECT_TYPE,
   createEntraClientPortalTransitionEffectHandler,
   entraClientPortalTransitionEffectHandler,
+  executeDestinationClientPortalEnableWithDb,
 } from '@ee/lib/integrations/entra/sync/clientPortalTransitionEffect';
 import {
   EntraTransitionEffectRegistry,
+  drainAllPendingEntraTransitionEffectsWithDb,
   drainPendingEntraTransitionEffectsWithDb,
+  listIncompleteEntraTransitionReconciliationsWithDb,
 } from '@ee/lib/integrations/entra/sync/transitionEffectsLedger';
 import { ENTRA_PORTAL_CONFLICT_REASON } from '@ee/lib/integrations/entra/reconciliationQueueService';
 import {
@@ -2314,5 +2323,1024 @@ describe('Entra portal transfer, exit invalidation, and sign-in continuity (S10 
         .where({ tenant: env.tenantId, status: 'open' })
         .andWhereRaw("payload->>'reason' = ?", [ENTRA_PORTAL_CONFLICT_REASON])
     ).toHaveLength(0);
+  }, HOOK_TIMEOUT);
+
+  it('T013 (9) — Repair Item 1: provisioningMode=disabled preserves manually invited users on departure/exclusion, revokes them on cross-client transfer, and never carries Client A Admin role or billing-profile restrictions to Client B', async () => {
+    const env = await seedTenantWithSharedDirectory();
+    state.activeTenantId = env.tenantId;
+
+    const clientDisabled = await env.createClientWithMapping({
+      name: 'Client Manual Disabled',
+      partitionGroupId: 'grp-manual-dis',
+      deactivateExcludedContacts: true,
+      provisioningMode: 'disabled',
+      billingProfiles: ['Manual BP 1', 'Manual BP 2'],
+    });
+    const clientBuiltInB = await env.createClientWithMapping({
+      name: 'Client Dest BuiltIn',
+      partitionGroupId: 'grp-dest-bi',
+      provisioningMode: 'built_in',
+      entitlementGroupId: 'grp-portal-dest-bi',
+      defaultRoleName: 'User',
+      billingProfiles: ['Dest BP 1'],
+    });
+
+    const depObj = `obj-man-dep-${randomUUID().slice(0, 8)}`;
+    const depEmail = `man-dep-${randomUUID().slice(0, 6)}@shared.test`;
+    const excObj = `obj-man-exc-${randomUUID().slice(0, 8)}`;
+    const excEmail = `man-exc-${randomUUID().slice(0, 6)}@shared.test`;
+    const movObj = `obj-man-mov-${randomUUID().slice(0, 8)}`;
+    const movEmail = `man-mov-${randomUUID().slice(0, 6)}@shared.test`;
+
+    const initialUsers = [
+      buildSnapshotUser(env.entraTenantId, depObj, depEmail),
+      buildSnapshotUser(env.entraTenantId, excObj, excEmail),
+      buildSnapshotUser(env.entraTenantId, movObj, movEmail),
+    ];
+
+    // Sync 1: creates Entra-linked contacts at clientDisabled (no portal users provisioned by Entra)
+    await runManagedDirectorySyncWithDb(db, {
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+      collectSnapshot: async () =>
+        buildSnapshot(env.managedTenantId, env.entraTenantId, initialUsers, {
+          groupMemberships: {
+            'grp-manual-dis': {
+              status: 'known',
+              groupId: 'grp-manual-dis',
+              memberObjectIds: [depObj, excObj, movObj],
+              pages: 1,
+            },
+            'grp-dest-bi': { status: 'known', groupId: 'grp-dest-bi', memberObjectIds: [], pages: 1 },
+            'grp-portal-dest-bi': { status: 'known', groupId: 'grp-portal-dest-bi', memberObjectIds: [], pages: 1 },
+          },
+        }),
+    });
+
+    // Manually invite all 3 contacts as portal Client Admins (metadata.managed NOT true)
+    // and attach Client A billing-profile restrictions!
+    const seedManualPortalAdmin = async (email: string) => {
+      const contact = await db('contacts')
+        .where({ tenant: env.tenantId, client_id: clientDisabled.clientId, email })
+        .first();
+      expect(contact?.contact_name_id).toBeTruthy();
+      const userId = randomUUID();
+      await db('users').insert({
+        tenant: env.tenantId,
+        user_id: userId,
+        username: email,
+        email,
+        hashed_password: '$2b$10$manualinvitedhashplaceholder0000000000000000000000000',
+        first_name: 'Manual',
+        last_name: 'Admin',
+        user_type: 'client',
+        contact_id: contact.contact_name_id,
+        is_inactive: false,
+        two_factor_enabled: false,
+        is_google_user: false,
+        client_portal_entra_metadata: null,
+      });
+      await db('user_roles').insert({
+        tenant: env.tenantId,
+        user_id: userId,
+        role_id: env.roles.admin,
+      });
+      await db('contacts')
+        .where({ tenant: env.tenantId, contact_name_id: contact.contact_name_id })
+        .update({ is_client_admin: true });
+      await db('client_portal_user_billing_profiles').insert({
+        tenant: env.tenantId,
+        user_id: userId,
+        billing_profile_id: clientDisabled.billingProfileIds['Manual BP 1'],
+      });
+      const { sessionId } = await env.seedActiveSessionAndOtt(userId);
+      return { userId, contactId: String(contact.contact_name_id), sessionId };
+    };
+
+    const depManual = await seedManualPortalAdmin(depEmail);
+    const excManual = await seedManualPortalAdmin(excEmail);
+    const movManual = await seedManualPortalAdmin(movEmail);
+
+    // Sync 2:
+    // - depObj disabled upstream (departure in disabled mapping) -> manual user PRESERVED untouched!
+    // - excObj excluded from grp-manual-dis (exclusion in disabled mapping) -> manual user PRESERVED untouched!
+    // - movObj transferred from clientDisabled -> clientBuiltInB (entitled at B with User role) ->
+    //   Client A access REVOKED, Client A Admin role + Manual BP 1 NEVER carried to Client B!
+    await runManagedDirectorySyncWithDb(db, {
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+      collectSnapshot: async () =>
+        buildSnapshot(
+          env.managedTenantId,
+          env.entraTenantId,
+          [
+            buildSnapshotUser(env.entraTenantId, depObj, depEmail, { accountEnabled: false }),
+            buildSnapshotUser(env.entraTenantId, excObj, excEmail),
+            buildSnapshotUser(env.entraTenantId, movObj, movEmail),
+          ],
+          {
+            groupMemberships: {
+              'grp-manual-dis': { status: 'known', groupId: 'grp-manual-dis', memberObjectIds: [], pages: 1 },
+              'grp-dest-bi': { status: 'known', groupId: 'grp-dest-bi', memberObjectIds: [movObj], pages: 1 },
+              'grp-portal-dest-bi': { status: 'known', groupId: 'grp-portal-dest-bi', memberObjectIds: [movObj], pages: 1 },
+            },
+          }
+        ),
+    });
+
+    // 1. Manually invited users on departure & exclusion in disabled mapping remain active with Admin role & session intact
+    for (const preserved of [depManual, excManual]) {
+      const userRow = await db('users')
+        .where({ tenant: env.tenantId, user_id: preserved.userId })
+        .first();
+      expect(userRow.is_inactive).toBe(false);
+      const roles = await db('user_roles').where({ tenant: env.tenantId, user_id: preserved.userId });
+      expect(roles.map((r: any) => r.role_id)).toEqual([env.roles.admin]);
+      expect(
+        await UserSession.getRejectionReason(env.tenantId, preserved.sessionId, {
+          userId: preserved.userId,
+          userType: 'client',
+        })
+      ).toBeNull();
+    }
+
+    // 2. Transferred manually invited user loses old session, Admin role, and Client A billing-profile restriction;
+    //    gets ONLY Client B's User role (is_client_admin = false) and zero Client A profile rows!
+    expect(
+      await UserSession.getRejectionReason(env.tenantId, movManual.sessionId, {
+        userId: movManual.userId,
+        userType: 'client',
+      })
+    ).toBe('revoked');
+    const movUserAfter = await db('users')
+      .where({ tenant: env.tenantId, user_id: movManual.userId })
+      .first();
+    expect(movUserAfter.is_inactive).toBe(false);
+    expect(movUserAfter.contact_id).not.toBe(movManual.contactId);
+    const movSourceContact = await db('contacts')
+      .where({ tenant: env.tenantId, contact_name_id: movManual.contactId })
+      .first();
+    expect(movSourceContact.is_client_admin).toBe(false);
+    const movDestContact = await db('contacts')
+      .where({ tenant: env.tenantId, contact_name_id: movUserAfter.contact_id })
+      .first();
+    expect(movDestContact.client_id).toBe(clientBuiltInB.clientId);
+    expect(movDestContact.is_client_admin).toBe(false);
+    const movRolesAfter = await db('user_roles').where({
+      tenant: env.tenantId,
+      user_id: movManual.userId,
+    });
+    expect(movRolesAfter.map((r: any) => r.role_id)).toEqual([env.roles.user]);
+    const movProfilesAfter = await db('client_portal_user_billing_profiles').where({
+      tenant: env.tenantId,
+      user_id: movManual.userId,
+    });
+    expect(movProfilesAfter).toHaveLength(0);
+    expect(
+      await getPermittedBillingProfileIds(
+        db,
+        env.tenantId,
+        { user_id: movManual.userId } as any,
+        clientBuiltInB.clientId
+      )
+    ).toBeNull();
+  }, HOOK_TIMEOUT);
+
+  it('T013 (10) — Repair Item 2: exhausted effects surface to operators and recover cleanly on later sync without starving healthy work; post-commit workflow publish error never fails committed block', async () => {
+    const env = await seedTenantWithSharedDirectory();
+    state.activeTenantId = env.tenantId;
+
+    const clientA = await env.createClientWithMapping({
+      name: 'Client Exhaust A',
+      partitionGroupId: 'grp-exh-a',
+      provisioningMode: 'built_in',
+      entitlementGroupId: 'grp-portal-exh-a',
+      defaultRoleName: 'Admin',
+    });
+    const clientB = await env.createClientWithMapping({
+      name: 'Client Exhaust B',
+      partitionGroupId: 'grp-exh-b',
+      provisioningMode: 'built_in',
+      entitlementGroupId: 'grp-portal-exh-b',
+      defaultRoleName: 'User',
+    });
+    const clientWfA = await env.createClientWithMapping({
+      name: 'Client WF Source A',
+      partitionGroupId: 'grp-wfs-a',
+      provisioningMode: 'workflow_managed',
+      entitlementGroupId: 'grp-portal-wfs-a',
+      defaultRoleName: 'User',
+    });
+
+    const exhObj = `obj-exh-${randomUUID().slice(0, 8)}`;
+    const exhEmail = `exh-${randomUUID().slice(0, 6)}@shared.test`;
+    const wfObj = `obj-wferr-${randomUUID().slice(0, 8)}`;
+    const wfEmail = `wferr-${randomUUID().slice(0, 6)}@shared.test`;
+
+    // Sync 1: provision exhObj at clientA and wfObj contact at clientWfA
+    await runManagedDirectorySyncWithDb(db, {
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+      collectSnapshot: async () =>
+        buildSnapshot(
+          env.managedTenantId,
+          env.entraTenantId,
+          [
+            buildSnapshotUser(env.entraTenantId, exhObj, exhEmail),
+            buildSnapshotUser(env.entraTenantId, wfObj, wfEmail),
+          ],
+          {
+            groupMemberships: {
+              'grp-exh-a': { status: 'known', groupId: 'grp-exh-a', memberObjectIds: [exhObj], pages: 1 },
+              'grp-exh-b': { status: 'known', groupId: 'grp-exh-b', memberObjectIds: [], pages: 1 },
+              'grp-portal-exh-a': { status: 'known', groupId: 'grp-portal-exh-a', memberObjectIds: [exhObj], pages: 1 },
+              'grp-portal-exh-b': { status: 'known', groupId: 'grp-portal-exh-b', memberObjectIds: [], pages: 1 },
+              'grp-wfs-a': { status: 'known', groupId: 'grp-wfs-a', memberObjectIds: [wfObj], pages: 1 },
+              'grp-portal-wfs-a': { status: 'known', groupId: 'grp-portal-wfs-a', memberObjectIds: [wfObj], pages: 1 },
+            },
+          }
+        ),
+    });
+
+    const exhUser = await db('users').where({ tenant: env.tenantId, email: exhEmail }).first();
+    const { sessionId: exhSess } = await env.seedActiveSessionAndOtt(String(exhUser.user_id));
+
+    // Seed portal user for wfObj at clientWfA so block has real DB revocation + post-commit workflow publish
+    const wfContactA = await db('contacts')
+      .where({ tenant: env.tenantId, client_id: clientWfA.clientId, email: wfEmail })
+      .first();
+    const wfUserId = randomUUID();
+    await db('users').insert({
+      tenant: env.tenantId,
+      user_id: wfUserId,
+      username: wfEmail,
+      email: wfEmail,
+      hashed_password: '$2b$10$wfuserhashplaceholder00000000000000000000000000000000',
+      first_name: 'WF',
+      last_name: 'User',
+      user_type: 'client',
+      contact_id: wfContactA.contact_name_id,
+      is_inactive: false,
+      two_factor_enabled: false,
+      is_google_user: false,
+      client_portal_entra_metadata: JSON.stringify({
+        managed: true,
+        clientId: clientWfA.clientId,
+        mappingId: clientWfA.mappingId,
+        entraTenantId: env.entraTenantId,
+        entraObjectId: wfObj,
+      }),
+    });
+    const { sessionId: wfSess } = await env.seedActiveSessionAndOtt(wfUserId);
+
+    // Part A: Fail exhObj block effect 5 times -> reaches exhaustion
+    let failExhBlock = true;
+    const flakyRegistry = new EntraTransitionEffectRegistry();
+    flakyRegistry.register({
+      effectType: ENTRA_CLIENT_PORTAL_TRANSITION_EFFECT_TYPE,
+      plan: (ctx) => entraClientPortalTransitionEffectHandler.plan(ctx),
+      planInTrx: (trx, ctx) => entraClientPortalTransitionEffectHandler.planInTrx!(trx, ctx),
+      execute: async (effect, ctx) => {
+        if (effect.phase === 'block' && effect.entraObjectId === exhObj && failExhBlock) {
+          throw new Error('simulated persistent session store outage');
+        }
+        await entraClientPortalTransitionEffectHandler.execute(effect, ctx);
+      },
+    });
+
+    const moveSnapshot = () =>
+      buildSnapshot(
+        env.managedTenantId,
+        env.entraTenantId,
+        [
+          buildSnapshotUser(env.entraTenantId, exhObj, exhEmail),
+          buildSnapshotUser(env.entraTenantId, wfObj, wfEmail),
+        ],
+        {
+          groupMemberships: {
+            'grp-exh-a': { status: 'known', groupId: 'grp-exh-a', memberObjectIds: [], pages: 1 },
+            'grp-exh-b': { status: 'known', groupId: 'grp-exh-b', memberObjectIds: [exhObj, wfObj], pages: 1 },
+            'grp-portal-exh-a': { status: 'known', groupId: 'grp-portal-exh-a', memberObjectIds: [], pages: 1 },
+            'grp-portal-exh-b': { status: 'known', groupId: 'grp-portal-exh-b', memberObjectIds: [exhObj, wfObj], pages: 1 },
+            'grp-wfs-a': { status: 'known', groupId: 'grp-wfs-a', memberObjectIds: [], pages: 1 },
+            'grp-portal-wfs-a': { status: 'known', groupId: 'grp-portal-wfs-a', memberObjectIds: [], pages: 1 },
+          },
+        }
+      );
+
+    // Part B simultaneously: force publishUnregisteredEventType to throw during wfObj block!
+    state.publishWorkflowEventError = new Error('Unknown event type ENTRA_PORTAL_ACCESS_REMOVED (alga-2026-0002675)');
+    try {
+      await runManagedDirectorySyncWithDb(db, {
+        tenantId: env.tenantId,
+        managedTenantId: env.managedTenantId,
+        effectRegistry: flakyRegistry,
+        collectSnapshot: async () => moveSnapshot(),
+      });
+    } finally {
+      state.publishWorkflowEventError = null;
+    }
+
+    // Verify Part B immediately: wfObj's block succeeded on attempt 1 despite workflow publish throw,
+    // its session was revoked, enable succeeded, and its canonical link was promoted to active!
+    const wfEffects = await db('entra_transition_pending_effects')
+      .where({ tenant: env.tenantId, entra_object_id: wfObj })
+      .orderBy('phase', 'asc');
+    expect(wfEffects.map((e: any) => ({ phase: e.phase, status: e.status, attempts: e.attempt_count }))).toEqual([
+      { phase: 'block', status: 'completed', attempts: 1 },
+      { phase: 'enable', status: 'completed', attempts: 1 },
+    ]);
+    expect(
+      await UserSession.getRejectionReason(env.tenantId, wfSess, {
+        userId: wfUserId,
+        userType: 'client',
+      })
+    ).toBe('revoked');
+    const wfLink = await db('entra_contact_links')
+      .where({ tenant: env.tenantId, entra_object_id: wfObj })
+      .first();
+    expect(wfLink.link_status).toBe('active');
+    expect(wfLink.is_active).toBe(true);
+
+    // Drive exhObj's block effect to 5 failed attempts (attempt 1 already happened in sync above)
+    let simNow = Date.now() + 60_000;
+    for (let i = 0; i < 4; i += 1) {
+      await drainPendingEntraTransitionEffectsWithDb(db, {
+        tenantId: env.tenantId,
+        managedTenantId: env.managedTenantId,
+        entraObjectId: exhObj,
+        registry: flakyRegistry,
+        ignoreBackoff: true,
+        backoffBaseMs: 1_000,
+        nowMs: simNow,
+      });
+      simNow += 120_000;
+    }
+
+    const exhBlockRow = await db('entra_transition_pending_effects')
+      .where({ tenant: env.tenantId, entra_object_id: exhObj, phase: 'block' })
+      .first();
+    expect(exhBlockRow.status).toBe('failed');
+    expect(exhBlockRow.attempt_count).toBe(5);
+
+    // Operator visibility: listIncompleteEntraTransitionReconciliationsWithDb flags exhausted=true & manualReviewRequired=true
+    const incomplete = await listIncompleteEntraTransitionReconciliationsWithDb(db, {
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+      entraObjectId: exhObj,
+    });
+    expect(incomplete[0]).toMatchObject({
+      effectId: exhBlockRow.effect_id,
+      exhausted: true,
+      manualReviewRequired: true,
+      attemptCount: 5,
+      maxAttempts: 5,
+    });
+
+    // Clear the fault and run a subsequent sync after cooldown expires -> exhausted effect recovers cleanly!
+    failExhBlock = false;
+    const afterCooldownMs = Date.parse(String(exhBlockRow.next_attempt_at)) + 5_000;
+    await runManagedDirectorySyncWithDb(db, {
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+      nowMs: afterCooldownMs,
+      collectSnapshot: async () => moveSnapshot(),
+    });
+
+    expect(
+      await UserSession.getRejectionReason(env.tenantId, exhSess, {
+        userId: String(exhUser.user_id),
+        userType: 'client',
+      })
+    ).toBe('revoked');
+    const exhLinkAfter = await db('entra_contact_links')
+      .where({ tenant: env.tenantId, entra_object_id: exhObj })
+      .first();
+    expect(exhLinkAfter.link_status).toBe('active');
+    expect(exhLinkAfter.is_active).toBe(true);
+    expect(exhLinkAfter.client_id).toBe(clientB.clientId);
+    const exhBlockAfter = await db('entra_transition_pending_effects')
+      .where({ tenant: env.tenantId, effect_id: exhBlockRow.effect_id })
+      .first();
+    expect(exhBlockAfter.status).toBe('completed');
+    expect(exhBlockAfter.attempt_count).toBe(6);
+    expect(clientA.clientId).not.toBe(clientB.clientId);
+  }, HOOK_TIMEOUT);
+
+  it('T013 (11) — Repair Item 3 (PG): large move >200 movers completes all block & enable phases in one drainAll pass with strict per-identity ordering and promotes all links', async () => {
+    const env = await seedTenantWithSharedDirectory();
+    state.activeTenantId = env.tenantId;
+
+    const clientA = await env.createClientWithMapping({
+      name: 'Client Bulk A',
+      partitionGroupId: 'grp-bulk-a',
+      provisioningMode: 'built_in',
+      entitlementGroupId: 'grp-portal-bulk-a',
+    });
+    const clientB = await env.createClientWithMapping({
+      name: 'Client Bulk B',
+      partitionGroupId: 'grp-bulk-b',
+      provisioningMode: 'built_in',
+      entitlementGroupId: 'grp-portal-bulk-b',
+    });
+
+    const moverCount = 210;
+    const baseMs = Date.now() - 60_000;
+    const contactRows: Array<Record<string, unknown>> = [];
+    const linkRows: Array<Record<string, unknown>> = [];
+    const effectRows: Array<Record<string, unknown>> = [];
+
+    for (let i = 0; i < moverCount; i += 1) {
+      const pad = String(i).padStart(3, '0');
+      const objId = `obj-pg-bulk-${pad}`;
+      const contactBId = randomUUID();
+      const linkId = randomUUID();
+      const transitionId = randomUUID();
+
+      contactRows.push({
+        tenant: env.tenantId,
+        contact_name_id: contactBId,
+        client_id: clientB.clientId,
+        full_name: `Bulk Mover ${pad}`,
+        email: `bulk-${pad}-${env.tenantId.slice(0, 6)}@shared.test`,
+        is_inactive: false,
+      });
+      linkRows.push({
+        tenant: env.tenantId,
+        link_id: linkId,
+        client_id: clientB.clientId,
+        contact_name_id: contactBId,
+        entra_tenant_id: env.entraTenantId,
+        entra_object_id: objId,
+        is_active: false,
+        link_status: 'pending_reconciliation',
+        metadata: JSON.stringify({ pendingReconciliationTransitionId: transitionId }),
+      });
+      effectRows.push(
+        {
+          tenant: env.tenantId,
+          effect_id: randomUUID(),
+          transition_id: transitionId,
+          link_id: linkId,
+          managed_tenant_id: env.managedTenantId,
+          entra_tenant_id: env.entraTenantId,
+          entra_object_id: objId,
+          transition_kind: 'transfer',
+          effect_type: 'pg_bulk_block',
+          phase: 'block',
+          dedupe_key: `pg-bulk:${transitionId}:block`,
+          source_client_id: clientA.clientId,
+          destination_client_id: clientB.clientId,
+          payload: JSON.stringify({}),
+          status: 'pending',
+          attempt_count: 0,
+          max_attempts: 5,
+          created_at: new Date(baseMs + i).toISOString(),
+          updated_at: new Date(baseMs + i).toISOString(),
+        },
+        {
+          tenant: env.tenantId,
+          effect_id: randomUUID(),
+          transition_id: transitionId,
+          link_id: linkId,
+          managed_tenant_id: env.managedTenantId,
+          entra_tenant_id: env.entraTenantId,
+          entra_object_id: objId,
+          transition_kind: 'transfer',
+          effect_type: 'pg_bulk_enable',
+          phase: 'enable',
+          dedupe_key: `pg-bulk:${transitionId}:enable`,
+          source_client_id: clientA.clientId,
+          destination_client_id: clientB.clientId,
+          payload: JSON.stringify({}),
+          status: 'pending',
+          attempt_count: 0,
+          max_attempts: 5,
+          created_at: new Date(baseMs + 5_000 + i).toISOString(),
+          updated_at: new Date(baseMs + 5_000 + i).toISOString(),
+        }
+      );
+    }
+
+    await db('contacts').insert(contactRows);
+    await db('entra_contact_links').insert(linkRows);
+    await db('entra_transition_pending_effects').insert(effectRows);
+
+    const phasesByObj = new Map<string, string[]>();
+    const bulkRegistry = new EntraTransitionEffectRegistry();
+    bulkRegistry.register({
+      effectType: 'pg_bulk_block',
+      plan: () => [],
+      execute: async (e) => {
+        const list = phasesByObj.get(e.entraObjectId) ?? [];
+        list.push('block');
+        phasesByObj.set(e.entraObjectId, list);
+      },
+    });
+    bulkRegistry.register({
+      effectType: 'pg_bulk_enable',
+      plan: () => [],
+      execute: async (e) => {
+        const list = phasesByObj.get(e.entraObjectId) ?? [];
+        list.push('enable');
+        phasesByObj.set(e.entraObjectId, list);
+      },
+    });
+
+    const drained = await drainAllPendingEntraTransitionEffectsWithDb(db, {
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+      registry: bulkRegistry,
+      limit: 200,
+    });
+
+    expect(drained.completed).toBe(moverCount * 2);
+    expect(drained.failed).toBe(0);
+    expect(drained.linksPromoted).toBe(moverCount);
+    expect(phasesByObj.size).toBe(moverCount);
+    for (const seq of phasesByObj.values()) {
+      expect(seq).toEqual(['block', 'enable']);
+    }
+
+    const remainingPending = await db('entra_transition_pending_effects')
+      .where({ tenant: env.tenantId, managed_tenant_id: env.managedTenantId })
+      .whereIn('status', ['pending', 'in_progress', 'failed']);
+    expect(remainingPending).toHaveLength(0);
+
+    const activeLinks = await db('entra_contact_links').where({
+      tenant: env.tenantId,
+      client_id: clientB.clientId,
+      is_active: true,
+      link_status: 'active',
+    });
+    expect(activeLinks).toHaveLength(moverCount);
+  }, HOOK_TIMEOUT);
+
+  it('T013 (12) — Repair Item 4 (PG): enable re-reads live destination mapping & policy inside trx and refuses when policy is disabled, group changed, or mapping unmapped/retargeted after planning', async () => {
+    const env = await seedTenantWithSharedDirectory();
+    state.activeTenantId = env.tenantId;
+
+    const clientA = await env.createClientWithMapping({
+      name: 'Client LiveCheck A',
+      partitionGroupId: 'grp-lc-a',
+      provisioningMode: 'built_in',
+      entitlementGroupId: 'grp-portal-lc-a',
+      defaultRoleName: 'Admin',
+    });
+    const clientB = await env.createClientWithMapping({
+      name: 'Client LiveCheck B',
+      partitionGroupId: 'grp-lc-b',
+      provisioningMode: 'built_in',
+      entitlementGroupId: 'grp-portal-lc-b',
+      defaultRoleName: 'User',
+    });
+    const clientOther = await env.createClientWithMapping({
+      name: 'Client LiveCheck Other',
+      partitionGroupId: 'grp-lc-other',
+      provisioningMode: 'disabled',
+    });
+
+    const makeMovedUserInPendingEnable = async (tag: string) => {
+      const objId = `obj-lc-${tag}-${randomUUID().slice(0, 6)}`;
+      const email = `lc-${tag}-${randomUUID().slice(0, 6)}@shared.test`;
+      const contactA = randomUUID();
+      const contactB = randomUUID();
+      const userId = randomUUID();
+      await db('contacts').insert([
+        {
+          tenant: env.tenantId,
+          contact_name_id: contactA,
+          client_id: clientA.clientId,
+          full_name: `LC ${tag} A`,
+          email: null,
+          is_inactive: true,
+        },
+        {
+          tenant: env.tenantId,
+          contact_name_id: contactB,
+          client_id: clientB.clientId,
+          full_name: `LC ${tag} B`,
+          email,
+          is_inactive: false,
+        },
+      ]);
+      await db('users').insert({
+        tenant: env.tenantId,
+        user_id: userId,
+        username: email,
+        email,
+        hashed_password: '$2b$10$lchashplaceholder00000000000000000000000000000000000',
+        first_name: 'LC',
+        last_name: tag,
+        user_type: 'client',
+        contact_id: null,
+        is_inactive: true,
+        two_factor_enabled: false,
+        is_google_user: false,
+        client_portal_entra_metadata: JSON.stringify({
+          managed: true,
+          clientId: null,
+          mappingId: null,
+          entraTenantId: env.entraTenantId,
+          entraObjectId: objId,
+          lifecycle: { state: 'deactivated', owner: 'entra_sync', reason: 'transferred_out' },
+        }),
+      });
+      return { objId, email, contactA, contactB, userId };
+    };
+
+    // Case 1: Mapping changed to disabled after planning
+    const uDisabled = await makeMovedUserInPendingEnable('disabled');
+    await db('entra_client_tenant_mappings')
+      .where({ tenant: env.tenantId, mapping_id: clientB.mappingId })
+      .update({ client_portal_entra_provisioning_mode: 'disabled' });
+
+    const resDisabled = await executeDestinationClientPortalEnableWithDb(db, {
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+      entraTenantId: env.entraTenantId,
+      entraObjectId: uDisabled.objId,
+      sourceClientId: clientA.clientId,
+      sourceContactNameId: uDisabled.contactA,
+      destinationClientId: clientB.clientId,
+      destinationContactNameId: uDisabled.contactB,
+      destinationMappingId: clientB.mappingId,
+      syncRunId: null,
+      // Stale payload claims built_in & entitled!
+      destinationPortalPolicy: {
+        provisioningMode: 'built_in',
+        provisioningModeOverride: 'built_in',
+        entitlementGroupId: 'grp-portal-lc-b',
+        entitlementMembershipMode: 'transitive',
+        defaultRoleName: 'User',
+        defaultRoleNameOverride: 'User',
+        workflowTarget: null,
+        workflowConfig: null,
+      },
+      user: {
+        entraTenantId: env.entraTenantId,
+        entraObjectId: uDisabled.objId,
+        userPrincipalName: uDisabled.email,
+        email: uDisabled.email,
+        displayName: 'LC Disabled',
+        givenName: 'LC',
+        surname: 'Disabled',
+        accountEnabled: true,
+        mailboxKind: null,
+        clientPortalEntitlement: {
+          groupId: 'grp-portal-lc-b',
+          membershipMode: 'transitive',
+          isMember: true,
+        },
+      },
+    });
+    expect(resDisabled).toEqual({ outcome: 'denied', reason: 'mode_disabled' });
+    expect((await db('users').where({ tenant: env.tenantId, user_id: uDisabled.userId }).first()).is_inactive).toBe(true);
+    expect(await db('user_roles').where({ tenant: env.tenantId, user_id: uDisabled.userId })).toHaveLength(0);
+
+    // Case 2: Mapping entitlement group changed after planning
+    const uGroup = await makeMovedUserInPendingEnable('group');
+    await db('entra_client_tenant_mappings')
+      .where({ tenant: env.tenantId, mapping_id: clientB.mappingId })
+      .update({
+        client_portal_entra_provisioning_mode: 'built_in',
+        client_portal_entitlement_group_id: 'grp-portal-lc-b-CHANGED',
+      });
+
+    const resGroup = await executeDestinationClientPortalEnableWithDb(db, {
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+      entraTenantId: env.entraTenantId,
+      entraObjectId: uGroup.objId,
+      sourceClientId: clientA.clientId,
+      sourceContactNameId: uGroup.contactA,
+      destinationClientId: clientB.clientId,
+      destinationContactNameId: uGroup.contactB,
+      destinationMappingId: clientB.mappingId,
+      syncRunId: null,
+      user: {
+        entraTenantId: env.entraTenantId,
+        entraObjectId: uGroup.objId,
+        userPrincipalName: uGroup.email,
+        email: uGroup.email,
+        displayName: 'LC Group',
+        givenName: 'LC',
+        surname: 'Group',
+        accountEnabled: true,
+        mailboxKind: null,
+        clientPortalEntitlement: {
+          groupId: 'grp-portal-lc-b',
+          membershipMode: 'transitive',
+          isMember: true,
+        },
+      },
+    });
+    expect(resGroup).toEqual({ outcome: 'denied', reason: 'missing_entitlement' });
+    expect((await db('users').where({ tenant: env.tenantId, user_id: uGroup.userId }).first()).is_inactive).toBe(true);
+
+    // Case 3: Mapping unmapped (is_active = false) after planning
+    const uUnmapped = await makeMovedUserInPendingEnable('unmapped');
+    await db('entra_client_tenant_mappings')
+      .where({ tenant: env.tenantId, mapping_id: clientB.mappingId })
+      .update({
+        is_active: false,
+        client_portal_entitlement_group_id: 'grp-portal-lc-b',
+      });
+
+    const resUnmapped = await executeDestinationClientPortalEnableWithDb(db, {
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+      entraTenantId: env.entraTenantId,
+      entraObjectId: uUnmapped.objId,
+      sourceClientId: clientA.clientId,
+      sourceContactNameId: uUnmapped.contactA,
+      destinationClientId: clientB.clientId,
+      destinationContactNameId: uUnmapped.contactB,
+      destinationMappingId: clientB.mappingId,
+      syncRunId: null,
+      user: {
+        entraTenantId: env.entraTenantId,
+        entraObjectId: uUnmapped.objId,
+        userPrincipalName: uUnmapped.email,
+        email: uUnmapped.email,
+        displayName: 'LC Unmapped',
+        givenName: 'LC',
+        surname: 'Unmapped',
+        accountEnabled: true,
+        mailboxKind: null,
+        clientPortalEntitlement: {
+          groupId: 'grp-portal-lc-b',
+          membershipMode: 'transitive',
+          isMember: true,
+        },
+      },
+    });
+    expect(resUnmapped).toEqual({ outcome: 'denied', reason: 'inactive_mapping' });
+    expect((await db('users').where({ tenant: env.tenantId, user_id: uUnmapped.userId }).first()).is_inactive).toBe(true);
+
+    // Case 4: Mapping retargeted to a different client_id after planning
+    const uRetarget = await makeMovedUserInPendingEnable('retarget');
+    await db('entra_client_tenant_mappings')
+      .where({ tenant: env.tenantId, mapping_id: clientOther.mappingId })
+      .update({ is_active: false });
+    await db('entra_client_tenant_mappings')
+      .where({ tenant: env.tenantId, mapping_id: clientB.mappingId })
+      .update({ is_active: true, client_id: clientOther.clientId });
+
+    const resRetarget = await executeDestinationClientPortalEnableWithDb(db, {
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+      entraTenantId: env.entraTenantId,
+      entraObjectId: uRetarget.objId,
+      sourceClientId: clientA.clientId,
+      sourceContactNameId: uRetarget.contactA,
+      destinationClientId: clientB.clientId,
+      destinationContactNameId: uRetarget.contactB,
+      destinationMappingId: clientB.mappingId,
+      syncRunId: null,
+      user: {
+        entraTenantId: env.entraTenantId,
+        entraObjectId: uRetarget.objId,
+        userPrincipalName: uRetarget.email,
+        email: uRetarget.email,
+        displayName: 'LC Retarget',
+        givenName: 'LC',
+        surname: 'Retarget',
+        accountEnabled: true,
+        mailboxKind: null,
+        clientPortalEntitlement: {
+          groupId: 'grp-portal-lc-b',
+          membershipMode: 'transitive',
+          isMember: true,
+        },
+      },
+    });
+    expect(resRetarget).toEqual({ outcome: 'denied', reason: 'inactive_mapping' });
+    expect((await db('users').where({ tenant: env.tenantId, user_id: uRetarget.userId }).first()).is_inactive).toBe(true);
+  }, HOOK_TIMEOUT);
+
+  it('T013 (13) — Repair Item 5 (PG): unused portal_invitations and password_reset_tokens are revoked on transfer (including deactivateExcludedContacts=false and invite-only contacts) and departure/exclusion, and stay invalid after re-enable at Client B or return', async () => {
+    const env = await seedTenantWithSharedDirectory();
+    state.activeTenantId = env.tenantId;
+
+    const clientRetainA = await env.createClientWithMapping({
+      name: 'Client Tokens A',
+      partitionGroupId: 'grp-tok-a',
+      deactivateExcludedContacts: false, // source contact stays is_inactive=false on transfer!
+      provisioningMode: 'built_in',
+      entitlementGroupId: 'grp-portal-tok-a',
+      defaultRoleName: 'User',
+    });
+    const clientDestB = await env.createClientWithMapping({
+      name: 'Client Tokens B',
+      partitionGroupId: 'grp-tok-b',
+      provisioningMode: 'built_in',
+      entitlementGroupId: 'grp-portal-tok-b',
+      defaultRoleName: 'User',
+    });
+    const clientDepC = await env.createClientWithMapping({
+      name: 'Client Tokens Dep C',
+      partitionGroupId: 'grp-tok-c',
+      deactivateExcludedContacts: true,
+      provisioningMode: 'built_in',
+      entitlementGroupId: 'grp-portal-tok-c',
+      defaultRoleName: 'User',
+    });
+
+    const invOnlyObj = `obj-invonly-${randomUUID().slice(0, 8)}`;
+    const invOnlyEmail = `invonly-${randomUUID().slice(0, 6)}@shared.test`;
+    const moveResetObj = `obj-movrst-${randomUUID().slice(0, 8)}`;
+    const moveResetEmail = `movrst-${randomUUID().slice(0, 6)}@shared.test`;
+    const depTokObj = `obj-deptok-${randomUUID().slice(0, 8)}`;
+    const depTokEmail = `deptok-${randomUUID().slice(0, 6)}@shared.test`;
+
+    // Sync 1:
+    // - invOnlyObj gets a contact at clientRetainA (NOT in grp-portal-tok-a, so ZERO users row!)
+    // - moveResetObj gets contact + active portal user at clientRetainA
+    // - depTokObj gets contact + active portal user at clientDepC
+    await runManagedDirectorySyncWithDb(db, {
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+      collectSnapshot: async () =>
+        buildSnapshot(
+          env.managedTenantId,
+          env.entraTenantId,
+          [
+            buildSnapshotUser(env.entraTenantId, invOnlyObj, invOnlyEmail),
+            buildSnapshotUser(env.entraTenantId, moveResetObj, moveResetEmail),
+            buildSnapshotUser(env.entraTenantId, depTokObj, depTokEmail),
+          ],
+          {
+            groupMemberships: {
+              'grp-tok-a': { status: 'known', groupId: 'grp-tok-a', memberObjectIds: [invOnlyObj, moveResetObj], pages: 1 },
+              'grp-tok-b': { status: 'known', groupId: 'grp-tok-b', memberObjectIds: [], pages: 1 },
+              'grp-tok-c': { status: 'known', groupId: 'grp-tok-c', memberObjectIds: [depTokObj], pages: 1 },
+              'grp-portal-tok-a': { status: 'known', groupId: 'grp-portal-tok-a', memberObjectIds: [moveResetObj], pages: 1 },
+              'grp-portal-tok-b': { status: 'known', groupId: 'grp-portal-tok-b', memberObjectIds: [], pages: 1 },
+              'grp-portal-tok-c': { status: 'known', groupId: 'grp-portal-tok-c', memberObjectIds: [depTokObj], pages: 1 },
+            },
+          }
+        ),
+    });
+
+    const invOnlyContactA = await db('contacts')
+      .where({ tenant: env.tenantId, client_id: clientRetainA.clientId, email: invOnlyEmail })
+      .first();
+    expect(
+      await db('users').where({ tenant: env.tenantId, contact_id: invOnlyContactA.contact_name_id })
+    ).toHaveLength(0);
+
+    const moveResetUser = await db('users')
+      .where({ tenant: env.tenantId, email: moveResetEmail })
+      .first();
+    const depTokUser = await db('users')
+      .where({ tenant: env.tenantId, email: depTokEmail })
+      .first();
+    const depTokContactC = await db('contacts')
+      .where({ tenant: env.tenantId, contact_name_id: depTokUser.contact_id })
+      .first();
+
+    // Seed unused portal_invitations for invOnlyContactA and depTokContactC
+    const invOnlyToken = `inv-only-${randomUUID().replace(/-/g, '')}`;
+    const depInvToken = `inv-dep-${randomUUID().replace(/-/g, '')}`;
+    await db('portal_invitations').insert([
+      {
+        tenant: env.tenantId,
+        invitation_id: randomUUID(),
+        contact_id: invOnlyContactA.contact_name_id,
+        token: invOnlyToken,
+        email: invOnlyEmail,
+        expires_at: new Date(Date.now() + 3_600_000),
+        used_at: null,
+        metadata: JSON.stringify({ seeded: true }),
+      },
+      {
+        tenant: env.tenantId,
+        invitation_id: randomUUID(),
+        contact_id: depTokContactC.contact_name_id,
+        token: depInvToken,
+        email: depTokEmail,
+        expires_at: new Date(Date.now() + 3_600_000),
+        used_at: null,
+        metadata: JSON.stringify({ seeded: true }),
+      },
+    ]);
+
+    // Mint real password_reset_tokens for moveResetUser and depTokUser
+    const moveResetToken = await PasswordResetService.issueToken({
+      tenant: env.tenantId,
+      user_id: String(moveResetUser.user_id),
+      email: moveResetEmail,
+      user_type: 'client',
+    });
+    const depResetToken = await PasswordResetService.issueToken({
+      tenant: env.tenantId,
+      user_id: String(depTokUser.user_id),
+      email: depTokEmail,
+      user_type: 'client',
+    });
+    expect(moveResetToken).toBeTruthy();
+    expect(depResetToken).toBeTruthy();
+
+    // Sanity check BEFORE transition: all tokens verify as valid!
+    expect((await PortalInvitationService.verifyToken(invOnlyToken)).valid).toBe(true);
+    expect((await PortalInvitationService.verifyToken(depInvToken)).valid).toBe(true);
+    expect((await PasswordResetService.verifyToken(moveResetToken!)).valid).toBe(true);
+    expect((await PasswordResetService.verifyToken(depResetToken!)).valid).toBe(true);
+
+    // Sync 2:
+    // - invOnlyObj transfers clientRetainA (deactivateExcludedContacts=false!) -> clientDestB (not entitled)
+    // - moveResetObj transfers clientRetainA -> clientDestB AND IS IMMEDIATELY RE-ENABLED at clientDestB!
+    // - depTokObj departs (disabled upstream) from clientDepC
+    await runManagedDirectorySyncWithDb(db, {
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+      collectSnapshot: async () =>
+        buildSnapshot(
+          env.managedTenantId,
+          env.entraTenantId,
+          [
+            buildSnapshotUser(env.entraTenantId, invOnlyObj, invOnlyEmail),
+            buildSnapshotUser(env.entraTenantId, moveResetObj, moveResetEmail),
+            buildSnapshotUser(env.entraTenantId, depTokObj, depTokEmail, { accountEnabled: false }),
+          ],
+          {
+            groupMemberships: {
+              'grp-tok-a': { status: 'known', groupId: 'grp-tok-a', memberObjectIds: [], pages: 1 },
+              'grp-tok-b': { status: 'known', groupId: 'grp-tok-b', memberObjectIds: [invOnlyObj, moveResetObj], pages: 1 },
+              'grp-tok-c': { status: 'known', groupId: 'grp-tok-c', memberObjectIds: [], pages: 1 },
+              'grp-portal-tok-a': { status: 'known', groupId: 'grp-portal-tok-a', memberObjectIds: [], pages: 1 },
+              'grp-portal-tok-b': { status: 'known', groupId: 'grp-portal-tok-b', memberObjectIds: [moveResetObj], pages: 1 },
+              'grp-portal-tok-c': { status: 'known', groupId: 'grp-portal-tok-c', memberObjectIds: [], pages: 1 },
+            },
+          }
+        ),
+    });
+
+    // 1. invOnlyContactA stayed is_inactive=false (deactivateExcludedContacts=false),
+    //    YET its pending portal_invitations token was revoked and verifyToken returns valid=false!
+    const invOnlyContactAfter = await db('contacts')
+      .where({ tenant: env.tenantId, contact_name_id: invOnlyContactA.contact_name_id })
+      .first();
+    expect(invOnlyContactAfter.is_inactive).toBe(false);
+    expect((await PortalInvitationService.verifyToken(invOnlyToken)).valid).toBe(false);
+    const invOnlyRow = await db('portal_invitations')
+      .where({ tenant: env.tenantId, token: invOnlyToken })
+      .first();
+    expect(invOnlyRow.used_at).not.toBeNull();
+    expect(invOnlyRow.metadata).toMatchObject({
+      revoked: true,
+      revoked_reason: 'entra_transition_block',
+      transition_kind: 'transfer',
+    });
+
+    // 2. depInvToken is also revoked and invalid
+    expect((await PortalInvitationService.verifyToken(depInvToken)).valid).toBe(false);
+
+    // 3. moveResetUser is now ACTIVE at Client B with the same email & hashed_password,
+    //    YET the pre-move password_reset_tokens token MUST remain invalid & unredeemable!
+    const moveResetUserAfter = await db('users')
+      .where({ tenant: env.tenantId, user_id: moveResetUser.user_id })
+      .first();
+    expect(moveResetUserAfter.is_inactive).toBe(false);
+    expect((await PasswordResetService.verifyToken(moveResetToken!)).valid).toBe(false);
+    expect(
+      await PasswordResetService.redeemToken(moveResetToken!, async () => true)
+    ).toBe(false);
+
+    // 4. depTokUser returns to Client C (re-enabled upstream) -> pre-departure reset token & invite STILL invalid!
+    await runManagedDirectorySyncWithDb(db, {
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+      collectSnapshot: async () =>
+        buildSnapshot(
+          env.managedTenantId,
+          env.entraTenantId,
+          [
+            buildSnapshotUser(env.entraTenantId, invOnlyObj, invOnlyEmail),
+            buildSnapshotUser(env.entraTenantId, moveResetObj, moveResetEmail),
+            buildSnapshotUser(env.entraTenantId, depTokObj, depTokEmail, { accountEnabled: true }),
+          ],
+          {
+            groupMemberships: {
+              'grp-tok-a': { status: 'known', groupId: 'grp-tok-a', memberObjectIds: [], pages: 1 },
+              'grp-tok-b': { status: 'known', groupId: 'grp-tok-b', memberObjectIds: [invOnlyObj, moveResetObj], pages: 1 },
+              'grp-tok-c': { status: 'known', groupId: 'grp-tok-c', memberObjectIds: [depTokObj], pages: 1 },
+              'grp-portal-tok-a': { status: 'known', groupId: 'grp-portal-tok-a', memberObjectIds: [], pages: 1 },
+              'grp-portal-tok-b': { status: 'known', groupId: 'grp-portal-tok-b', memberObjectIds: [moveResetObj], pages: 1 },
+              'grp-portal-tok-c': { status: 'known', groupId: 'grp-portal-tok-c', memberObjectIds: [depTokObj], pages: 1 },
+            },
+          }
+        ),
+    });
+    const depTokUserReturned = await db('users')
+      .where({ tenant: env.tenantId, user_id: depTokUser.user_id })
+      .first();
+    expect(depTokUserReturned.is_inactive).toBe(false);
+    expect((await PasswordResetService.verifyToken(depResetToken!)).valid).toBe(false);
+    expect(
+      await PasswordResetService.redeemToken(depResetToken!, async () => true)
+    ).toBe(false);
+    expect((await PortalInvitationService.verifyToken(depInvToken)).valid).toBe(false);
   }, HOOK_TIMEOUT);
 });

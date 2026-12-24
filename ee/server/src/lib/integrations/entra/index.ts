@@ -222,7 +222,9 @@ export type {
 export {
   DEFAULT_ENTRA_TRANSITION_EFFECT_MAX_ATTEMPTS,
   DEFAULT_ENTRA_TRANSITION_EFFECT_BACKOFF_BASE_MS,
+  DEFAULT_ENTRA_TRANSITION_EFFECT_MAX_BACKOFF_EXPONENT,
   DEFAULT_ENTRA_TRANSITION_EFFECT_IN_PROGRESS_LEASE_MS,
+  DEFAULT_ENTRA_TRANSITION_EFFECT_DRAIN_MAX_BATCHES,
   EntraTransitionEffectRegistry,
   defaultEntraTransitionEffectRegistry,
   registerEntraClientPortalTransitionEffect,
@@ -230,6 +232,8 @@ export {
   persistPlannedEntraTransitionEffectsInTrx,
   drainPendingEntraTransitionEffectsWithDb,
   drainPendingEntraTransitionEffects,
+  drainAllPendingEntraTransitionEffectsWithDb,
+  drainAllPendingEntraTransitionEffects,
   listIncompleteEntraTransitionReconciliationsWithDb,
   listIncompleteEntraTransitionReconciliations,
 } from './sync/transitionEffectsLedger';
