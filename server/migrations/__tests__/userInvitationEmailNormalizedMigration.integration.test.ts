@@ -39,7 +39,11 @@ vi.mock('@alga-psa/email', () => ({
   getSystemEmailService: vi.fn(),
   sendTeamInvitationEmail: context.deliver,
 }));
+vi.mock('../../../packages/users/src/lib/coManagedInvitationCapability', () => ({
+  isCoManagedInvitationServed: async () => true,
+}));
 
+import { countCoManagedCommittedSeats } from '@alga-psa/licensing';
 import { authenticateUser } from '../../../packages/auth/src/actions/auth';
 import { completeUserInvitationSetup, sendUserInvitation, verifyUserInvitationToken } from '../../../packages/users/src/actions/user-actions/userInvitationActions';
 import { countPendingInvitationSeats } from '../../../packages/users/src/lib/internalUserLicenseGuard';
@@ -125,6 +129,43 @@ async function seedGrant(tenant: string, email: string, roleId: string, createdB
     expires_at: db.raw("now() + interval '1 day'"), metadata: { created_by: createdBy },
   }).returning('invitation_id');
   return { token, invitation_id };
+}
+
+async function seedActiveAllocation(customerTenant: string, administrator: string, seats: number) {
+  const sponsorTenant = await seedTenant();
+  const relationshipId = randomUUID();
+  const sponsorClientId = randomUUID();
+  const scope = {
+    tenant: sponsorTenant,
+    customer_tenant: customerTenant,
+    relationship_id: relationshipId,
+    operation_id: randomUUID(),
+    allocation_id: randomUUID(),
+    request_fingerprint: '0'.repeat(64),
+  };
+  await db.transaction(async (trx) => {
+    await trx('tenants').where({ tenant: customerTenant })
+      .update({ product_code: 'co_managed', licensed_user_count: seats });
+    await trx('co_management_relationships').insert({
+      tenant: customerTenant, relationship_id: relationshipId, sponsor_tenant: sponsorTenant,
+      sponsor_client_id: sponsorClientId, state: 'active', accepted_by: administrator, accepted_at: trx.fn.now(),
+    });
+    await trx('co_managed_entitlements').insert({
+      tenant: sponsorTenant, source: 'admin_grant', source_reference: 'invitation fixture',
+      capacity: seats, verified_at: trx.fn.now(), valid_until: trx.raw("now() + interval '1 day'"),
+    });
+    await trx('co_managed_allocations').insert({ ...scope, seats, state: 'active' });
+    await trx('co_managed_provisioning_operations').insert({
+      ...scope, state: 'pending_acceptance', request: {}, requested_by: randomUUID(),
+      escalation_board_id: randomUUID(), customer_board_id: randomUUID(), customer_client_id: randomUUID(),
+      administrator_invitation_id: randomUUID(),
+    });
+  });
+  context.tenant = customerTenant;
+}
+
+function countCommittedSeats(tenant: string) {
+  return db.transaction((trx) => countCoManagedCommittedSeats(trx, tenant));
 }
 
 async function expectDenied(tenant: string, email: string, token: string) {
@@ -401,6 +442,65 @@ describe('20261103130000_add_normalized_email_to_user_invitations', () => {
     expect(await countPendingInvitationSeats(db, tenant)).toBe(0);
     expect((await verifyUserInvitationToken(sibling.token)).success).toBe(true);
     expect(await activeInvitations(otherTenant, email).pluck('role_id')).toEqual([other.replacementRole.role_id]);
+  });
+
+  it('resends a migrated whitespace invitation at full co-managed allocation and accepts it in the reserved seat', async () => {
+    const email = 'customer.tech@example.test';
+    const legacyAddress = '\t\u00a0Customer.Tech@Example.test\u00a0\t';
+    const otherTenant = await seedTenant();
+    const other = await seedAuthority(otherTenant);
+    await db('users').where({ tenant: otherTenant, user_id: other.userId }).update({ email });
+    const sibling = await seedGrant(otherTenant, legacyAddress, other.replacementRole.role_id, other.userId);
+
+    const tenant = await seedTenant();
+    const { userId, adminRole, replacementRole } = await seedAuthority(tenant);
+    await seedActiveAllocation(tenant, userId, 2);
+    const legacy = await seedGrant(tenant, legacyAddress, adminRole.role_id, userId);
+    await migration.up(db);
+
+    expect(await db('user_invitations').where({ tenant, invitation_id: legacy.invitation_id }).first())
+      .toMatchObject({ email: legacyAddress, email_normalized: email });
+    expect(await countCommittedSeats(tenant)).toBe(2);
+    expect(await resend('distinct@example.test', replacementRole.role_id))
+      .toMatchObject({ success: false, errorCode: 'CO_MANAGED_SEAT_LIMIT' });
+
+    const result = await resend(email, replacementRole.role_id);
+    expect(result).toMatchObject({ success: true });
+    expect(context.deliver).toHaveBeenCalledTimes(1);
+    const token = deliveredToken();
+    expect(token).not.toBe(legacy.token);
+    expect(await activeInvitations(tenant, email).select('invitation_id', 'role_id')).toEqual([
+      { invitation_id: result.invitationId, role_id: replacementRole.role_id },
+    ]);
+    expect((await db('user_invitations').where({ tenant, invitation_id: legacy.invitation_id }).first()).metadata.revoked)
+      .toBe(true);
+    expect((await verifyUserInvitationToken(legacy.token)).success).toBe(false);
+    expect(await countCommittedSeats(tenant)).toBe(2);
+
+    const accepted = await completeUserInvitationSetup(token, password);
+    expect(accepted).toMatchObject({ success: true });
+    expect(await db('user_roles').where({ tenant, user_id: accepted.userId }).pluck('role_id'))
+      .toEqual([replacementRole.role_id]);
+    expect((await authenticateUser(email, password, 'internal', { tenantId: tenant }))?.user_id)
+      .toBe(accepted.userId);
+    expect(await countPendingInvitationSeats(db, tenant)).toBe(0);
+    expect(await countCommittedSeats(tenant)).toBe(2);
+    expect(await resend('distinct@example.test', replacementRole.role_id))
+      .toMatchObject({ success: false, errorCode: 'CO_MANAGED_SEAT_LIMIT' });
+    expect(context.deliver).toHaveBeenCalledTimes(1);
+    expect(await activeInvitations(otherTenant, email).pluck('invitation_id')).toEqual([sibling.invitation_id]);
+  });
+
+  it('counts distinct normalized co-managed reservations and skips invitations for active technicians', async () => {
+    const tenant = await seedTenant();
+    const { userId, replacementRole } = await seedAuthority(tenant);
+    await seedActiveAllocation(tenant, userId, 2);
+    await seedGrant(tenant, `\t\u00a0${userId.toUpperCase()}@Example.test\u00a0\t`, replacementRole.role_id, userId);
+    await seedGrant(tenant, '\t\u00a0Pending@Example.test\u00a0\t', replacementRole.role_id, userId);
+    await seedGrant(tenant, ' pending@example.test ', replacementRole.role_id, userId);
+    await migration.up(db);
+
+    expect(await countCommittedSeats(tenant)).toBe(2);
   });
 
   it('releases the last reserved seat after a failed resend and invalidates both tokens', async () => {

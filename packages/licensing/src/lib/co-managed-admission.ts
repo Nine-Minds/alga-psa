@@ -53,9 +53,9 @@ export async function countCoManagedCommittedSeats(trx: Knex.Transaction, tenant
   const pending = db.table('user_invitations as invitation').whereNull('invitation.used_at')
     .where('invitation.expires_at', '>', trx.raw('clock_timestamp()'))
     .whereNotExists(db.table('users as member').select(trx.raw('1')).where({ 'member.user_type': 'internal', 'member.is_inactive': false })
-      .whereRaw('lower(trim(member.email)) = lower(trim(invitation.email))'));
-  if (excludeEmail) pending.whereRaw('lower(trim(invitation.email)) <> ?', [excludeEmail.trim().toLowerCase()]);
-  const invitations = await pending.countDistinct({ count: trx.raw('lower(trim(invitation.email))') }).first();
+      .whereRaw('lower(trim(member.email)) = invitation.email_normalized'));
+  if (excludeEmail) pending.whereNot('invitation.email_normalized', excludeEmail.trim().toLowerCase());
+  const invitations = await pending.countDistinct({ count: 'invitation.email_normalized' }).first();
   return Number(users?.count || 0) + Number(invitations?.count || 0);
 }
 

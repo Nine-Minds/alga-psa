@@ -449,6 +449,53 @@ describe('ticket checklists', () => {
     expect((await getTicketChecklistItems(ticketId)).length).toBe(1);
   });
 
+  it('applies persisted checklist predicates on creation and category re-evaluation', async () => {
+    const { tenantId, boardId, userId, clientId, openStatusId, priorityId } =
+      await createCloseRulesFixture(db, fixture.tenantId, fixture.userId);
+    const categoryId = uuidv4();
+    await scopedDbFor(tenantId).table('categories').insert({
+      tenant: tenantId, category_id: categoryId, category_name: 'Review category', board_id: boardId, created_by: userId,
+    });
+    for (const [name, rule] of [
+      ['Verify request', { board_id: boardId }],
+      ['Review category details', { board_id: boardId, category_id: categoryId }],
+      ['Other board step', { board_id: uuidv4(), category_id: categoryId }],
+    ] as const) {
+      const templateId = await createTemplateWithItems([{ name }]);
+      expectActionSuccess(await createChecklistTemplateApplyRule(templateId, rule));
+    }
+
+    const { ticket_id: ticketId } = await db.transaction((trx) => TicketModel.createTicket(
+      {
+        title: 'Checklist review request', board_id: boardId, client_id: clientId,
+        status_id: openStatusId, priority_id: priorityId, entered_by: userId,
+      },
+      tenantId,
+      trx,
+      { skipLocationValidation: true },
+      silentTicketCreation('checklist predicate fixture'),
+      undefined,
+      userId
+    ));
+    const itemNames = () => scopedDbFor(tenantId).table('ticket_checklist_items')
+      .where({ ticket_id: ticketId }).orderBy('order_number').pluck('item_name');
+    const ticketFields = () => scopedDbFor(tenantId).table('tickets')
+      .where({ ticket_id: ticketId }).first('title', 'board_id', 'category_id');
+    expect(await ticketFields()).toEqual({ title: 'Checklist review request', board_id: boardId, category_id: null });
+    expect(await itemNames()).toEqual(['Verify request']);
+
+    const changeCategory = (category: string | null) => db.transaction((trx) =>
+      updateTicketInTransaction(trx, userRef.user, tenantId, ticketId, { category_id: category })
+    );
+    await changeCategory(categoryId);
+    expect(await ticketFields()).toMatchObject({ board_id: boardId, category_id: categoryId });
+    expect(await itemNames()).toEqual(['Verify request', 'Review category details']);
+
+    await changeCategory(null);
+    await changeCategory(categoryId);
+    expect(await itemNames()).toEqual(['Verify request', 'Review category details']);
+  });
+
   it('T028: workflow-sourced application is idempotent and carries workflow provenance', async () => {
     const ticketId = await insertTicket(db, fixture);
     const templateId = await createTemplateWithItems([{ name: 'Workflow step' }]);
