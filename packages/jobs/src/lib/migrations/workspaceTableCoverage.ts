@@ -44,7 +44,7 @@ export const UNCARRIED_DETAILS: Partial<Record<AmpEntityType, { table: string; d
   } },
   contacts: { table: 'contacts', details: {
     notes: ['notes', 'notes_document_id'], profile: ['manager_contact_id', 'approver', 'work_arrangement', 'contact_kind'],
-    portal: ['is_client_admin', 'portal_visibility_group_id'], routing: ['inbound_ticket_defaults_id'],
+    portal: ['is_client_admin'], routing: ['inbound_ticket_defaults_id'],
   } },
   tickets: { table: 'tickets', details: {
     due_date: ['due_date'], team: ['assigned_team_id'], opened_closed_by: ['entered_by', 'closed_by'],

@@ -686,6 +686,7 @@ export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   { table: 'ticket_watchers', deletion: 'ordered', clientKeyed: { by: 'parent', chain: [{ column: 'ticket_id', table: 'tickets' }] } },
   { table: 'document_fetch_hosts', deletion: 'ordered' },
   { table: 'client_portal_visibility_group_boards', deletion: 'ordered' },
+  { table: 'client_portal_visibility_group_contacts', deletion: 'ordered' },
   { table: 'client_portal_notice_dismissals', deletion: 'ordered' },
   { table: 'client_portal_notice_targets', deletion: 'ordered' },
   { table: 'client_portal_notices', deletion: 'ordered' },

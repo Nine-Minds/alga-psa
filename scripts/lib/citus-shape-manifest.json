@@ -143,6 +143,7 @@
     "client_portal_notices": "distributed",
     "client_portal_user_billing_profiles": "distributed",
     "client_portal_visibility_group_boards": "distributed",
+    "client_portal_visibility_group_contacts": "distributed",
     "client_portal_visibility_groups": "distributed",
     "client_tax_id_migration_conflicts": "distributed",
     "client_tax_rates": "distributed",

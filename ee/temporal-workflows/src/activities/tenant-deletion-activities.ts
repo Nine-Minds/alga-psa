@@ -333,6 +333,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'ticket_watchers',
   'document_fetch_hosts',
   'client_portal_visibility_group_boards',
+  'client_portal_visibility_group_contacts',
   'client_portal_notice_dismissals',
   'client_portal_notice_targets',
   'client_portal_notices',

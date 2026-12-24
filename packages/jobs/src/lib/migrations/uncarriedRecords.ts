@@ -82,7 +82,7 @@ export const ACCEPTABLE_AREAS = {
   client_relationships: { label: 'Contact locations, account portfolios and client aliases', tables: [
     'contact_locations', 'user_client_portfolios', 'client_name_aliases', 'client_inbound_email_domains'] },
   portal_content: { label: 'Client portal visibility groups and notices', tables: [
-    'client_portal_visibility_groups', 'client_portal_visibility_group_boards', 'client_portal_notices', 'client_portal_notice_targets'] },
+    'client_portal_visibility_groups', 'client_portal_visibility_group_boards', 'client_portal_visibility_group_contacts', 'client_portal_notices', 'client_portal_notice_targets'] },
   asset_tracking: { label: 'Asset assignments, check-outs, groups and audits', tables: [
     'asset_assignments', 'checkouts', 'asset_custody', 'asset_custody_events', 'asset_groups', 'asset_group_members',
     'asset_group_contacts', 'asset_audits', 'asset_audit_items', 'asset_checkout_settings', 'asset_statuses',

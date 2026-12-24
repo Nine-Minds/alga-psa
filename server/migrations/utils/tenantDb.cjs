@@ -359,6 +359,7 @@ const TENANT_TABLE_METADATA = {
   client_portal_notice_targets: { scope: 'tenant' },
   client_portal_notices: { scope: 'tenant' },
   client_portal_visibility_group_boards: { scope: 'tenant' },
+  client_portal_visibility_group_contacts: { scope: 'tenant' },
   client_portal_visibility_groups: { scope: 'tenant' },
   inbound_ticket_defaults: { scope: 'tenant' },
   itil_category_remap: { scope: 'tenant' },
