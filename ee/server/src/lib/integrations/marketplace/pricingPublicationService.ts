@@ -20,7 +20,6 @@ import {
   scheduleRecurringUnitRevisionInTransaction,
   validateProspectivePricingBoundary,
 } from '@alga-psa/billing/lib/billing/seatRevisions';
-import { BillingEngine } from '@alga-psa/billing/services';
 import {
   previewCatalogPriceChanges,
   type CatalogPriceChangesPreview,
@@ -3575,7 +3574,10 @@ export async function applyContractItemPricingPublication(
 
     // Repricing a period also reprices the mid-period true-ups inside it; the
     // editable drafts carrying those have to follow.
+    // Loaded on demand: a static import drags the whole billing engine into
+    // the marketplace barrel, which the conformance runner cannot resolve.
     for (const invoiceId of scheduleResult.settledInvoiceIds ?? []) {
+      const { BillingEngine } = await import('@alga-psa/billing/services');
       await BillingEngine.forTransaction(trx, tenant).recalculateInvoice(invoiceId, trx, tenant);
     }
 
