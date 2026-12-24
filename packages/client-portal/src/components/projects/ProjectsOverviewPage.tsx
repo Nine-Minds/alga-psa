@@ -67,7 +67,7 @@ export default function ProjectsOverviewPage() {
       width: '15%',
       render: (value) => (
         <span className="px-2 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-800">
-          {value || 'Unknown'}
+          {value || t('projectList.statusUnknown', { defaultValue: 'Unknown' })}
         </span>
       )
     },
@@ -165,13 +165,13 @@ export default function ProjectsOverviewPage() {
             onChange={(e) => setStatusFilter(e.target.value)}
           >
             <option value="all">{t('allStatuses')}</option>
-            <option value="open">All open projects</option>
-            <option value="closed">All closed projects</option>
-            <option value="planning">Planning</option>
-            <option value="in progress">In progress</option>
-            <option value="on hold">On hold</option>
-            <option value="completed">Completed</option>
-            <option value="cancelled">Cancelled</option>
+            <option value="open">{t('allOpenProjects', { defaultValue: 'All open projects' })}</option>
+            <option value="closed">{t('allClosedProjects', { defaultValue: 'All closed projects' })}</option>
+            <option value="planning">{t('status.planning', { defaultValue: 'Planning' })}</option>
+            <option value="in progress">{t('status.inProgress', { defaultValue: 'In progress' })}</option>
+            <option value="on hold">{t('status.onHold', { defaultValue: 'On hold' })}</option>
+            <option value="completed">{t('status.completed', { defaultValue: 'Completed' })}</option>
+            <option value="cancelled">{t('status.cancelled', { defaultValue: 'Cancelled' })}</option>
           </select>
 
           <Button

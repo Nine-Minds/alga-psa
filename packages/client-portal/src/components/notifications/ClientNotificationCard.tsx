@@ -45,10 +45,10 @@ function getBorderColor(type: string) {
 
 // Configurable notification priorities (task 29.8.46). Muted attention-red for
 // high; low renders dimmed. activity.priority is ActivityPriority.
-const PRIORITY_INDICATOR: Record<string, { label: string; dot: string }> = {
-  high: { label: 'High', dot: 'bg-rose-500' },
-  medium: { label: 'Normal', dot: 'bg-gray-400' },
-  low: { label: 'Low', dot: 'bg-gray-300' },
+const PRIORITY_DOTS: Record<string, string> = {
+  high: 'bg-rose-500',
+  medium: 'bg-gray-400',
+  low: 'bg-gray-300',
 };
 
 export function ClientNotificationCard({
@@ -63,7 +63,14 @@ export function ClientNotificationCard({
     : activity.priority === 'low'
       ? ' opacity-70'
       : '';
-  const priorityIndicator = PRIORITY_INDICATOR[activity.priority];
+  const priorityLabels: Record<string, string> = {
+    high: t('notifications.preferences.priority.high', { defaultValue: 'High' }),
+    medium: t('notifications.preferences.priority.normal', { defaultValue: 'Normal' }),
+    low: t('notifications.preferences.priority.low', { defaultValue: 'Low' }),
+  };
+  const priorityIndicator = PRIORITY_DOTS[activity.priority]
+    ? { label: priorityLabels[activity.priority], dot: PRIORITY_DOTS[activity.priority] }
+    : undefined;
 
   const handleClick = async () => {
     if (!activity.isRead) {
@@ -109,7 +116,10 @@ export function ClientNotificationCard({
       <div className="flex items-center justify-between text-xs">
         <div className="flex items-center gap-2">
           {priorityIndicator ? (
-            <span className="flex items-center gap-1 text-gray-500" title={`Priority: ${priorityIndicator.label}`}>
+            <span className="flex items-center gap-1 text-gray-500" title={t('notifications.card.priority', {
+              priority: priorityIndicator.label,
+              defaultValue: 'Priority: {{priority}}',
+            })}>
               <span className={`h-2 w-2 rounded-full ${priorityIndicator.dot}`} />
               {priorityIndicator.label}
             </span>

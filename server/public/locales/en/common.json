@@ -789,7 +789,9 @@
       "bulkDeleteSuccess_few": "{{count}} documents deleted successfully",
       "bulkDeleteSuccess_many": "{{count}} documents deleted successfully",
       "moveDocumentsSuccess_few": "{{count}} documents moved to {{destination}}",
-      "moveDocumentsSuccess_many": "{{count}} documents moved to {{destination}}"
+      "moveDocumentsSuccess_many": "{{count}} documents moved to {{destination}}",
+      "deleteValidationFailed": "Failed to validate deletion. Please try again.",
+      "openFailed": "Failed to open document"
     },
     "empty": {
       "default": "No documents found",
@@ -905,8 +907,11 @@
       },
       "clientVisibilityLabel": "Client visibility",
       "entityOptions": {
-        "all": "All entities"
-      }
+        "all": "All entities",
+        "allTypes": "All entity types"
+      },
+      "show": "Show filters",
+      "collapse": "Collapse filters"
     },
     "selector": {
       "title": "Select documents",
@@ -1058,6 +1063,18 @@
       "deleteMessage": "Are you sure you want to delete \"{{name}}\"? This action cannot be undone. Quotes that already use this picture keep showing it.",
       "use": "Use as product image",
       "setFailed": "Failed to set the product image"
+    },
+    "page": {
+      "noCurrentUser": "No current user found",
+      "initializeFailed": "Failed to initialize",
+      "defaultFolders": "Default folders",
+      "configureDefaultFolders": "Configure default folders"
+    },
+    "card": {
+      "userWithId": "User {{id}}...",
+      "unknownUser": "Unknown user",
+      "type": "Type: {{type}}",
+      "size": "Size: {{size}} KB"
     }
   },
   "surveys": {
@@ -1561,7 +1578,9 @@
       "unknownError": "Unknown error occurred",
       "templateNotFoundDetail": "The template you're looking for doesn't exist or has been deleted.",
       "teamLeadAccessDetail": "To approve time sheets for your team members, you need to be a team lead.",
-      "teamsTabEnableHint": "Ask a PSA administrator to enable the Teams integration for this tenant before reopening the tab."
+      "teamsTabEnableHint": "Ask a PSA administrator to enable the Teams integration for this tenant before reopening the tab.",
+      "ssoSettingsLoadFailed": "An unexpected error occurred while loading SSO settings",
+      "ssoAccountsLoadFailed": "Unable to load your linked SSO accounts. Please try again."
     },
     "actions": {
       "tryAgain": "Try again",
@@ -1652,7 +1671,12 @@
     }
   },
   "feedback": {
-    "providePlaceholder": "Please provide feedback"
+    "providePlaceholder": "Please provide feedback",
+    "sent": "Thank you for your feedback. Your message has been sent.",
+    "sendFailed": "Error sending feedback. Please try again.",
+    "thumbUp": "Thumb up",
+    "thumbDown": "Thumb down",
+    "send": "Send"
   },
   "presence": {
     "noOneElseEditing": "No one else is editing",

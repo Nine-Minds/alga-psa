@@ -210,6 +210,8 @@ export default function ClientTaskListView({
     return cols;
   }, [visibleFields, showDependencies, allowUploads, isResponsiveColumnVisible]);
 
+  const unknownStatusLabel = t('projectList.statusUnknown', { defaultValue: 'Unknown' });
+
   // Group tasks by phase and status
   const phaseGroups = useMemo(() => {
     return phases.map(phase => {
@@ -219,7 +221,7 @@ export default function ClientTaskListView({
       const statusMap = new Map<string, StatusGroup>();
 
       phaseTasks.forEach(task => {
-        const statusName = task.custom_name || task.status_name || 'Unknown';
+        const statusName = task.custom_name || task.status_name || unknownStatusLabel;
         if (!statusMap.has(statusName)) {
           statusMap.set(statusName, {
             project_status_mapping_id: task.project_status_mapping_id,
@@ -238,7 +240,7 @@ export default function ClientTaskListView({
         totalTasks: phaseTasks.length
       };
     });
-  }, [phases, tasks]);
+  }, [phases, tasks, unknownStatusLabel]);
 
   // Auto-expand statuses that have tasks
   useEffect(() => {

@@ -52,7 +52,9 @@
       "apps": "Apps"
     },
     "licenses": "Licenses",
-    "reports": "Reports"
+    "reports": "Reports",
+    "userMenu": "User menu",
+    "userFallbackName": "User"
   },
   "sidebar": {
     "goToDashboard": "Go to dashboard",
@@ -170,7 +172,8 @@
     "detailsTitle": "Asset details",
     "createTicket": "Create ticket",
     "createTicketForDevice": "Create a ticket for this device",
-    "rowActionsLabel": "Row actions"
+    "rowActionsLabel": "Row actions",
+    "loadFailed": "Failed to load devices"
   },
   "checkouts": {
     "pageTitle": "Checkouts",
@@ -736,7 +739,8 @@
           "dueDateSummary": "On due date ({{days}}d notice)",
           "finalization": "Upon finalization",
           "finalizationSummary": "On finalization ({{days}}d notice)"
-        }
+        },
+        "loadError": "Unable to load AlgaPay payment settings."
       }
     }
   },
@@ -1148,7 +1152,8 @@
     },
     "card": {
       "unread": "Unread",
-      "noMessage": "No message"
+      "noMessage": "No message",
+      "priority": "Priority: {{priority}}"
     },
     "unreadCount_few": "{{count}} unread notifications",
     "unreadCount_many": "{{count}} unread notifications",

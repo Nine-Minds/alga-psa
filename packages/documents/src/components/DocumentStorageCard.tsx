@@ -517,7 +517,9 @@ function DocumentStorageCardComponent({
             setDeleteValidation({
                 canDelete: false,
                 code: 'VALIDATION_FAILED',
-                message: 'Failed to validate deletion. Please try again.',
+                message: t('documents.messages.deleteValidationFailed', {
+                  defaultValue: 'Failed to validate deletion. Please try again.',
+                }),
                 dependencies: [],
                 alternatives: []
             });
@@ -549,7 +551,7 @@ function DocumentStorageCardComponent({
             setDeleteValidation({
                 canDelete: false,
                 code: 'VALIDATION_FAILED',
-                message: 'Failed to delete document.',
+                message: t('documents.messages.deleteFailed', { defaultValue: 'Failed to delete document' }),
                 dependencies: [],
                 alternatives: []
             });
@@ -658,7 +660,12 @@ function DocumentStorageCardComponent({
                                 </h3>
                             </div>
                             <p className="mt-1 text-xs text-[rgb(var(--color-text-500))] truncate">
-                                {document.created_by_full_name || (document.created_by ? `User ${document.created_by.substring(0, 8)}...` : "Unknown User")}
+                                {document.created_by_full_name || (document.created_by
+                                    ? t('documents.card.userWithId', {
+                                      id: document.created_by.substring(0, 8),
+                                      defaultValue: 'User {{id}}...',
+                                    })
+                                    : t('documents.card.unknownUser', { defaultValue: 'Unknown user' }))}
                                 {document.entered_at && (
                                     <span className="ml-1">
                                         • {new Date(document.entered_at).toLocaleDateString()}
@@ -672,7 +679,10 @@ function DocumentStorageCardComponent({
                             </p>
                             {document.type_name && (
                                 <p className="mt-1 text-xs text-[rgb(var(--color-text-500))] truncate">
-                                    Type: {document.type_name}
+                                    {t('documents.card.type', {
+                                      type: document.type_name,
+                                      defaultValue: 'Type: {{type}}',
+                                    })}
                                 </p>
                             )}
                             {(productImage === 'chosen' || productImage === 'default') && (
@@ -719,7 +729,10 @@ function DocumentStorageCardComponent({
 
                         {document.file_size && (
                             <p className="text-xs text-[rgb(var(--color-text-500))]">
-                                Size: {(document.file_size / 1024).toFixed(1)} KB
+                                {t('documents.card.size', {
+                                  size: (document.file_size / 1024).toFixed(1),
+                                  defaultValue: 'Size: {{size}} KB',
+                                })}
                             </p>
                         )}
                     </div>
@@ -727,7 +740,9 @@ function DocumentStorageCardComponent({
                     {/* Preview Content */}
                     {!isInView ? (
                         <div className="mt-4 flex justify-center h-48 items-center bg-gray-50 dark:bg-[rgb(var(--color-border-50))] rounded">
-                            <span className="text-sm text-gray-400 dark:text-[rgb(var(--color-text-400))]">Loading...</span>
+                            <span className="text-sm text-gray-400 dark:text-[rgb(var(--color-text-400))]">{t('status.loading', {
+                              defaultValue: 'Loading...',
+                            })}</span>
                         </div>
                     ) : isLoading ? (
                         <div className="mt-4 flex justify-center">

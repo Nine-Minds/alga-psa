@@ -315,7 +315,10 @@
     "timeline": "Timeline",
     "loadingTimeline": "Loading timeline...",
     "bulkTagsSuccess_few": "Tags added to {{count}} tasks",
-    "bulkTagsSuccess_many": "Tags added to {{count}} tasks"
+    "bulkTagsSuccess_many": "Tags added to {{count}} tasks",
+    "tasksLoadFailed": "Failed to load project tasks",
+    "checklistLabel": "Checklist:",
+    "phasesLoadFailed": "Failed to load project phases"
   },
   "taskForm": {
     "addTitle": "Add new task",
@@ -1452,7 +1455,8 @@
     "onHold": "On hold",
     "cancelled": "Cancelled",
     "active": "Active",
-    "inactive": "Inactive"
+    "inactive": "Inactive",
+    "planning": "Planning"
   },
   "messages": {
     "noProjects": "No projects found",
@@ -2259,5 +2263,7 @@
         "inventoryStock": "You need inventory access to see stock levels."
       }
     }
-  }
+  },
+  "allOpenProjects": "All open projects",
+  "allClosedProjects": "All closed projects"
 }

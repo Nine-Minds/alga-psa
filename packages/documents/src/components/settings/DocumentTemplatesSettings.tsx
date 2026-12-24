@@ -27,15 +27,7 @@ import {
   IDefaultFolder,
 } from '../../actions/defaultFolderActions';
 
-const ENTITY_TYPE_LABELS: Record<string, string> = {
-  ticket: 'Ticket',
-  project_task: 'Project task',
-  client: 'Client',
-  contact: 'Contact',
-  asset: 'Asset',
-  contract: 'Contract',
-  product: 'Product',
-};
+const ENTITY_TYPES = ['ticket', 'project_task', 'client', 'contact', 'asset', 'contract', 'product'];
 
 const ENTITY_TYPE_COLORS: Record<string, string> = {
   ticket: 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300',
@@ -65,6 +57,16 @@ interface EntitySection {
 
 export default function DocumentTemplatesSettings() {
   const { t } = useTranslation('features/documents');
+  const { t: tCommon } = useTranslation('common');
+  const entityTypeLabels: Record<string, string> = {
+    ticket: t('templatesSettings.entityTypes.ticket', { defaultValue: 'Ticket' }),
+    project_task: t('templatesSettings.entityTypes.projectTask', { defaultValue: 'Project task' }),
+    client: t('templatesSettings.entityTypes.client', { defaultValue: 'Client' }),
+    contact: t('templatesSettings.entityTypes.contact', { defaultValue: 'Contact' }),
+    asset: t('templatesSettings.entityTypes.asset', { defaultValue: 'Asset' }),
+    contract: t('templatesSettings.entityTypes.contract', { defaultValue: 'Contract' }),
+    product: t('templatesSettings.entityTypes.product', { defaultValue: 'Product' }),
+  };
   const [sections, setSections] = useState<EntitySection[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingSuggested, setIsLoadingSuggested] = useState(false);
@@ -91,7 +93,7 @@ export default function DocumentTemplatesSettings() {
       }
 
       const entityTypes = Object.keys(grouped).sort((a, b) =>
-        (ENTITY_TYPE_LABELS[a] || a).localeCompare(ENTITY_TYPE_LABELS[b] || b)
+        (entityTypeLabels[a] || a).localeCompare(entityTypeLabels[b] || b)
       );
 
       setSections(entityTypes.map(et => ({
@@ -194,7 +196,7 @@ export default function DocumentTemplatesSettings() {
           return;
         }
         setSections(prev => prev.filter(s => s.entityType !== entityType));
-        toast.success(t('messages.defaultsRemoved', { entity: ENTITY_TYPE_LABELS[entityType] || entityType }));
+        toast.success(t('messages.defaultsRemoved', { entity: entityTypeLabels[entityType] || entityType }));
       } else {
         const result = await saveDefaultFolders(entityType, items);
         if (isActionPermissionError(result)) {
@@ -202,7 +204,7 @@ export default function DocumentTemplatesSettings() {
           return;
         }
         updateSection(entityType, { isDirty: false });
-        toast.success(t('messages.defaultsSaved', { entity: ENTITY_TYPE_LABELS[entityType] || entityType }));
+        toast.success(t('messages.defaultsSaved', { entity: entityTypeLabels[entityType] || entityType }));
       }
     } catch (error) {
       handleError(error, t('messages.defaultsSaveFailed'));
@@ -233,7 +235,7 @@ export default function DocumentTemplatesSettings() {
   };
 
   const handleAddEntityType = () => {
-    const allTypes = Object.keys(ENTITY_TYPE_LABELS);
+    const allTypes = ENTITY_TYPES;
     const usedTypes = new Set(sections.map(s => s.entityType));
     const available = allTypes.filter(t => !usedTypes.has(t));
 
@@ -263,20 +265,28 @@ export default function DocumentTemplatesSettings() {
     );
   }
 
+  // The eye icon stands inside the sentence, so split the translated text where it goes.
+  const [visibleNoteStart, visibleNoteEnd = ''] = t('templatesSettings.help.visibleFolders', {
+    icon: '\u0000',
+    defaultValue: 'Folders marked with {{icon}} are visible in the client portal.',
+  }).split('\u0000');
+
   return (
     <div>
       {/* Explanation banner */}
       <div className="flex items-start gap-3 p-4 mb-4 rounded-lg bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800/40">
         <Info className="w-5 h-5 text-blue-600 dark:text-blue-400 flex-shrink-0 mt-0.5" />
         <div className="text-sm text-blue-800 dark:text-blue-300">
-          <p className="font-medium mb-1">How default folders work</p>
+          <p className="font-medium mb-1">{t('templatesSettings.help.title', {
+            defaultValue: 'How default folders work',
+          })}</p>
           <p>
-            These folders are automatically created when documents are first accessed for an entity (e.g. opening a client&apos;s documents).
-            Each client, ticket, or other entity gets its own copy of these folders &mdash; documents are always separated per entity.
-            You don&apos;t need to create folders like &quot;Client A / Invoices&quot;, &quot;Client B / Invoices&quot; &mdash; just define &quot;/Invoices&quot; once and every client gets their own.
+            {t('templatesSettings.help.description', {
+              defaultValue: 'These folders are automatically created when documents are first accessed for an entity (e.g. opening a client\'s documents). Each client, ticket, or other entity gets its own copy of these folders — documents are always separated per entity. You don\'t need to create folders like "Client A / Invoices", "Client B / Invoices" — just define "/Invoices" once and every client gets their own.',
+            })}
           </p>
           <p className="mt-1">
-            Folders marked with <Eye className="w-3.5 h-3.5 inline text-green-600" /> are visible in the client portal.
+            {visibleNoteStart}<Eye className="w-3.5 h-3.5 inline text-green-600" />{visibleNoteEnd}
           </p>
         </div>
       </div>
@@ -284,7 +294,9 @@ export default function DocumentTemplatesSettings() {
       {sections.length === 0 ? (
         <div className="py-12 text-center">
           <FolderTree className="w-12 h-12 mx-auto mb-4 text-gray-400 dark:text-gray-600 opacity-50" />
-          <p className="text-gray-500 dark:text-[rgb(var(--color-text-400))] mb-4">No default folders configured yet</p>
+          <p className="text-gray-500 dark:text-[rgb(var(--color-text-400))] mb-4">{t('templatesSettings.empty', {
+            defaultValue: 'No default folders configured yet',
+          })}</p>
           <div className="flex gap-2 justify-center">
             <Button
               id="default-folders-load-suggested"
@@ -292,11 +304,13 @@ export default function DocumentTemplatesSettings() {
               disabled={isLoadingSuggested}
             >
               <Download className="w-4 h-4 mr-2" />
-              {isLoadingSuggested ? 'Loading...' : 'Load suggested defaults'}
+              {isLoadingSuggested ? tCommon('status.loading', { defaultValue: 'Loading...' }) : t('templatesSettings.loadSuggested', {
+                defaultValue: 'Load suggested defaults',
+              })}
             </Button>
             <Button id="default-folders-add-type" onClick={handleAddEntityType} variant="outline">
               <Plus className="w-4 h-4 mr-2" />
-              Add entity type
+              {t('templatesSettings.addEntityType', { defaultValue: 'Add entity type' })}
             </Button>
           </div>
         </div>
@@ -316,7 +330,7 @@ export default function DocumentTemplatesSettings() {
                     <ChevronRight className="w-4 h-4 text-gray-400" />
                   )}
                   <Badge className={ENTITY_TYPE_COLORS[section.entityType] || 'bg-gray-100 text-gray-800'}>
-                    {ENTITY_TYPE_LABELS[section.entityType] || section.entityType}
+                    {entityTypeLabels[section.entityType] || section.entityType}
                   </Badge>
                   <span className="text-sm text-gray-500 dark:text-[rgb(var(--color-text-400))]">
                     {t('templatesSettings.folderCount', { defaultValue: '{{count}} folders', count: section.folders.length })}
@@ -331,7 +345,9 @@ export default function DocumentTemplatesSettings() {
               {section.isExpanded && (
                 <div className="border-t border-gray-200 dark:border-[rgb(var(--color-border-200))] px-3 pb-3">
                   {section.folders.length === 0 ? (
-                    <p className="text-sm text-gray-400 py-3 text-center">No folders yet</p>
+                    <p className="text-sm text-gray-400 py-3 text-center">{t('templatesSettings.noFolders', {
+                      defaultValue: 'No folders yet',
+                    })}</p>
                   ) : (
                     <div className="mt-2 space-y-1">
                       {section.folders.map((folder) => {
@@ -350,7 +366,13 @@ export default function DocumentTemplatesSettings() {
                                 className={`p-1 rounded hover:bg-gray-200 dark:hover:bg-[rgb(var(--color-border-200))] ${
                                   folder.isClientVisible ? 'text-green-600' : 'text-gray-400'
                                 }`}
-                                title={folder.isClientVisible ? 'Visible in client portal' : 'Hidden from client portal'}
+                                title={folder.isClientVisible
+                                  ? t('templatesSettings.visibleInPortal', {
+                                    defaultValue: 'Visible in client portal',
+                                  })
+                                  : t('templatesSettings.hiddenFromPortal', {
+                                    defaultValue: 'Hidden from client portal',
+                                  })}
                               >
                                 {folder.isClientVisible ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
                               </button>
@@ -374,7 +396,11 @@ export default function DocumentTemplatesSettings() {
                       onChange={(e) =>
                         setNewFolderInputs(prev => ({ ...prev, [section.entityType]: e.target.value }))
                       }
-                      placeholder="/FolderName or /Parent/Child"
+                      placeholder={t('templatesSettings.folderPathPlaceholder', {
+                        folder: '/FolderName',
+                        nested: '/Parent/Child',
+                        defaultValue: '{{folder}} or {{nested}}',
+                      })}
                       className="flex-1 h-8 text-sm font-mono"
                       onKeyDown={(e) => {
                         if (e.key === 'Enter') handleAddFolder(section.entityType);
@@ -388,7 +414,7 @@ export default function DocumentTemplatesSettings() {
                       onClick={() => handleAddFolder(section.entityType)}
                     >
                       <Plus className="w-3 h-3 mr-1" />
-                      Add
+                      {tCommon('actions.add', { defaultValue: 'Add' })}
                     </Button>
                   </div>
 
@@ -413,7 +439,7 @@ export default function DocumentTemplatesSettings() {
           <div className="flex gap-2 pt-2">
             <Button id="default-folders-add-type" onClick={handleAddEntityType} variant="outline" size="sm">
               <Plus className="w-4 h-4 mr-2" />
-              Add entity type
+              {t('templatesSettings.addEntityType', { defaultValue: 'Add entity type' })}
             </Button>
             <Button
               id="default-folders-load-suggested"
@@ -423,7 +449,9 @@ export default function DocumentTemplatesSettings() {
               disabled={isLoadingSuggested}
             >
               <Download className="w-4 h-4 mr-2" />
-              {isLoadingSuggested ? 'Loading...' : 'Load suggested defaults'}
+              {isLoadingSuggested ? tCommon('status.loading', { defaultValue: 'Loading...' }) : t('templatesSettings.loadSuggested', {
+                defaultValue: 'Load suggested defaults',
+              })}
             </Button>
           </div>
         </div>

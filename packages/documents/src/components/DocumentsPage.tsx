@@ -178,8 +178,9 @@ export default function DocumentsPage() {
         if (user) {
           setCurrentUserId(user.user_id);
         } else {
-          setError('No current user found');
-          toast.error('No current user found');
+          const noUserMessage = t('documents.page.noCurrentUser', { defaultValue: 'No current user found' });
+          setError(noUserMessage);
+          toast.error(noUserMessage);
         }
 
         if (allUsersResponse && Array.isArray(allUsersResponse)) {
@@ -201,17 +202,24 @@ export default function DocumentsPage() {
             label: formatEntityTypeLabel(et)
           }));
           setEntityTypeOptions([
-            { value: 'all_entities', label: 'All entity types' },
+            { value: 'all_entities', label: t('documents.filters.entityOptions.allTypes', {
+              defaultValue: 'All entity types',
+            }) },
             ...options
           ]);
         } else {
           console.error('Failed to fetch entity types or response was not an array:', dbEntityTypes);
-          setEntityTypeOptions([{ value: 'all_entities', label: 'All entity types' }]);
+          setEntityTypeOptions([{ value: 'all_entities', label: t('documents.filters.entityOptions.allTypes', {
+            defaultValue: 'All entity types',
+          }) }]);
         }
       } catch (error) {
         if (mounted) {
-          setError('Failed to initialize');
-          handleError(error, 'Failed to initialize');
+          const initializeFailedMessage = t('documents.page.initializeFailed', {
+            defaultValue: 'Failed to initialize',
+          });
+          setError(initializeFailedMessage);
+          handleError(error, initializeFailedMessage);
         }
       } finally {
         if (mounted) {
@@ -247,8 +255,8 @@ export default function DocumentsPage() {
           <CollapseToggleButton
             id="documents-show-filters-button"
             isCollapsed={true}
-            collapsedLabel="Show filters"
-            expandedLabel="Collapse filters"
+            collapsedLabel={t('documents.filters.show', { defaultValue: 'Show filters' })}
+            expandedLabel={t('documents.filters.collapse', { defaultValue: 'Collapse filters' })}
             expandDirection="right"
             onClick={() => setIsFiltersPaneCollapsed(false)}
           />
@@ -262,8 +270,8 @@ export default function DocumentsPage() {
             <CollapseToggleButton
               id="documents-collapse-filters-button"
               isCollapsed={false}
-              collapsedLabel="Show filters"
-              expandedLabel="Collapse filters"
+              collapsedLabel={t('documents.filters.show', { defaultValue: 'Show filters' })}
+              expandedLabel={t('documents.filters.collapse', { defaultValue: 'Collapse filters' })}
               expandDirection="right"
               onClick={() => setIsFiltersPaneCollapsed(true)}
             />
@@ -312,12 +320,14 @@ export default function DocumentsPage() {
               onClick={() => { handleFolderNavigate(null); setShowDefaultFolders(false); }}
               className="flex items-center gap-2 hover:text-blue-600 transition-colors"
             >
-              <span>Documents</span>
+              <span>{t('documents.title', { defaultValue: 'Documents' })}</span>
             </button>
             {showDefaultFolders && (
               <>
                 <ChevronRight className="w-5 h-5 text-gray-400" />
-                <span className="text-lg font-medium text-gray-600 dark:text-[rgb(var(--color-text-400))]">Default folders</span>
+                <span className="text-lg font-medium text-gray-600 dark:text-[rgb(var(--color-text-400))]">{t('documents.page.defaultFolders', {
+                  defaultValue: 'Default folders',
+                })}</span>
               </>
             )}
             {!showDefaultFolders && currentFolder && (
@@ -344,7 +354,7 @@ export default function DocumentsPage() {
             variant={showDefaultFolders ? 'soft' : 'outline'}
             size="sm"
             onClick={() => setShowDefaultFolders(prev => !prev)}
-            title="Configure default folders"
+            title={t('documents.page.configureDefaultFolders', { defaultValue: 'Configure default folders' })}
           >
             <Settings2 className="w-5 h-5" />
           </Button>

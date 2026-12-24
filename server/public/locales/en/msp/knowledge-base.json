@@ -157,7 +157,8 @@
       "submitForReviewSuccess": "Article submitted for review",
       "archiveSuccess": "Article archived",
       "deleteError": "Failed to delete article",
-      "deleteSuccess": "Article deleted permanently"
+      "deleteSuccess": "Article deleted permanently",
+      "snapshotSyncFailed": "Snapshot sync failed"
     },
     "dialogs": {
       "delete": {

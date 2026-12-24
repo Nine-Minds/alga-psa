@@ -156,6 +156,7 @@
     "United Kingdom",
     "United States",
     "Vim",
+    "Wasm",
     "Web Remote",
     "Wi-Fi",
     "Windows",
@@ -182,6 +183,9 @@
       "pages.mcpAuthorize.consentScope": ["Settings"],
       "pages.teamsTab.*": ["Teams"],
       "surveys.settings.templateForm.placeholders.ratingLabels": "*"
+    },
+    "features/documents": {
+      "templatesSettings.help.description": ["Invoices"]
     },
     "features/projects": {
       "import.noStatusSpecified": ["No Status Specified"],

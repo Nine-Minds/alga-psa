@@ -745,7 +745,9 @@ export function TicketDetails({
                     <Tooltip
                       content={
                         <div className="text-xs space-y-1.5">
-                          <div className="font-medium text-gray-300 mb-1">Additional agents:</div>
+                          <div className="font-medium text-gray-300 mb-1">{t('info.additionalAgentsTooltip', {
+                            defaultValue: 'Additional agents:',
+                          })}</div>
                           {additionalAgents.map((agent, i: number) => (
                             <div key={i} className="flex items-center gap-2">
                               <UserAvatar

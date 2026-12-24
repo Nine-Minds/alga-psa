@@ -1,7 +1,28 @@
 {
   "templatesSettings": {
     "folderCount_one": "{{count}} folder",
-    "folderCount_other": "{{count}} folders"
+    "folderCount_other": "{{count}} folders",
+    "entityTypes": {
+      "ticket": "Ticket",
+      "projectTask": "Project task",
+      "client": "Client",
+      "contact": "Contact",
+      "asset": "Asset",
+      "contract": "Contract",
+      "product": "Product"
+    },
+    "help": {
+      "visibleFolders": "Folders marked with {{icon}} are visible in the client portal.",
+      "title": "How default folders work",
+      "description": "These folders are automatically created when documents are first accessed for an entity (e.g. opening a client's documents). Each client, ticket, or other entity gets its own copy of these folders — documents are always separated per entity. You don't need to create folders like \"Client A / Invoices\", \"Client B / Invoices\" — just define \"/Invoices\" once and every client gets their own."
+    },
+    "empty": "No default folders configured yet",
+    "loadSuggested": "Load suggested defaults",
+    "addEntityType": "Add entity type",
+    "noFolders": "No folders yet",
+    "visibleInPortal": "Visible in client portal",
+    "hiddenFromPortal": "Hidden from client portal",
+    "folderPathPlaceholder": "{{folder}} or {{nested}}"
   },
   "title": "Documents",
   "noDocuments": "No documents attached",
@@ -70,7 +91,8 @@
     "suggestedDefaultsLoadFailed": "Failed to load suggested defaults",
     "entityTypesAllConfigured": "All entity types already have default folders configured",
     "defaultFoldersLoadFailed": "Failed to load default folders",
-    "parseContentFailed": "Failed to parse document content"
+    "parseContentFailed": "Failed to parse document content",
+    "openFailed": "Failed to open document"
   },
   "validation": {
     "nameRequired": "Document name is required",
@@ -248,7 +270,9 @@
     "no": "No",
     "feedbackThanks": "Thank you for your feedback!",
     "feedbackError": "Failed to submit feedback",
-    "filterByTags": "Filter by tags..."
+    "filterByTags": "Filter by tags...",
+    "showCategories": "Show categories",
+    "collapseCategories": "Collapse categories"
   },
   "visibility": {
     "cascadeTitle": "Update document visibility",
@@ -327,7 +351,8 @@
     "connection": {
       "connected": "Connected",
       "connecting": "Connecting",
-      "disconnected": "Disconnected"
+      "disconnected": "Disconnected",
+      "restoreFailed": "Unable to restore collaborative editing. Check your connection and document access, then reload the editor."
     },
     "presence": {
       "unknownUser": "User"
@@ -393,5 +418,29 @@
     "message": "Are you sure you want to cancel? Any unsaved changes will be lost.",
     "confirm": "Discard changes",
     "cancel": "Continue editing"
+  },
+  "shareLinks": {
+    "types": {
+      "public": "Public",
+      "passwordProtected": "Password protected",
+      "portalUsers": "Portal users",
+      "password": "Password",
+      "portal": "Portal"
+    },
+    "title": "Share link",
+    "description": "Create and manage share links for “{{name}}”",
+    "activeLinks": "Active links",
+    "downloads": "{{used}}/{{max}} downloads",
+    "created": "Created {{date}}",
+    "expires": "Expires {{date}}",
+    "typeLabel": "Share type",
+    "typePlaceholder": "Select share type",
+    "passwordPlaceholder": "Enter a password",
+    "setExpiration": "Set expiration date",
+    "expirationPlaceholder": "Select expiration date",
+    "limitDownloads": "Limit downloads",
+    "maxDownloadsPlaceholder": "Max downloads",
+    "create": "Create link",
+    "createNew": "Create new share link"
   }
 }

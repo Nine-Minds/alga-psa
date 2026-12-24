@@ -543,7 +543,7 @@ export function RequestAppointmentModal({
                 <input
                   type="text"
                   id="ticket-search-input"
-                  placeholder={t('step1.searchTickets') || 'Search tickets...'}
+                  placeholder={t('step1.searchTickets', { defaultValue: 'Search tickets...' })}
                   value={ticketSearchQuery}
                   onChange={(e) => setTicketSearchQuery(e.target.value)}
                   className="w-full px-3 py-2 mb-2 border border-[rgb(var(--color-border-300))] rounded-md text-sm bg-[rgb(var(--color-card))] focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:border-transparent"
@@ -560,7 +560,7 @@ export function RequestAppointmentModal({
 
               {ticketSearchQuery && filteredTickets.length === 0 && (
                 <p className="text-xs text-red-600 mt-1">
-                  {t('step1.noTicketsFound') || 'No tickets found matching your search'}
+                  {t('step1.noTicketsFound', { defaultValue: 'No tickets found matching your search' })}
                 </p>
               )}
 
@@ -636,7 +636,9 @@ export function RequestAppointmentModal({
                 {timeSlots.length === 0 ? (
                   <div className="p-4 bg-[rgb(var(--color-border-50))] border border-[rgb(var(--color-border-200))] rounded-lg text-center text-[rgb(var(--color-text-600))]">
                     <Clock className="h-8 w-8 text-[rgb(var(--color-text-400))] mx-auto mb-2" />
-                    <p className="text-sm">{t('step3.noTimeSlotsAvailable') || 'No time slots available for this date. Please select a different date.'}</p>
+                    <p className="text-sm">{t('step3.noTimeSlotsAvailable', {
+                      defaultValue: 'No time slots available for this date. Please select a different date.',
+                    })}</p>
                   </div>
                 ) : (
                   <div className="grid grid-cols-3 gap-2">

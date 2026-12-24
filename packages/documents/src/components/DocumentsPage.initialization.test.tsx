@@ -8,7 +8,10 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
-  useTranslation: () => ({ t: (_key: string, fallback: string) => fallback }),
+  useTranslation: () => ({
+    t: (_key: string, fallback: string | { defaultValue: string }) =>
+      typeof fallback === 'string' ? fallback : fallback.defaultValue,
+  }),
 }));
 vi.mock('@alga-psa/ui/lib/errorHandling', () => ({ handleError: vi.fn() }));
 vi.mock('@alga-psa/user-composition/actions', () => ({

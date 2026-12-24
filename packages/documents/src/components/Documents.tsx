@@ -1311,7 +1311,7 @@ const Documents = ({
         await handleDocumentClickRef.current(result as IDocument);
       } catch (err) {
         if (!cancelled) {
-          handleError(err, 'Failed to open document');
+          handleError(err, tDoc('messages.openFailed', 'Failed to open document'));
         }
       } finally {
         if (!cancelled) {

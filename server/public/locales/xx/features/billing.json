@@ -123,7 +123,12 @@
       "adjustment": "⟦Ȧḓĵŭşŧḿḗƞŧ⟧",
       "prorated": "⟦Ƥřȯřȧŧḗḓ⟧",
       "proratedDays": "⟦Ƥřȯřȧŧḗḓ · {{coveredDays}}/{{periodDays}} ḓȧẏş⟧"
-    }
+    },
+    "creditAppliedAmount": "⟦Ƈřḗḓīŧ ȧƥƥŀīḗḓ: {{amount}}⟧",
+    "sending": "⟦Şḗƞḓīƞɠ...⟧",
+    "preparing": "⟦Ƥřḗƥȧřīƞɠ...⟧",
+    "productBadge": "⟦Ƥřȯḓŭƈŧ⟧",
+    "sendEmailShort": "⟦Şḗƞḓ ḗḿȧīŀ⟧"
   },
   "invoices": {
     "locations": {
@@ -287,7 +292,10 @@
       "tax": "⟦Ŧȧẋ⟧",
       "termsAndConditions": "⟦Ŧḗřḿş & ƈȯƞḓīŧīȯƞş⟧",
       "total": "⟦Ŧȯŧȧŀ⟧",
-      "validUntil": "⟦Ṽȧŀīḓ ŭƞŧīŀ⟧"
+      "validUntil": "⟦Ṽȧŀīḓ ŭƞŧīŀ⟧",
+      "loadFailed": "⟦Ƒȧīŀḗḓ ŧȯ ŀȯȧḓ ʠŭȯŧḗ ḓḗŧȧīŀş. Ẏȯŭ ḿȧẏ ƞȯŧ ħȧṽḗ ȧƈƈḗşş ŧȯ ŧħīş ʠŭȯŧḗ.⟧",
+      "acceptFailed": "⟦Ƒȧīŀḗḓ ŧȯ ȧƈƈḗƥŧ ŧħḗ ʠŭȯŧḗ. Ƥŀḗȧşḗ ŧřẏ ȧɠȧīƞ.⟧",
+      "rejectFailed": "⟦Ƒȧīŀḗḓ ŧȯ řḗĵḗƈŧ ŧħḗ ʠŭȯŧḗ. Ƥŀḗȧşḗ ŧřẏ ȧɠȧīƞ.⟧"
     },
     "publicDecision": {
       "accepted": {
@@ -361,6 +369,10 @@
         "signIn": "⟦Şīɠƞ īƞ ŧȯ ŧħḗ ƈŀīḗƞŧ ƥȯřŧȧŀ⟧",
         "signInHint": "⟦Ȧŀřḗȧḓẏ ħȧṽḗ ȧ ƈŀīḗƞŧ ƥȯřŧȧŀ ȧƈƈȯŭƞŧ?⟧"
       }
+    },
+    "document": {
+      "notAvailable": "⟦Ƞ/Ȧ⟧",
+      "invalidDate": "⟦Īƞṽȧŀīḓ ḓȧŧḗ⟧"
     }
   },
   "quoteForm": {

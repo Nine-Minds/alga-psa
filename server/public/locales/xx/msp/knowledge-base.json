@@ -157,7 +157,8 @@
       "submitForReviewSuccess": "⟦Ȧřŧīƈŀḗ şŭƀḿīŧŧḗḓ ƒȯř řḗṽīḗẇ⟧",
       "archiveSuccess": "⟦Ȧřŧīƈŀḗ ȧřƈħīṽḗḓ⟧",
       "deleteError": "⟦Ƒȧīŀḗḓ ŧȯ ḓḗŀḗŧḗ ȧřŧīƈŀḗ⟧",
-      "deleteSuccess": "⟦Ȧřŧīƈŀḗ ḓḗŀḗŧḗḓ ƥḗřḿȧƞḗƞŧŀẏ⟧"
+      "deleteSuccess": "⟦Ȧřŧīƈŀḗ ḓḗŀḗŧḗḓ ƥḗřḿȧƞḗƞŧŀẏ⟧",
+      "snapshotSyncFailed": "⟦Şƞȧƥşħȯŧ şẏƞƈ ƒȧīŀḗḓ⟧"
     },
     "dialogs": {
       "delete": {
