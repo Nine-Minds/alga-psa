@@ -1157,16 +1157,17 @@ export const getProjectPhase = withAuth(async (user, { tenant }, phaseId: string
     try {
         const { knex } = await createTenantKnex();
         const phase = await withTransaction(knex, async (trx: Knex.Transaction) => {
+            // Missing and unreadable phases share the same unavailable result.
             if (!await hasPermission(user, 'project', 'read', trx)) {
-                throw new Error('Permission denied: Cannot read project');
+                return null;
             }
             const projectId = await resolveProjectIdForPhase(trx, tenant, phaseId);
             if (!projectId) {
                 return null;
             }
-            const project = await loadAuthorizedProjectProjections(trx, tenant, user as IUserWithRoles, [projectId]);
-            if (project.length === 0) throw new Error('Permission denied: Cannot read project');
-            return loadAuthorizedProjectPhase(trx, tenant, phaseId, project[0].redactedFields);
+            const [authorized] = await loadAuthorizedProjectProjections(trx, tenant, user as IUserWithRoles, [projectId]);
+            if (!authorized) return null;
+            return loadAuthorizedProjectPhase(trx, tenant, phaseId, authorized.redactedFields);
         });
         return phase;
     } catch (error) {

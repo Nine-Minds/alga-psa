@@ -1066,6 +1066,45 @@ describe('project read repair on PostgreSQL', () => {
     });
   });
 
+  it('resolves direct phase reads with null during project denial and restores populated values', async () => {
+    const expected = { phase_id: phase, project_id: project, phase_name: 'Phasevanadium', order_key: 'a0', wbs_code: '1.2' };
+    const original = await getProjectPhase(phase);
+    expect(original).toMatchObject(expected);
+
+    mask('project_phases.wbsCode');
+    await expect(getProjectPhase(phase)).resolves.toEqual({ ...original, wbs_code: null });
+
+    state.deny.add(project);
+    await expect(getProjectPhase(phase)).resolves.toBeNull();
+
+    state.deny.delete(project);
+    state.masks.delete(project);
+    await expect(getProjectPhase(phase)).resolves.toEqual(original);
+  });
+
+  it('resolves direct phase reads with null when project read permission is absent', async () => {
+    state.permissions.projectRead = false;
+    await expect(getProjectPhase(phase)).resolves.toBeNull();
+  });
+
+  it('resolves direct phase reads with null for missing phases and inaccessible parents', async () => {
+    const foreignPhase = randomUUID();
+    const orphanPhase = randomUUID();
+    await trx()('project_phases').insert([
+      { tenant: otherTenant, project_id: foreignProject, phase_id: foreignPhase, phase_name: 'Foreign phase', wbs_code: '4.1' },
+      { tenant: state.tenant, project_id: foreignProject, phase_id: orphanPhase, phase_name: 'Orphan phase', wbs_code: '4.2' },
+    ]);
+
+    await expect(getProjectPhase(randomUUID())).resolves.toBeNull();
+    await expect(getProjectPhase(foreignPhase)).resolves.toBeNull();
+    await expect(getProjectPhase(orphanPhase)).resolves.toBeNull();
+  });
+
+  it('propagates database failures from direct phase reads', async () => {
+    await trx().raw('ALTER TABLE pg_temp.project_phases RENAME COLUMN wbs_code TO unavailable_column');
+    await expect(getProjectPhase(phase)).rejects.toMatchObject({ code: '42703' });
+  });
+
   it.each([
     null, 'wbs_code', 'wbsCode', 'project_phases.wbs_code', 'project_phases.wbsCode',
     'fields.values.project_phases.wbs_code', 'fields.values.project_phases.wbsCode',
