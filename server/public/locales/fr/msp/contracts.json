@@ -799,6 +799,7 @@
       "subtitleLabel": "Sous-titre de la facture"
     },
     "frequencyMismatch": "Saisie en {{frequency}} — facture à chaque période {{cycle}}",
+    "inactive": "Inactive",
     "marketplaceBinding": {
       "openPanel": "Liaison marketplace, règles tarifaires et aperçu d'impact"
     }

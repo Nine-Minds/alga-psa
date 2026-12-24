@@ -799,6 +799,7 @@
       "subtitleLabel": "Faktuursubtitel"
     },
     "frequencyMismatch": "Ingestel as {{frequency}} — een keer per tydperk ({{cycle}}) gefaktureer",
+    "inactive": "Onaktief",
     "marketplaceBinding": {
       "openPanel": "Markplek-koppeling, prysreëls en impakvoorskou"
     }

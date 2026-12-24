@@ -799,6 +799,7 @@
       "subtitleLabel": "Subtítulo de la factura"
     },
     "frequencyMismatch": "Definida como {{frequency}}: factura en cada período {{cycle}}",
+    "inactive": "Inactiva",
     "marketplaceBinding": {
       "openPanel": "Vinculación de mercado, reglas de precios y vista previa de impacto"
     }

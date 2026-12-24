@@ -799,6 +799,7 @@
       "subtitleLabel": "Invoice subtitle"
     },
     "frequencyMismatch": "Authored {{frequency}} — bills once per {{cycle}} period",
+    "inactive": "Inactive",
     "marketplaceBinding": {
       "openPanel": "Marketplace binding, pricing rules & impact preview"
     }

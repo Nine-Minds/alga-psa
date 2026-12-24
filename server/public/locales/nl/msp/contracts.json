@@ -799,6 +799,7 @@
       "subtitleLabel": "Factuurondertitel"
     },
     "frequencyMismatch": "Ingevoerd als {{frequency}} — factureert per {{cycle}} periode",
+    "inactive": "Inactief",
     "marketplaceBinding": {
       "openPanel": "Marketplace-koppeling, prijsregels & impactvoorbeeld"
     }

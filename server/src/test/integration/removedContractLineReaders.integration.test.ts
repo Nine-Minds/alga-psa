@@ -1,0 +1,268 @@
+/**
+ * Work logged after a contract line was removed, and what still counts that line
+ * (alga-2026-0003741). Nothing bills an inactive line, so a time or usage reader that
+ * picks one hides the work, and a valuation that includes one overstates the contract.
+ */
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Knex } from 'knex';
+import { v4 as uuidv4 } from 'uuid';
+
+import { createTestDbConnection } from '../../../test-utils/dbConfig';
+import { createContractLineFixture, dayFromToday, type ContractLineFixture } from '../../../test-utils/contractLineFixtures';
+
+const TIMEOUT = 240_000;
+const userId = uuidv4();
+let db: Knex;
+let fixture: ContractLineFixture;
+const user = () => ({ user_id: userId, tenant: fixture.tenant, user_type: 'internal', roles: [{ role_name: 'Admin' }] });
+
+vi.mock('@alga-psa/db', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/db')>()),
+  createTenantKnex: vi.fn(async () => ({ knex: db, tenant: fixture.tenant })),
+  withTransaction: vi.fn(async (knex: Knex, callback: (trx: Knex.Transaction) => Promise<unknown>) =>
+    (knex as any).isTransaction ? callback(knex as Knex.Transaction) : knex.transaction(callback)),
+  requireTenantId: vi.fn(async () => fixture.tenant),
+  runWithTenant: vi.fn(async (_tenant: string, fn: () => Promise<unknown>) => fn()),
+}));
+vi.mock('@alga-psa/auth/withAuth', () => ({
+  withAuth: (action: (...args: any[]) => unknown) => (...args: unknown[]) => action(user(), { tenant: fixture.tenant }, ...args),
+}));
+vi.mock('@alga-psa/auth', async () => {
+  const { createAuthModuleMock } = await import('../../../test-utils/authModuleMock');
+  const { withAuth } = await import('@alga-psa/auth/withAuth');
+  return { ...createAuthModuleMock(), withAuth, hasPermission: async () => true, localizeActionError: async <T>(result: T) => result };
+});
+vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
+vi.mock('@alga-psa/authorization/clientScopeAuthorization', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/authorization/clientScopeAuthorization')>()),
+  createClientScopeContext: async () => ({ permits: async () => true }),
+}));
+
+import { detectRecurringApprovalBlockers } from '@alga-psa/billing/actions/recurringApprovalBlockers';
+import { getContractOverview } from '@alga-psa/billing/actions/contractActions';
+import { getDetailedContractLines } from '@alga-psa/billing/actions/contractLineMappingActions';
+import { getBucketUsageReport } from '@alga-psa/billing/actions/contractReportActions';
+import { assignContractLineToUnresolvedItem, getUnresolvedChargeReview } from '@alga-psa/billing/actions/unresolvedChargeActions';
+import { getEligibleContractLines as billingPicker } from '@alga-psa/billing/lib/contractLineDisambiguation';
+import { reconcileWindowAttribution } from '@alga-psa/billing/lib/billing/contractLineAttributionWriter';
+import { getEligibleContractLines as schedulingPicker } from '@alga-psa/scheduling/lib/contractLineDisambiguation';
+import { getAvailableServicesForClient } from '@alga-psa/client-portal/services/availabilityService';
+import { queryClientPrepaidPeriod } from '@alga-psa/reporting/lib/clientMetrics/clientPrepaidPeriod';
+import { readClientBucketPools } from '@alga-psa/reporting/lib/clientMetrics/readClientBucketPools';
+import { ReportEngine } from '@alga-psa/reporting/lib/reports/core/ReportEngine';
+import { contractRevenueReport } from '@alga-psa/reporting/lib/reports/definitions/contracts/revenue';
+import { contractExpirationReport } from '@alga-psa/reporting/lib/reports/definitions/contracts/expiration';
+import { resolveBucketDraw } from '@alga-psa/shared/billingClients/bucketUsageService';
+import {
+  getContractMonthlyFixedValuesByContract,
+  getContractMonthlyValuesByAssignment,
+} from '@alga-psa/shared/billingClients/contractMonthlyValue';
+import { isServiceApplicableToClient } from '@alga-psa/shared/billingClients/defaultTimeEntryServiceValidation';
+import {
+  getContractLineCoverageForClient,
+  getEligibleContractLineIdsForServiceAtDate,
+} from '@alga-psa/shared/billingClients/hourBlockService';
+import { createWorkflowTimeEntry } from '@alga-psa/shared/workflow/runtime/actions/businessOperations/timeDomain';
+import { ContractLineService } from '@/lib/api/services/ContractLineService';
+import { getEligibleContractLines as serverPicker } from '@/lib/utils/contractLineDisambiguation';
+
+const today = dayFromToday(0);
+const table = (name: string) => fixture.table(name) as Knex.QueryBuilder<any, any>;
+const remove = (lineId: string) =>
+  new ContractLineService().unassignPlanFromClient(lineId, { tenant: fixture.tenant, userId, user: user() } as any);
+const inTransaction = <T>(work: (trx: Knex.Transaction) => Promise<T>) => db.transaction(work);
+
+beforeAll(async () => {
+  db = await createTestDbConnection();
+}, TIMEOUT);
+
+afterAll(async () => {
+  vi.restoreAllMocks();
+  await db?.destroy();
+});
+
+let clientId: string;
+let contractId: string;
+let clientContractId: string;
+let serviceId: string;
+
+beforeEach(async () => {
+  fixture = await createContractLineFixture(db);
+  vi.spyOn(ContractLineService.prototype as any, 'getKnex').mockImplementation(async () => ({ knex: db, tenant: fixture.tenant }));
+  await table('users').insert({
+    tenant: fixture.tenant, user_id: userId, username: `readers-${fixture.tenant}`, email: `${fixture.tenant}@example.com`,
+    hashed_password: 'x', first_name: 'Removed', last_name: 'Line', user_type: 'internal', is_inactive: false,
+  });
+  clientId = await fixture.client();
+  ({ contractId, clientContractId } = await fixture.contract(clientId));
+  serviceId = await fixture.service('hour');
+}, TIMEOUT);
+
+/** A line of the contract that covers the service. */
+async function coveringLine(overrides: Record<string, unknown> = {}): Promise<string> {
+  const lineId = await fixture.line(contractId, { contract_line_type: 'Hourly', billing_timing: 'arrears', ...overrides });
+  await table('contract_line_services').insert({ tenant: fixture.tenant, contract_line_id: lineId, service_id: serviceId });
+  return lineId;
+}
+
+async function ticket(): Promise<string> {
+  const ticketId = uuidv4();
+  await table('tickets').insert({
+    tenant: fixture.tenant, ticket_id: ticketId, ticket_number: ticketId.slice(0, 8), title: 'Ticket', client_id: clientId,
+  });
+  return ticketId;
+}
+
+async function logThroughWorkflow(ticketId: string): Promise<string | null> {
+  const entry = await inTransaction((trx) => createWorkflowTimeEntry({
+    trx, tenantId: fixture.tenant, actorUserId: userId,
+    input: {
+      user_id: userId, start: `${today}T09:00:00.000Z`, duration_minutes: 60, service_id: serviceId,
+      link: { type: 'ticket', id: ticketId }, attach_to_timesheet: false,
+    },
+  }));
+  return (await table('time_entries').where({ entry_id: entry.entry_id }).first('contract_line_id')).contract_line_id;
+}
+
+/** An hour logged today on a client ticket, saved without a contract line. */
+async function unassignedTime(approval_status: string): Promise<string> {
+  const entryId = uuidv4();
+  await table('time_entries').insert({
+    tenant: fixture.tenant, entry_id: entryId, user_id: userId, work_item_id: await ticket(), work_item_type: 'ticket',
+    service_id: serviceId, start_time: `${today}T09:00:00.000Z`, end_time: `${today}T10:00:00.000Z`, work_date: today,
+    work_timezone: 'UTC', billable_duration: 60, approval_status, invoiced: false,
+  });
+  return entryId;
+}
+
+/** Each place that picks the line for new work: the lines it offers for the service today. */
+const pickers: Array<[string, () => Promise<string[]>]> = [
+  ['time entry form, save and REST', async () => (await schedulingPicker(db, fixture.tenant, clientId, serviceId, today)).map((line) => line.client_contract_line_id)],
+  ['usage records and charge review', async () => (await billingPicker(db, fixture.tenant, clientId, serviceId, today)).map((line) => line.client_contract_line_id)],
+  ['server helper', async () => (await serverPicker(db, fixture.tenant, clientId, serviceId)).map((line) => line.client_contract_line_id)],
+  ['workflow time entry', async () => [await logThroughWorkflow(await ticket())].filter((id): id is string => id !== null)],
+  ['hour block burn', () => inTransaction((trx) => getEligibleContractLineIdsForServiceAtDate(trx, fixture.tenant, clientId, serviceId, today))],
+  ['hour block coverage', async () => (await getContractLineCoverageForClient(db, fixture.tenant, clientId, { serviceIds: [serviceId], today }))
+    .flatMap((service) => service.lines.map((line) => line.contract_line_id))],
+];
+
+describe('work logged after a contract line was removed', () => {
+  it.each(pickers)('%s stops offering the removed line and offers the one that is left', async (_name, offered) => {
+    const removed = await coveringLine();
+    expect(await offered()).toEqual([removed]);
+
+    await remove(removed);
+    expect(await offered()).toEqual([]);
+
+    const replacement = await coveringLine();
+    expect(await offered()).toEqual([replacement]);
+  }, TIMEOUT);
+
+  it('invoice generation leaves the time without a line, so the charge review lists it', async () => {
+    const removed = await coveringLine();
+    await remove(removed);
+    const entryId = await unassignedTime('APPROVED');
+    const window = { windowStart: today, windowEnd: dayFromToday(1) };
+
+    await inTransaction((trx) => reconcileWindowAttribution({ trx, tenant: fixture.tenant, clientId, ...window }));
+
+    expect(await table('time_entries').where({ entry_id: entryId }).first()).toMatchObject({
+      contract_line_id: null, contract_line_source: 'unresolved', contract_line_unresolved_reason: 'no_match',
+    });
+    expect(await getUnresolvedChargeReview({ clientId, ...window })).toMatchObject([
+      { recordId: entryId, reason: 'no_match', eligibleContractLines: [] },
+    ]);
+    // A review opened before the removal may still name the line.
+    expect(await assignContractLineToUnresolvedItem({ kind: 'time_entry', recordId: entryId, contractLineId: removed })).toHaveProperty('actionError');
+  }, TIMEOUT);
+
+  it('unapproved time belongs to the line that is left, so it holds back the invoice of that line', async () => {
+    const removed = await coveringLine();
+    const left = await coveringLine();
+    await unassignedTime('SUBMITTED');
+    const blockers = async () => (await detectRecurringApprovalBlockers({
+      knex: db, tenant: fixture.tenant,
+      rows: [{
+        executionIdentityKey: 'left', clientId, contractLineId: left, servicePeriodStart: today, servicePeriodEnd: dayFromToday(1),
+      } as any],
+    })).get('left') ?? 0;
+    expect(await blockers()).toBe(0);
+    await remove(removed);
+    expect(await blockers()).toBe(1);
+  }, TIMEOUT);
+
+  it('the service is no longer covered as a client default or for a portal booking', async () => {
+    const removed = await coveringLine();
+    const covered = async () => [
+      await isServiceApplicableToClient(db, fixture.tenant, clientId, serviceId, today),
+      (await getAvailableServicesForClient(fixture.tenant, clientId)).some((service: any) => service.service_id === serviceId),
+    ];
+    expect(await covered()).toEqual([true, true]);
+    await remove(removed);
+    expect(await covered()).toEqual([false, false]);
+  }, TIMEOUT);
+
+  it('no new time draws on the bucket of the removed line, but time pinned to it can still be reversed', async () => {
+    const removed = await coveringLine();
+    const bucket_id = uuidv4();
+    await table('contract_line_buckets').insert({ tenant: fixture.tenant, bucket_id, contract_line_id: removed, total_minutes: 600 });
+    await table('contract_line_bucket_services').insert({
+      tenant: fixture.tenant, bucket_id, contract_line_id: removed, service_id: serviceId,
+    });
+    const other = await coveringLine();
+    const draw = (lineId?: string) => inTransaction((trx) =>
+      resolveBucketDraw(trx, clientId, serviceId, `${today}T09:00:00.000Z`, lineId, fixture.tenant));
+    expect(await draw(other)).toMatchObject({ contractLineId: removed });
+    const [from, to] = [new Date(Date.now() + 40 * 86_400_000), new Date(Date.now() + 45 * 86_400_000)];
+    const laterAllowances = () => queryClientPrepaidPeriod(db, fixture.tenant, clientId, {
+      from, to, fromDay: dayFromToday(40), toDay: dayFromToday(45),
+    } as any);
+    expect(await getBucketUsageReport()).toHaveLength(1);
+    expect(await readClientBucketPools(db, fixture.tenant, clientId, today)).toHaveLength(1);
+    expect((await laterAllowances()).length).toBeGreaterThan(0);
+
+    await remove(removed);
+
+    expect(await draw()).toBeNull();
+    expect(await draw(other)).toBeNull();
+    expect(await draw(removed)).toMatchObject({ contractLineId: removed });
+    expect(await getBucketUsageReport()).toEqual([]);
+    expect(await readClientBucketPools(db, fixture.tenant, clientId, today)).toEqual([]);
+    expect(await laterAllowances()).toEqual([]);
+  }, TIMEOUT);
+});
+
+describe('the value of a contract after a line was removed', () => {
+  const fixed = (custom_rate: number) =>
+    fixture.line(contractId, { contract_line_type: 'Fixed', billing_timing: 'advance', custom_rate });
+  const metric = async (report: typeof contractRevenueReport, id: string) =>
+    Number(((await ReportEngine.execute(report, { today, in_90_days: dayFromToday(90) }, {}, fixture.tenant)).metrics as any)[id]?.raw ?? 0);
+
+  it('leaves the line out of every monthly value', async () => {
+    await table('client_contracts').where({ client_contract_id: clientContractId }).update({ end_date: dayFromToday(60) });
+    const removed = await fixed(10_000);
+    await fixed(2_500);
+    const values = async () => [
+      (await getContractMonthlyFixedValuesByContract(db, fixture.tenant, [contractId])).get(contractId)?.monthlyValueCents,
+      (await getContractMonthlyValuesByAssignment(db, fixture.tenant, [clientContractId])).get(clientContractId)?.monthlyValueCents,
+      ((await getContractOverview(contractId)) as any).totalEstimatedMonthlyValue,
+      await metric(contractRevenueReport, 'total_monthly_revenue'),
+      await metric(contractExpirationReport, 'expiring_contracts_revenue'),
+    ];
+    expect(await values()).toEqual([12_500, 12_500, 12_500, 12_500, 12_500]);
+
+    await remove(removed);
+    expect(await values()).toEqual([2_500, 2_500, 2_500, 2_500, 2_500]);
+  }, TIMEOUT);
+
+  it('reports zero, and marks the line inactive, once the only line is removed', async () => {
+    const removed = await fixed(10_000);
+    await remove(removed);
+
+    expect(await getContractOverview(contractId)).toMatchObject({
+      totalEstimatedMonthlyValue: 0, serviceCount: 0, hasFixedServices: false,
+      contractLines: [{ contract_line_id: removed, is_active: false }],
+    });
+    expect(await getDetailedContractLines(contractId)).toMatchObject([{ contract_line_id: removed, is_active: false }]);
+  }, TIMEOUT);
+});

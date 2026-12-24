@@ -1075,6 +1075,8 @@ export const getContractAssignments = withAuth(async (user, { tenant }, contract
 export interface IContractLineOverview {
   contract_line_id: string;
   contract_line_name: string;
+  /** False for a line that was removed: it stays listed, but nothing bills it and no total counts it. */
+  is_active: boolean;
   contract_line_type: 'Fixed' | 'Hourly' | 'Usage';
   /** Derived label kind ('PrepaidBlock' for Hourly lines with a block config); the stored type is untouched. */
   display_kind?: string;
@@ -1251,6 +1253,7 @@ export const getContractOverview = withAuth(async (user, { tenant }, contractId:
         contractLines.push({
           contract_line_id: line.contract_line_id,
           contract_line_name: line.contract_line_name,
+          is_active: true,
           contract_line_type: (line.contract_line_type || 'Fixed') as 'Fixed' | 'Hourly' | 'Usage',
           billing_frequency: line.billing_frequency || 'monthly',
           cadence_owner: line.cadence_owner ?? 'client',
@@ -1299,6 +1302,7 @@ export const getContractOverview = withAuth(async (user, { tenant }, contractId:
         .select([
           'cl.contract_line_id',
           'cl.contract_line_name',
+          'cl.is_active',
           'cl.contract_line_type',
           'cl.billing_frequency',
           'cl.cadence_owner',
@@ -1462,6 +1466,7 @@ export const getContractOverview = withAuth(async (user, { tenant }, contractId:
         contractLines.push({
           contract_line_id: line.contract_line_id,
           contract_line_name: line.contract_line_name,
+          is_active: line.is_active === true,
           contract_line_type: (line.contract_line_type || 'Fixed') as 'Fixed' | 'Hourly' | 'Usage',
           billing_frequency: line.billing_frequency || 'monthly',
           cadence_owner: line.cadence_owner ?? 'client',
@@ -1519,14 +1524,16 @@ export const getContractOverview = withAuth(async (user, { tenant }, contractId:
     }
 
     // Calculate totals
-    const serviceCount = contractLines.reduce((acc, line) => acc + line.services.length, 0);
-    const hasFixedServices = contractLines.some(line => line.contract_line_type === 'Fixed');
-    const hasHourlyServices = contractLines.some(line => line.contract_line_type === 'Hourly');
-    const hasUsageServices = contractLines.some(line => line.contract_line_type === 'Usage' || line.services.some(service => service.measurement_mode != null));
+    const activeLines = contractLines.filter((line) => line.is_active);
+    const serviceCount = activeLines.reduce((acc, line) => acc + line.services.length, 0);
+    const hasFixedServices = activeLines.some(line => line.contract_line_type === 'Fixed');
+    const hasHourlyServices = activeLines.some(line => line.contract_line_type === 'Hourly');
+    const hasUsageServices = activeLines.some(line => line.contract_line_type === 'Usage' || line.services.some(service => service.measurement_mode != null));
 
     // Calculate estimated monthly value: fixed lines only (mixed contracts
     // show the fixed portion; hourly/usage revenue is variable).
-    let totalEstimatedMonthlyValue: number | null = null;
+    // A contract whose every line was removed bills nothing, which is zero, not "variable".
+    let totalEstimatedMonthlyValue: number | null = contractLines.length > 0 && activeLines.length === 0 ? 0 : null;
 
     // A cadence Prepaid Block lives on an Hourly line but bills a fixed fee every period, so a
     // contract with only such lines still has a fixed monthly value.

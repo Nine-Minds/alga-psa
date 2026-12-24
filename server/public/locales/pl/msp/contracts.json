@@ -799,6 +799,7 @@
       "subtitleLabel": "Podtytuł faktury"
     },
     "frequencyMismatch": "Zapisano jako {{frequency}} — rozlicza w każdym okresie {{cycle}}",
+    "inactive": "Nieaktywna",
     "marketplaceBinding": {
       "openPanel": "Powiązanie marketplace, reguły cenowe i podgląd wpływu"
     }

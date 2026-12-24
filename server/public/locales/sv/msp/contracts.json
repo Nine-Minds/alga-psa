@@ -799,6 +799,7 @@
       "subtitleLabel": "Fakturarubrik (undertitel)"
     },
     "frequencyMismatch": "Angiven som {{frequency}} – faktureras varje {{cycle}} period",
+    "inactive": "Inaktiv",
     "marketplaceBinding": {
       "openPanel": "Marknadsplatskoppling, prisregler och konsekvensförhandsgranskning"
     }

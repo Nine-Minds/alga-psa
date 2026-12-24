@@ -72,6 +72,7 @@ const ContractLineCard: React.FC<{
   formatServiceCountLabel: (count: number) => string;
   formatContractLineType: (value: string) => string;
   billingTimingLabel: string;
+  inactiveLabel: string;
   editLabel?: string;
   onEditLine?: () => void;
   includedServicesLabel: string;
@@ -101,6 +102,7 @@ const ContractLineCard: React.FC<{
   formatServiceCountLabel,
   formatContractLineType,
   billingTimingLabel,
+  inactiveLabel,
   editLabel,
   onEditLine,
   includedServicesLabel,
@@ -150,6 +152,11 @@ const ContractLineCard: React.FC<{
               <Badge variant={getTypeBadgeVariant(line.contract_line_type)} className="text-xs">
                 {formatContractLineType(line.display_kind ?? line.contract_line_type)}
               </Badge>
+              {line.is_active === false && (
+                <Badge variant="default-muted" className="text-xs" data-testid={`overview-line-inactive-${line.contract_line_id}`}>
+                  {inactiveLabel}
+                </Badge>
+              )}
               <span>•</span>
               <span>{formatFrequencyLabel(billedFrequency)}</span>
               <span>•</span>
@@ -540,7 +547,7 @@ export const ContractOverview: React.FC<ContractOverviewProps> = ({
               <span>{t('contractOverview.stats.contractLines', { defaultValue: 'Contract lines' })}</span>
             </div>
             <div className="text-xl font-bold text-[rgb(var(--color-text-900))]">
-              {overview.contractLines.length}
+              {overview.contractLines.filter((line) => line.is_active !== false).length}
             </div>
             {onNavigateToLines && (
               <button
@@ -628,6 +635,7 @@ export const ContractOverview: React.FC<ContractOverviewProps> = ({
                   formatServiceCountLabel={formatServiceCountLabel}
                   formatContractLineType={formatContractLineType}
                   billingTimingLabel={getContractLineBillingTimingLabel(t, line.contract_line_type, line.billing_timing)}
+                  inactiveLabel={t('contractLines.inactive', { defaultValue: 'Inactive' })}
                   editLabel={t('common.actions.edit', { defaultValue: 'Edit' })}
                   onEditLine={onEditLine && !isReadOnly ? () => onEditLine(line.contract_line_id) : undefined}
                   includedServicesLabel={includedServicesLabel}

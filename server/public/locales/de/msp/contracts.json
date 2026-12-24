@@ -799,6 +799,7 @@
       "subtitleLabel": "Rechnungsuntertitel"
     },
     "frequencyMismatch": "Erfasst als {{frequency}} – rechnet pro {{cycle}} Zeitraum ab",
+    "inactive": "Inaktiv",
     "marketplaceBinding": {
       "openPanel": "Marktplatz-Verknüpfung, Preisregeln & Auswirkungsvorschau"
     }

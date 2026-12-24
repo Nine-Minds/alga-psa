@@ -701,6 +701,7 @@ export async function getDetailedClientContract(
   const contractLines = await contractLinesQuery
     .where({
       'cc.client_contract_id': clientContractId,
+      'cl.is_active': true,
     })
     .distinct({ contract_line_id: 'cl.contract_line_id', contract_line_name: 'cl.contract_line_name' });
 
