@@ -380,7 +380,7 @@
       "selectedClients": "records in selected client scopes",
       "sameTeam": "records owned by the same team",
       "selectedBoards": "records in selected boards",
-      "sameVisibilityGroup": "records from the same visibility group"
+      "sameVisibilityGroup": "records for contacts in the viewer’s visibility group or reporting tree, including direct and indirect reports"
     },
     "constraintSummaries": {
       "notSelfApprover": "blocks self-approval",

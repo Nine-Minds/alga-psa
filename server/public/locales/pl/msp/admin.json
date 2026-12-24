@@ -380,7 +380,7 @@
       "selectedClients": "rekordy w wybranych zakresach klientów",
       "sameTeam": "rekordy należące do tego samego zespołu",
       "selectedBoards": "rekordy na wybranych tablicach",
-      "sameVisibilityGroup": "records from the same visibility group"
+      "sameVisibilityGroup": "rekordy kontaktów w grupie widoczności lub hierarchii podległości osoby przeglądającej, w tym jej bezpośrednich i pośrednich podwładnych"
     },
     "constraintSummaries": {
       "notSelfApprover": "blokuje samozatwierdzenie",

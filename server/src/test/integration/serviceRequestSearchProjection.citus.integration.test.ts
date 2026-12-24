@@ -2,6 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import knex from 'knex';
 import { describe, expect, it } from 'vitest';
+import {
+  countReadableServiceRequests,
+  selectReadableServiceRequests,
+} from '@alga-psa/authorization/serviceRequestReadAuthorization';
+import { tenantDb } from '@alga-psa/db';
 import { RequestLocalAuthorizationCache } from '@alga-psa/authorization/kernel';
 import { countSearchMatches, countSearchMatchesByType, runSearchPage, runSearchTypeaheadQuery } from '@alga-psa/search/query';
 import { prepareServiceRequestSearchAccess } from '../../../../packages/search/src/serviceRequestSearchAccess';
@@ -105,6 +110,39 @@ describe.skipIf(!connection)('service request search projection on distributed C
         expect(await countSearchMatchesByType(projected(term))).toEqual({});
         expect(await runSearchTypeaheadQuery(projected(term))).toEqual([]);
       }
+      // Exercise the shared read fallback on worker shards. Newest candidates
+      // are denied by the JS own rule and span a timestamp cursor boundary.
+      await db.raw(`
+        INSERT INTO service_request_submissions (
+          tenant, submission_id, client_id, contact_id, requester_user_id, submitted_by_user_id, request_name, created_at
+        )
+        SELECT ?::uuid, ('00000000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid, ?::uuid, ?::uuid, ?::uuid,
+          CASE WHEN n > 3 THEN ?::uuid ELSE NULL END,
+          n::text, ?::timestamptz + n * interval '1 microsecond'
+        FROM generate_series(1, 80) n
+      `, [tenant, client, contact, userId, randomUUID(), timestamp]);
+      const readScope = {
+        ...scope,
+        rules: [{
+          id: 'fallback', resource: type, action: 'read', constraintKey: 'uncompiled_test_constraint',
+          templateKey: 'own' as const, redactedFields: ['request_name'],
+        }],
+      };
+      const source = () => tenantDb(db, tenant).table('service_request_submissions as submission')
+        .where('submission.client_id', client).whereNotNull('submission.created_at');
+      expect(await countReadableServiceRequests(db, readScope, source())).toBe(3);
+      const recent = await selectReadableServiceRequests(db, readScope, source(), {
+        columns: ['submission.submission_id', 'submission.client_id', 'submission.contact_id',
+          'submission.requester_user_id', 'submission.submitted_by_user_id', 'submission.request_name'],
+        newestFirst: true,
+        limit: 3,
+      });
+      expect(recent.map(row => row.submission_id)).toEqual([
+        '00000000-0000-0000-0000-000000000003',
+        '00000000-0000-0000-0000-000000000002',
+        '00000000-0000-0000-0000-000000000001',
+      ]);
+      for (const row of recent) expect(row).not.toHaveProperty('request_name');
     } finally {
       await db.schema.dropSchemaIfExists(schema, true);
       await db.destroy();

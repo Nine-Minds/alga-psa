@@ -39,8 +39,8 @@ vi.mock('./clientBillingPermissions', () => ({
 
 vi.mock('@alga-psa/authorization/serviceRequestReadAuthorization', () => ({
   createServiceRequestReadScope: vi.fn().mockResolvedValue({}),
-  narrowServiceRequestQueryToReadable: vi.fn().mockResolvedValue(undefined),
-  serviceRequestHasRowPolicies: vi.fn().mockReturnValue(false),
+  countReadableServiceRequests: vi.fn().mockResolvedValue(0),
+  selectReadableServiceRequests: vi.fn().mockResolvedValue([]),
 }));
 
 function buildChain(result: any) {

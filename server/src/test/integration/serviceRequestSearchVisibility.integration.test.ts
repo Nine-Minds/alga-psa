@@ -1,5 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
+import { compileRelationshipTemplateSql, evaluateRelationshipTemplate } from '@alga-psa/authorization/kernel';
+import { getClientContactVisibilityContext } from '@alga-psa/authorization/portal/visibility.server';
+import { createServiceRequestRelationshipSqlAdapter } from '@alga-psa/authorization/serviceRequestReadAuthorization';
+import admin from '../../../public/locales/en/msp/admin.json';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAuthorizationBundle, createBundleAssignment, publishBundleRevision, upsertBundleRule } from '@alga-psa/authorization/bundles/service';
 import { runWithTenant, tenantDb } from '@alga-psa/db';
@@ -310,6 +314,142 @@ describe('service-request visibility across search and portal reads', () => {
     await expectPortalAndSearch(fixture, ['viewer']);
     expect((await search(fixture, fixture.internal)).results.map(row => row.id)).toEqual([fixture.ids.direct]);
     await expectLiveIds(fixture, Object.values(fixture.ids), [fixture.ids.direct], fixture.internal);
+  });
+
+  it('matches the policy summary for group contacts and the viewer’s reporting tree in SQL and JS', async () => {
+    const { tenant, table, contactIds, client, ids } = await seed();
+    const groupMemberReport = await createContact(trx, tenant, client, { fullName: 'Group member’s report' });
+    await table('contacts').where({ contact_name_id: groupMemberReport }).update({ manager_contact_id: contactIds.same });
+    const formerUnattributed = ids.unattributed;
+    await table('service_request_submissions').where({ submission_id: formerUnattributed }).update({
+      contact_id: groupMemberReport,
+    });
+
+    expect(admin.policyManagement.templateSummaries.sameVisibilityGroup).toBe(
+      'records for contacts in the viewer’s visibility group or reporting tree, including direct and indirect reports'
+    );
+    const subject = { tenant, userId: viewer.user_id, userType: 'client', clientId: client } as const;
+    const context = await getClientContactVisibilityContext(trx, tenant, contactIds.viewer);
+    const submissions = () => table('service_request_submissions as submission')
+      .where('submission.client_id', client)
+      .select('submission.submission_id', 'submission.contact_id');
+
+    for (const contactVisibility of [context, { ...context, groupContactIds: undefined }]) {
+      const expected = contactVisibility.groupContactIds ? groupRows.map(key => ids[key]).sort() : [];
+      const query = submissions();
+      compileRelationshipTemplateSql(query, 'same_visibility_group', {
+        subject, contactVisibility, adapter: createServiceRequestRelationshipSqlAdapter(),
+      });
+      const sqlIds = (await query).map(row => row.submission_id).sort();
+      const jsIds = (await submissions()).filter(row => evaluateRelationshipTemplate('same_visibility_group', {
+        subject, contactVisibility, resource: { type, action: 'read' }, record: { contactId: row.contact_id },
+      })).map(row => row.submission_id).sort();
+      expect(sqlIds).toEqual(expected);
+      expect(jsIds).toEqual(expected);
+    }
+  });
+
+  it('bounds dashboard authorization and keeps answers in PostgreSQL as submission volume grows', async () => {
+    const fixture = await seed();
+    const { tenant, table, client, otherClient, contactIds, internal, ids } = fixture;
+    const groupMemberReport = await createContact(trx, tenant, client, { fullName: 'Group member’s report' });
+    await table('contacts').where({ contact_name_id: groupMemberReport }).update({ manager_contact_id: contactIds.same });
+    await publishPolicy(fixture, viewer, 'same_visibility_group');
+    await publishPolicy(fixture, viewer, 'own', ['request_name', 'execution_status', 'submitted_payload']);
+
+    const insertSubmissions = (start: number, end: number) => trx.raw(`
+      INSERT INTO service_request_submissions (
+        tenant, submission_id, definition_id, definition_version_id, client_id, contact_id,
+        requester_user_id, submitted_by_user_id, request_name, submitted_payload, created_at, execution_status
+      )
+      SELECT s.tenant, gen_random_uuid(), s.definition_id, s.definition_version_id,
+        CASE WHEN n % 8 = 6 THEN ?::uuid ELSE s.client_id END,
+        (ARRAY[?::uuid, ?, ?, ?, ?, ?, ?, NULL])[1 + n % 8],
+        ?::uuid, CASE WHEN n % 8 = 3 THEN ?::uuid WHEN n % 8 <> 1 THEN ?::uuid ELSE NULL END,
+        'Confidential request ' || n, jsonb_build_object('private', repeat('synthetic answer ', 1024)),
+        '2026-12-22T12:00:00Z'::timestamptz + n * interval '1 millisecond',
+        (ARRAY['pending', CASE WHEN n % 16 = 1 THEN 'failed' ELSE 'succeeded' END, 'cancelled',
+          'succeeded', 'pending', 'failed', 'succeeded', 'cancelled'])[1 + n % 8]
+      FROM service_request_submissions s CROSS JOIN generate_series(?::integer, ?::integer) n
+      WHERE s.tenant = ? AND s.submission_id = ?
+    `, [
+      otherClient, contactIds.same, contactIds.indirect, contactIds.viewer, contactIds.direct, contactIds.different,
+      groupMemberReport, contactIds.other, viewer.user_id, internal.user_id, viewer.user_id,
+      start, end, tenant, ids.viewer,
+    ]);
+
+    type QuerySample = { columns: string[]; rows: number; bindings: number; sql: string };
+    const samples: QuerySample[] = [];
+    const onResponse = (response: unknown, query: { sql: string; bindings?: unknown[] }) => {
+      if (!/^select .* from "service_request_submissions"/i.test(query.sql)) return;
+      const rows = response as Array<Record<string, unknown>>;
+      samples.push({
+        columns: Object.keys(rows[0] ?? {}).sort(),
+        rows: rows.length,
+        bindings: query.bindings?.length ?? 0,
+        sql: query.sql,
+      });
+      for (const row of rows) {
+        // Assert on rows actually transferred to Node, including filtered candidate queries.
+        expect(row.client_id).toBe(client);
+        expect([contactIds.viewer, contactIds.same, contactIds.indirect]).toContain(row.contact_id);
+        expect(row.submitted_by_user_id ?? row.requester_user_id).toBe(viewer.user_id);
+      }
+    };
+
+    let start = 0;
+    const measures: Array<{ submissions: number; batches: number; maxRows: number; maxBindings: number; activityRows: number }> = [];
+    for (const volume of [192, 960]) {
+      await insertSubmissions(start, volume - 1);
+      start = volume;
+      const expected = 3 * volume / 8 + 1;
+      samples.length = 0;
+      trx.on('query-response', onResponse);
+      try {
+        expect(await getDashboardMetrics()).toMatchObject({ serviceRequests: expected });
+        const countBatches = samples.splice(0);
+        expect(countBatches).toHaveLength(Math.ceil(expected / 64));
+        expect(countBatches.reduce((total, batch) => total + batch.rows, 0)).toBe(expected);
+        for (const batch of countBatches) {
+          expect(batch.columns).toEqual(['client_id', 'contact_id', 'requester_user_id', 'submission_id', 'submitted_by_user_id']);
+        }
+
+        const activity = await getRecentActivity();
+        expect(activity).toEqual([volume - 6, volume - 7, volume - 8].map(index => ({
+          type: 'service_request', name: '', title: 'Service request', status: undefined,
+          timestamp: new Date(Date.UTC(2026, 11, 22, 12) + index).toISOString(),
+          description: '',
+        })));
+        const [activityCandidates, display] = samples;
+        expect(samples).toHaveLength(2);
+        expect(activityCandidates.columns).toEqual(['authorization_created_at', ...countBatches[0].columns]);
+        expect(display.columns).toEqual([
+          'client_id', 'contact_id', 'created_at', 'execution_status', 'request_name',
+          'requester_user_id', 'submission_id', 'submitted_by_user_id',
+        ]);
+        expect(display.rows).toBe(3);
+        const queries = [...countBatches, ...samples];
+        for (const { sql, rows, bindings } of queries) {
+          expect(sql).not.toMatch(/submitted_payload|"service_request_submissions"\.\*/);
+          expect(rows).toBeLessThanOrEqual(64);
+          expect(bindings).toBeLessThanOrEqual(16);
+        }
+        measures.push({
+          submissions: volume + markers.length, batches: countBatches.length,
+          maxRows: Math.max(...queries.map(query => query.rows)),
+          maxBindings: Math.max(...queries.map(query => query.bindings)),
+          activityRows: display.rows,
+        });
+      } finally {
+        trx.removeListener('query-response', onResponse);
+      }
+    }
+    expect(measures[1].maxBindings).toBe(measures[0].maxBindings);
+    console.info('Dashboard submission authorization query bounds', measures);
+
+    await publishPolicy(fixture, viewer, 'selected_clients', ['submissionId']);
+    expect(await getDashboardMetrics()).toMatchObject({ serviceRequests: 0 });
+    expect(await getRecentActivity()).toEqual([]);
   });
 
   it('uses the same resolved group in the plan and verifier, and closes when that context is absent', async () => {

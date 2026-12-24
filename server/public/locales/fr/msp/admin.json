@@ -380,7 +380,7 @@
       "selectedClients": "enregistrements dans les portées client sélectionnées",
       "sameTeam": "enregistrements appartenant à la même équipe",
       "selectedBoards": "enregistrements dans les tableaux sélectionnés",
-      "sameVisibilityGroup": "records from the same visibility group"
+      "sameVisibilityGroup": "enregistrements des contacts du groupe de visibilité ou de la hiérarchie de la personne qui consulte, y compris ses subordonnés directs et indirects"
     },
     "constraintSummaries": {
       "notSelfApprover": "bloque l'auto-approbation",

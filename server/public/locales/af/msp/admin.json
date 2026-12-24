@@ -380,7 +380,7 @@
       "selectedClients": "rekords van die gekose kliënte",
       "sameTeam": "rekords wat aan dieselfde span behoort",
       "selectedBoards": "rekords op die gekose borde",
-      "sameVisibilityGroup": "records from the same visibility group"
+      "sameVisibilityGroup": "rekords vir kontakte in die kyker se sigbaarheidsgroep of verslagdoeningshiërargie, insluitend direkte en indirekte ondergeskiktes"
     },
     "constraintSummaries": {
       "notSelfApprover": "die reël verhoed selfgoedkeuring",

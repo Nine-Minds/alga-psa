@@ -17,10 +17,9 @@ import {
   applyProjectVisibilityFilter,
 } from '@alga-psa/authorization/portal/visibility';
 import {
+  countReadableServiceRequests,
   createServiceRequestReadScope,
-  narrowServiceRequestQueryToReadable,
-  projectReadableServiceRequestRows,
-  serviceRequestHasRowPolicies,
+  selectReadableServiceRequests,
   type ServiceRequestAuthorizationRow,
 } from '@alga-psa/authorization/serviceRequestReadAuthorization';
 import { listDeployableStatusSlugs } from '@alga-psa/assets/lib/assetStatusRegistry';
@@ -233,7 +232,7 @@ export const getDashboardMetrics = withAuth(async (
           [projectCount],
           [invoiceCount],
           [assetCount],
-          [serviceRequestCount],
+          serviceRequests,
         ] = await Promise.all([
         // Get open tickets count (only for roles granted ticket:read)
         canReadTickets
@@ -295,14 +294,10 @@ export const getDashboardMetrics = withAuth(async (
         })(),
 
         // Total visible service request submissions for this client (any status).
-        (async () => {
-          const query = scopedDb.table('service_request_submissions')
-            .where({
-              'client_id': clientId,
-            });
-          await narrowServiceRequestQueryToReadable(trx, readScope, query, 'service_request_submissions');
-          return query.count('* as count') as unknown as Promise<Array<{ count: string }>>;
-        })(),
+        countReadableServiceRequests(
+          trx, readScope, scopedDb.table('service_request_submissions').where({ client_id: clientId }),
+          'service_request_submissions'
+        ),
       ]);
 
       return {
@@ -310,7 +305,7 @@ export const getDashboardMetrics = withAuth(async (
         activeProjects: Number(projectCount.count || 0),
         pendingInvoices: Number(invoiceCount.count || 0),
         activeAssets: Number(assetCount.count || 0),
-        serviceRequests: Number(serviceRequestCount.count || 0),
+        serviceRequests,
       };
     });
 
@@ -485,20 +480,17 @@ export const getRecentActivity = withAuth(async (
       // Recent visible service request submissions.
       const serviceRequestQuery = scopedDb.table('service_request_submissions')
         .where({ client_id: clientId });
-      await narrowServiceRequestQueryToReadable(trx, readScope, serviceRequestQuery, 'service_request_submissions');
-      const serviceRequests: RecentServiceRequestActivityRow[] = await serviceRequestQuery
-        .select([
-          'submission_id',
-          'client_id',
-          'contact_id',
-          'submitted_by_user_id',
-          'requester_user_id',
-          'request_name',
-          'execution_status',
-          'created_at',
-        ])
-        .orderBy('created_at', 'desc')
-        .limit(3);
+      const serviceRequests = await selectReadableServiceRequests<RecentServiceRequestActivityRow>(
+        trx, readScope, serviceRequestQuery, {
+          columns: [
+            'submission_id', 'client_id', 'contact_id', 'submitted_by_user_id', 'requester_user_id',
+            'request_name', 'execution_status', 'created_at',
+          ],
+          newestFirst: true,
+          limit: 3,
+        },
+        'service_request_submissions'
+      );
 
       // Recent appointment requests (status transitions).
       const appointmentsQuery = scopedDb.table('appointment_requests as ar');
@@ -520,9 +512,7 @@ export const getRecentActivity = withAuth(async (
         assetActivities: assetActivities as RecentAssetActivityRow[],
         quotes: quotes as RecentQuoteActivityRow[],
         projects: projects as RecentProjectActivityRow[],
-        serviceRequests: serviceRequestHasRowPolicies(readScope)
-          ? await projectReadableServiceRequestRows(trx, readScope, serviceRequests)
-          : serviceRequests,
+        serviceRequests,
         appointments: appointments as RecentAppointmentActivityRow[],
       };
     });

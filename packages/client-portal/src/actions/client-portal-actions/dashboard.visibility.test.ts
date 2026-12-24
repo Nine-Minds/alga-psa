@@ -110,7 +110,7 @@ describe('client portal dashboard visibility enforcement', () => {
           table === 'service_request_submissions'
         ) {
           return {
-            clone: () => chain([]),
+            clone() { return this; },
             where: vi.fn().mockReturnThis(),
             whereNull: vi.fn().mockReturnThis(),
             andWhere: vi.fn().mockReturnThis(),
@@ -468,7 +468,7 @@ function serviceRequestFixture(
     if (table === 'contacts') return chain([{ client_id: 'client-1', contact_name_id: 'contact-1' }]);
     if (table === 'service_request_submissions') return requestQuery().where('tenant', 'tenant-1');
     return chain([]);
-  }, { raw: vi.fn() });
+  }, { raw: (_sql: string, columns: string[]) => `${columns[0]} as authorization_created_at` });
   getVisibilityContextMock.mockResolvedValue(visibility);
   withTransactionMock.mockImplementation(async (_db, callback) => callback(trx));
   return { trx, visibility, selectedColumns, executed };
@@ -478,12 +478,15 @@ function serviceRequestFixture(
   type Row = Record<string, unknown>;
   type Predicate = (row: Row) => boolean;
   type Condition = string | Record<string, unknown> | ((this: unknown) => void);
-  function requestQuery(initial?: Predicate) {
+  function requestQuery(
+    initial?: Predicate,
+    state: { columns?: string[]; order?: string; limit?: number; count?: boolean } = {},
+  ) {
     let predicate = initial;
-    let columns: string[] = [];
-    let order: string | undefined;
-    let limit: number | undefined;
-    let count = false;
+    const columns = [...(state.columns ?? [])];
+    let order = state.order;
+    let limit = state.limit;
+    let count = state.count ?? false;
     const valueFrom = (row: Row, column: string) => {
       const [table, field] = column.split('.');
       if (!field) return row[table];
@@ -520,19 +523,14 @@ function serviceRequestFixture(
         if (sql !== '1 = 0') throw new Error(`Unexpected raw predicate: ${sql}`);
         return and(() => false);
       },
-      clone: () => requestQuery(predicate),
-      clearSelect: () => { columns = []; return query; },
-      clearOrder: () => { order = undefined; return query; },
-      clear: () => { limit = undefined; return query; },
-      distinctOn: () => query, // Fixture submission IDs are unique.
+      clone: () => requestQuery(predicate, { columns, order, limit, count }),
       select: (selection: string | string[]) => {
-        columns = [selection].flat();
+        columns.push(...[selection].flat());
         selectedColumns.push(columns);
         return query;
       },
       orderBy: (column: string, direction: string) => {
-        expect(direction).toBe('desc');
-        order = column;
+        if (direction === 'desc') order ??= column;
         return query;
       },
       limit: (size: number) => { limit = size; return query; },
@@ -547,7 +545,7 @@ function serviceRequestFixture(
           if (columns.includes('service_request_submissions.*')) return row;
           return Object.fromEntries(columns.map(selection => {
             const [column, alias] = selection.split(' as ');
-            return [alias ?? column, valueFrom(row, column)];
+            return [alias ?? column.split('.').at(-1), valueFrom(row, column)];
           }));
         });
       }).then(resolve, reject),

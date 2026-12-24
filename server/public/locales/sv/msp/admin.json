@@ -380,7 +380,7 @@
       "selectedClients": "poster för valda kunder",
       "sameTeam": "poster som ägs av samma team",
       "selectedBoards": "poster på valda tavlor",
-      "sameVisibilityGroup": "records from the same visibility group"
+      "sameVisibilityGroup": "poster för kontakter i den aktuella användarens synlighetsgrupp eller rapporteringshierarki, inklusive direkt och indirekt underställda"
     },
     "constraintSummaries": {
       "notSelfApprover": "blockerar självgodkännande",

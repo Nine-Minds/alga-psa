@@ -380,7 +380,7 @@
       "selectedClients": "registros en los ámbitos de cliente seleccionados",
       "sameTeam": "registros propiedad del mismo equipo",
       "selectedBoards": "registros en los tableros seleccionados",
-      "sameVisibilityGroup": "records from the same visibility group"
+      "sameVisibilityGroup": "registros de contactos del grupo de visibilidad o de la jerarquía de subordinación de quien consulta, incluidos sus subordinados directos e indirectos"
     },
     "constraintSummaries": {
       "notSelfApprover": "bloquea la autoaprobación",

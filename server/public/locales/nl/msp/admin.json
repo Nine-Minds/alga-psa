@@ -380,7 +380,7 @@
       "selectedClients": "records in geselecteerde klantscopes",
       "sameTeam": "records die eigendom zijn van hetzelfde team",
       "selectedBoards": "records op geselecteerde borden",
-      "sameVisibilityGroup": "records from the same visibility group"
+      "sameVisibilityGroup": "records voor contacten in de zichtbaarheidsgroep of rapportagehiërarchie van de kijker, inclusief directe en indirecte ondergeschikten"
     },
     "constraintSummaries": {
       "notSelfApprover": "blokkeert zelfgoedkeuring",

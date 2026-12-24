@@ -250,35 +250,138 @@ export async function projectReadableServiceRequestRows<T extends ServiceRequest
   });
 }
 
-/**
- * Narrow a tenant-scoped service-request query before count/pagination. Falls
- * back to per-row kernel decisions when a policy cannot be represented in SQL.
- */
-export async function narrowServiceRequestQueryToReadable(
+const AUTHORIZATION_BATCH_SIZE = 64;
+
+function prepareServiceRequestQuery(
+  scope: ServiceRequestReadScope,
+  builder: Knex.QueryBuilder,
+  alias: string
+) {
+  // Keep the tenant and caller predicates on both the candidate and display query.
+  // A compiler that reports unsupported may already have added partial rules.
+  const compiled = builder.clone();
+  const { supported } = compileServiceRequestRowAdmission(compiled, scope, alias);
+  if (supported) return { query: compiled, needsEvaluation: serviceRequestHasRowPolicies(scope) };
+
+  const query = builder.clone();
+  applyBaseServiceRequestVisibility(query, scope.contactVisibility, alias);
+  return { query, needsEvaluation: true };
+}
+
+async function* scanReadableServiceRequestIds(
+  trx: Knex | Knex.Transaction,
+  scope: ServiceRequestReadScope,
+  query: Knex.QueryBuilder,
+  alias: string,
+  newestFirst: boolean
+): AsyncGenerator<string[]> {
+  if (scope.contactVisibility === null) return;
+  const id = `${alias}.submission_id`;
+  const createdAt = `${alias}.created_at`;
+  const candidates = query.clone().select([
+    id, `${alias}.client_id`, `${alias}.contact_id`,
+    `${alias}.submitted_by_user_id`, `${alias}.requester_user_id`,
+  ]).limit(AUTHORIZATION_BATCH_SIZE);
+
+  if (newestFirst) {
+    // Preserve PostgreSQL's timestamp precision across a page boundary.
+    candidates.select(trx.raw('??::text as authorization_created_at', [createdAt]))
+      .orderBy(createdAt, 'desc').orderBy(id, 'desc');
+  } else {
+    candidates.orderBy(id, 'asc');
+  }
+
+  let cursor: (ServiceRequestAuthorizationRow & { authorization_created_at: string }) | undefined;
+  for (;;) {
+    const batch = candidates.clone();
+    if (cursor) {
+      if (newestFirst) {
+        batch.whereRaw('(??, ??) < (?::timestamptz, ?::uuid)', [
+          createdAt, id, cursor.authorization_created_at, cursor.submission_id,
+        ]);
+      } else {
+        batch.where(id, '>', cursor.submission_id);
+      }
+    }
+    const rows: Array<ServiceRequestAuthorizationRow & { authorization_created_at: string }> = await batch;
+    const decided = await decideServiceRequestRows(trx, scope, rows);
+    const readable = decided.flatMap(({ row, decision }) =>
+      projectReadableRecord('service_request_submission', { submission_id: row.submission_id }, decision.redactedFields)
+        ? [row.submission_id]
+        : []
+    );
+    if (readable.length > 0) yield readable;
+    if (rows.length < AUTHORIZATION_BATCH_SIZE) break;
+    cursor = rows[rows.length - 1];
+  }
+}
+
+/** Count admitted identities without retrieving display fields or collecting submission IDs. */
+export async function countReadableServiceRequests(
   trx: Knex | Knex.Transaction,
   scope: ServiceRequestReadScope,
   builder: Knex.QueryBuilder,
-  alias: string = 'submission'
-): Promise<void> {
-  if (!serviceRequestHasRowPolicies(scope) && compileServiceRequestRowAdmission(builder.clone(), scope, alias).supported) {
-    compileServiceRequestRowAdmission(builder, scope, alias);
-    return;
+  alias = 'submission'
+): Promise<number> {
+  const { query, needsEvaluation } = prepareServiceRequestQuery(scope, builder, alias);
+  if (!needsEvaluation) {
+    const [row] = await query.count('* as count');
+    return Number(row.count);
   }
 
-  const candidates = (await builder
-    .clone()
-    .clearSelect()
-    .clearOrder()
-    .clear('limit')
-    .clear('offset')
-    .distinctOn(`${alias}.submission_id`)
-    .select(`${alias}.*`)) as Array<ServiceRequestAuthorizationRow & Record<string, any>>;
-  const readable = await projectReadableServiceRequestRows(trx, scope, candidates);
-  if (readable.length === 0) {
-    builder.whereRaw('1 = 0');
-  } else {
-    builder.whereIn(`${alias}.submission_id`, readable.map((row) => row.submission_id));
+  let count = 0;
+  for await (const ids of scanReadableServiceRequestIds(trx, scope, query, alias, false)) {
+    count += ids.length;
   }
+  return count;
+}
+
+interface ServiceRequestReadOptions<T> {
+  columns: readonly string[];
+  newestFirst?: boolean;
+  limit?: number;
+  /** Supply fields derived by the caller that must also participate in projection. */
+  prepareProjection?: (row: T) => T;
+}
+
+/**
+ * Read and project rows from a tenant-scoped submission query. Supply filters
+ * and one-to-one joins on the builder, and apply ordering and limits here so
+ * authorization precedes pagination.
+ */
+export async function selectReadableServiceRequests<T extends ServiceRequestAuthorizationRow>(
+  trx: Knex | Knex.Transaction,
+  scope: ServiceRequestReadScope,
+  builder: Knex.QueryBuilder,
+  { columns, newestFirst = false, limit, prepareProjection }: ServiceRequestReadOptions<T>,
+  alias = 'submission'
+): Promise<T[]> {
+  if (limit === 0) return [];
+  const { query, needsEvaluation } = prepareServiceRequestQuery(scope, builder, alias);
+  const id = `${alias}.submission_id`;
+  const select = (source: Knex.QueryBuilder, size?: number) => {
+    source.select(columns);
+    if (newestFirst) source.orderBy(`${alias}.created_at`, 'desc').orderBy(id, 'desc');
+    if (size !== undefined) source.limit(size);
+    return source;
+  };
+  if (!needsEvaluation) {
+    const rows: T[] = await select(query, limit);
+    return prepareProjection ? rows.map(prepareProjection) : rows;
+  }
+
+  const result: T[] = [];
+  for await (const ids of scanReadableServiceRequestIds(trx, scope, query, alias, newestFirst)) {
+    for (let offset = 0; offset < ids.length;) {
+      const selectedIds = ids.slice(offset, limit === undefined ? undefined : offset + limit - result.length);
+      const rows: T[] = await select(query.clone().whereIn(id, selectedIds));
+      const projected = await projectReadableServiceRequestRows(trx, scope, prepareProjection ? rows.map(prepareProjection) : rows);
+      result.push(...projected);
+      if (result.length === limit) return result;
+      offset += selectedIds.length;
+    }
+  }
+  return result;
 }
 
 export async function readableServiceRequestIds(
@@ -286,10 +389,19 @@ export async function readableServiceRequestIds(
   scope: ServiceRequestReadScope,
   ids: readonly string[]
 ): Promise<Set<string>> {
-  if (ids.length === 0) return new Set();
-  const query = tenantDb(trx, scope.tenant).table('service_request_submissions as submission');
-  query.whereIn('submission.submission_id', [...ids]);
-  await narrowServiceRequestQueryToReadable(trx, scope, query, 'submission');
-  const rows = (await query.select('submission.submission_id')) as Array<{ submission_id: string }>;
-  return new Set(rows.map((row) => row.submission_id));
+  const readable = new Set<string>();
+  for (let offset = 0; offset < ids.length; offset += AUTHORIZATION_BATCH_SIZE) {
+    const query = tenantDb(trx, scope.tenant).table('service_request_submissions as submission')
+      .whereIn('submission.submission_id', ids.slice(offset, offset + AUTHORIZATION_BATCH_SIZE));
+    const prepared = prepareServiceRequestQuery(scope, query, 'submission');
+    if (prepared.needsEvaluation) {
+      for await (const batch of scanReadableServiceRequestIds(trx, scope, prepared.query, 'submission', false)) {
+        batch.forEach(id => readable.add(id));
+      }
+    } else {
+      const rows: Array<{ submission_id: string }> = await prepared.query.select('submission.submission_id');
+      rows.forEach(row => readable.add(row.submission_id));
+    }
+  }
+  return readable;
 }

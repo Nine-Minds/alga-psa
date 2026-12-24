@@ -8,7 +8,7 @@ import {
 } from './kernel';
 import {
   createServiceRequestRelationshipSqlAdapter,
-  narrowServiceRequestQueryToReadable,
+  compileServiceRequestRowAdmission,
   projectReadableServiceRequestRows,
   serviceRequestHasRowPolicies,
   toServiceRequestAuthorizationRecord,
@@ -88,9 +88,9 @@ describe('service request read authorization helper', () => {
     expect(sql).toContain('"submission"."contact_id" in (\'contact-1\', \'contact-2\', \'contact-3\')');
   });
 
-  it('narrows SQL for contact/group visibility client-side without a subject', async () => {
+  it('narrows SQL for contact/group visibility client-side without a subject', () => {
     const builder = db('service_request_submissions as submission').select('*');
-    await narrowServiceRequestQueryToReadable(db as any, scope(), builder, 'submission');
+    expect(compileServiceRequestRowAdmission(builder, scope()).supported).toBe(true);
     const sql = builder.toString();
     expect(sql).toContain('"submission"."client_id" = \'client-1\'');
     expect(sql).toContain('"submission"."contact_id" in (\'contact-1\', \'contact-2\', \'contact-3\')');

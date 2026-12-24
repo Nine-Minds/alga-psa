@@ -7,9 +7,7 @@ import {
 } from './submissionAudit';
 import { normalizeBasicFormSchema } from './formSchema';
 import {
-  narrowServiceRequestQueryToReadable,
-  projectReadableServiceRequestRows,
-  serviceRequestHasRowPolicies,
+  selectReadableServiceRequests,
   type ServiceRequestAuthorizationRow,
   type ServiceRequestReadScope,
 } from '@alga-psa/authorization/serviceRequestReadAuthorization';
@@ -397,10 +395,8 @@ export async function listClientServiceRequestSubmissions(
     type: 'left',
     rootTenantColumn: 'submission.tenant',
   });
-  await narrowServiceRequestQueryToReadable(knex, readScope, query, 'submission');
-  const rawRows = (await query
-    .orderBy('submission.created_at', 'desc')
-    .select(
+  const authorizedRows = await selectReadableServiceRequests(knex, readScope, query, {
+    columns: [
       'submission.submission_id',
       'submission.request_name',
       'submission.execution_status',
@@ -410,12 +406,10 @@ export async function listClientServiceRequestSubmissions(
       'submission.client_id',
       'submission.contact_id',
       'submission.requester_user_id',
-      'submission.submitted_by_user_id'
-    )) as Array<Record<string, any>>;
-
-  const authorizedRows = serviceRequestHasRowPolicies(readScope)
-    ? await projectReadableServiceRequestRows(knex, readScope, rawRows as any)
-    : rawRows;
+      'submission.submitted_by_user_id',
+    ],
+    newestFirst: true,
+  });
 
   return authorizedRows.map((row) => {
     const {
@@ -452,23 +446,17 @@ export async function getClientServiceRequestSubmissionSuccessMessage(
   query.where({
     'submission.submission_id': submissionId,
   });
-  await narrowServiceRequestQueryToReadable(knex, readScope, query, 'submission');
-  const rawRow = (await query
-    .first(
+  const [row] = await selectReadableServiceRequests(knex, readScope, query, {
+    columns: [
       'submission.submission_id',
       'submission.client_id',
       'submission.contact_id',
       'submission.requester_user_id',
       'submission.submitted_by_user_id',
-      'version.form_schema_snapshot'
-    )) as Record<string, any> | undefined;
-
-  if (!rawRow) {
-    return null;
-  }
-  const row = serviceRequestHasRowPolicies(readScope)
-    ? (await projectReadableServiceRequestRows(knex, readScope, [rawRow] as any))[0]
-    : rawRow;
+      'version.form_schema_snapshot',
+    ],
+    limit: 1,
+  });
   if (!row || !Object.prototype.hasOwnProperty.call(row, 'form_schema_snapshot')) {
     return null;
   }
@@ -496,9 +484,12 @@ export async function getClientServiceRequestSubmissionDetail(
   query.where({
     'submission.submission_id': submissionId,
   });
-  await narrowServiceRequestQueryToReadable(knex, readScope, query, 'submission');
-  const rawRow = (await query
-    .first(
+  type DetailRow = ServiceRequestAuthorizationRow & Pick<ServiceRequestClientSubmissionDetail, 'execution_status'> & {
+    audit_actor_name?: boolean;
+    audit_events?: boolean;
+  };
+  const [authorizedRow] = await selectReadableServiceRequests<DetailRow>(knex, readScope, query, {
+    columns: [
       'submission.submission_id',
       'submission.request_name',
       'submission.submitted_payload',
@@ -510,17 +501,12 @@ export async function getClientServiceRequestSubmissionDetail(
       'submission.created_ticket_id',
       'ticket.ticket_number',
       'submission.created_at as submitted_at',
-      'version.form_schema_snapshot'
-    )) as (ServiceRequestAuthorizationRow & Pick<ServiceRequestClientSubmissionDetail, 'execution_status'>) | undefined;
-
-  if (!rawRow) {
-    return null;
-  }
-  // Joined history fields use the same redaction decision as the submission.
-  const detailRow = { ...rawRow, audit_actor_name: true, audit_events: true };
-  const authorizedRow = serviceRequestHasRowPolicies(readScope)
-    ? (await projectReadableServiceRequestRows(knex, readScope, [detailRow]))[0]
-    : detailRow;
+      'version.form_schema_snapshot',
+    ],
+    limit: 1,
+    // Joined history fields use the same redaction decision as the submission.
+    prepareProjection: row => ({ ...row, audit_actor_name: true, audit_events: true }),
+  });
   if (!authorizedRow) {
     return null;
   }

@@ -380,7 +380,7 @@
       "selectedClients": "Datensätze in ausgewählten Kundenbereichen",
       "sameTeam": "Datensätze im Besitz desselben Teams",
       "selectedBoards": "Datensätze in ausgewählten Boards",
-      "sameVisibilityGroup": "records from the same visibility group"
+      "sameVisibilityGroup": "Datensätze für Kontakte in der Sichtbarkeitsgruppe oder Berichtshierarchie der betrachtenden Person, einschließlich direkt und indirekt unterstellter Kontakte"
     },
     "constraintSummaries": {
       "notSelfApprover": "verhindert Selbstgenehmigung",

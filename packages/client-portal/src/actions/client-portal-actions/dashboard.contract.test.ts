@@ -23,7 +23,7 @@ describe('dashboard action contract', () => {
   });
 
   it('keeps service request fields in their canonical form through projection', () => {
-    expect(source).toContain('projectReadableServiceRequestRows(trx, readScope, serviceRequests)');
+    expect(source).toContain('selectReadableServiceRequests<RecentServiceRequestActivityRow>');
     expect(source).not.toMatch(/request_name as name|execution_status as status/i);
   });
 
