@@ -274,8 +274,9 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     });
   }
 
-  async function recordResolution(f: Awaited<ReturnType<typeof fixture>>, outcome: 'won' | 'lost') {
-    const disputeId = 'resolved-dispute';
+  async function recordResolution(
+    f: Awaited<ReturnType<typeof fixture>>, outcome: 'won' | 'lost', disputeId = 'resolved-dispute',
+  ) {
     const amount = 5000;
     const lost = outcome === 'lost' ? await f.settle(amount, 'dispute_lost', f.ids) : null;
     const transactionId = lost?.transactionId ?? 'dispute-win';
@@ -471,6 +472,8 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
         event_id: eventId, dedupe_key: eventId, conflict_kind: 'identity', detail: 'Resolved fixture event',
         status: 'resolved', resolved_at: date,
       });
+      expectUnresolvedEvidence(await f.quote(req, source));
+      await f.db.table('algapay_event_inbox').where({ event_id: eventId }).update({ status: 'applied' });
       expect(success(await f.quote(req, source))).toEqual(before);
     },
   );
@@ -872,6 +875,128 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     },
   );
 
+  it.each([
+    'algapay_transaction_id', 'algapay_original_transaction_id', 'algapay_allocation_id',
+    'loss transaction', 'loss payment',
+  ] as const)('checks cross-invoice ownership on a reversal (%s)', async field => {
+    const a = await fixture();
+    const req = request('credit', 1000, 0, a.itemId);
+    const dispute = field === 'loss transaction' || field === 'loss payment';
+    const win = dispute ? await recordResolution(a, 'won') : undefined;
+    const before = success(await a.quote(req));
+    for (const isolated of [true, false]) {
+      const b = await fixture(50000, false, isolated ? undefined : a.ids.connectionId, a.tenant);
+      const reversal = dispute ? await recordResolution(b, 'lost', 'other-dispute')
+        : await b.settle(4000, 'payment_return', b.ids);
+      const quoteB = () => b.quote(request('credit', 1000, 0, b.itemId));
+      const beforeB = success(await quoteB());
+      expect(success(await a.quote(req))).toEqual(before);
+      const transaction = b.db.table('algapay_transaction_identities')
+        .where({ connection_id: b.ids.connectionId, transaction_id: reversal.transactionId });
+      const posting = await transaction.clone().first();
+      const target = field === 'loss transaction' ? transaction : b.db.table('invoice_payments')
+        .where({ payment_id: posting.metadata.alga_payment_id });
+      const { metadata } = await target.clone().first();
+      const claim = win ? { algapay_dispute_id: win.disputeId }
+        : { [field]: field === 'algapay_allocation_id' ? a.ids.allocationId : a.ids.transactionId };
+      await target.clone().update({ metadata: { ...metadata, ...claim } });
+      expectUnresolvedEvidence(await quoteB());
+      if (isolated) expect(success(await a.quote(req))).toEqual(before);
+      else expectUnresolvedEvidence(await a.quote(req));
+      await target.update({ metadata });
+      expect(success(await a.quote(req))).toEqual(before);
+      expect(success(await quoteB())).toEqual(beforeB);
+    }
+  });
+
+  it.each(['payment', 'return', 'win'])('checks a command claiming another invoice’s %s transaction', async kind => {
+    const a = await fixture();
+    const commandId = await a.command(3000, 'succeeded', { remote_transaction_id: randomUUID() });
+    const command = a.db.table('algapay_command_outbox').where({ command_id: commandId });
+    const { payload } = await command.clone().first();
+    const quoteA = () => a.quote(request('credit', 47000, 0, a.itemId));
+    const before = success(await quoteA());
+    expect(before.capacity.payment.remaining).toBe(47000);
+    for (const isolated of [true, false]) {
+      const b = await fixture(50000, false, isolated ? undefined : a.ids.connectionId, a.tenant);
+      const posting = kind === 'win' ? await recordResolution(b, 'won')
+        : kind === 'return' ? await b.settle(4000, 'payment_return', b.ids) : b.ids;
+      const quoteB = () => b.quote(request('credit', 1000, 0, b.itemId));
+      const beforeB = success(await quoteB());
+      await command.clone().update({ payload: { ...payload, remote_transaction_id: posting.transactionId } });
+      if (isolated) {
+        expect(success(await quoteA()).capacity.payment.remaining).toBe(47000);
+        expect(success(await quoteB())).toEqual(beforeB);
+      } else {
+        expectUnresolvedEvidence(await quoteA());
+        expectUnresolvedEvidence(await quoteB());
+      }
+      await command.clone().update({ payload });
+      expect(success(await quoteA())).toEqual(before);
+      expect(success(await quoteB())).toEqual(beforeB);
+    }
+  });
+
+  it('requires consistent status on a command-free applied refund failure', async () => {
+    const f = await fixture();
+    const req = request('credit', 50000, 0, f.itemId);
+    const before = success(await f.quote(req));
+    const transactionId = randomUUID();
+    const metadata = await applyRefundFailure(f, transactionId);
+    const failure = f.db.table('algapay_transaction_identities').where({ transaction_id: transactionId });
+    await failure.clone().update({ delegation_id: null });
+    expect(success(await f.quote(req))).toEqual(before);
+    await failure.clone().update({ metadata: { ...metadata, status: 'succeeded' } });
+    expectUnresolvedEvidence(await f.quote(req));
+    await failure.clone().update({ metadata });
+    expect(success(await f.quote(req))).toEqual(before);
+    await failure.update({ metadata: {} });
+    expect(success(await f.quote(req))).toEqual(before);
+  });
+
+  it.each(['request_id', 'payment_id'])('holds received events linked only by %s', async field => {
+    const f = await fixture();
+    const requestId = 'Request-' + randomUUID();
+    await f.db.table('algapay_invoice_delegations').where({ delegation_id: f.delegation })
+      .update({ remote_request_id: requestId });
+    const quote = () => f.quote(request('credit', 50000, 0, f.itemId));
+    const before = success(await quote());
+    const eventId = randomUUID();
+    const identity = field === 'request_id' ? requestId : f.ids.remotePaymentId;
+    const claim = (id: string) => field === 'request_id' ? { request_id: id, payload: {} } : { payload: { payment_id: id } };
+    await f.db.table('algapay_event_inbox').insert({
+      tenant: f.tenant, connection_id: await addUnappliedConnection(f), event_id: eventId, event_type: 'refund.failed',
+      status: 'received', sequence: 1, schema_version: 1, occurred_at: date, ...claim(identity),
+    });
+    const event = f.db.table('algapay_event_inbox').where({ event_id: eventId });
+    expect(success(await quote())).toEqual(before);
+    await event.clone().update({ connection_id: f.ids.connectionId, ...claim(randomUUID()) });
+    expect(success(await quote())).toEqual(before);
+    await event.clone().update(claim(identity));
+    expectUnresolvedEvidence(await quote());
+    await event.update({ status: 'applied' });
+    expect(success(await quote())).toEqual(before);
+  });
+
+  it('scopes invoice-only discrepancies to a settlement connection', async () => {
+    const f = await fixture();
+    const req = request('credit', 50000, 0, f.itemId);
+    const before = success(await f.quote(req));
+    const otherConnection = await addUnappliedConnection(f);
+    await f.db.table('algapay_reconciliation_discrepancies').insert({
+      tenant: f.tenant, connection_id: otherConnection, invoice_id: f.ids.invoiceId,
+      dedupe_key: 'invoice-only', conflict_kind: 'identity', detail: 'Invoice mismatch', status: 'open',
+    });
+    expect(await f.quote(req)).toEqual({ kind: 'quoted', quote: before });
+    const conflict = f.db.table('algapay_reconciliation_discrepancies').where({ dedupe_key: 'invoice-only' });
+    await conflict.clone().update({ connection_id: f.ids.connectionId });
+    expectUnresolvedEvidence(await f.quote(req));
+    await conflict.clone().update({ conflict_kind: 'payout_failed' });
+    expect(success(await f.quote(req))).toEqual(before);
+    await conflict.update({ conflict_kind: 'identity', status: 'resolved', resolved_at: date });
+    expect(success(await f.quote(req))).toEqual(before);
+  });
+
   async function applyRefundFailure(a: Awaited<ReturnType<typeof fixture>>, failureId: string, refundId?: string, source = a.ids) {
     const metadata = { payment_id: source.remotePaymentId, status: 'failed', refund_id: refundId };
     await a.db.table('algapay_transaction_identities').insert({
@@ -1267,18 +1392,15 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
         for (const inconsistent of [
           { amount: 6000 },
           { payment_id: randomUUID() },
+          { original_transaction_id: randomUUID() },
           { remote_transaction_id: randomUUID() },
         ]) {
           await bridgeCommand.clone().update({ payload: { ...payload, ...inconsistent } });
           // The refund-only acknowledgment still claims the failure ID on its own.
           expectUnresolvedEvidence(await otherInvoice.quote(failureReq));
           await refundOnly.clone().update({ payload: { ...independent, remote_refund_id: randomUUID() } });
-          if ('remote_transaction_id' in inconsistent) {
-            // A fresh transaction is itself a pending claim, not a posting alias.
-            expectUnresolvedEvidence(await otherInvoice.quote(failureReq));
-          } else {
-            expect(success(await otherInvoice.quote(failureReq))).toEqual(failureBefore);
-          }
+          expectUnresolvedEvidence(await f.quote(req));
+          expectUnresolvedEvidence(await otherInvoice.quote(failureReq));
           await refundOnly.clone().update({ payload: independent });
         }
         await bridgeCommand.update({ payload });
@@ -1294,7 +1416,8 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
           { original_transaction_id: randomUUID() },
         ]) {
           await command.clone().update({ payload: { ...payload, ...inconsistent } });
-          expect(success(await f.quote(req))).toEqual(before);
+          expectUnresolvedEvidence(await f.quote(req));
+          expectUnresolvedEvidence(await otherInvoice.quote(failureReq));
         }
         // A fresh transaction cannot identify the failure. It still independently
         // claims the posted refund until the refund ID also changes.
@@ -1671,6 +1794,9 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
   });
 
   it.each([
+    ['posted refund', 'original_transaction_id', 'refund.failed', 47000],
+    ['refund acknowledgment', 'original_transaction_id', 'refund.failed', 47000],
+    ['won dispute', 'original_transaction_id', 'dispute.resolved', 50000],
     ['posted refund', 'refund_id', 'refund.failed', 47000],
     ['won dispute', 'dispute_id', 'dispute.resolved', 50000],
     ['settlement', 'transaction_id', 'payment.succeeded', 50000],
@@ -1714,7 +1840,7 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     } else if (history === 'posted refund') {
       const refund = await f.settle(3000, 'refund', f.ids);
       await linkRepayment(f, refund, 3000);
-      identity = field === 'allocation_id' ? refund.allocationId : refund.refundId;
+      identity = field === 'allocation_id' ? refund.allocationId : field === 'refund_id' ? refund.refundId : refund.transactionId;
     } else if (history === 'settlement') {
       identity = field === 'allocation_id' ? f.ids.allocationId : f.ids.transactionId;
     } else if (history === 'won dispute' || history === 'dispute opening') {
@@ -1780,16 +1906,15 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     expect.soft(conflict).toMatchObject({ kind: 'unavailable', code: 'unresolved_evidence' });
     expect.soft(conflict).not.toHaveProperty('quote');
 
-    if (field === 'allocation_id' || eventType === 'payment.failed') {
-      await f.db.table('algapay_event_inbox')
-        .where({ connection_id: f.ids.connectionId, event_id: eventId }).update({ status: 'applied' });
-    } else {
+    if (field !== 'allocation_id' && eventType !== 'payment.failed') {
       await f.db.table('algapay_reconciliation_discrepancies').insert({
         tenant: f.tenant, connection_id: f.ids.connectionId, invoice_id: f.ids.invoiceId, delegation_id: f.delegation,
         event_id: eventId, dedupe_key: eventId, conflict_kind: 'identity', detail: 'Resolved fixture event',
         status: 'resolved', resolved_at: date,
       });
+      expectUnresolvedEvidence(await f.quote(req));
     }
+    await f.db.table('algapay_event_inbox').where({ event_id: eventId }).update({ status: 'applied' });
     expect(success(await f.quote(req))).toEqual(before);
   });
 
@@ -2017,6 +2142,9 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     await f.command(1000, 'succeeded', { remote_refund_id: 'awaiting-event', remote_transaction_id: 'awaiting-transaction' });
     await f.command(400, 'succeeded');
     const exact = request('credit', 33500, 0, f.itemId);
+    expectUnresolvedEvidence(await f.quote(exact));
+    await f.db.table('algapay_reconciliation_discrepancies').where({ dedupe_key: 'dispute:lost' })
+      .update({ status: 'resolved', resolved_at: date });
     const result = success(await f.quote(exact));
     expect(result.capacity.payment).toMatchObject({ reversed: 12000, legacyPending: 4500, remaining: 33500 });
     expect(result.current).toMatchObject({ netPaid: 38000, amountDue: 12000 });
@@ -2206,7 +2334,10 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
         dedupe_key: `dispute:${disputeId}`, conflict_kind: 'dispute_opened', detail: 'Late opening', status: 'open',
         actual_amount_minor: amount, actual_currency: currency,
       });
-      expect(success(await f.quote(req)).capacity.payment).toMatchObject({ reversed, pending: 0, remaining: 50000 - reversed });
+      expectUnresolvedEvidence(await f.quote(req));
+      await f.db.table('algapay_reconciliation_discrepancies').where({ dedupe_key: `dispute:${disputeId}` })
+        .update({ status: 'resolved', resolved_at: date });
+      expect(await f.quote(req)).toEqual(result);
     } else {
       expect(result).toMatchObject({ kind: 'unavailable', code: 'unresolved_evidence' });
     }
@@ -2384,7 +2515,7 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     await f.db.table('algapay_reconciliation_discrepancies').insert({
       tenant: f.tenant, connection_id: f.ids.connectionId, original_transaction_id: f.ids.transactionId,
       transaction_id: transactionId, allocation_id: allocationId, actual_amount_minor: amount, actual_currency: currency,
-      dedupe_key: `dispute:${disputeId}`, conflict_kind: 'dispute_opened', detail: 'Late opening', status: 'open',
+      dedupe_key: `dispute:${disputeId}`, conflict_kind: 'dispute_opened', detail: 'Late opening', status: 'resolved', resolved_at: date,
     });
     return { transactionId, allocationId };
   }
@@ -2408,11 +2539,10 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     const event = f.db.table('algapay_event_inbox').where({ event_id: eventId });
     await event.clone().update({ connection_id: f.ids.connectionId });
     expectUnresolvedEvidence(await quote());
-    // Resolving the opening does not resolve this separate inbox event.
+    // A resolved opening still identifies the allocation for a separate inbox event.
     const opening = f.db.table('algapay_reconciliation_discrepancies')
       .where({ connection_id: f.ids.connectionId, dedupe_key: `dispute:${disputeId}` });
-    await opening.clone().update({ status: 'resolved', resolved_at: date });
-    expectUnresolvedEvidence(await quote());
+
     await opening.clone().update({ actual_amount_minor: amount + 1 });
     expect(success(await quote())).toEqual(before);
     await opening.update({ actual_amount_minor: amount });
@@ -2495,7 +2625,7 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
         actual_amount_minor: amount, actual_currency: currency,
       });
       const req = request('credit', 50000, 0, f.itemId);
-      expect(success(await f.quote(req)).capacity.payment).toMatchObject({ reversed: 0, pending: 0, remaining: 50000 });
+      expectUnresolvedEvidence(await f.quote(req));
 
       // The matching original transaction keeps both rows in scope if their ownership fields change.
       if (evidence === 'opening delegation') {
@@ -2535,11 +2665,13 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     });
     const req = request('credit', 1000, 0, f.itemId);
     const expectedCapacity = { reversed: 5000, pending: 0, remaining: 45000 };
-    expect(success(await f.quote(req)).capacity.payment).toMatchObject(expectedCapacity);
+    expectUnresolvedEvidence(await f.quote(req));
 
     const discrepancy = discrepancies.where({ connection_id: f.ids.connectionId, dedupe_key: dedupeKey });
     if (field === 'optional fields absent') {
       await discrepancy.update({ actual_amount_minor: null, actual_currency: null, original_transaction_id: null });
+      expectUnresolvedEvidence(await f.quote(req));
+      await discrepancy.clone().update({ status: 'resolved', resolved_at: date });
       expect(success(await f.quote(req)).capacity.payment).toMatchObject(expectedCapacity);
     } else {
       const contradictions = {
