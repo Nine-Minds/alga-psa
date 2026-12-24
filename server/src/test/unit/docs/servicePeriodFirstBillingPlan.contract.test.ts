@@ -197,6 +197,20 @@ const servicePeriodPostInventoryRefs = new Set([
   // alga-2026-0003661: marketplace fixed-text guard renders the contract panel with a
   // pricing preview fixture that carries service-period bounds.
   'server/src/test/unit/components/integrations/marketplaceHardcodedText.test.tsx',
+  // alga-2026-0003661: the template designer's field labels are keyed by binding path,
+  // so the invoicing locale files name the item service-period fields.
+  'server/public/locales/af/msp/invoicing.json',
+  'server/public/locales/de/msp/invoicing.json',
+  'server/public/locales/en/msp/invoicing.json',
+  'server/public/locales/es/msp/invoicing.json',
+  'server/public/locales/fr/msp/invoicing.json',
+  'server/public/locales/it/msp/invoicing.json',
+  'server/public/locales/nl/msp/invoicing.json',
+  'server/public/locales/pl/msp/invoicing.json',
+  'server/public/locales/pt/msp/invoicing.json',
+  'server/public/locales/sv/msp/invoicing.json',
+  'server/public/locales/xx/msp/invoicing.json',
+  'server/public/locales/yy/msp/invoicing.json',
   // Hot-path budget clock regression evaluates the calendar month-end close policy
   // against an arrears window carrying service-period bounds.
   'server/src/test/contract/hotPathQueryBudget.db.test.ts',
