@@ -1,0 +1,160 @@
+[
+  {
+    "id": "F001",
+    "description": "Teams settings store validated per-tenant app branding (text limits, HTTPS links, hex color, icons)",
+    "implemented": false,
+    "prdRefs": [
+      "FR1"
+    ]
+  },
+  {
+    "id": "F002",
+    "description": "Manifest uses branding with fallback to today's values; id, botId and webApplicationInfo unchanged",
+    "implemented": false,
+    "prdRefs": [
+      "FR2",
+      "FR5"
+    ]
+  },
+  {
+    "id": "F003",
+    "description": "Package includes validated custom icons, with a generated white monogram outline when none is uploaded",
+    "implemented": false,
+    "prdRefs": [
+      "FR3"
+    ]
+  },
+  {
+    "id": "F004",
+    "description": "Package version increases only when the manifest or icons change",
+    "implemented": false,
+    "prdRefs": [
+      "FR4"
+    ]
+  },
+  {
+    "id": "F005",
+    "description": "Customer-visible bot and card text uses the branded short name",
+    "implemented": false,
+    "prdRefs": [
+      "FR6"
+    ]
+  },
+  {
+    "id": "F006",
+    "description": "Branding settings UI with limits, suggestions from portal branding, preview and stale-package warning",
+    "implemented": false,
+    "prdRefs": [
+      "FR1",
+      "FR4"
+    ]
+  },
+  {
+    "id": "F007",
+    "description": "teams_customer_channels table with tenant registration and Citus distribution",
+    "implemented": false,
+    "prdRefs": [
+      "FR7"
+    ]
+  },
+  {
+    "id": "F008",
+    "description": "Admin can link, list and unlink customer channels; requires channel_bot",
+    "implemented": false,
+    "prdRefs": [
+      "FR7",
+      "FR8"
+    ]
+  },
+  {
+    "id": "F009",
+    "description": "Linking is refused when a board notification rule targets the channel",
+    "implemented": false,
+    "prdRefs": [
+      "FR9"
+    ]
+  },
+  {
+    "id": "F010",
+    "description": "Guests can submit tickets in a linked channel, always filed under the linked client",
+    "implemented": false,
+    "prdRefs": [
+      "FR10",
+      "FR11",
+      "FR17"
+    ]
+  },
+  {
+    "id": "F011",
+    "description": "Contact attached only when it belongs to the linked client; otherwise sender details are recorded",
+    "implemented": false,
+    "prdRefs": [
+      "FR12",
+      "FR13"
+    ]
+  },
+  {
+    "id": "F012",
+    "description": "Only the original author can submit a confirmation card; submission is idempotent",
+    "implemented": false,
+    "prdRefs": [
+      "FR14",
+      "FR15"
+    ]
+  },
+  {
+    "id": "F013",
+    "description": "Channel replies contain only ticket number, client name and the sender's own text",
+    "implemented": false,
+    "prdRefs": [
+      "FR16"
+    ]
+  },
+  {
+    "id": "F014",
+    "description": "Technician commands, natural-language intents and card actions are refused in linked channels, and lookup failure runs nothing",
+    "implemented": false,
+    "prdRefs": [
+      "FR18",
+      "FR20",
+      "FR21",
+      "FR22"
+    ]
+  },
+  {
+    "id": "F015",
+    "description": "Ticket card delivery to linked channels is blocked in the provider and unavailable in the board rule picker",
+    "implemented": false,
+    "prdRefs": [
+      "FR19"
+    ]
+  },
+  {
+    "id": "F016",
+    "description": "Setup guide covers branding and customer channels",
+    "implemented": false,
+    "prdRefs": [
+      "FR1",
+      "FR7"
+    ]
+  },
+  {
+    "id": "F017",
+    "description": "Phase 2: ticket threads stored and public technician comments posted with retry",
+    "implemented": false,
+    "prdRefs": [
+      "FR23",
+      "FR24",
+      "FR27"
+    ]
+  },
+  {
+    "id": "F018",
+    "description": "Phase 2: guest replies in a ticket thread become customer comments without echo",
+    "implemented": false,
+    "prdRefs": [
+      "FR25",
+      "FR26"
+    ]
+  }
+]

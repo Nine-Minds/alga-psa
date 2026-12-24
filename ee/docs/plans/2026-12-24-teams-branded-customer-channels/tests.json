@@ -1,0 +1,153 @@
+[
+  {
+    "id": "T001",
+    "description": "Unit: branding validation rejects over-length names, non-HTTPS links, bad colors and invalid images",
+    "implemented": false,
+    "featureIds": [
+      "F001"
+    ]
+  },
+  {
+    "id": "T002",
+    "description": "Unit: manifest without branding matches today's output except version; with branding, ids are unchanged",
+    "implemented": false,
+    "featureIds": [
+      "F002"
+    ]
+  },
+  {
+    "id": "T003",
+    "description": "Unit: icons are 192x192 and 32x32 PNG, including the generated outline",
+    "implemented": false,
+    "featureIds": [
+      "F003"
+    ]
+  },
+  {
+    "id": "T004",
+    "description": "Unit: version is stable across repeated reads and increases after a name or icon change",
+    "implemented": false,
+    "featureIds": [
+      "F004"
+    ]
+  },
+  {
+    "id": "T005",
+    "description": "Unit: with branding set, no guest-visible message contains 'AlgaPSA'",
+    "implemented": false,
+    "featureIds": [
+      "F005"
+    ]
+  },
+  {
+    "id": "T006",
+    "description": "Component: branding form shows the name counter, fallbacks and stale-package warning",
+    "implemented": false,
+    "featureIds": [
+      "F006"
+    ]
+  },
+  {
+    "id": "T007",
+    "description": "DB integration: links are tenant-scoped, one client per channel, and removed with the tenant",
+    "implemented": false,
+    "featureIds": [
+      "F007",
+      "F008"
+    ]
+  },
+  {
+    "id": "T008",
+    "description": "DB integration: linking a channel targeted by a board rule is refused and names the rule",
+    "implemented": false,
+    "featureIds": [
+      "F009"
+    ]
+  },
+  {
+    "id": "T009",
+    "description": "DB integration: guest submission in a linked channel creates a ticket under the linked client; an inactive client is declined",
+    "implemented": false,
+    "featureIds": [
+      "F010"
+    ]
+  },
+  {
+    "id": "T010",
+    "description": "DB integration: a sender who is a contact of a different client gets a ticket under the linked client with no contact",
+    "implemented": false,
+    "featureIds": [
+      "F010",
+      "F011"
+    ]
+  },
+  {
+    "id": "T011",
+    "description": "Unit: another member pressing Submit creates nothing; a double press by the author creates one ticket",
+    "implemented": false,
+    "featureIds": [
+      "F012"
+    ]
+  },
+  {
+    "id": "T012",
+    "description": "Unit: every technician command, NL intent and card action in a linked channel, including inside a thread, returns no PSA data",
+    "implemented": false,
+    "featureIds": [
+      "F013",
+      "F014"
+    ]
+  },
+  {
+    "id": "T013",
+    "description": "Unit: link lookup failure runs no command",
+    "implemented": false,
+    "featureIds": [
+      "F014"
+    ]
+  },
+  {
+    "id": "T014",
+    "description": "DB integration: a board rule saved before linking cannot deliver a card; the delivery is recorded as skipped",
+    "implemented": false,
+    "featureIds": [
+      "F015"
+    ]
+  },
+  {
+    "id": "T015",
+    "description": "Unit: unlinked channels, group chats and personal guest intake behave as before",
+    "implemented": false,
+    "featureIds": [
+      "F010",
+      "F014"
+    ]
+  },
+  {
+    "id": "T016",
+    "description": "Manual (test tenant): branded package updates the installed app, shows the right name and icon, and a guest submits a ticket",
+    "implemented": false,
+    "featureIds": [
+      "F002",
+      "F003",
+      "F004",
+      "F010"
+    ]
+  },
+  {
+    "id": "T017",
+    "description": "DB integration (Phase 2): public comments post to the thread, internal notes do not, throttled posts are retried",
+    "implemented": false,
+    "featureIds": [
+      "F017"
+    ]
+  },
+  {
+    "id": "T018",
+    "description": "DB integration (Phase 2): a guest thread reply becomes one customer comment and is not echoed",
+    "implemented": false,
+    "featureIds": [
+      "F018"
+    ]
+  }
+]
