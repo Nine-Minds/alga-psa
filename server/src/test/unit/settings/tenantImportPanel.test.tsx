@@ -135,7 +135,7 @@ describe('the screens of a full tenant import', () => {
     actions.getTenantImport.mockResolvedValue({ ...view, review: review({ gaps: [], replaces, replacesChanged: true, fingerprint: 'other' }) });
     rerender(<TenantImportPanel onStateChanged={changed} details={details('2')} />);
     await waitFor(() => expect(said()).toContain('The import did not start, and nothing was imported.'));
-    expect(button('tenant-import-start-button')!.disabled).toBe(true);
+    await waitFor(() => expect(button('tenant-import-start-button')!.disabled).toBe(true));
   });
 
   it('offers no action to somebody who may only read', async () => {
