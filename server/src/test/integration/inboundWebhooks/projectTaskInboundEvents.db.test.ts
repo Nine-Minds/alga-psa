@@ -22,6 +22,7 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({
   publishWorkflowEvent: vi.fn(async (event: any) => { events.push(event); }),
 }));
 
+import { EventSchemas } from '@alga-psa/event-schemas';
 import { projectInboundActions } from '../../../../../packages/projects/src/actions/inboundActions';
 
 describe('project task events from inbound webhooks', () => {
@@ -52,6 +53,10 @@ describe('project task events from inbound webhooks', () => {
     expect(events[0].payload).toMatchObject({ taskId: result.entityId, title: 'Mirror' });
     expect(events[0].payload.createdByUserId).toBeUndefined();
     expect(events[0].ctx.actor).toBeUndefined();
+    // The bus accepts both without a user.
+    for (const { eventType, payload } of events) {
+      (EventSchemas as any)[eventType].parse({ id: uuidv4(), timestamp: new Date().toISOString(), eventType, payload: { ...payload, tenantId: world.tenant, occurredAt: new Date().toISOString() } });
+    }
   });
 
   it('announces a status change found by external id', async () => {
