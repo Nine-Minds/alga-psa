@@ -61,22 +61,32 @@ export function resolveTicketNumberMatches(
   if (!references.length) return new Set();
 
   const numbers = ticketNumbers.map((number) => compactTicketReference(number ?? ''));
-  for (const reference of references) {
-    if (numbers.includes(reference)) return new Set([reference]);
+  // When "Ticket" is unmarked, it may be either an email label or part of the
+  // identifier. Keep the literal identifier preference for that ambiguity.
+  if (!query.isExplicitLabel && query.literalReference !== query.reference && numbers.includes(query.literalReference)) {
+    return new Set([query.literalReference]);
+  }
+  if (!/^\d+$/.test(query.reference) && numbers.includes(query.reference)) {
+    return new Set([query.reference]);
   }
 
   if (query.isExplicitLabel && !/^\d+$/.test(query.reference)) {
-    // Use the query's final numeric component to distinguish a complete reference from a
-    // partial one. Complete references must not be stolen by a longer numeric identifier;
-    // partial references can still match longer identifiers. Short numeric searches remain
-    // substring matches below.
-    const queryYearSuffix = query.reference.match(/(?:19|20)\d{2}(\d*)$/)?.[1];
+    // The labeled year-only form is a documented partial reference. For other
+    // explicit references, an immediately continuing digit means the candidate
+    // is a different, longer ticket number.
+    const isYearOnlyPartial = /(?:19|20)\d{2}$/.test(query.reference);
+    const digitsAfterYear = query.reference.match(/(?:19|20)\d{2}(\d+)$/)?.[1].length;
+    const trailingDigits = digitsAfterYear ?? query.reference.match(/\d+$/)?.[0].length ?? 0;
+    const isCompleteReference = !isYearOnlyPartial && trailingDigits >= 7;
     return new Set(numbers.filter((number) => {
       const start = number.indexOf(query.reference);
-      if (start < 0 || start + query.reference.length >= number.length) return false;
-      return queryYearSuffix === undefined || queryYearSuffix.length < 7;
+      if (start < 0 || (isCompleteReference && start !== 0)) return false;
+      const nextCharacter = number[start + query.reference.length];
+      return !isCompleteReference || !nextCharacter || !/\d/.test(nextCharacter);
     }));
   }
 
+  // Unmarked digit queries are ordinary substring searches, including when one
+  // loaded number is an exact match and others contain the same digits.
   return new Set(numbers.filter((number) => references.some((reference) => number.includes(reference))));
 }

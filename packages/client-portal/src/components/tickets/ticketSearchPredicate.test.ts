@@ -218,6 +218,47 @@ describe('buildTicketSearchPredicate', () => {
   });
 
   it.each([
+    ['Ticket #TIC0002826', ['TIC00028260'], []],
+    ['Ticket #TIC-0002826', ['TIC00028260'], []],
+    ['Ticket #TIC 0002826', ['TIC00028260'], []],
+    ['Ticket #TIC0002826', ['TIC0002826', 'TIC00028260'], ['short']],
+    ['Ticket #TIC-0002826', ['TIC0002826', 'TIC00028260'], ['short']],
+    ['Ticket #TIC 0002826', ['TIC0002826', 'TIC00028260'], ['short']],
+    ['Ticket #ALGA-2026-0002826', ['ALGA-2026-00028260'], []],
+    ['Ticket #ALGA20260002826', ['ALGA-2026-00028260'], []],
+    ['Ticket #ALGA 2026 0002826', ['ALGA-2026-00028260'], []],
+    ['Ticket #ALGA-2026-0002826', ['ALGA-2026-0002826', 'ALGA-2026-00028260'], ['short']],
+    ['Ticket #ALGA20260002826', ['ALGA-2026-0002826', 'ALGA-2026-00028260'], ['short']],
+    ['Ticket #ALGA 2026 0002826', ['ALGA-2026-0002826', 'ALGA-2026-00028260'], ['short']],
+  ])('matches only expected row identities for %j with loaded numbers %j', (query, numbers, expectedIds) => {
+    const rows = numbers.map((ticket_number, index) => ({
+      id: index === 0 && ticket_number.endsWith('60') ? 'long' : 'short',
+      title: `Unrelated subject ${index}`,
+      ticket_number,
+      status_name: `Unrelated status ${index}`,
+      priority_name: `Unrelated priority ${index}`,
+    }));
+    expect(rows.filter(buildTicketSearchPredicate(query, rows)).map(({ id }) => id)).toEqual(expectedIds);
+  });
+
+  it('keeps exact numeric rows alongside every loaded ticket number containing those digits', () => {
+    const rows = [
+      { id: 'numeric', title: 'Unrelated subject', ticket_number: '2826', status_name: 'Unrelated state', priority_name: 'Unrelated priority' },
+      { id: 'alga', title: 'Unrelated subject', ticket_number: 'ALGA-2026-0002826', status_name: 'Unrelated state', priority_name: 'Unrelated priority' },
+    ];
+    expect(rows.filter(buildTicketSearchPredicate('2826', rows)).map(({ id }) => id)).toEqual(['numeric', 'alga']);
+    expect(rows.filter(buildTicketSearchPredicate('Ticket #ALGA-2026-0002826', rows)).map(({ id }) => id)).toEqual(['alga']);
+  });
+
+  it('keeps the labeled year partial across numbers that continue with digits', () => {
+    const rows = [
+      { id: 'alga', title: 'Unrelated subject', ticket_number: 'ALGA-2026-0002826', status_name: 'Unrelated state', priority_name: 'Unrelated priority' },
+      { id: 'ticket-alga', title: 'Unrelated subject', ticket_number: 'TICKET-ALGA-2026-0002826', status_name: 'Unrelated state', priority_name: 'Unrelated priority' },
+    ];
+    expect(rows.filter(buildTicketSearchPredicate('Ticket #ALGA-2026', rows)).map(({ id }) => id)).toEqual(['alga', 'ticket-alga']);
+  });
+
+  it.each([
     'TICKET-ALGA-2026-0002826',
     'TICKET ALGA 2026 0002826',
     'TICKETALGA20260002826',

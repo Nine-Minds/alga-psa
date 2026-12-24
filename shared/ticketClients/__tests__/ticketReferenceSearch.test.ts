@@ -120,4 +120,28 @@ describe('ticketReferenceSearch', () => {
     expect(matches('   ')).toBe(false);
     expect(ticketNumberMatchesQuery(null, parseTicketSearchQuery('2826'))).toBe(false);
   });
+
+  it.each([
+    ['Ticket #TIC0002826', ['TIC00028260'], []],
+    ['Ticket #TIC-0002826', ['TIC00028260'], []],
+    ['Ticket #TIC 0002826', ['TIC00028260'], []],
+    ['Ticket #TIC0002826', ['TIC0002826', 'TIC00028260'], ['tic0002826']],
+    ['Ticket #TIC-0002826', ['TIC0002826', 'TIC00028260'], ['tic0002826']],
+    ['Ticket #TIC 0002826', ['TIC0002826', 'TIC00028260'], ['tic0002826']],
+    ['Ticket #ALGA-2026-0002826', ['ALGA-2026-00028260'], []],
+    ['Ticket #ALGA20260002826', ['ALGA-2026-00028260'], []],
+    ['Ticket #ALGA 2026 0002826', ['ALGA-2026-00028260'], []],
+    ['Ticket #ALGA-2026-0002826', ['ALGA-2026-0002826', 'ALGA-2026-00028260'], ['alga20260002826']],
+    ['Ticket #ALGA20260002826', ['ALGA-2026-0002826', 'ALGA-2026-00028260'], ['alga20260002826']],
+    ['Ticket #ALGA 2026 0002826', ['ALGA-2026-0002826', 'ALGA-2026-00028260'], ['alga20260002826']],
+  ])('applies explicit digit boundaries for %j', (queryText, numbers, expected) => {
+    expect([...resolveTicketNumberMatches(numbers, parseTicketSearchQuery(queryText))]).toEqual(expected);
+  });
+
+  it('does not let an exact digits-only number suppress containing numbers', () => {
+    expect([...resolveTicketNumberMatches(['2826', 'ALGA-2026-0002826'], parseTicketSearchQuery('2826'))]).toEqual([
+      '2826',
+      'alga20260002826',
+    ]);
+  });
 });
