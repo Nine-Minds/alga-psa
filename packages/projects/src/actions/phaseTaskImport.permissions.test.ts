@@ -1,29 +1,19 @@
 /**
- * Authorization contract for the project phase/task CSV importer.
+ * Authorization contract for the reference data of the project phase/task CSV import dialog.
  *
- * The importer writes phases and tasks, and can also seed the tenant's shared
- * status library. The reference-data loader that feeds its mapping UI returns
- * the tenant's internal user directory, so it needs a read gate of its own.
- *
- * Both gates are tenant-wide: holding project:update does not mean the caller
- * may reach *this* project, so every entry point that takes a projectId also
- * has to clear the record-level kernel decision the task actions apply.
+ * It returns the tenant's internal user directory, so it needs a read gate of its own. That gate is
+ * tenant-wide: holding project:read does not mean the caller may reach *this* project, so the loader also
+ * has to clear the record-level kernel decision the task actions apply. The import itself is tested in
+ * server/src/test/integration/recordsImport/projectTasksRecordsImport.integration.test.ts.
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const hasPermissionMock = vi.hoisted(() => vi.fn());
 const authorizeResourceMock = vi.hoisted(() => vi.fn(async () => ({ allowed: true })));
-const authorizeMutationMock = vi.hoisted(() => vi.fn(async () => ({ allowed: true })));
 const createTenantKnexMock = vi.hoisted(() => vi.fn());
 const withTransactionMock = vi.hoisted(() => vi.fn());
-const getAllUsersBasicMock = vi.hoisted(() => vi.fn(async () => []));
-const getAllPrioritiesMock = vi.hoisted(() => vi.fn(async () => []));
-const getServicesMock = vi.hoisted(() => vi.fn(async () => []));
 const projectGetByIdMock = vi.hoisted(() => vi.fn(async () => ({ project_id: 'project-1' })));
-const getProjectStatusMappingsMock = vi.hoisted(() => vi.fn(async () => [
-  { project_status_mapping_id: 'psm-1', custom_name: 'Open', status_name: 'Open', name: 'Open' },
-]));
 const getPhasesMock = vi.hoisted(() => vi.fn(async () => []));
 
 /** Chainable thenable stub — enough to let queries run without a database. */
@@ -59,29 +49,11 @@ vi.mock('@alga-psa/db', () => ({
 
 vi.mock('@alga-psa/shared/db', () => ({ withTransaction: withTransactionMock }));
 vi.mock('@alga-psa/core', () => ({ unparseCSV: vi.fn(() => '') }));
-vi.mock('@alga-psa/user-composition/actions/userQueryActions', () => ({
-  getAllUsersBasic: getAllUsersBasicMock,
-}));
-vi.mock('@alga-psa/reference-data/actions/priorityActions', () => ({
-  getAllPriorities: getAllPrioritiesMock,
-}));
-vi.mock('./serviceCatalogActions', () => ({ getServices: getServicesMock }));
-vi.mock('@alga-psa/tags/actions/tagActions', () => ({
-  createTagsForEntityWithTransaction: vi.fn(),
-}));
 vi.mock('@alga-psa/projects/models/project', () => ({
   default: {
     getById: projectGetByIdMock,
-    getProjectStatusMappings: getProjectStatusMappingsMock,
     getPhases: getPhasesMock,
   },
-}));
-vi.mock('../models/projectTask', () => ({ default: { addTask: vi.fn() } }));
-vi.mock('@alga-psa/event-bus/publishers', () => ({ publishWorkflowEvent: vi.fn(), publishEvent: vi.fn(async () => undefined), publishNonCatalogWorkflowEvent: vi.fn(async () => undefined), publishStoredWorkflowEvent: vi.fn(async () => undefined), publishBuiltWorkflowPayload: vi.fn(async () => undefined), publishNonCatalogEventByName: vi.fn(async () => undefined), publishUnregisteredEventType: vi.fn(async () => undefined) }));
-vi.mock('@alga-psa/workflow-streams', async (importOriginal) => ({
-  ...((await importOriginal()) as any),
-  buildProjectTaskAssignedPayload: vi.fn(),
-  buildProjectTaskCreatedPayload: vi.fn(),
 }));
 vi.mock('@alga-psa/authorization/kernel', () => ({
   BuiltinAuthorizationKernelProvider: class {},
@@ -91,89 +63,23 @@ vi.mock('@alga-psa/authorization/kernel', () => ({
   RequestLocalAuthorizationCache: class {},
   createAuthorizationKernel: () => ({
     authorizeResource: authorizeResourceMock,
-    authorizeMutation: authorizeMutationMock,
+    authorizeMutation: vi.fn(),
   }),
 }));
 vi.mock('@alga-psa/authorization/bundles/service', () => ({
   resolveBundleNarrowingRulesForEvaluation: async () => [],
 }));
 
-import { getImportReferenceData, importPhasesAndTasks } from './phaseTaskImportActions';
+import { unparseCSV } from '@alga-psa/core';
+import { generatePhaseTaskCSVTemplate, getImportReferenceData } from './phaseTaskImportActions';
 
 beforeEach(() => {
   vi.clearAllMocks();
   createTenantKnexMock.mockResolvedValue({ knex: stubQuery(), tenant: 'tenant-1' });
   withTransactionMock.mockImplementation(async (_db: unknown, cb: any) => cb(stubQuery()));
   authorizeResourceMock.mockResolvedValue({ allowed: true });
-  authorizeMutationMock.mockResolvedValue({ allowed: true });
-  getAllUsersBasicMock.mockResolvedValue([]);
-  getAllPrioritiesMock.mockResolvedValue([]);
-  getServicesMock.mockResolvedValue({ services: [] } as any);
   projectGetByIdMock.mockResolvedValue({ project_id: 'project-1' } as any);
-  getProjectStatusMappingsMock.mockResolvedValue([
-    { project_status_mapping_id: 'psm-1', custom_name: 'Open', status_name: 'Open', name: 'Open' },
-  ] as any);
   getPhasesMock.mockResolvedValue([]);
-});
-
-describe('importPhasesAndTasks authorization', () => {
-  it('refuses to import without project:update', async () => {
-    hasPermissionMock.mockResolvedValue(false);
-
-    const result = await importPhasesAndTasks('project-1', []);
-
-    expect(result.success).toBe(false);
-    expect(result.errors.join(' ')).toMatch(/permission/i);
-  });
-
-  it('checks the permission before reading the project', async () => {
-    hasPermissionMock.mockResolvedValue(false);
-
-    await importPhasesAndTasks('project-1', []).catch(() => undefined);
-
-    expect(hasPermissionMock).toHaveBeenCalledWith(expect.anything(), 'project', 'update', expect.anything());
-    expect(projectGetByIdMock).not.toHaveBeenCalled();
-  });
-
-  it('proceeds past the gate when project:update is granted', async () => {
-    hasPermissionMock.mockResolvedValue(true);
-
-    await importPhasesAndTasks('project-1', []).catch(() => undefined);
-
-    expect(projectGetByIdMock).toHaveBeenCalled();
-  });
-
-  it('refuses to import into a project the caller is restricted from', async () => {
-    // Tenant-wide project:update, but bundle narrowing hides this project.
-    hasPermissionMock.mockResolvedValue(true);
-    authorizeResourceMock.mockResolvedValue({ allowed: false });
-
-    const result = await importPhasesAndTasks('project-1', []);
-
-    expect(result.success).toBe(false);
-    expect(result.errors.join(' ')).toMatch(/Permission denied: Cannot read project/);
-    expect(getProjectStatusMappingsMock).not.toHaveBeenCalled();
-  });
-
-  it('imports into a project the caller may read and update', async () => {
-    hasPermissionMock.mockResolvedValue(true);
-    authorizeResourceMock.mockResolvedValue({ allowed: true });
-
-    const result = await importPhasesAndTasks('project-1', []);
-
-    expect(result.success).toBe(true);
-    expect(authorizeResourceMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        resource: expect.objectContaining({ type: 'project', action: 'read', id: 'project-1' }),
-      }),
-    );
-    expect(authorizeMutationMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        resource: expect.objectContaining({ type: 'project', action: 'update', id: 'project-1' }),
-      }),
-    );
-    expect(getProjectStatusMappingsMock).toHaveBeenCalled();
-  });
 });
 
 describe('getImportReferenceData authorization', () => {
@@ -221,5 +127,16 @@ describe('getImportReferenceData authorization', () => {
     await getImportReferenceData('project-1');
 
     expect(getPhasesMock).toHaveBeenCalled();
+  });
+});
+
+describe('generatePhaseTaskCSVTemplate', () => {
+  it('offers a start_date column', async () => {
+    // unparseCSV is mocked in this file, so assert on what it is asked to write.
+    await generatePhaseTaskCSVTemplate();
+    const [rows, fields] = vi.mocked(unparseCSV).mock.calls.at(-1) as unknown as [Array<Record<string, string>>, string[]];
+
+    expect(fields.indexOf('start_date')).toBe(fields.indexOf('due_date') - 1);
+    expect(rows[0].start_date).toBeTruthy();
   });
 });
