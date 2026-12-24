@@ -162,4 +162,46 @@ describe('ticketReferenceSearch', () => {
   it('rejects a complete TIC identity when only a longer identifier is loaded', () => {
     expect([...resolveTicketNumberMatches(['TIC00028260'], parseTicketSearchQuery('TIC0002826'))]).toEqual([]);
   });
+
+  it.each([
+    ['TIC0002826', ['TIC00028260'], []],
+    ['TIC-0002826', ['TIC00028260'], []],
+    ['TIC 0002826', ['TIC00028260'], []],
+    ['TIC0002826', ['TIC0002826', 'TIC00028260'], ['tic0002826']],
+    ['TIC-0002826', ['TIC0002826', 'TIC00028260'], ['tic0002826']],
+    ['TIC 0002826', ['TIC0002826', 'TIC00028260'], ['tic0002826']],
+    ['CVB2026-0002826', ['CVB2026-00028260'], []],
+    ['CVB-2026-0002826', ['CVB2026-00028260'], []],
+    ['CVB 2026 0002826', ['CVB2026-00028260'], []],
+    ['CVB2026-0002826', ['CVB2026-0002826', 'CVB2026-00028260'], ['cvb20260002826']],
+    ['CVB-2026-0002826', ['CVB2026-0002826', 'CVB2026-00028260'], ['cvb20260002826']],
+    ['CVB 2026 0002826', ['CVB2026-0002826', 'CVB2026-00028260'], ['cvb20260002826']],
+    ['ABC00028260', ['ABC000282600'], []],
+    ['ABC-00028260', ['ABC00028260', 'ABC000282600'], ['abc00028260']],
+    ['ABC 00028260', ['ABC00028260', 'ABC000282600'], ['abc00028260']],
+    ['ABC000282600', ['ABC0002826000'], []],
+    ['ABC000282600', ['ABC000282600', 'ABC0002826000'], ['abc000282600']],
+    ['INV-2026-11-000005', ['INV-2026-11-0000050'], []],
+    ['INV-2026-11-000005', ['INV-2026-11-000005', 'INV-2026-11-0000050'], ['inv202611000005']],
+    ['TIC2026/000123', ['TIC2026/0001230'], []],
+    ['TIC2026/000123', ['TIC2026/000123', 'TIC2026/0001230'], ['tic2026/000123']],
+  ])('uses complete-reference equality for %j against %j', (query, numbers, expected) => {
+    expect([...resolveTicketNumberMatches(numbers, parseTicketSearchQuery(query))]).toEqual(expected);
+  });
+
+  it.each([
+    ['TIC0002826', 'TIC0002826-A'],
+    ['TIC-0002826', 'TIC0002826-A'],
+    ['CVB-2026-0002826', 'CVB2026-0002826-A'],
+    ['ABC-00028260', 'ABC00028260-A'],
+  ])('rejects a complete query %j when the stored number ends in a suffix %j', (query, stored) => {
+    expect([...resolveTicketNumberMatches([stored], parseTicketSearchQuery(query))]).toEqual([]);
+  });
+
+  it.each(['2826', '28-26', '28 26'])('keeps unmarked numeric query %j as a substring search', (query) => {
+    expect([...resolveTicketNumberMatches(['TIC000282600', 'TIC00028260'], parseTicketSearchQuery(query))]).toEqual([
+      'tic000282600',
+      'tic00028260',
+    ]);
+  });
 });

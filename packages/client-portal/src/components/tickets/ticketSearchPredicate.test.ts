@@ -383,6 +383,55 @@ describe('buildTicketSearchPredicate', () => {
     expect(rows.filter(buildTicketSearchPredicate(query, rows)).map(({ id }) => id)).toEqual(['ticket']);
   });
 
+  it.each([
+    ['TIC00028260', 'TIC000282600'],
+    ['TIC-00028260', 'TIC000282600'],
+    ['TIC 00028260', 'TIC000282600'],
+  ])('returns no rows for complete query %j when only longer number %j is loaded', (query, number) => {
+    const rows = [{ id: 'long', title: 'Unrelated title', ticket_number: number, status_name: 'Waiting', priority_name: 'Critical' }];
+    expect(rows.filter(buildTicketSearchPredicate(query, rows)).map(({ id }) => id)).toEqual([]);
+  });
+
+  it.each([
+    'TIC00028260',
+    'TIC-00028260',
+    'TIC 00028260',
+  ])('returns only the exact identity for complete query %j when exact and longer rows are loaded', (query) => {
+    const rows = [
+      { id: 'exact', title: 'Unrelated title', ticket_number: 'TIC00028260', status_name: 'Waiting', priority_name: 'Critical' },
+      { id: 'long', title: 'Different title', ticket_number: 'TIC000282600', status_name: 'Open', priority_name: 'Low' },
+    ];
+    expect(rows.filter(buildTicketSearchPredicate(query, rows)).map(({ id }) => id)).toEqual(['exact']);
+  });
+
+  it.each([
+    ['TIC0002826', 'TIC00028260'],
+    ['TIC00028260', 'TIC000282600'],
+    ['TIC000282600', 'TIC0002826000'],
+  ])('uses complete equality for %j against longer %j with exact row present or absent', (query, longer) => {
+    const exact = query;
+    const longerRow = { id: 'long', title: 'Unrelated title', ticket_number: longer, status_name: 'Waiting', priority_name: 'Critical' };
+    const exactRow = { id: 'exact', title: 'Different title', ticket_number: exact, status_name: 'Open', priority_name: 'Low' };
+    expect([longerRow].filter(buildTicketSearchPredicate(query, [longerRow])).map(({ id }) => id)).toEqual([]);
+    expect([exactRow, longerRow].filter(buildTicketSearchPredicate(query, [exactRow, longerRow])).map(({ id }) => id)).toEqual(['exact']);
+  });
+
+  it.each(['2826', '28-26', '28 26'])('returns both identities for numeric substring query %j', (query) => {
+    const rows = [
+      { id: 'short', title: 'Unrelated title', ticket_number: 'TIC00028260', status_name: 'Waiting', priority_name: 'Critical' },
+      { id: 'long', title: 'Different title', ticket_number: 'TIC000282600', status_name: 'Open', priority_name: 'Low' },
+    ];
+    expect(rows.filter(buildTicketSearchPredicate(query, rows)).map(({ id }) => id)).toEqual(['short', 'long']);
+  });
+
+  it.each([
+    ['TIC-0002826', 'TIC0002826-A'],
+    ['CVB-2026-0002826', 'CVB2026-0002826-A'],
+  ])('does not match a suffix row for structurally complete query %j', (query, number) => {
+    const rows = [{ id: 'suffix', title: 'Unrelated title', ticket_number: number, status_name: 'Waiting', priority_name: 'Critical' }];
+    expect(rows.filter(buildTicketSearchPredicate(query, rows)).map(({ id }) => id)).toEqual([]);
+  });
+
   it('preserves literal TICKET-ALGA precedence for the unmarked full identifier', () => {
     const rows = [
       { id: 'ticket-alga', title: 'Unrelated printer issue', ticket_number: 'TICKET-ALGA-2026-0002826', status_name: 'Waiting on vendor', priority_name: 'Low' },

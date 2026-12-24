@@ -40,7 +40,15 @@ export function parseTicketSearchQuery(rawQuery: string): TicketSearchQuery {
   const literalText = /^ticket\s*#/i.test(text) ? emailReferenceText : cleaned;
   const literalReference = compactTicketReference(cleanSearchIdentifierQuery(literalText));
   const isExplicitLabel = /^(?:ticket\s*)?#/i.test(text);
-  const isCompleteReference = /^(?:[a-z]+\d{4}\d{7,}|tic\d{7})$/i.test(reference);
+  // Ticket number templates use an alphabetic prefix, an optional four-digit year
+  // segment, and a serial. Classify by the final serial segment before compaction
+  // so an incrementally typed year/serial remains partial until seven serial digits.
+  // Explicit year/month/serial templates, and slash-separated year/serial
+  // templates, have complete segment shapes even when their serial is six digits.
+  const completeShape = cleanSearchIdentifierQuery(labelText);
+  const hasLongSerial = /^[a-z]+(?:[-/._\s]?\d{4})?[-/._\s]?\d{7,}$/i.test(completeShape);
+  const hasCompleteYearSegments = /^[a-z]+[-/._\s]?\d{4}(?:[-/._\s]\d{2}[-/._\s]\d{6,}|\/\d{6,})$/i.test(completeShape);
+  const isCompleteReference = hasLongSerial || hasCompleteYearSegments;
   return { text, reference, literalReference, isExplicitLabel, isCompleteReference };
 }
 
