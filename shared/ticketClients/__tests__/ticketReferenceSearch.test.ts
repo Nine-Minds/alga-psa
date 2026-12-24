@@ -7,6 +7,28 @@ const NUMBER = 'ALGA-2026-0002826';
 const matches = (q: string, n: string = NUMBER) => ticketNumberMatchesQuery(n, parseTicketSearchQuery(q));
 
 describe('ticketReferenceSearch', () => {
+  it.each(['TICKET NORTH-2026-0002826', 'TICKET-NORTH-2026-0002826', 'TICKETNORTH20260002826'])(
+    'keeps literal TICKET NORTH identity for %j', (queryText) => {
+      const query = parseTicketSearchQuery(queryText);
+      expect([...resolveTicketNumberMatches(['TICKET-NORTH-2026-0002826', 'RTH-2026-0002826'], query)]).toEqual(['ticketnorth20260002826']);
+      expect([...resolveTicketNumberMatches(['RTH-2026-0002826'], query)]).toEqual([]);
+    }
+  );
+
+  it.each(['Ticket #ABC123', 'Ticket #ABC-123', 'Ticket #ABC 123', '#ABC123', '#ABC-123', '#ABC 123', 'Ticket No. #ABC123'])(
+    'treats short hash-marked identifier %j as exact', (queryText) => {
+      expect([...resolveTicketNumberMatches(['ABC123', 'ABC1234'], parseTicketSearchQuery(queryText))]).toEqual(['abc123']);
+      expect([...resolveTicketNumberMatches(['ABC1234'], parseTicketSearchQuery(queryText))]).toEqual([]);
+    }
+  );
+
+  it('recognizes a hash after Ticket No. and keeps incomplete ALGA hash references incremental', () => {
+    expect([...resolveTicketNumberMatches(['ALGA-2026-0002826'], parseTicketSearchQuery('Ticket No. #ALGA-2026-0002826'))]).toEqual(['alga20260002826']);
+    for (const q of ['Ticket #ALGA-2026-000282', 'Ticket #ALGA-2026']) {
+      expect([...resolveTicketNumberMatches(['ALGA-2026-0002826'], parseTicketSearchQuery(q))]).toEqual(['alga20260002826']);
+    }
+  });
+
   it.each(['Ticket #2826', 'Ticket #28-26', 'Ticket #28 26', '#2826', '#28-26', '#28 26'])('keeps hash-marked numeric query %j exact when ALGA is the only row', (query) => {
     expect([...resolveTicketNumberMatches(['ALGA-2026-0002826'], parseTicketSearchQuery(query))]).toEqual([]);
   });

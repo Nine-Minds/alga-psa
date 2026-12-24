@@ -1,0 +1,27 @@
+
+ NX   Running target typecheck for 2 projects:
+
+- @alga-psa/shared
+- @alga-psa/client-portal
+
+
+
+> nx run @alga-psa/shared:typecheck  [existing outputs match the cache, left as is]
+
+> tsc --noEmit
+
+
+> nx run @alga-psa/client-portal:typecheck  [existing outputs match the cache, left as is]
+
+(node:1432305) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+> @alga-psa/client-portal@0.1.0 typecheck
+> tsc --noEmit
+
+
+
+
+ NX   Successfully ran target typecheck for 2 projects
+
+Nx read the output from the cache instead of running the command for 2 out of 2 tasks.

@@ -2,31 +2,46 @@
 
 ## Review first
 
-Captain decision: should unmarked `Ticket ALGA-2026-0002826` prefer the literal `TICKET-ALGA-2026-0002826` when both that row and `ALGA-2026-0002826` are loaded? The current regression preserves literal `TICKET-` precedence pending that decision.
+Captain decision: with both `ALGA-2026-0002826` and `TICKET-ALGA-2026-0002826` loaded, unmarked `Ticket ALGA-2026-0002826` currently selects only the literal `TICKET-ALGA-2026-0002826` row. The repair preserves this behavior for captain sign-off.
 
-## Repair behavior
+## Current repair
 
-The helper trims the input, records a leading `#`, `Ticket #`, or bare `Ticket` label case-insensitively, and uses the shared canonicalizer for query and stored ticket numbers. Canonicalization folds case and removes whitespace, hyphens, dots, underscores, and slashes. Completeness is classified after canonicalization. Labeled queries and complete identifiers require canonical equality. An absent exact identifier returns zero number matches. Only unmarked incomplete queries use substring matching, even when an exact row exists. The portal continues filtering loaded rows client-side; title, status, and priority use case-insensitive substring matching on trimmed original text. MSP search behavior is unchanged.
+The helper stays pure, uses the existing shared identifier canonicalizer for both query and loaded ticket numbers, and preserves loaded-row portal filtering. It captures a hash before stripping a recognized label; the named-label boundary is `/^ticket(?:\s*:|\s+number\b\.?\s*|\s+no\b\.?\s*)/i`, so `Ticket No. #ABC123` is hash-marked while `TICKET NORTH-...` remains a literal identifier.
 
-## Automated results
+The matching rule is centralized in `resolveTicketNumberMatches`:
 
-Tested revision: `c52677a1dc0d9b234581b638ad5ea133eb2694d8` (published on the PR branch).
+- Existing complete-reference classifications require canonical equality.
+- Hash-marked references require equality, including short letter-prefixed and numeric IDs, except incomplete ALGA references matching `/^alga\d{1,10}$/i`.
+- Incomplete ALGA references, unmarked numeric fragments, and bare `Ticket <digits>` fragments under 11 canonical digits use substring matching, even with an exact numeric row present.
 
-- `cd shared && npx vitest run ticketClients/__tests__/ticketReferenceSearch.test.ts` — 95 passed.
-- `cd packages/client-portal && npx vitest run --config vitest.config.ts src/components/tickets/ticketSearchPredicate.test.ts` — 125 passed.
-- `npx nx run-many -t typecheck -p @alga-psa/shared @alga-psa/client-portal` — both passed.
-- `npx nx build @alga-psa/client-portal` — passed, 51 tasks; 13 outputs from cache.
-- MSP cleaner: `cd server && npx vitest run src/test/unit/searchIdentifier.test.ts` — 6 passed.
+Title, status, and priority retain case-insensitive substring matching against the original trimmed query. MSP card 60496638 can reuse the helper without changing its current cleaner behavior.
 
-The portal matrix uses unrelated title, status, and priority values. Both suites verify that unmarked ALGA-2026-000282 finds ALGA-2026-0002826, the labeled partial returns zero, and the full identifier rejects a longer distractor. For `Ticket #2826`, `Ticket #28-26`, `Ticket #28 26`, `#2826`, `#28-26`, `#28 26`, `Ticket 2826`, `Ticket 28-26`, and `Ticket 28 26`, an ALGA-only loaded state returns zero; with exact `2826` and ALGA rows loaded, only `2826` returns. Unmarked `2826` returns the ALGA row alone or both rows, depending on loaded state.
+## Focused verification on repaired source
 
-## Historical logs
+The following commands were run against the repair based on `e57869bc420e54232d1b0aff620843d93abf206f`; after commit, these results belong to the resulting repair commit (recorded in the PR and final handoff), not to `e57869` itself.
 
-- The previous repair recorded 124 portal and 94 shared tests at `90cd75fc8d012c3f8ebac7c480ac796a24b2da84`.
-- The historical 94 portal / 63 shared results belong to `9f60ecf9337985dce614342bd456cea3aa20391a`.
-- The historical 105 portal / 75 shared results belong to `66ff825fa5672f8ff05a5483d01c567e11f2d116`.
-- The repair counts above are measured independently and must not be attributed to either historical revision.
+| Command | Result |
+| --- | --- |
+| `cd shared && npx vitest run ticketClients/__tests__/ticketReferenceSearch.test.ts` | 1 file, 114 tests passed |
+| `cd packages/client-portal && npx vitest run --config vitest.config.ts src/components/tickets/ticketSearchPredicate.test.ts` | 1 file, 188 tests passed |
+| `cd packages/client-portal && npx vitest run src/components/tickets/TicketList.statusSources.contract.test.ts src/components/tickets/ClientAddTicket.visibility.test.tsx src/actions/client-portal-actions/client-tickets.visibility.test.ts` | 3 files, 33 tests passed |
+| `cd server && npx vitest run src/test/unit/searchIdentifier.test.ts` | 1 file, 6 tests passed |
+| `npx nx run-many -t typecheck -p @alga-psa/shared @alga-psa/client-portal` | Both workspace typechecks passed |
+| `npx nx build @alga-psa/client-portal` | Passed; 50 dependencies plus portal target, all 51 tasks satisfied from local Nx cache |
 
-## Browser walkthrough
+The shared and portal search suites cover the requested identities. Literal `TICKET NORTH-2026-0002826` is returned for all three spellings only when that row is loaded, and `RTH-2026-0002826` alone yields zero. Hash-marked `ABC123` selects only the exact short row alongside `ABC1234`, and `ABC1234` alone yields zero, including `Ticket No. #ABC123`. `Ticket No. #ALGA-2026-0002826` selects ALGA. `Ticket #ALGA-2026-000282` and `Ticket #ALGA-2026` find ALGA incrementally. `2826` and bare `Ticket 2826`, `Ticket 28-26`, and `Ticket 28 26` select all loaded number substrings; with numeric `2826` absent they still find ALGA. Hash-marked numeric spellings select only exact numeric row `2826` when present and zero rows when only ALGA is loaded. Portal row fixtures use distinct IDs and unrelated titles, statuses, and priorities. Existing padded email-paste and padded partial-title cases remain covered.
 
-No browser recording was made for this repair revision. Automated results above are not browser evidence. Prepare Human Review should capture all three `Ticket #` numeric spellings (`Ticket #2826`, `Ticket #28-26`, `Ticket #28 26`) with the exact `2826` row absent and present, then demonstrate unmarked `2826` returning both rows. Keep that recording separate from automated test evidence.
+Focused command outputs are in [`logs/`](logs/): shared ticket reference, portal ticket search, portal status and visibility, MSP identifier cleaner, typechecks, and client-portal build. The test commands above ran directly in each package. An initial root-level Vitest invocation was invalid because the root config did not discover those explicitly named package tests; it produced no tests and is not counted as verification.
+
+## Browser evidence and revision attribution
+
+The existing [e578 browser walkthrough](http://100.82.172.57:8174/evidence/e578/walkthrough.webm) was recorded on `e57869bc420e54232d1b0aff620843d93abf206f`. It shows a pasted `Ticket #ALGA-2026-0003826` query returning the matching ALGA ticket, a partial title search returning a different ticket, and numeric fragment examples (`Ticket 3857` and `Ticket 38-57`) returning a loaded ALGA ticket. It does not demonstrate the repaired `TICKET NORTH` boundary, short hash-marked letter IDs, the `Ticket No.` hash case, or the exact-versus-substring `2826` matrix. The current identity matrix is established by the automated tests above, not by that recording. A browser recording of this repair revision belongs to Prepare Human Review.
+
+## Historical results
+
+- The prior report’s 95 shared / 125 portal counts and 6 MSP cleaner tests were attributed to `c52677a1dc0d9b234581b638ad5ea133eb2694d8`; they describe that tested revision, not this repair.
+- The 124 portal / 94 shared results belong to `90cd75fc8d012c3f8ebac7c480ac796a24b2da84`.
+- The 94 portal / 63 shared results belong to `9f60ecf9337985dce614342bd456cea3aa20391a`.
+- The 105 portal / 75 shared results belong to `66ff825fa5672f8ff05a5483d01c567e11f2d116`.
+
+No external CI result is implied by the local test, typecheck, and build outcomes above.

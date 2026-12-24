@@ -26,6 +26,47 @@ const ticketAlgaNumber = {
 };
 
 describe('buildTicketSearchPredicate', () => {
+  it.each(['TICKET NORTH-2026-0002826', 'TICKET-NORTH-2026-0002826', 'TICKETNORTH20260002826'])(
+    'selects literal TICKET NORTH row identity for %j', (query) => {
+      const rows = [
+        { id: 'ticket-north', title: 'Printer queue', ticket_number: 'TICKET-NORTH-2026-0002826', status_name: 'Waiting', priority_name: 'Low' },
+        { id: 'rth', title: 'VPN account', ticket_number: 'RTH-2026-0002826', status_name: 'Open', priority_name: 'Urgent' },
+      ];
+      expect(rows.filter(buildTicketSearchPredicate(query, rows)).map(({ id }) => id)).toEqual(['ticket-north']);
+      expect(rows.slice(1).filter(buildTicketSearchPredicate(query, rows.slice(1))).map(({ id }) => id)).toEqual([]);
+    }
+  );
+
+  it.each(['Ticket #ABC123', 'Ticket #ABC-123', 'Ticket #ABC 123', '#ABC123', '#ABC-123', '#ABC 123', 'Ticket No. #ABC123'])(
+    'selects only short exact ticket identity for %j', (query) => {
+      const rows = [
+        { id: 'short', title: 'Printer queue', ticket_number: 'ABC123', status_name: 'Waiting', priority_name: 'Low' },
+        { id: 'long', title: 'VPN account', ticket_number: 'ABC1234', status_name: 'Open', priority_name: 'Urgent' },
+      ];
+      expect(rows.filter(buildTicketSearchPredicate(query, rows)).map(({ id }) => id)).toEqual(['short']);
+      expect(rows.slice(1).filter(buildTicketSearchPredicate(query, rows.slice(1))).map(({ id }) => id)).toEqual([]);
+    }
+  );
+
+  it('keeps labeled partial ALGA incremental and bare numeric queries substring based', () => {
+    const rows = [
+      { id: 'alga', title: 'Printer queue', ticket_number: 'ALGA-2026-0002826', status_name: 'Waiting', priority_name: 'Low' },
+      { id: 'numeric', title: 'VPN account', ticket_number: '2826', status_name: 'Open', priority_name: 'Urgent' },
+      { id: 'other', title: 'Storage alert', ticket_number: 'TICKET-2826', status_name: 'Queued', priority_name: 'Medium' },
+    ];
+    for (const query of ['Ticket #ALGA-2026-000282', 'Ticket #ALGA-2026']) {
+      expect(rows.filter(buildTicketSearchPredicate(query, rows)).map(({ id }) => id)).toEqual(['alga']);
+    }
+    for (const query of ['2826', 'Ticket 2826', 'Ticket 28-26', 'Ticket 28 26']) {
+      expect(rows.filter(buildTicketSearchPredicate(query, [rows[0], rows[2]])).map(({ id }) => id)).toEqual(['alga', 'other']);
+      expect(rows.filter(buildTicketSearchPredicate(query, rows)).map(({ id }) => id)).toEqual(['alga', 'numeric', 'other']);
+    }
+    for (const query of ['Ticket #2826', 'Ticket #28-26', 'Ticket #28 26']) {
+      expect(rows.filter(buildTicketSearchPredicate(query, [rows[0], rows[2]])).map(({ id }) => id)).toEqual([]);
+      expect(rows.filter(buildTicketSearchPredicate(query, rows)).map(({ id }) => id)).toEqual(['numeric']);
+    }
+  });
+
   it.each([
     ...['Ticket #ALGA-2026-000282', 'Ticket #ALGA 2026 000282', 'Ticket #ALGA2026000282'].map((query) => [query, ['A'], ['A']]),
     ...['Ticket #ALGA-2026-0002826', 'Ticket #ALGA 2026 0002826', 'Ticket #ALGA20260002826'].flatMap((query) => [
