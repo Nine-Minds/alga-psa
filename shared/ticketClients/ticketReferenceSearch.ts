@@ -34,7 +34,7 @@ export function parseTicketSearchQuery(rawQuery: string): TicketSearchQuery {
   // A bare Ticket word is a label only for numeric fragments. Before alphabetic
   // identifiers, TICKET can be part of the actual stored number.
   let identifierText = normalized;
-  if (isEmailLabel) identifierText = normalized.replace(ticketHash, '').replace(namedTicketLabel, '');
+  if (isEmailLabel) identifierText = cleanSearchIdentifierQuery(normalized.replace(ticketHash, '').replace(namedTicketLabel, ''));
   else if (hasLeadingHash) identifierText = cleanSearchIdentifierQuery(normalized);
   else if (isBareNumericLabel) identifierText = normalized.replace(/^ticket\s+/i, '');
 
@@ -72,10 +72,6 @@ export function resolveTicketNumberMatches(
   if (!reference) return new Set();
   const numbers = ticketNumbers.map((number) => compactTicketReference(number ?? ''));
 
-  // Preserve literal TICKET-... handling, including forms with spaces around its hyphen.
-  if (query.literalReference !== reference && numbers.includes(query.literalReference)) {
-    return new Set([query.literalReference]);
-  }
   if (query.isCompleteReference || query.isHashMarkedNumeric) {
     return numbers.includes(reference) ? new Set([reference]) : new Set();
   }

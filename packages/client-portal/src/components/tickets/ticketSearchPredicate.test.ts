@@ -32,8 +32,8 @@ describe('buildTicketSearchPredicate', () => {
       [query, ['L'], []], [query, ['A', 'L'], ['A']], [query, ['A', 'B'], ['A']],
     ]),
     ...['2826', '28-26', '28 26'].flatMap((query) => [[query, ['A'], ['A']], [query, ['A', 'N'], ['A', 'N']]]),
-    ...['Ticket 2826', 'Ticket 28-26', 'Ticket 28 26'].flatMap((query) => [[query, ['A'], ['A']], [query, ['A', 'N'], ['A', 'N']]]),
-    ...['Ticket #2826', 'Ticket #28-26', 'Ticket #28 26'].flatMap((query) => [[query, ['A'], []], [query, ['A', 'N'], ['N']]]),
+    ...['Ticket 2826', 'Ticket 28-26', 'Ticket 28 26'].flatMap((query) => [[query, ['A'], ['A']], [query, ['A', 'N'], ['A', 'N']], [query, ['A', 'N', 'T'], ['A', 'N', 'T']]]),
+    ...['Ticket #2826', 'Ticket #28-26', 'Ticket #28 26'].flatMap((query) => [[query, ['A'], []], [query, ['A', 'N'], ['N']], [query, ['A', 'N', 'T'], ['N']]]),
     ...['TICKET-ALGA-2026-0002826', 'TICKET -ALGA-2026-0002826', 'TICKET- ALGA-2026-0002826', 'TICKET - ALGA-2026-0002826', 'TICKETALGA20260002826'].flatMap((query) => [[query, ['A'], []], [query, ['A', 'B'], ['B']]]),
   ])('matches the pasted and incremental reference matrix for %j over %j', (query, loadedIds, expectedIds) => {
     const allRows = [
@@ -41,9 +41,15 @@ describe('buildTicketSearchPredicate', () => {
       { id: 'N', title: 'Unrelated VPN issue', ticket_number: '2826', status_name: 'Escalated', priority_name: 'Urgent' },
       { id: 'L', title: 'Unrelated account issue', ticket_number: 'ALGA-2026-00028260', status_name: 'Queued', priority_name: 'Medium' },
       { id: 'B', title: 'Unrelated network issue', ticket_number: 'TICKET-ALGA-2026-0002826', status_name: 'Resolved', priority_name: 'Critical' },
+      { id: 'T', title: 'Unrelated device issue', ticket_number: 'TICKET-2826', status_name: 'New', priority_name: 'Normal' },
     ];
     const loaded = allRows.filter(({ id }) => loadedIds.includes(id));
     expect(loaded.filter(buildTicketSearchPredicate(query, loaded)).map(({ id }) => id)).toEqual(expectedIds);
+  });
+
+  it('cleans the hash after the named Ticket No. label', () => {
+    const rows = [{ id: 'A', title: 'Unrelated', ticket_number: 'ALGA-2026-0002826', status_name: 'Waiting', priority_name: 'Low' }];
+    expect(rows.filter(buildTicketSearchPredicate('Ticket No. #ALGA-2026-0002826', rows)).map(({ id }) => id)).toEqual(['A']);
   });
 
   const numericQueries = ['Ticket #2826', 'Ticket #28-26', 'Ticket #28 26', '#2826', '#28-26', '#28 26'];
