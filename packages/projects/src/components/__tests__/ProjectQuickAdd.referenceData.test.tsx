@@ -199,11 +199,11 @@ beforeEach(() => {
 afterEach(cleanup);
 
 async function createProjectThroughQuickAdd(name: string) {
-  fireEvent.change(await screen.findByPlaceholderText('Project Name *'), { target: { value: name } });
+  fireEvent.change(await screen.findByPlaceholderText('Project name *'), { target: { value: name } });
   fireEvent.click(screen.getByTestId('client-picker'));
   fireEvent.change(screen.getByTestId('unnamed-select'), { target: { value: 'status-1' } });
   fireEvent.click(screen.getByTestId('task-status-selector'));
-  fireEvent.click(screen.getByRole('button', { name: 'Create Project' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
   await waitFor(() => expect(createProjectMock).toHaveBeenCalled());
 }
 
