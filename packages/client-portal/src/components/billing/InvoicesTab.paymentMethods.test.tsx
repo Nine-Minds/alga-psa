@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 import React from 'react';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import InvoicesTab from './InvoicesTab';
 
@@ -117,8 +117,14 @@ describe('InvoicesTab Pay Now controls by invoice payment method', () => {
     mocks.getClientInvoices.mockResolvedValue([settledInvoice]);
     render(<InvoicesTab formatCurrency={formatMoney} formatDate={(date) => String(date)} />);
 
-    expect(await screen.findByText('Paid')).toBeInTheDocument();
-    expect(screen.getByText('$0.00')).toBeInTheDocument();
+    const list = await screen.findByText('Paid');
+    const listRoot = document.querySelector('#invoices-table-container');
+    expect(listRoot).not.toBeNull();
+    expect(within(listRoot as HTMLElement).getByText('Paid')).toBe(list);
+    const detailSummary = await screen.findByText(/^Status:/).then((label) => label.parentElement);
+    expect(detailSummary).toHaveTextContent(/^Status:\s*Paid$/);
+    const detailBalance = detailSummary?.parentElement;
+    expect(within(detailBalance as HTMLElement).getByText('$0.00')).toBeInTheDocument();
     expect(screen.queryByText('Pay Now')).not.toBeInTheDocument();
     expect(document.querySelector('[id^="pay-invoice-"]')).toBeNull();
   });
