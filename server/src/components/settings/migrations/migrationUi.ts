@@ -785,7 +785,7 @@ const MIGRATION_UPLOAD_ERROR_COPY: Record<MigrationUploadErrorCode, MigrationUpl
   },
   AMP_MSP_ACCOUNT_INVALID: {
     key: 'importExport.migration.errors.mspAccountInvalid',
-    defaultValue: 'Use 1–80 letters, digits, dots, underscores or hyphens for the source account key, starting with a letter or digit.',
+    defaultValue: 'Use 1–80 letters, digits, dots, underscores or hyphens, starting with a letter or digit.',
   },
   AMP_MSP_FILES_INVALID: {
     key: 'importExport.migration.errors.mspFilesInvalid',
