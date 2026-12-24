@@ -12,7 +12,6 @@
  * This component bridges the old ExpressionTextArea API to the new Monaco-based editor.
  */
 
-import { WORKFLOW_CAUGHT_ERROR_SCHEMA } from '@alga-psa/workflows/authoring';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { Maximize2 } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -23,7 +22,7 @@ import { WorkflowInsertFieldPicker } from '../mapping/WorkflowFieldPicker';
 import { Label } from '@alga-psa/ui/components/Label';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { TFunction } from 'i18next';
-import { getWorkflowMetaDescriptions } from './workflowMetaDescriptions';
+import { getWorkflowCaughtErrorSchema, getWorkflowMetaDescriptions } from './workflowMetaDescriptions';
 import { ExpressionSyntaxHelp } from './ExpressionSyntaxHelp';
 import { ExpressionPreview } from './ExpressionPreview';
 
@@ -119,7 +118,7 @@ function buildExpressionContext(dataContext: DataContextInfo | undefined, t: TFu
         tags: { type: 'object', description: metaDescriptions.tags },
       },
     },
-    errorSchema: dataContext.inCatchBlock ? (WORKFLOW_CAUGHT_ERROR_SCHEMA as unknown as JsonSchema) : undefined,
+    errorSchema: dataContext.inCatchBlock ? (getWorkflowCaughtErrorSchema(t) as unknown as JsonSchema) : undefined,
     inCatchBlock: dataContext.inCatchBlock,
     forEachItemVar: dataContext.forEachItemVar,
     forEachItemSchema: dataContext.forEachItemSchema ?? undefined,

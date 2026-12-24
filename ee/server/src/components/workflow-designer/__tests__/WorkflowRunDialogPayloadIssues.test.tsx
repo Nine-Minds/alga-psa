@@ -5,11 +5,14 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const startWorkflowRunAction = vi.fn();
+const translatedKeys = vi.hoisted(() => new Set<string>());
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({
-    t: (_key: string, options?: Record<string, unknown>) =>
-      String(options?.defaultValue ?? _key).replace(/\{\{(\w+)\}\}/g, (_match, name) => String(options?.[name] ?? '')),
+    t: (key: string, options?: Record<string, unknown>) => {
+      translatedKeys.add(key);
+      return String(options?.defaultValue ?? key).replace(/\{\{(\w+)\}\}/g, (_match, name) => String(options?.[name] ?? ''));
+    },
   }),
 }));
 vi.mock('../WorkflowActionInputFixedPicker', () => ({
@@ -112,6 +115,21 @@ describe('Run dialog payload problems', () => {
       fireEvent.change(document.getElementById('run-form-note')!, { target: { value: 'Hello again' } });
     });
     expect(screen.queryByText('Fix these fields, then start the run again')).toBeNull();
+  });
+
+  it('translates the message for a start without a run id', async () => {
+    startWorkflowRunAction.mockResolvedValue({});
+    await renderDialog();
+    await act(async () => {
+      fireEvent.change(document.getElementById('run-form-messageId')!, { target: { value: '11111111-1111-4111-8111-111111111111' } });
+      fireEvent.change(document.getElementById('run-form-note')!, { target: { value: 'Hello' } });
+    });
+    await act(async () => {
+      fireEvent.click(document.getElementById('run-dialog-start-run')!);
+    });
+
+    expect(await screen.findByText('The server did not return a run id for the started run.')).toBeTruthy();
+    expect(translatedKeys).toContain('runDialog.startFailure.missingRunId');
   });
 
   it('offers a test id for a synthetic id field', async () => {

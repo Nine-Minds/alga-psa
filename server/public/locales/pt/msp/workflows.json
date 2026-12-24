@@ -476,6 +476,7 @@
       "launchFailedTitle": "Não foi possível iniciar a execução",
       "launchFailedDescription": "A execução foi registrada e marcada como com falha. Abra-a para ver o erro.",
       "genericTitle": "A execução não foi iniciada",
+      "missingRunId": "O servidor não retornou um ID de execução para a execução iniciada.",
       "technicalDetails": "Detalhes técnicos"
     },
     "startProgress": "Conectando ao mecanismo de fluxo de trabalho…",

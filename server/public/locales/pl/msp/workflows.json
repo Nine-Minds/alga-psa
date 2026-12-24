@@ -476,6 +476,7 @@
       "launchFailedTitle": "Nie udało się rozpocząć uruchomienia",
       "launchFailedDescription": "Uruchomienie zostało zapisane i oznaczone jako nieudane. Otwórz je, aby zobaczyć błąd.",
       "genericTitle": "Uruchomienie nie rozpoczęło się",
+      "missingRunId": "Serwer nie zwrócił ID uruchomienia dla rozpoczętego uruchomienia.",
       "technicalDetails": "Szczegóły techniczne"
     },
     "startProgress": "Łączenie z silnikiem workflow…",

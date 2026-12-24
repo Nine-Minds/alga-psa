@@ -1316,7 +1316,9 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
         reportPayloadIssues: true
       });
       if (!result?.runId) {
-        throw new Error('The server did not return a run id for the started run.');
+        throw new Error(t('runDialog.startFailure.missingRunId', {
+          defaultValue: 'The server did not return a run id for the started run.',
+        }));
       }
       if (result.payloadValidation) {
         // Say which fields to fix, and show each problem next to its field.

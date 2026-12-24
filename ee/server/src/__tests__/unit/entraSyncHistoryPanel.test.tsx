@@ -196,6 +196,23 @@ describe('EntraSyncHistoryPanel', () => {
     ).toBeInTheDocument();
   });
 
+  it.each([
+    ['no readable body', async () => { throw new Error('not JSON'); }, 'integrations.entra.syncHistory.errors.loadDetailFailed'],
+    ['a server message', async () => ({ success: false, error: 'Run is locked' }), 'Run is locked'],
+  ])('shows why the drilldown failed when the server answers with %s', async (_case, json, message) => {
+    getEntraSyncRunHistoryMock.mockResolvedValue({
+      success: true,
+      data: { runs: [{ runId: 'run-e', status: 'completed', runType: 'all-tenants', startedAt: '2026-02-20T04:10:00.000Z' }] },
+    });
+    fetchMock.mockResolvedValue({ ok: false, json });
+
+    render(<EntraSyncHistoryPanel />);
+    await screen.findByText('All tenants · Completed');
+    fireEvent.click(document.getElementById('entra-sync-run-drilldown-run-e') as HTMLElement);
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+  });
+
   async function openDrilldown(tenantResult: Record<string, unknown>, summary: Record<string, unknown>) {
     getEntraSyncRunHistoryMock.mockResolvedValue({
       success: true,

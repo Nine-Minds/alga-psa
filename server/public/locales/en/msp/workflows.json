@@ -476,6 +476,7 @@
       "launchFailedTitle": "The run could not start",
       "launchFailedDescription": "The run was recorded and marked failed. Open it to see the error.",
       "genericTitle": "The run did not start",
+      "missingRunId": "The server did not return a run id for the started run.",
       "technicalDetails": "Technical details"
     },
     "startProgress": "Connecting to the workflow engine…",

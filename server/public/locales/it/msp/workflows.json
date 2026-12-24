@@ -476,6 +476,7 @@
       "launchFailedTitle": "Impossibile avviare l’esecuzione",
       "launchFailedDescription": "L’esecuzione è stata registrata e contrassegnata come non riuscita. Aprila per vedere l’errore.",
       "genericTitle": "L’esecuzione non è stata avviata",
+      "missingRunId": "Il server non ha restituito un ID esecuzione per l’esecuzione avviata.",
       "technicalDetails": "Dettagli tecnici"
     },
     "startProgress": "Connessione al motore dei workflow…",

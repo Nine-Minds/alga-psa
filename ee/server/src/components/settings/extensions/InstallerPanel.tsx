@@ -250,7 +250,9 @@ export default function InstallerPanel() {
           version: fin.version.version,
         });
         if (!installResult?.success) {
-          throw new Error('Extension finalized, but install did not complete');
+          throw new Error(t('installer.installCompleteError', {
+            defaultValue: 'Extension finalized, but install did not complete',
+          }));
         }
       } catch (installErr: any) {
         setError({

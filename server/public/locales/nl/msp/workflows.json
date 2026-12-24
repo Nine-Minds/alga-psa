@@ -476,6 +476,7 @@
       "launchFailedTitle": "De uitvoering kon niet starten",
       "launchFailedDescription": "De uitvoering is vastgelegd en als mislukt gemarkeerd. Open deze om de fout te zien.",
       "genericTitle": "De uitvoering is niet gestart",
+      "missingRunId": "De server heeft geen uitvoerings-ID teruggegeven voor de gestarte uitvoering.",
       "technicalDetails": "Technische details"
     },
     "startProgress": "Verbinden met de workflow-engine…",

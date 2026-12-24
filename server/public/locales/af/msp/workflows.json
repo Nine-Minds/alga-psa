@@ -476,6 +476,7 @@
       "launchFailedTitle": "Die uitvoering kon nie begin nie",
       "launchFailedDescription": "Die uitvoering is aangeteken en as misluk gemerk. Maak dit oop om die fout te sien.",
       "genericTitle": "Die uitvoering het nie begin nie",
+      "missingRunId": "Die bediener het nie ’n uitvoerings-ID vir die uitvoering wat begin is, teruggestuur nie.",
       "technicalDetails": "Tegniese besonderhede"
     },
     "startProgress": "Koppel tans aan die werkvloeienjin…",

@@ -476,6 +476,7 @@
       "launchFailedTitle": "Die Ausführung konnte nicht gestartet werden",
       "launchFailedDescription": "Die Ausführung wurde aufgezeichnet und als fehlgeschlagen markiert. Öffnen Sie sie, um den Fehler zu sehen.",
       "genericTitle": "Die Ausführung wurde nicht gestartet",
+      "missingRunId": "Der Server hat für die gestartete Ausführung keine Ausführungs-ID zurückgegeben.",
       "technicalDetails": "Technische Details"
     },
     "startProgress": "Verbindung zur Workflow-Engine wird hergestellt…",

@@ -476,6 +476,7 @@
       "launchFailedTitle": "L’exécution n’a pas pu démarrer",
       "launchFailedDescription": "L’exécution a été enregistrée et marquée comme échouée. Ouvrez-la pour voir l’erreur.",
       "genericTitle": "L’exécution n’a pas démarré",
+      "missingRunId": "Le serveur n’a pas renvoyé d’ID d’exécution pour l’exécution démarrée.",
       "technicalDetails": "Détails techniques"
     },
     "startProgress": "Connexion au moteur de workflow…",

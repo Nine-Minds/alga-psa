@@ -103,14 +103,14 @@ export default function EntraSyncHistoryPanel() {
     } | null;
 
     if (!response.ok || !payload?.success || !payload.data) {
-      throw new Error(payload?.error || `Failed to load run ${runId}.`);
+      throw new Error(payload?.error || t('integrations.entra.syncHistory.errors.loadDetailFailed'));
     }
 
     setDetailsByRunId((current) => ({
       ...current,
       [runId]: payload.data as EntraRunDetail,
     }));
-  }, [detailsByRunId]);
+  }, [detailsByRunId, t]);
 
   const toggleExpanded = React.useCallback(async (runId: string) => {
     if (expandedRunId === runId) {
@@ -124,7 +124,7 @@ export default function EntraSyncHistoryPanel() {
     } catch (detailError) {
       setError(detailError instanceof Error ? detailError.message : t('integrations.entra.syncHistory.errors.loadDetailFailed'));
     }
-  }, [expandedRunId, loadDetails]);
+  }, [expandedRunId, loadDetails, t]);
 
   return (
     <div className="rounded-lg border border-border/70 bg-background p-4" id="entra-sync-history-panel">

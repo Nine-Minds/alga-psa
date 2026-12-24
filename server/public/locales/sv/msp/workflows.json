@@ -476,6 +476,7 @@
       "launchFailedTitle": "Körningen kunde inte startas",
       "launchFailedDescription": "Körningen registrerades och markerades som misslyckad. Öppna den för att se felet.",
       "genericTitle": "Körningen startade inte",
+      "missingRunId": "Servern returnerade inget körnings-ID för den startade körningen.",
       "technicalDetails": "Tekniska detaljer"
     },
     "startProgress": "Ansluter till arbetsflödesmotorn…",
