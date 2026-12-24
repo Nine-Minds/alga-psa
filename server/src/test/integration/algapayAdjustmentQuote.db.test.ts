@@ -872,15 +872,39 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     },
   );
 
-  async function applyRefundFailure(a: Awaited<ReturnType<typeof fixture>>, failureId: string, refundId?: string) {
-    const metadata = { payment_id: a.ids.remotePaymentId, status: 'failed', refund_id: refundId };
+  async function applyRefundFailure(a: Awaited<ReturnType<typeof fixture>>, failureId: string, refundId?: string, source = a.ids) {
+    const metadata = { payment_id: source.remotePaymentId, status: 'failed', refund_id: refundId };
     await a.db.table('algapay_transaction_identities').insert({
-      tenant: a.tenant, connection_id: a.ids.connectionId, delegation_id: a.delegation,
-      transaction_id: failureId, original_transaction_id: a.ids.transactionId,
+      tenant: a.tenant, connection_id: source.connectionId, delegation_id: a.delegation,
+      transaction_id: failureId, original_transaction_id: source.transactionId,
       transaction_kind: 'refund_failed', amount_minor: 3000, currency_code: currency, applied_at: date, metadata,
     });
     return metadata;
   }
+
+  it('blocks both settlements on one invoice when applied failures share a normalized refund ID', async () => {
+    const f = await fixture(25000);
+    const other = await f.payment(25000);
+    const failureId = randomUUID();
+    await applyRefundFailure(f, randomUUID(), 'refund-A');
+    const metadata = await applyRefundFailure(f, failureId, 'refund-a', other);
+    const req = request('credit', 25000, 0, f.itemId);
+    const before = success(await f.quote(req));
+    const otherBefore = success(await f.quote(req, other));
+    for (const quote of [before, otherBefore]) {
+      expect(quote.capacity.payment).toMatchObject({ reversed: 0, pending: 0, remaining: 25000 });
+    }
+
+    const failure = f.db.table('algapay_transaction_identities')
+      .where({ connection_id: other.connectionId, transaction_id: failureId });
+    await failure.clone().update({ metadata: { ...metadata, refund_id: '\u00a0refund-A\t' } });
+    expectUnresolvedEvidence(await f.quote(req));
+    expectUnresolvedEvidence(await f.quote(req, other));
+
+    await failure.update({ metadata });
+    expect(success(await f.quote(req))).toEqual(before);
+    expect(success(await f.quote(req, other))).toEqual(otherBefore);
+  });
 
   it.each([true, false])('blocks both invoices despite an earlier same-amount failure (owned: %s)', async owned => {
     const a = await fixture();
@@ -2186,6 +2210,50 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     } else {
       expect(result).toMatchObject({ kind: 'unavailable', code: 'unresolved_evidence' });
     }
+  });
+
+  it('blocks a snapshot currency mismatch linked only by payment ID in discrepancy history', async () => {
+    const f = await fixture();
+    const { otherInvoice, otherDelegation } = await addInvoiceOnConnection(f);
+    const otherConnection = await addUnappliedConnection(f);
+    const quote = () => f.quote(request('credit', 50000, 0, f.itemId));
+    const before = success(await quote());
+    expect(before.capacity.payment.remaining).toBe(50000);
+
+    const transactionId = randomUUID();
+    const allocationId = randomUUID();
+    const identity = {
+      tenant: f.tenant, connection_id: f.ids.connectionId, transaction_id: transactionId,
+      amount_minor: 5000, currency_code: 'EUR', applied_at: null,
+    };
+    await f.db.table('algapay_transaction_identities').insert({
+      ...identity, delegation_id: otherDelegation, transaction_kind: 'payment_quarantined', first_event_id: null,
+      metadata: { payment_id: f.ids.remotePaymentId, quarantine_reason: 'currency_mismatch' },
+    });
+    await f.db.table('algapay_allocation_identities').insert({
+      ...identity, allocation_id: allocationId, invoice_id: otherInvoice,
+    });
+    expect(success(await quote())).toEqual(before);
+
+    const history = (paymentId: string) => JSON.stringify([{
+      action: 'detected', at: date, actor_id: null, note: 'Currency mismatch',
+      metadata: { event_id: null, payment_id: paymentId },
+    }]);
+    const dedupeKey = `currency:${transactionId}`;
+    await f.db.table('algapay_reconciliation_discrepancies').insert({
+      tenant: f.tenant, connection_id: f.ids.connectionId, invoice_id: otherInvoice, delegation_id: otherDelegation,
+      event_id: null, transaction_id: transactionId, allocation_id: allocationId, actual_amount_minor: 5000,
+      expected_currency: currency, actual_currency: 'EUR', history: history(f.ids.remotePaymentId),
+      dedupe_key: dedupeKey, conflict_kind: 'currency', detail: 'Currency mismatch', status: 'open',
+    });
+    expectUnresolvedEvidence(await quote());
+    const conflict = f.db.table('algapay_reconciliation_discrepancies').where({ dedupe_key: dedupeKey });
+    await conflict.clone().update({ status: 'resolved', resolved_at: date });
+    expect(success(await quote())).toEqual(before);
+    await conflict.clone().update({ status: 'open', resolved_at: null, history: history(randomUUID()) });
+    expect(success(await quote())).toEqual(before);
+    await conflict.update({ connection_id: otherConnection, delegation_id: null, history: history(f.ids.remotePaymentId) });
+    expect(success(await quote())).toEqual(before);
   });
 
   it.each(['refund', 'dispute'])('blocks snapshot conflicts linked only by %s ID in discrepancy history', async kind => {
