@@ -24,7 +24,7 @@ interface SubmissionAttachmentSnapshot {
 }
 
 export interface SubmissionFieldDisplay {
-  kind: 'missing' | 'text' | 'attachments';
+  kind: 'missing' | 'withheld' | 'text' | 'attachments';
   text?: string;
   attachments?: SubmissionAttachmentSnapshot[];
 }
@@ -46,8 +46,8 @@ function getFileUploadFields(fields: readonly SubmissionFieldSnapshot[]): Submis
 export function getSubmissionFieldDisplay(
   field: SubmissionFieldSnapshot,
   fields: SubmissionFieldSnapshot[],
-  payload: Record<string, unknown>,
-  attachments: readonly SubmissionAttachmentSnapshot[],
+  payload: Record<string, unknown> | null | undefined,
+  attachments: readonly SubmissionAttachmentSnapshot[] | undefined,
   format: FormAnswerDisplayFormat
 ): SubmissionFieldDisplay {
   const key = typeof field?.key === 'string' ? field.key : null;
@@ -60,12 +60,8 @@ export function getSubmissionFieldDisplay(
     return { kind: 'missing' };
   }
 
-  // An omitted label map is redacted. An authorized empty map can use the unresolved label.
-  if (getFieldType(field.type)?.valueIsReference && format.referenceLabels === undefined) {
-    return { kind: 'missing' };
-  }
-
   if (field.type === 'file-upload') {
+    if (attachments === undefined) return { kind: 'withheld' };
     const directMatches = attachments.filter((attachment) => attachment.field_key === key);
     if (directMatches.length > 0) {
       return {
@@ -90,6 +86,7 @@ export function getSubmissionFieldDisplay(
     return { kind: 'missing' };
   }
 
+  if (payload == null) return { kind: 'withheld' };
   const value = payload[key];
   // A missing or projected-out checkbox answer is distinct from a stored false.
   if (!Object.hasOwn(payload, key) || value == null ||
@@ -97,5 +94,12 @@ export function getSubmissionFieldDisplay(
     return { kind: 'missing' };
   }
 
-  return { kind: 'text', text: describeFormAnswer(field, value, { ...format, itemNames: readEquipmentNames(payload) }) };
+  // An omitted label map withholds populated lookups. An authorized empty map
+  // can still use the unresolved label for records that no longer resolve.
+  if (getFieldType(field.type)?.valueIsReference && format.referenceLabels === undefined) {
+    return { kind: 'withheld' };
+  }
+  const text = describeFormAnswer(field, value, { ...format, itemNames: readEquipmentNames(payload) });
+  if (field.type === 'equipment' && text === '') return { kind: 'withheld' };
+  return { kind: 'text', text };
 }

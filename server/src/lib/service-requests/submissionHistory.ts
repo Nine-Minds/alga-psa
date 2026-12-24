@@ -6,6 +6,7 @@ import {
   type ClientVisibleSubmissionAuditOperation,
 } from './submissionAudit';
 import { normalizeBasicFormSchema } from './formSchema';
+import { isRecordFieldHidden, isSubmissionAnswerHidden } from '@alga-psa/authorization/recordProjection';
 import {
   selectReadableServiceRequests,
   type ServiceRequestAuthorizationRow,
@@ -50,6 +51,8 @@ export interface ServiceRequestClientSubmissionDetail {
   submission_id: string;
   request_name: string;
   submitted_payload?: Record<string, unknown>;
+  /** Published question keys withheld from the answer display by field policy. */
+  withheld_answer_keys?: string[];
   execution_status?: 'pending' | 'succeeded' | 'failed' | 'cancelled';
   created_ticket_id?: string | null;
   /** Display number of the linked ticket (joined from tickets table). */
@@ -491,6 +494,8 @@ export async function getClientServiceRequestSubmissionDetail(
     audit_events?: boolean;
     lookup_labels?: boolean;
     attachments?: boolean;
+    form_schema_snapshot?: Record<string, unknown>;
+    withheld_answer_keys?: string[];
   };
   const [authorizedRow] = await selectReadableServiceRequests<DetailRow>(knex, readScope, query, {
     columns: [
@@ -509,13 +514,26 @@ export async function getClientServiceRequestSubmissionDetail(
     ],
     limit: 1,
     // Project the fields before querying their data. Lookups also depend on the projected answers.
-    prepareProjection: row => ({
-      ...row,
-      audit_actor_name: true,
-      audit_events: true,
-      lookup_labels: true,
-      attachments: true,
-    }),
+    prepareProjection: (row, redactions) => {
+      const fields = row.form_schema_snapshot?.fields;
+      // Only published question keys travel with the DTO. Select them from policy
+      // and schema so omission reveals nothing about whether an answer was given.
+      const withheldKeys = redactions.length > 0 && Array.isArray(fields) &&
+        !isRecordFieldHidden('service_request_submission', 'form_schema_snapshot', redactions)
+        ? fields.flatMap((field) => {
+          const key: unknown = field?.key;
+          return field?.type !== 'file-upload' && typeof key === 'string' && isSubmissionAnswerHidden(key, redactions) ? [key] : [];
+        })
+        : [];
+      return {
+        ...row,
+        audit_actor_name: true,
+        audit_events: true,
+        lookup_labels: true,
+        attachments: true,
+        ...(withheldKeys.length > 0 && { withheld_answer_keys: withheldKeys }),
+      };
+    },
   });
   if (!authorizedRow) {
     return null;

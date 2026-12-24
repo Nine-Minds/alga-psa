@@ -16,6 +16,7 @@ interface SubmissionAnswerListProps {
   /** The form schema the submission was made against (its version snapshot), not the current draft. */
   formSchemaSnapshot: unknown;
   payload: Record<string, unknown> | null | undefined;
+  withheldAnswerKeys?: readonly string[];
   attachments?: ReadonlyArray<SubmissionAnswerAttachment>;
   /** Reader's language plus resolved lookup names, so a lookup answer reads as a name, never an id. */
   format: FormAnswerDisplayFormat;
@@ -30,7 +31,8 @@ interface SubmissionAnswerListProps {
 export function SubmissionAnswerList({
   formSchemaSnapshot,
   payload,
-  attachments = [],
+  withheldAnswerKeys,
+  attachments,
   format,
   labels,
 }: SubmissionAnswerListProps) {
@@ -60,15 +62,16 @@ export function SubmissionAnswerList({
           ) : null}
           {group.elements.map((field: any, index: number) => {
             const key = typeof field?.key === 'string' ? field.key : `field_${index}`;
+            if (withheldAnswerKeys?.includes(key)) return null;
             const label = typeof field?.label === 'string' ? field.label : key;
             const display = getSubmissionFieldDisplay(
               field,
               displayFields,
-              answers,
+              payload,
               attachments,
               format
             );
-            if (field?.type === 'checkbox' && display.kind === 'missing') return null;
+            if (display.kind === 'withheld' || (field?.type === 'checkbox' && display.kind === 'missing')) return null;
             return (
               <div
                 key={key}

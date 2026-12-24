@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import knexFactory from 'knex';
+import { projectReadableRecord } from './recordProjection';
 import {
   compileResourceReadAuthorizationSql,
   RequestLocalAuthorizationCache,
@@ -140,11 +141,46 @@ describe('service request read authorization helper', () => {
     for (const field of ['execution_status', 'created_ticket_id', 'ticket_number']) expect(row).not.toHaveProperty(field);
   });
 
-  it.each(['created_at', 'createdAt', 'values.created_at', 'fields.service_request_submissions.created_at'])(
+  it('keeps equipment names shared by readable answers and respects metadata redactions', () => {
+    const laptop = 'asset:10ab1234-1234-4abc-8abc-123456781234';
+    const display = 'product:20ab1234-1234-4abc-8abc-123456781234';
+    const input = {
+      submission_id: 's1',
+      submitted_payload: {
+        laptop,
+        spare: laptop,
+        display,
+        __equipment_names: { [laptop]: 'Latitude', [display]: 'Monitor' },
+      },
+    };
+    const project = (...fields: string[]) => projectReadableRecord('service_request_submission', input, fields);
+    expect(project()).toBe(input);
+    expect(project('service_request_submissions.submittedPayload.laptop')?.submitted_payload).toEqual({
+      spare: laptop, display, __equipment_names: input.submitted_payload.__equipment_names,
+    });
+    expect(project('submitted_payload.laptop', 'submitted_payload.spare')?.submitted_payload).toEqual({
+      display, __equipment_names: { [display]: 'Monitor' },
+    });
+    expect(project(`submitted_payload.__equipment_names.${laptop}`)?.submitted_payload).toEqual({
+      laptop, spare: laptop, display, __equipment_names: { [display]: 'Monitor' },
+    });
+    expect(project('submitted_payload.__equipment_names')?.submitted_payload).toEqual({
+      laptop, spare: laptop, display,
+    });
+    expect(project('submitted_payload')).not.toHaveProperty('submitted_payload');
+  });
+
+  it.each([
+    'created_at', 'createdAt', 'submitted_at', 'submittedAt', 'values.created_at',
+    'fields.service_request_submissions.created_at',
+  ])(
     'omits the submission timestamp alias when %s is hidden',
     async (redaction) => {
       const submittedAt = new Date('2026-12-21T14:30:00Z');
-      const input = { submission_id: 's1', client_id: 'client-1', contact_id: 'contact-1', submitted_at: submittedAt };
+      const input = {
+        submission_id: 's1', client_id: 'client-1', contact_id: 'contact-1',
+        submitted_at: submittedAt, created_at: submittedAt,
+      };
       const scoped = scope({
         subject,
         rules: [{
@@ -155,6 +191,7 @@ describe('service request read authorization helper', () => {
       const [hidden] = await projectReadableServiceRequestRows(db, scoped, [input]);
       expect(hidden).toHaveProperty('submission_id', 's1');
       expect(hidden).not.toHaveProperty('submitted_at');
+      expect(hidden).not.toHaveProperty('created_at');
       const [visible] = await projectReadableServiceRequestRows(db, scope({ subject }), [input]);
       expect(visible.submitted_at).toEqual(submittedAt);
     }

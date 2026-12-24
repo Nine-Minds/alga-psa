@@ -117,6 +117,7 @@ export default async function MyRequestDetailPage(props: MyRequestDetailPageProp
         <SubmissionAnswerList
           formSchemaSnapshot={submission.form_schema_snapshot}
           payload={submission.submitted_payload}
+          withheldAnswerKeys={submission.withheld_answer_keys}
           attachments={submission.attachments}
           format={answerFormat}
           labels={{ noResponse: t('submissionDetail.noResponse'), unnamedAttachment: unnamedAttachmentLabel }}

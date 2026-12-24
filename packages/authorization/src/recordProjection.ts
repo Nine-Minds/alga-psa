@@ -1083,14 +1083,15 @@ const DEFINITIONS: Record<ProjectableResource, ResourceDefinition> = {
         'submittedPayload', 'body',
       ],
       contact_name: [
-        'contact_name', 'contact_id', 'contactId', 'contacts.full_name',
+        'contactName', 'contact_id', 'contactId', 'contacts.full_name',
         'service_request_submissions.contact_id', 'values.contact_id',
       ],
       audit_actor_name: ['audit_events.actor_name', 'actor_name', 'contact_name', 'requester_user_id', 'submitted_by_user_id'],
       client_name: commonClientName,
       execution_status: ['executionStatus', 'status'],
       status_name: ['execution_status'],
-      submitted_at: ['created_at', 'createdAt', 'submittedAt'],
+      created_at: ['createdAt', 'submitted_at', 'submittedAt'],
+      submitted_at: ['created_at'],
       lookup_labels: ['lookupLabels'],
       created_ticket_id: ['createdTicketId', 'execution_status'],
       ticket_number: ['created_ticket_id'],
@@ -1156,6 +1157,12 @@ export function areRecordFieldsVisible(resource: ProjectableResource, fields: re
   return fields.every((field) => !isRecordFieldHidden(resource, field, redactedFields));
 }
 
+/** Whether the submission policy withholds a whole answer, including its qualified spellings. */
+export function isSubmissionAnswerHidden(key: string, redactions: readonly string[]): boolean {
+  const aliases = recordProjectionFieldAliases('service_request_submission', 'submitted_payload');
+  return isReadFieldHidden(redactions, aliases.map(alias => `${alias}.${key}`), { includeAncestors: false });
+}
+
 /** Apply resource and relation-aware redactions before a record leaves a read surface. */
 export function projectRecord<T extends Record<string, any>>(
   resource: ProjectableResource,
@@ -1210,7 +1217,22 @@ function projectSubmissionAnswers(
       return visible(childPaths) ? [[key, walk(item, childPaths)]] : [];
     }));
   };
-  return walk(value, aliases);
+  const projected = walk(value, aliases);
+  if (!projected || typeof projected !== 'object' || Array.isArray(projected)) return projected;
+
+  // Equipment answers are scalar references. Their companion map (see formSchema)
+  // can retain a name only while at least one of those references remains readable.
+  const payload = projected as Record<string, unknown>;
+  const equipmentNames = payload.__equipment_names;
+  if (equipmentNames && typeof equipmentNames === 'object' && !Array.isArray(equipmentNames)) {
+    const readableRefs = new Set(Object.values(payload).flatMap(answer =>
+      typeof answer === 'string' ? [answer.trim().toLowerCase()] : [],
+    ));
+    payload.__equipment_names = Object.fromEntries(
+      Object.entries(equipmentNames).filter(([ref]) => readableRefs.has(ref.toLowerCase())),
+    );
+  }
+  return payload;
 }
 
 function projectNestedValue(

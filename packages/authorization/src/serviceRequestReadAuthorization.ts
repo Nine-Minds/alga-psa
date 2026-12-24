@@ -7,6 +7,7 @@ import {
   RequestLocalAuthorizationCache,
   compileResourceReadAuthorizationSql,
   createAuthorizationKernel,
+  matchRulesForAction,
   type AuthorizationDecision,
   type AuthorizationRequestCache,
   type AuthorizationRecord,
@@ -227,8 +228,11 @@ async function decideServiceRequestRows<T extends ServiceRequestAuthorizationRow
 
 /** Whether any matching bundle rule needs per-row projection/redaction. */
 export function serviceRequestHasRowPolicies(scope: ServiceRequestReadScope): boolean {
-  return scope.rules.some((rule) => (rule.redactedFields?.length ?? 0) > 0);
+  return matchRulesForAction(scope.rules, 'service_request_submission', 'read')
+    .some((rule) => (rule.redactedFields?.length ?? 0) > 0);
 }
+
+type PrepareServiceRequestProjection<T> = (row: T, redactedFields: readonly string[]) => T;
 
 /**
  * Per-row kernel decisions with field projection for callers that render rows.
@@ -237,14 +241,16 @@ export function serviceRequestHasRowPolicies(scope: ServiceRequestReadScope): bo
 export async function projectReadableServiceRequestRows<T extends ServiceRequestAuthorizationRow>(
   trx: Knex | Knex.Transaction,
   scope: ServiceRequestReadScope,
-  rows: T[]
+  rows: T[],
+  prepareProjection?: PrepareServiceRequestProjection<T>,
 ): Promise<T[]> {
   const decided = await decideServiceRequestRows(trx, scope, rows);
   return decided.flatMap(({ row, decision }) => {
+    const redactedFields = decision.redactedFields ?? [];
     const projected = projectReadableRecord(
       'service_request_submission',
-      row,
-      decision.redactedFields ?? []
+      prepareProjection ? prepareProjection(row, redactedFields) : row,
+      redactedFields,
     );
     return projected ? [projected as T] : [];
   });
@@ -341,7 +347,7 @@ interface ServiceRequestReadOptions<T> {
   newestFirst?: boolean;
   limit?: number;
   /** Supply fields derived by the caller that must also participate in projection. */
-  prepareProjection?: (row: T) => T;
+  prepareProjection?: PrepareServiceRequestProjection<T>;
 }
 
 /**
@@ -367,7 +373,7 @@ export async function selectReadableServiceRequests<T extends ServiceRequestAuth
   };
   if (!needsEvaluation) {
     const rows: T[] = await select(query, limit);
-    return prepareProjection ? rows.map(prepareProjection) : rows;
+    return prepareProjection ? rows.map(row => prepareProjection(row, [])) : rows;
   }
 
   const result: T[] = [];
@@ -375,7 +381,7 @@ export async function selectReadableServiceRequests<T extends ServiceRequestAuth
     for (let offset = 0; offset < ids.length;) {
       const selectedIds = ids.slice(offset, limit === undefined ? undefined : offset + limit - result.length);
       const rows: T[] = await select(query.clone().whereIn(id, selectedIds));
-      const projected = await projectReadableServiceRequestRows(trx, scope, prepareProjection ? rows.map(prepareProjection) : rows);
+      const projected = await projectReadableServiceRequestRows(trx, scope, rows, prepareProjection);
       result.push(...projected);
       if (result.length === limit) return result;
       offset += selectedIds.length;

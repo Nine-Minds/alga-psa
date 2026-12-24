@@ -7,7 +7,7 @@ import { getClientContactVisibilityContext } from '@alga-psa/authorization/porta
 import { createServiceRequestRelationshipSqlAdapter } from '@alga-psa/authorization/serviceRequestReadAuthorization';
 import admin from '../../../public/locales/en/msp/admin.json';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createAuthorizationBundle, createBundleAssignment, publishBundleRevision, upsertBundleRule } from '@alga-psa/authorization/bundles/service';
+import { createAuthorizationBundle, createBundleAssignment, publishBundleRevision, setBundleRevisionBaseline, upsertBundleRule } from '@alga-psa/authorization/bundles/service';
 import { runWithTenant, tenantDb } from '@alga-psa/db';
 import User from '@alga-psa/db/models/user';
 import { prepareSearchVisibility, registerSearchVisibilityVerifier, resolveSearchAclPrincipal, verifyResultVisibility } from '@alga-psa/search/acl';
@@ -160,15 +160,28 @@ async function seed() {
 }
 
 type Fixture = Awaited<ReturnType<typeof seed>>;
-async function publishPolicy(fixture: Fixture, user: IUserWithRoles, templateKey: 'own' | 'same_visibility_group' | 'selected_clients', redactedFields?: string[]) {
+async function publishPolicy(
+  fixture: Fixture,
+  user: IUserWithRoles,
+  templateKey: 'own' | 'same_visibility_group' | 'selected_clients',
+  redactedFields?: string[],
+  { resourceType = type, action = 'read', baseline = 'open' }: {
+    resourceType?: 'ticket' | typeof type;
+    action?: 'read' | 'update';
+    baseline?: 'open' | 'closed';
+  } = {},
+) {
   const { tenant, client, internal } = fixture;
   const actorUserId = internal.user_id;
   const bundle = await createAuthorizationBundle(trx, { tenant, name: `Fixture ${user.user_id} ${templateKey}`, actorUserId });
   await upsertBundleRule(trx, {
-    tenant, ...bundle, resourceType: type, action: 'read', templateKey, actorUserId,
+    tenant, ...bundle, resourceType, action, templateKey, actorUserId,
     ...(redactedFields ? { constraintKey: 'hide_sensitive_fields' as const } : {}),
     config: { ...(templateKey === 'selected_clients' ? { selectedClientIds: [client] } : {}), redactedFields },
   });
+  if (baseline === 'closed') {
+    await setBundleRevisionBaseline(trx, { tenant, ...bundle, baseline, actorUserId });
+  }
   await publishBundleRevision(trx, { tenant, ...bundle, actorUserId });
   await createBundleAssignment(trx, { tenant, bundleId: bundle.bundleId, targetType: 'user', targetId: user.user_id, actorUserId });
 }
@@ -281,12 +294,69 @@ describe('service-request visibility across search and portal reads', () => {
       expect(restricted.results.map(hit => hit.id)).toEqual(page.results.map(hit => hit.id));
       const batches = sourceReads.filter(read => read.payloadRows > 0);
       expect(batches.length).toBeGreaterThan(1);
-      expect(Math.max(...batches.map(read => read.payloadRows))).toBeLessThanOrEqual(64);
+      const maxPayloadRows = Math.max(...batches.map(read => read.payloadRows));
+      const maxBindingBytes = Math.max(...sourceReads.map(read => read.bindingBytes));
+      expect(maxPayloadRows).toBeLessThanOrEqual(64);
+      expect(maxBindingBytes).toBeLessThan(4096);
+      console.info('Submission search authorization query bounds', { submissionCount, maxPayloadRows, maxBindingBytes });
       expect((await search(fixture, viewer, { query: 'volumemasked' })).totalCount).toBe(0);
     } finally {
       trx.removeListener('query-response', onResponse);
     }
   }, 30_000);
+
+  it.each([
+    { resourceType: 'ticket', action: 'read' },
+    { resourceType: type, action: 'update' },
+  ] as const)('keeps search and dashboard on SQL with a $resourceType:$action field rule', async (policy) => {
+    const fixture = await seed();
+    await publishPolicy(fixture, viewer, 'selected_clients', [
+      policy.resourceType === 'ticket' ? 'description' : 'submitted_payload',
+    ], policy);
+    const reads: Array<{ sql: string; rows: Record<string, unknown>[]; bindings: number }> = [];
+    const onResponse = (response: unknown, query: { sql: string; bindings?: unknown[] }) => {
+      if (!query.sql.includes('service_request_submissions')) return;
+      const rows = Array.isArray(response) ? response : (response as { rows?: unknown[] })?.rows ?? [];
+      reads.push({ sql: query.sql, rows, bindings: query.bindings?.length ?? 0 });
+    };
+    trx.on('query-response', onResponse);
+    try {
+      expect((await search(fixture)).totalCount).toBe(groupRows.length);
+      expect((await typeahead(fixture)).totalCount).toBe(groupRows.length);
+      const searchReads = reads.splice(0);
+      expect(searchReads).toHaveLength(2);
+      expect(searchReads.every(({ rows }) => rows.every(row => !Object.hasOwn(row, 'submitted_payload')))).toBe(true);
+
+      expect(await getDashboardMetrics()).toMatchObject({ serviceRequests: groupRows.length });
+      const activity = await getRecentActivity();
+      expect(activity).toEqual(groupRows.slice(0, 3).map(key => expect.objectContaining({
+        type: 'service_request', name: fixture.names[key],
+      })));
+      const [count, recent] = reads;
+      expect(reads).toHaveLength(2);
+      expect(count.sql).toMatch(/count\(\*\) as "count"/i);
+      expect(count.rows).toEqual([{ count: String(groupRows.length) }]);
+      expect(recent.sql).toMatch(/order by .* limit/i);
+      expect(recent.rows).toHaveLength(3);
+      expect(recent.sql).not.toContain('submitted_payload');
+
+      console.info('Unrelated policy SQL paths', {
+        policy, searchQueries: searchReads.length, searchPayloadRows: 0,
+        dashboardCountRows: count.rows.length, dashboardActivityRows: recent.rows.length,
+        maxBindings: Math.max(...[...searchReads, ...reads].map(read => read.bindings)),
+      });
+    } finally {
+      trx.removeListener('query-response', onResponse);
+    }
+  });
+
+  it('still denies submission reads when an assigned closed bundle omits them', async () => {
+    const fixture = await seed();
+    await publishPolicy(fixture, viewer, 'selected_clients', ['request_name'], {
+      resourceType: type, action: 'update', baseline: 'closed',
+    });
+    await expectPortalAndSearch(fixture, []);
+  });
 
   it('agrees across every surface for group, contact, company, ungrouped and ungrouped admin', async () => {
     const fixture = await seed();
@@ -346,7 +416,9 @@ describe('service-request visibility across search and portal reads', () => {
     }
   });
 
-  it('omits the creation timestamp across projected responses and rendered portal pages', async () => {
+  it.each(['created_at', 'createdAt', 'submitted_at', 'submittedAt'].flatMap(field => [
+    field, `fields.service_request_submission.${field}`, `service_request_submissions.${field}`,
+  ]))('omits creation time across portal surfaces when %s is restricted', async (field) => {
     const fixture = await seed();
     const { ids, names, table } = fixture;
     const date = new Date('2026-12-21T12:07:00Z');
@@ -367,8 +439,12 @@ describe('service-request visibility across search and portal reads', () => {
     }
     expect(await renderDetail()).toContain('Submitted:');
     expect(await renderCatalog()).toContain(`${names.viewer}, submitted`);
+    expect(await getRecentActivity()).toContainEqual(expect.objectContaining({
+      type: 'service_request', name: names.viewer, timestamp: date.toISOString(),
+    }));
 
-    await publishPolicy(fixture, viewer, 'selected_clients', ['service_request_submissions.created_at']);
+    await publishPolicy(fixture, viewer, 'selected_clients', [field]);
+    expect(await getRecentActivity()).not.toContainEqual(expect.objectContaining({ name: names.viewer }));
     for (const row of [await listRow(), await recentRow(), await detail()]) {
       expect(row).toHaveProperty('submission_id', ids.viewer);
       expect(row).not.toHaveProperty('submitted_at');
@@ -386,7 +462,36 @@ describe('service-request visibility across search and portal reads', () => {
     }
   });
 
-  it.each(['lookup_labels', 'attachments'] as const)('redacts %s independently in the detail response and both answer displays', async (field) => {
+  it.each([
+    ...['contactName', 'contact_name'].flatMap(field => [
+      field, `fields.service_request_submission.${field}`, `service_request_submissions.${field}`,
+    ]),
+    'contact_id', 'contactId', 'requester_user_id', 'submitted_by_user_id',
+  ])('hides the audit actor when %s is restricted', async (field) => {
+    const fixture = await seed();
+    const { ids, table } = fixture;
+    const actor = 'Distinct Audit Actor';
+    await table('users').where({ user_id: viewer.user_id }).update({
+      first_name: 'Distinct', last_name: 'Audit Actor',
+    });
+    const readDetail = () => getMyServiceRequestSubmissionDetailAction(ids.viewer);
+    const renderDetail = async () => renderToStaticMarkup(
+      await MyRequestDetailPage({ params: Promise.resolve({ submissionId: ids.viewer }) }),
+    );
+    const event = { operation: 'service_request_submission_created' };
+    expect((await readDetail())?.audit_events).toContainEqual(expect.objectContaining({ ...event, actor_name: actor }));
+    expect(await renderDetail()).toContain(actor);
+
+    await publishPolicy(fixture, viewer, 'selected_clients', [field]);
+    const restricted = await readDetail();
+    expect(restricted?.audit_events).toContainEqual(expect.objectContaining({ ...event, actor_name: null }));
+    expect(JSON.stringify(restricted)).not.toContain(actor);
+    expect(await renderDetail()).not.toContain(actor);
+  });
+
+  it.each([
+    'lookup_labels', 'attachments', 'submitted_payload.notes', 'submitted_payload',
+  ] as const)('renders withheld and unanswered fields accurately when %s is restricted', async (field) => {
     const fixture = await seed();
     const { ids, table, tenant, contactIds } = fixture;
     const uploadName = 'private-supporting-quote.pdf';
@@ -397,10 +502,15 @@ describe('service-request visibility across search and portal reads', () => {
       form_schema_snapshot: { fields: [
         { key: 'approver', type: 'lookup', label: 'Approver', lookup: { entity: 'contact', scope: 'requester-client' } },
         { key: 'quote', type: 'file-upload', label: 'Supporting Quote' },
+        { key: 'emptyUpload', type: 'file-upload', label: 'Optional Upload' },
+        { key: 'notes', type: 'short-text', label: 'Private Notes' },
+        { key: 'emptyText', type: 'short-text', label: 'Optional Notes' },
+        { key: 'emptyLookup', type: 'lookup', label: 'Optional Approver', lookup: { entity: 'contact', scope: 'requester-client' } },
+        { key: 'checkbox', type: 'checkbox', label: 'Manager Approval Required' },
       ] },
     });
     await table('service_request_submissions').where({ submission_id: ids.viewer })
-      .update({ submitted_payload: { approver: contactIds.same } });
+      .update({ submitted_payload: { approver: contactIds.same, notes: 'Confidential text answer', checkbox: false } });
     await table('service_request_submission_attachments').insert({
       tenant, submission_id: ids.viewer, submission_attachment_id: attachmentId,
       field_key: 'quote', file_id: randomUUID(), file_name: uploadName, mime_type: mimeType,
@@ -410,22 +520,31 @@ describe('service-request visibility across search and portal reads', () => {
     const renderDetail = async () => renderToStaticMarkup(
       await MyRequestDetailPage({ params: Promise.resolve({ submissionId: ids.viewer }) })
     );
-    const checkDisplay = (html: string, { lookup, attachments }: { lookup: boolean; attachments: boolean }) => {
+    const checkDisplay = (html: string, restriction?: typeof field) => {
       const fragment = JSDOM.fragment(html);
       const sections = Array.from(fragment.querySelectorAll('section'));
       const answers = sections.find(section => section.querySelector('h2')?.textContent === 'Submitted Answers');
       const attachmentsSection = sections.find(section => section.querySelector('h2')?.textContent === 'Attachments');
+      const answer = (label: string) => Array.from(answers?.querySelectorAll('dt') ?? [])
+        .find(term => term.textContent === label)?.nextElementSibling?.textContent;
+      const payloadHidden = restriction === 'submitted_payload';
+      const attachmentsVisible = restriction !== 'attachments';
       expect(answers).toBeDefined();
-      expect(answers?.textContent?.includes('Same Group')).toBe(lookup);
-      expect(answers?.textContent?.includes(uploadName)).toBe(attachments);
-      expect(attachmentsSection?.textContent?.includes(uploadName) ?? false).toBe(attachments);
-      expect(attachmentsSection?.textContent?.includes(mimeType) ?? false).toBe(attachments);
+      expect(answer('Approver')).toBe(payloadHidden || restriction === 'lookup_labels' ? undefined : 'Same Group');
+      expect(answer('Supporting Quote')).toBe(attachmentsVisible ? uploadName : undefined);
+      expect(answer('Optional Upload')).toBe(attachmentsVisible ? 'No response' : undefined);
+      expect(answer('Private Notes')).toBe(payloadHidden || restriction === 'submitted_payload.notes' ? undefined : 'Confidential text answer');
+      expect(answer('Optional Notes')).toBe(payloadHidden ? undefined : 'No response');
+      expect(answer('Optional Approver')).toBe(payloadHidden ? undefined : 'No response');
+      expect(answer('Manager Approval Required')).toBe(payloadHidden ? undefined : 'No');
+      expect(attachmentsSection?.textContent?.includes(uploadName) ?? false).toBe(attachmentsVisible);
+      expect(attachmentsSection?.textContent?.includes(mimeType) ?? false).toBe(attachmentsVisible);
       expect(html).not.toContain(contactIds.same);
     };
     const permittedLookup = { approver: 'Same Group' };
     const permittedAttachments = [{ submission_attachment_id: attachmentId, field_key: 'quote', file_name: uploadName, mime_type: mimeType }];
     expect(await readDetail()).toMatchObject({ lookup_labels: permittedLookup, attachments: permittedAttachments });
-    checkDisplay(await renderDetail(), { lookup: true, attachments: true });
+    checkDisplay(await renderDetail());
 
     await publishPolicy(fixture, viewer, 'selected_clients', [field]);
     const restricted = await readDetail();
@@ -433,11 +552,69 @@ describe('service-request visibility across search and portal reads', () => {
     if (field === 'lookup_labels') {
       expect(restricted?.attachments).toEqual(permittedAttachments);
       expect(JSON.stringify(restricted)).not.toContain('Same Group');
-    } else {
+    } else if (field === 'attachments') {
       expect(restricted?.lookup_labels).toEqual(permittedLookup);
       expect(JSON.stringify(restricted)).not.toMatch(/private-supporting-quote|application\/pdf/);
+      expect(JSON.stringify(restricted)).not.toContain(attachmentId);
+    } else {
+      expect(JSON.stringify(restricted)).not.toContain('Confidential text answer');
     }
-    checkDisplay(await renderDetail(), { lookup: field !== 'lookup_labels', attachments: field !== 'attachments' });
+    checkDisplay(await renderDetail(), field);
+  });
+
+  it('projects equipment references and names before detail, search and typeahead', async () => {
+    const fixture = await seed();
+    const { ids, table, tenant } = fixture;
+    const laptop = `asset:${randomUUID()}`;
+    const display = `asset:${randomUUID()}`;
+    const laptopName = 'withheldlatitude';
+    const displayName = 'readablemonitor';
+    const submission = await table('service_request_submissions').where({ submission_id: ids.viewer }).first('definition_version_id');
+    await table('service_request_definition_versions').where({ version_id: submission.definition_version_id }).update({
+      form_schema_snapshot: { fields: [
+        { key: 'laptop', type: 'equipment', label: 'Laptop' },
+        { key: 'display', type: 'equipment', label: 'Display' },
+      ] },
+    });
+    await table('service_request_submissions').where({ submission_id: ids.viewer }).update({
+      submitted_payload: { laptop, display, __equipment_names: { [laptop]: laptopName, [display]: displayName } },
+    });
+    await upsertSearchDoc(trx, (await getIndexer(type)!.loadOne(trx, tenant, ids.viewer))!);
+    const readDetail = () => getMyServiceRequestSubmissionDetailAction(ids.viewer);
+    const renderDetail = async () => renderToStaticMarkup(
+      await MyRequestDetailPage({ params: Promise.resolve({ submissionId: ids.viewer }) }),
+    );
+    const expectSearch = async (query: string, admitted: boolean) => {
+      const page = await search(fixture, viewer, { query });
+      const suggestions = await typeahead(fixture, viewer, { query });
+      for (const result of [page, suggestions]) {
+        expect(result.totalCount).toBe(admitted ? 1 : 0);
+        expect(result.results.map(hit => hit.id)).toEqual(admitted ? [ids.viewer] : []);
+      }
+      expect(page.groups[type] ?? 0).toBe(admitted ? 1 : 0);
+      if (admitted) expect(page.results[0]?.snippet).toContain(`<mark>${query}</mark>`);
+    };
+
+    expect((await readDetail())?.submitted_payload).toHaveProperty('__equipment_names', { [laptop]: laptopName, [display]: displayName });
+    await expectSearch(laptopName, true);
+    await expectSearch(displayName, true);
+
+    await publishPolicy(fixture, viewer, 'selected_clients', ['submitted_payload.laptop']);
+    const restricted = await readDetail();
+    expect(restricted?.submitted_payload).toEqual({ display, __equipment_names: { [display]: displayName } });
+    expect(JSON.stringify(restricted)).not.toContain(laptop);
+    expect(JSON.stringify(restricted)).not.toContain(laptopName);
+    const html = await renderDetail();
+    expect(html).toContain(displayName);
+    expect(html).not.toContain(laptopName);
+    expect(html).not.toContain('No response');
+    await expectSearch(laptopName, false);
+    await expectSearch(displayName, true);
+
+    await publishPolicy(fixture, viewer, 'own', ['submitted_payload']);
+    expect(await readDetail()).not.toHaveProperty('submitted_payload');
+    await expectSearch(laptopName, false);
+    await expectSearch(displayName, false);
   });
 
   it('agrees for ownership, including an internal submission made on behalf of the viewer', async () => {
