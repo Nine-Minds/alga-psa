@@ -179,11 +179,7 @@ describe('useDesignerFocusPreference', () => {
     expect(screen.getByTestId('invoice-state')).toHaveTextContent('focused');
     expect(screen.getByTestId('quote-state')).toHaveTextContent('not-focused');
     expect(setUserPreference).toHaveBeenCalledWith('designer_focus_mode_invoice_layout', true);
-    expect(setUserPreference).not.toHaveBeenCalledWith(
-      'user-1',
-      'designer_focus_mode_quote_layout',
-      expect.anything()
-    );
+    expect(setUserPreference).not.toHaveBeenCalledWith('designer_focus_mode_quote_layout', expect.anything());
   });
 
   it('keeps a toggle made before the account value resolves, and saves it', async () => {
