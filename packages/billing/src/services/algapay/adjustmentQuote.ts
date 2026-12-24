@@ -176,82 +176,143 @@ function addMetadataMatches(
   }
 }
 
-// Legacy reverseExternalPayment writes a billing transaction without a cash
-// effect. Require the exact posting pair for financial attribution.
-function billingReversalPostings(db: ReturnType<typeof tenantDb>) {
-  const query = db.table('transactions as billing')
-    .where({ 'billing.type': 'payment_reversal', 'billing.status': 'completed' })
-    .whereIn('posting.transaction_kind', [...REVERSALS])
-    .whereNotNull('posting.applied_at').whereNotNull('allocation.applied_at')
-    .whereRaw("billing.metadata->>'algapay_connection_id' = posting.connection_id::text")
-    .whereRaw("billing.metadata->>'algapay_transaction_id' = posting.transaction_id")
-    .whereRaw("billing.metadata->>'algapay_allocation_id' = allocation.allocation_id")
-    .whereRaw('billing.client_id = invoice.client_id AND billing.currency_code = invoice.currency_code')
-    .whereRaw('billing.currency_code = posting.currency_code AND billing.currency_code = allocation.currency_code')
-    .whereRaw('billing.amount = -posting.amount_minor AND billing.amount = -allocation.amount_minor')
-    .whereRaw('billing.amount = payment.amount AND payment.invoice_id = billing.invoice_id')
-    .where({ 'payment.payment_method': ALGAPAY_PROVIDER, 'payment.status': 'reversed' });
-  db.tenantJoin(query, 'invoices as invoice', 'billing.invoice_id', 'invoice.invoice_id');
-  db.tenantJoin(query, 'algapay_allocation_identities as allocation', 'billing.invoice_id', 'allocation.invoice_id');
-  db.tenantJoin(query, 'algapay_transaction_identities as posting', 'allocation.transaction_id', 'posting.transaction_id', {
-    on: join => join.andOn('allocation.connection_id', '=', 'posting.connection_id'),
-  });
-  db.tenantJoin(query, 'invoice_payments as payment', 'allocation.alga_payment_id', 'payment.payment_id');
-  return query;
+interface BillingRecord {
+  tenant: string;
+  transaction_id: string;
+  invoice_id: string;
+  client_id: string;
+  currency_code: string;
+  type: string;
+  status: string;
+  amount: unknown;
+  metadata: Record<string, unknown> | null;
+}
+
+interface BillingPosting {
+  source: SettlementSource;
+  transaction: AlgapayTransactionIdentityRow;
+  reversal?: PostedReversal;
+  refundIds: readonly unknown[];
+}
+
+// Select by location or direct effect link only. A changed invoice must not
+// hide a cash posting. Other invoices are checked by identity below.
+async function billingCandidates(
+  db: ReturnType<typeof tenantDb>, invoiceId: string, cashTransactions: ReadonlyMap<string, PostedReversal>,
+): Promise<BillingRecord[]> {
+  const rows = await db.table('transactions')
+    .where(query => query.where({ invoice_id: invoiceId }).orWhereIn('transaction_id', [...cashTransactions.keys()]))
+    .select('tenant', 'transaction_id', 'invoice_id', 'client_id', 'currency_code', 'type', 'status', 'amount', 'metadata');
+  requireEvidence([...cashTransactions.keys()].every(id => rows.some(row => row.transaction_id === id)),
+    'Reconcile a missing cash reversal transaction.');
+  return rows;
+}
+
+function validateBillingPosting(
+  row: BillingRecord, posting: BillingPosting, clientId: string, currency: string, direct: boolean,
+) {
+  const { source, reversal, transaction, refundIds } = posting;
+  const metadata = row.metadata;
+  const applied = reversal ?? source;
+  // recordExternalPayment posts the invoice payment to AR. Its allocated
+  // amount may be smaller than the provider transaction's settlement gross.
+  const amount = reversal ? -reversal.amount : source.allocated;
+  const loss = reversal?.kind === 'dispute_lost';
+  const expected: Record<string, unknown> = {
+    currency, payment_provider: ALGAPAY_PROVIDER, origin: ALGAPAY_PROVIDER,
+    algapay_delegation_id: source.delegationId, algapay_payment_id: source.remotePaymentId,
+    algapay_transaction_id: applied.transactionId, algapay_allocation_id: applied.allocationId,
+    algapay_original_transaction_id: reversal && source.transactionId,
+    algapay_original_payment_id: reversal && source.paymentId,
+    original_alga_payment_id: reversal && source.paymentId,
+    correction_kind: reversal?.kind,
+    algapay_dispute_id: loss ? transaction.metadata?.algapay_dispute_id : undefined,
+    dispute_outcome: loss ? 'lost' : undefined,
+    reversal_id: transaction.metadata?.reversal_id,
+  };
+  const exactPair = metadata?.algapay_transaction_id === applied.transactionId
+    && metadata.algapay_allocation_id === applied.allocationId;
+  requireEvidence(row.tenant === transaction.tenant && row.invoice_id === source.invoiceId && row.client_id === clientId
+    && row.currency_code === currency && row.type === (reversal ? 'payment_reversal' : 'payment')
+    && row.status === 'completed' && minor(row.amount, 'billing posting', amount) === amount
+    && metadata?.algapay_connection_id === source.connectionId && (!direct || exactPair)
+    && Object.entries(expected).every(([field, value]) => metadata[field] == null || metadata[field] === value)
+    && (metadata.gross_amount_minor == null || minor(metadata.gross_amount_minor, 'settlement gross', 1) === source.settled),
+  'Reconcile the billing transaction with its applied AlgaPay posting.');
+
+  const refundId = metadata.algapay_refund_id;
+  if (refundId != null) {
+    const id = typeof refundId === 'string' ? refundId.trim() : refundId;
+    requireEvidence(reversal?.kind === 'refund' && isRefundReference(id) && refundIds.every(other => other === id),
+      'Reconcile the billing refund identity with the applied reversal.');
+    return { id, exactPair };
+  }
+}
+
+function reconcileBillingPostings(
+  rows: readonly BillingRecord[], postings: readonly BillingPosting[], cashTransactions: ReadonlyMap<string, PostedReversal>,
+  ownership: Ownership, clientId: string, currency: string,
+) {
+  const unmatched: SettlementEvidence[] = [];
+  const refundClaims = new Map<AlgapayTransactionIdentityRow, { id: string; exactPair: boolean }>();
+  for (const row of rows) {
+    const direct = cashTransactions.get(row.transaction_id);
+    const connection = direct?.source.connectionId ?? row.metadata?.algapay_connection_id;
+    if (typeof connection !== 'string' || !ownership.evidence.some(owner => owner.connection_id === connection)) continue;
+    const references = metadataReferences(row.metadata, BILLING_IDENTITIES);
+    const owners = references.map(({ namespace, id }) => ownership.lookup(connection, namespace, id)?.owner)
+      .filter(owner => owner !== undefined);
+    const original = direct?.source ?? owners[0]?.source;
+    const refundId = references.find(ref => ref.namespace === 'refundIds')?.id;
+    const linked = postings.filter(posting => posting.source.connectionId === connection
+      && (original ? posting.source === original : refundId && posting.refundIds.includes(refundId)));
+    if (!linked.length) {
+      // All IDs may have been replaced. Keep these direct claims for the
+      // foreign scan without letting a second row follow them to a source.
+      const claim = emptyEvidence(connection);
+      for (const { namespace, id } of references) claim[namespace].push(id);
+      if (references.length) unmatched.push(claim);
+      continue;
+    }
+    const matches = linked.filter(({ source, reversal }) => {
+      if (direct) return reversal === direct;
+      const applied = reversal ?? source;
+      if (row.metadata?.algapay_transaction_id != null) return row.metadata.algapay_transaction_id === applied.transactionId;
+      if (row.metadata?.algapay_allocation_id != null) return row.metadata.algapay_allocation_id === applied.allocationId;
+      return row.type === 'payment' ? !reversal : !!reversal;
+    });
+    requireEvidence(owners.every(owner => owner.source === original) && matches.length === 1,
+      'Reconcile conflicting or ambiguous billing posting identities.');
+    const [posting] = matches;
+    const claim = validateBillingPosting(row, posting, clientId, currency, !!direct);
+    if (claim) {
+      const prior = refundClaims.get(posting.transaction);
+      requireEvidence(!prior || prior.id === claim.id, 'Reconcile conflicting billing refund identities.');
+      if (!prior || claim.exactPair) refundClaims.set(posting.transaction, claim);
+    }
+  }
+  return { unmatched, refundClaims };
 }
 
 async function requireConsistentBillingClaims(
-  db: ReturnType<typeof tenantDb>, invoiceId: string, ownership: Ownership, reversals: readonly PostedReversal[],
+  db: ReturnType<typeof tenantDb>, invoiceId: string, ownership: Ownership, unmatched: SettlementEvidence[],
 ) {
-  const billing = db.table('transactions as billing')
-    .where('billing.status', 'completed').whereIn('billing.type', ['payment', 'payment_reversal']);
-  const rows = await billing.clone().where('billing.invoice_id', invoiceId).select('billing.type', 'billing.metadata');
-  const message = 'Reconcile conflicting identifiers on a completed AlgaPay billing posting.';
-  // Resolve against verified identities before adding aliases. A claim alone
-  // cannot connect two otherwise unverified records through a chain of rows.
-  const claims = rows.map(({ type, metadata }) => {
-    const connection = metadata?.algapay_connection_id;
-    if (!ownership.evidence.some(owner => owner.connection_id === connection)) return;
-    const references = metadataReferences(metadata, BILLING_IDENTITIES).map(({ namespace, id }) => ({
-      namespace, id, owner: ownership.lookup(connection, namespace, id)?.owner,
-    }));
-    const owner = references.find(ref => ref.owner)?.owner;
-    if (!owner) {
-      // All posting IDs may have been replaced. Check this invoice's direct
-      // claims against foreign owners without assigning them to a sibling.
-      const evidence = emptyEvidence(connection);
-      for (const { namespace, id } of references) evidence[namespace].push(id);
-      if (references.length) ownership.evidence.push(evidence);
-      return;
+  const message = 'Reconcile conflicting identifiers on an AlgaPay billing posting.';
+  // Check unresolved claims against later command and failure evidence without
+  // promoting the claims into trusted aliases or assigning money to them.
+  for (const claim of unmatched) {
+    for (const [, namespace] of BILLING_IDENTITIES) {
+      requireEvidence(!claim[namespace].some(id => ownership.lookup(claim.connection_id, namespace, id)), message);
     }
-    requireEvidence(references.every(ref => !ref.owner || ref.owner === owner), message);
-
-    // Known posting identifiers must agree on a single effect, even if
-    // several reversals belong to the same source. Unknown IDs count no money.
-    const transaction = metadata.algapay_transaction_id;
-    const allocation = metadata.algapay_allocation_id;
-    const knownTransaction = owner.transactionIds.includes(transaction);
-    const knownAllocation = owner.allocationIds.includes(allocation);
-    if (knownTransaction || knownAllocation) {
-      const matches = (posting: SettlementSource | PostedReversal) =>
-        (!knownTransaction || posting.transactionId === transaction)
-        && (!knownAllocation || posting.allocationId === allocation);
-      requireEvidence(type === 'payment' ? matches(owner.source)
-        : reversals.some(row => row.source === owner.source && matches(row)), message);
-    }
-    return { source: owner.source, references };
-  });
-  for (const claim of claims) {
-    if (!claim) continue;
-    for (const { namespace, id } of claim.references) ownership.claim(claim.source, namespace, id);
   }
-
-  const conflict = await billing.whereRaw('billing.invoice_id IS DISTINCT FROM ?', [invoiceId]).andWhere(query => {
-    for (const owner of ownership.evidence) {
-      query.orWhere(match => match.whereRaw("billing.metadata->>'algapay_connection_id' = ?", [owner.connection_id])
-        .andWhere(ids => addMetadataMatches(ids, 'billing.metadata', BILLING_IDENTITIES, owner)));
-    }
-  }).first('billing.transaction_id');
+  ownership.evidence.push(...unmatched);
+  const conflict = await db.table('transactions as billing')
+    .whereRaw('billing.invoice_id IS DISTINCT FROM ?', [invoiceId]).andWhere(query => {
+      for (const owner of ownership.evidence) {
+        query.orWhere(match => match.whereRaw("billing.metadata->>'algapay_connection_id' = ?", [owner.connection_id])
+          .andWhere(ids => addMetadataMatches(ids, 'billing.metadata', BILLING_IDENTITIES, owner)));
+      }
+    }).first('billing.transaction_id');
   requireEvidence(!conflict, message);
 }
 
@@ -500,6 +561,7 @@ async function readPostingEvidence(
   ]);
   const paymentRows = new Map(payments.map(row => [row.payment_id, row]));
   const sources: SettlementSource[] = [];
+  const billingPostings: BillingPosting[] = [];
   const verifiedPostings = new Map<AlgapayTransactionIdentityRow, SettlementSource>();
   const sourceByTxn = (connection: string, transaction: string | null) => sources.find(row =>
     row.connectionId === connection && row.transactionId === transaction);
@@ -541,6 +603,7 @@ async function readPostingEvidence(
       allocationId: allocation.allocation_id, delegationId: delegation.delegation_id, remotePaymentId, settled, allocated,
     };
     sources.push(settlement);
+    billingPostings.push({ source: settlement, transaction: txn, refundIds: [] });
     verifiedPostings.set(txn, settlement);
   }
   const source = sources.find(row => row.connectionId === selected.connection_id && row.allocationId === selected.allocation_id);
@@ -549,7 +612,6 @@ async function readPostingEvidence(
   const ownership = settlementOwnership(sources);
   const reversals = new Map<string, PostedReversal>();
   const reversalReferences = new Set<string>();
-  const refundPostings = new Map<AlgapayTransactionIdentityRow, { paymentId: string; references: unknown[] }>();
   for (const txn of transactions.filter(row => REVERSALS.has(row.transaction_kind)
       || row.original_transaction_id && row.transaction_kind !== 'refund_failed'
         && !DISPUTE_LIFECYCLE.has(row.transaction_kind))) {
@@ -580,12 +642,7 @@ async function readPostingEvidence(
       && reversalPayment.metadata?.algapay_payment_id === original.remotePaymentId
       && !reversals.has(reversalPayment.payment_id),
     'Reconcile a reversal that lacks a matching original settlement and applied negative payment.');
-    if (txn.transaction_kind === 'refund') {
-      refundPostings.set(txn, {
-        paymentId: reversalPayment.payment_id,
-        references: [...refundReferences(txn.metadata), ...refundReferences(reversalPayment.metadata)],
-      });
-    } else if (txn.transaction_kind === 'dispute_lost') {
+    if (txn.transaction_kind === 'dispute_lost') {
       const { algapay_dispute_id: paymentDisputeId, dispute_outcome: paymentOutcome } = reversalPayment.metadata;
       requireEvidence((paymentDisputeId == null || paymentDisputeId === txn.metadata?.algapay_dispute_id)
         && (paymentOutcome == null || paymentOutcome === 'lost'),
@@ -601,9 +658,14 @@ async function readPostingEvidence(
     ownership.claim(original, 'localPaymentIds', reversalPayment.payment_id);
     ownership.claim(original, 'transactionIds', txn.transaction_id);
     ownership.claim(original, 'allocationIds', allocation.allocation_id);
-    reversals.set(reversalPayment.payment_id, {
+    const reversal = {
       source: original, paymentId: reversalPayment.payment_id, transactionId: txn.transaction_id,
       allocationId: allocation.allocation_id, kind: txn.transaction_kind, amount,
+    };
+    reversals.set(reversal.paymentId, reversal);
+    billingPostings.push({
+      source: original, transaction: txn, reversal,
+      refundIds: reversal.kind === 'refund' ? [...refundReferences(txn.metadata), ...refundReferences(reversalPayment.metadata)] : [],
     });
   }
   requireEvidence(payments.every(payment => payment.payment_method !== ALGAPAY_PROVIDER
@@ -748,7 +810,7 @@ async function readPostingEvidence(
   }
   return {
     payments, invoiceAllocations, delegations, delegationKeys, ownership, transactions,
-    sources, source, sourceByTxn, matchingTxn, reversals, reversalReferences, refundPostings, settlementConnections,
+    sources, source, sourceByTxn, matchingTxn, reversals, reversalReferences, billingPostings, settlementConnections,
     settlementsByConnection, disputes, verifiedPostings,
     matchesVerifiedOpening,
   };
@@ -815,7 +877,7 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
   const profileId: string = profile.billing_profile_id;
   const {
     payments, invoiceAllocations, delegations, delegationKeys, ownership, transactions,
-    sources, source, sourceByTxn, matchingTxn, reversals, reversalReferences, refundPostings, settlementConnections,
+    sources, source, sourceByTxn, matchingTxn, reversals, reversalReferences, billingPostings, settlementConnections,
     settlementsByConnection, disputes, verifiedPostings,
     matchesVerifiedOpening,
   } = await readPostingEvidence(db, pay, { ...ids, invoiceId }, currency);
@@ -834,36 +896,17 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
     readFinalizedAdjustmentLines(trx, tenant, { ...invoice, gross: invoiceGross, tax: minor(invoice.tax, 'invoice tax') }),
     resolveCreditDrawdownPolicy(trx, tenant, clientId),
   ]);
-  if (reversals.size) {
-    const billingRows = await billingReversalPostings(db).where('billing.invoice_id', invoiceId)
-      .select('billing.metadata', 'allocation.alga_payment_id');
-    for (const { metadata, alga_payment_id } of billingRows) {
-      const reversal = reversals.get(alga_payment_id);
-      if (!reversal) continue;
-      const { source } = reversal;
-      const txn = matchingTxn(source.connectionId, reversal.transactionId);
-      requireEvidence(txn && metadata.algapay_connection_id === source.connectionId
-        && metadata.algapay_transaction_id === reversal.transactionId && metadata.algapay_allocation_id === reversal.allocationId
-        && (metadata.algapay_original_transaction_id == null || metadata.algapay_original_transaction_id === source.transactionId)
-        && (metadata.algapay_original_payment_id == null || metadata.algapay_original_payment_id === source.paymentId)
-        && (metadata.algapay_payment_id == null || metadata.algapay_payment_id === source.remotePaymentId)
-        && (metadata.algapay_delegation_id == null || metadata.algapay_delegation_id === source.delegationId)
-        && (metadata.correction_kind == null || metadata.correction_kind === reversal.kind)
-        && (metadata.algapay_dispute_id == null || metadata.algapay_dispute_id === txn.metadata?.algapay_dispute_id)
-        && (reversal.kind !== 'dispute_lost' || metadata.dispute_outcome == null || metadata.dispute_outcome === 'lost'),
-      'Reconcile the billing reversal with its original settlement.');
-      if (reversal.kind === 'refund') {
-        const posting = refundPostings.get(txn);
-        requireEvidence(posting, 'Reconcile the billing refund with its applied posting.');
-        posting.references.push(...refundReferences({ algapay_refund_id: metadata.algapay_refund_id }));
-      }
-    }
-  }
+  const billing = await billingCandidates(db, invoiceId, ledger.cashTransactions);
+  const { unmatched, refundClaims } = reconcileBillingPostings(
+    billing, billingPostings, ledger.cashTransactions, ownership, clientId, currency,
+  );
   const postedRefundIds = new Map<AlgapayTransactionIdentityRow, string>();
-  for (const [txn, { paymentId, references }] of refundPostings) {
-    const ids = [...references, ...refundReferences({ algapay_refund_id: ledger.billingRefundIds.get(paymentId) })];
-    if (!ids.length) continue;
-    const [refundId] = ids;
+  for (const { transaction: txn, refundIds: ids } of billingPostings) {
+    // Partial metadata can contradict a posting, but only the exact pair
+    // may supply a missing refund ID for financial reconciliation.
+    const claim = refundClaims.get(txn);
+    if (!ids.length && !claim?.exactPair) continue;
+    const refundId = ids.length ? ids[0] : claim?.id;
     requireEvidence(isRefundReference(refundId) && ids.every(id => id === refundId),
       'Reconcile conflicting refund identities on the posting records.');
     const key = JSON.stringify([txn.connection_id, txn.transaction_kind, refundId]);
@@ -874,6 +917,22 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
 
   // A refund acknowledgment can supply remote IDs before a reversal posts.
   const legacy = readPendingRefunds(commands, transactions, postedRefundIds, sources, ledger.commands, ownership, invoiceId, currency);
+  for (const [txn, claim] of refundClaims) {
+    const verified = legacy.verifiedRefundIds.get(txn);
+    requireEvidence(!verified || verified === claim.id, 'Reconcile the billing refund with its command.');
+    if (!verified) {
+      // A refund-only acknowledgment still reserves capacity. A partial
+      // billing claim cannot bridge it to a transaction-only command.
+      const pending = ownership.lookup(txn.connection_id, 'refundIds', claim.id);
+      if (pending) {
+        requireEvidence(pending.owner.source === verifiedPostings.get(txn), 'Reconcile conflicting refund ownership.');
+        continue;
+      }
+      const evidence = emptyEvidence(txn.connection_id);
+      evidence.refundIds.push(claim.id);
+      unmatched.push(evidence);
+    }
+  }
   for (const [txn, refundId] of legacy.verifiedRefundIds) {
     const original = sourceByTxn(txn.connection_id, txn.original_transaction_id);
     requireEvidence(original && !ownership.lookup(txn.connection_id, 'refundIds', refundId),
@@ -928,7 +987,7 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
     }
     verifiedTransactions.push([posting.connection_id, posting.transaction_id]);
   }
-  await requireConsistentBillingClaims(db, invoiceId, ownership, [...reversals.values()]);
+  await requireConsistentBillingClaims(db, invoiceId, ownership, unmatched);
   await requireUniqueOwnership(db, ownership.evidence, verifiedTransactions,
     disputes.map(row => [row.connection_id, row.dispute_id]), commands);
   await requireNoForeignOpening(db, pay, invoiceId, ownership);

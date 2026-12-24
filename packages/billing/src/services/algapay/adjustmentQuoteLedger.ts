@@ -54,7 +54,7 @@ export async function readAdjustmentCommitments(
   const corrections: PriorAdjustmentLine[] = [];
   const commands = new Map<string, RefundCommandEntitlement>();
   const linkedReversals = new Set<string>();
-  const billingRefundIds = new Map<string, unknown>();
+  const cashTransactions = new Map<string, PostedReversal>();
   let availableFutureCredit = 0;
   let consumedCredit = 0;
   const adjustments = await ledger.adjustments().findMany({ source_invoice_id: invoiceId }, { column: 'adjustment_id' });
@@ -113,23 +113,10 @@ export async function readAdjustmentCommitments(
         requireEvidence(reversal && reversal.source === source && reversal.amount === amount && reversal.kind === 'refund'
           && !linkedReversals.has(reversal.paymentId),
         'Reconcile a posted cash effect with its original settlement and reversal.');
-        const reversalTxn = await db.table('transactions').where({ transaction_id: cash.transaction_id }).first();
-        const metadata = reversalTxn?.metadata;
-        requireEvidence(reversalTxn?.invoice_id === invoiceId && reversalTxn.client_id === clientId
-          && reversalTxn.currency_code === currency && reversalTxn.type === 'payment_reversal'
-          && reversalTxn.status === 'completed'
-          && metadata?.algapay_connection_id === source.connectionId
-          && metadata.algapay_transaction_id === reversal.transactionId
-          && metadata.algapay_allocation_id === reversal.allocationId
-          && (metadata.algapay_original_transaction_id == null || metadata.algapay_original_transaction_id === source.transactionId)
-          && (metadata.algapay_original_payment_id == null || metadata.algapay_original_payment_id === source.paymentId)
-          && (metadata.algapay_payment_id == null || metadata.algapay_payment_id === source.remotePaymentId)
-          && (metadata.algapay_delegation_id == null || metadata.algapay_delegation_id === source.delegationId)
-          && (metadata.correction_kind == null || metadata.correction_kind === reversal.kind)
-          && minor(reversalTxn.amount, 'cash posting', -amount) === -amount,
-        'Reconcile the cash effect with its posted billing transaction.');
+        requireEvidence(cash.transaction_id && !cashTransactions.has(cash.transaction_id),
+          'Reconcile the billing transaction linked to the cash effect.');
         linkedReversals.add(reversal.paymentId);
-        billingRefundIds.set(reversal.paymentId, metadata.algapay_refund_id);
+        cashTransactions.set(cash.transaction_id, reversal);
 
         requireEvidence(mode === 'repayment' ? !offset : offset && amountOf(offset) === amount,
           'Reconcile a cash reversal with its immediate price correction.');
@@ -233,5 +220,5 @@ export async function readAdjustmentCommitments(
       });
     }
   }
-  return { commitments, corrections, commands, linkedReversals, billingRefundIds, consumedCredit, availableFutureCredit };
+  return { commitments, corrections, commands, linkedReversals, cashTransactions, consumedCredit, availableFutureCredit };
 }
