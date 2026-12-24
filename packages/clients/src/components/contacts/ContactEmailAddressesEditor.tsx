@@ -18,6 +18,7 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { ArrowDown, ArrowUp, Check, Pencil, Plus, Trash2 } from 'lucide-react';
+import { englishPhoneFallback } from './ContactPhoneNumbersEditor';
 
 type EditableAdditionalEmailRow = ContactEmailAddressInput & {
   _localId?: string;
@@ -62,7 +63,6 @@ function buildEmailTypeOptions(t: TranslateFn): Array<{ value: string; label: st
   ];
 }
 
-const EMAIL_ROW_ERROR_PATTERN = /^Additional email (\d+):/;
 const EMAIL_ADDRESS_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function normalizeCustomTypeLabel(label: string | null | undefined): string {
@@ -273,42 +273,71 @@ export function appendKeptOldPrimaryEmail(
   };
 }
 
-export function validateContactEmailAddresses(
-  value: ContactEmailAddressesEditorValue
-): string[] {
+// The row index is kept next to the message, because the message is translated.
+interface ContactEmailValidationIssue {
+  rowIndex: number | null;
+  message: string;
+}
+
+function collectContactEmailValidationIssues(
+  value: ContactEmailAddressesEditorValue,
+  t: TranslateFn
+): ContactEmailValidationIssue[] {
   const normalized = compactContactEmailAddresses(value);
-  const errors: string[] = [];
+  const issues: ContactEmailValidationIssue[] = [];
+  const enterEmail = t('msp/contacts:contactEmailAddressesEditor.validation.enterEmail', {
+    defaultValue: 'Enter an email address.',
+  });
+  const enterValidEmail = t('msp/contacts:contactEmailAddressesEditor.validation.enterValidEmail', {
+    defaultValue: 'Enter a valid email address.',
+  });
+  const enterCustomLabel = t('msp/contacts:contactEmailAddressesEditor.validation.enterCustomLabel', {
+    defaultValue: 'Enter a custom email label.',
+  });
+  const typePickerHint = t('msp/contacts:contactEmailAddressesEditor.validation.useTypePicker', {
+    defaultValue: 'Use the canonical type picker for this label.',
+  });
+  const primaryLabel = t('msp/contacts:contactEmailAddressesEditor.primary.title', { defaultValue: 'Primary email' });
+  const pushPrimary = (message: string) => issues.push({ rowIndex: null, message: `${primaryLabel}: ${message}` });
   const normalizedPrimaryEmail = normalizeEmailAddress(normalized.email);
 
   if (!normalized.email) {
-    errors.push('Primary email: Enter an email address.');
+    pushPrimary(enterEmail);
   } else if (!EMAIL_ADDRESS_PATTERN.test(normalized.email)) {
-    errors.push('Primary email: Enter a valid email address.');
+    pushPrimary(enterValidEmail);
   }
 
   if (normalized.primary_email_canonical_type === null) {
     const primaryCustomType = normalized.primary_email_custom_type?.trim() ?? '';
     if (!primaryCustomType) {
-      errors.push('Primary email: Enter a custom email label.');
+      pushPrimary(enterCustomLabel);
     } else if (isCanonicalEmailType(normalizeCustomTypeLabel(primaryCustomType))) {
-      errors.push('Primary email: Use the canonical type picker for this label.');
+      pushPrimary(typePickerHint);
     }
   }
 
   const seenAdditionalEmails = new Set<string>();
 
   normalized.additional_email_addresses.forEach((row, index) => {
-    const rowLabel = `Additional email ${index + 1}`;
+    const rowLabel = t('msp/contacts:contactEmailAddressesEditor.row.title', {
+      number: index + 1,
+      defaultValue: 'Additional email {{number}}',
+    });
+    const pushRow = (message: string) => issues.push({ rowIndex: index, message: `${rowLabel}: ${message}` });
     const normalizedRowEmail = normalizeEmailAddress(row.email_address);
 
     if (!row.email_address) {
-      errors.push(`${rowLabel}: Enter an email address.`);
+      pushRow(enterEmail);
     } else if (!EMAIL_ADDRESS_PATTERN.test(row.email_address)) {
-      errors.push(`${rowLabel}: Enter a valid email address.`);
+      pushRow(enterValidEmail);
     } else if (normalizedRowEmail === normalizedPrimaryEmail) {
-      errors.push(`${rowLabel}: Additional email cannot match the primary email.`);
+      pushRow(t('msp/contacts:contactEmailAddressesEditor.validation.matchesPrimary', {
+        defaultValue: 'Additional email cannot match the primary email.',
+      }));
     } else if (seenAdditionalEmails.has(normalizedRowEmail)) {
-      errors.push(`${rowLabel}: Additional email addresses must be unique.`);
+      pushRow(t('msp/contacts:contactEmailAddressesEditor.validation.duplicate', {
+        defaultValue: 'Additional email addresses must be unique.',
+      }));
     } else {
       seenAdditionalEmails.add(normalizedRowEmail);
     }
@@ -316,18 +345,25 @@ export function validateContactEmailAddresses(
     if (row.canonical_type === null) {
       const customType = row.custom_type?.trim() ?? '';
       if (!customType) {
-        errors.push(`${rowLabel}: Enter a custom email label.`);
+        pushRow(enterCustomLabel);
         return;
       }
 
       const normalizedCustomType = normalizeCustomTypeLabel(customType);
       if (isCanonicalEmailType(normalizedCustomType)) {
-        errors.push(`${rowLabel}: Use the canonical type picker for this label.`);
+        pushRow(typePickerHint);
       }
     }
   });
 
-  return Array.from(new Set(errors));
+  return issues;
+}
+
+export function validateContactEmailAddresses(
+  value: ContactEmailAddressesEditorValue,
+  t: TranslateFn = englishPhoneFallback
+): string[] {
+  return Array.from(new Set(collectContactEmailValidationIssues(value, t).map((issue) => issue.message)));
 }
 
 function buildContactEmailAddressesSignature(
@@ -357,7 +393,7 @@ function getEmailRowLabel(row: ContactEmailRowInput, t: TranslateFn): string {
 }
 
 function getVisibleValidationErrors(
-  errors: string[],
+  issues: ContactEmailValidationIssue[],
   rows: EditableAdditionalEmailRow[],
   touchedRowKeys: Set<string>
 ): string[] {
@@ -365,19 +401,16 @@ function getVisibleValidationErrors(
     return [];
   }
 
-  return errors.filter((error) => {
-    const match = EMAIL_ROW_ERROR_PATTERN.exec(error);
-    if (!match) {
-      return false;
-    }
+  const messages = issues
+    .filter(({ rowIndex }) => {
+      if (rowIndex === null || rowIndex >= rows.length) {
+        return false;
+      }
 
-    const rowIndex = Number.parseInt(match[1] ?? '', 10) - 1;
-    if (rowIndex < 0 || rowIndex >= rows.length) {
-      return false;
-    }
-
-    return touchedRowKeys.has(getRowKey(rows[rowIndex]!, rowIndex));
-  });
+      return touchedRowKeys.has(getRowKey(rows[rowIndex]!, rowIndex));
+    })
+    .map((issue) => issue.message);
+  return Array.from(new Set(messages));
 }
 
 function buildCustomTypeOptions(customTypeSuggestions: string[]): Array<{ value: string; label: string }> {
@@ -761,13 +794,17 @@ const ContactEmailAddressesEditor: React.FC<ContactEmailAddressesEditorProps> = 
     })),
   }), [draftRows, primaryCanonicalType, primaryCustomType, primaryEmail]);
 
+  const validationIssues = useMemo(
+    () => collectContactEmailValidationIssues(currentValue, t),
+    [currentValue, t]
+  );
   const validationErrors = useMemo(
-    () => validateContactEmailAddresses(currentValue),
-    [currentValue]
+    () => Array.from(new Set(validationIssues.map((issue) => issue.message))),
+    [validationIssues]
   );
   const visibleValidationErrors = useMemo(
-    () => getVisibleValidationErrors(validationErrors, draftRows, touchedRowKeys),
-    [draftRows, touchedRowKeys, validationErrors]
+    () => getVisibleValidationErrors(validationIssues, draftRows, touchedRowKeys),
+    [draftRows, touchedRowKeys, validationIssues]
   );
   const displayedErrors = errorMessages ?? visibleValidationErrors;
   const primaryCustomTypeOptions = useMemo(

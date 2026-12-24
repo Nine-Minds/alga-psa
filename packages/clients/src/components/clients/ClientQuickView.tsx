@@ -480,7 +480,9 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
       setIsDeactivateDialogOpen(false);
       router.refresh();
     } catch (err) {
-      handleError(err, 'An error occurred while deactivating the client. Please try again.');
+      handleError(err, t('clientDetails.deactivateError', {
+        defaultValue: 'An error occurred while deactivating the client. Please try again.',
+      }));
     }
   }, [editedClient?.client_id, router, setClientInactiveState, t]);
 
@@ -506,7 +508,9 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
       setIsReactivateDialogOpen(false);
       router.refresh();
     } catch (err) {
-      handleError(err, 'An error occurred while reactivating the client. Please try again.');
+      handleError(err, t('clientDetails.reactivateError', {
+        defaultValue: 'An error occurred while reactivating the client. Please try again.',
+      }));
     }
   }, [editedClient?.client_id, router, setClientInactiveState, t]);
 
@@ -522,7 +526,9 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
 
       await handleDeactivateClient(false);
     } catch (err) {
-      handleError(err, 'An error occurred while marking the client as inactive. Please try again.');
+      handleError(err, t('clientDetails.markInactiveError', {
+        defaultValue: 'An error occurred while marking the client as inactive. Please try again.',
+      }));
     }
   }, [editedClient?.client_id, handleDeactivateClient]);
 
@@ -538,7 +544,9 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
 
       await handleReactivateClient(false);
     } catch (err) {
-      handleError(err, 'An error occurred while reactivating the client. Please try again.');
+      handleError(err, t('clientDetails.reactivateError', {
+        defaultValue: 'An error occurred while reactivating the client. Please try again.',
+      }));
     }
   }, [editedClient?.client_id, handleReactivateClient]);
 
@@ -911,7 +919,9 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
       resetDeleteState();
       router.refresh();
     } catch (err) {
-      handleError(err, 'An error occurred while marking the client as inactive. Please try again.');
+      handleError(err, t('clientDetails.markInactiveError', {
+        defaultValue: 'An error occurred while marking the client as inactive. Please try again.',
+      }));
       resetDeleteState();
     }
   }, [editedClient?.client_id, resetDeleteState, router, setClientInactiveState, t]);
@@ -933,7 +943,9 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
       resetDeleteState();
       router.refresh();
     } catch (err) {
-      handleError(err, 'An error occurred while marking the client as inactive. Please try again.');
+      handleError(err, t('clientDetails.markInactiveError', {
+        defaultValue: 'An error occurred while marking the client as inactive. Please try again.',
+      }));
       resetDeleteState();
     }
   }, [editedClient?.client_id, resetDeleteState, router, setClientInactiveState, t]);

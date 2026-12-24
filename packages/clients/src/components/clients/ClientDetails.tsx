@@ -708,7 +708,9 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       resetDeleteState();
       router.refresh();
     } catch (error: any) {
-      handleError(error, 'An error occurred while marking the client as inactive. Please try again.');
+      handleError(error, t('clientDetails.markInactiveError', {
+        defaultValue: 'An error occurred while marking the client as inactive. Please try again.',
+      }));
       resetDeleteState();
     }
   };
@@ -735,7 +737,9 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       resetDeleteState();
       router.refresh();
     } catch (error: any) {
-      handleError(error, 'An error occurred while marking the client as inactive. Please try again.');
+      handleError(error, t('clientDetails.markInactiveError', {
+        defaultValue: 'An error occurred while marking the client as inactive. Please try again.',
+      }));
       resetDeleteState();
     }
   };
@@ -767,7 +771,9 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
         router.refresh();
       }
     } catch (error: any) {
-      handleError(error, 'An error occurred while marking the client as inactive. Please try again.');
+      handleError(error, t('clientDetails.markInactiveError', {
+        defaultValue: 'An error occurred while marking the client as inactive. Please try again.',
+      }));
     }
   };
 
@@ -798,7 +804,9 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
         router.refresh();
       }
     } catch (error: any) {
-      handleError(error, 'An error occurred while reactivating the client. Please try again.');
+      handleError(error, t('clientDetails.reactivateError', {
+        defaultValue: 'An error occurred while reactivating the client. Please try again.',
+      }));
     }
   };
 
@@ -831,7 +839,9 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       setIsReactivateDialogOpen(false);
       router.refresh();
     } catch (error: any) {
-      handleError(error, 'An error occurred while reactivating the client. Please try again.');
+      handleError(error, t('clientDetails.reactivateError', {
+        defaultValue: 'An error occurred while reactivating the client. Please try again.',
+      }));
     }
   };
 
@@ -869,7 +879,9 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       setIsDeactivateDialogOpen(false);
       router.refresh();
     } catch (error: any) {
-      handleError(error, 'An error occurred while deactivating the client. Please try again.');
+      handleError(error, t('clientDetails.deactivateError', {
+        defaultValue: 'An error occurred while deactivating the client. Please try again.',
+      }));
     }
   };
 
@@ -1897,7 +1909,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
               />
             </FieldContainer>
             <TextDetailItem
-              label="Tax ID"
+              label={t('clientDetails.taxId', { defaultValue: 'Tax ID' })}
               value={editedClient.tax_id_number ?? ""}
               onEdit={(value) => handleFieldChange('tax_id_number', value)}
               automationId="tax-id-field"

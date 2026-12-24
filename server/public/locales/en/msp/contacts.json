@@ -299,6 +299,14 @@
       "customTypeSearchPlaceholder": "Search or enter a custom email label...",
       "customTypeEmpty": "No matching custom email labels.",
       "customTypeUseValue": "Use \"{{value}}\""
+    },
+    "validation": {
+      "enterEmail": "Enter an email address.",
+      "enterValidEmail": "Enter a valid email address.",
+      "enterCustomLabel": "Enter a custom email label.",
+      "useTypePicker": "Use the canonical type picker for this label.",
+      "matchesPrimary": "Additional email cannot match the primary email.",
+      "duplicate": "Additional email addresses must be unique."
     }
   },
   "contactPhoneNumbersEditor": {

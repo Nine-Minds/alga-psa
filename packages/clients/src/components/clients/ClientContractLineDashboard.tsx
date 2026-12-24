@@ -70,14 +70,24 @@ interface CustomBucketTooltipProps {
 
 // Custom Tooltip Component for Bucket Chart
 const CustomBucketTooltip = ({ active, payload, label }: CustomBucketTooltipProps) => {
+  const { t } = useTranslation('msp/clients');
   if (active && payload && payload.length) {
     const data = payload[0].payload; // Access the full data point for the hovered bar
     return (
       <div className="bg-[rgb(var(--color-card))] p-2 border border-[rgb(var(--color-border-300))] rounded shadow-md text-sm">
         <p className="font-medium">{label}</p> {/* display_label */}
-        <p className="text-primary-600">{`Used: ${(data.minutes_used / 60).toFixed(2)} hours`}</p>
-        <p className="text-[rgb(var(--color-text-600))]">{`Remaining: ${(data.remaining_minutes / 60).toFixed(2)} hours`}</p>
-        <p className="text-[rgb(var(--color-text-600))]">{`Total: ${(data.total_minutes / 60).toFixed(2)} hours`}</p>
+        <p className="text-primary-600">{t('clientContractLineDashboard.bucketTooltip.used', {
+          hours: (data.minutes_used / 60).toFixed(2),
+          defaultValue: 'Used: {{hours}} hours',
+        })}</p>
+        <p className="text-[rgb(var(--color-text-600))]">{t('clientContractLineDashboard.bucketTooltip.remaining', {
+          hours: (data.remaining_minutes / 60).toFixed(2),
+          defaultValue: 'Remaining: {{hours}} hours',
+        })}</p>
+        <p className="text-[rgb(var(--color-text-600))]">{t('clientContractLineDashboard.bucketTooltip.total', {
+          hours: (data.total_minutes / 60).toFixed(2),
+          defaultValue: 'Total: {{hours}} hours',
+        })}</p>
       </div>
     );
   }

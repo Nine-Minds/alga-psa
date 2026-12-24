@@ -103,8 +103,9 @@ export function ClientAutopaySettings({ clientId, billingProfileId, profileName,
   const enrolledMethodId = enrolled ? overview.enrollment?.payment_method_id : undefined;
   // Re-enrolling on another card keeps auto-pay on; a pending retry charges the new card promptly.
   const canChangeCard = enrolled && overview.chargeableMethods.some((method) => method.payment_method_id !== enrolledMethodId);
+  const cardLabel = t('clientBillingProfileSettings.cardType.card', { defaultValue: 'Card' });
   const cardAuthorization = <>
-    <CustomSelect id={`msp-autopay-card-${billingProfileId}`} value={methodId} onValueChange={setMethodId} options={overview.chargeableMethods.map((method) => ({ value: method.payment_method_id, label: `${method.brand ?? 'Card'} •••• ${method.last4} (${method.exp_month}/${method.exp_year}) · ${method.status}` }))} />
+    <CustomSelect id={`msp-autopay-card-${billingProfileId}`} value={methodId} onValueChange={setMethodId} options={overview.chargeableMethods.map((method) => ({ value: method.payment_method_id, label: `${method.brand ?? cardLabel} •••• ${method.last4} (${method.exp_month}/${method.exp_year}) · ${method.status}` }))} />
     <p className="text-sm text-muted-foreground">{overview.consentText}</p>
     <Checkbox id={`msp-autopay-attestation-${billingProfileId}`} checked={attested} onChange={(event) => setAttested((event.target as HTMLInputElement).checked)} label={t('clientAutopay.attestation', { defaultValue: 'Client has authorized recurring charges' })} />
   </>;
@@ -113,7 +114,7 @@ export function ClientAutopaySettings({ clientId, billingProfileId, profileName,
     <CardHeader className="pb-2"><CardTitle className="text-base">{t('clientAutopay.title', { profile: profileName, defaultValue: 'Auto-pay · {{profile}}' })}</CardTitle></CardHeader>
     <CardContent className="space-y-3">
       {enrolled ? <>
-        <p className="text-sm">{t('clientAutopay.active', { defaultValue: 'Enabled' })}: {overview.methods.find((method) => method.payment_method_id === overview.enrollment?.payment_method_id)?.brand ?? 'Card'} •••• {overview.methods.find((method) => method.payment_method_id === overview.enrollment?.payment_method_id)?.last4}</p>
+        <p className="text-sm">{t('clientAutopay.active', { defaultValue: 'Enabled' })}: {overview.methods.find((method) => method.payment_method_id === overview.enrollment?.payment_method_id)?.brand ?? cardLabel} •••• {overview.methods.find((method) => method.payment_method_id === overview.enrollment?.payment_method_id)?.last4}</p>
         <p className="text-xs text-muted-foreground">{t('clientAutopay.authorization', { source: overview.enrollment?.authorization_source, user: (overview.enrollment as typeof overview.enrollment & { authorized_by_display_name?: string } | null)?.authorized_by_display_name ?? t('clientAutopay.unknownUser', { defaultValue: 'Unknown user' }), date: new Date(overview.enrollment!.authorized_at).toLocaleString(), defaultValue: 'Authorized by {{user}} on {{date}} ({{source}})' })}</p>
         {canChangeCard && <>
           {cardAuthorization}

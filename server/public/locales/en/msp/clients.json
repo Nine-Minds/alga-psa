@@ -330,7 +330,9 @@
     "submitServiceRequest": "Submit service request",
     "editDetails": "Edit details",
     "serviceSummary": "Service summary",
-    "marketplaceAllocations": "Subscriptions & allocations"
+    "marketplaceAllocations": "Subscriptions & allocations",
+    "taxId": "Tax ID",
+    "tags": "Tags"
   },
   "clientCommandCenter": {
     "cards": {
@@ -558,7 +560,14 @@
     "createAndAddAnother": "Create + Add another",
     "createAndView": "Create + View client",
     "additionalDetails": "Additional details",
-    "createFailed": "Failed to create client. Please try again."
+    "createFailed": "Failed to create client. Please try again.",
+    "validation": {
+      "field": "Field",
+      "onlySpaces": "{{field}} cannot contain only spaces",
+      "contactNameRequired": "Full name is required when adding a contact"
+    },
+    "tagsNotCreated_one": "{{count}} tag could not be created",
+    "tagsNotCreated_other": "{{count}} tags could not be created"
   },
   "clientCreatedDialog": {
     "title": "Client created",
@@ -847,7 +856,12 @@
     "noUsage": "No usage data in the last 30 days.",
     "retry": "Retry",
     "loadError": "This section failed to load.",
-    "balanceDue": "Balance due"
+    "balanceDue": "Balance due",
+    "bucketTooltip": {
+      "used": "Used: {{hours}} hours",
+      "remaining": "Remaining: {{hours}} hours",
+      "total": "Total: {{hours}} hours"
+    }
   },
   "clientContractLineGuide": {
     "title": "Contract line disambiguation guide",
@@ -1198,6 +1212,40 @@
       "emailTooLong": "Email address must be {{max}} characters or less",
       "websiteTooLong": "Website URL must be {{max}} characters or less",
       "invalidData": "This row contains a value that cannot be saved"
+    },
+    "warnings": {
+      "autoInvoice": "Auto invoice should be true/false",
+      "isInactive": "Is inactive should be true/false",
+      "isTaxExempt": "Is tax exempt should be true/false"
+    },
+    "errors": {
+      "readFile": "Error reading CSV file",
+      "requiredFieldNotMapped": "Required field \"{{field}}\" is not mapped",
+      "processData": "Error processing CSV data",
+      "importFailed": "Error importing clients"
+    },
+    "note": "Note:",
+    "isInactiveNote": "is_inactive should be 'true' or 'false' (case-insensitive)",
+    "validCount": "Valid:",
+    "invalidCount": "Invalid:",
+    "fields": {
+      "client_name": "Client name *",
+      "email": "Email",
+      "phone_number": "Phone number",
+      "phone_extension": "Extension",
+      "website": "Website",
+      "client_type": "Client type",
+      "is_inactive": "Is inactive",
+      "notes": "Notes",
+      "client_since": "Client since",
+      "tags": "Tags",
+      "location_name": "Location name",
+      "address_line1": "Address line 1",
+      "address_line2": "Address line 2",
+      "city": "City",
+      "state_province": "State/province",
+      "postal_code": "Postal code",
+      "country": "Country"
     }
   },
   "clientsList": {

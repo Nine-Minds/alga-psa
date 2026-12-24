@@ -74,6 +74,8 @@ interface ImportOptions {
 /** Names per existence check, so a large file does not become one huge query. */
 const EXISTING_CHECK_CHUNK = 1000;
 
+// English on purpose: CSV headers are matched against these labels. The screen shows
+// getFieldLabel(), which reads the translation and falls back to this table.
 const COMPANY_FIELDS: Record<MappableClientField, string> = {
   client_name: 'Client name *',
   email: 'Email',
@@ -153,6 +155,11 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
     if (isOpen) resetSteps();
   }, [isOpen, resetSteps]);
 
+  const getFieldLabel = useCallback(
+    (field: MappableClientField) => t(`clientsImportDialog.fields.${field}`, { defaultValue: COMPANY_FIELDS[field] }),
+    [t]
+  );
+
   const getFieldOptions = useCallback((currentMappingValue: string | null) => {
     // Get all currently mapped fields except the current one
     const mappedFields = columnMappings
@@ -160,48 +167,54 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
       .map(m => m.clientField);
     
     return [
-      { value: 'unassigned', label: 'Select field' },
+      { value: 'unassigned', label: t('clientsImportDialog.selectField', { defaultValue: 'Select field' }) },
       ...Object.entries(COMPANY_FIELDS)
         .filter(([value]) => !mappedFields.includes(value as MappableClientField))
-        .map(([value, label]): { value: string; label: string } => ({
+        .map(([value]): { value: string; label: string } => ({
           value,
-          label,
+          label: getFieldLabel(value as MappableClientField),
         })),
     ];
-  }, [columnMappings]);
+  }, [columnMappings, getFieldLabel, t]);
 
   const validateClientData = useCallback((mappedData: Record<string, any>): ICSVValidationResult => {
     const errors: string[] = [];
     const warnings: string[] = [];
 
     if (!mappedData.client_name) {
-      errors.push('Client name is required');
+      errors.push(t('clientsImportDialog.clientNameRequired', { defaultValue: 'Client name is required' }));
     }
 
     if (mappedData.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mappedData.email)) {
-      errors.push('Invalid email format');
+      errors.push(t('clientsImportDialog.invalidEmail', { defaultValue: 'Invalid email format' }));
     }
 
     if (mappedData.credit_limit && isNaN(Number(mappedData.credit_limit))) {
-      errors.push('Credit limit must be a number');
+      errors.push(t('clientsImportDialog.creditLimitNumber', { defaultValue: 'Credit limit must be a number' }));
     }
 
     // Same parser the import action runs, so a bad tenure date shows up in the
     // preview instead of only in the results list.
     if (mappedData.client_since && toClientSinceDate(mappedData.client_since) === undefined) {
-      errors.push(CLIENT_SINCE_FORMAT_MESSAGE);
+      errors.push(t('clientsImportDialog.rows.clientSinceInvalid', { defaultValue: CLIENT_SINCE_FORMAT_MESSAGE }));
     }
 
     if (mappedData.auto_invoice && typeof mappedData.auto_invoice !== 'boolean') {
-      warnings.push('Auto invoice should be true/false');
+      warnings.push(t('clientsImportDialog.warnings.autoInvoice', {
+        defaultValue: 'Auto invoice should be true/false',
+      }));
     }
 
     if (mappedData.is_inactive && mappedData.is_inactive.toLowerCase() !== 'true' && mappedData.is_inactive.toLowerCase() !== 'false') {
-      warnings.push('Is inactive should be true/false');
+      warnings.push(t('clientsImportDialog.warnings.isInactive', {
+        defaultValue: 'Is inactive should be true/false',
+      }));
     }
 
     if (mappedData.is_tax_exempt && typeof mappedData.is_tax_exempt !== 'boolean') {
-      warnings.push('Is tax exempt should be true/false');
+      warnings.push(t('clientsImportDialog.warnings.isTaxExempt', {
+        defaultValue: 'Is tax exempt should be true/false',
+      }));
     }
 
     return {
@@ -218,7 +231,7 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
         credit_limit: mappedData.credit_limit ? Number(mappedData.credit_limit) : undefined
       }
     };
-  }, []);
+  }, [t]);
 
   const handleFileUpload = useCallback(async (event: React.ChangeEvent<HTMLInputElement>) => {
     const uploadedFile = event.target.files?.[0];
@@ -267,11 +280,11 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
       setStep('mapping');
     } catch (error) {
       console.error('Error reading client CSV file:', error);
-      setErrors(['Error reading CSV file']);
+      setErrors([t('clientsImportDialog.errors.readFile', { defaultValue: 'Error reading CSV file' })]);
     } finally {
       setIsProcessing(false);
     }
-  }, []);
+  }, [t]);
 
   const handleMapColumn = useCallback((csvHeader: string, value: string) => {
     setColumnMappings(prev =>
@@ -289,12 +302,15 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
 
     for (const requiredField of requiredFields) {
       if (!columnMappings.some(mapping => mapping.clientField === requiredField)) {
-        errors.push(`Required field "${COMPANY_FIELDS[requiredField]}" is not mapped`);
+        errors.push(t('clientsImportDialog.errors.requiredFieldNotMapped', {
+          field: getFieldLabel(requiredField),
+          defaultValue: 'Required field "{{field}}" is not mapped',
+        }));
       }
     }
 
     return errors;
-  }, [columnMappings]);
+  }, [columnMappings, getFieldLabel, t]);
 
   const handlePreview = useCallback(async () => {
     const mappingErrors = validateMappings();
@@ -352,12 +368,12 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
         setStep('preview');
       } catch (error) {
         console.error('Error processing client CSV data:', error);
-        setErrors(['Error processing CSV data']);
+        setErrors([t('clientsImportDialog.errors.processData', { defaultValue: 'Error processing CSV data' })]);
       } finally {
         setIsProcessing(false);
       }
     }
-  }, [fullCSVData, columnMappings, validateClientData, validateMappings]);
+  }, [fullCSVData, columnMappings, validateClientData, validateMappings, t]);
 
   const handleImport = useCallback(async () => {
     if (isProcessing) return;
@@ -395,7 +411,7 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
       if (started) resetSteps();
     } catch (error) {
       console.error('Error importing clients:', error);
-      setErrors(['Error importing clients']);
+      setErrors([t('clientsImportDialog.errors.importFailed', { defaultValue: 'Error importing clients' })]);
     } finally {
       setIsProcessing(false);
     }
@@ -489,10 +505,13 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
                 {t('clientsImportDialog.uploadDescription', { defaultValue: 'Upload a CSV file with client data' })}
               </p>
               <p className="mt-1 text-xs text-gray-500">
-                <strong>Required:</strong> client_name<br />
-                <strong>Client fields:</strong> website, client_type, is_inactive, notes, client_since (YYYY-MM-DD), tags<br />
-                <strong>Location fields:</strong> location_name, email, phone_number, phone_extension, address_line1, address_line2, city, state_province, postal_code, country<br />
-                <strong>Note:</strong> is_inactive should be 'true' or 'false' (case-insensitive)
+                <strong>{t('clientsImportDialog.required', { defaultValue: 'Required:' })}</strong> client_name<br />
+                <strong>{t('clientsImportDialog.clientFields', { defaultValue: 'Client fields:' })}</strong> website, client_type, is_inactive, notes, client_since (YYYY-MM-DD), tags<br />
+                <strong>{t('clientsImportDialog.locationFields', { defaultValue: 'Location fields:' })}</strong> location_name, email, phone_number, phone_extension, address_line1, address_line2, city, state_province, postal_code, country<br />
+                <strong>{t('clientsImportDialog.note', { defaultValue: 'Note:' })}</strong>{' '}
+                {t('clientsImportDialog.isInactiveNote', {
+                  defaultValue: "is_inactive should be 'true' or 'false' (case-insensitive)",
+                })}
               </p>
               <div className="mt-4 space-y-3">
                 <Input
@@ -542,7 +561,7 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
                   <span className="w-2/3">{t('clientsImportDialog.selectCsvColumn', { defaultValue: 'Select CSV column' })}</span>
                 </div>
                 <div className="border-t pt-4 space-y-3">
-                  {Object.entries(COMPANY_FIELDS).map(([fieldKey, fieldLabel]: [string, string]): React.JSX.Element => {
+                  {Object.entries(COMPANY_FIELDS).map(([fieldKey]: [string, string]): React.JSX.Element => {
                     const currentMapping = columnMappings.find(m => m.clientField === fieldKey);
                     const csvHeader = currentMapping?.csvHeader || 'unassigned';
                     
@@ -553,7 +572,7 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
                     
                     return (
                       <div key={fieldKey} className="flex items-center gap-4">
-                        <span className="w-1/3 text-sm font-medium">{fieldLabel}</span>
+                        <span className="w-1/3 text-sm font-medium">{getFieldLabel(fieldKey as MappableClientField)}</span>
                         <span className="text-gray-400">←</span>
                         <CustomSelect
                           options={[
@@ -615,9 +634,9 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
               </h3>
               <Alert variant="info" className="mb-4">
                 <AlertDescription>
-                  <strong>Total records:</strong> {validationResults.length} |
-                  <strong className="ml-2">Valid:</strong> {validationResults.filter(r => r.isValid).length} |
-                  <strong className="ml-2">Invalid:</strong> {validationResults.filter(r => !r.isValid).length}
+                  <strong>{t('clientsImportDialog.totalRecords', { defaultValue: 'Total records:' })}</strong> {validationResults.length} |
+                  <strong className="ml-2">{t('clientsImportDialog.validCount', { defaultValue: 'Valid:' })}</strong> {validationResults.filter(r => r.isValid).length} |
+                  <strong className="ml-2">{t('clientsImportDialog.invalidCount', { defaultValue: 'Invalid:' })}</strong> {validationResults.filter(r => !r.isValid).length}
                 </AlertDescription>
               </Alert>
               <div className="mb-6 space-y-4">
@@ -686,7 +705,9 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
                     status: result.isValid,
                     client_name: result.data.client_name,
                     email: result.data.email,
-                    exists: result.isExisting ? 'Yes' : 'No',
+                    exists: result.isExisting
+                      ? t('common.yes', { defaultValue: 'Yes' })
+                      : t('common.no', { defaultValue: 'No' }),
                     errors: result.errors,
                     warnings: result.warnings
                   }))}
@@ -696,13 +717,17 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
                       dataIndex: 'status',
                       render: (value: boolean) => value ? (
                         <div className="flex justify-center">
-                          <Tooltip content="Valid - Ready to import">
+                          <Tooltip content={t('clientsImportDialog.validReady', {
+                            defaultValue: 'Valid - Ready to import',
+                          })}>
                             <Check className="h-5 w-5 text-green-500 cursor-help" />
                           </Tooltip>
                         </div>
                       ) : (
                         <div className="flex justify-center">
-                          <Tooltip content="Invalid - Has errors">
+                          <Tooltip content={t('clientsImportDialog.invalidHasErrors', {
+                            defaultValue: 'Invalid - Has errors',
+                          })}>
                             <AlertTriangle className="h-5 w-5 text-red-500 cursor-help" />
                           </Tooltip>
                         </div>

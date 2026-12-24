@@ -659,7 +659,9 @@ export function ClientDetailsTabContent({
           </div>
 
           <div className="space-y-2">
-            <label className="text-sm text-[rgb(var(--color-text-700))] font-medium">Tags</label>
+            <label className="text-sm text-[rgb(var(--color-text-700))] font-medium">{t('clientDetails.tags', {
+              defaultValue: 'Tags',
+            })}</label>
             <TagManager
               id={`${id}-tags`}
               entityId={editedClient.client_id}
