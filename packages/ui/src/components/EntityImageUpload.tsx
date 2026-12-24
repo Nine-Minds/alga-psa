@@ -298,7 +298,7 @@ const EntityImageUpload = ({
           }
 
           setIsEditing(false);
-          toast.success(result.message || t('profile.imageUpload.uploadSuccess', 'Uploaded successfully.'));
+          toast.success(t('profile.imageUpload.uploadSuccess', 'Uploaded successfully.'));
         } else {
           // Clear the preview on error
           setPreviewUrl(null);
@@ -398,7 +398,7 @@ const EntityImageUpload = ({
         if (result.success) {
           setCurrentImageUrl(null);
           setIsEditing(false);
-          toast.success(result.message || t('profile.imageUpload.deleteSuccess', 'Deleted successfully.'));
+          toast.success(t('profile.imageUpload.deleteSuccess', 'Deleted successfully.'));
 
           // Notify parent component if callback provided
           if (onImageChange) {
