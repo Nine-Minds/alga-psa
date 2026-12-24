@@ -37,6 +37,7 @@ import {
   copyContractLineSchema,
   createPlanTemplateSchema,
   createPlanFromTemplateSchema,
+  usageMetricsQuerySchema,
   contractTemplateListQuerySchema,
   updateContractTemplateLineSchema,
   
@@ -482,14 +483,19 @@ export class ApiContractLineController {
    */
   getUsageMetrics() {
     return async (req: NextRequest, context: { params: Promise<{ id: string }> }): Promise<NextResponse> => {
-      const params = await context.params;
       const requestContext = requireRequestContext(req);
-      const url = new URL(req.url);
-      
-      const periodStart = new Date(url.searchParams.get('period_start') || new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString());
-      const periodEnd = new Date(url.searchParams.get('period_end') || new Date().toISOString());
+      await this.requireBillingPermission(requestContext, 'read');
+      const params = await context.params;
+      if (!uuidSchema.safeParse(params.id).success) return invalidContractLineId();
 
-      const metrics = await this.contractLineService.getUsageMetrics(params.id, periodStart, periodEnd, requestContext);
+      const query = Object.fromEntries(new URL(req.url).searchParams.entries());
+      const validation = usageMetricsQuerySchema.safeParse(query);
+      if (!validation.success) {
+        return createErrorResponse('Invalid query parameters', 400, 'VALIDATION_ERROR', validation.error.issues);
+      }
+
+      const { start, end } = validation.data;
+      const metrics = await this.contractLineService.getUsageMetrics(params.id, start, end, requestContext);
       
       return createApiResponse(metrics);
     };
@@ -926,6 +932,7 @@ export class ApiContractLineController {
   createFromTemplate() {
     return async (req: NextRequest): Promise<NextResponse> => {
       const requestContext = requireRequestContext(req);
+      await this.requireBillingPermission(requestContext, 'create');
       // The template id comes from the {id} path param (set by the route auth
       // wrapper) and takes precedence over any template_id in the body.
       const templateId = (req as any).params?.id as string | undefined;
@@ -938,11 +945,12 @@ export class ApiContractLineController {
       if (!validation.success) {
         return createErrorResponse('Invalid request data', 400, 'VALIDATION_ERROR', validation.error.issues);
       }
-      if (!validation.data.template_id) {
+      const { template_id } = validation.data;
+      if (!template_id) {
         return createErrorResponse('Template id is required in the path', 400, 'VALIDATION_ERROR');
       }
 
-      const plan = await this.contractLineService.createFromTemplate(validation.data, requestContext);
+      const plan = await this.contractLineService.createFromTemplate({ ...validation.data, template_id }, requestContext);
 
       return createApiResponse({
         ...plan,

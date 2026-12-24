@@ -710,16 +710,28 @@ export const bucketUsageResponseSchema = z.object({
 export const usageMetricsResponseSchema = z.object({
   period_start: z.string().datetime(),
   period_end: z.string().datetime(),
-  total_usage: z.number(),
+  // Minutes from time entries logged against the line.
   billable_usage: z.number(),
-  overage_usage: z.number(),
   usage_by_service: z.record(z.string(), z.number()),
   usage_by_user: z.record(z.string(), z.number()),
-  cost_breakdown: z.object({
-    base_cost: z.number(),
-    overage_cost: z.number(),
-    total_cost: z.number()
-  })
+  // Minutes burned from the line's own bucket pools.
+  bucket_minutes_used: z.number(),
+  overage_usage: z.number()
+});
+
+/** The window is `[period_start, period_end)`: the last 30 days unless the caller says otherwise. */
+export const usageMetricsQuerySchema = z.object({
+  period_start: z.string().datetime().optional(),
+  period_end: z.string().datetime().optional()
+}).transform((query) => {
+  const end = query.period_end ? new Date(query.period_end) : new Date();
+  const start = query.period_start
+    ? new Date(query.period_start)
+    : new Date(end.getTime() - 30 * 24 * 60 * 60 * 1000);
+  return { start, end };
+}).refine(({ start, end }) => end > start, {
+  message: 'period_end must be after period_start',
+  path: ['period_end']
 });
 
 // ============================================================================
@@ -913,36 +925,59 @@ export const copyContractLineSchema = z.object({
   divergent_frequency_resolution: divergentFrequencyResolutionSchema.optional()
 });
 
-// Plan template
+const hasUniqueServices = (services: Array<{ service_id: string }> | undefined) =>
+  !services || new Set(services.map((service) => service.service_id)).size === services.length;
+
+// Line template, stored as a Contract Line Preset. Rates are whole minor units (cents).
 export const createPlanTemplateSchema = z.object({
-  template_name: z.string().min(1).max(255),
-  template_description: z.string().optional(),
+  template_name: z.string().trim().min(1).max(255),
   contract_line_type: planTypeSchema,
   billing_frequency: billingFrequencySchema,
+  base_rate: z.number().int().min(0).optional(),
   default_services: z.array(z.object({
     service_id: uuidSchema,
-    configuration_type: configurationTypeSchema,
-    default_rate: z.number().min(0).optional(),
-    quantity: z.number().min(1).optional().default(1)
-  })).optional(),
-  is_public: z.boolean().optional().default(false)
+    configuration_type: configurationTypeSchema.optional(),
+    default_rate: z.number().int().min(0).optional(),
+    quantity: z.number().int().min(1).optional()
+  })).optional()
+}).superRefine((template, ctx) => {
+  if (template.base_rate !== undefined && template.contract_line_type !== 'Fixed') {
+    ctx.addIssue({ code: 'custom', path: ['base_rate'], message: 'base_rate is only supported on Fixed templates' });
+  }
+  if (!hasUniqueServices(template.default_services)) {
+    ctx.addIssue({ code: 'custom', path: ['default_services'], message: 'Each service can be listed once' });
+  }
+  template.default_services?.forEach((service, index) => {
+    if (service.configuration_type && service.configuration_type !== template.contract_line_type) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['default_services', index, 'configuration_type'],
+        message: 'configuration_type must equal the contract_line_type of the template'
+      });
+    }
+    if (template.contract_line_type === 'Hourly' && service.default_rate === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['default_services', index, 'default_rate'],
+        message: 'default_rate is required on Hourly templates'
+      });
+    }
+  });
 });
 
 export const planTemplateResponseSchema = z.object({
   template_id: uuidSchema,
   template_name: z.string(),
-  template_description: z.string().nullable(),
   contract_line_type: planTypeSchema,
   billing_frequency: billingFrequencySchema,
+  base_rate: z.number().nullable(),
   default_services: z.array(z.object({
     service_id: uuidSchema,
     service_name: z.string(),
     configuration_type: configurationTypeSchema,
     default_rate: z.number().nullable(),
-    quantity: z.number()
-  })).optional(),
-  is_public: z.boolean(),
-  created_by: uuidSchema,
+    quantity: z.number().nullable()
+  })),
   created_at: z.string().datetime(),
   updated_at: z.string().datetime(),
   tenant: uuidSchema
@@ -953,7 +988,11 @@ export const createPlanFromTemplateSchema = z.object({
   // Sourced from the {id} path param on POST /contract-line-templates/{id}/create-contract-line;
   // optional in the body and overridden by the path when present.
   template_id: uuidSchema.optional(),
-  contract_line_name: z.string().min(1).max(255),
+  // The contract the new line goes on.
+  contract_id: uuidSchema,
+  // Defaults to the template name.
+  contract_line_name: z.string().trim().min(1).max(255).optional(),
+  // Applied to the template's base rate and service rates, percentage first.
   modify_rates: z.object({
     percentage_change: z.number().optional(),
     fixed_adjustment: z.number().optional()
@@ -961,8 +1000,9 @@ export const createPlanFromTemplateSchema = z.object({
   override_services: z.array(z.object({
     service_id: uuidSchema,
     custom_rate: z.number().min(0).optional(),
-    quantity: z.number().min(1).optional()
-  })).optional()
+    quantity: z.number().int().min(1).optional()
+  })).refine(hasUniqueServices, { message: 'Each service can be listed once' }).optional(),
+  divergent_frequency_resolution: divergentFrequencyResolutionSchema.optional()
 });
 
 // ============================================================================
