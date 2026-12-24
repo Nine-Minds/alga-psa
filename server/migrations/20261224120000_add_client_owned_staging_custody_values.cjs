@@ -20,7 +20,7 @@ const EVENT_TYPES = ['received', 'moved', 'handed_off', 'shipped', 'returned'];
 const NEW_EVENT_TYPES = [...EVENT_TYPES, 'sealed', 'unsealed'];
 const list = (values) => values.map((v) => `'${v}'`).join(', ');
 
-// NOT VALID only; the matching VALIDATE is in 20261123100100_validate_client_owned_staging_custody_checks.cjs.
+// NOT VALID only; the matching VALIDATE is in 20261224120100_validate_client_owned_staging_custody_checks.cjs.
 async function restate(knex, table, constraint, expression) {
   await knex.raw(`ALTER TABLE ${table} DROP CONSTRAINT IF EXISTS ${constraint}`);
   await knex.raw(`ALTER TABLE ${table} ADD CONSTRAINT ${constraint} CHECK (${expression}) NOT VALID`);
