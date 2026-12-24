@@ -313,21 +313,20 @@ const normalizeTicketListDensityLevel = (value: number): number => {
 // The filter band's padding, gap and control size per density step live with the shared list toolbar
 // (LIST_FILTER_DENSITY_PRESETS); this table keeps the ticket-specific body and row sizing, same index.
 const TICKET_LIST_DENSITY_PRESETS: ReadonlyArray<{
-  bodyPadding: string;
   tableRowDensity: string;
   tagSize: TagSize;
 }> = [
-  { bodyPadding: 'p-2.5', tableRowDensity: '[&>td]:!py-0.5 [&>td]:!text-[11px] [&>td_*]:!text-[11px]', tagSize: 'sm' },
-  { bodyPadding: 'p-3', tableRowDensity: '[&>td]:!py-1 [&>td]:!text-[12px] [&>td_*]:!text-[12px]', tagSize: 'sm' },
-  { bodyPadding: 'p-3', tableRowDensity: '[&>td]:!py-1.5 [&>td]:!text-[12px] [&>td_*]:!text-[12px]', tagSize: 'sm' },
-  { bodyPadding: 'p-3.5', tableRowDensity: '[&>td]:!py-2 [&>td]:!text-[13px] [&>td_*]:!text-[13px]', tagSize: 'sm' },
-  { bodyPadding: 'p-4', tableRowDensity: '[&>td]:!py-2.5 [&>td]:!text-[13px] [&>td_*]:!text-[13px]', tagSize: 'sm' },
-  { bodyPadding: 'p-5', tableRowDensity: '[&>td]:!py-3 [&>td]:!text-[14px] [&>td_*]:!text-[14px]', tagSize: 'md' },
-  { bodyPadding: 'p-5', tableRowDensity: '[&>td]:!py-3.5 [&>td]:!text-[14px] [&>td_*]:!text-[14px]', tagSize: 'md' },
-  { bodyPadding: 'p-6', tableRowDensity: '[&>td]:!py-4 [&>td]:!text-[15px] [&>td_*]:!text-[15px]', tagSize: 'md' },
-  { bodyPadding: 'p-7', tableRowDensity: '[&>td]:!py-5 [&>td]:!text-[15px] [&>td_*]:!text-[15px]', tagSize: 'md' },
-  { bodyPadding: 'p-7', tableRowDensity: '[&>td]:!py-6 [&>td]:!text-[16px] [&>td_*]:!text-[16px]', tagSize: 'md' },
-  { bodyPadding: 'p-8', tableRowDensity: '[&>td]:!py-7 [&>td]:!text-[17px] [&>td_*]:!text-[17px]', tagSize: 'md' },
+  { tableRowDensity: '[&>td]:!py-[max(1px,calc(var(--ui-space-list-row)-10px))] [&>td]:!text-[11px] [&>td_*]:!text-[11px]', tagSize: 'sm' },
+  { tableRowDensity: '[&>td]:!py-[max(2px,calc(var(--ui-space-list-row)-8px))] [&>td]:!text-[12px] [&>td_*]:!text-[12px]', tagSize: 'sm' },
+  { tableRowDensity: '[&>td]:!py-[max(3px,calc(var(--ui-space-list-row)-6px))] [&>td]:!text-[12px] [&>td_*]:!text-[12px]', tagSize: 'sm' },
+  { tableRowDensity: '[&>td]:!py-[calc(var(--ui-space-list-row)-4px)] [&>td]:!text-[13px] [&>td_*]:!text-[13px]', tagSize: 'sm' },
+  { tableRowDensity: '[&>td]:!py-[calc(var(--ui-space-list-row)-2px)] [&>td]:!text-[13px] [&>td_*]:!text-[13px]', tagSize: 'sm' },
+  { tableRowDensity: '[&>td]:!py-list-row [&>td]:!text-[14px] [&>td_*]:!text-[14px]', tagSize: 'md' },
+  { tableRowDensity: '[&>td]:!py-[calc(var(--ui-space-list-row)+2px)] [&>td]:!text-[14px] [&>td_*]:!text-[14px]', tagSize: 'md' },
+  { tableRowDensity: '[&>td]:!py-[calc(var(--ui-space-list-row)+4px)] [&>td]:!text-[15px] [&>td_*]:!text-[15px]', tagSize: 'md' },
+  { tableRowDensity: '[&>td]:!py-[calc(var(--ui-space-list-row)+8px)] [&>td]:!text-[15px] [&>td_*]:!text-[15px]', tagSize: 'md' },
+  { tableRowDensity: '[&>td]:!py-[calc(var(--ui-space-list-row)+12px)] [&>td]:!text-[16px] [&>td_*]:!text-[16px]', tagSize: 'md' },
+  { tableRowDensity: '[&>td]:!py-[calc(var(--ui-space-list-row)+16px)] [&>td]:!text-[17px] [&>td_*]:!text-[17px]', tagSize: 'md' },
 ];
 
 // Module scope has no hook to read the app locale from, so the printing helpers
@@ -2858,7 +2857,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
         )}
         <ListToolbarSurface density={densityClasses}>
           <ReflectionContainer id={`${id}-filters`} label="Ticket DashboardFilters">
-            <div className={`space-y-3`}>
+            <div className="space-y-head">
               {/* Candidate #1: always-visible search + Filters toggle + density */}
               <ListToolbarRow>
                 <ListToolbarSearchInput
@@ -2884,7 +2883,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
                     variant={smartSearch.active ? 'soft' : 'outline'}
                     onClick={() => runSmartSearch(searchQuery)}
                     disabled={searchQuery.trim().length === 0}
-                    className="shrink-0 flex items-center gap-1.5 h-[38px]"
+                    className="shrink-0 flex items-center gap-1.5"
                     title={t('smartSearch.runTitle', 'Score the filtered tickets against this query')}
                   >
                     <Sparkles className="h-4 w-4" />
@@ -3155,7 +3154,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
           </ReflectionContainer>
         </ListToolbarSurface>
 
-        <div className={densityClasses.bodyPadding}>
+        <div className={`${densityClasses.filterPadding} pt-0`}>
         {/* The smart search panel owns its run: an ordinary-list refresh (a chip
             change, pagination, or a background fetch) must not unmount it, or it
             would restart its stream over whatever scope it remounts with. Only

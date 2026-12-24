@@ -171,7 +171,7 @@ const TicketTimeEntries: React.FC<TicketTimeEntriesProps> = ({
       {...withDataAutomationId({ id: `${id}-time-entries` })}
       className={
         isBento
-          ? 'border-t border-[rgb(var(--color-border-100))] pt-3 space-y-2'
+          ? 'space-y-fact'
           : 'border-t pt-4 space-y-3'
       }
     >

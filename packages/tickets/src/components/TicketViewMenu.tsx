@@ -101,7 +101,7 @@ export const TicketViewMenu: React.FC<TicketViewMenuProps> = ({
         <Button
           id={`${id}-trigger`}
           variant="outline"
-          className="relative shrink-0 flex items-center gap-1.5 h-[38px]"
+          className="relative shrink-0 flex items-center gap-1.5"
         >
           <Settings2 className="h-4 w-4" />
           {t('dashboard.viewMenu.label', 'View')}

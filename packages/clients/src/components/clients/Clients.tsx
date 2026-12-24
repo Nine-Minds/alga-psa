@@ -1382,19 +1382,19 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
 
   if (viewMode === null || areClientPreferencesLoading) {
     return (
-      <div className="w-full">
-        <div className="flex justify-end mb-4 flex-wrap gap-6">
+      <div className="w-full px-page-edge pt-page-top pb-page-edge">
+        <div className="flex justify-end mb-page-head flex-wrap gap-toolbar">
           {/* Show loading skeleton for controls */}
-          <div className="w-64 h-10 bg-[rgb(var(--color-skeleton))] rounded animate-pulse" />
-          <div className="w-64 h-10 bg-[rgb(var(--color-skeleton))] rounded animate-pulse" />
-          <div className="w-32 h-10 bg-[rgb(var(--color-skeleton))] rounded animate-pulse" />
+          <div className="w-64 h-control bg-[rgb(var(--color-skeleton))] rounded animate-pulse" />
+          <div className="w-64 h-control bg-[rgb(var(--color-skeleton))] rounded animate-pulse" />
+          <div className="w-32 h-control bg-[rgb(var(--color-skeleton))] rounded animate-pulse" />
         </div>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col min-h-full">
+    <div className="flex flex-col min-h-full px-page-edge pt-page-top pb-page-edge">
         {/* Quick Add Client Dialog */}
         <QuickAddClient
           open={isDialogOpen}
@@ -1403,8 +1403,8 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
         />
 
         {/* Actions row */}
-        <div className="flex justify-end items-center mb-4 gap-4">
-          <div className="flex gap-2">
+        <div className="flex justify-end items-center mb-page-head gap-toolbar">
+          <div className="flex gap-toolbar">
             <Button
               id="create-client-button"
               onClick={openCreateClient}
@@ -1419,7 +1419,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
                     id="clients-actions-button"
                     variant="outline"
                     size="default"
-                    className="w-10 px-0"
+                    className="w-control px-0"
                     aria-label={t('clientsPage.shareTooltip', { defaultValue: 'Print, import and export' })}
                   >
                     <Share2 className="h-4 w-4" />
@@ -1478,20 +1478,22 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
         {/* Grid view drops the card panel: the cards ARE card-surfaced, so a
             card-surfaced container behind them left nothing to see. The table
             keeps it — a table needs a surface to sit on. */}
-        <div className={`flex flex-col rounded-lg p-4 ${viewMode === 'grid' ? '' : 'bg-card shadow-sm'}`}>
+        <div className={`flex flex-col rounded-lg ${viewMode === 'grid' ? '' : 'bg-card shadow-sm p-card'}`}>
         {/* Filter row */}
-        <div className="flex items-center mb-3 gap-4">
+        <div className="flex flex-wrap items-end mb-head gap-x-toolbar gap-y-head">
             <SearchInput
               id="search-clients"
-              className="w-64 h-9 text-sm"
+              className="w-64 text-sm"
+              containerClassName="p-0"
               onClear={() => setSearchInput('')}
               value={searchInput}
               onChange={handleSearchInputChange}
               placeholder={t('clientsPage.searchPlaceholder', { defaultValue: 'Search clients, notes, documents, and interactions' })}
             />
 
-            <div className="w-48 shrink-0">
+            <div className="w-40 shrink-0">
               <CustomSelect
+                containerClassName="mb-0"
                 id="status-filter"
                 value={filterStatus}
                 onValueChange={(value) => {
@@ -1508,8 +1510,9 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
               />
             </div>
 
-            <div className="w-48 shrink-0">
+            <div className="w-40 shrink-0">
               <CustomSelect
+                containerClassName="mb-0"
                 id="lifecycle-filter"
                 value={lifecycleFilter}
                 onValueChange={(value) => {
@@ -1527,8 +1530,9 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
               />
             </div>
 
-            <div className="w-48 shrink-0">
+            <div className="w-40 shrink-0">
               <CustomSelect
+                containerClassName="mb-0"
                 id="client-type-filter"
                 value={clientTypeFilter}
                 onValueChange={(value) => {
@@ -1578,7 +1582,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
         </div>
 
       {/* Selection */}
-      <div className="flex items-center gap-8 mb-2 ms-4">
+      <div className="flex items-center gap-8 mb-group-label ms-[calc(var(--ui-space-card-x)+1px)]">
         <div className="[&>div]:flex [&>div]:items-center">
           <Checkbox
             id="select-all-clients"

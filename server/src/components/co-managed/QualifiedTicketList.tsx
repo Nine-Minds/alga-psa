@@ -343,7 +343,7 @@ export default function QualifiedTicketList({ scope, presentation, idPrefix = 'c
             <ListToolbarResetButton id={`${idPrefix}-reset`} active={isFiltered} label={t('coManaged.queue.reset', 'Reset')} onClick={reset} />
           </ListToolbarRow>
         </ListToolbarSurface>
-        <div className={density.filterPadding}>
+        <div className={`${density.filterPadding} pt-0`}>
           {error ? (
             <div role="alert" className="flex flex-wrap items-center gap-3 text-destructive">
               <span>{t(error === 'export' ? 'coManaged.queue.exportError' : 'coManaged.queue.loadError')}</span>

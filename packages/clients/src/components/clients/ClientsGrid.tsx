@@ -55,8 +55,8 @@ const ClientsGrid = ({
     ];
 
     return (
-        <div className="flex flex-col gap-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 items-start">
+        <div className="flex flex-col gap-block">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-block items-start">
                 {filteredClients.map((client): React.JSX.Element => (
                     <div key={client.client_id} className="relative">
                         <ClientGridCard
@@ -84,6 +84,7 @@ const ClientsGrid = ({
                 onPageChange={onPageChange}
                 onItemsPerPageChange={onPageSizeChange}
                 variant="clients"
+                className="py-head"
                 itemLabel={t('clientsGrid.itemLabel', { defaultValue: 'clients' })}
                 itemsPerPageOptions={itemsPerPageOptions}
             />

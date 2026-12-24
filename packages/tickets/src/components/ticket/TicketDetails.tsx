@@ -4362,15 +4362,16 @@ const handleClose = () => {
 
     return (
         <ReflectionContainer id={id} label={`Ticket Details - ${ticket.ticket_number}`}>
-            <div className="bg-[rgb(var(--color-app-ground))]">
-                <div className="sticky top-0 z-10 bg-[rgb(var(--color-app-ground))] py-2 flex items-start gap-2">
+            {/* The screen brings its own set of sizes: it also opens in drawers over pages that have the other one. */}
+            <div data-ui-density="compact" className="bg-[rgb(var(--color-app-ground))]">
+                <div className="sticky top-0 z-10 bg-[rgb(var(--color-app-ground))] pt-page-top pb-page-head flex items-center gap-2">
                     {!isInDrawer && (
                         <div className="flex-shrink-0 self-start">
                             <BackNav href={ticketsListHref} backTo={dataSource.screen.backTo ?? 'tickets'} />
                         </div>
                     )}
-                    <div className="min-w-0 flex-1 space-y-1">
-                        <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                        <div className="flex min-h-control items-center justify-between gap-3">
                             <div className="flex items-center gap-3 min-w-0 flex-wrap">
                                 {!isInDrawer && capabilities.navigation && ticket.ticket_id && (
                                     <TicketNavigation currentTicketId={ticket.ticket_id} initialAdjacent={bootstrap?.streams?.adjacentTickets} />
@@ -4491,7 +4492,7 @@ const handleClose = () => {
                             </div>
                         </div>
                         <h1
-                            className={`text-lg font-bold truncate transition-all duration-200 ${cardTitleVisible ? 'opacity-0 max-h-0 overflow-hidden' : 'opacity-100 max-h-8'}`}
+                            className={`text-lg font-bold truncate transition-all duration-200 ${cardTitleVisible ? 'opacity-0 max-h-0 overflow-hidden' : 'mt-1 opacity-100 max-h-8'}`}
                         >
                             {ticket.title}
                         </h1>

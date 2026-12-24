@@ -522,7 +522,7 @@ export default async function TicketsPage({ searchParams }: TicketsPageProps) {
     };
 
     return (
-      <div id="tickets-page-container" className="bg-[rgb(var(--color-app-ground))]">
+      <div id="tickets-page-container" className="bg-[rgb(var(--color-app-ground))] px-page-edge pt-page-top pb-page-edge">
         <MspTicketsPageClient
           consolidatedData={consolidatedData}
           initialFormOptions={consolidatedData.options}
