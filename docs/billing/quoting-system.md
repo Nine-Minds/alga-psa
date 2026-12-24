@@ -460,13 +460,15 @@ A client may already have ordered from a quote built in an outside quoting tool.
 
 - The quote is created and moved straight from `draft` to `accepted`. The decision is recorded with method `external`, the `accepted_at` time supplied by the source (it may not be in the future), and the person who accepted (`accepted_by.name` and/or `accepted_by.email`) as the signer. The importing user is recorded as the actor, never as the signer.
 - The quote keeps its origin: `source.system` (a lowercase key such as `salesbuildr`), `source.external_quote_id`, and optionally `source.external_number` and `source.url`. The quote detail and quote form show **"Ordered in {source}, #{number}"** with a link back to the source, whatever the quote's later status. The decision and the activity log read "Ordered by … in an external quoting tool"; the signed document labels the method **External order** and does not name the tool.
-- Each line references either a catalog `service_id` or a `product` descriptor (name, SKU, MPN, vendor, manufacturer, cost, serialized). Amounts are integers in minor units. Lines may carry a percentage or fixed discount and, for recurring lines, a `billing_frequency`.
+- Each line is exactly one of: a catalog `service_id`, a `product` descriptor (name, SKU, MPN, vendor, manufacturer, cost, serialized), or `custom: true` for free text such as labour or a setup fee. Amounts are integers in minor units. Lines may carry a percentage or fixed discount and, for recurring lines, a `billing_frequency`.
+- A free-text line stays on the accepted quote and is converted from there. It cannot be recurring, because a contract bills recurring lines on a catalog item.
+- An optional `discount` (percentage or fixed) applies to the whole order and is spread over its lines, like a whole-quote discount entered in AlgaPSA.
 
 ### Follow-on options
 
 | Option | Values | Effect |
 |--------|--------|--------|
-| `one_time_products` | `sales_order`, `ticket_materials`, `project_materials`, `none` (default) | Puts one-time product lines on a draft sales order, or adds them as materials on the ticket (`ticket_id`) or project (`project_id`) that delivers them |
+| `one_time_products` | `sales_order`, `ticket_materials`, `project_materials`, `none` (default) | Puts one-time product lines on a draft sales order, or adds them as materials on the ticket (`ticket_id`) or project (`project_id`) that delivers them. With `ticket_materials`, send `new_ticket` (`board_id`, optional `title`) instead of `ticket_id` to open a ticket for the order; it is created together with its materials, only when the order has product lines, and the contact is not notified |
 | `recurring_lines` | `draft_contract`, `none` (default) | Creates a draft contract for the recurring lines |
 | `create_missing_products` | boolean | Adds product descriptors that do not match the catalog as new products (needs `product_service_type_id`). Created products carry **no catalog price**; the response lists them with `needs: "catalog_price"` and the price quoted to this client for reference |
 | `win_opportunity` | boolean | Marks the linked `opportunity_id` as won, using the same close gates as a manual win |
@@ -479,7 +481,7 @@ The import is keyed on `source.system` + `source.external_quote_id`. Sending the
 
 ### Permissions
 
-The import needs `billing:create` and `billing:update`, plus a permission for each record its options touch: `service:create` to create missing products (and `inventory:create` for serialized ones), `ticket:update` or `project:update` with record-level access to the target ticket or project, and `opportunities:update` when an opportunity is linked. All checks run before the first write. A ticket or project the caller cannot update is reported as not found. Client-portal users cannot import quotes.
+The import needs `billing:create` and `billing:update`, plus a permission for each record its options touch: `service:create` to create missing products (and `inventory:create` for serialized ones), `ticket:update` or `project:update` with record-level access to the target ticket or project, `ticket:create` when `new_ticket` is used, and `opportunities:update` when an opportunity is linked. All checks run before the first write. A ticket or project the caller cannot update is reported as not found. Client-portal users cannot import quotes.
 
 ### Unpriced catalog items
 

@@ -270,7 +270,7 @@ export function registerQuotesContractsV1Routes(registry: ApiOpenApiRegistry) {
         email: zOpenApi.string().email().max(320).nullable().optional(),
       }).strict().describe('Who accepted at the client. At least one of name and email.'),
       lines: zOpenApi.array(zOpenApi.object({
-        service_id: zOpenApi.string().guid().nullable().optional().describe('Catalog item. Send this or product, not both.'),
+        service_id: zOpenApi.string().guid().nullable().optional().describe('Catalog item. Send exactly one of service_id, product and custom.'),
         product: zOpenApi.object({
           name: zOpenApi.string().min(1).max(255),
           sku: zOpenApi.string().max(255).nullable().optional().describe('Matched against product SKUs, then service SKUs.'),
@@ -280,6 +280,7 @@ export function registerQuotesContractsV1Routes(registry: ApiOpenApiRegistry) {
           manufacturer: zOpenApi.string().max(255).nullable().optional().describe('Stored as text on a created product.'),
           serialized: zOpenApi.boolean().optional().describe('A created product is tracked by serial number. Needs inventory:create. Defaults to false.'),
         }).strict().nullable().optional().describe('A product to find in the catalog, or to create when options.create_missing_products is true.'),
+        custom: zOpenApi.literal(true).optional().describe('A free-text line (labour, a setup fee) that is no catalog item. Not on a recurring line. It stays on the accepted quote.'),
         description: zOpenApi.string().min(1).max(1000),
         quantity: zOpenApi.number().int().min(1),
         unit_price: zOpenApi.number().int().min(0).describe(`${MINOR_UNITS} Before discount. Kept on the quote line only; catalog prices are never changed.`),
@@ -291,9 +292,17 @@ export function registerQuotesContractsV1Routes(registry: ApiOpenApiRegistry) {
         is_recurring: zOpenApi.boolean().optional().describe('Defaults to false.'),
         billing_frequency: zOpenApi.enum(['weekly', 'bi-weekly', 'monthly', 'quarterly', 'semi-annually', 'annually']).nullable().optional().describe('Required on a recurring line, and only there.'),
       }).strict()).min(1).max(500),
+      discount: zOpenApi.union([
+        zOpenApi.object({ type: zOpenApi.literal('percentage'), percentage: zOpenApi.number().gt(0).max(100), description: zOpenApi.string().max(1000).nullable().optional() }).strict(),
+        zOpenApi.object({ type: zOpenApi.literal('fixed'), amount: zOpenApi.number().int().min(1).describe(`${MINOR_UNITS} Off the whole order.`), description: zOpenApi.string().max(1000).nullable().optional() }).strict(),
+      ]).nullable().optional().describe('Discount on the whole order, spread over its lines on top of their own discounts.'),
       options: zOpenApi.object({
         one_time_products: zOpenApi.enum(['sales_order', 'ticket_materials', 'project_materials', 'none']).optional().describe('What to do with one-time product lines. Defaults to none.'),
-        ticket_id: zOpenApi.string().guid().nullable().optional().describe('Required with ticket_materials. Needs ticket:update and access to the ticket.'),
+        ticket_id: zOpenApi.string().guid().nullable().optional().describe('With ticket_materials, send this or new_ticket. Needs ticket:update and access to the ticket.'),
+        new_ticket: zOpenApi.object({
+          board_id: zOpenApi.string().guid().describe('An active board. Its default status and priority are used.'),
+          title: zOpenApi.string().min(1).max(255).nullable().optional().describe('Defaults to the title of the order.'),
+        }).strict().nullable().optional().describe('With ticket_materials, open a ticket for this order and add the materials there. The contact is not notified. Needs ticket:create.'),
         project_id: zOpenApi.string().guid().nullable().optional().describe('Required with project_materials. Needs project:update and access to the project.'),
         recurring_lines: zOpenApi.enum(['draft_contract', 'none']).optional().describe('What to do with recurring lines. Defaults to none.'),
         create_missing_products: zOpenApi.boolean().optional().describe('Create a product that matches nothing in the catalog. Needs service:create. It gets no catalog price; products_created lists what still needs one. Defaults to false, which fails the import naming the line.'),
@@ -334,6 +343,7 @@ export function registerQuotesContractsV1Routes(registry: ApiOpenApiRegistry) {
         })).optional(),
         contract: zOpenApi.object({ contract_id: zOpenApi.string().guid() }).nullable().optional(),
         sales_order: zOpenApi.object({ so_id: zOpenApi.string().guid(), so_number: zOpenApi.string().nullable() }).nullable().optional(),
+        ticket: zOpenApi.object({ ticket_id: zOpenApi.string().guid(), ticket_number: zOpenApi.string() }).nullable().optional().describe('The ticket opened for options.new_ticket.'),
         materials: zOpenApi.array(zOpenApi.object({
           material_id: zOpenApi.string().guid(), quote_item_id: zOpenApi.string().guid(), service_id: zOpenApi.string().guid(),
           quantity: zOpenApi.number().int(), rate: zOpenApi.number().int().nullable(),

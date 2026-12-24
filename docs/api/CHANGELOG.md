@@ -2,6 +2,17 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2026-12-24 — Ordered quote import: free-text lines, a discount on the whole order, and a new ticket for materials
+
+**Affected endpoint:** `POST /api/v1/quotes/import-ordered`
+
+**Changes:**
+
+- **Free-text lines.** A line can be `custom: true` instead of naming a `service_id` or a `product`. It stays on the accepted quote (`not_converted` code `one_time_service`). A recurring line cannot be `custom`.
+- **Whole-order discount.** An optional top-level `discount`, with the same shape as a line discount, applies to the whole order on top of the discounts of its lines. A fixed discount larger than the order total returns `400`.
+- **New ticket for materials.** With `one_time_products: "ticket_materials"`, `options.new_ticket` (`board_id`, optional `title`) opens a ticket for the order instead of using an existing `ticket_id`. It needs `ticket:create`. The response returns it as `ticket`, and a repeat returns the same ticket.
+- **Unchanged.** Requests that were valid before behave as before. The response has one new field, `ticket`, which is `null` unless a ticket was opened.
+
 ## 2026-12-24 — Time sheets: submit uses `time_sheet:submit`, UTC offsets are accepted, comments have their own endpoints
 
 **Affected endpoints:** `POST /api/v1/time-sheets/{id}/submit`, `PUT /api/v1/time-sheets/{id}` with `approval_status: "SUBMITTED"`, new `GET` and `POST /api/v1/time-sheets/{id}/comments`, `/api/v1/time-entries` (create, update, bulk, list, export, stop-tracking), `POST /api/v1/stopwatch/{id}/log`, `GET /api/v1/time-sheets`

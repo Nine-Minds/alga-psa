@@ -28,7 +28,7 @@ const discountSchema = z.discriminatedUnion('type', [
   }).strict(),
   z.object({
     type: z.literal('fixed'),
-    /** Amount off the whole line, in minor units. */
+    /** Amount off the whole line, or off the whole order for the order's own discount, in minor units. */
     amount: z.number().int('must be an integer in minor units (e.g. cents)').min(1),
     description: optionalText(1000),
   }).strict(),
@@ -48,6 +48,8 @@ const productDescriptorSchema = z.object({
 const lineSchema = z.object({
   service_id: uuid.optional().nullable(),
   product: productDescriptorSchema.optional().nullable(),
+  /** A free-text line (labour, a setup fee) that is no catalog item. One-time only; it stays on the quote. */
+  custom: z.literal(true).optional(),
   description: z.string().trim().min(1).max(1000),
   quantity: z.number().int().min(1),
   unit_price: minorUnits,
@@ -60,6 +62,12 @@ const lineSchema = z.object({
 const optionsSchema = z.object({
   one_time_products: z.enum(['sales_order', 'ticket_materials', 'project_materials', 'none']).default('none'),
   ticket_id: uuid.optional().nullable(),
+  /** Instead of `ticket_id`: a ticket opened for this order, together with its materials. */
+  new_ticket: z.object({
+    board_id: uuid,
+    /** The order's title when left out. */
+    title: z.string().trim().min(1).max(255).optional().nullable(),
+  }).strict().optional().nullable(),
   project_id: uuid.optional().nullable(),
   recurring_lines: z.enum(['draft_contract', 'none']).default('none'),
   create_missing_products: z.boolean().default(false),
@@ -89,6 +97,8 @@ export const orderedQuoteImportSchema = z.object({
     email: z.string().trim().email().max(320).optional().nullable(),
   }).strict().refine((value) => Boolean(value.name || value.email), 'needs a name or an email'),
   lines: z.array(lineSchema).min(1).max(500),
+  /** Off the whole order, on top of the discounts of its lines. */
+  discount: discountSchema.optional().nullable(),
   options: optionsSchema.default({
     one_time_products: 'none',
     recurring_lines: 'none',
@@ -102,8 +112,13 @@ export const orderedQuoteImportSchema = z.object({
   if (new Date(value.accepted_at).getTime() > Date.now() + ACCEPTED_AT_SKEW_MS) {
     issue(['accepted_at'], 'cannot be in the future');
   }
-  if ((options.one_time_products === 'ticket_materials') !== Boolean(options.ticket_id)) {
-    issue(['options', 'ticket_id'], 'is required with one_time_products "ticket_materials", and only then');
+  if (options.one_time_products === 'ticket_materials') {
+    if (Boolean(options.ticket_id) === Boolean(options.new_ticket)) {
+      issue(['options', 'ticket_id'], 'or new_ticket, exactly one of them, is required with one_time_products "ticket_materials"');
+    }
+  } else {
+    if (options.ticket_id) issue(['options', 'ticket_id'], 'is only used with one_time_products "ticket_materials"');
+    if (options.new_ticket) issue(['options', 'new_ticket'], 'is only used with one_time_products "ticket_materials"');
   }
   if ((options.one_time_products === 'project_materials') !== Boolean(options.project_id)) {
     issue(['options', 'project_id'], 'is required with one_time_products "project_materials", and only then');
@@ -115,9 +130,13 @@ export const orderedQuoteImportSchema = z.object({
     issue(['options', 'win_opportunity'], 'needs an opportunity_id');
   }
 
+  let orderNet = 0;
   value.lines.forEach((line, index) => {
-    if (Boolean(line.service_id) === Boolean(line.product)) {
-      issue(['lines', index], 'needs either a service_id or a product, not both');
+    if ([line.service_id, line.product, line.custom].filter(Boolean).length !== 1) {
+      issue(['lines', index], 'needs exactly one of service_id, product and custom');
+    }
+    if (line.custom && line.is_recurring) {
+      issue(['lines', index, 'custom'], 'cannot be recurring: a contract bills recurring lines on a catalog item');
     }
     if (line.is_recurring !== Boolean(line.billing_frequency)) {
       issue(['lines', index, 'billing_frequency'], 'is required on a recurring line, and only there');
@@ -129,7 +148,12 @@ export const orderedQuoteImportSchema = z.object({
     if (line.discount?.type === 'fixed' && line.discount.amount > gross) {
       issue(['lines', index, 'discount', 'amount'], 'is larger than the line total');
     }
+    orderNet += gross - (line.discount?.type === 'fixed' ? line.discount.amount
+      : line.discount ? Math.round((gross * line.discount.percentage) / 100) : 0);
   });
+  if (value.discount?.type === 'fixed' && value.discount.amount > orderNet) {
+    issue(['discount', 'amount'], 'is larger than the order total');
+  }
 });
 
 export type OrderedQuoteImportInput = z.input<typeof orderedQuoteImportSchema>;
@@ -185,6 +209,9 @@ export interface ImportStepOutcome {
   so_id?: string;
   so_number?: string | null;
   materials?: ImportedMaterial[];
+  /** The ticket opened for the order (`options.new_ticket`). */
+  ticket_id?: string;
+  ticket_number?: string;
   /** Product lines this step could not convert, by quote item id. */
   refused_lines?: Record<string, { code: string; reason: string }>;
 }
@@ -231,6 +258,8 @@ export interface OrderedQuoteImportResult {
   products_created: ImportedProduct[];
   contract: { contract_id: string } | null;
   sales_order: { so_id: string; so_number: string | null } | null;
+  /** The ticket opened for the order, when the options asked for a new one. */
+  ticket: { ticket_id: string; ticket_number: string } | null;
   materials: Array<ImportedMaterial & { parent_type: 'ticket' | 'project'; parent_id: string }>;
   opportunity: { opportunity_id: string; opportunity_number: string | null; status: string | null } | null;
   steps: Record<ImportStepName, ImportStepOutcome>;

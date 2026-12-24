@@ -11,6 +11,7 @@ const published = vi.hoisted(() => ({ events: [] as Array<{ eventType: string; p
 vi.mock('@alga-psa/event-bus/publishers', () => ({
   publishEvent: vi.fn(async (event: any) => { published.events.push(event); }),
   publishWorkflowEvent: vi.fn(async (event: any) => { published.events.push(event); }),
+  publishBuiltWorkflowPayload: vi.fn(async (event: any) => { published.events.push(event); }),
 }));
 const emailSend = vi.hoisted(() => vi.fn());
 vi.mock('@alga-psa/email', async (importOriginal) => ({
@@ -54,6 +55,7 @@ let typeId: string;
 let locationId: string;
 let ticketStatusId: string;
 let projectStatusId: string;
+let boardId: string;
 
 const t = (table: string) => tenantDb(db, tenant).table(table);
 const short = () => randomUUID().slice(0, 8);
@@ -158,6 +160,7 @@ beforeAll(async () => {
   ({ tenant, user_id: userId } = await db('users').where({ user_type: 'internal' }).first('tenant', 'user_id'));
   typeId = (await t('service_types').first('id')).id;
   ticketStatusId = (await t('statuses').where({ status_type: 'ticket', is_closed: false }).first('status_id')).status_id;
+  ({ board_id: boardId } = await t('statuses').where({ status_type: 'ticket', is_default: true }).whereNotNull('board_id').first('board_id'));
   projectStatusId = (await t('statuses').where({ status_type: 'project' }).first('status_id')).status_id;
   await t('stock_locations').update({ is_default: false });
   [{ location_id: locationId }] = await t('stock_locations').insert({ tenant, name: `Import ${short()}`, is_default: true }).returning('location_id');
@@ -305,6 +308,64 @@ describe('what each target creates', () => {
     const { invoice } = await convertQuoteToDraftInvoice(db, tenant, quoteId, userId);
     expect(Number(invoice.subtotal)).toBe(50000);
     expect(invoice.invoice_charges).toHaveLength(1);
+  });
+
+  it('opens one ticket for the order and keeps it on a repeat', async () => {
+    const clientId = await addClient();
+    const item = await addCatalogItem();
+    const input = order(clientId, {
+      lines: [{ service_id: item.serviceId, description: 'Dock', quantity: 2, unit_price: 100 }],
+      options: { one_time_products: 'ticket_materials', new_ticket: { board_id: boardId, title: 'SB-1001: order' } },
+    });
+    const auth = authorizer();
+    const result = await run(input, auth);
+    expect(auth.asked).toContain('ticket:create');
+    expect(auth.asked).not.toContain('ticket:update');
+    expect(await t('tickets').where({ client_id: clientId })).toMatchObject([{
+      ticket_id: result.ticket!.ticket_id, ticket_number: result.ticket!.ticket_number, title: 'SB-1001: order', board_id: boardId, entered_by: userId,
+    }]);
+    expect(result).toMatchObject({
+      complete: true, steps: { products: { status: 'done' } }, not_converted: [],
+      materials: [{ parent_type: 'ticket', parent_id: result.ticket!.ticket_id, quantity: 2, rate: 100 }],
+    });
+    await vi.waitFor(() => expect(published.events.find((event) => event.eventType === 'TICKET_CREATED')?.payload)
+      .toMatchObject({ suppressContactNotifications: true }));
+
+    expect(await run(input)).toMatchObject({ outcome: 'already_imported', options_differ: false, ticket: result.ticket, materials: result.materials });
+    expect(await t('tickets').where({ client_id: clientId })).toHaveLength(1);
+  });
+
+  it('opens no ticket for an order without products, and refuses an unknown board', async () => {
+    const clientId = await addClient();
+    const options = { one_time_products: 'ticket_materials' as const, new_ticket: { board_id: boardId } };
+    const lines = [{ custom: true as const, description: 'Labour', quantity: 1, unit_price: 5000 }];
+    expect(await run(order(clientId, { lines, options }))).toMatchObject({ ticket: null, steps: { products: { status: 'nothing_to_do' } } });
+    expect(await t('tickets').where({ client_id: clientId })).toEqual([]);
+    await expect(run(order(clientId, { lines, options: { ...options, new_ticket: { board_id: randomUUID() } } })))
+      .rejects.toMatchObject({ code: 'not_found', path: ['options', 'new_ticket', 'board_id'] });
+  });
+
+  it('keeps a free-text line on the quote and spreads a discount on the whole order', async () => {
+    const clientId = await addClient();
+    const item = await addCatalogItem();
+    const result = await run(order(clientId, {
+      lines: [
+        { service_id: item.serviceId, description: 'Laptop', quantity: 1, unit_price: 60000 },
+        { custom: true, description: 'Setup', quantity: 2, unit_price: 20000 },
+      ],
+      discount: { type: 'percentage', percentage: 10, description: 'Partner' },
+      options: { one_time_products: 'sales_order' },
+    }));
+    expect(result.quote).toMatchObject({ subtotal: 100000, discount_total: 10000 });
+    expect(result.not_converted).toMatchObject([{ line: 1, code: 'one_time_service', description: 'Setup' }]);
+    expect(await t('quote_items').where({ quote_id: result.quote.quote_id, is_discount: true }))
+      .toMatchObject([{ description: 'Partner', applies_to_item_id: null }]);
+    expect((await t('sales_order_lines').where({ so_id: result.sales_order!.so_id })).map((line) => Number(line.unit_price))).toEqual([54000]);
+
+    const fixed = await run(order(clientId, {
+      lines: [{ custom: true, description: 'Labour', quantity: 1, unit_price: 5000 }], discount: { type: 'fixed', amount: 1200 },
+    }));
+    expect(fixed.quote).toMatchObject({ subtotal: 5000, discount_total: 1200 });
   });
 
   it('frees a line for conversion again when its material is removed', async () => {

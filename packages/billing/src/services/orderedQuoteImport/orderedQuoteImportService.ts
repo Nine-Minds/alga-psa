@@ -29,6 +29,9 @@ import { isClientCadenceFrequencyNotAllowedError } from '@alga-psa/shared/billin
 import { quoteItemIdsAddedAsMaterials } from '@alga-psa/shared/billingClients/quoteMaterialClaims';
 import { resolveQuoteDiscountConversionShares } from '@alga-psa/shared/billingClients/quoteConversionDiscounts';
 import { resolveProductServiceIds } from '@alga-psa/shared/billingClients/quoteToContractLines';
+import { contactSuppressedTicketCreation } from '@alga-psa/shared/lib/tickets/ticketLifecycleEvents';
+import { TicketModel } from '@alga-psa/shared/models/ticketModel';
+import { WorkflowEventPublisher } from '@alga-psa/shared/workflow/adapters/workflowEventPublisher';
 import type { IQuote, IQuoteItem } from '@alga-psa/types';
 import Quote from '../../models/quote';
 import QuoteActivity from '../../models/quoteActivity';
@@ -142,6 +145,7 @@ async function authorizeOptions(
   if (options.create_missing_products) required.push(['service', 'create']);
   if (createsSerialized) required.push(['inventory', 'create']);
   if (options.ticket_id) required.push(['ticket', 'update']);
+  if (options.new_ticket) required.push(['ticket', 'create']);
   if (options.project_id) required.push(['project', 'update']);
   if (opportunityId) required.push(['opportunities', 'update']);
   await requirePermissions(context, required);
@@ -184,6 +188,11 @@ async function assertReferences(trx: Knex.Transaction, tenant: string, order: Pa
   if (order.contact_id) await mustMatch('contacts', { contact_name_id: order.contact_id }, 'Contact', ['contact_id']);
   if (order.opportunity_id) await mustMatch('opportunities', { opportunity_id: order.opportunity_id }, 'Opportunity', ['opportunity_id']);
   if (options.ticket_id) await mustMatch('tickets', { ticket_id: options.ticket_id }, 'Ticket', ['options', 'ticket_id']);
+  if (options.new_ticket) {
+    const board = await db.table('boards').where({ board_id: options.new_ticket.board_id }).first('is_inactive') as { is_inactive: boolean | null } | undefined;
+    if (!board) throw new OrderedQuoteImportError('not_found', 'Board not found', ['options', 'new_ticket', 'board_id']);
+    if (board.is_inactive) throw new OrderedQuoteImportError('validation', 'The board is inactive', ['options', 'new_ticket', 'board_id']);
+  }
   if (options.project_id) await mustMatch('projects', { project_id: options.project_id }, 'Project', ['options', 'project_id']);
   if (options.product_service_type_id) {
     await mustMatch('service_types', { id: options.product_service_type_id }, 'Service type', ['options', 'product_service_type_id'], 'id');
@@ -250,7 +259,11 @@ async function createAcceptedQuote(
     }, cost == null ? {} : { costSnapshot: { cost, cost_currency: order.currency_code } });
     lines.push({ quote_item_id: item.quote_item_id, is_product: isProduct, is_recurring: line.is_recurring });
   }
-  for (const [index, { discount }] of order.lines.entries()) {
+  const discounts = [
+    ...order.lines.map(({ discount }, index) => ({ discount, appliesTo: lines[index].quote_item_id as string | null })),
+    { discount: order.discount, appliesTo: null },
+  ];
+  for (const { discount, appliesTo } of discounts) {
     if (!discount) continue;
     await QuoteItem.create(trx, tenant, {
       ...author,
@@ -264,7 +277,7 @@ async function createAcceptedQuote(
       is_discount: true,
       discount_type: discount.type,
       discount_percentage: discount.type === 'percentage' ? discount.percentage : null,
-      applies_to_item_id: lines[index].quote_item_id,
+      applies_to_item_id: appliesTo,
       is_taxable: false,
     });
   }
@@ -383,7 +396,7 @@ async function performStep(
     };
   }
   if (step === 'contract') return contractStep(trx, context, quote, mapping.metadata.lines);
-  if (step === 'products') return productsStep(trx, context, quote, options, assetWarnings);
+  if (step === 'products') return productsStep(trx, context, quote, mapping.metadata, assetWarnings);
   return opportunityStep(trx, context, opportunityId as string, previous.contract?.contract_id);
 }
 
@@ -409,7 +422,7 @@ async function productsStep(
   trx: Knex.Transaction,
   context: StepContext,
   quote: IQuote,
-  options: OrderedQuoteOptions,
+  { options, external_number: externalNumber }: ImportMetadata,
   assetWarnings: string[],
 ): Promise<ImportStepOutcome> {
   const { tenant, actingUserId } = context;
@@ -432,7 +445,46 @@ async function productsStep(
   if (salesOrder) {
     return { status: 'not_done', code: 'already_on_sales_order', reason: 'The product lines are already on a sales order.' };
   }
-  return materialsStep(trx, context, quote, productItems, options, assetWarnings);
+  const claimed = await quoteItemIdsAddedAsMaterials(trx, tenant, productItems.map((item) => item.quote_item_id));
+  const open = productItems.filter((item) => !claimed.has(item.quote_item_id));
+  if (!options.new_ticket) return materialsStep(trx, context, quote, open, materialParent(options), assetWarnings);
+  if (open.length === 0) return { status: 'done', materials: [] };
+  const ticket = await openOrderTicket(trx, context, quote, options.new_ticket, externalNumber);
+  return {
+    ...await materialsStep(trx, context, quote, open, { parent_type: 'ticket', parent_id: ticket.ticket_id }, assetWarnings),
+    ...ticket,
+  };
+}
+
+/** The client ordered in the outside tool and heard from it there, so this ticket sends the contact nothing. */
+async function openOrderTicket(
+  trx: Knex.Transaction,
+  { tenant, actingUserId }: StepContext,
+  quote: IQuote,
+  { board_id: boardId, title }: NonNullable<OrderedQuoteOptions['new_ticket']>,
+  externalNumber: string | null,
+): Promise<{ ticket_id: string; ticket_number: string }> {
+  const ticket = await TicketModel.createTicketWithRetry(
+    {
+      title: title ?? quote.title.slice(0, 255),
+      description: `Order imported as quote ${quote.quote_number ?? quote.quote_id}${externalNumber ? ` (${externalNumber})` : ''}.`,
+      client_id: quote.client_id as string,
+      contact_id: quote.contact_id ?? undefined,
+      board_id: boardId,
+      entered_by: actingUserId,
+      source: 'ordered_quote',
+    },
+    tenant,
+    trx,
+    { boardFieldPolicy: 'fallback' },
+    contactSuppressedTicketCreation(
+      new WorkflowEventPublisher({ transaction: trx }),
+      'the client placed the order in the outside quoting tool, which confirms it to them',
+    ),
+    undefined,
+    actingUserId,
+  );
+  return { ticket_id: ticket.ticket_id, ticket_number: ticket.ticket_number };
 }
 
 /** Each line in its own savepoint: a line that is refused never takes the others with it. */
@@ -441,12 +493,10 @@ async function materialsStep(
   { tenant, actingUserId }: StepContext,
   quote: IQuote,
   productItems: IQuoteItem[],
-  options: OrderedQuoteOptions,
+  parent: MaterialParent,
   assetWarnings: string[],
 ): Promise<ImportStepOutcome> {
-  const parent = materialParent(options);
   const shares = resolveQuoteDiscountConversionShares(quote.quote_items ?? []);
-  const claimed = await quoteItemIdsAddedAsMaterials(trx, tenant, productItems.map((item) => item.quote_item_id));
   const serialized = new Set(await tenantDb(trx, tenant).table('product_inventory_settings')
     .where({ track_stock: true, is_serialized: true })
     .whereIn('service_id', productItems.map((item) => item.service_id as string))
@@ -455,7 +505,6 @@ async function materialsStep(
   const materials: ImportedMaterial[] = [];
   const refused: NonNullable<ImportStepOutcome['refused_lines']> = {};
   for (const item of productItems) {
-    if (claimed.has(item.quote_item_id)) continue;
     const serviceId = item.service_id as string;
     if (serialized.has(serviceId)) {
       refused[item.quote_item_id] = {
@@ -517,9 +566,11 @@ async function materialsStep(
   };
 }
 
-function materialParent(options: OrderedQuoteOptions): { parent_type: 'ticket' | 'project'; parent_id: string } {
+interface MaterialParent { parent_type: 'ticket' | 'project'; parent_id: string }
+
+function materialParent(options: OrderedQuoteOptions, newTicketId?: string): MaterialParent {
   return options.one_time_products === 'ticket_materials'
-    ? { parent_type: 'ticket', parent_id: options.ticket_id as string }
+    ? { parent_type: 'ticket', parent_id: options.ticket_id ?? newTicketId as string }
     : { parent_type: 'project', parent_id: options.project_id as string };
 }
 
@@ -593,7 +644,10 @@ async function buildResult(
     products_created: metadata.products_created,
     contract: steps.contract.contract_id ? { contract_id: steps.contract.contract_id } : null,
     sales_order: steps.products.so_id ? { so_id: steps.products.so_id, so_number: steps.products.so_number ?? null } : null,
-    materials: (steps.products.materials ?? []).map((material) => ({ ...material, ...materialParent(metadata.options) })),
+    ticket: steps.products.ticket_id
+      ? { ticket_id: steps.products.ticket_id, ticket_number: steps.products.ticket_number as string } : null,
+    materials: (steps.products.materials ?? [])
+      .map((material) => ({ ...material, ...materialParent(metadata.options, steps.products.ticket_id) })),
     opportunity: opportunity ?? null,
     steps,
     not_converted: unconvertedLines(metadata.lines, quote.quote_items ?? [], steps),
@@ -611,7 +665,7 @@ function unconvertedLines(
   return lines.flatMap((line, index) => {
     let why: { code: string; reason: string } | undefined;
     if (!line.is_recurring && !line.is_product) {
-      why = { code: 'one_time_service', reason: 'One-time services stay on the accepted quote. Convert it from the quote.' };
+      why = { code: 'one_time_service', reason: 'One-time services and free-text lines stay on the accepted quote. Convert it from the quote.' };
     } else {
       const step = line.is_recurring ? steps.contract : steps.products;
       why = step.refused_lines?.[line.quote_item_id];
