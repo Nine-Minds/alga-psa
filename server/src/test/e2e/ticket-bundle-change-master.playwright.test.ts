@@ -61,7 +61,7 @@ test.describe('Bundle: change master from the child and master ticket pages (T00
       await expect(page.locator('#ticket-bundle-child-banner')).toBeVisible({ timeout: 30_000 });
       await page.locator('#ticket-bundle-make-master').click();
 
-      const dialog = page.locator('#ticket-bundle-promote-confirm');
+      const dialog = page.locator('#ticket-bundle-promote-confirm-dialog');
       await expect(dialog).toBeVisible();
       await expect(dialog).toContainText(child.ticketNumber);
       await expect(dialog).toContainText(master.ticketNumber);
@@ -86,11 +86,11 @@ test.describe('Bundle: change master from the child and master ticket pages (T00
       await page.goto(`${baseUrl}/msp/tickets/${master.ticketId}`, { waitUntil: 'domcontentloaded' });
       await page.locator(`#ticket-bundle-promote-child-${child.ticketId}`).click({ timeout: 30_000 });
 
-      const dialog = page.locator('#ticket-bundle-promote-confirm');
+      const dialog = page.locator('#ticket-bundle-promote-confirm-dialog');
       await expect(dialog).toBeVisible();
       await expect(dialog).toContainText(master.ticketNumber);
       await expect(dialog).toContainText(child.ticketNumber);
-      await dialog.locator('#ticket-bundle-promote-confirm-cancel').click();
+      await dialog.locator('#ticket-bundle-promote-confirm-close').click();
       await expect(dialog).toHaveCount(0);
 
       const scoped = tenantDb(db, tenant);
