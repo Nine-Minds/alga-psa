@@ -52238,7 +52238,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/projects/tasks/{taskId}",
     "displayName": "Delete project task",
     "summary": "Delete project task",
-    "description": "Permanently deletes a project task by task UUID. The controller resolves the task's parent project through project_tasks.phase_id and project_phases.project_id, checks project:delete permission, and verifies row-level read access to that project before deleting the task. Returns 204 No Content on success.",
+    "description": "Permanently deletes a project task by task UUID. The controller resolves the task's parent project through project_tasks.phase_id and project_phases.project_id, checks project:delete permission, and verifies row-level read access to that project before deleting the task. The task's comments, checklist items, resources, dependencies and ticket links are deleted with it. A task with logged time entries is not deleted: the request fails with 409. Returns 204 No Content on success.",
     "tags": [
       "Projects"
     ],
