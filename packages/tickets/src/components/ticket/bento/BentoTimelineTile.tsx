@@ -554,7 +554,7 @@ export function BentoTimelineTile({
     onDocumentsChanged: onClipboardImageUploaded,
     onDiscard: () => {
       onNewCommentContentChange(DEFAULT_BLOCK);
-      composerState.setPendingContent(null);
+      composerState.clearPrefill();
       setHasDraft(false); clearComposeContent(); setShowComposer(false); setIsScheduleToggle(false); setScheduledPublishAt(undefined);
       setIsResolutionToggle(false);
       // onDiscard runs only on a real discard (not on submit, not on "Continue editing"), so the host
@@ -917,6 +917,7 @@ export function BentoTimelineTile({
         roomName={`ticket-${ticketId}`}
         initialContent={composerState.pendingContent ?? DEFAULT_BLOCK}
         preserveInitialBlocks={composerState.pendingContent !== null}
+        preserveNestedContent={composerState.isPrefilled}
         editorRef={composeEditorRef}
         onContentChange={onEditorContentChange}
         searchMentions={searchUsersForMentions}

@@ -83,6 +83,8 @@ interface TextEditorProps {
   initialContent?: string | PartialBlock[];
   /** Keep a prepared draft's blocks, including intentional spacing and nested content. */
   preserveInitialBlocks?: boolean;
+  /** Keep a trailing parent with meaningful descendants when reporting edits. */
+  preserveNestedContent?: boolean;
   onContentChange?: (blocks: PartialBlock[]) => void;
   children?: React.ReactNode;
   editorRef?: MutableRefObject<BlockNoteEditor<any, any, any> | null>;
@@ -201,17 +203,20 @@ const descendantHasContent = (block: PartialBlock): boolean => {
 /**
  * Strip trailing empty placeholder-prone blocks (paragraph, heading, list
  * items, code, quote). Leaves media and tables alone — those are intentional
- * even when "empty" — and keeps a parent when it contains meaningful descendants.
- * Only trims from the tail so users can keep blank paragraphs between content.
+ * even when "empty" — and only trims from the tail so users can keep blank
+ * paragraphs between content for spacing.
  */
-export function trimTrailingPlaceholderBlocks(blocks: PartialBlock[]): PartialBlock[] {
+export function trimTrailingPlaceholderBlocks(
+  blocks: PartialBlock[],
+  { preserveNestedContent = false } = {},
+): PartialBlock[] {
   let i = blocks.length - 1;
   while (i >= 0) {
     const block = blocks[i];
     const isTrimmable =
       typeof block.type === 'string' && PLACEHOLDER_PRONE_BLOCK_TYPES.has(block.type);
     if (!isTrimmable) break;
-    if (blockHasContent(block) || block.children?.some(descendantHasContent)) break;
+    if (blockHasContent(block) || (preserveNestedContent && block.children?.some(descendantHasContent))) break;
     i--;
   }
   return i >= 0 ? blocks.slice(0, i + 1) : [];
@@ -233,6 +238,7 @@ export default function TextEditor({
   roomName,
   initialContent: propInitialContent,
   preserveInitialBlocks = false,
+  preserveNestedContent = false,
   onContentChange,
   children,
   editorRef,
@@ -613,7 +619,8 @@ export default function TextEditor({
         // Normalize any text items carrying raw "\n" (multi-line paste,
         // programmatic inserts) into separate blocks before saving.
         const trimmed = trimTrailingPlaceholderBlocks(
-          splitEmbeddedNewlineBlocks(editor.document as PartialBlock[])
+          splitEmbeddedNewlineBlocks(editor.document as PartialBlock[]),
+          { preserveNestedContent },
         );
         onContentChange((trimmed.length > 0 ? trimmed : DEFAULT_BLOCK) as any);
       }
@@ -621,7 +628,7 @@ export default function TextEditor({
 
     const cleanup = editor.onChange(handleChange);
     return cleanup;
-  }, [editor, onContentChange]);
+  }, [editor, onContentChange, preserveNestedContent]);
 
   const snippetButton = snippets ? (
     <Button

@@ -81,6 +81,12 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
   const emailRecipients = useCommentEmailRecipientsDraft();
   // Content a prefill staged before the editor mounted; the host seeds `initialContent` from it.
   const [pendingContent, setPendingContent] = useState<PartialBlock[] | null>(null);
+  // Mounted replacements are also prefills, even though they do not stage initial content.
+  const [isPrefilled, setIsPrefilled] = useState(false);
+  const clearPrefill = useCallback(() => {
+    setPendingContent(null);
+    setIsPrefilled(false);
+  }, []);
 
   // A resolution closes the ticket through the native path, so it never offers `shared_it`.
   const offeredAudiences = getOfferedAudiences(configuredAudiences, isResolution);
@@ -141,8 +147,8 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
     setNotificationSuppression(defaultNotificationSuppression());
     setIsSchedule(false);
     setScheduledPublishAt(undefined);
-    setPendingContent(null);
-  }, [emailRecipients.reset, defaultNotificationSuppression]);
+    clearPrefill();
+  }, [emailRecipients.reset, defaultNotificationSuppression, clearPrefill]);
 
   return {
     isOpen, setIsOpen, placement, open,
@@ -155,6 +161,7 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
     isSchedule, setIsSchedule, scheduledPublishAt, setScheduledPublishAt, scheduledInstant, scheduleInstantValid,
     emailRecipients,
     pendingContent, setPendingContent,
+    isPrefilled, setIsPrefilled, clearPrefill,
     buildSubmitArgs, resetAfterSubmit,
   };
 }
@@ -265,6 +272,7 @@ export function useComposerPrefill({ composer, readOnly, hasContent, editorRef, 
       } else {
         c.setPendingContent(content);
       }
+      c.setIsPrefilled(true);
       latest.current.hasContent = hasDraft;
       // Give the host the same empty draft it receives when the editor is cleared.
       changed(hasDraft ? content : DEFAULT_BLOCK, hasDraft);

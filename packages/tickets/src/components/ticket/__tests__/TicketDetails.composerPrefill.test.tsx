@@ -1,7 +1,7 @@
 import React from 'react';
 import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PartialBlock } from '@blocknote/core';
+import type { BlockNoteEditor, PartialBlock } from '@blocknote/core';
 import type { ITicket } from '@alga-psa/types';
 import { KeyboardShortcutsProvider } from '@alga-psa/ui/keyboard-shortcuts';
 import { composeTicketDataSource } from '../../../lib/ticketDataSource';
@@ -14,6 +14,7 @@ import { entryLayoutBootstrap } from './entryLayoutBootstrap';
 const { composerHandleRef } = vi.hoisted(() => ({
   composerHandleRef: { current: null as TicketComposerHandle | null },
 }));
+let getEditor: () => BlockNoteEditor<any, any, any> | null | undefined;
 
 // Supply the optional handle at the composer boundary while retaining all of
 // TicketDetails' content state and submit wiring.
@@ -26,12 +27,28 @@ vi.mock('../TicketConversation', async (importOriginal) => {
     ),
   };
 });
+vi.mock('../bento/BentoTimelineTile', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../bento/BentoTimelineTile')>();
+  return {
+    ...actual,
+    BentoTimelineTile: (props: React.ComponentProps<typeof actual.BentoTimelineTile>) => (
+      <actual.BentoTimelineTile {...props} composerHandleRef={composerHandleRef} />
+    ),
+  };
+});
 vi.mock('next/dynamic', () => ({
   default: (loader: () => Promise<React.ComponentType>) => React.lazy(async () => ({ default: await loader() })),
 }));
 vi.mock('@alga-psa/ui/editor', async () => {
   const editor = await import('@alga-psa/ui/editor/TextEditor');
-  return { TextEditor: editor.default, DEFAULT_BLOCK: editor.DEFAULT_BLOCK };
+  const TextEditor = editor.default;
+  return {
+    TextEditor: (props: React.ComponentProps<typeof TextEditor>) => {
+      getEditor = () => props.editorRef?.current;
+      return <TextEditor {...props} />;
+    },
+    DEFAULT_BLOCK: editor.DEFAULT_BLOCK,
+  };
 });
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
@@ -46,6 +63,7 @@ vi.mock('@alga-psa/ui', () => ({
 }));
 vi.mock('@alga-psa/ui/context', () => ({
   useSchedulingCallbacks: () => ({}),
+  useQuickAddClient: () => ({ renderQuickAddContact: () => null, renderQuickAddInteraction: () => null }),
 }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({
@@ -96,6 +114,7 @@ vi.mock('../TicketEmailNotifications', () => ({ default: () => null }));
 vi.mock('../TicketOriginBadge', () => ({ default: () => null }));
 vi.mock('../TicketNavigation', () => ({ default: () => null }));
 vi.mock('../CommentItem', () => ({ default: () => null }));
+vi.mock('../bento/BentoHero', () => ({ BentoHero: () => null }));
 
 const ticket = {
   ticket_id: 'ticket-1',
@@ -121,13 +140,16 @@ const ticket = {
 const board = { board_id: 'board-1', board_name: 'Board' };
 const paragraph = (content: string): PartialBlock[] => [{ type: 'paragraph', content }];
 
-function setup() {
-  const writeComment = vi.fn(async () => true);
+function setup(layout: 'entry' | 'grid' = 'entry') {
+  const writeComment = vi.fn<NonNullable<React.ComponentProps<typeof TicketDetails>['onAddComment']>>(async () => true);
   const updateTicket = vi.fn(async () => {});
   const checkTicketClosure = vi.fn(async () => ({ wouldClose: true, allowed: true, failures: [], canOverride: false }));
   const dataSource = composeTicketDataSource(nativeTicketDataSource, {
     conversation: { audiences: ['requester'] },
-    capabilities: { checklist: false, externalLinks: false, documents: false },
+    capabilities: {
+      checklist: false, externalLinks: false, documents: false, credentials: false,
+      timeEntry: false, billing: false, scheduling: false, sla: false, materials: false,
+    },
     comments: { findCommentsByTicketId: vi.fn(async () => []) },
     viewer: {
       getCurrentUserPermissions: vi.fn(async () => []),
@@ -135,6 +157,8 @@ function setup() {
     },
     resources: { getTeams: vi.fn(async () => []) },
     tags: { findTagsByEntityId: vi.fn(async () => []) },
+    activity: { getTicketTimelineEntries: vi.fn(async () => []) },
+    tiles: { getTicketInteractions: vi.fn(async () => []) },
     closeRules: { checkTicketClosure },
     bundles: {
       previewBundleStatusPropagationAction: vi.fn(async () => ({
@@ -151,7 +175,10 @@ function setup() {
     <KeyboardShortcutsProvider platform="other">
       <TicketDataSourceProvider dataSource={dataSource}>
         <TicketDetails
-          bootstrap={entryLayoutBootstrap}
+          bootstrap={layout === 'entry' ? entryLayoutBootstrap : {
+            ...entryLayoutBootstrap,
+            layoutPreference: { layout, timelineOrder: 'desc' },
+          }}
           initialTicket={ticket}
           initialBoard={board}
           statusOptions={[{ value: 'status-closed', label: 'Closed', is_closed: true, board_id: 'board-1' }]}
@@ -161,22 +188,25 @@ function setup() {
       </TicketDataSourceProvider>
     </KeyboardShortcutsProvider>,
   );
-  const control = (suffix: string) => document.getElementById(`ticket-details-conversation-${suffix}`)!;
+  const prefix = layout === 'entry' ? 'ticket-details-conversation' : 'ticket-details-bento-timeline-tile';
+  const control = (suffix: string) => document.getElementById(`${prefix}-${suffix}`)!;
   const editor = () => view.container.querySelector('.block-note-editor')!;
   return {
     writeComment,
     updateTicket,
     checkTicketClosure,
     editor,
+    send: () => control(layout === 'entry' ? 'add-comment-btn' : 'composer-send'),
     async open() {
-      await waitFor(() => expect(control('show-comment-editor-btn')).toBeInTheDocument());
-      fireEvent.click(control('show-comment-editor-btn'));
+      const openButton = layout === 'entry' ? 'show-comment-editor-btn' : 'add-comment-btn';
+      await waitFor(() => expect(control(openButton)).toBeInTheDocument());
+      fireEvent.click(control(openButton));
       await waitFor(() => expect(editor()).toBeInTheDocument());
     },
-    async prefill(content: PartialBlock[], replace = false) {
+    async prefill(content: PartialBlock[], replace = false, resolution = true) {
       await waitFor(() => expect(composerHandleRef.current).not.toBeNull());
       act(() => {
-        expect(composerHandleRef.current!.prefill({ content, audience: 'requester', resolution: true }, { replace })).toEqual({ ok: true });
+        expect(composerHandleRef.current!.prefill({ content, audience: 'requester', resolution }, { replace })).toEqual({ ok: true });
       });
       await waitFor(() => expect(editor()).toBeInTheDocument());
     },
@@ -262,5 +292,50 @@ describe.each(['Add Comment', 'Ctrl+Enter'])('TicketDetails Classic prefill via 
     expect(composer.writeComment).toHaveBeenCalledExactlyOnceWith(
       JSON.stringify(content), false, true, true, null, undefined, 'requester',
     );
+  });
+});
+
+describe.each(['entry', 'grid'] as const)('TicketDetails %s layout nested prefill submission', (layout) => {
+  it.each(['closed', 'mounted'])('serializes the edited descendant when the composer starts %s', async (state) => {
+    const composer = setup(layout);
+    if (state === 'mounted') {
+      await composer.open();
+      const editor = getEditor()!;
+      act(() => { editor.updateBlock(editor.document[0].id, { content: 'Previous draft' }); });
+      expect(composer.editor()).toHaveTextContent('Previous draft');
+    }
+
+    const content: PartialBlock[] = [{
+      id: 'parent',
+      type: 'paragraph',
+      content: [],
+      children: [{ id: 'child', type: 'paragraph', content: 'Original nested text' }],
+    }];
+    await composer.prefill(content, state === 'mounted', false);
+    expect(composer.editor()).toHaveTextContent('Original nested text');
+    const editor = getEditor()!;
+    act(() => {
+      editor.updateBlock('child', { content: 'Edited nested text' });
+      editor.insertBlocks([{ id: 'placeholder', type: 'paragraph' }], 'parent', 'after');
+    });
+    expect(composer.editor()).toHaveTextContent('Edited nested text');
+    expect(editor.getBlock('placeholder')).toBeDefined();
+
+    expect(composer.send()).toBeEnabled();
+    await act(async () => { fireEvent.click(composer.send()); });
+    expect(composer.writeComment).toHaveBeenCalledExactlyOnceWith(
+      expect.any(String), false, false, false, null, undefined, 'requester',
+    );
+    expect(JSON.parse(composer.writeComment.mock.calls[0][0])).toEqual([
+      expect.objectContaining({
+        id: 'parent',
+        content: [],
+        children: [expect.objectContaining({
+          id: 'child',
+          content: [{ type: 'text', text: 'Edited nested text', styles: {} }],
+        })],
+      }),
+    ]);
+    expect(composer.updateTicket).not.toHaveBeenCalled();
   });
 });

@@ -8,7 +8,7 @@ import { UnsavedChangesProvider, useUnsavedChanges } from '@alga-psa/ui/context/
 import { KeyboardShortcutsProvider } from '@alga-psa/ui/keyboard-shortcuts';
 import { composeTicketDataSource } from '../../../lib/ticketDataSource';
 import { nativeTicketDataSource } from '../../../lib/nativeTicketDataSource';
-import TicketConversation from '../TicketConversation';
+import TicketConversation, { DEFAULT_BLOCK } from '../TicketConversation';
 import { TicketDataSourceProvider } from '../TicketDataSourceContext';
 import { BentoTimelineTile } from '../bento/BentoTimelineTile';
 import type { ComposerAudience } from '../CommentAudienceControl';
@@ -97,8 +97,8 @@ function GuardedScreen({ children, onDismiss, onNavigate }: {
 }
 
 const hosts = [
-  { name: 'Classic', open: 'show-comment-editor-btn', send: 'add-comment-btn', audience: 'audience-select', resolution: 'resolution-toggle' },
-  { name: 'Bento', open: 'add-comment-btn', send: 'composer-send', audience: 'composer-audience', resolution: 'composer-resolution-toggle' },
+  { name: 'Classic', open: 'show-comment-editor-btn', send: 'add-comment-btn', cancel: 'cancel-comment-btn', audience: 'audience-select', resolution: 'resolution-toggle' },
+  { name: 'Bento', open: 'add-comment-btn', send: 'composer-send', cancel: 'composer-cancel', audience: 'composer-audience', resolution: 'composer-resolution-toggle' },
 ];
 
 const stringDraft = (content: string): PartialBlock[] => [{ type: 'paragraph', content }];
@@ -108,12 +108,7 @@ const allAudiences = ['requester', 'shared_it', 'organization_private'] satisfie
 function setup(host: typeof hosts[number], audiences: ComposerAudience[] = allAudiences) {
   const handle = createRef<TicketComposerHandle>();
   const onContent = vi.fn<(content: PartialBlock[]) => void>();
-  const onSubmittedContent = vi.fn<(content: PartialBlock[]) => void>();
-  // Keep the draft mounted after recording a submit, as the hosts do for an unconfirmed publish.
-  const onSubmit = vi.fn(async () => {
-    onSubmittedContent(onContent.mock.lastCall![0]);
-    return false;
-  });
+  const onSubmit = vi.fn(async () => false);
   const onDismiss = vi.fn();
   const onNavigate = vi.fn();
   const sharedProps = {
@@ -173,11 +168,11 @@ function setup(host: typeof hosts[number], audiences: ComposerAudience[] = allAu
     handle,
     onContent,
     onSubmit,
-    onSubmittedContent,
     onDismiss,
     onNavigate,
     editor,
     send: () => byId(host.send),
+    cancel: () => byId(host.cancel),
     audience: () => byId(host.audience) as HTMLSelectElement,
     resolution: () => byId(host.resolution),
     async open() {
@@ -297,11 +292,13 @@ describe.each(hosts)('$name composer prefill', (host) => {
     { initialState: 'mounted', deep: false },
     { initialState: 'closed', deep: true },
     { initialState: 'mounted', deep: true },
-  ])('submits edited nested-only content with both guards when $initialState (deeper nesting: $deep)', async ({ initialState, deep }) => {
+  ])('reports edited nested-only content with both guards when $initialState (deeper nesting: $deep)', async ({ initialState, deep }) => {
     const composer = setup(host);
     if (initialState === 'mounted') {
       await composer.open();
-      expect(composer.prefill({ content: inlineDraft('Previous draft'), audience: 'requester' })).toEqual({ ok: true });
+      const editor = getEditor()!;
+      act(() => { editor.updateBlock(editor.document[0].id, { content: 'Previous draft' }); });
+      expect(composer.editor()).toHaveTextContent('Previous draft');
     }
 
     const child = (content: PartialBlock): PartialBlock => ({
@@ -344,11 +341,23 @@ describe.each(hosts)('$name composer prefill', (host) => {
     if (keepEditing) fireEvent.click(keepEditing);
     fireEvent.click(screen.getByRole('button', { name: 'Next ticket' }));
     expect.soft(composer.onNavigate).not.toHaveBeenCalled();
-    const stay = screen.queryByRole('button', { name: 'Stay' });
-    if (stay) fireEvent.click(stay);
+    fireEvent.click(screen.getByRole('button', { name: 'Stay' }));
+  });
 
-    await act(async () => { fireEvent.click(composer.send()); });
-    expect(composer.onSubmittedContent).toHaveBeenCalledExactlyOnceWith(expectedContent);
+  it('uses ordinary trimming for a new draft after discarding a prefill', async () => {
+    const composer = setup(host);
+    expect(composer.prefill({ content: [] })).toEqual({ ok: true });
+    await waitFor(() => expect(composer.editor()).toBeInTheDocument());
+    await act(async () => { fireEvent.click(composer.cancel()); });
+    expect(composer.editor()).toBeNull();
+
+    await composer.open();
+    const editor = getEditor()!;
+    const parent = editor.document[0].id;
+    act(() => { editor.updateBlock(parent, { children: stringDraft('Ordinary nested text') }); });
+    expect(composer.editor()).toHaveTextContent('Ordinary nested text');
+    expect(composer.onContent).toHaveBeenLastCalledWith(DEFAULT_BLOCK);
+    expect(composer.handle.current!.hasContent()).toBe(false);
   });
 
   it('preserves rich blocks and a trailing parent with nested text on mount and replacement', async () => {

@@ -287,11 +287,11 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
   const discardComposeEditor = React.useCallback(() => {
     onNewCommentContentChange(DEFAULT_BLOCK);
     clearComposeContent();
-    composer.setPendingContent(null);
+    composer.clearPrefill();
     setShowEditor(false);
     // Runs only when the discard really happens (not on 'keep editing'), so a host can drop what it staged beside the composer.
     dataSource.screen.onComposerCancel?.();
-  }, [onNewCommentContentChange, dataSource.screen]);
+  }, [onNewCommentContentChange, clearComposeContent, composer.clearPrefill, dataSource.screen]);
 
   const composeUploadSession = useTicketRichTextUploadSession({
     commentAttachments: true,
@@ -364,7 +364,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
       if (success) {
         console.log('Comment added successfully, closing editor');
         composeUploadSession.resetDraftTracking();
-        composer.setPendingContent(null);
+        composer.clearPrefill();
         setShowEditor(false);
       } else {
         console.log('Comment addition failed, keeping editor open');
@@ -904,6 +904,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
             roomName={`ticket-${ticket.ticket_id}`}
             initialContent={composer.pendingContent ?? DEFAULT_BLOCK}
             preserveInitialBlocks={composer.pendingContent !== null}
+            preserveNestedContent={composer.isPrefilled}
             editorRef={composeEditorRef}
             onContentChange={onEditorContentChange}
             searchMentions={searchUsersForMentions}
