@@ -105,7 +105,7 @@ const stringDraft = (content: string): PartialBlock[] => [{ type: 'paragraph', c
 const inlineDraft = (text: string): PartialBlock[] => [{ type: 'paragraph', content: [{ type: 'text', text, styles: {} }] }];
 const allAudiences = ['requester', 'shared_it', 'organization_private'] satisfies ComposerAudience[];
 
-function setup(host: typeof hosts[number], audiences: ComposerAudience[] = allAudiences, activeTab = 'all-comments') {
+function setup(host: typeof hosts[number], audiences: ComposerAudience[] = allAudiences, activeTab = 'all-comments', portal = false, platform: 'mac' | 'other' = 'other') {
   const handle = createRef<TicketComposerHandle>();
   const onContent = vi.fn<(content: PartialBlock[]) => void>();
   const onSubmit = vi.fn(async () => false);
@@ -129,7 +129,7 @@ function setup(host: typeof hosts[number], audiences: ComposerAudience[] = allAu
     activity: { getTicketTimelineEntries: vi.fn(async () => []) },
   });
   const view = render(
-    <KeyboardShortcutsProvider platform="other">
+    <KeyboardShortcutsProvider platform={platform}>
       <UnsavedChangesProvider>
         <GuardedScreen onDismiss={onDismiss} onNavigate={onNavigate}>
           <TicketDataSourceProvider dataSource={dataSource}>
@@ -140,6 +140,7 @@ function setup(host: typeof hosts[number], audiences: ComposerAudience[] = allAu
                 documents={[]}
                 currentUser={{ id: 'user-1' }}
                 activeTab={activeTab}
+                hideInternalTab={portal}
                 onTabChange={vi.fn()}
                 onEdit={vi.fn()}
                 onSave={vi.fn()}
@@ -520,3 +521,26 @@ async function expectClassicResolutionPrefill(composer: ReturnType<typeof setup>
     !resolution, resolution, null, undefined, null, undefined, resolution ? 'requester' : 'shared_it',
   ));
 }
+
+it.each(['mac', 'other'] as const)('keeps an existing public portal draft on %s', async (platform) => {
+  const composer = setup(hosts[0], ['requester'], 'all-comments', true, platform);
+  await composer.open();
+  expect(composer.prefill({ content: inlineDraft('Existing portal text'), audience: 'requester' })).toEqual({ ok: true });
+  const editor = getEditor()!;
+  const original = structuredClone(editor.document);
+  const previousContent = composer.onContent.mock.lastCall;
+  expect.soft(composer.prefill({ content: inlineDraft('Internal-only material'), visibility: 'internal' }, { replace: true }))
+    .toEqual({ ok: false, reason: 'unavailable-audience' });
+  expect.soft(composer.editor()).toHaveTextContent('Existing portal text');
+  expect.soft(editor.document).toEqual(original);
+  expect.soft(composer.onContent.mock.lastCall).toBe(previousContent);
+  expect.soft(composer.audience()).toBeNull();
+  expect.soft(composer.resolution()).toBeNull();
+  const modifier = platform === 'mac' ? { metaKey: true } : { ctrlKey: true };
+  for (const key of [{ key: 'Enter', code: 'Enter' }, { key: 's', code: 'KeyS' }]) {
+    await act(async () => { fireEvent.keyDown(composer.editor(), { ...key, ...modifier }); });
+  }
+  await act(async () => { fireEvent.click(composer.send()); });
+  expect(composer.onSubmit.mock.calls).toEqual([[false, false], [false, false], [false, false]]);
+  expect(composer.onContent).toHaveBeenLastCalledWith(inlineDraft('Existing portal text'));
+});

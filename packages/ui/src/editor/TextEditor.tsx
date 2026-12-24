@@ -92,6 +92,8 @@ interface TextEditorProps {
   searchMentions?: (query: string) => Promise<MentionUser[]>;
   placeholder?: string;
   uploadFile?: (file: File, blockId?: string) => Promise<string | Record<string, any>>;
+  /** Optionally track an upload until its editor transaction can no longer affect this draft. */
+  beginUploadOperation?: () => () => void;
   autoFocus?: boolean;
   allowFileAttachments?: boolean;
   /** Extra controls rendered in the footer row next to "Attach files". */
@@ -248,6 +250,7 @@ export default function TextEditor({
   searchMentions,
   placeholder,
   uploadFile,
+  beginUploadOperation,
   autoFocus = false,
   allowFileAttachments = false,
   footerActions,
@@ -316,12 +319,19 @@ export default function TextEditor({
     schema,
     initialContent,
     uploadFile: uploadFile ? async (file, blockId) => {
-      const result = await uploadFile(file, blockId);
-      // Comment files render as download links; images keep BlockNote's inline behavior.
-      if (typeof result === 'string' && result.startsWith('/api/documents/download/') && !file.type.startsWith('image/')) {
-        return { type: 'file', props: { url: result, name: file.name } };
+      const finishUpload = beginUploadOperation?.();
+      try {
+        const result = await uploadFile(file, blockId);
+        // Comment files render as download links; images keep BlockNote's inline behavior.
+        if (typeof result === 'string' && result.startsWith('/api/documents/download/') && !file.type.startsWith('image/')) {
+          return { type: 'file', props: { url: result, name: file.name } };
+        }
+        return result;
+      } finally {
+        // BlockNote's paste/drop and file panel insert the result after awaiting
+        // this callback. Release after their promise continuations have run.
+        if (finishUpload) setTimeout(finishUpload, 0);
       }
-      return result;
     } : undefined,
     placeholders: {
       default: placeholder || "Start typing...",
@@ -667,6 +677,7 @@ export default function TextEditor({
         <input id={`${id}-attachment-input`} ref={filePickerRef} type="file" multiple hidden onChange={async event => {
           const files = Array.from(event.target.files || []);
           event.target.value = '';
+          const finishUpload = files.length > 0 ? beginUploadOperation?.() : undefined;
           setUploadingFiles(true); setUploadError(null);
           try {
             for (const file of files) {
@@ -678,7 +689,10 @@ export default function TextEditor({
             }
           } catch (error) {
             setUploadError(error instanceof Error ? error.message : t('editor.fileUploadFailed', 'File upload failed.'));
-          } finally { setUploadingFiles(false); }
+          } finally {
+            finishUpload?.();
+            setUploadingFiles(false);
+          }
         }} />
         <Button id={`${id}-attach-files`} type="button" variant="outline" size="sm" disabled={uploadingFiles} onClick={() => filePickerRef.current?.click()}>
           {uploadingFiles ? t('editor.uploadingFiles', 'Uploading files…') : t('editor.attachFiles', 'Attach files')}

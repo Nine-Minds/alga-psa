@@ -81,6 +81,7 @@ interface PrefilledDraft {
   readonly isInternal: boolean;
   readonly isResolution: boolean;
   readonly requiresAudiencePicker: boolean;
+  readonly requiresInternal: boolean;
 }
 
 type DraftOperationPhase = 'submitting' | 'discarding';
@@ -125,6 +126,13 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
   const draftEpoch = useRef(0);
   const [prefillEpoch, setPrefillEpoch] = useState(0);
   const pendingOperation = useRef<DraftOperation | null>(null);
+  const pendingUploads = useRef(0);
+  const beginUploadOperation = useCallback(() => {
+    pendingUploads.current += 1;
+    return () => { pendingUploads.current -= 1; };
+  }, []);
+  const getPrefillOperation = () =>
+    pendingOperation.current?.phase ?? (pendingUploads.current > 0 ? 'uploading' : undefined);
   const [completedOperation, setCompletedOperation] = useState<DraftOperation | null>(null);
   const ownsDraft = (operation: DraftOperation) =>
     pendingOperation.current === operation && draftEpoch.current === operation.epoch;
@@ -173,6 +181,12 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
   const editorVisible = surfaceVisible && showEditorAt(placement);
   const canPrefill = surfaceVisible && !readOnly && (isOpen ? editorVisible : !bottomOccupied);
 
+  const canSubmitInCurrentSurface = () => !prefilledDraft.current || editorVisible;
+  const canSubmitByShortcut = (event: KeyboardEvent) =>
+    canSubmitInCurrentSurface() && (!prefilledDraft.current || !event.composedPath().some(
+      (target) => target instanceof Element && target.classList.contains('inline-reply-composer'),
+    ));
+
   // A selection can become invalid when the ticket moves to another board or the screen locks.
   const selectedStatusAfterPostingOption = statusAfterPostingOptions?.find((option) => option.value === statusAfterPostingId);
   const statusAfterPostingSelection = selectedStatusAfterPostingOption ? statusAfterPostingId : NO_STATUS_CHANGE;
@@ -180,7 +194,9 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
   // Paired status and time writes travel on the native comment path.
   const needsNativeAudience = isResolution || showStatusAfterPostingSuppression || Boolean(timeLog?.isActive);
   const offeredAudiences = getOfferedAudiences(configuredAudiences, needsNativeAudience);
+  const requiresInternal = prefilledDraft.current?.requiresInternal === true;
   const chosenAudience = composerAudience != null && offeredAudiences.includes(composerAudience)
+    && (!requiresInternal || audienceIsInternal(composerAudience))
     ? composerAudience
     : prefilledDraft.current ? null : defaultAudienceAmong(offeredAudiences, preferredAudience);
   useEffect(() => {
@@ -235,9 +251,9 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
     }
   };
   // Fail closed: a co-managed comment with no audience is never sent.
-  const audienceMissing = audienceSelectable
+  const audienceMissing = (requiresInternal && !isInternal) || (audienceSelectable
     ? chosenAudience == null
-    : prefilledDraft.current?.requiresAudiencePicker === true;
+    : prefilledDraft.current?.requiresAudiencePicker === true);
   const handleAudienceChange = useCallback((next: ComposerAudience | null) => {
     setComposerAudience(next);
     setIsInternal(audienceIsInternal(next));
@@ -280,7 +296,11 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
     let internal = preceding?.isInternal ?? isInternal;
     const keepsStatus = showStatusAfterPostingSuppression && !selectedStatusAfterPostingOption?.is_closed;
     const needsNativeAudience = resolution || keepsStatus || Boolean(timeLog?.isActive);
-    const destinations = audienceSelectable ? getOfferedAudiences(configuredAudiences, needsNativeAudience) : ['requester'];
+    const destinations: readonly ComposerAudience[] = audienceSelectable
+      ? getOfferedAudiences(configuredAudiences, needsNativeAudience)
+      : ['requester'];
+    const requiresInternal = prefill.visibility === 'internal';
+    if (requiresInternal && (portalSubmit || prefill.audience === 'requester')) return null;
     if (prefill.audience != null) {
       const offered = destinations.includes(prefill.audience);
       if (!offered && (!audienceSelectable || destinations.length === 0)) return null;
@@ -297,9 +317,15 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
       const seed = seedVisibility?.(false);
       if (seed != null) internal = seed === 'internal';
     }
+    if (requiresInternal && audienceSelectable) {
+      if (audience === 'requester' || !destinations.some(audienceIsInternal)) return null;
+      if (audience != null && !destinations.includes(audience)) audience = null;
+      internal = true;
+    }
     return {
       wasOpen, audience, isInternal: internal, isResolution: resolution,
       requiresAudiencePicker: audienceSelectable || (pending?.requiresAudiencePicker === true && prefill.audience == null),
+      requiresInternal,
     };
   };
 
@@ -389,7 +415,8 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
     emailRecipients,
     prefilledInitialContent: prefilledDraft.current?.blocks,
     preservePrefilledDescendants, clearPrefill, preparePrefillDestination, applyPrefill, trackPrefillEdit, shouldBlockPrefilledSubmit,
-    pendingOperation, runDraftOperation, completeDiscard,
+    pendingOperation, getPrefillOperation, beginUploadOperation, runDraftOperation, completeDiscard,
+    canSubmitInCurrentSurface, canSubmitByShortcut,
     runDiscard: (discard: () => void | Promise<void>) => runDraftOperation('discarding', discard),
     buildSubmitArgs, resetAfterSubmit,
   };
@@ -411,7 +438,7 @@ export interface TicketComposerPrefill {
 
 export type TicketComposerPrefillResult = { ok: true } | {
   ok: false;
-  reason: 'dirty' | 'read-only' | 'unavailable-audience' | 'unavailable-editor' | DraftOperationPhase;
+  reason: 'dirty' | 'read-only' | 'unavailable-audience' | 'unavailable-editor' | 'uploading' | DraftOperationPhase;
 };
 
 export interface TicketComposerHandle {
@@ -506,8 +533,8 @@ export function useComposerPrefill({ composer, readOnly, hasContent, resolutionO
     prefill(prefill, opts) {
       const { composer: c, readOnly: ro, hasContent: dirty, resolutionOnOpen, onContentChange: changed } = latest.current;
       if (ro) return { ok: false, reason: 'read-only' };
-      const operation = c.pendingOperation.current;
-      if (operation) return { ok: false, reason: operation.phase };
+      const operation = c.getPrefillOperation();
+      if (operation) return { ok: false, reason: operation };
       if (!c.canPrefill) return { ok: false, reason: 'unavailable-editor' };
       const editor = editorRef.current;
       if (editor?.isEditable === false) return { ok: false, reason: 'read-only' };
@@ -543,7 +570,8 @@ export function useComposerPrefill({ composer, readOnly, hasContent, resolutionO
   const canSubmit = (committedContent?: PartialBlock[]) => {
     const current = latest.current.composer;
     const editor = editorRef.current;
-    return current.editorVisible && !current.audienceMissing && !current.pendingOperation.current
+    return !latest.current.readOnly && current.canSubmitInCurrentSurface()
+      && !current.audienceMissing && !current.pendingOperation.current
       && editor?.isEditable !== false && !composer.shouldBlockPrefilledSubmit(editor, committedContent);
   };
 

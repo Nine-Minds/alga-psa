@@ -143,12 +143,14 @@ describe('composer prefill handle', () => {
     expect(result.current.composer.isInternal).toBe(true);
   });
 
-  it('a bare visibility applies without an audience select and is ignored on the portal', () => {
+  it('applies a bare internal visibility without an audience select and refuses it on the portal', () => {
     const msp = setup();
     act(() => { msp.result.current.handle.prefill({ content: text('x'), visibility: 'internal' }); });
     expect(msp.result.current.composer.isInternal).toBe(true);
     const portal = setup({ portalSubmit: true });
-    act(() => { portal.result.current.handle.prefill({ content: text('x'), visibility: 'internal' }); });
+    expect(portal.result.current.handle.prefill({ content: text('x'), visibility: 'internal' }))
+      .toEqual({ ok: false, reason: 'unavailable-audience' });
+    expect(portal.result.current.composer.isOpen).toBe(false);
     expect(portal.result.current.composer.isInternal).toBe(false);
   });
 
@@ -163,9 +165,13 @@ describe('composer prefill handle', () => {
     expect(onContentChange).not.toHaveBeenCalled();
     expect(result.current.composer.isOpen).toBe(false);
     expect(result.current.composer.isResolution).toBe(false);
+    expect(result.current.handle.prefill({
+      content: text('Conflicting portal draft'), audience: 'requester', visibility: 'internal',
+    })).toEqual({ ok: false, reason: 'unavailable-audience' });
+    expect(editor.replaceBlocks).not.toHaveBeenCalled();
     act(() => {
       expect(result.current.handle.prefill({
-        content: text('Public portal draft'), audience: 'requester', visibility: 'internal',
+        content: text('Public portal draft'), audience: 'requester',
       })).toEqual({ ok: true });
     });
     expect(onContentChange).toHaveBeenCalledExactlyOnceWith(text('Public portal draft'));

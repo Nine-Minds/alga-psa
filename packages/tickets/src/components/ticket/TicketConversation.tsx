@@ -397,7 +397,10 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
   };
 
   usePageCreateShortcut(() => { handleAddCommentClick(headerAnchorVisible ? 'top' : 'bottom'); }, { enabled: !showEditor && !readOnly });
-  useDialogSubmitShortcut(() => { void handleSubmitComment(); }, {
+  useDialogSubmitShortcut((event) => {
+    if (!composer.canSubmitByShortcut(event)) return false;
+    void handleSubmitComment();
+  }, {
     active: composer.editorVisible,
     enabled: !isSubmitting,
   });
@@ -942,6 +945,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
             onContentChange={onEditorContentChange}
             searchMentions={searchUsersForMentions}
             uploadFile={composeUploadSession.uploadFile}
+            beginUploadOperation={composer.beginUploadOperation}
             snippets={cannedResponseSnippets}
             maxHeight={COMPOSER_MAX_HEIGHT}
             footerActions={showEmailRecipients ? (

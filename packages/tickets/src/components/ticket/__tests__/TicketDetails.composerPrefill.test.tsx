@@ -16,9 +16,10 @@ import { TicketDataSourceProvider } from '../TicketDataSourceContext';
 import type { TicketComposerHandle } from '../composer/useTicketCommentComposer';
 import { entryLayoutBootstrap } from './entryLayoutBootstrap';
 
-const { composerHandleRef, reportDraft } = vi.hoisted(() => ({
+const { composerHandleRef, reportDraft, handleEnabled } = vi.hoisted(() => ({
   composerHandleRef: { current: null as TicketComposerHandle | null },
   reportDraft: vi.fn<(content: PartialBlock[]) => void>(),
+  handleEnabled: { current: true },
 }));
 let getEditor: () => BlockNoteEditor<any, any, any> | null | undefined;
 
@@ -29,7 +30,7 @@ vi.mock('../TicketConversation', async (importOriginal) => {
   return {
     ...actual,
     default: (props: React.ComponentProps<typeof actual.default>) => (
-      <actual.default {...props} composerHandleRef={composerHandleRef} onNewCommentContentChange={(content) => {
+      <actual.default {...props} composerHandleRef={handleEnabled.current ? composerHandleRef : undefined} onNewCommentContentChange={(content) => {
         reportDraft(content);
         props.onNewCommentContentChange(content);
       }} />
@@ -41,7 +42,7 @@ vi.mock('../bento/BentoTimelineTile', async (importOriginal) => {
   return {
     ...actual,
     BentoTimelineTile: (props: React.ComponentProps<typeof actual.BentoTimelineTile>) => (
-      <actual.BentoTimelineTile {...props} composerHandleRef={composerHandleRef} onNewCommentContentChange={(content) => {
+      <actual.BentoTimelineTile {...props} composerHandleRef={handleEnabled.current ? composerHandleRef : undefined} onNewCommentContentChange={(content) => {
         reportDraft(content);
         props.onNewCommentContentChange(content);
       }} />
@@ -165,6 +166,7 @@ function setup(layout: 'entry' | 'grid' = 'entry', initialComment?: IComment, mu
   native?: boolean;
   oldestFirst?: boolean;
   platform?: 'mac' | 'other';
+  withHandle?: boolean;
 } = {}) {
   const writeComment = vi.fn<NonNullable<React.ComponentProps<typeof TicketDetails>['onAddComment']>>(async () => true);
   let savedComment = initialComment;
@@ -252,6 +254,7 @@ function setup(layout: 'entry' | 'grid' = 'entry', initialComment?: IComment, mu
       </FeatureFlagBootstrapProvider>
     ) : options.native ? <UnsavedChangesProvider><DismissGuardHarness>{screenView}</DismissGuardHarness></UnsavedChangesProvider> : screenView;
   };
+  handleEnabled.current = options.withHandle ?? true;
   const view = render(renderScreen(false));
   const prefix = layout === 'entry' ? 'ticket-details-conversation' : 'ticket-details-bento-timeline-tile';
   const control = (suffix: string) => document.getElementById(`${prefix}-${suffix}`)!;
@@ -260,6 +263,7 @@ function setup(layout: 'entry' | 'grid' = 'entry', initialComment?: IComment, mu
     writeComment,
     writeReply,
     discardAttachments,
+    uploadAttachment,
     onComposerCancel,
     updateComment,
     updateTicket,
@@ -303,7 +307,7 @@ function setup(layout: 'entry' | 'grid' = 'entry', initialComment?: IComment, mu
 }
 
 beforeEach(() => {
-  reportDraft.mockClear();
+  reportDraft.mockReset();
   vi.stubGlobal('matchMedia', vi.fn(() => ({
     matches: false,
     addEventListener: vi.fn(),
@@ -466,6 +470,188 @@ describe.each(['entry', 'grid'] as const)('TicketDetails %s native prefill desti
   });
 });
 
+const submitShortcuts = [
+  { key: 'Enter', code: 'Enter', ctrlKey: true },
+  { key: 's', code: 'KeyS', ctrlKey: true },
+  { key: 'Enter', code: 'Enter', metaKey: true },
+  { key: 's', code: 'KeyS', metaKey: true },
+];
+
+describe.each(['entry', 'grid'] as const)('TicketDetails %s visibility-only prefill', (layout) => {
+  it.each((['mac', 'other'] as const).flatMap((platform) => [false, true].map((dirty) => ({ platform, dirty }))))(
+    'refuses an internal prefill over Requester on $platform (dirty: $dirty)', async ({ platform, dirty }) => {
+      const composer = setup(layout, undefined, true, { platform });
+      await composer.open();
+      const audience = composer.control(layout === 'entry' ? 'audience-select' : 'composer-audience');
+      fireEvent.change(audience, { target: { value: 'requester' } });
+      const editor = getEditor()!;
+      if (dirty) act(() => { editor.updateBlock(editor.document[0].id, { content: 'Original Requester draft' }); });
+      const original = structuredClone(editor.document);
+      const previousContent = reportDraft.mock.lastCall;
+      const handle = composerHandleRef.current!;
+      act(() => {
+        expect.soft(handle.prefill({
+          content: paragraph('Internal-only material'), visibility: 'internal', resolution: true,
+        }, { replace: dirty })).toEqual({ ok: false, reason: 'unavailable-audience' });
+      });
+      expect.soft(editor.document).toEqual(original);
+      expect.soft(reportDraft.mock.lastCall).toBe(previousContent);
+      expect.soft(audience).toHaveValue('requester');
+      expect.soft(handle.hasContent()).toBe(dirty);
+      expect.soft(composer.dismissIsGuarded()).toBe(dirty);
+      expect.soft(composer.control(layout === 'entry' ? 'resolution-toggle' : 'composer-resolution-toggle')).not.toBeChecked();
+
+      // Keep the draft mounted to check every submission path against the same refusal.
+      composer.writeComment.mockResolvedValue(false);
+      await act(async () => { fireEvent.click(composer.send()); });
+      for (const shortcut of submitShortcuts.filter((shortcut) => Boolean(shortcut.metaKey) === (platform === 'mac'))) {
+        await act(async () => { fireEvent.keyDown(composer.editor(), shortcut); });
+      }
+      expect.soft(composer.writeComment).toHaveBeenCalledTimes(dirty ? 3 : 0);
+      for (const write of composer.writeComment.mock.calls) {
+        expect.soft(write[0]).toContain('Original Requester draft');
+        expect.soft(write[0]).not.toContain('Internal-only material');
+        expect.soft(write.slice(1, 3)).toEqual([false, false]);
+        expect.soft(write[6]).toBe('requester');
+      }
+      composer.writeComment.mockClear().mockResolvedValue(true);
+      await composer.prefill(paragraph('Explicit Requester draft'), dirty, false);
+      await act(async () => { fireEvent.click(composer.send()); });
+      expect(composer.writeComment).toHaveBeenCalledExactlyOnceWith(
+        expect.stringContaining('Explicit Requester draft'), false, false, false, null, undefined, 'requester', undefined, undefined,
+      );
+    },
+  );
+
+  it('requires an internal destination through submission for an accepted internal prefill', async () => {
+    const composer = setup(layout, undefined, true);
+    await composer.open();
+    const handle = composerHandleRef.current!;
+    const internal = { content: paragraph('Private material'), visibility: 'internal' } as const;
+    act(() => { expect(handle.prefill(internal)).toEqual({ ok: true }); });
+    const audience = composer.control(layout === 'entry' ? 'audience-select' : 'composer-audience');
+    expect(audience).toHaveValue('organization_private');
+    fireEvent.change(audience, { target: { value: 'requester' } });
+    await act(async () => {
+      fireEvent.click(composer.send());
+      fireEvent.keyDown(composer.editor(), submitShortcuts[0]);
+      fireEvent.keyDown(composer.editor(), submitShortcuts[1]);
+    });
+    expect.soft(composer.writeComment).not.toHaveBeenCalled();
+    expect.soft(composer.editor()).toHaveTextContent('Private material');
+    if (!handle.isOpen()) return;
+    fireEvent.change(audience, { target: { value: 'organization_private' } });
+    await act(async () => { fireEvent.click(composer.send()); });
+    expect(composer.writeComment).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining('Private material'), true, false, false, null, undefined, 'organization_private', undefined, undefined,
+    );
+  });
+});
+
+function defer<T>() {
+  let resolve!: (result: T) => void;
+  let reject!: (error: Error) => void;
+  const promise = new Promise<T>((succeed, fail) => { resolve = succeed; reject = fail; });
+  return { promise, resolve, reject };
+}
+
+describe.each(['entry', 'grid'] as const)('TicketDetails %s attachment upload', (layout) => {
+  it.each(['typed', 'blank', 'rejection', 'overlap', 'paste'] as const)('protects the private %s draft throughout upload', async (scenario) => {
+    const composer = setup(layout, undefined, true);
+    await composer.open();
+    const editor = getEditor()!;
+    if (scenario === 'typed') act(() => { editor.updateBlock(editor.document[0].id, { content: 'Private notes' }); });
+    const original = structuredClone(editor.document);
+    const previousContent = reportDraft.mock.lastCall;
+    const handle = composerHandleRef.current!;
+    const audience = composer.control(layout === 'entry' ? 'audience-select' : 'composer-audience');
+    expect(audience).toHaveValue('organization_private');
+    expect(handle.hasContent()).toBe(scenario === 'typed');
+    const upload = defer<Awaited<ReturnType<typeof composer.uploadAttachment>>>();
+    composer.uploadAttachment.mockReturnValueOnce(upload.promise);
+    const input = composer.control(layout === 'entry' ? 'editor-attachment-input' : 'composer-editor-attachment-input');
+    const chooseFile = (name: string) => fireEvent.change(input, {
+      target: { files: [new File(['private'], name, { type: 'text/plain' })] },
+    });
+    const replacement = { content: paragraph('New Requester draft'), audience: 'requester' } as const;
+    const replace = () => handle.prefill(replacement, { replace: true });
+    const atBlockNoteUploadEnd = vi.fn(() => replace());
+    act(() => {
+      if (scenario === 'paste') {
+        editor.onUploadEnd(atBlockNoteUploadEnd);
+        vi.stubGlobal('ClipboardEvent', Event);
+        const file = new File(['private'], 'original.txt', { type: 'text/plain' });
+        fireEvent.paste(composer.editor(), {
+          clipboardData: { types: ['Files'], getData: () => '', items: [{ type: file.type, getAsFile: () => file }] },
+        });
+      } else {
+        chooseFile('original.txt');
+      }
+      expect.soft(handle.prefill(replacement)).toEqual({ ok: false, reason: 'uploading' });
+      expect.soft(replace()).toEqual({ ok: false, reason: 'uploading' });
+    });
+    expect.soft(composer.uploadAttachment).toHaveBeenCalledTimes(1);
+    if (scenario !== 'paste') {
+      expect.soft(editor.document).toEqual(original);
+      expect.soft(reportDraft.mock.lastCall).toBe(previousContent);
+    }
+    expect.soft(audience).toHaveValue('organization_private');
+
+    const uploaded = (id: string) => ({
+      success: true, document: { document_id: id, file_id: id, document_name: `${id}.txt` },
+    });
+    const overlapping = defer<Awaited<ReturnType<typeof composer.uploadAttachment>>>();
+    if (scenario === 'overlap') {
+      composer.uploadAttachment.mockReturnValueOnce(overlapping.promise);
+      act(() => { chooseFile('second.txt'); });
+    }
+    if (scenario === 'rejection') {
+      await act(async () => { upload.reject(new Error('Deferred upload failed')); });
+      expect.soft(editor.document).toEqual(original);
+      expect.soft(audience).toHaveValue('organization_private');
+      await act(async () => { chooseFile('retry.txt'); });
+      expect.soft(editor.document).toEqual(expect.arrayContaining([expect.objectContaining({ type: 'file' })]));
+    } else {
+      const duringInsertion = vi.fn(() => replace());
+      reportDraft.mockImplementationOnce(duringInsertion);
+      await act(async () => { upload.resolve(uploaded('private-file')); });
+      expect.soft(duringInsertion).toHaveReturnedWith({ ok: false, reason: 'uploading' });
+      if (scenario === 'paste') {
+        expect(atBlockNoteUploadEnd).toHaveReturnedWith({ ok: false, reason: 'uploading' });
+        await act(async () => { await new Promise<void>((resolve) => setTimeout(resolve, 0)); });
+      }
+      expect.soft(editor.document).toEqual(expect.arrayContaining([expect.objectContaining({
+        type: 'file', props: expect.objectContaining({ url: '/api/documents/download/private-file' }),
+      })]));
+      if (scenario === 'overlap') {
+        act(() => { expect.soft(replace()).toEqual({ ok: false, reason: 'uploading' }); });
+        await act(async () => { overlapping.resolve(uploaded('second-private-file')); });
+      }
+    }
+    expect.soft(composer.writeComment).not.toHaveBeenCalled();
+
+    if (scenario === 'typed') {
+      await act(async () => { fireEvent.click(composer.send()); });
+      expect(composer.writeComment).toHaveBeenCalledExactlyOnceWith(
+        expect.stringContaining('/api/documents/download/private-file'), true, false, false, null, undefined, 'organization_private', undefined, undefined,
+      );
+      await composer.prefill(replacement.content, false, false);
+    } else {
+      act(() => { expect(replace()).toEqual({ ok: true }); });
+    }
+    expect(getEditor()!.document.every((block) => block.type === 'paragraph')).toBe(true);
+    expect(composer.editor()).toHaveTextContent('New Requester draft');
+    expect(reportDraft).toHaveBeenLastCalledWith([{ type: 'paragraph', content: inlineText('New Requester draft') }]);
+    expect(composer.control(layout === 'entry' ? 'audience-select' : 'composer-audience')).toHaveValue('requester');
+    await act(async () => { fireEvent.click(composer.send()); });
+    expect(composer.writeComment).toHaveBeenLastCalledWith(
+      JSON.stringify([{ type: 'paragraph', content: inlineText('New Requester draft') }]),
+      false, false, false, null, undefined, 'requester', undefined, undefined,
+    );
+    expect(composer.writeComment).toHaveBeenCalledTimes(scenario === 'typed' ? 2 : 1);
+  });
+});
+
 describe.each(['entry', 'grid'] as const)('TicketDetails %s attachment discard', (layout) => {
   it.each(['success', 'failure', 'rejection'] as const)('keeps draft ownership through cleanup %s', async (outcome) => {
     const composer = setup(layout, undefined, true);
@@ -555,75 +741,146 @@ const replyRoot: IComment = {
   is_internal: false, is_resolution: false, audience: 'requester',
 };
 
-async function openGridReply(composer: ReturnType<typeof setup>, content: string) {
+async function openReply(composer: ReturnType<typeof setup>, content: string) {
+  await waitFor(() => {
+    expect(document.getElementById('reply-comment-reply-root-button')).toBeInTheDocument();
+  });
   fireEvent.click(document.getElementById('reply-comment-reply-root-button')!);
   const replyEditor = await within(composer.control('reply-reply-root')).findByRole('textbox');
-  vi.stubGlobal('ClipboardEvent', Event);
-  fireEvent.paste(replyEditor, {
-    clipboardData: { types: ['text/plain'], getData: (type: string) => type === 'text/plain' ? content : '' },
-  });
+  pasteText(replyEditor, content);
   expect(replyEditor).toHaveTextContent(content);
   return replyEditor;
 }
 
-describe.each(['mac', 'other'] as const)('TicketDetails Grid newest first on %s', (platform) => {
-  beforeEach(() => {
-    // BlockNote measures the selection when focus moves between editors. JSDOM has no range geometry.
-    if (typeof Range.prototype.getClientRects === 'function') return;
-    Object.defineProperties(Range.prototype, {
-      getClientRects: { configurable: true, value: () => [] },
-      getBoundingClientRect: { configurable: true, value: () => new DOMRect() },
-    });
-    onTestFinished(() => {
-      Reflect.deleteProperty(Range.prototype, 'getClientRects');
-      Reflect.deleteProperty(Range.prototype, 'getBoundingClientRect');
-    });
+function pasteText(editor: HTMLElement, content: string) {
+  vi.stubGlobal('ClipboardEvent', Event);
+  fireEvent.paste(editor, {
+    clipboardData: { types: ['text/plain'], getData: (type: string) => type === 'text/plain' ? content : '' },
   });
+}
 
-  it.each([
-    { key: 'Enter', code: 'Enter' },
-    { key: 's', code: 'KeyS' },
-  ])('keeps Reply and top composer separate for mod+$key', async (key) => {
-    const composer = setup('grid', replyRoot, true, { platform });
-    const topDraft = 'Top Requester draft';
-    const replyDraft = 'Reply to the seeded root';
+function installRangeGeometry() {
+  // BlockNote measures the selection when focus moves between editors. JSDOM has no range geometry.
+  if (typeof Range.prototype.getClientRects === 'function') return;
+  Object.defineProperties(Range.prototype, {
+    getClientRects: { configurable: true, value: () => [] },
+    getBoundingClientRect: { configurable: true, value: () => new DOMRect() },
+  });
+  onTestFinished(() => {
+    Reflect.deleteProperty(Range.prototype, 'getClientRects');
+    Reflect.deleteProperty(Range.prototype, 'getBoundingClientRect');
+  });
+}
+
+describe.each(['entry', 'grid'] as const)('TicketDetails %s top composer Reply ownership', (layout) => {
+  beforeEach(installRangeGeometry);
+
+  it.each(submitShortcuts.flatMap((shortcut) => [false, true].map((replyFirst) => ({ shortcut, replyFirst }))))(
+    'keeps Reply and top composer separate for $shortcut (Reply first: $replyFirst)',
+    async ({ shortcut, replyFirst }) => {
+      const platform = shortcut.metaKey ? 'mac' : 'other';
+      const composer = setup(layout, replyRoot, true, { platform });
+      const topAudience = replyFirst ? 'organization_private' : 'requester';
+      const topDraft = 'Top-level draft';
+      const replyDraft = 'Reply to the seeded root';
+      let replyEditor = replyFirst ? await openReply(composer, replyDraft) : null;
+      await composer.open();
+      act(() => {
+        expect(composerHandleRef.current!.prefill({
+          content: paragraph(topDraft), audience: topAudience,
+        })).toEqual({ ok: true });
+      });
+      const mainEditor = within(composer.control('composer-top')).getByRole('textbox');
+      replyEditor ??= await openReply(composer, replyDraft);
+
+      act(() => { replyEditor.focus(); });
+      expect(replyEditor).toHaveFocus();
+      await act(async () => { fireEvent.keyDown(replyEditor, shortcut); });
+      expect.soft(composer.writeComment).not.toHaveBeenCalled();
+      expect.soft(composer.writeReply).not.toHaveBeenCalled();
+      expect.soft(mainEditor).toBeInTheDocument();
+      expect.soft(mainEditor).toHaveTextContent(topDraft);
+      expect.soft(replyEditor).toHaveTextContent(replyDraft);
+      const audience = composer.control(layout === 'entry' ? 'audience-select' : 'composer-audience');
+      expect.soft(audience).toHaveValue(topAudience);
+      expect.soft(composer.dismissIsGuarded()).toBe(true);
+
+      if (mainEditor.isConnected) {
+        act(() => { mainEditor.focus(); });
+        expect(mainEditor).toHaveFocus();
+        await act(async () => { fireEvent.keyDown(mainEditor, shortcut); });
+      }
+      expect(composer.writeComment).toHaveBeenCalledExactlyOnceWith(
+        JSON.stringify([{ type: 'paragraph', content: inlineText(topDraft) }]),
+        topAudience === 'organization_private', false, false, null, undefined, topAudience, undefined, undefined,
+      );
+      expect(composer.control('composer-top')).toBeNull();
+      expect(replyEditor).toHaveTextContent(replyDraft);
+      expect(composer.dismissIsGuarded()).toBe(true);
+      expect(composer.writeReply).not.toHaveBeenCalled();
+
+      await act(async () => { fireEvent.click(composer.control('reply-reply-root-submit')); });
+      expect(composer.writeReply).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+        note: expect.stringContaining(replyDraft), parent_comment_id: replyRoot.comment_id, is_internal: false,
+      }), undefined);
+      expect(composer.writeComment).toHaveBeenCalledTimes(1);
+      expect(composer.control('reply-reply-root')).toBeNull();
+      expect(composer.dismissIsGuarded()).toBe(false);
+    },
+  );
+});
+
+describe('TicketDetails ordinary Grid shortcut parity', () => {
+  beforeEach(installRangeGeometry);
+
+  it.each(submitShortcuts.flatMap((shortcut) =>
+    ['Reply opened first', 'draft opened first', 'Details shown'].map((context) => ({ shortcut, context })),
+  ))('matches pinned main for $shortcut with $context and no handle', async ({ shortcut, context }) => {
+    const composer = setup('grid', replyRoot, true, { platform: shortcut.metaKey ? 'mac' : 'other', withHandle: false });
+    const topDraft = 'Ordinary Requester text';
+    let target = context === 'Reply opened first' ? await openReply(composer, 'Separate reply') : null;
     await composer.open();
-    await composer.prefill(paragraph(topDraft), false, false);
-    const mainEditor = within(composer.control('composer-top')).getByRole('textbox');
-    const replyEditor = await openGridReply(composer, replyDraft);
-    const shortcut = { ...key, ...(platform === 'mac' ? { metaKey: true } : { ctrlKey: true }) };
-
-    act(() => { replyEditor.focus(); });
-    expect(replyEditor).toHaveFocus();
-    await act(async () => { fireEvent.keyDown(replyEditor, shortcut); });
-    expect(composer.writeComment).not.toHaveBeenCalled();
-    expect(composer.writeReply).not.toHaveBeenCalled();
-    expect(mainEditor).toBeInTheDocument();
-    expect(mainEditor).toHaveTextContent(topDraft);
-    expect(replyEditor).toHaveTextContent(replyDraft);
-    expect(composer.control('composer-audience')).toHaveValue('requester');
-    expect(composer.dismissIsGuarded()).toBe(true);
-
-    act(() => { mainEditor.focus(); });
-    expect(mainEditor).toHaveFocus();
-    await act(async () => { fireEvent.keyDown(mainEditor, shortcut); });
+    const top = within(composer.control('composer-top')).getByRole('textbox');
+    fireEvent.change(composer.control('composer-audience'), { target: { value: 'requester' } });
+    pasteText(top, topDraft);
+    if (context === 'Details shown') {
+      fireEvent.click(screen.getByRole('button', { name: 'Details' }));
+    } else {
+      target ??= await openReply(composer, 'Separate reply');
+      act(() => { target?.focus(); });
+      expect(target).toHaveFocus();
+    }
+    expect(composerHandleRef.current).toBeNull();
+    await act(async () => { fireEvent.keyDown(target ?? document.body, shortcut); });
     expect(composer.writeComment).toHaveBeenCalledExactlyOnceWith(
-      JSON.stringify([{ type: 'paragraph', content: inlineText(topDraft) }]),
-      false, false, false, null, undefined, 'requester', undefined, undefined,
+      expect.stringContaining(topDraft), false, false, false, null, undefined, 'requester', undefined, undefined,
     );
-    expect(composer.control('composer-top')).toBeNull();
-    expect(replyEditor).toHaveTextContent(replyDraft);
-    expect(composer.dismissIsGuarded()).toBe(true);
     expect(composer.writeReply).not.toHaveBeenCalled();
-
-    await act(async () => { fireEvent.click(composer.control('reply-reply-root-submit')); });
-    expect(composer.writeReply).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
-      note: expect.stringContaining(replyDraft), parent_comment_id: replyRoot.comment_id, is_internal: false,
-    }), undefined);
-    expect(composer.writeComment).toHaveBeenCalledTimes(1);
-    expect(composer.control('reply-dock')).toBeNull();
-    expect(composer.dismissIsGuarded()).toBe(false);
+    if (target) expect(target).toHaveTextContent('Separate reply');
   });
+
+  it.each(['unused', 'refused', 'submitted', 'discarded'] as const)(
+    'keeps the ordinary shortcut after a %s prefill handle', async (state) => {
+      const composer = setup('grid', replyRoot, true);
+      await composer.open();
+      if (state === 'submitted' || state === 'discarded') {
+        await composer.prefill(paragraph('Prior prefilled draft'), false, false);
+        await act(async () => { fireEvent.click(state === 'submitted' ? composer.send() : composer.control('composer-cancel')); });
+        await composer.open();
+      }
+      const top = within(composer.control('composer-top')).getByRole('textbox');
+      pasteText(top, 'Ordinary Grid draft');
+      if (state === 'refused') {
+        expect(composerHandleRef.current!.prefill({ content: paragraph('Refused draft') })).toEqual({ ok: false, reason: 'dirty' });
+      }
+      composer.writeComment.mockClear();
+      const reply = await openReply(composer, 'Separate reply');
+      await act(async () => { fireEvent.keyDown(reply, submitShortcuts[0]); });
+      expect(composer.writeComment).toHaveBeenCalledTimes(1);
+      expect(composer.writeComment.mock.calls[0][0]).toContain('Ordinary Grid draft');
+      expect(composer.writeReply).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe.each(['mac', 'other'] as const)('TicketDetails Grid oldest first on %s', (platform) => {
@@ -637,7 +894,7 @@ describe.each(['mac', 'other'] as const)('TicketDetails Grid oldest first on %s'
       await act(async () => { fireEvent.click(composer.control('composer-cancel')); });
       expect(handle.isOpen()).toBe(false);
     }
-    const replyEditor = await openGridReply(composer, 'Distinct reply text');
+    const replyEditor = await openReply(composer, 'Distinct reply text');
     if (scenario === 'after cancellation') {
       act(() => {
         expect.soft(handle.prefill({ content: paragraph('Unauthorized hidden draft'), audience: 'requester' }))
