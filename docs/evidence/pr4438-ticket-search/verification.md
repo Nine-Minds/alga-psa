@@ -35,7 +35,9 @@ Focused command outputs are in [`logs/`](logs/): shared ticket reference, portal
 
 ## Browser evidence and revision attribution
 
-The existing [e578 browser walkthrough](http://100.82.172.57:8174/evidence/e578/walkthrough.webm) was recorded on `e57869bc420e54232d1b0aff620843d93abf206f`. It shows a pasted `Ticket #ALGA-2026-0003826` query returning the matching ALGA ticket, a partial title search returning a different ticket, and numeric fragment examples (`Ticket 3857` and `Ticket 38-57`) returning a loaded ALGA ticket. It does not demonstrate the repaired `TICKET NORTH` boundary, short hash-marked letter IDs, the `Ticket No.` hash case, or the exact-versus-substring `2826` matrix. The current identity matrix is established by the automated tests above, not by that recording. A browser recording of this repair revision belongs to Prepare Human Review.
+The [current repair walkthrough](http://100.82.172.57:8174/evidence/fd09/walkthrough.webm) and [observed browser results](http://100.82.172.57:8174/evidence/fd09/browser-results.json) were captured at `fd09ed2555e0671d9f57931703f5ceb0da326152`. This evidence-only update leaves the recorded code unchanged. The browser used isolated 3826 and 3857 fixtures alongside exact ABC123 and ABC1234 fixtures. The NORTH and short hash references returned only the exact row when present and zero with only the lookalike loaded. The browser also confirmed named-label paste, labeled partial ALGA search, numeric overlap with and without the whole-number row, and recovery by entering the longer ticket's actual reference. The five-ticket baseline and empty search were restored.
+
+The [earlier e578 walkthrough](http://100.82.172.57:8174/evidence/e578/walkthrough.webm) was recorded at `e57869bc420e54232d1b0aff620843d93abf206f` before the NORTH and short hash repairs.
 
 ## Historical results
 
