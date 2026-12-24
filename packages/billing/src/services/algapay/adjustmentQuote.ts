@@ -114,6 +114,7 @@ async function requireUniqueOwnership(
     for (const { connection_id, transactionIds, allocationIds, disputeIds } of evidence) {
       query.orWhere(match => match.where({ connection_id }).whereNotIn('dispute_id', disputeIds)
         .andWhere(ids => ids.whereIn('transaction_id', transactionIds)
+          .orWhereIn('original_transaction_id', transactionIds)
           .orWhereIn('resolution_transaction_id', transactionIds)
           .orWhereIn('allocation_id', allocationIds)
           .orWhereIn('resolution_allocation_id', allocationIds)));
@@ -569,6 +570,20 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
   // identities paired with the connection for both discrepancy and inbox reads.
   const disputeTransactionKeys = verifiedDisputeTransactions.map(row => [row.connection_id, row.transaction_id]);
   const disputeAllocationKeys: [string, string][] = [];
+  const disputeAllocationOwners = new Map<string, string>();
+  // Local disputes are excluded from the wider ownership query. A resolution
+  // and opening may share an allocation only within the same dispute.
+  function claimDisputeAllocation(connectionId: string, allocationId: string, disputeKey: string) {
+    const key = JSON.stringify([connectionId, allocationId]);
+    const owner = disputeAllocationOwners.get(key);
+    requireEvidence(owner === undefined || owner === disputeKey,
+      'Reconcile an allocation claimed by multiple AlgaPay disputes.');
+    if (owner === undefined) {
+      disputeAllocationOwners.set(key, disputeKey);
+      disputeAllocationKeys.push([connectionId, allocationId]);
+    }
+  }
+
   for (const row of disputes) {
     // The cross-invoice check excludes local postings. Only a verified loss
     // can share its own reversal IDs, including when the resolution came first.
@@ -579,9 +594,10 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
       && (allocation.transaction_id === row.transaction_id || allocation.transaction_id === row.resolution_transaction_id
         || allocation.allocation_id === row.allocation_id || allocation.allocation_id === row.resolution_allocation_id)),
     'Reconcile a dispute that claims another posting on this invoice.');
-    disputeAllocationKeys.push([row.connection_id, row.allocation_id]);
-    if (row.resolution_allocation_id && row.resolution_allocation_id !== row.allocation_id) {
-      disputeAllocationKeys.push([row.connection_id, row.resolution_allocation_id]);
+    const disputeKey = `dispute:${row.dispute_id}`;
+    claimDisputeAllocation(row.connection_id, row.allocation_id, disputeKey);
+    if (row.resolution_allocation_id) {
+      claimDisputeAllocation(row.connection_id, row.resolution_allocation_id, disputeKey);
     }
   }
   // A resolution-first dispute retains the resolution IDs. Only its verified
@@ -595,7 +611,7 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
       .whereIn(['connection_id', 'dedupe_key'], lateOpeningKeys);
     for (const row of openings) {
       if (row.allocation_id && matchesVerifiedOpening(row)) {
-        disputeAllocationKeys.push([row.connection_id, row.allocation_id]);
+        claimDisputeAllocation(row.connection_id, row.allocation_id, row.dedupe_key);
       }
     }
   }

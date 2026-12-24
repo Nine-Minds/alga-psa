@@ -276,11 +276,12 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
 
   async function recordResolution(
     f: Awaited<ReturnType<typeof fixture>>, outcome: 'won' | 'lost', disputeId = 'resolved-dispute',
+    winIds = { transactionId: 'dispute-win', allocationId: 'win-allocation' },
   ) {
     const amount = 5000;
     const lost = outcome === 'lost' ? await f.settle(amount, 'dispute_lost', f.ids) : null;
-    const transactionId = lost?.transactionId ?? 'dispute-win';
-    const allocationId = lost?.allocationId ?? 'win-allocation';
+    const transactionId = lost?.transactionId ?? winIds.transactionId;
+    const allocationId = lost?.allocationId ?? winIds.allocationId;
     const transactions = f.db.table('algapay_transaction_identities');
     if (lost) {
       await transactions.where({ transaction_id: transactionId }).update({
@@ -1080,13 +1081,99 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
   }
 
   async function recordWinWithOpening(f: Awaited<ReturnType<typeof fixture>>) {
-    const win = await recordResolution(f, 'won');
+    const win = await recordResolution(f, 'won', randomUUID(), { transactionId: randomUUID(), allocationId: randomUUID() });
     const opening = randomUUID();
     await recordDisputeIdentity(f, win.disputeId, 'opened', opening, win.amount);
     const dispute = f.db.table('algapay_disputes').where({ connection_id: f.ids.connectionId, dispute_id: win.disputeId });
     await dispute.clone().update({ transaction_id: opening, allocation_id: randomUUID(), opened_at: date });
-    return { dispute };
+    return { dispute, win };
   }
+
+  it('withholds both invoices when a dispute names another verified win as its original transaction', async () => {
+    const a = await fixture();
+    const b = await fixture(50000, false, a.ids.connectionId, a.tenant);
+    const { win } = await recordWinWithOpening(a);
+    const { dispute } = await recordWinWithOpening(b);
+    const quote = (f: typeof a) => f.quote(request('credit', 50000, 0, f.itemId));
+    const beforeA = success(await quote(a));
+    const beforeB = success(await quote(b));
+    expect(beforeA.capacity.payment.remaining).toBe(50000);
+    expect(beforeB.capacity.payment.remaining).toBe(50000);
+
+    // Leave the applied opening and resolution pointing at B.
+    await dispute.clone().update({ original_transaction_id: win.transactionId });
+    expectUnresolvedEvidence(await quote(a));
+    expectUnresolvedEvidence(await quote(b));
+    await dispute.update({ original_transaction_id: b.ids.transactionId });
+    expect(success(await quote(a))).toEqual(beforeA);
+    expect(success(await quote(b))).toEqual(beforeB);
+  });
+
+  it.each([
+    ['allocation_id', 'resolution_allocation_id'],
+    ['allocation_id', 'allocation_id'],
+    ['resolution_allocation_id', 'allocation_id'],
+    ['resolution_allocation_id', 'resolution_allocation_id'],
+  ] as const)('withholds sibling quotes when a dispute claims %s from another win’s %s', async (field, claimed) => {
+    const f = await fixture(25000);
+    const sibling = await f.payment(25000);
+    const a = await recordWinWithOpening(f);
+    const b = await recordWinWithOpening({ ...f, ids: sibling });
+    const quote = (source: FixtureSettlement) => f.quote(request('credit', 25000, 0, f.itemId), source);
+    const beforeA = success(await quote(f.ids));
+    const beforeB = success(await quote(sibling));
+    expect(beforeA.capacity.payment.remaining).toBe(25000);
+    expect(beforeB.capacity.payment.remaining).toBe(25000);
+
+    const original = await b.dispute.clone().first(field);
+    const owner = await a.dispute.first(claimed);
+    await b.dispute.clone().update({ [field]: owner[claimed] });
+    expectUnresolvedEvidence(await quote(f.ids));
+    expectUnresolvedEvidence(await quote(sibling));
+    await b.dispute.update(original);
+    expect(success(await quote(f.ids))).toEqual(beforeA);
+    expect(success(await quote(sibling))).toEqual(beforeB);
+  });
+
+  it('checks a verified late opening allocation against other disputes on the invoice', async () => {
+    const f = await fixture(25000);
+    const sibling = await f.payment(25000);
+    const a = await recordResolution(f, 'won');
+    const opening = await recordLateOpening(f, a.disputeId, a.amount);
+    const b = await recordWinWithOpening({ ...f, ids: sibling });
+    const quote = (source: FixtureSettlement) => f.quote(request('credit', 25000, 0, f.itemId), source);
+    const beforeA = success(await quote(f.ids));
+    const beforeB = success(await quote(sibling));
+    const late = f.db.table('algapay_reconciliation_discrepancies')
+      .where({ connection_id: f.ids.connectionId, dedupe_key: `dispute:${a.disputeId}` });
+
+    await late.clone().update({ allocation_id: b.win.allocationId });
+    expectUnresolvedEvidence(await quote(f.ids));
+    expectUnresolvedEvidence(await quote(sibling));
+    await late.update({ allocation_id: opening.allocationId });
+    expect(success(await quote(f.ids))).toEqual(beforeA);
+    expect(success(await quote(sibling))).toEqual(beforeB);
+  });
+
+  it('allows resolution-first reuse and ignores unrelated or separately scoped dispute claims', async () => {
+    const a = await fixture();
+    const win = await recordResolution(a, 'won');
+    const quote = () => a.quote(request('credit', 50000, 0, a.itemId));
+    const before = success(await quote());
+    expect(before.capacity.payment.remaining).toBe(50000);
+    await recordWinWithOpening(await fixture(50000, false, a.ids.connectionId, a.tenant));
+    expect(success(await quote())).toEqual(before);
+    for (const separate of [
+      await fixture(50000, false, undefined, a.tenant),
+      await fixture(50000, false, a.ids.connectionId),
+    ]) {
+      const { dispute } = await recordWinWithOpening(separate);
+      await dispute.clone().update({ original_transaction_id: win.transactionId });
+      expect(success(await quote())).toEqual(before);
+      await dispute.update({ original_transaction_id: separate.ids.transactionId, allocation_id: win.allocationId });
+      expect(success(await quote())).toEqual(before);
+    }
+  });
 
   const disputeIdentityFields = ['resolution_allocation_id', 'allocation_id', 'resolution_transaction_id', 'transaction_id'] as const;
 
