@@ -90,10 +90,11 @@ test.describe('records import dialogs', () => {
   }
 
   /** Chooses a file, confirms the mapping and stops at the preview. */
-  async function preview(page: Page, screen: Screen, csv: string) {
+  async function preview(page: Page, screen: Screen, csv: string | Buffer, beforePreview?: () => Promise<void>) {
     const dialog = page.getByRole('dialog').first();
     await expect(dialog.locator(SCREENS[screen].file)).toBeEnabled({ timeout: 60_000 });
     await dialog.locator(SCREENS[screen].file).setInputFiles({ name: `${screen}.csv`, mimeType: 'text/csv', buffer: Buffer.from(csv) });
+    await beforePreview?.();
     await page.locator(SCREENS[screen].preview).click();
     await page.locator(SCREENS[screen].start).waitFor({ timeout: 120_000 });
   }
@@ -175,6 +176,27 @@ test.describe('records import dialogs', () => {
       await expect(page.locator(`#${screen}-import-previous-btn`)).toBeVisible();
     });
   }
+
+  test('files that Excel saves in Europe: semicolons, Windows-1252 text and a row that is too short', async ({ page }) => {
+    test.setTimeout(600_000);
+    await signIn(page);
+    for (const [screen, text, name] of [
+      ['clients', 'client_name;notes\nGrün & Söhne;Büro\nZu kurz\n', 'Grün & Söhne'],
+      ['contacts', 'full_name;email;notes\nJörg Weiß;joerg@x.example;Büro\nZu kurz\n', 'Jörg Weiß'],
+    ] as const) {
+      await open(page, screen);
+      // The mapping step already names the row that will be left out.
+      await preview(page, screen, Buffer.from(text, 'latin1'), async () => {
+        await expect(page.locator(`#${screen}-import-csv-uneven-rows`)).toContainText('Row 3 has the wrong number of columns: 1 instead of');
+        await shot(page, `${screen}-windows-1252`);
+      });
+      await page.locator(SCREENS[screen].start).click();
+      await expect(summary(page, screen)).toBeVisible({ timeout: 180_000 });
+      await expect(counts(page, screen)).toHaveText('1 created, 0 updated, 0 already existed, 0 failed');
+      expect(await table(screen).where({ notes: 'Büro' }).pluck(screen === 'clients' ? 'client_name' : 'full_name')).toEqual([name]);
+      await importAnother(page, screen);
+    }
+  });
 
   test('a user without the right to update is refused in both dialogs, and sees nobody else\'s import', async ({ page }) => {
     test.setTimeout(600_000);
