@@ -424,6 +424,7 @@
       "typeMismatches": "Incompatibilidades de tipo",
       "typeMismatchLine": "{{field}}: evento {{eventType}} vs flujo de trabajo {{payloadType}}",
       "selectedEventWarningPrefix": "El evento seleccionado ({{selectedEventType}}) puede no coincidir con el disparador de este flujo de trabajo ({{triggerEventName}}). ",
+      "noTriggerEvent": "ninguno",
       "matchOptional": "Las referencias de esquema coinciden; se aplicará un mapeo de disparador (opcional).",
       "matchIdentity": "Las referencias de esquema coinciden; se usará un mapeo de identidad (sin mapeo necesario).",
       "diffWillApply": "Las referencias de esquema difieren ({{eventSchemaRef}} → {{payloadSchemaRef}}); se aplicará un mapeo de disparador.",

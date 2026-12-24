@@ -424,6 +424,7 @@
       "typeMismatches": "Niezgodności typów",
       "typeMismatchLine": "{{field}}: zdarzenie {{eventType}} vs workflow {{payloadType}}",
       "selectedEventWarningPrefix": "Wybrane zdarzenie ({{selectedEventType}}) może nie pasować do wyzwalacza tego workflow ({{triggerEventName}}). ",
+      "noTriggerEvent": "brak",
       "matchOptional": "Referencje schematu są zgodne; mapowanie wyzwalacza zostanie zastosowane (opcjonalnie).",
       "matchIdentity": "Referencje schematu są zgodne; zostanie użyte mapowanie tożsamościowe (mapowanie nie jest wymagane).",
       "diffWillApply": "Referencje schematu różnią się ({{eventSchemaRef}} → {{payloadSchemaRef}}); mapowanie wyzwalacza zostanie zastosowane.",

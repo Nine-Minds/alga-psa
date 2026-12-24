@@ -424,6 +424,7 @@
       "typeMismatches": "Typavvikelser",
       "typeMismatchLine": "{{field}}: händelse {{eventType}} jämfört med arbetsflöde {{payloadType}}",
       "selectedEventWarningPrefix": "Den valda händelsen ({{selectedEventType}}) kanske inte matchar arbetsflödets utlösare ({{triggerEventName}}). ",
+      "noTriggerEvent": "ingen",
       "matchOptional": "Schemareferenserna matchar. Utlösarmappning tillämpas (valfritt).",
       "matchIdentity": "Schemareferenserna matchar. Identitetsmappning används (ingen mappning krävs).",
       "diffWillApply": "Schemareferenserna skiljer sig åt ({{eventSchemaRef}} → {{payloadSchemaRef}}). Utlösarmappning tillämpas.",

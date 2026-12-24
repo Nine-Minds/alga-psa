@@ -424,6 +424,7 @@
       "typeMismatches": "Type-inconsistenties",
       "typeMismatchLine": "{{field}}: gebeurtenis {{eventType}} vs workflow {{payloadType}}",
       "selectedEventWarningPrefix": "De geselecteerde gebeurtenis ({{selectedEventType}}) komt mogelijk niet overeen met de trigger van deze workflow ({{triggerEventName}}). ",
+      "noTriggerEvent": "geen",
       "matchOptional": "Schemaverwijzingen komen overeen; triggerkoppeling wordt toegepast (optioneel).",
       "matchIdentity": "Schemaverwijzingen komen overeen; identiteitskoppeling wordt gebruikt (geen koppeling nodig).",
       "diffWillApply": "Schemaverwijzingen verschillen ({{eventSchemaRef}} → {{payloadSchemaRef}}); triggerkoppeling wordt toegepast.",

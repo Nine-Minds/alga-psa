@@ -424,6 +424,7 @@
       "typeMismatches": "Tipes wat nie ooreenstem nie",
       "typeMismatchLine": "{{field}}: gebeurtenis {{eventType}} teenoor werkvloei {{payloadType}}",
       "selectedEventWarningPrefix": "Die gekose gebeurtenis ({{selectedEventType}}) stem moontlik nie met die werkvloei se sneller ({{triggerEventName}}) ooreen nie. ",
+      "noTriggerEvent": "geen",
       "matchOptional": "Die skemaverwysings stem ooreen. Die opsionele snellerkartering sal toegepas word.",
       "matchIdentity": "Die skemaverwysings stem ooreen. Identiteitskartering sal gebruik word (geen kartering nodig nie).",
       "diffWillApply": "Die skemaverwysings verskil ({{eventSchemaRef}} → {{payloadSchemaRef}}). Snellerkartering sal toegepas word.",

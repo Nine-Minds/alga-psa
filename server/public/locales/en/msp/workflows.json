@@ -424,6 +424,7 @@
       "typeMismatches": "Type mismatches",
       "typeMismatchLine": "{{field}}: event {{eventType}} vs workflow {{payloadType}}",
       "selectedEventWarningPrefix": "Selected event ({{selectedEventType}}) may not match this workflow's trigger ({{triggerEventName}}). ",
+      "noTriggerEvent": "none",
       "matchOptional": "Schema refs match; trigger mapping will be applied (optional).",
       "matchIdentity": "Schema refs match; identity mapping will be used (no mapping required).",
       "diffWillApply": "Schema refs differ ({{eventSchemaRef}} → {{payloadSchemaRef}}); trigger mapping will be applied.",

@@ -424,6 +424,7 @@
       "typeMismatches": "Incompatibilités de type",
       "typeMismatchLine": "{{field}} : événement {{eventType}} vs workflow {{payloadType}}",
       "selectedEventWarningPrefix": "L’événement sélectionné ({{selectedEventType}}) peut ne pas correspondre au déclencheur du workflow ({{triggerEventName}}). ",
+      "noTriggerEvent": "aucun",
       "matchOptional": "Les références de schéma correspondent ; un mappage de déclencheur sera appliqué (optionnel).",
       "matchIdentity": "Les références de schéma correspondent ; un mappage identité sera utilisé (aucun mappage requis).",
       "diffWillApply": "Les références de schéma diffèrent ({{eventSchemaRef}} → {{payloadSchemaRef}}) ; un mappage de déclencheur sera appliqué.",

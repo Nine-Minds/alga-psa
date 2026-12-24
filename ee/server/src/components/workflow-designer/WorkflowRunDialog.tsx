@@ -1128,7 +1128,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
         ? t('runDialog.schema.selectedEventWarningPrefix', {
             defaultValue: 'Selected event ({{selectedEventType}}) may not match this workflow\'s trigger ({{triggerEventName}}). ',
             selectedEventType,
-            triggerEventName: triggerEventName ?? 'none',
+            triggerEventName: triggerEventName ?? t('runDialog.schema.noTriggerEvent', { defaultValue: 'none' }),
           })
         : '';
 
@@ -2262,8 +2262,8 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
                                   {t('runDialog.schema.typeMismatchLine', {
                                     defaultValue: '{{field}}: event {{eventType}} vs workflow {{payloadType}}',
                                     field: item.field,
-                                    eventType: item.eventType ?? 'unknown',
-                                    payloadType: item.payloadType ?? 'unknown',
+                                    eventType: item.eventType ?? t('inputMappingEditor.compatibility.unknownType', { defaultValue: 'unknown' }),
+                                    payloadType: item.payloadType ?? t('inputMappingEditor.compatibility.unknownType', { defaultValue: 'unknown' }),
                                   })}
                                 </div>
                               ))}

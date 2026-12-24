@@ -424,6 +424,7 @@
       "typeMismatches": "Mancata corrispondenza di tipo",
       "typeMismatchLine": "{{field}}: evento {{eventType}} vs workflow {{payloadType}}",
       "selectedEventWarningPrefix": "L’evento selezionato ({{selectedEventType}}) potrebbe non corrispondere al trigger di questo workflow ({{triggerEventName}}). ",
+      "noTriggerEvent": "nessuno",
       "matchOptional": "I riferimenti dello schema corrispondono; la mappatura del trigger verrà applicata (opzionale).",
       "matchIdentity": "I riferimenti dello schema corrispondono; verrà utilizzata la mappatura identità (nessuna mappatura richiesta).",
       "diffWillApply": "I riferimenti dello schema sono diversi ({{eventSchemaRef}} → {{payloadSchemaRef}}); la mappatura del trigger verrà applicata.",
