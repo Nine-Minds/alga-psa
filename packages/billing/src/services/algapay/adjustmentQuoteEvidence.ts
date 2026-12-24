@@ -60,10 +60,17 @@ export function staffReviewedPayment(issue: AlgapayReconciliationDiscrepancyRow,
   const reviewed = issue.history.findIndex(entry => entry?.action === 'staff_resolved');
   if (reviewed < 1 || issue.history[reviewed].actor_id !== issue.resolved_by) return false;
 
-  // Snapshot reconciliation has no event ID to deduplicate. It can append
-  // the same detection with a new timestamp without reopening the issue.
   const detection = issue.history[reviewed - 1];
-  return detection?.action === 'detected' && issue.history.slice(reviewed + 1).every(entry =>
+  if (detection?.action !== 'detected') return false;
+
+  // A snapshot repeats a quarantined success without an inbox event ID.
+  // Only the reviewed success can supply that ID, never a processing event.
+  const snapshotMetadata = issue.conflict_kind === 'currency' && issue.event_id
+    && detection.metadata?.event_id === issue.event_id
+    ? { ...detection.metadata, event_id: null }
+    : detection.metadata;
+
+  return issue.history.slice(reviewed + 1).every(entry =>
     entry?.action === 'detected' && entry.actor_id === detection.actor_id && entry.note === detection.note
-    && isDeepStrictEqual(entry.metadata, detection.metadata));
+    && isDeepStrictEqual(entry.metadata, entry.metadata?.event_id === null ? snapshotMetadata : detection.metadata));
 }

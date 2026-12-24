@@ -1363,6 +1363,78 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     expectUnresolvedEvidence(await quote());
   });
 
+  it.each([false, true])('accepts snapshot replay of a reviewed inbox currency mismatch (processing first: %s)', async processingFirst => {
+    const f = await fixture();
+    const { tenant, ids: { connectionId, invoiceId } } = f;
+    const quote = () => f.quote(request('credit', 1000, 0, f.itemId));
+    const before = success(await quote());
+    const { ALGAPAY_SCHEMA_VERSION } = await import('@alga-psa/shared/lib/algapay');
+    const { registerAlgaPayMoneyPostingHandlers } = await import('@alga-psa/billing/services/algapay/moneyPostingHandlers');
+    const { createAlgaPaySyncHandlerRegistry } = await import('@alga-psa/billing/services/algapay/syncRegistryCore');
+    const { createKnexAlgaPaySyncTx } = await import('@alga-psa/billing/services/algapay/syncStore');
+    const registry = registerAlgaPayMoneyPostingHandlers(createAlgaPaySyncHandlerRegistry());
+    const timestamp = date.toISOString();
+    const request_id = randomUUID();
+    const successId = randomUUID();
+    const payload = {
+      payment_id: randomUUID(), transaction_id: randomUUID(), allocation_id: randomUUID(), attempt_id: randomUUID(),
+      method: 'ach_debit', amount: 5000, net_amount: 5000, fee_amount: 0, currency: 'EUR', original_transaction_id: null,
+    } as const;
+    async function post(type: 'payment.processing' | 'payment.succeeded') {
+      const processing = type === 'payment.processing';
+      const event_id = processing ? randomUUID() : successId;
+      const sequence = processing ? 1 : 2;
+      const inbox = { tenant, connection_id: connectionId, event_id };
+      await f.db.table('algapay_event_inbox').insert({
+        ...inbox, event_type: type, status: 'received', sequence, schema_version: 1,
+        occurred_at: date, external_reference: invoiceId, request_id, payload,
+      });
+      const outcome = await registry.resolveEventHandler(type)!({
+        tenant, connectionId, tx: createKnexAlgaPaySyncTx(trx), clock: () => date, rootKnex: conn,
+        event: { event_id, type, sequence, schema_version: ALGAPAY_SCHEMA_VERSION, occurred_at: timestamp,
+          external_reference: invoiceId, request_id, revision: 1, payload },
+      });
+      expect(outcome).toMatchObject(processing ? { status: 'applied' }
+        : { status: 'quarantined', discrepancyCode: 'currency_mismatch' });
+      await f.db.table('algapay_event_inbox').where(inbox).update({ status: processing ? 'applied' : 'quarantined' });
+    }
+    if (processingFirst) await post('payment.processing');
+    await post('payment.succeeded');
+    const issue = f.db.table('algapay_reconciliation_discrepancies').where({ transaction_id: payload.transaction_id });
+    const { discrepancy_id } = await issue.clone().first();
+    expectUnresolvedEvidence(await quote());
+    await resolveReview(tenant, discrepancy_id);
+    expect(success(await quote())).toEqual(before);
+    await reconcileSnapshot(f, { reversals: [], transactions: [{
+      ...payload, external_reference: invoiceId, request_id, customer_reference: randomUUID(), revision: 1,
+      status: 'succeeded', created_at: timestamp, updated_at: timestamp, settled_at: timestamp,
+      failure_code: null, failure_message: null, return_code: null, return_reason: null,
+    }] });
+    const row = await issue.clone().first();
+    expect(row).toMatchObject({
+      discrepancy_id, status: 'resolved', event_id: successId,
+      history: [
+        { action: 'detected', metadata: { event_id: successId, payment_id: payload.payment_id } },
+        { action: 'staff_resolved', actor_id: row.resolved_by },
+        { action: 'detected', metadata: { event_id: null, payment_id: payload.payment_id } },
+      ],
+    });
+    expect(success(await quote())).toEqual(before);
+
+    const [detected, resolution, snapshot] = row.history;
+    for (const entries of [
+      [detected, resolution, { ...snapshot, metadata: { ...snapshot.metadata, payment_id: randomUUID() } }],
+      [detected, resolution, { ...snapshot, metadata: { ...snapshot.metadata, event_id: randomUUID() } }],
+      [detected, resolution, { ...snapshot, metadata: { payment_id: payload.payment_id } }],
+      [detected, { ...resolution, actor_id: randomUUID() }, snapshot],
+    ]) {
+      await issue.clone().update({ history: JSON.stringify(entries) });
+      expectUnresolvedEvidence(await quote());
+    }
+    await issue.clone().update({ history: JSON.stringify(row.history) });
+    expect(success(await quote())).toEqual(before);
+  });
+
   it.each([false, true])('releases only the staff-resolved currency quarantine (processing first: %s)', async processingFirst => {
     const f = await fixture();
     const quote = () => f.quote(request('credit', 50000, 0, f.itemId));
