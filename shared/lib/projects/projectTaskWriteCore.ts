@@ -28,7 +28,12 @@ export type { AssignmentNotice, ProjectTaskActor };
 export type ProjectTaskWriteErrorCode = 'task_not_found' | 'phase_not_found' | 'status_not_in_phase' | 'has_time_entries';
 
 export class ProjectTaskWriteError extends Error {
-  constructor(readonly code: ProjectTaskWriteErrorCode, message: string) {
+  constructor(
+    readonly code: ProjectTaskWriteErrorCode,
+    message: string,
+    /** Set with 'has_time_entries'. */
+    readonly timeEntryCount?: number,
+  ) {
     super(message);
     this.name = 'ProjectTaskWriteError';
   }
@@ -306,12 +311,20 @@ export async function updateProjectTask(
   return { before, task };
 }
 
+type StatusMove = {
+  taskId: string;
+  statusMappingId: string;
+  orderKey?: string | null;
+  /** The legacy `status_id` column, which only workflow actions still keep. */
+  statusId?: string | null;
+};
+
 /** Moves a card to a column. Without an order key it goes last; in its own column only the order key is written. */
 export async function moveProjectTaskStatus(
   trx: Knex.Transaction,
   tenant: string,
   actor: ProjectTaskActor,
-  { taskId, statusMappingId, orderKey }: { taskId: string; statusMappingId: string; orderKey?: string | null },
+  { taskId, statusMappingId, orderKey, statusId }: StatusMove,
 ): Promise<{ before: IProjectTask; task: IProjectTask }> {
   const before = await lockTask(trx, tenant, taskId);
   const sameColumn = before.project_status_mapping_id === statusMappingId;
@@ -319,6 +332,7 @@ export async function moveProjectTaskStatus(
   const [task] = await writeTaskRows(trx, tenant, actor, [before], {
     project_status_mapping_id: statusMappingId,
     order_key: orderKey || (await endOfColumnKey(trx, tenant, before.phase_id, statusMappingId)),
+    status_id: statusId,
   });
   return { before, task };
 }
@@ -348,10 +362,11 @@ export async function moveProjectTaskToPhase(
   trx: Knex.Transaction,
   tenant: string,
   actor: ProjectTaskActor,
-  { taskId, phaseId, statusMappingId, orderKey }: { taskId: string; phaseId: string; statusMappingId: string; orderKey?: string | null },
+  { phaseId, ...move }: StatusMove & { phaseId: string },
 ): Promise<{ before: IProjectTask; task: IProjectTask }> {
+  const { taskId, statusMappingId, orderKey, statusId } = move;
   const before = await lockTask(trx, tenant, taskId);
-  if (before.phase_id === phaseId) return moveProjectTaskStatus(trx, tenant, actor, { taskId, statusMappingId, orderKey });
+  if (before.phase_id === phaseId) return moveProjectTaskStatus(trx, tenant, actor, move);
 
   const phase = await table(trx, tenant, 'project_phases').where('phase_id', phaseId).first('project_id', 'wbs_code');
   if (!phase) throw new ProjectTaskWriteError('phase_not_found', 'Target phase not found');
@@ -360,6 +375,7 @@ export async function moveProjectTaskToPhase(
     project_status_mapping_id: statusMappingId,
     wbs_code: await nextWbsCode(trx, tenant, phase.wbs_code),
     order_key: orderKey || (await endOfColumnKey(trx, tenant, phaseId, statusMappingId)),
+    status_id: statusId,
   });
   await table(trx, tenant, 'project_ticket_links')
     .where('task_id', taskId)
@@ -451,7 +467,7 @@ export async function deleteProjectTasks(
   const timeEntryCount = Number(timeEntries?.count ?? 0);
   if (timeEntryCount > 0) {
     const message = options.timeEntriesMessage ?? ((count) => `Cannot delete task: ${count} associated time entries exist.`);
-    throw new ProjectTaskWriteError('has_time_entries', message(timeEntryCount));
+    throw new ProjectTaskWriteError('has_time_entries', message(timeEntryCount), timeEntryCount);
   }
 
   const snapshots = await readDeletedSnapshots(trx, tenant, ids);

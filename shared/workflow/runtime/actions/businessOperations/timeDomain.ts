@@ -2,6 +2,7 @@ import { v4 as uuidv4 } from 'uuid';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { recordTicketAssigneeChange } from '@alga-psa/db';
+import { applySystemTaskPatch } from '../../../../lib/projects/projectTaskWriteCore';
 import { assertHumanWorkAssignee, assertHumanWorkOwner, timeEntryWorkItem } from '../../../../lib/humanWork/assertHumanWorkAssignee';
 import { computeWorkDateFields, resolveUserTimeZone, truncateToMinute } from '@alga-psa/db/workDate';
 import { Temporal } from '@js-temporal/polyfill';
@@ -893,8 +894,9 @@ async function applyProjectTaskAssignmentSideEffects(params: {
   tenantId: string;
   taskId: string;
   entryUserId: string;
+  actorUserId: string;
 }): Promise<void> {
-  const { trx, tenantId, taskId, entryUserId } = params;
+  const { trx, tenantId, taskId, entryUserId, actorUserId } = params;
 
   const task = await tenantScopedTable(trx, 'project_tasks', tenantId)
     .where({ task_id: taskId })
@@ -926,12 +928,8 @@ async function applyProjectTaskAssignmentSideEffects(params: {
   }
 
   if (!task.assigned_to) {
-    await tenantScopedTable(trx, 'project_tasks', tenantId)
-      .where({ task_id: taskId })
-      .update({
-        assigned_to: entryUserId,
-        updated_at: new Date().toISOString(),
-      });
+    // The entry owner has already passed the human-work guard.
+    await applySystemTaskPatch(trx, tenantId, { userId: actorUserId }, { taskId }, { assigned_to: entryUserId }, { skipAssigneeGuard: true });
   }
 }
 
@@ -1109,6 +1107,7 @@ export async function createWorkflowTimeEntry(params: {
       tenantId,
       taskId: input.link.id,
       entryUserId: input.user_id,
+      actorUserId,
     });
   }
 
@@ -1448,6 +1447,7 @@ export async function updateWorkflowTimeEntry(params: {
       tenantId,
       taskId: effectiveLink.id,
       entryUserId: String(existing.user_id),
+      actorUserId,
     });
   }
 

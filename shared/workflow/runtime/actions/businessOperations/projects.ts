@@ -8,6 +8,15 @@ import { getDeletionConfig, validateDeletion } from '@alga-psa/core/server';
 import { tenantDb } from '@alga-psa/db';
 import { projectUpdateWithCompletion } from '../../../../lib/projects/projectCompletion';
 import {
+  assignProjectTask,
+  createProjectTask,
+  deleteProjectTasks,
+  moveProjectTaskToPhase,
+  ProjectTaskWriteError,
+  updateProjectTask,
+  type NewProjectTask,
+} from '../../../../lib/projects/projectTaskWriteCore';
+import {
   BuiltinAuthorizationKernelProvider,
   BundleAuthorizationKernelProvider,
   RequestLocalAuthorizationCache,
@@ -387,7 +396,15 @@ function toTaskSummary(row: Record<string, unknown>) {
   });
 }
 
-function handleActionError(ctx: any, error: unknown): never {
+function handleActionError(ctx: any, error: unknown, details: Record<string, unknown> = {}): never {
+  if (error instanceof ProjectTaskWriteError && ['has_time_entries', 'status_not_in_phase'].includes(error.code)) {
+    throwActionError(ctx, {
+      category: 'ValidationError',
+      code: 'VALIDATION_ERROR',
+      message: error.message,
+      details: error.timeEntryCount ? { ...details, time_entry_count: error.timeEntryCount } : details,
+    });
+  }
   if (
     error &&
     typeof error === 'object' &&
@@ -736,20 +753,6 @@ async function resolveTargetStatusId(
   }
 
   return parseNullableUuid(params.sourceTask.status_id);
-}
-
-async function generateTaskWbsCode(
-  tx: TenantTxContext,
-  targetPhase: Record<string, unknown>
-): Promise<string> {
-  const baseWbs = String(targetPhase.wbs_code ?? '1');
-  const phaseId = String(targetPhase.phase_id);
-  const countRow = await tenantScopedTable(tx, 'project_tasks')
-    .where('phase_id', phaseId)
-    .count('* as count')
-    .first();
-  const nextNumber = parseInt(String((countRow as any)?.count ?? 0), 10) + 1;
-  return `${baseWbs}.${nextNumber}`;
 }
 
 const uniqueStringsSorted = (values: string[]): string[] => Array.from(new Set(values)).sort();
@@ -1257,8 +1260,6 @@ export function registerProjectActions(): void {
       if (assignedTo) {
         const user = await tenantScopedTable(tx, 'users').where('user_id', assignedTo).first();
         if (!user) throwActionError(ctx, { category: 'ActionError', code: 'NOT_FOUND', message: 'Assignee user not found' });
-        // Human-work guard (R5.3): task assignees (incl. a team manager) must be active internal users.
-        await assertHumanWorkAssignee(tx.trx, tx.tenantId, [assignedTo], { kind: 'project_phase', phaseId });
       }
 
       const taskColumns = await getTableColumns(tx, 'project_tasks');
@@ -1291,34 +1292,20 @@ export function registerProjectActions(): void {
         statusId = (defaultStatus?.status_id as string | undefined) ?? null;
       }
 
-      const baseWbs = (phase?.wbs_code as string) ?? '1';
-      const countRow = await tenantScopedTable(tx, 'project_tasks')
-        .where('phase_id', phaseId)
-        .count('* as count')
-        .first();
-      const n = parseInt(String((countRow as any)?.count ?? 0), 10) + 1;
-      const wbsCode = `${baseWbs}.${n}`;
-
-      const taskId = uuidv4();
-      const nowIso = new Date().toISOString();
-      const taskPayload: Record<string, unknown> = {
-        tenant: tx.tenantId,
-        task_id: taskId,
-        phase_id: phaseId,
-        task_name: input.title,
-        description: input.description ?? null,
-        assigned_to: assignedTo,
-        due_date: input.due_date ?? null,
-        wbs_code: wbsCode,
-        created_at: nowIso,
-        updated_at: nowIso,
-      };
-      if (taskColumns.has('description_rich_text')) taskPayload.description_rich_text = null;
-      if (taskColumns.has('status_id')) taskPayload.status_id = statusId;
-      if (taskColumns.has('project_status_mapping_id')) taskPayload.project_status_mapping_id = projectStatusMappingId;
-      if (taskColumns.has('priority_id')) taskPayload.priority_id = input.priority_id ?? null;
-
-      await tenantScopedTable(tx, 'project_tasks').insert(taskPayload);
+      const task = await createProjectTask(tx.trx, tx.tenantId, { userId: tx.actorUserId }, {
+        phaseId,
+        data: {
+          task_name: input.title,
+          description: input.description ?? null,
+          assigned_to: assignedTo,
+          due_date: input.due_date ?? null,
+          status_id: statusId,
+          project_status_mapping_id: projectStatusMappingId,
+          priority_id: input.priority_id ?? null,
+        } as NewProjectTask,
+      });
+      const taskId = task.task_id;
+      const nowIso = asIsoString(task.created_at) ?? new Date().toISOString();
       const descriptionActor = await tenantScopedTable(tx, 'users').where('user_id', tx.actorUserId).first<IUser>();
       await associateCopiedTaskDescriptionImages(tx.trx, tx.tenantId, descriptionActor, taskId, {
         description: input.description,
@@ -2105,9 +2092,7 @@ export function registerProjectActions(): void {
         const nowIso = new Date().toISOString();
 
         if (changedFields.length > 0) {
-          await tenantScopedTable(tx, 'project_tasks')
-            .where('task_id', input.task_id)
-            .update({ ...patch, updated_at: nowIso });
+          await updateProjectTask(tx.trx, tx.tenantId, { userId: tx.actorUserId }, { taskId: input.task_id, patch });
 
           await writeRunAudit(ctx, tx, {
             operation: 'workflow_action:projects.update_task',
@@ -2146,7 +2131,6 @@ export function registerProjectActions(): void {
     handler: async (input, ctx) => withTenantTransaction(ctx, async (tx) => {
       try {
         await requireProjectUpdatePermission(ctx, tx);
-        const taskColumns = await getTableColumns(tx, 'project_tasks');
         const sourceTask = await ensureTaskContext(ctx, tx, input.task_id);
         const sourceProject = await ensureProjectExists(ctx, tx, String(sourceTask.project_id));
         await assertProjectReadable(ctx, tx, sourceProject);
@@ -2185,58 +2169,28 @@ export function registerProjectActions(): void {
           targetProjectStatusMappingId,
         });
 
-        const nextWbsCode = await generateTaskWbsCode(tx, targetPhase);
-        const nowIso = new Date().toISOString();
-        let beforeKey: string | null = null;
-        let afterKey: string | null = null;
-        if (taskColumns.has('order_key')) {
-          if (input.before_task_id) {
-            const beforeTask = await tenantScopedTable(tx, 'project_tasks')
-              .where({ task_id: input.before_task_id, phase_id: input.target_phase_id })
-              .first('order_key');
-            if (!beforeTask) {
-              throwActionError(ctx, { category: 'ValidationError', code: 'VALIDATION_ERROR', message: 'before_task_id must be in the target phase' });
-            }
-            afterKey = beforeTask.order_key ?? null;
-          } else if (input.after_task_id) {
-            const afterTask = await tenantScopedTable(tx, 'project_tasks')
-              .where({ task_id: input.after_task_id, phase_id: input.target_phase_id })
-              .first('order_key');
-            if (!afterTask) {
-              throwActionError(ctx, { category: 'ValidationError', code: 'VALIDATION_ERROR', message: 'after_task_id must be in the target phase' });
-            }
-            beforeKey = afterTask.order_key ?? null;
-          } else {
-            const lastTask = await tenantScopedTable(tx, 'project_tasks')
-              .where('phase_id', input.target_phase_id)
-              .modify((query) => {
-                if (targetProjectStatusMappingId && taskColumns.has('project_status_mapping_id')) {
-                  query.andWhere('project_status_mapping_id', targetProjectStatusMappingId);
-                }
-              })
-              .orderBy('order_key', 'desc')
-              .first('order_key');
-            beforeKey = lastTask?.order_key ?? null;
+        // Without a neighbour the write core puts the task last in its column.
+        let orderKey: string | null = null;
+        const neighbourId = input.before_task_id ?? input.after_task_id;
+        if (neighbourId) {
+          const neighbour = await tenantScopedTable(tx, 'project_tasks')
+            .where({ task_id: neighbourId, phase_id: input.target_phase_id })
+            .first('order_key');
+          if (!neighbour) {
+            const field = input.before_task_id ? 'before_task_id' : 'after_task_id';
+            throwActionError(ctx, { category: 'ValidationError', code: 'VALIDATION_ERROR', message: `${field} must be in the target phase` });
           }
+          const neighbourKey = neighbour.order_key ?? null;
+          orderKey = input.before_task_id ? generateKeyBetween(null, neighbourKey) : generateKeyBetween(neighbourKey, null);
         }
-        const orderKey = taskColumns.has('order_key') ? generateKeyBetween(beforeKey, afterKey) : null;
 
-        const updatePayload: Record<string, unknown> = {
-          phase_id: input.target_phase_id,
-          updated_at: nowIso,
-        };
-        if (taskColumns.has('wbs_code')) updatePayload.wbs_code = nextWbsCode;
-        if (taskColumns.has('order_key') && orderKey) updatePayload.order_key = orderKey;
-        if (taskColumns.has('project_status_mapping_id')) updatePayload.project_status_mapping_id = targetProjectStatusMappingId;
-        if (taskColumns.has('status_id')) updatePayload.status_id = targetStatusId;
-
-        await tenantScopedTable(tx, 'project_tasks')
-          .where('task_id', input.task_id)
-          .update(updatePayload);
-
-        await tenantScopedTable(tx, 'project_ticket_links')
-          .where('task_id', input.task_id)
-          .update({ project_id: targetProjectId, phase_id: input.target_phase_id });
+        await moveProjectTaskToPhase(tx.trx, tx.tenantId, { userId: tx.actorUserId }, {
+          taskId: input.task_id,
+          phaseId: input.target_phase_id,
+          statusMappingId: targetProjectStatusMappingId as string,
+          statusId: targetStatusId,
+          orderKey,
+        });
 
         await writeRunAudit(ctx, tx, {
           operation: 'workflow_action:projects.move_task',
@@ -2268,7 +2222,7 @@ export function registerProjectActions(): void {
           current_status_id: updatedTask.status_id ?? null,
           wbs_code: updatedTask.wbs_code ?? null,
           order_key: updatedTask.order_key ?? null,
-          updated_at: asIsoString(updatedTask.updated_at) ?? nowIso,
+          updated_at: asIsoString(updatedTask.updated_at) ?? new Date().toISOString(),
         });
       } catch (error) {
         handleActionError(ctx, error);
@@ -2287,7 +2241,6 @@ export function registerProjectActions(): void {
     handler: async (input, ctx) => withTenantTransaction(ctx, async (tx) => {
       try {
         await requireProjectUpdatePermission(ctx, tx);
-        const taskColumns = await getTableColumns(tx, 'project_tasks');
         const task = await ensureTaskContext(ctx, tx, input.task_id);
         validateOptionalTaskScope(ctx, task, { project_id: input.project_id, phase_id: input.phase_id });
         const project = await ensureProjectExists(ctx, tx, String(task.project_id));
@@ -2332,16 +2285,11 @@ export function registerProjectActions(): void {
           });
         }
 
-        const nowIso = new Date().toISOString();
-        const taskPatch: Record<string, unknown> = {
-          assigned_to: resolvedUsers.primaryUserId,
-          updated_at: nowIso,
-        };
-        if (taskColumns.has('assigned_team_id')) taskPatch.assigned_team_id = null;
-
-        await tenantScopedTable(tx, 'project_tasks')
-          .where('task_id', input.task_id)
-          .update(taskPatch);
+        await assignProjectTask(tx.trx, tx.tenantId, { userId: tx.actorUserId }, {
+          taskId: input.task_id,
+          userId: resolvedUsers.primaryUserId,
+          teamId: null,
+        });
 
         await reconcileTaskAdditionalUsers(
           tx,
@@ -2374,7 +2322,7 @@ export function registerProjectActions(): void {
           assigned_to: parseNullableUuid(updatedTask.assigned_to),
           additional_user_ids: requestedAdditionalUserIds,
           no_op: noOp,
-          updated_at: asIsoString(updatedTask.updated_at) ?? nowIso,
+          updated_at: asIsoString(updatedTask.updated_at) ?? new Date().toISOString(),
         });
       } catch (error) {
         handleActionError(ctx, error);
@@ -2442,37 +2390,24 @@ export function registerProjectActions(): void {
           });
         }
 
-        const taskColumns = await getTableColumns(tx, 'project_tasks');
-        const copiedTaskId = uuidv4();
-        const nowIso = new Date().toISOString();
-        const wbsCode = await generateTaskWbsCode(tx, targetPhase);
-        const orderKey = taskColumns.has('order_key')
-          ? `${Date.now().toString(36)}-${uuidv4().slice(0, 8)}`
-          : null;
-
         const assignedTo = input.copy_primary_assignee
           ? parseNullableUuid(sourceTaskRow.assigned_to)
           : null;
-        // Human-work guard (R5.3): a copied primary assignee must still be an active internal user.
-        await assertHumanWorkAssignee(tx.trx, tx.tenantId, [assignedTo], { kind: 'project_phase', phaseId: input.target_phase_id });
-        const copiedTaskRow: Record<string, unknown> = {
-          ...sourceTaskRow,
-          task_id: copiedTaskId,
-          phase_id: input.target_phase_id,
-          task_name: `${String(sourceTaskRow.task_name ?? '')} (Copy)`,
-          assigned_to: assignedTo,
-          updated_at: nowIso,
-          created_at: nowIso,
-        };
-        if (taskColumns.has('assigned_team_id')) copiedTaskRow.assigned_team_id = null;
-        if (taskColumns.has('actual_hours')) copiedTaskRow.actual_hours = 0;
-        if (taskColumns.has('estimated_hours')) copiedTaskRow.estimated_hours = sourceTaskRow.estimated_hours ?? null;
-        if (taskColumns.has('project_status_mapping_id')) copiedTaskRow.project_status_mapping_id = targetProjectStatusMappingId;
-        if (taskColumns.has('status_id')) copiedTaskRow.status_id = targetStatusId;
-        if (taskColumns.has('wbs_code')) copiedTaskRow.wbs_code = wbsCode;
-        if (taskColumns.has('order_key') && orderKey) copiedTaskRow.order_key = orderKey;
-
-        await tenantScopedTable(tx, 'project_tasks').insert(copiedTaskRow);
+        // The copy gets its own place: the next WBS code of the phase, last in its column.
+        const { wbs_code: _wbsCode, order_key: _orderKey, ...sourceFields } = sourceTaskRow;
+        const copiedTask = await createProjectTask(tx.trx, tx.tenantId, { userId: tx.actorUserId }, {
+          phaseId: input.target_phase_id,
+          data: {
+            ...sourceFields,
+            task_name: `${String(sourceTaskRow.task_name ?? '')} (Copy)`,
+            assigned_to: assignedTo,
+            assigned_team_id: null,
+            project_status_mapping_id: targetProjectStatusMappingId,
+            status_id: targetStatusId,
+          } as NewProjectTask,
+        });
+        const copiedTaskId = copiedTask.task_id;
+        const nowIso = asIsoString(copiedTask.created_at) ?? new Date().toISOString();
         const actor = await tenantScopedTable(tx, 'users').where('user_id', tx.actorUserId).first<IUser>();
         await associateCopiedTaskDescriptionImages(tx.trx, tx.tenantId, actor, copiedTaskId, {
           description: sourceTaskRow.description,
@@ -2635,57 +2570,13 @@ export function registerProjectActions(): void {
         const project = await ensureProjectExists(ctx, tx, String(task.project_id));
         await assertProjectReadable(ctx, tx, project);
 
-        const timeEntriesExist = await tx.trx.schema.hasTable('time_entries');
-        if (timeEntriesExist) {
-          const timeEntryCountRow = await tenantScopedTable(tx, 'time_entries')
-            .where({ work_item_id: input.task_id, work_item_type: 'project_task' })
-            .count('* as count')
-            .first();
-          const timeEntryCount = Number((timeEntryCountRow as { count?: string | number } | undefined)?.count ?? 0);
-          if (timeEntryCount > 0) {
-            throwActionError(ctx, {
-              category: 'ValidationError',
-              code: 'VALIDATION_ERROR',
-              message: `Cannot delete task: ${timeEntryCount} associated time entries exist.`,
-              details: { task_id: input.task_id, time_entry_count: timeEntryCount },
-            });
-          }
-        }
-
-        await deleteFromTableIfExists(tx, 'project_task_dependencies', (query) =>
-          query.andWhere(function dependenciesForTask(this: Knex.QueryBuilder) {
-            this.where('predecessor_task_id', input.task_id).orWhere('successor_task_id', input.task_id);
-          })
-        );
-        const taskCommentIds = await tx.trx.schema.hasTable('project_task_comments')
-          ? await tenantScopedTable(tx, 'project_task_comments')
-              .where('task_id', input.task_id)
-              .pluck<string[]>('task_comment_id')
-          : [];
-        if (taskCommentIds.length > 0) {
-          await deleteFromTableIfExists(tx, 'project_task_comment_reactions', (query) =>
-            query.whereIn('task_comment_id', taskCommentIds)
-          );
-        }
-        await deleteFromTableIfExists(tx, 'project_task_comments', (query) =>
-          query.where('task_id', input.task_id)
-        );
-
-        const deletedTicketLinks = await deleteFromTableIfExists(tx, 'project_ticket_links', (query) =>
-          query.where('task_id', input.task_id)
-        );
-        await deleteFromTableIfExists(tx, 'ticket_entity_links', (query) =>
-          query.where({ entity_type: 'project_task', entity_id: input.task_id })
-        );
-        const deletedChecklistItems = await deleteFromTableIfExists(tx, 'task_checklist_items', (query) =>
-          query.where('task_id', input.task_id)
-        );
-        await deleteFromTableIfExists(tx, 'task_resources', (query) =>
-          query.where('task_id', input.task_id)
-        );
-        await tenantScopedTable(tx, 'project_tasks')
-          .where('task_id', input.task_id)
-          .delete();
+        const countForTask = async (table: string): Promise<number> => {
+          const row = await tenantScopedTable(tx, table).where('task_id', input.task_id).count('* as count').first();
+          return Number((row as { count?: string | number } | undefined)?.count ?? 0);
+        };
+        const deletedTicketLinks = await countForTask('project_ticket_links');
+        const deletedChecklistItems = await countForTask('task_checklist_items');
+        await deleteProjectTasks(tx.trx, tx.tenantId, { userId: tx.actorUserId }, [input.task_id]);
 
         await writeRunAudit(ctx, tx, {
           operation: 'workflow_action:projects.delete_task',
@@ -2710,7 +2601,7 @@ export function registerProjectActions(): void {
           deleted_checklist_item_count: deletedChecklistItems,
         });
       } catch (error) {
-        handleActionError(ctx, error);
+        handleActionError(ctx, error, { task_id: input.task_id });
       }
     }),
   });
@@ -2734,59 +2625,9 @@ export function registerProjectActions(): void {
           .where('phase_id', input.phase_id)
           .pluck<string[]>('task_id');
 
-        if (taskIds.length > 0) {
-          const timeEntriesExist = await tx.trx.schema.hasTable('time_entries');
-          if (timeEntriesExist) {
-            const timeEntryCountRow = await tenantScopedTable(tx, 'time_entries')
-              .where('work_item_type', 'project_task')
-              .whereIn('work_item_id', taskIds)
-              .count('* as count')
-              .first();
-            const timeEntryCount = Number((timeEntryCountRow as { count?: string | number } | undefined)?.count ?? 0);
-            if (timeEntryCount > 0) {
-              throwActionError(ctx, {
-                category: 'ValidationError',
-                code: 'VALIDATION_ERROR',
-                message: `Cannot delete phase: ${timeEntryCount} associated task time entries exist.`,
-                details: { phase_id: input.phase_id, time_entry_count: timeEntryCount },
-              });
-            }
-          }
-
-          await deleteFromTableIfExists(tx, 'project_task_dependencies', (query) =>
-            query.andWhere(function dependenciesForPhaseTasks(this: Knex.QueryBuilder) {
-              this.whereIn('predecessor_task_id', taskIds).orWhereIn('successor_task_id', taskIds);
-            })
-          );
-          const taskCommentIds = await tx.trx.schema.hasTable('project_task_comments')
-            ? await tenantScopedTable(tx, 'project_task_comments')
-                .whereIn('task_id', taskIds)
-                .pluck<string[]>('task_comment_id')
-            : [];
-          if (taskCommentIds.length > 0) {
-            await deleteFromTableIfExists(tx, 'project_task_comment_reactions', (query) =>
-              query.whereIn('task_comment_id', taskCommentIds)
-            );
-          }
-          await deleteFromTableIfExists(tx, 'project_task_comments', (query) =>
-            query.whereIn('task_id', taskIds)
-          );
-          await deleteFromTableIfExists(tx, 'task_resources', (query) =>
-            query.whereIn('task_id', taskIds)
-          );
-          await deleteFromTableIfExists(tx, 'task_checklist_items', (query) =>
-            query.whereIn('task_id', taskIds)
-          );
-          await deleteFromTableIfExists(tx, 'project_ticket_links', (query) =>
-            query.whereIn('task_id', taskIds)
-          );
-          await deleteFromTableIfExists(tx, 'ticket_entity_links', (query) =>
-            query.where('entity_type', 'project_task').whereIn('entity_id', taskIds)
-          );
-          await tenantScopedTable(tx, 'project_tasks')
-            .whereIn('task_id', taskIds)
-            .delete();
-        }
+        await deleteProjectTasks(tx.trx, tx.tenantId, { userId: tx.actorUserId }, taskIds, {
+          timeEntriesMessage: (count) => `Cannot delete phase: ${count} associated task time entries exist.`,
+        });
 
         const deleted = await tenantScopedTable(tx, 'project_phases')
           .where('phase_id', input.phase_id)
@@ -2811,7 +2652,7 @@ export function registerProjectActions(): void {
           deleted: Number(deleted ?? 0) > 0,
         });
       } catch (error) {
-        handleActionError(ctx, error);
+        handleActionError(ctx, error, { phase_id: input.phase_id });
       }
     }),
   });
@@ -2865,62 +2706,30 @@ export function registerProjectActions(): void {
               .pluck<string[]>('task_id')
           : [];
 
-        const timeEntriesExist = await tx.trx.schema.hasTable('time_entries');
-        if (timeEntriesExist && taskIds.length > 0) {
-          const timeEntryCountRow = await tenantScopedTable(tx, 'time_entries')
-            .where('work_item_type', 'project_task')
-            .whereIn('work_item_id', taskIds)
-            .count('* as count')
-            .first();
-          const timeEntryCount = Number((timeEntryCountRow as { count?: string | number } | undefined)?.count ?? 0);
-          if (timeEntryCount > 0) {
-            return deleteProjectResultSchema.parse({
-              success: false,
-              can_delete: false,
-              deleted: false,
-              code: 'VALIDATION_FAILED',
-              message: `Cannot delete project: ${timeEntryCount} associated task time entries exist.`,
-              dependencies: [{ type: 'time_entries', count: timeEntryCount }],
-              alternatives: [],
-            });
-          }
+        try {
+          // Refuses before it writes anything, so the refusal can be returned instead of thrown.
+          await deleteProjectTasks(tx.trx, tx.tenantId, { userId: tx.actorUserId }, taskIds, {
+            timeEntriesMessage: (count) => `Cannot delete project: ${count} associated task time entries exist.`,
+          });
+        } catch (error) {
+          if (!(error instanceof ProjectTaskWriteError) || error.code !== 'has_time_entries') throw error;
+          return deleteProjectResultSchema.parse({
+            success: false,
+            can_delete: false,
+            deleted: false,
+            code: 'VALIDATION_FAILED',
+            message: error.message,
+            dependencies: [{ type: 'time_entries', count: error.timeEntryCount }],
+            alternatives: [],
+          });
         }
 
         await deleteFromTableIfExists(tx, 'tag_mappings', (query) =>
           query.where({ tagged_type: 'project', tagged_id: input.project_id })
         );
-        if (taskIds.length > 0) {
-          await deleteFromTableIfExists(tx, 'tag_mappings', (query) =>
-            query.where('tagged_type', 'project_task').whereIn('tagged_id', taskIds)
-          );
-          await deleteFromTableIfExists(tx, 'project_task_dependencies', (query) =>
-            query.andWhere(function dependenciesForProjectTasks(this: Knex.QueryBuilder) {
-              this.whereIn('predecessor_task_id', taskIds).orWhereIn('successor_task_id', taskIds);
-            })
-          );
-          const taskCommentIds = await tx.trx.schema.hasTable('project_task_comments')
-            ? await tenantScopedTable(tx, 'project_task_comments')
-                .whereIn('task_id', taskIds)
-                .pluck<string[]>('task_comment_id')
-            : [];
-          if (taskCommentIds.length > 0) {
-            await deleteFromTableIfExists(tx, 'project_task_comment_reactions', (query) =>
-              query.whereIn('task_comment_id', taskCommentIds)
-            );
-          }
-          await deleteFromTableIfExists(tx, 'project_task_comments', (query) =>
-            query.whereIn('task_id', taskIds)
-          );
-          await deleteFromTableIfExists(tx, 'ticket_entity_links', (query) =>
-            query.where('entity_type', 'project_task').whereIn('entity_id', taskIds)
-          );
-          await deleteFromTableIfExists(tx, 'task_resources', (query) =>
-            query.whereIn('task_id', taskIds)
-          );
-          await deleteFromTableIfExists(tx, 'task_checklist_items', (query) =>
-            query.whereIn('task_id', taskIds)
-          );
-        }
+        await deleteFromTableIfExists(tx, 'tag_mappings', (query) =>
+          query.where('tagged_type', 'project_task').whereIn('tagged_id', taskIds)
+        );
         await deleteFromTableIfExists(tx, 'project_ticket_links', (query) =>
           query.where('project_id', input.project_id)
         );
@@ -2928,11 +2737,6 @@ export function registerProjectActions(): void {
           query.where('project_id', input.project_id)
         );
 
-        if (taskIds.length > 0) {
-          await tenantScopedTable(tx, 'project_tasks')
-            .whereIn('task_id', taskIds)
-            .delete();
-        }
         if (phaseIds.length > 0) {
           await tenantScopedTable(tx, 'project_phases')
             .whereIn('phase_id', phaseIds)
