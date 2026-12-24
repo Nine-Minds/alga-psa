@@ -56,6 +56,25 @@ test('pull_request on the merge ref: baseline is the merge commit first parent, 
   assert.equal(base, r.mainTip);
 });
 
+test('a depth-two impact checkout excludes a lockfile change already merged into main', (t) => {
+  const r = scratchRepo(t);
+  fs.writeFileSync(path.join(r.repo, 'package-lock.json'), '{}');
+  const staleBase = r.commit('base at PR creation');
+  r.git('switch', '-q', '-c', 'pr');
+  fs.writeFileSync(path.join(r.repo, 'feature.ts'), 'export const value = 1;');
+  const prHead = r.commit('feature');
+  r.git('switch', '-q', 'main');
+  fs.writeFileSync(path.join(r.repo, 'package-lock.json'), '{"lockfileVersion":3}');
+  const actualBase = r.commit('unrelated dependency update');
+  r.git('merge', '-q', '--no-ff', '--no-edit', prHead);
+  const checkout = fs.mkdtempSync(path.join(os.tmpdir(), 'impact-shallow-'));
+  t.after(() => fs.rmSync(checkout, { recursive: true, force: true }));
+  r.git('clone', '-q', '--no-local', '--depth=2', r.repo, checkout);
+  const base = resolveBase({ eventName: 'pull_request', prBaseSha: staleBase, prHeadSha: prHead }, checkout);
+  assert.equal(base, actualBase);
+  assert.equal(r.git('-C', checkout, 'diff', '--name-only', base, 'HEAD'), 'feature.ts');
+});
+
 test('migration-lint on the merge ref does not blame the PR for migrations main gained after the PR push', (t) => {
   const r = prMergeRefAfterBaseAdvanced(t);
   const lint = (base) => spawnSync('node', [LINT, '--repo', r.repo, '--base', base, '--json'], { encoding: 'utf8' });

@@ -15,6 +15,8 @@ import { v4 as uuidv4 } from 'uuid';
 import { tenantDb } from '@alga-psa/db';
 import { coManagedHiddenColumns, coManagedProjectFamilyMask, CO_MANAGED_PROJECT_COLUMNS } from '@alga-psa/co-managed/projectFieldMask';
 import { releaseStagingForProject, releaseStagingForTasks } from '@alga-psa/inventory/lib';
+import { addPhase, generateNextWbsCode, getByIdRecord, getPhaseById, getPhases } from './projectStructure';
+import { projectInsertWithCompletion, projectUpdateWithCompletion } from '@alga-psa/shared/lib/projects/projectCompletion';
 
 /**
  * Every physical `projects` column a masked row emits. `tenant`, `project_id` (identifiers: hiding one drops the
@@ -24,7 +26,7 @@ import { releaseStagingForProject, releaseStagingForTasks } from '@alga-psa/inve
 export const PROJECT_MASKED_ROW_COLUMNS = [
   'tenant', 'project_id', 'project_name', 'description', 'project_number', 'wbs_code', 'is_inactive', 'start_date', 'end_date',
   'created_at', 'updated_at', 'budgeted_hours', 'client_portal_config', 'service_id', 'billing_profile_id', 'status', 'client_id',
-  'contact_name_id', 'assigned_to',
+  'contact_name_id', 'assigned_to', 'completion_timestamps',
 ] as const;
 
 /** Status enriched with mapping metadata as returned by getProjectTaskStatuses. */
@@ -94,6 +96,60 @@ export function buildStatusMappingCloneCorrespondence(
  * All methods require an explicit tenant parameter for multi-tenant safety.
  */
 const ProjectModel = {
+  /** Base project records without display joins; callers authorize and project before enrichment. */
+  getAllRecords: async (knexOrTrx: Knex | Knex.Transaction, tenant: string, includeInactive = false): Promise<IProject[]> => {
+    if (!tenant) throw new Error('Tenant context is required for getting all projects');
+    let query = tenantScopedTable(knexOrTrx, 'projects', tenant).select<IProject[]>('projects.*');
+    if (!includeInactive) query = query.where('projects.is_inactive', false);
+    return await query.orderBy('projects.created_at', 'desc').orderBy('projects.project_number', 'desc') as IProject[];
+  },
+
+  getByIdsRecords: async (knexOrTrx: Knex | Knex.Transaction, tenant: string, projectIds: string[]): Promise<IProject[]> => {
+    if (!tenant) throw new Error('Tenant context is required for getting projects by id');
+    if (projectIds.length === 0) return [];
+    return await tenantScopedTable(knexOrTrx, 'projects', tenant)
+      .select<IProject[]>('projects.*').whereIn('projects.project_id', projectIds) as IProject[];
+  },
+
+  getByIdRecord,
+
+  /** Display lookups run only after callers have authorized and projected base records. */
+  enrichDisplayData: async (knexOrTrx: Knex | Knex.Transaction, tenant: string, projects: IProject[]): Promise<IProject[]> => {
+    if (projects.length === 0) return [];
+    const clientIds = [...new Set(projects.map(project => project.client_id).filter((id): id is string => Boolean(id)))];
+    const userIds = [...new Set(projects.map(project => project.assigned_to).filter((id): id is string => Boolean(id)))];
+    const contactIds = [...new Set(projects.map(project => project.contact_name_id).filter((id): id is string => Boolean(id)))];
+    const statusIds = [...new Set(projects.map(project => project.status).filter((id): id is string => Boolean(id)))];
+    const [clients, users, contacts, statuses] = await Promise.all([
+      clientIds.length ? tenantScopedTable(knexOrTrx, 'clients', tenant).whereIn('client_id', clientIds).select('client_id', 'client_name') : [],
+      userIds.length ? tenantScopedTable(knexOrTrx, 'users', tenant).whereIn('user_id', userIds).select('user_id', 'first_name', 'last_name') : [],
+      contactIds.length ? tenantScopedTable(knexOrTrx, 'contacts', tenant).whereIn('contact_name_id', contactIds).select('contact_name_id', 'full_name') : [],
+      statusIds.length ? tenantScopedTable(knexOrTrx, 'statuses', tenant).whereIn('status_id', statusIds).select('status_id', 'name', 'is_closed') : [],
+    ]);
+    const clientsById = new Map<string, string | null>();
+    for (const row of clients as any[]) clientsById.set(row.client_id, row.client_name);
+    const usersById = new Map<string, { first_name?: string | null; last_name?: string | null }>();
+    for (const row of users as any[]) usersById.set(row.user_id, row);
+    const contactsById = new Map<string, string | null>();
+    for (const row of contacts as any[]) contactsById.set(row.contact_name_id, row.full_name);
+    const statusesById = new Map<string, { name?: string | null; is_closed?: boolean | null }>();
+    for (const row of statuses as any[]) statusesById.set(row.status_id, row);
+    return projects.map(project => {
+      const assigned = project.assigned_to ? usersById.get(project.assigned_to) : undefined;
+      const status = project.status ? statusesById.get(project.status) : undefined;
+      return {
+        ...project,
+        ...(Object.hasOwn(project, 'client_id') ? { client_name: project.client_id ? clientsById.get(project.client_id) ?? null : null } : {}),
+        ...(Object.hasOwn(project, 'assigned_to') ? {
+          assigned_to_first_name: assigned?.first_name ?? null,
+          assigned_to_last_name: assigned?.last_name ?? null,
+        } : {}),
+        ...(Object.hasOwn(project, 'contact_name_id') ? { contact_name: project.contact_name_id ? contactsById.get(project.contact_name_id) ?? null : null } : {}),
+        ...(Object.hasOwn(project, 'status') ? { status_name: status?.name ?? null, is_closed: status?.is_closed ?? false } : {}),
+      } as IProject;
+    });
+  },
+
   /**
    * Get all projects for a tenant.
    */
@@ -282,7 +338,7 @@ const ProjectModel = {
 
     try {
       // Remove derived fields before insert
-      const { status_name, is_closed, client_portal_config, ...insertData } = projectData as any;
+      const { status_name, is_closed, completion_timestamps, client_portal_config, ...insertData } = projectData as any;
 
       // Build insert data, serializing JSONB fields
       const finalInsertData: Record<string, unknown> = {
@@ -303,7 +359,7 @@ const ProjectModel = {
       }
 
       const [newProject] = await tenantScopedTable<IProject>(knexOrTrx, 'projects', tenant)
-        .insert(finalInsertData)
+        .insert(await projectInsertWithCompletion(knexOrTrx, tenant, finalInsertData))
         .returning('*');
 
       // Fetch the full project details including status info
@@ -333,6 +389,7 @@ const ProjectModel = {
       const {
         status_name,
         is_closed,
+        completion_timestamps,
         client_name,
         assigned_to_first_name,
         assigned_to_last_name,
@@ -353,10 +410,13 @@ const ProjectModel = {
         finalUpdateData.client_portal_config = JSON.stringify(client_portal_config);
       }
 
-      const [updatedProject] = await tenantScopedTable<IProject>(knexOrTrx, 'projects', tenant)
+      const write = async (trx: Knex.Transaction) => tenantScopedTable<IProject>(trx, 'projects', tenant)
         .where('project_id', projectId)
-        .update(finalUpdateData)
+        .update(await projectUpdateWithCompletion(trx, tenant, projectId, finalUpdateData))
         .returning('*');
+      const [updatedProject] = knexOrTrx.isTransaction
+        ? await write(knexOrTrx as Knex.Transaction)
+        : await knexOrTrx.transaction(write);
 
       if (!updatedProject) {
         throw new Error(`Project ${projectId} not found in tenant ${tenant}`);
@@ -502,81 +562,9 @@ const ProjectModel = {
     }
   },
 
-  /**
-   * Get all phases for a project.
-   */
-  getPhases: async (
-    knexOrTrx: Knex | Knex.Transaction,
-    tenant: string,
-    projectId: string
-  ): Promise<IProjectPhase[]> => {
-    if (!tenant) {
-      throw new Error('Tenant context is required for getting project phases');
-    }
+  getPhases,
 
-    try {
-      const phases = await tenantScopedTable(knexOrTrx, 'project_phases', tenant)
-        .where('project_id', projectId)
-        .orderBy('wbs_code') as IProjectPhase[];
-
-      // Sort phases by numeric values in WBS code
-      return phases.sort((a, b) => {
-        const aNumbers = a.wbs_code.split('.').map((n: string): number => parseInt(n));
-        const bNumbers = b.wbs_code.split('.').map((n: string): number => parseInt(n));
-
-        for (let i = 0; i < Math.max(aNumbers.length, bNumbers.length); i++) {
-          const aNum = aNumbers[i] || 0;
-          const bNum = bNumbers[i] || 0;
-          if (aNum !== bNum) {
-            return aNum - bNum;
-          }
-        }
-        return 0;
-      });
-    } catch (error) {
-      console.error('Error getting project phases:', error);
-      throw error;
-    }
-  },
-
-  /**
-   * Add a new phase to a project.
-   */
-  addPhase: async (
-    knexOrTrx: Knex | Knex.Transaction,
-    tenant: string,
-    phaseData: Omit<IProjectPhase, 'phase_id' | 'created_at' | 'updated_at' | 'tenant'>
-  ): Promise<IProjectPhase> => {
-    if (!tenant) {
-      throw new Error('Tenant context is required for adding project phase');
-    }
-
-    try {
-      // Generate order_key for the new phase
-      const { generateKeyBetween } = await import('fractional-indexing');
-      const lastPhase = await tenantScopedTable(knexOrTrx, 'project_phases', tenant)
-        .where({ project_id: phaseData.project_id })
-        .orderBy('order_key', 'desc')
-        .first();
-      const orderKey = generateKeyBetween(lastPhase?.order_key || null, null);
-
-      const [newPhase] = await tenantScopedTable<IProjectPhase>(knexOrTrx, 'project_phases', tenant)
-        .insert({
-          ...phaseData,
-          phase_id: uuidv4(),
-          order_key: orderKey,
-          tenant: tenant,
-          created_at: knexOrTrx.fn.now(),
-          updated_at: knexOrTrx.fn.now()
-        })
-        .returning('*');
-
-      return newPhase;
-    } catch (error) {
-      console.error('Error adding project phase:', error);
-      throw error;
-    }
-  },
+  addPhase,
 
   /**
    * Update a project phase.
@@ -1063,19 +1051,7 @@ const ProjectModel = {
     }
   },
 
-  getPhaseById: async (knexOrTrx: Knex | Knex.Transaction, tenant: string, phaseId: string): Promise<IProjectPhase | null> => {
-    if (!tenant) {
-      throw new Error('Tenant context is required for getting project phase by ID');
-    }
-
-    try {
-      const phase = await tenantScopedTable(knexOrTrx, 'project_phases', tenant).where('phase_id', phaseId).first() as IProjectPhase | undefined;
-      return phase || null;
-    } catch (error) {
-      console.error('Error getting project phase by ID:', error);
-      throw error;
-    }
-  },
+  getPhaseById,
 
   updateStructure: async (
     knexOrTrx: Knex | Knex.Transaction,
@@ -1101,7 +1077,7 @@ const ProjectModel = {
           .where({ project_id: projectId, phase_id: phase.phase_id })
           .update({
             ...phaseUpdate,
-            updated_at: trx.fn.now(),
+            updated_at: phaseUpdate.updated_at ?? trx.fn.now(),
           });
       }
       for (const task of updates.tasks) {
@@ -1114,7 +1090,7 @@ const ProjectModel = {
           .where({ task_id: task.task_id })
           .update({
             ...taskUpdate,
-            updated_at: trx.fn.now(),
+            updated_at: taskUpdate.updated_at ?? trx.fn.now(),
           });
       }
 
@@ -1130,69 +1106,7 @@ const ProjectModel = {
     }
   },
 
-  generateNextWbsCode: async (knexOrTrx: Knex | Knex.Transaction, tenant: string, parentWbsCode: string): Promise<string> => {
-    if (!tenant) {
-      throw new Error('Tenant context is required for generating WBS codes');
-    }
-
-    try {
-      // If no parent code, get next project number
-      if (!parentWbsCode) {
-        const projects = await tenantScopedTable(knexOrTrx, 'projects', tenant).whereNot('wbs_code', '').select('wbs_code') as Array<{ wbs_code: string }>;
-
-        if (projects.length === 0) return '1';
-
-        const numbers = projects
-          .map((p): number => parseInt((p as any).wbs_code))
-          .filter((n: number): boolean => !isNaN(n))
-          .sort((a: number, b: number): number => b - a);
-
-        return String(numbers[0] + 1);
-      }
-
-      // Split parent code into parts
-      const parts = parentWbsCode.split('.');
-
-      // For project level (single number), get next phase number
-      if (parts.length === 1) {
-        const phases = await tenantScopedTable(knexOrTrx, 'project_phases', tenant).where('wbs_code', 'like', `${parentWbsCode}.%`).select('wbs_code') as Array<{ wbs_code: string }>;
-
-        if (phases.length === 0) return `${parentWbsCode}.1`;
-
-        const numbers = phases
-          .map((phase): number => {
-            const phaseParts = (phase as any).wbs_code.split('.');
-            return parseInt(phaseParts[1]);
-          })
-          .filter((n: number): boolean => !isNaN(n))
-          .sort((a: number, b: number): number => b - a);
-
-        return `${parentWbsCode}.${numbers[0] + 1}`;
-      }
-
-      // For phase level (two numbers), get next task number
-      if (parts.length === 2) {
-        const tasks = await tenantScopedTable(knexOrTrx, 'project_tasks', tenant).where('wbs_code', 'like', `${parentWbsCode}.%`).select('wbs_code') as Array<{ wbs_code: string }>;
-
-        if (tasks.length === 0) return `${parentWbsCode}.1`;
-
-        const numbers = tasks
-          .map((task): number => {
-            const taskParts = (task as any).wbs_code.split('.');
-            return parseInt(taskParts[2]);
-          })
-          .filter((n: number): boolean => !isNaN(n))
-          .sort((a: number, b: number): number => b - a);
-
-        return `${parentWbsCode}.${numbers[0] + 1}`;
-      }
-
-      throw new Error('Invalid WBS code format');
-    } catch (error) {
-      console.error('Error generating next WBS code:', error);
-      throw error;
-    }
-  },
+  generateNextWbsCode,
 
   getProjectStatusMapping: async (
     knexOrTrx: Knex | Knex.Transaction,

@@ -103,7 +103,7 @@ describe('BillingOverviewTab recurring service periods', () => {
     expect(
       screen.getByText('Recurring service periods follow the client billing schedule for this line.')
     ).toBeInTheDocument();
-    expect(screen.getByText('Service Period: 2026-01-01 - 2026-02-01')).toBeInTheDocument();
+    expect(screen.getByText('Service period: 2026-01-01 - 2026-02-01')).toBeInTheDocument();
   });
 
   it('surfaces financial-only invoice guidance when the next invoice has no recurring service-period summary', () => {

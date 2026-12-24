@@ -284,7 +284,7 @@ describe('TicketConversation Cc/Bcc wiring', () => {
     await typeChip(user, MAIN_CC, 'vendor@acme.com');
     await typeChip(user, MAIN_BCC, 'boss@msp.test');
 
-    await user.click(screen.getByRole('button', { name: 'Add Comment' }));
+    await user.click(screen.getByRole('button', { name: 'Add comment' }));
 
     expect(props.onAddNewComment).toHaveBeenCalledWith(
       false,
@@ -298,7 +298,7 @@ describe('TicketConversation Cc/Bcc wiring', () => {
     expect(byId('ticket-conversation-ticket-comment-cc-input-chip-vendor@acme.com')).toBeNull();
   });
 
-  it('T055: an invalid address blocks Add Comment until it is removed', async () => {
+  it('T055: an invalid address blocks Add comment until it is removed', async () => {
     const user = userEvent.setup();
     const props = await renderConversation();
     await openMainComposer(user);
@@ -306,7 +306,7 @@ describe('TicketConversation Cc/Bcc wiring', () => {
     await user.click(byId(MAIN_TOGGLE)!);
     await typeChip(user, MAIN_CC, 'not-an-address');
 
-    const send = screen.getByRole('button', { name: 'Add Comment' }) as HTMLButtonElement;
+    const send = screen.getByRole('button', { name: 'Add comment' }) as HTMLButtonElement;
     expect(send.disabled).toBe(true);
     await user.click(send);
     expect(props.onAddNewComment).not.toHaveBeenCalled();

@@ -9,7 +9,15 @@ import { hasPermissionAsync, throwPermissionErrorAsync } from '../lib/authHelper
 import { generateEntityColorAsync } from '../lib/uiHelpers';
 import { resolveTagReadScope } from '../lib/tagReadScope';
 import { loadTagsByType } from '../lib/tagListQueries';
+import {
+  assertTagDefinitionManagementAllowed,
+  assertTagTargetWritable,
+  isTagDefinitionManagementRestricted,
+  isTagTextUsable,
+  isTagWriteGoverned,
+} from '../lib/tagWriteScope';
 import { isTagTextValidationFailure, validateTagText } from '../lib/tagTextValidation';
+import { applyTagsToEntity } from '../lib/tagWriteCore';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { publishEvent, publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
@@ -276,7 +284,12 @@ export const findTagsByEntityId = withAuth(async (user: IUserWithRoles, { tenant
       if (!await hasPermissionAsync(user, 'tag', 'read', trx)) {
         return permissionError('Permission denied: Cannot read tags');
       }
-      const tagsWithDefinitions = await TagMapping.getByEntity(trx, tenant, entityId, entityType as TaggedEntityType);
+      // null for a subject nothing narrows; otherwise only mappings on records the caller may read.
+      const readScope = await resolveTagReadScope(trx, tenant, user);
+      const tagsWithDefinitions = await TagMapping.getByEntity(
+        trx, tenant, entityId, entityType as TaggedEntityType,
+        (q) => readScope?.applyToMappings(q, 'tm')
+      );
       return tagsWithDefinitions.map(tag => ({
         tag_id: tag.mapping_id,
         tenant,
@@ -367,9 +380,16 @@ export const createTag = withAuth(async (
       if (!await hasPermissionAsync(currentUser, entityResource, 'update', trx)) {
         await throwPermissionErrorAsync(`update ${tag.tagged_type.replace('_', ' ')}`);
       }
+      // A caller a resolver governs (a seat technician) writes only records in its scope.
+      await assertTagTargetWritable(trx, tenant, currentUser, tag.tagged_type, tag.tagged_id);
 
       const existingTags = await TagDefinition.getAllByType(trx, tenant, tag.tagged_type);
       const existingTag = existingTags.find((t: ITagDefinition) => t.tag_text === tagText);
+      // ...and applies only a tag it can see (the list it is offered is narrowed by the same read scope). Every
+      // definition sharing the text must be visible: one it cannot see could be the one reused, or collide with a create.
+      if (existingTag && !await isTagTextUsable(trx, tenant, currentUser, tagText, tag.tagged_type)) {
+        await throwPermissionErrorAsync('use this tag');
+      }
 
       // Check if this is a new tag (not in existing tags) - only then require tag:create permission
       if (!existingTag && !await hasPermissionAsync(currentUser, 'tag', 'create', trx)) {
@@ -528,6 +548,7 @@ export const updateTag = withAuth(async (currentUser: IUserWithRoles, { tenant }
       if (!await hasPermissionAsync(currentUser, 'tag', 'update', trx)) {
         await throwPermissionErrorAsync('update tags');
       }
+      await assertTagDefinitionManagementAllowed(trx, { tenant, user: currentUser }, 'update');
 
       const previousTagText = String(existingTag.tag_text ?? '').trim();
       const nextTagText = typeof tag.tag_text === 'string' ? tag.tag_text.trim() : previousTagText;
@@ -629,12 +650,23 @@ export const deleteTag = withAuth(async (currentUser: IUserWithRoles, { tenant }
         await throwPermissionErrorAsync(`update ${existingTag.tagged_type.replace('_', ' ')}`);
       }
 
+      // Detaching a tag is a write on the record, so a caller a resolver governs is held to that record's scope. Deleting
+      // the definition is a different act, closed to such a caller before anything is changed.
+      const governedWriter = await assertTagTargetWritable(
+        trx, tenant, currentUser, existingTag.tagged_type, existingTag.tagged_id
+      );
+      if (deleteDefinition) {
+        await assertTagDefinitionManagementAllowed(trx, { tenant, user: currentUser }, 'delete');
+      }
+
       // Check tag:delete permission for tags created by others
       // Permission model:
       // - Users with tag:delete permission can delete any tag
       // - Users without tag:delete permission can only delete tags they created
       // - Legacy tags (no created_by) can be deleted by anyone with entity update permission
-      if (existingTag.created_by && existingTag.created_by !== currentUser.user_id) {
+      // - A caller a resolver governs (a seat technician) detaches any tag on a record it may write, the MSP's included:
+      //   the tag stays defined, and the record scope above is what governs it
+      if (!governedWriter && existingTag.created_by && existingTag.created_by !== currentUser.user_id) {
         if (!await hasPermissionAsync(currentUser, 'tag', 'delete', trx)) {
           await throwPermissionErrorAsync('delete this tag', 'You can only delete tags you created');
         }
@@ -718,7 +750,12 @@ export const findTagsByEntityIds = withAuth(async (user: IUserWithRoles, { tenan
       if (!await hasPermissionAsync(user, 'tag', 'read', trx)) {
         return permissionError('Permission denied: Cannot read tags');
       }
-      const tagsWithDefinitions = await TagMapping.getByEntities(trx, tenant, entityIds, entityType);
+      // null for a subject nothing narrows; otherwise only mappings on records the caller may read.
+      const readScope = await resolveTagReadScope(trx, tenant, user);
+      const tagsWithDefinitions = await TagMapping.getByEntities(
+        trx, tenant, entityIds, entityType,
+        (q) => readScope?.applyToMappings(q, 'tm')
+      );
       return tagsWithDefinitions.map(tag => ({
         tag_id: tag.mapping_id,
         tenant,
@@ -853,128 +890,7 @@ export const createTagsForEntityWithTransaction = withAuth(async (
   entityId: string,
   entityType: TaggedEntityType,
   pendingTags: PendingTag[]
-): Promise<ITag[]> => {
-  const userId = currentUser.user_id;
-
-  // Mirror createTag's gate: minting a brand-new tag definition requires
-  // tag:create permission. Resolved once per call since pendingTags is small.
-  const userHasTagCreate = await hasPermissionAsync(currentUser, 'tag', 'create', trx)
-    && !await isTagCreationRestricted(trx, { tenant, user: currentUser });
-
-  const createdTags: ITag[] = [];
-
-  for (const tag of pendingTags) {
-    try {
-      if (!tag.tag_text?.trim()) continue;
-
-      // Same rules as createTag: an invalid tag is skipped, not fatal.
-      const validation = validateTagText(tag.tag_text);
-      if (isTagTextValidationFailure(validation)) {
-        console.warn(`Skipping tag "${tag.tag_text}": ${validation.message}`);
-        continue;
-      }
-      const tagText = validation.text;
-
-      if (!userHasTagCreate) {
-        const existingDefinition = await TagDefinition.findByTextAndType(
-          trx,
-          tenant,
-          tagText,
-          entityType,
-        );
-        if (!existingDefinition) {
-          throw new Error(`Permission denied: cannot create new tag "${tagText}"`);
-        }
-      }
-
-      // Determine colors
-      let backgroundColor = tag.background_color;
-      let textColor = tag.text_color;
-
-      if (!backgroundColor || !textColor) {
-        const colors = await generateEntityColorAsync(tagText);
-        backgroundColor = backgroundColor || colors.backgroundColor;
-        textColor = textColor || colors.textColor;
-      }
-
-      // Get or create tag definition
-      const { definition, created: createdDefinition } = await TagDefinition.getOrCreateWithStatus(
-        trx,
-        tenant,
-        tagText,
-        entityType,
-        {
-          background_color: backgroundColor,
-          text_color: textColor
-        }
-      );
-      
-      // Create mapping
-      const mapping = await TagMapping.insert(trx, tenant, {
-        tag_id: definition.tag_id,
-        tagged_id: entityId,
-        tagged_type: entityType
-      }, userId);
-
-      // Events are deferred until the owning transaction commits. registerAfterCommit
-      // keeps them on this transactor's savepoint, so they are dropped if that
-      // savepoint (or the outer transaction) rolls back and emitted only if both commit.
-      const occurredAt = new Date().toISOString();
-      if (createdDefinition) {
-        registerAfterCommit(trx, () => publishWorkflowEvent({
-          eventType: 'TAG_DEFINITION_CREATED',
-          payload: buildTagDefinitionCreatedPayload({
-            tagId: definition.tag_id,
-            tagName: definition.tag_text,
-            createdByUserId: userId,
-            createdAt: definition.created_at ?? occurredAt,
-          }),
-          ctx: {
-            tenantId: tenant,
-            occurredAt,
-            actor: { actorType: 'USER', actorUserId: userId },
-          },
-        }), `TAG_DEFINITION_CREATED tag=${definition.tag_id}`);
-      }
-
-      registerAfterCommit(trx, () => publishWorkflowEvent({
-        eventType: 'TAG_APPLIED',
-        payload: buildTagAppliedPayload({
-          tagId: definition.tag_id,
-          entityType,
-          entityId,
-          appliedByUserId: userId,
-          appliedAt: mapping.created_at ?? occurredAt,
-        }),
-        ctx: {
-          tenantId: tenant,
-          occurredAt,
-          actor: { actorType: 'USER', actorUserId: userId },
-        },
-      }), `TAG_APPLIED tag=${definition.tag_id} entity=${entityId}`);
-
-      createdTags.push({
-        tag_id: mapping.mapping_id,
-        tenant,
-        tag_text: tagText,
-        tagged_id: entityId,
-        tagged_type: entityType,
-        background_color: backgroundColor,
-        text_color: textColor
-      });
-    } catch (error) {
-      console.error(`Failed to create tag "${tag.tag_text}" for ${entityType}:`, error);
-      // Re-throw permission errors so the caller can attribute the failure
-      // to the right cause; other errors are swallowed so a single bad tag
-      // doesn't drop the rest.
-      if (error instanceof Error && error.message.includes('Permission denied')) {
-        throw error;
-      }
-    }
-  }
-
-  return createdTags;
-});
+): Promise<ITag[]> => applyTagsToEntity(trx, { tenant, user: currentUser, entityId, entityType }, pendingTags));
 
 /**
  * Apply a set of tag texts to many entities of one type in a single pass.
@@ -1039,6 +955,12 @@ export const bulkApplyTagsToEntities = withAuth(async (
     return { appliedByEntity };
   }
 
+  // A caller a resolver governs (a seat technician) writes only records in its scope: one record out of scope fails
+  // the whole batch before any mapping is written.
+  for (const app of normalized) {
+    await assertTagTargetWritable(trx, tenant, currentUser, taggedType, app.entityId);
+  }
+
   // tag:create gate (mints brand-new definitions) resolved once for the batch.
   const userHasTagCreate = await hasPermissionAsync(currentUser, 'tag', 'create', trx)
     && !await isTagCreationRestricted(trx, { tenant, user: currentUser });
@@ -1059,7 +981,7 @@ export const bulkApplyTagsToEntities = withAuth(async (
     if (!userHasTagCreate) {
       // Can only apply texts whose definition already exists.
       const existingDefinition = await TagDefinition.findByTextAndType(trx, tenant, text, taggedType);
-      if (existingDefinition) {
+      if (existingDefinition && await isTagTextUsable(trx, tenant, currentUser, text, taggedType)) {
         definitionByLowerText.set(lower, existingDefinition);
       }
       continue;
@@ -1245,6 +1167,7 @@ export const updateTagColor = withAuth(async (currentUser: IUserWithRoles, { ten
       if (!await hasPermissionAsync(currentUser, 'tag', 'update', trx)) {
         await throwPermissionErrorAsync('update tag colors');
       }
+      await assertTagDefinitionManagementAllowed(trx, { tenant, user: currentUser }, 'update');
 
       // Find the definition and update it
       const definition = await TagDefinition.findByTextAndType(trx, tenant, tag.tag_text, tag.tagged_type);
@@ -1327,6 +1250,7 @@ export const updateTagText = withAuth(async (currentUser: IUserWithRoles, { tena
       if (!await hasPermissionAsync(currentUser, 'tag', 'update', trx)) {
         await throwPermissionErrorAsync('update tag text');
       }
+      await assertTagDefinitionManagementAllowed(trx, { tenant, user: currentUser }, 'update');
 
       // Don't update if text is the same
       if (tag.tag_text === trimmedNewText) {
@@ -1405,6 +1329,9 @@ export const checkTagPermissions = withOptionalAuth(async (currentUser: IUserWit
   canEditText: boolean;
   canDelete: boolean;
   canDeleteAll: boolean;
+  canDeleteDefinition: boolean;
+  /** Whether a resolver governs the caller (a seat technician): it applies existing tags only. */
+  resolverGoverned: boolean;
 }> => {
   try {
     if (!currentUser) {
@@ -1414,7 +1341,9 @@ export const checkTagPermissions = withOptionalAuth(async (currentUser: IUserWit
         canEditColors: false,
         canEditText: false,
         canDelete: false,
-        canDeleteAll: false
+        canDeleteAll: false,
+        canDeleteDefinition: false,
+        resolverGoverned: false
       };
     }
 
@@ -1435,14 +1364,27 @@ export const checkTagPermissions = withOptionalAuth(async (currentUser: IUserWit
       // Asked only of a caller who would otherwise be offered "create": a restriction (seat technician) takes it away.
       const mayCreate = entityUpdate && tagCreate
         && !await isTagCreationRestricted(trx, { tenant: currentUser.tenant, user: currentUser });
+      // Managing a definition is closed to such a caller by the same baseline, whatever its role holds. Applying and
+      // removing a tag on a record it may write (`canAddExisting`, `canDelete`) is not.
+      const scope = { tenant: currentUser.tenant, user: currentUser };
+      const mayEditDefinitions = entityUpdate && tagUpdate
+        && !await isTagDefinitionManagementRestricted(trx, scope, 'update');
+      const mayDeleteDefinitions = entityUpdate && tagDelete
+        && !await isTagDefinitionManagementRestricted(trx, scope, 'delete');
 
       return {
         canAddExisting: entityUpdate,
         canCreateNew: mayCreate,
-        canEditColors: entityUpdate && tagUpdate,
-        canEditText: entityUpdate && tagUpdate,
+        canEditColors: mayEditDefinitions,
+        canEditText: mayEditDefinitions,
         canDelete: entityUpdate,
-        canDeleteAll: entityUpdate && tagDelete
+        canDeleteAll: mayDeleteDefinitions,
+        // Offering to drop a definition when its last use is removed: needs no more than the record, as before, unless a
+        // resolver's baseline closes definition deletion to the caller.
+        canDeleteDefinition: entityUpdate && !await isTagDefinitionManagementRestricted(trx, scope, 'delete'),
+        // The one signal the picker's existing-only behaviour keys on: not `canCreateNew`, which an ordinary MSP user
+        // lacks too when its role holds no tag:create.
+        resolverGoverned: await isTagWriteGoverned(trx, scope)
       };
     });
   } catch (error) {
@@ -1454,7 +1396,9 @@ export const checkTagPermissions = withOptionalAuth(async (currentUser: IUserWit
       canEditColors: false,
       canEditText: false,
       canDelete: false,
-      canDeleteAll: false
+      canDeleteAll: false,
+      canDeleteDefinition: false,
+      resolverGoverned: false
     };
   }
 });
@@ -1481,6 +1425,7 @@ export const deleteAllTagsByText = withAuth(async (currentUser: IUserWithRoles, 
       if (!await hasPermissionAsync(currentUser, 'tag', 'delete', trx)) {
         await throwPermissionErrorAsync('delete all instances of tags');
       }
+      await assertTagDefinitionManagementAllowed(trx, { tenant, user: currentUser }, 'delete');
 
       // Find the definition and delete it (mappings will cascade delete)
       const definition = await TagDefinition.findByTextAndType(trx, tenant, trimmedText, taggedType);

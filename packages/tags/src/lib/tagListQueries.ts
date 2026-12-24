@@ -2,6 +2,7 @@ import type { Knex } from 'knex';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import type { ITag, IUserWithRoles, TaggedEntityType } from '@alga-psa/types';
 import { resolveTagReadScope } from './tagReadScope';
+import { applyUsableDefinitionScope, isTagWriteGoverned } from './tagWriteScope';
 
 /**
  * Distinct tag definitions of one entity type that the user may see: the body of the
@@ -33,12 +34,21 @@ export async function loadTagsByType(
 
     // A narrowed subject is offered only tags attached to records it may read (see resolveTagReadScope).
     const readScope = await resolveTagReadScope(trx, tenant, user);
+    // A resolver-governed seat is offered every definition it can see, including one whose last use it removed: it
+    // cannot recreate a definition, so a tag the MSP defined must stay pickable. Everyone else keeps the list as is.
+    const seatChoices = Boolean(readScope) && await isTagWriteGoverned(trx, { tenant, user });
     const definitions = await scopedDb.table('tag_definitions as td')
       .distinctOn('td.tag_text')
       .select('td.*')
       .where('td.tagged_type', entityType)
-      .where((builder) => builder.whereExists(tagMappingsQuery).orWhereExists(tagReferencesQuery))
-      .modify((query) => readScope?.applyToDefinitions(query, 'td'))
+      .modify((query) => {
+        if (seatChoices && readScope) {
+          applyUsableDefinitionScope(trx, tenant, readScope, query, 'td', true);
+          return;
+        }
+        query.where((builder) => builder.whereExists(tagMappingsQuery).orWhereExists(tagReferencesQuery));
+        readScope?.applyToDefinitions(query, 'td');
+      })
       .orderBy('td.tag_text', 'asc')
       .orderBy('td.created_at', 'asc');
 

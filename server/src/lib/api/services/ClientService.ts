@@ -3,7 +3,23 @@
  * Business logic for client-related operations
  */
 
-import { CLIENT_BILLING_PERMISSION, omitClientBillingColumns } from '@alga-psa/auth/lib/clientBillingProjection';
+import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
+import {
+  INVOICE_COPY_RECIPIENTS_TABLE,
+  InvoiceCopyRecipientError,
+  listInvoiceCopyRecipients,
+  replaceInvoiceCopyRecipients,
+  type InvoiceCopyRecipientInput,
+  type InvoiceCopyRecipientRow,
+} from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
+import { assertPaymentTermAssignment, InvalidPaymentTermError } from '@alga-psa/shared/billingClients/paymentTermValidation';
+import {
+  CLIENT_BILLING_COLUMNS,
+  CLIENT_BILLING_PERMISSION,
+  CLIENT_BILLING_WRITE_PERMISSION,
+  billingColumnsPresent,
+  omitClientBillingColumns,
+} from '@alga-psa/auth/lib/clientBillingProjection';
 import { hasApiContextPermission } from '../middleware/apiContextPermission';
 import { deactivateClientScopedChecklistTemplates } from '@alga-psa/shared/lib/ticketChecklists';
 import { deactivateClientScopedTicketTemplates } from '@alga-psa/shared/lib/ticketTemplates';
@@ -25,7 +41,11 @@ import {
   deleteLocation as deleteClientLocation,
   updateLocation as updateClientLocation,
 } from '@alga-psa/clients/models';
-import type { ClientBillingProfileResponse } from '../schemas/client';
+import type {
+  BillingProfileInvoiceCopyRecipientsResponse,
+  ClientBillingProfileResponse,
+  InvoiceCopyRecipientsResponse
+} from '../schemas/client';
 import { withClientSinceDateString } from '@alga-psa/clients/lib/clientSince';
 import {
   CreateClientData,
@@ -87,6 +107,7 @@ function maybeUserActorFromContext(context: ServiceContext) {
 
 /** The unique index on (tenant, client_name) surfaces as a 409 with the web's wording. */
 function throwClientWriteApiError(error: unknown, clientName?: string | null): never {
+  if (error instanceof InvalidPaymentTermError) throw new ValidationError(error.message);
   const dbError = error as { code?: string; constraint?: string };
   if (dbError?.code === '23505') {
     if (dbError.constraint?.includes('clients_tenant_client_name_unique')) {
@@ -296,6 +317,25 @@ export class ClientService extends BaseService<IClient> {
 
     return withTransaction(knex, async (trx) => {
       const db = tenantDb(trx, context.tenant);
+
+      // One permission answer for the whole request: it gates the filters/sorts before either query
+      // runs, and the row projection afterwards. A hidden billing value must not affect membership or
+      // the total, so a billing filter or sort is rejected instead of silently dropped.
+      const billingVisible = await this.clientBillingVisible(context, trx);
+      if (!billingVisible) {
+        const billingFilterKeys = ['billing_cycle', 'credit_balance_min', 'credit_balance_max', 'has_credit_limit'] as const;
+        const hasBillingFilter = billingFilterKeys.some((key) => {
+          const value = (filters as Record<string, unknown>)[key];
+          return value !== undefined && value !== null;
+        });
+        if (hasBillingFilter) {
+          throw new ForbiddenError('Permission denied: Cannot filter clients by billing fields without billing:read');
+        }
+        if (typeof sort === 'string' && (CLIENT_BILLING_COLUMNS as readonly string[]).includes(sort)) {
+          throw new ForbiddenError('Permission denied: Cannot sort clients by billing fields without billing:read');
+        }
+      }
+
       // Build base query with account manager and location joins
       let dataQuery = db.table('clients as c');
       db.tenantJoin(dataQuery, 'users as u', 'c.account_manager_id', 'u.user_id', { type: 'left' });
@@ -349,7 +389,6 @@ export class ClientService extends BaseService<IClient> {
         { taggedType: 'client', ids: clientsWithLogos.map((client) => client.client_id) },
       ]);
 
-      const billingVisible = await this.clientBillingVisible(context, trx);
       return {
         data: clientsWithLogos.map((client) => {
           const row = { ...client, display_tags: displayTags.get(displayTagKey('client', client.client_id)) ?? [] };
@@ -365,8 +404,13 @@ export class ClientService extends BaseService<IClient> {
    * API permission: the effective user and, when acting through a principal, the principal must both hold
    * it; a context with no user sees none.
    */
-  private clientBillingVisible(context: ServiceContext, trx: Knex.Transaction): Promise<boolean> {
+  private clientBillingVisible(context: ServiceContext, trx: Knex | Knex.Transaction): Promise<boolean> {
     return hasApiContextPermission(context, CLIENT_BILLING_PERMISSION.resource, CLIENT_BILLING_PERMISSION.action, trx);
+  }
+
+  /** Whether the caller may write a client's billing columns (`billing:update`), independent of read. */
+  private clientBillingWritable(context: ServiceContext, trx: Knex | Knex.Transaction): Promise<boolean> {
+    return hasApiContextPermission(context, CLIENT_BILLING_WRITE_PERMISSION.resource, CLIENT_BILLING_WRITE_PERMISSION.action, trx);
   }
 
   /**
@@ -493,7 +537,9 @@ export class ClientService extends BaseService<IClient> {
       idempotencyKey: `client_created:${client.client_id}`,
     });
 
-    return withClientSinceDateString(stripLegacyClientTaxId(client) as Record<string, any>) as IClient;
+    const responseRow = withClientSinceDateString(stripLegacyClientTaxId(client) as Record<string, any>) as IClient;
+    const billingVisible = await this.clientBillingVisible(context, knex);
+    return billingVisible ? responseRow : omitClientBillingColumns(responseRow);
   }
 
   async delete(id: string, context: ServiceContext): Promise<void> {
@@ -518,11 +564,11 @@ export class ClientService extends BaseService<IClient> {
       .first();
     if (isDefaultClient) {
       throw new ValidationError(
-        'Cannot delete the default client. Please set another client as default in General Settings first.'
+        'Cannot delete the default client. Please set another client as default in General settings first.'
       );
     }
 
-    const result = await deleteEntityWithValidation('client', id, knex, context.tenant, async (trx, tenantId) => {
+    const removeClient = async (trx: Knex.Transaction, tenantId: string) => {
       await this.cleanupClientDeleteArtifacts(trx, tenantId, id);
       await this.cleanupClientNotesDocument(trx, tenantId, id);
       await cleanupEntraReferencesBeforeClientDelete(trx, tenantId, id);
@@ -533,6 +579,12 @@ export class ClientService extends BaseService<IClient> {
       if (!deleted) {
         throw new NotFoundError('Client not found');
       }
+    };
+    const result = await withTransaction(knex, async (trx) => {
+      // Deletion locks the client row. Billing writers lock billing before they
+      // reference the client, so take the locks in that order too.
+      await lockTenantBilling(trx, context.tenant);
+      return deleteEntityWithValidation('client', id, trx, context.tenant, removeClient);
     });
 
     if (!result.deleted) {
@@ -569,6 +621,7 @@ export class ClientService extends BaseService<IClient> {
     await this.deleteFromTenantTableIfExists(trx, tenant, 'client_tax_settings', { client_id: clientId });
     await this.deleteFromTenantTableIfExists(trx, tenant, 'client_tax_rates', { client_id: clientId });
     await this.deleteFromTenantTableIfExists(trx, tenant, 'client_locations', { client_id: clientId });
+    await this.deleteFromTenantTableIfExists(trx, tenant, INVOICE_COPY_RECIPIENTS_TABLE, { client_id: clientId });
     await this.deleteFromTenantTableIfExists(trx, tenant, 'client_billing_profiles', { client_id: clientId });
     await this.deleteFromTenantTableIfExists(trx, tenant, 'client_payment_customers', { client_id: clientId });
     await this.deleteFromTenantTableIfExists(trx, tenant, 'tag_mappings', {
@@ -660,6 +713,11 @@ export class ClientService extends BaseService<IClient> {
             updated_at: trx.fn.now(),
           });
       } else {
+        // ticket_materials FK to contracts is NO ACTION on Citus / PG < 15: detach first.
+        // LEVERAGE: pattern contract-unlink — same explicit detach as Contract.delete
+        await db.table('ticket_materials')
+          .where({ contract_id: contract.contract_id })
+          .update({ contract_id: null });
         await db.table('contracts')
           .where({ contract_id: contract.contract_id })
           .delete();
@@ -713,6 +771,15 @@ export class ClientService extends BaseService<IClient> {
         'is_tax_exempt', 'tax_exemption_certificate', 'timezone', 'invoice_template_id', 'client_since',
         'billing_contact_id', 'billing_email', 'account_manager_id', 'is_inactive', 'lifecycle_status',
       ] as const;
+
+      // Presence, not diff: resubmitting the stored value is still a billing write. Only columns the
+      // update allowlist can persist count, so derived `credit_balance` and non-persisted columns do not.
+      const writableBillingColumns = billingColumnsPresent(normalized as Record<string, unknown>)
+        .filter((column) => (clientColumns as readonly string[]).includes(column));
+      if (writableBillingColumns.length > 0 && !(await this.clientBillingWritable(context, trx))) {
+        throw new ForbiddenError('Permission denied: Cannot update client billing fields without billing:update');
+      }
+
       const updateData: Record<string, unknown> = { updated_at: knex.raw('now()') };
       for (const column of clientColumns) {
         const value = (normalized as Record<string, unknown>)[column];
@@ -733,6 +800,8 @@ export class ClientService extends BaseService<IClient> {
       if (normalized.properties === null) {
         delete updateData.properties;
       }
+      await assertPaymentTermAssignment(trx, context.tenant, updateData.payment_terms, before.payment_terms)
+        .catch((error: unknown) => throwClientWriteApiError(error));
       const updatedFieldKeys = Object.keys(updateData);
 
       // LEVERAGE: pattern client-inactive-write — every clients.is_inactive write asks the seat arrangement guard in its transaction
@@ -927,7 +996,9 @@ export class ClientService extends BaseService<IClient> {
       });
     }
 
-    return withClientSinceDateString(stripLegacyClientTaxId(result.after as IClient) as Record<string, any>) as IClient;
+    const responseRow = withClientSinceDateString(stripLegacyClientTaxId(result.after as IClient) as Record<string, any>) as IClient;
+    const billingVisible = await this.clientBillingVisible(context, knex);
+    return billingVisible ? responseRow : omitClientBillingColumns(responseRow);
   }
 
   /**
@@ -1031,15 +1102,14 @@ export class ClientService extends BaseService<IClient> {
     const { knex } = await this.getKnex();
 
     return withTransaction(knex, async (trx) => {
+      // Resolve visibility before issuing any query: when unauthorized the billing aggregates are
+      // neither computed nor returned, so a zero cannot imply "no billing data".
+      const billingVisible = await this.clientBillingVisible(context, trx);
       const clientsTable = scopedTable(trx, context.tenant, 'clients');
       // Statistics are computed over the clients the caller may read.
       (await this.clientNarrowing(trx, context, 'clients')).apply(clientsTable);
-      const [
-        totalStats,
-        billingCycleStats,
-        clientTypeStats,
-        creditStats
-      ] = await Promise.all([
+
+      const [totalStats, clientTypeStats] = await Promise.all([
         // Total and active/inactive counts
         clientsTable.clone()
           .select(
@@ -1049,16 +1119,30 @@ export class ClientService extends BaseService<IClient> {
           )
           .first(),
 
-        // Clients by billing cycle
-        clientsTable.clone()
-          .groupBy('billing_cycle')
-          .select('billing_cycle', trx.raw('COUNT(*) as count')),
-
         // Clients by client type
         clientsTable.clone()
           .whereNotNull('client_type')
           .groupBy('client_type')
           .select('client_type', trx.raw('COUNT(*) as count')),
+      ]);
+
+      const stats: Record<string, unknown> = {
+        total_clients: parseInt(totalStats.total_clients),
+        active_clients: parseInt(totalStats.active_clients),
+        inactive_clients: parseInt(totalStats.inactive_clients),
+        clients_by_client_type: clientTypeStats.reduce((acc: any, row: any) => {
+          acc[row.client_type] = parseInt(row.count);
+          return acc;
+        }, {}),
+      };
+
+      if (!billingVisible) return stats;
+
+      const [billingCycleStats, creditStats] = await Promise.all([
+        // Clients by billing cycle
+        clientsTable.clone()
+          .groupBy('billing_cycle')
+          .select('billing_cycle', trx.raw('COUNT(*) as count')),
 
         // Credit balance statistics (derived from credit_tracking)
         clientsTable.clone()
@@ -1066,24 +1150,17 @@ export class ClientService extends BaseService<IClient> {
             trx.raw(`SUM(${availableCreditSubquerySql('clients')}) as total_credit_balance`),
             trx.raw(`AVG(${availableCreditSubquerySql('clients')}) as average_credit_balance`)
           )
-          .first()
+          .first(),
       ]);
 
-      return {
-        total_clients: parseInt(totalStats.total_clients),
-        active_clients: parseInt(totalStats.active_clients),
-        inactive_clients: parseInt(totalStats.inactive_clients),
-        clients_by_billing_cycle: billingCycleStats.reduce((acc: any, row: any) => {
-          acc[row.billing_cycle] = parseInt(row.count);
-          return acc;
-        }, {}),
-        clients_by_client_type: clientTypeStats.reduce((acc: any, row: any) => {
-          acc[row.client_type] = parseInt(row.count);
-          return acc;
-        }, {}),
-        total_credit_balance: parseFloat(creditStats.total_credit_balance || '0'),
-        average_credit_balance: parseFloat(creditStats.average_credit_balance || '0')
-      };
+      stats.clients_by_billing_cycle = billingCycleStats.reduce((acc: any, row: any) => {
+        acc[row.billing_cycle] = parseInt(row.count);
+        return acc;
+      }, {});
+      stats.total_credit_balance = parseFloat(creditStats.total_credit_balance || '0');
+      stats.average_credit_balance = parseFloat(creditStats.average_credit_balance || '0');
+
+      return stats;
     });
   }
 
@@ -1435,6 +1512,7 @@ export class ClientService extends BaseService<IClient> {
       'cbp.billing_cycle',
       'cbp.payment_terms',
       'cbp.preferred_payment_method',
+      'cbp.no_invoice_copies',
       'cbp.created_at',
       'cbp.updated_at'
     );
@@ -1468,6 +1546,7 @@ export class ClientService extends BaseService<IClient> {
       billing_cycle: row.billing_cycle ?? null,
       payment_terms: row.payment_terms ?? null,
       preferred_payment_method: row.preferred_payment_method ?? null,
+      no_invoice_copies: Boolean(row.no_invoice_copies),
       created_at: iso(row.created_at),
       updated_at: iso(row.updated_at),
     };
@@ -1519,6 +1598,110 @@ export class ClientService extends BaseService<IClient> {
         })));
       }
     });
+  }
+
+  /** Who gets a copy of the client's invoices: the client's own list, as stored. */
+  async getInvoiceCopyRecipients(clientId: string, context: ServiceContext): Promise<InvoiceCopyRecipientsResponse> {
+    return this.withCopyRecipientList('read', clientId, null, context, async (trx) =>
+      listInvoiceCopyRecipients(trx, context.tenant, { clientId }));
+  }
+
+  /** Replaces the client's own list. */
+  async setInvoiceCopyRecipients(
+    clientId: string,
+    recipients: InvoiceCopyRecipientInput[],
+    context: ServiceContext
+  ): Promise<InvoiceCopyRecipientsResponse> {
+    return this.withCopyRecipientList('update', clientId, null, context, async (trx) =>
+      replaceInvoiceCopyRecipients(trx, context.tenant, {
+        clientId, rows: recipients, actorUserId: context.userId,
+      }));
+  }
+
+  /** One profile's own list. Empty with `no_copies: false` means the profile uses the client's list. */
+  async getBillingProfileInvoiceCopyRecipients(
+    clientId: string,
+    billingProfileId: string,
+    context: ServiceContext
+  ): Promise<BillingProfileInvoiceCopyRecipientsResponse> {
+    let noCopies = false;
+    const list = await this.withCopyRecipientList('read', clientId, billingProfileId, context, async (trx) => {
+      const profile = await tenantDb(trx, context.tenant).table('client_billing_profiles')
+        .where({ billing_profile_id: billingProfileId, client_id: clientId })
+        .first('no_invoice_copies');
+      noCopies = Boolean(profile?.no_invoice_copies);
+      return listInvoiceCopyRecipients(trx, context.tenant, { clientId, billingProfileId });
+    });
+    return { ...list, no_copies: noCopies };
+  }
+
+  /** Replaces one profile's list and its "no copies" switch; an omitted switch is off. */
+  async setBillingProfileInvoiceCopyRecipients(
+    clientId: string,
+    billingProfileId: string,
+    input: { recipients: InvoiceCopyRecipientInput[]; no_copies?: boolean },
+    context: ServiceContext
+  ): Promise<BillingProfileInvoiceCopyRecipientsResponse> {
+    const noCopies = input.no_copies ?? false;
+    const list = await this.withCopyRecipientList('update', clientId, billingProfileId, context, async (trx) =>
+      replaceInvoiceCopyRecipients(trx, context.tenant, {
+        clientId, billingProfileId, rows: input.recipients, noCopies, actorUserId: context.userId,
+      }));
+    return { ...list, no_copies: noCopies };
+  }
+
+  /**
+   * Billing permission, scope and ownership checks, one transaction, and the shared model's refusals as
+   * API errors. The lists are billing data like `billing_contact_id` and `billing_email`, so they need
+   * the same billing permission on top of the client permission the controller checks.
+   */
+  private async withCopyRecipientList(
+    access: 'read' | 'update',
+    clientId: string,
+    billingProfileId: string | null,
+    context: ServiceContext,
+    run: (trx: Knex.Transaction) => Promise<InvoiceCopyRecipientRow[]>
+  ): Promise<InvoiceCopyRecipientsResponse> {
+    const { knex } = await this.getKnex();
+    try {
+      const rows = await withTransaction(knex, async (trx) => {
+        const allowed = access === 'read'
+          ? await this.clientBillingVisible(context, trx)
+          : await this.clientBillingWritable(context, trx);
+        if (!allowed) {
+          throw new ForbiddenError(`Permission denied: Cannot ${access} invoice copy recipients without billing:${access}`);
+        }
+        if (billingProfileId) {
+          await this.assertProfileBelongsToClient(trx, clientId, billingProfileId, context);
+        } else {
+          await this.assertClientInScope(trx, clientId, context);
+          // An unscoped caller passes the scope check for any id; an unknown client is still a 404.
+          const client = await tenantDb(trx, context.tenant).table('clients')
+            .where({ client_id: clientId })
+            .first('client_id');
+          if (!client) throw new NotFoundError('Client not found');
+        }
+        return run(trx);
+      });
+      return {
+        recipients: rows.map((row) => ({
+          recipient_id: row.recipientId,
+          contact_name_id: row.contactNameId,
+          contact_email_address: row.contactEmailAddress,
+          name: row.name,
+          email: row.email,
+          status: row.status,
+          // 'same_as_to' depends on an invoice's recipient, so a stored list never carries it.
+          skip_reason: row.skipReason && row.skipReason !== 'same_as_to' ? row.skipReason : null,
+        })),
+      };
+    } catch (error) {
+      if (!(error instanceof InvoiceCopyRecipientError)) throw error;
+      if (error.code === 'client_not_found' || error.code === 'profile_not_on_client') {
+        throw new NotFoundError(error.message);
+      }
+      throw new ValidationError(error.message, { code: error.code, ...error.params });
+    }
   }
 
   private async assertProfileBelongsToClient(

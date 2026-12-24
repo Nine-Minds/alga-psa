@@ -24,6 +24,10 @@
     "./services": {
       "types": "./dist/services/index.d.ts",
       "import": "./dist/services/index.mjs"
+    },
+    "./lib/recordsImport/*": {
+      "types": "./src/lib/recordsImport/*.ts",
+      "import": "./src/lib/recordsImport/*.ts"
     }
   },
   "scripts": {
@@ -51,6 +55,7 @@
     "@alga-psa/validation": "*",
     "@alga-psa/workflow-streams": "*",
     "@alga-psa/workflows": "*",
+    "swr": "^2.3.0",
     "zod": "^4.6.7"
   },
   "peerDependencies": {

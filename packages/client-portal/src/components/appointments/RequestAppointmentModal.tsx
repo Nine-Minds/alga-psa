@@ -56,6 +56,7 @@ interface Ticket {
   ticket_id: string;
   ticket_number: string;
   title: string;
+  source_ticket_numbers?: string[];
 }
 
 interface TimeSlot {
@@ -430,7 +431,8 @@ export function RequestAppointmentModal({
     const query = ticketSearchQuery.toLowerCase();
     return tickets.filter(ticket =>
       ticket.ticket_number.toLowerCase().includes(query) ||
-      ticket.title.toLowerCase().includes(query)
+      ticket.title.toLowerCase().includes(query) ||
+      ticket.source_ticket_numbers?.some(number => number.toLowerCase().includes(query))
     );
   }, [tickets, ticketSearchQuery]);
 
@@ -634,7 +636,7 @@ export function RequestAppointmentModal({
                 {timeSlots.length === 0 ? (
                   <div className="p-4 bg-[rgb(var(--color-border-50))] border border-[rgb(var(--color-border-200))] rounded-lg text-center text-[rgb(var(--color-text-600))]">
                     <Clock className="h-8 w-8 text-[rgb(var(--color-text-400))] mx-auto mb-2" />
-                    <p className="text-sm">{t('step3.noTimeSlotsAvailable') || 'No time slots available for this date'}</p>
+                    <p className="text-sm">{t('step3.noTimeSlotsAvailable') || 'No time slots available for this date. Please select a different date.'}</p>
                   </div>
                 ) : (
                   <div className="grid grid-cols-3 gap-2">

@@ -4,14 +4,18 @@ import React, { useState, useEffect } from 'react';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import { buildSenderOptions, DEFAULT_SENDER_SELECTION, senderIdForSend } from '@alga-psa/email/senderSelection';
 import { listSelectableSenders } from '@alga-psa/email/senderActions';
 import { Mail, User, Building, AlertCircle, CheckCircle, Loader2, FileText, Layers } from 'lucide-react';
 import {
   getInvoiceEmailRecipientAction,
   InvoiceEmailRecipientInfo,
+  scheduleInvoiceEmailAction,
   sendInvoiceEmailAction
 } from '@alga-psa/billing/actions/invoiceJobActions';
+import type { InvoiceCopyOptions, InvoiceEmailDeliveryMode } from '@alga-psa/billing/lib/invoiceEmailJobPayload';
+import { isValidEmail } from '@alga-psa/core';
 import toast from 'react-hot-toast';
 import {
   getErrorMessage,
@@ -20,6 +24,7 @@ import {
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from 'react-i18next';
+import { InvoiceEmailCopies } from './InvoiceEmailCopies';
 
 interface SendInvoiceEmailDialogProps {
   isOpen: boolean;
@@ -35,6 +40,9 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
   onSuccess
 }) => {
   const { t } = useTranslation('msp/invoicing');
+  const { enabled: algaPayEnabled, loading: algaPayLoading } = useFeatureFlag('alga-pay', {
+    defaultValue: false,
+  });
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [recipients, setRecipients] = useState<InvoiceEmailRecipientInfo[]>([]);
@@ -43,6 +51,11 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
   const [senders, setSenders] = useState<Array<{ sender_id: string; email_address: string; display_name: string | null }>>([]);
   const [effectiveSenderAddress, setEffectiveSenderAddress] = useState('');
   const [senderId, setSenderId] = useState(DEFAULT_SENDER_SELECTION);
+  const [deliveryMode, setDeliveryMode] = useState<InvoiceEmailDeliveryMode>('automatic');
+  const [isResend, setIsResend] = useState(false);
+  // Per invoice, for this send only: dropped copies and added addresses, and an address not added yet.
+  const [copyOptions, setCopyOptions] = useState<InvoiceCopyOptions>({});
+  const [copyDrafts, setCopyDrafts] = useState<Record<string, string>>({});
 
   const getRecipientSourceLabel = (source: InvoiceEmailRecipientInfo['recipientSource']) => {
     switch (source) {
@@ -51,26 +64,26 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
       case 'profile_billing_contact':
       case 'profile_billing_email':
       case 'profile_location':
-        return t('sendEmail.recipients.billingProfile', { defaultValue: 'Billing Profile' });
+        return t('sendEmail.recipients.billingProfile', { defaultValue: 'Billing profile' });
       case 'billing_contact':
-        return t('sendEmail.recipients.billingContact', { defaultValue: 'Billing Contact' });
+        return t('sendEmail.recipients.billingContact', { defaultValue: 'Billing contact' });
       case 'billing_email':
-        return t('sendEmail.recipients.billingEmail', { defaultValue: 'Billing Email' });
+        return t('sendEmail.recipients.billingEmail', { defaultValue: 'Billing email' });
       case 'billing_location':
       case 'default_location':
       case 'client_email':
-        return t('sendEmail.recipients.clientEmail', { defaultValue: 'Client Email' });
+        return t('sendEmail.recipients.clientEmail', { defaultValue: 'Client email' });
       case 'none':
       default:
-        return t('sendEmail.recipients.noEmailFound', { defaultValue: 'No Email Found' });
+        return t('sendEmail.recipients.noEmailFound', { defaultValue: 'No email found' });
     }
   };
 
   useEffect(() => {
-    if (isOpen && invoiceIds.length > 0) {
+    if (isOpen && invoiceIds.length > 0 && !algaPayLoading) {
       loadRecipientInfo();
     }
-  }, [isOpen, invoiceIds]);
+  }, [isOpen, invoiceIds, algaPayLoading, algaPayEnabled]);
 
   const loadRecipientInfo = async () => {
     setLoading(true);
@@ -83,10 +96,24 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
       }
       setRecipients(result.recipients);
       setErrors(result.errors);
-      const selectable = await listSelectableSenders({ mailClass: 'billing' });
-      setSenders(selectable.senders);
-      setEffectiveSenderAddress(selectable.effectiveSenderAddress);
+      try {
+        const selectable = await listSelectableSenders({ mailClass: 'billing' });
+        setSenders(selectable.senders);
+        setEffectiveSenderAddress(selectable.effectiveSenderAddress);
+      } catch (senderError) {
+        if (!algaPayEnabled) {
+          throw senderError;
+        }
+        // When AlgaPay is enabled, tenants without configured local outbound email
+        // settings can still deliver invoices via AlgaPay delegated delivery.
+        setSenders([]);
+        setEffectiveSenderAddress('');
+      }
       setSenderId(DEFAULT_SENDER_SELECTION);
+      setDeliveryMode('automatic');
+      setIsResend(false);
+      setCopyOptions({});
+      setCopyDrafts({});
     } catch (error) {
       const fallbackError = t('sendEmail.errors.loadRecipients', { defaultValue: 'Failed to load recipient info' });
       handleError(error, fallbackError);
@@ -96,12 +123,51 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
     }
   };
 
+  const isAlgaPayDelivery = (recipient: InvoiceEmailRecipientInfo) =>
+    algaPayEnabled
+    && (deliveryMode === 'delegated'
+      || (deliveryMode === 'automatic' && recipient.existingDeliveryOwner === 'algapay'));
+
+  const algaPayCopiesNote = t('sendEmail.copies.algaPayNote', {
+    defaultValue: 'Copies are not sent when AlgaPay delivers the invoice.',
+  });
+
+  /**
+   * What to tell the server about copies: nothing when nobody changed them. An address left in the
+   * input counts as added; null means one of them is not an address and the send must wait.
+   */
+  const copyArgs = (sending: InvoiceEmailRecipientInfo[]): [] | [InvoiceCopyOptions] | null => {
+    const options: InvoiceCopyOptions = {};
+    for (const recipient of sending) {
+      if (isAlgaPayDelivery(recipient)) continue;
+      const { excludeRecipientIds = [], extra = [] } = copyOptions[recipient.invoiceId] ?? {};
+      const draft = copyDrafts[recipient.invoiceId]?.trim();
+      if (draft && !isValidEmail(draft)) {
+        toast.error(t('errors.copies.invalidEmail', {
+          email: draft,
+          defaultValue: '"{{email}}" is not a valid email address.',
+        }));
+        return null;
+      }
+      const allExtra = draft ? [...extra, { email: draft }] : extra;
+      if (excludeRecipientIds.length || allExtra.length) {
+        options[recipient.invoiceId] = {
+          ...(excludeRecipientIds.length ? { excludeRecipientIds } : {}),
+          ...(allExtra.length ? { extra: allExtra } : {}),
+        };
+      }
+    }
+    return Object.keys(options).length ? [options] : [];
+  };
+
   const handleSend = async () => {
-    const validRecipients = recipients.filter(r => r.recipientEmail);
+    const validRecipients = recipients.filter(r => r.recipientEmail && r.invoiceStatus !== 'cancelled');
     if (validRecipients.length === 0) {
       toast.error(t('sendEmail.toasts.noValidRecipients', { defaultValue: 'No valid recipients found' }));
       return;
     }
+    const copies = copyArgs(validRecipients);
+    if (!copies) return;
 
     setSending(true);
     const toastId = toast.loading(t('sendEmail.actions.sending', {
@@ -113,15 +179,34 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
     }));
 
     try {
-      const result = await sendInvoiceEmailAction(
-        validRecipients.map(r => r.invoiceId),
-        customMessage.trim() || undefined,
-        senderIdForSend(senderId)
-      );
+      const result = algaPayEnabled
+        ? await sendInvoiceEmailAction(
+            validRecipients.map(r => r.invoiceId),
+            customMessage.trim() || undefined,
+            senderIdForSend(senderId),
+            { deliveryMode, ...(isResend ? { isResend: true } : {}) },
+            ...copies,
+          )
+        : await sendInvoiceEmailAction(
+            validRecipients.map(r => r.invoiceId),
+            customMessage.trim() || undefined,
+            senderIdForSend(senderId),
+            ...(copies.length ? [undefined, ...copies] as const : []),
+          );
       if (isActionMessageError(result) || isActionPermissionError(result)) {
         toast.error(getErrorMessage(result), { id: toastId });
         return;
       }
+
+      // Automatic delivery can hand an invoice to AlgaPay after the dialog showed its copies.
+      const copiesNotSent = result.results.some((sent) =>
+        sent.deliveryOwner === 'algapay'
+        && validRecipients.some((recipient) =>
+          recipient.invoiceNumber === sent.invoiceNumber
+          && !isAlgaPayDelivery(recipient)
+          && (copies[0]?.[recipient.invoiceId]?.extra?.length
+            || recipient.copies.some((copy) => copy.status === 'send'))));
+      if (copiesNotSent) toast(algaPayCopiesNote);
 
       if (result.failureCount === 0) {
         toast.success(t('sendEmail.toasts.sentSuccess', {
@@ -134,6 +219,26 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
         onSuccess?.();
         onClose();
       } else if (result.successCount === 0) {
+        // A server refusal carries its own readable sentence; show it, not a generic failure.
+        const refusal = result.results.find((r) => r.ok === false && r.reason);
+        if (refusal) {
+          if (refusal.reason === 'invoice-cancelled') {
+            toast.error(
+              t('sendEmail.invoiceCancelledRefusal', {
+                defaultValue: 'This invoice has been voided, so it cannot be emailed.',
+              }),
+              { id: toastId },
+            );
+            return;
+          }
+          toast.error(
+            refusal.messageKey
+              ? t(refusal.messageKey, { defaultValue: refusal.error || '' })
+              : refusal.error || t('sendEmail.errors.sendFailed', { defaultValue: 'Failed to send emails' }),
+            { id: toastId },
+          );
+          return;
+        }
         toast.error(t('sendEmail.toasts.sentFailure', {
           count: result.failureCount,
           defaultValue:
@@ -158,8 +263,47 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
     }
   };
 
-  const validRecipientCount = recipients.filter(r => r.recipientEmail).length;
-  const invalidRecipientCount = recipients.filter(r => !r.recipientEmail).length;
+  const handleSchedule = async () => {
+    const validRecipients = recipients.filter((r) => r.recipientEmail && r.invoiceStatus !== 'cancelled');
+    const validInvoiceIds = validRecipients.map((r) => r.invoiceId);
+    if (validInvoiceIds.length === 0) return;
+    const copies = copyArgs(validRecipients);
+    if (!copies) return;
+
+    setSending(true);
+    const toastId = toast.loading(t('sendEmail.actions.scheduling', { defaultValue: 'Scheduling...' }));
+    try {
+      const result = algaPayEnabled
+        ? await scheduleInvoiceEmailAction(validInvoiceIds, senderIdForSend(senderId), {
+            deliveryMode,
+            ...(isResend ? { isResend: true } : {}),
+          }, ...copies)
+        : await scheduleInvoiceEmailAction(
+            validInvoiceIds,
+            senderIdForSend(senderId),
+            ...(copies.length ? [undefined, ...copies] as const : []),
+          );
+      if (isActionMessageError(result) || isActionPermissionError(result)) {
+        toast.error(getErrorMessage(result), { id: toastId });
+        return;
+      }
+      if ('jobId' in result) {
+        toast.success(t('sendEmail.toasts.scheduled', { defaultValue: 'Invoice email scheduled' }), { id: toastId });
+        onSuccess?.();
+        onClose();
+      } else {
+        toast.error(t('sendEmail.errors.scheduleFailed', { defaultValue: 'Failed to schedule invoice email' }), { id: toastId });
+      }
+    } catch (error) {
+      toast.dismiss(toastId);
+      handleError(error, t('sendEmail.errors.scheduleFailed', { defaultValue: 'Failed to schedule invoice email' }));
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const validRecipientCount = recipients.filter(r => r.recipientEmail && r.invoiceStatus !== 'cancelled').length;
+  const invalidRecipientCount = recipients.filter(r => !r.recipientEmail && r.invoiceStatus !== 'cancelled').length;
   const resolvedFromEmail = senderId === DEFAULT_SENDER_SELECTION
     ? effectiveSenderAddress || recipients[0]?.fromEmail
     : senders.find(sender => sender.sender_id === senderId)?.email_address || recipients[0]?.fromEmail;
@@ -168,7 +312,7 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
     <Dialog
       isOpen={isOpen}
       onClose={onClose}
-      title={t('sendEmail.title', { defaultValue: 'Send Invoice Email' })}
+      title={t('sendEmail.title', { defaultValue: 'Send invoice email' })}
       id="send-invoice-email-dialog"
       className="max-w-2xl"
       footer={(
@@ -180,6 +324,14 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
             disabled={sending}
           >
             {t('sendEmail.actions.cancel', { defaultValue: 'Cancel' })}
+          </Button>
+          <Button
+            id="schedule-invoice-email"
+            variant="outline"
+            onClick={handleSchedule}
+            disabled={loading || sending || validRecipientCount === 0}
+          >
+            {sending ? t('sendEmail.actions.scheduling', { defaultValue: 'Scheduling...' }) : t('sendEmail.actions.schedule', { defaultValue: 'Schedule' })}
           </Button>
           <Button
             id="send-invoice-email-send"
@@ -208,7 +360,7 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
                           ? `Send ${validRecipientCount} Email`
                           : `Send ${validRecipientCount} Emails`,
                     })
-                  : t('sendEmail.actions.sendFallback', { defaultValue: 'Send Email' })}
+                  : t('sendEmail.actions.sendFallback', { defaultValue: 'Send email' })}
               </>
             )}
           </Button>
@@ -224,7 +376,7 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
         </div>
       ) : (
         <div className="space-y-6">
-          {senders.length > 1 && (
+          {senders.length > 1 && (!algaPayEnabled || deliveryMode !== 'delegated') && (
             <div className="space-y-2">
               <label htmlFor="invoice-email-sender-select" className="text-sm font-medium">
                 {t('sendEmail.fields.from', { defaultValue: 'From' })}
@@ -233,8 +385,72 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
                 id="invoice-email-sender-select"
                 value={senderId}
                 onValueChange={setSenderId}
-                options={buildSenderOptions(senders, effectiveSenderAddress, t('sendEmail.fields.useDefault', { defaultValue: 'Use default' }))}
+                options={buildSenderOptions(senders, effectiveSenderAddress, t('sendEmail.fields.useDefault', { defaultValue: 'Use default sender' }))}
               />
+            </div>
+          )}
+          {algaPayEnabled && (
+            <div className="space-y-3">
+              <div className="space-y-2">
+                <label htmlFor="invoice-email-delivery-mode-select" className="text-sm font-medium">
+                  {t('sendEmail.deliveryMode.label', { defaultValue: 'Delivery method' })}
+                </label>
+                <CustomSelect
+                  id="invoice-email-delivery-mode-select"
+                  value={deliveryMode}
+                  onValueChange={(value) => setDeliveryMode(value as InvoiceEmailDeliveryMode)}
+                  options={[
+                    {
+                      value: 'automatic',
+                      label: t('sendEmail.deliveryMode.automatic', {
+                        defaultValue: 'Automatic (prefer local sender)',
+                      }),
+                    },
+                    {
+                      value: 'local',
+                      label: t('sendEmail.deliveryMode.local', {
+                        defaultValue: 'Local email sender',
+                      }),
+                    },
+                    {
+                      value: 'delegated',
+                      label: t('sendEmail.deliveryMode.delegated', {
+                        defaultValue: 'AlgaPay delegated delivery',
+                      }),
+                    },
+                    {
+                      value: 'nonpayment',
+                      label: t('sendEmail.deliveryMode.nonpayment', {
+                        defaultValue: 'Local email without payment link',
+                      }),
+                    },
+                  ]}
+                />
+              </div>
+              <div className="space-y-1">
+                <label
+                  htmlFor="invoice-email-resend-checkbox"
+                  className="flex items-center gap-2 text-sm font-medium cursor-pointer"
+                >
+                  <input
+                    id="invoice-email-resend-checkbox"
+                    type="checkbox"
+                    checked={isResend}
+                    onChange={(event) => setIsResend(event.target.checked)}
+                    className="h-4 w-4 rounded border-[rgb(var(--color-border-300))] text-primary-600 focus:ring-primary-500"
+                  />
+                  <span>
+                    {t('sendEmail.resend.label', {
+                      defaultValue: 'Send as intentional resend (issues a new delivery)',
+                    })}
+                  </span>
+                </label>
+                <p className="text-xs text-muted-foreground pl-6">
+                  {t('sendEmail.resend.hint', {
+                    defaultValue: 'Leave unchecked to safely retry without duplicating an already-sent invoice.',
+                  })}
+                </p>
+              </div>
             </div>
           )}
           {/* Summary */}
@@ -287,7 +503,7 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
                 <div
                   key={recipient.invoiceId}
                   className={`border rounded-lg p-4 ${
-                    recipient.recipientEmail
+                    recipient.recipientEmail && recipient.invoiceStatus !== 'cancelled'
                       ? 'border-[rgb(var(--color-border-200))] bg-card'
                       : 'border-warning/30 bg-warning/10'
                   }`}
@@ -331,7 +547,16 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
                       ) : null}
 
                       {/* Recipient */}
-                      {recipient.recipientEmail ? (
+                      {recipient.invoiceStatus === 'cancelled' ? (
+                        <div className="flex items-center gap-2 text-sm text-warning">
+                          <AlertCircle className="h-4 w-4" />
+                          <span>
+                            {t('sendEmail.invoiceCancelledRefusal', {
+                              defaultValue: 'This invoice has been voided, so it cannot be emailed.',
+                            })}
+                          </span>
+                        </div>
+                      ) : recipient.recipientEmail ? (
                         <div className="flex items-center gap-2 text-sm">
                           <User className="h-4 w-4 text-muted-foreground" />
                           <span className="font-medium">{recipient.recipientName}</span>
@@ -350,6 +575,47 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
                           </span>
                         </div>
                       )}
+
+                      {recipient.recipientEmail && recipient.invoiceStatus !== 'cancelled' ? (
+                        isAlgaPayDelivery(recipient) ? (
+                          <p className="mt-1 text-xs text-muted-foreground">{algaPayCopiesNote}</p>
+                        ) : (
+                          <InvoiceEmailCopies
+                            invoiceId={recipient.invoiceId}
+                            toEmail={recipient.recipientEmail}
+                            copies={recipient.copies}
+                            overrides={copyOptions[recipient.invoiceId] ?? {}}
+                            onChange={(overrides) =>
+                              setCopyOptions((current) => ({ ...current, [recipient.invoiceId]: overrides }))}
+                            draft={copyDrafts[recipient.invoiceId] ?? ''}
+                            onDraftChange={(draft) =>
+                              setCopyDrafts((current) => ({ ...current, [recipient.invoiceId]: draft }))}
+                          />
+                        )
+                      ) : null}
+
+                      {recipient.invoiceStatus === 'paid' ? (
+                        <div className="flex items-center gap-2 text-sm text-muted-foreground mt-1">
+                          <CheckCircle className="h-4 w-4" />
+                          <span>
+                            {t('sendEmail.paidReceiptNotice', {
+                              defaultValue: 'This invoice is paid — the email will be sent as a paid receipt.',
+                            })}
+                          </span>
+                        </div>
+                      ) : null}
+
+                      {algaPayEnabled && recipient.existingDeliveryStatus ? (
+                        <div
+                          className="text-xs text-muted-foreground mt-1"
+                          data-automation-id={`send-invoice-delivery-status-${recipient.invoiceId}`}
+                        >
+                          {t('sendEmail.resend.previousDelivery', {
+                            status: recipient.existingDeliveryStatus,
+                            defaultValue: `Previous delivery status: ${recipient.existingDeliveryStatus}`,
+                          })}
+                        </div>
+                      ) : null}
 
                       {/* Due Date */}
                       {recipient.dueDate && (
@@ -384,7 +650,7 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
           {/* Custom Message (Optional) */}
           <div className="space-y-2">
             <label className="text-sm font-medium text-[rgb(var(--color-text-700))]">
-              {t('sendEmail.fields.additionalMessage', { defaultValue: 'Additional Message' })}
+              {t('sendEmail.fields.additionalMessage', { defaultValue: 'Additional message' })}
             </label>
             <textarea
               value={customMessage}

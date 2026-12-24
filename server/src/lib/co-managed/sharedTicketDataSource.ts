@@ -192,7 +192,7 @@ export function createCoManagedSharedTicketDataSource(summary: CoManagedSharedWo
   // LEVERAGE: friction shared-ticket-readonly — `readOnly` conflates "no field edits" with "no composer/reply"; an editable shared screen has to unfreeze fields one by one.
   const editable = (edit?.editableFields ?? []) as readonly string[];
   const screen = {
-    readOnly: !edit && !writable, backHref,
+    readOnly: !edit && !writable, backHref, backTo: 'customerTickets' as const,
     liveConversationAuthors: Boolean(conversation),
     ...(edit || writable ? { frozenFields: TICKET_SCREEN_FIELDS.filter(field => !editable.includes(field)) } : {}),
     refresh: () => { if (typeof window !== 'undefined') window.location.reload(); },
@@ -224,7 +224,9 @@ export function createCoManagedSharedTicketDataSource(summary: CoManagedSharedWo
     email: group('email', { getEmailLogsForTicket: none }),
     materials: group('materials', { listTicketMaterials: none }),
     tiles: group('tiles', { getTicketScheduleEntries: none, getTicketInteractions: none, getTicketBillingRollup: nothing,
-      getTicketAppointmentRequests: none, getTicketSlaPolicyName: nothing }),
+      getTicketAppointmentRequests: none, getTicketSlaPolicyName: nothing,
+      // Policy, targets and business hours stay with the tenant that owns them.
+      getTicketSlaDeadlineExplanation: nothing }),
     tags: group('tags', { findTagsByEntityId: none, getTicketPartyDisplayTags: async () => ({ contact: [], client: [] }) }),
     // The owning tenant is foreign: no avatar is ever resolved for it.
     avatars: group('avatars', { getUserAvatarUrlsBatchAction: async () => ({}), getTeamAvatarUrlsBatchAction: async () => ({}), getContactAvatarUrlAction: nothing }),

@@ -1,12 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The client-scope create gate needs a real connection; it is covered by the T008 integration test.
-vi.mock('@alga-psa/authorization/recordCreateAuthorization', () => ({ assertRecordCreateAllowed: vi.fn(async () => undefined) }));
+// The create command's gate and duplicate lookup need a real connection; they are covered by the
+// contactCreateCommand integration tests. Here the command only hands the input on to the mocked model.
+vi.mock('@alga-psa/shared/models/contactCreateCommand', () => ({
+  assertContactCreateAllowed: vi.fn(async () => undefined),
+  isContactEmailInUseError: (error: unknown) => (error as { code?: unknown } | null)?.code === 'CONTACT_EMAIL_IN_USE',
+  createContactAs: (trx: unknown, { tenant, input }: { tenant: string; input: unknown }) => (globalThis as any).__createContactMock(input, tenant, trx),
+}));
 
 const createTenantKnexMock = vi.fn(async () => ({ knex: {} as any }));
 const withTransactionMock = vi.fn();
 const assertMspPermissionMock = vi.fn();
 const createContactMock = vi.fn();
+(globalThis as any).__createContactMock = (...args: any[]) => createContactMock(...args);
 const getContactByIdMock = vi.fn();
 const updateContactMock = vi.fn();
 
@@ -121,6 +128,32 @@ describe('contact action email conflict handling', () => {
         { email_address: 'billing@example.com', canonical_type: 'work' },
       ],
     })).resolves.toEqual({
+      success: false,
+      error: 'EMAIL_EXISTS: A contact with this email address already exists in the system',
+    });
+  });
+
+  it('F014: maps the create command\'s in-use refusal to the generic text and a stable key, naming no one', async () => {
+    createContactMock.mockRejectedValueOnce(Object.assign(
+      new Error('EMAIL_EXISTS: This email address is already in use'),
+      { code: 'CONTACT_EMAIL_IN_USE' },
+    ));
+
+    await expect(addContact({
+      full_name: 'Alice Example',
+      email: 'alice@example.com',
+    })).resolves.toEqual({
+      success: false,
+      error: 'EMAIL_EXISTS: This email address is already in use.',
+      errorKey: 'msp/contacts:errors.contact.emailInUse',
+    });
+  });
+
+  it('keeps an in-scope duplicate on the plain EMAIL_EXISTS result, with no key', async () => {
+    createContactMock.mockRejectedValueOnce(new Error('EMAIL_EXISTS: A contact with this email address already exists in the system'));
+
+    const result = await addContact({ full_name: 'Alice Example', email: 'alice@example.com' });
+    expect(result).toEqual({
       success: false,
       error: 'EMAIL_EXISTS: A contact with this email address already exists in the system',
     });

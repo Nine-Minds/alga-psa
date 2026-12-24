@@ -43,9 +43,9 @@ export class Dashboard {
     this.reportsSection = page.locator('[data-testid="reports-section"], .reports-widget');
 
     // Quick actions
-    this.createTicketButton = page.locator('button:has-text("Create Ticket"), button:has-text("New Ticket")');
+    this.createTicketButton = page.locator('button:has-text("Create ticket"), button:has-text("New Ticket")');
     this.addClientButton = page.locator('button:has-text("Add Client"), button:has-text("New Client")');
-    this.newProjectButton = page.locator('button:has-text("New Project"), button:has-text("Create Project")');
+    this.newProjectButton = page.locator('button:has-text("New Project"), button:has-text("Create project")');
   }
 
   /**

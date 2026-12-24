@@ -322,9 +322,11 @@ describe('BentoTimelineTile composer heading', () => {
   it('keeps the client heading when the resolution toggle is on', () => {
     renderTimeline();
 
-    fireEvent.click(screen.getByRole('switch', { name: 'Mark as Resolution' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Mark as resolution' }));
     expect(screen.getByText('Reply to Andrew')).toBeInTheDocument();
-    expect(document.getElementById('ticket-timeline-composer-resolution-options')).not.toBeNull();
+    // The close-status select folded into the always-present "status after
+    // posting" options row, which carries the closed statuses now.
+    expect(document.getElementById('ticket-timeline-composer-status-after-posting-options')).not.toBeNull();
   });
 
   it.each([
@@ -335,7 +337,7 @@ describe('BentoTimelineTile composer heading', () => {
     renderTimeline({ onAddNewComment });
 
     fireEvent.click(screen.getByRole('button', { name: visibility }));
-    fireEvent.click(screen.getByRole('switch', { name: 'Mark as Resolution' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Mark as resolution' }));
     fireEvent.click(screen.getByTestId('composer-editor'));
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
 
@@ -348,7 +350,7 @@ describe('BentoTimelineTile composer heading', () => {
     const onAddNewComment = vi.fn().mockResolvedValue(true);
     renderTimeline({ onAddNewComment });
 
-    fireEvent.click(screen.getByRole('switch', { name: 'Mark as Resolution' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Mark as resolution' }));
     fireEvent.click(screen.getByTestId('composer-editor'));
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
 
@@ -357,7 +359,7 @@ describe('BentoTimelineTile composer heading', () => {
       expect(document.getElementById('ticket-timeline-composer')).toBeNull();
     });
     fireEvent.click(document.getElementById('ticket-timeline-add-comment-btn')!);
-    expect(screen.getByRole('switch', { name: 'Mark as Resolution' })).toHaveAttribute(
+    expect(screen.getByRole('switch', { name: 'Mark as resolution' })).toHaveAttribute(
       'aria-checked',
       'false',
     );

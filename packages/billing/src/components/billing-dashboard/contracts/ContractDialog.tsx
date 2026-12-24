@@ -1,7 +1,7 @@
 'use client'
 
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -9,17 +9,15 @@ import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { IContract } from '@alga-psa/types';
-import { createContract, updateContract } from '@alga-psa/billing/actions/contractActions';
-import { copyPresetToContractLine } from '@alga-psa/billing/actions/contractLinePresetActions';
+import { saveQuickAddContract } from '@alga-psa/billing/actions/contractWizardActions';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
+import { dateToString } from '@alga-psa/ui/lib/dateInput';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { IClient } from '@alga-psa/types';
-import { createClientContractForBilling, getClientByIdForBilling } from '@alga-psa/billing/actions/billingClientsActions';
-import { useBillingFrequencyOptions } from '@alga-psa/billing/hooks/useBillingEnumOptions';
 import { CURRENCY_OPTIONS } from '@alga-psa/core';
-import { HelpCircle, Info, Coins } from 'lucide-react';
+import { HelpCircle, Coins } from 'lucide-react';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { BillingProfilePicker } from '@alga-psa/ui/components/BillingProfilePicker';
 import { getClientBillingProfilesForBilling } from '@alga-psa/billing/actions/billingProfileActions';
@@ -34,6 +32,12 @@ import {
 import { useBillingClient } from '../../../hooks/useBillingClient';
 import { ContractLinePresetPicker } from './ContractLinePresetPicker';
 import { useContractLinePresetSelection } from './useContractLinePresetSelection';
+import {
+  ClientCadenceCycleUnavailableNotice,
+  ClientCadenceFrequencyNotice,
+  useClientCadenceFrequencyIntentMessage,
+} from './ClientCadenceFrequencyNotice';
+import { DivergentPresetFrequencyChoice, divergentPresetFrequencyBlocker } from './DivergentPresetFrequencyChoice';
 
 const isReturnedActionError = (value: unknown) =>
   isActionMessageError(value) || isActionPermissionError(value);
@@ -62,7 +66,6 @@ export function ContractDialog({
   const { t } = useTranslation('msp/contracts');
   const { symbol } = useCurrencyFormat();
   const { renderQuickAddClient } = useQuickAddClient();
-  const billingFrequencyOptions = useBillingFrequencyOptions();
   const renewalModeOptions = [
     { value: 'manual', label: t('renewal.modes.manual', { defaultValue: 'Manual renewal' }) },
     { value: 'auto', label: t('renewal.modes.auto', { defaultValue: 'Auto-renew' }) },
@@ -84,6 +87,8 @@ export function ContractDialog({
   const [status, setStatus] = useState<string>(editingContract?.status ?? 'active');
   const [clientId, setClientId] = useState<string>(initialClientId ?? '');
   const [billingProfileId, setBillingProfileId] = useState<string | null>(null);
+  // Quick-add lines invoice on the client's billing schedule, so the contract's
+  // frequency IS the client's cycle — never a separate choice the engine ignores.
   const [billingFrequency, setBillingFrequency] = useState<string>('monthly');
   const [startDate, setStartDate] = useState<Date | null>(null);
   const [endDate, setEndDate] = useState<Date | null>(null);
@@ -97,13 +102,27 @@ export function ContractDialog({
   const [poAmount, setPoAmount] = useState<number | undefined>(undefined);
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
   const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
+  // One save per click: the second submit of a double-click used to create a
+  // second contract. The ref holds within a single tick, before React re-renders
+  // the disabled buttons.
+  const [isSaving, setIsSaving] = useState(false);
+  const savingRef = useRef(false);
   const [filterState, setFilterState] = useState<'all' | 'active' | 'inactive'>('active');
   const [clientTypeFilter, setClientTypeFilter] = useState<'all' | 'company' | 'individual'>('all');
   const [isQuickAddClientOpen, setIsQuickAddClientOpen] = useState(false);
 
+  // The selected client (currency source), looked up by id; the picker searches the server.
+  const { client: selectedClient, isLoading: isLoadingSelectedClient, prime: primeSelectedClient } =
+    useBillingClient(clientId || null);
+  // What the engine will bill these lines on. A subject without `billing:read`
+  // gets the client row with its billing columns stripped, so this can be null
+  // even for a client that has a cycle (see the PR body's known gaps).
+  const clientBillingCycle = selectedClient?.billing_cycle ?? null;
+
   // Contract line preset selection, rate editing and overrides (shared with
   // AddContractLinesDialog).
   const presetSelection = useContractLinePresetSelection({
+    frequencyApprovalContext: JSON.stringify([clientId, clientBillingCycle]),
     onActionError: (message) => setValidationErrors([message]),
   });
   const {
@@ -114,9 +133,22 @@ export function ContractDialog({
     reset: resetPresetSelection,
   } = presetSelection;
 
-  // The selected client (currency source), looked up by id; the picker searches the server.
-  const { client: selectedClient, isLoading: isLoadingSelectedClient, prime: primeSelectedClient } =
-    useBillingClient(clientId || null);
+  const intentMessage = useClientCadenceFrequencyIntentMessage();
+  // Frequency approval needs the client cycle before the atomic save starts.
+  const isClientCycleUnknown = Boolean(clientId) && (isLoadingSelectedClient || !clientBillingCycle);
+  // Settled and still unreadable: Save stays disabled, so say why rather than
+  // leaving a greyed-out button with no reason.
+  const isClientCycleUnreadable = isClientCycleUnknown && !isLoadingSelectedClient;
+  // The "lines follow the client's billing schedule" notice is true only for the
+  // presets that actually do, AFTER the divergent-frequency choices below: a
+  // preset stored `cadence_owner='contract'` copies through at its own frequency
+  // (contractLinePresetActions), and so does a client-cadence preset the user
+  // sent to the contract's own schedule — for either one the notice would
+  // describe the opposite of what will be billed.
+  const selectedPresetCadence = presetSelection.selectedPresetCadence(clientBillingCycle);
+  const selectedClientCadencePresets = selectedPresetCadence.clientCadence;
+  const selectedContractCadencePresetCount = selectedPresetCadence.contractCadence.length;
+  const isSaveBlocked = !contractName.trim() || !clientId || isClientCycleUnknown || isSaving;
 
   // Load contract line presets when the dialog opens
   useEffect(() => {
@@ -146,6 +178,10 @@ export function ContractDialog({
 
   const handleSubmit = async (e: React.FormEvent, saveAsActive: boolean = true) => {
     e.preventDefault();
+    if (isClientCycleUnknown) return;
+    // A save already in flight owns this dialog; a second submit would create a
+    // second contract.
+    if (savingRef.current) return;
     setHasAttemptedSubmit(true);
 
     // Validate form
@@ -201,82 +237,50 @@ export function ContractDialog({
       return;
     }
 
+    // Ask for frequency approval before the atomic save; server validation
+    // remains the transactional backstop if a preset or cycle has changed.
+    const divergentBlocker = divergentPresetFrequencyBlocker(presetSelection, clientBillingCycle);
+    if (divergentBlocker) {
+      setValidationErrors([`${divergentBlocker.presetName}: ${intentMessage(divergentBlocker.intent)}`]);
+      return;
+    }
+
     setValidationErrors([]);
+    savingRef.current = true;
+    setIsSaving(true);
 
     try {
-      // Get currency code from client or editing contract
-      let currencySource: IClient | null = selectedClient;
-      if (!editingContract?.currency_code && !currencySource && isLoadingSelectedClient) {
-        // Submitted before the by-id lookup returned: read it now rather than default to USD.
-        const lookedUp = await getClientByIdForBilling(clientId);
-        if (isReturnedActionError(lookedUp)) {
-          setValidationErrors([getErrorMessage(lookedUp)]);
-          return;
-        }
-        currencySource = lookedUp;
-      }
-      const currencyCode = editingContract?.currency_code || currencySource?.default_currency_code || 'USD';
-
-      // Create the contract (without client-specific fields)
-      const contractData: Omit<IContract, 'contract_id' | 'tenant' | 'created_at' | 'updated_at'> = {
+      // One transactional save: the contract header, the selected presets as
+      // contract lines, and the client assignment with its dates, renewal
+      // settings, PO fields and billing profile. The dates are sent as the
+      // local calendar days the pickers show, not a UTC-shifted ISO slice.
+      const saved = await saveQuickAddContract({
+        contract_id: editingContract?.contract_id,
         contract_name: contractName,
-        contract_description: contractDescription || undefined,
-        owner_client_id: clientId,
+        description: contractDescription || null,
+        client_id: clientId,
+        billing_profile_id: billingProfileId,
         billing_frequency: billingFrequency,
-        is_active: saveAsActive,
-        status: (saveAsActive ? 'active' : 'draft') as 'active' | 'draft',
-        is_template: false,
-        currency_code: currencyCode,
-      };
-
-      let contract: IContract | null = null;
-      if (editingContract?.contract_id) {
-        contract = await updateContract(editingContract.contract_id, contractData);
-      } else {
-        contract = await createContract(contractData);
-      }
-      if (isReturnedActionError(contract)) {
-        setValidationErrors([getErrorMessage(contract)]);
+        start_date: dateToString(startDate),
+        end_date: endDate ? dateToString(endDate) : null,
+        use_tenant_renewal_defaults: useTenantRenewalDefaults,
+        renewal_mode: useTenantRenewalDefaults ? undefined : renewalMode,
+        notice_period_days:
+          !useTenantRenewalDefaults && renewalMode !== 'none' ? parsedNoticePeriodDays : undefined,
+        renewal_term_months:
+          !useTenantRenewalDefaults && renewalMode === 'auto' ? parsedRenewalTermMonths : undefined,
+        po_required: poRequired,
+        po_number: poRequired ? poNumber : null,
+        po_amount: poRequired ? poAmount : null,
+        preset_lines: Array.from(selectedContractLinePresetIds).map((presetId) => ({
+          preset_id: presetId,
+          overrides: buildPresetOverrides(presetId),
+        })),
+        save_as_active: saveAsActive,
+      });
+      if (isReturnedActionError(saved)) {
+        setValidationErrors([getErrorMessage(saved)]);
         return;
-      }
-
-      // Add selected contract line presets to the contract (copy them into actual contract lines)
-      if (contract && selectedContractLinePresetIds.size > 0) {
-        const copyResults = await Promise.all(
-          Array.from(selectedContractLinePresetIds).map(presetId =>
-            copyPresetToContractLine(contract!.contract_id, presetId, buildPresetOverrides(presetId))
-          )
-        );
-        const expectedCopyError = copyResults.find(isReturnedActionError);
-        if (expectedCopyError) {
-          setValidationErrors([getErrorMessage(expectedCopyError)]);
-          return;
-        }
-      }
-
-      // Then create the client contract assignment with PO fields
-      if (contract && clientId && startDate) {
-        const assignmentResult = await createClientContractForBilling({
-          client_id: clientId,
-          contract_id: contract.contract_id,
-          billing_profile_id: billingProfileId,
-          start_date: startDate.toISOString().split('T')[0],
-          end_date: endDate ? endDate.toISOString().split('T')[0] : null,
-          is_active: saveAsActive,
-          use_tenant_renewal_defaults: useTenantRenewalDefaults,
-          renewal_mode: useTenantRenewalDefaults ? undefined : renewalMode,
-          notice_period_days:
-            !useTenantRenewalDefaults && renewalMode !== 'none' ? parsedNoticePeriodDays : undefined,
-          renewal_term_months:
-            !useTenantRenewalDefaults && renewalMode === 'auto' ? parsedRenewalTermMonths : undefined,
-          po_required: poRequired,
-          po_number: poRequired ? poNumber : null,
-          po_amount: poRequired ? poAmount : null,
-        });
-        if (isReturnedActionError(assignmentResult)) {
-          setValidationErrors([getErrorMessage(assignmentResult)]);
-          return;
-        }
       }
 
       resetForm();
@@ -291,6 +295,9 @@ export function ContractDialog({
         ? error.message
         : t('contractDialog.validation.failedToSave', { defaultValue: 'Failed to save contract' });
       setValidationErrors([errorMessage]);
+    } finally {
+      savingRef.current = false;
+      setIsSaving(false);
     }
   };
 
@@ -324,6 +331,15 @@ export function ContractDialog({
   };
 
   // LEVERAGE: pattern contract-currency-resolution — contract currency falls back to client default then USD; repeated across dialogs
+  // Quick-add creates client-cadence lines: the frequency the engine will bill
+  // on is the client's cycle, so the header records that and never a value the
+  // engine would ignore.
+  useEffect(() => {
+    if (clientBillingCycle && billingFrequency !== clientBillingCycle) {
+      setBillingFrequency(clientBillingCycle);
+    }
+  }, [clientBillingCycle, billingFrequency]);
+
   const resolvedContractCurrency =
     editingContract?.currency_code ||
     selectedClient?.default_currency_code ||
@@ -347,8 +363,8 @@ export function ContractDialog({
         isOpen={open || !!editingContract}
         onClose={handleClose}
         title={editingContract
-          ? t('contractDialog.title.edit', { defaultValue: 'Edit Contract' })
-          : t('contractDialog.title.create', { defaultValue: 'Create Contract' })}
+          ? t('contractDialog.title.edit', { defaultValue: 'Edit contract' })
+          : t('contractDialog.title.create', { defaultValue: 'Create contract' })}
         className="max-w-3xl max-h-[90vh]"
         disableFocusTrap
         footer={(
@@ -366,20 +382,21 @@ export function ContractDialog({
               type="button"
               variant="secondary"
               onClick={(e) => void handleSubmit(e, false)}
-              className={!contractName.trim() || !clientId ? 'opacity-50' : ''}
+              disabled={isSaveBlocked}
+              className={isSaveBlocked ? 'opacity-50' : ''}
             >
-              {t('contractDialog.actions.saveAsDraft', { defaultValue: 'Save as Draft' })}
+              {t('contractDialog.actions.saveAsDraft', { defaultValue: 'Save as draft' })}
             </Button>
             <Button
               id="save-contract-btn"
               type="button"
               onClick={() => (document.getElementById('contract-dialog-form') as HTMLFormElement | null)?.requestSubmit()}
-              disabled={!contractName.trim() || !clientId}
-              className={(!contractName.trim() || !clientId) ? 'opacity-50' : ''}
+              disabled={isSaveBlocked}
+              className={isSaveBlocked ? 'opacity-50' : ''}
             >
               {editingContract
-                ? t('contractDialog.actions.updateContract', { defaultValue: 'Update Contract' })
-                : t('contractDialog.actions.createContract', { defaultValue: 'Create Contract' })}
+                ? t('contractDialog.actions.updateContract', { defaultValue: 'Update contract' })
+                : t('contractDialog.actions.createContract', { defaultValue: 'Create contract' })}
             </Button>
           </div>
         )}
@@ -402,6 +419,10 @@ export function ContractDialog({
                 </AlertDescription>
               </Alert>
             )}
+
+            {isClientCycleUnreadable ? (
+              <ClientCadenceCycleUnavailableNotice automationId="contract-dialog-client-cycle-unavailable" />
+            ) : null}
 
             {/* Client Selection */}
             <div>
@@ -440,7 +461,7 @@ export function ContractDialog({
               loadProfiles={loadBillingProfiles}
               value={billingProfileId}
               onChange={setBillingProfileId}
-              label={t('contractDialog.form.billingProfileLabel', { defaultValue: 'Billing Profile' })}
+              label={t('contractDialog.form.billingProfileLabel', { defaultValue: 'Billing profile' })}
               unassignedLabel={t('contractDialog.form.billingProfileNone', {
                 defaultValue: "Use the client's default profile",
               })}
@@ -453,7 +474,7 @@ export function ContractDialog({
             {/* Contract Name */}
             <div>
               <Label htmlFor="contract-name">
-                {t('contractDialog.form.contractNameLabel', { defaultValue: 'Contract Name *' })}
+                {t('contractDialog.form.contractNameLabel', { defaultValue: 'Contract name *' })}
               </Label>
               <Input
                 id="contract-name"
@@ -464,32 +485,39 @@ export function ContractDialog({
                   clearErrorIfSubmitted();
                 }}
                 placeholder={t('contractDialog.form.contractNamePlaceholder', {
-                  defaultValue: 'e.g., Standard MSP Services',
+                  defaultValue: 'e.g., Standard MSP services',
                 })}
                 required
                 className={hasAttemptedSubmit && !contractName.trim() ? 'border-red-500' : ''}
               />
             </div>
 
-            {/* Billing Frequency */}
-            <div>
-              <Label htmlFor="billing-frequency">
-                {t('contractDialog.form.billingFrequencyLabel', { defaultValue: 'Billing Frequency *' })}
-              </Label>
-              <CustomSelect
-                id="billing-frequency"
-                options={billingFrequencyOptions}
-                onValueChange={(value: string) => {
-                  setBillingFrequency(value);
-                  clearErrorIfSubmitted();
-                }}
-                value={billingFrequency}
-                placeholder={t('contractDialog.form.billingFrequencyPlaceholder', {
-                  defaultValue: 'Select billing frequency',
-                })}
-                className="w-full"
-              />
-            </div>
+            {/* Billing Frequency. A quick-add line that invoices on the client's
+                billing schedule is billed one client period at a time and the
+                engine never reads its frequency, so there is nothing to choose.
+                Shown only while such a line is actually selected: a preset
+                stored on the contract's own cadence copies at its own
+                frequency, and the notice would be false for it. */}
+            {selectedClientCadencePresets.length > 0 ? (
+              <div>
+                <ClientCadenceFrequencyNotice
+                  clientBillingCycle={clientBillingCycle ?? null}
+                  // Quick add has no cadence control of its own, so the pointer
+                  // names the screen that does rather than a control that is not here.
+                  pointerTarget="contract-wizard"
+                  automationId="contract-dialog-client-cadence-frequency"
+                />
+                {selectedContractCadencePresetCount > 0 ? (
+                  <p className="mt-1 text-xs text-[rgb(var(--color-text-400))]">
+                    {t('contractDialog.form.contractCadencePresetsKeepFrequency', {
+                      defaultValue:
+                        'Selected lines on the contract\'s own schedule ({{lineCount}}) keep their own frequency.',
+                      lineCount: selectedContractCadencePresetCount,
+                    })}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
 
             {/* Currency */}
             <div>
@@ -522,7 +550,7 @@ export function ContractDialog({
             {/* Start Date */}
             <div>
               <Label htmlFor="start_date">
-                {t('contractDialog.form.startDateLabel', { defaultValue: 'Start Date *' })}
+                {t('contractDialog.form.startDateLabel', { defaultValue: 'Start date *' })}
               </Label>
               <DatePicker
                 value={startDate ?? undefined}
@@ -538,7 +566,7 @@ export function ContractDialog({
             <div>
               <div className="flex items-center gap-2">
                 <Label htmlFor="end_date">
-                  {t('contractDialog.form.endDateLabel', { defaultValue: 'End Date (Optional)' })}
+                  {t('contractDialog.form.endDateLabel', { defaultValue: 'End date (optional)' })}
                 </Label>
                 <Tooltip content={t('contractDialog.form.endDateHint', {
                   defaultValue: 'Leave blank for ongoing contracts that don\'t have a fixed end date.',
@@ -556,7 +584,7 @@ export function ContractDialog({
             <div className="border rounded-md p-4 space-y-3 bg-[rgb(var(--color-border-50))]">
               <div>
                 <h4 className="text-sm font-semibold">
-                  {t('contractDialog.form.renewalSettingsTitle', { defaultValue: 'Renewal Settings' })}
+                  {t('contractDialog.form.renewalSettingsTitle', { defaultValue: 'Renewal settings' })}
                 </h4>
                 <p className="text-xs text-muted-foreground">
                   {t('contractDialog.form.renewalSettingsDescription', {
@@ -569,7 +597,7 @@ export function ContractDialog({
                 <div className="space-y-1">
                   <Label htmlFor="quick-add-use-tenant-renewal-defaults" className="text-xs font-medium">
                     {t('contractDialog.form.useTenantDefaultsLabel', {
-                      defaultValue: 'Use Tenant Renewal Defaults',
+                      defaultValue: 'Use tenant renewal defaults',
                     })}
                   </Label>
                   <p className="text-xs text-muted-foreground">
@@ -588,7 +616,7 @@ export function ContractDialog({
               {!useTenantRenewalDefaults && (
                 <div className="space-y-2">
                   <Label htmlFor="quick-add-renewal-mode">
-                    {t('renewal.labels.mode', { defaultValue: 'Renewal Mode' })}
+                    {t('renewal.labels.mode', { defaultValue: 'Renewal mode' })}
                   </Label>
                   <CustomSelect
                     id="quick-add-renewal-mode"
@@ -606,7 +634,7 @@ export function ContractDialog({
               {!useTenantRenewalDefaults && renewalMode !== 'none' && (
                 <div className="space-y-2">
                   <Label htmlFor="quick-add-notice-period-days">
-                    {t('contractDialog.form.noticePeriodLabel', { defaultValue: 'Notice Period (Days)' })}
+                    {t('contractDialog.form.noticePeriodLabel', { defaultValue: 'Notice period (days)' })}
                   </Label>
                   <Input
                     id="quick-add-notice-period-days"
@@ -625,7 +653,7 @@ export function ContractDialog({
               {!useTenantRenewalDefaults && renewalMode === 'auto' && (
                 <div className="space-y-2">
                   <Label htmlFor="quick-add-renewal-term-months">
-                    {t('contractDialog.form.renewalTermLabel', { defaultValue: 'Renewal Term (Months)' })}
+                    {t('contractDialog.form.renewalTermLabel', { defaultValue: 'Renewal term (months)' })}
                   </Label>
                   <Input
                     id="quick-add-renewal-term-months"
@@ -645,7 +673,7 @@ export function ContractDialog({
             {/* Description */}
             <div>
               <Label htmlFor="contract_description">
-                {t('contractDialog.form.descriptionLabel', { defaultValue: 'Description (Optional)' })}
+                {t('contractDialog.form.descriptionLabel', { defaultValue: 'Description (optional)' })}
               </Label>
               <TextArea
                 id="contract-description"
@@ -662,7 +690,7 @@ export function ContractDialog({
             <div className="border-t pt-4 space-y-3">
               <div className="flex items-center gap-2">
                 <Label>
-                  {t('contractDialog.presets.heading', { defaultValue: 'Contract Line Presets (Optional)' })}
+                  {t('contractDialog.presets.heading', { defaultValue: 'Contract line presets (optional)' })}
                 </Label>
                 <Tooltip content={t('contractDialog.presets.headingTooltip', {
                   defaultValue: 'Select contract line presets to copy into this contract. You can add more later.',
@@ -716,6 +744,12 @@ export function ContractDialog({
                     })}
                 </div>
               )}
+
+              <DivergentPresetFrequencyChoice
+                presetSelection={presetSelection}
+                clientBillingCycle={clientBillingCycle ?? null}
+                currencyCode={resolvedContractCurrency}
+              />
             </div>
 
             {/* Purchase Order Section */}
@@ -725,7 +759,7 @@ export function ContractDialog({
                   <div className="flex items-center gap-2">
                     <Label htmlFor="po_required" className="text-sm font-medium">
                       {t('contractDialog.po.requirePurchaseOrder', {
-                        defaultValue: 'Require Purchase Order',
+                        defaultValue: 'Require purchase order',
                       })}
                     </Label>
                     <Tooltip content={t('contractDialog.po.requirePurchaseOrderTooltip', {
@@ -742,27 +776,12 @@ export function ContractDialog({
                 />
               </div>
 
-              {/* Coming Soon Notice */}
-              {poRequired && (
-                <Alert variant="info">
-                  <Info className="h-4 w-4" />
-                  <AlertDescription className="text-xs">
-                    <span className="font-medium">
-                      {t('contractDialog.po.noteLabel', { defaultValue: 'Note:' })}
-                    </span>{' '}
-                    {t('contractDialog.po.comingSoon', {
-                      defaultValue: 'Invoice integration coming soon. Settings will be saved but PO enforcement won\'t be active until a future release.',
-                    })}
-                  </AlertDescription>
-                </Alert>
-              )}
-
               {/* PO Fields */}
               {poRequired && (
                 <div className="space-y-3 pl-4 border-l-2 border-blue-200">
                   <div>
                     <Label htmlFor="po_number">
-                      {t('contractDialog.po.numberLabel', { defaultValue: 'PO Number *' })}
+                      {t('contractDialog.po.numberLabel', { defaultValue: 'PO number *' })}
                     </Label>
                     <Input
                       id="po_number"
@@ -781,7 +800,7 @@ export function ContractDialog({
 
                   <div>
                     <Label htmlFor="po_amount">
-                      {t('contractDialog.po.amountLabel', { defaultValue: 'PO Amount (Optional)' })}
+                      {t('contractDialog.po.amountLabel', { defaultValue: 'PO amount (optional)' })}
                     </Label>
                     <Input
                       leadingAdornment={symbol(resolvedContractCurrency)}

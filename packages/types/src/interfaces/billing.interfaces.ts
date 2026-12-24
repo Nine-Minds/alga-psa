@@ -88,6 +88,9 @@ export interface IUserCostRate extends TenantEntity {
 }
 
 export interface IFixedPriceCharge extends IBillingCharge, TenantEntity {
+  /** One-time ticket charge, not a recurring contract obligation. */
+  ticket_fixed_fee_id?: string;
+  ticket_fixed_fee_updated_at?: string;
   serviceId?: string;
   serviceName: string;
   quantity: number;
@@ -231,6 +234,13 @@ export interface IBillingCharge extends TenantEntity {
   tax_rate: number;
   tax_region?: string;
   is_taxable?: boolean;
+  /**
+   * True when the engine deliberately treats this charge as non-taxable by
+   * configuration (e.g. a project milestone marked non-taxable), as opposed to
+   * a service that merely has no internal tax rate. Delegated-tax invoices keep
+   * such lines non-taxable.
+   */
+  non_taxable_explicit?: boolean;
   client_contract_id?: string; // Reference to the client contract assignment
   contract_name?: string; // Contract name
   location_id?: string | null;
@@ -452,6 +462,47 @@ export interface IBillingResult extends TenantEntity {
    * listed.
    */
   fixedLineBlockers?: IFixedLineBlocker[];
+  /**
+   * Dependent-only marketplace billing holds (EE) for explicitly bound contract
+   * items whose required quantity or derived-price evidence was unavailable,
+   * stale, overlapping, or had conflicting identity claims. Absent when no
+   * active derived holds exist (and always absent in CE).
+   */
+  marketplaceBillingHolds?: IMarketplaceBillingHold[];
+}
+
+export interface IMarketplaceBillingHoldReason {
+  readonly code: string;
+  readonly message: string;
+  readonly affectsQuantityMutation: boolean;
+  readonly affectsDerivedCharge: boolean;
+  readonly evidenceRefs: readonly string[];
+  readonly conflictingSubjectKeys?: readonly string[];
+  readonly candidateClientIds?: readonly string[];
+  readonly overlappingBindingIds?: readonly string[];
+}
+
+export interface IMarketplaceBillingHold {
+  readonly bindingId: string;
+  readonly clientId: string;
+  readonly clientContractId: string;
+  readonly contractLineId: string;
+  readonly serviceId: string;
+  readonly configId: string | null;
+  readonly quantityAuthority: 'cost_only' | 'contracted' | 'procured' | 'assigned';
+  readonly measure: string;
+  readonly unitOfMeasure: string;
+  readonly periodStart: string;
+  readonly periodEnd: string;
+  readonly isHeld: boolean;
+  readonly quantityMutationHeld: boolean;
+  readonly derivedChargeHeld: boolean;
+  readonly eligibleForBilling: boolean;
+  readonly holdReasons: readonly IMarketplaceBillingHoldReason[];
+  readonly lastGoodEvidence: {
+    readonly quantity: Record<string, unknown> | null;
+    readonly price: Record<string, unknown> | null;
+  };
 }
 
 export type FixedLineBlockerCode =
@@ -503,6 +554,12 @@ export interface IClientContractLine extends TenantEntity {
   billing_profile_id?: string | null;
   /** client_contracts.billing_profile_id — step 3 of the resolution chain. */
   contract_billing_profile_id?: string | null;
+  /**
+   * `clients.billing_cycle` of the owning client, when the reader joined it.
+   * Under client cadence this — not `billing_frequency` — is the period the
+   * line is billed on, so a screen that states a frequency needs it.
+   */
+  client_billing_cycle?: string | null;
 }
 
 export interface IClientContractLineCycle extends TenantEntity {
@@ -540,6 +597,7 @@ export interface IProductCharge extends IBillingCharge, TenantEntity {
   type: 'product';
   material_source_type?: 'ticket' | 'project';
   material_source_id?: string;
+  material_source_updated_at?: string;
 }
 
 /**
@@ -622,6 +680,12 @@ export interface IServicePrice extends TenantEntity {
   effective_date?: string | null;
   /** Explicit primary order within the price's window; 0 is the primary price. */
   display_order?: number;
+  /** The price book this row belongs to; null for a one-off catalog price change. */
+  price_book_id?: string | null;
+  /** A dated stop marker; prior effective prices remain available to started periods. */
+  is_retired?: boolean;
+  /** The user who wrote the row, when known. */
+  created_by?: string | null;
   created_at?: ISO8601String;
   updated_at?: ISO8601String;
 }
@@ -631,7 +695,7 @@ export interface IService extends TenantEntity {
   service_name: string;
   custom_service_type_id: string;   // FK to service_types (now required)
   billing_method: 'fixed' | 'hourly' | 'usage'; // Billing method specific to this service instance (Now required)
-  default_rate: number; // Convenience field: primary rate (typically first/USD price)
+  default_rate: number | null; // Convenience field: primary rate (typically first/USD price). Null: the item has no catalog price yet.
   category_id: string | null;
   unit_of_measure: string;
   unit_code?: string | null;
@@ -857,6 +921,7 @@ export interface IProductCharge extends IBillingCharge, TenantEntity {
   total: number;
   material_source_type?: 'ticket' | 'project';
   material_source_id?: string;
+  material_source_updated_at?: string;
 }
 
 /**

@@ -2,7 +2,6 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react'; // Added useCallback
-import { Card, Box } from '@radix-ui/themes';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Plus, MoreVertical, Settings } from 'lucide-react';
@@ -45,9 +44,9 @@ const isReturnedActionError = (value: unknown) =>
 
 // Define billing method options
 const BILLING_METHOD_OPTIONS: Array<{ value: 'fixed' | 'hourly' | 'usage'; labelKey: string; defaultLabel: string }> = [
-  { value: 'fixed', labelKey: 'services.generic.billingMethod.fixed', defaultLabel: 'Fixed Price' },
+  { value: 'fixed', labelKey: 'services.generic.billingMethod.fixed', defaultLabel: 'Fixed price' },
   { value: 'hourly', labelKey: 'services.generic.billingMethod.hourly', defaultLabel: 'Hourly' },
-  { value: 'usage', labelKey: 'services.generic.billingMethod.usage', defaultLabel: 'Usage Based' }
+  { value: 'usage', labelKey: 'services.generic.billingMethod.usage', defaultLabel: 'Usage based' }
 ];
 
 interface GenericPlanServicesListProps {
@@ -68,7 +67,7 @@ interface EnhancedPlanService extends IContractLineService {
   service_type_name?: string; // Changed from service_category
   billing_method?: 'fixed' | 'hourly' | 'usage' | null;
   unit_of_measure?: string;
-  default_rate?: number;
+  default_rate?: number | null;
 }
 
 const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contractLineId, onServicesChanged, disableEditing = false, currencyCode }) => {
@@ -162,7 +161,7 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
           configuration: configInfo.configuration,
           configurationType: configInfo.configuration.configuration_type,
           typeConfig: configInfo.typeConfig, // Include type-specific config
-          service_name: configInfo.service.service_name || t('services.generic.unknownService', { defaultValue: 'Unknown Service' }),
+          service_name: configInfo.service.service_name || t('services.generic.unknownService', { defaultValue: 'Unknown service' }),
           service_type_name: configInfo.service.service_type_name || t('common.notAvailable', { defaultValue: 'N/A' }), // Use directly from joined data
           billing_method: configInfo.service.billing_method,
           unit_of_measure: configInfo.service.unit_of_measure || t('common.notAvailable', { defaultValue: 'N/A' }),
@@ -197,7 +196,7 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
         const customRate = customRates[serviceId];
         if (!customRate || parseFloat(customRate) <= 0) {
           setError(t('services.generic.errors.enterRateForService', {
-            defaultValue: 'Please enter a rate for "{{serviceName}}" (no usable {{currency}} catalog rate configured)',
+            defaultValue: 'Please enter a rate for "{{serviceName}}" (no {{currency}} price configured)',
             serviceName: service.service_name,
             currency: contractCurrency,
           }));
@@ -284,7 +283,7 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
 
   const planServiceColumns: ColumnDefinition<EnhancedPlanService>[] = [
     {
-      title: t('services.generic.columns.serviceName', { defaultValue: 'Service Name' }),
+      title: t('services.generic.columns.serviceName', { defaultValue: 'Service name' }),
       dataIndex: 'service_name',
       render: (value, record) => {
         // Check for bucket billing period mismatch
@@ -307,9 +306,9 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
         );
       }
     },
-    { title: t('services.generic.columns.serviceType', { defaultValue: 'Service Type' }), dataIndex: 'service_type_name' }, // Changed title and dataIndex
+    { title: t('services.generic.columns.serviceType', { defaultValue: 'Service type' }), dataIndex: 'service_type_name' }, // Changed title and dataIndex
     {
-      title: t('services.generic.columns.billingMethod', { defaultValue: 'Billing Method' }),
+      title: t('services.generic.columns.billingMethod', { defaultValue: 'Billing method' }),
       dataIndex: 'billing_method',
       render: (value) => {
         const option = BILLING_METHOD_OPTIONS.find(opt => opt.value === value);
@@ -320,7 +319,7 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
       },
     },
     {
-      title: t('services.generic.columns.derivedConfigType', { defaultValue: 'Derived Config Type' }), // Changed title slightly for clarity
+      title: t('services.generic.columns.derivedConfigType', { defaultValue: 'Derived config type' }), // Changed title slightly for clarity
       id: 'derived_config_type',
       dataIndex: 'billing_method', // Use billing_method and unit_of_measure from record
       sortable: false,
@@ -346,9 +345,9 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
       },
     },
     { title: t('services.generic.columns.quantity', { defaultValue: 'Quantity' }), dataIndex: 'quantity', render: (value) => value ?? 1 }, // Default to 1 if null/undefined
-    { title: t('services.generic.columns.unitOfMeasure', { defaultValue: 'Unit of Measure' }), dataIndex: 'unit_of_measure' },
+    { title: t('services.generic.columns.unitOfMeasure', { defaultValue: 'Unit of measure' }), dataIndex: 'unit_of_measure' },
     {
-      title: t('services.generic.columns.customRate', { defaultValue: 'Custom Rate' }),
+      title: t('services.generic.columns.customRate', { defaultValue: 'Custom rate' }),
       dataIndex: 'custom_rate',
       render: (value, record) => {
         // A row with no custom rate stores SQL NULL, not undefined, so the
@@ -500,7 +499,7 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
           <div className="mt-6 border-t pt-4">
             <h4 className="text-md font-medium mb-2">
               {t('services.generic.addServicesHeading', {
-                defaultValue: 'Add Services to Contract Line',
+                defaultValue: 'Add services to contract line',
               })}
             </h4>
             {servicesAvailableToAdd.length === 0 ? (
@@ -539,7 +538,7 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
                               amount: formattedRateAmount,
                             })
                         : t('services.generic.serviceToAdd.noCurrencyPrice', {
-                            defaultValue: 'No usable {{currency}} catalog rate',
+                            defaultValue: 'No {{currency}} price',
                             currency: contractCurrency,
                           });
 
@@ -572,7 +571,7 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
                             <span>{service.service_name}</span>
                             <span className="text-xs text-muted-foreground">
                               {t('services.generic.serviceToAdd.metadata', {
-                                defaultValue: 'Service Type: {{type}} | Method: {{method}}',
+                                defaultValue: 'Service type: {{type}} | Method: {{method}}',
                                 type: serviceTypeName,
                                 method: billingMethod,
                               })}
@@ -616,7 +615,7 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
                 >
                   <Plus className="h-4 w-4 mr-2" />
                   {t('services.generic.addSelectedServices', {
-                    defaultValue: 'Add Selected ({{count}}) Services',
+                    defaultValue: 'Add selected ({{count}}) services',
                     count: selectedServicesToAdd.length,
                   })}
                 </Button>

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
+import useSWR from 'swr';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { formatCpuSummary } from '../lib/extensionDisplay';
 import { calendarDateToLocalDate } from '../lib/calendarDate';
@@ -45,7 +46,16 @@ import { AssetTimeline } from './AssetTimeline';
 import { AssetSoftwareInventory } from './AssetSoftwareInventory';
 import { ASSET_DRAWER_TABS, type AssetDrawerTab } from './AssetDetailDrawer.types';
 import { useAssetStatusRegistry } from './shared/useAssetStatusOptions';
+import { useAssetTypeRegistry } from './shared/useAssetTypeOptions';
+import { isBuiltinAssetTypeSlug } from '../lib/assetTypeAttributes';
+import { resolveAssetTypeLabel } from '../lib/assetTypeDisplay';
 import { assetStatusLabel } from '../lib/assetStatus';
+import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
+import { getAssetCheckouts } from '../actions/assetCheckoutActions';
+import { unwrapAssetActionResult } from '../actions/assetActionErrors';
+import { CheckoutHolderChip } from './checkouts/CheckoutHolderChip';
+import { assetCheckoutsCacheKey } from './checkouts/checkoutUiUtils';
+import { formatImportSourceSystem } from '../lib/assetImportSourceDisplay';
 
 interface AssetDetailDrawerClientProps {
   isOpen: boolean;
@@ -65,10 +75,6 @@ interface AssetDetailDrawerClientProps {
 }
 
 type TranslationFn = (key: string, options?: Record<string, unknown>) => string;
-
-function formatTitleCase(value: string) {
-  return value.replace(/_/g, ' ').replace(/\b\w/g, match => match.toUpperCase());
-}
 
 const TAB_ORDER: AssetDrawerTab[] = [
   ASSET_DRAWER_TABS.OVERVIEW,
@@ -115,10 +121,13 @@ export function AssetDetailDrawerClient({
     [ASSET_DRAWER_TABS.DOCUMENTS]: t('assetDetailDrawer.tabs.documents', { defaultValue: 'Documents' }),
   } satisfies Record<AssetDrawerTab, string>), [t]);
 
+  const hasCustomType = !!asset?.asset_type && !isBuiltinAssetTypeSlug(asset.asset_type);
+  const typeEntries = useAssetTypeRegistry(hasCustomType);
+
   // F021: a custom status reads as its registry label, not its slug.
   const { statuses: assetStatuses } = useAssetStatusRegistry();
   const translateStatus = useCallback(
-    (status: string) => assetStatusLabel(t, status, assetStatuses) || formatTitleCase(status),
+    (status: string) => assetStatusLabel(t, status, assetStatuses),
     [assetStatuses, t]
   );
 
@@ -137,7 +146,7 @@ export function AssetDetailDrawerClient({
   const registerDrawer = useRegisterUIComponent<ContainerComponent>({
     id: 'asset-detail-drawer',
     type: 'container',
-    label: t('assetDetailDrawer.label', { defaultValue: 'Asset Detail Drawer' }),
+    label: t('assetDetailDrawer.label', { defaultValue: 'Asset detail drawer' }),
   });
 
   useEffect(() => {
@@ -196,6 +205,7 @@ export function AssetDetailDrawerClient({
       case ASSET_DRAWER_TABS.OVERVIEW:
         return renderOverviewTab({
           asset,
+          typeLabel: resolveAssetTypeLabel(hasCustomType ? typeEntries : null, asset.asset_type),
           history: history ?? [],
           maintenanceReport: maintenanceReport ?? null,
           router,
@@ -233,6 +243,7 @@ export function AssetDetailDrawerClient({
     defaultBoardId,
     desiredTab,
     documents,
+    hasCustomType,
     onClose,
     history,
     maintenanceHistory,
@@ -243,6 +254,7 @@ export function AssetDetailDrawerClient({
     tickets,
     t,
     translateStatus,
+    typeEntries,
     visibleAssetId,
   ]);
 
@@ -293,6 +305,7 @@ export function AssetDetailDrawerClient({
 
 type OverviewTabProps = {
   asset: Asset;
+  typeLabel: string;
   maintenanceReport: AssetMaintenanceReport | null;
   history: AssetHistory[];
   router: ReturnType<typeof useRouter>;
@@ -305,7 +318,7 @@ type OverviewTabProps = {
   hasTemplateLinks: boolean;
 };
 
-function renderOverviewTab({ asset, maintenanceReport, history, router, statusBadge, statusLabel, onClose, defaultBoardId, t, onClientClick, hasTemplateLinks }: OverviewTabProps) {
+function renderOverviewTab({ asset, typeLabel, maintenanceReport, history, router, statusBadge, statusLabel, onClose, defaultBoardId, t, onClientClick, hasTemplateLinks }: OverviewTabProps) {
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
@@ -318,7 +331,7 @@ function renderOverviewTab({ asset, maintenanceReport, history, router, statusBa
             {t('assetDetailDrawer.overview.assetTag', {
               defaultValue: 'Asset tag {{tag}} • {{type}}',
               tag: asset.asset_tag,
-              type: formatTitleCase(asset.asset_type)
+              type: typeLabel
             })}
           </p>
           {asset.client?.client_name && (
@@ -359,11 +372,11 @@ function renderOverviewTab({ asset, maintenanceReport, history, router, statusBa
 
       {maintenanceReport ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4" {...withDataAutomationId({ id: 'asset-drawer-overview-metrics' })}>
-          <MetricCard id="metric-maintenance-total" icon={<ListChecks className="h-4 w-4 text-blue-500" />} label={t('assetDetailDrawer.overview.activeSchedules', { defaultValue: 'Active Schedules' })} value={maintenanceReport.active_schedules} />
+          <MetricCard id="metric-maintenance-total" icon={<ListChecks className="h-4 w-4 text-blue-500" />} label={t('assetDetailDrawer.overview.activeSchedules', { defaultValue: 'Active schedules' })} value={maintenanceReport.active_schedules} />
           <MetricCard
             id="metric-maintenance-upcoming"
             icon={<Clock3 className="h-4 w-4 text-amber-500" />}
-            label={t('assetDetailDrawer.overview.upcomingMaintenance', { defaultValue: 'Upcoming Maintenance' })}
+            label={t('assetDetailDrawer.overview.upcomingMaintenance', { defaultValue: 'Upcoming maintenance' })}
             value={maintenanceReport.upcoming_maintenances}
             helper={maintenanceReport.next_maintenance
               ? t('assetDetailDrawer.overview.nextOn', {
@@ -376,7 +389,7 @@ function renderOverviewTab({ asset, maintenanceReport, history, router, statusBa
             id="metric-maintenance-completed"
             icon={<ShieldCheck className="h-4 w-4 text-emerald-500" />}
             label={t('assetDetailDrawer.overview.completedMaintenance', {
-              defaultValue: 'Completed Maintenance'
+              defaultValue: 'Completed maintenance'
             })}
             value={maintenanceReport.completed_maintenances}
             helper={t('assetDetailDrawer.overview.compliance', {
@@ -387,7 +400,7 @@ function renderOverviewTab({ asset, maintenanceReport, history, router, statusBa
           <MetricCard
             id="metric-maintenance-last"
             icon={<Layers className="h-4 w-4 text-violet-500" />}
-            label={t('assetDetailDrawer.overview.lastMaintenance', { defaultValue: 'Last Maintenance' })}
+            label={t('assetDetailDrawer.overview.lastMaintenance', { defaultValue: 'Last maintenance' })}
             value={maintenanceReport.last_maintenance
               ? formatRelative(maintenanceReport.last_maintenance, t)
               : t('assetDetailDrawer.overview.noHistory', { defaultValue: 'No history' })}
@@ -447,9 +460,9 @@ function renderMaintenanceTab({ maintenanceReport, maintenanceHistory, t }: Main
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <MetricCard id="metric-schedules-total" icon={<ListChecks className="h-4 w-4 text-blue-500" />} label={t('assetDetailDrawer.maintenance.totalSchedules', { defaultValue: 'Total Schedules' })} value={maintenanceReport.total_schedules} />
+        <MetricCard id="metric-schedules-total" icon={<ListChecks className="h-4 w-4 text-blue-500" />} label={t('assetDetailDrawer.maintenance.totalSchedules', { defaultValue: 'Total schedules' })} value={maintenanceReport.total_schedules} />
         <MetricCard id="metric-schedules-active" icon={<ShieldCheck className="h-4 w-4 text-emerald-500" />} label={t('assetDetailDrawer.maintenance.active', { defaultValue: 'Active' })} value={maintenanceReport.active_schedules} />
-        <MetricCard id="metric-schedules-compliance" icon={<Layers className="h-4 w-4 text-violet-500" />} label={t('assetDetailDrawer.maintenance.complianceRate', { defaultValue: 'Compliance Rate' })} value={`${Math.round(maintenanceReport.compliance_rate)}%`} />
+        <MetricCard id="metric-schedules-compliance" icon={<Layers className="h-4 w-4 text-violet-500" />} label={t('assetDetailDrawer.maintenance.complianceRate', { defaultValue: 'Compliance rate' })} value={`${Math.round(maintenanceReport.compliance_rate)}%`} />
       </div>
 
       {maintenanceHistory && maintenanceHistory.length > 0 ? (
@@ -660,6 +673,10 @@ function InfoGrid({
   statusLabel: string;
   t: TranslationFn;
 }) {
+  // S37 / F025: with `asset-checkout` on, "Assigned to" becomes the shared holder chip.
+  // useFeatureFlag returns { enabled, loading, ... }; the object itself is always truthy.
+  const assetCheckoutFlagState = useFeatureFlag('asset-checkout', { defaultValue: false });
+  const assetCheckoutFlag = !assetCheckoutFlagState.loading && assetCheckoutFlagState.enabled;
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm text-gray-600">
       {onClientClick ? (
@@ -676,10 +693,14 @@ function InfoGrid({
       )}
       <InfoRow label={t('assetDetailDrawer.info.assetTag', { defaultValue: 'Asset tag' })} value={asset.asset_tag} />
       <InfoRow label={t('assetDetailDrawer.info.status', { defaultValue: 'Status' })} value={statusLabel} />
-      <InfoRow
-        label={t('assetDetailDrawer.info.assignedTo', { defaultValue: 'Assigned to' })}
-        value={asset.contact_name || t('assetDetailDrawer.info.unassigned', { defaultValue: 'Unassigned' })}
-      />
+      {assetCheckoutFlag ? (
+        <DrawerHolderRow asset={asset} t={t} />
+      ) : (
+        <InfoRow
+          label={t('assetDetailDrawer.info.assignedTo', { defaultValue: 'Assigned to' })}
+          value={asset.contact_name || t('assetDetailDrawer.info.unassigned', { defaultValue: 'Unassigned' })}
+        />
+      )}
       {asset.manufacturer ? (
         <InfoRow label={t('assetDetailDrawer.info.manufacturer', { defaultValue: 'Manufacturer' })} value={asset.manufacturer} />
       ) : null}
@@ -700,6 +721,25 @@ function InfoGrid({
               })}
         />
       ) : null}
+      {asset.import_sources && asset.import_sources.length > 0 ? (
+        <InfoRow
+          label={t('assetDetailDrawer.info.importedFrom', { defaultValue: 'Imported from' })}
+          value={(
+            <span id="asset-drawer-import-source" className="flex flex-col gap-0.5">
+              {asset.import_sources.map((source) => {
+                const systemLabel = source.source_system_label
+                  || formatImportSourceSystem(source.source_system, source.namespace);
+                return (
+                  <span key={`${source.namespace}:${source.source_id}`} className="inline-flex items-baseline gap-1.5">
+                    {systemLabel ? <span>{systemLabel}</span> : null}
+                    <span className="font-mono text-xs text-[rgb(var(--color-text-500))]">{source.source_id}</span>
+                  </span>
+                );
+              })}
+            </span>
+          )}
+        />
+      ) : null}
       <InfoRow label={t('assetDetailDrawer.info.created', { defaultValue: 'Created' })} value={formatDate(asset.created_at)} />
       <InfoRow label={t('assetDetailDrawer.info.updated', { defaultValue: 'Updated' })} value={formatRelative(asset.updated_at, t)} />
       <InfoRow label={t('assetDetailDrawer.info.tenant', { defaultValue: 'Tenant' })} value={asset.tenant} />
@@ -711,6 +751,39 @@ type InfoRowProps = {
   label: string;
   value: ReactNode;
 };
+
+/**
+ * Flag-on "Held by" row: renders `CheckoutHolderChip` from the asset's open checkout
+ * (holder names are resolved server-side by `getAssetCheckouts`, never raw IDs).
+ * Falls back to the legacy contact name until the checkout loads or when none is open.
+ */
+function DrawerHolderRow({ asset, t }: { asset: Asset; t: TranslationFn }) {
+  const { data } = useSWR(
+    asset.asset_id ? assetCheckoutsCacheKey(asset.asset_id) : null,
+    async ([, aid]) => unwrapAssetActionResult(await getAssetCheckouts(aid as string))
+  );
+  const open = data?.open_checkout ?? null;
+  const unassigned = t('assetDetailDrawer.info.unassigned', { defaultValue: 'Unassigned' });
+  return (
+    <InfoRow
+      label={t('assetDetailDrawer.info.heldBy', { defaultValue: 'Held by' })}
+      value={
+        open ? (
+          <CheckoutHolderChip
+            id="asset-drawer-holder-chip"
+            holderKind={open.holder_kind}
+            holderId={open.holder_id}
+            holderName={open.holder_name}
+            holderClientId={open.holder_client_id}
+            revalidateAssetId={asset.asset_id}
+          />
+        ) : (
+          asset.contact_name || unassigned
+        )
+      }
+    />
+  );
+}
 
 function InfoRow({ label, value }: InfoRowProps) {
   return (

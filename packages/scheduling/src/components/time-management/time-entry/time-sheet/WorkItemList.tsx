@@ -99,7 +99,7 @@ const MetaLines: React.FC<MetaLinesProps> = ({
       {dueDate !== undefined && (
         <div className="text-sm text-[rgb(var(--color-text-600))] mt-1">
           {t('workItemList.meta.dueDate', {
-            defaultValue: 'Due Date: {{value}}',
+            defaultValue: 'Due date: {{value}}',
             value: dueDate
               ? formatDate(new Date(dueDate), { dateStyle: 'medium' })
               : t('common.fallbacks.noDueDate', { defaultValue: 'No due date' })
@@ -192,7 +192,7 @@ export function WorkItemList({
           />
           <div className="flex items-center gap-2 mt-1">
             <span className="chip-secondary inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium">
-              {t('common.types.projectTask', { defaultValue: 'Project Task' })}
+              {t('common.types.projectTask', { defaultValue: 'Project task' })}
             </span>
             {item.is_billable && (
               <span className="chip-accent inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium">
@@ -228,7 +228,7 @@ export function WorkItemList({
           />
           <div className="flex items-center gap-2 mt-1">
             <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-[rgb(var(--color-text-500)/0.14)] text-[rgb(var(--color-text-800))]">
-              {t('common.types.adHocEntry', { defaultValue: 'Ad-hoc Entry' })}
+              {t('common.types.adHocEntry', { defaultValue: 'Ad-hoc entry' })}
             </span>
             {item.is_billable && (
               <span className="chip-accent inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium">

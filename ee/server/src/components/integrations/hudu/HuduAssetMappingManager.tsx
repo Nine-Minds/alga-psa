@@ -478,8 +478,11 @@ const HuduAssetMappingManager: React.FC<HuduAssetMappingManagerProps> = ({ clien
   const suggestedCount = rows.filter((row) => rowStatus(row) === 'suggested').length;
   const unmappedCount = rows.length - mappedCount - suggestedCount;
   const dirtyCount = rows.filter(isDirty).length;
-  // Excluded-layout rows never import (F259) — they don't count toward Import all.
-  const unmatchedCount = rows.filter((row) => !row.mapping && !row.suggestion && !row.layout_excluded).length;
+  // Excluded-layout rows never import (F259), and a contacts-designated layout
+  // holds people the contact sync owns — neither counts toward Import all.
+  const unmatchedCount = rows.filter(
+    (row) => !row.mapping && !row.suggestion && !row.layout_excluded && !row.layout_contacts
+  ).length;
   const selectOptions = assetOptions.map((asset) => ({ value: asset.asset_id, label: asset.name }));
 
   if (isUnmapped) {
@@ -654,10 +657,10 @@ const HuduAssetMappingManager: React.FC<HuduAssetMappingManagerProps> = ({ clien
               <thead>
                 <tr className="border-b bg-muted/50">
                   <th className="px-4 py-3 text-left text-sm font-medium">
-                    {t('integrations.hudu.assets.table.huduAsset', { defaultValue: 'Hudu Asset' })}
+                    {t('integrations.hudu.assets.table.huduAsset', { defaultValue: 'Hudu asset' })}
                   </th>
                   <th className="px-4 py-3 text-left text-sm font-medium">
-                    {t('integrations.hudu.assets.table.algaAsset', { defaultValue: 'AlgaPSA Asset' })}
+                    {t('integrations.hudu.assets.table.algaAsset', { defaultValue: 'AlgaPSA asset' })}
                   </th>
                   <th className="px-4 py-3 text-center text-sm font-medium w-32">
                     {t('integrations.hudu.assets.table.status', { defaultValue: 'Status' })}
@@ -679,7 +682,8 @@ const HuduAssetMappingManager: React.FC<HuduAssetMappingManagerProps> = ({ clien
                       ? 'pending'
                       : 'unmapped'
                     : rowStatus(row);
-                  const importable = !row.mapping && selectedAssetId === null && !row.layout_excluded;
+                  const importable =
+                    !row.mapping && selectedAssetId === null && !row.layout_excluded && !row.layout_contacts;
                   const meta = [
                     row.asset_layout_name,
                     row.primary_serial
@@ -718,6 +722,16 @@ const HuduAssetMappingManager: React.FC<HuduAssetMappingManagerProps> = ({ clien
                           >
                             {t('integrations.hudu.assets.excludedHint', {
                               defaultValue: 'Not imported (layout excluded)',
+                            })}
+                          </div>
+                        )}
+                        {row.layout_contacts && (
+                          <div
+                            id={`hudu-asset-contacts-${row.hudu_asset_id}`}
+                            className="text-xs text-muted-foreground"
+                          >
+                            {t('integrations.hudu.assets.contactsHint', {
+                              defaultValue: 'Synced as a contact, not an asset',
                             })}
                           </div>
                         )}
@@ -856,7 +870,7 @@ const HuduAssetMappingManager: React.FC<HuduAssetMappingManagerProps> = ({ clien
               {isSaving ? (
                 <>
                   <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-                  {t('integrations.hudu.assets.buttons.saving', { defaultValue: 'Saving...' })}
+                  {t('common:actions.saving')}
                 </>
               ) : (
                 <>

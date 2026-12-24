@@ -39,6 +39,7 @@ x-common-config: &common-config
 
     # ---- HOCUSPOCUS ----
     HOCUSPOCUS_URL: ${HOCUSPOCUS_URL}
+    HOCUSPOCUS_JWT_SECRET: ${HOCUSPOCUS_JWT_SECRET:-}
 
     # ---- EMAIL ----
     EMAIL_ENABLE: ${EMAIL_ENABLE}

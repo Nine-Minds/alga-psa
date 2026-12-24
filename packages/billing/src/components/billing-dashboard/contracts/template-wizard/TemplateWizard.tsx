@@ -20,6 +20,7 @@ import {
 } from '@shared/billingClients/recurringAuthoringValidation';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getFixedServiceBasisIssue } from '../../../../lib/fixedServiceBasis';
+import { DEFAULT_HOURLY_MINUTES } from '../../../../constants/billing';
 import { prepaidLineDraftsToSubmission, type PrepaidBlockLineDraft } from '../prepaidBlockConfigDraft';
 
 const TEMPLATE_STEPS_COUNT = 6;
@@ -111,6 +112,9 @@ export function TemplateWizard({ open, onOpenChange, onComplete }: TemplateWizar
     product_services: [],
     hourly_services: [],
     usage_services: [],
+    // Prefilled, not a placeholder: the hourly default is a value the author sees and can change.
+    minimum_billable_time: DEFAULT_HOURLY_MINUTES,
+    round_up_to_nearest: DEFAULT_HOURLY_MINUTES,
     prepaid_block_drafts: [],
   });
   const formatList = useMemo(
@@ -119,12 +123,12 @@ export function TemplateWizard({ open, onOpenChange, onComplete }: TemplateWizar
   );
   const stepLabels = useMemo(
     () => ([
-      t('templateWizard.steps.templateBasics', { defaultValue: 'Template Basics' }),
-      t('templateWizard.steps.fixedFeeBlocks', { defaultValue: 'Fixed Fee Blocks' }),
+      t('templateWizard.steps.templateBasics', { defaultValue: 'Template basics' }),
+      t('templateWizard.steps.fixedFeeBlocks', { defaultValue: 'Fixed fee blocks' }),
       t('templateWizard.steps.products', { defaultValue: 'Products' }),
-      t('templateWizard.steps.hourlyBlocks', { defaultValue: 'Hourly Blocks' }),
-      t('templateWizard.steps.usageBasedBlocks', { defaultValue: 'Usage-Based Blocks' }),
-      t('templateWizard.steps.reviewPublish', { defaultValue: 'Review & Publish' }),
+      t('templateWizard.steps.hourlyBlocks', { defaultValue: 'Hourly blocks' }),
+      t('templateWizard.steps.usageBasedBlocks', { defaultValue: 'Usage-based blocks' }),
+      t('templateWizard.steps.reviewPublish', { defaultValue: 'Review & publish' }),
     ]),
     [t]
   );
@@ -157,6 +161,8 @@ export function TemplateWizard({ open, onOpenChange, onComplete }: TemplateWizar
         product_services: [],
         hourly_services: [],
         usage_services: [],
+        minimum_billable_time: DEFAULT_HOURLY_MINUTES,
+        round_up_to_nearest: DEFAULT_HOURLY_MINUTES,
         prepaid_block_drafts: [],
       });
       setErrors({});
@@ -452,6 +458,8 @@ export function TemplateWizard({ open, onOpenChange, onComplete }: TemplateWizar
         product_services: [],
         hourly_services: [],
         usage_services: [],
+        minimum_billable_time: DEFAULT_HOURLY_MINUTES,
+        round_up_to_nearest: DEFAULT_HOURLY_MINUTES,
         prepaid_block_drafts: [],
       });
     } catch (error) {
@@ -481,8 +489,8 @@ export function TemplateWizard({ open, onOpenChange, onComplete }: TemplateWizar
       backLabel={t('wizard.nav.back', { defaultValue: 'Back' })}
       nextLabel={t('templateWizard.actions.continue', { defaultValue: 'Continue' })}
       skipLabel={t('wizard.nav.skip', { defaultValue: 'Skip' })}
-      finishLabel={t('templateWizard.actions.publishTemplate', { defaultValue: 'Publish Template' })}
-      savingLabel={t('wizard.nav.saving', { defaultValue: 'Saving...' })}
+      finishLabel={t('templateWizard.actions.publishTemplate', { defaultValue: 'Publish template' })}
+      savingLabel={t('common:actions.saving')}
       completingLabel={t('wizard.nav.completing', { defaultValue: 'Completing...' })}
     />
   );
@@ -491,7 +499,7 @@ export function TemplateWizard({ open, onOpenChange, onComplete }: TemplateWizar
     <Dialog
       isOpen={open}
       onClose={() => onOpenChange(false)}
-      title={t('templateWizard.title.createContractTemplate', { defaultValue: 'Create Contract Template' })}
+      title={t('templateWizard.title.createContractTemplate', { defaultValue: 'Create contract template' })}
       className="max-w-4xl max-h-[90vh]"
       footer={wizardFooter}
     >

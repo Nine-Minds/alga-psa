@@ -29,9 +29,9 @@ export interface SettingsTabMeta {
 
 export const SETTINGS_TABS: readonly SettingsTabMeta[] = [
   { id: 'general', labelKey: 'tabs.general', title: 'General' },
-  { id: 'experimental-features', labelKey: 'tabs.experimentalFeatures', title: 'Experimental Features' },
+  { id: 'experimental-features', labelKey: 'tabs.experimentalFeatures', title: 'Experimental features' },
   { id: 'appearance', labelKey: 'tabs.appearance', title: 'Appearance', eeOnly: true, hasOwnRoute: true },
-  { id: 'client-portal', labelKey: 'tabs.clientPortal', title: 'Client Portal', hasOwnRoute: true },
+  { id: 'client-portal', labelKey: 'tabs.clientPortal', title: 'Client portal', hasOwnRoute: true },
   { id: 'users', labelKey: 'tabs.users', title: 'Users', hasOwnRoute: true },
   { id: 'teams', labelKey: 'tabs.teams', title: 'Teams' },
   { id: 'language', labelKey: 'tabs.language', title: 'Language', hasOwnRoute: true },
@@ -42,10 +42,10 @@ export const SETTINGS_TABS: readonly SettingsTabMeta[] = [
   { id: 'interactions', labelKey: 'tabs.interactions', title: 'Interactions', hasOwnRoute: true },
   { id: 'opportunities', labelKey: 'tabs.opportunities', title: 'Opportunities', hasOwnRoute: true },
   { id: 'notifications', labelKey: 'tabs.notifications', title: 'Notifications' },
-  { id: 'time-entry', labelKey: 'tabs.timeEntry', title: 'Time Entry', hasOwnRoute: true },
+  { id: 'time-entry', labelKey: 'tabs.timeEntry', title: 'Time entry', hasOwnRoute: true },
   { id: 'billing', labelKey: 'tabs.billing', title: 'Billing', hasOwnRoute: true },
   { id: 'secrets', labelKey: 'tabs.secrets', title: 'Secrets', hasOwnRoute: true },
-  { id: 'import-export', labelKey: 'tabs.importExport', title: 'Imports & Exports', hasOwnRoute: true },
+  { id: 'import-export', labelKey: 'tabs.importExport', title: 'Imports & exports', hasOwnRoute: true },
   { id: 'email', labelKey: 'tabs.email', title: 'Email', hasOwnRoute: true },
   // Email app setup is included on every tier; paid integrations are gated inside the page.
   { id: 'integrations', labelKey: 'tabs.integrations', title: 'Integrations', hasOwnRoute: true },
@@ -53,7 +53,7 @@ export const SETTINGS_TABS: readonly SettingsTabMeta[] = [
   {
     id: 'mcp-server',
     labelKey: 'tabs.mcpServer',
-    title: 'MCP Server',
+    title: 'MCP server',
     eeOnly: true,
     handlesEditionGateResponse: true,
     hasOwnRoute: true,

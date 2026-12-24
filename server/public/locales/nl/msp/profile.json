@@ -7,7 +7,8 @@
       "apiKeys": "API-sleutels",
       "notifications": "Meldingen",
       "calendar": "Agenda",
-      "keyboardShortcuts": "Sneltoetsen"
+      "keyboardShortcuts": "Sneltoetsen",
+      "equipment": "Uitrusting"
     },
     "basicInfo": {
       "title": "Basisinformatie"
@@ -31,9 +32,6 @@
       "timeZone": {
         "label": "Tijdzone"
       }
-    },
-    "actions": {
-      "saveChanges": "Wijzigingen opslaan"
     },
     "notifications": {
       "title": "Meldingsvoorkeuren",
@@ -114,7 +112,7 @@
     "sso": {
       "advanced": {
         "title": "Geavanceerd: aangepaste routering van identiteitsaanbieders",
-        "description": "Routeer SSO voor MSP-aanmeldingen via geverifieerde aanmeldingsdomeinen naar uw eigen identiteitsaanbieder. Alleen nodig bij aangepaste of lokale installaties.",
+        "description": "Routeer SSO voor MSP-aanmeldingen via geverifieerde aanmeldingsdomeinen naar uw eigen identiteitsaanbieder. Vereist wanneer medewerkers zich aanmelden via uw eigen Keycloak-realm of uw eigen Google- of Microsoft-applicatie.",
         "inertNotice": "Er is geen tenantidentiteitsaanbieder geconfigureerd, waardoor domeinclaims momenteel geen effect hebben. Configureer hierboven Keycloak, of in de Enterprise Edition uw Google-/Microsoft-app-referenties, en claim daarna hier uw aanmelddomein."
       }
     },
@@ -261,7 +259,6 @@
           "editTitle": "Inkomende webhook bewerken",
           "cancel": "Annuleren",
           "create": "Webhook maken",
-          "save": "Wijzigingen opslaan",
           "saveUnavailable": "Doorgaan"
         },
         "identity": {
@@ -486,6 +483,93 @@
           "next_version": "Volgende versie"
         }
       },
+      "assetPayload": {
+        "entity": "Asset",
+        "fields": {
+          "name": "Naam",
+          "asset_tag": "Assettag",
+          "serial_number": "Serienummer",
+          "asset_type": "Assettype",
+          "status": "Status",
+          "previous_status": "Vorige status",
+          "location_id": "Locatie-ID",
+          "changed_fields": "Gewijzigde velden",
+          "created_at": "Aangemaakt op",
+          "updated_at": "Bijgewerkt op",
+          "deleted_at": "Verwijderd op",
+          "client_id": "Klant-ID",
+          "checkout_id": "Uitgifte-ID",
+          "item_kind": "Itemsoort",
+          "item_id": "Item-ID",
+          "quantity": "Aantal",
+          "holder_kind": "Houdersoort",
+          "holder_id": "Houder-ID",
+          "holder_name": "Naam houder",
+          "expected_checkin_at": "Verwachte inname op",
+          "checked_out_at": "Uitgegeven op",
+          "checked_in_at": "Ingenomen op",
+          "source": "Bron",
+          "acceptance_state": "Acceptatiestatus",
+          "note": "Notitie",
+          "transfer": "Overdracht",
+          "previous_checkout_id": "Vorige uitgifte-ID",
+          "purchase_cost": "Aankoopprijs",
+          "purchase_cost_currency": "Valuta aankoopprijs",
+          "purchase_date": "Aankoopdatum",
+          "order_number": "Bestelnummer",
+          "vendor_id": "Leverancier-ID"
+        }
+      },
+      "checkoutPayload": {
+        "entity": "Uitgifte",
+        "fields": {
+          "asset_id": "Asset-ID",
+          "name": "Naam",
+          "asset_tag": "Assettag",
+          "serial_number": "Serienummer",
+          "asset_type": "Assettype",
+          "status": "Status",
+          "previous_status": "Vorige status",
+          "location_id": "Locatie-ID",
+          "changed_fields": "Gewijzigde velden",
+          "created_at": "Aangemaakt op",
+          "updated_at": "Bijgewerkt op",
+          "deleted_at": "Verwijderd op",
+          "client_id": "Klant-ID",
+          "item_kind": "Itemsoort",
+          "item_id": "Item-ID",
+          "quantity": "Aantal",
+          "holder_kind": "Houdersoort",
+          "holder_id": "Houder-ID",
+          "holder_name": "Naam houder",
+          "expected_checkin_at": "Verwachte inname op",
+          "checked_out_at": "Uitgegeven op",
+          "checked_in_at": "Ingenomen op",
+          "source": "Bron",
+          "acceptance_state": "Acceptatiestatus",
+          "note": "Notitie",
+          "requested_by_user_id": "Aangevraagd door gebruikers-ID",
+          "requested_at": "Aangevraagd op",
+          "approved_by_user_id": "Goedgekeurd door gebruikers-ID",
+          "approved_at": "Goedgekeurd op",
+          "rejected_by_user_id": "Afgewezen door gebruikers-ID",
+          "rejected_at": "Afgewezen op",
+          "rejection_note": "Afwijzingsnotitie",
+          "checkin_requested_by_user_id": "Inname aangevraagd door gebruikers-ID",
+          "checkin_requested_at": "Inname aangevraagd op",
+          "method": "Beslissingsmethode",
+          "signer_name": "Naam ondertekenaar",
+          "accepted_at": "Geaccepteerd op",
+          "declined_at": "Geweigerd op",
+          "transfer": "Overdracht",
+          "previous_checkout_id": "Vorige uitgifte-ID",
+          "purchase_cost": "Aankoopprijs",
+          "purchase_cost_currency": "Valuta aankoopprijs",
+          "purchase_date": "Aankoopdatum",
+          "order_number": "Bestelnummer",
+          "vendor_id": "Leverancier-ID"
+        }
+      },
       "form": {
         "createTitle": "Webhook aanmaken",
         "editTitle": "Webhook bewerken",
@@ -504,8 +588,6 @@
         "retryConfig": "Retry-configuratie (JSON)",
         "verifySsl": "SSL-certificaten verifiëren",
         "webhookActive": "Webhook is actief",
-        "save": "Wijzigingen opslaan",
-        "saving": "Opslaan…",
         "create": "Webhook aanmaken",
         "clear": "Wissen",
         "delete": "Verwijderen",
@@ -542,8 +624,7 @@
         "rotateSecret": "Geheim roteren",
         "rotating": "Roteren…",
         "retryFailed": "Mislukte leveringen opnieuw proberen",
-        "retryingFailed": "Opnieuw proberen…",
-        "back": "Terug naar webhooks"
+        "retryingFailed": "Opnieuw proberen…"
       },
       "deliveries": {
         "title": "Afleverhistorie",
@@ -562,7 +643,31 @@
         "noResponseBody": "Geen reactie-inhoud vastgelegd.",
         "retry": "Opnieuw",
         "previous": "Vorige",
-        "next": "Volgende"
+        "next": "Volgende",
+        "skipReasons": {
+          "connection_inactive": "De verbinding met de client is verbroken of de sleutel is niet meer geldig.",
+          "user_inactive": "Het account van de eigenaar is inactief.",
+          "user_type_refused": "Dit type gebruiker kan geen gebeurtenissen ontvangen.",
+          "principal_tier": "Het huidige abonnement dekt deze serviceprincipal niet.",
+          "principal_archived": "De serviceprincipal is gearchiveerd.",
+          "credentials_refused": "De eigenaar kan geen API-referenties meer gebruiken.",
+          "ticket_read_refused": "De eigenaar kan geen tickets meer lezen.",
+          "edition_unavailable": "MCP is niet beschikbaar in deze editie.",
+          "events_disabled": "MCP-gebeurtenismeldingen zijn uitgeschakeld.",
+          "tenant_suspended": "De werkruimte is opgeschort.",
+          "tenant_awaiting_acceptance": "De gezamenlijk beheerde werkruimte is nog niet geaccepteerd.",
+          "product_unavailable": "Tickets zijn niet beschikbaar in dit product.",
+          "unsupported_event": "MCP-abonnementen ondersteunen dit type gebeurtenis niet.",
+          "ticket_missing": "Het ticket bestaat niet meer.",
+          "board_refused": "De eigenaar kan het bord van dit ticket niet lezen.",
+          "ticket_refused": "De eigenaar kan dit ticket niet lezen.",
+          "comment_refused": "De eigenaar kan deze opmerking niet lezen.",
+          "subscription_expired": "Het abonnement was verlopen."
+        },
+        "waitReasons": {
+          "rate_limited": "De webhook zat te lang boven de limiet per minuut, dus de gebeurtenis is niet verzonden.",
+          "lease_held": "Een andere levering van dezelfde gebeurtenis hield deze te lang vast, dus deze levering is afgebroken."
+        }
       },
       "messages": {
         "loadFailed": "Webhookinstellingen konden niet worden geladen.",
@@ -601,7 +706,38 @@
         "delivered": "afgeleverd",
         "retrying": "opnieuw proberen",
         "abandoned": "afgebroken",
-        "pending": "in afwachting"
+        "pending": "in afwachting",
+        "failed": "mislukt",
+        "rejected": "geweigerd",
+        "skipped_access": "overgeslagen, geen toegang",
+        "wait_expired": "niet verzonden, te lang gewacht"
+      },
+      "mcp": {
+        "title": "MCP-abonnementen",
+        "description": "Meldingen over ticketgebeurtenissen die MCP-clients hebben aangevraagd. AlgaPSA stuurt ze naar het adres dat bij elk abonnement staat, buiten uw werkruimte.",
+        "total": "Totaal aantal abonnementen",
+        "empty": "Geen MCP-abonnementen.",
+        "ownerFilter": "Eigenaar",
+        "allOwners": "Alle eigenaren",
+        "unknownOwner": "Onbekende eigenaar",
+        "expired": "Verlopen op {{date}}",
+        "readOnly": "Een MCP-client beheert dit abonnement. U kunt het pauzeren, hervatten of verwijderen, maar niet wijzigen.",
+        "accessPaused": "Gepauzeerd op {{date}} omdat de eigenaar geen toegang meer heeft. Herstel de toegang voordat u het hervat.",
+        "scope": {
+          "label": "Type webhook",
+          "webhooks": "Webhooks",
+          "subscriptions": "MCP-abonnementen"
+        },
+        "columns": {
+          "owner": "Eigenaar",
+          "connection": "Clientverbinding",
+          "expires": "Verloopt"
+        },
+        "ownerKind": {
+          "mcp_user": "Gebruiker",
+          "mcp_agent": "AI-agent",
+          "mcp_api_key": "API-sleutel"
+        }
       }
     },
     "apiKeys": {
@@ -620,7 +756,6 @@
         "actions": {
           "edit": "Bewerken",
           "override": "Overschrijven",
-          "save": "Opslaan",
           "cancel": "Annuleren",
           "reset": "Herstellen"
         },
@@ -761,7 +896,6 @@
   },
   "platformUpdates": {
     "detail": {
-      "back": "Terug",
       "labels": {
         "info": "Info",
         "warning": "Waarschuwing",
@@ -803,10 +937,11 @@
     "providers": {
       "title": "Een provider koppelen",
       "description": "Kies een provider om de SSO-koppeling te voltooien. U wordt doorgestuurd via de aanmeldingsflow van de provider.",
-      "noneConfigured": "Er zijn geen SSO-providers geconfigureerd voor deze omgeving. Vraag uw beheerder om Google- of Microsoft-inloggegevens te configureren.",
-      "noneConfiguredAdmin": "Er zijn nog geen SSO-providers geconfigureerd. Stel eerst de Google- of Microsoft-applicatie van uw organisatie in.",
-      "openProviderSetup": "Een SSO-provider instellen",
+      "noneConfigured": "Er zijn geen SSO-providers geconfigureerd voor uw organisatie. Vraag uw beheerder om er een in te stellen.",
+      "noneConfiguredAdmin": "Er zijn nog geen SSO-providers geconfigureerd. Gebruik de instellink bij een van de providers hieronder om te beginnen.",
       "notConfigured": "Niet geconfigureerd",
+      "setUpProvider": "{{provider}} instellen",
+      "askAdministrator": "Vraag uw beheerder om dit in te stellen.",
       "branding": {
         "google": "Doorgaan met Google",
         "microsoft": "Doorgaan met Microsoft",
@@ -844,6 +979,8 @@
       "signingSecretMissing": "Het ondertekeningsgeheim van de webhook ontbreekt. Roteer het ondertekeningsgeheim en probeer het opnieuw.",
       "deliveryNotFound": "Aflevering niet gevonden.",
       "testNotRetryable": "Testafleveringen kunnen niet opnieuw worden geprobeerd.",
+      "managedByMcp": "Deze webhook wordt beheerd door een MCP-client. U kunt deze alleen pauzeren, hervatten of verwijderen.",
+      "tenantImportActive": "Er wordt geen webhook verzonden totdat de volledige import in deze werkruimte is bevestigd.",
       "payloadInvalid": "Deze aflevering kan niet opnieuw worden geprobeerd omdat de opgeslagen payload ongeldig is.",
       "unsupportedEventType": "Niet-ondersteund gebeurtenistype: {{eventTypes}}",
       "validation": {

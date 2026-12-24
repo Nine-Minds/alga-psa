@@ -28,7 +28,7 @@
 import { readFileSync, existsSync, appendFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   appendRows,
   getAccessToken,
@@ -124,8 +124,11 @@ async function main() {
   console.log(`i18n-metrics: recorded ${rows.length} locale row(s) to "${tab}"`);
 }
 
-main().catch((error) => {
-  // Never fail a build over a metrics write.
-  console.error(`i18n-metrics: ${error.message}`);
-  process.exit(0);
-});
+// Guarded so the retention job can import HEADER without running an audit.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((error) => {
+    // Never fail a build over a metrics write.
+    console.error(`i18n-metrics: ${error.message}`);
+    process.exit(0);
+  });
+}

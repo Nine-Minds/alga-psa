@@ -52,7 +52,7 @@
       },
       "defaultTimezone": {
         "label": "Standardtidszon",
-        "help": "Används för e-post och aviseringar när en användare inte har angett en egen tidszon."
+        "help": "Används för e-post, aviseringar samt tider och datum i tidposter när en användare inte har angett en egen tidszon."
       }
     },
     "actions": {
@@ -143,8 +143,6 @@
       }
     },
     "actions": {
-      "save": "Spara",
-      "saving": "Sparar…",
       "retry": "Försök igen"
     },
     "loading": "Läser in experimentella funktioner…",
@@ -173,7 +171,13 @@
       "noLimit": " (Ingen gräns)",
       "ofLimit": " av {{limit}}",
       "addLicensePrompt": "Du måste köpa fler licenser för att lägga till en ny användare",
-      "addLicense": "Lägg till licens"
+      "addLicense": "Lägg till licens",
+      "addLicenses": "Lägg till licenser",
+      "limitReached": "Alla dina MSP-användarlicenser används.",
+      "invitationsHoldSeats_one": "{{count}} väntande inbjudan upptar den sista lediga licensen, så ingen ny inbjudan kan skickas. Återkalla den eller lägg till licenser.",
+      "invitationsHoldSeats_other": "{{count}} väntande inbjudningar upptar de återstående licenserna, så ingen ny inbjudan kan skickas. Återkalla en eller lägg till licenser.",
+      "askAdmin": "Be en kontoadministratör att lägga till licenser.",
+      "opensInNewTab": "Öppnas i en ny flik, så det du har fyllt i här finns kvar."
     },
     "search": "Sök användare",
     "filter": {
@@ -269,6 +273,7 @@
         "sendInvitation": "Det gick inte att skicka inbjudan",
         "sendInvitationManual": "Det gick inte att skicka inbjudan. Du kan skicka den manuellt från användarlistan.",
         "createClientPortalUser": "Det gick inte att skapa kundportalanvändaren",
+        "portalRoleNotConfigured": "Ingen kundportalroll har konfigurerats för den här organisationen. Konfigurera en kundportalroll och försök igen.",
         "clipboardUnavailable": "Urklipps-API:et är inte tillgängligt i den här webbläsaren.",
         "copyPortalLink": "Det gick inte att kopiera portalens inloggningslänk",
         "fillRequiredFields": "Fyll i alla obligatoriska fält",
@@ -286,6 +291,8 @@
         "contactNotFound": "Kontakten hittades inte.",
         "contactMissingEmailGeneric": "Kontakten saknar e-postadress. Lägg till en e-postadress för kontakten innan du skickar en inbjudan.",
         "contactInvalidEmail": "Kontakten har en ogiltig e-postadress. Uppdatera kontakten med en giltig e-postadress innan du skickar en inbjudan.",
+        "contactInactive": "Den här kontakten är inaktiv. Aktivera kontakten igen innan du bjuder in den till kundportalen.",
+        "invitationRateLimited": "För många inbjudningsförsök för den här kontakten. Försök igen senare.",
         "invalidEmail": "Ange en giltig e-postadress",
         "noDefaultClient": "Ingen standardkund är konfigurerad för organisationen. Ange en standardkund i Allmänna inställningar.",
         "noDefaultLocation": "Standardkunden måste ha en standardplats konfigurerad för att portalinbjudningar ska kunna skickas.",
@@ -307,7 +314,14 @@
       "description": "Inbjudna teammedlemmar som ännu inte har aktiverat sitt konto.",
       "expiresPrefix": "Går ut:",
       "revoke": "Återkalla",
-      "revoking": "Återkallar…"
+      "revoking": "Återkallar…",
+      "validityLabel": "Inbjudans giltighet",
+      "validityHelp": "Hur länge en inbjudningslänk för teammedlemmar går att använda. Gäller inbjudningar som skickas från och med nu; redan skickade inbjudningar behåller den period de skickades med. När en inbjudan skickas igen får den hela perioden på nytt. En väntande inbjudan upptar en användarlicens tills den accepteras eller upphör att gälla, så en längre period håller licensen upptagen längre.",
+      "validityOption_one": "{{count}} dag",
+      "validityOption_other": "{{count}} dagar",
+      "validityUpdated_one": "Nya inbjudningar är giltiga i {{count}} dag",
+      "validityUpdated_other": "Nya inbjudningar är giltiga i {{count}} dagar",
+      "validityUpdateFailed": "Det gick inte att uppdatera giltigheten för teaminbjudningar"
     },
     "seatTechnicians": {
       "title": "Platstekniker",
@@ -395,9 +409,7 @@
       "addRole": "Lägg till roll",
       "selectRoleToAdd": "Välj roll att lägga till",
       "removeRole": "Ta bort",
-      "setPassword": "Ange lösenord",
-      "cancel": "Avbryt",
-      "saveChanges": "Spara ändringar"
+      "setPassword": "Ange lösenord"
     },
     "dialog": {
       "setPassword": {
@@ -468,7 +480,6 @@
       },
       "actions": {
         "discard": "Kasta",
-        "saveChanges": "Spara ändringar",
         "saveName": "Spara namn",
         "saveDescription": "Spara beskrivning",
         "cancel": "Avbryt",
@@ -540,10 +551,6 @@
           "label": "Förhandsgranskning av nästa ärendenummer",
           "help": "Detta nummer tilldelas nästa ärende"
         }
-      },
-      "actions": {
-        "saveChanges": "Spara ändringar",
-        "cancel": "Avbryt"
       },
       "dialog": {
         "title": "Uppdatera inställningar för ärendenummer",
@@ -637,7 +644,7 @@
         "down": "Ner",
         "remove": "Ta bort",
         "addStatus": "Lägg till status",
-        "back": "Tillbaka till tavlor"
+        "changeBoardType": "Ändra tavltyp"
       },
       "fields": {
         "boardName": {
@@ -670,6 +677,7 @@
           "label": "Standardprioritet",
           "placeholder": "Välj standardprioritet",
           "help": "Nya ärenden på tavlan får som standard denna prioritet",
+          "mismatch": "Den sparade standardprioriteten är inte en som den här tavlan erbjuder och ignoreras därför. Välj en prioritet för den här tavlan.",
           "none": "Ingen"
         },
         "slaPolicy": {
@@ -726,6 +734,12 @@
         "defaultBoard": {
           "label": "Standardtavla för ärenden från kundportalen",
           "help": "Nya ärenden som skickas in från kundportalen hamnar på denna tavla. Endast en tavla kan vara standard."
+        },
+        "boardType": {
+          "label": "Tavltyp",
+          "itil": "Standardkategorier och -prioriteringar enligt ITIL",
+          "custom": "Arbetsytans egna kategorier och prioriteringar",
+          "mixed": "Kategorier: {{categories}}. Prioriteringar: {{priorities}}."
         }
       },
       "dialog": {
@@ -749,7 +763,20 @@
         "importNewName": "Importera med ett annat namn:",
         "importWithOrder": "Importera med ordning {{order}}",
         "importWithResolutions": "Importera med lösta konflikter",
-        "removesIntro": "Om du raderar den här tavlan tas även följande bort:"
+        "removesIntro": "Om du raderar den här tavlan tas även följande bort:",
+        "changeBoardTypeTitle": "Ändra tavltyp",
+        "changeBoardTypeConfirm": "Ändra tavltyp",
+        "changeBoardTypeLoading": "Kontrollerar vad som finns på tavlan…",
+        "changeBoardTypeToItil": "Tavlan ”{{board}}” kommer att använda ITIL:s standardkategorier och -prioriteringar.",
+        "changeBoardTypeToCustom": "Tavlan ”{{board}}” kommer att använda arbetsytans egna kategorier och prioriteringar.",
+        "changeBoardTypeKeeps": "Inget på tavlan skrivs om. Följande behåller en prioritering som tavlan inte längre erbjuder och behöver ses över:",
+        "changeBoardTypeTickets": "{{count}} öppna ärenden",
+        "changeBoardTypeInboundDefaults": "{{count}} standardvärden för inkommande e-post",
+        "changeBoardTypeTemplates": "{{count}} ärendemallar",
+        "changeBoardTypeSchedules": "{{count}} återkommande scheman",
+        "changeBoardTypeSlaNone": "Tavlan har ingen SLA-policy, så nya ärenden får inga förfallodatum.",
+        "changeBoardTypeSlaNoTargets": "Policyn ”{{policy}}” har inga mål för de prioriteringar tavlan kommer att använda, så nya ärenden får inga förfallodatum.",
+        "changeBoardTypeSlaOk": "Policyn ”{{policy}}” är fortfarande kopplad till tavlan."
       },
       "importTable": {
         "active": "Aktiv"
@@ -801,7 +828,10 @@
           "created": "Tavlan har skapats",
           "updated": "Tavlan har uppdaterats",
           "deleted": "Tavlan har raderats",
-          "imported": "Tavlorna har importerats"
+          "imported": "Tavlorna har importerats",
+          "deletedWithCategories": "Tavlan har tagits bort. Borttagna kategorier: {{deletedCount}}. Kategorier som behålls för ärenden på andra tavlor: {{retainedCount}}.",
+          "itilPrioritiesDeleted": "Borttagna ITIL-prioriteter: {{count}}.",
+          "itilPrioritiesRetained": "Vissa ITIL-prioriteter behölls eftersom de fortfarande används."
         },
         "error": {
           "fetchFailed": "Det gick inte att läsa in tavlor",
@@ -868,7 +898,7 @@
           "assignment": "Tilldelning och SLA",
           "assignmentHelp": "Standardtilldelning, SLA och tavelansvarig",
           "notifications": "Aviseringar",
-          "notificationsHelp": "Meddela tekniker om nya ärenden och statusändringar och ange standardbevakare",
+          "notificationsHelp": "Meddela tekniker om nya ärenden, statusändringar och kundsvar på otilldelade ärenden och ange standardbevakare",
           "notificationsRulesLabel": "Aviseringsregler",
           "notificationsRulesHelp": "Mottagare får en avisering per händelse. De läggs inte till som bevakare.",
           "notificationsAddRule": "Lägg till regel",
@@ -876,6 +906,7 @@
           "notificationsRuleEnabled": "Aktiverad",
           "notificationsRemoveRule": "Ta bort regel",
           "notificationsOnCreate": "När ett ärende skapas på den här tavlan",
+          "notificationsOnClientReplyUnassigned": "När en kund svarar på ett otilldelat ärende",
           "notificationsOnStatus": "När ett ärende får status",
           "notificationsNoStatuses": "Statusar kan väljas när tavlan har sparats.",
           "notificationsRecipients": "Avisera",
@@ -888,8 +919,8 @@
           "notificationsDefaultWatchers": "Standardbevakare",
           "notificationsDefaultWatchersPlaceholder": "Välj användare...",
           "notificationsDefaultWatchersHelp": "Läggs till i bevakarlistan för varje nytt ärende på den här tavlan och aviseras om alla senare uppdateringar.",
-          "notificationsTriggerRequired": "Varje aviseringsregel behöver minst en utlösare: att ett ärende skapas eller en status.",
-          "notificationsRecipientRequired": "Varje aviseringsregel måste ha minst en användare, ett team eller en e-postadress att avisera.",
+          "notificationsTriggerRequired": "Varje aviseringsregel behöver minst en utlösare: att ett ärende skapas, ett kundsvar, ett kundsvar på ett otilldelat ärende, en status eller eskalering av ett otilldelat ärende.",
+          "notificationsRecipientRequired": "Varje aviseringsregel måste ha minst en användare, ett team, en e-postadress eller en chattkanal att avisera.",
           "notificationsFetchFailed": "Det gick inte att läsa in aviseringsinställningarna",
           "notificationsStatusRemapFailed": "Tavlan skapades, men statusen för en aviseringsregel kunde inte matchas mot den nya tavlan. Lägg till aviseringsreglerna igen.",
           "inbound": "E-post och inkommande svar",
@@ -901,9 +932,52 @@
           "statuses": "Prioriteter och statusar",
           "statusesHelp": "Standardprioritet och ärendestatusar för tavlan",
           "display": "Visning och beteende",
-          "displayHelp": "Stoppur och taveltyp"
+          "displayHelp": "Stoppur och taveltyp",
+          "notificationsTriggersLabel": "Utlösare",
+          "notificationsOnCustomerReply": "Kund svarar på ett ärende",
+          "notificationsEscalationLabel": "Eskalering av otilldelade ärenden",
+          "notificationsEscalationHelp": "Att tilldela ett ärende bekräftar det och stoppar påminnelser för otilldelade ärenden.",
+          "notificationsEscalationThresholdLabel": "Tröskelvärde (minuter)",
+          "notificationsEscalationRepeatLabel": "Upprepa var (minuter)",
+          "notificationsEscalationRepeatPlaceholder": "Skicka en gång",
+          "notificationsEscalationMaxRemindersLabel": "Max antal påminnelser",
+          "notificationsFiltersLabel": "Filter",
+          "notificationsFilterOnlyUnassigned": "Endast när otilldelat",
+          "notificationsFilterOnlyUnassignedPill": "Endast otilldelade",
+          "notificationsFilterExcludeAutomated": "Uteslut automatiserade / RMM-varningar",
+          "notificationsFilterExcludeAutomatedHelp": "Hoppa över ärenden från RMM-verktyg, övervakningsvarningar, återkommande scheman eller automatiserade e-postmeddelanden.",
+          "notificationsFilterExcludeAutomatedPill": "Uteslut automatiserade varningar",
+          "notificationsFilterPrioritiesLabel": "Prioriteter",
+          "notificationsFilterNoPriorities": "Inga ärendeprioriteter är tillgängliga för den här tavlan.",
+          "notificationsFilterCategoriesLabel": "Kategorier",
+          "notificationsFilterNoCategoriesUnsaved": "Kategorier kan väljas när tavlan har sparats.",
+          "notificationsFilterNoCategories": "Inga kategorier konfigurerade för den här tavlan.",
+          "notificationsFilterOriginsLabel": "Ärendeursprung",
+          "notificationsDeliveryChannelsLabel": "Leveranskanaler",
+          "notificationsDeliverEmail": "Skicka e-post",
+          "notificationsDeliverInApp": "Skicka i appen och mobil pushnotis",
+          "notificationsDeliveryChannelsHelp": "Om du avmarkerar E-post medan I appen och mobil pushnotis är aktiverat skickas inbyggda pushnotiser i Alga Mobile utan att fylla inkorgen.",
+          "notificationsEscalationThresholdInvalid": "Tröskelvärdet för eskalering av otilldelade ärenden måste vara ett heltal mellan 5 och 10080 minuter.",
+          "notificationsEscalationRepeatInvalid": "Upprepningsintervallet för eskalering måste vara tomt eller ett heltal mellan 5 och 10080 minuter.",
+          "notificationsEscalationMaxRemindersInvalid": "Max antal eskaleringspåminnelser måste vara ett heltal mellan 1 och 20.",
+          "notificationsDeliveryPathRequired": "Varje aviseringsregel behöver en aktiv leveranskanal för sina mottagare (aktivera E-post eller I appen och mobil pushnotis, eller lägg till en chattkanal).",
+          "notificationsChatChannelsLabel": "Chattkanaler",
+          "notificationsChatChannelsPlaceholder": "Lägg till en chattkanal...",
+          "notificationsChatChannelsSearchPlaceholder": "Sök kanaler...",
+          "notificationsChatChannelsLimitPlaceholder": "Kanalgräns nådd",
+          "notificationsChatChannelsLimitHelp": "En regel kan avisera högst {{max}} chattkanaler.",
+          "notificationsChatChannelsAllSelected": "Alla tillgängliga kanaler har lagts till.",
+          "notificationsChatChannelsNoMatches": "Inga matchande kanaler hittades.",
+          "notificationsChatChannelUnnamed": "Namnlös kanal",
+          "notificationsChatChannelUnavailable": "Otillgänglig kanal",
+          "notificationsChatChannelUnavailableBadge": "Otillgänglig",
+          "notificationsChatChannelSetupRequired": "Konfiguration krävs",
+          "notificationsChatChannelSetupRequiredHint": "Konfiguration krävs innan kort kan levereras till den här kanalen.",
+          "notificationsChatChannelRemove": "Ta bort {{channel}}",
+          "notificationsChatChannelMissingPermissions": "Saknade behörigheter:",
+          "notificationsChatChannelOpenIntegrationSettings": "Inställningar → Integrationer → Kommunikation",
+          "notificationsChatChannelsPrivacyNote": "Kanalaviseringar publicerar en sammanfattning av ärendet i en delad kanal vars medlemskap hanteras i chattplattformen."
         },
-        "saveChanges": "Spara ändringar",
         "unsaved": "Osparat",
         "unsavedShort": "Osparade ändringar",
         "unsavedBanner": "Du har osparade ändringar. Klicka på ”Spara ändringar” för att tillämpa dem.",
@@ -980,6 +1054,9 @@
         "cannedResponses_other": "färdiga svar för tavlan",
         "cannedResponses_few": "färdiga svar för tavlan",
         "cannedResponses_many": "färdiga svar för tavlan"
+      },
+      "errors": {
+        "noCustomPriorities": "Den här organisationen har inga egna ärendeprioriteter, så en tavla kan inte sluta använda ITIL-prioriteter. Skapa en prioritet först."
       }
     },
     "priorities": {
@@ -1261,8 +1338,7 @@
       "actions": {
         "edit": "Redigera",
         "delete": "Radera",
-        "cancel": "Avbryt",
-        "save": "Spara"
+        "cancel": "Avbryt"
       },
       "fields": {
         "key": "Nyckel",
@@ -1432,7 +1508,23 @@
       "appointmentsHelp": "Låt kunder visa och begära bokningar från kundportalen.",
       "appointmentsEnabled": "Bokningar är nu tillgängliga i kundportalen",
       "appointmentsDisabled": "Bokningar är nu dolda i kundportalen",
-      "updateFailed": "Det gick inte att uppdatera kundportalens funktioner"
+      "updateFailed": "Det gick inte att uppdatera kundportalens funktioner",
+      "invitationValidityLabel": "Inbjudans giltighet",
+      "invitationValidityHelp": "Hur länge en inbjudningslänk till kundportalen går att använda. Gäller inbjudningar som skickas från och med nu; redan skickade inbjudningar behåller den period de skickades med. När en inbjudan skickas igen får den hela perioden på nytt.",
+      "invitationValidityOption_one": "{{count}} dag",
+      "invitationValidityOption_other": "{{count}} dagar",
+      "invitationValidityUpdated_one": "Nya inbjudningar är giltiga i {{count}} dag",
+      "invitationValidityUpdated_other": "Nya inbjudningar är giltiga i {{count}} dagar",
+      "reportsLabel": "Rapporter",
+      "reportsHelp": "Visar kunderna ett avsnitt Rapporter med de rapporter du väljer.",
+      "reportsPermissionHint": "En portalroll behöver även behörigheten för varje rapport (Säkerhet → Behörigheter, vyn Kundportal). Timmar och förbetalt saldo kräver även faktureringsåtkomst.",
+      "warrantyReportLabel": "Garantins slut",
+      "auditReportLabel": "Inventeringar på plats",
+      "serviceSummaryLabel": "Serviceöversikt",
+      "serviceSummarySlaLabel": "Inkludera servicenivåer",
+      "serviceSummaryHoursLabel": "Inkludera timmar och förbetalt saldo",
+      "reportsUpdated": "Rapportinställningarna för kundportalen uppdaterades",
+      "serviceSummaryTierHint": "Rapporten med servicesammanfattning ingår i nivån {{tierLabel}}. Uppgradera för att erbjuda den i kundportalen."
     },
     "branding": {
       "title": "Varumärkesprofil och utseende",
@@ -1448,6 +1540,7 @@
         "secondaryColor": "Sekundär färg",
         "supportEmail": "E-postadress för support",
         "supportPhone": "Telefonnummer för support",
+        "supportContactDisplay": "Visa i kundportalen",
         "heroGradient": "Färgövergång i översiktens välkomstbanner",
         "sidebarStyle": "Sidopanelens färg",
         "sidebarColor": "Anpassad färg för sidopanelen",
@@ -1463,13 +1556,19 @@
         "companyLogoWideDark": "Valfritt. Används när sidopanelens bakgrund är mörk. Den breda logotypen används annars.",
         "primaryColor": "Används för knappar, länkar och markeringar",
         "secondaryColor": "Används för accenter och sekundära åtgärder",
-        "supportEmail": "Visas för kunder i bokningsbekräftelser och annan utgående e-post som kontaktadress för hjälp.",
-        "supportPhone": "Valfritt. Visas tillsammans med e-postadressen för support i e-post till kunder.",
+        "supportEmail": "Används i utgående e-post, till exempel bokningsbekräftelser, och visas i panelen ”Behöver du hjälp?” i kundportalen när du väljer den intill. Om fältet lämnas tomt använder portalen e-postadressen för det egna företagets plats.",
+        "supportPhone": "Valfritt. Används i e-post till kunder och visas i panelen ”Behöver du hjälp?” i kundportalen när du väljer det intill. Om fältet lämnas tomt använder portalen telefonnumret för det egna företagets plats.",
+        "supportContactDisplay": "Välj vad panelen ”Behöver du hjälp?” i kundportalen visar för dina kunder. Ingenting visas förrän du väljer en rad. Adressen hämtas alltid från det egna företagets plats.",
         "heroGradient": "Styr färgövergången i välkomstbannern på kundens översikt.",
         "sidebarStyle": "Färgar kundportalens sidopanel med din primära eller sekundära färg.",
         "sidebarColor": "Valfri färg. Panelen använder en mörkare nyans av den så att den ljusa texten förblir läsbar.",
         "followTheme": "När detta är på använder kundportalen temat som valts under Inställningar → Utseende. När det är av ersätts temat av färgerna nedan.",
         "followThemeActive": "Färgerna nedan sparas men tillämpas inte så länge portalen följer organisationens tema."
+      },
+      "supportContactDisplay": {
+        "phone": "Telefonnummer",
+        "email": "E-postadress",
+        "address": "Adress"
       },
       "cropHelp": "Dra och zooma för att välja den del som visas i portalens sidopanel och alla cirkulära ramar. Din breda logotyp ändras inte.",
       "cropHelpFromSquare": "Dra och zooma för att välja den del som visas i portalens sidopanel och alla cirkulära ramar. Endast den kvadratiska logotypen ändras, så du kan justera den igen senare.",
@@ -1526,6 +1625,7 @@
       "navProjects": "Projekt",
       "navServiceRequests": "Tjänsteförfrågningar",
       "navTickets": "Ärenden",
+      "needHelp": "Behöver du hjälp?",
       "serviceRequests": "Tjänsteförfrågningar",
       "upcomingShort": "Kommande",
       "upcomingVisits": "Kommande besök",
@@ -1761,7 +1861,6 @@
         "cardTitle": "Skrivaren i receptionen är offline",
         "cardBody": "Tilldelat till Dana Reyes",
         "cardMuted": "Uppdaterat för 2 timmar sedan",
-        "primaryAction": "Spara",
         "secondaryAction": "Tilldela",
         "ghostAction": "Avbryt",
         "surface": "Senaste aktivitet"
@@ -1894,8 +1993,6 @@
       },
       "loading": "Läser in aviseringsinställningar…",
       "loadError": "Det gick inte att läsa in inställningarna",
-      "save": "Spara ändringar",
-      "saving": "Sparar…",
       "saveError": "Det gick inte att spara aviseringsinställningarna"
     },
     "emailTemplatesUi": {
@@ -1935,9 +2032,6 @@
         "sending": "Skickar…",
         "sendTest": "Skicka testmeddelande",
         "close": "Stäng",
-        "cancel": "Avbryt",
-        "saving": "Sparar…",
-        "save": "Spara",
         "variableReference": "Variabelreferens"
       },
       "description": "Varje händelsetyp har en standardmall som kan anpassas. Du kan använda standardmallen eller skapa en egen version.",
@@ -2005,7 +2099,6 @@
       },
       "actions": {
         "save": "Spara palett",
-        "saving": "Sparar…",
         "useSuggested": "Använd föreslagna färger",
         "adjust": "Justera härledda färger",
         "apply": "Tillämpa på mallar",
@@ -2116,8 +2209,6 @@
         "disableDefault": "Inaktivera standard",
         "enableDefault": "Aktivera standard",
         "discardChanges": "Kasta ändringar",
-        "saving": "Sparar…",
-        "saveChanges": "Spara ändringar",
         "cancel": "Avbryt"
       },
       "help": {
@@ -2160,8 +2251,6 @@
         "disableDefault": "Inaktivera standard",
         "enableDefault": "Aktivera standard",
         "discardChanges": "Kasta ändringar",
-        "saving": "Sparar…",
-        "saveChanges": "Spara ändringar",
         "cancel": "Avbryt",
         "resetToDefault": "Återställ till standard"
       },
@@ -2226,8 +2315,19 @@
           "sla": "SLA",
           "surveys": "Enkäter",
           "tickets": "Ärenden",
-          "time": "Tid"
+          "time": "Tid",
+          "reports": "Rapporter"
         }
+      },
+      "scheduledReport": {
+        "title": "Schemalagd rapport",
+        "recipientName": "Mottagarens namn",
+        "scheduleName": "Schemats namn",
+        "reportTitle": "Rapporttitel",
+        "reportWindow": "Rapportperiod",
+        "reportLink": "Länk till den aktuella rapporten för interna mottagare",
+        "companyName": "Företagsnamn",
+        "currentYear": "Innevarande år"
       }
     }
   },
@@ -2429,7 +2529,6 @@
         "create": "Skapa hemlighet",
         "update": "Uppdatera hemlighet",
         "delete": "Radera hemlighet",
-        "saving": "Sparar…",
         "deleting": "Raderar…"
       }
     },
@@ -2453,7 +2552,7 @@
   },
   "importExport": {
     "title": "Arbetsyta för import och export",
-    "description": "Konfigurera import, export och automatiserade dataflöden från en gemensam kontrollpanel.",
+    "description": "Konfigurera import och export av den här organisationens data från en gemensam kontrollpanel.",
     "history": {
       "title": "Import- och exporthistorik",
       "description": "Granska alla import- och exportjobb på ett ställe.",
@@ -2471,7 +2570,9 @@
     "tabs": {
       "assetImport": "Tillgångsimport",
       "assetExport": "Tillgångsexport",
-      "templatesAutomation": "Mallar och automatisering"
+      "templatesAutomation": "Mallar och automatisering",
+      "imports": "Importer",
+      "exports": "Exporter"
     },
     "import": {
       "fields": {
@@ -2501,7 +2602,6 @@
         "startingImport": "Startar import…",
         "refresh": "Uppdatera",
         "refreshing": "Uppdaterar…",
-        "cancel": "Avbryt",
         "importSelected": "Importera markerade"
       },
       "preview": {
@@ -2522,7 +2622,254 @@
       }
     },
     "export": {
-      "comingSoon": "Verktyg för tillgångsexport kommer snart. Planerade funktioner omfattar export av filtrerade tillgångslistor, granskningsdata och mappningsmallar direkt till CSV/XLSX."
+      "home": {
+        "title": "Exporter",
+        "description": "Exportera arbetsytans poster och filer som ett AMP-paket, en CSV-ZIP eller båda. Nedladdningar upphör att gälla efter sju dagar. Hemligheter undantas. Om du ska flytta till en ny arbetsyta tar du med filerna och laddar upp AMP {{version}}-paketet där under Inställningar > Import/export.",
+        "activeExplanation": "En export körs i taget. Vänta tills den pågående är klar, eller avbryt den.",
+        "progress": "{{entity}} · {{rows}} poster · {{files}} filer",
+        "empty": {
+          "title": "Inga exporter än",
+          "amp": "AMP är ett validerat arkiv med poster och filer. En administratör kan importera ett AMP {{version}}-paket med filer till en ny arbetsyta. Exporten anger vad som skulle bli kvar.",
+          "csv": "Ett CSV-paket är en ZIP med ett kalkylblad per posttyp, för att läsa samma data utanför Alga.",
+          "docsLink": "Läs referensen för AMP-paketet"
+        }
+      },
+      "columns": {
+        "started": "Startad",
+        "startedBy": "Startad av",
+        "formats": "Format",
+        "state": "Tillstånd",
+        "size": "Storlek",
+        "expires": "Upphör",
+        "actions": "Åtgärder",
+        "sha256": "SHA-256",
+        "downloadedAt": "Nedladdad",
+        "downloadedBy": "Av"
+      },
+      "states": {
+        "queued": "I kö",
+        "running": "Pågår",
+        "completed": "Slutförd",
+        "failed": "Misslyckades",
+        "cancelled": "Avbruten",
+        "expired": "Utgången"
+      },
+      "formats": {
+        "amp": "AMP-paket",
+        "csv": "CSV-paket"
+      },
+      "actions": {
+        "new": "Ny export",
+        "download": "Ladda ner {{format}}",
+        "runAgain": "Kör igen"
+      },
+      "dialog": {
+        "title": "Ny export",
+        "scope": "Den här exporten omfattar hela affärsboken för organisationen: kunder, kontakter, ärenden med sina kommentarer, tillgångar, projekt, dokument, kunskapsartiklar, avtal, fakturor, offerter och fakturerbar tid. Inloggningsuppgifter, sessioner, anslutningar till andra system, loggar och personliga visningsinställningar tas aldrig med. Alla andra affärsposter eller uppgifter som utelämnats listas i den färdiga exporten.",
+        "estimateTotals": "{{records}} poster · {{files}} filer · {{bytes}}",
+        "estimateMore": "och {{types}} fler posttyper",
+        "recordsOnlyOffer": "Exportera bara poster och exporten får plats. Filerna listas som ett undantag så att inget försvinner tyst.",
+        "formatLabel": "Format",
+        "formatBoth": "AMP-paket och CSV-paket",
+        "formatHelp": "Välj AMP {{version}} med filer för att importera data till en ny arbetsyta. CSV ger ett kalkylblad per posttyp och kan inte importeras igen.",
+        "includeFilesLabel": "Ta med filer",
+        "includeFilesHelp": "Innehållet i dokument och bilagor följer med posterna. Stäng av det här för en export med bara poster.",
+        "start": "Starta export",
+        "starting": "Startar…"
+      },
+      "detail": {
+        "title": "Export från {{started}}",
+        "startedBy": "Startad av {{name}}",
+        "formats": "Format: {{formats}}",
+        "withFiles": "med filer",
+        "recordsOnly": "bara poster",
+        "expires": "Nedladdningarna upphör {{expires}}",
+        "expired": "Den här exportens artefakter har tagits bort; anteckningen om vad som exporterades finns kvar.",
+        "artifacts": "Artefakter",
+        "counts": "Exporterade poster",
+        "exclusions": "Utanför den här exporten",
+        "downloads": "Nedladdningshistorik",
+        "noDownloads": "Ingen har laddat ner den här exporten än."
+      },
+      "exclusionReasons": {
+        "secret": "Hemligheter, exporteras aldrig",
+        "commercial": "Kommersiellt och faktureringsgenererat innehåll",
+        "msp_private": "Privat för den MSP som sköter driften",
+        "deferred": "Ingår inte i den här exporten",
+        "attachment_unreadable": "Filen kunde inte läsas"
+      },
+      "exclusionDetails": {
+        "CREDENTIALS": "Innehållet i kassaskåpet för inloggningsuppgifter och anslutningshemligheter exporteras aldrig.",
+        "PRODUCT_CATALOG": "Produktkatalogen och leverantörernas prislistor ingår inte i den här exporten.",
+        "PROVIDER_STATE": "Leverantörsuppgifter, kopplingar och inspelningar som bara finns hos leverantören exporteras aldrig; anslutningar måste auktoriseras på nytt.",
+        "MSP_PRIVATE_STORES": "Privata konversationslager och auktoriseringar som tillhör den förvaltande MSP:n ingår inte i den här exporten.",
+        "CROSS_TENANT_STORES": "Konversationslager, auktoriseringar och leverantörstillstånd som tillhör en annan organisation ingår inte i den här exporten; organisationens eget privata trådinnehåll följer med.",
+        "FILES_NOT_REQUESTED": "Den här exporten omfattade bara poster, så inget filinnehåll följer med.",
+        "FILE_UNREADABLE": "En fil kunde inte läsas, hade ändrats eller överskred en storleksgräns.",
+        "CONVERSATION_FILE_PRIVATE": "En konversationsbilaga som är privat för den förvaltande MSP:n utelämnades.",
+        "CONVERSATION_FILE_UNLINKED": "En konversationsbilaga vars meddelande inte finns i den här exporten utelämnades.",
+        "CONVERSATION_FILE_UNREADABLE": "En konversationsbilaga kunde inte läsas eller överskred en storleksgräns.",
+        "DOMAIN_NOT_PROVISIONED": "{{entity}}: den här installationen har inte den posttypen.",
+        "FINANCIAL_HISTORY_UNSUPPORTED": "{{entity}}: formatet omfattar inte dessa faktureringsposter. De finns kvar i den exporterade arbetsytan.",
+        "FIELDS_NOT_PROVISIONED": "{{entity}}: den här installationen lagrar inte vissa uppgifter för den här posttypen, så de har utelämnats.",
+        "COMMERCIAL_TIME": "{{count}} kommersiella tidposter utelämnades.",
+        "ASSET_ATTRIBUTE_UNDECLARED": "Ett inventarieattribut utan deklarerat fält utelämnades.",
+        "DOCUMENTS_COMMERCIAL": "{{count}} dokument som skapats av faktureringen eller är kopplade till den, och innehållet som beror på dem, utelämnades.",
+        "DOCUMENTS_RESTRICTED": "{{count}} privata dokument, utkast, kommersiella eller oklassificerade dokument, och innehållet som beror på dem, utelämnades.",
+        "CREDIT_HISTORY_MISSING": "Historik för kreditfördelning saknas. Korrigera källdata och exportera igen.",
+        "USAGE_HISTORY_UNSUPPORTED": "{{entity}}: formatet omfattar inte den här historiken för förbrukning eller återkommande fakturering. Den finns kvar i den exporterade arbetsytan.",
+        "PRODUCT_ARTIFACTS": "{{count}} export- eller migreringsfiler uteslöts.",
+        "MANAGED_ROLES": "{{count}} systemhanterade roller har utelämnats. Målet skapar dem när funktionen som använder dem konfigureras.",
+        "FOLDER_RULE_UNCLASSIFIED": "En arkiveringsregel för kommersiellt eller oklassificerat innehåll utelämnades.",
+        "THREAD_WITHOUT_ROOT": "Konversationsuppgifter utan ett exporterat första meddelande utelämnades; själva meddelandena följer med.",
+        "CONTENT_TOO_LARGE": "{{entity}}: {{count}} innehållsfält över den överförbara storleken utelämnades. Själva posterna följer med.",
+        "TEXT_SHORTENED": "{{entity}}: {{count}} värde(n) var längre än formatet tillåter och kortades. Själva posterna följer med.",
+        "PARENT_UNAVAILABLE": "{{entity}}: poster vars obligatoriska överordnade post inte finns i den här exporten utelämnades.",
+        "REFERENCE_CLEARED": "{{entity}}: länken till ”{{target}}” rensades eftersom målet inte finns i den här exporten. Själva posterna följer med.",
+        "RECORDS_NOT_CARRIED": "{{entity}}: ingår inte i den här exporten. Posterna finns kvar i den exporterade arbetsytan.",
+        "DETAILS_NOT_CARRIED": "{{entity}}: posterna följer med utan dessa uppgifter: {{fields}}.",
+        "ARRIVES_UNSCHEDULED": "{{entity}} ({{count}}): kommer in som avbokade, och återkommande upprepas inte längre.",
+        "ARRIVES_CANCELLED": "{{entity}} ({{count}}): kommer in som avbokade.",
+        "ARRIVES_ENDED": "{{entity}} ({{count}}): kommer in som avslutade och det går inte att delta.",
+        "ARRIVES_OFF": "{{entity}} ({{count}}): kommer in avstängda.",
+        "ARRIVES_AS_HISTORY": "{{entity}} ({{count}}): sparas bara i granskningsloggen och visas inte som uppgifter.",
+        "unknown": "Det här paketet rapporterar en uteslutning som den här versionen inte beskriver: {{detail}}",
+        "BILLING_DETAILS_NOT_CARRIED": "{{entity}}: posterna följer med, men inte alla deras faktureringsuppgifter. De uppgifterna finns kvar i den exporterade arbetsytan.",
+        "FOLDER_OWNER_UNAVAILABLE": "{{count}} dokumentmapp(ar) för poster som har raderats eller inte finns i den här exporten utelämnades."
+      },
+      "uncarriedAreas": {
+        "contract_pricing": "Avtalspotter, blockscheman och styckpriser",
+        "marketplace_pricing": "Prisregler för marketplace och kvantitetskopplingar för avtal",
+        "discounts": "Rabatter",
+        "contract_templates": "Avtalsmallar och förinställningar",
+        "materials": "Material för ärenden och projekt",
+        "sales_orders": "Försäljningsorder",
+        "billing_layouts": "Layouter för fakturor och offerter",
+        "billing_access": "Portalåtkomst till faktureringsprofiler",
+        "external_tax": "Importerade externa skatteposter",
+        "special_tax_rules": "Skattefria perioder, trösklar och sammansatta skattesatser",
+        "usage_totals": "Förbrukningssummor och pottanvändning",
+        "purchasing": "Inköpsorder och leverantörsfakturor",
+        "stock": "Lager, lagerrörelser och returer",
+        "tags": "Taggar",
+        "opportunities": "Affärsmöjligheter",
+        "project_templates": "Projektmallar och uppgiftstyper",
+        "ticket_templates": "Ärendemallar",
+        "recurring_tickets": "Återkommande ärenden",
+        "ticket_followers": "Bevakare, länkar och buntar för ärenden",
+        "comment_time": "Länkar mellan ärendekommentarer och tidposter",
+        "board_rules": "Regler för stängning, avisering och eskalering av ärenden",
+        "canned_responses": "Standardsvar",
+        "surveys": "Enkäter och svar",
+        "service_requests": "Formulär och inskickade tjänstebegäranden",
+        "client_relationships": "Kontakters platser, mottagare av fakturakopior, kundportföljer och kundalias",
+        "portal_content": "Synlighetsgrupper och meddelanden i kundportalen",
+        "asset_tracking": "Tilldelningar, utlåning, grupper och granskningar av tillgångar",
+        "software_licenses": "Programvarulicenser",
+        "custom_fields": "Definitioner av anpassade fält",
+        "suppliers": "Leverantörer och lagerplatser",
+        "marketing": "Marknadsföringskampanjer och inlägg i sociala medier",
+        "call_records": "Samtals- och chattposter",
+        "assistant_chats": "Konversationer med AI-assistenten",
+        "saved_views": "Anpassade rapporter och sparade vyer",
+        "report_schedules": "Schemalagda rapporter",
+        "email_setup": "E-postmallar och regler för inkommande e-post",
+        "notification_settings": "Aviseringsinställningar",
+        "document_templates": "Dokumentmallar",
+        "access_policies": "Åtkomstpolicyer och godkännandenivåer",
+        "time_sheet_notes": "Anteckningar på tidrapporter",
+        "shared_calendars": "Kalendrar och kalenderdelning",
+        "technician_capacity": "Teknikers kompetens och kapacitet",
+        "workflow_data": "Arbetsflödesscheman och lagrade data",
+        "extensions": "Installerade tillägg och deras data",
+        "monitoring_alerts": "Övervakningslarm och larmregler",
+        "marketplace_renewals": "Regler för förnyelsefrister i marketplace",
+        "webhooks": "Webhookar"
+      },
+      "uncarriedDetails": {
+        "notes": "anteckningar",
+        "account_manager": "kundansvarig",
+        "profile": "profiluppgifter",
+        "automatic_invoicing": "automatisk fakturering",
+        "routing": "servicepolicy och standardvärden för inkommande ärenden",
+        "due_date": "förfallodatum",
+        "start_date": "startdatum",
+        "team": "tilldelat team",
+        "classification": "underkategori, allvarlighetsgrad, brådska och påverkan",
+        "escalation": "eskalering",
+        "service_timers": "tider för servicenivå",
+        "bundle": "buntade och duplicerade ärenden",
+        "response_state": "svarsstatus",
+        "opened_closed_by": "vem som öppnade och stängde",
+        "resolution": "lösningsmarkering",
+        "scheduled_publication": "schemalagd publicering (kommentarer som inte har publicerats än kommer in som avbrutna)",
+        "purchase": "inköpskostnad och beställning",
+        "holder": "ägande, innehavare och granskningsdatum",
+        "number": "projektnummer",
+        "portal": "inställningar för kundportalen",
+        "settings": "visningsinställningar och standardvärden",
+        "conditions": "villkor",
+        "opportunity": "länkad affärsmöjlighet",
+        "additional_fields": "ytterligare fält",
+        "billing_layout": "vald layout",
+        "contract_template": "ursprunglig avtalsmall",
+        "refund_origin": "länk till onlineåterbetalningen",
+        "prepaid_origin": "länk till köpet av förbetalda timmar",
+        "pricing_snapshot": "sparad prisberäkning",
+        "adjustment_source": "länk till den justerade raden",
+        "sales_order_line": "länk till försäljningsordern",
+        "custom_field_values": "värden i anpassade fält",
+        "line_images": "bilder",
+        "catalog_information": "uppgifter om tillverkare, leverantör, streckkod och licens",
+        "record_links": "vissa länkar till andra poster",
+        "work_link": "koppling till den interaktion, mötesförfrågan eller det affärsmöjlighetssteg de hör till",
+        "check_out": "koppling till utlåningen eller förvaringen av tillgången"
+      },
+      "limits": {
+        "packageBytes": "Filerna i organisationen uppgår till {{actual}} byte, mer än de {{value}} byte ett paket får innehålla.",
+        "attachmentBytes": "{{actual}} fil(er) är större än gränsen {{value}} byte per fil och listas som undantag.",
+        "zipEntries": "Organisationen har {{actual}} filer, mer än de {{value}} ett enda paket får innehålla.",
+        "rowsPerEntity": "{{entity}} har {{actual}} poster, mer än de {{value}} en entitet får ha i ett paket.",
+        "rowsPerPackage": "Organisationen har {{actual}} poster, mer än de {{value}} ett enda paket får innehålla."
+      },
+      "failures": {
+        "limitRecords": "{{entity}} har fler poster än de {{value}} ett enda paket får innehålla, så den här exporten stoppades.",
+        "limitBytes": "Filerna i den här exporten passerade de {{value}} ett enda paket får innehålla. Exportera bara poster och försök igen.",
+        "limitFiles": "Den här exporten har fler filer än de {{value}} ett enda paket får innehålla.",
+        "artifactTooLarge": "Exportens {{format}} blev {{size}}, mer än de {{limit}} den här installationen lagrar i en fil. Exportera bara poster, eller be administratören höja lagringens filstorleksgräns.",
+        "tooLarge": "Den här exporten behöver ungefär {{required}} minne, mer än de {{available}} som den här installationen ger exporter. {{entity}} är den största delen. Be administratören höja minnesgränsen för exporter.",
+        "runnerLost": "Workern som körde exporten rapporterade ett fel. Inget sparades; kör exporten igen.",
+        "noProgress": "Den här exporten rapporterade ingen förloppsinformation på mer än {{minutes}} minuter och markerades som misslyckad. Kör den igen.",
+        "tenantImportActive": "En fullständig import till den här arbetsytan är inte klar, så ingen export kan köras. Återuppta eller bekräfta importen under Inställningar > Import/export > Importer och starta sedan exporten igen.",
+        "unknown": "Exporten misslyckades innan den kunde skrivas. Försök igen; om den fortsätter att misslyckas, kontakta supporten."
+      },
+      "errors": {
+        "load": "Exporterna kunde inte hämtas.",
+        "cancel": "Exporten kunde inte avbrytas.",
+        "estimate": "Beräkningen för exporten kunde inte hämtas.",
+        "start": "Exporten kunde inte startas.",
+        "notFound": "Exporten hittades inte.",
+        "slotTaken": "En export körs redan för organisationen. Vänta tills den är klar, eller avbryt den först.",
+        "noFormat": "Välj minst ett exportformat.",
+        "schedulingFailed": "Schemaläggningen av exporten avslutades utan ett jobb-id.",
+        "cancelState": "En export med tillståndet {{state}} kan inte avbrytas.",
+        "downloadExpired": "Denna export har gått ut. Starta en ny export för att ladda ner dina data.",
+        "downloadPermission": "Du har inte längre behörighet att ladda ner denna export. Logga in med ett behörigt konto.",
+        "downloadSameOrigin": "Ladda ner denna export via inställningarna för denna installation.",
+        "downloadNotReady": "Denna export är inte klar ännu. Vänta tills den är klar och försök igen.",
+        "downloadUnavailable": "Denna nedladdning är inte längre tillgänglig. Starta en ny export.",
+        "downloadFailed": "Nedladdningen kunde inte starta. Försök igen. Kontakta din administratör om problemet kvarstår."
+      },
+      "restore": {
+        "title": "Importera till en annan arbetsyta",
+        "noneText": "Den här exporten har inget AMP-paket och kan därför inte importeras igen. Kör en export med ett AMP-paket för det.",
+        "fullText": "En administratör kan importera AMP-paketet till en ny arbetsyta och få tillbaka allt utom inloggningsuppgifter och anslutningar.",
+        "partialText": "En administratör kan importera AMP-paketet till en ny arbetsyta, men allt kommer inte tillbaka som det var. Behåll den här arbetsytan så länge du behöver den.",
+        "switchedOff": "Efter en import är personer inaktiva, arbetsflöden pausade och automatisk fakturering avstängd tills en administratör slår på dem.",
+        "full": "Kan återställas",
+        "partial": "Kan återställas delvis",
+        "none": "Kan inte återställas"
+      }
     },
     "templates": {
       "comingSoon": "Här kommer mappningsmallar och schemalagda importer att finnas. Spara kolumnmappningar, dela dem med teamet och konfigurera återkommande bakgrundsjobb."
@@ -2540,10 +2887,17 @@
         "missingRequired": "Obligatoriska fält är inte mappade: {{fields}}",
         "duplicate": "Ett anpassat fält är mappat mer än en gång. Välj ett unikt målfält för varje källa.",
         "samples_few": "{{sample}} · {{count}} poster",
-        "samples_many": "{{sample}} · {{count}} poster"
+        "samples_many": "{{sample}} · {{count}} poster",
+        "kinds": {
+          "text": "Text",
+          "number": "Tal",
+          "boolean": "Booleskt värde",
+          "date": "Datum",
+          "select": "Val",
+          "url": "URL"
+        }
       },
       "actions": {
-        "back": "Tillbaka till migreringar",
         "upload": "Ladda upp paket",
         "close": "Stäng",
         "cancel": "Avbryt"
@@ -2552,8 +2906,10 @@
         "noImportableRecords": "Paketet innehöll inga poster som kunde importeras.",
         "permissionDenied": "Du har inte behörighet att importera eller exportera data.",
         "invalidSpreadsheet": "Det gick inte att läsa kalkylbladet. Kontrollera att det är en giltig CSV- eller XLSX-fil och försök igen.",
-        "notAmpPackage": "Filen är inte ett AMP-paket. Ladda upp en .amp- eller .sqlite-fil.",
-        "tooLarge": "Uppladdningen överskrider den högsta tillåtna storleken.",
+        "notAmpPackage": "Filen är inte ett AMP-paket. Ladda upp en .amp-fil.",
+        "unsupportedAmpFormat": "Det här paketet använder ett äldre AMP-format (en fristående SQLite-fil, AMP 1.x) som inte längre stöds. Exportera det igen som ett AMP 2-paket.",
+        "tooLarge": "Migreringspaket får vara högst {{megabytes}} MB.",
+        "packageRejected": "Paketet avvisades och inget mellanlagrades. Åtgärda följande problem i källpaketet och ladda upp det igen:",
         "sizeMismatch": "Uppladdningen slutfördes inte. Försök igen.",
         "noRecognizedHeaders": "Inga kolumner i kalkylbladet kändes igen. Kontrollera rubrikraden och försök igen.",
         "storageRejected": "Servern avvisade uppladdningen. Be administratören kontrollera konfigurationen för lagringens filtyper.",
@@ -2562,7 +2918,69 @@
         "unknown": "Uppladdningen misslyckades. Försök igen.",
         "loadJobs": "Det gick inte att läsa in migreringsjobben.",
         "loadJob": "Det gick inte att läsa in migreringsjobbet.",
-        "jobNotFound": "Migreringsjobbet hittades inte."
+        "serverNoDetails": "Servern kunde inte slutföra begäran och returnerade inga detaljer. Försök igen om en stund.",
+        "serverNoDetailsReference": "Servern kunde inte slutföra begäran och returnerade inga detaljer. Försök igen om en stund. Om problemet kvarstår, uppge referensen {{reference}} för supporten.",
+        "jobNotFound": "Migreringsjobbet hittades inte.",
+        "priceBookInvalid": "Prislistan kunde inte skapas. Kontrollera namnet, att ikraftträdandedatumet är idag eller senare och att namnet inte redan används med ett annat datum.",
+        "priceBookPermissionDenied": "Du behöver behörighet att visa fakturering för att importera en prislista.",
+        "catalogCreatePermissionDenied": "Du behöver behörighet att skapa katalogposter för att kunna köra importen.",
+        "pricesPermissionDenied": "Du behöver behörighet att visa fakturering för att ladda ned priser.",
+        "cwFilesInvalid": "Välj CSV-filerna från ConnectWise för de valda posttyperna. Använd filnamnen i dokumentationen och kontrollera att ingen fil är tom.",
+        "cwFeedUnknown": "Okända filer: {{files}}. Använd endast de angivna CSV-filnamnen för ConnectWise.",
+        "haloFilesInvalid": "Välj de icke-tomma CSV-filerna från en och samma HaloPSA-hämtning tillsammans, med de ursprungliga filnamnen.",
+        "haloFeedUnknown": "Okända filer: {{files}}. Använd endast CSV-filerna från en HaloPSA-hämtning.",
+        "mspFilesInvalid": "Välj icke-tomma MSP Manager-filer med ursprungliga namn för de valda posttyperna eller en enda XLSX-arbetsbok med de blad som krävs.",
+        "mspFeedMissing": "Flöden saknas: {{files}}. Lägg till dessa filer och välj hela uppsättningen igen.",
+        "mspFeedDuplicate": "Dubbla flöden: {{files}}. Välj bara en fil per flöde, även om formaten skiljer sig åt.",
+        "mspFeedUnknown": "Okända filer: {{files}}. Använd bara de angivna flödena med deras originalnamn.",
+        "sourceFilesUnknown": "Vissa uppladdade filer är inte längre tillgängliga: {{files}}. Välj filerna igen och ladda upp dem på nytt.",
+        "mspAccountInvalid": "Använd 1–80 bokstäver, siffror, punkter, understreck eller bindestreck, med en bokstav eller siffra först.",
+        "notAuthenticated": "Ingen autentiserad användare hittades.",
+        "noTenant": "Ingen organisation hittades.",
+        "configurationState": "Konfigurationen kan inte ändras när jobbet har status ”{{state}}”.",
+        "preflightState": "Förkontroll kan inte köras för ett jobb med status ”{{state}}”.",
+        "cancelState": "Ett jobb med status ”{{state}}” kan inte avbrytas.",
+        "cleanPreflightRequired": "Endast ett jobb med godkänd förkontroll kan köras. Kör förkontrollen först.",
+        "schedulingFailed": "Schemaläggningen av migreringsjobbet slutfördes utan att returnera ett jobb-ID.",
+        "sourceTypeNotAllowed": "Den filtypen kan inte användas som migreringskälla. Ladda upp CSV-, XLSX-, OData-JSON- eller .amp-filer.",
+        "uploadInterrupted": "Uppladdningen avbröts innan den var klar. Välj filerna igen och försök på nytt.",
+        "unresolvedConflicts": "Alla avstämningskonflikter måste lösas innan migreringen kan köras.",
+        "stagedRecordNotFound": "Förberedd migreringspost hittades inte.",
+        "invalidConflictResolution": "Ogiltig konfliktlösning.",
+        "conflictResolutionState": "Konfliktlösningar kan inte ändras medan jobbet är i läget {{state}}.",
+        "fieldOverrideState": "Fältåsidosättningar kan inte ändras medan jobbet är i läget {{state}}.",
+        "pullSourceUnsupported": "Den här källan går inte att ansluta till än. Exportera dess data och ladda upp filerna.",
+        "pullConnectionInvalid": "Kontrollera anslutningsuppgifterna: något saknas eller har inte den form som källan väntar sig.",
+        "pullConnectionWithFiles": "En import börjar antingen med uppladdade filer eller med en anslutning, inte med båda.",
+        "pullConnectionUnknown": "Den sparade anslutningen finns inte längre. Spara anslutningen igen.",
+        "pullConnectionInUse": "Anslutningen används av en import som fortfarande pågår. Vänta till den är klar eller avbryt den, och ta sedan bort anslutningen.",
+        "pullConnectionLimit": "Det här kontot har redan så många sparade anslutningar som tillåts. Ta bort en som inte behövs längre.",
+        "pullOptionUnsupported": "Den här källan kan inte begränsa data på det sättet. Välj andra alternativ.",
+        "pullStateInvalid": "Importen har gått vidare, så åtgärden gäller inte längre. Uppdatera sidan.",
+        "pullOverLimit": "Urvalet är större än vad en import kan konvertera. Begränsa det med ett senare datum eller genom att utesluta tavlor.",
+        "pullAlreadyRunning": "En annan import för det här kontot hämtar redan data. Den här startar när den föregående är klar.",
+        "snipeItFilesInvalid": "Välj icke-tomma JSON-exportfiler från Snipe-IT (inklusive hardware.json).",
+        "snipeItFeedMissing": "Saknade obligatoriska Snipe-IT-flöden: {{files}}.",
+        "snipeItFeedDuplicate": "Duplicerade Snipe-IT-flöden: {{files}}. Välj endast en fil per flöde.",
+        "snipeItFeedUnknown": "Okända Snipe-IT-filer: {{files}}. Använd endast dokumenterade Snipe-IT JSON-filnamn.",
+        "snipeItUrlInvalid": "Ange en giltig http://- eller https://-bas-URL för Snipe-IT utan inbäddade autentiseringsuppgifter.",
+        "snipeItUrlUnsafe": "Denna Snipe-IT-URL är inte publikt nåbar eller försökte omdirigera. Använd den kanoniska publika Snipe-IT-URL:en.",
+        "snipeItTokenMissing": "Ange en Snipe-IT API-token för att hämta data.",
+        "snipeItAuthFailed": "Snipe-IT avvisade API-token. Kontrollera token och dess läsbehörigheter.",
+        "snipeItRateLimited": "Snipe-IT begränsade begäran. Vänta en stund och försök igen.",
+        "snipeItPullFailed": "Kunde inte hämta data från Snipe-IT. Kontrollera bas-URL, anslutning och API-token.",
+        "recordTypeInvalid": "Välj posttyper som är tillgängliga för den här källan.",
+        "recordTypeRequired": "Det går inte att utesluta en obligatorisk posttyp.",
+        "tenantImportActive": "En fullständig import till den här arbetsytan är inte klar. Öppna den under Inställningar > Import/export > Importer för att återuppta eller bekräfta den och starta sedan en annan import."
+      },
+      "carried": {
+        "title": "Bevarad historik",
+        "description": "Antal verifierade mot sparade poster från denna import, inklusive poster som återanvänts vid omkörning. Misslyckade eller borttagna värden ingår inte.",
+        "ticketCreatedAt": "Ärenden som behåller sitt ursprungliga öppningsdatum",
+        "ticketClosedAt": "Ärenden som behåller sitt ursprungliga stängningsdatum",
+        "ticketSourceNumber": "Ärenden som behåller nummer från källsystemet",
+        "commentCreatedAt": "Kommentarer som behåller sitt ursprungliga datum",
+        "commentAuthor": "Kommentarer som behåller författarens namn"
       },
       "preflight": {
         "title": "Förkontroll",
@@ -2572,7 +2990,12 @@
           "runFailed": "Det gick inte att köra förkontrollen.",
           "startMigration": "Det gick inte att starta migreringen.",
           "downloadCsv": "Det gick inte att ladda ner förkontrollens CSV-fil.",
-          "downloadJson": "Det gick inte att ladda ner förkontrollens JSON-fil."
+          "downloadPrices": "Det gick inte att hämta prislistan som CSV.",
+          "downloadExclusions": "Det gick inte att hämta listan över undantagna filer som CSV.",
+          "downloadJson": "Det gick inte att ladda ner förkontrollens JSON-fil.",
+          "loadRecords": "Kunde inte läsa in förberedda avstämningsposter.",
+          "resolveConflict": "Kunde inte spara konfliktlösningen.",
+          "updateImporterWins": "Kunde inte uppdatera fältåsidosättningen."
         },
         "running": "Förkontroll pågår…",
         "runAgain": "Kör förkontrollen igen",
@@ -2581,13 +3004,18 @@
         "plan": "Plan",
         "preflightedAt": "Förkontroll utförd {{timestamp}}",
         "downloadCsv": "Ladda ner CSV",
+        "downloadPrices": "Hämta prislista som CSV",
+        "downloadExclusions": "Hämta lista över undantagna filer som CSV",
         "downloadJson": "Ladda ner JSON",
         "columns": {
           "entity": "Objekt",
           "staged": "Mellanlagrade",
           "toCreate": "Att skapa",
-          "toSkip": "Att hoppa över (redan migrerade)",
-          "blocked": "Blockerade"
+          "matched": "Matchade",
+          "toSkip": "Att hoppa över",
+          "conflicts": "Konflikter",
+          "blocked": "Blockerade",
+          "carried": "Medföljer, skapas inte"
         },
         "noStagedRecords": "Inga poster mellanlagrades från paketet.",
         "blockingIssues": "Blockerande problem ({{count}})",
@@ -2600,11 +3028,121 @@
         "runMigration": "Kör migrering",
         "recordsAffected_one": "{{count}} post berörs",
         "recordsAffected_other": "{{count}} poster berörs",
-        "sampleRecords": "Exempel på poster:"
+        "sampleRecords": "Exempel på poster:",
+        "blockedWithConflicts_one": "Migreringen kan inte köras: {{count}} olöst konflikt måste lösas först.",
+        "blockedWithConflicts_other": "Migreringen kan inte köras: {{count}} olösta konflikter måste lösas först.",
+        "outcomes": {
+          "conflict": "Konflikter",
+          "matched": "Matchade",
+          "new": "Nya",
+          "skipped": "Överhoppade"
+        },
+        "matchKeys": {
+          "identity_mapping": "Redan migrerad",
+          "serial": "Serienummer",
+          "mac": "MAC-adress",
+          "asset_tag": "Tillgångstagg",
+          "hostname_or_name": "Värdnamn / namn",
+          "email": "E-post",
+          "name": "Namn",
+          "name_and_address": "Namn och adress",
+          "sku": "SKU"
+        },
+        "fieldOwnership": {
+          "rmm_owned": "RMM-ägd",
+          "importer_owned": "Importörägd",
+          "fill_empty": "Fyll tomma"
+        },
+        "fieldResolution": {
+          "keep_existing": "Behåll befintligt",
+          "apply_incoming": "Använd inkommande"
+        },
+        "fields": {
+          "name": "Namn",
+          "serial_number": "Serienummer",
+          "manufacturer": "Tillverkare",
+          "model": "Modell",
+          "asset_tag": "Tillgångstagg",
+          "purchase_date": "Inköpsdatum",
+          "warranty_end_date": "Garantislut",
+          "purchase_cost": "Inköpskostnad",
+          "purchase_cost_currency": "Inköpsvaluta",
+          "order_number": "Ordernummer",
+          "vendor_id": "Leverantör",
+          "notes_document_id": "Anteckningsdokument",
+          "location_id": "Plats",
+          "contact_name_id": "Tilldelad kontakt",
+          "status": "Status",
+          "url": "Webbplats",
+          "phone": "Telefon",
+          "client_since": "Kund sedan",
+          "address_line2": "Adressrad 2",
+          "state_province": "Län / region",
+          "postal_code": "Postnummer",
+          "role": "Roll / titel",
+          "work_phone": "Arbetstelefon",
+          "mobile_phone": "Mobiltelefon",
+          "customAttribute": "Anpassat fält: {{name}}"
+        },
+        "records": {
+          "title": "Förhandsgranskning av avstämning",
+          "description": "Granska varje förberedd post efter planerat utfall, lös konflikter och välj fältåsidosättningar innan migreringen körs.",
+          "allEntities": "Alla entiteter",
+          "noConflicts": "Inga olösta konflikter.",
+          "emptyGroup": "Inga förberedda poster i denna grupp.",
+          "columns": {
+            "record": "Post",
+            "matchKey": "Matchningsnyckel",
+            "target": "Målpost",
+            "competingTargets": "Konkurrerande poster",
+            "actions": "Åtgärder"
+          },
+          "stagedRecordBadge": "Förberedd post",
+          "tagClaimBadge": "Taggreservation",
+          "chooseTargetPlaceholder": "Välj mål…",
+          "useTarget": "Använd mål",
+          "createNew": "Skapa ny",
+          "skipRecord": "Hoppa över",
+          "resetResolution": "Återställ lösning",
+          "resolvedMatched": "Löst: matchat mål",
+          "resolvedCreateNew": "Löst: skapa ny",
+          "resolvedSkipped": "Löst: överhoppad",
+          "fieldDifferencesCount_one": "{{count}} fältskillnad",
+          "fieldDifferencesCount_other": "{{count}} fältskillnader",
+          "diffColumns": {
+            "field": "Fält",
+            "existing": "Befintligt",
+            "incoming": "Inkommande",
+            "ownership": "Ägarskap",
+            "resolution": "Lösning",
+            "override": "Åsidosättning"
+          },
+          "emptyValue": "Tomt",
+          "importerWins": "Importören vinner",
+          "showingCount": "Visar {{shown}} av {{total}}",
+          "loadMore": "Läs in fler",
+          "loadingMore": "Läser in…"
+        }
       },
       "run": {
         "queued": "Migreringen har köats",
-        "applying": "Migrering pågår"
+        "applying": "Migrering pågår",
+        "description": "Entiteter tillämpas i beroendeordning, en fas i taget. Den här vyn uppdateras automatiskt med några sekunders mellanrum.",
+        "cancel": "Avbryt migrering",
+        "cancelError": "Det gick inte att begära avbrott.",
+        "waiting": "Väntar på att bakgrundsprocessen ska rapportera förloppet per entitet…",
+        "cancelTitle": "Avbryta den här migreringen?",
+        "cancelMessage": "Bakgrundsprocessen stannar vid nästa kontrollpunkt. Redan tillämpade poster finns kvar och redovisas i resultaten; inget återställs.",
+        "keepRunning": "Fortsätt köra",
+        "columns": {
+          "phase": "Fas",
+          "entity": "Entitet",
+          "state": "Status",
+          "applied": "Tillämpade",
+          "skipped": "Överhoppade",
+          "failed": "Misslyckade",
+          "planned": "Planerade"
+        }
       },
       "badges": {
         "nothingImported": "Inget importerat"
@@ -2612,9 +3150,9 @@
       "results": {
         "skippedSamePackage": "Överhoppade poster hade redan migrerats vid en tidigare körning av samma paket.",
         "skippedOtherPackage": "Överhoppade poster matchades mot objekt som skapats vid en tidigare migrering av ett annat paket: {{packages}}.",
-        "skippedExistingEntity": "Överhoppade poster matchades mot befintliga objekt.",
+        "skippedDetails": "Granska överhoppade poster i resultattabellen.",
         "nothingImportedTitle": "Inget importerades",
-        "nothingImportedBody": "Körningen skapade inga nya poster. Varje rad matchade något som redan fanns, så inget ändrades.",
+        "nothingImportedBody": "Körningen skapade inga nya poster.",
         "claimedBySamePackage": "Redan migrerad av detta paket",
         "claimedByOtherPackage": "Redan migrerad av {{file}}",
         "claimedByExistingEntity": "Matchad mot ett befintligt objekt",
@@ -2721,8 +3259,29 @@
           "clearDefaultClient": "Rensa"
         },
         "saved": "Konfigurationen har sparats. Kör förkontrollen för att validera den mot de mellanlagrade posterna.",
-        "saving": "Sparar…",
-        "save": "Spara konfiguration"
+        "save": "Spara konfiguration",
+        "assetStatusMapping": {
+          "title": "Mappning av tillgångsstatus",
+          "description": "Bekräfta hur källans statusetiketter mappas till klientens tillgångsstatus (förhandskopplat efter etikett och typ).",
+          "empty": "Inga statusetiketter från källan hittades.",
+          "kind": "Typ: {{kind}}"
+        },
+        "assetVendorMapping": {
+          "title": "Leverantörsmappning",
+          "description": "Mappa valfritt källans leverantörer till befintliga leverantörer. Lämna tomt för att automatiskt matcha eller skapa efter namn.",
+          "empty": "Inga leverantörer från källan hittades."
+        },
+        "technicians": {
+          "title": "Tekniker för tidposter",
+          "description": "Koppla varje tekniker till en aktiv MSP-användare. Poster utan koppling hoppas över. Importerad tid är aldrig fakturerbar.",
+          "empty": "Inga tekniker att koppla."
+        },
+        "checkouts": {
+          "title": "Utlämningar (MSP-personal)",
+          "userMappingTitle": "Mappning av MSP-användare",
+          "userMappingDescription": "Bekräfta vilken aktiv MSP-användare som innehar varje personalutlämning (automatiskt matchad via e-post när möjligt).",
+          "userMappingEmpty": "Ingen MSP-personal i förberedda utlämningar."
+        }
       },
       "home": {
         "title": "Migreringar",
@@ -2739,31 +3298,624 @@
           "descriptionPrefix": "Ett Alga Migration Package (",
           "descriptionSuffix": ") är ett portabelt, validerat arkiv med organisationer, platser, kontakter, ärenden, kommentarer och tillgångar som exporterats från ett annat system. Ladda upp ett paket för att granska innehållet, mappa referensdata till den här organisationen och köra en förkontrollerad import som kan upprepas utan att skapa dubbletter.",
           "docsLink": "Läs referensdokumentationen för AMP-paket"
-        }
+        },
+        "failedCount_one": "{{count}} misslyckad",
+        "failedCount_other": "{{count}} misslyckade",
+        "failedCount_few": "{{count}} misslyckade",
+        "failedCount_many": "{{count}} misslyckade"
       },
       "upload": {
         "title": "Ladda upp migreringspaket",
-        "tooLarge": "Migreringspaket får vara högst {{megabytes}} MB.",
         "fileLabel": "Paket eller kalkylblad",
-        "fileHint": "AMP (.amp) eller CSV/XLSX, upp till {{megabytes}} MB. Kalkylblad omvandlas till ett AMP-paket före mellanlagringen. Inget importeras förrän du kör migreringen.",
+        "fileHint": "AMP (.amp) eller CSV/XLSX, upp till {{megabytes}} MB per fil. Kalkylblad och källexporter konverteras i bakgrunden. Inget importeras förrän du kör migreringen.",
         "entityLabel": "Posterna i kalkylbladet representerar",
-        "rejected": "Paketet avvisades och inget mellanlagrades. Åtgärda följande problem i källpaketet och ladda upp det igen:",
-        "stagedWithDiagnostics": "Paketet har mellanlagrats, men vissa källdata kräver din uppmärksamhet innan du kör importen:",
-        "continueToConfigure": "Fortsätt till konfiguration",
         "uploading": "Laddar upp…",
-        "submit": "Ladda upp"
+        "submit": "Ladda upp",
+        "tableCaption": "(tabell: {{table}})",
+        "recordCaption": "(post: {{recordId}})",
+        "fileHintNoLimit": "AMP (.amp) eller CSV/XLSX. Kalkylblad och källexporter konverteras i bakgrunden. Inget importeras förrän du kör migreringen.",
+        "progressOverall": "{{uploaded}} av {{total}} MB uppladdade"
       },
       "detail": {
         "source": "Källa: {{system}}",
         "sourceNotDeclared": "Källsystem har inte angetts",
         "producer": "Producent: {{producer}}",
         "uploaded": "Uppladdat {{timestamp}}",
+        "started": "Startad {{timestamp}}",
         "lifecycleAria": "Migreringens livscykel",
         "inspecting": "Paketet granskas och mellanlagras",
         "packageSuffix": "(paket {{packageId}})",
         "inspectingRefresh": ". Den här vyn uppdateras automatiskt.",
         "rejectedBody": "Paketet avvisades under granskningen. Inget mellanlagrades och inget kommer att importeras från det. Åtgärda paketet i källsystemet och ladda upp ett nytt.",
-        "rejectionDetails": "Information om avvisningen"
+        "rejectionDetails": "Information om avvisningen",
+        "converting": "De uppladdade filerna konverteras och valideras i bakgrunden",
+        "convertingPulled": "De kopierade posterna konverteras och valideras i bakgrunden",
+        "findings": "Vad valideringen hittade",
+        "failureDetails": "Information om felet",
+        "conversionNotes": "Vad konverteringen hoppade över eller ändrade",
+        "conversionNotesMore": "{{notes}} fler visas inte."
+      },
+      "connectWise": {
+        "instructions": "Välj alla sex CSV-exporter från ConnectWise tillsammans: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Använd de dokumenterade kolumnrubrikerna. Ärendedatum, ursprungliga nummer, kommentarsdatum, kontaktreferenser och synlighet bevaras. Du kan även ta med products.csv, agreements.csv, time_entries.csv, attachments.csv.",
+        "omissions": "Fakturor, dokument, tavlor, tekniker och arbetsflödesregler utelämnas.",
+        "accountHelp": "Återanvänd nyckeln för varje export från samma ConnectWise-konto, även korrigerade exporter. Använd en annan nyckel endast för ett annat konto. Redan importerade poster hoppas över, de uppdateras inte."
+      },
+      "mspManager": {
+        "source": "Importkälla",
+        "generic": "AMP-paket eller generell CSV/XLSX",
+        "instructions": "Välj alla åtta MSP Manager-filer tillsammans: Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses och Users. Behåll originalnamnen med .csv, .xlsx eller .json. Datum, ärendenummer, kommentarsförfattare och synlighet bevaras. Du kan även ta med ServiceItems, ServiceItemRates, TicketTimeEntriesView, TicketsAttachments.",
+        "workbook": "Du kan också välja en enda Excel-arbetsbok som innehåller dem som separata kalkylblad. Kalkylbladen identifieras efter namn eller, om de har generiska namn, efter sina kolumner.",
+        "omissions": "Users skapar inga konton. Kunskapsbasinnehåll, fakturor, projekt, köer och teknikertilldelningar utelämnas.",
+        "accountLabel": "Nyckel för källkonto",
+        "accountHelp": "Återanvänd nyckeln för varje export från samma MSP Manager-konto, även korrigerade exporter. Använd en annan nyckel endast för ett annat konto. Redan importerade poster hoppas över, de uppdateras inte."
+      },
+      "haloPsa": {
+        "instructions": "Välj CSV-filerna från en och samma HaloPSA-hämtning tillsammans: Clients.csv, Sites.csv, Users.csv, Agents.csv, Tickets.csv, Actions.csv, Assets.csv. Använd de ursprungliga namnen. Datum, ärendenummer, kommentarsförfattare och synlighet bevaras. Du kan även ta med Attachments.csv, Items.csv, ItemSuppliers.csv, Contracts.csv.",
+        "omissions": "Affärsmöjligheter, offerter, order, lagersaldon, fakturor, projekt, möten, kunskapsbasartiklar, lösenordsfält samt agenter och team som poster utelämnas. Inaktiva kunder, platser och kontakter importeras som aktiva.",
+        "accountHelp": "Återanvänd nyckeln för varje import från samma HaloPSA-konto. Använd en annan nyckel endast för ett annat konto. Redan importerade poster hoppas över, de uppdateras inte."
+      },
+      "boardMapping": {
+        "selectBoard": "Välj en tavla för att se giltiga statusar, prioriteter och kategorier.",
+        "reset": "Tavlan har ändrats. Välj mappningar och standardvärden för statusar, prioriteter och kategorier igen.",
+        "defaultStatusId": "Standardstatus för ärenden utan källstatus",
+        "defaultPriorityId": "Standardprioritet för ärenden utan källprioritet",
+        "categories": "Kategorimappning",
+        "categoryHint": "Valfritt. Omappade källkategorier finns kvar i ärendets attribut.",
+        "defaultCategory": "Standardkategori",
+        "category": "Kategori",
+        "subcategory": "Underkategori"
+      },
+      "messages": {
+        "BOARD_REQUIRED": "Välj en måltavla i denna organisation.",
+        "BOARD_STATUS_INVALID": "Den valda statusen är ogiltig för måltavlan. Välj den igen.",
+        "BOARD_PRIORITY_INVALID": "Den valda prioriteten är ogiltig för måltavlan. Välj den igen.",
+        "BOARD_CATEGORY_INVALID": "Den valda kategorin är ogiltig för måltavlan. Välj den igen.",
+        "INTERACTION_TYPE_MISSING": "Den kopplade interaktionstypen finns inte längre i den här klientorganisationen.",
+        "BOARD_SUBCATEGORY_INVALID": "Underkategorin måste tillhöra den valda kategorin på måltavlan.",
+        "TICKET_SOURCE_DATES_UNUSABLE": "Ärendets datum kan inte behållas: de måste vara giltiga, inte framtida, kronologiska och förenliga med den mappade statusen. Importtiden används i stället.",
+        "COMMENT_SOURCE_DATE_UNUSABLE": "Kommentarens datum kan inte behållas: det måste vara giltigt, inte framtida och tidigast ärendets faktiska öppningsdatum. Importtiden används i stället.",
+        "CONTACT_LOCATION_NOT_APPLIED": "Kontaktplatsen {{locationId}} importerades inte. Kontakten importerades utan den.",
+        "SOURCE_NUMBER_CONFLICT": "Källärendets nummer står i konflikt med en befintlig länk. Ärendet importerades utan det numret.",
+        "PRODUCT_SKU_MATCHED": "Den befintliga produkten ”{{productName}}” matchades via SKU {{sku}} och ändrades inte.",
+        "CONTRACT_BILLING_FREQUENCY_DEFAULTED": "Faktureringsintervallet ”{{frequency}}” stöds inte. Avtalsutkastet har ställts in på månadsvis. Granska det före aktivering.",
+        "AMP_PERMISSION_DENIED": "Du behöver behörigheten {{permission}} för att genomföra den här importen.",
+        "TIME_ENTRY_SCOPE_DENIED": "Du kan inte registrera tid för den här teknikern på det här ärendet.",
+        "CONTRACT_OWNER_UNAVAILABLE": "Organisationen för avtalet importerades inte.",
+        "TIME_ENTRY_TICKET_UNAVAILABLE": "Ärendet för tidposten importerades inte.",
+        "TIME_ENTRY_TECHNICIAN_UNMAPPED": "Tidposten hoppades över eftersom teknikern inte är kopplad till en aktiv MSP-användare.",
+        "CATALOG_PRICES_DEFERRED": "Priserna lämnades för separat granskning i prislistorna.",
+        "MIGRATION_DIRECT_DATABASE_REQUIRED": "Att tillämpa migreringen kräver en direkt PostgreSQL-anslutning. Be administratören att ställa in DB_HOST_ADMIN och DB_PORT_ADMIN mot PostgreSQL och inte mot PgBouncer.",
+        "COMMENT_AUTHOR_CONTACT_UNRESOLVED": "Källkontakten importerades inte. Kommentaren behåller källans författarnamn som text.",
+        "COMMENT_AUTHOR_UNAVAILABLE": "Källkontakten importerades inte och källan saknar författarnamn. Kommentaren har ingen författartillskrivning.",
+        "RECORD_CARRIED_NOT_APPLIED": "Faktureringsposter följer med som referens och skapas inte. Detta är en partiell import, inte en fullständig överföring av klientorganisationen. Behåll källinstallationen tillgänglig; använd en destination med stöd för återställning av fakturering innan klientorganisationen överförs."
+      },
+      "sourceHistory": {
+        "title": "Historik i källpaketet",
+        "description": "Antal före importen. Ogiltiga datum eller nummer i konflikt kanske inte behålls; granska varningar och resultat.",
+        "ticketCreatedAt": "Ärenden med öppningsdatum",
+        "ticketClosedAt": "Ärenden med stängningsdatum",
+        "ticketSourceNumber": "Ärenden med källnummer",
+        "commentCreatedAt": "Kommentarer med datum",
+        "commentAuthor": "Kommentarer med författaruppgifter"
+      },
+      "conversion": {
+        "row": "Rad {{row}}",
+        "invalidValue": "Ogiltigt värde i {{column}}; värdet utelämnades.",
+        "unsupportedBillingFrequency": "Faktureringsintervallet ”{{value}}” stöds inte. Avtalsutkastet kommer att ställas in på månadsvis.",
+        "emptyRichText": "Den formaterade texten innehåller ingen läsbar text och utelämnades.",
+        "richText": "Formaterad text har konverterats till oformaterad text. Formatering och infogade bilder överförs inte.",
+        "attachmentUnavailable": "Ärende {{ticket}} — {{name}} ({{size}} byte). Filinnehåll saknas.",
+        "emptyRow": "Den tomma raden hoppades över.",
+        "missingRequired": "Obligatoriska fält saknas: {{columns}}. Raden hoppades över.",
+        "duplicate": "Ett upprepat källpost-ID hoppades över.",
+        "unmapped": "Kolumnen {{column}} behölls som ett anpassat fältvärde.",
+        "unresolved": "Referensen {{column}} matchar ingen exporterad post. Åtgärda den före importen.",
+        "referenceCleared": "Referensen {{column}} pekar på en post som hoppades över. Referensen togs bort.",
+        "referenceMissing": "Referensen {{column}} anger {{value}}, som inte finns i de exporterade filerna. Referensen togs bort.",
+        "inactiveAsActive": "Poster som är inaktiva i källan: {{count}}. De importeras som aktiva.",
+        "visibilityUnknown": "Källan anger inte om kunden kan se den här kommentaren. Den importeras som intern.",
+        "referencedRowSkipped": "Referensen {{column}} pekar på en post som hoppades över. Raden hoppades över.",
+        "textTruncated": "Texten i {{column}} var längre än importen tillåter och kortades ned.",
+        "rowIds": "Käll-ID saknades för {{count}} rader. Radnummer användes; behåll exporten oförändrad.",
+        "tooLarge": "Ett värde överskred tillåten storlek och utelämnades.",
+        "excludedReference": "Länkarna i {{column}} togs bort eftersom måltypen uteslöts. Berörda rader: {{count}}."
+      },
+      "entities": {
+        "organizations": "Organisationer",
+        "locations": "Platser",
+        "contacts": "Kontakter",
+        "tickets": "Ärenden",
+        "ticket_comments": "Ärendekommentarer",
+        "assets": "Tillgångar",
+        "products": "Produkter",
+        "catalog_prices": "Katalogpriser",
+        "vendor_products": "Leverantörsprislista",
+        "people": "Personer",
+        "work_boards": "Tavlor",
+        "work_statuses": "Statusar",
+        "work_priorities": "Prioriteter",
+        "projects": "Projekt",
+        "project_phases": "Projektfaser",
+        "project_states": "Projektstatusar",
+        "work_items": "Uppgifter",
+        "work_dependencies": "Uppgiftsberoenden",
+        "work_checklists": "Checklistor för uppgifter",
+        "work_messages": "Uppgiftskommentarer",
+        "work_reactions": "Uppgiftsreaktioner",
+        "time_periods": "Tidsperioder",
+        "time_sheets": "Tidrapporter",
+        "contracts": "Avtal",
+        "time_entries": "Tidposter för ärenden",
+        "time_records": "Tidposter",
+        "time_comments": "Tidrapportskommentarer",
+        "calendar_entries": "Kalenderposter",
+        "interactions": "Interaktioner",
+        "appointments": "Bokningar",
+        "meetings": "Möten",
+        "document_types": "Dokumenttyper",
+        "documents": "Dokument",
+        "document_revisions": "Dokumentversioner",
+        "document_text": "Dokumenttext",
+        "document_blocks": "Dokumentblock",
+        "knowledge_articles": "Kunskapsbasartiklar",
+        "knowledge_relations": "Relationer mellan kunskapsartiklar",
+        "workflow_definitions": "Arbetsflödesdefinitioner",
+        "workflow_versions": "Arbetsflödesversioner",
+        "workflow_forms": "Arbetsflödesformulär",
+        "workflow_form_schemas": "Scheman för arbetsflödesformulär",
+        "workflow_task_types": "Uppgiftstyper för arbetsflöden",
+        "workflow_tasks": "Arbetsflödesuppgifter",
+        "workflow_history": "Arbetsflödeshistorik",
+        "teams": "Team",
+        "roles": "Roller",
+        "permissions": "Behörigheter",
+        "ticket_checklists": "Checklistor för ärenden",
+        "ticket_reactions": "Ärendereaktioner",
+        "business_calendars": "Arbetskalendrar",
+        "business_hours": "Öppettider",
+        "holidays": "Helgdagar",
+        "service_policies": "Tjänstepolicyer",
+        "service_targets": "Tjänstemål",
+        "time_change_requests": "Ändringsbegäranden för tidposter",
+        "availability": "Tillgänglighet",
+        "availability_exceptions": "Tillgänglighetsundantag",
+        "document_folders": "Dokumentmappar",
+        "knowledge_reviewers": "Granskare av kunskapsartiklar",
+        "knowledge_templates": "Mallar för kunskapsartiklar",
+        "files": "Filer",
+        "meeting_artifacts": "Mötesartefakter",
+        "document_links": "Dokumentlänkar",
+        "interaction_kinds": "Interaktionstyper",
+        "service_types": "Tjänstetyper",
+        "services": "Tjänster",
+        "team_memberships": "Teammedlemskap",
+        "person_roles": "Användarroller",
+        "role_grants": "Rollbehörigheter",
+        "calendar_assignees": "Tilldelningar i kalendern",
+        "working_hours": "Arbetstider",
+        "project_ticket_links": "Projektärendelänkar",
+        "conversation_threads": "Konversationstrådar",
+        "conversation_files": "Konversationsfiler",
+        "workspaces": "Arbetsytor",
+        "work_categories": "Kategorier",
+        "ticket_assignments": "Ärendetilldelningar",
+        "work_assignments": "Uppgiftstilldelningar",
+        "checklist_templates": "Checklistemallar",
+        "checklist_template_items": "Poster i checklistemallar",
+        "checklist_rules": "Checklistregler",
+        "time_rules": "Regler för tidsperioder",
+        "asset_kinds": "Tillgångstyper",
+        "asset_workstations": "Arbetsstationstillgångar",
+        "asset_servers": "Servertillgångar",
+        "asset_network_devices": "Nätverksenhetstillgångar",
+        "asset_printers": "Skrivartillgångar",
+        "asset_mobile_devices": "Mobila enhetstillgångar",
+        "software": "Programvara",
+        "software_installations": "Programvaruinstallationer",
+        "asset_facts": "Tillgångsfakta",
+        "asset_changes": "Tillgångsändringar",
+        "asset_relationships": "Tillgångsrelationer",
+        "asset_service_records": "Serviceposter för tillgångar",
+        "asset_maintenance_rules": "Underhållsregler för tillgångar",
+        "asset_maintenance_records": "Underhållsposter för tillgångar",
+        "asset_maintenance_occurrences": "Underhållstillfällen för tillgångar",
+        "asset_documents": "Tillgångsdokument",
+        "asset_tickets": "Tillgångsärenden",
+        "contact_phone_labels": "Telefonetiketter för kontakter",
+        "contact_email_labels": "E-postetiketter för kontakter",
+        "contact_phones": "Telefonnummer för kontakter",
+        "contact_emails": "E-postadresser för kontakter",
+        "historical_people": "Historiska personer",
+        "work_severities": "Allvarlighetsgrader",
+        "work_urgencies": "Brådskandegrader",
+        "work_impacts": "Påverkansgrader",
+        "work_activity": "Ärendeaktivitet",
+        "handoff_activity": "Överlämningsaktivitet",
+        "asset_links": "Tillgångslänkar",
+        "time_period_kinds": "Tidsperiodstyper",
+        "service_policy_settings": "Inställningar för tjänstepolicyer",
+        "service_policy_alerts": "Varningar för tjänstepolicyer",
+        "service_categories": "Tjänstekategorier",
+        "document_folder_rules": "Regler för dokumentmappar",
+        "knowledge_article_clients": "Kundbegränsningar för kunskapsbasartiklar",
+        "checkouts": "Utlämningar",
+        "licenses": "Licenser",
+        "stock_locations": "Lagerplatser",
+        "product_stock": "Produktlager",
+        "billing_contracts": "Faktureringsavtal",
+        "client_contracts": "Kundavtal",
+        "contract_lines": "Avtalsrader",
+        "contract_line_services": "Tjänster på avtalsraden",
+        "contract_line_service_configs": "Tjänstekonfiguration för avtalsraden",
+        "tax_regions": "Skatteregioner",
+        "tax_rates": "Skattesatser",
+        "tax_rate_components": "Delar av skattesatsen",
+        "price_books": "Prisböcker",
+        "service_prices": "Tjänstepriser",
+        "client_billing_cycles": "Kundernas faktureringscykler",
+        "client_billing_settings": "Kundernas faktureringsinställningar",
+        "invoices": "Fakturor",
+        "invoice_charges": "Fakturarader",
+        "invoice_charge_details": "Fakturaradsdetaljer",
+        "quotes": "Offerter",
+        "quote_items": "Offertrader",
+        "external_identifiers": "Källidentifierare",
+        "custom_field_values": "Värden för anpassade fält",
+        "package_diagnostics": "Paketanteckningar",
+        "attachments": "Bilagor",
+        "exclusions": "Undantag",
+        "billing_profiles": "Faktureringsprofiler",
+        "invoice_payments": "Fakturabetalningar",
+        "financial_transactions": "Finansiella transaktioner",
+        "credits": "Tillgodohavanden",
+        "credit_allocations": "Tilldelningar av tillgodohavanden",
+        "client_tax_settings": "Kundernas skatteinställningar",
+        "client_tax_rates": "Kundernas skattesatser",
+        "recurring_periods": "Återkommande tjänsteperioder",
+        "usage_records": "Förbrukningsposter",
+        "invoice_usage_links": "Kopplingar mellan fakturor och förbrukning",
+        "invoice_time_links": "Kopplingar mellan fakturor och tidposter",
+        "payment_terms": "Betalningsvillkor",
+        "units_of_measure": "Måttenheter",
+        "service_mode_prices": "Tjänstepriser per faktureringssätt",
+        "labor_cost_rates": "Arbetskostnadssatser",
+        "contract_price_schedules": "Prisscheman för avtal",
+        "invoice_charge_fixed_details": "Detaljer för fasta avgifter på fakturor",
+        "invoice_notes": "Fakturaanteckningar",
+        "quote_activities": "Offertaktivitet",
+        "quote_decisions": "Offertbeslut",
+        "hour_blocks": "Förbetalda timblock",
+        "hour_block_allocations": "Använda förbetalda timmar",
+        "hour_block_services": "Tjänster som täcks av förbetalda timmar",
+        "hour_block_history": "Historik för förbetalda timblock",
+        "project_billing_configs": "Faktureringsinställningar för projekt",
+        "project_billing_entries": "Faktureringsmilstolpar för projekt",
+        "project_billing_caps": "Faktureringstak för projekt",
+        "project_phase_rates": "Timpriser per projektfas",
+        "ticket_fixed_fees": "Tjänster med fast avgift på ärenden",
+        "suppliers": "Leverantörer",
+        "supplier_items": "Poster i leverantörsprislistan",
+        "inventory_locations": "Lagerplatser",
+        "inventory_settings": "Lagerinställningar för produkter",
+        "kit_components": "Komponenter i paket",
+        "inventory_levels": "Lagernivåer",
+        "inventory_units": "Lagerartiklar med serienummer",
+        "inventory_movements": "Lagerrörelser",
+        "inventory_transfers": "Lageröverföringar",
+        "inventory_transfer_lines": "Rader i lageröverföringar",
+        "inventory_counts": "Inventeringar",
+        "inventory_count_lines": "Inventeringsrader",
+        "returns": "Returer till leverantörer (RMA)",
+        "return_events": "Historik för returer till leverantörer",
+        "staging_lines": "Förberedda artiklar för projekt",
+        "staging_containers": "Förberedda lådor för projekt",
+        "staging_container_items": "Innehåll i lådorna",
+        "purchase_orders": "Inköpsorder",
+        "purchase_order_lines": "Rader i inköpsorder",
+        "purchase_order_costs": "Frakt och andra inköpskostnader",
+        "supplier_bills": "Leverantörsfakturor",
+        "supplier_bill_lines": "Rader i leverantörsfakturor",
+        "sales_orders": "Försäljningsorder",
+        "sales_order_lines": "Rader i försäljningsorder",
+        "ticket_materials": "Ärendematerial",
+        "project_materials": "Projektmaterial",
+        "invoice_layouts": "Fakturalayouter",
+        "invoice_layout_assignments": "Standardlayouter för fakturor",
+        "invoice_layout_sections": "Avsnitt i fakturalayouter",
+        "invoice_layout_blocks": "Block i fakturalayouter",
+        "invoice_layout_rules": "Regler för fakturalayouter",
+        "quote_layouts": "Offertlayouter",
+        "quote_layout_assignments": "Standardlayouter för offerter"
+      },
+      "states": {
+        "uploaded": "Uppladdad",
+        "converting": "Konverterar",
+        "inspecting": "Granskas",
+        "needs_configuration": "Konfiguration krävs",
+        "rejected": "Avvisad",
+        "preflighting": "Förkontroll pågår",
+        "ready": "Redo att köras",
+        "blocked": "Blockerad",
+        "queued": "Köad",
+        "applying": "Tillämpar",
+        "completed": "Slutförd",
+        "completed_with_errors": "Slutförd med fel",
+        "failed": "Misslyckad",
+        "cancelled": "Avbruten",
+        "pending": "Väntande",
+        "connecting": "Ansluter",
+        "pull_review": "Klar att hämta",
+        "pulling": "Hämtar",
+        "transfer_review": "Redo att granskas"
+      },
+      "steps": {
+        "inspect": "Granska",
+        "configure": "Konfigurera",
+        "preflight": "Förkontroll",
+        "run": "Kör",
+        "results": "Resultat"
+      },
+      "targetEntities": {
+        "client": "Kund",
+        "client_location": "Kundplats",
+        "contact": "Kontakt",
+        "ticket": "Ärende",
+        "comment": "Kommentar",
+        "asset": "Tillgång",
+        "product": "Produkt",
+        "vendor": "Leverantör",
+        "audit_logs": "Granskningsloggar"
+      },
+      "diagnostics": {
+        "CONFIG_TICKETS_MISSING": "Ärenden har förberetts men saknar konfiguration (tavla, status- och prioritetsmappningar, förvald beställarkund).",
+        "CONFIG_BOARD_NOT_FOUND": "Den konfigurerade måltavlan finns inte i den här organisationen.",
+        "CONFIG_DEFAULT_REQUESTER_NOT_FOUND": "Den konfigurerade förvalda beställarkunden finns inte i den här organisationen.",
+        "CONFIG_DEFAULT_ASSIGNEE_NOT_FOUND": "Den konfigurerade förvalda ansvariga personen finns inte i den här organisationen.",
+        "CONFIG_ASSETS_MISSING": "Tillgångar har förberetts men saknar mappning av tillgångstyper.",
+        "CONFIG_ASSET_FIELD_MAPPING_INVALID": "Anpassade fältmappningar måste peka på fält i en anpassad typ som mappats från minst en källtyp, utan dubbla målnycklar.",
+        "CONFIG_PRODUCT_SERVICE_TYPE_NOT_FOUND": "Den konfigurerade produkttjänstetypen finns inte eller är inaktiv i den här organisationen.",
+        "CONFIG_TENANT_CURRENCY_MISSING": "Vissa produktbelopp saknar valuta och organisationen har ingen förvald faktureringsvaluta. Ange en i faktureringsinställningarna eller lägg till en valutakolumn.",
+        "CONFIG_DEFAULT_CLIENT_NOT_FOUND": "Den konfigurerade förvalda kunden finns inte i den här organisationen.",
+        "PRODUCT_SKU_MATCHES_EXISTING": "Produkter som matchar ett befintligt SKU: {{count}}. De matchas och lämnas oförändrade, utan att skapas på nytt.",
+        "PRODUCT_INVENTORY_SETTINGS_CHANGE": "Befintliga produkter som får lagerspårning med Snipe-IT-rollen: {{count}}. Deras lagersaldo på den matchade platsen sätts till Snipe-IT:s kvantitet.",
+        "VENDOR_PRODUCT_UNRESOLVED": "Rader i leverantörsprislistan utan befintlig eller förberedd produkt med matchande SKU: {{count}}.",
+        "ORPHAN_NO_DEFAULT_CLIENT": "Poster utan organisation ({{entity}}): {{count}}. Konfigurera en förvald kund för dem.",
+        "LOCATION_REQUIRED_ADDRESS_MISSING": "Platser som utelämnats eftersom adressrad, ort eller tvåbokstavig landskod saknas: {{count}}. Deras kunder, kontakter, ärenden och tillgångar importeras ändå.",
+        "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Tillgångsposter som saknar obligatoriska anpassade fält: {{count}}. Fyll i fälten när tillgångarna redigeras.",
+        "CATALOG_PRICES_DEFERRED": "Hämta priserna och importera dem via prislistorna för att granska startdatumet. Den här migreringen hoppar över prisändringar.",
+        "ATTACHMENT_FILES_EXCLUDED": "Ärendebilagor är inte tillgängliga. Hämta undantagslistan för filnamn, storlekar och ärenden.",
+        "AMP_23_REQUIRED": "Den här tabellen kräver AMP 2.3.0 eller senare.",
+        "AMP_27_REQUIRED": "Den här tabellen kräver AMP 2.7.0 eller senare.",
+        "AMP_28_REQUIRED": "Den här tabellen kräver AMP 2.8.0 eller senare.",
+        "CONTRACT_DATE_INVALID": "Använd giltiga avtalsdatum i formatet YYYY-MM-DD.",
+        "CONTRACT_DATE_ORDER": "Avtalet löper ut innan det börjar gälla.",
+        "TIME_ENTRY_DURATION_INVALID": "Tidpostens längd måste vara ett helt antal minuter mellan 0 och 2147483647.",
+        "TIME_ENTRY_INTERVAL_INVALID": "Använd giltiga UTC-tidsstämplar för tidposten. Sluttiden får inte ligga före starttiden.",
+        "CONTRACT_OWNER_UNAVAILABLE": "Koppla varje avtal till en organisation innan du verkställer importen.",
+        "TIME_ENTRY_TICKET_UNAVAILABLE": "Koppla varje tidpost till ett ärende innan du verkställer importen.",
+        "TIME_ENTRY_TECHNICIAN_UNMAPPED": "Tidposter utan koppling till en aktiv MSP-användare hoppas över.",
+        "CONTRACTS_IMPORTED_AS_DRAFTS": "Avtal importeras som inaktiva utkast och måste aktiveras manuellt.",
+        "AMP_UNKNOWN_TABLE": "AMP känner inte igen tabellen ”{{table}}”.",
+        "RECONCILIATION_CONFLICT": "Poster med avstämningskonflikter ({{entity}}): {{count}}. Lös dem nedan innan tillämpning.",
+        "ASSET_TAG_CONFLICT": "Poster med motstridiga tillgångstaggar ({{entity}}): {{count}}. Lös dem nedan innan tillämpning.",
+        "BILLING_CARRIED_NOT_APPLIED": "Faktureringsposter som följer med som referens och inte skapas: {{count}}. Detta är en partiell import, inte en fullständig överföring av klientorganisationen. Behåll källinstallationen tillgänglig; använd en destination med stöd för återställning av fakturering innan klientorganisationen överförs."
+      },
+      "failures": {
+        "memoryLimit": "Den här importen behövde mer minne än en konvertering får använda. Dela upp exporten i mindre filer och försök igen.",
+        "conversionTimeout": "Konverteringen av den här importen tog för lång tid och avbröts. Dela upp exporten i mindre filer och försök igen.",
+        "conversionFailed": "Den här importen kunde inte konverteras. Kontrollera exportfilerna och försök igen.",
+        "workerUnavailable": "Den här installationen kan inte köra migreringskonvertering. Be administratören kontrollera bakgrundsarbetaren.",
+        "schedulingFailed": "Förberedelsen kunde inte startas. Ladda upp filerna igen och be administratören kontrollera bakgrundsarbetaren.",
+        "preparationAbandoned": "Förberedelsen av den här importen avbröts innan den var klar, oftast för att bakgrundsarbetaren startades om. Ladda upp filerna igen.",
+        "packageRejected": "Det konverterade paketet klarade inte valideringen. Ingenting mellanlagrades.",
+        "packageTooLarge": "Det konverterade paketet är större än vad den här installationen tillåter. Dela upp exporten i mindre importer.",
+        "sourceUnreadable": "En av de uppladdade filerna kunde inte läsas. Exportera den igen och försök på nytt.",
+        "sourceMissing": "De uppladdade filerna finns inte längre. Ladda upp dem igen.",
+        "spreadsheetUnrecognized": "Ingen av kolumnerna i kalkylbladet kändes igen. Kontrollera rubrikraden och ladda upp det igen.",
+        "unsupportedFormat": "Det här paketet använder ett äldre AMP-format (en ren SQLite-fil, AMP 1.x) som inte längre stöds. Exportera det igen som ett AMP 2-paket.",
+        "noImportableRecords": "Den här importen innehöll inga poster som kunde mellanlagras.",
+        "checksumMismatch": "Det lagrade paketet ändrades efter valideringen, så ingenting mellanlagrades. Ladda upp det igen.",
+        "transferHandoff": "Paketet innehåller en hel arbetsyta och laddades upp innan sådana paket kunde importeras här. Ladda upp det igen för att granska och importera det. Den här arbetsytan är oförändrad.",
+        "stagingFailed": "Det validerade paketet kunde inte mellanlagras. Försök igen.",
+        "unknown": "Den här importen kunde inte förberedas.",
+        "sourceAuthFailed": "Källsystemet avvisade dessa inloggningsuppgifter. Kontrollera dem i källan och spara anslutningen igen.",
+        "sourcePermissionMissing": "Källan godtog inloggningsuppgifterna men lämnar inte ut data. Ge kontot rätt att läsa data via API:et och försök igen.",
+        "sourceUnreachable": "Källsystemet svarade inte. Kontrollera adressen och att systemet tar emot anslutningar från den här installationen, och försök igen.",
+        "sourceAddressRefused": "En migrering får inte ansluta till den adressen. En hämtning når bara publika adresser; för en källa i ett privat nät måste administrationen tillåta det.",
+        "sourceTlsFailed": "Den krypterade anslutningen till källan kunde inte upprättas. Kontrollera certifikatet eller tillåt ett overifierat certifikat på anslutningen.",
+        "sourceFeedMissing": "En del av de data som importen behöver finns inte i källan. Hämtningsavsnittet visar vad som inte kunde läsas.",
+        "sourceConnectionRemoved": "Den sparade anslutning som importen hämtar från har tagits bort. Spara den igen för att fortsätta.",
+        "sourcePullStalled": "Källan slutade skicka data, så hämtningen stoppades. Försök igen: den fortsätter där den avbröts.",
+        "sourcePullFailed": "Hämtningen kunde inte slutföras. Försök igen: den fortsätter där den avbröts.",
+        "sourcePullIncomplete": "En del av de kopierade uppgifterna gick inte längre att hitta och importerades därför inte. Försök igen för att kopiera allt från början.",
+        "pullProxyUnavailable": "Den här installationen skickar migreringstrafik genom en proxy som inte gick att nå. Be administrationen kontrollera den; källsystemet är inte orsaken.",
+        "pullProxyRefused": "Installationens utgående proxy avvisade anslutningen. Be administrationen kontrollera dess inloggningsuppgifter och tillåtna destinationer; källans inloggningsuppgifter avvisades inte."
+      },
+      "pull": {
+        "dialogTitle": "Starta en migrering",
+        "tabs": {
+          "connect": "Anslut",
+          "upload": "Ladda upp filer"
+        },
+        "connect": {
+          "description": "Alga ansluter själv till källsystemet och hämtar data därifrån. Innan något kopieras ser du vad källan innehåller och vad dina val omfattar.",
+          "savedLabel": "Använd en sparad anslutning",
+          "savedNew": "En ny anslutning",
+          "nameLabel": "Namn på anslutningen",
+          "nameHelp": "Visas i listan över sparade anslutningar.",
+          "whatYouNeed": "Det här behövs",
+          "permission": {
+            "generic": "Ett konto i källan som får läsa dess data via dess API.",
+            "mspmanager-odata": "Ett MSP Manager-konto vars roll har behörigheten ”Read data via Public API”.",
+            "connectwise-psa-csv": "En SQL Server-inloggning som får läsa ConnectWise-databasen, och en brandväggsregel som släpper fram den här installationen.",
+            "halopsa-rest": "Ett API-program i HaloPSA som använder klient-ID och hemlighet, endast har läsbehörighet och är kopplat till en agent som ser alla kunder och ärenden."
+          },
+          "addresses": "Källan måste ta emot anslutningar från de här adresserna:",
+          "addressesNote": "Det är adresserna som importer utgår från just nu. De kan ändras när installationen uppdateras; om en kopiering nekas, tillåt adressen som felet anger och försök igen.",
+          "addressesUnknown": "Den här installationen har inte rapporterat vilken adress dess importer utgår från. Fråga administrationen innan du tillåter anslutningar i källan.",
+          "privateAllowed": "Installationen är inställd på att nå källsystem i privata nät såväl som publika.",
+          "credentialNotice": "Inloggningsuppgifterna du anger sparas krypterade i det här kontots hemlighetsförvar och läses bara av importen som använder dem. De sparas till du tar bort anslutningen, vilket görs under ”Sparade anslutningar” nedan.",
+          "readOnlyAdvice": "Använd ett konto i källan som bara får läsa, och återkalla det där när du vill.",
+          "optional": "(valfritt)",
+          "submit": "Anslut och fortsätt",
+          "connecting": "Ansluter…"
+        },
+        "fields": {
+          "mspmanager": {
+            "baseUrl": "API-adress",
+            "baseUrlHelp": "Låt värdet stå, om inte N-able har gett dig en annan OData-adress.",
+            "apiKey": "API-nyckel",
+            "apiKeyHelp": "Från en MSP Manager-användare vars roll får läsa data via det publika API:et. Ange nyckeln, eller ett användarnamn och ett lösenord.",
+            "username": "Användarnamn",
+            "password": "Lösenord"
+          },
+          "connectwise": {
+            "host": "Serveradress",
+            "hostHelp": "Värdnamnet för den SQL Server-instans som innehåller ConnectWise-databasen.",
+            "port": "Port",
+            "database": "Databasnamn",
+            "databaseHelp": "ConnectWise Manage-databasen, vanligen cwwebapp_<företag>.",
+            "username": "Inloggningsnamn",
+            "password": "Lösenord",
+            "encryption": "Kryptering",
+            "encryptionHelp": "Molndrivna instanser kräver ”Strikt”; välj ”Förhandlad” bara om strikt nekas.",
+            "encryptionStrict": "Strikt (TDS 8.0)",
+            "encryptionMandatory": "Förhandlad",
+            "trustServerCertificate": "Godta ett certifikat som servern inte kan styrka",
+            "trustServerCertificateHelp": "Låt detta vara av, om inte databasen använder ett certifikat som ingen utfärdare har signerat. Anslutningen är krypterad i båda fallen, men ett overifierat certifikat visar inte vilken server som svarade."
+          },
+          "halopsa": {
+            "baseUrl": "Resursserver",
+            "baseUrlHelp": "I HaloPSA under Config > Integrations > Halo API. Adressen slutar oftast på /api.",
+            "authUrl": "Auktoriseringsserver",
+            "authUrlHelp": "På samma sida i HaloPSA. Adressen slutar oftast på /auth.",
+            "tenant": "Klientorganisation",
+            "tenantHelp": "Behövs för ett konto som HaloPSA driftar. Lämna tomt för en egen server.",
+            "clientId": "Klient-ID",
+            "clientIdHelp": "Från ett API-program i HaloPSA som loggar in med klient-ID och hemlighet. Ge det endast läsbehörighet.",
+            "clientSecret": "Klienthemlighet",
+            "scope": "Omfång",
+            "scopeHelp": "Låt värdet stå, om inte HaloPSA nekar det."
+          }
+        },
+        "section": {
+          "title": "Kopierar från {{source}}",
+          "connecting": "Ansluter till källan och räknar vad den innehåller. Vyn uppdateras av sig själv.",
+          "pulling": "Kopierar poster från källan. Vyn uppdateras av sig själv, och kopieringen fortsätter om du stänger sidan.",
+          "reviewBody": "Välj vad som ska hämtas och starta sedan kopieringen. Innan dess kopieras ingenting från källan.",
+          "recordBody": "Det här kopierade importen från källan.",
+          "finishedAt": "Klar {{timestamp}}"
+        },
+        "columns": {
+          "feed": "Datamängd",
+          "atSource": "I källan",
+          "selected": "Valda",
+          "received": "Mottagna",
+          "state": "Tillstånd",
+          "unknown": "—"
+        },
+        "feedState": {
+          "pending": "Väntar",
+          "pulling": "Kopierar",
+          "stored": "Kopierad",
+          "failed": "Misslyckad",
+          "excluded": "Uteslutet av operatören"
+        },
+        "options": {
+          "sinceLabel": "Endast poster ändrade från och med",
+          "sinceHelp": "Datumet filtrerar bara ärenden och deras kommentarer, tidposter och bilagor.",
+          "boardsLabel": "Tavlor som utesluts",
+          "boardOption": "{{board}} ({{count}} ärenden)",
+          "changed": "Antalen ovan hör till det tidigare valet. Uppdatera dem för att se vad det här valet skulle hämta.",
+          "since": "Poster ändrade från och med {{date}}",
+          "sinceNone": "Alla datum",
+          "excluded": "Uteslutna tavlor: {{count}}"
+        },
+        "limit": {
+          "entity": "{{feed}}: {{selected}} poster valda, och en import klarar att konvertera {{limit}}.",
+          "package": "{{selected}} poster valda totalt, och en import klarar att konvertera {{limit}}.",
+          "advice": "Välj ett senare datum, eller uteslut fler tavlor, så att valet hamnar under gränsen.",
+          "adviceSince": "Välj ett senare datum, så att valet hamnar under gränsen.",
+          "adviceBoards": "Uteslut fler tavlor, så att valet hamnar under gränsen.",
+          "adviceFixed": "Dessa poster kopieras alltid i sin helhet, så inget val här kan minska dem. Den här källan kan ännu inte importeras i ett svep: avbryt importen och fråga Algas support hur den kan hämtas i etapper.",
+          "unknown": "{{feed}}: källan innehåller {{selected}} poster totalt, och en import klarar att konvertera {{limit}}. Hur många av dem dessa val omfattar vet man först när kopieringen körs.",
+          "unknownPackage": "De valda flödena kan ge {{selected}} rader. Importgränsen är {{limit}} rader. Det exakta antalet beror på vilka poster som kopieras.",
+          "unknownAdvice": "Du kan starta kopieringen. Kommer fler poster än gränsen in avvisar konverteringen dem och inget importeras, så ett snävare val är säkrare."
+        },
+        "unreadable": "Det här kunde inte läsas med den här anslutningen: {{feeds}}",
+        "failedFrom": "Försöket utgick från adressen {{address}}. Tillåt den i källan och försök igen.",
+        "actions": {
+          "start": "Starta kopieringen",
+          "starting": "Startar…",
+          "recount": "Uppdatera antalen",
+          "recounting": "Räknar…",
+          "cancel": "Avbryt importen",
+          "retry": "Försök igen",
+          "retrying": "Startar…",
+          "pullAgain": "Hämta igen",
+          "remove": "Ta bort"
+        },
+        "files": {
+          "title": "Filer som importen läser",
+          "download": "Ladda ner",
+          "size": "{{kilobytes}} kB"
+        },
+        "connections": {
+          "title": "Sparade anslutningar",
+          "description": "Anslutningar till källsystem du kan importera från igen. Inloggningsuppgifterna ligger krypterade i kontots hemlighetsförvar till du tar bort anslutningen här.",
+          "columns": {
+            "name": "Namn",
+            "source": "Källa",
+            "details": "Anslutning",
+            "createdBy": "Tillagd av",
+            "lastUsed": "Senast använd",
+            "actions": "Åtgärder"
+          },
+          "never": "Aldrig",
+          "creatorUnknown": "Inte längre en användare",
+          "on": "På",
+          "off": "Av",
+          "inUse": "En import använder den här anslutningen."
+        },
+        "trustedCertificate": "Den här anslutningen godtar ett certifikat som källan inte kan styrka är dess eget. Data är fortfarande krypterad under överföringen, men inget bekräftar vilken server som svarade."
+      },
+      "snipeIt": {
+        "instructions": "Anslut till Snipe-IT via skrivskyddat API för att hämta företag, platser, användare, kategorier, tillverkare, modeller, statusetiketter, leverantörer, hårdvara med anpassade fält, öppna utlämningar, aktivitetshistorik, licenser med platser, tillbehör, förbrukningsartiklar och komponenter — eller ladda upp JSON-filer sparade med alga-migrate snipeit pull.",
+        "modeLabel": "Importmetod",
+        "modeApi": "Anslut till Snipe-IT API (skrivskyddat)",
+        "modeFiles": "Ladda upp hämtade Snipe-IT JSON-filer",
+        "baseUrlLabel": "Snipe-IT bas-URL",
+        "apiTokenLabel": "API-token",
+        "tokenSecurityHint": "Används en gång för skrivskyddade GET-förfrågningar under hämtningen. Lagras, loggas eller inkluderas aldrig i migreringspaketet.",
+        "accountHelp": "Behåll samma nyckel vid återimporter från denna Snipe-IT-instans så att matchade tillgångar behåller sin källidentitet.",
+        "omissions": "Hårdvara avstäms mot befintliga RMM-synkroniserade enheter innan något skrivs. Licenser importeras med sina platsinnehavare; tillbehör, förbrukningsartiklar och komponenter importeras som lager på en lagerplats per Snipe-IT-plats. Produktnycklar hämtas aldrig.",
+        "pulling": "Hämtar från Snipe-IT…",
+        "connectSubmit": "Hämta & starta import"
+      },
+      "selection": {
+        "title": "Posttyper att importera",
+        "preset": "Endast ärenden och tidposter",
+        "attachments": "Bilagor",
+        "always": "Krävs för den här källan",
+        "requiredBy": "Krävs för {{name}}",
+        "excluded": "{{name}} — Uteslutet av operatören",
+        "excludedCount": "{{name}} — Uteslutet av operatören ({{atSource}} i källan)",
+        "leftOut": "Uteslutna typer — {{names}}",
+        "upload": "Ladda upp filerna för de valda typerna. Du kan utelämna filer för uteslutna typer.",
+        "contractDrafts": "Avtal importeras som inaktiva utkast.",
+        "technicians": "Koppla tekniker för att importera ej debiterbar tid.",
+        "attachmentMetadata": "Bilagornas metadata visar vilka filer som utelämnas.",
+        "limit": "Uteslut posttyper för att minska urvalet och uppdatera sedan antalen.",
+        "connectWisePullComments": "Om du utelämnar kommentarer importeras inga ärendeanteckningar, svar eller ärendebeskrivningar.",
+        "omit": {
+          "tickets": "Om typen utelämnas — Inga ärenden eller ärendehistorik.",
+          "ticket_comments": "Om typen utelämnas — Inga ärendeanteckningar eller svar.",
+          "time_entries": "Om typen utelämnas — Ingen registrerad tid för ärenden.",
+          "attachments": "Om typen utelämnas — Ingen lista över bilagornas namn och storlek.",
+          "assets": "Om typen utelämnas — Inga tillgångar eller länkar från ärenden till tillgångar.",
+          "contracts": "Om typen utelämnas — Inga avtalsutkast eller länkar till avtalsrader.",
+          "products": "Om typen utelämnas — Inga produkter eller styckpriser."
+        }
       }
     },
     "jobDetails": {
@@ -2816,7 +3968,209 @@
         "refreshHistory": "Det gick inte att uppdatera importhistoriken"
       }
     },
-    "selectJobHint": "Välj ett importjobb för att granska resultatet."
+    "selectJobHint": "Välj ett importjobb för att granska resultatet.",
+    "tenantImport": {
+      "actions": {
+        "recheck": "Kontrollera igen",
+        "start": "Starta importen",
+        "pause": "Pausa",
+        "resume": "Återuppta importen",
+        "confirm": "Bekräfta importen"
+      },
+      "checking": "Paketet jämförs med den här arbetsytan. Inget har importerats ännu.",
+      "blocked": {
+        "title": "Det här paketet kan inte importeras",
+        "description": "Inget importerades och den här arbetsytan är oförändrad."
+      },
+      "notFresh": {
+        "title": "Den här arbetsytan har redan eget arbete",
+        "description": "En fullständig import görs till en ny arbetsyta. Användare, team, kunder, kontakter och tjänster från konfigurationen får vara kvar. Ta bort det som listas här och kontrollera igen, eller använd en annan ny arbetsyta."
+      },
+      "review": {
+        "intro": "Paketet innehåller en hel arbetsyta, exporterad {{date}}. Läs vad det innehåller och vad som blir kvar, och starta sedan importen.",
+        "gaps": "Vad som inte följer med oförändrat",
+        "counts": "Vad som importeras",
+        "people": "Personer och åtkomst",
+        "arriving": "Personer som kommer in som inaktiva tills du aktiverar dem: {{number}}.",
+        "matched": "Har redan ett konto här. Det lämnas som det är och tar över deras importerade arbete: {{names}}.",
+        "activeElsewhere": "Fortfarande aktiva i en annan arbetsyta. Inaktivera dem där innan du aktiverar dem här: {{names}}.",
+        "roles": "De här rollerna får de behörigheter de hade i den exporterade arbetsytan, så åtkomsten för dem som har rollerna här kan ändras: {{names}}. Rollen Admin och dina egna roller får bara fler behörigheter.",
+        "portalRole": "{{name}} (kundportal)",
+        "duplicates": "Möjliga dubbletter",
+        "duplicatesText": "De här namnen finns redan här. Båda posterna behålls och inget slås ihop.",
+        "replaces": {
+          "title": "Poster här som importen ersätter eller ändrar",
+          "text": "En arbetsyta kan bara ha en produkt med samma SKU eller streckkod, och en leverantör eller lagerplats med samma namn. En post som blir den i paketet tar över alla dess fält, även de tomma.",
+          "products": "Produkter: {{number}}. Även deras priser, leverantörspriser, lagerinställningar och komponenter i paket ersätts.",
+          "vendors": "Leverantörer: {{number}}. Deras kontaktuppgifter, betalningsvillkor, kontonummer och anteckningar ersätts.",
+          "locations": "Lagerplatser: {{number}}. Deras typ, adress och tilldelning ersätts, liksom om de är aktiva eller standard.",
+          "byName": "”{{here}}” blir ”{{incoming}}”",
+          "bySku": "”{{here}}” blir ”{{incoming}}” (samma SKU: {{value}})",
+          "byBarcode": "”{{here}}” blir ”{{incoming}}” (samma streckkod: {{value}})",
+          "codes": "Produkter som bara förlorar en SKU eller streckkod: {{number}}. En produkt i paketet har samma. Inget annat ändras för dem.",
+          "losesSku": "”{{here}}” förlorar SKU {{value}} till ”{{incoming}}”",
+          "losesBarcode": "”{{here}}” förlorar streckkoden {{value}} till ”{{incoming}}”",
+          "keep": "Om du vill behålla en post som den är byter du namn på leverantören eller lagerplatsen, eller ändrar produktens SKU och streckkod eller tar bort den. Välj sedan ”Kontrollera igen”. Det räcker inte att inaktivera en post.",
+          "accept": "Jag godkänner att importen ändrar posterna ovan. Det som de innehåller nu kan inte återställas.",
+          "changed": "Importen startade inte och inget importerades. Den skulle nu ersätta andra poster här än dem du godkände. Läs listan igen."
+        },
+        "before": "Innan du börjar",
+        "noUndo": "En import kan inte ångras. Om den stannar återupptar du den och inget importeras två gånger.",
+        "hold": "Från starten tills du bekräftar resultatet skickar arbetsytan inga e-postmeddelanden och kör inga schemalagda jobb, API-nycklar eller webhooks. Alla som är inloggade ser ett meddelande.",
+        "ownCompany": "Företaget som äger den exporterade arbetsytan kommer in som en vanlig kund. Posten för ditt eget företag finns kvar.",
+        "accept": "Jag har läst vad som inte följer med oförändrat och godtar det. Importen förblir märkt som delvis."
+      },
+      "running": "Posterna importeras. Du kan lämna sidan; importen fortsätter. Skapa eller ändra inga poster förrän den är bekräftad.",
+      "stopped": "Importen stannade innan den var klar. Det som hittills har importerats behålls. Återuppta den: den fortsätter där den stannade och inget importeras två gånger.",
+      "stop": {
+        "RECORDS_FAILED": "Vissa poster kunde inte importeras. De visas nedan med orsaken.",
+        "NOT_RECONCILED": "Det som importerades stämmer inte överens med paketet.",
+        "BLOCKED": "Den sista kontrollen före importen visade att paketet inte kan importeras här:",
+        "INTERRUPTED": "Importens bakgrundsprocess avbröts, till exempel för att servern startades om.",
+        "OTHER": "Ett oväntat fel stoppade importen. Om den stoppas igen när du har återupptagit den, skicka de tekniska detaljerna nedan till supporten.",
+        "technical": "Tekniska detaljer för supporten"
+      },
+      "failures": {
+        "DEPENDENCY": "en post som den hör till importerades inte",
+        "DUPLICATE": "det finns redan en post här med samma nummer, namn eller annat unikt värde",
+        "MISSING_VALUE": "ett värde som krävs här saknas",
+        "INVALID_VALUE": "ett värde i den godtas inte här",
+        "FILE": "filen kunde inte läsas eller lagras",
+        "OTHER": "ett oväntat fel inträffade; se de tekniska detaljerna",
+        "title": "Poster som ännu inte importerats",
+        "more": "Ej namngivna här: {{number}}"
+      },
+      "confirm": {
+        "intro": "Posterna i paketet har jämförts med den här arbetsytan, och antal, belopp och kopplingar stämmer. Gå igenom resultatet och bekräfta det för att öppna arbetsytan för normal användning.",
+        "made": "Skapat här medan importen pågick",
+        "madeText": "De här posterna kom inte från paketet. De behålls.",
+        "gaps": "Vad som inte följde med oförändrat",
+        "acceptedBy": "Godtaget av {{name}} den {{date}}.",
+        "counts": "Vad som importerades",
+        "kept": "Behållet från tiden före importen"
+      },
+      "finished": {
+        "partial": "Den här arbetsytan importerades delvis. Det som blev kvar eller kom in ändrat listas nedan.",
+        "complete": "Allt i den exporterade arbetsytan importerades. Det som fortfarande är avstängt listas under ”Vad du gör härnäst”.",
+        "confirmedBy": "Bekräftad av {{name}} den {{date}}."
+      },
+      "startDialog": {
+        "title": "Importera den här arbetsytan?",
+        "message": "Posterna läggs till i arbetsytan som du är inloggad i. Det kan inte ångras."
+      },
+      "pauseDialog": {
+        "title": "Pausa importen?",
+        "message": "Den stannar efter de poster den arbetar med. Arbetsytan är spärrad tills du återupptar och bekräftar importen."
+      },
+      "gaps": {
+        "money": "Fakturering och pengar: kontrollera detta innan du skickar nästa faktura",
+        "changed": "Kommer in avbokat eller avstängt: ställ in detta igen innan någon förlitar sig på det",
+        "files": "Filer",
+        "records": "Andra poster och uppgifter",
+        "unknown": "Anges också av paketet, med dess egna ord"
+      },
+      "progress": {
+        "records": "Poster",
+        "done": "Klart",
+        "total": "I paketet"
+      },
+      "money": {
+        "total": "Fakturerat",
+        "tax": "Varav skatt",
+        "paid": "Betalt",
+        "credit": "Använt tillgodohavande",
+        "outstanding": "Utestående",
+        "title": "Fakturasummor, samma som i paketet",
+        "currency": "Valuta"
+      },
+      "commerce": {
+        "title": "Lager, order och material, samma som i paketet",
+        "stock": "Artiklar i lager: {{onHand}}. Reserverade för order: {{reserved}}. Undanlagda: {{held}}.",
+        "levelsOff": "Lagerantal som inte stämde med rörelsehistoriken i den exporterade arbetsytan: {{number}}. De kopierades som de var. Öppna lagerbeståndet i lagermodulen och välj ”Bygg om lagercache” för att rätta dem.",
+        "ordered": "Inköpsorder",
+        "received": "Varav mottaget",
+        "landedCosts": "Frakt och andra kostnader",
+        "billed": "Leverantörsfakturor",
+        "sold": "Försäljningsorder",
+        "soldInvoiced": "Varav fakturerat",
+        "materialsBilled": "Fakturerat material",
+        "materialsUnbilled": "Ej fakturerat material"
+      },
+      "adjustments": {
+        "title": "Ändrat för att passa den här arbetsytan",
+        "clients": "Kunder vars namn är upptaget här importerades med ”(imported)” efter namnet: {{names}}.",
+        "emails": "E-postadresser som en annan kontakt redan använder här utelämnades från den importerade kontakten: {{names}}.",
+        "access": "Behörigheter och rolltilldelningar som inte gäller här, eller som skulle ha ändrat ett befintligt konto, togs inte över: {{number}}.",
+        "tickets": "Ärenden vars nummer är upptaget här fick ett ledigt nummer: {{names}}.",
+        "folders": "Dokumentmappar vars post inte finns i paketet utelämnades ({{number}}): {{names}}.",
+        "workflowVersions": "Versioner av arbetsflöden som redan finns här utelämnades, eftersom arbetsflödena här behåller sina egna: {{number}}.",
+        "costRates": "Arbetskostnadssatser för personer som redan har egna här utelämnades: {{number}}.",
+        "timeSheets": "Tidrapporter som redan fanns här behåller sin egen status, som skiljer sig från den i paketet: {{names}}."
+      },
+      "next": {
+        "title": "Vad du gör härnäst",
+        "users": "Aktivera de personer du behöver",
+        "usersText": "({{number}} kom in som inaktiva; en aktiv användare tar en licens)",
+        "usersElsewhere": "Inaktivera först de här personerna i deras andra arbetsyta: {{names}}.",
+        "integrations": "Anslut e-post, kalender och andra integrationer igen",
+        "workflows": "Granska de importerade arbetsflödena och återuppta dem du behöver",
+        "billing": "Kontrollera faktureringen och slå sedan på automatisk fakturering igen för varje kund",
+        "schedule": "Planera kommande kalenderposter, bokningar och möten igen",
+        "rules": "Slå på de regler för checklistor, underhåll av tillgångar och tidsperioder som du behöver"
+      },
+      "banner": {
+        "message": "Data från en annan arbetsyta importeras hit. Skapa eller ändra inga poster förrän en administratör har bekräftat importen. E-post, schemalagda jobb, API-nycklar och webhooks är avstängda.",
+        "open": "Öppna importen"
+      },
+      "blockers": {
+        "unknown": "Paketet passar inte den här arbetsytan ({{code}}). Exportera arbetsytan igen och kontakta supporten om felet kvarstår.",
+        "TENANT_SUSPENDED": "Den här arbetsytan är spärrad, eller så är en annan fullständig import inte klar. Öppna den importen i listan för att återuppta eller bekräfta den.",
+        "SOURCE_ALREADY_IMPORTED": "Den här arbetsytan har redan tagit emot poster från samma källa vid en tidigare import. En andra import från den källan kan inte slutföras här, även om posterna har tagits bort. Skapa en annan ny arbetsyta och importera paketet där.",
+        "TENANT_PRODUCT_UNSUPPORTED": "Den här arbetsytan använder AlgaDesk. En fullständig import kräver en arbetsyta med AlgaPSA.",
+        "TRANSFER_SOURCE_UNSUPPORTED": "Paketet kommer inte från exporten av en Alga-arbetsyta. Exportera arbetsytan igen under Inställningar > Import/export > Exporter.",
+        "TRANSFER_SOURCE_EQUALS_TARGET": "Paketet exporterades från samma arbetsyta. Logga in i den nya arbetsytan och ladda upp det där.",
+        "TRANSFER_CAPABILITY_MISSING": "Paketet skapades av en äldre version och saknar det som en fullständig import behöver. Uppdatera den exporterade installationen och exportera igen.",
+        "TRANSFER_DEFAULTS_MISSING": "Faktureringsinställningar för kunder, platser eller kontakter saknas eller är skadade i paketet. Exportera arbetsytan igen.",
+        "TRANSFER_PRINCIPAL_UNSUPPORTED": "En person i paketet saknar en användartyp som stöds, aktivitetsstatus eller en kontakt för sitt portalkonto. Rätta användaren i den exporterade arbetsytan och exportera igen.",
+        "TRANSFER_TAX_OWNER": "En skatteinställning hör till en annan kunds faktureringsprofil eller plats. Rätta skatteinställningarna i den exporterade arbetsytan och exportera igen.",
+        "TRANSFER_PERIOD_INVOICE": "Återkommande faktureringsperioder och fakturorna de pekar på stämmer inte överens. Rätta dem i den exporterade arbetsytan och exportera igen.",
+        "TRANSFER_PERIOD_UNSUPPORTED": "En återkommande faktureringsperiod har en form som den här versionen inte kan läsa. Uppdatera båda installationerna till samma version och exportera igen.",
+        "TRANSFER_USAGE_QUANTITY": "En förbrukningspost saknar giltig kvantitet. Rätta den i den exporterade arbetsytan och exportera igen.",
+        "TRANSFER_CREDIT_HISTORY": "Tillgodohavanden och fakturorna de användes på stämmer inte överens. Rätta historiken för tillgodohavanden i den exporterade arbetsytan och exportera igen.",
+        "TRANSFER_PRICING_MISSING": "Priser på tjänster i ett avtal saknas eller är skadade i paketet. Exportera arbetsytan igen.",
+        "TRANSFER_OWNER_MISSING": "{{entity}}: vissa poster saknar kund, och här behöver varje post en. Koppla dem till en kund i den exporterade arbetsytan och exportera igen.",
+        "TRANSFER_ROLE_RESERVED": "En roll i paketet använder ett namn som är reserverat för systemet. Byt namn på den i den exporterade arbetsytan och exportera igen.",
+        "TRANSFER_ENTITY_UNSUPPORTED": "{{entity}}: en fullständig import kan inte ta emot de här posterna. Exportera arbetsytan igen med den här versionen.",
+        "TRANSFER_DOMAIN_MISSING": "{{entity}}: den här installationen har inte den här posttypen. Importera till en installation med samma utgåva och version.",
+        "TRANSFER_FIELDS_MISSING": "Den här installationen är äldre än paketet. Uppdatera den och kontrollera igen.",
+        "TRANSFER_LAYOUT_MISSING": "{{entity}}: vissa använder en standardlayout för dokument som den här installationen inte har. Uppdatera installationen, eller välj en annan layout i den exporterade arbetsytan och exportera igen.",
+        "TRANSFER_STATEMENTS_UNREADABLE": "Paketet har ändrats efter exporten. Ladda upp det precis som det laddades ned."
+      },
+      "errors": {
+        "PERMISSION_DENIED": "Du behöver behörighet att hantera importer, användare, roller och säkerhetsinställningar för att importera en hel arbetsyta.",
+        "NOT_FOUND": "Importen hittades inte.",
+        "CHANGED": "Granskningen har ändrats sedan du öppnade den. Läs den igen och starta sedan importen.",
+        "NOT_ACCEPTED": "Godta det som inte följer med och det som ersätts här innan du startar importen.",
+        "NOT_FRESH": "Poster har skapats i den här arbetsytan sedan granskningen. De listas nedan.",
+        "ON_HOLD": "Inget startades, eftersom den här arbetsytan är spärrad eller en annan fullständig import inte är klar. Slutför den importen först och kontrollera sedan det här paketet igen.",
+        "NOT_READY": "Importen har gått vidare under tiden. Dess aktuella läge visas nedan.",
+        "NOT_RECONCILED": "Importerade poster stämmer inte längre med paketet, så importen kan inte bekräftas. Ångra ändringarna i importerade poster och bekräfta igen.",
+        "firstDifference": "Den första skillnaden: {{record}}.",
+        "FAILED": "Något gick fel. Kontrollera läget nedan och försök igen."
+      },
+      "stages": {
+        "checking": "Kontrolleras",
+        "review": "Redo att granskas",
+        "not_fresh": "Arbetsytan används",
+        "blocked": "Kan inte importeras",
+        "failed": "Misslyckades",
+        "running": "Importeras",
+        "stopped": "Stoppad",
+        "confirm": "Väntar på din bekräftelse",
+        "partial": "Delvis importerad",
+        "complete": "Importerad"
+      }
+    }
   },
   "email": {
     "title": "E-postkonfiguration",
@@ -2835,7 +4189,7 @@
     },
     "links": {
       "needLogs": "Behöver du tilläggsloggar?",
-      "debugConsole": "Öppna felsökningskonsolen för Service Proxy Demo"
+      "debugConsole": "Öppna felsökningskonsolen för Service proxy demo"
     },
     "loading": {
       "extensions": "Läser in tillägg…",
@@ -3172,9 +4526,6 @@
         "label": "Tidszon"
       }
     },
-    "actions": {
-      "saveChanges": "Spara ändringar"
-    },
     "notifications": {
       "title": "Aviseringsinställningar",
       "viewSwitcher": {
@@ -3226,7 +4577,9 @@
     "categoryHeading": "Integrationer för {{label}}",
     "loading": {
       "payments": "Läser in betalningsinställningar…",
-      "hudu": "Läser in integrationsinställningar för Hudu…"
+      "hudu": "Läser in integrationsinställningar för Hudu…",
+      "salesbuildr": "Läser in Salesbuildr-inställningar...",
+      "marketplace": "Läser in synkroniseringsstatus för marketplace..."
     },
     "categories": {
       "accounting": {
@@ -3263,6 +4616,14 @@
       "payments": {
         "label": "Betalningar",
         "description": "Ta emot onlinebetalningar för fakturor"
+      },
+      "salesQuoting": {
+        "label": "Försäljning och offerter",
+        "description": "Anslut offert- och butiksverktyg till dina kunder, produkter och ditt lager."
+      },
+      "marketplace": {
+        "label": "Marknadsplats",
+        "description": "Anslut distributions- och förbrukningsläsare, övervaka synkroniseringsstatus och täckning samt kör om misslyckade körningar."
       }
     },
     "items": {
@@ -3317,12 +4678,97 @@
       "telephony": {
         "name": "Telefoni",
         "description": "Logga samtal som interaktioner, identifiera uppringare och omvandla ett samtal till ett ärende"
+      },
+      "salesbuildr": {
+        "name": "Salesbuildr",
+        "description": "Håll företag, kontakter, produkter och lager i Salesbuildr uppdaterade från AlgaPSA."
+      },
+      "marketplace": {
+        "name": "Marknadsplatsintegrationer",
+        "description": "Anslut distributions- och förbrukningsläsare, övervaka synkroniseringsstatus och täckning samt kör om misslyckade körningar."
       }
     },
     "addOnRequired": {
       "heading": "{{featureName}} kräver tillägget {{addOnName}}",
       "manageAddOns": "Hantera tillägg",
-      "entraDescription": "Köp Enterprise-tillägget för att aktivera Microsoft Entra Sync med identifiering av klientorganisationer, kundmappning, kontaktsynkronisering och arbetsflöden för avstämning."
+      "entraDescription": "Köp Enterprise-tillägget för att aktivera Microsoft Entra sync med identifiering av klientorganisationer, kundmappning, kontaktsynkronisering och arbetsflöden för avstämning."
+    },
+    "marketplace": {
+      "actions": {
+        "addConnection": "Lägg till anslutning",
+        "addSource": "Lägg till källa",
+        "close": "Stäng",
+        "disable": "Inaktivera",
+        "enable": "Aktivera",
+        "inspect": "Granska",
+        "refresh": "Uppdatera",
+        "retry": "Försök igen"
+      },
+      "affectedBindingsLabel": "{{count}} berörda bindningar",
+      "badges": {
+        "fresh": "Aktuell",
+        "stale": "Inaktuell"
+      },
+      "description": "Konfigurera distributions- och förbrukningsläsare med klientbegränsade hemlighetsreferenser, övervaka täckning och inaktualitet, kör om misslyckade sidor och granska observationer.",
+      "emptyConnections": "Inga marknadsplatsanslutningar har konfigurerats för den här arbetsytan.",
+      "errors": {
+        "inspectFailed": "Kunde inte granska detaljer för marknadsplatskällan.",
+        "loadFailed": "Kunde inte läsa in synkroniseringsstatus för marketplace."
+      },
+      "inspection": {
+        "affectedBindings": "Berörda avtalsbindningar",
+        "loading": "Läser in körningshistorik, mellanlagrade sidor och observationer...",
+        "noObservations": "Inga observationer har lagrats för den här källan ännu.",
+        "noRuns": "Inga inhämtningskörningar har registrerats för den här källan ännu.",
+        "noStagedPages": "Inga mellanlagrade sidor har registrerats för den valda körningen.",
+        "observations": "Avgränsade observationer",
+        "rowRejections": "Avvisade rader",
+        "runHistory": "Historik för inhämtningskörningar",
+        "stagedPages": "Mellanlagrade sidor",
+        "title": "Granskning av källkörning"
+      },
+      "lastSync": "Senaste lyckade synkronisering: {{time}}",
+      "loading": "Läser in synkroniseringsstatus för marknadsplatskällor...",
+      "noProviders": {
+        "description": "Nya anslutningar kan skapas när en leverantörsadapter för inköp eller förbrukning har registrerats i Enterprise-registret. Befintliga anslutningar och historiska underlag kan granskas nedan.",
+        "title": "Inga leverantörsadaptrar för marknadsplats har registrerats ännu"
+      },
+      "noSources": "Inga inhämtningskällor har konfigurerats på den här anslutningen.",
+      "notices": {
+        "connectionCreated": "Marknadsplatsanslutning skapad.",
+        "connectionDisabled": "Anslutningen har inaktiverats. Lagrat underlag och historik bevaras.",
+        "connectionEnabled": "Anslutningen har aktiverats.",
+        "retryCompleted": "Omförsök slutfört med status \"{{status}}\" ({{accepted}} poster godkända).",
+        "sourceCreated": "Källström har lagts till i anslutningen."
+      },
+      "openIssuesLabel": "{{count}} öppna ärenden",
+      "proFeature": {
+        "description": "Synkroniseringsstatus för marknadsplatskällor och prenumerationsflöden kräver Alga PSA Pro.",
+        "title": "Enterprise Edition-funktion"
+      },
+      "providerUnregistered": "Adapter ej inläst",
+      "readOnlyNotice": "Du har skrivskyddad åtkomst till synkroniseringsstatus för marketplace. Kontakta en administratör med behörighet att ändra inställningar för att konfigurera anslutningar eller köra om synkroniseringar.",
+      "secretRefsLabel": "Hemlighetsreferenser: {{slots}}",
+      "setupDialog": {
+        "title": "Lägg till marknadsplatsanslutning"
+      },
+      "summary": {
+        "activeConnections": "Aktiva anslutningar",
+        "affectedBindings": "Berörda bindningar",
+        "failingSources": "Misslyckade källor",
+        "openIssues": "Öppna faktureringsärenden",
+        "providers": "Registrerade leverantörer",
+        "staleSources": "Inaktuella källor"
+      },
+      "table": {
+        "actions": "Åtgärder",
+        "affected": "Berörda objekt",
+        "coverage": "Täckning och period",
+        "health": "Status och fel",
+        "lastSync": "Senaste lyckade synkronisering",
+        "source": "Källa / ström"
+      },
+      "title": "Synkroniseringsstatus för marknadsplatskällor"
     }
   },
   "orgChart": {
@@ -3368,14 +4814,11 @@
       "specialActions": "Särskilda åtgärder"
     },
     "actions": {
-      "cancel": "Avbryt",
-      "saveChanges": "Spara ändringar",
-      "saving": "Sparar…"
+      "cancel": "Avbryt"
     },
     "confirm": {
       "title": "Bekräfta behörighetsändringar",
-      "message": "Är du säker på att du vill spara dessa behörighetsändringar?",
-      "confirmLabel": "Spara ändringar"
+      "message": "Är du säker på att du vill spara dessa behörighetsändringar?"
     },
     "stats": {
       "empty": "Välj en roll eller resurs för att visa behörigheter",
@@ -3388,9 +4831,24 @@
       "fetchRoles": "Det gick inte att hämta rollerna",
       "fetchRolePermissions": "Det gick inte att hämta rollbehörigheterna",
       "savePermissions": "Det gick inte att spara behörigheterna"
+    },
+    "resources": {
+      "service_summary_report": "Rapport med serviceöversikt"
+    },
+    "descriptions": {
+      "service_summary_report": {
+        "read": "Visa rapporten Serviceöversikt i kundportalen"
+      }
     }
   },
   "sla": {
+    "tabs": {
+      "dashboard": "Översikt",
+      "policies": "Policyer",
+      "businessHours": "Öppettider",
+      "pauseRules": "Pausregler",
+      "escalation": "Eskalering"
+    },
     "messages": {
       "scheduleNotFound": "Schemat hittades inte",
       "scheduleUpdated": "Schemat har uppdaterats",
@@ -3500,8 +4958,6 @@
         "modifiedCount_other": "{{count}} statusar ändrade",
         "noUnsavedChanges": "Inga osparade ändringar",
         "resetChanges": "Återställ ändringar",
-        "saveChanges": "Spara ändringar",
-        "saving": "Sparar…",
         "title": "Pauskonfiguration per status",
         "modifiedCount_few": "{{count}} statusar ändrade",
         "modifiedCount_many": "{{count}} statusar ändrade"
@@ -3511,9 +4967,7 @@
     "policyForm": {
       "actions": {
         "cancel": "Avbryt",
-        "create": "Skapa policy",
-        "saveChanges": "Spara ändringar",
-        "saving": "Sparar…"
+        "create": "Skapa policy"
       },
       "basics": {
         "assignBoards": "Tilldela till tavlor",
@@ -3723,7 +5177,6 @@
         "close": "Stäng",
         "create": "Skapa",
         "update": "Uppdatera",
-        "saving": "Sparar…",
         "adding": "Lägger till…",
         "createDefault": "Skapa standardschema",
         "createCustom": "Skapa anpassat schema",
@@ -3802,7 +5255,6 @@
         "edit": "Redigera",
         "delete": "Radera",
         "cancel": "Avbryt",
-        "save": "Spara",
         "create": "Skapa",
         "confirmDelete": "Radera"
       },
@@ -3859,7 +5311,7 @@
           "date": "Datum",
           "select": "Urval",
           "url": "URL",
-          "boolean": "Ja / Nej"
+          "boolean": "Ja / nej"
         },
         "errors": {
           "invalidKey": "Nyckeln måste börja med en gemen och endast innehålla gemener, siffror och understreck.",
@@ -4059,6 +5511,43 @@
         "load": "Det gick inte att läsa in tillåtna nedladdningsvärdar.",
         "save": "Det gick inte att spara ändringen."
       }
+    },
+    "events": {
+      "title": "Händelseaviseringar",
+      "description": "Slå på detta för att låta MCP-klienter ta emot aviseringar om ärendehändelser på sin egen callback-URL. Den adressen ligger utanför AlgaPSA.",
+      "switch": "Tillåt händelseaviseringar",
+      "active": "Aktiva prenumerationer: {{total}}",
+      "view": "Visa prenumerationer",
+      "errors": {
+        "load": "Det gick inte att läsa in inställningen för händelseaviseringar.",
+        "save": "Det gick inte att ändra inställningen för händelseaviseringar."
+      },
+      "disableDialog": {
+        "title": "Stäng av händelseaviseringar",
+        "message": "Alla MCP-prenumerationer i den här arbetsytan pausas. De återupptas varken när aviseringarna slås på igen eller när klienten förnyar dem. En administratör måste återuppta var och en, eller så måste klienten avsluta prenumerationen och prenumerera på nytt.",
+        "confirm": "Stäng av"
+      }
+    },
+    "subscriptions": {
+      "title": "Dina händelseprenumerationer",
+      "description": "Ärendehändelser som dina MCP-klienter tar emot som dig. Om du vill starta om en pausad prenumeration avslutar du den i klienten och prenumererar på nytt.",
+      "expires": "Går ut {{date}}",
+      "pause": "Pausa",
+      "stop": "Stoppa",
+      "status": {
+        "active": "Aktiv",
+        "paused": "Pausad",
+        "expired": "Utgången"
+      },
+      "errors": {
+        "load": "Det gick inte att läsa in dina händelseprenumerationer.",
+        "change": "Det gick inte att ändra prenumerationen."
+      },
+      "stopDialog": {
+        "title": "Stoppa prenumeration",
+        "message": "Vill du stoppa ”{{event}}”? Klienten får inga fler händelser förrän den prenumererar på nytt.",
+        "confirm": "Stoppa"
+      }
     }
   },
   "errors": {
@@ -4142,7 +5631,9 @@
     "users": {
       "invalidValue": "En av de valda användarna är ogiltig. Ladda om sidan och försök igen.",
       "referenceMissing": "En av de valda användarna finns inte längre. Ladda om sidan och försök igen.",
-      "readClientInfoPermission": "Åtkomst nekad: kan inte läsa användarens kundinformation"
+      "readClientInfoPermission": "Åtkomst nekad: kan inte läsa användarens kundinformation",
+      "settingsReadPermission": "Åtkomst nekad: inställningarna kan inte läsas",
+      "settingsUpdatePermission": "Åtkomst nekad: inställningarna kan inte uppdateras"
     },
     "roles": {
       "userNotFound": "Användaren hittades inte. Uppdatera användarlistan och försök igen.",
@@ -4157,9 +5648,11 @@
       "missingFieldNamed": "Ett obligatoriskt fält för användarroll saknas: {{field}}.",
       "nameRequired": "Rollnamn krävs.",
       "builtInRename": "Inbyggda roller kan inte byta namn.",
+      "builtInReserved": "Namn på inbyggda roller är reserverade.",
       "duplicateName": "En roll med namnet ”{{name}}” finns redan för den här portalen.",
       "lastMspAdmin": "En organisation måste behålla minst en aktiv användare med rollen MSP Admin.",
-      "lastRole": "En användare måste behålla minst en roll. Tilldela en annan roll först och ta sedan bort den här."
+      "lastRole": "En användare måste behålla minst en roll. Tilldela en annan roll först och ta sedan bort den här.",
+      "managedRole": "Den här rollen hanteras av Co-managed IT och kan inte ändras här."
     },
     "secrets": {
       "tenantContextMissing": "Organisationskontext saknas. Ladda om sidan och försök igen.",
@@ -4240,7 +5733,6 @@
     }
   },
   "common": {
-    "saving": "Sparar…",
     "cancel": "Avbryt"
   },
   "loginPolicy": {
@@ -4503,7 +5995,6 @@
       "editTitle": "Redigera tjänstehuvudman",
       "createTitle": "Ny tjänstehuvudman",
       "cancel": "Avbryt",
-      "save": "Spara",
       "name": "Namn",
       "description": "Beskrivning",
       "roles": "Roller",
@@ -4615,7 +6106,6 @@
   },
   "coManaged": {
     "providers": {
-      "backToEmail": "Tillbaka till e-postinställningar",
       "title": "E-post- och identitetsleverantörer",
       "description": "Registrera din egen Google- eller Microsoft-applikation för inkommande e-post och inloggning för personal. Dessa autentiseringsuppgifter tillhör din arbetsyta."
     }
@@ -4625,7 +6115,6 @@
       "title": "Tillgångsnumrering",
       "description": "En gemensam nummerserie för klientorganisationen formateras med varje kunds prefix. Förhandsgranskning och utskrift tilldelar inga nummer. Utfärdade nummer som överges lämnar luckor och återanvänds aldrig.",
       "clientPrefixes": "Kundprefix",
-      "noPrefix": "Inget prefix",
       "prefixSaved": "Kundprefix sparat",
       "uniquenessEnabled": "Unika inventarienummer är aktiverade",
       "legacyAudit": "Granskning av befintliga inventarienummer",
@@ -4639,7 +6128,71 @@
       "continuationReview": "Granskningen av befintliga data omfattade {{scanned}} sparade inventarienummer; {{numeric}} har numeriska suffix. Det högsta suffixet är {{maximum}}; granska startvärdet {{next}}. Detta är endast ett förslag. Ange och spara det godkända fortsättningsvärdet ovan. Granskningen förbrukar inget värde i nummerserien.",
       "continuationExamples": "Exempel: {{examples}}",
       "blankTag": "(tomt inventarienummer)",
-      "normalizedTag": "Normaliserat: {{tag}}"
+      "normalizedTag": "Normaliserat: {{tag}}",
+      "loadFailed": "Det gick inte att läsa in inställningarna för tillgångsnumrering",
+      "readOnly": "Du kan visa tillgångsnumreringen. För att ändra den behöver du behörighet att uppdatera systeminställningar.",
+      "columns": {
+        "client": "Kund",
+        "prefix": "Prefix"
+      },
+      "addPrefix": "Lägg till prefix",
+      "addPrefixTitle": "Lägg till kundprefix",
+      "editPrefixTitle": "Redigera kundprefix",
+      "prefixHelp": "Upp till 10 bokstäver, siffror eller bindestreck.",
+      "edit": "Redigera",
+      "remove": "Ta bort",
+      "removeTitle": "Ta bort prefix?",
+      "removeMessage": "Ta bort prefixet för {{client}}? Nya inventarienummer för den här kunden får inget prefix. Befintliga inventarienummer ändras inte.",
+      "prefixRemoved": "Kundprefix borttaget",
+      "noPrefixes": "Inga kundprefix ännu.",
+      "openMenu": "Öppna meny",
+      "inactive": "Inaktiv"
+    },
+    "checkout": {
+      "title": "Utlåningsinställningar",
+      "description": "Konfigurera standardperioder för återlämning, aviseringar till innehavare och det versionshanterade godkännandeavtalet för utlåning av tillgångar.",
+      "loadFailed": "Kunde inte läsa in utlåningsinställningar för tillgångar.",
+      "saveFailed": "Kunde inte spara utlåningsinställningar för tillgångar.",
+      "saved": "Utlåningsinställningar sparade",
+      "readOnly": "Du kan visa utlåningsinställningar. För att ändra dem krävs behörighet att uppdatera systeminställningar.",
+      "defaultPeriodLabel": "Standardperiod för utlåning (dagar)",
+      "defaultPeriodPlaceholder": "Tills vidare",
+      "defaultPeriodHelp": "Lämna tomt för utlåningar tills vidare utan standarddatum för återlämning.",
+      "reminderLeadLabel": "Framförhållning för påminnelse (dagar före förfallodag)",
+      "reminderLeadPlaceholder": "Inaktiverad",
+      "reminderLeadHelp": "Skicka påminnelser om återlämning så här många dagar före förfallodagen. Lämna tomt för att inaktivera påminnelser.",
+      "defaultRequiresAcceptanceLabel": "Standard \"Kräver godkännande\"",
+      "defaultRequiresAcceptanceHelp": "När detta är aktiverat kräver nya utlåningar som standard att innehavaren godkänner avtalet.",
+      "emailOnCheckoutLabel": "Skicka e-post till innehavare vid utlåning",
+      "emailOnCheckoutHelp": "Skicka ett kvitto via e-post till kontakter och personal när en artikel lånas ut.",
+      "emailOnCheckinLabel": "Skicka e-post till innehavare vid återlämning",
+      "emailOnCheckinHelp": "Skicka ett kvitto via e-post till kontakter och personal när en artikel lämnas tillbaka.",
+      "notifyEffectiveHolderLabel": "Avisera faktisk innehavare",
+      "notifyEffectiveHolderHelp": "Gäller artiklar som innehas av en tillgång eller plats: avisera även den faktiska kontaktpersonen om en sådan finns.",
+      "agreementTextLabel": "Text för godkännandeavtal",
+      "agreementVersion": "v{{version}}",
+      "agreementUpdatedAt": "Uppdaterad {{date}}",
+      "agreementTextPlaceholder": "Ange den avtalstext som visas för innehavare när godkännande krävs...",
+      "agreementTextHelp": "Att redigera avtalstexten ökar dess version. Varje begäran om godkännande sparar exakt den version och lydelse som visades.",
+      "validation": {
+        "defaultPeriodRange": "Standardperioden för utlåning måste vara ett heltal mellan 1 och 3650 dagar, eller lämnas tom.",
+        "reminderLeadRange": "Framförhållningen för påminnelse måste vara ett heltal mellan 1 och 365 dagar, eller lämnas tom.",
+        "agreementTooLong": "Texten för godkännandeavtalet får inte överstiga 50 000 tecken."
+      },
+      "errors": {
+        "readDenied": "Åtkomst nekad: kan inte visa utlåningsinställningar för tillgångar",
+        "updateDenied": "Åtkomst nekad: kan inte uppdatera utlåningsinställningar för tillgångar"
+      }
     }
+  },
+  "managedRole": {
+    "badge": "Hanteras av Co-managed IT",
+    "readOnlyNotice": "Alga hanterar den här rollen. Namn, behörigheter och medlemmar kan inte ändras här.",
+    "scopeHint": "Om du vill ändra vilka tavlor och projekt en tekniker kommer åt redigerar du kundens samförvaltningsöverenskommelse.",
+    "openArrangement": "Öppna Co-managed IT",
+    "permissionsLocked": "Behörigheterna för {{role}} hanteras av Co-managed IT och kan inte ändras här.",
+    "viewDetails": "Visa behörigheter",
+    "detailsTitle": "{{role}} (skrivskyddad)",
+    "assignedHint": "Tilldelad via en samförvaltad plats. Åtkomständringar görs i kundens överenskommelse."
   }
 }

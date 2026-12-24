@@ -287,8 +287,8 @@ export function MicrosoftCalendarProviderForm({
   const getOAuthBadgeLabel = () => {
     if (oauthStatus === 'success') return t('calendar.providers.common.oauth.badge.authorized', { defaultValue: 'Authorized' });
     if (oauthStatus === 'authorizing') return t('calendar.providers.common.oauth.badge.authorizing', { defaultValue: 'Authorizing' });
-    if (oauthStatus === 'error') return t('calendar.providers.common.oauth.badge.error', { defaultValue: 'Authorization Error' });
-    return t('calendar.providers.common.oauth.badge.notAuthorized', { defaultValue: 'Not Authorized' });
+    if (oauthStatus === 'error') return t('calendar.providers.common.oauth.badge.error', { defaultValue: 'Authorization error' });
+    return t('calendar.providers.common.oauth.badge.notAuthorized', { defaultValue: 'Not authorized' });
   };
 
   return (
@@ -296,7 +296,7 @@ export function MicrosoftCalendarProviderForm({
       {/* Basic Configuration */}
       <Card>
         <CardHeader>
-          <CardTitle>{t('calendar.providers.microsoft.config.title', { defaultValue: 'Microsoft Outlook Calendar Configuration' })}</CardTitle>
+          <CardTitle>{t('calendar.providers.microsoft.config.title', { defaultValue: 'Microsoft Outlook Calendar configuration' })}</CardTitle>
           <CardDescription>
             {t('calendar.providers.microsoft.config.description', { defaultValue: 'Connect your Microsoft Outlook Calendar to sync schedule entries' })}
           </CardDescription>
@@ -304,7 +304,7 @@ export function MicrosoftCalendarProviderForm({
         <CardContent className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="microsoft-provider-name-input">{t('calendar.providers.microsoft.fields.providerName', { defaultValue: 'Provider Name *' })}</Label>
+              <Label htmlFor="microsoft-provider-name-input">{t('calendar.providers.microsoft.fields.providerName', { defaultValue: 'Provider name *' })}</Label>
               <Input
                 id="microsoft-provider-name-input"
                 {...form.register('providerName')}
@@ -332,7 +332,7 @@ export function MicrosoftCalendarProviderForm({
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="microsoft-sync-direction-select">{t('calendar.providers.microsoft.fields.syncDirection', { defaultValue: 'Sync Direction *' })}</Label>
+            <Label htmlFor="microsoft-sync-direction-select">{t('calendar.providers.microsoft.fields.syncDirection', { defaultValue: 'Sync direction *' })}</Label>
             <CustomSelect
               id="microsoft-sync-direction-select"
               value={form.watch('syncDirection')}
@@ -362,7 +362,7 @@ export function MicrosoftCalendarProviderForm({
       {/* OAuth Section */}
       <Card>
         <CardHeader>
-          <CardTitle>{t('calendar.providers.microsoft.oauth.title', { defaultValue: 'Microsoft OAuth Authorization' })}</CardTitle>
+          <CardTitle>{t('calendar.providers.microsoft.oauth.title', { defaultValue: 'Microsoft OAuth authorization' })}</CardTitle>
           <CardDescription>
             {t('calendar.providers.microsoft.oauth.description', { defaultValue: 'Authorize access to your Microsoft Outlook Calendar' })}
           </CardDescription>
@@ -386,7 +386,7 @@ export function MicrosoftCalendarProviderForm({
                       size="sm"
                       onClick={() => window.location.assign(MICROSOFT_PROVIDERS_SETTINGS_URL)}
                     >
-                      {t('calendar.providers.microsoft.adminConsentPending.openSettings', { defaultValue: 'Open Microsoft Provider Settings' })}
+                      {t('calendar.providers.microsoft.adminConsentPending.openSettings', { defaultValue: 'Open Microsoft provider settings' })}
                     </Button>
                   </div>
                 </AlertDescription>
@@ -413,7 +413,7 @@ export function MicrosoftCalendarProviderForm({
                       size="sm"
                       onClick={() => window.location.assign(MICROSOFT_PROVIDERS_SETTINGS_URL)}
                     >
-                      {t('calendar.providers.microsoft.configAlert.openSettings', { defaultValue: 'Open Providers Settings' })}
+                      {t('calendar.providers.microsoft.configAlert.openSettings', { defaultValue: 'Open Providers settings' })}
                     </Button>
                   </div>
                 </AlertDescription>
@@ -470,7 +470,7 @@ export function MicrosoftCalendarProviderForm({
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
                   <div className="flex items-center gap-2">
-                    <h4 className="font-medium">{t('calendar.providers.common.oauth.status', { defaultValue: 'Connection Status' })}</h4>
+                    <h4 className="font-medium">{t('calendar.providers.common.oauth.status', { defaultValue: 'Connection status' })}</h4>
                     <Badge
                       id="microsoft-oauth-status-badge"
                       variant={getOAuthBadgeVariant()}
@@ -541,10 +541,10 @@ export function MicrosoftCalendarProviderForm({
           disabled={isSubmitting || oauthStatus === 'authorizing'}
         >
           {isSubmitting
-            ? t('calendar.providers.common.actions.saving', { defaultValue: 'Saving...' })
+            ? t('common:actions.saving')
             : isEditing
-              ? t('calendar.providers.common.actions.updateProvider', { defaultValue: 'Update Provider' })
-              : t('calendar.providers.common.actions.createProvider', { defaultValue: 'Create Provider' })}
+              ? t('calendar.providers.common.actions.updateProvider', { defaultValue: 'Update provider' })
+              : t('calendar.providers.common.actions.createProvider', { defaultValue: 'Create provider' })}
         </Button>
       </div>
     </form>

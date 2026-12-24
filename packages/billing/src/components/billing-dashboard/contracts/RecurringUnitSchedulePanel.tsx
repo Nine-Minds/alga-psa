@@ -236,12 +236,19 @@ export const RecurringUnitSchedulePanel: React.FC<RecurringUnitSchedulePanelProp
   useEffect(() => {
     let cancelled = false;
     const bootstrap = async () => {
-      const nextBoundary = await getNextContractServiceBoundary(contractLineId);
-      if (cancelled) return;
-      const initial =
-        isReturnedActionError(nextBoundary) || !nextBoundary ? todayIso() : String(nextBoundary);
-      setBoundary(initial);
-      await load(initial);
+      try {
+        const nextBoundary = await getNextContractServiceBoundary(contractLineId);
+        if (cancelled) return;
+        if (isReturnedActionError(nextBoundary)) {
+          setLoadError(getErrorMessage(nextBoundary));
+          return;
+        }
+        const initial = nextBoundary ? String(nextBoundary) : todayIso();
+        setBoundary(initial);
+        await load(initial);
+      } catch (error) {
+        if (!cancelled) setLoadError(getErrorMessage(error));
+      }
     };
     void bootstrap();
     return () => {
@@ -401,8 +408,7 @@ export const RecurringUnitSchedulePanel: React.FC<RecurringUnitSchedulePanelProp
   };
 
   const stale = boundaryRevision !== null;
-  const isProtected =
-    effective?.protectedLifecycle === 'billed' || effective?.protectedLifecycle === 'locked';
+  const isProtected = Boolean(effective?.periodProtected);
   const currentResolvedRateCents =
     effective?.resolvedUnitRateCents ?? effective?.unitRateCents ?? null;
   // A catalog selection must preview the catalog price for the selected
@@ -633,7 +639,7 @@ export const RecurringUnitSchedulePanel: React.FC<RecurringUnitSchedulePanelProp
 
         <div>
           <Label htmlFor={`recurring-rate-${configId}`} className="text-xs uppercase tracking-wide text-muted-foreground">
-            {t('contractLines.services.unitRate', { defaultValue: 'Unit Rate' })}
+            {t('contractLines.services.unitRate', { defaultValue: 'Unit rate' })}
           </Label>
           <Input
             id={`recurring-rate-${configId}`}

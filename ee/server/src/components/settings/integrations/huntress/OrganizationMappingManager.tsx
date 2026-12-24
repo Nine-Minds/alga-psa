@@ -186,12 +186,12 @@ const HuntressOrganizationMappingManager: React.FC<Props> = ({ refreshKey, onMap
 
   const columns: ColumnDefinition<RmmOrganizationMapping>[] = [
     {
-      title: t('integrations.rmm.huntress.columns.organization', { defaultValue: 'Huntress Organization' }),
+      title: t('integrations.rmm.huntress.columns.organization', { defaultValue: 'Huntress organization' }),
       dataIndex: 'external_organization_name',
       render: (_v, mapping) => mapping.external_organization_name,
     },
     {
-      title: t('integrations.rmm.huntress.columns.client', { defaultValue: 'Alga Client' }),
+      title: t('integrations.rmm.huntress.columns.client', { defaultValue: 'Alga client' }),
       dataIndex: 'client_id',
       sortable: false,
       render: (_v, mapping) => (
@@ -238,7 +238,7 @@ const HuntressOrganizationMappingManager: React.FC<Props> = ({ refreshKey, onMap
       ),
     },
     {
-      title: t('integrations.rmm.huntress.columns.defaultContact', { defaultValue: 'Default Contact' }),
+      title: t('integrations.rmm.huntress.columns.defaultContact', { defaultValue: 'Default contact' }),
       dataIndex: 'default_contact_id',
       sortable: false,
       render: (_v, mapping) => (
@@ -265,7 +265,7 @@ const HuntressOrganizationMappingManager: React.FC<Props> = ({ refreshKey, onMap
       ),
     },
     {
-      title: t('integrations.rmm.huntress.columns.createTickets', { defaultValue: 'Create Tickets' }),
+      title: t('integrations.rmm.huntress.columns.createTickets', { defaultValue: 'Create tickets' }),
       dataIndex: 'auto_create_tickets',
       sortable: false,
       render: (_v, mapping) => (
@@ -312,7 +312,7 @@ const HuntressOrganizationMappingManager: React.FC<Props> = ({ refreshKey, onMap
         <div className="flex items-center justify-between">
           <div>
             <CardTitle className="flex items-center gap-2">
-              <Building2 className="h-5 w-5" /> {t('integrations.rmm.huntress.title', { defaultValue: 'Organization Mapping' })}
+              <Building2 className="h-5 w-5" /> {t('integrations.rmm.huntress.title', { defaultValue: 'Organization mapping' })}
             </CardTitle>
             <CardDescription>
               {t('integrations.rmm.huntress.description', { defaultValue: 'Map Huntress organizations to clients. Incidents for unmapped organizations go to the fallback client and triage board.' })}

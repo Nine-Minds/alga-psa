@@ -16,7 +16,7 @@ describe('contract basics client creation wiring contract', () => {
     expect(source).toContain('onAddNew={() => setIsQuickAddClientOpen(true)}');
     expect(source).toContain('open: isQuickAddClientOpen,');
     expect(source).toContain('primeSummaryClient(newClient);');
-    expect(source).toContain('updateData({ client_id: newClient.client_id });');
+    expect(source).toContain('updateData({ client_id: newClient.client_id, client_billing_cycle: null });');
     expect(source).toContain('const picked = await getClientByIdForBilling(id);');
     expect(source).toContain('if (picked.default_currency_code) updateData({ currency_code: picked.default_currency_code });');
     expect(source).toContain('skipSuccessDialog: true,');

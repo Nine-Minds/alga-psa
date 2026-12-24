@@ -16,6 +16,11 @@ import * as recurringBillingRunActions from '@alga-psa/billing/actions/recurring
 import * as recurringServicePeriodActions from '@alga-psa/billing/actions/recurringServicePeriodActions';
 import type { IRecurringDueWorkInvoiceCandidate } from '@alga-psa/types';
 
+const profileMocks = vi.hoisted(() => ({ load: vi.fn(async () => [] as any[]) }));
+vi.mock('@alga-psa/billing/actions/billingProfileActions', () => ({
+  getClientBillingProfilesForBilling: profileMocks.load,
+}));
+
 type Row = Record<string, any>;
 
 function normalizeTableName(tableName: string): string {
@@ -509,6 +514,7 @@ describe('AutomaticInvoices recurring due-work UI', () => {
   });
 
   beforeEach(() => {
+    profileMocks.load.mockResolvedValue([]);
     cleanup();
     vi.clearAllMocks();
     dbMocks.missingTables.clear();
@@ -639,7 +645,7 @@ describe('AutomaticInvoices recurring due-work UI', () => {
       runId: 'run-1',
       selectionKey: 'selection-1',
       retryKey: 'retry-1',
-      invoicesCreated: 0,
+      invoicesCreated: 1,
       failedCount: 0,
       failures: [],
     });
@@ -647,7 +653,7 @@ describe('AutomaticInvoices recurring due-work UI', () => {
       runId: 'legacy-run-1',
       selectionKey: 'legacy-selection-1',
       retryKey: 'legacy-retry-1',
-      invoicesCreated: 0,
+      invoicesCreated: 1,
       failedCount: 0,
       failures: [],
     });
@@ -808,7 +814,7 @@ describe('AutomaticInvoices recurring due-work UI', () => {
     // The data-first redesign replaced the "Ready to Invoice" heading with the
     // saved-view toolbar; its tabs still render (with zero counts) when empty.
     expect(screen.getByRole('button', { name: 'All 0' })).toBeInTheDocument();
-    expect(screen.getByText('Recurring Invoice History')).toBeInTheDocument();
+    expect(screen.getByText('Recurring invoice history')).toBeInTheDocument();
   });
 
   it('T005/T006/T010/T011/T012: AutomaticInvoices renders Needs Approval above Ready to Invoice and moves approval-blocked windows out of ready selection', async () => {
@@ -855,7 +861,7 @@ describe('AutomaticInvoices recurring due-work UI', () => {
     expect(within(needsApprovalSection).getByText('Blocked Co')).toBeInTheDocument();
     expect(within(needsApprovalSection).getByText('2 unapproved entries')).toBeInTheDocument();
     expect(
-      within(needsApprovalSection).getByRole('link', { name: 'Review Approvals' }),
+      within(needsApprovalSection).getByRole('link', { name: 'Review approvals' }),
     ).toHaveAttribute(
       'href',
       '/msp/time-sheet-approvals?clientId=client-blocked&windowStart=2025-04-08&windowEnd=2025-05-08',
@@ -900,8 +906,8 @@ describe('AutomaticInvoices recurring due-work UI', () => {
     expect(within(needsApprovalSection).getByText('Blocked Only Co')).toBeInTheDocument();
     // With nothing selectable the redesigned summary bar rests on a hint and
     // renders no Preview/Generate actions at all.
-    expect(screen.queryByRole('button', { name: /Preview Selected/i })).toBeNull();
-    expect(screen.queryByRole('button', { name: /Generate Invoices/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Preview selected/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Generate invoices/i })).toBeNull();
     expect(
       screen.getByText('Select groups or line items to preview or generate invoices.'),
     ).toBeInTheDocument();
@@ -1142,10 +1148,10 @@ describe('AutomaticInvoices recurring due-work UI', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByRole('button', { name: /Preview Selected/i }),
+        screen.getByRole('button', { name: /Preview selected/i }),
       ).not.toBeDisabled();
       expect(
-        screen.getByRole('button', { name: /Generate Invoices \(1\)/i }),
+        screen.getByRole('button', { name: /Generate invoices \(1\)/i }),
       ).not.toBeDisabled();
     });
   });
@@ -1207,7 +1213,7 @@ describe('AutomaticInvoices recurring due-work UI', () => {
     const refreshed = vi.fn();
     const { rerender } = render(<AutomaticInvoices onGenerateSuccess={vi.fn()} onRefreshNeeded={refreshed} />);
     const panel = await screen.findByTestId('recurring-materialization-gap-panel');
-    expect(within(panel).getAllByRole('link', {name: 'Review Service Periods'})).toHaveLength(1);
+    expect(within(panel).getAllByRole('link', {name: 'Review service periods'})).toHaveLength(1);
     expect(panel.textContent).not.toMatch(/Sep|2026-09/);
     fireEvent.click(within(panel).getByRole('button', {name: 'Fix all'}));
     await waitFor(() => expect(refreshed).toHaveBeenCalledOnce());
@@ -1264,7 +1270,7 @@ describe('AutomaticInvoices recurring due-work UI', () => {
     ).toBeInTheDocument();
     expect(within(readyTable).queryByText('Acme Co')).not.toBeInTheDocument();
 
-    const repairLink = within(gapEntry).getByRole('link', { name: 'Review Service Periods' });
+    const repairLink = within(gapEntry).getByRole('link', { name: 'Review service periods' });
     expect(repairLink).toHaveAttribute(
       'href',
       '/msp/billing?tab=service-periods&scheduleKey=schedule%3Atenant-1%3Aline-1%3Aclient%3Aadvance',
@@ -1357,7 +1363,7 @@ describe('AutomaticInvoices recurring due-work UI', () => {
     expect(clientRow.selectorInput.billingCycleId).toBeUndefined();
 
     fireEvent.click(within(clientRowElement!).getByRole('checkbox'));
-    fireEvent.click(screen.getByRole('button', { name: /Preview Selected/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Preview selected/i }));
 
     await waitFor(() => {
       expect(previewInvoiceForSelectionInputMock).toHaveBeenCalledWith([
@@ -1365,12 +1371,12 @@ describe('AutomaticInvoices recurring due-work UI', () => {
           selectorInputs: [clientRow.selectorInput],
         }),
       ], { consolidateFixedBundles: false });
-      expect(screen.getByText('Client Details')).toBeInTheDocument();
+      expect(screen.getByText('Client details')).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /Close Preview/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Close preview/i }));
     fireEvent.click(
-      screen.getByRole('button', { name: /Generate Invoices \(1\)/i }),
+      screen.getByRole('button', { name: /Generate invoices \(1\)/i }),
     );
 
     await waitFor(() => {
@@ -1411,7 +1417,7 @@ describe('AutomaticInvoices recurring due-work UI', () => {
 
     const readyTable = screen.getAllByTestId('automatic-invoices-table').at(-1)!;
     fireEvent.click(within(readyTable).getAllByRole('checkbox')[0]!);
-    fireEvent.click(screen.getByRole('button', { name: /Preview Selected/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Preview selected/i }));
 
     await waitFor(() => {
       expect(previewInvoiceForSelectionInputMock).toHaveBeenCalledWith([
@@ -1419,12 +1425,12 @@ describe('AutomaticInvoices recurring due-work UI', () => {
           selectorInputs: [clientRow.selectorInput],
         }),
       ], { consolidateFixedBundles: false });
-      expect(screen.getByText('Client Details')).toBeInTheDocument();
+      expect(screen.getByText('Client details')).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /Close Preview/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Close preview/i }));
     fireEvent.click(
-      screen.getByRole('button', { name: /Generate Invoices \(1\)/i }),
+      screen.getByRole('button', { name: /Generate invoices \(1\)/i }),
     );
 
     await waitFor(() => {
@@ -1490,7 +1496,7 @@ describe('AutomaticInvoices recurring due-work UI', () => {
     const readyTable = screen.getAllByTestId('automatic-invoices-table').at(-1)!;
     fireEvent.click(within(readyTable).getAllByRole('checkbox')[0]!);
 
-    const previewButton = screen.getByRole('button', { name: /Preview Selected/i });
+    const previewButton = screen.getByRole('button', { name: /Preview selected/i });
     expect(previewButton).not.toBeDisabled();
 
     fireEvent.click(previewButton);
@@ -1525,7 +1531,7 @@ describe('AutomaticInvoices recurring due-work UI', () => {
     const readyTable = screen.getAllByTestId('automatic-invoices-table').at(-1)!;
     fireEvent.click(within(readyTable).getAllByRole('checkbox')[0]!);
 
-    const previewButton = screen.getByRole('button', { name: /Preview Selected/i });
+    const previewButton = screen.getByRole('button', { name: /Preview selected/i });
     expect(previewButton).not.toBeDisabled();
     expect(screen.queryByTestId('grouped-preview-unavailable-copy')).toBeNull();
 
@@ -1537,7 +1543,7 @@ describe('AutomaticInvoices recurring due-work UI', () => {
           selectorInputs: [contractRow.selectorInput],
         }),
       ], { consolidateFixedBundles: false });
-      expect(screen.getByText('Client Details')).toBeInTheDocument();
+      expect(screen.getByText('Client details')).toBeInTheDocument();
     });
   });
 
@@ -1697,7 +1703,7 @@ describe('AutomaticInvoices recurring due-work UI', () => {
 
     const readyTable = screen.getAllByTestId('automatic-invoices-table').at(-1)!;
     fireEvent.click(within(readyTable).getAllByRole('checkbox')[0]!);
-    fireEvent.click(screen.getByRole('button', { name: /Preview Selected/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Preview selected/i }));
 
     await waitFor(() => {
       expect(previewInvoiceForSelectionInputMock).toHaveBeenCalledWith([
@@ -1705,7 +1711,7 @@ describe('AutomaticInvoices recurring due-work UI', () => {
           selectorInputs: [clientRow.selectorInput],
         }),
       ], { consolidateFixedBundles: false });
-      expect(screen.getByText('Client Details')).toBeInTheDocument();
+      expect(screen.getByText('Client details')).toBeInTheDocument();
     });
   });
 
@@ -1740,7 +1746,7 @@ describe('AutomaticInvoices recurring due-work UI', () => {
 
     const readyTable = screen.getAllByTestId('automatic-invoices-table').at(-1)!;
     fireEvent.click(within(readyTable).getAllByRole('checkbox')[0]!);
-    fireEvent.click(screen.getByRole('button', { name: /Preview Selected/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Preview selected/i }));
 
     await waitFor(() => {
       expect(previewInvoiceForSelectionInputMock).toHaveBeenCalledWith([
@@ -1748,7 +1754,7 @@ describe('AutomaticInvoices recurring due-work UI', () => {
           selectorInputs: [contractRow.selectorInput],
         }),
       ], { consolidateFixedBundles: false });
-      expect(screen.getByText('Client Details')).toBeInTheDocument();
+      expect(screen.getByText('Client details')).toBeInTheDocument();
     });
   });
 
@@ -1773,7 +1779,7 @@ describe('AutomaticInvoices recurring due-work UI', () => {
     const readyTable = screen.getAllByTestId('automatic-invoices-table').at(-1)!;
     fireEvent.click(within(readyTable).getAllByRole('checkbox')[0]!);
     fireEvent.click(
-      screen.getByRole('button', { name: /Generate Invoices \(1\)/i }),
+      screen.getByRole('button', { name: /Generate invoices \(1\)/i }),
     );
 
     await waitFor(() => {
@@ -1788,6 +1794,61 @@ describe('AutomaticInvoices recurring due-work UI', () => {
 
     const [generateCall] = generateInvoicesAsRecurringBillingRunMock.mock.calls;
     expect(generateCall?.[0]?.groupedTargets?.[0]?.billingCycleId).toBeNull();
+  });
+
+  it.each(['selection', 'preview'])('does not announce success when %s generation creates zero invoices', async (flow) => {
+    const onSuccess = vi.fn();
+    const onRefresh = vi.fn();
+    generateInvoicesAsRecurringBillingRunMock.mockResolvedValue({
+      runId: 'empty', selectionKey: 'empty', retryKey: 'empty', invoicesCreated: 0, failedCount: 0, failures: [],
+    });
+    generateLegacyInvoicesAsRecurringBillingRunMock.mockResolvedValue({
+      runId: 'empty', selectionKey: 'empty', retryKey: 'empty', invoicesCreated: 0, failedCount: 0, failures: [],
+    });
+    render(<AutomaticInvoices onGenerateSuccess={onSuccess} onRefreshNeeded={onRefresh} />);
+    await screen.findByText('Zenith Health');
+    const table = screen.getAllByTestId('automatic-invoices-table').at(-1)!;
+    fireEvent.click(within(table).getAllByRole('checkbox')[0]!);
+    if (flow === 'preview') {
+      fireEvent.click(screen.getByRole('button', { name: /Preview selected/i }));
+      fireEvent.click(await screen.findByRole('button', { name: /^Generate invoice$/i }));
+    } else {
+      fireEvent.click(screen.getByRole('button', { name: /Generate invoices \(1\)/i }));
+    }
+    expect((await screen.findAllByText(/No invoice was created/)).length).toBeGreaterThan(0);
+    expect(onSuccess).not.toHaveBeenCalled();
+    expect(onRefresh).toHaveBeenCalledOnce();
+  });
+
+  it('passes the selected profile to preview and the resolved preview profile to generation', async () => {
+    const row = createClientRow();
+    profileMocks.load.mockResolvedValue([
+      { billing_profile_id: 'profile-default', client_id: row.clientId, name: 'Default billing', is_default: true, is_active: true },
+      { billing_profile_id: 'profile-site', client_id: row.clientId, name: 'Site billing', is_default: false, is_active: true },
+    ]);
+    getAvailableRecurringDueWorkMock.mockResolvedValue({
+      invoiceCandidates: [buildInvoiceCandidate([row])], materializationGaps: [], total: 1, page: 1, pageSize: 10, totalPages: 1,
+    });
+    const preview = await previewInvoiceForSelectionInputMock.getMockImplementation()!([]);
+    previewInvoiceForSelectionInputMock.mockResolvedValue({
+      ...preview as any,
+      previews: [{ ...(preview as any).previews[0], billingProfileId: 'profile-site', selectorInputs: [row.selectorInput] }],
+    });
+    render(<AutomaticInvoices onGenerateSuccess={vi.fn()} />);
+    await screen.findByText('Acme Co');
+    const table = screen.getAllByTestId('automatic-invoices-table').at(-1)!;
+    fireEvent.click(within(table).getAllByRole('checkbox')[0]!);
+    const picker = await screen.findByRole('combobox', { name: /Billing profile/ });
+    fireEvent.click(picker);
+    fireEvent.click(await screen.findByRole('option', { name: 'Site billing' }));
+    fireEvent.click(screen.getByRole('button', { name: /Preview selected/i }));
+    await waitFor(() => expect(previewInvoiceForSelectionInputMock).toHaveBeenCalledWith([
+      expect.objectContaining({ billingProfileId: 'profile-site' }),
+    ], expect.anything()));
+    fireEvent.click(await screen.findByRole('button', { name: /^Generate invoice$/i }));
+    await waitFor(() => expect(generateLegacyInvoicesAsRecurringBillingRunMock).toHaveBeenCalledWith({
+      targets: [expect.objectContaining({ billingProfileId: 'profile-site' })],
+    }));
   });
 
   it('T027/T031/T035: mixed selection generates with execution-window targets and maps failures back to unbridged contract rows', async () => {
@@ -1833,7 +1894,7 @@ describe('AutomaticInvoices recurring due-work UI', () => {
     fireEvent.click(checkboxes[1]!);
 
     fireEvent.click(
-      screen.getByRole('button', { name: /Generate Invoices \(2\)/i }),
+      screen.getByRole('button', { name: /Generate invoices \(2\)/i }),
     );
 
     await waitFor(() => {
@@ -1880,7 +1941,7 @@ describe('AutomaticInvoices recurring due-work UI', () => {
           code: 'RECURRING_PERIODS_NOT_MATERIALIZED',
           params: { periodStart: '2025-02-08', periodEnd: '2025-03-08' },
           errorMessage:
-            "Service periods haven't been generated for this billing window yet. Use Fix all on the Automatic Invoices page, or regenerate them under Billing > Service Periods, then preview again.",
+            "Service periods haven't been generated for this billing window yet. Use Fix all on the Automatic invoices page, or regenerate them under Billing > Service periods, then preview again.",
         },
       ],
     });
@@ -1893,7 +1954,7 @@ describe('AutomaticInvoices recurring due-work UI', () => {
 
     const readyTable = screen.getAllByTestId('automatic-invoices-table').at(-1)!;
     fireEvent.click(within(readyTable).getAllByRole('checkbox')[0]!);
-    fireEvent.click(screen.getByRole('button', { name: /Generate Invoices \(1\)/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Generate invoices \(1\)/i }));
 
     await waitFor(() => {
       expect(screen.getByText(/Fix all/i)).toBeInTheDocument();
@@ -1937,7 +1998,7 @@ describe('AutomaticInvoices recurring due-work UI', () => {
 
     const readyTable = screen.getAllByTestId('automatic-invoices-table').at(-1)!;
     fireEvent.click(within(readyTable).getAllByRole('checkbox')[0]!);
-    fireEvent.click(screen.getByRole('button', { name: /Generate Invoices \(1\)/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Generate invoices \(1\)/i }));
 
     await waitFor(() => {
       expect(screen.getByText(/Quote reference ab12cd34/i)).toBeInTheDocument();
@@ -1986,7 +2047,7 @@ describe('AutomaticInvoices recurring due-work UI', () => {
     const readyTable = screen.getAllByTestId('automatic-invoices-table').at(-1)!;
     fireEvent.click(within(readyTable).getAllByRole('checkbox')[0]!);
     fireEvent.click(
-      screen.getByRole('button', { name: /Generate Invoices \(1\)/i }),
+      screen.getByRole('button', { name: /Generate invoices \(1\)/i }),
     );
 
     await waitFor(() => {
@@ -2026,7 +2087,7 @@ describe('AutomaticInvoices recurring due-work UI', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByRole('button', { name: /Generate Invoices \(1\)/i }),
+        screen.getByRole('button', { name: /Generate invoices \(1\)/i }),
       ).not.toBeDisabled();
     });
 
@@ -2046,7 +2107,7 @@ describe('AutomaticInvoices recurring due-work UI', () => {
     // Selection cleared: the redesigned summary bar returns to its resting
     // hint and the Generate action disappears entirely.
     await waitFor(() => {
-      expect(screen.queryByRole('button', { name: /Generate Invoices/i })).toBeNull();
+      expect(screen.queryByRole('button', { name: /Generate invoices/i })).toBeNull();
     });
   });
 
@@ -2065,7 +2126,7 @@ describe('AutomaticInvoices recurring due-work UI', () => {
       expect(screen.getByText('INV-2001')).toBeInTheDocument();
     });
 
-    expect(screen.getByText('Recurring Invoice History')).toBeInTheDocument();
+    expect(screen.getByText('Recurring invoice history')).toBeInTheDocument();
     expect(screen.queryByText('Already Invoiced')).toBeNull();
     expect(screen.getAllByText('Contract anniversary').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Service-period-backed').length).toBeGreaterThan(0);
@@ -2073,14 +2134,14 @@ describe('AutomaticInvoices recurring due-work UI', () => {
     expect(screen.getAllByText('2025-04-08 to 2025-05-08').length).toBeGreaterThan(0);
 
     fireEvent.click(screen.getAllByRole('button', { name: /open menu/i }).at(-1)!);
-    fireEvent.click(screen.getByText('Reverse Invoice'));
+    fireEvent.click(screen.getByText('Reverse invoice'));
 
     await waitFor(() => {
       expect(screen.queryByText('Reverse Billing Cycle')).toBeNull();
       expect(screen.getByText(/without requiring client-cycle bridge metadata/i)).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /Yes, Reverse Invoice/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Yes, reverse invoice/i }));
 
     await waitFor(() => {
       expect(reverseRecurringInvoiceMock).toHaveBeenCalledWith({
@@ -2106,7 +2167,7 @@ describe('AutomaticInvoices recurring due-work UI', () => {
     });
 
     fireEvent.click(screen.getAllByRole('button', { name: /open menu/i }).at(-1)!);
-    fireEvent.click(screen.getByText('Delete Invoice'));
+    fireEvent.click(screen.getByText('Delete invoice'));
 
     await waitFor(() => {
       expect(screen.getByText(/linked client cadence bridge record will also be deleted/i)).toBeInTheDocument();

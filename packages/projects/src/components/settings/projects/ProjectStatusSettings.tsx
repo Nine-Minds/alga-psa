@@ -362,7 +362,7 @@ export function ProjectStatusSettings(): React.JSX.Element {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t('settings.statuses.project_statuses_title', 'Project Statuses')}</CardTitle>
+        <CardTitle>{t('settings.statuses.project_statuses_title', 'Project statuses')}</CardTitle>
         <CardDescription>
           {t('settings.statuses.project_statuses_description', 'Define the workflow stages for your projects. Mark statuses as "closed" to indicate project completion.')}
         </CardDescription>
@@ -388,14 +388,14 @@ export function ProjectStatusSettings(): React.JSX.Element {
             }}
             className="bg-primary-500 text-white hover:bg-primary-600"
           >
-            <Plus className="h-4 w-4 mr-2" /> {t('settings.statuses.add_from_library', 'Add Status')}
+            <Plus className="h-4 w-4 mr-2" /> {t('settings.statuses.add_from_library', 'Add status')}
           </Button>
           <Button
             id='import-project-statuses-button'
             onClick={handleImportStatuses}
             variant="outline"
           >
-            {t('settings.statuses.import_from_standard', 'Import from Standard')}
+            {t('settings.statuses.import_from_standard', 'Import from standard')}
           </Button>
         </div>
       </CardContent>

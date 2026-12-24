@@ -65,8 +65,8 @@ describe('T023 act-as ticket update audit', () => {
     const recordId = crypto.randomUUID();
 
     await db.transaction(async (trx) => {
-      await trx.raw(`select set_config('app.current_tenant', ?, true)`, [tenant]);
       await auditLog(trx, {
+        tenant,
         userId: context.userId,
         viaPrincipalUserId: context.viaPrincipalUserId,
         operation: 'update',

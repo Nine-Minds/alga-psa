@@ -94,7 +94,7 @@ export function ActionButton({
           isOpen={isConfirmationOpen}
           onClose={handleDialogClose}
           id={`confirm-${action.id}`}
-          title={t('actionButton.confirmTitle', { defaultValue: 'Confirm Action' })}
+          title={t('actionButton.confirmTitle', { defaultValue: 'Confirm action' })}
         >
           <DialogContent>
             <div className="py-4">

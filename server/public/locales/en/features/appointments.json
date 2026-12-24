@@ -15,8 +15,8 @@
     "requestOnDate": "Request appointment on {{date}}"
   },
   "modal": {
-    "title": "Request Appointment",
-    "editTitle": "Edit Appointment Request",
+    "title": "Request appointment",
+    "editTitle": "Edit appointment request",
     "step": "Step",
     "of": "of"
   },
@@ -27,13 +27,13 @@
     "confirm": "Confirm"
   },
   "step1": {
-    "title": "Select Service",
+    "title": "Select service",
     "description": "Choose the service you need assistance with",
     "selectService": "Select a service",
     "serviceLabel": "Service",
     "preselectedServiceNotice": "This service is already selected for you — continue to choose a date.",
     "serviceReadOnlyLabel": "Selected service",
-    "ticketLabel": "Link to Existing Ticket (Optional)",
+    "ticketLabel": "Link to existing ticket (optional)",
     "selectTicket": "Select a ticket",
     "noTicket": "No ticket",
     "searchTickets": "Search tickets...",
@@ -41,39 +41,39 @@
     "ticketHint": "Optionally link this appointment to an existing support ticket"
   },
   "step2": {
-    "title": "Choose Date",
+    "title": "Choose date",
     "description": "Select your preferred appointment date",
     "selectDate": "Select an available date",
     "selectedDate": "Selected date"
   },
   "step3": {
-    "title": "Select Time & Technician",
+    "title": "Select time & technician",
     "description": "Choose your preferred time slot and optionally select a technician",
-    "selectTime": "Available Time Slots",
+    "selectTime": "Available time slots",
     "minutes": "min",
     "noTimeSlotsAvailable": "No time slots available for this date. Please select a different date.",
-    "technicianLabel": "Preferred Technician (Optional)",
+    "technicianLabel": "Preferred technician (optional)",
     "selectTechnician": "Select a technician",
     "noPreference": "No preference",
     "technicianHint": "This is a preference and may be adjusted based on availability"
   },
   "step4": {
-    "title": "Review & Confirm",
+    "title": "Review & confirm",
     "description": "Add any additional details and review your appointment request",
     "descriptionPlaceholder": "Please provide any additional details about your request...",
-    "summaryTitle": "Appointment Summary",
+    "summaryTitle": "Appointment summary",
     "service": "Service",
-    "dateTime": "Date & Time",
+    "dateTime": "Date & time",
     "at": "at",
     "duration": "Duration",
-    "technician": "Preferred Technician",
-    "linkedTicket": "Linked Ticket",
+    "technician": "Preferred technician",
+    "linkedTicket": "Linked ticket",
     "approvalNote": "Your appointment request will be submitted for approval. You'll receive an email confirmation once approved.",
-    "submit": "Request Appointment",
-    "update": "Update Appointment"
+    "submit": "Request appointment",
+    "update": "Update appointment"
   },
   "status": {
-    "pending": "Pending Approval",
+    "pending": "Pending approval",
     "approved": "Confirmed",
     "declined": "Declined",
     "cancelled": "Cancelled"
@@ -96,9 +96,9 @@
     "cancelFailed": "Failed to cancel appointment. Please try again."
   },
   "page": {
-    "title": "My Appointments",
+    "title": "My appointments",
     "subtitle": "View and manage your appointment requests",
-    "requestButton": "Request New Appointment",
+    "requestButton": "Request new appointment",
     "noAppointments": "No appointments found",
     "noAppointmentsDescription": "You haven't requested any appointments yet. Request one now to get started!"
   },
@@ -110,19 +110,19 @@
   },
   "table": {
     "service": "Service",
-    "dateTime": "Date & Time",
+    "dateTime": "Date & time",
     "status": "Status",
     "technician": "Technician",
     "actions": "Actions",
     "minutes": "min",
     "notAssigned": "Not assigned",
-    "viewDetails": "View Details",
+    "viewDetails": "View details",
     "edit": "Edit",
     "cancel": "Cancel",
     "rowActionsLabel": "Row actions"
   },
   "details": {
-    "title": "Appointment Details",
+    "title": "Appointment details",
     "statusApproved": "This appointment has been confirmed",
     "statusPending": "This appointment is pending approval",
     "statusDeclined": "This appointment request was declined",
@@ -130,35 +130,34 @@
     "reason": "Reason",
     "reference": "Reference",
     "service": "Service",
-    "dateTime": "Date & Time",
-    "teamsMeeting": "Teams Meeting",
-    "joinTeamsMeeting": "Join Teams Meeting",
-    "technician": "Assigned Technician",
-    "linkedTicket": "Linked Ticket",
+    "dateTime": "Date & time",
+    "teamsMeeting": "Teams meeting",
+    "joinTeamsMeeting": "Join Teams meeting",
+    "technician": "Assigned technician",
+    "linkedTicket": "Linked ticket",
     "description": "Description",
     "created": "Requested",
     "approved": "Approved",
-    "cancelButton": "Cancel Appointment",
+    "cancelButton": "Cancel appointment",
     "downloadRecording": "Download recording",
     "viewTranscript": "View transcript"
   },
   "cancel": {
-    "title": "Cancel Appointment",
+    "title": "Cancel appointment",
     "message": "Are you sure you want to cancel this appointment request? This action cannot be undone.",
     "messageWithTeamsWarning": "Are you sure you want to cancel this appointment request? This action cannot be undone. This will also delete the Microsoft Teams meeting.",
-    "confirm": "Yes, Cancel",
+    "confirm": "Yes, cancel",
     "teamsMeetingCleanupNotice": "The linked Microsoft Teams meeting is being cancelled; attendees will see it removed from their calendars shortly."
   },
   "ticketSection": {
-    "title": "Appointment Requests",
+    "title": "Appointment requests",
     "service": "Service",
-    "publicRequest": "Public Request",
+    "publicRequest": "Public request",
     "minutes": "minutes",
     "preferred": "Preferred:",
     "approvedBy": "Approved by",
     "on": "on",
     "declined": "Declined:",
     "invalidDateTime": "Invalid date/time"
-  },
-  "backToAppointments": "Back to Appointments"
+  }
 }

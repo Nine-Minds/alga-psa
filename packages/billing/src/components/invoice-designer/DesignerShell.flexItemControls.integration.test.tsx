@@ -116,7 +116,7 @@ describe('DesignerShell flex item controls', () => {
 
     render(<DesignerShell />);
 
-    expect(screen.getByText('Flex Item')).toBeTruthy();
+    expect(screen.getByText('Flex item')).toBeTruthy();
     expect(screen.getByText(/shares width with its siblings/i)).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Width behavior: Share' }));
@@ -126,7 +126,7 @@ describe('DesignerShell flex item controls', () => {
     expect((updated.props as any)?.style?.flexShrink).toBe(1);
     expect((updated.props as any)?.style?.flexBasis).toBe('0%');
 
-    fireEvent.click(screen.getByText('Advanced Flex Values'));
+    fireEvent.click(screen.getByText('Advanced flex values'));
     const preferredSizeInput = screen.getByPlaceholderText('auto | 240px | 50%') as HTMLInputElement;
     fireEvent.change(preferredSizeInput, { target: { value: '320px' } });
     fireEvent.blur(preferredSizeInput);

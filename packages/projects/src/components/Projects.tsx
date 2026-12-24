@@ -20,11 +20,11 @@ import { TagManager } from '@alga-psa/tags/components';
 import { useTagPermissions } from '@alga-psa/tags/hooks';
 import { DeleteEntityDialog } from '@alga-psa/ui';
 import { toast } from 'react-hot-toast';
-import { Search, MoreVertical, Pen, Trash2, XCircle, ExternalLink, FileText, Sparkles } from 'lucide-react';
+import { MoreVertical, Pen, Trash2, XCircle, ExternalLink, FileText, Sparkles } from 'lucide-react';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@alga-psa/ui/components/DropdownMenu';
 import { useDrawer, useClientDrawer } from "@alga-psa/ui";
 import ProjectDetailsEdit from './ProjectDetailsEdit';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import UserPicker from '@alga-psa/ui/components/UserPicker';
@@ -38,6 +38,7 @@ import { IContact } from '@alga-psa/types';
 import { IUser } from '@shared/interfaces/user.interfaces';
 import { getAllUsersBasic, getUserAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions';
 import Drawer from '@alga-psa/ui/components/Drawer';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { ApplyTemplateDialog } from './project-templates/ApplyTemplateDialog';
 import { useClientIntegration } from '../context/ClientIntegrationContext';
 import { useTranslation } from 'react-i18next';
@@ -55,6 +56,7 @@ import {
   type ProjectListLiveState,
 } from '../lib/projectListViewAdapter';
 import { invalidateReferenceList } from '@alga-psa/ui/lib/referenceData';
+import { compareProjectsByName, projectNameMatchesSearch, ProjectListProjectName } from './ProjectListProjectName';
 
 type AnySmartSearchResultsProps = SmartSearchResultsProps<unknown, Record<string, unknown>, unknown>;
 
@@ -171,6 +173,8 @@ interface ProjectsProps {
   initialFilters?: Partial<ProjectListFilters>;
   initialProjectTags?: Record<string, ITag[]>;
   initialAllUniqueTags?: ITag[];
+  /** The host page hides project creation for seat technicians. */
+  canCreateProjects?: boolean;
   /** Decided by the page's server component: every smart search gate passed for this caller. */
   smartSearchAvailable?: boolean;
 }
@@ -190,7 +194,7 @@ export const DEFAULT_PROJECT_FILTERS: ProjectListFilters = {
   pageSize: 10,
 };
 
-export default function Projects({ initialProjects, initialFilters, initialProjectTags, initialAllUniqueTags, smartSearchAvailable = false }: ProjectsProps) {
+export default function Projects({ initialProjects, initialFilters, initialProjectTags, initialAllUniqueTags, canCreateProjects = true, smartSearchAvailable = false }: ProjectsProps) {
   const { t } = useTranslation(['features/projects', 'common']);
   // toLocaleDateString() with no locale follows the browser, not the app.
   const { formatDate } = useFormatters();
@@ -235,8 +239,10 @@ export default function Projects({ initialProjects, initialFilters, initialProje
   }, [initialProjects]);
 
   const [showQuickAdd, setShowQuickAdd] = useState(false);
-  const openProjectQuickAdd = useCallback(() => setShowQuickAdd(true), []);
-  usePageCreateShortcut(openProjectQuickAdd);
+  const openProjectQuickAdd = useCallback(() => {
+    if (canCreateProjects) setShowQuickAdd(true);
+  }, [canCreateProjects]);
+  usePageCreateShortcut(openProjectQuickAdd, { enabled: canCreateProjects });
   const [showApplyTemplate, setShowApplyTemplate] = useState(false);
   const [projectToDelete, setProjectToDelete] = useState<IProject | null>(null);
   const [deleteValidation, setDeleteValidation] = useState<DeletionValidationResult | null>(null);
@@ -445,6 +451,7 @@ export default function Projects({ initialProjects, initialFilters, initialProje
   const listViews = useListViews({
     adapter: projectListViewAdapter,
     live: listViewLive,
+    searchText: activeFilters.searchQuery,
     onApply: handleListViewApply,
     urlHasExplicitState: entryUrlHasFilters.current,
     // Projects mirror their filters into the URL, so they own the single write.
@@ -669,12 +676,7 @@ export default function Projects({ initialProjects, initialFilters, initialProje
     }
 
     // Sort projects alphabetically with natural numeric ordering (e.g. "Project 2" before "Project 10")
-    filtered.sort((a, b) =>
-      a.project_name.localeCompare(b.project_name, undefined, {
-        numeric: true,
-        sensitivity: 'base',
-      })
-    );
+    filtered.sort(compareProjectsByName);
 
     return filtered;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- tagsVersion tracks projectTagsRef mutations
@@ -687,11 +689,8 @@ export default function Projects({ initialProjects, initialFilters, initialProje
     }
     return chipFilteredProjects.filter(project =>
       indexedSearchProjectIds
-        ? (typeof project.project_id === 'string' && indexedSearchProjectIds.has(project.project_id)) ||
-          project.project_name.toLowerCase().includes(search) ||
-          project.project_number?.toLowerCase().includes(search)
-        : project.project_name.toLowerCase().includes(search) ||
-          project.project_number?.toLowerCase().includes(search)
+        ? (typeof project.project_id === 'string' && indexedSearchProjectIds.has(project.project_id)) || projectNameMatchesSearch(project, search)
+        : projectNameMatchesSearch(project, search)
     );
   }, [chipFilteredProjects, activeFilters.searchQuery, indexedSearchProjectIds]);
 
@@ -886,22 +885,16 @@ export default function Projects({ initialProjects, initialFilters, initialProje
       dataIndex: 'project_number',
       width: '8%',
       render: (text: string, record: IProject) => {
-        return (
-          <Link href={`/msp/projects/${record.project_id}`} className="text-blue-600 hover:text-blue-800">
-            {text}
-          </Link>
-        );
+        return record.project_id
+          ? <Link href={`/msp/projects/${record.project_id}`} className="text-blue-600 hover:text-blue-800">{text || projectListT('notAvailable', 'N/A')}</Link>
+          : <span>{text || projectListT('notAvailable', 'N/A')}</span>;
       },
     },
     {
-      title: projectListT('columns.projectName', 'Project Name'),
+      title: projectListT('columns.projectName', 'Project name'),
       dataIndex: 'project_name',
       width: '15%',
-      render: (text: string, record: IProject) => (
-        <Link href={`/msp/projects/${record.project_id}`} className="text-blue-600 hover:text-blue-800 block whitespace-normal break-words">
-          {text}
-        </Link>
-      ),
+      render: (_text: string, record: IProject) => <ProjectListProjectName project={record} fallback={projectListT('projectNameRedacted', 'Project name hidden')} />,
     },
     {
       title: projectListT('columns.client', 'Client'),
@@ -929,7 +922,7 @@ export default function Projects({ initialProjects, initialFilters, initialProje
       title: projectListT('columns.contact', 'Contact'),
       dataIndex: 'contact_name',
       width: '10%',
-      render: (name: string | null) => name || projectListT('noContact', 'No Contact'),
+      render: (name: string | null) => name || projectListT('noContact', 'No contact'),
     },
     {
       title: projectListT('columns.status', 'Status'),
@@ -954,7 +947,7 @@ export default function Projects({ initialProjects, initialFilters, initialProje
       render: (value: unknown) => formatDisplayDate(value),
     },
     {
-      title: projectListT('columns.projectManager', 'Project Manager'),
+      title: projectListT('columns.projectManager', 'Project manager'),
       dataIndex: 'assigned_to',
       width: '12%',
       render: (userId: string | null, record: IProject) => {
@@ -1103,35 +1096,38 @@ export default function Projects({ initialProjects, initialFilters, initialProje
 
   return (
     <div>
-      <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-bold">{t('title', 'Projects')}</h1>
-        <div className="flex items-center gap-3">
-          <Button
-            id='create-from-template-button'
-            onClick={() => setShowApplyTemplate(true)}
-            variant="outline"
-          >
-            <FileText className="h-4 w-4 mr-2" />
-            {projectListT('createFromTemplate', 'Create from Template')}
-          </Button>
-          <Button id='add-project-button' onClick={openProjectQuickAdd}>
-            {projectListT('addProject', 'Add Project')}
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        className="mb-6"
+        title={t('title', 'Projects')}
+        actions={canCreateProjects && (
+          <>
+            <Button
+              id='create-from-template-button'
+              onClick={() => setShowApplyTemplate(true)}
+              variant="outline"
+            >
+              <FileText className="h-4 w-4 mr-2" />
+              {projectListT('createFromTemplate', 'Create from template')}
+            </Button>
+            <Button id='add-project-button' onClick={openProjectQuickAdd}>
+              {projectListT('addProject', 'Add project')}
+            </Button>
+          </>
+        )}
+      />
 
       {/* Filter section */}
       <div className="mb-6 flex flex-wrap items-center gap-2">
           {/* Search bar */}
           <div className="relative p-0.5 shrink-0">
-            <Input
-              type="text"
+            <SearchInput
               placeholder={smartSearchAvailable
                 ? projectListT('searchSmart', 'Search projects, tasks, and comments… Enter for smart search')
                 : projectListT('searchPlaceholder', 'Search projects, tasks, and comments')}
-              className="pl-10 pr-4 py-2 w-64"
+              className="py-2 w-64 h-9 text-sm"
               value={activeFilters.searchQuery || ''}
               onChange={(e) => handleFilterChange({ searchQuery: e.target.value || undefined })}
+              onClear={() => handleFilterChange({ searchQuery: undefined })}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && smartSearchAvailable && (activeFilters.searchQuery ?? '').trim().length > 0) {
                   e.preventDefault();
@@ -1141,7 +1137,6 @@ export default function Projects({ initialProjects, initialFilters, initialProje
                 }
               }}
             />
-            <Search size={20} className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
           </div>
           {smartSearchAvailable && (
             <Button
@@ -1345,14 +1340,14 @@ export default function Projects({ initialProjects, initialFilters, initialProje
         </ShortcutActiveRegion>
       </div>
 
-      {showQuickAdd && (
+      {canCreateProjects && showQuickAdd && (
         <ProjectQuickAdd
           onClose={() => setShowQuickAdd(false)}
           onProjectAdded={handleProjectAdded}
         />
       )}
 
-      {showApplyTemplate && (
+      {canCreateProjects && showApplyTemplate && (
         <ApplyTemplateDialog
           open={showApplyTemplate}
           onClose={() => setShowApplyTemplate(false)}

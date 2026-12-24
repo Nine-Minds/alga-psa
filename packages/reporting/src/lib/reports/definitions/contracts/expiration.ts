@@ -2,10 +2,11 @@
 // Track upcoming contract expirations and renewal opportunities
 
 import { ReportDefinition } from '../../core/types';
+import { monthlyRevenueFrequency, monthlyRevenueJoins } from './monthlyRevenue';
 
 export const contractExpirationReport: ReportDefinition = {
   id: 'contracts.expiration',
-  name: 'Contract Expiration Report',
+  name: 'Contract expiration report',
   description: 'Track upcoming contract assignment expirations and renewal opportunities independent of invoice service-period timing',
   category: 'billing',
   version: '1.0.0',
@@ -18,7 +19,7 @@ export const contractExpirationReport: ReportDefinition = {
   metrics: [
     {
       id: 'expiring_contracts_count',
-      name: 'Contracts Expiring Soon',
+      name: 'Contracts expiring soon',
       description: 'Count of active client contract assignments expiring within 90 days',
       type: 'count',
       query: {
@@ -41,7 +42,7 @@ export const contractExpirationReport: ReportDefinition = {
 
     {
       id: 'critical_expiration_count',
-      name: 'Contracts Expiring in 30 Days',
+      name: 'Contracts expiring in 30 days',
       description: 'Count of active client contract assignments expiring within the next 30 days (critical)',
       type: 'count',
       query: {
@@ -64,7 +65,7 @@ export const contractExpirationReport: ReportDefinition = {
 
     {
       id: 'expiring_contracts_revenue',
-      name: 'Revenue at Risk (Expiring Soon)',
+      name: 'Revenue at risk (expiring soon)',
       description: 'Total monthly value of contracts expiring within 90 days',
       type: 'sum',
       query: {
@@ -77,9 +78,11 @@ export const contractExpirationReport: ReportDefinition = {
               { left: 'client_contracts.contract_id', right: 'contract_lines.contract_id' },
               { left: 'client_contracts.tenant', right: 'contract_lines.tenant' }
             ]
-          }
+          },
+          ...monthlyRevenueJoins,
         ],
         fields: ['COALESCE(contract_lines.custom_rate, 0)'],
+        monthlyRecurringFrequency: monthlyRevenueFrequency,
         aggregation: 'sum',
         filters: [
           { field: 'client_contracts.tenant', operator: 'eq', value: '{{tenant}}' },
@@ -100,7 +103,7 @@ export const contractExpirationReport: ReportDefinition = {
 
     {
       id: 'expired_contracts_count',
-      name: 'Expired Contracts',
+      name: 'Expired contracts',
       description: 'Count of contracts that have already expired',
       type: 'count',
       query: {

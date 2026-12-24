@@ -3,6 +3,7 @@ import type { Knex } from 'knex';
 import type { IContract } from '@alga-psa/types';
 
 const mocks = vi.hoisted(() => ({
+  lock: vi.fn(),
   getById: vi.fn(),
   hasInvoices: vi.fn(),
   update: vi.fn(),
@@ -23,6 +24,10 @@ vi.mock('@alga-psa/billing/models/contract', () => ({ default: {
   checkAndReactivateExpiredContract: mocks.reactivate,
 } }));
 vi.mock('@alga-psa/billing/models/contractTemplate', () => ({ default: { delete: vi.fn() } }));
+// applyContractHeaderUpdate takes the tenant billing lock before its header write; this
+// suite's `db` is a bare {} stub with no `.raw`, so leave locking to its own coverage
+// (contractHeaderUpdate.transaction.test.ts) and mock it out here.
+vi.mock('@alga-psa/shared/billingClients/billingMutationLock', () => ({ lockTenantBilling: mocks.lock }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({
   publishWorkflowEvent: mocks.publish,
   publishNonCatalogWorkflowEvent: mocks.publishNonCatalog,
@@ -96,6 +101,11 @@ describe('shared UI and API contract lifecycle', () => {
   it('publishes contract and assignment deletions only after the transaction commits', async () => {
     mocks.publishNonCatalog.mockImplementation(async () => { expect(mocks.committed).toBe(true); });
     await deleteContractWithEvents(db, 'tenant-1', current.contract_id, 'user-1');
+    expect(mocks.lock).toHaveBeenCalledWith(db, 'tenant-1');
+    const lockedAt = mocks.lock.mock.invocationCallOrder[0];
+    for (const read of [mocks.getById, mocks.hasInvoices, mocks.select, mocks.delete]) {
+      expect(read.mock.invocationCallOrder[0]).toBeGreaterThan(lockedAt);
+    }
     expect(mocks.delete).toHaveBeenCalledWith(db, 'tenant-1', current.contract_id);
     expect(mocks.publishNonCatalog.mock.calls.map(([event]) => event.eventType))
       .toEqual(['CLIENT_CONTRACT_DELETED', 'CONTRACT_DELETED']);

@@ -107,13 +107,13 @@ export function getActivityTypeLabel(type: ActivityType, t?: TFn): string {
       case ActivityType.SCHEDULE:
         return t('table.activityTypes.schedule', { defaultValue: 'Schedule' });
       case ActivityType.PROJECT_TASK:
-        return t('table.activityTypes.projectTask', { defaultValue: 'Project Task' });
+        return t('table.activityTypes.projectTask', { defaultValue: 'Project task' });
       case ActivityType.TICKET:
         return t('table.activityTypes.ticket', { defaultValue: 'Ticket' });
       case ActivityType.WORKFLOW_TASK:
-        return t('table.activityTypes.workflowTask', { defaultValue: 'Workflow Task' });
+        return t('table.activityTypes.workflowTask', { defaultValue: 'Workflow task' });
       case ActivityType.TIME_ENTRY:
-        return t('table.activityTypes.timeEntry', { defaultValue: 'Time Entry' });
+        return t('table.activityTypes.timeEntry', { defaultValue: 'Time entry' });
       case ActivityType.NOTIFICATION:
         return t('table.activityTypes.notification', { defaultValue: 'Notification' });
       default:
@@ -124,13 +124,13 @@ export function getActivityTypeLabel(type: ActivityType, t?: TFn): string {
     case ActivityType.SCHEDULE:
       return 'Schedule';
     case ActivityType.PROJECT_TASK:
-      return 'Project Task';
+      return 'Project task';
     case ActivityType.TICKET:
       return 'Ticket';
     case ActivityType.WORKFLOW_TASK:
-      return 'Workflow Task';
+      return 'Workflow task';
     case ActivityType.TIME_ENTRY:
-      return 'Time Entry';
+      return 'Time entry';
     case ActivityType.NOTIFICATION:
       return 'Notification';
     default:
@@ -372,7 +372,7 @@ function GroupedViewColumnHeader({
       {renderHeader('title', t('groupedView.columns.title', { defaultValue: 'Title' }), 'flex-1 min-w-0')}
       {renderHeader('status', t('groupedView.columns.status', { defaultValue: 'Status' }), 'flex-shrink-0 w-44')}
       {renderHeader('priority', t('groupedView.columns.priority', { defaultValue: 'Priority' }), 'flex-shrink-0 w-40')}
-      {renderHeader('dueDate', t('groupedView.columns.dueDate', { defaultValue: 'Due Date' }), 'flex-shrink-0 w-28')}
+      {renderHeader('dueDate', t('groupedView.columns.dueDate', { defaultValue: 'Due date' }), 'flex-shrink-0 w-28')}
       <div className="flex-shrink-0 w-8" aria-hidden="true" />
     </div>
   );
@@ -859,7 +859,7 @@ export function GroupedActivitiesView({
               onClick={() => setShowNewGroupInput(true)}
             >
               <Plus className="h-4 w-4 mr-1" />
-              {t('groupedView.addGroup', { defaultValue: 'Add Group' })}
+              {t('groupedView.addGroup', { defaultValue: 'Add group' })}
             </Button>
           )}
         </div>

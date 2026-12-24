@@ -95,7 +95,6 @@
         "noKindOptions": "Inga användbara poster av den här typen hittades i den anslutna organisationen.",
         "realmIdLabel": "Realm-ID",
         "saveMapping": "Spara mappning",
-        "saving": "Sparar…",
         "selectPlaceholder": "Välj {{field}}…"
       },
       "manager": {
@@ -748,7 +747,6 @@
           "saveFailed": "Det gick inte att spara schemat.",
           "saved": "Schemat har sparats.",
           "savedPending": "Inställningen har sparats. Själva schemat uppdateras vid bakgrundsprocessens nästa avstämning.",
-          "saving": "Sparar…",
           "title": "Automatisk synkronisering"
         },
         "sideRail": {
@@ -873,7 +871,6 @@
           "runInitialSync": "Kör första synkroniseringen",
           "runInitialSyncRunning": "Startar första synkroniseringen…",
           "saveFieldSync": "Spara inställningar för fältsynkronisering",
-          "savingFieldSync": "Sparar…",
           "syncAll": "Synkronisera alla klientorganisationer nu",
           "syncAllStarting": "Startar…"
         },
@@ -1001,7 +998,6 @@
           "save": "Spara regler",
           "saveFailed": "Det gick inte att spara fältreglerna.",
           "saved": "Fältreglerna har sparats.",
-          "saving": "Sparar…",
           "title": "Fältregler"
         },
         "guidedStep": {
@@ -1130,12 +1126,13 @@
             "description": "Alga kommunicerar med Microsoft Graph via din partnerrelation.",
             "label": "Direkt Microsoft-partneranslutning",
             "prerequisites": {
-              "appRegistration": "En Microsoft-appregistrering som väljs nedan – direktanslutning använder alltid organisationens egen app.",
+              "appRegistration": "En Microsoft-appregistrering som väljs ovan – direktanslutning använder alltid organisationens egen app.",
               "globalAdmin": "En global administratör som kan godkänna behörigheterna.",
               "partnerRelationship": "En partnerrelation (GDAP) med de klientorganisationer du hanterar.",
               "lighthouse": "Microsoft 365 Lighthouse anslutet i partnerns klientorganisation."
             }
           },
+          "directNeedsAppRegistration": "Lägg till eller välj en Microsoft-appregistrering ovan för att fortsätta.",
           "directReassurance": "Du får granska behörighetsbegäran innan något beviljas.",
           "prerequisitesTitle": "Du behöver",
           "recommendation": "De flesta MSP:er bör välja direktanslutning. Välj CIPP bara om du redan kör en instans.",
@@ -1213,7 +1210,6 @@
         "title": "Konfigurera Microsoft Entra"
       },
       "summary": {
-        "backToIntegrations": "Tillbaka till integrationer",
         "description": "Identifiera de klientorganisationer du hanterar, mappa dem till kunder och håll kontakterna synkroniserade.",
         "open": "Öppna",
         "title": "Microsoft Entra"
@@ -1225,11 +1221,23 @@
           "viewDetails": "Visa detaljer"
         },
         "details": {
+          "contactsFailed_one": "{{count}} kontakt misslyckades",
+          "contactsFailed_other": "{{count}} kontakter misslyckades",
+          "failureEntry": "{{user}} ({{stage}}): {{message}}",
+          "moreFailures": "och {{count}} till",
           "noResults": "Inga resultat för klientorganisationer har registrerats.",
+          "noticeHeading": "Anteckningar",
+          "stages": {
+            "create": "skapande",
+            "link": "länkning",
+            "match": "matchning"
+          },
           "stats": "skapade {{created}}, länkade {{linked}}, uppdaterade {{updated}}, tvetydiga {{ambiguous}}, inaktiverade {{inactivated}}",
+          "summaryFailed": "Kontakter som misslyckades: {{count}}",
           "summarySkipped": "Överhoppade etableringsresultat: {{count}}",
           "tenantHeader": "Klientorganisation {{tenant}} · {{status}}",
-          "unknownTenant": "okänd"
+          "unknownTenant": "okänd",
+          "userUnknown": "okänd användare"
         },
         "empty": "Inga synkroniseringskörningar hittades ännu.",
         "errors": {
@@ -1248,11 +1256,11 @@
       },
       "tenantMapping": {
         "actions": {
-          "cancel": "Avbryt",
           "confirmSelected": "Bekräfta valda mappningar",
           "confirming": "Bekräftar…",
           "import": "Importera som ny kund",
           "importing": "Importerar…",
+          "selectedClient": "den valda kunden",
           "preselectExact": "Förvälj exakta matchningar",
           "refresh": "Uppdatera förhandsgranskning",
           "skip": "Hoppa över",
@@ -1338,7 +1346,6 @@
         "invalidPattern": "Ogiltigt reguljärt uttryck.",
         "addPattern": "Lägg till mönster",
         "remove": "Ta bort",
-        "saving": "Sparar…",
         "saveFailed": "Det gick inte att spara importfiltret.",
         "broadGroupWarning": "Det här filtret inkluderar eller utesluter en bred grupp, till exempel All Users. Kontrollera effekten innan du sparar.",
         "deactivateExcludedContacts": "Inaktivera länkade kontakter som utesluts av det här filtret",
@@ -1369,9 +1376,7 @@
           "disconnectProviders": "Koppla från Google-anslutningar",
           "refresh": "Uppdatera",
           "resetProviders": "Koppla från Google-anslutningar",
-          "resetting": "Återställer…",
-          "save": "Spara",
-          "saving": "Sparar…"
+          "resetting": "Återställer…"
         },
         "afterSaveNotice": "Auktorisera Gmail och Google Kalender igen från respektive integrationssida efter att du sparat. Befintliga Google-anslutningar för e-post och kalender migreras inte. Personalinloggningen använder den sparade Google OAuth-klienten och klienthemligheten.",
         "consoleLink": "Google Cloud Console",
@@ -1477,6 +1482,7 @@
         "serial": "Serienummer",
         "archivedLabel": "Arkiverad",
         "excludedHint": "Inte importerad (layouten är undantagen)",
+        "contactsHint": "Synkas som kontakt, inte som tillgång",
         "buttons": {
           "importAll": "Importera alla utan matchning",
           "importingAll": "Importerar…",
@@ -1485,7 +1491,6 @@
           "import": "Importera",
           "importing": "Importerar…",
           "save": "Spara mappningar",
-          "saving": "Sparar…",
           "discard": "Kasta ändringar"
         },
         "counters": {
@@ -1572,7 +1577,8 @@
         "unmapped": "Inte mappad",
         "previous": "Föregående",
         "next": "Nästa",
-        "pageLabel": "Sida"
+        "pageLabel": "Sida",
+        "imported": "Importerad"
       },
       "mapping": {
         "title": "Företagsmappningar",
@@ -1585,7 +1591,6 @@
           "refresh": "Hämta företag",
           "refreshing": "Hämtar…",
           "save": "Spara mappningar",
-          "saving": "Sparar…",
           "discard": "Kasta ändringar"
         },
         "counters": {
@@ -1661,8 +1666,7 @@
         },
         "excludeOption": "Importera inte",
         "buttons": {
-          "save": "Spara layoutmappning",
-          "saving": "Sparar…"
+          "save": "Spara layoutmappning"
         },
         "success": {
           "saved": "Mappningen av tillgångslayouter har sparats."
@@ -1679,7 +1683,8 @@
             "create": "Det gick inte att skapa en tillgångstyp från den här layouten.",
             "slugConflict": "En tillgångstyp med det här namnet finns redan. Välj den i listan i stället."
           }
-        }
+        },
+        "contactsOption": "Importera som kontakter"
       },
       "settings": {
         "title": "Hudu",
@@ -1719,7 +1724,8 @@
           "connected": "Ansluten till Hudu.",
           "testPassedWithPasswords": "Hudu-anslutningstestet lyckades. Lösenordsåtkomst är aktiverad för den här nyckeln.",
           "testPassedNoPasswords": "Hudu-anslutningstestet lyckades. Lösenordsåtkomst är inte aktiverad för den här nyckeln.",
-          "disconnected": "Hudu-anslutningen har kopplats från."
+          "disconnected": "Hudu-anslutningen har kopplats från.",
+          "connectedNewInstance": "Ansluten till Hudu. Det här är en annan Hudu-instans, så tillgångslayoutkartan, den cachade kundlistan, de valda kontaktlayouterna och rapporten från den senaste körningen rensades – de pekade på poster i den tidigare instansen. Synkroniseringsriktningar, policyer och kontaktfältkartan behölls."
         },
         "errors": {
           "loadStatus": "Det gick inte att läsa in Hudu-anslutningsstatusen.",
@@ -1737,25 +1743,159 @@
         },
         "sync": {
           "title": "Synkronisering och automatisering",
-          "description": "Importera tillgångar för alla mappade kunder samtidigt och håll dem automatiskt uppdaterade. Mappning av ett företag eller en layout konfigurerar bara integrationen – tillgångar visas först efter en import.",
-          "summary": "{{created}} skapade · {{updated}} uppdaterade · {{skipped}} överhoppade · {{failed}} misslyckade",
+          "description": "Kör alla synkroniseringar du har aktiverat på en gång för alla mappade kunder – tillgångar samt kontakt- och kunskapsbassynkroniseringen som ställs in nedan – och håll dem automatiskt uppdaterade. Mappning av ett företag eller en layout konfigurerar bara integrationen; tillgångar visas först efter en import. En synkronisering vars riktning skickar till Hudu skriver poster i Hudu.",
+          "summaryAssets": "Tillgångar: {{created}} skapade · {{updated}} uppdaterade · {{skipped}} överhoppade · {{failed}} misslyckade",
           "toastErrorTitle": "Hudu-synkroniseringsfel",
           "importDoneTitle": "Hudu-importen är klar",
           "syncDoneTitle": "Hudu-synkroniseringen är klar",
           "importing": "Importerar…",
+          "selectedClient": "den valda kunden",
           "importAll": "Importera alla mappade kunder",
           "syncing2": "Synkroniserar…",
           "syncAll": "Synkronisera alla",
           "autoSyncLabel": "Daglig automatisk synkronisering",
-          "autoSyncHint": "Importera automatiskt nya tillgångar och uppdatera befintliga en gång om dagen för varje mappad kund.",
+          "autoSyncHint": "En gång om dagen, för varje mappad kund: importera nya tillgångar, uppdatera befintliga och kör varje synkronisering du har aktiverat nedan – även de som skriver till Hudu.",
           "neverRun": "Ingen körning för hela organisationen ännu.",
-          "lastRun": "Senaste körning {{at}}: {{created}} skapade · {{updated}} uppdaterade · {{skipped}} överhoppade · {{failed}} misslyckade",
+          "lastRunAssets": "Senaste körning {{at}} — tillgångar: {{created}} skapade · {{updated}} uppdaterade · {{skipped}} överhoppade · {{failed}} misslyckade",
+          "lastRunContacts": "Kontakter: {{created}} skapade · {{updated}} uppdaterade · {{pushed}} skickade till Hudu · {{review}} att granska · {{failed}} misslyckade",
+          "lastRunKb": "Kunskapsbas: {{created}} importerade · {{updated}} uppdaterade · {{pushed}} skickade till Hudu · {{failed}} misslyckade",
           "status": {
             "syncing": "Körs…",
             "completed": "Slutförd",
             "error": "Fel"
           }
         }
+      },
+      "contactSync": {
+        "title": "Kontaktsynkronisering",
+        "description": "Synkronisera Hudus People-tillgångar med kontakterna i AlgaPSA. Kontakter som ägs av Entra-synkroniseringen tar aldrig emot fältändringar från Hudu.",
+        "loading": "Läser in inställningarna för kontaktsynkronisering...",
+        "directionLabel": "Riktning",
+        "layoutLabel": "People-layout",
+        "layoutDefault": "Använd layouter märkta ”Importera som kontakter”",
+        "deactivationLabel": "Inaktiveringar",
+        "fieldMapLabel": "Fältmappning",
+        "fieldMapHint": "Ange Hudus fältetikett exakt som den står i layouten.",
+        "fieldPlaceholder": "Hudus fältetikett",
+        "issuesTitle": "Vissa poster kunde inte synkroniseras:",
+        "conflictBadge": "Konflikt",
+        "staleBadge": "Föråldrad",
+        "reviewBadge": "Behöver granskas",
+        "syncedBadge": "Synkroniserad",
+        "direction": {
+          "pull": "Från Hudu till AlgaPSA",
+          "push": "Från AlgaPSA till Hudu",
+          "twoWay": "Tvåvägs"
+        },
+        "deactivation": {
+          "mirror": "Spegla inaktiveringar",
+          "ignore": "Låt posterna vara aktiva"
+        },
+        "fields": {
+          "email": "E-post",
+          "phone": "Telefon",
+          "role": "Roll",
+          "notes": "Anteckningar"
+        },
+        "buttons": {
+          "suggest": "Föreslå utifrån layouten",
+          "suggesting": "Föreslår...",
+          "save": "Spara kontaktsynkroniseringen",
+          "run": "Synkronisera kontakter nu",
+          "running": "Synkroniserar...",
+          "clear": "Koppla bort",
+          "confirm": "Bekräfta koppling",
+          "keepAlga": "Behåll AlgaPSA",
+          "keepHudu": "Behåll Hudu",
+          "showMore": "Visa fler"
+        },
+        "table": {
+          "contact": "Kontakt",
+          "huduPerson": "Person i Hudu",
+          "status": "Status"
+        },
+        "success": {
+          "saved": "Inställningarna för kontaktsynkronisering har sparats.",
+          "suggested": "Fältmappning föreslagen utifrån Hudu-layouten.",
+          "ran": "{{created}} kontakter skapade · {{updated}} uppdaterade · {{pushed}} skickade till Hudu · {{conflicts}} konflikter · {{review}} att granska · {{failed}} misslyckade",
+          "ranDisabled": "Inget att synkronisera: aktivera kontaktsynkroniseringen och ange en People-layout först.",
+          "resolvedAlga": "AlgaPSA-värdena behålls. De skrivs till Hudu vid nästa synkronisering – använd ”Synkronisera kontakter nu” för att tillämpa dem direkt.",
+          "resolvedHudu": "Hudu-värdena behålls. De tillämpas på kontakten vid nästa synkronisering – använd ”Synkronisera kontakter nu” för att tillämpa dem direkt."
+        },
+        "errors": {
+          "load": "Inställningarna för Hudus kontaktsynkronisering kunde inte läsas in.",
+          "save": "Inställningarna för Hudus kontaktsynkronisering kunde inte sparas.",
+          "suggest": "Fälten i Hudu-layouten kunde inte läsas.",
+          "run": "Hudus kontaktsynkronisering kunde inte köras.",
+          "clear": "Kopplingen till Hudu-kontakten kunde inte tas bort.",
+          "confirm": "Kunde inte bekräfta Hudu-kontaktkopplingen.",
+          "noLayout": "Välj en People-layout i Hudu först.",
+          "resolve": "Kunde inte lösa Hudu-kontaktkonflikten."
+        },
+        "conflictHint": "När båda sidor ändrar samma kontakt skrivs ingenting. Länken flaggas nedan och väntar på att du väljer vilken sida som ska behållas.",
+        "layoutWarning": "Den här layouten är inte markerad som ”Importera som kontakter”. Så länge kontaktsynkroniseringen är på läses dess tillgångar här som personer och utesluts från tillgångsimporten.",
+        "mappingCount": "Visar {{shown}} av {{total}} länkar",
+        "mappingCapNote": "{{hidden}} fler länkar visas inte här."
+      },
+      "kbSync": {
+        "title": "Synkronisering av kunskapsbasen",
+        "description": "Synkronisera Hudu-artiklar med AlgaPSA:s kunskapsbasartiklar. Bilder som ligger i Hudu förblir länkar, och block som Hudu inte kan visa plattas ut till text vid sändning.",
+        "loading": "Läser in inställningarna för kunskapsbasen...",
+        "directionLabel": "Riktning",
+        "includeCentralLabel": "Ta med den centrala kunskapsbasen",
+        "includeCentralHint": "Synkronisera även Hudu-artiklar som inte hör till något företag. De kommer in utan kundbegränsning.",
+        "includeDraftsLabel": "Ta med utkast",
+        "includeDraftsHint": "Hämta även Hudu-artikelutkast (de kommer alltid in som utkast) och tillåt att AlgaPSA-utkast skickas.",
+        "pushUnmappedLabel": "Skicka nya artiklar",
+        "pushUnmappedHint": "Skapa Hudu-artiklar för kunskapsbasartiklar som är begränsade till exakt denna kund – eller, för den centrala kunskapsbasen, för obegränsade artiklar som inte hör till någon kund. En artikel som flera kunder delar skickas aldrig in i ett enskilt företags kunskapsbas.",
+        "conflictBadge": "Konflikt",
+        "staleBadge": "Föråldrad",
+        "syncedBadge": "Synkroniserad",
+        "direction": {
+          "pull": "Från Hudu till AlgaPSA",
+          "push": "Från AlgaPSA till Hudu",
+          "twoWay": "Tvåvägs"
+        },
+        "buttons": {
+          "save": "Spara synkroniseringen av kunskapsbasen",
+          "run": "Synkronisera kunskapsbasen nu",
+          "running": "Synkroniserar...",
+          "clear": "Koppla bort",
+          "keepAlga": "Behåll AlgaPSA",
+          "keepHudu": "Behåll Hudu",
+          "showMore": "Visa fler"
+        },
+        "table": {
+          "document": "Artikel",
+          "article": "Hudu-artikel",
+          "status": "Status"
+        },
+        "success": {
+          "saved": "Inställningarna för kunskapsbasen har sparats.",
+          "ran": "{{created}} artiklar skapade · {{updated}} uppdaterade · {{converted}} tidigare importer omvandlade till artiklar · {{pushed}} skickade till Hudu · {{conflicts}} konflikter · {{failed}} misslyckade",
+          "ranDisabled": "Inget att synkronisera: aktivera synkroniseringen av kunskapsbasen först.",
+          "resolvedAlga": "AlgaPSA-artikeln behålls. Den skrivs till Hudu vid nästa synkronisering – använd ”Synkronisera kunskapsbasen nu” för att tillämpa den direkt.",
+          "resolvedHudu": "Hudu-artikeln behålls. Den tillämpas på AlgaPSA-artikeln vid nästa synkronisering – använd ”Synkronisera kunskapsbasen nu” för att tillämpa den direkt."
+        },
+        "errors": {
+          "load": "Inställningarna för Hudus kunskapsbas kunde inte läsas in.",
+          "save": "Inställningarna för Hudus kunskapsbas kunde inte sparas.",
+          "run": "Synkroniseringen av Hudus kunskapsbas kunde inte köras.",
+          "clear": "Kopplingen till Hudu-artikeln kunde inte tas bort.",
+          "resolve": "Kunde inte lösa Hudu-artikelkonflikten."
+        },
+        "conflictHint": "När båda sidor ändrar samma artikel skrivs ingenting. Länken flaggas nedan och väntar på att du väljer vilken sida som ska behållas.",
+        "issuesTitle": "Vissa artiklar kunde inte synkroniseras:",
+        "mappingCount": "Visar {{shown}} av {{total}} länkar",
+        "mappingCapNote": "{{hidden}} fler länkar visas inte här.",
+        "newStatusLabel": "Nya artiklar kommer in som",
+        "newStatusDraft": "Utkast",
+        "newStatusPublished": "Publicerad",
+        "newAudienceLabel": "Målgrupp för nya artiklar",
+        "newAudienceInternal": "Intern",
+        "newAudienceClient": "Kund",
+        "newArticleHint": "En importerad artikel är begränsad till den AlgaPSA-kund som dess Hudu-företag är kopplat till, så om du senare byter till kundmålgruppen är det bara den kunden som ser den. Dessa inställningar gäller NYA importer; en senare synkronisering uppdaterar titel och innehåll och ändrar aldrig en artikels status, målgrupp, begränsning, kategori eller slug.",
+        "newArticlePublishedClientHint": "Importerade artiklar publiceras direkt i kundportalen, för den enda kund vars Hudu-företag de kommer från – ingen granskar dem först. Artiklar från den centrala kunskapsbasen har ingen kundbegränsning, så alla portalanvändare skulle se dem."
       }
     },
     "microsoft": {
@@ -1826,7 +1966,9 @@
           "displayName": "Profilens visningsnamn",
           "microsoftTenant": "Microsoft-klientorganisations-ID eller verifierad domän",
           "tenantId": "Microsoft-klientorganisations-ID",
-          "redirectUri": "Omdirigerings-URI att lägga till i Entra"
+          "redirectUri": "Omdirigerings-URI för postlåda",
+          "setupRedirectUri": "Omdirigerings-URI för administratörsmedgivande / konfiguration",
+          "redirectUrisHelp": "Registrera båda webbomdirigerings-URI:erna i din Microsoft Entra-app innan du fortsätter."
         },
         "manual": {
           "description": "Använd en befintlig Entra-app som underhålls av din organisation.",
@@ -1876,7 +2018,6 @@
           "boundProfileLabel": "Microsoft-app",
           "createFirst": "Skapa en app först",
           "needsAttention": "Kräver konfiguration",
-          "saving": "Sparar…",
           "selectProfile": "Välj en app",
           "unbound": "Inte kopplad",
           "noCapablePlaceholder": "Ingen aktiverad app"
@@ -1944,8 +2085,6 @@
           "displayName": "Visningsnamn",
           "displayNamePlaceholder": "Acmes produktionsapp",
           "editTitle": "Redigera Microsoft-appregistrering",
-          "saveChanges": "Spara ändringar",
-          "saving": "Sparar…",
           "setDefault": "Ange som standardapp för Microsoft",
           "setDefaultHelp": "Vissa konfigurationsflöden behöver fortfarande en standardapp. Tjänstevalen ovan avgör vilken app varje tjänst använder.",
           "storedSecretHint": "Lagrad hemlighet: {{secret}}. Lämna fältet tomt för att behålla den oförändrad.",
@@ -2100,7 +2239,6 @@
           "reconnect": "Återanslut QuickBooks",
           "refresh": "Uppdatera",
           "saveCredentials": "Spara QuickBooks-autentiseringsuppgifter",
-          "saving": "Sparar…",
           "retryDisconnect": "Försök koppla från igen",
           "forceFinalizeDisconnect": "Tvinga slutförande"
         },
@@ -2265,7 +2403,6 @@
         "depositAccount": "Insättningskonto",
         "makeDefault": "Ange som standard",
         "noDefault": "Ingen standard",
-        "saving": "Sparar…",
         "undepositedFunds": "Undeposited Funds (standard)",
         "catalogLoadError": "Det gick inte att läsa in konfigurationsalternativ för QuickBooks-synkronisering.",
         "healthCardTitleProvider": "Synkroniseringsaktivitet för {{provider}}",
@@ -2393,8 +2530,7 @@
           "moveUp": "Flytta upp",
           "savePolling": "Spara avfrågningsinställningar",
           "saveRule": "Spara regel",
-          "saveWindow": "Spara tidsfönster",
-          "saving": "Sparar…"
+          "saveWindow": "Spara tidsfönster"
         },
         "days": {
           "sun": "Sön",
@@ -2617,7 +2753,6 @@
           "clientSecretPlaceholder": "Ange din NinjaOne-klienthemlighet",
           "clientSecretUpdatePlaceholder": "Ange en ny hemlighet för att uppdatera",
           "secretMaskedLabel": "Hemlighet",
-          "saving": "Sparar…",
           "save": "Spara autentiseringsuppgifter"
         },
         "region": {
@@ -2677,6 +2812,32 @@
           },
           "noData": "Inga efterlevnadsdata tillgängliga",
           "summaryError": "Det gick inte att läsa in efterlevnadssammanfattningen",
+          "sync": {
+            "details": "Detaljer",
+            "endedWithoutResult": "Synkroniseringen avslutades utan att rapportera ett resultat.",
+            "failed": {
+              "patches": "Patchsynkroniseringen misslyckades: {{reason}}",
+              "software": "Programvarusynkroniseringen misslyckades: {{reason}}"
+            },
+            "failedCount": "Enheter med fel: {{value}}",
+            "partial": {
+              "patches": "Patchstatus synkroniserad med fel",
+              "software": "Programvaruinventering synkroniserad med fel"
+            },
+            "progress": "{{done}} / {{total}} enheter",
+            "retry": "Försök igen",
+            "running": {
+              "patches": "Synkroniserar patchstatus…",
+              "software": "Synkroniserar programvaruinventering…"
+            },
+            "startFailed": "Synkroniseringen kunde inte startas.",
+            "succeeded": {
+              "patches": "Patchstatus synkroniserad",
+              "software": "Programvaruinventering synkroniserad"
+            },
+            "truncated": "Visar de första {{shown}} av {{total}} felen",
+            "updated": "Enheter uppdaterade: {{value}}"
+          },
           "title": "Enhetsparkens efterlevnad"
         }
       },
@@ -2686,7 +2847,6 @@
         "configure": "Konfigurera integration",
         "selected": "{{title}} har valts",
         "title": "RMM-integrationer",
-        "backToList": "Alla RMM-integrationer",
         "loadingProvider": "Läser in integrationsinställningar för {{title}}…",
         "status": {
           "connected": "Ansluten",
@@ -2703,8 +2863,6 @@
           "ingestSoftware": "Läs in programvara",
           "ingesting": "Läser in…",
           "refresh": "Uppdatera",
-          "save": "Spara",
-          "saving": "Sparar…",
           "syncAlerts": "Synkronisera larm",
           "syncClients": "Synkronisera kunder",
           "syncDevices": "Synkronisera enheter",
@@ -2949,8 +3107,6 @@
         "actions": {
           "disconnect": "Koppla från",
           "refresh": "Uppdatera",
-          "saving": "Sparar...",
-          "save": "Spara",
           "testing": "Testar...",
           "testConnection": "Testa anslutning",
           "disconnecting": "Kopplar från...",
@@ -3417,8 +3573,7 @@
           "ingestEscalationsHelp": "Eskaleringar använder samma inställningar för tavla, kategori, prioritetsmappning och automatisk stängning som incidenter. En eskalering som omfattar flera organisationer skapar ett ärende per organisation.",
           "closedStatus": "Status för stängt ärende",
           "selectStatus": "Välj status",
-          "save": "Spara ärendefördelning",
-          "saving": "Sparar…"
+          "save": "Spara ärendefördelning"
         },
         "messages": {
           "connected": "Ansluten till Huntress-kontot ”{{account}}”. Slutför konfigurationen av ärendefördelning nedan för att börja skapa ärenden.",
@@ -3484,8 +3639,7 @@
         "lastAnySyncNever": "Ingen enhetssynkronisering av någon typ har körts ännu.",
         "lastSyncError": "Den senaste synkroniseringen misslyckades: {{error}}",
         "actions": {
-          "save": "Spara synkroniseringsschema",
-          "saving": "Sparar…"
+          "save": "Spara synkroniseringsschema"
         },
         "success": {
           "saved": "Enhetssynkroniseringsschemat har sparats. Schemaläggaren tillämpar det inom några minuter."
@@ -3543,6 +3697,192 @@
         "forbidden": "Du har inte behörighet att ändra detta.",
         "clientNotFound": "Den kunden finns inte längre. Uppdatera sidan och försök igen.",
         "contactNotForClient": "Den kontakten tillhör inte kunden som platsen är kopplad till."
+      },
+      "xcitium": {
+        "loadError": "Det gick inte att läsa in Xcitium-inställningarna.",
+        "operationError": "Det gick inte att utföra åtgärden. Försök igen.",
+        "mappingSaved": "Företagsmappningen har sparats.",
+        "title": "Xcitium",
+        "host": "Värd för Endpoint Manager",
+        "token": "API-token",
+        "showToken": "Visa token",
+        "hideToken": "Dölj token",
+        "keepToken": "En token är sparad. Lämna fältet tomt för att behålla den.",
+        "saved": "Konfigurationen har sparats. Ingen anslutning upprättades.",
+        "save": "Spara konfiguration",
+        "tested": "Företags-API:et kan läsas: {{count}} företag.",
+        "tested_one": "Företags-API:et kan läsas: {{count}} företag.",
+        "tested_other": "Företags-API:et kan läsas: {{count}} företag.",
+        "test": "Testa anslutning",
+        "disconnected": "Den sparade tokenen har tagits bort. Importerade tillgångar behålls.",
+        "disconnect": "Ta bort sparad token",
+        "companies": "Företagsmappning",
+        "discovered": "{{count}} företag hittades. Mappa en kund innan du importerar enheter.",
+        "discovered_one": "{{count}} företag hittades. Mappa en kund innan du importerar enheter.",
+        "discovered_other": "{{count}} företag hittades. Mappa en kund innan du importerar enheter.",
+        "discover": "Synkronisera företag",
+        "ownerHelp": "Matcha e-postadressen för registreringsägaren i Xcitium med en befintlig Alga-kontakt. Det är inte användaren som är inloggad i Windows. Låt inställningen vara avstängd om ägarna är administratörskonton. Manuella tilldelningar behålls.",
+        "synced": "{{devices}}; {{contacts}}.",
+        "devicesImported_one": "{{count}} enhet importerad",
+        "devicesImported_other": "{{count}} enheter importerade",
+        "contactsAssigned_one": "{{count}} kontakt tilldelad",
+        "contactsAssigned_other": "{{count}} kontakter tilldelade",
+        "companyColumn": "Xcitium-företag",
+        "companyId": "Xcitium-ID: {{id}}",
+        "clientColumn": "Alga-kund",
+        "selectClient": "Välj kund",
+        "ownerColumn": "Matcha ägare med kontakt",
+        "ownerForCompany": "Matcha ägare med kontakter för {{company}}",
+        "lastImport": "Senaste import",
+        "never": "Aldrig",
+        "actionsColumn": "Åtgärder",
+        "description": "Anslut Xcitium och mappa dess företag till Alga-kunder för att importera enheter.",
+        "configured": "Autentiseringsuppgifterna har sparats",
+        "notConfigured": "Inte konfigurerad",
+        "hostNotSet": "Ingen värd för Endpoint Manager har angetts",
+        "mappingCount": "{{mapped}} av {{total}} företag mappade",
+        "mappingDescription": "Mappa varje Xcitium-företag till en befintlig eller ny Alga-kund och välj sedan enheter att importera.",
+        "searchCompanies": "Sök företag",
+        "mappingStatus": "Mappningsstatus",
+        "allCompanies": "Alla företag",
+        "mapped": "Mappade",
+        "unmapped": "Inte mappade",
+        "loading": "Läser in företag…",
+        "emptyCompanies": "Inga företag hittades. Klicka på ”Synkronisera företag” för att läsa in dem från Xcitium.",
+        "noMatches": "Inga företag matchar din sökning eller ditt filter.",
+        "capabilitiesHelp": "Bläddra bland varje företags enheter och importera de markerade enheterna. Integrationens schema för enhetssynkronisering uppdaterar endast importerade enheter för alla mappade företag. Fjärrskrivbord öppnar den installerade Xcitium-klienten.",
+        "monitorAlertsHelp": "Monitorlarm: aktivera Larmavfrågning nedan för att kontrollera Xcitium-monitorerna för importerade enheter. En utlöst monitor blir ett larm, dina larmregler avgör om ett ärende skapas och larmet löses när Xcitium rapporterar att monitorn har återhämtat sig. Varje kontroll gör ett anrop till Xcitium per importerad enhet. Antivirus- och EDR-detekteringar ingår inte.",
+        "selectedClient": "den valda kunden",
+        "viewDevices": "Visa enheter",
+        "devices": {
+          "select": "Markera {{name}}",
+          "name": "Enhet",
+          "identityMissing": "Enhetens identitet är inte tillgänglig",
+          "os": "Operativsystem",
+          "status": "Status",
+          "deleted": "Raderad",
+          "unknown": "Okänd",
+          "online": "Online",
+          "offline": "Offline",
+          "owner": "Registreringsägare",
+          "asset": "Alga-tillgång",
+          "viewAsset": "Visa tillgång",
+          "differentClient": "Mappad till en annan kund",
+          "notImported": "Inte importerad",
+          "title": "Enheter – {{company}}",
+          "destination": "Markerade enheter importeras till {{client}}.",
+          "mappedClient": "den mappade Alga-kunden",
+          "mapFirst": "Mappa det här företaget till en Alga-kund innan du importerar enheter.",
+          "mappingChanged": "Företagsmappningen har ändrats. Stäng den här listan och öppna den igen innan du importerar.",
+          "search": "Sök enheter",
+          "filter": "Importstatus",
+          "all": "Alla enheter",
+          "imported": "Importerad",
+          "refresh": "Uppdatera lista",
+          "selectFiltered": "Markera filtrerade enheter (upp till {{limit}})",
+          "clear": "Avmarkera alla",
+          "selectedCount": "{{selected}} markerade · {{devices}}",
+          "loading": "Läser in enheter…",
+          "empty": "Inga enheter matchar den här vyn.",
+          "help": "När du importerar en befintlig enhet uppdateras dess tillgång. Kontakttilldelningar följer företagets inställning för ägarmatchning. Du kan hantera tilldelningar via ”Visa tillgång”.",
+          "close": "Stäng",
+          "importFailed": "Det gick inte att slutföra importen eller uppdatera resultatet. Uppdatera listan innan du försöker igen.",
+          "softwareFailed_one": "Det gick inte att uppdatera programvaruinventeringen för {{count}} enhet. Befintliga programvaruuppgifter behölls.",
+          "softwareFailed_other": "Det gick inte att uppdatera programvaruinventeringen för {{count}} enheter. Befintliga programvaruuppgifter behölls.",
+          "importing": "Importerar…",
+          "importSelected": "Importera markerade ({{count}})",
+          "loadFailed": "Det gick inte att läsa in enheterna. Försök uppdatera listan.",
+          "total_one": "{{count}} enhet",
+          "total_other": "{{count}} enheter"
+        }
+      },
+      "action1": {
+        "loadError": "Det gick inte att läsa in Action1-inställningarna.",
+        "operationError": "Det gick inte att utföra åtgärden. Försök igen.",
+        "mappingSaved": "Organisationsmappningen har sparats.",
+        "title": "Action1",
+        "description": "Anslut Action1 och mappa dess organisationer till Alga-kunder för att synkronisera deras slutpunkter.",
+        "configured": "Autentiseringsuppgifterna har sparats",
+        "notConfigured": "Inte konfigurerad",
+        "regionSaved": "Region: {{region}}",
+        "regionNotSet": "Ingen region angiven",
+        "mappingCount": "{{mapped}} av {{total}} organisationer mappade",
+        "region": "Region",
+        "regions": {
+          "na": "Nordamerika",
+          "na-2": "Nordamerika 2",
+          "eu": "Europa",
+          "uk": "Storbritannien",
+          "au": "Australien"
+        },
+        "regionLocked": "Regionen kan inte ändras när organisationer har mappats.",
+        "clientId": "Klient-ID",
+        "keepClientId": "Ett klient-ID är sparat. Lämna tomt för att behålla det.",
+        "clientSecret": "Klienthemlighet",
+        "keepSecret": "En klienthemlighet är sparad. Lämna tomt för att behålla den.",
+        "showSecret": "Visa klienthemligheten",
+        "hideSecret": "Dölj klienthemligheten",
+        "save": "Spara konfiguration",
+        "saved": "Konfigurationen har sparats. Ingen anslutning upprättades.",
+        "test": "Testa anslutning",
+        "tested": "Action1 går att nå. Integrationen är aktiv.",
+        "disconnect": "Ta bort sparade autentiseringsuppgifter",
+        "disconnected": "De sparade autentiseringsuppgifterna har tagits bort. Synkroniserade tillgångar behålls.",
+        "organizations": "Organisationsmappning",
+        "mappingDescription": "Mappa varje Action1-organisation till en befintlig eller ny Alga-kund. Alla slutpunkter i en mappad organisation synkroniseras.",
+        "discover": "Synkronisera organisationer",
+        "discovered": "{{count}} organisationer hittades. Mappa en kund innan du synkroniserar slutpunkter.",
+        "discovered_one": "{{count}} organisation hittades. Mappa en kund innan du synkroniserar slutpunkter.",
+        "discovered_other": "{{count}} organisationer hittades. Mappa en kund innan du synkroniserar slutpunkter.",
+        "syncDevices": "Synkronisera slutpunkter nu",
+        "synced": "{{created}} skapade, {{updated}} uppdaterade, {{failed}} misslyckade.",
+        "softwareRotation": "Installerad programvara uppdateras bara för några slutpunkter per körning; resten följer schemat för slutpunktssynkronisering.",
+        "searchOrganizations": "Sök organisationer",
+        "mappingStatus": "Mappningsstatus",
+        "allOrganizations": "Alla organisationer",
+        "mapped": "Mappade",
+        "unmapped": "Inte mappade",
+        "loading": "Läser in organisationer…",
+        "emptyOrganizations": "Inga organisationer hittades. Klicka på ”Synkronisera organisationer” för att läsa in dem från Action1.",
+        "noMatches": "Inga organisationer matchar din sökning eller ditt filter.",
+        "organizationColumn": "Action1-organisation",
+        "organizationId": "Action1-ID: {{id}}",
+        "clientColumn": "Alga-kund",
+        "selectClient": "Välj kund",
+        "userColumn": "Matcha användare mot kontakt",
+        "userForOrganization": "Matcha inloggade användare mot kontakter för {{organization}}",
+        "lastSync": "Senaste synkronisering",
+        "never": "Aldrig",
+        "userHelp": "Matcha slutpunktens inloggade användare mot en befintlig Alga-kontakt. Manuella tilldelningar behålls.",
+        "alerts": "Tillståndslarm",
+        "alertsDescription": "Action1 har inget API för larm, så Alga härleder dessa tillstånd från slutpunktslistan enligt schemat för larmhämtning. Varje tillstånd är avstängt som standard; ett ärende öppnas via larmreglerna när tillståndet har varat längre än respitperioden och stängs igen när slutpunkten återhämtar sig.",
+        "signals": {
+          "ENDPOINT_OFFLINE": {
+            "label": "Slutpunkt offline",
+            "help": "Slutpunkten har varit frånkopplad från Action1 längre än respitperioden."
+          },
+          "REBOOT_REQUIRED": {
+            "label": "Omstart krävs",
+            "help": "Action1 rapporterar en väntande omstart sedan längre än respitperioden."
+          },
+          "MISSING_CRITICAL_UPDATES": {
+            "label": "Saknade kritiska uppdateringar",
+            "help": "Slutpunkten saknar minst en kritisk uppdatering. Kräver insamlade antal uppdateringar."
+          },
+          "CRITICAL_VULNERABILITIES": {
+            "label": "Kritiska sårbarheter",
+            "help": "Action1 rapporterar minst en kritisk sårbarhet. Kräver insamlade antal sårbarheter."
+          }
+        },
+        "graceMinutes": "Respitperiod (minuter)",
+        "saveAlerts": "Spara larmsignaler",
+        "checkAlerts": "Kontrollera tillstånd nu",
+        "alertsChecked": "Tillståndskontroll klar: {{opened}} ärenden öppnade, {{resolved}} lösta.",
+        "alertsCheckedRecorded": "{{recorded}} tillstånd registrerades utan ärende eftersom ingen larmregel matchade dem. Lägg till en larmregel nedan och kör kontrollen igen.",
+        "alertsSaved": "Larmsignalerna har sparats.",
+        "alertsHelp": "Signalerna för uppdateringar och sårbarheter kräver de antal som Action1 rapporterar, vilka slutpunktslistan bara samlar in när antal för korrigeringar är aktiverat.",
+        "capabilitiesHelp": "Slutpunkter i mappade organisationer synkroniseras med sin installerade programvara, en omgång slutpunkter per körning. Fjärrskrivbord öppnar en Action1-webbsession för Windows-slutpunkter.",
+        "selectedClient": "den valda kunden"
       }
     },
     "sso": {
@@ -3600,7 +3940,6 @@
           "resetChallenge": "Återställ verifieringsuppgift",
           "revoke": "Återkalla",
           "saveDomains": "Spara domäner",
-          "saving": "Sparar…",
           "verify": "Verifiera"
         },
         "addDomainLabel": "Lägg till inloggningsdomän",
@@ -3688,10 +4027,12 @@
             "description": "Tillåt snabbåtgärder för svar som är synliga för kunden.",
             "label": "Svara kontakten"
           },
-          "saveChanges": "Spara ändringar",
           "saveDraft": "Spara utkast",
-          "saving": "Sparar…",
-          "teamsActive": "Teams är aktivt"
+          "teamsActive": "Teams är aktivt",
+          "changeStatus": {
+            "label": "Ändra status",
+            "description": "Tillåt snabbåtgärder för att ändra ärendestatus."
+          }
         },
         "capabilities": {
           "activityNotifications": {
@@ -3699,7 +4040,7 @@
             "label": "Aktivitetsaviseringar"
           },
           "channelBot": {
-            "description": "Tillåt att roboten svarar när den @omnämns i teamkanaler. Robotsvar (inklusive ärendedetaljer) är synliga för alla kanalmedlemmar.",
+            "description": "Tillåt boten att svara vid @omnämnanden och skicka proaktiva interaktiva ärendekort i teamkanaler. Kanalmeddelanden och ärendedetaljer är synliga för alla kanalmedlemmar.",
             "label": "Kanalrobot"
           },
           "groupChatBot": {
@@ -3794,6 +4135,10 @@
           "slaRisk": {
             "description": "Avisera tekniker när SLA-risktrösklar nås.",
             "label": "SLA-risk"
+          },
+          "newTicket": {
+            "label": "Nya ärenden",
+            "description": "Meddela tekniker när nya ärenden skapas."
           }
         },
         "package": {
@@ -3894,9 +4239,53 @@
             "package": "Generera Teams-appens paket innan du kör validering av hela flödet.",
             "baseUrl": "Generera Teams-paketet igen med en nåbar bas-URL.",
             "botEnv": "Konfigurera TEAMS_BOT_APP_ID, TEAMS_BOT_APP_TENANT_ID och TEAMS_BOT_APP_PASSWORD.",
+            "botProfile": "Välj en Microsoft-profil med klient-ID, katalog-ID (tenant) och klienthemlighet för Teams under Inställningar -> Integrationer -> Microsoft.",
+            "botProfileManifest": "Generera om Teams-appens paket så att dess robot-ID matchar den Microsoft-profil som har valts för Teams.",
             "userLinkage": "Länka ditt Microsoft-konto i dina profilinställningar.",
             "conversationReference": "Öppna AlgaPSA-roboten i Teams och skicka ett meddelande först. Försök sedan igen.",
             "deliveryFailure": "Granska det senaste Teams-leveransfelet och försök igen när orsaken har åtgärdats."
+          },
+          "channelReadiness": {
+            "title": "Kanalberedskap och testärendekort",
+            "description": "Verifiera kanalbotens konfiguration och Graph-behörigheter för kanalidentifiering och skicka ett interaktivt testärendekort till en Teams-kanal.",
+            "check": "Kontrollera kanalberedskap",
+            "checking": "Kontrollerar...",
+            "error": "Det gick inte att kontrollera Teams-kanalberedskapen",
+            "channelBotEnabled": "Kanalbot aktiverad",
+            "channelBotDisabled": "Kanalbot inaktiverad",
+            "installedChannels": "{{count}} installerade kanaler",
+            "noInstalledChannels": "Inga installerade kanaler ännu",
+            "permissionsTitle": "Graph-behörigheter för kanalidentifiering",
+            "remediationTitle": "Nästa steg"
+          },
+          "channelTest": {
+            "loadChannels": "Läs in kanaler",
+            "refreshChannels": "Uppdatera kanaler",
+            "loadingChannels": "Läser in kanaler...",
+            "channelLabel": "Målkanal i Teams",
+            "channelPlaceholder": "Välj en Teams-kanal",
+            "unnamedChannel": "Teams-kanal",
+            "sendButton": "Skicka testärendekort",
+            "sending": "Skickar...",
+            "botInstalledBadge": "Bot installerad",
+            "notInstalledBadge": "App inte installerad",
+            "notInstalledHint": "Installera AlgaPSA Teams-appen i detta team innan du skickar proaktiva ärendekort till kanalen.",
+            "empty": "Inga Teams-kanaler hittades ännu. Installera AlgaPSA-appen i ett team eller bevilja Team.ReadBasic.All och Channel.ReadBasic.All och uppdatera kanalerna.",
+            "errors": {
+              "loadChannels": "Det gick inte att läsa in Microsoft Teams-kanaler",
+              "sendCard": "Det gick inte att skicka Teams testärendekort"
+            },
+            "result": {
+              "sent": "Teams testärendekort skickat.",
+              "sentToChannel": "Teams testärendekort skickat till {{channel}}.",
+              "failed": "Teams testärendekort misslyckades.",
+              "integrationInactive": "Aktivera Teams-integrationen innan du skickar ett testärendekort.",
+              "capabilityDisabled": "Aktivera kanalbotfunktionen innan du skickar ett testärendekort.",
+              "missingChannelId": "Välj en Teams-kanal innan du skickar ett testärendekort.",
+              "duplicateDelivery": "Testärendekortet hoppades över som en dubblettleverans.",
+              "eeUnavailable": "Microsoft Teams-integrationen är endast tillgänglig i Enterprise Edition.",
+              "skipped": "Teams testärendekort hoppades över."
+            }
           }
         },
         "meetings": {
@@ -3923,7 +4312,8 @@
         },
         "botCredentialsBanner": {
           "hint": "Kör diagnostiken nedan för detaljer.",
-          "message": "Teams-roboten kan inte svara: robotanslutningens autentiseringsuppgifter (TEAMS_BOT_APP_ID / TEAMS_BOT_APP_TENANT_ID / TEAMS_BOT_APP_PASSWORD) är inte konfigurerade på servern."
+          "message": "Teams-roboten kan inte svara: robotanslutningens autentiseringsuppgifter (TEAMS_BOT_APP_ID / TEAMS_BOT_APP_TENANT_ID / TEAMS_BOT_APP_PASSWORD) är inte konfigurerade på servern.",
+          "profileMessage": "Teams-roboten kan inte svara: Microsoft-profilen som valts för Teams tillhandahåller inga robotuppgifter. Välj en profil med klient-ID, katalog-ID (tenant) och klienthemlighet."
         },
         "wizard": {
           "title": "Guidad Teams-konfiguration",
@@ -3943,7 +4333,8 @@
             "permissionGranted": "Beviljad",
             "permissionMissing": "Saknas",
             "bot": "Validera Bot Framework-anslutning",
-            "botOk": "Bot Framework-autentiseringsuppgifterna är giltiga ({{appId}})."
+            "botOk": "Bot Framework-autentiseringsuppgifterna är giltiga ({{appId}}).",
+            "channelDiscoveryTitle": "Behörigheter för kanalidentifiering (för Teams-kanalaviseringar)"
           },
           "activationBlocked": "Validera Microsoft-profilen ovan innan du aktiverar Teams.",
           "step": {
@@ -4017,7 +4408,8 @@
             "customer_reply": "Kundsvar",
             "approval_request": "Begäran om godkännande",
             "escalation": "Eskalering",
-            "sla_risk": "SLA-risk"
+            "sla_risk": "SLA-risk",
+            "new_ticket": "Nytt ärende"
           }
         },
         "auditLog": {
@@ -4276,7 +4668,6 @@
           "reconnect": "Återanslut Xero",
           "refresh": "Uppdatera",
           "saveCredentials": "Spara Xero-autentiseringsuppgifter",
-          "saving": "Sparar…",
           "retryDisconnect": "Försök koppla från igen",
           "forceFinalizeDisconnect": "Tvinga slutförande",
           "replaceCredentials": "Ersätt autentiseringsuppgifter"
@@ -4460,6 +4851,28 @@
           "prerequisite": "Konfigurera Microsoft Teams-integrationen först – Teams Phone återanvänder dess Microsoft-profil.",
           "label": "Teams Phone"
         },
+        "zoomPhone": {
+          "label": "Zoom Phone",
+          "description": "Logga Zoom Phone-samtal, identifiera uppringare och skapa ärenden från röstmeddelanden.",
+          "accountId": "Konto-ID",
+          "clientId": "Klient-ID",
+          "clientSecret": "Klienthemlighet",
+          "webhookSecret": "Hemlig webhook-token",
+          "eventUrl": "URL för händelseaviseringar",
+          "copy": "Kopiera",
+          "copied": "URL:en har kopierats",
+          "scopes": "Obligatoriska behörighetsomfång",
+          "test": "Testa",
+          "connect": "Anslut",
+          "disconnect": "Koppla från",
+          "passed": "Ansluten till Zoom Phone.",
+          "voicemail": "Skapa ärenden för matchade röstmeddelanden",
+          "badCredentials": "Kontrollera konto-ID, klient-ID och hemligheter.",
+          "missingScopes": "Bevilja de behörighetsomfång som krävs för Zoom Phone.",
+          "requestFailed": "Begäran misslyckades. Försök igen.",
+          "permission": "Du behöver behörighet att hantera systeminställningar.",
+          "heading": "Zoom Phone · OAuth mellan servrar"
+        },
         "threecx": {
           "label": "3CX",
           "description": "Registrera 3CX-samtal som interaktioner och identifiera uppringare i 3CX-klienten via CRM-mallen.",
@@ -4542,6 +4955,53 @@
             "cancel": "Avbryt",
             "save": "Skapa kontakt"
           }
+        },
+        "yeastar": {
+          "label": "Yeastar",
+          "description": "Registrerar Yeastar P-Series-samtal som interaktioner, visar uppringaren för den tekniker vars anknytning ringer och ringer upp från AlgaPSA.",
+          "permission": "Du behöver behörighet för systeminställningar för att hantera Yeastar-integrationen.",
+          "copy": "Kopiera",
+          "tierRequired": "Yeastar-telefoni kräver Pro-abonnemanget.",
+          "pbx": {
+            "title": "PBX-API",
+            "help": "Skapa en API-app i telefonväxeln under ”Integrations” → ”API” och klistra in dess Client ID och Client Secret här. Inspelningar, anknytningsmappningen och klicka-för-att-ringa kräver att AlgaPSA når PBX-adressen.",
+            "baseUrl": "PBX-adress",
+            "clientId": "Klient-ID",
+            "clientSecret": "Klienthemlighet",
+            "replaceSecret": "Ersätt",
+            "save": "Spara autentiseringsuppgifter",
+            "test": "Testa anslutning",
+            "clear": "Ta bort",
+            "connected": "Ansluten",
+            "lastChecked": "Senast kontrollerad",
+            "notConnectedHint": "Anslut PBX-API:et ovan för att använda funktionen.",
+            "unreachable": "AlgaPSA kunde inte nå PBX-adressen. Samtal registreras fortfarande via webhooken, men inspelningar, anknytningsmappningen och klicka-för-att-ringa kräver att våra servrar når telefonväxeln.",
+            "refused": "Telefonväxeln avvisade dessa uppgifter. Kontrollera API-appens Client ID och Client Secret."
+          },
+          "webhook": {
+            "title": "Händelseutskick via webhook",
+            "help": "Lägg till en Webhook Event Push i telefonväxeln under ”Integrations” → ”API” med den här URL:en och metoden POST, välj händelserna ”Call Status Changed” och ”Call End Details”, klistra in den signeringshemlighet som växeln skapade nedan och tryck på ”Test” i växeln.",
+            "url": "Webhook-URL",
+            "secret": "Signeringshemlighet från telefonväxeln",
+            "save": "Spara signeringshemlighet",
+            "verified": "Verifierad",
+            "notVerified": "Inte verifierad än",
+            "verifiedAt": "Verifierad",
+            "awaiting": "Väntar på den första signerade händelsen från telefonväxeln.",
+            "callStatusMonitor": "Kort i realtid kräver att ”Call Status Monitor” är aktiverat på växelns trunkar. Utan det registreras samtal fortfarande när de avslutas, men ingen ser kortet för inkommande samtal."
+          },
+          "extensions": {
+            "title": "Anknytningar",
+            "sync": "Synkronisera från PBX",
+            "lastSync": "Senaste synkronisering",
+            "empty": "Inga anknytningar har synkroniserats ännu.",
+            "emptyAfterSync": "Telefonväxeln returnerade inga anknytningar; kontrollera API-appens behörigheter.",
+            "extension": "Anknytning",
+            "pbxUser": "PBX-användare",
+            "algaUser": "AlgaPSA-användare",
+            "unmapped": "Inte mappad",
+            "auto": "matchad via e-post"
+          }
         }
       },
       "subscriptionExpires": "Prenumerationen förnyas före",
@@ -4559,11 +5019,25 @@
         "resolved": "Löst"
       },
       "callsPanel": {
-        "title": "Samtal"
+        "title": "Samtal",
+        "errors": {
+          "chooseClient": "Kontakten är inte kopplad till någon kund. Välj en kund i stället.",
+          "assignToLink": "Tilldela samtalet till en kund innan du länkar ett ärende.",
+          "ticketClient": "Välj ett ärende för samma kund som samtalet.",
+          "actionDenied": "Du har inte behörighet att utföra den här åtgärden.",
+          "changed": "Posten är inte längre tillgänglig. Uppdatera listan och försök igen.",
+          "partyMismatch": "Kunden eller kontakten i interaktionen stämmer inte med samtalet. Rätta interaktionen och försök igen.",
+          "alreadyLinked": "Samtalets interaktion är redan kopplad till ett ärende.",
+          "failed": "Begäran misslyckades. Försök igen.",
+          "permission": "Du har inte behörighet att skapa ärenden.",
+          "assign": "Koppla samtalet till en kund innan du skapar ett ärende.",
+          "board": "Ange en standardtavla och en öppen status för ärenden.",
+          "priority": "Ange en standardprioritet för standardtavlan."
+        }
       },
       "recentCalls": {
         "title": "Senaste samtal",
-        "description": "Registreras efter varje avslutat samtal – Microsoft Graph publicerar samtalsposter i efterhand, så detta är historik och inte ett realtidsflöde.",
+        "description": "Samtal visas här när de har avslutats.",
         "empty": "Inga samtal har registrerats ännu.",
         "createTicket": "Skapa ärende",
         "openTicket": "Öppna ärende",
@@ -4575,6 +5049,7 @@
         "title": "Samtal som behöver kopplas",
         "description": "Nummer som vi inte kunde matcha och nummer som delas av flera kontakter. När du kopplar ett samtal placeras det på rätt tidslinje.",
         "empty": "Alla registrerade samtal har kopplats.",
+        "restricted": "Du har inte behörighet att visa samtal som behöver kopplas.",
         "assignTo": "Tilldela till",
         "searchPlaceholder": "Sök kontakter och kunder…",
         "noTargets": "Inga matchande kontakter eller kunder.",
@@ -4596,6 +5071,20 @@
           "queue": "En kö för nummer utan matchning eller med flera möjliga matchningar, så att inget samtal kopplas genom gissningar.",
           "providers": "Teams Phone idag. Framtida leverantörer ansluts till samma samtalskärna."
         }
+      },
+      "softphoneLink": {
+        "title": "Softphone-länk",
+        "description": "Klistra in detta i telefonisystemets inställning ”öppna URL vid svar”. Den öppnar en färdig ärendevy med uppringaren redan uppslagen. Fungerar med vilket telefonisystem som helst, anslutet här eller inte.",
+        "copy": "Kopiera",
+        "copied": "Kopierat",
+        "hint": "Byt ut {number} mot den platshållare som ditt telefonisystem använder för uppringarens nummer. Du kan även lägga till &callId= och &direction=inbound."
+      },
+      "autoTicketKinds": {
+        "legend": "Vilka samtal",
+        "answered_incoming": "Besvarade inkommande samtal",
+        "missed": "Missade samtal",
+        "outgoing": "Utgående samtal",
+        "none": "Så länge ingen ruta är markerad skapar inget samtal ett ärende automatiskt."
       }
     },
     "qbd": {
@@ -4649,6 +5138,173 @@
           "nonInventory": "Icke-lagerförd artikel",
           "inventory": "Lagerförd artikel"
         }
+      }
+    },
+    "salesbuildr": {
+      "proFeature": {
+        "description": "Salesbuildr-integrationen finns i Enterprise Edition."
+      },
+      "title": "Salesbuildr",
+      "description": "AlgaPSA skickar kunder, kontakter, produkter med priser och lagernivåer till ditt Salesbuildr-konto. Inget läses tillbaka utom för att matcha poster.",
+      "loading": "Läser in Salesbuildr-inställningar...",
+      "connection": {
+        "active": "Ansluten",
+        "inactive": "Inte ansluten",
+        "host": "Salesbuildr-adress",
+        "hostHelp": "Din Salesbuildr-adress, till exempel https://yourcompany.salesbuildr.com, eller https://yourcompany.eu1-salesbuildr.com för EU-konton. Du kan också klistra in API-adressen som slutar med /public-api.",
+        "apiKey": "API-nyckel",
+        "apiKeyStored": "En nyckel är sparad. Ange en ny för att ersätta den.",
+        "apiKeyHelp": "Skapa en nyckel för det offentliga API:et i Salesbuildr. Den sparas som en hemlighet och visas aldrig igen.",
+        "saved": "Anslutningen har sparats. Testa den för att slå på integrationen.",
+        "test": "Testa anslutningen",
+        "tested": "Ansluten. AlgaPSA letar nu efter matchande poster.",
+        "disconnect": "Koppla från",
+        "disconnected": "Salesbuildr är frånkopplat.",
+        "disconnectTitle": "Vill du koppla från Salesbuildr?",
+        "disconnectMessage": "API-nyckeln tas bort och synkroniseringen upphör. Posterna i Salesbuildr ändras inte, och länkarna behålls om du ansluter samma konto igen."
+      },
+      "phases": {
+        "client": "Företag",
+        "contact": "Kontakter",
+        "service": "Produkter",
+        "stock": "Lager"
+      },
+      "status": {
+        "title": "Synkroniseringsstatus",
+        "running": "En synkronisering pågår eller börjar strax.",
+        "lastRun": "Senaste körning {{time}}: {{result}}",
+        "never": "Ingen synkronisering har körts ännu.",
+        "syncNow": "Synkronisera nu",
+        "queued": "Synkroniseringen börjar strax.",
+        "partialHelp": "Den senaste körningen avbröts i förtid, oftast på grund av Salesbuildrs gräns för antal anrop. Nästa körning fortsätter där den slutade.",
+        "states": {
+          "idle": "inte startad",
+          "running": "pågår",
+          "completed": "slutförd",
+          "partial": "delvis slutförd",
+          "failed": "misslyckad"
+        },
+        "outcomes": {
+          "ok": "Slutfört",
+          "partial": "Delvis slutfört",
+          "failed": "Misslyckades",
+          "skipped": "Inte körd"
+        },
+        "columns": {
+          "type": "Typ",
+          "result": "Resultat",
+          "checked": "Kontrollerade",
+          "sent": "Skickade",
+          "attention": "Behöver åtgärdas",
+          "finished": "Klar"
+        }
+      },
+      "setup": {
+        "help": "Granska matchningarna nedan först. Inget skapas eller ändras i Salesbuildr förrän du slutför konfigurationen.",
+        "finish": "Slutför konfigurationen",
+        "finished": "Konfigurationen är slutförd. Den första fullständiga synkroniseringen börjar strax.",
+        "finishTitle": "Slutföra konfigurationen och börja synkronisera?",
+        "finishMessage": "AlgaPSA skapar nya poster i Salesbuildr ({{create}}) och uppdaterar dem du har länkat. Matchningar som väntar på granskning ({{review}}) skickas inte förrän du har bestämt dig."
+      },
+      "settings": {
+        "title": "Synkroniseringsinställningar",
+        "description": "Vad som skickas till Salesbuildr och hur ofta.",
+        "interval": "Synkronisera var",
+        "intervalOption": "{{minutes}}:e minut",
+        "defaultCategory": "Standardkategori i Salesbuildr",
+        "defaultCategoryHelp": "Salesbuildr kräver en kategori för varje ny produkt. Läs in listan för att välja en, och om du vill en annan för varje AlgaPSA-kategori.",
+        "noCategory": "Ingen standardkategori",
+        "useDefault": "Använd standardkategorin",
+        "loadCategories": "Läs in kategorier",
+        "includeServices": "Skicka även tjänster",
+        "includeServicesHelp": "Tjänster skickas som produkter. Tjänster med fast pris markeras som månatliga.",
+        "stock": "Skicka lagernivåer",
+        "stockHelp": "För produkter med lagerhållning. Reserverat och spärrat lager räknas inte, och inte heller lager som förvaras åt en kund.",
+        "mode": "Så skickas lagret",
+        "modeTotal": "En summa för de valda platserna",
+        "modePerLocation": "Separat för varje plats",
+        "locationIdsHelp": "Salesbuildr listar inte sina platser, så fråga Salesbuildr efter ID för var och en. Platser utan ID skickas inte.",
+        "locationIdPlaceholder": "Plats-ID i Salesbuildr",
+        "save": "Spara inställningar",
+        "saved": "Inställningarna har sparats."
+      },
+      "records": {
+        "title": "Postmappning",
+        "description": "Hur AlgaPSA-poster är länkade till Salesbuildr. Ändringar gäller från nästa synkronisering.",
+        "counts": "Länkade: {{linked}} · Väntar på att skickas: {{pending}} · Att granska: {{review}} · Problem: {{failed}} · Undantagna: {{excluded}}",
+        "search": "Sök på namn",
+        "empty": "Inga matchande poster.",
+        "companyNumberNote": "Salesbuildr kräver ett företagsnummer och visar inte det nuvarande. När du länkar ett företag ersätts dess nummer med ett från AlgaPSA.",
+        "confirmAll": "Bekräfta alla entydiga matchningar",
+        "confirmedCount": "Bekräftade matchningar: {{confirmed}}.",
+        "saved": "Sparat. Det gäller från nästa synkronisering.",
+        "filters": {
+          "all": "Alla poster",
+          "review": "Att granska",
+          "pending": "Väntar på att skickas",
+          "linked": "Länkade",
+          "attention": "Behöver åtgärdas",
+          "excluded": "Undantagna"
+        },
+        "columns": {
+          "name": "AlgaPSA-post",
+          "match": "Salesbuildr-post",
+          "status": "Status",
+          "actions": "Åtgärder"
+        },
+        "statuses": {
+          "proposed": "Granska matchning",
+          "create": "Skapas",
+          "confirmed": "Länkas",
+          "excluded": "Undantagen",
+          "synced": "Synkroniserad",
+          "error": "Har problem",
+          "inactive": "Inaktiv i Salesbuildr"
+        },
+        "actions": {
+          "confirm": "Bekräfta",
+          "create": "Skapa i Salesbuildr",
+          "exclude": "Undanta",
+          "include": "Ta med igen",
+          "change": "Välj en annan",
+          "retry": "Försök igen"
+        },
+        "issues": {
+          "no_price": "Inget pris gäller i dag i din standardvaluta, så produkten erbjuds inte.",
+          "no_category": "Välj en standardkategori i Salesbuildr innan produkten kan skapas."
+        },
+        "stockIssues": {
+          "no_cost": "Lagret skickas inte: produkten har ingen kostnad i din standardvaluta.",
+          "rejected": "Salesbuildr nekade lageruppdateringen. Ett nytt försök görs vid nästa synkronisering."
+        },
+        "dialog": {
+          "title": "Länka {{name}}",
+          "help": "Sök i Salesbuildr och välj posten som den här ska länkas till.",
+          "search": "Sök i Salesbuildr",
+          "noResults": "Inget hittades.",
+          "select": "Länka"
+        }
+      },
+      "errors": {
+        "not_configured": "Salesbuildr är inte konfigurerat ännu.",
+        "invalid_host": "Ange en adress som https://yourcompany.salesbuildr.com eller https://yourcompany.eu1-salesbuildr.com.",
+        "invalid_settings": "Inställningarna är inte giltiga. Kontrollera att minst en lagerplats är vald.",
+        "missing_api_key": "Ange API-nyckeln för Salesbuildr. En annan adress behöver en egen nyckel.",
+        "unauthorized": "Salesbuildr nekade API-nyckeln.",
+        "forbidden": "Du har inte behörighet att göra detta, eller så saknar API-nyckeln åtkomst.",
+        "not_found": "Posten finns inte längre i Salesbuildr.",
+        "rate_limited": "Salesbuildr begränsar antalet anrop. Försök igen om några minuter.",
+        "rejected": "Salesbuildr nekade posten.",
+        "unavailable": "Det gick inte att nå Salesbuildr.",
+        "address_refused": "Salesbuildr-adressen leder inte till en offentlig internetadress.",
+        "bad_response": "Salesbuildr skickade ett svar som AlgaPSA inte kunde läsa.",
+        "conflict": "Den här Salesbuildr-posten är redan länkad till en annan post.",
+        "already_running": "En synkronisering pågår fortfarande. Försök igen när den är klar.",
+        "configuration_changed": "Anslutningen ändrades under testet. Testa den igen.",
+        "inactive": "Testa anslutningen först.",
+        "tier": "Salesbuildr kräver Pro-planen.",
+        "cancelled": "Begäran avbröts.",
+        "internal": "Något gick fel. Försök igen."
       }
     }
   },
@@ -4766,6 +5422,7 @@
       "contentRequired": "CSV-innehåll krävs"
     },
     "clientLookup": {
+      "permissionDenied": "Du har inte behörighet att skapa kontakter för den här kunden",
       "contactWithoutClient": "En kontakt med den här e-postadressen finns redan i systemet utan kundtilldelning",
       "emailOnAnotherClient": "Den här e-postadressen är redan kopplad till en annan kund",
       "emailOnAnotherClientNamed": "Den här e-postadressen är redan kopplad till {{clientName}}"
@@ -4773,23 +5430,6 @@
     "quickbooksDesktop": {
       "viewSettingsPermission": "Användaren har inte behörighet att visa integrationsinställningar",
       "manageIntegrationsPermission": "Användaren har inte behörighet att hantera integrationsinställningar"
-    }
-  },
-  "telephony": {
-    "incomingCall": {
-      "title": "Inkommande samtal",
-      "unknownCaller": "Okänd uppringare",
-      "noNumber": "Dolt nummer",
-      "extension": "Ringer anknytning {{dn}}",
-      "openTickets": "Öppna ärenden",
-      "recentInteractions": "Senaste interaktioner",
-      "openContact": "Öppna kontakt",
-      "openClient": "Öppna kund",
-      "newTicket": "Nytt ärende",
-      "createContact": "Skapa kontakt",
-      "dismiss": "Avfärda",
-      "answer": "Svara",
-      "answerFailed": "PBX kunde inte besvara samtalet"
     }
   }
 }

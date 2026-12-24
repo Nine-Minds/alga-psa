@@ -14,6 +14,7 @@
   },
   "errors": {
     "permissions": {
+      "descriptionImages": "Toestemming geweigerd: u mag deze afbeeldingen in de taakbeschrijving niet gebruiken.",
       "createProject": "Toestemming geweigerd: het project kan niet worden aangemaakt",
       "readProject": "Toestemming geweigerd: het project kan niet worden gelezen",
       "updateProject": "Toestemming geweigerd: het project kan niet worden bijgewerkt",

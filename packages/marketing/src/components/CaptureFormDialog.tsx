@@ -166,7 +166,7 @@ export function CaptureFormDialog({
             onClick={() => void submit()}
             disabled={!valid || saving}
           >
-            {item ? t('marketing.dialogs.save', 'Save') : t('marketing.dialogs.create', 'Create')}
+            {item ? t('common:actions.saveChanges') : t('marketing.dialogs.create', 'Create')}
           </Button>
         </div>
       </div>

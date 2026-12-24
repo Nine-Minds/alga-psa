@@ -4,9 +4,9 @@ import { tenantDb, withTransaction } from '@alga-psa/db';
 import type { IProject, IUser, IUserWithRoles, ProjectPhaseStatus, ProjectWithPhases } from '@alga-psa/types';
 import { permissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
-import { createProjectReadDecider } from './projectReadAuthorization';
+import { createProjectReadAuthorizer } from './projectReadAuthorization';
+import { authorizeAndProjectProjectRecords, isProjectChildFieldRedacted, isWholeProjectRedacted, projectRecord, type ProjectReadDecision } from './projectReadProjection';
 import { tenantScopedTable } from './tenantScopedTable';
-import { projectReadableRecord } from '@alga-psa/authorization/recordProjection';
 
 // Plain (non-'use server') helpers behind the project read actions. They are not server actions
 // themselves, so nothing here is callable from the browser: a caller supplies the authenticated
@@ -53,10 +53,10 @@ export async function decideAuthorizedProjects<T extends Partial<IProject>>(
     return [];
   }
 
-  const decide = await createProjectReadDecider(trx, tenant, user);
+  const decide = await createProjectReadAuthorizer(trx, tenant, user, 'read');
   const decisions = await Promise.all(projects.map((project) => decide(project)));
   return projects.flatMap((project, index) =>
-    decisions[index].allowed ? [{ project, redactedFields: decisions[index].redactedFields }] : []
+    decisions[index]?.allowed ? [{ project, redactedFields: decisions[index].redactedFields ?? [] }] : []
   );
 }
 
@@ -71,11 +71,12 @@ export async function filterAuthorizedProjects<T extends Partial<IProject>>(
   user: IUserWithRoles,
   projects: T[]
 ): Promise<T[]> {
-  const authorized = await decideAuthorizedProjects(trx, tenant, user, projects);
-  return authorized.flatMap(({ project, redactedFields }) => {
-    const readable = projectReadableRecord('project', project, redactedFields);
-    return readable ? [readable] : [];
-  });
+  if (projects.length === 0) {
+    return [];
+  }
+
+  const authorizeProjectRead = await createProjectReadAuthorizer(trx, tenant, user);
+  return authorizeAndProjectProjectRecords<T>(projects, authorizeProjectRead);
 }
 
 
@@ -83,7 +84,7 @@ export async function filterAuthorizedProjects<T extends Partial<IProject>>(
  * All projects the user may read, each with its phases and their statuses. The body of the
  * `getProjectsWithPhases` action, shared with the batched reference-list loader so both return
  * exactly the same thing for the same user: a `project:read` denial comes back as a permission
- * error, and the list is narrowed by `filterAuthorizedProjects`. Other failures throw.
+ * error, and the list is narrowed by the per-project read authorizer (whole-redacted projects dropped, redacted fields blanked). Other failures throw.
  */
 export async function loadProjectsWithPhases(
   knex: Knex,
@@ -152,22 +153,40 @@ export async function loadProjectsWithPhases(
       phasesByProject.set(phase.project_id, list);
     }
 
-    const authorizedProjects = await filterAuthorizedProjects(
-      trx,
-      tenant,
-      user as IUserWithRoles,
-      projects as Array<Partial<IProject>>
-    ) as Array<{
+    const authorizeProjectRead = await createProjectReadAuthorizer(trx, tenant, user as IUserWithRoles);
+    const projectRows = projects as Array<Partial<IProject>>;
+    const projectDecisions = await Promise.all(projectRows.map((project) => authorizeProjectRead(project)));
+    const authorizedProjects = projectRows.flatMap((project, index) => {
+      const decision = projectDecisions[index];
+      return decision?.allowed && !isWholeProjectRedacted(decision.redactedFields ?? [])
+        ? [{ ...projectRecord(project, decision.redactedFields ?? []), __decision: decision }]
+        : [];
+    }) as Array<{
       project_id: string;
       project_name: string;
       is_inactive: boolean;
+      __decision: ProjectReadDecision;
     }>;
 
     return authorizedProjects.map((p) => ({
       project_id: p.project_id,
-      project_name: p.project_name,
+      project_name: p.project_name ?? '',
       is_inactive: p.is_inactive,
-      phases: phasesByProject.get(p.project_id) || [],
+      phases: (phasesByProject.get(p.project_id) || []).flatMap((phase) => {
+        if (isProjectChildFieldRedacted(p.__decision.redactedFields, 'project_phases', 'phase_name')) return [];
+        return [{
+          ...phase,
+          wbs_code: isProjectChildFieldRedacted(p.__decision.redactedFields, 'project_phases', 'wbs_code') ? '' : phase.wbs_code,
+          statuses: isProjectChildFieldRedacted(p.__decision.redactedFields, 'project_status_mappings', 'custom_name')
+            || isProjectChildFieldRedacted(p.__decision.redactedFields, 'statuses', 'name')
+            || isProjectChildFieldRedacted(p.__decision.redactedFields, 'standard_statuses', 'name')
+            ? [] : phase.statuses.map((status) =>
+              isProjectChildFieldRedacted(p.__decision.redactedFields, 'statuses', 'is_closed')
+                || isProjectChildFieldRedacted(p.__decision.redactedFields, 'standard_statuses', 'is_closed')
+                ? { ...status, is_closed: false } : status
+            ),
+        }];
+      }),
     }));
   });
 }

@@ -3,6 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { shouldSkipApiKeyAuth } from 'server/src/middleware';
 
 describe('shouldSkipApiKeyAuth', () => {
+  it('delegates only a single call audio download to session authentication', () => {
+    const path = '/api/telephony/call-recordings/';
+    expect(shouldSkipApiKeyAuth(path + 'artifact-id')).toBe(true);
+    expect(shouldSkipApiKeyAuth(path)).toBe(false);
+    expect(shouldSkipApiKeyAuth(path + 'artifact-id/extra')).toBe(false);
+  });
+
   it('lets recipient-bound attachment links authenticate in their session-aware handler', () => {
     expect(shouldSkipApiKeyAuth('/api/ticket-comment-attachments/download')).toBe(true);
     expect(shouldSkipApiKeyAuth('/api/ticket-comment-attachments/download-malicious')).toBe(false);
@@ -100,6 +107,12 @@ describe('shouldSkipApiKeyAuth', () => {
 
   it('allows the email watch refresh route to use session auth', () => {
     expect(shouldSkipApiKeyAuth('/api/email/refresh-watch')).toBe(true);
+  });
+
+  it('lets IMAP maintenance routes authenticate their own browser session', () => {
+    expect(shouldSkipApiKeyAuth('/api/email/imap/resync')).toBe(true);
+    expect(shouldSkipApiKeyAuth('/api/email/imap/reconnect')).toBe(true);
+    expect(shouldSkipApiKeyAuth('/api/email/imap')).toBe(false);
   });
 
   it('allows workflow run APIs to use MSP session auth', () => {

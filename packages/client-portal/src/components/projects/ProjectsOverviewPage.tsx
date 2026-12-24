@@ -5,9 +5,9 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { getClientProjects } from '@alga-psa/client-portal/actions';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Search, XCircle, ExternalLink } from 'lucide-react';
+import { XCircle, ExternalLink } from 'lucide-react';
 import { IProject } from '@alga-psa/types';
 import { ColumnDefinition } from '@alga-psa/types';
 import { formatDateOnly } from '@alga-psa/core';
@@ -148,15 +148,14 @@ export default function ProjectsOverviewPage() {
       {/* Filters */}
       <div className="flex items-center gap-4">
           <div className="relative w-64 shrink-0">
-            <Input
+            <SearchInput
               id="project-search-input"
-              type="text"
               placeholder={t('searchPlaceholder')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-10"
+              onClear={() => setSearchQuery('')}
+              className="w-full h-9 text-sm"
             />
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
           </div>
 
           <select
@@ -166,11 +165,11 @@ export default function ProjectsOverviewPage() {
             onChange={(e) => setStatusFilter(e.target.value)}
           >
             <option value="all">{t('allStatuses')}</option>
-            <option value="open">All Open Projects</option>
-            <option value="closed">All Closed Projects</option>
+            <option value="open">All open projects</option>
+            <option value="closed">All closed projects</option>
             <option value="planning">Planning</option>
-            <option value="in progress">In Progress</option>
-            <option value="on hold">On Hold</option>
+            <option value="in progress">In progress</option>
+            <option value="on hold">On hold</option>
             <option value="completed">Completed</option>
             <option value="cancelled">Cancelled</option>
           </select>

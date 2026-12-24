@@ -47,6 +47,7 @@
     "daysRemaining": "Noch {{count}} {{unit}}"
   },
   "features": {
+    "clientServiceSummary": "Serviceübersicht für Kunden",
     "integrations": "Integrationen – verbinden Sie Kalender, Teams, Entra und andere externe Dienste",
     "extensions": "Erweiterungen – installieren und verwalten Sie Marketplace-Erweiterungen für Ihren Arbeitsbereich",
     "sso": "Single Sign-On – konfigurieren Sie SSO- und OAuth-Identitätsanbieter für Ihr Team",
@@ -411,8 +412,7 @@
       "pack": "Zu kaufendes Paket",
       "selectPack": "Paket auswählen",
       "save": "Automatisches Aufladen speichern",
-      "saved": "Einstellungen für automatisches Aufladen gespeichert",
-      "saving": "Wird gespeichert…"
+      "saved": "Einstellungen für automatisches Aufladen gespeichert"
     },
     "history": {
       "title": "Nutzungsverlauf",

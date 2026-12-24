@@ -15,12 +15,12 @@ const read = (rel: string) => readFileSync(path.join(root, rel), 'utf8');
 
 /** writer file -> [file that must contain the marker, marker] */
 const PUBLISHED_WRITERS: Record<string, [string, string]> = {
-  // UI: updateClient, createClient, CSV import, markClientInactive/ActiveWithContacts.
+  // UI: updateClient, createClient, markClientInactive/ActiveWithContacts.
   'packages/clients/src/actions/clientActions.ts': ['packages/clients/src/actions/clientActions.ts', "eventType: 'CLIENT_UPDATED'"],
   'packages/clients/src/actions/inboundActions.ts': ['packages/clients/src/actions/inboundActions.ts', 'CLIENT_STATUS_CHANGED'],
   // Merge tombstones the source client; clientMergeActions publishes CLIENT_MERGED (public client.deleted).
   'packages/clients/src/lib/clientMergeEngine.ts': ['packages/clients/src/actions/clientMergeActions.ts', 'CLIENT_MERGED'],
-  'server/src/lib/migrations/appliers/entityAppliers.ts': ['server/src/lib/migrations/appliers/entityAppliers.ts', 'CLIENT_CREATED'],
+  'packages/jobs/src/lib/migrations/apply/entityAppliers.ts': ['packages/jobs/src/lib/migrations/apply/entityAppliers.ts', 'CLIENT_CREATED'],
   'shared/workflow/runtime/actions/businessOperations/clients.ts': ['shared/workflow/runtime/actions/businessOperations/clients.ts', 'CLIENT_ARCHIVED'],
   // REST ClientService.update/create (scanner-invisible: writes through the generic service layer).
 };
@@ -42,7 +42,7 @@ const SILENT_WRITERS: Record<string, string> = {
     'KNOWN GAP: service-request answer mapping updates clients through ClientModel.updateClient (is_inactive is a mappable field) and publishes no client.updated for any field; user-reachable via admin-configured mappings. Follow-up, out of scope for the reactivation fix',
 };
 // ee/temporal-workflows/src/db/tenant-operations.ts and
-// packages/tickets/src/actions/ticketImportActions.ts moved for the same
+// packages/tickets/src/lib/recordsImport/ticketImportReferences.ts moved for the same
 // reason as the two PUBLISHED_WRITERS above: both now create through
 // createClientWithDefaults, so the scanner no longer finds them here either.
 

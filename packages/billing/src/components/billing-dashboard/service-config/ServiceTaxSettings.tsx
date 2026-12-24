@@ -74,7 +74,7 @@ export function ServiceTaxSettings({ service, onUpdate }: ServiceTaxSettingsProp
   const selectOptions = [
     {
       value: '',
-      label: t('serviceTaxSettings.options.nonTaxable', { defaultValue: 'Non-Taxable' }),
+      label: t('serviceTaxSettings.options.nonTaxable', { defaultValue: 'Non-taxable' }),
     }, // Represents null tax_rate_id
     ...taxRateOptions
   ];
@@ -117,7 +117,7 @@ export function ServiceTaxSettings({ service, onUpdate }: ServiceTaxSettingsProp
     <Card className="w-full">
       <CardHeader>
         <CardTitle>
-          {t('serviceTaxSettings.title', { defaultValue: 'Tax Settings' })}
+          {t('serviceTaxSettings.title', { defaultValue: 'Tax settings' })}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -125,7 +125,7 @@ export function ServiceTaxSettings({ service, onUpdate }: ServiceTaxSettingsProp
         <div>
           <CustomSelect
               id="service-tax-rate-select"
-              label={t('serviceTaxSettings.fields.taxRate.label', { defaultValue: 'Tax Rate' })}
+              label={t('serviceTaxSettings.fields.taxRate.label', { defaultValue: 'Tax rate' })}
               options={selectOptions} // Use combined options
               value={taxRateId || ''} // Bind to taxRateId state
               onValueChange={handleTaxRateChange} // Use new handler
@@ -135,7 +135,7 @@ export function ServiceTaxSettings({ service, onUpdate }: ServiceTaxSettingsProp
                       defaultValue: 'Loading rates...',
                     })
                   : t('serviceTaxSettings.fields.taxRate.placeholder', {
-                      defaultValue: 'Select Tax Rate',
+                      defaultValue: 'Select tax rate',
                     })
               }
               disabled={isSaving || isLoadingTaxRates} // Disable while saving or loading
@@ -143,7 +143,7 @@ export function ServiceTaxSettings({ service, onUpdate }: ServiceTaxSettingsProp
           />
           <p className="text-xs text-muted-foreground mt-1">
             {t('serviceTaxSettings.fields.taxRate.help', {
-              defaultValue: "Select 'Non-Taxable' if this service should not be taxed.",
+              defaultValue: "Select 'Non-taxable' if this service should not be taxed.",
             })}
           </p>
         </div>
@@ -170,9 +170,9 @@ export function ServiceTaxSettings({ service, onUpdate }: ServiceTaxSettingsProp
           disabled={isSaving}
         >
           {isSaving
-            ? t('serviceTaxSettings.actions.saving', { defaultValue: 'Saving...' })
+            ? t('common:actions.saving')
             : t('serviceTaxSettings.actions.save', {
-                defaultValue: 'Save Tax Settings',
+                defaultValue: 'Save tax settings',
               })}
         </Button>
       </CardFooter>

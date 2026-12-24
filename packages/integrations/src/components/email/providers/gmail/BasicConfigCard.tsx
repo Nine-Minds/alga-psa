@@ -27,7 +27,7 @@ export function BasicConfigCard({ form, hasAttemptedSubmit, title, description }
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-2">
             <Label htmlFor="providerName">{t('forms.gmail.basic.providerNameLabel', {
-              defaultValue: 'Configuration Name *',
+              defaultValue: 'Configuration name *',
             })}</Label>
             <Input
               id="providerName"
@@ -49,7 +49,7 @@ export function BasicConfigCard({ form, hasAttemptedSubmit, title, description }
 
           <div className="space-y-2">
             <Label htmlFor="mailbox">{t('forms.gmail.basic.mailboxLabel', {
-              defaultValue: 'Gmail Address *',
+              defaultValue: 'Gmail address *',
             })}</Label>
             <Input
               id="mailbox"
@@ -68,7 +68,7 @@ export function BasicConfigCard({ form, hasAttemptedSubmit, title, description }
 
         <div className="space-y-2">
           <Label htmlFor="senderDisplayName">{t('forms.gmail.basic.senderDisplayNameLabel', {
-            defaultValue: 'Sender Display Name',
+            defaultValue: 'Sender display name',
           })}</Label>
           <Input
             id="senderDisplayName"

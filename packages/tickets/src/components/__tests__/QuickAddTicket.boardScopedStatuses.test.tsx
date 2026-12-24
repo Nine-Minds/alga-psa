@@ -432,7 +432,7 @@ describe('QuickAddTicket board-scoped statuses', () => {
     await screen.findByTestId('ticket-quick-add');
 
     fireEvent.click(screen.getByText('Select Board A'));
-    fireEvent.change(screen.getByPlaceholderText('Ticket Title *'), { target: { value: 'Created from Quick Add' } });
+    fireEvent.change(screen.getByPlaceholderText('Ticket title *'), { target: { value: 'Created from Quick Add' } });
     await waitFor(() => expect(screen.getByTestId('ticket-quick-add')).toHaveValue('status-a-default'));
     fireEvent.change(screen.getByTestId('ticket-quick-add'), { target: { value: 'status-a-default' } });
     fireEvent.change(screen.getByTestId('ticket-quick-add-priority'), { target: { value: 'priority-1' } });
@@ -455,7 +455,7 @@ describe('QuickAddTicket board-scoped statuses', () => {
     await screen.findByTestId('ticket-quick-add');
 
     fireEvent.click(screen.getByText('Select Board A'));
-    fireEvent.change(screen.getByPlaceholderText('Ticket Title *'), { target: { value: 'Unassigned from Quick Add' } });
+    fireEvent.change(screen.getByPlaceholderText('Ticket title *'), { target: { value: 'Unassigned from Quick Add' } });
     await waitFor(() => expect(screen.getByTestId('ticket-quick-add')).toHaveValue('status-a-default'));
     fireEvent.change(screen.getByTestId('ticket-quick-add'), { target: { value: 'status-a-default' } });
     fireEvent.change(screen.getByTestId('ticket-quick-add-priority'), { target: { value: 'priority-1' } });

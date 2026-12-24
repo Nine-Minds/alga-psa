@@ -3,9 +3,9 @@
 import React, { useState } from 'react';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@alga-psa/ui/components/Card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@alga-psa/ui/components/Tabs';
-import { Button } from '@alga-psa/ui/components/Button';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { ArrowLeft, Info, Layers, BarChart2, Calendar, AlertCircle } from 'lucide-react';
+import { Info, Layers, BarChart2, Calendar, AlertCircle } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 
 import { TaxCapReadout } from './TaxCapFields';
@@ -33,15 +33,7 @@ export function TaxRateDetailPanel({ taxRate, onBack, isReadOnly = false }: TaxR
       <CardHeader>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-4">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={onBack}
-              id="back-to-tax-rates-button"
-            >
-              <ArrowLeft className="h-4 w-4 mr-2" />
-              {t('taxRateDetail.actions.back', { defaultValue: 'Back to Tax Rates' })}
-            </Button>
+            <BackNav id="back-to-tax-rates-button" onBack={onBack} backTo="taxRates" />
             <div>
               <CardTitle className="flex items-center gap-2">
                 {taxRate.description || taxRate.region_code}
@@ -88,14 +80,14 @@ export function TaxRateDetailPanel({ taxRate, onBack, isReadOnly = false }: TaxR
               <div className="grid grid-cols-2 gap-6">
                 <div className="space-y-1">
                   <p className="text-sm font-medium text-muted-foreground">
-                    {t('taxRateDetail.fields.regionCode', { defaultValue: 'Region Code' })}
+                    {t('taxRateDetail.fields.regionCode', { defaultValue: 'Region code' })}
                   </p>
                   <p className="text-sm">{taxRate.region_code}</p>
                 </div>
                 <div className="space-y-1">
                   <p className="text-sm font-medium text-muted-foreground">
                     {t('taxRateDetail.fields.taxPercentage', {
-                      defaultValue: 'Tax Percentage',
+                      defaultValue: 'Tax percentage',
                     })}
                   </p>
                   <p className="text-sm">{taxRate.tax_percentage}%</p>
@@ -110,7 +102,7 @@ export function TaxRateDetailPanel({ taxRate, onBack, isReadOnly = false }: TaxR
                 </div>
                 <div className="space-y-1">
                   <p className="text-sm font-medium text-muted-foreground">
-                    {t('taxRateDetail.fields.taxType', { defaultValue: 'Tax Type' })}
+                    {t('taxRateDetail.fields.taxType', { defaultValue: 'Tax type' })}
                   </p>
                   <p className="text-sm">
                     {taxRate.tax_type || t('taxRateDetail.values.dash', { defaultValue: '-' })}
@@ -118,13 +110,13 @@ export function TaxRateDetailPanel({ taxRate, onBack, isReadOnly = false }: TaxR
                 </div>
                 <div className="space-y-1">
                   <p className="text-sm font-medium text-muted-foreground">
-                    {t('taxRateDetail.fields.startDate', { defaultValue: 'Start Date' })}
+                    {t('taxRateDetail.fields.startDate', { defaultValue: 'Start date' })}
                   </p>
                   <p className="text-sm">{new Date(taxRate.start_date).toLocaleDateString()}</p>
                 </div>
                 <div className="space-y-1">
                   <p className="text-sm font-medium text-muted-foreground">
-                    {t('taxRateDetail.fields.endDate', { defaultValue: 'End Date' })}
+                    {t('taxRateDetail.fields.endDate', { defaultValue: 'End date' })}
                   </p>
                   <p className="text-sm">
                     {taxRate.end_date
@@ -136,7 +128,7 @@ export function TaxRateDetailPanel({ taxRate, onBack, isReadOnly = false }: TaxR
                 </div>
                 <div className="space-y-1">
                   <p className="text-sm font-medium text-muted-foreground">
-                    {t('taxRateDetail.fields.isComposite', { defaultValue: 'Is Composite' })}
+                    {t('taxRateDetail.fields.isComposite', { defaultValue: 'Is composite' })}
                   </p>
                   <p className="text-sm">
                     {taxRate.is_composite
@@ -146,7 +138,7 @@ export function TaxRateDetailPanel({ taxRate, onBack, isReadOnly = false }: TaxR
                 </div>
                 <div className="space-y-1">
                   <p className="text-sm font-medium text-muted-foreground">
-                    {t('taxRateDetail.fields.isActive', { defaultValue: 'Is Active' })}
+                    {t('taxRateDetail.fields.isActive', { defaultValue: 'Is active' })}
                   </p>
                   <Badge variant={taxRate.is_active ? 'default' : 'outline'}>
                     {taxRate.is_active
@@ -169,7 +161,7 @@ export function TaxRateDetailPanel({ taxRate, onBack, isReadOnly = false }: TaxR
                 <AlertDescription>
                   <p className="font-medium mb-2">
                     {t('taxRateDetail.precedence.title', {
-                      defaultValue: 'Tax Calculation Precedence',
+                      defaultValue: 'Tax calculation precedence',
                     })}
                   </p>
                   <ol className="list-decimal list-inside space-y-1 text-sm">

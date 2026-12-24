@@ -40,6 +40,10 @@
       "types": "./src/lib/*.ts",
       "import": "./dist/lib/*.js",
       "require": "./dist/lib/*.js"
+    },
+    "./lib/recordsImport/*": {
+      "types": "./src/lib/recordsImport/*.ts",
+      "import": "./src/lib/recordsImport/*.ts"
     }
   },
   "scripts": {
@@ -55,6 +59,7 @@
     "@alga-psa/db": "*",
     "@alga-psa/event-bus": "*",
     "@alga-psa/event-schemas": "*",
+    "@alga-psa/reporting": "*",
     "@alga-psa/shared": "*",
     "@alga-psa/types": "*",
     "@alga-psa/ui": "*",

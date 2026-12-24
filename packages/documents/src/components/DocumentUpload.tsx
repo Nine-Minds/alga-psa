@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef } from 'react';
+import { useEffect, useMemo, useState, useRef } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import type { IDocument } from '@alga-psa/types';
 import { Upload, X, FileUp, Check, AlertCircle, Ban, RotateCcw } from 'lucide-react';
@@ -15,6 +15,7 @@ import { formatBytes } from '@alga-psa/core/formatters';
 import { Progress } from '@alga-psa/ui/components/Progress';
 import { useDocumentUploads, type UploadItem, type UploadOutcome } from '../hooks/useDocumentUploads';
 import type { UploadTarget } from '../lib/uploadSessionClient';
+import { getDocumentAssociationEntityTypes } from '../actions/documentActions';
 
 /** Terminal counts for one bulk upload batch, passed to `onAllUploadsComplete`. */
 export interface DocumentUploadBatchSummary {
@@ -27,7 +28,7 @@ interface DocumentUploadProps {
     id: string; // Made required since it's needed for reflection registration
     userId: string;
     entityId?: string;
-    entityType?: 'ticket' | 'client' | 'contact' | 'asset' | 'project_task' | 'contract' | 'opportunity';
+    entityType?: 'ticket' | 'client' | 'contact' | 'asset' | 'project_task' | 'contract' | 'opportunity' | 'product';
     folderPath?: string | null;
     onUploadComplete: (result: { success: boolean; document: IDocument }) => void | Promise<void>;
     /**
@@ -49,6 +50,7 @@ const UPLOAD_ASSOCIATION_ENTITY_TYPES: PickerAssociationEntityType[] = [
     'project_task',
     'contract',
     'opportunity',
+    'product',
 ];
 
 export default function DocumentUpload({
@@ -79,6 +81,23 @@ export default function DocumentUpload({
     const [selectedEntityId, setSelectedEntityId] = useState<string>('');
     const [selectedEntityLabel, setSelectedEntityLabel] = useState<string | undefined>();
     const canSelectAssociation = !entityId && !entityType;
+    // The types the viewer may attach a document to; none are offered until the server answers.
+    const [permittedEntityTypes, setPermittedEntityTypes] = useState<string[] | null>(null);
+    useEffect(() => {
+        if (!canSelectAssociation) return;
+        let cancelled = false;
+        getDocumentAssociationEntityTypes('create')
+            .then((types) => { if (!cancelled) setPermittedEntityTypes(types); })
+            .catch((loadError) => {
+                console.error('[DocumentUpload] Failed to load association entity types:', loadError);
+                if (!cancelled) setPermittedEntityTypes([]);
+            });
+        return () => { cancelled = true; };
+    }, [canSelectAssociation]);
+    const uploadEntityTypes = useMemo(() => {
+        const permitted = new Set(permittedEntityTypes ?? []);
+        return UPLOAD_ASSOCIATION_ENTITY_TYPES.filter((type) => permitted.has(type));
+    }, [permittedEntityTypes]);
     // Any in-flight work (file processing or the parent refresh that follows)
     // keeps selection controls disabled.
     const isBusy = isUploading || isFinalizing;
@@ -127,7 +146,7 @@ export default function DocumentUpload({
         const files = Array.from(e.dataTransfer?.files ?? []);
         if (files.length === 0) {
             setShowEmptyDrop(true);
-            toast(t('documents.uploadSection.emptyDropMessage', 'No files were received. Save the attachment or email to your computer, then drag the saved file here or use Browse Files.'));
+            toast(t('documents.uploadSection.emptyDropMessage', 'No files were received. Save the attachment or email to your computer, then drag the saved file here or use Browse files.'));
             return;
         }
         setShowEmptyDrop(false);
@@ -347,7 +366,7 @@ export default function DocumentUpload({
         <>
             <ReflectionContainer
                 id={id}
-                label={t('documents.uploadSection.reflectionLabel', 'Document Upload')}
+                label={t('documents.uploadSection.reflectionLabel', 'Document upload')}
             >
                 <div className="space-y-4">
                     {canSelectAssociation && (
@@ -356,9 +375,9 @@ export default function DocumentUpload({
                             entityType={selectedEntityType}
                             entityId={selectedEntityId}
                             selectedEntityLabel={selectedEntityLabel}
-                            allowedEntityTypes={UPLOAD_ASSOCIATION_ENTITY_TYPES}
+                            allowedEntityTypes={uploadEntityTypes}
                             noEntityTypeLabel={t('documents.uploadSection.noAssociation', 'No association')}
-                            entityTypeLabel={t('documents.uploadSection.associatedEntityTypeLabel', 'Associate With')}
+                            entityTypeLabel={t('documents.uploadSection.associatedEntityTypeLabel', 'Associate with')}
                             disabled={isBusy}
                             onEntityTypeChange={setSelectedEntityType}
                             onEntityChange={(value: string, label?: string) => {
@@ -397,7 +416,7 @@ export default function DocumentUpload({
                                 <FileUp className="w-4 h-4 mr-2" />
                                 {isUploading
                                     ? t('documents.uploadSection.uploading', 'Uploading...')
-                                    : t('documents.uploadSection.browse', 'Browse Files')}
+                                    : t('documents.uploadSection.browse', 'Browse files')}
                             </Button>
                             <input
                                 type="file"
@@ -420,7 +439,7 @@ export default function DocumentUpload({
                                     {t('documents.uploadSection.emptyDropTitle', 'No files received')}
                                 </AlertTitle>
                                 <AlertDescription>
-                                    {t('documents.uploadSection.emptyDropMessage', 'No files were received. Save the attachment or email to your computer, then drag the saved file here or use Browse Files.')}
+                                    {t('documents.uploadSection.emptyDropMessage', 'No files were received. Save the attachment or email to your computer, then drag the saved file here or use Browse files.')}
                                 </AlertDescription>
                             </Alert>
                         )}
@@ -460,7 +479,7 @@ export default function DocumentUpload({
                                 <div
                                     role="status"
                                     aria-live="polite"
-                                    aria-label={t('documents.uploadSection.reflectionLabel', 'Document Upload')}
+                                    aria-label={t('documents.uploadSection.reflectionLabel', 'Document upload')}
                                     className="max-h-48 overflow-y-auto space-y-2"
                                 >
                                     {uploadQueue.map((item, index) => (
@@ -605,7 +624,7 @@ export default function DocumentUpload({
                 resetFileInput();
             }}
             onSelectFolder={handleFolderSelected}
-            title={t('documents.folderSelector.defaultTitle', 'Select Destination Folder')}
+            title={t('documents.folderSelector.defaultTitle', 'Select destination folder')}
             description={
                 pendingFiles.length > 1
                     ? t('documents.folderSelector.multipleDescription', {

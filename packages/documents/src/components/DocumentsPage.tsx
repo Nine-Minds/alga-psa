@@ -8,7 +8,7 @@ import { Card } from '@alga-psa/ui/components/Card';
 import { CollapseToggleButton } from '@alga-psa/ui/components/CollapseToggleButton';
 import { UnsavedChangesProvider } from '@alga-psa/ui/context';
 import { SelectOption } from '@alga-psa/ui/components/CustomSelect';
-import { getDistinctEntityTypes } from '../actions/documentActions';
+import { getDistinctEntityTypes, getDocumentAssociationEntityTypes } from '../actions/documentActions';
 import { getCurrentUser, getAllUsersBasic } from '@alga-psa/user-composition/actions';
 import type { IUser } from '@alga-psa/types';
 import { toast } from 'react-hot-toast';
@@ -19,6 +19,7 @@ import { DocumentTemplatesSettings } from './settings';
 import { ChevronRight, Settings2 } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { CustomTabs } from '@alga-psa/ui/components/CustomTabs';
+import { formatEntityTypeLabel } from '../lib/documentUtils';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useUserPreference } from '@alga-psa/user-composition/hooks';
@@ -26,7 +27,7 @@ import HuduDocumentsTab from './HuduDocumentsTab';
 import { useHuduDocumentsTab } from './useHuduDocumentsTab';
 
 const FILTERS_PANE_COLLAPSED_SETTING = 'documents_filters_pane_collapsed';
-const DOCUMENT_FILTER_ENTITY_TYPES = ['client', 'contact', 'ticket', 'asset', 'project_task', 'contract', 'quote', 'opportunity', 'invoice', 'sales_order'];
+const DOCUMENT_FILTER_ENTITY_TYPES = ['client', 'contact', 'ticket', 'asset', 'project_task', 'contract', 'quote', 'opportunity', 'invoice', 'sales_order', 'product'];
 
 export default function DocumentsPage() {
   const { t } = useTranslation('common');
@@ -74,13 +75,6 @@ export default function DocumentsPage() {
 
   // Documents.tsx handles its own fetching in folder mode - no need for useDocuments here
   // This avoids duplicate fetching since Documents.tsx calls getDocumentsByFolder internally
-
-  const formatEntityTypeLabel = (entityType: string) => {
-    return entityType
-      .split('_')
-      .map((segment) => segment.charAt(0).toUpperCase() + segment.slice(1))
-      .join(' ');
-  };
 
   const handleFiltersChange = (newFilters: DocumentFilterType) => {
     setFilterInputs(newFilters);
@@ -172,10 +166,11 @@ export default function DocumentsPage() {
       try {
         setError(null);
 
-        const [user, allUsersResponse, dbEntityTypes] = await Promise.all([
+        const [user, allUsersResponse, dbEntityTypes, permittedEntityTypes] = await Promise.all([
           getCurrentUser(),
           getAllUsersBasic(),
-          getDistinctEntityTypes()
+          getDistinctEntityTypes(),
+          getDocumentAssociationEntityTypes('read').catch(() => [] as string[]),
         ]);
 
         if (!mounted) return;
@@ -195,8 +190,10 @@ export default function DocumentsPage() {
         }
 
         if (dbEntityTypes && Array.isArray(dbEntityTypes)) {
+          // The standard types are offered only where the viewer holds the permission to search them.
+          const permitted = new Set(permittedEntityTypes);
           const availableEntityTypes = Array.from(new Set([
-            ...DOCUMENT_FILTER_ENTITY_TYPES,
+            ...DOCUMENT_FILTER_ENTITY_TYPES.filter((entityType) => permitted.has(entityType)),
             ...dbEntityTypes
           ]));
           const options = availableEntityTypes.map(et => ({
@@ -204,19 +201,21 @@ export default function DocumentsPage() {
             label: formatEntityTypeLabel(et)
           }));
           setEntityTypeOptions([
-            { value: 'all_entities', label: 'All Entity Types' },
+            { value: 'all_entities', label: 'All entity types' },
             ...options
           ]);
         } else {
           console.error('Failed to fetch entity types or response was not an array:', dbEntityTypes);
-          setEntityTypeOptions([{ value: 'all_entities', label: 'All Entity Types' }]);
+          setEntityTypeOptions([{ value: 'all_entities', label: 'All entity types' }]);
         }
-
-        setInitialized(true);
       } catch (error) {
         if (mounted) {
           setError('Failed to initialize');
           handleError(error, 'Failed to initialize');
+        }
+      } finally {
+        if (mounted) {
+          setInitialized(true);
         }
       }
     };
@@ -318,7 +317,7 @@ export default function DocumentsPage() {
             {showDefaultFolders && (
               <>
                 <ChevronRight className="w-5 h-5 text-gray-400" />
-                <span className="text-lg font-medium text-gray-600 dark:text-[rgb(var(--color-text-400))]">Default Folders</span>
+                <span className="text-lg font-medium text-gray-600 dark:text-[rgb(var(--color-text-400))]">Default folders</span>
               </>
             )}
             {!showDefaultFolders && currentFolder && (

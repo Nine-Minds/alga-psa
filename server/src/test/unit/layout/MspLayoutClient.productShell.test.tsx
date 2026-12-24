@@ -157,7 +157,7 @@ describe('MspLayoutClient product shell behavior', () => {
     expect(screen.getByText('Ticket queue')).toBeInTheDocument();
     expect(mockReplace).not.toHaveBeenCalledWith('/msp/onboarding');
   });
-  it('RT006: renders AlgaDesk shell for allowed AlgaDesk MSP routes', () => {
+  it('RT006: renders AlgaDesk shell for allowed AlgaDesk MSP routes', async () => {
     render(
       <MspLayoutClient
         session={null}
@@ -170,7 +170,8 @@ describe('MspLayoutClient product shell behavior', () => {
       </MspLayoutClient>,
     );
 
-    expect(screen.getByTestId('algadesk-shell')).toBeInTheDocument();
+    // The AlgaDesk shell is its own chunk, so it appears once that module has loaded.
+    expect(await screen.findByTestId('algadesk-shell')).toBeInTheDocument();
     expect(screen.queryByTestId('psa-default-layout')).not.toBeInTheDocument();
     expect(screen.queryByTestId('product-route-boundary')).not.toBeInTheDocument();
   });
@@ -206,13 +207,14 @@ describe('MspLayoutClient product shell behavior', () => {
     }
   });
 
-  it('co_managed: renders the ended notice inside the customer shell and the boundary on a denied route', () => {
+  it('co_managed: renders the ended notice inside the customer shell and the boundary on a denied route', async () => {
     mockUsePathname.mockReturnValue('/msp/billing');
     render(<MspLayoutClient session={null} productCode="co_managed" needsOnboarding={false} initialSidebarCollapsed={false}
       workspaceNotice={{ kind: 'ended', endedAt: '2026-10-01T00:00:00.000Z', sponsorName: 'Northwind' }}>
       <div>billing page</div>
     </MspLayoutClient>);
-    expect(screen.getByTestId('customer-shell')).toBeInTheDocument();
+    // The customer shell is its own chunk, so it appears once that module has loaded.
+    expect(await screen.findByTestId('customer-shell')).toBeInTheDocument();
     expect(screen.getByTestId('workspace-notice')).toBeInTheDocument();
     expect(screen.getByTestId('product-route-boundary')).toBeInTheDocument();
     expect(screen.queryByText('billing page')).not.toBeInTheDocument();
@@ -485,5 +487,77 @@ describe('MspLayoutClient product shell behavior', () => {
     const banner = await screen.findByTestId('license-banner');
     expect(screen.getByTestId('shell-column')).toContainElement(banner);
     expect(container.querySelectorAll('[data-testid="license-banner"]')).toHaveLength(1);
+  });
+
+  it('consumes streamed onboardingState without firing a client getTenantSettings fallback when resolved server-side', async () => {
+    render(
+      <MspLayoutClient
+        session={{ user: { tenant: 'tenant-1' } } as any}
+        productCode="psa"
+        onboardingState={Promise.resolve({
+          needsOnboarding: false,
+          canRunOnboarding: true,
+          onboardingResolvedServerSide: true,
+        })}
+        initialSidebarCollapsed={false}
+        selfHostLicensing={true}
+      >
+        <div>dashboard content</div>
+      </MspLayoutClient>,
+    );
+
+    expect(await screen.findByTestId('license-banner')).toBeInTheDocument();
+    expect(screen.getByText('dashboard content')).toBeInTheDocument();
+    expect(mockGetTenantSettings).not.toHaveBeenCalled();
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it('redirects to onboarding when streamed onboardingState resolves with needsOnboarding=true for an admin', async () => {
+    render(
+      <MspLayoutClient
+        session={{ user: { tenant: 'tenant-1' } } as any}
+        productCode="psa"
+        onboardingState={Promise.resolve({
+          needsOnboarding: true,
+          canRunOnboarding: true,
+          onboardingResolvedServerSide: true,
+        })}
+        initialSidebarCollapsed={false}
+      >
+        <div>dashboard content</div>
+      </MspLayoutClient>,
+    );
+
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/msp/onboarding'));
+    expect(mockGetTenantSettings).not.toHaveBeenCalled();
+  });
+
+  it('falls back to getTenantSettings only when streamed onboardingState reports onboardingResolvedServerSide=false', async () => {
+    mockGetTenantSettings.mockResolvedValue({
+      tenant: 'tenant-1',
+      onboarding_completed: true,
+      onboarding_skipped: false,
+      created_at: new Date(),
+      updated_at: new Date(),
+    });
+
+    render(
+      <MspLayoutClient
+        session={{ user: { tenant: 'tenant-1' } } as any}
+        productCode="psa"
+        onboardingState={Promise.resolve({
+          needsOnboarding: false,
+          canRunOnboarding: true,
+          onboardingResolvedServerSide: false,
+        })}
+        initialSidebarCollapsed={false}
+        selfHostLicensing={true}
+      >
+        <div>dashboard content</div>
+      </MspLayoutClient>,
+    );
+
+    expect(await screen.findByTestId('license-banner')).toBeInTheDocument();
+    expect(mockGetTenantSettings).toHaveBeenCalledTimes(1);
   });
 });

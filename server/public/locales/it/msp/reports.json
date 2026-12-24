@@ -2,12 +2,6 @@
   "page": {
     "title": "Report"
   },
-  "actions": {
-    "refresh": "Aggiorna"
-  },
-  "placeholders": {
-    "selectContract": "Seleziona contratto..."
-  },
   "units": {
     "hoursShort": "h",
     "days": "giorni",
@@ -33,22 +27,26 @@
         "placeholder": "[Segnaposto del grafico delle prestazioni del team]"
       }
     },
-    "description": "Report operativi predefiniti per lo spazio di lavoro corrente. Ulteriori opzioni di personalizzazione saranno aggiunte a questo catalogo in seguito.",
+    "description": "Tutti i report dello spazio di lavoro in un unico posto. Ognuno ha un proprio link che puoi aggiungere ai preferiti o condividere.",
     "categories": {
       "helpdesk": "Assistenza tecnica",
       "operations": "Operazioni",
       "billing": "Fatturazione",
-      "inventory": "Inventario"
-    },
-    "badges": {
-      "planned": "Pianificato"
+      "inventory": "Inventario",
+      "service": "Livelli di servizio",
+      "sales": "Vendite",
+      "assets": "Asset"
     },
     "actions": {
       "viewReport": "Visualizza report",
       "openInBilling": "Apri in fatturazione",
       "openReport": "Apri report",
+      "popOut": "Apri in una nuova finestra",
+      "refresh": "Aggiorna",
+      "openOwningScreen": "Apri nella sua schermata",
       "requiresTier": "Richiede {{tier}}",
-      "comingSoon": "In arrivo"
+      "comingSoon": "In arrivo",
+      "scheduleReport": "Pianifica"
     },
     "errors": {
       "loadReport": "Impossibile caricare il report."
@@ -61,7 +59,8 @@
       "noEmailChannels": "Nessun canale email configurato.",
       "noCapacity": "n/d — nessuna capacità impostata",
       "noEstimate": "n/d — nessuna stima impostata",
-      "noOverruns": "Nessuna attività ha superato la propria stima."
+      "noOverruns": "Nessuna attività ha superato la propria stima.",
+      "noReportsForRole": "Il tuo ruolo non include l’accesso ad alcun report. Se ti serve, chiedilo a un amministratore."
     },
     "fallbackTitle": "Report",
     "dateRange": {
@@ -70,10 +69,20 @@
       "customRange": "Dal {{start}} al {{end}}",
       "customFrom": "Dal",
       "customTo": "Al",
-      "agingSnapshotNote": "I conteggi e le fasce di anzianità mostrano i ticket aperti in questo momento. L'intervallo di date filtra solo l'elenco dei ticket aperti più vecchi."
+      "agingSnapshotNote": "I conteggi e le fasce di anzianità mostrano i ticket aperti in questo momento. L'intervallo di date filtra solo l'elenco dei ticket aperti più vecchi.",
+      "selectRange": "Seleziona intervallo di date",
+      "month": "Mese",
+      "contractBook": "Portafoglio contratti attuale, ricavi da inizio anno",
+      "pipelineSnapshot": "Pipeline aperta ora, trattative vinte in questo trimestre, chiusure nei prossimi 30 giorni",
+      "asOfDate": "Saldi alla data scelta qui sotto",
+      "stockOnHandNow": "Giacenze attuali, valorizzate al costo",
+      "warrantyAsOfToday": "Tutti i dispositivi gestiti con una data di garanzia, calcolati da oggi"
     },
     "units": {
-      "daysWithCount": "{{count}} giorni"
+      "daysWithCount": "{{count}} giorni",
+      "durationMinutes": "{{minutes}} min",
+      "durationHoursMinutes": "{{hours}} h {{minutes}} min",
+      "durationHours": "{{hours}} h"
     },
     "metrics": {
       "created": "Creati",
@@ -81,6 +90,7 @@
       "openNow": "Aperti ora",
       "awaitingCustomer": "In attesa del cliente",
       "awaitingInternal": "In attesa interna",
+      "noResponseState": "Stato risposta non impostato",
       "under2Days": "Meno di 2 giorni",
       "days2To7": "Da 2 a 7 giorni",
       "days8To30": "Da 8 a 30 giorni",
@@ -116,7 +126,11 @@
       "estimatedHours": "Ore stimate",
       "actualHours": "Ore effettive",
       "projectsOverEstimate": "Oltre la stima",
-      "projectsOverBudget": "Oltre il budget"
+      "projectsOverBudget": "Oltre il budget",
+      "slaOverallRate": "Conformità complessiva %",
+      "slaResponseRate": "Conformità di risposta %",
+      "slaResolutionRate": "Conformità di risoluzione %",
+      "slaTrackedTickets": "Ticket monitorati"
     },
     "sections": {
       "openByStatus": "Aperti per stato",
@@ -138,7 +152,15 @@
       "utilizationByUser": "Utilizzo per utente",
       "hoursByProject": "Ore per progetto",
       "hoursByPhase": "Ore per fase",
-      "largestTaskOverruns": "Maggiori sforamenti per attività"
+      "largestTaskOverruns": "Maggiori sforamenti per attività",
+      "projects": "Progetti",
+      "hourBlockUsage": "Utilizzo dei blocchi di ore",
+      "profitabilityByClient": "Redditività per cliente",
+      "profitabilityByAgreement": "Redditività per contratto",
+      "slaBreachByPriority": "Tasso di violazione per priorità",
+      "slaTrend": "Andamento della conformità",
+      "slaTicketsAtRisk": "Ticket a rischio",
+      "slaRecentBreaches": "Violazioni recenti"
     },
     "reportCatalog": {
       "ticketWorkload": {
@@ -167,7 +189,7 @@
       },
       "contractReports": {
         "title": "Report contratti",
-        "description": "Ricavi dei contratti, rinnovi, utilizzo dei pacchetti e redditività."
+        "description": "Ricavi dei contratti, rinnovi in scadenza, utilizzo dei pacchetti ore e consumo dei blocchi di ore."
       },
       "inventoryMargin": {
         "title": "Report sul margine",
@@ -188,6 +210,50 @@
       "projectHours": {
         "title": "Ore di progetto rispetto alle stime",
         "description": "Ore registrate rispetto alle stime delle attività e ai budget di progetto, con le fasi che sforano."
+      },
+      "sla": {
+        "title": "Rispetto degli SLA",
+        "description": "Tasso di conformità, violazioni per priorità, tecnico e cliente, e i ticket attualmente a rischio."
+      },
+      "csatDashboard": {
+        "title": "Dashboard CSAT",
+        "description": "Tasso di risposta ai sondaggi, distribuzione della soddisfazione e i problemi segnalati più spesso dai clienti."
+      },
+      "csatAnalytics": {
+        "title": "Analisi CSAT",
+        "description": "Andamento delle risposte, distribuzione delle valutazioni e il registro completo delle risposte con filtri."
+      },
+      "profitability": {
+        "title": "Redditività",
+        "description": "Ricavi, costi e margine per cliente, contratto e ticket."
+      },
+      "spendByBillingProfile": {
+        "title": "Spesa per profilo di fatturazione",
+        "description": "Quanto è stato addebitato a ogni profilo di fatturazione e le voci che compongono il totale."
+      },
+      "opportunityPipeline": {
+        "title": "Pipeline delle opportunità",
+        "description": "Pipeline ponderata e previsione per fase e valuta, con le trattative che compongono ogni totale."
+      },
+      "arAging": {
+        "title": "Scadenzario crediti",
+        "description": "Saldi delle fatture non incassate per cliente, suddivisi in corrente, 1–30, 31–60, 61–90 e 90+ giorni."
+      },
+      "slaBreach": {
+        "title": "Tasso di violazione SLA",
+        "description": "Tassi di violazione di presa in carico e risoluzione per tecnico e per cliente, con i ticket violati dietro ogni tasso."
+      },
+      "inventoryValue": {
+        "title": "Valore di magazzino",
+        "description": "Giacenze valorizzate al costo, per prodotto e ubicazione, totalizzate per valuta."
+      },
+      "warrantyAging": {
+        "title": "Anzianità delle garanzie",
+        "description": "Dispositivi gestiti raggruppati in base alla garanzia che resta, da già scaduta a 18 mesi."
+      },
+      "clientServiceSummary": {
+        "title": "Riepilogo servizio cliente",
+        "description": "Un cliente, un periodo: ticket, livelli di servizio, ore, saldo prepagato, progetti e soddisfazione, stampabile per una riunione di revisione."
       }
     },
     "table": {
@@ -221,7 +287,42 @@
       "actualHours": "Effettive",
       "variance": "Scostamento",
       "estimateUsed": "Stima utilizzata",
-      "tasksClosedOfTotal": "{{closed}}/{{total}} attività completate"
+      "tasksClosedOfTotal": "{{closed}}/{{total}} attività completate",
+      "label": "Etichetta",
+      "count": "Conteggio",
+      "metric": "Metrica",
+      "value": "Valore",
+      "hours": "Ore",
+      "title": "Titolo",
+      "scope": "Ambito",
+      "total": "Totale",
+      "date": "Data",
+      "provider": "Fornitore",
+      "failed": "Non riuscite",
+      "lastSync": "Ultima sincronizzazione",
+      "ticketsCreated": "Ticket creati",
+      "openTasks": "Attività aperte",
+      "closedTasks": "Attività chiuse",
+      "contract": "Contratto",
+      "currency": "Valuta",
+      "monthlyRecurring": "Ricorrente mensile",
+      "billedYtd": "Fatturato da inizio anno",
+      "endDate": "Data di fine",
+      "daysUntil": "Giorni alla scadenza",
+      "monthlyValue": "Valore mensile",
+      "usedHours": "Ore utilizzate",
+      "remainingHours": "Ore rimanenti",
+      "overageHours": "Ore in eccesso",
+      "revenue": "Ricavi",
+      "laborCost": "Costo del lavoro",
+      "materialCost": "Costo dei materiali",
+      "margin": "Margine",
+      "marginPercent": "Margine %",
+      "breached": "Violati",
+      "breachRate": "Tasso di violazione %",
+      "complianceRate": "Conformità %",
+      "dueAt": "Scadenza",
+      "breachedAt": "Violato il"
     },
     "statusValues": {
       "connected": "Connesso",
@@ -232,7 +333,142 @@
       "success": "Riuscito",
       "failed": "Non riuscito",
       "partial": "Parziale",
-      "processing": "In elaborazione"
+      "processing": "In elaborazione",
+      "skipped": "Ignorato"
+    },
+    "search": {
+      "placeholder": "Cerca report",
+      "noMatches": "Nessun report corrisponde a questa ricerca."
+    },
+    "loading": {
+      "slaDashboard": "Caricamento della dashboard SLA…"
+    },
+    "rosterScope": {
+      "self": "Viene mostrato solo il tuo lavoro. Per vedere le ore di altre persone serve l'autorizzazione all'approvazione dei fogli ore.",
+      "managed": "Vengono mostrati il tuo lavoro e quello delle persone che gestisci, non quello di tutti."
+    },
+    "spendByBillingProfile": {
+      "client": "Cliente",
+      "pickClient": "Scegli un cliente",
+      "chooseClientHint": "Scegli un cliente per confrontare la spesa tra i suoi profili di fatturazione. Solo i clienti fatturati con più di un profilo hanno qualcosa da confrontare."
+    },
+    "badges": {
+      "planned": "Pianificato"
+    },
+    "warrantyAging": {
+      "asOf": "Garanzia residua al {{date}}",
+      "truncated": "Sono mostrate le {{count}} scadenze più vicine; i totali sopra coprono tutti i dispositivi.",
+      "buckets": {
+        "expired": "Scaduta",
+        "d30": "Entro 30 giorni",
+        "d60": "Entro 60 giorni",
+        "d90": "Entro 90 giorni",
+        "y1": "Entro 1 anno",
+        "m18": "Entro 18 mesi",
+        "later": "Più avanti"
+      },
+      "metrics": {
+        "withWarranty": "Dispositivi con garanzia",
+        "expired": "Scaduta",
+        "within90Days": "Scaduta o entro 90 giorni",
+        "clients": "Clienti coperti"
+      },
+      "sections": {
+        "buckets": "Dispositivi per tempo rimanente",
+        "devices": "Dispositivi per fine della garanzia"
+      },
+      "table": {
+        "device": "Dispositivo",
+        "type": "Tipo",
+        "serial": "Numero di serie / tag",
+        "location": "Sede",
+        "expiry": "Fine della garanzia",
+        "daysRemaining": "Giorni rimanenti",
+        "bucket": "Tempo rimanente",
+        "devices": "Dispositivi"
+      },
+      "assetTypes": {
+        "workstation": "Stazione di lavoro",
+        "server": "Server",
+        "network_device": "Dispositivo di rete",
+        "mobile_device": "Dispositivo mobile",
+        "printer": "Stampante"
+      }
+    },
+    "serviceSummary": {
+      "printTitle": "Riepilogo servizio — {{client}}",
+      "pickClient": "Seleziona un cliente",
+      "pickClientHint": "Scegli un cliente per generare il suo riepilogo servizio.",
+      "bucketLine": "{{used}} di {{purchased}} utilizzate, {{remaining}} rimaste",
+      "rating": "{{value}} / 5",
+      "sections": {
+        "tickets": "Ticket",
+        "sla": "Livelli di servizio",
+        "hours": "Lavoro erogato",
+        "buckets": "Ore prepagate",
+        "projects": "Progetti",
+        "csat": "Soddisfazione"
+      },
+      "metrics": {
+        "ticketsOpened": "Ticket aperti",
+        "ticketsClosed": "Ticket chiusi",
+        "ticketsOpenAtEnd": "Aperti a fine periodo",
+        "responseMet": "Risposta rispettata",
+        "resolutionMet": "Risoluzione rispettata",
+        "avgResponse": "Risposta media",
+        "avgResolution": "Risoluzione media",
+        "projectsOpen": "Progetti aperti",
+        "projectsCompleted": "Progetti completati nel periodo",
+        "csatPeriod": "Soddisfazione",
+        "csatResponses": "Risposte",
+        "csatAllTime": "Media storica",
+        "responseRate": "Risposta rispettata (%)",
+        "resolutionRate": "Risoluzione rispettata (%)",
+        "avgResponseMinutes": "Risposta media (minuti)",
+        "avgResolutionMinutes": "Risoluzione media (minuti)",
+        "responseMissed": "Risposta non rispettata",
+        "resolutionMissed": "Risoluzione non rispettata",
+        "targetResponseMinutes": "Obiettivo di risposta (minuti)",
+        "targetResolutionMinutes": "Obiettivo di risoluzione (minuti)",
+        "csatResponseRate": "Tasso di risposta (%)"
+      },
+      "table": {
+        "ticketNumber": "Ticket",
+        "title": "Titolo",
+        "priority": "Priorità",
+        "status": "Stato",
+        "opened": "Aperto",
+        "closed": "Chiuso",
+        "project": "Progetto",
+        "start": "Inizio",
+        "end": "Scadenza",
+        "hoursVsBudget": "Ore / budget",
+        "pool": "Pacchetto prepagato",
+        "purchased": "Acquistate",
+        "used": "Utilizzate",
+        "rollover": "Riportate",
+        "remaining": "Rimanenti",
+        "service": "Servizio",
+        "noService": "Altri lavori",
+        "noStatus": "Nessuno stato",
+        "projectNumber": "Numero del progetto",
+        "completedInPeriod": "Completato nel periodo",
+        "actualHours": "Ore registrate",
+        "budgetedHours": "Ore previste",
+        "yes": "Sì",
+        "no": "No"
+      },
+      "empty": {
+        "noBuckets": "Questo cliente non ha pacchetti di ore prepagate."
+      },
+      "omitted": {
+        "permission": "{{section}} non è mostrato: il tuo ruolo non include questi dati.",
+        "setting": "{{section}} non è mostrato: è disattivato per questo report.",
+        "scope": "{{section}} non è mostrato: vedi solo una parte dei record di questo cliente."
+      },
+      "incompleteUsage": "Un trattino indica che i dati di utilizzo disponibili non bastano per calcolare questo valore.",
+      "periodUsageNote": "Il consumo si riferisce al periodo selezionato. Le disponibilità si basano sulla configurazione attuale del contratto; le ore residue sono calcolate alla fine del periodo.",
+      "completionHistoryNote": "I completamenti si basano sui cambiamenti di stato registrati. I progetti precedenti senza cronologia sono esclusi dal conteggio dei completamenti."
     }
   },
   "contractReports": {
@@ -316,7 +552,10 @@
       "neverExpires": "Mai",
       "adhocBlock": "Ad hoc",
       "remainingValue": "Valore residuo",
-      "validFrom": "Valido dal"
+      "validFrom": "Valido dal",
+      "billingBasis": "Base di fatturazione",
+      "fixedOnly": "Fisso",
+      "fixedPlusVariableUsage": "Fisso + utilizzo variabile"
     },
     "statusValues": {
       "active": "Attivo",
@@ -394,10 +633,10 @@
         "uncostedMinutes": "{{hours}} ore senza costo",
         "unattributedMinutes": "{{hours}} ore non attribuite",
         "unapprovedMinutes": "{{hours}} ore non approvate incluse",
-        "zeroDuration": "{{count}} voci a durata zero",
-        "uncostedMaterials": "{{count}} materiali senza costo",
-        "unconvertedRevenue": "{{count}} righe di ricavi non convertite",
-        "materialCurrencyMismatch": "{{count}} discrepanze di valuta nei materiali"
+        "zeroDuration": "Inserimenti ore con durata pari a zero: {{formattedCount}}",
+        "uncostedMaterials": "Materiali con costo non disponibile: {{formattedCount}}",
+        "unconvertedRevenue": "Righe con ricavi non convertiti: {{formattedCount}}",
+        "materialCurrencyMismatch": "Discrepanze di valuta per i materiali: {{formattedCount}}"
       },
       "summary": {
         "revenue": "Ricavi",
@@ -418,7 +657,12 @@
         "ticketsDescription": "Costo del lavoro e dei materiali, ricavi attribuiti e margine a livello di ticket."
       },
       "fallbacks": {
-        "untitledTicket": "Ticket senza titolo"
+        "untitledTicket": "Ticket senza titolo",
+        "noClient": "Nessun cliente",
+        "unknownClient": "Cliente sconosciuto",
+        "adHocAgreement": "Ad hoc / manuale",
+        "unattributedAgreement": "Non attribuito",
+        "unknownAgreement": "Contratto sconosciuto"
       },
       "print": {
         "dateRange": "Dal {{start}} al {{end}}",
@@ -435,67 +679,9 @@
       "reset": "Ripristina colonne predefinite"
     }
   },
-  "contractPerformance": {
-    "title": "Metriche di prestazione dei contratti",
-    "errors": {
-      "loadData": "Impossibile caricare i dati del contratto"
-    },
-    "metrics": {
-      "totalClients": "Clienti totali",
-      "activeClients": "Clienti attivi",
-      "totalPlans": "Piani totali",
-      "averagePlansPerClient": "Media piani per cliente",
-      "totalRevenue": "Ricavi totali",
-      "averageRevenuePerClient": "Media ricavi per cliente"
-    },
-    "empty": {
-      "selectContract": "Seleziona un contratto per visualizzare le metriche di prestazione",
-      "noContracts": "Nessun contratto disponibile"
-    },
-    "comparison": {
-      "title": "Confronto contratti",
-      "table": {
-        "contract": "Contratto",
-        "clients": "Clienti",
-        "plans": "Piani",
-        "revenue": "Ricavi"
-      }
-    }
-  },
-  "contractUsage": {
-    "title": "Report utilizzo contratti",
-    "errors": {
-      "loadInitialData": "Impossibile caricare i dati iniziali",
-      "loadUsageData": "Impossibile caricare i dati di utilizzo del contratto"
-    },
-    "empty": {
-      "noClientsUsingContract": "Nessun cliente utilizza questo contratto",
-      "selectContract": "Seleziona un contratto per visualizzare i dati di utilizzo"
-    },
-    "table": {
-      "client": "Cliente",
-      "startDate": "Data di inizio",
-      "endDate": "Data di fine",
-      "contractLines": "Righe contratto",
-      "totalBilled": "Totale fatturato",
-      "status": "Stato"
-    },
-    "statusValues": {
-      "active": "Attivo",
-      "inactive": "Inattivo",
-      "ongoing": "In corso",
-      "unknownClient": "Cliente sconosciuto"
-    },
-    "summary": {
-      "title": "Riepilogo",
-      "totalClients": "Clienti totali",
-      "activeAssignments": "Assegnazioni attive",
-      "totalBilled": "Totale fatturato"
-    }
-  },
   "deferredRevenue": {
     "title": "Ricavi differiti / passività anticipata",
-    "description": "Riepilogo per cliente e per mese dei saldi dei crediti del cliente e delle ore di pacchetto ore anticipate non consumate.",
+    "description": "Riepilogo per cliente e per mese dei saldi dei crediti del cliente e delle ore anticipate non consumate (periodi di pacchetto e blocchi di ore).",
     "printSubtitle": "Mese {{month}}",
     "printTable": "Riepilogo per cliente",
     "empty": "Nessuna passività anticipata per questo mese.",
@@ -547,12 +733,24 @@
       "feeSource": "Tariffa",
       "rollover": "riporto",
       "notBilled": "Non ancora fatturato",
-      "billed": "Fatturato"
+      "billed": "Fatturato",
+      "blocks": "Blocchi di ore anticipate",
+      "noBlocks": "Nessun blocco di ore anticipate.",
+      "service": "Servizio",
+      "purchased": "Acquistato",
+      "expiration": "Scadenza",
+      "never": "Mai",
+      "status": "Stato",
+      "statusActive": "Attivo",
+      "statusExpired": "Scaduto",
+      "statusVoided": "Annullato",
+      "statusPending": "In sospeso"
     },
     "csv": {
       "client": "Cliente",
       "currency": "Valuta"
-    }
+    },
+    "month": "Mese"
   },
   "errors": {
     "report": {
@@ -574,7 +772,289 @@
         "backwards": "La data di fine è precedente alla data di inizio.",
         "tooLong": "Un intervallo di date personalizzato può coprire al massimo {{maxDays}} giorni.",
         "startsInFuture": "L'intervallo di date personalizzato inizia dopo oggi, quindi non c'è ancora nulla da riportare."
-      }
+      },
+      "access": {
+        "internalOnly": "Questo report è disponibile solo per gli utenti interni.",
+        "productUnavailable": "Questo report non è disponibile in questo spazio di lavoro.",
+        "planRequired": "Questo report non è incluso nel tuo piano attuale.",
+        "notPermitted": "Non hai il permesso di visualizzare questo report."
+      },
+      "tierRequired": "Questo report richiede il piano {{tierLabel}} o superiore."
+    }
+  },
+  "scheduledReports": {
+    "title": "Report pianificati",
+    "description": "I report vengono inviati periodicamente via email. Ogni report viene eseguito con i permessi di chi ne ha pianificato l’invio.",
+    "timezoneNote": "Gli orari di invio si riferiscono al fuso orario dell’area di lavoro. Gli orari di esecuzione sono indicati nel tuo fuso orario.",
+    "loading": "Caricamento dei report pianificati…",
+    "empty": "Nessun report pianificato. Seleziona «Pianifica» su uno dei report qui sopra.",
+    "never": "—",
+    "nextRun": "Prossima esecuzione",
+    "lastRun": "Ultima esecuzione",
+    "lastError": "Ultimo errore",
+    "owner": "Proprietario",
+    "recipientSkipped": "Un destinatario è stato escluso dall’invio: {{reason}}",
+    "recipientFailed": "Consegna a {{email}} fallita: {{reason}}",
+    "sendNowQueued": "Invio del report in corso.",
+    "deleteTitle": "Eliminare questo report pianificato?",
+    "deleteMessage": "Il report non verrà più inviato via email e la cronologia delle esecuzioni verrà eliminata.",
+    "defaultName": "Riepilogo {{report}}",
+    "status": {
+      "active": "Attivo",
+      "paused": "In pausa"
+    },
+    "cadence": {
+      "weekly": "Settimanale",
+      "monthly": "Mensile"
+    },
+    "cadenceSummary": {
+      "weekly": "Settimanale · {{day}} alle {{time}}",
+      "monthly": "Mensile · {{day}} alle {{time}}"
+    },
+    "monthDay": {
+      "last": "Ultimo giorno del mese"
+    },
+    "weekday": {
+      "monday": "Lunedì",
+      "tuesday": "Martedì",
+      "wednesday": "Mercoledì",
+      "thursday": "Giovedì",
+      "friday": "Venerdì",
+      "saturday": "Sabato",
+      "sunday": "Domenica"
+    },
+    "range": {
+      "last7Days": "Ultimi 7 giorni",
+      "last30Days": "Ultimi 30 giorni",
+      "last90Days": "Ultimi 90 giorni",
+      "previousWeek": "Settimana precedente",
+      "previousMonth": "Mese precedente",
+      "monthToDate": "Da inizio mese a oggi"
+    },
+    "window": {
+      "month": "Mese {{month}}"
+    },
+    "formats": {
+      "pdf": "PDF",
+      "csv": "CSV"
+    },
+    "deferredRevenue": {
+      "currencySection": "Prospetto delle variazioni dei saldi ({{currency}})",
+      "closingBalance": "Saldo finale ({{currency}})",
+      "spanningPeriods": "Per i periodi dei pacchetti ore che attraversano più mesi, il consumo è attribuito al mese in cui termina il periodo.",
+      "missingLinkage": "Se un movimento contabile non è collegato a un credito specifico, per i crediti interessati viene indicato il saldo residuo attuale."
+    },
+    "dialog": {
+      "createTitle": "Pianifica questo report",
+      "editTitle": "Modifica il report pianificato",
+      "description": "Il report viene generato con i tuoi permessi e inviato via email come allegato. Gli orari fanno riferimento al fuso orario dell’area di lavoro."
+    },
+    "fields": {
+      "name": "Nome della pianificazione",
+      "cadence": "Cadenza",
+      "weekday": "Giorno della settimana",
+      "monthDay": "Giorno del mese",
+      "sendTime": "Ora di invio",
+      "range": "Periodo coperto",
+      "noRange": "Questo report include tutte le attività in corso e non prevede la selezione di un intervallo di date.",
+      "client": "Cliente",
+      "internalRecipients": "Destinatari interni",
+      "internalRecipientsHint": "Puoi aggiungere solo utenti che hanno già il permesso di visualizzare questo report.",
+      "noEligibleUsers": "Nessun utente di questa area di lavoro può ricevere questo report.",
+      "contactRecipients": "Contatti del cliente",
+      "noContacts": "Scegli un cliente per selezionare i contatti.",
+      "contactsNotAllowed": "Questo report non può essere condiviso con i contatti del cliente.",
+      "formats": "Allegati",
+      "includeLink": "Includi un link al report online (solo per i destinatari interni)",
+      "unavailableRecipient": "Destinatario non disponibile ({{id}}) — deseleziona la casella per rimuoverlo"
+    },
+    "actions": {
+      "save": "Salva la pianificazione",
+      "sendNow": "Invia ora",
+      "pause": "Metti in pausa",
+      "resume": "Riprendi",
+      "edit": "Modifica",
+      "delete": "Elimina"
+    },
+    "pausedReason": {
+      "manual": "Messo in pausa manualmente",
+      "reportMissing": "Questo report non può più essere inviato via email.",
+      "ownerMissing": "Il proprietario di questa pianificazione non esiste più.",
+      "ownerInactive": "Il proprietario di questa pianificazione è stato disattivato.",
+      "ownerLostPermission": "Il proprietario non ha più il permesso di visualizzare questo report.",
+      "ownerLostClientAccess": "Il proprietario non ha più accesso ai clienti inclusi in questo report.",
+      "tierNotIncluded": "Questo report non è più incluso nel piano dell’area di lavoro.",
+      "productNotIncluded": "Questo report non fa più parte del prodotto dell’area di lavoro.",
+      "ownerRefusedMidRun": "Il sistema ha rifiutato di eseguire il report per conto del proprietario. Non è stato inviato nulla.",
+      "tooManyFailures": "La consegna è fallita troppe volte di seguito."
+    },
+    "errors": {
+      "loadFailed": "Non è stato possibile caricare i report pianificati.",
+      "saveFailed": "Non è stato possibile salvare la pianificazione.",
+      "recipientRefused": "Un destinatario non può ricevere questo report: {{reason}}",
+      "notOwner": "Solo il proprietario della pianificazione o un amministratore può modificarla.",
+      "cannotRead": "Non hai il permesso di visualizzare i report.",
+      "cannotCreate": "Non hai il permesso di pianificare i report.",
+      "cannotUpdate": "Non hai il permesso di modificare i report pianificati.",
+      "cannotDelete": "Non hai il permesso di eliminare i report pianificati.",
+      "notFound": "Questa pianificazione non esiste più.",
+      "notAvailable": "Questa pianificazione non è disponibile per te.",
+      "invalidPayload": "Questa pianificazione è incompleta: {{detail}}",
+      "unknownReport": "Questo report non può essere pianificato.",
+      "rangeNotOffered": "Questo report non prevede la selezione di un intervallo di date.",
+      "rangeNotAccepted": "Il periodo selezionato non è disponibile per questo report.",
+      "clientRequired": "Per questo report devi selezionare un solo cliente.",
+      "clientNotAllowed": "Questo report riguarda l’intera area di lavoro e non prevede la selezione di un cliente.",
+      "invalidFields": "Controlla i campi della pianificazione e riprova.",
+      "actionFailed": "Operazione sulla pianificazione non riuscita. Riprova."
+    },
+    "accessRefusal": {
+      "notInternal": "I report pianificati sono riservati agli utenti interni.",
+      "inactive": "Questo utente è disattivato.",
+      "missingPermission": "L’utente non ha il permesso di visualizzare questo report.",
+      "productNotIncluded": "Questo report non fa parte del prodotto dell’area di lavoro.",
+      "tierNotIncluded": "Questo report non è incluso nel piano dell’area di lavoro.",
+      "clientNotInScope": "L’utente non ha accesso a questo cliente.",
+      "clientNarrowedUser": "Questo report riguarda l’intera area di lavoro, ma l’utente ha accesso solo ad alcuni clienti.",
+      "profilesRequired": "Questo report richiede due profili di fatturazione attivi."
+    },
+    "recipientRefusal": {
+      "userMissing": "Questo utente non esiste più.",
+      "userNoEmail": "Questo utente non ha un indirizzo email.",
+      "contactMissing": "Questo contatto non esiste più.",
+      "contactInactive": "Questo contatto è inattivo.",
+      "contactEmailChanged": "L’indirizzo email del contatto è cambiato. Selezioni di nuovo il contatto.",
+      "contactNoEmail": "Questo contatto non ha un indirizzo email.",
+      "contactOtherClient": "Questo contatto appartiene a un cliente diverso da quello del report.",
+      "notShareable": "Questo report non può essere condiviso con i contatti del cliente.",
+      "financialReport": "I report finanziari non vengono mai inviati via email ai contatti del cliente.",
+      "notificationDisabled": "L’invio dei report pianificati via email è disattivato per quest’area di lavoro.",
+      "notificationOptedOut": "Nel proprio profilo il destinatario ha disattivato la ricezione dei report pianificati via email.",
+      "sendFailed": "Non è stato possibile consegnare il messaggio."
+    },
+    "runError": {
+      "unknownReport": "Questa pianificazione fa riferimento a un report che non esiste più ({{reportId}}).",
+      "ownerMissing": "Il proprietario di questa pianificazione non esiste più.",
+      "ownerAccess": "Il proprietario della pianificazione non può più eseguire questo report: {{reason}}",
+      "noRunner": "Non è ancora possibile generare questo report per l’invio via email ({{reportId}}).",
+      "reportRefused": "Il sistema ha rifiutato di eseguire il report per conto del proprietario: {{reason}}",
+      "noRecipients": "Nessuno dei destinatari della pianificazione soddisfa più i requisiti per ricevere il report.",
+      "deliveryFailed": "Consegna fallita: {{reason}}",
+      "unknownCause": "nessun motivo indicato",
+      "executionFailed": "Impossibile consegnare il report pianificato. Riprova o contatta l’amministratore.",
+      "manualEnqueueFailed": "Impossibile mettere il report in coda. Riprovi.",
+      "enqueueFailed": "Impossibile mettere in coda il report. Il sistema riproverà a inviarlo.",
+      "runMissing": "L’esecuzione pianificata non è stata completata. Alcuni o tutti i destinatari potrebbero non aver ricevuto il report."
+    },
+    "rosterScope": {
+      "self": "Questo report riguarda solo il lavoro del proprietario della pianificazione.",
+      "managed": "Questo report riguarda il proprietario della pianificazione e le persone che gestisce."
+    },
+    "filters": {
+      "technicianId": "Tecnico",
+      "templateId": "Modello di sondaggio",
+      "compare": "Confronta con il periodo precedente",
+      "boardIds": "Bacheche",
+      "categoryIds": "Categorie",
+      "unavailable": "Opzione non disponibile ({{id}})"
+    },
+    "amountUnits": "Gli importi sono espressi in unità monetarie minori (ad esempio, centesimi).",
+    "labels": {
+      "unknown": "Sconosciuto",
+      "noPriority": "Nessuna priorità",
+      "unassigned": "Non assegnato",
+      "noService": "Nessun servizio",
+      "noWorkType": "Nessun tipo di lavoro",
+      "unknownUser": "Utente sconosciuto"
+    },
+    "workTypes": {
+      "ticket": "Ticket",
+      "project_task": "Attività di progetto",
+      "non_billable_category": "Categoria non fatturabile",
+      "ad_hoc": "Ad hoc",
+      "interaction": "Interazione",
+      "appointment_request": "Richiesta di appuntamento",
+      "opportunity_step": "Fase dell’opportunità",
+      "co_managed": "Co-gestito"
+    }
+  },
+  "arAging": {
+    "title": "Scadenzario crediti",
+    "description": "Saldi delle fatture non incassate per cliente, calcolati dalla data di scadenza, al netto dei crediti applicati e dei pagamenti ricevuti. Rimborsi e storni riportano l’importo nel saldo.",
+    "asOf": "Alla data",
+    "asOfNote": "Saldi al {{date}}.",
+    "empty": "Nessun saldo aperto a questa data.",
+    "printTable": "Saldi aperti per cliente",
+    "errors": {
+      "load": "Impossibile caricare lo scadenzario crediti."
+    },
+    "table": {
+      "client": "Cliente",
+      "currencyHeading": "Valuta",
+      "total": "Totale aperto",
+      "totalsRow": "Totale ({{currency}})",
+      "invoices": "Fatture aperte"
+    },
+    "buckets": {
+      "current": "Corrente",
+      "d1To30": "1–30 giorni",
+      "d31To60": "31–60 giorni",
+      "d61To90": "61–90 giorni",
+      "d90Plus": "90+ giorni"
+    },
+    "detail": {
+      "invoice": "Fattura",
+      "dueDate": "Scadenza",
+      "bucket": "Anzianità",
+      "balance": "Saldo",
+      "noDueDate": "Senza data di scadenza"
+    },
+    "csv": {
+      "totalsRow": "Totale",
+      "sectionTitle": "Scadenzario crediti ({{currency}})"
+    }
+  },
+  "slaBreach": {
+    "title": "Tasso di violazione SLA",
+    "description": "Tassi di violazione di presa in carico e risoluzione per tecnico e per cliente, ciascuno sui ticket il cui timer è davvero partito.",
+    "notMeasured": "Non misurato",
+    "ratePercent": "{{rate}} %",
+    "ofTickets": "({{breached}} su {{total}})",
+    "unassigned": "Non assegnato",
+    "noClient": "Nessun cliente",
+    "printTable": "Tasso di violazione per {{dimension}}",
+    "columns": {
+      "technician": "Tecnico",
+      "client": "Cliente",
+      "tickets": "Ticket",
+      "response": "Presa in carico",
+      "resolution": "Risoluzione",
+      "responseBreachRate": "Tasso di violazione presa in carico",
+      "resolutionBreachRate": "Tasso di violazione risoluzione"
+    },
+    "detail": {
+      "ticket": "Ticket",
+      "client": "Cliente",
+      "priority": "Priorità",
+      "breached": "Violato",
+      "truncatedNotice": "Sono mostrate le {{count}} violazioni più recenti — il numero di ticket accanto al tasso copre ancora l'intera finestra. Restringi l'intervallo di date per vederle tutte."
+    },
+    "empty": {
+      "noRows": "Nessun esito SLA registrato in questo periodo.",
+      "noBreachedTickets": "Nessun ticket violato in questo periodo."
+    },
+    "errors": {
+      "load": "Impossibile caricare il report sulle violazioni SLA.",
+      "drill": "Impossibile caricare i ticket violati."
+    },
+    "csv": {
+      "responseMeasured": "Presa in carico misurata",
+      "responseBreached": "Presa in carico violata",
+      "responseRate": "% violazione presa in carico",
+      "resolutionMeasured": "Risoluzione misurata",
+      "resolutionBreached": "Risoluzione violata",
+      "resolutionRate": "% violazione risoluzione",
+      "totalsRow": "Totale"
     }
   }
 }

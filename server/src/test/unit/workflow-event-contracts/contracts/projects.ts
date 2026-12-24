@@ -97,7 +97,7 @@ export const projectContracts = {
         build: () => buildProjectCreatedPayload({ projectId: project.project_id, createdByUserId: IDS.user, createdAt: new Date(NOW) }),
       },
       {
-        site: 'packages/opportunities/src/actions/opportunityActions.ts#winOpportunity',
+        site: 'packages/opportunities/src/lib/opportunityWinCore.ts#winOpportunityInTransaction',
         build: () => buildProjectCreatedPayload({ projectId: project.project_id, createdByUserId: IDS.user, createdAt: new Date(NOW) }),
       },
       {
@@ -201,7 +201,7 @@ export const projectContracts = {
     cases: [
       { site: `${ACTIONS}/projectTaskActions.ts#addTaskToPhase`, build: () => taskCreated(true) },
       { site: `${ACTIONS}/projectTaskActions.ts#duplicateTaskToPhase`, build: () => taskCreated(false) },
-      { site: `${ACTIONS}/phaseTaskImportActions.ts#importPhasesAndTasks`, build: () => taskCreated(true) },
+      { site: `packages/projects/src/lib/recordsImport/projectTaskRowImporter.ts#announce`, build: () => taskCreated(true) },
       { site: `${SERVICE}#createTask`, build: () => taskCreated(true) },
     ],
   },
@@ -213,7 +213,7 @@ export const projectContracts = {
       { site: `${ACTIONS}/projectTaskActions.ts#addTaskToPhase`, build: () => taskAssigned('user', false) },
       { site: `${ACTIONS}/projectTaskActions.ts#assignTeamToProjectTask`, build: () => taskAssigned('team') },
       { site: `${ACTIONS}/projectTaskActions.ts#duplicateTaskToPhase`, build: () => taskAssigned('user') },
-      { site: `${ACTIONS}/phaseTaskImportActions.ts#importPhasesAndTasks`, build: () => taskAssigned('user') },
+      { site: `packages/projects/src/lib/recordsImport/projectTaskRowImporter.ts#announce`, build: () => taskAssigned('user') },
       { site: `${SERVICE}#createTask`, build: () => taskAssigned('user') },
       { site: `${SERVICE}#updateTask`, build: () => taskAssigned('user') },
     ],

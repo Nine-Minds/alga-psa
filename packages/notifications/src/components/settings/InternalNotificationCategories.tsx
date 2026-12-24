@@ -3,6 +3,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { Button } from "@alga-psa/ui/components/Button";
+import { FormActions } from "@alga-psa/ui/components/FormActions";
 import { Switch } from "@alga-psa/ui/components/Switch";
 import CustomSelect from "@alga-psa/ui/components/CustomSelect";
 import { DataTable } from "@alga-psa/ui/components/DataTable";
@@ -466,7 +467,7 @@ function InternalNotificationCategoriesContent({
       },
     },
     {
-      title: t('notifications.internalCategoriesUi.columns.defaultForUsers', 'Default for Users'),
+      title: t('notifications.internalCategoriesUi.columns.defaultForUsers', 'Default for users'),
       dataIndex: 'is_default_enabled',
       render: (value: boolean, record: NotificationRow) => {
         if (record.isCategory) {
@@ -648,34 +649,33 @@ function InternalNotificationCategoriesContent({
           </p>
           <ul className="text-sm text-gray-600 mt-2 ml-4 list-disc space-y-1">
             <li><strong>{t('notifications.internalCategoriesUi.enabledLabel', 'Enabled:')}</strong> {t('notifications.internalCategoriesUi.enabledDescription', 'Controls whether this notification type is active in the system')}</li>
-            <li><strong>{t('notifications.internalCategoriesUi.defaultForUsersLabel', 'Default for Users:')}</strong> {t('notifications.internalCategoriesUi.defaultForUsersDescription', 'Sets whether new users have this notification enabled by default')}</li>
+            <li><strong>{t('notifications.internalCategoriesUi.defaultForUsersLabel', 'Default for users:')}</strong> {t('notifications.internalCategoriesUi.defaultForUsersDescription', 'Sets whether new users have this notification enabled by default')}</li>
           </ul>
         </div>
         {hasUnsavedChanges && (
-          <div className="flex gap-2">
+          <FormActions
+            id="internal-notification-changes"
+            saveId="save-internal-notification-changes"
+            mode="edit"
+            isSaving={isSaving}
+            onSave={handleSave}
+          >
             <Button
               id="discard-internal-notification-changes"
               variant="outline"
               onClick={() => setShowDiscardDialog(true)}
               disabled={isSaving}
             >
-              {t('notifications.internalCategoriesUi.actions.discardChanges', 'Discard Changes')}
+              {t('notifications.internalCategoriesUi.actions.discardChanges', 'Discard changes')}
             </Button>
-            <Button
-              id="save-internal-notification-changes"
-              onClick={handleSave}
-              disabled={isSaving}
-            >
-              {isSaving ? t('notifications.internalCategoriesUi.actions.saving', 'Saving...') : t('notifications.internalCategoriesUi.actions.saveChanges', 'Save Changes')}
-            </Button>
-          </div>
+          </FormActions>
         )}
       </div>
 
       {hasUnsavedChanges && (
         <Alert variant="info">
           <AlertDescription>
-            {t('notifications.internalCategoriesUi.unsavedChangesAlert', 'You have unsaved changes. Click "Save Changes" to apply them.')}
+            {t('notifications.internalCategoriesUi.unsavedChangesAlert', 'You have unsaved changes. Click "Save changes" to apply them.')}
           </AlertDescription>
         </Alert>
       )}
@@ -704,9 +704,9 @@ function InternalNotificationCategoriesContent({
         isOpen={showDiscardDialog}
         onClose={() => setShowDiscardDialog(false)}
         onConfirm={handleDiscard}
-        title={t('notifications.internalCategoriesUi.discardDialog.title', 'Discard Changes?')}
+        title={t('notifications.internalCategoriesUi.discardDialog.title', 'Discard changes?')}
         message={t('notifications.internalCategoriesUi.discardDialog.message', 'Are you sure you want to discard all unsaved changes? This action cannot be undone.')}
-        confirmLabel={t('notifications.internalCategoriesUi.actions.discardChanges', 'Discard Changes')}
+        confirmLabel={t('notifications.internalCategoriesUi.actions.discardChanges', 'Discard changes')}
         cancelLabel={t('notifications.internalCategoriesUi.actions.cancel', 'Cancel')}
       />
     </div>

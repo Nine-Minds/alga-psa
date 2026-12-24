@@ -1,0 +1,26 @@
+[
+  {
+    "id": "T001",
+    "featureIds": [
+      "F001"
+    ],
+    "description": "Round-trip an 08:00–18:00 schedule through the real database. From Tuesday 15:00, an 8-hour target lands Wednesday 13:00 and a 48-hour target lands the following Tuesday 13:00 for Monday–Friday hours.",
+    "implemented": true
+  },
+  {
+    "id": "T002",
+    "featureIds": [
+      "F002"
+    ],
+    "description": "Compare timestamps from ticket creation and worker wake calculation for exact close, after close, a holiday followed by a weekend, a DST change, and a fractional threshold.",
+    "implemented": true
+  },
+  {
+    "id": "T003",
+    "featureIds": [
+      "F003"
+    ],
+    "description": "Check elapsed-time deadlines on 24/7 and exercise an all-disabled persisted schedule. Verify a calculation failure cannot persist or schedule a false breach.",
+    "implemented": true
+  }
+]

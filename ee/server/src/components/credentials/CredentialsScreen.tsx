@@ -17,14 +17,14 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import {
-  ArrowLeft,
   Copy,
   Eye,
   EyeOff,
@@ -401,12 +401,13 @@ export function CredentialsScreen({
 
       {!entityScoped && (
         <div className="flex flex-wrap items-center gap-2">
-          <Input
+          <SearchInput
             id="credentials-screen-search"
-            className="max-w-xs"
+            className="max-w-xs w-full h-9 text-sm"
             placeholder={t('credentials.screen.searchPlaceholder')}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
+            onClear={() => setSearch('')}
           />
           {!clientId && (
             <div className="flex items-center gap-1">
@@ -659,17 +660,11 @@ export function CredentialsScreen({
       {entityScoped && !readOnly && entityView !== 'list' && (
         <div id="credentials-screen-subview" className="space-y-3">
           <div className="flex items-center gap-2">
-            <Button
+            <BackNav
               id="credentials-screen-back"
-              variant="ghost"
-              size="sm"
-              className="h-7 w-7 p-0"
-              aria-label={t('credentials.screen.back')}
-              title={t('credentials.screen.back')}
-              onClick={() => entityView === 'create' ? inlineFormRequestClose.current?.() : setEntityView('list')}
-            >
-              <ArrowLeft className="h-4 w-4" />
-            </Button>
+              onBack={() => entityView === 'create' ? inlineFormRequestClose.current?.() : setEntityView('list')}
+              backTo="credentials"
+            />
             <h3 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
               {entityView === 'attach' ? t('credentials.link.title') : t('credentials.form.title')}
             </h3>

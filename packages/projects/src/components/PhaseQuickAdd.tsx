@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { IProjectPhase } from '@alga-psa/types';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { SearchableSelect } from '@alga-psa/ui/components/SearchableSelect';
@@ -93,22 +93,15 @@ const PhaseQuickAdd: React.FC<PhaseQuickAddProps> = ({
   };
 
   const footer = (
-    <div className="flex w-full justify-between">
-      <Button id="cancel-phase-button" variant="ghost" onClick={handleCancel} disabled={isSubmitting}>
-        {t('common:actions.cancel', 'Cancel')}
-      </Button>
-      <Button
-        id="save-phase-button"
-        type="button"
-        disabled={isSubmitting}
-        className={!phaseName.trim() ? 'opacity-50' : ''}
-        onClick={() => (document.getElementById('phase-quick-add-form') as HTMLFormElement | null)?.requestSubmit()}
-      >
-        {isSubmitting
-          ? t('projectPhases.adding', 'Adding...')
-          : t('common:actions.save', 'Save')}
-      </Button>
-    </div>
+    <FormActions
+      id="phase-quick-add"
+      cancelId="cancel-phase-button"
+      saveId="save-phase-button"
+      mode="create"
+      isSaving={isSubmitting}
+      onCancel={handleCancel}
+      onSave={() => (document.getElementById('phase-quick-add-form') as HTMLFormElement | null)?.requestSubmit()}
+    />
   );
 
   return (
@@ -118,7 +111,7 @@ const PhaseQuickAdd: React.FC<PhaseQuickAddProps> = ({
         setHasAttemptedSubmit(false);
         onClose();
       }}
-      title={t('projectPhases.addPhase', 'Add Phase')}
+      title={t('projectPhases.addPhase', 'Add phase')}
       className="max-w-2xl"
       footer={footer}
     >
@@ -148,7 +141,7 @@ const PhaseQuickAdd: React.FC<PhaseQuickAddProps> = ({
               />
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('startDate', 'Start Date')}</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('startDate', 'Start date')}</label>
                   <DatePicker
                     value={startDate}
                     onChange={setStartDate}
@@ -157,7 +150,7 @@ const PhaseQuickAdd: React.FC<PhaseQuickAddProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('endDate', 'End Date')}</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('endDate', 'End date')}</label>
                   <DatePicker
                     value={endDate}
                     onChange={setEndDate}
@@ -168,7 +161,7 @@ const PhaseQuickAdd: React.FC<PhaseQuickAddProps> = ({
               </div>
               {/* Default service for time entries logged against this phase's tasks */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">{t('projectPhases.serviceLabel', 'Default Service (for time entries)')}</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('projectPhases.serviceLabel', 'Default service (for time entries)')}</label>
                 <SearchableSelect
                   id="phase-quick-add-service-select"
                   value={serviceId || ''}

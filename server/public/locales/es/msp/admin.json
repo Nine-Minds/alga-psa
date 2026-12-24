@@ -1,8 +1,6 @@
 {
   "common": {
     "actions": {
-      "save": "Guardar configuración",
-      "saving": "Guardando...",
       "reset": "Restablecer",
       "refresh": "Actualizar",
       "close": "Cerrar",
@@ -330,7 +328,8 @@
     },
     "badges": {
       "active": "Activo",
-      "inactive": "Inactivo"
+      "inactive": "Inactivo",
+      "priorityNotOnBoard": "Prioridad no disponible en este tablero"
     },
     "fields": {
       "board": "Tablero:",
@@ -466,7 +465,6 @@
       }
     },
     "workspace": {
-      "backToLibrary": "Volver a la biblioteca",
       "updatedWithAssignments": "Actualizado el {{date}} · {{count}} asignación(es) activa(s)",
       "eyebrow": "Espacio de trabajo del paquete",
       "fallbackBundleName": "Paquete seleccionado",
@@ -561,8 +559,7 @@
       "groupEmpty": "No hay asignaciones de {{target}}.",
       "statusActions": {
         "disable": "Deshabilitar",
-        "enable": "Habilitar",
-        "saving": "Guardando..."
+        "enable": "Habilitar"
       },
       "statusLabels": {
         "active": "activa",
@@ -676,7 +673,6 @@
       "empty": "Sin clientes. A un usuario con la cartera vacía se le deniega todo lo que cubre una regla de cartera de clientes.",
       "removeClient": "Quitar {{client}}",
       "save": "Guardar cartera",
-      "saving": "Guardando...",
       "saved": "Cartera de clientes guardada.",
       "errors": {
         "load": "No se pudo cargar la cartera de clientes.",
@@ -700,7 +696,7 @@
       "endDate": "Fecha de fin",
       "status": "Estado",
       "recipient": "Destinatario",
-      "recipientPlaceholder": "Buscar Email…",
+      "recipientPlaceholder": "Buscar email…",
       "ticket": "Ticket",
       "ticketPlaceholder": "Ticket #…",
       "statusOptions": {

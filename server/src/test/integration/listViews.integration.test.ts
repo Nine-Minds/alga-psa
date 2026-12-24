@@ -23,6 +23,15 @@ const hasPermissionMock = vi.hoisted(() =>
   ),
 );
 
+const checkMultiplePermissionsMock = vi.hoisted(() =>
+  vi.fn(async (user: { user_id: string }, checks: Array<{ resource: string; action: string }>) =>
+    checks.map((check) => ({
+      ...check,
+      granted: grantsRef.grants.get(user.user_id)?.has(`${check.resource}:${check.action}`) ?? false,
+    })),
+  ),
+);
+
 vi.mock('@alga-psa/db', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/db')>()),
   createTenantKnex: vi.fn(async () => ({ knex: dbRef.knex, tenant: dbRef.tenant })),
@@ -32,6 +41,7 @@ vi.mock('@alga-psa/auth', () => ({
   withAuth: (action: any) => (...args: any[]) =>
     action(userRef.user, { tenant: dbRef.tenant }, ...args),
   hasPermission: hasPermissionMock,
+  checkMultiplePermissions: checkMultiplePermissionsMock,
 }));
 
 import {

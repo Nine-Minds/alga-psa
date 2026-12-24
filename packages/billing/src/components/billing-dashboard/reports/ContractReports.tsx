@@ -1,7 +1,11 @@
 'use client';
 
+import { buildContractReportsCsv } from '../../../lib/ContractReportsCsv';
+export { buildContractReportsCsv } from '../../../lib/ContractReportsCsv';
+
 import React, { useState, useEffect, useMemo } from 'react';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
+import { useRegisterReportCsv } from '@alga-psa/ui/lib/reportCsv';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@alga-psa/ui/components/Tabs';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
@@ -42,6 +46,7 @@ import {
 } from '@alga-psa/billing/actions/contractReportActions';
 import type { CurrencyAmount } from '@alga-psa/shared/billingClients/contractMonthlyValue';
 import { PrintButton } from '@alga-psa/ui/components/PrintButton';
+import type { HostedReportProps } from '@alga-psa/ui/lib/reportHost';
 import { PrintableDetailHeader } from '@alga-psa/ui/components/PrintableDetailHeader';
 import { PrintableSummary } from '@alga-psa/ui/components/PrintableSummary';
 import { PrintableTable, type PrintableTableColumn } from '@alga-psa/ui/components/PrintableTable';
@@ -54,6 +59,7 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import { isReportAccessRefusal } from '@alga-psa/reporting/catalog/reportRefusal';
 
 const isReturnedActionError = (value: unknown) =>
   isActionMessageError(value) || isActionPermissionError(value);
@@ -100,8 +106,12 @@ const BUCKET_USAGE_COLUMNS_PREF_KEY = 'billing.reports.bucketUsage.columnVisibil
 
 type BucketUsageStatusFilter = 'all' | 'active' | 'expired' | 'voided';
 
-const ContractReports: React.FC = () => {
+const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
   const { t } = useTranslation('msp/reports');
+  // Hosted in the reports hub: the hub's header already carries this report's title and its Print
+  // button, so the ones below stand aside rather than printing the heading twice. The contract book is
+  // a snapshot, so there is no window to take — being hosted is the whole of what the prop says here.
+  const hosted = hostedRange !== undefined;
   const { formatCurrency, formatDate, locale } = useFormatters();
   const { currencyCode: tenantCurrency } = useCurrencyFormat();
   const [activeReport, setActiveReport] = useState('revenue');
@@ -112,6 +122,22 @@ const ContractReports: React.FC = () => {
   const [summary, setSummary] = useState<ContractReportSummary | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [noAccess, setNoAccess] = useState<string | null>(null);
+
+  // Export the four contract tables as loaded; null until they are, so the hub's button stays disabled.
+  useRegisterReportCsv(
+    useMemo(
+      () =>
+        summary
+          ? () =>
+              buildContractReportsCsv(
+                { revenueData, expirationData, bucketUsageData, hourBlockUsageData, summary },
+                t,
+              )
+          : null,
+      [revenueData, expirationData, bucketUsageData, hourBlockUsageData, summary, t],
+    ),
+  );
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
@@ -129,6 +155,7 @@ const ContractReports: React.FC = () => {
       try {
         setIsLoading(true);
         setError(null);
+        setNoAccess(null);
 
         const [revenue, expiration, bucketUsage, hourBlockUsage, summaryData] = await Promise.all([
           getContractRevenueReport(),
@@ -139,7 +166,15 @@ const ContractReports: React.FC = () => {
         ]);
         const expectedLoadError = [revenue, expiration, bucketUsage, hourBlockUsage, summaryData].find(isReturnedActionError);
         if (expectedLoadError) {
-          setError(getErrorMessage(expectedLoadError));
+          // A refusal from the report catalog — a plan floor, a missing permission, a client scope this
+          // report cannot be narrowed to — is a boundary, not a fault: it reads as the catalogued
+          // sentence rather than under a destructive "Error Loading Reports" banner. Anything else is a
+          // real failure and keeps the alert.
+          if (isReportAccessRefusal(expectedLoadError)) {
+            setNoAccess(getErrorMessage(expectedLoadError));
+          } else {
+            setError(getErrorMessage(expectedLoadError));
+          }
           return;
         }
 
@@ -196,7 +231,7 @@ const ContractReports: React.FC = () => {
       render: (value, record) => <ClientNameCell clientName={value as string | null | undefined} clientId={record.client_id} logoUrl={record.logoUrl ?? null} />
     },
     {
-      title: t('contractReports.table.monthlyRecurring', { defaultValue: 'Monthly Recurring' }),
+      title: t('contractReports.table.monthlyRecurring', { defaultValue: 'Monthly recurring' }),
       dataIndex: 'monthly_recurring',
       // Usage revenue is variable (billed from recorded usage), so it is
       // labeled instead of misstated as part of a fixed recurring amount. A
@@ -217,7 +252,7 @@ const ContractReports: React.FC = () => {
       )
     },
     {
-      title: t('contractReports.table.totalBilledYtd', { defaultValue: 'Total Billed (YTD)' }),
+      title: t('contractReports.table.totalBilledYtd', { defaultValue: 'Total billed (YTD)' }),
       dataIndex: 'total_billed_ytd',
       render: (value: number, record) => formatCents(value, record.currency_code)
     },
@@ -251,12 +286,12 @@ const ContractReports: React.FC = () => {
       render: (value, record) => <ClientNameCell clientName={value as string | null | undefined} clientId={record.client_id} logoUrl={record.logoUrl ?? null} />
     },
     {
-      title: t('contractReports.table.endDate', { defaultValue: 'End Date' }),
+      title: t('contractReports.table.endDate', { defaultValue: 'End date' }),
       dataIndex: 'end_date',
       render: (value: string) => formatDate(value)
     },
     {
-      title: t('contractReports.table.daysUntilExpiration', { defaultValue: 'Days Until Expiration' }),
+      title: t('contractReports.table.daysUntilExpiration', { defaultValue: 'Days until expiration' }),
       dataIndex: 'days_until_expiration',
       render: (value: number) => (
         <span className={value <= 30 ? 'text-red-600 font-semibold' : value <= 60 ? 'text-amber-600' : ''}>
@@ -265,7 +300,7 @@ const ContractReports: React.FC = () => {
       )
     },
     {
-      title: t('contractReports.table.monthlyValue', { defaultValue: 'Monthly Value' }),
+      title: t('contractReports.table.monthlyValue', { defaultValue: 'Monthly value' }),
       dataIndex: 'monthly_value',
       render: (value: number, record) => (
         record.has_variable_usage && value === 0 ? (
@@ -283,7 +318,7 @@ const ContractReports: React.FC = () => {
       )
     },
     {
-      title: t('contractReports.table.autoRenew', { defaultValue: 'Auto-Renew' }),
+      title: t('contractReports.table.autoRenew', { defaultValue: 'Auto-renew' }),
       dataIndex: 'auto_renew',
       render: (value: boolean) => (
         <Badge variant="secondary" className={value ? 'border-green-300 text-green-800' : 'border-[rgb(var(--color-border-300))] text-muted-foreground'}>
@@ -355,8 +390,8 @@ const ContractReports: React.FC = () => {
   // when it holds prepaid blocks.
   const bucketUsageColumnOptions = useMemo(() => [
     { id: 'service_name', titleKey: 'contractReports.table.service', fallback: 'Service', defaultVisible: hasBlockRows },
-    { id: 'total_hours', titleKey: 'contractReports.table.totalHours', fallback: 'Total Hours', defaultVisible: true },
-    { id: 'used_hours', titleKey: 'contractReports.table.usedHours', fallback: 'Used Hours', defaultVisible: true },
+    { id: 'total_hours', titleKey: 'contractReports.table.totalHours', fallback: 'Total hours', defaultVisible: true },
+    { id: 'used_hours', titleKey: 'contractReports.table.usedHours', fallback: 'Used hours', defaultVisible: true },
     { id: 'remaining_hours', titleKey: 'contractReports.table.remaining', fallback: 'Remaining', defaultVisible: true },
     { id: 'utilization_percentage', titleKey: 'contractReports.table.utilization', fallback: 'Utilization', defaultVisible: true },
     { id: 'overage_hours', titleKey: 'contractReports.table.overage', fallback: 'Overage', defaultVisible: hasPoolRows },
@@ -423,12 +458,12 @@ const ContractReports: React.FC = () => {
         : dash
     },
     {
-      title: t('contractReports.table.totalHours', { defaultValue: 'Total Hours' }),
+      title: t('contractReports.table.totalHours', { defaultValue: 'Total hours' }),
       dataIndex: 'total_hours',
       render: (value: number) => `${value} ${t('units.hoursShort', { defaultValue: 'hrs' })}`
     },
     {
-      title: t('contractReports.table.usedHours', { defaultValue: 'Used Hours' }),
+      title: t('contractReports.table.usedHours', { defaultValue: 'Used hours' }),
       dataIndex: 'used_hours',
       render: (value: number) => `${value} ${t('units.hoursShort', { defaultValue: 'hrs' })}`
     },
@@ -511,36 +546,36 @@ const ContractReports: React.FC = () => {
     { key: 'client', header: t('contractReports.table.client', { defaultValue: 'Client' }), render: (row) => row.client_name },
     {
       key: 'mrr',
-      header: t('contractReports.table.monthlyRecurring', { defaultValue: 'Monthly Recurring' }),
+      header: t('contractReports.table.monthlyRecurring', { defaultValue: 'Monthly recurring' }),
       render: (row) => (row.has_variable_usage
         ? (row.monthly_recurring === 0
           ? variableUsageOnlyLabel
           : `${formatCents(row.monthly_recurring, row.currency_code)} ${t('contractReports.table.plusVariableUsage', { defaultValue: '+ variable usage' })}`)
         : formatCents(row.monthly_recurring, row.currency_code)),
     },
-    { key: 'ytd', header: t('contractReports.table.totalBilledYtd', { defaultValue: 'Total Billed (YTD)' }), render: (row) => formatCents(row.total_billed_ytd, row.currency_code) },
+    { key: 'ytd', header: t('contractReports.table.totalBilledYtd', { defaultValue: 'Total billed (YTD)' }), render: (row) => formatCents(row.total_billed_ytd, row.currency_code) },
     { key: 'status', header: t('contractReports.table.status', { defaultValue: 'Status' }), render: (row) => statusLabel(row.status, t) },
   ];
 
   const expirationPrintColumns: PrintableTableColumn<ContractExpiration>[] = [
     { key: 'contract', header: t('contractReports.table.contract', { defaultValue: 'Contract' }), render: (row) => row.contract_name },
     { key: 'client', header: t('contractReports.table.client', { defaultValue: 'Client' }), render: (row) => row.client_name },
-    { key: 'endDate', header: t('contractReports.table.endDate', { defaultValue: 'End Date' }), render: (row) => formatDate(row.end_date) },
+    { key: 'endDate', header: t('contractReports.table.endDate', { defaultValue: 'End date' }), render: (row) => formatDate(row.end_date) },
     {
       key: 'daysUntil',
-      header: t('contractReports.table.daysUntilExpiration', { defaultValue: 'Days Until Expiration' }),
+      header: t('contractReports.table.daysUntilExpiration', { defaultValue: 'Days until expiration' }),
       render: (row) => `${row.days_until_expiration} ${t('units.days', { defaultValue: 'days' })}`,
     },
     {
       key: 'monthlyValue',
-      header: t('contractReports.table.monthlyValue', { defaultValue: 'Monthly Value' }),
+      header: t('contractReports.table.monthlyValue', { defaultValue: 'Monthly value' }),
       render: (row) => (row.has_variable_usage
         ? (row.monthly_value === 0
           ? variableUsageOnlyLabel
           : `${formatCents(row.monthly_value, row.currency_code)} ${t('contractReports.table.plusVariableUsage', { defaultValue: '+ variable usage' })}`)
         : formatCents(row.monthly_value, row.currency_code)),
     },
-    { key: 'autoRenew', header: t('contractReports.table.autoRenew', { defaultValue: 'Auto-Renew' }), render: (row) => yesNoLabel(row.auto_renew, t) },
+    { key: 'autoRenew', header: t('contractReports.table.autoRenew', { defaultValue: 'Auto-renew' }), render: (row) => yesNoLabel(row.auto_renew, t) },
   ];
 
   // Keys match the screen table's column ids so one visibility map drives both.
@@ -548,8 +583,8 @@ const ContractReports: React.FC = () => {
     { key: 'client_name', header: t('contractReports.table.client', { defaultValue: 'Client' }), render: (row) => row.client_name },
     { key: 'contract_name', header: t('contractReports.table.contract', { defaultValue: 'Contract' }), render: (row) => row.contract_name ?? (row.row_kind === 'block' ? t('contractReports.table.adhocBlock', { defaultValue: 'Ad-hoc' }) : t('units.dash', { defaultValue: '—' })) },
     { key: 'service_name', header: t('contractReports.table.service', { defaultValue: 'Service' }), render: (row) => row.row_kind === 'block' ? (row.service_name ?? t('units.dash', { defaultValue: '—' })) : t('units.dash', { defaultValue: '—' }) },
-    { key: 'total_hours', header: t('contractReports.table.totalHours', { defaultValue: 'Total Hours' }), render: (row) => `${row.total_hours} ${t('units.hoursShort', { defaultValue: 'hrs' })}` },
-    { key: 'used_hours', header: t('contractReports.table.usedHours', { defaultValue: 'Used Hours' }), render: (row) => `${row.used_hours} ${t('units.hoursShort', { defaultValue: 'hrs' })}` },
+    { key: 'total_hours', header: t('contractReports.table.totalHours', { defaultValue: 'Total hours' }), render: (row) => `${row.total_hours} ${t('units.hoursShort', { defaultValue: 'hrs' })}` },
+    { key: 'used_hours', header: t('contractReports.table.usedHours', { defaultValue: 'Used hours' }), render: (row) => `${row.used_hours} ${t('units.hoursShort', { defaultValue: 'hrs' })}` },
     { key: 'remaining_hours', header: t('contractReports.table.remaining', { defaultValue: 'Remaining' }), render: (row) => `${row.remaining_hours} ${t('units.hoursShort', { defaultValue: 'hrs' })}` },
     { key: 'utilization_percentage', header: t('contractReports.table.utilization', { defaultValue: 'Utilization' }), render: (row) => `${row.utilization_percentage}${t('units.percent', { defaultValue: '%' })}` },
     {
@@ -572,9 +607,9 @@ const ContractReports: React.FC = () => {
 
   const printSummaryMetrics = [
     { label: t('contractReports.summary.totalMRR.title', { defaultValue: 'Fixed MRR' }), value: currencyAmountsLabel(summary?.fixedMrrByCurrency) },
-    { label: t('contractReports.summary.ytdRevenue.title', { defaultValue: 'YTD Revenue' }), value: currencyAmountsLabel(summary?.ytdRevenueByCurrency) },
-    { label: t('contractReports.summary.activeContracts.title', { defaultValue: 'Active Contracts' }), value: summary?.activeContractCount ?? 0 },
-    { label: t('contractReports.summary.renewalDecisions.title', { defaultValue: 'Renewal Decisions Due' }), value: summary?.atRiskDecisionCount ?? 0 },
+    { label: t('contractReports.summary.ytdRevenue.title', { defaultValue: 'YTD revenue' }), value: currencyAmountsLabel(summary?.ytdRevenueByCurrency) },
+    { label: t('contractReports.summary.activeContracts.title', { defaultValue: 'Active contracts' }), value: summary?.activeContractCount ?? 0 },
+    { label: t('contractReports.summary.renewalDecisions.title', { defaultValue: 'Renewal decisions due' }), value: summary?.atRiskDecisionCount ?? 0 },
   ];
 
   // Plain function, not a component: keeps the print markup out of the render tree's identity.
@@ -633,13 +668,16 @@ const ContractReports: React.FC = () => {
     );
   }
 
-  // Show error state
-  if (error) {
+  // The catalog refusing this role, this plan or this client scope: the sentence stands in for the
+  // report, with no alarm around it, and the Profitability sub-tab keeps its own refusal state for the
+  // cases where only it is refused.
+  if (noAccess) {
     return (
       <div className="space-y-6">
+        {hosted ? null : (
         <div>
           <h2 className="text-2xl font-bold mb-2">
-            {t('contractReports.title', { defaultValue: 'Contract Reports' })}
+            {t('contractReports.title', { defaultValue: 'Contract reports' })}
           </h2>
           <p className="text-muted-foreground text-sm">
             {t('contractReports.description', {
@@ -647,11 +685,36 @@ const ContractReports: React.FC = () => {
             })}
           </p>
         </div>
+        )}
+
+        <p id="contract-reports-no-access" className="text-sm text-[rgb(var(--color-text-600))]">
+          {noAccess}
+        </p>
+      </div>
+    );
+  }
+
+  // Show error state
+  if (error) {
+    return (
+      <div className="space-y-6">
+        {hosted ? null : (
+        <div>
+          <h2 className="text-2xl font-bold mb-2">
+            {t('contractReports.title', { defaultValue: 'Contract reports' })}
+          </h2>
+          <p className="text-muted-foreground text-sm">
+            {t('contractReports.description', {
+              defaultValue: 'Analyze contract performance, revenue, and utilization metrics',
+            })}
+          </p>
+        </div>
+        )}
 
         <Alert variant="destructive">
           <AlertDescription>
             <p className="font-semibold mb-1">
-              {t('contractReports.errors.loadingTitle', { defaultValue: 'Error Loading Reports' })}
+              {t('contractReports.errors.loadingTitle', { defaultValue: 'Error loading reports' })}
             </p>
             <p>{error}</p>
           </AlertDescription>
@@ -662,10 +725,11 @@ const ContractReports: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      {hosted ? null : (
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h2 className="text-2xl font-bold mb-2">
-            {t('contractReports.title', { defaultValue: 'Contract Reports' })}
+            {t('contractReports.title', { defaultValue: 'Contract reports' })}
           </h2>
           <p className="text-muted-foreground text-sm">
             {t('contractReports.description', {
@@ -678,6 +742,7 @@ const ContractReports: React.FC = () => {
           <PrintButton id="contract-reports-print" size="sm" variant="outline" />
         )}
       </div>
+      )}
 
       {/* Summary Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
@@ -702,7 +767,7 @@ const ContractReports: React.FC = () => {
             </p>
           )}
           <p className="text-xs text-muted-foreground mt-1">
-            {t('contractReports.summary.totalMRR.subtitle', { defaultValue: 'Fixed Monthly Recurring Revenue of active contracts' })}
+            {t('contractReports.summary.totalMRR.subtitle', { defaultValue: 'Fixed monthly recurring revenue of active contracts' })}
           </p>
           {(summary?.variableUsageContractCount ?? 0) > 0 && (
             <p className="text-xs text-muted-foreground mt-1" data-testid="mrr-variable-usage-note">
@@ -718,7 +783,7 @@ const ContractReports: React.FC = () => {
           <div className="flex items-center gap-2 mb-2">
             <TrendingUp className="h-5 w-5 text-blue-600" />
             <h3 className="font-semibold">
-              {t('contractReports.summary.ytdRevenue.title', { defaultValue: 'YTD Revenue' })}
+              {t('contractReports.summary.ytdRevenue.title', { defaultValue: 'YTD revenue' })}
             </h3>
           </div>
           {(summary?.ytdRevenueByCurrency?.length ?? 0) > 1 ? (
@@ -735,7 +800,7 @@ const ContractReports: React.FC = () => {
             </p>
           )}
           <p className="text-xs text-muted-foreground mt-1">
-            {t('contractReports.summary.ytdRevenue.subtitle', { defaultValue: 'Year to Date by billed service period' })}
+            {t('contractReports.summary.ytdRevenue.subtitle', { defaultValue: 'Year to date by billed service period' })}
           </p>
         </Card>
 
@@ -743,7 +808,7 @@ const ContractReports: React.FC = () => {
           <div className="flex items-center gap-2 mb-2">
             <Building2 className="h-5 w-5 text-purple-600" />
             <h3 className="font-semibold">
-              {t('contractReports.summary.activeContracts.title', { defaultValue: 'Active Contracts' })}
+              {t('contractReports.summary.activeContracts.title', { defaultValue: 'Active contracts' })}
             </h3>
           </div>
           <p className="text-2xl font-bold text-purple-600">{summary?.activeContractCount ?? 0}</p>
@@ -756,7 +821,7 @@ const ContractReports: React.FC = () => {
           <div className="flex items-center gap-2 mb-2">
             <AlertCircle className="h-5 w-5 text-amber-600" />
             <h3 className="font-semibold">
-              {t('contractReports.summary.renewalDecisions.title', { defaultValue: 'Renewal Decisions Due' })}
+              {t('contractReports.summary.renewalDecisions.title', { defaultValue: 'Renewal decisions due' })}
             </h3>
           </div>
           <p className="text-2xl font-bold text-amber-600">{summary?.atRiskDecisionCount ?? 0}</p>
@@ -769,9 +834,9 @@ const ContractReports: React.FC = () => {
       {/* Report Tabs */}
       <Tabs value={activeReport} onValueChange={setActiveReport}>
         <TabsList>
-          <TabsTrigger value="revenue">{t('contractReports.tabs.revenue', { defaultValue: 'Contract Revenue' })}</TabsTrigger>
+          <TabsTrigger value="revenue">{t('contractReports.tabs.revenue', { defaultValue: 'Contract revenue' })}</TabsTrigger>
           <TabsTrigger value="expiration">{t('contractReports.tabs.expiration', { defaultValue: 'Expiration' })}</TabsTrigger>
-          <TabsTrigger value="bucket-usage">{t('contractReports.tabs.bucketUsage', { defaultValue: 'Bucket Hours' })}</TabsTrigger>
+          <TabsTrigger value="bucket-usage">{t('contractReports.tabs.bucketUsage', { defaultValue: 'Bucket hours' })}</TabsTrigger>
           <TabsTrigger value="profitability">{t('contractReports.tabs.profitability', { defaultValue: 'Profitability' })}</TabsTrigger>
         </TabsList>
 
@@ -780,7 +845,7 @@ const ContractReports: React.FC = () => {
             <div className="flex items-center gap-2 mb-4">
               <Coins className="h-5 w-5 text-green-600" />
               <h3 className="text-lg font-semibold">
-                {t('contractReports.sections.revenue.title', { defaultValue: 'Contract Revenue Report' })}
+                {t('contractReports.sections.revenue.title', { defaultValue: 'Contract revenue report' })}
               </h3>
             </div>
             <p className="text-sm text-muted-foreground mb-4">
@@ -807,7 +872,7 @@ const ContractReports: React.FC = () => {
           </Card>
           {printRoot(
             'contract-revenue-print',
-            t('contractReports.sections.revenue.title', { defaultValue: 'Contract Revenue Report' }),
+            t('contractReports.sections.revenue.title', { defaultValue: 'Contract revenue report' }),
             t('contractReports.sections.revenue.description', {
               defaultValue: 'Overview of monthly recurring revenue and year-to-date billed service periods by contract.',
             }),
@@ -826,7 +891,7 @@ const ContractReports: React.FC = () => {
               <Calendar className="h-5 w-5 text-amber-600" />
               <h3 className="text-lg font-semibold">
                 {t('contractReports.sections.expiration.title', {
-                  defaultValue: 'Contract Expiration and Renewal Decisions',
+                  defaultValue: 'Contract expiration and renewal decisions',
                 })}
               </h3>
             </div>
@@ -856,7 +921,7 @@ const ContractReports: React.FC = () => {
           </Card>
           {printRoot(
             'contract-expiration-print',
-            t('contractReports.sections.expiration.title', { defaultValue: 'Contract Expiration and Renewal Decisions' }),
+            t('contractReports.sections.expiration.title', { defaultValue: 'Contract expiration and renewal decisions' }),
             t('contractReports.sections.expiration.description', {
               defaultValue: 'Track upcoming contract expirations and renewal decision due dates.',
             }),
@@ -876,7 +941,7 @@ const ContractReports: React.FC = () => {
             <div className="flex items-center gap-2 mb-4">
               <Clock className="h-5 w-5 text-blue-600" />
               <h3 className="text-lg font-semibold">
-                {t('contractReports.sections.bucketUsage.title', { defaultValue: 'Bucket Hours Utilization' })}
+                {t('contractReports.sections.bucketUsage.title', { defaultValue: 'Bucket hours utilization' })}
               </h3>
               <div className="ml-auto flex items-center gap-2">
                 <CustomSelect
@@ -970,7 +1035,7 @@ const ContractReports: React.FC = () => {
           </Card>
           {printRoot(
             'bucket-usage-print',
-            t('contractReports.sections.bucketUsage.title', { defaultValue: 'Bucket Hours Utilization' }),
+            t('contractReports.sections.bucketUsage.title', { defaultValue: 'Bucket hours utilization' }),
             t('contractReports.sections.bucketUsage.description', {
               defaultValue: 'Monitor bucket hours usage and identify overage situations. Prepaid hour blocks (contract-issued and ad-hoc) are listed with their burn-down.',
             }),

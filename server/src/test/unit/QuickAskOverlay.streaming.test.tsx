@@ -57,7 +57,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
 vi.mock('@product/chat/context', () => ({
   useAIChatContext: () => ({
     pathname: '/msp',
-    screen: { key: 'msp', label: 'MSP Portal' },
+    screen: { key: 'msp', label: 'MSP portal' },
   }),
   AIChatContextProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
@@ -209,7 +209,7 @@ describe('QuickAskOverlay (streaming)', () => {
       />,
     );
 
-    fireEvent.change(screen.getByLabelText('Quick Ask input'), {
+    fireEvent.change(screen.getByLabelText('Quick ask input'), {
       target: { value: 'Ping' },
     });
 
@@ -295,7 +295,7 @@ describe('QuickAskOverlay (streaming)', () => {
       />,
     );
 
-    fireEvent.change(screen.getByLabelText('Quick Ask input'), {
+    fireEvent.change(screen.getByLabelText('Quick ask input'), {
       target: { value: 'Ping' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Ask' }));

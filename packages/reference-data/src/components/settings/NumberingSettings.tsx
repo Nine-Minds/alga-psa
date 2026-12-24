@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Label } from '@alga-psa/ui/components/Label';
 import { toast } from 'react-hot-toast';
 import { Edit2, Info } from 'lucide-react';
@@ -320,23 +321,16 @@ const NumberingSettings = ({ entityType }: NumberingSettingsProps): React.JSX.El
 
         {/* Action Buttons */}
         {isEditing && (
-          <div className="flex space-x-3 pt-4">
-            <Button
-              id={`save-${entityId}-settings-button`}
-              variant="default"
-              onClick={() => setShowConfirmation(true)}
-              disabled={!canEdit}
-            >
-              {t('numbering.actions.save')}
-            </Button>
-            <Button
-              id={`cancel-${entityId}-settings-button`}
-              variant="outline"
-              onClick={handleCancel}
-            >
-              {t('numbering.actions.cancel')}
-            </Button>
-          </div>
+          <FormActions
+            id={`${entityId}-settings`}
+            cancelId={`cancel-${entityId}-settings-button`}
+            saveId={`save-${entityId}-settings-button`}
+            mode="edit"
+            saveDisabled={!canEdit}
+            onCancel={handleCancel}
+            onSave={() => setShowConfirmation(true)}
+            className="justify-start pt-4"
+          />
         )}
       </div>
 

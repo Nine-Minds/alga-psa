@@ -230,7 +230,7 @@ export const TICKET_COMMENT_SOURCE: RedactableRecordSource = {
     comment_html: ids('note', 'comments.note'),
     markdown_content: ids('note', 'comments.note'),
     created_by: ids('user_id', 'users.user_id'),
-    created_by_name: ids('user_id', 'users', 'users.first_name', 'users.last_name', 'users.email', 'contact_id', 'contacts', 'metadata'),
+    created_by_name: ids('user_id', 'users', 'users.first_name', 'users.last_name', 'users.email', 'contact_id', 'contacts', 'metadata', 'actor_display_name', 'comments.actor_display_name', 'actor_organization_name', 'comments.actor_organization_name'),
     created_by_avatar_url: ids('user_id', 'users'),
     author_contact_id: ids('contact_id', 'contacts.contact_name_id'),
     author_contact_name: ids('author_contact_id', 'contacts', 'contacts.full_name'),
@@ -245,6 +245,18 @@ export const TICKET_COMMENT_SOURCE: RedactableRecordSource = {
 export const TICKET_MATERIAL_SOURCE: RedactableRecordSource = {
   resource: ['ticket_materials'],
   identifier: ids('ticket_material_id', 'ticket_materials.ticket_material_id', 'values.ticket_materials.ticket_material_id'),
+  fields: {},
+  derived: {
+    service_name: ids('service_id', 'service_catalog', 'service_catalog.service_name'),
+    sku: ids('service_id', 'service_catalog', 'service_catalog.sku'),
+    contract_name: ids('contract_id', 'contracts', 'contracts.contract_name'),
+  },
+};
+
+/** Project material rows mirror the ticket material descriptor: aliases plus the joined service name and SKU. */
+export const PROJECT_MATERIAL_SOURCE: RedactableRecordSource = {
+  resource: ['project_materials'],
+  identifier: ids('project_material_id', 'project_materials.project_material_id', 'values.project_materials.project_material_id'),
   fields: {},
   derived: {
     service_name: ids('service_id', 'service_catalog', 'service_catalog.service_name'),
@@ -343,6 +355,7 @@ export const TICKET_RECORD_SOURCE: RedactableRecordSource = {
   identifier: TICKET_IDENTITY_ALIASES,
   fields: {},
   derived: {
+    source_ticket_number: ids('ticket_number', 'external_links', 'external_links.external_id', 'external_entity_links', 'external_entity_links.external_id'),
     client_name: ids('client_id', 'clients', 'clients.client_name'),
     client_email: ids('client_id', 'location_id', 'client_locations'),
     client_phone: ids('client_id', 'location_id', 'client_locations'),
@@ -609,6 +622,23 @@ export const ASSET_TICKETS_RESPONSE_SOURCE: RedactableRecordSource = {
   identifier: [...TICKET_RECORD_SOURCE.identifier, ...ASSET_TICKET_ASSOCIATION_SOURCE.identifier],
   fields: { ...TICKET_RECORD_SOURCE.fields, ...ASSET_TICKET_ASSOCIATION_SOURCE.fields },
   derived: { ...TICKET_RECORD_SOURCE.derived, ...ASSET_TICKET_ASSOCIATION_SOURCE.derived },
+};
+
+/**
+ * Asset document rows (document_associations + asset_document_associations + the joined document metadata) are
+ * governed by the owning asset's policy; the document's own visibility is decided per document before this
+ * projection runs.
+ */
+export const ASSET_DOCUMENTS_RESPONSE_SOURCE: RedactableRecordSource = {
+  policySource: ASSET_RECORD_SOURCE,
+  resource: ['document_associations', 'asset_document_associations', 'documents', 'external_files'],
+  identifier: ids(
+    'asset_id', 'entity_id', 'asset_document_associations.asset_id', 'document_associations.entity_id',
+    'association_id', 'document_associations.association_id', 'asset_document_associations.association_id',
+    'document_id', 'documents.document_id', 'document_associations.document_id',
+  ),
+  fields: {},
+  derived: {},
 };
 
 const ASSET_SUMMARY_TICKET_STATUS_SOURCE: RedactableRecordSource = {

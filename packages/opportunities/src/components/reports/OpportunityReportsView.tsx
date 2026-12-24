@@ -1,6 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { buildPipelineCsv } from '../../lib/OpportunityReportsViewCsv';
+export { buildPipelineCsv } from '../../lib/OpportunityReportsViewCsv';
+
+import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, ChevronDown, ChevronRight } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
@@ -11,6 +14,13 @@ import { PrintableSummary } from '@alga-psa/ui/components/PrintableSummary';
 import { PrintableTable, type PrintableTableColumn } from '@alga-psa/ui/components/PrintableTable';
 import { BentoEyebrow, BentoStat, BentoTile, BentoTileSkeleton } from '@alga-psa/ui/components/bento';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import {
+  getErrorMessage,
+  isActionMessageError,
+  isActionPermissionError,
+} from '@alga-psa/ui/lib/errorHandling';
+import { useRegisterReportCsv } from '@alga-psa/ui/lib/reportCsv';
+import type { HostedReportProps } from '@alga-psa/ui/lib/reportHost';
 import { formatCurrencyFromMinorUnits } from '@alga-psa/core';
 import type { ColumnDefinition, OpportunityStage } from '@alga-psa/types';
 import {
@@ -30,24 +40,34 @@ import { OPPORTUNITY_STAGE_LABELS } from '../../lib/opportunityStages';
 export function OpportunityReportsView({
   onOpenForecast,
   onOpenStage,
+  hostedRange,
 }: {
   onOpenForecast?: () => void;
   /** Walks through to the Pipeline tab, filtered to the stage that was clicked. */
   onOpenStage?: (stage: OpportunityStage) => void;
-}) {
+} & HostedReportProps) {
   const { t } = useTranslation('msp/opportunities');
+  // Hosted in the reports hub: its header carries this report's Print button, so the one below stands
+  // aside rather than offering a second. The pipeline is a snapshot, so there is no window to take.
+  const hosted = hostedRange !== undefined;
   const [report, setReport] = useState<IOpportunityPipelineReport | null>(null);
   const [failed, setFailed] = useState(false);
+  const [noAccess, setNoAccess] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
     getOpportunityPipelineReport()
       .then((result) => {
-        if (active) {
-          setReport(result);
-          setExpanded(result.by_currency[0]?.currency_code ?? null);
+        if (!active) return;
+        // The report catalog refuses this report by returning its sentence, so a viewer who may not see the
+        // pipeline reads why rather than "temporarily unavailable".
+        if (isActionMessageError(result) || isActionPermissionError(result)) {
+          setNoAccess(getErrorMessage(result));
+          return;
         }
+        setReport(result);
+        setExpanded(result.by_currency[0]?.currency_code ?? null);
       })
       .catch(() => {
         if (active) setFailed(true);
@@ -56,6 +76,19 @@ export function OpportunityReportsView({
       active = false;
     };
   }, []);
+
+  // Export the per-currency pipeline totals and the stage rows behind them.
+  useRegisterReportCsv(
+    useMemo(() => (report ? () => buildPipelineCsv(report, t) : null), [report, t]),
+  );
+
+  if (noAccess) {
+    return (
+      <p id="opportunity-pipeline-no-access" className="text-sm text-[rgb(var(--color-text-600))]">
+        {noAccess}
+      </p>
+    );
+  }
 
   if (failed) {
     return (
@@ -164,21 +197,26 @@ export function OpportunityReportsView({
 
   return (
     <div id="opportunities-reports" className="mx-auto w-full max-w-4xl space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3 print:hidden">
-        <p className="max-w-2xl text-[13px] text-[rgb(var(--color-text-500))]">
-          {t(
-            'opportunities.reports.intro',
-            'Open pipeline as it stands today, grouped by the currency each deal is priced in. Open a total to see the stages behind it, then select a stage to review the deals it counted.'
-          )}
-        </p>
-        <PrintButton
-          id="opportunity-report-print"
-          type="button"
-          size="xs"
-          variant="outline"
-          label={t('opportunities.reports.print', 'Print')}
-        />
-      </div>
+      {/* The whole intro row belongs to this screen. Hosted, the hub's header already names the report
+          and says which window a snapshot covers, carries the Print button, and the walk-through this
+          paragraph describes is reached through "Open on its own screen". */}
+      {hosted ? null : (
+        <div className="flex flex-wrap items-start justify-between gap-3 print:hidden">
+          <p className="max-w-2xl text-[13px] text-[rgb(var(--color-text-500))]">
+            {t(
+              'opportunities.reports.intro',
+              'Open pipeline as it stands today, grouped by the currency each deal is priced in. Open a total to see the stages behind it, then select a stage to review the deals it counted.'
+            )}
+          </p>
+          <PrintButton
+            id="opportunity-report-print"
+            type="button"
+            size="xs"
+            variant="outline"
+            label={t('opportunities.reports.print', 'Print')}
+          />
+        </div>
+      )}
 
       {report.by_currency.map((row) => {
         const fmt = (cents: number) => formatCurrencyFromMinorUnits(cents, undefined, row.currency_code);
@@ -419,4 +457,13 @@ function Tile({
       <p className="mt-1 text-[11px] text-[rgb(var(--color-text-400))]">{note}</p>
     </BentoTile>
   );
+}
+
+
+function stageLabel(
+  stage: OpportunityStage,
+  t: (key: string, options?: Record<string, unknown>) => string,
+): string {
+  const label = OPPORTUNITY_STAGE_LABELS[stage];
+  return label ? t(label.key, { defaultValue: label.fallback }) : String(stage);
 }

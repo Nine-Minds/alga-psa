@@ -6,13 +6,13 @@ import { PanelGroup, Panel, PanelResizeHandle } from 'react-resizable-panels';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { BulkActionBar } from '@alga-psa/ui/components/BulkActionBar';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { toast } from 'react-hot-toast';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { AlertTriangle, FileText, MoreVertical, GripVertical, Search, CheckCircle, Download, ArrowRight, RotateCcw } from 'lucide-react';
+import { AlertTriangle, FileText, MoreVertical, GripVertical, CheckCircle, Download, ArrowRight, RotateCcw } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -33,6 +33,7 @@ import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useRangeSelection } from '@alga-psa/ui/hooks';
 import { InvoiceSyncBadge } from '../../invoices/InvoiceSyncBadge';
 import { useInvoiceSyncStatuses } from '../../invoices/useInvoiceSyncStatuses';
+import { InvoiceSyncColumnHeader } from '../../invoices/InvoiceSyncColumnHeader';
 import {
   getErrorMessage,
   isActionMessageError,
@@ -479,7 +480,7 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
       ),
     },
     {
-      title: t('draftsTab.columns.invoiceNumber', { defaultValue: 'Invoice Number' }),
+      title: t('draftsTab.columns.invoiceNumber', { defaultValue: 'Invoice number' }),
       dataIndex: 'invoice_number',
     },
     {
@@ -494,12 +495,12 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
       render: (value, record) => formatCurrencyFromMinorUnits(Number(value), locale, record.currencyCode || 'USD'),
     },
     {
-      title: t('draftsTab.columns.invoiceDate', { defaultValue: 'Invoice Date' }),
+      title: t('draftsTab.columns.invoiceDate', { defaultValue: 'Invoice date' }),
       dataIndex: 'invoice_date',
       render: (value) => formatDate(toPlainDate(value).toString()),
     },
     {
-      title: t('draftsTab.columns.dueDate', { defaultValue: 'Due Date' }),
+      title: t('draftsTab.columns.dueDate', { defaultValue: 'Due date' }),
       dataIndex: 'due_date',
       render: (value) => value ? formatDate(toPlainDate(value).toString()) : '',
     },
@@ -513,7 +514,7 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
       ),
     },
     ...(syncHidden ? [] : [{
-      title: t('draftsTab.columns.quickbooks', { defaultValue: 'QuickBooks' }),
+      title: <InvoiceSyncColumnHeader statuses={syncStatuses} tab="draftsTab" />,
       id: 'quickbooks_sync',
       dataIndex: 'invoice_id' as const,
       sortable: false,
@@ -588,7 +589,7 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
                 id={`reverse-draft-${record.invoice_id}-menu-item`}
               >
                 <RotateCcw className="h-4 w-4" />
-                {t('draftsTab.actions.reverseDraft', { defaultValue: 'Reverse Draft' })}
+                {t('draftsTab.actions.reverseDraft', { defaultValue: 'Reverse draft' })}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -602,13 +603,12 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
       <div className="flex justify-between items-center">
         <div className="flex items-center gap-4 flex-1 max-w-md">
           <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
-            <Input
-              type="text"
+            <SearchInput
               placeholder={t('draftsTab.searchPlaceholder', { defaultValue: 'Search invoices...' })}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-10"
+              onClear={() => setSearchTerm('')}
+              className="w-full h-9 text-sm"
               aria-label={t('draftsTab.searchPlaceholder', { defaultValue: 'Search invoices...' })}
             />
           </div>
@@ -625,13 +625,13 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
         actions={[
           {
             id: 'finalize',
-            label: t('draftsTab.actions.finalizeSelected', { defaultValue: 'Finalize Selected' }),
+            label: t('draftsTab.actions.finalizeSelected', { defaultValue: 'Finalize selected' }),
             icon: <CheckCircle className="h-4 w-4" />,
             onClick: () => { void handleBulkFinalize(); },
           },
           {
             id: 'reverse',
-            label: t('draftsTab.actions.reverseSelected', { defaultValue: 'Reverse Selected' }),
+            label: t('draftsTab.actions.reverseSelected', { defaultValue: 'Reverse selected' }),
             icon: <RotateCcw className="h-4 w-4" />,
             onClick: () => { void handleBulkReverse(); },
             destructive: true,
@@ -669,7 +669,7 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
           <div className="p-12 text-center">
             <FileText className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
             <h3 className="text-lg font-semibold text-[rgb(var(--color-text-900))] mb-2">
-              {t('draftsTab.empty.title', { defaultValue: 'No Draft Invoices' })}
+              {t('draftsTab.empty.title', { defaultValue: 'No draft invoices' })}
             </h3>
             <p className="text-muted-foreground mb-4">
               {t('draftsTab.empty.description', {
@@ -681,7 +681,7 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
               onClick={() => router.push('/msp/billing?tab=invoicing&subtab=generate')}
               className="flex items-center gap-2"
             >
-              {t('draftsTab.actions.generateInvoices', { defaultValue: 'Generate Invoices' })}
+              {t('draftsTab.actions.generateInvoices', { defaultValue: 'Generate invoices' })}
               <ArrowRight className="h-4 w-4" />
             </Button>
           </div>
@@ -788,8 +788,8 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
           count: reverseDialogState.invoiceIds.length,
           defaultValue:
             reverseDialogState.invoiceIds.length > 1
-              ? 'Reverse Draft Invoices'
-              : 'Reverse Draft Invoice',
+              ? 'Reverse draft invoices'
+              : 'Reverse draft invoice',
         })}
         message={t('draftsTab.reverseDialog.message', {
           count: reverseDialogState.invoiceIds.length,
@@ -798,7 +798,7 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
               ? `Reversing ${reverseDialogState.invoiceIds.length} draft invoices will delete them and release any linked time entries or usage records. This action cannot be undone.`
               : 'Reversing this draft invoice will delete it and release any linked time entries or usage records. This action cannot be undone.',
         })}
-        confirmLabel={t('draftsTab.reverseDialog.confirm', { defaultValue: 'Reverse Draft' })}
+        confirmLabel={t('draftsTab.reverseDialog.confirm', { defaultValue: 'Reverse draft' })}
         cancelLabel={t('draftsTab.reverseDialog.cancel', { defaultValue: 'Cancel' })}
         isConfirming={isReverseConfirming}
       />
