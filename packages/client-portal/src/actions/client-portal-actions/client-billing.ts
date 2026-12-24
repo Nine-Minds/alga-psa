@@ -1127,6 +1127,8 @@ export const sendClientInvoiceEmail = withAuth(async (user, { tenant }, invoiceI
       tenant,
       userId: user.user_id,
       invoiceIds: [invoiceId],
+      // The person asking wants the invoice; the client's other copy recipients did not ask again.
+      includeCopies: false,
     });
     const { jobId, scheduledJobId } = await enqueueImmediateJob('invoice_email', jobData);
 

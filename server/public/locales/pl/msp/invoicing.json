@@ -1358,6 +1358,24 @@
       "pdfTransferProhibited": "Delegowane doręczenie AlgaPay nie może załączyć pliku PDF faktury, ponieważ zgoda na udostępnianie PDF lub funkcja pdf_transfer jest wyłączona.",
       "contactSharingProhibited": "Delegowane doręczenie AlgaPay wymaga zgody na udostępnienie danych kontaktowych odbiorcy przed wysłaniem.",
       "communicationOwnerConflict": "Ta komunikacja dotycząca faktury należy już do innego kanału doręczenia i nie można zmienić jej właściciela."
+    },
+    "copies": {
+      "label": "Kopie",
+      "remove": "Nie wysyłaj kopii do: {{name}}",
+      "addLabel": "Dodaj adres do tej wysyłki",
+      "add": "Dodaj",
+      "full": "Limit dodatkowych adresów na fakturę: {{limit}}.",
+      "invalidEmail": "Wpisz prawidłowy adres e-mail.",
+      "alreadyAdded": "Adres {{email}} już otrzymuje tę fakturę.",
+      "algaPayNote": "Kopie nie są wysyłane, gdy fakturę dostarcza AlgaPay.",
+      "skipped": {
+        "inactiveContact": "nieaktywny kontakt",
+        "invalidEmail": "brak prawidłowego adresu e-mail",
+        "contactNotOnClient": "nie należy już do tego klienta",
+        "addressRemoved": "adres usunięty z kontaktu",
+        "sameAsTo": "jest już głównym odbiorcą",
+        "duplicate": "jest już na liście"
+      }
     }
   },
   "generateTab": {
@@ -3272,6 +3290,10 @@
       "integrationOwned": "Ta płatność pochodzi z płatności {{reference}} w {{provider}}. Usuń ją lub edytuj w {{provider}}, a następna synchronizacja wycofa ją tutaj.",
       "remoteMutateRequired": "Brak uprawnień: wycofanie zsynchronizowanej płatności tylko w AlgaPSA wymaga uprawnienia do zdalnych zmian w księgowości.",
       "reverseFailed": "Nie udało się wycofać płatności. Spróbuj ponownie."
+    },
+    "copies": {
+      "limit": "Limit dodatkowych adresów na fakturę: {{limit}}.",
+      "invalidEmail": "„{{email}}” nie jest prawidłowym adresem e-mail."
     }
   },
   "periodTotal": {

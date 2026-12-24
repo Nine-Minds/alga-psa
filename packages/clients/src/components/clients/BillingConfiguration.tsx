@@ -13,6 +13,9 @@ import { DrawerFooter } from '@alga-psa/ui/components/Drawer';
 import {
   getClientTaxRates,
   getClientBillingSetupBundle,
+  getInvoiceCopyRecipients,
+  saveInvoiceCopyRecipients,
+  type InvoiceCopyRecipientsState,
   type ClientBillingSetupBundle,
   type BillingSetupBundlePart,
   addClientTaxRate,
@@ -24,6 +27,7 @@ import {
   setClientTemplateAsync,
 } from '../../lib/billingHelpers';
 import BillingConfigForm from './BillingConfigForm';
+import { toCopyRecipientInputs } from './InvoiceCopyRecipientsField';
 import ClientTaxRates from './ClientTaxRates';
 import ClientZeroDollarInvoiceSettings from './ClientZeroDollarInvoiceSettings';
 import ClientDefaultTimeEntryServiceSettings from './ClientDefaultTimeEntryServiceSettings';
@@ -153,6 +157,35 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [client.client_id, bundleState, bundle]);
 
+    const [copyRecipients, setCopyRecipients] = useState<InvoiceCopyRecipientsState | null>(null);
+    const [copyRecipientsChanged, setCopyRecipientsChanged] = useState(false);
+
+    React.useEffect(() => {
+        if (bundleState === 'loading') return;
+        let cancelled = false;
+        const load = async () => {
+            try {
+                const loaded = part(bundle?.invoiceCopyRecipients)
+                    ?? await getInvoiceCopyRecipients({ clientId: client.client_id });
+                if (cancelled) return;
+                if (isReturnedActionError(loaded)) {
+                    // Without billing:read the list is left out, like the client's other billing fields.
+                    if (!isActionPermissionError(loaded)) handleError(loaded);
+                    return;
+                }
+                setCopyRecipients(loaded);
+                setCopyRecipientsChanged(false);
+            } catch (error) {
+                if (!cancelled) console.error('Failed to load invoice copy recipients:', error);
+            }
+        };
+        void load();
+        return () => {
+            cancelled = true;
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [client.client_id, bundleState, bundle]);
+
     const handleSelectChange = (name: string) => async (value: string) => {
         setBillingConfig(prev => ({ ...prev, [name]: value }));
     };
@@ -175,6 +208,20 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
                 region_code,
                 default_currency_code,
             } = billingConfig;
+
+            // First, because the server can refuse it: nothing else is saved when it does.
+            if (copyRecipients && copyRecipientsChanged) {
+                const saved = await saveInvoiceCopyRecipients({
+                    clientId: client.client_id,
+                    recipients: toCopyRecipientInputs(copyRecipients.recipients),
+                });
+                if (isReturnedActionError(saved)) {
+                    setErrorMessage(getErrorMessage(saved));
+                    return;
+                }
+                setCopyRecipients({ ...copyRecipients, recipients: saved });
+                setCopyRecipientsChanged(false);
+            }
 
             await onSave({
                 payment_terms,
@@ -322,6 +369,11 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
                             initialTemplates={part(bundle?.invoiceTemplates)}
                             initialDefaultTemplate={part(bundle?.defaultInvoiceTemplate)}
                             initialTaxRegions={part(bundle?.taxRegions)}
+                            copyRecipients={copyRecipients}
+                            onCopyRecipientsChange={(recipients) => {
+                                setCopyRecipients((current) => current && { ...current, recipients });
+                                setCopyRecipientsChanged(true);
+                            }}
                         />
 
                         <ClientBillingSchedule

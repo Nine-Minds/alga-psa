@@ -2048,7 +2048,6 @@
   "packages/tickets/src/actions/ticketDisplaySettingsMerge.test.ts": 333,
   "packages/tickets/src/actions/ticketFormActions.clientPortalVisibility.test.ts": 287,
   "packages/tickets/src/actions/ticketFormActions.noClientList.test.ts": 246,
-  "packages/tickets/src/actions/ticketImport.contactCacheRollback.test.ts": 1460,
   "packages/tickets/src/actions/ticketImport.permissions.test.ts": 1351,
   "packages/tickets/src/actions/ticketImportBatchUpdateTenantFacade.contract.test.ts": 336,
   "packages/tickets/src/actions/ticketLayoutPreference.defaults.test.ts": 248,

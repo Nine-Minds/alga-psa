@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
+import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Label } from '@alga-psa/ui/components/Label';
 import { ITag } from '@alga-psa/types';
@@ -44,6 +45,8 @@ const PRESET_COLORS = [
 interface TagEditFormProps {
   tag: ITag;
   trigger: React.ReactNode;
+  /** Hover text for the trigger. */
+  triggerTooltip?: string;
   onSave: (tagId: string, updates: { text?: string; backgroundColor?: string | null; textColor?: string | null }) => Promise<void>;
   onDeleteAll?: (tagText: string, taggedType: string) => Promise<void>;
   allowTextEdit?: boolean;
@@ -54,6 +57,7 @@ interface TagEditFormProps {
 export const TagEditForm: React.FC<TagEditFormProps> = ({
   tag,
   trigger,
+  triggerTooltip,
   onSave,
   onDeleteAll,
   allowTextEdit = true,
@@ -167,14 +171,21 @@ export const TagEditForm: React.FC<TagEditFormProps> = ({
     setTextColor(generated.text);
   };
 
+  const triggerElement = React.cloneElement(trigger as React.ReactElement<{
+    onClick?: (e: React.MouseEvent) => void;
+    onFocus?: (e: React.FocusEvent) => void;
+  }>, {
+    onClick: (e: React.MouseEvent) => {
+      e.stopPropagation();
+      setIsOpen(true);
+    },
+    // Closing the dialog returns focus here; keep that from reopening the tooltip.
+    onFocus: (e: React.FocusEvent) => e.preventDefault(),
+  });
+
   return (
     <>
-      {React.cloneElement(trigger as React.ReactElement<{ onClick?: (e: React.MouseEvent) => void }>, {
-        onClick: (e: React.MouseEvent) => {
-          e.stopPropagation();
-          setIsOpen(true);
-        }
-      })}
+      {triggerTooltip ? <Tooltip content={triggerTooltip}>{triggerElement}</Tooltip> : triggerElement}
       <Dialog
         isOpen={isOpen}
         onClose={() => setIsOpen(false)}

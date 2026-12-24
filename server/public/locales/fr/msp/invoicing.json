@@ -1304,6 +1304,24 @@
       "pdfTransferProhibited": "L’envoi délégué AlgaPay ne peut pas joindre le PDF de la facture car le consentement au partage du PDF ou la capacité pdf_transfer est désactivé.",
       "contactSharingProhibited": "L’envoi délégué AlgaPay nécessite le consentement au partage des coordonnées du destinataire avant l’envoi.",
       "communicationOwnerConflict": "Cette communication de facture appartient déjà à un autre canal d’envoi et ne peut pas changer de propriétaire."
+    },
+    "copies": {
+      "label": "En copie",
+      "remove": "Ne pas envoyer de copie à {{name}}",
+      "addLabel": "Ajouter une adresse pour cet envoi",
+      "add": "Ajouter",
+      "full": "Vous pouvez ajouter jusqu’à {{limit}} adresses à une facture.",
+      "invalidEmail": "Saisissez une adresse e-mail valide.",
+      "alreadyAdded": "{{email}} reçoit déjà cette facture.",
+      "algaPayNote": "Les copies ne sont pas envoyées lorsque AlgaPay transmet la facture.",
+      "skipped": {
+        "inactiveContact": "contact inactif",
+        "invalidEmail": "aucune adresse e-mail valide",
+        "contactNotOnClient": "ne fait plus partie de ce client",
+        "addressRemoved": "adresse retirée du contact",
+        "sameAsTo": "déjà le destinataire principal",
+        "duplicate": "déjà dans la liste"
+      }
     }
   },
   "generateTab": {
@@ -3218,6 +3236,10 @@
       "integrationOwned": "Ce paiement provient du paiement {{reference}} de {{provider}}. Supprimez-le ou modifiez-le dans {{provider}} et la prochaine synchronisation l’annulera ici.",
       "remoteMutateRequired": "Accès refusé : annuler un paiement synchronisé uniquement dans AlgaPSA nécessite l’autorisation de modification distante de la comptabilité.",
       "reverseFailed": "Échec de l’annulation du paiement. Veuillez réessayer."
+    },
+    "copies": {
+      "limit": "Vous pouvez ajouter jusqu’à {{limit}} adresses à une facture.",
+      "invalidEmail": "« {{email}} » n’est pas une adresse e-mail valide."
     }
   },
   "periodTotal": {

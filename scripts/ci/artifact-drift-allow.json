@@ -1366,6 +1366,16 @@
   },
   {
     "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/paths/~1api~1v1~1time-sheets~1{id}~1submit/post/requestBody/content/application~1json/schema/$ref",
+    "reason": "GitHub #3806: the submit body was the untyped WorkV1GenericBody record (any keys, any values), so the spec did not name submission_notes. It now points at a schema generated from the runtime zod shape (submitTimeSheetSchema). Nothing the server accepts changed: the controller already parsed exactly this shape."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1time-sheets~1{id}~1submit/post/requestBody/content/application~1json/schema/$ref",
+    "reason": "GitHub #3806: the submit body was the untyped WorkV1GenericBody record (any keys, any values), so the spec did not name submission_notes. It now points at a schema generated from the runtime zod shape (submitTimeSheetSchema). Nothing the server accepts changed: the controller already parsed exactly this shape."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
     "pointer": "/paths/~1api~1v1~1contract-lines~1{id}~1usage-metrics/get/responses/200/content/application~1json/schema/$ref",
     "reason": "alga-2026-0003741: this call always answered 500 (it queried columns that do not exist), so no caller has read a 200 body. The generic success schema is replaced by the real one."
   },

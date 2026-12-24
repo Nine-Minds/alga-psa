@@ -17,6 +17,48 @@ Removing a contract line, usage metrics and the two template calls always failed
 - **Create a template.** A template is now a Contract Line Preset and appears in the product as one. The body accepts `base_rate` for Fixed templates, and rates are whole minor units (cents). `default_rate` is required for services on Hourly templates. `template_description` and `is_public` are ignored.
 - **Create a line from a template.** `contract_id` is required and names the client contract that gets the line. `contract_line_name` is optional and defaults to the template name. `modify_rates` changes the base rate and service rates of the template, not bucket overage rates or prepaid block prices. The body accepts `divergent_frequency_resolution`.
 
+## 2026-12-24 — Time sheets: submit uses `time_sheet:submit`, UTC offsets are accepted, comments have their own endpoints
+
+**Affected endpoints:** `POST /api/v1/time-sheets/{id}/submit`, `PUT /api/v1/time-sheets/{id}` with `approval_status: "SUBMITTED"`, new `GET` and `POST /api/v1/time-sheets/{id}/comments`, `/api/v1/time-entries` (create, update, bulk, list, export, stop-tracking), `POST /api/v1/stopwatch/{id}/log`, `GET /api/v1/time-sheets`
+
+**Changes:**
+
+- **Submit permission.** Submitting a time sheet requires `time_sheet:submit`, as in the UI, instead of `time_sheet:update`. A role with only `time_sheet:update` now gets `403`; a role with only `time_sheet:submit`, such as the default Finance role, can use `/submit`. `PUT` still requires `time_sheet:update` for the request itself.
+- **Submitting for someone else.** `/submit` now also accepts another user's sheet when the caller could submit it in the UI: `time_sheet:approve` or `time_sheet:manage`, plus either `time_sheet:read_all` or being that user's manager. Before, only the owner could submit. `PUT` additionally keeps its own rule that changing another user's sheet requires `time_sheet:manage`.
+- **Co-managed seat technicians** cannot submit time sheets over the API, as in the UI (`403`).
+- **UTC offsets.** Date-times can be sent with `Z` or a numeric offset, for example `2026-10-19T20:00:00-04:00`. This covers `start_time` and `end_time` on time entries, stop-tracking and stopwatch log, the `start_time_*` and `end_time_*` filters, and the `submitted_*` and `approved_*` time sheet filters. In a query string, encode `+` as `%2B`. A date-time without a zone is still rejected. Responses stay in UTC, and an entry's `work_date` still follows the user's profile time zone, not the offset sent.
+- **Comments.** `GET /time-sheets/{id}/comments` lists a sheet's comments and `POST` with `{ "comment": "..." }` adds one in any approval status, without submitting. Both require `time_sheet:read`. The owner can always comment; for another user's sheet, reading follows the delegation rule above and adding also requires `time_sheet:approve`. `is_approver` is never `true` for a comment on the caller's own sheet.
+- **Unchanged.** `notes` sent on `PUT /time-sheets/{id}` is still ignored. Use the comments endpoint for free-form text.
+
+**Migration note:** If an integration submits time sheets with a custom role, make sure the role has `time_sheet:submit`.
+
+## 2026-12-23 — Error messages and API descriptions use sentence case
+
+**Affected:** human-readable `message` text in REST error responses; OpenAPI and MCP tool descriptions; notification emails
+
+The product UI moved to sentence case ("Create ticket", "General settings", "MCP server"), and server messages that name screens or controls were updated to match.
+
+**Changes:**
+
+- **Error text.** Validation and API error messages that name a screen or field now use the new casing. For example, `DELETE /api/v1/clients/{id}` on the default client returns `400 VALIDATION_ERROR` with the message `Cannot delete the default client. Please set another client as default in General settings first.`, and the `FETCH_HOST_NOT_ALLOWED` message now points to `Settings > MCP server > Allowed download hosts`.
+- **Codes are unchanged.** Error codes (such as `VALIDATION_ERROR` and `FETCH_HOST_NOT_ALLOWED`), HTTP statuses, field paths and response shapes did not change. A client that matches on the exact `message` string, or compares it case-sensitively, must be updated; match on the error code instead.
+- **Descriptions.** Generated OpenAPI and MCP tool descriptions use the same casing. Only wording changed, not parameters or schemas.
+
+## 2026-12-22 — Invoice copy recipients
+
+**New endpoints:** `GET` and `PUT /api/v1/clients/{id}/invoice-copy-recipients`, `GET` and `PUT /api/v1/clients/{id}/billing-profiles/{profileId}/invoice-copy-recipients`
+
+A client can now have people who get a copy (Cc) of its invoice emails and payment receipts. The invoice is still addressed to the billing recipient.
+
+**Changes:**
+
+- `PUT` replaces the whole list, up to 10 recipients. Each entry is either a contact of the client (`contact_name_id`, optionally `contact_email_address` for one of the contact's additional addresses) or a plain address (`email`, optional `name`).
+- A billing profile without its own list uses the client's list. `no_copies: true` with an empty list turns copies off for the profile. Omitting `no_copies` means `false`.
+- A repeated or invalid address, a contact of another client, or an address the contact does not have returns `400` with a `code` in `details`, and the stored list is unchanged. The checks compare the address each entry resolves to, ignoring case.
+- `GET` returns the current address of each recipient, and `status: "skipped"` with a `skip_reason` for one that cannot be sent to at the moment, such as an inactive contact.
+- The lists are client billing data. Reading requires `client:read` and `billing:read`, changing requires `client:update` and `billing:update`; otherwise the request is refused with `403 FORBIDDEN`. A profile of another client returns `404`.
+- Billing profile responses include `no_invoice_copies`.
+
 ## 2026-12-22 — Inbound webhooks return `503` and outbound deliveries are dropped for a suspended workspace
 
 **Affected:** `POST /api/inbound/{tenantSlug}/{webhookSlug}`; inbound webhook test and replay; outbound webhook delivery

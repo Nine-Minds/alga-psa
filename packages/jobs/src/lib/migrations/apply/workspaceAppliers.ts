@@ -3,16 +3,18 @@ import { Readable } from 'node:stream';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { isValidInteractionType } from '@alga-psa/shared/lib/interactions/interactionType';
-import { AMP_BILLING_TABLES, AMP_WORKSPACE_TABLES, workspaceFields, type AmpEntityType, type AmpWorkspaceEntity } from '@alga-psa/migration-spec';
+import { AMP_BILLING_TABLES, AMP_SOURCE_REFERENCES, AMP_WORKSPACE_TABLES, workspaceFields, type AmpEntityType, type AmpWorkspaceEntity } from '@alga-psa/migration-spec';
 import { projectInsertWithCompletion } from '@alga-psa/shared/lib/projects/projectCompletion';
 import { stageFileUpload } from '@alga-psa/storage/fileUploadTransaction';
 import { StorageProviderFactory } from '@alga-psa/storage/StorageProviderFactory';
-import { jsonReferenceDocuments } from '../workspaceJsonReferences';
+import { IMMUTABLE_ENTITIES, jsonReferenceDocuments, nativeJsonDocument } from '../workspaceJsonReferences';
+import { LAYOUT_CHOICES, builtInLayoutId } from '../layoutChoices';
+import '../unregisteredTables';
 import { recurringSchedule, tenantBillingDefaultReferences, workspaceBillingPolicy } from '../workspaceBillingSupport';
 import { pricingRows } from '../workspacePricing';
 import { WORKSPACE_MAPPING } from './workspaceMapping';
-import { folderRuleEntityType, linkedEntityType } from './documentTargetTypes';
-import { settleFolder } from './documentFolders';
+import { folderRuleEntityType } from './documentTargetTypes';
+import { nativeOwnerType, settleFolder } from './documentFolders';
 import { matchSeededRow } from './seededRowMatching';
 import type { ApplierContext } from './context';
 import type { AppliedTarget, EntityApplier } from './entityAppliers';
@@ -34,18 +36,23 @@ class WorkspaceApplier implements EntityApplier {
     const mapping = WORKSPACE_MAPPING[this.entityType];
     const id = randomUUID();
     const transfer = context.targetPolicies?.transfer;
-    if (!transfer && AMP_BILLING_TABLES.includes(this.entityType)) throw new Error('Billing requires a fresh transfer destination');
+    const billing = AMP_BILLING_TABLES.includes(this.entityType);
+    if (!transfer && billing) throw new Error('Billing requires a fresh transfer destination');
     const info = await trx(mapping.table).columnInfo();
     const native: Record<string, unknown> = { [mapping.key]: id, tenant: context.tenant };
+    const documents = jsonReferenceDocuments(this.entityType);
     for (const [column, nativeColumn] of Object.entries(mapping.columns)) {
       const field = workspaceFields(this.entityType)[column];
       const value = payload[column];
       if (field.deferred) continue;
-      // Names records that may not exist yet; written with the deferred references.
-      if (value != null && jsonReferenceDocuments(this.entityType).includes(column)) continue;
-      // A historical null must not become today's default on a transfer.
+      if (value != null && documents.includes(column)) {
+        // Names records that may not exist yet; written with the deferred references. A row nobody may change has them now.
+        if (IMMUTABLE_ENTITIES.has(this.entityType)) native[nativeColumn] = JSON.stringify(await nativeJsonDocument(trx, context, column, value));
+        continue;
+      }
+      // A historical null must not become today's default on a transfer. Several typed references can share one column.
       if (value == null) {
-        if (transfer && AMP_BILLING_TABLES.includes(this.entityType)) native[nativeColumn] = null;
+        if (transfer && billing) native[nativeColumn] ??= null;
         continue;
       }
       if (field.kind === 'reference') {
@@ -60,6 +67,14 @@ class WorkspaceApplier implements EntityApplier {
     if (payload.created_at != null) native.created_at = payload.created_at;
     if (payload.updated_at != null) native.updated_at = payload.updated_at;
     const own = tenantDb(trx, context.tenant);
+    const origin = AMP_SOURCE_REFERENCES[this.entityType];
+    if (origin && Object.values(origin.columns).some(column => payload[column] != null && column !== origin.columns[String(payload[origin.kindColumn])])) {
+      throw new Error(`${this.entityType} names a record of another kind than its ${origin.kindColumn}`);
+    }
+    const layouts = LAYOUT_CHOICES[this.entityType];
+    if (layouts && payload.standard_layout_code != null) {
+      native[(mapping.columns as Record<string, string>).layout_package_record_id] = await builtInLayoutId(own, layouts, payload.standard_layout_code);
+    }
     if (this.entityType === 'workspaces') {
       const policy = transfer ? workspaceBillingPolicy(payload.extension_json) : null;
       if (policy?.currency) {
@@ -139,7 +154,7 @@ class WorkspaceApplier implements EntityApplier {
     if (this.entityType === 'document_links' || this.entityType === 'asset_links') {
       const targetType = String(payload.target_type) as AmpEntityType;
       const target = await context.resolveReference(trx, targetType, String(payload.target_id));
-      const nativeType = linkedEntityType(targetType);
+      const nativeType = await nativeOwnerType(trx, context, targetType, String(payload.target_id));
       if (!target || !nativeType) throw new Error('Document association has no supported applied owner');
       native.entity_id = target; native.entity_type = nativeType;
     }
@@ -215,9 +230,15 @@ class WorkspaceApplier implements EntityApplier {
     if (!info.created_at) delete native.created_at;
     if (!info.updated_at) delete native.updated_at;
     // Native catalogs (categories, severities, urgencies, impacts...) require an author; the import actor owns them.
-    if (info.created_by && native.created_by == null) native.created_by = context.actorUserId;
+    // A record that carries its own author and has none stays without one.
+    if (info.created_by && native.created_by == null && !(billing && 'created_by' in native)) native.created_by = context.actorUserId;
     await own.table(mapping.table).insert(this.entityType === 'projects'
       ? await projectInsertWithCompletion(trx, context.tenant, native) : native);
+    if (this.entityType === 'quote_items' && native.image_file_id) {
+      // As the product marks a picture a quote took: it outlives the document it came from.
+      await own.table('external_files').where({ file_id: native.image_file_id })
+        .update({ metadata: trx.raw(`coalesce(metadata, '{}'::jsonb) || '{"kept_for_quotes": true}'::jsonb`) });
+    }
     if (this.entityType === 'contract_line_service_configs') {
       for (const { table, rows } of pricingRows(payload.extension_json)) {
         if (rows.length) await own.table(table).insert(rows.map(row => ({ ...row, tenant: context.tenant, config_id: id })));

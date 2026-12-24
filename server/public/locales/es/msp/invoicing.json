@@ -1341,6 +1341,24 @@
       "pdfTransferProhibited": "La entrega delegada de AlgaPay no puede adjuntar el PDF de la factura porque el consentimiento para compartir el PDF o la capacidad pdf_transfer están deshabilitados.",
       "contactSharingProhibited": "La entrega delegada de AlgaPay requiere el consentimiento para compartir los datos de contacto del destinatario antes del envío.",
       "communicationOwnerConflict": "Esta comunicación de factura ya pertenece a otro canal de entrega y no puede cambiar de propietario."
+    },
+    "copies": {
+      "label": "Copias",
+      "remove": "No enviar copia a {{name}}",
+      "addLabel": "Agregar dirección para este envío",
+      "add": "Agregar",
+      "full": "Puede agregar hasta {{limit}} direcciones a una factura.",
+      "invalidEmail": "Introduzca una dirección de correo electrónico válida.",
+      "alreadyAdded": "{{email}} ya recibe esta factura.",
+      "algaPayNote": "No se envían copias cuando AlgaPay entrega la factura.",
+      "skipped": {
+        "inactiveContact": "contacto inactivo",
+        "invalidEmail": "sin correo electrónico válido",
+        "contactNotOnClient": "ya no pertenece a este cliente",
+        "addressRemoved": "dirección eliminada del contacto",
+        "sameAsTo": "ya es el destinatario principal",
+        "duplicate": "ya está en la lista"
+      }
     }
   },
   "generateTab": {
@@ -3255,6 +3273,10 @@
       "missingField": "Falta un campo obligatorio de la plantilla de factura.",
       "missingFieldNamed": "Falta un campo obligatorio de la plantilla de factura: {{field}}.",
       "evaluationFailed": "Error en el enlace de datos de la plantilla: {{details}}"
+    },
+    "copies": {
+      "limit": "Puede agregar hasta {{limit}} direcciones a una factura.",
+      "invalidEmail": "«{{email}}» no es una dirección de correo electrónico válida."
     }
   },
   "periodTotal": {

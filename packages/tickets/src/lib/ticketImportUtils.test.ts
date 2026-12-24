@@ -57,6 +57,7 @@ function makeReferenceData(
       [BOARD_ID]: [{ category_id: 'cat-network', category_name: 'Network', parent_category: null }],
       [OTHER_BOARD_ID]: [],
     },
+    canCreate: { clients: true, contacts: true, priorities: true, ticketSettings: true },
     boardLookup: { support: BOARD_ID, projects: OTHER_BOARD_ID },
     userLookup: { 'jane doe': 'user-jane' },
     teamLookup: { 'tier 1': 'team-1' },

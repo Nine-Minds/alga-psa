@@ -356,7 +356,7 @@ export function label(trx: any, tenant: string, query: any) {
       // Creates: all of them funnel through the model, which applies the rules itself.
       ['shared/models/ticketModel.ts', 'prepareTicketCreateFields'],
       ['packages/client-portal/src/actions/client-portal-actions/client-tickets.ts', 'isBoardFieldRuleError'],
-      ['packages/tickets/src/actions/ticketImportActions.ts', 'prepareTicketCreateFields'],
+      ['packages/tickets/src/lib/recordsImport/ticketRowImporter.ts', "boardFieldPolicy: 'refuse'"],
       ['ee/packages/microsoft-teams/src/lib/teams/actions/teamsActionRegistry.ts', 'defaultPriorityForBoard'],
       ['shared/workflow/runtime/actions/businessOperations/assetMaintenance.ts', 'findBoardFieldProblems'],
       ['shared/rmm/alerts/ticketCreator.ts', 'resolveTicketPriorityFields'],
