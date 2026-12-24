@@ -103,6 +103,22 @@ describeDb('co-managed archive reads honour the actor’s client scope', { shuff
     expect(await readCoManagedArchiveFile(db, ids, archiveFileId)).toBeNull();
   });
 
+  // closeCoManagedRelationship always seals (relationshipClosure.ts), and sealCoManagedArchive writes the
+  // manifest even when the relationship has no participation evidence. Such an archive has no sponsor-side
+  // client record to authorize against, so it is withheld from every reader, including an unrestricted admin.
+  it('an archive sealed without any participation evidence exists but is withheld from every reader', async () => {
+    const empty = await seedBoundaryFixture(db);
+    await db('co_managed_participation_evidence').where({ tenant: empty.msp, relationship_id: empty.relationshipId }).delete();
+    const emptyOperation = randomUUID();
+    await closeCoManagedRelationship(db, empty.mspAdmin, { customerTenant: empty.customer, relationshipId: empty.relationshipId },
+      { operationId: emptyOperation, expectedRevision: 1, reason: 'departure' }, finalizeCoManagedArchive);
+    const sealed = await db('co_managed_archive_manifests').where({ tenant: empty.msp, operation_id: emptyOperation }).first();
+    const manifest = typeof sealed.manifest === 'string' ? JSON.parse(sealed.manifest) : sealed.manifest;
+    expect(manifest).toMatchObject({ evidence: [], files: [] });
+    expect(await sees(empty.mspAdmin)).toEqual([]);
+    await expect(getCoManagedArchiveHistory(db, empty.mspAdmin, emptyOperation)).rejects.toBeInstanceOf(CoManagedSharedWorkError);
+  });
+
   it('an actor without client:read is still refused', async () => {
     await expect(listCoManagedArchives(db, f.stranger)).rejects.toBeInstanceOf(CoManagedSharedWorkError);
   });
