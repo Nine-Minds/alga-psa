@@ -830,7 +830,7 @@ export default function ProjectDetail({
         setStatusesByPhase(phaseStatuses);
         setProjectTaskDataLoaded(true);
       } catch (error) {
-        if (!stale) handleError(error, 'Failed to load project tasks');
+        if (!stale) handleError(error, t('projectDetail.tasksLoadFailed', 'Failed to load project tasks'));
       }
     };
     fetchAllTaskData();
@@ -1570,7 +1570,7 @@ export default function ProjectDetail({
         toast.success(t('projectDetail.taskReordered', 'Task reordered'));
       }
     } catch (error) {
-      handleError(error, 'Failed to move task');
+      handleError(error, t('projectDetail.taskMoveFailed', 'Failed to move task'));
     }
   }, [allProjectTasks, selectedTaskIds, selectedPhase, setTasksSelected, t]);
   
@@ -1645,7 +1645,7 @@ export default function ProjectDetail({
           setTaskTypes(types);
         }
       } catch (error) {
-        if (!stale) handleError(error, 'Failed to load initial data');
+        if (!stale) handleError(error, t('projectDetail.initialDataLoadFailed', 'Failed to load initial data'));
       }
     };
 
@@ -1732,7 +1732,7 @@ export default function ProjectDetail({
         // Merge phase tags into kanban tags
         setTaskTags(prev => ({ ...prev, ...phaseTags }));
       } catch (error) {
-        if (!stale) handleError(error, 'Failed to load tasks for the selected phase');
+        if (!stale) handleError(error, t('projectDetail.phaseTasksLoadFailed', 'Failed to load tasks for the selected phase'));
       } finally {
         if (!stale) setIsLoadingTasks(false);
       }
@@ -1861,7 +1861,7 @@ export default function ProjectDetail({
           onUrlUpdate(taskPhase.phase_id, initialTaskId);
         }
       } catch (error) {
-        handleError(error, 'Failed to load task');
+        handleError(error, t('projectDetail.taskLoadFailed', 'Failed to load task'));
       }
     };
 
@@ -2107,7 +2107,7 @@ export default function ProjectDetail({
       // carry them along. Failed tasks stay selected for a retry.
       setTasksSelected([...statusUpdatedById.keys(), ...movedInIds], false);
     } catch (error) {
-      handleError(error, 'Failed to move tasks');
+      handleError(error, t('projectDetail.tasksMoveFailed', 'Failed to move tasks'));
     }
   };
 
@@ -2205,7 +2205,7 @@ export default function ProjectDetail({
         setProjectTasks(prevTasks =>
           prevTasks.map((t): IProjectTask => (t.task_id === draggedTaskId ? task : t))
         );
-        handleError(error, 'Failed to move task');
+        handleError(error, t('projectDetail.taskMoveFailed', 'Failed to move task'));
       }
     } else {
       // Reorder within the same status. Update local order immediately, then
@@ -2226,7 +2226,7 @@ export default function ProjectDetail({
         setProjectTasks(prevTasks =>
           prevTasks.map((t): IProjectTask => (t.task_id === draggedTaskId ? task : t))
         );
-        handleError(error, 'Failed to move task');
+        handleError(error, t('projectDetail.taskMoveFailed', 'Failed to move task'));
       }
     }
   };
@@ -2422,7 +2422,7 @@ export default function ProjectDetail({
       
       toast.success(t('projectDetail.phaseReorderedSuccess', 'Phase reordered successfully'));
     } catch (error) {
-      handleError(error, 'Failed to reorder phase');
+      handleError(error, t('projectDetail.phaseReorderFailed', 'Failed to reorder phase'));
     }
   };
 
@@ -2599,7 +2599,7 @@ export default function ProjectDetail({
         }),
       );
     } catch (error) {
-      handleError(error, 'Failed to move task');
+      handleError(error, t('projectDetail.taskMoveFailed', 'Failed to move task'));
     } finally {
       setMoveConfirmation(null);
     }
@@ -2654,7 +2654,7 @@ export default function ProjectDetail({
         toast.error(t('projectDetail.taskPhaseMismatch', 'Error adding new task: Phase mismatch'));
       }
     } catch (error) {
-      handleError(error, 'Error adding new task. Please try again.');
+      handleError(error, t('projectDetail.taskAddFailed', 'Error adding new task. Please try again.'));
     } finally {
       setIsAddingTask(false);
     }
@@ -2749,7 +2749,7 @@ export default function ProjectDetail({
             : t('projectDetail.taskAddedSuccess', 'New task added successfully!'),
         );
       } catch (error) {
-        handleError(error, 'Failed to update task');
+        handleError(error, t('projectDetail.taskUpdateFailed', 'Failed to update task'));
       }
     } else {
       // Task deleted - use ref for reliable access
@@ -2826,7 +2826,7 @@ export default function ProjectDetail({
         toast.success(t('projectDetail.taskAssigneeUpdatedSuccess', 'Task assignee updated successfully!'));
       }
     } catch (error) {
-      handleError(error, 'Failed to update task assignee. Please try again.');
+      handleError(error, t('projectDetail.taskAssigneeUpdateFailed', 'Failed to update task assignee. Please try again.'));
     }
   };
 
@@ -2853,7 +2853,7 @@ export default function ProjectDetail({
           setAllProjectTasks(prev => prev.map(t => (t.task_id === taskId ? withChecklist : t)));
         }
       } catch (error) {
-        handleError(error, 'Failed to update task. Please try again.');
+        handleError(error, t('projectDetail.taskUpdateFailedRetry', 'Failed to update task. Please try again.'));
       }
       return;
     }
@@ -2894,7 +2894,7 @@ export default function ProjectDetail({
         setAllProjectTasks(prev => prev.map(t => (t.task_id === taskId ? taskWithChecklist : t)));
       }
     } catch (error) {
-      handleError(error, 'Failed to update task. Please try again.');
+      handleError(error, t('projectDetail.taskUpdateFailedRetry', 'Failed to update task. Please try again.'));
     }
   };
 
@@ -2910,7 +2910,7 @@ export default function ProjectDetail({
       setAllTaskDependencies(prev => addDependencyToMap(prev, dependency));
       toast.success(t('gantt.dependencyAdded', 'Dependency added'));
     } catch (error) {
-      handleError(error, 'Failed to add dependency. Please try again.');
+      handleError(error, t('projectDetail.dependencyAddFailed', 'Failed to add dependency. Please try again.'));
     }
   };
 
@@ -2925,7 +2925,7 @@ export default function ProjectDetail({
       setAllTaskDependencies(prev => removeDependencyFromMap(prev, dependencyId));
       toast.success(t('gantt.dependencyRemoved', 'Dependency removed'));
     } catch (error) {
-      handleError(error, 'Failed to remove dependency. Please try again.');
+      handleError(error, t('projectDetail.dependencyRemoveFailed', 'Failed to remove dependency. Please try again.'));
     }
   };
 
@@ -3058,7 +3058,7 @@ export default function ProjectDetail({
       setEditingEndDate(undefined);
       toast.success(t('projectDetail.phaseUpdatedSuccess', 'Phase updated successfully!'));
     } catch (error) {
-      handleError(error, 'Failed to update phase. Please try again.');
+      handleError(error, t('projectDetail.phaseUpdateFailed', 'Failed to update phase. Please try again.'));
     }
   };
 
@@ -3089,7 +3089,7 @@ export default function ProjectDetail({
       }
       toast.success(t('projectDetail.phaseDeletedSuccess', 'Phase deleted successfully!'));
     } catch (error) {
-      handleError(error, 'Failed to delete phase. Please try again.');
+      handleError(error, t('projectDetail.phaseDeleteFailed', 'Failed to delete phase. Please try again.'));
     } finally {
       setDeletePhaseConfirmation(null);
     }
@@ -3133,7 +3133,7 @@ export default function ProjectDetail({
       setProjectTasks(updatedTasks);
       toast.success(t('projectDetail.tasksReorderedSuccess', 'Tasks reordered successfully'));
     } catch (error) {
-      handleError(error, 'Failed to reorder tasks');
+      handleError(error, t('projectDetail.tasksReorderFailed', 'Failed to reorder tasks'));
     }
   };
 
@@ -3175,7 +3175,7 @@ export default function ProjectDetail({
         });
         setIsDuplicateDialogOpen(true);
     } catch (error) {
-        handleError(error, "Failed to load task details for duplication.");
+        handleError(error, t('projectDetail.taskDuplicateLoadFailed', 'Failed to load task details for duplication.'));
     }
   };
 
@@ -3237,7 +3237,7 @@ export default function ProjectDetail({
         toast.error(t('projectDetail.moveTaskFailed', 'Failed to move task. Please try again.'));
       }
     } catch (error) {
-      handleError(error, 'Failed to move task');
+      handleError(error, t('projectDetail.taskMoveFailed', 'Failed to move task'));
     } finally {
       setIsMoveTaskDialogOpen(false);
       setTaskToMove(null);
@@ -3699,7 +3699,7 @@ export default function ProjectDetail({
                 onClick={() => setSearchCaseSensitive(!searchCaseSensitive)}
                 title={t('projectDetail.caseSensitive', 'Case sensitive')}
               >
-                Aa
+                {t('common:colorPicker.textSample', 'Aa')}
               </Button>
             </div>
 
@@ -4007,7 +4007,7 @@ export default function ProjectDetail({
                 onClick={() => setSearchCaseSensitive(!searchCaseSensitive)}
                 title={t('projectDetail.caseSensitive', 'Case sensitive')}
               >
-                Aa
+                {t('common:colorPicker.textSample', 'Aa')}
               </Button>
             </div>
 
@@ -4703,7 +4703,7 @@ export default function ProjectDetail({
               setTaskToDuplicate(null);
               setDuplicateTaskToggleDetails(null);
             } catch (error) {
-              handleError(error, "Failed to duplicate task.");
+              handleError(error, t('projectDetail.taskDuplicateFailed', 'Failed to duplicate task.'));
             }
           }}
         />
@@ -4819,7 +4819,7 @@ export default function ProjectDetail({
               );
               setTaskToDelete(null);
             } catch (error) {
-              handleError(error, "Failed to delete task.");
+              handleError(error, t('projectDetail.taskDeleteFailed', 'Failed to delete task.'));
               setTaskToDelete(null);
             }
           }}
