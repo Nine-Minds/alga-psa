@@ -2,6 +2,11 @@
 
 import { assertPaymentTermAssignment, InvalidPaymentTermError } from '@alga-psa/shared/billingClients/paymentTermValidation';
 import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
+import {
+  normalizeBillingCurrencyCode,
+  syncSystemManagedDefaultContractCurrency,
+  SystemManagedDefaultContractCurrencyConflictError,
+} from '@alga-psa/shared/billingClients/defaultContract';
 import { CLIENT_BILLING_PERMISSION, canReadClientBilling, omitClientBillingColumns, projectClientForSubject, projectClientsForSubject } from '@alga-psa/auth/lib/clientBillingProjection';
 import { trackContactUpdates } from '@alga-psa/shared/lib/contacts/contactEvents';
 import { deactivateClientScopedChecklistTemplates } from '@alga-psa/shared/lib/ticketChecklists';
@@ -94,6 +99,9 @@ function updateClientExpectedErrorFrom(error: unknown, clientName?: string | nul
   if (error instanceof InvalidPaymentTermError) return actionError(error.message, 'msp/clients:errors.billingProfile.invalidPaymentTerms');
   if (error instanceof ClientSeatArrangementError) {
     return actionError(error.message, error.i18nKey);
+  }
+  if (error instanceof SystemManagedDefaultContractCurrencyConflictError) {
+    return actionError(error.message);
   }
   if (error instanceof Error) {
     if (error.message.includes('Permission denied')) {
@@ -354,6 +362,13 @@ export const updateClient = withAuth(async (user, { tenant }, clientId: string, 
         // Exclude properties, url, tax_region, account_manager_id, logoUrl (computed field), location fields, and partition keys (tenant, client_id)
         const excludedFields = ['properties', 'url', 'tax_region', 'account_manager_id', 'logoUrl', 'logoWideUrl', 'tenant', 'client_id', 'phone', 'email', 'address', 'location_email', 'location_phone', 'location_phone_extension', 'location_country_code', 'location_address', 'address_line1', 'address_line2', 'city', 'state_province', 'postal_code', 'country_name'];
         if (!excludedFields.includes(key) && clientColumns.has(key)) {
+          if (key === 'default_currency_code') {
+            // clients.default_currency_code is NOT NULL; ignore blank/null values and normalize non-empty codes.
+            if (typeof value === 'string' && value.trim().length > 0) {
+              updateObject[key] = normalizeBillingCurrencyCode(value);
+            }
+            return;
+          }
           // Always include the field in the update, setting null for undefined/empty values
           updateObject[key] = (value === undefined || value === '') ? null : value;
         }
@@ -392,6 +407,19 @@ export const updateClient = withAuth(async (user, { tenant }, clientId: string, 
       // LEVERAGE: pattern client-inactive-write — every clients.is_inactive write asks the seat arrangement guard in its transaction
       await assertPaymentTermAssignment(trx, tenant, updateObject.payment_terms, currentClient.payment_terms);
       await assertClientPatchKeepsSeatArrangement(trx, tenant, clientId, updateObject);
+
+      const previousCurrencyCode = normalizeBillingCurrencyCode(currentClient.default_currency_code);
+      const nextCurrencyCode = typeof updateObject.default_currency_code === 'string'
+        ? updateObject.default_currency_code
+        : previousCurrencyCode;
+      if (nextCurrencyCode !== previousCurrencyCode) {
+        await syncSystemManagedDefaultContractCurrency(trx, {
+          tenant,
+          clientId,
+          targetCurrencyCode: nextCurrencyCode,
+          onBlocked: 'throw',
+        });
+      }
 
       const [updatedClient] = await tenantScopedTable(trx, 'clients', tenant)
         .where({ client_id: clientId })

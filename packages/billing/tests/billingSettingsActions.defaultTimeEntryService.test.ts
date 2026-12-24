@@ -100,6 +100,13 @@ vi.mock('@alga-psa/db', () => ({
   }),
 }));
 
+vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
+  createClientScopeContext: vi.fn(async () => ({
+    narrowing: async () => ({ narrowed: false, apply: <T>(query: T) => query }),
+    permits: async () => true,
+  })),
+}));
+
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (fn: unknown) => fn,
 }));

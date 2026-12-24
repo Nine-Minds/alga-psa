@@ -1,5 +1,10 @@
 import { paymentTermAssignmentSchema, storedPaymentTermSchema } from '../../../../billingClients/paymentTermRules';
 import { lockTenantBilling } from '../../../../billingClients/billingMutationLock';
+import {
+  normalizeBillingCurrencyCode,
+  syncSystemManagedDefaultContractCurrency,
+  SystemManagedDefaultContractCurrencyConflictError,
+} from '../../../../billingClients/defaultContract';
 import { assertPaymentTermAssignment } from '../../../../billingClients/paymentTermValidation';
 import { deactivateClientScopedChecklistTemplates } from '../../../../lib/ticketChecklists/clientDeletion';
 import { deactivateClientScopedTicketTemplates } from '../../../../lib/ticketTemplates/clientDeletion';
@@ -1510,6 +1515,15 @@ export function registerClientActions(): void {
           new Set([...CLIENT_TABLE_ALLOWED_FIELDS, 'updated_at'])
         );
 
+        if (Object.prototype.hasOwnProperty.call(clientPatch, 'default_currency_code')) {
+          const rawCurrency = clientPatch.default_currency_code;
+          if (typeof rawCurrency === 'string' && rawCurrency.trim().length > 0) {
+            clientPatch.default_currency_code = normalizeBillingCurrencyCode(rawCurrency);
+          } else {
+            delete clientPatch.default_currency_code;
+          }
+        }
+
         for (const key of Object.keys(clientPatch)) {
           if (key !== 'updated_at') changedFields.push(key);
         }
@@ -1518,6 +1532,36 @@ export function registerClientActions(): void {
           // LEVERAGE: pattern client-inactive-write — every clients.is_inactive write asks the seat arrangement guard in its transaction
           await assertPaymentTermAssignment(tx.trx, tx.tenantId, clientPatch.payment_terms, before.payment_terms);
           await refuseStrandingSeatArrangement(ctx, tx, input.client_id, clientPatch);
+
+          const previousCurrencyCode = normalizeBillingCurrencyCode(before.default_currency_code);
+          const nextCurrencyCode = typeof clientPatch.default_currency_code === 'string'
+            ? clientPatch.default_currency_code
+            : previousCurrencyCode;
+          if (nextCurrencyCode !== previousCurrencyCode) {
+            try {
+              await syncSystemManagedDefaultContractCurrency(tx.trx, {
+                tenant: tx.tenantId,
+                clientId: input.client_id,
+                targetCurrencyCode: nextCurrencyCode,
+                onBlocked: 'throw',
+              });
+            } catch (error) {
+              if (error instanceof SystemManagedDefaultContractCurrencyConflictError) {
+                throwActionError(ctx, {
+                  category: 'ValidationError',
+                  code: 'CONFLICT',
+                  message: error.message,
+                  details: {
+                    client_id: input.client_id,
+                    reason: error.reason,
+                    target_currency_code: error.targetCurrencyCode,
+                  },
+                });
+              }
+              throw error;
+            }
+          }
+
           try {
             await tenantScopedTable(tx, 'clients')
               .where('client_id', input.client_id)

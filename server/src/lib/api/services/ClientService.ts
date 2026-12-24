@@ -4,6 +4,11 @@
  */
 
 import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
+import {
+  normalizeBillingCurrencyCode,
+  syncSystemManagedDefaultContractCurrency,
+  SystemManagedDefaultContractCurrencyConflictError,
+} from '@alga-psa/shared/billingClients/defaultContract';
 import { assertPaymentTermAssignment, InvalidPaymentTermError } from '@alga-psa/shared/billingClients/paymentTermValidation';
 import {
   CLIENT_BILLING_COLUMNS,
@@ -772,6 +777,14 @@ export class ClientService extends BaseService<IClient> {
         const value = (normalized as Record<string, unknown>)[column];
         if (value !== undefined) updateData[column] = value;
       }
+      if (Object.prototype.hasOwnProperty.call(updateData, 'default_currency_code')) {
+        const rawCurrency = updateData.default_currency_code;
+        if (typeof rawCurrency === 'string' && rawCurrency.trim().length > 0) {
+          updateData.default_currency_code = normalizeBillingCurrencyCode(rawCurrency);
+        } else {
+          delete updateData.default_currency_code;
+        }
+      }
       if (normalized.properties !== undefined && normalized.properties !== null) {
         updateData.properties = { ...(before.properties ?? {}), ...normalized.properties };
       }
@@ -795,6 +808,23 @@ export class ClientService extends BaseService<IClient> {
       await assertClientPatchKeepsSeatArrangement(trx, context.tenant, id, updateData).catch((error: unknown) => {
         throw error instanceof ClientSeatArrangementError ? new ConflictError(error.message) : error;
       });
+
+      const previousCurrencyCode = normalizeBillingCurrencyCode(before.default_currency_code);
+      const nextCurrencyCode = typeof updateData.default_currency_code === 'string'
+        ? updateData.default_currency_code
+        : previousCurrencyCode;
+      if (nextCurrencyCode !== previousCurrencyCode) {
+        await syncSystemManagedDefaultContractCurrency(trx, {
+          tenant: context.tenant,
+          clientId: id,
+          targetCurrencyCode: nextCurrencyCode,
+          onBlocked: 'throw',
+        }).catch((error: unknown) => {
+          throw error instanceof SystemManagedDefaultContractCurrencyConflictError
+            ? new ConflictError(error.message)
+            : error;
+        });
+      }
 
       // Update client
       const [client] = await db.table('clients')
