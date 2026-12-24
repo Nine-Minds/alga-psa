@@ -1238,6 +1238,34 @@ describeDb('T010: Mid-period seat changes, shared-template isolation, idempotent
     expect(draftCharges.map((c: any) => Number(c.net_amount))).toEqual([expectedSeg1, expectedSeg2]);
     const draftInvoice = await tenantDb(db, tenant).table('invoices').where({ invoice_id: draftAId }).first();
     expect(Number(draftInvoice.subtotal)).toBe(100000 + expectedSeg1 + expectedSeg2);
+
+    // The draft is deleted, then Transfer 3 on Jan 25 returns two seats: the
+    // segments settled on the missing invoice are released, not recalculated.
+    await tenantDb(db, tenant).table('invoice_charges').where({ invoice_id: draftAId }).del();
+    await tenantDb(db, tenant).table('invoices').where({ invoice_id: draftAId }).del();
+    await applyIdentityPartitionResolver(db, tenant, {
+      poolSubjectMappingId: fx.poolMapping.subject_mapping_id,
+      effectiveAt: '2026-01-25T00:00:00.000Z',
+      effectiveDateBasis: 'source_effective',
+      observedAt: '2026-01-25T00:05:00.000Z',
+      subjects: subjects.slice(12, 14),
+      resolver: makePartitionResolver(initMap),
+    });
+    const afterDelete = await applyMarketplaceContractItemQuantity(db, tenant, {
+      bindingId: fx.bindingA.binding_id,
+      periodStart: '2026-01-01',
+      periodEnd: '2026-02-01',
+      maxRetries: 2,
+      recalculateSettledDrafts: true,
+    });
+    expect(afterDelete.status).toBe('applied');
+    expect(afterDelete.settledInvoiceIds).toEqual([]);
+    expect(afterDelete.standingQuantity).toBe(12);
+    const segmentsAfterDelete = await tenantDb(db, tenant)
+      .table('contract_recurring_unit_adjustment_segments')
+      .where({ client_contract_id: fx.clientContractAId });
+    expect(segmentsAfterDelete.filter((row: any) => row.status === 'pending')).toHaveLength(3);
+    expect(segmentsAfterDelete.filter((row: any) => row.status === 'settled')).toHaveLength(0);
   }, 120_000);
 
   it('applies boundary-only contracts with zero mid-period adjustments and schedules standing quantity at the next canonical boundary', async () => {

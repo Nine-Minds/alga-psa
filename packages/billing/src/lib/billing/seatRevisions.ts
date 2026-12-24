@@ -812,13 +812,20 @@ export async function resolveRecurringUnitMidPeriodContext(params: {
   };
 }
 
-async function isInvoiceProtectedForAdjustment(
+/**
+ * Where an adjustment's settlement stands. Deleting a draft leaves its rows
+ * `settled` on an invoice that no longer exists; nothing is billed there, so
+ * those count as unsettled.
+ */
+async function resolveAdjustmentSettlement(
   trx: Knex.Transaction,
   tenant: string,
-  invoiceId: string,
-): Promise<boolean> {
-  const { invoice, capability } = await inspectInvoiceEditable(trx, tenant, invoiceId);
-  return Boolean(invoice && !capability.editable);
+  row: { status: string; settled_invoice_id: string | null },
+): Promise<'unsettled' | 'editable' | 'protected'> {
+  if (row.status !== 'settled' || !row.settled_invoice_id) return 'unsettled';
+  const { invoice, capability } = await inspectInvoiceEditable(trx, tenant, row.settled_invoice_id);
+  if (!invoice) return 'unsettled';
+  return capability.editable ? 'editable' : 'protected';
 }
 
 async function cancelSingleAdjustmentRow(
@@ -828,11 +835,12 @@ async function cancelSingleAdjustmentRow(
   row: { adjustment_id: string; status: string; settled_invoice_id: string | null },
   userId: string | null,
 ): Promise<string | null> {
-  if (row.status === 'settled' && row.settled_invoice_id) {
-    if (await isInvoiceProtectedForAdjustment(trx, tenant, row.settled_invoice_id)) {
-      // A finalized/paid/exported settlement is permanent; never reset it.
-      return null;
-    }
+  const settlement = await resolveAdjustmentSettlement(trx, tenant, row);
+  if (settlement === 'protected') {
+    // A finalized/paid/exported settlement is permanent; never reset it.
+    return null;
+  }
+  if (settlement === 'editable') {
     // Settled on an editable draft: mark cancelled but keep the invoice link so
     // reconciliation can remove the row from that draft.
     await tenantScopedTable(trx, tenant, tableName)
@@ -1081,11 +1089,12 @@ export async function upsertRecurringUnitAdjustment(params: {
     return staleAffectedInvoiceId;
   }
 
-  if (existing.status === 'settled' && existing.settled_invoice_id) {
-    if (await isInvoiceProtectedForAdjustment(trx, tenant, existing.settled_invoice_id)) {
-      // Never reset or replace a finalized/paid/exported settlement.
-      return staleAffectedInvoiceId;
-    }
+  const settlement = await resolveAdjustmentSettlement(trx, tenant, existing);
+  if (settlement === 'protected') {
+    // Never reset or replace a finalized/paid/exported settlement.
+    return staleAffectedInvoiceId;
+  }
+  if (settlement === 'editable') {
     // Editable draft: update the source values in place, keep it settled there
     // so reconciliation refreshes that draft's row rather than duplicating.
     await tenantScopedTable(trx, tenant, 'contract_recurring_unit_adjustments')
@@ -1100,7 +1109,7 @@ export async function upsertRecurringUnitAdjustment(params: {
     return existing.settled_invoice_id;
   }
 
-  // Pending or cancelled row: (re)activate as pending.
+  // Pending, cancelled, or settled on a deleted draft: (re)activate as pending.
   await tenantScopedTable(trx, tenant, 'contract_recurring_unit_adjustments')
     .where({ tenant, adjustment_id: existing.adjustment_id })
     .update({
@@ -1268,13 +1277,14 @@ export async function reconcileRecurringUnitSegmentAdjustments(params: {
       continue;
     }
 
-    if (existing.status === 'settled' && existing.settled_invoice_id) {
-      if (await isInvoiceProtectedForAdjustment(trx, tenant, existing.settled_invoice_id)) {
-        // Finalized/paid/exported invoice settlement is immutable.
-        adjustmentIds.push(existing.adjustment_id);
-        totalAdjustmentCents += seg.amountCents;
-        continue;
-      }
+    const settlement = await resolveAdjustmentSettlement(trx, tenant, existing);
+    if (settlement === 'protected') {
+      // Finalized/paid/exported invoice settlement is immutable.
+      adjustmentIds.push(existing.adjustment_id);
+      totalAdjustmentCents += seg.amountCents;
+      continue;
+    }
+    if (settlement === 'editable') {
       await tenantScopedTable(trx, tenant, ADJUSTMENT_SEGMENTS_TABLE)
         .where({ tenant, adjustment_id: existing.adjustment_id })
         .update({
@@ -1284,7 +1294,7 @@ export async function reconcileRecurringUnitSegmentAdjustments(params: {
           settled_invoice_id: existing.settled_invoice_id,
           updated_by: userId,
         });
-      affectedInvoices.add(existing.settled_invoice_id);
+      affectedInvoices.add(existing.settled_invoice_id as string);
       adjustmentIds.push(existing.adjustment_id);
       totalAdjustmentCents += seg.amountCents;
       continue;
