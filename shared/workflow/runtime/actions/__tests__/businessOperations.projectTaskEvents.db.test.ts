@@ -103,6 +103,9 @@ describe('project task events from workflow actions', () => {
     const second = await seedProjectTask(db, world);
     const result = await run('projects.move_task', { task_id: first, target_phase_id: world.phaseA, after_task_id: second });
     expect(result.order_key > (await stored(second)).order_key).toBe(true);
+    // Without a neighbour the task goes last.
+    const last = await run('projects.move_task', { task_id: second, target_phase_id: world.phaseA });
+    expect(last.order_key > result.order_key).toBe(true);
     expect(events).toEqual([]);
   });
 

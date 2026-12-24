@@ -131,6 +131,21 @@ describe('project task events from the web actions', () => {
     expect((await stored(first)).wbs_code).toBe('1.1.77');
   });
 
+  it('keeps the selected cards together at the end when they are dropped at the bottom of their own column', async () => {
+    const seedCard = (order_key: string) => seedProjectTask(db, world, { phase_id: world.phaseB, project_status_mapping_id: world.progress, order_key });
+    const [a, b, c, d] = [await seedCard('a0'), await seedCard('a1'), await seedCard('a2'), await seedCard('a3')];
+    // What the board sends for A and D: no neighbour for the first card, then each card after the one before.
+    await updateTaskStatus(a, world.progress, null, null);
+    await updateTaskStatus(d, world.progress, a, null);
+    const column = await db('project_tasks')
+      .where({ tenant: world.tenant, phase_id: world.phaseB, project_status_mapping_id: world.progress })
+      .orderByRaw('order_key COLLATE "C"')
+      .select('task_id', 'order_key');
+    expect(column.map((row) => row.task_id)).toEqual([b, c, a, d]);
+    expect(new Set(column.map((row) => row.order_key)).size).toBe(4);
+    expect(events).toEqual([]);
+  });
+
   it('reports a move to another phase as an update of the phase', async () => {
     const taskId = await seedProjectTask(db, world);
     const result: any = await moveTaskToPhase(taskId, world.phaseB);

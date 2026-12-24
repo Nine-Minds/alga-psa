@@ -85,6 +85,16 @@ describe('project task events from My Activities', () => {
     expect((await stored(taskId)).project_status_mapping_id).toBe(world.done);
   });
 
+  it('leaves a card where it is when it already has the chosen status', async () => {
+    const taskId = await seedProjectTask(db, world);
+    await seedProjectTask(db, world);
+    const before = await stored(taskId);
+    await updateActivityStatus(taskId, TASK, 'To Do');
+    await updateActivityStatusById(taskId, TASK, world.todo);
+    expect(await stored(taskId)).toEqual(before);
+    expect(events).toEqual([]);
+  });
+
   it('resolves a status name inside the project of the task, never another one', async () => {
     const other = uuidv4();
     const project = await db('projects').where({ tenant: world.tenant, project_id: world.projectId }).first();

@@ -320,18 +320,19 @@ type StatusMove = {
   orderKey?: string | null;
   /** The legacy `status_id` column, which only workflow actions still keep. */
   statusId?: string | null;
+  /** For callers that name a status, not a position: a card already in that column stays where it is. */
+  keepPlace?: boolean;
 };
 
-/** Moves a card to a column. Without an order key it goes last; in its own column only the order key is written. */
+/** Moves a card to a column. Without an order key it goes last, also in its own column, where only its position changes. */
 export async function moveProjectTaskStatus(
   trx: Knex.Transaction,
   tenant: string,
   actor: ProjectTaskActor,
-  { taskId, statusMappingId, orderKey, statusId }: StatusMove,
+  { taskId, statusMappingId, orderKey, statusId, keepPlace }: StatusMove,
 ): Promise<{ before: IProjectTask; task: IProjectTask }> {
   const before = await lockTask(trx, tenant, taskId);
-  const sameColumn = before.project_status_mapping_id === statusMappingId;
-  if (sameColumn && !orderKey) return { before, task: before };
+  if (keepPlace && before.project_status_mapping_id === statusMappingId) return { before, task: before };
   const [task] = await writeTaskRows(trx, tenant, actor, [before], {
     project_status_mapping_id: statusMappingId,
     order_key: orderKey || (await endOfColumnKey(trx, tenant, before.phase_id, statusMappingId)),

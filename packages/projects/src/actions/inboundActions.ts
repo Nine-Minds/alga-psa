@@ -237,6 +237,7 @@ const updateProjectTaskStatusByExternalIdAction: InboundActionDefinition<UpdateP
         const moved = await moveProjectTaskStatus(trx, ctx.tenant, null, {
           taskId: task.task_id,
           statusMappingId: mappedValues.project_status_mapping_id,
+          keepPlace: true,
         });
         return moved.task;
       });

@@ -260,6 +260,7 @@ describe('project task inbound webhook actions', () => {
     expect(mocks.moveProjectTaskStatus).toHaveBeenCalledWith(trx, 'tenant-a', null, {
       taskId: 'task-1',
       statusMappingId: 'status-2',
+      keepPlace: true,
     });
   });
 });

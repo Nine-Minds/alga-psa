@@ -81,6 +81,7 @@ export const updateActivityStatus = withAuth(async (
           await moveProjectTaskStatus(trx, tenant, { userId: user.user_id }, {
             taskId: activityId,
             statusMappingId: statusOption.id,
+            keepPlace: true,
           });
           break;
           
@@ -200,6 +201,7 @@ export const updateActivityStatusById = withAuth(async (
           return await moveProjectTaskStatus(trx, tenant, { userId: user.user_id }, {
             taskId: activityId,
             statusMappingId: statusId,
+            keepPlace: true,
           });
 
         case ActivityType.SCHEDULE:

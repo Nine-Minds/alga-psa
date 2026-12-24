@@ -66,6 +66,17 @@ describe('project task events from inbound webhooks', () => {
     expect(types()).toEqual(['PROJECT_TASK_UPDATED', 'PROJECT_TASK_STATUS_CHANGED', 'PROJECT_TASK_COMPLETED']);
   });
 
+  it('leaves the card where it is when the same status is sent again', async () => {
+    const created = await run('createProjectTask', { project_id: world.projectId, task_name: 'Mirror', external_id: 'EXT-4' });
+    await run('createProjectTask', { project_id: world.projectId, task_name: 'Another mirror', external_id: 'EXT-5' });
+    const stored = () => db('project_tasks').where({ tenant: world.tenant, task_id: created.entityId }).first();
+    const before = await stored();
+    events.length = 0;
+    expect(await run('updateProjectTaskStatusByExternalId', { external_id: 'EXT-4', project_status_mapping_id: before.project_status_mapping_id })).toMatchObject({ success: true });
+    expect(await stored()).toEqual(before);
+    expect(events).toEqual([]);
+  });
+
   it('refuses the status of another phase and announces nothing', async () => {
     const created = await run('createProjectTask', { project_id: world.projectId, phase_id: world.phaseA, task_name: 'Mirror', external_id: 'EXT-3' });
     const mapping = await db('project_status_mappings').where({ tenant: world.tenant, project_status_mapping_id: world.done }).first();
