@@ -9,7 +9,7 @@ import { Calendar } from '@alga-psa/ui/components/Calendar';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { AlertCircle, CheckCircle2, Calendar as CalendarIcon, Clock, User, FileText } from 'lucide-react';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { format } from 'date-fns';
@@ -82,6 +82,7 @@ export function RequestAppointmentModal({
 }: RequestAppointmentModalProps) {
   const { t } = useTranslation('features/appointments');
   const { t: tCommon } = useTranslation('common');
+  const { formatDate } = useFormatters();
   const { money } = useCurrencyFormat();
   const isEditMode = !!editingAppointment;
 
@@ -600,7 +601,7 @@ export function RequestAppointmentModal({
                   <div className="flex items-center gap-2 text-[rgb(var(--color-text-800))]">
                     <CalendarIcon className="h-4 w-4" />
                     <span className="font-medium">
-                      {t('step2.selectedDate')}: {format(selectedDate, 'MMMM d, yyyy')}
+                      {t('step2.selectedDate')}: {formatDate(selectedDate, { dateStyle: 'long' })}
                     </span>
                   </div>
                 </div>
@@ -624,7 +625,7 @@ export function RequestAppointmentModal({
                 <div className="mb-4 p-3 bg-[rgb(var(--color-border-50))] rounded-lg">
                   <div className="flex items-center gap-2 text-[rgb(var(--color-text-700))]">
                     <CalendarIcon className="h-4 w-4" />
-                    <span className="font-medium">{format(selectedDate, 'EEEE, MMMM d, yyyy')}</span>
+                    <span className="font-medium">{formatDate(selectedDate, { dateStyle: 'full' })}</span>
                   </div>
                 </div>
               )}
@@ -738,7 +739,7 @@ export function RequestAppointmentModal({
                         {t('step4.dateTime')}
                       </div>
                       <div className="text-sm text-[rgb(var(--color-text-900))]">
-                        {selectedDate && format(selectedDate, 'EEEE, MMMM d, yyyy')} {t('step4.at')} {selectedTime}
+                        {selectedDate && formatDate(selectedDate, { dateStyle: 'full' })} {t('step4.at')} {selectedTime}
                       </div>
                       <div className="text-xs text-[rgb(var(--color-text-600))]">
                         {t('step4.duration')}: {selectedTimeSlot?.duration} {t('step3.minutes')}
