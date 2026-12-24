@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { parseCsv, shapeOpeningBalanceRows } from './openingBalanceCsv';
+import { serializeRecordsImportFile } from '@alga-psa/shared/lib/recordsImport/file';
+import { OPENING_BALANCE_RECORDS_IMPORT_FIELDS, parseOpeningBalanceImportOptions } from './fields';
+import { parseCsv, readOpeningBalanceRows, shapeOpeningBalanceRow, toImportFileRow } from './openingBalanceRows';
 
 /**
  * Opening-balance import is how a tenant's physical stock first enters the
@@ -14,8 +16,14 @@ function csv(...lines: string[]): string {
   return [HEADER, ...lines].join('\n');
 }
 
+/** Shapes every data line, as the preview does. A row with an error is null. */
 function shape(...lines: string[]) {
-  return shapeOpeningBalanceRows(parseCsv(csv(...lines)));
+  const shaped = readOpeningBalanceRows(csv(...lines)).rows
+    .map(({ rowNumber, values }) => ({ rowNumber, ...shapeOpeningBalanceRow(values, 'USD') }));
+  return {
+    rows: shaped.map(({ row }) => row),
+    errors: shaped.flatMap(({ rowNumber, errors }) => errors.map(({ text }) => ({ row: rowNumber, message: text }))),
+  };
 }
 
 describe('parseCsv', () => {
@@ -60,56 +68,67 @@ describe('parseCsv', () => {
   });
 });
 
-describe('shapeOpeningBalanceRows — header handling', () => {
+describe('readOpeningBalanceRows', () => {
+  const problems = (text: string) => readOpeningBalanceRows(text).errors.map((error) => error.text);
+
   it('rejects a file with no header row', () => {
-    const result = shapeOpeningBalanceRows({ header: [], rows: [] });
-    expect(result.errors).toEqual([{ row: 0, message: 'header row is required' }]);
+    expect(readOpeningBalanceRows('')).toMatchObject({ rows: [], errors: [{ text: 'The file needs a header row' }] });
   });
 
-  it('names every missing required header', () => {
-    const result = shapeOpeningBalanceRows({ header: ['sku', 'location'], rows: [] });
-    const missing = result.errors.map(e => e.message);
-
-    expect(missing).toEqual(expect.arrayContaining([
-      'missing required header: product',
-      'missing required header: quantity',
-      'missing required header: unit_cost',
-    ]));
-    expect(result.rows).toEqual([]);
-  });
-
-  it('accepts headers in any case and any column order', () => {
-    const reordered = 'UNIT_COST,Mac_Address,Serial_Number,Quantity,Location,Product,SKU';
-    const result = shapeOpeningBalanceRows(
-      parseCsv(`${reordered}\n1.50,,,2,Warehouse,Widget,W-1`),
+  it('names every missing column', () => {
+    expect(problems('sku,location\nW-1,Warehouse')).toEqual(
+      ['product', 'quantity', 'serial_number', 'mac_address', 'unit_cost'].map((column) => `Missing column: ${column}`),
     );
+  });
 
-    expect(result.errors).toEqual([]);
-    expect(result.rows[0]).toMatchObject({ sku: 'W-1', product: 'Widget', location: 'Warehouse', quantity: 2 });
+  it('accepts headers in any case and any column order, and leaves other columns out', () => {
+    const { rows, errors } = readOpeningBalanceRows('UNIT_COST,Notes,Mac_Address,Serial_Number,Quantity,Location,Product,SKU\n1.50,x,,,2,Warehouse,Widget,W-1');
+    expect(errors).toEqual([]);
+    expect(rows).toEqual([{
+      rowNumber: 1,
+      values: { sku: 'W-1', product: 'Widget', location: 'Warehouse', quantity: '2', serial_number: '', mac_address: '', unit_cost: '1.50' },
+    }]);
   });
 
   it('tolerates a UTF-8 BOM on the first header', () => {
     // Excel writes one on export; without stripping it the sku column goes missing.
-    const result = shapeOpeningBalanceRows(parseCsv(`﻿${HEADER}\nW-1,,Warehouse,1,,,`));
-    expect(result.errors).toEqual([]);
+    expect(problems(`\uFEFF${HEADER}\nW-1,,Warehouse,1,,,`)).toEqual([]);
   });
 
-  it('refuses a file above the 5000-row cap', () => {
-    const rows = Array.from({ length: 5001 }, () => ['W-1', '', 'Warehouse', '1', '', '', '']);
-    const result = shapeOpeningBalanceRows({ header: HEADER.split(','), rows });
+  it('refuses a file above 100,000 rows and takes one of exactly that size', () => {
+    const file = (rows: number) => `${HEADER}\n${'W-1,,Warehouse,1,,,\n'.repeat(rows)}`;
+    expect(readOpeningBalanceRows(file(100_000)).rows).toHaveLength(100_000);
+    expect(readOpeningBalanceRows(file(100_001))).toMatchObject({ rows: [], errors: [{ params: { max: 100_000 } }] });
+  });
 
-    expect(result.rows).toEqual([]);
-    expect(result.errors[0].message).toMatch(/5000/);
+  it('writes an import file with the cells as typed and the numbers of the user\'s rows', () => {
+    const { rows } = readOpeningBalanceRows(csv('W-1, Widget ,Warehouse, 5 ,,,1.50', ',,,,,,', ',Radio,Van,,SN-1,,'));
+    const sent = rows.filter((row) => row.rowNumber !== 2);
+    expect(serializeRecordsImportFile(OPENING_BALANCE_RECORDS_IMPORT_FIELDS, sent.map(toImportFileRow), sent.map((row) => row.rowNumber)).split('\r\n')).toEqual([
+      '"item","sku","product","location","quantity","serial_number","mac_address","unit_cost","__row"',
+      '"W-1 / Widget","W-1"," Widget ","Warehouse"," 5 ","","","1.50","1"',
+      '"Radio","","Radio","Van","","SN-1","","","3"',
+      '',
+    ]);
   });
 });
 
-describe('shapeOpeningBalanceRows — row validation', () => {
+describe('parseOpeningBalanceImportOptions', () => {
+  it('gives a blank batch label the usual one, so that a repeat is recognised', () => {
+    expect(parseOpeningBalanceImportOptions(undefined)).toEqual({ batchLabel: 'opening-balance', createMissingSettings: true });
+    expect(parseOpeningBalanceImportOptions({ batchLabel: '  ' }).batchLabel).toBe('opening-balance');
+    expect(parseOpeningBalanceImportOptions({ batchLabel: ' Van 2 ', createMissingSettings: false })).toEqual({ batchLabel: 'Van 2', createMissingSettings: false });
+    expect(() => parseOpeningBalanceImportOptions({ batchLabel: 'x'.repeat(201) })).toThrow();
+  });
+});
+
+describe('shapeOpeningBalanceRow', () => {
   it('accepts a bulk row identified by sku', () => {
     const { rows, errors } = shape('W-1,,Warehouse,5,,,');
 
     expect(errors).toEqual([]);
     expect(rows[0]).toMatchObject({
-      row: 1, sku: 'W-1', product: null, location: 'Warehouse', quantity: 5, serial_number: null,
+      sku: 'W-1', product: null, location: 'Warehouse', quantity: 5, serial_number: null,
     });
   });
 
@@ -120,12 +139,12 @@ describe('shapeOpeningBalanceRows — row validation', () => {
 
   it('requires either a sku or a product', () => {
     const { errors } = shape(',,Warehouse,5,,,');
-    expect(errors).toEqual([{ row: 1, message: 'sku or product is required' }]);
+    expect(errors).toEqual([{ row: 1, message: 'SKU or product is required' }]);
   });
 
   it('requires a location', () => {
     const { errors } = shape('W-1,,,5,,,');
-    expect(errors.map(e => e.message)).toContain('location is required');
+    expect(errors.map(e => e.message)).toContain('Location is required');
   });
 
   it('numbers errors by data row, not by file line', () => {
@@ -136,28 +155,28 @@ describe('shapeOpeningBalanceRows — row validation', () => {
   describe('quantity', () => {
     it('requires a quantity on bulk rows', () => {
       const { errors } = shape('W-1,,Warehouse,,,,');
-      expect(errors.map(e => e.message)).toContain('quantity is required for bulk rows');
+      expect(errors.map(e => e.message)).toContain('Quantity is required for a row without a serial number');
     });
 
     it('rejects zero, negatives, decimals and non-numeric text', () => {
-      for (const q of ['0', '-1', '1.5', 'many', '1e3']) {
+      for (const q of ['0', '-1', '1.5', 'many', '1e3', '2147483648']) {
         const { errors } = shape(`W-1,,Warehouse,${q},,,`);
         expect(errors.map(e => e.message), `quantity: ${q}`)
-          .toContain('quantity must be a positive integer');
+          .toContain('Quantity must be a positive whole number');
       }
     });
 
     it('accepts a plain positive integer', () => {
       const { rows, errors } = shape('W-1,,Warehouse,42,,,');
       expect(errors).toEqual([]);
-      expect(rows[0].quantity).toBe(42);
+      expect(rows[0]!.quantity).toBe(42);
     });
 
     it('tolerates padding around the number', () => {
       // Spreadsheet exports pad numeric columns; the value is still unambiguous.
       const { rows, errors } = shape('W-1,,Warehouse,  2  ,,,');
       expect(errors).toEqual([]);
-      expect(rows[0].quantity).toBe(2);
+      expect(rows[0]!.quantity).toBe(2);
     });
   });
 
@@ -165,7 +184,7 @@ describe('shapeOpeningBalanceRows — row validation', () => {
     it('allows a serialized row with no quantity', () => {
       const { rows, errors } = shape('W-1,,Warehouse,,SN-1,,');
       expect(errors).toEqual([]);
-      expect(rows[0]).toMatchObject({ serial_number: 'SN-1', quantity: null });
+      expect(rows[0]).toMatchObject({ serial_number: 'SN-1', quantity: 1 });
     });
 
     it('allows a serialized row with quantity 1', () => {
@@ -176,16 +195,16 @@ describe('shapeOpeningBalanceRows — row validation', () => {
     it('rejects a serialized row claiming more than one unit', () => {
       // A serial number identifies exactly one physical unit.
       const { errors } = shape('W-1,,Warehouse,2,SN-1,,');
-      expect(errors.map(e => e.message)).toContain('serialized rows must have quantity empty or 1');
+      expect(errors.map(e => e.message)).toContain('A row with a serial number must have a quantity of 1 or none');
     });
 
     it('keeps the MAC address only on serialized rows', () => {
       const serialized = shape('W-1,,Warehouse,1,SN-1,AA:BB:CC:DD:EE:FF,');
       const bulk = shape('W-1,,Warehouse,5,,AA:BB:CC:DD:EE:FF,');
 
-      expect(serialized.rows[0].mac_address).toBe('AA:BB:CC:DD:EE:FF');
+      expect(serialized.rows[0]!.mac_address).toBe('AA:BB:CC:DD:EE:FF');
       // A MAC belongs to one device; on a bulk row it cannot identify anything.
-      expect(bulk.rows[0].mac_address).toBeNull();
+      expect(bulk.rows[0]!.mac_address).toBeNull();
     });
   });
 
@@ -193,18 +212,18 @@ describe('shapeOpeningBalanceRows — row validation', () => {
     it('converts a decimal amount to minor units', () => {
       const { rows, errors } = shape('W-1,,Warehouse,1,,,12.34');
       expect(errors).toEqual([]);
-      expect(rows[0].unit_cost_cents).toBe(1234);
+      expect(rows[0]!.unit_cost_cents).toBe(1234);
     });
 
     it('accepts a whole number and zero', () => {
-      expect(shape('W-1,,Warehouse,1,,,15').rows[0].unit_cost_cents).toBe(1500);
-      expect(shape('W-1,,Warehouse,1,,,0').rows[0].unit_cost_cents).toBe(0);
+      expect(shape('W-1,,Warehouse,1,,,15').rows[0]!.unit_cost_cents).toBe(1500);
+      expect(shape('W-1,,Warehouse,1,,,0').rows[0]!.unit_cost_cents).toBe(0);
     });
 
     it('leaves the cost null when the column is blank', () => {
       const { rows, errors } = shape('W-1,,Warehouse,1,,,');
       expect(errors).toEqual([]);
-      expect(rows[0].unit_cost_cents).toBeNull();
+      expect(rows[0]!.unit_cost_cents).toBeNull();
     });
 
     it('rejects negative and non-numeric costs', () => {
@@ -213,7 +232,7 @@ describe('shapeOpeningBalanceRows — row validation', () => {
       for (const cost of ['-1', '-0.01', 'free', '"1,234"', '$5']) {
         const { errors } = shape(`W-1,,Warehouse,1,,,${cost}`);
         expect(errors.map(e => e.message), `cost: ${cost}`)
-          .toContain('unit_cost must be a non-negative amount');
+          .toContain('Unit cost must be zero or a positive amount');
       }
     });
   });
@@ -228,10 +247,9 @@ describe('shapeOpeningBalanceRows — row validation', () => {
     expect(new Set(errors.map(e => e.row))).toEqual(new Set([1, 2, 3]));
   });
 
-  it('still returns shaped rows alongside the errors so the preview can render', () => {
-    const { rows, errors } = shape('W-1,,Warehouse,5,,,', 'W-2,,Warehouse,0,,,');
-
-    expect(errors).not.toEqual([]);
-    expect(rows).toHaveLength(2);
+  it('refuses a row that could make the engine refuse the whole file', () => {
+    // A quote that is never closed takes the rest of the file into one cell.
+    const { errors } = shape('W-1,,Warehouse,1,,,', `W-1,,Warehouse,1,,,"${'x'.repeat(5000)}`);
+    expect(errors).toEqual([{ row: 2, message: 'This row is too long to import' }]);
   });
 });

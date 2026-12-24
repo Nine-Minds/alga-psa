@@ -1,0 +1,15 @@
+import type { RecordsImportMessage } from '@alga-psa/shared/lib/recordsImport/types';
+
+/** A message about a row or the file. Free of server imports: the preview shows the same ones as the results. */
+export const stockMessage = (key: string, text: string, params?: RecordsImportMessage['params']): RecordsImportMessage => ({
+  text,
+  key: `features/inventory:import_.rows.${key}`,
+  ...(params ? { params } : {}),
+});
+
+/** One answer for a location that does not exist, is inactive or hidden, or is a van of somebody else. */
+export const LOCATION_NOT_FOUND = stockMessage('locationNotFound', 'Stock location not found, or you cannot add stock to it');
+export const PRODUCT_NOT_FOUND = stockMessage('productNotFound', 'Product not found');
+export const ALREADY_IMPORTED = stockMessage('alreadyImported', 'This product already has an opening balance at this location under this batch label');
+export const SERIAL_EXISTS = stockMessage('serialExists', 'A unit with this serial number already exists');
+export const MAC_EXISTS = stockMessage('macExists', 'A unit with this MAC address already exists');
