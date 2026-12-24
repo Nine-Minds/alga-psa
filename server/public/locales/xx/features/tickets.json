@@ -633,7 +633,12 @@
       "fromTicketView": "⟦Ŧīḿḗ ȯƞ ŧħīş ŧīƈķḗŧ. Ȧḓĵŭşŧ īƒ ƞḗḗḓḗḓ.⟧",
       "chip": "⟦Ŧīḿḗ ŀȯɠɠḗḓ ẇīŧħ ŧħīş ƈȯḿḿḗƞŧ⟧",
       "unavailableScheduled": "⟦Ŧīḿḗ ƈȧƞƞȯŧ ƀḗ ŀȯɠɠḗḓ ẇīŧħ ȧ şƈħḗḓŭŀḗḓ ƈȯḿḿḗƞŧ⟧"
-    }
+    },
+    "publishTimeRequired": "⟦Ƈħȯȯşḗ ȧ ƥŭƀŀīƈȧŧīȯƞ ŧīḿḗ⟧",
+    "publishTimeInPast": "⟦Ƈħȯȯşḗ ȧ ƒŭŧŭřḗ ƥŭƀŀīƈȧŧīȯƞ ŧīḿḗ⟧",
+    "publishTimeInvalid": "⟦Ƈħȯȯşḗ ȧ ṽȧŀīḓ ƥŭƀŀīƈȧŧīȯƞ ŧīḿḗ⟧",
+    "publishesTimeZone": "⟦Ƥŭƀŀīşħḗş {{timeZone}}⟧",
+    "deletedPlaceholder": "⟦[ḓḗŀḗŧḗḓ]⟧"
   },
   "responseState": {
     "awaitingYourResponse": "⟦Ȧẇȧīŧīƞɠ ẏȯŭř řḗşƥȯƞşḗ⟧",
@@ -2091,12 +2096,15 @@
       "modes": {
         "sync_updates": "⟦Şẏƞƈ ŭƥḓȧŧḗş⟧",
         "link_only": "⟦Ŀīƞķ ȯƞŀẏ⟧"
-      }
+      },
+      "childBanner": "⟦Ŧħīş ŧīƈķḗŧ īş ƀŭƞḓŀḗḓ ŭƞḓḗř {{ticket}}.⟧"
     },
     "autoClose": "⟦Ẇīŀŀ ƈŀȯşḗ ȧŭŧȯḿȧŧīƈȧŀŀẏ ȯƞ {{date}} ŭƞŀḗşş ŧħḗřḗ'ş ƞḗẇ ȧƈŧīṽīŧẏ.⟧",
     "autoCloseWarned": "⟦Ŧħḗ ƈŭşŧȯḿḗř ħȧş ƀḗḗƞ ẇȧřƞḗḓ.⟧",
     "duplicatedFrom": "⟦Ḓŭƥŀīƈȧŧḗḓ ƒřȯḿ #{{number}}⟧",
-    "fromTemplate": "⟦Ƒřȯḿ ŧḗḿƥŀȧŧḗ: {{name}}⟧"
+    "fromTemplate": "⟦Ƒřȯḿ ŧḗḿƥŀȧŧḗ: {{name}}⟧",
+    "checklistProgress_one": "⟦{{done}} ȯƒ {{count}} řḗʠŭīřḗḓ ƈħḗƈķŀīşŧ īŧḗḿ ḓȯƞḗ⟧",
+    "checklistProgress_other": "⟦{{done}} ȯƒ {{count}} řḗʠŭīřḗḓ ƈħḗƈķŀīşŧ īŧḗḿş ḓȯƞḗ⟧"
   },
   "invalidTicketData": "⟦Īƞṽȧŀīḓ ŧīƈķḗŧ ḓȧŧȧ⟧",
   "timeEntries": {
@@ -3584,7 +3592,8 @@
     "toggleChildren": "⟦Ŧȯɠɠŀḗ ƀŭƞḓŀḗ ƈħīŀḓřḗƞ⟧",
     "bundledTo": "⟦Ɓŭƞḓŀḗḓ → {{ticketNumber}}⟧",
     "master": "⟦Ḿȧşŧḗř⟧",
-    "openChildrenShort": "⟦ȯƥḗƞ⟧"
+    "openChildrenShort": "⟦ȯƥḗƞ⟧",
+    "masterCount": "⟦Ɓŭƞḓŀḗ · {{childCount}}⟧"
   },
   "statusChange": {
     "title": "⟦Ŭƥḓȧŧḗ ŧīƈķḗŧ şŧȧŧŭş⟧",

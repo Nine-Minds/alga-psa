@@ -168,7 +168,8 @@
         "label": "Sending mailbox",
         "placeholder": "Select a connected Microsoft 365 mailbox",
         "none": "Add and authorize a Microsoft 365 provider on the Inbound email tab first.",
-        "help": "Messages are sent as this mailbox through Microsoft Graph and saved to Sent Items. Reconnect existing mailboxes to grant Mail.Send."
+        "help": "Messages are sent as this mailbox through Microsoft Graph and saved to Sent Items. Reconnect existing mailboxes to grant Mail.Send.",
+        "loadFailed": "Failed to load Microsoft 365 mailboxes"
       }
     },
     "domains": {
@@ -271,6 +272,11 @@
         "saveFailed": "Could not add sender. Check the address and try again.",
         "duplicateRoute": "That sender route already exists.",
         "saveRoutingFailed": "Could not save sender routing. Please try again."
+      },
+      "status": {
+        "unverified": "Unverified",
+        "verified": "Verified",
+        "failed": "Failed"
       }
     }
   },

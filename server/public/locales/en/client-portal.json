@@ -544,7 +544,10 @@
       "resetExpiration": "1 hour",
       "verificationExpiration": "24 hours",
       "superadminRole": "Superadmin role"
-    }
+    },
+    "clientLogoAlt": "Client logo",
+    "logoAlt": "Logo",
+    "errorTitle": "Error"
   },
   "account": {
     "title": "Account",
@@ -898,7 +901,10 @@
       "recropError": "Failed to update the mark.",
       "fileNameLabel": "Stored file",
       "changeLogo": "Change logo",
-      "changeAvatar": "Change avatar"
+      "changeAvatar": "Change avatar",
+      "logoLinked": "Logo linked successfully",
+      "avatarLinked": "Avatar linked successfully",
+      "linkError": "Failed to link document"
     },
     "validation": {
       "clientNameRequired": "Client name is required",

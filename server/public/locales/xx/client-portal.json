@@ -544,7 +544,10 @@
       "resetExpiration": "⟦1 ħȯŭř⟧",
       "verificationExpiration": "⟦24 ħȯŭřş⟧",
       "superadminRole": "⟦Şŭƥḗřȧḓḿīƞ řȯŀḗ⟧"
-    }
+    },
+    "clientLogoAlt": "⟦Ƈŀīḗƞŧ ŀȯɠȯ⟧",
+    "logoAlt": "⟦Ŀȯɠȯ⟧",
+    "errorTitle": "⟦Ḗřřȯř⟧"
   },
   "account": {
     "title": "⟦Ȧƈƈȯŭƞŧ⟧",
@@ -898,7 +901,10 @@
       "recropError": "⟦Ƒȧīŀḗḓ ŧȯ ŭƥḓȧŧḗ ŧħḗ ḿȧřķ.⟧",
       "fileNameLabel": "⟦Şŧȯřḗḓ ƒīŀḗ⟧",
       "changeLogo": "⟦Ƈħȧƞɠḗ ŀȯɠȯ⟧",
-      "changeAvatar": "⟦Ƈħȧƞɠḗ ȧṽȧŧȧř⟧"
+      "changeAvatar": "⟦Ƈħȧƞɠḗ ȧṽȧŧȧř⟧",
+      "logoLinked": "⟦Ŀȯɠȯ ŀīƞķḗḓ şŭƈƈḗşşƒŭŀŀẏ⟧",
+      "avatarLinked": "⟦Ȧṽȧŧȧř ŀīƞķḗḓ şŭƈƈḗşşƒŭŀŀẏ⟧",
+      "linkError": "⟦Ƒȧīŀḗḓ ŧȯ ŀīƞķ ḓȯƈŭḿḗƞŧ⟧"
     },
     "validation": {
       "clientNameRequired": "⟦Ƈŀīḗƞŧ ƞȧḿḗ īş řḗʠŭīřḗḓ⟧",

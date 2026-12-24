@@ -1951,7 +1951,11 @@
         "monthly": "Monthly revenue change ({{currency}}): {{amount}}",
         "title": "Contract impact",
         "unreviewed": "Not yet reviewed",
-        "willChange": "Will change"
+        "willChange": "Will change",
+        "rateLine": "{{service}}: {{current}} → {{next}} / {{unit}}",
+        "userTypeRate": "{{userType}}: {{rate}} / hour (user-type rate)",
+        "tierRate": "{{min}}–{{max}} units: {{rate}} / unit (configured tier)",
+        "alreadyInvoiced": "Already invoiced: {{start}} – {{end}}"
       },
       "kind": {
         "product": "Product",

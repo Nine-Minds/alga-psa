@@ -3,7 +3,26 @@
     "unsavedChanges_one": "{{count}} unsaved change",
     "unsavedChanges_other": "{{count}} unsaved changes",
     "unsavedChanges_few": "{{count}} unsaved changes",
-    "unsavedChanges_many": "{{count}} unsaved changes"
+    "unsavedChanges_many": "{{count}} unsaved changes",
+    "loadError": "Failed to load escalation configurations",
+    "saveSuccess": "Escalation managers updated successfully",
+    "saveError": "Failed to save escalation managers",
+    "columns": {
+      "board": "Board",
+      "levelManager": "Level {{level}} manager"
+    },
+    "noManager": "None",
+    "title": "Escalation managers",
+    "description": "Configure escalation managers for each board. When a ticket reaches an escalation threshold, the assigned manager will be added to the ticket and notified via in-app notification and email.",
+    "levels": {
+      "title": "Escalation levels:",
+      "label": "Level {{level}}:",
+      "trigger": "Typically triggered at {{percent}}% of SLA time elapsed",
+      "triggerBreach": "Typically triggered at {{percent}}% of SLA time elapsed (breach)",
+      "thresholdsHint": "Escalation thresholds can be configured per priority in each SLA policy's targets."
+    },
+    "noBoards": "No boards found. Create a board first to configure escalation managers.",
+    "refresh": "Refresh"
   },
   "page": {
     "title": "Admin settings"
@@ -306,7 +325,9 @@
         "revokeInvitation": "Failed to revoke invitation",
         "invitationNotFound": "Invitation not found or already used",
         "createContact": "Failed to create contact: {{reason}}",
-        "unknown": "Unknown error"
+        "unknown": "Unknown error",
+        "validateDeletion": "Failed to validate deletion",
+        "deleteUser": "Failed to delete user"
       }
     },
     "invitations": {
@@ -352,6 +373,10 @@
         "close": "Close",
         "unavailable": "Effective access cannot be checked for this ticket in this edition or setup."
       }
+    },
+    "list": {
+      "unnamedClient": "Unnamed client",
+      "thisUser": "this user"
     }
   },
   "userDetails": {
@@ -442,7 +467,8 @@
         "invalidWorkSchedule": "Working hours must be valid time ranges that end after they start."
       }
     },
-    "loading": "Loading user details..."
+    "loading": "Loading user details...",
+    "errorWithMessage": "Error: {{message}}"
   },
   "teams": {
     "title": "Team management",
@@ -510,9 +536,11 @@
         "deleteFailed": "Failed to delete team",
         "updateName": "Failed to update team name",
         "updateDescription": "Failed to update team description",
-        "saveChanges": "Failed to save changes. Please try again."
+        "saveChanges": "Failed to save changes. Please try again.",
+        "validateDeletion": "Failed to validate team deletion."
       }
-    }
+    },
+    "thisTeam": "this team"
   },
   "ticketing": {
     "title": "Ticket settings",
@@ -684,7 +712,8 @@
           "label": "SLA policy",
           "placeholder": "Select SLA policy",
           "help": "The SLA policy to apply to tickets on this board",
-          "none": "None"
+          "none": "None",
+          "defaultOption": "{{name}} (default)"
         },
         "ticketStatusSetup": {
           "label": "Ticket status setup",
@@ -790,7 +819,11 @@
         "urgencyDescription": "Urgency levels define how quickly the issue needs resolution",
         "priorityDescription": "Priority is calculated from impact and urgency",
         "categories": {
-          "serviceRequest": "Service Request"
+          "serviceRequest": "Service Request",
+          "hardware": "Hardware",
+          "software": "Software",
+          "network": "Network",
+          "security": "Security"
         },
         "priorityMatrix": {
           "urgencyHeaderLine1": {
@@ -821,6 +854,38 @@
             "low": "Low (4)",
             "planning": "Planning (5)"
           }
+        },
+        "subcategories": {
+          "server": "Server",
+          "desktopLaptop": "Desktop/Laptop",
+          "networkEquipment": "Network Equipment",
+          "printer": "Printer",
+          "storage": "Storage",
+          "mobileDevice": "Mobile Device",
+          "operatingSystem": "Operating System",
+          "businessApplication": "Business Application",
+          "database": "Database",
+          "emailCollaboration": "Email/Collaboration",
+          "securitySoftware": "Security Software",
+          "customApplication": "Custom Application",
+          "connectivity": "Connectivity",
+          "vpn": "VPN",
+          "wiFi": "Wi-Fi",
+          "internetAccess": "Internet Access",
+          "lanWan": "LAN/WAN",
+          "firewall": "Firewall",
+          "malwareVirus": "Malware/Virus",
+          "unauthorizedAccess": "Unauthorized Access",
+          "dataBreach": "Data Breach",
+          "phishingSpam": "Phishing/Spam",
+          "policyViolation": "Policy Violation",
+          "accountLockout": "Account Lockout",
+          "accessRequest": "Access Request",
+          "newUserSetup": "New User Setup",
+          "softwareInstallation": "Software Installation",
+          "equipmentRequest": "Equipment Request",
+          "informationRequest": "Information Request",
+          "changeRequest": "Change Request"
         }
       },
       "messages": {
@@ -850,7 +915,9 @@
           "updateStatusFailed": "Failed to update board status",
           "updateDefaultFailed": "Failed to update default board",
           "hasEmailSenderRoute": "Cannot delete board: it has a dedicated outbound email sender route. Clear the board's ticket sender in the board editor first.",
-          "referencedByAutomations": "Cannot delete board: other settings still target it. Point them at another board (or remove them) first."
+          "referencedByAutomations": "Cannot delete board: other settings still target it. Point them at another board (or remove them) first.",
+          "loadSendersFailed": "Could not load ticket senders.",
+          "cannotDelete": "Cannot delete board"
         }
       },
       "closeRules": {
@@ -1400,7 +1467,8 @@
           "skipItem": "Skip this item",
           "importDifferentName": "Import with different name:",
           "importDifferentOrder": "Import with order {{order}}",
-          "resolve": "Import with resolutions"
+          "resolve": "Import with resolutions",
+          "summary": "Conflict: {{reason}}"
         }
       },
       "messages": {
@@ -1454,7 +1522,11 @@
           "skipped": "Skipped {{count}} statuses ({{reason}})",
           "importFailed": "Failed to import statuses",
           "defaultRequired": "One status must stay the default — set another status as default instead.",
-          "closedCannotBeDefault": "A closed status cannot be the default for new interactions."
+          "closedCannotBeDefault": "A closed status cannot be the default for new interactions.",
+          "updateFailed": "Failed to update status",
+          "updateDefaultFailed": "Failed to update default status",
+          "deleteFailed": "Failed to delete status",
+          "skippedNames": "Skipped: {{names}}"
         }
       },
       "defaultLabels": {
@@ -1595,7 +1667,8 @@
       "warnings": {
         "expectSquare": "That image is much wider than it is tall. This slot fills square spaces — the wide logo slot is probably the one you want.",
         "expectWide": "That image is close to square. The wide logo slot is for a landscape wordmark — a square mark belongs in the slot above."
-      }
+      },
+      "saveFailed": "Failed to save branding settings"
     },
     "dashboardPreview": {
       "title": "Your client portal",
@@ -1630,7 +1703,8 @@
       "upcomingShort": "Upcoming",
       "upcomingVisits": "Upcoming visits",
       "welcomeBack": "Welcome back",
-      "workspaceSection": "Workspace"
+      "workspaceSection": "Workspace",
+      "clientName": "Your client"
     },
     "signInPreview": {
       "portalTitle": "Client portal",
@@ -1663,7 +1737,9 @@
         "passwordPlaceholder": "Enter your password",
         "forgotPassword": "Forgot your password?",
         "mspStaffLogin": "MSP staff? Login here →"
-      }
+      },
+      "clientLogoAlt": "Client logo",
+      "logoAlt": "Logo"
     },
     "domain": {
       "title": "Custom domain",
@@ -1811,7 +1887,9 @@
       "custom": {
         "label": "Custom",
         "description": "Your own colors, edited below."
-      }
+      },
+      "lightPreview": "{{pair}} light",
+      "darkPreview": "{{pair}} dark"
     },
     "custom": {
       "title": "Custom theme",
@@ -1924,6 +2002,11 @@
     "help": {
       "defaultLanguage": "Applied everywhere unless overridden by a user's personal preference or a client's configured default.",
       "availableLanguages": "Select which languages are available for users to choose from."
+    },
+    "messages": {
+      "defaultUpdated": "Organization default language updated to {{language}}",
+      "updateFailed": "Failed to update organization language settings",
+      "availableUpdateFailed": "Failed to update available languages"
     }
   },
   "notifications": {
@@ -2067,7 +2150,8 @@
         "it": "Italian",
         "pl": "Polish",
         "pt": "Portuguese",
-        "sv": "Swedish"
+        "sv": "Swedish",
+        "af": "Afrikaans"
       }
     },
     "emailBranding": {
@@ -5136,7 +5220,9 @@
         "percentRange": "Must be between 0 and 200",
         "policyNameRequired": "Policy name is required",
         "targetRequired": "At least one priority should have a response or resolution time target"
-      }
+      },
+      "editTitle": "Edit SLA policy",
+      "createTitle": "Create SLA policy"
     },
     "policyList": {
       "actions": {
@@ -5283,7 +5369,14 @@
         "addHoliday": "Failed to add holiday",
         "deleteHoliday": "Failed to delete holiday"
       }
-    }
+    },
+    "loading": {
+      "policies": "Loading SLA policies...",
+      "businessHours": "Loading business hours...",
+      "pauseRules": "Loading pause settings...",
+      "escalation": "Loading escalation settings..."
+    },
+    "subtitle": "Configure service level agreement policies, business hours, and pause rules"
   },
   "clientPortalLanguage": {
     "title": "Client portal language",
@@ -5401,7 +5494,12 @@
     "description": "Let AI agents sign in to AlgaPSA and act with the roles you give them.",
     "errors": {
       "load": "Failed to load MCP settings.",
-      "update": "Failed to update MCP settings."
+      "update": "Failed to update MCP settings.",
+      "notAvailable": "MCP settings aren't available here. The MCP server may be turned off.",
+      "sessionExpired": "Your session expired. Sign in again.",
+      "status": "Something went wrong ({{status}}).",
+      "popupBlocked": "Popup blocked — allow popups for this site and try again.",
+      "connectFailed": "Connect failed."
     },
     "status": {
       "active": "Active",
@@ -5439,7 +5537,8 @@
         "audienceWhy": "Tokens your provider issued to other apps won't be accepted here.",
         "subjectClaimHelp": "Leave blank unless your provider tells you otherwise.",
         "issuer": "Issuer",
-        "jwksUri": "Signing keys URL"
+        "jwksUri": "Signing keys URL",
+        "subjectClaimPlaceholder": "azp (default)"
       },
       "actions": {
         "add": "Add provider"
@@ -5992,7 +6091,8 @@
     },
     "errors": {
       "saveFailed": "Failed to save settings"
-    }
+    },
+    "updateFailed": "Failed to update client portal default language"
   },
   "enums": {
     "locale": {

@@ -108,6 +108,14 @@
     },
     "values": {
       "unassigned": "Unassigned"
+    },
+    "assetTypes": {
+      "workstation": "Workstation",
+      "server": "Server",
+      "network_device": "Network device",
+      "mobile_device": "Mobile device",
+      "printer": "Printer",
+      "unknown": "Unknown"
     }
   },
   "assetDashboard": {
@@ -1293,7 +1301,8 @@
       "taniumCriticality": "Tanium criticality"
     },
     "values": {
-      "never": "Never"
+      "never": "Never",
+      "unknown": "Unknown"
     },
     "empty": {
       "title": "RMM vitals",
@@ -1429,10 +1438,14 @@
       "noneScheduled": "None scheduled"
     },
     "actions": {
-      "scheduleMaintenance": "Schedule maintenance"
+      "scheduleMaintenance": "Schedule maintenance",
+      "pause": "Pause maintenance plan",
+      "reactivate": "Reactivate maintenance plan"
     },
     "errors": {
-      "deleteFailed": "Failed to delete maintenance schedule"
+      "deleteFailed": "Failed to delete maintenance schedule",
+      "noOpenOccurrence": "No open maintenance occurrence found for this schedule",
+      "completeFailed": "Failed to complete maintenance"
     },
     "table": {
       "scheduleName": "Schedule name",
@@ -1713,7 +1726,13 @@
     "errors": {
       "performedDateRequired": "A performed date is required.",
       "completeFailed": "Failed to complete maintenance."
-    }
+    },
+    "nextDue": "Next due advances from this completion date to {{date}}.",
+    "nextDueUnavailable": "Next due advances from this completion date to an unavailable date.",
+    "complete": "Complete",
+    "performedDate": "Performed date",
+    "checklist": "Checklist",
+    "notes": "Notes"
   },
   "relatedAssetsTab": {
     "title": "Related assets ({{count}})",
@@ -1988,7 +2007,8 @@
     "owner": "Owner",
     "ownerMsp": "MSP",
     "physicalLocation": "Physical location",
-    "inCustody": "In custody"
+    "inCustody": "In custody",
+    "diskFree": "{{free}} GB free of {{total}} GB"
   },
   "assetTimeline": {
     "title": "Timeline",

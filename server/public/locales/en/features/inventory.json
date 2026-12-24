@@ -884,7 +884,8 @@
       "component": "Component",
       "componentPlaceholder": "Select a product…",
       "sku": "SKU",
-      "unit": "Unit"
+      "unit": "Unit",
+      "defaultUnit": "Kit"
     },
     "loadComponentsFailed": "Failed to load components",
     "loadKitsFailed": "Failed to load kits",

@@ -1508,5 +1508,15 @@
       "assigned": "Assigned: {{quantity}}",
       "unusedPool": "Unused pool capacity: {{quantity}}"
     }
+  },
+  "proFeature": {
+    "title": "Pro feature",
+    "billingFeatures": "Advanced billing features require Pro. Please upgrade to access this feature.",
+    "invoiceTemplates": "Custom invoice templates require Pro. Please upgrade to access this feature.",
+    "paymentProcessing": "Advanced payment processing requires Pro. Please upgrade to access this feature.",
+    "billingReports": "Advanced billing reports require Pro. Please upgrade to access this feature.",
+    "paymentProviders": "Payment provider integration (Stripe) is available in AlgaPSA Pro.",
+    "stripe": "Stripe payment integration is available in AlgaPSA Pro.",
+    "paymentSettings": "Payment settings configuration is available in AlgaPSA Pro."
   }
 }

@@ -318,7 +318,25 @@
     "bulkTagsSuccess_many": "Tags added to {{count}} tasks",
     "tasksLoadFailed": "Failed to load project tasks",
     "checklistLabel": "Checklist:",
-    "phasesLoadFailed": "Failed to load project phases"
+    "phasesLoadFailed": "Failed to load project phases",
+    "taskMoveFailed": "Failed to move task",
+    "initialDataLoadFailed": "Failed to load initial data",
+    "phaseTasksLoadFailed": "Failed to load tasks for the selected phase",
+    "taskLoadFailed": "Failed to load task",
+    "tasksMoveFailed": "Failed to move tasks",
+    "phaseReorderFailed": "Failed to reorder phase",
+    "taskAddFailed": "Error adding new task. Please try again.",
+    "taskUpdateFailed": "Failed to update task",
+    "taskAssigneeUpdateFailed": "Failed to update task assignee. Please try again.",
+    "taskUpdateFailedRetry": "Failed to update task. Please try again.",
+    "dependencyAddFailed": "Failed to add dependency. Please try again.",
+    "dependencyRemoveFailed": "Failed to remove dependency. Please try again.",
+    "phaseUpdateFailed": "Failed to update phase. Please try again.",
+    "phaseDeleteFailed": "Failed to delete phase. Please try again.",
+    "tasksReorderFailed": "Failed to reorder tasks",
+    "taskDuplicateLoadFailed": "Failed to load task details for duplication.",
+    "taskDuplicateFailed": "Failed to duplicate task.",
+    "taskDeleteFailed": "Failed to delete task."
   },
   "taskForm": {
     "addTitle": "Add new task",
@@ -789,7 +807,8 @@
     "statusFallbackTooltip": "Using the default fallback status for this phase.",
     "inPhaseBadge": "in {{phase}}",
     "taskCountLabel_few": "({{count}} tasks)",
-    "taskCountLabel_many": "({{count}} tasks)"
+    "taskCountLabel_many": "({{count}} tasks)",
+    "unnamedStatus": "Unnamed"
   },
   "dialogs": {
     "moveTask": {
@@ -1030,7 +1049,17 @@
       "rename_impact_following": "Follows this rename immediately: {{columns}} column(s) in {{projects}}.",
       "rename_impact_keeping": "Keeps the name \"{{name}}\": {{columns}} column(s) in {{projects}}. These columns are not linked to this status in your task status library, so those projects keep reporting the old name until you rename the column there.",
       "rename_impact_more": "and {{remaining}} more",
-      "rename_impact_none": "This status is not used as a column in any project yet."
+      "rename_impact_none": "This status is not used as a column in any project yet.",
+      "unnamed": "Unnamed status",
+      "icon_categories": {
+        "Status": "Status",
+        "Progress": "Progress",
+        "Tasks": "Tasks",
+        "Time": "Time",
+        "Markers": "Markers",
+        "Alerts": "Alerts",
+        "Actions": "Actions"
+      }
     }
   },
   "templates": {
@@ -1062,7 +1091,12 @@
       "replace_failed": "Failed to replace status column",
       "repair_status_columns": "Repair status columns",
       "unresolved_apply_guard": "Status columns need repair ({{count}})",
-      "pending_row_hint": "Fill in the empty status column before adding another one."
+      "pending_row_hint": "Fill in the empty status column before adding another one.",
+      "add_failed": "Failed to add status column",
+      "remove_failed": "Failed to remove status column",
+      "reorder_failed": "Failed to reorder status columns",
+      "copy_failed": "Failed to copy template defaults",
+      "revert_failed": "Failed to revert phase statuses"
     },
     "list": {
       "title": "Project templates",
@@ -1289,7 +1323,8 @@
       "additionalAgentsLabel": "Additional agents",
       "additionalAgentsHelp": "Additional team members to assign to this task",
       "assignedWhenApplied": "This user will be assigned when the template is applied",
-      "dependenciesLabel": "Dependencies"
+      "dependenciesLabel": "Dependencies",
+      "newDependency": "New"
     },
     "wizard": {
       "next": "Next",
@@ -1388,7 +1423,9 @@
         "estimatedHours": "Est. Hours",
         "taskDetailsByPhase": "Task details by phase",
         "readyToCreate": "Ready to create",
-        "readyDescription": "Once you create this template, you'll be able to use it to quickly start new projects with this structure. Click \"{{action}}\" to finish."
+        "readyDescription": "Once you create this template, you'll be able to use it to quickly start new projects with this structure. Click \"{{action}}\" to finish.",
+        "itemCount_one": "{{count}} item",
+        "itemCount_other": "{{count}} items"
       },
       "clientPortal": {
         "title": "Client portal visibility",
@@ -1506,7 +1543,13 @@
     "loading": "Loading...",
     "empty": "No comments yet. Be the first to comment!",
     "loadError": "Failed to load comments.",
-    "retry": "Retry"
+    "retry": "Retry",
+    "audiences": {
+      "requester": "Requester and IT",
+      "shared_it": "Shared with IT teams",
+      "organization_private": "Our organization only"
+    },
+    "deletedPlaceholder": "[deleted]"
   },
   "taskStatusSelect": {
     "ariaLabel": "Task status",
@@ -1600,7 +1643,8 @@
     "nameRequired": "Status name is required",
     "duplicateName": "A status with this name already exists",
     "createdSuccess": "Status \"{{name}}\" created successfully",
-    "createFailed": "Failed to create status"
+    "createFailed": "Failed to create status",
+    "clickToChangeColor": "Click to change color"
   },
   "dependencies": {
     "dependsOn": "Depends on",
@@ -2268,5 +2312,9 @@
     }
   },
   "allOpenProjects": "All open projects",
-  "allClosedProjects": "All closed projects"
+  "allClosedProjects": "All closed projects",
+  "taskList": {
+    "clickToEdit": "Click to edit"
+  },
+  "taskCompletionHelp": "Shows the percentage of completed tasks across the entire project"
 }

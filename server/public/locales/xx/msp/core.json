@@ -488,7 +488,9 @@
     "collapseSection": "⟦Ƈȯŀŀȧƥşḗ {{section}}⟧",
     "expandSection": "⟦Ḗẋƥȧƞḓ {{section}}⟧",
     "appLogoAlt": "⟦{{appName}} ŀȯɠȯ⟧",
-    "poweredBy": "⟦Ƥȯẇḗřḗḓ ƀẏ⟧"
+    "poweredBy": "⟦Ƥȯẇḗřḗḓ ƀẏ⟧",
+    "version": "⟦Ṽḗřşīȯƞ {{version}}⟧",
+    "poweredByVersion": "⟦Ƥȯẇḗřḗḓ ƀẏ ȦŀɠȧƤŞȦ ṽ{{version}}⟧"
   },
   "settings": {
     "sections": {
@@ -731,7 +733,8 @@
       "opportunity": "⟦Ƞḗẇ ȯƥƥȯřŧŭƞīŧẏ⟧",
       "project": "⟦Ȧḓḓ ƞḗẇ ƥřȯĵḗƈŧ⟧",
       "service": "⟦Ȧḓḓ ƞḗẇ şḗřṽīƈḗ⟧"
-    }
+    },
+    "contactFallbackName": "⟦Ƈȯƞŧȧƈŧ⟧"
   },
   "rightSidebar": {
     "title": "⟦Ƈħȧŧ⟧",

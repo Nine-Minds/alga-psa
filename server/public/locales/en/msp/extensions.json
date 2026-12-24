@@ -387,7 +387,46 @@
   "debug": {
     "scopeToOneInstall": "Scope to one install",
     "overrideTenantContext": "Override tenant context",
-    "matchRequestId": "Match x-request-id / context.request_id"
+    "matchRequestId": "Match x-request-id / context.request_id",
+    "title": "Extension debug console",
+    "description": "Live stdout/stderr and structured logs streamed from the runner for this extension. Use filters below to scope by tenant, install, or a specific request flow.",
+    "extensionId": "Extension ID",
+    "installIdLabel": "Install ID (optional, client-side filter)",
+    "tenantIdLabel": "Tenant ID (optional, admin override)",
+    "requestIdLabel": "Request ID (optional, client-side filter)",
+    "stop": "Stop",
+    "clear": "Clear",
+    "empty": "No debug events yet. Start the stream and invoke your extension.",
+    "emptyHelp": "Ensure the runner debug stream is enabled and that your extension logs via the provided logging APIs (alga.log) or stderr for errors.",
+    "event": {
+      "truncated": "[truncated]",
+      "request": "req:",
+      "tenant": "tenant:",
+      "install": "install:"
+    },
+    "help": {
+      "title": "How to use this console",
+      "runner": "Start the extension runner with the debug stream enabled and service token configured so `/api/ext-debug/stream` can subscribe. If you see a connection error above, verify `RUNNER_BASE_URL` (or the configured runner endpoint) is reachable from this server.",
+      "logging": "Use extension logging helpers (e.g. `alga.log`) rather than printing secrets; logs flow into this view when allowed.",
+      "requestFlow": "To follow a specific request flow, copy its request ID (e.g. `x-request-id` or `context.request_id`) into the Request ID filter and restart the stream.",
+      "scope": "This console only shows logs for the caller's tenant context as enforced on the server; cross-tenant access is not possible from this UI."
+    },
+    "sseFallback": "SSE connection failed. Falling back to polling mode. Click \"Start stream\" to continue with polling.",
+    "openFailed": "Failed to open debug stream: {{error}}",
+    "sseUnavailable": "SSE unavailable - using polling",
+    "selectMode": "Select connection mode",
+    "sseUnavailableOption": "SSE (unavailable)",
+    "polling": "Polling",
+    "connecting": "Connecting…",
+    "startStream": "Start stream",
+    "showLogs": "logs",
+    "autoScroll": "auto-scroll",
+    "status": {
+      "polling": "polling",
+      "connected": "connected",
+      "connecting": "connecting",
+      "idle": "idle"
+    }
   },
   "permissions": {
     "categoryHeadings": {

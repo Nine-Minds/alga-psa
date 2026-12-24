@@ -16,7 +16,8 @@
     "textColor": "Text color",
     "preview": "Preview",
     "sampleTag": "Sample tag",
-    "resetToDefault": "Reset to default"
+    "resetToDefault": "Reset to default",
+    "textSample": "Aa"
   },
   "clientNameCell": {
     "noClient": "No client"
@@ -27,7 +28,11 @@
     "ariaSummary_other": "{{emoji}} {{count}} reactions",
     "ariaYouReacted": ", you reacted",
     "ariaSummary_few": "{{emoji}} {{count}} reactions",
-    "ariaSummary_many": "{{emoji}} {{count}} reactions"
+    "ariaSummary_many": "{{emoji}} {{count}} reactions",
+    "someone": "Someone",
+    "namesAndMore_one": "{{names}} and {{count}} more",
+    "namesAndMore_other": "{{names}} and {{count}} more",
+    "addReaction": "Add reaction"
   },
   "credits": {
     "expiresInDaysOn_one": "Expires in {{count}} day on {{date}}",
@@ -37,7 +42,20 @@
     "expiresInDaysOn_few": "Expires in {{count}} days on {{date}}",
     "expiresInDaysOn_many": "Expires in {{count}} days on {{date}}",
     "expiringForClient_few": "{{count}} credits for {{clientName}} will expire soon",
-    "expiringForClient_many": "{{count}} credits for {{clientName}} will expire soon"
+    "expiringForClient_many": "{{count}} credits for {{clientName}} will expire soon",
+    "expiringSoon": "Expiring soon",
+    "expired": "Expired",
+    "noExpiration": "No expiration",
+    "noExpirationDate": "This credit has no expiration date",
+    "expiredOn": "Expired on {{date}}",
+    "expiredOnUnknownDate": "Expired on unknown date",
+    "expiresOn": "Expires on {{date}}",
+    "expiringTitle": "Credits expiring soon",
+    "totalAmount": "Total amount:",
+    "earliestExpiration": "Earliest expiration:",
+    "expiringBetween_one": "{{count}} credit will expire between {{start}} and {{end}}",
+    "expiringBetween_other": "{{count}} credits will expire between {{start}} and {{end}}",
+    "viewCredits": "View credits"
   },
   "staleAction": {
     "message": "This page is out of date. Refresh to restore live updates and actions."
@@ -140,7 +158,8 @@
     "closeDialog": "Close dialog",
     "insertField": "Insert field",
     "clearSearch": "Clear search",
-    "exportCsv": "Export CSV"
+    "exportCsv": "Export CSV",
+    "dismiss": "Dismiss"
   },
   "upgradePrompt": {
     "editionLabel": "Pro",
@@ -154,7 +173,10 @@
     "noResults": "No results found",
     "searchPlaceholder": "Search...",
     "showingOfTotal": "Showing {{shown}} of {{total}} — type to narrow",
-    "selected": "Selected"
+    "selected": "Selected",
+    "selectedOption": "Selected {{label}}",
+    "useCustomValue": "Use \"{{value}}\"",
+    "addNew": "Add new"
   },
   "pickers": {
     "addNewClient": "Add new client",
@@ -185,7 +207,28 @@
     "boards": "Boards",
     "inactiveSuffix": "(Inactive)",
     "searchClients": "Search clients...",
-    "noClientsFound": "No clients found."
+    "noClientsFound": "No clients found.",
+    "hasActiveContract": "Has active contract",
+    "selectClient": "Select client",
+    "activeClients": "Active clients",
+    "inactiveClients": "Inactive clients",
+    "allClients": "All clients",
+    "allClientTypes": "All types",
+    "companies": "Companies",
+    "individuals": "Individuals",
+    "clientType": "Type",
+    "selectContact": "Select contact",
+    "none": "None",
+    "searchContacts": "Search contacts...",
+    "contacts": "Contacts",
+    "noContactsFound": "No contacts found",
+    "selectUsers": "Select users...",
+    "teams": "Teams",
+    "team": "Team",
+    "unknownLead": "Unknown lead",
+    "teamMembersAndLead_one": "{{count}} member · Lead: {{lead}}",
+    "teamMembersAndLead_other": "{{count}} members · Lead: {{lead}}",
+    "clearAll": "Clear all"
   },
   "serviceTypeSelect": {
     "placeholder": "Select service type...",
@@ -358,7 +401,20 @@
       "rateLimited_one": "Too many reset requests for this address. Nothing was sent this time. Please wait {{count}} minute and try again.",
       "rateLimited_other": "Too many reset requests for this address. Nothing was sent this time. Please wait {{count}} minutes and try again.",
       "whatsNext": "What's next?",
-      "didntReceive": "Didn't receive the email?"
+      "didntReceive": "Didn't receive the email?",
+      "logoAlt": "Client logo",
+      "title": "Check your email",
+      "subtitle": "We've sent you a password reset link",
+      "linkNote": "If an account exists with the email address {{email}}, you will receive a password reset link shortly.",
+      "stepInbox": "Check your email inbox",
+      "stepLink": "Click the reset link in the email",
+      "stepPassword": "Set your new password",
+      "hintSpam": "Check your spam or junk folder",
+      "hintAddress": "Make sure you entered the correct email",
+      "hintExpiry": "The link expires in 1 hour",
+      "sending": "Sending...",
+      "requestAnother": "Request another link",
+      "backToSignIn": "Back to sign in"
     },
     "sso": {
       "signInWithGoogle": "Sign in with Google",
@@ -386,6 +442,16 @@
         "tooCommon": "Password is too common. Please choose a stronger password",
         "sequentialCharacters": "Password cannot contain sequential characters"
       }
+    },
+    "handoff": {
+      "missingToken": "Missing or invalid login token. Please try signing in again.",
+      "networkIssue": "We encountered a network issue while finalizing your login.",
+      "sessionFailed": "We could not create a session on this domain. Please try signing in again.",
+      "tokenExpired": "The one-time access token is no longer valid. Please return to the sign-in page and try again.",
+      "failedTitle": "We couldn’t finalize your login",
+      "redirectHint": "You’ll be redirected to our secure sign-in page to restart the process.",
+      "preparing": "Preparing your secure session",
+      "preparingHint": "Hold tight—this usually takes just a second."
     }
   },
   "share": {
@@ -403,7 +469,10 @@
     "downloadStarted": "Download started successfully!",
     "enterPassword": "Enter password",
     "downloadsUsed": "{{used}} of {{max}} downloads used",
-    "expiresAt": "Expires: {{date}}"
+    "expiresAt": "Expires: {{date}}",
+    "loginRequired": "This file requires authentication. Please sign in to download.",
+    "downloading": "Downloading...",
+    "downloadFile": "Download file"
   },
   "tickets": {
     "origin": {
@@ -1626,7 +1695,9 @@
       "teamLeadAccessDetail": "To approve time sheets for your team members, you need to be a team lead.",
       "teamsTabEnableHint": "Ask a PSA administrator to enable the Teams integration for this tenant before reopening the tab.",
       "ssoSettingsLoadFailed": "An unexpected error occurred while loading SSO settings",
-      "ssoAccountsLoadFailed": "Unable to load your linked SSO accounts. Please try again."
+      "ssoAccountsLoadFailed": "Unable to load your linked SSO accounts. Please try again.",
+      "teamsProOnly": "Microsoft Teams integration is only available in Pro.",
+      "withMessage": "Error: {{message}}"
     },
     "actions": {
       "tryAgain": "Try again",
@@ -1645,7 +1716,8 @@
       "editAsset": "Edit asset",
       "slaSettings": "SLA settings",
       "documentEditor": "Document editor",
-      "accountManagement": "Account management"
+      "accountManagement": "Account management",
+      "activityFeedFor": "Activity feed for {{name}}"
     },
     "teamsTab": {
       "signedInAs": "Signed in as {{name}}",
@@ -1714,6 +1786,9 @@
       "finished": "Setup finished. You can close this window.",
       "notFinished": "Setup did not finish. Return to AlgaPSA to review the error.",
       "returnLink": "Return to AlgaPSA"
+    },
+    "descriptions": {
+      "emailLogs": "Review outbound email activity and troubleshoot notification delivery."
     }
   },
   "feedback": {
@@ -1731,7 +1806,8 @@
       "remoteValue": "Remote value:",
       "keepYours": "Keep yours",
       "takeTheirs": "Take theirs"
-    }
+    },
+    "unnamedUser": "User"
   },
   "labels": {
     "printColumns": "Print columns",
@@ -1848,7 +1924,8 @@
       "range_few": "{{first}}–{{last}} of {{count}} items",
       "range_many": "{{first}}–{{last}} of {{count}} items",
       "perPage": "{{count}} per page"
-    }
+    },
+    "resizeColumn": "Resize {{column}} column"
   },
   "richTextEditorSkeleton": {
     "loading": "Loading editor…"
@@ -1997,7 +2074,9 @@
     "errors": {
       "providerRequired": "useTags must be used within a TagProvider"
     },
-    "empty": "No tags found"
+    "empty": "No tags found",
+    "moreCount_one": "+{{count}} more",
+    "moreCount_other": "+{{count}} more"
   },
   "statusDialog": {
     "nameRequired": "Status name is required",
@@ -2050,7 +2129,8 @@
       "noUsername": "no username",
       "userTitle": "{{displayName}} ({{username}})",
       "fallback": "mention"
-    }
+    },
+    "placeholder": "Start typing..."
   },
   "emailPreferences": {
     "loading": "Loading email preferences…",
@@ -2559,5 +2639,9 @@
     "workflowEvents": "Back to events",
     "deadLetter": "Back to dead letter",
     "tasks": "Back to tasks"
+  },
+  "treeSelect": {
+    "includeCategory": "Include category",
+    "excludeCategory": "Exclude category"
   }
 }

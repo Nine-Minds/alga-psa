@@ -633,7 +633,12 @@
       "fromTicketView": "Time on this ticket. Adjust if needed.",
       "chip": "Time logged with this comment",
       "unavailableScheduled": "Time cannot be logged with a scheduled comment"
-    }
+    },
+    "publishTimeRequired": "Choose a publication time",
+    "publishTimeInPast": "Choose a future publication time",
+    "publishTimeInvalid": "Choose a valid publication time",
+    "publishesTimeZone": "Publishes {{timeZone}}",
+    "deletedPlaceholder": "[deleted]"
   },
   "responseState": {
     "awaitingYourResponse": "Awaiting your response",
@@ -2091,12 +2096,15 @@
       "modes": {
         "sync_updates": "Sync updates",
         "link_only": "Link only"
-      }
+      },
+      "childBanner": "This ticket is bundled under {{ticket}}."
     },
     "autoClose": "Will close automatically on {{date}} unless there's new activity.",
     "autoCloseWarned": "The customer has been warned.",
     "duplicatedFrom": "Duplicated from #{{number}}",
-    "fromTemplate": "From template: {{name}}"
+    "fromTemplate": "From template: {{name}}",
+    "checklistProgress_one": "{{done}} of {{count}} required checklist item done",
+    "checklistProgress_other": "{{done}} of {{count}} required checklist items done"
   },
   "invalidTicketData": "Invalid ticket data",
   "timeEntries": {
@@ -3584,7 +3592,8 @@
     "toggleChildren": "Toggle bundle children",
     "bundledTo": "Bundled → {{ticketNumber}}",
     "master": "Master",
-    "openChildrenShort": "open"
+    "openChildrenShort": "open",
+    "masterCount": "Bundle · {{childCount}}"
   },
   "statusChange": {
     "title": "Update ticket status",

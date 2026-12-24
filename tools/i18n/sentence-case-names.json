@@ -57,6 +57,7 @@
     "Enterprise",
     "Enterprise Edition",
     "Entra",
+    "Esc",
     "Essentials",
     "Excel",
     "Exchange",
@@ -120,6 +121,7 @@
     "Partner Center",
     "PG Boss",
     "PgBouncer",
+    "Pippa Wilkinson",
     "Play Store",
     "PostgreSQL",
     "press Enter",
@@ -222,6 +224,7 @@
       "clientBillingProfiles.addPlaceholder": ["North Plant"],
       "clientContractLineGuide.bestPractices.minimizeOverlapsItem1": ["Service"],
       "clientDetails.checklists.description": ["Settings"],
+      "clientDetails.nameAliasPlaceholder": "*",
       "clientLocations.locationNamePlaceholder": ["Warehouse"],
       "clients.locations.form.locationNameHelper": ["Warehouse"],
       "clients.locations.form.placeholder.locationName": ["Warehouse"],
@@ -633,6 +636,7 @@
       "ticketing.boards.editor.sections.notificationsDeliveryChannelsHelp": ["Email", "In"],
       "ticketing.boards.editor.sections.notificationsDeliveryPathRequired": ["Email", "In"],
       "ticketing.boards.itilInfo.categories.serviceRequest": "*",
+      "ticketing.boards.itilInfo.subcategories.*": "*",
       "ticketing.checklistTemplates.fields.availableTo.help": ["All"],
       "ticketing.statuses.retiredAlert": ["Boards"],
       "timeEntry.timePeriods.help.firstSetting": ["End"],
@@ -689,6 +693,7 @@
       "subscriptionForm.info.addsToTotal": ["Account"]
     },
     "msp/extensions": {
+      "debug.help.requestFlow": ["Request"],
       "runtime.runtimeDomainUnavailableDescription": ["Settings"],
       "settings.links.debugConsole": ["Service"]
     },

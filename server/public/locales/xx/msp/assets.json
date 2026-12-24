@@ -108,6 +108,14 @@
     },
     "values": {
       "unassigned": "⟦Ŭƞȧşşīɠƞḗḓ⟧"
+    },
+    "assetTypes": {
+      "workstation": "⟦Ẇȯřķşŧȧŧīȯƞ⟧",
+      "server": "⟦Şḗřṽḗř⟧",
+      "network_device": "⟦Ƞḗŧẇȯřķ ḓḗṽīƈḗ⟧",
+      "mobile_device": "⟦Ḿȯƀīŀḗ ḓḗṽīƈḗ⟧",
+      "printer": "⟦Ƥřīƞŧḗř⟧",
+      "unknown": "⟦Ŭƞķƞȯẇƞ⟧"
     }
   },
   "assetDashboard": {
@@ -1293,7 +1301,8 @@
       "taniumCriticality": "⟦Ŧȧƞīŭḿ ƈřīŧīƈȧŀīŧẏ⟧"
     },
     "values": {
-      "never": "⟦Ƞḗṽḗř⟧"
+      "never": "⟦Ƞḗṽḗř⟧",
+      "unknown": "⟦Ŭƞķƞȯẇƞ⟧"
     },
     "empty": {
       "title": "⟦ŘḾḾ ṽīŧȧŀş⟧",
@@ -1429,10 +1438,14 @@
       "noneScheduled": "⟦Ƞȯƞḗ şƈħḗḓŭŀḗḓ⟧"
     },
     "actions": {
-      "scheduleMaintenance": "⟦Şƈħḗḓŭŀḗ ḿȧīƞŧḗƞȧƞƈḗ⟧"
+      "scheduleMaintenance": "⟦Şƈħḗḓŭŀḗ ḿȧīƞŧḗƞȧƞƈḗ⟧",
+      "pause": "⟦Ƥȧŭşḗ ḿȧīƞŧḗƞȧƞƈḗ ƥŀȧƞ⟧",
+      "reactivate": "⟦Řḗȧƈŧīṽȧŧḗ ḿȧīƞŧḗƞȧƞƈḗ ƥŀȧƞ⟧"
     },
     "errors": {
-      "deleteFailed": "⟦Ƒȧīŀḗḓ ŧȯ ḓḗŀḗŧḗ ḿȧīƞŧḗƞȧƞƈḗ şƈħḗḓŭŀḗ⟧"
+      "deleteFailed": "⟦Ƒȧīŀḗḓ ŧȯ ḓḗŀḗŧḗ ḿȧīƞŧḗƞȧƞƈḗ şƈħḗḓŭŀḗ⟧",
+      "noOpenOccurrence": "⟦Ƞȯ ȯƥḗƞ ḿȧīƞŧḗƞȧƞƈḗ ȯƈƈŭřřḗƞƈḗ ƒȯŭƞḓ ƒȯř ŧħīş şƈħḗḓŭŀḗ⟧",
+      "completeFailed": "⟦Ƒȧīŀḗḓ ŧȯ ƈȯḿƥŀḗŧḗ ḿȧīƞŧḗƞȧƞƈḗ⟧"
     },
     "table": {
       "scheduleName": "⟦Şƈħḗḓŭŀḗ ƞȧḿḗ⟧",
@@ -1713,7 +1726,13 @@
     "errors": {
       "performedDateRequired": "⟦Ȧ ƥḗřƒȯřḿḗḓ ḓȧŧḗ īş řḗʠŭīřḗḓ.⟧",
       "completeFailed": "⟦Ƒȧīŀḗḓ ŧȯ ƈȯḿƥŀḗŧḗ ḿȧīƞŧḗƞȧƞƈḗ.⟧"
-    }
+    },
+    "nextDue": "⟦Ƞḗẋŧ ḓŭḗ ȧḓṽȧƞƈḗş ƒřȯḿ ŧħīş ƈȯḿƥŀḗŧīȯƞ ḓȧŧḗ ŧȯ {{date}}.⟧",
+    "nextDueUnavailable": "⟦Ƞḗẋŧ ḓŭḗ ȧḓṽȧƞƈḗş ƒřȯḿ ŧħīş ƈȯḿƥŀḗŧīȯƞ ḓȧŧḗ ŧȯ ȧƞ ŭƞȧṽȧīŀȧƀŀḗ ḓȧŧḗ.⟧",
+    "complete": "⟦Ƈȯḿƥŀḗŧḗ⟧",
+    "performedDate": "⟦Ƥḗřƒȯřḿḗḓ ḓȧŧḗ⟧",
+    "checklist": "⟦Ƈħḗƈķŀīşŧ⟧",
+    "notes": "⟦Ƞȯŧḗş⟧"
   },
   "relatedAssetsTab": {
     "title": "⟦Řḗŀȧŧḗḓ ȧşşḗŧş ({{count}})⟧",
@@ -1988,7 +2007,8 @@
     "owner": "⟦Ȯẇƞḗř⟧",
     "ownerMsp": "⟦ḾŞƤ⟧",
     "physicalLocation": "⟦Ƥħẏşīƈȧŀ ŀȯƈȧŧīȯƞ⟧",
-    "inCustody": "⟦Īƞ ƈŭşŧȯḓẏ⟧"
+    "inCustody": "⟦Īƞ ƈŭşŧȯḓẏ⟧",
+    "diskFree": "⟦{{free}} ƓƁ ƒřḗḗ ȯƒ {{total}} ƓƁ⟧"
   },
   "assetTimeline": {
     "title": "⟦Ŧīḿḗŀīƞḗ⟧",

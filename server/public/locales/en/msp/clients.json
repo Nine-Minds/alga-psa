@@ -358,7 +358,12 @@
       "partial": "Entra sync completed with issues",
       "other": "Entra sync: {{status}}",
       "started": "Entra sync started for this client."
-    }
+    },
+    "accountManagerHelp": "Select the account manager for this client",
+    "defaultContactMatchHelp": "Used when inbound email sender is not a known contact but matches this client by configured inbound email domain.",
+    "nameAliasesHelp": "Alternate names for this client as they appear in third-party emails (e.g. monitoring alert subjects). Used by inbound email rules; aliases must be unique across clients.",
+    "nameAliasPlaceholder": "ACME Corp",
+    "slaPolicyHelp": "Select the SLA policy for this client"
   },
   "clientCommandCenter": {
     "cards": {

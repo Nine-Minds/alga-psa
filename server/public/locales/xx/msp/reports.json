@@ -710,7 +710,8 @@
       "closing": "⟦Ƈŀȯşīƞɠ⟧",
       "currencyHeading": "⟦Ƈŭřřḗƞƈẏ⟧",
       "noClients": "⟦Ƞȯ ƈŀīḗƞŧş ẇīŧħ ƥřḗƥȧīḓ ƀȧŀȧƞƈḗş ŧħīş ḿȯƞŧħ.⟧",
-      "tenantTotal": "⟦Ŧḗƞȧƞŧ ŧȯŧȧŀ⟧"
+      "tenantTotal": "⟦Ŧḗƞȧƞŧ ŧȯŧȧŀ⟧",
+      "sectionLabel": "⟦{{currency}} řȯŀŀƒȯřẇȧřḓ⟧"
     },
     "detail": {
       "credits": "⟦Ƈřḗḓīŧ ƀȧŀȧƞƈḗş⟧",
@@ -750,7 +751,11 @@
       "client": "⟦Ƈŀīḗƞŧ⟧",
       "currency": "⟦Ƈŭřřḗƞƈẏ⟧"
     },
-    "month": "⟦Ḿȯƞŧħ⟧"
+    "month": "⟦Ḿȯƞŧħ⟧",
+    "printColumns": {
+      "credits": "⟦Ƈřḗḓīŧş {{column}}⟧",
+      "hours": "⟦Ħȯŭřş {{column}}⟧"
+    }
   },
   "errors": {
     "report": {
