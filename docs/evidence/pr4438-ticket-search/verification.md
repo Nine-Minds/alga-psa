@@ -39,4 +39,4 @@ The earlier walkthrough at `fd09ed2555e0671d9f57931703f5ceb0da326152` and its fo
 
 ## Revision and external status
 
-Tested repair code revision: `a99ee2a763f14ab44a9288ab70239731ca65ad3d`. PR #4438 push/head verification: pending. GitHub PR/CI status is tracked separately from local execution and will be recorded after the push. No new PR will be opened.
+Tested repair code revision: `a99ee2a763f14ab44a9288ab70239731ca65ad3d`. The existing PR #4438 remained open, and its head matched pushed SHA `92ef04bff710682d7ab9e2b5528551a0fe621059` when checked. GitHub reported `license/cla` successful; that single check is not an overall CI verdict. No new PR was opened.
