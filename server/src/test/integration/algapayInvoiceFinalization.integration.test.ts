@@ -1901,6 +1901,83 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         }
       }
 
+      it.each(['abandoned', 'live'])('T022 recovers an unused creation after a %s read and signed expiration', async (state) => {
+        const tenant = await createTenant(db, 'T022 unused Checkout creation');
+        const { remoteConnectionId } = await connectTenant(tenant);
+        const { invoiceId, creditId } = await seedCreditInvoice(tenant);
+        await db.transaction((trx) => finalizeInvoiceWithKnex(invoiceId, trx, tenant, null));
+        const { externalLinkId, link } = await seedCheckout(tenant, invoiceId, 'checkout_creating');
+        const { link_id: linkId } = await link();
+        const placeholder = `creating:${linkId}`;
+        const metadata = { tenant_id: tenant, invoice_id: invoiceId, psa_checkout_reservation: linkId };
+        const request = { expires_at: 1, metadata };
+        const row = () => db('invoice_payment_links').where({ tenant, link_id: linkId });
+        await row().update({
+          external_link_id: placeholder, amount: 50_000, expires_at: new Date(0), metadata: { request },
+        });
+        const session = {
+          id: externalLinkId, status: 'expired', payment_status: 'unpaid', payment_intent: null,
+          amount_total: 50_000, currency: 'usd', metadata,
+        };
+        const { PaymentService } = await import('../../../../ee/server/src/lib/payments/PaymentService');
+        const worker = await PaymentService.create(tenant);
+        const gate = pauseProvider();
+        directPayment.reserveLink.mockResolvedValue(session).mockImplementationOnce(async () => {
+          if (state === 'live') await gate.wait();
+          throw new Error('T022 interrupted unused creation read');
+        });
+        const interrupted = expect(worker.recoverExpiredCheckoutCreations(invoiceId)).rejects.toThrow(/interrupted unused creation read/);
+        const sync = async () => {
+          host.clock.advance(60_001);
+          await makeEngine().runTenantSync(tenant);
+        };
+        const expectHeld = async () => {
+          expect(await row().first()).toMatchObject({ external_link_id: placeholder, status: 'checkout_creating' });
+          await expectNoCollectionEffects(tenant, invoiceId, remoteConnectionId);
+          expect(directPayment.charge).not.toHaveBeenCalled();
+        };
+        const { deliver, events } = await expirationDelivery(tenant, invoiceId, externalLinkId, null, {
+          linkId, amount: 50_000,
+        });
+        try {
+          if (state === 'live') await Promise.race([gate.ready, interrupted]);
+          else await interrupted;
+          await sync();
+          await expectHeld();
+          expect((await deliver()).status).toBe(503);
+          featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+          if (state === 'live') {
+            await sync();
+            await expectHeld();
+            expect(await db('payment_webhook_events').where({
+              tenant, invoice_id: invoiceId, event_type: 'psa.checkout.credit_recovery_read',
+            })).toMatchObject([{ processed: false, processing_status: 'processing' }]);
+          }
+        } finally {
+          gate.release();
+          await interrupted;
+        }
+
+        directPayment.reserveLink.mockResolvedValueOnce({ ...session, amount_total: 45_000 });
+        await sync();
+        await expectHeld();
+        await sync();
+        await sync();
+
+        expect(await row().first()).toMatchObject({
+          external_link_id: externalLinkId, status: 'expired', metadata: { payment_intent: null },
+        });
+        expect(await events()).toMatchObject([{ processed: false, processing_status: 'failed' }]);
+        const allocations = await db('credit_allocations').where({ tenant, invoice_id: invoiceId });
+        expect(allocations.map(({ amount }) => Number(amount))).toEqual([5_000]);
+        const credit = await db('credit_tracking').where({ tenant, credit_id: creditId }).first();
+        expect(Number(credit.remaining_amount)).toBe(0);
+        expect(await readRequests(remoteConnectionId)).toEqual([expect.objectContaining({ amount: 45_000 })]);
+        expect(directPayment.reserveLink.mock.calls.every((args) => args[2] === true)).toBe(true);
+        expect(directPayment.createLink).not.toHaveBeenCalled();
+        expect(directPayment.charge).not.toHaveBeenCalled();
+      });
+
       it.each(['enabled', 'expirationLink'] as const)('retries an unknown protection lookup (%s) after persisting failure', async (fault) => {
         featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
         const tenant = await createTenant(db, 'Unknown Stripe expiration protection');
