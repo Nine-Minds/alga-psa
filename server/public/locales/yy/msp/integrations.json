@@ -787,7 +787,9 @@
         "pendingCreate": "〖Ȧƥƥřȯṽḗḓ ƈřḗȧŧḗ-ƞḗẇ ƈŀīḗƞŧş ({{count}}) ẇīŀŀ ƀḗ ƈřḗȧŧḗḓ ƀẏ ŧħīş ḗẋƥŀīƈīŧ şẏƞƈ. Şƈħḗḓŭŀḗḓ şẏƞƈş ƈȧƞƞȯŧ ƈřḗȧŧḗ ŧħḗḿ. ··············································〗",
         "previewPrompt": "〖Ƥřḗṽīḗẇ ŧħḗ ƈħȧƞɠḗş ƒȯř ŧħīş ƈŀīḗƞŧ ƀḗƒȯřḗ ȧƞẏŧħīƞɠ īş ẇřīŧŧḗƞ. ··························〗",
         "remainingStarted": "〖Şẏƞƈ şŧȧřŧḗḓ ƒȯř ŧħḗ řḗḿȧīƞīƞɠ {{count}} ƈŀīḗƞŧş. ····················〗",
-        "started": "〖Şẏƞƈ şŧȧřŧḗḓ ƒȯř {{client}}. ············〗"
+        "started": "〖Şẏƞƈ şŧȧřŧḗḓ ƒȯř {{client}}. ············〗",
+        "unnamedClient": "〖Mapped client ·····〗",
+        "sharedDirectoryContext": "〖Shared directory · {{count}} clients ·····〗"
       },
       "preflight": {
         "buckets": {
@@ -820,7 +822,124 @@
         "showNames": "〖Şħȯẇ ƞȧḿḗş ····〗",
         "summary": "〖{{count}} īḓḗƞŧīŧīḗş ƈħḗƈķḗḓ ȧŧ {{time}}. Ƞȯŧħīƞɠ ẇȧş ƈħȧƞɠḗḓ. ·························〗",
         "summaryNoTime": "〖{{count}} īḓḗƞŧīŧīḗş ƈħḗƈķḗḓ. Ƞȯŧħīƞɠ ẇȧş ƈħȧƞɠḗḓ. ····················〗",
-        "title": "〖Ẇħȧŧ ŧħīş şẏƞƈ ẇȯŭŀḓ ḓȯ ··········〗"
+        "title": "〖Ẇħȧŧ ŧħīş şẏƞƈ ẇȯŭŀḓ ḓȯ ··········〗",
+        "unnamedPerson": "〖Directory user ·····〗",
+        "unnamedClient": "〖Mapped client ·····〗",
+        "sharedDirectoryBadge": "〖Shared directory · {{count}} clients ·····〗",
+        "clientIdentityCount": "〖{{count}} identities ·····〗",
+        "showDetails": "〖Show details ·····〗",
+        "hideDetails": "〖Hide details ·····〗",
+        "incompleteSnapshotNotice": "〖The directory read was incomplete. Affected ownership decisions were deferred and no contacts will be marked inactive from missing data. ·····〗",
+        "reasons": {
+          "noMatchingRule": "〖Does not match client rules ·····〗",
+          "guestUser": "〖Guest account ·····〗",
+          "unlicensed": "〖No Microsoft license ·····〗",
+          "excludedGroup": "〖In excluded group ·····〗",
+          "notInIncludeGroup": "〖Not in required group ·····〗",
+          "excludedPattern": "〖Matches exclusion pattern ·····〗",
+          "accountDisabled": "〖Disabled in Entra ·····〗",
+          "accountDeleted": "〖Deleted in Entra ·····〗"
+        },
+        "criteria": {
+          "allEligibleUsers": "〖All eligible users ·····〗",
+          "group": "〖Group: {{value}} ·····〗",
+          "unnamedGroupOne": "〖Configured directory group ·····〗",
+          "unnamedGroupMany": "〖{{count}} configured directory groups ·····〗",
+          "emailDomain": "〖Email domain: {{value}} ·····〗",
+          "upnSuffix": "〖UPN suffix: {{value}} ·····〗",
+          "department": "〖Department: {{value}} ·····〗",
+          "companyName": "〖Company: {{value}} ·····〗"
+        },
+        "consequences": {
+          "sourcePortalRevoked": "〖Source portal access revoked ·····〗",
+          "sourcePortalInviteRevokedOne": "〖1 pending portal invitation revoked ·····〗",
+          "sourcePortalInviteRevokedMany": "〖{{count}} pending portal invitations revoked ·····〗",
+          "destPortalEnable": "〖Destination portal access enabled ·····〗",
+          "destPortalEnableWithRole": "〖Destination portal access enabled ({{role}}) ·····〗",
+          "destPortalDeny": "〖Destination portal access denied ·····〗",
+          "destPortalDenyMissingGroup": "〖Destination portal access denied (not in {{group}}) ·····〗",
+          "destPortalWorkflow": "〖Destination portal managed by workflow ·····〗",
+          "destPortalDisabled": "〖Destination portal provisioning disabled ·····〗",
+          "destPortalUnknown": "〖Destination portal access evaluated on sync ·····〗",
+          "withdrawCoManagedInvitation": "〖Pending co-managed invitation withdrawn ·····〗",
+          "revokeCoManagedSeat": "〖Active co-managed seat revoked ·····〗",
+          "legacySeatReviewOne": "〖1 unlinked legacy co-managed seat flagged for manual review (left untouched) ·····〗",
+          "legacySeatReviewMany": "〖{{count}} unlinked legacy co-managed seats flagged for manual review (left untouched) ·····〗"
+        },
+        "outcomes": {
+          "joins": {
+            "label": "〖Joins & returns ·····〗",
+            "description": "〖New contacts created, existing contacts linked, or returning inactive contacts re-enabled in this client. ·····〗",
+            "createdCount": "〖{{count}} new ·····〗",
+            "linkedCount": "〖{{count}} linked ·····〗",
+            "returnedCount": "〖{{count}} returning ·····〗",
+            "actionCreate": "〖New contact ·····〗",
+            "actionLink": "〖Link existing ·····〗",
+            "actionReturn": "〖Returning contact ·····〗"
+          },
+          "updates": {
+            "label": "〖Updates ·····〗",
+            "description": "〖Already linked to this client with synchronized contact fields that will be updated. ·····〗"
+          },
+          "transfers": {
+            "label": "〖Transfers ·····〗",
+            "description": "〖Directory users moving between clients. Both sides of the move and any portal, invitation, or co-managed seat consequences are shown below. ·····〗",
+            "incomingCount": "〖{{count}} incoming ·····〗",
+            "outgoingCount": "〖{{count}} outgoing ·····〗"
+          },
+          "exclusions": {
+            "label": "〖Exclusions ·····〗",
+            "description": "〖Previously linked contacts that no longer match this client or are excluded by directory filter rules. ·····〗",
+            "deactivatedCount": "〖{{count}} deactivated ·····〗",
+            "retainedCount": "〖{{count}} kept active ·····〗"
+          },
+          "departures": {
+            "label": "〖Departures ·····〗",
+            "description": "〖Linked contacts whose Microsoft accounts are disabled or deleted. ·····〗"
+          },
+          "unchanged": {
+            "label": "〖Unchanged ·····〗",
+            "description": "〖Already linked to this client with no synchronized changes. ·····〗"
+          },
+          "ambiguous": {
+            "label": "〖Needs a decision ·····〗",
+            "description": "〖Identities held for operator review due to multiple matching contacts or overlapping client rules. ·····〗"
+          },
+          "ownershipConflictBadge": "〖Ownership conflict ·····〗",
+          "localAmbiguousBadge": "〖Multiple matching contacts ·····〗",
+          "priorOwnerHeld": "〖Current ownership held unchanged for {{client}}. ·····〗"
+        },
+        "transfers": {
+          "sourceDeactivate": "〖Source ({{client}}): contact will be marked inactive. ·····〗",
+          "sourceRetain": "〖Source ({{client}}): contact will remain active per client policy. ·····〗",
+          "destCreate": "〖Destination ({{client}}): new contact will be created. ·····〗",
+          "destLink": "〖Destination ({{client}}): existing contact will be linked. ·····〗",
+          "destAmbiguous": "〖Destination ({{client}}): multiple matching contacts found; transfer held for decision. ·····〗",
+          "destBlocked": "〖Destination ({{client}}): transfer blocked. ·····〗"
+        },
+        "exclusions": {
+          "deactivatedBadge": "〖Deactivated per policy ·····〗",
+          "retainedBadge": "〖Kept active for review ·····〗"
+        },
+        "departures": {
+          "disabledBadge": "〖Disabled in Entra ·····〗",
+          "deletedBadge": "〖Deleted in Entra ·····〗"
+        },
+        "directorySections": {
+          "conflictsTitle": "〖Ownership conflicts ({{count}}) ·····〗",
+          "conflictsDescription": "〖These users match rules for more than one client. No ownership changes or new access grants will happen until the rules are disambiguated. ·····〗",
+          "unassignedTitle": "〖Unassigned users ({{count}}) ·····〗",
+          "deferredTitle": "〖Deferred due to incomplete directory data ({{count}}) ·····〗",
+          "deferredDescription": "〖Required directory facts were unavailable during this read. Affected users are deferred with zero inferred departures. ·····〗"
+        },
+        "accessConsequences": {
+          "title": "〖Co-managed seat and invitation consequences ·····〗",
+          "withdrawInvitations": "〖Pending co-managed invitations to withdraw: {{count}} ·····〗",
+          "revokeSeats": "〖Active co-managed seats to revoke: {{count}} ·····〗",
+          "legacyReviews": "〖Unlinked legacy co-managed seats flagged for manual review (left untouched): {{count}} ·····〗",
+          "stateInvited": "〖Pending invitation ·····〗",
+          "stateActive": "〖Active seat ·····〗"
+        }
       },
       "reconciliation": {
         "actions": {
@@ -850,9 +969,97 @@
         "success": {
           "dismissed": "〖Ḓīşḿīşşḗḓ {{identity}}. Īŧ ẇīŀŀ ƞȯŧ ƈȯḿḗ ƀȧƈķ ȯƞ ŧħḗ ƞḗẋŧ şẏƞƈ. ··························〗",
           "resolvedExisting": "〖Řḗşȯŀṽḗḓ ʠŭḗŭḗ īŧḗḿ {{queueItemId}} ŧȯ ḗẋīşŧīƞɠ ƈȯƞŧȧƈŧ {{contactNameId}}. ······························〗",
-          "resolvedNew": "〖Řḗşȯŀṽḗḓ ʠŭḗŭḗ īŧḗḿ {{queueItemId}} ƀẏ ƈřḗȧŧīƞɠ ƈȯƞŧȧƈŧ {{contactNameId}}. ······························〗"
+          "resolvedNew": "〖Řḗşȯŀṽḗḓ ʠŭḗŭḗ īŧḗḿ {{queueItemId}} ƀẏ ƈřḗȧŧīƞɠ ƈȯƞŧȧƈŧ {{contactNameId}}. ······························〗",
+          "resolvedExistingNamed": "〖Linked {{identity}} to {{contact}}. ·····〗",
+          "resolvedNewNamed": "〖Created a new contact for {{identity}}. ·····〗"
         },
-        "title": "〖Ȧḿƀīɠŭȯŭş ḿȧŧƈħ ʠŭḗŭḗ ·········〗"
+        "title": "〖Ȧḿƀīɠŭȯŭş ḿȧŧƈħ ʠŭḗŭḗ ·········〗",
+        "unnamedPerson": "〖Directory user ·····〗",
+        "unnamedClient": "〖Mapped client ·····〗",
+        "selectedContactFallback": "〖selected contact ·····〗",
+        "scopedToNamedClient": "〖Existing contact options are limited to {{client}}. ·····〗",
+        "filters": {
+          "all": "〖All ({{count}}) ·····〗",
+          "conflicts": "〖Ownership conflicts ({{count}}) ·····〗",
+          "access": "〖Unresolved access ({{count}}) ·····〗",
+          "incomplete": "〖Incomplete reconciliations ({{count}}) ·····〗",
+          "matches": "〖Contact matches ({{count}}) ·····〗"
+        },
+        "sections": {
+          "ownershipConflicts": {
+            "title": "〖Ownership conflicts ({{count}}) ·····〗",
+            "description": "〖These directory users matched more than one client rule. Existing ownership is held unchanged until rules or directory memberships are updated. ·····〗"
+          },
+          "unresolvedAccess": {
+            "title": "〖Unresolved access items ({{count}}) ·····〗"
+          },
+          "incomplete": {
+            "title": "〖Incomplete reconciliations ({{count}}) ·····〗",
+            "description": "〖Cross-boundary portal and co-managed seat actions still pending completion or requiring operator attention. ·····〗"
+          },
+          "ambiguousMatches": {
+            "title": "〖Ambiguous contact matches ({{count}}) ·····〗"
+          }
+        },
+        "ownershipConflict": {
+          "badge": "〖Ownership conflict ·····〗",
+          "priorOwnerHeld": "〖Existing ownership held unchanged for {{client}}. ·····〗",
+          "competingClients": "〖Competing clients and matched rules ·····〗",
+          "correction": "〖Adjust the overlapping client partition rules or update this user's directory group membership or attributes, then preview and sync again. This item clears automatically once ownership is unique. ·····〗"
+        },
+        "legacySeats": {
+          "badge": "〖Legacy co-managed seat ·····〗",
+          "stateActive": "〖Active seat ·····〗",
+          "stateInvited": "〖Pending invitation ·····〗",
+          "untouchedReason": "〖Left untouched because this legacy seat has no verified contact link. Entra sync never revokes seats by email address. ·····〗",
+          "correction": "〖Review this user in Co-Managed IT settings and link the seat to a contact or revoke access manually if no longer entitled. ·····〗"
+        },
+        "portalConflicts": {
+          "badge": "〖Portal identity conflict ·····〗",
+          "sources": {
+            "entraSync": "〖Entra sync ·····〗",
+            "microsoftSignIn": "〖Microsoft sign-in ·····〗"
+          },
+          "reasons": {
+            "emailConflict": "〖Email address is already used by another account. ·····〗",
+            "oauthLinkConflict": "〖Microsoft sign-in identity is already linked to another account. ·····〗",
+            "contactConflict": "〖Multiple portal accounts are linked to this contact. ·····〗",
+            "roleConflict": "〖The configured default client portal role could not be resolved. ·····〗",
+            "signInConflict": "〖Microsoft sign-in details do not match the linked client contact. ·····〗"
+          },
+          "correction": "〖Review the existing user account and client portal settings to resolve the account conflict, then sync again or have the user retry sign-in. ·····〗"
+        },
+        "retainedExclusion": {
+          "badge": "〖Excluded contact kept active ·····〗",
+          "explanation": "〖This contact no longer matches the client's Entra sync scope, but remained active according to the client's exclusion policy. ·····〗",
+          "correction": "〖Deactivate the contact manually if they should no longer be active, update the client's rules, or dismiss this notice. ·····〗"
+        },
+        "triggers": {
+          "transfer": "〖Transfer ·····〗",
+          "departure": "〖Departure ·····〗",
+          "exclusion": "〖Exclusion ·····〗",
+          "overlap": "〖Ownership conflict ·····〗",
+          "join": "〖Join ·····〗",
+          "return": "〖Return ·····〗",
+          "sameOwner": "〖Update ·····〗"
+        },
+        "incomplete": {
+          "manualReviewBadge": "〖Manual review required ·····〗",
+          "statusInProgress": "〖In progress ·····〗",
+          "statusRetrying": "〖Retrying ·····〗",
+          "statusPending": "〖Pending ·····〗",
+          "phaseBlock": "〖Block old access ·····〗",
+          "phaseEnable": "〖Enable new access ·····〗",
+          "attempts": "〖Attempt {{count}} of {{max}} ·····〗",
+          "waitingOnBlockPhase": "〖Waiting for source access revocation to finish before enabling destination access. ·····〗",
+          "nextActionManual": "〖Automatic retries are exhausted. Inspect the error, fix the underlying account or arrangement issue, and re-run sync. ·····〗",
+          "nextActionAutomatic": "〖Reconciliation will retry automatically on the next sync pass. ·····〗",
+          "effects": {
+            "portalAccess": "〖Client portal access reconciliation ·····〗",
+            "coManagedSeat": "〖Co-managed seat reconciliation ·····〗",
+            "pendingLinkPromotion": "〖Pending contact link promotion ·····〗"
+          }
+        }
       },
       "settings": {
         "actions": {

@@ -497,8 +497,23 @@ describe('runEntraPreflight', () => {
     expect(result.buckets.find((b) => b.bucket === 'needs_decision')?.count).toBe(1);
   });
 
-  it('S12 dark posture: omits legacyCoManagedSeatReviews from EntraPreflightResult even when dry-run engine returns matches', async () => {
-    const { knexMock } = buildKnexDouble();
+  it('S15: forwards legacyCoManagedSeatReviews with readable client names and performs zero domain writes', async () => {
+    const { knexMock, insertMock } = buildKnexDouble({
+      mappingRows: [
+        {
+          mapping_id: 'mapping-1',
+          managed_tenant_id: 'managed-1',
+          client_id: 'client-1',
+          client_name: 'Contoso Ltd',
+          revision: 2,
+          partition_criteria: null,
+          deactivate_excluded_contacts: null,
+          entra_tenant_id: 'entra-1',
+          display_name: 'Contoso',
+          primary_domain: 'contoso.com',
+        },
+      ],
+    });
     createTenantKnexMock.mockResolvedValue({ knex: knexMock });
 
     const collectDirectorySnapshot = vi.fn(async () => buildSnapshot());
@@ -523,12 +538,12 @@ describe('runEntraPreflight', () => {
         items: [
           {
             action: 'manual_review_legacy_seat',
-            assignmentId: 'asgn-secret-legacy-1',
-            arrangementId: 'arr-secret-1',
+            assignmentId: 'asgn-legacy-1',
+            arrangementId: 'arr-1',
             clientId: 'client-1',
             currentState: 'active',
             triggerKind: 'join',
-            matchedEmail: 'legacy.secret@contoso.com',
+            matchedEmail: 'legacy@contoso.com',
             matchedSignal: 'user_email',
             entraObjectId: 'o1',
             displayName: 'New User',
@@ -546,10 +561,241 @@ describe('runEntraPreflight', () => {
       userId: 'user-1',
     });
 
-    expect('legacyCoManagedSeatReviews' in result).toBe(false);
-    const serialized = JSON.stringify(result);
-    expect(serialized).not.toContain('legacyCoManagedSeatReviews');
-    expect(serialized).not.toContain('asgn-secret-legacy-1');
-    expect(serialized).not.toContain('legacy.secret@contoso.com');
+    expect(collectDirectorySnapshot).toHaveBeenCalledWith(
+      expect.objectContaining({ includeGroupCatalog: true })
+    );
+    expect(result.legacyCoManagedSeatReviews.count).toBe(1);
+    expect(result.legacyCoManagedSeatReviews.items[0]).toMatchObject({
+      assignmentId: 'asgn-legacy-1',
+      clientId: 'client-1',
+      clientName: 'Contoso Ltd',
+      matchedEmail: 'legacy@contoso.com',
+    });
+    expect(result.directoryPreview.legacyCoManagedSeatReviews.count).toBe(1);
+    expect(insertMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('S15: builds grouped multi-client directoryPreview with both transfer sides, group display names, and portal/seat consequences without domain writes', async () => {
+    const { knexMock, insertMock } = buildKnexDouble({
+      mappingRows: [
+        {
+          mapping_id: 'map-a',
+          managed_tenant_id: 'managed-1',
+          client_id: 'client-a',
+          client_name: 'Alpha Co',
+          revision: 3,
+          partition_criteria: { version: 1, groupIds: ['grp-alpha'] },
+          deactivate_excluded_contacts: true,
+          entra_tenant_id: 'entra-1',
+          display_name: 'Shared Corp',
+          primary_domain: 'shared.test',
+          client_portal_entra_provisioning_mode: 'built_in',
+          client_portal_entitlement_group_id: 'grp-portal-a',
+        },
+        {
+          mapping_id: 'map-b',
+          managed_tenant_id: 'managed-1',
+          client_id: 'client-b',
+          client_name: 'Beta LLC',
+          revision: 4,
+          partition_criteria: { version: 1, groupIds: ['grp-beta'] },
+          deactivate_excluded_contacts: false,
+          entra_tenant_id: 'entra-1',
+          display_name: 'Shared Corp',
+          primary_domain: 'shared.test',
+          client_portal_entra_provisioning_mode: 'built_in',
+          client_portal_entitlement_group_id: 'grp-portal-b',
+          client_portal_default_role_name: 'Portal Admin',
+        },
+      ],
+      priorLinks: [
+        {
+          link_id: 'link-mover',
+          contact_name_id: 'contact-mover-a',
+          client_id: 'client-a',
+          entra_tenant_id: 'entra-1',
+          entra_object_id: 'o-mover',
+          is_active: true,
+          link_status: 'active',
+        },
+        {
+          link_id: 'link-conflict',
+          contact_name_id: 'contact-conflict-a',
+          client_id: 'client-a',
+          entra_tenant_id: 'entra-1',
+          entra_object_id: 'o-conflict',
+          is_active: true,
+          link_status: 'active',
+        },
+      ],
+    });
+    createTenantKnexMock.mockResolvedValue({ knex: knexMock });
+
+    const collectDirectorySnapshot = vi.fn(async () =>
+      buildSnapshot({
+        groups: {
+          status: 'known',
+          pages: 1,
+          groups: [
+            { id: 'grp-alpha', displayName: 'Alpha Staff', securityEnabled: true, groupTypes: [], kind: 'security' },
+            { id: 'grp-beta', displayName: 'Beta Staff', securityEnabled: true, groupTypes: [], kind: 'security' },
+            { id: 'grp-portal-b', displayName: 'Beta Portal Users', securityEnabled: true, groupTypes: [], kind: 'security' },
+          ],
+        },
+        groupMemberships: {
+          'grp-alpha': { status: 'known', groupId: 'grp-alpha', memberObjectIds: ['o-conflict'], pages: 1 },
+          'grp-beta': { status: 'known', groupId: 'grp-beta', memberObjectIds: ['o-mover', 'o-conflict'], pages: 1 },
+          'grp-portal-b': { status: 'known', groupId: 'grp-portal-b', memberObjectIds: ['o-mover'], pages: 1 },
+        },
+        users: {
+          status: 'complete',
+          pages: 1,
+          reasons: [],
+          items: [
+            {
+              entraTenantId: 'entra-1',
+              entraObjectId: 'o-mover',
+              userPrincipalName: 'mover@shared.test',
+              email: 'mover@shared.test',
+              displayName: 'Morgan Mover',
+              givenName: 'Morgan',
+              surname: 'Mover',
+              accountEnabled: true,
+              userType: 'Member',
+              assignedLicenseCount: 1,
+              jobTitle: null,
+              mobilePhone: null,
+              businessPhones: [],
+              department: null,
+              companyName: null,
+              assignedLicenseSkuIds: ['sku-1'],
+              directoryStatus: 'active',
+              completeness: { status: 'complete' },
+              raw: {},
+            },
+            {
+              entraTenantId: 'entra-1',
+              entraObjectId: 'o-conflict',
+              userPrincipalName: 'conflict@shared.test',
+              email: 'conflict@shared.test',
+              displayName: 'Overlap Pat',
+              givenName: 'Overlap',
+              surname: 'Pat',
+              accountEnabled: true,
+              userType: 'Member',
+              assignedLicenseCount: 1,
+              jobTitle: null,
+              mobilePhone: null,
+              businessPhones: [],
+              department: null,
+              companyName: null,
+              assignedLicenseSkuIds: ['sku-1'],
+              directoryStatus: 'active',
+              completeness: { status: 'complete' },
+              raw: {},
+            },
+          ],
+        },
+      })
+    );
+    getEntraProviderAdapterMock.mockReturnValue({ collectDirectorySnapshot });
+
+    executeEntraSyncMock.mockImplementation(async (input: { clientId: string }) => {
+      if (input.clientId === 'client-a') {
+        return {
+          dryRun: true,
+          counters: { created: 0, linked: 0, updated: 0, ambiguous: 1, inactivated: 1, skipped: 0, failed: 0 },
+          userIssues: [],
+          excludedContactsOutOfScope: 0,
+          preview: [
+            { bucket: 'mark_inactive', reason: 'transferred_out', entraObjectId: 'o-mover', displayName: 'Morgan Mover', email: 'mover@shared.test', userPrincipalName: 'mover@shared.test' },
+            { bucket: 'needs_decision', reason: 'ownership_conflict', entraObjectId: 'o-conflict', displayName: 'Overlap Pat', email: 'conflict@shared.test', userPrincipalName: 'conflict@shared.test' },
+          ],
+          coManagedSeatConsequences: {
+            withdrawInvitationCount: 0,
+            revokeSeatCount: 1,
+            total: 1,
+            items: [
+              {
+                action: 'revoke_seat',
+                assignmentId: 'asgn-1',
+                arrangementId: 'arr-1',
+                clientId: 'client-a',
+                contactNameId: 'contact-mover-a',
+                currentState: 'active',
+                transitionKind: 'transfer',
+                reason: 'transferred_out',
+                entraObjectId: 'o-mover',
+                displayName: 'Morgan Mover',
+                email: 'mover@shared.test',
+                userPrincipalName: 'mover@shared.test',
+              },
+            ],
+          },
+        };
+      }
+      return {
+        dryRun: true,
+        counters: { created: 1, linked: 0, updated: 0, ambiguous: 1, inactivated: 0, skipped: 0, failed: 0 },
+        userIssues: [],
+        excludedContactsOutOfScope: 0,
+        preview: [
+          { bucket: 'create', entraObjectId: 'o-mover', displayName: 'Morgan Mover', email: 'mover@shared.test', userPrincipalName: 'mover@shared.test' },
+          { bucket: 'needs_decision', reason: 'ownership_conflict', entraObjectId: 'o-conflict', displayName: 'Overlap Pat', email: 'conflict@shared.test', userPrincipalName: 'conflict@shared.test' },
+        ],
+      };
+    });
+
+    const { runEntraPreflight } = await import('@ee/lib/integrations/entra/sync/preflightService');
+    const result = await runEntraPreflight({
+      tenantId: 'tenant-1',
+      managedTenantId: 'managed-1',
+      clientId: 'client-a',
+      userId: 'user-1',
+    });
+
+    expect(executeEntraSyncMock).toHaveBeenCalledTimes(2);
+    expect(result.directoryPreview.isSharedDirectory).toBe(true);
+    expect(result.directoryPreview.clients.map((c) => c.clientName)).toEqual(['Alpha Co', 'Beta LLC']);
+
+    const alphaGroup = result.directoryPreview.clients.find((c) => c.clientId === 'client-a')!;
+    const betaGroup = result.directoryPreview.clients.find((c) => c.clientId === 'client-b')!;
+
+    expect(alphaGroup.transfers.outgoingCount).toBe(1);
+    expect(betaGroup.transfers.incomingCount).toBe(1);
+    expect(alphaGroup.transfers.samples[0]).toMatchObject({
+      fromClientName: 'Alpha Co',
+      toClientName: 'Beta LLC',
+      sourceOutcome: 'deactivate',
+      destinationOutcome: 'create',
+      coManagedSeatConsequences: ['revoke_seat'],
+      portalConsequence: expect.objectContaining({
+        destinationPolicyMode: 'built_in',
+        destinationOutcome: 'enable',
+        destinationEntitlementGroupName: 'Beta Portal Users',
+        destinationDefaultRoleName: 'Portal Admin',
+      }),
+    });
+
+    expect(result.directoryPreview.ownershipConflicts.count).toBe(1);
+    expect(result.directoryPreview.ownershipConflicts.samples[0]).toMatchObject({
+      displayName: 'Overlap Pat',
+      priorOwnerClientName: 'Alpha Co',
+      competingOwners: [
+        expect.objectContaining({
+          clientName: 'Alpha Co',
+          matchedCriteria: expect.objectContaining({
+            groups: [{ id: 'grp-alpha', displayName: 'Alpha Staff' }],
+          }),
+        }),
+        expect.objectContaining({
+          clientName: 'Beta LLC',
+          matchedCriteria: expect.objectContaining({
+            groups: [{ id: 'grp-beta', displayName: 'Beta Staff' }],
+          }),
+        }),
+      ],
+    });
+    expect(insertMock).toHaveBeenCalledTimes(1);
   });
 });

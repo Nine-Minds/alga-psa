@@ -787,7 +787,9 @@
         "pendingCreate": "Hierdie sinchronisasie skep die goedgekeurde nuwe kliënte ({{count}}) wanneer u dit handmatig begin. Geskeduleerde sinchronisasies kan hulle nie skep nie.",
         "previewPrompt": "Bekyk ’n voorskou van die wysigings vir hierdie kliënt voordat enige data geskryf word.",
         "remainingStarted": "Sinchronisasie het vir die oorblywende kliënte ({{count}}) begin.",
-        "started": "Sinchronisasie het vir {{client}} begin."
+        "started": "Sinchronisasie het vir {{client}} begin.",
+        "unnamedClient": "Gekoppelde kliënt",
+        "sharedDirectoryContext": "Gedeelde gids · {{count}} kliënte"
       },
       "preflight": {
         "buckets": {
@@ -820,7 +822,124 @@
         "showNames": "Wys name",
         "summary": "Identiteite gekontroleer: {{count}} om {{time}}. Niks is verander nie.",
         "summaryNoTime": "Identiteite gekontroleer: {{count}}. Niks is verander nie.",
-        "title": "Wat hierdie sinchronisasie sou doen"
+        "title": "Wat hierdie sinchronisasie sou doen",
+        "unnamedPerson": "Gidsgebruiker",
+        "unnamedClient": "Gekoppelde kliënt",
+        "sharedDirectoryBadge": "Gedeelde gids · {{count}} kliënte",
+        "clientIdentityCount": "{{count}} identiteite",
+        "showDetails": "Wys besonderhede",
+        "hideDetails": "Versteek besonderhede",
+        "incompleteSnapshotNotice": "Die gidslesing was onvolledig. Betrokke eienaarskapsbesluite is uitgestel en geen kontakte sal weens ontbrekende data onaktief gemerk word nie.",
+        "reasons": {
+          "noMatchingRule": "Pas nie by kliëntreëls nie",
+          "guestUser": "Gasrekening",
+          "unlicensed": "Geen Microsoft-lisensie nie",
+          "excludedGroup": "In uitgeslote groep",
+          "notInIncludeGroup": "Nie in vereiste groep nie",
+          "excludedPattern": "Pas by uitsluitingspatroon",
+          "accountDisabled": "Gedeaktiveer in Entra",
+          "accountDeleted": "Geskrap in Entra"
+        },
+        "criteria": {
+          "allEligibleUsers": "Alle kwalifiserende gebruikers",
+          "group": "Groep: {{value}}",
+          "unnamedGroupOne": "Gekonfigureerde gidsgroep",
+          "unnamedGroupMany": "{{count}} gekonfigureerde gidsgroepe",
+          "emailDomain": "E-posdomein: {{value}}",
+          "upnSuffix": "UPN-agtervoegsel: {{value}}",
+          "department": "Departement: {{value}}",
+          "companyName": "Maatskappy: {{value}}"
+        },
+        "consequences": {
+          "sourcePortalRevoked": "Bronportaaltoegang herroep",
+          "sourcePortalInviteRevokedOne": "1 hangende portaaluitnodiging herroep",
+          "sourcePortalInviteRevokedMany": "{{count}} hangende portaaluitnodigings herroep",
+          "destPortalEnable": "Bestemmingsportaaltoegang geaktiveer",
+          "destPortalEnableWithRole": "Bestemmingsportaaltoegang geaktiveer ({{role}})",
+          "destPortalDeny": "Bestemmingsportaaltoegang geweier",
+          "destPortalDenyMissingGroup": "Bestemmingsportaaltoegang geweier (nie in {{group}} nie)",
+          "destPortalWorkflow": "Bestemmingsportaal bestuur deur werkvloei",
+          "destPortalDisabled": "Bestemmingsportaal-voorsiening gedeaktiveer",
+          "destPortalUnknown": "Bestemmingsportaaltoegang word met sinchronisasie bepaal",
+          "withdrawCoManagedInvitation": "Hangende mede-bestuurde uitnodiging teruggetrek",
+          "revokeCoManagedSeat": "Aktiewe mede-bestuurde sitplek herroep",
+          "legacySeatReviewOne": "1 ongekoppelde verouderde mede-bestuurde sitplek vir handmatige hersiening gemerk (onaangeraak gelaat)",
+          "legacySeatReviewMany": "{{count}} ongekoppelde verouderde mede-bestuurde sitplekke vir handmatige hersiening gemerk (onaangeraak gelaat)"
+        },
+        "outcomes": {
+          "joins": {
+            "label": "Aansluitings en terugkerings",
+            "description": "Nuwe kontakte word geskep, bestaande kontakte gekoppel of onaktiewe kontakte weer geaktiveer by hierdie kliënt.",
+            "createdCount": "{{count}} nuut",
+            "linkedCount": "{{count}} gekoppel",
+            "returnedCount": "{{count}} terugkerend",
+            "actionCreate": "Nuwe kontak",
+            "actionLink": "Koppel bestaande",
+            "actionReturn": "Terugkerende kontak"
+          },
+          "updates": {
+            "label": "Bywerkings",
+            "description": "Reeds aan hierdie kliënt gekoppel met gesinchroniseerde velde wat bygewerk sal word."
+          },
+          "transfers": {
+            "label": "Oordragte",
+            "description": "Gidsgebruikers wat tussen kliënte skuif. Albei kante van die skuif en enige portaal-, uitnodigings- of mede-bestuurde sitplekgevolge word hieronder gewys.",
+            "incomingCount": "{{count}} inkomend",
+            "outgoingCount": "{{count}} uitgaand"
+          },
+          "exclusions": {
+            "label": "Uitsluitings",
+            "description": "Voorheen gekoppelde kontakte wat nie meer by hierdie kliënt pas nie of deur gidsfilters uitgesluit is.",
+            "deactivatedCount": "{{count}} gedeaktiveer",
+            "retainedCount": "{{count}} aktief gehou"
+          },
+          "departures": {
+            "label": "Vertrekke",
+            "description": "Gekoppelde kontakte wie se Microsoft-rekeninge gedeaktiveer of geskrap is."
+          },
+          "unchanged": {
+            "label": "Onveranderd",
+            "description": "Reeds aan hierdie kliënt gekoppel sonder gesinchroniseerde wysigings."
+          },
+          "ambiguous": {
+            "label": "Besluit nodig",
+            "description": "Identiteite teruggehou vir hersiening weens veelvuldige ooreenstemmende kontakte of oorvleuelende kliëntreëls."
+          },
+          "ownershipConflictBadge": "Eienaarskapskonflik",
+          "localAmbiguousBadge": "Veelvuldige ooreenstemmende kontakte",
+          "priorOwnerHeld": "Huidige eienaarskap vir {{client}} bly onveranderd."
+        },
+        "transfers": {
+          "sourceDeactivate": "Bron ({{client}}): kontak sal as onaktief gemerk word.",
+          "sourceRetain": "Bron ({{client}}): kontak sal aktief bly volgens kliëntbeleid.",
+          "destCreate": "Bestemming ({{client}}): nuwe kontak sal geskep word.",
+          "destLink": "Bestemming ({{client}}): bestaande kontak sal gekoppel word.",
+          "destAmbiguous": "Bestemming ({{client}}): veelvuldige kontakte gevind; oordrag teruggehou vir besluit.",
+          "destBlocked": "Bestemming ({{client}}): oordrag geblokkeer."
+        },
+        "exclusions": {
+          "deactivatedBadge": "Gedeaktiveer volgens beleid",
+          "retainedBadge": "Aktief gehou vir hersiening"
+        },
+        "departures": {
+          "disabledBadge": "Gedeaktiveer in Entra",
+          "deletedBadge": "Geskrap in Entra"
+        },
+        "directorySections": {
+          "conflictsTitle": "Eienaarskapskonflikte ({{count}})",
+          "conflictsDescription": "Hierdie gebruikers pas by reëls vir meer as een kliënt. Geen eienaarskapswysigings of nuwe toegangsregte vind plaas totdat reëls opgeklaar is nie.",
+          "unassignedTitle": "Ontoegewysde gebruikers ({{count}})",
+          "deferredTitle": "Uitgestel weens onvolledige gidsdata ({{count}})",
+          "deferredDescription": "Vereiste gidsfeite was nie beskikbaar tydens hierdie lesing nie. Betrokke gebruikers is uitgestel sonder afgeleide vertrekke."
+        },
+        "accessConsequences": {
+          "title": "Gevolge vir mede-bestuurde sitplekke en uitnodigings",
+          "withdrawInvitations": "Hangende mede-bestuurde uitnodigings om terug te trek: {{count}}",
+          "revokeSeats": "Aktiewe mede-bestuurde sitplekke om te herroep: {{count}}",
+          "legacyReviews": "Ongekoppelde verouderde mede-bestuurde sitplekke vir handmatige hersiening (onaangeraak gelaat): {{count}}",
+          "stateInvited": "Hangende uitnodiging",
+          "stateActive": "Aktiewe sitplek"
+        }
       },
       "reconciliation": {
         "actions": {
@@ -850,9 +969,97 @@
         "success": {
           "dismissed": "{{identity}} is afgewys en sal nie met die volgende sinchronisasie weer verskyn nie.",
           "resolvedExisting": "Item {{queueItemId}} in die tou is aan die bestaande kontakpersoon {{contactNameId}} gekoppel.",
-          "resolvedNew": "Item {{queueItemId}} in die tou is afgehandel deur kontakpersoon {{contactNameId}} te skep."
+          "resolvedNew": "Item {{queueItemId}} in die tou is afgehandel deur kontakpersoon {{contactNameId}} te skep.",
+          "resolvedExistingNamed": "{{identity}} is aan {{contact}} gekoppel.",
+          "resolvedNewNamed": "Nuwe kontak vir {{identity}} geskep."
         },
-        "title": "Tou vir onduidelike passings"
+        "title": "Tou vir onduidelike passings",
+        "unnamedPerson": "Gidsgebruiker",
+        "unnamedClient": "Gekoppelde kliënt",
+        "selectedContactFallback": "gekose kontak",
+        "scopedToNamedClient": "Bestaande kontakopsies is beperk tot {{client}}.",
+        "filters": {
+          "all": "Alles ({{count}})",
+          "conflicts": "Eienaarskapskonflikte ({{count}})",
+          "access": "Onopgeloste toegang ({{count}})",
+          "incomplete": "Onvolledige rekonsiliasies ({{count}})",
+          "matches": "Kontakpassings ({{count}})"
+        },
+        "sections": {
+          "ownershipConflicts": {
+            "title": "Eienaarskapskonflikte ({{count}})",
+            "description": "Hierdie gidsgebruikers het by meer as een kliëntreël gepas. Bestaande eienaarskap bly onveranderd totdat reëls of groeplidmaatskappe bygewerk word."
+          },
+          "unresolvedAccess": {
+            "title": "Onopgeloste toegangsitems ({{count}})"
+          },
+          "incomplete": {
+            "title": "Onvolledige rekonsiliasies ({{count}})",
+            "description": "Portaal- en mede-bestuurde sitplekaksies wat nog hangend is of aandag vereis."
+          },
+          "ambiguousMatches": {
+            "title": "Dubbelsinnige kontakpassings ({{count}})"
+          }
+        },
+        "ownershipConflict": {
+          "badge": "Eienaarskapskonflik",
+          "priorOwnerHeld": "Bestaande eienaarskap vir {{client}} bly onveranderd.",
+          "competingClients": "Mededingende kliënte en gepaste reëls",
+          "correction": "Pas die oorvleuelende kliëntpartisiereëls of hierdie gebruiker se groeplidmaatskap of eienskappe aan, en voer voorskou en sinchronisasie weer uit. Hierdie item verdwyn outomaties sodra eienaarskap uniek is."
+        },
+        "legacySeats": {
+          "badge": "Verouderde mede-bestuurde sitplek",
+          "stateActive": "Aktiewe sitplek",
+          "stateInvited": "Hangende uitnodiging",
+          "untouchedReason": "Onaangeraak gelaat omdat hierdie verouderde sitplek geen geverifieerde kontakkoppeling het nie. Entra-sinchronisasie herroep nooit sitplekke per e-posadres nie.",
+          "correction": "Hersien hierdie gebruiker in Mede-bestuurde IT-instellings en koppel die sitplek aan 'n kontak of herroep toegang handmatig."
+        },
+        "portalConflicts": {
+          "badge": "Portaal-identiteitskonflik",
+          "sources": {
+            "entraSync": "Entra-sinchronisasie",
+            "microsoftSignIn": "Microsoft-aanmelding"
+          },
+          "reasons": {
+            "emailConflict": "Die e-posadres word reeds deur 'n ander rekening gebruik.",
+            "oauthLinkConflict": "Die Microsoft-aanmeldingsidentiteit is reeds aan 'n ander rekening gekoppel.",
+            "contactConflict": "Veelvuldige portaalrekeninge is aan hierdie kontak gekoppel.",
+            "roleConflict": "Die gekonfigureerde verstekrol vir die kliëntportaal kon nie gevind word nie.",
+            "signInConflict": "Microsoft-aanmeldingsbesonderhede stem nie ooreen met die gekoppelde kliëntkontak nie."
+          },
+          "correction": "Hersien die bestaande gebruikersrekening en kliëntportaalinstellings om die konflik op te los, sinchroniseer weer of laat die gebruiker weer aanmeld."
+        },
+        "retainedExclusion": {
+          "badge": "Uitgeslote kontak aktief gehou",
+          "explanation": "Hierdie kontak pas nie meer in die kliënt se Entra-sinchronisasiebestek nie, maar het aktief gebly volgens die uitsluitingsbeleid.",
+          "correction": "Deaktiveer die kontak handmatig as dit nie meer aktief moet wees nie, werk die kliëntreëls by of verwerp hierdie kennisgewing."
+        },
+        "triggers": {
+          "transfer": "Oordrag",
+          "departure": "Vertrek",
+          "exclusion": "Uitsluiting",
+          "overlap": "Eienaarskapskonflik",
+          "join": "Aansluiting",
+          "return": "Terugkeer",
+          "sameOwner": "Bywerking"
+        },
+        "incomplete": {
+          "manualReviewBadge": "Handmatige hersiening vereis",
+          "statusInProgress": "Aan die gang",
+          "statusRetrying": "Probeer weer",
+          "statusPending": "Hangend",
+          "phaseBlock": "Blokkeer ou toegang",
+          "phaseEnable": "Aktiveer nuwe toegang",
+          "attempts": "Poging {{count}} van {{max}}",
+          "waitingOnBlockPhase": "Wag vir die voltooiing van brontoegang-herroeping voordat bestemmingstoegang geaktiveer word.",
+          "nextActionManual": "Outomatiese pogings is uitgeput. Ondersoek die fout, herstel die onderliggende probleem en voer sinchronisasie weer uit.",
+          "nextActionAutomatic": "Rekonsiliasie sal outomaties weer probeer tydens die volgende sinchronisasie.",
+          "effects": {
+            "portalAccess": "Rekonsiliasie van kliëntportaaltoegang",
+            "coManagedSeat": "Rekonsiliasie van mede-bestuurde sitplek",
+            "pendingLinkPromotion": "Hangende aktivering van kontakkoppeling"
+          }
+        }
       },
       "settings": {
         "actions": {

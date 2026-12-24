@@ -787,7 +787,9 @@
         "pendingCreate": "Godkända nya kunder ({{count}}) skapas vid den här manuella synkroniseringen. Schemalagda synkroniseringar kan inte skapa dem.",
         "previewPrompt": "Förhandsgranska ändringarna för kunden innan något skrivs.",
         "remainingStarted": "Synkronisering har startats för återstående kunder ({{count}}).",
-        "started": "Synkronisering har startats för {{client}}."
+        "started": "Synkronisering har startats för {{client}}.",
+        "unnamedClient": "Kopplad kund",
+        "sharedDirectoryContext": "Delad katalog · {{count}} kunder"
       },
       "preflight": {
         "buckets": {
@@ -820,7 +822,124 @@
         "showNames": "Visa namn",
         "summary": "Kontrollerade identiteter: {{count}} ({{time}}). Inget ändrades.",
         "summaryNoTime": "Kontrollerade identiteter: {{count}}. Inget ändrades.",
-        "title": "Vad den här synkroniseringen skulle göra"
+        "title": "Vad den här synkroniseringen skulle göra",
+        "unnamedPerson": "Kataloganvändare",
+        "unnamedClient": "Kopplad kund",
+        "sharedDirectoryBadge": "Delad katalog · {{count}} kunder",
+        "clientIdentityCount": "{{count}} identiteter",
+        "showDetails": "Visa detaljer",
+        "hideDetails": "Dölj detaljer",
+        "incompleteSnapshotNotice": "Kataloginläsningen var ofullständig. Berörda tilldelningsbeslut sköts upp och inga kontakter markeras som inaktiva på grund av saknade uppgifter.",
+        "reasons": {
+          "noMatchingRule": "Matchar inga kundregler",
+          "guestUser": "Gästkonto",
+          "unlicensed": "Ingen Microsoft-licens",
+          "excludedGroup": "I exkluderad grupp",
+          "notInIncludeGroup": "Inte i obligatorisk grupp",
+          "excludedPattern": "Matchar exkluderingsmönster",
+          "accountDisabled": "Inaktiverad i Entra",
+          "accountDeleted": "Borttagen i Entra"
+        },
+        "criteria": {
+          "allEligibleUsers": "Alla behöriga användare",
+          "group": "Grupp: {{value}}",
+          "unnamedGroupOne": "Konfigurerad kataloggrupp",
+          "unnamedGroupMany": "{{count}} konfigurerade kataloggrupper",
+          "emailDomain": "E-postdomän: {{value}}",
+          "upnSuffix": "UPN-suffix: {{value}}",
+          "department": "Avdelning: {{value}}",
+          "companyName": "Företag: {{value}}"
+        },
+        "consequences": {
+          "sourcePortalRevoked": "Åtkomst till källportal återkallas",
+          "sourcePortalInviteRevokedOne": "1 väntande portalinbjudan återkallas",
+          "sourcePortalInviteRevokedMany": "{{count}} väntande portalinbjudningar återkallas",
+          "destPortalEnable": "Åtkomst till målportal aktiveras",
+          "destPortalEnableWithRole": "Åtkomst till målportal aktiveras ({{role}})",
+          "destPortalDeny": "Åtkomst till målportal nekas",
+          "destPortalDenyMissingGroup": "Åtkomst till målportal nekas (inte i {{group}})",
+          "destPortalWorkflow": "Målportal hanteras via arbetsflöde",
+          "destPortalDisabled": "Etablering av målportal är inaktiverad",
+          "destPortalUnknown": "Åtkomst till målportal utvärderas vid synkronisering",
+          "withdrawCoManagedInvitation": "Väntande samförvaltad inbjudan dras tillbaka",
+          "revokeCoManagedSeat": "Aktiv samförvaltad plats återkallas",
+          "legacySeatReviewOne": "1 okopplad äldre samförvaltad plats markerad för manuell granskning (lämnas orörd)",
+          "legacySeatReviewMany": "{{count}} okopplade äldre samförvaltade platser markerade för manuell granskning (lämnas orörda)"
+        },
+        "outcomes": {
+          "joins": {
+            "label": "Nya och återvändande",
+            "description": "Nya kontakter skapas, befintliga kopplas eller inaktiva återaktiveras hos den här kunden.",
+            "createdCount": "{{count}} nya",
+            "linkedCount": "{{count}} kopplade",
+            "returnedCount": "{{count}} återvändande",
+            "actionCreate": "Ny kontakt",
+            "actionLink": "Koppla befintlig",
+            "actionReturn": "Återvändande kontakt"
+          },
+          "updates": {
+            "label": "Uppdateringar",
+            "description": "Redan kopplade till den här kunden med synkroniserade fält som uppdateras."
+          },
+          "transfers": {
+            "label": "Överföringar",
+            "description": "Kataloganvändare som byter kund. Båda sidor av flytten samt konsekvenser för portal, inbjudningar och samförvaltade platser visas nedan.",
+            "incomingCount": "{{count}} inkommande",
+            "outgoingCount": "{{count}} utgående"
+          },
+          "exclusions": {
+            "label": "Exkluderingar",
+            "description": "Tidigare kopplade kontakter som inte längre matchar kunden eller exkluderas av katalogfilter.",
+            "deactivatedCount": "{{count}} inaktiverade",
+            "retainedCount": "{{count}} behållna aktiva"
+          },
+          "departures": {
+            "label": "Avslut",
+            "description": "Kopplade kontakter vars Microsoft-konton är inaktiverade eller borttagna."
+          },
+          "unchanged": {
+            "label": "Oförändrade",
+            "description": "Redan kopplade till kunden utan synkroniserade ändringar."
+          },
+          "ambiguous": {
+            "label": "Kräver beslut",
+            "description": "Identiteter som hålls kvar för granskning på grund av flera matchande kontakter eller överlappande kundregler."
+          },
+          "ownershipConflictBadge": "Ägarskapskonflikt",
+          "localAmbiguousBadge": "Flera matchande kontakter",
+          "priorOwnerHeld": "Nuvarande ägarskap för {{client}} behålls oförändrat."
+        },
+        "transfers": {
+          "sourceDeactivate": "Källa ({{client}}): kontakten markeras som inaktiv.",
+          "sourceRetain": "Källa ({{client}}): kontakten förblir aktiv enligt kundens policy.",
+          "destCreate": "Mål ({{client}}): ny kontakt skapas.",
+          "destLink": "Mål ({{client}}): befintlig kontakt kopplas.",
+          "destAmbiguous": "Mål ({{client}}): flera matchande kontakter hittades; överföringen hålls kvar för beslut.",
+          "destBlocked": "Mål ({{client}}): överföringen är blockerad."
+        },
+        "exclusions": {
+          "deactivatedBadge": "Inaktiverad enligt policy",
+          "retainedBadge": "Behållen aktiv för granskning"
+        },
+        "departures": {
+          "disabledBadge": "Inaktiverad i Entra",
+          "deletedBadge": "Borttagen i Entra"
+        },
+        "directorySections": {
+          "conflictsTitle": "Ägarskapskonflikter ({{count}})",
+          "conflictsDescription": "Dessa användare matchar regler för mer än en kund. Inga ägarskapsändringar eller nya behörigheter tilldelas förrän reglerna har förtydligats.",
+          "unassignedTitle": "Otilldelade användare ({{count}})",
+          "deferredTitle": "Uppskjutna på grund av ofullständiga katalogdata ({{count}})",
+          "deferredDescription": "Nödvändiga kataloguppgifter saknades vid inläsningen. Berörda användare skjuts upp utan antagna avslut."
+        },
+        "accessConsequences": {
+          "title": "Konsekvenser för samförvaltade platser och inbjudningar",
+          "withdrawInvitations": "Väntande samförvaltade inbjudningar att dra tillbaka: {{count}}",
+          "revokeSeats": "Aktiva samförvaltade platser att återkalla: {{count}}",
+          "legacyReviews": "Okopplade äldre samförvaltade platser för manuell granskning (lämnas orörda): {{count}}",
+          "stateInvited": "Väntande inbjudan",
+          "stateActive": "Aktiv plats"
+        }
       },
       "reconciliation": {
         "actions": {
@@ -850,9 +969,97 @@
         "success": {
           "dismissed": "{{identity}} har avfärdats och återkommer inte vid nästa synkronisering.",
           "resolvedExisting": "Köposten {{queueItemId}} har kopplats till den befintliga kontakten {{contactNameId}}.",
-          "resolvedNew": "Köposten {{queueItemId}} har hanterats genom att kontakten {{contactNameId}} skapades."
+          "resolvedNew": "Köposten {{queueItemId}} har hanterats genom att kontakten {{contactNameId}} skapades.",
+          "resolvedExistingNamed": "Kopplade {{identity}} till {{contact}}.",
+          "resolvedNewNamed": "Skapade en ny kontakt för {{identity}}."
         },
-        "title": "Kö för tvetydiga matchningar"
+        "title": "Kö för tvetydiga matchningar",
+        "unnamedPerson": "Kataloganvändare",
+        "unnamedClient": "Kopplad kund",
+        "selectedContactFallback": "vald kontakt",
+        "scopedToNamedClient": "Befintliga kontaktalternativ är begränsade till {{client}}.",
+        "filters": {
+          "all": "Alla ({{count}})",
+          "conflicts": "Ägarskapskonflikter ({{count}})",
+          "access": "Olöst åtkomst ({{count}})",
+          "incomplete": "Ofullständiga avstämningar ({{count}})",
+          "matches": "Kontaktmatchningar ({{count}})"
+        },
+        "sections": {
+          "ownershipConflicts": {
+            "title": "Ägarskapskonflikter ({{count}})",
+            "description": "Dessa kataloganvändare matchade mer än en kundregel. Befintligt ägarskap behålls oförändrat tills regler eller gruppmedlemskap uppdateras."
+          },
+          "unresolvedAccess": {
+            "title": "Olösta åtkomstposter ({{count}})"
+          },
+          "incomplete": {
+            "title": "Ofullständiga avstämningar ({{count}})",
+            "description": "Åtgärder för portal och samförvaltade platser som väntar på slutförande eller kräver åtgärd."
+          },
+          "ambiguousMatches": {
+            "title": "Tvetydiga kontaktmatchningar ({{count}})"
+          }
+        },
+        "ownershipConflict": {
+          "badge": "Ägarskapskonflikt",
+          "priorOwnerHeld": "Befintligt ägarskap för {{client}} behålls oförändrat.",
+          "competingClients": "Konkurrerande kunder och matchade regler",
+          "correction": "Justera de överlappande partitionsreglerna eller uppdatera användarens gruppmedlemskap eller attribut och kör förhandsgranskning och synkronisering igen. Posten försvinner automatiskt när ägarskapet är unikt."
+        },
+        "legacySeats": {
+          "badge": "Äldre samförvaltad plats",
+          "stateActive": "Aktiv plats",
+          "stateInvited": "Väntande inbjudan",
+          "untouchedReason": "Lämnas orörd eftersom den äldre platsen saknar verifierad kontaktkoppling. Entra-synkroniseringen återkallar aldrig platser enbart via e-postadress.",
+          "correction": "Granska användaren i inställningarna för samförvaltad IT och koppla platsen till en kontakt eller återkalla åtkomsten manuellt."
+        },
+        "portalConflicts": {
+          "badge": "Portalidentitetskonflikt",
+          "sources": {
+            "entraSync": "Entra-synkronisering",
+            "microsoftSignIn": "Microsoft-inloggning"
+          },
+          "reasons": {
+            "emailConflict": "E-postadressen används redan av ett annat konto.",
+            "oauthLinkConflict": "Microsoft-inloggningsidentiteten är redan kopplad till ett annat konto.",
+            "contactConflict": "Flera portalkonton är kopplade till den här kontakten.",
+            "roleConflict": "Den konfigurerade standardrollen för kundportalen kunde inte hittas.",
+            "signInConflict": "Microsoft-inloggningsuppgifterna stämmer inte med den kopplade kundkontakten."
+          },
+          "correction": "Granska det befintliga användarkontot och kundportalens inställningar för att lösa konflikten, synkronisera sedan igen eller låt användaren logga in på nytt."
+        },
+        "retainedExclusion": {
+          "badge": "Exkluderad kontakt behållen aktiv",
+          "explanation": "Den här kontakten matchar inte längre kundens Entra-synkronisering, men förblev aktiv enligt exkluderingspolicyn.",
+          "correction": "Inaktivera kontakten manuellt vid behov, uppdatera kundens regler eller avfärda meddelandet."
+        },
+        "triggers": {
+          "transfer": "Överföring",
+          "departure": "Avslut",
+          "exclusion": "Exkludering",
+          "overlap": "Ägarskapskonflikt",
+          "join": "Tillträde",
+          "return": "Återkomst",
+          "sameOwner": "Uppdatering"
+        },
+        "incomplete": {
+          "manualReviewBadge": "Manuell granskning krävs",
+          "statusInProgress": "Pågår",
+          "statusRetrying": "Försöker igen",
+          "statusPending": "Väntar",
+          "phaseBlock": "Blockera gammal åtkomst",
+          "phaseEnable": "Aktivera ny åtkomst",
+          "attempts": "Försök {{count}} av {{max}}",
+          "waitingOnBlockPhase": "Väntar på att återkallandet av källåtkomsten slutförs innan målåtkomsten aktiveras.",
+          "nextActionManual": "Automatiska återförsök är förbrukade. Granska felet, åtgärda grundorsaken och kör synkroniseringen igen.",
+          "nextActionAutomatic": "Avstämningen försöks igen automatiskt vid nästa synkronisering.",
+          "effects": {
+            "portalAccess": "Avstämning av åtkomst till kundportal",
+            "coManagedSeat": "Avstämning av samförvaltad plats",
+            "pendingLinkPromotion": "Väntande aktivering av kontaktkoppling"
+          }
+        }
       },
       "settings": {
         "actions": {
