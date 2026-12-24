@@ -1,5 +1,5 @@
 import logger from '@alga-psa/core/logger';
-import { getConnection, tenantDb } from '@alga-psa/db';
+import { getConnection, tenantDb, withTransaction } from '@alga-psa/db';
 import type { ISlaBackend } from '@alga-psa/sla/services';
 import type {
   IBusinessHoursScheduleWithEntries,
@@ -73,7 +73,29 @@ export class TemporalSlaBackend implements ISlaBackend {
 
   async resumeSla(ticketId: string): Promise<void> {
     const handle = await this.getHandle(ticketId);
-    await handle.signal('resume');
+    try {
+      await handle.signal('resume');
+    } catch (error) {
+      if ((error as { name?: string } | null)?.name !== 'WorkflowNotFoundError') throw error;
+      await this.restartSlaTracking(ticketId);
+    }
+  }
+
+  /** A ticket restored by a tenant import has a paused clock but no workflow; its first resume starts one from the ticket. */
+  private async restartSlaTracking(ticketId: string): Promise<void> {
+    const tenantId = await this.resolveTenantId(ticketId);
+    const { startSlaForTicket } = await import('@alga-psa/sla/services');
+    const result = await withTransaction(await getConnection(tenantId), trx =>
+      startSlaForTicket(trx, tenantId, ticketId, null, null, null));
+    if (!result.success) throw new Error(result.error ?? `The SLA of ticket ${ticketId} could not be read`);
+    for (const action of result.backendActions ?? []) {
+      if (action.kind !== 'start' || !action.recoveryTiming) continue;
+      await this.startSlaTracking(ticketId, action.policyId, action.targets, action.schedule, action.notificationThresholds, {
+        ...action.recoveryTiming,
+        // Pauses are counted in whole minutes, so a threshold due just after the pause may look up to a minute old.
+        handledUntil: new Date(Date.now() - 60_000).toISOString(),
+      });
+    }
   }
 
   async completeSla(
