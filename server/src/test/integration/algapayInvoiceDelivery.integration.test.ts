@@ -579,6 +579,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     'interrupted completed paid Checkout then paid',
     ...['active', 'expire_pending', 'cancelled'].flatMap((status) => [
       `interrupted ${status} paid Checkout then paid`,
+      `interrupted ${status} paid Checkout twice then paid`,
       `interrupted ${status} paid Checkout before provider then paid`,
       `interrupted ${status} paid Checkout with live owner then paid`,
       `interrupted ${status} paid Checkout with conflicting history then paid`,
@@ -1367,6 +1368,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
           if (activeDeliveryHold) expect(await requests()).toEqual([]);
         } else if (interruptedPaidRead) {
           const status = scenario.split(' ')[1];
+          const repeatedRead = scenario.includes('Checkout twice');
           const beforeProvider = scenario.includes('before provider');
           const liveOwner = scenario.includes('with live owner');
           const conflictingHistory = scenario.includes('with conflicting history');
@@ -1443,6 +1445,27 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
               .mockResolvedValueOnce({ data: [], has_more: true });
             await syncDue();
             await expectHeld();
+          }
+          if (repeatedRead) {
+            // Pause between the scheduled worker's Checkout reconciliation
+            // and its separate credit transaction. No link or receipt is edited.
+            await service.reconcileCheckoutBeforeCreditRecovery(invoiceId);
+            expect(await exactReceipt()).toMatchObject({ processing_status: 'failed' });
+            expect(await link()).toMatchObject({ status: 'completed', credit_recovery_checkout: null });
+            await expectDelayed();
+
+            expect(await interruptStripeCheckoutRead(receiptKnex, readStatus, 'marker acknowledgement'))
+              .toContain('interrupted Checkout read');
+            const [secondRead] = await receipts().whereNot({ event_id: interrupted.event_id });
+            expect(secondRead).toMatchObject({ processing_status: 'processing' });
+            expect(secondRead.event_data).not.toHaveProperty('checkout_expiration_before_provider');
+            await expectDelayed();
+
+            const previousHistoryCalls = history.mock.calls.length;
+            await syncDue();
+            expect(history.mock.calls.length).toBeGreaterThan(previousHistoryCalls);
+            expect(await receipts().where({ event_id: secondRead.event_id }).first())
+              .toMatchObject({ processing_status: 'failed' });
           }
           if (liveOwner) {
             let entered!: () => void;

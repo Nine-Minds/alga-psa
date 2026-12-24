@@ -790,7 +790,7 @@ export class PaymentService {
             CHECKOUT_READ_PAYMENT_INTENT, CHECKOUT_READ_PAYMENT_INTENT, intent,
           ]), trx);
         if (fenced.length !== ids.length || !await this.reconcileConflictingCheckoutIntents(
-          link, session, [intent], obligation ?? undefined, fenced, { trx, intent },
+          link, session, [intent], obligation ?? undefined, undefined, { trx, intent },
         )) throw blocked;
       });
     } catch (error) {
@@ -1441,9 +1441,20 @@ export class PaymentService {
   ): Promise<boolean> {
     const rows = this.checkoutIntentReceipts(session, session.external_link_id);
     if (paidRecovery) {
+      // A prior paid recovery may already have fenced a reservation for this
+      // session. It cannot write evidence again, even if a new read is interrupted.
       rows.transacting(paidRecovery.trx).whereNot((receipt) => receipt
-        .where({ event_type: SCHEDULED_CHECKOUT_READ, processed: false, processing_status: 'failed' })
-        .whereRaw("event_data->>? IS NOT DISTINCT FROM 'true'", [EXPIRATION_READ_BEFORE_PROVIDER]));
+        .where({ event_type: SCHEDULED_CHECKOUT_READ })
+        .whereRaw("processed IS FALSE AND processing_status IS NOT DISTINCT FROM 'failed'")
+        .whereRaw(`${EXPIRATION_RECEIPT_INTENT} IS NULL`)
+        .whereRaw("event_data #>> '{data,object,payment_status}' IS NULL")
+        .where((reservation) => reservation
+          .whereRaw("event_data->>? IS NOT DISTINCT FROM 'true'", [EXPIRATION_READ_BEFORE_PROVIDER])
+          .orWhere((known) => known
+            .whereRaw("event_data->>? IS NOT DISTINCT FROM 'true'", [CHECKOUT_READ_WITH_KNOWN_INTENT])
+            .whereRaw("(event_data->>? IS NULL OR event_data->>? = ?)", [
+              CHECKOUT_READ_PAYMENT_INTENT, CHECKOUT_READ_PAYMENT_INTENT, paidRecovery.intent,
+            ]))));
     }
     if (corroboratedReads?.length) {
       rows.whereNot((receipt) => receipt.whereIn('event_id', corroboratedReads)
