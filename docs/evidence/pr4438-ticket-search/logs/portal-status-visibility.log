@@ -4,5 +4,6 @@
 
  Test Files  3 passed (3)
       Tests  33 passed (33)
-   Start at  16:28:24
-   Duration  5.59s (transform 3.82s, setup 124ms, import 5.29s, tests 1.42s, environment 168ms)
+   Start at  16:36:02
+   Duration  5.96s (transform 3.69s, setup 114ms, import 5.50s, tests 1.43s, environment 306ms)
+

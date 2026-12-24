@@ -3,43 +3,43 @@
 
 
 
-> nx run @alga-psa/ui:build  [existing outputs match the cache, left as is]
+> nx run @alga-psa/ui:build  [local cache]
 
 
-> nx run @alga-psa/validation:build  [existing outputs match the cache, left as is]
+> nx run @alga-psa/validation:build  [local cache]
 
 
-> nx run @alga-psa/event-schemas:build  [existing outputs match the cache, left as is]
+> nx run @alga-psa/event-schemas:build  [local cache]
 
 
-> nx run @alga-psa/ee-stubs:build  [existing outputs match the cache, left as is]
+> nx run @alga-psa/ee-stubs:build  [local cache]
 
 
-> nx run @alga-psa/storage:build  [existing outputs match the cache, left as is]
+> nx run @alga-psa/storage:build  [local cache]
 
 
-> nx run @alga-psa/predicates:build  [existing outputs match the cache, left as is]
+> nx run @alga-psa/predicates:build  [local cache]
 
 
-> nx run @alga-psa/types:build  [existing outputs match the cache, left as is]
+> nx run @alga-psa/types:build  [local cache]
 
 
-> nx run @alga-psa/event-bus:build  [existing outputs match the cache, left as is]
+> nx run @alga-psa/event-bus:build  [local cache]
 
 
-> nx run @alga-psa/core:build  [existing outputs match the cache, left as is]
+> nx run @alga-psa/core:build  [local cache]
 
 
-> nx run @alga-psa/db:build  [existing outputs match the cache, left as is]
+> nx run @alga-psa/db:build  [local cache]
 
 
-> nx run @alga-psa/authorization:build  [existing outputs match the cache, left as is]
+> nx run @alga-psa/authorization:build  [local cache]
 
 
-> nx run @alga-psa/formatting:build  [existing outputs match the cache, left as is]
+> nx run @alga-psa/formatting:build  [local cache]
 
 
-> nx run @alga-psa/licensing:build  [existing outputs match the cache, left as is]
+> nx run @alga-psa/licensing:build  [local cache]
 
 
 > nx run @alga-psa/shared:build
@@ -50,267 +50,267 @@ CLI Building entry: {"lib/quotes/quoteStatusTransitions":"lib/quotes/quoteStatus
 CLI Using tsconfig: tsconfig.json
 CLI tsup v8.5.1
 CLI Using tsup config: /home/robert/alga-copies/feature-client-portal-ticket-search-a-pasted-ticket-numb/shared/tsup.config.ts
-(node:1780195) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(node:1823308) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
 (Use `node --trace-warnings ...` to show where the warning was created)
 CLI Target: es2022
 CLI Cleaning output folder
 ESM Build start
 ESM dist/extensions/types.js                                                        0 B
 ESM dist/chunk-VLKCESIP.js                                                          0 B
-ESM dist/responseState-GCWLH2QK.js                                                  623.00 B
-ESM dist/lib/sla/holidayRows.js                                                     135.00 B
 ESM dist/lib/sla/slaPauseConditions.js                                              1.31 KB
-ESM dist/ticketWatcherService-CSNARHB3.js                                           629.00 B
-ESM dist/workflowTaskModel-W6ASDKIW.js                                              260.00 B
-ESM dist/workflowAnalyticsTracker-NRLXUU6W.js                                       1.15 KB
-ESM dist/lib/sla/organizationSlaClock.js                                            839.00 B
-ESM dist/lib/businessHours/businessDayCalendar.js                                   529.00 B
 ESM dist/workflowEventPublisher-4DTYGYFL.js                                         3.36 KB
-ESM dist/inboundEmailDurableStore-5DFW57FF.js                                       44.18 KB
+ESM dist/workflowAnalyticsTracker-NRLXUU6W.js                                       1.15 KB
+ESM dist/responseState-GCWLH2QK.js                                                  623.00 B
+ESM dist/workflowTaskModel-W6ASDKIW.js                                              260.00 B
+ESM dist/lib/sla/holidayRows.js                                                     135.00 B
+ESM dist/ticketWatcherService-CSNARHB3.js                                           629.00 B
+ESM dist/lib/businessHours/businessDayCalendar.js                                   529.00 B
 ESM dist/lib/businessHours/loadBusinessDayCalendar.js                               1.39 KB
 ESM dist/replyParser-TPAW2RYL.js                                                    20.36 KB
+ESM dist/chunk-WJ3HXPBA.js                                                          2.78 KB
+ESM dist/lib/sla/organizationSlaClock.js                                            839.00 B
+ESM dist/inboundEmailDurableStore-5DFW57FF.js                                       44.18 KB
+ESM dist/lib/sla/organizationSlaLock.js                                             147.00 B
+ESM dist/lib/sla/organizationSlaNotifications.js                                    243.00 B
 ESM dist/lib/sla/organizationSlaStore.js                                            6.50 KB
 ESM dist/chunk-X375YJMT.js                                                          6.11 KB
-ESM dist/chunk-WJ3HXPBA.js                                                          2.78 KB
-ESM dist/lib/sla/organizationSlaLock.js                                             147.00 B
 ESM dist/chunk-OMGHUC3T.js                                                          3.23 KB
-ESM dist/lib/sla/organizationSlaNotifications.js                                    243.00 B
 ESM dist/lib/sla/slaPolicyResolver.js                                               3.28 KB
-ESM dist/chunk-EIIZKAX2.js                                                          254.00 B
+ESM dist/lib/ticketStatusClock.js                                                   199.00 B
 ESM dist/chunk-CVLCRDIV.js                                                          424.00 B
 ESM dist/lib/ticketActivity/types.js                                                341.00 B
-ESM dist/lib/ticketStatusClock.js                                                   199.00 B
+ESM dist/chunk-EIIZKAX2.js                                                          254.00 B
+ESM dist/lib/ticketActivity/writeTicketActivity.js                                  167.00 B
 ESM dist/lib/ticketActivity/index.js                                                899.00 B
 ESM dist/lib/businessHours/businessHoursSegmentation.js                             391.00 B
-ESM dist/lib/ticketActivity/curatedTicketDiff.js                                    287.00 B
+ESM dist/billingClients/bucketUsageErrors.js                                        329.00 B
+ESM dist/lib/ticketActivity/readTicketActivity.js                                   273.00 B
+ESM dist/billingClients/weightedBurn.js                                             230.00 B
 ESM dist/lib/recurrence/index.js                                                    13.16 KB
 ESM dist/lib/ticketChecklists/scope.js                                              241.00 B
-ESM dist/lib/ticketActivity/readTicketActivity.js                                   273.00 B
-ESM dist/lib/ticketActivity/writeTicketActivity.js                                  167.00 B
-ESM dist/billingClients/ticketProjectAttribution.js                                 1.85 KB
+ESM dist/lib/ticketActivity/curatedTicketDiff.js                                    287.00 B
 ESM dist/billingClients/drawAdjustments.js                                          2.42 KB
-ESM dist/billingClients/renewalTicket.js                                            5.08 KB
-ESM dist/billingClients/bucketUsageErrors.js                                        329.00 B
 ESM dist/lib/quoteTerms.js                                                          299.00 B
-ESM dist/billingClients/weightedBurn.js                                             230.00 B
 ESM dist/billingClients/templateClone.js                                            557.00 B
+ESM dist/billingClients/templateAmounts.js                                          987.00 B
+ESM dist/billingClients/ticketProjectAttribution.js                                 1.85 KB
 ESM dist/billingClients/quoteDiscountAllocation.js                                  313.00 B
+ESM dist/billingClients/renewalTicket.js                                            5.08 KB
 ESM dist/billingClients/quoteConversionDiscounts.js                                 745.00 B
 ESM dist/billingClients/contractMonthlyValue.js                                     489.00 B
-ESM dist/billingClients/templateAmounts.js                                          987.00 B
-ESM dist/billingClients/serviceTaxTreatment.js                                      201.00 B
-ESM dist/chunk-GJH33FPA.js                                                          19.57 KB
+ESM dist/billingClients/hourBlockService.js                                         1.26 KB
 ESM dist/chunk-UFAKSLOT.js                                                          14.20 KB
 ESM dist/chunk-RW2SAF3W.js                                                          377.00 B
-ESM dist/billingClients/hourBlockService.js                                         1.26 KB
 ESM dist/extensions/installs.js                                                     1.63 KB
+ESM dist/chunk-6LUYZRFJ.js                                                          30.96 KB
 ESM dist/billingClients/billingMutationLock.js                                      123.00 B
+ESM dist/billingClients/serviceTaxTreatment.js                                      201.00 B
+ESM dist/chunk-GJH33FPA.js                                                          19.57 KB
 ESM dist/billingClients/bucketUsageService.js                                       596.00 B
 ESM dist/billingClients/resolveFixedLineRate.js                                     598.00 B
 ESM dist/billingClients/fixedMemberRate.js                                          523.00 B
 ESM dist/chunk-YRGXHO5H.js                                                          2.36 KB
-ESM dist/chunk-6LUYZRFJ.js                                                          30.96 KB
-ESM dist/billingClients/recurringUnitPricing.js                                     587.00 B
-ESM dist/models/contactModel.js                                                     734.00 B
 ESM dist/billingClients/recurringUnitMidPeriodAdjustment.js                         1.58 KB
-ESM dist/models/scheduleEntry.js                                                    256.00 B
-ESM dist/models/ticketModel.js                                                      1.18 KB
-ESM dist/models/kbArticleModel.js                                                   6.15 KB
+ESM dist/models/contactModel.js                                                     734.00 B
+ESM dist/billingClients/recurringUnitPricing.js                                     587.00 B
 ESM dist/billingClients/coverageProration.js                                        385.00 B
+ESM dist/models/ticketModel.js                                                      1.18 KB
+ESM dist/models/tagModel.js                                                         337.00 B
 ESM dist/billingClients/recurringMemberRate.js                                      627.00 B
+ESM dist/models/scheduleEntry.js                                                    256.00 B
 ESM dist/extensions/domain.js                                                       151.00 B
+ESM dist/utils/recurrenceUtils.js                                                   199.00 B
 ESM dist/rmm/autoAssignFromSignedInUser.js                                          2.03 KB
 ESM dist/chunk-QCDHX6HU.js                                                          954.00 B
-ESM dist/models/userModel.js                                                        5.53 KB
 ESM dist/rmm/mappingBillingProfile.js                                               994.00 B
-ESM dist/utils/recurrenceUtils.js                                                   199.00 B
 ESM dist/models/assetAssignmentModel.js                                             535.00 B
-ESM dist/models/assetGroupContactModel.js                                           184.00 B
+ESM dist/models/kbArticleModel.js                                                   6.15 KB
 ESM dist/models/assetTicketContactModel.js                                          1.41 KB
 ESM dist/models/assetBillingProfileModel.js                                         367.00 B
+ESM dist/models/assetGroupContactModel.js                                           184.00 B
 ESM dist/models/clientCreation.js                                                   168.00 B
-ESM dist/workflow/workers/index.js                                                  3.08 KB
-ESM dist/billingClients/index.js                                                    180.13 KB
 ESM dist/models/clientModel.js                                                      367.00 B
 ESM dist/workflow/secrets/index.js                                                  455.00 B
-ESM dist/rmm/userMatching.js                                                        410.00 B
+ESM dist/workflow/workers/index.js                                                  3.08 KB
+ESM dist/extension-utils/index.js                                                   173.00 B
+ESM dist/models/userModel.js                                                        5.53 KB
 ESM dist/workflow/services/index.js                                                 444.00 B
 ESM dist/rmm/contactAssignmentModes.js                                              205.00 B
-ESM dist/extension-utils/index.js                                                   173.00 B
-ESM dist/rmm/moveRmmOrganizationAssets.js                                           3.48 KB
-ESM dist/rmm/signedInUserMappings.js                                                11.55 KB
 ESM dist/chunk-V7QDCIS6.js                                                          3.47 KB
-ESM dist/workflow/streams/domainEventBuilders/opportunityEventBuilders.js           635.00 B
-ESM dist/workflow/streams/domainEventBuilders/projectLifecycleEventBuilders.js      3.80 KB
+ESM dist/rmm/userMatching.js                                                        410.00 B
 ESM dist/chunk-MT4RDQWZ.js                                                          301.00 B
-ESM dist/workflow/streams/domainEventBuilders/scheduleBlockEventBuilders.js         2.12 KB
-ESM dist/workflow/streams/domainEventBuilders/projectTaskEventBuilders.js           5.20 KB
+ESM dist/rmm/moveRmmOrganizationAssets.js                                           3.48 KB
+ESM dist/workflow/streams/domainEventBuilders/projectLifecycleEventBuilders.js      3.80 KB
 ESM dist/workflow/streams/domainEventBuilders/recurringBillingRunEventBuilders.js   2.19 KB
+ESM dist/workflow/streams/domainEventBuilders/opportunityEventBuilders.js           635.00 B
+ESM dist/rmm/signedInUserMappings.js                                                11.55 KB
 ESM dist/workflow/streams/domainEventBuilders/surveyEventBuilders.js                3.79 KB
+ESM dist/workflow/streams/domainEventBuilders/scheduleBlockEventBuilders.js         2.12 KB
 ESM dist/workflow/streams/domainEventBuilders/tagEventBuilders.js                   341.00 B
-ESM dist/workflow/streams/domainEventBuilders/externalMappingEventBuilders.js       668.00 B
-ESM dist/workflow/streams/domainEventBuilders/integrationConnectionEventBuilders.js 937.00 B
-ESM dist/models/tagModel.js                                                         337.00 B
 ESM dist/workflow/streams/domainEventBuilders/technicianDispatchEventBuilders.js    2.92 KB
-ESM dist/workflow/streams/domainEventBuilders/integrationTokenEventBuilders.js      2.22 KB
-ESM dist/workflow/streams/domainEventBuilders/mediaEventBuilders.js                 1.51 KB
-ESM dist/workflow/streams/domainEventBuilders/creditNoteEventBuilders.js            2.10 KB
-ESM dist/workflow/streams/domainEventBuilders/documentAssociationEventBuilders.js   1.21 KB
-ESM dist/workflow/streams/domainEventBuilders/notificationEventBuilders.js          2.80 KB
-ESM dist/workflow/streams/domainEventBuilders/integrationWebhookEventBuilders.js    2.12 KB
-ESM dist/workflow/streams/domainEventBuilders/crmInteractionNoteEventBuilders.js    269.00 B
-ESM dist/workflow/streams/domainEventBuilders/inboundEmailReplyEventBuilders.js     212.00 B
+ESM dist/workflow/streams/domainEventBuilders/projectTaskEventBuilders.js           5.20 KB
+ESM dist/workflow/streams/domainEventBuilders/externalMappingEventBuilders.js       668.00 B
 ESM dist/workflow/streams/domainEventBuilders/integrationSyncEventBuilders.js       1.52 KB
+ESM dist/workflow/streams/domainEventBuilders/integrationConnectionEventBuilders.js 937.00 B
+ESM dist/workflow/streams/domainEventBuilders/inboundEmailReplyEventBuilders.js     212.00 B
+ESM dist/workflow/streams/domainEventBuilders/integrationWebhookEventBuilders.js    2.12 KB
+ESM dist/workflow/streams/domainEventBuilders/mediaEventBuilders.js                 1.51 KB
+ESM dist/workflow/streams/domainEventBuilders/integrationTokenEventBuilders.js      2.22 KB
+ESM dist/billingClients/index.js                                                    180.13 KB
+ESM dist/workflow/streams/domainEventBuilders/notificationEventBuilders.js          2.80 KB
+ESM dist/workflow/streams/domainEventBuilders/creditNoteEventBuilders.js            2.10 KB
+ESM dist/workflow/streams/domainEventBuilders/crmInteractionNoteEventBuilders.js    269.00 B
+ESM dist/workflow/streams/domainEventBuilders/documentAssociationEventBuilders.js   1.21 KB
+ESM dist/workflow/streams/domainEventBuilders/emailFeedbackEventBuilders.js         2.66 KB
 ESM dist/workflow/streams/domainEventBuilders/documentGeneratedEventBuilders.js     620.00 B
 ESM dist/workflow/streams/domainEventBuilders/documentStorageEventBuilders.js       1.39 KB
-ESM dist/workflow/streams/domainEventBuilders/inventoryEventBuilders.js             4.41 KB
-ESM dist/workflow/streams/domainEventBuilders/scheduleEntryEventBuilders.js         885.00 B
-ESM dist/workflow/streams/domainEventBuilders/emailLifecycleEventBuilders.js        2.57 KB
-ESM dist/workflow/streams/domainEventBuilders/appointmentRequestEventBuilders.js    1.54 KB
-ESM dist/workflow/streams/domainEventBuilders/emailFeedbackEventBuilders.js         2.66 KB
 ESM dist/workflow/streams/domainEventBuilders/timeEntryEventBuilders.js             1.20 KB
-ESM dist/workflow/streams/domainEventBuilders/contactEventBuilders.js               399.00 B
-ESM dist/workflow/streams/domainEventBuilders/assetEventBuilders.js                 5.72 KB
-ESM dist/workflow/streams/domainEventBuilders/capacityThresholdEventBuilders.js     554.00 B
+ESM dist/workflow/streams/domainEventBuilders/emailLifecycleEventBuilders.js        2.57 KB
+ESM dist/workflow/streams/domainEventBuilders/inventoryEventBuilders.js             4.41 KB
+ESM dist/workflow/streams/domainEventBuilders/appointmentRequestEventBuilders.js    1.54 KB
+ESM dist/workflow/streams/domainEventBuilders/scheduleEntryEventBuilders.js         885.00 B
 ESM dist/chunk-F2W4BIJW.js                                                          1.89 KB
-ESM dist/workflow/streams/domainEventBuilders/contractEventBuilders.js              4.37 KB
-ESM dist/chunk-GA3RDTWT.js                                                          679.00 B
-ESM dist/chunk-OUEHD6SD.js                                                          5.85 KB
+ESM dist/workflow/streams/domainEventBuilders/capacityThresholdEventBuilders.js     554.00 B
 ESM dist/workflow/streams/domainEventBuilders/clientEventBuilders.js                769.00 B
-ESM dist/chunk-7JIAMS2E.js                                                          322.00 B
+ESM dist/workflow/streams/domainEventBuilders/assetEventBuilders.js                 5.72 KB
+ESM dist/workflow/streams/domainEventBuilders/contactEventBuilders.js               399.00 B
 ESM dist/chunk-DWFFLOYA.js                                                          2.88 KB
+ESM dist/workflow/streams/domainEventBuilders/contractEventBuilders.js              4.37 KB
+ESM dist/chunk-OUEHD6SD.js                                                          5.85 KB
+ESM dist/chunk-7JIAMS2E.js                                                          322.00 B
+ESM dist/chunk-GA3RDTWT.js                                                          679.00 B
 ESM dist/chunk-2AP7WQF4.js                                                          1.94 KB
 ESM dist/chunk-JM7M253M.js                                                          14.46 KB
 ESM dist/chunk-X33SCPZC.js                                                          1.81 KB
-ESM dist/chunk-RN5DZ6ZU.js                                                          10.90 KB
-ESM dist/chunk-HGULPTKA.js                                                          3.17 KB
 ESM dist/chunk-I4YZJGUE.js                                                          4.61 KB
 ESM dist/chunk-IVAINQOK.js                                                          29.74 KB
+ESM dist/chunk-HGULPTKA.js                                                          3.17 KB
 ESM dist/chunk-J4IBHBV7.js                                                          4.08 KB
 ESM dist/chunk-5DJHT2HY.js                                                          3.93 KB
+ESM dist/chunk-RN5DZ6ZU.js                                                          10.90 KB
 ESM dist/chunk-IZBOWQVQ.js                                                          1.07 KB
-ESM dist/chunk-RZUD6OPU.js                                                          1.92 KB
+ESM dist/chunk-BXX6YICR.js                                                          10.96 KB
 ESM dist/chunk-KBHYP42F.js                                                          36.01 KB
 ESM dist/chunk-GYVIF5GY.js                                                          8.66 KB
-ESM dist/chunk-VOOVRNZR.js                                                          20.65 KB
-ESM dist/chunk-XVKIQ4F4.js                                                          9.10 KB
-ESM dist/chunk-BXX6YICR.js                                                          10.96 KB
+ESM dist/chunk-RZUD6OPU.js                                                          1.92 KB
 ESM dist/chunk-IRUS6K5D.js                                                          61.84 KB
 ESM dist/chunk-3QWFOX2B.js                                                          4.84 KB
-ESM dist/chunk-MJSS34RS.js                                                          1.22 KB
-ESM dist/chunk-TGTCKPMF.js                                                          1.84 KB
-ESM dist/chunk-ZJ5NZ2M7.js                                                          1.71 KB
-ESM dist/chunk-QPZ7TNQJ.js                                                          2.65 KB
-ESM dist/workflow/runtime/designer/draftFromTicket.js                               4.13 KB
+ESM dist/chunk-VOOVRNZR.js                                                          20.65 KB
 ESM dist/chunk-ZQIUM3XK.js                                                          6.83 KB
-ESM dist/workflow/persistence/index.js                                              1.71 KB
-ESM dist/workflow/streams/redisStreamClient.js                                      245.00 B
-ESM dist/workflow/streams/index.js                                                  715.00 B
-ESM dist/workflow/streams/domainEventBuilders/appointmentEventBuilders.js           995.00 B
-ESM dist/workflow/streams/eventBusSchema.js                                         79.00 B
+ESM dist/chunk-QPZ7TNQJ.js                                                          2.65 KB
+ESM dist/chunk-TGTCKPMF.js                                                          1.84 KB
+ESM dist/chunk-MJSS34RS.js                                                          1.22 KB
 ESM dist/chunk-SV2EKXS6.js                                                          4.69 KB
+ESM dist/workflow/persistence/index.js                                              1.71 KB
+ESM dist/workflow/streams/index.js                                                  715.00 B
+ESM dist/workflow/streams/eventBusSchema.js                                         79.00 B
+ESM dist/workflow/runtime/designer/draftFromTicket.js                               4.13 KB
+ESM dist/workflow/streams/redisStreamClient.js                                      245.00 B
+ESM dist/chunk-ZJ5NZ2M7.js                                                          1.71 KB
+ESM dist/workflow/streams/domainEventBuilders/appointmentEventBuilders.js           995.00 B
 ESM dist/workflow/streams/workflowEventSchema.js                                    473.00 B
-ESM dist/chunk-IMU2Y3QC.js                                                          5.21 KB
+ESM dist/chunk-XVKIQ4F4.js                                                          9.10 KB
 ESM dist/services/tickets/createTicketWithSideEffects.js                            1.18 KB
-ESM dist/chunk-LI4PSXHT.js                                                          9.19 KB
-ESM dist/chunk-UZRBFSFM.js                                                          4.46 KB
+ESM dist/chunk-IMU2Y3QC.js                                                          5.21 KB
 ESM dist/chunk-LEXKCLIL.js                                                          20.05 KB
+ESM dist/chunk-UZRBFSFM.js                                                          4.46 KB
 ESM dist/chunk-M3EEPGQK.js                                                          789.00 B
-ESM dist/chunk-SHFSXLKA.js                                                          341.00 B
+ESM dist/chunk-LI4PSXHT.js                                                          9.19 KB
 ESM dist/chunk-WU64TH7T.js                                                          16.30 KB
-ESM dist/chunk-QAG7EPEX.js                                                          1.76 KB
-ESM dist/chunk-NRSOAIEL.js                                                          1.87 KB
-ESM dist/chunk-FV5MLLCQ.js                                                          2.70 KB
-ESM dist/services/tickets/ticketModelEventPublisher.js                              179.00 B
-ESM dist/chunk-OGEBXSQZ.js                                                          6.90 KB
-ESM dist/services/tickets/ticketResourceCore.js                                     521.00 B
-ESM dist/chunk-Y54V5ZMG.js                                                          2.78 KB
-ESM dist/chunk-66RD5WOU.js                                                          5.44 KB
-ESM dist/services/tickets/teamAssignmentCore.js                                     309.00 B
-ESM dist/chunk-PRA4F5BM.js                                                          3.98 KB
-ESM dist/chunk-N3NYUJ6J.js                                                          6.27 KB
-ESM dist/chunk-PQSXGTIH.js                                                          2.09 KB
-ESM dist/chunk-Z3OPMPDB.js                                                          7.74 KB
-ESM dist/chunk-YOV62LJA.js                                                          3.40 KB
-ESM dist/services/tickets/ticketSlaStageEvents.js                                   383.00 B
-ESM dist/chunk-3HKWRLGG.js                                                          790.00 B
-ESM dist/lib/itil/slaTargets.js                                                     151.00 B
-ESM dist/services/entra/entraCallbackUrl.js                                         843.00 B
-ESM dist/chunk-NASXNH5K.js                                                          6.16 KB
-ESM dist/workflow/index.js                                                          3.09 KB
-ESM dist/chunk-2CGN5DYN.js                                                          113.30 KB
-ESM dist/chunk-CF7FS6BL.js                                                          10.32 KB
-ESM dist/services/email/inboundEmailIdentity.js                                     599.00 B
-ESM dist/services/email/microsoftEmailProviderConfig.js                             8.65 KB
-ESM dist/services/email/microsoftGraphDiagnostics.js                                583.00 B
-ESM dist/chunk-XYYTNXAO.js                                                          943.00 B
-ESM dist/chunk-75TL3DWS.js                                                          6.01 KB
+ESM dist/chunk-SHFSXLKA.js                                                          341.00 B
 ESM dist/chunk-PF6ZWPKZ.js                                                          5.23 KB
+ESM dist/chunk-QAG7EPEX.js                                                          1.76 KB
+ESM dist/chunk-CF7FS6BL.js                                                          10.32 KB
+ESM dist/services/tickets/ticketModelEventPublisher.js                              179.00 B
+ESM dist/chunk-NRSOAIEL.js                                                          1.87 KB
+ESM dist/services/tickets/ticketResourceCore.js                                     521.00 B
+ESM dist/chunk-2CGN5DYN.js                                                          113.30 KB
+ESM dist/chunk-FV5MLLCQ.js                                                          2.70 KB
+ESM dist/services/tickets/teamAssignmentCore.js                                     309.00 B
+ESM dist/chunk-Y54V5ZMG.js                                                          2.78 KB
+ESM dist/chunk-N3NYUJ6J.js                                                          6.27 KB
+ESM dist/chunk-OGEBXSQZ.js                                                          6.90 KB
+ESM dist/chunk-66RD5WOU.js                                                          5.44 KB
+ESM dist/services/tickets/ticketSlaStageEvents.js                                   383.00 B
+ESM dist/chunk-PRA4F5BM.js                                                          3.98 KB
+ESM dist/chunk-PQSXGTIH.js                                                          2.09 KB
+ESM dist/lib/itil/slaTargets.js                                                     151.00 B
+ESM dist/chunk-YOV62LJA.js                                                          3.40 KB
+ESM dist/chunk-Z3OPMPDB.js                                                          7.74 KB
+ESM dist/services/entra/entraCallbackUrl.js                                         843.00 B
+ESM dist/chunk-3HKWRLGG.js                                                          790.00 B
+ESM dist/services/email/microsoftEmailProviderConfig.js                             8.65 KB
+ESM dist/services/email/inboundEmailIdentity.js                                     599.00 B
+ESM dist/workflow/index.js                                                          3.09 KB
+ESM dist/chunk-NASXNH5K.js                                                          6.16 KB
+ESM dist/chunk-XYYTNXAO.js                                                          943.00 B
+ESM dist/services/email/microsoftGraphDiagnostics.js                                583.00 B
 ESM dist/services/diagnostics/index.js                                              1.20 KB
-ESM dist/chunk-O3UEBO77.js                                                          749.00 B
+ESM dist/chunk-75TL3DWS.js                                                          6.01 KB
 ESM dist/services/assets/assetTicketAssociation.js                                  143.00 B
+ESM dist/chunk-WIYVPH42.js                                                          2.46 KB
 ESM dist/services/assets/maintenanceRecurrence.js                                   365.00 B
-ESM dist/chunk-MBRPOUBP.js                                                          3.74 KB
+ESM dist/chunk-O3UEBO77.js                                                          749.00 B
+ESM dist/chunk-F3JV5HW6.js                                                          7.15 KB
 ESM dist/services/assets/maintenanceLifecycle.js                                    491.00 B
 ESM dist/core/portalDomainSurface.js                                                2.42 KB
-ESM dist/chunk-WIYVPH42.js                                                          2.46 KB
 ESM dist/chunk-45RTAO5Z.js                                                          4.37 KB
 ESM dist/db/index.js                                                                31.00 B
+ESM dist/chunk-MBRPOUBP.js                                                          3.74 KB
 ESM dist/db/admin.js                                                                229.00 B
+ESM dist/db/tenant.js                                                               252.00 B
 ESM dist/chunk-LML4IN4S.js                                                          200.00 B
 ESM dist/db/connection.js                                                           204.00 B
 ESM dist/chunk-H2DXN3AS.js                                                          2.87 KB
-ESM dist/db/tenant.js                                                               252.00 B
-ESM dist/chunk-F3JV5HW6.js                                                          7.15 KB
+ESM dist/utils/retryUtils.js                                                        3.24 KB
 ESM dist/utils/encryption.js                                                        232.00 B
 ESM dist/events/publisher.js                                                        1.38 KB
-ESM dist/utils/retryUtils.js                                                        3.24 KB
 ESM dist/lib/ticketCommentAttachments.js                                            982.00 B
-ESM dist/lib/ticketCommentAttachmentToken.js                                        1.47 KB
 ESM dist/chunk-HKJY5XL5.js                                                          12.89 KB
+ESM dist/lib/ticketCommentAttachmentToken.js                                        1.47 KB
 ESM dist/index.js                                                                   6.06 KB
 ESM dist/chunk-7ATD3XXM.js                                                          2.30 KB
-ESM dist/chunk-YXYLR3FY.js                                                          17.70 KB
-ESM dist/chunk-IGTOWIYT.js                                                          10.50 KB
 ESM dist/services/email/providers/MicrosoftGraphAdapter.js                          77.88 KB
 ESM dist/chunk-IFDWSZVA.js                                                          10.32 KB
 ESM dist/chunk-3ZC4XD2F.js                                                          8.50 KB
-ESM dist/chunk-QCKT44VP.js                                                          366.00 B
 ESM dist/chunk-YKQUYZN6.js                                                          6.15 KB
-ESM dist/types/index.js                                                             51.00 B
-ESM dist/chunk-ZQ7FHLOA.js                                                          18.92 KB
-ESM dist/interfaces/contact.interfaces.js                                           271.00 B
 ESM dist/chunk-RWU7TMCX.js                                                          45.00 B
-ESM dist/chunk-O4FCUF5K.js                                                          28.10 KB
-ESM dist/core/logger.js                                                             127.00 B
-ESM dist/chunk-NV5432JY.js                                                          830.00 B
-ESM dist/chunk-JHKISMV4.js                                                          114.00 B
-ESM dist/chunk-V75GRNQC.js                                                          725.00 B
-ESM dist/chunk-FUYCDBZU.js                                                          952.00 B
-ESM dist/lib/rma/recordRmaEvent.js                                                  1.53 KB
-ESM dist/lib/quotes/quoteStatusTransitions.js                                       215.00 B
-ESM dist/chunk-UEFJN3GY.js                                                          135.00 B
 ESM dist/chunk-ZH3NT3IL.js                                                          509.00 B
-ESM dist/lib/rma/warrantyStateMachine.js                                            4.23 KB
-ESM dist/chunk-SVO67VAG.js                                                          842.00 B
-ESM dist/lib/quotes/quoteLifecycleEvents.js                                         415.00 B
+ESM dist/chunk-NV5432JY.js                                                          830.00 B
+ESM dist/chunk-IGTOWIYT.js                                                          10.50 KB
+ESM dist/chunk-V75GRNQC.js                                                          725.00 B
+ESM dist/types/index.js                                                             51.00 B
+ESM dist/chunk-QCKT44VP.js                                                          366.00 B
+ESM dist/interfaces/contact.interfaces.js                                           271.00 B
+ESM dist/chunk-JHKISMV4.js                                                          114.00 B
+ESM dist/core/logger.js                                                             127.00 B
+ESM dist/chunk-ZQ7FHLOA.js                                                          18.92 KB
+ESM dist/chunk-O4FCUF5K.js                                                          28.10 KB
+ESM dist/chunk-UEFJN3GY.js                                                          135.00 B
+ESM dist/chunk-FUYCDBZU.js                                                          952.00 B
 ESM dist/core/secretProvider.js                                                     139.00 B
-ESM dist/lib/email/sanitizeEmailHtml.js                                             129.00 B
-ESM dist/chunk-B427SPPJ.js                                                          983.00 B
-ESM dist/workflow/streams/domainEventBuilders/quoteEventBuilders.js                 1.44 KB
+ESM dist/chunk-YXYLR3FY.js                                                          17.70 KB
+ESM dist/lib/quotes/quoteStatusTransitions.js                                       215.00 B
 ESM dist/core/deploymentProfile.js                                                  199.00 B
-ESM dist/lib/ticketQuery/ticketSlaSql.js                                            193.00 B
+ESM dist/chunk-SVO67VAG.js                                                          842.00 B
+ESM dist/lib/email/sanitizeEmailHtml.js                                             129.00 B
+ESM dist/lib/rma/recordRmaEvent.js                                                  1.53 KB
+ESM dist/workflow/streams/domainEventBuilders/quoteEventBuilders.js                 1.44 KB
+ESM dist/lib/quotes/quoteLifecycleEvents.js                                         415.00 B
+ESM dist/chunk-B427SPPJ.js                                                          983.00 B
+ESM dist/lib/rma/warrantyStateMachine.js                                            4.23 KB
 ESM dist/chunk-CSF326ZA.js                                                          545.00 B
-ESM dist/chunk-EAM2QGAM.js                                                          11.83 KB
-ESM dist/chunk-DZTG5IAC.js                                                          1.23 KB
+ESM dist/lib/ticketQuery/ticketSlaSql.js                                            193.00 B
 ESM dist/lib/ticketQuery/ticketQuerySchema.js                                       277.00 B
+ESM dist/chunk-DZTG5IAC.js                                                          1.23 KB
+ESM dist/chunk-EAM2QGAM.js                                                          11.83 KB
 ESM dist/chunk-56ZWK2BZ.js                                                          26.87 KB
 ESM dist/workflow/runtime/index.js                                                  1.10 MB
-ESM ⚡️ Build success in 127ms
+ESM ⚡️ Build success in 134ms
 
 > nx run @alga-psa/auth:build
 
-(node:1780679) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(node:1823355) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
 (Use `node --trace-warnings ...` to show where the warning was created)
 
 > @alga-psa/auth@0.0.1 build
@@ -320,118 +320,118 @@ CLI Building entry: src/boardPolicy.ts, src/client.ts, src/getCurrentUser.ts, sr
 CLI Using tsconfig: tsconfig.json
 CLI tsup v8.5.1
 CLI Using tsup config: /home/robert/alga-copies/feature-client-portal-ticket-search-a-pasted-ticket-numb/packages/auth/tsup.config.ts
-(node:1780731) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(node:1823652) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
 (Use `node --trace-warnings ...` to show where the warning was created)
 CLI Target: es2022
 CLI Cleaning output folder
 ESM Build start
 ESM dist/types/next-auth.js                                       0 B
 ESM dist/boardPolicy.js                                           1.44 KB
-ESM dist/getCurrentUser.js                                        160.00 B
 ESM dist/client.js                                                1.29 KB
-ESM dist/index.js                                                 4.47 KB
-ESM dist/session-bridge.js                                        38.00 B
 ESM dist/rbac.js                                                  28.00 B
-ESM dist/session.js                                               31.00 B
-ESM dist/actions/index.js                                         230.00 B
-ESM dist/actions/auth.js                                          6.40 KB
-ESM dist/withAuth.js                                              32.00 B
+ESM dist/session-bridge.js                                        38.00 B
 ESM dist/nextAuthOptions.js                                       39.00 B
-ESM dist/actions/permission-actions.js                            2.10 KB
-ESM dist/components/Alert.js                                      3.28 KB
+ESM dist/getCurrentUser.js                                        160.00 B
+ESM dist/withAuth.js                                              32.00 B
+ESM dist/index.js                                                 4.47 KB
+ESM dist/session.js                                               31.00 B
+ESM dist/actions/auth.js                                          6.40 KB
 ESM dist/actions/permissionActions.js                             1.53 KB
-ESM dist/components/CaptchaChallenge.js                           2.16 KB
+ESM dist/actions/permission-actions.js                            2.10 KB
+ESM dist/actions/index.js                                         230.00 B
+ESM dist/components/Alert.js                                      3.28 KB
+ESM dist/actions/useRegister.js                                   9.83 KB
 ESM dist/components/AppSessionProvider.js                         328.00 B
 ESM dist/actions/policyActions.js                                 23.62 KB
-ESM dist/components/ClientLoginForm.js                            10.21 KB
+ESM dist/components/CaptchaChallenge.js                           2.16 KB
 ESM dist/components/ClientPortalSsoFailureNotice.js               1.99 KB
-ESM dist/actions/useRegister.js                                   9.83 KB
-ESM dist/components/PolicyTwoFactorFlow.js                        4.42 KB
 ESM dist/components/ClientPortalSignIn.js                         14.48 KB
-ESM dist/components/PortalSessionHandoff.js                       4.74 KB
-ESM dist/components/MspLoginForm.js                               12.20 KB
+ESM dist/components/ClientLoginForm.js                            10.21 KB
 ESM dist/components/MspSignIn.js                                  10.14 KB
-ESM dist/components/PortalSwitchPrompt.js                         4.28 KB
-ESM dist/components/useLoginCaptcha.js                            1.12 KB
-ESM dist/components/SsoProviderButtons.js                         11.22 KB
-ESM dist/components/RegisterForm.js                               12.55 KB
-ESM dist/components/index.js                                      331.00 B
-ESM dist/components/TwoFA.js                                      4.01 KB
-ESM dist/hooks/useAccountingCapabilities.js                       1.79 KB
+ESM dist/components/PolicyTwoFactorFlow.js                        4.42 KB
+ESM dist/components/MspLoginForm.js                               12.20 KB
+ESM dist/components/PortalSessionHandoff.js                       4.74 KB
 ESM dist/components/SignOutDialog.js                              1.74 KB
-ESM dist/hooks/useDeletionValidation.js                           1.11 KB
+ESM dist/components/PortalSwitchPrompt.js                         4.28 KB
+ESM dist/components/RegisterForm.js                               12.55 KB
+ESM dist/components/TwoFA.js                                      4.01 KB
+ESM dist/components/index.js                                      331.00 B
+ESM dist/components/SsoProviderButtons.js                         11.22 KB
 ESM dist/lib/PortalDomainModel.js                                 2.16 KB
-ESM dist/lib/PortalDomainSessionToken.js                          7.82 KB
-ESM dist/lib/apiKeyUserContext.js                                 321.00 B
-ESM dist/lib/assertInteractiveUser.js                             1.13 KB
+ESM dist/components/useLoginCaptcha.js                            1.12 KB
 ESM dist/lib/apiAuth.js                                           1.71 KB
+ESM dist/lib/PortalDomainSessionToken.js                          7.82 KB
+ESM dist/hooks/useDeletionValidation.js                           1.11 KB
+ESM dist/lib/apiKeyUserContext.js                                 321.00 B
+ESM dist/hooks/useAccountingCapabilities.js                       1.79 KB
+ESM dist/lib/assertInteractiveUser.js                             1.13 KB
+ESM dist/lib/commercialAccess.js                                  886.00 B
+ESM dist/lib/authPolicyStore.js                                   5.86 KB
+ESM dist/lib/deviceFingerprint.js                                 1.06 KB
 ESM dist/lib/authPolicy.js                                        7.83 KB
 ESM dist/lib/clientBillingProjection.js                           1.32 KB
 ESM dist/lib/emailRegistry.js                                     1.02 KB
-ESM dist/lib/authPolicyStore.js                                   5.86 KB
-ESM dist/lib/errors.js                                            773.00 B
-ESM dist/lib/commercialAccess.js                                  886.00 B
-ESM dist/lib/deviceFingerprint.js                                 1.06 KB
 ESM dist/lib/geolocation.js                                       995.00 B
+ESM dist/lib/errors.js                                            773.00 B
+ESM dist/lib/ipAddress.js                                         727.00 B
 ESM dist/lib/getSession.js                                        3.67 KB
+ESM dist/lib/localizeActionError.js                               1.61 KB
 ESM dist/lib/knowledgeBasePermissions.js                          781.00 B
-ESM dist/lib/mspRememberedEmail.js                                4.49 KB
 ESM dist/lib/getCurrentUser.js                                    2.73 KB
 ESM dist/lib/microsoftConsumerProfileResolution.js                10.37 KB
-ESM dist/lib/localizeActionError.js                               1.61 KB
+ESM dist/lib/mspRememberedEmail.js                                4.49 KB
+ESM dist/lib/permissionCapabilities.js                            2.22 KB
 ESM dist/lib/passwordLoginGate.js                                 6.20 KB
 ESM dist/lib/portalDomain.js                                      538.00 B
-ESM dist/lib/ipAddress.js                                         727.00 B
 ESM dist/lib/preCheckDeletion.js                                  3.35 KB
-ESM dist/lib/permissionCapabilities.js                            2.22 KB
 ESM dist/lib/rbac.js                                              3.85 KB
+ESM dist/lib/session-bridge.js                                    132.00 B
 ESM dist/lib/resetLinkOrigin.js                                   847.00 B
 ESM dist/lib/registrationHelpers.js                               5.27 KB
-ESM dist/lib/session-bridge.js                                    132.00 B
-ESM dist/lib/signInUserResolution.js                              2.05 KB
 ESM dist/lib/session.js                                           4.07 KB
-ESM dist/lib/twoFactorHelpers.js                                  849.00 B
-ESM dist/nextauth/auth.js                                         642.00 B
-ESM dist/nextauth/customHostAuth.js                               4.86 KB
 ESM dist/lib/tokenizer.js                                         3.03 KB
-ESM dist/nextauth/edge-auth.js                                    1.56 KB
-ESM dist/lib/withAuth.js                                          3.01 KB
 ESM dist/lib/nextAuthOptions.js                                   68.34 KB
-ESM dist/services/apiKeyService.js                                13.52 KB
-ESM dist/actions/auth-actions/forcedTwoFactorEnrollmentActions.js 4.17 KB
-ESM dist/actions/auth-actions/index.js                            130.00 B
+ESM dist/lib/twoFactorHelpers.js                                  849.00 B
+ESM dist/lib/withAuth.js                                          3.01 KB
+ESM dist/nextauth/auth.js                                         642.00 B
+ESM dist/lib/signInUserResolution.js                              2.05 KB
+ESM dist/nextauth/edge-auth.js                                    1.56 KB
+ESM dist/nextauth/customHostAuth.js                               4.86 KB
 ESM dist/services/PasswordResetService.js                         10.81 KB
+ESM dist/actions/auth-actions/index.js                            130.00 B
+ESM dist/actions/auth-actions/forcedTwoFactorEnrollmentActions.js 4.17 KB
 ESM dist/actions/session-actions/index.js                         34.00 B
-ESM dist/lib/attributes/AttributeSystem.js                        686.00 B
+ESM dist/services/apiKeyService.js                                13.52 KB
 ESM dist/actions/auth-actions/clearSessionCookie.js               455.00 B
-ESM dist/lib/authenticator/authenticator.js                       1.13 KB
-ESM dist/actions/session-actions/sessionActions.js                5.34 KB
-ESM dist/actions/auth-actions/passwordResetActions.js             5.75 KB
-ESM dist/lib/attributes/EntityAttributes.js                       1.33 KB
-ESM dist/lib/policy/builtInRoles.js                               295.00 B
-ESM dist/lib/security/loginProtection.js                          3.20 KB
-ESM dist/lib/security/loginEmail.js                               144.00 B
-ESM dist/lib/sso/ceOAuthProfileMapper.js                          1.78 KB
-ESM dist/lib/security/captcha.js                                  2.50 KB
-ESM dist/lib/sso/clientPortalSsoResolution.js                     9.80 KB
-ESM dist/lib/security/rateLimiting.js                             2.14 KB
-ESM dist/lib/sso/index.js                                         105.00 B
 ESM dist/lib/policy/PolicyEngine.js                               1.75 KB
+ESM dist/actions/auth-actions/passwordResetActions.js             5.75 KB
+ESM dist/lib/policy/builtInRoles.js                               295.00 B
+ESM dist/lib/attributes/AttributeSystem.js                        686.00 B
+ESM dist/actions/session-actions/sessionActions.js                5.34 KB
+ESM dist/lib/authenticator/authenticator.js                       1.13 KB
+ESM dist/lib/attributes/EntityAttributes.js                       1.33 KB
+ESM dist/lib/security/loginProtection.js                          3.20 KB
+ESM dist/lib/security/captcha.js                                  2.50 KB
 ESM dist/lib/sso/enterpriseRegistryEntry.js                       1.13 KB
+ESM dist/lib/security/rateLimiting.js                             2.14 KB
+ESM dist/lib/sso/ceOAuthProfileMapper.js                          1.78 KB
+ESM dist/lib/security/loginEmail.js                               144.00 B
 ESM dist/lib/sso/linkStateCookie.js                               170.00 B
-ESM dist/lib/tenantDiscovery/profiles.js                          1.16 KB
 ESM dist/lib/sso/microsoftSsoEmulator.js                          2.26 KB
-ESM dist/lib/sso/registry.js                                      1.22 KB
+ESM dist/lib/sso/teamsMicrosoftProviderResolution.js              1.78 KB
+ESM dist/lib/sso/types.js                                         2.92 KB
+ESM dist/lib/sso/clientPortalSsoResolution.js                     9.80 KB
+ESM dist/lib/tenantDiscovery/profiles.js                          1.16 KB
+ESM dist/lib/tenantDiscovery/index.js                             4.62 KB
 ESM dist/lib/sso/mspSsoResolution.js                              18.64 KB
 ESM dist/components/settings/policy/PolicyManagement.js           611.00 B
-ESM dist/lib/sso/teamsMicrosoftProviderResolution.js              1.78 KB
+ESM dist/lib/sso/index.js                                         105.00 B
 ESM dist/lib/winback/enterpriseWinbackEntry.js                    416.00 B
-ESM dist/lib/sso/types.js                                         2.92 KB
-ESM dist/lib/tenantDiscovery/index.js                             4.62 KB
+ESM dist/lib/sso/registry.js                                      1.22 KB
 ESM dist/components/settings/policy/RoleManagement.js             15.68 KB
 ESM dist/components/settings/policy/PermissionsMatrix.js          26.89 KB
 ESM dist/components/settings/security/SessionManagement.js        10.46 KB
-ESM ⚡️ Build success in 66ms
+ESM ⚡️ Build success in 76ms
 
 > nx run @alga-psa/email:build
 
@@ -445,81 +445,81 @@ CLI Building entry: src/backfillResendOnWireMessageIds.ts, src/index.ts, src/pro
 CLI Using tsconfig: tsconfig.json
 CLI tsup v8.5.1
 CLI Using tsup config: /home/robert/alga-copies/feature-client-portal-ticket-search-a-pasted-ticket-numb/packages/email/tsup.config.ts
-(node:1781089) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(node:1823800) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
 (Use `node --trace-warnings ...` to show where the warning was created)
 CLI Target: es2022
 CLI Cleaning output folder
 ESM Build start
 CJS Build start
-CJS dist/branding/index.cjs                 31.03 KB
-CJS dist/providerConfig.cjs                 1.54 KB
-CJS dist/providerSecrets.cjs                12.52 KB
-CJS dist/reconcileOnWireMessageId.cjs       9.81 KB
 CJS dist/backfillResendOnWireMessageIds.cjs 14.31 KB
+CJS dist/providerConfig.cjs                 1.54 KB
+CJS dist/reconcileOnWireMessageId.cjs       9.81 KB
+CJS dist/providerSecrets.cjs                12.52 KB
+CJS dist/branding/index.cjs                 31.03 KB
 CJS dist/index.cjs                          897.23 KB
-CJS ⚡️ Build success in 62ms
-ESM dist/backfillResendOnWireMessageIds.js 12.43 KB
+CJS ⚡️ Build success in 63ms
+ESM dist/providerConfig.js                 508.00 B
 ESM dist/providerSecrets.js                10.33 KB
 ESM dist/reconcileOnWireMessageId.js       8.03 KB
-ESM dist/providerConfig.js                 508.00 B
 ESM dist/branding/index.js                 28.31 KB
+ESM dist/backfillResendOnWireMessageIds.js 12.43 KB
 ESM dist/index.js                          890.24 KB
-ESM ⚡️ Build success in 64ms
+ESM ⚡️ Build success in 63ms
 
 > nx run @alga-psa/tags:build
 
-(node:1780807) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(node:1823701) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
 (Use `node --trace-warnings ...` to show where the warning was created)
 
 > @alga-psa/tags@0.1.0 build
 > tsup
 
-CLI Building entry: src/index.ts, src/actions/inboundActions.ts, src/actions/index.ts, src/actions/tagActionErrors.ts, src/actions/tagActions.ts, src/actions/tagDisplayRuleActions.ts, src/components/QuickAddTagPicker.tsx, src/components/TagDisplaySettings.tsx, src/components/TagManager.tsx, src/components/index.ts, src/components/useReconciledTags.ts, src/hooks/index.ts, src/hooks/useTagPermissions.ts, src/context/TagContext.tsx, src/context/index.ts, src/lib/authHelpers.ts, src/lib/colorUtils.ts, src/lib/displayTags.ts, src/lib/displayTagsQuery.ts, src/lib/loadDisplayTags.ts, src/lib/permissions.ts, src/lib/tagCleanup.ts, src/lib/tagCreationRestriction.ts, src/lib/tagDisplayRules.ts, src/lib/tagReadScope.ts, src/lib/tagReferences.ts, src/lib/tagTextValidation.ts, src/lib/uiHelpers.ts, src/lib/usersHelpers.ts, src/models/tagDefinition.ts, src/models/tagDisplayRule.ts, src/models/tagMapping.ts
+CLI Building entry: src/index.ts, src/actions/inboundActions.ts, src/actions/index.ts, src/actions/tagActionErrors.ts, src/actions/tagActions.ts, src/actions/tagDisplayRuleActions.ts, src/components/QuickAddTagPicker.tsx, src/components/TagDisplaySettings.tsx, src/components/TagManager.tsx, src/components/index.ts, src/components/useReconciledTags.ts, src/context/TagContext.tsx, src/context/index.ts, src/hooks/index.ts, src/hooks/useTagPermissions.ts, src/lib/authHelpers.ts, src/lib/colorUtils.ts, src/lib/displayTags.ts, src/lib/displayTagsQuery.ts, src/lib/loadDisplayTags.ts, src/lib/permissions.ts, src/lib/tagCleanup.ts, src/lib/tagCreationRestriction.ts, src/lib/tagDisplayRules.ts, src/lib/tagReadScope.ts, src/lib/tagReferences.ts, src/lib/tagTextValidation.ts, src/lib/uiHelpers.ts, src/lib/usersHelpers.ts, src/models/tagDefinition.ts, src/models/tagDisplayRule.ts, src/models/tagMapping.ts
 CLI Using tsconfig: tsconfig.json
 CLI tsup v8.5.1
 CLI Using tsup config: /home/robert/alga-copies/feature-client-portal-ticket-search-a-pasted-ticket-numb/packages/tags/tsup.config.ts
-CLI Target: es2022
-(node:1781340) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(node:1823825) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
 (Use `node --trace-warnings ...` to show where the warning was created)
+CLI Target: es2022
 CLI Cleaning output folder
 ESM Build start
-ESM dist/index.js                         84.00 B
 ESM dist/actions/index.js                 106.00 B
-ESM dist/actions/inboundActions.js        7.26 KB
-ESM dist/actions/tagDisplayRuleActions.js 1.84 KB
-ESM dist/actions/tagActions.js            42.04 KB
+ESM dist/index.js                         84.00 B
 ESM dist/components/QuickAddTagPicker.js  8.31 KB
+ESM dist/actions/inboundActions.js        7.26 KB
 ESM dist/actions/tagActionErrors.js       240.00 B
+ESM dist/context/index.js                 90.00 B
+ESM dist/components/useReconciledTags.js  2.52 KB
+ESM dist/components/index.js              227.00 B
+ESM dist/context/TagContext.js            5.38 KB
 ESM dist/components/TagDisplaySettings.js 7.47 KB
-ESM dist/components/TagManager.js         11.52 KB
+ESM dist/actions/tagDisplayRuleActions.js 1.84 KB
 ESM dist/hooks/useTagPermissions.js       653.00 B
 ESM dist/hooks/index.js                   89.00 B
-ESM dist/components/useReconciledTags.js  2.52 KB
-ESM dist/context/TagContext.js            5.38 KB
-ESM dist/components/index.js              227.00 B
-ESM dist/context/index.js                 90.00 B
+ESM dist/lib/authHelpers.js               375.00 B
 ESM dist/lib/colorUtils.js                723.00 B
-ESM dist/lib/displayTags.js               689.00 B
-ESM dist/lib/loadDisplayTags.js           1.16 KB
-ESM dist/lib/displayTagsQuery.js          1.08 KB
 ESM dist/lib/permissions.js               1.83 KB
+ESM dist/lib/loadDisplayTags.js           1.16 KB
 ESM dist/lib/tagCleanup.js                2.09 KB
 ESM dist/lib/tagDisplayRules.js           924.00 B
-ESM dist/lib/tagReadScope.js              1.18 KB
-ESM dist/lib/tagReferences.js             1.39 KB
+ESM dist/components/TagManager.js         11.52 KB
 ESM dist/lib/tagCreationRestriction.js    511.00 B
+ESM dist/lib/tagReadScope.js              1.18 KB
+ESM dist/actions/tagActions.js            42.04 KB
+ESM dist/lib/tagReferences.js             1.39 KB
 ESM dist/lib/tagTextValidation.js         925.00 B
 ESM dist/lib/uiHelpers.js                 258.00 B
-ESM dist/models/tagDefinition.js          3.83 KB
+ESM dist/models/tagDisplayRule.js         2.41 KB
 ESM dist/lib/usersHelpers.js              1.34 KB
 ESM dist/models/tagMapping.js             3.28 KB
-ESM dist/lib/authHelpers.js               375.00 B
-ESM dist/models/tagDisplayRule.js         2.41 KB
-ESM ⚡️ Build success in 16ms
+ESM dist/lib/displayTags.js               689.00 B
+ESM dist/models/tagDefinition.js          3.83 KB
+ESM dist/lib/displayTagsQuery.js          1.08 KB
+ESM ⚡️ Build success in 20ms
 
 > nx run @alga-psa/assets:build
 
-(node:1781029) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(node:1823748) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
 (Use `node --trace-warnings ...` to show where the warning was created)
 
 > @alga-psa/assets@0.1.0 build
@@ -529,189 +529,189 @@ CLI Building entry: src/index.ts, src/actions/assetActionErrors.ts, src/actions/
 CLI Using tsconfig: tsconfig.json
 CLI tsup v8.5.1
 CLI Using tsup config: /home/robert/alga-copies/feature-client-portal-ticket-search-a-pasted-ticket-numb/packages/assets/tsup.config.ts
-(node:1781348) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(node:1823833) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
 (Use `node --trace-warnings ...` to show where the warning was created)
 CLI Target: es2022
 CLI Cleaning output folder
 ESM Build start
 ESM dist/models/index.js                                    0 B
 ESM dist/index.js                                           57.00 B
-ESM dist/actions/assetCustodyActions.js                     5.39 KB
-ESM dist/actions/assetAuditActions.js                       4.80 KB
-ESM dist/actions/assetDocumentActions.js                    7.52 KB
-ESM dist/actions/assetGroupActions.js                       13.93 KB
 ESM dist/actions/assetActionErrors.js                       8.42 KB
-ESM dist/actions/assetInventoryActions.js                   3.70 KB
+ESM dist/actions/assetAuditActions.js                       4.80 KB
 ESM dist/actions/assetAssignmentActions.js                  5.28 KB
+ESM dist/actions/assetCustodyActions.js                     5.39 KB
 ESM dist/actions/assetDrawerActions.js                      3.48 KB
+ESM dist/actions/assetDocumentActions.js                    7.52 KB
+ESM dist/actions/assetInventoryActions.js                   3.70 KB
+ESM dist/actions/assetGroupActions.js                       13.93 KB
+ESM dist/actions/assetStatisticsActions.js                  771.00 B
 ESM dist/actions/assetNoteActions.js                        8.68 KB
 ESM dist/actions/assetNumberingActions.js                   11.76 KB
-ESM dist/actions/assetStatisticsActions.js                  771.00 B
-ESM dist/actions/assetTypeRegistryActions.js                2.63 KB
 ESM dist/actions/assetStatusActions.js                      3.26 KB
 ESM dist/actions/assetWarrantyActions.js                    1.34 KB
-ESM dist/actions/clientLookupActions.js                     6.46 KB
+ESM dist/actions/assetTypeRegistryActions.js                2.63 KB
 ESM dist/actions/inboundActions.js                          6.22 KB
-ESM dist/actions/index.js                                   338.00 B
 ESM dist/actions/remoteAccessLinkActions.js                 6.68 KB
 ESM dist/actions/rmmUserAssignmentActions.js                5.91 KB
-ESM dist/actions/softwareActions.js                         18.96 KB
-ESM dist/components/AssetCommandPalette.js                  12.05 KB
-ESM dist/components/AssetAlertsSection.js                   402.00 B
 ESM dist/components/AssetAssigneeRow.js                     6.92 KB
+ESM dist/actions/clientLookupActions.js                     6.46 KB
+ESM dist/actions/index.js                                   338.00 B
+ESM dist/actions/softwareActions.js                         18.96 KB
+ESM dist/components/AssetAlertsSection.js                   402.00 B
 ESM dist/components/AssetDashboard.js                       272.00 B
-ESM dist/components/AssetBentoLayout.js                     37.57 KB
 ESM dist/components/AssetDashboardGrid.js                   1.82 KB
 ESM dist/components/AssetDetailDrawer.types.js              1.08 KB
-ESM dist/components/AssetDetailTabs.js                      3.44 KB
-ESM dist/actions/assetActions.js                            122.54 KB
-ESM dist/components/AssetDetailView.js                      4.22 KB
 ESM dist/components/AssetDetailDrawerClient.js              39.20 KB
 ESM dist/components/AssetDetailHeader.js                    13.79 KB
+ESM dist/components/AssetBentoLayout.js                     37.57 KB
+ESM dist/components/AssetCommandPalette.js                  12.05 KB
+ESM dist/actions/assetActions.js                            122.54 KB
+ESM dist/components/AssetDetailTabs.js                      3.44 KB
+ESM dist/components/AssetDetailView.js                      4.22 KB
 ESM dist/components/AssetDocuments.js                       1.19 KB
 ESM dist/components/AssetFormClient.js                      888.00 B
-ESM dist/components/AssetDetails.js                         37.28 KB
-ESM dist/components/AssetInventoryProvenance.js             4.40 KB
 ESM dist/components/AssetPatchStatusSection.js              437.00 B
 ESM dist/components/AssetMetricsBanner.js                   5.57 KB
+ESM dist/components/AssetDetails.js                         37.28 KB
 ESM dist/components/AssetSignedInUserRow.js                 6.54 KB
-ESM dist/components/AssetSoftwareInventory.js               430.00 B
-ESM dist/components/AssetDashboardClient.js                 95.93 KB
-ESM dist/components/AssetTagScanLookup.js                   2.29 KB
 ESM dist/components/AssetTypeBreakdownCard.js               2.15 KB
+ESM dist/components/AssetTagScanLookup.js                   2.29 KB
+ESM dist/components/AssetSoftwareInventory.js               430.00 B
+ESM dist/components/AssetInventoryProvenance.js             4.40 KB
+ESM dist/components/AssetDashboardClient.js                 95.93 KB
 ESM dist/components/AssetTimeline.js                        15.63 KB
-ESM dist/components/ClientAssetMultiSelect.js               5.03 KB
-ESM dist/components/AssociatedAssets.js                     30.88 KB
 ESM dist/components/ContactAssetsSection.js                 4.53 KB
+ESM dist/components/AssociatedAssets.js                     30.88 KB
+ESM dist/components/ClientAssetMultiSelect.js               5.03 KB
 ESM dist/components/FullAddAssetForm.js                     1000.00 B
+ESM dist/components/AssetForm.js                            79.93 KB
+ESM dist/components/DeleteAssetButton.js                    4.18 KB
 ESM dist/components/CreateTicketFromAssetButton.js          12.95 KB
 ESM dist/components/LabelFirstAssetIntake.js                5.02 KB
-ESM dist/components/AssetForm.js                            79.93 KB
-ESM dist/components/RemoteAccessButton.js                   7.66 KB
 ESM dist/components/MaintenanceCompletionDialog.js          6.46 KB
-ESM dist/components/DeleteAssetButton.js                    4.18 KB
-ESM dist/components/RmmStatusIndicator.js                   5.70 KB
+ESM dist/components/RemoteAccessButton.js                   7.66 KB
 ESM dist/context/AssetCrossFeatureContext.js                664.00 B
+ESM dist/components/RmmStatusIndicator.js                   5.70 KB
 ESM dist/components/assetListCells.js                       3.74 KB
-ESM dist/context/AssetSurfaceAccessContext.js               1.09 KB
 ESM dist/components/index.js                                1.14 KB
-ESM dist/hooks/useAssetDetail.js                            3.15 KB
 ESM dist/components/QuickAddAsset.js                        41.12 KB
+ESM dist/hooks/useAssetDetail.js                            3.15 KB
+ESM dist/context/AssetSurfaceAccessContext.js               1.09 KB
 ESM dist/hooks/useAssetNotes.js                             1.74 KB
-ESM dist/components/MaintenanceCommandCenter.js             71.67 KB
-ESM dist/lib/assetAttributeWrites.js                        1.39 KB
 ESM dist/hooks/useRmmAgentStatusOptions.js                  825.00 B
-ESM dist/lib/assetAssignment.js                             472.00 B
 ESM dist/lib/assetCacheKeys.js                              911.00 B
+ESM dist/lib/assetAssignment.js                             472.00 B
+ESM dist/lib/assetAttributeWrites.js                        1.39 KB
 ESM dist/lib/assetChangeEvents.js                           1.14 KB
+ESM dist/components/MaintenanceCommandCenter.js             71.67 KB
 ESM dist/lib/assetCreateAuthorization.js                    356.00 B
-ESM dist/lib/assetFactsService.js                           2.92 KB
+ESM dist/lib/assetListFilters.js                            3.76 KB
 ESM dist/lib/assetReadAuthorization.js                      1.58 KB
-ESM dist/lib/assetListViewAdapter.js                        1.65 KB
-ESM dist/lib/assetNumbering.js                              58.00 B
 ESM dist/lib/assetReadProjection.js                         854.00 B
-ESM dist/lib/assetStatusRegistry.js                         7.37 KB
-ESM dist/lib/assetGroups.js                                 21.45 KB
+ESM dist/lib/assetFactsService.js                           2.92 KB
+ESM dist/lib/assetNumbering.js                              58.00 B
+ESM dist/lib/assetGroupAuthorization.js                     5.11 KB
 ESM dist/lib/assetStatus.js                                 1.08 KB
-ESM dist/lib/assetStatusSchema.js                           2.11 KB
 ESM dist/lib/assetSignals.js                                4.23 KB
+ESM dist/lib/assetStatusSchema.js                           2.11 KB
+ESM dist/lib/assetStatusRegistry.js                         7.37 KB
 ESM dist/lib/assetSummary.js                                4.68 KB
-ESM dist/lib/assetTypeAttributes.js                         5.74 KB
 ESM dist/lib/assetTypeDisplay.js                            452.00 B
+ESM dist/lib/assetTypeAttributes.js                         5.74 KB
 ESM dist/lib/assetTypeSchema.js                             3.49 KB
-ESM dist/lib/custodyDisplay.js                              5.18 KB
 ESM dist/lib/calendarDate.js                                360.00 B
 ESM dist/lib/assetTypeRegistry.js                           7.61 KB
 ESM dist/lib/entityAssetOrder.js                            579.00 B
-ESM dist/lib/labelViewModelProvider.js                      1.87 KB
-ESM dist/lib/formatClientLocation.js                        497.00 B
+ESM dist/lib/custodyDisplay.js                              5.18 KB
 ESM dist/lib/extensionDisplay.js                            269.00 B
-ESM dist/lib/maintenanceCadence.js                          1.60 KB
+ESM dist/lib/labelViewModelProvider.js                      1.87 KB
 ESM dist/lib/maintenanceRecurrence.js                       362.00 B
+ESM dist/lib/maintenanceCadence.js                          1.60 KB
 ESM dist/lib/numberInput.js                                 275.00 B
+ESM dist/lib/formatClientLocation.js                        497.00 B
 ESM dist/lib/money.js                                       1.98 KB
 ESM dist/lib/remoteAccessTemplate.js                        2.04 KB
-ESM dist/lib/rmmAgentStatusOptions.js                       290.00 B
 ESM dist/lib/rmmProviderDisplay.js                          538.00 B
-ESM dist/lib/ticketLinkedAssetLabels.js                     4.79 KB
 ESM dist/lib/warrantyAuthorization.js                       559.00 B
-ESM dist/lib/assetGroupAuthorization.js                     5.11 KB
-ESM dist/lib/assetListFilters.js                            3.76 KB
+ESM dist/lib/rmmAgentStatusOptions.js                       290.00 B
+ESM dist/lib/ticketLinkedAssetLabels.js                     4.79 KB
+ESM dist/lib/assetListViewAdapter.js                        1.65 KB
 ESM dist/components/audits/AssetAuditsList.js               11.93 KB
-ESM dist/components/custody/CustodyBadge.js                 1.79 KB
-ESM dist/components/audits/AssetAuditDetail.js              28.74 KB
-ESM dist/components/audits/auditClient.js                   4.71 KB
 ESM dist/components/audits/StartAuditDialog.js              9.98 KB
+ESM dist/components/custody/CustodyBadge.js                 1.79 KB
+ESM dist/lib/assetGroups.js                                 21.45 KB
 ESM dist/components/custody/CustodyCard.js                  12.99 KB
+ESM dist/components/audits/auditClient.js                   4.71 KB
 ESM dist/components/custody/CustodyPhotoField.js            1.20 KB
-ESM dist/components/custody/CustodyFields.js                9.89 KB
-ESM dist/components/custody/CustodyQueue.js                 13.49 KB
-ESM dist/components/groups/AssetGroupDrawer.js              16.54 KB
-ESM dist/components/custody/custodyClient.js                2.40 KB
+ESM dist/components/audits/AssetAuditDetail.js              28.74 KB
 ESM dist/components/custody/CustodyDialogs.js               20.91 KB
+ESM dist/components/custody/CustodyFields.js                9.89 KB
+ESM dist/components/groups/AssetGroupDrawer.js              16.54 KB
 ESM dist/components/panels/AssetInfoPanel.js                6.79 KB
-ESM dist/components/panels/CustomTypeDetailsPanel.js        3.37 KB
+ESM dist/components/custody/CustodyQueue.js                 13.49 KB
+ESM dist/components/custody/custodyClient.js                2.40 KB
 ESM dist/components/panels/AssetNotesPanel.js               5.10 KB
-ESM dist/components/panels/HardwareSpecsPanel.js            7.20 KB
+ESM dist/components/panels/CustomTypeDetailsPanel.js        3.37 KB
 ESM dist/components/panels/HuduDocumentationCard.js         2.31 KB
-ESM dist/components/panels/RmmVitalsPanel.js                7.36 KB
-ESM dist/components/settings/AssetStatusesManager.js        16.23 KB
-ESM dist/components/panels/SecurityPatchingPanel.js         4.67 KB
+ESM dist/components/panels/HardwareSpecsPanel.js            7.20 KB
 ESM dist/components/settings/AssetNumberingSettings.js      14.84 KB
+ESM dist/components/panels/RmmVitalsPanel.js                7.36 KB
+ESM dist/components/panels/SecurityPatchingPanel.js         4.67 KB
 ESM dist/components/shared/CopyableField.js                 2.25 KB
-ESM dist/components/shared/CustomTypeFieldsPanel.js         3.73 KB
+ESM dist/components/settings/AssetStatusesManager.js        16.23 KB
 ESM dist/components/settings/AssetTypeSchemaEditor.js       10.99 KB
-ESM dist/components/shared/useAssetDetailDrawer.js          2.42 KB
 ESM dist/components/shared/UtilizationBar.js                1.75 KB
 ESM dist/components/shared/StatusBadge.js                   1.92 KB
-ESM dist/components/settings/AssetTypesManager.js           22.34 KB
-ESM dist/components/shared/useAssetStatusOptions.js         2.65 KB
+ESM dist/components/shared/CustomTypeFieldsPanel.js         3.73 KB
+ESM dist/components/shared/useAssetDetailDrawer.js          2.42 KB
+ESM dist/components/settings/RemoteAccessLinksManager.js    11.51 KB
 ESM dist/components/tabs/AssetCredentialsSection.js         607.00 B
-ESM dist/components/shared/useAssetTypeOptions.js           2.10 KB
+ESM dist/components/shared/useAssetStatusOptions.js         2.65 KB
 ESM dist/components/tabs/DocumentsPasswordsTab.js           1.94 KB
+ESM dist/components/shared/useAssetTypeOptions.js           2.10 KB
+ESM dist/components/tabs/ServiceHistoryTab.js               5.61 KB
+ESM dist/components/tabs/SoftwareInventoryTab.js            6.62 KB
 ESM dist/components/tabs/CreateMaintenanceScheduleDialog.js 18.01 KB
 ESM dist/components/warranty/RmaBadge.js                    1.86 KB
-ESM dist/components/settings/RemoteAccessLinksManager.js    11.51 KB
-ESM dist/components/tabs/MaintenanceSchedulesTab.js         14.86 KB
-ESM dist/components/tabs/RelatedAssetsTab.js                13.47 KB
-ESM dist/lib/audits/actionResult.js                         688.00 B
-ESM dist/components/tabs/ServiceHistoryTab.js               5.61 KB
-ESM dist/components/warranty/WarrantyCard.js                5.24 KB
 ESM dist/components/warranty/warrantyDisplay.js             736.00 B
-ESM dist/components/tabs/SoftwareInventoryTab.js            6.62 KB
-ESM dist/lib/audits/dayRange.js                             500.00 B
-ESM dist/lib/custody/actionResult.js                        2.08 KB
-ESM dist/lib/custody/closeCustodyEpisode.js                 1.29 KB
+ESM dist/components/tabs/RelatedAssetsTab.js                13.47 KB
+ESM dist/components/tabs/MaintenanceSchedulesTab.js         14.86 KB
+ESM dist/lib/audits/actionResult.js                         688.00 B
 ESM dist/lib/audits/errors.js                               284.00 B
-ESM dist/lib/custody/errors.js                              303.00 B
-ESM dist/lib/custody/history.js                             382.00 B
+ESM dist/components/warranty/WarrantyCard.js                5.24 KB
+ESM dist/components/settings/AssetTypesManager.js           22.34 KB
+ESM dist/lib/custody/actionResult.js                        2.08 KB
+ESM dist/lib/audits/dayRange.js                             500.00 B
 ESM dist/lib/custody/index.js                               400.00 B
-ESM dist/lib/custody/advanceWarrantyAssociation.js          2.14 KB
-ESM dist/lib/custody/labelFormat.js                         1.65 KB
+ESM dist/lib/custody/closeCustodyEpisode.js                 1.29 KB
+ESM dist/lib/custody/history.js                             382.00 B
 ESM dist/lib/audits/service.js                              15.42 KB
+ESM dist/lib/custody/labelFormat.js                         1.65 KB
 ESM dist/lib/custody/photoLimits.js                         337.00 B
 ESM dist/lib/custody/publishCustodyChanged.js               1.29 KB
 ESM dist/lib/custody/openCustody.js                         5.06 KB
-ESM dist/lib/custody/queries.js                             5.58 KB
 ESM dist/lib/custody/recordCustodyEvent.js                  6.09 KB
 ESM dist/lib/custody/receiveEquipment.js                    4.35 KB
+ESM dist/lib/custody/queries.js                             5.58 KB
 ESM dist/lib/custody/stateMachine.js                        1.04 KB
 ESM dist/lib/custody/shared.js                              4.94 KB
 ESM dist/lib/custody/today.js                               380.00 B
-ESM dist/lib/custody/service.js                             15.74 KB
-ESM dist/lib/warranty/applyWarrantyReplacement.js           1.95 KB
-ESM dist/lib/custody/updateCustodyDetails.js                1.79 KB
 ESM dist/lib/custody/writeAuthorization.js                  1.82 KB
+ESM dist/lib/custody/updateCustodyDetails.js                1.79 KB
+ESM dist/lib/custody/service.js                             15.74 KB
+ESM dist/lib/custody/advanceWarrantyAssociation.js          2.14 KB
 ESM dist/lib/schemas/assetAudit.schema.js                   1.79 KB
-ESM dist/lib/warranty/index.js                              77.00 B
-ESM dist/lib/warranty/warrantyReads.js                      3.51 KB
-ESM dist/lib/schemas/asset.schema.js                        13.03 KB
+ESM dist/lib/warranty/applyWarrantyReplacement.js           1.95 KB
+ESM dist/lib/custody/errors.js                              303.00 B
 ESM dist/lib/schemas/assetCustody.schema.js                 4.75 KB
-ESM ⚡️ Build success in 91ms
+ESM dist/lib/warranty/warrantyReads.js                      3.51 KB
+ESM dist/lib/warranty/index.js                              77.00 B
+ESM dist/lib/schemas/asset.schema.js                        13.03 KB
+ESM ⚡️ Build success in 90ms
 
 > nx run @alga-psa/inventory:build
 
-(node:1781682) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(node:1824191) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
 (Use `node --trace-warnings ...` to show where the warning was created)
 
 > @alga-psa/inventory@0.1.0 build
@@ -721,153 +721,153 @@ CLI Building entry: src/index.ts, src/actions/availabilityActions.ts, src/action
 CLI Using tsconfig: tsconfig.json
 CLI tsup v8.5.1
 CLI Using tsup config: /home/robert/alga-copies/feature-client-portal-ticket-search-a-pasted-ticket-numb/packages/inventory/tsup.config.ts
-(node:1782047) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(node:1824243) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
 (Use `node --trace-warnings ...` to show where the warning was created)
 CLI Target: es2022
 CLI Cleaning output folder
 ESM Build start
-ESM dist/lib/ghostUsageTypes.js                     0 B
 ESM dist/lib/integrationTypes.js                    0 B
+ESM dist/lib/ghostUsageTypes.js                     0 B
+ESM dist/actions/availabilityActions.js             624.00 B
+ESM dist/actions/ghostUsageActions.js               1.56 KB
+ESM dist/actions/inventoryDashboardActions.js       26.96 KB
+ESM dist/actions/fulfillmentActions.js              18.18 KB
+ESM dist/actions/index.js                           1020.00 B
+ESM dist/actions/inventoryReportingActions.js       15.18 KB
 ESM dist/index.js                                   50.00 B
 ESM dist/actions/clientEquipmentActions.js          4.08 KB
-ESM dist/actions/availabilityActions.js             624.00 B
-ESM dist/actions/dropShipActions.js                 18.71 KB
 ESM dist/actions/cycleCountActions.js               19.41 KB
-ESM dist/actions/fulfillmentActions.js              18.18 KB
-ESM dist/actions/ghostUsageActions.js               1.56 KB
-ESM dist/actions/inventoryReportingActions.js       15.18 KB
 ESM dist/actions/currencyActions.js                 561.00 B
-ESM dist/actions/inventoryDashboardActions.js       26.96 KB
-ESM dist/actions/landedCostActions.js               9.50 KB
-ESM dist/actions/index.js                           1020.00 B
-ESM dist/actions/loanerActions.js                   5.93 KB
+ESM dist/actions/dropShipActions.js                 18.71 KB
 ESM dist/actions/kitActions.js                      28.63 KB
-ESM dist/actions/reconcileActions.js                1.79 KB
+ESM dist/actions/loanerActions.js                   5.93 KB
+ESM dist/actions/landedCostActions.js               9.50 KB
 ESM dist/actions/openingBalanceActions.js           2.39 KB
 ESM dist/actions/productInventorySettingsActions.js 10.66 KB
-ESM dist/actions/purchaseOrderActions.js            16.88 KB
-ESM dist/actions/reorderActions.js                  12.48 KB
-ESM dist/actions/restockReturnActions.js            4.29 KB
+ESM dist/actions/reconcileActions.js                1.79 KB
 ESM dist/actions/loanerRestockErrors.js             6.30 KB
+ESM dist/actions/reorderActions.js                  12.48 KB
+ESM dist/actions/purchaseOrderActions.js            16.88 KB
+ESM dist/actions/restockReturnActions.js            4.29 KB
 ESM dist/actions/rmaWarrantyActions.js              7.39 KB
+ESM dist/actions/stockLedgerActions.js              6.20 KB
+ESM dist/actions/rmaActions.js                      28.27 KB
 ESM dist/actions/salesOrderLinkActions.js           2.27 KB
 ESM dist/actions/stockUnitActions.js                6.17 KB
-ESM dist/actions/rmaActions.js                      28.27 KB
-ESM dist/actions/salesOrderActions.js               37.19 KB
-ESM dist/actions/stockLedgerActions.js              6.20 KB
-ESM dist/actions/vendorProductActions.js            3.61 KB
 ESM dist/actions/transferActions.js                 10.56 KB
-ESM dist/actions/vendorBillActions.js               12.71 KB
-ESM dist/actions/vendorActions.js                   5.20 KB
 ESM dist/actions/stockLocationActions.js            7.43 KB
 ESM dist/components/CycleCountsManager.js           18.80 KB
-ESM dist/components/ImportOpeningBalances.js        15.42 KB
-ESM dist/components/GhostUsageReport.js             23.10 KB
+ESM dist/actions/vendorActions.js                   5.20 KB
+ESM dist/actions/salesOrderActions.js               37.19 KB
+ESM dist/actions/vendorBillActions.js               12.71 KB
 ESM dist/components/InventoryDashboard.js           6.23 KB
-ESM dist/components/LoanersManager.js               23.79 KB
+ESM dist/actions/vendorProductActions.js            3.61 KB
+ESM dist/components/ImportOpeningBalances.js        15.42 KB
 ESM dist/components/MarginReport.js                 10.14 KB
-ESM dist/components/PurchaseOrdersManager.js        35.08 KB
+ESM dist/components/LoanersManager.js               23.79 KB
 ESM dist/components/KitManager.js                   51.72 KB
+ESM dist/components/GhostUsageReport.js             23.10 KB
+ESM dist/components/PurchaseOrdersManager.js        35.08 KB
 ESM dist/components/PoLandedCostDialog.js           15.06 KB
+ESM dist/components/RmaManager.js                   31.27 KB
 ESM dist/components/RecordUnavailable.js            535.00 B
 ESM dist/components/StockLocationsManager.js        23.08 KB
-ESM dist/components/SalesOrderDetail.js             39.01 KB
-ESM dist/components/SalesOrdersManager.js           40.15 KB
 ESM dist/components/StockOverview.js                21.17 KB
-ESM dist/components/RmaManager.js                   31.27 KB
+ESM dist/components/SalesOrdersManager.js           40.15 KB
+ESM dist/components/SalesOrderDetail.js             39.01 KB
 ESM dist/components/TransfersManager.js             23.64 KB
 ESM dist/components/StockUnitsManager.js            31.44 KB
-ESM dist/components/VendorBillsManager.js           20.19 KB
-ESM dist/components/VendorPriceList.js              11.96 KB
-ESM dist/components/WriteOffsReport.js              13.41 KB
-ESM dist/lib/adjust.js                              11.20 KB
-ESM dist/components/UnitHistoryDialog.js            10.16 KB
 ESM dist/components/index.js                        844.00 B
+ESM dist/components/VendorPriceList.js              11.96 KB
+ESM dist/components/UnitHistoryDialog.js            10.16 KB
 ESM dist/lib/assetLink.js                           1.80 KB
 ESM dist/lib/allocation.js                          5.92 KB
+ESM dist/components/VendorBillsManager.js           20.19 KB
+ESM dist/components/WriteOffsReport.js              13.41 KB
 ESM dist/components/VendorsManager.js               10.23 KB
 ESM dist/lib/availability.js                        2.14 KB
 ESM dist/lib/consume.js                             10.65 KB
 ESM dist/lib/counts.js                              4.52 KB
 ESM dist/lib/index.js                               919.00 B
+ESM dist/lib/adjust.js                              11.20 KB
 ESM dist/lib/inventoryEvents.js                     679.00 B
 ESM dist/lib/ghostUsage.js                          12.54 KB
-ESM dist/lib/levels.js                              1.72 KB
-ESM dist/lib/movements.js                           2.48 KB
-ESM dist/lib/kitPricing.js                          2.64 KB
-ESM dist/lib/kitActionErrors.js                     4.92 KB
-ESM dist/lib/overdueVendorReturnAttention.js        817.00 B
-ESM dist/lib/materials.js                           18.48 KB
-ESM dist/lib/openingBalanceCsv.js                   18.87 KB
-ESM dist/lib/reconcile.js                           4.07 KB
 ESM dist/lib/dashboardQueries.js                    28.70 KB
+ESM dist/lib/kitPricing.js                          2.64 KB
+ESM dist/lib/levels.js                              1.72 KB
+ESM dist/lib/labelViewModelProvider.js              1.43 KB
+ESM dist/lib/movements.js                           2.48 KB
+ESM dist/lib/materials.js                           18.48 KB
+ESM dist/lib/overdueVendorReturnAttention.js        817.00 B
+ESM dist/lib/kitActionErrors.js                     4.92 KB
+ESM dist/lib/purchaseOrders.js                      12.71 KB
 ESM dist/lib/receive.js                             5.39 KB
+ESM dist/lib/reconcile.js                           4.07 KB
+ESM dist/lib/openingBalanceCsv.js                   18.87 KB
 ESM dist/lib/rmaCaseQuery.js                        1.71 KB
-ESM dist/lib/scope.js                               507.00 B
 ESM dist/lib/rmaLabelViewModelProvider.js           443.00 B
 ESM dist/lib/salesOrderState.js                     899.00 B
+ESM dist/lib/scope.js                               507.00 B
 ESM dist/lib/rmaPrintData.js                        3.87 KB
-ESM dist/lib/purchaseOrders.js                      12.71 KB
-ESM dist/lib/stagingContainers.js                   13.55 KB
-ESM dist/lib/stockConflict.js                       237.00 B
-ESM dist/lib/stockLocationDisplay.js                752.00 B
-ESM dist/lib/stockQueries.js                        3.04 KB
-ESM dist/lib/staging.js                             31.57 KB
-ESM dist/lib/transfers.js                           2.06 KB
 ESM dist/lib/stockLowSignal.js                      2.62 KB
-ESM dist/lib/vendorProducts.js                      1.66 KB
-ESM dist/lib/tenantCurrency.js                      474.00 B
-ESM dist/lib/vendors.js                             1.70 KB
-ESM dist/lib/unitQueries.js                         4.66 KB
+ESM dist/lib/stockConflict.js                       237.00 B
+ESM dist/lib/stockQueries.js                        3.04 KB
+ESM dist/lib/stagingContainers.js                   13.55 KB
+ESM dist/lib/transfers.js                           2.06 KB
+ESM dist/lib/stockLocationDisplay.js                752.00 B
+ESM dist/lib/staging.js                             31.57 KB
 ESM dist/test-utils/inventoryTestDatabase.js        3.09 KB
-ESM dist/lib/labelViewModelProvider.js              1.43 KB
+ESM dist/lib/unitQueries.js                         4.66 KB
+ESM dist/lib/tenantCurrency.js                      474.00 B
 ESM dist/test-utils/serverMigrations.js             993.00 B
+ESM dist/lib/vendors.js                             1.70 KB
+ESM dist/lib/vendorProducts.js                      1.66 KB
 ESM dist/components/dashboard/FooterStrip.js        4.63 KB
-ESM dist/components/dashboard/MoneyBand.js          9.92 KB
-ESM dist/components/dashboard/shared.js             4.38 KB
-ESM dist/components/dashboard/AttentionStream.js    22.74 KB
 ESM dist/components/rma/NewWarrantyClaimDialog.js   6.34 KB
-ESM dist/lib/rma/index.js                           287.00 B
-ESM dist/components/dashboard/RailTiles.js          15.61 KB
-ESM dist/lib/rma/publishRmaUpdated.js               1.21 KB
+ESM dist/components/dashboard/shared.js             4.38 KB
 ESM dist/lib/rma/openWarrantyClaimRunner.js         1.77 KB
-ESM dist/lib/rma/warrantyRunner.js                  6.78 KB
+ESM dist/components/dashboard/MoneyBand.js          9.92 KB
+ESM dist/components/dashboard/AttentionStream.js    22.74 KB
+ESM dist/components/dashboard/RailTiles.js          15.61 KB
+ESM dist/components/rma/RmaWarrantyPanel.js         30.67 KB
+ESM dist/lib/rma/index.js                           287.00 B
+ESM dist/lib/rma/recordRmaEvent.js                  1.23 KB
+ESM dist/lib/rma/publishRmaUpdated.js               1.21 KB
 ESM dist/lib/rma/rmaReadAccess.js                   1.13 KB
 ESM dist/lib/rma/stateMachine.js                    63.00 B
-ESM dist/components/rma/RmaWarrantyPanel.js         30.67 KB
+ESM dist/lib/rma/warrantyRunner.js                  6.78 KB
 ESM dist/lib/rma/warrantySchemas.js                 5.74 KB
-ESM dist/lib/rma/recordRmaEvent.js                  1.23 KB
 ESM dist/lib/rma/warrantyTransitions.js             24.31 KB
-ESM ⚡️ Build success in 73ms
+ESM ⚡️ Build success in 70ms
 
 > nx run @alga-psa/portal-shared:build
 
-(node:1782238) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(node:1824290) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
 (Use `node --trace-warnings ...` to show where the warning was created)
 
 > @alga-psa/portal-shared@0.1.0 build
 > tsup
 
-CLI Building entry: src/index.ts, src/actions/index.ts, src/actions/portalInvitationActions.ts, src/lib/portalEmailOwner.ts, src/services/PortalInvitationService.ts, src/types/index.ts
+CLI Building entry: src/index.ts, src/actions/index.ts, src/actions/portalInvitationActions.ts, src/types/index.ts, src/services/PortalInvitationService.ts, src/lib/portalEmailOwner.ts
 CLI Using tsconfig: tsconfig.json
 CLI tsup v8.5.1
 CLI Using tsup config: /home/robert/alga-copies/feature-client-portal-ticket-search-a-pasted-ticket-numb/packages/portal-shared/tsup.config.ts
-(node:1782291) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(node:1824658) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
 (Use `node --trace-warnings ...` to show where the warning was created)
 CLI Target: es2022
 CLI Cleaning output folder
 ESM Build start
 ESM dist/types/index.js                      0 B
 ESM dist/index.js                            52.00 B
-ESM dist/actions/index.js                    43.00 B
 ESM dist/lib/portalEmailOwner.js             665.00 B
 ESM dist/services/PortalInvitationService.js 10.60 KB
+ESM dist/actions/index.js                    43.00 B
 ESM dist/actions/portalInvitationActions.js  41.29 KB
 ESM ⚡️ Build success in 9ms
 
 > nx run @alga-psa/clients:build
 
-(node:1782351) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(node:1824735) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
 (Use `node --trace-warnings ...` to show where the warning was created)
 
 > @alga-psa/clients@0.1.0 build
@@ -877,196 +877,196 @@ CLI Building entry: src/index.ts, src/actions/billingProfileContactActions.ts, s
 CLI Using tsconfig: tsconfig.json
 CLI tsup v8.5.1
 CLI Using tsup config: /home/robert/alga-copies/feature-client-portal-ticket-search-a-pasted-ticket-numb/packages/clients/tsup.config.ts
-(node:1782403) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(node:1824802) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
 (Use `node --trace-warnings ...` to show where the warning was created)
 CLI Target: es2022
 CLI Cleaning output folder
 ESM Build start
 ESM dist/lib/commandCenterTypes.js                                   0 B
+ESM dist/actions/clientChecklistTemplateActions.js                   1.03 KB
 ESM dist/actions/billingProfileContactActions.js                     6.14 KB
 ESM dist/index.js                                                    515.00 B
-ESM dist/actions/clientChecklistTemplateActions.js                   1.03 KB
-ESM dist/actions/clientContractActions.js                            26.28 KB
-ESM dist/actions/clientInboundEmailDomainActions.js                  5.89 KB
-ESM dist/actions/clientBillingProfileActions.js                      21.55 KB
-ESM dist/actions/clientLocaleActions.js                              2.82 KB
-ESM dist/actions/clientNameAliasActions.js                           4.20 KB
-ESM dist/actions/clientLifecycleActions.js                           1.93 KB
-ESM dist/actions/clientLocationActions.js                            12.42 KB
-ESM dist/actions/clientPickerActions.js                              1.08 KB
-ESM dist/actions/clientContractLineActions.js                        21.40 KB
 ESM dist/actions/clientActions.js                                    78.20 KB
-ESM dist/actions/clientNoteActions.js                                6.82 KB
-ESM dist/actions/contactAvatarActions.js                             3.35 KB
+ESM dist/actions/clientLocaleActions.js                              2.82 KB
+ESM dist/actions/clientBillingProfileActions.js                      21.55 KB
+ESM dist/actions/clientContractLineActions.js                        21.40 KB
+ESM dist/actions/clientInboundEmailDomainActions.js                  5.89 KB
+ESM dist/actions/clientLocationActions.js                            12.42 KB
+ESM dist/actions/clientLifecycleActions.js                           1.93 KB
+ESM dist/actions/clientNameAliasActions.js                           4.20 KB
+ESM dist/actions/clientPickerActions.js                              1.08 KB
 ESM dist/actions/clientMergeActions.js                               3.87 KB
+ESM dist/actions/clientContractActions.js                            26.28 KB
+ESM dist/actions/clientNoteActions.js                                6.82 KB
+ESM dist/actions/clientTicketStatsActions.js                         1.25 KB
 ESM dist/actions/clientTaxRateActions.js                             10.09 KB
-ESM dist/actions/countryActions.js                                   2.27 KB
-ESM dist/actions/clientPulseActions.js                               36.94 KB
+ESM dist/actions/contactAvatarActions.js                             3.35 KB
 ESM dist/actions/entraClientSyncActions.js                           2.89 KB
-ESM dist/actions/index.js                                            1.46 KB
+ESM dist/actions/countryActions.js                                   2.27 KB
 ESM dist/actions/inboundTicketDestinationActions.js                  5.69 KB
 ESM dist/actions/interactionCallArtifactActions.js                   2.23 KB
-ESM dist/actions/inboundActions.js                                   17.26 KB
-ESM dist/actions/onlineMeetingActions.js                             999.00 B
+ESM dist/actions/clientTimelineActions.js                            18.57 KB
+ESM dist/actions/index.js                                            1.46 KB
 ESM dist/actions/interactionCreateHelper.js                          10.09 KB
-ESM dist/actions/portalBillingProfileAccessActions.js                3.18 KB
-ESM dist/actions/interactionTypeActions.js                           8.26 KB
-ESM dist/actions/clientTicketStatsActions.js                         1.25 KB
-ESM dist/actions/interactionActions.js                               17.67 KB
+ESM dist/actions/clientPulseActions.js                               36.94 KB
 ESM dist/components/index.js                                         1.10 KB
+ESM dist/actions/onlineMeetingActions.js                             999.00 B
+ESM dist/actions/inboundActions.js                                   17.26 KB
+ESM dist/actions/interactionTypeActions.js                           8.26 KB
+ESM dist/actions/portalBillingProfileAccessActions.js                3.18 KB
+ESM dist/hooks/useClientNotes.js                                     1.97 KB
 ESM dist/context/ClientCrossFeatureContext.js                        799.00 B
 ESM dist/actions/queryActions.js                                     21.87 KB
-ESM dist/hooks/index.js                                              69.00 B
-ESM dist/hooks/useClientNotes.js                                     1.97 KB
 ESM dist/hooks/useContactNotes.js                                    1.99 KB
-ESM dist/lib/autopayBridge.js                                        1.68 KB
-ESM dist/actions/clientTimelineActions.js                            18.57 KB
-ESM dist/lib/clientListViewAdapters.js                               1.46 KB
-ESM dist/lib/clientContractWorkflowEvents.js                         1.40 KB
+ESM dist/hooks/index.js                                              69.00 B
 ESM dist/lib/authHelpers.js                                          4.61 KB
+ESM dist/lib/clientContractWorkflowEvents.js                         1.40 KB
+ESM dist/actions/interactionActions.js                               17.67 KB
+ESM dist/lib/autopayBridge.js                                        1.68 KB
+ESM dist/lib/clientListViewAdapters.js                               1.46 KB
 ESM dist/lib/clientCsvFields.js                                      369.00 B
-ESM dist/lib/billingHelpers.js                                       14.44 KB
 ESM dist/lib/clientLocationEvents.js                                 3.35 KB
+ESM dist/lib/coManagedInteractionReader.js                           1.71 KB
+ESM dist/lib/clientMergePlan.js                                      18.54 KB
+ESM dist/lib/billingHelpers.js                                       14.44 KB
 ESM dist/lib/clientWebsiteUpdate.js                                  1.47 KB
 ESM dist/lib/clientSince.js                                          1.33 KB
-ESM dist/lib/coManagedInteractionReader.js                           1.71 KB
 ESM dist/lib/contactCsvEmailFields.js                                3.50 KB
-ESM dist/lib/contactActionErrorCodes.js                              641.00 B
+ESM dist/lib/contactEvents.js                                        61.00 B
+ESM dist/lib/clientMergeEngine.js                                    38.04 KB
 ESM dist/lib/contactCsvImportPayload.js                              2.39 KB
 ESM dist/lib/contactLocationDisplay.js                               832.00 B
-ESM dist/lib/contactEvents.js                                        61.00 B
-ESM dist/lib/clientMergePlan.js                                      18.54 KB
-ESM dist/lib/contactSearchMatch.js                                   67.00 B
-ESM dist/lib/clientMergeEngine.js                                    38.04 KB
-ESM dist/lib/createContactRoute.js                                   689.00 B
+ESM dist/lib/contactLocations.js                                     121.00 B
 ESM dist/lib/documentsHelpers.js                                     915.00 B
+ESM dist/lib/contactSearchMatch.js                                   67.00 B
 ESM dist/lib/displayTags.js                                          100.00 B
-ESM dist/lib/durationHelpers.js                                      1.84 KB
+ESM dist/lib/contactActionErrorCodes.js                              641.00 B
+ESM dist/lib/createContactRoute.js                                   689.00 B
 ESM dist/lib/listSearchSql.js                                        62.00 B
+ESM dist/lib/durationHelpers.js                                      1.84 KB
 ESM dist/lib/interactionAuthorizationSql.js                          850.00 B
 ESM dist/lib/normalizeClientType.js                                  664.00 B
 ESM dist/lib/managerSubtree.js                                       519.00 B
-ESM dist/lib/contactLocations.js                                     121.00 B
-ESM dist/models/client.js                                            1.72 KB
-ESM dist/lib/structuralResult.js                                     96.00 B
 ESM dist/lib/onlineMeetingArtifactCapture.js                         9.68 KB
-ESM dist/lib/timeEntryContext.js                                     513.00 B
+ESM dist/lib/structuralResult.js                                     96.00 B
 ESM dist/lib/usersHelpers.js                                         800.00 B
-ESM dist/models/contactLocation.js                                   3.97 KB
 ESM dist/models/clientLocation.js                                    7.83 KB
-ESM dist/models/clientContract.js                                    12.13 KB
+ESM dist/lib/timeEntryContext.js                                     513.00 B
+ESM dist/models/client.js                                            1.72 KB
+ESM dist/models/contactLocation.js                                   3.97 KB
 ESM dist/providers/QuickAddClientProviderWithCallbacks.js            2.87 KB
+ESM dist/models/interactions.js                                      14.64 KB
 ESM dist/schemas/client.schema.js                                    2.99 KB
 ESM dist/models/onlineMeeting.js                                     5.60 KB
-ESM dist/models/index.js                                             399.00 B
-ESM dist/schemas/index.js                                            279.00 B
-ESM dist/actions/contact-actions/contactNoteActions.js               6.92 KB
 ESM dist/actions/contact-actions/contactBentoActions.js              8.05 KB
-ESM dist/models/interactions.js                                      14.64 KB
-ESM dist/components/clients/BillingConfiguration.js                  12.08 KB
-ESM dist/actions/contact-actions/index.js                            160.00 B
+ESM dist/models/index.js                                             399.00 B
+ESM dist/models/clientContract.js                                    12.13 KB
 ESM dist/components/clients/BillingConfigForm.js                     11.30 KB
-ESM dist/actions/contact-actions/portalInvitationBridgeActions.js    827.00 B
 ESM dist/components/clients/BillingProfileContacts.js                7.14 KB
+ESM dist/actions/contact-actions/index.js                            160.00 B
+ESM dist/actions/contact-actions/portalInvitationBridgeActions.js    827.00 B
+ESM dist/schemas/index.js                                            279.00 B
+ESM dist/components/clients/BillingConfiguration.js                  12.08 KB
+ESM dist/actions/contact-actions/contactNoteActions.js               6.92 KB
 ESM dist/components/clients/ClientAutopaySettings.js                 8.90 KB
 ESM dist/components/clients/ClientBillingProfileSettings.js          12.55 KB
-ESM dist/components/clients/ClientBillingProfiles.js                 15.64 KB
 ESM dist/components/clients/ClientContractAssignment.js              19.30 KB
-ESM dist/actions/contact-actions/contactActions.js                   78.31 KB
+ESM dist/components/clients/ClientChecklistsTab.js                   3.01 KB
+ESM dist/components/clients/ClientBillingProfiles.js                 15.64 KB
+ESM dist/components/clients/ClientBillingSchedule.js                 26.67 KB
 ESM dist/components/clients/ClientContractDialog.js                  13.99 KB
 ESM dist/components/clients/ClientCredentialsTab.js                  397.00 B
-ESM dist/components/clients/ClientContractLineDashboard.js           19.05 KB
-ESM dist/components/clients/ClientDefaultTimeEntryServiceSettings.js 4.40 KB
 ESM dist/components/clients/ClientCreditExpirationSettings.js        11.24 KB
+ESM dist/actions/contact-actions/contactActions.js                   78.31 KB
+ESM dist/components/clients/ClientDefaultTimeEntryServiceSettings.js 4.40 KB
+ESM dist/components/clients/ClientContractLineDashboard.js           19.05 KB
 ESM dist/components/clients/ClientCreditDrawdownSettings.js          17.18 KB
-ESM dist/components/clients/ClientEquipmentTab.js                    8.75 KB
-ESM dist/components/clients/ClientGridCard.js                        10.56 KB
 ESM dist/components/clients/ClientExternalCreditSettings.js          5.01 KB
-ESM dist/components/clients/ClientDetailsTabContent.js               29.96 KB
-ESM dist/components/clients/ClientChecklistsTab.js                   3.01 KB
 ESM dist/components/clients/ClientLanguagePreference.js              4.66 KB
-ESM dist/components/clients/ClientBillingSchedule.js                 26.67 KB
-ESM dist/components/clients/ClientLocations.js                       46.33 KB
+ESM dist/components/clients/ClientDetailsTabContent.js               29.96 KB
+ESM dist/components/clients/ClientGridCard.js                        10.56 KB
+ESM dist/components/clients/ClientEquipmentTab.js                    8.75 KB
 ESM dist/components/clients/ClientSideDetails.js                     3.44 KB
 ESM dist/components/clients/ClientTaxRates.js                        10.46 KB
-ESM dist/components/clients/ClientDetails.js                         77.35 KB
-ESM dist/components/clients/ClientZeroDollarInvoiceSettings.js       7.69 KB
 ESM dist/components/clients/ClientPrepaidBalanceAlertSettings.js     30.05 KB
+ESM dist/components/clients/ClientDetails.js                         77.35 KB
+ESM dist/components/clients/ClientsGrid.js                           2.17 KB
+ESM dist/components/clients/ClientZeroDollarInvoiceSettings.js       7.69 KB
 ESM dist/components/clients/ClientQuickView.js                       46.30 KB
-ESM dist/components/clients/ClientsList.js                           12.88 KB
+ESM dist/components/clients/ClientLocations.js                       46.33 KB
 ESM dist/components/clients/HuduClientDocumentsSection.js            445.00 B
+ESM dist/components/clients/ClientsList.js                           12.88 KB
+ESM dist/components/clients/Clients.js                               65.60 KB
 ESM dist/components/clients/HuduClientPasswordsTab.js                417.00 B
 ESM dist/components/clients/HuduClientTab.js                         354.00 B
 ESM dist/components/clients/ClientsImportDialog.js                   32.70 KB
 ESM dist/components/clients/SectionLoadError.js                      736.00 B
-ESM dist/components/clients/ServiceCatalog.js                        6.94 KB
 ESM dist/components/clients/TaxRateCreateForm.js                     11.44 KB
+ESM dist/components/clients/MergeClientsDialog.js                    39.43 KB
+ESM dist/components/clients/ServiceCatalog.js                        6.94 KB
 ESM dist/components/clients/clientDetailsEntraSyncAction.js          1.49 KB
 ESM dist/components/clients/useClientAuditsTab.js                    753.00 B
-ESM dist/components/clients/TaxSettingsForm.js                       13.37 KB
-ESM dist/components/clients/useCredentialsVaultTab.js                978.00 B
 ESM dist/components/clients/useClientEquipmentTab.js                 738.00 B
+ESM dist/components/clients/useCredentialsVaultTab.js                978.00 B
 ESM dist/components/clients/useEntraSyncPermission.js                729.00 B
-ESM dist/components/clients/QuickAddClient.js                        49.07 KB
-ESM dist/components/clients/useHuduClientTab.js                      1.04 KB
 ESM dist/components/contacts/ContactAvatarUpload.js                  994.00 B
 ESM dist/components/contacts/ContactCredentialsSection.js            709.00 B
+ESM dist/components/clients/useHuduClientTab.js                      1.04 KB
+ESM dist/components/clients/TaxSettingsForm.js                       13.37 KB
 ESM dist/components/contacts/ContactBillingProfileAssociations.js    2.42 KB
 ESM dist/components/contacts/ClientContactsList.js                   15.89 KB
-ESM dist/components/clients/MergeClientsDialog.js                    39.43 KB
-ESM dist/components/clients/ClientsGrid.js                           2.17 KB
-ESM dist/components/contacts/ContactDetailsEdit.js                   25.42 KB
-ESM dist/components/contacts/ContactDetailsView.js                   23.02 KB
 ESM dist/components/contacts/ContactLocationsEditor.js               7.08 KB
-ESM dist/components/contacts/ContactEmailAddressesEditor.js          39.20 KB
+ESM dist/components/clients/QuickAddClient.js                        49.07 KB
 ESM dist/components/contacts/ContactPhoneNumbersEditor.js            26.89 KB
-ESM dist/components/clients/Clients.js                               65.60 KB
-ESM dist/components/contacts/ContactsLayout.js                       241.00 B
-ESM dist/components/contacts/ContactsSkeleton.js                     2.11 KB
-ESM dist/components/contacts/EntraContactBadge.js                    2.68 KB
-ESM dist/components/contacts/Contacts.js                             46.08 KB
 ESM dist/components/contacts/ContactPortalTab.js                     54.32 KB
-ESM dist/components/contacts/ContactsImportDialog.js                 39.42 KB
+ESM dist/components/contacts/ContactEmailAddressesEditor.js          39.20 KB
+ESM dist/components/contacts/ContactsSkeleton.js                     2.11 KB
+ESM dist/components/contacts/ContactsLayout.js                       241.00 B
+ESM dist/components/contacts/ContactDetailsEdit.js                   25.42 KB
+ESM dist/components/contacts/Contacts.js                             46.08 KB
+ESM dist/components/contacts/EntraContactBadge.js                    2.68 KB
 ESM dist/components/contacts/PortalBillingProfileAccess.js           5.07 KB
-ESM dist/components/interactions/CallTranscriptDrawerContent.js      1.98 KB
 ESM dist/components/contacts/entraContactLinkage.js                  2.27 KB
 ESM dist/components/contacts/useEntraContactFieldRules.js            728.00 B
-ESM dist/components/interactions/InteractionsFeed.js                 15.09 KB
-ESM dist/components/interactions/MeetingAttendeesPicker.js           11.96 KB
+ESM dist/components/contacts/ContactsImportDialog.js                 39.42 KB
+ESM dist/components/interactions/CallTranscriptDrawerContent.js      1.98 KB
 ESM dist/components/interactions/InteractionsWorkspace.js            1.76 KB
 ESM dist/components/contacts/QuickAddContact.js                      29.55 KB
+ESM dist/components/contacts/ContactDetailsView.js                   23.02 KB
 ESM dist/components/interactions/InteractionDetails.js               29.46 KB
+ESM dist/components/interactions/OverallInteractionsFeed.js          25.93 KB
+ESM dist/components/interactions/MeetingAttendeesPicker.js           11.96 KB
 ESM dist/components/clients/command-center/ClientCommandCenter.js    16.67 KB
 ESM dist/components/clients/command-center/ClientSoftwareView.js     9.59 KB
 ESM dist/components/clients/command-center/FocusViewNavigation.js    265.00 B
-ESM dist/components/interactions/OverallInteractionsFeed.js          25.93 KB
 ESM dist/components/clients/command-center/ClientTimelinePanel.js    9.24 KB
 ESM dist/components/clients/command-center/FocusViewHost.js          4.74 KB
-ESM dist/components/clients/command-center/ConcernsCard.js           5.77 KB
-ESM dist/components/contacts/bento/ContactQuickView.js               308.00 B
+ESM dist/components/interactions/InteractionsFeed.js                 15.09 KB
 ESM dist/components/clients/panels/ClientNotesPanel.js               4.36 KB
-ESM dist/components/clients/command-center/SoftwareCard.js           2.53 KB
-ESM dist/components/contacts/panels/ContactNotesPanel.js             4.39 KB
-ESM dist/components/interactions/QuickAddInteraction.js              54.86 KB
-ESM dist/components/contacts/bento/useContactQuickViewDrawer.js      2.79 KB
-ESM dist/components/contacts/bento/useContactEditDrawer.js           1.76 KB
-ESM dist/components/clients/command-center/PulseCards.js             32.47 KB
+ESM dist/components/contacts/bento/ContactQuickView.js               308.00 B
 ESM dist/components/contacts/bento/ContactBentoLayout.js             42.93 KB
-ESM ⚡️ Build success in 99ms
+ESM dist/components/clients/command-center/ConcernsCard.js           5.77 KB
+ESM dist/components/contacts/bento/useContactEditDrawer.js           1.76 KB
+ESM dist/components/clients/command-center/SoftwareCard.js           2.53 KB
+ESM dist/components/clients/command-center/PulseCards.js             32.47 KB
+ESM dist/components/contacts/panels/ContactNotesPanel.js             4.39 KB
+ESM dist/components/contacts/bento/useContactQuickViewDrawer.js      2.79 KB
+ESM dist/components/interactions/QuickAddInteraction.js              54.86 KB
+ESM ⚡️ Build success in 88ms
 
 > nx run @alga-psa/telephony:build
 
-(node:1782730) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(node:1825086) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
 (Use `node --trace-warnings ...` to show where the warning was created)
 
 > @alga-psa/telephony@0.1.0 build
 > tsup
 
-CLI Building entry: src/index.ts, src/components/IncomingCallCard.tsx, src/components/index.ts, src/lib/callArtifactBackoff.ts, src/lib/callArtifactDocuments.ts, src/lib/callInteractions.ts, src/lib/callMatching.ts, src/lib/phoneNumbers.ts, src/services/attachProvidedTranscript.ts, src/services/autoTicketFromCall.ts, src/services/captureCallArtifacts.ts, src/services/ingestCanonicalCall.ts, src/services/ingestChat.ts, src/services/listTelephonyChats.ts, src/services/resolveCallMatch.ts, src/services/resolveChatMatch.ts, src/types/incomingCall.ts, src/types/index.ts
+CLI Building entry: src/index.ts, src/components/IncomingCallCard.tsx, src/components/index.ts, src/lib/callArtifactBackoff.ts, src/lib/callArtifactDocuments.ts, src/lib/callInteractions.ts, src/lib/callMatching.ts, src/lib/phoneNumbers.ts, src/types/incomingCall.ts, src/types/index.ts, src/services/attachProvidedTranscript.ts, src/services/autoTicketFromCall.ts, src/services/captureCallArtifacts.ts, src/services/ingestCanonicalCall.ts, src/services/ingestChat.ts, src/services/listTelephonyChats.ts, src/services/resolveCallMatch.ts, src/services/resolveChatMatch.ts
 CLI Using tsconfig: tsconfig.json
 CLI tsup v8.5.1
 CLI Using tsup config: /home/robert/alga-copies/feature-client-portal-ticket-search-a-pasted-ticket-numb/packages/telephony/tsup.config.ts
-(node:1782828) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(node:1825163) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
 (Use `node --trace-warnings ...` to show where the warning was created)
 CLI Target: es2022
 CLI Cleaning output folder
@@ -1074,26 +1074,26 @@ ESM Build start
 ESM dist/index.js                             2.31 KB
 ESM dist/lib/callArtifactDocuments.js         2.86 KB
 ESM dist/components/IncomingCallCard.js       7.89 KB
-ESM dist/lib/callMatching.js                  3.37 KB
-ESM dist/components/index.js                  146.00 B
 ESM dist/lib/callInteractions.js              2.31 KB
+ESM dist/components/index.js                  146.00 B
+ESM dist/types/incomingCall.js                123.00 B
+ESM dist/lib/callMatching.js                  3.37 KB
 ESM dist/lib/phoneNumbers.js                  2.18 KB
-ESM dist/services/attachProvidedTranscript.js 3.80 KB
+ESM dist/types/index.js                       1.98 KB
 ESM dist/lib/callArtifactBackoff.js           1.30 KB
 ESM dist/services/autoTicketFromCall.js       3.02 KB
 ESM dist/services/captureCallArtifacts.js     7.85 KB
+ESM dist/services/attachProvidedTranscript.js 3.80 KB
+ESM dist/services/listTelephonyChats.js       438.00 B
+ESM dist/services/ingestChat.js               7.85 KB
+ESM dist/services/resolveChatMatch.js         2.41 KB
 ESM dist/services/resolveCallMatch.js         2.45 KB
 ESM dist/services/ingestCanonicalCall.js      9.48 KB
-ESM dist/services/resolveChatMatch.js         2.41 KB
-ESM dist/services/listTelephonyChats.js       438.00 B
-ESM dist/types/incomingCall.js                123.00 B
-ESM dist/types/index.js                       1.98 KB
-ESM dist/services/ingestChat.js               7.85 KB
-ESM ⚡️ Build success in 10ms
+ESM ⚡️ Build success in 11ms
 
 > nx run @alga-psa/notifications:build
 
-(node:1782930) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(node:1825438) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
 (Use `node --trace-warnings ...` to show where the warning was created)
 
 > @alga-psa/notifications@0.1.0 build
@@ -1103,75 +1103,75 @@ CLI Building entry: src/emailChannel.ts, src/index.ts, src/actions/index.ts, src
 CLI Using tsconfig: tsconfig.json
 CLI tsup v8.5.1
 CLI Using tsup config: /home/robert/alga-copies/feature-client-portal-ticket-search-a-pasted-ticket-numb/packages/notifications/tsup.config.ts
-(node:1783030) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(node:1825491) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
 (Use `node --trace-warnings ...` to show where the warning was created)
 CLI Target: es2022
 CLI Cleaning output folder
 ESM Build start
 ESM dist/types/internalNotification.js                                        0 B
-ESM dist/lib/templateVariables/types.js                                       0 B
+ESM dist/components/NotificationBell.js                                       3.47 KB
 ESM dist/emailChannel.js                                                      172.00 B
 ESM dist/actions/index.js                                                     133.00 B
-ESM dist/components/NotificationDropdown.js                                   8.72 KB
-ESM dist/components/index.js                                                  1014.00 B
-ESM dist/components/CreditExpirationNotification.js                           4.94 KB
 ESM dist/index.js                                                             308.00 B
+ESM dist/lib/templateVariables/types.js                                       0 B
 ESM dist/actions/notificationActionErrors.js                                  2.96 KB
 ESM dist/components/NotificationDetailView.js                                 15.34 KB
-ESM dist/lib/coManagedSlaNotifications.js                                     1.25 KB
-ESM dist/hooks/index.js                                                       76.00 B
-ESM dist/lib/authHelpers.js                                                   201.00 B
-ESM dist/components/NotificationItem.js                                       9.55 KB
-ESM dist/components/NotificationBell.js                                       3.47 KB
-ESM dist/lib/emailBranding.js                                                 3.50 KB
-ESM dist/hooks/useInternalNotifications.js                                    7.86 KB
+ESM dist/components/index.js                                                  1014.00 B
+ESM dist/components/NotificationDropdown.js                                   8.72 KB
 ESM dist/hooks/incomingCall.js                                                898.00 B
+ESM dist/hooks/index.js                                                       76.00 B
+ESM dist/hooks/useInternalNotifications.js                                    7.86 KB
+ESM dist/lib/authHelpers.js                                                   201.00 B
+ESM dist/lib/coManagedSlaNotifications.js                                     1.25 KB
 ESM dist/lib/coManagedSlaPresentation.js                                      1.06 KB
-ESM dist/lib/templateSampleData.js                                            3.23 KB
-ESM dist/notifications/emailPreferenceState.js                                272.00 B
-ESM dist/notifications/emailLocaleResolver.js                                 5.40 KB
-ESM dist/notifications/notificationPolicy.js                                  419.00 B
+ESM dist/lib/emailBranding.js                                                 3.50 KB
+ESM dist/components/NotificationItem.js                                       9.55 KB
+ESM dist/components/CreditExpirationNotification.js                           4.94 KB
 ESM dist/notifications/email.js                                               12.91 KB
-ESM dist/realtime/teamsNotificationDelivery.js                                1.01 KB
+ESM dist/lib/templateSampleData.js                                            3.23 KB
 ESM dist/notifications/userEmailPreferences.js                                3.57 KB
-ESM dist/realtime/internalNotificationBroadcaster.js                          6.81 KB
+ESM dist/notifications/notificationPolicy.js                                  419.00 B
+ESM dist/notifications/emailPreferenceState.js                                272.00 B
 ESM dist/types/notification.js                                                238.00 B
-ESM dist/actions/internal-notification-actions/createNotificationCore.js      6.79 KB
-ESM dist/actions/internal-notification-actions/notificationHooks.js           419.00 B
-ESM dist/actions/internal-notification-actions/priorityResolution.js          434.00 B
-ESM dist/actions/notification-actions/index.js                                79.00 B
-ESM dist/actions/notification-actions/emailBrandingActions.js                 12.89 KB
 ESM dist/actions/internal-notification-actions/index.js                       84.00 B
+ESM dist/realtime/internalNotificationBroadcaster.js                          6.81 KB
+ESM dist/realtime/teamsNotificationDelivery.js                                1.01 KB
+ESM dist/notifications/emailLocaleResolver.js                                 5.40 KB
+ESM dist/actions/internal-notification-actions/notificationHooks.js           419.00 B
+ESM dist/actions/notification-actions/index.js                                79.00 B
+ESM dist/actions/internal-notification-actions/createNotificationCore.js      6.79 KB
 ESM dist/actions/internal-notification-actions/internalNotificationActions.js 22.18 KB
+ESM dist/actions/notification-actions/emailBrandingActions.js                 12.89 KB
+ESM dist/actions/internal-notification-actions/priorityResolution.js          434.00 B
+ESM dist/components/settings/EmailBrandingTab.js                              1.73 KB
 ESM dist/actions/notification-actions/notificationActions.js                  18.70 KB
+ESM dist/components/settings/EmailBrandingPanel.js                            22.00 KB
+ESM dist/components/settings/EmailTemplatePreview.js                          5.46 KB
 ESM dist/components/settings/ApplyEmailBrandingDialog.js                      21.33 KB
 ESM dist/components/settings/EmailNotificationPreferences.js                  7.02 KB
-ESM dist/components/settings/EmailBrandingPanel.js                            22.00 KB
 ESM dist/components/settings/InternalNotificationPreferences.js               10.98 KB
-ESM dist/components/settings/EmailBrandingTab.js                              1.73 KB
-ESM dist/components/settings/EmailTemplatePreview.js                          5.46 KB
 ESM dist/components/settings/NotificationSettings.js                          5.09 KB
 ESM dist/components/settings/InternalNotificationCategories.js                25.45 KB
-ESM dist/components/settings/TemplateVariableReference.js                     12.34 KB
-ESM dist/components/settings/applyEmailBrandingState.js                       3.32 KB
-ESM dist/components/settings/NotificationCategories.js                        21.90 KB
-ESM dist/components/settings/emailTemplateSourceMap.js                        3.32 KB
 ESM dist/components/settings/caretPosition.js                                 3.47 KB
-ESM dist/lib/templateVariables/exampleData.js                                 1.19 KB
+ESM dist/components/settings/applyEmailBrandingState.js                       3.32 KB
 ESM dist/components/settings/emailBrandingPanelState.js                       2.11 KB
-ESM dist/lib/templateVariables/blocks.js                                      894.00 B
-ESM dist/components/settings/emailTemplatesState.js                           529.00 B
-ESM dist/components/settings/serialMutationQueue.js                           265.00 B
-ESM dist/lib/templateVariables/index.js                                       149.00 B
+ESM dist/components/settings/emailTemplateSourceMap.js                        3.32 KB
 ESM dist/components/settings/EmailTemplates.js                                42.45 KB
+ESM dist/components/settings/serialMutationQueue.js                           265.00 B
+ESM dist/components/settings/TemplateVariableReference.js                     12.34 KB
+ESM dist/lib/templateVariables/blocks.js                                      894.00 B
+ESM dist/lib/templateVariables/index.js                                       149.00 B
+ESM dist/components/settings/emailTemplatesState.js                           529.00 B
+ESM dist/lib/templateVariables/exampleData.js                                 1.19 KB
 ESM dist/lib/templateVariables/registry.js                                    4.42 KB
+ESM dist/components/settings/NotificationCategories.js                        21.90 KB
 ESM dist/lib/templateVariables/ticketEmailAudience.js                         7.06 KB
 ESM dist/lib/templateVariables/seed.js                                        254.59 KB
-ESM ⚡️ Build success in 43ms
+ESM ⚡️ Build success in 41ms
 
 > nx run @alga-psa/sla:build
 
-(node:1783200) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(node:1825537) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
 (Use `node --trace-warnings ...` to show where the warning was created)
 
 > @alga-psa/sla@0.1.0 build
@@ -1181,7 +1181,7 @@ CLI Building entry: src/index.ts, src/actions/businessHoursActions.ts, src/actio
 CLI Using tsconfig: tsconfig.json
 CLI tsup v8.5.1
 CLI Using tsup config: /home/robert/alga-copies/feature-client-portal-ticket-search-a-pasted-ticket-numb/packages/sla/tsup.config.ts
-(node:1783380) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(node:1825653) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
 (Use `node --trace-warnings ...` to show where the warning was created)
 CLI Target: es2022
 CLI Cleaning output folder
@@ -1193,46 +1193,46 @@ ESM dist/actions/index.js                           194.00 B
 ESM dist/actions/escalationManagerActions.js        11.86 KB
 ESM dist/actions/businessHoursActions.js            16.91 KB
 ESM dist/actions/slaActionErrors.js                 4.26 KB
-ESM dist/actions/slaActions.js                      31.85 KB
 ESM dist/actions/slaPauseConfigActions.js           12.14 KB
-ESM dist/actions/slaReportingActions.js             16.78 KB
+ESM dist/actions/slaActions.js                      31.85 KB
 ESM dist/components/BusinessHoursSettings.js        37.43 KB
-ESM dist/components/SlaPauseSettings.js             14.08 KB
 ESM dist/components/EscalationManagerSettings.js    9.39 KB
-ESM dist/components/SlaStatusBadge.js               6.27 KB
-ESM dist/components/SlaPolicyList.js                12.19 KB
-ESM dist/services/escalationService.js              12.45 KB
+ESM dist/components/SlaPauseSettings.js             14.08 KB
+ESM dist/actions/slaReportingActions.js             16.78 KB
 ESM dist/components/holidayDateDisplay.js           351.00 B
+ESM dist/components/SlaPolicyList.js                12.19 KB
 ESM dist/components/index.js                        1007.00 B
 ESM dist/components/SlaPolicyForm.js                53.45 KB
+ESM dist/components/SlaStatusBadge.js               6.27 KB
 ESM dist/services/businessHoursCalculator.js        5.36 KB
+ESM dist/services/escalationService.js              12.45 KB
 ESM dist/services/index.js                          2.16 KB
-ESM dist/services/itilSlaService.js                 5.47 KB
 ESM dist/services/organizationSlaClock.js           63.00 B
-ESM dist/services/organizationSlaStore.js           63.00 B
-ESM dist/services/slaPauseReevaluation.js           903.00 B
 ESM dist/services/slaBackendActions.js              1.11 KB
-ESM dist/services/slaPauseService.js                12.27 KB
-ESM dist/services/slaPolicyResolver.js              60.00 B
-ESM dist/services/slaService.js                     20.65 KB
-ESM dist/services/slaNotificationService.js         13.79 KB
-ESM dist/components/dashboard/SlaBreachChart.js     4.24 KB
-ESM dist/utils/holidayUtils.js                      112.00 B
 ESM dist/services/slaLock.js                        312.00 B
+ESM dist/services/slaPauseReevaluation.js           903.00 B
+ESM dist/services/slaNotificationService.js         13.79 KB
+ESM dist/services/slaPauseService.js                12.27 KB
+ESM dist/services/slaService.js                     20.65 KB
+ESM dist/services/slaPolicyResolver.js              60.00 B
+ESM dist/utils/holidayUtils.js                      112.00 B
+ESM dist/components/dashboard/SlaBreachChart.js     4.24 KB
+ESM dist/components/dashboard/SlaComplianceGauge.js 3.74 KB
+ESM dist/services/organizationSlaStore.js           63.00 B
+ESM dist/components/dashboard/SlaBreachesTable.js   5.08 KB
+ESM dist/services/itilSlaService.js                 5.47 KB
 ESM dist/components/dashboard/SlaMetricsCards.js    3.88 KB
+ESM dist/components/dashboard/SlaTicketsAtRisk.js   7.34 KB
 ESM dist/components/dashboard/SlaTrendChart.js      4.22 KB
 ESM dist/components/dashboard/index.js              449.00 B
-ESM dist/components/dashboard/SlaTicketsAtRisk.js   7.34 KB
 ESM dist/services/backends/PgBossSlaBackend.js      1.14 KB
-ESM dist/components/dashboard/SlaBreachesTable.js   5.08 KB
-ESM dist/components/dashboard/SlaComplianceGauge.js 3.74 KB
 ESM dist/services/backends/SlaBackendFactory.js     1.58 KB
 ESM dist/services/backends/index.js                 164.00 B
-ESM ⚡️ Build success in 36ms
+ESM ⚡️ Build success in 37ms
 
 > nx run @alga-psa/opportunities:build
 
-(node:1783239) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(node:1825544) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
 (Use `node --trace-warnings ...` to show where the warning was created)
 
 > @alga-psa/opportunities@0.1.0 build
@@ -1250,104 +1250,105 @@ ESM ⚡️ Build success in 36ms
       8 │   addJsExtensions: true,
         ╵   ~~~~~~~~~~~~~~~
 
-CLI Building entry: src/index.ts, src/actions/generatorActions.ts, src/actions/index.ts, src/actions/opportunityActions.ts, src/actions/opportunityDefaults.ts, src/actions/opportunitySettingsActions.ts, src/actions/opportunityStepActions.ts, src/actions/opportunityTimeline.ts, src/actions/reportActions.ts, src/actions/suggestionActions.ts, src/actions/workQueueActions.ts, src/components/ActionSuggestions.tsx, src/components/ClientOpportunitiesTab.tsx, src/components/OpportunitiesHub.tsx, src/components/WhySentenceText.tsx, src/components/index.ts, src/models/index.ts, src/models/opportunityEvidenceModel.ts, src/models/opportunityModel.ts, src/models/opportunitySettingsModel.ts, src/models/opportunityStepModel.ts, src/lib/clientLifecyclePromotion.ts, src/lib/closeGates.ts, src/lib/completedActionInteraction.ts, src/lib/disciplineEngine.ts, src/lib/format.ts, src/lib/index.ts, src/lib/lessons.ts, src/lib/opportunityDetail.ts, src/lib/opportunityEventBuilders.ts, src/lib/opportunityEvents.ts, src/lib/opportunityHandoff.ts, src/lib/opportunityListPaging.ts, src/lib/opportunityStages.ts, src/lib/opportunityStepPlan.ts, src/lib/opportunitySteps.ts, src/lib/opportunityTimelineCore.ts, src/lib/opportunityWin.ts, src/lib/pipelineReporting.ts, src/lib/quoteLifecycleHooks.ts, src/lib/stageEngine.ts, src/lib/successorSteps.ts, src/lib/suggestedNextActions.ts, src/lib/suggestions.ts, src/lib/weeklyDigest.ts, src/lib/whyComposer.ts, src/lib/workQueueBuckets.ts, src/schemas/index.ts, src/schemas/opportunitySchemas.ts, src/components/board/BoardCard.tsx, src/components/board/OpportunityBoard.tsx, src/components/detail/OpportunityCitationDocument.tsx, src/components/detail/OpportunityDetailHost.tsx, src/components/detail/OpportunityDetailView.tsx, src/components/detail/OpportunityDocumentsTile.tsx, src/components/detail/OpportunityPlanPanel.tsx, src/components/detail/OpportunityStepTimeline.tsx, src/components/dialogs/CompleteActionDialog.tsx, src/components/dialogs/CreateOpportunityDialog.tsx, src/components/dialogs/DeclareStageDialog.tsx, src/components/dialogs/DraftEditorDialog.tsx, src/components/dialogs/EditOpportunityDialog.tsx, src/components/dialogs/EditValuesDialog.tsx, src/components/dialogs/LoseOpportunityDialog.tsx, src/components/dialogs/OpportunityValueFields.tsx, src/components/dialogs/StepEditorDialog.tsx, src/components/pipeline/PipelineList.tsx, src/components/queue/LessonStrip.tsx, src/components/queue/MoneyFoundCard.tsx, src/components/queue/QueueActionRow.tsx, src/components/queue/QueueActionsTable.tsx, src/components/queue/QueueGreeting.tsx, src/components/queue/QueueSection.tsx, src/components/queue/QueueSnapshot.tsx, src/components/queue/WorkQueue.tsx, src/components/reports/OpportunityReportsView.tsx, src/components/suggestions/TmOnePagerDialog.tsx, src/components/suggestions/WhitespaceGridView.tsx, src/lib/generators/assetAgingGenerator.ts, src/lib/generators/index.ts, src/lib/generators/renewalGenerator.ts, src/lib/generators/runGenerators.ts, src/lib/generators/tmConversionGenerator.ts, src/lib/generators/types.ts, src/lib/generators/whitespaceGenerator.ts
+CLI Building entry: src/index.ts, src/actions/generatorActions.ts, src/actions/index.ts, src/actions/opportunityActions.ts, src/actions/opportunityDefaults.ts, src/actions/opportunitySettingsActions.ts, src/actions/opportunityStepActions.ts, src/actions/opportunityTimeline.ts, src/actions/reportActions.ts, src/actions/suggestionActions.ts, src/actions/workQueueActions.ts, src/components/ActionSuggestions.tsx, src/components/ClientOpportunitiesTab.tsx, src/components/OpportunitiesHub.tsx, src/components/WhySentenceText.tsx, src/components/index.ts, src/lib/clientLifecyclePromotion.ts, src/lib/closeGates.ts, src/lib/completedActionInteraction.ts, src/lib/disciplineEngine.ts, src/lib/format.ts, src/lib/index.ts, src/lib/lessons.ts, src/lib/opportunityDetail.ts, src/lib/opportunityEventBuilders.ts, src/lib/opportunityEvents.ts, src/lib/opportunityHandoff.ts, src/lib/opportunityListPaging.ts, src/lib/opportunityStages.ts, src/lib/opportunityStepPlan.ts, src/lib/opportunitySteps.ts, src/lib/opportunityTimelineCore.ts, src/lib/opportunityWin.ts, src/lib/pipelineReporting.ts, src/lib/quoteLifecycleHooks.ts, src/lib/stageEngine.ts, src/lib/successorSteps.ts, src/lib/suggestedNextActions.ts, src/lib/suggestions.ts, src/lib/weeklyDigest.ts, src/lib/whyComposer.ts, src/lib/workQueueBuckets.ts, src/models/index.ts, src/models/opportunityEvidenceModel.ts, src/models/opportunityModel.ts, src/models/opportunitySettingsModel.ts, src/models/opportunityStepModel.ts, src/schemas/index.ts, src/schemas/opportunitySchemas.ts, src/components/board/BoardCard.tsx, src/components/board/OpportunityBoard.tsx, src/components/detail/OpportunityCitationDocument.tsx, src/components/detail/OpportunityDetailHost.tsx, src/components/detail/OpportunityDetailView.tsx, src/components/detail/OpportunityDocumentsTile.tsx, src/components/detail/OpportunityPlanPanel.tsx, src/components/detail/OpportunityStepTimeline.tsx, src/components/dialogs/CompleteActionDialog.tsx, src/components/dialogs/CreateOpportunityDialog.tsx, src/components/dialogs/DeclareStageDialog.tsx, src/components/dialogs/DraftEditorDialog.tsx, src/components/dialogs/EditOpportunityDialog.tsx, src/components/dialogs/EditValuesDialog.tsx, src/components/dialogs/LoseOpportunityDialog.tsx, src/components/dialogs/OpportunityValueFields.tsx, src/components/dialogs/StepEditorDialog.tsx, src/components/pipeline/PipelineList.tsx, src/components/queue/LessonStrip.tsx, src/components/queue/MoneyFoundCard.tsx, src/components/queue/QueueActionRow.tsx, src/components/queue/QueueActionsTable.tsx, src/components/queue/QueueGreeting.tsx, src/components/queue/QueueSection.tsx, src/components/queue/QueueSnapshot.tsx, src/components/queue/WorkQueue.tsx, src/components/reports/OpportunityReportsView.tsx, src/components/suggestions/TmOnePagerDialog.tsx, src/components/suggestions/WhitespaceGridView.tsx, src/lib/generators/assetAgingGenerator.ts, src/lib/generators/index.ts, src/lib/generators/renewalGenerator.ts, src/lib/generators/runGenerators.ts, src/lib/generators/tmConversionGenerator.ts, src/lib/generators/types.ts, src/lib/generators/whitespaceGenerator.ts
 CLI Using tsconfig: tsconfig.json
 CLI tsup v8.5.1
 CLI Using tsup config: /home/robert/alga-copies/feature-client-portal-ticket-search-a-pasted-ticket-numb/packages/opportunities/tsup.config.ts
-(node:1783396) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(node:1825661) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
 (Use `node --trace-warnings ...` to show where the warning was created)
 CLI Target: es2022
 CLI Cleaning output folder
 ESM Build start
-ESM dist/actions/index.js                                 307.00 B
 ESM dist/index.js                                         103.00 B
-ESM dist/actions/generatorActions.js                      5.53 KB
-ESM dist/actions/opportunityActions.js                    17.16 KB
-ESM dist/actions/opportunityDefaults.js                   659.00 B
-ESM dist/actions/opportunitySettingsActions.js            1.57 KB
-ESM dist/actions/opportunityTimeline.js                   631.00 B
 ESM dist/lib/generators/types.js                          0 B
-ESM dist/actions/opportunityStepActions.js                17.12 KB
-ESM dist/actions/suggestionActions.js                     2.00 KB
+ESM dist/actions/opportunityDefaults.js                   659.00 B
+ESM dist/actions/generatorActions.js                      5.53 KB
 ESM dist/actions/reportActions.js                         3.74 KB
+ESM dist/actions/opportunitySettingsActions.js            1.57 KB
+ESM dist/actions/index.js                                 307.00 B
+ESM dist/actions/suggestionActions.js                     2.00 KB
 ESM dist/components/ActionSuggestions.js                  1.67 KB
-ESM dist/components/index.js                              2.58 KB
+ESM dist/actions/opportunityStepActions.js                17.12 KB
 ESM dist/components/ClientOpportunitiesTab.js             2.89 KB
-ESM dist/actions/workQueueActions.js                      8.68 KB
+ESM dist/actions/opportunityTimeline.js                   631.00 B
+ESM dist/actions/opportunityActions.js                    17.16 KB
 ESM dist/components/OpportunitiesHub.js                   15.22 KB
-ESM dist/models/index.js                                  164.00 B
-ESM dist/models/opportunityEvidenceModel.js               334.00 B
-ESM dist/components/WhySentenceText.js                    648.00 B
-ESM dist/lib/closeGates.js                                1.05 KB
+ESM dist/actions/workQueueActions.js                      8.68 KB
 ESM dist/lib/clientLifecyclePromotion.js                  1.00 KB
-ESM dist/models/opportunityModel.js                       6.71 KB
-ESM dist/models/opportunitySettingsModel.js               1.85 KB
 ESM dist/lib/completedActionInteraction.js                1.10 KB
-ESM dist/models/opportunityStepModel.js                   4.46 KB
-ESM dist/lib/lessons.js                                   2.82 KB
-ESM dist/lib/index.js                                     866.00 B
-ESM dist/lib/opportunityDetail.js                         5.18 KB
-ESM dist/lib/opportunityStepPlan.js                       1.63 KB
-ESM dist/lib/opportunityListPaging.js                     86.00 B
-ESM dist/lib/disciplineEngine.js                          6.49 KB
+ESM dist/components/WhySentenceText.js                    648.00 B
+ESM dist/components/index.js                              2.58 KB
 ESM dist/lib/format.js                                    529.00 B
+ESM dist/lib/index.js                                     866.00 B
+ESM dist/lib/disciplineEngine.js                          6.49 KB
+ESM dist/lib/lessons.js                                   2.82 KB
 ESM dist/lib/opportunityEventBuilders.js                  650.00 B
+ESM dist/lib/opportunityHandoff.js                        2.43 KB
+ESM dist/lib/opportunityDetail.js                         5.18 KB
+ESM dist/lib/opportunityListPaging.js                     86.00 B
 ESM dist/lib/opportunityStages.js                         719.00 B
+ESM dist/lib/opportunityStepPlan.js                       1.63 KB
 ESM dist/lib/opportunityTimelineCore.js                   1.17 KB
 ESM dist/lib/opportunityWin.js                            2.24 KB
 ESM dist/lib/opportunitySteps.js                          9.94 KB
-ESM dist/lib/quoteLifecycleHooks.js                       4.97 KB
-ESM dist/lib/opportunityHandoff.js                        2.43 KB
-ESM dist/lib/opportunityEvents.js                         916.00 B
 ESM dist/lib/stageEngine.js                               8.02 KB
-ESM dist/lib/weeklyDigest.js                              4.82 KB
 ESM dist/lib/pipelineReporting.js                         4.85 KB
-ESM dist/lib/suggestedNextActions.js                      1.15 KB
-ESM dist/lib/suggestions.js                               8.11 KB
-ESM dist/components/board/BoardCard.js                    3.51 KB
 ESM dist/lib/successorSteps.js                            193.00 B
-ESM dist/schemas/index.js                                 38.00 B
+ESM dist/lib/suggestedNextActions.js                      1.15 KB
 ESM dist/lib/whyComposer.js                               4.52 KB
+ESM dist/lib/suggestions.js                               8.11 KB
+ESM dist/lib/weeklyDigest.js                              4.82 KB
+ESM dist/lib/closeGates.js                                1.05 KB
+ESM dist/lib/quoteLifecycleHooks.js                       4.97 KB
+ESM dist/lib/opportunityEvents.js                         916.00 B
+ESM dist/models/index.js                                  164.00 B
+ESM dist/components/board/BoardCard.js                    3.51 KB
+ESM dist/models/opportunityModel.js                       6.71 KB
 ESM dist/lib/workQueueBuckets.js                          4.11 KB
-ESM dist/schemas/opportunitySchemas.js                    9.11 KB
+ESM dist/schemas/index.js                                 38.00 B
+ESM dist/models/opportunityEvidenceModel.js               334.00 B
 ESM dist/components/detail/OpportunityCitationDocument.js 1.24 KB
-ESM dist/components/detail/OpportunityDetailHost.js       22.87 KB
-ESM dist/components/detail/OpportunityDocumentsTile.js    6.52 KB
+ESM dist/models/opportunitySettingsModel.js               1.85 KB
 ESM dist/components/board/OpportunityBoard.js             5.22 KB
+ESM dist/schemas/opportunitySchemas.js                    9.11 KB
+ESM dist/models/opportunityStepModel.js                   4.46 KB
 ESM dist/components/dialogs/CompleteActionDialog.js       5.19 KB
+ESM dist/components/detail/OpportunityDetailHost.js       22.87 KB
 ESM dist/components/detail/OpportunityDetailView.js       17.48 KB
-ESM dist/components/dialogs/DeclareStageDialog.js         3.43 KB
-ESM dist/components/detail/OpportunityStepTimeline.js     15.98 KB
-ESM dist/components/dialogs/CreateOpportunityDialog.js    12.53 KB
 ESM dist/components/detail/OpportunityPlanPanel.js        5.80 KB
+ESM dist/components/dialogs/DeclareStageDialog.js         3.43 KB
+ESM dist/components/detail/OpportunityDocumentsTile.js    6.52 KB
+ESM dist/components/dialogs/CreateOpportunityDialog.js    12.53 KB
+ESM dist/components/dialogs/LoseOpportunityDialog.js      3.70 KB
+ESM dist/components/dialogs/DraftEditorDialog.js          5.90 KB
 ESM dist/components/dialogs/EditOpportunityDialog.js      4.59 KB
 ESM dist/components/dialogs/EditValuesDialog.js           2.21 KB
-ESM dist/components/dialogs/LoseOpportunityDialog.js      3.70 KB
+ESM dist/components/detail/OpportunityStepTimeline.js     15.98 KB
 ESM dist/components/queue/LessonStrip.js                  1.30 KB
-ESM dist/components/pipeline/PipelineList.js              7.98 KB
-ESM dist/components/dialogs/DraftEditorDialog.js          5.90 KB
-ESM dist/components/dialogs/StepEditorDialog.js           7.40 KB
 ESM dist/components/dialogs/OpportunityValueFields.js     3.01 KB
-ESM dist/components/queue/QueueSection.js                 726.00 B
+ESM dist/components/pipeline/PipelineList.js              7.98 KB
 ESM dist/components/queue/MoneyFoundCard.js               2.74 KB
+ESM dist/components/dialogs/StepEditorDialog.js           7.40 KB
+ESM dist/components/queue/QueueActionRow.js               4.52 KB
 ESM dist/components/queue/QueueGreeting.js                1.86 KB
-ESM dist/components/queue/WorkQueue.js                    6.60 KB
+ESM dist/components/queue/QueueSection.js                 726.00 B
+ESM dist/components/queue/QueueActionsTable.js            4.51 KB
 ESM dist/components/suggestions/TmOnePagerDialog.js       4.44 KB
 ESM dist/components/queue/QueueSnapshot.js                6.55 KB
 ESM dist/components/reports/OpportunityReportsView.js     15.52 KB
-ESM dist/lib/generators/index.js                          188.00 B
-ESM dist/components/queue/QueueActionRow.js               4.52 KB
-ESM dist/components/suggestions/WhitespaceGridView.js     4.09 KB
 ESM dist/lib/generators/assetAgingGenerator.js            3.52 KB
+ESM dist/lib/generators/index.js                          188.00 B
+ESM dist/components/suggestions/WhitespaceGridView.js     4.09 KB
 ESM dist/lib/generators/renewalGenerator.js               3.00 KB
-ESM dist/components/queue/QueueActionsTable.js            4.51 KB
+ESM dist/components/queue/WorkQueue.js                    6.60 KB
 ESM dist/lib/generators/runGenerators.js                  4.49 KB
 ESM dist/lib/generators/tmConversionGenerator.js          4.10 KB
 ESM dist/lib/generators/whitespaceGenerator.js            4.88 KB
-ESM ⚡️ Build success in 49ms
+ESM ⚡️ Build success in 50ms
 
 
 
  NX   Successfully ran target build for project @alga-psa/client-portal and 50 tasks it depends on
 
 Nx read the output from the cache instead of running the command for 13 out of 51 tasks.
+
