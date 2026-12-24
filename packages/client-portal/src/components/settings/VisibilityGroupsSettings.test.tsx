@@ -145,6 +145,7 @@ describe('VisibilityGroupsSettings behavior', () => {
       limitsPortalVisibility: true,
       members: [{ contact_name_id: 'contact-1', full_name: 'Restricted User 0415' }],
       serviceRequestCount: 2,
+      ticketCount: 3,
     });
   });
 
@@ -194,6 +195,7 @@ describe('VisibilityGroupsSettings behavior', () => {
     expect(dialog.getByText('Restricted User 0415')).toBeInTheDocument();
     expect(dialog.getByText('Members that no other group limits get full access in the client portal.')).toBeInTheDocument();
     expect(dialog.getByText(/offered to this group: 2\./)).toBeInTheDocument();
+    expect(dialog.getByText(/shared with this group: 3\./)).toBeInTheDocument();
 
     fireEvent.click(dialog.getByRole('button', { name: 'Delete' }));
 

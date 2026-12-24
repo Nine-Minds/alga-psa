@@ -246,7 +246,7 @@ export const deleteClientContactGroup = withAuth(async (
   const group = await loadGroupForUpdate(access, groupId);
   if (options.confirmed !== true) {
     const usage = await readDeleteUsage(access, groupId);
-    if (usage.members.length > 0 || usage.hiddenMemberCount > 0 || usage.serviceRequests.length > 0) {
+    if (usage.members.length > 0 || usage.hiddenMemberCount > 0 || usage.serviceRequests.length > 0 || usage.ticketCount > 0) {
       return { ok: false, code: 'CONFIRMATION_REQUIRED', usage };
     }
   }

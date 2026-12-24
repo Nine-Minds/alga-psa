@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
@@ -16,6 +17,7 @@ import ContactGroupDeleteDialog from './ContactGroupDeleteDialog';
 import ContactGroupFormDialog from './ContactGroupFormDialog';
 import ContactGroupMembersEditor from './ContactGroupMembersEditor';
 import { isContactGroupError } from './contactGroupsResult';
+import { contactGroupTicketsHref } from '../../../lib/contactGroupTicketsHref';
 
 const NO_OPTIONS: ContactGroupOptions = { boards: [], contacts: [] };
 
@@ -129,6 +131,11 @@ export default function ClientContactGroupsTab({ clientId }: { clientId: string 
                 )}
               </div>
               <div className="flex shrink-0 gap-2">
+                <Button id={`client-contact-groups-tickets-${group.group_id}`} variant="ghost" size="sm" asChild>
+                  <Link href={contactGroupTicketsHref(group.group_id)}>
+                    {t('clientDetails.contactGroups.viewTickets')}
+                  </Link>
+                </Button>
                 <Button
                   id={`client-contact-groups-members-toggle-${group.group_id}`}
                   variant="ghost"

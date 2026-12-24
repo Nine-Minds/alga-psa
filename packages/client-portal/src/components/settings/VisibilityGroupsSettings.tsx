@@ -567,6 +567,14 @@ export function VisibilityGroupsSettings() {
                 })}
               </p>
             )}
+            {deleteImpact && deleteImpact.ticketCount > 0 && (
+              <p id="visibility-group-delete-tickets">
+                {t('clientSettings.visibilityGroups.deleteTickets', {
+                  defaultValue: 'Tickets shared with this group: {{count}}. The group is removed from them.',
+                  count: deleteImpact.ticketCount,
+                })}
+              </p>
+            )}
           </div>
         )}
         confirmLabel={t('clientSettings.visibilityGroups.delete', 'Delete')}

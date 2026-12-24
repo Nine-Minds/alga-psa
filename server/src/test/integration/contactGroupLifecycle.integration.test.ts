@@ -88,6 +88,13 @@ async function insertForm(name: string, audience: object): Promise<string> {
   });
   return definition_id;
 }
+async function insertTicket(client_id: string, contact_group_id: string | null): Promise<string> {
+  const ticket_id = uuidv4();
+  await table('tickets').insert({
+    tenant: state.tenant, ticket_id, ticket_number: `CG-${ticket_id.slice(0, 8)}`, title: 'Shared', client_id, contact_group_id, entered_at: db.fn.now(),
+  });
+  return ticket_id;
+}
 const inGroups = (...value: string[]) => ({ path: 'contact.group.id', operator: 'in' as const, value });
 const forClient = (id: string) => ({ path: 'client.id', operator: 'in' as const, value: [id] });
 const audienceOf = async (definition_id: string) => (await table('service_request_definitions').where({ definition_id }).first('audience')).audience;
@@ -99,6 +106,7 @@ async function expectNothingPointsAt(groupId: string) {
   expect(await table('client_portal_visibility_group_contacts').where({ group_id: groupId })).toEqual([]);
   const forms = await table('service_request_definitions').select('audience');
   expect(JSON.stringify(forms)).not.toContain(groupId);
+  expect(await table('tickets').where({ contact_group_id: groupId })).toEqual([]);
 }
 
 const serviceContext = () => ({ tenant: state.tenant, userId: state.user.user_id, user: state.user }) as any;
@@ -313,6 +321,26 @@ describe('contact group lifecycle (migrated database)', () => {
       for (const id of [onlyThis, mixed]) expect(await validateAudienceReferences(db, state.tenant, await audienceOf(id))).toEqual([]);
       expect(await table('audit_logs').where({ operation: 'contact_group_deleted', record_id: group }).first())
         .toMatchObject({ user_id: state.user.user_id, changed_data: { removed_contact_ids: [member] } });
+    });
+
+    it('counts the tickets that carry the group, then takes it off them and off no other', async () => {
+      const client = await insertClient();
+      const group = await insertGroup(client);
+      const kept = await insertGroup(client);
+      const shared = [await insertTicket(client, group), await insertTicket(client, group)];
+      const other = await insertTicket(client, kept);
+
+      expect(await groups.getContactGroupDeleteImpact(group)).toMatchObject({ ticketCount: 2, members: [] });
+      expect(await groups.deleteClientContactGroup(group)).toMatchObject({ ok: false, code: 'CONFIRMATION_REQUIRED', usage: { ticketCount: 2 } });
+      expect(await table('tickets').where({ contact_group_id: group }).pluck('ticket_id')).toHaveLength(2);
+
+      expect(await groups.deleteClientContactGroup(group, { confirmed: true })).toEqual({ ok: true });
+      await expectNothingPointsAt(group);
+      expect(await table('tickets').whereIn('ticket_id', shared).select('client_id', 'contact_group_id'))
+        .toEqual(shared.map(() => ({ client_id: client, contact_group_id: null })));
+      expect(await table('tickets').where({ ticket_id: other }).first('contact_group_id')).toEqual({ contact_group_id: kept });
+      expect(await table('audit_logs').where({ operation: 'contact_group_deleted', record_id: group }).first())
+        .toMatchObject({ changed_data: { cleared_ticket_count: 2 } });
     });
 
     // A row that no write path leaves behind: the contact is of another client than the group.

@@ -4,7 +4,11 @@ import { v4 as uuidv4 } from 'uuid';
 
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 import { describeWithDb } from '../../../test-utils/requireDb';
+import type { PredicateGroup } from '@alga-psa/predicates';
 import { TICKET_STATUS_FILTER_ALL, createTicketStatusNameFilterValue } from '@alga-psa/tickets/lib';
+import { parseReturnFilters } from '@alga-psa/tickets/lib/ticketFilterUtils';
+import { encodeTicketWhere } from '@alga-psa/tickets/lib/ticketWhereUrl';
+import { contactGroupTicketsHref } from '../../../../packages/clients/src/lib/contactGroupTicketsHref';
 import { TICKET_ASSIGNEE_ME, type ITicketListFilters } from '@alga-psa/types';
 
 /**
@@ -21,6 +25,7 @@ import { TICKET_ASSIGNEE_ME, type ITicketListFilters } from '@alga-psa/types';
  *   CH1 child of M b1  Open    p1  -             unassigned            c1/k1(VIP)  tag urgent
  *   CH2 child of M b1  Open    p1  -             unassigned            c2/k2       SLA paused
  *   T5  noClient   b1  Open    p1  -             unassigned            -/-         (no client, contact, category, due date or SLA)
+ *   (contact group g1 of c1 is on T1, T3 and CH1; g2 of c2 is on T2)
  *   (b2 is an inactive board; c1 carries the client VIP tag; k1 the contact VIP tag)
  */
 
@@ -84,6 +89,9 @@ interface Fixture {
   c1: string;
   c2: string;
   k1: string;
+  /** Contact groups of c1 and of c2. */
+  g1: string;
+  g2: string;
   /** Locations of c1: the warehouse K1 works at, and the head office K3 works at. */
   locWarehouse: string;
   locHeadOffice: string;
@@ -192,6 +200,13 @@ async function seedFixture(): Promise<void> {
   });
   await db('contacts').insert([contact(k1, c1, 'K1'), contact(k2, c2, 'K2'), contact(k3, c1, 'K3')]);
 
+  const g1 = uuidv4();
+  const g2 = uuidv4();
+  await db('client_portal_visibility_groups').insert([
+    { tenant: tenantId, group_id: g1, client_id: c1, name: 'Approvers', limits_portal_visibility: false },
+    { tenant: tenantId, group_id: g2, client_id: c2, name: 'Approvers', limits_portal_visibility: false },
+  ]);
+
   // Where people work: K1 at the warehouse, K3 at the head office, K2 nowhere in particular.
   const locWarehouse = uuidv4();
   const locHeadOffice = uuidv4();
@@ -243,14 +258,14 @@ async function seedFixture(): Promise<void> {
     }),
   ]);
   await db('tickets').insert([
-    ticket('T1', { board_id: b1, status_id: sOpen1, category_id: catA, assigned_to: agentX, client_id: c1, contact_name_id: k1, location_id: locWarehouse }),
+    ticket('T1', { board_id: b1, status_id: sOpen1, category_id: catA, assigned_to: agentX, client_id: c1, contact_name_id: k1, contact_group_id: g1, location_id: locWarehouse }),
     ticket('T2', {
       board_id: b1, status_id: sClosed1, priority_id: p2, category_id: catA, subcategory_id: catA1,
-      assigned_team_id: team, client_id: c2, contact_name_id: k2,
+      assigned_team_id: team, client_id: c2, contact_name_id: k2, contact_group_id: g2,
       due_date: new Date(now - 2 * DAY), response_state: 'awaiting_client',
     }),
     ticket('T3', {
-      board_id: b2, status_id: sOpen2, category_id: catB, client_id: c1, contact_name_id: k3,
+      board_id: b2, status_id: sOpen2, category_id: catB, client_id: c1, contact_name_id: k3, contact_group_id: g1,
       location_id: locHeadOffice,
       due_date: new Date(now + 3 * DAY),
     }),
@@ -260,7 +275,7 @@ async function seedFixture(): Promise<void> {
       sla_policy_id: slaPolicy, sla_response_due_at: new Date(now - DAY),
     }),
     ticket('T5', { board_id: b1, status_id: sOpen1, client_id: null, contact_name_id: null }),
-    ticket('CH1', { board_id: b1, status_id: sOpen1, client_id: c1, contact_name_id: k1, master_ticket_id: ids.M }),
+    ticket('CH1', { board_id: b1, status_id: sOpen1, client_id: c1, contact_name_id: k1, contact_group_id: g1, master_ticket_id: ids.M }),
     ticket('CH2', {
       board_id: b1, status_id: sOpen1, client_id: c2, contact_name_id: k2, master_ticket_id: ids.M,
       sla_policy_id: slaPolicy, sla_paused_at: new Date(now - 3600 * 1000),
@@ -275,7 +290,7 @@ async function seedFixture(): Promise<void> {
 
   fx = {
     tenantId, actorId, agentX, agentY, team, b1, b2, sOpen1, sClosed1, p2, catA, catA1, catB,
-    c1, c2, k1, locWarehouse, locHeadOffice, vipContactTag, vipClientTag, urgentTag, ticketIds: ids,
+    c1, c2, k1, g1, g2, locWarehouse, locHeadOffice, vipContactTag, vipClientTag, urgentTag, ticketIds: ids,
   };
   idToName = new Map(TICKET_NAMES.map((name) => [ids[name], name]));
 
@@ -454,6 +469,12 @@ const CASES: MatrixCase[] = [
   // not_in is exactly NOT in, so a ticket with no location is included.
   { id: 'location-not-in-warehouse-keeps-no-location', filters: (f) => ({ where: { join: 'and', clauses: [{ path: 'location_id', operator: 'not_in', value: [f.locWarehouse] }] } }), individual: ['CH1', 'CH2', 'M', 'T2', 'T3', 'T4', 'T5'], bundled: ['M', 'T2', 'T3', 'T4', 'T5'] },
 
+  // Contact group of the ticket: the ticket's own column too, so no roll-up from a child either.
+  { id: 'contact-group-in-g1', filters: (f) => ({ where: { join: 'and', clauses: [{ path: 'contact_group_id', operator: 'in', value: [f.g1] }] } }), individual: ['CH1', 'T1', 'T3'], bundled: ['T1', 'T3'] },
+  { id: 'contact-group-in-both', filters: (f) => ({ where: { join: 'and', clauses: [{ path: 'contact_group_id', operator: 'in', value: [f.g1, f.g2] }] } }), individual: ['CH1', 'T1', 'T2', 'T3'], bundled: ['T1', 'T2', 'T3'] },
+  { id: 'contact-group-is-empty', filters: () => ({ where: { join: 'and', clauses: [{ path: 'contact_group_id', operator: 'is_empty' }] } }), individual: ['CH2', 'M', 'T4', 'T5'], bundled: ['M', 'T4', 'T5'] },
+  { id: 'contact-group-not-in-g1-keeps-no-group', filters: (f) => ({ where: { join: 'and', clauses: [{ path: 'contact_group_id', operator: 'not_in', value: [f.g1] }] } }), individual: ['CH2', 'M', 'T2', 'T4', 'T5'], bundled: ['M', 'T2', 'T4', 'T5'] },
+
   // Where the requester works: a set two hops out, which does roll up to a bundle master
   { id: 'contact-locations-any-of-warehouse', filters: (f) => ({ where: { join: 'and', clauses: [{ path: 'contact.locations', operator: 'in', value: [f.locWarehouse] }] } }), individual: ['CH1', 'T1'], bundled: ['M', 'T1'] },
   { id: 'contact-locations-none-of-warehouse-keeps-no-contact', filters: (f) => ({ where: { join: 'and', clauses: [{ path: 'contact.locations', operator: 'not_in', value: [f.locWarehouse] }] } }), individual: ['CH2', 'M', 'T2', 'T3', 'T4', 'T5'], bundled: ['T2', 'T3', 'T4', 'T5'] },
@@ -526,6 +547,22 @@ describeDb('ticket list filter matrix (DB-backed, compiled predicates)', () => {
     it('known plus unknown text returns the known tag tickets', async () => {
       expect(await legacyNames(['urgent', 'no-such-tag'])).toEqual(['CH1', 'T1']);
     });
+  });
+
+  it('the link on a client’s Contact groups tab lists exactly the tickets carrying the group', async () => {
+    const url = new URL(contactGroupTicketsHref(fx.g1), 'https://alga.example');
+    const where: PredicateGroup = { join: 'and', clauses: [{ path: 'contact_group_id', operator: 'in', value: [fx.g1] }] };
+    expect(url.searchParams.get('where')).toBe(encodeTicketWhere(where));
+
+    // Closed tickets, an inactive board and a bundled child are all outside the default list.
+    const filters = parseReturnFilters(url.search.slice(1));
+    expect((await names(filters)).names).toEqual(['CH1', 'T1', 'T3']);
+    await db('tickets').where({ tenant: fx.tenantId, ticket_id: fx.ticketIds.T2 }).update({ contact_group_id: fx.g1 });
+    try {
+      expect((await names(filters)).names).toEqual(['CH1', 'T1', 'T2', 'T3']);
+    } finally {
+      await db('tickets').where({ tenant: fx.tenantId, ticket_id: fx.ticketIds.T2 }).update({ contact_group_id: fx.g2 });
+    }
   });
 
   it('paginates a filtered result without losing or repeating rows (totals hold on every page)', async () => {

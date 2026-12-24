@@ -156,6 +156,7 @@ export async function deleteContactGroup(
     changedData: {
       removed_contact_ids: removed.contactIds,
       service_request_definition_ids: removed.serviceRequestDefinitionIds,
+      cleared_ticket_count: removed.clearedTicketCount,
     },
     details: { group_name: group.name, client_id: group.client_id },
   });

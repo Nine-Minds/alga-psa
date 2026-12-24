@@ -82,6 +82,8 @@ export type VisibilityGroupDeleteImpact = {
   /** Members outside a staff user's contact scope; always 0 for a client portal admin. */
   hiddenMemberCount: number;
   serviceRequestCount: number;
+  /** Tickets shared with the group. */
+  ticketCount: number;
 };
 
 export type DeleteClientPortalVisibilityGroupResult =
@@ -632,6 +634,7 @@ async function readDeleteImpact(
     members: usage.members.map(({ contact_name_id, full_name }) => ({ contact_name_id, full_name })),
     hiddenMemberCount: usage.hiddenMemberCount,
     serviceRequestCount: usage.serviceRequests.length,
+    ticketCount: usage.ticketCount,
   };
 }
 
@@ -673,7 +676,7 @@ export const deleteClientPortalVisibilityGroup = withAuth(async (
 
       if (options.confirmed !== true) {
         const impact = await readDeleteImpact(trx, tenant, currentUser, groupId);
-        if (impact && (impact.members.length > 0 || impact.hiddenMemberCount > 0 || impact.serviceRequestCount > 0)) {
+        if (impact && (impact.members.length > 0 || impact.hiddenMemberCount > 0 || impact.serviceRequestCount > 0 || impact.ticketCount > 0)) {
           return { ok: false, code: 'CONFIRMATION_REQUIRED', impact };
         }
       }
@@ -691,6 +694,7 @@ export const deleteClientPortalVisibilityGroup = withAuth(async (
         changedData: {
           removed_contact_ids: removed.contactIds,
           service_request_definition_ids: removed.serviceRequestDefinitionIds,
+          cleared_ticket_count: removed.clearedTicketCount,
         },
         details: { group_name: group.name, client_id: group.client_id },
       });

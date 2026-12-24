@@ -232,6 +232,7 @@ describe('ClientContactGroupsTab', () => {
         { definition_id: 'd-1', name: 'New laptop', leftWithoutAudience: true },
         { definition_id: 'd-2', name: 'Password reset', leftWithoutAudience: false },
       ],
+      ticketCount: 3,
     });
     await renderTab();
     click('client-contact-groups-delete-g-limited');
@@ -240,6 +241,7 @@ describe('ClientContactGroupsTab', () => {
     await waitFor(() => expect(byId('client-contact-groups-delete-members')).toHaveTextContent('Tin Man'));
     expect(byId('client-contact-groups-delete-portal-note')).toHaveTextContent('full access in the client portal');
     expect(byId('client-contact-groups-delete-forms')).toHaveTextContent('New laptop (no longer offered to anyone)Password reset');
+    expect(byId('client-contact-groups-delete-tickets')).toHaveTextContent('The group is removed from 3 tickets.');
     expect(actions.deleteClientContactGroup).not.toHaveBeenCalled();
 
     click('client-contact-groups-delete-dialog-confirm');
@@ -248,7 +250,7 @@ describe('ClientContactGroupsTab', () => {
   });
 
   it('counts the members the user may not see instead of calling the group unused', async () => {
-    actions.getContactGroupDeleteImpact.mockResolvedValue({ limitsPortalVisibility: true, members: [], hiddenMemberCount: 2, serviceRequests: [] });
+    actions.getContactGroupDeleteImpact.mockResolvedValue({ limitsPortalVisibility: true, members: [], hiddenMemberCount: 2, serviceRequests: [], ticketCount: 0 });
     await renderTab();
     click('client-contact-groups-delete-g-limited');
 
@@ -259,8 +261,27 @@ describe('ClientContactGroupsTab', () => {
     expect(screen.queryByText('Nothing uses this group.')).toBeNull();
   });
 
+  it('does not call a group unused when only tickets carry it', async () => {
+    actions.getContactGroupDeleteImpact.mockResolvedValue({ limitsPortalVisibility: false, members: [], hiddenMemberCount: 0, serviceRequests: [], ticketCount: 1 });
+    await renderTab();
+    click('client-contact-groups-delete-g-named');
+    await waitFor(() => expect(byId('client-contact-groups-delete-tickets')).toHaveTextContent('The group is removed from 1 ticket.'));
+    expect(screen.queryByText('Nothing uses this group.')).toBeNull();
+  });
+
+  it('links every group to its tickets, open and closed', async () => {
+    await renderTab();
+    for (const group of [named, limited]) {
+      const link = byId(`client-contact-groups-tickets-${group.group_id}`) as HTMLAnchorElement;
+      const params = new URL(link.href).searchParams;
+      expect(Object.fromEntries(params)).toEqual({
+        where: `v1:contact_group_id:in:${group.group_id}`, statusId: 'all', boardFilterState: 'all', bundleView: 'individual',
+      });
+    }
+  });
+
   it('does not mention the portal when deleting a group that never limited it', async () => {
-    actions.getContactGroupDeleteImpact.mockResolvedValue({ limitsPortalVisibility: false, members: named.members, hiddenMemberCount: 0, serviceRequests: [] });
+    actions.getContactGroupDeleteImpact.mockResolvedValue({ limitsPortalVisibility: false, members: named.members, hiddenMemberCount: 0, serviceRequests: [], ticketCount: 0 });
     await renderTab();
     click('client-contact-groups-delete-g-named');
     await waitFor(() => expect(byId('client-contact-groups-delete-members')).toBeInTheDocument());

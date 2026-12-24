@@ -234,11 +234,15 @@ describe('contact groups REST API', () => {
       form_behavior_provider: 'basic', form_behavior_config: {}, visibility_provider: 'all-authenticated-client-users', visibility_config: {},
       audience: { join: 'or', clauses: [{ path: 'contact.group.id', operator: 'in', value: [group_id] }] },
     });
+    const ticket_id = randomUUID();
+    await table(fx.tenant, 'tickets').insert({
+      tenant: fx.tenant, ticket_id, ticket_number: `CG-${ticket_id.slice(0, 8)}`, title: 'Shared', client_id: fx.acme, contact_group_id: group_id, entered_at: db.fn.now(),
+    });
     const path = `${clientGroups()}/${group_id}`;
     const refused = await call(group.DELETE, 'DELETE', path);
     expect(refused.status).toBe(409);
     expect(refused.error.details).toMatchObject({
-      members: [{ contact_name_id: fx.ann, full_name: 'Ann' }], hidden_member_count: 0,
+      members: [{ contact_name_id: fx.ann, full_name: 'Ann' }], hidden_member_count: 0, ticket_count: 1,
       service_requests: [{ definition_id, name: 'New laptop', left_without_audience: true }],
     });
 
@@ -246,6 +250,8 @@ describe('contact groups REST API', () => {
     expect((await call(group.GET, 'GET', path)).status).toBe(404);
     expect(await contactGroupIds(db, fx.tenant, fx.ann)).toEqual([]);
     expect(JSON.stringify((await table(fx.tenant, 'service_request_definitions').where({ definition_id }).first('audience')).audience)).not.toContain(group_id);
+
+    expect(await table(fx.tenant, 'tickets').where({ ticket_id }).first('contact_group_id')).toEqual({ contact_group_id: null });
 
     const unused = await createGroup({ name: 'Unused' });
     expect((await call(group.DELETE, 'DELETE', `${clientGroups()}/${unused.group_id}`)).status).toBe(204);

@@ -644,10 +644,11 @@ describe('client portal visibility group actions', () => {
       members: [{ contact_name_id: targetContactId, full_name: 'Dorothy Gale', email: 'dorothy@example.com' }],
       hiddenMemberCount: 0,
       serviceRequests: [{ definition_id: 'definition-1', name: 'New laptop', leftWithoutAudience: true }],
+      ticketCount: 2,
     };
 
     beforeEach(() => {
-      removeContactGroupMock.mockResolvedValue({ contactIds: [targetContactId], serviceRequestDefinitionIds: ['definition-1'] });
+      removeContactGroupMock.mockResolvedValue({ contactIds: [targetContactId], serviceRequestDefinitionIds: ['definition-1'], clearedTicketCount: 2 });
       withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) => callback((table: string) => {
         if (table === 'contacts') {
           return { where: () => ({ select: () => ({ first: async () => ({ client_id: clientId, is_client_admin: true }) }) }) };
@@ -680,11 +681,18 @@ describe('client portal visibility group actions', () => {
           members: [{ contact_name_id: targetContactId, full_name: 'Dorothy Gale' }],
           hiddenMemberCount: 0,
           serviceRequestCount: 1,
+          ticketCount: 2,
         },
       });
       expect(JSON.stringify(result)).not.toContain('New laptop');
       expect(removeContactGroupMock).not.toHaveBeenCalled();
       expect(revalidatePathMock).not.toHaveBeenCalled();
+    });
+
+    it('asks when tickets are all that names the group', async () => {
+      readContactGroupUsageMock.mockResolvedValue({ ...usage, members: [], serviceRequests: [] });
+      const { deleteClientPortalVisibilityGroup } = await import('./visibilityGroupActions');
+      await expect(deleteClientPortalVisibilityGroup(groupId)).resolves.toMatchObject({ code: 'CONFIRMATION_REQUIRED', impact: { ticketCount: 2 } });
     });
 
     it('T034: deletes and revalidates once confirmed, and records it', async () => {
@@ -693,7 +701,9 @@ describe('client portal visibility group actions', () => {
       await expect(deleteClientPortalVisibilityGroup(groupId, { confirmed: true })).resolves.toEqual({ ok: true });
 
       expect(removeContactGroupMock).toHaveBeenCalledWith(expect.anything(), { tenant: 'tenant-1', groupId });
-      expect(auditLogMock).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ operation: 'contact_group_deleted', recordId: groupId }));
+      expect(auditLogMock).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+        operation: 'contact_group_deleted', recordId: groupId, changedData: expect.objectContaining({ cleared_ticket_count: 2 }),
+      }));
       expect(revalidatePathMock).toHaveBeenCalledWith('/client-portal/client-settings?tab=visibility-groups');
     });
 

@@ -655,6 +655,7 @@ describe('client merge into a billing profile (TM010, TM011, TM012, TM016)', () 
         title: 'Dana own ticket',
         client_id: source,
         contact_name_id: manager,
+        contact_group_id: approversId,
         board_id: boardId,
         billing_profile_id: sourceDefault,
         entered_at: db.fn.now(),
@@ -718,6 +719,9 @@ describe('client merge into a billing profile (TM010, TM011, TM012, TM016)', () 
     const moved = await table('client_portal_visibility_groups').where({ client_id: target }).pluck('group_id');
     expect(moved).toEqual(expect.arrayContaining([groupId, approversId]));
     expect(await table('client_portal_visibility_groups').where({ client_id: source })).toEqual([]);
+    // The ticket stays shared with the group that moved.
+    expect(await table('tickets').where({ ticket_id: ownTicket }).first('client_id', 'contact_group_id'))
+      .toEqual({ client_id: target, contact_group_id: approversId });
     expect(await visibleTicketIds(colleague)).toEqual([profileTicket, otherProfileTicket].sort());
   }, HOOK_TIMEOUT);
 

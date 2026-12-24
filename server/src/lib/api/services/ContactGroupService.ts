@@ -142,7 +142,7 @@ export class ContactGroupService {
     });
   }
 
-  /** Refused with what the delete would touch unless forced: members lose the group, forms lose the audience clause. */
+  /** Refused with what the delete would touch unless forced: members and tickets lose the group, forms lose the audience clause. */
   async delete(clientId: string, groupId: string, force: boolean, context: ServiceContext): Promise<void> {
     return this.run(context, async (access) => {
       const { trx, tenant, userId, scope } = access;
@@ -153,7 +153,7 @@ export class ContactGroupService {
           groupId,
           narrowMembers: (await scope.narrowing('contact')).apply,
         });
-        if (usage && (usage.members.length > 0 || usage.hiddenMemberCount > 0 || usage.serviceRequests.length > 0)) {
+        if (usage && (usage.members.length > 0 || usage.hiddenMemberCount > 0 || usage.serviceRequests.length > 0 || usage.ticketCount > 0)) {
           throw new ConflictError('Contact group is in use. Repeat the request with force=true to delete it.', {
             limits_portal_visibility: usage.limitsPortalVisibility,
             members: usage.members,
@@ -163,6 +163,7 @@ export class ContactGroupService {
               name,
               left_without_audience: leftWithoutAudience,
             })),
+            ticket_count: usage.ticketCount,
           });
         }
       }

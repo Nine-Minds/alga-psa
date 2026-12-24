@@ -65,7 +65,7 @@ export default function ContactGroupDeleteDialog({ group, onClose, onDeleted }: 
   const memberCount = usage ? usage.members.length + usage.hiddenMemberCount : 0;
   const message = !usage ? t('clientDetails.contactGroups.loading') : (
     <div className="space-y-3 text-sm">
-      {memberCount === 0 && usage.serviceRequests.length === 0 && (
+      {memberCount === 0 && usage.serviceRequests.length === 0 && usage.ticketCount === 0 && (
         <p>{t('clientDetails.contactGroups.deleteUnused')}</p>
       )}
       {usage.members.length > 0 && (
@@ -84,6 +84,11 @@ export default function ContactGroupDeleteDialog({ group, onClose, onDeleted }: 
       {memberCount > 0 && usage.limitsPortalVisibility && (
         <p id="client-contact-groups-delete-portal-note" className="font-medium">
           {t('clientDetails.contactGroups.deletePortalNote')}
+        </p>
+      )}
+      {usage.ticketCount > 0 && (
+        <p id="client-contact-groups-delete-tickets">
+          {t('clientDetails.contactGroups.deleteTickets', { count: usage.ticketCount })}
         </p>
       )}
       {usage.serviceRequests.length > 0 && (

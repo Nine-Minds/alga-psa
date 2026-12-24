@@ -19,11 +19,14 @@ export interface ContactGroupUsage {
   hiddenMemberCount: number;
   /** Forms whose audience names the group; `leftWithoutAudience` ones are offered to nobody once it is gone. */
   serviceRequests: Array<{ definition_id: string; name: string; leftWithoutAudience: boolean }>;
+  /** Tickets shared with the group, open and closed. */
+  ticketCount: number;
 }
 
 export interface ContactGroupRemoval {
   contactIds: string[];
   serviceRequestDefinitionIds: string[];
+  clearedTicketCount: number;
 }
 
 const isNobody = (audience: PredicateGroup): boolean => audience.join === 'or' && audience.clauses.length === 0;
@@ -73,6 +76,9 @@ export async function readContactGroupUsage(
     members = clientMembers.filter((member) => visible.has(member.contact_name_id));
   }
   const definitions = await definitionsReferencingGroup(trx, tenant, groupId);
+  const tickets = await table(trx, tenant, 'tickets')
+    .where({ contact_group_id: groupId })
+    .count<Array<{ count: string }>>('* as count');
 
   return {
     limitsPortalVisibility: group.limits_portal_visibility !== false,
@@ -83,6 +89,7 @@ export async function readContactGroupUsage(
       name,
       leftWithoutAudience: isNobody(removePredicateValue(audience, GROUP_PATH, groupId)),
     })),
+    ticketCount: Number(tickets[0].count),
   };
 }
 
@@ -118,12 +125,19 @@ export async function removeContactGroup(
       .delete();
   }
 
+  // Not an edit of the tickets: no updated_at, no timeline entry. The deletion's audit entry has the count.
+  // write-admission: exempt — clears the reference to a deleted group, which is client configuration; the ticket's work is untouched.
+  const clearedTicketCount: number = await table(trx, tenant, 'tickets')
+    .where({ contact_group_id: groupId })
+    .update({ contact_group_id: null });
+
   await table(trx, tenant, 'client_portal_visibility_group_boards').where({ group_id: groupId }).delete();
   await table(trx, tenant, 'client_portal_visibility_groups').where({ group_id: groupId }).delete();
 
   return {
     contactIds: removedMembers.map((member) => member.contact_name_id),
     serviceRequestDefinitionIds: definitions.map((definition) => definition.definition_id),
+    clearedTicketCount,
   };
 }
 
