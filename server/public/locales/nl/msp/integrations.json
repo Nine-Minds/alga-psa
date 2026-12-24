@@ -1022,7 +1022,7 @@
           "stateActive": "Actieve plaats",
           "stateInvited": "Openstaande uitnodiging",
           "untouchedReason": "Ongewijzigd gelaten omdat deze legacy-plaats geen geverifieerde contactkoppeling heeft. Entra-synchronisatie trekt nooit plaatsen in op basis van e-mailadres.",
-          "correction": "Controleer deze gebruiker in de Co-Managed IT-instellingen en koppel de plaats aan een contactpersoon of trek de toegang handmatig in."
+          "correction": "Controleer deze gebruiker in de co-managed IT-instellingen en koppel de plaats aan een contactpersoon of trek de toegang handmatig in."
         },
         "portalConflicts": {
           "badge": "Portaal-identiteitsconflict",

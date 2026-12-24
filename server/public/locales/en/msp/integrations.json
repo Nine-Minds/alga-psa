@@ -1022,7 +1022,7 @@
           "stateActive": "Active seat",
           "stateInvited": "Pending invitation",
           "untouchedReason": "Left untouched because this legacy seat has no verified contact link. Entra sync never revokes seats by email address.",
-          "correction": "Review this user in Co-Managed IT settings and link the seat to a contact or revoke access manually if no longer entitled."
+          "correction": "Review this user in co-managed IT settings and link the seat to a contact or revoke access manually if no longer entitled."
         },
         "portalConflicts": {
           "badge": "Portal identity conflict",

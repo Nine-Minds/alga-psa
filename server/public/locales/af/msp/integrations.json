@@ -1022,7 +1022,7 @@
           "stateActive": "Aktiewe sitplek",
           "stateInvited": "Hangende uitnodiging",
           "untouchedReason": "Onaangeraak gelaat omdat hierdie verouderde sitplek geen geverifieerde kontakkoppeling het nie. Entra-sinchronisasie herroep nooit sitplekke per e-posadres nie.",
-          "correction": "Hersien hierdie gebruiker in Mede-bestuurde IT-instellings en koppel die sitplek aan 'n kontak of herroep toegang handmatig."
+          "correction": "Hersien hierdie gebruiker in mede-bestuurde IT-instellings en koppel die sitplek aan 'n kontak of herroep toegang handmatig."
         },
         "portalConflicts": {
           "badge": "Portaal-identiteitskonflik",

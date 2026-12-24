@@ -788,8 +788,8 @@
         "previewPrompt": "〖Ƥřḗṽīḗẇ ŧħḗ ƈħȧƞɠḗş ƒȯř ŧħīş ƈŀīḗƞŧ ƀḗƒȯřḗ ȧƞẏŧħīƞɠ īş ẇřīŧŧḗƞ. ··························〗",
         "remainingStarted": "〖Şẏƞƈ şŧȧřŧḗḓ ƒȯř ŧħḗ řḗḿȧīƞīƞɠ {{count}} ƈŀīḗƞŧş. ····················〗",
         "started": "〖Şẏƞƈ şŧȧřŧḗḓ ƒȯř {{client}}. ············〗",
-        "unnamedClient": "〖Mapped client ·····〗",
-        "sharedDirectoryContext": "〖Shared directory · {{count}} clients ·····〗"
+        "unnamedClient": "〖Ḿȧƥƥḗḓ ƈŀīḗƞŧ ······〗",
+        "sharedDirectoryContext": "〖Şħȧřḗḓ ḓīřḗƈŧȯřẏ · {{count}} ƈŀīḗƞŧş ···············〗"
       },
       "preflight": {
         "buckets": {
@@ -823,132 +823,132 @@
         "summary": "〖{{count}} īḓḗƞŧīŧīḗş ƈħḗƈķḗḓ ȧŧ {{time}}. Ƞȯŧħīƞɠ ẇȧş ƈħȧƞɠḗḓ. ·························〗",
         "summaryNoTime": "〖{{count}} īḓḗƞŧīŧīḗş ƈħḗƈķḗḓ. Ƞȯŧħīƞɠ ẇȧş ƈħȧƞɠḗḓ. ····················〗",
         "title": "〖Ẇħȧŧ ŧħīş şẏƞƈ ẇȯŭŀḓ ḓȯ ··········〗",
-        "unnamedPerson": "〖Directory user ·····〗",
-        "unnamedClient": "〖Mapped client ·····〗",
-        "sharedDirectoryBadge": "〖Shared directory · {{count}} clients ·····〗",
-        "clientIdentityCount": "〖{{count}} identities ·····〗",
-        "showDetails": "〖Show details ·····〗",
-        "hideDetails": "〖Hide details ·····〗",
-        "incompleteSnapshotNotice": "〖The directory read was incomplete. Affected ownership decisions were deferred and no contacts will be marked inactive from missing data. ·····〗",
+        "unnamedPerson": "〖Ḓīřḗƈŧȯřẏ ŭşḗř ······〗",
+        "unnamedClient": "〖Ḿȧƥƥḗḓ ƈŀīḗƞŧ ······〗",
+        "sharedDirectoryBadge": "〖Şħȧřḗḓ ḓīřḗƈŧȯřẏ · {{count}} ƈŀīḗƞŧş ···············〗",
+        "clientIdentityCount": "〖{{count}} īḓḗƞŧīŧīḗş ········〗",
+        "showDetails": "〖Şħȯẇ ḓḗŧȧīŀş ·····〗",
+        "hideDetails": "〖Ħīḓḗ ḓḗŧȧīŀş ·····〗",
+        "incompleteSnapshotNotice": "〖Ŧħḗ ḓīřḗƈŧȯřẏ řḗȧḓ ẇȧş īƞƈȯḿƥŀḗŧḗ. Ȧƒƒḗƈŧḗḓ ȯẇƞḗřşħīƥ ḓḗƈīşīȯƞş ẇḗřḗ ḓḗƒḗřřḗḓ ȧƞḓ ƞȯ ƈȯƞŧȧƈŧş ẇīŀŀ ƀḗ ḿȧřķḗḓ īƞȧƈŧīṽḗ ƒřȯḿ ḿīşşīƞɠ ḓȧŧȧ. ·······················································〗",
         "reasons": {
-          "noMatchingRule": "〖Does not match client rules ·····〗",
-          "guestUser": "〖Guest account ·····〗",
-          "unlicensed": "〖No Microsoft license ·····〗",
-          "excludedGroup": "〖In excluded group ·····〗",
-          "notInIncludeGroup": "〖Not in required group ·····〗",
-          "excludedPattern": "〖Matches exclusion pattern ·····〗",
-          "accountDisabled": "〖Disabled in Entra ·····〗",
-          "accountDeleted": "〖Deleted in Entra ·····〗"
+          "noMatchingRule": "〖Ḓȯḗş ƞȯŧ ḿȧŧƈħ ƈŀīḗƞŧ řŭŀḗş ···········〗",
+          "guestUser": "〖Ɠŭḗşŧ ȧƈƈȯŭƞŧ ······〗",
+          "unlicensed": "〖Ƞȯ Ḿīƈřȯşȯƒŧ ŀīƈḗƞşḗ ········〗",
+          "excludedGroup": "〖Īƞ ḗẋƈŀŭḓḗḓ ɠřȯŭƥ ·······〗",
+          "notInIncludeGroup": "〖Ƞȯŧ īƞ řḗʠŭīřḗḓ ɠřȯŭƥ ·········〗",
+          "excludedPattern": "〖Ḿȧŧƈħḗş ḗẋƈŀŭşīȯƞ ƥȧŧŧḗřƞ ··········〗",
+          "accountDisabled": "〖Ḓīşȧƀŀḗḓ īƞ Ḗƞŧřȧ ·······〗",
+          "accountDeleted": "〖Ḓḗŀḗŧḗḓ īƞ Ḗƞŧřȧ ·······〗"
         },
         "criteria": {
-          "allEligibleUsers": "〖All eligible users ·····〗",
-          "group": "〖Group: {{value}} ·····〗",
-          "unnamedGroupOne": "〖Configured directory group ·····〗",
-          "unnamedGroupMany": "〖{{count}} configured directory groups ·····〗",
-          "emailDomain": "〖Email domain: {{value}} ·····〗",
-          "upnSuffix": "〖UPN suffix: {{value}} ·····〗",
-          "department": "〖Department: {{value}} ·····〗",
-          "companyName": "〖Company: {{value}} ·····〗"
+          "allEligibleUsers": "〖Ȧŀŀ ḗŀīɠīƀŀḗ ŭşḗřş ········〗",
+          "group": "〖Ɠřȯŭƥ: {{value}} ·······〗",
+          "unnamedGroupOne": "〖Ƈȯƞƒīɠŭřḗḓ ḓīřḗƈŧȯřẏ ɠřȯŭƥ ···········〗",
+          "unnamedGroupMany": "〖{{count}} ƈȯƞƒīɠŭřḗḓ ḓīřḗƈŧȯřẏ ɠřȯŭƥş ···············〗",
+          "emailDomain": "〖Ḗḿȧīŀ ḓȯḿȧīƞ: {{value}} ··········〗",
+          "upnSuffix": "〖ŬƤȠ şŭƒƒīẋ: {{value}} ·········〗",
+          "department": "〖Ḓḗƥȧřŧḿḗƞŧ: {{value}} ·········〗",
+          "companyName": "〖Ƈȯḿƥȧƞẏ: {{value}} ········〗"
         },
         "consequences": {
-          "sourcePortalRevoked": "〖Source portal access revoked ·····〗",
-          "sourcePortalInviteRevokedOne": "〖1 pending portal invitation revoked ·····〗",
-          "sourcePortalInviteRevokedMany": "〖{{count}} pending portal invitations revoked ·····〗",
-          "destPortalEnable": "〖Destination portal access enabled ·····〗",
-          "destPortalEnableWithRole": "〖Destination portal access enabled ({{role}}) ·····〗",
-          "destPortalDeny": "〖Destination portal access denied ·····〗",
-          "destPortalDenyMissingGroup": "〖Destination portal access denied (not in {{group}}) ·····〗",
-          "destPortalWorkflow": "〖Destination portal managed by workflow ·····〗",
-          "destPortalDisabled": "〖Destination portal provisioning disabled ·····〗",
-          "destPortalUnknown": "〖Destination portal access evaluated on sync ·····〗",
-          "withdrawCoManagedInvitation": "〖Pending co-managed invitation withdrawn ·····〗",
-          "revokeCoManagedSeat": "〖Active co-managed seat revoked ·····〗",
-          "legacySeatReviewOne": "〖1 unlinked legacy co-managed seat flagged for manual review (left untouched) ·····〗",
-          "legacySeatReviewMany": "〖{{count}} unlinked legacy co-managed seats flagged for manual review (left untouched) ·····〗"
+          "sourcePortalRevoked": "〖Şȯŭřƈḗ ƥȯřŧȧŀ ȧƈƈḗşş řḗṽȯķḗḓ ············〗",
+          "sourcePortalInviteRevokedOne": "〖1 ƥḗƞḓīƞɠ ƥȯřŧȧŀ īƞṽīŧȧŧīȯƞ řḗṽȯķḗḓ ··············〗",
+          "sourcePortalInviteRevokedMany": "〖{{count}} ƥḗƞḓīƞɠ ƥȯřŧȧŀ īƞṽīŧȧŧīȯƞş řḗṽȯķḗḓ ··················〗",
+          "destPortalEnable": "〖Ḓḗşŧīƞȧŧīȯƞ ƥȯřŧȧŀ ȧƈƈḗşş ḗƞȧƀŀḗḓ ··············〗",
+          "destPortalEnableWithRole": "〖Ḓḗşŧīƞȧŧīȯƞ ƥȯřŧȧŀ ȧƈƈḗşş ḗƞȧƀŀḗḓ ({{role}}) ··················〗",
+          "destPortalDeny": "〖Ḓḗşŧīƞȧŧīȯƞ ƥȯřŧȧŀ ȧƈƈḗşş ḓḗƞīḗḓ ·············〗",
+          "destPortalDenyMissingGroup": "〖Ḓḗşŧīƞȧŧīȯƞ ƥȯřŧȧŀ ȧƈƈḗşş ḓḗƞīḗḓ (ƞȯŧ īƞ {{group}}) ·····················〗",
+          "destPortalWorkflow": "〖Ḓḗşŧīƞȧŧīȯƞ ƥȯřŧȧŀ ḿȧƞȧɠḗḓ ƀẏ ẇȯřķƒŀȯẇ ················〗",
+          "destPortalDisabled": "〖Ḓḗşŧīƞȧŧīȯƞ ƥȯřŧȧŀ ƥřȯṽīşīȯƞīƞɠ ḓīşȧƀŀḗḓ ················〗",
+          "destPortalUnknown": "〖Ḓḗşŧīƞȧŧīȯƞ ƥȯřŧȧŀ ȧƈƈḗşş ḗṽȧŀŭȧŧḗḓ ȯƞ şẏƞƈ ··················〗",
+          "withdrawCoManagedInvitation": "〖Ƥḗƞḓīƞɠ ƈȯ-ḿȧƞȧɠḗḓ īƞṽīŧȧŧīȯƞ ẇīŧħḓřȧẇƞ ················〗",
+          "revokeCoManagedSeat": "〖Ȧƈŧīṽḗ ƈȯ-ḿȧƞȧɠḗḓ şḗȧŧ řḗṽȯķḗḓ ············〗",
+          "legacySeatReviewOne": "〖1 ŭƞŀīƞķḗḓ ŀḗɠȧƈẏ ƈȯ-ḿȧƞȧɠḗḓ şḗȧŧ ƒŀȧɠɠḗḓ ƒȯř ḿȧƞŭȧŀ řḗṽīḗẇ (ŀḗƒŧ ŭƞŧȯŭƈħḗḓ) ·······························〗",
+          "legacySeatReviewMany": "〖{{count}} ŭƞŀīƞķḗḓ ŀḗɠȧƈẏ ƈȯ-ḿȧƞȧɠḗḓ şḗȧŧş ƒŀȧɠɠḗḓ ƒȯř ḿȧƞŭȧŀ řḗṽīḗẇ (ŀḗƒŧ ŭƞŧȯŭƈħḗḓ) ··································〗"
         },
         "outcomes": {
           "joins": {
-            "label": "〖Joins & returns ·····〗",
-            "description": "〖New contacts created, existing contacts linked, or returning inactive contacts re-enabled in this client. ·····〗",
-            "createdCount": "〖{{count}} new ·····〗",
-            "linkedCount": "〖{{count}} linked ·····〗",
-            "returnedCount": "〖{{count}} returning ·····〗",
-            "actionCreate": "〖New contact ·····〗",
-            "actionLink": "〖Link existing ·····〗",
-            "actionReturn": "〖Returning contact ·····〗"
+            "label": "〖Ĵȯīƞş & řḗŧŭřƞş ······〗",
+            "description": "〖Ƞḗẇ ƈȯƞŧȧƈŧş ƈřḗȧŧḗḓ, ḗẋīşŧīƞɠ ƈȯƞŧȧƈŧş ŀīƞķḗḓ, ȯř řḗŧŭřƞīƞɠ īƞȧƈŧīṽḗ ƈȯƞŧȧƈŧş řḗ-ḗƞȧƀŀḗḓ īƞ ŧħīş ƈŀīḗƞŧ. ··········································〗",
+            "createdCount": "〖{{count}} ƞḗẇ ······〗",
+            "linkedCount": "〖{{count}} ŀīƞķḗḓ ·······〗",
+            "returnedCount": "〖{{count}} řḗŧŭřƞīƞɠ ········〗",
+            "actionCreate": "〖Ƞḗẇ ƈȯƞŧȧƈŧ ·····〗",
+            "actionLink": "〖Ŀīƞķ ḗẋīşŧīƞɠ ······〗",
+            "actionReturn": "〖Řḗŧŭřƞīƞɠ ƈȯƞŧȧƈŧ ·······〗"
           },
           "updates": {
-            "label": "〖Updates ·····〗",
-            "description": "〖Already linked to this client with synchronized contact fields that will be updated. ·····〗"
+            "label": "〖Ŭƥḓȧŧḗş ···〗",
+            "description": "〖Ȧŀřḗȧḓẏ ŀīƞķḗḓ ŧȯ ŧħīş ƈŀīḗƞŧ ẇīŧħ şẏƞƈħřȯƞīẑḗḓ ƈȯƞŧȧƈŧ ƒīḗŀḓş ŧħȧŧ ẇīŀŀ ƀḗ ŭƥḓȧŧḗḓ. ··································〗"
           },
           "transfers": {
-            "label": "〖Transfers ·····〗",
-            "description": "〖Directory users moving between clients. Both sides of the move and any portal, invitation, or co-managed seat consequences are shown below. ·····〗",
-            "incomingCount": "〖{{count}} incoming ·····〗",
-            "outgoingCount": "〖{{count}} outgoing ·····〗"
+            "label": "〖Ŧřȧƞşƒḗřş ····〗",
+            "description": "〖Ḓīřḗƈŧȯřẏ ŭşḗřş ḿȯṽīƞɠ ƀḗŧẇḗḗƞ ƈŀīḗƞŧş. Ɓȯŧħ şīḓḗş ȯƒ ŧħḗ ḿȯṽḗ ȧƞḓ ȧƞẏ ƥȯřŧȧŀ, īƞṽīŧȧŧīȯƞ, ȯř ƈȯ-ḿȧƞȧɠḗḓ şḗȧŧ ƈȯƞşḗʠŭḗƞƈḗş ȧřḗ şħȯẇƞ ƀḗŀȯẇ. ························································〗",
+            "incomingCount": "〖{{count}} īƞƈȯḿīƞɠ ········〗",
+            "outgoingCount": "〖{{count}} ȯŭŧɠȯīƞɠ ········〗"
           },
           "exclusions": {
-            "label": "〖Exclusions ·····〗",
-            "description": "〖Previously linked contacts that no longer match this client or are excluded by directory filter rules. ·····〗",
-            "deactivatedCount": "〖{{count}} deactivated ·····〗",
-            "retainedCount": "〖{{count}} kept active ·····〗"
+            "label": "〖Ḗẋƈŀŭşīȯƞş ····〗",
+            "description": "〖Ƥřḗṽīȯŭşŀẏ ŀīƞķḗḓ ƈȯƞŧȧƈŧş ŧħȧŧ ƞȯ ŀȯƞɠḗř ḿȧŧƈħ ŧħīş ƈŀīḗƞŧ ȯř ȧřḗ ḗẋƈŀŭḓḗḓ ƀẏ ḓīřḗƈŧȯřẏ ƒīŀŧḗř řŭŀḗş. ·········································〗",
+            "deactivatedCount": "〖{{count}} ḓḗȧƈŧīṽȧŧḗḓ ·········〗",
+            "retainedCount": "〖{{count}} ķḗƥŧ ȧƈŧīṽḗ ·········〗"
           },
           "departures": {
-            "label": "〖Departures ·····〗",
-            "description": "〖Linked contacts whose Microsoft accounts are disabled or deleted. ·····〗"
+            "label": "〖Ḓḗƥȧřŧŭřḗş ····〗",
+            "description": "〖Ŀīƞķḗḓ ƈȯƞŧȧƈŧş ẇħȯşḗ Ḿīƈřȯşȯƒŧ ȧƈƈȯŭƞŧş ȧřḗ ḓīşȧƀŀḗḓ ȯř ḓḗŀḗŧḗḓ. ··························〗"
           },
           "unchanged": {
-            "label": "〖Unchanged ·····〗",
-            "description": "〖Already linked to this client with no synchronized changes. ·····〗"
+            "label": "〖Ŭƞƈħȧƞɠḗḓ ····〗",
+            "description": "〖Ȧŀřḗȧḓẏ ŀīƞķḗḓ ŧȯ ŧħīş ƈŀīḗƞŧ ẇīŧħ ƞȯ şẏƞƈħřȯƞīẑḗḓ ƈħȧƞɠḗş. ························〗"
           },
           "ambiguous": {
-            "label": "〖Needs a decision ·····〗",
-            "description": "〖Identities held for operator review due to multiple matching contacts or overlapping client rules. ·····〗"
+            "label": "〖Ƞḗḗḓş ȧ ḓḗƈīşīȯƞ ·······〗",
+            "description": "〖Īḓḗƞŧīŧīḗş ħḗŀḓ ƒȯř ȯƥḗřȧŧȯř řḗṽīḗẇ ḓŭḗ ŧȯ ḿŭŀŧīƥŀḗ ḿȧŧƈħīƞɠ ƈȯƞŧȧƈŧş ȯř ȯṽḗřŀȧƥƥīƞɠ ƈŀīḗƞŧ řŭŀḗş. ········································〗"
           },
-          "ownershipConflictBadge": "〖Ownership conflict ·····〗",
-          "localAmbiguousBadge": "〖Multiple matching contacts ·····〗",
-          "priorOwnerHeld": "〖Current ownership held unchanged for {{client}}. ·····〗"
+          "ownershipConflictBadge": "〖Ȯẇƞḗřşħīƥ ƈȯƞƒŀīƈŧ ········〗",
+          "localAmbiguousBadge": "〖Ḿŭŀŧīƥŀḗ ḿȧŧƈħīƞɠ ƈȯƞŧȧƈŧş ···········〗",
+          "priorOwnerHeld": "〖Ƈŭřřḗƞŧ ȯẇƞḗřşħīƥ ħḗŀḓ ŭƞƈħȧƞɠḗḓ ƒȯř {{client}}. ····················〗"
         },
         "transfers": {
-          "sourceDeactivate": "〖Source ({{client}}): contact will be marked inactive. ·····〗",
-          "sourceRetain": "〖Source ({{client}}): contact will remain active per client policy. ·····〗",
-          "destCreate": "〖Destination ({{client}}): new contact will be created. ·····〗",
-          "destLink": "〖Destination ({{client}}): existing contact will be linked. ·····〗",
-          "destAmbiguous": "〖Destination ({{client}}): multiple matching contacts found; transfer held for decision. ·····〗",
-          "destBlocked": "〖Destination ({{client}}): transfer blocked. ·····〗"
+          "sourceDeactivate": "〖Şȯŭřƈḗ ({{client}}): ƈȯƞŧȧƈŧ ẇīŀŀ ƀḗ ḿȧřķḗḓ īƞȧƈŧīṽḗ. ······················〗",
+          "sourceRetain": "〖Şȯŭřƈḗ ({{client}}): ƈȯƞŧȧƈŧ ẇīŀŀ řḗḿȧīƞ ȧƈŧīṽḗ ƥḗř ƈŀīḗƞŧ ƥȯŀīƈẏ. ···························〗",
+          "destCreate": "〖Ḓḗşŧīƞȧŧīȯƞ ({{client}}): ƞḗẇ ƈȯƞŧȧƈŧ ẇīŀŀ ƀḗ ƈřḗȧŧḗḓ. ······················〗",
+          "destLink": "〖Ḓḗşŧīƞȧŧīȯƞ ({{client}}): ḗẋīşŧīƞɠ ƈȯƞŧȧƈŧ ẇīŀŀ ƀḗ ŀīƞķḗḓ. ························〗",
+          "destAmbiguous": "〖Ḓḗşŧīƞȧŧīȯƞ ({{client}}): ḿŭŀŧīƥŀḗ ḿȧŧƈħīƞɠ ƈȯƞŧȧƈŧş ƒȯŭƞḓ; ŧřȧƞşƒḗř ħḗŀḓ ƒȯř ḓḗƈīşīȯƞ. ···································〗",
+          "destBlocked": "〖Ḓḗşŧīƞȧŧīȯƞ ({{client}}): ŧřȧƞşƒḗř ƀŀȯƈķḗḓ. ··················〗"
         },
         "exclusions": {
-          "deactivatedBadge": "〖Deactivated per policy ·····〗",
-          "retainedBadge": "〖Kept active for review ·····〗"
+          "deactivatedBadge": "〖Ḓḗȧƈŧīṽȧŧḗḓ ƥḗř ƥȯŀīƈẏ ·········〗",
+          "retainedBadge": "〖Ķḗƥŧ ȧƈŧīṽḗ ƒȯř řḗṽīḗẇ ·········〗"
         },
         "departures": {
-          "disabledBadge": "〖Disabled in Entra ·····〗",
-          "deletedBadge": "〖Deleted in Entra ·····〗"
+          "disabledBadge": "〖Ḓīşȧƀŀḗḓ īƞ Ḗƞŧřȧ ·······〗",
+          "deletedBadge": "〖Ḓḗŀḗŧḗḓ īƞ Ḗƞŧřȧ ·······〗"
         },
         "directorySections": {
-          "conflictsTitle": "〖Ownership conflicts ({{count}}) ·····〗",
-          "conflictsDescription": "〖These users match rules for more than one client. No ownership changes or new access grants will happen until the rules are disambiguated. ·····〗",
-          "unassignedTitle": "〖Unassigned users ({{count}}) ·····〗",
-          "deferredTitle": "〖Deferred due to incomplete directory data ({{count}}) ·····〗",
-          "deferredDescription": "〖Required directory facts were unavailable during this read. Affected users are deferred with zero inferred departures. ·····〗"
+          "conflictsTitle": "〖Ȯẇƞḗřşħīƥ ƈȯƞƒŀīƈŧş ({{count}}) ·············〗",
+          "conflictsDescription": "〖Ŧħḗşḗ ŭşḗřş ḿȧŧƈħ řŭŀḗş ƒȯř ḿȯřḗ ŧħȧƞ ȯƞḗ ƈŀīḗƞŧ. Ƞȯ ȯẇƞḗřşħīƥ ƈħȧƞɠḗş ȯř ƞḗẇ ȧƈƈḗşş ɠřȧƞŧş ẇīŀŀ ħȧƥƥḗƞ ŭƞŧīŀ ŧħḗ řŭŀḗş ȧřḗ ḓīşȧḿƀīɠŭȧŧḗḓ. ························································〗",
+          "unassignedTitle": "〖Ŭƞȧşşīɠƞḗḓ ŭşḗřş ({{count}}) ············〗",
+          "deferredTitle": "〖Ḓḗƒḗřřḗḓ ḓŭḗ ŧȯ īƞƈȯḿƥŀḗŧḗ ḓīřḗƈŧȯřẏ ḓȧŧȧ ({{count}}) ······················〗",
+          "deferredDescription": "〖Řḗʠŭīřḗḓ ḓīřḗƈŧȯřẏ ƒȧƈŧş ẇḗřḗ ŭƞȧṽȧīŀȧƀŀḗ ḓŭřīƞɠ ŧħīş řḗȧḓ. Ȧƒƒḗƈŧḗḓ ŭşḗřş ȧřḗ ḓḗƒḗřřḗḓ ẇīŧħ ẑḗřȯ īƞƒḗřřḗḓ ḓḗƥȧřŧŭřḗş. ················································〗"
         },
         "accessConsequences": {
-          "title": "〖Co-managed seat and invitation consequences ·····〗",
-          "withdrawInvitations": "〖Pending co-managed invitations to withdraw: {{count}} ·····〗",
-          "revokeSeats": "〖Active co-managed seats to revoke: {{count}} ·····〗",
-          "legacyReviews": "〖Unlinked legacy co-managed seats flagged for manual review (left untouched): {{count}} ·····〗",
-          "stateInvited": "〖Pending invitation ·····〗",
-          "stateActive": "〖Active seat ·····〗"
+          "title": "〖Ƈȯ-ḿȧƞȧɠḗḓ şḗȧŧ ȧƞḓ īƞṽīŧȧŧīȯƞ ƈȯƞşḗʠŭḗƞƈḗş ··················〗",
+          "withdrawInvitations": "〖Ƥḗƞḓīƞɠ ƈȯ-ḿȧƞȧɠḗḓ īƞṽīŧȧŧīȯƞş ŧȯ ẇīŧħḓřȧẇ: {{count}} ······················〗",
+          "revokeSeats": "〖Ȧƈŧīṽḗ ƈȯ-ḿȧƞȧɠḗḓ şḗȧŧş ŧȯ řḗṽȯķḗ: {{count}} ··················〗",
+          "legacyReviews": "〖Ŭƞŀīƞķḗḓ ŀḗɠȧƈẏ ƈȯ-ḿȧƞȧɠḗḓ şḗȧŧş ƒŀȧɠɠḗḓ ƒȯř ḿȧƞŭȧŀ řḗṽīḗẇ (ŀḗƒŧ ŭƞŧȯŭƈħḗḓ): {{count}} ···································〗",
+          "stateInvited": "〖Ƥḗƞḓīƞɠ īƞṽīŧȧŧīȯƞ ········〗",
+          "stateActive": "〖Ȧƈŧīṽḗ şḗȧŧ ·····〗"
         },
         "deferredReasons": {
-          "unknown_group_membership": "[YY Group membership unavailable YY]",
-          "incomplete_directory_read": "[YY Incomplete directory read YY]",
-          "incomplete_delta": "[YY Incomplete delta sync YY]",
-          "incomplete_user_facts": "[YY Incomplete user details YY]",
-          "unavailable_attribute": "[YY User attribute unavailable YY]",
-          "unknown_eligibility_group": "[YY Eligibility group unavailable YY]",
-          "fresh_read_required": "[YY Fresh directory read required YY]",
-          "fallback": "[YY Incomplete directory data YY]"
+          "unknown_group_membership": "〖Ɠřȯŭƥ ḿḗḿƀḗřşħīƥ ŭƞȧṽȧīŀȧƀŀḗ ············〗",
+          "incomplete_directory_read": "〖Īƞƈȯḿƥŀḗŧḗ ḓīřḗƈŧȯřẏ řḗȧḓ ··········〗",
+          "incomplete_delta": "〖Īƞƈȯḿƥŀḗŧḗ ḓḗŀŧȧ şẏƞƈ ·········〗",
+          "incomplete_user_facts": "〖Īƞƈȯḿƥŀḗŧḗ ŭşḗř ḓḗŧȧīŀş ··········〗",
+          "unavailable_attribute": "〖Ŭşḗř ȧŧŧřīƀŭŧḗ ŭƞȧṽȧīŀȧƀŀḗ ···········〗",
+          "unknown_eligibility_group": "〖Ḗŀīɠīƀīŀīŧẏ ɠřȯŭƥ ŭƞȧṽȧīŀȧƀŀḗ ············〗",
+          "fresh_read_required": "〖Ƒřḗşħ ḓīřḗƈŧȯřẏ řḗȧḓ řḗʠŭīřḗḓ ············〗",
+          "fallback": "〖Īƞƈȯḿƥŀḗŧḗ ḓīřḗƈŧȯřẏ ḓȧŧȧ ··········〗"
         }
       },
       "reconciliation": {
@@ -980,94 +980,94 @@
           "dismissed": "〖Ḓīşḿīşşḗḓ {{identity}}. Īŧ ẇīŀŀ ƞȯŧ ƈȯḿḗ ƀȧƈķ ȯƞ ŧħḗ ƞḗẋŧ şẏƞƈ. ··························〗",
           "resolvedExisting": "〖Řḗşȯŀṽḗḓ ʠŭḗŭḗ īŧḗḿ {{queueItemId}} ŧȯ ḗẋīşŧīƞɠ ƈȯƞŧȧƈŧ {{contactNameId}}. ······························〗",
           "resolvedNew": "〖Řḗşȯŀṽḗḓ ʠŭḗŭḗ īŧḗḿ {{queueItemId}} ƀẏ ƈřḗȧŧīƞɠ ƈȯƞŧȧƈŧ {{contactNameId}}. ······························〗",
-          "resolvedExistingNamed": "〖Linked {{identity}} to {{contact}}. ·····〗",
-          "resolvedNewNamed": "〖Created a new contact for {{identity}}. ·····〗"
+          "resolvedExistingNamed": "〖Ŀīƞķḗḓ {{identity}} ŧȯ {{contact}}. ··············〗",
+          "resolvedNewNamed": "〖Ƈřḗȧŧḗḓ ȧ ƞḗẇ ƈȯƞŧȧƈŧ ƒȯř {{identity}}. ················〗"
         },
         "title": "〖Ȧḿƀīɠŭȯŭş ḿȧŧƈħ ʠŭḗŭḗ ·········〗",
-        "unnamedPerson": "〖Directory user ·····〗",
-        "unnamedClient": "〖Mapped client ·····〗",
-        "selectedContactFallback": "〖selected contact ·····〗",
-        "scopedToNamedClient": "〖Existing contact options are limited to {{client}}. ·····〗",
+        "unnamedPerson": "〖Ḓīřḗƈŧȯřẏ ŭşḗř ······〗",
+        "unnamedClient": "〖Ḿȧƥƥḗḓ ƈŀīḗƞŧ ······〗",
+        "selectedContactFallback": "〖şḗŀḗƈŧḗḓ ƈȯƞŧȧƈŧ ·······〗",
+        "scopedToNamedClient": "〖Ḗẋīşŧīƞɠ ƈȯƞŧȧƈŧ ȯƥŧīȯƞş ȧřḗ ŀīḿīŧḗḓ ŧȯ {{client}}. ·····················〗",
         "filters": {
-          "all": "〖All ({{count}}) ·····〗",
-          "conflicts": "〖Ownership conflicts ({{count}}) ·····〗",
-          "access": "〖Unresolved access ({{count}}) ·····〗",
-          "incomplete": "〖Incomplete reconciliations ({{count}}) ·····〗",
-          "matches": "〖Contact matches ({{count}}) ·····〗"
+          "all": "〖Ȧŀŀ ({{count}}) ······〗",
+          "conflicts": "〖Ȯẇƞḗřşħīƥ ƈȯƞƒŀīƈŧş ({{count}}) ·············〗",
+          "access": "〖Ŭƞřḗşȯŀṽḗḓ ȧƈƈḗşş ({{count}}) ············〗",
+          "incomplete": "〖Īƞƈȯḿƥŀḗŧḗ řḗƈȯƞƈīŀīȧŧīȯƞş ({{count}}) ················〗",
+          "matches": "〖Ƈȯƞŧȧƈŧ ḿȧŧƈħḗş ({{count}}) ···········〗"
         },
         "sections": {
           "ownershipConflicts": {
-            "title": "〖Ownership conflicts ({{count}}) ·····〗",
-            "description": "〖These directory users matched more than one client rule. Existing ownership is held unchanged until rules or directory memberships are updated. ·····〗"
+            "title": "〖Ȯẇƞḗřşħīƥ ƈȯƞƒŀīƈŧş ({{count}}) ·············〗",
+            "description": "〖Ŧħḗşḗ ḓīřḗƈŧȯřẏ ŭşḗřş ḿȧŧƈħḗḓ ḿȯřḗ ŧħȧƞ ȯƞḗ ƈŀīḗƞŧ řŭŀḗ. Ḗẋīşŧīƞɠ ȯẇƞḗřşħīƥ īş ħḗŀḓ ŭƞƈħȧƞɠḗḓ ŭƞŧīŀ řŭŀḗş ȯř ḓīřḗƈŧȯřẏ ḿḗḿƀḗřşħīƥş ȧřḗ ŭƥḓȧŧḗḓ. ··························································〗"
           },
           "unresolvedAccess": {
-            "title": "〖Unresolved access items ({{count}}) ·····〗"
+            "title": "〖Ŭƞřḗşȯŀṽḗḓ ȧƈƈḗşş īŧḗḿş ({{count}}) ··············〗"
           },
           "incomplete": {
-            "title": "〖Incomplete reconciliations ({{count}}) ·····〗",
-            "description": "〖Cross-boundary portal and co-managed seat actions still pending completion or requiring operator attention. ·····〗"
+            "title": "〖Īƞƈȯḿƥŀḗŧḗ řḗƈȯƞƈīŀīȧŧīȯƞş ({{count}}) ················〗",
+            "description": "〖Ƈřȯşş-ƀȯŭƞḓȧřẏ ƥȯřŧȧŀ ȧƞḓ ƈȯ-ḿȧƞȧɠḗḓ şḗȧŧ ȧƈŧīȯƞş şŧīŀŀ ƥḗƞḓīƞɠ ƈȯḿƥŀḗŧīȯƞ ȯř řḗʠŭīřīƞɠ ȯƥḗřȧŧȯř ȧŧŧḗƞŧīȯƞ. ···········································〗"
           },
           "ambiguousMatches": {
-            "title": "〖Ambiguous contact matches ({{count}}) ·····〗"
+            "title": "〖Ȧḿƀīɠŭȯŭş ƈȯƞŧȧƈŧ ḿȧŧƈħḗş ({{count}}) ···············〗"
           }
         },
         "ownershipConflict": {
-          "badge": "〖Ownership conflict ·····〗",
-          "priorOwnerHeld": "〖Existing ownership held unchanged for {{client}}. ·····〗",
-          "competingClients": "〖Competing clients and matched rules ·····〗",
-          "correction": "〖Adjust the overlapping client partition rules or update this user's directory group membership or attributes, then preview and sync again. This item clears automatically once ownership is unique. ·····〗"
+          "badge": "〖Ȯẇƞḗřşħīƥ ƈȯƞƒŀīƈŧ ········〗",
+          "priorOwnerHeld": "〖Ḗẋīşŧīƞɠ ȯẇƞḗřşħīƥ ħḗŀḓ ŭƞƈħȧƞɠḗḓ ƒȯř {{client}}. ····················〗",
+          "competingClients": "〖Ƈȯḿƥḗŧīƞɠ ƈŀīḗƞŧş ȧƞḓ ḿȧŧƈħḗḓ řŭŀḗş ··············〗",
+          "correction": "〖Ȧḓĵŭşŧ ŧħḗ ȯṽḗřŀȧƥƥīƞɠ ƈŀīḗƞŧ ƥȧřŧīŧīȯƞ řŭŀḗş ȯř ŭƥḓȧŧḗ ŧħīş ŭşḗř'ş ḓīřḗƈŧȯřẏ ɠřȯŭƥ ḿḗḿƀḗřşħīƥ ȯř ȧŧŧřīƀŭŧḗş, ŧħḗƞ ƥřḗṽīḗẇ ȧƞḓ şẏƞƈ ȧɠȧīƞ. Ŧħīş īŧḗḿ ƈŀḗȧřş ȧŭŧȯḿȧŧīƈȧŀŀẏ ȯƞƈḗ ȯẇƞḗřşħīƥ īş ŭƞīʠŭḗ. ··············································································〗"
         },
         "legacySeats": {
-          "badge": "〖Legacy co-managed seat ·····〗",
-          "stateActive": "〖Active seat ·····〗",
-          "stateInvited": "〖Pending invitation ·····〗",
-          "untouchedReason": "〖Left untouched because this legacy seat has no verified contact link. Entra sync never revokes seats by email address. ·····〗",
-          "correction": "〖Review this user in Co-Managed IT settings and link the seat to a contact or revoke access manually if no longer entitled. ·····〗"
+          "badge": "〖Ŀḗɠȧƈẏ ƈȯ-ḿȧƞȧɠḗḓ şḗȧŧ ·········〗",
+          "stateActive": "〖Ȧƈŧīṽḗ şḗȧŧ ·····〗",
+          "stateInvited": "〖Ƥḗƞḓīƞɠ īƞṽīŧȧŧīȯƞ ········〗",
+          "untouchedReason": "〖Ŀḗƒŧ ŭƞŧȯŭƈħḗḓ ƀḗƈȧŭşḗ ŧħīş ŀḗɠȧƈẏ şḗȧŧ ħȧş ƞȯ ṽḗřīƒīḗḓ ƈȯƞŧȧƈŧ ŀīƞķ. Ḗƞŧřȧ şẏƞƈ ƞḗṽḗř řḗṽȯķḗş şḗȧŧş ƀẏ ḗḿȧīŀ ȧḓḓřḗşş. ················································〗",
+          "correction": "〖Řḗṽīḗẇ ŧħīş ŭşḗř īƞ ƈȯ-ḿȧƞȧɠḗḓ ĪŦ şḗŧŧīƞɠş ȧƞḓ ŀīƞķ ŧħḗ şḗȧŧ ŧȯ ȧ ƈȯƞŧȧƈŧ ȯř řḗṽȯķḗ ȧƈƈḗşş ḿȧƞŭȧŀŀẏ īƒ ƞȯ ŀȯƞɠḗř ḗƞŧīŧŀḗḓ. ·················································〗"
         },
         "portalConflicts": {
-          "badge": "〖Portal identity conflict ·····〗",
+          "badge": "〖Ƥȯřŧȧŀ īḓḗƞŧīŧẏ ƈȯƞƒŀīƈŧ ··········〗",
           "sources": {
-            "entraSync": "〖Entra sync ·····〗",
-            "microsoftSignIn": "〖Microsoft sign-in ·····〗"
+            "entraSync": "〖Ḗƞŧřȧ şẏƞƈ ····〗",
+            "microsoftSignIn": "〖Ḿīƈřȯşȯƒŧ şīɠƞ-īƞ ·······〗"
           },
           "reasons": {
-            "emailConflict": "〖Email address is already used by another account. ·····〗",
-            "oauthLinkConflict": "〖Microsoft sign-in identity is already linked to another account. ·····〗",
-            "contactConflict": "〖Multiple portal accounts are linked to this contact. ·····〗",
-            "roleConflict": "〖The configured default client portal role could not be resolved. ·····〗",
-            "signInConflict": "〖Microsoft sign-in details do not match the linked client contact. ·····〗"
+            "emailConflict": "〖Ḗḿȧīŀ ȧḓḓřḗşş īş ȧŀřḗȧḓẏ ŭşḗḓ ƀẏ ȧƞȯŧħḗř ȧƈƈȯŭƞŧ. ····················〗",
+            "oauthLinkConflict": "〖Ḿīƈřȯşȯƒŧ şīɠƞ-īƞ īḓḗƞŧīŧẏ īş ȧŀřḗȧḓẏ ŀīƞķḗḓ ŧȯ ȧƞȯŧħḗř ȧƈƈȯŭƞŧ. ··························〗",
+            "contactConflict": "〖Ḿŭŀŧīƥŀḗ ƥȯřŧȧŀ ȧƈƈȯŭƞŧş ȧřḗ ŀīƞķḗḓ ŧȯ ŧħīş ƈȯƞŧȧƈŧ. ·····················〗",
+            "roleConflict": "〖Ŧħḗ ƈȯƞƒīɠŭřḗḓ ḓḗƒȧŭŀŧ ƈŀīḗƞŧ ƥȯřŧȧŀ řȯŀḗ ƈȯŭŀḓ ƞȯŧ ƀḗ řḗşȯŀṽḗḓ. ··························〗",
+            "signInConflict": "〖Ḿīƈřȯşȯƒŧ şīɠƞ-īƞ ḓḗŧȧīŀş ḓȯ ƞȯŧ ḿȧŧƈħ ŧħḗ ŀīƞķḗḓ ƈŀīḗƞŧ ƈȯƞŧȧƈŧ. ··························〗"
           },
-          "correction": "〖Review the existing user account and client portal settings to resolve the account conflict, then sync again or have the user retry sign-in. ·····〗"
+          "correction": "〖Řḗṽīḗẇ ŧħḗ ḗẋīşŧīƞɠ ŭşḗř ȧƈƈȯŭƞŧ ȧƞḓ ƈŀīḗƞŧ ƥȯřŧȧŀ şḗŧŧīƞɠş ŧȯ řḗşȯŀṽḗ ŧħḗ ȧƈƈȯŭƞŧ ƈȯƞƒŀīƈŧ, ŧħḗƞ şẏƞƈ ȧɠȧīƞ ȯř ħȧṽḗ ŧħḗ ŭşḗř řḗŧřẏ şīɠƞ-īƞ. ························································〗"
         },
         "retainedExclusion": {
-          "badge": "〖Excluded contact kept active ·····〗",
-          "explanation": "〖This contact no longer matches the client's Entra sync scope, but remained active according to the client's exclusion policy. ·····〗",
-          "correction": "〖Deactivate the contact manually if they should no longer be active, update the client's rules, or dismiss this notice. ·····〗"
+          "badge": "〖Ḗẋƈŀŭḓḗḓ ƈȯƞŧȧƈŧ ķḗƥŧ ȧƈŧīṽḗ ············〗",
+          "explanation": "〖Ŧħīş ƈȯƞŧȧƈŧ ƞȯ ŀȯƞɠḗř ḿȧŧƈħḗş ŧħḗ ƈŀīḗƞŧ'ş Ḗƞŧřȧ şẏƞƈ şƈȯƥḗ, ƀŭŧ řḗḿȧīƞḗḓ ȧƈŧīṽḗ ȧƈƈȯřḓīƞɠ ŧȯ ŧħḗ ƈŀīḗƞŧ'ş ḗẋƈŀŭşīȯƞ ƥȯŀīƈẏ. ··················································〗",
+          "correction": "〖Ḓḗȧƈŧīṽȧŧḗ ŧħḗ ƈȯƞŧȧƈŧ ḿȧƞŭȧŀŀẏ īƒ ŧħḗẏ şħȯŭŀḓ ƞȯ ŀȯƞɠḗř ƀḗ ȧƈŧīṽḗ, ŭƥḓȧŧḗ ŧħḗ ƈŀīḗƞŧ'ş řŭŀḗş, ȯř ḓīşḿīşş ŧħīş ƞȯŧīƈḗ. ················································〗"
         },
         "triggers": {
-          "transfer": "〖Transfer ·····〗",
-          "departure": "〖Departure ·····〗",
-          "exclusion": "〖Exclusion ·····〗",
-          "overlap": "〖Ownership conflict ·····〗",
-          "join": "〖Join ·····〗",
-          "return": "〖Return ·····〗",
-          "sameOwner": "〖Update ·····〗"
+          "transfer": "〖Ŧřȧƞşƒḗř ····〗",
+          "departure": "〖Ḓḗƥȧřŧŭřḗ ····〗",
+          "exclusion": "〖Ḗẋƈŀŭşīȯƞ ····〗",
+          "overlap": "〖Ȯẇƞḗřşħīƥ ƈȯƞƒŀīƈŧ ········〗",
+          "join": "〖Ĵȯīƞ ··〗",
+          "return": "〖Řḗŧŭřƞ ···〗",
+          "sameOwner": "〖Ŭƥḓȧŧḗ ···〗"
         },
         "incomplete": {
-          "manualReviewBadge": "〖Manual review required ·····〗",
-          "statusInProgress": "〖In progress ·····〗",
-          "statusRetrying": "〖Retrying ·····〗",
-          "statusPending": "〖Pending ·····〗",
-          "phaseBlock": "〖Block old access ·····〗",
-          "phaseEnable": "〖Enable new access ·····〗",
-          "attempts": "〖Attempt {{count}} of {{max}} ·····〗",
-          "waitingOnBlockPhase": "〖Waiting for source access revocation to finish before enabling destination access. ·····〗",
-          "nextActionManual": "〖Automatic retries are exhausted. Inspect the error, fix the underlying account or arrangement issue, and re-run sync. ·····〗",
-          "nextActionAutomatic": "〖Reconciliation will retry automatically on the next sync pass. ·····〗",
+          "manualReviewBadge": "〖Ḿȧƞŭȧŀ řḗṽīḗẇ řḗʠŭīřḗḓ ·········〗",
+          "statusInProgress": "〖Īƞ ƥřȯɠřḗşş ·····〗",
+          "statusRetrying": "〖Řḗŧřẏīƞɠ ····〗",
+          "statusPending": "〖Ƥḗƞḓīƞɠ ···〗",
+          "phaseBlock": "〖Ɓŀȯƈķ ȯŀḓ ȧƈƈḗşş ·······〗",
+          "phaseEnable": "〖Ḗƞȧƀŀḗ ƞḗẇ ȧƈƈḗşş ·······〗",
+          "attempts": "〖Ȧŧŧḗḿƥŧ {{count}} ȯƒ {{max}} ············〗",
+          "waitingOnBlockPhase": "〖Ẇȧīŧīƞɠ ƒȯř şȯŭřƈḗ ȧƈƈḗşş řḗṽȯƈȧŧīȯƞ ŧȯ ƒīƞīşħ ƀḗƒȯřḗ ḗƞȧƀŀīƞɠ ḓḗşŧīƞȧŧīȯƞ ȧƈƈḗşş. ·································〗",
+          "nextActionManual": "〖Ȧŭŧȯḿȧŧīƈ řḗŧřīḗş ȧřḗ ḗẋħȧŭşŧḗḓ. Īƞşƥḗƈŧ ŧħḗ ḗřřȯř, ƒīẋ ŧħḗ ŭƞḓḗřŀẏīƞɠ ȧƈƈȯŭƞŧ ȯř ȧřřȧƞɠḗḿḗƞŧ īşşŭḗ, ȧƞḓ řḗ-řŭƞ şẏƞƈ. ···············································〗",
+          "nextActionAutomatic": "〖Řḗƈȯƞƈīŀīȧŧīȯƞ ẇīŀŀ řḗŧřẏ ȧŭŧȯḿȧŧīƈȧŀŀẏ ȯƞ ŧħḗ ƞḗẋŧ şẏƞƈ ƥȧşş. ·························〗",
           "effects": {
-            "portalAccess": "〖Client portal access reconciliation ·····〗",
-            "coManagedSeat": "〖Co-managed seat reconciliation ·····〗",
-            "pendingLinkPromotion": "〖Pending contact link promotion ·····〗"
+            "portalAccess": "〖Ƈŀīḗƞŧ ƥȯřŧȧŀ ȧƈƈḗşş řḗƈȯƞƈīŀīȧŧīȯƞ ··············〗",
+            "coManagedSeat": "〖Ƈȯ-ḿȧƞȧɠḗḓ şḗȧŧ řḗƈȯƞƈīŀīȧŧīȯƞ ············〗",
+            "pendingLinkPromotion": "〖Ƥḗƞḓīƞɠ ƈȯƞŧȧƈŧ ŀīƞķ ƥřȯḿȯŧīȯƞ ············〗"
           }
         }
       },
