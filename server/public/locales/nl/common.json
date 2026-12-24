@@ -1076,7 +1076,10 @@
       "downloadFailed": "Download mislukt",
       "linkNotAvailable": "Link niet beschikbaar",
       "linkExpired": "Deze deellink is verlopen.",
-      "downloadLimitReached": "De downloadlimiet is bereikt."
+      "downloadLimitReached": "De downloadlimiet is bereikt.",
+      "linkRevoked": "Deze deellink is ingetrokken.",
+      "linkInvalid": "Ongeldige deellink",
+      "fileNotFound": "Bestand niet gevonden"
     },
     "downloadStarted": "Download succesvol gestart!",
     "enterPassword": "Wachtwoord invoeren",

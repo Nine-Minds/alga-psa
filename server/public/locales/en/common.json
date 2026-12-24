@@ -464,7 +464,10 @@
       "downloadFailed": "Download failed",
       "linkNotAvailable": "Link not available",
       "linkExpired": "This share link has expired.",
-      "downloadLimitReached": "Download limit has been reached."
+      "downloadLimitReached": "Download limit has been reached.",
+      "linkRevoked": "This share link has been revoked.",
+      "linkInvalid": "Invalid share link",
+      "fileNotFound": "File not found"
     },
     "downloadStarted": "Download started successfully!",
     "enterPassword": "Enter password",

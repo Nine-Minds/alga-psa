@@ -1076,7 +1076,10 @@
       "downloadFailed": "Download fehlgeschlagen",
       "linkNotAvailable": "Link nicht verfügbar",
       "linkExpired": "Dieser Freigabelink ist abgelaufen.",
-      "downloadLimitReached": "Die Download-Grenze wurde erreicht."
+      "downloadLimitReached": "Die Download-Grenze wurde erreicht.",
+      "linkRevoked": "Dieser Freigabelink wurde widerrufen.",
+      "linkInvalid": "Ungültiger Freigabelink",
+      "fileNotFound": "Datei nicht gefunden"
     },
     "downloadStarted": "Download erfolgreich gestartet!",
     "enterPassword": "Passwort eingeben",

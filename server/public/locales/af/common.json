@@ -464,7 +464,10 @@
       "downloadFailed": "Aflaai het misluk",
       "linkNotAvailable": "Skakel nie beskikbaar nie",
       "linkExpired": "Hierdie deelskakel het verval.",
-      "downloadLimitReached": "Die aflaailimiet is bereik."
+      "downloadLimitReached": "Die aflaailimiet is bereik.",
+      "linkRevoked": "Hierdie deelskakel is herroep.",
+      "linkInvalid": "Ongeldige deelskakel",
+      "fileNotFound": "Lêer nie gevind nie"
     },
     "downloadStarted": "Die aflaai het suksesvol begin!",
     "enterPassword": "Voer wagwoord in",

@@ -382,7 +382,10 @@
       "downloadFailed": "Download non riuscito",
       "linkNotAvailable": "Link non disponibile",
       "linkExpired": "Questo link di condivisione è scaduto.",
-      "downloadLimitReached": "Il limite di download è stato raggiunto."
+      "downloadLimitReached": "Il limite di download è stato raggiunto.",
+      "linkRevoked": "Questo link di condivisione è stato revocato.",
+      "linkInvalid": "Link di condivisione non valido",
+      "fileNotFound": "File non trovato"
     },
     "downloadStarted": "Download avviato con successo!",
     "enterPassword": "Inserisci password",

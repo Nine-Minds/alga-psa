@@ -388,7 +388,10 @@
       "downloadFailed": "Pobieranie nie powiodło się",
       "linkNotAvailable": "Link niedostępny",
       "linkExpired": "Ten link udostępniania wygasł.",
-      "downloadLimitReached": "Osiągnięto limit pobierań."
+      "downloadLimitReached": "Osiągnięto limit pobierań.",
+      "linkRevoked": "Ten link udostępniania został unieważniony.",
+      "linkInvalid": "Nieprawidłowy link udostępniania",
+      "fileNotFound": "Nie znaleziono pliku"
     },
     "downloadStarted": "Pobieranie pomyślnie rozpoczęte!",
     "enterPassword": "Wprowadź hasło",

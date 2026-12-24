@@ -464,7 +464,10 @@
       "downloadFailed": "Nedladdningen misslyckades",
       "linkNotAvailable": "Länken är inte tillgänglig",
       "linkExpired": "Delningslänken har gått ut.",
-      "downloadLimitReached": "Gränsen för antal nedladdningar har nåtts."
+      "downloadLimitReached": "Gränsen för antal nedladdningar har nåtts.",
+      "linkRevoked": "Delningslänken har återkallats.",
+      "linkInvalid": "Ogiltig delningslänk",
+      "fileNotFound": "Filen hittades inte"
     },
     "downloadStarted": "Nedladdningen har startat",
     "enterPassword": "Ange lösenord",

@@ -41,6 +41,24 @@ function getFileIcon(mimeType: string): string {
   return 'file';
 }
 
+// The API's `error` text is English, for its log; the page words the reason itself.
+function shareErrorText(code: string | undefined, t: (key: string, fallback: string) => string): string {
+  switch (code) {
+    case 'invalid':
+      return t('share.errors.linkInvalid', 'Invalid share link');
+    case 'revoked':
+      return t('share.errors.linkRevoked', 'This share link has been revoked.');
+    case 'expired':
+      return t('share.errors.linkExpired', 'This share link has expired.');
+    case 'download_limit_reached':
+      return t('share.errors.downloadLimitReached', 'Download limit has been reached.');
+    case 'file_not_found':
+      return t('share.errors.fileNotFound', 'File not found');
+    default:
+      return t('share.errors.loadFailed', 'Failed to load share link');
+  }
+}
+
 function ShareLandingContent() {
   const { t } = useTranslation();
   // toLocaleString() with no locale follows the browser, not the app's.
@@ -68,7 +86,7 @@ function ShareLandingContent() {
         const data = await response.json();
 
         if (!response.ok) {
-          setError(data.error || t('share.errors.loadFailed', 'Failed to load share link'));
+          setError(shareErrorText(data.code, t));
           return;
         }
 

@@ -1076,7 +1076,10 @@
       "downloadFailed": "Échec du téléchargement",
       "linkNotAvailable": "Lien indisponible",
       "linkExpired": "Ce lien de partage a expiré.",
-      "downloadLimitReached": "La limite de téléchargements a été atteinte."
+      "downloadLimitReached": "La limite de téléchargements a été atteinte.",
+      "linkRevoked": "Ce lien de partage a été révoqué.",
+      "linkInvalid": "Lien de partage invalide",
+      "fileNotFound": "Fichier introuvable"
     },
     "downloadStarted": "Téléchargement démarré avec succès !",
     "enterPassword": "Saisir le mot de passe",
