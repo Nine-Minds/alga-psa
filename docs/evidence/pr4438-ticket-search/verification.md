@@ -2,48 +2,41 @@
 
 ## Review first
 
-Captain decision: with both `ALGA-2026-0002826` and `TICKET-ALGA-2026-0002826` loaded, unmarked `Ticket ALGA-2026-0002826` currently selects only the literal `TICKET-ALGA-2026-0002826` row. The repair preserves this behavior for captain sign-off.
+Captain decision: with both `ALGA-2026-0002826` and `TICKET-ALGA-2026-0002826` loaded, bare `Ticket ALGA-2026-0002826` selects only the literal `TICKET-ALGA-2026-0002826` row. The repair keeps this exact-literal precedence when both are loaded; if the literal row is absent, it resolves to ALGA. Explicit `Ticket #ALGA-2026-0002826` always selects ALGA. Please review this dual-row choice first.
 
-## Current repair
+## Repair behavior
 
-The helper stays pure, uses the existing shared identifier canonicalizer for both query and loaded ticket numbers, and preserves loaded-row portal filtering. It captures a hash before stripping a recognized label; the named-label boundary is `/^ticket(?:\s*:|\s+number\b\.?\s*|\s+no\b\.?\s*)/i`, so `Ticket No. #ABC123` is hash-marked while `TICKET NORTH-...` remains a literal identifier.
+`shared/ticketClients/ticketReferenceSearch.ts` parses at most one leading label through exclusive branches, canonicalizes separators only for ticket-number comparison, and resolves against the portal's loaded rows. A whitespace-delimited bare `Ticket` plus an alphanumeric identifier considers both the whole literal and stripped payload, preferring the exact literal if loaded. Immediate `TICKET-` identifiers keep their literal meaning. Literal `TICKET NO` and `TICKET NUMBER` references remain intact when followed by numeric identifiers.
 
-The matching rule is centralized in `resolveTicketNumberMatches`:
+Unmarked and bare `Ticket` numeric queries stay incremental. Hash-marked numeric queries require equality. Incomplete ALGA plus 1–10 digits remains incremental. Other mixed letter/digit identifiers require equality, including identifiers ending in a letter. Pure-letter searches remain incremental. Title, status, and priority continue case-insensitive substring matching on the once-trimmed query. The portal continues filtering loaded rows in the browser; MSP search and server queries are unchanged.
 
-- Existing complete-reference classifications require canonical equality.
-- Hash-marked references require equality, including short letter-prefixed and numeric IDs, except incomplete ALGA references matching `/^alga\d{1,10}$/i`.
-- Incomplete ALGA references, unmarked numeric fragments, and bare `Ticket <digits>` fragments under 11 canonical digits use substring matching, even with an exact numeric row present.
+The tracked plan files are present at `ee/docs/plans/2026-11-19-client-portal-ticket-search-number/{PRD.md,features.json,tests.json}`. Their existing implementation statuses are preserved. The board copies under `.alga-dev/plan/` were not changed.
 
-Title, status, and priority retain case-insensitive substring matching against the original trimmed query. MSP card 60496638 can reuse the helper without changing its current cleaner behavior.
+## Fresh verification
 
-## Focused verification on repaired source
-
-The following commands were run against repair commit `edc64165a5cc0702d2f4a566ab8bd62a596c18d6`, pushed to the existing PR branch. The documentation-only follow-up does not change the tested code.
+These results were run against code revision `a99ee2a763f14ab44a9288ab70239731ca65ad3d`; that commit contains the tested source and regression tests. Fresh full command output is linked here:
 
 | Command | Result |
 | --- | --- |
-| `cd shared && npx vitest run ticketClients/__tests__/ticketReferenceSearch.test.ts` | 1 file, 114 tests passed |
-| `cd packages/client-portal && npx vitest run --config vitest.config.ts src/components/tickets/ticketSearchPredicate.test.ts` | 1 file, 188 tests passed |
-| `cd packages/client-portal && npx vitest run src/components/tickets/TicketList.statusSources.contract.test.ts src/components/tickets/ClientAddTicket.visibility.test.tsx src/actions/client-portal-actions/client-tickets.visibility.test.ts` | 3 files, 33 tests passed |
-| `cd server && npx vitest run src/test/unit/searchIdentifier.test.ts` | 1 file, 6 tests passed |
-| `npx nx run-many -t typecheck -p @alga-psa/shared @alga-psa/client-portal` | Both workspace typechecks passed |
-| `npx nx build @alga-psa/client-portal` | Passed; 50 dependencies plus portal target, all 51 tasks satisfied from local Nx cache |
+| `cd shared && npx vitest run ticketClients/__tests__/ticketReferenceSearch.test.ts` | 1 file, 122 tests passed ([log](logs/shared-ticket-reference.log)) |
+| `cd packages/client-portal && npx vitest run --config vitest.config.ts src/components/tickets/ticketSearchPredicate.test.ts` | 1 file, 198 tests passed ([log](logs/portal-ticket-search.log)) |
+| `cd packages/client-portal && npx vitest run src/components/tickets/TicketList.statusSources.contract.test.ts src/components/tickets/ClientAddTicket.visibility.test.tsx src/actions/client-portal-actions/client-tickets.visibility.test.ts` | 3 files, 33 tests passed ([log](logs/portal-status-visibility.log)) |
+| `cd server && npx vitest run src/test/unit/searchIdentifier.test.ts` | 1 file, 6 tests passed ([log](logs/msp-identifier-cleaner.log)) |
+| `npx nx run-many -t typecheck -p @alga-psa/shared @alga-psa/client-portal` | Both workspace typechecks passed ([log](logs/typechecks.log)) |
+| `npx nx build @alga-psa/client-portal` | Passed across 51 targets; 13 targets used existing Nx cache outputs ([log](logs/client-portal-build.log)) |
 
-The shared and portal search suites cover the requested identities. Literal `TICKET NORTH-2026-0002826` is returned for all three spellings only when that row is loaded, and `RTH-2026-0002826` alone yields zero. Hash-marked `ABC123` selects only the exact short row alongside `ABC1234`, and `ABC1234` alone yields zero, including `Ticket No. #ABC123`. `Ticket No. #ALGA-2026-0002826` selects ALGA. `Ticket #ALGA-2026-000282` and `Ticket #ALGA-2026` find ALGA incrementally. `2826` and bare `Ticket 2826`, `Ticket 28-26`, and `Ticket 28 26` select all loaded number substrings; with numeric `2826` absent they still find ALGA. Hash-marked numeric spellings select only exact numeric row `2826` when present and zero rows when only ALGA is loaded. Portal row fixtures use distinct IDs and unrelated titles, statuses, and priorities. Existing padded email-paste and padded partial-title cases remain covered.
+The shared suite separately exercises parsing and canonicalization. Portal predicate tests assert row IDs with unrelated title, status, and priority values, including all five PRD acceptance forms, padded title text, status and priority, `2826`, `Ticket Number #ALGA-2026-0002826`, short `ABC123` versus `ABC1234`, literal TICKET NO/NUMBER identities, suffix-letter identifiers, and ALGA/TICKET-ALGA precedence and fallback.
 
-Focused command outputs are in [`logs/`](logs/): shared ticket reference, portal ticket search, portal status and visibility, MSP identifier cleaner, typechecks, and client-portal build. The test commands above ran directly in each package. An initial root-level Vitest invocation was invalid because the root config did not discover those explicitly named package tests; it produced no tests and is not counted as verification.
+The numeric-overlap matrix is covered through the portal predicate. For each of `2826`, `28 26`, and `28-26`, unmarked and bare `Ticket ` forms return only ALGA with the ALGA row alone and return both `alga` and `numeric` when row `2826` is added. `Ticket #` forms return zero with ALGA alone and only `numeric` with both rows.
 
-## Browser evidence and revision attribution
+## Browser evidence handoff
 
-The [current repair walkthrough](http://100.82.172.57:8174/evidence/fd09/walkthrough.webm) and [observed browser results](http://100.82.172.57:8174/evidence/fd09/browser-results.json) were captured at `fd09ed2555e0671d9f57931703f5ceb0da326152`. This evidence-only update leaves the recorded code unchanged. The browser used isolated 3826 and 3857 fixtures alongside exact ABC123 and ABC1234 fixtures. The NORTH and short hash references returned only the exact row when present and zero with only the lookalike loaded. The browser also confirmed named-label paste, labeled partial ALGA search, numeric overlap with and without the whole-number row, and recovery by entering the longer ticket's actual reference. The five-ticket baseline and empty search were restored.
+Prepare Human Review owns the new same-revision browser recording, observed row IDs in both numeric fixture states, fixture reset, and walkthrough link. That capture is **pending**. Unit, typecheck, and build results do not replace the live browser walkthrough.
 
-The [earlier e578 walkthrough](http://100.82.172.57:8174/evidence/e578/walkthrough.webm) was recorded at `e57869bc420e54232d1b0aff620843d93abf206f` before the NORTH and short hash repairs.
+## Historical evidence
 
-## Historical results
+The earlier walkthrough at `fd09ed2555e0671d9f57931703f5ceb0da326152` and its focused logs describe the then-tested repair, not this revision. The earlier walkthrough at `e57869bc420e54232d1b0aff620843d93abf206f` is also historical. Historical focused results include 95/125 shared/portal at `c52677a1dc0d9b234581b638ad5ea133eb2694d8`, 124/94 at `90cd75fc8d012c3f8ebac7c480ac796a24b2da84`, 94/63 at `9f60ecf9337985dce614342bd456cea3aa20391a`, 105/75 at `66ff825fa5672f8ff05a5483d01c567e11f2d116`, and 114/188 at `edc64165a5cc0702d2f4a566ab8bd62a596c18d6`. Those logs belong to their listed code SHAs and do not describe this repair. The fresh logs linked above are the current focused results.
 
-- The prior report’s 95 shared / 125 portal counts and 6 MSP cleaner tests were attributed to `c52677a1dc0d9b234581b638ad5ea133eb2694d8`; they describe that tested revision, not this repair.
-- The 124 portal / 94 shared results belong to `90cd75fc8d012c3f8ebac7c480ac796a24b2da84`.
-- The 94 portal / 63 shared results belong to `9f60ecf9337985dce614342bd456cea3aa20391a`.
-- The 105 portal / 75 shared results belong to `66ff825fa5672f8ff05a5483d01c567e11f2d116`.
+## Revision and external status
 
-External CI is separate from the builder execution: the PR is open at the pushed revision, and GitHub returned an empty `statusCheckRollup` when queried. No external CI result is available from that response.
+Tested repair code revision: `a99ee2a763f14ab44a9288ab70239731ca65ad3d`. PR #4438 push/head verification: pending. GitHub PR/CI status is tracked separately from local execution and will be recorded after the push. No new PR will be opened.
