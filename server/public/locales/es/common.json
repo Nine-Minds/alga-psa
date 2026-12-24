@@ -117,7 +117,7 @@
     "duplicate": "Duplicar",
     "openMenu": "Abrir menú",
     "confirmDeletion": "Confirmar eliminación",
-    "saving": "Guardando...",
+    "saving": "Guardando…",
     "print": "Imprimir",
     "printSelected_one": "Imprimir seleccionado ({{count}})",
     "printSelected_other": "Imprimir seleccionados ({{count}})",
@@ -148,7 +148,6 @@
   },
   "status": {
     "loading": "Cargando...",
-    "saving": "Guardando...",
     "processing": "Procesando...",
     "success": "Éxito",
     "error": "Error",
@@ -281,7 +280,7 @@
   },
   "tickets": {
     "responseSource": {
-      "clientPortal": "Recibido vía Portal de Cliente",
+      "clientPortal": "Recibido vía portal de cliente",
       "inboundEmail": "Recibido vía correo electrónico"
     },
     "origin": {
@@ -392,7 +391,7 @@
       "cleared": "Preferencia de idioma eliminada. Usando el idioma predeterminado...",
       "updating": "Actualizando preferencia de idioma...",
       "notSet": "Sin definir",
-      "notSetWithSource": "Sin definir (Usa {{source}}: {{languageName}} - {{locale}})",
+      "notSetWithSource": "Sin definir (usa {{source}}: {{languageName}} - {{locale}})",
       "source": {
         "client": "predeterminado de la empresa",
         "tenant": "predeterminado del inquilino",
@@ -478,7 +477,7 @@
         "addressLine3": "Dirección línea 3",
         "city": "Ciudad",
         "cityHelper": "Nombre de la ciudad (obligatorio)",
-        "stateProvince": "Estado/Provincia",
+        "stateProvince": "Estado/provincia",
         "stateProvinceHelper": "Nombre del estado o provincia",
         "postalCode": "Código postal",
         "postalCodeHelper": "Código postal o ZIP",
@@ -857,7 +856,6 @@
       "searchPlaceholder": "Buscar documentos...",
       "foldersLabel": "Carpetas",
       "folderHint": "en la carpeta \"{{folder}}\"",
-      "saving": "Guardando...",
       "selectDocument": "Seleccionar documento",
       "associateSelected": "Asociar selección",
       "errors": {
@@ -985,9 +983,7 @@
       "edit": "Editar",
       "upload": "Subir",
       "closePreview": "Cerrar vista previa",
-      "cancel": "Cancelar",
-      "save": "Guardar",
-      "saving": "Guardando..."
+      "cancel": "Cancelar"
     },
     "viewMode": {
       "grid": "Cuadrícula",
@@ -1076,7 +1072,6 @@
         },
         "actions": {
           "create": "Crear modelo",
-          "save": "Guardar cambios",
           "delete": "Eliminar modelo"
         }
       },
@@ -1138,7 +1133,6 @@
         },
         "actions": {
           "create": "Crear desencadenador",
-          "save": "Guardar cambios",
           "delete": "Eliminar desencadenador"
         },
         "triggerTypes": {
@@ -1368,9 +1362,9 @@
     "task": {
       "comments": {
         "title": "Comentarios",
-        "internal_only": "Solo Interno",
+        "internal_only": "Solo interno",
         "placeholder": "Agregar un comentario... Use @ para mencionar compañeros",
-        "add_comment": "Agregar Comentario",
+        "add_comment": "Agregar comentario",
         "no_comments": "Aún no hay comentarios. ¡Sé el primero en comentar!",
         "edited": "Editado",
         "error_creating": "No se pudo crear el comentario. Inténtelo de nuevo.",
@@ -1386,7 +1380,6 @@
     "inactive": "Inactivo",
     "loading": "Cargando...",
     "error": "Ocurrió un error",
-    "save": "Guardar",
     "cancel": "Cancelar",
     "delete": "Eliminar",
     "edit": "Editar",
@@ -1425,8 +1418,7 @@
     "deleteCommentConfirmation": "¿Está seguro de que desea eliminar este comentario? Esta acción no se puede deshacer.",
     "update": "Actualizar",
     "create": "Crear",
-    "replyComment": "Responder al comentario",
-    "saving": "Guardando..."
+    "replyComment": "Responder al comentario"
   },
   "enums": {
     "locale": {
@@ -2026,7 +2018,6 @@
       "setDefault": "Establecer como mi predeterminada",
       "clearDefault": "Quitar mi predeterminada",
       "copyLink": "Copiar enlace",
-      "saveChanges": "Guardar cambios",
       "saveChangesTo": "Guardar cambios en \"{{name}}\"",
       "saveAsNew": "Guardar como vista nueva…",
       "discardChanges": "Descartar cambios"

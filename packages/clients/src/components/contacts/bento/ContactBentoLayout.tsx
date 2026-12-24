@@ -19,6 +19,7 @@ import type { IClient, IContact, IDocument, IInteraction, ITag } from '@alga-psa
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import BackNav from '@alga-psa/ui/components/BackNav';
+import { useRecordCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { CallLink } from '@alga-psa/ui/components/CallLink';
@@ -274,6 +275,7 @@ export function ContactBentoLayout({
   // navigation when no provider is mounted.
   const openTicketDetails = useOptionalClientCrossFeature()?.openTicketDetails ?? null;
   const [contact, setContact] = useState(initialContact);
+  useRecordCrumb(contact.full_name);
   const [roleDraft, setRoleDraft] = useState(contact.role ?? '');
   const [isEditingRole, setIsEditingRole] = useState(false);
   const [notesDraft, setNotesDraft] = useState(contact.notes ?? '');
@@ -504,16 +506,14 @@ export function ContactBentoLayout({
 
   const hero = (
     <BentoTile id={`${id}-hero`} className="col-span-12">
-      <div className={`flex flex-col gap-2.5 ${quickView ? 'pr-8' : ''}`}>
-        {!quickView ? (
-          <div className="flex items-center" data-print-hide>
-            <div className="-ml-2 shrink-0">
-              <BackNav href="/msp/contacts" backTo="contacts" />
-            </div>
-          </div>
-        ) : null}
+      <div className={quickView ? 'pr-8' : undefined}>
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
           <div className="flex flex-wrap items-start gap-3 min-w-[min(100%,18rem)] flex-1">
+            {!quickView ? (
+              <div className="mt-1 shrink-0" data-print-hide>
+                <BackNav href="/msp/contacts" backTo="contacts" />
+              </div>
+            ) : null}
             <ContactAvatarUpload
               contactId={contact.contact_name_id}
               contactName={contact.full_name}

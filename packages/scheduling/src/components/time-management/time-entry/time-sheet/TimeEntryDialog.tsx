@@ -22,6 +22,7 @@ import {
   type TimeEntryBootstrapCommercialData,
 } from '../../../../actions/timeEntryActions';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { 
   ITimeEntry, 
   ITimeEntryWithWorkItem,
@@ -453,8 +454,8 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
 
   const hasExistingEntry = Boolean(existingEntries && existingEntries.length > 0);
   const title = hasExistingEntry
-    ? `${isEditable ? 'Edit' : 'View'} Time Entry for ${workItem.name}`
-    : `Add New Time Entry for ${workItem.name}`;
+    ? `${isEditable ? 'Edit' : 'View'} time entry for ${workItem.name}`
+    : `Add new time entry for ${workItem.name}`;
   // LEVERAGE: pattern payment-warning-banner — this duplicates the project-billing warning presentation because scheduling cannot import billing UI; extract through the cross-feature composition layer if another consumer appears.
   const [paymentWarningEmphasis, paymentWarningRest] = splitPaymentWarning(t(
     'workItemPicker.paymentWarning',
@@ -473,25 +474,21 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
           })}
         </span>
       )}
-      <div className="flex space-x-2">
-      <Button
-        id={`${id}-cancel-dialog-btn`}
-        onClick={handleCancel}
-        variant="outline"
-      >
-        {isEditable ? 'Cancel' : 'Close'}
-      </Button>
-      {isEditable && (
-        <Button
-          id={`${id}-save-dialog-btn`}
-          onClick={handleSave}
-          variant="default"
-          disabled={isSaving}
-        >
-          {isSaving ? 'Saving...' : 'Save'}
+      {isEditable ? (
+        <FormActions
+          id={id}
+          cancelId={`${id}-cancel-dialog-btn`}
+          saveId={`${id}-save-dialog-btn`}
+          mode={hasExistingEntry ? 'edit' : 'create'}
+          isSaving={isSaving}
+          onCancel={handleCancel}
+          onSave={handleSave}
+        />
+      ) : (
+        <Button id={`${id}-cancel-dialog-btn`} onClick={handleCancel} variant="outline">
+          {t('common:actions.close')}
         </Button>
       )}
-      </div>
     </div>
   );
   const content = (
@@ -666,7 +663,7 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
               await deleteTimeEntryAtIndex(deleteConfirmation.index);
             }
           }}
-          title="Delete Time Entry"
+          title="Delete time entry"
           message="Are you sure you want to delete this time entry?"
           confirmLabel="Delete"
           cancelLabel="Cancel"
@@ -682,10 +679,10 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
             onClose();
             setCloseConfirmation(false);
           }}
-          title="Discard Changes"
+          title="Discard changes"
           message="You have unsaved changes. Are you sure you want to discard them?"
           confirmLabel="Discard"
-          cancelLabel="Keep Editing"
+          cancelLabel="Keep editing"
         />
       )}
     </>

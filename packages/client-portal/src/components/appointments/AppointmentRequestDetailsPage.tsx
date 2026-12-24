@@ -77,7 +77,7 @@ export function AppointmentRequestDetailsPage() {
     {
       title:
         appointment?.service_name ||
-        t('details.title', 'Appointment Request Details'),
+        t('details.title', 'Appointment details'),
     },
     [appointment?.service_name, t],
   );
@@ -90,11 +90,11 @@ export function AppointmentRequestDetailsPage() {
       if (result.success && result.data) {
         setAppointment(result.data as unknown as AppointmentRequestDetails);
       } else {
-        setError(result.error || t('errors.loadFailed', 'Failed to load appointment details'));
+        setError(result.error || t('errors.loadFailed', 'Failed to load appointments. Please try again.'));
       }
     } catch (err) {
       console.error('Error loading appointment:', err);
-      setError(t('errors.loadFailed', 'Failed to load appointment details'));
+      setError(t('errors.loadFailed', 'Failed to load appointments. Please try again.'));
     } finally {
       setLoading(false);
     }
@@ -112,7 +112,7 @@ export function AppointmentRequestDetailsPage() {
     try {
       const result = await cancelAppointmentRequest({ appointment_request_id: appointmentRequestId });
       if (result.success) {
-        toast.success(t('messages.cancelSuccess', 'Appointment request cancelled'));
+        toast.success(t('messages.cancelSuccess', 'Appointment cancelled successfully.'));
         if (result.teamsMeetingWarning) {
           toast(t('cancel.teamsMeetingCleanupNotice', {
             defaultValue: 'The linked Microsoft Teams meeting is being cancelled; attendees will see it removed from their calendars shortly.',
@@ -121,17 +121,17 @@ export function AppointmentRequestDetailsPage() {
         setShowCancelConfirmation(false);
         loadAppointment();
       } else {
-        toast.error(result.error || t('messages.cancelFailed', 'Failed to cancel appointment'));
+        toast.error(result.error || t('messages.cancelFailed', 'Failed to cancel appointment. Please try again.'));
       }
     } catch (err) {
-      handleError(err, t('messages.cancelFailed', 'Failed to cancel appointment'));
+      handleError(err, t('messages.cancelFailed', 'Failed to cancel appointment. Please try again.'));
     }
   };
 
   const getStatusBadge = (status: AppointmentRequestDetails['status']) => {
     const variants: Record<AppointmentRequestDetails['status'], { variant: 'default' | 'primary' | 'success' | 'warning' | 'error'; label: string }> = {
-      pending: { variant: 'warning', label: t('status.pending', 'Pending') },
-      approved: { variant: 'success', label: t('status.approved', 'Approved') },
+      pending: { variant: 'warning', label: t('status.pending', 'Pending approval') },
+      approved: { variant: 'success', label: t('status.approved', 'Confirmed') },
       declined: { variant: 'error', label: t('status.declined', 'Declined') },
       cancelled: { variant: 'default', label: t('status.cancelled', 'Cancelled') }
     };
@@ -211,10 +211,10 @@ export function AppointmentRequestDetailsPage() {
   if (error || !appointment) {
     return (
       <div className="w-full">
-        <BackNav id="back-to-appointments-button" onBack={handleClose} backTo="appointments" className="mb-4" />
         <Card>
           <CardContent className="p-6">
             <div className="flex items-center gap-3 text-red-600">
+              <BackNav id="back-to-appointments-button" onBack={handleClose} backTo="appointments" />
               <AlertCircle className="h-6 w-6" />
               <p>{error || t('errors.notFound', 'Appointment request not found')}</p>
             </div>
@@ -234,16 +234,17 @@ export function AppointmentRequestDetailsPage() {
 
   return (
     <div className="w-full space-y-4">
-      <BackNav id="back-to-appointments-button" onBack={handleClose} backTo="appointments" />
-
       <Card>
         <CardContent className="p-6">
           <div className="space-y-6">
             {/* Header with status */}
             <div className="flex items-center justify-between">
-              <h1 className="text-2xl font-semibold text-[rgb(var(--color-text-900))]">
-                {appointment.service_name}
-              </h1>
+              <div className="flex min-w-0 items-start gap-3">
+                <BackNav id="back-to-appointments-button" onBack={handleClose} backTo="appointments" />
+                <h1 className="min-w-0 text-2xl font-semibold text-[rgb(var(--color-text-900))]">
+                  {appointment.service_name}
+                </h1>
+              </div>
               {getStatusBadge(appointment.status)}
             </div>
 
@@ -256,10 +257,10 @@ export function AppointmentRequestDetailsPage() {
             }`}>
               <div className="flex items-center gap-2">
                 <span className="text-sm font-medium">
-                  {appointment.status === 'approved' && t('details.statusApproved', 'Your appointment has been approved')}
-                  {appointment.status === 'pending' && t('details.statusPending', 'Your appointment request is being reviewed')}
-                  {appointment.status === 'declined' && t('details.statusDeclined', 'Your appointment request was declined')}
-                  {appointment.status === 'cancelled' && t('details.statusCancelled', 'This appointment request was cancelled')}
+                  {appointment.status === 'approved' && t('details.statusApproved', 'This appointment has been confirmed')}
+                  {appointment.status === 'pending' && t('details.statusPending', 'This appointment is pending approval')}
+                  {appointment.status === 'declined' && t('details.statusDeclined', 'This appointment request was declined')}
+                  {appointment.status === 'cancelled' && t('details.statusCancelled', 'This appointment was cancelled')}
                 </span>
               </div>
               {appointment.status === 'declined' && appointment.declined_reason && (
@@ -275,7 +276,7 @@ export function AppointmentRequestDetailsPage() {
                 <FileText className="h-5 w-5 text-gray-500 mt-0.5" />
                 <div className="flex-1">
                   <div className="text-sm font-medium text-gray-700">
-                    {t('details.reference', 'Reference Number')}
+                    {t('details.reference', 'Reference')}
                   </div>
                   <div className="text-sm font-mono text-gray-900">
                     {appointment.appointment_request_id.slice(0, 8).toUpperCase()}
@@ -287,14 +288,14 @@ export function AppointmentRequestDetailsPage() {
                 <Calendar className="h-5 w-5 text-gray-500 mt-0.5" />
                 <div className="flex-1">
                   <div className="text-sm font-medium text-gray-700">
-                    {t('details.dateTime', 'Date & Time')}
+                    {t('details.dateTime', 'Date & time')}
                   </div>
                   <div className="text-sm text-gray-900">
                     {formatRequestedDateTime(appointment.requested_date, appointment.requested_time, appointment.requester_timezone)}
                   </div>
                   <div className="text-sm text-gray-600 mt-1 flex items-center gap-1">
                     <Clock className="h-4 w-4" />
-                    {appointment.requested_duration} {t('table.minutes', 'minutes')}
+                    {appointment.requested_duration} {t('table.minutes', 'min')}
                   </div>
                 </div>
               </div>
@@ -304,7 +305,7 @@ export function AppointmentRequestDetailsPage() {
                   <ExternalLink className="h-5 w-5 text-gray-500 mt-0.5" />
                   <div className="flex-1">
                     <div className="text-sm font-medium text-gray-700">
-                      {t('details.teamsMeeting', 'Teams Meeting')}
+                      {t('details.teamsMeeting', 'Teams meeting')}
                     </div>
                     <Button
                       id="join-teams-meeting-client-portal"
@@ -313,7 +314,7 @@ export function AppointmentRequestDetailsPage() {
                       className="mt-2"
                     >
                       <ExternalLink className="h-4 w-4 mr-2" />
-                      {t('details.joinTeamsMeeting', 'Join Teams Meeting')}
+                      {t('details.joinTeamsMeeting', 'Join Teams meeting')}
                     </Button>
                     {renderOnlineMeetingArtifacts()}
                   </div>
@@ -325,7 +326,7 @@ export function AppointmentRequestDetailsPage() {
                   <User className="h-5 w-5 text-gray-500 mt-0.5" />
                   <div className="flex-1">
                     <div className="text-sm font-medium text-gray-700">
-                      {t('details.technician', 'Preferred Technician')}
+                      {t('details.technician', 'Assigned technician')}
                     </div>
                     <div className="text-sm text-gray-900">
                       {preferredTechnicianName}
@@ -339,7 +340,7 @@ export function AppointmentRequestDetailsPage() {
                   <FileText className="h-5 w-5 text-gray-500 mt-0.5" />
                   <div className="flex-1">
                     <div className="text-sm font-medium text-gray-700">
-                      {t('details.linkedTicket', 'Linked Ticket')}
+                      {t('details.linkedTicket', 'Linked ticket')}
                     </div>
                     <div className="text-sm text-gray-900">{appointment.ticket_title}</div>
                   </div>
@@ -399,7 +400,7 @@ export function AppointmentRequestDetailsPage() {
                   variant="destructive"
                   onClick={() => setShowCancelConfirmation(true)}
                 >
-                  {t('details.cancelButton', 'Cancel Request')}
+                  {t('details.cancelButton', 'Cancel appointment')}
                 </Button>
               </div>
             )}
@@ -412,11 +413,11 @@ export function AppointmentRequestDetailsPage() {
         isOpen={showCancelConfirmation}
         onClose={() => setShowCancelConfirmation(false)}
         onConfirm={handleCancelAppointment}
-        title={t('cancel.title', 'Cancel Appointment Request')}
+        title={t('cancel.title', 'Cancel appointment')}
         message={appointment.online_meeting_url
           ? t('cancel.messageWithTeamsWarning', 'Are you sure you want to cancel this appointment request? This action cannot be undone. This will also delete the Microsoft Teams meeting.')
           : t('cancel.message', 'Are you sure you want to cancel this appointment request? This action cannot be undone.')}
-        confirmLabel={t('cancel.confirm', 'Yes, Cancel')}
+        confirmLabel={t('cancel.confirm', 'Yes, cancel')}
         cancelLabel={tCommon('common.cancel', 'Cancel')}
       />
     </div>

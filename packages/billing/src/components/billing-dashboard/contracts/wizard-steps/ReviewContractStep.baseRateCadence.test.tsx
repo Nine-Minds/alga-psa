@@ -69,7 +69,7 @@ describe('ReviewContractStep base rate period', () => {
 
   it('client cadence names the client billing cycle, not "monthly"', () => {
     renderStep({ client_billing_cycle: 'quarterly' });
-    expect(baseRateText()).toContain('Recurring Base Rate:');
+    expect(baseRateText()).toContain('Recurring base rate:');
     expect(baseRateText()).toContain('$900.00');
     expect(baseRateText()).toContain('per client billing period (quarterly)');
     expect(baseRateText()).not.toContain('Monthly');

@@ -90,8 +90,8 @@
     "title": "Detalhes do trabalho",
     "jobId": "ID: {{id}}",
     "sections": {
-      "progress": "Progresso do Trabalho",
-      "metrics": "Métricas de Trabalho",
+      "progress": "Progresso do trabalho",
+      "metrics": "Métricas de trabalho",
       "history": "Histórico de trabalho"
     }
   },
@@ -139,7 +139,7 @@
     }
   },
   "page": {
-    "heading": "Monitoramento de Trabalho",
+    "heading": "Monitoramento de trabalho",
     "recentJobs": "Empregos recentes"
   },
   "errors": {

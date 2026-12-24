@@ -101,7 +101,7 @@ describe('MyRequestDetailPage', () => {
     expect(screen.getByText('Standard Access')).toBeInTheDocument();
     expect(screen.getByText('Yes')).toBeInTheDocument();
     const submittedAnswersSection = screen
-      .getByRole('heading', { name: 'Submitted Answers' })
+      .getByRole('heading', { name: 'Submitted answers' })
       .closest('section');
     expect(submittedAnswersSection).not.toBeNull();
     expect(within(submittedAnswersSection as HTMLElement).getByText('quote.pdf')).toBeInTheDocument();

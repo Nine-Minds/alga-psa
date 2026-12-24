@@ -200,7 +200,7 @@
       "poOverage": {
         "title": "Overschrijdingen van inkooporderlimieten",
         "description": "Het geselecteerde factuurtotaal is voorbij door {{amount}}.",
-        "batchDescription": "Eén of meer facturen zouden het geautoriseerde bedrag van een Inkooporder overschrijden. Wat wilt u doen?",
+        "batchDescription": "Eén of meer facturen zouden het geautoriseerde bedrag van een inkooporder overschrijden. Wat wilt u doen?",
         "batchItem": "{{clientName}}: voorbij door {{amount}}",
         "poNumber": "Inkooporder {{number}}",
         "allowOverages": "Overschrijdingen toestaan ​​(genereer alle facturen)",
@@ -381,7 +381,6 @@
       "addCharge": "Voeg kosten toe",
       "addDiscount": "Korting toevoegen",
       "generate": "Factuur genereren",
-      "saveChanges": "Wijzigingen opslaan",
       "processing": "Verwerken...",
       "generateSalesOrderInvoice": "Verkooporderfactuur genereren",
       "clearSalesOrderSource": "Bronverkooporder wissen",
@@ -989,7 +988,6 @@
       "refreshing": "Vernieuwen...",
       "statusRefreshed": "AlgaPay-statusvernieuwing in wachtrij geplaatst.",
       "markReconciled": "Als afgestemd markeren",
-      "reconciling": "Opslaan...",
       "reconciled": "AlgaPay-verschil als afgestemd gemarkeerd.",
       "renewAuthority": "Machtiging verlengen",
       "renewing": "Verlengen...",
@@ -1023,9 +1021,7 @@
   },
   "templateEditor": {
     "actions": {
-      "cancel": "Annuleren",
       "save": "Sjabloon opslaan",
-      "saving": "Opslaan...",
       "close": "Sluiten"
     },
     "titles": {
@@ -1222,7 +1218,7 @@
     "loading": "Gegevens van de ontvanger laden...",
     "summary": {
       "invoices_one": "{{count}}-factuur",
-      "invoices_other": "{{count}} Facturen",
+      "invoices_other": "{{count}} facturen",
       "readyToSend_one": "{{count}} klaar om te verzenden",
       "readyToSend_other": "{{count}} klaar om te verzenden",
       "missingEmail_one": "{{count}} ontbrekende e-mail",
@@ -1354,7 +1350,7 @@
       "rate": "Tarief",
       "amount": "Hoeveelheid",
       "salesOrder": "Verkooporder",
-      "cogsMargin": "Kostprijs / Marge"
+      "cogsMargin": "Kostprijs / marge"
     },
     "labels": {
       "contractSubtotal": "Contractsubtotaal:",
@@ -1432,7 +1428,7 @@
       "number": "PO-nummer",
       "authorized": "PO geautoriseerd",
       "consumed": "Verbruikte inkooporder (afgerond)",
-      "remaining": "PO Resterend"
+      "remaining": "PO resterend"
     }
   },
   "common": {
@@ -1445,7 +1441,6 @@
       "openMenu": "Menu openen",
       "refresh": "Vernieuwen",
       "retry": "Opnieuw proberen",
-      "save": "Opslaan",
       "search": "Zoeken"
     },
     "labels": {
@@ -2129,7 +2124,7 @@
             },
             "display": {
               "options": {
-                "flex": "Stapel (Flex)",
+                "flex": "Stapel (flex)",
                 "grid": "Raster"
               }
             }
@@ -2998,9 +2993,6 @@
     "sessionExpired": "Uw sessie is verlopen tijdens het laden van de factuurgegevens. Meld u opnieuw aan en laad de gegevens opnieuw.",
     "title": "Factuurgegevens",
     "description": "Bewerk de metagegevens van de conceptfactuur voordat u deze definitief maakt.",
-    "actions": {
-      "saving": "Opslaan..."
-    },
     "errors": {
       "invoiceNumberRequired": "Het factuurnummer is verplicht.",
       "invoiceDateRequired": "De factuurdatum is verplicht."
@@ -3028,7 +3020,7 @@
       "labelClass": "Klasse"
     },
     "values": {
-      "nameWithStandardSuffix": "{{name}} (Standaard)",
+      "nameWithStandardSuffix": "{{name}} (standaard)",
       "copyName": "{{name}} (Kopie)"
     },
     "toasts": {
@@ -3094,7 +3086,7 @@
       "salesOrder": "Verkooporder",
       "packingSlip": "Pakbon",
       "pickList": "Picklijst",
-      "workTag": "Werklabel / Label",
+      "workTag": "Werklabel / label",
       "stagingManifest": "Paklijst",
       "rmaReturnSlip": "RMA-retourbon"
     },
@@ -3227,9 +3219,7 @@
     "correct": "Corrigeer het doorgegeven aantal van {{quantity}} voor {{service}} ({{periodStart}} tot {{periodEnd}})",
     "report": "Geef een periodeaantal door voor {{service}} ({{periodStart}} tot {{periodEnd}})",
     "quantityLabel": "Periodeaantal voor {{service}}",
-    "saving": "Opslaan…",
-    "saveCorrection": "Correctie opslaan",
-    "save": "Opslaan"
+    "saveCorrection": "Correctie opslaan"
   },
   "draftInvoiceAdjustments": {
     "sessionExpired": "Uw sessie is verlopen tijdens het laden van factuuraanpassingen. Meld u opnieuw aan en laad deze factuur opnieuw.",

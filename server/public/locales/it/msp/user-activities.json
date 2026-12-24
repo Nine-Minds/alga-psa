@@ -112,10 +112,7 @@
     "documentTitleEdit": "Modifica documento",
     "documentTitleViewer": "Visualizzatore di documenti",
     "actions": {
-      "edit": "Modifica",
-      "cancel": "Annulla",
-      "save": "Salva",
-      "saving": "Salvataggio in corso..."
+      "edit": "Modifica"
     },
     "menu": {
       "openMenu": "Apri menu",

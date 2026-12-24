@@ -153,7 +153,7 @@ const QuotePreviewPanel: React.FC<QuotePreviewPanelProps> = ({
       <div className="p-6" ref={containerRef}>
         <div className="mb-4">
           <h3 className="text-lg font-semibold mb-2">
-            {t('quotePreview.title', { defaultValue: 'Quote Preview' })}
+            {t('quotePreview.title', { defaultValue: 'Quote preview' })}
           </h3>
           <CustomSelect
             id="quote-preview-layout-select"
@@ -176,7 +176,7 @@ const QuotePreviewPanel: React.FC<QuotePreviewPanelProps> = ({
         {isLoading ? (
           <div className="flex items-center justify-center h-64">
             <LoadingIndicator
-              text={t('quotePreview.loading', { defaultValue: 'Loading Preview...' })}
+              text={t('quotePreview.loading', { defaultValue: 'Loading preview...' })}
               spinnerProps={{ size: 'sm' }}
             />
           </div>
@@ -191,7 +191,7 @@ const QuotePreviewPanel: React.FC<QuotePreviewPanelProps> = ({
                   disabled={isActionLoading}
                   className="flex-1"
                 >
-                  {t('quotePreview.actions.openQuote', { defaultValue: 'Open Quote' })}
+                  {t('quotePreview.actions.openQuote', { defaultValue: 'Open quote' })}
                 </Button>
               )}
               {onDownload && (
@@ -216,7 +216,7 @@ const QuotePreviewPanel: React.FC<QuotePreviewPanelProps> = ({
               {previewHtml.documentHtml ? (
                 <PreviewSheetFrame
                   html={previewHtml.documentHtml}
-                  title={t('quotePreview.title', { defaultValue: 'Quote Preview' })}
+                  title={t('quotePreview.title', { defaultValue: 'Quote preview' })}
                   zoomMode="fit"
                   automationId="quote-preview-pages"
                 />

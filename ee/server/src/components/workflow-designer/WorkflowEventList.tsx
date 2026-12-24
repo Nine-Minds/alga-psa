@@ -439,7 +439,7 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
         )
       },
       {
-        title: t('eventList.table.columns.matchedRun', { defaultValue: 'Matched Run' }),
+        title: t('eventList.table.columns.matchedRun', { defaultValue: 'Matched run' }),
         dataIndex: 'matched_run_id',
         sortable: false,
         width: '160px',
@@ -597,7 +597,7 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
         <>
           <Card id="workflow-event-detail-panel" className="p-4 space-y-3">
             <div className="flex items-center justify-between">
-              <div className="text-sm font-semibold">{t('eventList.detail.title', { defaultValue: 'Event Detail' })}</div>
+              <div className="text-sm font-semibold">{t('eventList.detail.title', { defaultValue: 'Event detail' })}</div>
               <Button id="workflow-event-detail-close" variant="ghost" onClick={() => selectEvent(null)}>
                 {t('eventList.actions.close', { defaultValue: 'Close' })}
               </Button>

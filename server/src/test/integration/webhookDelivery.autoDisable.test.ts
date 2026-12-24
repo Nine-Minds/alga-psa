@@ -71,6 +71,7 @@ function buildKnexFactory(opts: {
   user: { email: string | null; first_name: string | null; last_name: string | null } | null;
 }) {
   const updateCalls: Array<Record<string, unknown>> = [];
+  const excludedStatuses: string[] = [];
 
   const factory = (table: string) => {
     if (table === 'webhook_deliveries') {
@@ -80,7 +81,10 @@ function buildKnexFactory(opts: {
           fn({ andWhere: () => chain });
           return chain;
         },
-        whereNotIn: () => chain,
+        whereNotIn: (_column: string, statuses: string[]) => {
+          excludedStatuses.push(...statuses);
+          return chain;
+        },
         orderBy: () => chain,
         select: () => chain,
         first: async () =>
@@ -135,7 +139,7 @@ function buildKnexFactory(opts: {
     throw new Error(`Unhandled table in test knex stub: ${table}`);
   };
 
-  return { factory, updateCalls };
+  return { factory, updateCalls, excludedStatuses };
 }
 
 describe('maybeAutoDisable (T028)', () => {
@@ -203,6 +207,16 @@ describe('maybeAutoDisable (T028)', () => {
 
     expect(factory.updateCalls).toHaveLength(0);
     expect(emailState.sendEmailMock).not.toHaveBeenCalled();
+  });
+
+  it('does not count deliveries that were never sent as failures', async () => {
+    const factory = buildKnexFactory({ firstFailureAttemptedAt: null, updateReturnsRow: true, user: null });
+    dbState.knexFactory = factory.factory;
+
+    await maybeAutoDisable(makeWebhook());
+
+    expect(factory.excludedStatuses).toEqual(expect.arrayContaining(['skipped_access', 'wait_expired']));
+    expect(factory.updateCalls).toHaveLength(0);
   });
 
   it('skips entirely when the webhook is already inactive or auto-disabled', async () => {

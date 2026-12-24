@@ -89,10 +89,10 @@ export default function PrefillFromTicketDialog({
   const [selectedTicketStatus, setSelectedTicketStatus] = useState('all');
   const [selectedPriority, setSelectedPriority] = useState('');
   const [statusOptions, setStatusOptions] = useState<SelectOption[]>([
-    { value: 'all', label: t('dialogs.prefillFromTicket.allStatuses', 'All Statuses') }
+    { value: 'all', label: t('dialogs.prefillFromTicket.allStatuses', 'All statuses') }
   ]);
   const [priorityOptions, setPriorityOptions] = useState<SelectOption[]>([
-    { value: 'all', label: t('dialogs.prefillFromTicket.allPriorities', 'All Priorities') }
+    { value: 'all', label: t('dialogs.prefillFromTicket.allPriorities', 'All priorities') }
   ]);
   const [filterOptionsLoaded, setFilterOptionsLoaded] = useState(false);
 
@@ -152,7 +152,7 @@ export default function PrefillFromTicketDialog({
           const fetchedStatuses: IStatus[] = statuses || [];
 
           setStatusOptions([
-            { value: 'all', label: t('dialogs.prefillFromTicket.allStatuses', 'All Statuses') },
+            { value: 'all', label: t('dialogs.prefillFromTicket.allStatuses', 'All statuses') },
             ...fetchedStatuses.map((status: IStatus): SelectOption => ({
               value: status.status_id!,
               label: status.name ?? ''
@@ -160,7 +160,7 @@ export default function PrefillFromTicketDialog({
           ]);
 
           setPriorityOptions([
-            { value: 'all', label: t('dialogs.prefillFromTicket.allPriorities', 'All Priorities') },
+            { value: 'all', label: t('dialogs.prefillFromTicket.allPriorities', 'All priorities') },
             ...(priorities || []).map((priority): SelectOption => ({
               value: priority.priority_id,
               label: priority.priority_name
@@ -274,7 +274,7 @@ export default function PrefillFromTicketDialog({
     <Dialog
       isOpen={open}
       onClose={() => onOpenChange(false)}
-      title={t('dialogs.prefillFromTicket.title', 'Prefill From Ticket')}
+      title={t('dialogs.prefillFromTicket.title', 'Prefill from ticket')}
       className="max-w-xl"
     >
       <DialogContent>
@@ -307,7 +307,7 @@ export default function PrefillFromTicketDialog({
             <div className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  {t('taskTicketLinks.assignedToLabel', 'Assigned To')}
+                  {t('taskTicketLinks.assignedToLabel', 'Assigned to')}
                 </label>
                 <UserPicker
                   value={selectedUser}
@@ -344,7 +344,7 @@ export default function PrefillFromTicketDialog({
                   value={selectedTicketStatus}
                   onValueChange={setSelectedTicketStatus}
                   options={statusOptions}
-                  placeholder={t('dialogs.prefillFromTicket.allStatuses', 'All Statuses')}
+                  placeholder={t('dialogs.prefillFromTicket.allStatuses', 'All statuses')}
                 />
               </div>
               <div>
@@ -355,7 +355,7 @@ export default function PrefillFromTicketDialog({
                   value={selectedPriority}
                   onValueChange={setSelectedPriority}
                   options={priorityOptions}
-                  placeholder={t('dialogs.prefillFromTicket.allPriorities', 'All Priorities')}
+                  placeholder={t('dialogs.prefillFromTicket.allPriorities', 'All priorities')}
                 />
               </div>
             </div>
@@ -435,7 +435,7 @@ export default function PrefillFromTicketDialog({
           {/* Ticket Select */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              {t('dialogs.prefillFromTicket.selectTicket', 'Select Ticket')}
+              {t('dialogs.prefillFromTicket.selectTicket', 'Select ticket')}
             </label>
             <TicketSelect
               options={filteredOptions}

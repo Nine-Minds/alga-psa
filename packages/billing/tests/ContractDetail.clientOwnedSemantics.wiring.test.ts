@@ -19,11 +19,11 @@ describe('Contract detail client-owned semantics wiring', () => {
   });
 
   it('T028: separates owner/assignment semantics from contract-header editing affordances', () => {
-    expect(detailSource).toContain('Contract Header');
-    expect(detailSource).toContain('Client Ownership');
-    expect(detailSource).toContain('Owner Client');
+    expect(detailSource).toContain('Contract header');
+    expect(detailSource).toContain('Client ownership');
+    expect(detailSource).toContain('Owner client');
     expect(detailSource).toContain("Live client status is controlled by the assignment lifecycle below.");
-    expect(detailSource).toContain("? t('contractDetail.headerCard.assignmentStatus', { defaultValue: 'Assignment Status' })");
+    expect(detailSource).toContain("? t('contractDetail.headerCard.assignmentStatus', { defaultValue: 'Assignment status' })");
     expect(detailSource).toContain(": t('common.labels.status', { defaultValue: 'Status' })}");
   });
 });

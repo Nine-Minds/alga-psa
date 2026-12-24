@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import type { ContactEmailAddressInput, ContactLocationInput, ContactPhoneNumberInput, ContactWorkArrangement, CreateContactInput, IClient, IContact, ITag } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { updateContact, getContactsByClient, getContactLocationCount, listInboundTicketDestinationOptions, getAllCountries, getTenantDefaultCountry, type ICountry, listContactPhoneTypeSuggestions, getCustomPhoneTypeUsageCount, deleteOrphanedPhoneTypes } from '@alga-psa/clients/actions';
@@ -370,7 +371,7 @@ const ContactDetailsEdit: React.FC<ContactDetailsEditProps> = ({
     <ReflectionContainer
       id={id}
       label={t('contactDetailsEdit.title', {
-        defaultValue: 'Edit Contact - {{name}}',
+        defaultValue: 'Edit contact - {{name}}',
         name: contact.full_name
       })}
     >
@@ -383,7 +384,7 @@ const ContactDetailsEdit: React.FC<ContactDetailsEditProps> = ({
         <div className="flex justify-between items-center mb-4">
           <h2 className="text-2xl font-semibold">
             {t('contactDetailsEdit.heading', {
-              defaultValue: 'Edit Contact: {{name}}',
+              defaultValue: 'Edit contact: {{name}}',
               name: contact.full_name
             })}
           </h2>
@@ -392,7 +393,7 @@ const ContactDetailsEdit: React.FC<ContactDetailsEditProps> = ({
           <tbody>
             <TableRow 
               id={`${id}-full-name`}
-              label={t('contactDetailsEdit.fields.fullName', { defaultValue: 'Full Name' })} 
+              label={t('contactDetailsEdit.fields.fullName', { defaultValue: 'Full name' })} 
               value={contact.full_name} 
               onChange={(value) => handleInputChange('full_name', value)} 
             />
@@ -607,20 +608,14 @@ const ContactDetailsEdit: React.FC<ContactDetailsEditProps> = ({
           cancelLabel={t('common.actions.cancel', { defaultValue: 'Cancel' })}
         />
         <DrawerFooter className="gap-4">
-          <Button
-            id={`${id}-cancel-button`}
-            variant="soft"
-            onClick={onCancel}
-          >
-            {t('common.actions.cancel', { defaultValue: 'Cancel' })}
-          </Button>
-          <Button
-            id={`${id}-save-button`}
-            variant="default"
-            onClick={handleSave}
-          >
-            {t('common.actions.save', { defaultValue: 'Save' })}
-          </Button>
+          <FormActions
+            id={id}
+            cancelId={`${id}-cancel-button`}
+            saveId={`${id}-save-button`}
+            mode="edit"
+            onCancel={onCancel}
+            onSave={handleSave}
+          />
         </DrawerFooter>
       </div>
     </ReflectionContainer>

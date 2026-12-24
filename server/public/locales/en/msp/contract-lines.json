@@ -2,17 +2,12 @@
   "common": {
     "actions": {
       "add": "Add",
-      "cancel": "Cancel",
       "configure": "Configure",
       "delete": "Delete",
       "edit": "Edit",
       "openMenu": "Open menu",
       "remove": "Remove",
-      "reset": "Reset",
-      "save": "Save",
-      "saveChanges": "Save Changes",
-      "saveChangesDirty": "Save Changes *",
-      "saving": "Saving..."
+      "reset": "Reset"
     },
     "errors": {
       "errorWithMessage": "Error: {{message}}"
@@ -31,7 +26,7 @@
   "configuration": {
     "fixed": {
       "basics": {
-        "billingFrequencyLabel": "Billing Frequency *",
+        "billingFrequencyLabel": "Billing frequency *",
         "billingFrequencyPlaceholder": "Select billing frequency",
         "billingTiming": {
           "options": {
@@ -40,11 +35,11 @@
           }
         },
         "billingTimingHelp": "Advance billing invoices the upcoming period at the start of each cycle.",
-        "billingTimingLabel": "Billing Timing *",
+        "billingTimingLabel": "Billing timing *",
         "billingTimingPlaceholder": "Select billing timing",
         "cadenceOwner": {
           "description": "Choose which schedule defines this recurring line's service periods.",
-          "label": "Cadence Owner",
+          "label": "Cadence owner",
           "options": {
             "client": {
               "description": "Use the client billing calendar so this recurring line stays aligned with the client's normal invoice cadence.",
@@ -57,17 +52,17 @@
           }
         },
         "description": "Name the contract line and choose how it should bill by default.",
-        "heading": "Contract Line Basics",
+        "heading": "Contract line basics",
         "invoiceLineDescriptionHelp": "Used verbatim as the invoice line text for this fixed fee. Leave empty to use the contract line name.",
-        "invoiceLineDescriptionLabel": "Invoice Line Description",
+        "invoiceLineDescriptionLabel": "Invoice line description",
         "invoiceLineDescriptionPlaceholder": "e.g. Monthly phone system maintenance per 2019 agreement",
-        "nameLabel": "Contract Line Name *",
-        "namePlaceholder": "e.g. Managed Support - Gold",
-        "invoiceLineSubtitleLabel": "Invoice Line Subtitle",
+        "nameLabel": "Contract line name *",
+        "namePlaceholder": "e.g. Managed support - Gold",
+        "invoiceLineSubtitleLabel": "Invoice line subtitle",
         "invoiceLineSubtitlePlaceholder": "e.g. Managed endpoint and backup services",
         "invoiceLineSubtitleHelp": "Shown as a muted second line under the title when this fixed line appears on an invoice."
       },
-      "cardTitle": "Edit Contract Line: {{name}} (Fixed)",
+      "cardTitle": "Edit contract line: {{name}} (fixed)",
       "errors": {
         "contractLineNotFoundOrInvalidType": "Contract line not found or invalid type.",
         "failedToLoadContractLineConfiguration": "Failed to load contract line configuration. Please try again.",
@@ -75,24 +70,24 @@
         "invalidContractLineTypeOrNotFound": "Invalid contract line type or contract line not found."
       },
       "services": {
-        "associatedCardTitle": "Associated Services"
+        "associatedCardTitle": "Associated services"
       },
       "settings": {
         "adjustForPartialPeriodsHelp": "Enable this when the recurring fee should scale to the covered portion of a service period if the contract starts or ends inside that period.",
-        "adjustForPartialPeriodsLabel": "Adjust for Partial Periods",
+        "adjustForPartialPeriodsLabel": "Adjust for partial periods",
         "baseRateHelp": "The total recurring fee for all fixed services combined",
-        "baseRateLabel": "Recurring Base Rate *",
+        "baseRateLabel": "Recurring base rate *",
         "billingCycleAlignment": {
           "options": {
-            "end": "End of Billing Cycle",
-            "prorated": "Proportional Coverage",
-            "start": "Start of Billing Cycle"
+            "end": "End of billing cycle",
+            "prorated": "Proportional coverage",
+            "start": "Start of billing cycle"
           }
         },
-        "billingCycleAlignmentLabel": "Billing Cycle Alignment",
+        "billingCycleAlignmentLabel": "Billing cycle alignment",
         "billingCycleAlignmentPlaceholder": "Select alignment",
         "description": "Define the recurring base rate and whether partial-period coverage should adjust the charge. Service allocations can be tuned once the line is active.",
-        "heading": "Fixed Fee Settings"
+        "heading": "Fixed fee settings"
       },
       "validation": {
         "baseRateRequiredForFixedLines": "Base rate is required for fixed lines",
@@ -103,16 +98,16 @@
     },
     "hourly": {
       "actions": {
-        "saveConfiguration": "Save Configuration"
+        "saveConfiguration": "Save configuration"
       },
       "basics": {
-        "billingFrequencyLabel": "Billing Frequency *",
+        "billingFrequencyLabel": "Billing frequency *",
         "billingFrequencyPlaceholder": "Select billing frequency",
-        "cardTitle": "Edit Contract Line: {{name}} (Hourly)",
+        "cardTitle": "Edit contract line: {{name}} (hourly)",
         "description": "Name the contract line and choose how it should bill by default.",
-        "heading": "Contract Line Basics",
-        "nameLabel": "Contract Line Name *",
-        "namePlaceholder": "e.g. Time & Materials Support",
+        "heading": "Contract line basics",
+        "nameLabel": "Contract line name *",
+        "namePlaceholder": "e.g. Time & materials support",
         "validation": {
           "billingFrequency": "Billing frequency",
           "contractLineName": "Contract line name"
@@ -129,28 +124,28 @@
       },
       "planWideSettings": {
         "afterHours": {
-          "enableLabel": "Enable After-Hours Rate Multiplier",
+          "enableLabel": "Enable after-hours rate multiplier",
           "multiplierHelp": "Multiplier for non-business hours (e.g., 1.5x).",
-          "multiplierLabel": "After-Hours Multiplier",
+          "multiplierLabel": "After-hours multiplier",
           "multiplierPlaceholder": "1.5",
-          "tooltip": "Apply a multiplier to the standard hourly rate for work performed outside of defined business hours (requires Business Hours configuration)."
+          "tooltip": "Apply a multiplier to the standard hourly rate for work performed outside of defined business hours (requires Business hours configuration)."
         },
         "overtime": {
-          "enableLabel": "Enable Overtime Rates",
+          "enableLabel": "Enable overtime rates",
           "rateHelp": "Rate applied after threshold.",
           "thresholdHelp": "Hours before OT applies.",
-          "thresholdLabel": "Overtime Threshold (hrs/period)",
+          "thresholdLabel": "Overtime threshold (hrs/period)",
           "thresholdPlaceholder": "40",
           "tooltip": "Apply a different rate when total hours worked within the contract line's billing period exceed a specified threshold."
         },
-        "trigger": "Contract Line Hourly Settings (Overtime, After-Hours)"
+        "trigger": "Contract line hourly settings (overtime, after-hours)"
       },
       "services": {
-        "cardTitle": "Service Rates & Settings",
+        "cardTitle": "Service rates & settings",
         "emptyState": "No services are currently associated with this contract line.",
         "fallbackServiceName": "Service ID: {{id}}",
-        "manageCardTitle": "Manage Contract Line Services",
-        "nonHourlyServiceMessage": "This service (Billing Method: {{method}}) cannot be configured with specific hourly rates on this plan."
+        "manageCardTitle": "Manage contract line services",
+        "nonHourlyServiceMessage": "This service (Billing method: {{method}}) cannot be configured with specific hourly rates on this plan."
       },
       "validation": {
         "afterHoursMultiplierMinOne": "After hours multiplier must be at least 1",
@@ -160,16 +155,16 @@
     },
     "usage": {
       "actions": {
-        "saveAllConfigurations": "Save All Configurations"
+        "saveAllConfigurations": "Save all configurations"
       },
       "basics": {
-        "billingFrequencyLabel": "Billing Frequency *",
+        "billingFrequencyLabel": "Billing frequency *",
         "billingFrequencyPlaceholder": "Select billing frequency",
-        "cardTitle": "Edit Contract Line: {{name}} (Usage)",
+        "cardTitle": "Edit contract line: {{name}} (usage)",
         "description": "Name the contract line and choose how it should bill by default.",
-        "heading": "Contract Line Basics",
-        "nameLabel": "Contract Line Name *",
-        "namePlaceholder": "e.g. Usage-Based Services",
+        "heading": "Contract line basics",
+        "nameLabel": "Contract line name *",
+        "namePlaceholder": "e.g. Usage-based services",
         "validation": {
           "billingFrequency": "Billing frequency",
           "contractLineName": "Contract line name"
@@ -181,21 +176,21 @@
         "failedToSaveOneOrMoreServiceConfigurations": "Failed to save one or more service configurations. Please check the details and try again.",
         "invalidPlanTypeOrNotFound": "Invalid plan type or plan not found.",
         "noChangesDetected": "No changes detected to save.",
-        "validationErrorDetails": "Validation Error: {{details}}",
+        "validationErrorDetails": "Validation error: {{details}}",
         "validationErrorsInModifiedServices": "Cannot save, validation errors exist in the modified services."
       },
       "services": {
         "emptyStateWithHelper": "No services are currently associated with this contract line. Add services below to configure their pricing.",
         "fallbackServiceName": "Service ID: {{id}}",
         "loadingConfiguration": "Loading configuration...",
-        "manageCardTitle": "Manage Contract Line Services",
-        "pricingCardTitle": "Service Pricing",
+        "manageCardTitle": "Manage contract line services",
+        "pricingCardTitle": "Service pricing",
         "summary": {
           "defaultUnit": "Unit",
           "loading": "Loading...",
-          "notSet": "Not Set",
+          "notSet": "Not set",
           "ratePerUnit": "{{rate}} / {{unit}}",
-          "tieredPricing": "Tiered Pricing ({{count}} tiers)"
+          "tieredPricing": "Tiered pricing ({{count}} tiers)"
         }
       },
       "validation": {
@@ -204,8 +199,8 @@
         "firstTierStartsAtZero": "The first tier must start from 0.",
         "minimumUsageNonNegative": "Minimum usage cannot be negative.",
         "onlyLastTierUnlimited": "Only the last tier can have an unlimited upper bound.",
-        "tierGap": "Gap detected between Tier {{tier1}} and Tier {{tier2}}.",
-        "tierOverlap": "Tier {{tier1}} overlaps with Tier {{tier2}}.",
+        "tierGap": "Gap detected between tier {{tier1}} and tier {{tier2}}.",
+        "tierOverlap": "Tier {{tier1}} overlaps with tier {{tier2}}.",
         "tierRatesNonNegative": "Tier rates cannot be negative.",
         "tiersRequiredWhenTieredOn": "At least one tier is required when tiered pricing is enabled.",
         "tierUpperBound": "Tier {{tier}}: Upper bound must be >= lower bound.",
@@ -216,12 +211,11 @@
   "dialog": {
     "actions": {
       "cancel": "Cancel",
-      "createPreset": "Create Contract Line Preset",
-      "saving": "Saving...",
-      "updatePreset": "Update Contract Line Preset"
+      "createPreset": "Create contract line preset",
+      "updatePreset": "Update contract line preset"
     },
     "basics": {
-      "billingFrequencyLabel": "Billing Frequency *",
+      "billingFrequencyLabel": "Billing frequency *",
       "billingFrequencyPlaceholder": "Select billing frequency",
       "billingTiming": {
         "options": {
@@ -229,18 +223,18 @@
           "arrears": "Arrears - invoice after the period closes"
         }
       },
-      "billingTimingLabel": "Billing Timing *",
+      "billingTimingLabel": "Billing timing *",
       "billingTimingPlaceholder": "Select billing timing",
       "description": "Create a reusable template that can be quickly added to contracts or contract templates. Define the billing model, services, and default rates that will be copied when this preset is used.",
-      "heading": "Contract Line Preset Basics",
-      "nameLabel": "Contract Line Preset Name *",
-      "namePlaceholder": "e.g. Managed Support - Gold"
+      "heading": "Contract line preset basics",
+      "nameLabel": "Contract line preset name *",
+      "namePlaceholder": "e.g. Managed support - Gold"
     },
     "billingModel": {
       "cards": {
         "fixed": {
           "description": "Charge a flat amount every billing period.",
-          "title": "Fixed Fee"
+          "title": "Fixed fee"
         },
         "hourly": {
           "description": "Bill based on approved time entries and hourly overlays.",
@@ -248,11 +242,11 @@
         },
         "usage": {
           "description": "Invoice for units consumed such as devices or licenses.",
-          "title": "Usage-Based"
+          "title": "Usage-based"
         }
       },
       "description": "Select the billing behavior that fits this offering. Services and overlays can be attached once the line exists.",
-      "heading": "Choose a Billing Model *",
+      "heading": "Choose a billing model *",
       "timingHelp": {
         "fixed": "Advance billing invoices the upcoming period at the cycle start.",
         "nonFixed": "Hourly and usage-based lines always bill in arrears."
@@ -266,65 +260,65 @@
       "saveFailed": "Failed to save contract line preset"
     },
     "fixed": {
-      "addItem": "Add Item",
+      "addItem": "Add item",
       "adjustForPartialPeriodsHelp": "When enabled, the recurring fee scales to the covered portion of a service period when the contract starts or ends inside that period.",
-      "adjustForPartialPeriodsLabel": "Adjust for Partial Periods",
+      "adjustForPartialPeriodsLabel": "Adjust for partial periods",
       "alertBody": "The contract line's base rate is the billed amount. You can also attach products here; product quantities are billed as units, while fixed-fee service quantities are used for tax allocation only.",
-      "alertTitle": "Fixed Fee Services:",
+      "alertTitle": "Fixed fee services:",
       "baseRateHelp": "Suggested recurring fee for all fixed services. Can be overridden when adding this preset to a contract.",
-      "baseRateLabel": "Recurring Base Rate (Optional)",
+      "baseRateLabel": "Recurring base rate (optional)",
       "description": "Set up services that are billed at a fixed recurring rate, regardless of usage.",
-      "emptyState": "No fixed fee items added yet. Click \"Add Item\" above to get started.",
-      "heading": "Fixed Fee Services",
+      "emptyState": "No fixed fee items added yet. Click \"Add item\" above to get started.",
+      "heading": "Fixed fee services",
       "itemLabel": "Item {{index}}",
       "selectItemPlaceholder": "Select an item",
-      "servicesAndProducts": "Services & Products",
+      "servicesAndProducts": "Services & products",
       "recurringQuantity": "Recurring quantity",
       "unitRateOptional": "Optional. Leave the unit rate empty to use this service's catalog price in the client's currency when a line is created from this preset.",
       "alertUnits": "To bill a service per seat or unit instead, choose recurring quantity pricing for it: it is billed quantity × unit rate every period and is not part of the base rate."
     },
     "hourly": {
-      "addHourlyService": "Add Hourly Service",
+      "addHourlyService": "Add hourly service",
       "alertBody": "These services are billed based on actual time tracked. Each time entry will be multiplied by the hourly rate to calculate the invoice amount.",
-      "alertTitle": "What are Hourly Services?",
-      "description": "Configure services that are billed based on time tracked. Perfect for T&M (Time & Materials) work.",
-      "emptyState": "No hourly services added yet. Click \"Add Hourly Service\" above to get started.",
+      "alertTitle": "What are hourly services?",
+      "description": "Configure services that are billed based on time tracked. Perfect for T&M (time & materials) work.",
+      "emptyState": "No hourly services added yet. Click \"Add hourly service\" above to get started.",
       "enterHourlyRate": "Enter hourly rate",
-      "heading": "Hourly Services",
-      "hourlyRateLabel": "Hourly Rate",
+      "heading": "Hourly services",
+      "hourlyRateLabel": "Hourly rate",
       "hourlyRateSummary": "{{rate}}/hour",
       "minimumBillableTimeHelp": "e.g., 15 minutes - any time entry less than this will be rounded up",
-      "minimumBillableTimeLabel": "Minimum Billable Time (minutes)",
+      "minimumBillableTimeLabel": "Minimum billable time (minutes)",
       "minutesPlaceholder": "15",
       "recommendBucketLabel": "Recommend bucket of hours",
       "roundUpToNearestHelp": "e.g., 15 minutes - time entries will be rounded up to the nearest interval",
-      "roundUpToNearestLabel": "Round Up To Nearest (minutes)",
+      "roundUpToNearestLabel": "Round up to nearest (minutes)",
       "selectServicePlaceholder": "Select a service",
       "serviceLabel": "Service {{index}}",
-      "servicesHeading": "Hourly Services"
+      "servicesHeading": "Hourly services"
     },
     "title": {
-      "add": "Add Contract Line Preset",
-      "edit": "Edit Contract Line Preset"
+      "add": "Add contract line preset",
+      "edit": "Edit contract line preset"
     },
     "usage": {
-      "addUsageService": "Add Usage-Based Service",
+      "addUsageService": "Add usage-based service",
       "alertBody": "These services are billed based on actual consumption or usage metrics. Each unit consumed will be multiplied by the unit rate to calculate the invoice amount.",
-      "alertTitle": "What are Usage-Based Services?",
+      "alertTitle": "What are usage-based services?",
       "defaultUnit": "unit",
       "defaultUnits": "units",
       "description": "Configure services that are billed based on usage or consumption.",
-      "emptyState": "No usage-based services added yet. Click \"Add Usage-Based Service\" above to get started.",
+      "emptyState": "No usage-based services added yet. Click \"Add usage-based service\" above to get started.",
       "enterUnitRate": "Enter unit rate",
-      "heading": "Usage-Based Services",
-      "ratePerUnitLabel": "Rate per Unit",
+      "heading": "Usage-based services",
+      "ratePerUnitLabel": "Rate per unit",
       "rateSummary": "{{rate}}/{{unit}}",
       "recommendBucketLabel": "Recommend bucket of consumption",
       "searchServicesPlaceholder": "Search services...",
       "serviceLabel": "Service {{index}}",
-      "servicesHeading": "Usage-Based Services",
+      "servicesHeading": "Usage-based services",
       "unitOfMeasureHelp": "e.g., GB, API call, transaction",
-      "unitOfMeasureLabel": "Unit of Measure",
+      "unitOfMeasureLabel": "Unit of measure",
       "unitOfMeasurePlaceholder": "e.g., GB, API call, user"
     },
     "validation": {
@@ -346,8 +340,8 @@
     "bucketConfig": {
       "labels": {
         "allowRollover": "Allow unused {{units}} to roll over",
-        "overageRatePerUnit": "Overage Rate per {{unit}}",
-        "totalInBucket": "Total {{units}} in Bucket"
+        "overageRatePerUnit": "Overage rate per {{unit}}",
+        "totalInBucket": "Total {{units}} in bucket"
       },
       "placeholders": {
         "overageRate": "Enter overage rate",
@@ -364,7 +358,7 @@
       }
     },
     "editQuantity": {
-      "dialogTitle": "Edit Service Quantity",
+      "dialogTitle": "Edit service quantity",
       "errors": {
         "quantityGreaterThanZero": "Quantity must be greater than zero",
         "updateFailed": "Failed to update quantity"
@@ -377,8 +371,8 @@
     },
     "hourlyConfig": {
       "labels": {
-        "minimumBillableTime": "Minimum Billable Time (minutes)",
-        "roundUpToNearest": "Round Up To Nearest (minutes)"
+        "minimumBillableTime": "Minimum billable time (minutes)",
+        "roundUpToNearest": "Round up to nearest (minutes)"
       },
       "placeholders": {
         "minutes": "e.g., 15"
@@ -389,19 +383,19 @@
         "roundUpToNearest": "Time entries will be rounded up to the nearest specified minute interval (e.g., 15 minutes). Set to 1 or 0 to disable rounding."
       },
       "userTypeRates": {
-        "addNewRateLabel": "Add New Rate",
-        "heading": "User Type Specific Rates",
+        "addNewRateLabel": "Add new rate",
+        "heading": "User type specific rates",
         "options": {
           "administrator": "Administrator",
           "consultant": "Consultant",
           "engineer": "Engineer",
-          "projectManager": "Project Manager",
+          "projectManager": "Project manager",
           "technician": "Technician"
         },
         "perHourSuffix": "/hr",
         "selectTypePlaceholder": "Select type",
         "tooltip": "Define different hourly rates for specific user types working on this service. These override the service's default hourly rate.",
-        "userTypeSrLabel": "User Type",
+        "userTypeSrLabel": "User type",
         "validation": {
           "duplicateType": "This user type already has a specific rate.",
           "selectTypeAndRate": "Please select a user type and enter a valid non-negative rate."
@@ -415,27 +409,27 @@
         "missingPlanOrServiceInformation": "Missing plan or service information"
       },
       "loading": "Loading service configuration...",
-      "title": "Edit Service Configuration",
+      "title": "Edit service configuration",
       "effectiveFrom": "Quantity or measurement change effective from",
       "effectiveHelp": "Changes take effect at this service-period boundary. Earlier periods retain their pricing and measurement."
     },
     "tierEditor": {
       "actions": {
-        "addTier": "Add Tier"
+        "addTier": "Add tier"
       },
       "aria": {
-        "fromAmount": "Tier {{tier}} From Amount",
-        "rate": "Tier {{tier}} Rate",
-        "removeTier": "Remove Tier {{tier}}",
-        "toAmount": "Tier {{tier}} To Amount"
+        "fromAmount": "Tier {{tier}} from amount",
+        "rate": "Tier {{tier}} rate",
+        "removeTier": "Remove tier {{tier}}",
+        "toAmount": "Tier {{tier}} to amount"
       },
-      "cardTitle": "Pricing Tiers",
+      "cardTitle": "Pricing tiers",
       "columns": {
         "from": "From ({{unit}})",
         "ratePerUnit": "Rate per {{unit}}",
         "to": "To ({{unit}})"
       },
-      "emptyState": "No tiers defined. Click \"Add Tier\".",
+      "emptyState": "No tiers defined. Click \"Add tier\".",
       "helperText": "Define usage ranges and their corresponding rates. Leave 'To' blank for the last tier to represent unlimited usage. The first tier must start from 0. Tiers must be contiguous.",
       "units": {
         "defaultPlural": "Units",
@@ -445,10 +439,10 @@
     },
     "usageConfig": {
       "labels": {
-        "defaultRatePerUnit": "Default Rate per Unit",
-        "enableTieredPricing": "Enable Tiered Pricing for {{serviceName}}",
-        "minimumUsage": "Minimum Usage",
-        "unitOfMeasure": "Unit of Measure"
+        "defaultRatePerUnit": "Default rate per unit",
+        "enableTieredPricing": "Enable tiered pricing for {{serviceName}}",
+        "minimumUsage": "Minimum usage",
+        "unitOfMeasure": "Unit of measure"
       },
       "placeholders": {
         "minimumUsage": "0",
@@ -465,14 +459,14 @@
   },
   "list": {
     "actions": {
-      "addContractLine": "Add Contract Line"
+      "addContractLine": "Add contract line"
     },
     "columns": {
       "actions": "Actions",
-      "billingFrequency": "Billing Frequency",
-      "contractLineName": "Contract Line Name",
-      "contractLineType": "Contract Line Type",
-      "isCustom": "Is Custom"
+      "billingFrequency": "Billing frequency",
+      "contractLineName": "Contract line name",
+      "contractLineType": "Contract line type",
+      "isCustom": "Is custom"
     },
     "deleteDialog": {
       "defaultEntityName": "this contract line"
@@ -487,20 +481,20 @@
       "failedToValidateDeletion": "Failed to validate deletion. Please try again.",
       "unknownErrorFetchingServiceTypes": "An unknown error occurred while fetching service types"
     },
-    "heading": "Contract Lines",
+    "heading": "Contract lines",
     "planServices": {
       "actions": {
-        "addService": "Add Service"
+        "addService": "Add service"
       },
       "columns": {
         "actions": "Actions",
-        "customRate": "Custom Rate",
+        "customRate": "Custom rate",
         "quantity": "Quantity",
-        "serviceName": "Service Name",
-        "unitOfMeasure": "Unit of Measure"
+        "serviceName": "Service name",
+        "unitOfMeasure": "Unit of measure"
       },
       "emptyStateSelectContractLine": "Select a contract line to manage its services",
-      "heading": "Plan Services",
+      "heading": "Plan services",
       "selectServicePlaceholder": "Select service...",
       "servicesFor": "Services for {{name}}"
     },
@@ -510,13 +504,13 @@
   },
   "overview": {
     "actions": {
-      "addContractLinePreset": "Add Contract Line Preset"
+      "addContractLinePreset": "Add contract line preset"
     },
     "columns": {
       "actions": "Actions",
-      "billingFrequency": "Billing Frequency",
-      "contractLineName": "Contract Line Name",
-      "contractLineType": "Contract Line Type"
+      "billingFrequency": "Billing frequency",
+      "contractLineName": "Contract line name",
+      "contractLineType": "Contract line type"
     },
     "errors": {
       "failedToFetchContractLinePresets": "Failed to fetch contract line presets",
@@ -529,7 +523,7 @@
         "selectTypePlaceholder": "Select type"
       }
     },
-    "heading": "Contract Line Presets",
+    "heading": "Contract line presets",
     "loading": "Loading contract line presets",
     "toast": {
       "contractLinePresetDeletedSuccessfully": "Contract line preset deleted successfully"
@@ -538,14 +532,14 @@
   "preset": {
     "fixed": {
       "basics": {
-        "billingFrequencyLabel": "Billing Frequency *",
+        "billingFrequencyLabel": "Billing frequency *",
         "billingFrequencyPlaceholder": "Select billing frequency",
         "description": "Name the contract line preset and choose how it should bill by default.",
-        "heading": "Contract Line Preset Basics",
-        "nameLabel": "Contract Line Preset Name *",
-        "namePlaceholder": "e.g. Managed Support - Gold"
+        "heading": "Contract line preset basics",
+        "nameLabel": "Contract line preset name *",
+        "namePlaceholder": "e.g. Managed support - Gold"
       },
-      "cardTitle": "Edit Contract Line Preset: {{name}} (Fixed)",
+      "cardTitle": "Edit contract line preset: {{name}} (fixed)",
       "errors": {
         "contractLineNotFoundOrInvalidType": "Contract line not found or invalid type.",
         "failedToLoadContractLinePresetConfiguration": "Failed to load contract line preset configuration. Please try again.",
@@ -553,21 +547,21 @@
         "invalidContractLinePresetTypeOrNotFound": "Invalid contract line preset type or contract line preset not found."
       },
       "services": {
-        "associatedCardTitle": "Associated Services"
+        "associatedCardTitle": "Associated services"
       },
       "settings": {
         "adjustForPartialPeriodsHelp": "Enable this when the recurring fee should scale to the covered portion of a service period if the contract starts or ends inside that period.",
-        "adjustForPartialPeriodsLabel": "Adjust for Partial Periods",
+        "adjustForPartialPeriodsLabel": "Adjust for partial periods",
         "baseRateHelp": "Suggested recurring fee for all fixed services. Can be overridden when adding this preset to a contract.",
-        "baseRateLabel": "Recurring Base Rate (Optional)",
+        "baseRateLabel": "Recurring base rate (optional)",
         "billingCycleAlignment": {
           "options": {
-            "end": "End of Billing Cycle",
-            "prorated": "Proportional Coverage",
-            "start": "Start of Billing Cycle"
+            "end": "End of billing cycle",
+            "prorated": "Proportional coverage",
+            "start": "Start of billing cycle"
           }
         },
-        "billingCycleAlignmentLabel": "Billing Cycle Alignment",
+        "billingCycleAlignmentLabel": "Billing cycle alignment",
         "billingCycleAlignmentPlaceholder": "Select alignment",
         "billingTiming": {
           "options": {
@@ -576,10 +570,10 @@
           }
         },
         "billingTimingHelp": "This preset keeps its cadence owner explicit when it is copied to a recurring line. Billing timing still controls whether the copied recurring line bills at the start or end of each covered period.",
-        "billingTimingLabel": "Billing Timing",
+        "billingTimingLabel": "Billing timing",
         "billingTimingPlaceholder": "Select billing timing",
         "description": "Define the recurring base rate and whether partial-period coverage should adjust the charge. Service allocations can be tuned once the line is active.",
-        "heading": "Fixed Fee Settings"
+        "heading": "Fixed fee settings"
       },
       "validation": {
         "billingFrequency": "Billing frequency",
@@ -589,18 +583,18 @@
     },
     "hourly": {
       "basics": {
-        "billingFrequencyLabel": "Billing Frequency *",
+        "billingFrequencyLabel": "Billing frequency *",
         "billingFrequencyPlaceholder": "Select billing frequency",
-        "cardTitle": "Edit Contract Line Preset: {{name}} (Hourly)",
+        "cardTitle": "Edit contract line preset: {{name}} (hourly)",
         "description": "Name the contract line preset and choose how it should bill by default.",
-        "heading": "Contract Line Preset Basics",
+        "heading": "Contract line preset basics",
         "minimumBillableTimeHelp": "e.g., 15 minutes - any time entry less than this will be rounded up",
-        "minimumBillableTimeLabel": "Minimum Billable Time (minutes)",
+        "minimumBillableTimeLabel": "Minimum billable time (minutes)",
         "minutesPlaceholder": "e.g., 15",
-        "nameLabel": "Contract Line Preset Name *",
-        "namePlaceholder": "e.g. Time & Materials Support",
+        "nameLabel": "Contract line preset name *",
+        "namePlaceholder": "e.g. Time & materials support",
         "roundUpToNearestHelp": "e.g., 15 minutes - time entries will be rounded up to the nearest interval",
-        "roundUpToNearestLabel": "Round Up To Nearest (minutes)",
+        "roundUpToNearestLabel": "Round up to nearest (minutes)",
         "validation": {
           "billingFrequency": "Billing frequency",
           "contractLinePresetName": "Contract line preset name"
@@ -616,7 +610,7 @@
         "invalidPlanTypeOrNotFound": "Invalid plan type or plan not found."
       },
       "services": {
-        "manageCardTitle": "Manage Contract Line Preset Services"
+        "manageCardTitle": "Manage contract line preset services"
       },
       "validation": {
         "afterHoursMultiplierMinOne": "After hours multiplier must be at least 1",
@@ -626,16 +620,16 @@
     },
     "usage": {
       "actions": {
-        "saveAllConfigurations": "Save All Configurations"
+        "saveAllConfigurations": "Save all configurations"
       },
       "basics": {
-        "billingFrequencyLabel": "Billing Frequency *",
+        "billingFrequencyLabel": "Billing frequency *",
         "billingFrequencyPlaceholder": "Select billing frequency",
-        "cardTitle": "Edit Contract Line Preset: {{name}} (Usage)",
+        "cardTitle": "Edit contract line preset: {{name}} (usage)",
         "description": "Name the contract line preset and choose how it should bill by default.",
-        "heading": "Contract Line Preset Basics",
-        "nameLabel": "Contract Line Preset Name *",
-        "namePlaceholder": "e.g. Usage-Based Services",
+        "heading": "Contract line preset basics",
+        "nameLabel": "Contract line preset name *",
+        "namePlaceholder": "e.g. Usage-based services",
         "validation": {
           "billingFrequency": "Billing frequency",
           "contractLinePresetName": "Contract line preset name"
@@ -647,20 +641,20 @@
         "failedToSaveOneOrMoreServiceConfigurations": "Failed to save one or more service configurations. Please check the details and try again.",
         "invalidPlanTypeOrNotFound": "Invalid plan type or plan not found.",
         "noChangesDetected": "No changes detected to save.",
-        "validationErrorDetails": "Validation Error: {{details}}",
+        "validationErrorDetails": "Validation error: {{details}}",
         "validationErrorsInModifiedServices": "Cannot save, validation errors exist in the modified services."
       },
       "services": {
         "fallbackServiceName": "Service ID: {{id}}",
         "loadingConfiguration": "Loading configuration...",
-        "manageCardTitle": "Manage Contract Line Preset Services",
-        "pricingCardTitle": "Service Pricing",
+        "manageCardTitle": "Manage contract line preset services",
+        "pricingCardTitle": "Service pricing",
         "summary": {
           "defaultUnit": "Unit",
           "loading": "Loading...",
-          "notSet": "Not Set",
+          "notSet": "Not set",
           "ratePerUnit": "{{rate}} / {{unit}}",
-          "tieredPricing": "Tiered Pricing ({{count}} tiers)"
+          "tieredPricing": "Tiered pricing ({{count}} tiers)"
         }
       },
       "validation": {
@@ -669,8 +663,8 @@
         "firstTierStartsAtZero": "The first tier must start from 0.",
         "minimumUsageNonNegative": "Minimum usage cannot be negative.",
         "onlyLastTierUnlimited": "Only the last tier can have an unlimited upper bound.",
-        "tierGap": "Gap detected between Tier {{tier1}} and Tier {{tier2}}.",
-        "tierOverlap": "Tier {{tier1}} overlaps with Tier {{tier2}}.",
+        "tierGap": "Gap detected between tier {{tier1}} and tier {{tier2}}.",
+        "tierOverlap": "Tier {{tier1}} overlaps with tier {{tier2}}.",
         "tierRatesNonNegative": "Tier rates cannot be negative.",
         "tiersRequiredWhenTieredOn": "At least one tier is required when tiered pricing is enabled.",
         "tierUpperBound": "Tier {{tier}}: Upper bound must be >= lower bound.",
@@ -681,21 +675,21 @@
   "router": {
     "contractLine": {
       "loadFailed": "Failed to load contract line details.",
-      "loading": "Loading Contract Line...",
+      "loading": "Loading contract line...",
       "notFound": "Contract line with ID {{id}} not found.",
       "unsupportedType": "Unknown or unsupported contract line type: {{type}}"
     },
     "preset": {
       "loadFailed": "Failed to load contract line preset details.",
-      "loading": "Loading Contract Line Preset...",
+      "loading": "Loading contract line preset...",
       "notFound": "Contract line preset with ID {{id}} not found.",
       "unsupportedType": "Unknown or unsupported contract line preset type: {{type}}"
     }
   },
   "services": {
     "generic": {
-      "addSelectedServices": "Add Selected ({{count}}) Services",
-      "addServicesHeading": "Add Services to Contract Line",
+      "addSelectedServices": "Add selected ({{count}}) services",
+      "addServicesHeading": "Add services to contract line",
       "allServicesAssociated": "All available services are already associated with this contract line.",
       "badges": {
         "billingMismatch": "Billing mismatch",
@@ -705,19 +699,19 @@
         "unreviewed": "Unreviewed"
       },
       "billingMethod": {
-        "fixed": "Fixed Price",
+        "fixed": "Fixed price",
         "hourly": "Hourly",
-        "usage": "Usage Based"
+        "usage": "Usage based"
       },
       "columns": {
         "actions": "Actions",
-        "billingMethod": "Billing Method",
-        "customRate": "Custom Rate",
-        "derivedConfigType": "Derived Config Type",
+        "billingMethod": "Billing method",
+        "customRate": "Custom rate",
+        "derivedConfigType": "Derived config type",
         "quantity": "Quantity",
-        "serviceName": "Service Name",
-        "serviceType": "Service Type",
-        "unitOfMeasure": "Unit of Measure"
+        "serviceName": "Service name",
+        "serviceType": "Service type",
+        "unitOfMeasure": "Unit of measure"
       },
       "emptyState": "No services currently associated with this contract line.",
       "errors": {
@@ -730,52 +724,52 @@
       "loadingServices": "Loading services...",
       "serviceToAdd": {
         "enterRatePlaceholder": "Enter rate",
-        "metadata": "Service Type: {{type}} | Method: {{method}}",
+        "metadata": "Service type: {{type}} | Method: {{method}}",
         "noCurrencyPrice": "No {{currency}} price",
         "rateDetail": "Rate: {{symbol}}{{amount}}",
         "catalogDefaultRateDetail": "Catalog default: {{symbol}}{{amount}}"
       },
-      "unknownService": "Unknown Service"
+      "unknownService": "Unknown service"
     },
     "hourlyPreset": {
-      "addSelectedServices": "Add Selected ({{count}}) Services",
-      "addServicesHeading": "Add Services to Contract Line Preset",
+      "addSelectedServices": "Add selected ({{count}}) services",
+      "addServicesHeading": "Add services to contract line preset",
       "allServicesAssociated": "All available hourly services are already associated with this preset.",
       "billingMethod": {
-        "fixed": "Fixed Price",
+        "fixed": "Fixed price",
         "hourly": "Hourly",
-        "usage": "Usage Based"
+        "usage": "Usage based"
       },
       "emptyState": "No services currently associated with this contract line preset.",
       "errors": {
         "failedToLoadServicesData": "Failed to load services data",
         "failedToSaveServices": "Failed to save services"
       },
-      "hourlyRateLabel": "Hourly Rate:",
+      "hourlyRateLabel": "Hourly rate:",
       "loadingServices": "Loading services...",
       "recommendBucketLabel": "Recommend bucket of hours",
-      "serviceMetadata": "Service Type: {{type}} | Method: {{method}}",
-      "serviceToAddMetadata": "Service Type: {{type}} | Method: {{method}} | Default Rate: {{rate}}",
+      "serviceMetadata": "Service type: {{type}} | Method: {{method}}",
+      "serviceToAddMetadata": "Service type: {{type}} | Method: {{method}} | Default rate: {{rate}}",
       "toast": {
         "savedSuccessfully": "Contract line preset services saved successfully"
       },
-      "unknownService": "Unknown Service",
+      "unknownService": "Unknown service",
       "unsavedChanges": {
-        "banner": "You have unsaved changes. Click \"Save Changes\" to apply them.",
-        "cancelLabel": "Stay on Page",
-        "confirmLabel": "Leave Page",
+        "banner": "You have unsaved changes. Click \"Save changes\" to apply them.",
+        "cancelLabel": "Stay on page",
+        "confirmLabel": "Leave page",
         "dialogMessage": "You have unsaved changes. Are you sure you want to leave this page? All changes will be lost.",
-        "dialogTitle": "Unsaved Changes"
+        "dialogTitle": "Unsaved changes"
       }
     },
     "usagePreset": {
-      "addSelectedServices": "Add Selected ({{count}}) Services",
-      "addServicesHeading": "Add Services to Contract Line Preset",
+      "addSelectedServices": "Add selected ({{count}}) services",
+      "addServicesHeading": "Add services to contract line preset",
       "allServicesAssociated": "All available usage-based services are already associated with this preset.",
       "billingMethod": {
-        "fixed": "Fixed Price",
+        "fixed": "Fixed price",
         "hourly": "Hourly",
-        "usage": "Usage Based"
+        "usage": "Usage based"
       },
       "defaultUnit": "unit",
       "defaultUnits": "units",
@@ -785,22 +779,22 @@
         "failedToSaveServices": "Failed to save services"
       },
       "loadingServices": "Loading services...",
-      "ratePerUnitLabel": "Rate per Unit:",
+      "ratePerUnitLabel": "Rate per unit:",
       "recommendBucketLabel": "Recommend bucket of consumption",
-      "serviceMetadata": "Service Type: {{type}} | Method: {{method}}",
-      "serviceToAddMetadata": "Service Type: {{type}} | Method: {{method}} | Default Rate: {{rate}} | Unit: {{unit}}",
+      "serviceMetadata": "Service type: {{type}} | Method: {{method}}",
+      "serviceToAddMetadata": "Service type: {{type}} | Method: {{method}} | Default rate: {{rate}} | Unit: {{unit}}",
       "toast": {
         "savedSuccessfully": "Contract line preset services saved successfully"
       },
       "unitLabel": "Unit:",
       "unitPlaceholder": "e.g., GB, user, device",
-      "unknownService": "Unknown Service",
+      "unknownService": "Unknown service",
       "unsavedChanges": {
-        "banner": "You have unsaved changes. Click \"Save Changes\" to apply them.",
-        "cancelLabel": "Stay on Page",
-        "confirmLabel": "Leave Page",
+        "banner": "You have unsaved changes. Click \"Save changes\" to apply them.",
+        "cancelLabel": "Stay on page",
+        "confirmLabel": "Leave page",
         "dialogMessage": "You have unsaved changes. Are you sure you want to leave this page? All changes will be lost.",
-        "dialogTitle": "Unsaved Changes"
+        "dialogTitle": "Unsaved changes"
       }
     }
   },
@@ -810,7 +804,7 @@
       "hourly": "Time-based billing with configurable rates. Best for variable workloads billed by time spent.",
       "usage": "Usage-based billing with tiered pricing options. Perfect for services measured by consumption."
     },
-    "label": "Contract Line Type",
+    "label": "Contract line type",
     "placeholder": "Select contract line type"
   },
   "errors": {
@@ -841,7 +835,7 @@
       "notAllowed": "One of the contract line preset values is not allowed. Please review the form and try again.",
       "missingField": "Missing required contract line preset field.",
       "missingFieldNamed": "Missing required contract line preset field: {{field}}.",
-      "notFoundDuringUpdate": "Contract Line Preset with ID {{presetId}} not found during update."
+      "notFoundDuringUpdate": "Contract line preset with ID {{presetId}} not found during update."
     },
     "service": {
       "unavailable": "The selected contract line service is no longer available. Please refresh and try again.",

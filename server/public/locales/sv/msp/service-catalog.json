@@ -283,8 +283,7 @@
     },
     "actions": {
       "cancel": "Avbryt",
-      "save": "Spara konfiguration",
-      "saving": "Sparar…"
+      "save": "Spara konfiguration"
     }
   },
   "fixedConfig": {
@@ -466,8 +465,7 @@
     },
     "actions": {
       "addTier": "Lägg till nivå",
-      "save": "Spara taxenivåer",
-      "saving": "Sparar…"
+      "save": "Spara taxenivåer"
     }
   },
   "serviceTaxSettings": {
@@ -489,8 +487,7 @@
       "save": "Det gick inte att spara skatteinställningarna"
     },
     "actions": {
-      "save": "Spara skatteinställningar",
-      "saving": "Sparar…"
+      "save": "Spara skatteinställningar"
     }
   },
   "serviceDetail": {

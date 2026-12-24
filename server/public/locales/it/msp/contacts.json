@@ -13,8 +13,6 @@
       "reactivate": "Riattiva",
       "remove": "Rimuovi",
       "retry": "Riprova",
-      "save": "Salva",
-      "saving": "Salvataggio...",
       "search": "Cerca",
       "select": "Seleziona",
       "update": "Aggiorna",
@@ -102,8 +100,7 @@
     "description": "Vista dettagli del contatto con schede, modifica inline, accesso al portale, tag e note",
     "inactiveBadge": "inattivo",
     "actions": {
-      "goToContact": "Vai al contatto",
-      "saveChanges": "Salva modifiche"
+      "goToContact": "Vai al contatto"
     },
     "tabs": {
       "details": "Dettagli",
@@ -306,7 +303,7 @@
   },
   "contactPhoneNumbersEditor": {
     "title": "Numeri di telefono",
-    "description": "Editor dei numeri di telefono con gestione dei tipi, convalida, valori predefiniti e supporto alle estensioni",
+    "description": "Aggiungi uno o più numeri di telefono e scegli esattamente un predefinito.",
     "actions": {
       "addPhone": "Aggiungi numero"
     },
@@ -357,7 +354,7 @@
     "boardCount_one": "{{count}} bacheca",
     "boardCount_other": "{{count}} bacheche",
     "title": "Accesso al portale",
-    "description": "Gestione dell'accesso al portale clienti per un contatto, inclusi inviti e aggiornamenti dei ruoli",
+    "description": "Gestisci l'accesso al portale clienti e le autorizzazioni di questo contatto",
     "loadingDescription": "Caricamento delle informazioni del portale...",
     "information": "Le email di invito verranno inviate dal sistema email della tua organizzazione. Le risposte andranno all'indirizzo email predefinito della sede del cliente.",
     "activeAccess": "Accesso al portale attivo",

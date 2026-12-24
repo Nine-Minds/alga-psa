@@ -13,8 +13,6 @@
       "reactivate": "Opnieuw activeren",
       "remove": "Verwijderen",
       "retry": "Opnieuw proberen",
-      "save": "Opslaan",
-      "saving": "Opslaan...",
       "search": "Zoeken",
       "select": "Selecteren",
       "update": "Bijwerken",
@@ -100,8 +98,7 @@
     "description": "Detailweergave van contact met tabbladen, inline bewerken, portaaltoegang, tags en notities",
     "inactiveBadge": "inactief",
     "actions": {
-      "goToContact": "Ga naar contact",
-      "saveChanges": "Wijzigingen opslaan"
+      "goToContact": "Ga naar contact"
     },
     "tabs": {
       "details": "Details",
@@ -304,7 +301,7 @@
   },
   "contactPhoneNumbersEditor": {
     "title": "Telefoonnummers",
-    "description": "Telefoonnummer-editor met typebeheer, validatie, standaardwaarden en extensieondersteuning",
+    "description": "Voeg een of meer telefoonnummers toe en kies precies één standaardnummer.",
     "actions": {
       "addPhone": "Telefoon toevoegen"
     },
@@ -355,7 +352,7 @@
     "boardCount_one": "{{count}} bord",
     "boardCount_other": "{{count}} borden",
     "title": "Portaaltoegang",
-    "description": "Beheer van toegang tot het klantportaal voor een contact, inclusief uitnodigingen en rolupdates",
+    "description": "Beheer de toegang tot het klantportaal en de machtigingen voor deze contactpersoon",
     "loadingDescription": "Portaalinformatie laden...",
     "information": "Uitnodigingsmails worden verzonden via het e-mailsysteem van uw organisatie. Antwoorden gaan naar het standaard e-mailadres van de klantlocatie.",
     "activeAccess": "Portaaltoegang actief",

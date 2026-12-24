@@ -275,7 +275,7 @@ export const AlgaPayDelegationStatusBanner: React.FC<AlgaPayDelegationStatusBann
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
-            {t('invoicePreview.algapay.title', { defaultValue: 'AlgaPay Collection' })}
+            {t('invoicePreview.algapay.title', { defaultValue: 'AlgaPay collection' })}
           </span>
           <span
             id="algapay-delegation-state-badge"
@@ -408,7 +408,7 @@ export const AlgaPayDelegationStatusBanner: React.FC<AlgaPayDelegationStatusBann
           >
             {busyAction === 'refresh'
               ? t('invoicePreview.algapay.refreshing', { defaultValue: 'Refreshing...' })
-              : t('invoicePreview.algapay.refreshStatus', { defaultValue: 'Refresh Status' })}
+              : t('invoicePreview.algapay.refreshStatus', { defaultValue: 'Refresh status' })}
           </Button>
 
           {summary.reconciliationRequired && summary.canReconcilePermission ? (
@@ -420,7 +420,7 @@ export const AlgaPayDelegationStatusBanner: React.FC<AlgaPayDelegationStatusBann
               disabled={busyAction !== null}
               onClick={() => setReconcileDialogOpen(true)}
             >
-              {t('invoicePreview.algapay.markReconciled', { defaultValue: 'Mark Reconciled' })}
+              {t('invoicePreview.algapay.markReconciled', { defaultValue: 'Mark reconciled' })}
             </Button>
           ) : null}
 
@@ -436,7 +436,7 @@ export const AlgaPayDelegationStatusBanner: React.FC<AlgaPayDelegationStatusBann
             >
               {busyAction === 'renew'
                 ? t('invoicePreview.algapay.renewing', { defaultValue: 'Renewing...' })
-                : t('invoicePreview.algapay.renewAuthority', { defaultValue: 'Renew Authority' })}
+                : t('invoicePreview.algapay.renewAuthority', { defaultValue: 'Renew authority' })}
             </Button>
           ) : null}
 
@@ -473,7 +473,7 @@ export const AlgaPayDelegationStatusBanner: React.FC<AlgaPayDelegationStatusBann
           setWithdrawDialogOpen(false);
         }}
         title={t('invoicePreview.algapay.withdrawDialogTitle', {
-          defaultValue: 'Withdraw Invoice from AlgaPay',
+          defaultValue: 'Withdraw invoice from AlgaPay',
         })}
         className="max-w-md"
         footer={
@@ -496,7 +496,7 @@ export const AlgaPayDelegationStatusBanner: React.FC<AlgaPayDelegationStatusBann
             >
               {busyAction === 'withdraw'
                 ? t('invoicePreview.algapay.withdrawing', { defaultValue: 'Withdrawing...' })
-                : t('invoicePreview.algapay.confirmWithdraw', { defaultValue: 'Confirm Withdrawal' })}
+                : t('invoicePreview.algapay.confirmWithdraw', { defaultValue: 'Confirm withdrawal' })}
             </Button>
           </div>
         }
@@ -530,7 +530,7 @@ export const AlgaPayDelegationStatusBanner: React.FC<AlgaPayDelegationStatusBann
           setReconcileDialogOpen(false);
         }}
         title={t('invoicePreview.algapay.reconcileDialogTitle', {
-          defaultValue: 'Mark AlgaPay Discrepancy Reconciled',
+          defaultValue: 'Mark AlgaPay discrepancy reconciled',
         })}
         className="max-w-md"
         footer={
@@ -551,8 +551,8 @@ export const AlgaPayDelegationStatusBanner: React.FC<AlgaPayDelegationStatusBann
               onClick={handleReconcileSubmit}
             >
               {busyAction === 'reconcile'
-                ? t('invoicePreview.algapay.reconciling', { defaultValue: 'Saving...' })
-                : t('invoicePreview.algapay.confirmReconcile', { defaultValue: 'Confirm Reconciled' })}
+                ? t('common:actions.saving')
+                : t('invoicePreview.algapay.confirmReconcile', { defaultValue: 'Confirm reconciled' })}
             </Button>
           </div>
         }

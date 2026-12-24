@@ -81,7 +81,7 @@ test('Integrations Settings -> RMM shows Tactical RMM in CE build', async ({ pag
     });
     await page.waitForLoadState('networkidle', { timeout: 30_000 });
 
-    await expect(page.getByRole('heading', { name: 'RMM Integrations' })).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole('heading', { name: 'RMM integrations' })).toBeVisible({ timeout: 10_000 });
     await expect(page.getByText('Tactical RMM', { exact: true })).toBeVisible({ timeout: 10_000 });
   } finally {
     await db.destroy().catch(() => undefined);

@@ -11,20 +11,20 @@
   "reportsPage": {
     "cards": {
       "timeUtilization": {
-        "title": "Time Utilization",
-        "placeholder": "[Time Utilization Chart Placeholder]"
+        "title": "Time utilization",
+        "placeholder": "[Time utilization chart placeholder]"
       },
       "projectProgress": {
-        "title": "Project Progress",
-        "placeholder": "[Project Progress Chart Placeholder]"
+        "title": "Project progress",
+        "placeholder": "[Project progress chart placeholder]"
       },
       "revenueByClient": {
-        "title": "Revenue by Client",
-        "placeholder": "[Revenue by Client Chart Placeholder]"
+        "title": "Revenue by client",
+        "placeholder": "[Revenue by client chart placeholder]"
       },
       "teamPerformance": {
-        "title": "Team Performance",
-        "placeholder": "[Team Performance Chart Placeholder]"
+        "title": "Team performance",
+        "placeholder": "[Team performance chart placeholder]"
       }
     },
     "description": "Every report in the workspace, in one place. Each one has its own link you can bookmark or share.",
@@ -164,39 +164,39 @@
     },
     "reportCatalog": {
       "ticketWorkload": {
-        "title": "Ticket Workload",
+        "title": "Ticket workload",
         "description": "Created, closed, and currently open tickets grouped by status, priority, and assignee."
       },
       "ticketAging": {
-        "title": "Ticket Aging",
+        "title": "Ticket aging",
         "description": "Open-ticket age buckets, response ownership, and oldest active tickets."
       },
       "emailChannelHealth": {
-        "title": "Email Channel Health",
+        "title": "Email channel health",
         "description": "Email intake volume, ticket creation speed, and mailbox connection health."
       },
       "timeUtilization": {
-        "title": "Time Utilization",
+        "title": "Time utilization",
         "description": "Tracked work by person and service area for PSA operations."
       },
       "teamPerformance": {
-        "title": "Team Performance",
+        "title": "Team performance",
         "description": "Team-level throughput and response ownership for multi-user workspaces."
       },
       "employeeUtilization": {
-        "title": "Employee Utilization",
+        "title": "Employee utilization",
         "description": "Hours worked against each team member’s weekly capacity."
       },
       "contractReports": {
-        "title": "Contract Reports",
+        "title": "Contract reports",
         "description": "Contract revenue, renewals due, bucket utilization and hour-block consumption."
       },
       "deferredRevenue": {
-        "title": "Deferred Revenue",
+        "title": "Deferred revenue",
         "description": "Prepaid liability across clients: credit balances and unburned bucket hours by month."
       },
       "inventoryMargin": {
-        "title": "Margin Report",
+        "title": "Margin report",
         "description": "Per-product revenue, cost of goods sold, and margin from fulfilled sales orders."
       },
       "inventoryWriteOffs": {
@@ -204,23 +204,23 @@
         "description": "Inventory shrink and adjustments written off, by reason and period."
       },
       "inventoryGhostUsage": {
-        "title": "Ghost Usage",
+        "title": "Ghost usage",
         "description": "Closed hardware tickets with no recorded parts — cost the shop may have eaten."
       },
       "projectHours": {
-        "title": "Project Hours vs Estimates",
+        "title": "Project hours vs estimates",
         "description": "Tracked hours against task estimates and project budgets, with the phases running long."
       },
       "sla": {
-        "title": "SLA Attainment",
+        "title": "SLA attainment",
         "description": "Compliance rate, breaches by priority, technician and client, and the tickets at risk now."
       },
       "csatDashboard": {
-        "title": "CSAT Dashboard",
+        "title": "CSAT dashboard",
         "description": "Survey response rate, satisfaction distribution and the issues customers raise most."
       },
       "csatAnalytics": {
-        "title": "CSAT Analytics",
+        "title": "CSAT analytics",
         "description": "Response trend, rating distribution and the full response log with filters."
       },
       "profitability": {
@@ -228,31 +228,31 @@
         "description": "Revenue, cost and margin by client, agreement and ticket."
       },
       "spendByBillingProfile": {
-        "title": "Spend by Billing Profile",
+        "title": "Spend by billing profile",
         "description": "What each billing profile was charged, and the charges behind the total."
       },
       "opportunityPipeline": {
-        "title": "Opportunity Pipeline",
+        "title": "Opportunity pipeline",
         "description": "Weighted pipeline and forecast by stage and currency, with the deals behind each total."
       },
       "arAging": {
-        "title": "AR Aging",
+        "title": "AR aging",
         "description": "Outstanding invoice balances per client, aged into current, 1–30, 31–60, 61–90 and 90+ days."
       },
       "slaBreach": {
-        "title": "SLA Breach Rate",
+        "title": "SLA breach rate",
         "description": "Response and resolution breach rates per technician and per client, with the breached tickets behind each rate."
       },
       "inventoryValue": {
-        "title": "Inventory Value",
+        "title": "Inventory value",
         "description": "Stock on hand valued at cost, by product and location, totalled per currency."
       },
       "warrantyAging": {
-        "title": "Warranty Aging",
+        "title": "Warranty aging",
         "description": "Managed devices grouped by the warranty cover they have left, from already expired to 18 months out."
       },
       "clientServiceSummary": {
-        "title": "Client Service Summary",
+        "title": "Client service summary",
         "description": "One client, one period: tickets, service levels, hours, prepaid balance, projects and satisfaction — printable for a review meeting."
       }
     },
@@ -390,8 +390,8 @@
       "assetTypes": {
         "workstation": "Workstation",
         "server": "Server",
-        "network_device": "Network Device",
-        "mobile_device": "Mobile Device",
+        "network_device": "Network device",
+        "mobile_device": "Mobile device",
         "printer": "Printer"
       }
     },
@@ -472,55 +472,55 @@
     }
   },
   "contractReports": {
-    "title": "Contract Reports",
+    "title": "Contract reports",
     "description": "Analyze contract performance, revenue, and utilization metrics",
     "errors": {
-      "loadingTitle": "Error Loading Reports",
+      "loadingTitle": "Error loading reports",
       "loadData": "Failed to load report data"
     },
     "summary": {
       "totalMRR": {
         "title": "Fixed MRR",
-        "subtitle": "Fixed Monthly Recurring Revenue of active contracts",
+        "subtitle": "Fixed monthly recurring revenue of active contracts",
         "variableUsageNote": "{{count}} active contracts also bill variable usage (not included)"
       },
       "ytdRevenue": {
-        "title": "YTD Revenue",
-        "subtitle": "Year to Date by billed service period"
+        "title": "YTD revenue",
+        "subtitle": "Year to date by billed service period"
       },
       "activeContracts": {
-        "title": "Active Contracts",
+        "title": "Active contracts",
         "subtitle": "Active assignments"
       },
       "renewalDecisions": {
-        "title": "Renewal Decisions Due",
+        "title": "Renewal decisions due",
         "subtitle": "Decision due dates in the next 90 days"
       }
     },
     "tabs": {
-      "revenue": "Contract Revenue",
+      "revenue": "Contract revenue",
       "expiration": "Expiration",
-      "bucketUsage": "Bucket Hours",
+      "bucketUsage": "Bucket hours",
       "profitability": "Profitability"
     },
     "sections": {
       "revenue": {
-        "title": "Contract Revenue Report",
+        "title": "Contract revenue report",
         "description": "Overview of monthly recurring revenue and year-to-date billed service periods by contract.",
         "empty": "No contract revenue data available"
       },
       "expiration": {
-        "title": "Contract Expiration and Renewal Decisions",
+        "title": "Contract expiration and renewal decisions",
         "description": "Track upcoming contract expirations and renewal decision due dates.",
         "empty": "No upcoming contract expirations or renewal decisions in the near term"
       },
       "bucketUsage": {
-        "title": "Bucket Hours Utilization",
+        "title": "Bucket hours utilization",
         "description": "Monitor bucket hours usage and identify overage situations. Prepaid hour blocks (contract-issued and ad-hoc) are listed with their burn-down.",
         "empty": "No bucket-based contracts found"
       },
       "profitability": {
-        "title": "Profitability Report",
+        "title": "Profitability report",
         "description": "Client, agreement, and ticket margin using configured internal labor cost rates.",
         "empty": "No profitability data available"
       }
@@ -528,15 +528,15 @@
     "table": {
       "contract": "Contract",
       "client": "Client",
-      "monthlyRecurring": "Monthly Recurring",
-      "totalBilledYtd": "Total Billed (YTD)",
+      "monthlyRecurring": "Monthly recurring",
+      "totalBilledYtd": "Total billed (YTD)",
       "status": "Status",
-      "endDate": "End Date",
-      "daysUntilExpiration": "Days Until Expiration",
-      "monthlyValue": "Monthly Value",
-      "autoRenew": "Auto-Renew",
-      "totalHours": "Total Hours",
-      "usedHours": "Used Hours",
+      "endDate": "End date",
+      "daysUntilExpiration": "Days until expiration",
+      "monthlyValue": "Monthly value",
+      "autoRenew": "Auto-renew",
+      "totalHours": "Total hours",
+      "usedHours": "Used hours",
       "remaining": "Remaining",
       "utilization": "Utilization",
       "overage": "Overage",
@@ -579,12 +579,12 @@
       },
       "errors": {
         "load": "Failed to load profitability data",
-        "title": "Error Loading Profitability"
+        "title": "Error loading profitability"
       },
       "table": {
         "revenue": "Revenue",
-        "laborCost": "Labor Cost",
-        "materialCost": "Material Cost",
+        "laborCost": "Labor cost",
+        "materialCost": "Material cost",
         "margin": "Margin",
         "marginPct": "Margin %",
         "hours": "Hours",
@@ -599,9 +599,9 @@
       "actions": {
         "toggleLines": "Toggle lines",
         "apply": "Apply",
-        "configureCostRates": "Configure Cost Rates",
-        "clearClient": "All Clients",
-        "clearAgreement": "All Agreements"
+        "configureCostRates": "Configure cost rates",
+        "clearClient": "All clients",
+        "clearAgreement": "All agreements"
       },
       "rowTypes": {
         "adHoc": "Ad-hoc",
@@ -617,8 +617,8 @@
         "uncosted": "Uncosted"
       },
       "filters": {
-        "startDate": "Start Date",
-        "endDate": "End Date"
+        "startDate": "Start date",
+        "endDate": "End date"
       },
       "timingTooltip": "Revenue is filtered by invoice date. Labor cost is filtered by work date. Billed material cost follows invoice date; unbilled material cost follows created date.",
       "empty": {
@@ -648,11 +648,11 @@
       },
       "summary": {
         "revenue": "Revenue",
-        "laborCost": "Labor Cost",
-        "materialCost": "Material Cost",
+        "laborCost": "Labor cost",
+        "materialCost": "Material cost",
         "margin": "Margin",
         "marginPct": "Margin %",
-        "ehr": "Effective Hourly Rate"
+        "ehr": "Effective hourly rate"
       },
       "sections": {
         "clients": "Clients",

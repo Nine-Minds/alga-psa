@@ -338,15 +338,15 @@ describe('BentoHero unsaved change model', () => {
     });
 
     expect(onBatchSelectChange).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: /Save Changes/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /common:actions\.saveChanges/ })).toBeInTheDocument();
     // Entry-view parity: a persistent banner flags the dirty state for ANY
     // pending field, not just board changes.
     expect(
-      screen.getByText('You have unsaved changes. Click "Save Changes" to apply them.'),
+      screen.getByText('You have unsaved changes. Click "Save changes" to apply them.'),
     ).toBeInTheDocument();
 
     fireEvent.click(screen.getByLabelText("Don't notify the customer"));
-    fireEvent.click(screen.getByRole('button', { name: /Save Changes/i }));
+    fireEvent.click(screen.getByRole('button', { name: /common:actions\.saveChanges/ }));
 
     await waitFor(() => {
       expect(onBatchSelectChange).toHaveBeenCalledWith(
@@ -355,10 +355,10 @@ describe('BentoHero unsaved change model', () => {
       );
     });
     await waitFor(() => {
-      expect(screen.queryByRole('button', { name: /Save Changes/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /common:actions\.saveChanges/ })).not.toBeInTheDocument();
     });
     expect(
-      screen.queryByText('You have unsaved changes. Click "Save Changes" to apply them.'),
+      screen.queryByText('You have unsaved changes. Click "Save changes" to apply them.'),
     ).not.toBeInTheDocument();
   });
 
@@ -375,7 +375,7 @@ describe('BentoHero unsaved change model', () => {
     expect(screen.getByTestId('bento-hero-status-select')).toHaveValue('');
     expect(screen.getByTestId('bento-hero-category-select')).toHaveTextContent('');
     expect(screen.getByText('Select a status for the new board before saving.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Save Changes/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /common:actions\.saveChanges/ })).toBeDisabled();
 
     await waitFor(() => expect(getTicketStatusesMock).toHaveBeenCalledWith('board-b'));
     await waitFor(() => expect(getTicketCategoriesByBoardMock).toHaveBeenCalledWith('board-b'));
@@ -385,7 +385,7 @@ describe('BentoHero unsaved change model', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Project category' }));
 
-    const saveButton = screen.getByRole('button', { name: /Save Changes/i });
+    const saveButton = screen.getByRole('button', { name: /common:actions\.saveChanges/ });
     expect(saveButton).not.toBeDisabled();
     fireEvent.click(saveButton);
 
@@ -444,7 +444,7 @@ describe('BentoHero unsaved change model', () => {
     fireEvent.change(screen.getByTestId('bento-hero-board-select'), {
       target: { value: 'board-b' },
     });
-    expect(screen.getByRole('button', { name: /Save Changes/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /common:actions\.saveChanges/ })).toBeDisabled();
 
     // Same for board-b: wait until its statuses/categories are rendered AND the
     // async priority-type reset (custom → itil) has staged priority_id — the
@@ -466,7 +466,7 @@ describe('BentoHero unsaved change model', () => {
     // Returning to the saved board restores status/category/priority, so the
     // pending diff self-cleans: no save bar, no warning, no {status_id: null}.
     await waitFor(() => {
-      expect(screen.queryByRole('button', { name: /Save Changes/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /common:actions\.saveChanges/ })).not.toBeInTheDocument();
     });
     await waitFor(() => {
       expect(onLiveDirtyFieldsChange).toHaveBeenLastCalledWith([]);
@@ -498,7 +498,7 @@ describe('BentoHero unsaved change model', () => {
     });
 
     fireEvent.click(screen.getByRole('button', { name: 'Enchanted Accessories' }));
-    fireEvent.click(screen.getByRole('button', { name: /Save Changes/i }));
+    fireEvent.click(screen.getByRole('button', { name: /common:actions\.saveChanges/ }));
     await waitFor(() => expect(onBatchSelectChange).toHaveBeenCalledWith(expect.objectContaining({
       category_id: 'cat-parent-2',
       subcategory_id: 'cat-child',
@@ -511,7 +511,7 @@ describe('BentoHero unsaved change model', () => {
     await screen.findByRole('button', { name: 'Support category' });
 
     fireEvent.click(screen.getByRole('button', { name: 'Support category' }));
-    fireEvent.click(screen.getByRole('button', { name: /Save Changes/i }));
+    fireEvent.click(screen.getByRole('button', { name: /common:actions\.saveChanges/ }));
 
     await waitFor(() => expect(onBatchSelectChange).toHaveBeenCalledWith(expect.objectContaining({
       category_id: 'cat-a',
@@ -561,12 +561,12 @@ describe('BentoHero unsaved change model', () => {
       target: { value: 'priority-low' },
     });
 
-    expect(screen.getByRole('button', { name: /Save Changes/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /common:actions\.saveChanges/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Discard Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
 
     await waitFor(() => {
-      expect(screen.queryByRole('button', { name: /Save Changes/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /common:actions\.saveChanges/ })).not.toBeInTheDocument();
       expect(screen.getByTestId('bento-hero-priority-select')).toHaveValue('priority-high');
     });
   });
@@ -626,14 +626,14 @@ describe('BentoHero unsaved change model', () => {
 
     expect(useRegisterUnsavedChangesMock).toHaveBeenLastCalledWith('ticket-bento-hero-bento-hero', true);
     expect(
-      screen.getByText('You have unsaved changes. Click "Save Changes" to apply them.'),
+      screen.getByText('You have unsaved changes. Click "Save changes" to apply them.'),
     ).toBeInTheDocument();
 
     fireEvent.change(screen.getByTestId('bento-hero-priority-select'), {
       target: { value: 'priority-low' },
     });
     fireEvent.click(screen.getByLabelText("Don't notify the customer"));
-    fireEvent.click(screen.getByRole('button', { name: /Save Changes/i }));
+    fireEvent.click(screen.getByRole('button', { name: /common:actions\.saveChanges/ }));
 
     await waitFor(() => {
       // ONE batch: the pending field plus the merged attributes, and the
@@ -652,7 +652,7 @@ describe('BentoHero unsaved change model', () => {
     expect(onBatchSelectChange).toHaveBeenCalledTimes(1);
 
     await waitFor(() => {
-      expect(screen.queryByRole('button', { name: /Save Changes/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /common:actions\.saveChanges/ })).not.toBeInTheDocument();
     });
     expect(screen.queryByTestId('bento-hero-description-editor')).not.toBeInTheDocument();
     expect(resetDraftTrackingMock).toHaveBeenCalled();
@@ -666,7 +666,7 @@ describe('BentoHero unsaved change model', () => {
     fireEvent.change(screen.getByTestId('bento-hero-description-editor'), {
       target: { value: JSON.stringify(descriptionBlocks('Escalated to vendor')) },
     });
-    fireEvent.click(screen.getByRole('button', { name: /Save Changes/i }));
+    fireEvent.click(screen.getByRole('button', { name: /common:actions\.saveChanges/ }));
 
     await waitFor(() => {
       expect(onUpdateDescription).toHaveBeenCalledWith(
@@ -680,9 +680,9 @@ describe('BentoHero unsaved change model', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit description' }));
 
-    expect(screen.getByRole('button', { name: /Save Changes/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /common:actions\.saveChanges/ })).toBeDisabled();
     expect(
-      screen.queryByText('You have unsaved changes. Click "Save Changes" to apply them.'),
+      screen.queryByText('You have unsaved changes. Click "Save changes" to apply them.'),
     ).not.toBeInTheDocument();
 
     // No pending diff, so Cancel closes the editor without a confirmation.
@@ -701,13 +701,13 @@ describe('BentoHero unsaved change model', () => {
       target: { value: JSON.stringify(descriptionBlocks('Draft never saved')) },
     });
 
-    expect(screen.getByRole('button', { name: /Save Changes/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /common:actions\.saveChanges/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Discard Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
 
     await waitFor(() => {
       expect(requestDiscardMock).toHaveBeenCalled();
-      expect(screen.queryByRole('button', { name: /Save Changes/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /common:actions\.saveChanges/ })).not.toBeInTheDocument();
     });
     expect(screen.getByTestId('bento-hero-description-view')).toHaveTextContent(
       'Printer will not come online',

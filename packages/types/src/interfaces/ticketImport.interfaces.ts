@@ -47,12 +47,12 @@ export const TICKET_IMPORT_FIELDS: Record<MappableTicketField, { label: string; 
   subcategory: { label: 'Subcategory', required: false },
   client: { label: 'Client *', required: true },
   contact: { label: 'Contact', required: false },
-  assigned_to: { label: 'Assigned To', required: false },
-  assigned_team: { label: 'Assigned Team', required: false },
-  due_date: { label: 'Due Date', required: false },
+  assigned_to: { label: 'Assigned to', required: false },
+  assigned_team: { label: 'Assigned team', required: false },
+  due_date: { label: 'Due date', required: false },
   entered_at: { label: 'Created Date', required: false },
   closed_at: { label: 'Closed Date', required: false },
-  is_closed: { label: 'Is Closed', required: false },
+  is_closed: { label: 'Is closed', required: false },
   tags: { label: 'Tags', required: false },
 };
 

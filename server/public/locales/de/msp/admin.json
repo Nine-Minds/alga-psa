@@ -1,8 +1,6 @@
 {
   "common": {
     "actions": {
-      "save": "Einstellungen speichern",
-      "saving": "Wird gespeichert...",
       "reset": "Zurücksetzen",
       "refresh": "Aktualisieren",
       "close": "Schließen",
@@ -561,8 +559,7 @@
       "groupEmpty": "Keine {{target}}-Zuweisungen.",
       "statusActions": {
         "disable": "Deaktivieren",
-        "enable": "Aktivieren",
-        "saving": "Wird gespeichert..."
+        "enable": "Aktivieren"
       },
       "statusLabels": {
         "active": "aktiv",
@@ -676,7 +673,6 @@
       "empty": "Keine Kunden. Einem Benutzer mit leerem Portfolio wird alles verweigert, was eine Kundenportfolio-Regel abdeckt.",
       "removeClient": "{{client}} entfernen",
       "save": "Portfolio speichern",
-      "saving": "Wird gespeichert...",
       "saved": "Kundenportfolio gespeichert.",
       "errors": {
         "load": "Das Kundenportfolio konnte nicht geladen werden.",

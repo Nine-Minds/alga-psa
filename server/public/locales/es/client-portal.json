@@ -197,8 +197,7 @@
       "commentPlaceholder": "Indique a su proveedor por qué lo rechaza (opcional)",
       "confirmAccept": "Aceptar equipo",
       "confirmDecline": "Rechazar equipo",
-      "cancel": "Cancelar",
-      "saving": "Guardando…"
+      "cancel": "Cancelar"
     },
     "toast": {
       "accepted": "Gracias, ha aceptado este equipo.",
@@ -549,16 +548,16 @@
     "notAvailable": "N/D",
     "licenseManagement": {
       "title": "Cuenta",
-      "subtitle": "La gestión de licencias está disponible en el Portal MSP",
+      "subtitle": "La gestión de licencias está disponible en el portal MSP",
       "howToPurchaseTitle": "Cómo comprar licencias adicionales:",
-      "step1": "Inicie sesión en el Portal MSP (si tiene acceso de administrador)",
+      "step1": "Inicie sesión en el portal MSP (si tiene acceso de administrador)",
       "step2": "Ve a Configuración → Gestión de cuentas",
       "step3": "Haga clic en \"Agregar licencias\" para comprar más licencias",
       "step4": "Complete el proceso de compra",
       "needHelpTitle": "¿Necesita ayuda?",
       "needHelpDescription": "Solo los usuarios con permisos de gestión de cuentas pueden comprar licencias. Si no tiene acceso, póngase en contacto con su administrador de AlgaPSA.",
       "backToDashboard": "Volver al panel",
-      "goToMSPPortal": "Ir al Portal MSP",
+      "goToMSPPortal": "Ir al portal MSP",
       "signingOut": "Cerrando sesión..."
     },
     "services": {
@@ -795,7 +794,7 @@
       "client": "Empresa",
       "address": "Dirección",
       "city": "Ciudad",
-      "state": "Estado/Provincia",
+      "state": "Estado/provincia",
       "postalCode": "Código postal",
       "country": "País",
       "timezone": "Zona horaria",
@@ -839,8 +838,6 @@
       "unreadCount_many": "{{count}} notificaciones no leídas"
     },
     "actions": {
-      "save": "Guardar cambios",
-      "cancel": "Cancelar",
       "edit": "Editar perfil",
       "uploadPhoto": "Subir foto",
       "removePhoto": "Eliminar foto"
@@ -1017,7 +1014,6 @@
       }
     },
     "messages": {
-      "saveChanges": "Guardar cambios",
       "failedToLoad": "No se pudo cargar la información de la cuenta",
       "updateSuccess": "Configuración de la empresa actualizada correctamente",
       "userAdded": "Usuario agregado correctamente",
@@ -1220,7 +1216,7 @@
         "status": "Estado",
         "date": "Fecha"
       },
-      "draftQuote": "Cotización en borrador {{count}}",
+      "draftQuote": "Cotización en borrador {{quoteId}}",
       "empty": "No se encontraron cotizaciones",
       "errors": {
         "loadFailed": "No se pudieron cargar las cotizaciones"

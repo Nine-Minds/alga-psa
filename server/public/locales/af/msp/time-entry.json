@@ -7,9 +7,6 @@
   "common": {
     "actions": {
       "view": "Bekyk",
-      "save": "Stoor inskrywing",
-      "saveGeneric": "Stoor",
-      "saving": "Stoor tans…",
       "cancel": "Kanselleer",
       "reset": "Stel terug",
       "delete": "Skrap",

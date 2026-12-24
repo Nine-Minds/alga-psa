@@ -172,14 +172,14 @@
         "selectFormat": "Wybierz format...",
         "formats": {
           "skip": "Pomiń te daty",
-          "mdySlash": "Miesiąc/Dzień/Rok (USA)",
-          "dmySlash": "Dzień/Miesiąc/Rok (międzynarodowy)",
-          "mdySlashShort": "Miesiąc/Dzień/Rok (rok dwucyfrowy, USA)",
-          "dmySlashShort": "Dzień/Miesiąc/Rok (rok dwucyfrowy, międzynarodowy)",
-          "mdyDash": "Miesiąc-Dzień-Rok (USA)",
-          "dmyDash": "Dzień-Miesiąc-Rok (międzynarodowy)",
-          "ymdDot": "Rok.Miesiąc.Dzień",
-          "dmyDot": "Dzień.Miesiąc.Rok"
+          "mdySlash": "Miesiąc/dzień/rok (USA)",
+          "dmySlash": "Dzień/miesiąc/rok (międzynarodowy)",
+          "mdySlashShort": "Miesiąc/dzień/rok (rok dwucyfrowy, USA)",
+          "dmySlashShort": "Dzień/miesiąc/rok (rok dwucyfrowy, międzynarodowy)",
+          "mdyDash": "Miesiąc-dzień-rok (USA)",
+          "dmyDash": "Dzień-miesiąc-rok (międzynarodowy)",
+          "ymdDot": "Rok.miesiąc.dzień",
+          "dmyDot": "Dzień.miesiąc.rok"
         }
       }
     },
@@ -388,7 +388,6 @@
     "uploadFile": "Prześlij plik",
     "changeStatus": "Zmień status",
     "confirmStatusChange": "Czy na pewno chcesz zmienić status tego zgłoszenia?",
-    "save": "Zapisz",
     "cancel": "Anuluj",
     "delete": "Usuń",
     "confirm": "Potwierdź",
@@ -546,7 +545,6 @@
     "typeComment": "Wpisz komentarz...",
     "submit": "Wyślij",
     "cancel": "Anuluj",
-    "save": "Zapisz",
     "edit": "Edytuj",
     "delete": "Usuń",
     "reply": "Odpowiedz",
@@ -597,6 +595,7 @@
     "ccBcc": "Dw/Udw",
     "cc": "Dw",
     "bcc": "Udw",
+    "sentTo": "Wysłano do",
     "ccBccInvalid": "Popraw wyróżnione adresy przed wysłaniem.",
     "ccBccTooMany": "W jednym komentarzu można skopiować maksymalnie {{max}} odbiorców Dw i Udw.",
     "ccBccNotSentOnInternal": "Dw i Udw nie są wysyłane z notatką wewnętrzną. Wyłącz opcję Wewnętrzna, aby ich użyć.",
@@ -659,7 +658,7 @@
   },
   "origin": {
     "internal": "Utworzono wewnętrznie",
-    "clientPortal": "Utworzono przez Portal Klienta",
+    "clientPortal": "Utworzono przez portal klienta",
     "inboundEmail": "Utworzono przez przychodzący e-mail",
     "api": "Utworzono przez API",
     "import": "Utworzono przez import",
@@ -667,7 +666,7 @@
     "recurring": "Utworzono przez harmonogram cykliczny"
   },
   "responseSource": {
-    "clientPortal": "Otrzymano przez Portal Klienta",
+    "clientPortal": "Otrzymano przez portal klienta",
     "inboundEmail": "Otrzymano przez e-mail"
   },
   "originalEmail": {
@@ -985,7 +984,7 @@
       "selectMasterTicket": "Wybierz zgłoszenie nadrzędne...",
       "syncUpdates": "Synchronizuj aktualizacje z nadrzędnego do podrzędnych (publiczne odpowiedzi + zmiany workflow)",
       "syncUpdatesHelp": "Zgłoszenia podrzędne zachowują obecny status po połączeniu. Przy włączonej synchronizacji zamknięcie lub ponowne otwarcie zgłoszenia nadrzędnego zamyka lub ponownie otwiera wszystkie zgłoszenia podrzędne, zmiany statusu, osoby przypisanej i priorytetu w zgłoszeniu nadrzędnym są do nich stosowane, a ich pola workflow są zablokowane. Bez synchronizacji zgłoszenia podrzędne same zarządzają swoim statusem, osobą przypisaną i priorytetem. Notatki wewnętrzne pozostają w zgłoszeniu nadrzędnym.",
-      "childrenDescription": "Zgłoszenia podrzędne zachowują obecny status. Pola workflow są zablokowane tylko w trybie Sync Updates. Odpowiedzi przychodzące na zgłoszenia podrzędne są wyświetlane poniżej jako tylko do odczytu.",
+      "childrenDescription": "Zgłoszenia podrzędne zachowują obecny status. Pola workflow są zablokowane tylko w trybie Sync updates. Odpowiedzi przychodzące na zgłoszenia podrzędne są wyświetlane poniżej jako tylko do odczytu.",
       "checkingMasters": "Sprawdzanie istniejących połączeń...",
       "existingMasterSuffix": "(istniejące zgłoszenie nadrzędne)",
       "existingMasterLocked": "Jedno z wybranych zgłoszeń jest już zgłoszeniem nadrzędnym. Zostanie użyte jako nadrzędne; pozostałe zostaną dodane jako podrzędne.",
@@ -1241,7 +1240,7 @@
   "itil": {
     "calculatedPriority": "Priorytet (obliczony)",
     "selectImpactUrgency": "Wybierz wpływ i pilność, aby obliczyć priorytet",
-    "matrixTitle": "Macierz priorytetów ITIL (Wpływ × Pilność)",
+    "matrixTitle": "Macierz priorytetów ITIL (wpływ × pilność)",
     "impactHelp": "Ilu użytkowników/funkcji biznesowych to dotyczy?",
     "urgencyHelp": "Jak szybko należy rozwiązać ten problem?",
     "impactOptions": {
@@ -1322,8 +1321,6 @@
   "info": {
     "saveTitle": "Zapisz tytuł",
     "editTitle": "Edytuj tytuł",
-    "saveChanges": "Zapisz zmiany",
-    "saving": "Zapisywanie...",
     "unsavedChanges": "Masz niezapisane zmiany. Kliknij „Zapisz zmiany”, aby je zastosować.",
     "saveSuccess": "Zmiany zapisane pomyślnie!",
     "discardChangesTitle": "Odrzuć zmiany",
@@ -1552,7 +1549,6 @@
       "displayInSeparateColumn": "Wyświetl w osobnej kolumnie",
       "saveSuccess": "Ustawienia wyświetlania zgłoszeń zapisane",
       "saveFailed": "Nie udało się zapisać ustawień wyświetlania",
-      "saving": "Zapisywanie…",
       "preferencesTitle": "Preferencje wyświetlania zgłoszeń",
       "preferencesDescription": "Skonfiguruj sposób wyświetlania kolumn i znaczników czasu na pulpicie zgłoszeń dla swojego zespołu.",
       "columnsTitle": "Kolumny listy zgłoszeń",
@@ -2053,7 +2049,7 @@
   },
   "details": {
     "bundle": {
-      "childrenDescription": "Zgłoszenia podrzędne zachowują obecny status po połączeniu. W trybie Sync Updates zamknięcie lub ponowne otwarcie zgłoszenia nadrzędnego zamyka lub ponownie otwiera wszystkie zgłoszenia podrzędne, zmiany statusu, osoby przypisanej i priorytetu w zgłoszeniu nadrzędnym są do nich stosowane, a ich pola workflow są zablokowane. W trybie Link Only zgłoszenia podrzędne same zarządzają swoim statusem, osobą przypisaną i priorytetem. Notatki wewnętrzne pozostają w zgłoszeniu nadrzędnym.",
+      "childrenDescription": "Zgłoszenia podrzędne zachowują obecny status po połączeniu. W trybie Sync updates zamknięcie lub ponowne otwarcie zgłoszenia nadrzędnego zamyka lub ponownie otwiera wszystkie zgłoszenia podrzędne, zmiany statusu, osoby przypisanej i priorytetu w zgłoszeniu nadrzędnym są do nich stosowane, a ich pola workflow są zablokowane. W trybie Link only zgłoszenia podrzędne same zarządzają swoim statusem, osobą przypisaną i priorytetem. Notatki wewnętrzne pozostają w zgłoszeniu nadrzędnym.",
       "title": "Pakiet",
       "masterBanner": "To zgłoszenie jest nadrzędnym w pakiecie ({{count}} podrzędnych). Tryb: {{mode}}.",
       "childLockedNotice": "Pola workflow są zablokowane; pracuj w zgłoszeniu nadrzędnym.",
@@ -2094,8 +2090,8 @@
       "reopenMasterLabel": "Dodaj i otwórz ponownie zgłoszenie nadrzędne",
       "reopenMasterHelp": "Otwiera ponownie tylko zgłoszenie nadrzędne. Już zamknięte zgłoszenia podrzędne w tym pakiecie pozostają zamknięte; powiadomienia o ponownym otwarciu i SLA dotyczą zgłoszenia nadrzędnego.",
       "closedMasterGating": "Reguły zamykania tablicy nie zezwalają na otwarte zgłoszenia podrzędne w ramach zamkniętego zgłoszenia nadrzędnego, więc pozostawienie zgłoszenia nadrzędnego zamkniętego nie jest możliwe.",
-      "modeSwitchDialogIntro": "Zgłoszenie nadrzędne jest zamknięte. Wybierz, co ma się stać z otwartymi zgłoszeniami podrzędnymi po przełączeniu pakietu na Sync Updates.",
-      "modeSwitchConfirm": "Przełącz na Sync Updates",
+      "modeSwitchDialogIntro": "Zgłoszenie nadrzędne jest zamknięte. Wybierz, co ma się stać z otwartymi zgłoszeniami podrzędnymi po przełączeniu pakietu na Sync updates.",
+      "modeSwitchConfirm": "Przełącz na Sync updates",
       "keepClosedSwitchLabel": "Przełącz i pozostaw zgłoszenie nadrzędne zamknięte",
       "keepClosedSwitchHelp": "Otwarte zgłoszenia podrzędne pozostają otwarte z własnym licznikiem SLA. Pakiet będzie oznaczony jako niespójny, dopóki nie zostaną rozwiązane.",
       "applyResolutionSwitchLabel": "Przełącz i zastosuj rozwiązanie zgłoszenia nadrzędnego do otwartych zgłoszeń podrzędnych",
@@ -2424,7 +2420,6 @@
       "selectOrChangeContact": "Wybierz lub zmień kontakt",
       "clearContact": "Wyczyść kontakt",
       "cancel": "Anuluj",
-      "save": "Zapisz",
       "addContact": "Dodaj kontakt",
       "setClientToAddContact": "Najpierw wybierz klienta, aby dodać kontakt",
       "logInteraction": "Zarejestruj rozmowę lub e-mail",
@@ -2574,7 +2569,6 @@
       "edit": "Edytuj",
       "remove": "Usuń",
       "cancel": "Anuluj",
-      "save": "Zapisz",
       "menu": "Działania łącza",
       "openRecord": "Otwórz rekord zewnętrzny"
     },
@@ -2677,8 +2671,6 @@
     "actions": {
       "done": "Gotowe",
       "cancel": "Anuluj",
-      "saving": "Zapisywanie…",
-      "save": "Zapisz",
       "pause": "Wstrzymaj",
       "resume": "Wznów",
       "archive": "Archiwizuj"
@@ -3128,8 +3120,6 @@
       "newTitle": "Nowy szablon zgłoszenia",
       "created": "Szablon utworzony",
       "saved": "Szablon zapisany",
-      "saving": "Zapisywanie…",
-      "save": "Zapisz",
       "fromTicket": "Wstępnie wypełniono ze zgłoszenia #{{number}}. Nic nie zostanie zapisane, dopóki nie klikniesz Zapisz.",
       "inlineImages": "Opis zawiera obrazy należące do zgłoszenia źródłowego. Mogą przestać się wyświetlać po usunięciu tego zgłoszenia. Usuń je lub wgraj ponownie, jeśli szablon ma przetrwać zgłoszenie.",
       "viewOnly": "Możesz wyświetlić ten szablon, ale nie możesz go zmieniać.",
@@ -3276,8 +3266,6 @@
     "loading": "Ładowanie…",
     "editor": {
       "newTitle": "Nowa gotowa odpowiedź",
-      "save": "Zapisz",
-      "saving": "Zapisywanie…",
       "saved": "Gotowa odpowiedź zapisana",
       "created": "Gotowa odpowiedź utworzona",
       "viewOnly": "Możesz wyświetlić tę gotową odpowiedź, ale nie możesz jej zmieniać."
@@ -3665,7 +3653,6 @@
   },
   "chargeEdit": {
     "title": "Edytuj opłatę w zgłoszeniu",
-    "save": "Zapisz zmiany",
     "edit": "Edytuj opłatę",
     "errors": {
       "save": "Nie można zapisać tej opłaty. Spróbuj ponownie.",

@@ -381,7 +381,6 @@
       "addCharge": "Lägg till debitering",
       "addDiscount": "Lägg till rabatt",
       "generate": "Skapa faktura",
-      "saveChanges": "Spara ändringar",
       "processing": "Bearbetar…",
       "generateSalesOrderInvoice": "Skapa faktura från försäljningsorder",
       "clearSalesOrderSource": "Rensa ursprunglig försäljningsorder",
@@ -989,7 +988,6 @@
       "refreshing": "Uppdaterar...",
       "statusRefreshed": "Statusuppdatering för AlgaPay har köats.",
       "markReconciled": "Markera som avstämd",
-      "reconciling": "Sparar...",
       "reconciled": "AlgaPay-avvikelse markerad som avstämd.",
       "renewAuthority": "Förnya behörighet",
       "renewing": "Förnyar...",
@@ -1023,9 +1021,7 @@
   },
   "templateEditor": {
     "actions": {
-      "cancel": "Avbryt",
       "save": "Spara mall",
-      "saving": "Sparar…",
       "close": "Stäng"
     },
     "titles": {
@@ -1445,7 +1441,6 @@
       "openMenu": "Öppna meny",
       "refresh": "Uppdatera",
       "retry": "Försök igen",
-      "save": "Spara",
       "search": "Sök"
     },
     "labels": {
@@ -1656,7 +1651,7 @@
       "layoutMode": {
         "flex": {
           "label": "Stapel",
-          "tooltip": "Stapel (Flex)"
+          "tooltip": "Stapel (flex)"
         },
         "grid": {
           "label": "Rutnät",
@@ -2129,7 +2124,7 @@
             },
             "display": {
               "options": {
-                "flex": "Stapel (Flex)",
+                "flex": "Stapel (flex)",
                 "grid": "Rutnät"
               }
             }
@@ -2998,9 +2993,6 @@
     "sessionExpired": "Sessionen gick ut när fakturauppgifterna lästes in. Logga in igen och läs sedan in uppgifterna på nytt.",
     "title": "Fakturauppgifter",
     "description": "Redigera fakturautkastets metadata innan det fastställs.",
-    "actions": {
-      "saving": "Sparar…"
-    },
     "errors": {
       "invoiceNumberRequired": "Fakturanummer krävs.",
       "invoiceDateRequired": "Fakturadatum krävs."
@@ -3028,7 +3020,7 @@
       "labelClass": "Klass"
     },
     "values": {
-      "nameWithStandardSuffix": "{{name}} (Standard)",
+      "nameWithStandardSuffix": "{{name}} (standard)",
       "copyName": "{{name}} (Kopia)"
     },
     "toasts": {
@@ -3094,7 +3086,7 @@
       "salesOrder": "Försäljningsorder",
       "packingSlip": "Följesedel",
       "pickList": "Plocklista",
-      "workTag": "Arbetsetikett / Etikett",
+      "workTag": "Arbetsetikett / etikett",
       "stagingManifest": "Packlista",
       "rmaReturnSlip": "RMA-returfölje"
     },
@@ -3227,9 +3219,7 @@
     "correct": "Rätta det rapporterade antalet {{quantity}} för {{service}} ({{periodStart}} till {{periodEnd}})",
     "report": "Rapportera ett periodantal för {{service}} ({{periodStart}} till {{periodEnd}})",
     "quantityLabel": "Periodantal för {{service}}",
-    "saving": "Sparar…",
-    "saveCorrection": "Spara rättelse",
-    "save": "Spara"
+    "saveCorrection": "Spara rättelse"
   },
   "draftInvoiceAdjustments": {
     "sessionExpired": "Sessionen gick ut när fakturajusteringarna lästes in. Logga in igen och läs sedan in fakturan på nytt.",

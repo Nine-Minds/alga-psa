@@ -23,7 +23,7 @@
     "timeEntry": "Ewidencja czasu",
     "billing": "Rozliczenia",
     "secrets": "Sekrety",
-    "importExport": "Import/Eksport",
+    "importExport": "Import/eksport",
     "email": "E-mail",
     "integrations": "Integracje",
     "extensions": "Rozszerzenia",
@@ -143,8 +143,6 @@
       }
     },
     "actions": {
-      "save": "Zapisz",
-      "saving": "Zapisywanie...",
       "retry": "Ponów"
     },
     "loading": "Ładowanie funkcji eksperymentalnych...",
@@ -417,13 +415,11 @@
       "addRole": "Dodaj rolę",
       "selectRoleToAdd": "Wybierz rolę do dodania",
       "removeRole": "Usuń",
-      "setPassword": "Ustaw hasło",
-      "cancel": "Anuluj",
-      "saveChanges": "Zapisz zmiany"
+      "setPassword": "Ustaw hasło"
     },
     "dialog": {
       "setPassword": {
-        "title": "Ustaw hasło użytkownika (Administrator)"
+        "title": "Ustaw hasło użytkownika (administrator)"
       }
     },
     "messages": {
@@ -490,7 +486,6 @@
       },
       "actions": {
         "discard": "Odrzuć",
-        "saveChanges": "Zapisz zmiany",
         "saveName": "Zapisz nazwę",
         "saveDescription": "Zapisz opis",
         "cancel": "Anuluj",
@@ -562,10 +557,6 @@
           "label": "Podgląd następnego numeru zgłoszenia",
           "help": "To jest numer, który zostanie przypisany do następnego zgłoszenia"
         }
-      },
-      "actions": {
-        "saveChanges": "Zapisz zmiany",
-        "cancel": "Anuluj"
       },
       "dialog": {
         "title": "Aktualizacja ustawień numeracji zgłoszeń",
@@ -993,7 +984,6 @@
           "notificationsChatChannelOpenIntegrationSettings": "Ustawienia → Integracje → Komunikacja",
           "notificationsChatChannelsPrivacyNote": "Powiadomienia kanałowe publikują podsumowanie zgłoszenia na współdzielonym kanale, którego członkostwem zarządza platforma czatu."
         },
-        "saveChanges": "Zapisz zmiany",
         "unsaved": "Niezapisane",
         "unsavedShort": "Niezapisane zmiany",
         "unsavedBanner": "Masz niezapisane zmiany. Kliknij „Zapisz zmiany”, aby je zastosować.",
@@ -1354,8 +1344,7 @@
       "actions": {
         "edit": "Edytuj",
         "delete": "Usuń",
-        "cancel": "Anuluj",
-        "save": "Zapisz"
+        "cancel": "Anuluj"
       },
       "fields": {
         "key": "Klucz",
@@ -1882,7 +1871,6 @@
         "cardTitle": "Drukarka w recepcji offline",
         "cardBody": "Przypisano do Dana Reyes",
         "cardMuted": "Zaktualizowano 2 godziny temu",
-        "primaryAction": "Zapisz",
         "secondaryAction": "Przypisz",
         "ghostAction": "Anuluj",
         "surface": "Ostatnia aktywność"
@@ -2015,8 +2003,6 @@
       },
       "loading": "Ładowanie ustawień powiadomień...",
       "loadError": "Nie udało się załadować ustawień",
-      "save": "Zapisz zmiany",
-      "saving": "Zapisywanie...",
       "saveError": "Nie udało się zapisać ustawień powiadomień"
     },
     "emailTemplatesUi": {
@@ -2056,9 +2042,6 @@
         "sending": "Wysyłanie...",
         "sendTest": "Wyślij testowy e-mail",
         "close": "Zamknij",
-        "cancel": "Anuluj",
-        "saving": "Zapisywanie...",
-        "save": "Zapisz",
         "variableReference": "Wykaz zmiennych"
       },
       "description": "Każdy typ zdarzenia ma standardowy szablon, który można dostosować. Możesz użyć standardowego szablonu lub utworzyć wersję niestandardową.",
@@ -2126,7 +2109,6 @@
       },
       "actions": {
         "save": "Zapisz paletę",
-        "saving": "Zapisywanie...",
         "useSuggested": "Użyj sugerowanych kolorów",
         "adjust": "Dostosuj kolory pochodne",
         "apply": "Zastosuj do szablonów",
@@ -2237,8 +2219,6 @@
         "disableDefault": "Wyłącz domyślne",
         "enableDefault": "Włącz domyślne",
         "discardChanges": "Odrzuć zmiany",
-        "saving": "Zapisywanie...",
-        "saveChanges": "Zapisz zmiany",
         "cancel": "Anuluj"
       },
       "help": {
@@ -2281,8 +2261,6 @@
         "disableDefault": "Wyłącz domyślne",
         "enableDefault": "Włącz domyślne",
         "discardChanges": "Odrzuć zmiany",
-        "saving": "Zapisywanie...",
-        "saveChanges": "Zapisz zmiany",
         "cancel": "Anuluj",
         "resetToDefault": "Przywróć domyślne"
       },
@@ -2561,7 +2539,6 @@
         "create": "Utwórz sekret",
         "update": "Zaktualizuj sekret",
         "delete": "Usuń sekret",
-        "saving": "Zapisywanie...",
         "deleting": "Usuwanie..."
       }
     },
@@ -2635,7 +2612,6 @@
         "startingImport": "Rozpoczynanie importu…",
         "refresh": "Odśwież",
         "refreshing": "Odświeżanie…",
-        "cancel": "Anuluj",
         "importSelected": "Importuj wybrane"
       },
       "preview": {
@@ -2658,7 +2634,7 @@
     "export": {
       "home": {
         "title": "Eksporty",
-        "description": "Wyeksportuj rekordy i pliki tego obszaru roboczego jako pakiet AMP, plik ZIP z CSV lub oba. Pobieranie wygasa po siedmiu dniach. Dane poufne są wykluczone. Aby przenieść się do nowego obszaru roboczego, dołącz pliki, a potem prześlij tam pakiet AMP {{version}} w sekcji Ustawienia > Import/Eksport.",
+        "description": "Wyeksportuj rekordy i pliki tego obszaru roboczego jako pakiet AMP, plik ZIP z CSV lub oba. Pobieranie wygasa po siedmiu dniach. Dane poufne są wykluczone. Aby przenieść się do nowego obszaru roboczego, dołącz pliki, a potem prześlij tam pakiet AMP {{version}} w sekcji Ustawienia > Import/eksport.",
         "activeExplanation": "Jednocześnie działa jeden eksport. Poczekaj, aż obecny się zakończy, albo go anuluj.",
         "progress": "{{entity}} · {{rows}} rekordów · {{files}} plików",
         "empty": {
@@ -2873,7 +2849,7 @@
         "tooLarge": "Ten eksport wymaga około {{required}} pamięci, więcej niż {{available}}, które ta instalacja przeznacza na eksporty. Największą część stanowi: {{entity}}. Poproś administratora o zwiększenie limitu pamięci dla eksportów.",
         "runnerLost": "Worker wykonujący ten eksport zgłosił błąd. Nic nie zostało zapisane; uruchom eksport ponownie.",
         "noProgress": "Ten eksport nie zgłaszał postępu przez ponad {{minutes}} minut i został oznaczony jako nieudany. Uruchom go ponownie.",
-        "tenantImportActive": "Pełny import do tego obszaru roboczego nie został zakończony, dlatego nie można uruchomić eksportu. Wznów lub potwierdź ten import w sekcji Ustawienia > Import/Eksport > Importy, a potem ponownie rozpocznij eksport.",
+        "tenantImportActive": "Pełny import do tego obszaru roboczego nie został zakończony, dlatego nie można uruchomić eksportu. Wznów lub potwierdź ten import w sekcji Ustawienia > Import/eksport > Importy, a potem ponownie rozpocznij eksport.",
         "unknown": "Eksport nie udał się, zanim mógł zostać zapisany. Spróbuj ponownie; jeśli błąd się powtarza, skontaktuj się ze wsparciem."
       },
       "errors": {
@@ -3004,7 +2980,7 @@
         "snipeItPullFailed": "Nie udało się pobrać danych ze Snipe-IT. Sprawdź bazowy adres URL, połączenie i token API.",
         "recordTypeInvalid": "Wybierz typy rekordów dostępne dla tego źródła.",
         "recordTypeRequired": "Nie można wykluczyć wymaganego typu rekordu.",
-        "tenantImportActive": "Pełny import do tego obszaru roboczego nie został zakończony. Otwórz go w sekcji Ustawienia > Import/Eksport > Importy, aby go wznowić lub potwierdzić, a potem rozpocznij inny import."
+        "tenantImportActive": "Pełny import do tego obszaru roboczego nie został zakończony. Otwórz go w sekcji Ustawienia > Import/eksport > Importy, aby go wznowić lub potwierdzić, a potem rozpocznij inny import."
       },
       "carried": {
         "title": "Zachowana historia",
@@ -3116,9 +3092,9 @@
           "phone": "Telefon",
           "client_since": "Klient od",
           "address_line2": "Adres linia 2",
-          "state_province": "Województwo / Region",
+          "state_province": "Województwo / region",
           "postal_code": "Kod pocztowy",
-          "role": "Rola / Stanowisko",
+          "role": "Rola / stanowisko",
           "work_phone": "Telefon służbowy",
           "mobile_phone": "Telefon komórkowy",
           "customAttribute": "Pole niestandardowe: {{name}}"
@@ -3300,7 +3276,6 @@
           "clearDefaultClient": "Wyczyść"
         },
         "saved": "Zapisano konfigurację. Uruchom kontrolę wstępną, aby sprawdzić ją względem przygotowanych rekordów.",
-        "saving": "Zapisywanie…",
         "save": "Zapisz konfigurację",
         "assetStatusMapping": {
           "title": "Mapowanie statusów zasobów",
@@ -4106,7 +4081,7 @@
         "TENANT_SUSPENDED": "Ten obszar roboczy jest wstrzymany lub inny pełny import nie został zakończony. Otwórz ten import na liście, aby go wznowić lub potwierdzić.",
         "SOURCE_ALREADY_IMPORTED": "Ten obszar roboczy otrzymał już rekordy z tego samego źródła podczas wcześniejszego importu. Drugiego importu z tego źródła nie da się tu ukończyć, nawet jeśli te rekordy usunięto. Utwórz inny nowy obszar roboczy i zaimportuj tam pakiet.",
         "TENANT_PRODUCT_UNSUPPORTED": "Ten obszar roboczy używa AlgaDesk. Pełny import wymaga obszaru roboczego z AlgaPSA.",
-        "TRANSFER_SOURCE_UNSUPPORTED": "Pakiet nie pochodzi z eksportu obszaru roboczego Alga. Wyeksportuj obszar roboczy ponownie w sekcji Ustawienia > Import/Eksport > Eksporty.",
+        "TRANSFER_SOURCE_UNSUPPORTED": "Pakiet nie pochodzi z eksportu obszaru roboczego Alga. Wyeksportuj obszar roboczy ponownie w sekcji Ustawienia > Import/eksport > Eksporty.",
         "TRANSFER_SOURCE_EQUALS_TARGET": "Pakiet wyeksportowano z tego samego obszaru roboczego. Zaloguj się do nowego obszaru roboczego i prześlij go tam.",
         "TRANSFER_CAPABILITY_MISSING": "Pakiet utworzono w starszej wersji i brakuje w nim danych potrzebnych do pełnego importu. Zaktualizuj eksportowaną instalację, a potem wyeksportuj ponownie.",
         "TRANSFER_DEFAULTS_MISSING": "W pakiecie brakuje ustawień rozliczeń klientów, lokalizacji lub kontaktów albo są one uszkodzone. Wyeksportuj obszar roboczy ponownie.",
@@ -4167,7 +4142,7 @@
     },
     "links": {
       "needLogs": "Potrzebujesz logów rozszerzenia?",
-      "debugConsole": "Otwórz konsolę debugowania Service Proxy Demo"
+      "debugConsole": "Otwórz konsolę debugowania Service proxy demo"
     },
     "loading": {
       "extensions": "Ładowanie rozszerzeń...",
@@ -4347,12 +4322,12 @@
       "notConfigured": "Nieskonfigurowany"
     },
     "autoLink": {
-      "body": "Po włączeniu nowo dodani użytkownicy MSP mogą logować się przez Google lub Microsoft, używając swojego służbowego adresu Email. Nie będą musieli ręcznie łączyć swojego konta.",
+      "body": "Po włączeniu nowo dodani użytkownicy MSP mogą logować się przez Google lub Microsoft, używając swojego służbowego adresu email. Nie będą musieli ręcznie łączyć swojego konta.",
       "clientBody": "Po włączeniu pasujący użytkownicy portalu klienta są automatycznie łączeni ze swoimi tożsamościami SSO podczas logowania.",
       "clientTitle": "Automatycznie łącz użytkowników portalu klienta",
       "clientToggleLabel": "Przełącz automatyczne łączenie klientów",
       "description": "Włącz tę opcję, aby każde nowe konto pracownika było od razu powiązane z firmowym dostawcą SSO i nie wymagało logowania hasłem.",
-      "disabledInfo": "Włącz ten przełącznik, aby nowi i obecni pracownicy mogli pominąć proces „Połącz SSO”, gdy ich Email pasuje już do skonfigurowanego dostawcy. Każde automatyczne powiązanie nadal będzie rejestrowane.",
+      "disabledInfo": "Włącz ten przełącznik, aby nowi i obecni pracownicy mogli pominąć proces „Połącz SSO”, gdy ich email pasuje już do skonfigurowanego dostawcy. Każde automatyczne powiązanie nadal będzie rejestrowane.",
       "internalBody": "Po włączeniu pasujący użytkownicy MSP/wewnętrzni są automatycznie łączeni ze swoimi tożsamościami SSO podczas logowania.",
       "internalTitle": "Automatycznie łącz użytkowników wewnętrznych",
       "internalToggleLabel": "Przełącz automatyczne łączenie użytkowników wewnętrznych",
@@ -4380,7 +4355,7 @@
       "actionPlaceholder": "Wybierz akcję masową SSO",
       "actionDescription": "Powiązanie dodaje dostawcę do każdego wybranego użytkownika. Odłączenie usuwa dostawcę, więc użytkownik wraca do logowania hasłem/TOTP, dopóki ponownie nie połączy konta.",
       "searchLabel": "Znajdź użytkowników wewnętrznych",
-      "searchPlaceholder": "Szukaj po Email lub nazwisku",
+      "searchPlaceholder": "Szukaj po email lub nazwisku",
       "noneSelected": "Nie wybrano jeszcze żadnych użytkowników.",
       "selected_one": "Wybrano {{count}} użytkownika.",
       "selected_other": "Wybrano {{count}} użytkowników.",
@@ -4504,9 +4479,6 @@
         "label": "Strefa czasowa"
       }
     },
-    "actions": {
-      "saveChanges": "Zapisz zmiany"
-    },
     "notifications": {
       "title": "Preferencje powiadomień",
       "viewSwitcher": {
@@ -4560,7 +4532,7 @@
       "payments": "Ładowanie ustawień płatności...",
       "hudu": "Ładowanie ustawień integracji z Hudu...",
       "salesbuildr": "Wczytywanie ustawień Salesbuildr...",
-      "marketplace": "Ładowanie stanu synchronizacji Marketplace..."
+      "marketplace": "Ładowanie stanu synchronizacji marketplace..."
     },
     "categories": {
       "accounting": {
@@ -4665,14 +4637,14 @@
         "description": "Aktualizuj w Salesbuildr firmy, kontakty, produkty i zapasy na podstawie danych z AlgaPSA."
       },
       "marketplace": {
-        "name": "Integracje Marketplace",
+        "name": "Integracje marketplace",
         "description": "Podłącz czytniki dystrybucji i zużycia, monitoruj stan i pokrycie synchronizacji oraz ponawiaj nieudane przebiegi."
       }
     },
     "addOnRequired": {
       "heading": "Funkcja {{featureName}} wymaga dodatku {{addOnName}}",
       "manageAddOns": "Zarządzaj dodatkami",
-      "entraDescription": "Kup dodatek Enterprise, aby aktywować Microsoft Entra Sync, w tym wykrywanie organizacji, mapowanie klientów, synchronizację kontaktów i workflow uzgadniania danych."
+      "entraDescription": "Kup dodatek Enterprise, aby aktywować Microsoft Entra sync, w tym wykrywanie organizacji, mapowanie klientów, synchronizację kontaktów i workflow uzgadniania danych."
     },
     "marketplace": {
       "actions": {
@@ -4691,10 +4663,10 @@
         "stale": "Nieaktualne"
       },
       "description": "Konfiguruj czytniki dystrybucji i zużycia z referencjami sekretów organizacji, monitoruj pokrycie i aktualność, ponawiaj nieudane strony i przeglądaj obserwacje.",
-      "emptyConnections": "Dla tego obszaru roboczego nie skonfigurowano połączeń Marketplace.",
+      "emptyConnections": "Dla tego obszaru roboczego nie skonfigurowano połączeń marketplace.",
       "errors": {
-        "inspectFailed": "Nie udało się sprawdzić szczegółów źródła Marketplace.",
-        "loadFailed": "Nie udało się wczytać stanu synchronizacji Marketplace."
+        "inspectFailed": "Nie udało się sprawdzić szczegółów źródła marketplace.",
+        "loadFailed": "Nie udało się wczytać stanu synchronizacji marketplace."
       },
       "inspection": {
         "affectedBindings": "Powiązania umów objęte zmianą",
@@ -4709,14 +4681,14 @@
         "title": "Inspekcja przebiegu źródła"
       },
       "lastSync": "Ostatnia udana synchronizacja: {{time}}",
-      "loading": "Ładowanie stanu synchronizacji źródeł Marketplace...",
+      "loading": "Ładowanie stanu synchronizacji źródeł marketplace...",
       "noProviders": {
         "description": "Nowe połączenia będzie można utworzyć po zarejestrowaniu adaptera dostawcy zakupów lub zużycia w rejestrze Enterprise. Istniejące połączenia i dane historyczne pozostają dostępne poniżej.",
-        "title": "Nie zarejestrowano jeszcze żadnych adapterów dostawców Marketplace"
+        "title": "Nie zarejestrowano jeszcze żadnych adapterów dostawców marketplace"
       },
       "noSources": "Brak źródeł pobierania skonfigurowanych dla tego połączenia.",
       "notices": {
-        "connectionCreated": "Połączenie Marketplace zostało utworzone.",
+        "connectionCreated": "Połączenie marketplace zostało utworzone.",
         "connectionDisabled": "Połączenie wyłączone. Zapisane dane i historia zostały zachowane.",
         "connectionEnabled": "Połączenie włączone.",
         "retryCompleted": "Ponowienie zakończone statusem „{{status}}” (zaakceptowano {{accepted}} rekordów).",
@@ -4724,14 +4696,14 @@
       },
       "openIssuesLabel": "{{count}} otwartych problemów",
       "proFeature": {
-        "description": "Stan synchronizacji źródeł Marketplace i kanały subskrypcji wymagają Alga PSA Pro.",
+        "description": "Stan synchronizacji źródeł marketplace i kanały subskrypcji wymagają Alga PSA Pro.",
         "title": "Funkcja Enterprise Edition"
       },
       "providerUnregistered": "Adapter niezaładowany",
-      "readOnlyNotice": "Masz dostęp tylko do odczytu stanu synchronizacji Marketplace. Skontaktuj się z administratorem z uprawnieniami edycji ustawień, aby skonfigurować połączenia lub ponowić przebiegi.",
+      "readOnlyNotice": "Masz dostęp tylko do odczytu stanu synchronizacji marketplace. Skontaktuj się z administratorem z uprawnieniami edycji ustawień, aby skonfigurować połączenia lub ponowić przebiegi.",
       "secretRefsLabel": "Referencje sekretów: {{slots}}",
       "setupDialog": {
-        "title": "Dodaj połączenie Marketplace"
+        "title": "Dodaj połączenie marketplace"
       },
       "summary": {
         "activeConnections": "Aktywne połączenia",
@@ -4747,9 +4719,9 @@
         "coverage": "Pokrycie i okres",
         "health": "Stan i błędy",
         "lastSync": "Ostatnia udana synchronizacja",
-        "source": "Źródło / Strumień"
+        "source": "Źródło / strumień"
       },
-      "title": "Stan synchronizacji źródeł Marketplace"
+      "title": "Stan synchronizacji źródeł marketplace"
     }
   },
   "orgChart": {
@@ -4797,14 +4769,11 @@
       "specialActions": "Akcje specjalne"
     },
     "actions": {
-      "cancel": "Anuluj",
-      "saveChanges": "Zapisz zmiany",
-      "saving": "Zapisywanie..."
+      "cancel": "Anuluj"
     },
     "confirm": {
       "title": "Potwierdź zmiany uprawnień",
-      "message": "Czy na pewno chcesz zapisać te zmiany uprawnień?",
-      "confirmLabel": "Zapisz zmiany"
+      "message": "Czy na pewno chcesz zapisać te zmiany uprawnień?"
     },
     "stats": {
       "empty": "Wybierz rolę lub zasób, aby wyświetlić uprawnienia",
@@ -4830,6 +4799,13 @@
     }
   },
   "sla": {
+    "tabs": {
+      "dashboard": "Panel",
+      "policies": "Polityki",
+      "businessHours": "Godziny pracy",
+      "pauseRules": "Reguły wstrzymywania",
+      "escalation": "Eskalacja"
+    },
     "messages": {
       "scheduleNotFound": "Nie znaleziono harmonogramu",
       "scheduleUpdated": "Harmonogram zaktualizowany pomyślnie",
@@ -4939,8 +4915,6 @@
         "modifiedCount_other": "{{count}} zmodyfikowanego statusu",
         "noUnsavedChanges": "Brak niezapisanych zmian",
         "resetChanges": "Zresetuj zmiany",
-        "saveChanges": "Zapisz zmiany",
-        "saving": "Zapisywanie...",
         "title": "Konfiguracja wstrzymywania według statusu",
         "modifiedCount_few": "{{count}} zmodyfikowane statusy",
         "modifiedCount_many": "{{count}} zmodyfikowanych statusów"
@@ -4950,9 +4924,7 @@
     "policyForm": {
       "actions": {
         "cancel": "Anuluj",
-        "create": "Utwórz politykę",
-        "saveChanges": "Zapisz zmiany",
-        "saving": "Zapisywanie..."
+        "create": "Utwórz politykę"
       },
       "basics": {
         "assignBoards": "Przypisz do tablic",
@@ -5162,7 +5134,6 @@
         "close": "Zamknij",
         "create": "Utwórz",
         "update": "Zaktualizuj",
-        "saving": "Zapisywanie...",
         "adding": "Dodawanie...",
         "createDefault": "Utwórz domyślny harmonogram",
         "createCustom": "Utwórz niestandardowy harmonogram",
@@ -5241,7 +5212,6 @@
         "edit": "Edytuj",
         "delete": "Usuń",
         "cancel": "Anuluj",
-        "save": "Zapisz",
         "create": "Utwórz",
         "confirmDelete": "Usuń"
       },
@@ -5298,7 +5268,7 @@
           "date": "Data",
           "select": "Wybór",
           "url": "URL",
-          "boolean": "Tak / Nie"
+          "boolean": "Tak / nie"
         },
         "errors": {
           "invalidKey": "Klucz musi zaczynać się od małej litery i zawierać tylko małe litery, cyfry i podkreślenia.",
@@ -5498,6 +5468,43 @@
         "load": "Nie udało się wczytać dozwolonych hostów pobierania.",
         "save": "Nie udało się zapisać zmiany."
       }
+    },
+    "events": {
+      "title": "Powiadomienia o zdarzeniach",
+      "description": "Włącz tę opcję, aby klienty MCP mogły otrzymywać powiadomienia o zdarzeniach zgłoszeń pod własnym adresem URL wywołania zwrotnego. Ten adres znajduje się poza AlgaPSA.",
+      "switch": "Zezwalaj na powiadomienia o zdarzeniach",
+      "active": "Aktywne subskrypcje: {{total}}",
+      "view": "Wyświetl subskrypcje",
+      "errors": {
+        "load": "Nie udało się załadować ustawienia powiadomień o zdarzeniach.",
+        "save": "Nie udało się zmienić ustawienia powiadomień o zdarzeniach."
+      },
+      "disableDialog": {
+        "title": "Wyłącz powiadomienia o zdarzeniach",
+        "message": "Wszystkie subskrypcje MCP w tym obszarze roboczym zostaną wstrzymane. Ponowne włączenie powiadomień ich nie wznowi, podobnie jak odnowienie przez klienta. Administrator musi wznowić każdą z nich albo klient musi anulować subskrypcję i zasubskrybować ponownie.",
+        "confirm": "Wyłącz"
+      }
+    },
+    "subscriptions": {
+      "title": "Twoje subskrypcje zdarzeń",
+      "description": "Zdarzenia zgłoszeń, które Twoje klienty MCP otrzymują w Twoim imieniu. Aby ponownie uruchomić wstrzymaną subskrypcję, anuluj ją w kliencie i zasubskrybuj ponownie.",
+      "expires": "Wygasa {{date}}",
+      "pause": "Wstrzymaj",
+      "stop": "Zatrzymaj",
+      "status": {
+        "active": "Aktywna",
+        "paused": "Wstrzymana",
+        "expired": "Wygasła"
+      },
+      "errors": {
+        "load": "Nie udało się załadować Twoich subskrypcji zdarzeń.",
+        "change": "Nie udało się zmienić subskrypcji."
+      },
+      "stopDialog": {
+        "title": "Zatrzymaj subskrypcję",
+        "message": "Czy zatrzymać „{{event}}”? Klient nie będzie otrzymywać zdarzeń, dopóki nie zasubskrybuje ich ponownie.",
+        "confirm": "Zatrzymaj"
+      }
     }
   },
   "errors": {
@@ -5683,7 +5690,6 @@
     }
   },
   "common": {
-    "saving": "Zapisywanie…",
     "cancel": "Anuluj"
   },
   "loginPolicy": {
@@ -5946,7 +5952,6 @@
       "editTitle": "Edytuj podmiot usługi",
       "createTitle": "Nowy podmiot usługi",
       "cancel": "Anuluj",
-      "save": "Zapisz",
       "name": "Nazwa",
       "description": "Opis",
       "roles": "Role",

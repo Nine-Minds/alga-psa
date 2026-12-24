@@ -128,10 +128,10 @@ describe('ClientPrepaidBalanceAlertSettings e2e journey (Billing > General)', ()
 
   it('renders the prepaid card after credit expiration and before external credit settings', async () => {
     render(<BillingConfiguration client={client as never} onSave={vi.fn()} />);
-    await waitFor(() => expect(screen.getByText('Credit Expiration Settings')).toBeDefined());
-    const prepaid = screen.getByText('Prepaid Balance Alerts');
-    const external = screen.getByText('External Credit on File');
-    const credit = screen.getByText('Credit Expiration Settings');
+    await waitFor(() => expect(screen.getByText('Credit expiration settings')).toBeDefined());
+    const prepaid = screen.getByText('Prepaid balance alerts');
+    const external = screen.getByText('External credit on file');
+    const credit = screen.getByText('Credit expiration settings');
 
     expect(prepaid.compareDocumentPosition(external) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(credit.compareDocumentPosition(prepaid) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -154,7 +154,7 @@ describe('ClientPrepaidBalanceAlertSettings e2e journey (Billing > General)', ()
       await userEvent.click(screen.getByRole('switch', { name: /bucket usage alerts/i }));
       await userEvent.type(screen.getByPlaceholderText('e.g. 80'), '85');
       await userEvent.click(screen.getByRole('switch', { name: /client billing recipient/i }));
-      await userEvent.click(screen.getByRole('button', { name: /^save$/i }));
+      await userEvent.click(screen.getByRole('button', { name: 'actions.saveChanges' }));
 
       await waitFor(() =>
         expect(updatePrepaidSettingsMock).toHaveBeenCalledWith({

@@ -134,7 +134,7 @@ export default function KBArticleList({
         return t('list.clientScope.none', { defaultValue: 'No client' });
       }
       if (clients.length === 1) {
-        return clients[0].client_name || t('list.clientScope.oneClient', { defaultValue: '1 client' });
+        return clients[0].client_name || t('list.clientScope.oneClient', { defaultValue: '1 selected client' });
       }
       return t('list.clientScope.clientCount', { count: clients.length, defaultValue: '{{count}} clients' });
     },
@@ -347,7 +347,7 @@ export default function KBArticleList({
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-lg font-medium">{t('list.title', { defaultValue: 'Knowledge Base Articles' })}</h3>
+          <h3 className="text-lg font-medium">{t('list.title', { defaultValue: 'Knowledge base articles' })}</h3>
           <p className="text-sm text-muted-foreground">
             {t('list.countSummary', { defaultValue: '{{count}} article(s)', count: total })}
           </p>
@@ -363,7 +363,7 @@ export default function KBArticleList({
             {onCreateNew && (
               <Button id="kb-list-create-empty" onClick={onCreateNew} variant="outline">
                 <Plus className="w-4 h-4 mr-2" />
-                {t('list.createFirst', { defaultValue: 'Create Your First Article' })}
+                {t('list.createFirst', { defaultValue: 'Create your first article' })}
               </Button>
             )}
           </CardContent>
@@ -504,7 +504,7 @@ export default function KBArticleList({
                         {article.status === 'draft' && onSubmitForReview && (
                           <DropdownMenuItem onClick={() => onSubmitForReview(article)}>
                             <Send className="w-4 h-4 mr-2" />
-                            {t('list.actions.submitForReview', { defaultValue: 'Submit for Review' })}
+                            {t('list.actions.submitForReview', { defaultValue: 'Submit for review' })}
                           </DropdownMenuItem>
                         )}
                         {(article.status === 'draft' || article.status === 'review') && onPublish && (
@@ -574,7 +574,7 @@ export default function KBArticleList({
               defaultValue: 'Archive {{count}} article(s)',
               count: articlesToArchive.length,
             })
-          : t('list.dialogs.archive.title', { defaultValue: 'Archive Article' })}
+          : t('list.dialogs.archive.title', { defaultValue: 'Archive article' })}
         message={articlesToArchive.length > 1
           ? t('list.dialogs.archive.messageMultiple', {
               defaultValue: 'Are you sure you want to archive {{count}} article(s)? This will remove them from client visibility.',
@@ -603,7 +603,7 @@ export default function KBArticleList({
               defaultValue: 'Delete {{count}} article(s)',
               count: articlesToDelete.length,
             })
-          : t('list.dialogs.delete.title', { defaultValue: 'Delete Article' })}
+          : t('list.dialogs.delete.title', { defaultValue: 'Delete article' })}
         message={`${articlesToDelete.length > 1
           ? t('list.dialogs.delete.messageMultiple', {
               defaultValue:

@@ -112,10 +112,7 @@
     "documentTitleEdit": "Document bewerken",
     "documentTitleViewer": "Documentviewer",
     "actions": {
-      "edit": "Bewerken",
-      "cancel": "Annuleren",
-      "save": "Opslaan",
-      "saving": "Opslaan..."
+      "edit": "Bewerken"
     },
     "menu": {
       "openMenu": "Menu openen",

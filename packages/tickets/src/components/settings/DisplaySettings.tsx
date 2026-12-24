@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { toast } from 'react-hot-toast';
@@ -147,19 +147,19 @@ const DisplaySettings = (): React.JSX.Element => {
         <p className="text-sm text-[rgb(var(--color-text-700))] mb-4">
           {t(
             'settings.display.defaultReplyInternalDescription',
-            'Start new ticket replies as Internal for all team members. Users can still switch a reply to Client. Client portal replies and replies within existing threads are unchanged.'
+            'Start new ticket replies as internal for all team members. Users can still switch a reply to Client. Client portal replies and replies within existing threads are unchanged.'
           )}
         </p>
         <Switch
           id="default-ticket-reply-internal-toggle"
           checked={defaultReplyInternal}
           onCheckedChange={setDefaultReplyInternal}
-          label={t('settings.display.defaultReplyInternalLabel', 'Default ticket replies to Internal')}
+          label={t('settings.display.defaultReplyInternalLabel', 'Default ticket replies to internal')}
         />
       </div>
       <div className="bg-white p-6 rounded-lg shadow-sm">
         <h3 className="text-lg font-semibold text-gray-800 mb-2">
-          {t('settings.display.responseStateTrackingTitle', 'Response State Tracking')}
+          {t('settings.display.responseStateTrackingTitle', 'Response state tracking')}
         </h3>
         <p className="text-sm text-gray-600 mb-4">
           {t(
@@ -179,12 +179,12 @@ const DisplaySettings = (): React.JSX.Element => {
 
       <div className="bg-white p-6 rounded-lg shadow-sm">
       <h3 className="text-lg font-semibold text-gray-800 mb-2">
-        {t('settings.display.preferencesTitle', 'Ticket Display Preferences')}
+        {t('settings.display.preferencesTitle', 'Ticket display preferences')}
       </h3>
       <p className="text-sm text-gray-600 mb-4">
         {t(
           'settings.display.preferencesDescription',
-          'Configure how your Ticketing dashboard displays columns and timestamps for your team.'
+          'Configure how your ticketing dashboard displays columns and timestamps for your team.'
         )}
       </p>
       <div className="flex flex-col gap-3">
@@ -206,7 +206,7 @@ const DisplaySettings = (): React.JSX.Element => {
 
       <div className="mt-6">
         <h4 className="text-md font-semibold text-gray-800 mb-2">
-          {t('settings.display.columnsTitle', 'Ticket List Columns')}
+          {t('settings.display.columnsTitle', 'Ticket list columns')}
         </h4>
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2">
           {columnOptions.map(({ key, label }) => (
@@ -225,7 +225,7 @@ const DisplaySettings = (): React.JSX.Element => {
           <div>
             <Checkbox
               id="column-tags"
-              label={t('settings.display.showTags', 'Show Tags')}
+              label={t('settings.display.showTags', 'Show tags')}
               checked={!!columnVisibility['tags']}
               onChange={(e) => setColumnVisibility(v => ({ ...v, tags: (e.target as HTMLInputElement).checked }))}
             />
@@ -233,17 +233,15 @@ const DisplaySettings = (): React.JSX.Element => {
         </div>
       </div>
 
-      <div className="mt-6">
-        <Button
-          id="save-display-settings"
-          variant="default"
-          onClick={handleSaveDisplaySettings}
-          disabled={isSavingDisplay || !hasUnsavedChanges()}>
-          {isSavingDisplay
-            ? t('settings.display.saving', 'Saving…')
-            : t('actions.save', 'Save')}
-        </Button>
-      </div>
+      <FormActions
+        id="display-settings"
+        saveId="save-display-settings"
+        mode="edit"
+        isSaving={isSavingDisplay}
+        saveDisabled={!hasUnsavedChanges()}
+        onSave={handleSaveDisplaySettings}
+        className="justify-start mt-6"
+      />
       </div>
     </div>
   );

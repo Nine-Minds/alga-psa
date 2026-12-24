@@ -205,19 +205,7 @@ Controls access to the new service request definition and client portal request-
 - When enabled: The full service request UI is accessible.
 - Backend (tables, actions, provider execution, portal submission processing) remains active regardless of flag state.
 
-### 11. `skim-support-feature`
-Controls discovery of the SCIM user-provisioning administration UI while the feature is being rolled out.
-
-**Affected Areas:**
-- **MSP Portal:**
-  - Security Settings → User provisioning tab (hidden when disabled)
-
-**Behavior:**
-- When disabled (default): The User provisioning tab is hidden, and a direct `?tab=user-provisioning` URL falls back to the Roles tab.
-- When enabled: The SCIM user-provisioning tab is available to eligible enterprise-edition tenants; existing tier and permission checks still apply.
-- SCIM API routes, backend actions, authentication, schemas, migrations, and provisioning behavior remain active regardless of flag state.
-
-### 12. `qbo-item-import`
+### 11. `qbo-item-import`
 Gates the QuickBooks Online Products & Services import (tenant-scoped for piloting).
 
 **Affected Areas:**
@@ -233,7 +221,7 @@ Gates the QuickBooks Online Products & Services import (tenant-scoped for piloti
 - Also gated by EE edition and billing/service RBAC (`billing_settings:read` for preview;
   `billing_settings:update` + `service:create` for execute).
 
-### 13. `contract-simulator`
+### 12. `contract-simulator`
 Controls discovery of the Contract Simulator while it is being rolled out.
 
 **Affected Areas:**
@@ -248,7 +236,7 @@ Controls discovery of the Contract Simulator while it is being rolled out.
 - Simulator routes, APIs, server actions, and all other entry points remain unchanged. This
   flag controls only the Contract Details tab and is not an authorization boundary.
 
-### 14. `asset-checkout`
+### 13. `asset-checkout`
 Controls the asset checkout and check-in UI rollout across MSP and client-portal asset surfaces.
 
 **Affected Areas:**
@@ -307,7 +295,7 @@ Controls the asset checkout and check-in UI rollout across MSP and client-portal
 - The listAssets filters `holder_kind`, `checkout_overdue` and `checkout_acceptance_state`, and the read-only `open_checkout` field on list rows, are backend additions that are active regardless of flag state; with no filter set the result is unchanged apart from the extra field.
 - Client portal checkout ledger (S40, F067): a read-only **Checkouts** page at `/client-portal/checkouts` (`ClientCheckoutLedgerPage`, registered in `productSurfaceRegistry` next to `/client-portal/devices`) lists the portal client's open, overdue and closed checkouts of assets, license seats and products, with status and item-type filters and server-side paging. It has no edit, check-in or other mutation control. Only portal users whose effective asset scope is `client` (client admins are always `client`) can reach it. Flag off (default, unavailable or failed evaluation): the sidebar has no **Checkouts** item and is unchanged, `/client-portal/checkouts` redirects to the dashboard, and the server action `listClientCheckoutLedger` denies with the same permission error it gives a contact-scope user, so the backend is hidden too. Flag on: client-scope users see the nav item (`useFeatureFlag('asset-checkout')` plus `hasClientAssetScope` from `checkClientPortalPermissions`) and the page; contact-scope users get neither the item nor data. Rows are the checkouts whose owning `client_id` is the portal client, plus checkouts whose holder belongs to it (a contact or location of the client, the client itself, or an asset it owns), which covers MSP-owned loaners lent to the client's people; another client's rows are never returned. Each row is an explicit allowlist (item kind, name and asset tag or SKU, quantity, holder kind and name, checked-out / expected / checked-in dates, state, `is_overdue` from the S35 overdue helpers, acceptance state, source). Commercial fields (purchase cost and currency, license cost and purchase fields, product cost and pricing), license keys, MSP user ids and names (an MSP technician holder shows by kind only), `legacy_assignment_id`, `origin_stock_location_id` and the internal notes are never selected or returned. Requested and rejected checkouts are not listed. The S35 REST endpoints are unchanged.
 
-### 15. `alga-pay`
+### 14. `alga-pay`
 Controls access to the AlgaPay payment connection and collection integration across Essentials (CE) and Pro (EE).
 
 **Affected Areas:**
@@ -355,7 +343,7 @@ Controls access to the AlgaPay payment connection and collection integration acr
 - When disabled (default): The Billing → Payments sidebar link and tab are hidden, direct `/msp/billing?tab=payments` requests fall through to the default Billing tab without rendering any AlgaPay content, and every AlgaPay connection, delegation, staff operations/refund/review-queue, client-portal payer, and MSP billing-profile autopay server action refuses before checking permissions or touching persistence. The Client Portal Payment Methods tab, Invoices tab, and MSP Client Billing Profiles render zero AlgaPay UI and fire zero AlgaPay server calls, preserving exact pre-S13 direct-provider and non-autopay behavior. The Invoice Preview Panel renders zero AlgaPay collection banners or timelines and fires zero AlgaPay delegation or timeline queries. `finalizeInvoiceWithKnex` creates zero `algapay_invoice_delegations` and zero `algapay_command_outbox` rows, and email/copy-link/pay-link/client-portal surfaces preserve exact pre-S7 behavior (portal-only or `online-payments-off` for delegated rows; never exposing AlgaPay URLs or retry controls). `SendInvoiceEmailDialog` omits the Delivery Method selector, and both `sendInvoiceEmailAction` and `InvoiceEmailHandler` execute the exact pre-S8 local send path (zero `algapay_delivery_records` written, zero AlgaPay delivery calls, Resend webhook AlgaPay status reporting is a no-op). Non-delegated invoices and unconnected tenants experience zero behavior changes; if an existing pre-rollback connection or delegation already exists, the sync engine, money posting handlers, and mutation guard continue to drain outcomes and reconcile those existing obligations safely without creating any new delegations or exposing UI surfaces.
 - When enabled: Users with operational billing/AlgaPay permissions (`algapay:manage_connection`, `algapay:refund`, `algapay:withdraw`, `invoice:read`, or `billing:read`) can access Billing → Payments in both Essentials (CE) and Pro (EE) to monitor sync health, operational alerts, collections (upcoming, pending ACH without dunning, settled, failed/returned recovery, disputes, refunds, separate fee totals), merchant payouts with linked invoice detail, and the manual review queue with immutable resolution history, and execute permissioned refunds (`algapay:refund`) and withdrawals (`algapay:withdraw`) audited with initiator and reason while enforcing tenant and client-scope boundaries server-side. Connection management (onboarding, fees/capabilities review, default merchant switching, transfer/reconciliation, and disconnect) remains strictly gated to `algapay:manage_connection`. Users without any of those permissions do not see the sidebar link and see an access-denied notice if navigating directly to `/msp/billing?tab=payments`. Finalizing an eligible positive invoice evaluates MSP → client → billing profile → invoice preferences, capabilities, currency, and granular data-sharing consent, atomically recording one delegation and one publication intent with zero remote calls inside the transaction (and wiring `collection.mode: 'automatic'`, `authorization_reference`, and `scheduled_for` when the profile holds an active AlgaPay authorization). Once published by the outbound sync engine, email, copy-link, `/pay/<token>`, and client portal surfaces return the stored revocable `hosted_url` independent of any public PSA origin (enforcing billing-profile permissions server-side for portal users), or surface a clear pending/payment-pending/expired/withdrawal-pending/reconciliation-required state without ever substituting a direct Stripe session. Permitted client-portal payers and authorized MSP staff (`billing:read` / `billing:update`) can manage saved payment methods and autopay consent strictly on AlgaPay's hosted payer surface (no card/bank credentials ever enter PSA), configure per-profile approval caps, schedule timing (`due_date` vs `finalization`), and advance notice days, approve individual above-cap invoices for their exact revision/amount/currency (invalidated automatically on invoice amendment or withdrawal), and revoke consent immediately (deferring subsequent fresh or replayed automatic debit confirmations with zero reservations). Existing direct-provider Stripe mandates remain pinned to `direct` with their controls intact and never overlap with AlgaPay. Interactive (`sendInvoiceEmailAction`), scheduled/batch (`InvoiceEmailHandler`), and automatic invoice sends evaluate the shared S8 delivery policy (`automatic`, `local`, `delegated`, `nonpayment`), preferring a configured local sender, falling back to authorized AlgaPay delegated delivery when local mail is absent and capabilities/sharing consent allow (surfacing structured incompatibilities such as `pdf_transfer_prohibited` before dispatch), enforcing one owner per communication with stable `send_reference` across retries vs. fresh `send_reference` + incremented `resend_count` on intentional resend, checking `GET /v1/deliveries/{send_reference}` before any retry/fallback on ambiguous timeouts, publishing client portal documents only after acknowledgement, and syncing `delivered`/`bounced`/`delayed` statuses bidirectionally with AlgaPay. Every mutation path on a delegated invoice runs through the single canonical guard: active attempt reservations block conflicting edits/credits/voids/unfinalizes/reversals while real outside payments are accepted immediately, flagged on mismatch, and hold authority renewal until reconciled; compatible balance changes enqueue `PATCH` with `If-Match`; voids, full credits, and unfinalizes queue `/withdraw` with `If-Match`; and staff inspecting a delegated invoice see effective vs. pending balance alongside permission-gated refresh, reconcile, renew, and withdraw controls. Incoming AlgaPay money events and snapshot repairs settle and reverse gross receivables at most once via `recordExternalPayment` / `reverseExternalPayment` (deduplicated by transaction and allocation IDs), record processing/return/payout fees separately, preserve immutable correction history referencing `original_transaction_id`, suppress reminders/overdue transitions/competing checkout while ACH is pending, export cleanly to connected QBO/Xero without echo, emit single post-commit workflow events, and quarantine currency, identity, balance, overpayment, non-payable, and over-reversal conflicts in `algapay_reconciliation_discrepancies` with append-only history. Existing EE direct Stripe payment settings (`/msp/settings/billing?tab=payments`) remain untouched.
 
-### 16. `release-v2-0-feature`
+### 15. `release-v2-0-feature`
 Rollout flag for the `ticket-conversations` capability (see [Capabilities](#capabilities)). The
 2.0 release shipped with it: the projects Timeline and the `co-managed` capability no longer read
 it, so turning it on for a tenant affects ticket conversations only.
@@ -370,7 +358,7 @@ it, so turning it on for a tenant affects ticket conversations only.
 - When enabled: `ticket-conversations` is admitted for the tenant (`admitted: true, served: false`).
 - `FORCE_CAPABILITIES=ticket-conversations:off` closes it everywhere regardless of the flag.
 
-### 17. `marketplace-core`
+### 16. `marketplace-core`
 Controls access and rollout for Enterprise Edition (Pro) Marketplace & Subscription Core user-facing surfaces, including Integration Settings source sync health and the Billing actionable issue queue (S16), Workflow Designer / Events Catalog triggers for marketplace reconciliation issues (S14) and subscription renewal/cancellation lead windows (S15), and the optional customer-safe invoice licence breakdown on PDFs, previews, custom templates, and the Client Portal (S18).
 
 **Affected Areas:**
@@ -410,7 +398,7 @@ Controls access and rollout for Enterprise Edition (Pro) Marketplace & Subscript
   - Client Portal `InvoiceDetailsDialog` loads and renders the customer-safe **Licence Breakdown** section (product, SKU, distinct description, service dates, quantity/unit, proration ratio, sell unit price, and sell total in the snapshot's currency) strictly for the portal user's own finalized invoices. Wholesale costs, margins, supplier offers, pricing policies, version tokens, internal UUIDs, and pool residuals are structurally excluded from both PDF and portal payloads.
 - **Backend durability:** Additive EE schema (`marketplace_workflow_occurrences`, `marketplace_renewal_window_rules`, `marketplace_invoice_evidence_snapshots`, `marketplace_invoice_evidence_snapshot_segments`), transactional issue-opening occurrence persistence, scheduled renewal-window evaluation/invalidation (`marketplace-renewal-window-scan` EE-only maintenance fan-out), S12 invoice evidence snapshot capture/finalization, and the retry-safe post-commit delivery service remain structurally available regardless of flag state, and only activate when explicitly configured marketplace bindings or renewal-window rules exist.
 
-### 18. `marketplace-subscriptions`
+### 17. `marketplace-subscriptions`
 Controls access to the Enterprise Marketplace and Subscription Core billing-admin UI surfaces (off by default).
 
 **Affected Areas:**

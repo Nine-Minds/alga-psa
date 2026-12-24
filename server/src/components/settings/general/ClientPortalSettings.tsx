@@ -696,7 +696,7 @@ const ClientPortalSettings = () => {
           <CardTitle>
             <div className="flex items-center gap-2">
               <Calendar className="h-5 w-5" />
-              {t('clientPortal.features.title', { defaultValue: 'Portal Features' })}
+              {t('clientPortal.features.title', { defaultValue: 'Portal features' })}
             </div>
           </CardTitle>
           <CardDescription>
@@ -808,7 +808,7 @@ const ClientPortalSettings = () => {
             <p className="mt-3 text-xs text-[rgb(var(--color-text-500))]">
               {t('clientPortal.features.reportsPermissionHint', {
                 defaultValue:
-                  'A portal role also needs the permission for each report (Security → Permissions, Client Portal view). Hours and prepaid balance also need billing access.',
+                  'A portal role also needs the permission for each report (Security → Permissions, Client portal view). Hours and prepaid balance also need billing access.',
               })}
             </p>
           </div>
@@ -846,7 +846,7 @@ const ClientPortalSettings = () => {
           <CardTitle>
             <span className="flex items-center gap-2">
               <Globe className="h-5 w-5" />
-              {t('clientPortalLanguage.title', { defaultValue: 'Client Portal Language' })}
+              {t('clientPortalLanguage.title', { defaultValue: 'Client portal language' })}
             </span>
           </CardTitle>
           <CardDescription>
@@ -861,7 +861,7 @@ const ClientPortalSettings = () => {
             <div className="space-y-2">
               <CustomSelect
                 id="client-portal-default-language"
-                label={t('clientPortalLanguage.fields.defaultLanguage', { defaultValue: 'Default Language' })}
+                label={t('clientPortalLanguage.fields.defaultLanguage', { defaultValue: 'Default language' })}
                 options={languageOptions}
                 value={clientPortalLocale ?? UNSET_LOCALE_VALUE}
                 onValueChange={handleClientPortalLocaleChange}
@@ -872,7 +872,7 @@ const ClientPortalSettings = () => {
               <p className="text-sm text-gray-500">
                 {t('clientPortalLanguage.help.defaultLanguage', {
                   defaultValue:
-                    'When set, client portal users see this language unless their individual preference or their client’s default overrides it.',
+                    'When set, client portal users see this language unless their individual preference or their client\'s default overrides it.',
                 })}
               </p>
             </div>
@@ -921,7 +921,7 @@ const ClientPortalSettings = () => {
                 <div>
                   <Input
                     id="support-email"
-                    label={t('clientPortal.branding.fields.supportEmail', { defaultValue: 'Support Email' })}
+                    label={t('clientPortal.branding.fields.supportEmail', { defaultValue: 'Support email' })}
                     type="email"
                     value={supportEmail}
                     onChange={(e) => setSupportEmail(e.target.value)}
@@ -940,7 +940,7 @@ const ClientPortalSettings = () => {
                 <div>
                   <Input
                     id="support-phone"
-                    label={t('clientPortal.branding.fields.supportPhone', { defaultValue: 'Support Phone' })}
+                    label={t('clientPortal.branding.fields.supportPhone', { defaultValue: 'Support phone' })}
                     type="tel"
                     value={supportPhone}
                     onChange={(e) => setSupportPhone(e.target.value)}
@@ -997,7 +997,7 @@ const ClientPortalSettings = () => {
                   <EntityImageUpload
                     entityType="tenant"
                     entityId={tenantId}
-                    entityName={clientName || 'Client Portal'}
+                    entityName={clientName || 'Client portal'}
                     imageUrl={logoUrl}
                     wideImageUrl={logoWideUrl || null}
                     cropSourceUrl={logoInfo?.default.cropSourceUrl ?? null}
@@ -1032,7 +1032,7 @@ const ClientPortalSettings = () => {
                   <EntityImageUpload
                     entityType="tenant"
                     entityId={tenantId}
-                    entityName={clientName || 'Client Portal'}
+                    entityName={clientName || 'Client portal'}
                     imageUrl={logoDarkUrl}
                     wideImageUrl={logoWideDarkUrl || null}
                     cropSourceUrl={logoInfo?.dark.cropSourceUrl ?? null}
@@ -1073,7 +1073,7 @@ const ClientPortalSettings = () => {
                       <EntityImageUpload
                         entityType="tenant"
                         entityId={tenantId}
-                        entityName={clientName || 'Client Portal'}
+                        entityName={clientName || 'Client portal'}
                         imageUrl={logoWideUrl}
                         imageFileName={logoInfo?.wide.fileName ?? null}
                         uploadAction={handleLogoUpload('wide')}
@@ -1106,7 +1106,7 @@ const ClientPortalSettings = () => {
                       <EntityImageUpload
                         entityType="tenant"
                         entityId={tenantId}
-                        entityName={clientName || 'Client Portal'}
+                        entityName={clientName || 'Client portal'}
                         imageUrl={logoWideDarkUrl}
                         imageFileName={logoInfo?.['wide-dark'].fileName ?? null}
                         uploadAction={handleLogoUpload('wide-dark')}
@@ -1488,7 +1488,7 @@ const ClientPortalSettings = () => {
                                 />
                               )}
                               <span className="text-sm font-semibold truncate">
-                                {clientName || 'Your Client'}
+                                {clientName || 'Your client'}
                               </span>
                             </>
                           )}
@@ -1500,7 +1500,7 @@ const ClientPortalSettings = () => {
                           {[
                             { label: t('clientPortal.dashboardPreview.navDashboard', { defaultValue: 'Dashboard' }), active: true },
                             { label: t('clientPortal.dashboardPreview.navTickets', { defaultValue: 'Tickets' }), active: false },
-                            { label: t('clientPortal.dashboardPreview.navServiceRequests', { defaultValue: 'Service Requests' }), active: false },
+                            { label: t('clientPortal.dashboardPreview.navServiceRequests', { defaultValue: 'Service requests' }), active: false },
                             { label: t('clientPortal.dashboardPreview.navProjects', { defaultValue: 'Projects' }), active: false },
                             ...(appointmentsEnabled
                               ? [{ label: t('clientPortal.dashboardPreview.navAppointments', { defaultValue: 'Appointments' }), active: false }]
@@ -1646,7 +1646,7 @@ const ClientPortalSettings = () => {
                                 </div>
                                 <div className="min-w-0 flex-1">
                                   <div className={`text-[11px] font-medium ${heading} truncate`}>
-                                    {t('clientPortal.dashboardPreview.basicSupport', { defaultValue: 'Basic Support' })}
+                                    {t('clientPortal.dashboardPreview.basicSupport', { defaultValue: 'Basic support' })}
                                   </div>
                                   <div className={`text-[10px] ${subtext}`}>12:30 PM · 60m</div>
                                 </div>
@@ -1684,7 +1684,7 @@ const ClientPortalSettings = () => {
                 onClick={handleSaveBranding}
                 disabled={brandingLoading || brandingSaving}
               >
-                {brandingSaving ? 'Saving...' : t('clientPortal.branding.actions.saveBranding')}
+                {brandingSaving ? t('common:actions.saving') : t('clientPortal.branding.actions.saveBranding')}
               </Button>
             </div>
           </div>

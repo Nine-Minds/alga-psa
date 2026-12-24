@@ -121,7 +121,7 @@ export function AssetGroupDrawer({
       <div id="asset-group-drawer" className="p-6 text-sm text-[rgb(var(--color-text-500))]" role="status">
         {loadingGroup
           ? t('common.states.loading', { defaultValue: 'Loading...' })
-          : t('errors.permissions.readAssets', { defaultValue: 'You do not have permission to view this group.' })}
+          : t('errors.permissions.readAssets', { defaultValue: 'Permission denied: Cannot read assets' })}
       </div>
     );
   }

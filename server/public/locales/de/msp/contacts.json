@@ -13,8 +13,6 @@
       "reactivate": "Reaktivieren",
       "remove": "Entfernen",
       "retry": "Erneut versuchen",
-      "save": "Speichern",
-      "saving": "Speichern...",
       "search": "Suchen",
       "select": "Auswählen",
       "update": "Aktualisieren",
@@ -100,8 +98,7 @@
     "description": "Kontakt-Detailansicht mit Tabs, Inline-Bearbeitung, Portalzugriff, Tags und Notizen",
     "inactiveBadge": "inaktiv",
     "actions": {
-      "goToContact": "Zum Kontakt",
-      "saveChanges": "Änderungen speichern"
+      "goToContact": "Zum Kontakt"
     },
     "tabs": {
       "details": "Details",
@@ -304,7 +301,7 @@
   },
   "contactPhoneNumbersEditor": {
     "title": "Telefonnummern",
-    "description": "Telefonnummern-Editor mit Typverwaltung, Validierung, Standardwerten und Erweiterungsunterstützung",
+    "description": "Fügen Sie eine oder mehrere Telefonnummern hinzu und wählen Sie genau eine Standardnummer.",
     "actions": {
       "addPhone": "Telefon hinzufügen"
     },
@@ -355,7 +352,7 @@
     "boardCount_one": "{{count}} Board",
     "boardCount_other": "{{count}} Boards",
     "title": "Portalzugriff",
-    "description": "Verwaltung des Kundenportalzugriffs für einen Kontakt, einschließlich Einladungen und Rollenaktualisierungen",
+    "description": "Zugriff auf das Kundenportal und Berechtigungen für diesen Kontakt verwalten",
     "loadingDescription": "Portalinformationen werden geladen...",
     "information": "Einladungs-E-Mails werden über das E-Mail-System Ihrer Organisation versendet. Antworten gehen an die Standard-E-Mail-Adresse des Kundenstandorts.",
     "activeAccess": "Portalzugriff aktiv",

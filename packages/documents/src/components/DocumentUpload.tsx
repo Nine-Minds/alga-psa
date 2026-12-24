@@ -146,7 +146,7 @@ export default function DocumentUpload({
         const files = Array.from(e.dataTransfer?.files ?? []);
         if (files.length === 0) {
             setShowEmptyDrop(true);
-            toast(t('documents.uploadSection.emptyDropMessage', 'No files were received. Save the attachment or email to your computer, then drag the saved file here or use Browse Files.'));
+            toast(t('documents.uploadSection.emptyDropMessage', 'No files were received. Save the attachment or email to your computer, then drag the saved file here or use Browse files.'));
             return;
         }
         setShowEmptyDrop(false);
@@ -366,7 +366,7 @@ export default function DocumentUpload({
         <>
             <ReflectionContainer
                 id={id}
-                label={t('documents.uploadSection.reflectionLabel', 'Document Upload')}
+                label={t('documents.uploadSection.reflectionLabel', 'Document upload')}
             >
                 <div className="space-y-4">
                     {canSelectAssociation && (
@@ -377,7 +377,7 @@ export default function DocumentUpload({
                             selectedEntityLabel={selectedEntityLabel}
                             allowedEntityTypes={uploadEntityTypes}
                             noEntityTypeLabel={t('documents.uploadSection.noAssociation', 'No association')}
-                            entityTypeLabel={t('documents.uploadSection.associatedEntityTypeLabel', 'Associate With')}
+                            entityTypeLabel={t('documents.uploadSection.associatedEntityTypeLabel', 'Associate with')}
                             disabled={isBusy}
                             onEntityTypeChange={setSelectedEntityType}
                             onEntityChange={(value: string, label?: string) => {
@@ -416,7 +416,7 @@ export default function DocumentUpload({
                                 <FileUp className="w-4 h-4 mr-2" />
                                 {isUploading
                                     ? t('documents.uploadSection.uploading', 'Uploading...')
-                                    : t('documents.uploadSection.browse', 'Browse Files')}
+                                    : t('documents.uploadSection.browse', 'Browse files')}
                             </Button>
                             <input
                                 type="file"
@@ -439,7 +439,7 @@ export default function DocumentUpload({
                                     {t('documents.uploadSection.emptyDropTitle', 'No files received')}
                                 </AlertTitle>
                                 <AlertDescription>
-                                    {t('documents.uploadSection.emptyDropMessage', 'No files were received. Save the attachment or email to your computer, then drag the saved file here or use Browse Files.')}
+                                    {t('documents.uploadSection.emptyDropMessage', 'No files were received. Save the attachment or email to your computer, then drag the saved file here or use Browse files.')}
                                 </AlertDescription>
                             </Alert>
                         )}
@@ -479,7 +479,7 @@ export default function DocumentUpload({
                                 <div
                                     role="status"
                                     aria-live="polite"
-                                    aria-label={t('documents.uploadSection.reflectionLabel', 'Document Upload')}
+                                    aria-label={t('documents.uploadSection.reflectionLabel', 'Document upload')}
                                     className="max-h-48 overflow-y-auto space-y-2"
                                 >
                                     {uploadQueue.map((item, index) => (
@@ -624,7 +624,7 @@ export default function DocumentUpload({
                 resetFileInput();
             }}
             onSelectFolder={handleFolderSelected}
-            title={t('documents.folderSelector.defaultTitle', 'Select Destination Folder')}
+            title={t('documents.folderSelector.defaultTitle', 'Select destination folder')}
             description={
                 pendingFiles.length > 1
                     ? t('documents.folderSelector.multipleDescription', {

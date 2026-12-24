@@ -81,9 +81,6 @@
           "help": "Dni przed wygaśnięciem, na które należy wysyłać powiadomienia (oddzielone przecinkami)"
         }
       },
-      "actions": {
-        "save": "Zapisz"
-      },
       "toast": {
         "updated": "Ustawienia wygaśnięcia kredytu zostały zaktualizowane."
       },
@@ -157,10 +154,6 @@
       "states": {
         "unnamedBoard": "Tablica bez nazwy"
       },
-      "actions": {
-        "save": "Zapisz",
-        "saving": "Zapisywanie..."
-      },
       "toast": {
         "updated": "Ustawienia automatyzacji odnawiania zostały zaktualizowane."
       },
@@ -193,9 +186,6 @@
           "help": "Nowe oferty są ważne przez tę liczbę dni."
         }
       },
-      "actions": {
-        "save": "Zapisz"
-      },
       "toast": {
         "updated": "Ustawienia ofert zostały zaktualizowane."
       },
@@ -213,9 +203,6 @@
           "label": "Warunki płatności",
           "help": "Dotyczy tylko nowych faktur. Istniejące faktury i klienci z własnymi warunkami zachowują je."
         }
-      },
-      "actions": {
-        "save": "Zapisz"
       },
       "toast": {
         "updated": "Domyślne warunki płatności zostały zaktualizowane."
@@ -253,8 +240,7 @@
       },
       "help": "Bez stawki domyślnej nowe pozycje katalogu pozostają nieopodatkowane, a klienci używają najstarszej aktywnej stawki, jeśli istnieje.",
       "actions": {
-        "save": "Zapisz domyślną",
-        "saving": "Zapisywanie..."
+        "save": "Zapisz domyślną"
       },
       "toast": {
         "saved": "Zapisano domyślną stawkę."
@@ -324,8 +310,7 @@
       "loading": "Ładowanie ustawień...",
       "actions": {
         "cancel": "Anuluj",
-        "save": "Zapisz ustawienia",
-        "saving": "Zapisywanie..."
+        "save": "Zapisz ustawienia"
       },
       "toast": {
         "saved": "Ustawienia źródła podatku zostały zapisane pomyślnie."
@@ -360,10 +345,7 @@
         "add": "Dodaj region podatkowy",
         "edit": "Redagować",
         "activate": "Aktywować",
-        "deactivate": "Dezaktywować",
-        "cancel": "Anuluj",
-        "save": "Zapisz zmiany",
-        "saving": "Zapisywanie..."
+        "deactivate": "Dezaktywować"
       },
       "toast": {
         "created": "Region podatkowy został pomyślnie utworzony.",
@@ -478,8 +460,6 @@
         "edit": "Redagować",
         "delete": "Usuwać",
         "cancel": "Anuluj",
-        "save": "Zapisz",
-        "saving": "Zapisywanie...",
         "deleting": "Usuwanie..."
       },
       "delete": {
@@ -548,8 +528,6 @@
         "edit": "Redagować",
         "delete": "Usuwać",
         "cancel": "Anuluj",
-        "save": "Zapisz",
-        "saving": "Zapisywanie...",
         "deleting": "Usuwanie..."
       },
       "delete": {
@@ -600,8 +578,6 @@
         "edit": "Redagować",
         "delete": "Usuwać",
         "cancel": "Anuluj",
-        "save": "Zapisz",
-        "saving": "Zapisywanie...",
         "deleting": "Usuwanie..."
       },
       "delete": {
@@ -763,7 +739,6 @@
     "actions": {
       "add": "Dodaj typ niestandardowy",
       "importFromStandard": "Importuj ze standardowych typów usług",
-      "save": "Zapisz",
       "close": "Zamknąć"
     },
     "validation": {
@@ -883,8 +858,7 @@
       "delete": "Usuwać",
       "addCurrency": "+ Dodaj walutę",
       "remove": "Usunąć",
-      "cancel": "Anuluj",
-      "saveChanges": "Zapisz zmiany"
+      "cancel": "Anuluj"
     },
     "bulk": {
       "selectedCount": "Zaznaczono {{count}}",
@@ -1127,8 +1101,7 @@
       "addCurrency": "+ Dodaj walutę",
       "remove": "Usunąć",
       "cancel": "Anuluj",
-      "create": "Tworzyć",
-      "save": "Zapisz"
+      "create": "Tworzyć"
     },
     "fields": {
       "productName": {
@@ -1300,8 +1273,7 @@
       },
       "actions": {
         "cancel": "Anuluj",
-        "save": "Zapisz status zwolnienia z podatku",
-        "saving": "Zapisywanie..."
+        "save": "Zapisz status zwolnienia z podatku"
       }
     },
     "advanced": {
@@ -1354,7 +1326,6 @@
       "importWithResolutions": "Importuj z rozdzielczościami",
       "remove": "Usunąć",
       "reset": "Nastawić",
-      "save": "Zapisz",
       "update": "Aktualizacja"
     },
     "columns": {
@@ -1499,10 +1470,6 @@
         "label": "Podgląd następnego numeru",
         "help": "To jest numer, który zostanie przypisany następnemu rekordowi."
       }
-    },
-    "actions": {
-      "save": "Zapisz zmiany",
-      "cancel": "Anuluj"
     },
     "dialog": {
       "title": "Zaktualizuj ustawienia numeracji",
@@ -1669,8 +1636,7 @@
         "description": "Jak długo działa link do płatności w e-mailach z fakturą (od 1 godziny do 30 dni). Każde kliknięcie otwiera nową, bezpieczną płatność, dopóki faktura jest nieopłacona."
       },
       "actions": {
-        "save": "Zapisz ustawienia",
-        "saving": "Zapisywanie..."
+        "save": "Zapisz ustawienia"
       },
       "autopay": {
         "label": "Zezwalaj na płatność automatyczną",
@@ -1777,8 +1743,6 @@
       "edit": "Edytuj",
       "delete": "Usuń",
       "cancel": "Anuluj",
-      "save": "Zapisz",
-      "saving": "Zapisywanie...",
       "continue": "Kontynuuj"
     },
     "warning": {
@@ -1815,7 +1779,6 @@
     "previewFailed": "Nie udało się załadować podglądu zmiany ceny.",
     "skip": "Zapisz tylko cenę",
     "apply": "Zastosuj do linii dziedziczonych",
-    "applying": "Zapisywanie…",
     "effectiveDate": "Data obowiązywania",
     "effectiveDateHint": "Domyślnie następna granica okresu rozliczeniowego.",
     "willChange": "Zmieni się",
@@ -2050,9 +2013,9 @@
         "columns": {
           "product": "Produkt",
           "offer": "Oferta dostawcy",
-          "wholesale": "Koszt hurtowy (Oferta)",
-          "msrp": "Sugerowana cena detaliczna (Tylko ref.)",
-          "sell": "Cena sprzedaży MSP (Katalog)",
+          "wholesale": "Koszt hurtowy (oferta)",
+          "msrp": "Sugerowana cena detaliczna (tylko ref.)",
+          "sell": "Cena sprzedaży MSP (katalog)",
           "authority": "Źródło nadrzędne"
         },
         "competingBadge": "Konkurujące: {{sources}}",
@@ -2151,11 +2114,11 @@
   },
   "marketplace": {
     "errors": {
-      "notEnabled": "Rdzeń Marketplace nie jest włączony dla tego konta.",
+      "notEnabled": "Rdzeń marketplace nie jest włączony dla tego konta.",
       "permissionDenied": "Brak uprawnień do konfiguracji marketplace."
     },
     "policies": {
-      "title": "Zasady cenowe Marketplace",
+      "title": "Zasady cenowe marketplace",
       "description": "Wielokrotnego użytku reguły cenowe z historią wersji dla narzutu, docelowej marży brutto, stałej stawki lub publikacji w katalogu.",
       "showArchived": "Pokaż zarchiwizowane zasady",
       "loading": "Ładowanie zasad cenowych...",
@@ -2232,7 +2195,7 @@
       }
     },
     "product": {
-      "title": "Oferty dostawców i ceny Marketplace",
+      "title": "Oferty dostawców i ceny marketplace",
       "subtitle": "Przypisz wiele SKU i warunków dystrybutorów do tego produktu, wybierz źródło kosztu przy rozbieżnościach i sprawdź podgląd cen sprzedaży.",
       "loading": "Ładowanie ofert dostawców i reguł cenowych...",
       "actions": {
@@ -2263,7 +2226,7 @@
         "authorityPolicy": "Źródło nadrzędne",
         "authorityUnset": "Nie ustawiono",
         "recordManualCost": "Koszt ręczny",
-        "empty": "Do tego produktu nie powiązano jeszcze żadnych ofert dostawców Marketplace."
+        "empty": "Do tego produktu nie powiązano jeszcze żadnych ofert dostawców marketplace."
       },
       "policy": {
         "title": "Zasada cenowa produktu",

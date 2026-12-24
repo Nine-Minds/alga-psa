@@ -76,6 +76,7 @@ import {
   type Lane,
   type LaneFilter,
 } from './timelineHelpers';
+import { isOpenerOnlyThreadGroup } from '../../../lib/ticketOpenerComment';
 
 interface TimelineNode {
   key: string;
@@ -84,6 +85,7 @@ interface TimelineNode {
   sortId: string;
   comment?: IComment;
   entry?: TicketTimelineEntry;
+  openerOnly?: boolean;
 }
 
 interface BentoTimelineTileProps {
@@ -822,15 +824,16 @@ export function BentoTimelineTile({
   const nodes = useMemo<TimelineNode[]>(() => {
     // Only thread roots occupy the spine; replies nest under their root via
     // HybridThreadNode. Each thread anchors at its root's timestamp.
-    const commentNodes: TimelineNode[] = threadGroups.map(({ root }) => ({
-      key: `comment-${root.comment_id}`,
+    const commentNodes: TimelineNode[] = threadGroups.map((group) => ({
+      key: `comment-${group.root.comment_id}`,
       lane: 'reply',
       occurredAt:
-        typeof root.created_at === 'string'
-          ? root.created_at
-          : new Date(root.created_at as unknown as string).toISOString(),
-      sortId: root.comment_id ?? '',
-      comment: root,
+        typeof group.root.created_at === 'string'
+          ? group.root.created_at
+          : new Date(group.root.created_at as unknown as string).toISOString(),
+      sortId: group.root.comment_id ?? '',
+      comment: group.root,
+      openerOnly: isOpenerOnlyThreadGroup(group),
     }));
 
     // System events that only restate a reply ("message added") are dropped:
@@ -1130,8 +1133,8 @@ export function BentoTimelineTile({
           />
           <Label htmlFor={`${id}-composer-resolution-toggle`}>
             {isResolutionToggle
-              ? t('conversation.markedAsResolution', 'Marked as Resolution')
-              : t('conversation.markAsResolution', 'Mark as Resolution')}
+              ? t('conversation.markedAsResolution', 'Marked as resolution')
+              : t('conversation.markAsResolution', 'Mark as resolution')}
           </Label>
         </div>
         {isClientComposer ? (

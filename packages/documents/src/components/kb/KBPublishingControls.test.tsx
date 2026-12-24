@@ -117,7 +117,7 @@ describe('KBPublishingControls', () => {
         />
       );
 
-      const submitButton = screen.getByText('Submit for Review');
+      const submitButton = screen.getByText('Submit for review');
       expect(submitButton).toBeInTheDocument();
 
       fireEvent.click(submitButton);
@@ -129,8 +129,8 @@ describe('KBPublishingControls', () => {
     it('renders Approve & Publish and Archive buttons for review article', () => {
       render(<KBPublishingControls article={buildArticle('review')} />);
 
-      expect(screen.getByText('In Review')).toBeInTheDocument();
-      expect(screen.getByText('Approve & Publish')).toBeInTheDocument();
+      expect(screen.getByText('In review')).toBeInTheDocument();
+      expect(screen.getByText('Approve & publish')).toBeInTheDocument();
       expect(screen.getByText('Archive')).toBeInTheDocument();
     });
   });
@@ -175,7 +175,7 @@ describe('KBPublishingControls', () => {
       fireEvent.click(screen.getByText('Publish'));
 
       expect(screen.getByTestId('confirmation-dialog')).toBeInTheDocument();
-      expect(screen.getByText('Publish Article')).toBeInTheDocument();
+      expect(screen.getByText('Publish article')).toBeInTheDocument();
     });
 
     it('shows archive confirmation dialog when Archive is clicked', () => {
@@ -184,7 +184,7 @@ describe('KBPublishingControls', () => {
       fireEvent.click(screen.getByText('Archive'));
 
       expect(screen.getByTestId('confirmation-dialog')).toBeInTheDocument();
-      expect(screen.getByText('Archive Article')).toBeInTheDocument();
+      expect(screen.getByText('Archive article')).toBeInTheDocument();
     });
   });
 

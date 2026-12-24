@@ -29,7 +29,7 @@ export function TemplateContractBasicsStep({
     <div className="space-y-6" data-automation-id="template-contract-basics-step">
       <div className="mb-6">
         <h3 className="text-lg font-semibold mb-2">
-          {t('templateBasics.heading', { defaultValue: 'Template Basics' })}
+          {t('templateBasics.heading', { defaultValue: 'Template basics' })}
         </h3>
         <p className="text-sm text-[rgb(var(--color-text-500))]">
           {t('templateBasics.description', {
@@ -42,7 +42,7 @@ export function TemplateContractBasicsStep({
       <div className="space-y-2">
         <Label htmlFor="template-name" className="flex items-center gap-2">
           <FileText className="h-4 w-4" />
-          {t('templateBasics.fields.templateName', { defaultValue: 'Template Name *' })}
+          {t('templateBasics.fields.templateName', { defaultValue: 'Template name *' })}
         </Label>
         <Input
           id="template-name"
@@ -50,7 +50,7 @@ export function TemplateContractBasicsStep({
           value={data.contract_name}
           onChange={(event) => updateData({ contract_name: event.target.value })}
           placeholder={t('templateBasics.placeholders.templateName', {
-            defaultValue: 'Managed Services Starter, Premium Support Bundle, etc.',
+            defaultValue: 'Managed services starter, Premium support bundle, etc.',
           })}
           className={nameError ? 'border-red-500' : ''}
         />
@@ -69,7 +69,7 @@ export function TemplateContractBasicsStep({
       <div className="space-y-2">
         <Label htmlFor="template-description" className="flex items-center gap-2">
           <StickyNote className="h-4 w-4" />
-          {t('templateBasics.fields.internalNotes', { defaultValue: 'Internal Notes' })}
+          {t('templateBasics.fields.internalNotes', { defaultValue: 'Internal notes' })}
         </Label>
         <TextArea
           id="template-description"
@@ -93,7 +93,7 @@ export function TemplateContractBasicsStep({
         <Label htmlFor="template-billing-frequency" className="flex items-center gap-2">
           <Repeat className="h-4 w-4" />
           {t('templateBasics.fields.recommendedBillingFrequency', {
-            defaultValue: 'Recommended Billing Frequency *',
+            defaultValue: 'Recommended billing frequency *',
           })}
         </Label>
         <CustomSelect

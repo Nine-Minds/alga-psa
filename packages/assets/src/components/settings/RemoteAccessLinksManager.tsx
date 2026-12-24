@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { MoreVertical, Trash2 } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
@@ -137,14 +138,12 @@ export default function RemoteAccessLinksManager() {
         title={t(editing ? 'remoteAccess.links.editTitle' : 'remoteAccess.links.addTitle')}
         className="max-w-xl"
         footer={(
-          <div className="flex justify-end gap-2">
-            <Button id="remote-access-link-cancel" variant="secondary" onClick={() => setIsOpen(false)}>
-              {t('remoteAccess.links.cancel')}
-            </Button>
-            <Button id="remote-access-link-save" onClick={() => void save()}>
-              {t('remoteAccess.links.save')}
-            </Button>
-          </div>
+          <FormActions
+            id="remote-access-link"
+            mode={editing ? 'edit' : 'create'}
+            onCancel={() => setIsOpen(false)}
+            onSave={() => void save()}
+          />
         )}
       >
         <DialogContent>

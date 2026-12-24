@@ -2,7 +2,7 @@ import type { ReportDefinition } from '../../core/types';
 
 export const opportunityWinLossReport: ReportDefinition = {
   id: 'opportunities.win_loss',
-  name: 'Opportunity Win/Loss',
+  name: 'Opportunity win/loss',
   description: 'Closed opportunity outcomes with loss reason and competitor detail',
   category: 'analytics',
   version: '1.0.0',
@@ -13,7 +13,7 @@ export const opportunityWinLossReport: ReportDefinition = {
   metrics: [
     {
       id: 'outcomes',
-      name: 'Closed Outcomes',
+      name: 'Closed outcomes',
       type: 'count',
       query: {
         table: 'opportunities',
@@ -30,7 +30,7 @@ export const opportunityWinLossReport: ReportDefinition = {
     },
     {
       id: 'loss_breakdown',
-      name: 'Loss Breakdown',
+      name: 'Loss breakdown',
       type: 'count',
       query: {
         table: 'opportunities',

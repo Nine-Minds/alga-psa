@@ -72,20 +72,20 @@ const DocumentCard: React.FC<DocumentCardProps> = ({
           />
           <div className="flex justify-end space-x-2">
             <Button
-              id={`${id}-save-btn`}
-              data-automation-id={`${id}-save-btn`}
-              onClick={handleSave}
-              className="bg-green-500 hover:bg-green-600 text-white"
-            >
-              {t('actions.save', { defaultValue: 'Save' })}
-            </Button>
-            <Button
               id={`${id}-cancel-btn`}
               data-automation-id={`${id}-cancel-btn`}
               onClick={handleCancel}
               variant="outline"
             >
               {t('actions.cancel', { defaultValue: 'Cancel' })}
+            </Button>
+            <Button
+              id={`${id}-save-btn`}
+              data-automation-id={`${id}-save-btn`}
+              onClick={handleSave}
+              className="bg-green-500 hover:bg-green-600 text-white"
+            >
+              {t('common:actions.save')}
             </Button>
           </div>
         </div>
@@ -134,7 +134,7 @@ const DocumentCard: React.FC<DocumentCardProps> = ({
   };
 
   return (
-    <ReflectionContainer id={id} label={t('card.reflectionLabel', { defaultValue: 'Document Card' })}>
+    <ReflectionContainer id={id} label={t('card.reflectionLabel', { defaultValue: 'Document card' })}>
       <Card
         data-automation-id={`${id}-container`}
         className={`p-4 ${onClick && !isEditing ? 'cursor-pointer hover:bg-[rgb(var(--color-border-50))]' : ''}`}

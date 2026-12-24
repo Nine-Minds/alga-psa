@@ -414,7 +414,7 @@ export function InboundTicketDefaultsForm({
       <div className="grid grid-cols-2 gap-4">
         <div>
           <Label htmlFor="short_name">{t('inboundDefaultsForm.fields.shortName.label', {
-            defaultValue: 'Short Name *',
+            defaultValue: 'Short name *',
           })}</Label>
           <Input
             id="short_name"
@@ -434,14 +434,14 @@ export function InboundTicketDefaultsForm({
 
         <div>
           <Label htmlFor="display_name">{t('inboundDefaultsForm.fields.displayName.label', {
-            defaultValue: 'Display Name *',
+            defaultValue: 'Display name *',
           })}</Label>
           <Input
             id="display_name"
             value={formData.display_name}
             onChange={(e) => setFormData(prev => ({ ...prev, display_name: e.target.value }))}
             placeholder={t('inboundDefaultsForm.fields.displayName.placeholder', {
-              defaultValue: 'General Email Support',
+              defaultValue: 'General email support',
             })}
             required
           />
@@ -477,7 +477,7 @@ export function InboundTicketDefaultsForm({
       {/* Ticket Defaults */}
       <div className="border-t pt-6">
         <h4 className="text-lg font-medium mb-4">{t('inboundDefaultsForm.section.ticketDefaults', {
-          defaultValue: 'Ticket Defaults',
+          defaultValue: 'Ticket defaults',
         })}</h4>
         
         <div className="grid grid-cols-2 gap-4">
@@ -497,7 +497,7 @@ export function InboundTicketDefaultsForm({
                 })}` : ''),
               }))}
               placeholder={t('inboundDefaultsForm.fields.board.placeholder', {
-                defaultValue: 'Select Board',
+                defaultValue: 'Select board',
               })}
             />
           </div>
@@ -571,7 +571,7 @@ export function InboundTicketDefaultsForm({
               clientTypeFilter={clientTypeFilter}
               onClientTypeFilterChange={setClientTypeFilter}
               placeholder={t('inboundDefaultsForm.fields.client.placeholder', {
-                defaultValue: 'Select Client',
+                defaultValue: 'Select client',
               })}
             />
             <p className="text-xs text-muted-foreground mt-1">
@@ -653,7 +653,7 @@ export function InboundTicketDefaultsForm({
 
           <div>
             <Label htmlFor="entered_by">{t('inboundDefaultsForm.fields.enteredBy.label', {
-              defaultValue: 'Entered By',
+              defaultValue: 'Entered by',
             })}</Label>
             <UserPicker
               label={undefined}
@@ -698,10 +698,10 @@ export function InboundTicketDefaultsForm({
           ) : (
             defaults
               ? t('inboundDefaultsForm.actions.update', {
-                defaultValue: 'Update Defaults',
+                defaultValue: 'Update defaults',
               })
               : t('inboundDefaultsForm.actions.create', {
-                defaultValue: 'Create Defaults',
+                defaultValue: 'Create defaults',
               })
           )}
         </Button>

@@ -394,7 +394,7 @@
         "endTimeFor": "Czas zakończenia w {{day}}"
       },
       "configuredUsers": {
-        "title": "Skonfigurowani Użytkownicy",
+        "title": "Skonfigurowani użytkownicy",
         "description": "Technicy z zapisaną dostępnością rezerwacji w bieżącym filtrze",
         "empty": "Żaden technik w tym filtrze nie ma jeszcze zapisanej dostępności rezerwacji",
         "columns": {
@@ -411,8 +411,7 @@
       },
       "actions": {
         "save": "Zapisz godziny użytkownika",
-        "retry": "Spróbuj ponownie",
-        "saving": "Zapisywanie..."
+        "retry": "Spróbuj ponownie"
       },
       "feedback": {
         "selectUserError": "Wybierz użytkownika",
@@ -472,7 +471,7 @@
         "noLimit": "Bez limitu"
       },
       "actions": {
-        "save": "Zapisz Regulamin usługi",
+        "save": "Zapisz regulamin usługi",
         "savePortalBooking": "Zapisz ustawienia rezerwacji w portalu"
       },
       "feedback": {
@@ -572,8 +571,6 @@
         "placeholder": "00000000-0000-0000-0000-000000000000"
       },
       "actions": {
-        "save": "Zapisz",
-        "saving": "Zapisywanie...",
         "verify": "Weryfikuj",
         "verifying": "Weryfikacja...",
         "openRunbook": "Otwórz runbook konfiguracji"
@@ -639,7 +636,6 @@
     "actions": {
       "cancel": "Anuluj",
       "close": "Zamknij",
-      "save": "Zapisz",
       "delete": "Usuń wpis"
     },
     "workItem": {
@@ -840,9 +836,7 @@
       "description": "Wolny/zajęty pokazuje tylko, kiedy jesteś zajęty. Wyświetlanie szczegółów pokazuje Twoje wpisy oprócz prywatnych. Edycja pozwala też dodawać i zmieniać wpisy w Twoim imieniu."
     },
     "actions": {
-      "cancel": "Anuluj",
-      "saving": "Zapisywanie...",
-      "save": "Zapisz"
+      "cancel": "Anuluj"
     },
     "settings": {
       "title": "Udostępnianie kalendarza",

@@ -344,7 +344,7 @@ const ClientCreditDrawdownSettings: React.FC<ClientCreditDrawdownSettingsProps> 
     return (
       <div className="mt-6">
         <div className="text-base mb-4 font-medium text-[rgb(var(--color-text-900))]">
-          {t('clientCreditDrawdownSettings.title', { defaultValue: 'Credit Draw-Down Settings' })}
+          {t('clientCreditDrawdownSettings.title', { defaultValue: 'Credit draw-down settings' })}
         </div>
         <p className="text-sm text-muted-foreground">
           {loadState === 'error' || (loadState === 'ready' && !resolvedPolicy)
@@ -359,7 +359,7 @@ const ClientCreditDrawdownSettings: React.FC<ClientCreditDrawdownSettingsProps> 
     <div className="mt-6">
       <div>
         <div className="text-base mb-4 font-medium text-[rgb(var(--color-text-900))]">
-          {t('clientCreditDrawdownSettings.title', { defaultValue: 'Credit Draw-Down Settings' })}
+          {t('clientCreditDrawdownSettings.title', { defaultValue: 'Credit draw-down settings' })}
         </div>
         <div className="space-y-4">
           <div className="flex items-center space-x-2">
@@ -369,7 +369,7 @@ const ClientCreditDrawdownSettings: React.FC<ClientCreditDrawdownSettingsProps> 
               onCheckedChange={handleUseDefaultChange}
             />
             <div className="space-y-1">
-              <Label htmlFor="use-default-credit-drawdown">{t('clientCreditDrawdownSettings.useDefault', { defaultValue: 'Use Default Settings' })}</Label>
+              <Label htmlFor="use-default-credit-drawdown">{t('clientCreditDrawdownSettings.useDefault', { defaultValue: 'Use default settings' })}</Label>
               <p className="text-sm text-muted-foreground">
                 {t('clientCreditDrawdownSettings.useDefaultHelp', { defaultValue: 'Use the system-wide default settings for credit draw-down' })}
               </p>

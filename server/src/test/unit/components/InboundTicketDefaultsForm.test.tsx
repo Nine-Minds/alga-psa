@@ -262,7 +262,7 @@ describe('InboundTicketDefaultsForm', () => {
     await waitFor(() => expect(mockGetTicketFieldOptions).toHaveBeenCalled());
 
     const shortNameInput = await screen.findByPlaceholderText('email-general');
-    const displayNameInput = screen.getByPlaceholderText('General Email Support');
+    const displayNameInput = screen.getByPlaceholderText('General email support');
     const prioritySelect = screen.getByLabelText('Priority *');
     const clientSelect = screen.getByLabelText('Client *');
 
@@ -271,7 +271,7 @@ describe('InboundTicketDefaultsForm', () => {
     await user.selectOptions(prioritySelect, 'priority-1');
     await user.selectOptions(clientSelect, 'client-1');
 
-    await user.click(screen.getByRole('button', { name: 'Create Defaults' }));
+    await user.click(screen.getByRole('button', { name: 'Create defaults' }));
 
     await waitFor(() => {
       expect(screen.getByText('Board is required')).toBeInTheDocument();
@@ -294,7 +294,7 @@ describe('InboundTicketDefaultsForm', () => {
     await waitFor(() => expect(mockGetTicketFieldOptions).toHaveBeenCalled());
 
     const shortNameInput = await screen.findByPlaceholderText('email-general');
-    const displayNameInput = screen.getByPlaceholderText('General Email Support');
+    const displayNameInput = screen.getByPlaceholderText('General email support');
     const boardSelect = screen.getByLabelText('Board *');
     const statusSelect = screen.getByLabelText('Status *');
     const prioritySelect = screen.getByLabelText('Priority *');
@@ -305,7 +305,7 @@ describe('InboundTicketDefaultsForm', () => {
     await user.selectOptions(statusSelect, 'status-1');
     await user.selectOptions(prioritySelect, 'priority-1');
 
-    await user.click(screen.getByRole('button', { name: 'Create Defaults' }));
+    await user.click(screen.getByRole('button', { name: 'Create defaults' }));
 
     await waitFor(() => {
       expect(screen.getByText('Company is required')).toBeInTheDocument();
@@ -466,7 +466,7 @@ describe('InboundTicketDefaultsForm', () => {
 
     // The stored value is kept, not silently swapped: a save still carries it, and the server
     // refuses it (the save-side check), so the admin has to choose rather than be corrected.
-    await user.click(screen.getByRole('button', { name: 'Update Defaults' }));
+    await user.click(screen.getByRole('button', { name: 'Update defaults' }));
     await waitFor(() => expect(mockUpdateInboundTicketDefaults).toHaveBeenCalled());
     expect(mockUpdateInboundTicketDefaults.mock.calls[0][1]).toMatchObject({
       board_id: 'board-itil',
@@ -567,7 +567,7 @@ describe('InboundTicketDefaultsForm', () => {
     expect(locationSelect.value).toBe('');
 
     await waitFor(() => expect(screen.getByLabelText('Status *')).not.toBeDisabled());
-    await user.click(screen.getByRole('button', { name: 'Update Defaults' }));
+    await user.click(screen.getByRole('button', { name: 'Update defaults' }));
 
     await waitFor(() => expect(mockUpdateInboundTicketDefaults).toHaveBeenCalled());
     const [, payload] = mockUpdateInboundTicketDefaults.mock.calls[0];

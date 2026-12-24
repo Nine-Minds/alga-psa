@@ -11,7 +11,7 @@ export function coManagedSeatMessage(code: string | null | undefined, t: Transla
   switch (code) {
     case 'SPONSOR_NOT_ELIGIBLE':
       if (surface === 'trial') {
-        return t('coManaged.seat.error.trialSponsorNotEligible', { defaultValue: 'This workspace is not eligible for a Seat trial. Check the account\'s plan and billing status.' });
+        return t('coManaged.seat.error.trialSponsorNotEligible', { defaultValue: 'This workspace is not eligible for a seat trial. Check the account\'s plan and billing status.' });
       }
       return t('coManaged.seat.blocker.sponsorNotEligible', { defaultValue: 'This workspace has no co-managed pool. Add co-managed seats to use this.' });
     case 'ENTITLEMENT_LAPSED':

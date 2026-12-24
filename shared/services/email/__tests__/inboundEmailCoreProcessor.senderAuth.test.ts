@@ -15,12 +15,13 @@ const state = vi.hoisted(() => ({
   parseCalls: [] as any[],
   parseResults: [] as any[],
   dkimCalls: [] as any[],
+  envelope: undefined as Record<string, unknown> | undefined,
 }));
 
 const inboxRow = () => ({
   tenant: 'tenant-1', inbox_id: 'inbox-1', provider_id: 'p1', provider_type: state.provider,
   provider_message_id: 'msg-1', source_object_key: 'k', source_sha256: 'x', attempt_count: 1,
-  lease_token: 't', lease_version: 1, status: 'processing',
+  lease_token: 't', lease_version: 1, status: 'processing', envelope: state.envelope,
 });
 
 vi.mock('@alga-psa/db/admin', () => ({ getAdminConnection: async () => ({}) }));
@@ -87,6 +88,7 @@ describe('processInboundInbox sender-auth wiring', () => {
     state.provider = 'imap';
     state.rawMime = mime([PASS]);
     state.configLoad = () => ({ trusted_authserv_ids: null });
+    state.envelope = undefined;
     state.tableCalls.length = 0; state.parseCalls.length = 0; state.parseResults.length = 0; state.dkimCalls.length = 0;
   });
 
@@ -105,6 +107,15 @@ describe('processInboundInbox sender-auth wiring', () => {
     const { emailData } = state.parseResults[0];
     expect(emailData.senderAuth).toMatchObject({ trusted: false, results: null });
     expect(senderAuthResultsFromEvidence(emailData.senderAuth, 'tech@tenant.example')).toBeNull();
+  });
+
+  it('imap: carries the mailbox-origin evidence recorded at staging, and none when it is missing', async () => {
+    await runInbox();
+    expect(state.parseResults[0].emailData.mailboxOrigin).toBeUndefined();
+
+    state.envelope = { mailboxOrigin: { sentLabel: true, inboundDeliveryTrace: false } };
+    await runInbox();
+    expect(state.parseResults[1].emailData.mailboxOrigin).toEqual({ sentLabel: true, inboundDeliveryTrace: false });
   });
 
   it('imap: a DB load error yields [] so nothing is trusted', async () => {

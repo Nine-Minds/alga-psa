@@ -4,6 +4,7 @@ import React from 'react';
 import { AlertTriangle, Pencil, Plus, Trash2 } from 'lucide-react';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Dialog, DialogContent, DialogDescription, DialogFooter } from '@alga-psa/ui/components/Dialog';
@@ -305,7 +306,7 @@ export default function CostRatesSettings(): React.JSX.Element {
 
   const baseColumns: ColumnDefinition<CostRateRow>[] = [
     {
-      title: t('costRates.fields.rate.label', { defaultValue: 'Hourly Cost' }),
+      title: t('costRates.fields.rate.label', { defaultValue: 'Hourly cost' }),
       dataIndex: 'cost_rate',
       render: (value: number) => formatRate(value),
     },
@@ -315,11 +316,11 @@ export default function CostRatesSettings(): React.JSX.Element {
       render: (value: RateStatus) => statusBadge(value),
     },
     {
-      title: t('costRates.fields.effectiveFrom.label', { defaultValue: 'Effective From' }),
+      title: t('costRates.fields.effectiveFrom.label', { defaultValue: 'Effective from' }),
       dataIndex: 'effective_from',
     },
     {
-      title: t('costRates.fields.effectiveTo.label', { defaultValue: 'Effective To' }),
+      title: t('costRates.fields.effectiveTo.label', { defaultValue: 'Effective to' }),
       dataIndex: 'effective_to',
       render: (value: string | null) => value ?? '—',
     },
@@ -367,7 +368,7 @@ export default function CostRatesSettings(): React.JSX.Element {
         </p>
         <Button id="add-cost-rate" size="sm" onClick={openCreateDialog}>
           <Plus className="mr-2 h-4 w-4" />
-          {t('costRates.actions.addRate', { defaultValue: 'Add Rate' })}
+          {t('costRates.actions.addRate', { defaultValue: 'Add rate' })}
         </Button>
       </div>
 
@@ -428,18 +429,20 @@ export default function CostRatesSettings(): React.JSX.Element {
         id="cost-rate-editor"
         isOpen={isRateDialogOpen}
         onClose={() => setIsRateDialogOpen(false)}
-        title={t('costRates.dialog.title', { defaultValue: 'Cost Rate' })}
+        title={t('costRates.dialog.title', { defaultValue: 'Cost rate' })}
         draggable={false}
         footer={(
           <DialogFooter className="mt-0">
-            <Button id="cancel-cost-rate" variant="outline" onClick={() => setIsRateDialogOpen(false)}>
-              {t('costRates.actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button id="save-cost-rate" onClick={submitRate} disabled={saving || !form.costRate || !form.effectiveFrom}>
-              {saving
-                ? t('costRates.actions.saving', { defaultValue: 'Saving...' })
-                : t('costRates.actions.save', { defaultValue: 'Save' })}
-            </Button>
+            <FormActions
+              id="cost-rate"
+              cancelId="cancel-cost-rate"
+              saveId="save-cost-rate"
+              mode={form.rateId ? 'edit' : 'create'}
+              isSaving={saving}
+              saveDisabled={!form.costRate || !form.effectiveFrom}
+              onCancel={() => setIsRateDialogOpen(false)}
+              onSave={submitRate}
+            />
           </DialogFooter>
         )}
       >
@@ -464,7 +467,7 @@ export default function CostRatesSettings(): React.JSX.Element {
           </div>
           <div className="grid gap-4 md:grid-cols-3">
             <div className="space-y-2">
-              <Label htmlFor="cost-rate-amount">{t('costRates.fields.rate.label', { defaultValue: 'Hourly Cost' })}</Label>
+              <Label htmlFor="cost-rate-amount">{t('costRates.fields.rate.label', { defaultValue: 'Hourly cost' })}</Label>
               <Input
                 id="cost-rate-amount"
                 type="number"
@@ -475,20 +478,20 @@ export default function CostRatesSettings(): React.JSX.Element {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="cost-rate-effective-from">{t('costRates.fields.effectiveFrom.label', { defaultValue: 'Effective From' })}</Label>
+              <Label htmlFor="cost-rate-effective-from">{t('costRates.fields.effectiveFrom.label', { defaultValue: 'Effective from' })}</Label>
               <DatePicker
                 id="cost-rate-effective-from"
-                label={t('costRates.fields.effectiveFrom.label', { defaultValue: 'Effective From' })}
+                label={t('costRates.fields.effectiveFrom.label', { defaultValue: 'Effective from' })}
                 value={dateFromString(form.effectiveFrom)}
                 onChange={(date) => updateForm('effectiveFrom', dateToString(date))}
                 className="w-full"
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="cost-rate-effective-to">{t('costRates.fields.effectiveTo.label', { defaultValue: 'Effective To' })}</Label>
+              <Label htmlFor="cost-rate-effective-to">{t('costRates.fields.effectiveTo.label', { defaultValue: 'Effective to' })}</Label>
               <DatePicker
                 id="cost-rate-effective-to"
-                label={t('costRates.fields.effectiveTo.label', { defaultValue: 'Effective To' })}
+                label={t('costRates.fields.effectiveTo.label', { defaultValue: 'Effective to' })}
                 clearable
                 value={dateFromString(form.effectiveTo)}
                 onChange={(date) => updateForm('effectiveTo', dateToString(date))}

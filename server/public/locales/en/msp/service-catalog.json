@@ -1,6 +1,6 @@
 {
   "taxRates": {
-    "title": "Tax Rates",
+    "title": "Tax rates",
     "loading": "Loading tax rates",
     "errors": {
       "fetchRates": "Failed to fetch tax rates",
@@ -16,45 +16,45 @@
     },
     "validation": {
       "requiredFieldsTitle": "Please fill in the required fields:",
-      "region": "Tax Region",
+      "region": "Tax region",
       "percentage": "Tax percentage",
       "startDate": "Start date"
     },
     "table": {
       "region": "Region",
-      "taxPercentage": "Tax Percentage",
+      "taxPercentage": "Tax percentage",
       "description": "Description",
-      "startDate": "Start Date",
-      "endDate": "End Date",
+      "startDate": "Start date",
+      "endDate": "End date",
       "actions": "Actions",
       "notAvailable": "N/A",
       "composite": "Composite"
     },
     "actions": {
       "openMenu": "Open menu",
-      "advancedSettings": "Advanced Settings",
+      "advancedSettings": "Advanced settings",
       "edit": "Edit",
       "delete": "Delete",
-      "addNew": "Add New Tax Rate",
-      "add": "Add Tax Rate",
-      "update": "Update Tax Rate",
+      "addNew": "Add new tax rate",
+      "add": "Add tax rate",
+      "update": "Update tax rate",
       "cancel": "Cancel"
     },
     "dialog": {
-      "addTitle": "Add New Tax Rate",
-      "editTitle": "Edit Tax Rate",
+      "addTitle": "Add new tax rate",
+      "editTitle": "Edit tax rate",
       "description": "Enter the details for the tax rate.",
       "fields": {
-        "region": "Tax Region *",
-        "percentage": "Tax Percentage *",
+        "region": "Tax region *",
+        "percentage": "Tax percentage *",
         "description": "Description",
-        "startDate": "Start Date *",
-        "endDate": "End Date (Optional)",
+        "startDate": "Start date *",
+        "endDate": "End date (optional)",
         "active": "Active"
       },
       "placeholders": {
         "loadingRegions": "Loading regions...",
-        "selectRegion": "Select Tax Region",
+        "selectRegion": "Select tax region",
         "percentage": "Enter percentage"
       },
       "activeHint": "Inactive rates are ignored when invoices are taxed.",
@@ -98,14 +98,14 @@
       "holidays": "Holidays"
     },
     "fields": {
-      "regionCode": "Region Code",
-      "taxPercentage": "Tax Percentage",
+      "regionCode": "Region code",
+      "taxPercentage": "Tax percentage",
       "description": "Description",
-      "taxType": "Tax Type",
-      "startDate": "Start Date",
-      "endDate": "End Date",
-      "isComposite": "Is Composite",
-      "isActive": "Is Active"
+      "taxType": "Tax type",
+      "startDate": "Start date",
+      "endDate": "End date",
+      "isComposite": "Is composite",
+      "isActive": "Is active"
     },
     "values": {
       "dash": "-",
@@ -117,7 +117,7 @@
       "composite": "Composite"
     },
     "precedence": {
-      "title": "Tax Calculation Precedence",
+      "title": "Tax calculation precedence",
       "clientExempt": "Client tax exempt flag is checked first (if exempt, no tax applied)",
       "serviceSpecific": "Service-specific tax rate is used if assigned",
       "clientDefault": "Client default tax rate is used as fallback",
@@ -142,37 +142,37 @@
     },
     "fields": {
       "serviceName": {
-        "placeholder": "Service Name"
+        "placeholder": "Service name"
       },
       "serviceType": {
-        "label": "Service Type",
-        "placeholder": "Select Service Type"
+        "label": "Service type",
+        "placeholder": "Select service type"
       },
       "billingMethod": {
-        "label": "Billing Method",
-        "placeholder": "Select Billing Method"
+        "label": "Billing method",
+        "placeholder": "Select billing method"
       },
       "defaultRate": {
-        "placeholder": "Default Rate"
+        "placeholder": "Default rate"
       },
       "unitOfMeasure": {
-        "placeholder": "Unit of Measure"
+        "placeholder": "Unit of measure"
       },
       "description": {
         "label": "Description",
-        "placeholder": "Service Description"
+        "placeholder": "Service description"
       },
       "taxRate": {
-        "label": "Tax Rate",
+        "label": "Tax rate",
         "placeholderLoading": "Loading tax data...",
-        "placeholder": "Select Tax Rate (Optional)"
+        "placeholder": "Select tax rate (optional)"
       }
     },
     "options": {
       "billingMethod": {
-        "fixed": "Fixed Price",
+        "fixed": "Fixed price",
         "hourly": "Hourly",
-        "usage": "Usage Based"
+        "usage": "Usage based"
       }
     },
     "taxRateOption": {
@@ -180,11 +180,11 @@
       "label": "{{description}} - {{percentage}}%"
     },
     "actions": {
-      "submit": "Add Service"
+      "submit": "Add service"
     }
   },
   "serviceSelection": {
-    "title": "Add Services & Products to Contract Line",
+    "title": "Add services & products to contract line",
     "searchPlaceholder": "Search services/products...",
     "errors": {
       "load": "Failed to load services",
@@ -195,7 +195,7 @@
       "empty": "No services found"
     },
     "table": {
-      "itemName": "Item Name",
+      "itemName": "Item name",
       "type": "Type",
       "unit": "Unit",
       "rate": "Rate",
@@ -209,11 +209,11 @@
     },
     "actions": {
       "cancel": "Cancel",
-      "addSelected": "Add Selected Services",
+      "addSelected": "Add selected services",
       "adding": "Adding..."
     },
     "quickAdd": {
-      "label": "Quick Add:",
+      "label": "Quick add:",
       "allType": "All {{type}}"
     }
   },
@@ -221,39 +221,39 @@
     "placeholder": "Select configuration type",
     "options": {
       "Fixed": {
-        "label": "Fixed Price",
+        "label": "Fixed price",
         "description": "A fixed-price service with consistent billing regardless of usage. Ideal for predictable services."
       },
       "Hourly": {
-        "label": "Hourly Rate",
+        "label": "Hourly rate",
         "description": "Time-based billing with configurable rates. Best for variable workloads billed by time spent."
       },
       "Usage": {
-        "label": "Usage-Based",
+        "label": "Usage-based",
         "description": "Usage-based billing with tiered pricing options. Perfect for services measured by consumption."
       },
       "Bucket": {
-        "label": "Bucket Hours",
+        "label": "Bucket hours",
         "description": "Pre-purchased hours that can be used over time. Good for clients who need flexibility with a budget cap."
       }
     },
     "warningDialog": {
-      "title": "Change Configuration Type?",
+      "title": "Change configuration type?",
       "description": "Changing the configuration type will reset any type-specific settings. This action cannot be undone.",
       "cancel": "Cancel",
-      "confirm": "Change Type"
+      "confirm": "Change type"
     }
   },
   "serviceConfig": {
-    "title": "Service Configuration",
+    "title": "Service configuration",
     "serviceLabel": "Service",
     "effectiveModeLabel": "Effective mode",
     "defaultSourceLabel": "Default source",
     "modes": {
-      "Fixed": "Fixed Price",
-      "Hourly": "Hourly Rate",
-      "Usage": "Usage-Based",
-      "Bucket": "Bucket Hours"
+      "Fixed": "Fixed price",
+      "Hourly": "Hourly rate",
+      "Usage": "Usage-based",
+      "Bucket": "Bucket hours"
     },
     "defaultSources": {
       "catalog default": "catalog default",
@@ -261,7 +261,7 @@
       "none": "none"
     },
     "fields": {
-      "configurationType": "Configuration Type",
+      "configurationType": "Configuration type",
       "quantity": {
         "label": "Quantity",
         "placeholder": "Enter quantity",
@@ -269,7 +269,7 @@
         "errorNegative": "Quantity cannot be negative"
       },
       "customRate": {
-        "label": "Custom Rate",
+        "label": "Custom rate",
         "placeholder": "Enter rate",
         "placeholderDefault": "Default: {{rate}}",
         "helpCustom": "Custom rate for this service",
@@ -283,16 +283,15 @@
     },
     "actions": {
       "cancel": "Cancel",
-      "save": "Save Configuration",
-      "saving": "Saving..."
+      "save": "Save configuration"
     }
   },
   "fixedConfig": {
-    "title": "Fixed Price Configuration",
+    "title": "Fixed price configuration",
     "fields": {
-      "adjustForPartialPeriods": "Adjust for Partial Periods",
+      "adjustForPartialPeriods": "Adjust for partial periods",
       "billingCycleAlignment": {
-        "label": "Billing Cycle Alignment",
+        "label": "Billing cycle alignment",
         "placeholder": "Select alignment",
         "help": "Controls how partial-period coverage is calculated when the recurring fee needs to scale to less than a full service period."
       },
@@ -303,9 +302,9 @@
       }
     },
     "options": {
-      "start": "Start of Billing Cycle",
-      "end": "End of Billing Cycle",
-      "prorated": "Proportional Coverage"
+      "start": "Start of billing cycle",
+      "end": "End of billing cycle",
+      "prorated": "Proportional coverage"
     },
     "pricingBasis": {
       "label": "How does this service price?",
@@ -322,22 +321,22 @@
     }
   },
   "hourlyConfig": {
-    "title": "Hourly Rate Configuration",
+    "title": "Hourly rate configuration",
     "fields": {
       "minimumBillableTime": {
-        "label": "Minimum Billable Time (minutes)",
+        "label": "Minimum billable time (minutes)",
         "placeholder": "15",
         "help": "Minimum time to bill (e.g., 15 minutes)",
         "errorNegative": "Minimum billable time cannot be negative"
       },
       "roundUpToNearest": {
-        "label": "Round Up To Nearest (minutes)",
+        "label": "Round up to nearest (minutes)",
         "placeholder": "15",
         "help": "Round time entries up to nearest increment",
         "errorNegative": "Round up value cannot be negative"
       },
       "newUserType": {
-        "label": "User Type",
+        "label": "User type",
         "placeholder": "Select user type"
       },
       "newUserTypeRate": {
@@ -347,38 +346,38 @@
       }
     },
     "userTypeRates": {
-      "title": "User Type Rates",
+      "title": "User type rates",
       "headers": {
-        "userType": "User Type",
+        "userType": "User type",
         "rate": "Rate"
       },
       "options": {
         "technician": "Technician",
         "engineer": "Engineer",
         "consultant": "Consultant",
-        "project_manager": "Project Manager",
+        "project_manager": "Project manager",
         "admin": "Administrator"
       },
       "actions": {
-        "addRate": "Add Rate"
+        "addRate": "Add rate"
       }
     }
   },
   "usageConfig": {
-    "title": "Usage-Based Configuration",
-    "recordDrivenNote": "Usage services bill from usage recorded in Usage Tracking for each service period. A period with no usage record produces no charge — record usage (or an explicit zero) each period to bill this service.",
+    "title": "Usage-based configuration",
+    "recordDrivenNote": "Usage services bill from usage recorded in Usage tracking for each service period. A period with no usage record produces no charge — record usage (or an explicit zero) each period to bill this service.",
     "defaults": {
       "unitOfMeasure": "Unit"
     },
     "fields": {
       "unitOfMeasure": {
-        "label": "Unit of Measure",
+        "label": "Unit of measure",
         "placeholder": "Enter unit of measure",
         "help": "The unit used to measure usage (e.g., GB, User, Device)",
         "errorRequired": "Unit of measure is required"
       },
       "minimumUsage": {
-        "label": "Minimum Usage Threshold",
+        "label": "Minimum usage threshold",
         "placeholder": "0",
         "help": "Floor applied to recorded usage (0 for no minimum). It only applies when the period has a usage record — even an explicit zero — and never creates a charge on its own.",
         "errorNegative": "Minimum usage cannot be negative",
@@ -387,11 +386,11 @@
         "helpAdditive": "Floor applied to each recorded entry (0 for no minimum). It only applies when the period has a usage record — even an explicit zero — and never creates a charge on its own.",
         "helpPeriodTotal": "Floor applied once to the reported period count (0 for no minimum). It only applies when a count is reported — even an explicit zero — and never creates a charge on its own."
       },
-      "enableTieredPricing": "Enable Tiered Pricing"
+      "enableTieredPricing": "Enable tiered pricing"
     },
     "tiers": {
-      "title": "Pricing Tiers",
-      "addTier": "Add Tier",
+      "title": "Pricing tiers",
+      "addTier": "Add tier",
       "empty": "No tiers configured. Add a tier to define volume-based pricing.",
       "from": "From ({{unit}})",
       "to": "To ({{unit}})",
@@ -419,23 +418,23 @@
     }
   },
   "bucketConfig": {
-    "title": "Bucket Hours Configuration",
+    "title": "Bucket hours configuration",
     "fields": {
       "totalMinutes": {
-        "label": "Total Minutes",
+        "label": "Total minutes",
         "placeholder": "Enter total hours",
         "help": "The total number of minutes included in this bucket contract line",
         "errorPositive": "Total minutes must be greater than zero"
       },
       "billingPeriod": {
-        "label": "Billing Period",
+        "label": "Billing period",
         "placeholder": "Select billing period",
         "help": "The period over which the bucket hours are allocated",
         "mismatchPrefix": "Mismatch:",
         "mismatch": "Bucket billing period ({{billingPeriod}}) should match contract line billing frequency ({{contractLineBillingFrequency}})"
       },
       "overageRate": {
-        "label": "Overage Rate",
+        "label": "Overage rate",
         "placeholder": "Enter overage rate",
         "help": "The hourly rate charged for hours used beyond the bucket limit",
         "errorNegative": "Overage rate cannot be negative"
@@ -444,12 +443,12 @@
     }
   },
   "rateTiers": {
-    "title": "Rate Tiers & Quantity Discounts",
+    "title": "Rate tiers & quantity discounts",
     "description": "Configure different rates based on quantity ranges. Higher quantities can have discounted rates.",
     "loading": "Loading rate tiers...",
     "table": {
-      "minQuantity": "Min Quantity",
-      "maxQuantity": "Max Quantity",
+      "minQuantity": "Min quantity",
+      "maxQuantity": "Max quantity",
       "rate": "Rate ({{unit}})",
       "actions": "Actions",
       "unlimited": "Unlimited"
@@ -465,23 +464,22 @@
       "overlap": "Tier ranges cannot overlap"
     },
     "actions": {
-      "addTier": "Add Tier",
-      "save": "Save Rate Tiers",
-      "saving": "Saving..."
+      "addTier": "Add tier",
+      "save": "Save rate tiers"
     }
   },
   "serviceTaxSettings": {
-    "title": "Tax Settings",
+    "title": "Tax settings",
     "fields": {
       "taxRate": {
-        "label": "Tax Rate",
+        "label": "Tax rate",
         "placeholderLoading": "Loading rates...",
-        "placeholder": "Select Tax Rate",
-        "help": "Select 'Non-Taxable' if this service should not be taxed."
+        "placeholder": "Select tax rate",
+        "help": "Select 'Non-taxable' if this service should not be taxed."
       }
     },
     "options": {
-      "nonTaxable": "Non-Taxable"
+      "nonTaxable": "Non-taxable"
     },
     "optionLabel": "{{taxType}} ({{countryCode}}) - {{percentage}}%",
     "errors": {
@@ -489,8 +487,7 @@
       "save": "Failed to save tax settings"
     },
     "actions": {
-      "save": "Save Tax Settings",
-      "saving": "Saving..."
+      "save": "Save tax settings"
     }
   },
   "serviceDetail": {
@@ -499,11 +496,11 @@
       "notFound": "Service not found",
       "load": "Failed to load service configuration"
     },
-    "title": "Service Configuration: {{serviceName}}",
+    "title": "Service configuration: {{serviceName}}",
     "description": "Configure service details, pricing, and tax settings",
     "sections": {
-      "unitOfMeasure": "Unit of Measure",
-      "baseRate": "Base Rate"
+      "unitOfMeasure": "Unit of measure",
+      "baseRate": "Base rate"
     },
     "baseRate": {
       "summary": "{{rate}} per {{unit}}",

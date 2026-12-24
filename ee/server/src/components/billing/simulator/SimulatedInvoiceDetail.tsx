@@ -228,7 +228,7 @@ const SimulatedInvoiceDetail: React.FC<SimulatedInvoiceDetailProps> = ({
                   {delta.service_name}
                   <div className="text-[10px] font-normal text-red-600 dark:text-red-400">
                     {t("contractSimulator.compare.removed", {
-                      defaultValue: "removed vs live",
+                      defaultValue: "Removed from current contract",
                     })}
                   </div>
                 </td>

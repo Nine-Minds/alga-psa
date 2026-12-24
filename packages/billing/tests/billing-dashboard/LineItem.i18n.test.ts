@@ -30,13 +30,13 @@ describe('LineItem i18n wiring contract', () => {
     expect(source).toContain("t('lineItem.fields.service', { defaultValue: 'Service' })");
     expect(source).toContain("t('lineItem.fields.quantity', { defaultValue: 'Quantity' })");
     expect(source).toContain("t('lineItem.fields.description', { defaultValue: 'Description' })");
-    expect(source).toContain("t('lineItem.fields.discountType', { defaultValue: 'Discount Type' })");
+    expect(source).toContain("t('lineItem.fields.discountType', { defaultValue: 'Discount type' })");
     expect(source).toContain("t('lineItem.fields.percentage', { defaultValue: 'Percentage' })");
-    expect(source).toContain("t('lineItem.fields.discountDescription', { defaultValue: 'Discount Description' })");
-    expect(source).toContain("t('lineItem.fields.applyDiscountTo', { defaultValue: 'Apply Discount To' })");
-    expect(source).toContain("t('lineItem.fields.entireInvoice', { defaultValue: 'Entire Invoice' })");
+    expect(source).toContain("t('lineItem.fields.discountDescription', { defaultValue: 'Discount description' })");
+    expect(source).toContain("t('lineItem.fields.applyDiscountTo', { defaultValue: 'Apply discount to' })");
+    expect(source).toContain("t('lineItem.fields.entireInvoice', { defaultValue: 'Entire invoice' })");
     expect(source).toContain("t('lineItem.options.percentage', { defaultValue: 'Percentage' })");
-    expect(source).toContain("t('lineItem.options.fixedAmount', { defaultValue: 'Fixed Amount' })");
+    expect(source).toContain("t('lineItem.options.fixedAmount', { defaultValue: 'Fixed amount' })");
   });
 
   it('T016: wires the collapsed summary, action buttons, and subtotal text through msp/billing translations', () => {
@@ -45,11 +45,11 @@ describe('LineItem i18n wiring contract', () => {
       '../../../../server/public/locales/xx/msp/billing.json'
     );
 
-    expect(source).toContain("t('lineItem.collapsed.itemDiscount', { defaultValue: 'Item Discount' })");
-    expect(source).toContain("t('lineItem.collapsed.invoiceDiscount', { defaultValue: 'Invoice Discount' })");
-    expect(source).toContain("t('lineItem.collapsed.selectService', { defaultValue: 'Select Service' })");
+    expect(source).toContain("t('lineItem.collapsed.itemDiscount', { defaultValue: 'Item discount' })");
+    expect(source).toContain("t('lineItem.collapsed.invoiceDiscount', { defaultValue: 'Invoice discount' })");
+    expect(source).toContain("t('lineItem.collapsed.selectService', { defaultValue: 'Select service' })");
     expect(source).toContain("t('lineItem.collapsed.taxable', { defaultValue: '(Taxable)' })");
-    expect(source).toContain("t('lineItem.collapsed.nonTaxable', { defaultValue: '(Non-Taxable)' })");
+    expect(source).toContain("t('lineItem.collapsed.nonTaxable', { defaultValue: '(Non-taxable)' })");
     expect(source).toContain("t('lineItem.collapsed.calculatedOnSave', { defaultValue: '(calculated on save)' })");
     expect(source).toContain("t('lineItem.expanded.discount', { defaultValue: 'Discount' })");
     expect(source).toContain("t('lineItem.expanded.markedForRemoval', { defaultValue: 'Marked for removal' })");

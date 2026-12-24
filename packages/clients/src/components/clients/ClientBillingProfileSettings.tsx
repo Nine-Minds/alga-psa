@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -228,7 +228,7 @@ export function ClientBillingProfileSettings({
                 defaultValue: ', exp {{month}}/{{year}}',
               })
             : '',
-        defaultValue: '{{type}} •••• {{last4}}{{expiry}}',
+        defaultValue: '{{type}} ending in {{last4}}{{expiry}}',
       })
     : t('clientBillingProfileSettings.noCardOnFile', { defaultValue: 'No card on file' });
 
@@ -330,7 +330,7 @@ export function ClientBillingProfileSettings({
           }),
           t('clientBillingProfileSettings.paymentMethodHint', {
             defaultValue:
-              'Invoices for Check or Bank Transfer do not include an online "Pay now" link.',
+              'Invoices for check or bank transfer do not include an online "Pay now" link.',
           }),
         )}
       </div>
@@ -372,14 +372,13 @@ export function ClientBillingProfileSettings({
               : ''}
           </span>
         </div>
-        <Button
-          id="save-billing-profile-settings"
-          variant="default"
-          disabled={isSaving}
-          onClick={() => void save()}
-        >
-          {t('common.actions.save', { defaultValue: 'Save' })}
-        </Button>
+        <FormActions
+          id="billing-profile-settings"
+          saveId="save-billing-profile-settings"
+          mode="edit"
+          isSaving={isSaving}
+          onSave={() => void save()}
+        />
       </div>
 
       <BillingProfileContacts billingProfileId={billingProfileId} />

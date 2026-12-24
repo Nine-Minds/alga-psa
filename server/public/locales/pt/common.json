@@ -117,7 +117,7 @@
     "duplicate": "Duplicar",
     "openMenu": "Abrir menu",
     "confirmDeletion": "Confirmar exclusão",
-    "saving": "Salvando...",
+    "saving": "Salvando…",
     "print": "Imprimir",
     "printSelected_one": "Imprimir selecionado ({{count}})",
     "printSelected_other": "Imprimir selecionado ({{count}})",
@@ -206,7 +206,6 @@
   },
   "status": {
     "loading": "Carregando...",
-    "saving": "Salvando...",
     "processing": "Processamento...",
     "success": "Sucesso",
     "error": "Erro",
@@ -409,14 +408,14 @@
   "tickets": {
     "origin": {
       "internal": "Criado internamente",
-      "clientPortal": "Criado via Portal do Cliente",
+      "clientPortal": "Criado via portal do cliente",
       "inboundEmail": "Criado via e-mail de entrada",
       "api": "Criado via API",
       "other": "Criado por outro",
       "recurring": "Criado por agendamento recorrente"
     },
     "responseSource": {
-      "clientPortal": "Recebido via Portal do Cliente",
+      "clientPortal": "Recebido via portal do cliente",
       "inboundEmail": "Recebido via e-mail de entrada"
     }
   },
@@ -478,9 +477,9 @@
           "whereSet": "Detalhes do cliente"
         },
         "clientPortalDefault": {
-          "source": "Padrão do Portal do Cliente",
+          "source": "Padrão do portal do cliente",
           "appliesTo": "Todos os usuários do portal do cliente",
-          "whereSet": "Configurações MSP → Portal do Cliente"
+          "whereSet": "Configurações MSP → Portal do cliente"
         },
         "organizationDefault": {
           "source": "Padrão da organização",
@@ -502,7 +501,7 @@
       "sectionTitle": "Locais de clientes",
       "manageButton": "Gerenciar locais",
       "dialogTitle": "Gerenciar locais - {{client}}",
-      "managerLabel": "Gerente de Locais de Clientes",
+      "managerLabel": "Gerente de locais de clientes",
       "listTitle": "Locais",
       "buttons": {
         "add": "Adicionar local",
@@ -529,14 +528,14 @@
       "form": {
         "locationName": "Nome do local",
         "locationNameHelper": "Nome deste local (por exemplo, escritório principal, armazém)",
-        "addressLine1": "Endereço Linha 1",
+        "addressLine1": "Endereço linha 1",
         "addressLine1Helper": "Linha de endereço principal (obrigatório)",
         "addressLine2": "Linha de endereço 2",
         "addressLine2Helper": "Informações adicionais de endereço (opcional)",
         "addressLine3": "Linha de endereço 3",
         "city": "Cidade",
         "cityHelper": "Nome da cidade (obrigatório)",
-        "stateProvince": "Estado/Província",
+        "stateProvince": "Estado/província",
         "stateProvinceHelper": "Nome do estado ou província",
         "postalCode": "Código postal",
         "postalCodeHelper": "CEP ou código postal",
@@ -546,13 +545,13 @@
         "phoneHelper": "Número de telefone deste local",
         "email": "E-mail",
         "emailHelper": "Endereço de e-mail deste local",
-        "taxRegion": "Região Fiscal",
+        "taxRegion": "Região fiscal",
         "taxRegionHelper": "Selecione a região fiscal aplicável",
         "notes": "Notas",
         "notesHelper": "Notas adicionais sobre este local",
         "defaultLocation": "Localização padrão",
         "defaultLocationHelper": "Marque este como o local padrão para o cliente",
-        "billingAddress": "Endereço de Cobrança",
+        "billingAddress": "Endereço de cobrança",
         "billingAddressHelper": "Use este local como endereço de cobrança",
         "shippingAddress": "Endereço para envio",
         "shippingAddressHelper": "Use este local como endereço de entrega",
@@ -750,7 +749,7 @@
     "delete": "Excluir",
     "deletePermanently": "Excluir permanentemente",
     "previewUnavailable": "Visualização indisponível",
-    "newDocument": "Novo Documento",
+    "newDocument": "Novo documento",
     "uploadFile": "Carregar arquivo",
     "deleteTitle": "Excluir documento permanentemente",
     "deleteMessage": "Tem certeza de que deseja excluir permanentemente \"{{name}}\" do sistema?\\n\\nIsso removerá o arquivo completamente e ele não estará mais disponível em nenhum lugar. Esta ação não pode ser desfeita.",
@@ -910,12 +909,11 @@
       }
     },
     "selector": {
-      "title": "Selecione Documentos",
+      "title": "Selecione documentos",
       "reflectionLabel": "Seletor de documentos",
       "searchPlaceholder": "Pesquisar documentos...",
       "foldersLabel": "Pastas",
       "folderHint": "na pasta \"{{folder}}\"",
-      "saving": "Salvando...",
       "selectDocument": "Selecione o documento",
       "associateSelected": "Associado selecionado",
       "errors": {
@@ -1043,9 +1041,7 @@
       "edit": "Editar",
       "upload": "Carregar",
       "closePreview": "Fechar visualização",
-      "cancel": "Cancelar",
-      "save": "Salvar",
-      "saving": "Salvando..."
+      "cancel": "Cancelar"
     },
     "viewMode": {
       "grid": "Grade",
@@ -1134,7 +1130,6 @@
         },
         "actions": {
           "create": "Criar modelo",
-          "save": "Salvar alterações",
           "delete": "Excluir modelo"
         }
       },
@@ -1196,7 +1191,6 @@
         },
         "actions": {
           "create": "Criar gatilho",
-          "save": "Salvar alterações",
           "delete": "Excluir gatilho"
         },
         "triggerTypes": {
@@ -1246,7 +1240,7 @@
       "description": "Configurar regras e programações de disponibilidade de compromissos"
     },
     "tabs": {
-      "general": "Configurações Gerais",
+      "general": "Configurações gerais",
       "userHours": "Horário do usuário",
       "serviceRules": "Regras de serviço",
       "exceptions": "Exceções"
@@ -1254,7 +1248,7 @@
     "general": {
       "advanceBookingDays": "Dias de reserva antecipada",
       "advanceBookingDaysHelper": "Com que antecedência os clientes podem marcar consultas",
-      "minimumNoticeHours": "Horas Mínimas de Notificação",
+      "minimumNoticeHours": "Horas mínimas de notificação",
       "minimumNoticeHoursHelper": "Tempo mínimo necessário antes de uma consulta",
       "defaultBufferBefore": "Buffer padrão antes (minutos)",
       "defaultBufferAfter": "Buffer padrão após (minutos)",
@@ -1294,7 +1288,7 @@
       "viewAll": "Ver todas as solicitações",
       "approve": "Aprovar e agendar",
       "decline": "Declínio",
-      "assignTech": "Atribuir Técnico",
+      "assignTech": "Atribuir técnico",
       "internalNotes": "Notas internas",
       "pendingCount": "{{count}} solicitações pendentes",
       "filterByStatus": "Filtrar por status",
@@ -1321,7 +1315,7 @@
       "title": "Aprovar solicitação de agendamento",
       "confirmDateTime": "Confirmar data e hora",
       "modifyDateTime": "Modificar data e hora",
-      "assignedUser": "Técnico Designado",
+      "assignedUser": "Técnico designado",
       "linkToTicket": "Link para ticket",
       "internalNotes": "Notas internas",
       "approve": "Aprovar e criar entrada de agendamento",
@@ -1367,7 +1361,6 @@
     "loading": "Carregando...",
     "uploading": "Fazendo upload...",
     "error": "Ocorreu um erro",
-    "save": "Salvar",
     "cancel": "Cancelar",
     "delete": "Excluir",
     "edit": "Editar",
@@ -1405,8 +1398,7 @@
     "deleteCommentConfirmation": "Tem certeza de que deseja excluir este comentário? Esta ação não pode ser desfeita.",
     "update": "Atualizar",
     "create": "Criar",
-    "replyComment": "Responder ao comentário",
-    "saving": "Salvando..."
+    "replyComment": "Responder ao comentário"
   },
   "sessionManagement": {
     "title": "Sessões ativas",
@@ -1417,7 +1409,7 @@
     },
     "labels": {
       "unknownDevice": "Dispositivo desconhecido",
-      "currentSession": "Sessão Atual",
+      "currentSession": "Sessão atual",
       "yourSession": "Sua sessão",
       "lastActive": "Último ativo"
     },
@@ -1745,7 +1737,7 @@
     }
   },
   "deleteEntity": {
-    "checkingDependenciesTitle": "Verificando Dependências",
+    "checkingDependenciesTitle": "Verificando dependências",
     "deleteTitle": "Excluir {{entityName}}",
     "cannotDeleteTitle": "Não é possível excluir",
     "deleting": "Excluindo...",
@@ -2026,7 +2018,6 @@
       "setDefault": "Definir como minha padrão",
       "clearDefault": "Remover minha padrão",
       "copyLink": "Copiar link",
-      "saveChanges": "Salvar alterações",
       "saveChangesTo": "Salvar alterações em \"{{name}}\"",
       "saveAsNew": "Salvar como nova visualização…",
       "discardChanges": "Descartar alterações"

@@ -47,6 +47,7 @@ import { DateRangePicker, formatLocalYMD, type DateRange } from '@alga-psa/ui/co
 import { Input } from '@alga-psa/ui/components/Input';
 import { MonthSelect } from '@alga-psa/ui/components/MonthSelect';
 import { PrintButton } from '@alga-psa/ui/components/PrintButton';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { LoadingReport } from './reportPrimitives';
 import { ReportCsvProvider, type CsvBuilder } from '@alga-psa/ui/lib/reportCsv';
@@ -288,16 +289,13 @@ export default function ReportsHub({
   return (
     <div className="min-h-screen bg-[rgb(var(--color-border-50))] p-6">
       <div className="mx-auto max-w-[1600px] space-y-4">
-        <div>
-          <h1 className="text-2xl font-semibold text-[rgb(var(--color-text-900))]">
-            {t('page.title', { defaultValue: 'Reports' })}
-          </h1>
-          <p className="mt-1 text-sm text-[rgb(var(--color-text-500))]">
-            {t('reportsPage.description', {
-              defaultValue: 'Every report in the workspace, in one place. Each one has its own link you can bookmark or share.',
-            })}
-          </p>
-        </div>
+        <PageHeader
+          title={t('page.title', { defaultValue: 'Reports' })}
+          crumb={selected && t(selected.titleKey, { defaultValue: selected.titleDefault })}
+          subtitle={t('reportsPage.description', {
+            defaultValue: 'Every report in the workspace, in one place. Each one has its own link you can bookmark or share.',
+          })}
+        />
 
         <div className="grid gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
           <Card className="h-fit lg:sticky lg:top-4">

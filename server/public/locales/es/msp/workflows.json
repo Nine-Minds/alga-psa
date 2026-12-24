@@ -556,9 +556,9 @@
     },
     "filters": {
       "eventNameLabel": "Nombre del evento",
-      "eventNamePlaceholder": "workflow.event",
+      "eventNamePlaceholder": "Nombre del evento…",
       "correlationKeyLabel": "Clave de correlación",
-      "correlationKeyPlaceholder": "corr-123",
+      "correlationKeyPlaceholder": "Clave de correlación…",
       "statusLabel": "Estado",
       "fromLabel": "Desde",
       "toLabel": "Hasta",
@@ -724,7 +724,6 @@
     "toolbar": {
       "newWorkflow": "Nuevo flujo de trabajo",
       "saveDraft": "Guardar borrador",
-      "saving": "Guardando...",
       "publish": "Publicar",
       "publishing": "Publicando...",
       "run": "Ejecutar",
@@ -838,7 +837,6 @@
       "statusAgeRepeatEvery": "Repetir cada (días)",
       "statusAgeNoActivity": "Solo si no ha habido actividad (comentarios o cambios de personas) durante ese tiempo",
       "statusAgeSummary": "Se ejecuta a diario a las {{time}} ({{timezone}}) para cada ticket que lleve el número de días indicado en el estado elegido",
-      "saving": "Guardando...",
       "saveSettings": "Guardar configuración"
     },
     "stepPanel": {
@@ -1175,7 +1173,7 @@
           "description": "Iterar sobre elementos"
         },
         "control.tryCatch": {
-          "label": "Intentar/Capturar",
+          "label": "Intentar/capturar",
           "description": "Gestionar errores"
         },
         "control.callWorkflow": {
@@ -1196,7 +1194,7 @@
             "description": "Iterar sobre elementos"
           },
           "tryCatch": {
-            "label": "Intentar/Capturar",
+            "label": "Intentar/capturar",
             "description": "Manejar errores"
           },
           "callWorkflow": {
@@ -2146,7 +2144,7 @@
     "askAi": {
       "ariaLabel": "Pedir ayuda a la IA para transformaciones",
       "title": "Preguntar a la IA",
-      "shortcutHint": "Abrir Quick Ask para obtener ayuda con transformaciones"
+      "shortcutHint": "Abrir Quick ask para obtener ayuda con transformaciones"
     },
     "applySuggestions": "Aplicar sugerencias ({{count}})",
     "applySuggestionTitle": "Aplicar sugerencia: {{sourcePath}}",
@@ -2364,7 +2362,6 @@
     },
     "actions": {
       "replay": "Repetir",
-      "cancel": "Cancelar",
       "refresh": "Actualizar"
     },
     "status": {
@@ -2489,9 +2486,9 @@
     },
     "stepLabels": {
       "action": "Acción: {{actionId}}",
-      "ifCondition": "Condición Si",
+      "ifCondition": "Condición si",
       "forEach": "Para cada",
-      "tryCatch": "Intentar/Capturar",
+      "tryCatch": "Intentar/capturar",
       "waitForEvent": "Esperar un evento",
       "waitForTime": "Esperar un tiempo",
       "humanTask": "Tarea humana",
@@ -2531,9 +2528,6 @@
     "lastRefreshed": "Última actualización {{time}}",
     "navigation": {
       "backToRuns": "← Volver a las ejecuciones de flujos de trabajo",
-      "breadcrumbLabel": "Ubicación de la ejecución",
-      "workflows": "Flujos de trabajo",
-      "runs": "Ejecuciones",
       "currentRunOf": "Ejecución de {{workflow}}",
       "currentRun": "Ejecución {{id}}"
     },
@@ -2561,8 +2555,6 @@
       "resume": "Reanudar",
       "delete": "Eliminar",
       "cancel": "Cancelar",
-      "saving": "Guardando…",
-      "saveChanges": "Guardar cambios",
       "create": "Crear programación",
       "rowMenu": "Acciones de programación para {{name}}"
     },

@@ -175,7 +175,6 @@
     "searchPlaceholder": "Sök dokument…",
     "foldersLabel": "Mappar",
     "folderHint": "i mappen ”{{folder}}”",
-    "saving": "Sparar…",
     "selectDocument": "Välj dokument",
     "associateSelected": "Koppla markerade",
     "errors": {
@@ -309,8 +308,6 @@
     "edit": "Redigera",
     "upload": "Ladda upp",
     "closePreview": "Stäng förhandsvisning",
-    "save": "Spara",
-    "saving": "Sparar…",
     "cancel": "Avbryt"
   },
   "card": {

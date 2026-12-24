@@ -239,7 +239,6 @@
   },
   "managementPage": {
     "metaTitle": "Licens",
-    "eyebrow": "Installationslicens",
     "title": "Licens",
     "subtitle": "Hantera funktionsnivån för den här installationen med egen drift.",
     "notSelfHost": {
@@ -455,7 +454,7 @@
       "error": {
         "operationConflict": "Begäran har redan skickats med andra uppgifter. Uppdatera och börja om.",
         "trialClaimUnavailable": "Den här provperioden används redan eller startades för en annan kund. Uppdatera och försök igen.",
-        "trialSponsorNotEligible": "Den här arbetsytan är inte berättigad till en Seat-provperiod. Kontrollera kontots plan och faktureringsstatus.",
+        "trialSponsorNotEligible": "Den här arbetsytan är inte berättigad till en seat-provperiod. Kontrollera kontots plan och faktureringsstatus.",
         "invalidSeats": "Ange ett heltal för antal platser, minst 1.",
         "invalidInvitation": "Välj en kontakt att bjuda in.",
         "contactNotFound": "Den här kontakten finns inte längre. Välj en annan kontakt.",
@@ -919,7 +918,6 @@
       "role": "Roll",
       "saved": "Sparat.",
       "saveError": "Det gick inte att spara. Läs in igen och försök på nytt.",
-      "save": "Spara",
       "search": "Sök",
       "shareTitle": "Vad du delar",
       "team": "team",
@@ -986,7 +984,6 @@
       "reloadLatest": "Läs in senaste versionen",
       "rejected": "Det gick inte att spara uppgiften.",
       "saved": "Sparat.",
-      "save": "Spara",
       "projectNotFound": "Det här projektet är inte tillgängligt. Det kanske inte längre delas med dig."
     },
     "sla": {
@@ -1023,7 +1020,6 @@
       "note": "Överlämningsanteckning",
       "noteAudience": "Synlig för behörig IT-personal i båda organisationerna. Anteckningen skickas inte till anmälare.",
       "uncertain": "Det gick inte att bekräfta resultatet. Försök samma begäran igen, eller ladda om för att kontrollera aktuellt ärende innan du gör en ny ändring.",
-      "saving": "Sparar…",
       "retry": "Försök igen",
       "reload": "Ladda om aktuellt tillstånd",
       "cancel": "Avbryt",
@@ -1334,8 +1330,7 @@
     "trialSeatsNote": "Din kostnadsfria provplats är extra och räknas inte här."
   },
   "common": {
-    "cancel": "Avbryt",
-    "save": "Spara"
+    "cancel": "Avbryt"
   },
   "billingErrors": {
     "customerUnverified": "Vi kunde inte verifiera faktureringskontot för den här arbetsytan, så ändringar i faktureringen är pausade. Att försöka igen hjälper inte: vårt supportteam behöver verifiera och koppla kontot.",

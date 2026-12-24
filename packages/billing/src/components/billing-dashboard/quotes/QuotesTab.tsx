@@ -7,6 +7,7 @@ import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { CustomTabs } from '@alga-psa/ui/components/CustomTabs';
+import { useTabCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import ClientNameCell from '@alga-psa/ui/components/ClientNameCell';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -168,7 +169,7 @@ const QuoteSubTabContent: React.FC<QuoteSubTabContentProps> = ({
                     id={`send-quote-${record.quote_id}-menu-item`}
                   >
                     <Send className="h-4 w-4" />
-                    {t('common.actions.sendToClient', { defaultValue: 'Send to Client' })}
+                    {t('common.actions.sendToClient', { defaultValue: 'Send to client' })}
                   </DropdownMenuItem>
                 )}
                 {status === 'sent' && (
@@ -188,7 +189,7 @@ const QuoteSubTabContent: React.FC<QuoteSubTabContentProps> = ({
                     id={`remind-quote-${record.quote_id}-menu-item`}
                   >
                     <Bell className="h-4 w-4" />
-                    {t('common.actions.sendReminder', { defaultValue: 'Send Reminder' })}
+                    {t('common.actions.sendReminder', { defaultValue: 'Send reminder' })}
                   </DropdownMenuItem>
                 )}
                 <DropdownMenuItem
@@ -327,6 +328,15 @@ const QuotesTab: React.FC = () => {
 
   const isQuoteFormOpen = selectedQuoteId === 'new'
     || Boolean(selectedQuoteId && (selectedMode === 'edit' || selectedMode === 'detail'));
+
+  // Plain text for the top bar: the tabs themselves carry counts.
+  const tabCrumbs: Record<QuoteSubTab, string> = {
+    active: t('quotesTab.tabCrumbs.active', { defaultValue: 'Active' }),
+    sent: t('quotesTab.tabCrumbs.sent', { defaultValue: 'Sent' }),
+    closed: t('quotesTab.tabCrumbs.closed', { defaultValue: 'Closed' }),
+    approval: t('quotesTab.tabs.approval', { defaultValue: 'Approval queue' }),
+  };
+  useTabCrumb(isQuoteFormOpen ? null : tabCrumbs[activeSubTab]);
 
   useEffect(() => {
     if (!isQuoteFormOpen) {
@@ -525,7 +535,7 @@ const QuotesTab: React.FC = () => {
       setError(
         err instanceof Error
           ? err.message
-          : t('quoteDetail.errors.revise', { defaultValue: 'Failed to create quote revision.' }),
+          : t('quoteDetail.errors.revise', { defaultValue: 'Failed to create quote revision' }),
       );
     }
   };
@@ -633,7 +643,7 @@ const QuotesTab: React.FC = () => {
         <h2 className="text-2xl font-bold">{t('quotesTab.title', { defaultValue: 'Quotes' })}</h2>
         <div className="flex flex-wrap gap-2">
           <Button id="quotes-new-quote" onClick={() => router.push('/msp/billing?tab=quotes&quoteId=new')}>
-            {t('common.actions.newQuote', { defaultValue: 'New Quote' })}
+            {t('common.actions.newQuote', { defaultValue: 'New quote' })}
           </Button>
         </div>
       </div>
@@ -718,7 +728,7 @@ const QuotesTab: React.FC = () => {
             },
             {
               id: 'approval',
-              label: t('quotesTab.tabs.approval', { defaultValue: 'Approval Queue' }),
+              label: tabCrumbs.approval,
               content: <QuoteApprovalDashboard embedded />,
             },
           ]}
@@ -731,9 +741,9 @@ const QuotesTab: React.FC = () => {
         isOpen={deleteDialogState.isOpen}
         onClose={() => setDeleteDialogState({ isOpen: false, quoteId: null })}
         onConfirm={handleDeleteQuote}
-        title={t('quotesTab.dialogs.delete.title', { defaultValue: 'Delete Quote' })}
+        title={t('quotesTab.dialogs.delete.title', { defaultValue: 'Delete quote' })}
         message={t('quotesTab.dialogs.delete.description', {
-          defaultValue: 'Are you sure you want to delete this quote? This action cannot be undone.',
+          defaultValue: 'This action cannot be undone.',
         })}
         confirmLabel={t('common.actions.delete', { defaultValue: 'Delete' })}
         cancelLabel={t('common.actions.cancel', { defaultValue: 'Cancel' })}

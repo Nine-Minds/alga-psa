@@ -95,7 +95,6 @@
         "noKindOptions": "Nessun record utilizzabile di questo tipo è stato trovato nell’organizzazione collegata.",
         "realmIdLabel": "ID realm",
         "saveMapping": "Salva mappatura",
-        "saving": "Salvataggio…",
         "selectPlaceholder": "Seleziona {{field}}..."
       },
       "manager": {
@@ -170,7 +169,7 @@
       "modules": {
         "tabs": {
           "clients": "Clienti",
-          "itemsServices": "Articoli / Servizi",
+          "itemsServices": "Articoli / servizi",
           "taxCodes": "Codici fiscali",
           "paymentTerms": "Termini di pagamento",
           "discounts": "Sconti"
@@ -375,7 +374,7 @@
           "errorsTitle": "Errori ({{count}})",
           "matched": "Abbinato",
           "matchedInvoices": "Fatture abbinate",
-          "notPendingDescription": "Queste fatture sono state create con calcolo fiscale interno. Per importare le imposte da Xero, le fatture devono essere configurate con l'origine fiscale «Pending External» al momento dell'esportazione.",
+          "notPendingDescription": "Queste fatture sono state create con calcolo fiscale interno. Per importare le imposte da Xero, le fatture devono essere configurate con l'origine fiscale «Pending external» al momento dell'esportazione.",
           "notPendingSkip": "{{count}} fattura(e) non hanno imposta esterna in sospeso e verranno saltate.",
           "notPendingTitle": "{{count}} fattura(e) non utilizzano il calcolo fiscale esterno.",
           "showingFirst20": "Visualizzazione delle prime 20 di {{count}} righe",
@@ -748,7 +747,6 @@
           "saveFailed": "Non è stato possibile salvare la pianificazione.",
           "saved": "Pianificazione salvata.",
           "savedPending": "Impostazione salvata. La pianificazione si aggiornerà alla prossima riconciliazione del worker.",
-          "saving": "Salvataggio…",
           "title": "Sincronizzazione automatica"
         },
         "sideRail": {
@@ -866,14 +864,13 @@
           "refresh": "Aggiorna",
           "resetFieldSync": "Reimposta",
           "reviewMappings": "Rivedi mappature",
-          "reviewRemap": "Rivedi / Rimappa",
+          "reviewRemap": "Rivedi / rimappa",
           "runDiscovery": "Esegui discovery",
           "runDiscoveryAgain": "Esegui discovery di nuovo",
           "runDiscoveryRunning": "Esecuzione discovery in corso…",
           "runInitialSync": "Esegui sincronizzazione iniziale",
           "runInitialSyncRunning": "Avvio sincronizzazione iniziale in corso…",
           "saveFieldSync": "Salva controlli di sincronizzazione dei campi",
-          "savingFieldSync": "Salvataggio…",
           "syncAll": "Sincronizza tutti i tenant ora",
           "syncAllStarting": "Avvio in corso…"
         },
@@ -1001,7 +998,6 @@
           "save": "Salva regole",
           "saveFailed": "Non è stato possibile salvare le regole sui campi.",
           "saved": "Regole sui campi salvate.",
-          "saving": "Salvataggio…",
           "title": "Regole dei campi"
         },
         "guidedStep": {
@@ -1260,7 +1256,6 @@
       },
       "tenantMapping": {
         "actions": {
-          "cancel": "Annulla",
           "confirmSelected": "Conferma mappature selezionate",
           "confirming": "Conferma in corso…",
           "import": "Importa come nuovo cliente",
@@ -1351,7 +1346,6 @@
         "invalidPattern": "Espressione regolare non valida.",
         "addPattern": "Aggiungi modello",
         "remove": "Rimuovi",
-        "saving": "Salvataggio…",
         "saveFailed": "Impossibile salvare il filtro di importazione.",
         "broadGroupWarning": "Questo filtro include o esclude un gruppo ampio come “Tutti gli utenti”. Verifica l’impatto prima di salvare.",
         "deactivateExcludedContacts": "Disattiva i contatti collegati esclusi da questo filtro",
@@ -1382,8 +1376,6 @@
           "refresh": "Aggiorna",
           "resetProviders": "Reimposta provider Google",
           "resetting": "Reimpostazione in corso…",
-          "save": "Salva",
-          "saving": "Salvataggio…",
           "disconnectProviders": "Disconnetti provider Google"
         },
         "afterSaveNotice": "Dopo il salvataggio, vai alle integrazioni di E-mail in arrivo e Calendario e autorizza nuovamente i provider. I provider Google esistenti non vengono migrati.",
@@ -1404,8 +1396,8 @@
           "calendarClientId": "ID client OAuth del calendario",
           "calendarClientSecret": "Segreto client OAuth del calendario",
           "enterSecret": "Inserisci client secret",
-          "gmailClientId": "Gmail OAuth Client ID",
-          "gmailClientSecret": "Gmail OAuth Client Secret",
+          "gmailClientId": "Gmail OAuth client ID",
+          "gmailClientSecret": "Gmail OAuth client secret",
           "sectionTitle": "Applicazione OAuth",
           "shareApp": "Usa la stessa applicazione OAuth per Gmail e Calendar",
           "shareAppHelp": "Consigliato. È comunque possibile autorizzare account Google distinti per integrazione.",
@@ -1499,7 +1491,6 @@
           "import": "Importa",
           "importing": "Importazione in corso...",
           "save": "Salva mappature",
-          "saving": "Salvataggio in corso...",
           "discard": "Scarta"
         },
         "counters": {
@@ -1600,7 +1591,6 @@
           "refresh": "Aggiorna aziende",
           "refreshing": "Aggiornamento in corso...",
           "save": "Salva mappature",
-          "saving": "Salvataggio in corso...",
           "discard": "Scarta"
         },
         "counters": {
@@ -1676,8 +1666,7 @@
         },
         "excludeOption": "Non importare",
         "buttons": {
-          "save": "Salva mappatura dei layout",
-          "saving": "Salvataggio in corso..."
+          "save": "Salva mappatura dei layout"
         },
         "success": {
           "saved": "Mappatura dei layout degli asset salvata."
@@ -1812,7 +1801,6 @@
           "suggest": "Suggerisci dal layout",
           "suggesting": "Suggerimento in corso...",
           "save": "Salva la sincronizzazione dei contatti",
-          "saving": "Salvataggio...",
           "run": "Sincronizza i contatti ora",
           "running": "Sincronizzazione...",
           "clear": "Scollega",
@@ -1870,7 +1858,6 @@
         },
         "buttons": {
           "save": "Salva la sincronizzazione della base di conoscenza",
-          "saving": "Salvataggio...",
           "run": "Sincronizza la base di conoscenza ora",
           "running": "Sincronizzazione...",
           "clear": "Scollega",
@@ -1934,7 +1921,7 @@
         "complete": {
           "consentDone": "Il tuo amministratore di Microsoft 365 ha approvato l'accesso. Ora puoi collegare una cassetta postale.",
           "consentPending": "Un amministratore di Microsoft 365 della tua organizzazione deve approvare l'accesso prima che sia possibile collegare le cassette postali.",
-          "profileCreated": "Microsoft Email profile created and bound",
+          "profileCreated": "Microsoft email profile created and bound",
           "ready": "Microsoft è pronto",
           "waiting": "In attesa dell'approvazione dell'amministratore"
         },
@@ -2031,7 +2018,6 @@
           "boundProfileLabel": "Profilo collegato",
           "createFirst": "Crea prima un profilo",
           "needsAttention": "Richiede attenzione",
-          "saving": "Salvataggio…",
           "selectProfile": "Seleziona un profilo",
           "unbound": "Non collegato",
           "noCapablePlaceholder": "No enabled profile"
@@ -2094,8 +2080,6 @@
           "displayName": "Nome visualizzato",
           "displayNamePlaceholder": "Tenant di produzione Acme",
           "editTitle": "Modifica profilo Microsoft",
-          "saveChanges": "Salva modifiche",
-          "saving": "Salvataggio…",
           "setDefault": "Imposta questo profilo come profilo Microsoft predefinito",
           "setDefaultHelp": "I profili predefiniti restano disponibili per i flussi di gestione del profilo e per i metadati sicuri per la migrazione, non per il routing dei consumer.",
           "storedSecretHint": "Secret memorizzato: {{secret}}. Lascia questo campo vuoto per mantenerlo invariato.",
@@ -2136,7 +2120,7 @@
           "mspSsoTitle": "Guida MSP SSO",
           "notConfigured": "Non configurato",
           "redirectUri": "URI di reindirizzamento",
-          "requiresBaseUrl": "Richiede URL di base e Client ID",
+          "requiresBaseUrl": "Richiede URL di base e client ID",
           "scopes": "Scope",
           "teamsBotRedirect": "Redirect URI del bot personale",
           "teamsMessageRedirect": "Redirect URI del message extension",
@@ -2204,8 +2188,8 @@
           "setDefaultFailedTitle": "Impossibile impostare il profilo predefinito"
         },
         "validation": {
-          "clientIdRequired": "Il Microsoft OAuth Client ID è obbligatorio",
-          "clientSecretRequired": "Il Microsoft OAuth Client Secret è obbligatorio",
+          "clientIdRequired": "Il Microsoft OAuth client ID è obbligatorio",
+          "clientSecretRequired": "Il Microsoft OAuth client secret è obbligatorio",
           "displayNameRequired": "Il nome visualizzato del profilo Microsoft è obbligatorio",
           "tenantIdRequired": "L'ID tenant Microsoft è obbligatorio"
         },
@@ -2232,7 +2216,6 @@
           "reconnect": "Riconnetti QuickBooks",
           "refresh": "Aggiorna",
           "saveCredentials": "Salva credenziali QuickBooks",
-          "saving": "Salvataggio…",
           "retryDisconnect": "Riprova disconnessione",
           "forceFinalizeDisconnect": "Finalizza forzatamente"
         },
@@ -2397,7 +2380,6 @@
         "depositAccount": "Conto di deposito",
         "makeDefault": "Imposta come predefinito",
         "noDefault": "Nessun valore predefinito",
-        "saving": "Salvataggio…",
         "undepositedFunds": "Fondi non depositati (predefinito)",
         "catalogLoadError": "Impossibile caricare le opzioni di configurazione della sincronizzazione QuickBooks.",
         "healthCardTitleProvider": "Stato sincronizzazione {{provider}}",
@@ -2525,8 +2507,7 @@
           "moveUp": "Sposta su",
           "savePolling": "Salva impostazioni di polling",
           "saveRule": "Salva regola",
-          "saveWindow": "Salva finestra",
-          "saving": "Salvataggio…"
+          "saveWindow": "Salva finestra"
         },
         "days": {
           "sun": "Dom",
@@ -2744,12 +2725,11 @@
           "title": "Credenziali API",
           "saved": "Credenziali salvate",
           "clientIdLabel": "ID client",
-          "clientIdPlaceholder": "Inserisci il tuo Client ID NinjaOne",
+          "clientIdPlaceholder": "Inserisci il tuo client ID NinjaOne",
           "clientSecretLabel": "Segreto client",
-          "clientSecretPlaceholder": "Inserisci il tuo Client Secret NinjaOne",
+          "clientSecretPlaceholder": "Inserisci il tuo client secret NinjaOne",
           "clientSecretUpdatePlaceholder": "Inserisci il nuovo secret per aggiornare",
           "secretMaskedLabel": "Segreto",
-          "saving": "Salvataggio...",
           "save": "Salva credenziali"
         },
         "region": {
@@ -2779,8 +2759,8 @@
           "connectFailedWithDetail": "Connessione NinjaOne non riuscita: {{detail}}",
           "disconnectSuccess": "Connessione NinjaOne disconnessa con successo.",
           "credentialsSaved": "Credenziali API NinjaOne salvate con successo.",
-          "orgSyncSuccess": "Sincronizzazione organizzazioni completata. Elaborate: {{processed}}, Create: {{created}}, Aggiornate: {{updated}}",
-          "deviceSyncSuccess": "Sincronizzazione dispositivi completata. Elaborati: {{processed}}, Creati: {{created}}, Aggiornati: {{updated}}"
+          "orgSyncSuccess": "Sincronizzazione organizzazioni completata. Elaborate: {{processed}}, create: {{created}}, aggiornate: {{updated}}",
+          "deviceSyncSuccess": "Sincronizzazione dispositivi completata. Elaborati: {{processed}}, creati: {{created}}, aggiornati: {{updated}}"
         },
         "errors": {
           "loadStatus": "Impossibile caricare lo stato della connessione NinjaOne.",
@@ -2860,8 +2840,6 @@
           "ingestSoftware": "Acquisisci software",
           "ingesting": "Acquisizione in corso...",
           "refresh": "Aggiorna",
-          "save": "Salva",
-          "saving": "Salvataggio...",
           "syncAlerts": "Sincronizza avvisi",
           "syncClients": "Sincronizza clienti",
           "syncDevices": "Sincronizza dispositivi",
@@ -2947,13 +2925,13 @@
           "notConfigured": "Stato: Non configurato"
         },
         "success": {
-          "alertBackfillCompleted": "Backfill degli avvisi completato. Elaborati: {{processed}}, Creati: {{created}}, Aggiornati: {{updated}}, Non riusciti: {{failed}}",
+          "alertBackfillCompleted": "Backfill degli avvisi completato. Elaborati: {{processed}}, creati: {{created}}, aggiornati: {{updated}}, non riusciti: {{failed}}",
           "connection": "Connessione riuscita.",
-          "deviceSyncCompleted": "Sincronizzazione dei dispositivi completata. Elaborati: {{processed}}, Creati: {{created}}, Aggiornati: {{updated}}, Eliminati: {{deleted}}, Non riusciti: {{failed}}",
+          "deviceSyncCompleted": "Sincronizzazione dei dispositivi completata. Elaborati: {{processed}}, creati: {{created}}, aggiornati: {{updated}}, eliminati: {{deleted}}, non riusciti: {{failed}}",
           "disconnected": "Disconnesso.",
-          "orgSyncCompleted": "Sincronizzazione delle organizzazioni completata. Elaborate: {{processed}}, Create: {{created}}, Aggiornate: {{updated}}, Non riuscite: {{failed}}",
+          "orgSyncCompleted": "Sincronizzazione delle organizzazioni completata. Elaborate: {{processed}}, create: {{created}}, aggiornate: {{updated}}, non riuscite: {{failed}}",
           "saved": "Configurazione Tactical RMM salvata.",
-          "softwareIngestionCompleted": "Acquisizione software completata. Elaborate: {{processed}}, Installate/Aggiornate: {{created}}, Asset aggiornati: {{updated}}, Non riuscite: {{failed}}"
+          "softwareIngestionCompleted": "Acquisizione software completata. Elaborate: {{processed}}, installate/aggiornate: {{created}}, asset aggiornati: {{updated}}, non riuscite: {{failed}}"
         },
         "tacticalIdLabel": "ID Tactical: {{id}}",
         "title": "Tactical RMM",
@@ -3052,13 +3030,13 @@
         "success": {
           "saved": "Configurazione di Datto RMM salvata. Esegui «Verifica connessione» per attivarla.",
           "unnamedAccount": "il tuo account",
-          "connection": "Connessione riuscita. Account: {{account}}. Siti: {{sites}}, Dispositivi: {{devices}}.",
+          "connection": "Connessione riuscita. Account: {{account}}. Siti: {{sites}}, dispositivi: {{devices}}.",
           "disconnected": "Disconnesso.",
-          "siteSyncCompleted": "Sincronizzazione dei siti completata. Elaborati: {{processed}}, Creati: {{created}}, Aggiornati: {{updated}}, Non riusciti: {{failed}}",
-          "deviceSyncCompleted": "Sincronizzazione dei dispositivi completata. Elaborati: {{processed}}, Creati: {{created}}, Aggiornati: {{updated}}, Non riusciti: {{failed}}",
-          "alertBackfillCompleted": "Backfill degli avvisi completato. Elaborati: {{processed}}, Creati: {{created}}, Aggiornati: {{updated}}, Non riusciti: {{failed}}",
-          "softwareIngestionCompleted": "Acquisizione software completata. Elaborati: {{processed}}, Installati/Aggiornati: {{created}}, Asset aggiornati: {{updated}}, Non riusciti: {{failed}}",
-          "clientsCreated": "Creati {{created}} clienti e collegati {{linked}} clienti esistenti. Saltati: {{skipped}}, Non riusciti: {{failed}}"
+          "siteSyncCompleted": "Sincronizzazione dei siti completata. Elaborati: {{processed}}, creati: {{created}}, aggiornati: {{updated}}, non riusciti: {{failed}}",
+          "deviceSyncCompleted": "Sincronizzazione dei dispositivi completata. Elaborati: {{processed}}, creati: {{created}}, aggiornati: {{updated}}, non riusciti: {{failed}}",
+          "alertBackfillCompleted": "Backfill degli avvisi completato. Elaborati: {{processed}}, creati: {{created}}, aggiornati: {{updated}}, non riusciti: {{failed}}",
+          "softwareIngestionCompleted": "Acquisizione software completata. Elaborati: {{processed}}, installati/aggiornati: {{created}}, asset aggiornati: {{updated}}, non riusciti: {{failed}}",
+          "clientsCreated": "Creati {{created}} clienti e collegati {{linked}} clienti esistenti. Saltati: {{skipped}}, non riusciti: {{failed}}"
         },
         "mappings": {
           "site": "Sito Datto",
@@ -3106,8 +3084,6 @@
         "actions": {
           "disconnect": "Disconnetti",
           "refresh": "Aggiorna",
-          "saving": "Salvataggio...",
-          "save": "Salva",
           "testing": "Verifica in corso...",
           "testConnection": "Verifica connessione",
           "disconnecting": "Disconnessione in corso...",
@@ -3262,8 +3238,8 @@
           "configurationSaved": "Configurazione Tanium salvata.",
           "connectionTestSucceeded": "Verifica connessione Tanium riuscita.",
           "disconnected": "Integrazione Tanium disconnessa.",
-          "inventorySyncCompleted": "Sincronizzazione dell'inventario completata. Elaborati: {{processed}}, Creati: {{created}}, Aggiornati: {{updated}}",
-          "scopeDiscoveryCompleted": "Discovery degli ambiti completata. Elaborati: {{processed}}, Creati: {{created}}, Aggiornati: {{updated}}"
+          "inventorySyncCompleted": "Sincronizzazione dell'inventario completata. Elaborati: {{processed}}, creati: {{created}}, aggiornati: {{updated}}",
+          "scopeDiscoveryCompleted": "Discovery degli ambiti completata. Elaborati: {{processed}}, creati: {{created}}, aggiornati: {{updated}}"
         },
         "sync": {
           "description": "Scopri gli ambiti dai gruppi di computer Tanium, mappali ai clienti, quindi esegui la sincronizzazione dell'inventario.",
@@ -3574,8 +3550,7 @@
           "ingestEscalationsHelp": "Le escalation usano le stesse impostazioni di bacheca, categoria, mappatura delle priorità e chiusura automatica degli incidenti. Un’escalation che riguarda più organizzazioni crea un ticket per ogni organizzazione.",
           "closedStatus": "Stato di chiusura",
           "selectStatus": "Seleziona stato",
-          "save": "Salva configurazione di instradamento",
-          "saving": "Salvataggio…"
+          "save": "Salva configurazione di instradamento"
         },
         "messages": {
           "connected": "Connessione all’account Huntress \"{{account}}\" riuscita. Completa la configurazione di instradamento seguente per iniziare a creare ticket.",
@@ -3641,8 +3616,7 @@
         "lastAnySyncNever": "Non è ancora stata eseguita alcuna sincronizzazione dei dispositivi di alcun tipo.",
         "lastSyncError": "Ultima sincronizzazione non riuscita: {{error}}",
         "actions": {
-          "save": "Salva pianificazione",
-          "saving": "Salvataggio..."
+          "save": "Salva pianificazione"
         },
         "success": {
           "saved": "Pianificazione della sincronizzazione dei dispositivi salvata. Lo scheduler la applica entro pochi minuti."
@@ -3658,7 +3632,7 @@
           "suggest": "Suggerisci",
           "auto": "Assegna automaticamente"
         },
-        "updateFailed": "Impossibile aggiornare la modalità Persone"
+        "updateFailed": "Impossibile aggiornare la modalità persone"
       },
       "signedInUsers": {
         "title": "Utenti connessi",
@@ -3943,7 +3917,6 @@
           "resetChallenge": "Reimposta challenge",
           "revoke": "Revoca",
           "saveDomains": "Salva domini",
-          "saving": "Salvataggio…",
           "verify": "Verifica"
         },
         "addDomainLabel": "Aggiungi dominio di accesso",
@@ -3954,14 +3927,14 @@
           "rejected": "Rifiutato",
           "revoked": "Revocato",
           "verified": "Verificato",
-          "verifiedLegacy": "Verificato (Legacy)"
+          "verifiedLegacy": "Verificato (legacy)"
         },
         "descriptionCe": "Registra domini consultivi per la discovery dell'SSO di accesso MSP. La verifica della proprietà non è imposta nella Community Edition, e i domini non gestiti ricorrono ai provider a livello di applicazione di Nine Minds.",
         "descriptionEe": "Gestisci il ciclo di vita dei reclami di dominio per la discovery dei provider SSO di accesso MSP. I domini non reclamati o non idonei ricorrono ai provider a livello di applicazione di Nine Minds.",
         "moved": {
           "title": "Domini di accesso SSO MSP",
-          "body": "Le impostazioni SSO, incluse le attestazioni sui domini di accesso, sono state spostate in Sicurezza → Single Sign-On.",
-          "cta": "Open Single Sign-On settings"
+          "body": "Le impostazioni SSO, incluse le attestazioni sui domini di accesso, sono state spostate in Sicurezza → Single sign-on.",
+          "cta": "Open Single sign-on settings"
         },
         "dnsHost": "Nome host:",
         "dnsInstructions": "Aggiungi il record DNS TXT, poi clicca su Verifica:",
@@ -4031,9 +4004,7 @@
             "description": "Consenti azioni rapide di risposta visibili al cliente.",
             "label": "Rispondi al contatto"
           },
-          "saveChanges": "Salva modifiche",
           "saveDraft": "Salva bozza",
-          "saving": "Salvataggio...",
           "teamsActive": "Teams attivo",
           "changeStatus": {
             "label": "Cambia stato",
@@ -4080,7 +4051,7 @@
           },
           "needsAction": "Richiede azione",
           "profileReady": {
-            "completed": "Il profilo selezionato dispone di Client ID, Tenant ID e del materiale secret memorizzato.",
+            "completed": "Il profilo selezionato dispone di client ID, tenant ID e del materiale secret memorizzato.",
             "label": "Profilo pronto per l'installazione di Teams",
             "pending": "Nessun profilo Teams selezionato è ancora pronto."
           },
@@ -4105,7 +4076,7 @@
           "personalTab": "Tab personale",
           "redirectUris": "Redirect URI",
           "requiredScopes": "Scope richiesti",
-          "teamsAppIdUri": "Teams App ID URI",
+          "teamsAppIdUri": "Teams app ID URI",
           "unavailable": "Non disponibile"
         },
         "installStatus": {
@@ -4586,8 +4557,8 @@
           "dateFormat": "Formato data",
           "dateFormatHelp": "Abbinalo alle impostazioni regionali di Xero.",
           "dateFormatOptions": {
-            "dmy": "GG/MM/AAAA (Giorno/Mese/Anno)",
-            "mdy": "MM/GG/AAAA (Mese/Giorno/Anno)"
+            "dmy": "GG/MM/AAAA (giorno/mese/anno)",
+            "mdy": "MM/GG/AAAA (mese/giorno/anno)"
           },
           "defaultCurrency": "Valuta predefinita",
           "defaultCurrencyHelp": "Lascia vuoto per usare la valuta della fattura.",
@@ -4673,7 +4644,6 @@
           "reconnect": "Riconnetti Xero",
           "refresh": "Aggiorna",
           "saveCredentials": "Salva credenziali Xero",
-          "saving": "Salvataggio…",
           "retryDisconnect": "Riprova disconnessione",
           "forceFinalizeDisconnect": "Finalizza forzatamente",
           "disconnectAll": "Disconnetti tutte le organizzazioni Xero",
@@ -4734,7 +4704,7 @@
           "load": "Impossibile caricare le impostazioni Xero.",
           "saveCredentials": "Impossibile salvare le credenziali Xero."
         },
-        "howItWorksDescription": "Salva qui un Xero Client ID e un Client Secret di proprietà del tenant, completa il flusso OAuth Xero, e AlgaPSA utilizzerà l'organizzazione Xero selezionata come predefinita per esportazioni e sincronizzazione live.",
+        "howItWorksDescription": "Salva qui un Xero client ID e un client secret di proprietà del tenant, completa il flusso OAuth Xero, e AlgaPSA utilizzerà l'organizzazione Xero selezionata come predefinita per esportazioni e sincronizzazione live.",
         "howItWorksTitle": "Come funziona Xero live in questa release",
         "loading": "Caricamento impostazioni Xero…",
         "mapping": {
@@ -4860,7 +4830,7 @@
         "label": "Microsoft"
       },
       "selectorLabel": "Provider credential paths",
-      "title": "Provider Credentials"
+      "title": "Provider credentials"
     },
     "telephony": {
       "status": {
@@ -5326,7 +5296,7 @@
         "rate_limited": "Salesbuildr sta limitando le richieste. Riprova tra qualche minuto.",
         "rejected": "Salesbuildr ha rifiutato il record.",
         "unavailable": "Impossibile raggiungere Salesbuildr.",
-        "address_refused": "L’indirizzo Salesbuildr non porta a un indirizzo Internet pubblico.",
+        "address_refused": "L’indirizzo Salesbuildr non porta a un indirizzo internet pubblico.",
         "bad_response": "Salesbuildr ha inviato una risposta che AlgaPSA non è riuscito a leggere.",
         "conflict": "Questo record di Salesbuildr è già collegato a un altro record.",
         "already_running": "Una sincronizzazione è ancora in corso. Riprova quando è terminata.",

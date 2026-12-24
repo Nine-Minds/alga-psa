@@ -14,6 +14,7 @@ import {
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { getCurrentUser, getUserClientId } from '@alga-psa/user-composition/actions/userQueryActions';
 import { getClientById } from '@alga-psa/clients/actions/queryActions';
 import { updateClient, uploadClientLogo, deleteClientLogo, recropClientLogo } from '@alga-psa/clients/actions/clientActions';
@@ -67,7 +68,6 @@ const TextDetailItem: React.FC<{
 
 export function ClientDetailsSettings() {
   const { t: tProfile } = useTranslation('client-portal');
-  const { t: tCommon } = useTranslation('common');
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -313,16 +313,15 @@ export function ClientDetailsSettings() {
         </div>
       </div>
       
-      <div className="flex gap-4 justify-end items-center pt-6">
-        <Button
-          id="save-client-changes-btn"
-          onClick={handleSave}
-          disabled={isLoading || !hasUnsavedChanges}
-          className="bg-[rgb(var(--color-primary-500))] text-white hover:bg-[rgb(var(--color-primary-600))] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          {isLoading ? tCommon('common.loading') : tProfile('clientSettings.messages.saveChanges')}
-        </Button>
-      </div>
+      <FormActions
+        id="client-details"
+        saveId="save-client-changes-btn"
+        mode="edit"
+        isSaving={isLoading}
+        saveDisabled={!hasUnsavedChanges}
+        onSave={handleSave}
+        className="pt-6"
+      />
 
       <Dialog
         isOpen={isLocationsDialogOpen}

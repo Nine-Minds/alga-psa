@@ -1098,11 +1098,11 @@ export const getWorkItemById = withAuth(async (
         })
         .select(
           'ar.appointment_request_id as work_item_id',
-          db.raw("COALESCE(sc.service_name, 'Appointment Request') as name"),
+          db.raw("COALESCE(sc.service_name, 'Appointment request') as name"),
           'ar.description',
           db.raw("'appointment_request' as type"),
           db.raw('NULL::text as ticket_number'),
-          db.raw("COALESCE(sc.service_name, 'Appointment Request') as title"),
+          db.raw("COALESCE(sc.service_name, 'Appointment request') as title"),
           db.raw('NULL::text as project_name'),
           db.raw('NULL::text as phase_name'),
           db.raw('NULL::text as task_name'),

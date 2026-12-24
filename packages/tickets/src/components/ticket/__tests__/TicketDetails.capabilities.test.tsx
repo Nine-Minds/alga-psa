@@ -394,7 +394,7 @@ describe('T002 TicketDetails Entry layout capability gates (mounted)', () => {
       initialUserMap: {},
     };
     const view = render(<TicketDataSourceProvider dataSource={nativeTicketDataSource}><TicketDetails {...props} /></TicketDataSourceProvider>);
-    expect(screen.getByTestId('ticket-conversation')).toHaveTextContent('Unknown User');
+    expect(screen.getByTestId('ticket-conversation')).toHaveTextContent('Unknown user');
 
     view.rerender(<TicketDataSourceProvider dataSource={nativeTicketDataSource}><TicketDetails {...props} initialUserMap={{
       'sponsor-user': { user_id: 'sponsor-user', first_name: 'Sponsor QA', last_name: '', user_type: 'internal', avatarUrl: null },
@@ -458,7 +458,7 @@ describe('TicketDetails refreshed conversation attribution', () => {
       </TicketDataSourceProvider>,
     );
 
-    expect(screen.getByText('Unknown User')).toBeInTheDocument();
+    expect(screen.getByText('Unknown user')).toBeInTheDocument();
     view.rerender(
       <TicketDataSourceProvider dataSource={dataSource}>
         <TicketDetails {...props} liveUserMap={newAuthorMap} />
@@ -467,6 +467,6 @@ describe('TicketDetails refreshed conversation attribution', () => {
 
     expect(getMaps()?.userMap['posting-user']).toEqual(newAuthorMap['posting-user']);
     expect(screen.getByText('Ada Technician')).toBeInTheDocument();
-    expect(screen.queryByText('Unknown User')).not.toBeInTheDocument();
+    expect(screen.queryByText('Unknown user')).not.toBeInTheDocument();
   });
 });

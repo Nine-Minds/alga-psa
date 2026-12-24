@@ -7,9 +7,6 @@
   "common": {
     "actions": {
       "view": "Bekijken",
-      "save": "Invoer opslaan",
-      "saveGeneric": "Opslaan",
-      "saving": "Bezig met opslaan...",
       "cancel": "Annuleren",
       "reset": "Opnieuw instellen",
       "delete": "Verwijderen",
@@ -32,7 +29,7 @@
       "copyToAnotherDay": "Kopieer naar een andere dag",
       "viewDetails": "Bekijk details",
       "manageTimePeriods": "Beheer tijdsperioden",
-      "selectWorkItem": "Selecteer Werkitem",
+      "selectWorkItem": "Selecteer werkitem",
       "clearFilter": "Filter wissen",
       "remove": "Verwijderen",
       "clear": "Wissen"
@@ -284,7 +281,7 @@
       "rejectionReason": "Voer de reden van afwijzing in"
     },
     "confirm": {
-      "reject": "Bevestig Afwijzen",
+      "reject": "Bevestig afwijzen",
       "changes": "Bevestig wijzigingen"
     }
   },

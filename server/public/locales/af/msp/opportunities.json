@@ -3,9 +3,7 @@
     "back": "Terug",
     "cancel": "Kanselleer",
     "delete": "Skrap",
-    "edit": "Wysig",
-    "save": "Stoor",
-    "saveChanges": "Stoor wysigings"
+    "edit": "Wysig"
   },
   "opportunities": {
     "board": {
@@ -585,7 +583,6 @@
       "sourcesLoading": "Bronne word gelaai…",
       "addSource": "Voeg ’n bron by",
       "noSourcesAvailable": "Geen ander interaksies of dokumente vir hierdie transaksie nie",
-      "save": "Stoor",
       "editEvidence": "Wysig bewyse",
       "addEvidence": "Voeg bewyse by"
     }
