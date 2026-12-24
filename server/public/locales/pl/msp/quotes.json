@@ -536,7 +536,7 @@
       "remove": "Usunąć"
     },
     "billingMethods": {
-      "fixed": "Naprawił",
+      "fixed": "Stała",
       "hourly": "Cogodzinny",
       "perUnit": "Na jednostkę",
       "usage": "Oparte na użytkowaniu"
@@ -595,7 +595,7 @@
         "specificService": "na konkretną usługę"
       },
       "types": {
-        "fixed": "Naprawił",
+        "fixed": "Stały",
         "percentage": "Procent"
       }
     },
@@ -693,7 +693,7 @@
       "billedViaSalesOrder": "Fakturowane z zamówienia sprzedaży {{soNumber}} po realizacji",
       "converted": "Przekształcony",
       "discount": "Rabat",
-      "fixed": "naprawił",
+      "fixed": "stała",
       "monthlyTotal": "Suma miesięczna po rabatach",
       "notConverted": "Nie przekonwertowany"
     },

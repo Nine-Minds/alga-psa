@@ -52,6 +52,7 @@ import { QuoteSendRecipientsField, type QuoteRecipient } from './QuoteSendRecipi
 import QuoteMarkAcceptedDialog from './QuoteMarkAcceptedDialog';
 import QuoteSoleApproverNotice from './QuoteSoleApproverNotice';
 import QuoteStatusBadge from './QuoteStatusBadge';
+import { quoteBillingMethodLabel } from './quoteBillingMethodLabel';
 import { warnAboutImagesLeftOut } from './quoteImagesLeftOut';
 import { buildDraftLocalId, calculateDraftCadenceSummary, calculateDraftMonthlyRecurringNet, calculateDraftQuoteTotals, createDraftQuoteItemFromQuoteItem, formatDraftQuoteMoney, type DraftQuoteItem } from './quoteLineItemDraft';
 import { QuoteTermsContent, TextEditor } from '@alga-psa/ui/editor';
@@ -2656,7 +2657,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                         <div key={item.quote_item_id} className="rounded-md border border-border p-3">
                           <div className="font-medium text-foreground">{item.description}</div>
                           <div className="text-sm text-muted-foreground">
-                            {item.billing_method || t('quoteConversion.summary.fixed', { defaultValue: 'fixed' })} &middot; {t('quoteLineItems.columns.quantity', { defaultValue: 'Qty' })} {item.quantity} &middot; {formatCurrency(item.total_price)}
+                            {quoteBillingMethodLabel(item.billing_method, t) ?? t('quoteConversion.summary.fixed', { defaultValue: 'fixed' })} &middot; {t('quoteLineItems.columns.quantity', { defaultValue: 'Qty' })} {item.quantity} &middot; {formatCurrency(item.total_price)}
                           </div>
                           {conversionPreview.existing_sales_order ? (
                             <div className="text-sm text-muted-foreground">
@@ -2682,7 +2683,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                       <div key={item.quote_item_id} className="rounded-md border border-border p-3">
                         <div className="font-medium text-foreground">{item.description}</div>
                         <div className="text-sm text-muted-foreground">
-                          {item.billing_method || t('quoteConversion.summary.fixed', { defaultValue: 'fixed' })} &middot; {t('quoteLineItems.columns.quantity', { defaultValue: 'Qty' })} {item.quantity} &middot; {formatCurrency(item.total_price)}
+                          {quoteBillingMethodLabel(item.billing_method, t) ?? t('quoteConversion.summary.fixed', { defaultValue: 'fixed' })} &middot; {t('quoteLineItems.columns.quantity', { defaultValue: 'Qty' })} {item.quantity} &middot; {formatCurrency(item.total_price)}
                         </div>
                       </div>
                     ))}
@@ -2725,7 +2726,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                         <div className="text-sm text-muted-foreground">
                           {item.is_discount
                             ? t('quoteConversion.summary.discount', { defaultValue: 'Discount' })
-                            : (item.billing_method || t('quoteConversion.summary.fixed', { defaultValue: 'fixed' }))} &middot; {t('quoteLineItems.columns.quantity', { defaultValue: 'Qty' })} {item.quantity} &middot; {formatCurrency(item.total_price)}
+                            : (quoteBillingMethodLabel(item.billing_method, t) ?? t('quoteConversion.summary.fixed', { defaultValue: 'fixed' }))} &middot; {t('quoteLineItems.columns.quantity', { defaultValue: 'Qty' })} {item.quantity} &middot; {formatCurrency(item.total_price)}
                         </div>
                       </div>
                     ))}

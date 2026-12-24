@@ -532,7 +532,7 @@
       "remove": "Entfernen"
     },
     "billingMethods": {
-      "fixed": "Behoben",
+      "fixed": "Fest",
       "hourly": "Stündlich",
       "perUnit": "Pro Einheit",
       "usage": "Nutzungsbasiert"
@@ -589,7 +589,7 @@
         "specificService": "auf einen bestimmten Service"
       },
       "types": {
-        "fixed": "Behoben",
+        "fixed": "Fest",
         "percentage": "Prozentsatz"
       }
     },
@@ -687,7 +687,7 @@
       "billedViaSalesOrder": "Wird bei Erfüllung über Kundenauftrag {{soNumber}} abgerechnet",
       "converted": "Konvertiert",
       "discount": "Rabatt",
-      "fixed": "behoben",
+      "fixed": "fest",
       "monthlyTotal": "Monatssumme nach Rabatten",
       "notConverted": "Nicht konvertiert"
     },

@@ -25,6 +25,7 @@ const actionMocks = vi.hoisted(() => ({
   getQuote: vi.fn(),
   getQuoteDocumentTemplates: vi.fn(),
   getQuoteApprovalSettings: vi.fn(),
+  getQuoteConversionPreview: vi.fn(),
   listQuotes: vi.fn(),
   getClientByIdForBilling: vi.fn(),
   getActiveClientLocationsForBilling: vi.fn(),
@@ -59,6 +60,7 @@ vi.mock('../../../actions/quoteActions', () => ({
   updateQuote: (...args: unknown[]) => actionMocks.updateQuote(...args),
   getQuote: (...args: unknown[]) => actionMocks.getQuote(...args),
   getQuoteApprovalSettings: (...args: unknown[]) => actionMocks.getQuoteApprovalSettings(...args),
+  getQuoteConversionPreview: (...args: unknown[]) => actionMocks.getQuoteConversionPreview(...args),
   listQuotes: (...args: unknown[]) => actionMocks.listQuotes(...args),
   addQuoteItem: vi.fn(),
   approveQuote: vi.fn(),
@@ -263,6 +265,36 @@ describe('QuoteForm terms authoring', () => {
     render(<QuoteForm quoteId="quote-1" onCancel={vi.fn()} onSaved={vi.fn()} />);
     await waitFor(() => expect(document.getElementById('quote-form-autosave-indicator')?.textContent)
       .toBe('Changes saved · 21.01.2026, 15:05'));
+  });
+
+  it('labels stored billing methods in the conversion dialog', async () => {
+    const line = (billing_method: string | null, extra = {}) => ({
+      quote_item_id: `item-${billing_method}`, description: 'Line', quantity: 2, total_price: 100, billing_method, ...extra,
+    });
+    actionMocks.getQuote.mockResolvedValueOnce({
+      ...RICH_TEMPLATE,
+      quote_number: 'Q-0012',
+      status: 'accepted',
+      quote_items: [{ ...line('hourly'), unit_price: 50, is_recurring: true, is_optional: false }],
+    });
+    actionMocks.getQuoteConversionPreview.mockResolvedValueOnce({
+      quote_id: 'quote-1',
+      available_actions: ['both'],
+      sales_order_items: [line('per_unit')],
+      contract_items: [line('hourly')],
+      invoice_items: [line('usage'), line(null), line('fixed', { is_discount: true })],
+      excluded_items: [],
+      contract_discounts: [],
+      contract_monthly_total: 100,
+      existing_sales_order: null,
+    });
+    render(<QuoteForm quoteId="quote-1" onCancel={vi.fn()} onSaved={vi.fn()} />);
+    await waitFor(() => expect(document.getElementById('quote-form-convert')).toBeTruthy());
+    fireEvent.click(document.getElementById('quote-form-convert')!);
+
+    const summaries = await screen.findAllByText(/· Qty 2 ·/);
+    expect(summaries.map((summary) => summary.textContent!.split(' · ')[0]))
+      .toEqual(['Per unit', 'Hourly', 'Usage based', 'fixed', 'Discount']);
   });
 
   it('keeps quote creation available when billing settings rejects', async () => {

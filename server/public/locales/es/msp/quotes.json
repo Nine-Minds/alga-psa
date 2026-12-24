@@ -532,7 +532,7 @@
       "remove": "Eliminar"
     },
     "billingMethods": {
-      "fixed": "Fijado",
+      "fixed": "Fijo",
       "hourly": "Cada hora",
       "perUnit": "Por unidad",
       "usage": "Basado en el uso"
@@ -589,7 +589,7 @@
         "specificService": "en servicio específico"
       },
       "types": {
-        "fixed": "Fijado",
+        "fixed": "Fijo",
         "percentage": "Porcentaje"
       }
     },
@@ -687,7 +687,7 @@
       "billedViaSalesOrder": "Se factura desde la orden de venta {{soNumber}} al completarse",
       "converted": "Convertido",
       "discount": "Descuento",
-      "fixed": "fijado",
+      "fixed": "fijo",
       "monthlyTotal": "Total mensual después de descuentos",
       "notConverted": "No convertido"
     },
