@@ -33,7 +33,9 @@ export function parseTicketSearchQuery(rawQuery: string): TicketSearchQuery {
   const isLiteralTicketIdentifier = /^ticket\d{4}\d{7,}$/i.test(compactCleaned);
   const hasExplicitTicketLabel = /^ticket(?:\s*#|:|\s+number\b|\s+no\.?(?=\s|$))/i.test(normalizedText);
   const hasLeadingHash = normalizedText.startsWith('#');
-  const hasBareNumericTicketLabel = /^ticket\s+(?=\d)/i.test(normalizedText) && !isLiteralTicketIdentifier;
+  const bareTicketSuffix = normalizedText.match(/^ticket\s+(.+)$/i)?.[1];
+  const hasBareNumericTicketLabel = Boolean(bareTicketSuffix && /^[\d\s-]+$/.test(bareTicketSuffix) && !isLiteralTicketIdentifier);
+  const hasBareAlgaLabel = /^ticket\s+alga(?=[\s-]|$)/i.test(normalizedText);
   const hasJoinedTicketIdentifier = /^ticket(?:-|(?=[a-z]))/i.test(normalizedText);
   const labelText = hasExplicitTicketLabel
     ? normalizedText.replace(/^ticket(?:\s*#|:|\s+number\b|\s+no\.?(?=\s|$))\s*/i, '')
@@ -43,7 +45,9 @@ export function parseTicketSearchQuery(rawQuery: string): TicketSearchQuery {
         ? normalizedText.replace(LEADING_TICKET_LABEL, '')
         : hasJoinedTicketIdentifier || isLiteralTicketIdentifier
           ? cleaned
-          : cleaned.replace(LEADING_TICKET_LABEL, '');
+          : hasBareAlgaLabel
+            ? cleaned.replace(LEADING_TICKET_LABEL, '')
+            : cleaned;
   const reference = compactTicketReference(cleanSearchIdentifierQuery(labelText));
   const literalText = hasExplicitTicketLabel
     ? normalizedText.replace(/^ticket(?:\s*#|:|\s+number\b|\s+no\.?(?=\s|$))\s*/i, '')

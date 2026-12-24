@@ -243,6 +243,20 @@ describe('buildTicketSearchPredicate', () => {
   });
 
   it.each([
+    ['Ticket 28A', '28A'],
+    ['Ticket ABC123', 'ABC123'],
+  ])('does not treat %j as a label for a standalone ticket number', (query, ticket_number) => {
+    const rows = [{
+      id: 'unrelated',
+      title: 'Different subject',
+      ticket_number,
+      status_name: 'Different status',
+      priority_name: 'Different priority',
+    }];
+    expect(rows.filter(buildTicketSearchPredicate(query, rows)).map(({ id }) => id)).toEqual([]);
+  });
+
+  it.each([
     ['  ticket #alga-2026-0002826  ', ['ALGA-2026-0002826']],
     ['ALGA 2026 0002826', ['ALGA-2026-0002826']],
     ['alga20260002826', ['ALGA-2026-0002826']],

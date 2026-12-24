@@ -138,6 +138,12 @@ describe('ticketReferenceSearch', () => {
     expect(matches('Ticket #2826')).toBe(false);
   });
 
+  it.each(['Ticket 28A', 'Ticket ABC123'])('does not strip bare Ticket from nonnumeric reference %j', (queryText) => {
+    const query = parseTicketSearchQuery(queryText);
+    expect(query.isExplicitLabel).toBe(false);
+    expect([...resolveTicketNumberMatches([queryText.replace(/^Ticket\s+/i, '')], query)]).toEqual([]);
+  });
+
   it('supports whitespace, case, and separator-insensitive forms with identical helper matching', () => {
     for (const queryText of ['  ticket #alga-2026-0002826  ', 'alga 2026 0002826', 'ALGA20260002826']) {
       const query = parseTicketSearchQuery(queryText);
