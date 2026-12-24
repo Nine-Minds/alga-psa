@@ -43619,9 +43619,11 @@ paths:
         deactivated, not deleted, and later invoices leave it out, including
         approved time and usage already assigned to the line and not yet
         invoiced: Billing > Automatic Invoices lists that work as not billed
-        until the line is active again. Removing a line that is already inactive
-        answers 204 and changes nothing. Authenticated and tenant-scoped via
-        withApiKeyRouteAuth. Requires billing:delete."
+        until the line is active again. Prepaid hours already paid for on the
+        line stay usable: they cover work on its services that no active
+        contract line covers, until they are used up or expire. Removing a line
+        that is already inactive answers 204 and changes nothing. Authenticated
+        and tenant-scoped via withApiKeyRouteAuth. Requires billing:delete."
       tags:
         - Client Contract Lines
       security:
@@ -45201,8 +45203,10 @@ paths:
       summary: Set contract line activation
       description: Activates or deactivates a contract line. Deactivating cancels its
         uninvoiced service periods and its scheduled prepaid block; activating
-        schedules them again. Deactivation can require a reason when plan is in
-        use. Requires billing:update.
+        schedules them again. While the line is inactive, prepaid hours already
+        paid for on it cover work on its services that no active contract line
+        covers. Deactivation can require a reason when plan is in use. Requires
+        billing:update.
       tags:
         - Contract Lines
       security:
@@ -54420,10 +54424,12 @@ paths:
         deactivated, not deleted, and later invoices leave it out, including
         approved time and usage already assigned to the line and not yet
         invoiced: Billing > Automatic Invoices lists that work as not billed
-        until the line is active again. Removing a line that is already inactive
-        answers 204 and changes nothing. Requires billing:delete. Deprecated:
-        use /api/v1/client-contract-lines. This path is an alias kept for
-        backwards compatibility."
+        until the line is active again. Prepaid hours already paid for on the
+        line stay usable: they cover work on its services that no active
+        contract line covers, until they are used up or expire. Removing a line
+        that is already inactive answers 204 and changes nothing. Requires
+        billing:delete. Deprecated: use /api/v1/client-contract-lines. This path
+        is an alias kept for backwards compatibility."
       tags:
         - Contract Lines
       security:

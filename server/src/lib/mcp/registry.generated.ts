@@ -17485,7 +17485,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/client-contract-lines/{id}",
     "displayName": "Unassign contract line from client",
     "summary": "Unassign contract line from client",
-    "description": "A contract line can be removed when it was never invoiced, or on and after the date it is invoiced through; an invoice of any status counts, so delete a draft first to remove a line it bills. The line is deactivated, not deleted, and later invoices leave it out, including approved time and usage already assigned to the line and not yet invoiced: Billing > Automatic Invoices lists that work as not billed until the line is active again. Removing a line that is already inactive answers 204 and changes nothing. Authenticated and tenant-scoped via withApiKeyRouteAuth. Requires billing:delete.",
+    "description": "A contract line can be removed when it was never invoiced, or on and after the date it is invoiced through; an invoice of any status counts, so delete a draft first to remove a line it bills. The line is deactivated, not deleted, and later invoices leave it out, including approved time and usage already assigned to the line and not yet invoiced: Billing > Automatic Invoices lists that work as not billed until the line is active again. Prepaid hours already paid for on the line stay usable: they cover work on its services that no active contract line covers, until they are used up or expire. Removing a line that is already inactive answers 204 and changes nothing. Authenticated and tenant-scoped via withApiKeyRouteAuth. Requires billing:delete.",
     "tags": [
       "Client Contract Lines"
     ],
@@ -19382,7 +19382,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contract-lines/{id}/activation",
     "displayName": "Set contract line activation",
     "summary": "Set contract line activation",
-    "description": "Activates or deactivates a contract line. Deactivating cancels its uninvoiced service periods and its scheduled prepaid block; activating schedules them again. Deactivation can require a reason when plan is in use. Requires billing:update.",
+    "description": "Activates or deactivates a contract line. Deactivating cancels its uninvoiced service periods and its scheduled prepaid block; activating schedules them again. While the line is inactive, prepaid hours already paid for on it cover work on its services that no active contract line covers. Deactivation can require a reason when plan is in use. Requires billing:update.",
     "tags": [
       "Contract Lines"
     ],
@@ -29799,7 +29799,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/company-contract-lines/{id}",
     "displayName": "Unassign contract line (deprecated)",
     "summary": "Unassign contract line (deprecated)",
-    "description": "A contract line can be removed when it was never invoiced, or on and after the date it is invoiced through; an invoice of any status counts, so delete a draft first to remove a line it bills. The line is deactivated, not deleted, and later invoices leave it out, including approved time and usage already assigned to the line and not yet invoiced: Billing > Automatic Invoices lists that work as not billed until the line is active again. Removing a line that is already inactive answers 204 and changes nothing. Requires billing:delete. Deprecated: use /api/v1/client-contract-lines. This path is an alias kept for backwards compatibility.",
+    "description": "A contract line can be removed when it was never invoiced, or on and after the date it is invoiced through; an invoice of any status counts, so delete a draft first to remove a line it bills. The line is deactivated, not deleted, and later invoices leave it out, including approved time and usage already assigned to the line and not yet invoiced: Billing > Automatic Invoices lists that work as not billed until the line is active again. Prepaid hours already paid for on the line stay usable: they cover work on its services that no active contract line covers, until they are used up or expire. Removing a line that is already inactive answers 204 and changes nothing. Requires billing:delete. Deprecated: use /api/v1/client-contract-lines. This path is an alias kept for backwards compatibility.",
     "tags": [
       "Contract Lines"
     ],

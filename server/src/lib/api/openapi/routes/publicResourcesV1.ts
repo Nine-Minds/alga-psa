@@ -201,7 +201,7 @@ export function registerPublicResourcesV1Routes(
   registry.registerRoute({
     method: 'delete', path: '/api/v1/company-contract-lines/{id}',
     summary: 'Unassign contract line (deprecated)',
-    description: `A contract line can be removed when it was never invoiced, or on and after the date it is invoiced through; an invoice of any status counts, so delete a draft first to remove a line it bills. The line is deactivated, not deleted, and later invoices leave it out, including approved time and usage already assigned to the line and not yet invoiced: Billing > Automatic Invoices lists that work as not billed until the line is active again. Removing a line that is already inactive answers 204 and changes nothing. Requires billing:delete. ${ccLineDeprecation}`,
+    description: `A contract line can be removed when it was never invoiced, or on and after the date it is invoiced through; an invoice of any status counts, so delete a draft first to remove a line it bills. The line is deactivated, not deleted, and later invoices leave it out, including approved time and usage already assigned to the line and not yet invoiced: Billing > Automatic Invoices lists that work as not billed until the line is active again. Prepaid hours already paid for on the line stay usable: they cover work on its services that no active contract line covers, until they are used up or expire. Removing a line that is already inactive answers 204 and changes nothing. Requires billing:delete. ${ccLineDeprecation}`,
     tags: ['Contract Lines'], security: [{ ApiKeyAuth: [] }],
     request: { params: registry.registerSchema('CompanyContractLineIdParam', zOpenApi.object({ id: zOpenApi.string().guid() })) },
     responses: {

@@ -701,7 +701,7 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
     method: 'put',
     path: '/api/v1/contract-lines/{id}/activation',
     summary: 'Set contract line activation',
-    description: 'Activates or deactivates a contract line. Deactivating cancels its uninvoiced service periods and its scheduled prepaid block; activating schedules them again. Deactivation can require a reason when plan is in use. Requires billing:update.',
+    description: 'Activates or deactivates a contract line. Deactivating cancels its uninvoiced service periods and its scheduled prepaid block; activating schedules them again. While the line is inactive, prepaid hours already paid for on it cover work on its services that no active contract line covers. Deactivation can require a reason when plan is in use. Requires billing:update.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: { params: ContractLineIdParam, body: { schema: ActivationBody } },

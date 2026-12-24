@@ -60,9 +60,13 @@ import {
   getContractMonthlyValuesByAssignment,
 } from '@alga-psa/shared/billingClients/contractMonthlyValue';
 import { isServiceApplicableToClient } from '@alga-psa/shared/billingClients/defaultTimeEntryServiceValidation';
+import { queryClientHourBlockBalances } from '@alga-psa/shared/billingClients/hourBlockReadQueries';
 import {
+  allocateTimeEntryDetailed,
   getContractLineCoverageForClient,
   getEligibleContractLineIdsForServiceAtDate,
+  reconcileClientAllocations,
+  reconcileLineAllocations,
 } from '@alga-psa/shared/billingClients/hourBlockService';
 import { createWorkflowTimeEntry } from '@alga-psa/shared/workflow/runtime/actions/businessOperations/timeDomain';
 import { ContractLineService } from '@/lib/api/services/ContractLineService';
@@ -231,6 +235,97 @@ describe('work logged after a contract line was removed', () => {
     expect(await getBucketUsageReport()).toEqual([]);
     expect(await readClientBucketPools(db, fixture.tenant, clientId, today)).toEqual([]);
     expect(await laterAllowances()).toEqual([]);
+  }, TIMEOUT);
+});
+
+describe('paid prepaid hours left on a removed contract line', () => {
+  const tomorrow = dayFromToday(1);
+  async function hours(contract_line_id: string | null, minutes: number, overrides: Record<string, unknown> = {}): Promise<string> {
+    const block_id = uuidv4();
+    await table('hour_blocks').insert({
+      tenant: fixture.tenant, block_id, client_id: clientId, service_id: serviceId, total_minutes: minutes, remaining_minutes: minutes,
+      hourly_rate: 10_000, purchase_amount: 100_000, currency_code: 'USD', status: 'active', purchased_at: new Date().toISOString(),
+      contract_line_id, client_contract_id: contract_line_id && clientContractId,
+      source_type: contract_line_id ? 'contract' : 'purchase', service_period_record_id: contract_line_id && uuidv4(),
+      ...overrides,
+    });
+    return block_id;
+  }
+  async function prepaidLine(): Promise<string> {
+    const lineId = await coveringLine();
+    await table('contract_line_prepaid_blocks').insert({
+      tenant: fixture.tenant, contract_line_id: lineId, block_minutes: 600, block_price: 100_000,
+    });
+    return lineId;
+  }
+  /** Saves an hour of work without a line and draws it, as the time entry save does. */
+  async function work(): Promise<string> {
+    const entryId = await unassignedTime('APPROVED');
+    const entry = await table('time_entries').where({ entry_id: entryId }).first();
+    await inTransaction((trx) => allocateTimeEntryDetailed(trx, fixture.tenant, clientId, entry));
+    return entryId;
+  }
+  const drawn = async (time_entry_id: string) => Object.fromEntries(
+    (await table('hour_block_time_allocations').where({ time_entry_id })).map((row: any) => [row.block_id, Number(row.minutes)]));
+  const portalMinutes = async () => (await queryClientHourBlockBalances(db, fixture.tenant, clientId, today))
+    .reduce((sum, row) => sum + Number(row.remaining_minutes), 0);
+
+  it('keep covering work that no other line covers, and the re-draws leave them there', async () => {
+    const removed = await prepaidLine();
+    const block = await hours(removed, 90, { expiration_date: tomorrow });
+    const before = await work();
+    await remove(removed);
+
+    const after = await work();
+
+    const expectDraws = async () => {
+      expect(await drawn(before)).toEqual({ [block]: 60 });
+      expect(await drawn(after)).toEqual({ [block]: 30 });
+      expect(await portalMinutes()).toBe(0);
+    };
+    // Entries of one day are re-drawn in id order, so make the first one the older.
+    await table('time_entries').where({ entry_id: before }).update({ start_time: `${today}T08:00:00.000Z` });
+    await expectDraws();
+    await inTransaction((trx) => reconcileClientAllocations(trx, fixture.tenant, clientId));
+    await expectDraws();
+    // What the nightly expiry does once the last day has passed.
+    await table('hour_blocks').where({ block_id: block }).update({ status: 'expired' });
+    await inTransaction((trx) => reconcileLineAllocations(trx, fixture.tenant, removed));
+    await expectDraws();
+  }, TIMEOUT);
+
+  it('are drawn together with ad-hoc hours, the soonest to expire first', async () => {
+    const removed = await prepaidLine();
+    const [adhoc, left] = [await hours(null, 600), await hours(removed, 45, { expiration_date: tomorrow })];
+    await remove(removed);
+    const entryId = await work();
+    expect(await drawn(entryId)).toEqual({ [left]: 45, [adhoc]: 15 });
+    await inTransaction((trx) => reconcileLineAllocations(trx, fixture.tenant, removed));
+    expect(await drawn(entryId)).toEqual({ [left]: 45, [adhoc]: 15 });
+  }, TIMEOUT);
+
+  it('are not drawn while unpaid, for a service the line did not cover, or when an active line covers the work', async () => {
+    const removed = await prepaidLine();
+    const block = await hours(removed, 600, { status: 'pending', purchased_at: null });
+    await remove(removed);
+    expect(await drawn(await work())).toEqual({});
+
+    await table('hour_blocks').where({ block_id: block }).update({ status: 'active' });
+    const covered = serviceId;
+    serviceId = await fixture.service('hour');
+    expect(await drawn(await work())).toEqual({});
+
+    serviceId = covered;
+    await coveringLine();
+    expect(await drawn(await work())).toEqual({});
+  }, TIMEOUT);
+
+  it('stay with the line while it is active: work of no line cannot draw them', async () => {
+    const line = await prepaidLine();
+    await prepaidLine();
+    await hours(line, 600);
+    // Two active lines cover the service, so the work belongs to neither.
+    expect(await drawn(await work())).toEqual({});
   }, TIMEOUT);
 });
 

@@ -14,7 +14,9 @@ import {
   ensureFixtureTenant,
   tenantTable,
 } from '../../../test-utils/perSeatFixtures';
+import { seedBillingCycle } from '../../../test-utils/billingProfileTestHelpers';
 import { dayFromToday } from '../../../test-utils/contractLineFixtures';
+import { allocateTimeEntryDetailed } from '@alga-psa/shared/billingClients/hourBlockService';
 
 const TIMEOUT = 240_000;
 const userId = uuidv4();
@@ -208,6 +210,50 @@ describe('billing after a contract line is removed', () => {
       expect(await dueWork(line)).toEqual([]);
       expect((await generate(block)).invoicesCreated).toBe(0);
       expect(await table('invoice_charges').where({ client_contract_id: line.clientContractId })).toEqual([]);
+    }, TIMEOUT);
+
+    it('charges later work only for the minutes the paid hours left on the line do not cover', async () => {
+      const line = await billedLine('client', 'consumption');
+      const { client_id } = await table('client_contracts').where({ client_contract_id: line.clientContractId }).first();
+      const { service_id } = await table('contract_line_services').where({ contract_line_id: line.lineId }).first();
+      await table('hour_blocks').insert({
+        tenant, block_id: uuidv4(), client_id, service_id, total_minutes: 600, remaining_minutes: 90, hourly_rate: 12_000,
+        purchase_amount: 120_000, currency_code: 'USD', status: 'active', purchased_at: new Date().toISOString(),
+        contract_line_id: line.lineId, client_contract_id: line.clientContractId, source_type: 'contract',
+        service_period_record_id: uuidv4(),
+      });
+      await remove(line);
+
+      const ticketId = uuidv4();
+      await table('tickets').insert({ tenant, ticket_id: ticketId, ticket_number: ticketId.slice(0, 8), title: 'Later work', client_id });
+      // Work of no contract line is invoiced by the client's own billing period: last month.
+      const month = dayFromToday(-Number(dayFromToday(0).slice(8))).slice(0, 7);
+      await seedBillingCycle(db, tenant, {
+        tenant, billing_cycle_id: uuidv4(), client_id, billing_cycle: 'monthly', effective_date: `${month}-01`,
+        period_start_date: `${month}-01`, period_end_date: `${dayFromToday(0).slice(0, 7)}-01`,
+      });
+      const workDate = `${month}-10`;
+      const entries: string[] = [];
+      for (const hour of ['09', '10']) {
+        const entry = {
+          tenant, entry_id: uuidv4(), user_id: userId, work_item_id: ticketId, work_item_type: 'ticket', service_id,
+          start_time: `${workDate}T${hour}:00:00.000Z`, end_time: `${workDate}T${Number(hour) + 1}:00:00.000Z`, work_date: workDate,
+          work_timezone: 'UTC', billable_duration: 60, approval_status: 'APPROVED', invoiced: false,
+        };
+        await table('time_entries').insert(entry);
+        await db.transaction((trx) => allocateTimeEntryDetailed(trx, tenant, client_id, entry));
+        entries.push(entry.entry_id);
+      }
+
+      const due = await dueWork(line);
+      expect(due).toHaveLength(1);
+      expect(await generate(due[0])).toMatchObject({ invoicesCreated: 1, failures: [] });
+
+      const charges = await table('invoice_charges as ic').join('invoices as i', function (this: any) {
+        this.on('i.invoice_id', 'ic.invoice_id').andOn('i.tenant', 'ic.tenant');
+      }).where('i.client_id', client_id).select('ic.net_amount');
+      expect(charges.map((charge: any) => Number(charge.net_amount)).filter(Boolean)).toEqual([5_000]);
+      expect(await table('time_entries').whereIn('entry_id', entries).pluck('invoiced')).toEqual([true, true]);
     }, TIMEOUT);
 
     it('refuses a line whose every-period prepaid block is invoiced for a running period', async () => {

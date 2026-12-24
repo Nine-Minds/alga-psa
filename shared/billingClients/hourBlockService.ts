@@ -19,9 +19,12 @@
  *    `{ kind: 'contract', contractLineId }` when the entry's resolved contract
  *    line carries a `contract_line_prepaid_blocks` config (draws ONLY blocks
  *    issued for that line: active FIFO first, then the line's pending block as
- *    a gap draw), `{ kind: 'adhoc' }` for the rule below, or null. Contract
- *    blocks are never drawn by other lines' or non-contract time; ad-hoc blocks
- *    (contract_line_id IS NULL) are never drawn by contract time.
+ *    a gap draw), `{ kind: 'adhoc' }` for the rule below, or null. Blocks
+ *    of an active line are never drawn by other lines' or non-contract time; ad-hoc
+ *    blocks (contract_line_id IS NULL) are never drawn by contract time.
+ *  - Hours left on a removed line (contract_lines.is_active = false) are paid for
+ *    and stay usable: the ad-hoc target draws them too, for the services and dates
+ *    the line covered. An active line that covers the work still wins.
  *  - Ad-hoc blocks catch billable time NOT matched to any contract line — contracts
  *    always win. An entry is eligible when `contract_line_id` is null AND its
  *    service is not deterministically assignable to exactly one active
@@ -180,6 +183,7 @@ function eligibleLinesQuery(
   clientId: string,
   serviceId: string,
   workDate: string,
+  lines: 'active' | 'removed' = 'active',
 ) {
   const db = tenantDb(trx, tenant);
   const query = db.table('client_contracts as cc');
@@ -187,7 +191,8 @@ function eligibleLinesQuery(
   db.tenantJoin(query, 'contract_lines as cl', 'cl.contract_id', 'c.contract_id');
   db.tenantJoin(query, 'contract_line_services as cls', 'cls.contract_line_id', 'cl.contract_line_id');
   return query
-    .where({ 'cc.client_id': clientId, 'cc.is_active': true, 'cl.is_active': true, 'cls.service_id': serviceId })
+    .where({ 'cc.client_id': clientId, 'cc.is_active': true, 'cls.service_id': serviceId })
+    .whereRaw(lines === 'active' ? 'cl.is_active IS TRUE' : 'cl.is_active IS NOT TRUE')
     .where('cc.start_date', '<=', workDate)
     .where(function (this: Knex.QueryBuilder) {
       this.whereNull('cc.end_date').orWhere('cc.end_date', '>=', workDate);
@@ -497,7 +502,8 @@ export async function getContractLineCoverageForClient(
  *    getEligibleContractLineIdsForServiceAtDate, provided that line has a
  *    `contract_line_prepaid_blocks` row.
  *  - Ad-hoc target: no contract line and the service is not deterministically
- *    assigned to exactly one active line (today's rule, unchanged).
+ *    assigned to exactly one active line. Also draws the hours left on removed
+ *    lines (see selectEligibleBlocks).
  */
 export async function resolveBlockBurnTarget(
   trx: Knex.Transaction,
@@ -566,8 +572,9 @@ export function blockOwnerAtDate(
 
 /**
  * Selects the FIFO-ordered blocks eligible to burn for one entry: paid contract
- * blocks (including those subsequently expired), or a pending contract block,
- * with
+ * blocks (including those subsequently expired), or a pending contract block, or
+ * for the ad-hoc target the ad-hoc blocks and the paid blocks of removed lines
+ * that covered the service, with
  * remaining minutes, inside the block's validity window at the entry's date
  * (`valid_from <= date <= expiration_date`, either bound may be null), and whose scope covers
  * the entry's service. Scope semantics: a block with zero scope rows covers all
@@ -602,13 +609,31 @@ async function selectEligibleBlocks(
   if (!workDate) return [];
   const timeZone = await resolveEffectiveTimeZone(trx, tenant);
 
-  // Lock the client's blocks on this line before reading invoice and termination state.
+  const lineIds: string[] = target.kind === 'contract'
+    ? [target.contractLineId]
+    : entry.service_id
+      ? await eligibleLinesQuery(trx, tenant, clientId, entry.service_id, workDate, 'removed')
+        .distinct('cl.contract_line_id as contract_line_id')
+        .then((lines: any[]) => lines.map((line) => line.contract_line_id as string))
+      : [];
+  const ownedByLines = (query: Knex.QueryBuilder) => query.whereRaw(
+    `? IN (${lineIds.map(() => '?').join(', ')})`,
+    [blockOwnerAtDate(trx, tenant, workDate, 'contract_line_id'), ...lineIds],
+  );
+
+  // Lock the client's blocks on these lines before reading invoice and termination state.
   // If an expiry or reversal owns a block lock, the following eligibility
   // statement then starts after it commits and sees its audit and invoice
-  // changes as well as the new block status.
-  if (target.kind === 'contract') {
+  // changes as well as the new block status. The ad-hoc blocks drawn together
+  // with a removed line's are locked here too, to keep the block_id order.
+  if (lineIds.length > 0) {
     await db.table('hour_blocks as hb').where({ 'hb.client_id': clientId })
-      .whereRaw('? = ?', [blockOwnerAtDate(trx, tenant, workDate, 'contract_line_id'), target.contractLineId])
+      .where(function (this: Knex.QueryBuilder) {
+        ownedByLines(this);
+        if (target.kind === 'adhoc') {
+          this.orWhere((adhoc) => adhoc.whereNull('hb.contract_line_id').where('hb.status', 'active'));
+        }
+      })
       .select('block_id').orderBy('block_id', 'asc').forUpdate();
   }
 
@@ -618,9 +643,13 @@ async function selectEligibleBlocks(
       if (target.kind === 'contract') {
         // The work date, not the date the entry is approved, determines whether
         // a paid contract block can cover it. Pending blocks still hold gap draws.
-        this.whereRaw('? = ?', [blockOwnerAtDate(trx, tenant, workDate, 'contract_line_id'), target.contractLineId]).whereIn('hb.status', ['active', 'expired', 'pending']);
+        ownedByLines(this).whereIn('hb.status', ['active', 'expired', 'pending']);
       } else {
-        this.whereNull('hb.contract_line_id').where('hb.status', 'active');
+        this.where((adhoc) => adhoc.whereNull('hb.contract_line_id').where('hb.status', 'active'));
+        // No pending blocks: this time is billed outside the line, so it cannot wait for the line's draft.
+        if (lineIds.length > 0) {
+          this.orWhere((left) => ownedByLines(left).whereIn('hb.status', ['active', 'expired']));
+        }
       }
     })
     // Older reversals could leave an expired block behind. Such a block is
@@ -1118,6 +1147,17 @@ export async function reconcileLineAllocations(
 ): Promise<number> {
   const db = tenantDb(trx, tenant);
 
+  const line = await db.table('contract_lines').where({ contract_line_id: contractLineId }).first('is_active');
+  const lineRemoved = line?.is_active !== true;
+  if (lineRemoved) {
+    // Re-draws below may also take the client's ad-hoc blocks, so lock them all in order first.
+    const clientIds: string[] = await db.table('hour_blocks')
+      .where({ contract_line_id: contractLineId })
+      .distinct('client_id')
+      .then((rows: any[]) => rows.map((row) => row.client_id));
+    for (const clientId of clientIds.sort()) await lockBlocks(trx, tenant, { clientId });
+  }
+
   const lockedBlocks = await lockBlocks(trx, tenant, { contractLineId });
   if (lockedBlocks.length === 0) {
     // No block ever issued for the line: nothing could be drawn or released.
@@ -1201,8 +1241,9 @@ export async function reconcileLineAllocations(
     if (!clientId) continue;
     // Re-allocate this line's entries and historical draws from its inherited blocks.
     const target = await resolveBlockBurnTarget(trx, tenant, entry, clientId);
-    if (target?.kind !== 'contract') continue;
-    if (target.contractLineId !== contractLineId) {
+    // Unassigned time that drew a removed line's hours keeps them (ad-hoc target).
+    if (!target || (target.kind === 'adhoc' && !lineRemoved)) continue;
+    if (target.kind === 'contract' && target.contractLineId !== contractLineId) {
       // The current owner's reconciliation also sees draws made before a renewal.
       // Re-draw them against their dated owner instead of turning purchased time into overage.
       const handoff = await db.table('hour_block_audit')
