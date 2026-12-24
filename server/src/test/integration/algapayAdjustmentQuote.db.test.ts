@@ -3466,6 +3466,58 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     return { transactionId, allocationId };
   }
 
+  it.each(['payment', 'return'])('checks %s billing against a verified foreign late-opening allocation', async kind => {
+    const a = await fixture('snapshot');
+    const b = await fixture('snapshot', false, a.ids.connectionId, a.tenant);
+    async function lateWin(owner: typeof a) {
+      const win = await recordResolution(owner, 'won', randomUUID(), {
+        transactionId: randomUUID(), allocationId: randomUUID(),
+      });
+      const late = await recordLateOpening(owner, win.disputeId, win.amount);
+      const issue = owner.db.table('algapay_reconciliation_discrepancies')
+        .where({ connection_id: owner.ids.connectionId, dedupe_key: `dispute:${win.disputeId}` });
+      await issue.clone().update({ status: 'open', resolved_at: null });
+      return { ...late, issue, amount: win.amount };
+    }
+    await a.command(3000, 'succeeded', { remote_transaction_id: randomUUID() });
+    const late = await lateWin(a);
+    if (kind === 'return') await snapshotReversal(b, 'return');
+    const billing = b.db.table('transactions').where({
+      invoice_id: b.ids.invoiceId, type: kind === 'payment' ? 'payment' : 'payment_reversal', status: 'completed',
+    });
+    const { metadata } = await billing.clone().first();
+    const claim = (algapay_allocation_id: string) => billing.clone().update({ metadata: { ...metadata, algapay_allocation_id } });
+    const quote = (owner: typeof a) => owner.quote(request('credit', 1000, 0, owner.itemId));
+    const beforeA = success(await quote(a));
+    const beforeB = success(await quote(b));
+    expect(beforeA.capacity.payment.remaining).toBe(47000);
+    expect(beforeB.capacity.payment.remaining).toBe(kind === 'return' ? 46000 : 50000);
+
+    await claim(late.allocationId);
+    expectUnresolvedEvidence(await quote(a));
+    expectUnresolvedEvidence(await quote(b));
+    // Resolution clears the review hold but does not erase verified ownership.
+    await late.issue.clone().update({ status: 'resolved', resolved_at: date });
+    expectUnresolvedEvidence(await quote(a));
+    expectUnresolvedEvidence(await quote(b));
+    await late.issue.clone().update({ actual_amount_minor: late.amount + 1 });
+    expect(success(await quote(a))).toEqual(beforeA);
+    expect(success(await quote(b))).toEqual(beforeB);
+    await late.issue.update({ actual_amount_minor: late.amount, status: 'open', resolved_at: null });
+    await billing.clone().update({ metadata });
+    expect(success(await quote(a))).toEqual(beforeA);
+    expect(success(await quote(b))).toEqual(beforeB);
+
+    for (const other of [await fixture('snapshot', false, undefined, a.tenant), await fixture('snapshot', false, a.ids.connectionId)]) {
+      const opening = await lateWin(other);
+      const isolated = success(await quote(other));
+      await claim(opening.allocationId);
+      expect(success(await quote(other))).toEqual(isolated);
+      expect(success(await quote(a))).toEqual(beforeA);
+      expect(success(await quote(b))).toEqual(beforeB);
+    }
+  });
+
   it.each(['won', 'lost'] as const)('matches quarantined events solely by late-opening allocation after %s', async outcome => {
     const f = await fixture();
     const otherConnection = await addUnappliedConnection(f);

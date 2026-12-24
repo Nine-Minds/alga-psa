@@ -140,7 +140,8 @@ async function requireConsistentBillingClaims(
   // command, dispute and posting owners as the verified settlement IDs.
   // Keep these extra IDs out of reconciliation, inbox and capacity reads.
   const rows = await billing.where('billing.invoice_id', invoiceId).select('billing.type', 'billing.metadata');
-  return evidence.map(owner => {
+  const billingAllocations: [string, string][] = [];
+  const ownership = evidence.map(owner => {
     const transactionIds = new Set(owner.transactionIds);
     const allocationIds = new Set(owner.allocationIds);
     const paymentIds = new Set(owner.paymentIds);
@@ -164,11 +165,15 @@ async function requireConsistentBillingClaims(
         'Reconcile conflicting identifiers on a completed AlgaPay billing posting.');
       }
       if (typeof transaction === 'string' && transaction.trim()) transactionIds.add(transaction);
-      if (typeof allocation === 'string' && allocation.trim()) allocationIds.add(allocation);
+      if (typeof allocation === 'string' && allocation.trim() && !allocationIds.has(allocation)) {
+        billingAllocations.push([owner.connection_id, allocation]);
+        allocationIds.add(allocation);
+      }
       if (typeof payment === 'string' && payment.trim()) paymentIds.add(payment);
     }
     return { ...owner, transactionIds: [...transactionIds], allocationIds: [...allocationIds], paymentIds: [...paymentIds] };
   });
+  return { ownership, billingAllocations };
 }
 
 async function requireUniqueOwnership(
@@ -425,27 +430,12 @@ function readPendingRefunds(
   return { commitments, reconciledTransactions, commandTransactionKeys, pendingRefundIds, verifiedRefundIds, commandRefundIdsByFailure };
 }
 
-async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: AdjustmentQuoteSourceIds) {
-  const db = tenantDb(trx, tenant);
-  const pay = algapayTables(trx, tenant);
-  const invoice = await db.table('invoices').where({ invoice_id: ids.invoiceId }).first();
-  if (!invoice?.finalized_at || ['draft', 'cancelled', 'void'].includes(invoice.status)
-      || invoice.invoice_type !== 'standard' || invoice.is_prepayment || Number(invoice.total_amount) <= 0) {
-    throw new AdjustmentQuoteError('ineligible_invoice', 'Choose a finalized positive standard invoice.');
-  }
-  const invoiceId: string = invoice.invoice_id;
-  const currency = invoice.currency_code;
-  requireEvidence(typeof currency === 'string' && isSupportedCurrency(currency), 'Resolve the original invoice currency.');
-  const invoiceGross = minor(invoice.total_amount, 'invoice gross', 1);
-  const profile = invoice.billing_profile_id && await db.table('client_billing_profiles').where({
-    billing_profile_id: invoice.billing_profile_id, client_id: invoice.client_id,
-  }).first('billing_profile_id', 'is_active');
-  if (!profile) {
-    throw new AdjustmentQuoteError('unresolved_profile', 'Resolve the original invoice billing profile before quoting.');
-  }
-  requireEvidence(invoice.tax_source !== 'pending_external', 'Resolve pending external invoice tax before quoting.');
-  const clientId: string = invoice.client_id;
-  const profileId: string = profile.billing_profile_id;
+// Resolve settlement and dispute identities without following billing claims.
+// Both sides of an ownership collision must use the same opening verification.
+async function readPostingEvidence(
+  db: ReturnType<typeof tenantDb>, pay: ReturnType<typeof algapayTables>, ids: AdjustmentQuoteSourceIds, currency: string,
+) {
+  const { invoiceId } = ids;
   const [payments, invoiceAllocations, delegations] = await Promise.all([
     db.table('invoice_payments').where({ invoice_id: invoiceId }),
     pay.allocationIdentities().where({ invoice_id: invoiceId }),
@@ -578,25 +568,11 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
     connectionId, sources.filter(row => row.connectionId === connectionId),
   ]));
   const paymentKeys = sources.map(row => [row.connectionId, row.remotePaymentId]);
-  const [disputes, commands, ledger, lines, policy] = await Promise.all([
-    pay.disputes().whereIn('connection_id', settlementConnections).andWhere(query => query.where({ invoice_id: invoiceId })
+  const disputes = await pay.disputes().whereIn('connection_id', settlementConnections)
+    .andWhere(query => query.where({ invoice_id: invoiceId })
       .orWhereIn(['connection_id', 'delegation_id'], delegationKeys)
       .orWhereIn(['connection_id', 'payment_id'], paymentKeys)
-      .orWhereIn(['connection_id', 'original_transaction_id'], transactionKeys)),
-    pay.commandOutbox().whereIn('connection_id', settlementConnections)
-      .where({ operation: ALGAPAY_OPERATION_REFUND_CREATE }).whereIn('status', REFUND_COMMAND_STATES)
-      .andWhere(query => {
-        query.whereIn(['connection_id', 'delegation_id'], delegationKeys).orWhereRaw("lower(payload->>'invoice_id') = ?", [invoiceId]);
-        for (const [connection_id, settlements] of settlementsByConnection) {
-          query.orWhere(match => match.where({ connection_id }).andWhere(remote => remote
-            .whereRaw("payload->>'original_transaction_id' = ANY(?::text[])", [settlements.map(row => row.transactionId)])
-            .orWhereRaw("payload->>'payment_id' = ANY(?::text[])", [settlements.map(row => row.remotePaymentId)])));
-        }
-      }),
-    readAdjustmentCommitments(trx, tenant, invoiceId, clientId, profileId, currency, sources, reversals),
-    readFinalizedAdjustmentLines(trx, tenant, { ...invoice, gross: invoiceGross, tax: minor(invoice.tax, 'invoice tax') }),
-    resolveCreditDrawdownPolicy(trx, tenant, clientId),
-  ]);
+      .orWhereIn(['connection_id', 'original_transaction_id'], transactionKeys));
   // The wider query excludes local disputes. Within this tenant, an opening
   // and resolution may share a remote identity only for the same dispute.
   const disputeOwners = new Map<string, string>();
@@ -737,6 +713,94 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
       && row.resolution_transaction_id === transaction_id && row.resolution_allocation_id === allocation_id),
     'Reconcile a dispute that claims another posting on this invoice.');
   }
+  return {
+    payments, invoiceAllocations, delegations, delegationKeys, transactionKeys, allocationKeys, transactions,
+    sources, source, sourceByTxn, matchingTxn, reversals, reversalReferences, refundPostings, settlementConnections,
+    settlementsByConnection, disputes, disputeOwners, disputeIdentityKey, disputeTransactionKeys, disputeAllocationKeys,
+    matchesVerifiedOpening,
+  };
+}
+
+async function requireNoForeignOpening(
+  db: ReturnType<typeof tenantDb>, pay: ReturnType<typeof algapayTables>, invoiceId: string, claims: [string, string][],
+) {
+  if (!claims.length) return;
+  // The discrepancy can omit its invoice. Follow the dispute to the original
+  // settlement, then verify the opening even if staff have resolved the review.
+  const candidates = db.table('algapay_reconciliation_discrepancies as opening')
+    .where('opening.conflict_kind', 'dispute_opened')
+    .whereIn(['opening.connection_id', 'opening.allocation_id'], claims)
+    .whereRaw("opening.dedupe_key = 'dispute:' || dispute.dispute_id")
+    .whereNull('dispute.opened_at')
+    .whereNot('original.invoice_id', invoiceId)
+    .whereNotNull('original.applied_at');
+  db.tenantJoin(candidates, 'algapay_disputes as dispute', 'opening.connection_id', 'dispute.connection_id');
+  db.tenantJoin(candidates, 'algapay_allocation_identities as original', 'dispute.original_transaction_id', 'original.transaction_id', {
+    on: join => join.andOn('dispute.connection_id', '=', 'original.connection_id'),
+  });
+  db.tenantJoin(candidates, 'invoices as invoice', 'original.invoice_id', 'invoice.invoice_id');
+  const owners = await candidates.distinct('original.invoice_id', 'original.connection_id', 'original.allocation_id',
+    'original.alga_payment_id', 'invoice.currency_code');
+  for (const owner of owners) {
+    let posting;
+    try {
+      posting = await readPostingEvidence(db, pay, {
+        invoiceId: owner.invoice_id, connectionId: owner.connection_id,
+        paymentId: owner.alga_payment_id, allocationId: owner.allocation_id,
+      }, owner.currency_code);
+    } catch (error) {
+      // A discrepancy alone cannot establish another invoice's ownership.
+      if (error instanceof AdjustmentQuoteError) continue;
+      throw error;
+    }
+    requireEvidence(!posting.disputeAllocationKeys.some(([connection, allocation]) =>
+      claims.some(([id, claim]) => id === connection && claim === allocation)),
+    'Reconcile a billing allocation claimed by a verified dispute opening.');
+  }
+}
+
+async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: AdjustmentQuoteSourceIds) {
+  const db = tenantDb(trx, tenant);
+  const pay = algapayTables(trx, tenant);
+  const invoice = await db.table('invoices').where({ invoice_id: ids.invoiceId }).first();
+  if (!invoice?.finalized_at || ['draft', 'cancelled', 'void'].includes(invoice.status)
+      || invoice.invoice_type !== 'standard' || invoice.is_prepayment || Number(invoice.total_amount) <= 0) {
+    throw new AdjustmentQuoteError('ineligible_invoice', 'Choose a finalized positive standard invoice.');
+  }
+  const invoiceId: string = invoice.invoice_id;
+  const currency = invoice.currency_code;
+  requireEvidence(typeof currency === 'string' && isSupportedCurrency(currency), 'Resolve the original invoice currency.');
+  const invoiceGross = minor(invoice.total_amount, 'invoice gross', 1);
+  const profile = invoice.billing_profile_id && await db.table('client_billing_profiles').where({
+    billing_profile_id: invoice.billing_profile_id, client_id: invoice.client_id,
+  }).first('billing_profile_id', 'is_active');
+  if (!profile) {
+    throw new AdjustmentQuoteError('unresolved_profile', 'Resolve the original invoice billing profile before quoting.');
+  }
+  requireEvidence(invoice.tax_source !== 'pending_external', 'Resolve pending external invoice tax before quoting.');
+  const clientId: string = invoice.client_id;
+  const profileId: string = profile.billing_profile_id;
+  const {
+    payments, invoiceAllocations, delegations, delegationKeys, transactionKeys, allocationKeys, transactions,
+    sources, source, sourceByTxn, matchingTxn, reversals, reversalReferences, refundPostings, settlementConnections,
+    settlementsByConnection, disputes, disputeOwners, disputeIdentityKey, disputeTransactionKeys, disputeAllocationKeys,
+    matchesVerifiedOpening,
+  } = await readPostingEvidence(db, pay, { ...ids, invoiceId }, currency);
+  const [commands, ledger, lines, policy] = await Promise.all([
+    pay.commandOutbox().whereIn('connection_id', settlementConnections)
+      .where({ operation: ALGAPAY_OPERATION_REFUND_CREATE }).whereIn('status', REFUND_COMMAND_STATES)
+      .andWhere(query => {
+        query.whereIn(['connection_id', 'delegation_id'], delegationKeys).orWhereRaw("lower(payload->>'invoice_id') = ?", [invoiceId]);
+        for (const [connection_id, settlements] of settlementsByConnection) {
+          query.orWhere(match => match.where({ connection_id }).andWhere(remote => remote
+            .whereRaw("payload->>'original_transaction_id' = ANY(?::text[])", [settlements.map(row => row.transactionId)])
+            .orWhereRaw("payload->>'payment_id' = ANY(?::text[])", [settlements.map(row => row.remotePaymentId)])));
+        }
+      }),
+    readAdjustmentCommitments(trx, tenant, invoiceId, clientId, profileId, currency, sources, reversals),
+    readFinalizedAdjustmentLines(trx, tenant, { ...invoice, gross: invoiceGross, tax: minor(invoice.tax, 'invoice tax') }),
+    resolveCreditDrawdownPolicy(trx, tenant, clientId),
+  ]);
   if (reversals.size) {
     const billingRows = await billingReversalPostings(db).where('billing.invoice_id', invoiceId)
       .select('billing.metadata', 'allocation.alga_payment_id');
@@ -849,8 +913,11 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
       disputeIds: disputes.filter(row => row.connection_id === connection_id).map(row => row.dispute_id),
     });
   }
-  const ownership = await requireConsistentBillingClaims(db, invoiceId, evidenceByConnection, sources, [...reversals.values()]);
+  const { ownership, billingAllocations } = await requireConsistentBillingClaims(
+    db, invoiceId, evidenceByConnection, sources, [...reversals.values()],
+  );
   await requireUniqueOwnership(db, ownership, verifiedTransactions, commands);
+  await requireNoForeignOpening(db, pay, invoiceId, billingAllocations);
 
   // Snapshot discrepancies may have no inbox event or known original transaction.
   const discrepancies = await pay.reconciliationDiscrepancies().whereIn('connection_id', settlementConnections)
