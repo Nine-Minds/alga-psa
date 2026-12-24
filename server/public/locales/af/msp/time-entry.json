@@ -328,7 +328,7 @@
     },
     "errors": {
       "actionFailed": "Hierdie handeling kon nie voltooi word nie. Probeer asseblief weer.",
-      "ownSheetSkipped": "Jou eie tydstaat is oorgeslaan; 'n ander goedkeurder moet dit goedkeur."
+      "ownSheetSkipped": "U eie tydstaat is oorgeslaan; 'n ander goedkeurder moet dit goedkeur."
     }
   },
   "workItemDrawer": {
