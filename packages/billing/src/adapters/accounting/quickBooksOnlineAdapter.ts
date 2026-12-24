@@ -41,6 +41,7 @@ import {
   CLIENT_ENTITY_TYPE,
   resolveInvoiceExportTarget,
 } from '@alga-psa/shared/billingClients/billingProfileExternalMapping';
+import { algaMappingConflictTarget } from '@alga-psa/shared/externalMappings/algaMappingConflictTarget';
 import { QboClientService } from '@alga-psa/integrations/lib/qbo/qboClientService';
 import {
   QBO_AST_PSEUDO_TAX_CODES,
@@ -1210,7 +1211,7 @@ export class QuickBooksOnlineAdapter implements AccountingExportAdapter {
       })
       // Matches idx_unique_alga_mapping, which includes the realm expression —
       // the same local entity may be mapped once per realm.
-      .onConflict(knex.raw("(tenant, integration_type, alga_entity_type, alga_entity_id, COALESCE(external_realm_id, ''))"))
+      .onConflict(algaMappingConflictTarget(knex))
       .merge({
         external_entity_id: params.externalEntityId,
         external_realm_id: params.targetRealm ?? null,
