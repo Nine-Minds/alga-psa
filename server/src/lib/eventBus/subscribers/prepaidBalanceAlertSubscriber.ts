@@ -12,7 +12,8 @@ import { EventSchemas } from '@alga-psa/event-schemas';
 import { createTenantKnex, runWithTenant } from '@alga-psa/db';
 import { evaluatePrepaidBalanceAlertsForTenant } from './prepaidBalanceAlertEvaluator';
 import { planAndDrainDeliveriesForTenant } from './prepaidBalanceAlertDelivery';
-import { issueReplenishmentAwaitingInvoiceNumber, replenishOpenPrepaidBalanceAlerts } from './prepaidAutoReplenishment';
+import { replenishOpenPrepaidBalanceAlerts } from './prepaidAutoReplenishment';
+import { issueReplenishmentAwaitingInvoiceNumber } from '@alga-psa/billing/lib/prepaidAutoReplenishment';
 
 let isRegistered = false;
 

@@ -16,6 +16,7 @@ const createInvoicesSpy = vi.hoisted(() => vi.fn());
 const findByReferenceSpy = vi.hoisted(() => vi.fn());
 const publishEventSpy = vi.hoisted(() => vi.fn(async () => undefined));
 const startAutopaySpy = vi.hoisted(() => vi.fn(async () => undefined));
+const enqueueJobSpy = vi.hoisted(() => vi.fn(async (..._args: unknown[]) => ({ jobId: 'job-1' })));
 const afterCommitHooks = vi.hoisted(() => [] as Array<() => unknown>);
 
 const refs = vi.hoisted(() => ({ knex: null as any, tenant: '' as string }));
@@ -35,6 +36,11 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
 vi.mock('@alga-psa/event-bus/publishers', () => ({
   publishEvent: (...args: unknown[]) => (publishEventSpy as any)(...args),
 }));
+
+vi.mock('@alga-psa/core', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/core')>();
+  return { ...actual, enqueueImmediateJob: (...args: unknown[]) => (enqueueJobSpy as any)(...args) };
+});
 
 vi.mock('../../services/autopayBridge', () => ({
   startInvoiceAutopay: (...args: unknown[]) => (startAutopaySpy as any)(...args),
@@ -170,11 +176,12 @@ beforeEach(() => {
   findByReferenceSpy.mockResolvedValue([]);
   publishEventSpy.mockClear();
   startAutopaySpy.mockClear();
+  enqueueJobSpy.mockClear();
   afterCommitHooks.length = 0;
 });
 
 afterAll(async () => {
-  for (const table of ['document_associations', 'documents', 'tenant_external_entity_mappings', 'invoices', 'users', 'clients']) {
+  for (const table of ['prepaid_balance_alerts', 'document_associations', 'documents', 'tenant_external_entity_mappings', 'invoices', 'users', 'clients']) {
     await db(table).where({ tenant: tenantId }).del().catch(() => undefined);
   }
   await db('tenants').where({ tenant: tenantId }).del().catch(() => undefined);
@@ -222,9 +229,10 @@ describe('XeroAdapter Xero-assigned numbering delivery', () => {
     expect(metadata.algaInvoiceNumber).toBe('INV-0042');
     expect(metadata.provisionalAlgaInvoiceNumber).toBe('PROV-000001');
 
-    // Event + deferred autopay run only after commit.
+    // Event, deferred autopay and the held replenishment email run only after
+    // commit, each in its own hook.
     expect(publishEventSpy).not.toHaveBeenCalled();
-    expect(afterCommitHooks).toHaveLength(2);
+    expect(afterCommitHooks).toHaveLength(3);
     for (const hook of afterCommitHooks) await hook();
     expect(publishEventSpy).toHaveBeenCalledWith({
       eventType: 'INVOICE_NUMBER_ASSIGNED',
@@ -254,6 +262,41 @@ describe('XeroAdapter Xero-assigned numbering delivery', () => {
 
     expect(publishEventSpy).toHaveBeenCalled();
     expect(startAutopaySpy).toHaveBeenCalledWith(db, tenantId, invoiceId);
+  });
+
+  it('still sends the held replenishment email when the INVOICE_NUMBER_ASSIGNED publish rejects', async () => {
+    const { invoiceId } = await seedInvoice({ number: 'PROV-000004' });
+    const alertId = uuidv4();
+    await db('prepaid_balance_alerts').insert({
+      tenant: tenantId, alert_id: alertId, client_id: clientId, alert_type: 'credit',
+      dedupe_key: `credit:${alertId}`, replenishment_status: 'pending', replenishment_invoice_id: invoiceId,
+    });
+    const transform = transformFor(invoiceId, 'PROV-000004');
+    createInvoicesSpy.mockResolvedValue([created(invoiceId, 'xero-inv-4', 'INV-0044')]);
+
+    await adapter.deliver(transform, makeContext(transform.documents[0].lineIds));
+
+    // Nothing is sent, and the alert stays pending, until the commit hooks run.
+    expect(enqueueJobSpy).not.toHaveBeenCalled();
+    expect((await db('prepaid_balance_alerts').where({ tenant: tenantId, alert_id: alertId }).first()).replenishment_status)
+      .toBe('pending');
+
+    publishEventSpy.mockRejectedValueOnce(new Error('event bus down'));
+    // Mirror flushAfterCommitHooks: each hook runs in its own try/catch.
+    for (const hook of afterCommitHooks) {
+      try {
+        await hook();
+      } catch {
+        // logged by the real flusher; must not stop the next hook
+      }
+    }
+
+    expect(publishEventSpy).toHaveBeenCalled();
+    expect((await db('prepaid_balance_alerts').where({ tenant: tenantId, alert_id: alertId }).first()).replenishment_status)
+      .toBe('issued');
+    const emailJobs = enqueueJobSpy.mock.calls.filter(([name]) => name === 'invoice_email');
+    expect(emailJobs).toHaveLength(1);
+    expect(emailJobs[0][1]).toMatchObject({ invoiceIds: [invoiceId], tenantId });
   });
 
   it('a unique-number conflict keeps the mapping, leaves the invoice pending, reports XERO_NUMBER_CONFLICT, and a retry settles once cleared', async () => {

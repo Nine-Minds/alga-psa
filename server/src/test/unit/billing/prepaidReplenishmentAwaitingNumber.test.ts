@@ -13,12 +13,12 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('@alga-psa/core', () => ({ enqueueImmediateJob: state.enqueue }));
-vi.mock('@alga-psa/billing/lib/prepaidAutoReplenishment', () => ({ createPrepaidReplenishmentInvoice: vi.fn() }));
-vi.mock('@alga-psa/billing/actions/invoiceModification', () => ({ finalizeInvoiceWithKnex: vi.fn() }));
-vi.mock('@alga-psa/billing/services/prepaidBlockLifecycleService', () => ({
-  EXPIRY_REPLACED_BY_USAGE_BLOCK_REASON: 'x',
-  supersedeExpiryIssuancesForLine: vi.fn(),
-}));
+// The function under test lives in billing's prepaidAutoReplenishment; stub the
+// heavier modules that file imports for invoice creation.
+vi.mock('@alga-psa/shared/services/numberingService', () => ({ SharedNumberingService: class {} }));
+vi.mock('@alga-psa/billing/actions/creditActions', () => ({ createPrepaymentInvoiceInternal: vi.fn() }));
+vi.mock('@alga-psa/billing/actions/hourBlockActions', () => ({ createHourBlockPurchaseInvoiceInternal: vi.fn() }));
+vi.mock('@alga-psa/billing/services/prepaidBlockFollowOnInvoice', () => ({ createPrepaidBlockFollowOnInvoice: vi.fn() }));
 vi.mock('@alga-psa/db', () => ({
   tenantDb: () => ({
     table: (name: string) => {
@@ -44,7 +44,7 @@ vi.mock('@alga-psa/db', () => ({
   }),
 }));
 
-import { issueReplenishmentAwaitingInvoiceNumber } from 'server/src/lib/eventBus/subscribers/prepaidAutoReplenishment';
+import { issueReplenishmentAwaitingInvoiceNumber } from '@alga-psa/billing/lib/prepaidAutoReplenishment';
 
 const knex: any = { fn: { now: () => 'now()' }, raw: (sql: string) => sql };
 

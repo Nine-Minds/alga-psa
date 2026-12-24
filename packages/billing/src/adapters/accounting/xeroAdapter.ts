@@ -35,6 +35,7 @@ import { createHash } from 'node:crypto';
 import { createTenantKnex, registerAfterCommit, tenantDb, withTransaction } from '@alga-psa/db';
 import { publishEvent } from '@alga-psa/event-bus/publishers';
 import { startInvoiceAutopay } from '../../services/autopayBridge';
+import { issueReplenishmentAwaitingInvoiceNumber } from '../../lib/prepaidAutoReplenishment';
 import { lockInvoiceForExternalSync } from '../../lib/invoiceExternalSyncLock';
 import { discountTaxDonorItemId } from '../../lib/billing/invoiceDiscountPools';
 import { AccountingMappingResolver, MappingResolution } from '../../services/accountingMappingResolver';
@@ -1083,7 +1084,7 @@ export class XeroAdapter implements AccountingExportAdapter {
         );
       }
 
-      // Step 6: events and the deferred autopay run only once the transaction
+      // Step 6: events, the deferred autopay and the held replenishment email run only once the transaction
       // that holds the new numbers has committed.
       for (const settled of settledAlgaNumbers) {
         registerAfterCommit(
@@ -1112,6 +1113,17 @@ export class XeroAdapter implements AccountingExportAdapter {
             await startInvoiceAutopay(knex, tenantId, settled.invoiceId);
           },
           `INVOICE_AUTOPAY_AFTER_XERO_NUMBER invoice=${settled.invoiceId}`
+        );
+        // Third independent hook, for the same reason: the held replenishment
+        // email must not depend on the event publish. The claim inside is
+        // idempotent (pending -> issued before enqueueing), so the
+        // INVOICE_NUMBER_ASSIGNED subscriber and this hook cannot both send.
+        registerAfterCommit(
+          trx,
+          async () => {
+            await issueReplenishmentAwaitingInvoiceNumber(knex, tenantId, settled.invoiceId);
+          },
+          `REPLENISHMENT_EMAIL_AFTER_XERO_NUMBER invoice=${settled.invoiceId}`
         );
       }
 
