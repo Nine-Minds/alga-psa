@@ -1022,13 +1022,16 @@
       "managerScopeNote_other": "A visão dele também inclui os registros de {{count}} pessoas que se reportam a ele.",
       "managerScopeNote_few": "A visão dele também inclui os registros de {{count}} pessoas que se reportam a ele.",
       "managerScopeNote_many": "A visão dele também inclui os registros de {{count}} de pessoas que se reportam a ele.",
-      "assignmentLabel": "Grupo de contatos",
-      "assignmentPlaceholder": "Selecione um grupo de contatos",
-      "assignmentUpdated": "Grupo de contatos atualizado",
-      "assignFailed": "Falha ao atribuir grupo de contatos",
-      "fullAccess": "Sem grupo (acesso total ao portal)",
+      "assignmentLabel": "Grupos de contatos",
+      "assignmentUpdated": "Grupos de contatos atualizados",
+      "assignFailed": "Falha ao alterar os grupos de contatos",
       "notLimited": "sem limite",
-      "manageLink": "Gerenciar os grupos de contatos deste cliente"
+      "manageLink": "Gerenciar os grupos de contatos deste cliente",
+      "assignmentRules": "Cada grupo que limita concede seus próprios quadros com sua própria visibilidade dos tickets, e os grupos se somam. Sem nenhum, esta pessoa tem acesso total ao portal.",
+      "noGroups": "Este cliente ainda não tem grupos de contatos.",
+      "scopeSummary": "Tickets: {{tickets}} · Dispositivos: {{devices}} · Projetos: {{projects}}",
+      "scopeSummaryAll": "Todos",
+      "scopeSummaryOwn": "Próprios"
     }
   },
   "messages": {
@@ -1074,7 +1077,7 @@
       "title": "Alterar cliente?",
       "message": "Isso remove {{count}} vínculo(s) de localização. As localizações pertencem a um cliente, portanto não podem acompanhar o contato.",
       "confirm": "Alterar cliente",
-      "groupMessage": "Isso remove o contato do grupo “{{group}}”. Os grupos de contatos pertencem a um cliente, portanto não podem acompanhar o contato."
+      "groupsMessage": "Isso remove o contato dos seus grupos de contatos: {{groups}}. Os grupos de contatos pertencem a um cliente, portanto não podem acompanhar o contato."
     }
   }
 }

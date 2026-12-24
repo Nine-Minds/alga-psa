@@ -1022,13 +1022,16 @@
       "managerScopeNote_other": "La sua vista include anche i dati di {{count}} persone che riportano a lei.",
       "managerScopeNote_few": "La sua vista include anche i dati di {{count}} persone che riportano a lei.",
       "managerScopeNote_many": "La sua vista include anche i dati di {{count}} di persone che riportano a lei.",
-      "assignmentLabel": "Gruppo di contatti",
-      "assignmentPlaceholder": "Seleziona un gruppo di contatti",
-      "assignmentUpdated": "Gruppo di contatti aggiornato",
-      "assignFailed": "Impossibile assegnare il gruppo di contatti",
-      "fullAccess": "Nessun gruppo (accesso completo al portale)",
+      "assignmentLabel": "Gruppi di contatti",
+      "assignmentUpdated": "Gruppi di contatti aggiornati",
+      "assignFailed": "Impossibile modificare i gruppi di contatti",
       "notLimited": "non limitato",
-      "manageLink": "Gestisci i gruppi di contatti di questo cliente"
+      "manageLink": "Gestisci i gruppi di contatti di questo cliente",
+      "assignmentRules": "Ogni gruppo che limita concede le proprie bacheche con la propria visibilità dei ticket, e i gruppi si sommano. Senza un gruppo di questo tipo, questa persona ha accesso completo al portale.",
+      "noGroups": "Questo cliente non ha ancora gruppi di contatti.",
+      "scopeSummary": "Ticket: {{tickets}} · Dispositivi: {{devices}} · Progetti: {{projects}}",
+      "scopeSummaryAll": "Tutti",
+      "scopeSummaryOwn": "Propri"
     }
   },
   "messages": {
@@ -1074,7 +1077,7 @@
       "title": "Cambiare cliente?",
       "message": "Questa operazione rimuove {{count}} collegamento/i di sede. Le sedi appartengono a un cliente e non possono seguire il contatto.",
       "confirm": "Cambia cliente",
-      "groupMessage": "Questa operazione rimuove il contatto dal gruppo “{{group}}”. I gruppi di contatti appartengono a un cliente e non possono seguire il contatto."
+      "groupsMessage": "Questa operazione rimuove il contatto dai suoi gruppi di contatti: {{groups}}. I gruppi di contatti appartengono a un cliente e non possono seguire il contatto."
     }
   }
 }

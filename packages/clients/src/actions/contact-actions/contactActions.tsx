@@ -25,6 +25,12 @@ import {
 } from '../../lib/authHelpers';
 import { createContactAs, isContactEmailInUseError } from '@alga-psa/shared/models/contactCreateCommand';
 import { assertContactIsNotSharedMailbox, clearContactGroupForClientChange, deleteContactCascade, ContactModel, CreateContactInput } from '@alga-psa/shared/models/contactModel';
+import {
+  isContactGroupMembershipError,
+  listGroupsForContacts,
+  replaceContactGroups,
+  type ContactGroupSummary,
+} from '@alga-psa/shared/models/contactGroupMembership';
 import { localizeActionError, withAuth } from '@alga-psa/auth';
 import { publishWorkflowEvent, publishNonCatalogWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import {
@@ -505,7 +511,7 @@ export const deleteContact = withAuth(async (
 
 type ContactFilterStatus = 'active' | 'inactive' | 'all';
 
-/** `portal_limited_by_group`: the contact's group restricts what they will see in the client portal. */
+/** `portal_limited_by_group`: at least one of the contact's groups restricts what they will see in the client portal. */
 export type InvitationEligibleContact = IContact & { portal_limited_by_group: boolean };
 
 export const getContactsEligibleForInvitation = withAuth(async (
@@ -544,12 +550,10 @@ export const getContactsEligibleForInvitation = withAuth(async (
 
       const rows = await q;
       const hydrated = await ContactModel.hydrateContactsWithPhoneNumbers(rows as any[], tenant, trx);
-      const nonLimiting = new Set(await scopedDb.table('client_portal_visibility_groups')
-        .where({ limits_portal_visibility: false })
-        .pluck('group_id') as string[]);
+      const groups = await listGroupsForContacts(trx, tenant, hydrated);
       return hydrated.map((contact) => ({
         ...contact,
-        portal_limited_by_group: Boolean(contact.portal_visibility_group_id) && !nonLimiting.has(contact.portal_visibility_group_id!),
+        portal_limited_by_group: (groups.get(contact.contact_name_id) ?? []).some((group) => group.limits_portal_visibility),
       }));
     });
 
@@ -992,7 +996,6 @@ export const updateContactsForClient = withAuth(async (
 
       if (sanitizedData.client_id !== undefined) {
         for (const row of beforeRows as any[]) {
-          if (!row.portal_visibility_group_id) continue;
           await clearContactGroupForClientChange(trx, tenant, {
             contactId: row.contact_name_id,
             previousClientId: clientId,
@@ -1639,21 +1642,6 @@ async function resolveContactAndVerifyPermission(
   return targetClientId;
 }
 
-async function ensureContactPortalGroupsScope(
-  trx: Knex.Transaction,
-  tenant: string,
-  clientId: string,
-  groupId: string
-): Promise<void> {
-  const group = await tenantScopedTable(trx, 'client_portal_visibility_groups', tenant)
-    .where({ client_id: clientId, group_id: groupId })
-    .first('group_id');
-
-  if (!group) {
-    throw await contactError('errors.contact.assignedGroupInvalid');
-  }
-}
-
 export const getClientPortalVisibilityGroupsForContact = withAuth(async (
   user,
   { tenant },
@@ -1702,31 +1690,29 @@ export const getClientPortalVisibilityGroupsForContact = withAuth(async (
 });
 
 /**
- * What moving this contact to another client removes: its location links and its contact group.
+ * What moving this contact to another client removes: its location links and its contact groups.
  * Backs the confirmation shown before a client change is saved.
  */
 export const getContactClientChangeImpact = withAuth(async (
   user,
   { tenant },
   contactId: string
-): Promise<{ locationCount: number; group: { group_id: string; name: string; limits_portal_visibility: boolean } | null }> => {
+): Promise<{ locationCount: number; groups: ContactGroupSummary[] }> => {
   const { knex: db } = await createTenantKnex();
   await assertMspPermission(user, 'contact', 'read', `Permission denied: ${await contactText('errors.contact.permissions.readContacts')}`, db);
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    const none = { locationCount: 0, group: null };
+    const none = { locationCount: 0, groups: [] };
     const scope = await createClientScopeContext(trx, tenant, user);
     if (!contactId || !(await scope.permits('contact', contactId))) return none;
     const contact = await tenantScopedTable(trx, 'contacts', tenant)
       .where({ contact_name_id: contactId })
-      .first('portal_visibility_group_id');
+      .first('contact_name_id', 'client_id');
     if (!contact) return none;
-    const group = contact.portal_visibility_group_id
-      ? await tenantScopedTable(trx, 'client_portal_visibility_groups', tenant)
-        .where({ group_id: contact.portal_visibility_group_id })
-        .first('group_id', 'name', 'limits_portal_visibility')
-      : null;
-    return { locationCount: await readContactLocationCount(trx, tenant, contactId), group: group ?? null };
+    return {
+      locationCount: await readContactLocationCount(trx, tenant, contactId),
+      groups: (await listGroupsForContacts(trx, tenant, [contact])).get(contactId) ?? [],
+    };
   });
 });
 
@@ -1760,63 +1746,50 @@ export const getContactReportCount = withAuth(async (
 });
 
 /**
- * The contact's currently stored visibility-group assignment. The portal tab reloads this
- * instead of trusting the server-component `contact` prop, which keeps its original value
- * for the lifetime of the page and would otherwise redisplay a stale group after a change.
+ * The groups the contact is in now. The portal tab reloads this instead of keeping its own idea of
+ * them, so a change made elsewhere shows.
  */
-export const getClientPortalVisibilityGroupAssignmentForContact = withAuth(async (
+export const getContactGroupIdsForContact = withAuth(async (
   user,
   { tenant },
   contactId: string
-): Promise<{ group_id: string | null } | VisibilityGroupActionError> => {
+): Promise<{ group_ids: string[] } | VisibilityGroupActionError> => {
   try {
     const { knex } = await createTenantKnex();
 
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
-      await resolveContactAndVerifyPermission(user, trx, tenant, contactId);
-
-      const contact = await tenantScopedTable(trx, 'contacts', tenant)
-        .where({ contact_name_id: contactId })
-        .first('portal_visibility_group_id') as { portal_visibility_group_id: string | null } | undefined;
-
-      if (!contact) {
-        throw await contactError('errors.contact.notFound');
-      }
-
-      return { group_id: contact.portal_visibility_group_id ?? null };
+      const clientId = await resolveContactAndVerifyPermission(user, trx, tenant, contactId);
+      const groups = (await listGroupsForContacts(trx, tenant, [{ contact_name_id: contactId, client_id: clientId }])).get(contactId) ?? [];
+      return { group_ids: groups.map((group) => group.group_id) };
     });
   } catch (error) {
     const expected = visibilityGroupActionErrorFrom(error);
     if (expected) {
       return expected;
     }
-    console.error('[contactActions.getClientPortalVisibilityGroupAssignmentForContact]', error);
+    console.error('[contactActions.getContactGroupIdsForContact]', error);
     throw error;
   }
 });
 
-export const assignClientPortalVisibilityGroupToContact = withAuth(async (
+/** Makes `groupIds` the contact's whole set of groups; all of them must belong to the contact's client. */
+export const setContactGroupsForContact = withAuth(async (
   user,
   { tenant },
   contactId: string,
-  groupId: string | null
+  groupIds: string[]
 ): Promise<void | VisibilityGroupActionError> => {
   const { knex } = await createTenantKnex();
 
   try {
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
-      const clientId = await resolveContactAndVerifyPermission(user, trx, tenant, contactId);
-
-      if (groupId) {
-        await ensureContactPortalGroupsScope(trx, tenant, clientId, groupId);
+      await resolveContactAndVerifyPermission(user, trx, tenant, contactId);
+      try {
+        await replaceContactGroups(trx, tenant, { contactId, groupIds, createdBy: user.user_id });
+      } catch (error) {
+        if (!isContactGroupMembershipError(error)) throw error;
+        throw await contactError(error.code === 'GROUP_NOT_FOUND' ? 'errors.contact.assignedGroupInvalid' : 'errors.contact.notFound');
       }
-
-      await tenantScopedTable(trx, 'contacts', tenant)
-        .where({ contact_name_id: contactId })
-        .update({
-          portal_visibility_group_id: groupId,
-          updated_at: new Date().toISOString()
-        });
     });
   } catch (error) {
     const expected = visibilityGroupActionErrorFrom(error);

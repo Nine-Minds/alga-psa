@@ -15,7 +15,8 @@ const getClientPortalVisibilityContactsMock = vi.fn();
 const getClientPortalVisibilityGroupBoardsMock = vi.fn();
 const deleteClientPortalVisibilityGroupMock = vi.fn();
 const getDeleteImpactMock = vi.fn();
-const assignClientPortalVisibilityGroupToContactMock = vi.fn();
+const addMemberMock = vi.fn();
+const removeMemberMock = vi.fn();
 const createClientPortalVisibilityGroupMock = vi.fn();
 const getClientPortalVisibilityGroupMock = vi.fn();
 const updateClientPortalVisibilityGroupMock = vi.fn();
@@ -76,9 +77,19 @@ vi.mock('@alga-psa/ui/components/TextArea', () => ({
   TextArea: (props: any) => <textarea {...props} />,
 }));
 
+// The searchable dropdown has its own tests; a native select keeps the choice explicit here.
+vi.mock('@alga-psa/ui/components/SearchableSelect', () => ({
+  default: ({ id, label, options, value, onChange }: any) => (
+    <select id={id} aria-label={label} value={value} onChange={(event) => onChange(event.target.value)}>
+      <option value="" />
+      {options.map((option: any) => <option key={option.value} value={option.value}>{option.label}</option>)}
+    </select>
+  ),
+}));
+
 vi.mock('../../actions/client-portal-actions/visibilityGroupActions', () => ({
-  assignClientPortalVisibilityGroupToContact: (...args: any[]) =>
-    assignClientPortalVisibilityGroupToContactMock(...args),
+  addClientPortalVisibilityGroupMember: (...args: any[]) => addMemberMock(...args),
+  removeClientPortalVisibilityGroupMember: (...args: any[]) => removeMemberMock(...args),
   createClientPortalVisibilityGroup: (...args: any[]) =>
     createClientPortalVisibilityGroupMock(...args),
   deleteClientPortalVisibilityGroup: (...args: any[]) =>
@@ -112,8 +123,9 @@ const contact = {
   full_name: 'Restricted User 0415',
   email: 'restricted.user.0415@emeraldcity.oz',
   is_client_admin: false,
-  portal_visibility_group_id: 'group-1',
+  group_ids: ['group-1'],
 };
+const other = { ...contact, contact_name_id: 'contact-2', full_name: 'Toto', email: 'toto@emeraldcity.oz', group_ids: ['group-9'] };
 
 describe('VisibilityGroupsSettings behavior', () => {
   beforeEach(() => {
@@ -124,7 +136,8 @@ describe('VisibilityGroupsSettings behavior', () => {
     getClientPortalVisibilityGroupBoardsMock.mockResolvedValue([
       { board_id: 'board-1', board_name: 'General Support' },
     ]);
-    assignClientPortalVisibilityGroupToContactMock.mockResolvedValue(undefined);
+    addMemberMock.mockResolvedValue(undefined);
+    removeMemberMock.mockResolvedValue(undefined);
     createClientPortalVisibilityGroupMock.mockResolvedValue(undefined);
     getClientPortalVisibilityGroupMock.mockResolvedValue(null);
     updateClientPortalVisibilityGroupMock.mockResolvedValue(undefined);
@@ -140,7 +153,7 @@ describe('VisibilityGroupsSettings behavior', () => {
   });
 
   const boardCheckbox = () => document.querySelector('#visibility-group-board-board-1') as HTMLInputElement | null;
-  const warning = () => screen.queryByText('Members of this group will see no tickets in the client portal.');
+  const warning = () => screen.queryByText('This group shows its members no tickets in the client portal.');
 
   it('limits a new group by default, warns while no board is selected, and hides the controls when off', async () => {
     render(<VisibilityGroupsSettings />);
@@ -167,7 +180,6 @@ describe('VisibilityGroupsSettings behavior', () => {
     getClientPortalVisibilityGroupsMock.mockResolvedValue([{ ...group, limits_portal_visibility: false }]);
     render(<VisibilityGroupsSettings />);
     expect(await screen.findByText(/Portal visibility: not limited/)).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: 'Assigned Empty Group (not limited)' })).toBeInTheDocument();
   });
 
   it('names the members and counts the forms before deleting, and reports a group that is already gone', async () => {
@@ -180,7 +192,7 @@ describe('VisibilityGroupsSettings behavior', () => {
     const dialog = within(await screen.findByTestId('visibility-group-delete-confirmation'));
     expect(dialog.getByText('Delete this contact group?')).toBeInTheDocument();
     expect(dialog.getByText('Restricted User 0415')).toBeInTheDocument();
-    expect(dialog.getByText('They go back to full portal access.')).toBeInTheDocument();
+    expect(dialog.getByText('Members that no other group limits get full access in the client portal.')).toBeInTheDocument();
     expect(dialog.getByText(/offered to this group: 2\./)).toBeInTheDocument();
 
     fireEvent.click(dialog.getByRole('button', { name: 'Delete' }));
@@ -194,48 +206,52 @@ describe('VisibilityGroupsSettings behavior', () => {
     expect(getClientPortalVisibilityGroupsMock).toHaveBeenCalledTimes(1);
   });
 
-  it('refreshes group counts and assignments after a successful assignment change', async () => {
-    const refreshedGroup = {
-      ...group,
-      assigned_contact_count: 0,
-    };
-    const refreshedContact = {
-      ...contact,
-      portal_visibility_group_id: null,
-    };
+  const toggleMembers = async () => {
+    render(<VisibilityGroupsSettings />);
+    await screen.findByText('Assigned Empty Group');
+    fireEvent.click(document.querySelector('#visibility-group-members-toggle-group-1')!);
+  };
 
+  it('adds a contact that is in another group and refreshes the count', async () => {
+    getClientPortalVisibilityContactsMock
+      .mockResolvedValueOnce([contact, other])
+      .mockResolvedValue([contact, { ...other, group_ids: ['group-9', 'group-1'] }]);
     getClientPortalVisibilityGroupsMock
       .mockResolvedValueOnce([group])
-      .mockResolvedValueOnce([refreshedGroup]);
-    getClientPortalVisibilityContactsMock
-      .mockResolvedValueOnce([contact])
-      .mockResolvedValueOnce([refreshedContact]);
+      .mockResolvedValue([{ ...group, assigned_contact_count: 2 }]);
+    await toggleMembers();
 
-    render(<VisibilityGroupsSettings />);
+    const select = screen.getByLabelText('Add a contact');
+    expect(within(select).queryByText(/Restricted User/)).toBeNull();
+    fireEvent.change(select, { target: { value: 'contact-2' } });
+    fireEvent.click(document.querySelector('#visibility-group-add-member-button-group-1')!);
 
-    await waitFor(() => {
-      expect(screen.getByText('Assigned Empty Group')).toBeInTheDocument();
-    });
+    await waitFor(() => expect(addMemberMock).toHaveBeenCalledWith({ groupId: 'group-1', contactId: 'contact-2' }));
+    expect(await screen.findByRole('button', { name: 'Remove Toto from the group' })).toBeInTheDocument();
+    expect(toastMock).toHaveBeenCalledWith({ title: 'Contact added to the group' });
+  });
 
-    fireEvent.change(screen.getByLabelText('Assigned group'), {
-      target: { value: '__full_access__' },
-    });
+  it('asks before removing a member of a limiting group', async () => {
+    await toggleMembers();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Restricted User 0415 from the group' }));
 
-    await waitFor(() => {
-      expect(assignClientPortalVisibilityGroupToContactMock).toHaveBeenCalledWith({
-        contactId: 'contact-1',
-        groupId: null,
-      });
-    });
+    const dialog = within(screen.getByTestId('visibility-group-remove-member-confirmation'));
+    expect(dialog.getByText(/Restricted User 0415 leaves this group/)).toBeInTheDocument();
+    expect(removeMemberMock).not.toHaveBeenCalled();
+    fireEvent.click(dialog.getByRole('button', { name: 'Remove' }));
+    await waitFor(() => expect(removeMemberMock).toHaveBeenCalledWith({ groupId: 'group-1', contactId: 'contact-1' }));
+  });
 
-    await waitFor(() => {
-      expect(screen.getByText(/0 boards · 0 assigned contacts/)).toBeInTheDocument();
-    });
+  it('removes a member of a group that does not limit at once, and reports a refusal', async () => {
+    getClientPortalVisibilityGroupsMock.mockResolvedValue([{ ...group, limits_portal_visibility: false }]);
+    removeMemberMock.mockResolvedValue({ actionError: 'Contact not found.' });
+    await toggleMembers();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Restricted User 0415 from the group' }));
 
-    expect(toastMock).toHaveBeenCalledWith({
-      title: 'Contact group updated',
-    });
-    expect(screen.getByLabelText('Assigned group')).toHaveValue('__full_access__');
+    await waitFor(() => expect(toastMock).toHaveBeenCalledWith({
+      variant: 'destructive', title: 'Failed to change the group’s members', description: 'Contact not found.',
+    }));
+    expect(getClientPortalVisibilityGroupsMock).toHaveBeenCalledTimes(1);
   });
 
   it('reloads and shows the success toast when delete succeeds', async () => {

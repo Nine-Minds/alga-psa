@@ -119,8 +119,8 @@ vi.mock('../../actions/contact-actions/contactActions', () => ({
   getUserByContactId: (...args: any[]) => getUserByContactIdMock(...args),
   getContactReportCount: async () => 0,
   getClientPortalVisibilityGroupsForContact: async () => [],
-  getClientPortalVisibilityGroupAssignmentForContact: async () => null,
-  assignClientPortalVisibilityGroupToContact: async () => undefined,
+  getContactGroupIdsForContact: async () => ({ group_ids: [] }),
+  setContactGroupsForContact: async () => undefined,
 }));
 
 vi.mock('@alga-psa/auth/actions', () => ({

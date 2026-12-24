@@ -21,7 +21,6 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import type { IBoard } from '@alga-psa/types';
 import {
-  assignClientPortalVisibilityGroupToContact,
   createClientPortalVisibilityGroup,
   deleteClientPortalVisibilityGroup,
   getClientPortalVisibilityContacts,
@@ -32,6 +31,7 @@ import {
   updateClientPortalVisibilityGroup,
   type VisibilityGroupDeleteImpact
 } from '../../actions/client-portal-actions/visibilityGroupActions';
+import { VisibilityGroupMembers, type VisibilityGroupMemberContact } from './VisibilityGroupMembers';
 
 type VisibilityGroup = {
   group_id: string;
@@ -46,16 +46,6 @@ type VisibilityGroup = {
   board_count: number;
   assigned_contact_count: number;
 };
-
-type VisibilityContact = {
-  contact_name_id: string;
-  full_name: string;
-  email: string | null;
-  is_client_admin: boolean | null;
-  portal_visibility_group_id: string | null;
-};
-
-const FULL_ACCESS_VALUE = '__full_access__';
 
 type ReturnedActionError = ActionMessageError | ActionPermissionError;
 
@@ -72,7 +62,7 @@ export function VisibilityGroupsSettings() {
   const { toast } = useToast();
 
   const [groups, setGroups] = useState<VisibilityGroup[]>([]);
-  const [contacts, setContacts] = useState<VisibilityContact[]>([]);
+  const [contacts, setContacts] = useState<VisibilityGroupMemberContact[]>([]);
   const [boards, setBoards] = useState<IBoard[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -86,17 +76,11 @@ export function VisibilityGroupsSettings() {
   const [projectScope, setProjectScope] = useState<'client' | 'contact'>('client');
   const [limitsPortal, setLimitsPortal] = useState(true);
   const [boardIds, setBoardIds] = useState<string[]>([]);
-  const [assignments, setAssignments] = useState<Record<string, string | null>>({});
+  const [expandedGroupIds, setExpandedGroupIds] = useState<string[]>([]);
 
-  const applyGroupsAndContacts = (groupRows: VisibilityGroup[], contactRows: VisibilityContact[]) => {
+  const applyGroupsAndContacts = (groupRows: VisibilityGroup[], contactRows: VisibilityGroupMemberContact[]) => {
     setGroups(groupRows);
     setContacts(contactRows);
-    setAssignments(
-      contactRows.reduce<Record<string, string | null>>((acc, contact) => {
-        acc[contact.contact_name_id] = contact.portal_visibility_group_id;
-        return acc;
-      }, {})
-    );
   };
 
   const refreshGroupsAndContacts = async () => {
@@ -115,7 +99,7 @@ export function VisibilityGroupsSettings() {
       return;
     }
 
-    applyGroupsAndContacts(groupRows as VisibilityGroup[], contactRows as VisibilityContact[]);
+    applyGroupsAndContacts(groupRows as VisibilityGroup[], contactRows as VisibilityGroupMemberContact[]);
   };
 
   const loadData = async () => {
@@ -137,7 +121,7 @@ export function VisibilityGroupsSettings() {
         return;
       }
 
-      applyGroupsAndContacts(groupRows as VisibilityGroup[], contactRows as VisibilityContact[]);
+      applyGroupsAndContacts(groupRows as VisibilityGroup[], contactRows as VisibilityGroupMemberContact[]);
       setBoards(boardRows as IBoard[]);
     } catch (error) {
       console.error('Failed to load contact groups', error);
@@ -333,50 +317,8 @@ export function VisibilityGroupsSettings() {
     }
   };
 
-  const updateAssignment = async (contactId: string, selectedValue: string) => {
-    const nextGroupId = selectedValue === FULL_ACCESS_VALUE ? null : selectedValue;
-    const previousValue = assignments[contactId] ?? null;
-    setAssignments((current) => ({
-      ...current,
-      [contactId]: nextGroupId
-    }));
-
-    try {
-      setIsSaving(true);
-      const result = await assignClientPortalVisibilityGroupToContact({
-        contactId,
-        groupId: nextGroupId
-      });
-      if (isReturnedActionError(result)) {
-        setAssignments((current) => ({
-          ...current,
-          [contactId]: previousValue
-        }));
-        toast({
-          variant: 'destructive',
-          title: t('clientSettings.visibilityGroups.assignError', 'Unable to assign contact group'),
-          description: getErrorMessage(result),
-        });
-        return;
-      }
-      await refreshGroupsAndContacts().catch((refreshError) => {
-        console.error('Failed to refresh contact group counts after assignment update', refreshError);
-      });
-      toast({ title: t('clientSettings.visibilityGroups.assignSuccess', 'Contact group updated') });
-    } catch (error) {
-      console.error('Failed to assign contact group', error);
-      setAssignments((current) => ({
-        ...current,
-        [contactId]: previousValue
-      }));
-      toast({
-        variant: 'destructive',
-        title: t('clientSettings.visibilityGroups.assignError', 'Unable to assign contact group')
-      });
-    } finally {
-      setIsSaving(false);
-    }
-  };
+  const toggleMembers = (groupId: string) =>
+    setExpandedGroupIds((ids) => ids.includes(groupId) ? ids.filter((id) => id !== groupId) : [...ids, groupId]);
 
   return (
     <div className="space-y-8">
@@ -420,7 +362,7 @@ export function VisibilityGroupsSettings() {
               />
               {!limitsPortal && (
                 <p id="visibility-group-limit-off-note" className="text-sm text-muted-foreground">
-                  {t('clientSettings.visibilityGroups.limitOffNote', 'Members have full portal access.')}
+                  {t('clientSettings.visibilityGroups.limitOffNote', 'This group does not limit what its members see in the client portal.')}
                 </p>
               )}
               {limitsPortal && (
@@ -463,7 +405,7 @@ export function VisibilityGroupsSettings() {
                   {boardIds.length === 0 && (
                     <Alert id="visibility-group-no-boards-warning" variant="warning" className="mt-2">
                       <AlertDescription>
-                        {t('clientSettings.visibilityGroups.noBoardsWarning', 'Members of this group will see no tickets in the client portal.')}
+                        {t('clientSettings.visibilityGroups.noBoardsWarning', 'This group shows its members no tickets in the client portal.')}
                       </AlertDescription>
                     </Alert>
                   )}
@@ -549,6 +491,18 @@ export function VisibilityGroupsSettings() {
                     </div>
                     <div className="flex gap-2">
                       <Button
+                        id={`visibility-group-members-toggle-${group.group_id}`}
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        aria-expanded={expandedGroupIds.includes(group.group_id)}
+                        onClick={() => toggleMembers(group.group_id)}
+                      >
+                        {expandedGroupIds.includes(group.group_id)
+                          ? t('clientSettings.visibilityGroups.hideMembers', 'Hide members')
+                          : t('clientSettings.visibilityGroups.showMembers', 'Show members')}
+                      </Button>
+                      <Button
                         id={`visibility-group-edit-${group.group_id}`}
                         type="button"
                         size="sm"
@@ -570,6 +524,14 @@ export function VisibilityGroupsSettings() {
                       </Button>
                     </div>
                   </div>
+                  {expandedGroupIds.includes(group.group_id) && (
+                    <VisibilityGroupMembers
+                      groupId={group.group_id}
+                      limitsPortalVisibility={group.limits_portal_visibility !== false}
+                      contacts={contacts}
+                      onChanged={refreshGroupsAndContacts}
+                    />
+                  )}
                 </div>
               ))}
             </div>
@@ -593,7 +555,7 @@ export function VisibilityGroupsSettings() {
                   {deleteImpact.members.map((member) => <li key={member.contact_name_id}>{member.full_name}</li>)}
                 </ul>
                 {deleteImpact.limitsPortalVisibility && (
-                  <p>{t('clientSettings.visibilityGroups.deleteFullAccessNote', 'They go back to full portal access.')}</p>
+                  <p>{t('clientSettings.visibilityGroups.deleteFullAccessNote', 'Members that no other group limits get full access in the client portal.')}</p>
                 )}
               </>
             )}
@@ -611,52 +573,6 @@ export function VisibilityGroupsSettings() {
         cancelLabel={t('clientSettings.visibilityGroups.cancel', 'Cancel')}
         isConfirming={isSaving}
       />
-
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('clientSettings.visibilityGroups.assignmentsTitle', 'Contact assignments')}</CardTitle>
-          <CardDescription>{t('clientSettings.visibilityGroups.assignmentsDescription', 'Assign each contact a contact group or keep full access.')}</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-2">
-          {isLoading ? (
-            <p className="text-sm text-muted-foreground">{t('clientSettings.visibilityGroups.loading', 'Loading groups...')}</p>
-          ) : contacts.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t('clientSettings.visibilityGroups.noContacts', 'No contacts available.')}</p>
-          ) : (
-            contacts.map((contact) => (
-              <div key={contact.contact_name_id} className="grid gap-1.5 rounded-md border p-3 sm:grid-cols-[1.6fr,2fr]">
-                <div>
-                  <p className="font-medium">{contact.full_name || contact.email}</p>
-                  {contact.email ? <p className="text-xs text-muted-foreground">{contact.email}</p> : null}
-                </div>
-                <div>
-                  <Label htmlFor={`assignment-${contact.contact_name_id}`}>
-                    {t('clientSettings.visibilityGroups.assignmentLabel', 'Assigned group')}
-                  </Label>
-                  <select
-                    id={`assignment-${contact.contact_name_id}`}
-                    className="mt-1 h-9 w-full rounded-md border border-input bg-background px-3 py-2"
-                    value={assignments[contact.contact_name_id] || FULL_ACCESS_VALUE}
-                    onChange={(event) => void updateAssignment(contact.contact_name_id, event.target.value)}
-                    disabled={isSaving || isLoading}
-                  >
-                    <option value={FULL_ACCESS_VALUE}>
-                      {t('clientSettings.visibilityGroups.fullAccess', 'No group (full portal access)')}
-                    </option>
-                    {groups.map((group) => (
-                      <option key={group.group_id} value={group.group_id}>
-                        {group.name} ({group.limits_portal_visibility === false
-                          ? t('clientSettings.visibilityGroups.notLimited', 'not limited')
-                          : group.board_count})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-            ))
-          )}
-        </CardContent>
-      </Card>
     </div>
   );
 }

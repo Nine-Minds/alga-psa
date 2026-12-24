@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Label } from '@alga-psa/ui/components/Label';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
@@ -19,9 +20,9 @@ import {
   updateContactPortalAdminStatus,
   getUserByContactId,
   getContactReportCount,
-  getClientPortalVisibilityGroupAssignmentForContact,
   getClientPortalVisibilityGroupsForContact,
-  assignClientPortalVisibilityGroupToContact
+  getContactGroupIdsForContact,
+  setContactGroupsForContact
 } from '../../actions/contact-actions/contactActions';
 import {
   assignRoleToUser,
@@ -67,8 +68,6 @@ const PORTAL_INVITE_ERROR_KEYS: Partial<Record<PortalInvitationErrorCode, string
 
 const isReturnedActionError = (value: unknown): value is ActionMessageError | ActionPermissionError =>
   isActionMessageError(value) || isActionPermissionError(value);
-
-const FULL_ACCESS_VALUE = '__full_access__';
 
 interface VisibilityGroup {
   ticket_scope: 'client' | 'contact';
@@ -150,9 +149,7 @@ export function ContactPortalTab({
   const [isRefreshingInvitationHistory, setIsRefreshingInvitationHistory] = useState(false);
   const [reportCount, setReportCount] = useState(0);
   const [visibilityGroups, setVisibilityGroups] = useState<VisibilityGroup[]>([]);
-  const [selectedVisibilityGroupId, setSelectedVisibilityGroupId] = useState<string | null>(
-    contact.portal_visibility_group_id || null
-  );
+  const [selectedGroupIds, setSelectedGroupIds] = useState<string[]>([]);
   const { toast } = useToast();
 
   const showReturnedActionError = (error: ActionMessageError | ActionPermissionError) => {
@@ -180,7 +177,7 @@ export function ContactPortalTab({
         setUserRoles([]);
         setClientRoles([]);
         setVisibilityGroups([]);
-        setSelectedVisibilityGroupId(null);
+        setSelectedGroupIds([]);
         setInvitationHistory([]);
         return;
       }
@@ -220,7 +217,7 @@ export function ContactPortalTab({
 
       const [groupRows, assignment] = await Promise.all([
         getClientPortalVisibilityGroupsForContact(contact.contact_name_id),
-        getClientPortalVisibilityGroupAssignmentForContact(contact.contact_name_id),
+        getContactGroupIdsForContact(contact.contact_name_id),
       ]);
 
       if (isReturnedActionError(groupRows)) {
@@ -230,12 +227,10 @@ export function ContactPortalTab({
         setVisibilityGroups(groupRows || []);
       }
 
-      // The `contact` prop never changes after the page renders, so re-reading the
-      // assignment is what keeps the dropdown from snapping back to a stale group.
       if (isReturnedActionError(assignment)) {
         showReturnedActionError(assignment);
       } else {
-        setSelectedVisibilityGroupId(assignment?.group_id ?? null);
+        setSelectedGroupIds(assignment?.group_ids ?? []);
       }
 
       // Load invitation history
@@ -252,29 +247,29 @@ export function ContactPortalTab({
     }
   };
 
-  const handleVisibilityGroupSelect = async (selectedValue: string) => {
-    const groupId = selectedValue === FULL_ACCESS_VALUE ? null : selectedValue;
-    const previousValue = selectedVisibilityGroupId;
-    setSelectedVisibilityGroupId(groupId);
+  const handleGroupToggle = async (groupId: string, checked: boolean) => {
+    const previousIds = selectedGroupIds;
+    const nextIds = checked ? [...previousIds, groupId] : previousIds.filter((id) => id !== groupId);
+    setSelectedGroupIds(nextIds);
 
     try {
       setIsUpdating(true);
-      const result = await assignClientPortalVisibilityGroupToContact(contact.contact_name_id, groupId);
+      const result = await setContactGroupsForContact(contact.contact_name_id, nextIds);
       if (isReturnedActionError(result)) {
-        setSelectedVisibilityGroupId(previousValue);
+        setSelectedGroupIds(previousIds);
         showReturnedActionError(result);
         return;
       }
       toast({
         title: t('contactPortalTab.toast.successTitle', { defaultValue: 'Success' }),
-        description: t('portal.visibilityGroups.assignmentUpdated', { defaultValue: 'Contact group updated' })
+        description: t('portal.visibilityGroups.assignmentUpdated', { defaultValue: 'Contact groups updated' })
       });
     } catch (error) {
-      setSelectedVisibilityGroupId(previousValue);
-      console.error('Error assigning contact group:', error);
+      setSelectedGroupIds(previousIds);
+      console.error('Error changing contact groups:', error);
       toast({
         title: t('contactPortalTab.toast.errorTitle', { defaultValue: 'Error' }),
-        description: t('portal.visibilityGroups.assignFailed', { defaultValue: 'Failed to assign contact group' }),
+        description: t('portal.visibilityGroups.assignFailed', { defaultValue: 'Failed to change contact groups' }),
         variant: 'destructive'
       });
     } finally {
@@ -436,16 +431,21 @@ export function ContactPortalTab({
     }
   };
 
-  const selectedGroup = visibilityGroups.find((group) => group.group_id === selectedVisibilityGroupId);
-  // The reports-to tree drives tickets, devices and projects alike.
-  const selectedGroupIsContactScoped =
-    selectedGroup !== undefined &&
-    selectedGroup.limits_portal_visibility !== false &&
-    [selectedGroup.ticket_scope, selectedGroup.asset_scope, selectedGroup.project_scope].includes('contact');
+  const limitingGroups = visibilityGroups.filter(
+    (group) => selectedGroupIds.includes(group.group_id) && group.limits_portal_visibility !== false
+  );
+  // The reports-to tree drives tickets, devices and projects alike. Ticket scope applies per group;
+  // for devices and projects the widest scope wins.
+  const hasOwnRecordsScope =
+    limitingGroups.length > 0 && (
+      limitingGroups.some((group) => group.ticket_scope === 'contact') ||
+      limitingGroups.every((group) => group.asset_scope === 'contact') ||
+      limitingGroups.every((group) => group.project_scope === 'contact')
+    );
 
   useEffect(() => {
     let cancelled = false;
-    if (!selectedGroupIsContactScoped || !contact.client_id) {
+    if (!hasOwnRecordsScope || !contact.client_id) {
       setReportCount(0);
       return;
     }
@@ -460,17 +460,25 @@ export function ContactPortalTab({
     return () => {
       cancelled = true;
     };
-  }, [selectedGroupIsContactScoped, contact.client_id, contact.contact_name_id, contact.manager_contact_id]);
+  }, [hasOwnRecordsScope, contact.client_id, contact.contact_name_id, contact.manager_contact_id]);
 
-  const visibilityGroupSelectOptions = [
-    { value: FULL_ACCESS_VALUE, label: t('portal.visibilityGroups.fullAccess', { defaultValue: 'No group (full portal access)' }) },
-    ...visibilityGroups.map((group) => ({
-      value: group.group_id,
-      label: `${group.name} (${group.limits_portal_visibility === false
-        ? t('portal.visibilityGroups.notLimited', { defaultValue: 'not limited' })
-        : t('contactPortalTab.boardCount', { defaultValue: '{{count}} boards', count: group.board_count })})`
-    }))
-  ];
+  const groupSummary = (group: VisibilityGroup): string => {
+    if (group.limits_portal_visibility === false) {
+      return t('portal.visibilityGroups.notLimited', { defaultValue: 'not limited' });
+    }
+    const scopeText = (scope: 'client' | 'contact') => scope === 'contact'
+      ? t('portal.visibilityGroups.scopeSummaryOwn', { defaultValue: 'Own' })
+      : t('portal.visibilityGroups.scopeSummaryAll', { defaultValue: 'All' });
+    return [
+      t('contactPortalTab.boardCount', { defaultValue: '{{count}} boards', count: group.board_count }),
+      t('portal.visibilityGroups.scopeSummary', {
+        defaultValue: 'Tickets: {{tickets}} · Devices: {{devices}} · Projects: {{projects}}',
+        tickets: scopeText(group.ticket_scope),
+        devices: scopeText(group.asset_scope),
+        projects: scopeText(group.project_scope),
+      }),
+    ].join(' · ');
+  };
 
   const handlePortalAdminToggle = async (checked: boolean) => {
     if (!currentUserPermissions.canUpdateRoles) {
@@ -894,20 +902,38 @@ export function ContactPortalTab({
           <div className="border-t pt-6">
             <div className="space-y-4">
               <div>
-                <Label className="text-sm font-medium">{t('portal.visibilityGroups.assignmentLabel', { defaultValue: 'Contact group' })}</Label>
+                <Label className="text-sm font-medium">{t('portal.visibilityGroups.assignmentLabel', { defaultValue: 'Contact groups' })}</Label>
                 <p className="text-sm text-muted-foreground">
-                  {t('portal.visibilityGroups.assignmentHelp')}
+                  {t('portal.visibilityGroups.assignmentHelp')}{' '}
+                  {t('portal.visibilityGroups.assignmentRules', {
+                    defaultValue: 'Each group that limits grants its own boards with its own ticket visibility, and the groups add up. Without one, this person has full portal access.'
+                  })}
                 </p>
               </div>
-              <CustomSelect
-                id="visibility-group-assignment"
-                value={selectedVisibilityGroupId || FULL_ACCESS_VALUE}
-                onValueChange={handleVisibilityGroupSelect}
-                disabled={!currentUserPermissions.canUpdateRoles || isUpdating}
-                options={visibilityGroupSelectOptions}
-                placeholder={t('portal.visibilityGroups.assignmentPlaceholder', { defaultValue: 'Select a contact group' })}
-              />
-              {selectedGroupIsContactScoped && !isPortalAdmin && reportCount > 0 && (
+              {visibilityGroups.length > 0 ? (
+                <div id="contact-portal-groups" className="space-y-2">
+                  {visibilityGroups.map((group) => (
+                    <Checkbox
+                      key={group.group_id}
+                      id={`contact-portal-group-${group.group_id}`}
+                      checked={selectedGroupIds.includes(group.group_id)}
+                      onChange={(event) => void handleGroupToggle(group.group_id, event.target.checked)}
+                      disabled={!currentUserPermissions.canUpdateRoles || isUpdating}
+                      label={(
+                        <span>
+                          {group.name}
+                          <span className="text-muted-foreground"> · {groupSummary(group)}</span>
+                        </span>
+                      )}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  {t('portal.visibilityGroups.noGroups', { defaultValue: 'This client has no contact groups yet.' })}
+                </p>
+              )}
+              {hasOwnRecordsScope && !isPortalAdmin && reportCount > 0 && (
                 <p className="text-sm text-muted-foreground" id="visibility-group-report-count">
                   {t('portal.visibilityGroups.managerScopeNote', {
                     count: reportCount,

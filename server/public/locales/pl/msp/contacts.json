@@ -1032,13 +1032,16 @@
       "managerScopeNote_other": "Jego widok obejmuje także dane {{count}} podlegających mu osób.",
       "managerScopeNote_few": "Jego widok obejmuje także dane {{count}} podlegających mu osób.",
       "managerScopeNote_many": "Jego widok obejmuje także dane {{count}} podlegających mu osób.",
-      "assignmentLabel": "Grupa kontaktów",
-      "assignmentPlaceholder": "Wybierz grupę kontaktów",
-      "assignmentUpdated": "Zaktualizowano grupę kontaktów",
-      "assignFailed": "Nie udało się przypisać grupy kontaktów",
-      "fullAccess": "Bez grupy (pełny dostęp do portalu)",
+      "assignmentLabel": "Grupy kontaktów",
+      "assignmentUpdated": "Zaktualizowano grupy kontaktów",
+      "assignFailed": "Nie udało się zmienić grup kontaktów",
       "notLimited": "bez ograniczeń",
-      "manageLink": "Zarządzaj grupami kontaktów tego klienta"
+      "manageLink": "Zarządzaj grupami kontaktów tego klienta",
+      "assignmentRules": "Każda ograniczająca grupa daje dostęp do własnych tablic z własną widocznością zgłoszeń, a uprawnienia grup się sumują. Bez takiej grupy ta osoba ma pełny dostęp do portalu.",
+      "noGroups": "Ten klient nie ma jeszcze grup kontaktów.",
+      "scopeSummary": "Zgłoszenia: {{tickets}} · Urządzenia: {{devices}} · Projekty: {{projects}}",
+      "scopeSummaryAll": "Wszystkie",
+      "scopeSummaryOwn": "Własne"
     }
   },
   "messages": {
@@ -1084,7 +1087,7 @@
       "title": "Zmienić klienta?",
       "message": "Spowoduje to usunięcie {{count}} powiązania(-ń) z lokalizacjami. Lokalizacje należą do klienta, więc nie mogą przejść z kontaktem.",
       "confirm": "Zmień klienta",
-      "groupMessage": "Spowoduje to usunięcie kontaktu z grupy „{{group}}”. Grupy kontaktów należą do klienta, więc nie mogą przejść z kontaktem."
+      "groupsMessage": "Spowoduje to usunięcie kontaktu z jego grup kontaktów: {{groups}}. Grupy kontaktów należą do klienta, więc nie mogą przejść z kontaktem."
     }
   }
 }

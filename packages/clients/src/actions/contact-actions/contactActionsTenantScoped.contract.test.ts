@@ -113,6 +113,5 @@ describe('contactActions tenant-scoped query contract', () => {
     expect(visibilitySection).not.toContain('.where({ tenant, client_id: clientId, group_id: groupId })');
     expect(visibilitySection).not.toContain('.where({ tenant, group_id: groupId })');
     expect(visibilitySection).not.toContain('.where({ tenant })');
-    expect(visibilitySection).not.toContain('tenant, client_id: clientId, portal_visibility_group_id: groupId');
   });
 });

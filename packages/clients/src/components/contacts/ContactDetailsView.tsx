@@ -110,7 +110,7 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
   const [pendingClientChange, setPendingClientChange] = useState<{
     clientId: string | null;
     locationCount: number;
-    groupName: string | null;
+    groupNames: string[];
   } | null>(null);
   const [filterState, setFilterState] = useState<'all' | 'active' | 'inactive'>('all');
   const [clientTypeFilter, setClientTypeFilter] = useState<'all' | 'company' | 'individual'>('all');
@@ -359,8 +359,8 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
     if (clientId && clientId !== contact.client_id) {
       try {
         const impact = await getContactClientChangeImpact(contact.contact_name_id);
-        if (impact.locationCount > 0 || impact.group) {
-          setPendingClientChange({ clientId, locationCount: impact.locationCount, groupName: impact.group?.name ?? null });
+        if (impact.locationCount > 0 || impact.groups.length > 0) {
+          setPendingClientChange({ clientId, locationCount: impact.locationCount, groupNames: impact.groups.map((group) => group.name) });
           return;
         }
       } catch (impactError) {
@@ -418,7 +418,7 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
         message={(
           <ClientChangeImpactMessage
             locationCount={pendingClientChange?.locationCount ?? 0}
-            groupName={pendingClientChange?.groupName ?? null}
+            groupNames={pendingClientChange?.groupNames ?? []}
           />
         )}
         confirmLabel={t('contactLocations.clientChange.confirm', { defaultValue: 'Change client' })}

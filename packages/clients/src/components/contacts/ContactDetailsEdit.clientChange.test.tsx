@@ -99,7 +99,7 @@ describe('ContactDetailsEdit client change', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     hoisted.updateContact.mockImplementation(async (input: any) => input);
-    hoisted.getContactClientChangeImpact.mockResolvedValue({ locationCount: 0, group: null });
+    hoisted.getContactClientChangeImpact.mockResolvedValue({ locationCount: 0, groups: [] });
     hoisted.getClientLocations.mockResolvedValue([
       { location_id: 'loc-warehouse', location_name: 'Warehouse', is_active: true, is_default: false },
       { location_id: 'loc-hq', location_name: 'Head office', is_active: true, is_default: true },
@@ -210,7 +210,7 @@ describe('ContactDetailsEdit client change', () => {
   });
 
   it('confirms with the stored count when the contact was opened without its links', async () => {
-    hoisted.getContactClientChangeImpact.mockResolvedValue({ locationCount: 3, group: null });
+    hoisted.getContactClientChangeImpact.mockResolvedValue({ locationCount: 3, groups: [] });
 
     renderEdit();
 
@@ -219,16 +219,19 @@ describe('ContactDetailsEdit client change', () => {
     expect(await screen.findByText(/This removes 3 location link\(s\)\./)).toBeInTheDocument();
   });
 
-  it('names the contact group the move removes, and saves the new client once confirmed', async () => {
+  it('names the contact groups the move removes, and saves the new client once confirmed', async () => {
     hoisted.getContactClientChangeImpact.mockResolvedValue({
       locationCount: 0,
-      group: { group_id: 'group-1', name: 'Approvers', limits_portal_visibility: false },
+      groups: [
+        { group_id: 'group-1', name: 'Approvers', limits_portal_visibility: false },
+        { group_id: 'group-2', name: 'Night shift', limits_portal_visibility: true },
+      ],
     });
 
     renderEdit();
     await pickLife();
 
-    expect(await screen.findByText(/This removes the contact from the group “Approvers”/)).toBeInTheDocument();
+    expect(await screen.findByText(/This removes the contact from its contact groups: Approvers, Night shift\./)).toBeInTheDocument();
     expect(screen.queryByText(/location link/)).toBeNull();
     expect(hoisted.updateContact).not.toHaveBeenCalled();
 
@@ -241,7 +244,7 @@ describe('ContactDetailsEdit client change', () => {
   });
 
   it('does not re-ask on a second client change once the links are already dropped', async () => {
-    hoisted.getContactClientChangeImpact.mockResolvedValue({ locationCount: 3, group: null });
+    hoisted.getContactClientChangeImpact.mockResolvedValue({ locationCount: 3, groups: [] });
 
     renderEdit();
 

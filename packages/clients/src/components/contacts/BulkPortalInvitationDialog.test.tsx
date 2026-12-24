@@ -66,7 +66,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   hoisted.translations = {};
   hoisted.getContactsEligibleForInvitation.mockResolvedValue([
-    eligible('fine', 'fine@acme.com', { portal_visibility_group_id: 'group-1', portal_limited_by_group: true }),
+    eligible('fine', 'fine@acme.com', { portal_limited_by_group: true }),
     eligible('no-email', null),
     eligible('shared', 'shared@acme.com', { contact_kind: 'shared_mailbox' }),
   ]);
@@ -76,8 +76,8 @@ beforeEach(() => {
 describe('BulkPortalInvitationDialog', () => {
   it('counts a contact in a group that does not limit the portal as full access', async () => {
     hoisted.getContactsEligibleForInvitation.mockResolvedValue([
-      eligible('fine', 'fine@acme.com', { portal_visibility_group_id: 'group-1', portal_limited_by_group: true }),
-      eligible('named-only', 'named@acme.com', { portal_visibility_group_id: 'group-2', portal_limited_by_group: false }),
+      eligible('fine', 'fine@acme.com', { portal_limited_by_group: true }),
+      eligible('named-only', 'named@acme.com', { portal_limited_by_group: false }),
     ]);
     render(
       <BulkPortalInvitationDialog

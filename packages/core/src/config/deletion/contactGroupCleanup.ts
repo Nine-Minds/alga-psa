@@ -13,7 +13,7 @@ const TAG_PATHS = ['client.tags', 'contact.tags'];
 
 export interface ContactGroupUsage {
   limitsPortalVisibility: boolean;
-  /** Members that belong to the group's client. A contact moved away before moves cleared the group is not named. */
+  /** Members that belong to the group's client. */
   members: Array<{ contact_name_id: string; full_name: string; email: string | null }>;
   /** Members of the group's client that `narrowMembers` kept out of `members`. */
   hiddenMemberCount: number;
@@ -59,15 +59,17 @@ export async function readContactGroupUsage(
     .first('client_id', 'limits_portal_visibility');
   if (!group) return null;
 
-  const clientMembers: ContactGroupUsage['members'] = await table(trx, tenant, 'contacts')
-    .where({ portal_visibility_group_id: groupId, client_id: group.client_id })
-    .select('contact_name_id', 'full_name', 'email')
-    .orderBy('full_name');
+  const clientMembersQuery = () => trx('contacts')
+    .join('client_portal_visibility_group_contacts as m', function onMembership() {
+      this.on('m.tenant', 'contacts.tenant').andOn('m.contact_name_id', 'contacts.contact_name_id');
+    })
+    .where({ 'contacts.tenant': tenant, 'm.tenant': tenant, 'm.group_id': groupId, 'contacts.client_id': group.client_id });
+  const clientMembers: ContactGroupUsage['members'] = await clientMembersQuery()
+    .select('contacts.contact_name_id', 'contacts.full_name', 'contacts.email')
+    .orderBy('contacts.full_name');
   let members = clientMembers;
   if (narrowMembers && clientMembers.length > 0) {
-    const visible = new Set<string>(await narrowMembers(
-      table(trx, tenant, 'contacts').where({ portal_visibility_group_id: groupId, client_id: group.client_id })
-    ).pluck('contact_name_id'));
+    const visible = new Set<string>(await narrowMembers(clientMembersQuery()).pluck('contacts.contact_name_id'));
     members = clientMembers.filter((member) => visible.has(member.contact_name_id));
   }
   const definitions = await definitionsReferencingGroup(trx, tenant, groupId);
@@ -84,10 +86,7 @@ export async function readContactGroupUsage(
   };
 }
 
-/**
- * Deletes the group and every reference to it. The contacts FK is a composite ON DELETE SET NULL
- * that would null `tenant` too, so the assignment is cleared here and never left to the database.
- */
+/** Deletes the group and every reference to it. Memberships are deleted here, not left to the cascade. */
 export async function removeContactGroup(
   trx: Knex.Transaction,
   { tenant, groupId }: { tenant: string; groupId: string }
@@ -99,10 +98,9 @@ export async function removeContactGroup(
   if (!group) return null;
 
   const now = new Date().toISOString();
-  // write-admission: exempt — clears a pointer to a deleted configuration row, not contact work.
-  const contacts = await table(trx, tenant, 'contacts')
-    .where({ portal_visibility_group_id: groupId })
-    .update({ portal_visibility_group_id: null, updated_at: now })
+  const removedMembers = await table(trx, tenant, 'client_portal_visibility_group_contacts')
+    .where({ group_id: groupId })
+    .delete()
     .returning('contact_name_id') as unknown as Array<{ contact_name_id: string }>;
 
   const definitions = await definitionsReferencingGroup(trx, tenant, groupId);
@@ -124,7 +122,7 @@ export async function removeContactGroup(
   await table(trx, tenant, 'client_portal_visibility_groups').where({ group_id: groupId }).delete();
 
   return {
-    contactIds: contacts.map((contact) => contact.contact_name_id),
+    contactIds: removedMembers.map((member) => member.contact_name_id),
     serviceRequestDefinitionIds: definitions.map((definition) => definition.definition_id),
   };
 }

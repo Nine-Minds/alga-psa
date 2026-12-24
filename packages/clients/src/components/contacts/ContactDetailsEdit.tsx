@@ -101,7 +101,7 @@ const ContactDetailsEdit: React.FC<ContactDetailsEditProps> = ({
   // removes them all. The count is stated before the save, never discovered after it.
   const [pendingClientChange, setPendingClientChange] = useState<string | null>(null);
   const [pendingLinkCount, setPendingLinkCount] = useState(0);
-  const [pendingGroupName, setPendingGroupName] = useState<string | null>(null);
+  const [pendingGroupNames, setPendingGroupNames] = useState<string[]>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -241,23 +241,23 @@ const ContactDetailsEdit: React.FC<ContactDetailsEditProps> = ({
       return;
     }
     // What the save would drop: the location selection on screen, or — when this contact was opened
-    // without its links loaded — the stored count, and its contact group.
+    // without its links loaded — the stored count, and its contact groups.
     let count = locationLinks.length;
-    let groupName: string | null = null;
-    // The stored links and group only still stand while the form is on the contact's stored client;
+    let groupNames: string[] = [];
+    // The stored links and groups only still stand while the form is on the contact's stored client;
     // after a confirmed change away they are already slated to go, so a second change must not re-ask.
     if (initialContact.contact_name_id && contact.client_id === initialContact.client_id) {
       try {
         const impact = await getContactClientChangeImpact(initialContact.contact_name_id);
         if (count === 0) count = impact.locationCount;
-        groupName = impact.group?.name ?? null;
+        groupNames = impact.groups.map((group) => group.name);
       } catch (impactError) {
         console.error('Failed to read what a client change removes:', impactError);
       }
     }
-    if (count > 0 || groupName) {
+    if (count > 0 || groupNames.length > 0) {
       setPendingLinkCount(count);
-      setPendingGroupName(groupName);
+      setPendingGroupNames(groupNames);
       setPendingClientChange(clientId ?? '');
       return;
     }
@@ -606,7 +606,7 @@ const ContactDetailsEdit: React.FC<ContactDetailsEditProps> = ({
             applyClientSelect(next === '' ? null : next);
           }}
           title={t('contactLocations.clientChange.title', { defaultValue: 'Change client?' })}
-          message={<ClientChangeImpactMessage locationCount={pendingLinkCount} groupName={pendingGroupName} />}
+          message={<ClientChangeImpactMessage locationCount={pendingLinkCount} groupNames={pendingGroupNames} />}
           confirmLabel={t('contactLocations.clientChange.confirm', { defaultValue: 'Change client' })}
           cancelLabel={t('common.actions.cancel', { defaultValue: 'Cancel' })}
         />

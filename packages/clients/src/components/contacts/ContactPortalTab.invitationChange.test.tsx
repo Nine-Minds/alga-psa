@@ -85,8 +85,8 @@ vi.mock('../../actions/contact-actions/contactActions', () => ({
   getUserByContactId: (...args: any[]) => getUserByContactIdMock(...args),
   getContactReportCount: async () => 0,
   getClientPortalVisibilityGroupsForContact: async () => [],
-  getClientPortalVisibilityGroupAssignmentForContact: async () => null,
-  assignClientPortalVisibilityGroupToContact: vi.fn(),
+  getContactGroupIdsForContact: async () => ({ group_ids: [] }),
+  setContactGroupsForContact: vi.fn(),
 }));
 vi.mock('@alga-psa/auth/actions', () => ({
   assignRoleToUser: vi.fn(),

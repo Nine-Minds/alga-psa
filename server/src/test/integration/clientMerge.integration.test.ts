@@ -7,6 +7,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { tenantDb } from '@alga-psa/db';
 import { coManagedSeatParticipants } from '@alga-psa/co-managed/seatCapability';
 import { registerCapabilityParticipation } from '@alga-psa/core/capability';
+import { contactGroupIds, setContactGroups } from '../../../test-utils/contactGroups';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { setupCommonMocks } from '../../../test-utils/testMocks';
 import {
@@ -621,7 +622,6 @@ describe('client merge into a billing profile (TM010, TM011, TM012, TM016)', () 
         client_id: source,
         full_name: 'Dana Manager',
         email: `dana-${manager.slice(0, 8)}@merge.test`,
-        portal_visibility_group_id: groupId,
         is_client_admin: false,
       },
       {
@@ -630,10 +630,18 @@ describe('client merge into a billing profile (TM010, TM011, TM012, TM016)', () 
         client_id: source,
         full_name: 'Eli Colleague',
         email: `eli-${colleague.slice(0, 8)}@merge.test`,
-        portal_visibility_group_id: groupId,
         is_client_admin: false,
       },
     ]);
+
+    // The manager is in a second, non-limiting group whose name the target already uses.
+    const approversId = uuidv4();
+    await table('client_portal_visibility_groups').insert([
+      { tenant: tenantId, group_id: approversId, client_id: source, name: 'Approvers', limits_portal_visibility: false },
+      { tenant: tenantId, group_id: uuidv4(), client_id: target, name: 'Approvers', limits_portal_visibility: false },
+    ]);
+    await setContactGroups(db, tenantId, manager, groupId, approversId);
+    await setContactGroups(db, tenantId, colleague, groupId);
 
     const ownTicket = uuidv4();
     const profileTicket = uuidv4();
@@ -705,6 +713,11 @@ describe('client merge into a billing profile (TM010, TM011, TM012, TM016)', () 
     // does not widen to the parent's own ticket.
     expect(await visibleTicketIds(manager)).toEqual([ownTicket, profileTicket].sort());
     expect(await visibleTicketIds(manager)).not.toContain(parentTicket);
+    // Both groups moved with their members, the colliding one under a new name.
+    expect(await contactGroupIds(db, tenantId, manager)).toEqual([groupId, approversId].sort());
+    const moved = await table('client_portal_visibility_groups').where({ client_id: target }).pluck('group_id');
+    expect(moved).toEqual(expect.arrayContaining([groupId, approversId]));
+    expect(await table('client_portal_visibility_groups').where({ client_id: source })).toEqual([]);
     expect(await visibleTicketIds(colleague)).toEqual([profileTicket, otherProfileTicket].sort());
   }, HOOK_TIMEOUT);
 

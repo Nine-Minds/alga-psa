@@ -80,57 +80,45 @@ describe('contactActions contact group assignment guardrails', () => {
     hasPermissionAsyncMock.mockResolvedValue(true);
   });
 
-  it('T026: cannot assign a contact to a visibility group outside their client', async () => {
-    const contactsWhereMock = vi.fn(() => ({
-      first: vi.fn(async () => ({ contact_name_id: 'contact-1', client_id: 'client-a' })),
-      update: vi.fn(async () => 1)
+  it('T026: cannot put a contact in a group outside their client', async () => {
+    const groupWhereMock = vi.fn(() => ({ whereIn: () => ({ pluck: async () => ['group-own'] }) }));
+    withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<unknown>) => callback((table: string) => {
+      if (table === 'contacts') {
+        return { where: () => ({ forUpdate: () => ({ first: async () => ({ client_id: 'client-a' }) }), first: async () => ({ contact_name_id: 'contact-1', client_id: 'client-a' }) }) };
+      }
+      if (table === 'client_portal_visibility_groups') return { where: groupWhereMock };
+      // No write may reach the memberships.
+      throw new Error(`Unexpected table: ${table}`);
     }));
-    const groupWhereMock = vi.fn(() => ({ first: vi.fn(async () => undefined) }));
 
-    withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<unknown>) => {
-      const trx = (table: string) => {
-        if (table === 'contacts') {
-          return { where: contactsWhereMock };
-        }
-
-        if (table === 'client_portal_visibility_groups') {
-          return { where: groupWhereMock };
-        }
-
-        throw new Error(`Unexpected table: ${table}`);
-      };
-
-      return callback(trx);
-    });
-
-    const { assignClientPortalVisibilityGroupToContact } = await import('./contactActions');
+    const { setContactGroupsForContact } = await import('./contactActions');
 
     await expect(
-      assignClientPortalVisibilityGroupToContact('contact-1', 'group-cross-client')
+      setContactGroupsForContact('contact-1', ['group-own', 'group-cross-client'])
     ).resolves.toEqual({
       actionError: 'Assigned contact group is invalid for this contact',
       messageKey: 'msp/contacts:errors.contact.assignedGroupInvalid',
       messageParams: {},
     });
 
-    expect(contactsWhereMock).toHaveBeenCalled();
-    expect(groupWhereMock).toHaveBeenCalled();
+    expect(groupWhereMock).toHaveBeenCalledWith({ client_id: 'client-a' });
   }, 15_000);
 
-  it('a contact outside the caller\'s client scope reads as not found and is never assigned', async () => {
-    const updateMock = vi.fn(async () => 1);
+  it('a contact outside the caller\'s client scope reads as not found and is never written', async () => {
+    const tables: string[] = [];
     scopePermitsMock.mockResolvedValueOnce(false);
     withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<unknown>) =>
-      callback(() => ({
-        where: () => ({ first: async () => ({ contact_name_id: 'contact-1', client_id: 'client-a' }), update: updateMock }),
-      })));
+      callback((table: string) => {
+        tables.push(table);
+        return { where: () => ({ first: async () => ({ contact_name_id: 'contact-1', client_id: 'client-a' }) }) };
+      }));
 
-    const { assignClientPortalVisibilityGroupToContact } = await import('./contactActions');
+    const { setContactGroupsForContact } = await import('./contactActions');
 
-    await expect(assignClientPortalVisibilityGroupToContact('contact-1', null)).resolves.toMatchObject({
+    await expect(setContactGroupsForContact('contact-1', [])).resolves.toMatchObject({
       messageKey: 'msp/contacts:errors.contact.notFound',
     });
     expect(scopePermitsMock).toHaveBeenCalledWith('contact', 'contact-1');
-    expect(updateMock).not.toHaveBeenCalled();
+    expect(tables).not.toContain('client_portal_visibility_group_contacts');
   });
 });

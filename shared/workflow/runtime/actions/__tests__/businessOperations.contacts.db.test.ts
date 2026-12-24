@@ -760,14 +760,15 @@ describe('contact workflow runtime DB-backed action handlers', () => {
     const group_id = uuidv4();
     await db('client_portal_visibility_groups').insert({ tenant, group_id, client_id: clientA, name: 'Approvers' });
     const contactId = await createContactRaw(db, tenant, { client_id: hadClient ? clientA : null });
-    await db('contacts').where({ tenant, contact_name_id: contactId }).update({ portal_visibility_group_id: group_id });
+    await db('client_portal_visibility_group_contacts').insert({ tenant, group_id, contact_name_id: contactId });
 
     await invokeAction(actionId, input(contactId, clientB));
 
-    expect(await db('contacts').where({ tenant, contact_name_id: contactId }).first('client_id', 'portal_visibility_group_id'))
-      .toEqual({ client_id: clientB, portal_visibility_group_id: null });
+    expect(await db('contacts').where({ tenant, contact_name_id: contactId }).first('client_id'))
+      .toEqual({ client_id: clientB });
+    expect(await db('client_portal_visibility_group_contacts').where({ tenant, contact_name_id: contactId })).toEqual([]);
     expect(await db('audit_logs').where({ tenant, record_id: contactId, operation: 'contact_group_removed_on_client_change' }).first())
-      .toMatchObject({ user_id: runtimeState.actorUserId, details: { group_name: 'Approvers', source: 'workflow' } });
+      .toMatchObject({ user_id: runtimeState.actorUserId, details: { group_names: ['Approvers'], source: 'workflow' } });
   });
 
   it('T007: contacts.assign_to_ticket updates only contact_name_id and enforces client relationship', async () => {

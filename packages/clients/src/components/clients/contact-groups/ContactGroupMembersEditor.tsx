@@ -24,21 +24,13 @@ interface ContactGroupMembersEditorProps {
   onChanged: () => Promise<void> | void;
 }
 
-interface PendingMove {
-  contactId: string;
-  name: string;
-  currentGroup: string;
-  changesPortalAccess: boolean;
-}
-
 export default function ContactGroupMembersEditor({ group, contacts, canManage, onChanged }: ContactGroupMembersEditorProps) {
   const { t } = useTranslation('msp/clients');
   const [selectedContactId, setSelectedContactId] = useState('');
-  const [pendingMove, setPendingMove] = useState<PendingMove | null>(null);
   const [pendingRemoval, setPendingRemoval] = useState<ContactGroupMember | null>(null);
   const [isBusy, setIsBusy] = useState(false);
 
-  const addable = contacts.filter((contact) => contact.group_id !== group.group_id && !contact.is_inactive);
+  const addable = contacts.filter((contact) => !contact.group_ids.includes(group.group_id) && !contact.is_inactive);
 
   const run = async (work: () => Promise<void>) => {
     setIsBusy(true);
@@ -52,19 +44,10 @@ export default function ContactGroupMembersEditor({ group, contacts, canManage, 
     }
   };
 
-  const addMember = (contactId: string, confirmMove: boolean) => run(async () => {
-    const result = await addContactToGroup(group.group_id, contactId, { confirmMove });
+  const addMember = (contactId: string) => run(async () => {
+    const result = await addContactToGroup(group.group_id, contactId);
     if (isContactGroupError(result)) {
       toast.error(getErrorMessage(result));
-      return;
-    }
-    if (result.ok === false) {
-      setPendingMove({
-        contactId,
-        name: contacts.find((contact) => contact.contact_name_id === contactId)?.full_name ?? '',
-        currentGroup: result.currentGroup.name,
-        changesPortalAccess: result.currentGroup.limits_portal_visibility || group.limits_portal_visibility,
-      });
       return;
     }
     setSelectedContactId('');
@@ -137,7 +120,7 @@ export default function ContactGroupMembersEditor({ group, contacts, canManage, 
           <Button
             id={`client-contact-groups-add-member-button-${group.group_id}`}
             variant="outline"
-            onClick={() => void addMember(selectedContactId, false)}
+            onClick={() => void addMember(selectedContactId)}
             disabled={isBusy || !selectedContactId}
           >
             {t('clientDetails.contactGroups.addMember')}
@@ -145,29 +128,6 @@ export default function ContactGroupMembersEditor({ group, contacts, canManage, 
         </div>
       )}
 
-      <ConfirmationDialog
-        id="client-contact-groups-move-dialog"
-        isOpen={pendingMove !== null}
-        onClose={() => setPendingMove(null)}
-        onConfirm={async () => {
-          const move = pendingMove;
-          setPendingMove(null);
-          if (move) await addMember(move.contactId, true);
-        }}
-        title={t('clientDetails.contactGroups.moveTitle')}
-        message={(
-          <>
-            {t('clientDetails.contactGroups.moveMessage', {
-              name: pendingMove?.name ?? '',
-              current: pendingMove?.currentGroup ?? '',
-              next: group.name,
-            })}
-            {pendingMove?.changesPortalAccess && <> {t('clientDetails.contactGroups.movePortalNote')}</>}
-          </>
-        )}
-        confirmLabel={t('clientDetails.contactGroups.moveConfirm')}
-        cancelLabel={t('common.actions.cancel')}
-      />
       <ConfirmationDialog
         id="client-contact-groups-remove-member-dialog"
         isOpen={pendingRemoval !== null}

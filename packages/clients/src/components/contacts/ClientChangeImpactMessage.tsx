@@ -3,7 +3,7 @@
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 /** What a contact loses when it moves to another client, shown before the change is saved. */
-export function ClientChangeImpactMessage({ locationCount, groupName }: { locationCount: number; groupName: string | null }) {
+export function ClientChangeImpactMessage({ locationCount, groupNames }: { locationCount: number; groupNames: string[] }) {
   const { t } = useTranslation('msp/contacts');
   return (
     <div className="space-y-2">
@@ -15,11 +15,11 @@ export function ClientChangeImpactMessage({ locationCount, groupName }: { locati
           })}
         </p>
       )}
-      {groupName && (
+      {groupNames.length > 0 && (
         <p>
-          {t('contactLocations.clientChange.groupMessage', {
-            defaultValue: 'This removes the contact from the group “{{group}}”. Contact groups belong to a client, so they cannot follow the contact.',
-            group: groupName,
+          {t('contactLocations.clientChange.groupsMessage', {
+            defaultValue: 'This removes the contact from its contact groups: {{groups}}. Contact groups belong to a client, so they cannot follow the contact.',
+            groups: groupNames.join(', '),
           })}
         </p>
       )}

@@ -21,6 +21,7 @@ const tenantDbMock = vi.fn((conn: any, _tenant: string) => ({
 const actorContactId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const targetContactId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const preconfiguredContactId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+const foreignContactId = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
 const clientId = '11111111-1111-4111-8111-111111111111';
 const otherClientId = '22222222-2222-4222-8222-222222222222';
 const groupId = '33333333-3333-4333-8333-333333333333';
@@ -32,6 +33,17 @@ const crossClientBoardId = '88888888-8888-4888-8888-888888888888';
 
 vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
   createClientScopeContext: async () => ({ permits: (...args: any[]) => scopePermitsMock(...args) }),
+}));
+
+const membershipMocks = vi.hoisted(() => ({
+  addContactsToGroup: vi.fn(),
+  removeContactFromGroup: vi.fn(),
+  countMembersForGroups: vi.fn(),
+  listGroupsForContacts: vi.fn(),
+}));
+vi.mock('@alga-psa/shared/models/contactGroupMembership', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...membershipMocks,
 }));
 
 vi.mock('@alga-psa/core/server', () => ({
@@ -71,6 +83,7 @@ describe('client portal visibility group actions', () => {
   });
 
   it('T018: client portal admin can list visibility groups for their own client', async () => {
+    membershipMocks.countMembersForGroups.mockResolvedValue(new Map([[groupId, 3]]));
     withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) => {
       const trx = (table: string) => {
         if (table === 'contacts') {
@@ -81,18 +94,6 @@ describe('client portal visibility group actions', () => {
                   client_id: clientId,
                   is_client_admin: true,
                 }),
-              })),
-              whereIn: vi.fn(() => ({
-                select: vi.fn(() => ({
-                  count: vi.fn(() => ({
-                    groupBy: vi.fn().mockResolvedValue([
-                      {
-                        portal_visibility_group_id: groupId,
-                        assigned_contact_count: 3,
-                      },
-                    ]),
-                  })),
-                })),
               })),
             })),
           };
@@ -581,161 +582,60 @@ describe('client portal visibility group actions', () => {
     ]);
   });
 
-  it('T024: client portal admin can assign a visibility group to a contact in the same client', async () => {
-    const updateMock = vi.fn().mockResolvedValue(undefined);
-
-    withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) => {
-      const trx = (table: string) => {
+  describe('members', () => {
+    // The target contact, and one that has no portal user yet, are of the admin's client; the group too.
+    beforeEach(() => {
+      withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) => callback((table: string) => {
         if (table === 'contacts') {
           return {
-            where: vi.fn((filters: Record<string, any>) => {
-              if (filters.contact_name_id === targetContactId) {
-                return {
-                  first: vi.fn().mockResolvedValue({ client_id: clientId }),
-                  select: vi.fn(() => ({
-                    first: vi.fn().mockResolvedValue({ client_id: clientId }),
-                  })),
-                  update: updateMock,
-                };
-              }
-
-              return {
-                select: vi.fn(() => ({
-                  first: vi.fn().mockResolvedValue({
-                    client_id: clientId,
-                    is_client_admin: true,
-                  }),
-                })),
-              };
+            where: ({ contact_name_id }: Record<string, any>) => ({
+              select: () => ({
+                first: async () => contact_name_id === actorContactId
+                  ? { client_id: clientId, is_client_admin: true }
+                  : { client_id: contact_name_id === foreignContactId ? otherClientId : clientId },
+              }),
             }),
           };
         }
-
         if (table === 'client_portal_visibility_groups') {
           return {
-            where: vi.fn(() => ({
-              first: vi.fn().mockResolvedValue({ group_id: groupId }),
-            })),
-          };
-        }
-
-        throw new Error(`Unexpected table: ${table}`);
-      };
-
-      return callback(trx);
-    });
-
-    const { assignClientPortalVisibilityGroupToContact } = await import('./visibilityGroupActions');
-    await assignClientPortalVisibilityGroupToContact({
-      contactId: targetContactId,
-      groupId,
-    });
-
-    expect(updateMock).toHaveBeenCalledWith(
-      expect.objectContaining({ portal_visibility_group_id: groupId })
-    );
-  });
-
-  it('T025: client portal admin can clear a contact assignment back to full access', async () => {
-    const updateMock = vi.fn().mockResolvedValue(undefined);
-
-    withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) => {
-      const trx = (table: string) => {
-        if (table === 'contacts') {
-          return {
-            where: vi.fn((filters: Record<string, any>) => {
-              if (filters.contact_name_id === targetContactId) {
-                return {
-                  first: vi.fn().mockResolvedValue({ client_id: clientId }),
-                  select: vi.fn(() => ({
-                    first: vi.fn().mockResolvedValue({ client_id: clientId }),
-                  })),
-                  update: updateMock,
-                };
-              }
-
-              return {
-                select: vi.fn(() => ({
-                  first: vi.fn().mockResolvedValue({
-                    client_id: clientId,
-                    is_client_admin: true,
-                  }),
-                })),
-              };
+            where: (filters: Record<string, any>) => ({
+              first: async () => filters.group_id === groupId && filters.client_id === clientId ? { group_id: groupId } : undefined,
             }),
           };
         }
-
         throw new Error(`Unexpected table: ${table}`);
-      };
-
-      return callback(trx);
+      }));
     });
 
-    const { assignClientPortalVisibilityGroupToContact } = await import('./visibilityGroupActions');
-    await assignClientPortalVisibilityGroupToContact({
-      contactId: targetContactId,
-      groupId: null,
+    it.each([
+      ['T024: a contact in the same client', targetContactId],
+      ['T027: a contact without a portal user, before invitation', preconfiguredContactId],
+    ])('adds %s', async (_name, contactId) => {
+      const { addClientPortalVisibilityGroupMember } = await import('./visibilityGroupActions');
+      await expect(addClientPortalVisibilityGroupMember({ groupId, contactId })).resolves.toBeUndefined();
+      expect(membershipMocks.addContactsToGroup).toHaveBeenCalledWith(
+        expect.anything(), 'tenant-1', { groupId, contactIds: [contactId], createdBy: 'client-user-1' });
+      expect(revalidatePathMock).toHaveBeenCalled();
     });
 
-    expect(updateMock).toHaveBeenCalledWith(
-      expect.objectContaining({ portal_visibility_group_id: null })
-    );
-  });
-
-  it('T027: a contact without a portal user can receive a visibility group assignment before invitation', async () => {
-    const updateMock = vi.fn().mockResolvedValue(undefined);
-
-    withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) => {
-      const trx = (table: string) => {
-        if (table === 'contacts') {
-          return {
-            where: vi.fn((filters: Record<string, any>) => {
-              if (filters.contact_name_id === preconfiguredContactId) {
-                return {
-                  first: vi.fn().mockResolvedValue({ client_id: clientId }),
-                  select: vi.fn(() => ({
-                    first: vi.fn().mockResolvedValue({ client_id: clientId }),
-                  })),
-                  update: updateMock,
-                };
-              }
-
-              return {
-                select: vi.fn(() => ({
-                  first: vi.fn().mockResolvedValue({
-                    client_id: clientId,
-                    is_client_admin: true,
-                  }),
-                })),
-              };
-            }),
-          };
-        }
-
-        if (table === 'client_portal_visibility_groups') {
-          return {
-            where: vi.fn(() => ({
-              first: vi.fn().mockResolvedValue({ group_id: groupId }),
-            })),
-          };
-        }
-
-        throw new Error(`Unexpected table: ${table}`);
-      };
-
-      return callback(trx);
+    it('T025: removes a member from this group only', async () => {
+      const { removeClientPortalVisibilityGroupMember } = await import('./visibilityGroupActions');
+      await expect(removeClientPortalVisibilityGroupMember({ groupId, contactId: targetContactId })).resolves.toBeUndefined();
+      expect(membershipMocks.removeContactFromGroup).toHaveBeenCalledWith(
+        expect.anything(), 'tenant-1', { groupId, contactId: targetContactId });
     });
 
-    const { assignClientPortalVisibilityGroupToContact } = await import('./visibilityGroupActions');
-    await assignClientPortalVisibilityGroupToContact({
-      contactId: preconfiguredContactId,
-      groupId,
+    it('refuses a contact or a group of another client', async () => {
+      const { addClientPortalVisibilityGroupMember } = await import('./visibilityGroupActions');
+      await expect(addClientPortalVisibilityGroupMember({ groupId, contactId: foreignContactId })).resolves.toMatchObject({
+        messageKey: 'client-portal:errors.visibilityGroups.otherClient',
+      });
+      await expect(addClientPortalVisibilityGroupMember({ groupId: secondGroupId, contactId: targetContactId })).resolves.toMatchObject({
+        messageKey: 'client-portal:errors.visibilityGroups.groupNotValidForContact',
+      });
+      expect(membershipMocks.addContactsToGroup).not.toHaveBeenCalled();
     });
-
-    expect(updateMock).toHaveBeenCalledWith(
-      expect.objectContaining({ portal_visibility_group_id: groupId })
-    );
   });
 
   describe('delete', () => {
@@ -872,63 +772,5 @@ describe('client portal visibility group actions', () => {
       expect(groupUpdate.mock.calls[0][0]).not.toHaveProperty('limits_portal_visibility');
       expect(boardsDelete).not.toHaveBeenCalled();
     });
-  });
-
-  it('T032: the latest client portal admin assignment wins without lock semantics', async () => {
-    const updateMock = vi.fn().mockResolvedValue(undefined);
-
-    withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) => {
-      const trx = (table: string) => {
-        if (table === 'contacts') {
-          return {
-            where: vi.fn((filters: Record<string, any>) => {
-              if (filters.contact_name_id === targetContactId) {
-                return {
-                  first: vi.fn().mockResolvedValue({ client_id: clientId }),
-                  select: vi.fn(() => ({
-                    first: vi.fn().mockResolvedValue({
-                      client_id: clientId,
-                      portal_visibility_group_id: secondGroupId,
-                    }),
-                  })),
-                  update: updateMock,
-                };
-              }
-
-              return {
-                select: vi.fn(() => ({
-                  first: vi.fn().mockResolvedValue({
-                    client_id: clientId,
-                    is_client_admin: true,
-                  }),
-                })),
-              };
-            }),
-          };
-        }
-
-        if (table === 'client_portal_visibility_groups') {
-          return {
-            where: vi.fn(() => ({
-              first: vi.fn().mockResolvedValue({ group_id: groupId }),
-            })),
-          };
-        }
-
-        throw new Error(`Unexpected table: ${table}`);
-      };
-
-      return callback(trx);
-    });
-
-    const { assignClientPortalVisibilityGroupToContact } = await import('./visibilityGroupActions');
-    await assignClientPortalVisibilityGroupToContact({
-      contactId: targetContactId,
-      groupId,
-    });
-
-    expect(updateMock).toHaveBeenCalledWith(
-      expect.objectContaining({ portal_visibility_group_id: groupId })
-    );
   });
 });

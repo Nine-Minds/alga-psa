@@ -1022,13 +1022,16 @@
       "managerScopeNote_other": "Deras vy omfattar även poster för {{count}} personer som rapporterar till dem.",
       "managerScopeNote_few": "Deras vy omfattar även poster för {{count}} personer som rapporterar till dem.",
       "managerScopeNote_many": "Deras vy omfattar även poster för {{count}} personer som rapporterar till dem.",
-      "assignmentLabel": "Kontaktgrupp",
-      "assignmentPlaceholder": "Välj en kontaktgrupp",
-      "assignmentUpdated": "Kontaktgruppen har uppdaterats",
-      "assignFailed": "Det gick inte att tilldela kontaktgruppen",
-      "fullAccess": "Ingen grupp (full portalåtkomst)",
+      "assignmentLabel": "Kontaktgrupper",
+      "assignmentUpdated": "Kontaktgrupperna har uppdaterats",
+      "assignFailed": "Det gick inte att ändra kontaktgrupperna",
       "notLimited": "inte begränsad",
-      "manageLink": "Hantera kundens kontaktgrupper"
+      "manageLink": "Hantera kundens kontaktgrupper",
+      "assignmentRules": "Varje begränsande grupp ger tillgång till sina egna tavlor med sin egen ärendesynlighet, och grupperna läggs ihop. Utan en sådan grupp har personen full portalåtkomst.",
+      "noGroups": "Den här kunden har inga kontaktgrupper ännu.",
+      "scopeSummary": "Ärenden: {{tickets}} · Enheter: {{devices}} · Projekt: {{projects}}",
+      "scopeSummaryAll": "Alla",
+      "scopeSummaryOwn": "Egna"
     }
   },
   "messages": {
@@ -1074,7 +1077,7 @@
       "title": "Byta klient?",
       "message": "Detta tar bort {{count}} platskoppling(ar). Platser hör till en klient och kan därför inte följa kontakten.",
       "confirm": "Byt klient",
-      "groupMessage": "Detta tar bort kontakten från gruppen ”{{group}}”. Kontaktgrupper hör till en kund och kan därför inte följa kontakten."
+      "groupsMessage": "Detta tar bort kontakten från dess kontaktgrupper: {{groups}}. Kontaktgrupper hör till en kund och kan därför inte följa kontakten."
     }
   }
 }

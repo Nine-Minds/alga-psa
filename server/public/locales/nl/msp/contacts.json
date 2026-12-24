@@ -1016,13 +1016,16 @@
       "assignmentHelp": "Een groep kan beperken welke borden, tickets, apparaten en projecten deze persoon in het klantenportaal ziet.",
       "managerScopeNote_one": "Hun weergave bevat ook gegevens van {{count}} persoon die aan hen rapporteert.",
       "managerScopeNote_other": "Hun weergave bevat ook gegevens van {{count}} personen die aan hen rapporteren.",
-      "assignmentLabel": "Contactgroep",
-      "assignmentPlaceholder": "Selecteer een contactgroep",
-      "assignmentUpdated": "Contactgroep bijgewerkt",
-      "assignFailed": "Contactgroep toewijzen mislukt",
-      "fullAccess": "Geen groep (volledige portaaltoegang)",
+      "assignmentLabel": "Contactgroepen",
+      "assignmentUpdated": "Contactgroepen bijgewerkt",
+      "assignFailed": "Contactgroepen wijzigen mislukt",
       "notLimited": "niet beperkt",
-      "manageLink": "Contactgroepen van deze klant beheren"
+      "manageLink": "Contactgroepen van deze klant beheren",
+      "assignmentRules": "Elke beperkende groep geeft toegang tot de eigen borden met de eigen ticketzichtbaarheid, en de groepen vullen elkaar aan. Zonder zo’n groep heeft deze persoon volledige portaaltoegang.",
+      "noGroups": "Deze klant heeft nog geen contactgroepen.",
+      "scopeSummary": "Tickets: {{tickets}} · Apparaten: {{devices}} · Projecten: {{projects}}",
+      "scopeSummaryAll": "Alle",
+      "scopeSummaryOwn": "Eigen"
     }
   },
   "messages": {
@@ -1068,7 +1071,7 @@
       "title": "Klant wijzigen?",
       "message": "Hiermee worden {{count}} locatiekoppeling(en) verwijderd. Locaties horen bij een klant en kunnen het contact niet volgen.",
       "confirm": "Klant wijzigen",
-      "groupMessage": "Hiermee wordt het contact uit de groep ‘{{group}}’ verwijderd. Contactgroepen horen bij een klant en kunnen het contact niet volgen."
+      "groupsMessage": "Hiermee wordt het contact uit de contactgroepen verwijderd: {{groups}}. Contactgroepen horen bij een klant en kunnen het contact niet volgen."
     }
   }
 }

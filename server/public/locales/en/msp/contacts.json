@@ -1022,13 +1022,16 @@
       "managerScopeNote_other": "Their view also includes records of {{count}} people who report to them.",
       "managerScopeNote_few": "Their view also includes records of {{count}} people who report to them.",
       "managerScopeNote_many": "Their view also includes records of {{count}} people who report to them.",
-      "assignmentLabel": "Contact group",
-      "assignmentPlaceholder": "Select a contact group",
-      "assignmentUpdated": "Contact group updated",
-      "assignFailed": "Failed to assign contact group",
-      "fullAccess": "No group (full portal access)",
+      "assignmentLabel": "Contact groups",
+      "assignmentUpdated": "Contact groups updated",
+      "assignFailed": "Failed to change contact groups",
       "notLimited": "not limited",
-      "manageLink": "Manage this client’s contact groups"
+      "manageLink": "Manage this client’s contact groups",
+      "assignmentRules": "Each group that limits grants its own boards with its own ticket visibility, and the groups add up. Without one, this person has full portal access.",
+      "noGroups": "This client has no contact groups yet.",
+      "scopeSummary": "Tickets: {{tickets}} · Devices: {{devices}} · Projects: {{projects}}",
+      "scopeSummaryAll": "All",
+      "scopeSummaryOwn": "Own"
     }
   },
   "messages": {
@@ -1074,7 +1077,7 @@
       "title": "Change client?",
       "message": "This removes {{count}} location link(s). Locations belong to a client, so they cannot follow the contact.",
       "confirm": "Change client",
-      "groupMessage": "This removes the contact from the group “{{group}}”. Contact groups belong to a client, so they cannot follow the contact."
+      "groupsMessage": "This removes the contact from its contact groups: {{groups}}. Contact groups belong to a client, so they cannot follow the contact."
     }
   }
 }

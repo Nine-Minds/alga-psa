@@ -9,8 +9,8 @@ import { ContactPortalTab } from './ContactPortalTab';
 
 const getUserByContactIdMock = vi.fn();
 const getClientPortalVisibilityGroupsForContactMock = vi.fn();
-const getClientPortalVisibilityGroupAssignmentForContactMock = vi.fn();
-const assignClientPortalVisibilityGroupToContactMock = vi.fn();
+const getContactGroupIdsForContactMock = vi.fn();
+const setContactGroupsForContactMock = vi.fn();
 const getRolesMock = vi.fn();
 const getPortalInvitationsMock = vi.fn();
 const sendPortalInvitationMock = vi.fn();
@@ -143,10 +143,10 @@ vi.mock('../../actions/contact-actions/contactActions', () => ({
   getContactReportCount: async () => 0,
   getClientPortalVisibilityGroupsForContact: (...args: any[]) =>
     getClientPortalVisibilityGroupsForContactMock(...args),
-  getClientPortalVisibilityGroupAssignmentForContact: (...args: any[]) =>
-    getClientPortalVisibilityGroupAssignmentForContactMock(...args),
-  assignClientPortalVisibilityGroupToContact: (...args: any[]) =>
-    assignClientPortalVisibilityGroupToContactMock(...args),
+  getContactGroupIdsForContact: (...args: any[]) =>
+    getContactGroupIdsForContactMock(...args),
+  setContactGroupsForContact: (...args: any[]) =>
+    setContactGroupsForContactMock(...args),
 }));
 
 vi.mock('@alga-psa/auth/actions', () => ({
@@ -168,7 +168,6 @@ const contact = {
   email: 'taylor@example.com',
   client_id: 'client-1',
   is_client_admin: false,
-  portal_visibility_group_id: 'group-1',
 } as any;
 
 describe('ContactPortalTab visibility groups', () => {
@@ -178,103 +177,75 @@ describe('ContactPortalTab visibility groups', () => {
     getRolesMock.mockResolvedValue([]);
     getPortalInvitationsMock.mockResolvedValue([]);
     sendPortalInvitationMock.mockResolvedValue({ success: true });
-    getClientPortalVisibilityGroupAssignmentForContactMock.mockResolvedValue({
-      group_id: contact.portal_visibility_group_id,
-    });
+    getContactGroupIdsForContactMock.mockResolvedValue({ group_ids: ['group-1'] });
   });
 
   afterEach(() => {
     cleanup();
   });
 
-  it('T029: MSP staff can view and replace the effective visibility group from the PSA contact portal tab', async () => {
-    getClientPortalVisibilityGroupsForContactMock.mockResolvedValue([
-      { group_id: 'group-1', name: 'Standard', description: null, board_count: 1 },
-      { group_id: 'group-2', name: 'HR', description: null, board_count: 2 },
-    ]);
-    assignClientPortalVisibilityGroupToContactMock.mockResolvedValue(undefined);
-
+  const groups = [
+    { group_id: 'group-1', name: 'Standard', description: null, board_count: 1, limits_portal_visibility: true, ticket_scope: 'client', asset_scope: 'client', project_scope: 'client' },
+    { group_id: 'group-2', name: 'HR', description: null, board_count: 2, limits_portal_visibility: true, ticket_scope: 'contact', asset_scope: 'client', project_scope: 'client' },
+    { group_id: 'group-3', name: 'Approvers', description: null, board_count: 0, limits_portal_visibility: false, ticket_scope: 'client', asset_scope: 'client', project_scope: 'client' },
+  ];
+  const box = (groupId: string) => document.getElementById(`contact-portal-group-${groupId}`) as HTMLInputElement;
+  const renderTab = async () => {
     render(
       <ContactPortalTab
         contact={contact}
         currentUserPermissions={{ canInvite: true, canUpdateRoles: true, canRead: true }}
       />
     );
+    await waitFor(() => expect(box('group-1')).toBeChecked());
+  };
 
-    await waitFor(() => {
-      expect(screen.getByTestId('visibility-group-assignment')).toHaveValue('group-1');
-    });
+  it('T029: MSP staff see every group of the client and put the contact in several', async () => {
+    getClientPortalVisibilityGroupsForContactMock.mockResolvedValue(groups);
+    setContactGroupsForContactMock.mockResolvedValue(undefined);
+    await renderTab();
+    expect(box('group-2')).not.toBeChecked();
+    expect(box('group-3')).not.toBeChecked();
 
-    fireEvent.change(screen.getByTestId('visibility-group-assignment'), {
-      target: { value: 'group-2' },
-    });
+    fireEvent.click(box('group-2'));
+    await waitFor(() => expect(setContactGroupsForContactMock).toHaveBeenCalledWith('contact-1', ['group-1', 'group-2']));
+    await waitFor(() => expect(box('group-1')).not.toBeDisabled());
 
-    await waitFor(() => {
-      expect(assignClientPortalVisibilityGroupToContactMock).toHaveBeenCalledWith('contact-1', 'group-2');
-    });
+    fireEvent.click(box('group-1'));
+    await waitFor(() => expect(setContactGroupsForContactMock).toHaveBeenLastCalledWith('contact-1', ['group-2']));
   });
 
-  it('keeps the newly assigned visibility group when the tab reloads its data', async () => {
-    getClientPortalVisibilityGroupsForContactMock.mockResolvedValue([
-      { group_id: 'group-1', name: 'Standard', description: null, board_count: 1 },
-      { group_id: 'group-2', name: 'HR', description: null, board_count: 2 },
-    ]);
-    assignClientPortalVisibilityGroupToContactMock.mockResolvedValue(undefined);
+  it('puts the box back when the change is refused', async () => {
+    getClientPortalVisibilityGroupsForContactMock.mockResolvedValue(groups);
+    setContactGroupsForContactMock.mockResolvedValue({ actionError: 'Assigned contact group is invalid for this contact' });
+    await renderTab();
 
-    render(
-      <ContactPortalTab
-        contact={contact}
-        currentUserPermissions={{ canInvite: true, canUpdateRoles: true, canRead: true }}
-      />
-    );
+    fireEvent.click(box('group-2'));
+    await waitFor(() => expect(toastMock).toHaveBeenCalled());
+    expect(box('group-2')).not.toBeChecked();
+    expect(box('group-1')).toBeChecked();
+  });
 
-    await waitFor(() => {
-      expect(screen.getByTestId('visibility-group-assignment')).toHaveValue('group-1');
-    });
-
-    fireEvent.change(screen.getByTestId('visibility-group-assignment'), {
-      target: { value: 'group-2' },
-    });
-
-    await waitFor(() => {
-      expect(assignClientPortalVisibilityGroupToContactMock).toHaveBeenCalledWith('contact-1', 'group-2');
-    });
-
-    // The `contact` prop keeps the group it was rendered with; only the server
-    // knows about the new assignment.
-    getClientPortalVisibilityGroupAssignmentForContactMock.mockResolvedValue({ group_id: 'group-2' });
+  it('shows the stored groups when the tab reloads its data', async () => {
+    getClientPortalVisibilityGroupsForContactMock.mockResolvedValue(groups);
+    await renderTab();
+    getContactGroupIdsForContactMock.mockResolvedValue({ group_ids: ['group-2', 'group-3'] });
 
     fireEvent.click(screen.getByRole('button', { name: /Send portal invitation/ }));
 
-    await waitFor(() => {
-      expect(sendPortalInvitationMock).toHaveBeenCalledWith('contact-1');
-    });
-
-    await waitFor(() => {
-      expect(screen.getByTestId('visibility-group-assignment')).toHaveValue('group-2');
-    });
+    await waitFor(() => expect(sendPortalInvitationMock).toHaveBeenCalledWith('contact-1'));
+    await waitFor(() => expect(box('group-2')).toBeChecked());
+    expect(box('group-3')).toBeChecked();
+    expect(box('group-1')).not.toBeChecked();
   });
 
   it('T030: groups are managed on the client, so the tab links there and has no group form', async () => {
-    getClientPortalVisibilityGroupsForContactMock.mockResolvedValue([
-      { group_id: 'group-1', name: 'Standard', description: null, board_count: 1, limits_portal_visibility: true },
-      { group_id: 'group-2', name: 'Approvers', description: null, board_count: 0, limits_portal_visibility: false },
-    ]);
-
-    render(
-      <ContactPortalTab
-        contact={contact}
-        currentUserPermissions={{ canInvite: true, canUpdateRoles: true, canRead: true }}
-      />
-    );
+    getClientPortalVisibilityGroupsForContactMock.mockResolvedValue(groups);
+    await renderTab();
 
     const link = await screen.findByRole('link', { name: 'Manage this client’s contact groups' });
     expect(link).toHaveAttribute('id', 'contact-portal-manage-groups-link');
     expect(link).toHaveAttribute('href', '/msp/clients/client-1?tab=contact-groups');
-    const options = Array.from(screen.getByTestId('visibility-group-assignment').querySelectorAll('option'), (option) => option.textContent);
-    expect(options[0]).toBe('No group (full portal access)');
-    expect(options[1]).toMatch(/^Standard \(.*boards\)$/);
-    expect(options[2]).toBe('Approvers (not limited)');
     expect(screen.queryByLabelText('Group name')).toBeNull();
     expect(screen.queryByRole('button', { name: /Create group|Update group/ })).toBeNull();
   });

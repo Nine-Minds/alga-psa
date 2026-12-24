@@ -621,8 +621,8 @@ async function readContracts(
 /**
  * Group names are unique per client, so a group moving onto the target can
  * collide with one already there. Colliding groups are renamed rather than
- * dropped: a moved contact still points at its group, and deleting it would
- * make `getClientContactVisibilityContext` throw for that contact.
+ * dropped: the members move with it, and a membership names the group and the
+ * contact but no client, so it holds after both have moved without a write.
  */
 function planVisibilityGroupRenames(
   sourceGroups: Array<{ group_id: string; name: string }>,

@@ -28,7 +28,7 @@ describe('removeContactGroup', () => {
   it('clears members and audiences before the boards and the group, and reports what it touched', async () => {
     const { trx, writes } = recordingTrx({
       client_portal_visibility_groups: [{ group_id: 'g1' }],
-      contacts: [{ contact_name_id: 'c1' }, { contact_name_id: 'c2' }],
+      client_portal_visibility_group_contacts: [{ contact_name_id: 'c1' }, { contact_name_id: 'c2' }],
       service_request_definitions: [{ definition_id: 'd1', name: 'Laptop', audience }],
     });
 
@@ -38,15 +38,12 @@ describe('removeContactGroup', () => {
     });
 
     expect(writes.map(([verb, table]) => `${verb} ${table}`)).toEqual([
-      'update contacts',
+      'delete client_portal_visibility_group_contacts',
       'update service_request_definitions',
       'delete tag_references',
       'delete client_portal_visibility_group_boards',
       'delete client_portal_visibility_groups',
     ]);
-    // Only the assignment: the composite FK's SET NULL would null `tenant` too.
-    expect(writes[0][2]).toMatchObject({ portal_visibility_group_id: null });
-    expect(writes[0][2]).not.toHaveProperty('tenant');
     expect(JSON.parse(writes[1][2]!.audience)).toEqual({ join: 'or', clauses: [] });
   });
 

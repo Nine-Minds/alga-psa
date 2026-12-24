@@ -11,6 +11,7 @@ import { auditLog, tenantDb } from '@alga-psa/db';
 import { isEnterprise } from '@alga-psa/core';
 import { closeOpenAssignmentsForContact } from './assetAssignmentModel';
 import { clearGroupContactLinksForContact } from './assetGroupContactModel';
+import { removeAllForContact } from './contactGroupMembership';
 import {
   CONTACT_PHONE_CANONICAL_TYPES,
   type ContactPhoneCanonicalType,
@@ -78,6 +79,8 @@ export async function clearContactLinksBeforeDelete(
   // FR-E6: the contact stops being a workspace user; a deleted bundle owner
   // leaves its members unassigned through the checkout engine.
   await clearGroupContactLinksForContact(db, tenant, contactId);
+  // The membership key cascades only where both tables share a distribution state.
+  await removeAllForContact(db, tenant, contactId);
   // FR-C5 / F011: the checkouts and assignments the contact held are closed
   // through the engine (preserving asset status and clearing descendant effective
   // contacts), not deleted — "who had this laptop in March" must survive the
@@ -595,47 +598,41 @@ export interface ContactUpdateOrigin {
 }
 
 /**
- * A contact group belongs to one client, so a contact that changes client leaves it. Call in the same
- * transaction as every `contacts.client_id` write; the removal is recorded in the audit log.
+ * A contact group belongs to one client, so a contact that changes client leaves all its groups. Call in
+ * the same transaction as every `contacts.client_id` write; the removal is recorded in the audit log.
  */
 export async function clearContactGroupForClientChange(
   trx: Knex.Transaction,
   tenant: string,
   change: ContactUpdateOrigin & { contactId: string; previousClientId: string | null; nextClientId: string | null }
-): Promise<{ group_id: string; name: string | null } | null> {
+): Promise<Array<{ group_id: string; name: string }>> {
   const { contactId, previousClientId, nextClientId, actorUserId, source } = change;
-  if (previousClientId === nextClientId) return null;
+  if (previousClientId === nextClientId) return [];
 
-  const contact = await tenantScopedTable(trx, 'contacts', tenant)
-    .where('contact_name_id', contactId)
-    .first('portal_visibility_group_id') as { portal_visibility_group_id: string | null } | undefined;
-  const groupId = contact?.portal_visibility_group_id;
-  if (!groupId) return null;
-
-  const group = await tenantScopedTable(trx, 'client_portal_visibility_groups', tenant)
-    .where('group_id', groupId)
-    .first('name') as { name: string } | undefined;
-  const name = group?.name ?? null;
-
+  // Held until the client change commits, so nobody adds the contact to a group of the old client meanwhile.
   await tenantScopedTable(trx, 'contacts', tenant)
     .where('contact_name_id', contactId)
-    .update({ portal_visibility_group_id: null });
+    .forUpdate()
+    .first('contact_name_id');
+  const removed = await removeAllForContact(trx, tenant, contactId);
+  if (removed.length === 0) return [];
+
   await auditLog(trx, {
     tenant,
     userId: actorUserId,
     operation: 'contact_group_removed_on_client_change',
     tableName: 'contacts',
     recordId: contactId,
-    changedData: { portal_visibility_group_id: { from: groupId, to: null } },
+    changedData: { contact_group_ids: { from: removed.map((group) => group.group_id), to: [] } },
     details: {
-      group_name: name,
+      group_names: removed.map((group) => group.name),
       previous_client_id: previousClientId,
       new_client_id: nextClientId,
       source: source ?? null,
     },
   });
 
-  return { group_id: groupId, name };
+  return removed;
 }
 
 // =============================================================================
@@ -1259,8 +1256,8 @@ export class ContactModel {
       // Moving to another client drops the old manager: a manager never crosses clients.
       (updateData as { manager_contact_id?: string | null }).manager_contact_id = null;
     }
-    const removedGroup = updateData.client_id === undefined
-      ? null
+    const removedGroups = updateData.client_id === undefined
+      ? []
       : await clearContactGroupForClientChange(trx, tenant, {
           ...origin,
           contactId,
@@ -1350,7 +1347,7 @@ export class ContactModel {
       throw new Error('SYSTEM_ERROR: Failed to load contact after update');
     }
 
-    return { ...hydratedContact, removedLocationCount, removedGroup } as IContact;
+    return { ...hydratedContact, removedLocationCount, removedGroups } as IContact;
   }
 
   static async replacePhoneNumbers(

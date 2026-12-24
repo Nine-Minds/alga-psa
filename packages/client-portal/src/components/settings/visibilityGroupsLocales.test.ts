@@ -39,10 +39,10 @@ describe('client portal visibility group locale coverage', () => {
       noBoardsWarning: expect.any(String),
       portalVisibilityNotLimited: expect.any(String),
       deleteMissingError: expect.any(String),
-      assignmentsTitle: expect.any(String),
-      assignmentsDescription: expect.any(String),
-      fullAccess: expect.any(String),
-      assignError: expect.any(String),
+      noMembers: expect.any(String),
+      addMemberLabel: expect.any(String),
+      removeMessage: expect.any(String),
+      memberFailed: expect.any(String),
     });
   });
 

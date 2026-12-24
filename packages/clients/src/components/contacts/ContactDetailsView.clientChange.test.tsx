@@ -13,7 +13,7 @@ const actions = vi.hoisted(() => ({
   getClientById: vi.fn(async () => null),
 }));
 vi.mock('@alga-psa/clients/actions', () => actions);
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
 vi.mock('@alga-psa/ui', () => ({
   useDrawer: () => ({ openDrawer: vi.fn(), goBack: vi.fn() }),
   useClientDrawer: () => null,
@@ -43,7 +43,7 @@ const contact: any = {
 };
 
 async function pickGlobex() {
-  render(<ContactDetailsView initialContact={contact} showInteractions={false} showDocuments={false} />);
+  render(<ContactDetailsView initialContact={contact} showInteractions={false} showDocuments={false} canUpdateContact />);
   fireEvent.click(document.querySelector('#edit-client-btn')!);
   fireEvent.click(await screen.findByText('pick Globex'));
 }
@@ -55,20 +55,20 @@ describe('ContactDetailsView client change', () => {
   });
   afterEach(cleanup);
 
-  it('names the contact group the move removes and saves only after confirmation', async () => {
+  it('names the contact groups the move removes and saves only after confirmation', async () => {
     actions.getContactClientChangeImpact.mockResolvedValue({
-      locationCount: 0, group: { group_id: 'g1', name: 'Approvers', limits_portal_visibility: false },
+      locationCount: 0, groups: [{ group_id: 'g1', name: 'Approvers', limits_portal_visibility: false }],
     });
     await pickGlobex();
 
-    expect(await screen.findByText(/This removes the contact from the group “Approvers”/)).toBeInTheDocument();
+    expect(await screen.findByText(/This removes the contact from its contact groups: Approvers\./)).toBeInTheDocument();
     expect(actions.updateContact).not.toHaveBeenCalled();
     fireEvent.click(document.querySelector('[id$="client-change-confirm-confirm"]')!);
     await waitFor(() => expect(actions.updateContact).toHaveBeenCalledWith(expect.objectContaining({ client_id: 'client-2' })));
   });
 
   it('saves straight away when the move removes nothing', async () => {
-    actions.getContactClientChangeImpact.mockResolvedValue({ locationCount: 0, group: null });
+    actions.getContactClientChangeImpact.mockResolvedValue({ locationCount: 0, groups: [] });
     await pickGlobex();
     await waitFor(() => expect(actions.updateContact).toHaveBeenCalledTimes(1));
     expect(screen.queryByText('Change client?')).toBeNull();

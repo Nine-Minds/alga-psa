@@ -1016,13 +1016,16 @@
       "assignmentHelp": "’n Groep kan beperk watter borde, ondersteuningskaartjies, toestelle en projekte hierdie persoon op die kliënteportaal sien.",
       "managerScopeNote_one": "Die aansig bevat ook die rekords van {{count}} persoon wat aan hierdie bestuurder rapporteer.",
       "managerScopeNote_other": "Die aansig bevat ook die rekords van {{count}} persone wat aan hierdie bestuurder rapporteer.",
-      "assignmentLabel": "Kontakgroep",
-      "assignmentPlaceholder": "Kies ’n kontakgroep",
-      "assignmentUpdated": "Kontakgroep bygewerk",
-      "assignFailed": "Die kontakgroep kon nie toegewys word nie.",
-      "fullAccess": "Geen groep nie (volle portaaltoegang)",
+      "assignmentLabel": "Kontakgroepe",
+      "assignmentUpdated": "Kontakgroepe bygewerk",
+      "assignFailed": "Die kontakgroepe kon nie verander word nie.",
       "notLimited": "nie beperk nie",
-      "manageLink": "Bestuur hierdie kliënt se kontakgroepe"
+      "manageLink": "Bestuur hierdie kliënt se kontakgroepe",
+      "assignmentRules": "Elke groep wat beperk, gee toegang tot sy eie borde met sy eie sigbaarheid van ondersteuningskaartjies, en die groepe vul mekaar aan. Sonder so ’n groep het hierdie persoon volle portaaltoegang.",
+      "noGroups": "Hierdie kliënt het nog geen kontakgroepe nie.",
+      "scopeSummary": "Ondersteuningskaartjies: {{tickets}} · Toestelle: {{devices}} · Projekte: {{projects}}",
+      "scopeSummaryAll": "Alles",
+      "scopeSummaryOwn": "Eie"
     }
   },
   "messages": {
@@ -1068,7 +1071,7 @@
       "title": "Verander kliënt?",
       "message": "Liggings wat ontkoppel sal word: {{count}}. Elke ligging behoort aan ’n spesifieke kliënt en kan dus nie saam met die kontakpersoon oorgedra word nie.",
       "confirm": "Verander kliënt",
-      "groupMessage": "Die kontakpersoon word uit die groep “{{group}}” verwyder. ’n Kontakgroep behoort aan ’n spesifieke kliënt en kan dus nie saam met die kontakpersoon oorgedra word nie."
+      "groupsMessage": "Die kontakpersoon word uit hierdie kontakgroepe verwyder: {{groups}}. ’n Kontakgroep behoort aan ’n spesifieke kliënt en kan dus nie saam met die kontakpersoon oorgedra word nie."
     }
   }
 }

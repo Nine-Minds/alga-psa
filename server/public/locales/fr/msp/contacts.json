@@ -1022,13 +1022,16 @@
       "managerScopeNote_other": "Sa vue inclut aussi les éléments de {{count}} personnes qui lui sont rattachées.",
       "managerScopeNote_few": "Sa vue inclut aussi les éléments de {{count}} personnes qui lui sont rattachées.",
       "managerScopeNote_many": "Sa vue inclut aussi les éléments de {{count}} de personnes qui lui sont rattachées.",
-      "assignmentLabel": "Groupe de contacts",
-      "assignmentPlaceholder": "Sélectionner un groupe de contacts",
-      "assignmentUpdated": "Groupe de contacts mis à jour",
-      "assignFailed": "Impossible d’attribuer le groupe de contacts",
-      "fullAccess": "Aucun groupe (accès complet au portail)",
+      "assignmentLabel": "Groupes de contacts",
+      "assignmentUpdated": "Groupes de contacts mis à jour",
+      "assignFailed": "Impossible de modifier les groupes de contacts",
       "notLimited": "non limité",
-      "manageLink": "Gérer les groupes de contacts de ce client"
+      "manageLink": "Gérer les groupes de contacts de ce client",
+      "assignmentRules": "Chaque groupe restrictif accorde ses propres tableaux avec sa propre visibilité des tickets, et les groupes s’additionnent. Sans groupe restrictif, cette personne a un accès complet au portail.",
+      "noGroups": "Ce client n’a pas encore de groupe de contacts.",
+      "scopeSummary": "Tickets : {{tickets}} · Appareils : {{devices}} · Projets : {{projects}}",
+      "scopeSummaryAll": "Tous",
+      "scopeSummaryOwn": "Propres"
     }
   },
   "messages": {
@@ -1074,7 +1077,7 @@
       "title": "Changer de client ?",
       "message": "Cette action supprime {{count}} lien(s) de site. Les sites appartiennent à un client et ne peuvent pas suivre le contact.",
       "confirm": "Changer de client",
-      "groupMessage": "Cette action retire le contact du groupe « {{group}} ». Les groupes de contacts appartiennent à un client et ne peuvent pas suivre le contact."
+      "groupsMessage": "Cette action retire le contact de ses groupes de contacts : {{groups}}. Les groupes de contacts appartiennent à un client et ne peuvent pas suivre le contact."
     }
   }
 }

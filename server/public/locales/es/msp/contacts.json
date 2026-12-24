@@ -1022,13 +1022,16 @@
       "managerScopeNote_other": "Su vista también incluye los registros de {{count}} personas que dependen de ella.",
       "managerScopeNote_few": "Su vista también incluye los registros de {{count}} personas que dependen de ella.",
       "managerScopeNote_many": "Su vista también incluye los registros de {{count}} de personas que dependen de ella.",
-      "assignmentLabel": "Grupo de contactos",
-      "assignmentPlaceholder": "Seleccione un grupo de contactos",
-      "assignmentUpdated": "Grupo de contactos actualizado",
-      "assignFailed": "No se pudo asignar el grupo de contactos",
-      "fullAccess": "Sin grupo (acceso completo al portal)",
+      "assignmentLabel": "Grupos de contactos",
+      "assignmentUpdated": "Grupos de contactos actualizados",
+      "assignFailed": "No se pudieron cambiar los grupos de contactos",
       "notLimited": "sin límites",
-      "manageLink": "Gestionar los grupos de contactos de este cliente"
+      "manageLink": "Gestionar los grupos de contactos de este cliente",
+      "assignmentRules": "Cada grupo con límites concede sus propios tableros con su propia visibilidad de tickets, y los grupos se suman. Sin ninguno, esta persona tiene acceso completo al portal.",
+      "noGroups": "Este cliente aún no tiene grupos de contactos.",
+      "scopeSummary": "Tickets: {{tickets}} · Dispositivos: {{devices}} · Proyectos: {{projects}}",
+      "scopeSummaryAll": "Todos",
+      "scopeSummaryOwn": "Propios"
     }
   },
   "messages": {
@@ -1074,7 +1077,7 @@
       "title": "¿Cambiar de cliente?",
       "message": "Esto elimina {{count}} vínculo(s) de ubicación. Las ubicaciones pertenecen a un cliente, por lo que no pueden seguir al contacto.",
       "confirm": "Cambiar de cliente",
-      "groupMessage": "Esto quita el contacto del grupo «{{group}}». Los grupos de contactos pertenecen a un cliente, por lo que no pueden seguir al contacto."
+      "groupsMessage": "Esto quita el contacto de sus grupos de contactos: {{groups}}. Los grupos de contactos pertenecen a un cliente, por lo que no pueden seguir al contacto."
     }
   }
 }

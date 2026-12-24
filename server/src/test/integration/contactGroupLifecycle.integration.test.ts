@@ -1,11 +1,12 @@
 /**
  * Contact groups against the migrated schema: the MSP actions, group delete, client delete through every
- * path, and a contact leaving its group when it changes client. Nothing may keep pointing at a group
+ * path, and a contact leaving its groups when it changes client. Nothing may keep pointing at a group
  * that is gone.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
+import { contactGroupIds, setContactGroups } from '../../../test-utils/contactGroups';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { createTenant, createUser } from '../../../test-utils/testDataFactory';
 
@@ -33,11 +34,16 @@ vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 
 import { runWithTenant, tenantDb, withTransaction } from '@alga-psa/db';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
-import { ContactModel, clearContactGroupForClientChange } from '@alga-psa/shared/models/contactModel';
+import { ContactModel, clearContactGroupForClientChange, deleteContactCascade } from '@alga-psa/shared/models/contactModel';
 import { getClientContactVisibilityContext } from '@alga-psa/tickets/lib/clientPortalVisibility.server';
 import * as groups from '../../../../packages/clients/src/actions/contactGroupActions';
 import * as portalGroups from '../../../../packages/client-portal/src/actions/client-portal-actions/visibilityGroupActions';
-import { getContactClientChangeImpact, updateContactsForClient } from '../../../../packages/clients/src/actions/contact-actions/contactActions';
+import {
+  getContactClientChangeImpact,
+  getContactGroupIdsForContact,
+  setContactGroupsForContact,
+  updateContactsForClient,
+} from '../../../../packages/clients/src/actions/contact-actions/contactActions';
 import { deleteClient } from '../../../../packages/clients/src/actions/clientActions';
 import { ClientService } from '../../lib/api/services/ClientService';
 import { ContactService } from '../../lib/api/services/ContactService';
@@ -55,9 +61,10 @@ async function insertClient(name = 'Client'): Promise<string> {
   await table('clients').insert({ tenant: state.tenant, client_id, client_name: `${name} ${client_id.slice(0, 8)}`, billing_cycle: 'monthly', is_tax_exempt: false, is_inactive: false });
   return client_id;
 }
-async function insertContact(client_id: string | null, group_id: string | null = null): Promise<string> {
+async function insertContact(client_id: string | null, ...groupIds: string[]): Promise<string> {
   const contact_name_id = uuidv4();
-  await table('contacts').insert({ tenant: state.tenant, contact_name_id, client_id, full_name: `Contact ${contact_name_id.slice(0, 8)}`, email: `${contact_name_id}@example.com`, portal_visibility_group_id: group_id });
+  await table('contacts').insert({ tenant: state.tenant, contact_name_id, client_id, full_name: `Contact ${contact_name_id.slice(0, 8)}`, email: `${contact_name_id}@example.com` });
+  await setContactGroups(db, state.tenant, contact_name_id, ...groupIds);
   return contact_name_id;
 }
 async function insertBoard(): Promise<string> {
@@ -84,12 +91,12 @@ async function insertForm(name: string, audience: object): Promise<string> {
 const inGroups = (...value: string[]) => ({ path: 'contact.group.id', operator: 'in' as const, value });
 const forClient = (id: string) => ({ path: 'client.id', operator: 'in' as const, value: [id] });
 const audienceOf = async (definition_id: string) => (await table('service_request_definitions').where({ definition_id }).first('audience')).audience;
-const groupOf = async (contact_name_id: string) => (await table('contacts').where({ contact_name_id }).first('portal_visibility_group_id')).portal_visibility_group_id;
+const groupsOf = (contact_name_id: string) => contactGroupIds(db, state.tenant, contact_name_id);
 
 async function expectNothingPointsAt(groupId: string) {
   expect(await table(GROUPS).where({ group_id: groupId })).toEqual([]);
   expect(await table(GROUP_BOARDS).where({ group_id: groupId })).toEqual([]);
-  expect(await table('contacts').where({ portal_visibility_group_id: groupId })).toEqual([]);
+  expect(await table('client_portal_visibility_group_contacts').where({ group_id: groupId })).toEqual([]);
   const forms = await table('service_request_definitions').select('audience');
   expect(JSON.stringify(forms)).not.toContain(groupId);
 }
@@ -160,32 +167,88 @@ describe('contact group lifecycle (migrated database)', () => {
   });
 
   describe('members and permissions', () => {
-    it('adds and removes members, and moves one from another group only once confirmed', async () => {
+    it('adds a contact to several groups, and removing it from one keeps the others', async () => {
       const client = await insertClient();
-      const first = await insertGroup(client);
-      const second = await insertGroup(client);
+      const [first, second] = [await insertGroup(client), await insertGroup(client)].sort();
       const contact = await insertContact(client);
 
       expect(await groups.addContactToGroup(first, contact)).toEqual({ ok: true });
-      expect(await groups.addContactToGroup(second, contact)).toMatchObject({
-        ok: false, code: 'ALREADY_IN_GROUP', currentGroup: { group_id: first, limits_portal_visibility: true },
+      expect(await groups.addContactToGroup(second, contact)).toEqual({ ok: true });
+      expect(await groups.addContactToGroup(second, contact)).toEqual({ ok: true });
+      expect(await groupsOf(contact)).toEqual([first, second]);
+      expect(await groups.getClientContactGroupOptions(client)).toMatchObject({
+        contacts: [{ contact_name_id: contact, group_ids: expect.arrayContaining([first, second]) }],
       });
-      expect(await groupOf(contact)).toBe(first);
-      expect(await groups.addContactToGroup(second, contact, { confirmMove: true })).toEqual({ ok: true });
-      expect(await groupOf(contact)).toBe(second);
 
-      // A stale screen removing from the old group must not take the contact out of the new one.
       await groups.removeContactFromGroup(first, contact);
-      expect(await groupOf(contact)).toBe(second);
+      expect(await groupsOf(contact)).toEqual([second]);
       await groups.removeContactFromGroup(second, contact);
-      expect(await groupOf(contact)).toBeNull();
+      expect(await groupsOf(contact)).toEqual([]);
+    });
+
+    it('T031: the groups set on a contact decide at once what it sees in the portal', async () => {
+      const client = await insertClient();
+      const [boardOne, boardTwo] = [await insertBoard(), await insertBoard()];
+      const all = await insertGroup(client, [boardOne]);
+      const own = await insertGroup(client, [boardTwo], { ticket_scope: 'contact' });
+      const contact = await insertContact(client, all);
+      const visibility = () => db.transaction((trx) => getClientContactVisibilityContext(trx, state.tenant, contact));
+      expect(await visibility()).toMatchObject({ visibleBoardIds: [boardOne], effectiveTicketScope: 'client' });
+
+      expect(await setContactGroupsForContact(contact, [all, own])).toBeUndefined();
+      const both = await visibility();
+      expect([...both.visibleBoardIds!].sort()).toEqual([boardOne, boardTwo].sort());
+      expect(both).toMatchObject({ effectiveTicketScope: 'contact', wholeClientBoardIds: [boardOne] });
+      expect((await getContactGroupIdsForContact(contact) as { group_ids: string[] }).group_ids.sort()).toEqual([all, own].sort());
+
+      expect(await setContactGroupsForContact(contact, [own])).toBeUndefined();
+      expect(await visibility()).toMatchObject({ visibleBoardIds: [boardTwo], effectiveTicketScope: 'contact' });
+
+      const foreign = await insertGroup(await insertClient());
+      expect(await setContactGroupsForContact(contact, [own, foreign]))
+        .toMatchObject({ messageKey: 'msp/contacts:errors.contact.assignedGroupInvalid' });
+      expect(await groupsOf(contact)).toEqual([own]);
+      expect(await setContactGroupsForContact(contact, [])).toBeUndefined();
+      expect(await visibility()).toMatchObject({ visibleBoardIds: null, visibilityGroupIds: [] });
+    });
+
+    it('a stored membership in a group of another client neither grants nor restricts', async () => {
+      const foreign = await insertGroup(await insertClient(), [await insertBoard()], { ticket_scope: 'contact' });
+      const contact = await insertContact(await insertClient(), foreign);
+      expect(await db.transaction((trx) => getClientContactVisibilityContext(trx, state.tenant, contact)))
+        .toMatchObject({ visibleBoardIds: null, visibilityGroupIds: [], effectiveTicketScope: 'client' });
+      expect(await getContactGroupIdsForContact(contact)).toEqual({ group_ids: [] });
+    });
+
+    it('a client admin of the portal adds and removes members of its own client', async () => {
+      const client = await insertClient();
+      const [first, second] = [await insertGroup(client), await insertGroup(client)].sort();
+      const contact = await insertContact(client, first);
+      const admin = await insertContact(client);
+      const stranger = await insertContact(await insertClient());
+      await table('contacts').where({ contact_name_id: admin }).update({ is_client_admin: true });
+      const staff = state.user;
+      state.user = { ...staff, user_type: 'client', contact_id: admin };
+      try {
+        expect(await portalGroups.addClientPortalVisibilityGroupMember({ groupId: second, contactId: contact })).toBeUndefined();
+        expect(await groupsOf(contact)).toEqual([first, second]);
+        expect(await portalGroups.getClientPortalVisibilityContacts()).toEqual(expect.arrayContaining([
+          expect.objectContaining({ contact_name_id: contact, group_ids: expect.arrayContaining([first, second]) }),
+        ]));
+        expect(await portalGroups.removeClientPortalVisibilityGroupMember({ groupId: first, contactId: contact })).toBeUndefined();
+        expect(await groupsOf(contact)).toEqual([second]);
+        expect(await portalGroups.addClientPortalVisibilityGroupMember({ groupId: first, contactId: stranger })).toHaveProperty('permissionError');
+        expect(await groupsOf(stranger)).toEqual([]);
+      } finally {
+        state.user = staff;
+      }
     });
 
     it('never adds a contact of another client', async () => {
       const group = await insertGroup(await insertClient());
       const stranger = await insertContact(await insertClient());
       expect(await groups.addContactToGroup(group, stranger)).toMatchObject({ messageKey: 'msp/contacts:errors.contact.notFound' });
-      expect(await groupOf(stranger)).toBeNull();
+      expect(await groupsOf(stranger)).toEqual([]);
     });
 
     it('view-only staff can list groups and change nothing', async () => {
@@ -206,7 +269,7 @@ describe('contact group lifecycle (migrated database)', () => {
         groups.addContactToGroup(group, contact),
         groups.removeContactFromGroup(group, contact),
       ]) expect(await attempt).toHaveProperty('permissionError');
-      expect(await groupOf(contact)).toBe(group);
+      expect(await groupsOf(contact)).toEqual([group]);
 
       state.denied.add('contact:read');
       expect(await groups.listClientContactGroups(client)).toHaveProperty('permissionError');
@@ -218,7 +281,7 @@ describe('contact group lifecycle (migrated database)', () => {
       const client = await insertClient();
       const group = await insertGroup(client, [await insertBoard()]);
       const kept = await insertGroup(client);
-      const member = await insertContact(client, group);
+      const member = await insertContact(client, group, kept);
       const bystander = await insertContact(client, kept);
       const onlyThis = await insertForm('A only this group', { join: 'or', clauses: [inGroups(group)] });
       const mixed = await insertForm('B mixed', { join: 'or', clauses: [inGroups(group, kept)] });
@@ -235,14 +298,15 @@ describe('contact group lifecycle (migrated database)', () => {
           ],
         },
       });
-      expect(await groupOf(member)).toBe(group);
+      expect(await groupsOf(member)).toEqual([group, kept].sort());
 
       expect(await groups.deleteClientContactGroup(group, { confirmed: true })).toEqual({ ok: true });
 
       await expectNothingPointsAt(group);
-      expect(await groupOf(member)).toBeNull();
+      // Only this group goes: the member keeps its other one.
+      expect(await groupsOf(member)).toEqual([kept]);
       expect(await table('contacts').where({ contact_name_id: member }).first('client_id')).toEqual({ client_id: client });
-      expect(await groupOf(bystander)).toBe(kept);
+      expect(await groupsOf(bystander)).toEqual([kept]);
       // Offered to nobody, never to everybody.
       expect(await audienceOf(onlyThis)).toEqual({ join: 'or', clauses: [] });
       expect(await audienceOf(mixed)).toEqual({ join: 'or', clauses: [inGroups(kept)] });
@@ -251,7 +315,7 @@ describe('contact group lifecycle (migrated database)', () => {
         .toMatchObject({ user_id: state.user.user_id, changed_data: { removed_contact_ids: [member] } });
     });
 
-    // Contacts moved before a move cleared the group still point at the old client's group.
+    // A row that no write path leaves behind: the contact is of another client than the group.
     it('never names a contact that now belongs to another client, and still clears it', async () => {
       const client = await insertClient();
       const group = await insertGroup(client);
@@ -276,7 +340,7 @@ describe('contact group lifecycle (migrated database)', () => {
         state.user = staff;
       }
       await expectNothingPointsAt(group);
-      expect(await groupOf(stray)).toBeNull();
+      expect(await groupsOf(stray)).toEqual([]);
     });
 
     it('deletes an unused group without asking', async () => {
@@ -327,43 +391,45 @@ describe('contact group lifecycle (migrated database)', () => {
     const member = async () => {
       const from = await insertClient('From');
       const to = await insertClient('To');
-      const group = await insertGroup(from);
-      return { from, to, group, contact: await insertContact(from, group) };
+      const held = [await insertGroup(from), await insertGroup(from)].sort();
+      return { from, to, held, contact: await insertContact(from, ...held) };
     };
 
-    it('tells the UI which group the move removes', async () => {
-      const { contact, group } = await member();
-      expect(await getContactClientChangeImpact(contact)).toMatchObject({ locationCount: 0, group: { group_id: group } });
+    it('tells the UI which groups the move removes', async () => {
+      const { contact, held } = await member();
+      const impact = await getContactClientChangeImpact(contact) as { locationCount: number; groups: Array<{ group_id: string }> };
+      expect(impact.locationCount).toBe(0);
+      expect(impact.groups.map((group) => group.group_id).sort()).toEqual(held);
     });
 
-    it('the model clears the group and records who, from where and to where', async () => {
-      const { from, to, group, contact } = await member();
+    it('the model clears every group and records who, from where and to where', async () => {
+      const { from, to, held, contact } = await member();
       const updated = await withTransaction(db, (trx) =>
         ContactModel.updateContact(contact, { client_id: to }, state.tenant, trx, { actorUserId: state.user.user_id, source: 'ui' }));
 
-      expect((updated as any).removedGroup).toMatchObject({ group_id: group });
-      expect(await groupOf(contact)).toBeNull();
+      expect((updated as any).removedGroups.map((group: any) => group.group_id).sort()).toEqual(held);
+      expect(await groupsOf(contact)).toEqual([]);
       expect(await auditOf(contact)).toEqual([expect.objectContaining({
         user_id: state.user.user_id,
-        changed_data: { portal_visibility_group_id: { from: group, to: null } },
+        changed_data: { contact_group_ids: { from: expect.arrayContaining(held), to: [] } },
         details: expect.objectContaining({ previous_client_id: from, new_client_id: to, source: 'ui' }),
       })]);
     });
 
     it('keeps the group when the client does not change', async () => {
-      const { from, group, contact } = await member();
+      const { from, held, contact } = await member();
       await withTransaction(db, async (trx) => {
         await ContactModel.updateContact(contact, { client_id: from, role: 'CFO' }, state.tenant, trx);
         await ContactModel.updateContact(contact, { role: 'CEO' }, state.tenant, trx);
       });
-      expect(await groupOf(contact)).toBe(group);
+      expect(await groupsOf(contact)).toEqual(held);
       expect(await auditOf(contact)).toEqual([]);
     });
 
     it('losing the client altogether clears it too', async () => {
       const { contact } = await member();
       await withTransaction(db, (trx) => ContactModel.updateContact(contact, { client_id: null } as any, state.tenant, trx));
-      expect(await groupOf(contact)).toBeNull();
+      expect(await groupsOf(contact)).toEqual([]);
     });
 
     it('the REST service clears it and names itself as the source', async () => {
@@ -371,22 +437,22 @@ describe('contact group lifecycle (migrated database)', () => {
       const service = new ContactService();
       vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: db });
       await service.update(contact, { client_id: to } as any, serviceContext());
-      expect(await groupOf(contact)).toBeNull();
+      expect(await groupsOf(contact)).toEqual([]);
       expect((await auditOf(contact).first()).details).toMatchObject({ source: 'rest_api' });
     });
 
-    it('a bulk move clears the group of every member and records it; other bulk edits keep it', async () => {
-      const { from, to, group, contact } = await member();
-      const second = await insertContact(from, group);
+    it('a bulk move clears the groups of every member and records it; other bulk edits keep it', async () => {
+      const { from, to, held, contact } = await member();
+      const second = await insertContact(from, held[0]);
       const ungrouped = await insertContact(from);
 
       await updateContactsForClient(from, { role: 'CFO' });
-      expect(await groupOf(contact)).toBe(group);
+      expect(await groupsOf(contact)).toEqual(held);
 
       await updateContactsForClient(from, { client_id: to });
       for (const id of [contact, second]) {
-        expect(await table('contacts').where({ contact_name_id: id }).first('client_id', 'portal_visibility_group_id'))
-          .toEqual({ client_id: to, portal_visibility_group_id: null });
+        expect(await table('contacts').where({ contact_name_id: id }).first('client_id')).toEqual({ client_id: to });
+        expect(await groupsOf(id)).toEqual([]);
         expect(await auditOf(id)).toEqual([expect.objectContaining({
           user_id: state.user.user_id,
           details: expect.objectContaining({ previous_client_id: from, new_client_id: to, source: 'bulk_update' }),
@@ -396,13 +462,22 @@ describe('contact group lifecycle (migrated database)', () => {
     });
 
     it('a rolled-back move leaves the group and no record', async () => {
-      const { from, to, group, contact } = await member();
+      const { from, to, held, contact } = await member();
       await expect(withTransaction(db, async (trx) => {
         await clearContactGroupForClientChange(trx, state.tenant, { contactId: contact, previousClientId: from, nextClientId: to });
         throw new Error('later step failed');
       })).rejects.toThrow('later step failed');
-      expect(await groupOf(contact)).toBe(group);
+      expect(await groupsOf(contact)).toEqual(held);
       expect(await auditOf(contact)).toEqual([]);
     });
+  });
+
+  it('deleting a contact takes its memberships with it', async () => {
+    const client = await insertClient();
+    const group = await insertGroup(client);
+    const contact = await insertContact(client, group);
+    await withTransaction(db, (trx) => deleteContactCascade(trx, state.tenant, contact, { deleteTags: async () => undefined }));
+    expect(await groupsOf(contact)).toEqual([]);
+    expect(await table(GROUPS).where({ group_id: group })).toHaveLength(1);
   });
 });

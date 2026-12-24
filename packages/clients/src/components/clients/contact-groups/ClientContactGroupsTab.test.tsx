@@ -60,12 +60,12 @@ const limited = {
   boards: [{ board_id: 'b-support', board_name: 'Support' }, { board_id: 'b-retired', board_name: 'Retired' }],
   members: [{ contact_name_id: 'c-tin', full_name: 'Tin Man', email: null, is_inactive: false }],
 };
-const contact = (id: string, full_name: string, group_id: string | null) =>
-  ({ contact_name_id: id, full_name, email: null, is_inactive: false, group_id });
+const contact = (id: string, full_name: string, ...group_ids: string[]) =>
+  ({ contact_name_id: id, full_name, email: null, is_inactive: false, group_ids });
 
 const byId = (id: string) => document.getElementById(id) as HTMLElement | null;
 const click = (id: string) => fireEvent.click(byId(id)!);
-const NO_TICKETS = 'Members of this group will see no tickets in the client portal.';
+const NO_TICKETS = 'This group shows its members no tickets in the client portal.';
 
 async function renderTab() {
   render(<ClientContactGroupsTab clientId="client-1" />);
@@ -77,7 +77,7 @@ beforeEach(() => {
   actions.listClientContactGroups.mockResolvedValue({ canManage: true, groups: [named, limited] });
   actions.getClientContactGroupOptions.mockResolvedValue({
     boards: [{ board_id: 'b-support', board_name: 'Support' }, { board_id: 'b-hr', board_name: 'HR' }],
-    contacts: [contact('c-dorothy', 'Dorothy Gale', 'g-named'), contact('c-tin', 'Tin Man', 'g-limited'), contact('c-toto', 'Toto', null)],
+    contacts: [contact('c-dorothy', 'Dorothy Gale', 'g-named'), contact('c-tin', 'Tin Man', 'g-limited'), contact('c-toto', 'Toto')],
   });
   actions.createClientContactGroup.mockResolvedValue({ group_id: 'g-new' });
   actions.updateClientContactGroup.mockResolvedValue({ group_id: 'g-limited' });
@@ -162,7 +162,7 @@ describe('ClientContactGroupsTab', () => {
     expect(screen.getByText(new RegExp(`${NO_TICKETS} This affects 1 member\\.`))).toBeInTheDocument();
 
     click('client-contact-groups-limit-portal-switch');
-    expect(screen.getByText('1 member gets full access in the client portal when you save.')).toBeInTheDocument();
+    expect(screen.getByText('1 member gets full access in the client portal when you save, unless another group limits them.')).toBeInTheDocument();
     click('client-contact-groups-form-save-button');
     await waitFor(() => expect(actions.updateClientContactGroup).toHaveBeenCalledWith('g-limited', {
       name: 'Night shift', description: null, limitsPortalVisibility: false,
@@ -179,31 +179,17 @@ describe('ClientContactGroupsTab', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
-  it('adds a contact without a group straight away', async () => {
+  it('adds a contact straight away, whatever other groups it is in', async () => {
     await renderTab();
     click('client-contact-groups-members-toggle-g-named');
     const select = screen.getByLabelText('Add a contact');
     expect(within(select).queryByText('Dorothy Gale')).toBeNull();
-    fireEvent.change(select, { target: { value: 'c-toto' } });
+    fireEvent.change(select, { target: { value: 'c-tin' } });
     click('client-contact-groups-add-member-button-g-named');
 
-    await waitFor(() => expect(actions.addContactToGroup).toHaveBeenCalledWith('g-named', 'c-toto', { confirmMove: false }));
+    await waitFor(() => expect(actions.addContactToGroup).toHaveBeenCalledWith('g-named', 'c-tin'));
     await waitFor(() => expect(actions.listClientContactGroups).toHaveBeenCalledTimes(2));
-  });
-
-  it('names the current group and asks before moving a contact', async () => {
-    actions.addContactToGroup.mockResolvedValueOnce({
-      ok: false, code: 'ALREADY_IN_GROUP', currentGroup: { group_id: 'g-limited', name: 'Night shift', limits_portal_visibility: true },
-    });
-    await renderTab();
-    click('client-contact-groups-members-toggle-g-named');
-    fireEvent.change(screen.getByLabelText('Add a contact'), { target: { value: 'c-tin' } });
-    click('client-contact-groups-add-member-button-g-named');
-
-    expect(await screen.findByText(/Tin Man is already in the group “Night shift”/)).toHaveTextContent('This also changes what they see in the client portal.');
-    expect(actions.addContactToGroup).toHaveBeenCalledTimes(1);
-    click('client-contact-groups-move-dialog-confirm');
-    await waitFor(() => expect(actions.addContactToGroup).toHaveBeenLastCalledWith('g-named', 'c-tin', { confirmMove: true }));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('removes a member at once, but asks first when that gives them full portal access', async () => {
@@ -215,7 +201,7 @@ describe('ClientContactGroupsTab', () => {
 
     click('client-contact-groups-members-toggle-g-limited');
     click('client-contact-groups-remove-member-c-tin');
-    expect(await screen.findByText(/Tin Man leaves this group and goes back to full access/)).toBeInTheDocument();
+    expect(await screen.findByText(/Tin Man leaves this group\. If no other group limits them/)).toBeInTheDocument();
     expect(actions.removeContactFromGroup).toHaveBeenCalledTimes(1);
     click('client-contact-groups-remove-member-dialog-confirm');
     await waitFor(() => expect(actions.removeContactFromGroup).toHaveBeenLastCalledWith('g-limited', 'c-tin'));
