@@ -5,6 +5,7 @@ import { PartialBlock } from '@blocknote/core';
 import { ServiceAuthorBadge } from '@enterprise/components/service-principals/ServiceAuthorBadge';
 import { ViaPrincipalLabel } from '@enterprise/components/service-principals/ViaPrincipalLabel';
 import { RichTextViewer, TextEditor } from '@alga-psa/ui/editor';
+import { hasNestedContentInTrailingPlaceholders } from '@alga-psa/ui/editor/TextEditor';
 import { Pencil, Trash, Lock, CheckCircle, Check, Cog, Copy, CornerUpLeft, MessageCircle, SmilePlus } from 'lucide-react';
 import UserAvatar from '@alga-psa/ui/components/UserAvatar';
 import ContactAvatar from '@alga-psa/ui/components/ContactAvatar';
@@ -436,7 +437,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
           {...withDataAutomationId({ id: `${commentId}-text-editor` })}
           roomName={`ticket-${ticketId}-comment-${currentComment.comment_id}`}
           initialContent={editedContent}
-          preserveNestedContent
+          preserveNestedContent={hasNestedContentInTrailingPlaceholders(displayContent)}
           onContentChange={handleContentChange}
           searchMentions={searchUsersForMentions}
           uploadFile={uploadFile}
@@ -467,6 +468,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
     commentId,
     ticketId,
     editedContent,
+    displayContent,
     handleContentChange,
     handleSave,
     onClose,

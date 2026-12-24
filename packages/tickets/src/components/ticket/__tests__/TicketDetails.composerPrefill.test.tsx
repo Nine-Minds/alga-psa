@@ -375,6 +375,38 @@ const inlineText = (text: string) => [{ type: 'text', text, styles: {} }];
 const parentLines = ['First line', 'Second line'] as const;
 
 describe.each(['entry', 'grid'] as const)('TicketDetails %s saved prefill round trip', (layout) => {
+  it('keeps ordinary comment edits on the default placeholder path', async () => {
+    const saved: IComment = {
+      tenant: ticket.tenant,
+      ticket_id: ticket.ticket_id,
+      comment_id: 'ordinary-comment',
+      user_id: 'user-1',
+      author_type: 'internal',
+      created_at: ticket.entered_at,
+      note: JSON.stringify([
+        { id: 'intro', type: 'paragraph', content: inlineText('Ordinary note') },
+        {
+          id: 'parent', type: 'paragraph', content: inlineText('Parent text'),
+          children: [{ id: 'child', type: 'paragraph', content: inlineText('Existing child') }],
+        },
+      ]),
+    };
+    const comment = setup(layout, saved);
+    const editButton = () => document.getElementById('edit-comment-ordinary-comment-button');
+    await waitFor(() => expect(editButton()).toBeInTheDocument());
+    fireEvent.click(editButton()!);
+    await waitFor(() => expect(comment.editor()).toBeInTheDocument());
+    const editor = getEditor()!;
+    expect(editor.getBlock('child')).toBeDefined();
+    act(() => { editor.updateBlock('parent', { content: ' \t ' }); });
+    await act(async () => { fireEvent.click(document.getElementById('ordinary-comment-save-btn')!); });
+
+    expect(comment.updateComment).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(comment.updateComment.mock.calls[0][1].note!)).toEqual([
+      expect.objectContaining({ id: 'intro', content: inlineText('Ordinary note') }),
+    ]);
+  });
+
   describe.each(['closed', 'mounted'] as const)('from a %s composer', (state) => {
     async function prefillAndEdit(content: PartialBlock[]) {
       const composer = setup(layout);
@@ -488,6 +520,22 @@ describe.each(['entry', 'grid'] as const)('TicketDetails %s saved prefill round 
         expect(firstLine.compareDocumentPosition(lastLine)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
         expect(lastLine.compareDocumentPosition(children[0])).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
       });
+    });
+
+    it('can submit a multiline parent before any edit without duplicating its child on reload', async () => {
+      const { composer } = await prefillAndEdit([{
+        id: 'parent', type: 'paragraph', content: parentLines.join('\n'),
+        children: [{ id: 'child', type: 'paragraph', content: 'Original nested text' }],
+      }]);
+
+      const { saved } = await submitAndReload(composer);
+      expect(JSON.parse(saved.note!)).toEqual([
+        expect.objectContaining({ content: inlineText(parentLines[0]), children: [] }),
+        expect.objectContaining({ content: inlineText(parentLines[1]), children: [
+          expect.objectContaining({ id: 'child', content: inlineText('Original nested text') }),
+        ] }),
+      ]);
+      await waitFor(() => expect(commentBody().getAllByText('Original nested text')).toHaveLength(1));
     });
   });
 });

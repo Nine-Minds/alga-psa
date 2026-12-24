@@ -918,6 +918,7 @@ export function BentoTimelineTile({
         initialContent={composerState.pendingContent ?? DEFAULT_BLOCK}
         preserveInitialBlocks={composerState.pendingContent !== null}
         preserveNestedContent={composerState.isPrefilled}
+        preserveChildSubtrees={composerState.isPrefilled}
         editorRef={composeEditorRef}
         onContentChange={onEditorContentChange}
         searchMentions={searchUsersForMentions}

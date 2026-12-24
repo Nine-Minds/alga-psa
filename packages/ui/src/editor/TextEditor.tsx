@@ -86,6 +86,8 @@ interface TextEditorProps {
   preserveInitialBlocks?: boolean;
   /** Keep a trailing parent with meaningful descendants when loading content and reporting edits. */
   preserveNestedContent?: boolean;
+  /** Keep the children on one line when a multiline block is split. */
+  preserveChildSubtrees?: boolean;
   onContentChange?: (blocks: PartialBlock[]) => void;
   children?: React.ReactNode;
   editorRef?: MutableRefObject<BlockNoteEditor<any, any, any> | null>;
@@ -194,6 +196,17 @@ const blockHasContent = (block: PartialBlock): boolean => {
   return false;
 };
 
+function isEmptyPlaceholderBlock(block: PartialBlock): boolean {
+  return typeof block?.type === 'string' && PLACEHOLDER_PRONE_BLOCK_TYPES.has(block.type) && !blockHasContent(block);
+}
+
+export function hasNestedContentInTrailingPlaceholders(blocks: PartialBlock[]): boolean {
+  for (let i = blocks.length - 1; i >= 0 && isEmptyPlaceholderBlock(blocks[i]); i--) {
+    if (hasMeaningfulDescendants(blocks[i])) return true;
+  }
+  return false;
+}
+
 /**
  * Strip trailing empty placeholder-prone blocks (paragraph, heading, list
  * items, code, quote). Leaves media and tables alone — those are intentional
@@ -207,10 +220,7 @@ export function trimTrailingPlaceholderBlocks(
   let i = blocks.length - 1;
   while (i >= 0) {
     const block = blocks[i];
-    const isTrimmable =
-      typeof block.type === 'string' && PLACEHOLDER_PRONE_BLOCK_TYPES.has(block.type);
-    if (!isTrimmable) break;
-    if (blockHasContent(block) || (preserveNestedContent && hasMeaningfulDescendants(block))) break;
+    if (!isEmptyPlaceholderBlock(block) || (preserveNestedContent && hasMeaningfulDescendants(block))) break;
     i--;
   }
   return i >= 0 ? blocks.slice(0, i + 1) : [];
@@ -233,6 +243,7 @@ export default function TextEditor({
   initialContent: propInitialContent,
   preserveInitialBlocks = false,
   preserveNestedContent = false,
+  preserveChildSubtrees = false,
   onContentChange,
   children,
   editorRef,
@@ -293,7 +304,7 @@ export default function TextEditor({
     if (preserveInitialBlocks) return blocks;
 
     const trimmed = trimTrailingPlaceholderBlocks(
-      splitEmbeddedNewlineBlocks(blocks),
+      splitEmbeddedNewlineBlocks(blocks, { preserveChildSubtrees }),
       { preserveNestedContent },
     );
     return trimmed.length > 0 ? trimmed : DEFAULT_BLOCK;
@@ -616,7 +627,7 @@ export default function TextEditor({
         // Normalize any text items carrying raw "\n" (multi-line paste,
         // programmatic inserts) into separate blocks before saving.
         const trimmed = trimTrailingPlaceholderBlocks(
-          splitEmbeddedNewlineBlocks(editor.document as PartialBlock[]),
+          splitEmbeddedNewlineBlocks(editor.document as PartialBlock[], { preserveChildSubtrees }),
           { preserveNestedContent },
         );
         onContentChange((trimmed.length > 0 ? trimmed : DEFAULT_BLOCK) as any);
@@ -625,7 +636,7 @@ export default function TextEditor({
 
     const cleanup = editor.onChange(handleChange);
     return cleanup;
-  }, [editor, onContentChange, preserveNestedContent]);
+  }, [editor, onContentChange, preserveChildSubtrees, preserveNestedContent]);
 
   const snippetButton = snippets ? (
     <Button

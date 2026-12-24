@@ -4,6 +4,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import type { MutableRefObject } from 'react';
 import type { PartialBlock } from '@blocknote/core';
 import { dateToWallTimeString, getUserTimeZone, zonedWallTimeToUtc } from '@alga-psa/core';
+import { splitEmbeddedNewlineBlocks } from '@alga-psa/formatting/normalizeBlocks';
 import { hasEditorContent, type EditorContentBlock } from '@alga-psa/ui/editor/hasEditorContent';
 import { audienceIsInternal, nativeComposerAudiences, type ComposerAudience } from '../CommentAudienceControl';
 import { useCommentEmailRecipientsDraft, type CommentEmailRecipientsPayload } from '../CommentEmailRecipientsControl';
@@ -278,8 +279,11 @@ export function useComposerPrefill({ composer, readOnly, hasContent, resolutionO
       }
       c.setIsPrefilled(true);
       latest.current.hasContent = hasDraft;
-      // Give the host the same empty draft it receives when the editor is cleared.
-      changed(hasDraft ? content : DEFAULT_BLOCK, hasDraft);
+      // The draft can be submitted before the first editor transaction.
+      const submitContent = hasDraft ? content.flatMap((block) => block.children?.length
+        ? splitEmbeddedNewlineBlocks([block], { preserveChildSubtrees: true })
+        : [block]) : DEFAULT_BLOCK;
+      changed(submitContent, hasDraft);
       return { ok: true };
     },
     isOpen: () => latest.current.composer.isOpen,

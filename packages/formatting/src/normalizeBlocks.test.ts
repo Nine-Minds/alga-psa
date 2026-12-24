@@ -49,6 +49,16 @@ describe('splitEmbeddedNewlineBlocks', () => {
     expect((result[1].content as any[])[0].text).toBe('next line');
   });
 
+  it('retains the default child placement for ordinary multiline blocks', () => {
+    const children: PartialBlock[] = [{ id: 'child', type: 'paragraph', content: 'Child' }];
+    const result = splitEmbeddedNewlineBlocks([{
+      type: 'paragraph', children, content: [{ type: 'text', text: 'First\nSecond\n', styles: {} }],
+    }]);
+
+    expect(result).toHaveLength(3);
+    for (const line of result) expect(line.children).toBe(children);
+  });
+
   it('keeps one original child subtree after all lines of a split parent', () => {
     const children: PartialBlock[] = [{
       id: 'child', type: 'paragraph', content: 'Child', children: [
@@ -62,7 +72,7 @@ describe('splitEmbeddedNewlineBlocks', () => {
       children,
     }, following];
 
-    const result = splitEmbeddedNewlineBlocks(blocks);
+    const result = splitEmbeddedNewlineBlocks(blocks, { preserveChildSubtrees: true });
     expect(result).toHaveLength(3);
     expect(result[0].children).toEqual([]);
     expect(result[1].children).toBe(children);
@@ -71,14 +81,14 @@ describe('splitEmbeddedNewlineBlocks', () => {
       [{ type: 'text', text: 'First line', styles: { bold: true } }],
       [{ type: 'text', text: 'Second line', styles: { bold: true } }],
     ]);
-    expect(splitEmbeddedNewlineBlocks(result)).toBe(result);
+    expect(splitEmbeddedNewlineBlocks(result, { preserveChildSubtrees: true })).toBe(result);
   });
 
   it('keeps children on the last meaningful line when placeholder lines follow it', () => {
     const children: PartialBlock[] = [{ id: 'child', type: 'paragraph', content: 'Child' }];
     const result = splitEmbeddedNewlineBlocks([{
       type: 'paragraph', children, content: [{ type: 'text', text: 'First\nSecond\n \n', styles: {} }],
-    }]);
+    }], { preserveChildSubtrees: true });
 
     expect(result.map((block) => block.children)).toEqual([[], children, [], []]);
     expect(result[1].children).toBe(children);
