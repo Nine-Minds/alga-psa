@@ -24,18 +24,18 @@ vi.mock('@alga-psa/core/secrets', () => ({ getSecretProviderInstance: async () =
   setTenantSecret: async (tenant: string, name: string, value: string) => { vault.set(`${tenant}:${name}`, value); },
   deleteTenantSecret: async (tenant: string, name: string) => { vault.delete(`${tenant}:${name}`); },
 }) }));
-vi.mock('../../../lib/stripe/stripeApiOverride', () => ({ stripeApiOverride: () => ({}) }));
-vi.mock('../../../lib/payments/stripeWebhookEvents', () => ({
+vi.mock('../../lib/stripe/stripeApiOverride', () => ({ stripeApiOverride: () => ({}) }));
+vi.mock('../../lib/payments/stripeWebhookEvents', () => ({
   STRIPE_WEBHOOK_EVENTS: ['checkout.session.completed'], reconcileStripeWebhookEvents: vi.fn(),
   getStripeBaseUrl: () => 'https://payments.example.test',
   stripeWebhookUrls: (base: string, tenant: string) => ({ tenantUrl: `${base}/api/webhooks/stripe/payments/${tenant}`, legacyUrl: `${base}/api/webhooks/stripe/payments` }),
 }));
-vi.mock('stripe', () => ({ default: vi.fn().mockImplementation(() => ({
+vi.mock('stripe', () => ({ default: function Stripe() { return {
   accounts: { retrieve: async () => ({ id: 'acct_race' }) },
   webhookEndpoints: {
     list: async () => ({ data: fixture.endpoint ? [fixture.endpoint] : [] }),
     retrieve: async (id: string) => fixture.endpoint?.id === id ? fixture.endpoint : { id, url: 'https://payments.example.test/api/webhooks/stripe/payments/00000000-0000-4000-8000-000000000000' },
-    create: async () => { fixture.endpoint = { id: 'we_created', url: 'https://payments.example.test/api/webhooks/stripe/payments/00000000-0000-4000-8000-000000000000' }; return { ...fixture.endpoint, secret: 'whsec_created' }; },
+    create: async (params: { url: string }) => { fixture.endpoint = { id: 'we_created', url: params.url }; return { ...fixture.endpoint, secret: 'whsec_created' }; },
     update: async () => { if (fixture.gateOperation === 'update') { fixture.gate?.started(); await fixture.gate?.hold; } return {}; },
     del: async () => { if (fixture.gateOperation === 'delete') { fixture.gate?.started(); await fixture.gate?.hold; } fixture.endpoint = null; return {}; },
   },
@@ -45,7 +45,7 @@ vi.mock('stripe', () => ({ default: vi.fn().mockImplementation(() => ({
     list: async () => ({ data: [] }),
     expire: async () => { throw { type: 'StripeInvalidRequestError', code: 'resource_missing' }; },
   } },
-})) }));
+}; } }));
 
 import { connectStripeAction, disconnectStripeAction } from '../../lib/actions/payment-actions';
 
@@ -63,7 +63,7 @@ describe('Stripe Disconnect / Update API keys race (PostgreSQL)', () => {
   async function prepare() {
     await db('tenants').insert({ tenant: testTenant, client_name: 'Stripe race test', email: `stripe-race-${randomUUID()}@example.test` }).onConflict('tenant').ignore();
     await db('payment_provider_configs').where({ tenant: testTenant }).del();
-    fixture.endpoint = { id: 'we_existing', url: 'https://payments.example.test/api/webhooks/stripe/payments/00000000-0000-4000-8000-000000000000' };
+    fixture.endpoint = { id: 'we_existing', url: `https://payments.example.test/api/webhooks/stripe/payments/${testTenant}` };
     fixture.gateOperation = null; fixture.started = null; fixture.gate = null;
     vault.set(`${testTenant}:stripe_payment_secret_key`, 'sk_test_racekey');
     vault.set(`${testTenant}:stripe_payment_webhook_secret`, 'whsec_existing');
@@ -84,7 +84,14 @@ describe('Stripe Disconnect / Update API keys race (PostgreSQL)', () => {
     const firstAction = first === 'update'
       ? (connectStripeAction as any)({ secretKey: 'rk_test_replacement', publishableKey: 'pk_test_replacement' })
       : (disconnectStripeAction as any)();
-    await operationStarted;
+    const gateResult = await Promise.race([
+      operationStarted.then(() => ({ kind: 'gate' as const })),
+      firstAction.then((result) => ({ kind: 'early-result' as const, result }), (error) => ({ kind: 'early-error' as const, error })),
+      new Promise<{ kind: 'timeout' }>((resolve) => setTimeout(() => resolve({ kind: 'timeout' }), 5000)),
+    ]);
+    if (gateResult.kind === 'early-result') throw new Error(`First action completed before reaching Stripe gate: ${JSON.stringify(gateResult.result)}`);
+    if (gateResult.kind === 'early-error') throw gateResult.error;
+    if (gateResult.kind === 'timeout') throw new Error('First action did not reach the Stripe gate within 5 seconds');
     const secondAction = first === 'update' ? (disconnectStripeAction as any)() : (connectStripeAction as any)({ secretKey: 'rk_test_replacement', publishableKey: 'pk_test_replacement' });
     // Ensure the other action reached PostgreSQL and is waiting on the tenant lock.
     let waiting = false;
