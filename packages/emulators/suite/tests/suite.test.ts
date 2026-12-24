@@ -115,6 +115,7 @@ describe('emulator suite', () => {
       'platform-app-authority',
       'redirect-uri-missing',
       'salesbuildr-first-connection',
+      'salesbuildr-ordered-quote',
       'single-tenant-common-rejected',
       'single-tenant-tenant-authority-ok',
       'token-trouble',
@@ -128,6 +129,13 @@ describe('emulator suite', () => {
     expect(invoices).toHaveLength(1);
     const messages = ((await (await fetch(`${control}/control/msgraph/state/messages`)).json()) as any).result;
     expect(messages[0].subject).toBe('Server down at Acme');
+  });
+
+  it('leaves the Salesbuildr quote ready to be ordered', async () => {
+    const run = await fetch(`${control}/control/scenarios/salesbuildr-ordered-quote/run`, { method: 'POST' });
+    expect(run.status).toBe(200);
+    const quotes = ((await (await fetch(`${control}/control/salesbuildr/state/quotes`)).json()) as any).result;
+    expect(quotes).toMatchObject([{ id: 'quo-tea-party', status: 'draft', opportunityId: 'opp-tea-party' }]);
   });
 
   it('drives the Action1 endpoint lifecycle scenario to its drifted state', async () => {

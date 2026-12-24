@@ -416,8 +416,9 @@ Unverified / open:
 
 ## Salesbuildr
 
-Modeled 2026-12-17 from the OpenAPI 3 document embedded in
-[portal.salesbuildr.com/public-api](https://portal.salesbuildr.com/public-api).
+Modeled 2026-12-17 and 2026-12-24 from the OpenAPI 3 document embedded in
+[portal.salesbuildr.com/public-api](https://portal.salesbuildr.com/public-api) and from
+its [webhook page](https://portal.salesbuildr.com/public-api/webhooks).
 No live account, key or request was used.
 
 Documented and modeled:
@@ -430,6 +431,14 @@ Documented and modeled:
   contacts and products. Required fields are enforced.
 - `POST /product/batch` up to 100, `PUT /product/{id}/inventory`, `GET /category`.
 - The company `number` is accepted and never returned.
+- Opportunities: list as `{ results, total }`, read, create and update by id and by
+  external identifier, `POST /opportunity/ext/{id}/win` and `/lose` with an empty 201.
+- `GET /quote/approved` with an `approvedAt` range as a bare array, `GET /quote/{id}`,
+  amounts in `tenantCurrency`.
+- `PUT /sync-state/{entityType}/{id}` with all three fields required.
+- Webhooks: `event`, `eventId`, `timestamp`, `data` and `metadata`, custom headers, no
+  signature, any 2xx accepted, 3 retries with exponential backoff from 2 seconds and a
+  10 second timeout. `opportunity.status_changed` carries the old and new `statusId`.
 
 Emulator choices, not confirmed against Salesbuildr:
 
@@ -444,3 +453,15 @@ Emulator choices, not confirmed against Salesbuildr:
   batch for one bad product.
 - `deleted` set on a contact whose `isActive` was written `false`.
 - Error bodies shaped `{ statusCode, message }`.
+- `statusId` values `open`, `won` and `lost`. The document shows them only as examples.
+- `ordered` as the status of an ordered quote, which stays in the approved list
+  (`orderedStatus` renames it).
+- An opportunity update keeps the fields it leaves out (`opportunityWritesClearOmitted`
+  clears them), and written revenue is ignored while `useQuoteTotals` is set.
+- Win and lose answer 400 for an opportunity that is closed already
+  (`closedOpportunityWinLose` lets the write through).
+- `sync-state` answers 404 for an unknown record and is left out of the rate limit.
+- Lines of a quote are left out of the approved list, because the document allows both
+  the summary and the full form there.
+- Changes made through the API send events, like changes made in the portal.
+- Retries wait 2, 4 and 8 seconds.
