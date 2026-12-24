@@ -165,7 +165,11 @@ const toDateInputValue = (value?: string | Date | null): string => {
   return typeof value === 'string' ? value.slice(0, 10) : String(value).slice(0, 10);
 };
 
-const formatRelativeMinutes = (iso: string | null | undefined, t: TFunction): string | null => {
+const formatRelativeMinutes = (
+  iso: string | null | undefined,
+  t: TFunction,
+  formatDate: ReturnType<typeof useFormatters>['formatDate'],
+): string | null => {
   if (!iso) return null;
   const when = new Date(iso);
   if (Number.isNaN(when.getTime())) return null;
@@ -182,7 +186,7 @@ const formatRelativeMinutes = (iso: string | null | undefined, t: TFunction): st
     defaultValue_one: '{{count}} hr ago',
     defaultValue_other: '{{count}} hr ago',
   });
-  return when.toLocaleString();
+  return formatDate(when, { dateStyle: 'medium', timeStyle: 'short' });
 };
 
 const isReturnedActionError = (value: unknown) =>
@@ -2225,7 +2229,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
             <div className="flex flex-col gap-3 border-t border-border pt-4 md:flex-row md:items-center md:justify-between">
               <div className="text-xs text-muted-foreground" id="quote-form-autosave-indicator">
                 {lastSavedAt
-                  ? t('quoteForm.footer.savedAgo', { defaultValue: 'Changes saved · {{ago}}', ago: formatRelativeMinutes(lastSavedAt, t) ?? '' })
+                  ? t('quoteForm.footer.savedAgo', { defaultValue: 'Changes saved · {{ago}}', ago: formatRelativeMinutes(lastSavedAt, t, formatDate) ?? '' })
                   : isSaving
                     ? t('common:actions.saving')
                     : t('quoteForm.footer.unsaved', { defaultValue: 'Unsaved changes' })}

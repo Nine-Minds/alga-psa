@@ -95,7 +95,12 @@ vi.mock('@alga-psa/billing/actions/billingSettingsActions', () => ({
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
-  useFormatters: () => ({ formatCurrency: (v: number) => `$${v}`, formatDate: (v: string) => v }),
+  useFormatters: () => ({
+    formatCurrency: (v: number) => `$${v}`,
+    // With options, format as a German user would see it, whatever the test machine's own language.
+    formatDate: (v: Date | string, options?: Intl.DateTimeFormatOptions) =>
+      options ? new Intl.DateTimeFormat('de-DE', { ...options, timeZone: 'UTC' }).format(new Date(v)) : v,
+  }),
   useTranslation: () => ({
     t: (key: string, options?: { defaultValue?: string }) =>
       (options?.defaultValue ?? key).replace(/\{\{(\w+)\}\}/g, (_m: string, name: string) => String((options as any)?.[name] ?? '')),
@@ -251,6 +256,13 @@ describe('QuoteForm terms authoring', () => {
     actionMocks.getQuote.mockResolvedValueOnce({ ...RICH_TEMPLATE, quote_date: '2026-09-01', valid_until: '2026-10-17' });
     render(<QuoteForm quoteId="quote-1" onCancel={vi.fn()} onSaved={vi.fn()} />);
     await waitFor(() => expect((document.getElementById('quote-valid-until') as HTMLInputElement).value).toBe('2026-10-17'));
+  });
+
+  it('shows a last save older than 24 hours in the app date format, not the browser one', async () => {
+    actionMocks.getQuote.mockResolvedValueOnce({ ...RICH_TEMPLATE, updated_at: '2026-01-21T15:05:00Z' });
+    render(<QuoteForm quoteId="quote-1" onCancel={vi.fn()} onSaved={vi.fn()} />);
+    await waitFor(() => expect(document.getElementById('quote-form-autosave-indicator')?.textContent)
+      .toBe('Changes saved · 21.01.2026, 15:05'));
   });
 
   it('keeps quote creation available when billing settings rejects', async () => {
