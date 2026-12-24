@@ -24,7 +24,10 @@ vi.mock('../../actions/invoiceCopyRecipientActions', () => actions);
 vi.mock('../../lib/billingHelpers', () => ({ getTaxRatesAsync: vi.fn(async () => []), setClientTemplateAsync: vi.fn() }));
 vi.mock('react-hot-toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
-  useTranslation: () => ({ t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key }),
+  useTranslation: () => ({
+    t: (key: string, options?: string | { defaultValue?: string }) =>
+      (typeof options === 'string' ? options : options?.defaultValue) ?? key,
+  }),
 }));
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ default: () => null }));
 vi.mock('@alga-psa/ui/components/Tabs', () => {
@@ -119,7 +122,7 @@ describe('a billing profile\'s own list', () => {
     actions.saveInvoiceCopyRecipients.mockResolvedValue({ actionError: '"a@example.com" is already in the list.' });
     open();
     await userEvent.type(await screen.findByLabelText('PO number'), 'PO-7');
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(actions.updateClientBillingProfileSettings).toHaveBeenCalledWith(
       expect.objectContaining({ settings: expect.objectContaining({ po_number: 'PO-7' }) }),
     ));
@@ -130,7 +133,7 @@ describe('a billing profile\'s own list', () => {
     actions.saveInvoiceCopyRecipients.mockResolvedValue({ actionError: 'Refused by the server' });
     open();
     await userEvent.click(await screen.findByRole('button', { name: /^Remove/ }));
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(actions.saveInvoiceCopyRecipients).toHaveBeenCalledWith({
       clientId: 'client-1', billingProfileId: 'p1', recipients: [], noCopies: false,
     }));
@@ -150,7 +153,7 @@ describe('a billing profile\'s own list', () => {
     open();
     await userEvent.click(await screen.findByLabelText('Do not send copies for this profile'));
     expect(screen.queryByText('Also send invoices to')).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(actions.updateClientBillingProfileSettings).toHaveBeenCalled());
     expect(actions.saveInvoiceCopyRecipients).toHaveBeenCalledWith({
       clientId: 'client-1', billingProfileId: 'p1', recipients: [], noCopies: true,
