@@ -601,6 +601,10 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     'signed expiration interrupted at tenant second lookup then fully paid',
     'signed expiration interrupted at legacy exact cancellation in history',
     'signed expiration interrupted at tenant exact cancellation in history',
+    'signed expiration interrupted at legacy cancellation in history with a same-page conflict',
+    'signed expiration interrupted at tenant cancellation in history with a same-page conflict',
+    'signed expiration interrupted at legacy cancellation in history with a subsequent-page conflict',
+    'signed expiration interrupted at tenant cancellation in history with a subsequent-page conflict',
   ])(
     'T022 clears the original email hold after credit recovery (%s)', async (scenario) => {
     const tenant = await createTenant(db, 'T022 Local Reminder');
@@ -618,7 +622,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     const creationLookup = creationPromotion || nestedInsertFailure || scenario.startsWith('creation interrupted lookup');
     const interruptedSignedRead = scenario.startsWith('signed expiration interrupted');
     const secondLookupPayment = scenario.includes('second lookup');
-    const cancellationInHistory = scenario.endsWith('exact cancellation in history');
+    const cancellationInHistory = scenario.includes('cancellation in history');
     const signedLookup = scenario.startsWith('signed unpaid expiration lookup');
     const signedExpiration = signedLookup || interruptedSignedRead;
     const liveRead = scenario.includes('live Checkout read');
@@ -864,7 +868,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
               id: 'pi_later_invoice', status: 'succeeded', customer, created: expiresAt + 3600,
               metadata: { tenant_id: tenant, invoice_id: unrelated.invoiceId },
             };
-            const list = vi.fn(({ created: range }: { created: { lte?: number } }) => {
+            const list = vi.fn(({ created: range }: { created: { lte?: number }; starting_after?: string }) => {
               const includeLater = scenario.endsWith('with later payment') &&
                 (range.lte === undefined || range.lte >= laterPayment.created);
               return Promise.resolve({ data: includeLater ? [laterPayment] : [], has_more: false });
@@ -887,10 +891,43 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
               await syncDue();
               await expectDelayed();
 
-              // The independent history associates the exact intent with the closed session.
-              sessions.mockResolvedValue({
-                data: [{ ...session, customer, payment_intent: intentId }], has_more: false,
-              });
+              if (scenario.endsWith(' conflict')) {
+                const competing = { ...intent, id: 'pi_still_processing', status: 'processing' };
+                const paginated = scenario.endsWith('subsequent-page conflict');
+                list.mockImplementation(({ starting_after }) => starting_after
+                  ? Promise.resolve({ data: [competing], has_more: false })
+                  : Promise.resolve({ data: paginated ? [intent] : [intent, competing], has_more: paginated }));
+                const associate = (intentIdForSession: string, sameSession: boolean) => ({
+                  data: [{
+                    ...session, customer, payment_intent: intentIdForSession,
+                    id: sameSession ? sessionId : 'cs_other_invoice',
+                    status: intentIdForSession === intentId ? 'expired' : 'complete',
+                  }],
+                  has_more: false,
+                });
+                sessions.mockClear().mockImplementation(({ payment_intent }) => associate(payment_intent, true));
+                await syncDue();
+                await expectDelayed();
+                expect(await db('algapay_command_outbox').where({ tenant }).first())
+                  .toMatchObject({ status: 'held_for_credit', payload: expect.not.objectContaining({ amount: expect.anything() }) });
+                expect(await link()).toMatchObject({ status: 'expire_pending' });
+                expect(await reads.clone().where({ processing_status: 'processing' }))
+                  .toMatchObject([{ event_id: reservations[0].event_id, processed: false }]);
+                expect(sessions.mock.calls).toEqual([[{ payment_intent: intentId, limit: 1 }],
+                  [{ payment_intent: competing.id, limit: 1 }]]);
+                if (paginated) {
+                  expect(list).toHaveBeenLastCalledWith({
+                    customer, created: { gte: created, lte: expiresAt }, limit: 100, starting_after: intentId,
+                  });
+                }
+
+                // Positive association to another Checkout lets the same history prove closure.
+                sessions.mockImplementation(({ payment_intent }) => associate(payment_intent, payment_intent === intentId));
+              } else {
+                sessions.mockResolvedValue({
+                  data: [{ ...session, customer, payment_intent: intentId }], has_more: false,
+                });
+              }
             } else if (secondLookupPayment) {
               const intent = {
                 id: intentId, status: 'processing', amount: 50_000, currency: 'usd', created: expiresAt, customer,

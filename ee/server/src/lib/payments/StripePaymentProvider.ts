@@ -869,6 +869,7 @@ export class StripePaymentProvider implements PaymentProvider {
     const created = { gte: session.created, lte: session.expires_at };
     const seen = new Set<string>();
     let cursor: string | undefined;
+    let cancelledSession: Stripe.Checkout.Session | undefined;
     for (;;) {
       const page: Stripe.ApiList<Stripe.PaymentIntent> = await stripe.paymentIntents.list({
         customer, created, limit: 100, ...(cursor ? { starting_after: cursor } : {}),
@@ -887,13 +888,17 @@ export class StripePaymentProvider implements PaymentProvider {
         if (other.id === session.id) {
           // Positive association survives an omitted intent on the retrieved
           // session. Unknown or malformed associations cannot prove absence.
-          if (other.mode !== 'payment' || !other.status || !other.payment_status ||
+          if (cancelledSession || other.mode !== 'payment' || !other.status || !other.payment_status ||
               !intent.status || !Number.isSafeInteger(intent.amount) || !intent.currency) return null;
-          return { ...other, payment_intent: intent };
+          const observed = { ...other, payment_intent: intent };
+          if (intent.status !== 'canceled') return observed;
+          // Cancellation can release collection only after the history is
+          // exhausted without a second intent associated with this session.
+          cancelledSession = observed;
         }
         cursor = intent.id;
       }
-      if (!page.has_more) return session;
+      if (!page.has_more) return cancelledSession ?? session;
     }
   }
 

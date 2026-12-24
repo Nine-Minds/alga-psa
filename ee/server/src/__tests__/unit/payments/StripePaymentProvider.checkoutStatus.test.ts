@@ -103,6 +103,30 @@ describe('Stripe Checkout closure evidence', () => {
     expect(await provider.getVerifiedUnusedCheckout('cs_checkout')).toBeNull();
   });
 
+  it.each(['empty continuation', 'repeated intent'])('rejects cancellation when history contains %s', async (scenario) => {
+    const customer = 'cus_checkout';
+    const created = 1_750_000_000;
+    const session = {
+      id: 'cs_checkout', mode: 'payment', customer: { id: customer }, created, expires_at: created + 86_400,
+      status: 'expired', payment_status: 'unpaid', payment_intent: null, amount_total: 45_000, currency: 'usd',
+    };
+    const intent = { id: 'pi_cancelled', customer, created, status: 'canceled', amount: 45_000, currency: 'usd' };
+    const retrieve = vi.fn().mockResolvedValue(session);
+    const list = vi.fn().mockResolvedValueOnce({ data: [intent], has_more: true }).mockResolvedValueOnce(
+      scenario === 'empty continuation' ? { data: [], has_more: true } : { data: [intent], has_more: false },
+    );
+    const sessions = vi.fn().mockResolvedValue({
+      data: [{ ...session, customer, payment_intent: intent.id }], has_more: false,
+    });
+    const provider = new StripePaymentProvider('tenant_1');
+    Object.assign(provider, { stripe: { checkout: { sessions: { retrieve, list: sessions } }, paymentIntents: { list } } });
+
+    expect(await provider.getVerifiedUnusedCheckout(session.id)).toBeNull();
+    expect(list).toHaveBeenLastCalledWith({
+      customer, created: { gte: created, lte: session.expires_at }, limit: 100, starting_after: intent.id,
+    });
+  });
+
   it.each(['expanded session', 'customer history'])('returns processing evidence during unused verification from %s', async (source) => {
     const customer = 'cus_checkout';
     const created = 1_750_000_000;
