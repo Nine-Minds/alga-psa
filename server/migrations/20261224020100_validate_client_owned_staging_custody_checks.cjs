@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Validates the CHECK constraints re-stated NOT VALID by 20261224120000_add_client_owned_staging_custody_values
+ * Validates the CHECK constraints re-stated NOT VALID by 20261224020000_add_client_owned_staging_custody_values
  * (alga-2026-0002683). Widening a CHECK cannot invalidate an existing row, so this only takes a SHARE UPDATE
  * EXCLUSIVE lock. Idempotent. `down` is a no-op: the previous migration's `down` restates the old constraints.
  */
