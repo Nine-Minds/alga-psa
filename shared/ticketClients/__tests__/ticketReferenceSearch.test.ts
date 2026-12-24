@@ -32,7 +32,7 @@ describe('ticketReferenceSearch', () => {
     expect(matches('TICKET 2026 0002826', 'TICKET-2026-0002826')).toBe(true);
     expect(matches('TICKET  2026 0002826', 'TICKET-2026-0002826')).toBe(true);
     expect(matches('TICKET - 2026 - 0002826', 'TICKET-2026-0002826')).toBe(true);
-    expect(matches('TICKET 2026 0002826', 'ALGA-2026-0002826')).toBe(true);
+    expect(matches('TICKET 2026 0002826', 'ALGA-2026-0002826')).toBe(false);
     expect(matches('TICKET-2026-0002826', 'ALGA-2026-0002826')).toBe(false);
   });
 
@@ -157,5 +157,9 @@ describe('ticketReferenceSearch', () => {
     const numbers = ['2826', '28260'];
     expect([...resolveTicketNumberMatches(numbers, parseTicketSearchQuery('Ticket #2826'))]).toEqual(['2826']);
     expect([...resolveTicketNumberMatches(numbers, parseTicketSearchQuery('2826'))]).toEqual(['2826', '28260']);
+  });
+
+  it('rejects a complete TIC identity when only a longer identifier is loaded', () => {
+    expect([...resolveTicketNumberMatches(['TIC00028260'], parseTicketSearchQuery('TIC0002826'))]).toEqual([]);
   });
 });

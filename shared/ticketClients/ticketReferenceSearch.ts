@@ -16,6 +16,8 @@ export interface TicketSearchQuery {
   literalReference: string;
   /** True when the trimmed input starts with the email label marker, including a leading #. */
   isExplicitLabel: boolean;
+  /** A syntactically complete identifier must resolve by equality, even when absent from rows. */
+  isCompleteReference: boolean;
 }
 
 export function compactTicketReference(value: string): string {
@@ -25,18 +27,21 @@ export function compactTicketReference(value: string): string {
 export function parseTicketSearchQuery(rawQuery: string): TicketSearchQuery {
   const text = rawQuery.trim();
   const cleaned = cleanSearchIdentifierQuery(text);
+  const compactCleaned = compactTicketReference(cleaned);
+  const isLiteralTicketIdentifier = /^ticket\d{11}$/i.test(compactCleaned);
   const emailReferenceText = text.replace(/^ticket\s*#\s*/i, '');
   const hashIntroducedText = text.replace(/^#\s*/, '');
   const labelText = /^ticket\s*#/i.test(text)
     ? emailReferenceText
     : text.startsWith('#')
       ? hashIntroducedText
-      : cleaned.replace(LEADING_TICKET_LABEL, '');
+      : isLiteralTicketIdentifier ? cleaned : cleaned.replace(LEADING_TICKET_LABEL, '');
   const reference = compactTicketReference(cleanSearchIdentifierQuery(labelText));
   const literalText = /^ticket\s*#/i.test(text) ? emailReferenceText : cleaned;
   const literalReference = compactTicketReference(cleanSearchIdentifierQuery(literalText));
   const isExplicitLabel = /^(?:ticket\s*)?#/i.test(text);
-  return { text, reference, literalReference, isExplicitLabel };
+  const isCompleteReference = /^(?:[a-z]+\d{11}|tic\d{7})$/i.test(reference);
+  return { text, reference, literalReference, isExplicitLabel, isCompleteReference };
 }
 
 /** Number match using the same loaded-row resolution and ambiguity rules as the portal predicate. */
@@ -64,6 +69,11 @@ export function resolveTicketNumberMatches(
   // identifier. Keep the literal identifier preference for that ambiguity.
   if (!query.isExplicitLabel && query.literalReference !== query.reference && numbers.includes(query.literalReference)) {
     return new Set([query.literalReference]);
+  }
+  if (query.isCompleteReference) {
+    const identity = !query.isExplicitLabel && query.literalReference !== query.reference &&
+      numbers.includes(query.literalReference) ? query.literalReference : query.reference;
+    return numbers.includes(identity) ? new Set([identity]) : new Set();
   }
   const numeric = /^\d+$/.test(query.reference);
   if ((query.isExplicitLabel || !numeric) && numbers.includes(query.reference)) {
