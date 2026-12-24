@@ -193,7 +193,7 @@ export interface ClientCrossFeatureCallbacks {
   loadClientQuickView?: (clientId: string, sourceProjectId?: string) => Promise<IClientWithLocation | null>;
   /** Minimal, scoped contact options for the quick-view default-contact picker. */
   loadClientQuickViewContacts?: (clientId: string, sourceProjectId?: string) => Promise<Array<{
-    contact_name_id: string; full_name: string; email: string | null; client_id: string; is_inactive: boolean;
+    contact_name_id: string; full_name: string; email: string | null; client_id: string; is_inactive: boolean; isDefault?: true;
   }>>;
   /** Server boundary for partial quick-view updates; preserves hidden fields and returns a masked row. */
   updateClientQuickView?: (

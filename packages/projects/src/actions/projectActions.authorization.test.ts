@@ -692,6 +692,47 @@ describe('project action authorization boundaries', () => {
     expect(await roster).toEqual(mode === 'pending' ? {} : new Error('Contact decision unavailable'));
   });
 
+  it.each(['rejected', 'pending'])('hydrates the drawer and saves a location with a %s stored-contact decision', async (mode) => {
+    const properties = { primary_contact_id: 'private-contact', primary_contact_name: 'Stored contact canary' };
+    state.clientRows = [{ client_id: 'c1', properties }];
+    state.clientDecisions.set('c1', { allowed: true, redactedFields: [] });
+    state.getQuickViewClient.mockResolvedValue(state.clientRows[0]);
+    state.locationRows = [{ location_id: 'l1', client_id: 'c1', location_name: 'HQ', is_active: true }];
+    state.updateQuickViewLocation.mockImplementation(async (_id, patch) => Object.assign(state.locationRows[0], patch));
+    state.contactRows = [{ contact_name_id: 'private-contact', full_name: 'Contact canary', client_id: 'c1' }];
+    let releaseContact: (() => void) | undefined;
+    if (mode === 'pending') {
+      state.contactDecision.mockReturnValue(new Promise((resolve) => {
+        releaseContact = () => resolve({ allowed: false, redactedFields: [] });
+      }));
+    } else {
+      state.contactDecision.mockRejectedValue(new Error('Contact decision unavailable'));
+    }
+
+    const roster = getProjectClientQuickViewContacts('c1').catch((error: unknown) => error);
+    await vi.waitFor(() => expect(state.contactDecision).toHaveBeenCalledOnce());
+
+    let result: unknown;
+    const hydration = getProjectClientQuickView('c1').then(
+      (client) => { result = client; },
+      (error: unknown) => { result = error; },
+    );
+    try {
+      await vi.waitFor(() => expect(result).toMatchObject({
+        client_id: 'c1', quickViewAccess: { canManageLocations: true },
+      }));
+      expect(JSON.stringify(result)).not.toMatch(/private-contact|contact canary/i);
+      await updateProjectClientLocationQuickView('c1', 'l1', { location_name: 'Updated HQ' });
+      expect(state.locationRows[0].location_name).toBe('Updated HQ');
+      expect(state.clientRows[0].properties).toEqual(properties);
+      expect(state.contactDecision).toHaveBeenCalledOnce();
+    } finally {
+      releaseContact?.();
+    }
+    await hydration;
+    expect(await roster).toEqual(mode === 'pending' ? [] : new Error('Contact decision unavailable'));
+  });
+
   it('loads masked location rows only after client-record and source-project authorization', async () => {
     state.projectRows = [{ project_id: 'p1', assigned_to: null, client_id: 'c1' }];
     state.clientRows = [{ client_id: 'c1' }];
@@ -1058,7 +1099,7 @@ describe('project action authorization boundaries', () => {
   );
 
   it.each(['permission', 'scope', 'field', 'authorized', 'inactive'])(
-    'hydrates and persists primary contacts under the %s decision', async (mode) => {
+    'projects and persists primary contacts under the %s decision', async (mode) => {
       const original = { primary_contact_id: 'contact-secret-id', primary_contact_name: 'Stored contact canary', industry: 'Old' };
       state.clientRows = [{ client_id: 'c1', properties: { ...original } }];
       state.clientDecisions.set('c1', { allowed: true, redactedFields: [] });
@@ -1076,23 +1117,34 @@ describe('project action authorization boundaries', () => {
       });
 
       const before = await getProjectClientQuickView('c1');
+      const beforeOptions = await getProjectClientQuickViewContacts('c1').catch((error: unknown) => error);
       await updateProjectClientQuickView('c1', { properties: { industry: 'Unrelated' } });
       expect(state.clientRows[0].properties).toEqual({ ...original, industry: 'Unrelated' });
       const response = await updateProjectClientQuickView('c1', {
         properties: { industry: 'Updated', primary_contact_id: 'replacement-contact', primary_contact_name: 'Forged label' },
       });
       const reopened = await getProjectClientQuickView('c1');
+      const reopenedOptions = await getProjectClientQuickViewContacts('c1').catch((error: unknown) => error);
+      expect(before?.properties?.primary_contact_name).toBeNull();
+      expect(reopened?.properties?.primary_contact_id).toBeNull();
       if (mode === 'authorized' || mode === 'inactive') {
-        expect(before?.properties?.primary_contact_name).toBe(mode === 'inactive' ? null : 'Saved contact canary');
-        expect(reopened?.properties).toMatchObject({
+        if (mode === 'inactive') expect(beforeOptions).toEqual([expect.objectContaining({ contact_name_id: 'replacement-contact' })]);
+        else expect(beforeOptions).toContainEqual(expect.objectContaining({
+          contact_name_id: 'contact-secret-id', full_name: 'Saved contact canary', isDefault: true,
+        }));
+        expect(state.clientRows[0].properties).toMatchObject({
           industry: 'Updated', primary_contact_id: 'replacement-contact', primary_contact_name: 'Replacement name',
         });
+        expect(reopenedOptions).toContainEqual(expect.objectContaining({
+          contact_name_id: 'replacement-contact', full_name: 'Replacement name', isDefault: true,
+        }));
         expect(JSON.stringify(response)).not.toContain('Forged label');
       } else {
         expect(response).toEqual({ actionError: 'Select an active contact you can access for this client.' });
         expect(state.updateQuickViewClient).toHaveBeenCalledTimes(1);
         expect(state.clientRows[0].properties).toEqual({ ...original, industry: 'Unrelated' });
-        expect(JSON.stringify([before, response, reopened])).not.toMatch(/contact-secret-id|contact canary|replacement-contact|Forged label/);
+        expect(JSON.stringify([before, response, reopened, beforeOptions, reopenedOptions]))
+          .not.toMatch(/contact-secret-id|contact canary|replacement-contact|Forged label/);
       }
     },
   );

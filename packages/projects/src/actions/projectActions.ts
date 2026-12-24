@@ -570,24 +570,14 @@ export const getProjectClientQuickView = withAuth(async (
   // returning boundary because the shared legacy query itself is not redaction-aware.
   const client = await getClientById(clientId);
   if (!client) return null;
-  const fields = [...decision];
-  let authorizedContact: ClientQuickViewContactOption | undefined;
-  const storedContact = client.properties?.primary_contact_id;
-  if (typeof storedContact === 'string' && storedContact) {
-    const [contact] = await withTransaction(knex, (trx) =>
-      loadQuickViewContacts(trx, tenant, user as IUserWithRoles, clientId, decision, [storedContact]));
-    if (contact) authorizedContact = contact;
-    else fields.push(...PRIMARY_CONTACT_FIELDS);
-  } else if (storedContact || client.properties?.primary_contact_name) {
-    fields.push(...PRIMARY_CONTACT_FIELDS);
-  }
+  const fields = decision;
+  // The HTTP roster supplies the saved assignment only after contact authorization.
+  // Client hydration and unrelated saves never need to wait for that authorization.
+  const propertyRedactions = [...fields, ...PRIMARY_CONTACT_FIELDS];
   const masked = { ...client } as Record<string, unknown>;
   for (const field of Object.keys(masked)) {
     if (field === 'properties' && isClientPropertyObject(client.properties)) {
-      masked.properties = projectClientQuickViewProperties(
-        authorizedContact ? { ...client.properties, primary_contact_name: authorizedContact.full_name } : client.properties,
-        fields, null,
-      );
+      masked.properties = projectClientQuickViewProperties(client.properties, propertyRedactions, null);
     } else if (isClientQuickViewFieldHidden(fields, field)) {
       masked[field] = null;
     }
@@ -626,6 +616,7 @@ export interface ClientQuickViewContactOption {
   email: string | null;
   client_id: string;
   is_inactive: boolean;
+  isDefault?: true;
 }
 
 /** Minimal active contacts for the client drawer's default-contact picker. */
@@ -652,7 +643,14 @@ export const getProjectClientQuickViewContacts = withAuth(async (
     );
     if (!clientRedactions) return [];
 
-    return loadQuickViewContacts(trx, tenant, user as IUserWithRoles, clientId, clientRedactions);
+    const options = await loadQuickViewContacts(trx, tenant, user, clientId, clientRedactions);
+    if (!options.length) return options;
+    const client = await tenantScopedTable(trx, 'clients', tenant).where({ client_id: clientId })
+      .first<Pick<IClient, 'properties'>>('properties');
+    const defaultContactId = client?.properties?.primary_contact_id;
+    return options.map((option) => option.contact_name_id === defaultContactId
+      ? { ...option, isDefault: true }
+      : option);
   });
 });
 

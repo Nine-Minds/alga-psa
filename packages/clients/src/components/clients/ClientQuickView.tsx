@@ -17,7 +17,6 @@ import {
   validateClientDeletion,
 } from '@alga-psa/clients/actions/clientActions';
 import { getContactsByClient } from '@alga-psa/clients/actions/queryActions';
-import { checkCurrentUserPermissions } from '@alga-psa/auth/actions/permissionActions';
 import {
   addClientInboundEmailDomain,
   listClientInboundEmailDomains,
@@ -145,7 +144,7 @@ function ClientQuickViewContent({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [internalUsers, setInternalUsers] = useState<IUser[]>([]);
   const [isLoadingUsers, setIsLoadingUsers] = useState(false);
-  const [defaultContactOptions, setDefaultContactOptions] = useState<IContact[]>([]);
+  const [defaultContactOptions, setDefaultContactOptions] = useState<Array<IContact & { isDefault?: true }>>([]);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
   const [slaPolicies, setSlaPolicies] = useState<ISlaPolicy[]>([]);
@@ -248,15 +247,12 @@ function ClientQuickViewContent({
 
   useEffect(() => {
     setDefaultContactOptions([]);
-    if (!editedClient?.client_id) return;
+    if (!editedClient?.client_id || !loadClientQuickViewContacts) return;
     let cancelled = false;
     (async () => {
       try {
-        const permissions = await checkCurrentUserPermissions([{ resource: 'contact', action: 'read' }]);
-        if (cancelled || !permissions.some((permission) => permission.resource === 'contact' && permission.action === 'read' && permission.granted)) return;
-        if (!loadClientQuickViewContacts) throw new Error('Secure client contact options are unavailable');
         const contacts = await loadClientQuickViewContacts(editedClient.client_id, sourceProjectId);
-        if (!cancelled) setDefaultContactOptions(contacts as IContact[]);
+        if (!cancelled) setDefaultContactOptions(contacts as Array<IContact & { isDefault?: true }>);
       } catch (err) {
         if (cancelled) return;
         console.error('Failed to load client contacts:', err);
@@ -626,7 +622,7 @@ function ClientQuickViewContent({
     if (!editedClient?.client_id || !loadClientQuickViewContacts) return;
     try {
       const options = await loadClientQuickViewContacts(editedClient.client_id, sourceProjectId);
-      setDefaultContactOptions(options as IContact[]);
+      setDefaultContactOptions(options as Array<IContact & { isDefault?: true }>);
       if (options.some((option) => option.contact_name_id === contactId)) {
         handleDefaultContactChange(contactId);
       }
@@ -1192,6 +1188,7 @@ function ClientQuickViewContent({
                 internalUsers={internalUsers}
                 isLoadingUsers={isLoadingUsers}
                 clientActiveContacts={clientActiveContacts}
+                quickViewDefaultContactId={defaultContactOptions.find((contact) => contact.isDefault)?.contact_name_id}
                 setDefaultContactOptions={setDefaultContactOptions}
                 fieldErrors={fieldErrors}
                 hasAttemptedSubmit={hasAttemptedSubmit}

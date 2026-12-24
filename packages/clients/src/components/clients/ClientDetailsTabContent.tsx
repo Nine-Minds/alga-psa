@@ -175,6 +175,7 @@ export interface ClientDetailsTabContentProps {
   internalUsers: IUser[];
   isLoadingUsers: boolean;
   clientActiveContacts: IContact[];
+  quickViewDefaultContactId?: string;
   setDefaultContactOptions: React.Dispatch<React.SetStateAction<IContact[]>>;
   fieldErrors: Record<string, string>;
   /** Plausibility warnings; rendered beneath fields and never gating the save. */
@@ -227,6 +228,7 @@ export function ClientDetailsTabContent({
   internalUsers,
   isLoadingUsers,
   clientActiveContacts,
+  quickViewDefaultContactId,
   setDefaultContactOptions,
   fieldErrors,
   fieldWarnings,
@@ -314,7 +316,7 @@ export function ClientDetailsTabContent({
           <FieldContainer
             label={t('clientDetails.defaultContact', { defaultValue: 'Default contact' })}
             fieldType="select"
-            value={editedClient.properties?.primary_contact_id || ''}
+            value={editedClient.properties?.primary_contact_id ?? quickViewDefaultContactId ?? ''}
             helperText="Used when inbound email sender is not a known contact but matches this client by configured inbound email domain."
             automationId="default-contact-field"
           >
@@ -324,7 +326,7 @@ export function ClientDetailsTabContent({
             <ContactPicker
               id="client-default-contact-select"
               contacts={clientActiveContacts}
-              value={editedClient.properties?.primary_contact_id || ''}
+              value={editedClient.properties?.primary_contact_id ?? quickViewDefaultContactId ?? ''}
               onValueChange={onDefaultContactChange}
               clientId={editedClient.client_id}
               label={t('clientDetails.defaultContact', { defaultValue: 'Default contact' })}

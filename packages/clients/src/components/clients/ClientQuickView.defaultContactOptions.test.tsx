@@ -4,17 +4,12 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IClient, IContact } from '@alga-psa/types';
 
-const { getContactsByClientMock, toastErrorMock, checkPermissionsMock, loadClientMock, updateClientMock, loadContactOptionsMock } = vi.hoisted(() => ({
+const { getContactsByClientMock, toastErrorMock, loadClientMock, updateClientMock, loadContactOptionsMock } = vi.hoisted(() => ({
   getContactsByClientMock: vi.fn(),
   toastErrorMock: vi.fn(),
-  checkPermissionsMock: vi.fn(),
   loadClientMock: vi.fn(),
   updateClientMock: vi.fn(),
   loadContactOptionsMock: vi.fn(),
-}));
-
-vi.mock('@alga-psa/auth/actions/permissionActions', () => ({
-  checkCurrentUserPermissions: checkPermissionsMock,
 }));
 
 vi.mock('@alga-psa/clients/actions/queryActions', () => ({
@@ -135,11 +130,9 @@ describe('ClientQuickView default contact options', () => {
   beforeEach(() => {
     getContactsByClientMock.mockReset();
     toastErrorMock.mockReset();
-    checkPermissionsMock.mockReset();
     loadClientMock.mockReset().mockImplementation(async () => client);
     updateClientMock.mockReset().mockImplementation(async () => client);
     loadContactOptionsMock.mockReset().mockResolvedValue([]);
-    checkPermissionsMock.mockResolvedValue([{ resource: 'contact', action: 'read', granted: true }]);
   });
 
   afterEach(() => {
@@ -170,13 +163,11 @@ describe('ClientQuickView default contact options', () => {
     consoleError.mockRestore();
   });
 
-  it('skips the contacts load without a toast when the viewer cannot read contacts', async () => {
-    checkPermissionsMock.mockResolvedValue([{ resource: 'contact', action: 'read', granted: false }]);
-
+  it('shows no options when the secure roster returns no accessible contacts', async () => {
     render(<ClientQuickView client={client} />);
 
-    await waitFor(() => expect(checkPermissionsMock).toHaveBeenCalled());
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await waitFor(() => expect(loadContactOptionsMock).toHaveBeenCalledWith('client-1', undefined));
+    expect(screen.getByTestId('default-contact-options').children).toHaveLength(0);
     expect(getContactsByClientMock).not.toHaveBeenCalled();
     expect(toastErrorMock).not.toHaveBeenCalled();
   });

@@ -140,6 +140,7 @@ describe('ClientQuickView project drawer workflows', () => {
     actions.updateClient.mockReset().mockImplementation(async (_id: string, patch: any, _projectId?: string) => ({ client_id: _id, ...patch,
       quickViewAccess: { redactedFields: [], canUpdate: true, canDelete: false, canManageLocations: true, canCreateTicket: true } }));
     actions.loadClientQuickView.mockReset().mockImplementation((clientId: string, sourceProjectId?: string) => actions.loadClient(clientId, sourceProjectId));
+    actions.loadClientQuickViewContacts.mockReset().mockImplementation(async () => actions.contacts);
     actions.updateClientQuickView.mockReset().mockImplementation((clientId: string, patch: any, sourceProjectId?: string) => actions.updateClient(clientId, patch, sourceProjectId));
     actions.loadClientQuickViewLocations.mockReset().mockResolvedValue([{
       location_id: 'location-1', client_id: 'client-1', tenant: 'tenant-1', location_name: 'HQ', email: null, phone: null,
@@ -153,7 +154,7 @@ describe('ClientQuickView project drawer workflows', () => {
     actions.entraFeatureEnabled = false;
     actions.entraCanManage = false;
     actions.contacts = [
-      { contact_name_id: 'contact-1', full_name: 'Dana Default', is_inactive: false },
+      { contact_name_id: 'contact-1', full_name: 'Dana Default', is_inactive: false, isDefault: true },
       { contact_name_id: 'contact-2', full_name: 'Sam Second', is_inactive: false },
     ];
   });
@@ -162,10 +163,7 @@ describe('ClientQuickView project drawer workflows', () => {
     if (mode !== 'active') actions.contacts = actions.contacts.slice(1);
     if (mode === 'denied') actions.updateClient.mockResolvedValueOnce({ actionError: 'Select an active contact you can access for this client.' } as any);
     actions.loadClient.mockResolvedValueOnce({ client_id: 'client-1', client_name: 'Acme', client_type: 'company',
-      properties: {
-        primary_contact_id: mode === 'active' ? 'contact-1' : null,
-        primary_contact_name: mode === 'active' ? 'Dana Default' : null,
-      },
+      properties: { primary_contact_id: null, primary_contact_name: null },
       quickViewAccess: { redactedFields: [], canUpdate: true, canDelete: false, canManageLocations: true, canCreateTicket: true } } as any);
     const firstView = render(<ClientQuickView clientId="client-1" isInDrawer quickView sourceProjectId="project-1" />);
 
@@ -192,13 +190,17 @@ describe('ClientQuickView project drawer workflows', () => {
       expect(picker.value).toBe('contact-2');
     }
     firstView.unmount();
+    if (mode !== 'denied') actions.contacts = actions.contacts.map((contact) => ({
+      ...contact, isDefault: contact.contact_name_id === 'contact-2',
+    }));
     actions.loadClient.mockResolvedValueOnce({ client_id: 'client-1', client_name: 'Acme', client_type: 'company',
-      properties: mode === 'denied' ? {} : { primary_contact_id: 'contact-2', primary_contact_name: 'Sam Second' },
+      properties: { primary_contact_id: null, primary_contact_name: null },
       quickViewAccess: { redactedFields: [], canUpdate: true, canDelete: false, canManageLocations: true, canCreateTicket: true } } as any);
     render(<ClientQuickView clientId="client-1" isInDrawer quickView sourceProjectId="project-1" />);
     await screen.findByRole('option', { name: 'Sam Second' });
     const result = JSON.parse(screen.getByTestId('client-data').textContent ?? '{}');
-    expect(result.properties.primary_contact_id).toBe(mode === 'denied' ? undefined : 'contact-2');
+    expect(result.properties.primary_contact_id).toBeNull();
+    if (mode !== 'denied') expect(document.getElementById('client-default-contact-select')).toHaveValue('contact-2');
   });
 
   it('hydrates picker IDs securely and keeps authorized editing, location management, and ticket creation wired', async () => {
@@ -227,20 +229,33 @@ describe('ClientQuickView project drawer workflows', () => {
     expect(screen.getByRole('button', { name: 'Ticket form' })).toBeTruthy();
   });
 
-  it.each(['rejected', 'pending'])('edits secure drawer locations with a %s contact roster', async (mode) => {
+  it.each(['rejected', 'pending', 'denied', 'authorized'])('edits secure drawer locations with a %s contact roster', async (mode) => {
     let finishRoster!: (value: object) => void;
     if (mode === 'pending') {
       const pendingRoster = new Promise<object>((resolve) => { finishRoster = resolve; });
       actions.loadClientQuickViewLocationContacts.mockReturnValue(pendingRoster);
-    } else {
+    } else if (mode === 'rejected') {
       actions.loadClientQuickViewLocationContacts.mockRejectedValue(new Error('Roster unavailable'));
+    } else if (mode === 'authorized') {
+      actions.loadClientQuickViewLocationContacts.mockResolvedValue({
+        'location-1': [{ contact_name_id: 'contact-1', full_name: 'Location contact', is_primary: true }],
+      });
     }
+    actions.updateClientQuickViewLocation.mockImplementation(async () => {
+      const [location] = await actions.loadClientQuickViewLocations();
+      actions.loadClientQuickViewLocations.mockResolvedValue([{ ...location, location_name: 'Updated HQ' }]);
+    });
     render(<ClientQuickView clientId="client-1" isInDrawer quickView sourceProjectId="project-1" initialPanel="locations" />);
 
     const manager = within(await screen.findByRole('region', { name: 'Manage Locations' }));
     await vi.waitFor(() => expect(actions.loadClientQuickViewLocationContacts).toHaveBeenCalledWith('client-1', 'project-1'));
     expect(await manager.findByText('HQ')).toBeTruthy();
-    expect(manager.queryByRole('button', { name: /contact/i })).toBeNull();
+    if (mode === 'authorized') {
+      fireEvent.click(await manager.findByRole('button', { name: /contact/i }));
+      expect(manager.getByRole('link', { name: 'Location contact' })).toHaveAttribute('href', '/msp/contacts/contact-1');
+    } else {
+      expect(manager.queryByRole('button', { name: /contact/i })).toBeNull();
+    }
     fireEvent.click(manager.getByRole('button', { name: 'Edit location' }));
     expect(manager.getByLabelText(/Address Line 1/)).toBeDisabled();
     fireEvent.change(manager.getByLabelText('Location Name'), { target: { value: 'Updated HQ' } });
@@ -248,8 +263,9 @@ describe('ClientQuickView project drawer workflows', () => {
     await waitFor(() => expect(actions.updateClientQuickViewLocation).toHaveBeenCalledExactlyOnceWith(
       'client-1', 'location-1', { location_name: 'Updated HQ' }, 'project-1',
     ));
+    expect(await manager.findByText('Updated HQ')).toBeTruthy();
     if (finishRoster) await act(async () => finishRoster({}));
-    expect(manager.queryByRole('button', { name: /contact/i })).toBeNull();
+    if (mode !== 'authorized') expect(manager.queryByRole('button', { name: /contact/i })).toBeNull();
     expect(actions.getUnrestrictedLocations).not.toHaveBeenCalled();
   });
 
@@ -273,6 +289,22 @@ describe('ClientQuickView project drawer workflows', () => {
     const manager = within(screen.getByRole('region', { name: 'Manage Locations' }));
     expect(manager.getByText('HQ')).toBeTruthy();
     expect(manager.queryByRole('button', { name: /contact/i })).toBeNull();
+  });
+
+  it('keeps locations and their controls out of the drawer when location access is denied', async () => {
+    actions.loadClient.mockResolvedValueOnce({
+      client_id: 'client-1', client_name: 'Acme', properties: {},
+      quickViewAccess: { redactedFields: ['client_locations'], canUpdate: true, canManageLocations: false },
+    } as any);
+    actions.loadClientQuickViewLocations.mockResolvedValue([]);
+    render(<ClientQuickView clientId="client-1" sourceProjectId="project-1" initialPanel="locations" />);
+
+    await waitFor(() => expect(actions.loadClientQuickViewLocations).toHaveBeenCalledWith('client-1', 'project-1'));
+    expect(document.getElementById('locations-button')).toBeDisabled();
+    expect(screen.queryByRole('region', { name: 'Manage Locations' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit location' })).toBeNull();
+    expect(screen.queryByText('HQ')).toBeNull();
+    expect(actions.updateClientQuickViewLocation).not.toHaveBeenCalled();
   });
 
   it('keeps controls readonly when server-derived quick view capabilities deny writes', async () => {

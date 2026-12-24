@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const actions = vi.hoisted(() => ({
   loadClient: vi.fn(),
+  checkContactPermission: vi.fn(),
   fetchContacts: vi.fn(),
   updateClient: vi.fn(),
   loadLocations: vi.fn(),
@@ -53,7 +54,7 @@ vi.mock('@alga-psa/tags/actions/tagActionErrors', () => ({ isTagActionError: () 
 vi.mock('../../../clients/src/lib/usersHelpers', () => ({ getAllUsersBasicAsync: vi.fn(async () => []) }));
 vi.mock('@shared/interfaces/user.interfaces', () => ({}));
 vi.mock('@alga-psa/auth/actions/permissionActions', () => ({
-  checkCurrentUserPermissions: vi.fn(async () => [{ resource: 'contact', action: 'read', granted: true }]),
+  checkCurrentUserPermissions: actions.checkContactPermission,
 }));
 vi.mock('@alga-psa/clients/actions/clientActions', () => ({
   deleteClient: vi.fn(), deleteClientLogo: vi.fn(), markClientActiveWithContacts: vi.fn(),
@@ -101,6 +102,7 @@ import MspTicketsPageClient from './MspTicketsPageClient';
 describe('MSP tickets client drawer integration', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    actions.checkContactPermission.mockReturnValue(new Promise(() => {}));
     actions.fetchContacts.mockResolvedValue({ ok: true, json: async () => [] });
     vi.stubGlobal('fetch', actions.fetchContacts);
     actions.loadClient.mockResolvedValue({
@@ -129,6 +131,7 @@ describe('MSP tickets client drawer integration', () => {
     await waitFor(() => expect(actions.fetchContacts).toHaveBeenCalledWith(
       '/api/clients/quick-view/contacts?roster=default&clientId=client-selected-by-ticket', { cache: 'no-store' },
     ));
+    expect(actions.checkContactPermission).not.toHaveBeenCalled();
 
     await screen.findByRole('button', { name: 'Save client' });
     fireEvent.click(screen.getByRole('button', { name: 'Edit client' }));
