@@ -7,6 +7,7 @@ import { KeyboardShortcutsProvider } from '@alga-psa/ui/keyboard-shortcuts';
 import { FeatureFlagBootstrapProvider } from '@alga-psa/ui/capability/bootstrapContext';
 import { DismissGuardProvider, useDismissGuard } from '@alga-psa/ui/components/DismissGuard';
 import { UnsavedChangesProvider } from '@alga-psa/ui/context/UnsavedChangesContext';
+import type { useRichTextUploadSession } from '@alga-psa/ui/editor/useRichTextUploadSession';
 import { composeTicketDataSource } from '../../../lib/ticketDataSource';
 import { nativeTicketDataSource } from '../../../lib/nativeTicketDataSource';
 import TicketDetails from '../TicketDetails';
@@ -158,6 +159,7 @@ const ticket = {
 } satisfies ITicket;
 const board = { board_id: 'board-1', board_name: 'Board' };
 const paragraph = (content: string): PartialBlock[] => [{ type: 'paragraph', content }];
+type DiscardAttachments = NonNullable<Parameters<typeof useRichTextUploadSession>[0]['discardCommentAttachmentDraftsAction']>;
 
 function setup(layout: 'entry' | 'grid' = 'entry', initialComment?: IComment, multipleAudiences = false, options: {
   native?: boolean;
@@ -173,8 +175,8 @@ function setup(layout: 'entry' | 'grid' = 'entry', initialComment?: IComment, mu
   const onSaved = vi.fn<() => unknown>();
   const checkTicketClosure = vi.fn(async () => ({ wouldClose: true, allowed: true, failures: [], canOverride: false }));
   const writeReply = vi.fn<typeof nativeTicketDataSource.comments.createComment>(async () => 'saved-reply');
-  const discardAttachments = vi.fn<typeof nativeTicketDataSource.comments.discardCommentAttachmentDrafts>(
-    async ({ documentIds }) => ({ deletedDocumentIds: documentIds ?? [], failures: [] }),
+  const discardAttachments = vi.fn<DiscardAttachments>(
+    async ({ documentIds }) => ({ deletedDocumentIds: documentIds, failures: [] }),
   );
   const onComposerCancel = vi.fn();
   const uploadAttachment = vi.fn(async () => ({
@@ -193,7 +195,8 @@ function setup(layout: 'entry' | 'grid' = 'entry', initialComment?: IComment, mu
       findCommentById: vi.fn(async () => savedComment ?? null),
       updateComment,
       createComment: writeReply,
-      discardCommentAttachmentDrafts: discardAttachments,
+      // Exercise per-document failures supported by the upload session. The native action infers an empty failure list.
+      discardCommentAttachmentDrafts: discardAttachments as unknown as typeof nativeTicketDataSource.comments.discardCommentAttachmentDrafts,
     },
     viewer: {
       getCurrentUserPermissions: vi.fn(async () => []),
@@ -609,7 +612,7 @@ it('retains the Grid draft while the narrow board shows Details', async () => {
   const composer = setup('grid', undefined, true);
   await composer.prefill(paragraph('Visible conversation draft'), false, false);
   const handle = composerHandleRef.current!;
-  fireEvent.click(screen.getByRole('button', { name: 'Details', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'Details' }));
   expect(composer.editor()).toBeInTheDocument();
   const replacement = { content: paragraph('Hidden replacement'), audience: 'requester' } as const;
   act(() => {
@@ -622,7 +625,7 @@ it('retains the Grid draft while the narrow board shows Details', async () => {
   });
   expect(composer.writeComment).not.toHaveBeenCalled();
   expect(composer.dismissIsGuarded()).toBe(true);
-  fireEvent.click(screen.getByRole('button', { name: 'Conversation', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'Conversation' }));
   expect(composer.editor()).toHaveTextContent('Visible conversation draft');
   await act(async () => { fireEvent.click(composer.send()); });
   expect(composer.writeComment).toHaveBeenCalledExactlyOnceWith(

@@ -137,7 +137,10 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
       setCompletedOperation(operation);
     }
   };
-  const runDraftOperation = async <T,>(phase: DraftOperationPhase, run: (complete: CompleteDraftOperation) => T) => {
+  const runDraftOperation = async <T,>(
+    phase: DraftOperationPhase,
+    run: (complete: CompleteDraftOperation) => T,
+  ): Promise<Awaited<T> | undefined> => {
     if (pendingOperation.current) return;
     const operation = { phase, epoch: ++draftEpoch.current, committing: false };
     pendingOperation.current = operation;
