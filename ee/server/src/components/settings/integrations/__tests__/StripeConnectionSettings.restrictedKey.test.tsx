@@ -73,11 +73,25 @@ describe('StripeConnectionSettings restricted-key replacement UI', () => {
     actions.testStripeConnectionAction.mockResolvedValue({
       success: false,
       error: 'Could not verify webhook write permission (webhook_write) for the webhooks capability. It will be checked on first use.',
-      data: { capabilities: [{ capability: 'webhooks', status: 'unchecked', missingPermissions: [], uncheckedPermissions: ['webhook_write'] }] },
+      data: {
+        permissions: { payment_intent_write: 'unchecked' },
+        capabilities: [{ capability: 'webhooks', status: 'unchecked', missingPermissions: [], uncheckedPermissions: ['webhook_write'] }],
+      },
     });
     render(<StripeConnectionSettings />);
     fireEvent.click(await screen.findByRole('button', { name: 'Test Connection' }));
     await waitFor(() => expect(toastMocks.error).toHaveBeenCalledWith(expect.stringContaining('webhook_write')));
     expect(toastMocks.error).toHaveBeenCalledWith(expect.stringContaining('webhooks'));
+    expect(toastMocks.error).toHaveBeenCalledWith(expect.stringContaining('Off-session auto-pay is unavailable'));
+  });
+
+  it('shows a healthy standard-key Test Connection success in Integrations → Stripe', async () => {
+    actions.testStripeConnectionAction.mockResolvedValue({ success: true, data: {
+      status: 'Connected to Stripe (acct_test)',
+      capabilities: [{ capability: 'core-payments', status: 'granted', missingPermissions: [], uncheckedPermissions: [] }],
+    } });
+    render(<StripeConnectionSettings />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Test Connection' }));
+    await waitFor(() => expect(toastMocks.success).toHaveBeenCalledWith(expect.stringContaining('Connected to Stripe')));
   });
 });

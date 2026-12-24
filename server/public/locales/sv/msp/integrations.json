@@ -4420,7 +4420,8 @@
         "findKeyPrefix": "Du hittar detta i din",
         "dashboardLink": "Stripe Dashboard → API-nycklar",
         "permissionHelp": "Använder du en begränsad nyckel? Nödvändiga behörigheter",
-        "checkedOnFirstUse": "kontrolleras första gången den används"
+        "checkedOnFirstUse": "kontrolleras första gången den används",
+        "autoPayUnavailable": "Automatisk betalning utanför sessionen är inte tillgänglig förrän payment_intent_write har kontrollerats."
       },
       "webhook": {
         "heading": "Webhook-konfiguration",

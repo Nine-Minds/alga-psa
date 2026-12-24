@@ -62,13 +62,13 @@ The permission names below were checked against Stripe's API permissions referen
 | --- | --- | --- | --- | --- |
 | Webhooks | `webhook_read` | Read | `webhookEndpoints.list`, `webhookEndpoints.retrieve` | Probed |
 | Webhooks | `webhook_write` | Write | `webhookEndpoints.create`, `webhookEndpoints.update`, `webhookEndpoints.del` | Checked on first use |
-| Core payments | `checkout_session_write` | Write | `checkout.sessions.create`, `checkout.sessions.expire` | Probed |
+| Core payments | `checkout_session_write` | Write | `checkout.sessions.create`, `checkout.sessions.expire` | Checked on first use |
 | Core payments | `checkout_session_read` | Read | `checkout.sessions.retrieve`, `checkout.sessions.list` | Probed |
 | Core payments | `customer_read` | Read | `customers.retrieve`, `customers.list` | Probed |
 | Core payments | `customer_write` | Write | `customers.create`, `customers.update` | Checked on first use |
 | Core payments | `payment_intent_read` | Read | `paymentIntents.retrieve`, `paymentIntents.search`, `paymentIntents.list` | Probed |
 | Core payments | `charge_read` | Read | `charges.retrieve`, `charges.list` | Probed |
-| Saved cards and auto-pay | `checkout_session_write` | Write | `checkout.sessions.create` | Probed |
+| Saved cards and auto-pay | `checkout_session_write` | Write | `checkout.sessions.create` | Checked on first use |
 | Saved cards and auto-pay | `customer_read` | Read | `customers.retrieve` | Probed |
 | Saved cards and auto-pay | `payment_method_read` | Read | `customers.listPaymentMethods`, `paymentMethods.retrieve`, `paymentMethods.list` | Probed |
 | Saved cards and auto-pay | `payment_intent_read` | Read | `paymentIntents.list`, `paymentIntents.search` | Probed |

@@ -4397,7 +4397,8 @@
         "findKeyPrefix": "Vind dit in uw",
         "dashboardLink": "Stripe-dashboard → API-sleutels",
         "permissionHelp": "Beperkte sleutel? Vereiste machtigingen",
-        "checkedOnFirstUse": "wordt gecontroleerd bij eerste gebruik"
+        "checkedOnFirstUse": "wordt gecontroleerd bij eerste gebruik",
+        "autoPayUnavailable": "Automatische incasso buiten de sessie is niet beschikbaar totdat payment_intent_write is gecontroleerd."
       },
       "webhook": {
         "heading": "Webhook-configuratie",

@@ -1686,7 +1686,8 @@
         "cancel": "Annuleren",
         "permissionHelp": "Beperkte sleutel? Vereiste machtigingen",
         "checkedOnFirstUse": "wordt gecontroleerd bij eerste gebruik",
-        "optionalPermissionsMissing": "Verbonden. Voeg deze Stripe-machtigingen toe om meer mogelijkheden in te schakelen: {{warnings}}"
+        "optionalPermissionsMissing": "Verbonden. Voeg deze Stripe-machtigingen toe om meer mogelijkheden in te schakelen: {{warnings}}",
+        "autoPayUnavailable": "Automatische incasso buiten de sessie is niet beschikbaar totdat payment_intent_write is gecontroleerd."
       },
       "empty": {
         "description": "Verbind uw Stripe-account om online betalingen voor facturen te accepteren",

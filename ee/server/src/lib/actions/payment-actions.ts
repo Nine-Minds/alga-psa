@@ -49,9 +49,16 @@ interface StripeCredentials {
   publishableKey: string;
 }
 
-async function checkStripePermissions(stripe: Stripe) {
+async function checkStripePermissions(stripe: Stripe, secretKey: string) {
   const statuses = Object.fromEntries(STRIPE_PERMISSION_MANIFEST.map(({ id }) => [id, 'unchecked' as const])) as Record<string, 'granted' | 'denied' | 'unchecked'>;
-  const probes = STRIPE_PERMISSION_MANIFEST.flatMap((permission) => permission.probe.kind === 'list' || permission.probe.kind === 'write-missing-resource'
+  // Standard secret keys have unrestricted write access. Keep the harmless
+  // read checks below so Test Connection still verifies Stripe health.
+  if (secretKey.startsWith('sk_')) {
+    for (const permission of STRIPE_PERMISSION_MANIFEST) {
+      if (permission.access === 'write') statuses[permission.id] = 'granted';
+    }
+  }
+  const probes = STRIPE_PERMISSION_MANIFEST.flatMap((permission) => (secretKey.startsWith('sk_') && permission.access === 'write') ? [] : permission.probe.kind === 'list' || permission.probe.kind === 'write-missing-resource'
     ? [{ permissionId: permission.id, operation: permission.probe.operation, kind: permission.probe.kind, resourceId: permission.probe.kind === 'write-missing-resource' ? permission.probe.resourceId : undefined }]
     : []);
   for (const probe of probes) {
@@ -78,9 +85,13 @@ function isStripeMissingResourceError(error: any) {
 }
 
 function unavailableStripeCapabilities(statuses: Record<string, 'granted' | 'denied' | 'unchecked'>) {
-  return STRIPE_PERMISSION_MANIFEST
-    .filter(({ id }) => statuses[id] === 'denied')
-    .flatMap(({ id, capabilities }) => capabilities.map((capability) => ({ capability, permissionId: id })));
+  return STRIPE_PERMISSION_MANIFEST.flatMap(({ id, capabilities }) => {
+    const status = statuses[id];
+    if (status === 'granted') return [];
+    return capabilities
+      .filter((capability) => !STRIPE_REQUIRED_CAPABILITIES.includes(capability))
+      .map((capability) => ({ capability, permissionId: id, status }));
+  });
 }
 
 function requiredStripePermissionDenials(statuses: Record<string, 'granted' | 'denied' | 'unchecked'>) {
@@ -89,12 +100,15 @@ function requiredStripePermissionDenials(statuses: Record<string, 'granted' | 'd
 }
 
 function requiredStripePermissionUnknowns(statuses: Record<string, 'granted' | 'denied' | 'unchecked'>) {
-  // A probe that ran but failed inconclusively must block required capability
-  // activation. Permissions deliberately marked first-use are handled by the
-  // actual operation and are not probe failures.
-  return STRIPE_PERMISSION_MANIFEST.filter(({ id, capabilities, probe }) =>
-    probe.kind !== 'first-use' && statuses[id] === 'unchecked'
+  // Every required permission must be positively verified before activation.
+  // First-use writes stay unchecked because probing them could mutate Stripe.
+  return STRIPE_PERMISSION_MANIFEST.filter(({ id, capabilities }) =>
+    statuses[id] === 'unchecked'
       && capabilities.some((capability) => STRIPE_REQUIRED_CAPABILITIES.includes(capability)));
+}
+
+function describeUnverifiedPermissions(permissions: Array<{ id: string; capabilities: string[] }>) {
+  return permissions.map(({ id, capabilities }) => `${capabilities.join(', ')}: ${id}`).join('; ');
 }
 
 function stripeCapabilityStatuses(statuses: Record<string, 'granted' | 'denied' | 'unchecked'>) {
@@ -222,7 +236,7 @@ export const connectStripeAction = withAuth(async (
   user,
   { tenant },
   credentials: StripeCredentials
-): Promise<PaymentActionResult<{ publishableKey: string; webhookConfigured: boolean; unavailableCapabilities: Array<{ capability: string; permissionId: string }> }>> => {
+): Promise<PaymentActionResult<{ publishableKey: string; webhookConfigured: boolean; unavailableCapabilities: Array<{ capability: string; permissionId: string; status: 'denied' | 'unchecked' }> }>> => {
   try {
     if (!isValidStripeSecretKey(credentials?.secretKey)) {
       return { success: false, error: 'Secret key should be a valid sk_live_, sk_test_, rk_live_, or rk_test_ key.' };
@@ -236,11 +250,14 @@ export const connectStripeAction = withAuth(async (
       ...stripeApiOverride(credentials.secretKey),
     });
 
-    const permissionStatuses = await checkStripePermissions(stripe);
+    const permissionStatuses = await checkStripePermissions(stripe, credentials.secretKey);
     const requiredDenials = requiredStripePermissionDenials(permissionStatuses);
     if (requiredDenials.length) return { success: false, error: requiredDenials.map(({ id }) => describeStripePermissionFailure(id)).join(' ') };
-    const requiredUnknowns = requiredStripePermissionUnknowns(permissionStatuses);
-    if (requiredUnknowns.length) return { success: false, error: `Could not verify required Stripe permissions: ${requiredUnknowns.map(({ id }) => id).join(', ')}. Retry Test Connection before activating this key.` };
+    // Webhook writes performed below are real setup operations. Their success
+    // verifies access without an extra endpoint mutation; other required
+    // writes have no safe preflight and block activation while unverified.
+    const requiredUnknowns = requiredStripePermissionUnknowns(permissionStatuses).filter(({ id }) => id !== 'webhook_write');
+    if (requiredUnknowns.length) return { success: false, error: `Could not verify required Stripe permissions (${describeUnverifiedPermissions(requiredUnknowns)}). These will be checked on first use; core payments are not verified.` };
     // GET /v1/account is not in Stripe's restricted-key permission table. The
     // required manifest list read above validates access; account id is optional.
     try {
@@ -492,7 +509,7 @@ export const updatePaymentSettingsAction = withAuth(async (
 /**
  * Tests the Stripe connection by making a simple API call.
  */
-export const testStripeConnectionAction = withAuth(async (user, { tenant }): Promise<PaymentActionResult<{ status: string; permissions: Record<string, string>; capabilities: ReturnType<typeof stripeCapabilityStatuses>; unavailableCapabilities: Array<{ capability: string; permissionId: string }> }>> => {
+export const testStripeConnectionAction = withAuth(async (user, { tenant }): Promise<PaymentActionResult<{ status: string; permissions: Record<string, string>; capabilities: ReturnType<typeof stripeCapabilityStatuses>; unavailableCapabilities: Array<{ capability: string; permissionId: string; status: 'denied' | 'unchecked' }> }>> => {
   try {
     const { knex } = await createTenantKnex();
     const { secretKey } = await readStripeCredentials(knex, tenant);
@@ -506,7 +523,7 @@ export const testStripeConnectionAction = withAuth(async (user, { tenant }): Pro
       ...stripeApiOverride(secretKey),
     });
 
-    const permissions = await checkStripePermissions(stripe);
+    const permissions = await checkStripePermissions(stripe, secretKey);
     const requiredDenials = requiredStripePermissionDenials(permissions);
     if (requiredDenials.length) {
       return {
@@ -523,14 +540,14 @@ export const testStripeConnectionAction = withAuth(async (user, { tenant }): Pro
     const requiredUnknowns = requiredStripePermissionUnknowns(permissions);
     if (requiredUnknowns.length) return {
       success: false,
-      error: `Could not verify required Stripe permissions: ${requiredUnknowns.map(({ id }) => id).join(', ')}. Retry the check.`,
+      error: `Could not verify required Stripe permissions (${describeUnverifiedPermissions(requiredUnknowns)}). These will be checked on first use; core payments are not verified.`,
       data: { status: 'Permission check inconclusive', permissions, capabilities: stripeCapabilityStatuses(permissions), unavailableCapabilities: unavailableStripeCapabilities(permissions) },
     };
     // webhook_write is intentionally checked on first use because Stripe's
     // permission-before-existence behavior is not verified. Test Connection
     // must say so explicitly instead of implying that all permissions passed.
     const webhookWrite = STRIPE_PERMISSION_MANIFEST.find(({ id }) => id === 'webhook_write')!;
-    if (webhookWrite.probe.kind === 'first-use') return {
+    if (secretKey.startsWith('rk_') && webhookWrite.probe.kind === 'first-use') return {
       success: false,
       error: 'Could not verify webhook write permission (webhook_write) for the webhooks capability. It will be checked on first use.',
       data: { status: 'Webhook write permission not verified', permissions, capabilities: stripeCapabilityStatuses(permissions), unavailableCapabilities: unavailableStripeCapabilities(permissions) },

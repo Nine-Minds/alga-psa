@@ -4405,7 +4405,8 @@
         "findKeyPrefix": "Znajdziesz go w",
         "dashboardLink": "Pulpit Stripe → Klucze API",
         "permissionHelp": "Klucz z ograniczeniami? Wymagane uprawnienia",
-        "checkedOnFirstUse": "sprawdzane przy pierwszym użyciu"
+        "checkedOnFirstUse": "sprawdzane przy pierwszym użyciu",
+        "autoPayUnavailable": "Automatyczne płatności poza sesją są niedostępne do czasu sprawdzenia payment_intent_write."
       },
       "webhook": {
         "heading": "Konfiguracja webhooków",

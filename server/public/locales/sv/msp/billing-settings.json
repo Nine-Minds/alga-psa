@@ -1686,7 +1686,8 @@
         "cancel": "Avbryt",
         "permissionHelp": "Använder du en begränsad nyckel? Nödvändiga behörigheter",
         "checkedOnFirstUse": "kontrolleras första gången den används",
-        "optionalPermissionsMissing": "Ansluten. Lägg till dessa Stripe-behörigheter för att aktivera fler funktioner: {{warnings}}"
+        "optionalPermissionsMissing": "Ansluten. Lägg till dessa Stripe-behörigheter för att aktivera fler funktioner: {{warnings}}",
+        "autoPayUnavailable": "Automatisk betalning utanför sessionen är inte tillgänglig förrän payment_intent_write har kontrollerats."
       },
       "empty": {
         "description": "Anslut ditt Stripe-konto för att ta emot onlinebetalningar för fakturor",

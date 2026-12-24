@@ -22,7 +22,7 @@ function assertManifestTableParity(document: string) {
       .flatMap((row) => [...row[4].matchAll(/`([^`]+)`/g)].map((match) => match[1])));
     expect([...documentedOperations].sort()).toEqual([...permission.operations].sort());
     expect(rows.filter(([, , permissionId]) => permissionId === permission.id).every((row) => row[3].toLowerCase() === (permission.access === 'read' ? 'read' : 'write'))).toBe(true);
-    const expectedProbeStatus = permission.probe.kind === 'first-use' ? 'Checked on first use' : 'Probed';
+      const expectedProbeStatus = permission.probe.kind === 'first-use' ? 'Checked on first use' : 'Probed';
     expect(rows.filter(([, , permissionId]) => permissionId === permission.id).every((row) => row[5] === expectedProbeStatus)).toBe(true);
   }
 }
@@ -72,8 +72,8 @@ describe('Stripe restricted key manifest', () => {
     const guide = readFileSync(resolve(process.cwd(), '../../docs/stripe-integration-setup.md'), 'utf8');
     assertManifestTableParity(guide);
     const wrongCheckoutStatus = guide.replace(
-      '| Core payments | `checkout_session_write` | Write | `checkout.sessions.create`, `checkout.sessions.expire` | Probed |',
       '| Core payments | `checkout_session_write` | Write | `checkout.sessions.create`, `checkout.sessions.expire` | Checked on first use |',
+      '| Core payments | `checkout_session_write` | Write | `checkout.sessions.create`, `checkout.sessions.expire` | Probed |',
     );
     expect(() => assertManifestTableParity(wrongCheckoutStatus)).toThrow();
     const publishedPath = process.env.STRIPE_PUBLISHED_DOC_PATH;
@@ -88,9 +88,11 @@ describe('Stripe restricted key manifest', () => {
       expect(billing.payment.messages.invalidSecretKey).not.toMatch(/sk_$/i);
       expect(billing.payment.stripe.connectForm.secretKeyPlaceholder).toContain('rk_live_');
       expect(billing.payment.stripe.connectForm.permissionHelp).toBeTruthy();
+      expect(billing.payment.stripe.connectForm.autoPayUnavailable).toMatch(/payment_intent_write/);
       expect(integrations.integrations.stripe.form.secretKeyPlaceholder).toContain('rk_live_');
       expect(integrations.integrations.stripe.errors.secretKeyFormat).not.toMatch(/sk_\s*$/);
       expect(integrations.integrations.stripe.form.checkedOnFirstUse).toBeTruthy();
+      expect(integrations.integrations.stripe.form.autoPayUnavailable).toMatch(/payment_intent_write/);
       expect(integrations.integrations.stripe.actions.updateApiKeys).toBeTruthy();
     }
   });

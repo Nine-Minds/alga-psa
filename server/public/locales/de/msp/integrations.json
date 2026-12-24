@@ -4397,7 +4397,8 @@
         "findKeyPrefix": "Finden Sie dies in Ihrem",
         "dashboardLink": "Stripe-Dashboard → API-Schlüssel",
         "permissionHelp": "Eingeschränkter Schlüssel? Erforderliche Berechtigungen",
-        "checkedOnFirstUse": "bei erster Verwendung geprüft"
+        "checkedOnFirstUse": "bei erster Verwendung geprüft",
+        "autoPayUnavailable": "Automatische Abbuchungen außerhalb der Sitzung sind nicht verfügbar, bis payment_intent_write geprüft wurde."
       },
       "webhook": {
         "heading": "Webhook-Konfiguration",

@@ -1686,7 +1686,8 @@
         "cancel": "Cancelar",
         "permissionHelp": "¿Usas una clave restringida? Permisos necesarios",
         "checkedOnFirstUse": "se comprueba al usarla por primera vez",
-        "optionalPermissionsMissing": "Conectado. Añade estos permisos de Stripe para habilitar más funciones: {{warnings}}"
+        "optionalPermissionsMissing": "Conectado. Añade estos permisos de Stripe para habilitar más funciones: {{warnings}}",
+        "autoPayUnavailable": "El cobro automático fuera de sesión no está disponible hasta que se verifique payment_intent_write."
       },
       "empty": {
         "description": "Conecte su cuenta de Stripe para aceptar pagos en línea de facturas",

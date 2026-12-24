@@ -4397,7 +4397,8 @@
         "findKeyPrefix": "Encuéntrela en",
         "dashboardLink": "Stripe Dashboard → API Keys",
         "permissionHelp": "¿Usas una clave restringida? Permisos necesarios",
-        "checkedOnFirstUse": "se comprueba al usarla por primera vez"
+        "checkedOnFirstUse": "se comprueba al usarla por primera vez",
+        "autoPayUnavailable": "El cobro automático fuera de sesión no está disponible hasta que se verifique payment_intent_write."
       },
       "webhook": {
         "heading": "Configuración de webhooks",
