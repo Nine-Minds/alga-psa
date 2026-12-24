@@ -1,6 +1,6 @@
 /* @vitest-environment jsdom */
 
-/** Maintenance cadence, type and status read in the user's language, using the shipped texts. */
+/** Maintenance cadence, dates, types and status read in the user's language, using the shipped texts. */
 import React from 'react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -13,7 +13,18 @@ import { SWRConfig } from 'swr';
 const listMaintenanceOccurrences = vi.fn();
 
 const german = vi.hoisted(() => ({ current: { t: (key: string) => key as unknown, i18n: { language: 'de' } } }));
-vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => german.current, translate: vi.fn() }));
+vi.mock('@alga-psa/ui/lib/i18n/client', async () => {
+  const { formatCalendarDateValue, formatDateValue } = await vi.importActual<any>('@alga-psa/ui/lib/i18n/formatDateValue');
+  const { countryDateFormat } = await vi.importActual<any>('@alga-psa/core/i18n/countryDateFormat');
+  return {
+    useTranslation: () => german.current,
+    translate: vi.fn(),
+    useFormatters: () => ({
+      formatDate: (date: Date | string, options?: Intl.DateTimeFormatOptions) => formatDateValue(date, 'de', options, countryDateFormat('DE')),
+      formatCalendarDate: (date: Date | string, options?: Intl.DateTimeFormatOptions) => formatCalendarDateValue(date, 'de', options, countryDateFormat('DE')),
+    }),
+  };
+});
 vi.mock('react-hot-toast', () => ({ default: { error: vi.fn() } }));
 vi.mock('next/link', () => ({ __esModule: true, default: ({ children, ...props }: any) => <a {...props}>{children}</a> }));
 vi.mock('../actions/assetActions', () => ({
@@ -81,6 +92,26 @@ describe('maintenance command center in the reader\'s language', () => {
     expect(await screen.findByText('Fällig — Wiederholung: alle 3 Wochen am Mo, Mi')).toBeTruthy();
     expect(screen.getByText('Alle 3 Wochen am Mo, Mi')).toBeTruthy();
     expect(screen.getByText('Vorbeugend')).toBeTruthy();
+  });
+
+  it('writes dates, the month name and the asset type in German', async () => {
+    const month = new Intl.DateTimeFormat('de', { month: 'long', year: 'numeric' }).format(new Date());
+    listMaintenanceOccurrences.mockResolvedValue({
+      occurrences: [{ ...occurrence, status: 'open', asset_type: 'network_device', due_date: '2026-08-20T00:00:00.000Z' }], total: 1,
+    });
+    const { container } = renderCenter();
+    expect(await screen.findByText('PC-1 · Netzwerkgerät')).toBeTruthy();
+    expect(screen.getAllByText('20.08.2026').length).toBeGreaterThan(0);
+    expect(screen.getByText(/· fällig am 20\.08\.2026/)).toBeTruthy();
+    expect(container.querySelector('#maintenance-mini-month')?.textContent).toContain(month);
+
+    const user = userEvent.setup();
+    await user.click(container.querySelector('#maintenance-filters-toggle')!);
+    await user.selectOptions(container.querySelector('#maintenance-asset-type-filter')!, 'network_device');
+    await user.selectOptions(container.querySelector('#maintenance-plan-type-filter')!, 'preventive');
+    await waitFor(() => expect(container.querySelector('#maintenance-chip-asset-type')?.textContent).toBe('Netzwerkgerät ×'));
+    expect(container.querySelector('#maintenance-chip-plan-type')?.textContent).toBe('Vorbeugend ×');
+    expect(container.textContent).not.toMatch(/network_device|preventive/);
   });
 
   it('translates the status of a closed occurrence', async () => {
