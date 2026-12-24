@@ -14,7 +14,7 @@ import {
   ensureFixtureTenant,
   tenantTable,
 } from '../../../test-utils/perSeatFixtures';
-import { seedBillingCycle } from '../../../test-utils/billingProfileTestHelpers';
+import { assignContractLineToProfile, createBillingProfile, seedBillingCycle } from '../../../test-utils/billingProfileTestHelpers';
 import { dayFromToday } from '../../../test-utils/contractLineFixtures';
 import { allocateTimeEntryDetailed } from '@alga-psa/shared/billingClients/hourBlockService';
 
@@ -62,7 +62,11 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({
 
 import { editClientContractLine, removeClientContractLine, updateClientContractLine } from '@alga-psa/clients/actions/clientContractLineActions';
 import { getAvailableRecurringDueWork } from '@alga-psa/billing/actions/billingAndTax';
-import { generateGroupedInvoicesAsRecurringBillingRun } from '@alga-psa/billing/actions/recurringBillingRunActions';
+import { previewRecurringRevisionInvoiceImpact } from '@alga-psa/billing/actions/invoiceGeneration';
+import {
+  generateCalendarMonthEndCloseInvoices,
+  generateGroupedInvoicesAsRecurringBillingRun,
+} from '@alga-psa/billing/actions/recurringBillingRunActions';
 import { syncRecurringServicePeriodsForContractLine } from '@alga-psa/billing/actions/recurringServicePeriodSync';
 import { syncPrepaidBlockIssuancesForContractLine } from '@alga-psa/billing/services/prepaidBlockIssuanceSync';
 import { ContractLineServiceConfigurationService } from '@alga-psa/billing/services/contractLineServiceConfigurationService';
@@ -81,7 +85,11 @@ const removals: Array<[string, Removal]> = [
 ];
 
 /** A client whose contract started three months ago with this one line, scheduled as the product schedules it. */
-async function billedLine(cadenceOwner: 'client' | 'contract', block?: 'consumption' | 'cadence'): Promise<Line> {
+async function billedLine(
+  cadenceOwner: 'client' | 'contract',
+  block?: 'consumption' | 'cadence',
+  billingTiming: 'advance' | 'arrears' = block ? 'arrears' : 'advance',
+): Promise<Line> {
   const clientName = `Removed line ${uuidv4().slice(0, 8)}`;
   const { clientId } = await createSeatClient(db, tenant, { name: clientName });
   const [service] = await createSeatCatalog(db, tenant, [{ name: 'Service', rateCents: 10_000 }]);
@@ -97,7 +105,7 @@ async function billedLine(cadenceOwner: 'client' | 'contract', block?: 'consumpt
   await table('contract_lines').insert({
     tenant, contract_line_id: lineId, contract_id: contractId, contract_line_name: 'The line',
     contract_line_type: block ? 'Hourly' : 'Fixed', custom_rate: block ? null : 10_000,
-    billing_frequency: 'monthly', billing_timing: block ? 'arrears' : 'advance', cadence_owner: cadenceOwner, is_active: true,
+    billing_frequency: 'monthly', billing_timing: billingTiming, cadence_owner: cadenceOwner, is_active: true,
   });
   await scheduleLine(lineId, service.serviceId, block);
   return { clientName, clientContractId, lineId };
@@ -131,7 +139,7 @@ async function siblingOf({ clientName, clientContractId, lineId }: Line): Promis
   const line = await table('contract_lines').where({ contract_line_id: lineId }).first();
   await table('contract_lines').insert({
     tenant, contract_line_id: siblingId, contract_id: line.contract_id, contract_line_name: 'The other line',
-    contract_line_type: 'Fixed', custom_rate: 5_000, billing_frequency: 'monthly', billing_timing: 'advance',
+    contract_line_type: 'Fixed', custom_rate: 5_000, billing_frequency: 'monthly', billing_timing: line.billing_timing,
     cadence_owner: line.cadence_owner, is_active: true,
   });
   await scheduleLine(siblingId, service.serviceId);
@@ -324,6 +332,85 @@ describe('billing after a contract line is removed', () => {
       expect(await issuances(line)).toMatchObject([
         { issuance_id: scheduled.issuance_id, status: 'scheduled', due_date: scheduled.due_date, cancel_reason: null },
       ]);
+    }, TIMEOUT);
+  });
+
+  // Before this release PUT /activation wrote only the flag, so such a line still has its `generated` periods.
+  describe('beside a line deactivated before its periods were retired', () => {
+    const deactivatedBefore = async ({ lineId }: Line) => {
+      await table('contract_lines').where({ contract_line_id: lineId }).update({ is_active: false });
+      expect(await periodStates({ lineId } as Line)).toEqual(['generated']);
+    };
+    const chargesOf = ({ clientContractId }: Line) => table('invoice_charges').where({ client_contract_id: clientContractId });
+    const clientOf = async ({ clientContractId }: Line): Promise<string> =>
+      (await table('client_contracts').where({ client_contract_id: clientContractId }).first('client_id')).client_id;
+
+    it('the active line can be closed at month end', async () => {
+      const [year, month] = dayFromToday(0).split('-').map(Number);
+      vi.useFakeTimers({ toFake: ['Date'], now: Date.UTC(year, month, 0, 12) });
+      try {
+        const inactive = await billedLine('client', undefined, 'arrears');
+        const active = await siblingOf(inactive);
+        const closing = async () => (await dueWork(active)).find((candidate) => candidate.windowStart === dayFromToday(1));
+        expect(await closing()).toMatchObject({ memberCount: 2, monthEndCloseEligible: true });
+
+        await deactivatedBefore(inactive);
+
+        const candidate = await closing();
+        expect(candidate).toMatchObject({ memberCount: 1, monthEndCloseEligible: true });
+        const selectorInputs = candidate.members.map((member: any) => member.selectorInput);
+        expect(await generateCalendarMonthEndCloseInvoices({ groupedTargets: [{ groupKey: 'g', selectorInputs }] } as any))
+          .toMatchObject({ invoicesCreated: 1, failures: [] });
+        expect(await periodStates(active)).toContain('billed');
+        expect(await periodStates(inactive)).toEqual(['generated']);
+      } finally {
+        vi.useRealTimers();
+      }
+    }, TIMEOUT);
+
+    it('unapproved time on the inactive line does not hold back the invoice of the active line', async () => {
+      const inactive = await billedLine('client');
+      const active = await siblingOf(inactive);
+      const { service_id } = await table('contract_line_services').where({ contract_line_id: inactive.lineId }).first();
+      const past = (await dueWork(active)).find((candidate) => candidate.windowEnd <= dayFromToday(0));
+      const ticketId = uuidv4();
+      await table('tickets').insert({
+        tenant, ticket_id: ticketId, ticket_number: ticketId.slice(0, 8), title: 'Old work', client_id: await clientOf(inactive),
+      });
+      const workDate = `${past.windowStart.slice(0, 7)}-10`;
+      await table('time_entries').insert({
+        tenant, entry_id: uuidv4(), user_id: userId, work_item_id: ticketId, work_item_type: 'ticket', service_id,
+        contract_line_id: inactive.lineId, start_time: `${workDate}T09:00:00.000Z`, end_time: `${workDate}T10:00:00.000Z`,
+        work_date: workDate, work_timezone: 'UTC', billable_duration: 60, approval_status: 'DRAFT', invoiced: false,
+      });
+      expect(await generate(past)).toMatchObject({ invoicesCreated: 0, failures: [{ code: 'TIME_APPROVAL_REQUIRED' }] });
+
+      await deactivatedBefore(inactive);
+
+      const candidate = (await dueWork(active)).find(({ windowStart }) => windowStart === past.windowStart);
+      expect(candidate).toMatchObject({ canGenerate: true, memberCount: 1 });
+      expect(await generate(candidate)).toMatchObject({ invoicesCreated: 1, failures: [] });
+      expect((await chargesOf(active)).length).toBeGreaterThan(0);
+    }, TIMEOUT);
+
+    it('a quantity change of the active line can be previewed when the inactive line is invoiced separately', async () => {
+      const inactive = await billedLine('client');
+      const active = await siblingOf(inactive);
+      const profileId = await createBillingProfile({ db, tenantId: tenant }, await clientOf(inactive), 'Other');
+      await table('client_billing_profiles').where({ billing_profile_id: profileId }).update({ bills_separately: true });
+      await assignContractLineToProfile({ db, tenantId: tenant }, inactive.lineId, profileId);
+      await deactivatedBefore(inactive);
+      const config = await table('contract_line_service_configuration').where({ contract_line_id: active.lineId }).first();
+      await table('contract_line_service_fixed_config').where({ config_id: config.config_id }).update({ pricing_basis: 'unit' });
+      await table('service_catalog').where({ service_id: config.service_id }).update({ item_kind: 'product' });
+      const { service_period_start } = await table('recurring_service_periods')
+        .where({ obligation_id: active.lineId }).orderBy('service_period_start').first(
+          db.raw(`to_char(service_period_start, 'YYYY-MM-DD') as service_period_start`));
+
+      expect(await previewRecurringRevisionInvoiceImpact({
+        contract_line_id: active.lineId, service_id: config.service_id, config_id: config.config_id, quantity: 2,
+        price_policy: 'override', unit_rate_cents: 5_000, effective_period_start: service_period_start, expected_version: null,
+      } as any)).toMatchObject({ success: true, after: { subtotal: 10_000 } });
     }, TIMEOUT);
   });
 
