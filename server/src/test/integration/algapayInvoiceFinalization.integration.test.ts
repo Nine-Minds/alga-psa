@@ -1965,8 +1965,11 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         { status: 'checkout_creating', paid: 15_000, collectible: 30_000, duringRead: true },
         { status: 'creating', paid: 50_000, collectible: 0, duringRead: false },
         { status: 'checkout_creating', paid: 0, collectible: 45_000, duringRead: false, signedOmission: true },
-      ])('T022 recovers a $status claim after a failed signed intent write ($collectible cents, signed omission $signedOmission)', async ({
-        status, paid, collectible, duringRead, signedOmission,
+        { status: 'creating', paid: 0, collectible: 45_000, duringRead: false, providerOnly: true },
+        { status: 'checkout_creating', paid: 15_000, collectible: 30_000, duringRead: false, providerOnly: true },
+        { status: 'creating', paid: 50_000, collectible: 0, duringRead: false, providerOnly: true },
+      ])('T022 recovers a $status claim after a failed intent write ($collectible cents, no webhook $providerOnly, signed omission $signedOmission)', async ({
+        status, paid, collectible, duringRead, signedOmission, providerOnly,
       }) => {
         const tenant = await createTenant(db, 'T022 protected Stripe creation receipt');
         authContext.tenant = tenant;
@@ -1987,6 +1990,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         const { deliver, events } = await expirationDelivery(tenant, invoiceId, externalLinkId, intent, {
           linkId, amount: 50_000,
         });
+        const { PaymentService } = await import('../../../../ee/server/src/lib/payments/PaymentService');
         const failWrite = async () => {
           await db.raw(`
             CREATE FUNCTION fail_t022_creation_intent() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -1996,12 +2000,20 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
             EXECUTE FUNCTION fail_t022_creation_intent();
           `);
           try {
-            expect((await deliver()).status).toBe(503);
-            expect(await events()).toMatchObject([{
-              processed: false, processing_status: 'failed',
-              processing_error: expect.stringContaining('T022 interrupted creation intent write'),
-              event_data: { data: { object: { id: externalLinkId, payment_intent: intent } } },
-            }]);
+            if (providerOnly) {
+              const worker = await PaymentService.create(tenant);
+              await expect(worker.recoverExpiredCheckoutCreations(invoiceId)).rejects.toThrow(/interrupted creation intent write/);
+              expect(await events()).toHaveLength(0);
+            } else {
+              expect((await deliver()).status).toBe(503);
+              expect(await events()).toMatchObject([{
+                processed: false, processing_status: 'failed',
+                processing_error: expect.stringContaining(duringRead
+                  ? 'Checkout creation outcome is still uncertain'
+                  : 'T022 interrupted creation intent write'),
+                event_data: { data: { object: { id: externalLinkId, payment_intent: intent } } },
+              }]);
+            }
             expect(await row().first()).toMatchObject({ status, metadata: { request } });
           } finally {
             await db.raw('DROP FUNCTION fail_t022_creation_intent() CASCADE');
@@ -2018,7 +2030,10 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
           checkout: { ...cancellation.checkout!, intentStatus: undefined },
         };
         directPayment.linkStatus.mockResolvedValue(omission);
-        if (duringRead) {
+        if (providerOnly) {
+          directPayment.reserveLink.mockResolvedValueOnce({ ...omitted, status: 'complete', payment_intent: intent });
+          await failWrite();
+        } else if (duringRead) {
           directPayment.reserveLink.mockImplementationOnce(async () => {
             await failWrite();
             featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
@@ -2038,14 +2053,15 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         }
         await sync();
         if (signedOmission) expect(directPayment.reserveLink).not.toHaveBeenCalled();
-        else expect(directPayment.reserveLink).toHaveBeenCalledExactlyOnceWith(request, linkId, true);
+        else expect(directPayment.reserveLink.mock.calls).toEqual(
+          Array.from({ length: providerOnly ? 2 : 1 }, () => [request, linkId, true]),
+        );
         const attemptId = randomUUID();
         await db('invoice_autopay_attempts').insert({
           tenant, invoice_id: invoiceId, attempt_id: attemptId, billing_profile_id: profileId,
           payment_method_id: paymentMethodId, attempt_number: 1, status: 'scheduled',
           scheduled_for: new Date(), amount: 50_000, currency: 'USD', provider_type: 'stripe', idempotency_key: attemptId,
         });
-        const { PaymentService } = await import('../../../../ee/server/src/lib/payments/PaymentService');
         const service = await PaymentService.create(tenant);
         const expectHeld = async () => {
           await expectNoCollectionEffects(tenant, invoiceId, remoteConnectionId);
@@ -2058,6 +2074,16 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
           expect(directPayment.charge).not.toHaveBeenCalled();
         };
         await expectHeld();
+        if (providerOnly) {
+          expect(await db('payment_webhook_events').where({ tenant, invoice_id: invoiceId }))
+            .toMatchObject([{
+              processed: true, event_type: 'psa.checkout.credit_recovery_read',
+              event_data: { data: { object: { id: externalLinkId, payment_intent: intent } } },
+            }]);
+          featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+          await sync();
+          await expectHeld();
+        }
         directPayment.linkStatus.mockResolvedValue({ ...cancellation, paymentId: 'pi_unrelated' });
         await sync();
         await expectHeld();
@@ -2072,7 +2098,8 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         }
         await sync();
         await sync();
-        expect(await events()).toMatchObject([{ processed: false, processing_status: 'failed' }]);
+        expect(await events()).toMatchObject(providerOnly ? [] : [{ processed: false, processing_status: 'failed' }]);
+        expect(directPayment.reserveLink.mock.calls.every((args) => args[2] === true)).toBe(true);
         expect(await readRequests(remoteConnectionId)).toEqual(collectible
           ? [expect.objectContaining({ amount: collectible, amount_remaining: collectible })] : []);
         const allocations = await db('credit_allocations').where({ tenant, invoice_id: invoiceId });
@@ -2350,6 +2377,67 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         `);
         return () => db.raw('DROP TRIGGER fail_t022_intent_write ON invoice_payment_links; DROP FUNCTION fail_t022_intent_write()');
       }
+
+      it.each([0, 15_000, 50_000])('T022 recovers a failed legacy expiration lookup write without redelivery (paid %s)', async (paid) => {
+        const { tenant, invoiceId, row, obligation, intent, evidence, externalLinkId, remoteConnectionId } =
+          await seedUnobservedLegacyCheckout();
+        const { deliver, events } = await expirationDelivery(tenant, invoiceId, externalLinkId, null);
+        directPayment.linkStatus.mockResolvedValueOnce({
+          ...evidence, status: 'processing', checkout: { ...evidence.checkout!, intentStatus: 'processing' },
+        });
+        const restore = await failLegacyIntentWrite();
+        try {
+          expect((await deliver()).status).toBe(503);
+          expect(await events()).toMatchObject([{
+            processed: false, processing_status: 'failed',
+            processing_error: expect.stringContaining('T022 interrupted legacy intent write'),
+          }]);
+          expect((await row().first()).credit_recovery_checkout).toEqual(obligation);
+        } finally {
+          await restore();
+        }
+        const sync = async () => {
+          host.clock.advance(60_001);
+          await makeEngine().runTenantSync(tenant);
+        };
+        const omitted = {
+          ...evidence, paymentId: externalLinkId, checkout: { ...evidence.checkout!, intentStatus: undefined },
+        };
+        directPayment.linkStatus.mockResolvedValue(omitted);
+        await sync();
+        await expectNoCollectionEffects(tenant, invoiceId, remoteConnectionId);
+        expect(await db('payment_webhook_events').where({
+          tenant, invoice_id: invoiceId, event_type: 'psa.checkout.credit_recovery_read',
+        })).toMatchObject([{
+          processed: true, event_data: { data: { object: { id: externalLinkId, payment_intent: intent } } },
+        }]);
+        featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+        await sync();
+        await expectNoCollectionEffects(tenant, invoiceId, remoteConnectionId);
+        directPayment.linkStatus.mockResolvedValue({ ...evidence, paymentId: 'pi_unrelated' });
+        await sync();
+        await expectNoCollectionEffects(tenant, invoiceId, remoteConnectionId);
+        expect(directPayment.linkStatus.mock.calls).toEqual(Array.from({ length: 4 }, () => [externalLinkId]));
+
+        if (paid) {
+          await postCheckout(tenant, invoiceId, externalLinkId, intent, paid);
+          directPayment.linkStatus.mockResolvedValue(omitted);
+        } else {
+          directPayment.linkStatus.mockResolvedValue(evidence);
+        }
+        await sync();
+        await sync();
+        expect(await events()).toMatchObject([{ processed: false, processing_status: 'failed' }]);
+        expect(await row().first()).toMatchObject({
+          status: paid ? 'completed' : 'expired', credit_recovery_checkout: null,
+        });
+        const balance = Math.max(0, 45_000 - paid);
+        expect(await readRequests(remoteConnectionId)).toEqual(balance ? [expect.objectContaining({ amount: balance })] : []);
+        expect(await db('credit_allocations').where({ tenant, invoice_id: invoiceId }).pluck('amount').then((values) => values.map(Number)))
+          .toEqual(balance ? [5_000] : []);
+        expect(directPayment.createLink).not.toHaveBeenCalled();
+        expect(directPayment.charge).not.toHaveBeenCalled();
+      });
 
       it.each([false, true])('T022 preserves a concurrent webhook observation during a scheduled read (failed write %s)', async (failWrite) => {
         const { tenant, row, obligation, intent, deliver, evidence, externalLinkId, remoteConnectionId } =

@@ -40,6 +40,7 @@ const testRuntime = vi.hoisted(() => ({
 const stripe = vi.hoisted(() => ({
   lookup: vi.fn<(id: string) => Promise<PaymentDetails | null>>(),
   expire: vi.fn(),
+  reconcileReservation: vi.fn(),
 }));
 
 vi.mock('@enterprise/lib/payments', async () => ({
@@ -57,6 +58,7 @@ vi.mock('../../../../ee/server/src/lib/payments/StripePaymentProvider', async (i
       providerType: 'stripe',
       getPaymentLinkStatus: stripe.lookup,
       expirePaymentLink: stripe.expire,
+      submitReservedCheckout: stripe.reconcileReservation,
     }),
   };
 });
@@ -576,6 +578,10 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     'interrupted provider expiration then fully paid', 'provider expiration interrupted before I/O',
     'active delivery hold then paid', 'active delivery hold then fully paid',
     'legacy status first then canceled', 'legacy status first then paid', 'legacy status first then fully paid',
+    'legacy interrupted webhook lookup then canceled', 'legacy interrupted webhook lookup then paid',
+    'legacy interrupted webhook lookup then fully paid',
+    'creation interrupted lookup then canceled', 'creation interrupted lookup then paid',
+    'creation interrupted lookup then fully paid',
   ])(
     'T022 clears the original email hold after credit recovery (%s)', async (scenario) => {
     const tenant = await createTenant(db, 'T022 Local Reminder');
@@ -586,6 +592,8 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     const { connectionId, remoteConnectionId } = await connectTenant(tenant, { card: true });
     const legacy = scenario.startsWith('legacy');
     const legacyStatus = scenario.startsWith('legacy status first');
+    const legacyLookup = scenario.startsWith('legacy interrupted webhook lookup');
+    const creationLookup = scenario.startsWith('creation interrupted lookup');
     const liveRead = scenario.includes('live Checkout read');
     const conflictingCompletion = scenario.endsWith('conflicting completion');
     const completedUnpaid = scenario.includes('completed unpaid Checkout');
@@ -707,7 +715,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     })]);
     expect((await getMonitoredHistory()).html).toContain(delayText);
 
-    if (legacy || abandonedRead || liveRead || completedUnpaid || interruptedExpiration || beforeExpirationIO || activeDeliveryHold) {
+    if (legacy || abandonedRead || liveRead || completedUnpaid || interruptedExpiration || beforeExpirationIO || activeDeliveryHold || creationLookup) {
       vi.stubEnv('EDITION', 'enterprise');
       try {
         const migration = await import('../../../../ee/server/migrations/20251124120000_create_payment_provider_tables.cjs');
@@ -775,30 +783,77 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
             headers: { 'stripe-signature': Stripe.webhooks.generateTestHeaderString({ payload: body, secret }) },
           }), { params: Promise.resolve({ tenantId: tenant }) });
         };
-        if (legacyStatus) {
+        if (legacyStatus || legacyLookup || creationLookup) {
           featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, true);
           const service = await PaymentService.create(tenant);
           const omitted: PaymentDetails = {
             paymentId: sessionId, amount: 50_000, status: 'cancelled', currency: 'USD', createdAt: host.clock.now(),
             checkout: { sessionId, status: 'expired', paymentStatus: 'unpaid', metadata: checkoutMetadata },
           };
-          expect(await link()).toMatchObject({ status: 'cancelled', credit_recovery_checkout: null });
-          stripe.lookup.mockReset().mockResolvedValue(omitted).mockImplementationOnce(async () => {
-            expect.soft(await link()).toMatchObject({
-              credit_recovery_checkout: { session_id: sessionId, payment_intent: null },
+          const processing: PaymentDetails = {
+            ...omitted, paymentId: intentId, status: 'processing',
+            checkout: { ...omitted.checkout!, status: 'complete', intentStatus: 'processing' },
+          };
+          stripe.lookup.mockReset().mockResolvedValue(omitted);
+          if (legacyStatus) {
+            expect(await link()).toMatchObject({ status: 'cancelled', credit_recovery_checkout: null });
+            stripe.lookup.mockImplementationOnce(async () => {
+              expect.soft(await link()).toMatchObject({
+                credit_recovery_checkout: { session_id: sessionId, payment_intent: null },
+              });
+              return processing;
             });
-            return {
-              ...omitted, paymentId: intentId, status: 'processing',
-              checkout: {
-                ...omitted.checkout!, status: 'complete', intentStatus: 'processing',
-                url: 'https://checkout.stripe.com/t022-delivery',
-              },
-            };
-          });
-          const status = await service.getInvoicePaymentStatus(invoiceId);
-          expect(status).toMatchObject({ paymentId: intentId, status: 'processing' });
-          expect(status).not.toHaveProperty('checkout');
-          expect(stripe.lookup).toHaveBeenCalledExactlyOnceWith(sessionId);
+            const status = await service.getInvoicePaymentStatus(invoiceId);
+            expect(status).toMatchObject({ paymentId: intentId, status: 'processing' });
+            expect(status).not.toHaveProperty('checkout');
+            expect(stripe.lookup).toHaveBeenCalledExactlyOnceWith(sessionId);
+          } else {
+            const request = { expires_at: 1, metadata: { ...checkoutMetadata, psa_checkout_reservation: linkId } };
+            const row = db('invoice_payment_links').where({ tenant, link_id: linkId });
+            if (creationLookup) {
+              await row.update({
+                status: 'creating', external_link_id: `creating:${linkId}`, amount: 50_000,
+                expires_at: new Date(0), metadata: { request },
+              });
+              const session = {
+                id: sessionId, status: 'expired', payment_status: 'unpaid', payment_intent: null,
+                metadata: request.metadata,
+              };
+              stripe.reconcileReservation.mockReset().mockResolvedValue(session).mockResolvedValueOnce({
+                ...session, status: 'complete', payment_intent: intentId,
+              });
+            } else {
+              await row.update({ credit_recovery_checkout: { session_id: sessionId, payment_intent: null } });
+              stripe.lookup.mockResolvedValueOnce(processing);
+            }
+            await db.raw(`
+              CREATE FUNCTION fail_t022_lookup_link_write() RETURNS trigger LANGUAGE plpgsql AS $$
+              BEGIN RAISE EXCEPTION 'T022 interrupted lookup link write'; END; $$;
+              CREATE TRIGGER fail_t022_lookup_link_write AFTER UPDATE ON invoice_payment_links
+              FOR EACH ROW WHEN (
+                NEW.metadata->>'payment_intent' = '${intentId}' OR
+                NEW.credit_recovery_checkout->>'payment_intent' = '${intentId}'
+              ) EXECUTE FUNCTION fail_t022_lookup_link_write();
+            `);
+            try {
+              if (creationLookup) {
+                await expect(service.recoverExpiredCheckoutCreations(invoiceId)).rejects.toThrow(/interrupted lookup link write/);
+                expect(stripe.reconcileReservation).toHaveBeenCalledExactlyOnceWith(request, linkId, true);
+              } else {
+                expect((await deliverCheckoutEvent(linkId)).status).toBe(503);
+                expect(stripe.lookup).toHaveBeenCalledExactlyOnceWith(sessionId);
+              }
+            } finally {
+              await db.raw('DROP FUNCTION fail_t022_lookup_link_write() CASCADE');
+            }
+            await syncDue();
+            await expectDelayed();
+            expect(await db('payment_webhook_events').where({
+              tenant, invoice_id: invoiceId, event_type: 'psa.checkout.credit_recovery_read',
+            })).toMatchObject([{
+              processed: true, event_data: { data: { object: { id: sessionId, payment_intent: intentId } } },
+            }]);
+          }
 
           featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
           for (let pass = 0; pass < 2; pass++) {
