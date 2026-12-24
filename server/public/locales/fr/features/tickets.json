@@ -3670,5 +3670,12 @@
       "codeEmailSubject": "Votre code de téléchargement de la pièce jointe",
       "codeEmailBody": "Votre code de téléchargement de la pièce jointe est {{code}}. Il expire dans dix minutes. Si vous ne l’avez pas demandé, ignorez cet e-mail."
     }
+  },
+  "assetTypes": {
+    "workstation": "Poste de travail",
+    "server": "Serveur",
+    "networkDevice": "Périphérique réseau",
+    "mobileDevice": "Appareil mobile",
+    "printer": "Imprimante"
   }
 }

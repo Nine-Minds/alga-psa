@@ -1548,7 +1548,17 @@
       "messages": "Meddelanden",
       "projects": "Projekt",
       "system": "System",
-      "appointments": "Bokningar"
+      "appointments": "Bokningar",
+      "assets": "Tillgångar",
+      "inventory": "Lager",
+      "opportunities": "Affärsmöjligheter",
+      "quotes": "Offerter",
+      "sla": "SLA",
+      "schedule": "Schema",
+      "workflow": "Arbetsflöde",
+      "co-managed": "Samförvaltning",
+      "prepaid-alerts": "Aviseringar om förbetalt",
+      "rmm-alerts": "RMM-larm"
     },
     "theme": {
       "light": "Ljust",

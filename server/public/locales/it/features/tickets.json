@@ -3670,5 +3670,12 @@
       "codeEmailSubject": "Il tuo codice per scaricare l’allegato",
       "codeEmailBody": "Il tuo codice per scaricare l’allegato è {{code}}. Scade tra dieci minuti. Se non l’hai richiesto, ignora questa email."
     }
+  },
+  "assetTypes": {
+    "workstation": "Postazione di lavoro",
+    "server": "Server",
+    "networkDevice": "Dispositivo di rete",
+    "mobileDevice": "Dispositivo mobile",
+    "printer": "Stampante"
   }
 }

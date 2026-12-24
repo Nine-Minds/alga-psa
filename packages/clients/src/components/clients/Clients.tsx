@@ -52,7 +52,7 @@ import { useListTagPermissions } from '../../hooks/useListTagPermissions';
 import type { SharedTagChoices, TagManagerPermissions } from '@alga-psa/tags/components';
 import { useListTagChoices } from '../../hooks/useListTagChoices';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { ShortcutActiveRegion, usePageCreateShortcut } from '@alga-psa/ui/keyboard-shortcuts';
 import {
   getErrorMessage,
@@ -66,6 +66,7 @@ import {
   type ClientListLiveState,
 } from '../../lib/clientListViewAdapters';
 import { getClientEditHref } from '../../lib/clientRoutes';
+import { clientDependencyLabel } from './clientDependencyLabel';
 
 export { getClientEditHref };
 
@@ -308,6 +309,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
   const initial = useRef(initialProp).current;
   const tagPermissions = useListTagPermissions('client', initial?.tagPermissions);
   const { t } = useTranslation('msp/clients');
+  const { formatDate } = useFormatters();
   
 
    const { automationIdProps: containerProps, updateMetadata } = useAutomationIdAndRegister({
@@ -1156,7 +1158,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
   };
 
   const formatDependencyText = (result: DeletionValidationResult): string => {
-    return result.dependencies.map((dep) => `${dep.count} ${dep.label}`).join(', ');
+    return result.dependencies.map((dep) => `${dep.count} ${clientDependencyLabel(dep.type, dep.count, dep.label, t)}`).join(', ');
   };
 
   const resetDeleteState = () => {
@@ -1302,7 +1304,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
       label: t('clientsList.created', { defaultValue: 'Created' }),
       header: t('clientsList.created', { defaultValue: 'Created' }),
       render: (client) => client.created_at
-        ? new Date(client.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+        ? formatDate(client.created_at, { month: 'short', day: 'numeric', year: 'numeric' })
         : t('common.states.na', { defaultValue: 'N/A' }),
     },
     {
@@ -1360,7 +1362,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
         ? t('common.states.inactive', { defaultValue: 'Inactive' })
         : t('common.states.active', { defaultValue: 'Active' }),
     },
-  ], [clientTags, t]);
+  ], [clientTags, formatDate, t]);
   const {
     selectedColumnKeys: selectedClientPrintColumnKeys,
     selectedColumns: selectedClientPrintColumns,

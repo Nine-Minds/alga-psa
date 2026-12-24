@@ -1548,7 +1548,17 @@
       "messages": "Boodskappe",
       "projects": "Projekte",
       "system": "Stelsel",
-      "appointments": "Afsprake"
+      "appointments": "Afsprake",
+      "assets": "Bates",
+      "inventory": "Voorraadbestuur",
+      "opportunities": "Verkoopsgeleenthede",
+      "quotes": "Kwotasies",
+      "sla": "SLA",
+      "schedule": "Skedule",
+      "workflow": "Werkvloei",
+      "co-managed": "Gesamentlike bestuur",
+      "prepaid-alerts": "Waarskuwings oor vooruitbetaling",
+      "rmm-alerts": "RMM-waarskuwings"
     },
     "theme": {
       "light": "Lig",

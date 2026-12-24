@@ -98,6 +98,7 @@ import { useCredentialsVaultTab } from './useCredentialsVaultTab';
 import { useClientEquipmentTab } from './useClientEquipmentTab';
 import { useClientAuditsTab } from './useClientAuditsTab';
 import { useClientServiceSummaryTab } from './useClientServiceSummaryTab';
+import { clientDependencyLabel } from './clientDependencyLabel';
 
 // Code-split everything that does not render on the command-center landing:
 // focus-view tabs and dialogs load on first use instead of in the initial chunk.
@@ -527,25 +528,6 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
 
   const localizeClientDeleteValidation = useCallback((result: DeletionValidationResult): DeletionValidationResult => {
     const hasClientOnlyAlternative = result.alternatives.some((alternative) => alternative.action === 'deactivate_client_only');
-    const dependencyLabel = (type: string, count: number, fallback: string) => {
-      const dependencyKeys: Record<string, [string, string, string, string]> = {
-        contact: ['clientsPage.dependency.contact', 'contact', 'clientsPage.dependency.contacts', 'contacts'],
-        ticket: ['clientsPage.dependency.ticket', 'ticket', 'clientsPage.dependency.tickets', 'tickets'],
-        project: ['clientsPage.dependency.project', 'project', 'clientsPage.dependency.projects', 'projects'],
-        invoice: ['clientsPage.dependency.invoice', 'invoice', 'clientsPage.dependency.invoices', 'invoices'],
-        document: ['clientsPage.dependency.document', 'document', 'clientsPage.dependency.documents', 'documents'],
-        interaction: ['clientsPage.dependency.interaction', 'interaction', 'clientsPage.dependency.interactions', 'interactions'],
-        asset: ['clientsPage.dependency.asset', 'asset', 'clientsPage.dependency.assets', 'assets'],
-        usage: ['clientsPage.dependency.serviceUsageRecord', 'service usage record', 'clientsPage.dependency.serviceUsageRecords', 'service usage records'],
-        bucket_usage: ['clientsPage.dependency.bucketUsageRecord', 'bucket usage record', 'clientsPage.dependency.bucketUsageRecords', 'bucket usage records'],
-      };
-      const keys = dependencyKeys[type];
-      if (!keys) return fallback;
-      const [singularKey, singularDefault, pluralKey, pluralDefault] = keys;
-      return count === 1
-        ? t(singularKey, { defaultValue: singularDefault })
-        : t(pluralKey, { defaultValue: pluralDefault });
-    };
 
     const message = (() => {
       if (result.code === 'DEPENDENCIES_EXIST') {
@@ -572,7 +554,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       message,
       dependencies: result.dependencies.map((dependency) => ({
         ...dependency,
-        label: dependencyLabel(dependency.type, dependency.count, dependency.label),
+        label: clientDependencyLabel(dependency.type, dependency.count, dependency.label, t),
       })),
       alternatives: result.alternatives.map((alternative) => {
         if (alternative.action === 'deactivate_client_only') {
@@ -677,7 +659,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       const result = await markClientInactiveWithContacts(editedClient.client_id, true);
 
       if (!result.success) {
-        handleError(new Error(result.message || 'Failed to mark client as inactive'));
+        handleError(new Error(result.message || t('clientsPage.markInactiveFailed', { defaultValue: 'Failed to mark client as inactive' })));
         resetDeleteState();
         return;
       }
@@ -714,7 +696,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       const result = await markClientInactiveWithContacts(editedClient.client_id, false);
 
       if (!result.success) {
-        handleError(new Error(result.message || 'Failed to mark client as inactive'));
+        handleError(new Error(result.message || t('clientsPage.markInactiveFailed', { defaultValue: 'Failed to mark client as inactive' })));
         resetDeleteState();
         return;
       }
@@ -751,7 +733,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
         const result = await markClientInactiveWithContacts(editedClient.client_id, false);
 
         if (!result.success) {
-          handleError(new Error(result.message || 'Failed to mark client as inactive'));
+          handleError(new Error(result.message || t('clientsPage.markInactiveFailed', { defaultValue: 'Failed to mark client as inactive' })));
           return;
         }
 
@@ -784,7 +766,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
         const result = await markClientActiveWithContacts(editedClient.client_id, false);
 
         if (!result.success) {
-          handleError(new Error(result.message || 'Failed to reactivate client'));
+          handleError(new Error(result.message || t('clientsPage.reactivateFailed', { defaultValue: 'Failed to reactivate client' })));
           return;
         }
 
@@ -808,7 +790,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       const result = await markClientActiveWithContacts(editedClient.client_id, reactivateContacts);
 
       if (!result.success) {
-        handleError(new Error(result.message || 'Failed to reactivate client'));
+        handleError(new Error(result.message || t('clientsPage.reactivateFailed', { defaultValue: 'Failed to reactivate client' })));
         setIsReactivateDialogOpen(false);
         return;
       }
@@ -848,7 +830,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       const result = await markClientInactiveWithContacts(editedClient.client_id, deactivateContacts);
 
       if (!result.success) {
-        handleError(new Error(result.message || 'Failed to deactivate client'));
+        handleError(new Error(result.message || t('clientsPage.deactivateFailed', { defaultValue: 'Failed to deactivate client' })));
         setIsDeactivateDialogOpen(false);
         return;
       }

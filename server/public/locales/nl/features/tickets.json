@@ -3670,5 +3670,12 @@
       "codeEmailSubject": "Uw code om de bijlage te downloaden",
       "codeEmailBody": "Uw code om de bijlage te downloaden is {{code}}. De code verloopt over tien minuten. Als u deze niet hebt aangevraagd, kunt u deze e-mail negeren."
     }
+  },
+  "assetTypes": {
+    "workstation": "Werkstation",
+    "server": "Server",
+    "networkDevice": "Netwerkapparaat",
+    "mobileDevice": "Mobiel apparaat",
+    "printer": "Printer"
   }
 }

@@ -217,7 +217,9 @@
         "more": "Więcej",
         "clear": "Wyczyść zaznaczenie"
       }
-    }
+    },
+    "reactivateFailed": "Nie udało się ponownie aktywować klienta",
+    "deactivateFailed": "Nie udało się dezaktywować klienta"
   },
   "clientDetails": {
     "opportunities": "Szanse sprzedażowe",

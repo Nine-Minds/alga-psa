@@ -3670,5 +3670,12 @@
       "codeEmailSubject": "Su código para descargar el archivo adjunto",
       "codeEmailBody": "Su código para descargar el archivo adjunto es {{code}}. Vence en diez minutos. Si no lo solicitó, ignore este correo electrónico."
     }
+  },
+  "assetTypes": {
+    "workstation": "Estación de trabajo",
+    "server": "Servidor",
+    "networkDevice": "Dispositivo de red",
+    "mobileDevice": "Dispositivo móvil",
+    "printer": "Impresora"
   }
 }

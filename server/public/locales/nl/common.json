@@ -1490,7 +1490,17 @@
       "messages": "Berichten",
       "projects": "Projecten",
       "system": "Systeem",
-      "appointments": "Afspraken"
+      "appointments": "Afspraken",
+      "assets": "Assets",
+      "inventory": "Voorraad",
+      "opportunities": "Verkoopkansen",
+      "quotes": "Offertes",
+      "sla": "SLA",
+      "schedule": "Planning",
+      "workflow": "Workflow",
+      "co-managed": "Gezamenlijk beheer",
+      "prepaid-alerts": "Prepaid-meldingen",
+      "rmm-alerts": "RMM-meldingen"
     },
     "theme": {
       "light": "Licht",

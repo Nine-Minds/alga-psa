@@ -191,7 +191,9 @@
         "more": "Mehr",
         "clear": "Auswahl aufheben"
       }
-    }
+    },
+    "reactivateFailed": "Der Kunde konnte nicht reaktiviert werden",
+    "deactivateFailed": "Der Kunde konnte nicht deaktiviert werden"
   },
   "clientDetails": {
     "opportunities": "Verkaufschancen",

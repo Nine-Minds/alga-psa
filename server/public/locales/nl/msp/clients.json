@@ -191,7 +191,9 @@
         "more": "Meer",
         "clear": "Selectie wissen"
       }
-    }
+    },
+    "reactivateFailed": "Kan de klant niet opnieuw activeren",
+    "deactivateFailed": "Kan de klant niet deactiveren"
   },
   "clientDetails": {
     "opportunities": "Verkoopkansen",

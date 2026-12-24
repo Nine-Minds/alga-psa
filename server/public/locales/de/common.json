@@ -1490,7 +1490,17 @@
       "messages": "Nachrichten",
       "projects": "Projekte",
       "system": "System",
-      "appointments": "Termine"
+      "appointments": "Termine",
+      "assets": "Assets",
+      "inventory": "Lagerbestand",
+      "opportunities": "Verkaufschancen",
+      "quotes": "Angebote",
+      "sla": "SLA",
+      "schedule": "Zeitplan",
+      "workflow": "Workflow",
+      "co-managed": "Co-Managed",
+      "prepaid-alerts": "Prepaid-Warnungen",
+      "rmm-alerts": "RMM-Warnungen"
     },
     "theme": {
       "light": "Hell",

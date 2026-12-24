@@ -3,6 +3,7 @@
 import { formatDistanceToNow } from 'date-fns';
 import { AlertCircle, Bell, CheckCircle, Info } from 'lucide-react';
 import { markAsReadAction } from '@alga-psa/notifications/actions';
+import { getDateFnsLocale } from '@alga-psa/ui';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { NotificationActivity } from '@alga-psa/types';
@@ -56,7 +57,9 @@ export function ClientNotificationCard({
   onActionComplete,
   onOpen,
 }: ClientNotificationCardProps) {
-  const { t } = useTranslation('client-portal');
+  const { t, i18n } = useTranslation('client-portal');
+  const { t: tCommon } = useTranslation('common');
+  const dateLocale = getDateFnsLocale(i18n.language);
   // Priority ring/dim + indicator (task 29.8.46).
   const priorityCardClass = activity.priority === 'high'
     ? ' ring-1 ring-rose-400'
@@ -124,9 +127,13 @@ export function ClientNotificationCard({
               {priorityIndicator.label}
             </span>
           ) : null}
-          {activity.category ? <Badge variant="default">{activity.category}</Badge> : null}
+          {activity.category ? (
+            <Badge variant="default">
+              {tCommon(`enums.notificationCategory.${activity.category}`, { defaultValue: activity.category })}
+            </Badge>
+          ) : null}
           {hasValidCreatedAt ? (
-            <span className="text-gray-500">{formatDistanceToNow(createdAt, { addSuffix: true })}</span>
+            <span className="text-gray-500">{formatDistanceToNow(createdAt, { addSuffix: true, locale: dateLocale })}</span>
           ) : null}
         </div>
       </div>

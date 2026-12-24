@@ -1490,7 +1490,17 @@
       "messages": "Messaggi",
       "projects": "Progetti",
       "system": "Sistema",
-      "appointments": "Appuntamenti"
+      "appointments": "Appuntamenti",
+      "assets": "Asset",
+      "inventory": "Inventario",
+      "opportunities": "Opportunità",
+      "quotes": "Preventivi",
+      "sla": "SLA",
+      "schedule": "Pianificazione",
+      "workflow": "Workflow",
+      "co-managed": "Cogestione",
+      "prepaid-alerts": "Avvisi prepagati",
+      "rmm-alerts": "Avvisi RMM"
     },
     "theme": {
       "light": "Chiaro",

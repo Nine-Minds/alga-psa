@@ -191,7 +191,9 @@
         "more": "Altro",
         "clear": "Annulla selezione"
       }
-    }
+    },
+    "reactivateFailed": "Impossibile riattivare il cliente",
+    "deactivateFailed": "Impossibile disattivare il cliente"
   },
   "clientDetails": {
     "opportunities": "Opportunità",

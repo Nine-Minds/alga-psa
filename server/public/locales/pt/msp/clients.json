@@ -191,7 +191,9 @@
         "more": "Mais",
         "clear": "Limpar seleção"
       }
-    }
+    },
+    "reactivateFailed": "Falha ao reativar o cliente",
+    "deactivateFailed": "Falha ao desativar o cliente"
   },
   "clientDetails": {
     "opportunities": "Oportunidades",

@@ -191,7 +191,9 @@
         "more": "Meer",
         "clear": "Maak seleksie skoon"
       }
-    }
+    },
+    "reactivateFailed": "Kon nie kliënt heraktiveer nie",
+    "deactivateFailed": "Kon nie kliënt deaktiveer nie"
   },
   "clientDetails": {
     "opportunities": "Verkoopsgeleenthede",

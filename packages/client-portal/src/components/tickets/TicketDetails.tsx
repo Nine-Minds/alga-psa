@@ -87,6 +87,13 @@ export function TicketDetails({
   const { t, i18n } = useTranslation('features/tickets');
   const { t: tCommon } = useTranslation('common');
   const dateLocale = getDateFnsLocale(i18n.language);
+  const assetTypeLabels: Record<string, string> = {
+    workstation: t('assetTypes.workstation', { defaultValue: 'Workstation' }),
+    server: t('assetTypes.server', { defaultValue: 'Server' }),
+    network_device: t('assetTypes.networkDevice', { defaultValue: 'Network device' }),
+    mobile_device: t('assetTypes.mobileDevice', { defaultValue: 'Mobile device' }),
+    printer: t('assetTypes.printer', { defaultValue: 'Printer' }),
+  };
   const isAlgaDeskPortal = productCode === 'algadesk';
   // Use pre-fetched data from server component
   const [ticket, setTicket] = useState<ClientTicketDetailResponse>(initialTicket);
@@ -901,7 +908,7 @@ export function TicketDetails({
 
                 return (
                   <span className={`text-sm inline-block ${textColorClass} ${bgColorClass ? `${bgColorClass} px-2 py-0.5 rounded-full` : ''}`}>
-                    {format(dueDate, displayFormat)}
+                    {format(dueDate, displayFormat, { locale: dateLocale })}
                   </span>
                 );
               })() : (
@@ -1053,7 +1060,7 @@ export function TicketDetails({
           {linkedAssetPreview.summary.asset_type && (
             <div>
               <dt className="font-bold text-gray-900">{t('fields.assetType', 'Type')}</dt>
-              <dd className="text-gray-700">{linkedAssetPreview.summary.asset_type}</dd>
+              <dd className="text-gray-700">{assetTypeLabels[linkedAssetPreview.summary.asset_type] ?? linkedAssetPreview.summary.asset_type}</dd>
             </div>
           )}
         </dl>

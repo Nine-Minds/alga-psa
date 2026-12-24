@@ -3692,5 +3692,12 @@
       "codeEmailSubject": "Kod do pobrania załącznika",
       "codeEmailBody": "Kod do pobrania załącznika to {{code}}. Wygasa po dziesięciu minutach. Jeśli nie wysłano takiej prośby, zignoruj tę wiadomość."
     }
+  },
+  "assetTypes": {
+    "workstation": "Stacja robocza",
+    "server": "Serwer",
+    "networkDevice": "Urządzenie sieciowe",
+    "mobileDevice": "Urządzenie mobilne",
+    "printer": "Drukarka"
   }
 }

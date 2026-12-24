@@ -191,7 +191,9 @@
         "more": "Mer",
         "clear": "Avmarkera"
       }
-    }
+    },
+    "reactivateFailed": "Det gick inte att återaktivera kunden",
+    "deactivateFailed": "Det gick inte att inaktivera kunden"
   },
   "clientDetails": {
     "opportunities": "Affärsmöjligheter",

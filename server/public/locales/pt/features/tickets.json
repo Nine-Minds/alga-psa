@@ -3670,5 +3670,12 @@
       "codeEmailSubject": "Seu código para baixar o anexo",
       "codeEmailBody": "Seu código para baixar o anexo é {{code}}. Ele expira em dez minutos. Se você não o solicitou, ignore este email."
     }
+  },
+  "assetTypes": {
+    "workstation": "Estação de trabalho",
+    "server": "Servidor",
+    "networkDevice": "Dispositivo de rede",
+    "mobileDevice": "Dispositivo móvel",
+    "printer": "Impressora"
   }
 }

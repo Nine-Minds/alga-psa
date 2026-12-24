@@ -1548,7 +1548,17 @@
       "messages": "Messages",
       "projects": "Projects",
       "system": "System",
-      "appointments": "Appointments"
+      "appointments": "Appointments",
+      "assets": "Assets",
+      "inventory": "Inventory",
+      "opportunities": "Opportunities",
+      "quotes": "Quotes",
+      "sla": "SLA",
+      "schedule": "Schedule",
+      "workflow": "Workflow",
+      "co-managed": "Co-managed",
+      "prepaid-alerts": "Prepaid alerts",
+      "rmm-alerts": "RMM alerts"
     },
     "theme": {
       "light": "Light",

@@ -3524,5 +3524,12 @@
       "codeEmailSubject": "Ihr Code zum Herunterladen des Anhangs",
       "codeEmailBody": "Ihr Code zum Herunterladen des Anhangs lautet {{code}}. Er läuft in zehn Minuten ab. Falls Sie ihn nicht angefordert haben, ignorieren Sie diese E-Mail."
     }
+  },
+  "assetTypes": {
+    "workstation": "Arbeitsplatz",
+    "server": "Server",
+    "networkDevice": "Netzwerkgerät",
+    "mobileDevice": "Mobilgerät",
+    "printer": "Drucker"
   }
 }

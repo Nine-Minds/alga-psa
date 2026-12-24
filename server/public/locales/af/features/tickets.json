@@ -3670,5 +3670,12 @@
       "codeEmailSubject": "U kode om die aanhegsel af te laai",
       "codeEmailBody": "U kode om die aanhegsel af te laai, is {{code}}. Dit verval binne tien minute. As u dit nie aangevra het nie, ignoreer hierdie e-pos."
     }
+  },
+  "assetTypes": {
+    "workstation": "Werkstasie",
+    "server": "Bediener",
+    "networkDevice": "Netwerktoestel",
+    "mobileDevice": "Mobiele toestel",
+    "printer": "Drukker"
   }
 }

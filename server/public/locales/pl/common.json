@@ -1492,7 +1492,17 @@
       "messages": "Wiadomości",
       "projects": "Projekty",
       "system": "System",
-      "appointments": "Wizyty"
+      "appointments": "Wizyty",
+      "assets": "Zasoby",
+      "inventory": "Magazyn",
+      "opportunities": "Szanse sprzedaży",
+      "quotes": "Oferty",
+      "sla": "SLA",
+      "schedule": "Harmonogram",
+      "workflow": "Workflow",
+      "co-managed": "Współzarządzanie",
+      "prepaid-alerts": "Alerty przedpłat",
+      "rmm-alerts": "Alerty RMM"
     },
     "theme": {
       "light": "Jasny",

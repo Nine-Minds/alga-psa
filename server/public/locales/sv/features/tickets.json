@@ -3524,5 +3524,12 @@
       "codeEmailSubject": "Din kod för att ladda ner bilagan",
       "codeEmailBody": "Din kod för att ladda ner bilagan är {{code}}. Den gäller i tio minuter. Om du inte har begärt den kan du ignorera det här e-postmeddelandet."
     }
+  },
+  "assetTypes": {
+    "workstation": "Arbetsstation",
+    "server": "Server",
+    "networkDevice": "Nätverksenhet",
+    "mobileDevice": "Mobil enhet",
+    "printer": "Skrivare"
   }
 }

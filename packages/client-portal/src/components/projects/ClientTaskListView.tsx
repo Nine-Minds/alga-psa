@@ -417,7 +417,11 @@ export default function ClientTaskListView({
                             <span className="text-base font-semibold text-gray-900">{phase.phase_name}</span>
                             {showTasks && (
                               <span className="chip-primary inline-flex items-center px-2 py-0.5 rounded text-xs font-medium">
-                                {totalTasks} {totalTasks === 1 ? t('task', 'task') : t('tasks.title', 'Tasks').toLowerCase()}
+                                {t('phases.taskCount', {
+                                  count: totalTasks,
+                                  defaultValue_one: '{{count}} task',
+                                  defaultValue_other: '{{count}} tasks',
+                                })}
                               </span>
                             )}
                           </div>
