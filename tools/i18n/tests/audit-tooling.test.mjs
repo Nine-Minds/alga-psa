@@ -570,6 +570,8 @@ test('hardcoded-English sweep does not read program code as a text node', (t) =>
     type Local = { a: 1 } & Pick<Row, 'id'>;
     if (result.error) { fail(); } else if (result.success) { done(); }
     if (ready) { start(); } if (seen.has(result.name)) { stop(); }
+    const next = ready ? ({ a: 1 } as OpenWorkState) : ({ a: 2 } as OpenWorkState);
+    const nodes = [{ data: { a: 1 } as Office365NodeData, position: { x: 0 } }];
     return <p>{columns}</p>;
   `), []);
 });
@@ -585,6 +587,8 @@ test('hardcoded-English sweep still reports text that resembles program code', (
         <p>Assigned to <Name>{name}</Name></p>
         <p>Open <Icon /></p>
         <p>{count} class Members {name}</p>
+        <p>{name} as Reviewer, {role}</p>
+        <p>{count} as LoadingQueue {name}</p>
       </section>
     );
   `), [
@@ -592,6 +596,8 @@ test('hardcoded-English sweep still reports text that resembles program code', (
     'If you save as draft, nothing is sent',
     'Open',
     'as Draft',
+    'as LoadingQueue',
+    'as Reviewer,',
     'class Members',
     'if (and only if) the client agrees to',
   ].sort());

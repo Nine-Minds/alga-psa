@@ -788,9 +788,11 @@ function isTypeArgument(bare, idx, tag) {
 
 // A statement or declaration between two blocks: `} else if (ready) {`,
 // `} class LoadingQueue {`. The whole capture has to have that shape, so a
-// sentence that starts with "If" or mentions a class is still text.
+// sentence that starts with "If" or mentions a class is still text. A cast that
+// closes an expression, `} as SaveResult) : ({`, needs a compound type name.
 function isStatementBetweenBlocks(opener, text, terminator) {
   if (opener !== '}' || terminator !== '{') return false;
+  if (/^\s*as\s+[A-Z][a-z]+[A-Z\d]\w*\s*[),;]/.test(text)) return true;
   return /^\s*(?:else\s+)?(?:if|switch|for|while|catch)\s*\([\s\S]*\)\s*$/.test(text)
     || /^\s*class\s+[A-Z][a-z]+[A-Z]\w*\s*$/.test(text);
 }
