@@ -1686,7 +1686,7 @@
         "cancel": "Annuleren",
         "permissionHelp": "Beperkte sleutel? Vereiste machtigingen",
         "checkedOnFirstUse": "wordt gecontroleerd bij eerste gebruik",
-        "optionalPermissionsMissing": "Verbonden. Voeg deze Stripe-machtigingen toe om meer mogelijkheden in te schakelen: {{warnings}}",
+        "optionalPermissionsMissing": "Verbonden. Status van Stripe-machtigingen: {{warnings}}",
         "autoPayUnavailable": "Automatische incasso buiten de sessie is niet beschikbaar totdat payment_intent_write is gecontroleerd."
       },
       "empty": {

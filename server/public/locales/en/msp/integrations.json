@@ -4445,7 +4445,7 @@
         "disconnected": "Stripe disconnected",
         "connectionSuccess": "Connection successful!",
         "webhookConfigured": "Webhook configured successfully!",
-        "optionalPermissionsMissing": "Connected. Add these Stripe permissions to enable more capabilities: {{warnings}}"
+        "optionalPermissionsMissing": "Connected. Stripe permission status: {{warnings}}"
       },
       "errors": {
         "loadConfig": "Failed to load Stripe configuration",

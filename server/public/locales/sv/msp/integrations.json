@@ -4445,7 +4445,7 @@
         "disconnected": "Stripe har kopplats från",
         "connectionSuccess": "Anslutningen lyckades.",
         "webhookConfigured": "Webhooken har konfigurerats.",
-        "optionalPermissionsMissing": "Ansluten. Lägg till dessa Stripe-behörigheter för att aktivera fler funktioner: {{warnings}}"
+        "optionalPermissionsMissing": "Ansluten. Status för Stripe-behörigheter: {{warnings}}"
       },
       "errors": {
         "loadConfig": "Det gick inte att läsa in Stripe-konfigurationen",

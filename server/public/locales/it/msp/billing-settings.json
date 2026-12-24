@@ -1686,7 +1686,7 @@
         "cancel": "Annulla",
         "permissionHelp": "Usi una chiave limitata? Autorizzazioni richieste",
         "checkedOnFirstUse": "verificata al primo utilizzo",
-        "optionalPermissionsMissing": "Connesso. Aggiungi queste autorizzazioni Stripe per attivare altre funzionalità: {{warnings}}",
+        "optionalPermissionsMissing": "Connesso. Stato delle autorizzazioni Stripe: {{warnings}}",
         "autoPayUnavailable": "L’addebito automatico fuori sessione non è disponibile finché payment_intent_write non viene verificato."
       },
       "empty": {

@@ -1686,7 +1686,7 @@
         "cancel": "Cancel",
         "permissionHelp": "Using a restricted key? Required permissions",
         "checkedOnFirstUse": "checked on first use",
-        "optionalPermissionsMissing": "Connected. Add these Stripe permissions to enable more capabilities: {{warnings}}",
+        "optionalPermissionsMissing": "Connected. Stripe permission status: {{warnings}}",
         "autoPayUnavailable": "Off-session auto-pay is unavailable until payment_intent_write is verified."
       },
       "empty": {

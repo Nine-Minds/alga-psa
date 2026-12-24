@@ -1686,7 +1686,7 @@
         "cancel": "Cancelar",
         "permissionHelp": "Usando uma chave restrita? Permissões necessárias",
         "checkedOnFirstUse": "verificada no primeiro uso",
-        "optionalPermissionsMissing": "Conectado. Adicione estas permissões do Stripe para habilitar mais recursos: {{warnings}}",
+        "optionalPermissionsMissing": "Conectado. Estado das permissões do Stripe: {{warnings}}",
         "autoPayUnavailable": "A cobrança automática fora da sessão não está disponível até que payment_intent_write seja verificada."
       },
       "empty": {

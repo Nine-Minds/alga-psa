@@ -4430,7 +4430,7 @@
         "disconnected": "Odłączono Stripe",
         "connectionSuccess": "Połączenie powiodło się!",
         "webhookConfigured": "Pomyślnie skonfigurowano webhook!",
-        "optionalPermissionsMissing": "Połączono. Dodaj te uprawnienia Stripe, aby włączyć więcej funkcji: {{warnings}}"
+        "optionalPermissionsMissing": "Połączono. Stan uprawnień Stripe: {{warnings}}"
       },
       "errors": {
         "loadConfig": "Nie udało się wczytać konfiguracji Stripe",

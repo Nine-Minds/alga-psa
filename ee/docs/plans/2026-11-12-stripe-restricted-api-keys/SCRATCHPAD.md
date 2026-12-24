@@ -109,7 +109,7 @@ The docs parity test uses the provided path and the repo-local guide; no Robert-
 ## Repair follow-up (2026-12-24)
 
 - The Checkout `resource_missing` result is no longer treated as evidence of `checkout_session_write`. The manifest and both docs tables mark it “Checked on first use”; no write request is sent as a permission preflight.
-- Restricted-key `customer_write` and `checkout_session_write` remain unverified without safe live evidence, so connect blocks before vault/config mutation. Standard `sk_` writes are granted by key class while read probes and the authentication health check still run.
-- `payment_intent_write` remains checked on first use. Optional auto-pay capability results name the permission and both settings surfaces explain that off-session auto-pay is unavailable until it is verified.
-- The denied-customer replacement regression verifies no candidate is stored and then tests the still-active credential. Mocked Stripe denials cover app translation only; they do not establish Stripe authorization ordering.
+- Restricted-key `customer_write` and `checkout_session_write` remain unverified without safe live evidence, so Connect reports both as checked on first use and allows setup after required reads and webhook configuration succeed. Standard `sk_` writes are granted by key class while read probes and the authentication health check still run.
+- `payment_intent_write` remains checked on first use. Optional auto-pay capability results name the permission and both settings screens distinguish deferred verification from an explicit denial that makes auto-pay unavailable.
+- The denied-webhook-update regression tests the still-active credential. Customer and PaymentIntent write denials are translated at their actual SDK operation boundaries. Mocked Stripe denials cover app translation only; they do not establish Stripe authorization ordering.
 - No Stripe credentials were available. T012, all live write-permission ordering, Checkout payment/reconciliation, auto-pay, and customer import remain open. Website publication was not performed.

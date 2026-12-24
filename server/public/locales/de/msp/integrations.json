@@ -4422,7 +4422,7 @@
         "disconnected": "Stripe getrennt",
         "connectionSuccess": "Verbindung erfolgreich!",
         "webhookConfigured": "Webhook erfolgreich konfiguriert!",
-        "optionalPermissionsMissing": "Verbunden. Füge diese Stripe-Berechtigungen hinzu, um weitere Funktionen zu aktivieren: {{warnings}}"
+        "optionalPermissionsMissing": "Verbunden. Status der Stripe-Berechtigungen: {{warnings}}"
       },
       "errors": {
         "loadConfig": "Stripe-Konfiguration konnte nicht geladen werden",

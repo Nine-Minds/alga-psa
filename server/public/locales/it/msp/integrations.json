@@ -4422,7 +4422,7 @@
         "disconnected": "Stripe disconnesso",
         "connectionSuccess": "Connessione riuscita!",
         "webhookConfigured": "Webhook configurato con successo!",
-        "optionalPermissionsMissing": "Connesso. Aggiungi queste autorizzazioni Stripe per attivare altre funzionalità: {{warnings}}"
+        "optionalPermissionsMissing": "Connesso. Stato delle autorizzazioni Stripe: {{warnings}}"
       },
       "errors": {
         "loadConfig": "Impossibile caricare la configurazione Stripe",

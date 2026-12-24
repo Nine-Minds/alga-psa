@@ -1688,7 +1688,7 @@
         "cancel": "Anuluj",
         "permissionHelp": "Klucz z ograniczeniami? Wymagane uprawnienia",
         "checkedOnFirstUse": "sprawdzane przy pierwszym użyciu",
-        "optionalPermissionsMissing": "Połączono. Dodaj te uprawnienia Stripe, aby włączyć więcej funkcji: {{warnings}}",
+        "optionalPermissionsMissing": "Połączono. Stan uprawnień Stripe: {{warnings}}",
         "autoPayUnavailable": "Automatyczne płatności poza sesją są niedostępne do czasu sprawdzenia payment_intent_write."
       },
       "empty": {

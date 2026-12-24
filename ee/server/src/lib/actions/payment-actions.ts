@@ -89,7 +89,6 @@ function unavailableStripeCapabilities(statuses: Record<string, 'granted' | 'den
     const status = statuses[id];
     if (status === 'granted') return [];
     return capabilities
-      .filter((capability) => !STRIPE_REQUIRED_CAPABILITIES.includes(capability))
       .map((capability) => ({ capability, permissionId: id, status }));
   });
 }
@@ -100,10 +99,11 @@ function requiredStripePermissionDenials(statuses: Record<string, 'granted' | 'd
 }
 
 function requiredStripePermissionUnknowns(statuses: Record<string, 'granted' | 'denied' | 'unchecked'>) {
-  // Every required permission must be positively verified before activation.
-  // First-use writes stay unchecked because probing them could mutate Stripe.
-  return STRIPE_PERMISSION_MANIFEST.filter(({ id, capabilities }) =>
-    statuses[id] === 'unchecked'
+  // Only an active probe that failed inconclusively blocks activation.
+  // Deliberately deferred first-use writes remain unchecked and visible.
+  return STRIPE_PERMISSION_MANIFEST.filter(({ id, capabilities, probe }) =>
+    probe.kind !== 'first-use'
+      && statuses[id] === 'unchecked'
       && capabilities.some((capability) => STRIPE_REQUIRED_CAPABILITIES.includes(capability)));
 }
 
@@ -255,7 +255,8 @@ export const connectStripeAction = withAuth(async (
     if (requiredDenials.length) return { success: false, error: requiredDenials.map(({ id }) => describeStripePermissionFailure(id)).join(' ') };
     // Webhook writes performed below are real setup operations. Their success
     // verifies access without an extra endpoint mutation; other required
-    // writes have no safe preflight and block activation while unverified.
+    // writes have no safe preflight; retain their unchecked status in the
+    // response rather than blocking activation solely because they are deferred.
     const requiredUnknowns = requiredStripePermissionUnknowns(permissionStatuses).filter(({ id }) => id !== 'webhook_write');
     if (requiredUnknowns.length) return { success: false, error: `Could not verify required Stripe permissions (${describeUnverifiedPermissions(requiredUnknowns)}). These will be checked on first use; core payments are not verified.` };
     // GET /v1/account is not in Stripe's restricted-key permission table. The
@@ -320,6 +321,7 @@ export const connectStripeAction = withAuth(async (
             webhookEndpointId = endpoint.id;
             webhookSecret = endpoint.secret;
           }
+          permissionStatuses.webhook_write = 'granted';
           webhookConfigured = true;
         } catch (webhookError: any) {
           const missingPermission = getStripePermissionId(webhookError, webhookOperation);

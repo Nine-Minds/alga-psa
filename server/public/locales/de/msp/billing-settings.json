@@ -1686,7 +1686,7 @@
         "cancel": "Abbrechen",
         "permissionHelp": "Eingeschränkter Schlüssel? Erforderliche Berechtigungen",
         "checkedOnFirstUse": "bei erster Verwendung geprüft",
-        "optionalPermissionsMissing": "Verbunden. Füge diese Stripe-Berechtigungen hinzu, um weitere Funktionen zu aktivieren: {{warnings}}",
+        "optionalPermissionsMissing": "Verbunden. Status der Stripe-Berechtigungen: {{warnings}}",
         "autoPayUnavailable": "Automatische Abbuchungen außerhalb der Sitzung sind nicht verfügbar, bis payment_intent_write geprüft wurde."
       },
       "empty": {

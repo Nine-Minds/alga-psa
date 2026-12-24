@@ -82,7 +82,7 @@ describe('StripeConnectionSettings restricted-key replacement UI', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Test Connection' }));
     await waitFor(() => expect(toastMocks.error).toHaveBeenCalledWith(expect.stringContaining('webhook_write')));
     expect(toastMocks.error).toHaveBeenCalledWith(expect.stringContaining('webhooks'));
-    expect(toastMocks.error).toHaveBeenCalledWith(expect.stringContaining('Off-session auto-pay is unavailable'));
+    expect(toastMocks.error).not.toHaveBeenCalledWith(expect.stringContaining('Off-session auto-pay is unavailable'));
   });
 
   it('shows a healthy standard-key Test Connection success in Integrations → Stripe', async () => {

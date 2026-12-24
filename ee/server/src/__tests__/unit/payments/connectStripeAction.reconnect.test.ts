@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const store: { row: Record<string, any> | null } = { row: null };
 const stripeMocks = vi.hoisted(() => ({
   accountRetrieve: vi.fn(), webhookList: vi.fn(), webhookCreate: vi.fn(), webhookUpdate: vi.fn(), webhookDelete: vi.fn(),
-  webhookRetrieve: vi.fn(), customerList: vi.fn(), setupIntentList: vi.fn(), paymentIntentList: vi.fn(),
+  webhookRetrieve: vi.fn(), customerList: vi.fn(), setupIntentList: vi.fn(), paymentIntentList: vi.fn(), paymentIntentCreate: vi.fn(),
   checkoutSessionList: vi.fn(), checkoutSessionExpire: vi.fn(), paymentMethodList: vi.fn(), chargeList: vi.fn(),
 }));
 const vaultValues = vi.hoisted(() => new Map<string, string>());
@@ -75,7 +75,7 @@ vi.mock('stripe', () => ({
     },
     customers: { list: stripeMocks.customerList },
     setupIntents: { list: stripeMocks.setupIntentList },
-    paymentIntents: { list: stripeMocks.paymentIntentList },
+    paymentIntents: { list: stripeMocks.paymentIntentList, create: stripeMocks.paymentIntentCreate },
     checkout: { sessions: { list: stripeMocks.checkoutSessionList, expire: stripeMocks.checkoutSessionExpire } },
     paymentMethods: { list: stripeMocks.paymentMethodList },
     charges: { list: stripeMocks.chargeList },
@@ -181,22 +181,26 @@ describe('connectStripeAction settings preservation', () => {
     expect(store.row!.configuration.publishable_key).toBe('pk_test_x');
   });
 
-  it('connects standard keys and rejects restricted keys whose required writes are unverified', async () => {
-    const standardResult = await (connectStripeAction as any)({ ...credentials, secretKey: 'sk_test_x' });
-    store.row = {
-      config_id: 'cfg-1', tenant: 'tenant-1', provider_type: 'stripe', is_enabled: true,
-      configuration: { publishable_key: 'pk_old', webhook_endpoint_id: 'we_old' },
-      webhook_secret_vault_path: null, settings: { ...customised },
-    };
-    stripeMocks.webhookList.mockClear();
-    stripeMocks.webhookCreate.mockClear();
-    stripeMocks.webhookUpdate.mockClear();
+  it('connects a fully scoped restricted key while leaving unsafe writes visibly unchecked', async () => {
+    store.row = null;
+    vaultValues.clear();
     const restrictedResult = await (connectStripeAction as any)({ ...credentials, secretKey: 'rk_test_x' });
-    expect(standardResult.success).toBe(true);
-    expect(restrictedResult.success).toBe(false);
-    expect(restrictedResult.error).toContain('checkout_session_write');
-    expect(restrictedResult.error).toContain('customer_write');
+    expect(vaultValues.get('tenant-1|' + store.row!.credentials_vault_path.split('/').pop())).toBe('rk_test_x');
+    expect(restrictedResult.success).toBe(true);
+    expect(restrictedResult.data.unavailableCapabilities).toContainEqual({ capability: 'saved-cards-auto-pay', permissionId: 'payment_intent_write', status: 'unchecked' });
     expect(stripeMocks.checkoutSessionExpire).not.toHaveBeenCalled();
+  });
+
+  it('replaces sk_ with rk_ and preserves endpoint, signing secret, and settings', async () => {
+    store.row!.webhook_secret_vault_path = 'tenant/tenant-1/stripe_payment_webhook_secret';
+    const result = await (connectStripeAction as any)({ ...credentials, secretKey: 'rk_test_replacement' });
+    expect(result.success).toBe(true);
+    expect(store.row!.configuration.webhook_endpoint_id).toBe('we_old');
+    expect(store.row!.webhook_secret_vault_path).toBe('tenant/tenant-1/stripe_payment_webhook_secret');
+    expect(store.row!.settings).toEqual({ ...DEFAULT_PAYMENT_SETTINGS, ...customised });
+    expect(vaultValues.get('tenant-1|stripe_payment_webhook_secret')).toBe('whsec_test_stored');
+    expect(vaultValues.get('tenant-1|stripe_payment_secret_key_alternate')).toBe('rk_test_replacement');
+    expect(stripeMocks.webhookUpdate).toHaveBeenCalledWith('we_old', expect.anything());
   });
 
   it('replaces the key in place while retaining the endpoint, signing secret, and settings', async () => {
@@ -248,95 +252,37 @@ describe('connectStripeAction settings preservation', () => {
     expect(store.row!.configuration.publishable_key).toBe('pk_old');
   });
 
-  it('blocks a read-allowed key when Stripe explicitly names customer_write, without creating a customer', async () => {
+  it('exposes deferred core writes on Connect and Test Connection after successful reads', async () => {
     store.row = null;
-    stripeMocks.webhookList.mockRejectedValueOnce({
-      type: 'StripeInvalidRequestError', message: 'This API key does not have permission customer_write.',
-    });
-    stripeMocks.customerList.mockResolvedValue({ data: [] });
-    const result = await (connectStripeAction as any)({ ...credentials, secretKey: 'rk_test_customerwritedenied' });
-    expect(result.success).toBe(false);
-    expect(result.error).toContain('customer_write');
-    expect(result.error).toContain('core-payments');
-    expect(stripeMocks.customerList).toHaveBeenCalledWith({ limit: 1 });
-    expect(store.row).toBeNull();
-    expect(secretMocks.set).not.toHaveBeenCalled();
-    expect(stripeMocks.webhookCreate).not.toHaveBeenCalled();
-  });
-
-  it('reports read-allowed but unverified required writes without changing Stripe data', async () => {
-    stripeMocks.checkoutSessionList.mockResolvedValue({ data: [{ id: 'cs_existing' }] });
-    store.row = null;
-
-    const connect = await (connectStripeAction as any)({ ...credentials, secretKey: 'rk_test_checkoutdenied' });
-    expect(connect.success).toBe(false);
-    expect(connect.error).toContain('checkout_session_write');
-    expect(connect.error).toContain('core-payments');
-    expect(store.row).toBeNull();
-    expect(secretMocks.set).not.toHaveBeenCalled();
-    expect(stripeMocks.customerList).toHaveBeenCalledWith({ limit: 1 });
-    expect(stripeMocks.webhookCreate).not.toHaveBeenCalled();
+    const result = await (connectStripeAction as any)({ ...credentials, secretKey: 'rk_test_deferred' });
+    expect(result.success).toBe(true);
+    const tested = await (testStripeConnectionAction as any)();
+    for (const permissionId of ['customer_write', 'checkout_session_write']) {
+      expect(result.data.unavailableCapabilities).toContainEqual({ capability: 'core-payments', permissionId, status: 'unchecked' });
+      expect(tested.data.permissions[permissionId]).toBe('unchecked');
+    }
+    expect(tested.success).toBe(false);
     expect(stripeMocks.checkoutSessionExpire).not.toHaveBeenCalled();
-
-    // Test Connection uses the same check and returns the same precise failure.
-    store.row = { config_id: 'cfg-1', tenant: 'tenant-1', provider_type: 'stripe', is_enabled: true, configuration: {}, settings: { ...customised } };
-    vaultValues.set('tenant-1|stripe_payment_secret_key', 'rk_test_checkoutdenied');
-    const test = await (testStripeConnectionAction as any)();
-    expect(test.success).toBe(false);
-    expect(test.error).toContain('checkout_session_write');
-    expect(test.error).toContain('core-payments');
-    expect(test.data.permissions.checkout_session_read).toBe('granted');
-    expect(test.data.permissions.checkout_session_write).toBe('unchecked');
   });
 
-  it('keeps the active credential, endpoint, signing secret, and settings usable when replacement customer_write is denied', async () => {
-    store.row!.webhook_secret_vault_path = 'tenant/tenant-1/stripe_payment_webhook_secret';
+  it('keeps the original credential usable after a restricted replacement is denied at webhook update', async () => {
     const priorRow = structuredClone(store.row);
-    stripeMocks.webhookList.mockRejectedValueOnce({
-      type: 'StripeInvalidRequestError', message: 'This API key does not have permission customer_write.',
-    });
-
-    const result = await (connectStripeAction as any)({ ...credentials, secretKey: 'rk_test_checkoutdenied' });
-
-    expect(result.success).toBe(false);
-    expect(result.error).toContain('customer_write');
-    expect(result.error).toContain('core-payments');
+    stripeMocks.webhookUpdate.mockRejectedValueOnce({ type: 'StripePermissionError', statusCode: 403 });
+    const result = await (connectStripeAction as any)({ ...credentials, secretKey: 'rk_test_denied' });
+    expect(result.error).toContain('webhook_write');
     expect(store.row).toEqual(priorRow);
     expect(vaultValues.get('tenant-1|stripe_payment_secret_key')).toBe('sk_test_stored');
     expect(vaultValues.get('tenant-1|stripe_payment_webhook_secret')).toBe('whsec_test_stored');
-    expect(stripeMocks.webhookUpdate).not.toHaveBeenCalled();
-    expect(stripeMocks.webhookDelete).not.toHaveBeenCalled();
-
-    const activeConnection = await (testStripeConnectionAction as any)();
-    expect(activeConnection.success).toBe(true);
-    expect(secretMocks.get).toHaveBeenCalledWith('tenant-1', 'stripe_payment_secret_key');
-    expect(store.row).toEqual(priorRow);
+    expect((await (testStripeConnectionAction as any)()).success).toBe(true);
   });
 
-  it('identifies an explicit customer_write denial from the attempted customer operation', async () => {
-    const { getStripePermissionId } = await import('../../../lib/payments/stripePermissionManifest');
-    const denial = { type: 'StripePermissionError', statusCode: 403, message: 'Permission denied.' };
-    expect(getStripePermissionId(denial, 'customers.create')).toBe('customer_write');
-    expect(getStripePermissionId(denial, 'customers.update')).toBe('customer_write');
-    // The current safe preflight does not invoke either operation. A live
-    // restricted-key denial must be learned from an actual operation, not a
-    // Customer created solely to probe permission ordering.
-  });
-
-  it('does not treat resource_missing as Checkout write evidence and keeps it unverified', async () => {
-    const granted = await (connectStripeAction as any)(credentials);
-    expect(granted.success).toBe(true);
-    expect(granted.data.unavailableCapabilities).toEqual([]);
-
-    stripeMocks.checkoutSessionExpire.mockRejectedValue(new Error('Stripe gateway timeout'));
-    store.row = null;
-    const inconclusive = await (connectStripeAction as any)({ ...credentials, secretKey: 'rk_test_probeinconclusive' });
-    expect(inconclusive.success).toBe(false);
-    expect(inconclusive.error).toContain('Could not verify');
-    expect(inconclusive.error).toContain('checkout_session_write');
-    expect(store.row).toBeNull();
-    expect(stripeMocks.webhookCreate).not.toHaveBeenCalled();
-    expect(stripeMocks.checkoutSessionExpire).not.toHaveBeenCalled();
+  it('translates first-use denials at the customer and off-session payment write operations', async () => {
+    const { withStripePermissionErrors } = await import('../../../lib/payments/stripePermissionManifest');
+    const denied = vi.fn().mockRejectedValue({ type: 'StripePermissionError', statusCode: 403 });
+    const client = withStripePermissionErrors({ customers: { create: denied, update: denied }, paymentIntents: { create: denied } });
+    await expect(client.customers.create()).rejects.toThrow('customer_write');
+    await expect(client.customers.update()).rejects.toThrow('customer_write');
+    await expect(client.paymentIntents.create()).rejects.toThrow('payment_intent_write');
   });
 
   it('returns per-capability results from Test Connection when required permission is denied', async () => {
@@ -356,16 +302,13 @@ describe('connectStripeAction settings preservation', () => {
     expect(result.data.unavailableCapabilities).toContainEqual({ capability: 'saved-cards-auto-pay', permissionId: 'setup_intent_read', status: 'denied' });
   });
 
-  it('reports a mocked payment_intent_write denial as unavailable off-session auto-pay without creating a PaymentIntent', async () => {
-    stripeMocks.setupIntentList.mockRejectedValue({
-      type: 'StripeInvalidRequestError', message: 'This API key does not have permission payment_intent_write.',
-    });
-    const result = await (connectStripeAction as any)(credentials);
+  it('reports payment_intent_write unchecked after successful restricted-key reads without creating a PaymentIntent', async () => {
+    const result = await (connectStripeAction as any)({ ...credentials, secretKey: 'rk_test_piunverified' });
     expect(result.success).toBe(true);
     expect(result.data.unavailableCapabilities).toContainEqual({
-      capability: 'saved-cards-auto-pay', permissionId: 'payment_intent_write', status: 'denied',
+      capability: 'saved-cards-auto-pay', permissionId: 'payment_intent_write', status: 'unchecked',
     });
-    expect(stripeMocks.paymentIntentCreate).toBeUndefined();
+    expect(stripeMocks.paymentIntentCreate).not.toHaveBeenCalled();
   });
 
   it.each(['failUpdate', 'failCommit'] as const)('keeps the old key active after %s', async (failure) => {

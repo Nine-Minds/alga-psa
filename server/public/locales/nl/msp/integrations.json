@@ -4422,7 +4422,7 @@
         "disconnected": "Stripe losgekoppeld",
         "connectionSuccess": "Verbinding geslaagd!",
         "webhookConfigured": "Webhook succesvol geconfigureerd!",
-        "optionalPermissionsMissing": "Verbonden. Voeg deze Stripe-machtigingen toe om meer mogelijkheden in te schakelen: {{warnings}}"
+        "optionalPermissionsMissing": "Verbonden. Status van Stripe-machtigingen: {{warnings}}"
       },
       "errors": {
         "loadConfig": "Kan Stripe-configuratie niet laden",

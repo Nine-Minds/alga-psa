@@ -118,9 +118,9 @@ export const StripeConnectionSettings: React.FC = () => {
       if (result.success && result.data) {
         if (result.data.unavailableCapabilities?.length) {
           const warnings = result.data.unavailableCapabilities.map((item) => `${item.capability}: ${item.permissionId}${item.status === 'unchecked' ? ` (${t('integrations.stripe.form.checkedOnFirstUse', { defaultValue: 'checked on first use' })})` : ''}`).join(', ');
-          const autoPay = result.data.unavailableCapabilities.some((item) => item.permissionId === 'payment_intent_write')
+          const autoPay = result.data.unavailableCapabilities.some((item) => item.permissionId === 'payment_intent_write' && item.status === 'denied')
             ? ` ${t('integrations.stripe.form.autoPayUnavailable', { defaultValue: 'Off-session auto-pay is unavailable until payment_intent_write is verified.' })}` : '';
-          toast.error(`${t('integrations.stripe.toasts.optionalPermissionsMissing', { defaultValue: 'Connected with unavailable capabilities: {{warnings}}', warnings })}${autoPay}`);
+          toast.error(`${t('integrations.stripe.toasts.optionalPermissionsMissing', { defaultValue: 'Connected. Stripe permission status: {{warnings}}', warnings })}${autoPay}`);
         } else if (result.data.webhookConfigured) {
           toast.success(t('integrations.stripe.toasts.connectedWithWebhook', { defaultValue: 'Stripe connected and webhooks configured automatically!' }));
         } else {
@@ -172,7 +172,7 @@ export const StripeConnectionSettings: React.FC = () => {
         const capabilities = result.data?.capabilities?.map(({ capability, status, missingPermissions, uncheckedPermissions }) =>
           `${capability}: ${status}${missingPermissions.length ? ` (${missingPermissions.join(', ')})` : ''}${uncheckedPermissions.length ? ` (checked on first use: ${uncheckedPermissions.join(', ')})` : ''}`,
         ).join('; ');
-        const autoPay = result.data?.permissions?.payment_intent_write && result.data.permissions.payment_intent_write !== 'granted'
+        const autoPay = result.data?.permissions?.payment_intent_write === 'denied'
           ? t('integrations.stripe.form.autoPayUnavailable', { defaultValue: 'Off-session auto-pay is unavailable until payment_intent_write is verified.' }) : '';
         toast.success([result.data?.status || t('integrations.stripe.toasts.connectionSuccess', { defaultValue: 'Connection successful!' }), capabilities, autoPay].filter(Boolean).join(' — '));
       } else {
@@ -180,7 +180,7 @@ export const StripeConnectionSettings: React.FC = () => {
         const capabilities = result.data?.capabilities?.map(({ capability, status, missingPermissions, uncheckedPermissions }) =>
           `${capability}: ${status}${missingPermissions.length ? ` (${missingPermissions.join(', ')})` : ''}${uncheckedPermissions.length ? ` (checked on first use: ${uncheckedPermissions.join(', ')})` : ''}`
         ).join('; ');
-        const autoPay = result.data?.permissions?.payment_intent_write && result.data.permissions.payment_intent_write !== 'granted'
+        const autoPay = result.data?.permissions?.payment_intent_write === 'denied'
           ? t('integrations.stripe.form.autoPayUnavailable', { defaultValue: 'Off-session auto-pay is unavailable until payment_intent_write is verified.' }) : '';
         toast.error([result.error || t('integrations.stripe.errors.testConnection', { defaultValue: 'Connection test failed' }), capabilities, autoPay].filter(Boolean).join(' — '));
       }
