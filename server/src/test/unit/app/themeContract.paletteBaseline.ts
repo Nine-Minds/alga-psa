@@ -405,7 +405,6 @@ export const PALETTE_BASELINE = new Map<string, number>([
   ['packages/integrations/src/components/settings/integrations/XeroIntegrationSettings.tsx', 4],
   ['packages/inventory/src/components/CycleCountsManager.tsx', 9],
   ['packages/inventory/src/components/GhostUsageReport.tsx', 15],
-  ['packages/inventory/src/components/ImportOpeningBalances.tsx', 19],
   ['packages/inventory/src/components/InventoryDashboard.tsx', 8],
   ['packages/inventory/src/components/LoanersManager.tsx', 9],
   ['packages/inventory/src/components/MarginReport.tsx', 8],
