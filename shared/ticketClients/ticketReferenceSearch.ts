@@ -1,22 +1,18 @@
 import { canonicalizeSearchIdentifierToken, cleanSearchIdentifierQuery } from './searchIdentifier';
 
-// "Ticket" begins a label even when the reference is a segmented numeric suffix.
-const LEADING_TICKET_LABEL = /^ticket(?=$|#|\s+)/i;
-
 export interface TicketSearchQuery {
-  /** The query trimmed of surrounding whitespace; use for title/status/priority matching. */
+  /** Original query trimmed for title/status/priority substring matching. */
   text: string;
-  /**
-   * The query as an email-labeled ticket reference: leading "Ticket"/"#" removed, separators
-   * removed, and lowercased. Empty when nothing is left to compare.
-   */
+  /** Identifier after an email label and leading hash are removed. */
   reference: string;
-  /** The literal number form; Ticket is retained unless followed by the email marker #. */
+  /** Possible literal TICKET-prefixed identifier when the label is ambiguous. */
   literalReference: string;
-  /** True when the trimmed input starts with the email label marker, including a leading #. */
+  /** Whether the user explicitly marked a reference with # or an email label. */
   isExplicitLabel: boolean;
-  /** A syntactically complete identifier must resolve by equality, even when absent from rows. */
+  /** Complete structured references require equality. */
   isCompleteReference: boolean;
+  /** A hash-marked numeric fragment also requires equality. */
+  isHashMarkedNumeric: boolean;
 }
 
 export function compactTicketReference(value: string): string {
@@ -25,31 +21,41 @@ export function compactTicketReference(value: string): string {
 
 export function parseTicketSearchQuery(rawQuery: string): TicketSearchQuery {
   const text = rawQuery.trim();
-  // Normalize spaces around identifier hyphens before classifying labels. This keeps
-  // `TICKET -ALGA` and `TICKET- ALGA` in the same literal-identifier family.
-  const normalizedText = text.replace(/\s*-\s*/g, '-');
-  const cleaned = cleanSearchIdentifierQuery(normalizedText);
-  const compactCleaned = compactTicketReference(cleaned);
-  const isLiteralTicketIdentifier = /^ticket\d{4}\d{7,}$/i.test(compactCleaned);
-  const hasExplicitTicketLabel = /^ticket(?:\s*#|:|\s+number\b|\s+no\.?(?=\s|$))/i.test(normalizedText);
-  const hasLeadingHash = normalizedText.startsWith('#');
-  const bareTicketSuffix = normalizedText.match(/^ticket\s+(.+)$/i)?.[1];
-  const hasBareNumericTicketLabel = Boolean(bareTicketSuffix && /^[\d\s-]+$/.test(bareTicketSuffix) && !isLiteralTicketIdentifier);
-  const literalText = hasExplicitTicketLabel
-    ? normalizedText.replace(/^ticket(?:\s*#|:|\s+number\b|\s+no\.?(?=\s|$))\s*/i, '')
-    : cleaned;
-  const labelText = hasBareNumericTicketLabel ? literalText.replace(LEADING_TICKET_LABEL, '') : literalText;
-  const reference = compactTicketReference(cleanSearchIdentifierQuery(labelText));
-  const literalReference = compactTicketReference(cleanSearchIdentifierQuery(literalText));
-  const isExplicitLabel = hasExplicitTicketLabel || hasLeadingHash || hasBareNumericTicketLabel;
-  // ALGA includes a four-digit year before its seven-digit serial.
-  const isCompleteReference = /^alga\d/i.test(reference)
-    ? /^alga\d{11,}$/i.test(reference)
-    : /^[a-z]+\d{7,}$/i.test(reference);
-  return { text, reference, literalReference, isExplicitLabel, isCompleteReference };
+  const normalized = text.replace(/\s*-\s*/g, '-');
+  const hasLeadingHash = normalized.startsWith('#');
+  const ticketHash = /^ticket\s*#\s*/i;
+  const namedTicketLabel = /^ticket(?:\s*:|\s+number\b\s*|\s+no\.?\s*)/i;
+  const bareNumericLabel = /^ticket\s+([\d\s-]+)$/i;
+  const isEmailLabel = ticketHash.test(normalized) || namedTicketLabel.test(normalized);
+  const bareNumericMatch = normalized.match(bareNumericLabel);
+  const isLiteralTicketYearSerial = Boolean(bareNumericMatch && /^\d{11,}$/.test(compactTicketReference(bareNumericMatch[1])));
+  const isBareNumericLabel = Boolean(bareNumericMatch && !isLiteralTicketYearSerial);
+
+  // A bare Ticket word is a label only for numeric fragments. Before alphabetic
+  // identifiers, TICKET can be part of the actual stored number.
+  let identifierText = normalized;
+  if (isEmailLabel) identifierText = normalized.replace(ticketHash, '').replace(namedTicketLabel, '');
+  else if (hasLeadingHash) identifierText = cleanSearchIdentifierQuery(normalized);
+  else if (isBareNumericLabel) identifierText = normalized.replace(/^ticket\s+/i, '');
+
+  const reference = compactTicketReference(identifierText);
+  const literalReference = !hasLeadingHash && !isEmailLabel && !isBareNumericLabel
+    ? reference
+    : isBareNumericLabel
+      ? compactTicketReference(normalized)
+      : reference;
+  const isHashMarkedNumeric = (hasLeadingHash || ticketHash.test(normalized)) && /^\d[\d\s-]*$/.test(cleanSearchIdentifierQuery(normalized.replace(ticketHash, '')));
+  const isCompleteReference = /^(?:alga\d{11,}|(?!alga)[a-z]+\d{7,})$/i.test(reference);
+  return {
+    text,
+    reference,
+    literalReference,
+    isExplicitLabel: hasLeadingHash || isEmailLabel || isBareNumericLabel,
+    isCompleteReference,
+    isHashMarkedNumeric,
+  };
 }
 
-/** Number match using the same loaded-row resolution and ambiguity rules as the portal predicate. */
 export function ticketNumberMatchesQuery(
   ticketNumber: string | null | undefined,
   query: TicketSearchQuery
@@ -58,26 +64,21 @@ export function ticketNumberMatchesQuery(
   return resolveTicketNumberMatches([ticketNumber], query).has(compactTicketReference(ticketNumber));
 }
 
-/**
- * Resolve number matches against the loaded rows. Exact literal identifiers win when a leading
- * TICKET could also be read as an email label. All comparisons use the compact number.
- */
 export function resolveTicketNumberMatches(
   ticketNumbers: readonly (string | null | undefined)[],
   query: TicketSearchQuery
 ): ReadonlySet<string> {
-  const references = [query.literalReference, query.reference].filter(Boolean);
-  if (!references.length) return new Set();
-
+  const reference = query.reference;
+  if (!reference) return new Set();
   const numbers = ticketNumbers.map((number) => compactTicketReference(number ?? ''));
-  // When "Ticket" is unmarked, it may be either an email label or part of the
-  // identifier. Keep the literal identifier preference for that ambiguity.
-  if (query.literalReference !== query.reference && numbers.includes(query.literalReference)) {
+
+  // Preserve literal TICKET-... handling, including forms with spaces around its hyphen.
+  if (query.literalReference !== reference && numbers.includes(query.literalReference)) {
     return new Set([query.literalReference]);
   }
-  if (query.isCompleteReference || query.isExplicitLabel) {
-    return numbers.includes(query.reference) ? new Set([query.reference]) : new Set();
+  if (query.isCompleteReference || query.isHashMarkedNumeric) {
+    return numbers.includes(reference) ? new Set([reference]) : new Set();
   }
-  // Only unmarked incomplete queries use substring search, even when an exact row exists.
-  return new Set(numbers.filter((number) => references.some((reference) => number.includes(reference))));
+  // Incomplete ALGA and numeric fragments stay incremental, including labeled forms.
+  return new Set(numbers.filter((number) => number.includes(reference)));
 }

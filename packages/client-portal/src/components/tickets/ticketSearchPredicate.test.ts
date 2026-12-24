@@ -26,7 +26,27 @@ const ticketAlgaNumber = {
 };
 
 describe('buildTicketSearchPredicate', () => {
-  const numericQueries = ['Ticket #2826', 'Ticket #28-26', 'Ticket #28 26', '#2826', '#28-26', '#28 26', 'Ticket 2826', 'Ticket 28-26', 'Ticket 28 26'];
+  it.each([
+    ...['Ticket #ALGA-2026-000282', 'Ticket #ALGA 2026 000282', 'Ticket #ALGA2026000282'].map((query) => [query, ['A'], ['A']]),
+    ...['Ticket #ALGA-2026-0002826', 'Ticket #ALGA 2026 0002826', 'Ticket #ALGA20260002826'].flatMap((query) => [
+      [query, ['L'], []], [query, ['A', 'L'], ['A']], [query, ['A', 'B'], ['A']],
+    ]),
+    ...['2826', '28-26', '28 26'].flatMap((query) => [[query, ['A'], ['A']], [query, ['A', 'N'], ['A', 'N']]]),
+    ...['Ticket 2826', 'Ticket 28-26', 'Ticket 28 26'].flatMap((query) => [[query, ['A'], ['A']], [query, ['A', 'N'], ['A', 'N']]]),
+    ...['Ticket #2826', 'Ticket #28-26', 'Ticket #28 26'].flatMap((query) => [[query, ['A'], []], [query, ['A', 'N'], ['N']]]),
+    ...['TICKET-ALGA-2026-0002826', 'TICKET -ALGA-2026-0002826', 'TICKET- ALGA-2026-0002826', 'TICKET - ALGA-2026-0002826', 'TICKETALGA20260002826'].flatMap((query) => [[query, ['A'], []], [query, ['A', 'B'], ['B']]]),
+  ])('matches the pasted and incremental reference matrix for %j over %j', (query, loadedIds, expectedIds) => {
+    const allRows = [
+      { id: 'A', title: 'Unrelated printer issue', ticket_number: 'ALGA-2026-0002826', status_name: 'Waiting', priority_name: 'Low' },
+      { id: 'N', title: 'Unrelated VPN issue', ticket_number: '2826', status_name: 'Escalated', priority_name: 'Urgent' },
+      { id: 'L', title: 'Unrelated account issue', ticket_number: 'ALGA-2026-00028260', status_name: 'Queued', priority_name: 'Medium' },
+      { id: 'B', title: 'Unrelated network issue', ticket_number: 'TICKET-ALGA-2026-0002826', status_name: 'Resolved', priority_name: 'Critical' },
+    ];
+    const loaded = allRows.filter(({ id }) => loadedIds.includes(id));
+    expect(loaded.filter(buildTicketSearchPredicate(query, loaded)).map(({ id }) => id)).toEqual(expectedIds);
+  });
+
+  const numericQueries = ['Ticket #2826', 'Ticket #28-26', 'Ticket #28 26', '#2826', '#28-26', '#28 26'];
   const numericRows = [
     { id: 'numeric', title: 'Printer subject', ticket_number: '2826', status_name: 'Waiting', priority_name: 'Critical' },
     { id: 'alga', title: 'VPN subject', ticket_number: 'ALGA-2026-0002826', status_name: 'Open', priority_name: 'Low' },
@@ -39,6 +59,10 @@ describe('buildTicketSearchPredicate', () => {
 
   it.each(numericQueries)('returns only numeric identity for labeled %j when both rows are loaded', (query) => {
     expect(numericRows.filter(buildTicketSearchPredicate(query, numericRows)).map(({ id }) => id)).toEqual(['numeric']);
+  });
+
+  it.each(['Ticket 2826', 'Ticket 28-26', 'Ticket 28 26'])('matches both loaded rows for bare-label numeric query %j', (query) => {
+    expect(numericRows.filter(buildTicketSearchPredicate(query, numericRows)).map(({ id }) => id)).toEqual(['numeric', 'alga']);
   });
 
   it('returns ALGA alone or both identities for unmarked 2826 depending on loaded rows', () => {
@@ -59,7 +83,7 @@ describe('buildTicketSearchPredicate', () => {
   });
   it.each([
     [['ALGA-2026-0002826'], ['TICKET 2026 0002826', 'TICKET-2026-0002826', 'TICKET20260002826'], []],
-    [['ALGA-2026-0002826'], ['Ticket 2826', 'Ticket 28-26', 'Ticket 28 26'], []],
+    [['ALGA-2026-0002826'], ['Ticket 2826', 'Ticket 28-26', 'Ticket 28 26'], ['ALGA-2026-0002826']],
     [['ALGA-2026-0002826', 'TICKET-2026-0002826'], ['TICKET 2026 0002826', 'TICKET-2026-0002826', 'TICKET20260002826'], ['TICKET-2026-0002826']],
     [['ALGA-2026-00028260'], ['ALGA-2026-0002826', 'ALGA 2026 0002826', 'ALGA20260002826'], []],
     [['ALGA-2026-0002826', 'ALGA-2026-00028260'], ['ALGA-2026-0002826', 'ALGA 2026 0002826', 'ALGA20260002826'], ['ALGA-2026-0002826']],
@@ -175,9 +199,9 @@ describe('buildTicketSearchPredicate', () => {
     expect(run('Ticket #ALGA-2026-0002826')).toEqual(['ALGA-2026-0002826']);
     expect(run('#ALGA-2026-0002826')).toEqual(['ALGA-2026-0002826']);
     expect(run('Ticket ALGA-2026-0002826')).toEqual(['TICKET-ALGA-2026-0002826']);
-    expect(run('Ticket #ALGA-2026')).toEqual([]);
+    expect(run('Ticket #ALGA-2026')).toEqual(['ALGA-2026-0002826', 'TICKET-ALGA-2026-0002826']);
     expect(run('2826')).toEqual(['ALGA-2026-0002826', 'TICKET-ALGA-2026-0002826']);
-    expect(run('Ticket 2826')).toEqual([]);
+    expect(run('Ticket 2826')).toEqual(['ALGA-2026-0002826', 'TICKET-ALGA-2026-0002826']);
     expect(run('Ticket #2826')).toEqual([]);
   });
 
@@ -206,10 +230,10 @@ describe('buildTicketSearchPredicate', () => {
     expect(run(rows, 'Ticket #ALGA-2026-0002826')).toEqual(['A']);
     expect(run([rows[0]], '#TICKET ALGA 2026 0002826')).toEqual([]);
     expect(run(rows, '#TICKET ALGA 2026 0002826')).toEqual(['B']);
-    expect(run([rows[0]], 'Ticket 2826')).toEqual([]);
+    expect(run([rows[0]], 'Ticket 2826')).toEqual(['A']);
     expect(run([rows[0]], 'Ticket #2826')).toEqual([]);
     expect(run([rows[0]], '2826')).toEqual(['A']);
-    expect(run(rows, 'Ticket #ALGA-2026')).toEqual([]);
+    expect(run(rows, 'Ticket #ALGA-2026')).toEqual(['A', 'B']);
     expect(run(rows, '2826')).toEqual(['A', 'B']);
     expect(run(rows, 'Ticket ALGA-2026-0002826')).toEqual(['B']);
   });
@@ -286,14 +310,14 @@ describe('buildTicketSearchPredicate', () => {
   it('keeps partial labeled references matching across hyphenated and compact separators', () => {
     const rows = [algaNumber];
     for (const query of ['Ticket #ALGA-2026-0', 'Ticket #ALGA20260']) {
-      expect(rows.filter(buildTicketSearchPredicate(query, rows)).map(({ ticket_number }) => ticket_number)).toEqual([]);
+      expect(rows.filter(buildTicketSearchPredicate(query, rows)).map(({ ticket_number }) => ticket_number)).toEqual([algaNumber.ticket_number]);
     }
   });
 
   it('keeps matching a partial explicit reference as more digits are typed', () => {
     const rows = [algaNumber];
     for (const query of ['Ticket #ALGA-2026-00028', 'Ticket #ALGA-2026-000282']) {
-      expect(rows.filter(buildTicketSearchPredicate(query, rows)).map(({ ticket_number }) => ticket_number)).toEqual([]);
+      expect(rows.filter(buildTicketSearchPredicate(query, rows)).map(({ ticket_number }) => ticket_number)).toEqual([algaNumber.ticket_number]);
     }
     expect(rows.filter(buildTicketSearchPredicate('Ticket #ALGA-2026-0002826', rows)).map(({ ticket_number }) => ticket_number)).toEqual(['ALGA-2026-0002826']);
   });
@@ -315,8 +339,8 @@ describe('buildTicketSearchPredicate', () => {
       expect(run([rows[1]], query)).toEqual([]);
       expect(run(rows, query)).toEqual(['A']);
     }
-    expect(run([rows[0]], 'Ticket #ALGA-2026-000282')).toEqual([]);
-    expect(run([rows[1]], 'Ticket #ALGA-2026-000282')).toEqual([]);
+    expect(run([rows[0]], 'Ticket #ALGA-2026-000282')).toEqual(['A']);
+    expect(run([rows[1]], 'Ticket #ALGA-2026-000282')).toEqual(['L']);
     expect(run(rows, '2826')).toEqual(['A', 'L']);
 
     const literalTicketRow = {
@@ -373,7 +397,7 @@ describe('buildTicketSearchPredicate', () => {
       { id: 'alga', title: 'Unrelated subject', ticket_number: 'ALGA-2026-0002826', status_name: 'Unrelated state', priority_name: 'Unrelated priority' },
       { id: 'ticket-alga', title: 'Unrelated subject', ticket_number: 'TICKET-ALGA-2026-0002826', status_name: 'Unrelated state', priority_name: 'Unrelated priority' },
     ];
-    expect(rows.filter(buildTicketSearchPredicate('Ticket #ALGA-2026', rows)).map(({ id }) => id)).toEqual([]);
+    expect(rows.filter(buildTicketSearchPredicate('Ticket #ALGA-2026', rows)).map(({ id }) => id)).toEqual(['alga', 'ticket-alga']);
   });
 
   it.each([
@@ -382,7 +406,7 @@ describe('buildTicketSearchPredicate', () => {
     'TICKETALGA20260002826',
   ])('matches a partial email reference independently of how %s is stored', (ticket_number) => {
     const rows = [{ ticket_number }];
-    expect(rows.filter(buildTicketSearchPredicate('Ticket #ALGA-2026', rows))).toEqual([]);
+    expect(rows.filter(buildTicketSearchPredicate('Ticket #ALGA-2026', rows))).toEqual(rows);
     expect(rows.filter(buildTicketSearchPredicate('Ticket #ALGA-2026-0002826', rows))).toEqual([]);
   });
 
@@ -420,7 +444,7 @@ describe('buildTicketSearchPredicate', () => {
     const results = rows
       .filter(buildTicketSearchPredicate('Ticket 2826', rows))
       .map(({ ticket_number }) => ticket_number);
-    expect(results).toEqual([]);
+    expect(results).toEqual(['ALGA-2026-0002826']);
   });
 
   it.each(['Ticket 2826', 'Ticket 28-26', 'Ticket 28 26'])(
@@ -434,6 +458,7 @@ describe('buildTicketSearchPredicate', () => {
         priority_name: 'Low',
       }];
       expect(rows.filter(buildTicketSearchPredicate(query, rows)).map(({ id }) => id)).toEqual([
+        'alga-2026-0002826',
       ]);
     }
   );
@@ -558,14 +583,14 @@ describe('buildTicketSearchPredicate', () => {
       { id: 'suffix', title: 'Unrelated title', ticket_number: 'TIC0002826-A', status_name: 'Unrelated status', priority_name: 'Unrelated priority' },
     ];
     expect(rows.slice(0, 2).filter(buildTicketSearchPredicate('2826', rows)).map(({ id }) => id)).toEqual(['long', 'alga']);
-    expect(rows.filter(buildTicketSearchPredicate('Ticket #ALGA-2026-000282', rows)).map(({ id }) => id)).toEqual([]);
+    expect(rows.filter(buildTicketSearchPredicate('Ticket #ALGA-2026-000282', rows)).map(({ id }) => id)).toEqual(['alga']);
     expect(rows.filter(buildTicketSearchPredicate('TIC0002826', rows)).map(({ id }) => id)).toEqual([]);
   });
   it('keeps unmarked partial ALGA serials incremental while labels and complete references stay exact', () => {
     const row = (id: string, ticket_number: string) => ({ id, ticket_number, title: 'Unrelated', status_name: 'Waiting', priority_name: 'Low' });
     const longer = row('longer', 'ALGA-2026-0002826');
     expect([longer].filter(buildTicketSearchPredicate('ALGA-2026-000282', [longer])).map(({ id }) => id)).toEqual(['longer']);
-    expect([longer].filter(buildTicketSearchPredicate('Ticket #ALGA-2026-000282', [longer])).map(({ id }) => id)).toEqual([]);
+    expect([longer].filter(buildTicketSearchPredicate('Ticket #ALGA-2026-000282', [longer])).map(({ id }) => id)).toEqual(['longer']);
     const distractor = row('distractor', 'ALGA-2026-00028260');
     expect([distractor].filter(buildTicketSearchPredicate('ALGA-2026-0002826', [distractor])).map(({ id }) => id)).toEqual([]);
   });
