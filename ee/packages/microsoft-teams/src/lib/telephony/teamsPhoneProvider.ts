@@ -2,6 +2,7 @@ import logger from '@alga-psa/core/logger';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { resolveTeamsMeetingGraphConfig } from '../meetings/meetingConfig';
 import {
+  describeTelephonySubscriptionError,
   renewTelephonyCallSubscriptions,
   TEAMS_PHONE_PROVIDER,
 } from './callSubscriptions';
@@ -55,6 +56,15 @@ function toIso(value: unknown): string | null {
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
 
+// An active provider that has never held a subscription receives no calls. The
+// stored status stays 'active' so the maintenance fan-out keeps retrying; the
+// state shows the error instead of a green badge over a dead integration.
+export function teamsPhoneStatus(row: { status?: string | null; subscription_id?: string | null; last_error?: string | null } | undefined): TeamsPhoneProviderState['status'] {
+  if (!row?.status) return 'not_configured';
+  if (row.status === 'active' && !row.subscription_id && row.last_error) return 'error';
+  return row.status as TeamsPhoneProviderState['status'];
+}
+
 export async function getTeamsPhoneProviderState(tenantId: string): Promise<TeamsPhoneProviderState> {
   const { knex } = await createTenantKnex(tenantId);
   const row = await tenantDb(knex, tenantId).table('telephony_providers')
@@ -64,7 +74,7 @@ export async function getTeamsPhoneProviderState(tenantId: string): Promise<Team
 
   return {
     provider: TEAMS_PHONE_PROVIDER,
-    status: (row?.status as TeamsPhoneProviderState['status']) ?? 'not_configured',
+    status: teamsPhoneStatus(row),
     autoCreateTickets: Boolean(row?.auto_create_tickets),
     autoTicketDirections: parseTeamsPhoneAutoTicketDirections(row?.auto_ticket_directions),
     subscriptionId: row?.subscription_id ?? null,
@@ -107,7 +117,7 @@ export async function activateTeamsPhoneProvider(tenantId: string): Promise<Team
     });
     await db.table('telephony_providers')
       .where({ provider: TEAMS_PHONE_PROVIDER })
-      .update({ last_error: error instanceof Error ? error.message : String(error), updated_at: knex.fn.now() });
+      .update({ last_error: describeTelephonySubscriptionError(error), updated_at: knex.fn.now() });
   }
 
   return getTeamsPhoneProviderState(tenantId);
