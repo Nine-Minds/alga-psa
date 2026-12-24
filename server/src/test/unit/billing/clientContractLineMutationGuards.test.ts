@@ -4,6 +4,10 @@ const createTenantKnex = vi.fn();
 const withTransaction = vi.fn();
 const { lockTenantBilling } = vi.hoisted(() => ({ lockTenantBilling: vi.fn() }));
 vi.mock('@alga-psa/shared/billingClients/billingMutationLock', () => ({ lockTenantBilling }));
+vi.mock('@alga-psa/shared/billingClients/contractClientScope', () => ({
+  assertContractClientScope: vi.fn(async () => {}),
+  assertContractLineClientScope: vi.fn(async () => {}),
+}));
 
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: (...args: any[]) => createTenantKnex(...args),
@@ -42,6 +46,17 @@ function createCanonicalDetailBuilder(servicePeriodEnd: string) {
   return builder;
 }
 
+function createRowBuilder(row: Record<string, unknown>) {
+  const builder: any = {
+    join: vi.fn(() => builder),
+    where: vi.fn(() => builder),
+    count: vi.fn(() => builder),
+    first: vi.fn(async () => row),
+  };
+
+  return builder;
+}
+
 // Mutations now require an assignment-scoped composite identity:
 // contract-<client_contract_id>-<contract_line_id>
 const CLIENT_CONTRACT_ID = '11111111-1111-1111-1111-111111111111';
@@ -59,6 +74,12 @@ describe('client contract line mutation guards', () => {
       if (table === 'invoice_charge_details as iid') {
         return detailBuilder;
       }
+      if (table === 'contract_lines as cl') {
+        return createRowBuilder({ contract_id: 'contract-1', is_active: true, owner_client_id: 'client-1' });
+      }
+      if (table === 'client_contracts') {
+        return createRowBuilder({ count: '1' });
+      }
 
       throw new Error(`Unexpected table ${table}`);
     });
@@ -73,10 +94,10 @@ describe('client contract line mutation guards', () => {
     });
 
     expect(knex).toHaveBeenCalledWith('invoice_charge_details as iid');
-    expect(detailBuilder.andWhere).toHaveBeenCalledWith('clsc.contract_line_id', ASSIGNMENT_SCOPED_LINE_ID);
+    // The column is a uuid: binding the composite id fails on a real database.
+    expect(detailBuilder.andWhere).toHaveBeenCalledWith('clsc.contract_line_id', CONTRACT_LINE_ID);
     expect(detailBuilder.first).toHaveBeenCalledWith({ service_period_end: 'iid.service_period_end' });
     expect(lockTenantBilling).toHaveBeenCalledBefore(knex);
-    expect(knex).toHaveBeenCalledTimes(1);
   });
 
   it('T202: editClientContractLine blocks replacement when canonical recurring detail periods already exist', async () => {
