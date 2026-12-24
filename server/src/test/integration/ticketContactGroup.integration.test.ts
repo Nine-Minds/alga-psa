@@ -141,6 +141,8 @@ describe('ticket contact group (migrated database)', () => {
     });
     const { registerTicketActions } = await import('../../../../shared/workflow/runtime/actions/businessOperations/tickets');
     registerTicketActions();
+    const { registerClientActions } = await import('../../../../shared/workflow/runtime/actions/businessOperations/clients');
+    registerClientActions();
   }, HOOK_TIMEOUT);
 
   afterAll(async () => {
@@ -315,6 +317,19 @@ describe('ticket contact group (migrated database)', () => {
       const { ticket_id } = await create(fx.approvers);
       await expect(run('tickets.update_fields', { ticket_id, patch: { contact_group_id: fx.foreign } })).rejects.toMatchObject(refused);
       expect((await stored(ticket_id)).contact_group_id).toBe(fx.approvers);
+    });
+
+    it('drops the group when a workflow assigns the ticket to another client, and keeps it for the same client', async () => {
+      const { ticket_id } = await create(fx.approvers);
+      await run('clients.assign_to_ticket', { ticket_id, client_id: fx.acme });
+      expect((await stored(ticket_id)).contact_group_id).toBe(fx.approvers);
+      expect(await groupChanges(ticket_id)).toHaveLength(1);
+
+      await run('clients.assign_to_ticket', { ticket_id, client_id: fx.globex, contact_id: null });
+      expect(await stored(ticket_id)).toEqual({ client_id: fx.globex, contact_name_id: null, contact_group_id: null });
+      const changes = await groupChanges(ticket_id);
+      expect(changes).toHaveLength(2);
+      expect(changes[1]).toMatchObject({ source: 'workflow', change: { old: fx.approvers, new: null } });
     });
   });
 });
