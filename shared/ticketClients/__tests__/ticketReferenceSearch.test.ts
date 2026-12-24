@@ -157,7 +157,7 @@ describe('ticketReferenceSearch', () => {
 
   it('keeps the literal TICKET prefix for unmarked alphabetic identifiers', () => {
     const query = parseTicketSearchQuery('TICKET ALGA 2026 0002826');
-    expect(query.literalReference).toBe('ticketalga20260002826');
+    expect(query.reference).toBe('ticketalga20260002826');
     expect(ticketNumberMatchesQuery('TICKET-ALGA-2026-0002826', query)).toBe(true);
     expect(matches('Ticket ALGA-2026-0002826', 'ALGA-2026-0002826')).toBe(false);
   });

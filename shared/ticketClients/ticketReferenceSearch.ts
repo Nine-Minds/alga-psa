@@ -5,8 +5,6 @@ export interface TicketSearchQuery {
   text: string;
   /** Identifier after an email label and leading hash are removed. */
   reference: string;
-  /** Possible literal TICKET-prefixed identifier when the label is ambiguous. */
-  literalReference: string;
   /** Whether the user explicitly marked a reference with # or an email label. */
   isExplicitLabel: boolean;
   /** Complete structured references require equality. */
@@ -28,7 +26,7 @@ export function parseTicketSearchQuery(rawQuery: string): TicketSearchQuery {
   const namedLabel = /^ticket(?:\s+no\.?|\s+number\.?)?\s*(#|:)\s*/i;
   const bareTicket = /^ticket\s+(.+)$/i;
   let payload = normalized;
-  let label: 'hash' | 'ticket-hash' | 'named' | 'bare-numeric' | 'literal-ticket-number' | 'none' = 'none';
+  let label: 'hash' | 'ticket-hash' | 'named' | 'bare-numeric' | 'none' = 'none';
   let namedHashMarked = false;
 
   // The branches are exclusive: consume no more than one leading label.
@@ -54,15 +52,12 @@ export function parseTicketSearchQuery(rawQuery: string): TicketSearchQuery {
 
   payload = cleanSearchIdentifierQuery(payload);
   const reference = compactTicketReference(payload);
-  const literalReference = reference;
-  const candidateReference = reference;
   const isHashMarked = label === 'hash' || label === 'ticket-hash' || (label === 'named' && namedHashMarked);
   const isHashMarkedNumeric = isHashMarked && /^\d+$/.test(reference);
-  const isCompleteReference = /[a-z]/i.test(candidateReference) && /\d/.test(candidateReference);
+  const isCompleteReference = /[a-z]/i.test(reference) && /\d/.test(reference);
   return {
     text,
-    reference: candidateReference,
-    literalReference,
+    reference,
     isExplicitLabel: label !== 'none',
     isCompleteReference,
     isHashMarkedNumeric,
@@ -85,12 +80,6 @@ export function resolveTicketNumberMatches(
   const reference = query.reference;
   if (!reference) return new Set();
   const numbers = ticketNumbers.map((number) => compactTicketReference(number ?? ''));
-
-  // Ambiguous whitespace-delimited "Ticket ALGA…" prefers an exact literal
-  // TICKET-prefixed row. If absent, use the valid ALGA label interpretation.
-  if (query.literalReference !== reference && numbers.includes(query.literalReference)) {
-    return new Set([query.literalReference]);
-  }
 
   const isIncompleteAlgaReference = /^alga\d{1,10}$/i.test(reference);
   if (query.isCompleteReference && !isIncompleteAlgaReference || query.isHashMarkedNumeric || (query.isHashMarked && !isIncompleteAlgaReference)) {
