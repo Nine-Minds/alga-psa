@@ -26,6 +26,28 @@ const ticketAlgaNumber = {
 };
 
 describe('buildTicketSearchPredicate', () => {
+  it.each(['NO', 'NUMBER'] as const)('selects literal TICKET %s by row identity across separator variants', (word) => {
+    const rows = [
+      { id: 'literal', title: 'Printer queue', ticket_number: `TICKET-${word}-ABC123`, status_name: 'Waiting', priority_name: 'Low' },
+      { id: 'short', title: 'VPN account', ticket_number: 'ABC123', status_name: 'Open', priority_name: 'Urgent' },
+    ];
+    const run = (loaded: typeof rows, query: string) => loaded.filter(buildTicketSearchPredicate(query, loaded)).map(({ id }) => id);
+    for (const query of [`TICKET ${word}-ABC123`, `TICKET-${word}-ABC123`, `TICKET${word}ABC123`]) {
+      expect(run(rows, query)).toEqual(['literal']);
+      expect(run([rows[1]], query)).toEqual([]);
+    }
+    const hashQuery = word === 'NO' ? 'Ticket No. #ABC123' : 'Ticket Number #ABC123';
+    expect(run(rows, hashQuery)).toEqual(['short']);
+  });
+
+  it('keeps whitespace-delimited Ticket No labels and explicit hashes on the payload ticket', () => {
+    const standalone = { id: 'alga', title: 'Printer issue', ticket_number: 'ALGA-2026-0002826', status_name: 'Waiting', priority_name: 'Low' };
+    const literal = { id: 'literal', title: 'VPN issue', ticket_number: 'TICKET-NO-ALGA-2026-0002826', status_name: 'Open', priority_name: 'Urgent' };
+    const run = (rows: typeof standalone[], query: string) => rows.filter(buildTicketSearchPredicate(query, rows)).map(({ id }) => id);
+    expect(run([standalone], 'Ticket No ALGA-2026-0002826')).toEqual(['alga']);
+    expect(run([standalone, literal], 'Ticket No. #ALGA-2026-0002826')).toEqual(['alga']);
+  });
+
   it.each(['TICKET NORTH-2026-0002826', 'TICKET-NORTH-2026-0002826', 'TICKETNORTH20260002826'])(
     'selects literal TICKET NORTH row identity for %j', (query) => {
       const rows = [
@@ -375,7 +397,9 @@ describe('buildTicketSearchPredicate', () => {
     ];
     for (const query of ['TICKET NO-2026-0002826', 'TICKET NO 2026 0002826', 'TICKET-NO-2026-0002826', 'TICKETNO20260002826']) {
       expect(rows.filter(buildTicketSearchPredicate(query, rows)).map(({ id }) => id)).toEqual(['literal']);
-      expect(rows.slice(1).filter(buildTicketSearchPredicate(query, rows.slice(1))).map(({ id }) => id)).toEqual([]);
+      expect(rows.slice(1).filter(buildTicketSearchPredicate(query, rows.slice(1))).map(({ id }) => id)).toEqual(
+        query === 'TICKET NO 2026 0002826' ? ['numeric'] : []
+      );
     }
   });
 

@@ -38,10 +38,11 @@ export function parseTicketSearchQuery(rawQuery: string): TicketSearchQuery {
     label = 'hash';
     payload = normalized.slice(1);
   } else if (namedLabel.test(normalized)) {
-    // "Ticket No 2026-..." is a stored literal ticket number, while a hash
-    // after the named label marks the payload explicitly.
     const namedPayload = normalized.replace(namedLabel, '');
-    if (/^ticket\s+(?:no|number)[\s-]+\d/i.test(normalized) && !/^[\s-]*#/i.test(namedPayload)) {
+    // A hyphen joining No/Number to the payload is part of a literal ticket
+    // number (TICKET-NO-ABC123). Whitespace marks a human label instead.
+    const namedHyphenPayload = /^ticket\s+(?:no|number)\s*-\s*/i.test(normalized);
+    if (namedHyphenPayload && !/^\s*#/i.test(namedPayload)) {
       payload = normalized;
       label = 'literal-ticket-number';
     } else {
@@ -61,7 +62,8 @@ export function parseTicketSearchQuery(rawQuery: string): TicketSearchQuery {
   payload = cleanSearchIdentifierQuery(payload);
   const reference = compactTicketReference(payload);
   const isBareWhitespaceIdentifier = label === 'none' && /^ticket\s+.+$/i.test(normalized) && /[a-z]/i.test(normalized.replace(/^ticket\s+/i, ''));
-  const literalReference = isBareWhitespaceIdentifier ? compactTicketReference(normalized) : reference;
+  const isUnhashedNamedLabel = label === 'named' && !/^\s*#/.test(normalized.replace(namedLabel, ''));
+  const literalReference = isBareWhitespaceIdentifier || isUnhashedNamedLabel ? compactTicketReference(normalized) : reference;
   const candidateReference = isBareWhitespaceIdentifier
     ? compactTicketReference(normalized.replace(/^ticket\s+/i, ''))
     : reference;
@@ -97,7 +99,7 @@ export function resolveTicketNumberMatches(
 
   // Ambiguous whitespace-delimited "Ticket ALGA…" prefers an exact literal
   // TICKET-prefixed row. If absent, use the valid ALGA label interpretation.
-  if (!query.isExplicitLabel && query.literalReference !== reference && numbers.includes(query.literalReference)) {
+  if (query.literalReference !== reference && numbers.includes(query.literalReference)) {
     return new Set([query.literalReference]);
   }
 

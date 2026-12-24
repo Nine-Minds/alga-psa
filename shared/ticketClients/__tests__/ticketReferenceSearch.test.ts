@@ -1,12 +1,29 @@
 // @vitest-environment node
 
 import { describe, expect, it } from 'vitest';
-import { parseTicketSearchQuery, resolveTicketNumberMatches, ticketNumberMatchesQuery } from '../ticketReferenceSearch';
+import { compactTicketReference, parseTicketSearchQuery, resolveTicketNumberMatches, ticketNumberMatchesQuery } from '../ticketReferenceSearch';
 
 const NUMBER = 'ALGA-2026-0002826';
 const matches = (q: string, n: string = NUMBER) => ticketNumberMatchesQuery(n, parseTicketSearchQuery(q));
 
 describe('ticketReferenceSearch', () => {
+  it.each(['NO', 'NUMBER'] as const)('prefers literal TICKET %s across separator variants', (word) => {
+    const literal = `TICKET-${word}-ABC123`;
+    const rows = [literal, 'ABC123'];
+    for (const query of [`TICKET ${word}-ABC123`, `TICKET-${word}-ABC123`, `TICKET${word}ABC123`]) {
+      expect([...resolveTicketNumberMatches(rows, parseTicketSearchQuery(query))]).toEqual([compactTicketReference(literal)]);
+      expect([...resolveTicketNumberMatches(['ABC123'], parseTicketSearchQuery(query))]).toEqual([]);
+    }
+    const labeledHash = word === 'NO' ? 'Ticket No. #ABC123' : 'Ticket Number #ABC123';
+    expect([...resolveTicketNumberMatches(rows, parseTicketSearchQuery(labeledHash))]).toEqual(['abc123']);
+  });
+
+  it('keeps whitespace Ticket No as a label and a hyphenated Ticket No as a literal', () => {
+    expect([...resolveTicketNumberMatches(['ALGA-2026-0002826'], parseTicketSearchQuery('Ticket No ALGA-2026-0002826'))]).toEqual(['alga20260002826']);
+    expect([...resolveTicketNumberMatches(['TICKET-NO-ALGA-2026-0002826'], parseTicketSearchQuery('Ticket No-ALGA-2026-0002826'))]).toEqual(['ticketnoalga20260002826']);
+    expect([...resolveTicketNumberMatches(['ALGA-2026-0002826', 'TICKET-NO-ALGA-2026-0002826'], parseTicketSearchQuery('Ticket No. #ALGA-2026-0002826'))]).toEqual(['alga20260002826']);
+  });
+
   it.each(['TICKET NORTH-2026-0002826', 'TICKET-NORTH-2026-0002826', 'TICKETNORTH20260002826'])(
     'keeps literal TICKET NORTH identity for %j', (queryText) => {
       const query = parseTicketSearchQuery(queryText);
@@ -125,7 +142,9 @@ describe('ticketReferenceSearch', () => {
     const rows = ['TICKET-NO-2026-0002826', '2026-0002826'];
     for (const query of ['TICKET NO-2026-0002826', 'TICKET NO 2026 0002826', 'TICKET-NO-2026-0002826', 'TICKETNO20260002826']) {
       expect([...resolveTicketNumberMatches(rows, parseTicketSearchQuery(query))]).toEqual(['ticketno20260002826']);
-      expect([...resolveTicketNumberMatches(['2026-0002826'], parseTicketSearchQuery(query))]).toEqual([]);
+      expect([...resolveTicketNumberMatches(['2026-0002826'], parseTicketSearchQuery(query))]).toEqual(
+        query === 'TICKET NO 2026 0002826' ? ['20260002826'] : []
+      );
     }
   });
 
