@@ -204,4 +204,13 @@ describe('ticketReferenceSearch', () => {
       'tic00028260',
     ]);
   });
+
+  it.each([
+    ['TIC - 00028260', ['TIC000282600'], []],
+    ['TIC - 00028260', ['TIC00028260', 'TIC000282600'], ['tic00028260']],
+    ['TICKET-ALGA-2026-0002826', ['TICKETALGA202600028260'], []],
+    ['TICKET-ALGA-2026-0002826', ['TICKETALGA20260002826', 'TICKETALGA202600028260'], ['ticketalga20260002826']],
+  ])('requires exact identity for %j with loaded numbers %j', (query, numbers, expected) => {
+    expect([...resolveTicketNumberMatches(numbers, parseTicketSearchQuery(query))]).toEqual(expected);
+  });
 });

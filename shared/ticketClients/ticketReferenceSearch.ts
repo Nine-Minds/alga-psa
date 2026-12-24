@@ -46,7 +46,7 @@ export function parseTicketSearchQuery(rawQuery: string): TicketSearchQuery {
   // Explicit year/month/serial templates, and slash-separated year/serial
   // templates, have complete segment shapes even when their serial is six digits.
   const completeShape = cleanSearchIdentifierQuery(labelText);
-  const hasLongSerial = /^[a-z]+(?:[-/._\s]?\d{4})?[-/._\s]?\d{7,}$/i.test(completeShape);
+  const hasLongSerial = /^[a-z]+(?:[-\s]+[a-z]+)*(?:[-/._\s]*\d{4})?[-/._\s]*\d{7,}$/i.test(completeShape);
   const hasCompleteYearSegments = /^[a-z]+[-/._\s]?\d{4}(?:[-/._\s]\d{2}[-/._\s]\d{6,}|\/\d{6,})$/i.test(completeShape);
   const isCompleteReference = hasLongSerial || hasCompleteYearSegments;
   return { text, reference, literalReference, isExplicitLabel, isCompleteReference };

@@ -432,6 +432,17 @@ describe('buildTicketSearchPredicate', () => {
     expect(rows.filter(buildTicketSearchPredicate(query, rows)).map(({ id }) => id)).toEqual([]);
   });
 
+  it.each([
+    ['TIC - 00028260', 'TIC000282600', 'TIC00028260'],
+    ['TICKET-ALGA-2026-0002826', 'TICKETALGA202600028260', 'TICKETALGA20260002826'],
+  ])('requires exact identity for %j with exact row absent or present', (query, longer, exact) => {
+    const makeRow = (id: string, ticket_number: string) => ({ id, title: 'Unrelated title', ticket_number, status_name: 'Waiting', priority_name: 'Critical' });
+    const longerRow = makeRow('long', longer);
+    const exactRow = makeRow('exact', exact);
+    expect([longerRow].filter(buildTicketSearchPredicate(query, [longerRow])).map(({ id }) => id)).toEqual([]);
+    expect([exactRow, longerRow].filter(buildTicketSearchPredicate(query, [exactRow, longerRow])).map(({ id }) => id)).toEqual(['exact']);
+  });
+
   it('preserves literal TICKET-ALGA precedence for the unmarked full identifier', () => {
     const rows = [
       { id: 'ticket-alga', title: 'Unrelated printer issue', ticket_number: 'TICKET-ALGA-2026-0002826', status_name: 'Waiting on vendor', priority_name: 'Low' },
