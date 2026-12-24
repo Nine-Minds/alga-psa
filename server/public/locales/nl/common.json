@@ -860,7 +860,12 @@
       "salesOrder": "Verkooporder",
       "document": "Document",
       "user": "Gebruiker",
-      "tenant": "Tenant"
+      "tenant": "Tenant",
+      "team": "Team",
+      "interaction": "Interactie",
+      "project": "Project",
+      "scheduleEntry": "Planningsitem",
+      "kbArticle": "Kennisbankartikel"
     },
     "associatedEntityPicker": {
       "allEntities": "Alle entiteiten",

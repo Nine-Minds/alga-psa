@@ -981,7 +981,12 @@
       "salesOrder": "Zamówienie sprzedaży",
       "document": "Dokument",
       "user": "Użytkownik",
-      "tenant": "Organizacja"
+      "tenant": "Organizacja",
+      "team": "Zespół",
+      "interaction": "Interakcja",
+      "project": "Projekt",
+      "scheduleEntry": "Wpis harmonogramu",
+      "kbArticle": "Artykuł bazy wiedzy"
     },
     "associatedEntityPicker": {
       "allEntities": "Wszystkie obiekty",

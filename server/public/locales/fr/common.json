@@ -860,7 +860,12 @@
       "salesOrder": "Commande client",
       "document": "Document",
       "user": "Utilisateur",
-      "tenant": "Locataire"
+      "tenant": "Locataire",
+      "team": "Équipe",
+      "interaction": "Interaction",
+      "project": "Projet",
+      "scheduleEntry": "Entrée de planning",
+      "kbArticle": "Article de la base de connaissances"
     },
     "associatedEntityPicker": {
       "allEntities": "Toutes les entités",

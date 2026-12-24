@@ -1037,7 +1037,12 @@
       "salesOrder": "Pedido de venda",
       "document": "Documento",
       "user": "Usuário",
-      "tenant": "Inquilino"
+      "tenant": "Inquilino",
+      "team": "Equipe",
+      "interaction": "Interação",
+      "project": "Projeto",
+      "scheduleEntry": "Entrada de agenda",
+      "kbArticle": "Artigo da base de conhecimento"
     },
     "associatedEntityPicker": {
       "allEntities": "Todas as entidades",

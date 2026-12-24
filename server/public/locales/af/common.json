@@ -1037,7 +1037,12 @@
       "salesOrder": "Verkoopsbestelling",
       "document": "Dokument",
       "user": "Gebruiker",
-      "tenant": "Huurder"
+      "tenant": "Huurder",
+      "team": "Span",
+      "interaction": "Interaksie",
+      "project": "Projek",
+      "scheduleEntry": "Skedule-inskrywing",
+      "kbArticle": "Kennisbasisartikel"
     },
     "associatedEntityPicker": {
       "allEntities": "Alle entiteite",

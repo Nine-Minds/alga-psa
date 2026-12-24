@@ -1037,7 +1037,12 @@
       "salesOrder": "Sales order",
       "document": "Document",
       "user": "User",
-      "tenant": "Tenant"
+      "tenant": "Tenant",
+      "team": "Team",
+      "interaction": "Interaction",
+      "project": "Project",
+      "scheduleEntry": "Schedule entry",
+      "kbArticle": "Knowledge base article"
     },
     "associatedEntityPicker": {
       "allEntities": "All entities",

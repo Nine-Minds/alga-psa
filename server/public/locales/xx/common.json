@@ -1037,7 +1037,12 @@
       "salesOrder": "⟦Şȧŀḗş ȯřḓḗř⟧",
       "document": "⟦Ḓȯƈŭḿḗƞŧ⟧",
       "user": "⟦Ŭşḗř⟧",
-      "tenant": "⟦Ŧḗƞȧƞŧ⟧"
+      "tenant": "⟦Ŧḗƞȧƞŧ⟧",
+      "team": "⟦Ŧḗȧḿ⟧",
+      "interaction": "⟦Īƞŧḗřȧƈŧīȯƞ⟧",
+      "project": "⟦Ƥřȯĵḗƈŧ⟧",
+      "scheduleEntry": "⟦Şƈħḗḓŭŀḗ ḗƞŧřẏ⟧",
+      "kbArticle": "⟦Ķƞȯẇŀḗḓɠḗ ƀȧşḗ ȧřŧīƈŀḗ⟧"
     },
     "associatedEntityPicker": {
       "allEntities": "⟦Ȧŀŀ ḗƞŧīŧīḗş⟧",

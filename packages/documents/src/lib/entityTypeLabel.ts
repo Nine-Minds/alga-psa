@@ -33,6 +33,16 @@ export function documentEntityTypeLabel(entityType: string, t: Translate): strin
       return t('documents.entityTypes.user', { defaultValue: 'User' });
     case 'tenant':
       return t('documents.entityTypes.tenant', { defaultValue: 'Tenant' });
+    case 'team':
+      return t('documents.entityTypes.team', { defaultValue: 'Team' });
+    case 'interaction':
+      return t('documents.entityTypes.interaction', { defaultValue: 'Interaction' });
+    case 'project':
+      return t('documents.entityTypes.project', { defaultValue: 'Project' });
+    case 'schedule_entry':
+      return t('documents.entityTypes.scheduleEntry', { defaultValue: 'Schedule entry' });
+    case 'kb_article':
+      return t('documents.entityTypes.kbArticle', { defaultValue: 'Knowledge base article' });
     default:
       return formatEntityTypeLabel(entityType);
   }

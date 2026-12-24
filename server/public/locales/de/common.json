@@ -860,7 +860,12 @@
       "salesOrder": "Kundenauftrag",
       "document": "Dokument",
       "user": "Benutzer",
-      "tenant": "Mandant"
+      "tenant": "Mandant",
+      "team": "Team",
+      "interaction": "Interaktion",
+      "project": "Projekt",
+      "scheduleEntry": "Zeitplaneintrag",
+      "kbArticle": "Wissensdatenbankartikel"
     },
     "associatedEntityPicker": {
       "allEntities": "Alle Entitäten",

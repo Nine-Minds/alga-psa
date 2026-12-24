@@ -1037,7 +1037,12 @@
       "salesOrder": "Försäljningsorder",
       "document": "Dokument",
       "user": "Användare",
-      "tenant": "Organisation"
+      "tenant": "Organisation",
+      "team": "Team",
+      "interaction": "Interaktion",
+      "project": "Projekt",
+      "scheduleEntry": "Schemapost",
+      "kbArticle": "Kunskapsbasartikel"
     },
     "associatedEntityPicker": {
       "allEntities": "Alla entiteter",
