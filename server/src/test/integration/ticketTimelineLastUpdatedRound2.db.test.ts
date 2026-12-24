@@ -410,6 +410,38 @@ describe('a write that changes nothing leaves no stamp and no entry (finding 2)'
     expect(row.changes.status_id).toMatchObject({ new: fixture.waitingStatusId });
   }, HOOK_TIMEOUT);
 
+  it('TicketModel.updateTicket with a patch equal to the stored values writes no stamp and no entry; a real change writes one of each', async () => {
+    const ticketId = await insertTicket(db, fixture, {
+      updated_at: new Date('2026-01-02T03:04:05.000Z'), updated_by: fixture.userId,
+    });
+    const before = await ticketRow(ticketId);
+    const patch = { title: before.title, status_id: before.status_id };
+
+    // The inbound webhook update, as inboundActions builds its activity.
+    await db.transaction((trx) => TicketModel.updateTicket(ticketId, patch as any, tenant(), trx, {
+      actor: { actorType: 'api' as const },
+      source: 'api' as const,
+      details: { inbound_webhook_slug: 'round-two-hook', inbound_webhook_delivery_id: randomUUID() },
+    }, { boardFieldPolicy: 'fallback' }));
+    // The workflow tickets.update_fields call with the current values.
+    await db.transaction((trx) => TicketModel.updateTicket(ticketId, { ...patch, updated_by: fixture.userId } as any, tenant(), trx,
+      { actor: { actorType: 'workflow' as const, userId: fixture.userId }, source: 'workflow' as const }));
+
+    const unchanged = await ticketRow(ticketId);
+    expect(instant(unchanged.updated_at)).toBe(instant(before.updated_at));
+    expect(unchanged.updated_by).toBe(before.updated_by);
+    expect(await auditRows(ticketId)).toHaveLength(0);
+
+    await db.transaction((trx) => TicketModel.updateTicket(ticketId, { title: 'Round two real change' } as any, tenant(), trx,
+      { actor: { actorType: 'workflow' as const, userId: fixture.userId }, source: 'workflow' as const }));
+
+    const after = await ticketRow(ticketId);
+    expect(after.updated_at.getTime()).toBeGreaterThan(before.updated_at.getTime());
+    const rows = await auditRows(ticketId);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].occurred_at.getTime()).toBe(after.updated_at.getTime());
+  }, HOOK_TIMEOUT);
+
   it('a real contact change still stamps and records one entry', async () => {
     const ticketId = await insertTicket(db, fixture, { contact_name_id: null });
 

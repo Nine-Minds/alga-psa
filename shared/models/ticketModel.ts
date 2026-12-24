@@ -53,6 +53,7 @@ import {
 } from '../lib/tickets/boardFieldFallbackTrace';
 import { buildTicketCommentAddedPayload, buildTicketModelChanges } from '../lib/tickets/ticketWorkflowEventPayloads';
 import { TICKET_ACTIVITY_SOURCE, recordTicketUpdateActivity, type TicketActivityContext } from '../lib/ticketActivity';
+import { buildCuratedTicketDiff, changedPatchColumns, hasCuratedChanges } from '../lib/ticketActivity/curatedTicketDiff';
 
 // LEVERAGE: pattern ticket-origins-duplicate — copy of TICKET_ORIGINS in @alga-psa/types (shared cannot import types); keep both in sync
 const TICKET_ORIGINS = {
@@ -1598,6 +1599,32 @@ export class TicketModel {
     );
     const [patchProblem] = patchProblems;
     if (patchProblem) throw new BoardFieldRuleError(patchProblem);
+
+    // A write that changes nothing writes neither a stamp nor an entry (same rule as applyTicketPatch).
+    // Validation above has already run, so a refused no-op patch is still refused. An explicitly
+    // supplied team that equals the stored one is not a change.
+    const teamChanges = teamWasSupplied && nextTeamId !== (currentTicket.assigned_team_id ?? null);
+    const changedColumns = changedPatchColumns(currentTicket, updateData);
+    if (changedColumns.length === 0 && !teamChanges) {
+      return currentTicket;
+    }
+    if (!teamChanges && !hasCuratedChanges(buildCuratedTicketDiff(currentTicket, updateData))) {
+      // Bookkeeping only: write the columns, leave Last Updated alone (no entry would explain it).
+      console.warn('[ticketActivity] updateTicket changed only non-curated columns; written without a stamp', {
+        tenant,
+        ticketId,
+        columns: changedColumns,
+      });
+      const { updated_at: _skipAt, updated_by: _skipBy, ...bookkeeping } = updateData as Record<string, any>;
+      const [bookkept] = await db.table('tickets')
+        .where({ ticket_id: ticketId })
+        .update({ ...bookkeeping, ...ticketStatusClockPatch(trx, updateData.status_id) })
+        .returning('*');
+      if (!bookkept) {
+        throw new Error('Ticket not found or update failed');
+      }
+      return bookkept;
+    }
 
     // Human-work guard: validate assigned_to only when this write changes it, so legacy
     // references (e.g. a former agent user) never block unrelated edits.
