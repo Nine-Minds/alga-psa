@@ -367,7 +367,7 @@ describeDb('co-managed seat tags on real Postgres', { shuffle: false }, () => {
 
   it('the importers, the contact import and the REST API are not open to a seat by role or by credential', async () => {
     const grants = new Set<string>(CO_MANAGED_SEAT_ROLE_GRANTS);
-    // phaseTaskImportActions needs project:update; the contact import needs contact:create/update.
+    // The project tasks import needs project:update; the contact import needs contact:create/update.
     for (const closed of ['project:update', 'project:create', 'contact:create', 'contact:update', 'tag:delete']) {
       expect(grants.has(closed), closed).toBe(false);
     }

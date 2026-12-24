@@ -31,7 +31,7 @@ history. Changed on 2026-12-18; before that, cards 1 and 3 each had their own ru
 | Card | Delivers | Waits for | Status | PR |
 |---|---|---|---|---|
 | 1. Clients and Contacts imports | PR 1: records imports on the migration engine, for any record type. PR 2: both dialogs use it | Nothing | converted with PR 2, which is stacked on PR 1. Both are in review | Branches `feature/csv_imports_background_jobs` and `feature/client_contact_import_dialogs` |
-| 2. Tickets, project tasks, stock balances | New record types on the same engine | Card 1 | Tickets converted, in review and stacked on card 1. Project tasks and stock balances are open | Tickets: branch `feature/tickets_csv_background_import` |
+| 2. Tickets, project tasks, stock balances | New record types on the same engine | Card 1 | Tickets converted, in review and stacked on card 1. Project tasks converted, stacked on tickets. Stock balances are open | Branches `feature/tickets_csv_background_import` and `feature/project_tasks_csv_import` |
 | 3. List and REST CSV exports | All list and REST exports, on the tenant export machinery | Tenant data export card (`feature/amp_export`) | open | |
 | 4. Accounting | Customer and item imports on the migration engine, tax imports as background jobs because they change existing invoices, exports on the tenant export machinery | Cards 1 and 3 | open | |
 | 5. Jobs that still run in the web process | Invoice ZIP and email, Hudu and the co-managed export made native; operator dump streamed; tenant export verified | Card 3, `feature/amp_export` | open | |
@@ -47,7 +47,7 @@ Decided for later cards: how REST exports behave is decided in card 3, and the l
 | Clients CSV (`clientActions.ts:1796`) | 26 MB, no row limit | Web request | The dialog starts a records import. `importClientsFromCSV` is gone. At most 100,000 rows | 1 | converted | PR 2 of card 1 |
 | Contacts CSV (`contactActions.tsx:1313`) | 26 MB, no row limit, one transaction | Web request | The dialog starts a records import. `importContactsFromCSV` is gone. At most 100,000 rows | 1 | converted | PR 2 of card 1 |
 | Tickets CSV (`ticketImportActions.ts:411`) | 26 MB, one transaction, loads every contact in the tenant | Web request | The dialog starts a records import. `importTickets` is gone. At most 100,000 rows instead of 5,000. The preview still loads every client and contact of the tenant for matching | 2 | converted | Tickets PR of card 2 (number follows when it opens) |
-| Project phases and tasks (`phaseTaskImportActions.ts:691`) | 26 MB, one transaction | Web request | Convert | 2 | open | |
+| Project phases and tasks (`phaseTaskImportActions.ts:691`) | 26 MB, one transaction | Web request | The dialog starts a records import. `importPhasesAndTasks` is gone. At most 100,000 rows, 500 new phases and 200 new statuses. Assignees are told only when the user asks for it | 2 | converted | Project tasks PR of card 2 (number follows when it opens) |
 | Opening stock balances (`openingBalanceActions.ts:74`) | 26 MB, one transaction | Web request | Convert | 2 | open | |
 | CSV tax import, validate and rollback (`ApiCSVAccountingController.ts:265, 384, 481`) | Route limit, one transaction | Web request | Convert | 4 | open | |
 | Xero CSV clients and taxes (`xeroCsvActions.ts:209, 319`) | 26 MB; the client import is one transaction | Web request | Convert | 4 | open | |
@@ -180,3 +180,42 @@ Enterprise migrations. That run used 1,000 rows for the case above.
 
 **Not run.** The dialog in a browser, and 20,000 rows under pg-boss and in the Temporal worker. The spec for all of it is
 `tickets-import-dialog.playwright.test.ts`; `RECORDS_IMPORT_ROWS=20000` makes its last case the large one.
+
+## Card 2, project tasks evidence
+
+The dialog starts a records import. The engine got one optional field, `importAction`, because adding tasks takes `project:update`.
+The progress view, the upload and the server actions are unchanged. Everything below was measured on 2026-12-24, on a laptop that
+other work kept busy, with containers that belonged to this card alone.
+
+**20,000 rows against the file.** `RECORDS_IMPORT_MEASURE_ROWS=20000` and `projectTasksRecordsImport.integration.test.ts`. The case
+takes a CSV through the dialog's own functions, then through upload, preparation and apply to a PostgreSQL database. The test
+delivers both jobs itself. Of every 1,000 rows one has no task name and is not sent. The rows are spread over 10 phases.
+
+| Rows in the CSV | Sent | Created | Updated | Skipped | Failed | Seconds |
+|---|---|---|---|---|---|---|
+| 20,000 | 19,980 | 19,980 | 0 | 0 | 0 | 573 |
+
+The database holds 19,980 tasks with as many different names and task codes, 9 new phases, and one new status.
+
+**The dialog in a headless browser, in both editions.** `project-tasks-import-dialog.playwright.test.ts` passes without retries
+against the development web server and, for Enterprise, the built Temporal worker: a row that fails, a new phase and status, the
+repeated-file question, closing and reopening, an import of another project, stopping, and the tick box both ways. The assignee
+has no in-app notification after a silent import and one per task after a notifying one. `RECORDS_IMPORT_ROWS=20000` makes the
+last case the large one. Of every 1,000 rows one uses an image that does not exist. The counts on screen equal the file's and the
+database's.
+
+| Edition | Rows | Created | Failed | Uploaded and started | Ended after |
+|---|---|---|---|---|---|
+| Community, pg-boss in the web process | 20,000 | 19,980 | 20 | 919 ms | 564 s |
+| Enterprise, Temporal worker | 20,000 | 19,980 | 20 | 910 ms | 406 s |
+
+**Task codes.** `generateNextWbsCode` reads every task code of the phase for each new task, so its cost grows with the square of the
+tasks in one phase. The runs above had at most 2,000 tasks per phase. One very large phase was not measured.
+
+**Enterprise worker.** It builds with the project code, and `verify-migration-build.mjs` finds no server action and no Next.js
+module in it.
+
+**Citus.** The new suite and the engine suite pass on a single-node Citus 12.1 with the combined Community and Enterprise
+migrations. That run used 1,000 rows for the case above.
+
+**Not run.** Emails: the browser runs had email turned off.
