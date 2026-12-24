@@ -324,6 +324,25 @@ describe.each(Object.entries(editVia))('a seat technician edits a ticket through
     expect(await ticketRow(ticketId)).toMatchObject({ client_id: fixture.clientId, title: expect.not.stringMatching(/^Moved away$/) });
   }, HOOK_TIMEOUT);
 
+  // The ticket screen's client-change save also clears the billing profile (a profile belongs to one client). That reset
+  // must add no refusal of its own: the seat technician's client change is refused by placement either way, with the same
+  // error, and the ticket (profile included) is left as it was.
+  it('is refused a change of client the same way whether or not the save clears the billing profile', async () => {
+    const outcomes = [];
+    for (const patch of [
+      { client_id: otherClientId, contact_name_id: null, location_id: null },
+      { client_id: otherClientId, contact_name_id: null, location_id: null, billing_profile_id: null },
+    ]) {
+      const ticketId = await insertTicket(db, fixture, { billing_profile_id: profileA });
+      const outcome = await edit(technician, ticketId, patch);
+      expect(outcome).toMatchObject({ ok: false });
+      expect(await ticketRow(ticketId)).toMatchObject({ client_id: fixture.clientId, billing_profile_id: profileA });
+      outcomes.push((outcome as { message: string }).message);
+    }
+    expect(outcomes[1]).toBe(outcomes[0]);
+    expect(outcomes[1]).not.toMatch(/billing profile/);
+  }, HOOK_TIMEOUT);
+
   it('is refused a move to a board outside the arrangement, and may move to another board in scope', async () => {
     const ticketId = await insertTicket(db, fixture);
     const refused = await edit(technician, ticketId, { board_id: outsideBoard.boardId, status_id: outsideBoard.statusId });
@@ -365,6 +384,31 @@ describe.each(Object.entries(editVia))('control: an MSP administrator through %s
     expect(await ticketRow(ticketId)).toMatchObject({ board_id: outsideBoard.boardId });
     expect(await edit(mspUser, ticketId, { client_id: otherClientId, contact_name_id: otherContactId })).toMatchObject({ ok: true });
     expect(await ticketRow(ticketId)).toMatchObject({ client_id: otherClientId, contact_name_id: otherContactId });
+  }, HOOK_TIMEOUT);
+
+  it('moves a ticket that has a billing profile to another client with the ticket screen\'s client-change save, clearing the profile', async () => {
+    const ticketId = await insertTicket(db, fixture, { billing_profile_id: profileA });
+    const outcome = await edit(mspUser, ticketId, { client_id: otherClientId, contact_name_id: null, location_id: null, billing_profile_id: null });
+    expect(outcome, JSON.stringify(outcome)).toMatchObject({ ok: true });
+    expect(await ticketRow(ticketId)).toMatchObject({ client_id: otherClientId, contact_name_id: null, location_id: null, billing_profile_id: null });
+  }, HOOK_TIMEOUT);
+});
+
+// An MSP user with ticket permissions and no billing permission (not a seat technician): the billing gate governs seat
+// technicians only, so the client-change save, which also clears the previous client's billing profile, still succeeds.
+describe.each(Object.entries(editVia))('control: an MSP user without billing permission changes a ticket\'s client through %s', (_via, edit) => {
+  it('moves a ticket that has a billing profile to another client, and the profile is cleared', async () => {
+    const role = await db('user_roles').where({ tenant: tenant(), user_id: technician.user_id }).first();
+    const userId = randomUUID();
+    await db('users').insert({ tenant: tenant(), user_id: userId, username: `s21-nobill-${userId.slice(0, 8)}`, first_name: 'Ticket',
+      last_name: 'Only', hashed_password: 'not-used', user_type: 'internal', email: `s21-nobill-${userId.slice(0, 8)}@example.com` });
+    await db('user_roles').insert({ tenant: tenant(), user_id: userId, role_id: role.role_id });
+    const ticketOnlyUser = await principal(userId);
+
+    const ticketId = await insertTicket(db, fixture, { billing_profile_id: profileA });
+    const outcome = await edit(ticketOnlyUser, ticketId, { client_id: otherClientId, contact_name_id: null, location_id: null, billing_profile_id: null });
+    expect(outcome, JSON.stringify(outcome)).toMatchObject({ ok: true });
+    expect(await ticketRow(ticketId)).toMatchObject({ client_id: otherClientId, contact_name_id: null, billing_profile_id: null });
   }, HOOK_TIMEOUT);
 });
 
