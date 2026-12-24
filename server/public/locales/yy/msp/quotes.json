@@ -548,7 +548,9 @@
         "signerConfirmationClaimed": "〖Şīɠƞḗř ƈȯƞƒīřḿȧŧīȯƞ īƞ ƥřȯɠřḗşş ·············〗",
         "signerConfirmationSent": "〖Şīɠƞḗř ƈȯƞƒīřḿȧŧīȯƞ şḗƞŧ ··········〗",
         "signerConfirmationFailed": "〖Şīɠƞḗř ƈȯƞƒīřḿȧŧīȯƞ ƒȧīŀḗḓ ···········〗",
-        "imagesLeftOut": "〖Īḿȧɠḗş ŀḗƒŧ ȯŭŧ ······〗"
+        "imagesLeftOut": "〖Īḿȧɠḗş ŀḗƒŧ ȯŭŧ ······〗",
+        "viewed": "〖Ṽīḗẇḗḓ ···〗",
+        "contractDeleted": "〖Ƈȯƞṽḗřŧḗḓ ƈȯƞŧřȧƈŧ ḓḗŀḗŧḗḓ ···········〗"
       }
     }
   },

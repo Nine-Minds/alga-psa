@@ -548,7 +548,9 @@
         "signerConfirmationClaimed": "Confirmación al firmante en curso",
         "signerConfirmationSent": "Confirmación enviada al firmante",
         "signerConfirmationFailed": "Error al enviar la confirmación al firmante",
-        "imagesLeftOut": "Imágenes omitidas"
+        "imagesLeftOut": "Imágenes omitidas",
+        "viewed": "Vista",
+        "contractDeleted": "Contrato convertido eliminado"
       }
     }
   },

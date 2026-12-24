@@ -548,7 +548,9 @@
         "signerConfirmationClaimed": "Bestätigung an Unterzeichner wird gesendet",
         "signerConfirmationSent": "Bestätigung an Unterzeichner gesendet",
         "signerConfirmationFailed": "Bestätigung an Unterzeichner fehlgeschlagen",
-        "imagesLeftOut": "Bilder ausgelassen"
+        "imagesLeftOut": "Bilder ausgelassen",
+        "viewed": "Angesehen",
+        "contractDeleted": "Umgewandelter Vertrag gelöscht"
       }
     }
   },

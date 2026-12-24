@@ -548,7 +548,9 @@
         "signerConfirmationClaimed": "Confirmação ao signatário em andamento",
         "signerConfirmationSent": "Confirmação enviada ao signatário",
         "signerConfirmationFailed": "Falha na confirmação ao signatário",
-        "imagesLeftOut": "Imagens omitidas"
+        "imagesLeftOut": "Imagens omitidas",
+        "viewed": "Visualizada",
+        "contractDeleted": "Contrato convertido excluído"
       }
     }
   },

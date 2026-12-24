@@ -548,7 +548,9 @@
         "signerConfirmationClaimed": "Ondertekenaarsbevestiging aan die gang",
         "signerConfirmationSent": "Ondertekenaarsbevestiging gestuur",
         "signerConfirmationFailed": "Ondertekenaarsbevestiging het misluk",
-        "imagesLeftOut": "Prente weggelaat"
+        "imagesLeftOut": "Prente weggelaat",
+        "viewed": "Bekyk",
+        "contractDeleted": "Omgeskakelde kontrak uitgevee"
       }
     }
   },

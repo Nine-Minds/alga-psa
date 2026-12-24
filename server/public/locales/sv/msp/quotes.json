@@ -548,7 +548,9 @@
         "signerConfirmationClaimed": "Bekräftelse till undertecknaren pågår",
         "signerConfirmationSent": "Bekräftelse skickad till undertecknaren",
         "signerConfirmationFailed": "Bekräftelsen till undertecknaren misslyckades",
-        "imagesLeftOut": "Bilder utelämnade"
+        "imagesLeftOut": "Bilder utelämnade",
+        "viewed": "Visad",
+        "contractDeleted": "Konverterat avtal borttaget"
       }
     }
   },

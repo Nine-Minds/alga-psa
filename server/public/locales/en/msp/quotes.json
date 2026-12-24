@@ -548,7 +548,9 @@
         "signerConfirmationClaimed": "Signer confirmation in progress",
         "signerConfirmationSent": "Signer confirmation sent",
         "signerConfirmationFailed": "Signer confirmation failed",
-        "imagesLeftOut": "Images left out"
+        "imagesLeftOut": "Images left out",
+        "viewed": "Viewed",
+        "contractDeleted": "Converted contract deleted"
       }
     }
   },

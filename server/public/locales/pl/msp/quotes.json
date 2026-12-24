@@ -552,7 +552,9 @@
         "signerConfirmationClaimed": "Trwa wysyłanie potwierdzenia do podpisującego",
         "signerConfirmationSent": "Wysłano potwierdzenie do podpisującego",
         "signerConfirmationFailed": "Nie udało się wysłać potwierdzenia do podpisującego",
-        "imagesLeftOut": "Pominięto obrazy"
+        "imagesLeftOut": "Pominięto obrazy",
+        "viewed": "Wyświetlono",
+        "contractDeleted": "Usunięto przekształconą umowę"
       }
     }
   },

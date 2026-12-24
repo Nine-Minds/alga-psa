@@ -548,7 +548,9 @@
         "signerConfirmationClaimed": "Bevestiging aan ondertekenaar wordt verzonden",
         "signerConfirmationSent": "Bevestiging aan ondertekenaar verzonden",
         "signerConfirmationFailed": "Bevestiging aan ondertekenaar mislukt",
-        "imagesLeftOut": "Afbeeldingen weggelaten"
+        "imagesLeftOut": "Afbeeldingen weggelaten",
+        "viewed": "Bekeken",
+        "contractDeleted": "Geconverteerd contract verwijderd"
       }
     }
   },
