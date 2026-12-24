@@ -195,6 +195,46 @@ describe('Stripe Checkout closure evidence', () => {
     expect(complete).toHaveBeenCalledTimes(scenario === 'failed next page' ? 0 : 1);
   });
 
+  it.each(['exhausted', 'wrong amount', 'wrong currency', 'incomplete', 'failed'])(
+    'requires exhaustive matching history for a posted payment (%s)', async (scenario) => {
+      const customer = 'cus_checkout';
+      const intent = { id: 'pi_paid', customer, status: 'succeeded', amount: 15_000, currency: 'usd' };
+      const session = {
+        id: 'cs_checkout', mode: 'payment', customer: { id: customer }, created: 1_750_000_000,
+        expires_at: 1_750_086_400, status: 'complete', payment_status: 'paid', payment_intent: intent,
+        amount_total: intent.amount, currency: intent.currency,
+      };
+      const list = vi.fn().mockResolvedValueOnce({ data: [intent], has_more: true });
+      if (scenario === 'failed') list.mockRejectedValueOnce(new Error('Stripe unavailable'));
+      else list.mockResolvedValueOnce({ data: [], has_more: scenario === 'incomplete' });
+      const associations = vi.fn().mockResolvedValue({
+        data: [{
+          ...session, customer, payment_intent: intent.id,
+          amount_total: scenario === 'wrong amount' ? 50_000 : session.amount_total,
+          currency: scenario === 'wrong currency' ? 'eur' : session.currency,
+        }],
+        has_more: false,
+      });
+      const provider = new StripePaymentProvider('tenant_1');
+      Object.assign(provider, { stripe: {
+        checkout: { sessions: { retrieve: vi.fn().mockResolvedValue(session), list: associations } },
+        paymentIntents: { list },
+      } });
+      const exhausted = vi.fn();
+      const result = await provider.getVerifiedUnusedCheckout(session.id, vi.fn(), exhausted, {
+        paymentId: intent.id, amount: intent.amount, currency: 'USD',
+      });
+
+      if (scenario === 'exhausted') {
+        expect(result).toMatchObject({ status: 'succeeded', paymentId: intent.id });
+        expect(exhausted).toHaveBeenCalledOnce();
+      } else {
+        expect(result).toBeNull();
+        expect(exhausted).not.toHaveBeenCalled();
+      }
+    },
+  );
+
   it('requires an exact payment-mode session with an existing customer and explicit null intent', async () => {
     const session = {
       id: 'cs_checkout', mode: 'payment', customer: { id: 'cus_checkout' }, created: 1_750_000_000, expires_at: 1_750_086_400,

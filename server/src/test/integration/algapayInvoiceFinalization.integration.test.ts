@@ -2143,11 +2143,14 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
     });
 
     it.each([
-      { interruption: 'reservation', conflictingHistory: false },
-      { interruption: 'marker acknowledgement', conflictingHistory: false },
-      { interruption: 'marker acknowledgement', conflictingHistory: true },
-    ] as const)('T022 recovers an interrupted paid Checkout read at $interruption (conflicting history $conflictingHistory)', async ({
-      interruption, conflictingHistory,
+      { interruption: 'reservation', scenario: 'completed' },
+      { interruption: 'marker acknowledgement', scenario: 'completed' },
+      { interruption: 'marker acknowledgement', scenario: 'competing payment' },
+      { interruption: 'marker acknowledgement', scenario: 'legacy replacement' },
+      { interruption: 'marker acknowledgement', scenario: 'completion write failure' },
+      { interruption: 'marker acknowledgement', scenario: 'posting changed during history' },
+    ] as const)('T022 recovers an interrupted paid Checkout read at $interruption ($scenario)', async ({
+      interruption, scenario,
     }) => {
       vi.stubEnv('EDITION', 'enterprise');
       const tenant = await createTenant(db, 'Interrupted paid Checkout read');
@@ -2155,10 +2158,18 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       const { invoiceId } = await seedCreditInvoice(tenant);
       await db.transaction((trx) => finalizeInvoiceWithKnex(invoiceId, trx, tenant, null));
       await db('payment_provider_configs').insert({ tenant, provider_type: 'stripe', is_enabled: true });
-      const { externalLinkId, link } = await seedCheckout(tenant, invoiceId, 'completed');
+      const legacy = scenario === 'legacy replacement';
+      const conflictingHistory = scenario === 'competing payment';
+      const active = scenario === 'completion write failure' || scenario === 'posting changed during history';
+      const status = legacy ? 'cancelled' : active ? 'active' : 'completed';
+      const { externalLinkId, link } = await seedCheckout(tenant, invoiceId, status);
+      const { link_id: linkId } = await link();
       await link().update({
-        amount: 15_000, completed_at: new Date(),
-        metadata: { expire_state: 'confirmed', payment_intent: 'pi_original' },
+        amount: 15_000, completed_at: status === 'completed' ? new Date() : null,
+        metadata: {
+          ...(legacy ? { replaced: true } : status === 'completed' ? { expire_state: 'confirmed' } : {}),
+          payment_intent: 'pi_original',
+        },
       });
 
       const { PaymentService } = await import('../../../../ee/server/src/lib/payments/PaymentService');
@@ -2225,11 +2236,63 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         expect(await observed().where({ event_id: interrupted.event_id }).first())
           .toMatchObject({ processed: false, processing_status: 'processing' });
       }
-      await sync();
-      if (interrupted) {
+      if (legacy) {
+        // An older obligation can survive reuse of the link row. Its paid
+        // history cannot close a replacement with its own pending read.
+        const replacementId = 'cs_t022_legacy_replacement';
+        const replacement = {
+          external_link_id: replacementId, status: 'expire_pending', amount: 35_000,
+          metadata: { expire_state: 'awaiting_checkout_outcome', payment_intent: 'pi_replacement' },
+        };
+        await link().update(replacement);
+        const [receipt] = await db('payment_webhook_events').insert({
+          tenant, invoice_id: invoiceId, provider_type: 'stripe', external_event_id: 'evt_replacement_read',
+          event_type: 'psa.checkout.credit_recovery_read', processed: false, processing_status: 'processing',
+          event_data: { data: { object: { id: replacementId, metadata: {
+            invoice_id: invoiceId, tenant_id: tenant, payment_link_id: linkId,
+          } } } },
+        }).returning('*');
+        await sync();
+        const current = await db('invoice_payment_links').where({ tenant, link_id: linkId }).first();
+        expect({ ...current, amount: Number(current.amount) }).toMatchObject({
+          ...replacement, credit_recovery_checkout: null,
+        });
         expect(await observed().where({ event_id: interrupted.event_id }).first())
           .toMatchObject({ processed: false, processing_status: 'failed' });
+        expect(await observed().where({ event_id: receipt.event_id }).first()).toEqual(receipt);
+        await expectHeld();
+        return;
       }
+      if (scenario === 'completion write failure') {
+        await db.raw(`
+          CREATE FUNCTION fail_t022_paid_recovery() RETURNS trigger LANGUAGE plpgsql AS $$
+          BEGIN RAISE EXCEPTION 'T022 paid recovery write interrupted'; END; $$;
+          CREATE TRIGGER fail_t022_paid_recovery BEFORE UPDATE ON invoice_payment_links
+          FOR EACH ROW WHEN (NEW.status = 'completed') EXECUTE FUNCTION fail_t022_paid_recovery();
+        `);
+        try {
+          await sync();
+          await expectHeld();
+          expect(await link()).toMatchObject({ status });
+          expect(await observed().where({ event_id: interrupted.event_id }).first())
+            .toMatchObject({ processed: false, processing_status: 'processing' });
+        } finally {
+          await db.raw('DROP FUNCTION fail_t022_paid_recovery() CASCADE');
+        }
+      }
+      if (scenario === 'posting changed during history') {
+        const posting = () => db('invoice_payments').where({ tenant, invoice_id: invoiceId });
+        history.mockImplementationOnce(async () => {
+          await posting().update({ reference_number: 'pi_unrelated' });
+          return { data: [intent], has_more: false };
+        });
+        await sync();
+        await expectHeld();
+        expect(await observed().where({ event_id: interrupted.event_id }).first())
+          .toMatchObject({ processed: false, processing_status: 'processing' });
+        await posting().update({ reference_number: intent.id });
+      }
+      await sync();
       if (conflictingHistory) {
         expect(history).toHaveBeenCalledWith(expect.objectContaining({ starting_after: intent.id }));
         expect(associations).toHaveBeenCalledWith({ payment_intent: competing.id, limit: 1 });
@@ -2242,11 +2305,15 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       } else if (interruption === 'reservation') {
         expect(history).not.toHaveBeenCalled();
       } else {
-        expect(associations).toHaveBeenCalledExactlyOnceWith({ payment_intent: intent.id, limit: 1 });
+        expect(associations).toHaveBeenCalledWith({ payment_intent: intent.id, limit: 1 });
       }
 
       await sync();
       await sync();
+      if (interrupted) {
+        expect(await observed().where({ event_id: interrupted.event_id }).first())
+          .toMatchObject({ processed: false, processing_status: 'failed' });
+      }
       const amount = conflictingHistory ? 15_000 : 30_000;
       expect(await readRequests(remoteConnectionId)).toEqual([expect.objectContaining({ amount })]);
       expect(await db('credit_allocations').where({ tenant, invoice_id: invoiceId })).toHaveLength(1);

@@ -935,7 +935,9 @@ export class StripePaymentProvider implements PaymentProvider {
           if (paidReference && intent.id === paidReference.paymentId) {
             if (other.status !== 'complete' || other.payment_status !== 'paid' ||
                 intent.status !== 'succeeded' || intent.amount !== paidReference.amount ||
-                intent.currency.toUpperCase() !== paidReference.currency) return null;
+                intent.currency.toUpperCase() !== paidReference.currency ||
+                other.amount_total !== paidReference.amount ||
+                other.currency?.toUpperCase() !== paidReference.currency) return null;
             paidReferenceFound = true;
           }
           if (associated) conflict = true;

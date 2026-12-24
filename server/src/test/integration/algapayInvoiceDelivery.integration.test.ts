@@ -577,6 +577,12 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     'legacy completed unpaid Checkout with receipt fallback',
     'legacy completed unpaid Checkout with receipt fallback then paid',
     'interrupted completed paid Checkout then paid',
+    ...['active', 'expire_pending', 'cancelled'].flatMap((status) => [
+      `interrupted ${status} paid Checkout then paid`,
+      `interrupted ${status} paid Checkout before provider then paid`,
+      `interrupted ${status} paid Checkout with live owner then paid`,
+      `interrupted ${status} paid Checkout with conflicting history then paid`,
+    ]),
     'legacy abandoned read', 'active abandoned read',
     'legacy abandoned read with pending completion', 'active abandoned read with pending completion',
     'interrupted provider expiration then canceled', 'interrupted provider expiration then paid',
@@ -629,7 +635,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     const liveRead = scenario.includes('live Checkout read');
     const conflictingCompletion = scenario.endsWith('conflicting completion');
     const completedUnpaid = scenario.includes('completed unpaid Checkout');
-    const interruptedPaidRead = scenario.startsWith('interrupted completed paid Checkout');
+    const interruptedPaidRead = /^interrupted (completed|active|expire_pending|cancelled) paid Checkout/.test(scenario);
     const receiptFallback = scenario.includes('receipt fallback');
     const abandonedRead = scenario.includes('abandoned read');
     const pendingCompletion = scenario.endsWith('pending completion');
@@ -1360,9 +1366,18 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
           expect(await link()).toMatchObject({ status: paid ? 'completed' : 'expired', external_link_id: sessionId });
           if (activeDeliveryHold) expect(await requests()).toEqual([]);
         } else if (interruptedPaidRead) {
+          const status = scenario.split(' ')[1];
+          const beforeProvider = scenario.includes('before provider');
+          const liveOwner = scenario.includes('with live owner');
+          const conflictingHistory = scenario.includes('with conflicting history');
           await db('invoice_payment_links').where({ tenant, link_id: linkId }).update({
-            status: 'completed', completed_at: new Date(),
-            metadata: { expire_state: 'confirmed', payment_intent: intentId },
+            status, completed_at: status === 'completed' ? new Date() : null,
+            metadata: {
+              ...(status === 'cancelled' ? { replaced: true } : {}),
+              ...(status === 'expire_pending' ? { expire_state: 'awaiting_checkout_outcome' } : {}),
+              ...(status === 'completed' ? { expire_state: 'confirmed' } : {}),
+              payment_intent: intentId,
+            },
           });
           const { StripePaymentProvider } = await import('../../../../ee/server/src/lib/payments/StripePaymentProvider');
           const customer = 'cus_t022_completed_delivery';
@@ -1374,11 +1389,12 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
             created, expires_at: created + 1800,
           };
           const retrieve = vi.fn().mockResolvedValue(session);
-          const associations = vi.fn().mockResolvedValue({
-            data: [{ ...session, customer, payment_intent: intentId }], has_more: false,
-          });
-          const history = vi.fn().mockResolvedValue({ data: [intent], has_more: false })
-            .mockResolvedValueOnce({ data: [], has_more: false });
+          const competing = { ...intent, id: `${intentId}_competing`, status: 'processing' };
+          const associations = vi.fn().mockImplementation(async ({ payment_intent }) => ({
+            data: [{ ...session, customer, payment_intent, payment_status: payment_intent === intentId ? 'paid' : 'unpaid' }],
+            has_more: false,
+          }));
+          const history = vi.fn().mockResolvedValue({ data: [intent], has_more: false });
           const adapter = new StripePaymentProvider(tenant);
           Object.assign(adapter, { stripe: {
             checkout: { sessions: { retrieve, list: associations } }, paymentIntents: { list: history },
@@ -1390,25 +1406,84 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
           const service = await PaymentService.create(tenant);
           const { knex: receiptKnex } = service as unknown as { knex: Knex };
           const readStatus = () => service.getInvoicePaymentStatus(invoiceId).catch((error: Error) => error.message);
-          expect(await interruptStripeCheckoutRead(receiptKnex, readStatus, 'marker acknowledgement'))
-            .toContain('interrupted Checkout read');
+          expect(await interruptStripeCheckoutRead(
+            receiptKnex, readStatus, beforeProvider ? 'ownership' : 'marker acknowledgement',
+          )).toContain('interrupted Checkout read');
           expect(retrieve).not.toHaveBeenCalled();
           const receipts = () => db('payment_webhook_events').where({
             tenant, invoice_id: invoiceId, event_type: 'psa.checkout.credit_recovery_read', processed: false,
           });
-          expect(await receipts()).toMatchObject([{ processing_status: 'processing' }]);
+          const [interrupted] = await receipts();
+          expect(interrupted).toMatchObject({ processing_status: 'processing' });
+          if (beforeProvider) expect(interrupted.event_data).toHaveProperty('checkout_expiration_before_provider', true);
+          else expect(interrupted.event_data).not.toHaveProperty('checkout_expiration_before_provider');
 
           featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
           expect(await service.processWebhookEvent({
             eventId: `evt_${intentId}`, eventType: 'payment_intent.succeeded', provider: 'stripe',
             payload: {}, invoiceId, paymentIntentId: intentId, amount: paid, currency: 'USD', status: 'succeeded',
           })).toMatchObject({ paymentRecorded: true });
+          const exactReceipt = () => receipts().where({ event_id: interrupted.event_id }).first();
+          const expectHeld = async () => {
+            expect(await db('algapay_command_outbox').where({ tenant }).first()).toMatchObject({
+              status: 'held_for_credit', payload: expect.not.objectContaining({ amount: expect.anything() }),
+            });
+            expect(await exactReceipt()).toMatchObject({ processing_status: 'processing' });
+            if (status === 'cancelled') expect(await link()).toMatchObject({
+              credit_recovery_checkout: { session_id: sessionId, payment_intent: intentId },
+            });
+            await expectDelayed();
+          };
+
+          if (!beforeProvider) {
+            history.mockResolvedValueOnce({ data: [], has_more: false });
+            await syncDue();
+            await expectHeld();
+            history.mockResolvedValueOnce({ data: [intent], has_more: true })
+              .mockResolvedValueOnce({ data: [], has_more: true });
+            await syncDue();
+            await expectHeld();
+          }
+          if (liveOwner) {
+            let entered!: () => void;
+            let release!: () => void;
+            const enteredRead = new Promise<void>((resolve) => { entered = resolve; });
+            const releaseRead = new Promise<void>((resolve) => { release = resolve; });
+            retrieve.mockImplementationOnce(async () => {
+              entered();
+              await releaseRead;
+              return session;
+            });
+            const reader = readStatus();
+            try {
+              await Promise.race([enteredRead, reader.then(() => { throw new Error('Checkout reader exited before Stripe'); })]);
+              const live = await receipts().whereNot({ event_id: interrupted.event_id }).first();
+              expect(live.event_data).not.toHaveProperty('checkout_expiration_before_provider');
+              await syncDue();
+              await expectHeld();
+              expect(await receipts().where({ event_id: live.event_id }).first()).toMatchObject({ processing_status: 'processing' });
+            } finally {
+              release();
+              await reader;
+            }
+          }
+          if (conflictingHistory) {
+            history.mockResolvedValueOnce({ data: [intent], has_more: true })
+              .mockResolvedValueOnce({ data: [competing], has_more: false });
+            await syncDue();
+            await expectHeld();
+            expect(history).toHaveBeenCalledWith(expect.objectContaining({ starting_after: intentId }));
+            expect(await db('payment_webhook_events').where({ tenant, invoice_id: invoiceId, processed: true })
+              .whereRaw("event_data #>> '{data,object,payment_intent}' = ?", [competing.id]).first()).toBeDefined();
+            await syncDue();
+            await expectHeld();
+            return;
+          }
           await syncDue();
-          await expectDelayed();
-          expect(await receipts()).toMatchObject([{ processing_status: 'processing' }]);
-          await syncDue();
-          expect(await receipts()).toMatchObject([{ processing_status: 'failed' }]);
-          expect(associations).toHaveBeenCalledExactlyOnceWith({ payment_intent: intentId, limit: 1 });
+          expect(await exactReceipt()).toMatchObject({ processing_status: 'failed' });
+          expect(await link()).toMatchObject({ status: 'completed', credit_recovery_checkout: null });
+          if (beforeProvider) expect(history).not.toHaveBeenCalled();
+          else expect(associations).toHaveBeenCalledWith({ payment_intent: intentId, limit: 1 });
         } else if (liveRead || completedUnpaid) {
           // Exercise active recovery with the flag on and legacy recovery
           // after the flag has been rolled back.
@@ -1738,6 +1813,10 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
           for (const body of [html, text]) {
             expect(body).toContain(`$${(balance / 100).toFixed(2)}`);
             expect(body).not.toContain('$500.00');
+            if (interruptedPaidRead) {
+              expect(body).not.toContain('$450.00');
+              expect(body).not.toContain('$350.00');
+            }
           }
         } else {
           expect(await db('invoices').where({ tenant, invoice_id: invoiceId }).first())

@@ -9,8 +9,11 @@ export async function interruptStripeCheckoutRead<T>(
 ): Promise<T> {
   const method = boundary === 'marker acknowledgement' ? 'update' : boundary === 'ownership' ? 'first' : 'insert';
   let interrupted = false;
-  const interrupt = (_response: unknown, query: { method: string; bindings?: unknown[] }) => {
+  const interrupt = (_response: unknown, query: { method: string; sql: string; bindings?: unknown[] }) => {
     if (interrupted || query.method !== method || !query.bindings?.includes('psa.checkout.credit_recovery_read')) return;
+    // Receipt selectors include the scheduled type even when looking for a
+    // signed expiration. Match only the reader acquiring ownership.
+    if (boundary === 'ownership' && !/\bfor (?:key share|update)\b/i.test(query.sql)) return;
     // Match the autocommit removal, after PostgreSQL changes the durable row.
     if (boundary === 'marker acknowledgement' && !query.bindings.includes('checkout_expiration_before_provider')) return;
     interrupted = true;
