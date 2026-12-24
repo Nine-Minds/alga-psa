@@ -258,6 +258,15 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
     }),
   );
 
+  const ContactGroupLink = registry.registerSchema(
+    'ContactGroupLink',
+    zOpenApi.object({
+      group_id: zOpenApi.string().guid(),
+      name: zOpenApi.string(),
+      limits_portal_visibility: zOpenApi.boolean(),
+    }),
+  );
+
   const ContactResource = registry.registerSchema(
     'ContactResource',
     zOpenApi.object({
@@ -305,6 +314,12 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
       notes: zOpenApi.string().nullable().optional(),
       work_arrangement: zOpenApi.enum(['on_site', 'hybrid', 'remote']).nullable().optional(),
       locations: zOpenApi.array(ContactLocationLink).optional(),
+      contact_groups: zOpenApi.array(ContactGroupLink).optional().describe(
+        'Contact groups the contact is in. Read-only here: change them through /api/v1/contacts/{id}/contact-groups.',
+      ),
+      removedGroups: zOpenApi.array(zOpenApi.object({ group_id: zOpenApi.string().guid(), name: zOpenApi.string() })).optional().describe(
+        'On an update that changes client_id: the groups of the previous client the contact was taken out of.',
+      ),
       avatarUrl: zOpenApi.string().nullable().optional(),
       tags: zOpenApi.array(zOpenApi.string()).optional(),
       client_name: zOpenApi.string().nullable().optional(),
@@ -507,7 +522,7 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
     method: 'get',
     path: '/api/v1/clients/{id}/contacts',
     summary: 'List contacts for client',
-    description: 'Returns paginated contacts filtered by client_id after client existence check. Each row carries work_arrangement and locations[]; accepts the same location_id and work_arrangement filters as /api/v1/contacts (a client_id in the query is ignored — the path wins).',
+    description: 'Returns paginated contacts filtered by client_id after client existence check. Each row carries work_arrangement, locations[] and contact_groups[]; accepts the same location_id and work_arrangement filters as /api/v1/contacts (a client_id in the query is ignored — the path wins).',
     tags: [clientTag],
     security: [{ ApiKeyAuth: [] }],
     request: { params: ClientIdParam, query: ContactListQuery },
@@ -921,7 +936,7 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
     method: 'get',
     path: '/api/v1/contacts',
     summary: 'List contacts',
-    description: 'Inherited ApiBaseController list route for contacts. Each row carries work_arrangement (on_site | hybrid | remote) and locations[] — the client locations the person works at, primary first, with the address fields read through from the client. Filterable by location_id (contacts linked to that location in any role) and work_arrangement.',
+    description: 'Inherited ApiBaseController list route for contacts. Each row carries work_arrangement (on_site | hybrid | remote), contact_groups[] and locations[] — the client locations the person works at, primary first, with the address fields read through from the client. Filterable by location_id (contacts linked to that location in any role) and work_arrangement.',
     tags: [contactTag],
     security: [{ ApiKeyAuth: [] }],
     request: { query: ContactListQuery },
@@ -959,7 +974,7 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
     method: 'get',
     path: '/api/v1/contacts/{id}',
     summary: 'Get contact',
-    description: 'Inherited ApiBaseController get route for one contact_name_id. Carries work_arrangement and locations[] (location_id, location_name, is_primary, is_active and the address fields); an unlinked contact returns an empty array.',
+    description: 'Inherited ApiBaseController get route for one contact_name_id. Carries work_arrangement, contact_groups[] and locations[] (location_id, location_name, is_primary, is_active and the address fields); an unlinked contact returns an empty array.',
     tags: [contactTag],
     security: [{ ApiKeyAuth: [] }],
     request: { params: ContactIdParam },
@@ -979,7 +994,7 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
     method: 'put',
     path: '/api/v1/contacts/{id}',
     summary: 'Update contact',
-    description: 'Inherited ApiBaseController update route for one contact_name_id. work_arrangement and locations[] behave as on create; locations omitted leaves the links untouched, an empty array removes them all, and changing client_id removes them (a location never crosses clients). A different email replaces the primary address and drops the old one unless it is re-sent in additional_email_addresses (sending one of the contact\'s own additional addresses with no additional_email_addresses in the body promotes it and keeps the old primary as an additional row, leaving the contact\'s other addresses alone); an address already used by another contact is refused.',
+    description: 'Inherited ApiBaseController update route for one contact_name_id. work_arrangement and locations[] behave as on create; locations omitted leaves the links untouched, an empty array removes them all, and changing client_id removes them (a location never crosses clients). Changing client_id also takes the contact out of its contact groups; removedGroups names them. A different email replaces the primary address and drops the old one unless it is re-sent in additional_email_addresses (sending one of the contact\'s own additional addresses with no additional_email_addresses in the body promotes it and keeps the old primary as an additional row, leaving the contact\'s other addresses alone); an address already used by another contact is refused.',
     tags: [contactTag],
     security: [{ ApiKeyAuth: [] }],
     request: { params: ContactIdParam, body: { schema: ContactUpdateBody } },
@@ -1067,7 +1082,7 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
     method: 'get',
     path: '/api/v1/contacts/search',
     summary: 'Search contacts',
-    description: 'Runs advanced contact search with explicit API-key auth and contact:read permission check. Rows carry work_arrangement and locations[] like the list response.',
+    description: 'Runs advanced contact search with explicit API-key auth and contact:read permission check. Rows carry work_arrangement, locations[] and contact_groups[] like the list response.',
     tags: [contactTag],
     security: [{ ApiKeyAuth: [] }],
     request: { query: ContactSearchQuery },

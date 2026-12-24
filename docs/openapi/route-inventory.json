@@ -3129,6 +3129,55 @@
   },
   {
     "edition": "CE",
+    "route_path": "/api/v1/clients/{id}/contact-groups",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "route_file": "server/src/app/api/v1/clients/[id]/contact-groups/route.ts",
+    "controller": "ApiContactGroupController",
+    "controller_import": "@/lib/api/controllers/ApiContactGroupController",
+    "controller_file": "server/src/lib/api/controllers/ApiContactGroupController.ts"
+  },
+  {
+    "edition": "CE",
+    "route_path": "/api/v1/clients/{id}/contact-groups/{groupId}",
+    "methods": [
+      "DELETE",
+      "GET",
+      "PUT"
+    ],
+    "route_file": "server/src/app/api/v1/clients/[id]/contact-groups/[groupId]/route.ts",
+    "controller": "ApiContactGroupController",
+    "controller_import": "@/lib/api/controllers/ApiContactGroupController",
+    "controller_file": "server/src/lib/api/controllers/ApiContactGroupController.ts"
+  },
+  {
+    "edition": "CE",
+    "route_path": "/api/v1/clients/{id}/contact-groups/{groupId}/members",
+    "methods": [
+      "GET",
+      "POST",
+      "PUT"
+    ],
+    "route_file": "server/src/app/api/v1/clients/[id]/contact-groups/[groupId]/members/route.ts",
+    "controller": "ApiContactGroupController",
+    "controller_import": "@/lib/api/controllers/ApiContactGroupController",
+    "controller_file": "server/src/lib/api/controllers/ApiContactGroupController.ts"
+  },
+  {
+    "edition": "CE",
+    "route_path": "/api/v1/clients/{id}/contact-groups/{groupId}/members/{contactId}",
+    "methods": [
+      "DELETE"
+    ],
+    "route_file": "server/src/app/api/v1/clients/[id]/contact-groups/[groupId]/members/[contactId]/route.ts",
+    "controller": "ApiContactGroupController",
+    "controller_import": "@/lib/api/controllers/ApiContactGroupController",
+    "controller_file": "server/src/lib/api/controllers/ApiContactGroupController.ts"
+  },
+  {
+    "edition": "CE",
     "route_path": "/api/v1/clients/{id}/contacts",
     "methods": [
       "GET"
@@ -3300,6 +3349,18 @@
     "controller": "ApiContactController",
     "controller_import": "server/src/lib/api/controllers/ApiContactController",
     "controller_file": "server/src/lib/api/controllers/ApiContactController.ts"
+  },
+  {
+    "edition": "CE",
+    "route_path": "/api/v1/contacts/{id}/contact-groups",
+    "methods": [
+      "GET",
+      "PUT"
+    ],
+    "route_file": "server/src/app/api/v1/contacts/[id]/contact-groups/route.ts",
+    "controller": "ApiContactGroupController",
+    "controller_import": "@/lib/api/controllers/ApiContactGroupController",
+    "controller_file": "server/src/lib/api/controllers/ApiContactGroupController.ts"
   },
   {
     "edition": "CE",

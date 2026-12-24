@@ -44,6 +44,10 @@ vi.mock('@alga-psa/shared/workflow/streams/domainEventBuilders/contactEventBuild
 
 // A new collaborator of the service: this suite is about email-field forwarding, and the fake
 // transaction here is not a knex connection.
+vi.mock('@alga-psa/shared/models/contactGroupMembership', () => ({
+  listGroupsForContacts: vi.fn(async () => new Map()),
+}));
+
 vi.mock('@alga-psa/shared/models/contactLocation', () => ({
   getContactLocationsForContacts: vi.fn(async () => new Map()),
 }));
