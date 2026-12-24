@@ -332,6 +332,44 @@ describe('buildTicketSearchPredicate', () => {
     expect(results).toEqual(['ALGA-2026-0002826']);
   });
 
+  it.each(['Ticket 2826', 'Ticket 28-26', 'Ticket 28 26'])(
+    'finds only the loaded ALGA ticket for %j when title, status, and priority cannot match',
+    (query) => {
+      const rows = [{
+        id: 'alga-2026-0002826',
+        title: 'Unrelated printer issue',
+        ticket_number: 'ALGA-2026-0002826',
+        status_name: 'Waiting on vendor',
+        priority_name: 'Low',
+      }];
+      expect(rows.filter(buildTicketSearchPredicate(query, rows)).map(({ id }) => id)).toEqual([
+        'alga-2026-0002826',
+      ]);
+    }
+  );
+
+  it.each([
+    ['TICKET 2026 0002826', 'ticket'],
+    ['TICKET-2026-0002826', 'ticket'],
+    ['TICKET20260002826', 'ticket'],
+  ])('keeps literal TICKET precedence for %j when both identities are loaded', (query) => {
+    const rows = [
+      { id: 'ticket', title: 'Unrelated printer issue', ticket_number: 'TICKET-2026-0002826', status_name: 'Waiting on vendor', priority_name: 'Low' },
+      { id: 'alga', title: 'Unrelated VPN issue', ticket_number: 'ALGA-2026-0002826', status_name: 'In progress', priority_name: 'Urgent' },
+    ];
+    expect(rows.filter(buildTicketSearchPredicate(query, rows)).map(({ id }) => id)).toEqual(['ticket']);
+  });
+
+  it('preserves literal TICKET-ALGA precedence for the unmarked full identifier', () => {
+    const rows = [
+      { id: 'ticket-alga', title: 'Unrelated printer issue', ticket_number: 'TICKET-ALGA-2026-0002826', status_name: 'Waiting on vendor', priority_name: 'Low' },
+      { id: 'alga', title: 'Unrelated VPN issue', ticket_number: 'ALGA-2026-0002826', status_name: 'In progress', priority_name: 'Urgent' },
+    ];
+    expect(rows.filter(buildTicketSearchPredicate('Ticket ALGA-2026-0002826', rows)).map(({ id }) => id)).toEqual([
+      'ticket-alga',
+    ]);
+  });
+
   it('prefers an exact literal TICKET number over the label interpretation when both rows are loaded', () => {
     const rows = [algaNumber, ticketAlgaNumber];
     const results = rows

@@ -32,7 +32,7 @@ describe('ticketReferenceSearch', () => {
     expect(matches('TICKET 2026 0002826', 'TICKET-2026-0002826')).toBe(true);
     expect(matches('TICKET  2026 0002826', 'TICKET-2026-0002826')).toBe(true);
     expect(matches('TICKET - 2026 - 0002826', 'TICKET-2026-0002826')).toBe(true);
-    expect(matches('TICKET 2026 0002826', 'ALGA-2026-0002826')).toBe(false);
+    expect(matches('TICKET 2026 0002826', 'ALGA-2026-0002826')).toBe(true);
     expect(matches('TICKET-2026-0002826', 'ALGA-2026-0002826')).toBe(false);
   });
 

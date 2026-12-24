@@ -1,8 +1,7 @@
 import { cleanSearchIdentifierQuery } from './searchIdentifier';
 
-// "Ticket #ALGA…" is an email label. Plain "Ticket" is also a label before
-// words or a single numeric suffix; multiple numeric groups can be a literal TICKET number.
-const LEADING_TICKET_LABEL = /^ticket(?=$|#|\s+(?:[^\s\d-]|\d+\s*$))/i;
+// "Ticket" begins a label even when the reference is a segmented numeric suffix.
+const LEADING_TICKET_LABEL = /^ticket(?=$|#|\s+)/i;
 const SEPARATORS = /[\s-]+/g;
 
 export interface TicketSearchQuery {
