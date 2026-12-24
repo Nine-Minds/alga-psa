@@ -122,4 +122,33 @@ describeDb('co-managed archive reads honour the actor’s client scope', { shuff
   it('an actor without client:read is still refused', async () => {
     await expect(listCoManagedArchives(db, f.stranger)).rejects.toBeInstanceOf(CoManagedSharedWorkError);
   });
+
+  // Before this change co_management:read alone admitted an archive reader. Archive reads now share the live
+  // management admission, which also requires client:read and ticket:read.
+  it('an actor holding only co_management:read (no client:read or ticket:read) is refused list, history and file', async () => {
+    const coManagementOnly = await actorFor(db, f.msp, [['co_management', 'read']]);
+    await expect(listCoManagedArchives(db, coManagementOnly)).rejects.toBeInstanceOf(CoManagedSharedWorkError);
+    await expect(getCoManagedArchiveHistory(db, coManagementOnly, operationId)).rejects.toBeInstanceOf(CoManagedSharedWorkError);
+    expect(await readCoManagedArchiveFile(db, coManagementOnly, archiveFileId)).toBeNull();
+  });
+
+  // The shared admission also denies when the owning tenant is suspended or is not a PSA tenant; the
+  // unrestricted admin is refused in both states and regains access once the tenant is restored.
+  it('a suspended or non-psa owner tenant refuses even the unrestricted reader', async () => {
+    const original = await db('tenants').where({ tenant: f.msp }).first('product_code', 'suspended_at');
+    const refused = async () => {
+      await expect(listCoManagedArchives(db, f.mspAdmin)).rejects.toBeInstanceOf(CoManagedSharedWorkError);
+      await expect(getCoManagedArchiveHistory(db, f.mspAdmin, operationId)).rejects.toBeInstanceOf(CoManagedSharedWorkError);
+      expect(await readCoManagedArchiveFile(db, f.mspAdmin, archiveFileId)).toBeNull();
+    };
+    try {
+      await db('tenants').where({ tenant: f.msp }).update({ suspended_at: new Date() });
+      await refused();
+      await db('tenants').where({ tenant: f.msp }).update({ suspended_at: null, product_code: 'co_managed' });
+      await refused();
+    } finally {
+      await db('tenants').where({ tenant: f.msp }).update(original);
+    }
+    expect(await sees(f.mspAdmin)).toHaveLength(1);
+  });
 });
