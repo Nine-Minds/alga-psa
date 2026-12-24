@@ -46,6 +46,7 @@ import {
   type ExpressionMode,
 } from '@alga-psa/workflows/expression-authoring';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
+import type { TFunction } from 'i18next';
 import type { LucideIcon } from 'lucide-react';
 import {
   AlignCenter,
@@ -570,15 +571,13 @@ const resolveSelectedFieldType = (selectedNode: DesignerNode | null): { label: s
   };
 };
 
-const resolveSelectedNodeTypeLabel = (selectedNode: DesignerNode | null): string => {
+const resolveSelectedNodeTypeLabel = (selectedNode: DesignerNode | null, t: TFunction): string => {
   if (!selectedNode) {
     return '';
   }
-  const definition = getDefinition(selectedNode.type);
-  if (definition?.label) {
-    return definition.label;
-  }
-  return humanizeBindingToken(selectedNode.type);
+  return t(`designer.blocks.${selectedNode.type}.label`, {
+    defaultValue: getDefinition(selectedNode.type)?.label ?? humanizeBindingToken(selectedNode.type),
+  });
 };
 
 const resolveInsertModeFromTargetPath = (targetPath: string | null): ExpressionMode => {
@@ -886,7 +885,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
   const referenceNodeId = null;
   const selectedCounterpartNodeIds = useMemo(() => new Set<string>(), []);
   const selectedPreset = selectedNode?.layoutPresetId ? getPresetById(selectedNode.layoutPresetId) : null;
-  const selectedNodeTypeLabel = useMemo(() => resolveSelectedNodeTypeLabel(selectedNode), [selectedNode]);
+  const selectedNodeTypeLabel = useMemo(() => resolveSelectedNodeTypeLabel(selectedNode, t), [selectedNode, t]);
   const selectedFieldType = useMemo(() => resolveSelectedFieldType(selectedNode), [selectedNode]);
   const nodesById = useMemo(() => new Map(nodes.map((node) => [node.id, node] as const)), [nodes]);
   const selectedContainerLayout = useMemo(() => {
@@ -2568,7 +2567,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
         <span className="font-semibold text-slate-700 dark:text-slate-300">{t('designer.shell.selectedLabel', { defaultValue: 'Selected:' })}</span>{' '}
         {selectedNode ? (
           <span data-automation-id="designer-selected-context">
-            {getNodeName(selectedNode)} <span className="text-slate-500">({selectedNode.type})</span>
+            {getNodeName(selectedNode)} <span className="text-slate-500">({t(`designer.blocks.${selectedNode.type}.label`, { defaultValue: selectedNode.type })})</span>
           </span>
         ) : (
           <>

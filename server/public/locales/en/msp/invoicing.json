@@ -1060,7 +1060,34 @@
         "failed": "Failed",
         "canceled": "Canceled"
       },
-      "payoutSummary": "{{payoutId}} · {{status}} · Net {{amount}} ({{date}})"
+      "payoutSummary": "{{payoutId}} · {{status}} · Net {{amount}} ({{date}})",
+      "eventStatuses": {
+        "inFlight": "In progress",
+        "succeeded": "Succeeded",
+        "sent": "Sent",
+        "delivered": "Delivered",
+        "delayed": "Delayed",
+        "bounced": "Bounced",
+        "reserved": "Reserved",
+        "confirmed": "Confirmed",
+        "released": "Released",
+        "expired": "Expired",
+        "processing": "Processing",
+        "settled": "Settled",
+        "returned": "Returned",
+        "refunded": "Refunded",
+        "open": "Open",
+        "opened": "Opened",
+        "won": "Won",
+        "lost": "Lost",
+        "resolved": "Resolved"
+      },
+      "feeKinds": {
+        "processing": "Processing fee",
+        "return": "Return fee",
+        "dispute": "Dispute fee",
+        "payout": "Payout fee"
+      }
     },
     "acceptTaxDialog": {
       "title": "Accept {{provider}} tax",
@@ -1980,6 +2007,12 @@
           "shaping": "Shaping failed."
         },
         "severities": {
+          "error": "Error"
+        },
+        "statuses": {
+          "idle": "Waiting",
+          "running": "Running",
+          "success": "Success",
           "error": "Error"
         }
       },
@@ -3278,7 +3311,9 @@
       "operations": {
         "advancedPredicate": "Advanced predicate",
         "groupBy": "Group by {{field}}",
-        "readOnly": "Preserved read-only in V1"
+        "readOnly": "Preserved read-only in V1",
+        "unnamedField": "field",
+        "allRows": "rows"
       },
       "operationTypes": {
         "filter": "Filter",
@@ -3351,6 +3386,10 @@
         "emptyConfigure": "Configure the source, output binding, and operations to preview transformed rows.",
         "emptyNoData": "Choose preview data to inspect transformed output.",
         "previewFailed": "Transforms preview failed."
+      },
+      "valuePreview": {
+        "items_one": "[{{count}} item]",
+        "items_other": "[{{count}} items]"
       }
     },
     "tableEditor": {

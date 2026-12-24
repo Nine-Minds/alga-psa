@@ -1252,7 +1252,21 @@
           "tenants": "Tenants: {{processed}}/{{total}} · Succes: {{success}} · Mislukt: {{failed}}",
           "timing": "Gestart {{started}} · Voltooid {{completed}}"
         },
-        "title": "Recente synchronisatieruns"
+        "title": "Recente synchronisatieruns",
+        "runTypes": {
+          "initial": "Eerste synchronisatie",
+          "allTenants": "Alle tenants",
+          "singleTenant": "Eén tenant",
+          "preflight": "Voorcontrole"
+        },
+        "statuses": {
+          "queued": "In wachtrij",
+          "running": "Wordt uitgevoerd",
+          "completed": "Voltooid",
+          "partial": "Gedeeltelijk voltooid",
+          "failed": "Mislukt",
+          "skipped": "Overgeslagen"
+        }
       },
       "tenantMapping": {
         "actions": {
@@ -2468,7 +2482,8 @@
           "unmappedTax": "Belastingcode niet toegewezen",
           "skuConflict": "SKU-conflict",
           "nameCollision": "Naam al toegewezen",
-          "categorySkipped": "Categorie (niet geïmporteerd)"
+          "categorySkipped": "Categorie (niet geïmporteerd)",
+          "sharedItemMapping": "Gedeeld door meerdere services"
         },
         "result": {
           "summary": "Import voltooid: {{created}} gemaakt, {{updated}} bijgewerkt, {{linked}} gekoppeld, {{skipped}} overgeslagen.",
@@ -2477,6 +2492,24 @@
         "errors": {
           "previewFailed": "Importvoorbeeld laden mislukt.",
           "executeFailed": "De import is mislukt."
+        },
+        "fields": {
+          "serviceName": "Naam",
+          "defaultRate": "Tarief",
+          "sku": "SKU",
+          "description": "Beschrijving",
+          "cost": "Kosten",
+          "isActive": "Actief"
+        },
+        "values": {
+          "yes": "Ja",
+          "no": "Nee"
+        },
+        "itemTypes": {
+          "service": "Service",
+          "inventory": "Voorraadartikel",
+          "nonInventory": "Niet-voorraadartikel",
+          "category": "Categorie"
         }
       },
       "taxCodes": {
@@ -2519,7 +2552,13 @@
           "backfillComplete_one": "Betalingsstatus aangevuld: {{applied}} toegepast, {{alreadyPaid}} al betaald, {{count}} fout.",
           "backfillComplete_other": "Betalingsstatus aangevuld: {{applied}} toegepast, {{alreadyPaid}} al betaald, {{count}} fouten.",
           "reviewTitle": "Controle nodig ({{count}}) — niet automatisch gekoppeld",
-          "reviewDescription": "Deze kandidaten hebben onduidelijke overeenkomsten. Controleer ze handmatig in QuickBooks."
+          "reviewDescription": "Deze kandidaten hebben onduidelijke overeenkomsten. Controleer ze handmatig in QuickBooks.",
+          "reasons": {
+            "docNumberCollision": "Meerdere QuickBooks-facturen gebruiken dit nummer",
+            "totalMismatch": "Totalen komen niet overeen",
+            "customerMismatch": "Klanten komen niet overeen",
+            "other": "Handmatige controle nodig"
+          }
         },
         "goLive": {
           "completeFailed": "Kan de wizard niet voltooien.",

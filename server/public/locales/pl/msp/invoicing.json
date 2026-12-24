@@ -1090,7 +1090,34 @@
         "failed": "Nieudana",
         "canceled": "Anulowana"
       },
-      "payoutSummary": "{{payoutId}} · {{status}} · Netto {{amount}} ({{date}})"
+      "payoutSummary": "{{payoutId}} · {{status}} · Netto {{amount}} ({{date}})",
+      "eventStatuses": {
+        "inFlight": "W toku",
+        "succeeded": "Zakończone",
+        "sent": "Wysłano",
+        "delivered": "Dostarczono",
+        "delayed": "Opóźniono",
+        "bounced": "Odrzucono",
+        "reserved": "Zarezerwowano",
+        "confirmed": "Potwierdzono",
+        "released": "Zwolniono",
+        "expired": "Wygasło",
+        "processing": "Przetwarzanie",
+        "settled": "Rozliczono",
+        "returned": "Zwrócono",
+        "refunded": "Zwrócono środki",
+        "open": "Otwarte",
+        "opened": "Otwarto",
+        "won": "Wygrano",
+        "lost": "Przegrano",
+        "resolved": "Rozwiązano"
+      },
+      "feeKinds": {
+        "processing": "Opłata za przetwarzanie",
+        "return": "Opłata za zwrot",
+        "dispute": "Opłata za spór",
+        "payout": "Opłata za wypłatę"
+      }
     },
     "acceptTaxDialog": {
       "title": "Zaakceptuj podatek z {{provider}}",
@@ -2034,6 +2061,12 @@
           "shaping": "Kształtowanie nie powiodło się."
         },
         "severities": {
+          "error": "Błąd"
+        },
+        "statuses": {
+          "idle": "Oczekuje",
+          "running": "W toku",
+          "success": "Sukces",
           "error": "Błąd"
         }
       },
@@ -3332,7 +3365,9 @@
       "operations": {
         "advancedPredicate": "Predykat zaawansowany",
         "groupBy": "Grupuj według {{field}}",
-        "readOnly": "Zachowane jako tylko do odczytu w wersji V1"
+        "readOnly": "Zachowane jako tylko do odczytu w wersji V1",
+        "unnamedField": "pole",
+        "allRows": "wiersze"
       },
       "operationTypes": {
         "filter": "Filtr",
@@ -3405,6 +3440,12 @@
         "emptyConfigure": "Skonfiguruj źródło, powiązanie wyjściowe i operacje, aby wyświetlić podgląd przekształconych wierszy.",
         "emptyNoData": "Wybierz dane podglądu, aby sprawdzić przekształcone dane wyjściowe.",
         "previewFailed": "Podgląd transformacji nie powiódł się."
+      },
+      "valuePreview": {
+        "items_one": "[{{count}} element]",
+        "items_few": "[{{count}} elementy]",
+        "items_many": "[{{count}} elementów]",
+        "items_other": "[{{count}} elementu]"
       }
     },
     "tableEditor": {

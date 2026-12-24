@@ -270,7 +270,8 @@
     "validation": {
       "clientRequired": "O cliente é obrigatório",
       "titleRequired": "O título é obrigatório, a menos que seja criado a partir do modelo",
-      "priceRequired": "Introduza um preço explícito para {{item}} na moeda da proposta antes de guardar. Introduza 0 se zero for intencional."
+      "priceRequired": "Introduza um preço explícito para {{item}} na moeda da proposta antes de guardar. Introduza 0 se zero for intencional.",
+      "unnamedItem": "este item"
     },
     "header": {
       "editTemplate": "Editar modelo de cotação",
@@ -519,6 +520,35 @@
         "description": "Proposta visualizada por link de e-mail",
         "descriptionWithRecipient": "Proposta visualizada por {{email}} por link de e-mail",
         "type": "Visualizada por link de e-mail"
+      },
+      "types": {
+        "created": "Criada",
+        "updated": "Atualizada",
+        "createdRevision": "Revisão criada",
+        "createdFromQuote": "Criada a partir de uma cotação",
+        "duplicated": "Duplicada",
+        "statusChanged": "Status alterado",
+        "superseded": "Substituída",
+        "sent": "Enviada",
+        "resent": "Enviada novamente",
+        "reminderSent": "Lembrete enviado",
+        "approvalSubmitted": "Enviada para aprovação",
+        "approved": "Aprovada",
+        "changesRequested": "Alterações solicitadas",
+        "accepted": "Aceita",
+        "rejected": "Rejeitada",
+        "cancelled": "Cancelada",
+        "expired": "Expirada",
+        "converted": "Convertida",
+        "convertedToContract": "Convertida em contrato",
+        "convertedToInvoice": "Convertida em fatura",
+        "convertedToSalesOrder": "Convertida em pedido de venda",
+        "convertedInvoiceDeleted": "Fatura convertida excluída",
+        "addedAsMaterials": "Adicionada como materiais",
+        "signerConfirmationClaimed": "Confirmação ao signatário em andamento",
+        "signerConfirmationSent": "Confirmação enviada ao signatário",
+        "signerConfirmationFailed": "Falha na confirmação ao signatário",
+        "imagesLeftOut": "Imagens omitidas"
       }
     }
   },
@@ -868,6 +898,12 @@
       "shapeFailed": "A forma falhou.",
       "shapingFailed": "A modelagem falhou.",
       "severities": {
+        "error": "Erro"
+      },
+      "statuses": {
+        "idle": "Aguardando",
+        "running": "Em andamento",
+        "success": "Sucesso",
         "error": "Erro"
       }
     },

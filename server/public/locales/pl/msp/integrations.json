@@ -1260,7 +1260,21 @@
           "tenants": "Tenanty: {{processed}}/{{total}} · Sukces: {{success}} · Nieudane: {{failed}}",
           "timing": "Rozpoczęto {{started}} · Ukończono {{completed}}"
         },
-        "title": "Ostatnie uruchomienia synchronizacji"
+        "title": "Ostatnie uruchomienia synchronizacji",
+        "runTypes": {
+          "initial": "Synchronizacja początkowa",
+          "allTenants": "Wszystkie organizacje",
+          "singleTenant": "Jedna organizacja",
+          "preflight": "Kontrola wstępna"
+        },
+        "statuses": {
+          "queued": "W kolejce",
+          "running": "W toku",
+          "completed": "Zakończono",
+          "partial": "Zakończono częściowo",
+          "failed": "Niepowodzenie",
+          "skipped": "Pominięto"
+        }
       },
       "tenantMapping": {
         "actions": {
@@ -2476,7 +2490,8 @@
           "unmappedTax": "Kod podatkowy bez mapowania",
           "skuConflict": "Konflikt kodu SKU",
           "nameCollision": "Nazwa jest już zmapowana",
-          "categorySkipped": "Kategoria (nie zostanie zaimportowana)"
+          "categorySkipped": "Kategoria (nie zostanie zaimportowana)",
+          "sharedItemMapping": "Współdzielona przez kilka usług"
         },
         "result": {
           "summary": "Import zakończony — utworzono: {{created}}, zaktualizowano: {{updated}}, powiązano: {{linked}}, pominięto: {{skipped}}.",
@@ -2485,6 +2500,24 @@
         "errors": {
           "previewFailed": "Nie udało się wczytać podglądu importu.",
           "executeFailed": "Import nie powiódł się."
+        },
+        "fields": {
+          "serviceName": "Nazwa",
+          "defaultRate": "Stawka",
+          "sku": "SKU",
+          "description": "Opis",
+          "cost": "Koszt",
+          "isActive": "Aktywna"
+        },
+        "values": {
+          "yes": "Tak",
+          "no": "Nie"
+        },
+        "itemTypes": {
+          "service": "Usługa",
+          "inventory": "Pozycja magazynowa",
+          "nonInventory": "Pozycja niemagazynowa",
+          "category": "Kategoria"
         }
       },
       "taxCodes": {
@@ -2531,7 +2564,13 @@
           "backfillComplete_many": "Uzupełnianie płatności zakończone: zastosowane: {{applied}}, już opłacone: {{alreadyPaid}}, {{count}} błędów.",
           "backfillComplete_other": "Uzupełnianie płatności zakończone: zastosowane: {{applied}}, już opłacone: {{alreadyPaid}}, {{count}} błędu.",
           "reviewTitle": "Wymaga sprawdzenia ({{count}}) — bez automatycznego łączenia",
-          "reviewDescription": "Te pozycje mają niejednoznaczne dopasowania. Sprawdź je ręcznie w QuickBooks."
+          "reviewDescription": "Te pozycje mają niejednoznaczne dopasowania. Sprawdź je ręcznie w QuickBooks.",
+          "reasons": {
+            "docNumberCollision": "Kilka faktur w QuickBooks ma ten numer",
+            "totalMismatch": "Kwoty łączne są niezgodne",
+            "customerMismatch": "Klienci są niezgodni",
+            "other": "Wymaga ręcznego sprawdzenia"
+          }
         },
         "goLive": {
           "completeFailed": "Nie udało się ukończyć kreatora.",

@@ -1060,7 +1060,34 @@
         "failed": "Misslyckad",
         "canceled": "Avbruten"
       },
-      "payoutSummary": "{{payoutId}} · {{status}} · Netto {{amount}} ({{date}})"
+      "payoutSummary": "{{payoutId}} · {{status}} · Netto {{amount}} ({{date}})",
+      "eventStatuses": {
+        "inFlight": "Pågår",
+        "succeeded": "Lyckades",
+        "sent": "Skickad",
+        "delivered": "Levererad",
+        "delayed": "Försenad",
+        "bounced": "Studsade",
+        "reserved": "Reserverad",
+        "confirmed": "Bekräftad",
+        "released": "Frigjord",
+        "expired": "Utgången",
+        "processing": "Behandlas",
+        "settled": "Avräknad",
+        "returned": "Returnerad",
+        "refunded": "Återbetald",
+        "open": "Öppen",
+        "opened": "Öppnad",
+        "won": "Vunnen",
+        "lost": "Förlorad",
+        "resolved": "Löst"
+      },
+      "feeKinds": {
+        "processing": "Behandlingsavgift",
+        "return": "Returavgift",
+        "dispute": "Tvistavgift",
+        "payout": "Utbetalningsavgift"
+      }
     },
     "acceptTaxDialog": {
       "title": "Godkänn skatt från {{provider}}",
@@ -1980,6 +2007,12 @@
           "shaping": "Dataformningen misslyckades."
         },
         "severities": {
+          "error": "Fel"
+        },
+        "statuses": {
+          "idle": "Väntar",
+          "running": "Pågår",
+          "success": "Lyckades",
           "error": "Fel"
         }
       },
@@ -3278,7 +3311,9 @@
       "operations": {
         "advancedPredicate": "Avancerat predikat",
         "groupBy": "Gruppera efter {{field}}",
-        "readOnly": "Bevaras skrivskyddad i V1"
+        "readOnly": "Bevaras skrivskyddad i V1",
+        "unnamedField": "fält",
+        "allRows": "rader"
       },
       "operationTypes": {
         "filter": "Filter",
@@ -3351,6 +3386,10 @@
         "emptyConfigure": "Konfigurera källa, utdatabindning och åtgärder för att förhandsgranska transformerade rader.",
         "emptyNoData": "Välj förhandsgranskningsdata för att granska transformerade utdata.",
         "previewFailed": "Förhandsgranskningen av transformeringar misslyckades."
+      },
+      "valuePreview": {
+        "items_one": "[{{count}} post]",
+        "items_other": "[{{count}} poster]"
       }
     },
     "tableEditor": {

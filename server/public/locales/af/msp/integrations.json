@@ -1252,7 +1252,21 @@
           "tenants": "Huurders: {{processed}}/{{total}} · Sukses: {{success}} · Misluk: {{failed}}",
           "timing": "Begin {{started}} · Voltooi {{completed}}"
         },
-        "title": "Onlangse sinchronisasie-uitvoerings"
+        "title": "Onlangse sinchronisasie-uitvoerings",
+        "runTypes": {
+          "initial": "Aanvanklike sinkronisering",
+          "allTenants": "Alle huurders",
+          "singleTenant": "Enkele huurder",
+          "preflight": "Voorafkontrole"
+        },
+        "statuses": {
+          "queued": "In die tou",
+          "running": "Aan die gang",
+          "completed": "Voltooi",
+          "partial": "Gedeeltelik voltooi",
+          "failed": "Misluk",
+          "skipped": "Oorgeslaan"
+        }
       },
       "tenantMapping": {
         "actions": {
@@ -2491,7 +2505,8 @@
           "unmappedTax": "Belastingkode nie gekarteer nie",
           "skuConflict": "SKU-konflik",
           "nameCollision": "Naam reeds gekarteer",
-          "categorySkipped": "Kategorie (nie ingevoer nie)"
+          "categorySkipped": "Kategorie (nie ingevoer nie)",
+          "sharedItemMapping": "Deur verskeie dienste gedeel"
         },
         "result": {
           "summary": "Invoer voltooi: {{created}} geskep, {{updated}} bygewerk, {{linked}} gekoppel, {{skipped}} oorgeslaan.",
@@ -2500,6 +2515,24 @@
         "errors": {
           "previewFailed": "Kon nie die invoervoorskou laai nie.",
           "executeFailed": "Die invoer het misluk."
+        },
+        "fields": {
+          "serviceName": "Naam",
+          "defaultRate": "Tarief",
+          "sku": "SKU",
+          "description": "Beskrywing",
+          "cost": "Koste",
+          "isActive": "Aktief"
+        },
+        "values": {
+          "yes": "Ja",
+          "no": "Nee"
+        },
+        "itemTypes": {
+          "service": "Diens",
+          "inventory": "Voorraad",
+          "nonInventory": "Nie-voorraad",
+          "category": "Kategorie"
         }
       },
       "taxCodes": {
@@ -2542,7 +2575,13 @@
           "backfillComplete_one": "Betalingstatus is aangevul: {{applied}} toegepas, {{alreadyPaid}} reeds betaal, {{count}} fout.",
           "backfillComplete_other": "Betalingstatus is aangevul: {{applied}} toegepas, {{alreadyPaid}} reeds betaal, {{count}} foute.",
           "reviewTitle": "Moet nagegaan word ({{count}}) — nie outomaties gekoppel nie",
-          "reviewDescription": "Hierdie kandidate het dubbelsinnige passings. Gaan hulle met die hand in QuickBooks na."
+          "reviewDescription": "Hierdie kandidate het dubbelsinnige passings. Gaan hulle met die hand in QuickBooks na.",
+          "reasons": {
+            "docNumberCollision": "Verskeie QuickBooks-fakture gebruik hierdie nommer",
+            "totalMismatch": "Totale stem nie ooreen nie",
+            "customerMismatch": "Kliënte stem nie ooreen nie",
+            "other": "Moet handmatig nagegaan word"
+          }
         },
         "goLive": {
           "completeFailed": "Kon nie die opstelgids voltooi nie.",

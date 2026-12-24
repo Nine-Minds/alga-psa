@@ -1223,6 +1223,15 @@
         "payout_failed": "Auszahlung fehlgeschlagen",
         "dispute_opened": "Zahlungsanfechtung eröffnet",
         "other": "Sonstiger Konflikt"
+      },
+      "actions": {
+        "detected": "Erkannt",
+        "staffResolved": "Von Mitarbeitenden geklärt",
+        "disputeOpened": "Zahlungsanfechtung eröffnet",
+        "disputeWon": "Zahlungsanfechtung gewonnen",
+        "disputeLost": "Zahlungsanfechtung verloren",
+        "payoutFailed": "Auszahlung fehlgeschlagen",
+        "payoutPaid": "Auszahlung erfolgt"
       }
     },
     "refund": {

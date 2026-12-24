@@ -270,7 +270,8 @@
     "validation": {
       "clientRequired": "Client is required",
       "titleRequired": "Title is required unless creating from template",
-      "priceRequired": "Set an explicit price for {{item}} in the quote currency before saving. Enter 0 if zero is intentional."
+      "priceRequired": "Set an explicit price for {{item}} in the quote currency before saving. Enter 0 if zero is intentional.",
+      "unnamedItem": "this item"
     },
     "header": {
       "editTemplate": "Edit quote template",
@@ -519,6 +520,35 @@
         "description": "Quote viewed via email link",
         "descriptionWithRecipient": "Quote viewed via email link by {{email}}",
         "type": "Viewed via email link"
+      },
+      "types": {
+        "created": "Created",
+        "updated": "Updated",
+        "createdRevision": "Revision created",
+        "createdFromQuote": "Created from a quote",
+        "duplicated": "Duplicated",
+        "statusChanged": "Status changed",
+        "superseded": "Superseded",
+        "sent": "Sent",
+        "resent": "Sent again",
+        "reminderSent": "Reminder sent",
+        "approvalSubmitted": "Submitted for approval",
+        "approved": "Approved",
+        "changesRequested": "Changes requested",
+        "accepted": "Accepted",
+        "rejected": "Rejected",
+        "cancelled": "Cancelled",
+        "expired": "Expired",
+        "converted": "Converted",
+        "convertedToContract": "Converted to contract",
+        "convertedToInvoice": "Converted to invoice",
+        "convertedToSalesOrder": "Converted to sales order",
+        "convertedInvoiceDeleted": "Converted invoice deleted",
+        "addedAsMaterials": "Added as materials",
+        "signerConfirmationClaimed": "Signer confirmation in progress",
+        "signerConfirmationSent": "Signer confirmation sent",
+        "signerConfirmationFailed": "Signer confirmation failed",
+        "imagesLeftOut": "Images left out"
       }
     }
   },
@@ -868,6 +898,12 @@
       "shapeFailed": "Shape failed.",
       "shapingFailed": "Shaping failed.",
       "severities": {
+        "error": "Error"
+      },
+      "statuses": {
+        "idle": "Waiting",
+        "running": "Running",
+        "success": "Success",
         "error": "Error"
       }
     },

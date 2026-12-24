@@ -1223,6 +1223,15 @@
         "payout_failed": "Accredito non riuscito",
         "dispute_opened": "Contestazione aperta",
         "other": "Altro conflitto"
+      },
+      "actions": {
+        "detected": "Rilevato",
+        "staffResolved": "Risolto dal personale",
+        "disputeOpened": "Contestazione aperta",
+        "disputeWon": "Contestazione vinta",
+        "disputeLost": "Contestazione persa",
+        "payoutFailed": "Accredito non riuscito",
+        "payoutPaid": "Accredito eseguito"
       }
     },
     "refund": {

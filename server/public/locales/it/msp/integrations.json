@@ -1252,7 +1252,21 @@
           "tenants": "Tenant: {{processed}}/{{total}} · Successo: {{success}} · Non riusciti: {{failed}}",
           "timing": "Avviato {{started}} · Completato {{completed}}"
         },
-        "title": "Esecuzioni di sincronizzazione recenti"
+        "title": "Esecuzioni di sincronizzazione recenti",
+        "runTypes": {
+          "initial": "Sincronizzazione iniziale",
+          "allTenants": "Tutti i tenant",
+          "singleTenant": "Singolo tenant",
+          "preflight": "Verifica preliminare"
+        },
+        "statuses": {
+          "queued": "In coda",
+          "running": "In corso",
+          "completed": "Completata",
+          "partial": "Completata parzialmente",
+          "failed": "Non riuscita",
+          "skipped": "Ignorata"
+        }
       },
       "tenantMapping": {
         "actions": {
@@ -2468,7 +2482,8 @@
           "unmappedTax": "Codice fiscale non associato",
           "skuConflict": "Conflitto SKU",
           "nameCollision": "Nome già associato",
-          "categorySkipped": "Categoria (non importata)"
+          "categorySkipped": "Categoria (non importata)",
+          "sharedItemMapping": "Condiviso da più servizi"
         },
         "result": {
           "summary": "Importazione completata — creati: {{created}}, aggiornati: {{updated}}, collegati: {{linked}}, ignorati: {{skipped}}.",
@@ -2477,6 +2492,24 @@
         "errors": {
           "previewFailed": "Impossibile caricare l’anteprima dell’importazione.",
           "executeFailed": "Importazione non riuscita."
+        },
+        "fields": {
+          "serviceName": "Nome",
+          "defaultRate": "Tariffa",
+          "sku": "SKU",
+          "description": "Descrizione",
+          "cost": "Costo",
+          "isActive": "Attivo"
+        },
+        "values": {
+          "yes": "Sì",
+          "no": "No"
+        },
+        "itemTypes": {
+          "service": "Servizio",
+          "inventory": "Articolo a magazzino",
+          "nonInventory": "Articolo non a magazzino",
+          "category": "Categoria"
         }
       },
       "taxCodes": {
@@ -2519,7 +2552,13 @@
           "backfillComplete_one": "Recupero dei pagamenti completato: {{applied}} applicati, {{alreadyPaid}} già pagati, {{count}} errore.",
           "backfillComplete_other": "Recupero dei pagamenti completato: {{applied}} applicati, {{alreadyPaid}} già pagati, {{count}} errori.",
           "reviewTitle": "Da verificare ({{count}}): non collegate automaticamente",
-          "reviewDescription": "Questi candidati hanno corrispondenze ambigue. Verificali manualmente in QuickBooks."
+          "reviewDescription": "Questi candidati hanno corrispondenze ambigue. Verificali manualmente in QuickBooks.",
+          "reasons": {
+            "docNumberCollision": "Più fatture QuickBooks usano questo numero",
+            "totalMismatch": "I totali non corrispondono",
+            "customerMismatch": "I clienti non corrispondono",
+            "other": "Richiede una verifica manuale"
+          }
         },
         "goLive": {
           "completeFailed": "Impossibile completare la procedura guidata.",

@@ -270,7 +270,8 @@
     "validation": {
       "clientRequired": "Se requiere cliente",
       "titleRequired": "El título es obligatorio a menos que se cree a partir de una plantilla.",
-      "priceRequired": "Introduzca un precio explícito para {{item}} en la moneda de la cotización antes de guardar. Introduzca 0 si el cero es intencional."
+      "priceRequired": "Introduzca un precio explícito para {{item}} en la moneda de la cotización antes de guardar. Introduzca 0 si el cero es intencional.",
+      "unnamedItem": "este artículo"
     },
     "header": {
       "editTemplate": "Editar plantilla de cotización",
@@ -519,6 +520,35 @@
         "description": "Cotización visto mediante enlace de correo",
         "descriptionWithRecipient": "Cotización visto por {{email}} mediante enlace de correo",
         "type": "Visto mediante enlace de correo"
+      },
+      "types": {
+        "created": "Creada",
+        "updated": "Actualizada",
+        "createdRevision": "Revisión creada",
+        "createdFromQuote": "Creada a partir de una cotización",
+        "duplicated": "Duplicada",
+        "statusChanged": "Estado modificado",
+        "superseded": "Reemplazada",
+        "sent": "Enviada",
+        "resent": "Enviada de nuevo",
+        "reminderSent": "Recordatorio enviado",
+        "approvalSubmitted": "Enviada para aprobación",
+        "approved": "Aprobada",
+        "changesRequested": "Cambios solicitados",
+        "accepted": "Aceptada",
+        "rejected": "Rechazada",
+        "cancelled": "Cancelada",
+        "expired": "Vencida",
+        "converted": "Convertida",
+        "convertedToContract": "Convertida en contrato",
+        "convertedToInvoice": "Convertida en factura",
+        "convertedToSalesOrder": "Convertida en orden de venta",
+        "convertedInvoiceDeleted": "Factura convertida eliminada",
+        "addedAsMaterials": "Agregada como materiales",
+        "signerConfirmationClaimed": "Confirmación al firmante en curso",
+        "signerConfirmationSent": "Confirmación enviada al firmante",
+        "signerConfirmationFailed": "Error al enviar la confirmación al firmante",
+        "imagesLeftOut": "Imágenes omitidas"
       }
     }
   },
@@ -868,6 +898,12 @@
       "shapeFailed": "Error al dar forma a los datos.",
       "shapingFailed": "Error al dar forma a los datos.",
       "severities": {
+        "error": "Error"
+      },
+      "statuses": {
+        "idle": "En espera",
+        "running": "En curso",
+        "success": "Correcto",
         "error": "Error"
       }
     },

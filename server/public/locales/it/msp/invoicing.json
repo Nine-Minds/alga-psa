@@ -1060,7 +1060,34 @@
         "failed": "Non riuscito",
         "canceled": "Annullato"
       },
-      "payoutSummary": "{{payoutId}} · {{status}} · Netto {{amount}} ({{date}})"
+      "payoutSummary": "{{payoutId}} · {{status}} · Netto {{amount}} ({{date}})",
+      "eventStatuses": {
+        "inFlight": "In corso",
+        "succeeded": "Riuscito",
+        "sent": "Inviato",
+        "delivered": "Consegnato",
+        "delayed": "In ritardo",
+        "bounced": "Respinto",
+        "reserved": "Riservato",
+        "confirmed": "Confermato",
+        "released": "Rilasciato",
+        "expired": "Scaduto",
+        "processing": "In elaborazione",
+        "settled": "Regolato",
+        "returned": "Restituito",
+        "refunded": "Rimborsato",
+        "open": "Aperto",
+        "opened": "Aperta",
+        "won": "Vinta",
+        "lost": "Persa",
+        "resolved": "Risolto"
+      },
+      "feeKinds": {
+        "processing": "Commissione di elaborazione",
+        "return": "Commissione di restituzione",
+        "dispute": "Commissione contestazione",
+        "payout": "Commissione di accredito"
+      }
     },
     "acceptTaxDialog": {
       "title": "Accetta imposta di {{provider}}",
@@ -1980,6 +2007,12 @@
           "shaping": "Shaping non riuscito."
         },
         "severities": {
+          "error": "Errore"
+        },
+        "statuses": {
+          "idle": "In attesa",
+          "running": "In corso",
+          "success": "Riuscito",
           "error": "Errore"
         }
       },
@@ -3278,7 +3311,9 @@
       "operations": {
         "advancedPredicate": "Predicato avanzato",
         "groupBy": "Raggruppa per {{field}}",
-        "readOnly": "Mantenuto in sola lettura nella V1"
+        "readOnly": "Mantenuto in sola lettura nella V1",
+        "unnamedField": "campo",
+        "allRows": "righe"
       },
       "operationTypes": {
         "filter": "Filtro",
@@ -3351,6 +3386,10 @@
         "emptyConfigure": "Configura l'origine, l'associazione di output e le operazioni per visualizzare l'anteprima delle righe trasformate.",
         "emptyNoData": "Scegli i dati di anteprima per esaminare l'output trasformato.",
         "previewFailed": "Anteprima delle trasformazioni non riuscita."
+      },
+      "valuePreview": {
+        "items_one": "[{{count}} elemento]",
+        "items_other": "[{{count}} elementi]"
       }
     },
     "tableEditor": {

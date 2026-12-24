@@ -270,7 +270,8 @@
     "validation": {
       "clientRequired": "Il cliente è obbligatorio",
       "titleRequired": "Il titolo è obbligatorio a meno che non si crei da un modello",
-      "priceRequired": "Inserisci un prezzo esplicito per {{item}} nella valuta del preventivo prima di salvare. Inserisci 0 se lo zero è intenzionale."
+      "priceRequired": "Inserisci un prezzo esplicito per {{item}} nella valuta del preventivo prima di salvare. Inserisci 0 se lo zero è intenzionale.",
+      "unnamedItem": "questa voce"
     },
     "header": {
       "editTemplate": "Modifica modello preventivo",
@@ -519,6 +520,35 @@
         "description": "Preventivo visualizzato tramite link email",
         "descriptionWithRecipient": "Preventivo visualizzato da {{email}} tramite link email",
         "type": "Visualizzato tramite link email"
+      },
+      "types": {
+        "created": "Creato",
+        "updated": "Aggiornato",
+        "createdRevision": "Revisione creata",
+        "createdFromQuote": "Creato da un preventivo",
+        "duplicated": "Duplicato",
+        "statusChanged": "Stato modificato",
+        "superseded": "Sostituito",
+        "sent": "Inviato",
+        "resent": "Inviato di nuovo",
+        "reminderSent": "Promemoria inviato",
+        "approvalSubmitted": "Inviato per approvazione",
+        "approved": "Approvato",
+        "changesRequested": "Modifiche richieste",
+        "accepted": "Accettato",
+        "rejected": "Rifiutato",
+        "cancelled": "Annullato",
+        "expired": "Scaduto",
+        "converted": "Convertito",
+        "convertedToContract": "Convertito in contratto",
+        "convertedToInvoice": "Convertito in fattura",
+        "convertedToSalesOrder": "Convertito in ordine di vendita",
+        "convertedInvoiceDeleted": "Fattura convertita eliminata",
+        "addedAsMaterials": "Aggiunto come materiali",
+        "signerConfirmationClaimed": "Conferma al firmatario in corso",
+        "signerConfirmationSent": "Conferma inviata al firmatario",
+        "signerConfirmationFailed": "Conferma al firmatario non riuscita",
+        "imagesLeftOut": "Immagini omesse"
       }
     }
   },
@@ -868,6 +898,12 @@
       "shapeFailed": "Shaping non riuscito.",
       "shapingFailed": "Shaping non riuscito.",
       "severities": {
+        "error": "Errore"
+      },
+      "statuses": {
+        "idle": "In attesa",
+        "running": "In corso",
+        "success": "Riuscito",
         "error": "Errore"
       }
     },

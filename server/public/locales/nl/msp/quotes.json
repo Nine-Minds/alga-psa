@@ -270,7 +270,8 @@
     "validation": {
       "clientRequired": "Klant is vereist",
       "titleRequired": "Titel is vereist, tenzij u op basis van een sjabloon maakt",
-      "priceRequired": "Voer vóór het opslaan een expliciete prijs in voor {{item}} in de offertevaluta. Voer 0 in als nul bedoeld is."
+      "priceRequired": "Voer vóór het opslaan een expliciete prijs in voor {{item}} in de offertevaluta. Voer 0 in als nul bedoeld is.",
+      "unnamedItem": "dit item"
     },
     "header": {
       "editTemplate": "Offertesjabloon bewerken",
@@ -519,6 +520,35 @@
         "description": "Offerte bekeken via e-maillink",
         "descriptionWithRecipient": "Offerte bekeken door {{email}} via e-maillink",
         "type": "Bekeken via e-maillink"
+      },
+      "types": {
+        "created": "Aangemaakt",
+        "updated": "Bijgewerkt",
+        "createdRevision": "Herziening aangemaakt",
+        "createdFromQuote": "Aangemaakt op basis van een offerte",
+        "duplicated": "Gedupliceerd",
+        "statusChanged": "Status gewijzigd",
+        "superseded": "Vervangen",
+        "sent": "Verzonden",
+        "resent": "Opnieuw verzonden",
+        "reminderSent": "Herinnering verzonden",
+        "approvalSubmitted": "Ingediend ter goedkeuring",
+        "approved": "Goedgekeurd",
+        "changesRequested": "Wijzigingen aangevraagd",
+        "accepted": "Geaccepteerd",
+        "rejected": "Afgewezen",
+        "cancelled": "Geannuleerd",
+        "expired": "Verlopen",
+        "converted": "Geconverteerd",
+        "convertedToContract": "Geconverteerd naar contract",
+        "convertedToInvoice": "Geconverteerd naar factuur",
+        "convertedToSalesOrder": "Geconverteerd naar verkooporder",
+        "convertedInvoiceDeleted": "Geconverteerde factuur verwijderd",
+        "addedAsMaterials": "Toegevoegd als materialen",
+        "signerConfirmationClaimed": "Bevestiging aan ondertekenaar wordt verzonden",
+        "signerConfirmationSent": "Bevestiging aan ondertekenaar verzonden",
+        "signerConfirmationFailed": "Bevestiging aan ondertekenaar mislukt",
+        "imagesLeftOut": "Afbeeldingen weggelaten"
       }
     }
   },
@@ -868,6 +898,12 @@
       "shapeFailed": "Shape mislukt.",
       "shapingFailed": "Shaping mislukt.",
       "severities": {
+        "error": "Fout"
+      },
+      "statuses": {
+        "idle": "Wacht",
+        "running": "Bezig",
+        "success": "Geslaagd",
         "error": "Fout"
       }
     },

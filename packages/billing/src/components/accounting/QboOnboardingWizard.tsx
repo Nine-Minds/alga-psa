@@ -89,6 +89,14 @@ function StepCustomers() {
 function StepHistory() {
   const { t } = useTranslation('msp/integrations');
   const { t: tCommon } = useTranslation('common');
+  const { formatNumber } = useFormatters();
+  // Keyed by the reason codes the historical invoice matcher returns.
+  const reasonLabels: Record<string, string> = {
+    doc_number_collision: t('integrations.qbo.onboardingWizard.history.reasons.docNumberCollision', { defaultValue: 'Several QuickBooks invoices use this number' }),
+    total_mismatch: t('integrations.qbo.onboardingWizard.history.reasons.totalMismatch', { defaultValue: 'Totals do not match' }),
+    customer_mismatch: t('integrations.qbo.onboardingWizard.history.reasons.customerMismatch', { defaultValue: 'Customers do not match' }),
+    other: t('integrations.qbo.onboardingWizard.history.reasons.other', { defaultValue: 'Needs a manual check' }),
+  };
   const [windowStart, setWindowStart] = React.useState('');
   const [fetching, setFetching] = React.useState(false);
   const [matches, setMatches] = React.useState<{
@@ -276,7 +284,7 @@ function StepHistory() {
                       <tr key={m.invoiceId}>
                         <td className="py-1 pr-3">{m.invoiceNumber}</td>
                         <td className="py-1 pr-3">{m.externalDocNumber}</td>
-                        <td className="py-1 text-right">{(Number(m.invoiceTotal) / 100).toFixed(2)}</td>
+                        <td className="py-1 text-right">{formatNumber(Number(m.invoiceTotal) / 100, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -363,7 +371,7 @@ function StepHistory() {
                       <tr key={`${m.invoiceId}-${m.externalId}`}>
                         <td className="py-1 pr-3">{m.invoiceNumber}</td>
                         <td className="py-1 pr-3">{m.externalDocNumber}</td>
-                        <td className="py-1 pr-3 text-muted-foreground">{m.reason}</td>
+                        <td className="py-1 pr-3 text-muted-foreground">{reasonLabels[m.reason] ?? reasonLabels.other}</td>
                       </tr>
                     ))}
                   </tbody>

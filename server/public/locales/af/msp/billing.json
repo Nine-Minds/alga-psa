@@ -1223,6 +1223,15 @@
         "payout_failed": "Uitbetaling het misluk",
         "dispute_opened": "Dispuut geopen",
         "other": "Ander konflik"
+      },
+      "actions": {
+        "detected": "Opgespoor",
+        "staffResolved": "Deur personeel opgelos",
+        "disputeOpened": "Dispuut geopen",
+        "disputeWon": "Dispuut gewen",
+        "disputeLost": "Dispuut verloor",
+        "payoutFailed": "Uitbetaling het misluk",
+        "payoutPaid": "Uitbetaling betaal"
       }
     },
     "refund": {

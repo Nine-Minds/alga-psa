@@ -1060,7 +1060,34 @@
         "failed": "Mislukt",
         "canceled": "Geannuleerd"
       },
-      "payoutSummary": "{{payoutId}} · {{status}} · Netto {{amount}} ({{date}})"
+      "payoutSummary": "{{payoutId}} · {{status}} · Netto {{amount}} ({{date}})",
+      "eventStatuses": {
+        "inFlight": "Bezig",
+        "succeeded": "Geslaagd",
+        "sent": "Verzonden",
+        "delivered": "Afgeleverd",
+        "delayed": "Vertraagd",
+        "bounced": "Niet bezorgd",
+        "reserved": "Gereserveerd",
+        "confirmed": "Bevestigd",
+        "released": "Vrijgegeven",
+        "expired": "Verlopen",
+        "processing": "In verwerking",
+        "settled": "Verrekend",
+        "returned": "Teruggestort",
+        "refunded": "Terugbetaald",
+        "open": "Open",
+        "opened": "Geopend",
+        "won": "Gewonnen",
+        "lost": "Verloren",
+        "resolved": "Opgelost"
+      },
+      "feeKinds": {
+        "processing": "Verwerkingskosten",
+        "return": "Kosten voor terugstorting",
+        "dispute": "Geschilkosten",
+        "payout": "Uitbetalingskosten"
+      }
     },
     "acceptTaxDialog": {
       "title": "Belasting van {{provider}} accepteren",
@@ -1980,6 +2007,12 @@
           "shaping": "Vormgeven van gegevens mislukt."
         },
         "severities": {
+          "error": "Fout"
+        },
+        "statuses": {
+          "idle": "Wacht",
+          "running": "Bezig",
+          "success": "Geslaagd",
           "error": "Fout"
         }
       },
@@ -3278,7 +3311,9 @@
       "operations": {
         "advancedPredicate": "Geavanceerd predicaat",
         "groupBy": "Groeperen op {{field}}",
-        "readOnly": "In V1 alleen-lezen behouden"
+        "readOnly": "In V1 alleen-lezen behouden",
+        "unnamedField": "veld",
+        "allRows": "rijen"
       },
       "operationTypes": {
         "filter": "Filter",
@@ -3351,6 +3386,10 @@
         "emptyConfigure": "Configureer de bron, uitvoerbinding en bewerkingen om een voorbeeld van getransformeerde rijen te bekijken.",
         "emptyNoData": "Kies voorbeeldgegevens om de getransformeerde uitvoer te bekijken.",
         "previewFailed": "Voorbeeld van transformaties is mislukt."
+      },
+      "valuePreview": {
+        "items_one": "[{{count}} element]",
+        "items_other": "[{{count}} elementen]"
       }
     },
     "tableEditor": {

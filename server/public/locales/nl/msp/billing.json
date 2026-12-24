@@ -1223,6 +1223,15 @@
         "payout_failed": "Uitbetaling mislukt",
         "dispute_opened": "Betwisting geopend",
         "other": "Ander conflict"
+      },
+      "actions": {
+        "detected": "Gedetecteerd",
+        "staffResolved": "Opgelost door medewerkers",
+        "disputeOpened": "Betwisting geopend",
+        "disputeWon": "Betwisting gewonnen",
+        "disputeLost": "Betwisting verloren",
+        "payoutFailed": "Uitbetaling mislukt",
+        "payoutPaid": "Uitbetaling voldaan"
       }
     },
     "refund": {

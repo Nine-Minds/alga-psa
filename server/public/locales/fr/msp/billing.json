@@ -1223,6 +1223,15 @@
         "payout_failed": "Échec du versement",
         "dispute_opened": "Litige ouvert",
         "other": "Autre conflit"
+      },
+      "actions": {
+        "detected": "Détecté",
+        "staffResolved": "Résolu par le personnel",
+        "disputeOpened": "Litige ouvert",
+        "disputeWon": "Litige gagné",
+        "disputeLost": "Litige perdu",
+        "payoutFailed": "Échec du versement",
+        "payoutPaid": "Versement effectué"
       }
     },
     "refund": {

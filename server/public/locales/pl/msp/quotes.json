@@ -270,7 +270,8 @@
     "validation": {
       "clientRequired": "Klient jest wymagany",
       "titleRequired": "Tytuł jest wymagany, chyba że tworzysz z szablonu",
-      "priceRequired": "Przed zapisaniem podaj jawną cenę dla {{item}} w walucie oferty. Wpisz 0, jeśli zero jest zamierzone."
+      "priceRequired": "Przed zapisaniem podaj jawną cenę dla {{item}} w walucie oferty. Wpisz 0, jeśli zero jest zamierzone.",
+      "unnamedItem": "tej pozycji"
     },
     "header": {
       "editTemplate": "Edytuj szablon oferty",
@@ -523,6 +524,35 @@
         "description": "Ofertę wyświetlono przez link w e-mailu",
         "descriptionWithRecipient": "Ofertę wyświetlono przez link w e-mailu ({{email}})",
         "type": "Wyświetlono przez link w e-mailu"
+      },
+      "types": {
+        "created": "Utworzono",
+        "updated": "Zaktualizowano",
+        "createdRevision": "Utworzono rewizję",
+        "createdFromQuote": "Utworzono na podstawie oferty",
+        "duplicated": "Zduplikowano",
+        "statusChanged": "Zmieniono status",
+        "superseded": "Zastąpiono",
+        "sent": "Wysłano",
+        "resent": "Wysłano ponownie",
+        "reminderSent": "Wysłano przypomnienie",
+        "approvalSubmitted": "Przesłano do zatwierdzenia",
+        "approved": "Zatwierdzono",
+        "changesRequested": "Poproszono o zmiany",
+        "accepted": "Zaakceptowano",
+        "rejected": "Odrzucono",
+        "cancelled": "Anulowano",
+        "expired": "Wygasła",
+        "converted": "Przekształcono",
+        "convertedToContract": "Przekształcono w umowę",
+        "convertedToInvoice": "Przekształcono w fakturę",
+        "convertedToSalesOrder": "Przekształcono w zamówienie sprzedaży",
+        "convertedInvoiceDeleted": "Usunięto przekształconą fakturę",
+        "addedAsMaterials": "Dodano jako materiały",
+        "signerConfirmationClaimed": "Trwa wysyłanie potwierdzenia do podpisującego",
+        "signerConfirmationSent": "Wysłano potwierdzenie do podpisującego",
+        "signerConfirmationFailed": "Nie udało się wysłać potwierdzenia do podpisującego",
+        "imagesLeftOut": "Pominięto obrazy"
       }
     }
   },
@@ -874,6 +904,12 @@
       "shapeFailed": "Kształtowanie nie powiodło się.",
       "shapingFailed": "Kształtowanie nie powiodło się.",
       "severities": {
+        "error": "Błąd"
+      },
+      "statuses": {
+        "idle": "Oczekuje",
+        "running": "W toku",
+        "success": "Sukces",
         "error": "Błąd"
       }
     },

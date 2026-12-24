@@ -1060,7 +1060,34 @@
         "failed": "Fehlgeschlagen",
         "canceled": "Storniert"
       },
-      "payoutSummary": "{{payoutId}} · {{status}} · Netto {{amount}} ({{date}})"
+      "payoutSummary": "{{payoutId}} · {{status}} · Netto {{amount}} ({{date}})",
+      "eventStatuses": {
+        "inFlight": "In Bearbeitung",
+        "succeeded": "Erfolgreich",
+        "sent": "Gesendet",
+        "delivered": "Zugestellt",
+        "delayed": "Verzögert",
+        "bounced": "Nicht zustellbar",
+        "reserved": "Reserviert",
+        "confirmed": "Bestätigt",
+        "released": "Freigegeben",
+        "expired": "Abgelaufen",
+        "processing": "In Bearbeitung",
+        "settled": "Abgerechnet",
+        "returned": "Zurückgegeben",
+        "refunded": "Erstattet",
+        "open": "Offen",
+        "opened": "Eröffnet",
+        "won": "Gewonnen",
+        "lost": "Verloren",
+        "resolved": "Geklärt"
+      },
+      "feeKinds": {
+        "processing": "Bearbeitungsgebühr",
+        "return": "Rückgabegebühr",
+        "dispute": "Streitfallgebühr",
+        "payout": "Auszahlungsgebühr"
+      }
     },
     "acceptTaxDialog": {
       "title": "{{provider}}-Steuer übernehmen",
@@ -1980,6 +2007,12 @@
           "shaping": "Formung fehlgeschlagen."
         },
         "severities": {
+          "error": "Fehler"
+        },
+        "statuses": {
+          "idle": "Wartet",
+          "running": "Läuft",
+          "success": "Erfolgreich",
           "error": "Fehler"
         }
       },
@@ -3278,7 +3311,9 @@
       "operations": {
         "advancedPredicate": "Erweiterte Bedingung",
         "groupBy": "Nach {{field}} gruppieren",
-        "readOnly": "In V1 schreibgeschützt beibehalten"
+        "readOnly": "In V1 schreibgeschützt beibehalten",
+        "unnamedField": "Feld",
+        "allRows": "Zeilen"
       },
       "operationTypes": {
         "filter": "Filter",
@@ -3351,6 +3386,10 @@
         "emptyConfigure": "Konfigurieren Sie Quelle, Ausgabebindung und Vorgänge, um eine Vorschau der transformierten Zeilen anzuzeigen.",
         "emptyNoData": "Wählen Sie Vorschaudaten aus, um die transformierte Ausgabe zu prüfen.",
         "previewFailed": "Vorschau der Transformationen fehlgeschlagen."
+      },
+      "valuePreview": {
+        "items_one": "[{{count}} Element]",
+        "items_other": "[{{count}} Elemente]"
       }
     },
     "tableEditor": {

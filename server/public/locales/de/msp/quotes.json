@@ -270,7 +270,8 @@
     "validation": {
       "clientRequired": "Kunde ist erforderlich",
       "titleRequired": "Der Titel ist erforderlich, es sei denn, es wird aus einer Vorlage erstellt",
-      "priceRequired": "Geben Sie vor dem Speichern einen expliziten Preis für {{item}} in der Angebotswährung ein. Geben Sie 0 ein, wenn null beabsichtigt ist."
+      "priceRequired": "Geben Sie vor dem Speichern einen expliziten Preis für {{item}} in der Angebotswährung ein. Geben Sie 0 ein, wenn null beabsichtigt ist.",
+      "unnamedItem": "diese Position"
     },
     "header": {
       "editTemplate": "Angebotsvorlage bearbeiten",
@@ -519,6 +520,35 @@
         "description": "Angebot über E-Mail-Link angesehen",
         "descriptionWithRecipient": "Angebot von {{email}} über E-Mail-Link angesehen",
         "type": "Über E-Mail-Link angesehen"
+      },
+      "types": {
+        "created": "Erstellt",
+        "updated": "Aktualisiert",
+        "createdRevision": "Revision erstellt",
+        "createdFromQuote": "Aus einem Angebot erstellt",
+        "duplicated": "Dupliziert",
+        "statusChanged": "Status geändert",
+        "superseded": "Ersetzt",
+        "sent": "Gesendet",
+        "resent": "Erneut gesendet",
+        "reminderSent": "Erinnerung gesendet",
+        "approvalSubmitted": "Zur Genehmigung eingereicht",
+        "approved": "Genehmigt",
+        "changesRequested": "Änderungen angefordert",
+        "accepted": "Angenommen",
+        "rejected": "Abgelehnt",
+        "cancelled": "Storniert",
+        "expired": "Abgelaufen",
+        "converted": "Umgewandelt",
+        "convertedToContract": "In Vertrag umgewandelt",
+        "convertedToInvoice": "In Rechnung umgewandelt",
+        "convertedToSalesOrder": "In Kundenauftrag umgewandelt",
+        "convertedInvoiceDeleted": "Umgewandelte Rechnung gelöscht",
+        "addedAsMaterials": "Als Materialien hinzugefügt",
+        "signerConfirmationClaimed": "Bestätigung an Unterzeichner wird gesendet",
+        "signerConfirmationSent": "Bestätigung an Unterzeichner gesendet",
+        "signerConfirmationFailed": "Bestätigung an Unterzeichner fehlgeschlagen",
+        "imagesLeftOut": "Bilder ausgelassen"
       }
     }
   },
@@ -868,6 +898,12 @@
       "shapeFailed": "Formung fehlgeschlagen.",
       "shapingFailed": "Formung fehlgeschlagen.",
       "severities": {
+        "error": "Fehler"
+      },
+      "statuses": {
+        "idle": "Wartet",
+        "running": "Läuft",
+        "success": "Erfolgreich",
         "error": "Fehler"
       }
     },

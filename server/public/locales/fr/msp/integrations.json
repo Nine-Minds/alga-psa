@@ -1252,7 +1252,21 @@
           "tenants": "Tenants : {{processed}}/{{total}} · Succès : {{success}} · Échecs : {{failed}}",
           "timing": "Démarré {{started}} · Terminé {{completed}}"
         },
-        "title": "Exécutions de synchronisation récentes"
+        "title": "Exécutions de synchronisation récentes",
+        "runTypes": {
+          "initial": "Synchronisation initiale",
+          "allTenants": "Tous les locataires",
+          "singleTenant": "Un seul locataire",
+          "preflight": "Vérification préalable"
+        },
+        "statuses": {
+          "queued": "En file d’attente",
+          "running": "En cours",
+          "completed": "Terminée",
+          "partial": "Partiellement terminée",
+          "failed": "Échouée",
+          "skipped": "Ignorée"
+        }
       },
       "tenantMapping": {
         "actions": {
@@ -2468,7 +2482,8 @@
           "unmappedTax": "Code fiscal non associé",
           "skuConflict": "Conflit de SKU",
           "nameCollision": "Nom déjà associé",
-          "categorySkipped": "Catégorie (non importée)"
+          "categorySkipped": "Catégorie (non importée)",
+          "sharedItemMapping": "Partagé par plusieurs services"
         },
         "result": {
           "summary": "Importation terminée — créations : {{created}}, mises à jour : {{updated}}, liaisons : {{linked}}, éléments ignorés : {{skipped}}.",
@@ -2477,6 +2492,24 @@
         "errors": {
           "previewFailed": "Impossible de charger l’aperçu de l’importation.",
           "executeFailed": "L’importation a échoué."
+        },
+        "fields": {
+          "serviceName": "Nom",
+          "defaultRate": "Tarif",
+          "sku": "SKU",
+          "description": "Description",
+          "cost": "Coût",
+          "isActive": "Actif"
+        },
+        "values": {
+          "yes": "Oui",
+          "no": "Non"
+        },
+        "itemTypes": {
+          "service": "Service",
+          "inventory": "Article en stock",
+          "nonInventory": "Article hors stock",
+          "category": "Catégorie"
         }
       },
       "taxCodes": {
@@ -2519,7 +2552,13 @@
           "backfillComplete_one": "Rattrapage des paiements terminé : {{applied}} appliqués, {{alreadyPaid}} déjà payés, {{count}} erreur.",
           "backfillComplete_other": "Rattrapage des paiements terminé : {{applied}} appliqués, {{alreadyPaid}} déjà payés, {{count}} erreurs.",
           "reviewTitle": "À vérifier ({{count}}) — non associées automatiquement",
-          "reviewDescription": "Ces candidats ont des correspondances ambiguës. Vérifiez-les manuellement dans QuickBooks."
+          "reviewDescription": "Ces candidats ont des correspondances ambiguës. Vérifiez-les manuellement dans QuickBooks.",
+          "reasons": {
+            "docNumberCollision": "Plusieurs factures QuickBooks utilisent ce numéro",
+            "totalMismatch": "Les totaux ne correspondent pas",
+            "customerMismatch": "Les clients ne correspondent pas",
+            "other": "Vérification manuelle nécessaire"
+          }
         },
         "goLive": {
           "completeFailed": "Impossible de terminer l’assistant.",

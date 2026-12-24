@@ -34,6 +34,7 @@ import {
   hasRenderablePreviewOutput,
   hasValidPreviewSelectionForSource,
 } from './preview/previewStatus';
+import type { PreviewPipelinePhaseStatus } from './preview/previewSessionState';
 import {
   DEFAULT_PREVIEW_SAMPLE_ID,
   getPreviewSampleScenarioById,
@@ -163,6 +164,12 @@ export const DesignerVisualWorkspace: React.FC<DesignerVisualWorkspaceProps> = (
       return null;
     }
   }, [manualRunNonce, previewData, previewWorkspace]);
+  const statusLabels: Record<PreviewPipelinePhaseStatus, string> = {
+    idle: t('designer.workspace.preview.statuses.idle', { defaultValue: 'Waiting' }),
+    running: t('designer.workspace.preview.statuses.running', { defaultValue: 'Running' }),
+    success: t('designer.workspace.preview.statuses.success', { defaultValue: 'Success' }),
+    error: t('designer.workspace.preview.statuses.error', { defaultValue: 'Error' }),
+  };
   const displayStatuses = derivePreviewPipelineDisplayStatuses({
     statuses: {
       shapeStatus: previewState.shapeStatus,
@@ -474,14 +481,14 @@ export const DesignerVisualWorkspace: React.FC<DesignerVisualWorkspaceProps> = (
                 className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-background))] px-2 py-0.5 uppercase"
                 data-automation-id="invoice-designer-preview-shape-status"
               >
-                {displayStatuses.shapeStatus}
+                {statusLabels[displayStatuses.shapeStatus]}
               </span>
               <span className="font-semibold">{t('designer.workspace.preview.render', { defaultValue: 'Render' })}</span>
               <span
                 className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-background))] px-2 py-0.5 uppercase"
                 data-automation-id="invoice-designer-preview-render-status"
               >
-                {displayStatuses.renderStatus}
+                {statusLabels[displayStatuses.renderStatus]}
               </span>
             </div>
             <div className="flex items-center gap-2">

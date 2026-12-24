@@ -1060,7 +1060,34 @@
         "failed": "Misluk",
         "canceled": "Gekanselleer"
       },
-      "payoutSummary": "{{payoutId}} · {{status}} · Netto {{amount}} ({{date}})"
+      "payoutSummary": "{{payoutId}} · {{status}} · Netto {{amount}} ({{date}})",
+      "eventStatuses": {
+        "inFlight": "Aan die gang",
+        "succeeded": "Suksesvol",
+        "sent": "Gestuur",
+        "delivered": "Afgelewer",
+        "delayed": "Vertraag",
+        "bounced": "Teruggebons",
+        "reserved": "Gereserveer",
+        "confirmed": "Bevestig",
+        "released": "Vrygestel",
+        "expired": "Verval",
+        "processing": "Word verwerk",
+        "settled": "Vereffen",
+        "returned": "Teruggestuur",
+        "refunded": "Terugbetaal",
+        "open": "Oop",
+        "opened": "Geopen",
+        "won": "Gewen",
+        "lost": "Verloor",
+        "resolved": "Opgelos"
+      },
+      "feeKinds": {
+        "processing": "Verwerkingsfooi",
+        "return": "Terugstuurfooi",
+        "dispute": "Dispuutfooi",
+        "payout": "Uitbetalingsfooi"
+      }
     },
     "acceptTaxDialog": {
       "title": "Aanvaar {{provider}}-belasting",
@@ -1980,6 +2007,12 @@
           "shaping": "Datavoorbereiding het misluk."
         },
         "severities": {
+          "error": "Fout"
+        },
+        "statuses": {
+          "idle": "Wag tans",
+          "running": "Aan die gang",
+          "success": "Sukses",
           "error": "Fout"
         }
       },
@@ -3278,7 +3311,9 @@
       "operations": {
         "advancedPredicate": "Gevorderde voorwaarde",
         "groupBy": "Groepeer volgens {{field}}",
-        "readOnly": "As leesalleen in V1 behou"
+        "readOnly": "As leesalleen in V1 behou",
+        "unnamedField": "veld",
+        "allRows": "rye"
       },
       "operationTypes": {
         "filter": "Filter",
@@ -3351,6 +3386,10 @@
         "emptyConfigure": "Stel die bron, uitvoerbinding en bewerkings op om ’n voorskou van die getransformeerde rye te sien.",
         "emptyNoData": "Kies voorskoudata om die getransformeerde uitvoer na te gaan.",
         "previewFailed": "Die voorskou van transformasies kon nie vertoon word nie."
+      },
+      "valuePreview": {
+        "items_one": "[items: {{count}}]",
+        "items_other": "[items: {{count}}]"
       }
     },
     "tableEditor": {

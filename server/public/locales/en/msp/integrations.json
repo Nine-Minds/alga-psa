@@ -1252,7 +1252,21 @@
           "tenants": "Tenants: {{processed}}/{{total}} · Success: {{success}} · Failed: {{failed}}",
           "timing": "Started {{started}} · Completed {{completed}}"
         },
-        "title": "Recent sync runs"
+        "title": "Recent sync runs",
+        "runTypes": {
+          "initial": "Initial sync",
+          "allTenants": "All tenants",
+          "singleTenant": "Single tenant",
+          "preflight": "Preflight check"
+        },
+        "statuses": {
+          "queued": "Queued",
+          "running": "Running",
+          "completed": "Completed",
+          "partial": "Partly completed",
+          "failed": "Failed",
+          "skipped": "Skipped"
+        }
       },
       "tenantMapping": {
         "actions": {
@@ -2491,7 +2505,8 @@
           "unmappedTax": "Tax code not mapped",
           "skuConflict": "SKU conflict",
           "nameCollision": "Name already mapped",
-          "categorySkipped": "Category (not imported)"
+          "categorySkipped": "Category (not imported)",
+          "sharedItemMapping": "Shared by several services"
         },
         "result": {
           "summary": "Import complete: {{created}} created, {{updated}} updated, {{linked}} linked, {{skipped}} skipped.",
@@ -2500,6 +2515,24 @@
         "errors": {
           "previewFailed": "Failed to load the import preview.",
           "executeFailed": "The import failed."
+        },
+        "fields": {
+          "serviceName": "Name",
+          "defaultRate": "Rate",
+          "sku": "SKU",
+          "description": "Description",
+          "cost": "Cost",
+          "isActive": "Active"
+        },
+        "values": {
+          "yes": "Yes",
+          "no": "No"
+        },
+        "itemTypes": {
+          "service": "Service",
+          "inventory": "Inventory",
+          "nonInventory": "Non-inventory",
+          "category": "Category"
         }
       },
       "taxCodes": {
@@ -2542,7 +2575,13 @@
           "backfillComplete_one": "Payment backfill complete: {{applied}} applied, {{alreadyPaid}} already paid, {{count}} error.",
           "backfillComplete_other": "Payment backfill complete: {{applied}} applied, {{alreadyPaid}} already paid, {{count}} errors.",
           "reviewTitle": "Needs review ({{count}}) — not auto-linked",
-          "reviewDescription": "These candidates have ambiguous matches. Review them manually in QuickBooks."
+          "reviewDescription": "These candidates have ambiguous matches. Review them manually in QuickBooks.",
+          "reasons": {
+            "docNumberCollision": "Several QuickBooks invoices use this number",
+            "totalMismatch": "Totals do not match",
+            "customerMismatch": "Customers do not match",
+            "other": "Needs a manual check"
+          }
         },
         "goLive": {
           "completeFailed": "Failed to complete wizard.",

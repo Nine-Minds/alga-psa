@@ -132,10 +132,16 @@ const getPathValue = (target: unknown, path: string): unknown => {
   }, target);
 };
 
-const formatValuePreview = (value: unknown): string => {
+const formatValuePreview = (value: unknown, t: TFunction): string => {
   if (value === null) return 'null';
   if (typeof value === 'undefined') return 'undefined';
-  if (Array.isArray(value)) return `[${value.length} items]`;
+  if (Array.isArray(value)) {
+    return t('invoiceDesigner.transforms.valuePreview.items', {
+      count: value.length,
+      defaultValue_one: '[{{count}} item]',
+      defaultValue_other: '[{{count}} items]',
+    });
+  }
   if (typeof value === 'object') return JSON.stringify(value);
   return String(value);
 };
@@ -176,22 +182,31 @@ const operationTypeLabel = (type: TemplateTransformOperation['type'], t: TFuncti
   }
 };
 
+const optionLabel = (options: { value: string; label: string }[], value: string): string =>
+  options.find((option) => option.value === value)?.label ?? value;
+
 const describeOperation = (operation: TemplateTransformOperation, t: TFunction): string => {
+  const unnamedField = t('invoiceDesigner.transforms.operations.unnamedField', { defaultValue: 'field' });
   switch (operation.type) {
     case 'filter':
       if (operation.predicate.type !== 'comparison') {
         return t('invoiceDesigner.transforms.operations.advancedPredicate', { defaultValue: 'Advanced predicate' });
       }
-      return `${operation.predicate.path || 'field'} ${operation.predicate.op} ${formatValuePreview(operation.predicate.value)}`;
+      return `${operation.predicate.path || unnamedField} ${optionLabel(buildFilterOperatorOptions(t), operation.predicate.op)} ${formatValuePreview(operation.predicate.value, t)}`;
     case 'sort':
-      return operation.keys.map((key) => `${key.path || 'field'} ${key.direction ?? 'asc'}`).join(', ');
+      return operation.keys.map((key) => `${key.path || unnamedField} ${optionLabel(buildSortDirectionOptions(t), key.direction ?? 'asc')}`).join(', ');
     case 'group':
       return t('invoiceDesigner.transforms.operations.groupBy', {
         defaultValue: 'Group by {{field}}',
-        field: operation.key || 'field',
+        field: operation.key || unnamedField,
       });
     case 'aggregate':
-      return operation.aggregations.map((entry) => `${entry.op} ${entry.path ?? 'rows'} -> ${entry.id}`).join(', ');
+      return operation.aggregations
+        .map((entry) => {
+          const source = entry.path ?? t('invoiceDesigner.transforms.operations.allRows', { defaultValue: 'rows' });
+          return `${optionLabel(buildAggregationOptions(t), entry.op)} ${source} -> ${entry.id}`;
+        })
+        .join(', ');
     default:
       return t('invoiceDesigner.transforms.operations.readOnly', { defaultValue: 'Preserved read-only in V1' });
   }
@@ -1476,7 +1491,7 @@ const TransformsWorkspace: React.FC<Props> = ({
                     <span className="font-semibold text-slate-800 dark:text-slate-200">
                       {t('invoiceDesigner.transforms.output.groupKey', {
                         defaultValue: 'key: {{value}}',
-                        value: formatValuePreview(group.key),
+                        value: formatValuePreview(group.key, t),
                       })}
                     </span>
                     <span className="text-slate-500 dark:text-slate-400">

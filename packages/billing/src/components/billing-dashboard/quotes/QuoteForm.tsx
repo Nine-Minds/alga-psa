@@ -805,7 +805,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
     if (unresolvedPrice) {
       setError(t('quoteForm.validation.priceRequired', {
         defaultValue: 'Set an explicit price for {{item}} in the quote currency before saving. Enter 0 if zero is intentional.',
-        item: unresolvedPrice.service_name ?? 'this item',
+        item: unresolvedPrice.service_name ?? t('quoteForm.validation.unnamedItem', { defaultValue: 'this item' }),
       }));
       return;
     }

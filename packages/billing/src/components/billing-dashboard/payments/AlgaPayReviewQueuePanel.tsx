@@ -67,6 +67,27 @@ function conflictKindLabel(kind: AlgapayDiscrepancyConflictKind, t: TFunction): 
   }
 }
 
+function historyActionLabel(action: string, t: TFunction): string {
+  switch (action) {
+    case 'detected':
+      return t('payments.reviewQueue.actions.detected', { defaultValue: 'Detected' });
+    case 'staff_resolved':
+      return t('payments.reviewQueue.actions.staffResolved', { defaultValue: 'Resolved by staff' });
+    case 'dispute_opened':
+      return t('payments.reviewQueue.actions.disputeOpened', { defaultValue: 'Dispute opened' });
+    case 'dispute_won':
+      return t('payments.reviewQueue.actions.disputeWon', { defaultValue: 'Dispute won' });
+    case 'dispute_lost':
+      return t('payments.reviewQueue.actions.disputeLost', { defaultValue: 'Dispute lost' });
+    case 'payout_failed':
+      return t('payments.reviewQueue.actions.payoutFailed', { defaultValue: 'Payout failed' });
+    case 'payout_paid':
+      return t('payments.reviewQueue.actions.payoutPaid', { defaultValue: 'Payout paid' });
+    default:
+      return action.replace(/_/g, ' ');
+  }
+}
+
 const CONFLICT_KINDS: AlgapayDiscrepancyConflictKind[] = [
   'currency',
   'identity',
@@ -334,7 +355,7 @@ export function AlgaPayReviewQueuePanel({
                           <span className="font-medium text-[rgb(var(--color-text-800))]">
                             {entry.actorName}
                           </span>{' '}
-                          ({entry.action.replace(/_/g, ' ')}) ·{' '}
+                          ({historyActionLabel(entry.action, t)}) ·{' '}
                           {formatAlgaPayTimestamp(entry.at, locale) ?? entry.at} — {entry.note}
                         </li>
                       ))}

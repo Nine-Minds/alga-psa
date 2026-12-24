@@ -270,7 +270,8 @@
     "validation": {
       "clientRequired": "Kund krävs",
       "titleRequired": "Titel krävs om offerten inte skapas från en mall",
-      "priceRequired": "Ange ett uttryckligt pris för {{item}} i offertens valuta innan du sparar. Ange 0 om noll är avsiktligt."
+      "priceRequired": "Ange ett uttryckligt pris för {{item}} i offertens valuta innan du sparar. Ange 0 om noll är avsiktligt.",
+      "unnamedItem": "den här posten"
     },
     "header": {
       "editTemplate": "Redigera offertmall",
@@ -519,6 +520,35 @@
         "description": "Offert visad via e-postlänk",
         "descriptionWithRecipient": "Offert visad av {{email}} via e-postlänk",
         "type": "Visad via e-postlänk"
+      },
+      "types": {
+        "created": "Skapad",
+        "updated": "Uppdaterad",
+        "createdRevision": "Version skapad",
+        "createdFromQuote": "Skapad från en offert",
+        "duplicated": "Duplicerad",
+        "statusChanged": "Status ändrad",
+        "superseded": "Ersatt",
+        "sent": "Skickad",
+        "resent": "Skickad igen",
+        "reminderSent": "Påminnelse skickad",
+        "approvalSubmitted": "Inskickad för godkännande",
+        "approved": "Godkänd",
+        "changesRequested": "Ändringar begärda",
+        "accepted": "Accepterad",
+        "rejected": "Avvisad",
+        "cancelled": "Avbruten",
+        "expired": "Utgången",
+        "converted": "Konverterad",
+        "convertedToContract": "Konverterad till avtal",
+        "convertedToInvoice": "Konverterad till faktura",
+        "convertedToSalesOrder": "Konverterad till försäljningsorder",
+        "convertedInvoiceDeleted": "Konverterad faktura borttagen",
+        "addedAsMaterials": "Tillagd som material",
+        "signerConfirmationClaimed": "Bekräftelse till undertecknaren pågår",
+        "signerConfirmationSent": "Bekräftelse skickad till undertecknaren",
+        "signerConfirmationFailed": "Bekräftelsen till undertecknaren misslyckades",
+        "imagesLeftOut": "Bilder utelämnade"
       }
     }
   },
@@ -868,6 +898,12 @@
       "shapeFailed": "Dataformningen misslyckades.",
       "shapingFailed": "Dataformningen misslyckades.",
       "severities": {
+        "error": "Fel"
+      },
+      "statuses": {
+        "idle": "Väntar",
+        "running": "Pågår",
+        "success": "Lyckades",
         "error": "Fel"
       }
     },

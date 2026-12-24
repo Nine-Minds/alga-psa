@@ -1060,7 +1060,34 @@
         "failed": "Falhou",
         "canceled": "Cancelado"
       },
-      "payoutSummary": "{{payoutId}} · {{status}} · Líquido {{amount}} ({{date}})"
+      "payoutSummary": "{{payoutId}} · {{status}} · Líquido {{amount}} ({{date}})",
+      "eventStatuses": {
+        "inFlight": "Em andamento",
+        "succeeded": "Sucesso",
+        "sent": "Enviado",
+        "delivered": "Entregue",
+        "delayed": "Atrasado",
+        "bounced": "Devolvido",
+        "reserved": "Reservado",
+        "confirmed": "Confirmado",
+        "released": "Liberado",
+        "expired": "Expirado",
+        "processing": "Em processamento",
+        "settled": "Liquidado",
+        "returned": "Devolvido",
+        "refunded": "Reembolsado",
+        "open": "Aberto",
+        "opened": "Aberta",
+        "won": "Ganha",
+        "lost": "Perdida",
+        "resolved": "Resolvido"
+      },
+      "feeKinds": {
+        "processing": "Taxa de processamento",
+        "return": "Taxa de devolução",
+        "dispute": "Taxa de contestação",
+        "payout": "Taxa de repasse"
+      }
     },
     "acceptTaxDialog": {
       "title": "Aceitar imposto do {{provider}}",
@@ -1980,6 +2007,12 @@
           "shaping": "Falha na modelagem dos dados."
         },
         "severities": {
+          "error": "Erro"
+        },
+        "statuses": {
+          "idle": "Aguardando",
+          "running": "Em andamento",
+          "success": "Sucesso",
           "error": "Erro"
         }
       },
@@ -3278,7 +3311,9 @@
       "operations": {
         "advancedPredicate": "Predicado avançado",
         "groupBy": "Agrupar por {{field}}",
-        "readOnly": "Preservado como somente leitura na V1"
+        "readOnly": "Preservado como somente leitura na V1",
+        "unnamedField": "campo",
+        "allRows": "linhas"
       },
       "operationTypes": {
         "filter": "Filtro",
@@ -3351,6 +3386,10 @@
         "emptyConfigure": "Configure a origem, a vinculação de saída e as operações para visualizar as linhas transformadas.",
         "emptyNoData": "Escolha os dados de visualização para inspecionar a saída transformada.",
         "previewFailed": "Falha na visualização das transformações."
+      },
+      "valuePreview": {
+        "items_one": "[{{count}} elemento]",
+        "items_other": "[{{count}} elementos]"
       }
     },
     "tableEditor": {

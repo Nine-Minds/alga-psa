@@ -1102,7 +1102,34 @@
         "failed": "Fallida",
         "canceled": "Cancelada"
       },
-      "payoutSummary": "{{payoutId}} · {{status}} · Neto {{amount}} ({{date}})"
+      "payoutSummary": "{{payoutId}} · {{status}} · Neto {{amount}} ({{date}})",
+      "eventStatuses": {
+        "inFlight": "En curso",
+        "succeeded": "Completado",
+        "sent": "Enviado",
+        "delivered": "Entregado",
+        "delayed": "Retrasado",
+        "bounced": "Rebotado",
+        "reserved": "Reservado",
+        "confirmed": "Confirmado",
+        "released": "Liberado",
+        "expired": "Vencido",
+        "processing": "En proceso",
+        "settled": "Liquidado",
+        "returned": "Devuelto",
+        "refunded": "Reembolsado",
+        "open": "Abierto",
+        "opened": "Abierta",
+        "won": "Ganada",
+        "lost": "Perdida",
+        "resolved": "Resuelto"
+      },
+      "feeKinds": {
+        "processing": "Comisión de procesamiento",
+        "return": "Comisión por devolución",
+        "dispute": "Comisión por disputa",
+        "payout": "Comisión por liquidación"
+      }
     }
   },
   "templateEditor": {
@@ -2017,6 +2044,12 @@
           "shaping": "Error al dar forma a los datos."
         },
         "severities": {
+          "error": "Error"
+        },
+        "statuses": {
+          "idle": "En espera",
+          "running": "En curso",
+          "success": "Correcto",
           "error": "Error"
         }
       },
@@ -3315,7 +3348,9 @@
       "operations": {
         "advancedPredicate": "Predicado avanzado",
         "groupBy": "Agrupar por {{field}}",
-        "readOnly": "Conservado como solo lectura en V1"
+        "readOnly": "Conservado como solo lectura en V1",
+        "unnamedField": "campo",
+        "allRows": "filas"
       },
       "operationTypes": {
         "filter": "Filtro",
@@ -3388,6 +3423,10 @@
         "emptyConfigure": "Configure el origen, la vinculación de salida y las operaciones para obtener una vista previa de las filas transformadas.",
         "emptyNoData": "Elija datos de vista previa para inspeccionar la salida transformada.",
         "previewFailed": "Falló la vista previa de las transformaciones."
+      },
+      "valuePreview": {
+        "items_one": "[{{count}} elemento]",
+        "items_other": "[{{count}} elementos]"
       }
     },
     "tableEditor": {

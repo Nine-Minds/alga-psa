@@ -1223,6 +1223,15 @@
         "payout_failed": "Desembolso fallido",
         "dispute_opened": "Disputa abierta",
         "other": "Otro conflicto"
+      },
+      "actions": {
+        "detected": "Detectado",
+        "staffResolved": "Resuelto por el personal",
+        "disputeOpened": "Disputa abierta",
+        "disputeWon": "Disputa ganada",
+        "disputeLost": "Disputa perdida",
+        "payoutFailed": "Desembolso fallido",
+        "payoutPaid": "Desembolso realizado"
       }
     },
     "refund": {

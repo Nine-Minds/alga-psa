@@ -173,6 +173,37 @@ function viewedViaEmailLinkRecipient(metadata: unknown): string | null {
 
 const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'quotes', onEdit, onSelectVersion }) => {
   const { t } = useTranslation('msp/quotes');
+  const activityTypeLabels: Record<string, string> = {
+    created: t('quoteDetail.activity.types.created', { defaultValue: 'Created' }),
+    updated: t('quoteDetail.activity.types.updated', { defaultValue: 'Updated' }),
+    created_revision: t('quoteDetail.activity.types.createdRevision', { defaultValue: 'Revision created' }),
+    created_from_quote: t('quoteDetail.activity.types.createdFromQuote', { defaultValue: 'Created from a quote' }),
+    duplicated: t('quoteDetail.activity.types.duplicated', { defaultValue: 'Duplicated' }),
+    status_changed: t('quoteDetail.activity.types.statusChanged', { defaultValue: 'Status changed' }),
+    superseded: t('quoteDetail.activity.types.superseded', { defaultValue: 'Superseded' }),
+    sent: t('quoteDetail.activity.types.sent', { defaultValue: 'Sent' }),
+    resent: t('quoteDetail.activity.types.resent', { defaultValue: 'Sent again' }),
+    reminder_sent: t('quoteDetail.activity.types.reminderSent', { defaultValue: 'Reminder sent' }),
+    approval_submitted: t('quoteDetail.activity.types.approvalSubmitted', { defaultValue: 'Submitted for approval' }),
+    approved: t('quoteDetail.activity.types.approved', { defaultValue: 'Approved' }),
+    approval_changes_requested: t('quoteDetail.activity.types.changesRequested', { defaultValue: 'Changes requested' }),
+    changes_requested: t('quoteDetail.activity.types.changesRequested', { defaultValue: 'Changes requested' }),
+    accepted: t('quoteDetail.activity.types.accepted', { defaultValue: 'Accepted' }),
+    rejected: t('quoteDetail.activity.types.rejected', { defaultValue: 'Rejected' }),
+    cancelled: t('quoteDetail.activity.types.cancelled', { defaultValue: 'Cancelled' }),
+    expired: t('quoteDetail.activity.types.expired', { defaultValue: 'Expired' }),
+    converted: t('quoteDetail.activity.types.converted', { defaultValue: 'Converted' }),
+    converted_to_contract: t('quoteDetail.activity.types.convertedToContract', { defaultValue: 'Converted to contract' }),
+    converted_to_invoice: t('quoteDetail.activity.types.convertedToInvoice', { defaultValue: 'Converted to invoice' }),
+    converted_to_sales_order: t('quoteDetail.activity.types.convertedToSalesOrder', { defaultValue: 'Converted to sales order' }),
+    converted_invoice_deleted: t('quoteDetail.activity.types.convertedInvoiceDeleted', { defaultValue: 'Converted invoice deleted' }),
+    added_as_materials: t('quoteDetail.activity.types.addedAsMaterials', { defaultValue: 'Added as materials' }),
+    signer_confirmation_claimed: t('quoteDetail.activity.types.signerConfirmationClaimed', { defaultValue: 'Signer confirmation in progress' }),
+    signer_confirmation_sent: t('quoteDetail.activity.types.signerConfirmationSent', { defaultValue: 'Signer confirmation sent' }),
+    signer_confirmation_failed: t('quoteDetail.activity.types.signerConfirmationFailed', { defaultValue: 'Signer confirmation failed' }),
+    images_left_out: t('quoteDetail.activity.types.imagesLeftOut', { defaultValue: 'Images left out' }),
+    viewed_via_email_link: t('quoteDetail.activity.viewedViaEmailLink.type', { defaultValue: 'Viewed via email link' }),
+  };
   const { formatCurrency, formatDate, formatCalendarDate } = useFormatters();
   const formatBillingFrequency = useFormatBillingFrequency();
   const router = useRouter();
@@ -1376,9 +1407,7 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'qu
                     <div className="text-xs text-muted-foreground">{activity.created_at ? formatDate(activity.created_at) : '—'}</div>
                   </div>
                   <div className="mt-1 text-xs uppercase tracking-wide text-muted-foreground">
-                    {activity.activity_type === 'viewed_via_email_link'
-                      ? t('quoteDetail.activity.viewedViaEmailLink.type', { defaultValue: 'Viewed via email link' })
-                      : activity.activity_type.replace(/_/g, ' ')}
+                    {activityTypeLabels[activity.activity_type] ?? activity.activity_type.replace(/_/g, ' ')}
                   </div>
                 </div>
               ))}

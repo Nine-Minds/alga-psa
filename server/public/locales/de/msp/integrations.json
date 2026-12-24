@@ -1252,7 +1252,21 @@
           "tenants": "Mandanten: {{processed}}/{{total}} · Erfolgreich: {{success}} · Fehlgeschlagen: {{failed}}",
           "timing": "Gestartet {{started}} · Abgeschlossen {{completed}}"
         },
-        "title": "Letzte Sync-Läufe"
+        "title": "Letzte Sync-Läufe",
+        "runTypes": {
+          "initial": "Erstsynchronisierung",
+          "allTenants": "Alle Mandanten",
+          "singleTenant": "Einzelner Mandant",
+          "preflight": "Vorprüfung"
+        },
+        "statuses": {
+          "queued": "In Warteschlange",
+          "running": "Läuft",
+          "completed": "Abgeschlossen",
+          "partial": "Teilweise abgeschlossen",
+          "failed": "Fehlgeschlagen",
+          "skipped": "Übersprungen"
+        }
       },
       "tenantMapping": {
         "actions": {
@@ -2468,7 +2482,8 @@
           "unmappedTax": "Steuercode nicht zugeordnet",
           "skuConflict": "SKU-Konflikt",
           "nameCollision": "Name bereits zugeordnet",
-          "categorySkipped": "Kategorie (nicht importiert)"
+          "categorySkipped": "Kategorie (nicht importiert)",
+          "sharedItemMapping": "Von mehreren Diensten gemeinsam genutzt"
         },
         "result": {
           "summary": "Import abgeschlossen: {{created}} erstellt, {{updated}} aktualisiert, {{linked}} verknüpft, {{skipped}} übersprungen.",
@@ -2477,6 +2492,24 @@
         "errors": {
           "previewFailed": "Die Importvorschau konnte nicht geladen werden.",
           "executeFailed": "Der Import ist fehlgeschlagen."
+        },
+        "fields": {
+          "serviceName": "Name",
+          "defaultRate": "Satz",
+          "sku": "SKU",
+          "description": "Beschreibung",
+          "cost": "Kosten",
+          "isActive": "Aktiv"
+        },
+        "values": {
+          "yes": "Ja",
+          "no": "Nein"
+        },
+        "itemTypes": {
+          "service": "Dienst",
+          "inventory": "Lagerartikel",
+          "nonInventory": "Nicht-Lagerartikel",
+          "category": "Kategorie"
         }
       },
       "taxCodes": {
@@ -2519,7 +2552,13 @@
           "backfillComplete_one": "Zahlungsstatus nachgeladen: {{applied}} angerechnet, {{alreadyPaid}} bereits bezahlt, {{count}} Fehler.",
           "backfillComplete_other": "Zahlungsstatus nachgeladen: {{applied}} angerechnet, {{alreadyPaid}} bereits bezahlt, {{count}} Fehler.",
           "reviewTitle": "Prüfung erforderlich ({{count}}) — nicht automatisch verknüpft",
-          "reviewDescription": "Diese Kandidaten haben mehrdeutige Treffer. Prüfen Sie sie manuell in QuickBooks."
+          "reviewDescription": "Diese Kandidaten haben mehrdeutige Treffer. Prüfen Sie sie manuell in QuickBooks.",
+          "reasons": {
+            "docNumberCollision": "Mehrere QuickBooks-Rechnungen verwenden diese Nummer",
+            "totalMismatch": "Summen stimmen nicht überein",
+            "customerMismatch": "Kunden stimmen nicht überein",
+            "other": "Manuelle Prüfung erforderlich"
+          }
         },
         "goLive": {
           "completeFailed": "Der Assistent konnte nicht abgeschlossen werden.",

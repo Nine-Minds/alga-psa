@@ -270,7 +270,8 @@
     "validation": {
       "clientRequired": "Le client est requis",
       "titleRequired": "Le titre est requis sauf si vous créez à partir d'un modèle",
-      "priceRequired": "Saisissez un prix explicite pour {{item}} dans la devise du devis avant l’enregistrement. Saisissez 0 si zéro est intentionnel."
+      "priceRequired": "Saisissez un prix explicite pour {{item}} dans la devise du devis avant l’enregistrement. Saisissez 0 si zéro est intentionnel.",
+      "unnamedItem": "cet article"
     },
     "header": {
       "editTemplate": "Modifier le modèle de devis",
@@ -519,6 +520,35 @@
         "description": "Devis consulté via un lien e-mail",
         "descriptionWithRecipient": "Devis consulté par {{email}} via un lien e-mail",
         "type": "Consulté via un lien e-mail"
+      },
+      "types": {
+        "created": "Créé",
+        "updated": "Mis à jour",
+        "createdRevision": "Révision créée",
+        "createdFromQuote": "Créé à partir d’un devis",
+        "duplicated": "Dupliqué",
+        "statusChanged": "Statut modifié",
+        "superseded": "Remplacé",
+        "sent": "Envoyé",
+        "resent": "Renvoyé",
+        "reminderSent": "Rappel envoyé",
+        "approvalSubmitted": "Soumis pour approbation",
+        "approved": "Approuvé",
+        "changesRequested": "Modifications demandées",
+        "accepted": "Accepté",
+        "rejected": "Refusé",
+        "cancelled": "Annulé",
+        "expired": "Expiré",
+        "converted": "Converti",
+        "convertedToContract": "Converti en contrat",
+        "convertedToInvoice": "Converti en facture",
+        "convertedToSalesOrder": "Converti en commande client",
+        "convertedInvoiceDeleted": "Facture convertie supprimée",
+        "addedAsMaterials": "Ajouté en tant que matériaux",
+        "signerConfirmationClaimed": "Confirmation au signataire en cours",
+        "signerConfirmationSent": "Confirmation envoyée au signataire",
+        "signerConfirmationFailed": "Échec de la confirmation au signataire",
+        "imagesLeftOut": "Images omises"
       }
     }
   },
@@ -868,6 +898,12 @@
       "shapeFailed": "Échec de la mise en forme.",
       "shapingFailed": "La mise en forme a échoué.",
       "severities": {
+        "error": "Erreur"
+      },
+      "statuses": {
+        "idle": "En attente",
+        "running": "En cours",
+        "success": "Succès",
         "error": "Erreur"
       }
     },

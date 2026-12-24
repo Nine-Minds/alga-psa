@@ -1223,6 +1223,15 @@
         "payout_failed": "Utbetalningen misslyckades",
         "dispute_opened": "Tvist öppnad",
         "other": "Annan konflikt"
+      },
+      "actions": {
+        "detected": "Upptäckt",
+        "staffResolved": "Löst av personalen",
+        "disputeOpened": "Tvist öppnad",
+        "disputeWon": "Tvist vunnen",
+        "disputeLost": "Tvist förlorad",
+        "payoutFailed": "Utbetalningen misslyckades",
+        "payoutPaid": "Utbetalningen genomförd"
       }
     },
     "refund": {

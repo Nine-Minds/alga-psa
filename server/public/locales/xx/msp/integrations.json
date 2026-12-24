@@ -1252,7 +1252,21 @@
           "tenants": "⟦Ŧḗƞȧƞŧş: {{processed}}/{{total}} · Şŭƈƈḗşş: {{success}} · Ƒȧīŀḗḓ: {{failed}}⟧",
           "timing": "⟦Şŧȧřŧḗḓ {{started}} · Ƈȯḿƥŀḗŧḗḓ {{completed}}⟧"
         },
-        "title": "⟦Řḗƈḗƞŧ şẏƞƈ řŭƞş⟧"
+        "title": "⟦Řḗƈḗƞŧ şẏƞƈ řŭƞş⟧",
+        "runTypes": {
+          "initial": "⟦Īƞīŧīȧŀ şẏƞƈ⟧",
+          "allTenants": "⟦Ȧŀŀ ŧḗƞȧƞŧş⟧",
+          "singleTenant": "⟦Şīƞɠŀḗ ŧḗƞȧƞŧ⟧",
+          "preflight": "⟦Ƥřḗƒŀīɠħŧ ƈħḗƈķ⟧"
+        },
+        "statuses": {
+          "queued": "⟦Ɋŭḗŭḗḓ⟧",
+          "running": "⟦Řŭƞƞīƞɠ⟧",
+          "completed": "⟦Ƈȯḿƥŀḗŧḗḓ⟧",
+          "partial": "⟦Ƥȧřŧŀẏ ƈȯḿƥŀḗŧḗḓ⟧",
+          "failed": "⟦Ƒȧīŀḗḓ⟧",
+          "skipped": "⟦Şķīƥƥḗḓ⟧"
+        }
       },
       "tenantMapping": {
         "actions": {
@@ -2491,7 +2505,8 @@
           "unmappedTax": "⟦Ŧȧẋ ƈȯḓḗ ƞȯŧ ḿȧƥƥḗḓ⟧",
           "skuConflict": "⟦ŞĶŬ ƈȯƞƒŀīƈŧ⟧",
           "nameCollision": "⟦Ƞȧḿḗ ȧŀřḗȧḓẏ ḿȧƥƥḗḓ⟧",
-          "categorySkipped": "⟦Ƈȧŧḗɠȯřẏ (ƞȯŧ īḿƥȯřŧḗḓ)⟧"
+          "categorySkipped": "⟦Ƈȧŧḗɠȯřẏ (ƞȯŧ īḿƥȯřŧḗḓ)⟧",
+          "sharedItemMapping": "⟦Şħȧřḗḓ ƀẏ şḗṽḗřȧŀ şḗřṽīƈḗş⟧"
         },
         "result": {
           "summary": "⟦Īḿƥȯřŧ ƈȯḿƥŀḗŧḗ: {{created}} ƈřḗȧŧḗḓ, {{updated}} ŭƥḓȧŧḗḓ, {{linked}} ŀīƞķḗḓ, {{skipped}} şķīƥƥḗḓ.⟧",
@@ -2500,6 +2515,24 @@
         "errors": {
           "previewFailed": "⟦Ƒȧīŀḗḓ ŧȯ ŀȯȧḓ ŧħḗ īḿƥȯřŧ ƥřḗṽīḗẇ.⟧",
           "executeFailed": "⟦Ŧħḗ īḿƥȯřŧ ƒȧīŀḗḓ.⟧"
+        },
+        "fields": {
+          "serviceName": "⟦Ƞȧḿḗ⟧",
+          "defaultRate": "⟦Řȧŧḗ⟧",
+          "sku": "⟦ŞĶŬ⟧",
+          "description": "⟦Ḓḗşƈřīƥŧīȯƞ⟧",
+          "cost": "⟦Ƈȯşŧ⟧",
+          "isActive": "⟦Ȧƈŧīṽḗ⟧"
+        },
+        "values": {
+          "yes": "⟦Ẏḗş⟧",
+          "no": "⟦Ƞȯ⟧"
+        },
+        "itemTypes": {
+          "service": "⟦Şḗřṽīƈḗ⟧",
+          "inventory": "⟦Īƞṽḗƞŧȯřẏ⟧",
+          "nonInventory": "⟦Ƞȯƞ-īƞṽḗƞŧȯřẏ⟧",
+          "category": "⟦Ƈȧŧḗɠȯřẏ⟧"
         }
       },
       "taxCodes": {
@@ -2542,7 +2575,13 @@
           "backfillComplete_one": "⟦Ƥȧẏḿḗƞŧ ƀȧƈķƒīŀŀ ƈȯḿƥŀḗŧḗ: {{applied}} ȧƥƥŀīḗḓ, {{alreadyPaid}} ȧŀřḗȧḓẏ ƥȧīḓ, {{count}} ḗřřȯř.⟧",
           "backfillComplete_other": "⟦Ƥȧẏḿḗƞŧ ƀȧƈķƒīŀŀ ƈȯḿƥŀḗŧḗ: {{applied}} ȧƥƥŀīḗḓ, {{alreadyPaid}} ȧŀřḗȧḓẏ ƥȧīḓ, {{count}} ḗřřȯřş.⟧",
           "reviewTitle": "⟦Ƞḗḗḓş řḗṽīḗẇ ({{count}}) — ƞȯŧ ȧŭŧȯ-ŀīƞķḗḓ⟧",
-          "reviewDescription": "⟦Ŧħḗşḗ ƈȧƞḓīḓȧŧḗş ħȧṽḗ ȧḿƀīɠŭȯŭş ḿȧŧƈħḗş. Řḗṽīḗẇ ŧħḗḿ ḿȧƞŭȧŀŀẏ īƞ ɊŭīƈķƁȯȯķş.⟧"
+          "reviewDescription": "⟦Ŧħḗşḗ ƈȧƞḓīḓȧŧḗş ħȧṽḗ ȧḿƀīɠŭȯŭş ḿȧŧƈħḗş. Řḗṽīḗẇ ŧħḗḿ ḿȧƞŭȧŀŀẏ īƞ ɊŭīƈķƁȯȯķş.⟧",
+          "reasons": {
+            "docNumberCollision": "⟦Şḗṽḗřȧŀ ɊŭīƈķƁȯȯķş īƞṽȯīƈḗş ŭşḗ ŧħīş ƞŭḿƀḗř⟧",
+            "totalMismatch": "⟦Ŧȯŧȧŀş ḓȯ ƞȯŧ ḿȧŧƈħ⟧",
+            "customerMismatch": "⟦Ƈŭşŧȯḿḗřş ḓȯ ƞȯŧ ḿȧŧƈħ⟧",
+            "other": "⟦Ƞḗḗḓş ȧ ḿȧƞŭȧŀ ƈħḗƈķ⟧"
+          }
         },
         "goLive": {
           "completeFailed": "⟦Ƒȧīŀḗḓ ŧȯ ƈȯḿƥŀḗŧḗ ẇīẑȧřḓ.⟧",

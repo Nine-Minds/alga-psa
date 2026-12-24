@@ -1223,6 +1223,15 @@
         "payout_failed": "Wypłata nie powiodła się",
         "dispute_opened": "Otwarto spór",
         "other": "Inny konflikt"
+      },
+      "actions": {
+        "detected": "Wykryto",
+        "staffResolved": "Rozwiązano przez personel",
+        "disputeOpened": "Otwarto spór",
+        "disputeWon": "Wygrano spór",
+        "disputeLost": "Przegrano spór",
+        "payoutFailed": "Wypłata nie powiodła się",
+        "payoutPaid": "Wypłata zrealizowana"
       }
     },
     "refund": {

@@ -1223,6 +1223,15 @@
         "payout_failed": "Payout failed",
         "dispute_opened": "Dispute opened",
         "other": "Other conflict"
+      },
+      "actions": {
+        "detected": "Detected",
+        "staffResolved": "Resolved by staff",
+        "disputeOpened": "Dispute opened",
+        "disputeWon": "Dispute won",
+        "disputeLost": "Dispute lost",
+        "payoutFailed": "Payout failed",
+        "payoutPaid": "Payout paid"
       }
     },
     "refund": {

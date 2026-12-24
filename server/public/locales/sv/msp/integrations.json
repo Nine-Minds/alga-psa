@@ -1252,7 +1252,21 @@
           "tenants": "Klientorganisationer: {{processed}}/{{total}} · Lyckade: {{success}} · Misslyckade: {{failed}}",
           "timing": "Startad {{started}} · Slutförd {{completed}}"
         },
-        "title": "Senaste synkroniseringskörningar"
+        "title": "Senaste synkroniseringskörningar",
+        "runTypes": {
+          "initial": "Första synkroniseringen",
+          "allTenants": "Alla klientorganisationer",
+          "singleTenant": "En klientorganisation",
+          "preflight": "Förkontroll"
+        },
+        "statuses": {
+          "queued": "I kö",
+          "running": "Pågår",
+          "completed": "Slutförd",
+          "partial": "Delvis slutförd",
+          "failed": "Misslyckades",
+          "skipped": "Överhoppad"
+        }
       },
       "tenantMapping": {
         "actions": {
@@ -2491,7 +2505,8 @@
           "unmappedTax": "Skattekod inte mappad",
           "skuConflict": "SKU-konflikt",
           "nameCollision": "Namnet är redan mappat",
-          "categorySkipped": "Kategori (importeras inte)"
+          "categorySkipped": "Kategori (importeras inte)",
+          "sharedItemMapping": "Delas av flera tjänster"
         },
         "result": {
           "summary": "Importen är klar: {{created}} skapade, {{updated}} uppdaterade, {{linked}} länkade, {{skipped}} överhoppade.",
@@ -2500,6 +2515,24 @@
         "errors": {
           "previewFailed": "Det gick inte att läsa in importförhandsgranskningen.",
           "executeFailed": "Importen misslyckades."
+        },
+        "fields": {
+          "serviceName": "Namn",
+          "defaultRate": "Taxa",
+          "sku": "SKU",
+          "description": "Beskrivning",
+          "cost": "Kostnad",
+          "isActive": "Aktiv"
+        },
+        "values": {
+          "yes": "Ja",
+          "no": "Nej"
+        },
+        "itemTypes": {
+          "service": "Tjänst",
+          "inventory": "Lagerartikel",
+          "nonInventory": "Ej lagerartikel",
+          "category": "Kategori"
         }
       },
       "taxCodes": {
@@ -2542,7 +2575,13 @@
           "backfillComplete_one": "Efterhämtningen av betalningar är klar: {{applied}} tillämpade, {{alreadyPaid}} redan betalda, {{count}} fel.",
           "backfillComplete_other": "Efterhämtningen av betalningar är klar: {{applied}} tillämpade, {{alreadyPaid}} redan betalda, {{count}} fel.",
           "reviewTitle": "Behöver granskas ({{count}}) – inte länkade automatiskt",
-          "reviewDescription": "Dessa kandidater har tvetydiga träffar. Granska dem manuellt i QuickBooks."
+          "reviewDescription": "Dessa kandidater har tvetydiga träffar. Granska dem manuellt i QuickBooks.",
+          "reasons": {
+            "docNumberCollision": "Flera QuickBooks-fakturor använder detta nummer",
+            "totalMismatch": "Totalbeloppen stämmer inte överens",
+            "customerMismatch": "Kunderna stämmer inte överens",
+            "other": "Behöver kontrolleras manuellt"
+          }
         },
         "goLive": {
           "completeFailed": "Det gick inte att slutföra guiden.",

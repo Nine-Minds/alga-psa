@@ -1060,7 +1060,34 @@
         "failed": "⟦Ƒȧīŀḗḓ⟧",
         "canceled": "⟦Ƈȧƞƈḗŀḗḓ⟧"
       },
-      "payoutSummary": "⟦{{payoutId}} · {{status}} · Ƞḗŧ {{amount}} ({{date}})⟧"
+      "payoutSummary": "⟦{{payoutId}} · {{status}} · Ƞḗŧ {{amount}} ({{date}})⟧",
+      "eventStatuses": {
+        "inFlight": "⟦Īƞ ƥřȯɠřḗşş⟧",
+        "succeeded": "⟦Şŭƈƈḗḗḓḗḓ⟧",
+        "sent": "⟦Şḗƞŧ⟧",
+        "delivered": "⟦Ḓḗŀīṽḗřḗḓ⟧",
+        "delayed": "⟦Ḓḗŀȧẏḗḓ⟧",
+        "bounced": "⟦Ɓȯŭƞƈḗḓ⟧",
+        "reserved": "⟦Řḗşḗřṽḗḓ⟧",
+        "confirmed": "⟦Ƈȯƞƒīřḿḗḓ⟧",
+        "released": "⟦Řḗŀḗȧşḗḓ⟧",
+        "expired": "⟦Ḗẋƥīřḗḓ⟧",
+        "processing": "⟦Ƥřȯƈḗşşīƞɠ⟧",
+        "settled": "⟦Şḗŧŧŀḗḓ⟧",
+        "returned": "⟦Řḗŧŭřƞḗḓ⟧",
+        "refunded": "⟦Řḗƒŭƞḓḗḓ⟧",
+        "open": "⟦Ȯƥḗƞ⟧",
+        "opened": "⟦Ȯƥḗƞḗḓ⟧",
+        "won": "⟦Ẇȯƞ⟧",
+        "lost": "⟦Ŀȯşŧ⟧",
+        "resolved": "⟦Řḗşȯŀṽḗḓ⟧"
+      },
+      "feeKinds": {
+        "processing": "⟦Ƥřȯƈḗşşīƞɠ ƒḗḗ⟧",
+        "return": "⟦Řḗŧŭřƞ ƒḗḗ⟧",
+        "dispute": "⟦Ḓīşƥŭŧḗ ƒḗḗ⟧",
+        "payout": "⟦Ƥȧẏȯŭŧ ƒḗḗ⟧"
+      }
     },
     "acceptTaxDialog": {
       "title": "⟦Ȧƈƈḗƥŧ {{provider}} ŧȧẋ⟧",
@@ -1980,6 +2007,12 @@
           "shaping": "⟦Şħȧƥīƞɠ ƒȧīŀḗḓ.⟧"
         },
         "severities": {
+          "error": "⟦Ḗřřȯř⟧"
+        },
+        "statuses": {
+          "idle": "⟦Ẇȧīŧīƞɠ⟧",
+          "running": "⟦Řŭƞƞīƞɠ⟧",
+          "success": "⟦Şŭƈƈḗşş⟧",
           "error": "⟦Ḗřřȯř⟧"
         }
       },
@@ -3278,7 +3311,9 @@
       "operations": {
         "advancedPredicate": "⟦Ȧḓṽȧƞƈḗḓ ƥřḗḓīƈȧŧḗ⟧",
         "groupBy": "⟦Ɠřȯŭƥ ƀẏ {{field}}⟧",
-        "readOnly": "⟦Ƥřḗşḗřṽḗḓ řḗȧḓ-ȯƞŀẏ īƞ Ṽ1⟧"
+        "readOnly": "⟦Ƥřḗşḗřṽḗḓ řḗȧḓ-ȯƞŀẏ īƞ Ṽ1⟧",
+        "unnamedField": "⟦ƒīḗŀḓ⟧",
+        "allRows": "⟦řȯẇş⟧"
       },
       "operationTypes": {
         "filter": "⟦Ƒīŀŧḗř⟧",
@@ -3351,6 +3386,10 @@
         "emptyConfigure": "⟦Ƈȯƞƒīɠŭřḗ ŧħḗ şȯŭřƈḗ, ȯŭŧƥŭŧ ƀīƞḓīƞɠ, ȧƞḓ ȯƥḗřȧŧīȯƞş ŧȯ ƥřḗṽīḗẇ ŧřȧƞşƒȯřḿḗḓ řȯẇş.⟧",
         "emptyNoData": "⟦Ƈħȯȯşḗ ƥřḗṽīḗẇ ḓȧŧȧ ŧȯ īƞşƥḗƈŧ ŧřȧƞşƒȯřḿḗḓ ȯŭŧƥŭŧ.⟧",
         "previewFailed": "⟦Ŧřȧƞşƒȯřḿş ƥřḗṽīḗẇ ƒȧīŀḗḓ.⟧"
+      },
+      "valuePreview": {
+        "items_one": "⟦[{{count}} īŧḗḿ]⟧",
+        "items_other": "⟦[{{count}} īŧḗḿş]⟧"
       }
     },
     "tableEditor": {

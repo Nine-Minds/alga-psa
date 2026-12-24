@@ -1223,6 +1223,15 @@
         "payout_failed": "Falha no repasse",
         "dispute_opened": "Contestação aberta",
         "other": "Outro conflito"
+      },
+      "actions": {
+        "detected": "Detectado",
+        "staffResolved": "Resolvido pela equipe",
+        "disputeOpened": "Contestação aberta",
+        "disputeWon": "Contestação ganha",
+        "disputeLost": "Contestação perdida",
+        "payoutFailed": "Falha no repasse",
+        "payoutPaid": "Repasse realizado"
       }
     },
     "refund": {
