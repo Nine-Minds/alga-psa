@@ -1,0 +1,702 @@
+/**
+ * What comes back from Salesbuildr, end to end: the emulator sends a webhook to
+ * the real route over HTTP, the job the worker runs reads the record, and the
+ * job the web app runs writes it to a real migrated database.
+ *
+ * Only the session, the permission kernel, the job runner and the event bus are
+ * replaced. Queued jobs are run by the test, the way the two processes do.
+ */
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { randomUUID } from 'node:crypto';
+import type { Knex } from 'knex';
+import { registerJobRunnerAccessor } from '@alga-psa/core/jobRunnerAccessor';
+import { tenantDb } from '@alga-psa/db';
+import { EmulatorHost } from '@alga-psa/emulator-host';
+import salesbuildr, { SALESBUILDR_DEFAULT_API_KEY, sendEvent, type SalesbuildrEmulatorCore } from '@alga-psa/emulator-salesbuildr';
+import { registerOpportunityCloseGate } from '@alga-psa/opportunities/lib/closeGates';
+import { createTestDbConnection } from '@main-test-utils/dbConfig';
+
+const h = vi.hoisted(() => ({
+  db: null as unknown as Knex,
+  secrets: new Map<string, string>(),
+  denied: new Set<string>(),
+  queued: [] as Array<{ name: string; data: any }>,
+  gate: null as string | null,
+}));
+const scheduleJob = async (name: string, data: any) => { h.queued.push({ name, data }); return { jobId: randomUUID(), externalId: null }; };
+
+vi.mock('@alga-psa/db', async () => {
+  const actual = await vi.importActual<typeof import('@alga-psa/db')>('@alga-psa/db');
+  return {
+    ...actual,
+    createTenantKnex: async (tenant?: string) => ({ knex: h.db, tenant: tenant ?? null }),
+    getUserWithRoles: async (userId: string, tenant: string) => ({ ...await h.db('users').where({ tenant, user_id: userId }).first(), roles: [] }),
+  };
+});
+vi.mock('@alga-psa/db/admin', () => ({ getAdminConnection: async () => h.db }));
+vi.mock('@alga-psa/core/secrets', () => ({
+  getSecretProviderInstance: async () => ({
+    getAppSecret: async () => undefined,
+    getTenantSecret: async (_tenant: string, name: string) => h.secrets.get(name),
+    setTenantSecret: async (_tenant: string, name: string, value: string | null) => {
+      if (value === null) h.secrets.delete(name);
+      else h.secrets.set(name, value);
+    },
+  }),
+}));
+vi.mock('@alga-psa/auth', () => ({ withAuth: (handler: any) => handler }));
+vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async (_user: unknown, resource: string, verb: string) => !h.denied.has(`${resource}:${verb}`) }));
+vi.mock('server/src/lib/tier-gating/assertTierAccess', () => ({ assertTierAccess: async () => undefined }));
+vi.mock('server/src/lib/jobs/initializeJobRunner', () => ({
+  initializeJobRunner: async () => ({ scheduleJob, scheduleRecurringJob: async () => ({ jobId: randomUUID(), externalId: 'schedule' }), cancelJob: async () => true }),
+}));
+vi.mock('@alga-psa/event-bus/publishers', () => ({
+  publishEvent: vi.fn(async () => undefined), publishWorkflowEvent: vi.fn(async () => undefined), publishBuiltWorkflowPayload: vi.fn(async () => undefined),
+}));
+
+const actions = await import('../../lib/actions/integrations/salesbuildrActions') as unknown as Record<string, (...args: any[]) => Promise<any>>;
+const { runSalesbuildrSyncJob } = await import('@alga-psa/ee-salesbuildr/lib/job');
+const { applySalesbuildrInbound } = await import('../../lib/integrations/salesbuildr/applyInbound');
+const { POST } = await import('../../app/api/webhooks/salesbuildr/route');
+
+const HOST = 'https://wonderland.salesbuildr.com';
+const id = () => randomUUID();
+
+let host: EmulatorHost;
+let core: SalesbuildrEmulatorCore;
+let db: Knex;
+let receiver: http.Server;
+let receiverUrl: string;
+let previousBase: string | undefined;
+let tenant: string;
+/** Turns the features on, so everything automatic is recorded as this user. */
+let owner: any;
+/** Another admin, who only answers the conflicts. */
+let chooser: any;
+let boardId: string;
+let serviceTypeId: string;
+let stages: Record<'identified' | 'proposed' | 'verbal' | 'unmapped', string>;
+
+const table = (name: string) => tenantDb(db, tenant).table(name);
+const as = async (user: any, name: string, ...args: any[]) => {
+  const result = await actions[name](user, { tenant }, ...args);
+  if (!result.success) throw new Error(`${name}: ${result.error} ${result.detail ?? ''}`);
+  return result.data;
+};
+const call = (name: string, ...args: any[]) => as(owner, name, ...args);
+
+/** Runs what is queued until nothing is left, as the worker and the web app would. */
+async function drain(): Promise<void> {
+  for (let guard = 0; h.queued.length > 0; guard += 1) {
+    if (guard > 20) throw new Error(`Jobs keep queueing: ${JSON.stringify(h.queued)}`);
+    const { name, data } = h.queued.shift()!;
+    if (name === 'salesbuildr-apply') await applySalesbuildrInbound(data);
+    else expect(await runSalesbuildrSyncJob(data, { executionId: id(), attempt: 1 })).toMatchObject({ outcome: 'completed' });
+  }
+}
+/** One scheduled run and everything that follows from it. */
+async function run(): Promise<any> {
+  core.requests.length = 0;
+  const { integration_id } = await table('salesbuildr_integrations').first('integration_id');
+  const result = await runSalesbuildrSyncJob({ tenantId: tenant, integrationId: integration_id }, { executionId: id(), attempt: 1 });
+  await drain();
+  return result;
+}
+const opportunityWrites = () => core.requests.filter((request) => request.method !== 'GET' && request.path.startsWith('/opportunity'));
+const link = (entity: string, algaId: string) => table('tenant_external_entity_mappings')
+  .where({ integration_type: 'salesbuildr', alga_entity_type: entity, alga_entity_id: algaId }).first();
+
+async function addClient(name: string) {
+  const clientId = id();
+  await table('clients').insert({ tenant, client_id: clientId, client_name: name, billing_cycle: 'monthly' });
+  return clientId;
+}
+async function addProduct(name: string, sku: string, rate: number) {
+  const serviceId = id();
+  await table('service_catalog').insert({
+    tenant, service_id: serviceId, service_name: name, sku, item_kind: 'product', billing_method: 'usage', custom_service_type_id: serviceTypeId,
+    unit_of_measure: 'each', default_rate: rate, cost: 5000, cost_currency: 'USD', is_active: true,
+  });
+  await table('service_prices').insert({ tenant, service_id: serviceId, currency_code: 'USD', rate, effective_date: '1970-01-01', display_order: 0 });
+  return serviceId;
+}
+async function addOpportunity(clientId: string, title: string, patch: Record<string, unknown> = {}) {
+  const opportunityId = id();
+  await table('opportunities').insert({
+    tenant, opportunity_id: opportunityId, opportunity_number: `OPP-${opportunityId.slice(0, 8)}`, client_id: clientId, title, opportunity_type: 'project',
+    owner_id: owner.user_id, created_by: owner.user_id, currency_code: 'USD', last_activity_at: new Date(), mrr_cents: 1000, nrr_cents: 50000, ...patch,
+  });
+  return opportunityId;
+}
+const opportunity = async (opportunityId: string) => {
+  const row = await table('opportunities').where({ opportunity_id: opportunityId }).first();
+  return { ...row, mrr_cents: Number(row.mrr_cents), nrr_cents: Number(row.nrr_cents), hardware_cents: Number(row.hardware_cents) };
+};
+const remoteOf = (opportunityId: string) => core.findByExt('opportunity', `alga-${opportunityId}`)!;
+const remoteId = async (entity: string, algaId: string): Promise<string> => (await link(entity, algaId)).external_entity_id;
+const changeAlga = (opportunityId: string, patch: Record<string, unknown>) => table('opportunities').where({ opportunity_id: opportunityId }).update({ updated_at: new Date(), ...patch });
+const changeRemote = (opportunityId: string, patch: Record<string, unknown>) => core.patch('opportunity', remoteOf(opportunityId).id, patch);
+
+/** Connected, set up, and with the features turned on. */
+async function start(features: { intake?: Record<string, unknown>; opportunities?: Record<string, unknown> } = {}) {
+  await call('saveSalesbuildrConnectionAction', { host: HOST, apiKey: SALESBUILDR_DEFAULT_API_KEY });
+  await call('testSalesbuildrConnection');
+  const { settings } = await call('getSalesbuildrStatus');
+  const stageMap = { identified: stages.identified, proposed: stages.proposed, verbal: stages.verbal };
+  await call('saveSalesbuildrSettingsAction', {
+    ...settings, defaultCategoryId: [...core.categories.keys()][0],
+    intake: { ...settings.intake, enabled: true, ...features.intake },
+    opportunities: { ...settings.opportunities, enabled: true, stageMap, ...features.opportunities },
+  });
+  h.queued.length = 0;
+  await run();
+  await call('finishSalesbuildrSetup');
+  h.queued.length = 0;
+  await run();
+}
+async function connectWebhook() {
+  const { webhook } = await call('getSalesbuildrStatus');
+  const { secret } = await call('getSalesbuildrWebhookSecret');
+  return core.setWebhook({ id: 'hook', url: receiverUrl, headers: { [webhook.header]: secret }, subscribedEvents: webhook.events });
+}
+async function order(quoteId: string) {
+  return sendEvent(core, 'quote.ordered', 'quote', core.orderQuote(quoteId, { name: 'Alice Liddell', email: 'alice@wonderland.test' }));
+}
+const orders = async () => (await call('listSalesbuildrOrders', {})).rows;
+const orderOf = async (quoteId: string) => (await orders()).find((row: any) => row.externalId === quoteId);
+
+beforeAll(async () => {
+  db = await createTestDbConnection();
+  h.db = db;
+  registerJobRunnerAccessor(async () => ({ scheduleJob }));
+  registerOpportunityCloseGate({ id: 'test', canClose: async () => (h.gate ? { ok: false, reason: h.gate } : { ok: true }) });
+  host = new EmulatorHost({ emulators: [salesbuildr], controlPort: 0, ports: { salesbuildr: 0 } });
+  const started = await host.start();
+  core = host.instance('salesbuildr').core as SalesbuildrEmulatorCore;
+  previousBase = process.env.SALESBUILDR_API_BASE_URL;
+  process.env.SALESBUILDR_API_BASE_URL = `http://127.0.0.1:${started.ports.salesbuildr}`;
+
+  owner = await db('users').where({ user_type: 'internal', is_inactive: false }).first();
+  tenant = owner.tenant;
+  chooser = { ...owner, user_id: id(), username: 'chooser@example.test', email: 'chooser@example.test' };
+  await table('users').insert({
+    tenant, user_id: chooser.user_id, username: chooser.username, email: chooser.email, hashed_password: 'x', user_type: 'internal', first_name: 'Cheshire', last_name: 'Cat', is_inactive: false,
+  });
+  await db('tenants').where({ tenant }).update({ plan: 'pro' });
+  serviceTypeId = (await table('service_types').first('id')).id;
+  boardId = (await table('statuses').where({ status_type: 'ticket', is_default: true }).whereNotNull('board_id').first('board_id')).board_id;
+
+  receiver = http.createServer((req, res) => {
+    const chunks: Buffer[] = [];
+    req.on('data', (chunk) => chunks.push(chunk));
+    req.on('end', async () => {
+      const answer = await POST(new Request(`http://receiver.test${req.url}`, { method: 'POST', headers: req.headers as Record<string, string>, body: Buffer.concat(chunks) }));
+      res.statusCode = answer.status;
+      res.end(await answer.text());
+    });
+  });
+  await new Promise<void>((resolve) => { receiver.listen(0, '127.0.0.1', resolve); });
+  receiverUrl = `http://127.0.0.1:${(receiver.address() as AddressInfo).port}/api/webhooks/salesbuildr?tenant=${tenant}`;
+}, 300_000);
+
+afterAll(async () => {
+  if (previousBase === undefined) delete process.env.SALESBUILDR_API_BASE_URL;
+  else process.env.SALESBUILDR_API_BASE_URL = previousBase;
+  await host?.stop();
+  await new Promise((resolve) => { receiver ? receiver.close(resolve) : resolve(null); });
+  await db?.destroy();
+});
+
+beforeEach(async () => {
+  core.reset();
+  core.clear();
+  core.createCategory({ name: 'Hardware' });
+  stages = {
+    identified: core.createStage({ name: 'Qualification' }).id, proposed: core.createStage({ name: 'Proposal' }).id,
+    verbal: core.createStage({ name: 'Negotiation' }).id, unmapped: core.createStage({ name: 'On hold' }).id,
+  };
+  h.secrets.clear();
+  h.denied.clear();
+  h.queued.length = 0;
+  h.gate = null;
+  await table('quotes').update({ opportunity_id: null });
+  for (const name of ['tenant_external_entity_mappings', 'salesbuildr_inbound_records', 'salesbuildr_integrations', 'opportunity_evidence', 'opportunities']) {
+    await table(name).delete();
+  }
+}, 60_000);
+
+describe('ordered quotes', () => {
+  /** A client, two products and an opportunity on both sides, and a quote for them. */
+  async function wonderland(features: Parameters<typeof start>[0] = {}) {
+    const suffix = id().slice(0, 8);
+    const client = await addClient(`Wonderland ${suffix}`);
+    const dock = await addProduct(`Dock ${suffix}`, `DOCK-${suffix}`, 18000);
+    const care = await addProduct(`Care ${suffix}`, `CARE-${suffix}`, 4500);
+    const deal = await addOpportunity(client, `Tea party ${suffix}`);
+    await start(features);
+    const quote = core.seed('quote', {
+      number: `Q-${suffix}`, title: 'Tea party', companyId: await remoteId('client', client), opportunityId: remoteOf(deal).id, poNumber: 'PO-77',
+      items: [
+        { productId: await remoteId('service', dock), quantity: 3, price: 180 },
+        { name: 'On-site installation', price: 350, cost: 200, quantity: 1 },
+        { productId: await remoteId('service', care), quantity: 2, price: 45, term: 'month' },
+      ],
+    });
+    return { client, dock, care, deal, quoteId: quote.id };
+  }
+
+  it('turns a delivered order into an accepted quote, a sales order, a draft contract and a won deal', async () => {
+    const { client, dock, care, deal, quoteId } = await wonderland();
+    await connectWebhook();
+    expect(await order(quoteId)).toMatchObject([{ status: 200, outcome: 'delivered' }]);
+    expect(h.queued).toMatchObject([{ name: 'salesbuildr-sync', data: { trigger: 'webhook' } }]);
+    await drain();
+
+    const row = await orderOf(quoteId);
+    expect(row).toMatchObject({ status: 'imported', error: null, result: { warnings: [], not_done: [], products_created: 0 } });
+    expect(await table('quotes').where({ quote_id: row.result.quote_id }).first()).toMatchObject({ client_id: client, po_number: 'PO-77', created_by: owner.user_id, opportunity_id: deal });
+    expect(await table('quote_items').where({ quote_id: row.result.quote_id })).toHaveLength(3);
+    const lines = await table('sales_order_lines').where({ so_id: row.result.so_id });
+    expect(lines.map((line) => [line.service_id, Number(line.quantity_ordered), Number(line.unit_price)])).toEqual([[dock, 3, 18000]]);
+    expect(await table('contracts').where({ contract_id: row.result.contract_id }).first()).toMatchObject({ status: 'draft' });
+    expect(await table('contract_line_services').whereIn('contract_line_id', table('contract_lines').where({ contract_id: row.result.contract_id }).select('contract_line_id')).pluck('service_id')).toEqual([care]);
+    expect(await opportunity(deal)).toMatchObject({ status: 'won' });
+    expect(await call('getSalesbuildrStatus')).toMatchObject({ webhook: { enabled: true, lastEvent: 'quote.ordered' } });
+
+    // The next run tells Salesbuildr, whose own events about it change nothing here.
+    await run();
+    expect(core.syncStates.get(`quote/${quoteId}`)).toEqual({ state: 'ok', error: '', externalIdentifier: `alga-${row.result.quote_id}` });
+    expect(remoteOf(deal).statusId).toBe('won');
+    await vi.waitFor(() => expect(core.deliveries.filter((entry) => entry.event === 'opportunity.status_changed')).toHaveLength(1));
+    await drain();
+    core.requests.length = 0;
+    await run();
+    expect(core.requests.filter((request) => request.method !== 'GET')).toEqual([]);
+  });
+
+  it('puts the products of an order on a new ticket when set so', async () => {
+    const { client, dock, deal, quoteId } = await wonderland({ intake: { oneTimeProducts: 'ticket_materials', ticketBoardId: boardId, recurringLines: 'none', winOpportunity: false } });
+    core.orderQuote(quoteId);
+    await run();
+    const row = await orderOf(quoteId);
+    expect(row).toMatchObject({ status: 'imported', result: { so_id: null, contract_id: null, materials: 1 } });
+    expect(await opportunity(deal)).toMatchObject({ status: 'open' });
+    const [ticket] = await table('tickets').where({ client_id: client });
+    expect(ticket).toMatchObject({ ticket_id: row.result.ticket_id, board_id: boardId, title: `${row.number}: Tea party` });
+    expect(await table('ticket_materials').where({ ticket_id: ticket.ticket_id })).toMatchObject([{ service_id: dock, quantity: 3 }]);
+  });
+
+  it('imports an order once, however often it is announced or found', async () => {
+    const { client, quoteId } = await wonderland();
+    await connectWebhook();
+    await order(quoteId);
+    await order(quoteId);
+    await drain();
+    await order(quoteId);
+    await drain();
+    await run();
+    expect(await table('quotes').where({ client_id: client })).toHaveLength(1);
+    expect(await table('sales_orders').where({ client_id: client })).toHaveLength(1);
+    expect(await orders()).toHaveLength(1);
+  });
+
+  it('finds an order whose webhook never arrived, and waits for one that is only approved', async () => {
+    const { client, quoteId } = await wonderland();
+    await connectWebhook();
+    core.patch('quote', quoteId, { status: 'approved', approvedAt: new Date().toISOString() });
+    await run();
+    expect(await orders()).toEqual([]);
+    core.dropDeliveries = 1;
+    expect(await order(quoteId)).toMatchObject([{ outcome: 'dropped' }]);
+    expect(h.queued).toEqual([]);
+    await run();
+    expect(await orderOf(quoteId)).toMatchObject({ status: 'imported' });
+    expect(await table('quotes').where({ client_id: client })).toHaveLength(1);
+  });
+
+  it('learns from a webhook what this account calls an ordered quote', async () => {
+    const { quoteId } = await wonderland();
+    core.configure({ orderedStatus: 'purchased' });
+    await connectWebhook();
+    const missed = core.seed('quote', { ...core.get('quote', quoteId), id: 'quo-missed', number: 'Q-missed' });
+    core.orderQuote(missed.id);
+    await run();
+    expect(await orders()).toEqual([]);
+    await order(quoteId);
+    await drain();
+    expect((await orders()).map((row: any) => row.status)).toEqual(['imported', 'imported']);
+  });
+
+  it('refuses a delivery with the wrong secret and keeps nothing of it', async () => {
+    const { quoteId } = await wonderland();
+    const hook = await connectWebhook();
+    hook.headers = Object.fromEntries(Object.keys(hook.headers).map((name) => [name, 'off-with-his-head']));
+    hook.retryAttempts = 0;
+    expect(await order(quoteId)).toMatchObject([{ status: 401, outcome: 'refused' }]);
+    expect([h.queued, await table('salesbuildr_inbound_records').where({ kind: 'quote' })]).toEqual([[], []]);
+    expect((await call('getSalesbuildrStatus')).webhook).toMatchObject({ lastReceivedAt: null, lastRefusedAt: expect.any(String) });
+  });
+
+  it('names an unknown company or product, on both screens, and imports after the fix', async () => {
+    const { client, quoteId } = await wonderland();
+    const stranger = core.seed('company', { name: 'Looking Glass Ltd', type: 'customer' });
+    const unknown = core.seed('product', { name: 'Vorpal sword', mpn: 'SNICKER-SNACK', listed: true });
+    const foreign = core.seed('quote', { ...core.get('quote', quoteId), id: 'quo-foreign', companyId: stranger.id, opportunityId: null });
+    const odd = core.seed('quote', { ...core.get('quote', quoteId), id: 'quo-odd', opportunityId: null, items: [{ productId: unknown.id, quantity: 1, price: 9 }] });
+    core.orderQuote(foreign.id);
+    core.orderQuote(odd.id);
+    await run();
+    expect(await orderOf(foreign.id)).toMatchObject({ status: 'attention', error: { code: 'unknown_company', detail: 'Looking Glass Ltd' } });
+    expect(await orderOf(odd.id)).toMatchObject({ status: 'attention', error: { code: 'unknown_product' } });
+    expect(await table('quotes').where({ client_id: client })).toEqual([]);
+    await run();
+    expect(core.syncStates.get('quote/quo-foreign')).toMatchObject({ state: 'error', error: expect.stringContaining('Looking Glass Ltd') });
+    expect(core.syncStates.get('quote/quo-odd')).toMatchObject({ state: 'error' });
+
+    const other = await addClient(`Glass ${id().slice(0, 8)}`);
+    await run();
+    await call('decideSalesbuildrRecord', { entity: 'client', algaId: other, decision: { type: 'link', externalId: stranger.id, externalName: 'Looking Glass Ltd' } });
+    await run();
+    h.queued.length = 0;
+    await call('retrySalesbuildrOrder', { externalId: foreign.id });
+    await drain();
+    expect(await orderOf(foreign.id)).toMatchObject({ status: 'imported' });
+    await call('ignoreSalesbuildrOrder', { externalId: odd.id });
+    expect((await call('getSalesbuildrStatus')).orders.attention).toBe(0);
+    await run();
+    expect(core.syncStates.get('quote/quo-foreign')).toMatchObject({ state: 'ok' });
+  });
+
+  it('holds orders when their owner has left, until another admin saves the settings', async () => {
+    const { quoteId } = await wonderland();
+    await table('users').where({ user_id: owner.user_id }).update({ is_inactive: true });
+    try {
+      core.orderQuote(quoteId);
+      await run();
+      expect(await orderOf(quoteId)).toMatchObject({ status: 'attention', error: { code: 'no_acting_user' } });
+      const { settings, users } = await as(chooser, 'getSalesbuildrStatus');
+      expect(users.intake).toMatchObject({ usable: false });
+      await as(chooser, 'saveSalesbuildrSettingsAction', settings);
+      h.queued.length = 0;
+      await as(chooser, 'retrySalesbuildrOrder', { externalId: quoteId });
+      await drain();
+      const row = await orderOf(quoteId);
+      expect(row).toMatchObject({ status: 'imported' });
+      expect(await table('quotes').where({ quote_id: row.result.quote_id }).first()).toMatchObject({ created_by: chooser.user_id });
+    } finally {
+      await table('users').where({ user_id: owner.user_id }).update({ is_inactive: false });
+    }
+  });
+
+  it('keeps what it has read when a run is cut short', async () => {
+    const { dock } = await wonderland();
+    const cursors = async () => (await table('salesbuildr_integrations').first('cursors')).cursors;
+    await run();
+    const before = await cursors();
+    expect(before).toEqual({ incoming: { approvedFrom: expect.any(String), opportunitiesFrom: expect.any(String) } });
+    await table('service_prices').where({ service_id: dock }).update({ rate: 19000 });
+    core.armFault({ operation: 'PUT /product/:id', status: 401, message: 'Unauthorized', retryAfterSeconds: null, loseResponse: false, remaining: 1 });
+    expect(await run()).toMatchObject({ outcome: 'failed', reason: 'unauthorized' });
+    expect(await cursors()).toEqual({ incoming: { approvedFrom: expect.any(String), opportunitiesFrom: before.incoming.opportunitiesFrom }, resume: expect.objectContaining({ phase: 'service' }) });
+    await run();
+    expect(await cursors()).not.toHaveProperty('resume');
+  });
+
+  it('imports nothing while the setting is off, and nothing ordered before it was on', async () => {
+    const { client, quoteId } = await wonderland({ intake: { enabled: false } });
+    await connectWebhook();
+    await order(quoteId);
+    await drain();
+    await run();
+    expect(await orders()).toEqual([]);
+    const { settings } = await call('getSalesbuildrStatus');
+    await call('saveSalesbuildrSettingsAction', { ...settings, intake: { ...settings.intake, enabled: true } });
+    await run();
+    expect(await table('quotes').where({ client_id: client })).toEqual([]);
+  });
+});
+
+describe('opportunities in step', () => {
+  async function deal(patch: Record<string, unknown> = {}, features: Parameters<typeof start>[0] = {}) {
+    const client = await addClient(`Tea ${id().slice(0, 8)}`);
+    const opportunityId = await addOpportunity(client, 'Croquet lawn', patch);
+    await start({ intake: { enabled: false }, ...features });
+    return { client, opportunityId };
+  }
+
+  it('creates it in Salesbuildr, then carries each side\'s change across once', async () => {
+    const { opportunityId } = await deal({ hardware_cents: 20000 });
+    expect(remoteOf(opportunityId)).toMatchObject({ name: 'Croquet lawn', pipelineStageId: stages.identified, monthlyRevenue: 10, onetimeRevenue: 700 });
+    await connectWebhook();
+
+    await changeAlga(opportunityId, { stage: 'proposed' });
+    await run();
+    expect(remoteOf(opportunityId).pipelineStageId).toBe(stages.proposed);
+    expect(opportunityWrites()).toHaveLength(1);
+    // Our own write is announced back to us and changes nothing.
+    await vi.waitFor(() => expect(core.deliveries).toMatchObject([{ event: 'opportunity.updated', outcome: 'delivered' }]));
+    core.requests.length = 0;
+    await drain();
+    expect(opportunityWrites()).toEqual([]);
+
+    const changed = changeRemote(opportunityId, { pipelineStageId: stages.verbal, onetimeRevenue: 500.5, monthlyRevenue: 25 });
+    await sendEvent(core, changed.event, 'opportunity', changed.record, changed.metadata);
+    await drain();
+    // The hardware share stays; the rest of the one-time amount moves.
+    expect(await opportunity(opportunityId)).toMatchObject({ stage: 'verbal', mrr_cents: 2500, nrr_cents: 30050, hardware_cents: 20000 });
+    expect(await table('opportunity_evidence').where({ opportunity_id: opportunityId, checkpoint: 'verbal' }).first()).toMatchObject({ recorded_by: owner.user_id });
+    await run();
+    expect(opportunityWrites()).toEqual([]);
+  });
+
+  it('wins in either direction, and takes a loss over with its reason in the notes', async () => {
+    const { client, opportunityId: ours } = await deal();
+    const theirs = await addOpportunity(client, 'Rose painting');
+    const lost = await addOpportunity(client, 'Flamingo lease');
+    await run();
+    await changeAlga(ours, { status: 'won', stage: 'won' });
+    changeRemote(theirs, { statusId: 'won' });
+    changeRemote(lost, { statusId: 'lost', lossReason: { id: 'l1', name: 'price' }, lossReasonDetails: 'Hedgehogs were cheaper.' });
+    await run();
+    expect(remoteOf(ours).statusId).toBe('won');
+    expect(await opportunity(theirs)).toMatchObject({ status: 'won', won_at: expect.any(Date) });
+    expect(await opportunity(lost)).toMatchObject({ status: 'lost', loss_reason: 'other', loss_notes: 'price\nHedgehogs were cheaper.' });
+    await run();
+    expect(opportunityWrites()).toEqual([]);
+  });
+
+  it('creates an opportunity that starts in Salesbuildr, for a linked company only', async () => {
+    const { client } = await deal();
+    const born = core.seed('opportunity', { name: 'Caterpillar lounge', companyId: await remoteId('client', client), pipelineStageId: stages.proposed, monthlyRevenue: 12, onetimeRevenue: 99.99 });
+    core.seed('opportunity', { name: 'Nobody', companyId: core.seed('company', { name: 'Unlinked' }).id });
+    await run();
+    const [created, ...rest] = await table('opportunities').where({ title: 'Caterpillar lounge' });
+    expect(rest).toEqual([]);
+    expect(created).toMatchObject({ client_id: client, status: 'open', stage: 'proposed', owner_id: owner.user_id });
+    expect([Number(created.mrr_cents), Number(created.nrr_cents)]).toEqual([1200, 9999]);
+    expect(await table('opportunities').where({ title: 'Nobody' })).toEqual([]);
+    await run();
+    expect(core.records.opportunity.get(born.id)!.externalIdentifier).toBe(`alga-${created.opportunity_id}`);
+    await run();
+    expect(opportunityWrites()).toEqual([]);
+    expect(await table('opportunities').where({ title: 'Caterpillar lounge' })).toHaveLength(1);
+  });
+
+  it('sends every field to an account that clears what an update leaves out', async () => {
+    const { opportunityId } = await deal();
+    core.configure({ opportunityWritesClearOmitted: true });
+    await changeAlga(opportunityId, { title: 'Croquet field' });
+    await run();
+    expect(remoteOf(opportunityId)).toMatchObject({ name: 'Croquet field', pipelineStageId: stages.identified, monthlyRevenue: 10, onetimeRevenue: 500 });
+    expect(await opportunity(opportunityId)).toMatchObject({ stage: 'identified', mrr_cents: 1000, nrr_cents: 50000 });
+    await changeAlga(opportunityId, { title: 'Croquet court' });
+    await run();
+    expect(opportunityWrites()).toHaveLength(1);
+    expect((await link('opportunity', opportunityId)).sync_status).toBe('synced');
+  });
+
+  it('lets the side with an accepted quote decide the amounts, and asks nobody', async () => {
+    const { opportunityId } = await deal();
+    await changeAlga(opportunityId, { mrr_cents: 7700, values_locked_by_quote: true });
+    changeRemote(opportunityId, { monthlyRevenue: 1 });
+    await run();
+    expect(remoteOf(opportunityId).monthlyRevenue).toBe(77);
+    changeRemote(opportunityId, { useQuoteTotals: true, monthlyRevenue: 5 });
+    await run();
+    expect(await opportunity(opportunityId)).toMatchObject({ mrr_cents: 7700 });
+    expect(await link('opportunity', opportunityId)).toMatchObject({ sync_status: 'synced', metadata: { issue: 'both_quote_driven' } });
+    await changeAlga(opportunityId, { values_locked_by_quote: false, mrr_cents: 8800 });
+    await run();
+    expect(await opportunity(opportunityId)).toMatchObject({ mrr_cents: 500 });
+  });
+
+  it('leaves a stage without a counterpart alone', async () => {
+    const { opportunityId } = await deal();
+    changeRemote(opportunityId, { pipelineStageId: stages.unmapped, monthlyRevenue: 11 });
+    await run();
+    expect(await opportunity(opportunityId)).toMatchObject({ stage: 'identified', mrr_cents: 1100 });
+    expect(await link('opportunity', opportunityId)).toMatchObject({ sync_status: 'synced', metadata: { issue: 'stage_unmapped' } });
+  });
+});
+
+describe('both sides changed', () => {
+  /** AlgaPSA says proposed and 20.00 a month, Salesbuildr says verbal and 30.00. */
+  async function parked(alga: Record<string, unknown> = { stage: 'proposed', mrr_cents: 2000 }, remote?: Record<string, unknown>) {
+    const client = await addClient(`Duel ${id().slice(0, 8)}`);
+    const opportunityId = await addOpportunity(client, 'Tweedle duel');
+    await start({ intake: { enabled: false } });
+    await changeAlga(opportunityId, alga);
+    changeRemote(opportunityId, remote ?? { pipelineStageId: stages.verbal, monthlyRevenue: 30 });
+    const result = await run();
+    const { id: linkId, sync_status } = await link('opportunity', opportunityId);
+    return { opportunityId, linkId, status: sync_status, result, client };
+  }
+  const view = (linkId: string) => as(chooser, 'getSalesbuildrOpportunityConflict', { linkId });
+  async function decision(linkId: string, choices: Record<string, string>, loss?: unknown) {
+    const { items } = await view(linkId);
+    return { linkId, choices, seen: Object.fromEntries(items.filter((item: any) => item.needsChoice).map((item: any) => [item.item, item.seen])), ...(loss ? { loss } : {}) };
+  }
+  async function choose(linkId: string, choices: Record<string, string>, loss?: unknown) {
+    core.requests.length = 0;
+    await as(chooser, 'resolveSalesbuildrOpportunityConflict', await decision(linkId, choices, loss));
+    expect(h.queued).toMatchObject([{ name: 'salesbuildr-sync', data: { trigger: 'retry' } }]);
+    await drain();
+  }
+
+  it('applies changes of different items and asks nothing', async () => {
+    const { opportunityId, status } = await parked({ stage: 'proposed' }, { monthlyRevenue: 30 });
+    expect(status).toBe('synced');
+    expect(await opportunity(opportunityId)).toMatchObject({ stage: 'proposed', mrr_cents: 3000 });
+    expect(remoteOf(opportunityId)).toMatchObject({ pipelineStageId: stages.proposed, monthlyRevenue: 30 });
+  });
+
+  it('accepts the same change made on both sides', async () => {
+    const { opportunityId, status, result } = await parked({ stage: 'verbal', mrr_cents: 3000 });
+    expect([status, result.results.opportunity.conflicts ?? 0, opportunityWrites()]).toEqual(['synced', 0, []]);
+    expect(await opportunity(opportunityId)).toMatchObject({ stage: 'verbal', mrr_cents: 3000 });
+  });
+
+  it('writes to neither side when they disagree, counts it, and keeps the rest in step', async () => {
+    const { opportunityId, linkId, status, result } = await parked();
+    expect([status, result.results.opportunity.conflicts]).toEqual(['conflict', 1]);
+    const untouched = async () => {
+      expect(await opportunity(opportunityId)).toMatchObject({ stage: 'proposed', mrr_cents: 2000 });
+      expect(remoteOf(opportunityId)).toMatchObject({ pipelineStageId: stages.verbal, monthlyRevenue: 30 });
+    };
+    await untouched();
+    expect((await call('getSalesbuildrStatus')).counts.opportunity).toMatchObject({ review: 1 });
+    expect(await view(linkId)).toMatchObject({
+      alga: { stage: 'proposed', monthly: 2000 }, remote: { stage: 'Negotiation', monthly: 3000 }, changedAgain: false,
+      items: [{ item: 'progress', needsChoice: true, refusals: { alga: null, salesbuildr: null } }, { item: 'value', needsChoice: true }],
+    });
+    await changeAlga(opportunityId, { title: 'Tweedle duel, renamed' });
+    await run();
+    expect(remoteOf(opportunityId).name).toBe('Tweedle duel, renamed');
+    await untouched();
+    await run();
+    expect(opportunityWrites()).toEqual([]);
+  });
+
+  it('writes AlgaPSA\'s values to Salesbuildr when they are kept', async () => {
+    const { opportunityId, linkId } = await parked();
+    await choose(linkId, { progress: 'alga', value: 'alga' });
+    expect(remoteOf(opportunityId)).toMatchObject({ pipelineStageId: stages.proposed, monthlyRevenue: 20 });
+    const row = await link('opportunity', opportunityId);
+    expect([row.sync_status, row.metadata.conflict ?? null, row.metadata.resolution ?? null]).toEqual(['synced', null, null]);
+    await run();
+    expect(opportunityWrites()).toEqual([]);
+    expect(await opportunity(opportunityId)).toMatchObject({ stage: 'proposed', mrr_cents: 2000 });
+  });
+
+  it('writes Salesbuildr\'s values to AlgaPSA under the name of who chose', async () => {
+    const { opportunityId, linkId } = await parked();
+    await choose(linkId, { progress: 'salesbuildr', value: 'salesbuildr' });
+    expect(await opportunity(opportunityId)).toMatchObject({ stage: 'verbal', mrr_cents: 3000 });
+    expect(await table('opportunity_evidence').where({ opportunity_id: opportunityId, checkpoint: 'verbal' }).first()).toMatchObject({ recorded_by: chooser.user_id });
+    expect((await link('opportunity', opportunityId)).sync_status).toBe('synced');
+    await run();
+    expect(opportunityWrites()).toEqual([]);
+  });
+
+  it('takes a different side for each item', async () => {
+    const { opportunityId, linkId } = await parked();
+    await choose(linkId, { progress: 'alga', value: 'salesbuildr' });
+    expect(await opportunity(opportunityId)).toMatchObject({ stage: 'proposed', mrr_cents: 3000 });
+    expect(remoteOf(opportunityId)).toMatchObject({ pipelineStageId: stages.proposed, monthlyRevenue: 30 });
+    await run();
+    expect([(await link('opportunity', opportunityId)).sync_status, opportunityWrites()]).toEqual(['synced', []]);
+  });
+
+  it('leaves both as they are until one moves, then follows that one', async () => {
+    const { opportunityId, linkId } = await parked();
+    await choose(linkId, { progress: 'leave', value: 'leave' });
+    await run();
+    expect((await link('opportunity', opportunityId)).sync_status).toBe('synced');
+    expect(await opportunity(opportunityId)).toMatchObject({ stage: 'proposed', mrr_cents: 2000 });
+    expect(remoteOf(opportunityId)).toMatchObject({ pipelineStageId: stages.verbal, monthlyRevenue: 30 });
+    changeRemote(opportunityId, { monthlyRevenue: 31 });
+    await run();
+    expect(await opportunity(opportunityId)).toMatchObject({ stage: 'proposed', mrr_cents: 3100 });
+  });
+
+  it('drops a choice when a side moved after it, and asks again', async () => {
+    const { opportunityId, linkId } = await parked({ mrr_cents: 2000 }, { monthlyRevenue: 30 });
+    const stale = await decision(linkId, { value: 'salesbuildr' });
+    changeRemote(opportunityId, { monthlyRevenue: 40 });
+    await as(chooser, 'resolveSalesbuildrOpportunityConflict', stale);
+    await drain();
+    expect(await opportunity(opportunityId)).toMatchObject({ mrr_cents: 2000 });
+    expect(await view(linkId)).toMatchObject({ changedAgain: true, remote: { monthly: 4000 } });
+    // What the dialog showed before is refused outright once the page's own data is old.
+    expect(await actions.resolveSalesbuildrOpportunityConflict(chooser, { tenant }, stale)).toMatchObject({ success: false, error: 'configuration_changed' });
+    await choose(linkId, { value: 'salesbuildr' });
+    expect(await opportunity(opportunityId)).toMatchObject({ mrr_cents: 4000 });
+  });
+
+  it('refuses to reopen a deal that is closed in AlgaPSA', async () => {
+    const { opportunityId, linkId } = await parked({ status: 'won', stage: 'won' }, { pipelineStageId: stages.verbal });
+    expect((await view(linkId)).items[0]).toMatchObject({ refusals: { alga: null, salesbuildr: 'alga_closed' } });
+    expect(await actions.resolveSalesbuildrOpportunityConflict(chooser, { tenant }, await decision(linkId, { progress: 'salesbuildr' }))).toMatchObject({ success: false, error: 'invalid_settings' });
+    await choose(linkId, { progress: 'alga' });
+    expect(remoteOf(opportunityId).statusId).toBe('won');
+    expect((await link('opportunity', opportunityId)).sync_status).toBe('synced');
+  });
+
+  it('asks for the loss reason when a loss in Salesbuildr is kept', async () => {
+    const { opportunityId, linkId } = await parked({ stage: 'proposed' }, { statusId: 'lost', lossReasonDetails: 'Off with it.' });
+    expect(await actions.resolveSalesbuildrOpportunityConflict(chooser, { tenant }, await decision(linkId, { progress: 'salesbuildr' }))).toMatchObject({ success: false });
+    await choose(linkId, { progress: 'salesbuildr' }, { loss_reason: 'price', loss_notes: 'The Queen said no.' });
+    expect(await opportunity(opportunityId)).toMatchObject({ status: 'lost', loss_reason: 'price', loss_notes: 'The Queen said no.' });
+  });
+
+  it('shows a refused win with the gate\'s reason and tries again when told to', async () => {
+    h.gate = 'Waiting for the signed teapot order.';
+    const { opportunityId, linkId, status } = await parked({}, { statusId: 'won' });
+    expect(status).toBe('conflict');
+    expect(await opportunity(opportunityId)).toMatchObject({ status: 'open' });
+    expect((await view(linkId)).items[0]).toMatchObject({ needsChoice: true, block: { code: 'close_gate', detail: 'Waiting for the signed teapot order.' } });
+    await run();
+    expect((await link('opportunity', opportunityId)).sync_status).toBe('conflict');
+    h.gate = null;
+    await choose(linkId, { progress: 'salesbuildr' });
+    expect(await opportunity(opportunityId)).toMatchObject({ status: 'won' });
+    expect((await link('opportunity', opportunityId)).sync_status).toBe('synced');
+  });
+
+  it('asks when two linked records differ from the start', async () => {
+    const client = await addClient(`First ${id().slice(0, 8)}`);
+    await start({ intake: { enabled: false } });
+    const existing = core.seed('opportunity', { name: 'Unbirthday', companyId: await remoteId('client', client), pipelineStageId: stages.verbal, monthlyRevenue: 9, onetimeRevenue: 500 });
+    const opportunityId = await addOpportunity(client, 'Unbirthday');
+    await run();
+    expect(await link('opportunity', opportunityId)).toMatchObject({ sync_status: 'proposed' });
+    expect(await table('opportunities').where({ title: 'Unbirthday' })).toHaveLength(1);
+    await call('confirmSalesbuildrMatches', { entity: 'opportunity' });
+    await run();
+    const row = await link('opportunity', opportunityId);
+    expect(row).toMatchObject({ sync_status: 'conflict', external_entity_id: existing.id, metadata: { conflict: { items: ['progress', 'value'] } } });
+    expect(core.records.opportunity.get(existing.id)).toMatchObject({ pipelineStageId: stages.verbal, monthlyRevenue: 9, externalIdentifier: `alga-${opportunityId}` });
+  });
+
+  it('lets an order win a deal that waits for a choice', async () => {
+    const client = await addClient(`Order ${id().slice(0, 8)}`);
+    const dock = await addProduct('Dock', `D-${id().slice(0, 8)}`, 1000);
+    const opportunityId = await addOpportunity(client, 'Ordered duel');
+    await start();
+    await changeAlga(opportunityId, { stage: 'proposed' });
+    changeRemote(opportunityId, { pipelineStageId: stages.verbal });
+    await run();
+    expect((await link('opportunity', opportunityId)).sync_status).toBe('conflict');
+    const quote = core.seed('quote', {
+      number: 'Q-duel', companyId: await remoteId('client', client), opportunityId: remoteOf(opportunityId).id, items: [{ productId: await remoteId('service', dock), quantity: 1, price: 10 }],
+    });
+    core.orderQuote(quote.id);
+    changeRemote(opportunityId, { statusId: 'won' });
+    await run();
+    expect(await opportunity(opportunityId)).toMatchObject({ status: 'won' });
+    await run();
+    expect((await link('opportunity', opportunityId)).metadata.conflict?.items ?? []).not.toContain('progress');
+  });
+});
