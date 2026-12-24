@@ -102,6 +102,7 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
   const [notificationSuppression, setNotificationSuppression] = useState<TicketNotificationSuppressionValue>(
     defaultNotificationSuppression
   );
+  const latestNotificationSuppressionDefault = useRef(defaultNotificationSuppression);
   const emailRecipients = useCommentEmailRecipientsDraft();
   // Each accepted prefill or editor transaction replaces the whole snapshot.
   // Keep it synchronous for replacements and submit attempts in the same turn.
@@ -134,13 +135,17 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
       setScheduledPublishAt(undefined);
     }
   }, [isInternal]);
+  // An asynchronously resolved tenant default takes effect at the next reset.
+  useEffect(() => {
+    latestNotificationSuppressionDefault.current = defaultNotificationSuppression;
+  }, [defaultNotificationSuppression]);
   useEffect(() => {
     if (!isOpen) {
       setStatusAfterPostingId(NO_STATUS_CHANGE);
       resetTimeLog?.();
-      setNotificationSuppression(defaultNotificationSuppression());
+      setNotificationSuppression(latestNotificationSuppressionDefault.current());
     }
-  }, [isOpen, resetTimeLog, defaultNotificationSuppression]);
+  }, [isOpen, resetTimeLog]);
   useEffect(() => {
     // A read-only transition may unmount a prefilled editor and hide its options temporarily.
     if (readOnly && prefilledDraft.current) return;
