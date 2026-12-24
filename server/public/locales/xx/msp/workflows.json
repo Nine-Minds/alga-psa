@@ -2097,7 +2097,24 @@
     },
     "primitiveList": {
       "placeholder": "⟦Ḗƞŧḗř ȯƞḗ ṽȧŀŭḗ ƥḗř ŀīƞḗ, ȯř ƈȯḿḿȧ-şḗƥȧřȧŧḗḓ⟧",
-      "helperText": "⟦Ŭşḗ ƞḗẇŀīƞḗ, ƈȯḿḿȧ, ȯř şḗḿīƈȯŀȯƞ şḗƥȧřȧŧȯřş.⟧"
+      "helperText": "⟦Ŭşḗ ƞḗẇŀīƞḗ, ƈȯḿḿȧ, ȯř şḗḿīƈȯŀȯƞ şḗƥȧřȧŧȯřş.⟧",
+      "errors": {
+        "number": "⟦Īŧḗḿ {{index}} īş ƞȯŧ ȧ ṽȧŀīḓ ƞŭḿƀḗř⟧",
+        "integer": "⟦Īŧḗḿ {{index}} ḿŭşŧ ƀḗ ȧƞ īƞŧḗɠḗř⟧",
+        "minimum": "⟦Īŧḗḿ {{index}} ḿŭşŧ ƀḗ >= {{value}}⟧",
+        "maximum": "⟦Īŧḗḿ {{index}} ḿŭşŧ ƀḗ <= {{value}}⟧",
+        "boolean": "⟦Īŧḗḿ {{index}} ḿŭşŧ ƀḗ ŧřŭḗ/ƒȧŀşḗ⟧",
+        "email": "⟦Īŧḗḿ {{index}} īş ƞȯŧ ȧ ṽȧŀīḓ ḗḿȧīŀ ȧḓḓřḗşş⟧",
+        "minLength_one": "⟦Īŧḗḿ {{index}} ḿŭşŧ ƀḗ ȧŧ ŀḗȧşŧ {{count}} ƈħȧřȧƈŧḗř⟧",
+        "minLength_other": "⟦Īŧḗḿ {{index}} ḿŭşŧ ƀḗ ȧŧ ŀḗȧşŧ {{count}} ƈħȧřȧƈŧḗřş⟧",
+        "maxLength_one": "⟦Īŧḗḿ {{index}} ḿŭşŧ ƀḗ ȧŧ ḿȯşŧ {{count}} ƈħȧřȧƈŧḗř⟧",
+        "maxLength_other": "⟦Īŧḗḿ {{index}} ḿŭşŧ ƀḗ ȧŧ ḿȯşŧ {{count}} ƈħȧřȧƈŧḗřş⟧",
+        "pattern": "⟦Īŧḗḿ {{index}} ḓȯḗş ƞȯŧ ḿȧŧƈħ řḗʠŭīřḗḓ ƒȯřḿȧŧ⟧",
+        "minItems_one": "⟦Ȧŧ ŀḗȧşŧ {{count}} ṽȧŀŭḗ řḗʠŭīřḗḓ⟧",
+        "minItems_other": "⟦Ȧŧ ŀḗȧşŧ {{count}} ṽȧŀŭḗş řḗʠŭīřḗḓ⟧",
+        "maxItems_one": "⟦Ȧŧ ḿȯşŧ {{count}} ṽȧŀŭḗ ȧŀŀȯẇḗḓ⟧",
+        "maxItems_other": "⟦Ȧŧ ḿȯşŧ {{count}} ṽȧŀŭḗş ȧŀŀȯẇḗḓ⟧"
+      }
     },
     "structuredGroup": {
       "collapseAria": "⟦Ƈȯŀŀȧƥşḗ {{title}}⟧",
@@ -2192,7 +2209,8 @@
     "copyAllPaths": "⟦Ƈȯƥẏ ȧŀŀ ƥȧŧħş⟧",
     "copyAllPathsTitle": "⟦Ƈȯƥẏ ȧŀŀ ƒīḗŀḓ ƥȧŧħş⟧",
     "copied": "⟦Ƈȯƥīḗḓ!⟧",
-    "pathsCopied": "⟦{{count}} ƥȧŧħş ƈȯƥīḗḓ⟧",
+    "pathsCopied_one": "⟦{{count}} ƥȧŧħ ƈȯƥīḗḓ⟧",
+    "pathsCopied_other": "⟦{{count}} ƥȧŧħş ƈȯƥīḗḓ⟧",
     "nullableSuffix": "⟦| ƞŭŀŀ⟧",
     "constraints": {
       "values": "⟦Ṽȧŀŭḗş: {{list}}{{suffix}}⟧",

@@ -2219,7 +2219,24 @@
     },
     "primitiveList": {
       "placeholder": "Ein Wert pro Zeile oder kommagetrennt eingeben",
-      "helperText": "Verwenden Sie Zeilenumbruch, Komma oder Semikolon als Trennzeichen."
+      "helperText": "Verwenden Sie Zeilenumbruch, Komma oder Semikolon als Trennzeichen.",
+      "errors": {
+        "number": "Element {{index}} ist keine gültige Zahl",
+        "integer": "Element {{index}} muss eine ganze Zahl sein",
+        "minimum": "Element {{index}} muss >= {{value}} sein",
+        "maximum": "Element {{index}} muss <= {{value}} sein",
+        "boolean": "Element {{index}} muss true/false sein",
+        "email": "Element {{index}} ist keine gültige E-Mail-Adresse",
+        "minLength_one": "Element {{index}} muss mindestens {{count}} Zeichen lang sein",
+        "minLength_other": "Element {{index}} muss mindestens {{count}} Zeichen lang sein",
+        "maxLength_one": "Element {{index}} darf höchstens {{count}} Zeichen lang sein",
+        "maxLength_other": "Element {{index}} darf höchstens {{count}} Zeichen lang sein",
+        "pattern": "Element {{index}} entspricht nicht dem erforderlichen Format",
+        "minItems_one": "Mindestens {{count}} Wert erforderlich",
+        "minItems_other": "Mindestens {{count}} Werte erforderlich",
+        "maxItems_one": "Höchstens {{count}} Wert zulässig",
+        "maxItems_other": "Höchstens {{count}} Werte zulässig"
+      }
     },
     "structuredGroup": {
       "collapseAria": "{{title}} einklappen",
@@ -2314,7 +2331,8 @@
     "copyAllPaths": "Alle Pfade kopieren",
     "copyAllPathsTitle": "Alle Feldpfade kopieren",
     "copied": "Kopiert!",
-    "pathsCopied": "{{count}} Pfade kopiert",
+    "pathsCopied_one": "{{count}} Pfad kopiert",
+    "pathsCopied_other": "{{count}} Pfade kopiert",
     "nullableSuffix": "| null",
     "constraints": {
       "values": "Werte: {{list}}{{suffix}}",

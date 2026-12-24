@@ -2219,7 +2219,24 @@
     },
     "primitiveList": {
       "placeholder": "Saisissez une valeur par ligne, ou séparées par une virgule",
-      "helperText": "Utilisez la ligne, la virgule ou le point-virgule comme séparateur."
+      "helperText": "Utilisez la ligne, la virgule ou le point-virgule comme séparateur.",
+      "errors": {
+        "number": "L'élément {{index}} n'est pas un nombre valide",
+        "integer": "L'élément {{index}} doit être un nombre entier",
+        "minimum": "L'élément {{index}} doit être >= {{value}}",
+        "maximum": "L'élément {{index}} doit être <= {{value}}",
+        "boolean": "L'élément {{index}} doit être true/false",
+        "email": "L'élément {{index}} n'est pas une adresse e-mail valide",
+        "minLength_one": "L'élément {{index}} doit contenir au moins {{count}} caractère",
+        "minLength_other": "L'élément {{index}} doit contenir au moins {{count}} caractères",
+        "maxLength_one": "L'élément {{index}} doit contenir au plus {{count}} caractère",
+        "maxLength_other": "L'élément {{index}} doit contenir au plus {{count}} caractères",
+        "pattern": "L'élément {{index}} ne respecte pas le format requis",
+        "minItems_one": "Au moins {{count}} valeur requise",
+        "minItems_other": "Au moins {{count}} valeurs requises",
+        "maxItems_one": "Au plus {{count}} valeur autorisée",
+        "maxItems_other": "Au plus {{count}} valeurs autorisées"
+      }
     },
     "structuredGroup": {
       "collapseAria": "Réduire {{title}}",
@@ -2314,7 +2331,8 @@
     "copyAllPaths": "Copier tous les chemins",
     "copyAllPathsTitle": "Copier tous les chemins de champs",
     "copied": "Copié !",
-    "pathsCopied": "{{count}} chemins copiés",
+    "pathsCopied_one": "{{count}} chemin copié",
+    "pathsCopied_other": "{{count}} chemins copiés",
     "nullableSuffix": "| null",
     "constraints": {
       "values": "Valeurs : {{list}}{{suffix}}",

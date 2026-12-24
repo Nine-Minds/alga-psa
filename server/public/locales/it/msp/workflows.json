@@ -2219,7 +2219,24 @@
     },
     "primitiveList": {
       "placeholder": "Inserisci un valore per riga o separati da virgola",
-      "helperText": "Usa come separatore un ritorno a capo, una virgola o un punto e virgola."
+      "helperText": "Usa come separatore un ritorno a capo, una virgola o un punto e virgola.",
+      "errors": {
+        "number": "L'elemento {{index}} non è un numero valido",
+        "integer": "L'elemento {{index}} deve essere un numero intero",
+        "minimum": "L'elemento {{index}} deve essere >= {{value}}",
+        "maximum": "L'elemento {{index}} deve essere <= {{value}}",
+        "boolean": "L'elemento {{index}} deve essere true/false",
+        "email": "L'elemento {{index}} non è un indirizzo email valido",
+        "minLength_one": "L'elemento {{index}} deve contenere almeno {{count}} carattere",
+        "minLength_other": "L'elemento {{index}} deve contenere almeno {{count}} caratteri",
+        "maxLength_one": "L'elemento {{index}} deve contenere al massimo {{count}} carattere",
+        "maxLength_other": "L'elemento {{index}} deve contenere al massimo {{count}} caratteri",
+        "pattern": "L'elemento {{index}} non rispetta il formato richiesto",
+        "minItems_one": "È richiesto almeno {{count}} valore",
+        "minItems_other": "Sono richiesti almeno {{count}} valori",
+        "maxItems_one": "È consentito al massimo {{count}} valore",
+        "maxItems_other": "Sono consentiti al massimo {{count}} valori"
+      }
     },
     "structuredGroup": {
       "collapseAria": "Comprimi {{title}}",
@@ -2314,7 +2331,8 @@
     "copyAllPaths": "Copia tutti i percorsi",
     "copyAllPathsTitle": "Copia tutti i percorsi dei campi",
     "copied": "Copiato!",
-    "pathsCopied": "{{count}} percorsi copiati",
+    "pathsCopied_one": "{{count}} percorso copiato",
+    "pathsCopied_other": "{{count}} percorsi copiati",
     "nullableSuffix": "| null",
     "constraints": {
       "values": "Valori: {{list}}{{suffix}}",

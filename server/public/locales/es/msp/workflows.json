@@ -2219,7 +2219,24 @@
     },
     "primitiveList": {
       "placeholder": "Introduzca un valor por línea o separados por coma",
-      "helperText": "Use saltos de línea, comas o punto y coma como separadores."
+      "helperText": "Use saltos de línea, comas o punto y coma como separadores.",
+      "errors": {
+        "number": "El elemento {{index}} no es un número válido",
+        "integer": "El elemento {{index}} debe ser un número entero",
+        "minimum": "El elemento {{index}} debe ser >= {{value}}",
+        "maximum": "El elemento {{index}} debe ser <= {{value}}",
+        "boolean": "El elemento {{index}} debe ser true/false",
+        "email": "El elemento {{index}} no es una dirección de correo electrónico válida",
+        "minLength_one": "El elemento {{index}} debe tener al menos {{count}} carácter",
+        "minLength_other": "El elemento {{index}} debe tener al menos {{count}} caracteres",
+        "maxLength_one": "El elemento {{index}} debe tener como máximo {{count}} carácter",
+        "maxLength_other": "El elemento {{index}} debe tener como máximo {{count}} caracteres",
+        "pattern": "El elemento {{index}} no cumple el formato requerido",
+        "minItems_one": "Se requiere al menos {{count}} valor",
+        "minItems_other": "Se requieren al menos {{count}} valores",
+        "maxItems_one": "Se permite como máximo {{count}} valor",
+        "maxItems_other": "Se permiten como máximo {{count}} valores"
+      }
     },
     "structuredGroup": {
       "collapseAria": "Contraer {{title}}",
@@ -2314,7 +2331,8 @@
     "copyAllPaths": "Copiar todas las rutas",
     "copyAllPathsTitle": "Copiar todas las rutas de campo",
     "copied": "¡Copiado!",
-    "pathsCopied": "{{count}} rutas copiadas",
+    "pathsCopied_one": "{{count}} ruta copiada",
+    "pathsCopied_other": "{{count}} rutas copiadas",
     "nullableSuffix": "| null",
     "constraints": {
       "values": "Valores: {{list}}{{suffix}}",

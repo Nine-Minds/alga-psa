@@ -8743,18 +8743,62 @@ const SchemaFieldRow: React.FC<{
   const constraintLines: string[] = [];
   if (field.constraints) {
     if (field.constraints.enum) {
-      constraintLines.push(`Values: ${field.constraints.enum.slice(0, 5).map(v => JSON.stringify(v)).join(', ')}${field.constraints.enum.length > 5 ? '...' : ''}`);
+      const preview = field.constraints.enum.slice(0, 5).map(v => JSON.stringify(v)).join(', ');
+      const suffix = field.constraints.enum.length > 5 ? '...' : '';
+      constraintLines.push(t('schemaReference.constraints.values', {
+        defaultValue: 'Values: {{list}}{{suffix}}',
+        list: preview,
+        suffix,
+      }));
     }
-    if (field.constraints.minimum !== undefined) constraintLines.push(`Min: ${field.constraints.minimum}`);
-    if (field.constraints.maximum !== undefined) constraintLines.push(`Max: ${field.constraints.maximum}`);
-    if (field.constraints.minLength !== undefined) constraintLines.push(`Min length: ${field.constraints.minLength}`);
-    if (field.constraints.maxLength !== undefined) constraintLines.push(`Max length: ${field.constraints.maxLength}`);
-    if (field.constraints.pattern) constraintLines.push(`Pattern: ${field.constraints.pattern}`);
-    if (field.constraints.format) constraintLines.push(`Format: ${field.constraints.format}`);
-    if (field.constraints.examples) constraintLines.push(`Examples: ${field.constraints.examples.slice(0, 3).map(v => JSON.stringify(v)).join(', ')}`);
+    if (field.constraints.minimum !== undefined) {
+      constraintLines.push(t('schemaReference.constraints.min', {
+        defaultValue: 'Min: {{value}}',
+        value: field.constraints.minimum,
+      }));
+    }
+    if (field.constraints.maximum !== undefined) {
+      constraintLines.push(t('schemaReference.constraints.max', {
+        defaultValue: 'Max: {{value}}',
+        value: field.constraints.maximum,
+      }));
+    }
+    if (field.constraints.minLength !== undefined) {
+      constraintLines.push(t('schemaReference.constraints.minLength', {
+        defaultValue: 'Min length: {{value}}',
+        value: field.constraints.minLength,
+      }));
+    }
+    if (field.constraints.maxLength !== undefined) {
+      constraintLines.push(t('schemaReference.constraints.maxLength', {
+        defaultValue: 'Max length: {{value}}',
+        value: field.constraints.maxLength,
+      }));
+    }
+    if (field.constraints.pattern) {
+      constraintLines.push(t('schemaReference.constraints.pattern', {
+        defaultValue: 'Pattern: {{value}}',
+        value: field.constraints.pattern,
+      }));
+    }
+    if (field.constraints.format) {
+      constraintLines.push(t('schemaReference.constraints.format', {
+        defaultValue: 'Format: {{value}}',
+        value: field.constraints.format,
+      }));
+    }
+    if (field.constraints.examples) {
+      constraintLines.push(t('schemaReference.constraints.examples', {
+        defaultValue: 'Examples: {{list}}',
+        list: field.constraints.examples.slice(0, 3).map(v => JSON.stringify(v)).join(', '),
+      }));
+    }
   }
   if (field.defaultValue !== undefined) {
-    constraintLines.push(`Default: ${JSON.stringify(field.defaultValue)}`);
+    constraintLines.push(t('schemaReference.constraints.default', {
+      defaultValue: 'Default: {{value}}',
+      value: JSON.stringify(field.defaultValue),
+    }));
   }
 
   return (
@@ -8869,7 +8913,12 @@ const SchemaReferenceSection: React.FC<{
     navigator.clipboard.writeText(allPaths.join('\n'));
     setCopiedAll(true);
     setTimeout(() => setCopiedAll(false), 2000);
-    onCopyPath?.(`${allPaths.length} paths copied`);
+    // The paths are on the clipboard already; onCopyPath would overwrite them with this message.
+    toast.success(t('schemaReference.pathsCopied', {
+      count: allPaths.length,
+      defaultValue_one: '{{count}} path copied',
+      defaultValue_other: '{{count}} paths copied',
+    }), { duration: 1500 });
   };
 
   return (

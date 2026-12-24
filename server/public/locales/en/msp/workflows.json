@@ -2097,7 +2097,24 @@
     },
     "primitiveList": {
       "placeholder": "Enter one value per line, or comma-separated",
-      "helperText": "Use newline, comma, or semicolon separators."
+      "helperText": "Use newline, comma, or semicolon separators.",
+      "errors": {
+        "number": "Item {{index}} is not a valid number",
+        "integer": "Item {{index}} must be an integer",
+        "minimum": "Item {{index}} must be >= {{value}}",
+        "maximum": "Item {{index}} must be <= {{value}}",
+        "boolean": "Item {{index}} must be true/false",
+        "email": "Item {{index}} is not a valid email address",
+        "minLength_one": "Item {{index}} must be at least {{count}} character",
+        "minLength_other": "Item {{index}} must be at least {{count}} characters",
+        "maxLength_one": "Item {{index}} must be at most {{count}} character",
+        "maxLength_other": "Item {{index}} must be at most {{count}} characters",
+        "pattern": "Item {{index}} does not match required format",
+        "minItems_one": "At least {{count}} value required",
+        "minItems_other": "At least {{count}} values required",
+        "maxItems_one": "At most {{count}} value allowed",
+        "maxItems_other": "At most {{count}} values allowed"
+      }
     },
     "structuredGroup": {
       "collapseAria": "Collapse {{title}}",
@@ -2192,7 +2209,8 @@
     "copyAllPaths": "Copy all paths",
     "copyAllPathsTitle": "Copy all field paths",
     "copied": "Copied!",
-    "pathsCopied": "{{count}} paths copied",
+    "pathsCopied_one": "{{count}} path copied",
+    "pathsCopied_other": "{{count}} paths copied",
     "nullableSuffix": "| null",
     "constraints": {
       "values": "Values: {{list}}{{suffix}}",

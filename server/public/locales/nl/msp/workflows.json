@@ -2219,7 +2219,24 @@
     },
     "primitiveList": {
       "placeholder": "Voer één waarde per regel in of gescheiden door komma's",
-      "helperText": "Gebruik nieuwe regel, komma of puntkomma als scheidingsteken."
+      "helperText": "Gebruik nieuwe regel, komma of puntkomma als scheidingsteken.",
+      "errors": {
+        "number": "Item {{index}} is geen geldig getal",
+        "integer": "Item {{index}} moet een geheel getal zijn",
+        "minimum": "Item {{index}} moet >= {{value}} zijn",
+        "maximum": "Item {{index}} moet <= {{value}} zijn",
+        "boolean": "Item {{index}} moet true/false zijn",
+        "email": "Item {{index}} is geen geldig e-mailadres",
+        "minLength_one": "Item {{index}} moet minimaal {{count}} teken bevatten",
+        "minLength_other": "Item {{index}} moet minimaal {{count}} tekens bevatten",
+        "maxLength_one": "Item {{index}} mag maximaal {{count}} teken bevatten",
+        "maxLength_other": "Item {{index}} mag maximaal {{count}} tekens bevatten",
+        "pattern": "Item {{index}} voldoet niet aan de vereiste indeling",
+        "minItems_one": "Minimaal {{count}} waarde vereist",
+        "minItems_other": "Minimaal {{count}} waarden vereist",
+        "maxItems_one": "Maximaal {{count}} waarde toegestaan",
+        "maxItems_other": "Maximaal {{count}} waarden toegestaan"
+      }
     },
     "structuredGroup": {
       "collapseAria": "{{title}} inklappen",
@@ -2314,7 +2331,8 @@
     "copyAllPaths": "Alle paden kopiëren",
     "copyAllPathsTitle": "Alle veldpaden kopiëren",
     "copied": "Gekopieerd!",
-    "pathsCopied": "{{count}} paden gekopieerd",
+    "pathsCopied_one": "{{count}} pad gekopieerd",
+    "pathsCopied_other": "{{count}} paden gekopieerd",
     "nullableSuffix": "| null",
     "constraints": {
       "values": "Waarden: {{list}}{{suffix}}",

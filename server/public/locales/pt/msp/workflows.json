@@ -2097,7 +2097,24 @@
     },
     "primitiveList": {
       "placeholder": "Insira um valor por linha ou separado por vírgula",
-      "helperText": "Use separadores de nova linha, vírgula ou ponto e vírgula."
+      "helperText": "Use separadores de nova linha, vírgula ou ponto e vírgula.",
+      "errors": {
+        "number": "O item {{index}} não é um número válido",
+        "integer": "O item {{index}} deve ser um número inteiro",
+        "minimum": "O item {{index}} deve ser >= {{value}}",
+        "maximum": "O item {{index}} deve ser <= {{value}}",
+        "boolean": "O item {{index}} deve ser true/false",
+        "email": "O item {{index}} não é um endereço de e-mail válido",
+        "minLength_one": "O item {{index}} deve ter pelo menos {{count}} caractere",
+        "minLength_other": "O item {{index}} deve ter pelo menos {{count}} caracteres",
+        "maxLength_one": "O item {{index}} deve ter no máximo {{count}} caractere",
+        "maxLength_other": "O item {{index}} deve ter no máximo {{count}} caracteres",
+        "pattern": "O item {{index}} não corresponde ao formato exigido",
+        "minItems_one": "Pelo menos {{count}} valor é obrigatório",
+        "minItems_other": "Pelo menos {{count}} valores são obrigatórios",
+        "maxItems_one": "No máximo {{count}} valor é permitido",
+        "maxItems_other": "No máximo {{count}} valores são permitidos"
+      }
     },
     "structuredGroup": {
       "collapseAria": "Recolher {{title}}",
@@ -2192,7 +2209,8 @@
     "copyAllPaths": "Copie todos os caminhos",
     "copyAllPathsTitle": "Copie todos os caminhos de campo",
     "copied": "Copiado!",
-    "pathsCopied": "Caminhos {{count}} copiados",
+    "pathsCopied_one": "{{count}} caminho copiado",
+    "pathsCopied_other": "{{count}} caminhos copiados",
     "nullableSuffix": "| nulo",
     "constraints": {
       "values": "Valores: {{list}}{{suffix}}",

@@ -2097,7 +2097,24 @@
     },
     "primitiveList": {
       "placeholder": "Ange ett värde per rad eller separera med kommatecken",
-      "helperText": "Separera med radbrytning, kommatecken eller semikolon."
+      "helperText": "Separera med radbrytning, kommatecken eller semikolon.",
+      "errors": {
+        "number": "Post {{index}} är inte ett giltigt tal",
+        "integer": "Post {{index}} måste vara ett heltal",
+        "minimum": "Post {{index}} måste vara >= {{value}}",
+        "maximum": "Post {{index}} måste vara <= {{value}}",
+        "boolean": "Post {{index}} måste vara true/false",
+        "email": "Post {{index}} är inte en giltig e-postadress",
+        "minLength_one": "Post {{index}} måste innehålla minst {{count}} tecken",
+        "minLength_other": "Post {{index}} måste innehålla minst {{count}} tecken",
+        "maxLength_one": "Post {{index}} får innehålla högst {{count}} tecken",
+        "maxLength_other": "Post {{index}} får innehålla högst {{count}} tecken",
+        "pattern": "Post {{index}} följer inte det format som krävs",
+        "minItems_one": "Minst {{count}} värde krävs",
+        "minItems_other": "Minst {{count}} värden krävs",
+        "maxItems_one": "Högst {{count}} värde tillåts",
+        "maxItems_other": "Högst {{count}} värden tillåts"
+      }
     },
     "structuredGroup": {
       "collapseAria": "Fäll ihop {{title}}",
@@ -2192,7 +2209,8 @@
     "copyAllPaths": "Kopiera alla sökvägar",
     "copyAllPathsTitle": "Kopiera alla fältsökvägar",
     "copied": "Kopierat",
-    "pathsCopied": "{{count}} sökvägar kopierade",
+    "pathsCopied_one": "{{count}} sökväg kopierad",
+    "pathsCopied_other": "{{count}} sökvägar kopierade",
     "nullableSuffix": "| null",
     "constraints": {
       "values": "Värden: {{list}}{{suffix}}",

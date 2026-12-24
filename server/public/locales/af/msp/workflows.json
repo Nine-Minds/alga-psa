@@ -2097,7 +2097,24 @@
     },
     "primitiveList": {
       "placeholder": "Voer een waarde per reël in of skei waardes met kommas",
-      "helperText": "Skei waardes met reëlbreuke, kommas of kommapunte."
+      "helperText": "Skei waardes met reëlbreuke, kommas of kommapunte.",
+      "errors": {
+        "number": "Item {{index}} is nie ’n geldige getal nie",
+        "integer": "Item {{index}} moet ’n heelgetal wees",
+        "minimum": "Item {{index}} moet >= {{value}} wees",
+        "maximum": "Item {{index}} moet <= {{value}} wees",
+        "boolean": "Item {{index}} moet true/false wees",
+        "email": "Item {{index}} is nie ’n geldige e-posadres nie",
+        "minLength_one": "Item {{index}} moet minstens {{count}} karakter bevat",
+        "minLength_other": "Item {{index}} moet minstens {{count}} karakters bevat",
+        "maxLength_one": "Item {{index}} mag hoogstens {{count}} karakter bevat",
+        "maxLength_other": "Item {{index}} mag hoogstens {{count}} karakters bevat",
+        "pattern": "Item {{index}} voldoen nie aan die vereiste formaat nie",
+        "minItems_one": "Minstens {{count}} waarde word vereis",
+        "minItems_other": "Minstens {{count}} waardes word vereis",
+        "maxItems_one": "Hoogstens {{count}} waarde word toegelaat",
+        "maxItems_other": "Hoogstens {{count}} waardes word toegelaat"
+      }
     },
     "structuredGroup": {
       "collapseAria": "Vou {{title}} in",
@@ -2192,7 +2209,8 @@
     "copyAllPaths": "Kopieer alle paaie",
     "copyAllPathsTitle": "Kopieer alle veldpaaie",
     "copied": "Gekopieer!",
-    "pathsCopied": "Paaie gekopieer: {{count}}",
+    "pathsCopied_one": "{{count}} pad gekopieer",
+    "pathsCopied_other": "{{count}} paaie gekopieer",
     "nullableSuffix": "| null",
     "constraints": {
       "values": "Waardes: {{list}}{{suffix}}",

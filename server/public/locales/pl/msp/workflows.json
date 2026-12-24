@@ -2219,7 +2219,32 @@
     },
     "primitiveList": {
       "placeholder": "Wprowadź jedną wartość na wiersz lub rozdzielone przecinkami",
-      "helperText": "Proszę użyć separatorów: nowa linia, przecinek lub średnik."
+      "helperText": "Proszę użyć separatorów: nowa linia, przecinek lub średnik.",
+      "errors": {
+        "number": "Element {{index}} nie jest prawidłową liczbą",
+        "integer": "Element {{index}} musi być liczbą całkowitą",
+        "minimum": "Element {{index}} musi być >= {{value}}",
+        "maximum": "Element {{index}} musi być <= {{value}}",
+        "boolean": "Element {{index}} musi mieć wartość true/false",
+        "email": "Element {{index}} nie jest prawidłowym adresem e-mail",
+        "minLength_one": "Element {{index}} musi mieć co najmniej {{count}} znak",
+        "minLength_few": "Element {{index}} musi mieć co najmniej {{count}} znaki",
+        "minLength_many": "Element {{index}} musi mieć co najmniej {{count}} znaków",
+        "minLength_other": "Element {{index}} musi mieć co najmniej {{count}} znaku",
+        "maxLength_one": "Element {{index}} może mieć maksymalnie {{count}} znak",
+        "maxLength_few": "Element {{index}} może mieć maksymalnie {{count}} znaki",
+        "maxLength_many": "Element {{index}} może mieć maksymalnie {{count}} znaków",
+        "maxLength_other": "Element {{index}} może mieć maksymalnie {{count}} znaku",
+        "pattern": "Element {{index}} nie spełnia wymaganego formatu",
+        "minItems_one": "Wymagana jest co najmniej {{count}} wartość",
+        "minItems_few": "Wymagane są co najmniej {{count}} wartości",
+        "minItems_many": "Wymagane jest co najmniej {{count}} wartości",
+        "minItems_other": "Wymagane jest co najmniej {{count}} wartości",
+        "maxItems_one": "Dozwolona jest maksymalnie {{count}} wartość",
+        "maxItems_few": "Dozwolone są maksymalnie {{count}} wartości",
+        "maxItems_many": "Dozwolone jest maksymalnie {{count}} wartości",
+        "maxItems_other": "Dozwolone jest maksymalnie {{count}} wartości"
+      }
     },
     "structuredGroup": {
       "collapseAria": "Zwiń {{title}}",
@@ -2314,7 +2339,10 @@
     "copyAllPaths": "Kopiuj wszystkie ścieżki",
     "copyAllPathsTitle": "Kopiuj wszystkie ścieżki pól",
     "copied": "Skopiowano!",
-    "pathsCopied": "Skopiowano {{count}} ścieżek",
+    "pathsCopied_one": "Skopiowano {{count}} ścieżkę",
+    "pathsCopied_few": "Skopiowano {{count}} ścieżki",
+    "pathsCopied_many": "Skopiowano {{count}} ścieżek",
+    "pathsCopied_other": "Skopiowano {{count}} ścieżki",
     "nullableSuffix": "| null",
     "constraints": {
       "values": "Wartości: {{list}}{{suffix}}",
