@@ -478,6 +478,17 @@ async function executePlannedClientSyncSlice(params: {
       isMember: null as boolean | null,
     },
   }));
+  let returnTransitionsWithEntitlement = slice.returnTransitions.map((transition) => ({
+    ...transition,
+    user: {
+      ...transition.user,
+      clientPortalEntitlement: {
+        groupId: null as string | null,
+        membershipMode: portalEntitlementMode,
+        isMember: null as boolean | null,
+      },
+    },
+  }));
 
   if (portalEntitlementGroupId) {
     const normalizedGroupId = normalizeEntraId(portalEntitlementGroupId);
@@ -517,6 +528,20 @@ async function executePlannedClientSyncSlice(params: {
           },
         };
       });
+      returnTransitionsWithEntitlement = slice.returnTransitions.map((transition) => {
+        const userKey = normalizeEntraId(transition.user.entraObjectId);
+        return {
+          ...transition,
+          user: {
+            ...transition.user,
+            clientPortalEntitlement: {
+              groupId: portalEntitlementGroupId,
+              membershipMode: portalEntitlementMode,
+              isMember: userKey !== null && knownMembers.has(userKey),
+            },
+          },
+        };
+      });
     } else {
       usersWithEntitlement = await mapWithConcurrency(slice.users, 8, async (user) => {
         const isMember = await params.groupMembershipResolver.isMember(
@@ -533,6 +558,28 @@ async function executePlannedClientSyncSlice(params: {
           },
         };
       });
+      returnTransitionsWithEntitlement = await mapWithConcurrency(
+        [...slice.returnTransitions],
+        8,
+        async (transition) => {
+          const isMember = await params.groupMembershipResolver.isMember(
+            portalEntitlementGroupId,
+            transition.user.entraObjectId,
+            portalEntitlementMode
+          );
+          return {
+            ...transition,
+            user: {
+              ...transition.user,
+              clientPortalEntitlement: {
+                groupId: portalEntitlementGroupId,
+                membershipMode: portalEntitlementMode,
+                isMember,
+              },
+            },
+          };
+        }
+      );
     }
   }
 
@@ -565,7 +612,7 @@ async function executePlannedClientSyncSlice(params: {
     expectedSiblingMappings: params.expectedSiblingMappings,
     users: usersWithEntitlement,
     userTransitions,
-    returnTransitions: slice.returnTransitions,
+    returnTransitions: returnTransitionsWithEntitlement,
     exclusionTransitions: slice.exclusionTransitions,
     departureTransitions: filteredDepartureTransitions,
     transfersIn: params.dryRun ? slice.transfersIn : [],

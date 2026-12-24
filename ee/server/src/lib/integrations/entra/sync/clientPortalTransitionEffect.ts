@@ -31,7 +31,9 @@ import {
   type ResolvedMappingClientPortalPolicy,
 } from './clientPortalEntitlementResolution';
 import {
+  clearBillingProfileRestrictionsInTrx,
   evaluateClientPortalProvisioningEligibility,
+  isReleasedTransferredOutPortalUser,
   revokeClientPortalUserSessionsInTrx,
   type ClientPortalProvisioningResult,
 } from './clientPortalProvisioning';
@@ -533,6 +535,7 @@ export async function findVerifiedSourcePortalUsersForContact(
     sourceContactNameId: string;
     entraTenantId: string;
     entraObjectId: string;
+    includeReleasedTransferUsers?: boolean;
   }
 ): Promise<VerifiedSourcePortalUser[]> {
   const sourceClientId = normalizeOptionalId(params.sourceClientId);
@@ -568,6 +571,7 @@ export async function findVerifiedSourcePortalUsersForContact(
 
   let byProvenanceRows: Array<Record<string, unknown>> = [];
   if (normalizedEntraTenantId && normalizedEntraObjectId) {
+    const includeReleased = Boolean(params.includeReleasedTransferUsers);
     const provQuery = db
       .table('users as u')
       .where({ 'u.user_type': 'client' })
@@ -597,6 +601,18 @@ export async function findVerifiedSourcePortalUsersForContact(
             COALESCE(u.client_portal_entra_metadata->>'clientId', '') = ''
             AND u.contact_id::text = ?
           )
+          ${
+            includeReleased
+              ? `OR (
+            u.is_inactive = true
+            AND u.contact_id IS NULL
+            AND COALESCE(u.client_portal_entra_metadata->>'clientId', '') = ''
+            AND u.client_portal_entra_metadata->'lifecycle'->>'state' = 'deactivated'
+            AND u.client_portal_entra_metadata->'lifecycle'->>'owner' = 'entra_sync'
+            AND u.client_portal_entra_metadata->'lifecycle'->>'reason' = 'transferred_out'
+          )`
+              : ''
+          }
         )`,
         [sourceClientId, sourceContactNameId, sourceClientId, sourceContactNameId]
       )
@@ -656,7 +672,8 @@ export async function findVerifiedSourcePortalUsersForContact(
 /**
  * Strictly read-only (`ACCESS SHARE` only) precheck for `planInTrx` to decide
  * whether any matched verified source portal user still has active access, live
- * sessions, unconsumed OTTs, assigned roles, or source billing-profile rows.
+ * sessions, unconsumed OTTs, assigned roles, or (on `transfer` only) stale
+ * source contact/client attachment or source billing-profile rows.
  */
 export async function hasPendingSourcePortalCleanupInTrx(
   conn: Knex | Knex.Transaction,
@@ -664,12 +681,25 @@ export async function hasPendingSourcePortalCleanupInTrx(
     tenantId: string;
     sourceClientId: string;
     users: readonly VerifiedSourcePortalUser[];
+    transitionKind?: 'transfer' | 'departure' | 'exclusion';
   }
 ): Promise<boolean> {
   if (params.users.length === 0) {
     return false;
   }
+  const isTransfer = (params.transitionKind ?? 'transfer') === 'transfer';
+
   if (params.users.some((u) => !u.isInactive)) {
+    return true;
+  }
+  if (
+    isTransfer &&
+    params.users.some(
+      (u) =>
+        u.contactId !== null ||
+        normalizeOptionalId(u.metadata.clientId) === params.sourceClientId
+    )
+  ) {
     return true;
   }
 
@@ -700,6 +730,13 @@ export async function hasPendingSourcePortalCleanupInTrx(
     .first(['role_id']);
   if (existingRole?.role_id) {
     return true;
+  }
+
+  if (!isTransfer) {
+    // Same-client departures and exclusions intentionally preserve
+    // `client_portal_user_billing_profiles` rows so returning users keep their
+    // profile restrictions instead of widening to unrestricted access.
+    return false;
   }
 
   const profileQuery = db
@@ -771,54 +808,6 @@ export async function resolveMappingPortalPolicyInTrx(
       defaultRoleName: resolveEffectiveDefaultRoleName(null, ssoObj.clientPortalDefaultRoleName),
     }
   );
-}
-
-async function clearBillingProfileRestrictionsInTrx(
-  trx: Knex.Transaction,
-  params: {
-    tenantId: string;
-    userId: string;
-    mode: 'for_client' | 'not_for_client';
-    clientId: string;
-  }
-): Promise<number> {
-  const db = tenantDb(trx, params.tenantId);
-  const query = db
-    .table('client_portal_user_billing_profiles as access')
-    .where({ 'access.user_id': params.userId })
-    .select(['access.billing_profile_id']);
-  db.tenantJoin(
-    query,
-    'client_billing_profiles as p',
-    'p.billing_profile_id',
-    'access.billing_profile_id',
-    { rootTenantColumn: 'access.tenant' }
-  );
-  if (params.mode === 'for_client') {
-    query.where({ 'p.client_id': params.clientId });
-  } else {
-    query.whereNot('p.client_id', params.clientId);
-  }
-
-  const rows = (await query) as Array<{ billing_profile_id?: unknown }>;
-  const profileIds = Array.from(
-    new Set(
-      (Array.isArray(rows) ? rows : [])
-        .map((row) => normalizeOptionalId(row?.billing_profile_id))
-        .filter((id): id is string => id !== null)
-    )
-  );
-  if (profileIds.length === 0) {
-    return 0;
-  }
-
-  const deleted = await db
-    .table('client_portal_user_billing_profiles')
-    .where({ user_id: params.userId })
-    .whereIn('billing_profile_id', profileIds)
-    .del();
-
-  return typeof deleted === 'number' ? deleted : profileIds.length;
 }
 
 function describePortalConflict(
@@ -901,6 +890,7 @@ export async function executeSourceClientPortalBlockWithDb(
 
     for (const portalUser of matchedUsers) {
       matchedUserIds.push(portalUser.userId);
+      const isTransfer = params.transitionKind === 'transfer';
 
       // 1. Revoke all durable sessions via owning UserSession service + clear pending OTTs.
       const sessionRevocation = await revokeClientPortalUserSessionsInTrx(
@@ -912,30 +902,59 @@ export async function executeSourceClientPortalBlockWithDb(
       totalSessionsRevoked += sessionRevocation.sessionsRevoked;
       totalOttsCleared += sessionRevocation.ottsCleared;
 
-      // 2. Clear stale source-client billing-profile restrictions.
-      totalBillingProfilesCleared += await clearBillingProfileRestrictionsInTrx(trx, {
-        tenantId: params.tenantId,
-        userId: portalUser.userId,
-        mode: 'for_client',
-        clientId: sourceClientId,
-      });
+      // 2. On transfer, clear stale source-client billing-profile restrictions so zero
+      //    source-client profile rows survive. On same-client departure/exclusion, preserve
+      //    same-client billing-profile restrictions because 0 rows means unrestricted access
+      //    if the user later returns to the same client.
+      if (isTransfer) {
+        totalBillingProfilesCleared += await clearBillingProfileRestrictionsInTrx(trx, {
+          tenantId: params.tenantId,
+          userId: portalUser.userId,
+          mode: 'for_client',
+          clientId: sourceClientId,
+        });
+      }
 
-      // 3. Clear stale source-client portal roles via @alga-psa/db (keeps contacts.is_client_admin in sync).
+      // 3. Clear stale source-client portal roles via @alga-psa/db BEFORE detaching
+      //    users.contact_id so contacts.is_client_admin is synced to false on sourceContactNameId.
       await setUserRoles(trx, params.tenantId, portalUser.userId, []);
 
       // 4. Deactivate the portal user and record lifecycle state in metadata.
-      const nextMetadata: EntraPortalMetadata = {
-        ...portalUser.metadata,
-        ...(portalUser.metadata.managed === true && !portalUser.metadata.clientId
-          ? { clientId: sourceClientId }
-          : {}),
-        lifecycle: {
-          state: 'deactivated',
-          owner: 'entra_sync',
-          reason: params.reason,
-          updatedAt: nowIso,
-        },
-      };
+      //    On transfer, also detach users.contact_id and release active source-client
+      //    ownership in metadata so an unentitled move followed by later destination
+      //    entitlement (or immediate enable) can cleanly re-bind without email_conflict.
+      const nextMetadata: EntraPortalMetadata = isTransfer
+        ? {
+            ...portalUser.metadata,
+            managed: true,
+            clientId: null,
+            mappingId: null,
+            managedTenantId:
+              params.managedTenantId ??
+              normalizeOptionalId(portalUser.metadata.managedTenantId),
+            entraTenantId: params.entraTenantId,
+            entraObjectId: params.entraObjectId,
+            transferredOutFromClientId: sourceClientId,
+            transferredOutFromContactId: sourceContactNameId,
+            lifecycle: {
+              state: 'deactivated',
+              owner: 'entra_sync',
+              reason: 'transferred_out',
+              updatedAt: nowIso,
+            },
+          }
+        : {
+            ...portalUser.metadata,
+            ...(portalUser.metadata.managed === true && !portalUser.metadata.clientId
+              ? { clientId: sourceClientId }
+              : {}),
+            lifecycle: {
+              state: 'deactivated',
+              owner: 'entra_sync',
+              reason: params.reason,
+              updatedAt: nowIso,
+            },
+          };
 
       await db
         .table('users')
@@ -945,9 +964,19 @@ export async function executeSourceClientPortalBlockWithDb(
         })
         .update({
           is_inactive: true,
+          ...(isTransfer ? { contact_id: null } : {}),
           client_portal_entra_metadata: trx.raw('?::jsonb', [JSON.stringify(nextMetadata)]),
           updated_at: trx.fn.now(),
         });
+
+      if (isTransfer) {
+        await syncContactClientAdminFlagsForUserLinkChange(
+          trx,
+          params.tenantId,
+          portalUser.userId,
+          portalUser.contactId
+        );
+      }
     }
   });
 
@@ -1191,7 +1220,8 @@ export async function executeDestinationClientPortalEnableWithDb(
         return { outcome: 'skipped_conflict', conflictReason: 'oauth_link_conflict' };
       }
 
-      // 3. Check verified source portal user(s) when transferring from a source contact.
+      // 3. Check verified source portal user(s) when transferring from a source contact
+      //    (including accounts cleanly released by phase 'block' in this or a prior transfer).
       const verifiedSourceUsers =
         normalizedSourceClientId && normalizedSourceContactId
           ? await findSourceUsers(trx, {
@@ -1200,6 +1230,7 @@ export async function executeDestinationClientPortalEnableWithDb(
               sourceContactNameId: normalizedSourceContactId,
               entraTenantId: params.entraTenantId,
               entraObjectId: params.entraObjectId,
+              includeReleasedTransferUsers: true,
             })
           : [];
       if (verifiedSourceUsers.length > 1) {
@@ -1261,11 +1292,17 @@ export async function executeDestinationClientPortalEnableWithDb(
         }
 
         // The OAuth-linked client portal account must belong to the transferring source
-        // contact/client (or already be bound to the destination on replay, or unattached
-        // with verified source/destination Entra provenance). Never hijack an unrelated client.
+        // contact/client, be a verified released transferred-out account for this Entra
+        // identity, already be bound to the destination on replay, or be unattached
+        // with verified source/destination Entra provenance. Never hijack an unrelated client.
+        const isReleasedTransferredOut = isReleasedTransferredOutPortalUser(oauthOwner, {
+          entraTenantId: params.entraTenantId,
+          entraObjectId: params.entraObjectId,
+        });
         const belongsToTransferSourceOrDest =
           (normalizedSourceContactId !== null && oauthContactId === normalizedSourceContactId) ||
           oauthContactId === destinationContactNameId ||
+          isReleasedTransferredOut ||
           (oauthContactId === null &&
             oauthMeta.managed === true &&
             (oauthMetaClientId === normalizedSourceClientId ||
@@ -1341,8 +1378,13 @@ export async function executeDestinationClientPortalEnableWithDb(
       }
 
       const nowIso = new Date().toISOString();
+      const {
+        transferredOutFromClientId: _transferredOutFromClientId,
+        transferredOutFromContactId: _transferredOutFromContactId,
+        ...cleanTargetExistingMetadata
+      } = targetExistingMetadata;
       const baseEntraMetadata: EntraPortalMetadata = {
-        ...targetExistingMetadata,
+        ...cleanTargetExistingMetadata,
         managed: true,
         clientId: destinationClientId,
         mappingId: destinationMappingId,
@@ -1697,6 +1739,7 @@ export function createEntraClientPortalTransitionEffectHandler(
                 tenantId: context.tenantId,
                 sourceClientId,
                 users: matchedSourceUsers,
+                transitionKind: context.transitionKind as 'transfer' | 'departure' | 'exclusion',
               })
             : false;
 

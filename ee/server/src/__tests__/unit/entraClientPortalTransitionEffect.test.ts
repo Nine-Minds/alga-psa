@@ -44,6 +44,7 @@ import {
   entraClientPortalTransitionEffectHandler,
   executeDestinationClientPortalEnableWithDb,
   executeSourceClientPortalBlockWithDb,
+  hasPendingSourcePortalCleanupInTrx,
   type EntraPortalTransitionUserSnapshot,
 } from '@ee/lib/integrations/entra/sync/clientPortalTransitionEffect';
 import type { ResolvedMappingClientPortalPolicy } from '@ee/lib/integrations/entra/sync/clientPortalEntitlementResolution';
@@ -564,6 +565,28 @@ describe('S10 clientPortalTransitionEffect — block-phase and enable-phase exec
     expect(hoisted.setUserRolesMock).toHaveBeenCalledWith(trx, TENANT_ID, 'portal-user-a', []);
     expect(userUpdates).toHaveLength(1);
     expect(userUpdates[0].is_inactive).toBe(true);
+    expect(userUpdates[0].contact_id).toBeNull();
+    const writtenMetaRaw = userUpdates[0].client_portal_entra_metadata as { bindings: [string] };
+    expect(JSON.parse(writtenMetaRaw.bindings[0])).toMatchObject({
+      managed: true,
+      clientId: null,
+      mappingId: null,
+      entraTenantId: ENTRA_TENANT_ID,
+      entraObjectId: ENTRA_OBJECT_ID,
+      transferredOutFromClientId: CLIENT_A,
+      transferredOutFromContactId: CONTACT_A,
+      lifecycle: expect.objectContaining({
+        state: 'deactivated',
+        owner: 'entra_sync',
+        reason: 'transferred_out',
+      }),
+    });
+    expect(hoisted.syncContactClientAdminFlagsForUserLinkChangeMock).toHaveBeenCalledWith(
+      trx,
+      TENANT_ID,
+      'portal-user-a',
+      CONTACT_A
+    );
     expect(hoisted.publishWorkflowEventMock).toHaveBeenCalledTimes(1);
     expect(hoisted.publishWorkflowEventMock).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -1106,5 +1129,314 @@ describe('S10 clientPortalTransitionEffect — block-phase and enable-phase exec
     expect(events).toEqual(['block', 'block', 'enable', 'enable']);
     expect(linkState.is_active).toBe(true);
     expect(linkState.link_status).toBe('active');
+  });
+
+  it('S10 Defect 1: departure and exclusion blocks preserve same-client billing-profile restrictions and keep contact attached; hasPendingSourcePortalCleanupInTrx aligns per transitionKind', async () => {
+    for (const transitionKind of ['departure', 'exclusion'] as const) {
+      vi.clearAllMocks();
+      hoisted.lockClientPortalMutationsMock.mockResolvedValue(undefined);
+      hoisted.setUserRolesMock.mockResolvedValue(undefined);
+      hoisted.revokeAllSessionsMock.mockResolvedValue(1);
+
+      const userUpdates: Array<Record<string, unknown>> = [];
+      let billingProfilesTouched = false;
+
+      const trx: any = Object.assign(
+        vi.fn((table: string) => {
+          if (table === 'portal_domain_session_otts') {
+            const chain: any = {
+              where: vi.fn(() => chain),
+              whereNull: vi.fn(() => chain),
+              del: vi.fn(async () => 1),
+            };
+            return withTenantScope(chain);
+          }
+          if (table.startsWith('client_portal_user_billing_profiles')) {
+            billingProfilesTouched = true;
+            throw new Error('Should not clear billing profiles on departure/exclusion');
+          }
+          if (table === 'users') {
+            const chain: any = {
+              where: vi.fn(() => chain),
+              update: vi.fn(async (patch: Record<string, unknown>) => {
+                userUpdates.push(patch);
+                return 1;
+              }),
+            };
+            return withTenantScope(chain);
+          }
+          throw new Error(`Unexpected table ${table}`);
+        }),
+        {
+          isTransaction: true,
+          fn: { now: vi.fn(() => 'db-now') },
+          raw: vi.fn((sql: string, bindings?: unknown[]) => ({ sql, bindings })),
+        }
+      );
+
+      const result = await executeSourceClientPortalBlockWithDb(
+        { transaction: vi.fn(async (cb: (tx: any) => Promise<unknown>) => cb(trx)) } as any,
+        {
+          tenantId: TENANT_ID,
+          managedTenantId: MANAGED_TENANT_ID,
+          entraTenantId: ENTRA_TENANT_ID,
+          entraObjectId: ENTRA_OBJECT_ID,
+          transitionKind,
+          sourceClientId: CLIENT_A,
+          sourceContactNameId: CONTACT_A,
+          sourceMappingId: MAPPING_A,
+          reason: transitionKind === 'departure' ? 'disabled_upstream' : 'excluded_by_filter',
+          syncRunId: null,
+          sourcePortalPolicy: makePolicy({ provisioningMode: 'built_in' }),
+          user: makeUserSnapshot(),
+        },
+        {
+          findSourcePortalUsers: async () => [
+            {
+              userId: 'portal-user-a',
+              email: 'alice@shared.test',
+              contactId: CONTACT_A,
+              isInactive: false,
+              metadata: { managed: true, clientId: CLIENT_A },
+            },
+          ],
+          revokeAllSessionsForUser: hoisted.revokeAllSessionsMock,
+        }
+      );
+
+      expect(result.billingProfilesCleared).toBe(0);
+      expect(billingProfilesTouched).toBe(false);
+      expect(hoisted.setUserRolesMock).toHaveBeenCalledWith(trx, TENANT_ID, 'portal-user-a', []);
+      expect(hoisted.syncContactClientAdminFlagsForUserLinkChangeMock).not.toHaveBeenCalled();
+      expect(userUpdates).toHaveLength(1);
+      expect(userUpdates[0].is_inactive).toBe(true);
+      expect('contact_id' in userUpdates[0]).toBe(false);
+    }
+
+    // hasPendingSourcePortalCleanupInTrx returns false for already-blocked departure/exclusion
+    // even when same-client billing-profile restrictions exist, but returns true for transfer.
+    const checkConn: any = Object.assign(
+      vi.fn((table: string) => {
+        if (table === 'sessions' || table === 'portal_domain_session_otts' || table === 'user_roles') {
+          const chain: any = {
+            whereIn: vi.fn(() => chain),
+            whereNull: vi.fn(() => chain),
+            first: vi.fn(async () => undefined),
+          };
+          return withTenantScope(chain);
+        }
+        if (table === 'client_portal_user_billing_profiles as access') {
+          const chain: any = {
+            whereIn: vi.fn(() => chain),
+            where: vi.fn(() => chain),
+            join: vi.fn(() => chain),
+            first: vi.fn(() => chain),
+            then: (resolve: (v: unknown) => unknown) =>
+              Promise.resolve({ billing_profile_id: 'bp-client-a-1' }).then(resolve),
+          };
+          return withTenantScope(chain);
+        }
+        throw new Error(`Unexpected table ${table}`);
+      }),
+      { isTransaction: true }
+    );
+
+    const alreadyBlockedDepartedUser = [
+      {
+        userId: 'portal-user-a',
+        email: 'alice@shared.test',
+        contactId: CONTACT_A,
+        isInactive: true,
+        metadata: { managed: true, clientId: CLIENT_A },
+      },
+    ];
+    expect(
+      await hasPendingSourcePortalCleanupInTrx(checkConn, {
+        tenantId: TENANT_ID,
+        sourceClientId: CLIENT_A,
+        users: alreadyBlockedDepartedUser,
+        transitionKind: 'departure',
+      })
+    ).toBe(false);
+    expect(
+      await hasPendingSourcePortalCleanupInTrx(checkConn, {
+        tenantId: TENANT_ID,
+        sourceClientId: CLIENT_A,
+        users: alreadyBlockedDepartedUser,
+        transitionKind: 'exclusion',
+      })
+    ).toBe(false);
+    expect(
+      await hasPendingSourcePortalCleanupInTrx(checkConn, {
+        tenantId: TENANT_ID,
+        sourceClientId: CLIENT_A,
+        users: alreadyBlockedDepartedUser,
+        transitionKind: 'transfer',
+      })
+    ).toBe(true);
+  });
+
+  it('S10 Defect 2: enable phase cleanly rebinds a released transferred-out user (both OAuth-linked and non-OAuth-linked) and strips stale transferredOutFrom metadata', async () => {
+    for (const mode of ['oauth_linked', 'non_oauth_linked'] as const) {
+      vi.clearAllMocks();
+      hoisted.lockClientPortalMutationsMock.mockResolvedValue(undefined);
+      hoisted.assertClientPortalContactAvailableMock.mockResolvedValue(undefined);
+      hoisted.resolveInitialPortalRoleIdMock.mockResolvedValue('role-dest-user');
+      hoisted.setUserRolesMock.mockResolvedValue(undefined);
+      hoisted.syncContactClientAdminFlagsForUserLinkChangeMock.mockResolvedValue(undefined);
+      hoisted.upsertOAuthAccountLinkMock.mockResolvedValue(undefined);
+      hoisted.revokeAllSessionsMock.mockResolvedValue(0);
+
+      const userUpdates: Array<Record<string, unknown>> = [];
+      const releasedMetadata = {
+        managed: true,
+        clientId: null,
+        mappingId: null,
+        entraTenantId: ENTRA_TENANT_ID,
+        entraObjectId: ENTRA_OBJECT_ID,
+        transferredOutFromClientId: CLIENT_A,
+        transferredOutFromContactId: CONTACT_A,
+        lifecycle: { state: 'deactivated', owner: 'entra_sync', reason: 'transferred_out' },
+      };
+
+      const trx: any = Object.assign(
+        vi.fn((table: string) => {
+          if (table === 'users') {
+            const chain: any = {
+              where: vi.fn(() => chain),
+              whereRaw: vi.fn(() => chain),
+              whereNot: vi.fn(() => chain),
+              orderBy: vi.fn(() => chain),
+              select: vi.fn(async () => []),
+              first: vi.fn(async () => undefined),
+              update: vi.fn(async (patch: Record<string, unknown>) => {
+                userUpdates.push(patch);
+                return 1;
+              }),
+            };
+            return withTenantScope(chain);
+          }
+          if (table === 'user_auth_accounts as ua') {
+            const chain: any = {
+              where: vi.fn(() => chain),
+              andWhereRaw: vi.fn(() => chain),
+              join: vi.fn(() => chain),
+              select: vi.fn(() => chain),
+              then: (resolve: (v: unknown) => unknown) =>
+                Promise.resolve(
+                  mode === 'oauth_linked'
+                    ? [
+                        {
+                          user_id: 'portal-user-released',
+                          provider_account_id: ENTRA_OBJECT_ID,
+                          user_type: 'client',
+                          email: 'alice@shared.test',
+                          contact_id: null,
+                          is_inactive: true,
+                          client_portal_entra_metadata: releasedMetadata,
+                        },
+                      ]
+                    : []
+                ).then(resolve),
+            };
+            return withTenantScope(chain);
+          }
+          if (table === 'user_auth_accounts') {
+            const chain: any = {
+              where: vi.fn(() => chain),
+              first: vi.fn(async () =>
+                mode === 'oauth_linked' ? { provider_account_id: ENTRA_OBJECT_ID } : undefined
+              ),
+            };
+            return withTenantScope(chain);
+          }
+          if (table === 'portal_domain_session_otts') {
+            const chain: any = {
+              where: vi.fn(() => chain),
+              whereNull: vi.fn(() => chain),
+              del: vi.fn(async () => 0),
+            };
+            return withTenantScope(chain);
+          }
+          if (table === 'client_portal_user_billing_profiles as access') {
+            const chain: any = {
+              where: vi.fn(() => chain),
+              whereNot: vi.fn(() => chain),
+              join: vi.fn(() => chain),
+              select: vi.fn(() => chain),
+              then: (resolve: (v: unknown) => unknown) => Promise.resolve([]).then(resolve),
+            };
+            return withTenantScope(chain);
+          }
+          throw new Error(`Unexpected table ${table}`);
+        }),
+        {
+          isTransaction: true,
+          fn: { now: vi.fn(() => 'db-now') },
+          raw: vi.fn((sql: string, bindings?: unknown[]) => ({ sql, bindings })),
+        }
+      );
+
+      let receivedIncludeReleasedFlag: boolean | undefined;
+      const result = await executeDestinationClientPortalEnableWithDb(
+        { transaction: vi.fn(async (cb: (tx: any) => Promise<unknown>) => cb(trx)) } as any,
+        {
+          tenantId: TENANT_ID,
+          managedTenantId: MANAGED_TENANT_ID,
+          entraTenantId: ENTRA_TENANT_ID,
+          entraObjectId: ENTRA_OBJECT_ID,
+          sourceClientId: CLIENT_A,
+          sourceContactNameId: CONTACT_A,
+          destinationClientId: CLIENT_B,
+          destinationContactNameId: CONTACT_B,
+          destinationMappingId: MAPPING_B,
+          syncRunId: null,
+          destinationPortalPolicy: makePolicy(),
+          user: makeUserSnapshot(),
+        },
+        {
+          findSourcePortalUsers: async (_conn, p) => {
+            receivedIncludeReleasedFlag = p.includeReleasedTransferUsers;
+            return mode === 'non_oauth_linked'
+              ? [
+                  {
+                    userId: 'portal-user-released',
+                    email: 'alice@shared.test',
+                    contactId: null,
+                    isInactive: true,
+                    metadata: releasedMetadata,
+                  },
+                ]
+              : [];
+          },
+          revokeAllSessionsForUser: hoisted.revokeAllSessionsMock,
+        }
+      );
+
+      expect(receivedIncludeReleasedFlag).toBe(true);
+      expect(result).toEqual({
+        outcome: 'enabled',
+        userId: 'portal-user-released',
+        reboundExistingUser: true,
+        billingProfilesCleared: 0,
+      });
+      expect(hoisted.setUserRolesMock).toHaveBeenCalledWith(
+        trx,
+        TENANT_ID,
+        'portal-user-released',
+        ['role-dest-user']
+      );
+      const finalUpdateMetaRaw = userUpdates.at(-1)!.client_portal_entra_metadata as {
+        bindings: [string];
+      };
+      const finalMeta = JSON.parse(finalUpdateMetaRaw.bindings[0]);
+      expect(finalMeta).toMatchObject({
+        managed: true,
+        clientId: CLIENT_B,
+        mappingId: MAPPING_B,
+      });
+      expect(finalMeta.transferredOutFromClientId).toBeUndefined();
+      expect(finalMeta.transferredOutFromContactId).toBeUndefined();
+    }
   });
 });

@@ -581,7 +581,7 @@ describe('Entra portal transfer, exit invalidation, and sign-in continuity (S10 
 
     const createClientWithMapping = async (cfg: {
       name: string;
-      partitionGroupId: string;
+      partitionGroupId: string | null;
       deactivateExcludedContacts?: boolean | null;
       provisioningMode: 'disabled' | 'built_in' | 'workflow_managed';
       entitlementGroupId?: string | null;
@@ -624,10 +624,12 @@ describe('Entra portal transfer, exit invalidation, and sign-in continuity (S10 
         mapping_state: 'mapped',
         is_active: true,
         revision: 1,
-        partition_criteria: JSON.stringify({
-          version: 1,
-          groupIds: [cfg.partitionGroupId],
-        }),
+        partition_criteria: cfg.partitionGroupId
+          ? JSON.stringify({
+              version: 1,
+              groupIds: [cfg.partitionGroupId],
+            })
+          : null,
         deactivate_excluded_contacts:
           cfg.deactivateExcludedContacts === undefined ? null : cfg.deactivateExcludedContacts,
         client_portal_entra_provisioning_mode: cfg.provisioningMode,
@@ -1520,5 +1522,797 @@ describe('Entra portal transfer, exit invalidation, and sign-in continuity (S10 
     expect(conflictQueueRows[0].payload.conflictType).toBe('email_conflict');
     expect(t1ClientA.clientId).not.toBe(t2ClientA.clientId);
     expect(createEntraClientPortalTransitionEffectHandler).toBeDefined();
+  }, HOOK_TIMEOUT);
+
+  it('T013 (6) — Defect 1 (single-client): disable upstream revokes sessions & clears roles while preserving billing-profile restriction; re-enable upstream reactivates with expected role, preserved profile restriction, synced is_client_admin, and working Microsoft sign-in', async () => {
+    const env = await seedTenantWithSharedDirectory();
+    state.activeTenantId = env.tenantId;
+
+    const singleClient = await env.createClientWithMapping({
+      name: 'Single Directory Client',
+      partitionGroupId: null,
+      provisioningMode: 'built_in',
+      entitlementGroupId: 'grp-single-portal',
+      defaultRoleName: 'Admin',
+      billingProfiles: ['Primary Profile', 'Secondary Profile'],
+    });
+
+    const userObjId = `obj-single-${randomUUID().slice(0, 8)}`;
+    const userEmail = `single-${randomUUID().slice(0, 6)}@shared.test`;
+
+    // Sync 1: initial provisioning with Admin role + Primary Profile billing restriction
+    await runManagedDirectorySyncWithDb(db, {
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+      collectSnapshot: async () =>
+        buildSnapshot(
+          env.managedTenantId,
+          env.entraTenantId,
+          [buildSnapshotUser(env.entraTenantId, userObjId, userEmail)],
+          {
+            groupMemberships: {
+              'grp-single-portal': {
+                status: 'known',
+                groupId: 'grp-single-portal',
+                memberObjectIds: [userObjId],
+                pages: 1,
+              },
+            },
+          }
+        ),
+    });
+
+    const portalUserBefore = await db('users')
+      .where({ tenant: env.tenantId, user_type: 'client', email: userEmail })
+      .first();
+    const userId = String(portalUserBefore.user_id);
+    const contactId = String(portalUserBefore.contact_id);
+    expect(portalUserBefore.is_inactive).toBe(false);
+    expect(
+      (await db('contacts').where({ tenant: env.tenantId, contact_name_id: contactId }).first())
+        .is_client_admin
+    ).toBe(true);
+
+    await db('client_portal_user_billing_profiles').insert({
+      tenant: env.tenantId,
+      user_id: userId,
+      billing_profile_id: singleClient.billingProfileIds['Primary Profile'],
+    });
+    const { sessionId: activeSession } = await env.seedActiveSessionAndOtt(userId);
+
+    // Sync 2: user disabled upstream -> sessions revoked, roles cleared, billing-profile restriction PRESERVED
+    await runManagedDirectorySyncWithDb(db, {
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+      collectSnapshot: async () =>
+        buildSnapshot(
+          env.managedTenantId,
+          env.entraTenantId,
+          [buildSnapshotUser(env.entraTenantId, userObjId, userEmail, { accountEnabled: false })],
+          {
+            groupMemberships: {
+              'grp-single-portal': {
+                status: 'known',
+                groupId: 'grp-single-portal',
+                memberObjectIds: [userObjId],
+                pages: 1,
+              },
+            },
+          }
+        ),
+    });
+
+    expect(
+      await UserSession.getRejectionReason(env.tenantId, activeSession, {
+        userId,
+        userType: 'client',
+      })
+    ).toBe('revoked');
+    expect(
+      await db('portal_domain_session_otts')
+        .where({ tenant: env.tenantId, user_id: userId })
+        .whereNull('consumed_at')
+    ).toHaveLength(0);
+    const portalUserDisabled = await db('users')
+      .where({ tenant: env.tenantId, user_id: userId })
+      .first();
+    expect(portalUserDisabled.is_inactive).toBe(true);
+    expect(portalUserDisabled.contact_id).toBe(contactId);
+    expect(await db('user_roles').where({ tenant: env.tenantId, user_id: userId })).toHaveLength(0);
+    expect(
+      (await db('contacts').where({ tenant: env.tenantId, contact_name_id: contactId }).first())
+        .is_client_admin
+    ).toBe(false);
+    // Same-client billing-profile restriction row MUST remain intact while inactive
+    const profilesWhileDisabled = await db('client_portal_user_billing_profiles').where({
+      tenant: env.tenantId,
+      user_id: userId,
+    });
+    expect(profilesWhileDisabled.map((r: any) => r.billing_profile_id)).toEqual([
+      singleClient.billingProfileIds['Primary Profile'],
+    ]);
+    const signInDisabled = await runMicrosoftClientSignIn({
+      email: userEmail,
+      tenantId: env.tenantId,
+      oid: userObjId,
+      tid: env.entraTenantId,
+    });
+    expect(isOAuthMappingFailure(signInDisabled.mapped)).toBe(true);
+    expect(signInDisabled.mapped.authFailure?.code).toBe('inactive_user');
+
+    // Re-running unchanged disabled sync MUST NOT loop or plan duplicate block effects
+    const effectCountAfterDisable = (
+      await db('entra_transition_pending_effects').where({
+        tenant: env.tenantId,
+        entra_object_id: userObjId,
+      })
+    ).length;
+    await runManagedDirectorySyncWithDb(db, {
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+      collectSnapshot: async () =>
+        buildSnapshot(
+          env.managedTenantId,
+          env.entraTenantId,
+          [buildSnapshotUser(env.entraTenantId, userObjId, userEmail, { accountEnabled: false })],
+          {
+            groupMemberships: {
+              'grp-single-portal': {
+                status: 'known',
+                groupId: 'grp-single-portal',
+                memberObjectIds: [userObjId],
+                pages: 1,
+              },
+            },
+          }
+        ),
+    });
+    expect(
+      await db('entra_transition_pending_effects').where({
+        tenant: env.tenantId,
+        entra_object_id: userObjId,
+      })
+    ).toHaveLength(effectCountAfterDisable);
+
+    // Sync 3: user re-enabled upstream -> converges on FIRST return sync with Admin role,
+    // synced is_client_admin, preserved Primary Profile restriction, and working Microsoft sign-in
+    await runManagedDirectorySyncWithDb(db, {
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+      collectSnapshot: async () =>
+        buildSnapshot(
+          env.managedTenantId,
+          env.entraTenantId,
+          [buildSnapshotUser(env.entraTenantId, userObjId, userEmail, { accountEnabled: true })],
+          {
+            groupMemberships: {
+              'grp-single-portal': {
+                status: 'known',
+                groupId: 'grp-single-portal',
+                memberObjectIds: [userObjId],
+                pages: 1,
+              },
+            },
+          }
+        ),
+    });
+
+    const portalUserReturned = await db('users')
+      .where({ tenant: env.tenantId, user_id: userId })
+      .first();
+    expect(portalUserReturned.is_inactive).toBe(false);
+    expect(portalUserReturned.contact_id).toBe(contactId);
+    const rolesAfterReturn = await db('user_roles').where({
+      tenant: env.tenantId,
+      user_id: userId,
+    });
+    expect(rolesAfterReturn.map((r: any) => r.role_id)).toEqual([env.roles.admin]);
+    expect(
+      (await db('contacts').where({ tenant: env.tenantId, contact_name_id: contactId }).first())
+        .is_client_admin
+    ).toBe(true);
+    // Restricted visibility MUST stay narrowed to Primary Profile (NOT null/unrestricted!)
+    const permittedAfterReturn = await getPermittedBillingProfileIds(
+      db,
+      env.tenantId,
+      { user_id: userId } as any,
+      singleClient.clientId
+    );
+    expect(permittedAfterReturn).toEqual(new Set([singleClient.billingProfileIds['Primary Profile']]));
+
+    const signInReturned = await runMicrosoftClientSignIn({
+      email: userEmail,
+      tenantId: env.tenantId,
+      oid: userObjId,
+      tid: env.entraTenantId,
+    });
+    expect(isOAuthMappingFailure(signInReturned.mapped)).toBe(false);
+    expect(signInReturned.mapped.id).toBe(userId);
+    expect(signInReturned.mapped.clientId).toBe(singleClient.clientId);
+    expect(signInReturned.mapped.contactId).toBe(contactId);
+    expect(signInReturned.signInResult).toBe(true);
+  }, HOOK_TIMEOUT);
+
+  it('T013 (7) — Defect 1 (multi-client): departure and policy-driven exclusion returning to Client A restore configured default role (not stale Admin), preserve Client A billing-profile restriction, and respect manual inactivity (F028)', async () => {
+    const env = await seedTenantWithSharedDirectory();
+    state.activeTenantId = env.tenantId;
+
+    const clientA = await env.createClientWithMapping({
+      name: 'Client A Return',
+      partitionGroupId: 'grp-ret-a',
+      deactivateExcludedContacts: true,
+      provisioningMode: 'built_in',
+      entitlementGroupId: 'grp-portal-ret-a',
+      defaultRoleName: 'User',
+      billingProfiles: ['Alpha Restricted', 'Alpha Unrestricted'],
+    });
+    const clientB = await env.createClientWithMapping({
+      name: 'Client B Sibling',
+      partitionGroupId: 'grp-ret-b',
+      provisioningMode: 'built_in',
+      entitlementGroupId: 'grp-portal-ret-b',
+      defaultRoleName: 'Admin',
+      billingProfiles: ['Beta Profile'],
+    });
+
+    const depObj = `obj-mdep-${randomUUID().slice(0, 8)}`;
+    const depEmail = `mdep-${randomUUID().slice(0, 6)}@shared.test`;
+    const exclObj = `obj-mexcl-${randomUUID().slice(0, 8)}`;
+    const exclEmail = `mexcl-${randomUUID().slice(0, 6)}@shared.test`;
+    const manualObj = `obj-mman-${randomUUID().slice(0, 8)}`;
+    const manualEmail = `mman-${randomUUID().slice(0, 6)}@shared.test`;
+    const siblingObj = `obj-msib-${randomUUID().slice(0, 8)}`;
+    const siblingEmail = `msib-${randomUUID().slice(0, 6)}@shared.test`;
+
+    const allUsers = [
+      buildSnapshotUser(env.entraTenantId, depObj, depEmail),
+      buildSnapshotUser(env.entraTenantId, exclObj, exclEmail),
+      buildSnapshotUser(env.entraTenantId, manualObj, manualEmail),
+      buildSnapshotUser(env.entraTenantId, siblingObj, siblingEmail),
+    ];
+
+    // Sync 1: seed all three in Client A and sibling in Client B
+    await runManagedDirectorySyncWithDb(db, {
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+      collectSnapshot: async () =>
+        buildSnapshot(env.managedTenantId, env.entraTenantId, allUsers, {
+          groupMemberships: {
+            'grp-ret-a': {
+              status: 'known',
+              groupId: 'grp-ret-a',
+              memberObjectIds: [depObj, exclObj, manualObj],
+              pages: 1,
+            },
+            'grp-ret-b': { status: 'known', groupId: 'grp-ret-b', memberObjectIds: [siblingObj], pages: 1 },
+            'grp-portal-ret-a': {
+              status: 'known',
+              groupId: 'grp-portal-ret-a',
+              memberObjectIds: [depObj, exclObj, manualObj],
+              pages: 1,
+            },
+            'grp-portal-ret-b': {
+              status: 'known',
+              groupId: 'grp-portal-ret-b',
+              memberObjectIds: [siblingObj],
+              pages: 1,
+            },
+          },
+        }),
+    });
+
+    const depUser = await db('users').where({ tenant: env.tenantId, email: depEmail }).first();
+    const exclUser = await db('users').where({ tenant: env.tenantId, email: exclEmail }).first();
+    const manualUser = await db('users').where({ tenant: env.tenantId, email: manualEmail }).first();
+    const siblingUser = await db('users').where({ tenant: env.tenantId, email: siblingEmail }).first();
+
+    // Elevate depUser & exclUser to Admin in Client A and restrict both to 'Alpha Restricted'
+    for (const u of [depUser, exclUser]) {
+      await db('user_roles').where({ tenant: env.tenantId, user_id: u.user_id }).del();
+      await db('user_roles').insert({
+        tenant: env.tenantId,
+        user_id: u.user_id,
+        role_id: env.roles.admin,
+      });
+      await db('contacts')
+        .where({ tenant: env.tenantId, contact_name_id: u.contact_id })
+        .update({ is_client_admin: true });
+      await db('client_portal_user_billing_profiles').insert({
+        tenant: env.tenantId,
+        user_id: u.user_id,
+        billing_profile_id: clientA.billingProfileIds['Alpha Restricted'],
+      });
+    }
+    const { sessionId: depSess } = await env.seedActiveSessionAndOtt(String(depUser.user_id));
+    const { sessionId: exclSess } = await env.seedActiveSessionAndOtt(String(exclUser.user_id));
+    const { sessionId: siblingSess } = await env.seedActiveSessionAndOtt(String(siblingUser.user_id));
+
+    // Manually deactivate manualUser's contact & portal account (F028 protection)
+    await db('contacts')
+      .where({ tenant: env.tenantId, contact_name_id: manualUser.contact_id })
+      .update({ is_inactive: true, entra_sync_status_reason: null });
+    await db('entra_contact_links')
+      .where({ tenant: env.tenantId, entra_object_id: manualObj })
+      .update({ is_active: false, link_status: 'inactive' });
+    await db('users')
+      .where({ tenant: env.tenantId, user_id: manualUser.user_id })
+      .update({
+        is_inactive: true,
+        client_portal_entra_metadata: db.raw('?::jsonb', [
+          JSON.stringify({
+            ...manualUser.client_portal_entra_metadata,
+            lifecycle: { state: 'deactivated', owner: 'manual', reason: 'staff_action' },
+          }),
+        ]),
+      });
+
+    // Sync 2: depObj disabled (departure), exclObj removed from grp-ret-a (policy exclusion)
+    await runManagedDirectorySyncWithDb(db, {
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+      collectSnapshot: async () =>
+        buildSnapshot(
+          env.managedTenantId,
+          env.entraTenantId,
+          [
+            buildSnapshotUser(env.entraTenantId, depObj, depEmail, { accountEnabled: false }),
+            buildSnapshotUser(env.entraTenantId, exclObj, exclEmail),
+            buildSnapshotUser(env.entraTenantId, siblingObj, siblingEmail),
+          ],
+          {
+            groupMemberships: {
+              'grp-ret-a': { status: 'known', groupId: 'grp-ret-a', memberObjectIds: [], pages: 1 },
+              'grp-ret-b': { status: 'known', groupId: 'grp-ret-b', memberObjectIds: [siblingObj], pages: 1 },
+              'grp-portal-ret-a': {
+                status: 'known',
+                groupId: 'grp-portal-ret-a',
+                memberObjectIds: [],
+                pages: 1,
+              },
+              'grp-portal-ret-b': {
+                status: 'known',
+                groupId: 'grp-portal-ret-b',
+                memberObjectIds: [siblingObj],
+                pages: 1,
+              },
+            },
+          }
+        ),
+    });
+
+    expect(
+      await UserSession.getRejectionReason(env.tenantId, depSess, {
+        userId: String(depUser.user_id),
+        userType: 'client',
+      })
+    ).toBe('revoked');
+    expect(
+      await UserSession.getRejectionReason(env.tenantId, exclSess, {
+        userId: String(exclUser.user_id),
+        userType: 'client',
+      })
+    ).toBe('revoked');
+
+    // Sync 3: depObj, exclObj, and manualObj return to Client A (entitled in grp-portal-ret-a)
+    await runManagedDirectorySyncWithDb(db, {
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+      collectSnapshot: async () =>
+        buildSnapshot(env.managedTenantId, env.entraTenantId, allUsers, {
+          groupMemberships: {
+            'grp-ret-a': {
+              status: 'known',
+              groupId: 'grp-ret-a',
+              memberObjectIds: [depObj, exclObj, manualObj],
+              pages: 1,
+            },
+            'grp-ret-b': { status: 'known', groupId: 'grp-ret-b', memberObjectIds: [siblingObj], pages: 1 },
+            'grp-portal-ret-a': {
+              status: 'known',
+              groupId: 'grp-portal-ret-a',
+              memberObjectIds: [depObj, exclObj, manualObj],
+              pages: 1,
+            },
+            'grp-portal-ret-b': {
+              status: 'known',
+              groupId: 'grp-portal-ret-b',
+              memberObjectIds: [siblingObj],
+              pages: 1,
+            },
+          },
+        }),
+    });
+
+    // Both depUser and exclUser reactivated with ONLY Client A's configured 'User' role
+    // (NOT stale 'Admin'!), preserved 'Alpha Restricted' billing profile, and working Microsoft sign-in
+    for (const [u, oid, email] of [
+      [depUser, depObj, depEmail] as const,
+      [exclUser, exclObj, exclEmail] as const,
+    ]) {
+      const row = await db('users').where({ tenant: env.tenantId, user_id: u.user_id }).first();
+      expect(row.is_inactive).toBe(false);
+      expect(row.contact_id).toBe(u.contact_id);
+      const roles = await db('user_roles').where({ tenant: env.tenantId, user_id: u.user_id });
+      expect(roles.map((r: any) => r.role_id)).toEqual([env.roles.user]);
+      expect(
+        (await db('contacts').where({ tenant: env.tenantId, contact_name_id: u.contact_id }).first())
+          .is_client_admin
+      ).toBe(false);
+      const permitted = await getPermittedBillingProfileIds(
+        db,
+        env.tenantId,
+        { user_id: String(u.user_id) } as any,
+        clientA.clientId
+      );
+      expect(permitted).toEqual(new Set([clientA.billingProfileIds['Alpha Restricted']]));
+
+      const signIn = await runMicrosoftClientSignIn({
+        email,
+        tenantId: env.tenantId,
+        oid,
+        tid: env.entraTenantId,
+      });
+      expect(isOAuthMappingFailure(signIn.mapped)).toBe(false);
+      expect(signIn.mapped.clientId).toBe(clientA.clientId);
+      expect(signIn.mapped.contactId).toBe(String(u.contact_id));
+      expect(signIn.signInResult).toBe(true);
+    }
+
+    // Manually deactivated contact/user stays inactive (F028)
+    expect(
+      (await db('contacts').where({ tenant: env.tenantId, contact_name_id: manualUser.contact_id }).first())
+        .is_inactive
+    ).toBe(true);
+    expect(
+      (await db('users').where({ tenant: env.tenantId, user_id: manualUser.user_id }).first())
+        .is_inactive
+    ).toBe(true);
+
+    // Sibling Client B user completely untouched (session still active, Admin role intact)
+    expect(
+      await UserSession.getRejectionReason(env.tenantId, siblingSess, {
+        userId: String(siblingUser.user_id),
+        userType: 'client',
+      })
+    ).toBeNull();
+    expect(
+      (await db('user_roles').where({ tenant: env.tenantId, user_id: siblingUser.user_id })).map(
+        (r: any) => r.role_id
+      )
+    ).toEqual([env.roles.admin]);
+  }, HOOK_TIMEOUT);
+
+  it('T013 (8) — Defect 2: moving A -> B while unentitled at B (missing group, disabled destination, and email rename) detaches source contact & metadata on block and cleanly adopts on later destination entitlement with zero email_conflict', async () => {
+    const env = await seedTenantWithSharedDirectory();
+    state.activeTenantId = env.tenantId;
+
+    const clientA = await env.createClientWithMapping({
+      name: 'Client A Origin',
+      partitionGroupId: 'grp-d2-a',
+      provisioningMode: 'built_in',
+      entitlementGroupId: 'grp-d2-portal-a',
+      defaultRoleName: 'Admin',
+      billingProfiles: ['A East', 'A West'],
+    });
+    const clientB = await env.createClientWithMapping({
+      name: 'Client B Late Group',
+      partitionGroupId: 'grp-d2-b',
+      provisioningMode: 'built_in',
+      entitlementGroupId: 'grp-d2-portal-b',
+      defaultRoleName: 'User',
+      billingProfiles: ['B North', 'B South'],
+    });
+    const clientC = await env.createClientWithMapping({
+      name: 'Client C Disabled Then BuiltIn',
+      partitionGroupId: 'grp-d2-c',
+      provisioningMode: 'disabled',
+      entitlementGroupId: null,
+      defaultRoleName: 'Approver',
+      billingProfiles: ['C Central'],
+    });
+
+    const uGroupObj = `obj-d2-grp-${randomUUID().slice(0, 8)}`;
+    const uGroupEmail = `d2grp-${randomUUID().slice(0, 6)}@shared.test`;
+    const uRenameObj = `obj-d2-ren-${randomUUID().slice(0, 8)}`;
+    const uRenameOldEmail = `d2ren-old-${randomUUID().slice(0, 6)}@shared.test`;
+    const uRenameNewEmail = `d2ren-new-${randomUUID().slice(0, 6)}@shared.test`;
+    const uDisabledObj = `obj-d2-dis-${randomUUID().slice(0, 8)}`;
+    const uDisabledEmail = `d2dis-${randomUUID().slice(0, 6)}@shared.test`;
+
+    // Sync 1: all three start entitled & active in Client A with Admin role and 'A East' restriction
+    await runManagedDirectorySyncWithDb(db, {
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+      collectSnapshot: async () =>
+        buildSnapshot(
+          env.managedTenantId,
+          env.entraTenantId,
+          [
+            buildSnapshotUser(env.entraTenantId, uGroupObj, uGroupEmail),
+            buildSnapshotUser(env.entraTenantId, uRenameObj, uRenameOldEmail),
+            buildSnapshotUser(env.entraTenantId, uDisabledObj, uDisabledEmail),
+          ],
+          {
+            groupMemberships: {
+              'grp-d2-a': {
+                status: 'known',
+                groupId: 'grp-d2-a',
+                memberObjectIds: [uGroupObj, uRenameObj, uDisabledObj],
+                pages: 1,
+              },
+              'grp-d2-b': { status: 'known', groupId: 'grp-d2-b', memberObjectIds: [], pages: 1 },
+              'grp-d2-c': { status: 'known', groupId: 'grp-d2-c', memberObjectIds: [], pages: 1 },
+              'grp-d2-portal-a': {
+                status: 'known',
+                groupId: 'grp-d2-portal-a',
+                memberObjectIds: [uGroupObj, uRenameObj, uDisabledObj],
+                pages: 1,
+              },
+              'grp-d2-portal-b': { status: 'known', groupId: 'grp-d2-portal-b', memberObjectIds: [], pages: 1 },
+            },
+          }
+        ),
+    });
+
+    const uGroupBefore = await db('users').where({ tenant: env.tenantId, email: uGroupEmail }).first();
+    const uRenameBefore = await db('users').where({ tenant: env.tenantId, email: uRenameOldEmail }).first();
+    const uDisabledBefore = await db('users').where({ tenant: env.tenantId, email: uDisabledEmail }).first();
+    const seededSessions: Record<string, string> = {};
+    for (const u of [uGroupBefore, uRenameBefore, uDisabledBefore]) {
+      await db('client_portal_user_billing_profiles').insert({
+        tenant: env.tenantId,
+        user_id: u.user_id,
+        billing_profile_id: clientA.billingProfileIds['A East'],
+      });
+      const { sessionId } = await env.seedActiveSessionAndOtt(String(u.user_id));
+      seededSessions[String(u.user_id)] = sessionId;
+    }
+
+    // Sync 2: move uGroup & uRename -> Client B (NOT in grp-d2-portal-b yet)
+    // and uDisabled -> Client C (provisioningMode === 'disabled')
+    await runManagedDirectorySyncWithDb(db, {
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+      collectSnapshot: async () =>
+        buildSnapshot(
+          env.managedTenantId,
+          env.entraTenantId,
+          [
+            buildSnapshotUser(env.entraTenantId, uGroupObj, uGroupEmail),
+            buildSnapshotUser(env.entraTenantId, uRenameObj, uRenameOldEmail),
+            buildSnapshotUser(env.entraTenantId, uDisabledObj, uDisabledEmail),
+          ],
+          {
+            groupMemberships: {
+              'grp-d2-a': { status: 'known', groupId: 'grp-d2-a', memberObjectIds: [], pages: 1 },
+              'grp-d2-b': {
+                status: 'known',
+                groupId: 'grp-d2-b',
+                memberObjectIds: [uGroupObj, uRenameObj],
+                pages: 1,
+              },
+              'grp-d2-c': { status: 'known', groupId: 'grp-d2-c', memberObjectIds: [uDisabledObj], pages: 1 },
+              'grp-d2-portal-a': { status: 'known', groupId: 'grp-d2-portal-a', memberObjectIds: [], pages: 1 },
+              'grp-d2-portal-b': { status: 'known', groupId: 'grp-d2-portal-b', memberObjectIds: [], pages: 1 },
+            },
+          }
+        ),
+    });
+
+    // After unentitled move: all 3 have sessions revoked, OTTs cleared, inactive, contact_id detached (null),
+    // clientId released (null), lifecycle.reason = 'transferred_out', roles & Client A billing profiles cleared,
+    // contactA.is_client_admin = false, and Microsoft sign-in denied ('inactive_user').
+    for (const [before, oid, email] of [
+      [uGroupBefore, uGroupObj, uGroupEmail] as const,
+      [uRenameBefore, uRenameObj, uRenameOldEmail] as const,
+      [uDisabledBefore, uDisabledObj, uDisabledEmail] as const,
+    ]) {
+      const uid = String(before.user_id);
+      expect(
+        await UserSession.getRejectionReason(env.tenantId, seededSessions[uid], {
+          userId: uid,
+          userType: 'client',
+        })
+      ).toBe('revoked');
+      expect(
+        await db('portal_domain_session_otts')
+          .where({ tenant: env.tenantId, user_id: uid })
+          .whereNull('consumed_at')
+      ).toHaveLength(0);
+      const afterMove = await db('users').where({ tenant: env.tenantId, user_id: uid }).first();
+      expect(afterMove.is_inactive).toBe(true);
+      expect(afterMove.contact_id).toBeNull();
+      expect(afterMove.client_portal_entra_metadata).toMatchObject({
+        managed: true,
+        clientId: null,
+        mappingId: null,
+        transferredOutFromClientId: clientA.clientId,
+        lifecycle: expect.objectContaining({
+          state: 'deactivated',
+          owner: 'entra_sync',
+          reason: 'transferred_out',
+        }),
+      });
+      expect(await db('user_roles').where({ tenant: env.tenantId, user_id: uid })).toHaveLength(0);
+      expect(
+        await db('client_portal_user_billing_profiles').where({ tenant: env.tenantId, user_id: uid })
+      ).toHaveLength(0);
+      expect(
+        (await db('contacts').where({ tenant: env.tenantId, contact_name_id: before.contact_id }).first())
+          .is_client_admin
+      ).toBe(false);
+
+      const deniedSignIn = await runMicrosoftClientSignIn({
+        email,
+        tenantId: env.tenantId,
+        oid,
+        tid: env.entraTenantId,
+      });
+      expect(isOAuthMappingFailure(deniedSignIn.mapped)).toBe(true);
+      expect(deniedSignIn.mapped.authFailure?.code).toBe('inactive_user');
+    }
+
+    // Enable built_in portal provisioning on Client C (bump mapping revision)
+    await db('entra_client_tenant_mappings')
+      .where({ tenant: env.tenantId, mapping_id: clientC.mappingId })
+      .update({
+        client_portal_entra_provisioning_mode: 'built_in',
+        client_portal_entitlement_group_id: 'grp-d2-portal-c',
+        revision: 2,
+      });
+
+    // Sync 3: uGroup & uRename (now renamed to uRenameNewEmail!) join grp-d2-portal-b;
+    // uDisabled joins grp-d2-portal-c -> ALL THREE adopt cleanly with ZERO conflicts!
+    const lateEntitlementSnapshot = () =>
+      buildSnapshot(
+        env.managedTenantId,
+        env.entraTenantId,
+        [
+          buildSnapshotUser(env.entraTenantId, uGroupObj, uGroupEmail),
+          buildSnapshotUser(env.entraTenantId, uRenameObj, uRenameNewEmail),
+          buildSnapshotUser(env.entraTenantId, uDisabledObj, uDisabledEmail),
+        ],
+        {
+          groupMemberships: {
+            'grp-d2-a': { status: 'known', groupId: 'grp-d2-a', memberObjectIds: [], pages: 1 },
+            'grp-d2-b': {
+              status: 'known',
+              groupId: 'grp-d2-b',
+              memberObjectIds: [uGroupObj, uRenameObj],
+              pages: 1,
+            },
+            'grp-d2-c': { status: 'known', groupId: 'grp-d2-c', memberObjectIds: [uDisabledObj], pages: 1 },
+            'grp-d2-portal-a': { status: 'known', groupId: 'grp-d2-portal-a', memberObjectIds: [], pages: 1 },
+            'grp-d2-portal-b': {
+              status: 'known',
+              groupId: 'grp-d2-portal-b',
+              memberObjectIds: [uGroupObj, uRenameObj],
+              pages: 1,
+            },
+            'grp-d2-portal-c': {
+              status: 'known',
+              groupId: 'grp-d2-portal-c',
+              memberObjectIds: [uDisabledObj],
+              pages: 1,
+            },
+          },
+        }
+      );
+
+    await runManagedDirectorySyncWithDb(db, {
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+      collectSnapshot: async () => lateEntitlementSnapshot(),
+    });
+
+    // ZERO portal conflict queue items across the entire tenant!
+    const conflictQueueRows = await db('entra_contact_reconciliation_queue')
+      .where({ tenant: env.tenantId, status: 'open' })
+      .andWhereRaw("payload->>'reason' = ?", [ENTRA_PORTAL_CONFLICT_REASON]);
+    expect(conflictQueueRows).toHaveLength(0);
+
+    // Verify all three adopted cleanly with destination contact, destination role, updated metadata/OAuth link,
+    // zero Client A billing-profile rows, and working Microsoft sign-in into destination client!
+    for (const cfg of [
+      {
+        origUserId: String(uGroupBefore.user_id),
+        origContactId: String(uGroupBefore.contact_id),
+        oid: uGroupObj,
+        email: uGroupEmail,
+        destClientId: clientB.clientId,
+        destMappingId: clientB.mappingId,
+        expectedRoleId: env.roles.user,
+      },
+      {
+        origUserId: String(uRenameBefore.user_id),
+        origContactId: String(uRenameBefore.contact_id),
+        oid: uRenameObj,
+        email: uRenameNewEmail,
+        destClientId: clientB.clientId,
+        destMappingId: clientB.mappingId,
+        expectedRoleId: env.roles.user,
+      },
+      {
+        origUserId: String(uDisabledBefore.user_id),
+        origContactId: String(uDisabledBefore.contact_id),
+        oid: uDisabledObj,
+        email: uDisabledEmail,
+        destClientId: clientC.clientId,
+        destMappingId: clientC.mappingId,
+        expectedRoleId: env.roles.approver,
+      },
+    ]) {
+      const usersForEmail = await db('users').where({
+        tenant: env.tenantId,
+        user_type: 'client',
+        email: cfg.email,
+      });
+      expect(usersForEmail).toHaveLength(1);
+      const adopted = usersForEmail[0];
+      expect(adopted.user_id).toBe(cfg.origUserId);
+      expect(adopted.is_inactive).toBe(false);
+      expect(adopted.contact_id).toBeTruthy();
+      expect(adopted.contact_id).not.toBe(cfg.origContactId);
+      const destContactId = String(adopted.contact_id);
+
+      const destContact = await db('contacts')
+        .where({ tenant: env.tenantId, contact_name_id: destContactId })
+        .first();
+      expect(destContact.client_id).toBe(cfg.destClientId);
+      expect(destContact.is_client_admin).toBe(false);
+
+      expect(adopted.client_portal_entra_metadata).toMatchObject({
+        managed: true,
+        clientId: cfg.destClientId,
+        mappingId: cfg.destMappingId,
+        entraTenantId: env.entraTenantId,
+        entraObjectId: cfg.oid,
+      });
+      expect(adopted.client_portal_entra_metadata.transferredOutFromClientId).toBeUndefined();
+
+      const oauthRow = await db('user_auth_accounts')
+        .where({ tenant: env.tenantId, user_id: cfg.origUserId, provider: 'microsoft' })
+        .first();
+      expect(oauthRow.metadata).toMatchObject({
+        clientId: cfg.destClientId,
+        mappingId: cfg.destMappingId,
+      });
+
+      const roles = await db('user_roles').where({
+        tenant: env.tenantId,
+        user_id: cfg.origUserId,
+      });
+      expect(roles.map((r: any) => r.role_id)).toEqual([cfg.expectedRoleId]);
+      expect(
+        await db('client_portal_user_billing_profiles').where({
+          tenant: env.tenantId,
+          user_id: cfg.origUserId,
+        })
+      ).toHaveLength(0);
+
+      const signIn = await runMicrosoftClientSignIn({
+        email: cfg.email,
+        tenantId: env.tenantId,
+        oid: cfg.oid,
+        tid: env.entraTenantId,
+      });
+      expect(isOAuthMappingFailure(signIn.mapped)).toBe(false);
+      expect(signIn.mapped.id).toBe(cfg.origUserId);
+      expect(signIn.mapped.clientId).toBe(cfg.destClientId);
+      expect(signIn.mapped.contactId).toBe(destContactId);
+      expect(signIn.signInResult).toBe(true);
+    }
+
+    // Sync 4 (idempotent replay): steady-state sync succeeds with zero conflicts
+    await runManagedDirectorySyncWithDb(db, {
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+      collectSnapshot: async () => lateEntitlementSnapshot(),
+    });
+    expect(
+      await db('entra_contact_reconciliation_queue')
+        .where({ tenant: env.tenantId, status: 'open' })
+        .andWhereRaw("payload->>'reason' = ?", [ENTRA_PORTAL_CONFLICT_REASON])
+    ).toHaveLength(0);
   }, HOOK_TIMEOUT);
 });

@@ -367,7 +367,7 @@ export async function runManagedDirectorySyncWithDb(
         const sliceEntitlementMode = normalizeEntitlementMembershipMode(
           slice.mapping.clientPortalEntitlementMembershipMode
         );
-        const sliceUsersWithEntitlement =
+        const knownEntitlementMembers =
           sliceProvisioningMode !== 'disabled' && sliceEntitlementGroupId
             ? (() => {
                 const normalizedGroupId = normalizeEntraId(sliceEntitlementGroupId);
@@ -387,27 +387,43 @@ export async function runManagedDirectorySyncWithDb(
                     ? ((fact as { membershipMode?: 'direct' | 'transitive' }).membershipMode ??
                         plan.snapshot.membershipMode)
                     : undefined;
-                const knownMembers =
-                  fact?.status === 'known' && factMode === sliceEntitlementMode
-                    ? new Set(
-                        fact.memberObjectIds
-                          .map((id) => normalizeEntraId(id))
-                          .filter((id): id is string => id !== null)
-                      )
-                    : null;
-                return slice.users.map((user) => {
-                  const userKey = normalizeEntraId(user.entraObjectId);
-                  return {
-                    ...user,
-                    clientPortalEntitlement: {
-                      groupId: sliceEntitlementGroupId,
-                      membershipMode: sliceEntitlementMode,
-                      isMember: knownMembers ? userKey !== null && knownMembers.has(userKey) : null,
-                    },
-                  };
-                });
+                return fact?.status === 'known' && factMode === sliceEntitlementMode
+                  ? new Set(
+                      fact.memberObjectIds
+                        .map((id) => normalizeEntraId(id))
+                        .filter((id): id is string => id !== null)
+                    )
+                  : null;
               })()
+            : null;
+        const attachSlicePortalEntitlement = <T extends (typeof slice.users)[number]>(user: T): T => {
+          if (sliceProvisioningMode === 'disabled' || !sliceEntitlementGroupId) {
+            return user;
+          }
+          const userKey = normalizeEntraId(user.entraObjectId);
+          return {
+            ...user,
+            clientPortalEntitlement: {
+              groupId: sliceEntitlementGroupId,
+              membershipMode: sliceEntitlementMode,
+              isMember:
+                knownEntitlementMembers !== null
+                  ? userKey !== null && knownEntitlementMembers.has(userKey)
+                  : null,
+            },
+          };
+        };
+        const sliceUsersWithEntitlement =
+          sliceProvisioningMode !== 'disabled' && sliceEntitlementGroupId
+            ? slice.users.map(attachSlicePortalEntitlement)
             : slice.users;
+        const sliceReturnTransitionsWithEntitlement =
+          sliceProvisioningMode !== 'disabled' && sliceEntitlementGroupId
+            ? slice.returnTransitions.map((transition) => ({
+                ...transition,
+                user: attachSlicePortalEntitlement(transition.user),
+              }))
+            : slice.returnTransitions;
         const result = await executeEntraSync({
           tenantId: input.tenantId,
           clientId: slice.mapping.clientId,
@@ -431,7 +447,7 @@ export async function runManagedDirectorySyncWithDb(
               }
             : {}),
           userTransitions,
-          returnTransitions: slice.returnTransitions,
+          returnTransitions: sliceReturnTransitionsWithEntitlement,
           exclusionTransitions: slice.exclusionTransitions,
           departureTransitions: slice.departureTransitions,
           transfersIn: dryRun ? slice.transfersIn : [],
