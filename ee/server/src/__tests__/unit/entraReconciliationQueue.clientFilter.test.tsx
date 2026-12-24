@@ -427,7 +427,7 @@ describe('EntraReconciliationQueue', () => {
     expect(accessSection?.textContent).toContain('Taylor Tech');
     expect(accessSection?.textContent).toContain('Active seat');
     expect(accessSection?.textContent).toContain('never revokes seats by email');
-    expect(accessSection?.textContent).toContain('Co-Managed IT settings');
+    expect(accessSection?.textContent).toContain('co-managed IT settings');
     expect(accessSection?.textContent).toContain('Pat Portal');
     expect(accessSection?.textContent).toContain('Microsoft sign-in');
     expect(accessSection?.textContent).toContain('already linked to another account');
