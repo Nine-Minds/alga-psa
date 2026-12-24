@@ -12,10 +12,12 @@ import { DataTable } from '@alga-psa/ui/components/DataTable';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import CurrencyPicker from '@alga-psa/ui/components/CurrencyPicker';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
+import { CsvFileFormatControls } from '@alga-psa/ui/components/csvFile/CsvFileFormatControls';
 import { SpreadsheetColumnMappingStep } from '@alga-psa/ui/components/SpreadsheetColumnMappingStep';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useCurrencyFormat } from '@alga-psa/ui/lib/currency/useCurrencyFormat';
 import { CURRENCY_OPTIONS } from '@alga-psa/core';
+import type { CsvFormat } from '@alga-psa/core/csvFile';
 import type { ColumnDefinition } from '@alga-psa/types';
 import { getMigrationConfigurationOptions } from '@/lib/migrations/migrationActions';
 import { getTenantDefaultCurrencyCode } from '@alga-psa/billing/actions/billingCurrencyActions';
@@ -32,6 +34,7 @@ import {
   type PriceBookImportReport,
   type PriceBookPreviewRow,
 } from '@/lib/migrations/priceBookImportActions';
+import { csvFormatHeader } from '@/lib/migrations/csvFormatHeader';
 import { MAX_PRICE_BOOK_UPLOAD_BYTES } from '@/lib/migrations/priceBookUploadLimits';
 import { migrationUploadErrorCopy } from '@/components/settings/migrations/migrationUi';
 import type { CatalogPriceOutcome } from '@/lib/migrations/types';
@@ -110,6 +113,8 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
   const [headers, setHeaders] = React.useState<string[]>([]);
   const [sampleRows, setSampleRows] = React.useState<Array<Record<string, string>>>([]);
   const [mapping, setMapping] = React.useState<Record<string, string>>({});
+  /** How the CSV file is read, what was detected at first, and what the user chose instead. A workbook has none of this. */
+  const [csvFormat, setCsvFormat] = React.useState<{ current: CsvFormat; detected: CsvFormat; chosen: Partial<CsvFormat> } | null>(null);
   const [jobId, setJobId] = React.useState<string | null>(null);
   const [preview, setPreview] = React.useState<PriceBookImportPreview | null>(null);
   const [report, setReport] = React.useState<PriceBookImportReport | null>(null);
@@ -141,7 +146,7 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
   const reset = () => {
     responseGeneration.current += 1;
     setBusy(false);
-    setStep('upload'); setFile(null); setName(''); setHeaders([]); setSampleRows([]); setMapping({});
+    setStep('upload'); setFile(null); setName(''); setHeaders([]); setSampleRows([]); setMapping({}); setCsvFormat(null);
     setJobId(null); setPreview(null); setReport(null); setError(null); setOutcomeFilter('all');
     setServerMarketplaceEnabled(false);
     setEffectiveDate(nextMonthBoundary());
@@ -183,16 +188,37 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
     })),
   ], [marketplaceSubscriptionsEnabled, t]);
 
-  const inspect = async () => {
+  const uploadErrorText = (body: { error?: string; row?: number; found?: number; expected?: number }): string => {
+    const { key, defaultValue } = migrationUploadErrorCopy(body.error ?? 'AMP_SPREADSHEET_FAILED');
+    const { row, found, expected } = body;
+    return tImport(key, { defaultValue, megabytes: MAX_PRICE_BOOK_UPLOAD_BYTES / 1024 / 1024, row, found, expected });
+  };
+
+  /** Reads the header row and sample rows; with `change`, once more the way the user says. */
+  const inspect = async (change?: Partial<CsvFormat>) => {
     if (!file) return;
+    const chosen = change ? { ...csvFormat?.chosen, ...change } : {};
     const generation = ++responseGeneration.current;
     setBusy(true); setError(null);
     try {
-      const response = await fetch('/api/migrations/price-books/inspect', { method: 'POST', headers: headerFor(), body: file });
+      const response = await fetch('/api/migrations/price-books/inspect', { method: 'POST', headers: headerFor(csvFormatHeader(chosen)), body: file });
       const body = await response.json();
-      if (!response.ok) throw new Error(body.error ?? 'AMP_SPREADSHEET_FAILED');
       if (generation !== responseGeneration.current) return;
-      setHeaders(body.headers); setSampleRows(body.sampleRows); setMapping(body.mapping);
+      if (!response.ok) {
+        if (!String(body.error).startsWith('AMP_CSV_')) throw new Error(body.error ?? 'AMP_SPREADSHEET_FAILED');
+        setError(uploadErrorText(body));
+        return;
+      }
+      setHeaders(body.headers); setSampleRows(body.sampleRows);
+      // Columns that are still there keep what the user mapped them to.
+      setMapping(change
+        ? Object.fromEntries((body.headers as string[])
+          .map((header): [string, string | undefined] => [header, headers.includes(header) ? mapping[header] : body.mapping[header]])
+          .filter((entry): entry is [string, string] => Boolean(entry[1])))
+        : body.mapping);
+      setCsvFormat((previous) => body.format
+        ? { current: body.format, detected: change && previous ? previous.detected : body.format, chosen }
+        : null);
       if (body.marketplaceEnabled === true) setServerMarketplaceEnabled(true);
       setStep('map');
     } catch {
@@ -214,14 +240,12 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
           'x-amp-price-book-effective-date': toIsoDate(effectiveDate),
           'x-amp-job-currency': currency,
           'x-amp-column-mapping': encodeURIComponent(JSON.stringify(mapping)),
+          ...csvFormatHeader(csvFormat?.chosen ?? {}),
         }),
         body: file,
       });
       const body = await response.json();
-      if (!response.ok) {
-        const { key, defaultValue } = migrationUploadErrorCopy(body.error ?? 'AMP_SPREADSHEET_FAILED');
-        throw new Error(body.message ?? tImport(key, { defaultValue, megabytes: MAX_PRICE_BOOK_UPLOAD_BYTES / 1024 / 1024 }));
-      }
+      if (!response.ok) throw new Error(body.message ?? uploadErrorText(body));
       if (generation !== responseGeneration.current) return;
       setJobId(body.migrationJobId);
       await loadPreview(body.migrationJobId, false, generation);
@@ -533,7 +557,7 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
             </div>
             <div className="flex justify-end gap-2">
               <Button id="price-book-import-cancel" variant="outline" onClick={close}>{t('priceBooks.import.cancel', { defaultValue: 'Cancel' })}</Button>
-              <Button id="price-book-import-inspect" onClick={inspect} disabled={!file || !hasName || busy}>{t('priceBooks.import.next', { defaultValue: 'Next' })}</Button>
+              <Button id="price-book-import-inspect" onClick={() => inspect()} disabled={!file || !hasName || busy}>{t('priceBooks.import.next', { defaultValue: 'Next' })}</Button>
             </div>
           </div>
         )}
@@ -541,6 +565,14 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
         {step === 'map' && (
           <div className="space-y-4">
             <p className="text-sm text-muted-foreground">{t('priceBooks.import.map.help', { defaultValue: 'Check which column holds what. Columns set to "Ignore" are not imported.' })}</p>
+            {csvFormat && (
+              <CsvFileFormatControls
+                id="price-book-import"
+                format={csvFormat.current} detected={csvFormat.detected} onChange={(change) => void inspect(change)}
+                sampleRows={sampleRows.map((row) => headers.map((header) => row[header] ?? ''))}
+                showDecimalMark disabled={busy}
+              />
+            )}
             <SpreadsheetColumnMappingStep
               id="price-book-import-mapping"
               headers={headers} sampleRows={sampleRows} targets={targets} mapping={mapping} onMappingChange={setMapping}

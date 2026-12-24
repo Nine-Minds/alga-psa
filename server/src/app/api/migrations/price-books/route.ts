@@ -19,12 +19,14 @@ import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { hasPermission } from '@alga-psa/auth';
 import { MAX_PRICE_BOOK_UPLOAD_BYTES } from '@/lib/migrations/priceBookUploadLimits';
 import {
+  csvReadFailure,
   logMigrationUploadFailure,
   migrationUploadErrorCode,
 } from '@alga-psa/jobs/lib/migrations/migrationUploadErrors';
 import { spreadsheetImportNamespace } from '@alga-psa/jobs/lib/migrations/spreadsheetNamespace';
 import { isHeldForTenantImport, TenantImportActiveError } from '@alga-psa/jobs/lib/migrations/tenantHold';
 import { resolveConfiguredTenantCurrency } from '@alga-psa/inventory/lib/tenantCurrency';
+import { readCsvFormatHeader } from '@/lib/migrations/csvFormatHeader';
 import { MigrationStager } from '@/lib/migrations/MigrationStager';
 
 export const runtime = 'nodejs';
@@ -70,6 +72,12 @@ export async function POST(request: Request) {
   const priceBookName = header(request, 'x-amp-price-book-name').trim();
   const priceBookDate = header(request, 'x-amp-price-book-effective-date').trim();
   const jobCurrency = header(request, 'x-amp-job-currency').trim().toUpperCase();
+  let format: ReturnType<typeof readCsvFormatHeader>;
+  try {
+    format = readCsvFormatHeader(request);
+  } catch {
+    return NextResponse.json({ error: 'AMP_SPREADSHEET_INVALID' }, { status: 400 });
+  }
   let confirmedMapping: Record<string, string> | undefined;
   const mappingHeader = header(request, 'x-amp-column-mapping');
   if (mappingHeader) {
@@ -135,7 +143,7 @@ export async function POST(request: Request) {
       const csvModule = await import('@alga-psa/migration-connectors/csv');
       const { convertPriceBookSpreadsheet, inferPriceBookMapping } = csvModule;
       // A confirmed mapping (the operator's corrections) replaces the inferred one; inference is only the default.
-      const mapping = confirmedMapping ?? await inferPriceBookMapping(inputPath, { includeMarketplace: marketplaceSubscriptionsEnabled });
+      const mapping = confirmedMapping ?? await inferPriceBookMapping(inputPath, { includeMarketplace: marketplaceSubscriptionsEnabled, format });
       if (Object.keys(mapping).length === 0) throw new Error('AMP_SPREADSHEET_NO_RECOGNIZED_HEADERS');
       // Money cells are parsed to minor units with the exponent of the row's currency;
       // a blank currency cell uses the job/tenant currency (never a hardcoded default), and
@@ -151,6 +159,7 @@ export async function POST(request: Request) {
           ? await csvModule.extractMarketplaceRowsFromSpreadsheet(inputPath, mapping, {
               defaultCurrency,
               defaultEffectiveDate: priceBookDate,
+              format,
             })
           : null;
       const hasMarketplacePayload = Boolean(
@@ -183,6 +192,8 @@ export async function POST(request: Request) {
           priceBookId: created.priceBook.price_book_id,
           mapping: mappingIdentity,
           resolvedImportCurrency: defaultCurrency ?? null,
+          // Left out when nothing was corrected, so that earlier uploads keep their identity.
+          ...(format ? { format: Object.entries(format).sort(([a], [b]) => a.localeCompare(b)) } : {}),
         })).digest('hex');
         const priorJob = await tenantDb(trx, user.tenant).table('migration_jobs')
           .where({ price_book_import_identity_sha256: idDigest })
@@ -305,6 +316,7 @@ export async function POST(request: Request) {
           defaultCurrency,
           path: inputPath,
           mapping,
+          format,
           includeMarketplace: marketplaceSubscriptionsEnabled,
         },
         directory,
@@ -428,6 +440,8 @@ export async function POST(request: Request) {
     if (isServiceCatalogPricingError(error)) {
       return NextResponse.json({ error: 'PRICE_BOOK_INVALID', message: error.message }, { status: 400 });
     }
+    const unreadable = csvReadFailure(error);
+    if (unreadable) return NextResponse.json(unreadable, { status: 400 });
     const code = migrationUploadErrorCode(error, 'AMP_SPREADSHEET_FAILED');
     if (code === 'AMP_SPREADSHEET_FAILED' || code === 'AMP_STORAGE_REJECTED') {
       logMigrationUploadFailure('/api/migrations/price-books', user.tenant, error);

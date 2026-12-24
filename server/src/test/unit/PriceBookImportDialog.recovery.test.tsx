@@ -54,7 +54,10 @@ vi.mock('@alga-psa/ui/components/DataTable', () => ({
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ __esModule: true, default: () => null }));
 vi.mock('@alga-psa/ui/components/CurrencyPicker', () => ({ __esModule: true, default: ({ id, value, onValueChange }: any) => <select id={id} value={value} onChange={(event) => onValueChange(event.target.value)}><option value="CAD">CAD</option></select> }));
 vi.mock('@alga-psa/ui/components/DatePicker', () => ({ DatePicker: () => null }));
-vi.mock('@alga-psa/ui/components/SpreadsheetColumnMappingStep', () => ({ SpreadsheetColumnMappingStep: () => null }));
+vi.mock('@alga-psa/ui/components/SpreadsheetColumnMappingStep', () => ({ SpreadsheetColumnMappingStep: ({ mapping }: any) => <output data-testid="mapping">{JSON.stringify(mapping)}</output> }));
+vi.mock('@alga-psa/ui/components/csvFile/CsvFileFormatControls', () => ({
+  CsvFileFormatControls: ({ format, detected, onChange, showDecimalMark }: any) => <button data-testid="csv-format" onClick={() => onChange({ delimiter: '\t' })}>{JSON.stringify({ format, detected, showDecimalMark })}</button>,
+}));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: (namespace: string) => ({ t: (key: string, options?: any) => {
   const texts = namespace === 'msp/settings' ? settings : mocks.translations;
   const value = key.split('.').reduce((current: any, part) => current?.[part], texts[mocks.locale]);
@@ -120,6 +123,52 @@ it.each([
     await waitFor(() => expect(document.getElementById('price-book-import-error')).toHaveTextContent(sentence));
     cleanup();
   }
+});
+
+it('shows how a CSV file is read, reads it again as the user says, and uploads it the same way', async () => {
+  const detected = { encoding: 'windows-1252', delimiter: ';', decimalMark: 'comma' };
+  const mapping = { SKU: 'sku', Name: 'name', Preis: 'price' };
+  const inspected = { headers: Object.keys(mapping), sampleRows: [], mapping, format: detected };
+  const replies = [
+    { ok: true, json: async () => inspected },
+    { ok: false, json: async () => ({ error: 'AMP_CSV_COLUMN_COUNT', row: 7, found: 3, expected: 5 }) },
+    { ok: true, json: async () => ({ ...inspected, headers: ['SKU', 'Name', 'Price'], mapping: { SKU: 'item_ref', Price: 'price' }, format: { ...detected, delimiter: '\t' } }) },
+    { ok: false, json: async () => ({ error: 'AMP_CSV_UNCLOSED_QUOTE', row: 9 }) },
+  ];
+  const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => replies.shift()!);
+  vi.stubGlobal('fetch', fetchMock);
+  const sentFormat = (call: number) => {
+    const raw = (fetchMock.mock.calls[call][1].headers as Record<string, string>)['x-amp-csv-format'];
+    return raw && JSON.parse(decodeURIComponent(raw));
+  };
+  const errors = enSettings.importExport.migration.errors;
+
+  render(<PriceBookImportDialog isOpen onClose={vi.fn()} onApplied={mocks.onApplied} />);
+  fireEvent.change(document.getElementById('price-book-import-file')!, { target: { files: [new File(['x'], 'preise.csv', { type: 'text/csv' })] } });
+  fireEvent.change(document.getElementById('price-book-import-name')!, { target: { value: 'Preise' } });
+  fireEvent.click(document.getElementById('price-book-import-inspect')!);
+  const controls = await screen.findByTestId('csv-format');
+  expect(JSON.parse(controls.textContent!)).toEqual({ format: detected, detected, showDecimalMark: true });
+  expect(sentFormat(0)).toBeUndefined();
+
+  // A reading that fails leaves the previous one in place.
+  fireEvent.click(controls);
+  await waitFor(() => expect(document.getElementById('price-book-import-error'))
+    .toHaveTextContent(errors.csvColumnCount.replace('{{row}}', '7').replace('{{found}}', '3').replace('{{expected}}', '5')));
+  expect(JSON.parse(screen.getByTestId('csv-format').textContent!).format).toEqual(detected);
+
+  fireEvent.click(screen.getByTestId('csv-format'));
+  await waitFor(() => expect(JSON.parse(screen.getByTestId('csv-format').textContent!)).toEqual({
+    format: { ...detected, delimiter: '\t' }, detected, showDecimalMark: true,
+  }));
+  expect(sentFormat(2)).toEqual({ delimiter: '\t' });
+  // Known columns keep their mapping; a new one gets what was inferred.
+  expect(JSON.parse(screen.getByTestId('mapping').textContent!)).toEqual({ SKU: 'sku', Name: 'name', Price: 'price' });
+
+  fireEvent.click(document.getElementById('price-book-import-upload')!);
+  await waitFor(() => expect(document.getElementById('price-book-import-error'))
+    .toHaveTextContent(errors.csvUnclosedQuote.replace('{{row}}', '9')));
+  expect(sentFormat(3)).toEqual({ delimiter: '\t' });
 });
 
 it('says in the reader\'s language that an apply waits for a full import, and stays on the preview', async () => {
