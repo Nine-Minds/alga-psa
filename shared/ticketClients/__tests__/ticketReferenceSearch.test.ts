@@ -25,7 +25,6 @@ describe('ticketReferenceSearch', () => {
     'ALGA-2026-0002826',
     ' #ALGA-2026-0002826 ',
     'Ticket #ALGA-2026-0002826',
-    'Ticket ALGA-2026-0002826',
     'ticket# alga-2026-0002826',
     'alga 2026 0002826',
     'alga20260002826',
@@ -52,6 +51,7 @@ describe('ticketReferenceSearch', () => {
 
   it.each([
     'TICKET-ALGA-2026-0002826',
+    'Ticket ALGA-2026-0002826',
     'TICKET -ALGA-2026-0002826',
     'TICKET- ALGA-2026-0002826',
     'TICKET - ALGA-2026-0002826',
@@ -78,11 +78,11 @@ describe('ticketReferenceSearch', () => {
     expect(query.isExplicitLabel).toBe(true);
   });
 
-  it('keeps the literal TICKET prefix alongside the email-label interpretation', () => {
+  it('keeps the literal TICKET prefix for unmarked alphabetic identifiers', () => {
     const query = parseTicketSearchQuery('TICKET ALGA 2026 0002826');
     expect(query.literalReference).toBe('ticketalga20260002826');
     expect(ticketNumberMatchesQuery('TICKET-ALGA-2026-0002826', query)).toBe(true);
-    expect(matches('Ticket ALGA-2026-0002826', 'ALGA-2026-0002826')).toBe(true);
+    expect(matches('Ticket ALGA-2026-0002826', 'ALGA-2026-0002826')).toBe(false);
   });
 
   it('resolves exact labeled references before partial matches across loaded numbers', () => {

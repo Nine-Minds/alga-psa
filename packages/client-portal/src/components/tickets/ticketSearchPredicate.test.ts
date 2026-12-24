@@ -231,15 +231,17 @@ describe('buildTicketSearchPredicate', () => {
     expect(run(rows)).toEqual(['B']);
   });
 
-  it('keeps the explicit email label bound to A regardless of whether B is loaded', () => {
+  it('keeps unmarked Ticket ALGA literal and explicit email label bound to A', () => {
     const rows = [
       { id: 'A', title: 'Printer queue delayed', ticket_number: 'ALGA-2026-0002826', status_name: 'Waiting', priority_name: 'Low' },
       { id: 'B', title: 'VPN renewal pending', ticket_number: 'TICKET-ALGA-2026-0002826', status_name: 'Escalated', priority_name: 'Urgent' },
     ];
-    const run = (loaded: typeof rows) => loaded.filter(buildTicketSearchPredicate('Ticket #ALGA-2026-0002826', loaded)).map(({ id }) => id);
+    const run = (loaded: typeof rows, query: string) => loaded.filter(buildTicketSearchPredicate(query, loaded)).map(({ id }) => id);
 
-    expect(run([rows[0]])).toEqual(['A']);
-    expect(run(rows)).toEqual(['A']);
+    expect(run([rows[0]], 'Ticket ALGA-2026-0002826')).toEqual([]);
+    expect(run(rows, 'Ticket ALGA-2026-0002826')).toEqual(['B']);
+    expect(run([rows[0]], 'Ticket #ALGA-2026-0002826')).toEqual(['A']);
+    expect(run(rows, 'Ticket #ALGA-2026-0002826')).toEqual(['A']);
   });
 
   it.each([

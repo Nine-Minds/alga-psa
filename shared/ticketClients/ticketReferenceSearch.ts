@@ -35,25 +35,11 @@ export function parseTicketSearchQuery(rawQuery: string): TicketSearchQuery {
   const hasLeadingHash = normalizedText.startsWith('#');
   const bareTicketSuffix = normalizedText.match(/^ticket\s+(.+)$/i)?.[1];
   const hasBareNumericTicketLabel = Boolean(bareTicketSuffix && /^[\d\s-]+$/.test(bareTicketSuffix) && !isLiteralTicketIdentifier);
-  const hasBareAlgaLabel = /^ticket\s+alga(?=[\s-]|$)/i.test(normalizedText);
-  const hasJoinedTicketIdentifier = /^ticket(?:-|(?=[a-z]))/i.test(normalizedText);
-  const labelText = hasExplicitTicketLabel
-    ? normalizedText.replace(/^ticket(?:\s*#|:|\s+number\b|\s+no\.?(?=\s|$))\s*/i, '')
-    : hasLeadingHash
-      ? normalizedText.replace(/^#\s*/, '')
-      : hasBareNumericTicketLabel
-        ? normalizedText.replace(LEADING_TICKET_LABEL, '')
-        : hasJoinedTicketIdentifier || isLiteralTicketIdentifier
-          ? cleaned
-          : hasBareAlgaLabel
-            ? cleaned.replace(LEADING_TICKET_LABEL, '')
-            : cleaned;
-  const reference = compactTicketReference(cleanSearchIdentifierQuery(labelText));
   const literalText = hasExplicitTicketLabel
     ? normalizedText.replace(/^ticket(?:\s*#|:|\s+number\b|\s+no\.?(?=\s|$))\s*/i, '')
-    : hasLeadingHash
-      ? normalizedText.replace(/^#\s*/, '')
-      : cleaned;
+    : cleaned;
+  const labelText = hasBareNumericTicketLabel ? literalText.replace(LEADING_TICKET_LABEL, '') : literalText;
+  const reference = compactTicketReference(cleanSearchIdentifierQuery(labelText));
   const literalReference = compactTicketReference(cleanSearchIdentifierQuery(literalText));
   const isExplicitLabel = hasExplicitTicketLabel || hasLeadingHash || hasBareNumericTicketLabel;
   // ALGA includes a four-digit year before its seven-digit serial.
