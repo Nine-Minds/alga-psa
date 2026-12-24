@@ -30,6 +30,7 @@ const state = vi.hoisted(() => ({
   equipment: vi.fn(),
   assetDecisions: vi.fn(),
   updateQuickViewLocation: vi.fn(),
+  createQuickViewLocation: vi.fn(),
   getPhases: vi.fn(async () => [{ phase_id: 'phase1', project_id: 'p1', phase_name: 'Phase', wbs_code: '1' }]),
   phase: { phase_id: 'phase1', project_id: 'p1', phase_name: 'Phase', description: 'Secret', status: 'active' } as any,
   getMaskedByIds: vi.fn(),
@@ -137,6 +138,7 @@ vi.mock('@alga-psa/auth', () => {
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: (...args: any[]) => state.permission(...args) }));
 vi.mock('@alga-psa/validation', () => ({ validateArray: vi.fn(), validateData: vi.fn() }));
 vi.mock('@alga-psa/clients/actions/clientLocationActions', () => ({
+  createClientLocation: (...args: any[]) => state.createQuickViewLocation(...args),
   updateClientLocation: (...args: any[]) => state.updateQuickViewLocation(...args),
 }));
 vi.mock('@alga-psa/db', () => ({
@@ -258,7 +260,7 @@ vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
 }));
 vi.mock('@alga-psa/inventory/lib/staging', () => ({ countActiveStockClaims: vi.fn() }));
 
-import { getAllClientsForProjects, searchProjectClientsForPicker, getProjectEditAccess, getProjectClientQuickView, getProjectClientQuickViewContacts, getProjectClientLocationsQuickView, getProjectClientLocationContactsQuickView, getProjectClientLocationEquipment, updateProjectClientLocationQuickView, updateProjectClientQuickView, getProjects, getProject, getProjectMetadata, getProjectDetails, getProjectsWithPhases, getProjectTreeData, getProjectPhase, loadProjectListItemsByIds, updateProject } from './projectActions';
+import { getAllClientsForProjects, searchProjectClientsForPicker, getProjectEditAccess, getProjectClientQuickView, getProjectClientQuickViewContacts, getProjectClientLocationsQuickView, getProjectClientLocationContactsQuickView, getProjectClientLocationEquipment, updateProjectClientLocationQuickView, mutateProjectClientLocationQuickView, updateProjectClientQuickView, getProjects, getProject, getProjectMetadata, getProjectDetails, getProjectsWithPhases, getProjectTreeData, getProjectPhase, loadProjectListItemsByIds, updateProject } from './projectActions';
 import { coManagedProjectFamilyMask, coManagedHiddenColumns, CO_MANAGED_PROJECT_COLUMNS } from '@alga-psa/co-managed/projectFieldMask';
 
 describe('project action authorization boundaries', () => {
@@ -286,6 +288,7 @@ describe('project action authorization boundaries', () => {
     state.equipment.mockReset();
     state.assetDecisions.mockReset();
     state.updateQuickViewLocation.mockReset();
+    state.createQuickViewLocation.mockReset();
     state.phase = { phase_id: 'phase1', project_id: 'p1', phase_name: 'Phase', description: 'Secret', status: 'active' };
     state.getPhases.mockClear();
     state.getMaskedByIds.mockReset();
@@ -623,6 +626,37 @@ describe('project action authorization boundaries', () => {
     expect(await getProjectClientQuickView('c1')).toEqual(result);
     expect(state.updateQuickViewClient.mock.calls[0][1]).not.toHaveProperty('properties');
     expect(state.clientRows[0].properties.website).toBe('https://private.example');
+  });
+
+  it('supplies creation restrictions without location rows and rejects a submitted restricted optional field', async () => {
+    const data = {
+      client_id: 'c1', address_line1: '99 New St', city: 'Tacoma',
+      country_code: 'US', country_name: 'United States', is_default: true,
+    };
+    state.clientRows = [{ client_id: 'c1' }];
+    state.clientDecisions.set('c1', { allowed: true, redactedFields: [] });
+    state.clientUpdates.set('c1', { allowed: true, redactedFields: ['fields.client_locations.location_name'] });
+    state.getQuickViewClient.mockResolvedValue({ client_id: 'c1', client_name: 'Acme' });
+    state.createQuickViewLocation.mockImplementation(async (_id, patch) => {
+      const location = { ...patch, location_id: 'new-location', is_active: true };
+      state.locationRows.push(location);
+      return location;
+    });
+
+    expect(await getProjectClientLocationsQuickView('c1')).toEqual([]);
+    expect(await getProjectClientQuickView('c1')).toMatchObject({
+      quickViewAccess: { canManageLocations: true, writeRestrictedFields: ['fields.client_locations.location_name'] },
+    });
+    expect(await mutateProjectClientLocationQuickView('c1', { kind: 'create', data: { ...data, location_name: '' } }))
+      .toMatchObject({ actionError: expect.stringContaining('location_name') });
+    expect(state.createQuickViewLocation).not.toHaveBeenCalled();
+    expect(state.locationRows).toEqual([]);
+
+    await expect(mutateProjectClientLocationQuickView('c1', { kind: 'create', data })).resolves.toBeUndefined();
+    expect(state.createQuickViewLocation).toHaveBeenCalledExactlyOnceWith('c1', data);
+    expect(await getProjectClientLocationsQuickView('c1')).toMatchObject([{
+      location_id: 'new-location', city: 'Tacoma', is_default: true,
+    }]);
   });
 
   it('keeps the location name readable, rejects restricted and mixed patches, and refreshes permitted edits', async () => {

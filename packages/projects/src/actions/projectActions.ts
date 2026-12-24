@@ -74,7 +74,7 @@ import { revalidatePath } from 'next/cache';
 import { assertProjectCreateAllowed, assertProjectMutationAllowed, createProjectActionDecider, createClientReadDecider, createProjectReadAuthorizer, createProjectReadDecider } from '../lib/projectReadAuthorization';
 import { loadProjectRowsByDecision, projectPickerProjection, projectReadProjection, projectRestrictedFields } from '../lib/projectListProjection';
 import { countActiveStockClaims } from '@alga-psa/inventory/lib/staging';
-import { isClientQuickViewFieldHidden, isClientLocationFieldHidden, isClientLocationResourceHidden, isContactIdentityHidden, isClientPropertyObject, hasHiddenClientProperty, projectClientQuickViewProperties } from '@alga-psa/authorization/clientFieldRedaction';
+import { isClientQuickViewFieldHidden, isClientLocationFieldHidden, isClientLocationFieldWriteRestricted, isClientLocationResourceHidden, isContactIdentityHidden, isClientPropertyObject, hasHiddenClientProperty, projectClientQuickViewProperties } from '@alga-psa/authorization/clientFieldRedaction';
 import { createClientAccessDecider, createContactReadDecider } from '@alga-psa/authorization/clientReadAuthorization';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { resolveResourceSurface } from '@alga-psa/authorization/recordCreateAuthorization';
@@ -103,9 +103,7 @@ const CLIENT_LOCATION_READ_ONLY_FIELDS = new Set([
 ]);
 
 function isLocationWriteFieldHidden(fields: readonly string[], field: string): boolean {
-  return CLIENT_LOCATION_READ_ONLY_FIELDS.has(field) || isClientLocationFieldHidden(fields, field)
-    // Location validation can extract an extension from an inline phone or fax value.
-    || ((field === 'phone' || field === 'fax') && isClientLocationFieldHidden(fields, `${field}_extension`));
+  return CLIENT_LOCATION_READ_ONLY_FIELDS.has(field) || isClientLocationFieldWriteRestricted(fields, field);
 }
 
 const PRIMARY_CONTACT_FIELDS = ['properties.primary_contact_id', 'properties.primary_contact_name'] as const;

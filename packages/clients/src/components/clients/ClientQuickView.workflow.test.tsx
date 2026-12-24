@@ -235,6 +235,51 @@ describe('ClientQuickView project drawer workflows', () => {
     expect(industry).toBeDisabled();
   });
 
+  it.each([0, 1])('creates a location with a restricted optional name and %i existing rows', async (existingCount) => {
+    actions.toast.mockClear();
+    actions.loadClient.mockResolvedValue({
+      client_id: 'client-1', client_name: 'Acme', properties: {},
+      quickViewAccess: {
+        redactedFields: [], writeRestrictedFields: ['fields.client_locations.location_name'],
+        canUpdate: true, canDelete: false, canManageLocations: true, canCreateTicket: true,
+      },
+    } as any);
+    const [existing] = await actions.loadClientQuickViewLocations();
+    const rows = existingCount ? [existing] : [];
+    actions.loadClientQuickViewLocations.mockClear().mockResolvedValue(rows);
+    actions.mutateClientQuickViewLocation.mockImplementation(async (...args: unknown[]) => {
+      const { data } = args[1] as { data: ClientLocationView };
+      if (Object.hasOwn(data, 'location_name')) {
+        return { actionError: 'You do not have permission to change location_name.' } as any;
+      }
+      actions.loadClientQuickViewLocations.mockResolvedValue([
+        ...rows, { ...data, location_id: 'new-location', is_active: true },
+      ]);
+    });
+
+    render(<ClientQuickView clientId="client-1" isInDrawer quickView sourceProjectId="project-1" initialPanel="locations" />);
+    const manager = within(await screen.findByRole('region', { name: 'Manage Locations' }));
+    await manager.findByText(existingCount ? 'HQ' : 'No locations added yet');
+    fireEvent.click(manager.getByRole('button', { name: 'Add Location' }));
+    const name = manager.getByLabelText('Location Name');
+    expect(name).toBeDisabled();
+    expect(name).toHaveValue('');
+    fireEvent.change(manager.getByLabelText(/Address Line 1/), { target: { value: '99 New St' } });
+    fireEvent.change(manager.getByLabelText(/City/), { target: { value: 'Tacoma' } });
+    fireEvent.click(manager.getByRole('button', { name: 'Save Location' }));
+
+    expect(await manager.findByText('Unnamed Location')).toBeTruthy();
+    expect(actions.mutateClientQuickViewLocation).toHaveBeenCalledExactlyOnceWith('client-1', {
+      kind: 'create', data: expect.objectContaining({
+        address_line1: '99 New St', city: 'Tacoma', country_code: 'US', is_default: existingCount === 0,
+      }),
+    }, 'project-1');
+    const [, mutation] = actions.mutateClientQuickViewLocation.mock.lastCall as unknown as [string, { data: object }];
+    expect(mutation.data).not.toHaveProperty('location_name');
+    expect(actions.toast).toHaveBeenCalledWith(expect.objectContaining({ description: 'Location created successfully' }));
+    expect(manager.queryByRole('button', { name: 'Save Location' })).toBeNull();
+  });
+
   it.each(['pending', 'rejected'])('retains a rejected location edit with a %s roster and refreshes a permitted retry', async (mode) => {
     actions.toast.mockClear();
     if (mode === 'pending') actions.loadClientQuickViewLocationContacts.mockReturnValue(new Promise(() => {}));

@@ -88,6 +88,12 @@ export function isClientLocationFieldHidden(redactedFields: readonly string[], f
     || isFieldHiddenByRedaction(redactedFields, [field, `clients.${field}`, `client_locations.${field}`]);
 }
 
+/** A phone or fax write can also set its extension during normalization. */
+export function isClientLocationFieldWriteRestricted(fields: readonly string[], field: string): boolean {
+  return isClientLocationFieldHidden(fields, field)
+    || ((field === 'phone' || field === 'fax') && isClientLocationFieldHidden(fields, `${field}_extension`));
+}
+
 export function isClientLocationResourceHidden(redactedFields: readonly string[]): boolean {
   return isResourceHiddenByRedaction(redactedFields, ['client_locations'])
     || isClientLocationFieldHidden(redactedFields, 'location_id')

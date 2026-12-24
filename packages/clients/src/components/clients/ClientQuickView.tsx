@@ -1252,6 +1252,7 @@ function ClientQuickViewContent({
               key={locationsRefreshKey}
               clientId={editedClient.client_id}
               isEditing={true}
+              creationAccess={access}
               loadLocations={loadAuthorizedQuickViewLocations}
               updateLocation={updateAuthorizedQuickViewLocation}
               mutateLocation={mutateAuthorizedQuickViewLocation}

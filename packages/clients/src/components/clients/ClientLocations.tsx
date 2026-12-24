@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { isClientLocationFieldWriteRestricted } from '@alga-psa/authorization/clientFieldRedaction';
 import { displayAddressField, displayCountry } from '@alga-psa/core';
-import type { ClientLocationMutation, IClientLocation, ClientLocationView } from '@alga-psa/types';
+import type { ClientLocationMutation, ClientQuickViewAccess, IClientLocation, ClientLocationView } from '@alga-psa/types';
 import { 
   getClientLocations, 
   getClientLocationContacts,
@@ -68,6 +69,8 @@ interface ClientLocationsProps {
   sourceProjectId?: string;
   /** Quick-view callers must provide the authorized, field-masked loader. */
   loadLocations?: () => Promise<ClientLocationView[] | null>;
+  /** Client-level masks are available for creation even when the client has no locations. */
+  creationAccess?: Pick<ClientQuickViewAccess, 'redactedFields' | 'writeRestrictedFields'>;
   /** Quick-view caller applies source-project and field-mask checks before a location update. */
   mutateLocation?: (mutation: ClientLocationMutation) => Promise<void | ClientLocationActionError>;
   updateLocation?: (locationId: string, patch: Partial<Omit<IClientLocation, 'location_id' | 'tenant' | 'client_id' | 'created_at'>>) => Promise<void | ClientLocationActionError>;
@@ -373,7 +376,7 @@ const initialFormData: LocationFormData = {
 
 const loadClientBillingProfiles = (clientId: string) => getClientBillingProfiles(clientId);
 
-export default function ClientLocations({ clientId, isEditing, showContacts = true, showEquipment = true, sourceProjectId, loadLocations: loadAuthorizedLocations, updateLocation: updateAuthorizedLocation, mutateLocation: mutateAuthorizedLocation }: ClientLocationsProps) {
+export default function ClientLocations({ clientId, isEditing, showContacts = true, showEquipment = true, sourceProjectId, creationAccess, loadLocations: loadAuthorizedLocations, updateLocation: updateAuthorizedLocation, mutateLocation: mutateAuthorizedLocation }: ClientLocationsProps) {
   const { t } = useTranslation('msp/clients');
   const crossFeature = useOptionalClientCrossFeature();
   const loadAuthorizedContacts = crossFeature?.loadClientQuickViewLocationContacts;
@@ -396,9 +399,10 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
   const loadRequestRef = useRef(0);
   const [saveError, setSaveError] = useState<string | null>(null);
   const savedFormRef = useRef<LocationFormData | null>(null);
-  const isFieldRedacted = (field: keyof LocationFormData) => editingLocation?.redactedFields?.includes(field) ?? false;
-  const isFieldDisabled = (field: keyof LocationFormData) =>
-    isFieldRedacted(field) || (editingLocation?.writeRestrictedFields?.includes(field) ?? false);
+  const creationRestrictions = [...(creationAccess?.redactedFields ?? []), ...(creationAccess?.writeRestrictedFields ?? [])];
+  const isFieldDisabled = (field: keyof LocationFormData) => editingLocation
+    ? Boolean(editingLocation.redactedFields?.includes(field) || editingLocation.writeRestrictedFields?.includes(field))
+    : isClientLocationFieldWriteRestricted(creationRestrictions, field);
 
   const { toast } = useToast();
 
@@ -780,7 +784,12 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
       } else {
         if (loadAuthorizedLocations && !mutateAuthorizedLocation) throw new Error('Secure client location actions are unavailable');
         const result = mutateAuthorizedLocation
-          ? await mutateAuthorizedLocation({ kind: 'create', data: locationData })
+          ? await mutateAuthorizedLocation({
+            kind: 'create',
+            data: Object.fromEntries(Object.entries(locationData).filter(([field]) =>
+              field === 'client_id' || !isFieldDisabled(field as keyof LocationFormData),
+            )) as typeof locationData,
+          })
           : await createClientLocation(clientId, locationData);
         if (isClientLocationActionError(result)) {
           showSaveError(getErrorMessage(result));
@@ -1011,7 +1020,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
               type="button"
               onClick={() => (document.getElementById('client-location-form') as HTMLFormElement | null)?.requestSubmit()}
               disabled={isLoading}
-              className={(!isFieldRedacted('address_line1') && !formData.address_line1) || (!isFieldRedacted('city') && !formData.city) || (!isFieldRedacted('country_name') && !formData.country_name) ? 'opacity-50' : ''}
+              className={(!isFieldDisabled('address_line1') && !formData.address_line1) || (!isFieldDisabled('city') && !formData.city) || (!isFieldDisabled('country_name') && !formData.country_name) ? 'opacity-50' : ''}
             >
               {isLoading
                 ? t('status.saving', 'Saving...')
