@@ -846,7 +846,7 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
   });
 
   it.each((['payment', 'return'] as const).flatMap(kind =>
-    (['command transaction', 'won dispute allocation', 'both settlement IDs'] as const).map(claim => ({ kind, claim })),
+    (['command transaction', 'won dispute allocation', 'both settlement IDs', 'all settlement IDs'] as const).map(claim => ({ kind, claim })),
   ))('checks completed $kind billing against $claim on another invoice', async ({ kind, claim }) => {
     const a = await fixture('snapshot');
     const b = await fixture('snapshot', false, a.ids.connectionId, a.tenant);
@@ -858,7 +858,10 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
       });
       if (claim === 'command transaction') return { algapay_transaction_id: transactionId };
       if (claim === 'won dispute allocation') return { algapay_allocation_id: win.allocationId };
-      return { algapay_transaction_id: owner.ids.transactionId, algapay_allocation_id: owner.ids.allocationId };
+      return {
+        algapay_transaction_id: owner.ids.transactionId, algapay_allocation_id: owner.ids.allocationId,
+        ...(claim === 'all settlement IDs' && { algapay_payment_id: owner.ids.remotePaymentId }),
+      };
     }
     const collision = await evidence(a);
     if (kind === 'return') await snapshotReversal(b, 'return');
@@ -1191,17 +1194,22 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     const separate = [await fixture(50000, false, undefined, a.tenant), await fixture(50000, false, a.ids.connectionId)];
     for (const algapay_refund_id of [metadata.algapay_refund_id, undefined]) {
       const original = { ...metadata, algapay_refund_id };
-      const conflict = { ...original, [field]: a.ids[identity] };
-      await billing.clone().update({ metadata: conflict });
-      expectUnresolvedEvidence(await quote(a));
-      expectUnresolvedEvidence(await quote(b));
-      await billing.clone().update({ metadata: { ...conflict, algapay_allocation_id: randomUUID() } });
-      expect(success(await quote(a))).toEqual(beforeA);
-      expect(success(await quote(b))).toEqual(beforeB);
+      for (const algapay_allocation_id of [metadata.algapay_allocation_id, randomUUID(), undefined]) {
+        const consistent = { ...original, algapay_allocation_id };
+        await billing.clone().update({ metadata: consistent });
+        expect(success(await quote(a))).toEqual(beforeA);
+        expect(success(await quote(b))).toEqual(beforeB);
+        await billing.clone().update({ metadata: { ...consistent, [field]: a.ids[identity] } });
+        expectUnresolvedEvidence(await quote(a));
+        expectUnresolvedEvidence(await quote(b));
+        await billing.clone().update({ metadata: consistent });
+        expect(success(await quote(a))).toEqual(beforeA);
+        expect(success(await quote(b))).toEqual(beforeB);
+      }
 
       for (const other of separate) {
         const isolated = success(await quote(other));
-        await billing.clone().update({ metadata: { ...original, [field]: other.ids[identity] } });
+        await billing.clone().update({ metadata: { ...original, algapay_allocation_id: randomUUID(), [field]: other.ids[identity] } });
         expect(success(await quote(other))).toEqual(isolated);
         expect(success(await quote(a))).toEqual(beforeA);
       }
@@ -1211,7 +1219,71 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     }
   });
 
-  it('checks billing-only refund ownership across invoices only for a matching completed reversal', async () => {
+  it('checks a partial billing reversal against foreign failures, negative payments and disputes', async () => {
+    const a = await fixture();
+    const b = await fixture(50000, false, a.ids.connectionId, a.tenant);
+    const negative = await a.settle(1000, 'payment_return', a.ids);
+    const win = await recordResolution(a, 'won');
+    const failure = randomUUID();
+    const refundId = randomUUID();
+    await a.db.table('algapay_transaction_identities').insert({
+      tenant: a.tenant, connection_id: a.ids.connectionId, delegation_id: a.delegation,
+      transaction_id: failure, original_transaction_id: a.ids.transactionId, transaction_kind: 'refund_failed',
+      amount_minor: 3000, currency_code: currency, applied_at: date, metadata: { refund_id: refundId, status: 'failed' },
+    });
+    const refund = await b.settle(3000, 'refund', b.ids);
+    await b.command(3000, 'succeeded', { remote_transaction_id: refund.transactionId });
+    const { transaction, metadata } = await recordRefundBillingTransaction(b, refund, b.ids, 3000);
+    const billing = b.db.table('transactions').where({ transaction_id: transaction });
+    const quote = (owner: typeof a) => owner.quote(request('credit', 1000, 0, owner.itemId));
+    const beforeA = success(await quote(a));
+    const beforeB = success(await quote(b));
+    for (const claim of [
+      { original_alga_payment_id: negative.paymentId },
+      { algapay_dispute_id: win.disputeId },
+      { algapay_original_transaction_id: failure },
+      { algapay_refund_id: ` ${refundId} ` },
+    ]) {
+      await billing.clone().update({ metadata: { ...metadata, algapay_allocation_id: undefined, ...claim } });
+      expectUnresolvedEvidence(await quote(a));
+      expectUnresolvedEvidence(await quote(b));
+      await billing.clone().update({ metadata });
+      expect(success(await quote(a))).toEqual(beforeA);
+      expect(success(await quote(b))).toEqual(beforeB);
+    }
+  });
+
+  it('blocks sibling quotes when a partial billing reversal claims another negative payment or acknowledgment', async () => {
+    const f = await fixture(25000);
+    const b = await f.payment(25000);
+    const aRefund = await f.settle(3000, 'refund', f.ids);
+    const bRefund = await f.settle(3000, 'refund', b);
+    await f.command(3000, 'succeeded', { remote_transaction_id: aRefund.transactionId });
+    await f.command(3000, 'succeeded', { remote_transaction_id: bRefund.transactionId }, b);
+    const remote = randomUUID();
+    await f.command(1000, 'succeeded', { remote_refund_id: remote });
+    const { transaction, metadata } = await recordRefundBillingTransaction(f, bRefund, b, 3000);
+    const billing = f.db.table('transactions').where({ transaction_id: transaction });
+    const quote = (source: FixtureSettlement) => f.quote(request('credit', 1000, 0, f.itemId), source);
+    const beforeA = success(await quote(f.ids));
+    const beforeB = success(await quote(b));
+    for (const claim of [
+      { algapay_original_payment_id: aRefund.paymentId },
+      { original_alga_payment_id: aRefund.paymentId },
+      { algapay_refund_id: remote },
+      { algapay_original_transaction_id: f.ids.transactionId },
+      { algapay_payment_id: f.ids.remotePaymentId },
+    ]) {
+      await billing.clone().update({ metadata: { ...metadata, algapay_allocation_id: undefined, ...claim } });
+      expectUnresolvedEvidence(await quote(f.ids));
+      expectUnresolvedEvidence(await quote(b));
+      await billing.clone().update({ metadata });
+      expect(success(await quote(f.ids))).toEqual(beforeA);
+      expect(success(await quote(b))).toEqual(beforeB);
+    }
+  });
+
+  it('checks completed billing refund ownership independently of financial attribution', async () => {
     const a = await fixture();
     const b = await fixture(50000, false, a.ids.connectionId, a.tenant);
     const refund = await b.settle(3000, 'refund', b.ids);
@@ -1225,18 +1297,22 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     const { transaction, metadata } = await recordRefundBillingTransaction(b, refund, b.ids, 3000);
     const billing = b.db.table('transactions').where({ transaction_id: transaction });
     for (const override of [
-      { status: 'failed' }, { amount: -2000 }, { currency_code: 'EUR' },
-      { metadata: { ...metadata, algapay_allocation_id: randomUUID() } },
-      { metadata: { ...metadata, algapay_connection_id: randomUUID() } },
-      { metadata: { ...metadata, algapay_transaction_id: randomUUID() } },
+      { status: 'failed' }, { metadata: { ...metadata, algapay_connection_id: randomUUID() } },
     ]) {
       await billing.clone().update({ status: 'completed', amount: -3000, currency_code: currency, metadata, ...override });
       expect(success(await quote(a))).toEqual(beforeA);
       expect(success(await quote(b))).toEqual(beforeB);
     }
-    await billing.clone().update({ metadata });
-    expectUnresolvedEvidence(await quote(a));
-    expectUnresolvedEvidence(await quote(b));
+    for (const override of [
+      { amount: -2000 }, { currency_code: 'EUR' },
+      { metadata: { ...metadata, algapay_allocation_id: randomUUID() } },
+      { metadata: { ...metadata, algapay_transaction_id: randomUUID() } },
+      {},
+    ]) {
+      await billing.clone().update({ status: 'completed', amount: -3000, currency_code: currency, metadata, ...override });
+      expectUnresolvedEvidence(await quote(a));
+      expectUnresolvedEvidence(await quote(b));
+    }
     await billing.update({ metadata: { ...metadata, algapay_refund_id: randomUUID() } });
     expect(success(await quote(a))).toEqual(beforeA);
     expect(success(await quote(b))).toEqual(beforeB);
@@ -3465,6 +3541,41 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     });
     return { transactionId, allocationId };
   }
+
+  it('blocks both invoices when a verified late opening claims an applied payment allocation', async () => {
+    const a = await fixture('snapshot');
+    const b = await fixture('snapshot', false, a.ids.connectionId, a.tenant);
+    const win = await recordResolution(a, 'won', randomUUID(), {
+      transactionId: randomUUID(), allocationId: randomUUID(),
+    });
+    const late = await recordLateOpening(a, win.disputeId, win.amount);
+    const issue = a.db.table('algapay_reconciliation_discrepancies')
+      .where({ connection_id: a.ids.connectionId, dedupe_key: `dispute:${win.disputeId}` });
+    await issue.clone().update({ status: 'open', resolved_at: null });
+    const quote = (owner: typeof a) => owner.quote(request('credit', 1000, 0, owner.itemId));
+    const beforeA = success(await quote(a));
+    const beforeB = success(await quote(b));
+    expect(beforeA.capacity.payment.remaining).toBe(50000);
+    expect(beforeB.capacity.payment.remaining).toBe(50000);
+
+    await issue.clone().update({ allocation_id: b.ids.allocationId });
+    expectUnresolvedEvidence(await quote(a));
+    expectUnresolvedEvidence(await quote(b));
+    await issue.clone().update({ status: 'resolved', resolved_at: date });
+    expectUnresolvedEvidence(await quote(a));
+    expectUnresolvedEvidence(await quote(b));
+    await issue.clone().update({ allocation_id: late.allocationId });
+    expect(success(await quote(a))).toEqual(beforeA);
+    expect(success(await quote(b))).toEqual(beforeB);
+
+    for (const other of [await fixture('snapshot', false, undefined, a.tenant), await fixture('snapshot', false, a.ids.connectionId)]) {
+      const isolated = success(await quote(other));
+      await issue.clone().update({ allocation_id: other.ids.allocationId });
+      expect(success(await quote(other))).toEqual(isolated);
+      expect(success(await quote(a))).toEqual(beforeA);
+      expect(success(await quote(b))).toEqual(beforeB);
+    }
+  });
 
   it.each(['payment', 'return'])('checks %s billing against a verified foreign late-opening allocation', async kind => {
     const a = await fixture('snapshot');
