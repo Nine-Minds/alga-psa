@@ -518,13 +518,13 @@ export function BentoTimelineTile({
   // editor's current content. It lives here, not in a slot, so it covers both the
   // top slot and the bottom dock, which render the same composer.
   const { trackContent: trackComposeContent, clear: clearComposeContent, hasContent: composeHasContent } = useComposerDirtyGuard(showComposer, `${id}-compose`);
-  const handleComposeContentChange = useCallback((content: PartialBlock[]) => {
+  const handleComposeContentChange = useCallback((content: PartialBlock[], armSend: boolean) => {
     onNewCommentContentChange(content);
-    setHasDraft(true);
+    setHasDraft(armSend);
     trackComposeContent(content);
   }, [onNewCommentContentChange, trackComposeContent]);
   const composeEditorRef = useRef<BlockNoteEditor<any, any, any> | null>(null);
-  const composerPrefill = useComposerPrefill({
+  const { handle: composerPrefill, onEditorContentChange } = useComposerPrefill({
     composer: composerState, readOnly, hasContent: composeHasContent, editorRef: composeEditorRef, onContentChange: handleComposeContentChange,
   });
   useImperativeHandle(composerHandleRef, () => composerPrefill, [composerPrefill]);
@@ -916,8 +916,9 @@ export function BentoTimelineTile({
         key={editorKey}
         roomName={`ticket-${ticketId}`}
         initialContent={composerState.pendingContent ?? DEFAULT_BLOCK}
+        preserveInitialBlocks={composerState.pendingContent !== null}
         editorRef={composeEditorRef}
-        onContentChange={handleComposeContentChange}
+        onContentChange={onEditorContentChange}
         searchMentions={searchUsersForMentions}
         uploadFile={composeUploadSession.uploadFile}
         snippets={cannedResponseSnippets}

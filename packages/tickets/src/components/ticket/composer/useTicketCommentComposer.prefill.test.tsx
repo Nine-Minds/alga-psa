@@ -12,7 +12,7 @@ function setup(opts: {
 } = {}) {
   const onContentChange = vi.fn();
   const editor: PrefillEditor = { document: [{ id: 'a' }, { id: 'b' }], replaceBlocks: vi.fn() };
-  const hook = renderHook(() => {
+  const hook = renderHook(({ readOnly }) => {
     const composer = useTicketCommentComposer({
       configuredAudiences: opts.configuredAudiences ?? null,
       audienceSelectable: opts.audienceSelectable ?? false,
@@ -21,12 +21,12 @@ function setup(opts: {
     });
     const guard = useComposerDirtyGuard(composer.isOpen, 'test-compose');
     const editorRef = { current: opts.withEditor ? editor : null };
-    const handle = useComposerPrefill({
-      composer, readOnly: opts.readOnly ?? false, hasContent: guard.hasContent, editorRef,
+    const { handle } = useComposerPrefill({
+      composer, readOnly, hasContent: guard.hasContent, editorRef,
       onContentChange: (content) => { onContentChange(content); guard.trackContent(content); },
     });
     return { composer, guard, handle };
-  });
+  }, { initialProps: { readOnly: opts.readOnly ?? false } });
   return { ...hook, onContentChange, editor };
 }
 
@@ -68,6 +68,24 @@ describe('composer prefill handle', () => {
     expect(result.current.composer.isOpen).toBe(false);
   });
 
+  it('preserves the existing draft and audience if the screen becomes read-only', () => {
+    const { result, rerender, onContentChange } = setup({
+      configuredAudiences: ['requester', 'shared_it'], audienceSelectable: true,
+    });
+    act(() => {
+      result.current.handle.prefill({ content: text('existing'), audience: 'requester' });
+    });
+    rerender({ readOnly: true });
+    expect(result.current.handle.prefill(
+      { content: text('replacement'), audience: 'shared_it', resolution: true },
+      { replace: true },
+    )).toEqual({ ok: false, reason: 'read-only' });
+    expect(onContentChange).toHaveBeenCalledExactlyOnceWith(text('existing'));
+    expect(result.current.composer.pendingContent).toEqual(text('existing'));
+    expect(result.current.composer.chosenAudience).toBe('requester');
+    expect(result.current.composer.isResolution).toBe(false);
+  });
+
   it('drops an audience that is not offered', () => {
     const { result } = setup({ configuredAudiences: ['organization_private', 'requester'], audienceSelectable: true });
     act(() => { result.current.handle.prefill({ content: text('x'), audience: 'shared_it' }); });
@@ -79,6 +97,29 @@ describe('composer prefill handle', () => {
     act(() => { result.current.handle.prefill({ content: text('x'), resolution: true, audience: 'shared_it' }); });
     expect(result.current.composer.isResolution).toBe(true);
     expect(result.current.composer.chosenAudience).toBeNull();
+  });
+
+  it('validates against the effective resolution state and clears stale internal visibility', () => {
+    const { result } = setup({
+      configuredAudiences: ['requester', 'organization_private', 'shared_it'], audienceSelectable: true,
+    });
+    act(() => {
+      result.current.composer.open('top');
+      result.current.composer.handleAudienceChange('organization_private');
+      result.current.composer.setIsResolution(true);
+    });
+    act(() => { result.current.handle.prefill({ content: text('draft'), audience: 'shared_it' }); });
+    expect(result.current.composer.isResolution).toBe(true);
+    expect(result.current.composer.chosenAudience).toBeNull();
+    expect(result.current.composer.isInternal).toBe(false);
+    expect(result.current.composer.audienceMissing).toBe(true);
+
+    act(() => {
+      result.current.handle.prefill({ content: text('draft'), audience: 'shared_it', resolution: false }, { replace: true });
+    });
+    expect(result.current.composer.isResolution).toBe(false);
+    expect(result.current.composer.chosenAudience).toBe('shared_it');
+    expect(result.current.composer.isInternal).toBe(true);
   });
 
   it('an audience sets the matching visibility', () => {

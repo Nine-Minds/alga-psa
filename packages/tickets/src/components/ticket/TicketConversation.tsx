@@ -287,7 +287,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
 
   // Lets a caller put text into the composer (see `useComposerPrefill`); unset hosts are unaffected.
   const composeEditorRef = useRef<BlockNoteEditor<any, any, any> | null>(null);
-  const composerPrefill = useComposerPrefill({
+  const { handle: composerPrefill, onEditorContentChange } = useComposerPrefill({
     composer, readOnly, hasContent: composeHasContent, editorRef: composeEditorRef, onContentChange: handleComposeContentChange,
   });
   useImperativeHandle(composerHandleRef, () => composerPrefill, [composerPrefill]);
@@ -916,8 +916,9 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
             key={editorKey}
             roomName={`ticket-${ticket.ticket_id}`}
             initialContent={composer.pendingContent ?? DEFAULT_BLOCK}
+            preserveInitialBlocks={composer.pendingContent !== null}
             editorRef={composeEditorRef}
-            onContentChange={handleComposeContentChange}
+            onContentChange={onEditorContentChange}
             searchMentions={searchUsersForMentions}
             uploadFile={composeUploadSession.uploadFile}
             snippets={cannedResponseSnippets}

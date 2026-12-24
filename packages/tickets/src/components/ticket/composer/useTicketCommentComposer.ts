@@ -4,6 +4,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import type { MutableRefObject } from 'react';
 import type { PartialBlock } from '@blocknote/core';
 import { dateToWallTimeString, getUserTimeZone, zonedWallTimeToUtc } from '@alga-psa/core';
+import { hasEditorContent } from '@alga-psa/ui/editor/hasEditorContent';
 import { audienceIsInternal, nativeComposerAudiences, type ComposerAudience } from '../CommentAudienceControl';
 import { useCommentEmailRecipientsDraft, type CommentEmailRecipientsPayload } from '../CommentEmailRecipientsControl';
 import type { TicketNotificationSuppressionValue } from '../TicketNotificationSuppressionControl';
@@ -42,6 +43,11 @@ export interface TicketCommentComposerParams {
   initialInternal?: boolean;
 }
 
+function getOfferedAudiences(configuredAudiences: readonly ComposerAudience[] | null, isResolution: boolean) {
+  const audiences = configuredAudiences ?? [];
+  return isResolution ? nativeComposerAudiences(audiences) : audiences;
+}
+
 /**
  * The headless, non-visual state of a ticket comment composer: visibility and audience, resolution,
  * close status, notification suppression, schedule, Cc/Bcc, and the submit argument tuple. Classic
@@ -67,13 +73,11 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
   const [pendingContent, setPendingContent] = useState<PartialBlock[] | null>(null);
 
   // A resolution closes the ticket through the native path, so it never offers `shared_it`.
-  const offeredAudiences = configuredAudiences == null
-    ? []
-    : isResolution ? nativeComposerAudiences(configuredAudiences) : configuredAudiences;
+  const offeredAudiences = getOfferedAudiences(configuredAudiences, isResolution);
   const chosenAudience = composerAudience != null && offeredAudiences.includes(composerAudience) ? composerAudience : null;
   // Fail closed: a co-managed comment with no audience is never sent.
   const audienceMissing = audienceSelectable && chosenAudience == null;
-  const handleAudienceChange = useCallback((next: ComposerAudience) => {
+  const handleAudienceChange = useCallback((next: ComposerAudience | null) => {
     setComposerAudience(next);
     setIsInternal(audienceIsInternal(next));
   }, []);
@@ -180,47 +184,84 @@ export interface ComposerPrefillParams {
   /** The guard's tracked state: whether the editor holds typed text. */
   hasContent: boolean;
   editorRef: MutableRefObject<PrefillEditor | null>;
-  /**
-   * What the host does with changed draft content (classic: track + forward; Bento: also arm Send).
-   * Called with the prefilled content so the submit path sends what is shown.
-   */
-  onContentChange: (content: PartialBlock[]) => void;
+  /** Forward content and, for Bento, whether the editor change should arm Send. */
+  onContentChange: (content: PartialBlock[], armSend: boolean) => void;
+}
+
+function plainText(text: string) {
+  return { type: 'text' as const, text, styles: {} };
+}
+
+// PartialBlock also accepts shorthand text. Expand it for the guard and host
+// while retaining rich inline items, props, and the original block hierarchy.
+function normalizePrefillBlocks(blocks: PartialBlock[]): PartialBlock[] {
+  return blocks.map((block) => {
+    const normalized = { ...block };
+    const { content, children } = block;
+    if (typeof content === 'string') {
+      normalized.content = content === '' ? [] : [plainText(content)];
+    } else if (Array.isArray(content)) {
+      normalized.content = content.map((item) => typeof item === 'string' ? plainText(item) : item);
+    }
+    if (children) normalized.children = normalizePrefillBlocks(children);
+    return normalized;
+  });
 }
 
 /**
  * Rules: refuse when read-only; refuse a dirty composer unless `replace`; open a closed composer keeping the
  * current placement; apply resolution, then audience through the controller's own rules (an audience that is
- * not offered is dropped, so resolution + `shared_it` keeps the resolution and drops the audience); a bare
+ * not offered clears the selection, so resolution + `shared_it` keeps the resolution and requires a new choice); a bare
  * visibility is ignored when an audience is required or on the portal, which cannot post internally. Never
  * confirms: whether to ask first is the caller's UI.
  */
-export function useComposerPrefill({ composer, readOnly, hasContent, editorRef, onContentChange }: ComposerPrefillParams): TicketComposerHandle {
+export function useComposerPrefill({ composer, readOnly, hasContent, editorRef, onContentChange }: ComposerPrefillParams) {
   const latest = useRef({ composer, readOnly, hasContent, onContentChange });
   latest.current = { composer, readOnly, hasContent, onContentChange };
+  const replacingEditorContent = useRef(false);
 
-  return useMemo<TicketComposerHandle>(() => ({
+  const onEditorContentChange = useCallback((content: PartialBlock[]) => {
+    if (!replacingEditorContent.current) latest.current.onContentChange(content, true);
+  }, []);
+
+  const handle = useMemo<TicketComposerHandle>(() => ({
     prefill(prefill, opts) {
       const { composer: c, readOnly: ro, hasContent: dirty, onContentChange: changed } = latest.current;
       if (ro) return { ok: false, reason: 'read-only' };
       if (dirty && !opts?.replace) return { ok: false, reason: 'dirty' };
 
+      const content = normalizePrefillBlocks(prefill.content);
+      const hasDraft = hasEditorContent(content);
       if (!c.isOpen) c.open(c.placement);
-      if (prefill.resolution != null) c.setIsResolution(prefill.resolution);
+      const isResolution = prefill.resolution ?? c.isResolution;
+      if (prefill.resolution != null) c.setIsResolution(isResolution);
       if (prefill.audience != null && c.audienceSelectable) {
-        const nativeOnly = (prefill.resolution ?? c.isResolution) && prefill.audience === 'shared_it';
-        const offered = c.configuredAudiences != null && c.configuredAudiences.includes(prefill.audience) && !nativeOnly;
-        if (offered) c.handleAudienceChange(prefill.audience);
+        const offered = getOfferedAudiences(c.configuredAudiences, isResolution);
+        c.handleAudienceChange(offered.includes(prefill.audience) ? prefill.audience : null);
       } else if (prefill.visibility != null && !c.audienceSelectable && !c.portalSubmit) {
         c.setIsInternal(prefill.visibility === 'internal');
       }
 
       const editor = editorRef.current;
-      if (editor) editor.replaceBlocks(editor.document.map((block) => block.id), prefill.content);
-      else c.setPendingContent(prefill.content);
-      changed(prefill.content);
+      if (editor) {
+        // BlockNote emits an edit synchronously during replacement. Publish
+        // the prepared draft once below, including its actual Send state.
+        replacingEditorContent.current = true;
+        try {
+          editor.replaceBlocks(editor.document.map((block) => block.id), content);
+        } finally {
+          replacingEditorContent.current = false;
+        }
+      } else {
+        c.setPendingContent(content);
+      }
+      latest.current.hasContent = hasDraft;
+      changed(content, hasDraft);
       return { ok: true };
     },
     isOpen: () => latest.current.composer.isOpen,
     hasContent: () => latest.current.hasContent,
   }), [editorRef]);
+
+  return { handle, onEditorContentChange };
 }

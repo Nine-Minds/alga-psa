@@ -81,6 +81,8 @@ interface TextEditorProps {
   id?: string;
   roomName?: string;
   initialContent?: string | PartialBlock[];
+  /** Keep a prepared draft's blocks, including intentional spacing and nested content. */
+  preserveInitialBlocks?: boolean;
   onContentChange?: (blocks: PartialBlock[]) => void;
   children?: React.ReactNode;
   editorRef?: MutableRefObject<BlockNoteEditor<any, any, any> | null>;
@@ -223,6 +225,7 @@ export default function TextEditor({
   id = 'text-editor',
   roomName,
   initialContent: propInitialContent,
+  preserveInitialBlocks = false,
   onContentChange,
   children,
   editorRef,
@@ -280,6 +283,7 @@ export default function TextEditor({
     if (blocks.length === 0) {
       return DEFAULT_BLOCK;
     }
+    if (preserveInitialBlocks) return blocks;
 
     const trimmed = trimTrailingPlaceholderBlocks(splitEmbeddedNewlineBlocks(blocks));
     return trimmed.length > 0 ? trimmed : DEFAULT_BLOCK;
