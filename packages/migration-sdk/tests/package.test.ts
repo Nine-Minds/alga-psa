@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { afterAll, describe, expect, it } from 'vitest';
 import AdmZip from 'adm-zip';
-import { AMP_27_TABLES, AMP_28_TABLES, AMP_29_TABLES, AMP_BILLING_TABLES, AMP_ENTITY_TABLES, AMP_LIMITS } from '@alga-psa/migration-spec';
+import { AMP_210_TABLES, AMP_27_TABLES, AMP_28_TABLES, AMP_29_TABLES, AMP_BILLING_TABLES, AMP_ENTITY_TABLES, AMP_LIMITS } from '@alga-psa/migration-spec';
 import { canonicalAttachmentsSha256 } from '../src/builder';
 import {
   AmpPackageBuilder,
@@ -55,7 +55,7 @@ describe('AMP package round trip', () => {
     new AmpPackageBuilder(path).write(sampleManifest(), rows);
     const result = validateAmpPackage(path);
     expect(result.diagnostics).toEqual([]);
-    expect(result.manifest?.format_version).toBe('2.9.0');
+    expect(result.manifest?.format_version).toBe('2.10.0');
     const reader = new AmpSqliteReader(path);
     try {
       expect(reader.allRows('contracts')[0]).toMatchObject(rows.contracts[0]);
@@ -280,7 +280,7 @@ describe('AMP validator attacks', () => {
 
   // A package from before 2.7 has none of the billing tables.
   function dropBilling(db: { exec(sql: string): void }) {
-    for (const table of AMP_BILLING_TABLES) db.exec(`DROP TABLE ${table}`);
+    for (const table of [...AMP_BILLING_TABLES, ...AMP_210_TABLES]) db.exec(`DROP TABLE ${table}`);
   }
 
   it('rejects a file that is not SQLite', () => {
@@ -335,7 +335,7 @@ describe('AMP validator attacks', () => {
   it('reports a newer version before the unfamiliar tables it introduces', () => {
     const result = buildWith(path => {
       const db = rawDb(path);
-      db.exec("UPDATE amp_manifest SET format_version = '2.10.0'; CREATE TABLE future_entity (name TEXT)");
+      db.exec("UPDATE amp_manifest SET format_version = '2.11.0'; CREATE TABLE future_entity (name TEXT)");
       db.close();
     });
     expect(result.valid).toBe(false);
@@ -521,7 +521,7 @@ describe('AMP validator attacks', () => {
     const result = buildWith(path => {
       const db = rawDb(path);
       db.prepare('UPDATE amp_manifest SET format_version = ?').run(version);
-      for (const table of AMP_BILLING_TABLES) if (table !== 'billing_contracts') db.exec(`DROP TABLE ${table}`);
+      for (const table of [...AMP_BILLING_TABLES, ...AMP_210_TABLES]) if (table !== 'billing_contracts') db.exec(`DROP TABLE ${table}`);
       if (version === '2.2.0') db.exec('DROP TABLE contracts; DROP TABLE time_entries');
       db.close();
     });
@@ -541,7 +541,7 @@ describe('AMP validator attacks', () => {
     const result = buildWith(path => {
       const db = rawDb(path);
       db.prepare('UPDATE amp_manifest SET format_version = ?').run(version);
-      for (const table of [...AMP_28_TABLES, ...AMP_29_TABLES]) if (table !== 'inventory_movements') db.exec(`DROP TABLE ${table}`);
+      for (const table of [...AMP_28_TABLES, ...AMP_29_TABLES, ...AMP_210_TABLES]) if (table !== 'inventory_movements') db.exec(`DROP TABLE ${table}`);
       if (version === '2.6.0') for (const table of AMP_27_TABLES) db.exec(`DROP TABLE ${table}`);
       db.close();
     });
@@ -554,12 +554,42 @@ describe('AMP validator attacks', () => {
     const result = buildWith(path => {
       const db = rawDb(path);
       db.prepare('UPDATE amp_manifest SET format_version = ?').run('2.8.0');
-      for (const table of AMP_29_TABLES) if (table !== 'bucket_usage') db.exec(`DROP TABLE ${table}`);
+      for (const table of [...AMP_29_TABLES, ...AMP_210_TABLES]) if (table !== 'bucket_usage') db.exec(`DROP TABLE ${table}`);
       db.close();
     });
     expect(result.diagnostics).toEqual([expect.objectContaining({
       code: 'AMP_INVALID_MANIFEST', messageCode: 'AMP_29_REQUIRED', table: 'bucket_usage', field: 'format_version',
     })]);
+  });
+
+  it('rejects an empty tag table in a 2.9.0 package', () => {
+    const result = buildWith(path => {
+      const db = rawDb(path);
+      db.prepare('UPDATE amp_manifest SET format_version = ?').run('2.9.0');
+      for (const table of AMP_210_TABLES) if (table !== 'tags') db.exec(`DROP TABLE ${table}`);
+      db.close();
+    });
+    expect(result.diagnostics).toEqual([expect.objectContaining({
+      code: 'AMP_INVALID_MANIFEST', messageCode: 'AMP_210_REQUIRED', table: 'tags', field: 'format_version',
+    })]);
+  });
+
+  it('writes a 2.9 package a 2.9 reader can open, and never drops a value to do so', () => {
+    const path = nextPath();
+    const row = (id: string) => ({ package_record_id: id, source_record_id: id, external_identifier_namespace: 'alga:source' });
+    const client = { ...row('o'), name: 'Acme' }, board = { ...row('b'), name: 'Support' };
+    new AmpPackageBuilder(path).write(sampleManifest({ format_version: '2.9.0' }), { organizations: [client], work_boards: [board] });
+    expect(validateAmpPackage(path)).toMatchObject({ valid: true, diagnostics: [], rowCounts: { organizations: 1, work_boards: 1 } });
+    const reader = new AmpSqliteReader(path);
+    try {
+      expect(reader.tableNames().filter(table => (AMP_210_TABLES as readonly string[]).includes(table))).toEqual([]);
+      expect(reader.columnNames('organizations')).not.toContain('timezone');
+      expect(reader.columnNames('work_boards')).not.toContain('list_view');
+    } finally { reader.close(); }
+    const write = (rows: object) => () => new AmpPackageBuilder(nextPath()).write(sampleManifest({ format_version: '2.9.0' }), rows);
+    expect(write({ organizations: [{ ...client, timezone: 'Europe/Warsaw' }] })).toThrow('Column "organizations.timezone" requires AMP 2.10.0 or later.');
+    expect(write({ work_boards: [{ ...board, pinned: 1 }] })).toThrow('Column "work_boards.pinned" requires AMP 2.10.0 or later.');
+    expect(write({ tags: [{ ...row('t'), name: 'VIP', kind: 'client' }] })).toThrow('Table "tags" requires AMP 2.10.0 or later.');
   });
 
   it('writes a 2.8 package a 2.8 reader can open, and never drops a value to do so', () => {
@@ -730,13 +760,7 @@ describe('AMP validator attacks', () => {
         CREATE TABLE organizations_copy AS SELECT * FROM organizations;
         INSERT INTO organizations_copy SELECT * FROM organizations;
         DROP TABLE organizations;
-        CREATE TABLE organizations (
-          package_record_id TEXT, source_record_id TEXT, external_identifier_namespace TEXT,
-          created_at TEXT, updated_at TEXT, extension_json TEXT,
-          name TEXT, website TEXT, phone TEXT
-        );
-        INSERT INTO organizations SELECT * FROM organizations_copy;
-        DROP TABLE organizations_copy;
+        ALTER TABLE organizations_copy RENAME TO organizations;
       `);
       db.close();
     });

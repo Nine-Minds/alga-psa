@@ -31,7 +31,11 @@
       "last_name": "last_name example",
       "email": "email example",
       "phone": "phone example",
-      "timezone": "timezone example"
+      "timezone": "timezone example",
+      "manager_package_record_id": "people-example",
+      "phone_extension": "phone_extension example",
+      "date_of_birth": "2026-11-01T00:00:00Z",
+      "rate": 1
     }
   ],
   "work_boards": [
@@ -41,7 +45,37 @@
       "external_identifier_namespace": "neutral:example",
       "created_at": "2026-11-01T00:00:00Z",
       "name": "name example",
-      "description": "description example"
+      "description": "description example",
+      "default": 0,
+      "inactive": 0,
+      "position": 1,
+      "default_assignee_package_record_id": "people-example",
+      "default_team_package_record_id": "teams-example",
+      "default_priority_package_record_id": "work_priorities-example",
+      "manager_package_record_id": "people-example",
+      "policy_package_record_id": "service_policies-example",
+      "priority_model": "priority_model example",
+      "category_model": "category_model example",
+      "client_visible": 0,
+      "pinned": 0,
+      "list_view": "{\"content\": \"example\"}",
+      "live_timer": 0,
+      "reply_reopens": 0,
+      "reply_reopen_hours": 1,
+      "reply_reopen_state_package_record_id": "work_statuses-example",
+      "reply_acknowledgements_ignored": 0,
+      "shows_contact": 0,
+      "shows_priority": 0,
+      "shows_severity": 0,
+      "shows_urgency": 0,
+      "shows_impact": 0,
+      "shows_category": 0,
+      "shows_subcategory": 0,
+      "shows_assignee": 0,
+      "shows_state": 0,
+      "shows_due_date": 0,
+      "shows_itil_impact": 0,
+      "shows_itil_urgency": 0
     }
   ],
   "work_statuses": [
@@ -55,7 +89,11 @@
       "item_kind": "item_kind example",
       "position": 1,
       "closed": 0,
-      "board_package_record_id": "work_boards-example"
+      "board_package_record_id": "work_boards-example",
+      "icon": "icon example",
+      "color": "color example",
+      "default": 0,
+      "client_selectable": 0
     }
   ],
   "work_priorities": [
@@ -67,7 +105,9 @@
       "name": "name example",
       "position": 1,
       "color": "color example",
-      "item_kind": "item_kind example"
+      "item_kind": "item_kind example",
+      "itil_level": 1,
+      "itil_standard": 0
     }
   ],
   "projects": [
@@ -85,7 +125,11 @@
       "assignee_package_record_id": "people-example",
       "budget_hours": 1.5,
       "billing_profile_package_record_id": "billing_profiles-example",
-      "service_package_record_id": "services-example"
+      "service_package_record_id": "services-example",
+      "number": "number example",
+      "contact_package_record_id": "contact-jane",
+      "inactive": 0,
+      "client_view": "{\"content\": \"example\"}"
     }
   ],
   "project_phases": [
@@ -102,7 +146,8 @@
       "state": "state example",
       "position": 1,
       "sort_key": "sort_key example",
-      "service_package_record_id": "services-example"
+      "service_package_record_id": "services-example",
+      "completed_at": "2026-11-01T00:00:00Z"
     }
   ],
   "project_states": [
@@ -136,7 +181,11 @@
       "state_package_record_id": "project_states-example",
       "priority_package_record_id": "work_priorities-example",
       "sort_key": "sort_key example",
-      "service_package_record_id": "services-example"
+      "service_package_record_id": "services-example",
+      "starts_at": "2026-11-01T00:00:00Z",
+      "team_package_record_id": "teams-example",
+      "kind": "kind example",
+      "rich_description": "rich_description example"
     }
   ],
   "work_dependencies": [
@@ -214,7 +263,8 @@
       "state": "state example",
       "notes": "notes example",
       "submitted_at": "2026-11-01T12:00:00Z",
-      "approved_at": "2026-11-01T12:00:00Z"
+      "approved_at": "2026-11-01T12:00:00Z",
+      "approver_package_record_id": "people-example"
     }
   ],
   "time_records": [
@@ -273,7 +323,8 @@
       "recurring": 0,
       "private": 0,
       "ticket_package_record_id": null,
-      "work_item_package_record_id": "work_items-example"
+      "work_item_package_record_id": "work_items-example",
+      "all_day": 0
     }
   ],
   "interactions": [
@@ -294,7 +345,10 @@
       "notes": "notes example",
       "category": "category example",
       "visibility": "visibility example",
-      "kind_package_record_id": "interaction_kinds-example"
+      "kind_package_record_id": "interaction_kinds-example",
+      "duration_minutes": 1,
+      "state_package_record_id": "work_statuses-example",
+      "labels": "{\"content\": \"example\"}"
     }
   ],
   "appointments": [
@@ -315,7 +369,13 @@
       "requester_name": "requester_name example",
       "requester_email": "requester_email example",
       "timezone": "timezone example",
-      "service_package_record_id": "services-example"
+      "service_package_record_id": "services-example",
+      "approver_package_record_id": "people-example",
+      "approved_at": "2026-11-01T00:00:00Z",
+      "decline_reason": "decline_reason example",
+      "requester_phone": "requester_phone example",
+      "preferred_person_package_record_id": "people-example",
+      "company_name": "company_name example"
     }
   ],
   "meetings": [
@@ -357,7 +417,8 @@
       "author_package_record_id": "people-example",
       "folder": "folder example",
       "client_visible": 0,
-      "file_package_record_id": "files-example"
+      "file_package_record_id": "files-example",
+      "locale": "locale example"
     }
   ],
   "document_revisions": [
@@ -408,7 +469,14 @@
       "review_due_at": "2026-11-01T12:00:00Z",
       "review_days": 1,
       "published_at": "2026-11-01T12:00:00Z",
-      "client_scope": "all"
+      "client_scope": "all",
+      "category_package_record_id": "work_categories-example",
+      "reviewer_package_record_id": "people-example",
+      "reviewed_at": "2026-11-01T00:00:00Z",
+      "publisher_package_record_id": "people-example",
+      "helpful_count": 1,
+      "not_helpful_count": 1,
+      "view_count": 1
     }
   ],
   "knowledge_article_clients": [
@@ -444,7 +512,12 @@
       "definition": "{\"content\": \"example\"}",
       "revision": 1,
       "state": "state example",
-      "schema_ref": "schema_ref example"
+      "schema_ref": "schema_ref example",
+      "concurrency_limit": 1,
+      "pauses_on_failure": 0,
+      "failure_rate_threshold": 1.5,
+      "failure_rate_minimum_runs": 1,
+      "retention": "{\"content\": \"example\"}"
     }
   ],
   "workflow_versions": [
@@ -494,7 +567,9 @@
       "name": "name example",
       "description": "description example",
       "form_package_record_id": "workflow_forms-example",
-      "kind": "kind example"
+      "kind": "kind example",
+      "default_priority": "default_priority example",
+      "default_due_days": 1
     }
   ],
   "workflow_tasks": [
@@ -536,7 +611,8 @@
       "external_identifier_namespace": "neutral:example",
       "created_at": "2026-11-01T00:00:00Z",
       "name": "name example",
-      "manager_package_record_id": "people-example"
+      "manager_package_record_id": "people-example",
+      "description": "description example"
     }
   ],
   "roles": [
@@ -575,7 +651,12 @@
       "description": "description example",
       "assignee_package_record_id": "people-example",
       "completed": 0,
-      "position": 1
+      "position": 1,
+      "completed_at": "2026-11-01T00:00:00Z",
+      "completed_by_package_record_id": "people-example",
+      "required": 0,
+      "template_package_record_id": "checklist_templates-example",
+      "origin": "origin example"
     }
   ],
   "ticket_reactions": [
@@ -635,7 +716,8 @@
       "name": "name example",
       "description": "description example",
       "calendar_package_record_id": "business_calendars-example",
-      "default": 0
+      "default": 0,
+      "itil_standard": 0
     }
   ],
   "service_targets": [
@@ -648,7 +730,10 @@
       "priority_package_record_id": "work_priorities-example",
       "response_minutes": 1,
       "resolution_minutes": 1,
-      "always_open": 0
+      "always_open": 0,
+      "escalation_1_percent": 1,
+      "escalation_2_percent": 1,
+      "escalation_3_percent": 1
     }
   ],
   "time_change_requests": [
@@ -661,7 +746,8 @@
       "time_record_package_record_id": "time_records-example",
       "author_package_record_id": "people-example",
       "body": "body example",
-      "handled_at": "2026-11-01T12:00:00Z"
+      "handled_at": "2026-11-01T12:00:00Z",
+      "handler_package_record_id": "people-example"
     }
   ],
   "availability": [
@@ -677,7 +763,13 @@
       "ends_at": "17:00:00",
       "available": 0,
       "buffer_before": 1,
-      "buffer_after": 1
+      "buffer_after": 1,
+      "service_package_record_id": "services-example",
+      "open_without_contract": 0,
+      "daily_limit": 1,
+      "advance_days": 1,
+      "notice_hours": 1,
+      "configuration": "{\"content\": \"example\"}"
     }
   ],
   "availability_exceptions": [
@@ -717,7 +809,8 @@
       "state": "state example",
       "notes": "notes example",
       "assigned_at": "2026-11-01T12:00:00Z",
-      "reviewed_at": "2026-11-01T12:00:00Z"
+      "reviewed_at": "2026-11-01T12:00:00Z",
+      "assigner_package_record_id": "people-example"
     }
   ],
   "knowledge_templates": [
@@ -765,7 +858,9 @@
       "created_at": "2026-11-01T00:00:00Z",
       "document_package_record_id": "documents-example",
       "target_type": "tickets",
-      "target_id": "ticket-1001"
+      "target_id": "ticket-1001",
+      "entity_logo": 0,
+      "entity_logo_variant": "entity_logo_variant example"
     }
   ],
   "interaction_kinds": [
@@ -775,7 +870,10 @@
       "external_identifier_namespace": "neutral:example",
       "created_at": "2026-11-01T00:00:00Z",
       "name": "name example",
-      "icon": "icon example"
+      "icon": "icon example",
+      "color": "color example",
+      "position": 1,
+      "request": 0
     }
   ],
   "service_types": [
@@ -786,7 +884,8 @@
       "created_at": "2026-11-01T00:00:00Z",
       "name": "name example",
       "description": "description example",
-      "active": 0
+      "active": 0,
+      "position": 1
     }
   ],
   "services": [
@@ -920,7 +1019,9 @@
       "name": "name example",
       "email": "email example",
       "phone": "phone example",
-      "industry": "industry example"
+      "industry": "industry example",
+      "settings": "{\"content\": \"example\"}",
+      "ticket_display": "{\"content\": \"example\"}"
     }
   ],
   "work_categories": [
@@ -932,7 +1033,9 @@
       "name": "name example",
       "parent_package_record_id": null,
       "board_package_record_id": "work_boards-example",
-      "position": 1
+      "position": 1,
+      "itil_standard": 0,
+      "standard_name": "standard_name example"
     }
   ],
   "ticket_assignments": [
@@ -969,7 +1072,8 @@
       "created_at": "2026-11-01T00:00:00Z",
       "name": "name example",
       "description": "description example",
-      "active": 0
+      "active": 0,
+      "organization_package_record_id": "org-acme"
     }
   ],
   "checklist_template_items": [
@@ -995,7 +1099,16 @@
       "board_package_record_id": "work_boards-example",
       "category_package_record_id": "work_categories-example",
       "priority_package_record_id": "work_priorities-example",
-      "enabled": 0
+      "enabled": 0,
+      "organizations": "{\"content\": \"example\"}",
+      "subcategory_package_record_id": "work_categories-example",
+      "applies_when": "{\"content\": \"example\"}",
+      "applies_when_version": 1,
+      "ticket_origins": "{\"content\": \"example\"}",
+      "keywords": "{\"content\": \"example\"}",
+      "keyword_target": "keyword_target example",
+      "keyword_mode": "keyword_mode example",
+      "from_service_request": 0
     }
   ],
   "time_rules": [
@@ -1010,7 +1123,11 @@
       "active": 0,
       "effective_on": "2026-11-01",
       "expires_on": "2026-11-01",
-      "end_day": 1
+      "end_day": 1,
+      "start_month": 1,
+      "start_day_of_month": 1,
+      "end_month": 1,
+      "end_day_of_month": 1
     }
   ],
   "asset_kinds": [
@@ -1080,7 +1197,8 @@
       "firmware": "firmware example",
       "poe": 0,
       "vlans": "{\"content\": \"example\"}",
-      "port_config": "{\"content\": \"example\"}"
+      "port_config": "{\"content\": \"example\"}",
+      "power_draw_watts": 1.5
     }
   ],
   "asset_printers": [
@@ -1096,7 +1214,9 @@
       "color": 0,
       "duplex": 0,
       "paper_size": "paper_size example",
-      "supplies": "{\"content\": \"example\"}"
+      "supplies": "{\"content\": \"example\"}",
+      "paper_types": "{\"content\": \"example\"}",
+      "monthly_duty_cycle": 1
     }
   ],
   "asset_mobile_devices": [
@@ -1222,7 +1342,8 @@
       "last_at": "2026-11-01T12:00:00Z",
       "next_at": "2026-11-01T12:00:00Z",
       "active": 0,
-      "creator_package_record_id": "people-example"
+      "creator_package_record_id": "people-example",
+      "archived_at": "2026-11-01T00:00:00Z"
     }
   ],
   "asset_maintenance_records": [
@@ -1253,7 +1374,8 @@
       "ticket_package_record_id": "ticket-1001",
       "history_package_record_id": "asset_maintenance_records-example",
       "skip_reason": "skip_reason example",
-      "closed_at": "2026-11-01T12:00:00Z"
+      "closed_at": "2026-11-01T12:00:00Z",
+      "closer_package_record_id": "people-example"
     }
   ],
   "asset_documents": [
@@ -1857,7 +1979,8 @@
       "default": 1,
       "active": 1,
       "billing_email": "billing@example.invalid",
-      "layout_package_record_id": "invoice_layouts-example"
+      "layout_package_record_id": "invoice_layouts-example",
+      "no_invoice_copies": 0
     }
   ],
   "invoice_payments": [
@@ -3281,6 +3404,77 @@
       "person_package_record_id": "people-example",
       "billing_profile_package_record_id": "billing_profiles-example",
       "creator_package_record_id": "people-example"
+    }
+  ],
+  "tags": [
+    {
+      "package_record_id": "tags-example",
+      "source_record_id": "source-tags",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "name": "name example",
+      "kind": "kind example",
+      "background_color": "background_color example",
+      "text_color": "text_color example",
+      "board_package_record_id": "work_boards-example"
+    }
+  ],
+  "tag_links": [
+    {
+      "package_record_id": "tag_links-example",
+      "source_record_id": "source-tag_links",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "tag_package_record_id": "tags-example",
+      "target_type": "tickets",
+      "target_id": "ticket-1001",
+      "person_package_record_id": "people-example"
+    }
+  ],
+  "tag_display_rules": [
+    {
+      "package_record_id": "tag_display_rules-example",
+      "source_record_id": "source-tag_display_rules",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "kind": "kind example",
+      "audience": "audience example",
+      "tag_package_record_id": "tags-example",
+      "position": 1,
+      "person_package_record_id": "people-example"
+    }
+  ],
+  "tag_references": [
+    {
+      "package_record_id": "tag_references-example",
+      "source_record_id": "source-tag_references",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "tag_package_record_id": "tags-example",
+      "target_type": "tag_display_rules",
+      "target_id": "tag_display_rules-example"
+    }
+  ],
+  "invoice_custom_fields": [
+    {
+      "package_record_id": "invoice_custom_fields-example",
+      "source_record_id": "source-invoice_custom_fields",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "name": "name example",
+      "kind": "kind example",
+      "default_value": "{\"content\": \"example\"}"
+    }
+  ],
+  "attribute_definitions": [
+    {
+      "package_record_id": "attribute_definitions-example",
+      "source_record_id": "source-attribute_definitions",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "name": "name example",
+      "description": "description example",
+      "kind": "kind example"
     }
   ]
 }
