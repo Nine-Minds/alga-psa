@@ -10,10 +10,18 @@ const PHASE_FIELDS = [
   'status', 'order_number', 'order_key', 'created_at', 'updated_at', 'wbs_code', 'service_id',
 ];
 
+export function projectPhaseNumberHidden(redactedFields: readonly string[]): boolean {
+  return coManagedColumnHidden(redactedFields, 'project_phases', 'wbs_code', [
+    'wbsCode', 'project_phases.wbsCode', 'project_phase.wbs_code', 'project_phase.wbsCode',
+  ]);
+}
+
 function authorizedProjectPhaseQuery(trx: Knex.Transaction, tenant: string, redactedFields: string[]) {
   const mask = coManagedProjectFamilyMask(redactedFields, 'project_phase');
   if (mask.dropRow) return null;
-  const hidden = new Set(PHASE_FIELDS.filter((field) => coManagedColumnHidden(redactedFields, 'project_phases', field)));
+  const hidden = new Set(PHASE_FIELDS.filter((field) => field === 'wbs_code'
+    ? projectPhaseNumberHidden(redactedFields)
+    : coManagedColumnHidden(redactedFields, 'project_phases', field)));
   if (mask.body) hidden.add('description');
   const query = tenantDb(trx, tenant).table('project_phases').select(...PHASE_FIELDS.map((field) => {
     if (field === 'phase_name' && mask.title) return trx.raw('?::text as ??', [mask.neutralTitle, field]);

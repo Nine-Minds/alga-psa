@@ -95,7 +95,7 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: vi.fn(), publis
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 
 import {
-  authorizeProjectIds, getAuthorizedProjectTagSuggestions, getProjectDetails, getProjectMetadata, getProjects, getProjectsWithPhases,
+  authorizeProjectIds, getAuthorizedProjectTagSuggestions, getProjectDetails, getProjectMetadata, getProjectPhase, getProjects, getProjectsWithPhases,
   getProjectStatusesByPhase, getProjectTaskStatuses, getProjectTreeData, loadProjectListItemsByIds,
   searchProjectListIds, updateProject,
 } from '../../../../../packages/projects/src/actions/projectActions';
@@ -978,8 +978,12 @@ describe('project read repair on PostgreSQL', () => {
     state.denyUpdate.delete(destination);
 
     state.masks.set(destination, ['wbs_code']);
-    expect(await moveTaskToPhase(task, targetPhase)).toHaveProperty('permissionError');
+    const refusal = await moveTaskToPhase(task, targetPhase);
     expect(await storedTask()).toEqual(before);
+    expect.soft(refusal).toEqual({
+      permissionError: 'You don’t have permission to move this task because phase numbering is restricted. Contact your administrator for access.',
+      messageKey: 'projects:errors.permissions.moveTaskNumbering',
+    });
 
     state.masks.set(destination, ['tasks.*.description', 'status_name']);
     if (kind === 'denied destination') state.deny.add(destination);
@@ -1062,26 +1066,45 @@ describe('project read repair on PostgreSQL', () => {
     });
   });
 
-  it('orders readable phases numerically and keeps saved list order independently', async () => {
+  it.each([
+    null, 'wbs_code', 'wbsCode', 'project_phases.wbs_code', 'project_phases.wbsCode',
+    'fields.values.project_phases.wbs_code', 'fields.values.project_phases.wbsCode',
+    'values.wbs_code', 'values.wbsCode', 'project_phases.*.wbs_code', 'project_phases.*.wbsCode',
+    'project_phase.wbs_code', 'project_phase.wbsCode',
+  ])('projects populated phase numbering consistently for mask %s', async (field) => {
     const first = '00000000-0000-4000-8000-000000000003';
     const tenth = '00000000-0000-4000-8000-000000000002';
     await trx()('project_phases').insert([
       { tenant: state.tenant, project_id: project, phase_id: first, phase_name: 'First phase', wbs_code: '1.1', order_key: 'a2' },
       { tenant: state.tenant, project_id: project, phase_id: tenth, phase_name: 'Tenth phase', wbs_code: '1.10', order_key: 'Zz' },
     ]);
-    const phaseIds = async () => [
-      (await getProjectMetadata(project) as any).phases.map((p: any) => p.phase_id),
-      (await getProjectDetails(project) as any).phases.map((p: any) => p.phase_id),
-      (await getProjectTreeData(project) as any).find((p: any) => p.value === project).children.map((p: any) => p.value),
-      (await getProjectsWithPhases() as any).find((p: any) => p.project_id === project).phases.map((p: any) => p.phase_id),
+    // Keep only the phase identifier in scope for the search assertion.
+    await trx()('app_search_index').whereNot('object_type', 'project_phase').delete();
+    if (field) mask(field);
+
+    const expected = [
+      { phase_id: first, phase_name: 'First phase', wbs_code: field ? null : '1.1' },
+      { phase_id: phase, phase_name: 'Phasevanadium', wbs_code: field ? null : '1.2' },
+      { phase_id: tenth, phase_name: 'Tenth phase', wbs_code: field ? null : '1.10' },
     ];
-    expect(await phaseIds()).toEqual(Array(4).fill([first, phase, tenth]));
-    expect(await getAllProjectTasksForListView(project)).toMatchObject({ phases: [
-      { phase_id: tenth }, { phase_id: phase }, { phase_id: first },
+    if (field) expected.sort((a, b) => a.phase_id.localeCompare(b.phase_id));
+
+    expect.soft(await searchProjectListIds('1.2')).toEqual(field ? [] : [project]);
+    expect.soft(await getProjectPhase(phase)).toMatchObject({ wbs_code: field ? null : '1.2' });
+    expect.soft(await getProjectMetadata(project)).toMatchObject({ phases: expected });
+    expect.soft(await getProjectDetails(project)).toMatchObject({ phases: expected });
+    expect.soft(await getProjectsWithPhases()).toEqual(expect.arrayContaining([
+      expect.objectContaining({ project_id: project, phases: expected.map(row => expect.objectContaining(row)) }),
+    ]));
+    expect.soft(await getProjectTreeData(project)).toMatchObject([{
+      value: project,
+      children: expected.map(row => ({ value: row.phase_id, label: row.phase_name })),
+    }]);
+    expect.soft(await getAllProjectTasksForListView(project)).toMatchObject({ phases: [
+      { phase_id: tenth, wbs_code: field ? null : '1.10' },
+      { phase_id: phase, wbs_code: field ? null : '1.2' },
+      { phase_id: first, wbs_code: field ? null : '1.1' },
     ] });
-    mask('project_phases.wbs_code');
-    expect(await phaseIds()).toEqual(Array(4).fill([first, phase, tenth].sort()));
-    expect(await getProjectMetadata(project)).toMatchObject({ phases: Array(3).fill({ wbs_code: null }) });
   });
 
   it.each(['project', 'project_task'] as const)('keeps independently usable %s definitions and evaluates each mapping', async entityType => {

@@ -20,6 +20,7 @@
       "imageUnavailable": "En bild i beskrivningen är inte längre tillgänglig"
     },
     "permissions": {
+      "moveTaskNumbering": "Du har inte behörighet att flytta den här uppgiften eftersom fasnumreringen är begränsad. Kontakta administratören för att få åtkomst.",
       "descriptionImages": "Åtkomst nekad: du får inte använda dessa bilder i uppgiftsbeskrivningen.",
       "createProject": "Åtkomst nekad: Du saknar behörighet att skapa projekt",
       "readProject": "Åtkomst nekad: Du saknar behörighet att läsa projekt",

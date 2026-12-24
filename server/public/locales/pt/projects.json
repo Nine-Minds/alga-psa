@@ -20,6 +20,7 @@
       "imageUnavailable": "Uma imagem da descrição já não está disponível"
     },
     "permissions": {
+      "moveTaskNumbering": "Você não tem permissão para mover esta tarefa porque o acesso à numeração das fases é restrito. Entre em contato com seu administrador para obter acesso.",
       "descriptionImages": "Permissão negada: você não pode usar estas imagens na descrição da tarefa.",
       "createProject": "Permissão negada: não é possível criar o projeto",
       "readProject": "Permissão negada: não é possível ler o projeto",

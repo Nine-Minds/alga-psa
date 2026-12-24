@@ -20,6 +20,7 @@
       "imageUnavailable": "’n Afbeelding in die beskrywing is nie meer beskikbaar nie"
     },
     "permissions": {
+      "moveTaskNumbering": "U het nie toestemming om hierdie taak te skuif nie omdat fasenommering beperk is. Kontak u administrateur vir toegang.",
       "descriptionImages": "Toegang geweier: U mag nie hierdie afbeeldings in die taakbeskrywing gebruik nie.",
       "createProject": "U het nie toestemming om ’n projek te skep nie.",
       "readProject": "U het nie leestoegang tot die projek nie.",

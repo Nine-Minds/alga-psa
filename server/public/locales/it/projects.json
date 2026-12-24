@@ -20,6 +20,7 @@
       "imageUnavailable": "Un’immagine della descrizione non è più disponibile"
     },
     "permissions": {
+      "moveTaskNumbering": "Non hai il permesso di spostare questa attività perché l’accesso alla numerazione delle fasi è limitato. Contatta il tuo amministratore per ottenere l’accesso.",
       "descriptionImages": "Permesso negato: non puoi usare queste immagini nella descrizione dell’attività.",
       "createProject": "Autorizzazione negata: impossibile creare il progetto",
       "readProject": "Autorizzazione negata: impossibile leggere il progetto",

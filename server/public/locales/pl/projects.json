@@ -20,6 +20,7 @@
       "imageUnavailable": "Obraz w opisie nie jest już dostępny"
     },
     "permissions": {
+      "moveTaskNumbering": "Nie masz uprawnień do przeniesienia tego zadania, ponieważ dostęp do numeracji faz jest ograniczony. Skontaktuj się z administratorem, aby uzyskać dostęp.",
       "descriptionImages": "Brak uprawnień: nie możesz używać tych obrazów w opisie zadania.",
       "createProject": "Odmowa uprawnień: nie można utworzyć projektu",
       "readProject": "Odmowa uprawnień: nie można odczytać projektu",

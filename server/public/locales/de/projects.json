@@ -20,6 +20,7 @@
       "imageUnavailable": "Ein Bild in der Beschreibung ist nicht mehr verfügbar"
     },
     "permissions": {
+      "moveTaskNumbering": "Sie haben keine Berechtigung, diese Aufgabe zu verschieben, da der Zugriff auf die Phasennummerierung eingeschränkt ist. Wenden Sie sich an Ihren Administrator, um Zugriff zu erhalten.",
       "descriptionImages": "Zugriff verweigert: Sie dürfen diese Bilder in der Aufgabenbeschreibung nicht verwenden.",
       "createProject": "Berechtigung verweigert: Projekt kann nicht erstellt werden",
       "readProject": "Berechtigung verweigert: Projekt kann nicht gelesen werden",

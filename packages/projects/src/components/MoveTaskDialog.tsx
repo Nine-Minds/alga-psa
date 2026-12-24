@@ -5,7 +5,13 @@ import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import TreeSelect, { TreeSelectOption, TreeSelectPath } from '@alga-psa/ui/components/TreeSelect';
 import { toast } from 'react-hot-toast';
-import { moveTaskToPhase } from '../actions/projectTaskActions';
+import {
+  getActionErrorMessageKey,
+  isActionPermissionError,
+  type ActionMessageErrorShape,
+  type ActionPermissionErrorShape,
+} from '@alga-psa/ui/lib/errorHandling';
+import { MOVE_TASK_NUMBERING_PERMISSION_KEY } from '../lib/projectTaskMoveErrors';
 import { IProjectTask } from '@alga-psa/types';
 import { useTranslation } from 'react-i18next';
 
@@ -15,7 +21,7 @@ interface MoveTaskDialogProps {
   task: IProjectTask;
   currentProjectId: string;
   projectTreeData: Array<TreeSelectOption<'project' | 'phase' | 'status'>>;
-  onConfirm: (targetPhaseId: string, targetStatusId: string | undefined) => Promise<void>;
+  onConfirm: (targetPhaseId: string, targetStatusId: string | undefined) => Promise<void | ActionPermissionErrorShape | ActionMessageErrorShape>;
 }
 
 export default function MoveTaskDialog({
@@ -67,11 +73,17 @@ export default function MoveTaskDialog({
     }
 
     setIsSubmitting(true);
+    const moveFailed = t('taskForm.moveFailed', 'Failed to move task');
     try {
-      await onConfirmProp(targetPhaseId, targetStatusId);
-      // Parent component (ProjectDetail) will handle closing the dialog in finally block
-    } catch (error) {
-      // Error is already handled by parent, but we need to reset submitting state
+      const result = await onConfirmProp(targetPhaseId, targetStatusId);
+      if (isActionPermissionError(result) && getActionErrorMessageKey(result) === MOVE_TASK_NUMBERING_PERMISSION_KEY) {
+        toast.error(result.permissionError);
+      } else if (result) {
+        toast.error(moveFailed);
+      }
+    } catch {
+      toast.error(moveFailed);
+    } finally {
       setIsSubmitting(false);
     }
   };

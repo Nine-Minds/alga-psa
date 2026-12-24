@@ -20,6 +20,7 @@
       "imageUnavailable": "Een afbeelding in de beschrijving is niet meer beschikbaar"
     },
     "permissions": {
+      "moveTaskNumbering": "U hebt geen toestemming om deze taak te verplaatsen omdat de fasenummering is afgeschermd. Neem contact op met uw beheerder voor toegang.",
       "descriptionImages": "Toestemming geweigerd: u mag deze afbeeldingen in de taakbeschrijving niet gebruiken.",
       "createProject": "Toestemming geweigerd: het project kan niet worden aangemaakt",
       "readProject": "Toestemming geweigerd: het project kan niet worden gelezen",

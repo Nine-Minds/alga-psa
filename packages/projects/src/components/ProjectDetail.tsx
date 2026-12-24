@@ -3174,19 +3174,14 @@ export default function ProjectDetail({
 
     console.log(`Moving task ${taskToMove.task_id} to phase ${targetPhaseId} with status ${targetStatusId}`);
     try {
-      const movedTask = unwrapActionResult(await projectSource.tasks.moveToPhase(
-        taskToMove.task_id,
-        targetPhaseId,
-        targetStatusId
-      ));
+      const movedTask = await projectSource.tasks.moveToPhase(taskToMove.task_id, targetPhaseId, targetStatusId);
+      if (isReturnedActionError(movedTask)) return movedTask;
 
       applyMovedTasks(new Map([[taskToMove.task_id, movedTask]]));
       setLocalStatusVersion(v => v + 1);
       toast.success(t('projectDetail.taskMovedSuccess', 'Task "{{taskName}}" moved successfully!', {
         taskName: taskToMove.task_name,
       }));
-    } catch (error) {
-      handleError(error, 'Failed to move task');
     } finally {
       setIsMoveTaskDialogOpen(false);
       setTaskToMove(null);

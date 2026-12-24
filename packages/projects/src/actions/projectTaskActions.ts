@@ -73,7 +73,8 @@ import {
 } from '../lib/projectReadAuthorization';
 import { projectIdentityHidden } from '@alga-psa/authorization/recordProjection';
 import { coManagedProjectFamilyMask, projectStatusesHidden } from '@alga-psa/co-managed/projectFieldMask';
-import { loadAuthorizedProjectTasks } from '../lib/projectTaskReadProjection';
+import { loadAuthorizedProjectTasks, projectTaskHiddenFields } from '../lib/projectTaskReadProjection';
+import { MOVE_TASK_NUMBERING_PERMISSION_KEY } from '../lib/projectTaskMoveErrors';
 import { projectTaskRelatedReadMask } from '../lib/projectTaskRelatedRead';
 import { loadAuthorizedProjectPhase, loadAuthorizedProjectPhases } from '../lib/projectPhaseReadProjection';
 import { projectFamilyRow } from '../lib/projectFamilyProjection';
@@ -2435,8 +2436,11 @@ export const moveTaskToPhase = withAuth(async (
                 if (newStatusMappingId) {
                     assertTaskFieldsWritable({}, { project_status_mapping_id: newStatusMappingId }, redactedFields);
                 }
-                if (existingTask.phase_id !== newPhaseId) {
-                    assertTaskFieldsWritable({}, { wbs_code: existingTask.wbs_code }, redactedFields);
+                if (existingTask.phase_id !== newPhaseId && projectTaskHiddenFields(redactedFields).has('wbs_code')) {
+                    return permissionError(
+                        'You don’t have permission to move this task because phase numbering is restricted. Contact your administrator for access.',
+                        MOVE_TASK_NUMBERING_PERMISSION_KEY,
+                    );
                 }
             }
 

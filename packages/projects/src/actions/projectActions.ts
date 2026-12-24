@@ -57,7 +57,7 @@ import { filterAuthorizedTicketIds } from './projectTaskActions';
 import { applyTicketLinkRestriction } from '../lib/taskTicketMapping';
 import { revalidatePath } from 'next/cache';
 import { resolveResourceSurface } from '@alga-psa/authorization/recordCreateAuthorization';
-import { loadAuthorizedProjectPhase, loadAuthorizedProjectPhases } from '../lib/projectPhaseReadProjection';
+import { loadAuthorizedProjectPhase, loadAuthorizedProjectPhases, projectPhaseNumberHidden } from '../lib/projectPhaseReadProjection';
 import {
   coManagedColumnHidden,
   coManagedProjectFamilyMask,
@@ -921,7 +921,7 @@ export const searchProjectListIds = withAuth(async (
     const hideIdentifier = (fields: readonly string[]) =>
       isCoManagedReadFieldHidden(fields, ['identifier', 'metadata.identifier', 'object_id']);
     const phaseWbs = maskedSource('ph.wbs_code', idsWhere((fields) =>
-      hideIdentifier(fields) || coManagedColumnHidden(fields, 'project_phases', 'wbs_code', ['wbsCode'])));
+      hideIdentifier(fields) || projectPhaseNumberHidden(fields)));
     const taskWbs = maskedSource('pt.wbs_code', idsWhere((fields) =>
       hideIdentifier(fields) || coManagedColumnHidden(fields, 'project_tasks', 'wbs_code', CO_MANAGED_TASK_COLUMNS.wbs_code)));
     const projectIdentifier = maskedSource('p.project_number', idsWhere((fields) =>
@@ -1068,7 +1068,7 @@ export const getProjectsWithPhases = withAuth(async (
       const phases: Array<{ phase_id: string; project_id: string; phase_name: string; wbs_code: string }> = [];
       for (const group of phaseGroups.values()) {
         const mask = coManagedProjectFamilyMask(group.redactedFields, 'project_phase');
-        const wbsHidden = coManagedColumnHidden(group.redactedFields, 'project_phases', 'wbs_code');
+        const wbsHidden = projectPhaseNumberHidden(group.redactedFields);
         const query = tenantScopedTable(trx, 'project_phases', tenant)
           .whereIn('project_id', group.projectIds)
           .select(
