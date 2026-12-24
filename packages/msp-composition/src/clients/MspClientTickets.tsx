@@ -85,6 +85,7 @@ const MspClientTickets: React.FC<ClientTicketsProps> = ({
   initialUsers = []
 }) => {
   const { t } = useTranslation('msp/clients');
+  const { t: translateTicket } = useTranslation('features/tickets');
   const { locale, dateFormat } = useFormatters();
   const router = useRouter();
   const [tickets, setTickets] = useState<ITicketListItem[]>([]);
@@ -328,6 +329,7 @@ const MspClientTickets: React.FC<ClientTicketsProps> = ({
       ticketTagsRef,
       onTagsChange: handleTagsChange,
       showClient: false, // Don't show client column since we're already on client page
+      t: translateTicket,
       locale,
       dateFormat,
     }).map((column) => {
@@ -340,7 +342,7 @@ const MspClientTickets: React.FC<ClientTicketsProps> = ({
       }
       const width = CLIENT_LIST_COLUMN_WIDTHS[columnId];
       return width ? { ...column, width } : column;
-    }), [initialCategories, initialCategoryAliases, initialBoards, clientDisplaySettings, handleTicketClick, handleTagsChange, locale, dateFormat]);
+    }), [initialCategories, initialCategoryAliases, initialBoards, clientDisplaySettings, handleTicketClick, handleTagsChange, translateTicket, locale, dateFormat]);
 
   // Filter tickets by selected tags
   const filteredTickets = useMemo(() => {

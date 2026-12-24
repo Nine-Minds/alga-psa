@@ -1581,6 +1581,11 @@
       "dueToday": "vence hoy",
       "inDays": "en {{count}} d"
     },
+    "statuses": {
+      "completed": "Completada",
+      "skipped": "Omitida",
+      "cancelled": "Cancelada"
+    },
     "actions": {
       "cancel": "Cancelar",
       "refresh": "Actualizar",

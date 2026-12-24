@@ -1581,6 +1581,11 @@
       "dueToday": "in scadenza oggi",
       "inDays": "tra {{count}} gg"
     },
+    "statuses": {
+      "completed": "Completata",
+      "skipped": "Saltata",
+      "cancelled": "Annullata"
+    },
     "actions": {
       "cancel": "Annulla",
       "refresh": "Aggiorna",

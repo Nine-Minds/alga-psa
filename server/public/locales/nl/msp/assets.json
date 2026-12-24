@@ -1581,6 +1581,11 @@
       "dueToday": "vandaag gepland",
       "inDays": "over {{count}} d"
     },
+    "statuses": {
+      "completed": "Voltooid",
+      "skipped": "Overgeslagen",
+      "cancelled": "Geannuleerd"
+    },
     "actions": {
       "cancel": "Annuleren",
       "refresh": "Vernieuwen",

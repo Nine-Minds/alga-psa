@@ -1581,6 +1581,11 @@
       "dueToday": "heute fällig",
       "inDays": "in {{count}} T."
     },
+    "statuses": {
+      "completed": "Abgeschlossen",
+      "skipped": "Übersprungen",
+      "cancelled": "Abgebrochen"
+    },
     "actions": {
       "cancel": "Abbrechen",
       "refresh": "Aktualisieren",

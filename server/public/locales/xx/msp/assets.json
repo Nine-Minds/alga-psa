@@ -1581,6 +1581,11 @@
       "dueToday": "⟦ḓŭḗ ŧȯḓȧẏ⟧",
       "inDays": "⟦īƞ {{count}}ḓ⟧"
     },
+    "statuses": {
+      "completed": "⟦Ƈȯḿƥŀḗŧḗḓ⟧",
+      "skipped": "⟦Şķīƥƥḗḓ⟧",
+      "cancelled": "⟦Ƈȧƞƈḗŀŀḗḓ⟧"
+    },
     "actions": {
       "cancel": "⟦Ƈȧƞƈḗŀ⟧",
       "refresh": "⟦Řḗƒřḗşħ⟧",

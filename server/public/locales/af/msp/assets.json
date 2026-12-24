@@ -1581,6 +1581,11 @@
       "dueToday": "sperdatum vandag",
       "inDays": "oor {{count}} d"
     },
+    "statuses": {
+      "completed": "Voltooi",
+      "skipped": "Oorgeslaan",
+      "cancelled": "Gekanselleer"
+    },
     "actions": {
       "cancel": "Kanselleer",
       "refresh": "Verfris",

@@ -1581,6 +1581,11 @@
       "dueToday": "klart senast idag",
       "inDays": "om {{count}} d"
     },
+    "statuses": {
+      "completed": "Slutfört",
+      "skipped": "Överhoppat",
+      "cancelled": "Avbrutet"
+    },
     "actions": {
       "cancel": "Avbryt",
       "refresh": "Uppdatera",

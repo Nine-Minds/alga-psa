@@ -1581,6 +1581,11 @@
       "dueToday": "à échéance aujourd'hui",
       "inDays": "dans {{count}} j"
     },
+    "statuses": {
+      "completed": "Terminée",
+      "skipped": "Ignorée",
+      "cancelled": "Annulée"
+    },
     "actions": {
       "cancel": "Annuler",
       "refresh": "Actualiser",

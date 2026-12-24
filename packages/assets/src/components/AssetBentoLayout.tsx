@@ -320,8 +320,8 @@ export function AssetBentoLayout({
               <div className="flex items-center gap-2 min-w-0">
                 <BentoToneDot tone={agentTone} />
                 <h1 className="text-lg font-bold text-[rgb(var(--color-text-900))] truncate">{asset.name}</h1>
-                {isRmmManaged ? <BentoChip tone={agentTone === 'good' ? 'success' : agentTone === 'bad' ? 'danger' : agentTone === 'warn' ? 'warning' : 'neutral'}>{asset.agent_status ?? 'unknown'}</BentoChip> : null}
-                <BentoChip>{asset.asset_type}</BentoChip>
+                {isRmmManaged ? <BentoChip tone={agentTone === 'good' ? 'success' : agentTone === 'bad' ? 'danger' : agentTone === 'warn' ? 'warning' : 'neutral'}>{t(`assetCells.agentStatus.${asset.agent_status ?? 'unknown'}`, { defaultValue: asset.agent_status ?? 'unknown' })}</BentoChip> : null}
+                <BentoChip>{t(`assetCommandPalette.assetTypes.${asset.asset_type}`, { defaultValue: asset.asset_type })}</BentoChip>
               </div>
               <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[rgb(var(--color-text-500))] min-w-0">
                 <span className="font-mono">{asset.asset_tag}</span>

@@ -174,7 +174,8 @@ interface CreateTicketColumnsOptions {
   teamAvatarUrls?: Record<string, string | null>;
   isBundleExpanded?: (masterTicketId: string) => boolean;
   onToggleBundleExpanded?: (masterTicketId: string) => void;
-  t?: (key: string, fallback: string) => string;
+  /** Translator bound to `features/tickets`. Required: a missing one shows the whole table in English. */
+  t: (key: string, fallback: string) => string;
   /** App locale. Without it the Created column formats in the browser's. */
   locale?: string;
   /** Country date shape. Without it the Created column falls to the system default. */
@@ -208,13 +209,11 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
     teamAvatarUrls = {},
     isBundleExpanded,
     onToggleBundleExpanded,
-    t: _t,
+    t,
     locale = 'en',
     dateFormat,
     columnOrder,
   } = options;
-
-  const t = _t ?? ((_key: string, fallback: string) => fallback);
 
   // Visibility + defaults come from the shared ticket-column catalog. Optional
   // columns honor the tenant's stored choice; folded columns (ticket number,

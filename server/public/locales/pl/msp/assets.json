@@ -1581,6 +1581,11 @@
       "dueToday": "termin dzisiaj",
       "inDays": "za {{count}} dn."
     },
+    "statuses": {
+      "completed": "Ukończone",
+      "skipped": "Pominięte",
+      "cancelled": "Anulowane"
+    },
     "actions": {
       "cancel": "Anuluj",
       "refresh": "Odśwież",
