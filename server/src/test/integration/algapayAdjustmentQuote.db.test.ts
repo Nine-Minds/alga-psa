@@ -656,7 +656,7 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     },
   );
 
-  it('releases only the staff-resolved currency quarantine despite retained coordination state', async () => {
+  it.each([false, true])('releases only the staff-resolved currency quarantine (processing first: %s)', async processingFirst => {
     const f = await fixture();
     const quote = () => f.quote(request('credit', 50000, 0, f.itemId));
     const before = success(await quote());
@@ -669,6 +669,14 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     const allocation_id = randomUUID();
     const delegation_id = f.delegation;
     const invoice_id = f.ids.invoiceId;
+    const payload = { payment_id, transaction_id, allocation_id, amount: 5000, currency: 'EUR' };
+    const processingId = randomUUID();
+    if (processingFirst) {
+      await f.db.table('algapay_event_inbox').insert({
+        ...connection, event_id: processingId, event_type: 'payment.processing', status: 'applied',
+        sequence: 1, schema_version: 1, occurred_at: date, applied_at: date, external_reference: invoice_id, payload,
+      });
+    }
     const coordination_state = {
       reconciliation_required: true, blocked_reason: 'currency_mismatch', pending_payment: null,
       pending_action: 'reconciliation_required', last_reconciled_at: date.toISOString(),
@@ -677,13 +685,15 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     await delegation.clone().update({ coordination_state });
     await f.db.table('algapay_event_inbox').insert({
       ...connection, event_id, event_type: 'payment.succeeded', status: 'quarantined',
-      sequence: 1, schema_version: 1, occurred_at: date, external_reference: invoice_id,
-      payload: { payment_id, transaction_id, allocation_id, amount: 5000, currency: 'EUR' },
+      sequence: 2, schema_version: 1, occurred_at: date, external_reference: invoice_id, payload,
     });
     const identity = { ...connection, transaction_id, amount_minor: 5000, currency_code: 'EUR', applied_at: null };
     await f.db.table('algapay_transaction_identities').insert({
-      ...identity, delegation_id, transaction_kind: 'payment_quarantined', first_event_id: event_id,
-      metadata: { payment_id, method: 'card', quarantine_reason: 'currency_mismatch' },
+      ...identity, delegation_id, transaction_kind: 'payment_quarantined', first_event_id: processingFirst ? processingId : event_id,
+      metadata: {
+        payment_id, ...(processingFirst ? { method: 'ach', status: 'processing' } : { method: 'card' }),
+        quarantine_reason: 'currency_mismatch',
+      },
     });
     await f.db.table('algapay_allocation_identities').insert({ ...identity, allocation_id, invoice_id });
     const [{ discrepancy_id }] = await f.db.table('algapay_reconciliation_discrepancies').insert({
@@ -719,11 +729,21 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
       vi.doUnmock('@alga-psa/core/server');
       vi.doUnmock('@alga-psa/authorization/clientScopeAuthorization');
       vi.doUnmock('@alga-psa/db');
+      vi.resetModules();
     }
     expect(await delegation.clone().first()).toMatchObject({ coordination_state });
     expect(await f.db.table('algapay_event_inbox').where({ event_id }).first()).toMatchObject({ status: 'quarantined' });
     expect(success(await quote())).toEqual(before);
-    await quarantineRefund(tenant, f.ids.connectionId, invoice_id, 2);
+    if (processingFirst) {
+      const event = f.db.table('algapay_event_inbox').where({ event_id });
+      for (const field of ['transaction_id', 'allocation_id', 'payment_id']) {
+        await event.clone().update({ payload: { ...payload, [field]: randomUUID() } });
+        expectUnresolvedEvidence(await quote());
+      }
+      await event.update({ payload });
+      expect(success(await quote())).toEqual(before);
+    }
+    await quarantineRefund(tenant, f.ids.connectionId, invoice_id, 3);
     expectUnresolvedEvidence(await quote());
   });
 
@@ -792,6 +812,41 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     await row.update({ metadata: billing.metadata });
     await posting.update({ metadata });
     expect(success(await quote())).toEqual(before);
+  });
+
+  it('blocks both invoices when a legacy billing refund claims another local payment', async () => {
+    const a = await fixture();
+    const b = await fixture(50000, false, a.ids.connectionId, a.tenant);
+    const refund = await b.settle(3000, 'refund', b.ids);
+    await b.command(3000, 'succeeded', { remote_transaction_id: refund.transactionId });
+    const { transaction, metadata } = await recordRefundBillingTransaction(b, refund, b.ids, 3000);
+    const billing = b.db.table('transactions').where({ transaction_id: transaction });
+    const quote = (owner: typeof a) => owner.quote(request('credit', 1000, 0, owner.itemId));
+    const beforeA = success(await quote(a));
+    const beforeB = success(await quote(b));
+    expect(beforeA.capacity.payment.remaining).toBe(50000);
+    expect(beforeB.capacity.payment.remaining).toBe(47000);
+
+    const conflict = { ...metadata, algapay_original_payment_id: a.ids.paymentId };
+    await billing.clone().update({ metadata: conflict });
+    expectUnresolvedEvidence(await quote(a));
+    expectUnresolvedEvidence(await quote(b));
+    await billing.clone().update({ metadata: { ...conflict, algapay_refund_id: undefined } });
+    expectUnresolvedEvidence(await quote(a));
+    expectUnresolvedEvidence(await quote(b));
+    await billing.clone().update({ metadata: { ...conflict, algapay_allocation_id: randomUUID() } });
+    expect(success(await quote(a))).toEqual(beforeA);
+    expect(success(await quote(b))).toEqual(beforeB);
+
+    for (const other of [await fixture(50000, false, undefined, a.tenant), await fixture(50000, false, a.ids.connectionId)]) {
+      const isolated = success(await quote(other));
+      await billing.clone().update({ metadata: { ...metadata, algapay_original_payment_id: other.ids.paymentId } });
+      expect(success(await quote(other))).toEqual(isolated);
+      expect(success(await quote(a))).toEqual(beforeA);
+    }
+    await billing.update({ metadata });
+    expect(success(await quote(a))).toEqual(beforeA);
+    expect(success(await quote(b))).toEqual(beforeB);
   });
 
   it('checks billing-only refund ownership across invoices only for a matching completed reversal', async () => {

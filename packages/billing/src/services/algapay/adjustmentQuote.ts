@@ -92,7 +92,6 @@ function billingRefundPostings(db: ReturnType<typeof tenantDb>) {
   const query = db.table('transactions as billing')
     .where({ 'billing.type': 'payment_reversal', 'billing.status': 'completed', 'posting.transaction_kind': 'refund' })
     .whereNotNull('posting.applied_at').whereNotNull('allocation.applied_at')
-    .whereRaw("billing.metadata->>'algapay_refund_id' IS NOT NULL")
     .whereRaw("billing.metadata->>'algapay_connection_id' = posting.connection_id::text")
     .whereRaw("billing.metadata->>'algapay_transaction_id' = posting.transaction_id")
     .whereRaw("billing.metadata->>'algapay_allocation_id' = allocation.allocation_id")
@@ -133,18 +132,19 @@ async function requireUniqueOwnership(
     }).first('command_id');
   requireEvidence(!command, 'Reconcile conflicting ownership of an AlgaPay refund command.');
 
-  const refundEvidence = evidence.filter(row => row.refundIds.length);
-  if (refundEvidence.length) {
-    const duplicate = await billingRefundPostings(db)
-      .whereNotIn(['posting.connection_id', 'posting.transaction_id'], verifiedTransactions)
-      .andWhere(query => {
-        for (const { connection_id, refundIds } of refundEvidence) {
-          query.orWhere(match => match.where('posting.connection_id', connection_id)
-            .andWhere(ids => addRefundReferenceMatches(ids, 'billing.metadata', refundIds, ['algapay_refund_id'])));
-        }
-      }).first('billing.transaction_id');
-    requireEvidence(!duplicate, 'Reconcile conflicting ownership of a billing refund.');
-  }
+  // A billing reversal can claim another local payment independently of
+  // whether either settlement has a provider refund ID.
+  const billingConflict = await billingRefundPostings(db)
+    .whereNotIn(['posting.connection_id', 'posting.transaction_id'], verifiedTransactions)
+    .andWhere(query => {
+      for (const { connection_id, localPaymentIds, refundIds } of evidence) {
+        query.orWhere(match => match.where('posting.connection_id', connection_id).andWhere(ids => {
+          ids.whereRaw("billing.metadata->>'algapay_original_payment_id' = ANY(?::text[])", [localPaymentIds]);
+          addRefundReferenceMatches(ids, 'billing.metadata', refundIds, ['algapay_refund_id']);
+        }));
+      }
+    }).first('billing.transaction_id');
+  requireEvidence(!billingConflict, 'Reconcile conflicting ownership of a billing refund.');
 
   // Openings and wins can claim remote IDs without a negative payment or
   // allocation posting. Exclude only the disputes verified on this connection.
@@ -804,19 +804,36 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
   requireEvidence(discrepancies.every(row => row.status === 'resolved' || row.conflict_kind === 'payout_failed'
     || matchesVerifiedOpening(row)), 'Resolve the outstanding AlgaPay financial discrepancy before quoting.');
 
-  // Staff resolution leaves the currency block on the delegation. Only the
-  // quarantined payment's own resolution can explain that retained state.
+  // Processing can own first_event_id. Staff resolves the later quarantined
+  // success, leaving the delegation blocked and the inbox row unchanged.
+  const currencyIssues = discrepancies.filter(issue => issue.status === 'resolved' && issue.conflict_kind === 'currency'
+    && issue.invoice_id === invoiceId && issue.event_id && issue.transaction_id && issue.allocation_id);
+  const currencyEvents = currencyIssues.length ? await pay.eventInbox()
+    .where({ event_type: 'payment.succeeded', status: 'quarantined' })
+    .whereIn(['connection_id', 'event_id'], currencyIssues.map(issue => [issue.connection_id, issue.event_id])) : [];
+
+  function matchesResolvedCurrency(issue: AlgapayReconciliationDiscrepancyRow) {
+    const txn = issue.transaction_id && matchingTxn(issue.connection_id, issue.transaction_id);
+    const event = currencyEvents.find(row => row.connection_id === issue.connection_id && row.event_id === issue.event_id);
+    if (!txn || txn.applied_at || txn.transaction_kind !== 'payment_quarantined'
+      || txn.delegation_id !== issue.delegation_id || txn.metadata?.quarantine_reason !== 'currency_mismatch'
+      || !event || event.payload.transaction_id !== txn.transaction_id
+      || event.payload.payment_id !== txn.metadata.payment_id || event.payload.allocation_id !== issue.allocation_id
+      || event.payload.currency !== txn.currency_code || event.payload.amount !== minor(txn.amount_minor, 'quarantined payment', 1)) {
+      return false;
+    }
+    return invoiceAllocations.some(row => row.connection_id === issue.connection_id && !row.applied_at
+      && row.transaction_id === txn.transaction_id && row.allocation_id === issue.allocation_id
+      && row.currency_code === txn.currency_code && minor(row.amount_minor, 'quarantined allocation', 1) === event.payload.amount);
+  }
+
   requireEvidence(delegations.every(row => {
     const state = row.coordination_state;
     if (!state?.reconciliation_required) return true;
     if (state.outside_settlement_mismatches?.length) return false;
     if (state.blocked_reason === 'currency_mismatch') {
-      return transactions.some(txn => txn.connection_id === row.connection_id && txn.delegation_id === row.delegation_id
-        && txn.transaction_kind === 'payment_quarantined' && !txn.applied_at && txn.first_event_id
-        && txn.metadata?.quarantine_reason === 'currency_mismatch'
-        && discrepancies.some(issue => issue.connection_id === txn.connection_id && issue.status === 'resolved'
-          && issue.conflict_kind === 'currency' && issue.event_id === txn.first_event_id
-          && issue.transaction_id === txn.transaction_id && issue.delegation_id === row.delegation_id));
+      return currencyIssues.some(issue => issue.connection_id === row.connection_id
+        && issue.delegation_id === row.delegation_id && matchesResolvedCurrency(issue));
     }
     return !state.blocked_reason
       && (disputes.some(dispute => dispute.status !== 'opened' && dispute.delegation_id === row.delegation_id)
