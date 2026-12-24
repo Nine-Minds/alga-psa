@@ -1912,7 +1912,17 @@
       "noCodeBlock": "Referenser kan inte infogas i kodblock. Flytta markören till ett annat block och försök igen."
     },
     "placeholder": "Skriv Markdown-text…",
-    "referenceHint": "Referenser visas som infogade etiketter och sparas som referensnoder som kan användas i arbetsflödet."
+    "referenceHint": "Referenser visas som infogade etiketter och sparas som referensnoder som kan användas i arbetsflödet.",
+    "blockTypes": {
+      "paragraph": "Stycke",
+      "heading1": "Rubrik 1",
+      "heading2": "Rubrik 2",
+      "heading3": "Rubrik 3",
+      "bulletList": "Punktlista",
+      "numberedList": "Numrerad lista",
+      "quote": "Blockcitat",
+      "codeBlock": "Kodblock"
+    }
   },
   "referenceSelector": {
     "placeholders": {
@@ -3303,7 +3313,7 @@
       "error": "Fångat fel",
       "workflow": "Arbetsflödeskörning"
     },
-    "chooseSpecific": "Välj en specifik {{entity}}…",
+    "chooseSpecific": "Välj en specifik post: {{entity}}…",
     "typeText": "Skriv text (infoga fält allteftersom)…",
     "enterValue": "Ange ett fast värde…",
     "tierSameName": "Samma namn",
@@ -3313,7 +3323,7 @@
     "placeholder": "Välj ett fält från tidigare steg eller utlösaren",
     "noMatches": "Inga passande fält. Välj ett fast värde eller skriv ett uttryck.",
     "groupSuggested": "Föreslagna",
-    "currentSpecific": "En specifik {{entity}}",
+    "currentSpecific": "En specifik post: {{entity}}",
     "currentText": "Text",
     "currentFixed": "Fast värde",
     "currentExpression": "Uttryck",
@@ -3420,5 +3430,27 @@
   },
   "expressionTextArea": {
     "autocompleteHint": "Skriv payload., vars. eller meta. för automatisk komplettering"
+  },
+  "recordKinds": {
+    "asset": "tillgång",
+    "board": "tavla",
+    "client": "kund",
+    "clientLocation": "kundplats",
+    "contact": "kontakt",
+    "contract": "avtal",
+    "emailSender": "e-postavsändare",
+    "opportunity": "affärsmöjlighet",
+    "project": "projekt",
+    "projectPhase": "projektfas",
+    "projectTask": "projektuppgift",
+    "projectTaskStatus": "status för projektuppgift",
+    "role": "roll",
+    "ticket": "ärende",
+    "ticketCategory": "ärendekategori",
+    "ticketPriority": "ärendeprioritet",
+    "ticketStatus": "ärendestatus",
+    "ticketSubcategory": "ärendeunderkategori",
+    "user": "användare",
+    "userOrTeam": "användare eller team"
   }
 }

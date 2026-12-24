@@ -1912,7 +1912,17 @@
       "noCodeBlock": "References cannot be inserted inside code blocks. Move the cursor to another block and try again."
     },
     "placeholder": "Compose markdown text…",
-    "referenceHint": "References render as inline chips and persist as workflow-safe reference nodes."
+    "referenceHint": "References render as inline chips and persist as workflow-safe reference nodes.",
+    "blockTypes": {
+      "paragraph": "Paragraph",
+      "heading1": "Heading 1",
+      "heading2": "Heading 2",
+      "heading3": "Heading 3",
+      "bulletList": "Bullet list",
+      "numberedList": "Numbered list",
+      "quote": "Quote",
+      "codeBlock": "Code block"
+    }
   },
   "referenceSelector": {
     "placeholders": {
@@ -3420,5 +3430,27 @@
   },
   "expressionTextArea": {
     "autocompleteHint": "Type payload., vars., or meta. for autocomplete"
+  },
+  "recordKinds": {
+    "asset": "asset",
+    "board": "board",
+    "client": "client",
+    "clientLocation": "client location",
+    "contact": "contact",
+    "contract": "contract",
+    "emailSender": "email sender",
+    "opportunity": "opportunity",
+    "project": "project",
+    "projectPhase": "project phase",
+    "projectTask": "project task",
+    "projectTaskStatus": "project task status",
+    "role": "role",
+    "ticket": "ticket",
+    "ticketCategory": "ticket category",
+    "ticketPriority": "ticket priority",
+    "ticketStatus": "ticket status",
+    "ticketSubcategory": "ticket subcategory",
+    "user": "user",
+    "userOrTeam": "user or team"
   }
 }

@@ -57,7 +57,7 @@ import { WorkflowTextTemplateEditor } from './WorkflowTextTemplateEditor';
 import { WorkflowValueSourceChooser } from './WorkflowValueSourceChooser';
 import { countMissingRequiredInputs, isMappingValueSet } from './mappingValueState';
 import { isWorkflowFreeTextInput, isWorkflowMultilineTextInput } from './workflowTextInput';
-import { humanizeWorkflowRecordKind, takesAnArticle } from '../workflowFieldNames';
+import { humanizeWorkflowRecordKind, takesAnArticle, workflowRecordKindLabel } from '../workflowFieldNames';
 import {
   WorkflowPickableFieldsContext,
   buildWorkflowPickableFields,
@@ -2405,11 +2405,12 @@ export const InputMappingEditor: React.FC<InputMappingEditorProps> = ({
                       )}
                       {suggestion.confidence === 'kind' && (() => {
                         // Say what the match is: "(also a contact)", not "same kind of record".
-                        const kind = humanizeWorkflowRecordKind(field.editor?.picker?.resource ?? field.picker?.kind ?? '');
+                        const kindCode = field.editor?.picker?.resource ?? field.picker?.kind ?? '';
+                        const kind = workflowRecordKindLabel(kindCode, t);
                         return (
                           <span className="text-primary-400">
                             {kind
-                              ? takesAnArticle(kind)
+                              ? takesAnArticle(humanizeWorkflowRecordKind(kindCode))
                                 ? t('inputMappingEditor.kindMatchSuffixAn', { defaultValue: '(also an {{kind}})', kind })
                                 : t('inputMappingEditor.kindMatchSuffixA', { defaultValue: '(also a {{kind}})', kind })
                               : t('inputMappingEditor.kindMatchSuffix', { defaultValue: '(same kind of record)' })}

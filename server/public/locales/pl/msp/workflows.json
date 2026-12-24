@@ -2034,7 +2034,17 @@
       "noCodeBlock": "Nie można wstawiać referencji wewnątrz bloków kodu. Proszę przenieść kursor do innego bloku i spróbować ponownie."
     },
     "placeholder": "Napisz tekst w formacie Markdown…",
-    "referenceHint": "Odwołania są wyświetlane jako wstawki w tekście i zapisywane jako węzły odwołań bezpieczne dla workflow."
+    "referenceHint": "Odwołania są wyświetlane jako wstawki w tekście i zapisywane jako węzły odwołań bezpieczne dla workflow.",
+    "blockTypes": {
+      "paragraph": "Akapit",
+      "heading1": "Nagłówek 1",
+      "heading2": "Nagłówek 2",
+      "heading3": "Nagłówek 3",
+      "bulletList": "Lista punktowana",
+      "numberedList": "Lista numerowana",
+      "quote": "Blok przytoczenia",
+      "codeBlock": "Blok kodu"
+    }
   },
   "referenceSelector": {
     "placeholders": {
@@ -3552,5 +3562,27 @@
   },
   "expressionTextArea": {
     "autocompleteHint": "Wpisz payload., vars. lub meta., aby użyć autouzupełniania"
+  },
+  "recordKinds": {
+    "asset": "zasób",
+    "board": "tablica",
+    "client": "klient",
+    "clientLocation": "lokalizacja klienta",
+    "contact": "kontakt",
+    "contract": "umowa",
+    "emailSender": "nadawca wiadomości e-mail",
+    "opportunity": "szansa sprzedaży",
+    "project": "projekt",
+    "projectPhase": "faza projektu",
+    "projectTask": "zadanie projektowe",
+    "projectTaskStatus": "status zadania projektowego",
+    "role": "rola",
+    "ticket": "zgłoszenie",
+    "ticketCategory": "kategoria zgłoszenia",
+    "ticketPriority": "priorytet zgłoszenia",
+    "ticketStatus": "status zgłoszenia",
+    "ticketSubcategory": "podkategoria zgłoszenia",
+    "user": "użytkownik",
+    "userOrTeam": "użytkownik lub zespół"
   }
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatWorkflowFieldLabel, humanizeWorkflowFieldName } from '../workflowFieldNames';
+import de from '../../../../../../server/public/locales/de/msp/workflows.json';
+import { formatWorkflowFieldLabel, humanizeWorkflowFieldName, workflowRecordKindLabel } from '../workflowFieldNames';
 import { getWorkflowPauseWording } from '../workflowTriggerWording';
 
 const t = (_key: string, options?: Record<string, unknown>) => String(options?.defaultValue ?? _key);
@@ -18,6 +19,13 @@ describe('workflow field names', () => {
   it('labels a field by its description, or its humanized name, then its path', () => {
     expect(formatWorkflowFieldLabel('Requester contact', 'ticket.contact_name_id')).toBe('Requester contact (ticket.contact_name_id)');
     expect(formatWorkflowFieldLabel(undefined, 'ticket.comments[].note')).toBe('Note (ticket.comments[].note)');
+  });
+
+  it('names a record kind from the translations, and an unlisted kind by its words', () => {
+    const german = ((key: string) => key.split('.').reduce<any>((node, part) => node?.[part], de) ?? key) as any;
+    expect(workflowRecordKindLabel('ticket-priority', german)).toBe('Ticketpriorität');
+    expect(workflowRecordKindLabel('user-or-team', german)).toBe('Benutzer oder Team');
+    expect(workflowRecordKindLabel('sales-order', german)).toBe('sales order');
   });
 });
 

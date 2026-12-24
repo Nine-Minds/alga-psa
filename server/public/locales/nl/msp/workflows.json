@@ -2034,7 +2034,17 @@
       "noCodeBlock": "Referenties kunnen niet in codeblokken worden ingevoegd. Plaats de cursor in een ander blok en probeer het opnieuw."
     },
     "placeholder": "Markdown-tekst opstellen…",
-    "referenceHint": "Verwijzingen worden weergegeven als inline chips en bewaard als workflowveilige verwijzingsnodes."
+    "referenceHint": "Verwijzingen worden weergegeven als inline chips en bewaard als workflowveilige verwijzingsnodes.",
+    "blockTypes": {
+      "paragraph": "Alinea",
+      "heading1": "Kop 1",
+      "heading2": "Kop 2",
+      "heading3": "Kop 3",
+      "bulletList": "Lijst met opsommingstekens",
+      "numberedList": "Genummerde lijst",
+      "quote": "Blokcitaat",
+      "codeBlock": "Codeblok"
+    }
   },
   "referenceSelector": {
     "placeholders": {
@@ -3425,7 +3435,7 @@
       "error": "Opgevangen fout",
       "workflow": "Workflowuitvoering"
     },
-    "chooseSpecific": "Kies een specifieke {{entity}}…",
+    "chooseSpecific": "Kies een specifiek item: {{entity}}…",
     "typeText": "Typ tekst (voeg onderweg velden in)…",
     "enterValue": "Voer een vaste waarde in…",
     "tierSameName": "Dezelfde naam",
@@ -3435,7 +3445,7 @@
     "placeholder": "Kies een veld uit eerdere stappen of de trigger",
     "noMatches": "Geen passende velden. Kies een vaste waarde of schrijf een expressie.",
     "groupSuggested": "Voorgesteld",
-    "currentSpecific": "Een specifieke {{entity}}",
+    "currentSpecific": "Een specifiek item: {{entity}}",
     "currentText": "Tekst",
     "currentFixed": "Vaste waarde",
     "currentExpression": "Expressie",
@@ -3542,5 +3552,27 @@
   },
   "expressionTextArea": {
     "autocompleteHint": "Typ payload., vars. of meta. voor automatisch aanvullen"
+  },
+  "recordKinds": {
+    "asset": "asset",
+    "board": "bord",
+    "client": "klant",
+    "clientLocation": "klantlocatie",
+    "contact": "contact",
+    "contract": "contract",
+    "emailSender": "e-mailafzender",
+    "opportunity": "verkoopkans",
+    "project": "project",
+    "projectPhase": "projectfase",
+    "projectTask": "projecttaak",
+    "projectTaskStatus": "projecttaakstatus",
+    "role": "rol",
+    "ticket": "ticket",
+    "ticketCategory": "ticketcategorie",
+    "ticketPriority": "ticketprioriteit",
+    "ticketStatus": "ticketstatus",
+    "ticketSubcategory": "ticketsubcategorie",
+    "user": "gebruiker",
+    "userOrTeam": "gebruiker of team"
   }
 }

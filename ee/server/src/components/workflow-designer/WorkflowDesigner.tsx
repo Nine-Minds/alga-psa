@@ -943,7 +943,12 @@ const buildStepPathMap = (steps: Step[], prefix = 'root'): Record<string, string
   return map;
 };
 
-const buildPathBreadcrumbs = (steps: Step[], targetPath: string, t: TFunction): string[] => {
+const buildPathBreadcrumbs = (
+  steps: Step[],
+  targetPath: string,
+  stepLabel: (step: Step) => string,
+  t: TFunction,
+): string[] => {
   const crumbs: string[] = [];
   const regex = /steps\[(\d+)\](?:\.(then|else|try|catch|body))?/g;
   let match: RegExpExecArray | null;
@@ -951,11 +956,11 @@ const buildPathBreadcrumbs = (steps: Step[], targetPath: string, t: TFunction): 
   while ((match = regex.exec(targetPath)) !== null) {
     const index = Number(match[1]);
     const step = currentSteps[index];
-    const label = (step && 'name' in step ? (step as NodeStep).name : undefined) || step?.type || t('designer.validation.stepFallbackName', { defaultValue: 'Step {{index}}', index: index + 1 });
+    const label = (step && 'name' in step ? (step as NodeStep).name : undefined) || (step && stepLabel(step)) || t('designer.validation.stepFallbackName', { defaultValue: 'Step {{index}}', index: index + 1 });
     crumbs.push(label);
     const branch = match[2];
     if (branch && step) {
-      crumbs.push(branch.toUpperCase());
+      crumbs.push(t(`designer.blockSection.${branch}`, { defaultValue: branch.toUpperCase() }));
       if (step.type === 'control.if') {
         const ifStep = step as IfBlock;
         currentSteps = branch === 'then' ? ifStep.then : ifStep.else ?? [];
@@ -1506,6 +1511,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
   const [isDesignerSidebarResizing, setIsDesignerSidebarResizing] = useState(false);
 
   const nodeRegistryMap = useMemo(() => Object.fromEntries(nodeRegistry.map((node) => [node.id, node])), [nodeRegistry]);
+  const breadcrumbStepLabel = (step: Step) => getStepLabel(step, nodeRegistryMap, designerActionCatalog, t);
   const router = useRouter();
   const searchParams = useSearchParams();
   const searchParamsString = searchParams.toString();
@@ -4345,7 +4351,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                       <div className="text-xs font-semibold text-destructive">{error.code}</div>
                       <div className="text-sm text-gray-800">{error.message}</div>
                       <div className="text-xs text-gray-500 mt-1">
-                        {buildPathBreadcrumbs(activeDefinition.steps as Step[], error.stepPath, t).join(' > ') || error.stepPath}
+                        {buildPathBreadcrumbs(activeDefinition.steps as Step[], error.stepPath, breadcrumbStepLabel, t).join(' > ') || error.stepPath}
                       </div>
                     </Card>
                   ))}
@@ -4374,7 +4380,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                       <div className="text-xs font-semibold text-warning">{warning.code}</div>
                       <div className="text-sm text-gray-800">{warning.message}</div>
                       <div className="text-xs text-gray-500 mt-1">
-                        {buildPathBreadcrumbs(activeDefinition.steps as Step[], warning.stepPath, t).join(' > ') || warning.stepPath}
+                        {buildPathBreadcrumbs(activeDefinition.steps as Step[], warning.stepPath, breadcrumbStepLabel, t).join(' > ') || warning.stepPath}
                       </div>
                     </Card>
                   ))}

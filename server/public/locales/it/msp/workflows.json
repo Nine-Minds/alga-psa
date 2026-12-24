@@ -2034,7 +2034,17 @@
       "noCodeBlock": "Non è possibile inserire riferimenti all’interno dei blocchi di codice. Sposti il cursore in un altro blocco e riprovi."
     },
     "placeholder": "Scrivi testo Markdown…",
-    "referenceHint": "I riferimenti vengono visualizzati come chip inline e salvati come nodi di riferimento compatibili con il workflow."
+    "referenceHint": "I riferimenti vengono visualizzati come chip inline e salvati come nodi di riferimento compatibili con il workflow.",
+    "blockTypes": {
+      "paragraph": "Paragrafo",
+      "heading1": "Titolo 1",
+      "heading2": "Titolo 2",
+      "heading3": "Titolo 3",
+      "bulletList": "Elenco puntato",
+      "numberedList": "Elenco numerato",
+      "quote": "Testo riportato",
+      "codeBlock": "Blocco di codice"
+    }
   },
   "referenceSelector": {
     "placeholders": {
@@ -3425,7 +3435,7 @@
       "error": "Errore intercettato",
       "workflow": "Esecuzione del workflow"
     },
-    "chooseSpecific": "Scegli un {{entity}} specifico…",
+    "chooseSpecific": "Scegli un elemento specifico: {{entity}}…",
     "typeText": "Digita testo (inserisci i campi man mano)…",
     "enterValue": "Inserisci un valore fisso…",
     "tierSameName": "Stesso nome",
@@ -3435,7 +3445,7 @@
     "placeholder": "Scegli un campo dai passaggi precedenti o dal trigger",
     "noMatches": "Nessun campo adatto. Scegli un valore fisso o scrivi un’espressione.",
     "groupSuggested": "Suggeriti",
-    "currentSpecific": "Un {{entity}} specifico",
+    "currentSpecific": "Un elemento specifico: {{entity}}",
     "currentText": "Testo",
     "currentFixed": "Valore fisso",
     "currentExpression": "Espressione",
@@ -3542,5 +3552,27 @@
   },
   "expressionTextArea": {
     "autocompleteHint": "Digita payload., vars. o meta. per il completamento automatico"
+  },
+  "recordKinds": {
+    "asset": "asset",
+    "board": "bacheca",
+    "client": "cliente",
+    "clientLocation": "sede cliente",
+    "contact": "contatto",
+    "contract": "contratto",
+    "emailSender": "mittente email",
+    "opportunity": "opportunità",
+    "project": "progetto",
+    "projectPhase": "fase del progetto",
+    "projectTask": "attività di progetto",
+    "projectTaskStatus": "stato dell’attività di progetto",
+    "role": "ruolo",
+    "ticket": "ticket",
+    "ticketCategory": "categoria del ticket",
+    "ticketPriority": "priorità del ticket",
+    "ticketStatus": "stato del ticket",
+    "ticketSubcategory": "sottocategoria del ticket",
+    "user": "utente",
+    "userOrTeam": "utente o team"
   }
 }

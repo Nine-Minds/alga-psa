@@ -1912,7 +1912,17 @@
       "noCodeBlock": "Verwysings kan nie binne kodeblokke ingevoeg word nie. Skuif die wyser na ’n ander blok en probeer weer."
     },
     "placeholder": "Stel Markdown-teks saam…",
-    "referenceHint": "Verwysings verskyn as merkers in die teks en word as verwysingsnodusse gestoor wat veilig in werkvloeie gebruik kan word."
+    "referenceHint": "Verwysings verskyn as merkers in die teks en word as verwysingsnodusse gestoor wat veilig in werkvloeie gebruik kan word.",
+    "blockTypes": {
+      "paragraph": "Paragraaf",
+      "heading1": "Opskrif 1",
+      "heading2": "Opskrif 2",
+      "heading3": "Opskrif 3",
+      "bulletList": "Kolpuntlys",
+      "numberedList": "Genommerde lys",
+      "quote": "Blokaanhaling",
+      "codeBlock": "Kodeblok"
+    }
   },
   "referenceSelector": {
     "placeholders": {
@@ -3420,5 +3430,27 @@
   },
   "expressionTextArea": {
     "autocompleteHint": "Tik payload., vars. of meta. vir outovoltooiing"
+  },
+  "recordKinds": {
+    "asset": "bate",
+    "board": "bord",
+    "client": "kliënt",
+    "clientLocation": "kliëntligging",
+    "contact": "kontakpersoon",
+    "contract": "kontrak",
+    "emailSender": "e-posafsender",
+    "opportunity": "verkoopsgeleentheid",
+    "project": "projek",
+    "projectPhase": "projekfase",
+    "projectTask": "projektaak",
+    "projectTaskStatus": "projektaakstatus",
+    "role": "rol",
+    "ticket": "ondersteuningskaartjie",
+    "ticketCategory": "ondersteuningskaartjiekategorie",
+    "ticketPriority": "ondersteuningskaartjieprioriteit",
+    "ticketStatus": "ondersteuningskaartjiestatus",
+    "ticketSubcategory": "ondersteuningskaartjiesubkategorie",
+    "user": "gebruiker",
+    "userOrTeam": "gebruiker of span"
   }
 }

@@ -1912,7 +1912,17 @@
       "noCodeBlock": "As referências não podem ser inseridas dentro de blocos de código. Mova o cursor para outro bloco e tente novamente."
     },
     "placeholder": "Escreva o texto em Markdown…",
-    "referenceHint": "As referências aparecem como chips embutidos e são salvas como nós de referência compatíveis com o fluxo de trabalho."
+    "referenceHint": "As referências aparecem como chips embutidos e são salvas como nós de referência compatíveis com o fluxo de trabalho.",
+    "blockTypes": {
+      "paragraph": "Parágrafo",
+      "heading1": "Título 1",
+      "heading2": "Título 2",
+      "heading3": "Título 3",
+      "bulletList": "Lista com marcadores",
+      "numberedList": "Lista numerada",
+      "quote": "Bloco de texto destacado",
+      "codeBlock": "Bloco de código"
+    }
   },
   "referenceSelector": {
     "placeholders": {
@@ -3303,7 +3313,7 @@
       "error": "Erro capturado",
       "workflow": "Execução do fluxo de trabalho"
     },
-    "chooseSpecific": "Escolher {{entity}} específico…",
+    "chooseSpecific": "Escolher um item específico: {{entity}}…",
     "typeText": "Digite texto (insira campos conforme necessário)…",
     "enterValue": "Informar um valor fixo…",
     "tierSameName": "Mesmo nome",
@@ -3313,7 +3323,7 @@
     "placeholder": "Escolha um campo de etapas anteriores ou do gatilho",
     "noMatches": "Nenhum campo adequado. Escolha um valor fixo ou escreva uma expressão.",
     "groupSuggested": "Sugeridos",
-    "currentSpecific": "Um {{entity}} específico",
+    "currentSpecific": "Um item específico: {{entity}}",
     "currentText": "Texto",
     "currentFixed": "Valor fixo",
     "currentExpression": "Expressão",
@@ -3420,5 +3430,27 @@
   },
   "expressionTextArea": {
     "autocompleteHint": "Digite payload., vars. ou meta. para usar o preenchimento automático"
+  },
+  "recordKinds": {
+    "asset": "ativo",
+    "board": "quadro",
+    "client": "cliente",
+    "clientLocation": "local do cliente",
+    "contact": "contato",
+    "contract": "contrato",
+    "emailSender": "remetente do email",
+    "opportunity": "oportunidade",
+    "project": "projeto",
+    "projectPhase": "fase do projeto",
+    "projectTask": "tarefa de projeto",
+    "projectTaskStatus": "status da tarefa de projeto",
+    "role": "papel",
+    "ticket": "ticket",
+    "ticketCategory": "categoria de ticket",
+    "ticketPriority": "prioridade de ticket",
+    "ticketStatus": "status de ticket",
+    "ticketSubcategory": "subcategoria de ticket",
+    "user": "usuário",
+    "userOrTeam": "usuário ou equipe"
   }
 }

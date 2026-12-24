@@ -2034,7 +2034,17 @@
       "noCodeBlock": "Referenzen können nicht in Codeblöcken eingefügt werden. Bewegen Sie den Cursor in einen anderen Block und versuchen Sie es erneut."
     },
     "placeholder": "Markdown-Text verfassen…",
-    "referenceHint": "Referenzen werden als Inline-Chips dargestellt und als workflow-sichere Referenzknoten gespeichert."
+    "referenceHint": "Referenzen werden als Inline-Chips dargestellt und als workflow-sichere Referenzknoten gespeichert.",
+    "blockTypes": {
+      "paragraph": "Absatz",
+      "heading1": "Überschrift 1",
+      "heading2": "Überschrift 2",
+      "heading3": "Überschrift 3",
+      "bulletList": "Aufzählung",
+      "numberedList": "Nummerierte Liste",
+      "quote": "Blockzitat",
+      "codeBlock": "Codeblock"
+    }
   },
   "referenceSelector": {
     "placeholders": {
@@ -3542,5 +3552,27 @@
   },
   "expressionTextArea": {
     "autocompleteHint": "Geben Sie payload., vars. oder meta. ein, um die Autovervollständigung zu nutzen"
+  },
+  "recordKinds": {
+    "asset": "Asset",
+    "board": "Board",
+    "client": "Kunde",
+    "clientLocation": "Kundenstandort",
+    "contact": "Kontakt",
+    "contract": "Vertrag",
+    "emailSender": "E-Mail-Absender",
+    "opportunity": "Gelegenheit",
+    "project": "Projekt",
+    "projectPhase": "Projektphase",
+    "projectTask": "Projektaufgabe",
+    "projectTaskStatus": "Status der Projektaufgabe",
+    "role": "Rolle",
+    "ticket": "Ticket",
+    "ticketCategory": "Ticketkategorie",
+    "ticketPriority": "Ticketpriorität",
+    "ticketStatus": "Ticketstatus",
+    "ticketSubcategory": "Ticketunterkategorie",
+    "user": "Benutzer",
+    "userOrTeam": "Benutzer oder Team"
   }
 }
