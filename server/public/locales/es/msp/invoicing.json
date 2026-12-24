@@ -1006,6 +1006,7 @@
         "invoice-voided": "Esta factura ha sido anulada, por lo que no tiene enlace de pago.",
         "invoice-paid": "Esta factura ya está pagada, por lo que no tiene enlace de pago.",
         "invoice-not-finalized": "Esta factura aún no se ha finalizado, por lo que no tiene enlace de pago.",
+        "invoice-number-pending": "Esta factura está esperando su número de factura de Xero. Expórtela a Xero antes de compartir un enlace de pago.",
         "credit-note": "Una nota de crédito no tiene nada que pagar, por lo que no tiene enlace de pago.",
         "nothing-due": "Esta factura no tiene saldo pendiente, por lo que no tiene enlace de pago.",
         "offline-payment-method": "Esta factura se cobra con un método que no se paga en línea, por lo que no tiene enlace de pago.",

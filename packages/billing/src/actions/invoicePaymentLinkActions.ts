@@ -6,6 +6,7 @@ import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { permissionError } from '@alga-psa/ui/lib/errorHandling';
 import { isInvoiceLinkEligible } from './invoiceEmailLinkContext';
+import { isInvoiceNumberPending } from '../lib/payments/invoiceLinkEligibility';
 import { buildDurablePaymentUrl } from '../lib/payments/invoicePaymentUrls';
 import { getPaymentService } from './paymentActions';
 import { resolveInvoiceCollectionOwner } from '../services/invoiceCollectionOwner';
@@ -26,6 +27,7 @@ export type InvoicePaymentLinkRefusalReason =
   | 'invoice-voided'
   | 'invoice-paid'
   | 'invoice-not-finalized'
+  | 'invoice-number-pending'
   | 'credit-note'
   | 'nothing-due'
   | 'offline-payment-method'
@@ -47,6 +49,7 @@ const REFUSAL_MESSAGES: Record<InvoicePaymentLinkRefusalReason, string> = {
   'invoice-voided': 'This invoice has been voided, so it has no payment link.',
   'invoice-paid': 'This invoice is already paid, so it has no payment link.',
   'invoice-not-finalized': 'This invoice has not been finalized yet, so it has no payment link.',
+  'invoice-number-pending': 'This invoice is waiting for its invoice number from Xero. Export it to Xero before sharing a payment link.',
   'credit-note': 'A credit note has nothing to pay, so it has no payment link.',
   'nothing-due': 'This invoice has no balance due, so it has no payment link.',
   'offline-payment-method': 'This invoice is billed by a method that is not paid online, so it has no payment link.',
@@ -95,6 +98,7 @@ export const getInvoicePaymentLinkAction = withAuth(async (
     total_amount: invoice.total_amount,
     credit_applied: invoice.credit_applied,
     payment_method: invoice.payment_method ?? null,
+    invoice_number_source: invoice.invoice_number_source ?? null,
   };
 
   if (!isInvoiceLinkEligible(eligibilityFields)) {
@@ -104,6 +108,7 @@ export const getInvoicePaymentLinkAction = withAuth(async (
     if (status === 'paid') return refuse('invoice-paid');
     if (invoice.invoice_type === 'credit_note') return refuse('credit-note');
     if (status === 'draft' || !invoice.finalized_at) return refuse('invoice-not-finalized');
+    if (isInvoiceNumberPending(eligibilityFields)) return refuse('invoice-number-pending');
     return refuse('nothing-due');
   }
   try {
@@ -190,6 +195,7 @@ export const retryAlgaPayInvoicePaymentLinkAction = withAuth(async (
     total_amount: invoice.total_amount,
     credit_applied: invoice.credit_applied,
     payment_method: invoice.payment_method ?? null,
+    invoice_number_source: invoice.invoice_number_source ?? null,
   };
 
   if (!isInvoiceLinkEligible(eligibilityFields)) {
@@ -198,6 +204,7 @@ export const retryAlgaPayInvoicePaymentLinkAction = withAuth(async (
     if (status === 'paid') return refuse('invoice-paid');
     if (invoice.invoice_type === 'credit_note') return refuse('credit-note');
     if (status === 'draft' || !invoice.finalized_at) return refuse('invoice-not-finalized');
+    if (isInvoiceNumberPending(eligibilityFields)) return refuse('invoice-number-pending');
     return refuse('nothing-due');
   }
 

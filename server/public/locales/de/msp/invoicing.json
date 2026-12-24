@@ -963,6 +963,7 @@
         "invoice-voided": "Diese Rechnung wurde storniert und hat daher keinen Zahlungslink.",
         "invoice-paid": "Diese Rechnung ist bereits bezahlt und hat daher keinen Zahlungslink.",
         "invoice-not-finalized": "Diese Rechnung wurde noch nicht finalisiert und hat daher keinen Zahlungslink.",
+        "invoice-number-pending": "Diese Rechnung wartet noch auf ihre Rechnungsnummer von Xero. Exportieren Sie sie nach Xero, bevor Sie einen Zahlungslink teilen.",
         "credit-note": "Für eine Gutschrift ist nichts zu zahlen, daher gibt es keinen Zahlungslink.",
         "nothing-due": "Diese Rechnung hat keinen offenen Betrag und daher keinen Zahlungslink.",
         "offline-payment-method": "Diese Rechnung wird nicht über eine Online-Zahlungsart abgerechnet und hat daher keinen Zahlungslink.",

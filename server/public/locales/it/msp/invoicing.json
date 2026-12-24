@@ -963,6 +963,7 @@
         "invoice-voided": "Questa fattura è stata annullata, quindi non ha un link di pagamento.",
         "invoice-paid": "Questa fattura è già pagata, quindi non ha un link di pagamento.",
         "invoice-not-finalized": "Questa fattura non è ancora stata finalizzata, quindi non ha un link di pagamento.",
+        "invoice-number-pending": "Questa fattura è in attesa del numero di fattura da Xero. Esportala in Xero prima di condividere un link di pagamento.",
         "credit-note": "Una nota di credito non ha nulla da pagare, quindi non ha un link di pagamento.",
         "nothing-due": "Questa fattura non ha un saldo dovuto, quindi non ha un link di pagamento.",
         "offline-payment-method": "Questa fattura è addebitata con un metodo che non si paga online, quindi non ha un link di pagamento.",

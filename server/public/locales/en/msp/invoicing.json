@@ -963,6 +963,7 @@
         "invoice-voided": "This invoice has been voided, so it has no payment link.",
         "invoice-paid": "This invoice is already paid, so it has no payment link.",
         "invoice-not-finalized": "This invoice has not been finalized yet, so it has no payment link.",
+        "invoice-number-pending": "This invoice is waiting for its invoice number from Xero. Export it to Xero before sharing a payment link.",
         "credit-note": "A credit note has nothing to pay, so it has no payment link.",
         "nothing-due": "This invoice has no balance due, so it has no payment link.",
         "offline-payment-method": "This invoice is billed by a method that is not paid online, so it has no payment link.",

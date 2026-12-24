@@ -963,6 +963,7 @@
         "invoice-voided": "Fakturan har annullerats och har därför ingen betalningslänk.",
         "invoice-paid": "Fakturan är redan betald och har därför ingen betalningslänk.",
         "invoice-not-finalized": "Fakturan har inte slutförts ännu och har därför ingen betalningslänk.",
+        "invoice-number-pending": "Den här fakturan väntar på sitt fakturanummer från Xero. Exportera den till Xero innan du delar en betalningslänk.",
         "credit-note": "En kreditnota har inget att betala och har därför ingen betalningslänk.",
         "nothing-due": "Fakturan har inget utestående belopp och har därför ingen betalningslänk.",
         "offline-payment-method": "Fakturan faktureras med en metod som inte betalas online och har därför ingen betalningslänk.",

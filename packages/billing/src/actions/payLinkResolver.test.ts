@@ -67,6 +67,16 @@ describe('resolvePayLink', () => {
     }
   });
 
+  it('falls back without creating a session while the invoice waits for its Xero number', async () => {
+    // alga-2026-0002746: the provider keeps the description, which would quote the provisional number.
+    const d = deps({ loadInvoice: vi.fn(async () => ({ ...payable, invoice_number_source: 'pending_external' })) });
+    expect(await resolvePayLink(token(), d)).toEqual({ kind: 'fallback', reason: 'not_payable', portalUrl: PORTAL });
+    expect(d.getCheckoutUrl).not.toHaveBeenCalled();
+
+    const settled = deps({ loadInvoice: vi.fn(async () => ({ ...payable, invoice_number_source: 'external' })) });
+    expect(await resolvePayLink(token(), settled)).toMatchObject({ kind: 'redirect' });
+  });
+
   it('falls back (not_payable) when the payment service yields no session (balance settled / no provider)', async () => {
     const d = deps({ getCheckoutUrl: vi.fn(async () => null) });
     expect(await resolvePayLink(token(), d)).toMatchObject({ kind: 'fallback', reason: 'not_payable', portalUrl: PORTAL });

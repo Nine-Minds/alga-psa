@@ -963,6 +963,7 @@
         "invoice-voided": "Hierdie faktuur is nietig verklaar en het dus geen betalingskakel nie.",
         "invoice-paid": "Hierdie faktuur is reeds betaal en het dus geen betalingskakel nie.",
         "invoice-not-finalized": "Hierdie faktuur is nog nie gefinaliseer nie en het dus geen betalingskakel nie.",
+        "invoice-number-pending": "Hierdie faktuur wag nog vir sy faktuurnommer van Xero. Voer dit na Xero uit voordat u 'n betalingskakel deel.",
         "credit-note": "Geen bedrag is op ’n kredietnota betaalbaar nie. Dit het dus geen betalingskakel nie.",
         "nothing-due": "Hierdie faktuur het geen uitstaande saldo nie en dus ook geen betalingskakel nie.",
         "offline-payment-method": "Die betaalmetode vir hierdie faktuur maak nie vir aanlyn betaling voorsiening nie. Daar is dus geen betalingskakel nie.",

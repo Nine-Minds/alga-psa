@@ -963,6 +963,7 @@
         "invoice-voided": "Deze factuur is geannuleerd en heeft daarom geen betaallink.",
         "invoice-paid": "Deze factuur is al betaald en heeft daarom geen betaallink.",
         "invoice-not-finalized": "Deze factuur is nog niet definitief gemaakt en heeft daarom geen betaallink.",
+        "invoice-number-pending": "Deze factuur wacht nog op het factuurnummer van Xero. Exporteer de factuur naar Xero voordat u een betaallink deelt.",
         "credit-note": "Bij een creditnota is niets te betalen, dus er is geen betaallink.",
         "nothing-due": "Deze factuur heeft geen openstaand bedrag en heeft daarom geen betaallink.",
         "offline-payment-method": "Deze factuur wordt gefactureerd met een methode die niet online wordt betaald en heeft daarom geen betaallink.",
