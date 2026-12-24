@@ -8,6 +8,8 @@ import {
   type ITaskImportRow,
   type ITaskImportValidationResult,
 } from '@alga-psa/types';
+import type { CsvFormat } from '@alga-psa/core/csvFile';
+import { readCsvDecimal, readDayFirstDate } from '@alga-psa/core/csvValues';
 
 /** Reading, checking and grouping the rows of the user's file. Free of server imports: the dialog and the importer share it. */
 
@@ -24,7 +26,7 @@ export function resolveImportTaskDates(row: Pick<ITaskImportRow, 'start_date' | 
 
 /**
  * Parse a date string to Date object
- * Supports: YYYY-MM-DD, MM/DD/YYYY, DD/MM/YYYY
+ * Supports: YYYY-MM-DD, MM/DD/YYYY, DD/MM/YYYY, DD.MM.YYYY
  */
 export function parseImportDate(dateStr: string | undefined): Date | null {
   if (!dateStr?.trim()) return null;
@@ -53,19 +55,62 @@ export function parseImportDate(dateStr: string | undefined): Date | null {
     }
   }
 
+  // Try DD.MM.YYYY; the generic parser would read 03.04.2026 as 4 March
+  const dayFirstDate = readDayFirstDate(trimmed);
+  if (dayFirstDate !== undefined) return dayFirstDate ? new Date(dayFirstDate) : null;
+
   // Try parsing as generic date string
   const parsed = new Date(trimmed);
   return isNaN(parsed.getTime()) ? null : parsed;
 }
 
-/**
- * Parse a number string to number
- */
+/** Parse a number string to number. The whole text must be the number: `1,5` is not 1. */
 export function parseImportNumber(numStr: string | undefined): number | null {
   if (!numStr?.trim()) return null;
 
-  const parsed = parseFloat(numStr.trim());
-  return isNaN(parsed) ? null : parsed;
+  const trimmed = numStr.trim();
+  return /^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(trimmed) ? parseFloat(trimmed) : null;
+}
+
+/** 03/04/2026 is in March or in April. A day after the 12th, or the same number twice, leaves no doubt. */
+function hasTwoReadings(date: string): boolean {
+  const parts = /^(\d{1,2})([/-])(\d{1,2})\2(?:\d{4}|\d{2})(?!\d)/.exec(date.trim());
+  if (!parts) return false;
+  const [first, second] = [Number(parts[1]), Number(parts[3])];
+  return first !== second && first <= 12 && second <= 12;
+}
+
+export interface AmbiguousImportValue {
+  field: 'estimated_hours' | 'start_date' | 'due_date';
+  kind: 'number' | 'date';
+  value: string;
+}
+
+/**
+ * The row with its hours written with a decimal point, and without the values that can mean two things in a file of
+ * this format. Files with commas or tabs keep reading 03/04/2026 as month/day/year.
+ */
+export function readImportRowValues(
+  row: ITaskImportRow,
+  { delimiter, decimalMark }: Pick<CsvFormat, 'delimiter' | 'decimalMark'>,
+): { row: ITaskImportRow; ambiguous: AmbiguousImportValue[] } {
+  const read = { ...row };
+  const ambiguous: AmbiguousImportValue[] = [];
+  const leaveOut = (field: AmbiguousImportValue['field'], kind: AmbiguousImportValue['kind']) => {
+    ambiguous.push({ field, kind, value: row[field]! });
+    delete read[field];
+  };
+  if (row.estimated_hours?.trim()) {
+    const hours = readCsvDecimal(row.estimated_hours, decimalMark);
+    if (hours.ok) read.estimated_hours = hours.canonical;
+    else if (hours.reason === 'ambiguous') leaveOut('estimated_hours', 'number');
+  }
+  if (delimiter === ';') {
+    for (const field of ['start_date', 'due_date'] as const) {
+      if (row[field] && hasTwoReadings(row[field])) leaveOut(field, 'date');
+    }
+  }
+  return { row: read, ambiguous };
 }
 
 /**
@@ -161,7 +206,7 @@ export function validatePhaseTaskImportDataWithReferenceData(
   const validationResults: ITaskImportValidationResult[] = rows.map((row, index) => {
     const errors: string[] = [];
     const warnings: string[] = [];
-    const rowNumber = index + 2; // +2 for 1-based indexing and header row
+    const rowNumber = row.csvRowNumber ?? index + 2; // +2 for 1-based indexing and header row
 
     // Required field validation
     if (!row.task_name?.trim()) {
