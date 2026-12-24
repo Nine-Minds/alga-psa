@@ -51,23 +51,30 @@ interface StripeCredentials {
 
 async function checkStripePermissions(stripe: Stripe) {
   const statuses = Object.fromEntries(STRIPE_PERMISSION_MANIFEST.map(({ id }) => [id, 'unchecked' as const])) as Record<string, 'granted' | 'denied' | 'unchecked'>;
-  const probes = STRIPE_PERMISSION_MANIFEST.flatMap((permission) => permission.probe.kind === 'list'
-    ? [{ permissionId: permission.id, operation: permission.probe.operation }]
+  const probes = STRIPE_PERMISSION_MANIFEST.flatMap((permission) => permission.probe.kind === 'list' || permission.probe.kind === 'write-missing-resource'
+    ? [{ permissionId: permission.id, operation: permission.probe.operation, kind: permission.probe.kind, resourceId: permission.probe.kind === 'write-missing-resource' ? permission.probe.resourceId : undefined }]
     : []);
   for (const probe of probes) {
     try {
       const path = probe.operation.split('.');
       const methodName = path.pop()!;
       const resource = path.reduce((value: any, key) => value[key], stripe as any);
-      await resource[methodName]({ limit: 1 });
+      if (probe.kind === 'write-missing-resource') await resource[methodName](probe.resourceId);
+      else await resource[methodName]({ limit: 1 });
       statuses[probe.permissionId] = 'granted';
     } catch (error) {
       const deniedId = getStripePermissionId(error, probe.operation);
       if (deniedId === probe.permissionId) statuses[probe.permissionId] = 'denied';
-      else throw error;
+      else if (probe.kind === 'write-missing-resource' && isStripeMissingResourceError(error)) statuses[probe.permissionId] = 'granted';
+      // Unknown failures are deliberately visible as unchecked; they must not
+      // be mistaken for either permission denial or successful authorization.
     }
   }
   return statuses;
+}
+
+function isStripeMissingResourceError(error: any) {
+  return error?.code === 'resource_missing' || error?.raw?.code === 'resource_missing';
 }
 
 function unavailableStripeCapabilities(statuses: Record<string, 'granted' | 'denied' | 'unchecked'>) {
@@ -79,6 +86,13 @@ function unavailableStripeCapabilities(statuses: Record<string, 'granted' | 'den
 function requiredStripePermissionDenials(statuses: Record<string, 'granted' | 'denied' | 'unchecked'>) {
   return STRIPE_PERMISSION_MANIFEST.filter(({ id, capabilities }) => statuses[id] === 'denied'
     && capabilities.some((capability) => STRIPE_REQUIRED_CAPABILITIES.includes(capability)));
+}
+
+function requiredStripePermissionUnknowns(statuses: Record<string, 'granted' | 'denied' | 'unchecked'>) {
+  // Checkout writes are the core permission this preflight specifically
+  // promises to verify before activation. Other write scopes stay checked on
+  // first use until Stripe's authorization ordering is established for them.
+  return STRIPE_PERMISSION_MANIFEST.filter(({ id }) => id === 'checkout_session_write' && statuses[id] === 'unchecked');
 }
 
 function stripeCapabilityStatuses(statuses: Record<string, 'granted' | 'denied' | 'unchecked'>) {
@@ -223,6 +237,8 @@ export const connectStripeAction = withAuth(async (
     const permissionStatuses = await checkStripePermissions(stripe);
     const requiredDenials = requiredStripePermissionDenials(permissionStatuses);
     if (requiredDenials.length) return { success: false, error: requiredDenials.map(({ id }) => describeStripePermissionFailure(id)).join(' ') };
+    const requiredUnknowns = requiredStripePermissionUnknowns(permissionStatuses);
+    if (requiredUnknowns.length) return { success: false, error: `Could not verify required Stripe permissions: ${requiredUnknowns.map(({ id }) => id).join(', ')}. Retry Test Connection before activating this key.` };
     // GET /v1/account is not in Stripe's restricted-key permission table. The
     // required manifest list read above validates access; account id is optional.
     try {
@@ -364,58 +380,31 @@ export const connectStripeAction = withAuth(async (
 export const disconnectStripeAction = withAuth(async (user, { tenant }): Promise<PaymentActionResult> => {
   try {
     const { knex } = await createTenantKnex();
-    const secretProvider = await getSecretProviderInstance();
-
-    // Get current config to find webhook endpoint ID
-    const { config, secretKey } = await readStripeCredentials(knex, tenant);
-
-    // Try to delete the webhook endpoint from Stripe
-    if (config) {
-      const configuration = config.configuration as any;
-      const webhookEndpointId = configuration?.webhook_endpoint_id;
-
-      if (webhookEndpointId) {
+    await withLockedStripeConfig(knex, tenant, async (trx, config) => {
+      const secretProvider = await getSecretProviderInstance();
+      const slot = config?.credentials_vault_path?.endsWith('/stripe_payment_secret_key_alternate')
+        ? 'stripe_payment_secret_key_alternate' : 'stripe_payment_secret_key';
+      const secretKey = config && await secretProvider.getTenantSecret(tenant, slot);
+      const webhookEndpointId = (config?.configuration as any)?.webhook_endpoint_id;
+      if (webhookEndpointId && secretKey) {
         try {
-          if (secretKey) {
-            const stripe = new Stripe(secretKey, {
-              apiVersion: '2024-12-18.acacia' as any,
-              ...stripeApiOverride(secretKey),
-            });
-
-            await stripe.webhookEndpoints.del(webhookEndpointId);
-            logger.info('[PaymentActions] Deleted Stripe webhook endpoint', {
-              endpointId: webhookEndpointId,
-              tenantId: tenant,
-            });
-          }
+          const stripe = new Stripe(secretKey, { apiVersion: '2024-12-18.acacia' as any, ...stripeApiOverride(secretKey) });
+          await stripe.webhookEndpoints.del(webhookEndpointId);
+          logger.info('[PaymentActions] Deleted Stripe webhook endpoint', { endpointId: webhookEndpointId, tenantId: tenant });
         } catch (webhookError: any) {
-          // Log but don't fail - webhook might already be deleted
-          logger.warn('[PaymentActions] Failed to delete webhook endpoint', {
-            error: webhookError.message,
-            endpointId: webhookEndpointId,
-            tenantId: tenant,
-          });
+          logger.warn('[PaymentActions] Failed to delete Stripe webhook endpoint', { error: webhookError.message, endpointId: webhookEndpointId, tenantId: tenant });
         }
       }
-    }
-
-    // Disable the provider config and clear webhook info
-    await tenantDb(knex, tenant).table('payment_provider_configs')
-      .where({
-        provider_type: 'stripe',
-      })
-      .update({
-        is_enabled: false,
-        configuration: knex.raw("configuration - 'webhook_endpoint_id'"),
-        webhook_secret_vault_path: null,
-        updated_at: knex.fn.now(),
-      });
-    // Delete the webhook secret from vault
-    try {
-      await secretProvider.deleteTenantSecret(tenant, 'stripe_payment_webhook_secret');
-    } catch {
-      // Ignore if secret doesn't exist
-    }
+      if (config) {
+        await tenantDb(trx, tenant).table('payment_provider_configs').where({ config_id: config.config_id }).update({
+          is_enabled: false,
+          configuration: knex.raw("configuration - 'webhook_endpoint_id'"),
+          webhook_secret_vault_path: null,
+          updated_at: knex.fn.now(),
+        });
+      }
+      try { await secretProvider.deleteTenantSecret(tenant, 'stripe_payment_webhook_secret'); } catch { /* absent secret */ }
+    });
 
     logger.info('[PaymentActions] Stripe disconnected', {
       tenantId: tenant,
@@ -518,6 +507,12 @@ export const testStripeConnectionAction = withAuth(async (user, { tenant }): Pro
         },
       };
     }
+    const requiredUnknowns = requiredStripePermissionUnknowns(permissions);
+    if (requiredUnknowns.length) return {
+      success: false,
+      error: `Could not verify required Stripe permissions: ${requiredUnknowns.map(({ id }) => id).join(', ')}. Retry the check.`,
+      data: { status: 'Permission check inconclusive', permissions, capabilities: stripeCapabilityStatuses(permissions), unavailableCapabilities: unavailableStripeCapabilities(permissions) },
+    };
     let accountId = 'unknown';
     try { accountId = (await stripe.accounts.retrieve()).id; } catch (error: any) {
       if (error?.type === 'StripeAuthenticationError') return { success: false, error: 'Invalid API key - please reconnect' };

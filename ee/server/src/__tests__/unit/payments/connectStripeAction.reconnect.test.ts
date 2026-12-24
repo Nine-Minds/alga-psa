@@ -9,7 +9,7 @@ const store: { row: Record<string, any> | null } = { row: null };
 const stripeMocks = vi.hoisted(() => ({
   accountRetrieve: vi.fn(), webhookList: vi.fn(), webhookCreate: vi.fn(), webhookUpdate: vi.fn(), webhookDelete: vi.fn(),
   webhookRetrieve: vi.fn(), customerList: vi.fn(), setupIntentList: vi.fn(), paymentIntentList: vi.fn(),
-  checkoutSessionList: vi.fn(), paymentMethodList: vi.fn(), chargeList: vi.fn(),
+  checkoutSessionList: vi.fn(), checkoutSessionExpire: vi.fn(), paymentMethodList: vi.fn(), chargeList: vi.fn(),
 }));
 const vaultValues = vi.hoisted(() => new Map<string, string>());
 const secretMocks = vi.hoisted(() => ({ set: vi.fn(), get: vi.fn(), delete: vi.fn() }));
@@ -76,7 +76,7 @@ vi.mock('stripe', () => ({
     customers: { list: stripeMocks.customerList },
     setupIntents: { list: stripeMocks.setupIntentList },
     paymentIntents: { list: stripeMocks.paymentIntentList },
-    checkout: { sessions: { list: stripeMocks.checkoutSessionList } },
+    checkout: { sessions: { list: stripeMocks.checkoutSessionList, expire: stripeMocks.checkoutSessionExpire } },
     paymentMethods: { list: stripeMocks.paymentMethodList },
     charges: { list: stripeMocks.chargeList },
   }; }),
@@ -156,6 +156,7 @@ describe('connectStripeAction settings preservation', () => {
     stripeMocks.setupIntentList.mockReset().mockResolvedValue({ data: [] });
     stripeMocks.paymentIntentList.mockReset().mockResolvedValue({ data: [] });
     stripeMocks.checkoutSessionList.mockReset().mockResolvedValue({ data: [] });
+    stripeMocks.checkoutSessionExpire.mockReset().mockRejectedValue({ type: 'StripeInvalidRequestError', code: 'resource_missing', message: 'No such checkout.session: cs_alga_permission_probe_nonexistent' });
     stripeMocks.paymentMethodList.mockReset().mockResolvedValue({ data: [] });
     stripeMocks.chargeList.mockReset().mockResolvedValue({ data: [] });
     dbMocks.failUpdate = false;
@@ -198,6 +199,7 @@ describe('connectStripeAction settings preservation', () => {
     expect(stripeMocks.setupIntentList).toHaveBeenCalledWith({ limit: 1 });
     expect(stripeMocks.paymentIntentList).toHaveBeenCalledWith({ limit: 1 });
     expect(stripeMocks.checkoutSessionList).toHaveBeenCalledWith({ limit: 1 });
+    expect(stripeMocks.checkoutSessionExpire).toHaveBeenCalledWith('cs_alga_permission_probe_nonexistent');
     expect(stripeMocks.paymentMethodList).toHaveBeenCalledWith({ limit: 1 });
     expect(stripeMocks.chargeList).toHaveBeenCalledWith({ limit: 1 });
   });
@@ -253,6 +255,64 @@ describe('connectStripeAction settings preservation', () => {
     expect(result.error).toContain('customer_read');
     expect(stripeMocks.webhookCreate).not.toHaveBeenCalled();
     expect(store.row!.configuration.publishable_key).toBe('pk_old');
+  });
+
+  it('detects read-allowed but Checkout-write-denied keys through Connect and Test Connection without changing Stripe data', async () => {
+    stripeMocks.checkoutSessionList.mockResolvedValue({ data: [{ id: 'cs_existing' }] });
+    stripeMocks.checkoutSessionExpire.mockRejectedValue({ type: 'StripePermissionError', statusCode: 403, message: 'Permission denied.' });
+    store.row = null;
+
+    const connect = await (connectStripeAction as any)({ ...credentials, secretKey: 'rk_test_checkoutdenied' });
+    expect(connect.success).toBe(false);
+    expect(connect.error).toContain('checkout_session_write');
+    expect(connect.error).toContain('core-payments');
+    expect(store.row).toBeNull();
+    expect(secretMocks.set).not.toHaveBeenCalled();
+    expect(stripeMocks.webhookCreate).not.toHaveBeenCalled();
+    expect(stripeMocks.checkoutSessionExpire).toHaveBeenCalledTimes(1);
+    expect(stripeMocks.checkoutSessionExpire).toHaveBeenCalledWith('cs_alga_permission_probe_nonexistent');
+
+    // Test Connection uses the same check and returns the same precise failure.
+    store.row = { config_id: 'cfg-1', tenant: 'tenant-1', provider_type: 'stripe', is_enabled: true, configuration: {}, settings: { ...customised } };
+    vaultValues.set('tenant-1|stripe_payment_secret_key', 'rk_test_checkoutdenied');
+    const test = await (testStripeConnectionAction as any)();
+    expect(test.success).toBe(false);
+    expect(test.error).toContain('checkout_session_write');
+    expect(test.error).toContain('core-payments');
+    expect(test.data.permissions.checkout_session_read).toBe('granted');
+    expect(test.data.permissions.checkout_session_write).toBe('denied');
+    expect(stripeMocks.checkoutSessionExpire).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps an existing connection usable when replacement fails the Checkout write probe', async () => {
+    store.row!.webhook_secret_vault_path = 'tenant/tenant-1/stripe_payment_webhook_secret';
+    const priorRow = structuredClone(store.row);
+    stripeMocks.checkoutSessionExpire.mockRejectedValue({ type: 'StripePermissionError', statusCode: 403, message: 'Permission denied.' });
+
+    const result = await (connectStripeAction as any)({ ...credentials, secretKey: 'rk_test_checkoutdenied' });
+
+    expect(result.success).toBe(false);
+    expect(result.error).toContain('checkout_session_write');
+    expect(store.row).toEqual(priorRow);
+    expect(vaultValues.get('tenant-1|stripe_payment_secret_key')).toBe('sk_test_stored');
+    expect(vaultValues.get('tenant-1|stripe_payment_webhook_secret')).toBe('whsec_test_stored');
+    expect(stripeMocks.webhookUpdate).not.toHaveBeenCalled();
+    expect(stripeMocks.webhookDelete).not.toHaveBeenCalled();
+  });
+
+  it('treats the expected missing-session response as permission granted and keeps inconclusive probes visible', async () => {
+    const granted = await (connectStripeAction as any)(credentials);
+    expect(granted.success).toBe(true);
+    expect(granted.data.unavailableCapabilities).toEqual([]);
+
+    stripeMocks.checkoutSessionExpire.mockRejectedValue(new Error('Stripe gateway timeout'));
+    store.row = null;
+    const inconclusive = await (connectStripeAction as any)({ ...credentials, secretKey: 'rk_test_probeinconclusive' });
+    expect(inconclusive.success).toBe(false);
+    expect(inconclusive.error).toContain('Could not verify');
+    expect(inconclusive.error).toContain('checkout_session_write');
+    expect(store.row).toBeNull();
+    expect(stripeMocks.webhookCreate).not.toHaveBeenCalled();
   });
 
   it('returns per-capability results from Test Connection when required permission is denied', async () => {

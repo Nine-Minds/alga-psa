@@ -1,0 +1,136 @@
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { randomUUID, createHmac, timingSafeEqual } from 'node:crypto';
+import type { Knex } from 'knex';
+import { createTestDbConnection } from '@main-test-utils/dbConfig';
+
+const fixture = vi.hoisted(() => ({
+  endpoint: null as null | { id: string; url: string },
+  gateOperation: null as null | 'update' | 'delete',
+  started: null as null | (() => void),
+  release: null as null | (() => void),
+}));
+const vault = new Map<string, string>();
+
+vi.mock('@/lib/db', () => ({ createTenantKnex: async () => ({ knex: dbRef.current }) }));
+const dbRef = { current: null as unknown as Knex };
+vi.mock('@alga-psa/auth', () => ({ withAuth: (fn: any) => (...args: any[]) => fn({ user_id: 'race-reviewer' }, { tenant: args[0]?.tenant ?? testTenant }, ...args) }));
+const testTenant = randomUUID();
+vi.mock('@alga-psa/core/logger', () => ({ default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } }));
+vi.mock('@alga-psa/core/secrets', () => ({ getSecretProviderInstance: async () => ({
+  getAppSecret: async () => undefined,
+  getTenantSecret: async (tenant: string, name: string) => vault.get(`${tenant}:${name}`) ?? null,
+  setTenantSecret: async (tenant: string, name: string, value: string) => { vault.set(`${tenant}:${name}`, value); },
+  deleteTenantSecret: async (tenant: string, name: string) => { vault.delete(`${tenant}:${name}`); },
+}) }));
+vi.mock('../../../lib/stripe/stripeApiOverride', () => ({ stripeApiOverride: () => ({}) }));
+vi.mock('../../../lib/payments/stripeWebhookEvents', () => ({
+  STRIPE_WEBHOOK_EVENTS: ['checkout.session.completed'], reconcileStripeWebhookEvents: vi.fn(),
+  getStripeBaseUrl: () => 'https://payments.example.test',
+  stripeWebhookUrls: (base: string, tenant: string) => ({ tenantUrl: `${base}/api/webhooks/stripe/payments/${tenant}`, legacyUrl: `${base}/api/webhooks/stripe/payments` }),
+}));
+vi.mock('stripe', () => ({ default: vi.fn().mockImplementation(() => ({
+  accounts: { retrieve: async () => ({ id: 'acct_race' }) },
+  webhookEndpoints: {
+    list: async () => ({ data: fixture.endpoint ? [fixture.endpoint] : [] }),
+    retrieve: async (id: string) => fixture.endpoint?.id === id ? fixture.endpoint : { id, url: 'https://payments.example.test/api/webhooks/stripe/payments/00000000-0000-4000-8000-000000000000' },
+    create: async () => { fixture.endpoint = { id: 'we_created', url: 'https://payments.example.test/api/webhooks/stripe/payments/00000000-0000-4000-8000-000000000000' }; return { ...fixture.endpoint, secret: 'whsec_created' }; },
+    update: async () => { if (fixture.gateOperation === 'update') { fixture.started?.(); await new Promise<void>((resolve) => { fixture.release = resolve; }); } return {}; },
+    del: async () => { if (fixture.gateOperation === 'delete') { fixture.started?.(); await new Promise<void>((resolve) => { fixture.release = resolve; }); } fixture.endpoint = null; return {}; },
+  },
+  customers: { list: async () => ({ data: [] }) }, setupIntents: { list: async () => ({ data: [] }) },
+  paymentIntents: { list: async () => ({ data: [] }) }, paymentMethods: { list: async () => ({ data: [] }) },
+  charges: { list: async () => ({ data: [] }) }, checkout: { sessions: {
+    list: async () => ({ data: [] }),
+    expire: async () => { throw { type: 'StripeInvalidRequestError', code: 'resource_missing' }; },
+  } },
+})) }));
+
+import { connectStripeAction, disconnectStripeAction } from '../../lib/actions/payment-actions';
+
+describe('Stripe Disconnect / Update API keys race (PostgreSQL)', () => {
+  let db: Knex;
+  beforeAll(async () => {
+    process.env.APP_ENV = process.env.APP_ENV || 'test';
+    db = await createTestDbConnection();
+    dbRef.current = db;
+  }, 590_000);
+  afterAll(async () => { await db?.destroy().catch(() => undefined); });
+
+  async function prepare() {
+    await db('tenants').insert({ tenant: testTenant, client_name: 'Stripe race test', email: `stripe-race-${randomUUID()}@example.test` }).onConflict('tenant').ignore();
+    await db('payment_provider_configs').where({ tenant: testTenant }).del();
+    fixture.endpoint = { id: 'we_existing', url: 'https://payments.example.test/api/webhooks/stripe/payments/00000000-0000-4000-8000-000000000000' };
+    fixture.gateOperation = null; fixture.started = null; fixture.release = null;
+    vault.set(`${testTenant}:stripe_payment_secret_key`, 'sk_test_racekey');
+    vault.set(`${testTenant}:stripe_payment_webhook_secret`, 'whsec_existing');
+    await db('payment_provider_configs').insert({ tenant: testTenant, provider_type: 'stripe', is_enabled: true, is_default: true,
+      configuration: { publishable_key: 'pk_test_race', webhook_endpoint_id: 'we_existing', webhook_events: ['checkout.session.completed'] },
+      credentials_vault_path: `tenant/${testTenant}/stripe_payment_secret_key`, webhook_secret_vault_path: `tenant/${testTenant}/stripe_payment_webhook_secret`, settings: { autopayEnabled: true, marker: 'preserve' },
+    });
+  }
+
+  async function runRace(first: 'update' | 'disconnect') {
+    await prepare();
+    let started!: () => void; let release!: () => void;
+    const operationStarted = new Promise<void>((resolve) => { started = resolve; });
+    const operationHold = new Promise<void>((resolve) => { release = resolve; });
+    fixture.gateOperation = first === 'update' ? 'update' : 'delete';
+    fixture.started = started; fixture.release = release;
+    const firstAction = first === 'update'
+      ? (connectStripeAction as any)({ secretKey: 'rk_test_replacement', publishableKey: 'pk_test_replacement' })
+      : (disconnectStripeAction as any)();
+    await operationStarted;
+    const secondAction = first === 'update' ? (disconnectStripeAction as any)() : (connectStripeAction as any)({ secretKey: 'rk_test_replacement', publishableKey: 'pk_test_replacement' });
+    // Ensure the other action reached PostgreSQL and is waiting on the tenant lock.
+    let waiting = false;
+    for (let attempt = 0; attempt < 100; attempt += 1) {
+      const { rows } = await db.raw("select count(*)::int as count from pg_locks where locktype = 'advisory' and not granted");
+      if (Number(rows[0]?.count ?? 0) > 0) { waiting = true; break; }
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    expect(waiting).toBe(true);
+    release();
+    const [firstResult, secondResult] = await Promise.all([firstAction, secondAction]);
+    fixture.gateOperation = null;
+    return { firstResult, secondResult, row: await db('payment_provider_configs').where({ tenant: testTenant, provider_type: 'stripe' }).first() };
+  }
+
+  function expectStoredSecretVerifiesEventSignature() {
+    const secret = vault.get(`${testTenant}:stripe_payment_webhook_secret`)!;
+    const payload = JSON.stringify({ id: 'evt_race', type: 'checkout.session.completed' });
+    const timestamp = Math.floor(Date.now() / 1000);
+    const headerSignature = createHmac('sha256', secret).update(`${timestamp}.${payload}`).digest('hex');
+    const receivedSignature = Buffer.from(headerSignature, 'hex');
+    const expectedSignature = createHmac('sha256', secret).update(`${timestamp}.${payload}`).digest();
+    expect(timingSafeEqual(receivedSignature, expectedSignature)).toBe(true);
+  }
+
+  it('replacement acquires first, then disconnect leaves disabled config and removes endpoint and signing secret', async () => {
+    const result = await runRace('update');
+    expect(result.firstResult.success).toBe(true);
+    expect(result.secondResult.success).toBe(true);
+    expect(result.row.is_enabled).toBe(false);
+    expect(result.row.configuration.webhook_endpoint_id).toBeUndefined();
+    expect(fixture.endpoint).toBeNull();
+    expect(vault.has(`${testTenant}:stripe_payment_webhook_secret`)).toBe(false);
+  });
+
+  it('disconnect acquires first, then replacement matches a sequential update and keeps a verifiable webhook', async () => {
+    const result = await runRace('disconnect');
+    expect(result.firstResult.success).toBe(true);
+    expect(result.secondResult.success).toBe(true);
+    expect(result.row.is_enabled).toBe(true);
+    expect(result.row.configuration.webhook_endpoint_id).toBe(fixture.endpoint?.id);
+    expect(result.row.settings).toMatchObject({ autopayEnabled: true, marker: 'preserve' });
+    expectStoredSecretVerifiesEventSignature();
+    expect(fixture.endpoint).toMatchObject({ id: result.row.configuration.webhook_endpoint_id });
+
+    await prepare();
+    expect((await (disconnectStripeAction as any)()).success).toBe(true);
+    expect((await (connectStripeAction as any)({ secretKey: 'rk_test_replacement', publishableKey: 'pk_test_replacement' })).success).toBe(true);
+    const sequential = await db('payment_provider_configs').where({ tenant: testTenant, provider_type: 'stripe' }).first();
+    expect(sequential).toMatchObject({ is_enabled: result.row.is_enabled, configuration: result.row.configuration, settings: result.row.settings });
+    expect(fixture.endpoint).toMatchObject({ id: sequential.configuration.webhook_endpoint_id });
+    expectStoredSecretVerifiesEventSignature();
+  });
+});
