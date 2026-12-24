@@ -647,7 +647,7 @@ describe('Project Template Actions', () => {
         }
       ]);
 
-      knexStub.queries.project_tasks.select.mockResolvedValue([]);
+      knexStub.queries.project_tasks.pluck.mockResolvedValue([]);
       knexStub.queries.project_status_mappings.orderBy.mockResolvedValue([
         { project_status_mapping_id: 'mapping-1', tenant: 'tenant-123' }
       ]);
@@ -754,7 +754,7 @@ describe('Project Template Actions', () => {
         }
       ]);
 
-      knexStub.queries.project_tasks.select.mockResolvedValue([]);
+      knexStub.queries.project_tasks.pluck.mockResolvedValue([]);
       knexStub.queries.project_status_mappings.orderBy.mockResolvedValue([
         { project_status_mapping_id: 'mapping-1', tenant: 'tenant-123' }
       ]);
@@ -833,7 +833,7 @@ describe('Project Template Actions', () => {
         }
       ]);
 
-      knexStub.queries.project_tasks.select.mockResolvedValue([]);
+      knexStub.queries.project_tasks.pluck.mockResolvedValue([]);
       knexStub.queries.project_status_mappings.orderBy.mockResolvedValue([
         { project_status_mapping_id: 'mapping-1', tenant: 'tenant-123' }
       ]);
@@ -1720,6 +1720,7 @@ function createKnexStub() {
         limit: vi.fn().mockReturnThis(),
         orderBy: vi.fn().mockReturnThis(),
         select: vi.fn().mockResolvedValue([]),
+        pluck: vi.fn().mockResolvedValue([]),
         count: vi.fn().mockReturnThis(),
         max: vi.fn().mockReturnThis(),
         first: vi.fn().mockResolvedValue(null),
