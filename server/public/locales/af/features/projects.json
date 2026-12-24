@@ -2187,6 +2187,7 @@
       "submit": "Reserveer"
     },
     "clientItems": {
+      "clientItemNote": "Items wat in vrye teks beskryf word, word slegs op hierdie projek gevolg. Hulle is nie bates nie, dus gaan hulle nie in toerustingbewaring nie en verskyn nie in die bewaringsry nie. Kies eerder 'n bate van die kliënt om dit te volg.",
       "chooseAsset": "Kies ’n bate.",
       "describeItem": "Beskryf die item.",
       "failed": "Die item kon nie bygevoeg word nie.",
@@ -2248,6 +2249,14 @@
     "releaseAll": "Stel al dié items vry",
     "keepClaims": "Behou items",
     "packAction": "Verpak",
+    "custody": {
+      "inCustody": "In bewaring by {{place}}",
+      "inOffice": "In bewaring in die kantoor",
+      "withVendor": "In bewaring: by die verskaffer",
+      "notInCustody": "Nie in bewaring nie",
+      "viewAsset": "Maak die bate oop om sy bewaringsgeskiedenis te sien"
+    },
+    "clientItemNote": "Items wat in vrye teks beskryf word, word slegs op hierdie projek gevolg. Hulle is nie bates nie, dus gaan hulle nie in toerustingbewaring nie en verskyn nie in die bewaringsry nie. Kies eerder 'n bate van die kliënt om dit te volg.",
     "errors": {
       "notFound": "Projek nie gevind nie",
       "permission": {
@@ -2256,6 +2265,7 @@
         "inventory": "U het toegang tot voorraadbestuur nodig om voorraadeenhede te kies.",
         "billing": "U het toegang tot rekeningadministrasie nodig om items vir ’n projek te installeer.",
         "asset": "U het toegang tot bates nodig om kliëntbates te koppel.",
+        "assetUpdate": "U het toestemming nodig om bates by te werk om kliënttoerusting deur bewaring te skuif.",
         "inventoryStock": "U het toegang tot voorraadbestuur nodig om voorraadvlakke te sien."
       }
     }

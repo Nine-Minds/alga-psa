@@ -2024,6 +2024,10 @@
       "shippedVendor": "Aan verskaffer versend",
       "returnedTo": "Aan kliënt ({{counterparty}}) terugbesorg",
       "returned": "Aan kliënt terugbesorg",
+      "sealed": "Verseël in {{box}}",
+      "unsealed": "Boks heropen: {{box}}",
+      "installedAtClient": "By die kliënt se perseel geïnstalleer",
+      "aBox": "'n voorbereidingsboks",
       "updated": "Bewaringsbesonderhede bygewerk",
       "fields": {
         "purpose": "doel",
