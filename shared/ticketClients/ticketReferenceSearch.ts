@@ -29,7 +29,7 @@ export function parseTicketSearchQuery(rawQuery: string): TicketSearchQuery {
   // Keep this label boundary narrow: "Ticket North-..." can be a literal ID.
   const namedTicketLabel = /^ticket(?:\s*:|\s+number\b\.?\s*|\s+no\b\.?\s*)/i;
   const bareNumericLabel = /^ticket\s+([\d\s-]+)$/i;
-  const isLiteralTicketNo = /^ticket\s+no(?:\s+|-)(?!\s*#)/i.test(normalized);
+  const isLiteralTicketNo = /^ticket\s+no[\s-]+\d/i.test(normalized);
   const namedLabelMatch = isLiteralTicketNo ? null : normalized.match(namedTicketLabel);
   const isTicketHash = ticketHash.test(normalized);
   const isHashAfterNamedLabel = Boolean(namedLabelMatch && /^\s*#/.test(normalized.slice(namedLabelMatch[0].length)));

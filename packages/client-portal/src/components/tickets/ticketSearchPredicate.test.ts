@@ -274,6 +274,8 @@ describe('buildTicketSearchPredicate', () => {
       .map(({ id }) => id);
 
     expect(run([rows[1]], 'Ticket #ALGA-2026-0002826')).toEqual([]);
+    expect(run(rows, 'Ticket No #ALGA-2026-0002826')).toEqual(['A']);
+    expect(run(rows, 'Ticket No ALGA-2026-0002826')).toEqual(['A']);
     expect(run(rows, 'Ticket #ALGA-2026-0002826')).toEqual(['A']);
     expect(run([rows[0]], '#TICKET ALGA 2026 0002826')).toEqual([]);
     expect(run(rows, '#TICKET ALGA 2026 0002826')).toEqual(['B']);
