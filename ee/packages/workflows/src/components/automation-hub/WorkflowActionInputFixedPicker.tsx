@@ -51,6 +51,8 @@ type DependencyResolution = {
 
 type WorkflowPickerOption = SelectOption & {
   boardId?: string | null;
+  /** A priority's family (R3), so a board-scoped list can drop the other one. */
+  isFromItilStandard?: boolean | null;
   clientId?: string | null;
   parentId?: string | null;
   projectId?: string | null;
@@ -147,42 +149,42 @@ type TFn = (key: string, options?: Record<string, unknown>) => string;
 
 const buildTicketPickerDependencyHints = (t: TFn): Partial<Record<string, Record<string, string>>> => ({
   contact: {
-    client_id: t('automation.actionInput.dependencyHints.contactClient', { defaultValue: 'Choose a fixed Client first to load contact options.' }),
+    client_id: t('automation.actionInput.dependencyHints.contactClient', { defaultValue: 'Choose a fixed client first to load contact options.' }),
   },
   'client-location': {
-    client_id: t('automation.actionInput.dependencyHints.locationClient', { defaultValue: 'Choose a fixed Client first to load location options.' }),
+    client_id: t('automation.actionInput.dependencyHints.locationClient', { defaultValue: 'Choose a fixed client first to load location options.' }),
   },
   'ticket-category': {
-    board_id: t('automation.actionInput.dependencyHints.categoryBoard', { defaultValue: 'Choose a fixed Board first to load category options.' }),
+    board_id: t('automation.actionInput.dependencyHints.categoryBoard', { defaultValue: 'Choose a fixed board first to load category options.' }),
   },
   'ticket-status': {
-    board_id: t('automation.actionInput.dependencyHints.statusBoard', { defaultValue: 'Choose a fixed Board first to load status options.' }),
-    ticket_id: t('automation.actionInput.dependencyHints.statusTicket', { defaultValue: 'Choose a fixed Ticket first to load status options.' }),
+    board_id: t('automation.actionInput.dependencyHints.statusBoard', { defaultValue: 'Choose a fixed board first to load status options.' }),
+    ticket_id: t('automation.actionInput.dependencyHints.statusTicket', { defaultValue: 'Choose a fixed ticket first to load status options.' }),
   },
   'ticket-subcategory': {
-    board_id: t('automation.actionInput.dependencyHints.subcategoryBoard', { defaultValue: 'Choose a fixed Board first to load subcategory options.' }),
-    category_id: t('automation.actionInput.dependencyHints.subcategoryCategory', { defaultValue: 'Choose a fixed Category first to load subcategory options.' }),
+    board_id: t('automation.actionInput.dependencyHints.subcategoryBoard', { defaultValue: 'Choose a fixed board first to load subcategory options.' }),
+    category_id: t('automation.actionInput.dependencyHints.subcategoryCategory', { defaultValue: 'Choose a fixed category first to load subcategory options.' }),
   },
   'project-phase': {
-    project_id: t('automation.actionInput.dependencyHints.projectPhaseProject', { defaultValue: 'Choose a fixed Project first to load phase options.' }),
-    target_project_id: t('automation.actionInput.dependencyHints.projectPhaseTargetProject', { defaultValue: 'Choose a fixed Project first to load phase options.' }),
-    'filters.project_id': t('automation.actionInput.dependencyHints.projectPhaseFilterProject', { defaultValue: 'Choose a fixed Project first to load phase options.' }),
+    project_id: t('automation.actionInput.dependencyHints.projectPhaseProject', { defaultValue: 'Choose a fixed project first to load phase options.' }),
+    target_project_id: t('automation.actionInput.dependencyHints.projectPhaseTargetProject', { defaultValue: 'Choose a fixed project first to load phase options.' }),
+    'filters.project_id': t('automation.actionInput.dependencyHints.projectPhaseFilterProject', { defaultValue: 'Choose a fixed project first to load phase options.' }),
   },
   'project-task': {
-    project_id: t('automation.actionInput.dependencyHints.projectTaskProject', { defaultValue: 'Choose a fixed Project first to load task options.' }),
-    phase_id: t('automation.actionInput.dependencyHints.projectTaskPhase', { defaultValue: 'Choose a fixed Phase first to load task options.' }),
-    target_project_id: t('automation.actionInput.dependencyHints.projectTaskTargetProject', { defaultValue: 'Choose a fixed Project first to load task options.' }),
-    target_phase_id: t('automation.actionInput.dependencyHints.projectTaskTargetPhase', { defaultValue: 'Choose a fixed Phase first to load task options.' }),
-    'filters.project_id': t('automation.actionInput.dependencyHints.projectTaskFilterProject', { defaultValue: 'Choose a fixed Project first to load task options.' }),
-    'filters.phase_id': t('automation.actionInput.dependencyHints.projectTaskFilterPhase', { defaultValue: 'Choose a fixed Phase first to load task options.' }),
+    project_id: t('automation.actionInput.dependencyHints.projectTaskProject', { defaultValue: 'Choose a fixed project first to load task options.' }),
+    phase_id: t('automation.actionInput.dependencyHints.projectTaskPhase', { defaultValue: 'Choose a fixed phase first to load task options.' }),
+    target_project_id: t('automation.actionInput.dependencyHints.projectTaskTargetProject', { defaultValue: 'Choose a fixed project first to load task options.' }),
+    target_phase_id: t('automation.actionInput.dependencyHints.projectTaskTargetPhase', { defaultValue: 'Choose a fixed phase first to load task options.' }),
+    'filters.project_id': t('automation.actionInput.dependencyHints.projectTaskFilterProject', { defaultValue: 'Choose a fixed project first to load task options.' }),
+    'filters.phase_id': t('automation.actionInput.dependencyHints.projectTaskFilterPhase', { defaultValue: 'Choose a fixed phase first to load task options.' }),
   },
   'project-task-status': {
-    project_id: t('automation.actionInput.dependencyHints.projectStatusProject', { defaultValue: 'Choose a fixed Project first to load status options.' }),
-    phase_id: t('automation.actionInput.dependencyHints.projectStatusPhase', { defaultValue: 'Choose a fixed Phase first to load status options.' }),
-    target_project_id: t('automation.actionInput.dependencyHints.projectStatusTargetProject', { defaultValue: 'Choose a fixed Project first to load status options.' }),
-    target_phase_id: t('automation.actionInput.dependencyHints.projectStatusTargetPhase', { defaultValue: 'Choose a fixed Phase first to load status options.' }),
-    'filters.project_id': t('automation.actionInput.dependencyHints.projectStatusFilterProject', { defaultValue: 'Choose a fixed Project first to load status options.' }),
-    'filters.phase_id': t('automation.actionInput.dependencyHints.projectStatusFilterPhase', { defaultValue: 'Choose a fixed Phase first to load status options.' }),
+    project_id: t('automation.actionInput.dependencyHints.projectStatusProject', { defaultValue: 'Choose a fixed project first to load status options.' }),
+    phase_id: t('automation.actionInput.dependencyHints.projectStatusPhase', { defaultValue: 'Choose a fixed phase first to load status options.' }),
+    target_project_id: t('automation.actionInput.dependencyHints.projectStatusTargetProject', { defaultValue: 'Choose a fixed project first to load status options.' }),
+    target_phase_id: t('automation.actionInput.dependencyHints.projectStatusTargetPhase', { defaultValue: 'Choose a fixed phase first to load status options.' }),
+    'filters.project_id': t('automation.actionInput.dependencyHints.projectStatusFilterProject', { defaultValue: 'Choose a fixed project first to load status options.' }),
+    'filters.phase_id': t('automation.actionInput.dependencyHints.projectStatusFilterPhase', { defaultValue: 'Choose a fixed phase first to load status options.' }),
   },
 });
 
@@ -335,6 +337,7 @@ const mapTicketFieldOptions = (
       return ticketOptions.priorities.map((priority) => ({
         value: priority.id,
         label: priority.name,
+        isFromItilStandard: priority.is_from_itil_standard ?? null,
       }));
     case 'ticket-category':
     case 'ticket-subcategory':
@@ -428,7 +431,8 @@ const mapWorkflowPickerOptions = (
 const filterWorkflowPickerOptions = (
   kind: string,
   options: WorkflowPickerOption[],
-  dependencies: DependencyResolution[]
+  dependencies: DependencyResolution[],
+  data: WorkflowPickerData
 ): WorkflowPickerOption[] => {
   const dependencyValues = new Map(
     dependencies
@@ -448,6 +452,18 @@ const filterWorkflowPickerOptions = (
       return clientId
         ? options.filter((option) => option.clientId === clientId)
         : options;
+    }
+    case 'ticket-priority': {
+      // R3/F093: with a board fixed, the picker offers only the priorities of that board's
+      // family — the same rule the server applies on the write. With no fixed board (a condition
+      // comparing a ticket's priority, an expression-bound board) every priority stays listed.
+      const boardId = dependencyValues.get('board_id');
+      if (!boardId) return options;
+      const board = data.ticketOptions?.boards.find((candidate) => candidate.id === boardId);
+      if (!board) return options;
+      return options.filter(
+        (option) => Boolean(option.isFromItilStandard) === (board.priority_type === 'itil')
+      );
     }
     case 'ticket-category': {
       const boardId = dependencyValues.get('board_id');
@@ -792,7 +808,7 @@ const renderDedicatedPicker = ({
           onSelect={(nextValue) => onChange(nextValue)}
           filterState="active"
           onFilterStateChange={() => {}}
-          placeholder={field.editor?.fixedValueHint?.trim() ?? field.picker?.fixedValueHint?.trim() ?? t('automation.actionInput.fallbacks.selectBoard', { defaultValue: 'Select Board' })}
+          placeholder={field.editor?.fixedValueHint?.trim() ?? field.picker?.fixedValueHint?.trim() ?? t('automation.actionInput.fallbacks.selectBoard', { defaultValue: 'Select board' })}
         />
       );
     }
@@ -807,7 +823,7 @@ const renderDedicatedPicker = ({
           onFilterStateChange={() => {}}
           clientTypeFilter="all"
           onClientTypeFilterChange={() => {}}
-          placeholder={field.editor?.fixedValueHint?.trim() ?? field.picker?.fixedValueHint?.trim() ?? t('automation.actionInput.fallbacks.selectClient', { defaultValue: 'Select Client' })}
+          placeholder={field.editor?.fixedValueHint?.trim() ?? field.picker?.fixedValueHint?.trim() ?? t('automation.actionInput.fallbacks.selectClient', { defaultValue: 'Select client' })}
         />
       );
     }
@@ -820,7 +836,7 @@ const renderDedicatedPicker = ({
           onValueChange={(nextValue) => onChange(nextValue || null)}
           clientId={getResolvedDependencyValue(dependencyResolutions, 'client_id')}
           label={field.name.replace(/_/g, ' ')}
-          placeholder={field.editor?.fixedValueHint?.trim() ?? field.picker?.fixedValueHint?.trim() ?? t('automation.actionInput.fallbacks.selectContact', { defaultValue: 'Select Contact' })}
+          placeholder={field.editor?.fixedValueHint?.trim() ?? field.picker?.fixedValueHint?.trim() ?? t('automation.actionInput.fallbacks.selectContact', { defaultValue: 'Select contact' })}
         />
       );
     case 'user':
@@ -833,7 +849,7 @@ const renderDedicatedPicker = ({
           users={data.users}
           userTypeFilter="internal"
           getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
-          placeholder={field.editor?.fixedValueHint?.trim() ?? field.picker?.fixedValueHint?.trim() ?? t('automation.actionInput.fallbacks.selectUser', { defaultValue: 'Select User' })}
+          placeholder={field.editor?.fixedValueHint?.trim() ?? field.picker?.fixedValueHint?.trim() ?? t('automation.actionInput.fallbacks.selectUser', { defaultValue: 'Select user' })}
           buttonWidth="full"
         />
       );
@@ -850,7 +866,7 @@ const renderDedicatedPicker = ({
           userTypeFilter="internal"
           getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
           getTeamAvatarUrlsBatch={getTeamAvatarUrlsBatchAction}
-          placeholder={field.editor?.fixedValueHint?.trim() ?? field.picker?.fixedValueHint?.trim() ?? t('automation.actionInput.fallbacks.selectUserOrTeam', { defaultValue: 'Select User or Team' })}
+          placeholder={field.editor?.fixedValueHint?.trim() ?? field.picker?.fixedValueHint?.trim() ?? t('automation.actionInput.fallbacks.selectUserOrTeam', { defaultValue: 'Select user or team' })}
           buttonWidth="full"
         />
       );
@@ -922,7 +938,7 @@ export const WorkflowActionInputFixedPicker: React.FC<{
   }, [data, pickerKind]);
   const filteredOptions = useMemo(() => {
     if (!pickerKind) return [];
-    return filterWorkflowPickerOptions(pickerKind, baseOptions, dependencyResolutions);
+    return filterWorkflowPickerOptions(pickerKind, baseOptions, dependencyResolutions, data);
   }, [baseOptions, dependencyResolutions, pickerKind]);
   const pickerOptions = useMemo(() => {
     return appendCurrentValueOption(filteredOptions, value);

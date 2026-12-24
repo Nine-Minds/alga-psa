@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { Plus, Trash2 } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -169,9 +170,13 @@ export default function OpportunityStepTemplatesSettings() {
             {t('opportunities.settings.stepTemplatesBlank', 'Name every step, or remove the empty rows, before saving.')}
           </p>
         ) : null}
-        <Button id="opportunity-step-template-save" size="sm" onClick={save} disabled={saving}>
-          {t('common.saveChanges', 'Save changes')}
-        </Button>
+        <FormActions
+          id="opportunity-step-template"
+          mode="edit"
+          isSaving={saving}
+          onSave={save}
+          size="sm"
+        />
       </div>
     </div>
   );

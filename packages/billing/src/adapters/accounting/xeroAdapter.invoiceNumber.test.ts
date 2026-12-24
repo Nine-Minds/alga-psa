@@ -171,12 +171,14 @@ beforeEach(() => {
 describe('XeroAdapter invoice payload number vs reference', () => {
   it('keeps invoiceNumber plain while reference carries the PO', async () => {
     const invoice = await invoicePayload('INV-000123', '4567');
+    expect(invoice.dueDate).toBe('2026-02-04');
     expect(invoice.invoiceNumber).toBe('INV-000123');
     expect(invoice.reference).toBe('INV-000123 | PO 4567');
   });
 
   it('uses the plain number for both when there is no PO', async () => {
     const invoice = await invoicePayload('INV-000123', null);
+    expect(invoice.dueDate).toBe('2026-02-04');
     expect(invoice.invoiceNumber).toBe('INV-000123');
     expect(invoice.reference).toBe('INV-000123');
   });

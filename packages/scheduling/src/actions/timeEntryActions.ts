@@ -1,6 +1,6 @@
-'use server'
-
-// Import and re-export async functions explicitly to comply with 'use server'
+// The defining modules own their 'use server' boundaries. Keep this facade a
+// plain re-export so Next uses each action's original server reference instead
+// of registering a second reference for the same function.
 
 import { getClientIdForWorkItem } from './timeEntryHelpers';
 import {
@@ -14,6 +14,7 @@ import {
 import {
   fetchTimeEntriesForTimeSheet,
   saveTimeEntry,
+  logStopwatchSession,
   updateTimeEntryApprovalStatus,
   deleteTimeEntry,
   getTimeEntryById
@@ -33,6 +34,13 @@ import {
   fetchDefaultClientTaxRateInfoForWorkItem // Added export
 } from './timeEntryServices';
 import { resolveDefaultTicketTimeEntryService } from './timeEntryServiceDefaults';
+import {
+  bootstrapWorkItemTimeEntry,
+  type BootstrapWorkItemTimeEntryInput,
+  type BootstrapWorkItemTimeEntryResult,
+  type TimeEntryBootstrapCommercialData,
+  type TimeEntryBootstrapEligibleContractLine,
+} from './timeEntryBootstrapActions';
 
 export {
   getClientIdForWorkItem,
@@ -44,6 +52,7 @@ export {
   deleteTimeSheets,
   fetchTimeEntriesForTimeSheet,
   saveTimeEntry,
+  logStopwatchSession,
   updateTimeEntryApprovalStatus,
   deleteTimeEntry,
   getTimeEntryById,
@@ -57,7 +66,15 @@ export {
   fetchServicesForTimeEntry,
   fetchScheduleEntryForWorkItem,
   fetchDefaultClientTaxRateInfoForWorkItem, // Added export
-  resolveDefaultTicketTimeEntryService
+  resolveDefaultTicketTimeEntryService,
+  bootstrapWorkItemTimeEntry,
+};
+
+export type {
+  BootstrapWorkItemTimeEntryInput,
+  BootstrapWorkItemTimeEntryResult,
+  TimeEntryBootstrapCommercialData,
+  TimeEntryBootstrapEligibleContractLine,
 };
 
 // Note: Types and schemas previously re-exported from here must now be imported

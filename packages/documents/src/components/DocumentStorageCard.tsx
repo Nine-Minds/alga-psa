@@ -8,6 +8,7 @@ import Spinner from '@alga-psa/ui/components/Spinner';
 import { getDocumentPreview } from '../actions/documentActions';
 import { isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { getDocumentDownloadUrl, downloadDocument } from '@alga-psa/documents/lib/documentUtils';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
@@ -15,6 +16,7 @@ import {
     Trash2,
     FileText,
     Image,
+    ImagePlus,
     File,
     FileSpreadsheet,
     FileType,
@@ -192,7 +194,7 @@ function VideoModalComponent({ fileId, documentId, mimeType, fileName }: VideoMo
                     className="mb-2"
                 >
                     <Download className="w-4 h-4 mr-2" />
-                    {t('documents.downloadToPlay', 'Download to Play')}
+                    {t('documents.downloadToPlay', 'Download to play')}
                 </Button>
                 <div className="text-xs text-[rgb(var(--color-text-400))] mt-2">
                     {t('documents.videoDownloadInfo', "The video will be downloaded and can be played with your system's default video player")}
@@ -238,12 +240,15 @@ function VideoModalComponent({ fileId, documentId, mimeType, fileName }: VideoMo
                     size="sm"
                 >
                     <Download className="w-4 h-4 mr-2" />
-                    {t('documents.downloadVideo', 'Download Video')}
+                    {t('documents.downloadVideo', 'Download video')}
                 </Button>
             </div>
         </div>
     );
 }
+
+/** `chosen`: picked by a user; `default`: the picture because it is the oldest image; `available`: another image. */
+export type ProductImageCardState = 'chosen' | 'default' | 'available';
 
 export interface DocumentStorageCardProps {
     id: string;
@@ -258,6 +263,9 @@ export interface DocumentStorageCardProps {
     onToggleVisibility?: (document: IDocument, nextValue: boolean) => void | Promise<void>;
     isVisibilityUpdating?: boolean;
     onShare?: (document: IDocument) => void;
+    /** Set on the images of a product. */
+    productImage?: ProductImageCardState;
+    onUseAsProductImage?: (document: IDocument) => void | Promise<void>;
     onClick?: () => void;
     isContentDocument?: boolean;
     forceRefresh?: number; // Timestamp to trigger preview refresh
@@ -316,6 +324,8 @@ function DocumentStorageCardComponent({
     onToggleVisibility,
     isVisibilityUpdating = false,
     onShare,
+    productImage,
+    onUseAsProductImage,
     onClick,
     isContentDocument = false,
     forceRefresh
@@ -340,8 +350,8 @@ function DocumentStorageCardComponent({
     const documentName = document.document_name || t('documents.unnamed', 'Untitled');
     const isVideoDocument = Boolean(document.mime_type && document.mime_type.startsWith('video/'));
     const removeTitle = isVideoDocument
-        ? t('documents.removeVideoTitle', 'Detach Video')
-        : t('documents.removeTitle', 'Detach Document');
+        ? t('documents.removeVideoTitle', 'Detach video')
+        : t('documents.removeTitle', 'Detach document');
     const removeMessage = isVideoDocument
         ? t('documents.removeVideoMessage', {
             name: documentName,
@@ -621,7 +631,7 @@ function DocumentStorageCardComponent({
     };
 
     return (<>
-        <ReflectionContainer id={id} label={`Document Card - ${document.document_name}`}>
+        <ReflectionContainer id={id} label={`Document card - ${document.document_name}`}>
             <div
                 ref={cardRef}
                 className={`bg-[rgb(var(--color-card))] rounded-lg border border-[rgb(var(--color-border-200))] card-elevated p-4 h-full flex flex-col transition-all hover:border-[rgb(var(--color-border-300))] ${(isContentDocument || !document.file_id) ? 'cursor-pointer' : ''
@@ -664,6 +674,11 @@ function DocumentStorageCardComponent({
                                 <p className="mt-1 text-xs text-[rgb(var(--color-text-500))] truncate">
                                     Type: {document.type_name}
                                 </p>
+                            )}
+                            {(productImage === 'chosen' || productImage === 'default') && (
+                                <Badge variant="success" size="sm" className="mt-2">
+                                    {t('documents.productImage.current', 'Product image')}
+                                </Badge>
                             )}
                             {showVisibilityControls && (
                                 <div className="mt-2 flex items-center gap-2">
@@ -853,6 +868,24 @@ function DocumentStorageCardComponent({
                                 </Button>
                             </Tooltip>
                         )}
+                        {onUseAsProductImage && (productImage === 'available' || productImage === 'default') && (
+                            <Tooltip content={t('documents.productImage.use', 'Use as product image')}>
+                                <Button
+                                    id={`use-as-product-image-${document.document_id}-button`}
+                                    variant="ghost"
+                                    size="sm"
+                                    aria-label={t('documents.productImage.use', 'Use as product image')}
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        void onUseAsProductImage(document);
+                                    }}
+                                    disabled={isDeleteProcessing}
+                                    className="text-[rgb(var(--color-text-600))] hover:text-[rgb(var(--color-primary-600))] hover:bg-[rgb(var(--color-primary-500)/0.1)] p-1.5"
+                                >
+                                    <ImagePlus className="w-4 h-4" />
+                                </Button>
+                            </Tooltip>
+                        )}
                         {onShare && (
                             <Tooltip content={t('documents.share', 'Share')}>
                                 <Button
@@ -905,7 +938,7 @@ function DocumentStorageCardComponent({
                             </Tooltip>
                         )}
                         {onDelete && (
-                            <Tooltip content={t('documents.deletePermanently', 'Delete Permanently')}>
+                            <Tooltip content={t('documents.deletePermanently', 'Delete permanently')}>
                                 <Button
                                     id={`delete-document-${document.document_id}-button`}
                                     variant="ghost"
@@ -932,6 +965,10 @@ function DocumentStorageCardComponent({
             onClose={resetDeleteState}
             onConfirmDelete={confirmDelete}
             entityName={documentName}
+            confirmationMessage={productImage && t('documents.productImage.deleteMessage', {
+                defaultValue: 'Are you sure you want to delete "{{name}}"? This action cannot be undone. Quotes that already use this picture keep showing it.',
+                name: documentName
+            })}
             validationResult={deleteValidation}
             isValidating={isDeleteValidating}
             isDeleting={isDeleteProcessing}
@@ -1015,7 +1052,7 @@ function DocumentStorageCardComponent({
                                         className="mt-4"
                                     >
                                         <Download className="w-4 h-4 mr-2" />
-                                        {t('documents.downloadFile', 'Download File')}
+                                        {t('documents.downloadFile', 'Download file')}
                                     </Button>
                                 </div>
                             )}
@@ -1043,6 +1080,8 @@ const DocumentStorageCard = memo(DocumentStorageCardComponent, (prevProps, nextP
         prevProps.showMove === nextProps.showMove &&
         prevProps.isContentDocument === nextProps.isContentDocument &&
         prevProps.onShare === nextProps.onShare &&
+        prevProps.productImage === nextProps.productImage &&
+        prevProps.onUseAsProductImage === nextProps.onUseAsProductImage &&
         prevProps.showVisibilityControls === nextProps.showVisibilityControls &&
         prevProps.onToggleVisibility === nextProps.onToggleVisibility &&
         prevProps.isVisibilityUpdating === nextProps.isVisibilityUpdating &&

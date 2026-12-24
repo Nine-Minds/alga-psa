@@ -55,7 +55,7 @@ describe('AssetTypeBreakdownCard', () => {
     expect(screen.getByText('Workstation')).toBeTruthy();
     expect(screen.getByText('7')).toBeTruthy();
     expect(screen.getByText('3')).toBeTruthy();
-    expect(screen.getByText('Mystery Thing')).toBeTruthy();
+    expect(screen.getByText('Mystery thing')).toBeTruthy();
     expect(screen.queryByText('door_access')).toBeNull();
     expect(document.getElementById('asset-type-breakdown-door_access')).toBeTruthy();
   });

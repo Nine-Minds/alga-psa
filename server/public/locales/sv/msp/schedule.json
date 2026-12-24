@@ -75,6 +75,7 @@
       "loadPermissions": "Det gick inte att läsa in behörigheterna.",
       "loadCurrentUser": "Det gick inte att läsa in den aktuella användaren.",
       "unknown": "Ett okänt fel uppstod",
+      "deepLinkEntryUnavailable": "Det går inte att öppna den schemaposten. Den kan ha tagits bort, eller så saknar du åtkomst till den.",
       "deleteFailed": "Det gick inte att radera schemaposten",
       "deleteUnexpected": "Ett fel uppstod när schemaposten skulle raderas",
       "updateFailed": "Det gick inte att uppdatera schemaposten: {{error}}",
@@ -196,7 +197,6 @@
       }
     },
     "detail": {
-      "back": "← Tillbaka till listan",
       "title": "Förfrågans detaljer",
       "section": {
         "requestInformation": "Information om förfrågan"
@@ -411,8 +411,7 @@
       },
       "actions": {
         "save": "Spara bokningsbara tider",
-        "retry": "Försök igen",
-        "saving": "Sparar…"
+        "retry": "Försök igen"
       },
       "feedback": {
         "selectUserError": "Välj en användare",
@@ -572,8 +571,6 @@
         "placeholder": "00000000-0000-0000-0000-000000000000"
       },
       "actions": {
-        "save": "Spara",
-        "saving": "Sparar…",
         "verify": "Verifiera",
         "verifying": "Verifierar…",
         "openRunbook": "Öppna konfigurationsanvisningar"
@@ -639,7 +636,6 @@
     "actions": {
       "cancel": "Avbryt",
       "close": "Stäng",
-      "save": "Spara",
       "delete": "Radera post"
     },
     "workItem": {
@@ -840,9 +836,7 @@
       "description": "Ledig/upptagen visar bara när du är upptagen. Visa detaljer visar dina poster, utom de privata. Redigera låter dem dessutom lägga till och ändra poster för dig."
     },
     "actions": {
-      "cancel": "Avbryt",
-      "saving": "Sparar…",
-      "save": "Spara"
+      "cancel": "Avbryt"
     },
     "settings": {
       "title": "Kalenderdelning",

@@ -17,7 +17,7 @@ import type { InboundTicketDefaults, TicketFieldOptions } from '@alga-psa/types'
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { PrioritySelect } from '@alga-psa/ui/components';
 import UserPicker from '@alga-psa/ui/components/UserPicker';
-import { getAllPriorities } from '@alga-psa/reference-data/actions';
+import { getAllPriorities, getPrioritiesByBoardType } from '@alga-psa/reference-data/actions';
 import { getAllUsersBasic, getUserAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions';
 import type { IPriority } from '@alga-psa/types';
 import type { IUser } from '@shared/interfaces/user.interfaces';
@@ -73,6 +73,10 @@ export function InboundTicketDefaultsForm({
   const [error, setError] = useState<string | null>(null);
 
   const [priorities, setPriorities] = useState<IPriority[]>([]);
+  // The priorities the selected board offers (R3). `null` until a board is chosen, when the whole
+  // ticket list is shown — there is no board yet to fit, and the board is required to save.
+  const [boardPriorities, setBoardPriorities] = useState<IPriority[] | null>(null);
+  const [priorityWarning, setPriorityWarning] = useState<string | null>(null);
   const [usersWithRoles, setUsersWithRoles] = useState<IUser[]>([]);
   const [clientFilterState, setClientFilterState] = useState<'all' | 'active' | 'inactive'>('all');
   const [clientTypeFilter, setClientTypeFilter] = useState<'all' | 'company' | 'individual'>('all');
@@ -161,6 +165,76 @@ export function InboundTicketDefaultsForm({
       active = false;
     };
   }, [formData.board_id]);
+
+  /**
+   * A board offers one family of priorities (R3), and inbound email creates its tickets with the
+   * priority stored here, so a row holding the other family's priority makes every email land with
+   * the board's default instead. Load the board's own list, clear a selection the new board does
+   * not offer, and warn — rather than clear — when it is the stored value, so the admin can see
+   * what was configured before choosing again.
+   */
+  useEffect(() => {
+    let active = true;
+
+    const loadPrioritiesForBoard = async () => {
+      if (!formData.board_id) {
+        setBoardPriorities(null);
+        setPriorityWarning(null);
+        return;
+      }
+
+      try {
+        const offered = (await getPrioritiesByBoardType(formData.board_id, 'ticket')) as IPriority[];
+        if (!active) return;
+        setBoardPriorities(offered || []);
+      } catch (_err) {
+        if (!active) return;
+        // Keep the list empty rather than offering priorities the board may refuse.
+        setBoardPriorities([]);
+      }
+    };
+
+    loadPrioritiesForBoard();
+
+    return () => {
+      active = false;
+    };
+  }, [formData.board_id]);
+
+  useEffect(() => {
+    if (!formData.board_id || boardPriorities === null) {
+      setPriorityWarning(null);
+      return;
+    }
+    if (!formData.priority_id || boardPriorities.some((priority) => priority.priority_id === formData.priority_id)) {
+      setPriorityWarning(null);
+      return;
+    }
+
+    const isStoredValue =
+      Boolean(defaults) &&
+      defaults?.board_id === formData.board_id &&
+      defaults?.priority_id === formData.priority_id;
+
+    if (!isStoredValue) {
+      setPriorityWarning(null);
+      setFormData(prev => (prev.priority_id ? { ...prev, priority_id: '' } : prev));
+      return;
+    }
+
+    const stillExists = priorities.some((priority) => priority.priority_id === formData.priority_id);
+    setPriorityWarning(
+      stillExists
+        ? t('inboundDefaultsForm.validation.priorityBoardMismatch', {
+            defaultValue:
+              'The saved priority is not one this board offers, so emails use the board’s default priority. Choose a priority for this board.',
+          })
+        : t('inboundDefaultsForm.validation.priorityMissing', {
+            defaultValue:
+              'The saved priority no longer exists, so emails use the board’s default priority. Choose a priority for this board.',
+          })
+    );
+  }, [formData.board_id, formData.priority_id, boardPriorities, priorities, defaults, t]);
 
   // Populate form when editing
   useEffect(() => {
@@ -340,7 +414,7 @@ export function InboundTicketDefaultsForm({
       <div className="grid grid-cols-2 gap-4">
         <div>
           <Label htmlFor="short_name">{t('inboundDefaultsForm.fields.shortName.label', {
-            defaultValue: 'Short Name *',
+            defaultValue: 'Short name *',
           })}</Label>
           <Input
             id="short_name"
@@ -360,14 +434,14 @@ export function InboundTicketDefaultsForm({
 
         <div>
           <Label htmlFor="display_name">{t('inboundDefaultsForm.fields.displayName.label', {
-            defaultValue: 'Display Name *',
+            defaultValue: 'Display name *',
           })}</Label>
           <Input
             id="display_name"
             value={formData.display_name}
             onChange={(e) => setFormData(prev => ({ ...prev, display_name: e.target.value }))}
             placeholder={t('inboundDefaultsForm.fields.displayName.placeholder', {
-              defaultValue: 'General Email Support',
+              defaultValue: 'General email support',
             })}
             required
           />
@@ -403,7 +477,7 @@ export function InboundTicketDefaultsForm({
       {/* Ticket Defaults */}
       <div className="border-t pt-6">
         <h4 className="text-lg font-medium mb-4">{t('inboundDefaultsForm.section.ticketDefaults', {
-          defaultValue: 'Ticket Defaults',
+          defaultValue: 'Ticket defaults',
         })}</h4>
         
         <div className="grid grid-cols-2 gap-4">
@@ -423,7 +497,7 @@ export function InboundTicketDefaultsForm({
                 })}` : ''),
               }))}
               placeholder={t('inboundDefaultsForm.fields.board.placeholder', {
-                defaultValue: 'Select Board',
+                defaultValue: 'Select board',
               })}
             />
           </div>
@@ -467,15 +541,20 @@ export function InboundTicketDefaultsForm({
               id="priority_id"
               value={formData.priority_id}
               onValueChange={(value) => handleDefaultChange('priority_id', value)}
-              options={priorities.map(p => ({ 
-                value: p.priority_id, 
-                label: p.priority_name, 
-                color: p.color 
+              options={(boardPriorities ?? priorities).map(p => ({
+                value: p.priority_id,
+                label: p.priority_name,
+                color: p.color
               }))}
               placeholder={t('inboundDefaultsForm.fields.priority.placeholder', {
                 defaultValue: 'Select priority',
               })}
             />
+            {priorityWarning && (
+              <p id="priority-board-mismatch-warning" className="text-xs text-warning mt-1">
+                {priorityWarning}
+              </p>
+            )}
           </div>
 
           {/* Optional Fields */}
@@ -492,7 +571,7 @@ export function InboundTicketDefaultsForm({
               clientTypeFilter={clientTypeFilter}
               onClientTypeFilterChange={setClientTypeFilter}
               placeholder={t('inboundDefaultsForm.fields.client.placeholder', {
-                defaultValue: 'Select Client',
+                defaultValue: 'Select client',
               })}
             />
             <p className="text-xs text-muted-foreground mt-1">
@@ -574,7 +653,7 @@ export function InboundTicketDefaultsForm({
 
           <div>
             <Label htmlFor="entered_by">{t('inboundDefaultsForm.fields.enteredBy.label', {
-              defaultValue: 'Entered By',
+              defaultValue: 'Entered by',
             })}</Label>
             <UserPicker
               label={undefined}
@@ -619,10 +698,10 @@ export function InboundTicketDefaultsForm({
           ) : (
             defaults
               ? t('inboundDefaultsForm.actions.update', {
-                defaultValue: 'Update Defaults',
+                defaultValue: 'Update defaults',
               })
               : t('inboundDefaultsForm.actions.create', {
-                defaultValue: 'Create Defaults',
+                defaultValue: 'Create defaults',
               })
           )}
         </Button>

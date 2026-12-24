@@ -1,4 +1,5 @@
 import { createTenantKnex, runWithTenant } from '@/lib/db';
+import { addUserRoles } from '@alga-psa/db';
 import { upsertOAuthAccountLink } from '@ee/lib/auth/oauthAccountLinks';
 import type { EntraSyncUser } from './types';
 import {
@@ -10,6 +11,7 @@ export async function workflowCreateOrLinkClientPortalUser(params: {
   tenantId: string;
   clientId: string;
   managedTenantId: string | null;
+  mappingId?: string | null;
   contactNameId: string;
   defaultRoleName?: string;
   user: EntraSyncUser;
@@ -19,6 +21,7 @@ export async function workflowCreateOrLinkClientPortalUser(params: {
       tenantId: params.tenantId,
       clientId: params.clientId,
       managedTenantId: params.managedTenantId,
+      mappingId: params.mappingId ?? null,
       contactNameId: params.contactNameId,
       defaultRoleName: params.defaultRoleName || 'User',
     },
@@ -50,11 +53,9 @@ export async function workflowAssignClientPortalRole(params: {
         return { assigned: false, roleId };
       }
 
-      await trx('user_roles').insert({
-        tenant: params.tenantId,
-        user_id: params.userId,
-        role_id: roleId,
-      });
+      // Re-derives the linked contact's portal-admin flag from the role set.
+      // LEVERAGE: pattern user-roles-write — every user_roles writer goes through @alga-psa/db
+      await addUserRoles(trx, params.tenantId, params.userId, [roleId]);
       return { assigned: true, roleId };
     });
   });
@@ -65,6 +66,8 @@ export async function workflowUpsertMicrosoftOAuthLink(params: {
   userId: string;
   entraObjectId: string;
   entraTenantId: string;
+  clientId?: string | null;
+  mappingId?: string | null;
   managedTenantId?: string | null;
   email?: string | null;
 }): Promise<void> {
@@ -76,6 +79,8 @@ export async function workflowUpsertMicrosoftOAuthLink(params: {
     providerEmail: params.email || null,
     metadata: {
       source: 'workflow_managed_entra',
+      ...(params.clientId ? { clientId: params.clientId } : {}),
+      ...(params.mappingId ? { mappingId: params.mappingId } : {}),
       entraTenantId: params.entraTenantId,
       managedTenantId: params.managedTenantId || null,
     },
@@ -90,31 +95,96 @@ function parseMetadata(value: unknown): Record<string, any> {
   return value as Record<string, any>;
 }
 
+function normalizeOptionalId(value: unknown): string | null {
+  if (typeof value !== 'string') {
+    return null;
+  }
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
 export async function workflowSetEntraManagedPortalAccessState(params: {
   tenantId: string;
   entraTenantId: string;
   entraObjectId: string;
+  clientId?: string | null;
+  contactNameId?: string | null;
   active: boolean;
   reason: string;
 }): Promise<{ outcome: 'none' | 'deactivated' | 'reactivated' }> {
+  const expectedClientId = normalizeOptionalId(params.clientId);
+  const expectedContactId = normalizeOptionalId(params.contactNameId);
+
   return runWithTenant(params.tenantId, async () => {
     const { knex } = await createTenantKnex();
     return knex.transaction(async (trx) => {
-      const existing = await trx('users')
+      const existingQuery = trx('users')
         .where({
           tenant: params.tenantId,
           user_type: 'client',
         })
         .andWhereRaw("client_portal_entra_metadata->>'managed' = 'true'")
-        .andWhereRaw("client_portal_entra_metadata->>'entraTenantId' = ?", [params.entraTenantId])
-        .andWhereRaw("client_portal_entra_metadata->>'entraObjectId' = ?", [params.entraObjectId])
-        .first(['user_id', 'is_inactive', 'client_portal_entra_metadata']);
+        .andWhereRaw("lower(client_portal_entra_metadata->>'entraTenantId') = lower(?)", [
+          params.entraTenantId,
+        ])
+        .andWhereRaw("lower(client_portal_entra_metadata->>'entraObjectId') = lower(?)", [
+          params.entraObjectId,
+        ]);
+
+      if (expectedClientId || expectedContactId) {
+        existingQuery.andWhereRaw(
+          `(
+            (COALESCE(client_portal_entra_metadata->>'clientId', '') = ? AND ? <> '')
+            OR (
+              COALESCE(client_portal_entra_metadata->>'clientId', '') = ''
+              AND (
+                (? <> '' AND contact_id::text = ?)
+                OR (
+                  ? = ''
+                  AND (
+                    contact_id IS NULL
+                    OR EXISTS (
+                      SELECT 1 FROM contacts c
+                      WHERE c.tenant = users.tenant
+                        AND c.contact_name_id = users.contact_id
+                        AND c.client_id::text = ?
+                    )
+                  )
+                )
+              )
+            )
+          )`,
+          [
+            expectedClientId ?? '',
+            expectedClientId ?? '',
+            expectedContactId ?? '',
+            expectedContactId ?? '',
+            expectedContactId ?? '',
+            expectedClientId ?? '',
+          ]
+        );
+      }
+
+      const existing = await existingQuery.first([
+        'user_id',
+        'contact_id',
+        'is_inactive',
+        'client_portal_entra_metadata',
+      ]);
 
       if (!existing?.user_id) {
         return { outcome: 'none' as const };
       }
 
       const metadata = parseMetadata(existing.client_portal_entra_metadata);
+      const metadataClientId = normalizeOptionalId(metadata.clientId);
+      const rowContactId = normalizeOptionalId(existing.contact_id);
+      if (expectedClientId && metadataClientId && metadataClientId !== expectedClientId) {
+        return { outcome: 'none' as const };
+      }
+      if (expectedContactId && rowContactId && rowContactId !== expectedContactId) {
+        return { outcome: 'none' as const };
+      }
       if (!params.active) {
         if (existing.is_inactive) {
           return { outcome: 'none' as const };

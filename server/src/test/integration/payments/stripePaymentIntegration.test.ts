@@ -1126,7 +1126,6 @@ describe('Stripe Payment Integration - Vulnerability Tests', () => {
       expect(functionMatch).not.toBeNull();
 
       // Check if sessionId is actually used in the function body
-      // Extract function body (simplified - look for sessionId usage after declaration)
       const functionStart = sourceCode.indexOf('export const verifyClientPortalPayment');
       expect(functionStart).toBeGreaterThanOrEqual(0);
       // The whole function: up to the next top-level export (a fixed-size window
@@ -1136,6 +1135,7 @@ describe('Stripe Payment Integration - Vulnerability Tests', () => {
 
       // Count occurrences of sessionId (excluding the parameter declaration)
       const paramDeclaration = functionBody.indexOf('sessionId: string');
+      expect(paramDeclaration).toBeGreaterThanOrEqual(0);
       const afterParam = functionBody.slice(paramDeclaration + 20);
 
       // BUG: sessionId should be used to verify the specific Stripe session

@@ -11,7 +11,7 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
-import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Switch } from '@alga-psa/ui/components/Switch';
@@ -100,14 +100,14 @@ export function TaxRegionDialog({ isOpen, region, onClose, onSaved }: TaxRegionD
       isOpen={isOpen}
       onClose={onClose}
       title={isEditing
-        ? t('tax.regions.dialog.editTitle', { defaultValue: 'Edit Tax Region' })
-        : t('tax.regions.dialog.addTitle', { defaultValue: 'Add New Tax Region' })}
+        ? t('tax.regions.dialog.editTitle', { defaultValue: 'Edit tax region' })
+        : t('tax.regions.dialog.addTitle', { defaultValue: 'Add new tax region' })}
       id="tax-region-dialog"
     >
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 py-4" id="tax-region-form">
         <div className="space-y-1">
           <Label htmlFor="tax-region-code-field">
-            {t('tax.regions.fields.code.label', { defaultValue: 'Region Code' })}
+            {t('tax.regions.fields.code.label', { defaultValue: 'Region code' })}
           </Label>
           <Input
             id="tax-region-code-field"
@@ -131,7 +131,7 @@ export function TaxRegionDialog({ isOpen, region, onClose, onSaved }: TaxRegionD
 
         <div className="space-y-1">
           <Label htmlFor="tax-region-name-field">
-            {t('tax.regions.fields.name.label', { defaultValue: 'Region Name' })}
+            {t('tax.regions.fields.name.label', { defaultValue: 'Region name' })}
           </Label>
           <Input
             id="tax-region-name-field"
@@ -166,16 +166,15 @@ export function TaxRegionDialog({ isOpen, region, onClose, onSaved }: TaxRegionD
           )}
         />
 
-        <div className="flex justify-end space-x-2 pt-4">
-          <Button type="button" variant="outline" onClick={onClose} id="tax-region-dialog-cancel-button">
-            {t('tax.regions.actions.cancel', { defaultValue: 'Cancel' })}
-          </Button>
-          <Button type="submit" disabled={isSubmitting} id="tax-region-dialog-save-button">
-            {isSubmitting
-              ? t('tax.regions.actions.saving', { defaultValue: 'Saving...' })
-              : t('tax.regions.actions.save', { defaultValue: 'Save Changes' })}
-          </Button>
-        </div>
+        <FormActions
+          id="tax-region-dialog"
+          cancelId="tax-region-dialog-cancel-button"
+          saveId="tax-region-dialog-save-button"
+          mode={isEditing ? 'edit' : 'create'}
+          isSaving={isSubmitting}
+          onCancel={onClose}
+          className="pt-4"
+        />
       </form>
     </GenericDialog>
   );

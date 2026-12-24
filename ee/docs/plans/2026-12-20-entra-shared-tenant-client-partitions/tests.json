@@ -1,0 +1,219 @@
+[
+  {
+    "id": "T001",
+    "featureIds": [
+      "F001",
+      "F002",
+      "F004",
+      "F007",
+      "F046"
+    ],
+    "description": "Upgrade a populated single-client database on PostgreSQL and Citus. Compare pre/post links, settings and suggestions. Run the original sync unchanged before opening shared writes.",
+    "implemented": false
+  },
+  {
+    "id": "T002",
+    "featureIds": [
+      "F001",
+      "F003",
+      "F006"
+    ],
+    "description": "On migrated databases insert four distinct active clients and inactive history. Reject duplicate active pairs and duplicate pending suggestions. Refuse downgrade with siblings, then verify an eligible downgrade.",
+    "implemented": false
+  },
+  {
+    "id": "T003",
+    "featureIds": [
+      "F004",
+      "F005",
+      "F006",
+      "F007",
+      "F044"
+    ],
+    "description": "Submit incomplete sibling configurations, duplicate clients, a foreign client and a foreign group through the API. Race two valid edits. Verify atomic rejection of stale changes and round-trip explicit false.",
+    "implemented": true
+  },
+  {
+    "id": "T004",
+    "featureIds": [
+      "F008",
+      "F021",
+      "F030"
+    ],
+    "description": "Remap and unmap one sibling with live links. Verify explicit reconciliation, unchanged other rows and jobs, no implicit departures or expansion, and rejection of an obsolete queue action.",
+    "implemented": true
+  },
+  {
+    "id": "T005",
+    "featureIds": [
+      "F009",
+      "F010",
+      "F011",
+      "F012",
+      "F013",
+      "F014"
+    ],
+    "description": "Run table-driven resolver cases for renamed groups, paginated memberships, exact mail and UPN domains, suffix lookalikes, case, missing attributes, company and department, exclusion precedence and shuffled row order.",
+    "implemented": false
+  },
+  {
+    "id": "T006",
+    "featureIds": [
+      "F010",
+      "F015",
+      "F016",
+      "F017",
+      "F021",
+      "F027"
+    ],
+    "description": "Simulate a missing Graph page, failed group read and incomplete delta. Assert zero inferred departures. Repeat with confirmed disabled and deleted users outside their old groups and a protected mailbox.",
+    "implemented": false
+  },
+  {
+    "id": "T007",
+    "featureIds": [
+      "F014",
+      "F015",
+      "F018",
+      "F019",
+      "F020"
+    ],
+    "description": "Read license holders without creating contacts. Compare clients for duplicate SKU entries, overlap, exclusions, no match, an incomplete snapshot and a move. Assert one owner per SKU, explicit uncertainty and no profile or billing writes.",
+    "implemented": true
+  },
+  {
+    "id": "T008",
+    "featureIds": [
+      "F007",
+      "F009",
+      "F014",
+      "F021",
+      "F022",
+      "F032",
+      "F033",
+      "F040",
+      "F041",
+      "F043",
+      "F046"
+    ],
+    "description": "In the EE UI map four clients to one simulated directory, save and reload. Verify display names and counts. Compare dry run, initial, targeted and scheduled sync results and sign in a Microsoft user from each client.",
+    "implemented": false
+  },
+  {
+    "id": "T009",
+    "featureIds": [
+      "F015",
+      "F021",
+      "F029",
+      "F030",
+      "F041",
+      "F042"
+    ],
+    "description": "Preview overlap with a prior owner. Compare database state before and after preview. Run twice to produce one queue item and no link changes. Correct the rules and verify the case clears.",
+    "implemented": true
+  },
+  {
+    "id": "T010",
+    "featureIds": [
+      "F022",
+      "F023",
+      "F024",
+      "F030"
+    ],
+    "description": "Seed matching emails in siblings and ambiguous local contacts. Verify local-only matching, rejection of a foreign queue target and an email rename that preserves the verified link and manual fields.",
+    "implemented": true
+  },
+  {
+    "id": "T011",
+    "featureIds": [
+      "F021",
+      "F024",
+      "F025",
+      "F031"
+    ],
+    "description": "Race A and B sync workers with an outdated mapping revision. Replay after a simulated mid-transfer failure. Verify one current link, no concurrent access, preserved ticket history and idempotent recovery.",
+    "implemented": true
+  },
+  {
+    "id": "T012",
+    "featureIds": [
+      "F004",
+      "F025",
+      "F026",
+      "F027",
+      "F028"
+    ],
+    "description": "Run A-to-B moves, unmatched exclusions, returns and confirmed leavers with inherited true and explicit false. Inspect both contacts and unrelated links after each run.",
+    "implemented": true
+  },
+  {
+    "id": "T013",
+    "featureIds": [
+      "F025",
+      "F032",
+      "F033",
+      "F034",
+      "F035"
+    ],
+    "description": "Move a Microsoft user with an existing account and the same email. Test entitled and denied destinations with distinct roles, workflows and profile restrictions. Verify old-session denial and correct new sign-in when entitled.",
+    "implemented": false
+  },
+  {
+    "id": "T014",
+    "featureIds": [
+      "F032",
+      "F033",
+      "F035",
+      "F039"
+    ],
+    "description": "Exercise portal invitation and automatic provisioning with an existing internal technician email and conflicting OAuth link. Expect a visible conflict, unchanged internal roles and no misdirected sign-in.",
+    "implemented": true
+  },
+  {
+    "id": "T015",
+    "featureIds": [
+      "F025",
+      "F026",
+      "F027",
+      "F031",
+      "F036",
+      "F037",
+      "F039",
+      "F041"
+    ],
+    "description": "Preview then apply departures and transfers for an invited technician and an active seat. Attempt acceptance and the next authorized read after revocation. Replay without releasing capacity twice or creating a destination seat.",
+    "implemented": true
+  },
+  {
+    "id": "T016",
+    "featureIds": [
+      "F028",
+      "F029",
+      "F038",
+      "F039"
+    ],
+    "description": "Run overlap, join and return with a legacy seat lacking a contact link. Verify review instead of email-based changes, no restored grants and no mutation of unrelated seats, MSP accounts or workspaces.",
+    "implemented": true
+  },
+  {
+    "id": "T017",
+    "featureIds": [
+      "F016",
+      "F019",
+      "F024",
+      "F027",
+      "F044"
+    ],
+    "description": "Exercise unauthorized API reads and writes and two PSA tenants sharing external IDs. Verify separated projections and deactivation, including a failed read in only one tenant.",
+    "implemented": false
+  },
+  {
+    "id": "T018",
+    "featureIds": [
+      "F045",
+      "F046"
+    ],
+    "description": "Exercise the existing single-client path with shared writes unavailable, then the enabled EE flow. If a shared interface changes, build CE and exercise its inert integration route with no EE side effects.",
+    "implemented": false
+  }
+]

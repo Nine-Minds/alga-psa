@@ -4,16 +4,23 @@
       "fields": {
         "assignee": "Assignee",
         "description": "Description",
-        "dueDate": "Due Date",
-        "estimatedHours": "Estimated Hours",
+        "dueDate": "Due date",
+        "estimatedHours": "Estimated hours",
         "phase": "Phase",
         "status": "Status",
-        "wbsCode": "WBS Code"
+        "wbsCode": "WBS code"
       }
     }
   },
   "errors": {
+    "taskImport": {
+      "unexpected": "The task could not be created. Please try again.",
+      "rowFailed": "Failed to create task \"{{taskName}}\" (row {{row}}): {{error}}",
+      "taskFailed": "Failed to create task \"{{taskName}}\": {{error}}",
+      "imageUnavailable": "A description image is no longer available"
+    },
     "permissions": {
+      "descriptionImages": "Permission denied: You cannot use these task description images.",
       "createProject": "Permission denied: Cannot create project",
       "readProject": "Permission denied: Cannot read project",
       "updateProject": "Permission denied: Cannot update project",

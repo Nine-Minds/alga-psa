@@ -11,7 +11,8 @@
       "oneTime": "Eenmalig",
       "other": "Overig",
       "quarterly": "Per kwartaal",
-      "semiAnnually": "Halfjaarlijks"
+      "semiAnnually": "Halfjaarlijks",
+      "weekly": "Wekelijks"
     },
     "cadenceTotal": "Totaal {{cadence}}",
     "currency": "Valuta",
@@ -28,6 +29,19 @@
     "invoiceNumber": "Factuurnr.",
     "invoiceTitle": "FACTUUR",
     "issueDate": "Factuurdatum",
+    "licenceBreakdown": {
+      "title": "Licentiespecificatie",
+      "billingPeriod": "Factureringsperiode",
+      "product": "Product",
+      "serviceDates": "Servicedatums",
+      "quantity": "Aantal",
+      "unitPrice": "Stukprijs",
+      "amount": "Bedrag",
+      "adjustment": "Tussentijdse aanpassing",
+      "prorated": "Naar rato",
+      "proratedDays": "Naar rato · {{coveredDays}}/{{periodDays}} dagen",
+      "subtotal": "Subtotaal licentiespecificatie"
+    },
     "locationSubtotal": "Subtotaal locatie",
     "unassignedLocation": "Hele offerte",
     "monthly": "Maandelijks",
@@ -68,7 +82,8 @@
       "methods": {
         "emailLink": "Link per e-mail",
         "portal": "Klantenportaal",
-        "msp": "Vastgelegd door MSP"
+        "msp": "Vastgelegd door MSP",
+        "external": "Externe bestelling"
       }
     },
     "quoteNumber": "Offertenr.",
@@ -141,7 +156,31 @@
     "replacementSerial": "Serienummer vervanging",
     "shipping": "Verzending",
     "returnBy": "Retour vóór",
-    "returnShipTo": "Retour verzenden naar"
+    "returnShipTo": "Retour verzenden naar",
+    "yes": "Ja",
+    "no": "Nee",
+    "worksheet": {
+      "ticketNumber": "Ticketnr.",
+      "customer": "Klant",
+      "assetTag": "Assettag",
+      "serial": "Serienummer",
+      "custodyLocation": "Bewaarlocatie",
+      "nextAction": "Volgende actie",
+      "assetSpecifications": "Assetspecificaties",
+      "ticketDetails": "Ticketdetails",
+      "imageNotIncluded": "[Afbeelding niet opgenomen]",
+      "imageNotIncludedNamed": "[Afbeelding niet opgenomen: {{name}}]",
+      "assetName": "Naam",
+      "make": "Merk",
+      "model": "Model",
+      "os": "Besturingssysteem",
+      "cpu": "Processor",
+      "ram": "Werkgeheugen",
+      "storage": "Opslag",
+      "cpuCoreCount_one": "{{count}} kern",
+      "cpuCoreCount_other": "{{count}} kernen",
+      "cpuCoreCount_many": "{{count}} kernen"
+    }
   },
   "errors": {
     "permissions": {
@@ -182,6 +221,9 @@
       "typeNotAllowed": "Dit bestandstype is niet toegestaan.",
       "contentMismatch": "De inhoud van dit bestand komt niet overeen met het bestandstype, dus het is niet geüpload. Controleer of u het juiste bestand hebt gekozen.",
       "sessionRequired": "Uw sessie is vereist om documenten te uploaden. Meld u opnieuw aan."
+    },
+    "productImage": {
+      "notAnImage": "Alleen een JPEG, PNG of een andere leesbare afbeelding kan de productafbeelding zijn."
     }
   },
   "time": {

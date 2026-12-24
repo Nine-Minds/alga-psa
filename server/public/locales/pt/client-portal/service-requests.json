@@ -17,7 +17,27 @@
     "datePlaceholder": "Selecione a data",
     "optionLabel": "Opção {{index}}",
     "submit": "Enviar solicitação",
-    "requiredField": "Este campo é obrigatório."
+    "requiredField": "Este campo é obrigatório.",
+    "validation": {
+      "type": "Esta resposta não tem o formato esperado.",
+      "pattern": "Esta resposta não tem o formato esperado.",
+      "minLength": "Use pelo menos {{minLength}} caracteres.",
+      "maxLength": "Use {{maxLength}} caracteres ou menos.",
+      "min": "Informe {{min}} ou mais.",
+      "max": "Informe {{max}} ou menos.",
+      "minDate": "Escolha {{minDate}} ou depois.",
+      "maxDate": "Escolha {{maxDate}} ou antes.",
+      "minSelected": "Escolha pelo menos {{minSelected}}.",
+      "maxSelected": "Escolha no máximo {{maxSelected}}.",
+      "equipment": "Este item já não está disponível para pedido."
+    },
+    "unsupportedField": "Esta pergunta não está disponível.",
+    "equipment": {
+      "none": "Não há nada disponível para pedir.",
+      "available": "Disponível",
+      "unavailable": "Indisponível",
+      "availableCount": "{{quantity}} disponíveis"
+    }
   },
   "myRequests": {
     "title": "Minhas solicitações",
@@ -35,12 +55,12 @@
     "statuses": {
       "pending": "Pendente",
       "succeeded": "Sucesso",
-      "failed": "Fracassado"
+      "failed": "Fracassado",
+      "cancelled": "Cancelada"
     },
     "noTicket": "Sem ticket"
   },
   "submissionDetail": {
-    "backToMyRequests": "Voltar para Meus Pedidos",
     "statusSection": "Status",
     "submittedAt": "Enviado: {{date}}",
     "submittedAnswersTitle": "Respostas enviadas",
@@ -54,9 +74,11 @@
     "historyOperations": {
       "service_request_submission_created": "Solicitação enviada",
       "service_request_submission_execution_succeeded": "Processamento concluído",
-      "service_request_submission_execution_failed": "Falha no processamento"
+      "service_request_submission_execution_failed": "Falha no processamento",
+      "service_request_submission_cancelled": "Solicitação cancelada"
     },
-    "unnamedAttachment": "Anexo"
+    "unnamedAttachment": "Anexo",
+    "lookupUnavailable": "(não está mais disponível)"
   },
   "recent": {
     "title": "Suas solicitações recentes",

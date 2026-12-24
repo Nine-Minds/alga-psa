@@ -86,8 +86,8 @@ describe('ActionSchemaReference', () => {
     fireEvent.click(screen.getByRole('button', { name: /Input Schema/i }));
     fireEvent.click(screen.getByRole('button', { name: /Output Schema/i }));
 
-    expect(screen.getByText('Input Schema')).toBeInTheDocument();
-    expect(screen.getByText('Output Schema')).toBeInTheDocument();
+    expect(screen.getByText('Input schema')).toBeInTheDocument();
+    expect(screen.getByText('Output schema')).toBeInTheDocument();
     expect(screen.getByText('summary')).toBeInTheDocument();
     expect(screen.getByText('ticket_id')).toBeInTheDocument();
     expect(screen.getAllByText(/vars\.ticketResult/)).toHaveLength(2);

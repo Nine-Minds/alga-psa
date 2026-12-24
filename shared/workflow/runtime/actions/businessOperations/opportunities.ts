@@ -192,7 +192,7 @@ export function registerOpportunityActions(): void {
         throwActionError(ctx, { category: 'ActionError', code: 'CONTEXT_MISSING', message: 'Workflow database and tenant context are required' });
       }
       const moduleName = '@alga-psa/opportunities/lib/generators/runGenerators';
-      const { runGenerators } = await import(moduleName);
+      const { runGenerators } = await import(/* webpackIgnore: true */ moduleName);
       const [summary] = await runGenerators(ctx.knex, ctx.tenantId, [input.generator_key]);
       return {
         generated: summary.generated,

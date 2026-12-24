@@ -1,4 +1,6 @@
 import type { Knex } from 'knex';
+import { canSearchTicketOrigins } from '../ticketSearchAuthorization';
+import type { SubjectUserInput } from '../subject/assemble';
 import { tenantDb } from '@alga-psa/db';
 
 /**
@@ -16,13 +18,26 @@ export interface SimulationTicketOption {
 export async function listSimulationTicketOptions(
   knex: Knex | Knex.Transaction,
   tenant: string,
-  search?: string
+  search?: string,
+  viewer?: SubjectUserInput,
 ): Promise<SimulationTicketOption[]> {
   const query = tenantDb(knex, tenant).table('tickets').orderBy('updated_at', 'desc').limit(50);
   const term = (search ?? '').trim();
   if (term) {
     const like = `%${term.replace(/[\\%_]/g, '\\$&')}%`;
-    query.where((builder) => builder.whereILike('title', like).orWhereILike('ticket_number', like));
+    const searchOrigins = viewer ? await canSearchTicketOrigins(knex, tenant, viewer) : false;
+    query.where((builder) => {
+      builder.whereILike('title', like).orWhereILike('ticket_number', like);
+      if (searchOrigins) builder.orWhereExists(
+        tenantDb(knex, tenant).table('external_entity_links as origin')
+          .select('origin.link_id')
+          .whereRaw('origin.tenant = tickets.tenant')
+          .whereRaw('origin.entity_id = tickets.ticket_id')
+          .whereRaw('origin.ticket_id = tickets.ticket_id')
+          .where({ 'origin.entity_type': 'ticket', 'origin.relationship': 'origin', 'origin.portal_visible': true })
+          .whereILike('origin.external_id', like)
+      );
+    });
   }
   const rows = await query.select<{ ticket_id: string; title: string | null; ticket_number: string | null }[]>(
     'ticket_id', 'title', 'ticket_number'

@@ -60,13 +60,15 @@ vi.mock('@alga-psa/ui/components/onboarding/WizardProgress', () => ({
 vi.mock('@alga-psa/ui/components/onboarding/WizardNavigation', () => ({
   WizardNavigation: ({
     onSaveDraft,
+    isNextDisabled,
     onFinish,
   }: {
     onSaveDraft: () => void;
+    isNextDisabled: boolean;
     onFinish: () => void;
   }) => (
     <div>
-      <button type="button" onClick={onSaveDraft}>
+      <button type="button" onClick={onSaveDraft} disabled={isNextDisabled}>
         Save Draft
       </button>
       <button type="button" onClick={onFinish}>
@@ -114,7 +116,7 @@ vi.mock('@alga-psa/billing/actions/billingSettingsActions', () => ({
 }));
 
 vi.mock('@alga-psa/billing/actions/billingClientsActions', () => ({
-  getClientByIdForBilling: vi.fn(),
+  getClientByIdForBilling: vi.fn(async (clientId: string) => ({ client_id: clientId, billing_cycle: 'monthly' })),
 }));
 
 const LEGACY_HOURLY_SERVICE = {
@@ -188,6 +190,7 @@ describe('ContractWizard bucket-authoring submission', () => {
 
   async function submitDraft() {
     await screen.findByTestId('step-contract-basics');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save Draft' })).toBeEnabled());
     fireEvent.click(screen.getByRole('button', { name: 'Save Draft' }));
     await waitFor(() => {
       expect(mocks.createClientContractFromWizard).toHaveBeenCalled();

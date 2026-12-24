@@ -131,7 +131,7 @@ export const RemoveTeamDialog: React.FC<RemoveTeamDialogProps> = ({
                 const u = users.find(x => x.user_id === memberId);
                 const name = u
                   ? `${u.first_name || ''} ${u.last_name || ''}`.trim() ||
-                    tr('unnamedUser', 'Unnamed User')
+                    tr('unnamedUser', 'Unnamed user')
                   : memberId;
                 return (
                   <label key={memberId} className="flex items-center gap-2 text-sm">

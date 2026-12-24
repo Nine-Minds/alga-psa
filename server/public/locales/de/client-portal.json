@@ -3,7 +3,16 @@
     "paymentMethods": "Zahlungsmethoden & automatische Zahlung"
   },
   "invoice": {
-    "autopayWillCharge": "Wird am {{date}} von {{brand}} •••• {{last4}} abgebucht"
+    "autopayWillCharge": "Wird am {{date}} von {{brand}} •••• {{last4}} abgebucht",
+    "algapayApproved": "Automatische Zahlung für diese Rechnung genehmigt.",
+    "algapayApproveFailed": "Automatische Zahlung konnte nicht genehmigt werden. Bitte versuchen Sie es erneut.",
+    "algapayCapApprovalNeeded": "Überschreitet das Limit für automatische Zahlungen ({{cap}}) – Genehmigung des Zahlers erforderlich",
+    "algapayScheduledNotice": "Automatische Zahlung geplant für {{date}} über {{method}}",
+    "approvalRequiredBadge": "Genehmigung erforderlich",
+    "approvedBadge": "Automatische Zahlung genehmigt",
+    "approveAutopayAction": "Automatische Zahlung genehmigen",
+    "algapayAboveCapDetail": "Diese Rechnung überschreitet Ihr Limit für automatische Zahlungen von {{cap}} ({{method}}). Genehmigen Sie die automatische Zahlung für diese Rechnung oder zahlen Sie jetzt über den gehosteten Link.",
+    "algapayScheduledDetail": "Geplant für die automatische Zahlung am {{date}} über {{method}}."
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -28,6 +37,8 @@
     "newRequest": "Neue Anfrage",
     "schedule": "Zeitplan",
     "myDevices": "Meine Geräte",
+    "checkouts": "Ausleihen",
+    "myEquipment": "Meine Ausrüstung",
     "helpCenter": "Hilfe-Center",
     "organization": "Organisation",
     "supportCard": {
@@ -40,13 +51,18 @@
       "more": "Mehr",
       "apps": "Anwendungen"
     },
-    "licenses": "Lizenzen"
+    "licenses": "Lizenzen",
+    "reports": "Berichte"
   },
   "sidebar": {
     "goToDashboard": "Zum Dashboard",
     "logoAlt": "Kundenportal-Logo",
     "expandSidebar": "Seitenleiste erweitern",
-    "collapseSidebar": "Seitenleiste einklappen"
+    "collapseSidebar": "Seitenleiste einklappen",
+    "needHelp": {
+      "title": "Benötigen Sie Hilfe?",
+      "trigger": "Supportkontakt anzeigen"
+    }
   },
   "devices": {
     "pageTitle": "Meine Geräte",
@@ -87,6 +103,115 @@
     "createTicket": "Ticket erstellen",
     "createTicketForDevice": "Ticket für dieses Gerät erstellen",
     "rowActionsLabel": "Zeilenaktionen"
+  },
+  "checkouts": {
+    "pageTitle": "Ausleihen",
+    "loadError": "Ausleihen konnten nicht geladen werden",
+    "unknownItem": "Unbekannter Artikel",
+    "notAvailable": "k. A.",
+    "holderProviderStaff": "Mitarbeiter des Dienstleisters",
+    "columns": {
+      "item": "Artikel",
+      "kind": "Typ",
+      "quantity": "Menge",
+      "heldBy": "Ausgeliehen an",
+      "checkedOut": "Ausgegeben",
+      "expectedBack": "Rückgabe erwartet",
+      "checkedIn": "Zurückgegeben",
+      "status": "Status"
+    },
+    "filters": {
+      "allStatuses": "Alle Status",
+      "allKinds": "Alle Typen"
+    },
+    "itemKinds": {
+      "asset": "Gerät",
+      "license": "Lizenzplatz",
+      "product": "Produkt"
+    },
+    "status": {
+      "open": "Offen",
+      "overdue": "Überfällig",
+      "closed": "Abgeschlossen"
+    },
+    "acceptance": {
+      "pending": "Bestätigung ausstehend",
+      "accepted": "Bestätigt",
+      "declined": "Abgelehnt"
+    },
+    "empty": {
+      "title": "Noch keine Ausleihen",
+      "filteredTitle": "Keine Ausleihen entsprechen diesen Filtern",
+      "body": "Geräte, Lizenzen und Produkte, die Ihrer Organisation überlassen wurden, erscheinen hier."
+    }
+  },
+  "equipment": {
+    "pageTitle": "Meine Ausrüstung",
+    "loading": "Ausrüstung wird geladen…",
+    "loadFailed": "Ihre Ausrüstung konnte nicht geladen werden. Versuchen Sie es gleich noch einmal.",
+    "retry": "Erneut versuchen",
+    "empty": {
+      "title": "Noch keine Ausrüstung",
+      "body": "Geräte, Lizenzplätze und Zubehör, die an Sie ausgegeben wurden, erscheinen hier."
+    },
+    "pending": {
+      "title": "Wartet auf Ihre Antwort",
+      "subtitle": "Prüfen und bestätigen Sie die an Sie ausgegebene Ausrüstung.",
+      "accept": "Annehmen",
+      "decline": "Ablehnen",
+      "dueBy": "Rückgabe bis {{date}}"
+    },
+    "sections": {
+      "assets": "Assets",
+      "licenseSeats": "Lizenzplätze",
+      "accessories": "Zubehör"
+    },
+    "columns": {
+      "name": "Name",
+      "heldBy": "Gehalten von",
+      "dueDate": "Rückgabe bis",
+      "acceptance": "Annahme",
+      "quantity": "Menge"
+    },
+    "heldBy": {
+      "you": "Sie",
+      "via": "Über {{name}}"
+    },
+    "noDueDate": "Kein Rückgabedatum",
+    "overdue": "Überfällig",
+    "loaner": "Leihgerät",
+    "acceptanceStates": {
+      "not_required": "Nicht erforderlich",
+      "pending": "Wartet auf Sie",
+      "pendingOther": "Annahme ausstehend",
+      "accepted": "Angenommen",
+      "declined": "Abgelehnt"
+    },
+    "dialog": {
+      "acceptTitle": "{{item}} annehmen",
+      "declineTitle": "{{item}} ablehnen",
+      "agreementLabel": "Vereinbarung",
+      "signerLabel": "Geben Sie zur Unterschrift Ihren vollständigen Namen ein",
+      "signerPlaceholder": "Ihr vollständiger Name",
+      "commentLabel": "Kommentar",
+      "commentPlaceholder": "Teilen Sie Ihrem Anbieter mit, warum Sie ablehnen (optional)",
+      "confirmAccept": "Ausrüstung annehmen",
+      "confirmDecline": "Ausrüstung ablehnen",
+      "cancel": "Abbrechen"
+    },
+    "toast": {
+      "accepted": "Danke, Sie haben diese Ausrüstung angenommen.",
+      "declined": "Sie haben diese Ausrüstung abgelehnt. Ihr Anbieter wurde benachrichtigt."
+    },
+    "errors": {
+      "portalOnly": "Nur Benutzer des Kundenportals können ihre Ausrüstung einsehen.",
+      "permissionDenied": "Sie haben keine Berechtigung, Ausrüstung anzuzeigen oder darauf zu antworten.",
+      "notFound": "Diese Anfrage wurde nicht gefunden.",
+      "agreementChanged": "Die Vereinbarung hat sich geändert. Laden Sie die Seite neu und prüfen Sie sie erneut.",
+      "noLongerPending": "Diese Anfrage wartet nicht mehr auf eine Entscheidung.",
+      "invalidInput": "Prüfen Sie Ihre Eingaben und versuchen Sie es erneut.",
+      "decisionFailed": "Ihre Antwort konnte nicht gespeichert werden. Versuchen Sie es erneut."
+    }
   },
   "dashboard": {
     "title": "Dashboard",
@@ -155,7 +280,8 @@
           "_default": "Service-Anfrage: {{name}}",
           "pending": "Service-Anfrage eingereicht: {{name}}",
           "succeeded": "Service-Anfrage erfüllt: {{name}}",
-          "failed": "Service-Anfrage fehlgeschlagen: {{name}}"
+          "failed": "Service-Anfrage fehlgeschlagen: {{name}}",
+          "cancelled": "Service-Anfrage abgebrochen: {{name}}"
         },
         "appointment": {
           "_default": "Termin: {{name}}",
@@ -225,7 +351,9 @@
       "emailPlaceholder": "Geben Sie Ihre E-Mail-Adresse ein",
       "sendResetButton": "Link zum Zurücksetzen senden",
       "backToLogin": "← Zurück zur Anmeldung",
-      "resetLinkSent": "Wenn ein Konto mit dieser E-Mail existiert, wurde ein Link zum Zurücksetzen des Passworts gesendet."
+      "resetLinkSent": "Wenn ein Konto mit dieser E-Mail existiert, wurde ein Link zum Zurücksetzen des Passworts gesendet.",
+      "rateLimited_one": "Zu viele Anfragen zum Zurücksetzen für diese Adresse. Diesmal wurde nichts gesendet. Bitte warte {{count}} Minute und versuche es erneut.",
+      "rateLimited_other": "Zu viele Anfragen zum Zurücksetzen für diese Adresse. Diesmal wurde nichts gesendet. Bitte warte {{count}} Minuten und versuche es erneut."
     },
     "resetPassword": "Passwort zurücksetzen",
     "backToSignIn": "Zurück zur Anmeldung",
@@ -297,14 +425,19 @@
         "contactNotFound": "Kontakt nicht gefunden.",
         "contactMissingEmail": "Der Kontakt hat keine E-Mail-Adresse.",
         "contactInvalidEmail": "Der Kontakt hat eine ungültige E-Mail-Adresse.",
+        "contactInactive": "Dieser Kontakt ist nicht mehr aktiv. Bitte wenden Sie sich an Ihren Dienstleister.",
         "userExistsForContact": "Für diesen Kontakt existiert bereits ein Benutzerkonto.",
-        "portalUserAlreadyExists": "Für diesen Kontakt existiert bereits ein Portal-Benutzer.",
+        "portalUserAlreadyExists": "Für diese E-Mail-Adresse existiert bereits ein Konto. Bitte melden Sie sich an oder setzen Sie Ihr Passwort auf der Anmeldeseite zurück.",
         "noDefaultClient": "Für diesen Mandanten ist kein Standard-Kunde konfiguriert.",
         "noDefaultLocation": "Der Standard-Kunde hat keinen Standard-Standort konfiguriert.",
         "noLocationEmail": "Für den Kundenstandort ist keine Kontakt-E-Mail konfiguriert.",
         "baseUrlNotConfigured": "Die Basis-URL der Anwendung ist nicht konfiguriert.",
         "invitationNotFound": "Einladung nicht gefunden.",
-        "revokeFailed": "Die Einladung konnte nicht widerrufen werden. Bitte versuche es erneut."
+        "revokeFailed": "Die Einladung konnte nicht widerrufen werden. Bitte versuche es erneut.",
+        "batchLimitExceeded": "Zu viele Kontakte in einer Anfrage. Bitte laden Sie weniger Kontakte auf einmal ein.",
+        "noTargetsSelected": "Wählen Sie mindestens einen Kontakt zum Einladen aus.",
+        "invitationStateMismatch": "Diese Einladung ist nicht mehr gültig. Bitte fordern Sie eine neue bei Ihrem Dienstleister an.",
+        "rateLimited": "Zu viele Versuche. Bitte warten Sie einige Minuten und versuchen Sie es erneut."
       }
     },
     "features": {
@@ -349,6 +482,8 @@
       "submitting": "Wird gesendet...",
       "invalidEmail": "Bitte geben Sie eine gültige E-Mail-Adresse ein",
       "linksSent": "Prüfen Sie Ihren Posteingang auf Anmeldelinks",
+      "rateLimited_one": "Zu viele Anfragen für diese Adresse. Diesmal wurde nichts gesendet. Bitte warte {{count}} Minute und versuche es erneut.",
+      "rateLimited_other": "Zu viele Anfragen für diese Adresse. Diesmal wurde nichts gesendet. Bitte warte {{count}} Minuten und versuche es erneut.",
       "sent": {
         "title": "Prüfen Sie Ihre E-Mails",
         "description": "Falls ein Konto mit dieser E-Mail-Adresse existiert, haben wir Ihnen Anmeldelinks für jede Organisation gesendet, auf die Sie Zugriff haben.",
@@ -545,6 +680,63 @@
         "expMonth": "Bitte gib einen gültigen Monat ein (01-12)",
         "expYear": "Bitte gib ein gültiges Jahr ein (2024-2099)",
         "cvv": "Bitte gib eine gültige Prüfziffer (CVV) ein"
+      },
+      "algapay": {
+        "cardTitle": "Gespeicherte Methoden & automatische Zahlung · {{profile}}",
+        "hostedNotice": "Zahlungsdaten werden ausschließlich auf der sicheren gehosteten Oberfläche von AlgaPay eingegeben und gespeichert.",
+        "invalidNoticeDays": "Die Vorankündigung muss zwischen 0 und 30 Tagen liegen.",
+        "loading": "AlgaPay-Zahlungseinstellungen werden geladen…",
+        "policyError": "Einstellungen für die automatische Zahlung konnten nicht aktualisiert werden.",
+        "policySaved": "Einstellungen für die automatische Zahlung für {{profile}} aktualisiert.",
+        "revokedSuccess": "Einwilligung zur automatischen Zahlung für {{profile}} widerrufen.",
+        "revokeError": "Einwilligung zur automatischen Zahlung konnte nicht widerrufen werden.",
+        "sessionError": "Die gehostete Zahlungsmethodenverwaltung konnte nicht geöffnet werden. Bitte versuchen Sie es erneut.",
+        "actions": {
+          "manageHosted": "Gespeicherte Methode auf AlgaPay verwalten",
+          "revokeConsent": "Einwilligung widerrufen",
+          "savePolicy": "Einstellungen für automatische Zahlung speichern",
+          "setupHosted": "Gespeicherte Methode & automatische Zahlung einrichten"
+        },
+        "controls": {
+          "advanceNotice": "Vorankündigung (Tage)",
+          "approvalCap": "Genehmigungslimit (optional)",
+          "approvalCapHelp": "Rechnungen über diesem Betrag erfordern eine ausdrückliche Genehmigung durch den Zahler.",
+          "scheduleTiming": "Abbuchungszeitpunkt"
+        },
+        "fields": {
+          "approvalCap": "Genehmigungslimit",
+          "nextAttempt": "Nächster geplanter Versuch",
+          "noCap": "Kein Limit",
+          "noMethod": "Keine gespeichert",
+          "noScheduledAttempt": "Keiner geplant",
+          "savedMethod": "Gespeicherte Methode",
+          "schedule": "Zeitplan & Vorankündigung"
+        },
+        "hostedDialog": {
+          "body": "Fahren Sie auf der gehosteten Oberfläche von AlgaPay fort, um gespeicherte Zahlungsmethoden und die Autorisierung für automatische Zahlungen für {{profile}} zu verwalten.",
+          "open": "Gehostete Seite öffnen",
+          "title": "Gehosteter AlgaPay-Einrichtungslink"
+        },
+        "method": {
+          "achDebit": "ACH-Banklastschrift",
+          "card": "Karte"
+        },
+        "revokeDialog": {
+          "body": "Durch den Widerruf der Einwilligung zur automatischen Zahlung für {{profile}} werden künftige automatische Abbuchungen sofort gestoppt. Sie können Rechnungen weiterhin manuell über den gehosteten Zahlungslink bezahlen.",
+          "title": "Einwilligung zur automatischen Zahlung widerrufen"
+        },
+        "status": {
+          "active": "Aktiv",
+          "none": "Nicht angemeldet",
+          "pending": "Autorisierung ausstehend",
+          "revoked": "Widerrufen"
+        },
+        "timing": {
+          "dueDate": "Am Fälligkeitsdatum der Rechnung",
+          "dueDateSummary": "Am Fälligkeitsdatum ({{days}} Tage Vorlauf)",
+          "finalization": "Bei Abschluss",
+          "finalizationSummary": "Bei Abschluss ({{days}} Tage Vorlauf)"
+        }
       }
     }
   },
@@ -644,8 +836,6 @@
       "internalPreferences": "Intern"
     },
     "actions": {
-      "save": "Änderungen speichern",
-      "cancel": "Abbrechen",
       "edit": "Profil bearbeiten",
       "uploadPhoto": "Foto hochladen",
       "removePhoto": "Foto entfernen"
@@ -698,7 +888,9 @@
       "cropFromWide": "Aus breitem Logo ausschneiden",
       "recropSuccess": "Zeichen aktualisiert.",
       "recropError": "Das Zeichen konnte nicht aktualisiert werden.",
-      "fileNameLabel": "Gespeicherte Datei"
+      "fileNameLabel": "Gespeicherte Datei",
+      "changeLogo": "Logo ändern",
+      "changeAvatar": "Avatar ändern"
     },
     "validation": {
       "clientNameRequired": "Firmenname ist erforderlich",
@@ -820,7 +1012,6 @@
       }
     },
     "messages": {
-      "saveChanges": "Änderungen speichern",
       "failedToLoad": "Kontoinformationen konnten nicht geladen werden",
       "updateSuccess": "Unternehmenseinstellungen erfolgreich aktualisiert",
       "userAdded": "Benutzer erfolgreich hinzugefügt",
@@ -898,6 +1089,7 @@
     "bellUnreadAria": "Benachrichtigungen ({{unread}} ungelesen)",
     "unreadDot": "Ungelesene Benachrichtigungen",
     "reconnecting": "Verbindung wird wiederhergestellt...",
+    "toastOpen": "Öffnen",
     "markAsRead": "Als gelesen markieren",
     "markAllAsRead": "Alle als gelesen markieren",
     "noNotifications": "Keine neuen Benachrichtigungen",
@@ -973,6 +1165,13 @@
       "endDate": "Enddatum",
       "apply": "Filter anwenden"
     },
+    "export": {
+      "csv": "CSV exportieren",
+      "client": "Kunde",
+      "dateRange": "Datumsbereich",
+      "period": "Zeitraum",
+      "rangeValue": "{{start}} bis {{end}}"
+    },
     "usageMetrics": {
       "title": "Nutzungsmetriken",
       "bucketHistoryTitle": "Nutzungsverlauf des Stundenkontingents",
@@ -983,9 +1182,19 @@
       "empty": {
         "title": "Keine Nutzungsmetriken verfügbar",
         "description": "Für den ausgewählten Datumsbereich wurden keine Nutzungsmetriken erfasst."
+      },
+      "history": {
+        "columns": {
+          "periodStart": "Beginn des Zeitraums",
+          "periodEnd": "Ende des Zeitraums",
+          "hoursUsed": "Genutzte Stunden",
+          "hoursTotal": "Stunden gesamt",
+          "percentUsed": "% genutzt"
+        }
       }
     },
     "hoursByService": {
+      "title": "Stunden nach Leistung",
       "columns": {
         "serviceType": "Diensttyp",
         "hours": "Stunden"
@@ -1003,7 +1212,7 @@
         "status": "Status",
         "date": "Datum"
       },
-      "draftQuote": "Angebotsentwurf {{count}}",
+      "draftQuote": "Angebotsentwurf {{quoteId}}",
       "empty": "Keine Angebote gefunden",
       "errors": {
         "loadFailed": "Angebote konnten nicht geladen werden"
@@ -1068,13 +1277,24 @@
       }
     },
     "segments": {
+      "title": "Abrechnung nach Segment",
       "allSegments": "Gesamte Organisation",
       "organizationTotalLabel": "Gesamtsumme Ihrer Organisation",
       "periodLabel": "{{start}} bis {{end}}",
       "selectorLabel": "Anzeigen",
       "empty": "Keine abgerechneten Buchungen in diesem Zeitraum.",
       "chargesTitle": "Buchungen in diesem Segment",
-      "noCharges": "Keine Buchungen in diesem Zeitraum."
+      "noCharges": "Keine Buchungen in diesem Zeitraum.",
+      "columns": {
+        "segment": "Segment",
+        "total": "Gesamt",
+        "share": "Anteil %",
+        "currency": "Währung",
+        "description": "Beschreibung",
+        "invoiceNumber": "Rechnungsnummer",
+        "invoiceDate": "Rechnungsdatum",
+        "amount": "Betrag"
+      }
     }
   },
   "assets": {
@@ -1139,7 +1359,11 @@
       "invoiceData": "Kein Zugriff auf Rechnungsdaten",
       "billingData": "Kein Zugriff auf Abrechnungsdaten",
       "settingsUpdate": "Sie haben keine Berechtigung, diese Einstellungen zu ändern.",
-      "billingSegment": "Kein Zugriff auf dieses Abrechnungssegment"
+      "billingSegment": "Kein Zugriff auf dieses Abrechnungssegment",
+      "warrantyReport": "Zugriff verweigert: Der Bericht zum Garantieablauf ist für Ihr Konto nicht aktiviert",
+      "auditReport": "Zugriff verweigert: Der Bericht zu Standortinventuren ist für Ihr Konto nicht aktiviert",
+      "reports": "Keine Berechtigung zum Anzeigen von Kundenportal-Berichten",
+      "reportDisabled": "Dieser Bericht ist in Ihrem Portal nicht verfügbar"
     },
     "billing": {
       "quoteNotFound": "Angebot nicht gefunden oder Zugriff verweigert",
@@ -1174,6 +1398,136 @@
     "roles": {
       "lastMspAdmin": "Ein Mandant muss mindestens einen aktiven MSP-Admin-Benutzer behalten.",
       "lastRole": "Ein Benutzer muss mindestens eine Rolle behalten. Weisen Sie zuerst eine andere Rolle zu und entfernen Sie dann diese."
+    }
+  },
+  "reports": {
+    "actions": {
+      "exportCsv": "CSV exportieren"
+    },
+    "errors": {
+      "load": "Dieser Bericht konnte nicht geladen werden. Bitte versuchen Sie es erneut."
+    },
+    "warranty": {
+      "title": "Garantieablauf",
+      "description": "Ihre Geräte, gruppiert nach der verbleibenden Garantiedauer.",
+      "asOf": "Verbleibende Garantie zum {{date}}",
+      "empty": "Für keines Ihrer Geräte ist bisher ein Garantiedatum hinterlegt.",
+      "truncated": "Angezeigt werden die {{count}} Geräte mit dem nächsten Ablauf; die Zahlen oben umfassen alle Geräte.",
+      "buckets": {
+        "expired": "Abgelaufen",
+        "d30": "Innerhalb von 30 Tagen",
+        "d60": "Innerhalb von 60 Tagen",
+        "d90": "Innerhalb von 90 Tagen",
+        "y1": "Innerhalb von 1 Jahr",
+        "m18": "Innerhalb von 18 Monaten",
+        "later": "Später"
+      },
+      "columns": {
+        "device": "Gerät",
+        "serial": "Seriennummer / Tag",
+        "expiry": "Garantie endet",
+        "timeRemaining": "Verbleibende Zeit",
+        "devices": "Geräte"
+      },
+      "metrics": {
+        "total": "Geräte mit Garantie",
+        "within90": "Innerhalb von 90 Tagen",
+        "withoutWarranty": "Kein Garantiedatum hinterlegt"
+      },
+      "sections": {
+        "buckets": "Geräte nach verbleibender Zeit",
+        "devices": "Geräte nach Garantieende"
+      }
+    },
+    "audits": {
+      "title": "Standortinventuren",
+      "description": "Was eine Begehung Ihres Standorts gefunden hat, was nicht, und was dort nicht erwartet wurde.",
+      "detailTitle": "Standortinventur",
+      "detailSubtitle": "{{location}} — {{date}}",
+      "intro": "Jede Inventur listet die am Standort gefundenen Geräte und die fehlenden auf.",
+      "empty": "Ihr Dienstleister hat bisher keine Standortinventur mit Ihnen geteilt.",
+      "emptyRestricted": "Eine Standortinventur erfasst alle Geräte an einem Standort und wird daher nur Personen angezeigt, die alle Ihre Geräte sehen können. Ihr Zugriff ist auf einen Teil davon beschränkt.",
+      "truncated": "Es werden {{count}} Geräte angezeigt, fehlende und unerwartete zuerst; die Zahlen oben umfassen die gesamte Inventur.",
+      "noLocation": "Alle Standorte",
+      "auditedOn": "Geprüft am {{date}}",
+      "unavailable": "Diese Standortinventur ist nicht mehr verfügbar.",
+      "sectionEmpty": "Diese Liste ist leer.",
+      "redactedDevice": "Ein Gerät, das nicht zu Ihrem Bestand gehört",
+      "sections": {
+        "present": "Gefundene Geräte",
+        "missing": "Nicht gefundene Geräte",
+        "unexpected": "Hier nicht erwartete Geräte"
+      },
+      "metrics": {
+        "expected": "Erwartete Geräte"
+      },
+      "columns": {
+        "result": "Ergebnis",
+        "audited": "Geprüft am"
+      }
+    },
+    "units": {
+      "hours": "{{value}} Std.",
+      "dash": "—",
+      "durationMinutes": "{{minutes}} Min.",
+      "durationHoursMinutes": "{{hours}} Std. {{minutes}} Min.",
+      "durationHours": "{{hours}} Std."
+    },
+    "range": {
+      "lastDays": "Letzte {{count}} Tage",
+      "from": "Von Datum",
+      "to": "Bis Datum",
+      "errors": {
+        "malformed": "Der benutzerdefinierte Zeitraum konnte nicht gelesen werden. Wählen Sie beide Daten erneut aus.",
+        "backwards": "Das Enddatum liegt vor dem Startdatum.",
+        "tooLong": "Ein benutzerdefinierter Zeitraum darf höchstens {{maxDays}} Tage umfassen.",
+        "startsInFuture": "Der benutzerdefinierte Zeitraum beginnt nach heute, daher gibt es noch nichts auszuwerten."
+      }
+    },
+    "serviceSummary": {
+      "title": "Leistungsübersicht",
+      "period": "{{start}} bis {{end}}",
+      "sections": {
+        "tickets": "Supportanfragen",
+        "sla": "Service-Level",
+        "hours": "Stunden nach Leistung",
+        "buckets": "Vorausbezahlte Stunden",
+        "projects": "Projekte",
+        "csat": "Ihr Feedback"
+      },
+      "metrics": {
+        "opened": "Eröffnet",
+        "closed": "Geschlossen",
+        "openAtEnd": "Noch offen",
+        "responseRate": "Reaktion fristgerecht",
+        "resolutionRate": "Lösung fristgerecht",
+        "avgResponse": "Ø Reaktionszeit",
+        "avgResolution": "Ø Lösungszeit",
+        "totalHours": "Gesamtstunden",
+        "billableHours": "Abrechenbare Stunden",
+        "projectsOpen": "Offene Projekte",
+        "projectsCompleted": "Im Zeitraum abgeschlossene Projekte",
+        "csatPeriod": "Ø Bewertung",
+        "csatResponses": "Antworten",
+        "csatAllTime": "Durchschnitt insgesamt"
+      },
+      "bucketLine": "{{used}} von {{purchased}} verbraucht – {{remaining}} verbleibend",
+      "rating": "{{value}} / 5",
+      "empty": {
+        "noHours": "In diesem Zeitraum wurden keine Stunden erfasst.",
+        "noBuckets": "Sie haben keine vorausbezahlten Stundenkontingente.",
+        "noProjects": "Keine Projekte in diesem Zeitraum."
+      },
+      "omitted": "{{section}} ist in diesem Bericht nicht enthalten.",
+      "hours": {
+        "noService": "Sonstige Arbeiten"
+      },
+      "description": "Support, Service-Level, Stunden und Projekte für Ihr Konto.",
+      "noStatus": "Kein Status",
+      "rollover": "Übertragen: {{hours}}",
+      "completedInPeriod": "Im Zeitraum abgeschlossen",
+      "periodUsageNote": "Die Nutzung bezieht sich auf den ausgewählten Zeitraum. Kontingente basieren auf der aktuellen Vertragskonfiguration; verbleibende Stunden werden zum Ende des Zeitraums berechnet.",
+      "completionHistoryNote": "Abschlüsse basieren auf erfassten Statusänderungen. Ältere Projekte ohne Verlauf werden bei der Anzahl der Abschlüsse nicht berücksichtigt."
     }
   }
 }

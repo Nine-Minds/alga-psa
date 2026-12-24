@@ -65,7 +65,7 @@ function Composer({ resource, audiences, draft, onSaved, onCancel, onUnavailable
   return <form aria-busy={busy} className="space-y-3 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4"
     onSubmit={event => { event.preventDefault(); void submit(); }}>
     {draft.kind === 'new'
-      ? <CustomSelect id="co-task-conversation-audience" label={t('coManaged.conversation.audience', { defaultValue: 'Audience' })} value={audience} disabled={busy || conflict}
+      ? <CustomSelect id="co-task-conversation-audience" label={t('coManaged.conversation.audience', { defaultValue: 'Visible to' })} value={audience} disabled={busy || conflict}
           options={audiences.map(value => ({ value, label: t(`coManaged.conversation.audiences.${value}`, { defaultValue: AUDIENCE_LABELS[value] }) }))}
           onValueChange={value => setAudience(value as Audience)} />
       : <p className="text-sm font-medium">{t(`coManaged.conversation.audiences.${audience}`, { defaultValue: AUDIENCE_LABELS[audience] })}</p>}

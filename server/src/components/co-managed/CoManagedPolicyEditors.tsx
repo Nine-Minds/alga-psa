@@ -3,9 +3,10 @@
 import { useEffect, useState } from 'react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { ColumnDefinition } from '@alga-psa/types';
@@ -70,9 +71,12 @@ function EntryEditor({ id, title, relationshipId, kind, entries, accessOptions, 
       : <p id={`${id}-none`} className="text-sm text-[rgb(var(--color-text-500))]">{t('coManaged.policy.noneSelected', { defaultValue: 'Nothing selected.' })}</p>}
     <div className="flex flex-wrap items-end gap-2 border-t pt-3">
       <div className="min-w-[12rem] flex-1">
-        <Input id={`${id}-search`} aria-label={t('coManaged.policy.search', { defaultValue: 'Search' })} maxLength={100} value={search} disabled={disabled}
+        <SearchInput id={`${id}-search`} aria-label={t('coManaged.policy.search', { defaultValue: 'Search' })} maxLength={100} value={search} disabled={disabled}
           placeholder={t('coManaged.policy.search', { defaultValue: 'Search' })}
-          onChange={event => { setSearch(event.target.value); setPage(0); setSelected(''); }} />
+          onChange={event => { setSearch(event.target.value); setPage(0); setSelected(''); }}
+          onClear={() => { setSearch(''); setPage(0); setSelected(''); }}
+          className="w-full h-9 text-sm"
+        />
       </div>
       <CustomSelect id={`${id}-select`} label={t('coManaged.policy.choose', { defaultValue: 'Choose' })} value={selected} disabled={disabled}
         options={addable.map(option => ({ value: option.id, label: option.name }))} onValueChange={setSelected} />
@@ -114,7 +118,7 @@ function useRevisionSave(revision: number, onReload: () => void, submit: (revisi
 function SaveBar({ idPrefix, state, onReload }: { idPrefix: string; state: ReturnType<typeof useRevisionSave>; onReload: () => void }) {
   const { t } = useTranslation('msp/licensing');
   const failureText = (code: string) => ({
-    PERMISSION_DENIED: t('coManaged.policy.permissionDenied', { defaultValue: 'Your role does not include permission to change co-managed access.' }),
+    PERMISSION_DENIED: t('coManaged.policy.permissionDenied', { defaultValue: 'Your role does not include permission to view co-managed access. Ask an administrator for the co-management read permission.' }),
     FORBIDDEN: t('coManaged.policy.notAvailable', { defaultValue: 'This is no longer available.' }),
     INVALID_POLICY: t('coManaged.policy.invalid', { defaultValue: 'That selection is not valid.' }),
     RESOURCE_NOT_FOUND: t('coManaged.policy.resourceGone', { defaultValue: 'Something you selected is no longer available. Reload and try again.' }),
@@ -124,10 +128,9 @@ function SaveBar({ idPrefix, state, onReload }: { idPrefix: string; state: Retur
       {t('coManaged.policy.conflict', { defaultValue: 'This changed since you opened it. Reload to see the latest, then make your change again.' })}</AlertDescription></Alert>}
     {state.failure && <Alert variant="destructive"><AlertDescription id={`${idPrefix}-save-error`}>{failureText(state.failure)}</AlertDescription></Alert>}
     {state.saved && <p role="status" id={`${idPrefix}-saved`}>{t('coManaged.policy.saved', { defaultValue: 'Saved.' })}</p>}
-    <div className="flex gap-2">
-      <Button id={`${idPrefix}-save`} disabled={state.busy || state.conflict} onClick={() => void state.save()}>{t('coManaged.policy.save', { defaultValue: 'Save' })}</Button>
+    <FormActions id={idPrefix} mode="edit" isSaving={state.busy} saveDisabled={state.conflict} onSave={() => void state.save()} className="justify-start">
       <Button id={`${idPrefix}-reload`} variant="outline" disabled={state.busy} onClick={onReload}>{t('coManaged.policy.reload', { defaultValue: 'Reload' })}</Button>
-    </div>
+    </FormActions>
   </div>;
 }
 
@@ -144,7 +147,7 @@ export function CoManagedScopeEditor({ relationshipId, loaded, onReload, onChang
   const state = useRevisionSave(loaded.policy.revision, onReload, revision => replaceCoManagedCustomerScopeAction(relationshipId, revision,
     { visibilityMode: mode, boards: toGrants(boards), projects: toGrants(projects) }), onChanged);
   const disabled = state.busy || state.conflict;
-  const access = [{ value: 'view', label: t('coManaged.policy.viewOnly', { defaultValue: 'View' }) },
+  const access = [{ value: 'view', label: t('coManaged.policy.viewOnly', { defaultValue: 'View only' }) },
     { value: 'collaborate', label: t('coManaged.policy.collaborate', { defaultValue: 'Collaborate' }) }];
   return <Card><CardHeader><CardTitle>{t('coManaged.policy.shareTitle', { defaultValue: 'What you share' })}</CardTitle></CardHeader>
     <CardContent className="space-y-4">

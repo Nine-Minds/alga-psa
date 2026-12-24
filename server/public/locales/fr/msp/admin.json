@@ -1,8 +1,6 @@
 {
   "common": {
     "actions": {
-      "save": "Enregistrer les paramètres",
-      "saving": "Enregistrement...",
       "reset": "Réinitialiser",
       "refresh": "Actualiser",
       "close": "Fermer",
@@ -264,7 +262,7 @@
         "domain": "Domaine vérifié",
         "sendThrough": "Envoyer via",
         "displayName": "Nom affiché",
-        "displayNamePlaceholder": "Équipe Assistance"
+        "displayNamePlaceholder": "Équipe assistance"
       },
       "smtpHelp": "Votre relais SMTP doit autoriser cette adresse.",
       "microsoftHelp": "La boîte connectée doit disposer de l’autorisation Exchange Send As pour cette adresse.",
@@ -330,7 +328,8 @@
     },
     "badges": {
       "active": "Actif",
-      "inactive": "Inactif"
+      "inactive": "Inactif",
+      "priorityNotOnBoard": "Priorité absente de ce tableau"
     },
     "fields": {
       "board": "Tableau :",
@@ -466,7 +465,6 @@
       }
     },
     "workspace": {
-      "backToLibrary": "Retour à la bibliothèque",
       "updatedWithAssignments": "Mis à jour {{date}} · {{count}} affectation(s) active(s)",
       "eyebrow": "Espace de travail du bundle",
       "fallbackBundleName": "Bundle sélectionné",
@@ -561,8 +559,7 @@
       "groupEmpty": "Aucune affectation {{target}}.",
       "statusActions": {
         "disable": "Désactiver",
-        "enable": "Activer",
-        "saving": "Enregistrement..."
+        "enable": "Activer"
       },
       "statusLabels": {
         "active": "actif",
@@ -616,7 +613,7 @@
       "descriptionPlaceholder": "Bundle de restriction réutilisable pour une équipe, un groupe de clients ou un workflow spécifique."
     },
     "clone": {
-      "copySuffix": "{{name}} Copie"
+      "copySuffix": "{{name}} copie"
     },
     "errors": {
       "loadBundles": "Échec du chargement des bundles.",
@@ -676,7 +673,6 @@
       "empty": "Aucun client. Un utilisateur dont le portefeuille est vide se voit refuser tout ce que couvre une règle de portefeuille de clients.",
       "removeClient": "Retirer {{client}}",
       "save": "Enregistrer le portefeuille",
-      "saving": "Enregistrement...",
       "saved": "Portefeuille de clients enregistré.",
       "errors": {
         "load": "Impossible de charger le portefeuille de clients.",

@@ -127,7 +127,7 @@ function activityDescriptionKey(activity: RecentActivity): string {
 function activityTitleKey(activity: RecentActivity): string {
   const validStatusByType: Partial<Record<RecentActivityType, ReadonlySet<string>>> = {
     quote: new Set(['sent', 'accepted', 'rejected', 'expired']),
-    service_request: new Set(['pending', 'succeeded', 'failed']),
+    service_request: new Set(['pending', 'succeeded', 'failed', 'cancelled']),
     appointment: new Set(['pending', 'approved', 'declined', 'cancelled']),
   };
   const allowed = validStatusByType[activity.type];

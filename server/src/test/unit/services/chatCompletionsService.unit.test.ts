@@ -656,7 +656,7 @@ describe('ChatCompletionsService (unit)', () => {
         pathname: '/msp/tickets/ticket-123',
         screen: {
           key: 'tickets.detail',
-          label: 'Ticket Details',
+          label: 'Ticket details',
         },
         record: {
           type: 'ticket',
@@ -679,7 +679,7 @@ describe('ChatCompletionsService (unit)', () => {
       expect(promptContext).toContain(`Current date/time: ${formatted} | timezone: ${timezone}`);
       expect(promptContext).toContain('Pat Lee');
       expect(promptContext).toContain('pat@example.com');
-      expect(promptContext).toContain('Ticket Details');
+      expect(promptContext).toContain('Ticket details');
       expect(promptContext).toContain('ticket');
       expect(promptContext).toContain('#T-123 - Printer jam on floor 2');
       expect(promptContext).toContain('treat phrases like "this ticket"');
@@ -700,7 +700,7 @@ describe('ChatCompletionsService (unit)', () => {
       pathname: '/msp/projects/project-123',
       screen: {
         key: 'projects.detail',
-        label: 'Project Details',
+        label: 'Project details',
       },
       record: {
         type: 'project',
@@ -708,7 +708,7 @@ describe('ChatCompletionsService (unit)', () => {
       },
     });
 
-    expect(promptContext).toContain('Project Details');
+    expect(promptContext).toContain('Project details');
     expect(promptContext).toContain('Emerald City Beautification');
     expect(promptContext).toContain('treat phrases like "this project"');
   });
@@ -719,12 +719,12 @@ describe('ChatCompletionsService (unit)', () => {
     const converted = (ChatCompletionsService as any).buildOpenAiMessages(
       [{ role: 'user', content: 'Summarize this ticket' }],
       'openrouter',
-      'Current app context:\n- Current screen: Ticket Details',
+      'Current app context:\n- Current screen: Ticket details',
     );
 
     const systemPrompt = converted[0] as Record<string, unknown>;
     expect(systemPrompt.content).toContain('Current app context:');
-    expect(systemPrompt.content).toContain('Current screen: Ticket Details');
+    expect(systemPrompt.content).toContain('Current screen: Ticket details');
   });
 
   it('rejects malformed uiContext payloads', async () => {

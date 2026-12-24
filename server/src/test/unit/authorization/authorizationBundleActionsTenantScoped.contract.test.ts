@@ -88,7 +88,7 @@ describe('authorization bundle action tenant-scoped query contract', () => {
     expect(assignmentsSection).toContain("tenantScopedTable(knex, tenant, 'api_keys as ak')");
     expect(simulationOptionsSection).toContain("tenantScopedTable(knex, tenant, 'users')");
     // The ticket list is the shared reader (tenantDb inside), which seat effective access also uses.
-    expect(simulationOptionsSection).toContain('listSimulationTicketOptions(knex, tenant, input.search)');
+    expect(simulationOptionsSection).toContain('listSimulationTicketOptions(knex, tenant, input.search, user)');
     expect(readFileSync(path.resolve(import.meta.dirname, '../../../../../packages/authorization/src/bundles/simulationTickets.ts'), 'utf8'))
       .toContain("tenantDb(knex, tenant).table('tickets')");
     expect(simulationOptionsSection).toContain("tenantScopedTable(knex, tenant, 'documents')");

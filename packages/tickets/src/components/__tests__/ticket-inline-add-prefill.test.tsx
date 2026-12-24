@@ -216,7 +216,7 @@ vi.mock('@alga-psa/clients/components', () => ({
               onOpenChange(false);
             }}
           >
-            Create Client
+            Create client
           </button>
         </div>
       );
@@ -267,7 +267,7 @@ vi.mock('@alga-psa/ui/context', () => ({
               onOpenChange(false);
             }}
           >
-            Create Client
+            Create client
           </button>
         </div>
       );
@@ -341,6 +341,15 @@ vi.mock('@alga-psa/tickets/actions', () => ({
   }),
   getTicketCategories: vi.fn(),
   getAllBoards: vi.fn()
+}));
+
+const DEFAULT_PERMISSION_RESULTS = [
+  { resource: 'ticket_settings', action: 'update', granted: true },
+  { resource: 'contact', action: 'create', granted: true },
+];
+const checkCurrentUserPermissionsMock = vi.hoisted(() => vi.fn());
+vi.mock('@alga-psa/auth/actions/permissionActions', () => ({
+  checkCurrentUserPermissions: (...args: unknown[]) => checkCurrentUserPermissionsMock(...args),
 }));
 
 vi.mock('../../actions/ticketCategoryActions', () => ({
@@ -664,6 +673,8 @@ async function waitForDefaultStatusSelected() {
 
 describe('QuickAddTicket prefills', () => {
   beforeEach(() => {
+    // The server suite shuffles test order; the T041 cases narrow this mock, so restore the default grants.
+    checkCurrentUserPermissionsMock.mockResolvedValue(DEFAULT_PERMISSION_RESULTS);
     addTicketMock.mockReset();
     pushMock.mockReset();
     updateTicketMock.mockReset();
@@ -704,7 +715,7 @@ describe('QuickAddTicket prefills', () => {
     );
 
     await waitFor(() => expect(getTicketFormDataMock).toHaveBeenCalled());
-    expect(await screen.findByPlaceholderText('Ticket Title *')).toHaveValue('Prefilled Title');
+    expect(await screen.findByPlaceholderText('Ticket title *')).toHaveValue('Prefilled Title');
   });
 
   it('initializes assigned user from prefilledAssignedTo', async () => {
@@ -735,7 +746,7 @@ describe('QuickAddTicket prefills', () => {
     expect(await screen.findByTestId('due-date')).toHaveValue('2026-02-05T12:00:00.000Z');
   });
 
-  it('navigates to the created ticket when Create + View Ticket is clicked', async () => {
+  it('navigates to the created ticket when Create + View ticket is clicked', async () => {
     const onTicketAdded = vi.fn();
 
     render(
@@ -750,11 +761,11 @@ describe('QuickAddTicket prefills', () => {
     await waitFor(() => expect(getTicketStatusesMock).toHaveBeenCalledWith('board-1'));
     await waitForDefaultStatusSelected();
 
-    fireEvent.change(screen.getByPlaceholderText('Ticket Title *'), {
+    fireEvent.change(screen.getByPlaceholderText('Ticket title *'), {
       target: { value: 'New ticket from quick add' }
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Create + View Ticket' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create + View ticket' }));
 
     await waitFor(() => expect(addTicketMock).toHaveBeenCalled());
     await waitFor(() => expect(onTicketAdded).toHaveBeenCalled());
@@ -851,7 +862,26 @@ describe('QuickAddTicket prefills', () => {
     expect(screen.getByTestId('client-picker-value')).toHaveTextContent('client-new');
   });
 
+  it('T041-seat: a caller without ticket settings authority is not offered "add new category"', async () => {
+    checkCurrentUserPermissionsMock.mockResolvedValue([{ resource: 'ticket_settings', action: 'update', granted: false }]);
+    render(
+      <QuickAddTicket
+        open={true}
+        onOpenChange={() => undefined}
+        onTicketAdded={() => undefined}
+      />
+    );
+
+    await waitFor(() => expect(checkCurrentUserPermissionsMock).toHaveBeenCalled());
+    // The category picker renders once the form has loaded and board-1 is selected; only then is the
+    // absence of the control meaningful.
+    await screen.findByTestId('category-picker', {}, { timeout: 5000 });
+    expect(screen.queryByRole('button', { name: /\+ add new category/i })).not.toBeInTheDocument();
+    checkCurrentUserPermissionsMock.mockResolvedValue([{ resource: 'ticket_settings', action: 'update', granted: true }]);
+  });
+
   it('T041: clicking add new category opens QuickAddCategory with the selected board id', async () => {
+    checkCurrentUserPermissionsMock.mockResolvedValue([{ resource: 'ticket_settings', action: 'update', granted: true }]);
     render(
       <QuickAddTicket
         open={true}
@@ -880,7 +910,7 @@ describe('QuickAddTicket prefills', () => {
     await waitFor(() => expect(getTicketStatusesMock).toHaveBeenCalledWith('board-1'));
     await waitForDefaultStatusSelected();
 
-    fireEvent.change(screen.getByPlaceholderText('Ticket Title *'), {
+    fireEvent.change(screen.getByPlaceholderText('Ticket title *'), {
       target: { value: 'Rich text quick add' }
     });
     fireEvent.change(screen.getByLabelText('Description'), {
@@ -912,15 +942,15 @@ describe('QuickAddTicket prefills', () => {
       />
     );
 
-    await waitFor(() => expect(getTicketFormDataMock).toHaveBeenCalled());
-
-    fireEvent.click(screen.getByRole('button', { name: 'Paste Image' }));
+    // Wait for the form itself: the formData mock's call count carries over between (shuffled) tests,
+    // so it alone does not mean the loading state has ended.
+    fireEvent.click(await screen.findByRole('button', { name: 'Paste Image' }, { timeout: 5000 }));
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
     expect(await screen.findByTestId('confirmation-dialog')).toBeInTheDocument();
     expect(onOpenChange).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Delete Images' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete images' }));
 
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
   });
@@ -939,7 +969,7 @@ describe('QuickAddTicket prefills', () => {
     await waitFor(() => expect(getTicketFormDataMock).toHaveBeenCalled());
     await waitFor(() => expect(getTicketStatusesMock).toHaveBeenCalledWith('board-1'));
 
-    fireEvent.change(screen.getByPlaceholderText('Ticket Title *'), {
+    fireEvent.change(screen.getByPlaceholderText('Ticket title *'), {
       target: { value: 'Ticket with pasted image' }
     });
     fireEvent.change(screen.getByLabelText('Description'), {
@@ -975,7 +1005,7 @@ describe('QuickAddTicket prefills', () => {
     await waitFor(() => expect(getTicketFormDataMock).toHaveBeenCalled());
     await waitForDefaultStatusSelected();
     expect(screen.getByTestId('quick-add-ticket-asset-pill')).toHaveTextContent('Linked asset: Router A');
-    fireEvent.change(screen.getByPlaceholderText('Ticket Title *'), {
+    fireEvent.change(screen.getByPlaceholderText('Ticket title *'), {
       target: { value: 'PSA asset-linked quick add' }
     });
     fireEvent.click(screen.getByRole('button', { name: 'Create' }));
@@ -994,7 +1024,7 @@ describe('QuickAddTicket prefills', () => {
     await waitFor(() => expect(getTicketFormDataMock).toHaveBeenCalled());
     await waitForDefaultStatusSelected();
     expect(screen.queryByTestId('quick-add-ticket-asset-pill')).not.toBeInTheDocument();
-    fireEvent.change(screen.getByPlaceholderText('Ticket Title *'), {
+    fireEvent.change(screen.getByPlaceholderText('Ticket title *'), {
       target: { value: 'AlgaDesk quick add' }
     });
     fireEvent.click(screen.getByRole('button', { name: 'Create' }));

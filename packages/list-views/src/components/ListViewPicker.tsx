@@ -53,6 +53,8 @@ export function ListViewPicker<F>({ id, controller, className }: ListViewPickerP
     isSaving,
     canShare,
     defaultViewId,
+    currentSearch,
+    keeps,
   } = controller;
 
   const visibleMine = useMemo(() => filterByQuery(myViews, myQuery), [myViews, myQuery]);
@@ -283,6 +285,14 @@ export function ListViewPicker<F>({ id, controller, className }: ListViewPickerP
             )}
           </div>
           <div className="flex flex-col gap-0.5 border-t border-[rgb(var(--color-border-200))] p-1">
+            {currentSearch && (
+              <p
+                className="px-3 py-1 text-xs text-[rgb(var(--color-text-500))]"
+                data-automation-id={`${id}-search-not-saved-note`}
+              >
+                {t('listViews.searchNotSavedNote', 'Views do not keep your search text.')}
+              </p>
+            )}
             <Button
               id={`${id}-save-changes-button`}
               type="button"
@@ -297,7 +307,7 @@ export function ListViewPicker<F>({ id, controller, className }: ListViewPickerP
             >
               {activeView
                 ? t('listViews.actions.saveChangesTo', { defaultValue: 'Save changes to "{{name}}"', name: activeView.name })
-                : t('listViews.actions.saveChanges', 'Save changes')}
+                : t('actions.saveChanges')}
             </Button>
             <Button
               id={`${id}-save-as-new-button`}
@@ -341,6 +351,8 @@ export function ListViewPicker<F>({ id, controller, className }: ListViewPickerP
         isCurrentlyShared={dialog.kind === 'manage' && dialog.view.visibility === 'shared'}
         canDelete={dialog.kind === 'manage' && dialog.view.canEdit}
         isSaving={isSaving}
+        keeps={keeps}
+        currentSearch={currentSearch}
         onClose={closeDialog}
         onSubmit={(input) => {
           if (dialog.kind === 'manage') {

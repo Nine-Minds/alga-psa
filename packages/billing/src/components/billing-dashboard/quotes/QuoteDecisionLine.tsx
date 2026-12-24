@@ -13,11 +13,12 @@ export function formatDecisionSigner(decision: Pick<IQuoteDecisionSummary, 'sign
 }
 
 /**
- * The email-link decision a given activity row records, looked up by the `decision_id`
- * decideQuote writes into the activity metadata. Activities without one (legacy rows,
- * other writers) return null and the caller renders their description.
+ * The email-link or external-order decision a given activity row records, looked up by the
+ * `decision_id` decideQuote writes into the activity metadata: the two whose signer is not a user
+ * here. Activities without one (legacy rows, other writers) return null and the caller renders
+ * their description.
  */
-export function emailLinkDecisionForActivity(
+export function signedDecisionForActivity(
   decisions: IQuoteDecisionSummary[] | undefined,
   activity: { activity_type: string; metadata?: Record<string, unknown> | null },
 ): IQuoteDecisionSummary | null {
@@ -26,7 +27,7 @@ export function emailLinkDecisionForActivity(
   const decisionId = activity.metadata?.decision_id;
   if (typeof decisionId !== 'string') return null;
   const decision = decisions.find((d) => d.decision_id === decisionId);
-  return decision?.method === 'email_link' ? decision : null;
+  return decision?.method === 'email_link' || decision?.method === 'external' ? decision : null;
 }
 
 /**
@@ -46,6 +47,8 @@ export const QuoteDecisionLine: React.FC<{ decision: IQuoteDecisionSummary }> = 
       text = t('quoteDecision.accepted.emailLink', { defaultValue: 'Accepted by {{signer}} via email link, {{date}}', ...vars });
     } else if (decision.method === 'portal') {
       text = t('quoteDecision.accepted.portal', { defaultValue: 'Accepted by {{signer}} via the client portal, {{date}}', ...vars });
+    } else if (decision.method === 'external') {
+      text = t('quoteDecision.accepted.external', { defaultValue: 'Ordered by {{signer}} in an external quoting tool, {{date}}', ...vars });
     } else {
       text = t('quoteDecision.accepted.mspMarked', { defaultValue: 'Marked as accepted by MSP on behalf of the client, {{date}}', ...vars });
     }

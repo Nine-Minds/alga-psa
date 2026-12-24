@@ -17,6 +17,7 @@ import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { DateRangePicker, type DateRange } from '@alga-psa/ui/components/DateRangePicker';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getClientLocationsForAssets } from '../../actions/clientLookupActions';
 import { dayRangeBounds } from '../../lib/audits/dayRange';
@@ -245,24 +246,45 @@ export function AssetAuditsList({ clientId, embedded = false, id = 'asset-audits
         t('assetAudits.columns.unexpected', { defaultValue: 'Unexpected' }),
         'warning',
       ),
+      // Which runs the client can see in their portal. Blank rather than "No",
+      // so the column reads as a list of what was published. Sized like the
+      // count columns: the table hides a column it cannot fit rather than
+      // scrolling, so a wide one here would cost "Completed" its place.
+      {
+        title: t('assetAudits.columns.portalShared', { defaultValue: 'Shared' }),
+        dataIndex: 'portal_shared_at',
+        width: '92px',
+        minWidth: '64px',
+        render: (value: unknown) =>
+          value ? (
+            <BentoChip
+              tone="success"
+              title={t('assetAudits.portalShare.shared', { defaultValue: 'Shared to portal' })}
+            >
+              {t('assetAudits.portalShare.listShared', { defaultValue: 'Yes' })}
+            </BentoChip>
+          ) : (
+            <span className="text-[rgb(var(--color-text-400))]">—</span>
+          ),
+      },
     ],
     [t, i18n?.language, clientId, id, router, clientDrawer],
   );
 
+  const startAuditButton = canUpdate ? (
+    <Button id={`${id}-start-audit-button`} onClick={() => setStartOpen(true)}>
+      {t('assetAudits.startAudit', { defaultValue: 'Start audit' })}
+    </Button>
+  ) : null;
+
   return (
     <div id={id} className={embedded ? 'space-y-4' : 'space-y-4 p-6'}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        {embedded ? null : (
-          <h1 className="text-2xl font-semibold text-[rgb(var(--color-text-900))]">
-            {t('assetAudits.title', { defaultValue: 'Site audits' })}
-          </h1>
-        )}
-        {canUpdate ? (
-          <Button id={`${id}-start-audit-button`} onClick={() => setStartOpen(true)}>
-            {t('assetAudits.startAudit', { defaultValue: 'Start audit' })}
-          </Button>
-        ) : null}
-      </div>
+      {embedded ? startAuditButton : (
+        <PageHeader
+          title={t('assetAudits.title', { defaultValue: 'Site audits' })}
+          actions={startAuditButton}
+        />
+      )}
 
       <div className="flex flex-wrap items-end gap-2">
         {clientId ? null : (

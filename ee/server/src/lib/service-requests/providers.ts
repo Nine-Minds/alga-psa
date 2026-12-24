@@ -8,6 +8,7 @@ import type {
   ServiceRequestVisibilityProvider,
 } from 'server/src/lib/service-requests/providers/contracts';
 import {
+  collectElementVisibilityRules,
   computeVisibleFieldKeys,
   parseVisibilityRules,
   validateVisibilityRules,
@@ -156,7 +157,7 @@ async function executeWorkflowSubmission(input: {
 
 const workflowOnlyExecutionProvider: ServiceRequestExecutionProvider = {
   key: 'workflow-only',
-  displayName: 'Workflow Only',
+  displayName: 'Workflow only',
   executionMode: SERVICE_REQUEST_EXECUTION_MODES.WORKFLOW_ONLY,
   validateConfig: (config) => validateWorkflowConfig(getWorkflowConfig(config)),
   async execute(context) {
@@ -171,7 +172,7 @@ const workflowOnlyExecutionProvider: ServiceRequestExecutionProvider = {
 
 const ticketPlusWorkflowExecutionProvider: ServiceRequestExecutionProvider = {
   key: 'ticket-plus-workflow',
-  displayName: 'Ticket + Workflow',
+  displayName: 'Ticket + workflow',
   executionMode: SERVICE_REQUEST_EXECUTION_MODES.TICKET_PLUS_WORKFLOW,
   validateConfig: (config) => validateWorkflowConfig(getWorkflowConfig(config)),
   async execute(context) {
@@ -224,7 +225,7 @@ const advancedFormBehaviorProvider: ServiceRequestFormBehaviorProvider = {
       }
 
       resolved[key] = value
-        .replace('{{requesterUserId}}', context.requesterUserId)
+        .replace('{{requesterUserId}}', context.requesterUserId ?? '')
         .replace('{{clientId}}', context.clientId)
         .replace('{{contactId}}', context.contactId ?? '');
     }
@@ -235,7 +236,13 @@ const advancedFormBehaviorProvider: ServiceRequestFormBehaviorProvider = {
       ? ((formSchema as any).fields as any[])
       : [];
     const parsed = parseAdvancedFormBehaviorConfig(config);
-    return computeVisibleFieldKeys(fields, parsed.visibilityRules ?? [], values, context);
+    // The elements' own conditions apply here too; this provider only adds its config list.
+    return computeVisibleFieldKeys(
+      fields,
+      [...collectElementVisibilityRules(fields), ...(parsed.visibilityRules ?? [])],
+      values,
+      context
+    );
   },
 };
 
@@ -263,7 +270,7 @@ const enterpriseTemplateProvider: ServiceRequestTemplateProvider = {
 
 const licenseOrderTemplateProvider: ServiceRequestTemplateProvider = {
   key: 'appliance-license',
-  displayName: 'Appliance License',
+  displayName: 'Appliance license',
   listTemplates: () => [
     {
       id: 'appliance-license-order',
@@ -331,7 +338,7 @@ const licenseOrderTemplateProvider: ServiceRequestTemplateProvider = {
  */
 const licenseOrderExecutionProvider: ServiceRequestExecutionProvider = {
   key: 'license-order-stripe',
-  displayName: 'License Order (Stripe)',
+  displayName: 'License order (Stripe)',
   executionMode: SERVICE_REQUEST_EXECUTION_MODES.WORKFLOW_ONLY,
   validateConfig: () => ({ isValid: true }),
   async execute(context): Promise<ServiceRequestExecutionResult> {
@@ -361,6 +368,32 @@ const licenseOrderExecutionProvider: ServiceRequestExecutionProvider = {
         errorSummary: error instanceof Error ? error.message : 'Checkout creation failed.',
       };
     }
+  },
+  /**
+   * A license order is the only in-app record of money and of the license it bought: the
+   * `checkout.session.completed` webhook correlates on this submission, and once issuance
+   * ran the claim code (or the air-gapped expiry) is stamped here and nowhere else. So an
+   * order that reached Stripe is never destroyed — it can be cancelled instead. An order
+   * whose checkout never got created carries no stamp and may be removed.
+   */
+  getSubmissionDeleteBlocker({ workflowExecutionId }) {
+    const stamp = workflowExecutionId ?? '';
+    if (stamp.startsWith('stripe_session_')) {
+      return {
+        reasonCode: 'LICENSE_ORDER_CHECKOUT_IN_FLIGHT',
+        reason:
+          'This request has a Stripe checkout in flight and must stay so the payment can be '
+          + 'matched to it. Cancel the request instead.',
+      };
+    }
+    if (stamp.startsWith('license-issued-')) {
+      return {
+        reasonCode: 'LICENSE_ORDER_LICENSE_ISSUED',
+        reason:
+          'This request holds the issued license details and must stay. Cancel the request instead.',
+      };
+    }
+    return null;
   },
 };
 

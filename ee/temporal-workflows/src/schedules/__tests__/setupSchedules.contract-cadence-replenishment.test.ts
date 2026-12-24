@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { CONTRACT_CADENCE_REPLENISHMENT_JOB_NAME } from '@alga-psa/types';
+import { CONTRACT_CADENCE_REPLENISHMENT_JOB_NAME, resetMaintenanceScheduleExtensions } from '@alga-psa/types';
+import { maintenanceJobWorkflow } from '../../workflows';
 
 const scheduleCreateMock = vi.fn();
 const scheduleUpdateMock = vi.fn();
@@ -57,6 +58,7 @@ vi.mock('@alga-psa/db', () => ({
 describe('setupSchedules contract-cadence replenishment fan-out', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    resetMaintenanceScheduleExtensions();
     knownScheduleIds.clear();
     scheduleCreateMock.mockImplementation(async ({ scheduleId }) => {
       if (knownScheduleIds.has(scheduleId)) {
@@ -109,5 +111,27 @@ describe('setupSchedules contract-cadence replenishment fan-out', () => {
         .map(([scheduleId]) => scheduleId)
         .filter((scheduleId: string) => scheduleId.endsWith(CONTRACT_CADENCE_REPLENISHMENT_JOB_NAME)),
     ).toEqual([`maintenance-fanout:${CONTRACT_CADENCE_REPLENISHMENT_JOB_NAME}`]);
+  });
+
+  it('converges a single reminder schedule from a cold worker registry', async () => {
+    const { setupSchedules } = await import('../setupSchedules');
+    const scheduleId = 'maintenance-fanout:schedule-reminder-scan';
+
+    await setupSchedules();
+    expect(scheduleCreateMock.mock.calls.map(([input]) => input).filter((row) => row.scheduleId === scheduleId))
+      .toEqual([expect.objectContaining({
+        scheduleId,
+        spec: { cronExpressions: ['* * * * *'] },
+        action: expect.objectContaining({
+          workflowType: maintenanceJobWorkflow,
+          args: [{ jobName: 'schedule-reminder-scan' }],
+          taskQueue: 'tenant-workflows',
+        }),
+        policies: { overlap: 'SKIP', catchupWindow: '1m' },
+      })]);
+
+    await setupSchedules();
+    expect(scheduleUpdateMock.mock.calls.filter(([id]) => id === scheduleId)).toHaveLength(1);
+    expect([...knownScheduleIds].filter((id) => id.includes('schedule-reminder-scan'))).toEqual([scheduleId]);
   });
 });

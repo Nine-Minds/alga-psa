@@ -6,7 +6,7 @@ import { BROWSER_HEADER } from '../record-browser-metrics.mjs';
 // tab grew without limit; this window bounds it while weekly summaries keep the
 // long-term trend. Reconciliation imports the window to tell an absent export
 // from one whose rows are simply past retention.
-export const BROWSER_RETENTION_DAYS = 90;
+export const BROWSER_RETENTION_DAYS = 30;
 export const BROWSER_RETENTION_WINDOW_MS = BROWSER_RETENTION_DAYS * 86_400_000;
 const WEEK_MS = 7 * 86_400_000;
 

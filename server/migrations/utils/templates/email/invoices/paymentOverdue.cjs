@@ -113,6 +113,7 @@ const COPY = {
   },
 };
 SUBJECTS.pt = 'Pagamento vencido: fatura #{{invoice.number}}';
+SUBJECTS.af = 'Betaling agterstallig: faktuur #{{invoice.number}}';
 SUBJECTS.sv = 'Förfallen faktura nr {{invoice.number}}';
 COPY.pt = {
   headerLabel: 'Pagamento vencido',
@@ -125,6 +126,18 @@ COPY.pt = {
   footer: 'Powered by AlgaPSA &middot; Mantendo as equipes alinhadas',
   textHeader: 'Pagamento vencido',
   textIntro: 'O pagamento da fatura #{{invoice.number}} está vencido:',
+};
+COPY.af = {
+  headerLabel: 'Betaling agterstallig',
+  intro: 'Die betaling vir faktuur #{{invoice.number}} is agterstallig.',
+  invoiceNumberLabel: 'Faktuurnommer',
+  amountDueLabel: 'Bedrag verskuldig',
+  dueDateLabel: 'Uiterste betaaldatum',
+  daysOverdueLabel: 'Dae agterstallig',
+  viewButton: 'Bekyk faktuur',
+  footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne in pas',
+  textHeader: 'Betaling agterstallig',
+  textIntro: 'Die betaling vir faktuur #{{invoice.number}} is agterstallig:',
 };
 COPY.sv = {
   headerLabel: 'Förfallen faktura',

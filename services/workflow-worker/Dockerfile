@@ -46,6 +46,7 @@ COPY packages/billing/package.json ./packages/billing/
 COPY packages/block-content/package.json ./packages/block-content/
 COPY packages/clients/package.json ./packages/clients/
 COPY packages/co-managed/package.json ./packages/co-managed/
+COPY packages/conversations/package.json ./packages/conversations/
 COPY packages/documents/package.json ./packages/documents/
 COPY packages/email/package.json ./packages/email/
 COPY packages/integrations/package.json ./packages/integrations/
@@ -53,11 +54,16 @@ COPY packages/inventory/package.json ./packages/inventory/
 COPY packages/jobs/package.json ./packages/jobs/
 COPY packages/licensing/package.json ./packages/licensing/
 COPY packages/list-views/package.json ./packages/list-views/
+COPY packages/migration-connectors/package.json ./packages/migration-connectors/
+COPY packages/migration-sdk/package.json ./packages/migration-sdk/
+COPY packages/migration-sources/package.json ./packages/migration-sources/
+COPY packages/migration-spec/package.json ./packages/migration-spec/
 COPY packages/notifications/package.json ./packages/notifications/
 COPY packages/opportunities/package.json ./packages/opportunities/
 COPY packages/predicates/package.json ./packages/predicates/
 COPY packages/projects/package.json ./packages/projects/
 COPY packages/reference-data/package.json ./packages/reference-data/
+COPY packages/reporting/package.json ./packages/reporting/
 COPY packages/scheduling/package.json ./packages/scheduling/
 COPY packages/search/package.json ./packages/search/
 COPY packages/sla/package.json ./packages/sla/
@@ -98,6 +104,7 @@ RUN npm config set legacy-peer-deps true && PUPPETEER_SKIP_DOWNLOAD=true npm ins
 
 # Copy source code for shared + server workspaces
 COPY ee/packages/workflows/ ./ee/packages/workflows/
+COPY ee/packages/salesbuildr/ ./ee/packages/salesbuildr/
 COPY ee/temporal-workflows/ ./ee/temporal-workflows/
 COPY ee/server/ ./ee/server/
 COPY shared/ ./shared/

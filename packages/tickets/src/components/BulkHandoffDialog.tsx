@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-hot-toast';
+import { generateUUID } from '@alga-psa/core';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
@@ -44,7 +45,7 @@ export default function BulkHandoffDialog({ id, isOpen, direction, tickets, onCl
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [failures, setFailures] = useState<Array<{ ticketId: string } & BulkHandoffFailure>>([]);
   // One key per opening of the dialog: submitting the same selection again (a lost response) replays each ticket's receipt.
-  const [submissionId, setSubmissionId] = useState(() => crypto.randomUUID());
+  const [submissionId, setSubmissionId] = useState(() => generateUUID());
   const ticketIds = useMemo(() => tickets.map((ticket) => ticket.ticket_id), [tickets]);
   const ticketIdKey = ticketIds.join(',');
   const toClientIt = direction === 'client_it';
@@ -54,7 +55,7 @@ export default function BulkHandoffDialog({ id, isOpen, direction, tickets, onCl
     setNote('');
     setTechnicianId('');
     setFailures([]);
-    setSubmissionId(crypto.randomUUID());
+    setSubmissionId(generateUUID());
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reset on opening only; the selection may shrink while open
   }, [isOpen]);
 

@@ -24,7 +24,8 @@ import {
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { generateInvoiceNumber } from './invoiceGeneration';
-import { getDueDate } from './billingAndTax';
+import { invoiceTermSnapshot } from '@alga-psa/shared/billingClients/invoiceTermSnapshot';
+import { resolveInvoiceBillingTerms } from '../lib/billing/invoiceDueDate';
 import { getInitialInvoiceTaxSource } from './taxSourceActions';
 import { TaxService } from '../services/taxService';
 import * as invoiceService from '../services/invoiceService';
@@ -224,7 +225,6 @@ export const generateInvoiceForSalesOrder = withAuth(
     // above is safe to key them on; the authoritative state is re-read under the lock.
     let session: Awaited<ReturnType<typeof invoiceService.validateSessionAndTenant>>['session'];
     let client: any;
-    let dueDate: string;
     let invoiceDate: string;
     let taxSource: any;
     try {
@@ -248,11 +248,6 @@ export const generateInvoiceForSalesOrder = withAuth(
       // Tenant-local today, resolved once per order: the invoice date and the due date
       // derived from it share this value so they cannot drift (e.g. across midnight).
       invoiceDate = (await resolveTenantToday(db, tenant)).toString();
-      const due = await getDueDate(header.client_id, invoiceDate);
-      if (isActionMessageError(due) || isActionPermissionError(due)) {
-        return { success: false, invoiced: 0, error: getErrorMessage(due) };
-      }
-      dueDate = due;
       const source = await getInitialInvoiceTaxSource(header.client_id);
       if (isActionMessageError(source) || isActionPermissionError(source)) {
         return { success: false, invoiced: 0, error: getErrorMessage(source) };
@@ -296,10 +291,20 @@ export const generateInvoiceForSalesOrder = withAuth(
 
         if (!billable.length) return { success: true, invoiced: 0 };
 
+        // Charge descriptions use the item name; the SO number is only the fallback.
+        const serviceIds = [...new Set(billable.map((b: any) => b.line.service_id as string))];
+        const nameRows = await trx('service_catalog')
+          .where({ tenant })
+          .whereIn('service_id', serviceIds)
+          .select('service_id', 'service_name');
+        const serviceNames = new Map<string, string>(
+          nameRows.map((r: any) => [r.service_id as string, r.service_name as string]),
+        );
+
         const items = billable.map((b: any) => ({
           service_id: b.line.service_id,
           quantity: b.qty,
-          description: `Sales Order ${so.so_number}`,
+          description: serviceNames.get(b.line.service_id) || `Sales Order ${so.so_number}`,
           rate: Number(b.line.unit_price),
           // Backlink for SO↔invoice reconciliation (F047) and the line's own tax choice (F045).
           so_line_id: b.line.so_line_id,
@@ -389,7 +394,7 @@ export const generateInvoiceForSalesOrder = withAuth(
             tenant,
             client_id: so.client_id,
             invoice_date: invoiceDate,
-            due_date: dueDate,
+            ...invoiceTermSnapshot(await resolveInvoiceBillingTerms(trx, tenant, so.client_id, invoiceDate)),
             invoice_number: invoiceNumber,
             status: 'draft',
             currency_code: so.currency_code,

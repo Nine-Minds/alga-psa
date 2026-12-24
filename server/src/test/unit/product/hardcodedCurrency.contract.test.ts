@@ -84,6 +84,10 @@ const KNOWN_HARDCODED_CURRENCY: Record<string, { count: number; why: string }> =
       count: 2,
       why: "deliberate: Nine Minds subscription pricing is USD (Stripe)",
     },
+    "packages/emulators/algapay/src/core.ts": {
+      count: 1,
+      why: 'deliberate: "R01" is the NACHA ACH return code (Insufficient Funds) in the sandbox simulator, not South African Rand currency',
+    },
     "packages/notifications/src/lib/templateVariables/seed.ts": {
       count: 10,
       why: "deliberate: sample preview values documenting template-variable output",
@@ -180,6 +184,7 @@ const SYMBOL_END = new RegExp(`(?:${SYMBOL_ALT})$`);
 const SYMBOL_END_LOOSE = new RegExp(`(?:${SYMBOL_ALT})\\s*$`);
 
 const REPO_ROOT = path.resolve(process.cwd(), "..");
+const normalizePath = (file: string): string => file.replace(/\\/g, "/");
 
 // LEVERAGE: pattern source-tree-walker — same recursive walker as routeEntryPointCoverage
 function collectSourceFiles(absDir: string, out: string[]): void {
@@ -262,7 +267,7 @@ function scanFile(absFile: string, out: Violation[]): void {
     true,
     scriptKind,
   );
-  const file = path.relative(REPO_ROOT, absFile);
+  const file = normalizePath(path.relative(REPO_ROOT, absFile));
 
   const record = (node: ts.Node, snippet: string) => {
     const { line } = sourceFile.getLineAndCharacterOfPosition(
@@ -347,6 +352,11 @@ function describeFile(file: string, list: Violation[]): string {
 describe("hardcoded currency (source)", () => {
   const byFile = collectViolations();
 
+  it("uses portable paths for known-list matching", () => {
+    expect(normalizePath("packages\\notifications\\seed.ts")).toBe("packages/notifications/seed.ts");
+    expect(normalizePath("packages/notifications/seed.ts")).toBe("packages/notifications/seed.ts");
+  });
+
   it('no user-visible hardcoded "$" outside the known list', () => {
     // The symbol set derives from the product currency list; if that import
     // ever breaks, every regex here degrades silently.
@@ -429,6 +439,12 @@ const KNOWN_HARDCODED_CURRENCY_ARGS: Record<
     count: 1,
     why: "simulator invoice-view formatting has no viewer locale; stable fallback until locale threading lands",
   },
+  // Recurring-discount netting in the simulator renders its own trace strings,
+  // the same way the compute modules below do.
+  "ee/server/src/lib/billing/simulator/applyScenarioDiscounts.ts": {
+    count: 1,
+    why: "simulator compute trace strings; tenant-locale threading deferred to simulator work",
+  },
   "packages/billing/src/lib/billing/compute/computeBucketCharges.ts": {
     count: 1,
     why: "simulator compute trace strings; tenant-locale threading deferred to simulator work",
@@ -509,7 +525,7 @@ function scanFileArgs(absFile: string, out: Violation[]): void {
     true,
     scriptKind,
   );
-  const file = path.relative(REPO_ROOT, absFile);
+  const file = normalizePath(path.relative(REPO_ROOT, absFile));
 
   const record = (node: ts.Node, snippet: string) => {
     const { line } = sourceFile.getLineAndCharacterOfPosition(
@@ -670,7 +686,7 @@ function collectLocaleViolations(): Map<string, Set<string>> {
     };
     collectJson(localeDir);
     for (const file of files) {
-      const nsPath = path.relative(localeDir, file);
+      const nsPath = normalizePath(path.relative(localeDir, file));
       walkJson(
         JSON.parse(fs.readFileSync(file, "utf8")),
         "",
@@ -736,7 +752,7 @@ function scanLabelDefaults(absFile: string, out: Violation[]): void {
     true,
     /x$/.test(absFile) ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
   );
-  const file = path.relative(REPO_ROOT, absFile);
+  const file = normalizePath(path.relative(REPO_ROOT, absFile));
   const report = (node: ts.Node, snippet: string): void => {
     const { line } = sourceFile.getLineAndCharacterOfPosition(
       node.getStart(sourceFile),

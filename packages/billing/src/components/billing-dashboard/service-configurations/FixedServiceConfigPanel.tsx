@@ -120,15 +120,15 @@ export function FixedServiceConfigPanel(props: FixedServiceConfigPanelProps) {
   const alignmentOptions = [
     {
       value: 'start',
-      label: t('fixedConfig.options.start', { defaultValue: 'Start of Billing Cycle' }),
+      label: t('fixedConfig.options.start', { defaultValue: 'Start of billing cycle' }),
     },
     {
       value: 'end',
-      label: t('fixedConfig.options.end', { defaultValue: 'End of Billing Cycle' }),
+      label: t('fixedConfig.options.end', { defaultValue: 'End of billing cycle' }),
     },
     {
       value: 'prorated',
-      label: t('fixedConfig.options.prorated', { defaultValue: 'Proportional Coverage' }),
+      label: t('fixedConfig.options.prorated', { defaultValue: 'Proportional coverage' }),
     }
   ];
 
@@ -139,7 +139,7 @@ export function FixedServiceConfigPanel(props: FixedServiceConfigPanelProps) {
     <Card className={`p-4 ${className}`}>
       <div className="space-y-4">
         <h3 className="text-md font-medium">
-          {t('fixedConfig.title', { defaultValue: 'Fixed Price Configuration' })}
+          {t('fixedConfig.title', { defaultValue: 'Fixed price configuration' })}
         </h3>
 
         {/* Pricing basis is the operator's billing intent: one bundle total
@@ -228,7 +228,7 @@ export function FixedServiceConfigPanel(props: FixedServiceConfigPanelProps) {
           />
           <Label htmlFor={`${idPrefix}fixed-service-enable-proration`} className="cursor-pointer">
             {t('fixedConfig.fields.adjustForPartialPeriods', {
-              defaultValue: 'Adjust for Partial Periods',
+              defaultValue: 'Adjust for partial periods',
             })}
           </Label>
         </div>
@@ -238,7 +238,7 @@ export function FixedServiceConfigPanel(props: FixedServiceConfigPanelProps) {
           <div className="pl-6 border-l-2 border-[rgb(var(--color-border-200))]">
             <Label htmlFor={`${idPrefix}fixed-service-billing-cycle-alignment`}>
               {t('fixedConfig.fields.billingCycleAlignment.label', {
-                defaultValue: 'Billing Cycle Alignment',
+                defaultValue: 'Billing cycle alignment',
               })}
             </Label>
             <CustomSelect

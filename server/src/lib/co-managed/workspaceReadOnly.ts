@@ -11,7 +11,7 @@ import { readCoManagedLifecycleForServer } from '@alga-psa/licensing/co-managed-
  *
  * Cost: React `cache` makes it at most one evaluation per request. A PSA tenant (and any tenant the
  * L0c negative set already knows is not co-managed) answers false with ZERO queries, and a
- * schema-absent database answers false as well, so the flag-off / non-participating path is unchanged.
+ * schema-absent database answers false as well, so the non-participating path is unchanged.
  */
 export const getWorkspaceReadOnly = cache(async (): Promise<boolean> => {
   const tenant = (await getSession())?.user?.tenant;

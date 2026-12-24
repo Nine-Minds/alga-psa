@@ -9,6 +9,8 @@ import {
   type TicketWebhookSourceEvent,
 } from './webhook/webhookTicketPayload';
 import { applyPayloadAllowlist, webhookEntityForEventType } from '../../webhooks/payloadFields';
+import { matchesEventFilter } from '../../webhooks/eventFilter';
+import { buildIdsOnlyPayload } from '../../webhooks/idsOnlyPayload';
 import { webhookModel } from '../../webhooks/webhookModel';
 import { WebhookDeliveryQueue } from '../../webhooks/WebhookDeliveryQueue';
 import {
@@ -28,6 +30,10 @@ const WEBHOOK_TICKET_EVENT_TYPES = [
   'TICKET_ASSIGNED',
   'TICKET_COMMENT_ADDED',
   'TICKET_RESPONSE_STATE_CHANGED',
+  'TICKET_PRIORITY_CHANGED',
+  'TICKET_UNASSIGNED',
+  'TICKET_REOPENED',
+  'TICKET_SLA_STAGE_BREACHED',
 ] as const satisfies readonly TicketWebhookInternalEvent[];
 
 let isRegistered = false;
@@ -158,11 +164,21 @@ async function dispatchWebhookDelivery(internalEvent: TicketWebhookBusEvent): Pr
       continue;
     }
 
-    const matchingSubscribers = subscribers.filter((subscriber) =>
-      matchesEntityIdFilter(subscriber.eventFilter, internalEvent.payload.ticketId),
-    );
-
     const entity = webhookEntityForEventType(publicEventType);
+
+    // Filters run against the full payload, before the per-subscriber allowlist.
+    const matchingSubscribers: typeof subscribers = [];
+    for (const subscriber of subscribers) {
+      const matches = await matchesEventFilter(subscriber.eventFilter, {
+        entityType: entity,
+        candidateIds: [internalEvent.payload.ticketId],
+        payload,
+        getTags: () => payload.tags ?? [],
+      });
+      if (matches) {
+        matchingSubscribers.push(subscriber);
+      }
+    }
 
     // Per-subscriber allowlist for THIS entity.
     // - subscriber.payloadFields === null/undefined  -> full payload
@@ -181,7 +197,9 @@ async function dispatchWebhookDelivery(internalEvent: TicketWebhookBusEvent): Pr
     // it (full payload OR explicit `comments` selection on the ticket entity).
     const wantsCommentsFor = (sub: {
       payloadFields: Record<string, string[] | null> | null | undefined;
+      payloadMode?: string;
     }) => {
+      if (sub.payloadMode === 'ids_only') return false;
       const fields = allowlistFor(sub);
       return fields === null || fields.includes('comments');
     };
@@ -195,11 +213,13 @@ async function dispatchWebhookDelivery(internalEvent: TicketWebhookBusEvent): Pr
       const payloadWithComments = wantsCommentsFor(subscriber) && fullCommentThread !== null
         ? { ...payload, comments: fullCommentThread }
         : payload;
-      const subscriberPayload = applyPayloadAllowlist(
-        entity,
-        payloadWithComments,
-        allowlistFor(subscriber),
-      );
+      const subscriberPayload = subscriber.payloadMode === 'ids_only'
+        ? buildIdsOnlyPayload(publicEventType, payload, commentIdOf(internalEvent))
+        : applyPayloadAllowlist(
+          entity,
+          payloadWithComments,
+          allowlistFor(subscriber),
+        );
       await WebhookDeliveryQueue.getInstance().enqueue({
         webhookId: subscriber.webhookId,
         eventId: internalEvent.id,
@@ -212,6 +232,12 @@ async function dispatchWebhookDelivery(internalEvent: TicketWebhookBusEvent): Pr
       });
     }
   }
+}
+
+function commentIdOf(event: TicketWebhookBusEvent): string | undefined {
+  const { commentId, comment } = event.payload as { commentId?: unknown; comment?: { id?: unknown } | null };
+  const id = commentId ?? comment?.id;
+  return typeof id === 'string' && id.length > 0 ? id : undefined;
 }
 
 type EventPayloadShape = {
@@ -255,17 +281,4 @@ function toTicketWebhookSourceEvent(event: unknown): TicketWebhookBusEvent | nul
     eventType: candidate.eventType as TicketWebhookInternalEvent,
     payload: candidate.payload,
   };
-}
-
-function matchesEntityIdFilter(
-  eventFilter: Record<string, unknown> | null,
-  entityId: string,
-): boolean {
-  const entityIds = eventFilter?.entity_ids;
-
-  if (!Array.isArray(entityIds) || entityIds.length === 0) {
-    return true;
-  }
-
-  return entityIds.includes(entityId);
 }

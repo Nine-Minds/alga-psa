@@ -164,7 +164,7 @@ const renderUsageEditor = async () => {
       onServiceUpdated={vi.fn()}
     />
   );
-  await screen.findByText('Usage-Based Configuration');
+  await screen.findByText('Usage-based configuration');
 };
 
 const radio = (value: string): HTMLInputElement =>

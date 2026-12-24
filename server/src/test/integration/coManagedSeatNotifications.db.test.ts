@@ -16,6 +16,9 @@ import {
   registerCoManagedSeatHandoffListener, resolveCoManagedSeatHandoffNotice, resolveCoManagedSeatSharedNoteRecipients,
   setCoManagedSeatBoardScope, type CoManagedSeatHandoffReceipt,
 } from '@alga-psa/co-managed';
+import { coManagedSeatParticipants } from '@alga-psa/co-managed/seatCapability';
+import { registerCapabilityParticipation } from '@alga-psa/core/capability';
+import { clearCapabilityCache } from '@alga-psa/core/capability/testing';
 import { resolveCommentAudienceReader } from '@alga-psa/shared/lib/commentAudience';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { describeWithDb } from '../../../test-utils/requireDb';
@@ -70,7 +73,6 @@ const TO_CLIENT_IT = 'ticket-handed-to-client-it';
 const TO_MSP = 'ticket-handed-to-msp';
 const COMMENT = 'ticket-comment-added';
 const FORCE = 'FORCE_CAPABILITIES';
-const TARGETING = 'FEATURE_FLAG_TENANTS__RELEASE_V2_0_FEATURE';
 const describeDb = await describeWithDb();
 
 describeDb('co-managed seat handoff and shared-note notifications', { shuffle: false }, () => {
@@ -149,7 +151,7 @@ describeDb('co-managed seat handoff and shared-note notifications', { shuffle: f
 
   /** Hands to client IT and delivers; returns the receipt. */
   const toClientIt = async (w: World, ticketId: string, expectedRevision: number, technicianUserId?: string) => {
-    const receipt = await handCoManagedSeatTicketToClientIt(db, { ...request(w, ticketId, w.staff, expectedRevision), technicianUserId });
+    const receipt = await handCoManagedSeatTicketToClientIt(db, { ...request(w, ticketId, w.staff, expectedRevision), technicianUserId }, async () => {});
     await deliver(w, receipt);
     return receipt;
   };
@@ -177,13 +179,15 @@ describeDb('co-managed seat handoff and shared-note notifications', { shuffle: f
 
   beforeAll(async () => {
     db = await createTestDbConnection({ databaseName: 's32_seat_notifications_test' });
+    // The real seat participation SQL, bound to this database instead of the admin connection.
+    registerCapabilityParticipation('co-managed-seat', ({ tenantIds }) => coManagedSeatParticipants(tenantIds, db));
     ({ deliverCoManagedSeatHandoffNotifications: deliverHandoff } = await import('../../lib/notifications/coManagedSeatNotifications'));
     ({ internalNotificationSubscriberTestHarness: { handleInternalNotificationEvent: commentAdded } } = await import(
       '../../lib/eventBus/subscribers/internalNotificationSubscriber'));
   }, 900_000);
   afterAll(async () => { await db?.destroy(); });
-  beforeEach(() => { process.env[FORCE] = 'co-managed-seat:on'; });
-  afterEach(() => { delete process.env[FORCE]; delete process.env[TARGETING]; });
+  beforeEach(() => { process.env[FORCE] = 'co-managed-seat:on'; clearCapabilityCache(); });
+  afterEach(() => { delete process.env[FORCE]; clearCapabilityCache(); });
 
   // T041 / F079
   it('a handoff to client IT naming a technician notifies that technician and no one else', async () => {
@@ -226,7 +230,7 @@ describeDb('co-managed seat handoff and shared-note notifications', { shuffle: f
     await toClientIt(w, ticketId, 0, w.technician);
     await clear(w);
 
-    const receipt = await handCoManagedSeatTicketToMsp(db, request(w, ticketId, w.technician, 1));
+    const receipt = await handCoManagedSeatTicketToMsp(db, request(w, ticketId, w.technician, 1), async () => {});
     expect(receipt.assignedTo).toBeNull();
     await deliver(w, receipt);
 
@@ -247,7 +251,7 @@ describeDb('co-managed seat handoff and shared-note notifications', { shuffle: f
     await toClientIt(w, ticketId, 0, w.technician);
     await clear(w);
 
-    const receipt = await handCoManagedSeatTicketToMsp(db, request(w, ticketId, w.technician, 1));
+    const receipt = await handCoManagedSeatTicketToMsp(db, request(w, ticketId, w.technician, 1), async () => {});
     expect(receipt.assignedTo).toBe(w.defaultAssignee);
     await deliver(w, receipt);
 
@@ -258,7 +262,7 @@ describeDb('co-managed seat handoff and shared-note notifications', { shuffle: f
     const queued = await ticket(w);
     await toClientIt(w, queued, 0, w.technician);
     await clear(w);
-    await deliver(w, await handCoManagedSeatTicketToMsp(db, request(w, queued, w.technician, 1)));
+    await deliver(w, await handCoManagedSeatTicketToMsp(db, request(w, queued, w.technician, 1), async () => {}));
     expect(await told(w, TO_MSP)).toEqual(sorted(w.defaultAssignee, w.ruleUser));
   });
 
@@ -272,8 +276,8 @@ describeDb('co-managed seat handoff and shared-note notifications', { shuffle: f
     try {
       const handoff = { ...request(w, ticketId, w.staff, 0), technicianUserId: w.technician };
       // A failing listener never fails the handoff.
-      const first = await handCoManagedSeatTicketToClientIt(db, handoff);
-      const replay = await handCoManagedSeatTicketToClientIt(db, handoff);
+      const first = await handCoManagedSeatTicketToClientIt(db, handoff, async () => {});
+      const replay = await handCoManagedSeatTicketToClientIt(db, handoff, async () => {});
       expect(replay).toEqual(first);
       // Announced once, for the recorded handoff; the replay announces nothing.
       expect(announced).toEqual([first.operationId]);
@@ -292,42 +296,39 @@ describeDb('co-managed seat handoff and shared-note notifications', { shuffle: f
     delete process.env[FORCE];
     const w = await world();
     const ticketId = await ticket(w, { assignedTo: w.technician });
-    const receipt = await handCoManagedSeatTicketToClientIt(db, { ...request(w, ticketId, w.staff, 0), technicianUserId: w.technician });
+    const receipt = await handCoManagedSeatTicketToClientIt(db, { ...request(w, ticketId, w.staff, 0), technicianUserId: w.technician }, async () => {});
     const lookup = { sponsorTenant: w.sponsor, operationId: receipt.operationId };
 
-    // The kill switch, a malformed force value, and rollout targeting that names another tenant.
-    for (const [key, value] of [[FORCE, 'co-managed-seat:off'], [FORCE, 'co-managed-seat:maybe'], [TARGETING, randomUUID()]] as const) {
-      process.env[key] = value;
-      expect(await resolveCoManagedSeatHandoffNotice(db, lookup), `${key}=${value}`).toBeNull();
-      expect(await deliver(w, receipt), `${key}=${value}`).toEqual([]);
+    // The kill switch and a malformed force value, which also forces off.
+    for (const value of ['co-managed-seat:off', 'co-managed-seat:maybe'] as const) {
+      process.env[FORCE] = value;
+      clearCapabilityCache();
+      expect(await resolveCoManagedSeatHandoffNotice(db, lookup), value).toBeNull();
+      expect(await deliver(w, receipt), value).toEqual([]);
       const { commentId } = await comment(w, ticketId, w.staff, 'shared_it');
-      expect(await resolveCoManagedSeatSharedNoteRecipients(db, { tenant: w.sponsor, ticketId, commentId, authorUserId: w.staff }), `${key}=${value}`).toEqual([]);
-      delete process.env[key];
+      expect(await resolveCoManagedSeatSharedNoteRecipients(db, { tenant: w.sponsor, ticketId, commentId, authorUserId: w.staff }), value).toEqual([]);
+      delete process.env[FORCE];
     }
     expect(await db('internal_notifications').where({ tenant: w.sponsor })).toHaveLength(0);
 
-    // Targeting that names this tenant, and the force-on key, serve it.
-    for (const [key, value] of [[TARGETING, w.sponsor], [FORCE, 'co-managed-seat:on']] as const) {
-      process.env[key] = value;
-      expect((await resolveCoManagedSeatHandoffNotice(db, lookup))?.recipients, `${key}=${value}`).toEqual([w.technician]);
-      delete process.env[key];
+    // Its own seat participation, and the force-on key, both serve it.
+    for (const value of [undefined, 'co-managed-seat:on'] as const) {
+      if (value === undefined) delete process.env[FORCE]; else process.env[FORCE] = value;
+      clearCapabilityCache();
+      expect((await resolveCoManagedSeatHandoffNotice(db, lookup))?.recipients, String(value)).toEqual([w.technician]);
+      delete process.env[FORCE];
     }
   });
 
-  it('an existing arrangement does not enable notifications without an explicit rollout opt-in', async () => {
+  it('an existing arrangement is the gate: a participating tenant is served with no force value set', async () => {
     delete process.env[FORCE];
-    delete process.env[TARGETING];
     const w = await world();
     const ticketId = await ticket(w, { assignedTo: w.technician });
     const receipt = await handCoManagedSeatTicketToClientIt(db, {
       ...request(w, ticketId, w.staff, 0), technicianUserId: w.technician,
-    });
+    }, async () => {});
+    clearCapabilityCache();
 
-    expect(await deliver(w, receipt)).toEqual([]);
-    await comment(w, ticketId, w.staff, 'shared_it');
-    expect(await db('internal_notifications').where({ tenant: w.sponsor })).toHaveLength(0);
-
-    process.env[TARGETING] = w.sponsor;
     expect(await deliver(w, receipt)).toEqual([w.technician]);
     await comment(w, ticketId, w.staff, 'shared_it');
     expect(await told(w, COMMENT)).toEqual([w.technician]);
@@ -337,7 +338,7 @@ describeDb('co-managed seat handoff and shared-note notifications', { shuffle: f
   it('a handoff under an arrangement that has ended, and a ticket of a client with none, notify no one', async () => {
     const w = await world();
     const ticketId = await ticket(w);
-    const receipt = await handCoManagedSeatTicketToClientIt(db, request(w, ticketId, w.staff, 0));
+    const receipt = await handCoManagedSeatTicketToClientIt(db, request(w, ticketId, w.staff, 0), async () => {});
     await db('co_managed_seat_arrangements').where({ tenant: w.sponsor, arrangement_id: w.arrangementId }).update({ state: 'ended', ended_at: new Date() });
 
     expect(await deliver(w, receipt)).toEqual([]);

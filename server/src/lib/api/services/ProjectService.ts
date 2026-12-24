@@ -1,11 +1,23 @@
+import { associateCopiedTaskDescriptionImages, TaskDescriptionImageError } from '@shared/lib/taskDescriptionUploadSession';
+import { resolveMeetingDocumentBrowserActor } from '@alga-psa/auth/lib/meetingDocumentActor';
+import { hasApiContextPermission } from '../middleware/apiContextPermission';
 /**
  * Project API Service
  * Handles all project-related database operations for the REST API
  */
 
 import { assertHumanWorkAssignee } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
+import { billableTicketProjectsQuery } from '@alga-psa/shared/billingClients/ticketProjectAttribution';
 import { Knex } from 'knex';
-import { releaseStagingForTask, releaseStagingForTasks } from '@alga-psa/inventory/lib';
+import {
+  addMaterial,
+  deleteMaterial,
+  InsufficientStockError,
+  listMaterials,
+  MaterialValidationError,
+  releaseStagingForTask,
+  releaseStagingForTasks,
+} from '@alga-psa/inventory/lib';
 import { BaseService, ServiceContext, ListOptions, ListResult, tenantDb, withTransaction, registerAfterCommit, withViaPrincipal } from '@alga-psa/db';
 import { 
   IProject, 
@@ -16,7 +28,7 @@ import {
   IProjectTicketLink,
   ProjectStatus
 } from 'server/src/interfaces/project.interfaces';
-import type { ProjectServiceSource } from '@alga-psa/types';
+import type { IUser, IProjectMaterial, ProjectServiceSource } from '@alga-psa/types';
 import {
   effectiveServiceIdSql,
   effectiveServiceNameSql,
@@ -27,6 +39,7 @@ import {
   UpdateProjectData,
   ProjectFilterData,
   CreateProjectPhaseData,
+  CreateProjectMaterialData,
   UpdateProjectPhaseData,
   CreateProjectTaskData,
   UpdateProjectTaskData,
@@ -36,7 +49,7 @@ import {
   ProjectSearchData,
   ProjectExportQuery
 } from '../schemas/project';
-import { ConflictError, NotFoundError, ValidationError } from '../middleware/apiMiddleware';
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../middleware/apiMiddleware';
 import { createPredicateGuard } from '../controllers/authorizationKernel';
 import { ProjectModel, ProjectTaskModel } from '@alga-psa/projects/models';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
@@ -45,6 +58,7 @@ import type { BuiltWorkflowPayload } from '@alga-psa/event-schemas';
 import { publishEvent, publishWorkflowEvent } from 'server/src/lib/eventBus/publishers';
 import { OrderingService } from 'server/src/lib/services/orderingService';
 import { SharedNumberingService } from '@shared/services/numberingService';
+import { projectInsertWithCompletion, projectUpdateWithCompletion } from '@alga-psa/shared/lib/projects/projectCompletion';
 import {
   buildProjectCreatedPayload,
   buildProjectStatusChangedPayload,
@@ -78,6 +92,13 @@ export interface TicketProjectLink {
   is_closed: boolean;
   task_updated_at: Date | null;
   bill_under_project: boolean;
+  /**
+   * Whether this link actually carries the ticket's uninvoiced time, which the
+   * flag alone does not decide: the billing resolver also drops a link into
+   * another client's project and refuses a ticket flagged into more than one
+   * project. Same derivation as the ticket page's badge.
+   */
+  bills_as_project_time: boolean;
   created_at: Date;
   /** For record-level project authorization; not returned to API callers. */
   project_assigned_to: string | null;
@@ -130,6 +151,11 @@ function scopedTable<Row extends object = Record<string, any>>(
   return tenantDb(conn, tenant).table<Row>(tableExpression) as Knex.QueryBuilder<any, any>;
 }
 
+/** rate is a bigint column (the driver returns a string); the REST contract documents integer minor units. */
+function normalizeProjectMaterial<T extends { rate?: unknown }>(material: T): T {
+  return { ...material, rate: Number(material.rate) };
+}
+
 async function resolveUserName(
   trx: Knex.Transaction,
   tenant: string,
@@ -174,12 +200,36 @@ async function resolveProjectStatusInfo(
 }
 
 export class ProjectService extends BaseService<IProject> {
+  private async associateTaskDescriptionImages(
+    trx: Knex.Transaction, context: ServiceContext, task: IProjectTask, previous?: IProjectTask,
+  ): Promise<void> {
+    const loaded = await tenantDb(trx, context.tenant).table('users')
+      .where({ user_id: context.userId }).first<IUser>();
+    // Subject resolution reads apiKeyId from the actor for document rules and
+    // destination association rules. Verified transport identity takes priority.
+    const actor = loaded ? { ...loaded, user_id: context.userId, tenant: context.tenant, apiKeyId: context.apiKeyId } : undefined;
+    try {
+      await associateCopiedTaskDescriptionImages(trx, context.tenant, actor, task.task_id, task, 'task', previous, {
+        hasPermission: (resource, action) => hasApiContextPermission({ ...context, user: actor }, resource, action, trx),
+        identify: async () => context.apiKeyId
+          ? { kind: 'api_key', tenant: context.tenant, userId: context.userId, apiKeyId: context.apiKeyId }
+          : resolveMeetingDocumentBrowserActor(actor!, context.tenant),
+      });
+    } catch (error) {
+      if (error instanceof TaskDescriptionImageError) {
+        if (error.kind === 'forbidden') throw new ForbiddenError(error.message);
+        throw new ValidationError(error.message);
+      }
+      throw error;
+    }
+  }
+
   constructor() {
     super({
       tableName: 'projects',
       primaryKey: 'project_id',
       tenantColumn: 'tenant',
-      searchableFields: ['project_name', 'description'],
+      searchableFields: ['project_name', 'project_number', 'description'],
       defaultSort: 'created_at',
       defaultOrder: 'desc',
       auditFields: {
@@ -227,6 +277,10 @@ export class ProjectService extends BaseService<IProject> {
         if (filters.project_name) {
           guard.filter(query, col('project_name'), (q, c) => { q.where(c, 'ilike', `%${filters.project_name}%`); });
         }
+        // Case-insensitive substring, the same semantics as the tickets API's ticket_number filter.
+        if (filters.project_number) {
+          guard.filter(query, col('project_number'), (q, c) => { q.where(c, 'ilike', `%${filters.project_number}%`); });
+        }
         if (filters.client_id) {
           guard.filter(query, col('client_id'), (q, c) => { q.where(c, filters.client_id); });
         }
@@ -253,7 +307,7 @@ export class ProjectService extends BaseService<IProject> {
       }
 
       if (filters?.search) {
-        guard.search(query, [col('project_name'), col('description')], String(filters.search));
+        guard.search(query, [col('project_name'), col('project_number'), col('description')], String(filters.search));
       }
 
       // Get total count for pagination
@@ -378,7 +432,9 @@ export class ProjectService extends BaseService<IProject> {
         updated_at: new Date()
       };
 
-      const [project] = await db.table(this.tableName).insert(projectData).returning('*');
+      const [project] = await db.table(this.tableName)
+        .insert(await projectInsertWithCompletion(trx, context.tenant, projectData))
+        .returning('*');
       // Runs in this transaction so a project is never persisted without the
       // task-status mappings its board depends on.
       await this.setupDefaultStatusMappings(project.project_id, context, trx);
@@ -459,7 +515,7 @@ export class ProjectService extends BaseService<IProject> {
   
         const [project] = await db.table(this.tableName)
           .where({ [this.primaryKey]: id })
-          .update(updateData)
+          .update(await projectUpdateWithCompletion(trx, context.tenant, id, updateData))
           .returning('*');
   
         if (!project) {
@@ -677,6 +733,117 @@ export class ProjectService extends BaseService<IProject> {
     }
 
 
+  // Project materials: thin callers of the shared inventory cores (packages/inventory/src/lib/materials.ts),
+  // the same ones the project server actions call. Stock, serialized-unit and validation rules live there.
+
+  /** Lists a project's materials with product name and SKU. Catalog unit cost is not part of the REST shape. */
+  async getProjectMaterials(projectId: string, context: ServiceContext): Promise<IProjectMaterial[]> {
+    const knex = await this.getDbForContext(context);
+    const rows = await listMaterials(knex, context.tenant, 'project', projectId);
+    // LEVERAGE: pattern rest-material-cost-strip — same strip as TicketService.getTicketMaterials.
+    return rows.map(({ catalog_unit_cost: _cost, catalog_cost_currency: _costCurrency, ...material }: any) =>
+      normalizeProjectMaterial(material)) as IProjectMaterial[];
+  }
+
+  /**
+   * Adds a material through the shared addMaterial core. client_id comes from the project inside the core
+   * (never from the body), and allow_reserved_override is never passed: reserved or held stock is refused.
+   */
+  async addProjectMaterial(
+    projectId: string,
+    data: CreateProjectMaterialData,
+    context: ServiceContext,
+  ): Promise<IProjectMaterial & { warnings?: string[] }> {
+    const knex = await this.getDbForContext(context);
+
+    let created: { project_material_id?: string };
+    // Filled by addMaterial's after-commit asset hook, which has flushed before addMaterial resolves on a bare knex.
+    const assetWarnings: string[] = [];
+    try {
+      created = (await addMaterial(
+        knex,
+        context.tenant,
+        {
+          parent_type: 'project',
+          parent_id: projectId,
+          service_id: data.service_id,
+          quantity: data.quantity,
+          rate: data.rate,
+          currency_code: data.currency_code,
+          description: data.description ?? null,
+          unit_id: data.unit_id ?? null,
+          billing_destination: data.billing_destination,
+          billing_schedule_entry_id: data.billing_schedule_entry_id ?? null,
+        },
+        context.userId ?? null,
+        { assetWarnings },
+      )) as { project_material_id?: string };
+    } catch (error) {
+      const name = (error as Error)?.name;
+      if (error instanceof MaterialValidationError || name === 'MaterialValidationError') {
+        const e = error as MaterialValidationError;
+        if (e.path === 'project_id') {
+          throw new NotFoundError('Project not found');
+        }
+        throw new ValidationError('Validation failed', [{ path: [e.path], message: e.message }]);
+      }
+      // Stock that is short, reserved for or held by a sales order is a clean refusal on quantity.
+      if (error instanceof InsufficientStockError || name === 'InsufficientStockError') {
+        throw new ValidationError('Validation failed', [{ path: ['quantity'], message: (error as Error).message }]);
+      }
+      throw error;
+    }
+
+    const material = await this.getProjectMaterialById(created.project_material_id as string, context);
+    if (!material) {
+      throw new Error('Created material could not be loaded');
+    }
+    return assetWarnings.length ? { ...material, warnings: assetWarnings } : material;
+  }
+
+  /**
+   * Deletes a material and restores its stock through the shared deleteMaterial core. The core takes only the
+   * material id, so ownership is confirmed here first: a material of another project (or tenant) is a 404 and
+   * is never touched.
+   */
+  async deleteProjectMaterial(projectId: string, materialId: string, context: ServiceContext): Promise<void> {
+    const knex = await this.getDbForContext(context);
+
+    const owned = await scopedTable(knex, context.tenant, 'project_materials')
+      .where({ project_material_id: materialId, project_id: projectId })
+      .first('project_material_id');
+    if (!owned) {
+      throw new NotFoundError('Project material not found');
+    }
+
+    let deleted: boolean;
+    try {
+      deleted = await deleteMaterial(knex, context.tenant, 'project', materialId, context.userId ?? null);
+    } catch (error) {
+      // LEVERAGE: friction material-billed-delete-untyped — deleteMaterial throws a bare Error for billed materials, so callers match its message text.
+      if ((error as Error)?.message === 'Cannot delete a billed material.') {
+        throw new ConflictError((error as Error).message);
+      }
+      throw error;
+    }
+    if (!deleted) {
+      throw new NotFoundError('Project material not found');
+    }
+  }
+
+  private async getProjectMaterialById(materialId: string, context: ServiceContext): Promise<IProjectMaterial | null> {
+    const knex = await this.getDbForContext(context);
+    const db = tenantDb(knex, context.tenant);
+    const query = db.table('project_materials as pm') as Knex.QueryBuilder<any, any>;
+    db.tenantJoin(query, 'service_catalog as sc', 'pm.service_id', 'sc.service_id', { type: 'left' });
+    const material = await query
+      .where({ 'pm.project_material_id': materialId })
+      .select('pm.*', 'sc.service_name as service_name', 'sc.sku as sku')
+      .first();
+    return material ? (normalizeProjectMaterial(material) as IProjectMaterial) : null;
+  }
+
+
   // Project tasks
   async getTasks(projectId: string, context: ServiceContext): Promise<IProjectTask[]> {
       const knex = await this.getDbForContext(context);
@@ -803,6 +970,8 @@ export class ProjectService extends BaseService<IProject> {
 
         const statusInfo = await resolveProjectStatusInfo(trx, context.tenant, task.project_status_mapping_id);
 
+        await this.associateTaskDescriptionImages(trx, context, task);
+
         const workflowEvents: DeferredWorkflowEvent[] = [
           {
             eventType: 'PROJECT_TASK_CREATED',
@@ -865,6 +1034,11 @@ export class ProjectService extends BaseService<IProject> {
           ...writableData,
           updated_at: new Date()
         };
+        // REST supplies Markdown and clears the internal editor field. Preserve
+        // the richer representation when the projection itself did not change.
+        if (writableData.description !== undefined && writableData.description === beforeTask.description) {
+          updateData.description_rich_text = beforeTask.description_rich_text;
+        }
   
         // Human-work guard: only when this write changes assigned_to (legacy references untouched).
         const requestedAssignee = (updateData as { assigned_to?: string | null }).assigned_to;
@@ -879,6 +1053,10 @@ export class ProjectService extends BaseService<IProject> {
   
         if (!task) {
           throw new NotFoundError('Project task not found');
+        }
+
+        if (writableData.description !== undefined || writableData.description_rich_text !== undefined) {
+          await this.associateTaskDescriptionImages(trx, context, task, beforeTask);
         }
 
         const phase = await db.table('project_phases')
@@ -1076,7 +1254,7 @@ export class ProjectService extends BaseService<IProject> {
     db.tenantJoin(query, 'standard_statuses as ss', 'psm.standard_status_id', 'ss.standard_status_id', { type: 'left' });
     db.tenantJoin(query, 'statuses as ps', 'projects.status', 'ps.status_id', { type: 'left' });
 
-    return query
+    const links: TicketProjectLink[] = await query
       .where('project_ticket_links.ticket_id', ticketId)
       .select(
         'project_ticket_links.link_id',
@@ -1099,6 +1277,25 @@ export class ProjectService extends BaseService<IProject> {
         knex.raw('COALESCE(ps.is_closed, false) as project_is_closed')
       )
       .orderBy('project_ticket_links.created_at');
+
+    if (links.length === 0) {
+      return links;
+    }
+
+    // `bill_under_project` is the caller's intent, not the outcome: the resolver
+    // also requires the project to belong to the ticket's own client, and
+    // attributes nothing at all when billable links point at more than one
+    // project. Derive the effective answer from the same shared query the ticket
+    // page's badge uses, so the API can never promise billing the invoice run
+    // will not do.
+    const billable = await knex.raw(billableTicketProjectsQuery(), [context.tenant, ticketId]);
+    const billableProjectIds: string[] = (billable.rows ?? []).map((row: { project_id: string }) => row.project_id);
+    const billingProjectId = billableProjectIds.length === 1 ? billableProjectIds[0] : null;
+
+    return links.map((link) => ({
+      ...link,
+      bills_as_project_time: link.bill_under_project && link.project_id === billingProjectId,
+    }));
   }
 
   async getProjectTicketLinks(projectId: string, context: ServiceContext): Promise<IProjectTicketLink[]> {

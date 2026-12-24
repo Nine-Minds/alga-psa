@@ -1,11 +1,18 @@
 'use server';
 
+import { resolveAssetHolderDisplays } from '../lib/assetHolderDisplay';
+import { resolveAssetListOpenCheckouts } from '../lib/assetListOpenCheckouts';
+import { resolveCheckoutTimezone } from '@alga-psa/shared/models/checkoutTimezone';
+import { tenantScopedTable, resolveValidatedAssetLocation, resolveValidatedAssetContact, assertValidAssetStatus, trimToNull, resolveValidatedAssetVendor, resolveTenantDefaultCurrency, applyPurchaseCostCurrency, getExtensionData, encodeExtensionJsonArrays, upsertExtensionData, nullableNumber, formatAssetForOutput, createAssetInTransaction as createAssetCore, getAssetWithExtensions, type AssetExtensionType, type AssetLocationRow, type AssetAuthUser } from '../lib/assetCreateCore';
+
 import { assertAssetCreateAllowed } from '../lib/assetCreateAuthorization';
+import { resolveEffectiveAssetClientIdForWrite } from '../lib/tenantOwnClient';
 import { revalidatePath } from 'next/cache';
 import { loadAssetSummaryFacts, countOpenAssetTickets, calculateAssetSummaryMetrics } from '../lib/assetSummary';
 import { getClientLogoUrlsBatch } from '@alga-psa/formatting/avatarUtils';
 import { z } from 'zod';
 import {
+    CreateAssetInput,
     CreateAssetRequest,
     UpdateAssetRequest,
     AssetQueryParams,
@@ -68,12 +75,18 @@ import {
     skipMaintenanceOccurrence,
     setMaintenanceSchedulePaused,
 } from '@alga-psa/shared/services/assets/maintenanceLifecycle';
+import {
+    projectAssetReadFields,
+    removeAssetReadMaskedFields,
+    restoreAssetReadMaskedDescendants,
+    createAssetReadFieldMask,
+} from '../lib/projectAssetReadFields';
 import { advanceMaintenanceDate, parseCustomRecurrence } from '../lib/maintenanceRecurrence';
 import { orderEntityAssetIds, type EntityAssociationRow } from '../lib/entityAssetOrder';
 import { applyAssetListFilters, applyAssetTypeFilter, joinAssetListRelations, selectedAssetTypes } from '../lib/assetListFilters';
 import { localizeActionError, withAuth, hasPermission } from '@alga-psa/auth';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
-import { prepareTicketAssigneeChange } from '@alga-psa/db';
+import { TicketModel } from '@alga-psa/shared/models/ticketModel';
 import { resolveEffectiveTimeZone } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { withTransaction } from '@alga-psa/db';
@@ -130,6 +143,7 @@ import {
 import { isAssetAssigneeError, setAssetAssignee } from '../lib/assetAssignment';
 import { prepareAssetIdentity, claimAssetTag, normalizeAssetTag, assetTagClaimsRequired } from '../lib/assetNumbering';
 import { getAssetGroupSummariesForAssets, getAuthorizedAssetGroupSummariesForAssets, getAuthorizedAssetGroupSummary, getAssetGroupSummary, removeAssetFromAnyGroup } from '../lib/assetGroups';
+import { getAssetImportSources, getAssetImportSourcesForAssets } from '../lib/assetImportSources';
 import {
     ASSET_BILLING_PROFILE_UNAVAILABLE,
     assertBillingProfileForClient,
@@ -141,8 +155,6 @@ import {
     assetActionErrorFrom,
     type AssetActionError,
 } from './assetActionErrors';
-
-type AssetExtensionType = WorkstationAsset | NetworkDeviceAsset | ServerAsset | MobileDeviceAsset | PrinterAsset;
 
 /** What the asset screens leave out for the signed-in user; see `getAssetSurfaceAccess`. */
 export interface AssetSurfaceAccess {
@@ -200,14 +212,6 @@ async function mapWithConcurrency<T, R>(
 }
 
 const normalizeNullableString = (value: string | null | undefined) => (value ?? undefined);
-
-function tenantScopedTable(
-    conn: Knex | Knex.Transaction,
-    table: string,
-    tenant: string,
-): Knex.QueryBuilder {
-    return tenantDb(conn, tenant).table(table);
-}
 
 function normalizeBulkAssetIds(assetIds: string[]): string[] {
     const ids = Array.from(new Set(assetIds.map((id) => id.trim()).filter(Boolean)));
@@ -281,16 +285,29 @@ function buildBulkAssetActionResponse(results: BulkAssetActionResult[]): BulkAss
     };
 }
 
-function pruneNullishValues(value: unknown): unknown {
+function pruneNullishValues(value: unknown, path = '', mask?: ReturnType<typeof createAssetReadFieldMask>): unknown {
     if (Array.isArray(value)) {
+        const preservePositions = mask?.isMasked(path) ?? false;
         return value
-            .map((item) => pruneNullishValues(item))
+            .map((item, index) => {
+                const itemPath = path ? `${path}.${index}` : String(index);
+                const cleanedValue = pruneNullishValues(item, itemPath, mask);
+                // Even a visible {} may stand for an item whose only fields
+                // were redacted. Retain every position in a masked array so
+                // trusted restoration can preserve it and apply sibling edits.
+                if (cleanedValue === undefined && preservePositions) {
+                    if (Array.isArray(item)) return [];
+                    return item && typeof item === 'object' ? {} : null;
+                }
+                return cleanedValue;
+            })
             .filter((item) => item !== undefined);
     }
 
     if (value && typeof value === 'object') {
         const entries = Object.entries(value as Record<string, unknown>).reduce<Record<string, unknown>>((acc, [key, val]) => {
-            const cleanedValue = pruneNullishValues(val);
+            const childPath = path ? `${path}.${key}` : key;
+            const cleanedValue = pruneNullishValues(val, childPath, mask);
             if (cleanedValue !== undefined) {
                 acc[key] = cleanedValue;
             }
@@ -312,7 +329,7 @@ const NULLABLE_EXTENSION_NUMBER_KEYS = {
     printer: ['max_paper_size', 'monthly_duty_cycle'],
 } as const;
 
-function sanitizeUpdatePayload(data: UpdateAssetRequest): UpdateAssetRequest {
+function sanitizeUpdatePayload(data: UpdateAssetRequest, redactedFields: readonly string[] = []): UpdateAssetRequest {
     const sanitized = {
         ...data,
         workstation: data.workstation ? (({ last_login, gpu_model, ...rest }) => ({
@@ -339,7 +356,7 @@ function sanitizeUpdatePayload(data: UpdateAssetRequest): UpdateAssetRequest {
     };
 
     // A payload made only of explicit nulls prunes to undefined; restore the object so they can be re-attached.
-    const cleaned = (pruneNullishValues(sanitized) ?? {}) as UpdateAssetRequest;
+    const cleaned = (pruneNullishValues(sanitized, '', createAssetReadFieldMask(redactedFields)) ?? {}) as UpdateAssetRequest;
     if (data.location_id === null) {
         cleaned.location_id = null;
     }
@@ -368,166 +385,6 @@ function sanitizeUpdatePayload(data: UpdateAssetRequest): UpdateAssetRequest {
     }
     return cleaned;
 }
-
-type AssetLocationRow = ClientLocationLike & { location_id: string };
-
-async function resolveValidatedAssetLocation(
-    trx: Knex.Transaction,
-    tenant: string,
-    clientId: string,
-    locationId: string | null | undefined
-): Promise<{ location_id: string | null; location?: string } | undefined> {
-    if (locationId === undefined) {
-        return undefined;
-    }
-
-    if (locationId === null) {
-        return { location_id: null };
-    }
-
-    const location = await tenantScopedTable(trx, 'client_locations', tenant)
-        .where({
-            client_id: clientId,
-            location_id: locationId,
-            is_active: true,
-        })
-        .first<AssetLocationRow>();
-
-    if (!location) {
-        throw new Error('Selected location is not available for this client');
-    }
-
-    return {
-        location_id: location.location_id,
-        location: formatClientLocation(location),
-    };
-}
-
-/**
- * Validates the contact an asset is assigned to. The contact must exist in the
- * tenant, belong to the asset's (effective) client and be a real person, not a
- * shared mailbox. `undefined` means "not provided" and `null` clears.
- */
-async function resolveValidatedAssetContact(
-    trx: Knex.Transaction,
-    tenant: string,
-    clientId: string,
-    contactNameId: string | null | undefined
-): Promise<{ contact_name_id: string | null } | undefined> {
-    if (contactNameId === undefined) {
-        return undefined;
-    }
-
-    if (contactNameId === null) {
-        return { contact_name_id: null };
-    }
-
-    const contact = await tenantScopedTable(trx, 'contacts', tenant)
-        .where({
-            contact_name_id: contactNameId,
-            client_id: clientId,
-        })
-        .whereNot({ contact_kind: 'shared_mailbox' })
-        .first<{ contact_name_id: string }>('contact_name_id');
-
-    if (!contact) {
-        throw new Error(ASSET_CONTACT_UNAVAILABLE_MESSAGE);
-    }
-
-    return { contact_name_id: contact.contact_name_id };
-}
-
-/**
- * FR-B3: `assets.status` must hold the slug of an active tenant status. An
- * archived status is accepted only when it is the value the asset already
- * carries, so a device left on a retired status stays editable.
- */
-async function assertValidAssetStatus(
-    trx: Knex.Transaction,
-    tenant: string,
-    slug: string,
-    storedSlug?: string | null
-): Promise<void> {
-    const result = await validateAssetStatusSlug(trx, tenant, slug, storedSlug);
-    if (!result.ok) {
-        const { error } = result as Extract<typeof result, { ok: false }>;
-        throw new Error(JSON.stringify({
-            kind: 'validation',
-            issues: [{ code: error.code, path: ['status'], message: error.message }],
-        }));
-    }
-}
-
-/** Free-text asset field: blank means "cleared", not "empty string". */
-function trimToNull(value: unknown): string | null {
-    if (typeof value !== 'string') return null;
-    const trimmed = value.trim();
-    return trimmed === '' ? null : trimmed;
-}
-
-/**
- * Validates the supplier an asset was bought from. Suppliers are the inventory
- * `vendors` rows, so the id must exist in the tenant. `undefined` means "not
- * provided" and `null` clears.
- */
-async function resolveValidatedAssetVendor(
-    trx: Knex.Transaction,
-    tenant: string,
-    vendorId: string | null | undefined
-): Promise<{ vendor_id: string | null } | undefined> {
-    if (vendorId === undefined) {
-        return undefined;
-    }
-
-    if (vendorId === null) {
-        return { vendor_id: null };
-    }
-
-    const vendor = await tenantScopedTable(trx, 'vendors', tenant)
-        .where({ vendor_id: vendorId })
-        .first<{ vendor_id: string }>('vendor_id');
-
-    if (!vendor) {
-        throw new Error(ASSET_VENDOR_UNAVAILABLE_MESSAGE);
-    }
-
-    return { vendor_id: vendor.vendor_id };
-}
-
-/** Tenant default currency for a purchase cost written without one. */
-async function resolveTenantDefaultCurrency(trx: Knex.Transaction, tenant: string): Promise<string> {
-    const settings = await tenantScopedTable(trx, 'default_billing_settings', tenant)
-        .first<{ default_currency_code?: string | null }>('default_currency_code');
-    return settings?.default_currency_code || 'USD';
-}
-
-/**
- * Purchase cost and its currency travel together: a cost written without a
- * currency falls back to the tenant default, and clearing the cost clears the
- * currency with it.
- */
-async function applyPurchaseCostCurrency(
-    trx: Knex.Transaction,
-    tenant: string,
-    candidate: Record<string, unknown>,
-    storedCurrency?: string | null
-): Promise<void> {
-    const costProvided = Object.prototype.hasOwnProperty.call(candidate, 'purchase_cost');
-    if (!costProvided) return;
-
-    if (candidate.purchase_cost === null) {
-        candidate.purchase_cost_currency = null;
-        return;
-    }
-
-    const currency = candidate.purchase_cost_currency ?? storedCurrency ?? null;
-    candidate.purchase_cost_currency = currency || (await resolveTenantDefaultCurrency(trx, tenant));
-}
-
-// Subject and record resolution live in ../lib/assetReadAuthorization (shared with the label code
-// paths). The thin wrappers and the kernel/decision text below stay here because
-// assetAuthorization.contract.test.ts pins them in this file's source.
-type AssetAuthUser = SharedAssetAuthUser;
 
 async function resolveAuthorizationSubjectForUser(
     trx: Knex.Transaction,
@@ -605,7 +462,18 @@ async function authorizeAssetReadDecision(
     context: AssetReadAuthorizationContext,
     asset: AssetAuthorizationInput
 ) {
-    return authorizeAssetDecision(trx, tenant, context, asset, 'read');
+    const assetRecords = await resolveAssetAuthorizationRecords(trx, tenant, [asset]);
+    return context.authorizationKernel.authorizeResource({
+        subject: context.subject,
+        resource: {
+            type: 'asset',
+            action: 'read',
+            id: asset.asset_id,
+        },
+        record: assetRecords.get(asset.asset_id),
+        requestCache: context.requestCache,
+        knex: trx,
+    });
 }
 
 async function assertAssetActionAllowed(
@@ -621,7 +489,6 @@ async function assertAssetActionAllowed(
     }
     const allowed = await isSharedAssetActionAllowed(trx, tenant, context, asset, action);
     if (!allowed) {
-        // A seat technician is told an asset outside their client does not exist; everyone else is told they may not read it.
         if (action === 'read' && assetDenialsConcealed(context.subject)) throw new Error('Asset not found');
         throw new Error(`Permission denied: Cannot ${action} assets`);
     }
@@ -632,22 +499,13 @@ async function assertAssetReadAllowed(
     tenant: string,
     context: AssetReadAuthorizationContext,
     asset: AssetAuthorizationInput
-): Promise<void> {
-    await assertAssetActionAllowed(trx, tenant, context, asset, 'read');
-}
-
-/** The asset as its reader may see it; a redaction that hides its identity hides the asset. */
-async function readableAssetOrNotFound<T extends AssetAuthorizationInput>(
-    trx: Knex.Transaction,
-    tenant: string,
-    context: AssetReadAuthorizationContext,
-    asset: T
-): Promise<T> {
-    const [readable] = await projectReadableAssets(trx, tenant, context, [asset]);
-    if (!readable) {
-        throw new Error('Asset not found');
+): Promise<Awaited<ReturnType<typeof authorizeAssetReadDecision>>> {
+    const decision = await authorizeAssetReadDecision(trx, tenant, context, asset);
+    if (!decision.allowed) {
+        if (assetDenialsConcealed(context.subject)) throw new Error('Asset not found');
+        throw new Error('Permission denied: Cannot read assets');
     }
-    return readable;
+    return decision;
 }
 
 async function resolveAssetAuthorizationInputById(
@@ -706,8 +564,11 @@ async function createAuthorizedAssetReadContextForUser(
     tenant: string,
     user: AssetAuthUser,
     asset_id: string
-): Promise<{ context: AssetReadAuthorizationContext; asset: AssetAuthorizationInput }> {
-    return createAuthorizedAssetContextForUser(trx, tenant, user, asset_id, 'read');
+): Promise<{ context: AssetReadAuthorizationContext; asset: AssetAuthorizationInput; decision: Awaited<ReturnType<typeof authorizeAssetReadDecision>> }> {
+    const context = await createAssetReadAuthorizationContext(trx, tenant, user);
+    const asset = await resolveAssetAuthorizationInputById(trx, tenant, asset_id);
+    const decision = await assertAssetReadAllowed(trx, tenant, context, asset);
+    return { context, asset, decision };
 }
 
 async function createAuthorizedAssetUpdateContextForUser(
@@ -772,84 +633,6 @@ function collectAssetUpdatedPaths(validatedData: Record<string, unknown>): strin
     return paths;
 }
 
-// Helper function to get extension table data
-async function getExtensionData(knex: Knex, tenant: string, asset_id: string, asset_type: string | undefined): Promise<AssetExtensionType | null> {
-    if (!asset_type) return null;
-    
-    switch (asset_type.toLowerCase()) {
-        case 'workstation':
-            return tenantScopedTable(knex, 'workstation_assets', tenant)
-                .where({ asset_id })
-                .first() as Promise<WorkstationAsset>;
-        case 'network_device':
-            return tenantScopedTable(knex, 'network_device_assets', tenant)
-                .where({ asset_id })
-                .first() as Promise<NetworkDeviceAsset>;
-        case 'server':
-            return tenantScopedTable(knex, 'server_assets', tenant)
-                .where({ asset_id })
-                .first() as Promise<ServerAsset>;
-        case 'mobile_device':
-            return tenantScopedTable(knex, 'mobile_device_assets', tenant)
-                .where({ asset_id })
-                .first() as Promise<MobileDeviceAsset>;
-        case 'printer':
-            return tenantScopedTable(knex, 'printer_assets', tenant)
-                .where({ asset_id })
-                .first() as Promise<PrinterAsset>;
-        default:
-            return null;
-    }
-}
-
-/**
- * Every array-shaped column on the extension tables is `jsonb` (there are no
- * native Postgres array columns), but node-pg renders a bare JS array as an
- * array literal — `{"{\"name\":...}"}` — which Postgres then rejects for a json
- * column with 22P02 "invalid input syntax for type json". Stringifying here is
- * what makes a non-empty `installed_software` / `disk_usage` saveable; an empty
- * array slipped through before only because `{}` happens to parse as JSON.
- */
-function encodeExtensionJsonArrays(fields: Record<string, unknown>): Record<string, unknown> {
-    const encoded: Record<string, unknown> = {};
-    for (const [key, value] of Object.entries(fields)) {
-        encoded[key] = Array.isArray(value) ? JSON.stringify(value) : value;
-    }
-    return encoded;
-}
-
-// Helper function to insert/update extension table data.
-// Trusts upstream Zod validation (createAssetSchema / updateAssetSchema in the action layer).
-async function upsertExtensionData(
-    knex: Knex,
-    tenant: string,
-    asset_id: string,
-    asset_type: string | undefined,
-    data: unknown
-): Promise<void> {
-    if (!asset_type || !data || typeof data !== 'object') return;
-
-    const table = EXTENSION_TABLE_BY_ASSET_TYPE[asset_type.toLowerCase()];
-    if (!table) return;
-    // Strip tenant/asset_id — they're the Citus partition key + PK and cannot appear in an UPDATE SET clause.
-    const { tenant: _t, asset_id: _a, ...rest } = data as Record<string, unknown>;
-    const extensionFields = encodeExtensionJsonArrays(rest);
-
-    // Check if record exists
-    const exists = await tenantScopedTable(knex, table, tenant)
-        .where({ asset_id })
-        .first();
-
-    if (exists) {
-        if (Object.keys(extensionFields).length === 0) return;
-        await tenantScopedTable(knex, table, tenant)
-            .where({ asset_id })
-            .update(extensionFields);
-    } else {
-        await tenantScopedTable(knex, table, tenant).insert({ tenant, asset_id, ...extensionFields });
-    }
-}
-
 async function deleteExtensionData(
     knex: Knex,
     tenant: string,
@@ -878,18 +661,16 @@ export const getAsset = withAuth(async (user, { tenant }, asset_id: string): Pro
         throw new Error('Permission denied: Cannot read assets');
     }
 
-    const asset = await withTransaction(knex, async (trx: Knex.Transaction) => {
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
         const context = await createAssetReadAuthorizationContext(trx, tenant, user as AssetAuthUser);
-        const asset = await getAssetWithExtensions(trx, tenant, asset_id, user as AssetAuthUser, false, assetClosedFields(context.subject));
-        await assertAssetReadAllowed(trx, tenant, context, { asset_id: asset.asset_id, client_id: asset.client_id });
-        // Same normalisation every other read path applies (getAssetDetailBundle,
-        // create, update): pg returns NUMERIC columns as strings and timestamps as
-        // Date, neither of which matches the declared Asset contract or what the
-        // edit form can round-trip back through updateAssetSchema (alga0002283).
-        return readableAssetOrNotFound(trx, tenant, context, formatAssetForOutput(asset));
+        const closedFields = assetClosedFields(context.subject);
+        const asset = await getAssetWithExtensions(trx, tenant, asset_id, user as AssetAuthUser, false, closedFields);
+        const decision = await assertAssetReadAllowed(trx, tenant, context, { asset_id: asset.asset_id, client_id: asset.client_id });
+        const formattedAsset = formatAssetForOutput(asset);
+        const readableAsset = projectReadableRecord('asset', { asset_id: formattedAsset.asset_id, client_id: formattedAsset.client_id }, decision.redactedFields);
+        if (!readableAsset) throw new Error('Asset not found');
+        return projectAssetReadFields(formattedAsset, decision.redactedFields);
     });
-
-    return asset;
     } catch (error) {
         const expected = expectedAssetActionError(error);
         if (expected) return expected;
@@ -948,23 +729,31 @@ export const getAssetDetailBundle = withAuth(async (user, { tenant }, asset_id: 
             hasPermission(user, 'document', 'read', trx)
         ]);
 
-        await assertAssetReadAllowed(
+        const decision = await assertAssetReadAllowed(
             trx,
             tenant,
             context,
             { asset_id: assetRecord.asset_id, client_id: assetRecord.client_id }
         );
 
-        const formattedAsset = await readableAssetOrNotFound(trx, tenant, context, formatAssetForOutput(assetRecord));
+        const formattedAssetRecord = formatAssetForOutput(assetRecord);
+        const readableAsset = projectReadableRecord('asset', { asset_id: formattedAssetRecord.asset_id, client_id: formattedAssetRecord.client_id }, decision.redactedFields);
+        if (!readableAsset) throw new Error('Asset not found');
+        const formattedAsset = projectAssetReadFields(formattedAssetRecord, decision.redactedFields);
 
         // Structural child data inherits parent-asset authorization. Linked ticket/document data
         // additionally intersects with their own resource-family authorization.
-        const [maintenanceReport, history, tickets, documents] = await Promise.all([
+        const [rawMaintenanceReport, rawHistory, tickets, documents] = await Promise.all([
             fetchAssetMaintenanceReport(trx, tenant, asset_id),
             fetchAssetHistory(trx, tenant, asset_id, closedFields),
             canReadTickets ? fetchAssetLinkedTickets(trx, tenant, asset_id, context) : Promise.resolve([]),
             canReadDocuments ? fetchAssetDocuments(trx, tenant, asset_id, assetRecord.client_id ?? null, 15, context) : Promise.resolve([])
         ]);
+        const maintenanceReport = projectAssetMaintenanceReport(rawMaintenanceReport, decision.redactedFields);
+        const history = rawHistory.map((entry) => ({
+            ...entry,
+            changes: projectAssetReadFields({ changes: entry.changes }, decision.redactedFields).changes,
+        }));
 
         return {
             asset: formattedAsset,
@@ -981,150 +770,6 @@ export const getAssetDetailBundle = withAuth(async (user, { tenant }, asset_id: 
         throw error;
     }
 });
-
-// pg returns NUMERIC as a string and integers as numbers; NULL stays null
-// ("unknown") instead of being coerced to 0.
-function nullableNumber(value: unknown): number | null {
-    if (value === null || value === undefined) return null;
-    const parsed = Number(value);
-    return Number.isFinite(parsed) ? parsed : null;
-}
-
-function formatAssetForOutput(asset: any): Asset {
-    // Format base asset data
-    const formattedAsset = {
-        ...asset,
-        // Format dates
-        created_at: typeof asset.created_at === 'string'
-            ? asset.created_at
-            : new Date(asset.created_at).toISOString(),
-        updated_at: typeof asset.updated_at === 'string'
-            ? asset.updated_at
-            : new Date(asset.updated_at).toISOString(),
-        purchase_date: asset.purchase_date
-            ? new Date(asset.purchase_date).toISOString()
-            : undefined,
-        warranty_end_date: asset.warranty_end_date
-            ? new Date(asset.warranty_end_date).toISOString()
-            : undefined,
-        // Handle optional fields
-        serial_number: asset.serial_number || undefined,
-        location: asset.location || undefined,
-        location_id: asset.location_id ?? null,
-        contact_name_id: asset.contact_name_id ?? null,
-        contact_name: asset.contact_name ?? null,
-        manufacturer: asset.manufacturer ?? null,
-        model: asset.model ?? null,
-        vendor_id: asset.vendor_id ?? null,
-        vendor_name: asset.vendor_name ?? null,
-        // pg returns bigint as a string; the UI formats a number.
-        purchase_cost: nullableNumber(asset.purchase_cost),
-        purchase_cost_currency: asset.purchase_cost_currency ?? null,
-        order_number: asset.order_number ?? null,
-        billing_profile_id: asset.billing_profile_id ?? null,
-        billing_profile_name: asset.billing_profile_name ?? null,
-        // Ensure client data is properly structured
-        // The SQL JOIN returns client_name as a flat field; build the nested object from it
-        client: asset.client_id ? {
-            client_id: asset.client_id,
-            client_name: asset.client_name || ''
-        } : undefined,
-        // Ensure relationships is always an array
-        relationships: Array.isArray(asset.relationships) ? asset.relationships : [],
-
-        // Format extension data based on asset type
-        ...(asset.workstation && {
-            workstation: {
-                ...asset.workstation,
-                // Non-null string columns are `z.string()` in the output schema;
-                // legacy and RMM-created rows can hold NULL.
-                os_type: asset.workstation.os_type ?? '',
-                os_version: asset.workstation.os_version ?? '',
-                cpu_model: asset.workstation.cpu_model ?? '',
-                storage_type: asset.workstation.storage_type ?? '',
-                cpu_cores: nullableNumber(asset.workstation.cpu_cores),
-                ram_gb: nullableNumber(asset.workstation.ram_gb),
-                storage_capacity_gb: nullableNumber(asset.workstation.storage_capacity_gb),
-                gpu_model: asset.workstation.gpu_model || undefined,
-                last_login: asset.workstation.last_login
-                    ? new Date(asset.workstation.last_login).toISOString()
-                    : undefined,
-                installed_software: Array.isArray(asset.workstation.installed_software)
-                    ? asset.workstation.installed_software
-                    : []
-            }
-        }),
-
-        ...(asset.network_device && {
-            network_device: {
-                ...asset.network_device,
-                management_ip: asset.network_device.management_ip ?? '',
-                firmware_version: asset.network_device.firmware_version ?? '',
-                port_count: nullableNumber(asset.network_device.port_count),
-                power_draw_watts: nullableNumber(asset.network_device.power_draw_watts),
-                vlan_config: asset.network_device.vlan_config || {},
-                port_config: asset.network_device.port_config || {}
-            }
-        }),
-
-        ...(asset.server && {
-            server: {
-                ...asset.server,
-                os_type: asset.server.os_type ?? '',
-                os_version: asset.server.os_version ?? '',
-                cpu_model: asset.server.cpu_model ?? '',
-                cpu_cores: nullableNumber(asset.server.cpu_cores),
-                ram_gb: nullableNumber(asset.server.ram_gb),
-                storage_config: Array.isArray(asset.server.storage_config)
-                    ? asset.server.storage_config
-                    : [],
-                network_interfaces: Array.isArray(asset.server.network_interfaces)
-                    ? asset.server.network_interfaces
-                    : [],
-                installed_services: Array.isArray(asset.server.installed_services)
-                    ? asset.server.installed_services
-                    : [],
-                raid_config: asset.server.raid_config || undefined,
-                hypervisor: asset.server.hypervisor || undefined,
-                primary_ip: asset.server.primary_ip || undefined
-            }
-        }),
-
-        ...(asset.mobile_device && {
-            mobile_device: {
-                ...asset.mobile_device,
-                os_type: asset.mobile_device.os_type ?? '',
-                os_version: asset.mobile_device.os_version ?? '',
-                model: asset.mobile_device.model ?? '',
-                imei: asset.mobile_device.imei || undefined,
-                phone_number: asset.mobile_device.phone_number || undefined,
-                carrier: asset.mobile_device.carrier || undefined,
-                last_check_in: asset.mobile_device.last_check_in
-                    ? new Date(asset.mobile_device.last_check_in).toISOString()
-                    : undefined,
-                installed_apps: Array.isArray(asset.mobile_device.installed_apps)
-                    ? asset.mobile_device.installed_apps
-                    : []
-            }
-        }),
-
-        ...(asset.printer && {
-            printer: {
-                ...asset.printer,
-                model: asset.printer.model ?? '',
-                ip_address: asset.printer.ip_address || undefined,
-                max_paper_size: nullableNumber(asset.printer.max_paper_size),
-                monthly_duty_cycle: nullableNumber(asset.printer.monthly_duty_cycle),
-                supported_paper_types: Array.isArray(asset.printer.supported_paper_types)
-                    ? asset.printer.supported_paper_types
-                    : [],
-                supply_levels: asset.printer.supply_levels || {}
-            }
-        })
-    };
-
-    return formattedAsset;
-}
 
 /**
  * Post-commit side effects (workflow events, date-event emission) are
@@ -1152,147 +797,6 @@ async function runAssetPostCommitEffects(
 }
 
 /**
- * Transaction-scoped asset creation core: validates, resolves the asset
- * type and location, and writes the asset, its extension row, and its
- * history record inside the caller's transaction. Callers own the commit,
- * so a migration applier can bind this write atomically with its own
- * ledger rows. Post-commit workflow events are the caller's concern
- * (createAssetRecord publishes them after its own commit).
- */
-export async function createAssetInTransaction(
-    trx: Knex.Transaction,
-    tenant: string,
-    actorUserId: string,
-    data: CreateAssetRequest,
-    options?: { requireCustomAttributes?: boolean; assignmentSource?: AssetAssignmentSource }
-): Promise<Asset> {
-            // Validate the input data
-            const validatedData = validateData(createAssetSchema, data);
-
-            // F310: built-in slug or registered custom slug only; custom types
-            // get their attributes payload validated against fields_schema.
-            const customTypeEntry = await resolveWritableAssetType(trx, tenant, validatedData.asset_type);
-            const issues = validateAttributesForWrite(customTypeEntry, validatedData.attributes, 'create', options);
-            if (issues.length > 0) {
-                throw attributeValidationError(issues);
-            }
-
-            const now = new Date().toISOString();
-            const selectedLocation = await resolveValidatedAssetLocation(
-                trx,
-                tenant,
-                validatedData.client_id,
-                validatedData.location_id
-            );
-
-            const selectedContact = await resolveValidatedAssetContact(
-                trx,
-                tenant,
-                validatedData.client_id,
-                validatedData.contact_name_id
-            );
-
-            await assertValidAssetStatus(trx, tenant, validatedData.status);
-
-            const selectedVendor = await resolveValidatedAssetVendor(trx, tenant, validatedData.vendor_id);
-            // FR-F1: the profile must belong to this client and be active.
-            const billingProfileId = await assertBillingProfileForClient(
-                trx,
-                tenant,
-                validatedData.client_id,
-                validatedData.billing_profile_id ?? null
-            );
-
-            const procurement: Record<string, unknown> = {
-                manufacturer: trimToNull(validatedData.manufacturer),
-                model: trimToNull(validatedData.model),
-                vendor_id: selectedVendor?.vendor_id ?? null,
-                order_number: trimToNull(validatedData.order_number),
-                billing_profile_id: billingProfileId,
-            };
-            if (validatedData.purchase_cost !== undefined) {
-                procurement.purchase_cost = validatedData.purchase_cost;
-                procurement.purchase_cost_currency = validatedData.purchase_cost_currency ?? null;
-                await applyPurchaseCostCurrency(trx, tenant, procurement);
-            }
-
-            const identity = await prepareAssetIdentity(trx, {
-                tenant, clientId: validatedData.client_id,
-                assetTag: validatedData.asset_tag,
-                reservationId: validatedData.asset_number_reservation_id,
-            });
-
-            // Extract only the base asset fields and ensure dates are only included if they exist
-            const baseAssetData = {
-                tenant,
-                asset_type: validatedData.asset_type,
-                client_id: validatedData.client_id,
-                ...identity,
-                name: validatedData.name,
-                status: validatedData.status,
-                ownership: validatedData.ownership ?? 'client',
-                location_id: selectedLocation?.location_id ?? null,
-                location: validatedData.location !== undefined && validatedData.location !== ''
-                    ? validatedData.location
-                    : (selectedLocation?.location ?? ''),
-                // FR-C3: the assignee is written by setAssetAssignee below so
-                // the open asset_assignments row is created with it.
-                contact_name_id: null,
-                serial_number: validatedData.serial_number || '',
-                ...procurement,
-                created_at: now,
-                updated_at: now,
-                // Only include dates if they exist
-                ...(validatedData.purchase_date && {
-                    purchase_date: validatedData.purchase_date
-                }),
-                ...(validatedData.warranty_end_date && {
-                    warranty_end_date: validatedData.warranty_end_date
-                }),
-                ...(validatedData.attributes && {
-                    attributes: serializeAttributesForInsert(validatedData.attributes)
-                })
-            };
-
-            // Create base asset
-            const [asset] = await tenantScopedTable(trx, 'assets', tenant)
-                .insert(baseAssetData)
-                .returning('*');
-
-            if (selectedContact?.contact_name_id) {
-                await setAssetAssignee(trx, tenant, asset.asset_id, selectedContact.contact_name_id, {
-                    actorUserId,
-                    source: options?.assignmentSource ?? 'manual',
-                });
-            }
-
-            // Handle extension table data based on asset type
-            const extensionData = data[data.asset_type as keyof CreateAssetRequest];
-            if (extensionData) {
-                await upsertExtensionData(trx, tenant, asset.asset_id, data.asset_type, extensionData);
-            }
-
-            // Create history record
-            await tenantScopedTable(trx, 'asset_history', tenant).insert({
-                tenant,
-                asset_id: asset.asset_id,
-                changed_by: actorUserId,
-                change_type: 'created',
-                changes: validatedData,
-                changed_at: now
-            });
-
-            // Get complete asset data including extension table data
-            const completeAsset = await getAssetWithExtensions(trx, tenant, asset.asset_id);
-
-            // Format the asset data properly before returning. The output-schema
-            // check runs here, inside the transaction: a failure rolls the insert
-            // back and is reported honestly instead of failing a committed create
-            // (alga0002283).
-            return validateData(assetSchema, formatAssetForOutput(completeAsset)) as Asset;
-}
-
-/**
  * Actor-injectable asset creation core (no withAuth). Shared by the createAsset
  * server action (passes the session user id) and sessionless callers such as
  * the Hudu background sync (passes a resolved tenant audit user id). Permission
@@ -1304,7 +808,7 @@ export async function createAssetRecord(
     knex: Knex,
     tenant: string,
     actorUserId: string,
-    data: CreateAssetRequest,
+    data: CreateAssetInput,
     // Importers (e.g. Hudu) project best-effort attributes and must never fail
     // on a required custom field the source didn't supply; they pass false.
     options?: { requireCustomAttributes?: boolean; assignmentSource?: AssetAssignmentSource },
@@ -1323,7 +827,7 @@ export async function createAssetRecord(
         }
 
         // Start transaction. The output-schema check lives inside it.
-        const created = await knex.transaction(async (trx: Knex.Transaction) => {
+        const created = await withTransaction(knex, async (trx: Knex.Transaction) => {
             // Same hook updateAssetRecord takes: the wrapper's user-scoped decision, run before any write.
             if (hooks?.authorize) await hooks.authorize(trx);
             return createAssetInTransaction(trx, tenant, actorUserId, data, options);
@@ -1392,7 +896,7 @@ export async function createAssetRecord(
 export const createAsset = withAuth(async (
     user,
     { tenant },
-    data: CreateAssetRequest,
+    data: CreateAssetInput,
     options?: { requireCustomAttributes?: boolean }
 ): Promise<Asset | AssetActionError> => {
     try {
@@ -1404,7 +908,12 @@ export const createAsset = withAuth(async (
     }
 
     return await createAssetRecord(knex, tenant, user.user_id, data, options, {
-        authorize: (trx) => assertAssetCreateAllowed(trx, tenant, user, data.client_id),
+        authorize: async (trx) => {
+            const effectiveClientId = data.ownership === 'msp'
+                ? await resolveEffectiveAssetClientIdForWrite(trx, tenant, 'msp', data.client_id)
+                : data.client_id;
+            await assertAssetCreateAllowed(trx, tenant, user, effectiveClientId);
+        },
     });
     } catch (error) {
         const expected = expectedAssetActionError(error);
@@ -1419,7 +928,7 @@ export interface AssetWriteHooks {
      * user-scoped read-authorization context; sessionless callers (e.g. the
      * Hudu background sync) omit it and write as a full-access system actor.
      */
-    authorize?: (trx: Knex.Transaction) => Promise<void>;
+    authorize?: (trx: Knex.Transaction) => Promise<void | readonly string[]>;
     /** The caller whose visibility must also constrain the returned group summary. */
     summaryUser?: AssetAuthUser;
 }
@@ -1439,13 +948,28 @@ export async function updateAssetRecord(
     hooks?: AssetWriteHooks
 ): Promise<Asset> {
     try {
-        const result = await knex.transaction(async (trx: Knex.Transaction) => {
+        const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
+            let redactedFields: readonly string[] = [];
             if (hooks?.authorize) {
-                await hooks.authorize(trx);
+                const authorizationRedactions = await hooks.authorize(trx);
+                // `void` authorizers are supported for trusted callers. Nullish
+                // coalescing keeps `void` in the inferred union here, so narrow
+                // the result to the array the mutation pipeline consumes.
+                redactedFields = Array.isArray(authorizationRedactions) ? authorizationRedactions : [];
             }
 
-            const normalizedData = sanitizeUpdatePayload(data);
+            // A masked value is absent from the authorized read. Remove even
+            // caller-supplied replacements/nulls before defaults, coercion, or
+            // validation can turn them into a destructive update.
+            const protectedData = removeAssetReadMaskedFields(data, redactedFields);
+            const beforeCompleteAsset = await getAssetWithExtensions(trx, tenant, asset_id);
+            const beforeFormatted = formatAssetForOutput(beforeCompleteAsset) as unknown as Record<string, unknown>;
+            const normalizedData = sanitizeUpdatePayload(protectedData, redactedFields);
             const validatedData = validateData(updateAssetSchema, normalizedData);
+            // Validation and audit data use only caller-visible fields. Before
+            // writing, restore masked descendants only inside JSON values the
+            // database will replace (attributes keys and extension columns).
+            const writeData = restoreAssetReadMaskedDescendants(validatedData, beforeCompleteAsset, redactedFields);
             const {
                 workstation,
                 network_device,
@@ -1454,10 +978,7 @@ export async function updateAssetRecord(
                 printer,
                 attributes: attributesPayload,
                 ...baseCandidate
-            } = validatedData;
-
-            const beforeCompleteAsset = await getAssetWithExtensions(trx, tenant, asset_id, hooks?.summaryUser, !hooks);
-            const beforeFormatted = formatAssetForOutput(beforeCompleteAsset) as unknown as Record<string, unknown>;
+            } = writeData;
 
             const extensionPayloads = {
                 workstation,
@@ -1476,6 +997,24 @@ export async function updateAssetRecord(
                 throw new Error('Asset not found');
             }
 
+            // F087: preserve the MSP ownership invariant on updates — switching to 'msp'
+            // or editing an 'msp' asset must keep it on the tenant's own default client.
+            const nextOwnership = (baseCandidate.ownership as 'client' | 'msp' | undefined) ?? asset.ownership ?? 'client';
+            if (nextOwnership === 'msp') {
+                const requestedClientId = Object.prototype.hasOwnProperty.call(baseCandidate, 'client_id')
+                    ? (baseCandidate.client_id as string | undefined)
+                    : undefined;
+                const ownClientId = await resolveEffectiveAssetClientIdForWrite(
+                    trx,
+                    tenant,
+                    'msp',
+                    requestedClientId,
+                );
+                if (asset.client_id !== ownClientId) {
+                    baseCandidate.client_id = ownClientId;
+                }
+            }
+
             // F310: validate a provided asset_type against built-ins/registry,
             // and validate a provided attributes payload against the (next)
             // custom type's fields_schema. Merge semantics: omitted keys keep
@@ -1483,10 +1022,10 @@ export async function updateAssetRecord(
             const customTypeEntry = await resolveAttributeSchemaForWrite(trx, tenant, {
                 nextAssetType: typeof baseCandidate.asset_type === 'string' ? baseCandidate.asset_type : undefined,
                 storedAssetType: asset.asset_type,
-                attributesProvided: attributesPayload !== undefined,
+                attributesProvided: validatedData.attributes !== undefined,
             });
-            const attributeIssues = attributesPayload !== undefined
-                ? validateAttributesForWrite(customTypeEntry, attributesPayload, 'merge')
+            const attributeIssues = validatedData.attributes !== undefined
+                ? validateAttributesForWrite(customTypeEntry, validatedData.attributes, 'merge')
                 : [];
             if (attributeIssues.length > 0) {
                 throw attributeValidationError(attributeIssues);
@@ -1664,7 +1203,7 @@ export async function updateAssetRecord(
                 asset_id,
                 changed_by: actorUserId,
                 change_type: 'updated',
-                changes: validatedData,
+                changes: removeAssetReadMaskedFields(validatedData, redactedFields),
                 changed_at: knex.fn.now()
             });
 
@@ -1680,8 +1219,9 @@ export async function updateAssetRecord(
             return {
                 before: beforeFormatted,
                 after: afterFormatted,
-                updated,
+                updated: projectAssetReadFields(updated, redactedFields),
                 validatedUpdate: validatedData as unknown as Record<string, unknown>,
+                redactedFields,
             };
         });
 
@@ -1697,10 +1237,15 @@ export async function updateAssetRecord(
         const postCommit = { tenant, assetId: asset_id };
 
         const updatedPaths = collectAssetUpdatedPaths(result.validatedUpdate);
+        const resolvedClientId =
+            (typeof (result.after as any)?.client_id === 'string' && (result.after as any).client_id)
+            || (typeof (result.before as any)?.client_id === 'string' && (result.before as any).client_id)
+            || undefined;
         const updatePayload = buildAssetUpdatedPayload({
             assetId: asset_id,
-            before: result.before,
-            after: result.after,
+            ...(resolvedClientId ? { clientId: resolvedClientId } : {}),
+            before: projectAssetReadFields(result.before, result.redactedFields),
+            after: projectAssetReadFields(result.after, result.redactedFields),
             updatedPaths,
             updatedByUserId: actorUserId,
             updatedAt: occurredAt,
@@ -1814,7 +1359,33 @@ export const updateAsset = withAuth(async (
     // `await` so a rejection from the core lands in the catch below and is returned.
     return await updateAssetRecord(knex, tenant, user.user_id, asset_id, data, opts, {
         authorize: async (trx) => {
-            await createAuthorizedAssetContextForUser(trx, tenant, user as AssetAuthUser, asset_id, 'update');
+            const context = await createAssetReadAuthorizationContext(trx, tenant, user as AssetAuthUser);
+            const asset = await resolveAssetAuthorizationInputById(trx, tenant, asset_id);
+            const decision = await authorizeAssetReadDecision(trx, tenant, context, asset);
+            if (!decision.allowed) throw new Error('Asset not found');
+            if (!await isSharedAssetActionAllowed(trx, tenant, context, asset, 'update')) {
+                throw new Error('Permission denied: Cannot update assets');
+            }
+            // F087: switching an asset to MSP ownership (or updating an MSP-owned asset onto
+            // the tenant's own default client) moves `client_id` to `ownClientId`. Verify the
+            // caller is authorized on that destination client before writing.
+            const effectiveOwnership = data.ownership ?? (
+                await tenantScopedTable(trx, 'assets', tenant)
+                    .where({ asset_id })
+                    .first<{ ownership?: 'client' | 'msp' | null }>('ownership')
+            )?.ownership;
+            if (effectiveOwnership === 'msp') {
+                const ownClientId = await resolveEffectiveAssetClientIdForWrite(
+                    trx,
+                    tenant,
+                    'msp',
+                    data.client_id,
+                );
+                if (ownClientId !== asset.client_id) {
+                    await assertAssetCreateAllowed(trx, tenant, user, ownClientId);
+                }
+            }
+            return decision.redactedFields;
         },
         summaryUser: user as AssetAuthUser,
     });
@@ -1843,6 +1414,7 @@ export async function deleteAssetRecord(
     hooks?: { authorize?: (trx: Knex.Transaction, tenantId: string) => Promise<void> }
 ): Promise<DeletionValidationResult & { success: boolean; deleted?: boolean }> {
     try {
+        let deletedClientId: string | undefined;
         const result = await deleteEntityWithValidation('asset', asset_id, knex, tenant, async (trx, tenantId) => {
             if (hooks?.authorize) {
                 await hooks.authorize(trx as Knex.Transaction, tenantId);
@@ -1854,6 +1426,9 @@ export async function deleteAssetRecord(
 
             if (!asset) {
                 throw new Error('Asset not found');
+            }
+            if (typeof asset.client_id === 'string' && asset.client_id.length > 0) {
+                deletedClientId = asset.client_id;
             }
 
             // Serialize asset deletion with group mutations and membership writers before
@@ -1951,6 +1526,7 @@ export async function deleteAssetRecord(
                 eventType: 'ASSET_DELETED',
                 payload: {
                     assetId: asset_id,
+                    ...(deletedClientId ? { clientId: deletedClientId } : {}),
                     userId: actorUserId,
                     timestamp: occurredAt,
                 },
@@ -2132,100 +1708,6 @@ export const bulkDeleteAssets = withAuth(async (
         throw error;
     }
 });
-
-async function getAssetWithExtensions(
-    knex: Knex,
-    tenant: string,
-    asset_id: string,
-    groupSummaryUser?: AssetAuthUser,
-    trustedGroupSummaryRead = false,
-    /** Fields a built-in resolver closes to the reader (`assetClosedFields`); left out of the query, not stripped after it. */
-    closedFields: readonly string[] = []
-): Promise<Asset> {
-    // Get base asset data with client info
-    const db = tenantDb(knex, tenant);
-    const withBillingProfile = !closedFields.includes('billing_profile_name');
-    const assetQuery = tenantScopedTable(knex, 'assets', tenant)
-        .select(
-            ...(await assetColumnsOpenTo(knex, closedFields) ?? ['assets.*']),
-            'clients.client_name',
-            'contacts.full_name as contact_name',
-            'vendors.vendor_name',
-            ...(withBillingProfile ? ['client_billing_profiles.name as billing_profile_name'] : [])
-        );
-    db.tenantJoin(assetQuery, 'clients', 'clients.client_id', 'assets.client_id', { type: 'left' });
-    db.tenantJoin(assetQuery, 'contacts', 'contacts.contact_name_id', 'assets.contact_name_id', { type: 'left' });
-    db.tenantJoin(assetQuery, 'vendors', 'vendors.vendor_id', 'assets.vendor_id', { type: 'left' });
-    if (withBillingProfile) {
-        db.tenantJoin(assetQuery, 'client_billing_profiles', 'client_billing_profiles.billing_profile_id', 'assets.billing_profile_id', { type: 'left' });
-    }
-    const asset = await assetQuery
-        .where({ 'assets.asset_id': asset_id })
-        .first();
-
-    if (!asset) {
-        throw new Error('Asset not found');
-    }
-
-    // FR-E12: the group summary travels with the asset so the details page,
-    // the drawer and mobile all render it without a second round trip.
-    const group = groupSummaryUser
-        ? await getAuthorizedAssetGroupSummary(knex, tenant, groupSummaryUser, asset_id)
-        : trustedGroupSummaryRead
-            ? await getAssetGroupSummary(knex, tenant, asset_id)
-            : null;
-
-    // Get extension table data if applicable
-    const extensionData = await getExtensionData(knex, tenant, asset_id, asset.asset_type);
-
-    // Get relationships (include related asset name)
-    const relationshipsQuery = tenantScopedTable(knex, 'asset_relationships as ar', tenant)
-        .select(
-            'ar.*',
-            'parent.name as parent_name',
-            'child.name as child_name'
-        );
-    db.tenantJoin(relationshipsQuery, 'assets as parent', 'ar.parent_asset_id', 'parent.asset_id', { type: 'left' });
-    db.tenantJoin(relationshipsQuery, 'assets as child', 'ar.child_asset_id', 'child.asset_id', { type: 'left' });
-    const rawRelationships = await relationshipsQuery
-        .andWhere(function(this: Knex.QueryBuilder) {
-            this.where('ar.parent_asset_id', asset_id)
-                .orWhere('ar.child_asset_id', asset_id);
-        });
-
-    const relationships = rawRelationships.map((rel: any): AssetRelationship => {
-        const created_at = rel.created_at instanceof Date ? rel.created_at.toISOString() : rel.created_at;
-        const updated_at = rel.updated_at instanceof Date ? rel.updated_at.toISOString() : rel.updated_at;
-        const name = asset_id === rel.parent_asset_id ? (rel.child_name ?? '') : (rel.parent_name ?? '');
-
-        return validateData(assetRelationshipSchema, {
-            tenant: rel.tenant,
-            parent_asset_id: rel.parent_asset_id,
-            child_asset_id: rel.child_asset_id,
-            relationship_type: rel.relationship_type,
-            created_at,
-            updated_at,
-            name
-        }) as AssetRelationship;
-    });
-
-    // Transform the data
-    const transformedAsset: Asset = {
-        ...asset,
-        client: {
-            client_id: asset.client_id,
-            client_name: asset.client_name || ''
-        },
-        relationships: relationships || [],  // Ensure relationships is always an array
-        group,
-        // Add extension data under the appropriate key
-        ...(extensionData ? {
-            [asset.asset_type]: extensionData
-        } : {})
-    };
-
-    return transformedAsset;
-}
 
 export const getAssetRelationships = withAuth(async (user, { tenant }, asset_id: string): Promise<AssetRelationship[] | AssetActionError> => {
     const { knex } = await createTenantKnex();
@@ -2441,7 +1923,11 @@ export const listAssets = withAuth(async (user, { tenant }, params: AssetQueryPa
 
             // Type counts remain a facet over every filter except the selected type.
             const facetQuery = joinAssetListRelations(trx, tenant);
-            applyAssetListFilters(facetQuery, { trx, tenant, params: validatedParams, exclude: 'asset_type' });
+            // S36: the overdue filter needs the tenant timezone; resolved only when it is asked for.
+            const checkoutTimezone = validatedParams.checkout_overdue
+                ? await resolveCheckoutTimezone(trx, tenant)
+                : undefined;
+            applyAssetListFilters(facetQuery, { trx, tenant, params: validatedParams, exclude: 'asset_type', checkoutTimezone });
             const baseContext = await createAssetReadAuthorizationContext(trx, tenant, user as AssetAuthUser);
             // Use one rule snapshot for both the page and its facet.
             const assetReadRules = await resolveBundleNarrowingRulesForEvaluation(trx, {
@@ -2514,6 +2000,7 @@ export const listAssets = withAuth(async (user, { tenant }, params: AssetQueryPa
 
             const page = validatedParams.page || 1;
             const limit = validatedParams.limit || 10;
+            const decisionsByAssetId = new Map<string, string[]>();
             const authorizedPage = await buildAuthorizationAwarePage<AssetListScanRow>({
                 page,
                 limit,
@@ -2521,6 +2008,7 @@ export const listAssets = withAuth(async (user, { tenant }, params: AssetQueryPa
                 authorizeRecord: async ({ asset, decision }) => {
                     // Identity-hidden rows must be excluded before pagination and facet counts.
                     if (!decision.allowed || !projectReadableRecord('asset', asset, decision.redactedFields)) return false;
+                    decisionsByAssetId.set(asset.asset_id, decision.redactedFields);
                     if (requiresRecordAuthorization) {
                         const assetType = asset.asset_type ?? 'unknown';
                         assetTypeCounts.set(assetType, (assetTypeCounts.get(assetType) ?? 0) + 1);
@@ -2534,11 +2022,29 @@ export const listAssets = withAuth(async (user, { tenant }, params: AssetQueryPa
 
         // F075: the Group column reads `asset.group`, so the page's summaries
         // are fetched in one batch rather than per row.
-        const groupSummaries = await getAuthorizedAssetGroupSummariesForAssets(
+        const [groupSummaries, importSourcesByAssetId] = await Promise.all([
+            getAuthorizedAssetGroupSummariesForAssets(
+                trx,
+                tenant,
+                user as AssetAuthUser,
+                pageAssets.map((asset) => asset.asset_id)
+            ),
+            getAssetImportSourcesForAssets(
+                trx,
+                tenant,
+                pageAssets.map((asset) => asset.asset_id)
+            ),
+        ]);
+
+        // S37 / F025: the client Assets tab renders the holder chip, so the page's holder
+        // names are resolved in one batch (names only for readable asset holders).
+        const holderDisplays = await resolveAssetHolderDisplays(trx, tenant, user as AssetAuthUser, pageAssets);
+
+        // S36 / F022: the page's open checkouts (due date, overdue, acceptance, and the id bulk Check in needs).
+        const openCheckouts = await resolveAssetListOpenCheckouts(
             trx,
             tenant,
-            user as AssetAuthUser,
-            pageAssets.map((asset) => asset.asset_id)
+            pageAssets.map((asset) => asset.asset_id),
         );
 
         // Logos only for the distinct clients on this page (one batched lookup).
@@ -2556,7 +2062,7 @@ export const listAssets = withAuth(async (user, { tenant }, params: AssetQueryPa
                     ? await getExtensionData(trx, tenant, asset.asset_id, asset.asset_type)
                     : null;
 
-                return {
+                return projectAssetReadFields({
                     ...asset,
                     client: {
                         client_id: asset.client_id,
@@ -2564,11 +2070,15 @@ export const listAssets = withAuth(async (user, { tenant }, params: AssetQueryPa
                         client_logo_url: clientLogoUrls.get(asset.client_id) ?? null,
                     },
                     group: groupSummaries.get(asset.asset_id) ?? null,
+                    holder_name: holderDisplays.get(asset.asset_id)?.holder_name ?? null,
+                    holder_client_id: holderDisplays.get(asset.asset_id)?.holder_client_id ?? null,
+                    open_checkout: openCheckouts.get(asset.asset_id) ?? null,
+                    import_sources: importSourcesByAssetId.get(asset.asset_id) ?? [],
                     relationships: [],  // Initialize empty array for relationships
                     ...(extensionData ? {
                         [asset.asset_type]: extensionData
                     } : {})
-                };
+                }, decisionsByAssetId.get(asset.asset_id) ?? []);
             })
         );
 
@@ -2576,7 +2086,7 @@ export const listAssets = withAuth(async (user, { tenant }, params: AssetQueryPa
                 // Reuse the scan's decisions after enrichment so derived fields cannot reappear,
                 // without resolving associations or evaluating authorization a second time.
                 assets: assetsWithExtensions.map((asset, index) =>
-                    projectReadableRecord('asset', asset, authorizedPage.data[index].decision.redactedFields)!
+                    projectAssetReadFields(asset, authorizedPage.data[index].decision.redactedFields)
                 ),
                 total: authorizedPage.total,
                 page,
@@ -3052,10 +2562,13 @@ export const setOccurrenceTicketAssignee = withAuth(async (user, { tenant }, occ
             if (!occurrence) throw new Error('Maintenance occurrence not found');
             await createAuthorizedAssetUpdateContextForUser(trx, tenant, user as AssetAuthUser, occurrence.asset_id);
             if (!occurrence.ticket_id) throw new Error('Occurrence has no linked ticket to assign');
-            // LEVERAGE: pattern ticket-assignee-write — every tickets.assigned_to change advances the seat work revision in its transaction
-            const recordAssigneeChange = await prepareTicketAssigneeChange(trx, tenant, occurrence.ticket_id);
-            await tenantScopedTable(trx, 'tickets', tenant).where({ ticket_id: occurrence.ticket_id }).update({ assigned_to: assignee_user_id, updated_at: trx.fn.now(), updated_by: user.user_id });
-            await recordAssigneeChange(assignee_user_id);
+            // Preserve the row lock previously acquired by prepareTicketAssigneeChange.
+            await tenantScopedTable(trx, 'tickets', tenant).where({ ticket_id: occurrence.ticket_id }).forUpdate().first('ticket_id');
+            // Re-key additional agents with the principal and retain the team/lead invariant.
+            await TicketModel.updateTicket(occurrence.ticket_id, {
+                assigned_to: assignee_user_id,
+                updated_by: user.user_id,
+            }, tenant, trx);
         });
         revalidatePath('/msp/assets/maintenance');
     } catch (error) { const expected = expectedAssetActionError(error); if (expected) return expected; throw error; }
@@ -3195,8 +2708,9 @@ export const getAssetMaintenanceReport = withAuth(async (user, { tenant }, asset
 
     try {
         return await withTransaction(knex, async (trx: Knex.Transaction): Promise<AssetMaintenanceReport> => {
-            await createAuthorizedAssetContextForUser(trx, tenant, user as AssetAuthUser, asset_id, 'read');
-            return fetchAssetMaintenanceReport(trx, tenant, asset_id);
+            const { decision } = await createAuthorizedAssetReadContextForUser(trx, tenant, user as AssetAuthUser, asset_id);
+            const report = await fetchAssetMaintenanceReport(trx, tenant, asset_id);
+            return projectAssetMaintenanceReport(report, decision.redactedFields);
         });
     } catch (error) {
         console.error('Error getting asset maintenance report:', error);
@@ -3215,9 +2729,12 @@ export const getAssetHistory = withAuth(async (user, { tenant }, asset_id: strin
                 throw new Error('Permission denied: Cannot read asset history');
             }
 
-            const { context } = await createAuthorizedAssetContextForUser(trx, tenant, user as AssetAuthUser, asset_id, 'read');
-
-            return fetchAssetHistory(trx, tenant, asset_id, assetClosedFields(context.subject));
+            const { decision } = await createAuthorizedAssetReadContextForUser(trx, tenant, user as AssetAuthUser, asset_id);
+            const history = await fetchAssetHistory(trx, tenant, asset_id);
+            return history.map((entry) => ({
+                ...entry,
+                changes: projectAssetReadFields({ changes: entry.changes }, decision.redactedFields).changes,
+            }));
         });
     } catch (error) {
         console.error('Error getting asset history:', error);
@@ -3298,6 +2815,19 @@ export const getClientMaintenanceSummary = withAuth(async (user, { tenant }, cli
         throw error;
     }
 });
+
+function projectAssetMaintenanceReport(
+    report: AssetMaintenanceReport,
+    redactedFields: readonly string[]
+): AssetMaintenanceReport {
+    const projected = projectAssetReadFields({ maintenanceReport: report }, redactedFields).maintenanceReport;
+    return {
+        ...projected,
+        maintenance_history: projectAssetReadFields(
+            { changes: projected.maintenance_history }, redactedFields
+        ).changes,
+    };
+}
 
 async function fetchAssetMaintenanceReport(
     db: Knex | Knex.Transaction,
@@ -3794,11 +3324,16 @@ export const listEntityAssets = withAuth(async (user, { tenant }, entity_id: str
             );
 
             // Newest association first, so the panel's collapsed rows include a just-received item.
+            const decisionsByAssetId = new Map<string, Awaited<ReturnType<typeof authorizeAssetReadDecision>>>();
+            candidateAssets.forEach((asset, index) => {
+                const decision = decisions[index];
+                if (decision?.allowed && projectReadableRecord('asset', asset, decision.redactedFields)) {
+                    decisionsByAssetId.set(asset.asset_id, decision);
+                }
+            });
             const authorizedAssetIds = orderEntityAssetIds(
                 associations as EntityAssociationRow[],
-                candidateAssets
-                    .filter((_, index) => decisions[index]?.allowed)
-                    .map((asset) => asset.asset_id)
+                [...decisionsByAssetId.keys()]
             );
 
             if (authorizedAssetIds.length === 0) {
@@ -3807,11 +3342,14 @@ export const listEntityAssets = withAuth(async (user, { tenant }, entity_id: str
 
             const assets = await Promise.all(
                 authorizedAssetIds.map(async (authorizedAssetId): Promise<Asset> =>
-                    getAssetWithExtensions(trx, tenant, authorizedAssetId, user as AssetAuthUser, false, assetClosedFields(context.subject))
+                    projectAssetReadFields(
+                        formatAssetForOutput(await getAssetWithExtensions(trx, tenant, authorizedAssetId, user as AssetAuthUser, false, assetClosedFields(context.subject))),
+                        decisionsByAssetId.get(authorizedAssetId)?.redactedFields
+                    )
                 )
             );
 
-            return projectReadableAssets(trx, tenant, context, assets);
+            return assets;
         });
     } catch (error) {
         console.error('Error listing entity assets:', error);
@@ -4038,3 +3576,11 @@ export const getAssetSummaryMetrics = withAuth(async (user, { tenant }, asset_id
         throw error;
     }
 });
+
+/** Transactional creation shared with background migration workers. */
+export async function createAssetInTransaction(
+    trx: Knex.Transaction, tenant: string, actorUserId: string, data: CreateAssetInput,
+    options?: { requireCustomAttributes?: boolean; assignmentSource?: AssetAssignmentSource }
+): Promise<Asset> {
+    return createAssetCore(trx, tenant, actorUserId, data, options);
+}

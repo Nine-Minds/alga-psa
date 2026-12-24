@@ -56,7 +56,7 @@ function setup(initial: string[] = [], search?: ClientPickerSearchFn) {
           setIds(next);
         }}
         debounceMs={0}
-        placeholder="All Clients"
+        placeholder="All clients"
       />
     );
   }
@@ -67,14 +67,14 @@ function setup(initial: string[] = [], search?: ClientPickerSearchFn) {
 describe('AsyncClientPicker multi (T008)', () => {
   it('ticks two rows, keeps the list open, checks them, and summarises the selection', async () => {
     const { onChange } = setup();
-    expect(trigger().textContent).toContain('All Clients');
+    expect(trigger().textContent).toContain('All clients');
     fireEvent.click(trigger());
     fireEvent.click(await screen.findByText('Acme'));
     expect(onChange).toHaveBeenLastCalledWith(['a']);
     // still open: the second row is there to click
     fireEvent.click(screen.getByText('Birch'));
     expect(onChange).toHaveBeenLastCalledWith(['a', 'b']);
-    expect(screen.getAllByLabelText('selected')).toHaveLength(2);
+    expect(screen.getAllByLabelText('Selected')).toHaveLength(2);
     expect(trigger().textContent).toContain('2 clients');
   });
 

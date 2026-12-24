@@ -11,7 +11,7 @@ import { getAllInteractionTypes } from '@alga-psa/clients/actions';
 import { useDrawer } from '@alga-psa/ui';
 import InteractionDetails from './InteractionDetails';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -71,7 +71,7 @@ const InteractionsFeed: React.FC<InteractionsFeedProps> = ({
   const { automationIdProps: titleProps } = useAutomationIdAndRegister<ContainerComponent>({
     id: `${id}-title`,
     type: 'container',
-    label: 'Interactions Title',
+    label: 'Interactions title',
     helperText: 'Main heading for the interactions section'
   });
 
@@ -86,14 +86,14 @@ const InteractionsFeed: React.FC<InteractionsFeedProps> = ({
     id: `${id}-search-input`,
     type: 'formField',
     fieldType: 'textField',
-    label: 'Search Interactions',
+    label: 'Search interactions',
     helperText: 'Search interactions by title or type'
   });
 
   const { automationIdProps: filterButtonProps } = useAutomationIdAndRegister<ButtonComponent>({
     id: `${id}-filter-button`,
     type: 'button',
-    label: 'Filter Interactions',
+    label: 'Filter interactions',
     helperText: 'Opens filter dialog to narrow down interactions'
   });
 
@@ -101,7 +101,7 @@ const InteractionsFeed: React.FC<InteractionsFeedProps> = ({
     id: `${id}-type-filter`,
     type: 'formField',
     fieldType: 'select',
-    label: 'Filter by Type',
+    label: 'Filter by type',
     helperText: 'Filter interactions by their type'
   });
 
@@ -115,7 +115,7 @@ const InteractionsFeed: React.FC<InteractionsFeedProps> = ({
   const { automationIdProps: applyButtonProps } = useAutomationIdAndRegister<ButtonComponent>({
     id: `${id}-apply-button`,
     type: 'button',
-    label: 'Apply Filters',
+    label: 'Apply filters',
     helperText: 'Apply the selected filters'
   });
 
@@ -174,7 +174,7 @@ const InteractionsFeed: React.FC<InteractionsFeedProps> = ({
 
   const typeFilterOptions = useMemo(
     () => [
-      { value: 'all', label: t('interactions.feed.allTypes', { defaultValue: 'All Types' }) },
+      { value: 'all', label: t('interactions.feed.allTypes', { defaultValue: 'All types' }) },
       ...interactionTypes.map((type) => ({
         value: type.type_id,
         label: getTypeLabel(type),
@@ -185,9 +185,10 @@ const InteractionsFeed: React.FC<InteractionsFeedProps> = ({
   );
 
   const filteredInteractions = useMemo(() => {
+    const search = searchTerm.toLowerCase();
     return interactions.filter(interaction =>
-      (interaction.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-       interaction.type_name.toLowerCase().includes(searchTerm.toLowerCase())) &&
+      (!search || interaction.title?.toLowerCase().includes(search) ||
+       interaction.type_name?.toLowerCase().includes(search)) &&
       (selectedType === 'all' || selectedType === '' || interaction.type_id === selectedType) &&
       (!startDate || new Date(interaction.interaction_date) >= new Date(startDate)) &&
       (!endDate || new Date(interaction.interaction_date) <= new Date(endDate))
@@ -256,7 +257,7 @@ const InteractionsFeed: React.FC<InteractionsFeedProps> = ({
   };
 
   return (
-    <ReflectionContainer id={id} label="Interactions Feed">
+    <ReflectionContainer id={id} label="Interactions feed">
       {/* No width cap — the feed renders inside the 92vw focus drawer and
           should spend the width on its rows, not a dead right margin. */}
       <Card className="w-full">
@@ -276,13 +277,14 @@ const InteractionsFeed: React.FC<InteractionsFeedProps> = ({
             </Button>
           </div>
           <div className="flex flex-wrap gap-4 mb-4">
-            <Input
+            <SearchInput
               {...searchInputProps}
-              type="text"
               value={searchTerm}
               onChange={handleSearchChange}
+              onClear={() => setSearchTerm('')}
               placeholder={t('interactions.feed.searchPlaceholder', { defaultValue: 'Search interactions' })}
-              className="flex-grow"
+              className="w-full h-9 text-sm"
+              containerClassName="flex-1"
             />
             <Button 
               {...filterButtonProps}
@@ -334,7 +336,7 @@ const InteractionsFeed: React.FC<InteractionsFeedProps> = ({
       <Dialog
         isOpen={isFilterDialogOpen}
         onClose={() => setIsFilterDialogOpen(false)}
-        title={t('interactions.feed.filterDialogTitle', { defaultValue: 'Filter Interactions' })}
+        title={t('interactions.feed.filterDialogTitle', { defaultValue: 'Filter interactions' })}
         footer={
           <div className="flex justify-between w-full">
             <Button
@@ -351,7 +353,7 @@ const InteractionsFeed: React.FC<InteractionsFeedProps> = ({
               {...applyButtonProps}
               onClick={handleApplyFilters}
             >
-              {t('interactions.feed.applyFilters', { defaultValue: 'Apply Filters' })}
+              {t('interactions.feed.applyFilters', { defaultValue: 'Apply filters' })}
             </Button>
           </div>
         }
@@ -363,12 +365,12 @@ const InteractionsFeed: React.FC<InteractionsFeedProps> = ({
               options={typeFilterOptions}
               value={selectedType}
               onValueChange={setSelectedType}
-              placeholder={t('interactions.feed.typePlaceholder', { defaultValue: 'Interaction Type' })}
+              placeholder={t('interactions.feed.typePlaceholder', { defaultValue: 'Interaction type' })}
             />
             <DatePicker
               id={`${id}-start-date`}
-              label={t('interactions.feed.startDate', { defaultValue: 'Start Date' })}
-              placeholder={t('interactions.feed.startDate', { defaultValue: 'Start Date' })}
+              label={t('interactions.feed.startDate', { defaultValue: 'Start date' })}
+              placeholder={t('interactions.feed.startDate', { defaultValue: 'Start date' })}
               clearable
               className="w-full"
               value={dateFromString(startDate)}
@@ -376,8 +378,8 @@ const InteractionsFeed: React.FC<InteractionsFeedProps> = ({
             />
             <DatePicker
               id={`${id}-end-date`}
-              label={t('interactions.feed.endDate', { defaultValue: 'End Date' })}
-              placeholder={t('interactions.feed.endDate', { defaultValue: 'End Date' })}
+              label={t('interactions.feed.endDate', { defaultValue: 'End date' })}
+              placeholder={t('interactions.feed.endDate', { defaultValue: 'End date' })}
               clearable
               className="w-full"
               value={dateFromString(endDate)}

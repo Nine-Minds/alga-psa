@@ -10,6 +10,8 @@ import { IContractLineServiceHourlyConfig, IUserTypeRate } from '@alga-psa/types
 import { Trash2 } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
+import { DEFAULT_HOURLY_MINUTES } from '../../../constants/billing';
+import { wholeMinutes } from '../../../lib/billing/compute/hourlyTerms';
 
 interface HourlyServiceConfigPanelProps {
   configuration: Partial<IContractLineServiceHourlyConfig>;
@@ -30,8 +32,14 @@ export function HourlyServiceConfigPanel({
 }: HourlyServiceConfigPanelProps) {
   const { t } = useTranslation('msp/service-catalog');
   const { money } = useCurrencyFormat();
-  const [minimumBillableTime, setMinimumBillableTime] = useState(configuration.minimum_billable_time || 15);
-  const [roundUpToNearest, setRoundUpToNearest] = useState(configuration.round_up_to_nearest || 15);
+  // A stored 0 is a real value ("no minimum" / "no rounding") and must survive
+  // the round trip; only an unset configuration starts on the shared default.
+  const [minimumBillableTime, setMinimumBillableTime] = useState(
+    configuration.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES,
+  );
+  const [roundUpToNearest, setRoundUpToNearest] = useState(
+    configuration.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES,
+  );
   const [newUserType, setNewUserType] = useState('');
   const [newUserTypeRate, setNewUserTypeRate] = useState<number | undefined>(undefined);
   const [validationErrors, setValidationErrors] = useState<{
@@ -45,8 +53,8 @@ export function HourlyServiceConfigPanel({
 
   // Update local state when props change
   useEffect(() => {
-    setMinimumBillableTime(configuration.minimum_billable_time || 15);
-    setRoundUpToNearest(configuration.round_up_to_nearest || 15);
+    setMinimumBillableTime(configuration.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES);
+    setRoundUpToNearest(configuration.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES);
   }, [configuration]);
 
   // Validate inputs when they change
@@ -87,13 +95,13 @@ export function HourlyServiceConfigPanel({
   ]);
 
   const handleMinimumBillableTimeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = Number(e.target.value);
+    const value = wholeMinutes(e.target.value);
     setMinimumBillableTime(value);
     onConfigurationChange({ minimum_billable_time: value });
   };
 
   const handleRoundUpToNearestChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = Number(e.target.value);
+    const value = wholeMinutes(e.target.value);
     setRoundUpToNearest(value);
     onConfigurationChange({ round_up_to_nearest: value });
   };
@@ -147,7 +155,7 @@ export function HourlyServiceConfigPanel({
     {
       value: 'project_manager',
       label: t('hourlyConfig.userTypeRates.options.project_manager', {
-        defaultValue: 'Project Manager',
+        defaultValue: 'Project manager',
       }),
     },
     {
@@ -162,14 +170,14 @@ export function HourlyServiceConfigPanel({
     <Card className={`p-4 ${className}`}>
       <div className="space-y-4">
         <h3 className="text-md font-medium">
-          {t('hourlyConfig.title', { defaultValue: 'Hourly Rate Configuration' })}
+          {t('hourlyConfig.title', { defaultValue: 'Hourly rate configuration' })}
         </h3>
         <div className="grid gap-4">
           <div className="grid grid-cols-2 gap-4">
             <div>
               <Label htmlFor="minimum-billable-time">
                 {t('hourlyConfig.fields.minimumBillableTime.label', {
-                  defaultValue: 'Minimum Billable Time (minutes)',
+                  defaultValue: 'Minimum billable time (minutes)',
                 })}
               </Label>
               <Input
@@ -198,7 +206,7 @@ export function HourlyServiceConfigPanel({
             <div>
               <Label htmlFor="round-up-to-nearest">
                 {t('hourlyConfig.fields.roundUpToNearest.label', {
-                  defaultValue: 'Round Up To Nearest (minutes)',
+                  defaultValue: 'Round up to nearest (minutes)',
                 })}
               </Label>
               <Input
@@ -231,7 +239,7 @@ export function HourlyServiceConfigPanel({
             <div className="border p-3 rounded-md bg-muted">
               <h4 className="font-medium mb-2">
                 {t('hourlyConfig.userTypeRates.title', {
-                  defaultValue: 'User Type Rates',
+                  defaultValue: 'User type rates',
                 })}
               </h4>
               
@@ -240,7 +248,7 @@ export function HourlyServiceConfigPanel({
                   <div className="grid grid-cols-3 gap-2 font-medium text-sm mb-1">
                     <div>
                       {t('hourlyConfig.userTypeRates.headers.userType', {
-                        defaultValue: 'User Type',
+                        defaultValue: 'User type',
                       })}
                     </div>
                     <div>
@@ -274,7 +282,7 @@ export function HourlyServiceConfigPanel({
                 <div>
                   <Label htmlFor="new-user-type">
                     {t('hourlyConfig.fields.newUserType.label', {
-                      defaultValue: 'User Type',
+                      defaultValue: 'User type',
                     })}
                   </Label>
                   <CustomSelect
@@ -318,7 +326,7 @@ export function HourlyServiceConfigPanel({
                   disabled={disabled || !newUserType || newUserTypeRate === undefined || newUserTypeRate < 0}
                 >
                   {t('hourlyConfig.userTypeRates.actions.addRate', {
-                    defaultValue: 'Add Rate',
+                    defaultValue: 'Add rate',
                   })}
                 </Button>
               </div>

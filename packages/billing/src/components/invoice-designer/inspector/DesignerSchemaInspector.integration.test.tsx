@@ -236,20 +236,23 @@ describe('DesignerSchemaInspector (schema-driven integration)', () => {
 
     const searchInput = screen.getByPlaceholderText('Search fields...') as HTMLInputElement;
     fireEvent.change(searchInput, { target: { value: 'recurring service period' } });
-    fireEvent.click(screen.getByText('Recurring Service Period'));
+    fireEvent.click(screen.getByText('Recurring service period'));
 
     let updated = useInvoiceDesignerStore.getState().nodesById['field-1'];
     expect((updated.props as any)?.metadata?.bindingKey).toBe('invoice.recurringServicePeriodLabel');
     expect((updated.props as any)?.metadata?.placeholder).toBe('Recurring Service Period');
 
     fireEvent.change(searchInput, { target: { value: 'customer address' } });
-    fireEvent.click(screen.getByText('Customer Address'));
+    fireEvent.click(screen.getByText('Customer address'));
 
     updated = useInvoiceDesignerStore.getState().nodesById['field-1'];
     expect((updated.props as any)?.metadata?.bindingKey).toBe('customer.address');
     expect((updated.props as any)?.metadata?.placeholder).toBe('Customer Address');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Use custom path' }));
+    const useCustomPath = screen.getByRole('button', { name: 'Use custom path' });
+    expect(useCustomPath.id).toMatch(/-use-custom$/);
+    fireEvent.click(useCustomPath);
+    expect(screen.getByRole('button', { name: 'Use field picker' }).id).toMatch(/-use-picker$/);
 
     const customInput = screen.getByDisplayValue('customer.address') as HTMLInputElement;
     expect(customInput.getAttribute('data-template-insert-target')).toBe('metadata.bindingKey');
@@ -306,7 +309,7 @@ describe('DesignerSchemaInspector (schema-driven integration)', () => {
 
     const searchInput = screen.getByPlaceholderText('Search fields...') as HTMLInputElement;
     fireEvent.change(searchInput, { target: { value: 'customer address' } });
-    fireEvent.click(screen.getByText('Customer Address'));
+    fireEvent.click(screen.getByText('Customer address'));
 
     const updated = useInvoiceDesignerStore.getState().nodesById['field-1'];
     expect((updated.props as any)?.metadata?.bindingKey).toBe('customer.address');
@@ -413,10 +416,10 @@ describe('DesignerSchemaInspector (schema-driven integration)', () => {
 
     render(<Wrapper />);
 
-    const defaultButton = screen.getByLabelText('Label / Value Alignment: Space Between');
+    const defaultButton = screen.getByLabelText('Label / value alignment: Space between');
     expect(defaultButton.getAttribute('aria-pressed')).toBe('true');
 
-    fireEvent.click(screen.getByLabelText('Label / Value Alignment: Start'));
+    fireEvent.click(screen.getByLabelText('Label / value alignment: Start'));
 
     const updated = useInvoiceDesignerStore.getState().nodesById['field-1'];
     expect((updated.props as any)?.style?.justifyContent).toBe('flex-start');

@@ -17,6 +17,9 @@ import TeamAvatar from './TeamAvatar';
 import { useTranslation } from '../lib/i18n/client';
 import { truncateTeamDescription } from '../lib/utils';
 
+/** The user fields the picker reads; a full `IUser` satisfies it, and so does a narrow picker DTO. */
+export type MultiUserAndTeamPickerUser = Pick<IUser, 'user_id' | 'first_name' | 'last_name' | 'tenant' | 'user_type' | 'is_inactive'>;
+
 /**
  * A caller-supplied pseudo-option pinned above the user list (next to "Unassigned"). Its `value` lives in
  * the picker's `values` alongside user ids; the picker attaches no meaning to it.
@@ -35,7 +38,7 @@ interface MultiUserAndTeamPickerProps {
   values: string[];
   onValuesChange: (values: string[]) => void;
   size?: 'sm' | 'lg';
-  users: IUser[];
+  users: MultiUserAndTeamPickerUser[];
   getUserAvatarUrlsBatch?: GetUserAvatarUrlsBatch;
   getTeamAvatarUrlsBatch?: GetTeamAvatarUrlsBatch;
   loading?: boolean;
@@ -443,7 +446,7 @@ const MultiUserAndTeamPicker = ({
               size="xs"
             />
             <span className="truncate max-w-[120px]">
-              {`${user.first_name || ''} ${user.last_name || ''}`.trim() || 'Unnamed User'}
+              {`${user.first_name || ''} ${user.last_name || ''}`.trim() || 'Unnamed user'}
             </span>
           </div>
         );
@@ -455,12 +458,12 @@ const MultiUserAndTeamPicker = ({
           <div className="flex items-center gap-2">
             <TeamAvatar
               teamId={team.team_id}
-              teamName={team.team_name || 'Unnamed Team'}
+              teamName={team.team_name || 'Unnamed team'}
               avatarUrl={teamAvatarUrls[team.team_id] ?? null}
               size="xs"
             />
             <span className="truncate max-w-[120px]">
-              {team.team_name || 'Unnamed Team'}
+              {team.team_name || 'Unnamed team'}
             </span>
           </div>
         );
@@ -592,7 +595,7 @@ const MultiUserAndTeamPicker = ({
                 avatarUrl={avatarUrls[user.user_id] || null}
                 size="xs"
               />
-              <span>{`${user.first_name || ''} ${user.last_name || ''}`.trim() || 'Unnamed User'}</span>
+              <span>{`${user.first_name || ''} ${user.last_name || ''}`.trim() || 'Unnamed user'}</span>
             </div>
             <div
               role="button"
@@ -619,11 +622,11 @@ const MultiUserAndTeamPicker = ({
             <div className="flex items-center gap-1">
               <TeamAvatar
                 teamId={team.team_id}
-                teamName={team.team_name || 'Unnamed Team'}
+                teamName={team.team_name || 'Unnamed team'}
                 avatarUrl={teamAvatarUrls[team.team_id] ?? null}
                 size="xs"
               />
-              <span>{team.team_name || 'Unnamed Team'}</span>
+              <span>{team.team_name || 'Unnamed team'}</span>
             </div>
             <div
               role="button"
@@ -781,7 +784,7 @@ const MultiUserAndTeamPicker = ({
                 <>
                   {filteredUsers.map((user): React.JSX.Element => {
                     const isSelected = values.includes(user.user_id);
-                    const userName = `${user.first_name || ''} ${user.last_name || ''}`.trim() || 'Unnamed User';
+                    const userName = `${user.first_name || ''} ${user.last_name || ''}`.trim() || 'Unnamed user';
 
                     return (
                       <div
@@ -838,12 +841,12 @@ const MultiUserAndTeamPicker = ({
                         </div>
                         <TeamAvatar
                           teamId={team.team_id}
-                          teamName={team.team_name || 'Unnamed Team'}
+                          teamName={team.team_name || 'Unnamed team'}
                           avatarUrl={teamAvatarUrls[team.team_id] ?? null}
                           size="sm"
                         />
                         <div className="ml-2 flex flex-col flex-1 min-w-0">
-                          <span>{team.team_name || 'Unnamed Team'}</span>
+                          <span>{team.team_name || 'Unnamed team'}</span>
                           <span className="text-xs text-gray-500">{memberCount} members · Lead: {leadName}</span>
                           {team.description && (
                             <span className="text-xs text-gray-500 truncate" title={team.description}>
@@ -908,18 +911,18 @@ function getTeamLeadName(team: ITeam): string {
   if (team.members && team.members.length > 0) {
     const lead = team.members.find(member => member.role === 'lead' || member.user_id === team.manager_id);
     if (lead) {
-      return `${lead.first_name || ''} ${lead.last_name || ''}`.trim() || 'Unknown Lead';
+      return `${lead.first_name || ''} ${lead.last_name || ''}`.trim() || 'Unknown lead';
     }
   }
 
   if (team.manager_id) {
     const manager = team.members?.find(member => member.user_id === team.manager_id);
     if (manager) {
-      return `${manager.first_name || ''} ${manager.last_name || ''}`.trim() || 'Unknown Lead';
+      return `${manager.first_name || ''} ${manager.last_name || ''}`.trim() || 'Unknown lead';
     }
   }
 
-  return 'Unknown Lead';
+  return 'Unknown lead';
 }
 
 export default MultiUserAndTeamPicker;

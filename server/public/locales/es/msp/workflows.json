@@ -143,6 +143,7 @@
     }
   },
   "runDetails": {
+    "invalidInteractionType": "El tipo de interacción seleccionado no está disponible. Elija otro tipo.",
     "common": {
       "emptyValue": "—"
     },
@@ -535,7 +536,9 @@
         "renewal": "la fecha de decisión de renovación del contrato",
         "contractEnd": "la fecha de finalización del contrato",
         "warrantyEnd": "la fecha de fin de garantía del activo",
+        "licenseExpiration": "la fecha de vencimiento de la licencia (o su fecha de recordatorio)",
         "maintenanceDue": "la fecha de vencimiento del mantenimiento del activo",
+        "checkinDue": "la fecha prevista de devolución del activo",
         "ticketDueDate": "la fecha de vencimiento del ticket",
         "ticketStatusAge": "el día en que el ticket alcanza el número de días en el estado"
       }
@@ -553,9 +556,9 @@
     },
     "filters": {
       "eventNameLabel": "Nombre del evento",
-      "eventNamePlaceholder": "workflow.event",
+      "eventNamePlaceholder": "Nombre del evento…",
       "correlationKeyLabel": "Clave de correlación",
-      "correlationKeyPlaceholder": "corr-123",
+      "correlationKeyPlaceholder": "Clave de correlación…",
       "statusLabel": "Estado",
       "fromLabel": "Desde",
       "toLabel": "Hasta",
@@ -567,8 +570,7 @@
       "exportCsv": "Exportar CSV",
       "exportJson": "Exportar JSON",
       "close": "Cerrar",
-      "viewRunDetails": "Ver detalles de la ejecución",
-      "backToEvents": "Volver a eventos"
+      "viewRunDetails": "Ver detalles de la ejecución"
     },
     "table": {
       "schemaConflict": "catálogo ≠ envío",
@@ -630,8 +632,7 @@
     },
     "actions": {
       "refresh": "Actualizar",
-      "loadMore": "Cargar más",
-      "backToList": "Volver a mensajes fallidos"
+      "loadMore": "Cargar más"
     },
     "table": {
       "columns": {
@@ -721,10 +722,8 @@
       }
     },
     "toolbar": {
-      "backToList": "Volver a flujos de trabajo",
       "newWorkflow": "Nuevo flujo de trabajo",
       "saveDraft": "Guardar borrador",
-      "saving": "Guardando...",
       "publish": "Publicar",
       "publishing": "Publicando...",
       "run": "Ejecutar",
@@ -741,6 +740,7 @@
       "pauseTitle": "Activo: los eventos nuevos inician ejecuciones. Haga clic para pausarlo.",
       "pausedBadge": "En pausa",
       "activeBadge": "Activo",
+      "autoPausedTitle": "En pausa automática tras {{rate}}% de fallos ({{failed}} de {{finished}} ejecuciones). Haga clic para activarlo.",
       "runPausedReason": "En pausa: reanude el flujo de trabajo para ejecutarlo.",
       "pauseTitleDate": "Activo: las ejecuciones se inician en las fechas que vigila este flujo de trabajo. Haga clic para pausarlo.",
       "resumeTitleDate": "En pausa: las fechas vigiladas no inician ejecuciones. Haga clic para activarlo.",
@@ -798,7 +798,9 @@
       "dateSourceRenewal": "Fecha de decisión de renovación del contrato",
       "dateSourceContractEnd": "Fecha de finalización del contrato",
       "dateSourceWarranty": "Fin de la garantía del activo",
+      "dateSourceLicenseExpiration": "Vencimiento de la licencia",
       "dateSourceMaintenanceDue": "Mantenimiento del activo pendiente",
+      "dateSourceCheckinDue": "Devolución del activo pendiente",
       "dateOffset": "Días",
       "dateDirection": "Momento",
       "before": "Antes",
@@ -835,7 +837,6 @@
       "statusAgeRepeatEvery": "Repetir cada (días)",
       "statusAgeNoActivity": "Solo si no ha habido actividad (comentarios o cambios de personas) durante ese tiempo",
       "statusAgeSummary": "Se ejecuta a diario a las {{time}} ({{timezone}}) para cada ticket que lleve el número de días indicado en el estado elegido",
-      "saving": "Guardando...",
       "saveSettings": "Guardar configuración"
     },
     "stepPanel": {
@@ -1100,6 +1101,10 @@
       "assets.set_maintenance_paused": {
         "label": "Pausar o reanudar mantenimiento",
         "description": "Pausar o reanudar un plan de mantenimiento."
+      },
+      "assets.find": {
+        "label": "Buscar activos",
+        "description": "Seleccione los dispositivos que cumplen una condición: parches pendientes, parches fallidos, estado del agente, última conexión obsoleta, tiempo desde el último reinicio, garantía, uso del disco o estado del antivirus."
       }
     },
     "validation": {
@@ -1168,7 +1173,7 @@
           "description": "Iterar sobre elementos"
         },
         "control.tryCatch": {
-          "label": "Intentar/Capturar",
+          "label": "Intentar/capturar",
           "description": "Gestionar errores"
         },
         "control.callWorkflow": {
@@ -1189,7 +1194,7 @@
             "description": "Iterar sobre elementos"
           },
           "tryCatch": {
-            "label": "Intentar/Capturar",
+            "label": "Intentar/capturar",
             "description": "Manejar errores"
           },
           "callWorkflow": {
@@ -1287,6 +1292,10 @@
           "label": "Ticket",
           "description": "Acciones de ticket"
         },
+        "asset": {
+          "label": "Activo",
+          "description": "Seleccione los dispositivos que cumplen una condición, como parches pendientes o una última conexión obsoleta."
+        },
         "contact": {
           "label": "Contacto",
           "description": "Acciones de contacto"
@@ -1315,6 +1324,10 @@
           "label": "CRM",
           "description": "Acciones de CRM"
         },
+        "activities": {
+          "label": "Actividades",
+          "description": "Resuelva los grupos de actividades de los usuarios y archive en ellos actividades como tickets."
+        },
         "transform": {
           "label": "Transformar",
           "description": "Acciones de transformación"
@@ -1330,6 +1343,10 @@
         "maintenance": {
           "label": "Mantenimiento",
           "description": "Buscar mantenimiento, vincular tickets, completar u omitir ocurrencias y pausar o reanudar planes."
+        },
+        "tags": {
+          "label": "Etiquetas",
+          "description": "Agregar o quitar etiquetas en tickets, clientes, contactos y otros registros etiquetables."
         }
       },
       "noMatches": {
@@ -1395,6 +1412,7 @@
       "autoPauseFailureRate": "Pausa automática por tasa de fallos",
       "failureRateThreshold": "Umbral de tasa de fallos",
       "minRunsBeforeAutoPause": "Ejecuciones mínimas antes de pausa automática",
+      "autoPausedNotice": "En pausa automática tras {{rate}}% de fallos ({{failed}} de {{finished}} ejecuciones).",
       "resizeHint": "Arrastre para cambiar el tamaño. Haga doble clic para ensanchar o estrechar."
     },
     "trigger": {
@@ -1578,7 +1596,6 @@
         "not_contains_ci": "no contiene sin distinguir mayúsculas",
         "starts_with": "empieza por",
         "ends_with": "termina en",
-        "not_contains": "no contiene",
         "not_starts_with": "no empieza por",
         "not_ends_with": "no termina en",
         "is_empty": "está vacío",
@@ -1820,7 +1837,6 @@
   },
   "taskInbox": {
     "title": "Bandeja de tareas",
-    "backToList": "← Volver a la lista",
     "tabs": {
       "pending": "Pendiente",
       "claimed": "Reclamado",
@@ -1915,8 +1931,7 @@
   },
   "embeddedTaskInbox": {
     "title": "Mis tareas",
-    "viewAll": "Ver todo",
-    "backToTasks": "← Volver a las tareas"
+    "viewAll": "Ver todo"
   },
   "actionButton": {
     "processing": "Procesando...",
@@ -2129,7 +2144,7 @@
     "askAi": {
       "ariaLabel": "Pedir ayuda a la IA para transformaciones",
       "title": "Preguntar a la IA",
-      "shortcutHint": "Abrir Quick Ask para obtener ayuda con transformaciones"
+      "shortcutHint": "Abrir Quick ask para obtener ayuda con transformaciones"
     },
     "applySuggestions": "Aplicar sugerencias ({{count}})",
     "applySuggestionTitle": "Aplicar sugerencia: {{sourcePath}}",
@@ -2347,7 +2362,6 @@
     },
     "actions": {
       "replay": "Repetir",
-      "cancel": "Cancelar",
       "refresh": "Actualizar"
     },
     "status": {
@@ -2472,9 +2486,9 @@
     },
     "stepLabels": {
       "action": "Acción: {{actionId}}",
-      "ifCondition": "Condición Si",
+      "ifCondition": "Condición si",
       "forEach": "Para cada",
-      "tryCatch": "Intentar/Capturar",
+      "tryCatch": "Intentar/capturar",
       "waitForEvent": "Esperar un evento",
       "waitForTime": "Esperar un tiempo",
       "humanTask": "Tarea humana",
@@ -2514,12 +2528,8 @@
     "lastRefreshed": "Última actualización {{time}}",
     "navigation": {
       "backToRuns": "← Volver a las ejecuciones de flujos de trabajo",
-      "breadcrumbLabel": "Ubicación de la ejecución",
-      "workflows": "Flujos de trabajo",
-      "runs": "Ejecuciones",
       "currentRunOf": "Ejecución de {{workflow}}",
-      "currentRun": "Ejecución {{id}}",
-      "backToWorkflow": "Volver al flujo de trabajo"
+      "currentRun": "Ejecución {{id}}"
     },
     "title": "Estudio de ejecuciones de flujo de trabajo",
     "communityEdition": {
@@ -2545,8 +2555,6 @@
       "resume": "Reanudar",
       "delete": "Eliminar",
       "cancel": "Cancelar",
-      "saving": "Guardando…",
-      "saveChanges": "Guardar cambios",
       "create": "Crear programación",
       "rowMenu": "Acciones de programación para {{name}}"
     },

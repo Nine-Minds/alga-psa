@@ -676,8 +676,8 @@ export const MappingFieldEditor: React.FC<{
             id={`${idPrefix}-ask-ai`}
             type="button"
             className="inline-flex shrink-0 items-center gap-1.5 rounded-md px-1.5 py-1 text-xs font-medium text-[rgb(var(--color-primary-700))] transition-colors hover:text-[rgb(var(--color-primary-900))] focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:ring-offset-2 dark:text-[rgb(var(--color-primary-300))] dark:hover:text-[rgb(var(--color-primary-200))]"
-            title={t('inputMappingEditor.askAi.shortcutHint', { defaultValue: showRegexAskAi ? 'Open Quick Ask for regex guidance' : 'Open Quick Ask for JSONata guidance' })}
-            aria-label={t('inputMappingEditor.askAi.ariaLabel', { defaultValue: showRegexAskAi ? 'Ask AI for regex help' : 'Ask AI for JSONata help' })}
+            title={t('inputMappingEditor.askAi.shortcutHint', { defaultValue: 'Open Quick ask for transform guidance' })}
+            aria-label={t('inputMappingEditor.askAi.ariaLabel', { defaultValue: 'Ask AI for transform help' })}
             onClick={openQuickAsk}
             disabled={disabled}
           >
@@ -2369,7 +2369,7 @@ export const InputMappingEditor: React.FC<InputMappingEditorProps> = ({
                               ? takesAnArticle(kind)
                                 ? t('inputMappingEditor.kindMatchSuffixAn', { defaultValue: '(also an {{kind}})', kind })
                                 : t('inputMappingEditor.kindMatchSuffixA', { defaultValue: '(also a {{kind}})', kind })
-                              : t('inputMappingEditor.kindMatchSuffix', { defaultValue: '(the same kind of record)' })}
+                              : t('inputMappingEditor.kindMatchSuffix', { defaultValue: '(same kind of record)' })}
                           </span>
                         );
                       })()}
@@ -2402,10 +2402,10 @@ export const InputMappingEditor: React.FC<InputMappingEditorProps> = ({
                       type="button"
                       className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-xs font-medium text-[rgb(var(--color-primary-700))] transition-colors hover:text-[rgb(var(--color-primary-900))] focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:ring-offset-2 dark:text-[rgb(var(--color-primary-300))] dark:hover:text-[rgb(var(--color-primary-200))]"
                       title={t('inputMappingEditor.askAi.shortcutHint', {
-                        defaultValue: isRegexTransformActionId(actionId) ? 'Open Quick Ask for regex guidance' : 'Open Quick Ask for JSONata guidance'
+                        defaultValue: 'Open Quick ask for transform guidance'
                       })}
                       aria-label={t('inputMappingEditor.askAi.ariaLabel', {
-                        defaultValue: isRegexTransformActionId(actionId) ? 'Ask AI for regex help' : 'Ask AI for JSONata help'
+                        defaultValue: 'Ask AI for transform help'
                       })}
                       onClick={openQuickAsk}
                       disabled={disabled}

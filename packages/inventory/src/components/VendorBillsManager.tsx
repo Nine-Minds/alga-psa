@@ -7,6 +7,7 @@ import { Input } from '@alga-psa/ui/components/Input';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { usePageCreateShortcut, useDialogSubmitShortcut } from '@alga-psa/ui/keyboard-shortcuts';
 import {
@@ -178,7 +179,7 @@ export function VendorBillsManager({
         toast.success(t('vendorBills.exportQueued', 'Export queued.'));
       }
     } catch (e: any) {
-      toast.error(e?.message || t('vendorBills.exportError', "Couldn't retry the export."));
+      toast.error(e?.message || t('vendorBills.exportError', "Couldn't export the bill."));
     } finally {
       setExporting(null);
     }
@@ -382,17 +383,15 @@ export function VendorBillsManager({
 
   return (
     <div className="p-6 space-y-4" id="vendor-bills-page">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold">{t('vendorBills.title', 'Vendor Bills')}</h1>
-          <p className="text-sm text-gray-500 mt-0.5">
-            {t('vendorBills.subtitle', 'Light AP: track what vendors invoiced against what you received. No GL — mark paid manually.')}
-          </p>
-        </div>
-        <Button id="vendor-bills-add-button" onClick={openCreate}>
-          {t('vendorBills.addBill', 'Add bill')}
-        </Button>
-      </div>
+      <PageHeader
+        title={t('vendorBills.title', 'Vendor bills')}
+        subtitle={t('vendorBills.subtitle', 'Light AP: track what vendors invoiced against what you received. No GL — mark paid manually.')}
+        actions={
+          <Button id="vendor-bills-add-button" onClick={openCreate}>
+            {t('vendorBills.addBill', 'Add bill')}
+          </Button>
+        }
+      />
 
       <div className="w-52">
         <CustomSelect

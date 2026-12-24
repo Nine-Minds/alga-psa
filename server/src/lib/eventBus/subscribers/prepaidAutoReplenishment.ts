@@ -1,6 +1,8 @@
 import type { Knex } from 'knex';
 import { randomUUID } from 'node:crypto';
 import { tenantDb } from '@alga-psa/db';
+import { normalizeClientContract } from '@alga-psa/shared/billingClients/clientContracts';
+import { resolvePrepaidBlockBusinessDate, toDateOnly } from '@alga-psa/billing/lib/prepaidBlockDates';
 import { createPrepaidReplenishmentInvoice } from '@alga-psa/billing/lib/prepaidAutoReplenishment';
 import { finalizeInvoiceWithKnex } from '@alga-psa/billing/actions/invoiceModification';
 import { enqueueImmediateJob } from '@alga-psa/core';
@@ -29,6 +31,9 @@ type ReplenishmentResult = 'created' | 'skipped' | 'unchanged' | 'failed';
 type ContractHorizonRow = {
   end_date: string | Date | null;
   renewal_mode: string | null;
+  use_tenant_renewal_defaults: boolean | null;
+  tenant_default_renewal_mode: string | null;
+  status: string | null;
   decision_due_date: string | Date | null;
 };
 
@@ -52,8 +57,8 @@ export interface PrepaidAutoReplenishmentSummary {
 
 const TERMINAL_REPLENISHMENT_STATES = new Set(['pending', 'issued', 'failed', 'skipped']);
 
-function isoDateDaysFromNow(days: number): string {
-  const date = new Date();
+function isoDateDaysFrom(today: string, days: number): string {
+  const date = new Date(`${today}T00:00:00Z`);
   date.setUTCDate(date.getUTCDate() + days);
   return date.toISOString().slice(0, 10);
 }
@@ -62,11 +67,13 @@ async function getAlertContract(
   trx: Knex.Transaction,
   tenant: string,
   alert: AlertRow,
+  today: string,
 ): Promise<ContractPolicyRow | null> {
   if (alert.alert_type === 'credit' || !alert.contract_line_id) return null;
-  const today = new Date().toISOString().slice(0, 10);
   const db = tenantDb(trx, tenant);
   const query = db.table('client_contracts as cc')
+    .leftJoin('default_billing_settings as dbs', 'dbs.tenant', 'cc.tenant')
+    .select('cc.status', 'cc.use_tenant_renewal_defaults', 'dbs.default_renewal_mode as tenant_default_renewal_mode')
     .select(
       'cc.client_contract_id', 'cc.contract_id', 'cc.end_date', 'cc.renewal_mode', 'cc.decision_due_date',
       'cc.prepaid_replenishment_tier', 'cc.prepaid_credit_replenishment_amount',
@@ -83,15 +90,18 @@ async function getAlertContract(
   return rows[0] ?? null;
 }
 
-function contractTerminatingWithinHorizon(contract: ContractPolicyRow, horizonDays: number): boolean {
-  const today = new Date().toISOString().slice(0, 10);
-  const horizon = isoDateDaysFromNow(horizonDays);
-  const decisionDate = contract.renewal_mode === 'none'
+function contractTerminatingWithinHorizon(contract: ContractHorizonRow, horizonDays: number, today: string): boolean {
+  const effectiveMode = normalizeClientContract(contract).effective_renewal_mode;
+  const renewalBlocked = contract.status === 'non_renewing' || contract.status === 'completed';
+  // Pending, snoozed and renewing auto assignments continue at term end. A notice
+  // date is a decision deadline, not a termination, unless renewal was declined.
+  if (effectiveMode === 'auto' && !renewalBlocked) return false;
+  const horizon = isoDateDaysFrom(today, horizonDays);
+  const decisionDate = effectiveMode === 'none' || renewalBlocked
     ? contract.end_date
     : contract.decision_due_date ?? contract.end_date;
-  if (!decisionDate) return false;
-  const date = new Date(decisionDate).toISOString().slice(0, 10);
-  return date >= today && date <= horizon;
+  const date = toDateOnly(decisionDate);
+  return date !== null && date >= today && date <= horizon;
 }
 
 async function clientTerminatingWithinHorizon(
@@ -99,10 +109,12 @@ async function clientTerminatingWithinHorizon(
   tenant: string,
   clientId: string,
   horizonDays: number,
+  today: string,
 ): Promise<boolean> {
-  const today = new Date().toISOString().slice(0, 10);
   const db = tenantDb(trx, tenant);
   const query = db.table('client_contracts as cc')
+    .leftJoin('default_billing_settings as dbs', 'dbs.tenant', 'cc.tenant')
+    .select('cc.status', 'cc.use_tenant_renewal_defaults', 'dbs.default_renewal_mode as tenant_default_renewal_mode')
     .select('cc.end_date', 'cc.renewal_mode', 'cc.decision_due_date')
     .where({ 'cc.client_id': clientId, 'cc.is_active': true })
     .where((builder) => builder.whereNull('cc.start_date').orWhere('cc.start_date', '<=', today))
@@ -115,7 +127,7 @@ async function clientTerminatingWithinHorizon(
   // Treat the client as churning only when every active contract is inside the
   // horizon; one continuing contract is enough to keep the client policy live.
   return contracts.length > 0 && contracts.every((contract) =>
-    contractTerminatingWithinHorizon(contract, horizonDays),
+    contractTerminatingWithinHorizon(contract, horizonDays, today),
   );
 }
 
@@ -130,6 +142,7 @@ async function processAlert(
 
   const result = await knex.transaction(async (trx) => {
     const db = tenantDb(trx, tenant);
+    const today = await resolvePrepaidBlockBusinessDate(trx, tenant);
     const alert = await db.table('prepaid_balance_alerts')
       .where({ alert_id: alertId, resolved_at: null })
       .forUpdate()
@@ -155,7 +168,7 @@ async function processAlert(
         .first('contract_line_id', 'block_minutes', 'replenishment_tier')
       : null;
 
-    const contract = await getAlertContract(trx, tenant, alert);
+    const contract = await getAlertContract(trx, tenant, alert, today);
     if (alert.alert_type !== 'credit' && !contract) {
       await db.table('prepaid_balance_alerts').where({ alert_id: alert.alert_id }).update({
         replenishment_status: 'skipped',
@@ -197,9 +210,9 @@ async function processAlert(
 
     const horizonDays = Number(contract?.prepaid_replenishment_horizon_days ?? settings?.prepaid_replenishment_horizon_days ?? 30);
     const terminating = contract
-      ? contractTerminatingWithinHorizon(contract, horizonDays)
+      ? contractTerminatingWithinHorizon(contract, horizonDays, today)
       : alert.alert_type === 'credit'
-        ? await clientTerminatingWithinHorizon(trx, tenant, alert.client_id, horizonDays)
+        ? await clientTerminatingWithinHorizon(trx, tenant, alert.client_id, horizonDays, today)
         : false;
     if (terminating) {
       await db.table('prepaid_balance_alerts')
@@ -247,7 +260,7 @@ async function processAlert(
         client_contract_id: contract!.client_contract_id,
         client_id: alert.client_id,
         trigger_kind: alert.bucket_percent == null ? 'exhaustion' : 'threshold',
-        due_date: new Date().toISOString().slice(0, 10),
+        due_date: today,
         status: 'scheduled',
         source_block_id: alert.hour_block_id,
         alert_id: alert.alert_id,

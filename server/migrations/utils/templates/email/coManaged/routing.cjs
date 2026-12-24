@@ -19,6 +19,7 @@ const COPY = {
   it: { open: 'Apri ticket #{{ticket.id}}', automated: 'Questo è un messaggio automatico. Non rispondere a questa email.' },
   pl: { open: 'Zobacz zgłoszenie #{{ticket.id}}', automated: 'To automatyczna wiadomość. Nie odpowiadaj na ten e-mail.' },
   pt: { open: 'Ver ticket #{{ticket.id}}', automated: 'Esta é uma mensagem automática. Não responda a este email.' },
+  af: { open: 'Maak ondersteuningskaartjie #{{ticket.id}} oop', automated: 'Dit is ’n outomatiese boodskap. Moet asseblief nie op hierdie e-posboodskap antwoord nie.' },
   sv: { open: 'Visa ärende #{{ticket.id}}', automated: 'Det här är ett automatiskt meddelande. Svara inte på det här e-postmeddelandet.' },
 };
 

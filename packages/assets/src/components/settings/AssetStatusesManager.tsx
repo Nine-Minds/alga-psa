@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type
 import { toast } from 'react-hot-toast';
 import { GripVertical, MoreVertical } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -22,6 +23,7 @@ import {
   updateAssetStatus,
 } from '../../actions/assetStatusActions';
 import { ASSET_STATUS_KINDS, type AssetStatusRegistryError } from '../../lib/assetStatusSchema';
+import { invalidateAssetStatusCache } from '../shared/useAssetStatusOptions';
 
 /**
  * Settings → Assets → Statuses (FR-B4). Statuses are archived, never deleted,
@@ -124,6 +126,7 @@ export default function AssetStatusesManager() {
         return;
       }
       setIsEditorOpen(false);
+      invalidateAssetStatusCache();
       await load();
     } finally {
       setIsSaving(false);
@@ -150,6 +153,7 @@ export default function AssetStatusesManager() {
     }
     // Reload rather than trust the returned rows: this table also shows the
     // in-use count, which the reorder does not recompute.
+    invalidateAssetStatusCache();
     await load();
   }, [load, registryErrorMessage]);
 
@@ -242,6 +246,7 @@ export default function AssetStatusesManager() {
         return;
       }
       setArchiving(null);
+      invalidateAssetStatusCache();
       await load();
     } finally {
       setIsSaving(false);
@@ -258,6 +263,7 @@ export default function AssetStatusesManager() {
       toast.error(registryErrorMessage(result.error));
       return;
     }
+    invalidateAssetStatusCache();
     await load();
   };
 
@@ -416,14 +422,14 @@ export default function AssetStatusesManager() {
           : t('assetStatusSettings.addTitle', { defaultValue: 'Add status' })}
         className="max-w-lg"
         footer={(
-          <div className="flex justify-end gap-2">
-            <Button id="asset-status-cancel" variant="secondary" onClick={() => setIsEditorOpen(false)}>
-              {t('common.actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button id="asset-status-save" disabled={isSaving || !label.trim()} onClick={() => void save()}>
-              {t('common.actions.save', { defaultValue: 'Save' })}
-            </Button>
-          </div>
+          <FormActions
+            id="asset-status"
+            mode={editing ? 'edit' : 'create'}
+            isSaving={isSaving}
+            saveDisabled={!label.trim()}
+            onCancel={() => setIsEditorOpen(false)}
+            onSave={() => void save()}
+          />
         )}
       >
         <DialogContent>

@@ -6,6 +6,22 @@ const runWithTenantMock = vi.fn();
 const upsertOAuthAccountLinkMock = vi.fn();
 const handleEligibleClientPortalProvisioningMock = vi.fn();
 
+/**
+ * The role is assigned through addUserRoles (@alga-psa/db), which carries the
+ * linked contact's portal-admin flag sync with the write, so the role decides
+ * contacts.is_client_admin from the moment it lands (alga-2026-0003347). The
+ * derivation is pinned in packages/db/src/lib/userRoleWrites.test.ts; here the
+ * call is recorded so this suite keeps checking which role is assigned.
+ */
+const addUserRolesMock = vi.fn(async (_trx: unknown, tenant: string, userId: string, roleIds: string[]) =>
+  roleIds.map((roleId) => ({ tenant, user_id: userId, role_id: roleId }))
+);
+
+vi.mock('@alga-psa/db', async (importOriginal) => ({
+  ...((await importOriginal()) as typeof import('@alga-psa/db')),
+  addUserRoles: (...args: Parameters<typeof addUserRolesMock>) => addUserRolesMock(...args),
+}));
+
 vi.mock('@/lib/db', () => ({
   createTenantKnex: createTenantKnexMock,
   runWithTenant: runWithTenantMock,
@@ -67,7 +83,6 @@ describe('workflow portal access actions', () => {
   });
 
   it('T025/F073: idempotently assigns client role and upserts Microsoft OAuth link', async () => {
-    const userRoleInsertMock = vi.fn(async () => [1]);
     const trxMock: any = vi.fn((table: string) => {
       if (table === 'roles') {
         return {
@@ -79,11 +94,12 @@ describe('workflow portal access actions', () => {
       if (table === 'user_roles') {
         return {
           where: vi.fn(() => ({ first: vi.fn(async () => undefined) })),
-          insert: userRoleInsertMock,
         };
       }
       throw new Error(`Unexpected table ${table}`);
     });
+    // Stands in for knex.transaction(): the role write refuses to run outside one.
+    trxMock.isTransaction = true;
     trxMock.fn = { now: vi.fn(() => 'db-now') };
 
     createTenantKnexMock.mockResolvedValue({
@@ -99,11 +115,7 @@ describe('workflow portal access actions', () => {
     });
 
     expect(roleResult).toEqual({ assigned: true, roleId: 'role-402' });
-    expect(userRoleInsertMock).toHaveBeenCalledWith({
-      tenant: 'tenant-402',
-      user_id: 'user-402',
-      role_id: 'role-402',
-    });
+    expect(addUserRolesMock).toHaveBeenCalledWith(trxMock, 'tenant-402', 'user-402', ['role-402']);
 
     await workflowUpsertMicrosoftOAuthLink({
       tenantId: 'tenant-402',
@@ -172,5 +184,44 @@ describe('workflow portal access actions', () => {
     expect(deactivate).toEqual({ outcome: 'deactivated' });
     expect(reactivate).toEqual({ outcome: 'reactivated' });
     expect(updateMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('F032: skips portal state mutation when workflowSetEntraManagedPortalAccessState targets a different owning client', async () => {
+    const updateMock = vi.fn(async () => 1);
+    const trxMock: any = vi.fn((table: string) => {
+      if (table === 'users') {
+        const chain: any = {
+          andWhereRaw: vi.fn(() => chain),
+          first: vi.fn(async () => ({
+            user_id: 'user-sibling-beta',
+            contact_id: 'contact-beta',
+            is_inactive: false,
+            client_portal_entra_metadata: { managed: true, clientId: 'client-beta' },
+          })),
+          update: updateMock,
+        };
+        return { where: vi.fn(() => chain) };
+      }
+      throw new Error(`Unexpected table ${table}`);
+    });
+    trxMock.fn = { now: vi.fn(() => 'db-now') };
+
+    createTenantKnexMock.mockResolvedValue({
+      knex: { transaction: vi.fn(async (cb: (trx: any) => Promise<unknown>) => cb(trxMock)) },
+    });
+
+    const { workflowSetEntraManagedPortalAccessState } = await import('@ee/lib/integrations/entra/sync/workflowPortalAccessActions');
+    const result = await workflowSetEntraManagedPortalAccessState({
+      tenantId: 'tenant-404',
+      entraTenantId: 'entra-tenant-404',
+      entraObjectId: 'entra-object-404',
+      clientId: 'client-alpha',
+      contactNameId: 'contact-alpha',
+      active: false,
+      reason: 'removed',
+    });
+
+    expect(result).toEqual({ outcome: 'none' });
+    expect(updateMock).not.toHaveBeenCalled();
   });
 });

@@ -95,7 +95,6 @@
         "noKindOptions": "In der verbundenen Organisation wurden keine verwendbaren Datensätze dieses Typs gefunden.",
         "realmIdLabel": "Realm-ID",
         "saveMapping": "Zuordnung speichern",
-        "saving": "Wird gespeichert…",
         "selectPlaceholder": "{{field}} auswählen..."
       },
       "manager": {
@@ -748,7 +747,6 @@
           "saveFailed": "Der Zeitplan konnte nicht gespeichert werden.",
           "saved": "Zeitplan gespeichert.",
           "savedPending": "Einstellung gespeichert. Der Zeitplan wird beim nächsten Abgleich des Workers aktualisiert.",
-          "saving": "Wird gespeichert…",
           "title": "Automatische Synchronisierung"
         },
         "sideRail": {
@@ -873,7 +871,6 @@
           "runInitialSync": "Initiale Synchronisation ausführen",
           "runInitialSyncRunning": "Initiale Synchronisation wird gestartet…",
           "saveFieldSync": "Feldsynchronisationssteuerung speichern",
-          "savingFieldSync": "Wird gespeichert…",
           "syncAll": "Alle Mandanten jetzt synchronisieren",
           "syncAllStarting": "Wird gestartet…"
         },
@@ -1001,7 +998,6 @@
           "save": "Regeln speichern",
           "saveFailed": "Die Feldregeln konnten nicht gespeichert werden.",
           "saved": "Feldregeln gespeichert.",
-          "saving": "Wird gespeichert…",
           "title": "Feldregeln"
         },
         "guidedStep": {
@@ -1130,12 +1126,13 @@
             "description": "Alga spricht über Ihre Partnerbeziehung mit Microsoft Graph.",
             "label": "Direkter Microsoft-Partner",
             "prerequisites": {
-              "appRegistration": "Eine unten ausgewählte Microsoft-App-Registrierung – die Direktverbindung nutzt immer die App Ihrer eigenen Organisation.",
+              "appRegistration": "Eine oben ausgewählte Microsoft-App-Registrierung – die Direktverbindung nutzt immer die App Ihrer eigenen Organisation.",
               "globalAdmin": "Einen globalen Administrator, der die Berechtigungen genehmigen kann.",
               "partnerRelationship": "Eine Partnerbeziehung (GDAP) mit den verwalteten Mandanten.",
               "lighthouse": "Microsoft 365 Lighthouse ist in Ihrem Partner-Mandanten eingerichtet."
             }
           },
+          "directNeedsAppRegistration": "Fügen Sie oben eine Microsoft-App-Registrierung hinzu oder wählen Sie eine aus, um fortzufahren.",
           "directReassurance": "Sie sehen die Berechtigungsabfrage, bevor irgendetwas erteilt wird.",
           "prerequisitesTitle": "Sie benötigen",
           "recommendation": "Die meisten MSPs sollten Direkt wählen. Wählen Sie CIPP nur, wenn Sie bereits eine Instanz betreiben.",
@@ -1213,7 +1210,6 @@
         "title": "Microsoft Entra einrichten"
       },
       "summary": {
-        "backToIntegrations": "Zurück zu Integrationen",
         "description": "Verwaltete Mandanten ermitteln, Clients zuordnen und Kontakte im Gleichschritt halten.",
         "open": "Öffnen",
         "title": "Microsoft Entra"
@@ -1225,11 +1221,23 @@
           "viewDetails": "Details anzeigen"
         },
         "details": {
+          "contactsFailed_one": "{{count}} Kontakt fehlgeschlagen",
+          "contactsFailed_other": "{{count}} Kontakte fehlgeschlagen",
+          "failureEntry": "{{user}} ({{stage}}): {{message}}",
+          "moreFailures": "und {{count}} weitere",
           "noResults": "Keine Mandantenergebnisse aufgezeichnet.",
+          "noticeHeading": "Hinweise",
+          "stages": {
+            "create": "Erstellung",
+            "link": "Verknüpfung",
+            "match": "Zuordnung"
+          },
           "stats": "erstellt {{created}}, verknüpft {{linked}}, aktualisiert {{updated}}, mehrdeutig {{ambiguous}}, deaktiviert {{inactivated}}",
+          "summaryFailed": "Kontakte mit Fehlern: {{count}}",
           "summarySkipped": "Übersprungene Bereitstellungsergebnisse: {{count}}",
           "tenantHeader": "Mandant {{tenant}} · {{status}}",
-          "unknownTenant": "unbekannt"
+          "unknownTenant": "unbekannt",
+          "userUnknown": "unbekannter Benutzer"
         },
         "empty": "Noch keine Sync-Läufe gefunden.",
         "errors": {
@@ -1248,11 +1256,11 @@
       },
       "tenantMapping": {
         "actions": {
-          "cancel": "Abbrechen",
           "confirmSelected": "Ausgewählte Zuordnungen bestätigen",
           "confirming": "Wird bestätigt…",
           "import": "Als neuen Kunden importieren",
           "importing": "Wird importiert…",
+          "selectedClient": "der ausgewählte Kunde",
           "preselectExact": "Exakte Übereinstimmungen vorauswählen",
           "refresh": "Vorschau aktualisieren",
           "skip": "Überspringen",
@@ -1338,7 +1346,6 @@
         "invalidPattern": "Ungültiger regulärer Ausdruck.",
         "addPattern": "Muster hinzufügen",
         "remove": "Entfernen",
-        "saving": "Wird gespeichert…",
         "saveFailed": "Importfilter konnte nicht gespeichert werden.",
         "broadGroupWarning": "Dieser Filter schließt eine breite Gruppe wie „Alle Benutzer“ ein oder aus. Prüfen Sie die Auswirkungen vor dem Speichern.",
         "deactivateExcludedContacts": "Verknüpfte Kontakte deaktivieren, die durch diesen Filter ausgeschlossen werden",
@@ -1369,8 +1376,6 @@
           "refresh": "Aktualisieren",
           "resetProviders": "Google-Provider zurücksetzen",
           "resetting": "Wird zurückgesetzt…",
-          "save": "Speichern",
-          "saving": "Speichern…",
           "disconnectProviders": "Google-Anbieter trennen"
         },
         "afterSaveNotice": "Gehen Sie nach dem Speichern zu den Integrationen für eingehende E-Mails und Kalender und autorisieren Sie die Provider erneut. Bestehende Google-Provider werden nicht migriert.",
@@ -1477,6 +1482,7 @@
         "serial": "Seriennummer",
         "archivedLabel": "Archiviert",
         "excludedHint": "Nicht importiert (Layout ausgeschlossen)",
+        "contactsHint": "Wird als Kontakt synchronisiert, nicht als Asset",
         "buttons": {
           "importAll": "Alle nicht zugeordneten importieren",
           "importingAll": "Wird importiert...",
@@ -1485,7 +1491,6 @@
           "import": "Importieren",
           "importing": "Wird importiert...",
           "save": "Zuordnungen speichern",
-          "saving": "Wird gespeichert...",
           "discard": "Verwerfen"
         },
         "counters": {
@@ -1572,7 +1577,8 @@
         "unmapped": "Nicht zugeordnet",
         "previous": "Zurück",
         "next": "Weiter",
-        "pageLabel": "Seite"
+        "pageLabel": "Seite",
+        "imported": "Importiert"
       },
       "mapping": {
         "title": "Unternehmenszuordnungen",
@@ -1585,7 +1591,6 @@
           "refresh": "Unternehmen aktualisieren",
           "refreshing": "Wird aktualisiert...",
           "save": "Zuordnungen speichern",
-          "saving": "Wird gespeichert...",
           "discard": "Verwerfen"
         },
         "counters": {
@@ -1661,8 +1666,7 @@
         },
         "excludeOption": "Nicht importieren",
         "buttons": {
-          "save": "Layout-Zuordnung speichern",
-          "saving": "Wird gespeichert..."
+          "save": "Layout-Zuordnung speichern"
         },
         "success": {
           "saved": "Asset-Layout-Zuordnung gespeichert."
@@ -1679,7 +1683,8 @@
             "create": "Aus diesem Layout konnte kein Asset-Typ erstellt werden.",
             "slugConflict": "Ein Asset-Typ mit diesem Namen existiert bereits. Wählen Sie ihn stattdessen aus der Liste aus."
           }
-        }
+        },
+        "contactsOption": "Als Kontakte importieren"
       },
       "settings": {
         "title": "Hudu",
@@ -1719,7 +1724,8 @@
           "connected": "Mit Hudu verbunden.",
           "testPassedWithPasswords": "Hudu-Verbindungstest erfolgreich. Passwortzugriff ist für diesen Schlüssel aktiviert.",
           "testPassedNoPasswords": "Hudu-Verbindungstest erfolgreich. Passwortzugriff ist für diesen Schlüssel nicht aktiviert.",
-          "disconnected": "Hudu-Verbindung getrennt."
+          "disconnected": "Hudu-Verbindung getrennt.",
+          "connectedNewInstance": "Mit Hudu verbunden. Dies ist eine andere Hudu-Instanz, daher wurden die Asset-Layout-Zuordnung, die zwischengespeicherte Kundenliste, die ausgewählten Kontakt-Layouts und der Bericht des letzten Durchlaufs gelöscht – sie bezogen sich auf Datensätze der vorherigen Instanz. Synchronisierungsrichtungen, Richtlinien und die Kontaktfeld-Zuordnung wurden beibehalten."
         },
         "errors": {
           "loadStatus": "Hudu-Verbindungsstatus konnte nicht geladen werden.",
@@ -1737,25 +1743,159 @@
         },
         "sync": {
           "title": "Synchronisierung & Automatisierung",
-          "description": "Importieren Sie Assets für alle zugeordneten Kunden auf einmal und halten Sie sie automatisch aktuell. Das Zuordnen eines Unternehmens oder Layouts konfiguriert nur die Integration – Assets erscheinen erst nach einem Import.",
-          "summary": "{{created}} erstellt · {{updated}} aktualisiert · {{skipped}} übersprungen · {{failed}} fehlgeschlagen",
+          "description": "Führen Sie alle aktivierten Synchronisierungen auf einmal für alle zugeordneten Kunden aus – Assets sowie die unten eingerichteten Kontakt- und Wissensdatenbank-Synchronisierungen – und halten Sie sie automatisch aktuell. Das Zuordnen eines Unternehmens oder Layouts konfiguriert nur die Integration; Assets erscheinen erst nach einem Import. Eine Synchronisierung, deren Richtung an Hudu sendet, schreibt Datensätze in Hudu.",
+          "summaryAssets": "Assets: {{created}} erstellt · {{updated}} aktualisiert · {{skipped}} übersprungen · {{failed}} fehlgeschlagen",
           "toastErrorTitle": "Hudu-Synchronisierungsfehler",
           "importDoneTitle": "Hudu-Import abgeschlossen",
           "syncDoneTitle": "Hudu-Synchronisierung abgeschlossen",
           "importing": "Wird importiert…",
+          "selectedClient": "der ausgewählte Kunde",
           "importAll": "Alle zugeordneten Kunden importieren",
           "syncing2": "Wird synchronisiert…",
           "syncAll": "Alle synchronisieren",
           "autoSyncLabel": "Tägliche automatische Synchronisierung",
-          "autoSyncHint": "Importiert täglich automatisch neue Assets und aktualisiert bestehende für jeden zugeordneten Kunden.",
+          "autoSyncHint": "Einmal täglich für jeden zugeordneten Kunden: neue Assets importieren, bestehende aktualisieren und jede unten aktivierte Synchronisierung ausführen – auch die, die nach Hudu schreiben.",
           "neverRun": "Noch kein mandantenweiter Lauf.",
-          "lastRun": "Letzter Lauf {{at}}: {{created}} erstellt · {{updated}} aktualisiert · {{skipped}} übersprungen · {{failed}} fehlgeschlagen",
+          "lastRunAssets": "Letzter Lauf {{at}} — Assets: {{created}} erstellt · {{updated}} aktualisiert · {{skipped}} übersprungen · {{failed}} fehlgeschlagen",
+          "lastRunContacts": "Kontakte: {{created}} erstellt · {{updated}} aktualisiert · {{pushed}} an Hudu gesendet · {{review}} zu prüfen · {{failed}} fehlgeschlagen",
+          "lastRunKb": "Wissensdatenbank: {{created}} importiert · {{updated}} aktualisiert · {{pushed}} an Hudu gesendet · {{failed}} fehlgeschlagen",
           "status": {
             "syncing": "Läuft…",
             "completed": "Abgeschlossen",
             "error": "Fehler"
           }
         }
+      },
+      "contactSync": {
+        "title": "Kontaktsynchronisierung",
+        "description": "Synchronisieren Sie Hudu-People-Assets mit AlgaPSA-Kontakten. Kontakte, die der Entra-Synchronisierung gehören, übernehmen niemals Feldänderungen aus Hudu.",
+        "loading": "Einstellungen der Kontaktsynchronisierung werden geladen...",
+        "directionLabel": "Richtung",
+        "layoutLabel": "People-Layout",
+        "layoutDefault": "Layouts mit „Als Kontakte importieren“ verwenden",
+        "deactivationLabel": "Deaktivierungen",
+        "fieldMapLabel": "Feldzuordnung",
+        "fieldMapHint": "Geben Sie die Hudu-Feldbezeichnung genau so ein, wie sie im Layout steht.",
+        "fieldPlaceholder": "Hudu-Feldbezeichnung",
+        "issuesTitle": "Einige Datensätze konnten nicht synchronisiert werden:",
+        "conflictBadge": "Konflikt",
+        "staleBadge": "Veraltet",
+        "reviewBadge": "Prüfung nötig",
+        "syncedBadge": "Synchronisiert",
+        "direction": {
+          "pull": "Hudu zu AlgaPSA",
+          "push": "AlgaPSA zu Hudu",
+          "twoWay": "Beidseitig"
+        },
+        "deactivation": {
+          "mirror": "Deaktivierungen spiegeln",
+          "ignore": "Datensätze aktiv lassen"
+        },
+        "fields": {
+          "email": "E-Mail",
+          "phone": "Telefon",
+          "role": "Rolle",
+          "notes": "Notizen"
+        },
+        "buttons": {
+          "suggest": "Aus Layout vorschlagen",
+          "suggesting": "Wird vorgeschlagen...",
+          "save": "Kontaktsynchronisierung speichern",
+          "run": "Kontakte jetzt synchronisieren",
+          "running": "Wird synchronisiert...",
+          "clear": "Verknüpfung lösen",
+          "confirm": "Verknüpfung bestätigen",
+          "keepAlga": "AlgaPSA behalten",
+          "keepHudu": "Hudu behalten",
+          "showMore": "Mehr anzeigen"
+        },
+        "table": {
+          "contact": "Kontakt",
+          "huduPerson": "Hudu-Person",
+          "status": "Status"
+        },
+        "success": {
+          "saved": "Einstellungen der Kontaktsynchronisierung gespeichert.",
+          "suggested": "Feldzuordnung aus dem Hudu-Layout vorgeschlagen.",
+          "ran": "{{created}} Kontakte erstellt · {{updated}} aktualisiert · {{pushed}} an Hudu gesendet · {{conflicts}} Konflikte · {{review}} zu prüfen · {{failed}} fehlgeschlagen",
+          "ranDisabled": "Nichts zu synchronisieren: Aktivieren Sie zuerst die Kontaktsynchronisierung und legen Sie ein People-Layout fest.",
+          "resolvedAlga": "Die AlgaPSA-Werte werden behalten. Sie werden bei der nächsten Synchronisierung nach Hudu geschrieben – verwenden Sie „Kontakte jetzt synchronisieren“, um sie sofort anzuwenden.",
+          "resolvedHudu": "Die Hudu-Werte werden behalten. Sie werden bei der nächsten Synchronisierung auf den Kontakt angewendet – verwenden Sie „Kontakte jetzt synchronisieren“, um sie sofort anzuwenden."
+        },
+        "errors": {
+          "load": "Die Einstellungen der Hudu-Kontaktsynchronisierung konnten nicht geladen werden.",
+          "save": "Die Einstellungen der Hudu-Kontaktsynchronisierung konnten nicht gespeichert werden.",
+          "suggest": "Die Hudu-Layout-Felder konnten nicht gelesen werden.",
+          "run": "Die Hudu-Kontaktsynchronisierung konnte nicht ausgeführt werden.",
+          "clear": "Die Hudu-Kontaktverknüpfung konnte nicht gelöst werden.",
+          "confirm": "Die Hudu-Kontaktverknüpfung konnte nicht bestätigt werden.",
+          "noLayout": "Wählen Sie zuerst ein Hudu-People-Layout.",
+          "resolve": "Der Hudu-Kontaktkonflikt konnte nicht gelöst werden."
+        },
+        "conflictHint": "Wenn beide Seiten denselben Kontakt ändern, wird nichts geschrieben. Die Verknüpfung wird unten markiert und wartet darauf, dass Sie die zu behaltende Seite auswählen.",
+        "layoutWarning": "Dieses Layout ist nicht als „Als Kontakte importieren“ markiert. Solange die Kontaktsynchronisierung aktiv ist, werden seine Assets hier als Personen gelesen und vom Asset-Import ausgenommen.",
+        "mappingCount": "{{shown}} von {{total}} Verknüpfungen werden angezeigt",
+        "mappingCapNote": "{{hidden}} weitere Verknüpfungen werden hier nicht angezeigt."
+      },
+      "kbSync": {
+        "title": "Wissensdatenbank-Synchronisierung",
+        "description": "Hudu-Artikel mit AlgaPSA-Wissensdatenbankartikeln synchronisieren. In Hudu gehostete Bilder bleiben Links, und Blöcke, die Hudu nicht darstellen kann, werden beim Übertragen zu Text abgeflacht.",
+        "loading": "Einstellungen der Wissensdatenbank werden geladen...",
+        "directionLabel": "Richtung",
+        "includeCentralLabel": "Zentrale Wissensdatenbank einbeziehen",
+        "includeCentralHint": "Auch Hudu-Artikel synchronisieren, die zu keinem Unternehmen gehören. Sie kommen ohne Kundeneinschränkung an.",
+        "includeDraftsLabel": "Entwürfe einbeziehen",
+        "includeDraftsHint": "Auch Hudu-Artikelentwürfe abrufen (sie kommen immer als Entwurf an) und das Übertragen von AlgaPSA-Entwürfen erlauben.",
+        "pushUnmappedLabel": "Neue Artikel übertragen",
+        "pushUnmappedHint": "Hudu-Artikel für Wissensdatenbankartikel erstellen, die genau auf diesen Kunden beschränkt sind – oder, für die zentrale Wissensdatenbank, für uneingeschränkte Artikel ohne Kunden. Ein von mehreren Kunden geteilter Artikel wird nie in die Wissensdatenbank eines einzelnen Unternehmens übertragen.",
+        "conflictBadge": "Konflikt",
+        "staleBadge": "Veraltet",
+        "syncedBadge": "Synchronisiert",
+        "direction": {
+          "pull": "Hudu zu AlgaPSA",
+          "push": "AlgaPSA zu Hudu",
+          "twoWay": "Beidseitig"
+        },
+        "buttons": {
+          "save": "Wissensdatenbank-Synchronisierung speichern",
+          "run": "Wissensdatenbank jetzt synchronisieren",
+          "running": "Wird synchronisiert...",
+          "clear": "Verknüpfung lösen",
+          "keepAlga": "AlgaPSA behalten",
+          "keepHudu": "Hudu behalten",
+          "showMore": "Mehr anzeigen"
+        },
+        "table": {
+          "document": "Artikel",
+          "article": "Hudu-Artikel",
+          "status": "Status"
+        },
+        "success": {
+          "saved": "Einstellungen der Wissensdatenbank gespeichert.",
+          "ran": "{{created}} Artikel erstellt · {{updated}} aktualisiert · {{converted}} frühere Importe in Artikel umgewandelt · {{pushed}} an Hudu gesendet · {{conflicts}} Konflikte · {{failed}} fehlgeschlagen",
+          "ranDisabled": "Nichts zu synchronisieren: Aktivieren Sie zuerst die Wissensdatenbank-Synchronisierung.",
+          "resolvedAlga": "Der AlgaPSA-Artikel wird behalten. Er wird bei der nächsten Synchronisierung nach Hudu geschrieben – verwenden Sie „Wissensdatenbank jetzt synchronisieren“, um ihn sofort anzuwenden.",
+          "resolvedHudu": "Der Hudu-Artikel wird behalten. Er wird bei der nächsten Synchronisierung auf den AlgaPSA-Artikel angewendet – verwenden Sie „Wissensdatenbank jetzt synchronisieren“, um ihn sofort anzuwenden."
+        },
+        "errors": {
+          "load": "Die Hudu-Wissensdatenbank-Einstellungen konnten nicht geladen werden.",
+          "save": "Die Hudu-Wissensdatenbank-Einstellungen konnten nicht gespeichert werden.",
+          "run": "Die Hudu-Wissensdatenbank-Synchronisierung konnte nicht ausgeführt werden.",
+          "clear": "Die Hudu-Artikelverknüpfung konnte nicht gelöst werden.",
+          "resolve": "Der Hudu-Artikelkonflikt konnte nicht gelöst werden."
+        },
+        "conflictHint": "Wenn beide Seiten denselben Artikel ändern, wird nichts geschrieben. Die Verknüpfung wird unten markiert und wartet darauf, dass Sie die zu behaltende Seite auswählen.",
+        "issuesTitle": "Einige Artikel konnten nicht synchronisiert werden:",
+        "mappingCount": "{{shown}} von {{total}} Verknüpfungen werden angezeigt",
+        "mappingCapNote": "{{hidden}} weitere Verknüpfungen werden hier nicht angezeigt.",
+        "newStatusLabel": "Neue Artikel kommen an als",
+        "newStatusDraft": "Entwurf",
+        "newStatusPublished": "Veröffentlicht",
+        "newAudienceLabel": "Zielgruppe neuer Artikel",
+        "newAudienceInternal": "Intern",
+        "newAudienceClient": "Kunde",
+        "newArticleHint": "Ein importierter Artikel ist auf den AlgaPSA-Kunden beschränkt, dem sein Hudu-Unternehmen zugeordnet ist. Wird er später auf die Kundenzielgruppe umgestellt, sieht ihn nur dieser Kunde. Diese Einstellungen gelten für NEUE Importe; eine späte Synchronisierung aktualisiert Titel und Inhalt und ändert nie Status, Zielgruppe, Einschränkung, Kategorie oder URL-Kürzel eines Artikels.",
+        "newArticlePublishedClientHint": "Importierte Artikel gehen im Kundenportal sofort live, für den einen Kunden, aus dessen Hudu-Unternehmen sie stammen – niemand prüft sie vorher. Artikel aus der zentralen Wissensdatenbank haben keine Kundeneinschränkung, sie wären also für jeden Portalnutzer sichtbar."
       }
     },
     "microsoft": {
@@ -1826,7 +1966,9 @@
           "tenantId": "Microsoft-Mandanten-ID",
           "clientSecret": "Client Secret",
           "microsoftTenant": "Microsoft-Mandanten-ID oder verifizierte Domäne",
-          "redirectUri": "In Entra hinzuzufügende Redirect-URI"
+          "redirectUri": "Postfach-Redirect-URI",
+          "setupRedirectUri": "Admin-Zustimmungs- / Einrichtungs-Redirect-URI",
+          "redirectUrisHelp": "Registrieren Sie beide Web-Redirect-URIs in Ihrer Microsoft-Entra-App, bevor Sie fortfahren."
         },
         "manual": {
           "description": "Verwenden Sie eine vorhandene Entra-App, die von Ihrer Organisation verwaltet wird.",
@@ -1876,7 +2018,6 @@
           "boundProfileLabel": "Gebundenes Profil",
           "createFirst": "Erstellen Sie zuerst ein Profil",
           "needsAttention": "Erfordert Aufmerksamkeit",
-          "saving": "Speichern…",
           "selectProfile": "Profil auswählen",
           "unbound": "Nicht gebunden",
           "noCapablePlaceholder": "No enabled profile"
@@ -1939,8 +2080,6 @@
           "displayName": "Anzeigename",
           "displayNamePlaceholder": "Acme Produktionsmandant",
           "editTitle": "Microsoft-Profil bearbeiten",
-          "saveChanges": "Änderungen speichern",
-          "saving": "Speichern…",
           "setDefault": "Dieses Profil als Standard-Microsoft-Profil festlegen",
           "setDefaultHelp": "Standardprofile stehen für Profilverwaltungs-Workflows und migrations­sichere Metadaten zur Verfügung, jedoch nicht für das Consumer-Routing.",
           "storedSecretHint": "Gespeichertes Secret: {{secret}}. Lassen Sie dieses Feld leer, um es unverändert zu lassen.",
@@ -2077,7 +2216,6 @@
           "reconnect": "QuickBooks erneut verbinden",
           "refresh": "Aktualisieren",
           "saveCredentials": "QuickBooks-Anmeldedaten speichern",
-          "saving": "Speichern…",
           "retryDisconnect": "Trennung wiederholen",
           "forceFinalizeDisconnect": "Abschluss erzwingen"
         },
@@ -2242,7 +2380,6 @@
         "depositAccount": "Einzahlungskonto",
         "makeDefault": "Als Standard festlegen",
         "noDefault": "Kein Standard",
-        "saving": "Speichern…",
         "undepositedFunds": "Nicht eingezahlte Mittel (Standard)",
         "catalogLoadError": "Die Konfigurationsoptionen für die QuickBooks-Synchronisierung konnten nicht geladen werden.",
         "healthCardTitleProvider": "{{provider}}-Synchronisierungsstatus",
@@ -2370,8 +2507,7 @@
           "moveUp": "Nach oben verschieben",
           "savePolling": "Abfrageeinstellungen speichern",
           "saveRule": "Regel speichern",
-          "saveWindow": "Fenster speichern",
-          "saving": "Wird gespeichert…"
+          "saveWindow": "Fenster speichern"
         },
         "days": {
           "sun": "So",
@@ -2594,7 +2730,6 @@
           "clientSecretPlaceholder": "Geben Sie Ihr NinjaOne Client Secret ein",
           "clientSecretUpdatePlaceholder": "Neues Secret eingeben, um zu aktualisieren",
           "secretMaskedLabel": "Schlüssel",
-          "saving": "Wird gespeichert...",
           "save": "Anmeldedaten speichern"
         },
         "region": {
@@ -2654,6 +2789,32 @@
           },
           "noData": "Keine Compliance-Daten verfügbar",
           "summaryError": "Compliance-Zusammenfassung konnte nicht geladen werden",
+          "sync": {
+            "details": "Details",
+            "endedWithoutResult": "Die Synchronisierung wurde ohne Ergebnis beendet.",
+            "failed": {
+              "patches": "Patch-Synchronisierung fehlgeschlagen: {{reason}}",
+              "software": "Software-Synchronisierung fehlgeschlagen: {{reason}}"
+            },
+            "failedCount": "Geräte fehlgeschlagen: {{value}}",
+            "partial": {
+              "patches": "Patch-Status mit Fehlern synchronisiert",
+              "software": "Software-Inventar mit Fehlern synchronisiert"
+            },
+            "progress": "{{done}} / {{total}} Geräte",
+            "retry": "Erneut versuchen",
+            "running": {
+              "patches": "Patch-Status wird synchronisiert…",
+              "software": "Software-Inventar wird synchronisiert…"
+            },
+            "startFailed": "Die Synchronisierung konnte nicht gestartet werden.",
+            "succeeded": {
+              "patches": "Patch-Status synchronisiert",
+              "software": "Software-Inventar synchronisiert"
+            },
+            "truncated": "Die ersten {{shown}} von {{total}} Fehlern werden angezeigt",
+            "updated": "Geräte aktualisiert: {{value}}"
+          },
           "title": "Flotten-Compliance"
         }
       },
@@ -2663,7 +2824,6 @@
         "configure": "Integration konfigurieren",
         "selected": "{{title}} ausgewählt",
         "title": "RMM-Integrationen",
-        "backToList": "Alle RMM-Integrationen",
         "loadingProvider": "{{title}}-Integrationseinstellungen werden geladen...",
         "status": {
           "connected": "Verbunden",
@@ -2680,8 +2840,6 @@
           "ingestSoftware": "Software erfassen",
           "ingesting": "Wird erfasst...",
           "refresh": "Aktualisieren",
-          "save": "Speichern",
-          "saving": "Speichern...",
           "syncAlerts": "Alarme synchronisieren",
           "syncClients": "Kunden synchronisieren",
           "syncDevices": "Geräte synchronisieren",
@@ -2926,8 +3084,6 @@
         "actions": {
           "disconnect": "Trennen",
           "refresh": "Aktualisieren",
-          "saving": "Speichern...",
-          "save": "Speichern",
           "testing": "Wird getestet...",
           "testConnection": "Verbindung testen",
           "disconnecting": "Wird getrennt...",
@@ -3394,8 +3550,7 @@
           "ingestEscalationsHelp": "Eskalationen verwenden dieselben Board-, Kategorie-, Prioritätszuordnungs- und Auto-Schließen-Einstellungen wie Vorfälle. Eine Eskalation, die mehrere Organisationen betrifft, erstellt ein Ticket pro Organisation.",
           "closedStatus": "Status für geschlossene Tickets",
           "selectStatus": "Status auswählen",
-          "save": "Routing-Konfiguration speichern",
-          "saving": "Wird gespeichert…"
+          "save": "Routing-Konfiguration speichern"
         },
         "messages": {
           "connected": "Mit dem Huntress-Konto \"{{account}}\" verbunden. Vervollständigen Sie die Routing-Konfiguration unten, um mit der Ticketerstellung zu beginnen.",
@@ -3461,8 +3616,7 @@
         "lastAnySyncNever": "Es wurde noch keine Gerätesynchronisierung jeglicher Art ausgeführt.",
         "lastSyncError": "Die letzte Synchronisierung ist fehlgeschlagen: {{error}}",
         "actions": {
-          "save": "Synchronisierungszeitplan speichern",
-          "saving": "Wird gespeichert..."
+          "save": "Synchronisierungszeitplan speichern"
         },
         "success": {
           "saved": "Zeitplan für die Gerätesynchronisierung gespeichert. Der Scheduler wendet ihn innerhalb weniger Minuten an."
@@ -3520,6 +3674,192 @@
         "forbidden": "Sie haben keine Berechtigung, dies zu ändern.",
         "clientNotFound": "Dieser Kunde existiert nicht mehr. Aktualisieren Sie die Seite und versuchen Sie es erneut.",
         "contactNotForClient": "Dieser Kontakt gehört nicht zu dem Kunden, dem dieser Standort zugeordnet ist."
+      },
+      "xcitium": {
+        "loadError": "Die Xcitium-Einstellungen konnten nicht geladen werden.",
+        "operationError": "Der Vorgang ist fehlgeschlagen. Bitte versuchen Sie es erneut.",
+        "mappingSaved": "Unternehmenszuordnung gespeichert.",
+        "title": "Xcitium",
+        "host": "Endpoint Manager-Host",
+        "token": "API-Token",
+        "showToken": "Token anzeigen",
+        "hideToken": "Token ausblenden",
+        "keepToken": "Ein Token ist gespeichert. Lassen Sie das Feld leer, um es beizubehalten.",
+        "saved": "Konfiguration gespeichert. Es wurde keine Verbindung hergestellt.",
+        "save": "Konfiguration speichern",
+        "tested": "Unternehmens-API lesbar: {{count}} Unternehmen.",
+        "tested_one": "Unternehmens-API lesbar: {{count}} Unternehmen.",
+        "tested_other": "Unternehmens-API lesbar: {{count}} Unternehmen.",
+        "test": "Verbindung testen",
+        "disconnected": "Gespeichertes Token entfernt. Importierte Assets bleiben erhalten.",
+        "disconnect": "Gespeichertes Token entfernen",
+        "companies": "Unternehmenszuordnung",
+        "discovered": "{{count}} Unternehmen gefunden. Ordnen Sie einen Kunden zu, bevor Sie Geräte importieren.",
+        "discovered_one": "{{count}} Unternehmen gefunden. Ordnen Sie einen Kunden zu, bevor Sie Geräte importieren.",
+        "discovered_other": "{{count}} Unternehmen gefunden. Ordnen Sie einen Kunden zu, bevor Sie Geräte importieren.",
+        "discover": "Unternehmen synchronisieren",
+        "ownerHelp": "Gleichen Sie die E-Mail-Adresse des bei der Registrierung in Xcitium angegebenen Besitzers mit einem bestehenden Alga-Kontakt ab. Gemeint ist nicht der in Windows angemeldete Benutzer. Lassen Sie diese Option deaktiviert, wenn die Besitzer Administratorkonten sind; manuelle Zuweisungen bleiben erhalten.",
+        "synced": "{{devices}}; {{contacts}}.",
+        "devicesImported_one": "{{count}} Gerät importiert",
+        "devicesImported_other": "{{count}} Geräte importiert",
+        "contactsAssigned_one": "{{count}} Kontakt zugewiesen",
+        "contactsAssigned_other": "{{count}} Kontakte zugewiesen",
+        "companyColumn": "Xcitium-Unternehmen",
+        "companyId": "Xcitium-ID: {{id}}",
+        "clientColumn": "Alga-Kunde",
+        "selectClient": "Kunden auswählen",
+        "ownerColumn": "Besitzer mit Kontakt abgleichen",
+        "ownerForCompany": "Besitzer für {{company}} mit Kontakten abgleichen",
+        "lastImport": "Letzter Import",
+        "never": "Nie",
+        "actionsColumn": "Aktionen",
+        "description": "Verbinden Sie Xcitium und ordnen Sie dessen Unternehmen Alga-Kunden zu, um Geräte zu importieren.",
+        "configured": "Anmeldedaten gespeichert",
+        "notConfigured": "Nicht konfiguriert",
+        "hostNotSet": "Endpoint Manager-Host nicht festgelegt",
+        "mappingCount": "{{mapped}} von {{total}} Unternehmen zugeordnet",
+        "mappingDescription": "Ordnen Sie jedes Xcitium-Unternehmen einem bestehenden oder neuen Alga-Kunden zu und wählen Sie dann die zu importierenden Geräte aus.",
+        "searchCompanies": "Unternehmen suchen",
+        "mappingStatus": "Zuordnungsstatus",
+        "allCompanies": "Alle Unternehmen",
+        "mapped": "Zugeordnet",
+        "unmapped": "Nicht zugeordnet",
+        "loading": "Unternehmen werden geladen…",
+        "emptyCompanies": "Keine Unternehmen gefunden. Klicken Sie auf „Unternehmen synchronisieren“, um sie aus Xcitium zu laden.",
+        "noMatches": "Keine Unternehmen entsprechen Ihrer Suche oder Ihrem Filter.",
+        "capabilitiesHelp": "Sehen Sie sich die Geräte jedes Unternehmens an und importieren Sie Ihre Auswahl. Die geplante Gerätesynchronisierung der Integration aktualisiert nur importierte Geräte aller zugeordneten Unternehmen. „Remote-Desktop“ öffnet den installierten Xcitium-Client.",
+        "monitorAlertsHelp": "Monitor-Alarme: Aktivieren Sie unten die Alarmabfrage, um die Xcitium-Monitore der importierten Geräte zu prüfen. Ein ausgelöster Monitor wird zu einem Alarm, Ihre Alarmregeln entscheiden, ob daraus ein Ticket entsteht, und der Alarm wird aufgelöst, sobald Xcitium meldet, dass sich der Monitor erholt hat. Jede Prüfung sendet pro importiertem Gerät eine Abfrage an Xcitium. Antivirus- und EDR-Erkennungen sind nicht enthalten.",
+        "selectedClient": "dem ausgewählten Kunden",
+        "viewDevices": "Geräte anzeigen",
+        "devices": {
+          "select": "{{name}} auswählen",
+          "name": "Gerät",
+          "identityMissing": "Geräteidentität nicht verfügbar",
+          "os": "Betriebssystem",
+          "status": "Status",
+          "deleted": "Gelöscht",
+          "unknown": "Unbekannt",
+          "online": "Online",
+          "offline": "Offline",
+          "owner": "Besitzer (Registrierung)",
+          "asset": "Alga-Asset",
+          "viewAsset": "Asset anzeigen",
+          "differentClient": "Einem anderen Kunden zugeordnet",
+          "notImported": "Nicht importiert",
+          "title": "Geräte — {{company}}",
+          "destination": "Die ausgewählten Geräte werden für {{client}} importiert.",
+          "mappedClient": "den zugeordneten Alga-Kunden",
+          "mapFirst": "Ordnen Sie dieses Unternehmen einem Alga-Kunden zu, bevor Sie Geräte importieren.",
+          "mappingChanged": "Die Unternehmenszuordnung hat sich geändert. Schließen Sie diese Liste und öffnen Sie sie erneut, bevor Sie importieren.",
+          "search": "Geräte suchen",
+          "filter": "Importstatus",
+          "all": "Alle Geräte",
+          "imported": "Importiert",
+          "refresh": "Liste aktualisieren",
+          "selectFiltered": "Gefilterte Geräte auswählen (bis zu {{limit}})",
+          "clear": "Auswahl aufheben",
+          "selectedCount": "{{selected}} ausgewählt · {{devices}}",
+          "loading": "Geräte werden geladen…",
+          "empty": "Keine Geräte in dieser Ansicht.",
+          "help": "Beim Import eines bestehenden Geräts wird dessen Asset aktualisiert. Kontaktzuweisungen richten sich nach der Einstellung des Unternehmens zum Besitzerabgleich; Sie können Zuweisungen über „Asset anzeigen“ verwalten.",
+          "close": "Schließen",
+          "importFailed": "Der Import konnte nicht abgeschlossen oder das Ergebnis nicht aktualisiert werden. Aktualisieren Sie die Liste, bevor Sie es erneut versuchen.",
+          "softwareFailed_one": "Das Software-Inventar für {{count}} Gerät konnte nicht aktualisiert werden; vorhandene Softwareeinträge wurden beibehalten.",
+          "softwareFailed_other": "Das Software-Inventar für {{count}} Geräte konnte nicht aktualisiert werden; vorhandene Softwareeinträge wurden beibehalten.",
+          "importing": "Wird importiert…",
+          "importSelected": "Ausgewählte importieren ({{count}})",
+          "loadFailed": "Geräte konnten nicht geladen werden. Versuchen Sie, die Liste zu aktualisieren.",
+          "total_one": "{{count}} Gerät",
+          "total_other": "{{count}} Geräte"
+        }
+      },
+      "action1": {
+        "loadError": "Die Action1-Einstellungen konnten nicht geladen werden.",
+        "operationError": "Der Vorgang ist fehlgeschlagen. Bitte versuchen Sie es erneut.",
+        "mappingSaved": "Organisationszuordnung gespeichert.",
+        "title": "Action1",
+        "description": "Verbinden Sie Action1 und ordnen Sie seine Organisationen Alga-Kunden zu, um deren Endpunkte zu synchronisieren.",
+        "configured": "Anmeldedaten gespeichert",
+        "notConfigured": "Nicht konfiguriert",
+        "regionSaved": "Region: {{region}}",
+        "regionNotSet": "Region nicht festgelegt",
+        "mappingCount": "{{mapped}} von {{total}} Organisationen zugeordnet",
+        "region": "Region",
+        "regions": {
+          "na": "Nordamerika",
+          "na-2": "Nordamerika 2",
+          "eu": "Europa",
+          "uk": "Vereinigtes Königreich",
+          "au": "Australien"
+        },
+        "regionLocked": "Die Region kann nicht mehr geändert werden, sobald Organisationen zugeordnet sind.",
+        "clientId": "Client-ID",
+        "keepClientId": "Eine Client-ID ist gespeichert. Leer lassen, um sie beizubehalten.",
+        "clientSecret": "Client-Geheimnis",
+        "keepSecret": "Ein Client-Geheimnis ist gespeichert. Leer lassen, um es beizubehalten.",
+        "showSecret": "Client-Geheimnis anzeigen",
+        "hideSecret": "Client-Geheimnis verbergen",
+        "save": "Konfiguration speichern",
+        "saved": "Konfiguration gespeichert. Es wurde keine Verbindung hergestellt.",
+        "test": "Verbindung testen",
+        "tested": "Action1 ist erreichbar. Die Integration ist aktiv.",
+        "disconnect": "Gespeicherte Anmeldedaten entfernen",
+        "disconnected": "Gespeicherte Anmeldedaten entfernt. Synchronisierte Assets werden beibehalten.",
+        "organizations": "Organisationszuordnung",
+        "mappingDescription": "Ordnen Sie jede Action1-Organisation einem bestehenden oder neuen Alga-Kunden zu. Jeder Endpunkt einer zugeordneten Organisation wird synchronisiert.",
+        "discover": "Organisationen synchronisieren",
+        "discovered": "{{count}} Organisationen gefunden. Ordnen Sie einen Kunden zu, bevor Sie Endpunkte synchronisieren.",
+        "discovered_one": "{{count}} Organisation gefunden. Ordnen Sie einen Kunden zu, bevor Sie Endpunkte synchronisieren.",
+        "discovered_other": "{{count}} Organisationen gefunden. Ordnen Sie einen Kunden zu, bevor Sie Endpunkte synchronisieren.",
+        "syncDevices": "Endpunkte jetzt synchronisieren",
+        "synced": "{{created}} erstellt, {{updated}} aktualisiert, {{failed}} fehlgeschlagen.",
+        "softwareRotation": "Installierte Software wird pro Durchlauf nur für einige Endpunkte aktualisiert; der Rest folgt im Zeitplan für die Endpunktsynchronisierung.",
+        "searchOrganizations": "Organisationen suchen",
+        "mappingStatus": "Zuordnungsstatus",
+        "allOrganizations": "Alle Organisationen",
+        "mapped": "Zugeordnet",
+        "unmapped": "Nicht zugeordnet",
+        "loading": "Organisationen werden geladen…",
+        "emptyOrganizations": "Keine Organisationen gefunden. Klicken Sie auf „Organisationen synchronisieren“, um sie aus Action1 zu laden.",
+        "noMatches": "Keine Organisationen entsprechen Ihrer Suche oder Ihrem Filter.",
+        "organizationColumn": "Action1-Organisation",
+        "organizationId": "Action1-ID: {{id}}",
+        "clientColumn": "Alga-Kunde",
+        "selectClient": "Kunden auswählen",
+        "userColumn": "Benutzer mit Kontakt abgleichen",
+        "userForOrganization": "Angemeldete Benutzer für {{organization}} mit Kontakten abgleichen",
+        "lastSync": "Letzte Synchronisierung",
+        "never": "Nie",
+        "userHelp": "Gleichen Sie den angemeldeten Benutzer des Endpunkts mit einem bestehenden Alga-Kontakt ab. Manuelle Zuweisungen bleiben erhalten.",
+        "alerts": "Zustandsalarme",
+        "alertsDescription": "Action1 bietet keine Alarm-API, daher leitet Alga diese Zustände im Alarmabfrage-Zeitplan aus der Endpunktliste ab. Jeder Zustand ist standardmäßig deaktiviert; ein Ticket wird über die Alarmregeln geöffnet, sobald der Zustand länger als die Karenzzeit besteht, und wieder geschlossen, sobald sich der Endpunkt erholt.",
+        "signals": {
+          "ENDPOINT_OFFLINE": {
+            "label": "Endpunkt offline",
+            "help": "Der Endpunkt ist länger als die Karenzzeit von Action1 getrennt."
+          },
+          "REBOOT_REQUIRED": {
+            "label": "Neustart erforderlich",
+            "help": "Action1 meldet länger als die Karenzzeit einen ausstehenden Neustart."
+          },
+          "MISSING_CRITICAL_UPDATES": {
+            "label": "Fehlende kritische Updates",
+            "help": "Dem Endpunkt fehlt mindestens ein kritisches Update. Erfordert erfasste Update-Zählwerte."
+          },
+          "CRITICAL_VULNERABILITIES": {
+            "label": "Kritische Schwachstellen",
+            "help": "Action1 meldet mindestens eine kritische Schwachstelle. Erfordert erfasste Schwachstellen-Zählwerte."
+          }
+        },
+        "graceMinutes": "Karenzzeit (Minuten)",
+        "saveAlerts": "Alarmsignale speichern",
+        "checkAlerts": "Zustände jetzt prüfen",
+        "alertsChecked": "Zustandsprüfung abgeschlossen: {{opened}} Tickets geöffnet, {{resolved}} geschlossen.",
+        "alertsCheckedRecorded": "{{recorded}} Zustände wurden ohne Ticket erfasst, weil keine Alarmregel zutraf. Fügen Sie unten eine Alarmregel hinzu und führen Sie diese Prüfung erneut aus.",
+        "alertsSaved": "Alarmsignale gespeichert.",
+        "alertsHelp": "Die Signale für Updates und Schwachstellen benötigen die von Action1 gemeldeten Zählwerte, die die Endpunktliste nur bei aktivierten Patch-Zählwerten erfasst.",
+        "capabilitiesHelp": "Endpunkte zugeordneter Organisationen werden mit ihrer installierten Software synchronisiert, pro Durchlauf eine Teilmenge der Endpunkte. Remote Desktop öffnet eine Action1-Browsersitzung für Windows-Endpunkte.",
+        "selectedClient": "dem ausgewählten Kunden"
       }
     },
     "sso": {
@@ -3577,7 +3917,6 @@
           "resetChallenge": "Challenge zurücksetzen",
           "revoke": "Widerrufen",
           "saveDomains": "Domänen speichern",
-          "saving": "Speichern…",
           "verify": "Verifizieren"
         },
         "addDomainLabel": "Anmeldedomäne hinzufügen",
@@ -3665,10 +4004,12 @@
             "description": "Für Kunden sichtbare Antwort-Schnellaktionen zulassen.",
             "label": "Auf Kontakt antworten"
           },
-          "saveChanges": "Änderungen speichern",
           "saveDraft": "Entwurf speichern",
-          "saving": "Speichern...",
-          "teamsActive": "Teams aktiv"
+          "teamsActive": "Teams aktiv",
+          "changeStatus": {
+            "label": "Status ändern",
+            "description": "Schnellaktionen zum Ändern des Ticketstatus zulassen."
+          }
         },
         "capabilities": {
           "activityNotifications": {
@@ -3676,7 +4017,7 @@
             "label": "Aktivitätsbenachrichtigungen"
           },
           "channelBot": {
-            "description": "Dem Bot erlauben, zu antworten, wenn er in Teamkanälen mit @ erwähnt wird. Bot-Antworten (einschließlich Ticketdetails) sind für alle Kanalmitglieder sichtbar.",
+            "description": "Dem Bot erlauben, bei @Erwähnungen zu antworten und proaktive interaktive Ticketkarten in Teamkanälen zu posten. Kanalnachrichten und Ticketdetails sind für alle Kanalmitglieder sichtbar.",
             "label": "Kanal-Bot"
           },
           "groupChatBot": {
@@ -3771,6 +4112,10 @@
           "slaRisk": {
             "description": "Techniker benachrichtigen, wenn SLA-Risikoschwellen erreicht werden.",
             "label": "SLA-Risiko"
+          },
+          "newTicket": {
+            "label": "Neue Tickets",
+            "description": "Techniker benachrichtigen, wenn neue Tickets erstellt werden."
           }
         },
         "package": {
@@ -3871,9 +4216,53 @@
             "package": "Generieren Sie das Teams-App-Paket, bevor Sie die End-to-End-Validierung ausführen.",
             "baseUrl": "Generieren Sie das Teams-Paket mit einer erreichbaren Basis-URL neu.",
             "botEnv": "Konfigurieren Sie TEAMS_BOT_APP_ID, TEAMS_BOT_APP_TENANT_ID und TEAMS_BOT_APP_PASSWORD.",
+            "botProfile": "Wählen Sie unter Einstellungen -> Integrationen -> Microsoft ein Microsoft-Profil mit Client-ID, Verzeichnis-ID (Mandanten-ID) und Clientgeheimnis für Teams aus.",
+            "botProfileManifest": "Generieren Sie das Teams-App-Paket neu, damit seine Bot-ID zum für Teams ausgewählten Microsoft-Profil passt.",
             "userLinkage": "Verknüpfen Sie Ihr Microsoft-Konto in Ihren Profileinstellungen.",
             "conversationReference": "Öffnen Sie den AlgaPSA-Bot in Teams und senden Sie ihm zuerst eine beliebige Nachricht, und versuchen Sie es dann erneut.",
             "deliveryFailure": "Überprüfen Sie den letzten Fehler bei der Teams-Zustellung und versuchen Sie es nach Behebung der Ursache erneut."
+          },
+          "channelReadiness": {
+            "title": "Kanalbereitschaft & Test-Ticketkarte",
+            "description": "Überprüfen Sie die Kanal-Bot-Konfiguration und die Graph-Berechtigungen zur Kanalerkennung und senden Sie eine interaktive Test-Ticketkarte an einen Teams-Kanal.",
+            "check": "Kanalbereitschaft prüfen",
+            "checking": "Wird geprüft...",
+            "error": "Teams-Kanalbereitschaft konnte nicht geprüft werden",
+            "channelBotEnabled": "Kanal-Bot aktiviert",
+            "channelBotDisabled": "Kanal-Bot deaktiviert",
+            "installedChannels": "{{count}} installierte Kanäle",
+            "noInstalledChannels": "Noch keine installierten Kanäle",
+            "permissionsTitle": "Graph-Berechtigungen zur Kanalerkennung",
+            "remediationTitle": "Nächste Schritte"
+          },
+          "channelTest": {
+            "loadChannels": "Kanäle laden",
+            "refreshChannels": "Kanäle aktualisieren",
+            "loadingChannels": "Kanäle werden geladen...",
+            "channelLabel": "Ziel-Teams-Kanal",
+            "channelPlaceholder": "Teams-Kanal auswählen",
+            "unnamedChannel": "Teams-Kanal",
+            "sendButton": "Test-Ticketkarte senden",
+            "sending": "Wird gesendet...",
+            "botInstalledBadge": "Bot installiert",
+            "notInstalledBadge": "App nicht installiert",
+            "notInstalledHint": "Installieren Sie die AlgaPSA-Teams-App in diesem Team, bevor Sie proaktive Ticketkarten in diesem Kanal posten.",
+            "empty": "Noch keine Teams-Kanäle gefunden. Installieren Sie die AlgaPSA-App in einem Team oder gewähren Sie Team.ReadBasic.All und Channel.ReadBasic.All und aktualisieren Sie die Kanäle.",
+            "errors": {
+              "loadChannels": "Microsoft Teams-Kanäle konnten nicht geladen werden",
+              "sendCard": "Teams-Test-Ticketkarte konnte nicht gesendet werden"
+            },
+            "result": {
+              "sent": "Teams-Test-Ticketkarte gesendet.",
+              "sentToChannel": "Teams-Test-Ticketkarte an {{channel}} gesendet.",
+              "failed": "Teams-Test-Ticketkarte fehlgeschlagen.",
+              "integrationInactive": "Aktivieren Sie die Teams-Integration, bevor Sie eine Test-Ticketkarte senden.",
+              "capabilityDisabled": "Aktivieren Sie die Kanal-Bot-Funktion, bevor Sie eine Test-Ticketkarte senden.",
+              "missingChannelId": "Wählen Sie einen Teams-Kanal aus, bevor Sie eine Test-Ticketkarte senden.",
+              "duplicateDelivery": "Die Test-Ticketkarte wurde als doppelte Zustellung übersprungen.",
+              "eeUnavailable": "Die Microsoft Teams-Integration ist nur in der Enterprise Edition verfügbar.",
+              "skipped": "Die Teams-Test-Ticketkarte wurde übersprungen."
+            }
           }
         },
         "meetings": {
@@ -3900,7 +4289,8 @@
         },
         "botCredentialsBanner": {
           "hint": "Führen Sie unten die Diagnose aus, um Details zu erhalten.",
-          "message": "Der Teams-Bot kann nicht antworten: Die Bot-Connector-Anmeldedaten (TEAMS_BOT_APP_ID / TEAMS_BOT_APP_TENANT_ID / TEAMS_BOT_APP_PASSWORD) sind auf dem Server nicht konfiguriert."
+          "message": "Der Teams-Bot kann nicht antworten: Die Bot-Connector-Anmeldedaten (TEAMS_BOT_APP_ID / TEAMS_BOT_APP_TENANT_ID / TEAMS_BOT_APP_PASSWORD) sind auf dem Server nicht konfiguriert.",
+          "profileMessage": "Der Teams-Bot kann nicht antworten: Das für Teams ausgewählte Microsoft-Profil liefert keine Bot-Anmeldedaten. Wählen Sie ein Profil mit Client-ID, Verzeichnis-ID (Mandanten-ID) und Clientgeheimnis aus."
         },
         "wizard": {
           "title": "Geführte Teams-Einrichtung",
@@ -3920,7 +4310,8 @@
             "permissionGranted": "Erteilt",
             "permissionMissing": "Fehlt",
             "bot": "Bot Framework-Connector validieren",
-            "botOk": "Die Bot Framework-Anmeldedaten sind gültig ({{appId}})."
+            "botOk": "Die Bot Framework-Anmeldedaten sind gültig ({{appId}}).",
+            "channelDiscoveryTitle": "Berechtigungen zur Kanalerkennung (für Teams-Kanalbenachrichtigungen)"
           },
           "activationBlocked": "Validieren Sie das obige Microsoft-Profil, bevor Sie Teams aktivieren.",
           "step": {
@@ -3994,7 +4385,8 @@
             "customer_reply": "Kundenantwort",
             "approval_request": "Genehmigungsanfrage",
             "escalation": "Eskalation",
-            "sla_risk": "SLA-Risiko"
+            "sla_risk": "SLA-Risiko",
+            "new_ticket": "Neues Ticket"
           }
         },
         "auditLog": {
@@ -4252,7 +4644,6 @@
           "reconnect": "Xero erneut verbinden",
           "refresh": "Aktualisieren",
           "saveCredentials": "Xero-Anmeldedaten speichern",
-          "saving": "Speichern…",
           "retryDisconnect": "Trennung wiederholen",
           "forceFinalizeDisconnect": "Abschluss erzwingen",
           "disconnectAll": "Alle Xero-Organisationen trennen",
@@ -4468,6 +4859,28 @@
           "prerequisite": "Richten Sie zuerst die Microsoft-Teams-Integration ein — Teams Phone nutzt deren Microsoft-Profil.",
           "label": "Teams Phone"
         },
+        "zoomPhone": {
+          "label": "Zoom Phone",
+          "description": "Protokolliert Zoom-Phone-Anrufe, erkennt eingehende Anrufer und erstellt Tickets aus Sprachnachrichten.",
+          "accountId": "Konto-ID",
+          "clientId": "Client-ID",
+          "clientSecret": "Client-Geheimnis",
+          "webhookSecret": "Geheimes Webhook-Token",
+          "eventUrl": "URL für Ereignisbenachrichtigungen",
+          "copy": "Kopieren",
+          "copied": "URL kopiert",
+          "scopes": "Erforderliche Berechtigungen",
+          "test": "Testen",
+          "connect": "Verbinden",
+          "disconnect": "Trennen",
+          "passed": "Verbindung mit Zoom Phone erfolgreich.",
+          "voicemail": "Tickets für zugeordnete Sprachnachrichten erstellen",
+          "badCredentials": "Überprüfen Sie die Konto-ID, die Client-ID und die Geheimnisse.",
+          "missingScopes": "Erteilen Sie die erforderlichen Zoom-Phone-Berechtigungen.",
+          "requestFailed": "Die Anfrage ist fehlgeschlagen. Versuchen Sie es erneut.",
+          "permission": "Sie benötigen die Berechtigung zum Verwalten der Systemeinstellungen.",
+          "heading": "Zoom Phone · Server-zu-Server-OAuth"
+        },
         "threecx": {
           "label": "3CX",
           "description": "Protokolliert 3CX-Anrufe als Interaktionen und erkennt Anrufer im 3CX-Client über die CRM-Vorlage.",
@@ -4550,6 +4963,53 @@
             "cancel": "Abbrechen",
             "save": "Kontakt erstellen"
           }
+        },
+        "yeastar": {
+          "label": "Yeastar",
+          "description": "Protokolliert Yeastar-P-Series-Anrufe als Interaktionen, zeigt den Anrufer der Technikerin oder dem Techniker mit der klingelnden Nebenstelle und wählt aus AlgaPSA heraus.",
+          "permission": "Sie benötigen die Berechtigung „Systemeinstellungen“, um die Yeastar-Integration zu verwalten.",
+          "copy": "Kopieren",
+          "tierRequired": "Yeastar-Telefonie erfordert den Pro-Tarif.",
+          "pbx": {
+            "title": "PBX-API",
+            "help": "Erstellen Sie in der PBX unter „Integrations → API“ eine API-Anwendung und fügen Sie hier deren Client-ID und Client-Geheimnis ein. Aufzeichnungen, die Nebenstellenzuordnung und Click-to-Call setzen voraus, dass AlgaPSA die PBX-Adresse erreicht.",
+            "baseUrl": "PBX-Adresse",
+            "clientId": "Client-ID",
+            "clientSecret": "Client-Geheimnis",
+            "replaceSecret": "Ersetzen",
+            "save": "Zugangsdaten speichern",
+            "test": "Verbindung testen",
+            "clear": "Entfernen",
+            "connected": "Verbunden",
+            "lastChecked": "Zuletzt geprüft",
+            "notConnectedHint": "Verbinden Sie oben die PBX-API, um diese Funktion zu nutzen.",
+            "unreachable": "AlgaPSA konnte die PBX-Adresse nicht erreichen. Anrufe werden weiterhin über den Webhook protokolliert, aber Aufzeichnungen, die Nebenstellenzuordnung und Click-to-Call setzen voraus, dass unsere Server die PBX erreichen.",
+            "refused": "Die PBX hat diese Zugangsdaten abgelehnt. Prüfen Sie Client-ID und Client-Geheimnis der API-Anwendung."
+          },
+          "webhook": {
+            "title": "Ereignis-Push per Webhook",
+            "help": "Legen Sie in der PBX unter „Integrations → API“ einen Webhook Event Push mit dieser URL und der Methode POST an, wählen Sie die Ereignisse „Call Status Changed“ und „Call End Details“ aus, fügen Sie das von der PBX erzeugte Signaturgeheimnis unten ein und drücken Sie in der PBX auf „Test“.",
+            "url": "Webhook-URL",
+            "secret": "Signaturgeheimnis aus der PBX",
+            "save": "Signaturgeheimnis speichern",
+            "verified": "Bestätigt",
+            "notVerified": "Noch nicht bestätigt",
+            "verifiedAt": "Bestätigt",
+            "awaiting": "Warten auf das erste signierte Ereignis der PBX.",
+            "callStatusMonitor": "Karten in Echtzeit brauchen „Call Status Monitor“ auf den PBX-Trunks. Ohne diese Option werden Anrufe nach ihrem Ende weiterhin protokolliert, aber niemand sieht die Karte zum eingehenden Anruf."
+          },
+          "extensions": {
+            "title": "Nebenstellen",
+            "sync": "Von PBX abgleichen",
+            "lastSync": "Letzter Abgleich",
+            "empty": "Noch keine Nebenstellen abgeglichen.",
+            "emptyAfterSync": "Die PBX hat keine Nebenstellen zurückgegeben; prüfen Sie die Berechtigungen der API-Anwendung.",
+            "extension": "Nebenstelle",
+            "pbxUser": "PBX-Benutzer",
+            "algaUser": "AlgaPSA-Benutzer",
+            "unmapped": "Nicht zugeordnet",
+            "auto": "per E-Mail zugeordnet"
+          }
         }
       },
       "subscriptionExpires": "Abonnement wird erneuert vor",
@@ -4567,11 +5027,25 @@
         "resolved": "Geklärt"
       },
       "callsPanel": {
-        "title": "Anrufe"
+        "title": "Anrufe",
+        "errors": {
+          "chooseClient": "Diesem Kontakt ist kein Kunde zugeordnet. Wählen Sie stattdessen einen Kunden aus.",
+          "assignToLink": "Ordnen Sie den Anruf einem Kunden zu, bevor Sie ein Ticket verknüpfen.",
+          "ticketClient": "Wählen Sie ein Ticket desselben Kunden wie beim Anruf aus.",
+          "actionDenied": "Sie haben keine Berechtigung für diese Aktion.",
+          "changed": "Der Eintrag ist nicht mehr verfügbar. Aktualisieren Sie die Liste und versuchen Sie es erneut.",
+          "partyMismatch": "Der Kunde oder Kontakt in der Interaktion zu diesem Anruf passt nicht zum Anruf. Korrigieren Sie die Interaktion und versuchen Sie es erneut.",
+          "alreadyLinked": "Die Interaktion zu diesem Anruf ist bereits mit einem Ticket verknüpft.",
+          "failed": "Die Anfrage ist fehlgeschlagen. Versuchen Sie es erneut.",
+          "permission": "Sie haben keine Berechtigung zum Erstellen von Tickets.",
+          "assign": "Ordnen Sie den Anruf einem Kunden zu, bevor Sie ein Ticket erstellen.",
+          "board": "Legen Sie ein Standardboard und einen offenen Status für Tickets fest.",
+          "priority": "Legen Sie eine Standardpriorität für das Standardboard fest."
+        }
       },
       "recentCalls": {
         "title": "Letzte Anrufe",
-        "description": "Wird nach Gesprächsende erfasst — Microsoft Graph veröffentlicht Anrufdatensätze erst danach, dies ist also ein Verlauf und kein Live-Feed.",
+        "description": "Anrufe werden hier nach Gesprächsende angezeigt.",
         "empty": "Noch keine Anrufe erfasst.",
         "createTicket": "Ticket erstellen",
         "openTicket": "Ticket öffnen",
@@ -4583,6 +5057,7 @@
         "title": "Anrufe ohne Zuordnung",
         "description": "Nummern, die wir nicht zuordnen konnten, und Nummern, die mehrere Kontakte teilen. Das Klären eines Anrufs legt ihn in der richtigen Chronik ab.",
         "empty": "Jeder erfasste Anruf ist zugeordnet.",
+        "restricted": "Sie haben keine Berechtigung, Anrufe ohne Zuordnung anzuzeigen.",
         "assignTo": "Zuordnen zu",
         "searchPlaceholder": "Kontakte und Kunden suchen…",
         "noTargets": "Keine passenden Kontakte oder Kunden.",
@@ -4604,6 +5079,20 @@
           "queue": "Eine Warteschlange für nicht zugeordnete und mehrdeutige Nummern, damit kein Anruf geraten wird.",
           "providers": "Heute Teams Phone; derselbe Anrufkern trägt künftige Anbieter."
         }
+      },
+      "softphoneLink": {
+        "title": "Softphone-Link",
+        "description": "Fügen Sie dies in die Einstellung „URL beim Annehmen öffnen“ Ihrer Telefonanlage ein. Es öffnet einen vorbereiteten Ticket-Bildschirm, in dem der Anrufer schon ermittelt ist. Funktioniert mit jeder Telefonanlage, ob hier verbunden oder nicht.",
+        "copy": "Kopieren",
+        "copied": "Kopiert",
+        "hint": "Ersetzen Sie {number} durch den Platzhalter, den Ihre Telefonanlage für die Rufnummer verwendet. Zusätzlich können &callId= und &direction=inbound angehängt werden."
+      },
+      "autoTicketKinds": {
+        "legend": "Welche Anrufe",
+        "answered_incoming": "Angenommene eingehende Anrufe",
+        "missed": "Verpasste Anrufe",
+        "outgoing": "Ausgehende Anrufe",
+        "none": "Solange kein Kästchen gesetzt ist, erzeugt kein Anruf automatisch ein Ticket."
       }
     },
     "qbd": {
@@ -4657,6 +5146,173 @@
           "nonInventory": "Nicht-Lagerartikel",
           "inventory": "Lagerartikel"
         }
+      }
+    },
+    "salesbuildr": {
+      "proFeature": {
+        "description": "Die Salesbuildr-Integration ist in der Enterprise Edition verfügbar."
+      },
+      "title": "Salesbuildr",
+      "description": "AlgaPSA sendet Kunden, Kontakte, Produkte mit Preisen und Bestände an Ihr Salesbuildr-Konto. Außer zum Abgleich von Datensätzen wird nichts zurückgelesen.",
+      "loading": "Salesbuildr-Einstellungen werden geladen...",
+      "connection": {
+        "active": "Verbunden",
+        "inactive": "Nicht verbunden",
+        "host": "Salesbuildr-Adresse",
+        "hostHelp": "Ihre Salesbuildr-Adresse, zum Beispiel https://yourcompany.salesbuildr.com, oder https://yourcompany.eu1-salesbuildr.com für EU-Konten. Sie können auch die API-Adresse einfügen, die auf /public-api endet.",
+        "apiKey": "API-Schlüssel",
+        "apiKeyStored": "Ein Schlüssel ist gespeichert. Geben Sie einen neuen ein, um ihn zu ersetzen.",
+        "apiKeyHelp": "Erstellen Sie in Salesbuildr einen Schlüssel für die öffentliche API. Er wird als Geheimnis gespeichert und nie wieder angezeigt.",
+        "saved": "Verbindung gespeichert. Testen Sie sie, um die Integration einzuschalten.",
+        "test": "Verbindung testen",
+        "tested": "Verbunden. AlgaPSA sucht jetzt nach passenden Datensätzen.",
+        "disconnect": "Trennen",
+        "disconnected": "Die Verbindung zu Salesbuildr ist getrennt.",
+        "disconnectTitle": "Verbindung zu Salesbuildr trennen?",
+        "disconnectMessage": "Der API-Schlüssel wird gelöscht und die Synchronisierung endet. Datensätze in Salesbuildr bleiben unverändert. Die Verknüpfungen bleiben erhalten, falls Sie dasselbe Konto erneut verbinden."
+      },
+      "phases": {
+        "client": "Firmen",
+        "contact": "Kontakte",
+        "service": "Produkte",
+        "stock": "Bestand"
+      },
+      "status": {
+        "title": "Synchronisierungsstatus",
+        "running": "Eine Synchronisierung läuft oder beginnt in Kürze.",
+        "lastRun": "Letzter Lauf {{time}}: {{result}}",
+        "never": "Es wurde noch keine Synchronisierung ausgeführt.",
+        "syncNow": "Jetzt synchronisieren",
+        "queued": "Die Synchronisierung beginnt in Kürze.",
+        "partialHelp": "Der letzte Lauf wurde vorzeitig beendet, meist wegen des Anfragelimits von Salesbuildr. Der nächste Lauf setzt dort fort.",
+        "states": {
+          "idle": "nicht gestartet",
+          "running": "läuft",
+          "completed": "abgeschlossen",
+          "partial": "teilweise abgeschlossen",
+          "failed": "fehlgeschlagen"
+        },
+        "outcomes": {
+          "ok": "Abgeschlossen",
+          "partial": "Teilweise abgeschlossen",
+          "failed": "Fehlgeschlagen",
+          "skipped": "Nicht ausgeführt"
+        },
+        "columns": {
+          "type": "Typ",
+          "result": "Ergebnis",
+          "checked": "Geprüft",
+          "sent": "Gesendet",
+          "attention": "Zu prüfen",
+          "finished": "Beendet"
+        }
+      },
+      "setup": {
+        "help": "Prüfen Sie zuerst die Treffer unten. In Salesbuildr wird nichts erstellt oder geändert, bis Sie die Einrichtung abschließen.",
+        "finish": "Einrichtung abschließen",
+        "finished": "Die Einrichtung ist abgeschlossen. Die erste vollständige Synchronisierung beginnt in Kürze.",
+        "finishTitle": "Einrichtung abschließen und synchronisieren?",
+        "finishMessage": "AlgaPSA erstellt neue Datensätze in Salesbuildr ({{create}}) und aktualisiert die verknüpften. Noch nicht geprüfte Treffer ({{review}}) werden erst gesendet, wenn Sie entschieden haben."
+      },
+      "settings": {
+        "title": "Synchronisierungseinstellungen",
+        "description": "Was an Salesbuildr gesendet wird und wie oft.",
+        "interval": "Synchronisieren alle",
+        "intervalOption": "{{minutes}} Minuten",
+        "defaultCategory": "Standardkategorie in Salesbuildr",
+        "defaultCategoryHelp": "Salesbuildr benötigt für jedes neue Produkt eine Kategorie. Laden Sie die Liste, um eine auszuwählen, und optional eine andere je AlgaPSA-Kategorie.",
+        "noCategory": "Keine Standardkategorie",
+        "useDefault": "Standardkategorie verwenden",
+        "loadCategories": "Kategorien laden",
+        "includeServices": "Auch Dienste senden",
+        "includeServicesHelp": "Dienste werden als Produkte gesendet. Dienste mit Festpreis werden als monatlich gekennzeichnet.",
+        "stock": "Bestände senden",
+        "stockHelp": "Für Produkte mit Bestandsführung. Reservierter und zurückgehaltener Bestand zählt nicht, ebenso wenig Bestand, der für einen Kunden gelagert wird.",
+        "mode": "So wird der Bestand gesendet",
+        "modeTotal": "Eine Summe für die ausgewählten Standorte",
+        "modePerLocation": "Getrennt für jeden Standort",
+        "locationIdsHelp": "Salesbuildr listet seine Standorte nicht auf. Fragen Sie Salesbuildr nach der ID jedes Standorts. Standorte ohne ID werden nicht gesendet.",
+        "locationIdPlaceholder": "Standort-ID in Salesbuildr",
+        "save": "Einstellungen speichern",
+        "saved": "Einstellungen gespeichert."
+      },
+      "records": {
+        "title": "Datensatzzuordnung",
+        "description": "Wie AlgaPSA-Datensätze mit Salesbuildr verknüpft sind. Änderungen gelten ab der nächsten Synchronisierung.",
+        "counts": "Verknüpft: {{linked}} · Wartet auf Versand: {{pending}} · Zu prüfen: {{review}} · Probleme: {{failed}} · Ausgeschlossen: {{excluded}}",
+        "search": "Nach Name suchen",
+        "empty": "Keine passenden Datensätze.",
+        "companyNumberNote": "Salesbuildr verlangt eine Firmennummer und zeigt die aktuelle nicht an. Beim Verknüpfen einer Firma wird ihre Nummer durch eine aus AlgaPSA ersetzt.",
+        "confirmAll": "Alle eindeutigen Treffer bestätigen",
+        "confirmedCount": "Bestätigte Treffer: {{confirmed}}.",
+        "saved": "Gespeichert. Gilt ab der nächsten Synchronisierung.",
+        "filters": {
+          "all": "Alle Datensätze",
+          "review": "Zu prüfen",
+          "pending": "Wartet auf Versand",
+          "linked": "Verknüpft",
+          "attention": "Probleme",
+          "excluded": "Ausgeschlossen"
+        },
+        "columns": {
+          "name": "AlgaPSA-Datensatz",
+          "match": "Salesbuildr-Datensatz",
+          "status": "Status",
+          "actions": "Aktionen"
+        },
+        "statuses": {
+          "proposed": "Treffer prüfen",
+          "create": "Wird erstellt",
+          "confirmed": "Wird verknüpft",
+          "excluded": "Ausgeschlossen",
+          "synced": "Synchronisiert",
+          "error": "Mit Problem",
+          "inactive": "In Salesbuildr inaktiv"
+        },
+        "actions": {
+          "confirm": "Bestätigen",
+          "create": "In Salesbuildr erstellen",
+          "exclude": "Ausschließen",
+          "include": "Wieder einschließen",
+          "change": "Anderen auswählen",
+          "retry": "Erneut versuchen"
+        },
+        "issues": {
+          "no_price": "Heute gilt kein Preis in Ihrer Standardwährung, daher wird das Produkt nicht angeboten.",
+          "no_category": "Wählen Sie eine Standardkategorie in Salesbuildr, bevor dieses Produkt erstellt werden kann."
+        },
+        "stockIssues": {
+          "no_cost": "Der Bestand wird nicht gesendet: Das Produkt hat keine Kosten in Ihrer Standardwährung.",
+          "rejected": "Salesbuildr hat die Bestandsaktualisierung abgelehnt. Sie wird bei der nächsten Synchronisierung erneut versucht."
+        },
+        "dialog": {
+          "title": "{{name}} verknüpfen",
+          "help": "Suchen Sie in Salesbuildr und wählen Sie den Datensatz, mit dem dieser verknüpft werden soll.",
+          "search": "In Salesbuildr suchen",
+          "noResults": "Nichts gefunden.",
+          "select": "Verknüpfen"
+        }
+      },
+      "errors": {
+        "not_configured": "Salesbuildr ist noch nicht eingerichtet.",
+        "invalid_host": "Geben Sie eine Adresse wie https://yourcompany.salesbuildr.com oder https://yourcompany.eu1-salesbuildr.com ein.",
+        "invalid_settings": "Diese Einstellungen sind ungültig. Prüfen Sie, ob mindestens ein Lagerstandort ausgewählt ist.",
+        "missing_api_key": "Geben Sie den Salesbuildr-API-Schlüssel ein. Eine andere Adresse benötigt einen eigenen Schlüssel.",
+        "unauthorized": "Salesbuildr hat den API-Schlüssel abgelehnt.",
+        "forbidden": "Sie haben dafür keine Berechtigung, oder dem API-Schlüssel fehlt der Zugriff.",
+        "not_found": "Der Datensatz ist in Salesbuildr nicht mehr vorhanden.",
+        "rate_limited": "Salesbuildr begrenzt die Anfragen. Versuchen Sie es in einigen Minuten erneut.",
+        "rejected": "Salesbuildr hat den Datensatz abgelehnt.",
+        "unavailable": "Salesbuildr war nicht erreichbar.",
+        "address_refused": "Die Salesbuildr-Adresse führt nicht zu einer öffentlichen Internetadresse.",
+        "bad_response": "Salesbuildr hat eine Antwort gesendet, die AlgaPSA nicht lesen konnte.",
+        "conflict": "Dieser Salesbuildr-Datensatz ist bereits mit einem anderen Datensatz verknüpft.",
+        "already_running": "Eine Synchronisierung läuft noch. Versuchen Sie es erneut, wenn sie beendet ist.",
+        "configuration_changed": "Die Verbindung wurde während des Tests geändert. Testen Sie sie erneut.",
+        "inactive": "Testen Sie zuerst die Verbindung.",
+        "tier": "Für Salesbuildr ist der Pro-Tarif erforderlich.",
+        "cancelled": "Die Anfrage wurde abgebrochen.",
+        "internal": "Etwas ist schiefgelaufen. Versuchen Sie es erneut."
       }
     }
   },
@@ -4774,6 +5430,7 @@
       "contentRequired": "CSV-Inhalt ist erforderlich"
     },
     "clientLookup": {
+      "permissionDenied": "Sie haben keine Berechtigung, Kontakte für diesen Kunden zu erstellen",
       "contactWithoutClient": "Ein Kontakt mit dieser E-Mail-Adresse existiert bereits im System ohne Kundenzuordnung",
       "emailOnAnotherClient": "Diese E-Mail-Adresse ist bereits einem anderen Kunden zugeordnet",
       "emailOnAnotherClientNamed": "Diese E-Mail-Adresse ist bereits {{clientName}} zugeordnet"
@@ -4781,23 +5438,6 @@
     "quickbooksDesktop": {
       "viewSettingsPermission": "Benutzer hat keine Berechtigung, Integrationseinstellungen anzuzeigen",
       "manageIntegrationsPermission": "Benutzer hat keine Berechtigung, Integrationseinstellungen zu verwalten"
-    }
-  },
-  "telephony": {
-    "incomingCall": {
-      "title": "Eingehender Anruf",
-      "unknownCaller": "Unbekannter Anrufer",
-      "noNumber": "Keine Rufnummer",
-      "extension": "Nebenstelle {{dn}} klingelt",
-      "openTickets": "Offene Tickets",
-      "recentInteractions": "Letzte Interaktionen",
-      "openContact": "Kontakt öffnen",
-      "openClient": "Kunden öffnen",
-      "newTicket": "Neues Ticket",
-      "createContact": "Kontakt erstellen",
-      "dismiss": "Schließen",
-      "answer": "Annehmen",
-      "answerFailed": "Die PBX konnte den Anruf nicht annehmen"
     }
   }
 }

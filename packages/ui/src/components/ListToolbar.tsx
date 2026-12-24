@@ -4,6 +4,7 @@ import * as React from 'react';
 import { Filter, XCircle } from 'lucide-react';
 import { Button, type ButtonProps } from './Button';
 import { Input } from './Input';
+import { PageHeader } from './PageHeader';
 
 /**
  * Presentational pieces of the list-page toolbar shared by the native ticket
@@ -98,21 +99,10 @@ export function useDebouncedSearchField(committed: string, onCommit: (value: str
 
 /**
  * Page heading row: the title on the left, page actions (Share, Add) on the right.
- * An optional subtitle sits under the title.
+ * A `PageHeader` with the spacing the list pages use.
  */
 export function ListPageHeading({ title, subtitle, actions }: { title: React.ReactNode; subtitle?: React.ReactNode; actions?: React.ReactNode }) {
-  const heading = <h1 className="text-2xl font-bold text-gray-900">{title}</h1>;
-  return (
-    <div className="flex justify-between items-center mb-6">
-      {subtitle ? (
-        <div>
-          {heading}
-          <p className="mt-1 text-sm text-[rgb(var(--color-text-500))]">{subtitle}</p>
-        </div>
-      ) : heading}
-      <div className="flex items-center gap-3">{actions}</div>
-    </div>
-  );
+  return <PageHeader title={title} subtitle={subtitle} actions={actions} className="mb-6" />;
 }
 
 /** The raised card that holds a list's toolbar and results. */

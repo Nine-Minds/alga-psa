@@ -78,9 +78,9 @@ describe('XeroCsvIntegrationSettings contracts', () => {
 
     render(<XeroCsvIntegrationSettings />);
 
-    expect(await screen.findByText('Xero CSV Integration')).toBeInTheDocument();
-    expect((await screen.findAllByText(/Billing → Accounting Exports/)).length).toBeGreaterThan(0);
-    expect(screen.getByRole('link', { name: 'Open Accounting Exports' })).toHaveAttribute(
+    expect(await screen.findByText('Xero CSV integration')).toBeInTheDocument();
+    expect((await screen.findAllByText(/Billing → Accounting exports/)).length).toBeGreaterThan(0);
+    expect(screen.getByRole('link', { name: 'Open Accounting exports' })).toHaveAttribute(
       'href',
       '/msp/billing?tab=accounting-exports'
     );
@@ -97,7 +97,7 @@ describe('XeroCsvIntegrationSettings contracts', () => {
 
     render(<XeroCsvIntegrationSettings />);
 
-    expect(await screen.findByText('Xero CSV Integration')).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Open Accounting Exports' })).not.toBeInTheDocument();
+    expect(await screen.findByText('Xero CSV integration')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Open Accounting exports' })).not.toBeInTheDocument();
   });
 });

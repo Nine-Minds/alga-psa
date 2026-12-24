@@ -13,8 +13,6 @@
       "reactivate": "Reativar",
       "remove": "Remover",
       "retry": "Tentar novamente",
-      "save": "Salvar",
-      "saving": "Salvando...",
       "search": "Procurar",
       "select": "Selecione",
       "update": "Atualizar",
@@ -39,7 +37,11 @@
     "addContact": "+ Adicionar contato",
     "actions": "Ações",
     "searchPlaceholder": "Pesquise contatos, notas e interações",
+    "clientFilter": {
+      "placeholder": "Todos os clientes"
+    },
     "resetFilters": "Reiniciar",
+    "loadFailed": "Não foi possível carregar os contatos.",
     "unknownClient": "Cliente desconhecido",
     "noClient": "Nenhum cliente",
     "thisContact": "este contato",
@@ -96,11 +98,9 @@
   "contactDetails": {
     "title": "Detalhes de contato",
     "description": "Visualização de detalhes do contato com guias, edição em linha, acesso ao portal, tags e notas",
-    "backToContacts": "Voltar para Contatos",
     "inactiveBadge": "inativo",
     "actions": {
-      "goToContact": "Vá para contato",
-      "saveChanges": "Salvar alterações"
+      "goToContact": "Vá para contato"
     },
     "tabs": {
       "details": "Detalhes",
@@ -197,8 +197,7 @@
       "nameRequired": "O nome é obrigatório",
       "emailRequired": "O e-mail é obrigatório",
       "invalidEmail": "Formato de e-mail inválido",
-      "processingCsv": "Erro ao processar dados CSV",
-      "importFailed": "Falha na importação"
+      "processingCsv": "Erro ao processar dados CSV"
     },
     "importOptions": {
       "updateExisting": {
@@ -211,20 +210,16 @@
       }
     },
     "results": {
-      "title": "Importar resultados",
       "downloadFailedRecords": "Baixar registros com falha"
     },
     "table": {
       "status": "Status",
       "name": "Nome",
       "email": "E-mail",
-      "message": "Mensagem",
       "exists": "Existe",
       "issues": "Problemas"
     },
     "tooltips": {
-      "importSuccessful": "Importação bem-sucedida",
-      "importFailed": "Falha na importação",
       "validReady": "Válido - Pronto para importar",
       "invalidHasErrors": "Inválido - contém erros"
     },
@@ -259,15 +254,6 @@
       "valid": "Válido:",
       "invalid": "Inválido:"
     },
-    "importing": {
-      "title": "Importando Contatos",
-      "processing": "Processamento: {{current}} de {{total}}",
-      "currentItem": "Processando atualmente: {{item}}"
-    },
-    "complete": {
-      "title": "Importação concluída",
-      "successMessage": "Contatos {{count}} importados com sucesso"
-    },
     "confirmUpdate": {
       "title": "Atualizar contatos existentes",
       "message": "Os contatos {{count}} já existem. Deseja atualizá-los com os novos dados?"
@@ -288,7 +274,8 @@
     },
     "primary": {
       "title": "Email principal",
-      "description": "Este permanece o endereço padrão armazenado no registro do contato"
+      "description": "Este permanece o endereço padrão armazenado no registro do contato",
+      "keepOldEmail": "Manter {{email}} como email adicional"
     },
     "row": {
       "title": "Email adicional {{number}}",
@@ -316,7 +303,7 @@
   },
   "contactPhoneNumbersEditor": {
     "title": "Números de telefone",
-    "description": "Editor de número de telefone com gerenciamento de tipos, validação, padrões e suporte a extensões",
+    "description": "Adicione um ou mais números de telefone e escolha exatamente um padrão.",
     "actions": {
       "addPhone": "Adicionar telefone"
     },
@@ -367,7 +354,7 @@
     "boardCount_one": "Quadro {{count}}",
     "boardCount_other": "Quadros {{count}}",
     "title": "Acesso ao portal",
-    "description": "Gerenciamento de acesso ao portal do cliente para um contato, incluindo convites e atualizações de funções",
+    "description": "Gerencie o acesso ao portal do cliente e as permissões deste contato",
     "loadingDescription": "Carregando informações do portal...",
     "information": "Os e-mails de convite serão enviados do sistema de e-mail da sua organização. As respostas irão para o endereço de e-mail do local padrão do seu cliente.",
     "activeAccess": "Acesso ao portal ativo",
@@ -379,8 +366,8 @@
       "description": "Atribua este contato a um cliente para gerenciar o acesso ao portal."
     },
     "portalAdmin": {
-      "label": "Administrador do Portal",
-      "helper": "Quando ativado, o usuário será criado com a função de administrador do cliente. Quando desativados, eles receberão a função de usuário cliente."
+      "label": "Administrador do portal",
+      "helper": "Os convites usam a função administrador do cliente quando esta opção está ativada e usuário do cliente quando está desativada. O registro e o aprovisionamento usam a função atribuída."
     },
     "roles": {
       "label": "Funções do portal",
@@ -409,6 +396,13 @@
         "used": "Usado",
         "expired": "Expirado",
         "revoked": "Revogado"
+      },
+      "lastSentPrefix": "Último envio:",
+      "resendCount_one": "reenviado uma vez",
+      "resendCount_other": "reenviado {{count}} vezes",
+      "unusable": {
+        "contactInactive": "Este contato está inativo, portanto o link não pode ser usado. Reative o contato e depois envie um novo convite.",
+        "emailChanged": "Este convite foi enviado para um endereço que o contato já não tem, portanto o link não funciona mais. Reenvie o convite para que um novo link chegue ao endereço atual do contato."
       }
     },
     "actions": {
@@ -456,12 +450,15 @@
         "contactNotFound": "Contato não encontrado.",
         "contactMissingEmail": "O contato não possui um endereço de e-mail. Adicione um endereço de e-mail ao contato antes de enviar um convite.",
         "contactInvalidEmail": "O contato tem um endereço de e-mail inválido. Atualize o contato com um endereço de e-mail válido antes de enviar um convite.",
+        "contactInactive": "Este contato está inativo. Reative o contato antes de convidá-lo para o portal do cliente.",
         "userExistsForContact": "Já existe uma conta de usuário para este contato. Use a redefinição de senha em vez de enviar um convite.",
-        "noDefaultClient": "Nenhum cliente padrão configurado para este locatário. Defina um cliente padrão nas Configurações Gerais.",
+        "portalUserAlreadyExists": "Este endereço de e-mail já pertence a outra conta de usuário nesta organização.",
+        "noDefaultClient": "Nenhum cliente padrão configurado para este locatário. Defina um cliente padrão nas Configurações gerais.",
         "noDefaultLocation": "O cliente padrão deve ter um local padrão configurado para enviar convites do portal.",
         "noLocationEmail": "A localização padrão do cliente deve ter um email de contato configurado.",
         "noBaseUrl": "O URL base não está configurado para convites do portal.",
-        "invitationNotFound": "Convite não encontrado ou já utilizado."
+        "invitationNotFound": "Convite não encontrado ou já utilizado.",
+        "rateLimited": "Muitas tentativas de convite para este contato. Tente novamente mais tarde."
       },
       "userNotFound": "Usuário do cliente não encontrado",
       "validationErrorTitle": "Erro de validação"
@@ -489,7 +486,8 @@
       "role": "Papel",
       "rolePlaceholder": "por exemplo, gerente, desenvolvedor, etc.",
       "notes": "Notas",
-      "notesPlaceholder": "Adicione quaisquer notas adicionais sobre o contato..."
+      "notesPlaceholder": "Adicione quaisquer notas adicionais sobre o contato...",
+      "client": "Cliente *"
     },
     "status": {
       "label": "Status",
@@ -527,7 +525,13 @@
       "validationPrefix": "Corrija o seguinte:",
       "emailExistsPrefix": "O e-mail já existe:",
       "invalidReferencePrefix": "Referência inválida:",
-      "systemPrefix": "Erro do sistema:"
+      "systemPrefix": "Erro do sistema:",
+      "clientRequired": "O cliente é obrigatório"
+    },
+    "duplicate": {
+      "message": "Já existe um contato com este endereço de e-mail.",
+      "existing": "Contato existente: {{name}}",
+      "useExisting": "Usar contato existente"
     }
   },
   "contactDetailsEdit": {
@@ -639,7 +643,8 @@
       "phoneNumber": "Número de telefone",
       "actions": "Ações",
       "role": "Função",
-      "location": "Localização"
+      "location": "Localização",
+      "portalInvitation": "Convite para o portal"
     },
     "filter": {
       "show": "Mostrar:",
@@ -648,17 +653,93 @@
       "all": "Todos os contatos",
       "searchPlaceholder": "Pesquisar contatos...",
       "allLocations": "Todas as localizações",
-      "noLocation": "Sem localização"
+      "noLocation": "Sem localização",
+      "allInvitationStates": "Qualquer estado do convite",
+      "invitationExpired": "Convites expirados",
+      "invitationPending": "Convites pendentes",
+      "invitationExpiredOrPending": "Expirados ou pendentes"
     },
     "actions": {
       "openMenu": "Abrir menu",
       "quickView": "Visualização rápida",
-      "addNewContact": "Adicionar novo contato"
+      "addNewContact": "Adicionar novo contato",
+      "selectAll": "Selecionar todos os contatos",
+      "selectContact": "Selecionar {{name}}",
+      "inviteSelected": "Convidar para o portal ({{selected}})",
+      "inviteAllEligible": "Convidar todos os elegíveis",
+      "resendExpired": "Reenviar expirados",
+      "resendPending": "Reenviar pendentes",
+      "resendOpen": "Reenviar expirados ou pendentes"
     },
     "errors": {
       "loadFailed": "Falha ao carregar contatos.",
       "loadingTitle": "Erro ao carregar contatos",
       "retryFailed": "Falha ao carregar contatos. Por favor, tente novamente."
+    },
+    "invitation": {
+      "none": "Sem convite",
+      "pendingUntil": "Pendente até {{date}}",
+      "expired": "Convite expirado",
+      "activeUser": "Usuário ativo do portal",
+      "inactiveUser": "Usuário do portal inativo",
+      "contactInactive": "Convite inutilizável (contato inativo)"
+    }
+  },
+  "bulkPortalInvitation": {
+    "title": "Convidar contatos para o portal do cliente",
+    "description": "Confirmação de convites em massa para o portal com prévia dos elegíveis e resultados por contato",
+    "loading": "Verificando quem pode ser convidado...",
+    "inviteCount": "{{total}} contatos serão convidados para o portal do cliente.",
+    "skipCount": "{{total}} serão ignorados:",
+    "visibilityNote": "Cada convite concede o acesso que o contato já possui: {{grouped}} estão limitados a um grupo de visibilidade do portal e {{full}} recebem acesso completo aos dados de portal do seu cliente.",
+    "skipReasons": {
+      "alreadyHasPortalAccess": "já tem acesso ao portal",
+      "missingEmail": "sem endereço de e-mail utilizável",
+      "sharedMailbox": "caixa de correio compartilhada",
+      "emailInUse": "o e-mail já pertence a outro usuário",
+      "inactiveContact": "contato inativo"
+    },
+    "actions": {
+      "send": "Enviar {{total}} convites",
+      "sending": "Enviando...",
+      "resendExpired_one": "Reenviar {{count}} convite expirado",
+      "resendExpired_other": "Reenviar {{count}} convites expirados",
+      "resendPending_one": "Reenviar {{count}} convite pendente",
+      "resendPending_other": "Reenviar {{count}} convites pendentes",
+      "resendOpen_one": "Reenviar {{count}} convite expirado ou pendente",
+      "resendOpen_other": "Reenviar {{count}} convites expirados ou pendentes"
+    },
+    "results": {
+      "summary": "{{sent}} enviados, {{skipped}} ignorados, {{failed}} com falha.",
+      "sent": "Enviado",
+      "skipped": "Ignorado",
+      "failed": "Falhou",
+      "reasons": {
+        "contactNotFound": "Contato não encontrado",
+        "missingEmail": "O contato não tem e-mail",
+        "invalidEmail": "O e-mail do contato não é válido",
+        "userExists": "Já tem uma conta do portal",
+        "emailInUse": "O e-mail pertence a outro usuário",
+        "permissionDenied": "Você não pode convidar este contato",
+        "stateMismatch": "O convite não está mais no estado que você selecionou",
+        "inactiveContact": "O contato está inativo",
+        "rateLimited": "Muitas tentativas de convite para este contato. Tente novamente mais tarde.",
+        "invitationFailed": "Não foi possível enviar o convite"
+      }
+    },
+    "errors": {
+      "loadFailed": "Não foi possível determinar quem pode ser convidado. Tente novamente.",
+      "sendFailed": "Não foi possível enviar os convites. Tente novamente.",
+      "statesUnavailable": "Não foi possível determinar quais convites estão pendentes para este cliente.",
+      "batchLimitExceeded": "Convide no máximo 500 contatos de cada vez.",
+      "noTargetsSelected": "Selecione pelo menos um contato para convidar."
+    },
+    "resendTitle": "Reenviar convites para o portal do cliente",
+    "resendCount_one": "{{count}} contato receberá o convite novamente, com o período de validade completo.",
+    "resendCount_other": "{{count}} contatos receberão o convite novamente, com o período de validade completo.",
+    "states": {
+      "pending": "Pendente",
+      "expired": "Expirado"
     }
   },
   "contactsLayout": {
@@ -677,7 +758,7 @@
     "title": "Notas e informações rápidas",
     "description": "Painel de notas em rich text com exibição de notas herdadas e ações para salvar/repetir",
     "legacy": {
-      "initialNote": "Nota Inicial"
+      "initialNote": "Nota inicial"
     },
     "errors": {
       "loadTitle": "As notas não foram carregadas",
@@ -779,6 +860,7 @@
       "signedIn": "Portal · último acesso {{when}}",
       "neverSignedIn": "Portal · nunca acessado",
       "invited": "Portal · convite enviado",
+      "invitationExpired": "Portal · convite expirado",
       "noAccess": "Sem acesso ao portal"
     },
     "portal": {
@@ -794,6 +876,7 @@
       "deactivated": "Desativado",
       "activeAccount": "Conta ativa",
       "invitationSent": "Convite enviado",
+      "invitationExpired": "Convite expirado",
       "noAccess": "Sem acesso"
     },
     "tickets": {
@@ -839,7 +922,8 @@
       "cancel": "Cancelar",
       "empty": "Nenhuma nota ainda",
       "add": "Adicionar notas"
-    }
+    },
+    "submitServiceRequest": "Enviar solicitação de serviço"
   },
   "errors": {
     "contact": {
@@ -893,6 +977,7 @@
       "groupInUse": "Não é possível excluir o grupo de visibilidade enquanto estiver atribuído a contatos",
       "importEmailInvalid": "Formato de email inválido para o contato: {{name}}",
       "importClientMissing": "Cliente não encontrado para o contato: {{name}}",
+      "importClientAmbiguous": "Vários clientes se chamam {{name}} com maiúsculas e minúsculas diferentes",
       "invalidEmailValue": "Formato de email inválido: {{email}}",
       "invalidData": "Dados de contato inválidos",
       "phoneExtensionInvalid": "Telefone {{index}}: Insira um ramal válido",
@@ -909,6 +994,7 @@
       "portalAdminUpdateFailed": "Não foi possível atualizar o status de administrador do portal. Atualize a página e tente novamente.",
       "userLoadFailed": "Falha ao obter usuário",
       "sharedMailboxAdmin": "Contatos de caixas de correio compartilhadas não podem ser administradores de clientes.",
+      "portalAdminRoleManaged": "Este contato tem um usuário do portal, portanto o acesso de administrador do portal é controlado pela função desse usuário.",
       "createFailed": "Ocorreu um erro inesperado ao criar o contato",
       "importDuplicateEmail": "Já existe um contato com este email: {{value}}",
       "importDuplicateName": "Já existe um contato com este nome: {{value}}",
@@ -916,6 +1002,7 @@
         "readContacts": "Não é possível ler contatos",
         "deleteContacts": "Não é possível excluir contatos",
         "createContacts": "Não é possível criar contatos",
+        "setClientDefaultContact": "Não é possível definir o contato padrão do cliente",
         "updateContacts": "Não é possível atualizar contatos",
         "managePhoneTypes": "Não é possível gerenciar tipos de telefone",
         "updateClientUsers": "Você não tem permissão para atualizar usuários de clientes",
@@ -924,7 +1011,10 @@
       "field": "campo",
       "locationClientMismatch": "Essa localização pertence a outro cliente.",
       "importLocationUnknown": "Não é possível importar {{name}}: a localização \"{{location}}\" não existe para esse cliente",
-      "importLocationNoClient": "Não é possível importar {{name}}: as localizações exigem um cliente na mesma linha"
+      "importLocationNoClient": "Não é possível importar {{name}}: as localizações exigem um cliente na mesma linha",
+      "importWorkArrangementInvalid": "O regime de trabalho deve ser \"on_site\", \"hybrid\" ou \"remote\"",
+      "importEmailLabelRepeated": "O tipo de email \"{{label}}\" aparece mais de uma vez nesta linha",
+      "emailInUse": "Este endereço de e-mail já está em uso."
     }
   },
   "portal": {

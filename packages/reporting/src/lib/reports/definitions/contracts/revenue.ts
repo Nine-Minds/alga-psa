@@ -2,10 +2,11 @@
 // Shows monthly recurring revenue and year-to-date billing by contract
 
 import { ReportDefinition } from '../../core/types';
+import { monthlyRevenueFrequency, monthlyRevenueJoins } from './monthlyRevenue';
 
 export const contractRevenueReport: ReportDefinition = {
   id: 'contracts.revenue',
-  name: 'Contract Revenue Report',
+  name: 'Contract revenue report',
   description: 'Overview of monthly recurring revenue and year-to-date billed service periods by contract',
   category: 'billing',
   version: '1.0.0',
@@ -18,7 +19,7 @@ export const contractRevenueReport: ReportDefinition = {
   metrics: [
     {
       id: 'active_contracts_count',
-      name: 'Active Contracts',
+      name: 'Active contracts',
       description: 'Total count of active contracts',
       type: 'count',
       query: {
@@ -39,7 +40,7 @@ export const contractRevenueReport: ReportDefinition = {
 
     {
       id: 'total_monthly_revenue',
-      name: 'Total Monthly Recurring Revenue',
+      name: 'Total monthly recurring revenue',
       description: 'Sum of all monthly recurring revenue from active contracts',
       type: 'sum',
       query: {
@@ -52,9 +53,11 @@ export const contractRevenueReport: ReportDefinition = {
               { left: 'client_contracts.contract_id', right: 'contract_lines.contract_id' },
               { left: 'client_contracts.tenant', right: 'contract_lines.tenant' }
             ]
-          }
+          },
+          ...monthlyRevenueJoins,
         ],
         fields: ['COALESCE(contract_lines.custom_rate, 0)'],
+        monthlyRecurringFrequency: monthlyRevenueFrequency,
         aggregation: 'sum',
         filters: [
           { field: 'client_contracts.tenant', operator: 'eq', value: '{{tenant}}' },
@@ -74,7 +77,7 @@ export const contractRevenueReport: ReportDefinition = {
 
     {
       id: 'ytd_total_billed',
-      name: 'Year-to-Date Total Billed',
+      name: 'Year-to-date total billed',
       description: 'Total amount billed year-to-date using canonical recurring service periods when detail rows exist, with invoice-date fallback for historical rows',
       type: 'sum',
       query: {
@@ -119,7 +122,7 @@ export const contractRevenueReport: ReportDefinition = {
 
     {
       id: 'active_client_contracts',
-      name: 'Active Client Contract Assignments',
+      name: 'Active client contract assignments',
       description: 'Number of active contracts assigned to clients',
       type: 'count',
       query: {

@@ -1,21 +1,8 @@
 'use client';
 
 import React, { useState, useMemo, useCallback } from 'react';
-import {
-  ChevronRight,
-  ChevronDown,
-  Package,
-  Variable,
-  Hash,
-  ToggleLeft,
-  List,
-  Braces,
-  FileText,
-  AlertTriangle,
-  Tag,
-  Search,
-} from 'lucide-react';
-import { Input } from '@alga-psa/ui/components/Input';
+import { ChevronRight, ChevronDown, Package, Variable, Hash, ToggleLeft, List, Braces, FileText, AlertTriangle, Tag } from 'lucide-react';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
@@ -354,13 +341,13 @@ export const SourceDataTree: React.FC<SourceDataTreeProps> = ({
       {/* Search input */}
       <div className={`p-2 border-b border-gray-200 ${compact ? 'bg-gray-50/70' : ''}`}>
         <div className="relative">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-          <Input
+          <SearchInput
             id="source-data-tree-search"
             placeholder={t('sourceDataTree.searchPlaceholder', { defaultValue: 'Search fields...' })}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-8 h-8 text-sm"
+            onClear={() => setSearchQuery('')}
+            className="h-8 text-sm w-full"
             disabled={disabled}
           />
         </div>
@@ -404,7 +391,7 @@ export const SourceDataTree: React.FC<SourceDataTreeProps> = ({
           {/* Vars section (from previous steps) */}
           <div>
             <SectionHeader
-              title={t('sourceDataTree.sections.vars', { defaultValue: 'Step Outputs (vars)' })}
+              title={t('sourceDataTree.sections.vars', { defaultValue: 'Step outputs (vars)' })}
               icon={<Variable className="w-4 h-4 text-green-600" />}
               count={context.vars.reduce((acc, v) => acc + countFields(v.fields) + 1, 0)}
               expanded={expandedSections.vars}
@@ -466,7 +453,7 @@ export const SourceDataTree: React.FC<SourceDataTreeProps> = ({
           {context.forEach && (
             <div>
               <SectionHeader
-                title={t('sourceDataTree.sections.loopContext', { defaultValue: 'Loop Context' })}
+                title={t('sourceDataTree.sections.loopContext', { defaultValue: 'Loop context' })}
                 icon={<List className="w-4 h-4 text-orange-600" />}
                 count={2}
                 expanded={expandedSections.forEach}
@@ -513,7 +500,7 @@ export const SourceDataTree: React.FC<SourceDataTreeProps> = ({
           {context.meta.length > 0 && (
             <div>
               <SectionHeader
-                title={t('sourceDataTree.sections.workflowMeta', { defaultValue: 'Workflow Meta' })}
+                title={t('sourceDataTree.sections.workflowMeta', { defaultValue: 'Workflow meta' })}
                 icon={<Tag className="w-4 h-4 text-gray-600" />}
                 count={context.meta.length}
                 expanded={expandedSections.meta}
@@ -542,7 +529,7 @@ export const SourceDataTree: React.FC<SourceDataTreeProps> = ({
           {context.error.length > 0 && (
             <div>
               <SectionHeader
-                title={t('sourceDataTree.sections.errorContext', { defaultValue: 'Error Context' })}
+                title={t('sourceDataTree.sections.errorContext', { defaultValue: 'Error context' })}
                 icon={<AlertTriangle className="w-4 h-4 text-red-600" />}
                 count={context.error.length}
                 expanded={expandedSections.error}

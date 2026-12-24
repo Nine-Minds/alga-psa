@@ -1,4 +1,5 @@
-import { defineConfig } from 'vitest/config';
+import { serverOnlyAlias } from '../../scripts/lib/vitest-server-runtime.mjs';
+import { configDefaults, defineConfig } from 'vitest/config';
 import tsconfigPaths from 'vite-tsconfig-paths';
 import path from 'node:path';
 
@@ -6,6 +7,7 @@ export default defineConfig({
   plugins: [tsconfigPaths({ ignoreConfigErrors: true })],
   resolve: {
     alias: [
+      serverOnlyAlias,
       { find: /^next\/server$/, replacement: path.resolve(__dirname, '../../node_modules/next/server.js') },
       {
         find: /^@alga-psa\/product-extension-actions$/,
@@ -17,6 +19,7 @@ export default defineConfig({
     environment: 'node',
     setupFiles: ['./vitest.setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
+    exclude: [...configDefaults.exclude, '**/*.db.test.{ts,tsx}'],
     sequence: { concurrent: false, shuffle: false },
     coverage: { enabled: false },
     // Inline next-auth/@auth/core/next so vite transforms them and the

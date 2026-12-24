@@ -175,7 +175,6 @@
     "searchPlaceholder": "Cerca documenti...",
     "foldersLabel": "Cartelle",
     "folderHint": "nella cartella \"{{folder}}\"",
-    "saving": "Salvataggio...",
     "selectDocument": "Seleziona documento",
     "associateSelected": "Associa selezionati",
     "errors": {
@@ -243,7 +242,6 @@
     "loadError": "Caricamento degli articoli non riuscito. Riprova.",
     "noContent": "Nessun contenuto disponibile",
     "articleNotFound": "Articolo non trovato",
-    "backToArticles": "Torna agli articoli",
     "views": "visualizzazioni",
     "wasHelpful": "Questo articolo ti è stato utile?",
     "yes": "Sì",
@@ -310,8 +308,6 @@
     "edit": "Modifica",
     "upload": "Carica",
     "closePreview": "Chiudi anteprima",
-    "save": "Salva",
-    "saving": "Salvataggio...",
     "cancel": "Annulla"
   },
   "card": {

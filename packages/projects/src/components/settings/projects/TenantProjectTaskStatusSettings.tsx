@@ -18,7 +18,7 @@ import type { ProjectStatusRenameImpact } from '@alga-psa/projects/lib/projectSt
 import { importReferenceData, getAvailableReferenceData, checkImportConflicts, type ImportConflict } from '@alga-psa/reference-data/actions/referenceDataActions';
 import type { DeletionValidationResult, IStatus, IStandardStatus } from '@alga-psa/types';
 import { ChevronUp, ChevronDown, Trash2, Edit2, Plus, Palette, Info, AlertTriangle } from 'lucide-react';
-import * as LucideIcons from 'lucide-react';
+import { getProjectStatusIconComponent } from '../../../lib/projectStatusIcons';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import ColorPicker from '@alga-psa/ui/components/ColorPicker';
 import { StatusImportDialog } from '@alga-psa/ui/components/settings/dialogs/StatusImportDialog';
@@ -387,7 +387,7 @@ export function TenantProjectTaskStatusSettings() {
       <CardHeader>
         <div className="flex justify-between items-start">
           <div>
-            <CardTitle>{t('settings.statuses.task_status_library_title', 'Task Status Library')}</CardTitle>
+            <CardTitle>{t('settings.statuses.task_status_library_title', 'Task status library')}</CardTitle>
             <CardDescription>
               {t('settings.statuses.task_status_library_description', `Manage your organization's project task statuses. These statuses can be used across all projects.`)}
             </CardDescription>
@@ -395,10 +395,10 @@ export function TenantProjectTaskStatusSettings() {
           <div className="flex gap-2">
             <Button onClick={openCreateDialog} id="create-status-button">
               <Plus className="w-4 h-4 mr-2" />
-              {t('settings.statuses.create_status_title', 'Create Status')}
+              {t('settings.statuses.create_status_title', 'Create status')}
             </Button>
             <Button onClick={handleImportStatuses} id="import-task-statuses-button" variant="outline">
-              {t('settings.statuses.import_from_standard', 'Import from Standard')}
+              {t('settings.statuses.import_from_standard', 'Import from standard')}
             </Button>
           </div>
         </div>
@@ -444,7 +444,7 @@ export function TenantProjectTaskStatusSettings() {
                   {/* Icon and color preview */}
                   <div className="flex items-center gap-2">
                     {status.icon && (() => {
-                      const IconComponent = (LucideIcons as any)[status.icon];
+                      const IconComponent = getProjectStatusIconComponent(status.icon);
                       return IconComponent ? (
                         <div
                           className="flex items-center justify-center w-8 h-8 rounded"
@@ -499,19 +499,19 @@ export function TenantProjectTaskStatusSettings() {
             isOpen={true}
             onClose={() => setShowDialog(false)}
             title={editingStatus
-              ? t('settings.statuses.edit_status_title', 'Edit Status')
-              : t('settings.statuses.create_status_title', 'Create Status')}
+              ? t('settings.statuses.edit_status_title', 'Edit status')
+              : t('settings.statuses.create_status_title', 'Create status')}
             id="status-form-dialog"
           >
             <div className="space-y-6 p-6">
               {/* Status Name */}
               <Input
                 id="status-name"
-                label={t('settings.statuses.status_name', 'Status Name')}
+                label={t('settings.statuses.status_name', 'Status name')}
                 type="text"
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                placeholder={t('settings.statuses.status_name_placeholder', 'e.g., In Progress, Blocked, etc.')}
+                placeholder={t('settings.statuses.status_name_placeholder', 'e.g., In progress, Blocked, etc.')}
                 required
                 autoFocus
                 containerClassName="mb-0"
@@ -552,7 +552,7 @@ export function TenantProjectTaskStatusSettings() {
                           <p id="status-rename-impact-keeping">
                             {t(
                               'settings.statuses.rename_impact_keeping',
-                              'Keeps the name "{{name}}": {{columns}} column(s) in {{projects}}. These columns are not linked to this status in your Task Status Library, so those projects keep reporting the old name until you rename the column there.',
+                              'Keeps the name "{{name}}": {{columns}} column(s) in {{projects}}. These columns are not linked to this status in your task status library, so those projects keep reporting the old name until you rename the column there.',
                               {
                                 columns: renameImpact.keeping.columns,
                                 name: renameImpact.statusName,
@@ -595,19 +595,19 @@ export function TenantProjectTaskStatusSettings() {
                       }}
                     >
                       {formData.icon && (() => {
-                        const IconComponent = (LucideIcons as any)[formData.icon];
+                        const IconComponent = getProjectStatusIconComponent(formData.icon);
                         return IconComponent ? (
                           <IconComponent className="w-4 h-4" style={{ color: '#ffffff' }} />
                         ) : null;
                       })()}
                       <span className="text-sm font-medium" style={{ color: '#ffffff' }}>
-                        {formData.name || t('settings.statuses.status_name', 'Status Name')}
+                        {formData.name || t('settings.statuses.status_name', 'Status name')}
                       </span>
                     </div>
                   </div>
                   <div className="bg-[rgb(var(--color-card))] rounded-lg p-3 shadow-sm">
                     <div className="text-xs text-[rgb(var(--color-text-500))] mb-1">
-                      {t('settings.statuses.sample_task', 'Sample Task')}
+                      {t('settings.statuses.sample_task', 'Sample task')}
                     </div>
                     <div className="text-sm text-[rgb(var(--color-text-700))]">
                       {t('settings.statuses.sample_task_hint', 'This is how tasks will appear in the column')}
@@ -645,7 +645,7 @@ export function TenantProjectTaskStatusSettings() {
                         />
                         <div className="flex-1 text-left">
                           <div className="text-xs text-gray-500">
-                            {t('settings.statuses.selected_color', 'Selected Color')}
+                            {t('settings.statuses.selected_color', 'Selected color')}
                           </div>
                           <div className="text-sm font-medium">{formData.color || '#6B7280'}</div>
                         </div>
@@ -668,7 +668,7 @@ export function TenantProjectTaskStatusSettings() {
                     id="icon-picker-trigger"
                   >
                     {formData.icon && (() => {
-                      const IconComponent = (LucideIcons as any)[formData.icon];
+                      const IconComponent = getProjectStatusIconComponent(formData.icon);
                       return IconComponent ? (
                         <div
                           className="flex items-center justify-center w-8 h-8 rounded"
@@ -680,7 +680,7 @@ export function TenantProjectTaskStatusSettings() {
                     })()}
                     <div className="flex-1 text-left">
                       <div className="text-xs text-gray-500">
-                        {t('settings.statuses.selected_icon', 'Selected Icon')}
+                        {t('settings.statuses.selected_icon', 'Selected icon')}
                       </div>
                       <div className="text-sm font-medium">{formData.icon}</div>
                     </div>
@@ -693,7 +693,7 @@ export function TenantProjectTaskStatusSettings() {
                       <div className="bg-white rounded-lg shadow-xl max-w-md w-full max-h-[65vh] overflow-hidden" onClick={(e) => e.stopPropagation()}>
                         <div className="px-3 py-2 border-b border-gray-200 flex items-center justify-between">
                           <h3 className="text-sm font-semibold">
-                            {t('settings.statuses.choose_icon', 'Choose Icon')}
+                            {t('settings.statuses.choose_icon', 'Choose icon')}
                           </h3>
                           <Button
                             variant="ghost"
@@ -710,7 +710,7 @@ export function TenantProjectTaskStatusSettings() {
                               <h4 className="text-xs font-semibold text-gray-600 mb-1.5">{category}</h4>
                               <div className="grid grid-cols-9 gap-1">
                                 {icons.map((iconName) => {
-                                  const IconComponent = (LucideIcons as any)[iconName];
+                                  const IconComponent = getProjectStatusIconComponent(iconName);
                                   if (!IconComponent) return null;
 
                                   const isSelected = formData.icon === iconName;
@@ -779,10 +779,10 @@ export function TenantProjectTaskStatusSettings() {
                   variant="default"
                 >
                   {submitting
-                    ? t('common:actions.saving', 'Saving...')
+                    ? t('common:actions.saving')
                     : editingStatus
-                      ? t('settings.statuses.update_status', 'Update Status')
-                      : t('settings.statuses.create_status_title', 'Create Status')}
+                      ? t('settings.statuses.update_status', 'Update status')
+                      : t('settings.statuses.create_status_title', 'Create status')}
                 </Button>
               </div>
             </div>

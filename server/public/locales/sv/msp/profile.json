@@ -8,7 +8,8 @@
       "apiKeys": "API-nycklar",
       "notifications": "Aviseringar",
       "calendar": "Kalender",
-      "keyboardShortcuts": "Tangentbordsgenvägar"
+      "keyboardShortcuts": "Tangentbordsgenvägar",
+      "equipment": "Utrustning"
     },
     "basicInfo": {
       "title": "Grundläggande uppgifter"
@@ -32,9 +33,6 @@
       "timeZone": {
         "label": "Tidszon"
       }
-    },
-    "actions": {
-      "saveChanges": "Spara ändringar"
     },
     "notifications": {
       "title": "Aviseringsinställningar",
@@ -187,7 +185,7 @@
     "sso": {
       "advanced": {
         "title": "Avancerat: anpassad routning till identitetsleverantör",
-        "description": "Styr SSO för MSP-inloggning till din egen identitetsleverantör med verifierade inloggningsdomäner. Behövs endast för anpassade eller lokala installationer.",
+        "description": "Styr SSO för MSP-inloggning till din egen identitetsleverantör med verifierade inloggningsdomäner. Krävs när personalen loggar in via din egen Keycloak-realm eller din egen Google- eller Microsoft-applikation.",
         "inertNotice": "Ingen identitetsleverantör har konfigurerats för organisationen, så domänanspråk har för närvarande ingen effekt. Konfigurera Keycloak ovan eller, i Enterprise Edition, autentiseringsuppgifterna för din Google- eller Microsoft-app. Gör sedan anspråk på personalens inloggningsdomän här."
       }
     },
@@ -334,7 +332,6 @@
           "editTitle": "Redigera inkommande webhook",
           "cancel": "Avbryt",
           "create": "Skapa webhook",
-          "save": "Spara ändringar",
           "saveUnavailable": "Fortsätt"
         },
         "identity": {
@@ -559,6 +556,93 @@
           "next_version": "Nästa version"
         }
       },
+      "assetPayload": {
+        "entity": "Tillgång",
+        "fields": {
+          "name": "Namn",
+          "asset_tag": "Tillgångsetikett",
+          "serial_number": "Serienummer",
+          "asset_type": "Tillgångstyp",
+          "status": "Status",
+          "previous_status": "Föregående status",
+          "location_id": "Plats-ID",
+          "changed_fields": "Ändrade fält",
+          "created_at": "Skapad",
+          "updated_at": "Uppdaterad",
+          "deleted_at": "Borttagen",
+          "client_id": "Kund-ID",
+          "checkout_id": "Utlånings-ID",
+          "item_kind": "Objekttyp",
+          "item_id": "Objekt-ID",
+          "quantity": "Antal",
+          "holder_kind": "Innehavartyp",
+          "holder_id": "Innehavar-ID",
+          "holder_name": "Innehavarens namn",
+          "expected_checkin_at": "Förväntad återlämning",
+          "checked_out_at": "Utlånad",
+          "checked_in_at": "Återlämnad",
+          "source": "Källa",
+          "acceptance_state": "Godkännandestatus",
+          "note": "Anteckning",
+          "transfer": "Överföring",
+          "previous_checkout_id": "Föregående utlånings-ID",
+          "purchase_cost": "Inköpskostnad",
+          "purchase_cost_currency": "Valuta för inköpskostnad",
+          "purchase_date": "Inköpsdatum",
+          "order_number": "Ordernummer",
+          "vendor_id": "Leverantörs-ID"
+        }
+      },
+      "checkoutPayload": {
+        "entity": "Utlåning",
+        "fields": {
+          "asset_id": "Tillgångs-ID",
+          "name": "Namn",
+          "asset_tag": "Tillgångsetikett",
+          "serial_number": "Serienummer",
+          "asset_type": "Tillgångstyp",
+          "status": "Status",
+          "previous_status": "Föregående status",
+          "location_id": "Plats-ID",
+          "changed_fields": "Ändrade fält",
+          "created_at": "Skapad",
+          "updated_at": "Uppdaterad",
+          "deleted_at": "Borttagen",
+          "client_id": "Kund-ID",
+          "item_kind": "Objekttyp",
+          "item_id": "Objekt-ID",
+          "quantity": "Antal",
+          "holder_kind": "Innehavartyp",
+          "holder_id": "Innehavar-ID",
+          "holder_name": "Innehavarens namn",
+          "expected_checkin_at": "Förväntad återlämning",
+          "checked_out_at": "Utlånad",
+          "checked_in_at": "Återlämnad",
+          "source": "Källa",
+          "acceptance_state": "Godkännandestatus",
+          "note": "Anteckning",
+          "requested_by_user_id": "Begärd av användar-ID",
+          "requested_at": "Begärd",
+          "approved_by_user_id": "Godkänd av användar-ID",
+          "approved_at": "Godkänd",
+          "rejected_by_user_id": "Avvisad av användar-ID",
+          "rejected_at": "Avvisad",
+          "rejection_note": "Avslagsanteckning",
+          "checkin_requested_by_user_id": "Återlämning begärd av användar-ID",
+          "checkin_requested_at": "Återlämning begärd",
+          "method": "Beslutsmetod",
+          "signer_name": "Undertecknarens namn",
+          "accepted_at": "Accepterad",
+          "declined_at": "Avböjd",
+          "transfer": "Överföring",
+          "previous_checkout_id": "Föregående utlånings-ID",
+          "purchase_cost": "Inköpskostnad",
+          "purchase_cost_currency": "Valuta för inköpskostnad",
+          "purchase_date": "Inköpsdatum",
+          "order_number": "Ordernummer",
+          "vendor_id": "Leverantörs-ID"
+        }
+      },
       "form": {
         "createTitle": "Skapa webhook",
         "editTitle": "Redigera webhook",
@@ -577,8 +661,6 @@
         "retryConfig": "Inställningar för nya försök i JSON",
         "verifySsl": "Verifiera SSL-certifikat",
         "webhookActive": "Webhooken är aktiv",
-        "save": "Spara ändringar",
-        "saving": "Sparar…",
         "create": "Skapa webhook",
         "clear": "Rensa",
         "delete": "Radera",
@@ -615,8 +697,7 @@
         "rotateSecret": "Rotera hemlighet",
         "rotating": "Roterar…",
         "retryFailed": "Försök misslyckade leveranser igen",
-        "retryingFailed": "Försöker igen…",
-        "back": "Tillbaka till webhookar"
+        "retryingFailed": "Försöker igen…"
       },
       "deliveries": {
         "title": "Leveranshistorik",
@@ -635,7 +716,31 @@
         "noResponseBody": "Ingen svarskropp har fångats.",
         "retry": "Försök igen",
         "previous": "Föregående",
-        "next": "Nästa"
+        "next": "Nästa",
+        "skipReasons": {
+          "connection_inactive": "Klienten har kopplats från eller så är dess nyckel inte längre giltig.",
+          "user_inactive": "Ägarens konto är inaktivt.",
+          "user_type_refused": "Den här typen av användare kan inte ta emot händelser.",
+          "principal_tier": "Den nuvarande planen omfattar inte den här tjänstehuvudmannen.",
+          "principal_archived": "Tjänstehuvudmannen är arkiverad.",
+          "credentials_refused": "Ägaren får inte längre använda API-uppgifter.",
+          "ticket_read_refused": "Ägaren får inte längre läsa ärenden.",
+          "edition_unavailable": "MCP är inte tillgängligt i den här utgåvan.",
+          "events_disabled": "MCP-händelseaviseringar har stängts av.",
+          "tenant_suspended": "Arbetsytan är avstängd.",
+          "tenant_awaiting_acceptance": "Den samförvaltade arbetsytan har inte godkänts ännu.",
+          "product_unavailable": "Ärenden är inte tillgängliga i den här produkten.",
+          "unsupported_event": "MCP-prenumerationer stöder inte den här händelsetypen.",
+          "ticket_missing": "Ärendet finns inte längre.",
+          "board_refused": "Ägaren får inte läsa tavlan för det här ärendet.",
+          "ticket_refused": "Ägaren får inte läsa det här ärendet.",
+          "comment_refused": "Ägaren får inte läsa den här kommentaren.",
+          "subscription_expired": "Prenumerationen hade gått ut."
+        },
+        "waitReasons": {
+          "rate_limited": "Webhooken låg över sin gräns per minut för länge, så händelsen skickades inte.",
+          "lease_held": "En annan leverans av samma händelse höll kvar den för länge, så den här övergavs."
+        }
       },
       "messages": {
         "loadFailed": "Det gick inte att läsa in webhookinställningarna.",
@@ -674,7 +779,38 @@
         "delivered": "Levererad",
         "retrying": "Försöker igen",
         "abandoned": "Övergiven",
-        "pending": "Väntande"
+        "pending": "Väntande",
+        "failed": "Misslyckad",
+        "rejected": "Avvisad",
+        "skipped_access": "Överhoppad, ingen åtkomst",
+        "wait_expired": "Inte skickad, väntade för länge"
+      },
+      "mcp": {
+        "title": "MCP-prenumerationer",
+        "description": "Aviseringar om ärendehändelser som MCP-klienter har begärt. AlgaPSA skickar dem till adressen som visas för varje prenumeration, utanför din arbetsyta.",
+        "total": "Totalt antal prenumerationer",
+        "empty": "Inga MCP-prenumerationer.",
+        "ownerFilter": "Ägare",
+        "allOwners": "Alla ägare",
+        "unknownOwner": "Okänd ägare",
+        "expired": "Gick ut {{date}}",
+        "readOnly": "En MCP-klient hanterar den här prenumerationen. Du kan pausa, återuppta eller radera den, men inte ändra den.",
+        "accessPaused": "Pausades {{date}} eftersom ägaren förlorade åtkomsten. Återställ åtkomsten innan du återupptar prenumerationen.",
+        "scope": {
+          "label": "Typ av webhook",
+          "webhooks": "Webhookar",
+          "subscriptions": "MCP-prenumerationer"
+        },
+        "columns": {
+          "owner": "Ägare",
+          "connection": "Klientanslutning",
+          "expires": "Går ut"
+        },
+        "ownerKind": {
+          "mcp_user": "Användare",
+          "mcp_agent": "Agent",
+          "mcp_api_key": "API-nyckel"
+        }
       }
     },
     "apiKeys": {
@@ -693,7 +829,6 @@
         "actions": {
           "edit": "Redigera",
           "override": "Åsidosätt",
-          "save": "Spara",
           "cancel": "Avbryt",
           "reset": "Återställ"
         },
@@ -761,7 +896,6 @@
   },
   "platformUpdates": {
     "detail": {
-      "back": "Tillbaka",
       "labels": {
         "info": "Info",
         "warning": "Varning",
@@ -803,10 +937,11 @@
     "providers": {
       "title": "Anslut en identitetsleverantör",
       "description": "Välj en identitetsleverantör för att slutföra SSO-kopplingen. Du omdirigeras till identitetsleverantörens inloggningsflöde.",
-      "noneConfigured": "Inga SSO-leverantörer har konfigurerats för denna miljö. Be din administratör konfigurera autentiseringsuppgifter för Google eller Microsoft.",
-      "noneConfiguredAdmin": "Inga SSO-leverantörer har konfigurerats ännu. Konfigurera först din organisations Google- eller Microsoft-applikation.",
-      "openProviderSetup": "Konfigurera en SSO-leverantör",
+      "noneConfigured": "Inga SSO-leverantörer har konfigurerats för din organisation. Be din administratör att konfigurera en.",
+      "noneConfiguredAdmin": "Inga SSO-leverantörer har konfigurerats ännu. Använd konfigurationslänken hos någon av leverantörerna nedan för att komma igång.",
       "notConfigured": "Inte konfigurerad",
+      "setUpProvider": "Konfigurera {{provider}}",
+      "askAdministrator": "Be din administratör att konfigurera den.",
       "branding": {
         "google": "Fortsätt med Google",
         "microsoft": "Fortsätt med Microsoft",
@@ -844,6 +979,8 @@
       "signingSecretMissing": "Webhookens signeringshemlighet saknas. Rotera signeringshemligheten och försök igen.",
       "deliveryNotFound": "Leveransen hittades inte.",
       "testNotRetryable": "Testleveranser kan inte skickas igen.",
+      "managedByMcp": "Denna webhook hanteras av en MCP-klient. Du kan bara pausa, återuppta eller ta bort den.",
+      "tenantImportActive": "Ingen webhook skickas förrän den fullständiga importen till den här arbetsytan har bekräftats.",
       "unsupportedEventType": "Händelsetypen stöds inte: {{eventTypes}}",
       "payloadInvalid": "Denna leverans kan inte skickas igen eftersom den sparade nyttolasten är ogiltig.",
       "validation": {
