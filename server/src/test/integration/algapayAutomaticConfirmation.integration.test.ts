@@ -268,6 +268,7 @@ describeDb('AlgaPay Slice S10 / F010 (T004 & T005) — automatic debit confirmat
       currencyCode?: string;
       clientId?: string;
       billingProfileId?: string | null;
+      skipAutoApply?: boolean;
     } = {},
   ): Promise<{
     invoiceId: string;
@@ -316,7 +317,10 @@ describeDb('AlgaPay Slice S10 / F010 (T004 & T005) — automatic debit confirmat
       is_manual: true,
     });
 
-    await finalizeInvoiceWithKnex(invoiceId, db, tenant, null, { internalValidation: true });
+    await finalizeInvoiceWithKnex(invoiceId, db, tenant, null, {
+      internalValidation: true,
+      skipAutoApply: opts.skipAutoApply,
+    });
 
     const engine = makeEngine();
     await engine.dispatchOutbox(tenant, connectionId, { limit: 10 });
@@ -1053,7 +1057,7 @@ describeDb('AlgaPay Slice S10 / F010 (T004 & T005) — automatic debit confirmat
     expect(await findRemotePaymentsForRequest(inv.remoteRequestId)).toHaveLength(1);
   });
 
-  it('exclusive provider ownership: defers AlgaPay confirmation on enabled direct mandate, open direct attempt, or active payment link; permits AlgaPay-owned invoices', async () => {
+  it('exclusive provider ownership: defers AlgaPay confirmation for legacy direct mandates and outstanding direct activity after credit resolution', async () => {
     // Provision minimal EE direct-payment tables on this isolated disposable test DB if absent,
     // and drop any tables created by this test in `finally` so test shuffling stays order-independent.
     const preCatalog = await db.raw<{
@@ -1092,7 +1096,14 @@ describeDb('AlgaPay Slice S10 / F010 (T004 & T005) — automatic debit confirmat
           tenant uuid NOT NULL,
           link_id uuid NOT NULL,
           invoice_id uuid NOT NULL,
-          status text NOT NULL
+          status text NOT NULL,
+          provider_type text NOT NULL,
+          external_link_id text NOT NULL,
+          url text NOT NULL,
+          amount integer NOT NULL,
+          currency text NOT NULL,
+          credit_recovery_checkout jsonb,
+          metadata jsonb
         );
       `);
       createdTables.push('invoice_payment_links');
@@ -1104,7 +1115,7 @@ describeDb('AlgaPay Slice S10 / F010 (T004 & T005) — automatic debit confirmat
       const { connectionId, remoteConnectionId } = await connectTenant(tenant);
       const engine = makeEngine();
 
-      // Case 1: Enabled billing_profile_autopay mandate (created after delegation) -> AlgaPay confirmation deferred
+      // A legacy delegation still yields to an enabled direct mandate.
       const clientId = await createClient(db, tenant, 'Direct Mandate Client');
       const profileId = randomUUID();
       await db('client_billing_profiles').insert({
@@ -1116,6 +1127,7 @@ describeDb('AlgaPay Slice S10 / F010 (T004 & T005) — automatic debit confirmat
       });
       const invMandate = await seedAndPublishDelegatedInvoice(tenant, connectionId, {
         totalAmount: 10_000,
+        skipAutoApply: true,
         clientId,
         billingProfileId: profileId,
       });
@@ -1136,43 +1148,50 @@ describeDb('AlgaPay Slice S10 / F010 (T004 & T005) — automatic debit confirmat
       await engine.dispatchOutbox(tenant, connectionId, { limit: 10 });
       expect(await findRemotePaymentsForRequest(invMandate.remoteRequestId)).toHaveLength(0);
 
-      // Case 2: Open invoice_autopay_attempts (`scheduled`) -> AlgaPay confirmation deferred
-      const invAttempt = await seedAndPublishDelegatedInvoice(tenant, connectionId, { totalAmount: 10_500 });
-      await db('invoice_autopay_attempts').insert({
-        tenant,
-        attempt_id: randomUUID(),
-        invoice_id: invAttempt.invoiceId,
-        status: 'scheduled',
-      });
-      const { attempt: directAtt } = await control('algapay/actions/request-confirmation', {
-        connectionId: remoteConnectionId,
-        requestId: invAttempt.remoteRequestId,
-      });
-      await engine.pollEvents(tenant, connectionId);
-      expect(
-        await db('algapay_attempt_reservations').where({ tenant, attempt_ref: directAtt.attempt_id }),
-      ).toHaveLength(0);
-      await engine.dispatchOutbox(tenant, connectionId, { limit: 10 });
-      expect(await findRemotePaymentsForRequest(invAttempt.remoteRequestId)).toHaveLength(0);
+      async function expectDirectActivityBlocksConfirmation(invoiceId: string, remoteRequestId: string) {
+        expect(await db('algapay_invoice_delegations').where({ tenant, invoice_id: invoiceId }).first())
+          .toMatchObject({ coordination_state: { initial_credit_resolved: true } });
+        const { attempt } = await control('algapay/actions/request-confirmation', {
+          connectionId: remoteConnectionId,
+          requestId: remoteRequestId,
+        });
+        await engine.pollEvents(tenant, connectionId);
+        await engine.dispatchOutbox(tenant, connectionId, { limit: 10 });
+        const reservations = await db('algapay_attempt_reservations')
+          .where({ tenant, attempt_ref: attempt.attempt_id });
+        const payments = await findRemotePaymentsForRequest(remoteRequestId);
+        expect.soft({ invoiceId, reservations: reservations.length, payments: payments.length }).toEqual({
+          invoiceId, reservations: 0, payments: 0,
+        });
+      }
 
-      // Case 3: Active invoice_payment_links -> AlgaPay confirmation deferred
-      const invLink = await seedAndPublishDelegatedInvoice(tenant, connectionId, { totalAmount: 11_500 });
-      await db('invoice_payment_links').insert({
-        tenant,
-        link_id: randomUUID(),
-        invoice_id: invLink.invoiceId,
-        status: 'active',
-      });
-      const { attempt: linkAtt } = await control('algapay/actions/request-confirmation', {
-        connectionId: remoteConnectionId,
-        requestId: invLink.remoteRequestId,
-      });
-      await engine.pollEvents(tenant, connectionId);
-      expect(
-        await db('algapay_attempt_reservations').where({ tenant, attempt_ref: linkAtt.attempt_id }),
-      ).toHaveLength(0);
-      await engine.dispatchOutbox(tenant, connectionId, { limit: 10 });
-      expect(await findRemotePaymentsForRequest(invLink.remoteRequestId)).toHaveLength(0);
+      for (const status of ['scheduled', 'processing']) {
+        const invAttempt = await seedAndPublishDelegatedInvoice(tenant, connectionId, { totalAmount: 10_500 });
+        await db('invoice_autopay_attempts').insert({
+          tenant,
+          attempt_id: randomUUID(),
+          invoice_id: invAttempt.invoiceId,
+          status,
+        });
+        await expectDirectActivityBlocksConfirmation(invAttempt.invoiceId, invAttempt.remoteRequestId);
+      }
+
+      for (const status of ['creating', 'active', 'expire_pending', 'completed']) {
+        const invLink = await seedAndPublishDelegatedInvoice(tenant, connectionId, { totalAmount: 11_500 });
+        await db('invoice_payment_links').insert({
+          tenant,
+          link_id: randomUUID(),
+          invoice_id: invLink.invoiceId,
+          external_link_id: `cs_${randomUUID()}`,
+          provider_type: 'stripe',
+          url: 'https://checkout.stripe.com/t004',
+          amount: 11_500,
+          currency: 'USD',
+          status,
+          metadata: status === 'completed' ? { expire_state: 'confirmed', payment_intent: 'pi_unposted_t004' } : {},
+        });
+        await expectDirectActivityBlocksConfirmation(invLink.invoiceId, invLink.remoteRequestId);
+      }
 
       // Case 4: Pure AlgaPay-owned invoice (delegated, no direct mandate/attempt/link) ->
       //   S6 resolves 'algapay' (blocking direct AutopayService), and AlgaPay confirmation approves cleanly!
@@ -1183,7 +1202,7 @@ describeDb('AlgaPay Slice S10 / F010 (T004 & T005) — automatic debit confirmat
         purpose: 'autopay',
         knex: db,
       });
-      expect(ownerRes).toEqual({ owner: 'algapay', reason: 'delegated' });
+      expect(ownerRes).toEqual({ owner: 'algapay', reason: 'delegated', initialCreditResolved: true });
       expect(ownerPermitsDirectAutopay(ownerRes.owner)).toBe(false);
 
       const { attempt: okAtt } = await control('algapay/actions/request-confirmation', {

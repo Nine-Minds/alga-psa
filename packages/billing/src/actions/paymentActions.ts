@@ -229,15 +229,15 @@ async function resolveAlgaPayPaymentLink(
     );
 
   if (!invoice) {
-    // Missing invoice: never serve an AlgaPay link; if delegated, refuse without
-    // falling through to direct Stripe. Non-delegated calls preserve legacy behavior.
+    // Preserve the direct service's existing missing-invoice behavior after an
+    // affirmative ownership lookup.
     const { owner } = await resolveInvoiceCollectionOwner({
       tenantId,
       invoiceId,
       knex,
       skipProviderProbe: true,
     });
-    return owner === 'algapay' ? { handled: true, result: null } : { handled: false };
+    return owner === 'direct' ? { handled: false } : { handled: true, result: null };
   }
 
   // Enforce caller authorization before disclosing any hosted payment link:
@@ -283,9 +283,8 @@ async function resolveAlgaPayPaymentLink(
     knex,
     skipProviderProbe: true,
   });
-  if (owner !== 'algapay') {
-    return { handled: false };
-  }
+  if (owner === 'direct' || owner === 'offline') return { handled: false };
+  if (owner !== 'algapay') return { handled: true, result: null };
   const algaPayEnabled = await isAlgaPayFlagEnabled({
     tenantId,
     userId: options.currentUser?.user_id,

@@ -28,6 +28,7 @@ export async function createServerAlgaPaySyncEngineWithRegistry(
   options?: {
     tenant?: string;
     registry?: AlgaPaySyncHandlerRegistry;
+    recoverInvoiceCredit?: (knex: Knex, tenant: string, now: Date) => Promise<void>;
     externalReferenceResolver?: (delegation: AlgapayInvoiceDelegationRow) => string;
     publishInvoiceDocuments?: (
       trx: Knex.Transaction,
@@ -40,6 +41,7 @@ export async function createServerAlgaPaySyncEngineWithRegistry(
   const { knex } = await createTenantKnex(options?.tenant);
   return new AlgaPaySyncEngine({
     config,
+    recoverInvoiceCredit: options?.recoverInvoiceCredit?.bind(null, knex),
     store: createKnexAlgaPaySyncStore(knex, undefined, {
       publishInvoiceDocuments: options?.publishInvoiceDocuments,
     }),

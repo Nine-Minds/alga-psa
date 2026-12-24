@@ -98,6 +98,10 @@ vi.mock('../../../tenancy/src/lib/portalDomainStatus', () => ({
 }));
 // Use the real portal URL helper (its only dependency, the domain status lookup, is mocked above).
 vi.mock('@alga-psa/tenancy/server', async () => import('../../../tenancy/src/lib/tenantPortalUrl'));
+vi.mock('../services/algapay', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../services/algapay')>(),
+  resolveInitialInvoiceEmailBalance: vi.fn(async () => ({ held: false })),
+}));
 vi.mock('./paymentActions', () => ({
   getPaymentService: mocks.getPaymentService,
   expireInvoicePaymentLinksForTerminalStatus: vi.fn(),

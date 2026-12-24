@@ -168,3 +168,114 @@ export function listPendingInvoicePaymentLinks(
     .where({ invoice_id: invoiceId, status: 'expire_pending' })
     .orderBy('created_at', 'asc');
 }
+
+export const STRIPE_CHECKOUT_CREATING = 'checkout_creating';
+export const STRIPE_CHECKOUT_CREATION_STATES = [STRIPE_CHECKOUT_CREATING, 'creating'];
+
+/** A direct link still owns collection while it might collect or its confirmed payment has yet to post. */
+export function listOutstandingInvoicePaymentLinks(knex: Knex, tenantId: string, invoiceId: string) {
+  const db = tenantDb(knex, tenantId);
+  const postedPayment = db.table('invoice_payments as payment')
+    .where({ 'payment.invoice_id': invoiceId, 'payment.payment_method': 'stripe', 'payment.status': 'completed' })
+    .where('payment.amount', '>', 0)
+    .whereRaw("payment.reference_number = link.metadata->>'payment_intent'")
+    .select('payment.payment_id');
+  return db.table('invoice_payment_links as link')
+    .where({ 'link.invoice_id': invoiceId })
+    .where((query) => query
+      .whereIn('link.status', [...STRIPE_CHECKOUT_CREATION_STATES, 'active', 'expire_pending'])
+      .orWhere((legacy) => legacy
+        .where({ 'link.status': 'cancelled', 'link.provider_type': 'stripe' })
+        .whereRaw("link.metadata->>'replaced' = 'true'"))
+      .orWhere((recovery) => recovery.where('link.provider_type', 'stripe').whereNotNull('link.credit_recovery_checkout'))
+      .orWhere((completed) => completed
+        .where({ 'link.status': 'completed', 'link.provider_type': 'stripe' })
+        .whereRaw("link.metadata->>'expire_state' = 'confirmed'")
+        .where((pending) => pending.whereNotExists(postedPayment)
+          .orWhereExists(unresolvedCompletedCheckoutObservations(knex, tenantId, invoiceId)))));
+}
+
+export const SCHEDULED_CHECKOUT_READ = 'psa.checkout.credit_recovery_read';
+export const CHECKOUT_INTENT_CANCELLED = 'checkout_intent_cancelled';
+export const EXPIRATION_RECEIPT_INTENT = `NULLIF(CASE
+  WHEN jsonb_typeof(event_data #> '{data,object,payment_intent}') = 'string'
+    THEN event_data #>> '{data,object,payment_intent}'
+  WHEN jsonb_typeof(event_data #> '{data,object,payment_intent,id}') = 'string'
+    THEN event_data #>> '{data,object,payment_intent,id}'
+END, '')`;
+
+export function stripeCheckoutReceiptRows(
+  knex: Knex, tenantId: string, invoiceId: string, linkId: string | Knex.Raw, sessionId?: string | Knex.Raw,
+) {
+  // Older signed receipts may omit both link identifiers. They still have to
+  // match the tenant, invoice, and original provider session.
+  const receipts = tenantDb(knex, tenantId).table('payment_webhook_events')
+    .where({ 'payment_webhook_events.provider_type': 'stripe', 'payment_webhook_events.invoice_id': invoiceId })
+    .whereIn('event_type', ['checkout.session.expired', 'checkout.session.completed', SCHEDULED_CHECKOUT_READ])
+    .whereRaw('event_data @> ?::jsonb', [JSON.stringify({
+      data: { object: { metadata: { tenant_id: tenantId, invoice_id: invoiceId } } },
+    })])
+    .whereRaw(`(
+      event_data #> '{data,object,metadata,payment_link_id}' IS NULL
+      OR event_data #>> '{data,object,metadata,payment_link_id}' = ?
+    ) AND (
+      event_data #> '{data,object,metadata,psa_checkout_reservation}' IS NULL
+      OR event_data #>> '{data,object,metadata,psa_checkout_reservation}' = ?
+    )`, [linkId, linkId]);
+  if (sessionId !== undefined) {
+    receipts.whereRaw("event_data #> '{data,object,id}' = to_jsonb(?::text)", [sessionId]);
+  }
+  return receipts;
+}
+
+export function stripeCheckoutIntentReceipts(
+  knex: Knex, tenantId: string, invoiceId: string, linkId: string | Knex.Raw, sessionId: string | Knex.Raw,
+) {
+  // A completed Checkout can still be awaiting async settlement.
+  return stripeCheckoutReceiptRows(knex, tenantId, invoiceId, linkId, sessionId).whereRaw(`(
+    event_type = ?
+    OR (${EXPIRATION_RECEIPT_INTENT} IS NOT NULL AND (
+      (event_type = 'checkout.session.expired' AND event_data #>> '{data,object,status}' = 'expired')
+      OR (event_type = 'checkout.session.completed'
+        AND event_data #>> '{data,object,payment_status}' IN ('paid', 'unpaid'))
+    ))
+  )`, [SCHEDULED_CHECKOUT_READ]);
+}
+
+/** Additional evidence for a confirmed Checkout, correlated with the outer link row. */
+export function unresolvedCompletedCheckoutObservations(knex: Knex, tenantId: string, invoiceId: string) {
+  const intent = EXPIRATION_RECEIPT_INTENT;
+  return stripeCheckoutIntentReceipts(
+    knex, tenantId, invoiceId, knex.raw('link.link_id::text'), knex.ref('link.external_link_id'),
+  )
+    .leftJoin('invoice_payments as posting', function () {
+      this.onVal('posting.tenant', '=', tenantId)
+        .andOnVal('posting.invoice_id', '=', invoiceId)
+        .andOnVal('posting.payment_method', '=', 'stripe')
+        .andOnVal('posting.status', '=', 'completed')
+        .andOnVal('posting.amount', '>', 0)
+        .andOn('posting.reference_number', '=', knex.raw(intent));
+    })
+    .where((evidence) => evidence
+      .where((reading) => reading.whereRaw(`${intent} IS NULL`)
+        .where({ event_type: SCHEDULED_CHECKOUT_READ, processed: false })
+        .whereRaw("processing_status IS DISTINCT FROM 'failed'"))
+      .orWhereRaw(`${intent} IS DISTINCT FROM NULLIF(link.metadata->>'payment_intent', '') AND ${intent} IS NOT NULL`))
+    .groupByRaw(intent)
+    .havingRaw(`count(posting.payment_id) = 0 AND (
+      ${intent} IS NULL
+      OR NOT COALESCE(bool_or(event_type = ? AND event_data->>? = 'true'), false)
+      OR COALESCE(bool_or(event_data #>> '{data,object,payment_status}' = 'paid'), false)
+    )`, [SCHEDULED_CHECKOUT_READ, CHECKOUT_INTENT_CANCELLED])
+    .select(knex.raw('1'));
+}
+
+/** Checkout creation, unresolved expiration, or an observed payment awaiting resolution. */
+export function listUnresolvedStripeCheckoutLinks(knex: Knex, tenantId: string, invoiceId: string) {
+  const receipts = stripeCheckoutIntentReceipts(
+    knex, tenantId, invoiceId, knex.raw('??::text', ['link.link_id']), knex.ref('link.external_link_id'),
+  );
+  return listOutstandingInvoicePaymentLinks(knex, tenantId, invoiceId)
+    .where('link.provider_type', 'stripe')
+    .where((query) => query.whereNot('link.status', 'active').orWhereExists(receipts.select(knex.raw('1'))));
+}

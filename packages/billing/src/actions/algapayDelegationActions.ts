@@ -452,7 +452,7 @@ export const withdrawAlgaPayInvoiceDelegationAction = withAuth(
           connection_id: delegation.connection_id,
           delegation_id: delegation.delegation_id,
         })
-        .whereIn('status', ['pending', 'in_flight'])
+        .whereIn('status', ['pending', 'in_flight', 'held_for_credit'])
         .orderBy('created_at', 'asc');
 
       const prevCoord = normalizeCoordinationState(delegation.coordination_state);
@@ -463,7 +463,7 @@ export const withdrawAlgaPayInvoiceDelegationAction = withAuth(
 
       const publishCommands = openCommands.filter((c) => c.operation === 'payment_request.publish');
       const unsentPublish = publishCommands.find(
-        (c) => c.status === 'pending' && c.attempt_count === 0,
+        (c) => (c.status === 'pending' || c.status === 'held_for_credit') && c.attempt_count === 0,
       );
       const sentOrInFlightPublish = publishCommands.some(
         (c) => c.status === 'in_flight' || c.attempt_count > 0,
@@ -492,15 +492,14 @@ export const withdrawAlgaPayInvoiceDelegationAction = withAuth(
       }
 
       if (delegation.remote_request_id === null && unsentPublish && !sentOrInFlightPublish) {
-        await tenantDb(trx, tenant)
-          .table<AlgapayCommandOutboxRow>('algapay_command_outbox')
-          .where({ connection_id: delegation.connection_id, command_id: unsentPublish.command_id })
-          .update({
+        // Withdrawal stops publication. Keep accepted credit work recoverable.
+        if (unsentPublish.status !== 'held_for_credit') {
+          await syncTx.updateCommand(tenant, delegation.connection_id, unsentPublish.command_id, {
             status: 'cancelled',
             last_error_code: 'withdrawn_before_publish',
             completed_at: now,
-            updated_at: now,
-          } as never);
+          });
+        }
 
         const nextCoord: AlgapayDelegationCoordinationStateJson = {
           ...prevCoord,

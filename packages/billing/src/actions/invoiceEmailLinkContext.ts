@@ -5,6 +5,9 @@
  * `'use server'` files (only async functions may be exported from those).
  */
 
+import type { Knex } from 'knex';
+import { getConnection } from '@alga-psa/db';
+import { resolveInitialInvoiceEmailBalance } from '../services/algapay/invoiceDeliveryService';
 import logger from '@alga-psa/core/logger';
 import { getPaymentService, expireInvoicePaymentLinksForTerminalStatus } from './paymentActions';
 import { resolveInvoiceCollectionOwner } from '../services/invoiceCollectionOwner';
@@ -33,8 +36,11 @@ export interface InvoiceEmailLinkContext {
   portalUrl?: string;
   /** True when the invoice is AlgaPay-owned and its hosted link is still provisioning. */
   paymentLinkPending?: boolean;
-  /** True when an AlgaPay payment (e.g. pending ACH) is already processing, suppressing checkout links. */
+  /** True when an outstanding payment suppresses checkout links. */
   paymentPending?: boolean;
+  verifiedBalanceDueMinor?: number;
+  paidReceiptAmountMinor?: number;
+  deliveryHold?: Extract<Awaited<ReturnType<typeof resolveInitialInvoiceEmailBalance>>, { held: true }>;
   /** Retained for server logging when Checkout link creation fails. */
   paymentError?: Error;
 }
@@ -106,6 +112,15 @@ export async function getInvoiceEmailLinkContext(
     knex: options.knex,
     deps: { getPaymentService },
   });
+
+  if (resolution.initialCreditResolved) {
+    const knex = typeof options.knex === 'function' ? options.knex as Knex : await getConnection();
+    const balance = await resolveInitialInvoiceEmailBalance(knex, tenantId, invoice.invoice_id);
+    if (balance.held === true) return { ...context, paymentPending: true, deliveryHold: balance };
+    context.verifiedBalanceDueMinor = balance.balanceDueMinor;
+    context.paidReceiptAmountMinor = balance.paidReceiptAmountMinor;
+    if (balance.balanceDueMinor === 0) return context;
+  }
 
   if (resolution.owner === 'algapay') {
     if (!(await isAlgaPayFlagEnabled({ tenantId }))) {

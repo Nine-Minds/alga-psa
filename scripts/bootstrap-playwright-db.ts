@@ -207,6 +207,7 @@ async function migrateAndSeed(cfg: DbCfg): Promise<void> {
       // invoice_payment_links, payment_webhook_events, invoice_payments).
       '20251124120000_create_payment_provider_tables.cjs',
       '20251203120000_create_invoice_payments_table.cjs',
+      '20261222150000_track_legacy_checkout_credit_recovery.cjs',
     ]);
 
     await db.migrate.latest({

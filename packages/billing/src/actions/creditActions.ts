@@ -1,6 +1,6 @@
 'use server'
 
-import { tenantDb, withTransaction } from '@alga-psa/db';
+import { registerAfterCommit, tenantDb, withTransaction } from '@alga-psa/db';
 import { auditLog } from '@alga-psa/db';
 import { createTenantKnex } from '@alga-psa/db';
 import { IInvoice, IInvoiceCharge, ITransaction, ICreditTracking } from '@alga-psa/types';
@@ -865,9 +865,11 @@ export async function applyCreditToInvoiceInternal(
          * responsible for any credit:update check on the user-driven path.
          */
         systemPolicy?: boolean;
+        automaticResolution?: { trx: Knex.Transaction; policy: CreditDrawdownPolicy };
     } = {}
 ): Promise<{ appliedAmount: number }> {
-    const { knex } = await createTenantKnex();
+    const resolution = options.automaticResolution;
+    const knex = resolution?.trx ?? (await createTenantKnex()).knex;
     let appliedAmountResult = 0;
 
     let creditNoteAppliedEvents: Array<{
@@ -915,8 +917,8 @@ export async function applyCreditToInvoiceInternal(
         // credit_applied — without the lock both callers observe the same
         // headroom and can jointly exceed the eligible cap. Every entry path
         // (finalize auto-apply, the manual applyCreditToInvoice action, and
-        // the REST services) funnels through this function, which always owns
-        // this transaction, so this is the single serialization point.
+        // the REST services) funnels through this function. For initial
+        // AlgaPay publication, the caller owns the transaction.
         //
         // It also honours the shared lock order every credit writer follows —
         // invoice row first, then credit rows in stable credit_id order — so
@@ -1004,7 +1006,7 @@ export async function applyCreditToInvoiceInternal(
         // clamp itself is deferred until after the cross-currency validation
         // below, so an invoice with no eligible charges cannot silently swallow
         // the explicit currency-mismatch error.
-        const policy = await resolveCreditDrawdownPolicy(trx, tenant, invoiceClientId);
+        const policy = resolution?.policy ?? await resolveCreditDrawdownPolicy(trx, tenant, invoiceClientId);
 
         const creditOrderBy: Array<{ column: string; order: 'asc' | 'desc'; nulls?: 'last' }> =
             policy.applicationOrder === 'oldest_first'
@@ -1047,6 +1049,8 @@ export async function applyCreditToInvoiceInternal(
         let creditEntries = await eligibleCreditEntries.clone().orderBy(creditOrderBy);
 
         if (creditEntries.length === 0) {
+            if (resolution) return;
+
             // Check if there are credits in other currencies
             const otherCurrencyCredits = await tenantScopedTable(trx, tenant, 'credit_tracking')
                 .where({
@@ -1374,52 +1378,62 @@ export async function applyCreditToInvoiceInternal(
         );
     });
 
-    for (const event of creditNoteAppliedEvents) {
-        await publishWorkflowEvent({
-            eventType: 'CREDIT_NOTE_APPLIED',
-            payload: buildCreditNoteAppliedPayload({
-                creditNoteId: event.creditNoteId,
-                invoiceId: event.invoiceId,
-                appliedByUserId: event.appliedByUserId ?? undefined,
-                appliedAt: event.appliedAt,
-                amountApplied: event.amountApplied,
-                currency: event.currency,
-                appliedInvoiceNumber: event.appliedInvoiceNumber,
-                appliedInvoiceStatus: event.appliedInvoiceStatus,
-                appliedInvoiceDateBasis: event.appliedInvoiceDateBasis,
-                appliedServicePeriodStart: event.appliedServicePeriodStart,
-                appliedServicePeriodEnd: event.appliedServicePeriodEnd,
-            }),
-            ctx: {
-                tenantId: tenant,
-                occurredAt: event.appliedAt,
-                actor: event.appliedByUserId
-                    ? { actorType: 'USER', actorUserId: event.appliedByUserId }
-                    : { actorType: 'SYSTEM' },
-            },
-            idempotencyKey: event.idempotencyKey,
-        });
-    }
+    async function afterCommit() {
+        for (const event of creditNoteAppliedEvents) {
+            await publishWorkflowEvent({
+                eventType: 'CREDIT_NOTE_APPLIED',
+                payload: buildCreditNoteAppliedPayload({
+                    creditNoteId: event.creditNoteId,
+                    invoiceId: event.invoiceId,
+                    appliedByUserId: event.appliedByUserId ?? undefined,
+                    appliedAt: event.appliedAt,
+                    amountApplied: event.amountApplied,
+                    currency: event.currency,
+                    appliedInvoiceNumber: event.appliedInvoiceNumber,
+                    appliedInvoiceStatus: event.appliedInvoiceStatus,
+                    appliedInvoiceDateBasis: event.appliedInvoiceDateBasis,
+                    appliedServicePeriodStart: event.appliedServicePeriodStart,
+                    appliedServicePeriodEnd: event.appliedServicePeriodEnd,
+                }),
+                ctx: {
+                    tenantId: tenant,
+                    occurredAt: event.appliedAt,
+                    actor: event.appliedByUserId
+                        ? { actorType: 'USER', actorUserId: event.appliedByUserId }
+                        : { actorType: 'SYSTEM' },
+                },
+                idempotencyKey: event.idempotencyKey,
+            });
+        }
 
-    // Fire-and-forget: enqueue apply_credit ops for QBO. Never throw — applyCreditToInvoice
-    // must succeed even if the accounting sync enqueue fails.
-    //
-    // The enqueue derives strictly from the in-transaction decision: it fires
-    // exactly when that decision said yes (and uses the realm it pinned), and
-    // never when it said no — a config or permission change after the credit
-    // transaction commits cannot resurrect or cancel the enqueue.
-    if (creditSyncDecision.shouldEnqueue) {
-        for (const op of creditSyncOps) {
-            const { knex: syncKnex } = await createTenantKnex();
-            void enqueueCreditApplication(syncKnex, tenant, op, creditSyncDecision);
+        // Fire-and-forget: enqueue apply_credit ops for QBO. Never throw — applyCreditToInvoice
+        // must succeed even if the accounting sync enqueue fails.
+        //
+        // The enqueue derives strictly from the in-transaction decision: it fires
+        // exactly when that decision said yes (and uses the realm it pinned), and
+        // never when it said no — a config or permission change after the credit
+        // transaction commits cannot resurrect or cancel the enqueue.
+        if (creditSyncDecision.shouldEnqueue) {
+            for (const op of creditSyncOps) {
+                const { knex: syncKnex } = await createTenantKnex();
+                void enqueueCreditApplication(syncKnex, tenant, op, creditSyncDecision);
+            }
+        }
+
+        // System-policy callers (finalize auto-apply) have no UI wrapper to do this:
+        // retire active Checkout links so a customer cannot pay the pre-credit
+        // amount through an old link. Best-effort; the helper never throws.
+        if (options.systemPolicy && appliedAmountResult > 0) {
+            await reconcileInvoicePaymentLinksAfterCredit(tenant, invoiceId);
         }
     }
 
-    // System-policy callers (finalize auto-apply) have no UI wrapper to do this:
-    // retire active Checkout links so a customer cannot pay the pre-credit
-    // amount through an old link. Best-effort; the helper never throws.
-    if (options.systemPolicy && appliedAmountResult > 0) {
-        await reconcileInvoicePaymentLinksAfterCredit(tenant, invoiceId);
+    if (resolution) {
+        if (appliedAmountResult > 0) {
+            registerAfterCommit(resolution.trx, afterCommit, 'AlgaPay automatic credit application');
+        }
+    } else {
+        await afterCommit();
     }
 
     return { appliedAmount: appliedAmountResult };

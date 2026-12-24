@@ -96,6 +96,7 @@
     }
   },
   "stepHistory": {
+    "bankPaymentPending": "Email skipped because a bank payment is pending.",
     "title": "Job steps",
     "labels": {
       "processed": "Processed:",

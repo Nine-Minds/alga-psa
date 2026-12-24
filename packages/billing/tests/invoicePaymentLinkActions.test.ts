@@ -26,7 +26,19 @@ vi.mock('@alga-psa/db', () => ({
   tenantDb: (_knex: unknown, tenant: string) => ({
     table: (name: string) => {
       mocks.tenantFilter(tenant, name);
-      return { where: () => ({ first: async () => mocks.invoice }) };
+      const query = {
+        where: () => query,
+        whereIn: () => query,
+        whereRaw: () => query,
+        select: () => query,
+        limit: () => query,
+        as: () => query,
+        first: async () => {
+          if (name === 'algapay_invoice_delegations as d') return mocks.delegation;
+          return name === 'invoices' ? mocks.invoice : undefined;
+        },
+      };
+      return query;
     },
   }),
 }));

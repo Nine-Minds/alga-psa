@@ -53,6 +53,7 @@ vi.mock('@alga-psa/db', () => ({
     table: (name: string) => {
       const firstResult = async () => {
         if (name === 'invoices') return state.invoice;
+        if (name === 'algapay_invoice_delegations as d') return state.delegation;
         if (name === 'contacts') {
           return state.contactClientId ? { client_id: state.contactClientId } : undefined;
         }
@@ -61,10 +62,15 @@ vi.mock('@alga-psa/db', () => ({
       const query: any = {
         where: () => query,
         whereIn: () => ({ first: async () => undefined }),
+        whereRaw: () => query,
+        limit: () => query,
+        as: () => query,
         select: () =>
-          name.startsWith('client_portal_user_billing_profiles')
-            ? Promise.resolve([])
-            : { first: firstResult },
+          name === 'algapay_command_outbox as c'
+            ? query
+            : name.startsWith('client_portal_user_billing_profiles')
+              ? Promise.resolve([])
+              : { first: firstResult },
         first: firstResult,
       };
       return query;

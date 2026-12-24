@@ -71,6 +71,30 @@ function makeBuilder(table: string) {
       predicates.push((row) => values.includes(row[column]));
       return builder;
     },
+    matchingRows: matched,
+    whereNotExists(query: { matchingRows: () => Row[] }) {
+      predicates.push(() => query.matchingRows().length === 0);
+      return builder;
+    },
+    whereRaw(expression: string, [intent]: [string?] = []) {
+      if (table === 'payment_webhook_events' && rows(table).every((row) => !row.event_data?.data?.object)) {
+        // Synthetic events here have no provider payload. Exercise receipt
+        // matching against the actual JSONB in the migrated PostgreSQL suite.
+        if (expression === 'event_data @> ?::jsonb') predicates.push(() => false);
+        return builder;
+      }
+      if (expression !== "(metadata->>'payment_intent' IS NULL OR metadata->>'payment_intent' = ?)") {
+        throw new Error(`Unexpected SQL predicate: ${expression}`);
+      }
+      predicates.push((row) => row.metadata?.payment_intent == null || row.metadata.payment_intent === intent);
+      return builder;
+    },
+    havingRaw() {
+      if (table !== 'payment_webhook_events' || matched().length) {
+        throw new Error('Receipt aggregation requires the migrated PostgreSQL fixture');
+      }
+      return builder;
+    },
     select: () => builder,
     orderBy: () => builder,
     forUpdate: () => builder,
@@ -118,6 +142,7 @@ function makeBuilder(table: string) {
 
 const knexStub = vi.hoisted(() => ({
   fn: { now: () => 'now()' },
+  raw: (_sql: string, [paymentIntent]: [string?] = []) => ({ expire_state: 'confirmed', payment_intent: paymentIntent }),
 }));
 
 vi.mock('@alga-psa/db', () => ({
@@ -153,10 +178,14 @@ const recordExternalPayment = vi.hoisted(() => vi.fn(async (_knex: unknown, _ten
 }));
 
 vi.mock('@alga-psa/billing/services/accountingSync/recordExternalPayment', () => ({ recordExternalPayment }));
-vi.mock('@alga-psa/billing/services/accountingSync/invoiceTerminalStatusHandlers', () => ({
+vi.mock('@alga-psa/billing/services/accountingSync/invoiceTerminalStatusHandlers', async (importOriginal) => ({
+  ...await importOriginal(),
   registerInvoiceTerminalStatusHandler: vi.fn(),
   listActiveInvoicePaymentLinks: vi.fn(async () => []),
   listPendingInvoicePaymentLinks: vi.fn(async () => []),
+}));
+vi.mock('@alga-psa/billing/services/invoiceCollectionOwner', () => ({
+  resolveInvoiceCollectionOwner: vi.fn(async () => ({ owner: 'direct', reason: 'pinned-direct', initialCreditResolved: true })),
 }));
 vi.mock('@alga-psa/billing/services/invoiceBillingRecipientService', () => ({
   resolveInvoiceBillingRecipient: vi.fn(async () => null),
@@ -214,7 +243,8 @@ describe('PaymentService webhook idempotency across the Stripe event pair', () =
       payment_webhook_events: [],
       invoice_payments: [],
       invoice_payment_links: [
-        { invoice_id: INVOICE, status: 'active', payment_link_id: 'link-1' },
+        { link_id: 'link-1', invoice_id: INVOICE, provider_type: 'stripe', status: 'active', external_link_id: 'cs_live_1' },
+        { link_id: 'link-2', invoice_id: INVOICE, provider_type: 'stripe', status: 'active', external_link_id: 'cs_live_2' },
       ],
       invoices: [
         {
@@ -246,8 +276,9 @@ describe('PaymentService webhook idempotency across the Stripe event pair', () =
     // The duplicate never reaches the AR landing at all.
     expect(recordExternalPayment).toHaveBeenCalledTimes(1);
     expect(webhookRow('evt_cs')).toMatchObject({ processed: true, processing_status: 'completed' });
-    // handleCheckoutCompleted still retires the link on the duplicate path.
+    // The sibling event completes only its own Checkout Session.
     expect(store.tables.invoice_payment_links[0].status).toBe('completed');
+    expect(store.tables.invoice_payment_links[1].status).toBe('active');
   });
 
   it('records once in the reverse order (checkout.session.completed first)', async () => {
@@ -260,6 +291,12 @@ describe('PaymentService webhook idempotency across the Stripe event pair', () =
     expect(paymentRows()).toHaveLength(1);
     expect(recordExternalPayment).toHaveBeenCalledTimes(1);
     expect(webhookRow('evt_pi')).toMatchObject({ processed: true, processing_status: 'completed' });
+  });
+
+  it('preserves active links when a completion has no session ID', async () => {
+    expect(await service.processWebhookEvent(checkoutSessionCompleted({ externalLinkId: undefined })))
+      .toMatchObject({ success: true, paymentRecorded: true });
+    expect(store.tables.invoice_payment_links.map((link) => link.status)).toEqual(['active', 'active']);
   });
 
   it('ignores a same-reference refund row when deciding the payment already landed', async () => {

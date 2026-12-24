@@ -15,7 +15,8 @@
  */
 
 export function isEnterpriseBuild(): boolean {
-  return process.env.EDITION === 'ee' || process.env.NEXT_PUBLIC_EDITION === 'enterprise';
+  const edition = process.env.EDITION;
+  return edition === 'ee' || edition === 'enterprise' || process.env.NEXT_PUBLIC_EDITION === 'enterprise';
 }
 
 /**

@@ -96,6 +96,7 @@
     }
   },
   "stepHistory": {
+    "bankPaymentPending": "Die E-Mail wurde wegen einer ausstehenden Bankzahlung nicht gesendet.",
     "title": "Arbeitsschritte",
     "labels": {
       "processed": "Verarbeitet:",

@@ -1,4 +1,8 @@
 import { randomUUID } from 'node:crypto';
+import { createElement } from 'react';
+import { NextRequest } from 'next/server';
+import Stripe from 'stripe';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { EmulatorHost } from '@alga-psa/emulator-host';
@@ -10,20 +14,60 @@ import {
   type PaymentRequest,
 } from '@alga-psa/shared/lib/algapay';
 import { featureFlags } from '@alga-psa/core/server';
-import { destroyTenantConnection, type AlgapayPreferencesJson } from '@alga-psa/db';
+import { destroyAdminConnection, destroyTenantConnection, type AlgapayPreferencesJson } from '@alga-psa/db';
+import { getJobProgressAction } from '@alga-psa/jobs/actions/job-actions/getJobProgressAction';
+import JobStepHistory from '@alga-psa/jobs/components/monitoring/JobStepHistory';
+import type { PaymentDetails } from '@alga-psa/types';
 
 const testRuntime = vi.hoisted(() => ({
   tenant: '',
   userId: '',
   db: null as Knex | null,
+  afterInvoiceRead: undefined as (() => Promise<void>) | undefined,
   sentEmails: [] as Array<Record<string, any>>,
-  sendEmailBehavior: vi.fn(async (_params: any) => ({
+  sendEmailBehavior: vi.fn(async (_params: any): Promise<{
+    success: boolean; queued: boolean; providerMessageId?: string; error?: string;
+  }> => ({
     success: true,
     queued: false,
     providerMessageId: `re_msg_${Math.random().toString(36).slice(2, 10)}`,
   })),
   pdfGeneratedFor: [] as string[],
+  useRealJobService: false,
   recipientLocaleByEmail: new Map<string, string>(),
+}));
+
+const stripe = vi.hoisted(() => ({
+  lookup: vi.fn<(id: string) => Promise<PaymentDetails | null>>(),
+  verifiedUnused: vi.fn<(id: string) => Promise<PaymentDetails | null>>(),
+  expire: vi.fn(),
+  reconcileReservation: vi.fn(),
+}));
+
+vi.mock('@enterprise/lib/payments', async () => ({
+  PaymentService: (await import('../../../../ee/server/src/lib/payments/PaymentService')).PaymentService,
+  createStripePaymentProvider: (await import('../../../../ee/server/src/lib/payments/StripePaymentProvider')).createStripePaymentProvider,
+}));
+
+vi.mock('../../../../ee/server/src/lib/payments/StripePaymentProvider', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../../ee/server/src/lib/payments/StripePaymentProvider')>();
+  const { StripePaymentProvider } = actual;
+  return {
+    ...actual,
+    createStripePaymentProvider: () => ({
+      parseWebhookEvent: StripePaymentProvider.prototype.parseWebhookEvent,
+      providerType: 'stripe',
+      getPaymentLinkStatus: stripe.lookup,
+      getVerifiedUnusedCheckout: stripe.verifiedUnused,
+      expirePaymentLink: stripe.expire,
+      submitReservedCheckout: stripe.reconcileReservation,
+    }),
+  };
+});
+
+vi.mock('@alga-psa/event-bus/publishers', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@alga-psa/event-bus/publishers')>(),
+  publishWorkflowEvent: vi.fn(async () => undefined),
 }));
 
 vi.mock('@alga-psa/auth', () => ({
@@ -66,15 +110,21 @@ vi.mock('@alga-psa/notifications/notifications/emailLocaleResolver', () => ({
   getTenantDefaultLocale: vi.fn(async () => 'en'),
 }));
 
-vi.mock('server/src/services/job.service', () => ({
-  JobService: {
-    create: vi.fn(async () => ({
-      createJobDetail: vi.fn(async () => randomUUID()),
-      updateJobDetailRecord: vi.fn(async () => undefined),
-      updateJobStatus: vi.fn(async () => undefined),
-    })),
-  },
-}));
+vi.mock('server/src/services/job.service', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('server/src/services/job.service')>();
+  return {
+    JobService: {
+      create: vi.fn(async () => testRuntime.useRealJobService
+        ? new actual.JobService({} as never)
+        : {
+            getJobDetails: vi.fn(async () => []),
+            createJobDetail: vi.fn(async () => randomUUID()),
+            updateJobDetailRecord: vi.fn(async () => undefined),
+            updateJobStatus: vi.fn(async () => undefined),
+          }),
+    },
+  };
+});
 
 vi.mock('@alga-psa/billing/services/pdfGenerationService', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@alga-psa/billing/services/pdfGenerationService')>();
@@ -124,6 +174,9 @@ vi.mock('@alga-psa/billing/actions/invoiceQueries', async (importOriginal) => {
         .where({ tenant: testRuntime.tenant, invoice_id: invoiceId })
         .first();
       if (!row) return null;
+      const afterRead = testRuntime.afterInvoiceRead;
+      testRuntime.afterInvoiceRead = undefined;
+      await afterRead?.();
       return {
         ...row,
         currencyCode: row.currency_code || 'USD',
@@ -142,6 +195,7 @@ import {
   createAlgaPaySyncHandlerRegistry,
   createKnexAlgaPayConnectionStore,
   createKnexAlgaPaySyncStore,
+  recoverAlgaPayInvoiceCredit,
   registerAlgaPayDeliveryHandlers,
   registerAlgaPayPublishHandlers,
   reportLocalInvoiceDeliveryStatus,
@@ -149,9 +203,12 @@ import {
   type AlgaPaySecretStore,
   type AlgaPayServerConfig,
 } from '@alga-psa/billing/services/algapay';
+import { resolveInvoiceCollectionOwner } from '@alga-psa/billing/services/invoiceCollectionOwner';
 import { finalizeInvoiceWithKnex } from '@alga-psa/billing/actions/invoiceModification';
+import { getInvoicePaymentLinkAction } from '@alga-psa/billing/actions/invoicePaymentLinkActions';
 import { sendInvoiceEmailAction } from '@alga-psa/billing/actions/invoiceJobActions';
 import { InvoiceEmailHandler, type InvoiceEmailJobData } from 'server/src/lib/jobs/handlers/invoiceEmailHandler';
+import { interruptStripeCheckoutRead, loseStripeCheckoutReadOwner } from '../../../test-utils/interruptStripeCheckoutRead';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 import { describeWithDb } from '../../../test-utils/requireDb';
 import { readAlgaPayPollHandle } from '../../../test-utils/algapay';
@@ -361,6 +418,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
       secrets: secrets.store,
       config: CONFIG,
       registry,
+      recoverInvoiceCredit: (tenant, now) => recoverAlgaPayInvoiceCredit(db, tenant, now),
       clock: () => host.clock.now(),
       rng: () => 0.5,
       clientFactory: makeClientFactory(),
@@ -449,11 +507,14 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
   }, 180_000);
 
   beforeEach(async () => {
+    stripe.verifiedUnused.mockReset().mockResolvedValue(null);
     host.clock.resetOffset();
+    stripe.expire.mockReset();
     featureFlags.clearCache();
     featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, true);
     testRuntime.sentEmails = [];
     testRuntime.pdfGeneratedFor = [];
+    testRuntime.useRealJobService = false;
     testRuntime.recipientLocaleByEmail.clear();
     testRuntime.sendEmailBehavior.mockReset();
     testRuntime.sendEmailBehavior.mockImplementation(async () => ({
@@ -475,6 +536,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     setAlgaPayDeliveryRuntimeOverride(null);
     featureFlags.clearOverride(ALGAPAY_FEATURE_FLAG);
     featureFlags.clearCache();
+    await destroyAdminConnection();
     await destroyTenantConnection().catch(() => undefined);
     if (host) await host.stop().catch(() => undefined);
     if (db) await db.destroy().catch(() => undefined);
@@ -504,6 +566,1265 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
       await admin.destroy();
     }
   }, 60_000);
+
+  it.each([
+    'deliver', 'bank pending', 'delivery failure', 'legacy unpaid', 'legacy partial payment', 'legacy full payment',
+    'legacy live Checkout read', 'active live Checkout read',
+    'legacy live Checkout read with conflicting completion', 'active live Checkout read with conflicting completion',
+    'active completed unpaid Checkout', 'active completed unpaid Checkout then paid',
+    'active completed unpaid Checkout with receipt fallback',
+    'active completed unpaid Checkout with receipt fallback then paid',
+    'legacy completed unpaid Checkout with receipt fallback',
+    'legacy completed unpaid Checkout with receipt fallback then paid',
+    'interrupted completed paid Checkout then paid',
+    'legacy abandoned read', 'active abandoned read',
+    'legacy abandoned read with pending completion', 'active abandoned read with pending completion',
+    'interrupted provider expiration then canceled', 'interrupted provider expiration then paid',
+    'interrupted provider expiration then fully paid', 'provider expiration interrupted before I/O',
+    'active delivery hold then paid', 'active delivery hold then fully paid',
+    'legacy status first then canceled', 'legacy status first then paid', 'legacy status first then fully paid',
+    'legacy interrupted webhook lookup then canceled', 'legacy interrupted webhook lookup then paid',
+    'legacy interrupted webhook lookup then fully paid',
+    'creation interrupted lookup then canceled', 'creation interrupted lookup then paid',
+    'creation interrupted lookup then fully paid',
+    'creation failed receipt promotion then paid', 'creation failed receipt promotion then fully paid',
+    'creation failed nested receipt insert then canceled', 'creation failed nested receipt insert then paid',
+    'creation failed nested receipt insert then fully paid', 'creation failed nested receipt insert and parent promotion then paid',
+    'signed unpaid expiration lookup then canceled', 'signed unpaid expiration lookup then paid',
+    'signed unpaid expiration lookup then fully paid', 'signed expiration interrupted before provider lookup',
+    'signed expiration interrupted at legacy receipt ownership', 'signed expiration interrupted at tenant receipt ownership',
+    'signed expiration interrupted at legacy marker acknowledgement', 'signed expiration interrupted at tenant marker acknowledgement',
+    'signed expiration interrupted at legacy owner loss', 'signed expiration interrupted at tenant owner loss',
+    'signed expiration interrupted at legacy owner loss with later payment',
+    'signed expiration interrupted at tenant owner loss with later payment',
+    'signed expiration interrupted at legacy second lookup then canceled',
+    'signed expiration interrupted at tenant second lookup then paid',
+    'signed expiration interrupted at tenant second lookup then fully paid',
+    'signed expiration interrupted at legacy exact cancellation in history',
+    'signed expiration interrupted at tenant exact cancellation in history',
+    'signed expiration interrupted at legacy cancellation in history with a same-page conflict',
+    'signed expiration interrupted at tenant cancellation in history with a same-page conflict',
+    'signed expiration interrupted at legacy cancellation in history with a subsequent-page conflict',
+    'signed expiration interrupted at tenant cancellation in history with a subsequent-page conflict',
+  ])(
+    'T022 clears the original email hold after credit recovery (%s)', async (scenario) => {
+    const tenant = await createTenant(db, 'T022 Local Reminder');
+    const userId = await seedTenantUser(tenant);
+    testRuntime.tenant = tenant;
+    testRuntime.userId = userId;
+    await seedLocalSmtpSender(tenant);
+    const { connectionId, remoteConnectionId } = await connectTenant(tenant, { card: true });
+    const legacy = scenario.startsWith('legacy');
+    const legacyStatus = scenario.startsWith('legacy status first');
+    const legacyLookup = scenario.startsWith('legacy interrupted webhook lookup');
+    const creationPromotion = scenario.startsWith('creation failed receipt promotion');
+    const nestedInsertFailure = scenario.startsWith('creation failed nested receipt insert');
+    const parentPromotionFailure = nestedInsertFailure && scenario.includes('parent promotion');
+    const creationLookup = creationPromotion || nestedInsertFailure || scenario.startsWith('creation interrupted lookup');
+    const interruptedSignedRead = scenario.startsWith('signed expiration interrupted');
+    const secondLookupPayment = scenario.includes('second lookup');
+    const cancellationInHistory = scenario.includes('cancellation in history');
+    const signedLookup = scenario.startsWith('signed unpaid expiration lookup');
+    const signedExpiration = signedLookup || interruptedSignedRead;
+    const liveRead = scenario.includes('live Checkout read');
+    const conflictingCompletion = scenario.endsWith('conflicting completion');
+    const completedUnpaid = scenario.includes('completed unpaid Checkout');
+    const interruptedPaidRead = scenario.startsWith('interrupted completed paid Checkout');
+    const receiptFallback = scenario.includes('receipt fallback');
+    const abandonedRead = scenario.includes('abandoned read');
+    const pendingCompletion = scenario.endsWith('pending completion');
+    const interruptedExpiration = scenario.startsWith('interrupted provider expiration');
+    const beforeExpirationIO = scenario === 'provider expiration interrupted before I/O';
+    const activeDeliveryHold = scenario.startsWith('active delivery hold');
+    const paid = scenario.endsWith('fully paid') ? (activeDeliveryHold ? 45_000 : 50_000)
+      : scenario === 'legacy full payment' ? 50_000
+      : scenario === 'legacy partial payment' || (legacy && pendingCompletion) || scenario.endsWith('then paid') ? 15_000 : 0;
+    const { invoiceId, clientId, invoiceNumber } = await seedDraftInvoice(tenant, {
+      billingEmail: 'credit-reminder@example.test',
+      totalAmount: 50_000,
+    });
+    await db('invoice_charges').insert({
+      tenant, invoice_id: invoiceId, description: 'Managed services', quantity: 1,
+      unit_price: 50_000, total_price: 50_000, net_amount: 50_000, tax_rate: 0, is_manual: true,
+    });
+    const transactionId = randomUUID();
+    await db('transactions').insert({
+      tenant, transaction_id: transactionId, client_id: clientId, amount: 5_000,
+      type: 'credit_issuance', status: 'completed', description: 'Synthetic account credit', currency_code: 'USD',
+    });
+    await db('credit_tracking').insert({
+      tenant, credit_id: randomUUID(), client_id: clientId, transaction_id: transactionId,
+      amount: 5_000, remaining_amount: 5_000, currency_code: 'USD', is_expired: false,
+    });
+
+    await db.transaction((trx) => finalizeInvoiceWithKnex(invoiceId, trx, tenant, null));
+    expect(await db('algapay_command_outbox').where({ tenant }).first()).toMatchObject({
+      status: 'held_for_credit',
+    });
+    const held = await sendInvoiceEmailAction([invoiceId], undefined, undefined, { deliveryMode: 'local' });
+    expect(held).toMatchObject({
+      results: [{ success: false, reason: 'algapay-credit-resolution-pending' }],
+    });
+    // Nonpayment delivery still renders an amount in the existing templates.
+    const nonpayment = await sendInvoiceEmailAction([invoiceId], undefined, undefined, { deliveryMode: 'nonpayment' });
+    expect(nonpayment).toMatchObject({
+      results: [{ success: false, reason: 'algapay-credit-resolution-pending' }],
+    });
+    featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+    try {
+      expect(await sendInvoiceEmailAction([invoiceId])).toMatchObject({
+        results: [{ success: false, reason: 'algapay-credit-resolution-pending' }],
+      });
+    } finally {
+      featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, true);
+    }
+    expect(testRuntime.sentEmails).toHaveLength(0);
+    expect(testRuntime.pdfGeneratedFor).toHaveLength(0);
+    expect(await db('algapay_delivery_records').where({ tenant })).toHaveLength(0);
+
+    // Deliver the unrelated invoice before the job encounters the credit hold.
+    const unrelated = await seedDraftInvoice(tenant, {
+      billingEmail: 'unrelated@example.test',
+      algapayPreferences: { enabled: false },
+    });
+    await finalizeInvoiceWithKnex(unrelated.invoiceId, db, tenant, null);
+    const job = buildJobData(tenant, userId, [unrelated.invoiceId, invoiceId], {
+      deliveryMode: 'local', isResend: true,
+    });
+    await db('jobs').insert({
+      tenant, job_id: job.jobServiceId, user_id: userId, type: 'invoice_email', status: 'processing',
+    });
+    testRuntime.useRealJobService = true;
+    await expect(InvoiceEmailHandler.handle('pg-t022-batch', job)).rejects
+      .toThrow(`Delivery for Invoice #${invoiceNumber} is delayed. Automatic credit is still being resolved`);
+    expect(testRuntime.sentEmails.map((email) => email.entityId)).toEqual([unrelated.invoiceId]);
+    expect(testRuntime.pdfGeneratedFor).toEqual([unrelated.invoiceId]);
+    const delayedDetail = () => db('job_details').where({
+      tenant, job_id: job.jobServiceId, step_name: `Email ${invoiceId}`,
+    });
+    const delay = await delayedDetail().first();
+    expect(delay).toMatchObject({
+      status: 'pending',
+      metadata: {
+        invoiceId, invoiceNumber, deliveryDelayReason: 'algapay-credit-resolution-pending',
+        details: expect.stringContaining(`Delivery for Invoice #${invoiceNumber} is delayed. Automatic credit`),
+      },
+    });
+    const getMonitoredHistory = async () => {
+      const progress = await getJobProgressAction(job.jobServiceId);
+      if (!('details' in progress)) throw new Error('Expected job progress for the invoice email batch');
+      return {
+        steps: progress.details,
+        html: renderToStaticMarkup(createElement(JobStepHistory, { steps: progress.details })),
+      };
+    };
+    const delayText = `Delivery for Invoice #${invoiceNumber} is delayed. Automatic credit is still being resolved`;
+    const heldHistory = await getMonitoredHistory();
+    expect(heldHistory.html).toContain(delayText);
+    expect(heldHistory.steps.find((step) => step.id === delay.detail_id)?.metadata).toEqual({
+      deliveryDelayMessage: expect.stringContaining(delayText),
+      deliveryDelayReason: 'algapay-credit-resolution-pending',
+    });
+    testRuntime.tenant = await createTenant(db, 'T022 Other Job Monitor Tenant');
+    try {
+      expect(await getJobProgressAction(job.jobServiceId)).not.toHaveProperty('details');
+    } finally {
+      testRuntime.tenant = tenant;
+    }
+
+    expect(await db('job_details').where({
+      tenant, job_id: job.jobServiceId, step_name: `Email ${unrelated.invoiceId}`, status: 'completed',
+    }).first()).toBeDefined();
+    expect(await db('jobs').where({ tenant, job_id: job.jobServiceId }).first()).toMatchObject({
+      metadata: { initialCreditDeliveryHold: true },
+    });
+    featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+    await expect(InvoiceEmailHandler.handle('pg-t022-batch', job)).rejects
+      .toThrow(`Delivery for Invoice #${invoiceNumber} is delayed. Automatic credit is still being resolved`);
+    expect(testRuntime.sentEmails.map((email) => email.entityId)).toEqual([unrelated.invoiceId]);
+
+    expect(await delayedDetail()).toEqual([expect.objectContaining({
+      detail_id: delay.detail_id, status: 'pending', metadata: delay.metadata,
+    })]);
+    expect((await getMonitoredHistory()).html).toContain(delayText);
+
+    if (legacy || abandonedRead || liveRead || completedUnpaid || interruptedPaidRead || interruptedExpiration || beforeExpirationIO || activeDeliveryHold || creationLookup || signedExpiration) {
+      vi.stubEnv('EDITION', 'enterprise');
+      try {
+        const migration = await import('../../../../ee/server/migrations/20251124120000_create_payment_provider_tables.cjs');
+        const recoveryMigration = await import('../../../../ee/server/migrations/20261222150000_track_legacy_checkout_credit_recovery.cjs');
+        await migration.up(db);
+        await recoveryMigration.up(db);
+        const { PaymentService } = await import('../../../../ee/server/src/lib/payments/PaymentService');
+        await db('payment_provider_configs').insert({ tenant, provider_type: 'stripe', is_enabled: true });
+        const sessionId = `cs_${randomUUID()}`;
+        const intentId = `pi_${randomUUID()}`;
+        const linkId = randomUUID();
+        const link = () => db('invoice_payment_links').where({ tenant, link_id: linkId }).first();
+        const delegation = () => db('algapay_invoice_delegations').where({ tenant, invoice_id: invoiceId });
+        if (activeDeliveryHold) {
+          const autopayMigration = await import('../../../../ee/server/migrations/20260926091000_create_autopay_tables.cjs');
+          await autopayMigration.up(db);
+          // Seed the same durable direct-release state produced by a recovered direct mandate.
+          await delegation().update({ state: 'withdrawn' });
+          await recoverAlgaPayInvoiceCredit(db, tenant, host.clock.now());
+          await delegation().update({
+            coordination_state: { initial_credit_resolved: true, initial_credit_released_to_direct: true },
+          });
+        }
+        await db('invoice_payment_links').insert({
+          tenant, link_id: linkId, invoice_id: invoiceId, provider_type: 'stripe',
+          external_link_id: sessionId, url: 'https://checkout.stripe.com/t022-delivery',
+          status: legacy ? 'cancelled' : signedExpiration ? 'expire_pending' : 'active',
+          amount: activeDeliveryHold ? 45_000 : abandonedRead || completedUnpaid || interruptedExpiration || legacyStatus || signedExpiration ? 50_000 : paid || 50_000, currency: 'USD',
+          expires_at: activeDeliveryHold ? new Date(Date.now() + 3_600_000) : null,
+          metadata: legacy ? { replaced: true } : signedExpiration ? { expire_state: 'awaiting_checkout_outcome' } : {},
+        });
+        const syncDue = async () => {
+          host.clock.advance(60_001);
+          await makeEngine().runTenantSync(tenant);
+        };
+        const requests = async () => (
+          await stateView<Array<PaymentRequest & { connection_id: string }>>('payment-requests')
+        ).filter((request) => request.connection_id === remoteConnectionId);
+        const checkoutMetadata = { tenant_id: tenant, invoice_id: invoiceId, payment_link_id: linkId };
+        const expectDelayed = async () => {
+          await expect(InvoiceEmailHandler.handle('pg-t022-batch', job)).rejects.toThrow(delayText);
+          expect(await delayedDetail()).toEqual([expect.objectContaining({
+            detail_id: delay.detail_id, status: 'pending', metadata: delay.metadata,
+          })]);
+          expect(testRuntime.sentEmails.map((email) => email.entityId)).toEqual([unrelated.invoiceId]);
+          expect(await requests()).toEqual([]);
+          expect(await db('credit_allocations').where({ tenant, invoice_id: invoiceId })).toEqual([]);
+        };
+        vi.stubEnv('NEXT_PUBLIC_EDITION', 'enterprise');
+        const secret = 'whsec_t022_delivery_' + tenant;
+        vi.stubEnv(`TENANT_${tenant}_stripe_payment_webhook_secret`, secret);
+        const { POST } = await import('../../app/api/webhooks/stripe/payments/[tenantId]/route');
+        const deliverCheckoutEvent = async (paymentLinkId: string, pendingIntent?: string) => {
+          const body = JSON.stringify({
+            id: `evt_${randomUUID()}`, object: 'event',
+            type: pendingIntent ? 'checkout.session.completed' : 'checkout.session.expired',
+            data: { object: {
+              id: sessionId, status: pendingIntent ? 'complete' : 'expired',
+              payment_status: 'unpaid', payment_intent: pendingIntent ?? null,
+              amount_total: 50_000, currency: 'usd', metadata: { ...checkoutMetadata, payment_link_id: paymentLinkId },
+            } },
+          });
+          const signature = Stripe.webhooks.generateTestHeaderString({ payload: body, secret });
+          if (scenario.startsWith('signed expiration interrupted at legacy')) {
+            const { POST: legacyPost } = await import('../../app/api/webhooks/stripe/payments/route');
+            return legacyPost(new NextRequest('http://localhost/api/webhooks/stripe/payments', {
+              method: 'POST', body, headers: { 'stripe-signature': signature },
+            }));
+          }
+          return POST(new NextRequest(`http://localhost/api/webhooks/stripe/payments/${tenant}`, {
+            method: 'POST', body,
+            headers: { 'stripe-signature': signature },
+          }), { params: Promise.resolve({ tenantId: tenant }) });
+        };
+        if (interruptedSignedRead) {
+          featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, true);
+          const service = await PaymentService.create(tenant);
+          const { knex: receiptKnex } = service as unknown as { knex: Knex };
+          const markerInterrupted = secondLookupPayment || cancellationInHistory || scenario.endsWith('marker acknowledgement');
+          const ownerLost = scenario.includes('owner loss');
+          stripe.lookup.mockReset();
+          const deliver = () => deliverCheckoutEvent(linkId);
+          const response = ownerLost
+            ? await loseStripeCheckoutReadOwner(db, receiptKnex, deliver)
+            : await interruptStripeCheckoutRead(receiptKnex, deliver, markerInterrupted ? 'marker acknowledgement'
+              : scenario.endsWith('receipt ownership') ? 'ownership' : 'reservation');
+          expect(response.status).toBe(503);
+          expect(stripe.lookup).not.toHaveBeenCalled();
+          expect(stripe.verifiedUnused).not.toHaveBeenCalled();
+          const reads = db('payment_webhook_events').where({
+            tenant, invoice_id: invoiceId, event_type: 'psa.checkout.credit_recovery_read',
+          });
+          const reservations = await reads.clone();
+          expect(reservations).toMatchObject([{ processed: false, processing_status: 'processing' }]);
+          if (markerInterrupted || ownerLost) {
+            expect(reservations[0].event_data).not.toHaveProperty('checkout_expiration_before_provider');
+          }
+          await expectDelayed();
+
+          if (!secondLookupPayment) featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+          const omitted: PaymentDetails = {
+            paymentId: sessionId, amount: 50_000, status: 'cancelled', currency: 'USD', createdAt: host.clock.now(),
+            checkout: { sessionId, status: 'expired', paymentStatus: 'unpaid', metadata: checkoutMetadata },
+          };
+          stripe.lookup.mockResolvedValue(omitted);
+          const needsIndependentProof = markerInterrupted || ownerLost;
+          if (needsIndependentProof) {
+            const { StripePaymentProvider } = await import('../../../../ee/server/src/lib/payments/StripePaymentProvider');
+            const adapter = new StripePaymentProvider(tenant);
+            const expiresAt = Math.floor(host.clock.now().getTime() / 1000) - 86_400;
+            const created = expiresAt - 86_400;
+            const customer = 'cus_t022_delivery';
+            const session = {
+              id: sessionId, mode: 'payment', status: 'expired', payment_status: 'unpaid', payment_intent: null,
+              amount_total: 50_000, currency: 'usd', customer: { id: customer }, created, expires_at: expiresAt, metadata: checkoutMetadata,
+            };
+            const retrieve = vi.fn().mockResolvedValue(session);
+            const laterPayment = {
+              id: 'pi_later_invoice', status: 'succeeded', customer, created: expiresAt + 3600,
+              metadata: { tenant_id: tenant, invoice_id: unrelated.invoiceId },
+            };
+            const list = vi.fn(({ created: range }: { created: { lte?: number }; starting_after?: string }) => {
+              const includeLater = scenario.endsWith('with later payment') &&
+                (range.lte === undefined || range.lte >= laterPayment.created);
+              return Promise.resolve({ data: includeLater ? [laterPayment] : [], has_more: false });
+            }).mockResolvedValueOnce({
+              data: [{ ...laterPayment, id: 'pi_possible', status: 'processing', created: expiresAt,
+                metadata: { tenant_id: tenant, invoice_id: invoiceId } }],
+              has_more: false,
+            });
+            const sessions = vi.fn().mockResolvedValue({ data: [], has_more: false });
+            Object.assign(adapter, { stripe: { checkout: { sessions: { retrieve, list: sessions } }, paymentIntents: { list } } });
+            stripe.verifiedUnused.mockImplementation(adapter.getVerifiedUnusedCheckout.bind(adapter));
+            if (cancellationInHistory) {
+              const intent = {
+                id: intentId, status: 'canceled', amount: 50_000, currency: 'usd', created: expiresAt, customer,
+              };
+              list.mockReset().mockResolvedValue({ data: [intent], has_more: false });
+              sessions.mockResolvedValue({
+                data: [{ ...session, customer, status: 'open', payment_intent: intentId }], has_more: false,
+              });
+              await syncDue();
+              await expectDelayed();
+
+              if (scenario.endsWith(' conflict')) {
+                const competing = { ...intent, id: 'pi_still_processing', status: 'processing' };
+                const paginated = scenario.endsWith('subsequent-page conflict');
+                list.mockImplementation(({ starting_after }) => starting_after
+                  ? Promise.resolve({ data: [competing], has_more: false })
+                  : Promise.resolve({ data: paginated ? [intent] : [intent, competing], has_more: paginated }));
+                const associate = (intentIdForSession: string, sameSession: boolean) => ({
+                  data: [{
+                    ...session, customer, payment_intent: intentIdForSession,
+                    id: sameSession ? sessionId : 'cs_other_invoice',
+                    status: intentIdForSession === intentId ? 'expired' : 'complete',
+                  }],
+                  has_more: false,
+                });
+                sessions.mockClear().mockImplementation(({ payment_intent }) => associate(payment_intent, true));
+                await syncDue();
+                await expectDelayed();
+                expect(await db('algapay_command_outbox').where({ tenant }).first())
+                  .toMatchObject({ status: 'held_for_credit', payload: expect.not.objectContaining({ amount: expect.anything() }) });
+                expect(await link()).toMatchObject({ status: 'expire_pending' });
+                const observed = await reads.clone().where({ processed: true }).pluck('event_data');
+                expect(observed.map((event) => event.data.object.payment_intent))
+                  .toEqual(expect.arrayContaining([intentId, competing.id]));
+                expect(sessions.mock.calls).toEqual([[{ payment_intent: intentId, limit: 1 }],
+                  [{ payment_intent: competing.id, limit: 1 }]]);
+                if (paginated) {
+                  expect(list).toHaveBeenLastCalledWith({
+                    customer, created: { gte: created, lte: expiresAt }, limit: 100, starting_after: intentId,
+                  });
+                }
+
+                // Changing the association cannot erase an earlier observation.
+                sessions.mockImplementation(({ payment_intent }) => associate(payment_intent, payment_intent === intentId));
+                await syncDue();
+                await expectDelayed();
+
+                // Both exact intent identities can now be resolved from Stripe history.
+                competing.status = 'canceled';
+                sessions.mockImplementation(({ payment_intent }) => associate(payment_intent, true));
+              } else {
+                sessions.mockResolvedValue({
+                  data: [{ ...session, customer, payment_intent: intentId }], has_more: false,
+                });
+              }
+            } else if (secondLookupPayment) {
+              const intent = {
+                id: intentId, status: 'processing', amount: 50_000, currency: 'usd', created: expiresAt, customer,
+              };
+              stripe.lookup.mockImplementation(adapter.getPaymentLinkStatus.bind(adapter));
+              retrieve.mockResolvedValueOnce(session)
+                .mockResolvedValueOnce({ ...session, status: 'complete', payment_intent: intent });
+              // Any subsequent independent lookup sees an exhaustive history with no payment.
+              list.mockReset().mockResolvedValue({ data: [], has_more: false });
+              await syncDue();
+              await expectDelayed();
+              expect(retrieve.mock.calls).toEqual([
+                [sessionId, { expand: ['payment_intent'] }],
+                [sessionId, { expand: ['payment_intent', 'customer'] }],
+              ]);
+              expect.soft(await reads.clone().where({ processed: true })).toMatchObject([{
+                event_data: { data: { object: { id: sessionId, payment_intent: intentId, metadata: checkoutMetadata } } },
+              }]);
+              featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+              for (let pass = 0; pass < 2; pass++) {
+                await syncDue();
+                await expectDelayed();
+                expect(await db('algapay_command_outbox').where({ tenant }).first())
+                  .toMatchObject({ status: 'held_for_credit', payload: expect.not.objectContaining({ amount: expect.anything() }) });
+                expect(await service.getOrCreatePaymentLink(invoiceId)).toBeNull();
+                expect(await resolveInvoiceCollectionOwner({ tenantId: tenant, invoiceId, purpose: 'autopay', knex: db }))
+                  .toMatchObject({ reason: 'credit-held' });
+              }
+              const cancellation: PaymentDetails = {
+                ...omitted, paymentId: intentId, checkout: { ...omitted.checkout!, intentStatus: 'canceled' },
+              };
+              stripe.lookup.mockResolvedValue({ ...cancellation, paymentId: 'pi_unrelated' });
+              const restarted = await PaymentService.create(tenant);
+              expect(await restarted.processWebhookEvent({
+                eventId: `evt_unrelated_${linkId}`, eventType: 'payment_intent.succeeded', provider: 'stripe',
+                payload: {}, invoiceId: unrelated.invoiceId, paymentIntentId: 'pi_unrelated',
+                amount: 1_000, currency: 'USD', status: 'succeeded',
+              })).toMatchObject({ paymentRecorded: true });
+              await syncDue();
+              await expectDelayed();
+              if (paid) {
+                stripe.lookup.mockResolvedValue(omitted);
+                const event = {
+                  eventId: `evt_${intentId}`, eventType: 'payment_intent.succeeded', provider: 'stripe' as const,
+                  payload: {}, invoiceId, paymentIntentId: intentId, amount: paid, currency: 'USD', status: 'succeeded' as const,
+                };
+                expect(await restarted.processWebhookEvent(event)).toMatchObject({ paymentRecorded: true });
+                expect(await restarted.processWebhookEvent(event)).toMatchObject({ paymentRecorded: false });
+              } else {
+                stripe.lookup.mockResolvedValue(cancellation);
+              }
+            } else {
+              await syncDue();
+              await expectDelayed();
+              expect(list).toHaveBeenCalledExactlyOnceWith({ customer, created: { gte: created, lte: expiresAt }, limit: 100 });
+              expect(sessions).toHaveBeenCalledExactlyOnceWith({ payment_intent: 'pi_possible', limit: 1 });
+            }
+          }
+          await syncDue();
+          await syncDue();
+          if (!secondLookupPayment && !cancellationInHistory) {
+            expect(stripe.lookup.mock.calls).toEqual(needsIndependentProof ? [[sessionId], [sessionId]] : [[sessionId]]);
+          }
+          expect(await link()).toMatchObject({ status: paid ? 'completed' : 'expired', external_link_id: sessionId });
+          expect(await reads.where({ processing_status: 'processing' })).toEqual([]);
+          const allocations = await db('credit_allocations').where({ tenant, invoice_id: invoiceId });
+          expect(allocations.map((entry) => Number(entry.amount))).toEqual(paid === 50_000 ? [] : [5_000]);
+          if (secondLookupPayment) {
+            const payments = await db('invoice_payments').where({ tenant, invoice_id: invoiceId });
+            expect(payments.map((entry) => Number(entry.amount))).toEqual(paid ? [paid] : []);
+            const credit = await db('credit_tracking').where({ tenant, transaction_id: transactionId }).first();
+            expect(Number(credit.remaining_amount)).toBe(paid === 50_000 ? 5_000 : 0);
+          }
+        } else if (legacyStatus || legacyLookup || creationLookup || signedLookup) {
+          featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, true);
+          let service = await PaymentService.create(tenant);
+          const omitted: PaymentDetails = {
+            paymentId: sessionId, amount: 50_000, status: 'cancelled', currency: 'USD', createdAt: host.clock.now(),
+            checkout: { sessionId, status: 'expired', paymentStatus: 'unpaid', metadata: checkoutMetadata },
+          };
+          const processing: PaymentDetails = {
+            ...omitted, paymentId: intentId, status: 'processing',
+            checkout: { ...omitted.checkout!, status: 'complete', intentStatus: 'processing' },
+          };
+          stripe.lookup.mockReset().mockResolvedValue(omitted);
+          if (legacyStatus) {
+            expect(await link()).toMatchObject({ status: 'cancelled', credit_recovery_checkout: null });
+            stripe.lookup.mockImplementationOnce(async () => {
+              expect.soft(await link()).toMatchObject({
+                credit_recovery_checkout: { session_id: sessionId, payment_intent: null },
+              });
+              return processing;
+            });
+            const status = await service.getInvoicePaymentStatus(invoiceId);
+            expect(status).toMatchObject({ paymentId: intentId, status: 'processing' });
+            expect(status).not.toHaveProperty('checkout');
+            expect(stripe.lookup).toHaveBeenCalledExactlyOnceWith(sessionId);
+          } else {
+            const request = {
+              expires_at: 1, metadata: { ...checkoutMetadata, psa_checkout_reservation: linkId },
+              ...(nestedInsertFailure ? { customer: 'cus_t022_insert_failure', mode: 'payment' } : {}),
+            };
+            const row = db('invoice_payment_links').where({ tenant, link_id: linkId });
+            if (creationLookup) {
+              await row.clone().update({
+                status: 'creating', external_link_id: `creating:${linkId}`, amount: creationPromotion ? paid : 50_000,
+                expires_at: new Date(0), metadata: { request },
+              });
+              const session = {
+                id: sessionId, status: 'expired', payment_status: 'unpaid', payment_intent: null,
+                amount_total: creationPromotion ? paid : 50_000, currency: 'usd',
+                metadata: request.metadata,
+              };
+              stripe.reconcileReservation.mockReset().mockResolvedValue(creationPromotion ? null : session).mockResolvedValueOnce({
+                ...session, status: 'complete', payment_intent: intentId,
+                payment_status: creationPromotion ? 'paid' : 'unpaid',
+              });
+            } else {
+              if (legacyLookup) await row.update({ credit_recovery_checkout: { session_id: sessionId, payment_intent: null } });
+              stripe.lookup.mockResolvedValueOnce(processing);
+            }
+            if (nestedInsertFailure) {
+              const { StripePaymentProvider } = await import('../../../../ee/server/src/lib/payments/StripePaymentProvider');
+              const adapter = new StripePaymentProvider(tenant);
+              const create = vi.fn();
+              const list = vi.fn().mockResolvedValue({ data: [], has_more: false }).mockResolvedValueOnce({
+                data: [{
+                  id: sessionId, customer: request.customer, status: 'complete', payment_status: 'unpaid',
+                  payment_intent: { id: intentId, status: 'processing' },
+                  amount_total: 50_000, currency: 'usd', metadata: request.metadata,
+                }],
+                has_more: true,
+              });
+              Object.assign(adapter, { stripe: {
+                customers: { retrieve: vi.fn().mockResolvedValue({ id: request.customer }) },
+                checkout: { sessions: { create, list } },
+              } });
+              stripe.reconcileReservation.mockReset().mockImplementation(adapter.submitReservedCheckout.bind(adapter));
+              await db.raw(`
+                CREATE FUNCTION fail_t022_nested_checkout_insert() RETURNS trigger LANGUAGE plpgsql AS $$
+                BEGIN
+                  IF EXISTS (
+                    SELECT 1 FROM payment_webhook_events
+                    WHERE tenant = NEW.tenant AND invoice_id = NEW.invoice_id AND event_type = NEW.event_type
+                  ) THEN
+                    RAISE EXCEPTION 'T022 nested receipt insert failed';
+                  END IF;
+                  RETURN NEW;
+                END; $$;
+                CREATE TRIGGER fail_t022_nested_checkout_insert BEFORE INSERT ON payment_webhook_events
+                FOR EACH ROW WHEN (NEW.event_type = 'psa.checkout.credit_recovery_read')
+                EXECUTE FUNCTION fail_t022_nested_checkout_insert();
+              `);
+              try {
+                if (parentPromotionFailure) {
+                  await db.raw(`
+                    CREATE FUNCTION fail_t022_parent_checkout_promotion() RETURNS trigger LANGUAGE plpgsql AS $$
+                    BEGIN RAISE EXCEPTION 'T022 parent receipt promotion failed'; END; $$;
+                    CREATE TRIGGER fail_t022_parent_checkout_promotion BEFORE UPDATE ON payment_webhook_events
+                    FOR EACH ROW WHEN (NEW.event_type = 'psa.checkout.credit_recovery_read' AND NEW.processed)
+                    EXECUTE FUNCTION fail_t022_parent_checkout_promotion();
+                  `);
+                }
+                await expect(service.recoverExpiredCheckoutCreations(invoiceId)).rejects.toThrow(parentPromotionFailure
+                  ? 'T022 parent receipt promotion failed' : 'T022 nested receipt insert failed');
+              } finally {
+                await db.raw('DROP FUNCTION IF EXISTS fail_t022_parent_checkout_promotion() CASCADE');
+                await db.raw('DROP FUNCTION fail_t022_nested_checkout_insert() CASCADE');
+              }
+              expect(list).toHaveBeenCalledExactlyOnceWith({ customer: request.customer, limit: 100 });
+              if (parentPromotionFailure) {
+                expect.soft(await row.clone().first()).toMatchObject({
+                  status: 'creating', external_link_id: `creating:${linkId}`,
+                  metadata: {
+                    request, payment_intent: intentId,
+                    creation_observation: { session_id: sessionId, payment_status: 'unpaid' },
+                  },
+                });
+              }
+              featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+              service = await PaymentService.create(tenant);
+              await syncDue();
+              await expectDelayed();
+              expect(await db('algapay_command_outbox').where({ tenant }).first())
+                .toMatchObject({ status: 'held_for_credit', payload: expect.not.objectContaining({ amount: expect.anything() }) });
+              expect(list.mock.calls).toEqual([
+                [{ customer: request.customer, limit: 100 }],
+                [{ customer: request.customer, limit: 100 }],
+              ]);
+              expect(create).not.toHaveBeenCalled();
+            } else if (creationPromotion) {
+              await db.raw(`
+                CREATE FUNCTION fail_t022_creation_receipt_promotion() RETURNS trigger LANGUAGE plpgsql AS $$
+                BEGIN RAISE EXCEPTION 'T022 interrupted creation receipt promotion'; END; $$;
+                CREATE TRIGGER fail_t022_creation_receipt_promotion BEFORE INSERT OR UPDATE ON payment_webhook_events
+                FOR EACH ROW WHEN (NEW.event_type = 'psa.checkout.credit_recovery_read' AND NEW.processed)
+                EXECUTE FUNCTION fail_t022_creation_receipt_promotion();
+              `);
+              try {
+                await expect(service.recoverExpiredCheckoutCreations(invoiceId)).rejects.toThrow(/interrupted creation receipt promotion/);
+                expect(await row.clone().first()).toMatchObject({
+                  status: 'creating', external_link_id: `creating:${linkId}`,
+                  metadata: {
+                    payment_intent: intentId,
+                    creation_observation: { session_id: sessionId, payment_status: 'paid' },
+                  },
+                });
+                featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+                await syncDue();
+              } finally {
+                await db.raw('DROP FUNCTION fail_t022_creation_receipt_promotion() CASCADE');
+              }
+            } else {
+              await db.raw(`
+                CREATE FUNCTION fail_t022_lookup_link_write() RETURNS trigger LANGUAGE plpgsql AS $$
+                BEGIN RAISE EXCEPTION 'T022 interrupted lookup link write'; END; $$;
+                CREATE TRIGGER fail_t022_lookup_link_write AFTER UPDATE ON invoice_payment_links
+                FOR EACH ROW WHEN (
+                  NEW.metadata->>'payment_intent' = '${intentId}' OR
+                  NEW.credit_recovery_checkout->>'payment_intent' = '${intentId}'
+                ) EXECUTE FUNCTION fail_t022_lookup_link_write();
+              `);
+              try {
+                if (creationLookup) {
+                  await expect(service.recoverExpiredCheckoutCreations(invoiceId)).rejects.toThrow(/interrupted lookup link write/);
+                  expect(stripe.reconcileReservation).toHaveBeenCalledExactlyOnceWith(request, linkId, true, expect.any(Function));
+                } else {
+                  expect((await deliverCheckoutEvent(linkId)).status).toBe(503);
+                  expect(stripe.lookup).toHaveBeenCalledExactlyOnceWith(sessionId);
+                }
+              } finally {
+                await db.raw('DROP FUNCTION fail_t022_lookup_link_write() CASCADE');
+              }
+            }
+            if (!creationPromotion && !nestedInsertFailure) await syncDue();
+            await expectDelayed();
+            const reads = () => db('payment_webhook_events').where({
+              tenant, invoice_id: invoiceId, event_type: 'psa.checkout.credit_recovery_read',
+            });
+            if (creationPromotion) {
+              expect(await reads().where({ processed: true })).toEqual([]);
+              expect(stripe.reconcileReservation).toHaveBeenCalledTimes(2);
+              expect(stripe.reconcileReservation).toHaveBeenLastCalledWith(request, linkId, true, expect.any(Function));
+              expect(await link()).toMatchObject({
+                status: 'completed', external_link_id: sessionId, metadata: { payment_intent: intentId },
+              });
+            } else if (!parentPromotionFailure) {
+              expect(await reads()).toMatchObject([{
+                processed: true, event_data: { data: { object: { id: sessionId, payment_intent: intentId } } },
+              }]);
+            }
+          }
+
+          featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+          for (let pass = 0; pass < 2; pass++) {
+            await syncDue();
+            await expectDelayed();
+          }
+          const canceled: PaymentDetails = {
+            ...omitted, paymentId: intentId, checkout: { ...omitted.checkout!, intentStatus: 'canceled' },
+          };
+          stripe.lookup.mockResolvedValue({ ...canceled, paymentId: 'pi_unrelated' });
+          await syncDue();
+          await expectDelayed();
+
+          if (signedLookup || nestedInsertFailure) {
+            expect(await service.processWebhookEvent({
+              eventId: `evt_unrelated_${linkId}`, eventType: 'payment_intent.succeeded', provider: 'stripe',
+              payload: {}, invoiceId: unrelated.invoiceId, paymentIntentId: 'pi_unrelated',
+              amount: 1_000, currency: 'USD', status: 'succeeded',
+            })).toMatchObject({ paymentRecorded: true });
+            await syncDue();
+            await expectDelayed();
+          }
+
+          if (paid) {
+            if (signedLookup) {
+              stripe.lookup.mockResolvedValue({
+                ...processing, amount: paid, status: 'succeeded',
+                checkout: { ...processing.checkout!, paymentStatus: 'paid', intentStatus: 'succeeded' },
+              });
+              await syncDue();
+              await expectDelayed();
+            }
+            stripe.lookup.mockResolvedValue(omitted);
+            const event = {
+              eventId: `evt_${intentId}`, eventType: 'payment_intent.succeeded', provider: 'stripe' as const,
+              payload: {}, invoiceId, paymentIntentId: intentId, amount: paid, currency: 'USD', status: 'succeeded' as const,
+            };
+            expect(await service.processWebhookEvent(event)).toMatchObject({ paymentRecorded: true });
+            expect(await service.processWebhookEvent(event)).toMatchObject({ paymentRecorded: false });
+          } else {
+            stripe.lookup.mockResolvedValue(canceled);
+          }
+          await syncDue();
+          expect(await link()).toMatchObject({
+            status: paid ? 'completed' : 'expired', external_link_id: sessionId, credit_recovery_checkout: null,
+          });
+          const allocations = await db('credit_allocations').where({ tenant, invoice_id: invoiceId });
+          expect(allocations.map((entry) => Number(entry.amount))).toEqual(paid === 50_000 ? [] : [5_000]);
+        } else if (interruptedExpiration || beforeExpirationIO || activeDeliveryHold) {
+          const service = await PaymentService.create(tenant);
+          const omitted: PaymentDetails = {
+            paymentId: sessionId, amount: activeDeliveryHold ? 45_000 : 50_000,
+            status: 'cancelled', currency: 'USD', createdAt: host.clock.now(),
+            checkout: { sessionId, status: 'expired', paymentStatus: 'unpaid', metadata: checkoutMetadata },
+          };
+          const receipt = () => db('payment_webhook_events').where({
+            tenant, invoice_id: invoiceId, event_type: 'psa.checkout.credit_recovery_read',
+          });
+          const assertHeldForCredit = async () => {
+            expect(await db('algapay_command_outbox').where({ tenant }).first())
+              .toMatchObject({ status: 'held_for_credit', payload: expect.not.objectContaining({ amount: expect.anything() }) });
+            expect((await delegation().first()).pending_amount_minor).toBeNull();
+            expect(await service.getOrCreatePaymentLink(invoiceId)).toBeNull();
+            expect(await resolveInvoiceCollectionOwner({ tenantId: tenant, invoiceId, purpose: 'autopay', knex: db }))
+              .toMatchObject({ reason: 'credit-held' });
+            await expectDelayed();
+          };
+          stripe.lookup.mockReset().mockResolvedValue(omitted);
+
+          if (activeDeliveryHold) {
+            featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, true);
+            for (const [id, metadata] of [
+              ['cs_other', checkoutMetadata],
+              [sessionId, { ...checkoutMetadata, payment_link_id: randomUUID() }],
+            ] as const) {
+              await db('payment_webhook_events').insert({
+                tenant, invoice_id: invoiceId, provider_type: 'stripe',
+                external_event_id: `evt_${randomUUID()}`, event_type: 'checkout.session.completed',
+                event_data: { data: { object: { id, metadata, payment_intent: 'pi_other', payment_status: 'unpaid' } } },
+                processed: true, processing_status: 'completed',
+              });
+            }
+            expect(await getInvoicePaymentLinkAction(invoiceId)).toMatchObject({ url: expect.stringContaining('/pay/') });
+            stripe.lookup.mockResolvedValueOnce({
+              ...omitted, paymentId: intentId, status: 'processing',
+              checkout: { ...omitted.checkout!, status: 'complete', intentStatus: 'processing' },
+            });
+            expect(await service.getActivePaymentLink(invoiceId)).toBeNull();
+            expect(await link()).toMatchObject({ status: 'active' });
+            stripe.lookup.mockClear();
+            const before = testRuntime.sendEmailBehavior.mock.calls.length;
+            for (const enabled of [true, false]) {
+              featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, enabled);
+              expect.soft(await sendInvoiceEmailAction([invoiceId], undefined, undefined, { deliveryMode: 'local' }))
+                .toMatchObject({ results: [{ success: false, reason: 'stripe-checkout-pending' }] });
+              expect.soft(await getInvoicePaymentLinkAction(invoiceId)).toMatchObject({ reason: 'stripe-checkout-pending' });
+            }
+            expect(testRuntime.sendEmailBehavior).toHaveBeenCalledTimes(before);
+            expect(stripe.lookup).not.toHaveBeenCalled();
+            stripe.expire.mockRejectedValue(new Error('Stripe Checkout is already expired'));
+          } else {
+            featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, true);
+            stripe.expire.mockImplementationOnce(async () => {
+              await db.transaction(async (trx) => {
+                await trx('invoices').where({ tenant, invoice_id: invoiceId }).forUpdate().noWait().first();
+              });
+              // The receipt must be visible to another connection before the provider call.
+              expect.soft(await receipt()).toMatchObject([{
+                processed: false, processing_status: 'processing',
+                event_data: { data: { object: { id: sessionId, metadata: checkoutMetadata } } },
+              }]);
+              if (beforeExpirationIO) throw new Error('T022 interrupted before provider I/O');
+              return { paymentIntentId: intentId };
+            });
+            if (interruptedExpiration) {
+              await db.raw(`
+                CREATE FUNCTION fail_t022_expiration_write() RETURNS trigger LANGUAGE plpgsql AS $$
+                BEGIN RAISE EXCEPTION 'T022 expiration link write interrupted'; END; $$;
+                CREATE TRIGGER fail_t022_expiration_write AFTER UPDATE ON invoice_payment_links
+                FOR EACH ROW WHEN (NEW.metadata->>'expire_state' = 'awaiting_checkout_outcome')
+                EXECUTE FUNCTION fail_t022_expiration_write();
+              `);
+            } else {
+              stripe.lookup.mockRejectedValueOnce(new Error('T022 interrupted before provider I/O'));
+            }
+            try {
+              expect(await service.expireActiveLinksForInvoice(invoiceId)).toEqual({ retired: 0, pending: 1 });
+            } finally {
+              if (interruptedExpiration) await db.raw('DROP FUNCTION fail_t022_expiration_write() CASCADE');
+            }
+            featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+            if (beforeExpirationIO) {
+              await syncDue();
+              await assertHeldForCredit();
+              // The unused session is independently corroborated by a signed expiry.
+              await deliverCheckoutEvent(linkId);
+            } else {
+              expect(await receipt()).toMatchObject([{
+                processed: true, processing_status: 'completed',
+                event_data: { data: { object: { id: sessionId, payment_intent: intentId } } },
+              }]);
+              for (let pass = 0; pass < 2; pass++) {
+                await syncDue();
+                await assertHeldForCredit();
+              }
+              stripe.lookup.mockResolvedValue({
+                ...omitted, paymentId: 'pi_unrelated', checkout: { ...omitted.checkout!, intentStatus: 'canceled' },
+              });
+              await syncDue();
+              await assertHeldForCredit();
+            }
+          }
+
+          if (paid) {
+            stripe.lookup.mockResolvedValue(omitted);
+            const event = {
+              eventId: `evt_${intentId}`, eventType: 'payment_intent.succeeded', provider: 'stripe' as const,
+              payload: {}, invoiceId, paymentIntentId: intentId, amount: paid, currency: 'USD', status: 'succeeded' as const,
+            };
+            expect(await service.processWebhookEvent(event)).toMatchObject({ paymentRecorded: true });
+            expect(await service.processWebhookEvent(event)).toMatchObject({ paymentRecorded: false });
+          } else if (interruptedExpiration) {
+            stripe.lookup.mockResolvedValue({
+              ...omitted, paymentId: intentId, checkout: { ...omitted.checkout!, intentStatus: 'canceled' },
+            });
+          }
+          await syncDue();
+          await syncDue();
+          expect(await link()).toMatchObject({ status: paid ? 'completed' : 'expired', external_link_id: sessionId });
+          if (activeDeliveryHold) expect(await requests()).toEqual([]);
+        } else if (interruptedPaidRead) {
+          await db('invoice_payment_links').where({ tenant, link_id: linkId }).update({
+            status: 'completed', completed_at: new Date(),
+            metadata: { expire_state: 'confirmed', payment_intent: intentId },
+          });
+          const { StripePaymentProvider } = await import('../../../../ee/server/src/lib/payments/StripePaymentProvider');
+          const customer = 'cus_t022_completed_delivery';
+          const created = Math.floor(host.clock.now().getTime() / 1000) - 3600;
+          const intent = { id: intentId, amount: paid, status: 'succeeded', currency: 'usd', customer };
+          const session = {
+            id: sessionId, mode: 'payment', status: 'complete', payment_status: 'paid', payment_intent: intent,
+            amount_total: paid, currency: 'usd', customer: { id: customer }, metadata: checkoutMetadata,
+            created, expires_at: created + 1800,
+          };
+          const retrieve = vi.fn().mockResolvedValue(session);
+          const associations = vi.fn().mockResolvedValue({
+            data: [{ ...session, customer, payment_intent: intentId }], has_more: false,
+          });
+          const history = vi.fn().mockResolvedValue({ data: [intent], has_more: false })
+            .mockResolvedValueOnce({ data: [], has_more: false });
+          const adapter = new StripePaymentProvider(tenant);
+          Object.assign(adapter, { stripe: {
+            checkout: { sessions: { retrieve, list: associations } }, paymentIntents: { list: history },
+          } });
+          stripe.lookup.mockImplementation(adapter.getPaymentLinkStatus.bind(adapter));
+          stripe.verifiedUnused.mockImplementation(adapter.getVerifiedUnusedCheckout.bind(adapter));
+
+          featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, true);
+          const service = await PaymentService.create(tenant);
+          const { knex: receiptKnex } = service as unknown as { knex: Knex };
+          const readStatus = () => service.getInvoicePaymentStatus(invoiceId).catch((error: Error) => error.message);
+          expect(await interruptStripeCheckoutRead(receiptKnex, readStatus, 'marker acknowledgement'))
+            .toContain('interrupted Checkout read');
+          expect(retrieve).not.toHaveBeenCalled();
+          const receipts = () => db('payment_webhook_events').where({
+            tenant, invoice_id: invoiceId, event_type: 'psa.checkout.credit_recovery_read', processed: false,
+          });
+          expect(await receipts()).toMatchObject([{ processing_status: 'processing' }]);
+
+          featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+          expect(await service.processWebhookEvent({
+            eventId: `evt_${intentId}`, eventType: 'payment_intent.succeeded', provider: 'stripe',
+            payload: {}, invoiceId, paymentIntentId: intentId, amount: paid, currency: 'USD', status: 'succeeded',
+          })).toMatchObject({ paymentRecorded: true });
+          await syncDue();
+          await expectDelayed();
+          expect(await receipts()).toMatchObject([{ processing_status: 'processing' }]);
+          await syncDue();
+          expect(await receipts()).toMatchObject([{ processing_status: 'failed' }]);
+          expect(associations).toHaveBeenCalledExactlyOnceWith({ payment_intent: intentId, limit: 1 });
+        } else if (liveRead || completedUnpaid) {
+          // Exercise active recovery with the flag on and legacy recovery
+          // after the flag has been rolled back.
+          if (liveRead && !legacy) featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, true);
+          const amountlessHold = async () => {
+            const command = await db('algapay_command_outbox')
+              .where({ tenant }).whereRaw("payload->>'invoice_id' = ?", [invoiceId]).first();
+            expect(command).toMatchObject({ status: 'held_for_credit' });
+            expect(command.payload).not.toHaveProperty('amount');
+            expect(await db('algapay_invoice_delegations').where({ tenant, invoice_id: invoiceId }).first())
+              .toMatchObject({ pending_amount_minor: null });
+            expect(await (await PaymentService.create(tenant)).getOrCreatePaymentLink(invoiceId)).toBeNull();
+            expect(await resolveInvoiceCollectionOwner({ tenantId: tenant, invoiceId, purpose: 'autopay', knex: db }))
+              .toMatchObject({ reason: 'credit-held' });
+            await expectDelayed();
+          };
+
+          if (liveRead) {
+            const processing: PaymentDetails = {
+              paymentId: intentId, amount: 50_000, currency: 'USD', status: 'processing', createdAt: host.clock.now(),
+              checkout: {
+                sessionId, status: 'complete', paymentStatus: 'unpaid', intentStatus: 'processing',
+                metadata: checkoutMetadata,
+              },
+            };
+            const omitted: PaymentDetails = {
+              ...processing, paymentId: sessionId, status: 'cancelled',
+              checkout: { ...processing.checkout!, status: 'expired', intentStatus: undefined },
+            };
+            let reachedBarrier!: () => void;
+            let releaseBarrier!: () => void;
+            const reached = new Promise<void>((resolve) => { reachedBarrier = resolve; });
+            const released = new Promise<void>((resolve) => { releaseBarrier = resolve; });
+            const prototype = PaymentService.prototype as unknown as {
+              readProtectedCheckoutStatus: (...args: unknown[]) => Promise<PaymentDetails | null>;
+            };
+            const verify = prototype.readProtectedCheckoutStatus;
+            stripe.lookup.mockReset().mockResolvedValueOnce(processing).mockResolvedValue(omitted);
+            const pause = vi.spyOn(prototype, 'readProtectedCheckoutStatus').mockImplementationOnce(async function (
+              this: typeof prototype, ...args
+            ) {
+              const result = await verify.apply(this, args);
+              reachedBarrier();
+              await released;
+              return result;
+            });
+            // Use the same scheduled recovery entry point with distinct service
+            // instances, while B also runs the outbox dispatch.
+            const workerA = recoverAlgaPayInvoiceCredit(db, tenant, host.clock.now());
+            try {
+              await Promise.race([reached, workerA.then(() => {
+                throw new Error('Worker A finished before receiving Stripe evidence');
+              })]);
+              expect((await deliverCheckoutEvent(linkId)).status).toBe(503);
+              stripe.lookup.mockClear();
+              await syncDue();
+              expect(stripe.lookup).toHaveBeenCalledWith(sessionId);
+              await amountlessHold();
+              if (conflictingCompletion) {
+                const otherIntent = 'pi_other_bank';
+                expect((await deliverCheckoutEvent(linkId, otherIntent)).status).toBe(200);
+                stripe.lookup.mockResolvedValue({
+                  ...processing, paymentId: otherIntent, status: 'cancelled',
+                  checkout: { ...processing.checkout!, intentStatus: 'canceled' },
+                });
+                await syncDue();
+                expect(await db('payment_webhook_events').where({
+                  tenant, invoice_id: invoiceId, event_type: 'psa.checkout.credit_recovery_read', processed: false,
+                })).toMatchObject([{ processed: false, processing_status: 'processing' }]);
+                await amountlessHold();
+              }
+            } finally {
+              releaseBarrier();
+              await workerA;
+              pause.mockRestore();
+            }
+            expect(await db('payment_webhook_events').where({
+              tenant, invoice_id: invoiceId, event_type: 'psa.checkout.credit_recovery_read', processed: true,
+            }).first()).toMatchObject({
+              event_data: { data: { object: { id: sessionId, payment_intent: intentId } } },
+            });
+            await syncDue();
+            await amountlessHold();
+            stripe.lookup.mockResolvedValue({
+              ...omitted, paymentId: intentId, checkout: { ...omitted.checkout!, intentStatus: 'canceled' },
+            });
+          } else {
+            const { StripePaymentProvider } = await import('../../../../ee/server/src/lib/payments/StripePaymentProvider');
+            const adapter = new StripePaymentProvider(tenant);
+            const session = {
+              id: sessionId, status: 'complete', payment_status: 'unpaid', amount_total: 50_000,
+              currency: 'usd', created: 1_750_000_000, metadata: checkoutMetadata,
+            };
+            const intent = {
+              id: intentId, status: 'processing', amount: 50_000, currency: 'usd', created: session.created,
+            };
+            const retrieve = vi.fn().mockResolvedValue({ ...session, payment_intent: intent });
+            Object.assign(adapter, { stripe: { checkout: { sessions: { retrieve } } } });
+            stripe.lookup.mockReset().mockImplementation(adapter.getPaymentLinkStatus.bind(adapter));
+            if (receiptFallback) {
+              // Leave the first reservation abandoned, then persist the
+              // processing intent only through the link-write fallback.
+              const interrupted = vi.spyOn(PaymentService.prototype as unknown as {
+                readProtectedCheckoutStatus: () => Promise<PaymentDetails | null>;
+              }, 'readProtectedCheckoutStatus').mockRejectedValueOnce(new Error('T022 stopped before Stripe lookup'));
+              try {
+                await syncDue();
+                expect(retrieve).not.toHaveBeenCalled();
+              } finally {
+                interrupted.mockRestore();
+              }
+              await amountlessHold();
+              await db.raw(`
+                CREATE FUNCTION fail_t022_receipt_write() RETURNS trigger LANGUAGE plpgsql AS $$
+                BEGIN RAISE EXCEPTION 'T022 receipt unavailable'; END; $$;
+                CREATE TRIGGER fail_t022_receipt_write AFTER UPDATE ON payment_webhook_events
+                FOR EACH ROW WHEN (NEW.event_type = 'psa.checkout.credit_recovery_read' AND NEW.processed)
+                EXECUTE FUNCTION fail_t022_receipt_write();
+              `);
+              try {
+                await syncDue();
+              } finally {
+                await db.raw('DROP FUNCTION fail_t022_receipt_write() CASCADE');
+              }
+              expect(await db('payment_webhook_events').where({ tenant, invoice_id: invoiceId }))
+                .toMatchObject([{ event_type: 'psa.checkout.credit_recovery_read', processed: false, processing_status: 'processing' }]);
+            } else {
+              await syncDue();
+            }
+            expect(await link()).toMatchObject(legacy
+              ? { credit_recovery_checkout: { session_id: sessionId, payment_intent: intentId } }
+              : { status: 'expire_pending', metadata: { payment_intent: intentId } });
+            await amountlessHold();
+
+            const canceled = { ...intent, status: 'canceled' };
+            for (const evidence of [
+              { ...session, status: 'open', payment_intent: canceled },
+              { ...session, payment_intent: { ...canceled, id: 'pi_unrelated' } },
+              { ...session, payment_intent: intentId },
+              { ...session, payment_intent: null },
+            ]) {
+              retrieve.mockResolvedValue(evidence);
+              await syncDue();
+              await amountlessHold();
+            }
+            if (paid) {
+              retrieve.mockResolvedValue({
+                ...session, payment_status: 'paid', payment_intent: { ...intent, status: 'succeeded', amount: paid },
+              });
+              await syncDue();
+              await amountlessHold();
+              const service = await PaymentService.create(tenant);
+              expect(await service.processWebhookEvent({
+                eventId: `evt_${intentId}`, eventType: 'payment_intent.succeeded', provider: 'stripe',
+                payload: {}, invoiceId, paymentIntentId: intentId, amount: paid, currency: 'USD', status: 'succeeded',
+              })).toMatchObject({ paymentRecorded: true });
+            } else {
+              retrieve.mockResolvedValue({ ...session, payment_intent: canceled });
+            }
+          }
+          await syncDue();
+          expect(await link()).toMatchObject({ status: paid ? 'completed' : 'expired', external_link_id: sessionId });
+        } else if (abandonedRead) {
+          const receipts = () => db('payment_webhook_events').where({
+            tenant, invoice_id: invoiceId, event_type: 'psa.checkout.credit_recovery_read',
+          });
+          stripe.lookup.mockReset();
+          // The scheduled read has committed its reservation when this method
+          // runs. Interrupt it before calling the provider.
+          const interrupted = vi.spyOn(PaymentService.prototype as unknown as {
+            readProtectedCheckoutStatus: () => Promise<PaymentDetails | null>;
+          }, 'readProtectedCheckoutStatus').mockRejectedValue(new Error('T022 stopped before Stripe lookup'));
+          try {
+            await syncDue();
+            await syncDue();
+            expect(stripe.lookup).not.toHaveBeenCalled();
+            expect(await receipts()).toMatchObject([
+              { processed: false, processing_status: 'processing' },
+              { processed: false, processing_status: 'processing' },
+            ]);
+          } finally {
+            interrupted.mockRestore();
+          }
+          await expectDelayed();
+          const closed: PaymentDetails = {
+            paymentId: sessionId, amount: 50_000, currency: 'USD', status: 'cancelled', createdAt: host.clock.now(),
+            checkout: { sessionId, status: 'expired', paymentStatus: 'unpaid', metadata: checkoutMetadata },
+          };
+          stripe.lookup.mockResolvedValue(closed);
+          await syncDue();
+          await expectDelayed();
+
+          expect((await deliverCheckoutEvent(randomUUID())).status).toBe(legacy ? 503 : 200);
+          await syncDue();
+          await expectDelayed();
+
+          stripe.lookup.mockRejectedValue(new Error('Stripe unavailable'));
+          expect((await deliverCheckoutEvent(linkId)).status).toBe(503);
+          await syncDue();
+          await expectDelayed();
+
+          stripe.lookup.mockResolvedValue({
+            ...closed, paymentId: 'pi_unrelated', checkout: { ...closed.checkout!, intentStatus: 'canceled' },
+          });
+          await syncDue();
+          await expectDelayed();
+
+          stripe.lookup.mockResolvedValue(closed);
+          if (pendingCompletion) {
+            expect((await deliverCheckoutEvent(linkId, 'pi_pending_bank')).status).toBe(200);
+            expect(await db('payment_webhook_events').where({
+              tenant, invoice_id: invoiceId, event_type: 'checkout.session.completed',
+            }).first()).toMatchObject({
+              processed: true,
+              event_data: { data: { object: { payment_status: 'unpaid', payment_intent: 'pi_pending_bank' } } },
+            });
+            await syncDue();
+            await expectDelayed();
+
+            const cancellation = {
+              ...closed, checkout: { ...closed.checkout!, intentStatus: 'canceled' },
+            };
+            stripe.lookup.mockResolvedValue({ ...cancellation, paymentId: 'pi_unrelated' });
+            await syncDue();
+            await expectDelayed();
+
+            if (paid) {
+              stripe.lookup.mockResolvedValue(closed);
+              const paymentService = await PaymentService.create(tenant);
+              expect(await paymentService.processWebhookEvent({
+                eventId: `evt_${randomUUID()}`, eventType: 'payment_intent.succeeded', provider: 'stripe',
+                payload: {}, invoiceId, paymentIntentId: 'pi_pending_bank',
+                amount: paid, currency: 'USD', status: 'succeeded',
+              })).toMatchObject({ paymentRecorded: true });
+            } else {
+              stripe.lookup.mockResolvedValue({ ...cancellation, paymentId: 'pi_pending_bank' });
+            }
+          }
+          await syncDue();
+          expect(await link()).toMatchObject({ status: paid ? 'completed' : 'expired', external_link_id: sessionId });
+          expect(await receipts()).toHaveLength(2);
+        } else {
+          stripe.lookup.mockReset().mockResolvedValue({
+            paymentId: sessionId, amount: paid || 50_000, currency: 'USD', status: 'pending', createdAt: host.clock.now(),
+            checkout: { sessionId, status: 'open', paymentStatus: 'unpaid', metadata: checkoutMetadata },
+          }).mockImplementationOnce(async () => {
+            await db('invoice_payment_links').where({ tenant, link_id: linkId })
+              .update({ metadata: { replaced: false } });
+            return {
+              paymentId: sessionId, amount: paid || 50_000, currency: 'USD',
+              status: 'cancelled', createdAt: host.clock.now(),
+              checkout: { sessionId, status: 'expired', paymentStatus: 'unpaid', metadata: checkoutMetadata },
+            };
+          });
+          await syncDue();
+          expect(await link()).toMatchObject({ status: 'cancelled', metadata: { replaced: false } });
+          await expectDelayed();
+          stripe.lookup.mockClear();
+          await syncDue();
+          expect(stripe.lookup).toHaveBeenCalledExactlyOnceWith(sessionId);
+          await expectDelayed();
+
+          const omittedIntent = {
+            paymentId: sessionId, amount: paid || 50_000, currency: 'USD', status: 'cancelled' as const,
+            createdAt: host.clock.now(),
+            checkout: {
+              sessionId, status: 'expired' as const, paymentStatus: 'unpaid' as const, metadata: checkoutMetadata,
+            },
+          };
+          stripe.lookup.mockResolvedValue({
+            ...omittedIntent, paymentId: intentId, status: 'processing',
+            checkout: { ...omittedIntent.checkout, intentStatus: 'processing' },
+          });
+          await syncDue();
+          expect(await link()).toMatchObject({
+            credit_recovery_checkout: { session_id: sessionId, payment_intent: intentId },
+          });
+          stripe.lookup.mockResolvedValue(omittedIntent);
+          await syncDue();
+          await expectDelayed();
+          await syncDue();
+          await expectDelayed();
+
+          stripe.lookup.mockResolvedValue({
+            ...omittedIntent, paymentId: intentId, status: paid ? 'succeeded' : 'cancelled',
+            checkout: paid
+              ? { ...omittedIntent.checkout, status: 'complete', paymentStatus: 'paid', intentStatus: 'succeeded' }
+              : { ...omittedIntent.checkout, intentStatus: 'canceled' },
+          });
+          await syncDue();
+          if (paid) {
+            expect(await link()).toMatchObject({
+              status: 'completed', metadata: { expire_state: 'confirmed', payment_intent: intentId },
+            });
+            await expectDelayed();
+            const paymentService = await PaymentService.create(tenant);
+            expect(await paymentService.processWebhookEvent({
+              eventId: `evt_${intentId}`, eventType: 'checkout.session.completed', provider: 'stripe',
+              payload: {}, invoiceId, externalLinkId: sessionId, paymentIntentId: intentId,
+              amount: paid, currency: 'USD', status: 'succeeded',
+            })).toMatchObject({ paymentRecorded: true });
+            await syncDue();
+          } else {
+            expect(await link()).toMatchObject({ status: 'expired', external_link_id: sessionId });
+          }
+        }
+        await syncDue();
+        await InvoiceEmailHandler.handle('pg-t022-batch', job);
+        await InvoiceEmailHandler.handle('pg-t022-batch', job);
+        const balance = Math.max(0, 45_000 - paid);
+        if (abandonedRead || liveRead || completedUnpaid || interruptedPaidRead) {
+          const allocations = await db('credit_allocations').where({ tenant, invoice_id: invoiceId });
+          expect(allocations.map((entry) => Number(entry.amount))).toEqual([5_000]);
+          const payments = await db('invoice_payments').where({ tenant, invoice_id: invoiceId });
+          expect(payments.map((entry) => Number(entry.amount))).toEqual(paid ? [paid] : []);
+          expect(await db('invoice_payment_links').where({ tenant, invoice_id: invoiceId }).pluck('link_id'))
+            .toEqual([linkId]);
+        }
+        expect(await requests()).toEqual(balance && !activeDeliveryHold ? [expect.objectContaining({ amount: balance })] : []);
+        expect(testRuntime.sentEmails.map((email) => email.entityId)).toEqual([unrelated.invoiceId, invoiceId]);
+        expect(await delayedDetail()).toEqual([expect.objectContaining({
+          detail_id: delay.detail_id, status: 'completed',
+        })]);
+        expect((await delayedDetail().first()).metadata).not.toHaveProperty('deliveryDelayReason');
+        const { html, text } = testRuntime.sentEmails[1].templateProcessor ?? testRuntime.sentEmails[1];
+        if (balance) {
+          for (const body of [html, text]) {
+            expect(body).toContain(`$${(balance / 100).toFixed(2)}`);
+            expect(body).not.toContain('$500.00');
+          }
+        } else {
+          expect(await db('invoices').where({ tenant, invoice_id: invoiceId }).first())
+            .toMatchObject({ status: 'paid' });
+          // Settled invoices show the paid receipt amount without a collection link.
+          expect(html).toContain(activeDeliveryHold ? '$450.00' : '$500.00');
+          expect(text).toContain(activeDeliveryHold ? '$450.00' : '$500.00');
+          expect(html).not.toContain('Pay invoice');
+          expect(text).not.toContain('Pay invoice');
+        }
+      } finally {
+        vi.unstubAllEnvs();
+      }
+      return;
+    }
+
+    // The action has already read the $500 invoice by the time the worker
+    // commits recovery. The email must use the committed balance anyway.
+    testRuntime.afterInvoiceRead = async () => {
+      await recoverAlgaPayInvoiceCredit(db, tenant, host.clock.now());
+      await makeEngine().dispatchOutbox(tenant, connectionId);
+    };
+    expect(await sendInvoiceEmailAction([invoiceId])).toMatchObject({ successCount: 1 });
+    const [interactiveEmail] = testRuntime.sentEmails.splice(1);
+    expect(interactiveEmail.entityId).toBe(invoiceId);
+    if (scenario === 'bank pending') {
+      await db('algapay_invoice_delegations').where({ tenant, invoice_id: invoiceId })
+        .update({ state: 'collection_pending' });
+      await InvoiceEmailHandler.handle('pg-t022-batch', job);
+      await InvoiceEmailHandler.handle('pg-t022-batch', job);
+      expect(testRuntime.sentEmails.map((email) => email.entityId)).toEqual([unrelated.invoiceId]);
+      expect(await delayedDetail()).toEqual([expect.objectContaining({
+        detail_id: delay.detail_id, status: 'completed',
+        metadata: expect.objectContaining({ invoiceId, invoiceNumber, deliveryStatus: 'suppressed' }),
+      })]);
+      expect((await delayedDetail().first()).metadata).not.toHaveProperty('deliveryDelayReason');
+      expect((await getMonitoredHistory()).steps.find((step) => step.id === delay.detail_id))
+        .toMatchObject({ status: 'completed', metadata: { deliverySuppressionReason: 'bank-payment-pending' } });
+      const { html } = await getMonitoredHistory();
+      expect(html).toContain('Email skipped because a bank payment is pending.');
+      expect(html).not.toContain(delayText);
+      expect(await db('jobs').where({ tenant, job_id: job.jobServiceId }).first())
+        .toMatchObject({ status: 'completed' });
+      return;
+    }
+
+    if (scenario === 'delivery failure') {
+      testRuntime.sendEmailBehavior.mockResolvedValueOnce({
+        success: false, queued: false, error: 'Synthetic transport rejection',
+      });
+      await expect(InvoiceEmailHandler.handle('pg-t022-batch', job)).rejects.toThrow('Synthetic transport rejection');
+      expect(await delayedDetail()).toEqual([expect.objectContaining({
+        detail_id: delay.detail_id, status: 'failed',
+        metadata: expect.objectContaining({ invoiceId, error: expect.stringContaining('Synthetic transport rejection') }),
+      })]);
+      expect((await delayedDetail().first()).metadata).not.toHaveProperty('deliveryDelayReason');
+      expect((await getMonitoredHistory()).steps.find((step) => step.id === delay.detail_id))
+        .toMatchObject({ status: 'failed' });
+      expect((await getMonitoredHistory()).html).not.toContain(delayText);
+      expect(testRuntime.sentEmails.pop()?.entityId).toBe(invoiceId);
+    }
+    await InvoiceEmailHandler.handle('pg-t022-batch', job);
+    await InvoiceEmailHandler.handle('pg-t022-batch', job);
+
+    expect(await db('jobs').where({ tenant, job_id: job.jobServiceId }).first()).toMatchObject({
+      status: 'completed',
+    });
+    expect(testRuntime.sentEmails.map((email) => email.entityId)).toEqual([
+      unrelated.invoiceId, invoiceId,
+    ]);
+    expect(await delayedDetail()).toEqual([expect.objectContaining({
+      detail_id: delay.detail_id, status: 'completed',
+    })]);
+    expect((await delayedDetail().first()).metadata).not.toHaveProperty('deliveryDelayReason');
+    const deliveredHistory = await getMonitoredHistory();
+    expect(deliveredHistory.steps.find((step) => step.id === delay.detail_id)).toMatchObject({ status: 'completed' });
+    expect(deliveredHistory.steps.find((step) => step.id === delay.detail_id)?.metadata).toBeUndefined();
+    expect(deliveredHistory.html).not.toContain(invoiceNumber);
+    expect(deliveredHistory.html).not.toContain('Automatic credit is still being resolved');
+    for (const email of [interactiveEmail, testRuntime.sentEmails[1]]) {
+      const { html, text } = email.templateProcessor ?? email;
+      expect(html).toContain('$450.00');
+      expect(text).toContain('$450.00');
+      expect(html).not.toContain('$500.00');
+      expect(text).not.toContain('$500.00');
+    }
+  });
 
   it('T003 local sender preferred + localized single/batch sends + local feedback reporting (delivered/bounced/delayed) + queued delay gating', async () => {
     const tenant = await createTenant(db, `T003 Local ${randomUUID().slice(0, 6)}`);

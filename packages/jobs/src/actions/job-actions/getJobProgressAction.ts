@@ -45,7 +45,8 @@ export const getJobProgressAction = withAuth(async (_user, { tenant }, jobId: st
         'jd.status',
         'jd.processed_at as processedAt',
         'jd.retry_count as retryCount',
-        'jd.result'
+        'jd.result',
+        'jd.metadata'
       )
       .where('jd.job_id', jobId)
       .orderBy('jd.processed_at', 'asc') as unknown as JobDetail[];
@@ -65,10 +66,23 @@ export const getJobProgressAction = withAuth(async (_user, { tenant }, jobId: st
       status: header.status as JobStatus,
       createdAt: header.createdOn ? new Date(header.createdOn) : new Date()
     },
-    details: details.map(detail => ({
-      ...detail,
-      processedAt: detail.processedAt ? new Date(detail.processedAt) : undefined
-    })),
+    details: details.map(({ metadata, ...detail }) => {
+      const { deliveryDelayMessage, deliveryDelayReason, deliverySuppressionReason } = metadata ?? {};
+      // Only pass the fields used by staff job monitoring.
+      let deliveryMetadata: JobDetail['metadata'];
+      if (detail.status === JobStatus.Completed && deliverySuppressionReason === 'bank-payment-pending') {
+        deliveryMetadata = { deliverySuppressionReason };
+      } else if (detail.status !== JobStatus.Completed && typeof deliveryDelayMessage === 'string'
+          && typeof deliveryDelayReason === 'string') {
+        deliveryMetadata = { deliveryDelayMessage, deliveryDelayReason };
+      }
+
+      return {
+        ...detail,
+        ...(deliveryMetadata ? { metadata: deliveryMetadata } : {}),
+        processedAt: detail.processedAt ? new Date(detail.processedAt) : undefined
+      };
+    }),
     metrics: {
       total: details.length,
       completed: details.filter(d => d.status === JobStatus.Completed).length,

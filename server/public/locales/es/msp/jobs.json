@@ -96,6 +96,7 @@
     }
   },
   "stepHistory": {
+    "bankPaymentPending": "No se envió el correo porque hay un pago bancario pendiente.",
     "title": "Pasos del trabajo",
     "labels": {
       "processed": "Procesado:",

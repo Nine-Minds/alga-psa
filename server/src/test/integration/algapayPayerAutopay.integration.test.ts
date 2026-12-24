@@ -919,6 +919,8 @@ describeDb(
           t.uuid('tenant').notNullable();
           t.uuid('billing_profile_id').notNullable();
           t.boolean('is_enabled').notNullable().defaultTo(true);
+          t.uuid('payment_method_id');
+          t.timestamp('authorized_at', { useTz: true });
         });
       }
 
@@ -993,7 +995,7 @@ describeDb(
           purpose: 'autopay',
           knex: db,
         });
-        expect(ownerAlgaPay).toEqual({ owner: 'algapay', reason: 'delegated' });
+        expect(ownerAlgaPay).toEqual({ owner: 'algapay', reason: 'delegated', initialCreditResolved: true });
         expect(ownerPermitsDirectAutopay(ownerAlgaPay.owner)).toBe(false);
 
         // 4. MSP revoke stops future attempts cleanly

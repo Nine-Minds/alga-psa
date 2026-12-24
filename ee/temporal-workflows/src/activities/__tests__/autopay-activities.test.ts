@@ -17,7 +17,7 @@ vi.mock('@alga-psa/jobs/lib/migrations/tenantHold', async (importOriginal) => ({
 vi.mock('@ee/lib/payments/AutopayService', () => ({ AutopayService: { create: createServiceMock } }));
 vi.mock('@alga-psa/billing/services/invoiceCollectionOwner', () => ({
   resolveInvoiceCollectionOwner: resolveOwnerMock,
-  ownerPermitsDirectAutopay: (owner: string) => owner === 'direct' || owner === 'none',
+  ownerPermitsDirectAutopay: (owner: string) => owner === 'direct',
 }));
 
 import { executeAutopayAttempt, finishAutopayWithFallback, listAutopayReconcileWork, prepareInvoiceAutopay, startInvoiceAutopayWorkflow } from '../autopay-activities';
@@ -82,15 +82,12 @@ describe('listAutopayReconcileWork', () => {
     await expect(listAutopayReconcileWork()).resolves.toContainEqual({ invoiceId: 'failed', hasOpenAttempt: true, tenantId: 'tenant-1' });
   });
 
-  it('startInvoiceAutopayWorkflow skips AlgaPay-owned and offline invoices without starting Temporal', async () => {
+  it.each(['algapay', 'offline', 'none'])('startInvoiceAutopayWorkflow skips owner %s', async (owner) => {
     const startMock = vi.fn(async () => undefined);
     getTemporalClientMock.mockResolvedValue({ workflow: { start: startMock } });
+    resolveOwnerMock.mockResolvedValueOnce({ owner });
 
-    resolveOwnerMock.mockResolvedValueOnce({ owner: 'algapay' });
-    await startInvoiceAutopayWorkflow({ tenantId: 'tenant-1', invoiceId: 'inv-algapay' });
-
-    resolveOwnerMock.mockResolvedValueOnce({ owner: 'offline' });
-    await startInvoiceAutopayWorkflow({ tenantId: 'tenant-1', invoiceId: 'inv-offline' });
+    await startInvoiceAutopayWorkflow({ tenantId: 'tenant-1', invoiceId: 'inv-not-direct' });
 
     expect(startMock).not.toHaveBeenCalled();
   });

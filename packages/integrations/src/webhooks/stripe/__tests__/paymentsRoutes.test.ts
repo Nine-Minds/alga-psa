@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import Stripe from 'stripe';
+import type { WebhookProcessingResult } from '@alga-psa/types';
 
 const A = '0ad8e710-13bc-4e01-a6ca-3f8992978ae8';
 const B = '5b3f0f5e-7a7e-4c3e-9d0b-1f0a1c2d3e4f';
@@ -7,7 +8,7 @@ const SECRETS: Record<string, string> = { [A]: 'whsec_a', [B]: 'whsec_b' };
 const PLATFORM = 'whsec_platform';
 
 const enabled = new Set<string>([A, B]);
-const processWebhookEvent = vi.fn(async () => ({ success: true, paymentRecorded: false }));
+const processWebhookEvent = vi.fn<() => Promise<WebhookProcessingResult>>(async () => ({ success: true, paymentRecorded: false }));
 const createdFor: string[] = [];
 const migrate = vi.fn(async (_t: string) => {});
 
@@ -72,20 +73,39 @@ describe('Stripe payments webhook routes', () => {
     // Stripe sends payment_intent.succeeded and checkout.session.completed for the
     // same payment; the second is a no-op success and must not read as a failure
     // in the MSP's Stripe dashboard (alga-2026-0003329).
-    processWebhookEvent.mockResolvedValueOnce({ success: true, paymentRecorded: false } as any);
+    processWebhookEvent.mockResolvedValueOnce({ success: true, paymentRecorded: false });
     const res = await legacyPOST(req(body(), SECRETS[A]));
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ received: true, processed: true, paymentRecorded: false });
   });
 
-  it('a genuinely rejected event still answers processed:false with 200', async () => {
-    processWebhookEvent.mockResolvedValueOnce({
-      success: false,
-      error: 'Cannot accept payment for invoice with status: cancelled',
-    } as any);
-    const res = await legacyPOST(req(body(), SECRETS[A]));
-    expect(res.status).toBe(200);
-    expect(await res.json()).toMatchObject({ received: true, processed: false, error: 'Processing failed (logged)' });
+  describe.each(['legacy', 'tenant'])('%s route processing outcomes', (route) => {
+    const deliver = (type: string) => {
+      const raw = body({}, type);
+      return route === 'legacy'
+        ? legacyPOST(req(raw, SECRETS[A]))
+        : tenantPOST(req(raw, SECRETS[A]), tenantCtx(A));
+    };
+
+    it.each(['checkout.session.expired', 'payment_intent.succeeded'])('acknowledges an ordinary %s failure', async (type) => {
+      processWebhookEvent.mockResolvedValueOnce({ success: false, error: 'Synthetic processing failure' });
+      const response = await deliver(type);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ received: true, processed: false, error: 'Processing failed (logged)' });
+    });
+
+    it('requests redelivery while processing reports an unresolved protected expiration', async () => {
+      processWebhookEvent.mockResolvedValueOnce({ success: false, retryDelivery: true });
+      const uncertain = await deliver('checkout.session.expired');
+      expect(uncertain.status).toBe(503);
+      expect(await uncertain.json()).toMatchObject({ received: true, processed: false });
+      const resolved = await deliver('checkout.session.expired');
+      expect(resolved.status).toBe(200);
+      const duplicate = await deliver('checkout.session.expired');
+      expect(duplicate.status).toBe(200);
+      expect(await duplicate.json()).toMatchObject({ received: true, processed: true, paymentRecorded: false });
+      expect(await resolved.json()).toMatchObject({ received: true, processed: true });
+    });
   });
 
   it('payload tagged B signed with A secret: 200 ignored, nothing dispatched (both routes)', async () => {

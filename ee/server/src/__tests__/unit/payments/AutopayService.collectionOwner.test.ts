@@ -25,7 +25,7 @@ vi.mock('../../../lib/payments/PaymentService', () => ({
 vi.mock('../../../lib/payments/StripePaymentProvider', () => ({
   createStripePaymentProvider: vi.fn(() => ({
     capabilities: () => ({ supportedCurrencies: ['USD', 'EUR'] }),
-    chargeSavedPaymentMethod: mocks.chargeSavedPaymentMethod,
+    prepareSavedPaymentMethodCharge: async () => mocks.chargeSavedPaymentMethod,
   })),
 }));
 vi.mock('../../../lib/temporal/invoiceAutopay', () => ({
@@ -42,7 +42,7 @@ vi.mock('@alga-psa/billing/services/invoiceCollectionOwner', () => ({
   resolveInvoiceCollectionOwner: vi.fn(async ({ invoiceId }: { invoiceId: string }) => ({
     owner: mocks.ownerByInvoice[invoiceId] ?? mocks.defaultOwner,
   })),
-  ownerPermitsDirectAutopay: (o: string) => o === 'direct' || o === 'none',
+  ownerPermitsDirectAutopay: (o: string) => o === 'direct',
 }));
 
 import { AutopayService } from '../../../lib/payments/AutopayService';
@@ -99,7 +99,7 @@ describe('AutopayService collection-owner guard', () => {
     expect(mocks.signalInvoiceAutopay).toHaveBeenCalledWith('t1', 'inv-1', 'chargeNow');
   });
 
-  it.each(['algapay', 'offline'])('%s owner: no workflow is started and charge-now is refused', async (owner) => {
+  it.each(['algapay', 'offline', 'none'])('%s owner: no workflow is started and charge-now is refused', async (owner) => {
     mocks.defaultOwner = owner;
     await AutopayService.startInvoiceAutopay('t1', 'inv-1');
     expect(await AutopayService.chargeInvoiceNow('t1', 'inv-1')).toBe(false);
