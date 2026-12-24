@@ -1001,11 +1001,18 @@ export class XeroAdapter implements AccountingExportAdapter {
                 source: 'xero'
               }
             });
-            // Finalize skipped autopay for this invoice (it would have quoted the
-            // provisional number); start it now that the number is Xero's.
-            await startInvoiceAutopay(knex, tenantId, settled.invoiceId);
           },
           `INVOICE_NUMBER_ASSIGNED invoice=${settled.invoiceId}`
+        );
+        // Separate hook so a failed publish cannot skip autopay. Finalize skipped
+        // autopay for this invoice (it would have quoted the provisional number);
+        // start it now that the number is Xero's.
+        registerAfterCommit(
+          trx,
+          async () => {
+            await startInvoiceAutopay(knex, tenantId, settled.invoiceId);
+          },
+          `INVOICE_AUTOPAY_AFTER_XERO_NUMBER invoice=${settled.invoiceId}`
         );
       }
 

@@ -224,14 +224,35 @@ describe('XeroAdapter Xero-assigned numbering delivery', () => {
 
     // Event + deferred autopay run only after commit.
     expect(publishEventSpy).not.toHaveBeenCalled();
-    expect(afterCommitHooks).toHaveLength(1);
-    await afterCommitHooks[0]();
+    expect(afterCommitHooks).toHaveLength(2);
+    for (const hook of afterCommitHooks) await hook();
     expect(publishEventSpy).toHaveBeenCalledWith({
       eventType: 'INVOICE_NUMBER_ASSIGNED',
       payload: expect.objectContaining({
         tenantId, invoiceId, previousNumber: 'PROV-000001', invoiceNumber: 'INV-0042', source: 'xero',
       }),
     });
+    expect(startAutopaySpy).toHaveBeenCalledWith(db, tenantId, invoiceId);
+  });
+
+  it('still starts deferred autopay when the INVOICE_NUMBER_ASSIGNED publish rejects', async () => {
+    const { invoiceId } = await seedInvoice({ number: 'PROV-000003' });
+    const transform = transformFor(invoiceId, 'PROV-000003');
+    createInvoicesSpy.mockResolvedValue([created(invoiceId, 'xero-inv-3', 'INV-0043')]);
+
+    await adapter.deliver(transform, makeContext(transform.documents[0].lineIds));
+
+    publishEventSpy.mockRejectedValueOnce(new Error('event bus down'));
+    // Mirror flushAfterCommitHooks: each hook runs in its own try/catch.
+    for (const hook of afterCommitHooks) {
+      try {
+        await hook();
+      } catch {
+        // logged by the real flusher; must not stop the next hook
+      }
+    }
+
+    expect(publishEventSpy).toHaveBeenCalled();
     expect(startAutopaySpy).toHaveBeenCalledWith(db, tenantId, invoiceId);
   });
 
