@@ -61,11 +61,11 @@ async function checkStripePermissions(stripe: Stripe) {
       const resource = path.reduce((value: any, key) => value[key], stripe as any);
       if (probe.kind === 'write-missing-resource') await resource[methodName](probe.resourceId);
       else await resource[methodName]({ limit: 1 });
-      statuses[probe.permissionId] = 'granted';
+      if (statuses[probe.permissionId] !== 'denied') statuses[probe.permissionId] = 'granted';
     } catch (error) {
       const deniedId = getStripePermissionId(error, probe.operation);
       if (deniedId) statuses[deniedId] = 'denied';
-      else if (probe.kind === 'write-missing-resource' && isStripeMissingResourceError(error)) statuses[probe.permissionId] = 'granted';
+      else if (statuses[probe.permissionId] !== 'denied' && probe.kind === 'write-missing-resource' && isStripeMissingResourceError(error)) statuses[probe.permissionId] = 'granted';
       // Unknown failures are deliberately visible as unchecked; they must not
       // be mistaken for either permission denial or successful authorization.
     }
@@ -394,7 +394,7 @@ export const disconnectStripeAction = withAuth(async (user, { tenant }): Promise
           updated_at: knex.fn.now(),
         });
       }
-      afterCommit(async () => {
+      afterCommit(async (lockedConnection) => {
         if (!config) return;
         if (webhookEndpointId && secretKey) {
           const stripe = new Stripe(secretKey, { apiVersion: '2024-12-18.acacia' as any, ...stripeApiOverride(secretKey) });
@@ -414,7 +414,7 @@ export const disconnectStripeAction = withAuth(async (user, { tenant }): Promise
             webhook_secret_vault_path: null,
             updated_at: knex.fn.now(),
           });
-        });
+        }, lockedConnection ? { connection: lockedConnection } : undefined);
         try { await secretProvider.deleteTenantSecret(tenant, 'stripe_payment_webhook_secret'); } catch { /* absent secret */ }
       });
     });

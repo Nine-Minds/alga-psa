@@ -28,9 +28,9 @@ export async function readStripeCredentials(knex: Knex, tenant: string) {
 
 export async function withLockedStripeConfig<T>(
   knex: Knex, tenant: string,
-  callback: (trx: Knex.Transaction, config: IPaymentProviderConfig | undefined, afterCommit: (work: () => Promise<void>) => void) => Promise<T>,
+  callback: (trx: Knex.Transaction, config: IPaymentProviderConfig | undefined, afterCommit: (work: (connection?: unknown) => Promise<void>) => void) => Promise<T>,
 ) {
-  const afterCommitWork: Array<() => Promise<void>> = [];
+  const afterCommitWork: Array<(connection?: unknown) => Promise<void>> = [];
   const lockName = `stripe-connect:${tenant}`;
   // A session lock survives the config transaction's commit, allowing external
   // cleanup to finish (or remain retryable) before a new connection can enter.
@@ -46,7 +46,7 @@ export async function withLockedStripeConfig<T>(
         .where({ provider_type: 'stripe' }).forUpdate().first();
       return callback(trx, config, (work) => afterCommitWork.push(work));
     }, connection ? { connection } : undefined);
-    for (const work of afterCommitWork) await work();
+    for (const work of afterCommitWork) await work(connection);
     return result;
   } finally {
     if (connection) {

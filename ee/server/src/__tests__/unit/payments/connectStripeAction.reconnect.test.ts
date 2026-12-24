@@ -460,6 +460,25 @@ describe('connectStripeAction settings preservation', () => {
     expect(result.error).toContain('webhooks');
   });
 
+  it('keeps a named Checkout denial when its later missing-resource probe succeeds', async () => {
+    stripeMocks.webhookList.mockRejectedValue({ type: 'StripePermissionError', statusCode: 403, message: 'checkout_session_write denied' });
+    stripeMocks.checkoutSessionExpire.mockRejectedValue({ type: 'StripeInvalidRequestError', code: 'resource_missing' });
+    store.row!.webhook_secret_vault_path = 'tenant/tenant-1/stripe_payment_webhook_secret';
+    const prior = structuredClone(store.row);
+    const connect = await (connectStripeAction as any)({ ...credentials, secretKey: 'rk_test_laterresource' });
+    expect(connect.success).toBe(false);
+    expect(connect.error).toContain('checkout_session_write');
+    expect(connect.error).toContain('core-payments');
+    expect(store.row).toEqual(prior);
+    expect(vaultValues.get("tenant-1|stripe_payment_secret_key")).toBe("sk_test_stored");
+    expect(vaultValues.get("tenant-1|stripe_payment_webhook_secret")).toBe("whsec_test_stored");
+    expect(stripeMocks.webhookUpdate).not.toHaveBeenCalled();
+    expect(stripeMocks.webhookDelete).not.toHaveBeenCalled();
+    const test = await (testStripeConnectionAction as any)();
+    expect(test.success).toBe(false);
+    expect(test.error).toContain('checkout_session_write');
+  });
+
   it('does not delete the endpoint or secret when Disconnect commit fails', async () => {
     dbMocks.failCommit = true;
     const result = await (disconnectStripeAction as any)();

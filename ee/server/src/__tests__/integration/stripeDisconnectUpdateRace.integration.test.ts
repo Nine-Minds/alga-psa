@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { randomUUID, createHmac, timingSafeEqual } from 'node:crypto';
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import type { Knex } from 'knex';
+import knex, { type Knex } from 'knex';
 import { createTestDbConnection } from '@main-test-utils/dbConfig';
 
 const fixture = vi.hoisted(() => ({
@@ -130,6 +130,22 @@ describe('Stripe Disconnect / Update API keys race (PostgreSQL)', () => {
     const wrongSecretSignature = createHmac('sha256', 'whsec_stale').update(`${timestamp}.${payload}`).digest();
     expect(timingSafeEqual(receivedSignature, wrongSecretSignature)).toBe(false);
   }
+
+  it('disconnects and finishes cleanup with a single pooled connection', async () => {
+    await prepare();
+    const single = knex({ ...db.client.config, pool: { min: 0, max: 1 }, acquireConnectionTimeout: 2000 });
+    dbRef.current = single;
+    try {
+      expect((await (disconnectStripeAction as any)()).success).toBe(true);
+      const row = await single('payment_provider_configs').where({ tenant: testTenant }).first();
+      expect(row.is_enabled).toBe(false);
+      expect(row.configuration.webhook_endpoint_id).toBeUndefined();
+      expect(vault.has(`${testTenant}:stripe_payment_webhook_secret`)).toBe(false);
+    } finally {
+      dbRef.current = db;
+      await single.destroy();
+    }
+  });
 
   it('replacement acquires first, then disconnect leaves disabled config and removes endpoint and signing secret', async () => {
     const result = await runRace('update');
