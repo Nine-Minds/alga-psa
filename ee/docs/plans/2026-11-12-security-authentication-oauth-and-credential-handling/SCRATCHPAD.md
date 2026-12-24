@@ -90,7 +90,7 @@ No finding was found fixed on main. If an implementer finds one fixed, keep the 
 | F013 | fixed | roleAssignmentPolicy.db.test.ts (T007) |
 | F017, F018, F019, F020 | fixed | policy + DB tests; also ApiUserController.replaceRoles routed through policy |
 | F021 | fixed | singleUseConsume.integration.test.ts (8 racers), portalDomainSessionOtt.test.ts |
-| F022, F023 | fixed | packages/auth tokenizer.test.ts; instrumentation startup assert; Helm SECRET_KEY env removed (helm not installed, not rendered) |
+| F022, F023 | fixed | packages/auth tokenizer.test.ts; instrumentation startup assert; Helm SECRET_KEY env removed. Rendered with helm v3.16.4 at 229d05b1 (see Verification record) |
 | F024 | fixed | microsoftEmailOAuthCallbackRoute.integration.test.ts |
 | F025, F026, F027 | fixed | userPreferenceActions.ownership.test.ts, useActivityFilterState.normalize.test.ts |
 | F028, F029 | fixed | googleEmailCallbackRoute.test.ts |
@@ -107,9 +107,9 @@ No finding was found fixed on main. If an implementer finds one fixed, keep the 
 - MCP CORS: authorize pair same-origin only; /api/mcp, token, revoke get explicit ACAO * without credentials.
 
 ## Outstanding
-- T021 live smoke test: done at ffed45618a (see Smoke test above).
+- T021 live smoke test: done in the browser at ffed45618a and repeated over HTTP on the 229d05b1 build (see Verification record).
 - Teams callback still posts to '*' (handleTeamsAuthCallback.ts:101), out of scope.
-- Remember-device revocation: done (wired into password change/reset, onboarding password and 2FA enable/disable/forced re-enrollment; see "Other follow-ups" below). Shown live in the review guide: a password change makes the next sign-in ask for TOTP again.
+- Remember-device revocation: done (wired into password change/reset, onboarding password and 2FA enable/disable/forced re-enrollment; see "Other follow-ups" below). A password change making the next sign-in ask for TOTP again was shown live in a real browser on build b80830c8 (review guide step 4); see Verification record. Reset, onboarding and forced re-enrollment are covered by DB tests of the shared helper only, not live.
 - Operator: rotate token_secret_key (compose/appliance secret, Helm TOKEN_SECRET_KEY), restart server; outstanding reset/registration links die.
 
 ## Review round 1 follow-ups
@@ -131,5 +131,28 @@ Each consume site was temporarily reverted to pre-fix code, the test run, then r
 
 ### Deferred / outstanding
 - Teams callback still posts to '*' (ee/packages/microsoft-teams/src/lib/teams/handleTeamsAuthCallback.ts:101): out of scope, plan requires Teams iframes keep working.
-- T021 live smoke test: done at ffed45618a, PASS (see Smoke test above).
+- T021 live smoke test: PASS in the browser at ffed45618a and over HTTP on the 229d05b1 build (see Verification record).
 - Operator key rotation (not performed): generate new token_secret_key (compose/appliance secrets/token_secret_key; Helm TOKEN_SECRET_KEY), restart server; outstanding registration/reset links die; the server now refuses to boot with no secret.
+
+## Verification record (Prepare Human Review, 2026-12-24)
+
+The card review guide is served at http://100.69.47.127:4780/ (outside this repo). Every run below names the build it ran on. The application code is identical across b80830c8, 229d05b1 and the commit that adds this section: those commits change only this file and tests.
+
+| Claim | Build / revision | Review guide section |
+| --- | --- | --- |
+| Helm: `helm template` (v3.16.4, 13 value variants) of deployment.yaml, deployment-dev.yaml, dev-env/code-server/deployment.yaml and hosted-env/code-server/deployment.yaml; every server and code-server container binds a non-empty TOKEN_SECRET_KEY from the generated Secret; no SECRET_KEY entry | chart at 229d05b1 | step 10 (`#b10`), commands and output inline |
+| Remember-device in a real browser over HTTPS: cookie set after TOTP, next sign-in skips TOTP, own password change brings TOTP back | b80830c8 | step 4 (`#b4`) |
+| Remember-device over the credentials endpoint (issue, skip, forged cookie refused) | 229d05b1 | step 4, r7 transcript |
+| New Gmail provider from the CE and EE forms; access and refresh tokens stored | b80830c8 | step 6 (`#b6`) |
+| Google and Microsoft calendar popup connect; replayed callback refused | b80830c8 | step 7 (`#b7`) |
+| Client-portal user save returns no credential fields | b80830c8 | step 8 (`#b8`) |
+| Entra Direct connect with signed state; tamper and replay refused | 229d05b1 | step 11 (`#b11`) |
+| Forged state refused at all five callbacks; MCP CORS split | 229d05b1 | C1 (`#c1`), C3 (`#c3`) |
+| MCP consent bound to the session; code replay refused and grant revoked; 8 concurrent exchanges give one winner | 229d05b1 | C3, C5 (`#c5`) |
+| Role self-elevation refused (403), in-authority assignment allowed | 229d05b1 | steps 1-3, C2 (`#c2`) |
+| Require-SSO with break-glass | 229d05b1 | step 9 (`#b9`) |
+| Credential canary (T021) over HTTP | 229d05b1 | step 5 (`#b5`) |
+| Calendar provider user update (F032): form edits persist; vendorConfig keeps only client/calendar columns; DB test server/src/test/integration/calendar/calendarProviderUserUpdate.integration.test.ts (fails with the picker removed); Microsoft delta sync over the msgraph emulator (paging and stored delta link, no resetRequired) | 229d05b1 + this commit | step 12 (`#b12`) |
+
+Not demonstrated live: Gmail and Google calendar against real Google (a local stand-in was used); Microsoft against real Entra (algasim emulator); Require-SSO through a real SSO provider (policy written directly); portal-domain one-time tokens (DB test only); operator key rotation.
+
