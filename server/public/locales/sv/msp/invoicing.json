@@ -1902,7 +1902,10 @@
         "widthLower": "bredd",
         "heightLower": "höjd"
       },
-      "flexItemHint": "I den här stapeln ({{direction}}) styr inställningarna hur elementet delar utrymme i {{axis}}led med element på samma nivå.",
+      "flexItemHint": {
+        "row": "I den här horisontella stapeln styr inställningarna hur elementet delar utrymme i breddled med element på samma nivå.",
+        "column": "I den här vertikala stapeln styr inställningarna hur elementet delar utrymme i höjdled med element på samma nivå."
+      },
       "flexBehavior": "{{axis}} – beteende",
       "flexBehaviorAria": "{{axis}} – beteende: {{preset}}",
       "flexCustomNotice": "Det här elementet har anpassade flexvärden. Välj en förinställning för att förenkla dem eller justera de avancerade värdena nedan.",

@@ -1902,7 +1902,10 @@
         "widthLower": "Breite",
         "heightLower": "Höhe"
       },
-      "flexItemHint": "In diesem Stapel (Richtung: {{direction}}) steuern diese Einstellungen, wie sich das Element die {{axis}} mit benachbarten Elementen teilt.",
+      "flexItemHint": {
+        "row": "In diesem horizontalen Stapel steuern diese Einstellungen, wie sich das Element die Breite mit benachbarten Elementen teilt.",
+        "column": "In diesem vertikalen Stapel steuern diese Einstellungen, wie sich das Element die Höhe mit benachbarten Elementen teilt."
+      },
       "flexBehavior": "Verhalten für {{axis}}",
       "flexBehaviorAria": "Verhalten für {{axis}}: {{preset}}",
       "flexCustomNotice": "Dieses Element hat benutzerdefinierte Flex-Werte. Wählen Sie zur Vereinfachung eine Voreinstellung oder passen Sie unten die erweiterten Werte an.",

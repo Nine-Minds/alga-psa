@@ -1902,7 +1902,10 @@
         "widthLower": "largeur",
         "heightLower": "hauteur"
       },
-      "flexItemHint": "Dans cet empilement {{direction}}, ces paramètres déterminent comment l’élément partage la {{axis}} avec les autres éléments du même niveau.",
+      "flexItemHint": {
+        "row": "Dans cet empilement horizontal, ces paramètres déterminent comment l’élément partage la largeur avec les autres éléments du même niveau.",
+        "column": "Dans cet empilement vertical, ces paramètres déterminent comment l’élément partage la hauteur avec les autres éléments du même niveau."
+      },
       "flexBehavior": "Comportement selon l’axe {{axis}}",
       "flexBehaviorAria": "Comportement selon l’axe {{axis}} : {{preset}}",
       "flexCustomNotice": "Cet élément utilise des valeurs flex personnalisées. Choisissez un préréglage pour simplifier sa configuration ou ajustez les valeurs avancées ci-dessous.",

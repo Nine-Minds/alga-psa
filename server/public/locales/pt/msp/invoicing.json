@@ -1902,7 +1902,10 @@
         "widthLower": "largura",
         "heightLower": "altura"
       },
-      "flexItemHint": "Nesta pilha {{direction}}, estas configurações controlam como o item compartilha a {{axis}} com os demais itens.",
+      "flexItemHint": {
+        "row": "Nesta pilha horizontal, estas configurações controlam como o item compartilha a largura com os demais itens.",
+        "column": "Nesta pilha vertical, estas configurações controlam como o item compartilha a altura com os demais itens."
+      },
       "flexBehavior": "Comportamento da {{axis}}",
       "flexBehaviorAria": "Comportamento da {{axis}}: {{preset}}",
       "flexCustomNotice": "Este item tem valores flex personalizados. Escolha uma predefinição para simplificá-los ou ajuste os valores avançados abaixo.",

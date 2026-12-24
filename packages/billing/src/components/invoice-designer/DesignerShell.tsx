@@ -1703,11 +1703,9 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
         <div className="space-y-1">
           <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">{t('designer.inspector.flexItem', { defaultValue: 'Flex item' })}</p>
           <p className="text-[11px] text-slate-500">
-            {t('designer.shell.flexItemHint', {
-              defaultValue: 'In this {{direction}} stack, these settings control how the item shares {{axis}} with its siblings.',
-              direction: selectedParentFlexLayout.flexDirection === 'row' ? 'horizontal' : 'vertical',
-              axis: mainAxisNoun,
-            })}
+            {selectedParentFlexLayout.flexDirection === 'row'
+              ? t('designer.shell.flexItemHint.row', { defaultValue: 'In this horizontal stack, these settings control how the item shares width with its siblings.' })
+              : t('designer.shell.flexItemHint.column', { defaultValue: 'In this vertical stack, these settings control how the item shares height with its siblings.' })}
           </p>
         </div>
         <div className="space-y-1.5">

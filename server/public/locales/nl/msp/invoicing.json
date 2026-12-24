@@ -1902,7 +1902,10 @@
         "widthLower": "breedte",
         "heightLower": "hoogte"
       },
-      "flexItemHint": "Bij stapelrichting {{direction}} bepalen deze instellingen hoe het item de beschikbare {{axis}} deelt met andere items op hetzelfde niveau.",
+      "flexItemHint": {
+        "row": "In deze horizontale stapel bepalen deze instellingen hoe het item de beschikbare breedte deelt met andere items op hetzelfde niveau.",
+        "column": "In deze verticale stapel bepalen deze instellingen hoe het item de beschikbare hoogte deelt met andere items op hetzelfde niveau."
+      },
       "flexBehavior": "Gedrag voor {{axis}}",
       "flexBehaviorAria": "Gedrag voor {{axis}}: {{preset}}",
       "flexCustomNotice": "Dit item heeft aangepaste flexwaarden. Kies een preset om dit te vereenvoudigen, of pas de geavanceerde waarden hieronder aan.",

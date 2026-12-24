@@ -1939,7 +1939,10 @@
         "widthLower": "ancho",
         "heightLower": "alto"
       },
-      "flexItemHint": "En esta pila {{direction}}, estas opciones controlan cómo el elemento comparte el {{axis}} con los demás elementos del mismo nivel.",
+      "flexItemHint": {
+        "row": "En esta pila horizontal, estas opciones controlan cómo el elemento comparte el ancho con los demás elementos del mismo nivel.",
+        "column": "En esta pila vertical, estas opciones controlan cómo el elemento comparte el alto con los demás elementos del mismo nivel."
+      },
       "flexBehavior": "Comportamiento del {{axis}}",
       "flexBehaviorAria": "Comportamiento del {{axis}}: {{preset}}",
       "flexCustomNotice": "Este elemento tiene valores flex personalizados. Seleccione un preset para simplificarlo o modifique los valores avanzados a continuación.",

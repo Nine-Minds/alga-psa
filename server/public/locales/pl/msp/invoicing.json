@@ -1956,7 +1956,10 @@
         "widthLower": "szerokość",
         "heightLower": "wysokość"
       },
-      "flexItemHint": "Te ustawienia określają, jak element dzieli miejsce z pozostałymi elementami stosu (kierunek: {{direction}}, wymiar: {{axis}}).",
+      "flexItemHint": {
+        "row": "Te ustawienia określają, jak element dzieli szerokość z pozostałymi elementami tego poziomego stosu.",
+        "column": "Te ustawienia określają, jak element dzieli wysokość z pozostałymi elementami tego pionowego stosu."
+      },
       "flexBehavior": "{{axis}} — zachowanie",
       "flexBehaviorAria": "{{axis}} — zachowanie: {{preset}}",
       "flexCustomNotice": "Ten element ma niestandardowe wartości flex. Wybierz preset, aby uprościć konfigurację, lub zmień wartości zaawansowane poniżej.",

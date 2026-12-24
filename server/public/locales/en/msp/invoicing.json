@@ -1902,7 +1902,10 @@
         "widthLower": "width",
         "heightLower": "height"
       },
-      "flexItemHint": "In this {{direction}} stack, these settings control how the item shares {{axis}} with its siblings.",
+      "flexItemHint": {
+        "row": "In this horizontal stack, these settings control how the item shares width with its siblings.",
+        "column": "In this vertical stack, these settings control how the item shares height with its siblings."
+      },
       "flexBehavior": "{{axis}} behavior",
       "flexBehaviorAria": "{{axis}} behavior: {{preset}}",
       "flexCustomNotice": "This item has custom flex values. Choose a preset to simplify it, or adjust the advanced values below.",
