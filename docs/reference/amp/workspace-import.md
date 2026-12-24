@@ -464,11 +464,24 @@ command keeps its stricter rule, below.
 | Time periods, time sheets | A period is matched by its dates, a sheet by person and period. A matched sheet keeps its status; when the package has another one, the result says so. |
 | Tickets | Keep their number. When a ticket made here during the import has it, the restored one gets the next free number. |
 | Document folders | Belong to the same record as at the source. A folder whose record is not in the package is left out. In a package that does not name the records, folders with the same path become one, hidden from clients unless all of them were visible. |
-| Vendors, stock locations | Matched by name. The row takes the packaged values, because restored orders and stock hang on it. |
-| Products | Matched by SKU or barcode, of which a tenant has one each. The row takes the packaged values, also the empty ones. Its prices, default rates, vendor prices, stock settings, kit components and empty stock levels are replaced by the source's: a price typed during setup is dated that day and would otherwise be the one that is billed. The review names these products. Another product here that has one of the two codes stays without it. |
+| Vendors, stock locations | Matched by name, with the admin's consent (below). The row takes the packaged values, because restored orders and stock hang on it. |
+| Products | Matched by SKU or barcode, of which a tenant has one each, with the admin's consent (below). Of two products here that share a code with the packaged one, the one of the same name is matched, then the one with the SKU. The row takes the packaged values, also the empty ones. Its prices, default rates, vendor prices, stock settings, kit components and empty stock levels are replaced by the source's: a price typed during setup is dated that day and would otherwise be the one that is billed. The other product here keeps everything but the code it shares. |
 | Default stock location, default invoice and quote layout | The source's wins. The one that was here stays as an ordinary one. |
 | Invoice and quote layouts | Kept beside the ones that are here. The layout the workspace uses, and the one a client uses, become the source's. |
 | Clients, contacts, teams, services | Never matched. The review warns about equal names. A client whose name is taken gets "(imported)" after it; a contact email that is taken here is left off the imported contact. |
+
+**Nothing is replaced without consent.** Products, vendors and stock locations are records somebody made, and a
+tenant can have only one of each. `tenantImportReplacements.ts` pairs them with the packaged ones. The review lists
+every pair by both names, says what gets replaced, and lists apart the products that only lose their SKU or barcode.
+**Start the import** needs a checkbox of its own for this list, and the server refuses a start without it
+(`NOT_ACCEPTED`). To keep a record, the admin renames the vendor or location, or changes the codes of the product or
+deletes it, and selects **Check again**. Deactivating is not enough: an inactive record still holds its name or code.
+
+The agreed list is stored in the admission (`target_policies.transfer.replaces`). It is compared with the staged
+records under the tenant's lock right before the first write. A pair that is not on it withdraws the start: nothing
+is imported, and the review is shown again with the new list. The appliers write over the records on the list and no others.
+One that is made or renamed into the way while the import runs makes its packaged record fail as a duplicate; the
+import stops, and goes on once the record is renamed.
 
 Renumbered tickets (old and new number), folders left out, renamed clients, dropped contact emails and time
 sheets that kept another status are

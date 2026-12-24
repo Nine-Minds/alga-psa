@@ -4,6 +4,7 @@ import { tenantDb } from '@alga-psa/db';
 import { AmpSqliteReader } from '@alga-psa/migration-sdk';
 import { AMP_ENTITY_TABLES, type AmpEntityType } from '@alga-psa/migration-spec';
 import { findOwnWork, receivedSources } from './tenantImportFreshness';
+import { findReplacements } from './tenantImportReplacements';
 import { changedOnArrival, sortedGaps } from './transferBlockers';
 import { preflightWorkspaceTransfer } from './workspaceTransferPreflight';
 import { REVIEW_REPORT, type NamedRecords, type ReviewedRole, type TenantImportReview } from './types';
@@ -49,7 +50,11 @@ export async function reviewTenantImport(knex: Knex, tenant: string, input: {
     rolesChanging: [],
   };
   if (review.state === 'ready') Object.assign(review, await comparePeopleAndNames(knex, tenant, input.packagePath));
-  return { ...review, fingerprint: createHash('sha256').update(JSON.stringify(review)).digest('hex') };
+  return withFingerprint(review);
+}
+
+export function withFingerprint(review: Omit<TenantImportReview, 'fingerprint'>): TenantImportReview {
+  return { ...review, fingerprint: createHash('sha256').update(JSON.stringify({ ...review, fingerprint: undefined })).digest('hex') };
 }
 
 /** An earlier import brought records of the same source; see `receivedSources`. */
@@ -69,7 +74,7 @@ async function comesFromReceivedSource(knex: Knex, tenant: string, packagePath: 
 }
 
 async function comparePeopleAndNames(knex: Knex, tenant: string, packagePath: string):
-Promise<Pick<TenantImportReview, 'people' | 'duplicates' | 'replacedProducts' | 'rolesChanging'>> {
+Promise<Pick<TenantImportReview, 'people' | 'duplicates' | 'replaces' | 'rolesChanging'>> {
   const own = tenantDb(knex, tenant);
   const reader = new AmpSqliteReader(packagePath);
   try {
@@ -86,12 +91,8 @@ Promise<Pick<TenantImportReview, 'people' | 'duplicates' | 'replacedProducts' | 
       if (email && person.principal_type === 'internal' && person.inactive !== 1) internal.push(email);
     }
 
-    // A product with the SKU or barcode of one that is here is restored into it and replaces what was set up with it (`seededRowMatching`).
-    const products = await own.table('service_catalog').where({ item_kind: 'product' }).orderBy('service_name').select('service_name', 'sku', 'barcode');
-    const skus = new Set(products.map(product => product.sku).filter(Boolean)), barcodes = new Set(products.map(product => product.barcode).filter(Boolean));
-    const becomesOneProduct = (row: Record<string, unknown>) => row.item_kind === 'product' && (skus.has(row.sku) || barcodes.has(row.barcode));
-    const incoming = products.length ? [...rows('services')].filter(becomesOneProduct) : [];
-    const replaced = products.filter(product => incoming.some(row => (product.sku && product.sku === row.sku) || (product.barcode && product.barcode === row.barcode)));
+    const replaces = await findReplacements(knex, tenant, rows);
+    const becomesOne = new Set(replaces?.records.map(({ entity, packageRecordId }) => `${entity}:${packageRecordId}`));
     const duplicates: NamedRecords[] = [];
     for (const [entity, table, column, name] of [
       ['organizations', 'clients', 'client_name', (row: Record<string, unknown>) => row.name],
@@ -109,7 +110,7 @@ Promise<Pick<TenantImportReview, 'people' | 'duplicates' | 'replacedProducts' | 
       let count = 0;
       for (const row of rows(entity)) {
         const packaged = name(row);
-        if (!here.has(folded(packaged)) || (entity === 'services' && becomesOneProduct(row))) continue;
+        if (!here.has(folded(packaged)) || becomesOne.has(`${entity}:${row.package_record_id}`)) continue;
         count += 1;
         if (names.size < NAMED) names.add(String(packaged));
       }
@@ -119,7 +120,7 @@ Promise<Pick<TenantImportReview, 'people' | 'duplicates' | 'replacedProducts' | 
     return {
       people: { arriving, matched, activeElsewhere: await activeInAnotherTenant(knex, tenant, internal) },
       duplicates,
-      ...(replaced.length ? { replacedProducts: { area: 'products', count: replaced.length, names: replaced.slice(0, NAMED).map(product => String(product.service_name)) } } : {}),
+      ...(replaces ? { replaces } : {}),
       rolesChanging: await rolesChanging(knex, tenant, rows),
     };
   } finally {

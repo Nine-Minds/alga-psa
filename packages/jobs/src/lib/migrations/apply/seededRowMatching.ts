@@ -2,6 +2,7 @@ import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { workspaceFields, type AmpWorkspaceEntity } from '@alga-psa/migration-spec';
 import { WORKSPACE_MAPPING } from './workspaceMapping';
+import { isReplaceable, stillTheSame } from '../tenantImportReplacements';
 import type { ApplierContext } from './context';
 import type { AppliedTarget } from './entityAppliers';
 
@@ -18,6 +19,10 @@ import type { AppliedTarget } from './entityAppliers';
  * the source. A row goes to the record that is spelled the same; another spelling gets it only
  * when the package has no such record. Otherwise the first of them would take the row, and the
  * second could not be written beside it.
+ *
+ * Products, vendors and stock locations are records somebody made, so one is written over only when
+ * the admin agreed to it by name (`tenantImportReplacements`). Any other that is in the way makes its
+ * packaged record fail, and the import stops until it is renamed.
  *
  * Clients, contacts and teams are never matched. People are matched by email, and the
  * account they are matched to is left exactly as it is.
@@ -47,8 +52,6 @@ const byName = (column: string): MatchRule => ({ name: column, same: (existing, 
 const day = (value: unknown): string => value instanceof Date
   ? `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}` : String(value ?? '').slice(0, 10);
 
-const sameProduct = (existing: Row, packaged: Row): boolean => existing.item_kind === 'product' && packaged.item_kind === 'product'
-  && ((existing.sku != null && existing.sku === packaged.sku) || (existing.barcode != null && existing.barcode === packaged.barcode));
 function sameScope(existing: Row, packaged: Row): boolean {
   return existing.scope_type === packaged.scope_type && (existing.scope_id ?? null) === (packaged.scope_id ?? null);
 }
@@ -73,13 +76,9 @@ const RULES: Partial<Record<AmpWorkspaceEntity, MatchRule>> = {
     && Number(existing.tax_percentage) === Number(packaged.tax_percentage) && text(existing.description) === text(packaged.description) },
   service_types: byName('name'),
   service_categories: byName('category_name'),
-  // Only the service the product itself adds. One the admin made during setup stays beside the restored ones,
-  // except a product with the same SKU or barcode: a tenant has one of each.
-  services: { name: 'service_name', aligned: true, same: (existing, packaged) => (text(existing.service_name) === text(packaged.service_name)
-    && text(existing.service_name) === text(MISCELLANEOUS_SERVICE)) || sameProduct(existing, packaged) },
-  // Vendor and location names are unique, and the restored orders and stock hang on them.
-  suppliers: { ...byName('vendor_name'), aligned: true },
-  inventory_locations: { ...byName('name'), aligned: true },
+  // Only the service the product itself adds. One the admin made during setup stays beside the restored ones.
+  services: { name: 'service_name', aligned: true, same: (existing, packaged) => text(existing.service_name) === text(packaged.service_name)
+    && text(existing.service_name) === text(MISCELLANEOUS_SERVICE) && existing.item_kind !== 'product' && packaged.item_kind !== 'product' },
   invoice_layout_assignments: { aligned: true, same: sameScope },
   quote_layout_assignments: { aligned: true, same: sameScope },
   units_of_measure: { aligned: true, same: (existing, packaged) => existing.label === packaged.label },
@@ -117,7 +116,7 @@ export const MAY_BE_SET_ASIDE: ReadonlySet<string> = new Set<AmpWorkspaceEntity>
   ['permissions', 'role_grants', 'person_roles', 'contact_emails', 'workflow_versions', 'labor_cost_rates', 'document_folders']);
 
 /** Whether a matched row takes the packaged values instead of keeping its own. */
-export const isAligned = (entity: string): boolean => Boolean(RULES[entity as AmpWorkspaceEntity]?.aligned)
+export const isAligned = (entity: string): boolean => Boolean(RULES[entity as AmpWorkspaceEntity]?.aligned) || isReplaceable(entity)
   // The stock settings of a matched product are written anew under its own id, which was here before.
   || entity === 'service_policy_settings' || entity === 'inventory_settings';
 
@@ -201,6 +200,17 @@ export async function matchSeededRow(
       return null;
   }
 
+  if (isReplaceable(entity)) {
+    const target = context.replacedRow(entity, String(payload.package_record_id));
+    const replaced = target && (await context.rowsFromBefore(trx, table, key)).some(existing => String(existing[key]) === target && stillTheSame(entity, existing, native));
+    if (entity === 'services') await freeProductCodes(own, context, native, replaced ? target : undefined);
+    if (replaced) {
+      if (entity === 'services') await clearSetUp(own, target);
+      await align(trx, context, entity, target, native, payload);
+      return matched(target);
+    }
+  }
+
   const rule = RULES[entity];
   if (rule) {
     const candidates = (await context.rowsFromBefore(trx, table, key)).filter(existing => rule.same(existing, native));
@@ -214,10 +224,7 @@ export async function matchSeededRow(
       if (entity === 'tax_regions') { await align(trx, context, entity, target, native, payload); return matched(id); }
       if (!rule.shared && await claimed(trx, context, entity, target)) continue;
       if (!spelledSame(existing) && await spelledSameElsewhere(trx, context, entity, rule, existing, native, payload)) continue;
-      if (entity === 'services') {
-        await freeProductCodes(own, native, target);
-        for (const [setUp, item] of Object.entries(SET_UP_WITH_ITEM)) await own.table(setUp).where({ [item]: target }).delete();
-      }
+      if (entity === 'services') await clearSetUp(own, target);
       if (rule.aligned) await align(trx, context, entity, target, native, payload);
       if (entity === 'work_statuses' && flag(existing.is_closed) !== flag(native.is_closed) && !(existing.is_default && native.is_closed)) {
         // No ticket uses this status yet, and the restored ones rely on what it means.
@@ -230,7 +237,6 @@ export async function matchSeededRow(
       return matched(target);
     }
   }
-  if (entity === 'services') await freeProductCodes(own, native);
   if (entity === 'permissions') return setAside(id, `permissions:${native.resource}:${native.action}`);
   if (entity === 'work_statuses') await placeStatus(own, native);
   return null;
@@ -253,16 +259,22 @@ async function align(trx: Knex.Transaction, context: ApplierContext, entity: Amp
   if (Object.keys(values).length) await tenantDb(trx, context.tenant).table(table).where({ [key]: target }).update(values);
 }
 
+async function clearSetUp(own: ReturnType<typeof tenantDb>, item: string): Promise<void> {
+  for (const [table, column] of Object.entries(SET_UP_WITH_ITEM)) await own.table(table).where({ [column]: item }).delete();
+}
+
 /**
  * A tenant has one product per SKU and per barcode, and the restored one has them. Two products here can share
- * them with one of the package, or one here with two: whichever is not `target` gives its own up.
+ * them with one of the package, or one here with two: whichever is not `target` gives its own up, if the admin agreed.
  */
-async function freeProductCodes(own: ReturnType<typeof tenantDb>, native: Row, target?: string): Promise<void> {
+async function freeProductCodes(own: ReturnType<typeof tenantDb>, context: ApplierContext, native: Row, target?: string): Promise<void> {
   if (native.item_kind !== 'product') return;
   for (const code of ['sku', 'barcode']) {
     if (native[code] == null) continue;
-    await own.table('service_catalog').where({ item_kind: 'product', [code]: native[code] })
-      .modify(query => { if (target) query.whereNot({ service_id: target }); }).update({ [code]: null });
+    const holder = await own.table('service_catalog').where({ item_kind: 'product', [code]: native[code] }).first('service_id');
+    if (holder && holder.service_id !== target && context.mayLoseCode(holder.service_id)) {
+      await own.table('service_catalog').where({ service_id: holder.service_id }).update({ [code]: null });
+    }
   }
 }
 

@@ -73,7 +73,7 @@ describe('the screens of a full tenant import', () => {
     fireEvent.click(button('tenant-import-start-button')!);
     expect(actions.startTenantImport).not.toHaveBeenCalled();
     fireEvent.click(await waitFor(() => button('tenant-import-start-dialog-confirm')!));
-    await waitFor(() => expect(actions.startTenantImport).toHaveBeenCalledWith('job', { fingerprint: 'print', acceptGaps: true }));
+    await waitFor(() => expect(actions.startTenantImport).toHaveBeenCalledWith('job', { fingerprint: 'print', acceptGaps: true, acceptReplacements: false }));
     await waitFor(() => expect(changed).toHaveBeenCalled());
   });
 
@@ -88,13 +88,54 @@ describe('the screens of a full tenant import', () => {
     expect(said()).not.toContain('client portal');
   });
 
-  it('names the products that are replaced, and says nothing about it when there are none', async () => {
+  it('names every record that is replaced by both names, and starts only once that is agreed to as well', async () => {
+    const recheck = () => button('tenant-import-recheck-button'), box = () => document.getElementById('tenant-import-replace-checkbox') as HTMLInputElement | null;
+    const click = (id: string) => fireEvent.click(document.getElementById(id)!);
     await show('review', { review: review() });
-    expect(said()).not.toContain('Products that are here already');
+    expect(said()).not.toContain('Records here that the import replaces');
+    expect([box(), recheck()]).toEqual([null, null]);
     cleanup();
-    await show('review', { review: review({ replacedProducts: { area: 'products', count: 2, names: ['Firewall'] } }) });
-    expect(said()).toContain('What was entered for them here is replaced: prices, vendor prices, stock settings and kit components.');
-    expect(said()).toContain('Products: 2 (Firewall, …)');
+
+    const vendors = Array.from({ length: 60 }, (_, index) => ({ entity: 'suppliers' as const, id: `v${index}`, name: `vendor ${index}`, packageRecordId: `p${index}`, incoming: `Vendor ${index}` }));
+    await show('review', { review: review({ replaces: {
+      records: [{ entity: 'services', id: 'a', name: 'Some router', packageRecordId: 'p', incoming: 'Router', code: 'sku', value: 'RT-1' }, ...vendors,
+        { entity: 'inventory_locations', id: 'l', name: 'Main', packageRecordId: 'm', incoming: 'Main' }],
+      codes: [{ id: 'b', name: 'Scanned router', code: 'barcode', value: '0500', incoming: 'Router' }],
+    } }) });
+    expect(said()).toContain('Products: 1. Their prices, vendor prices, stock settings and kit components are replaced too.');
+    expect(said()).toContain('“Some router” becomes “Router” (same SKU: RT-1)');
+    // All of them, not a sample.
+    for (const { name, incoming } of vendors) expect(said()).toContain(`“${name}” becomes “${incoming}”`);
+    expect(said()).toContain('“Main” becomes “Main”');
+    // The second product stays what it is, so it is not among the replaced ones.
+    expect(said()).toContain('Products that only lose a SKU or barcode: 1.');
+    expect(said()).toContain('“Scanned router” loses the barcode 0500 to “Router”');
+    expect(said()).not.toContain('“Scanned router” becomes');
+    expect(recheck()).not.toBeNull();
+
+    click('tenant-import-accept-checkbox');
+    expect(button('tenant-import-start-button')!.disabled).toBe(true);
+    click('tenant-import-replace-checkbox');
+    expect(button('tenant-import-start-button')!.disabled).toBe(false);
+    click('tenant-import-start-button');
+    fireEvent.click(await waitFor(() => button('tenant-import-start-dialog-confirm')!));
+    await waitFor(() => expect(actions.startTenantImport).toHaveBeenCalledWith('job', { fingerprint: 'print', acceptGaps: true, acceptReplacements: true }));
+  });
+
+  it('asks again when the list changed after it was agreed to', async () => {
+    const replaces = { records: [{ entity: 'suppliers' as const, id: 'v', name: 'acme', packageRecordId: 'p', incoming: 'Acme' }], codes: [] };
+    const view = { started: null, held: false, stop: null, canManage: true, report: null, confirmed: null };
+    const details = (updatedAt: string) => ({ migrationJobId: 'job', state: 'transfer_review', updatedAt, tenantImport: 'review', entityCounts: {}, failureCode: null, error: null }) as MigrationJobDetails;
+    actions.getTenantImport.mockResolvedValue({ ...view, review: review({ gaps: [], replaces }) });
+    const { rerender } = render(<TenantImportPanel onStateChanged={changed} details={details('1')} />);
+    await screen.findByTestId('tenant-import-panel');
+    fireEvent.click(document.getElementById('tenant-import-replace-checkbox')!);
+    expect(button('tenant-import-start-button')!.disabled).toBe(false);
+
+    actions.getTenantImport.mockResolvedValue({ ...view, review: review({ gaps: [], replaces, replacesChanged: true, fingerprint: 'other' }) });
+    rerender(<TenantImportPanel onStateChanged={changed} details={details('2')} />);
+    await waitFor(() => expect(said()).toContain('The import did not start, and nothing was imported.'));
+    expect(button('tenant-import-start-button')!.disabled).toBe(true);
   });
 
   it('offers no action to somebody who may only read', async () => {

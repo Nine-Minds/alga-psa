@@ -346,7 +346,7 @@ let lastApplyError: unknown;
 const jobOf = (target: Workspace, migrationJobId: string) => only('migration_jobs', target.tenant, { migration_job_id: migrationJobId });
 async function start(migrationJobId: string) {
   const { review } = (await getTenantImport(migrationJobId))!;
-  return startTenantImport(migrationJobId, { fingerprint: review!.fingerprint, acceptGaps: true });
+  return startTenantImport(migrationJobId, { fingerprint: review!.fingerprint, acceptGaps: true, acceptReplacements: true });
 }
 const failedOutcomes = async (target: Workspace) => (await rows('migration_record_outcomes', target.tenant, { action: 'failed' })).map(row => row.errors);
 
@@ -472,8 +472,8 @@ describe('a tenant admin restores a full export into their own new tenant', { ti
     // The steps of an ordinary import do not start this one, and the start needs the admin's word.
     await expect(executeMigrationJob(migrationJobId)).rejects.toThrow();
     await expect(saveMigrationConfiguration(migrationJobId, {})).rejects.toThrow();
-    expect(await startTenantImport(migrationJobId, { fingerprint: review!.fingerprint, acceptGaps: false })).toEqual({ ok: false, code: 'NOT_ACCEPTED' });
-    expect(await startTenantImport(migrationJobId, { fingerprint: 'another review', acceptGaps: true })).toEqual({ ok: false, code: 'CHANGED' });
+    expect(await startTenantImport(migrationJobId, { fingerprint: review!.fingerprint, acceptGaps: false, acceptReplacements: false })).toEqual({ ok: false, code: 'NOT_ACCEPTED' });
+    expect(await startTenantImport(migrationJobId, { fingerprint: 'another review', acceptGaps: true, acceptReplacements: false })).toEqual({ ok: false, code: 'CHANGED' });
     expect(await getTenantImportMode()).toEqual({ active: false, migrationJobId: null });
 
     // The worker is lost in the middle of a record type.
@@ -614,7 +614,11 @@ describe('the products, stock and orders of a tenant admin', () => {
     expect(review!.gaps.filter(gap => gap.category === 'money')).toEqual([]);
     // The product with the same SKU becomes one; the cable is another product with the same name.
     expect(review!.duplicates.find(entry => entry.area === 'services')).toEqual({ area: 'services', count: 1, names: ['Patch cable'] });
-    expect(review!.replacedProducts).toEqual({ area: 'products', count: 1, names: ['Firewall'] });
+    expect(review!.replaces).toEqual({ codes: [], records: [
+      expect.objectContaining({ entity: 'services', id: here.firewall, name: 'Firewall', incoming: 'Firewall 9000', code: 'sku', value: 'FW-9000' }),
+      expect.objectContaining({ entity: 'suppliers', id: here.vendor, name: 'distributor', incoming: 'Distributor' }),
+      expect.objectContaining({ entity: 'inventory_locations', id: here.main, name: 'Main', incoming: 'Main' }),
+    ] });
     expect(await start(migrationJobId)).toEqual({ ok: true });
     await work();
     expect(await failedOutcomes(target)).toEqual([]);
@@ -680,7 +684,11 @@ describe('the products, stock and orders of a tenant admin', () => {
 
     const migrationJobId = await uploadPackage(target, (await exportPackage(source)).bytes);
     const { review } = (await getTenantImport(migrationJobId))!;
-    expect(review!.replacedProducts).toEqual({ area: 'products', count: 3, names: ['Scanned router', 'Some router', 'Some switch'] });
+    // One router becomes the package's; the other only gives its barcode up.
+    expect(review!.replaces).toEqual({
+      records: [expect.objectContaining({ id: bySku, incoming: 'Router', code: 'sku', value: 'RT-1' }), expect.objectContaining({ id: both, incoming: 'Switch', code: 'sku', value: 'SW-1' })],
+      codes: [{ id: byBarcode, name: 'Scanned router', code: 'barcode', value: '0500', incoming: 'Router' }],
+    });
     expect(await start(migrationJobId)).toEqual({ ok: true });
     await work();
     expect(await failedOutcomes(target)).toEqual([]);
@@ -693,6 +701,71 @@ describe('the products, stock and orders of a tenant admin', () => {
     // One switch and one router became the package's; the router that did not is still here under its own name.
     expect(products).toHaveLength(4);
     expect(products.map(row => row.service_id)).toEqual(expect.arrayContaining([both, bySku, byBarcode]));
+    expect(products.find(row => row.service_id === byBarcode)).toMatchObject({ service_name: 'Scanned router', sku: 'OWN-1', barcode: null });
+    expect(await confirmTenantImport(migrationJobId)).toEqual({ ok: true });
+  });
+
+  it('replaces nothing the admin did not agree to, whenever it was made', async () => {
+    const source = await createWorkspace('community', 'Asking MSP'), target = await createWorkspace('community', 'Asking MSP, new');
+    const own = (table: string) => rows(table, target.tenant);
+    const types: Record<string, string> = {};
+    for (const { tenant } of [source, target]) await db('service_types').insert({ tenant, id: types[tenant] = randomUUID(), name: 'Hardware', is_active: true });
+    const product = (tenant: string, service_name: string, sku: string) => insert('service_catalog', tenant,
+      { service_id: randomUUID(), service_name, sku, item_kind: 'product', custom_service_type_id: types[tenant], billing_method: 'usage' });
+    for (const vendor_name of ['Distributor', 'Second source', 'Late vendor']) await insert('vendors', source.tenant, { vendor_name, phone: 'theirs' });
+    await product(source.tenant, 'Firewall', 'FW-1');
+    await insert('vendors', target.tenant, { vendor_name: 'distributor', phone: 'ours' });
+    await product(target.tenant, 'Our firewall', 'FW-1');
+    const migrationJobId = await uploadPackage(target, (await exportPackage(source)).bytes);
+    const named = async () => (await getTenantImport(migrationJobId))!.review!.replaces?.records.map(row => row.name) ?? [];
+    const untouched = async () => {
+      expect((await own('vendors')).map(row => row.phone)).not.toContain('theirs');
+      expect((await own('service_catalog').where({ item_kind: 'product' })).map(row => row.service_name)).toEqual(['Our firewall']);
+      expect((await only('tenants', target.tenant)).suspended_at).toBeNull();
+    };
+    expect(await named()).toEqual(['Our firewall', 'distributor']);
+
+    // The server asks for the consent itself, whatever the screen sent.
+    const { fingerprint } = (await getTenantImport(migrationJobId))!.review!;
+    for (const input of [{ fingerprint, acceptGaps: true }, { fingerprint, acceptGaps: true, acceptReplacements: 'yes' }]) {
+      expect(await startTenantImport(migrationJobId, input as any)).toEqual({ ok: false, code: 'NOT_ACCEPTED' });
+    }
+    expect((await jobOf(target, migrationJobId)).state).toBe('transfer_review');
+    expect(scheduled).toEqual([]);
+
+    // Renamed or given another SKU, they are no longer in the way.
+    await own('vendors').update({ vendor_name: 'Our distributor' });
+    expect(await recheckTenantImport(migrationJobId)).toEqual({ ok: true });
+    await work();
+    expect(await named()).toEqual(['Our firewall']);
+
+    // A vendor made after the start is not on the list that was agreed to: the import does not begin, and says why.
+    expect(await start(migrationJobId)).toEqual({ ok: true });
+    await insert('vendors', target.tenant, { vendor_name: 'second source', phone: 'ours' });
+    await work();
+    await untouched();
+    expect((await getTenantImport(migrationJobId))!).toMatchObject({ started: null, held: false, review: { state: 'ready', replacesChanged: true } });
+    expect((await tenantImportStages(db, target.tenant, [await jobOf(target, migrationJobId)])).get(migrationJobId)).toBe('review');
+    expect(await named()).toEqual(['Our firewall', 'second source']);
+    // What was on the screen before is no longer what would be started.
+    expect(await startTenantImport(migrationJobId, { fingerprint, acceptGaps: true, acceptReplacements: true })).toEqual({ ok: false, code: 'CHANGED' });
+    await own('service_catalog').where({ sku: 'FW-1' }).update({ sku: 'OURS-1' });
+
+    // Made while the import runs, a record stops it instead of being written over.
+    expect(await start(migrationJobId)).toEqual({ ok: true });
+    await prepareOnly();
+    await insert('vendors', target.tenant, { vendor_name: 'Late vendor', phone: 'made meanwhile' });
+    await work();
+    expect(await only('vendors', target.tenant, { vendor_name: 'Late vendor' })).toMatchObject({ phone: 'made meanwhile' });
+    expect((await getTenantImport(migrationJobId))!.stop!.records).toEqual([expect.objectContaining({ entity: 'suppliers', name: 'Late vendor', reason: 'DUPLICATE' })]);
+    await own('vendors').where({ vendor_name: 'Late vendor' }).update({ vendor_name: 'Our late vendor' });
+    expect(await resumeTenantImport(migrationJobId)).toEqual({ ok: true });
+    await work();
+    expect((await jobOf(target, migrationJobId)).state).toBe('completed');
+    expect((await own('vendors').orderBy('vendor_name')).map(row => [row.vendor_name, row.phone])).toEqual(expect.arrayContaining([
+      ['Distributor', 'theirs'], ['Late vendor', 'theirs'], ['Our distributor', 'ours'], ['Our late vendor', 'made meanwhile'], ['Second source', 'theirs']]));
+    expect(await own('vendors')).toHaveLength(5);
+    expect((await own('service_catalog').where({ item_kind: 'product' }).orderBy('sku')).map(row => [row.service_name, row.sku])).toEqual([['Firewall', 'FW-1'], ['Our firewall', 'OURS-1']]);
     expect(await confirmTenantImport(migrationJobId)).toEqual({ ok: true });
   });
 
@@ -1189,14 +1262,14 @@ describe('what a tenant admin cannot import, and who cannot', { timeout: WHOLE_I
     for (const user_id of [portal, importer]) await insert('user_roles', target.tenant, { user_id, role_id: role });
     for (const user of [technician, portal, importer]) {
       signIn({ tenant: target.tenant, admin: user });
-      expect(await startTenantImport(migrationJobId, { fingerprint, acceptGaps: true }), user).toEqual({ ok: false, code: 'PERMISSION_DENIED' });
+      expect(await startTenantImport(migrationJobId, { fingerprint, acceptGaps: true, acceptReplacements: false }), user).toEqual({ ok: false, code: 'PERMISSION_DENIED' });
     }
     signIn({ tenant: target.tenant, admin: portal });
     await expect(getTenantImport(migrationJobId)).rejects.toThrow();
     // Another tenant's admin does not find the job at all.
     signIn(source);
     expect(await getTenantImport(migrationJobId)).toBeNull();
-    expect(await startTenantImport(migrationJobId, { fingerprint, acceptGaps: true })).toEqual({ ok: false, code: 'NOT_FOUND' });
+    expect(await startTenantImport(migrationJobId, { fingerprint, acceptGaps: true, acceptReplacements: false })).toEqual({ ok: false, code: 'NOT_FOUND' });
     expect(await jobOf(target, migrationJobId)).toMatchObject({ state: 'transfer_review' });
   });
 
@@ -1214,7 +1287,7 @@ describe('what a tenant admin cannot import, and who cannot', { timeout: WHOLE_I
       const job = await jobOf(target, migrationJobId);
       expect(job.state, job.error).toBe('blocked');
       expect((await getTenantImport(migrationJobId))!.review!.blockers.map(blocker => blocker.code)).toContain(code);
-      expect(await startTenantImport(migrationJobId, { fingerprint: (await getTenantImport(migrationJobId))!.review!.fingerprint, acceptGaps: true })).toMatchObject({ ok: false });
+      expect(await startTenantImport(migrationJobId, { fingerprint: (await getTenantImport(migrationJobId))!.review!.fingerprint, acceptGaps: true, acceptReplacements: false })).toMatchObject({ ok: false });
     }
     // Same package, a product that has no screens for most of it.
     await rows('tenants', target.tenant).update({ product_code: 'algadesk' });
