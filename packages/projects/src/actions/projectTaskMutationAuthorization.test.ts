@@ -23,7 +23,7 @@ vi.mock('@alga-psa/db', () => ({
   tenantDb: () => ({ tenantJoin: () => undefined, table: (name: string) => {
     const builder: any = {
       where: () => builder,
-      first: async () => name.includes('project_phases') ? { project_id: 'p1' } : undefined,
+      first: async () => name.includes('project_phases') || name === 'project_tasks as pt' ? { project_id: 'p1' } : undefined,
       select: () => ({ first: async () => undefined }),
     };
     return builder;
@@ -65,6 +65,7 @@ vi.mock('@alga-psa/shared/lib/projects/projectTaskWriteCore', () => ({
     Object.assign(state.task, row);
     return { ...state.task };
   },
+  deleteProjectTasks: async () => { state.writes.push('task-delete'); },
 }));
 vi.mock('@alga-psa/projects/models/project', () => ({ default: {
   getById: async (_trx: unknown, _tenant: string, project_id: string) => ({ project_id, client_id: 'c1', assigned_to: 'u1' }),
@@ -78,7 +79,7 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: vi.fn(), publis
 vi.mock('@alga-psa/tags/actions/tagActions', () => ({ bulkApplyTagsToEntities: vi.fn(), findTagsByEntityIds: vi.fn() }));
 vi.mock('@alga-psa/tags/actions/tagActionErrors', () => ({ isTagActionError: () => false }));
 
-import { addTaskToPhase, updateTaskWithChecklist } from './projectTaskActions';
+import { addTaskToPhase, deleteTask, updateTaskWithChecklist } from './projectTaskActions';
 
 const item = (name: string) => ({ item_name: name, description: 'item description', assigned_to: null, completed: false, due_date: null, order_number: 1 });
 
@@ -228,5 +229,16 @@ describe('task mutations enforce effective project update authorization before p
     expect(state.task.task_name).toBe('before');
     expect(state.checklist).toEqual([]);
     expect(state.persistedChecklistTaskIds).toEqual([]);
+  });
+
+  it('deleteTask removes the task when unrestricted', async () => {
+    await deleteTask('task1');
+    expect(state.writes).toEqual(['task-delete']);
+  });
+
+  it('deleteTask is refused when the tags it removes are redacted', async () => {
+    state.decision = { allowed: true, redactedFields: ['tag_mappings.tag_id'] };
+    await deleteTask('task1');
+    expect(state.writes).toEqual([]);
   });
 });

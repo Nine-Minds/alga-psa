@@ -599,7 +599,7 @@ async function assertTaskMutationAllowed(
     ]);
 }
 
-type ProjectMutationResource = 'project_tasks' | 'task_checklist_items' | 'project_ticket_links' | 'task_resources' | 'project_status_mappings' | 'project_task_dependencies';
+type ProjectMutationResource = 'project_tasks' | 'task_checklist_items' | 'project_ticket_links' | 'task_resources' | 'project_status_mappings' | 'project_task_dependencies' | 'tag_mappings';
 
 type ProjectMutationWrite = { resource: ProjectMutationResource; fields: readonly string[] };
 
@@ -1166,6 +1166,7 @@ export const deleteTask = withAuth(async (
                 { resource: 'project_ticket_links', fields: ['link_id', 'tenant', 'project_id', 'phase_id', 'task_id', 'ticket_id', 'bill_under_project', 'created_at', 'updated_at'] },
                 { resource: 'task_resources', fields: ['tenant', 'assignment_id', 'task_id', 'assigned_to', 'additional_user_id', 'role', 'created_at', 'updated_at'] },
                 { resource: 'project_task_dependencies', fields: ['dependency_id', 'tenant', 'predecessor_task_id', 'successor_task_id', 'dependency_type', 'lead_lag_days', 'notes', 'created_at', 'updated_at'] },
+                { resource: 'tag_mappings', fields: ['mapping_id', 'tenant', 'tag_id', 'tagged_id', 'tagged_type', 'created_at', 'created_by'] },
             ]);
 
             await deleteProjectTasks(trx, tenant, taskActor(user), [taskId], {
