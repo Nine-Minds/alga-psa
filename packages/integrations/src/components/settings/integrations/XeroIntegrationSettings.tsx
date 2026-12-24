@@ -591,7 +591,7 @@ export default function XeroIntegrationSettings({ syncHealthSlot }: { syncHealth
                   </p>
                   {xeroAssignedNumbering ? (
                     <p className="text-xs text-muted-foreground" id="xero-invoice-numbering-prefix-hint">
-                      {t('integrations.xero.settings.invoiceNumbering.prefixHint', { defaultValue: "Provisional numbers come from Billing Settings → Numbering. Use a prefix that Xero never uses, so a provisional number can't clash with a number Xero assigns." })}
+                      {t('integrations.xero.settings.invoiceNumbering.prefixHint', { defaultValue: "Provisional numbers come from billing settings → Numbering. Use a prefix that Xero never uses, so a provisional number can't clash with a number Xero assigns." })}
                     </p>
                   ) : null}
                 </div>
