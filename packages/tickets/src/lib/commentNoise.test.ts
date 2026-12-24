@@ -50,12 +50,19 @@ describe('isHiddenNoiseComment', () => {
     expect(isHiddenNoiseComment(comment(note))).toBe(false);
   });
 
-  it('keeps deeply nested text visible and hides a whitespace-only tree', () => {
+  it('ignores nested text in ordinary comments', () => {
     const note = (text: string) => JSON.stringify([{
       ...paragraphBlock(''), children: [{ ...paragraphBlock(''), children: [paragraphBlock(text)] }],
     }]);
-    expect(isHiddenNoiseComment(comment(note('Nested comment')))).toBe(false);
+    expect(isHiddenNoiseComment(comment(note('Nested comment')))).toBe(true);
     expect(isHiddenNoiseComment(comment(note(' \t ')))).toBe(true);
+  });
+
+  it('keeps the original filtering for ordinary table-only and shorthand-link notes', () => {
+    const table = { type: 'table', content: { type: 'tableContent', rows: [{ cells: ['Cell'] }] } };
+    const link = { type: 'link', href: 'https://example.com', content: 'Reference' };
+    expect(isHiddenNoiseComment(comment(JSON.stringify([table])))).toBe(true);
+    expect(isHiddenNoiseComment(comment(JSON.stringify([{ type: 'paragraph', content: [link] }])))).toBe(true);
   });
 
   it('keeps a comment mixing text and an image visible', () => {

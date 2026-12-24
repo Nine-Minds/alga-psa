@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, MutableRefObject } from 'react';
+import { useEffect, useRef, useState, MutableRefObject, type RefObject } from 'react';
 import { Button } from '../components/Button';
 import { useTranslation } from '../lib/i18n/client';
 import { useTheme } from 'next-themes';
@@ -84,10 +84,8 @@ interface TextEditorProps {
   initialContent?: string | PartialBlock[];
   /** Keep a prepared draft's blocks, including intentional spacing and nested content. */
   preserveInitialBlocks?: boolean;
-  /** Keep a trailing parent with meaningful descendants when loading content and reporting edits. */
-  preserveNestedContent?: boolean;
-  /** Keep the children on one line when a multiline block is split. */
-  preserveChildSubtrees?: boolean;
+  /** Preserve subtrees during normalization. A ref lets imperative callers opt in before a transaction. */
+  preserveNestedContent?: boolean | RefObject<boolean>;
   onContentChange?: (blocks: PartialBlock[]) => void;
   children?: React.ReactNode;
   editorRef?: MutableRefObject<BlockNoteEditor<any, any, any> | null>;
@@ -200,13 +198,6 @@ function isEmptyPlaceholderBlock(block: PartialBlock): boolean {
   return typeof block?.type === 'string' && PLACEHOLDER_PRONE_BLOCK_TYPES.has(block.type) && !blockHasContent(block);
 }
 
-export function hasNestedContentInTrailingPlaceholders(blocks: PartialBlock[]): boolean {
-  for (let i = blocks.length - 1; i >= 0 && isEmptyPlaceholderBlock(blocks[i]); i--) {
-    if (hasMeaningfulDescendants(blocks[i])) return true;
-  }
-  return false;
-}
-
 /**
  * Strip trailing empty placeholder-prone blocks (paragraph, heading, list
  * items, code, quote). Leaves media and tables alone — those are intentional
@@ -226,6 +217,14 @@ export function trimTrailingPlaceholderBlocks(
   return i >= 0 ? blocks.slice(0, i + 1) : [];
 }
 
+function normalizeEditorBlocks(blocks: PartialBlock[], preserveNestedContent: boolean | RefObject<boolean>) {
+  const preserveSubtrees = typeof preserveNestedContent === 'boolean' ? preserveNestedContent : preserveNestedContent.current;
+  return trimTrailingPlaceholderBlocks(
+    splitEmbeddedNewlineBlocks(blocks, { preserveChildSubtrees: preserveSubtrees }),
+    { preserveNestedContent: preserveSubtrees },
+  );
+}
+
 // Create custom schema with mention support
 const schema = BlockNoteSchema.create({
   inlineContentSpecs: {
@@ -243,7 +242,6 @@ export default function TextEditor({
   initialContent: propInitialContent,
   preserveInitialBlocks = false,
   preserveNestedContent = false,
-  preserveChildSubtrees = false,
   onContentChange,
   children,
   editorRef,
@@ -303,10 +301,7 @@ export default function TextEditor({
     }
     if (preserveInitialBlocks) return blocks;
 
-    const trimmed = trimTrailingPlaceholderBlocks(
-      splitEmbeddedNewlineBlocks(blocks, { preserveChildSubtrees }),
-      { preserveNestedContent },
-    );
+    const trimmed = normalizeEditorBlocks(blocks, preserveNestedContent);
     return trimmed.length > 0 ? trimmed : DEFAULT_BLOCK;
   })();
 
@@ -626,17 +621,14 @@ export default function TextEditor({
         // text ("Heading", "List item", ...) doesn't ghost into saved content.
         // Normalize any text items carrying raw "\n" (multi-line paste,
         // programmatic inserts) into separate blocks before saving.
-        const trimmed = trimTrailingPlaceholderBlocks(
-          splitEmbeddedNewlineBlocks(editor.document as PartialBlock[], { preserveChildSubtrees }),
-          { preserveNestedContent },
-        );
+        const trimmed = normalizeEditorBlocks(editor.document as PartialBlock[], preserveNestedContent);
         onContentChange((trimmed.length > 0 ? trimmed : DEFAULT_BLOCK) as any);
       }
     };
 
     const cleanup = editor.onChange(handleChange);
     return cleanup;
-  }, [editor, onContentChange, preserveChildSubtrees, preserveNestedContent]);
+  }, [editor, onContentChange, preserveNestedContent]);
 
   const snippetButton = snippets ? (
     <Button

@@ -917,8 +917,7 @@ export function BentoTimelineTile({
         roomName={`ticket-${ticketId}`}
         initialContent={composerState.pendingContent ?? DEFAULT_BLOCK}
         preserveInitialBlocks={composerState.pendingContent !== null}
-        preserveNestedContent={composerState.isPrefilled}
-        preserveChildSubtrees={composerState.isPrefilled}
+        preserveNestedContent={composerState.isPrefilledRef}
         editorRef={composeEditorRef}
         onContentChange={onEditorContentChange}
         searchMentions={searchUsersForMentions}

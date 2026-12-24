@@ -5,7 +5,6 @@ import { PartialBlock } from '@blocknote/core';
 import { ServiceAuthorBadge } from '@enterprise/components/service-principals/ServiceAuthorBadge';
 import { ViaPrincipalLabel } from '@enterprise/components/service-principals/ViaPrincipalLabel';
 import { RichTextViewer, TextEditor } from '@alga-psa/ui/editor';
-import { hasNestedContentInTrailingPlaceholders } from '@alga-psa/ui/editor/TextEditor';
 import { Pencil, Trash, Lock, CheckCircle, Check, Cog, Copy, CornerUpLeft, MessageCircle, SmilePlus } from 'lucide-react';
 import UserAvatar from '@alga-psa/ui/components/UserAvatar';
 import ContactAvatar from '@alga-psa/ui/components/ContactAvatar';
@@ -37,7 +36,7 @@ import type { ITicketExternalLinkView } from '../../actions/externalLinks/extern
 import { normalizeEmailAddress } from '@shared/lib/email/addressUtils';
 import { readCommentEmailRecipients } from '@shared/lib/tickets/commentEmailRecipientsCore';
 import { parseTicketRichTextContent } from '../../lib/ticketRichText';
-import { extractTicketRichTextPlainText } from '../../lib/ticketRichText';
+import { extractTicketRichTextPlainText, isPrefilledRichComment, markPrefilledRichComment } from '../../lib/ticketRichText';
 import { extractTicketRichTextHtml } from '../../lib/ticketRichTextHtml';
 import { CommentMetadataDebugModal } from './CommentMetadataDebugModal';
 import { isNonEmptyCommentMetadata } from './commentMetadataDebug';
@@ -233,6 +232,8 @@ const CommentItem: React.FC<CommentItemProps> = ({
     [conversation.note, conversation.comment_id]
   );
 
+  const preserveNestedContent = isPrefilledRichComment(displayContent);
+
   const resolvedAuthor = useMemo(
     () =>
       resolveCommentAuthor(conversation, {
@@ -368,7 +369,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
   const handleSave = () => {
     if (!canEdit) return;
     const updates: Partial<IComment> = {
-      note: JSON.stringify(editedContent),
+      note: JSON.stringify(preserveNestedContent ? markPrefilledRichComment(editedContent) : editedContent),
       is_internal: isInternalToggle,
       is_resolution: isResolutionToggle
     };
@@ -437,7 +438,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
           {...withDataAutomationId({ id: `${commentId}-text-editor` })}
           roomName={`ticket-${ticketId}-comment-${currentComment.comment_id}`}
           initialContent={editedContent}
-          preserveNestedContent={hasNestedContentInTrailingPlaceholders(displayContent)}
+          preserveNestedContent={preserveNestedContent}
           onContentChange={handleContentChange}
           searchMentions={searchUsersForMentions}
           uploadFile={uploadFile}
@@ -468,7 +469,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
     commentId,
     ticketId,
     editedContent,
-    displayContent,
+    preserveNestedContent,
     handleContentChange,
     handleSave,
     onClose,
@@ -881,7 +882,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                       <RichTextViewer
                         key={`${conversation.comment_id}-${conversation.updated_at || conversation.created_at}`}
                         content={displayContent as any}
-                        preserveNestedContent
+                        preserveNestedContent={preserveNestedContent}
                         className="w-full min-w-0 max-w-full"
                       />
                     )}

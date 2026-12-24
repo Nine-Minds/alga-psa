@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, fireEvent, render, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BlockNoteEditor, PartialBlock } from '@blocknote/core';
 import type { IComment, ITicket } from '@alga-psa/types';
@@ -407,6 +407,111 @@ describe.each(['entry', 'grid'] as const)('TicketDetails %s saved prefill round 
     ]);
   });
 
+  async function submitAndReload(composer: ReturnType<typeof setup>) {
+    expect(composer.send()).toBeEnabled();
+    await act(async () => { fireEvent.click(composer.send()); });
+    expect(composer.writeComment).toHaveBeenCalledExactlyOnceWith(
+      expect.any(String), false, false, false, null, undefined, 'requester',
+    );
+    const saved: IComment = {
+      tenant: ticket.tenant,
+      ticket_id: ticket.ticket_id,
+      comment_id: 'saved-comment',
+      user_id: 'user-1',
+      author_type: 'internal',
+      created_at: ticket.entered_at,
+      note: composer.writeComment.mock.calls[0][0],
+    };
+    composer.unmount();
+    return { saved, reloaded: setup(layout, saved) };
+  }
+
+  const commentBody = () => within(document.getElementById('saved-comment-clamp')!);
+
+  const legacyParent = {
+    id: 'parent', type: 'paragraph', content: [],
+    children: [{ id: 'child', type: 'paragraph', content: inlineText('Existing child') }],
+  };
+
+  function legacyComment(blocks: object[]): IComment {
+    return {
+      tenant: ticket.tenant,
+      ticket_id: ticket.ticket_id,
+      comment_id: 'ordinary-comment',
+      user_id: 'user-1',
+      author_type: 'internal',
+      created_at: ticket.entered_at,
+      note: JSON.stringify(blocks),
+    };
+  }
+
+  it('omits an ordinary nested-only root and keeps the original count', async () => {
+    setup(layout, legacyComment([legacyParent]));
+    const emptyCount = layout === 'entry' ? 'All Comments (0)' : 'Everything (0)';
+    expect(await screen.findByText(emptyCount)).toBeInTheDocument();
+    expect(document.getElementById('ordinary-comment-clamp')).not.toBeInTheDocument();
+    expect(screen.queryByText('Existing child')).not.toBeInTheDocument();
+  });
+
+  it('omits an ordinary trailing empty parent from the body and Edit', async () => {
+    const intro = { id: 'intro', type: 'paragraph', content: inlineText('Ordinary note') };
+    const reloaded = setup(layout, legacyComment([intro, legacyParent]));
+    const body = () => within(document.getElementById('ordinary-comment-clamp')!);
+    await waitFor(() => expect(body().getByText('Ordinary note')).toBeInTheDocument());
+    expect.soft(body().queryByText('Existing child')).not.toBeInTheDocument();
+    fireEvent.click(document.getElementById('edit-comment-ordinary-comment-button')!);
+    await waitFor(() => expect(reloaded.editor()).toBeInTheDocument());
+    expect.soft(getEditor()!.getBlock('child')).toBeUndefined();
+    expect(within(reloaded.editor()).getByText('Ordinary note')).toBeInTheDocument();
+
+    act(() => { getEditor()!.updateBlock('intro', { content: 'Edited ordinary note' }); });
+    await act(async () => { fireEvent.click(document.getElementById('ordinary-comment-save-btn')!); });
+    expect(reloaded.updateComment).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(reloaded.updateComment.mock.calls[0][1].note!)).toEqual([
+      expect.objectContaining({ id: 'intro', content: inlineText('Edited ordinary note') }),
+    ]);
+  });
+
+  it.each([parentLines.join('\n'), ''])('reports a same-turn mounted child edit (parent: %j)', async (parentText) => {
+    const composer = setup(layout);
+    await composer.open();
+    const editor = getEditor()!;
+    act(() => { editor.updateBlock(editor.document[0].id, { content: 'Previous ordinary draft' }); });
+    expect(composer.editor()).toHaveTextContent('Previous ordinary draft');
+
+    const edited = 'Same-turn child edit';
+    const content: PartialBlock[] = [{
+      id: 'parent', type: 'paragraph', content: parentText,
+      children: [{ id: 'child', type: 'paragraph', content: 'Original nested text' }],
+    }];
+    act(() => {
+      expect(composerHandleRef.current!.prefill(
+        { content, audience: 'requester', resolution: false }, { replace: true },
+      )).toEqual({ ok: true });
+      editor.updateBlock('child', { content: edited });
+    });
+
+    const child = expect.objectContaining({ id: 'child', content: inlineText(edited), children: [] });
+    const expected = parentText ? [
+      expect.objectContaining({ content: inlineText(parentLines[0]), children: [] }),
+      expect.objectContaining({ content: inlineText(parentLines[1]), children: [child] }),
+    ] : [expect.objectContaining({ content: [], children: [child] })];
+    expect(reportDraft).toHaveBeenLastCalledWith(expected);
+    const { saved } = await submitAndReload(composer);
+    expect(JSON.parse(saved.note!)).toEqual(expected);
+    await waitFor(() => {
+      const body = commentBody();
+      const childElement = body.getAllByText(edited);
+      expect(childElement).toHaveLength(1);
+      if (parentText) {
+        const first = body.getByText(parentLines[0]);
+        const second = body.getByText(parentLines[1]);
+        expect(first.compareDocumentPosition(second)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+        expect(second.compareDocumentPosition(childElement[0])).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      }
+    });
+  });
+
   describe.each(['closed', 'mounted'] as const)('from a %s composer', (state) => {
     async function prefillAndEdit(content: PartialBlock[]) {
       const composer = setup(layout);
@@ -424,26 +529,56 @@ describe.each(['entry', 'grid'] as const)('TicketDetails %s saved prefill round 
       return { composer, editor };
     }
 
-    async function submitAndReload(composer: ReturnType<typeof setup>) {
-      expect(composer.send()).toBeEnabled();
-      await act(async () => { fireEvent.click(composer.send()); });
-      expect(composer.writeComment).toHaveBeenCalledExactlyOnceWith(
-        expect.any(String), false, false, false, null, undefined, 'requester',
-      );
-      const saved: IComment = {
-        tenant: ticket.tenant,
-        ticket_id: ticket.ticket_id,
-        comment_id: 'saved-comment',
-        user_id: 'user-1',
-        author_type: 'internal',
-        created_at: ticket.entered_at,
-        note: composer.writeComment.mock.calls[0][0],
-      };
-      composer.unmount();
-      return { saved, reloaded: setup(layout, saved) };
-    }
+    it.each([
+      {
+        kind: 'link',
+        block: { id: 'rich', type: 'paragraph', content: [
+          { type: 'link', href: 'https://example.com', content: 'Reference' },
+        ] },
+        selector: 'a[href="https://example.com"]',
+        text: 'Reference',
+      },
+      {
+        kind: 'table',
+        block: { id: 'rich', type: 'table', content: { type: 'tableContent', rows: [{ cells: ['Cell'] }] } },
+        selector: 'td',
+        text: 'Cell',
+      },
+    ] satisfies { kind: string; block: PartialBlock; selector: string; text: string }[])(
+      'submits a standalone $kind without typing and reloads it into Edit',
+      async ({ block, selector, text }) => {
+        const composer = setup(layout);
+        if (state === 'mounted') await composer.open();
+        await composer.prefill([block], false, false);
+        expect(composer.editor().querySelector(selector)).toHaveTextContent(text);
+        const { saved, reloaded } = await submitAndReload(composer);
+        await waitFor(() => {
+          expect(document.getElementById('saved-comment-clamp')?.querySelector(selector)).toHaveTextContent(text);
+        });
 
-    const commentBody = () => within(document.getElementById('saved-comment-clamp')!);
+        fireEvent.click(document.getElementById('edit-comment-saved-comment-button')!);
+        await waitFor(() => expect(reloaded.editor().querySelector(selector)).toHaveTextContent(text));
+        const editor = getEditor()!;
+        const rich = editor.getBlock('rich')!;
+        expect(rich.type).toBe(block.type);
+        act(() => {
+          if (block.type === 'table') {
+            editor.updateBlock(rich, { content: { type: 'tableContent', rows: [{ cells: ['Updated Cell'] }] } });
+          } else {
+            editor.updateBlock(rich, { content: [{ type: 'link', href: 'https://example.com', content: 'Updated Reference' }] });
+          }
+        });
+        expect(reloaded.editor().querySelector(selector)).toHaveTextContent('Updated ' + text);
+        await act(async () => { fireEvent.click(document.getElementById('saved-comment-save-btn')!); });
+        expect(reloaded.updateComment).toHaveBeenCalledTimes(1);
+        const note = reloaded.updateComment.mock.calls[0][1].note!;
+        reloaded.unmount();
+        setup(layout, { ...saved, note });
+        await waitFor(() => {
+          expect(document.getElementById('saved-comment-clamp')?.querySelector(selector)).toHaveTextContent('Updated ' + text);
+        });
+      },
+    );
 
     it.each(['shallow', 'deep'] as const)('displays and re-edits a %s nested-only comment', async (depth) => {
       const nestedParent = (child: PartialBlock): PartialBlock => ({

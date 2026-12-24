@@ -9,6 +9,7 @@ import { hasEditorContent, type EditorContentBlock } from '@alga-psa/ui/editor/h
 import { audienceIsInternal, nativeComposerAudiences, type ComposerAudience } from '../CommentAudienceControl';
 import { useCommentEmailRecipientsDraft, type CommentEmailRecipientsPayload } from '../CommentEmailRecipientsControl';
 import type { TicketNotificationSuppressionValue } from '../TicketNotificationSuppressionControl';
+import { markPrefilledRichComment } from '../../../lib/ticketRichText';
 import { useDefaultNotificationSuppression } from '../../../lib/notificationSuppressionDefaults';
 
 export const NO_STATUS_CHANGE = '__no_status_change__';
@@ -83,10 +84,10 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
   // Content a prefill staged before the editor mounted; the host seeds `initialContent` from it.
   const [pendingContent, setPendingContent] = useState<PartialBlock[] | null>(null);
   // Mounted replacements are also prefills, even though they do not stage initial content.
-  const [isPrefilled, setIsPrefilled] = useState(false);
+  const isPrefilledRef = useRef(false);
   const clearPrefill = useCallback(() => {
     setPendingContent(null);
-    setIsPrefilled(false);
+    isPrefilledRef.current = false;
   }, []);
 
   // A resolution closes the ticket through the native path, so it never offers `shared_it`.
@@ -162,7 +163,7 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
     isSchedule, setIsSchedule, scheduledPublishAt, setScheduledPublishAt, scheduledInstant, scheduleInstantValid,
     emailRecipients,
     pendingContent, setPendingContent,
-    isPrefilled, setIsPrefilled, clearPrefill,
+    isPrefilledRef, clearPrefill,
     buildSubmitArgs, resetAfterSubmit,
   };
 }
@@ -212,20 +213,52 @@ function plainText(text: string) {
   return { type: 'text' as const, text, styles: {} };
 }
 
-// PartialBlock also accepts shorthand text. Expand it for the guard and host
-// while retaining rich inline items, props, and the original block hierarchy.
+type PrefillInline = Extract<NonNullable<PartialBlock['content']>, string | unknown[]>;
+
+function normalizePrefillInline(content: PrefillInline) {
+  if (typeof content === 'string') return content === '' ? [] : [plainText(content)];
+  return content.map((item) => {
+    if (typeof item === 'string') return plainText(item);
+    if (item.type === 'link' && typeof item.content === 'string') {
+      return { ...item, content: [plainText(item.content)] };
+    }
+    return item;
+  });
+}
+
+// Expand BlockNote shorthand before the draft reaches note readers, which
+// consume styled inline content rather than the editor's input shortcuts.
 function normalizePrefillBlocks(blocks: PartialBlock[]): PartialBlock[] {
   return blocks.map((block) => {
-    const normalized = { ...block };
-    const { content, children } = block;
-    if (typeof content === 'string') {
-      normalized.content = content === '' ? [] : [plainText(content)];
-    } else if (Array.isArray(content)) {
-      normalized.content = content.map((item) => typeof item === 'string' ? plainText(item) : item);
+    const children = block.children && normalizePrefillBlocks(block.children);
+    const { content } = block;
+    if (block.type === 'table' && block.content) {
+      const rows = block.content.rows.map(({ cells }) => {
+        if (cells.every((cell) => typeof cell === 'string' || Array.isArray(cell))) {
+          return { cells: cells.map(normalizePrefillInline) };
+        }
+        return {
+          cells: cells.map((cell) => {
+            if (typeof cell === 'string' || Array.isArray(cell)) {
+              return { type: 'tableCell' as const, content: normalizePrefillInline(cell) };
+            }
+            return { ...cell, content: cell.content && normalizePrefillInline(cell.content) };
+          }),
+        };
+      });
+      return { ...block, children, content: { ...block.content, rows } };
     }
-    if (children) normalized.children = normalizePrefillBlocks(children);
-    return normalized;
+    if (typeof content === 'string' || Array.isArray(content)) {
+      return { ...block, children, content: normalizePrefillInline(content) } as PartialBlock;
+    }
+    return { ...block, children };
   });
+}
+
+function preparePrefilledComment(content: PartialBlock[]): PartialBlock[] {
+  return content.some((block) => block.children?.length || block.type === 'table')
+    ? markPrefilledRichComment(content)
+    : content;
 }
 
 /**
@@ -241,7 +274,9 @@ export function useComposerPrefill({ composer, readOnly, hasContent, resolutionO
   const replacingEditorContent = useRef(false);
 
   const onEditorContentChange = useCallback((content: PartialBlock[]) => {
-    if (!replacingEditorContent.current) latest.current.onContentChange(content, true);
+    if (replacingEditorContent.current) return;
+    const { composer, onContentChange } = latest.current;
+    onContentChange(composer.isPrefilledRef.current ? preparePrefilledComment(content) : content, true);
   }, []);
 
   const handle = useMemo<TicketComposerHandle>(() => ({
@@ -277,13 +312,13 @@ export function useComposerPrefill({ composer, readOnly, hasContent, resolutionO
       } else {
         c.setPendingContent(content);
       }
-      c.setIsPrefilled(true);
+      c.isPrefilledRef.current = true;
       latest.current.hasContent = hasDraft;
       // The draft can be submitted before the first editor transaction.
       const submitContent = hasDraft ? content.flatMap((block) => block.children?.length
         ? splitEmbeddedNewlineBlocks([block], { preserveChildSubtrees: true })
         : [block]) : DEFAULT_BLOCK;
-      changed(submitContent, hasDraft);
+      changed(preparePrefilledComment(submitContent), hasDraft);
       return { ok: true };
     },
     isOpen: () => latest.current.composer.isOpen,

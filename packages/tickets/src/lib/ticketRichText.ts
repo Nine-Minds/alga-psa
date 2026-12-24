@@ -604,6 +604,22 @@ export function serializeTicketRichTextContent(content: PartialBlock[]): string 
   return JSON.stringify(content);
 }
 
+type PrefilledRichComment = [PartialBlock & { ticketComposerPrefill: true }, ...PartialBlock[]];
+
+export function isPrefilledRichComment(blocks: unknown): blocks is PrefilledRichComment {
+  return Array.isArray(blocks) && blocks[0]?.ticketComposerPrefill === true;
+}
+
+// Keep the note a BlockNote array for existing readers. Composer prefills that
+// need rich-content handling carry the opt-in on the first block.
+export function markPrefilledRichComment(blocks: PartialBlock[]): PartialBlock[] {
+  if (isPrefilledRichComment(blocks)) return blocks;
+  const [first, ...rest] = blocks;
+  if (!first) return blocks;
+  const marked = { ...first, ticketComposerPrefill: true } satisfies PrefilledRichComment[0];
+  return [marked, ...rest];
+}
+
 const NON_TEXT_BLOCK_TYPES = new Set(['image', 'video', 'audio', 'file']);
 
 function extractInlineTextFromBlockNote(content: unknown): string {

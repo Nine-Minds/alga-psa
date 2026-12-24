@@ -477,7 +477,10 @@ function RichTextViewerInternal({
         : blocksContainRawMarkdown(blocks);
       if (markdown) return { syncBlocks: DEFAULT_EMPTY_BLOCK, rawMarkdown: markdown };
 
-      const trimmed = trimTrailingEmpty(splitEmbeddedNewlineBlocks(blocks), preserveNestedContent);
+      const trimmed = trimTrailingEmpty(
+        splitEmbeddedNewlineBlocks(blocks, { preserveChildSubtrees: preserveNestedContent }),
+        preserveNestedContent,
+      );
       return { syncBlocks: sanitizeBlocks(autolinkBlocks(trimmed)), rawMarkdown: null };
     };
 

@@ -906,8 +906,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
             roomName={`ticket-${ticket.ticket_id}`}
             initialContent={composer.pendingContent ?? DEFAULT_BLOCK}
             preserveInitialBlocks={composer.pendingContent !== null}
-            preserveNestedContent={composer.isPrefilled}
-            preserveChildSubtrees={composer.isPrefilled}
+            preserveNestedContent={composer.isPrefilledRef}
             editorRef={composeEditorRef}
             onContentChange={onEditorContentChange}
             searchMentions={searchUsersForMentions}

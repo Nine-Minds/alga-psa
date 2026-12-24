@@ -422,8 +422,15 @@ describe.each(hosts)('$name composer prefill', (host) => {
       ...richBlocks,
       { type: 'paragraph', id: 'parent', content: '', children: stringDraft('  Nested\nline  ') },
     ];
-    const expectedContent: PartialBlock[] = [
-      ...richBlocks,
+    const expectedContent = [
+      { ...richBlocks[0], ticketComposerPrefill: true },
+      { type: 'paragraph', content: [{
+        type: 'link', href: 'https://example.com', content: [{ type: 'text', text: 'Reference', styles: {} }],
+      }] },
+      { type: 'table', content: {
+        type: 'tableContent', rows: [{ cells: [[{ type: 'text', text: 'Cell', styles: {} }]] }],
+      } },
+      richBlocks[3],
       { type: 'paragraph', id: 'parent', content: [], children: inlineDraft('  Nested\nline  ') },
     ];
     function expectRichEditor() {
