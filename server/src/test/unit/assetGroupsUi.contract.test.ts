@@ -92,7 +92,7 @@ describe('asset group surfaces', () => {
 
     expect(text).toContain('id="bulk-add-to-group"');
     // The Group filter reaches the query through the shared list-state mapping.
-    expect(source('packages/assets/src/lib/assetListUrlState.ts')).toContain('group_id: state.group || undefined');
+    expect(source('packages/assets/src/lib/assetListUrlState.ts')).toContain('group_id: isGuid(state.group) ? state.group : undefined');
     expect(text).toContain('buildAssetQueryParams(liveListState');
     // F075: the Group column reads `record.group`, which listAssets must fill.
     expect(text).toMatch(/record\.group\?\.name/);

@@ -13,16 +13,21 @@ import {
   readReturnFiltersFromSearch,
   type AssetListUrlState,
 } from './assetListUrlState';
+import { assetQuerySchema } from './schemas/asset.schema';
+
+const C1 = '7e57a55e-0000-4000-8000-000000000001';
+const C2 = '7e57a55e-0000-4000-8000-000000000002';
+const G1 = '7e57a55e-0000-4000-8000-0000000000a1';
 
 const FULL: AssetListUrlState = {
   search: 'laptop 50%',
   sourceId: 'SRC-1',
   statuses: ['active', 'spare'],
   types: ['workstation', 'server'],
-  clientIds: ['c1', 'c2'],
+  clientIds: [C1, C2],
   agentStatuses: ['online'],
   rmmManaged: ['managed'],
-  group: 'g1',
+  group: G1,
   ownership: 'msp',
   inCustody: 'yes',
   audit: 'stale90',
@@ -59,7 +64,7 @@ describe('assetListUrlState', () => {
   it('accepts repeated params, comma lists, strings and records', () => {
     expect(parseAssetListFilters('status=a&status=b,c').statuses).toEqual(['a', 'b', 'c']);
     expect(parseAssetListFilters('?type=server').types).toEqual(['server']);
-    expect(parseAssetListFilters({ status: ['a', 'b'], client: 'c1', page: undefined }).clientIds).toEqual(['c1']);
+    expect(parseAssetListFilters({ status: ['a', 'b'], client: C1, page: undefined }).clientIds).toEqual([C1]);
   });
 
   it('ignores invalid enum and number values instead of throwing', () => {
@@ -89,6 +94,41 @@ describe('assetListUrlState', () => {
     expect(hasExplicitAssetListState({ page: '2' })).toBe(true);
   });
 
+  describe('non-GUID client/group values', () => {
+    const bad = 'client=not-a-uuid,' + C1 + '&group=bogus';
+
+    it('drops them while keeping valid entries in order without duplicates', () => {
+      const parsed = parseAssetListFilters(bad);
+      expect(parsed.clientIds).toEqual([C1]);
+      expect(parsed.group).toBe('');
+      expect(parseAssetListFilters(`client=${C2},x,${C1},${C2}`).clientIds).toEqual([C2, C1]);
+    });
+
+    it('keeps a valid group', () => {
+      expect(parseAssetListFilters(`group=${G1}`).group).toBe(G1);
+    });
+
+    it('rewrites the address bar without the bad values', () => {
+      const search = buildAssetListSearch('?client=not-a-uuid&group=bogus', parseAssetListFilters('client=not-a-uuid&group=bogus'));
+      expect(search).toBe('');
+      const kept = buildAssetListSearch(`?${bad}`, parseAssetListFilters(bad));
+      expect(kept).toBe(`?client=${C1}`);
+    });
+
+    it('produces API params that pass assetQuerySchema', () => {
+      const params = buildAssetQueryParams(parseAssetListFilters(bad));
+      expect(params.client_id).toBe(C1);
+      expect(params.group_id).toBeUndefined();
+      expect(assetQuerySchema.safeParse(params).success).toBe(true);
+    });
+
+    it('guards state that never went through the parser', () => {
+      const params = buildAssetQueryParams({ ...DEFAULT_ASSET_LIST_URL_STATE, clientIds: ['abc', C2], group: 'bogus' });
+      expect(params.client_id).toBe(C2);
+      expect(params.group_id).toBeUndefined();
+    });
+  });
+
   describe('buildAssetQueryParams', () => {
     it('maps the existing list semantics', () => {
       const params = buildAssetQueryParams(FULL, { page: 3, limit: 25 }, ON);
@@ -97,10 +137,10 @@ describe('assetListUrlState', () => {
         source_id: 'SRC-1',
         status: 'active',
         asset_types: ['workstation', 'server'],
-        client_id: 'c1',
+        client_id: C1,
         agent_status: 'online',
         rmm_managed: true,
-        group_id: 'g1',
+        group_id: G1,
         ownership: 'msp',
         in_custody: true,
         last_audit_result: undefined,
@@ -131,7 +171,7 @@ describe('assetListUrlState', () => {
   });
 
   describe('returnFilters', () => {
-    const raw = 'status=active&client=c1&search=a%26b';
+    const raw = `status=active&client=${C1}&search=a%26b`;
 
     it('encodes exactly once and decodes exactly once', () => {
       const href = assetDetailHref('asset-1', { returnFilters: raw });

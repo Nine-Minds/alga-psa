@@ -107,6 +107,14 @@ function toSearchParams(input: SearchInput): URLSearchParams {
   return params;
 }
 
+// Matches zod's `.guid()` (any 8-4-4-4-12 hex shape, no RFC version check), which is
+// what `assetQuerySchema` requires for `client_id` and `group_id`.
+const GUID_PATTERN = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+
+function isGuid(value: string): boolean {
+  return GUID_PATTERN.test(value);
+}
+
 function readList(params: URLSearchParams, key: string): string[] {
   const out: string[] = [];
   for (const raw of params.getAll(key)) {
@@ -116,6 +124,11 @@ function readList(params: URLSearchParams, key: string): string[] {
     }
   }
   return out;
+}
+
+function readGuid(params: URLSearchParams, key: string): string {
+  const value = params.get(key)?.trim() ?? '';
+  return isGuid(value) ? value : '';
 }
 
 function readEnum<T extends string>(params: URLSearchParams, key: string, allowed: readonly T[]): T | '' {
@@ -142,10 +155,10 @@ export function parseAssetListFilters(input: SearchInput, options: AssetListUrlO
     sourceId: params.get('sourceId')?.trim() ?? defaults.sourceId,
     statuses: readList(params, 'status'),
     types: readList(params, 'type'),
-    clientIds: readList(params, 'client'),
+    clientIds: readList(params, 'client').filter(isGuid),
     agentStatuses: readList(params, 'agentStatus'),
     rmmManaged: readList(params, 'rmmManaged').filter((value) => value === 'managed' || value === 'unmanaged'),
-    group: params.get('group')?.trim() ?? defaults.group,
+    group: readGuid(params, 'group'),
     ownership: readEnum(params, 'ownership', OWNERSHIP_VALUES),
     inCustody: readEnum(params, 'inCustody', IN_CUSTODY_VALUES),
     audit: readEnum(params, 'audit', AUDIT_VALUES),
@@ -232,10 +245,10 @@ export function buildAssetQueryParams(
     source_id: state.sourceId || undefined,
     status: state.statuses.length > 0 ? state.statuses[0] : undefined,
     asset_types: state.types.length > 0 ? state.types : undefined,
-    client_id: state.clientIds.length > 0 ? state.clientIds[0] : undefined,
+    client_id: state.clientIds.find(isGuid),
     agent_status: state.agentStatuses.length > 0 ? (state.agentStatuses[0] as AssetQueryParams['agent_status']) : undefined,
     rmm_managed: rmmManaged,
-    group_id: state.group || undefined,
+    group_id: isGuid(state.group) ? state.group : undefined,
     ownership: state.ownership || undefined,
     in_custody: state.inCustody === '' ? undefined : state.inCustody === 'yes',
     last_audit_result: state.audit === '' || state.audit === 'stale90' ? undefined : state.audit,

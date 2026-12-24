@@ -302,7 +302,7 @@ vi.mock('@alga-psa/ui/components/IconPicker', () => ({
 import type { AssetListUrlState } from '../lib/assetListUrlState';
 import { DEFAULT_ASSET_LIST_URL_STATE, parseAssetListFilters } from '../lib/assetListUrlState';
 
-const CLIENT = 'client-1';
+const CLIENT = '7e57a55e-0000-4000-8000-000000000001';
 function asset(id: string, name: string) {
   return {
     asset_id: id, asset_type: 'workstation', client_id: CLIENT, asset_tag: `tag-${id}`, name, status: 'active',
@@ -315,7 +315,7 @@ const response = (): AssetListResponse => ({ assets: rows, total: rows.length, p
 const filteredState: AssetListUrlState = {
   ...DEFAULT_ASSET_LIST_URL_STATE,
   statuses: ['active'],
-  clientIds: ['client-1'],
+  clientIds: ['7e57a55e-0000-4000-8000-000000000001'],
   types: ['workstation', 'server'],
   page: 2,
 };
@@ -370,7 +370,7 @@ describe('AssetDashboardClient list URL state', () => {
   });
 
   it('seeds from initialListState and skips the duplicate mount fetch', async () => {
-    setUrl('/msp/assets?status=active&type=workstation%2Cserver&client=client-1&page=2');
+    setUrl('/msp/assets?status=active&type=workstation%2Cserver&client=7e57a55e-0000-4000-8000-000000000001&page=2');
     await renderDashboard({ initialListState: filteredState });
     await act(async () => { await Promise.resolve(); });
     expect(mockListAssets).not.toHaveBeenCalled();
@@ -418,7 +418,7 @@ describe('AssetDashboardClient list URL state', () => {
     await act(async () => {
       opts.onApply(
         {
-          filters: { statuses: ['active'], types: [], clientIds: ['client-1'], agentStatuses: [], rmmManaged: [] },
+          filters: { statuses: ['active'], types: [], clientIds: ['7e57a55e-0000-4000-8000-000000000001'], agentStatuses: [], rmmManaged: [] },
           sort: { by: 'name', direction: 'asc' },
           pageSize: 25,
           columnSizing: undefined,
@@ -434,17 +434,17 @@ describe('AssetDashboardClient list URL state', () => {
     const url = new URL(written[0], 'http://localhost');
     expect(url.searchParams.get('view')).toBe('view-9');
     expect(url.searchParams.get('status')).toBe('active');
-    expect(url.searchParams.get('client')).toBe('client-1');
+    expect(url.searchParams.get('client')).toBe('7e57a55e-0000-4000-8000-000000000001');
     expect(url.searchParams.get('sortBy')).toBe('name');
     expect(url.searchParams.get('pageSize')).toBe('25');
   });
 
   it('row click and the row menu open the record with returnFilters encoded once', async () => {
-    setUrl('/msp/assets?status=active&client=client-1');
+    setUrl('/msp/assets?status=active&client=7e57a55e-0000-4000-8000-000000000001');
     await renderDashboard({
-      initialListState: { ...DEFAULT_ASSET_LIST_URL_STATE, statuses: ['active'], clientIds: ['client-1'] },
+      initialListState: { ...DEFAULT_ASSET_LIST_URL_STATE, statuses: ['active'], clientIds: ['7e57a55e-0000-4000-8000-000000000001'] },
     });
-    const expected = `returnFilters=${encodeURIComponent('status=active&client=client-1')}`;
+    const expected = `returnFilters=${encodeURIComponent('status=active&client=7e57a55e-0000-4000-8000-000000000001')}`;
 
     await act(async () => { fireEvent.click(screen.getByTestId('row-a1')); });
     expect(assign).toHaveBeenLastCalledWith(`/msp/assets/a1?${expected}`);
