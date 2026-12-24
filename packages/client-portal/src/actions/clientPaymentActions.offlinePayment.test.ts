@@ -66,6 +66,7 @@ vi.mock('@alga-psa/core/logger', () => ({
 }));
 
 import { getClientPortalInvoicePaymentLink } from './clientPaymentActions';
+import { PaymentLinkError } from '@alga-psa/billing/actions/paymentLinkError';
 
 describe('getClientPortalInvoicePaymentLink — offline payment methods', () => {
   beforeEach(() => {
@@ -104,6 +105,27 @@ describe('getClientPortalInvoicePaymentLink — offline payment methods', () => 
       expect(mocks.getOrCreateInvoicePaymentLinkUrl).toHaveBeenCalledWith('invoice-1');
     },
   );
+
+  it('returns only the allowlisted Checkout permission diagnosis and does not make denial retryable', async () => {
+    mocks.getOrCreateInvoicePaymentLinkUrl.mockRejectedValueOnce(new PaymentLinkError(
+      'payment_link_creation_failed',
+      'Checkout session creation failed',
+      { cause: Object.assign(new Error('Stripe rejected request'), { stripePermissionId: 'checkout_session_write', stripeCapability: 'core-payments' }) },
+    ));
+
+    const result = await getClientPortalInvoicePaymentLink('invoice-1');
+
+    expect(result).toEqual({
+      success: false,
+      error: {
+        code: 'stripe_permission_denied',
+        message: 'Your payment could not be started. Please contact your tenant administrator.',
+        retryable: false,
+        stripePermission: { permissionId: 'checkout_session_write', capability: 'core-payments' },
+      },
+    });
+    expect(mocks.loggerError).toHaveBeenCalled();
+  });
 });
 
 describe('getClientPortalInvoicePaymentLink — amount due nets payments', () => {

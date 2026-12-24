@@ -153,7 +153,10 @@
     "backToBilling": "Zurück zur Abrechnung",
     "retryFailed": "Die Zahlung konnte weiterhin nicht gestartet werden. Bitte versuchen Sie es gleich erneut.",
     "loading": "Wird geladen...",
-    "offlinePaymentMethod": "Diese Rechnung wird per Scheck oder Banküberweisung bezahlt, daher ist keine Online-Zahlung möglich. Bitte folgen Sie den Zahlungshinweisen auf der Rechnung."
+    "offlinePaymentMethod": "Diese Rechnung wird per Scheck oder Banküberweisung bezahlt, daher ist keine Online-Zahlung möglich. Bitte folgen Sie den Zahlungshinweisen auf der Rechnung.",
+    "permissionDenied": "Die Online-Zahlung ist nicht verfügbar, da der Stripe-Verbindung eine Berechtigung fehlt.",
+    "contactAdministrator": "Bitte wenden Sie sich an Ihren Mandantenadministrator, um die Online-Zahlung zu aktivieren.",
+    "administratorDetail": "Administratorhinweis: Erteilen Sie die Stripe-Berechtigung {{permissionId}} für {{capability}} (Rechnungs-Checkout)."
   },
   "quotes": {
     "pendingQuotes": "Ausstehende Angebote",

@@ -94,4 +94,18 @@ describe('StripeConnectionSettings restricted-key replacement UI', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Test Connection' }));
     await waitFor(() => expect(toastMocks.success).toHaveBeenCalledWith(expect.stringContaining('Connected to Stripe')));
   });
+
+  it('reports deferred Checkout writes as unchecked and checked on first use for a restricted key', async () => {
+    actions.testStripeConnectionAction.mockResolvedValue({ success: false,
+      error: 'Could not verify checkout_session_write for core-payments; checked on first use.',
+      data: { permissions: { checkout_session_write: 'unchecked' }, capabilities: [
+        { capability: 'core-payments', status: 'unchecked', missingPermissions: [], uncheckedPermissions: ['checkout_session_write'] },
+      ] },
+    });
+    render(<StripeConnectionSettings />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Test Connection' }));
+    await waitFor(() => expect(toastMocks.error).toHaveBeenCalledWith(expect.stringContaining('checkout_session_write')));
+    expect(toastMocks.error).toHaveBeenCalledWith(expect.stringContaining('core-payments'));
+    expect(toastMocks.error).toHaveBeenCalledWith(expect.stringContaining('checked on first use'));
+  });
 });

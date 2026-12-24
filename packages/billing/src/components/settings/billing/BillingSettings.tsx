@@ -85,6 +85,23 @@ const PaymentSettingsConfig = dynamic(
   }
 );
 
+// The Payments tab owns the payment preferences, while the connection form is
+// exported through the same edition boundary and owns Stripe keys, testing,
+// and webhook configuration. Mount both parts here so Billing → Payments is
+// a complete settings route without replacing the saved preferences editor.
+const StripeConnectionSettings = dynamic(
+  () => (import('@product/billing/entry') as Promise<any>).then((mod) => {
+    const result = mod.StripeConnectionSettings();
+    if (result instanceof Promise || (result && typeof result === 'object' && 'then' in result && typeof (result as any).then === 'function')) {
+      return (result as Promise<any>).then((componentModule) => ({
+        default: componentModule.default || componentModule.StripeConnectionSettings || componentModule,
+      }));
+    }
+    return Promise.resolve({ default: () => result });
+  }),
+  { loading: () => <PaymentSettingsSkeleton />, ssr: false },
+);
+
 const DEFAULT_BILLING_SECTION = 'general';
 
 // Numbering cards start collapsed (and remember the user's choice) so the
@@ -362,6 +379,7 @@ const BillingSettings: React.FC = () => {
             </CardDescription>
           </CardHeader>
           <CardContent>
+            <StripeConnectionSettings />
             <PaymentSettingsConfig />
           </CardContent>
         </Card>

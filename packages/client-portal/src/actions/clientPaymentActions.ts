@@ -40,6 +40,7 @@ export type ClientPaymentErrorCode =
   | 'offline_payment_method'
   | 'payment_not_configured'
   | 'payment_link_creation_failed'
+  | 'stripe_permission_denied'
   | 'invalid_session';
 
 export interface ClientPaymentActionError {
@@ -49,6 +50,8 @@ export interface ClientPaymentActionError {
   message: string;
   /** Whether the user can retry from the failure screen. */
   retryable: boolean;
+  /** Allowlisted Stripe permission context; provider messages never cross this boundary. */
+  stripePermission?: { permissionId: 'checkout_session_write'; capability: 'core-payments' };
 }
 
 /**
@@ -185,18 +188,26 @@ export const getClientPortalInvoicePaymentLink = withAuth(async (
     } catch (error) {
       const code: ClientPaymentErrorCode =
         error instanceof PaymentLinkError ? error.code : 'payment_link_creation_failed';
+      const cause = error instanceof PaymentLinkError ? error.cause as (Error & { stripePermissionId?: unknown; stripeCapability?: unknown }) | undefined : undefined;
+      const stripePermission = cause?.stripePermissionId === 'checkout_session_write'
+        ? { permissionId: 'checkout_session_write' as const, capability: 'core-payments' as const }
+        : undefined;
       logger.error('[ClientPayment] Failed to get payment link', {
         error,
         invoiceId,
         tenantId,
       });
-      return actionError(
-        code,
-        code === 'payment_not_configured'
-          ? 'Online payment is not available for this invoice.'
-          : 'We could not start the payment. Please try again.',
-        code === 'payment_link_creation_failed'
-      );
+      return {
+        success: false,
+        error: {
+          code: stripePermission ? 'stripe_permission_denied' : code,
+          message: code === 'payment_not_configured'
+            ? 'Online payment is not available for this invoice.'
+            : stripePermission ? 'Your payment could not be started. Please contact your tenant administrator.' : 'We could not start the payment. Please try again.',
+          retryable: code === 'payment_link_creation_failed' && !stripePermission,
+          stripePermission,
+        },
+      };
     }
 
     if (!paymentUrl) {

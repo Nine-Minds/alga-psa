@@ -153,7 +153,10 @@
     "backToBilling": "Voltar para cobrança",
     "retryFailed": "Ainda não foi possível iniciar o pagamento. Tente novamente em instantes.",
     "loading": "Carregando...",
-    "offlinePaymentMethod": "Esta fatura é paga por cheque ou transferência bancária, portanto o pagamento online não está disponível. Siga as instruções de pagamento da fatura."
+    "offlinePaymentMethod": "Esta fatura é paga por cheque ou transferência bancária, portanto o pagamento online não está disponível. Siga as instruções de pagamento da fatura.",
+    "permissionDenied": "O pagamento online está indisponível porque a conexão do Stripe precisa de uma permissão adicional.",
+    "contactAdministrator": "Entre em contato com o administrador do tenant para habilitar o pagamento online.",
+    "administratorDetail": "Detalhe para o administrador: conceda a permissão do Stripe {{permissionId}} para {{capability}} (Checkout de fatura)."
   },
   "quotes": {
     "pendingQuotes": "Cotações pendentes",

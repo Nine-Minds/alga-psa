@@ -153,7 +153,10 @@
     "backToBilling": "Tillbaka till fakturering",
     "retryFailed": "Det gick fortfarande inte att starta betalningen. Försök igen om en stund.",
     "loading": "Läser in…",
-    "offlinePaymentMethod": "Den här fakturan betalas med check eller banköverföring, så betalning online är inte tillgänglig. Följ betalningsanvisningarna på fakturan."
+    "offlinePaymentMethod": "Den här fakturan betalas med check eller banköverföring, så betalning online är inte tillgänglig. Följ betalningsanvisningarna på fakturan.",
+    "permissionDenied": "Onlinebetalning är inte tillgänglig eftersom Stripe-anslutningen behöver ytterligare en behörighet.",
+    "contactAdministrator": "Kontakta din klientorganisations administratör för att aktivera onlinebetalning.",
+    "administratorDetail": "Administratörsinformation: ge Stripe-behörigheten {{permissionId}} för {{capability}} (fakturabetalning med Checkout)."
   },
   "quotes": {
     "pendingQuotes": "Väntande offerter",

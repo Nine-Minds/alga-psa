@@ -54,7 +54,10 @@ export function getStripePermissionId(error: unknown, operation?: string): strin
   const message = [candidate.message, candidate.raw?.message].filter((v): v is string => typeof v === 'string').join(' ');
   const match = message.match(/\b([a-z]+(?:_[a-z]+)*_(?:read|write))\b/i);
   if (match) return match[1];
-  if (!permissionError) return null;
+  // Some SDK/API versions omit the permission identifier from the denial.
+  // Recover it only for an invalid-request response that clearly describes a
+  // permission denial, using the operation that raised it.
+  if (!permissionError && !(/permission|restricted key|not authorized/i.test(message))) return null;
   return STRIPE_PERMISSION_MANIFEST.find((permission) => permission.operations.includes(operation ?? ''))?.id ?? null;
 }
 
@@ -99,7 +102,10 @@ export function withStripePermissionErrors<T extends object>(client: T): T {
   const translate = (error: unknown, operation: string): unknown => {
     const permissionId = getStripePermissionId(error, operation);
     if (!permissionId) return error;
-    return new Error(describeStripePermissionFailure(permissionId), { cause: error });
+    const translated = new Error(describeStripePermissionFailure(permissionId), { cause: error }) as Error & { stripePermissionId: string; stripeCapability: StripeCapability };
+    translated.stripePermissionId = permissionId;
+    translated.stripeCapability = STRIPE_PERMISSION_MANIFEST.find((permission) => permission.id === permissionId)!.capabilities[0];
+    return translated;
   };
   return wrap(client, []) as T;
 }

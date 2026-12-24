@@ -74,6 +74,7 @@ export default async function PayInvoicePage({ params }: PayInvoicePageProps) {
         code={code}
         invoiceId={invoiceId}
         retryable={result.error?.retryable ?? false}
+        stripePermission={result.error?.stripePermission}
       />
     );
   }

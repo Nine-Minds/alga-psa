@@ -40,6 +40,10 @@ describe('Stripe restricted key manifest', () => {
       type: 'StripeInvalidRequestError', code: 'parameter_invalid_empty',
       message: 'This API key does not have permission webhook_write.',
     })).toBe('webhook_write');
+    expect(getStripePermissionId({
+      type: 'StripeInvalidRequestError', code: 'parameter_invalid_empty',
+      message: 'This restricted API key is missing permission for the requested operation.',
+    }, 'checkout.sessions.create')).toBe('checkout_session_write');
     expect(getStripePermissionId({ type: 'StripeAuthenticationError', message: 'Invalid key' })).toBeNull();
     expect(getStripePermissionId({ type: 'StripeConnectionError', message: 'timeout' })).toBeNull();
     expect(getStripePermissionId({ type: 'StripePermissionError', statusCode: 403, message: 'Permission denied' }, 'setupIntents.list')).toBe('setup_intent_read');

@@ -15,6 +15,7 @@ interface PaymentUnavailableProps {
   code: ClientPaymentErrorCode;
   invoiceId: string;
   retryable: boolean;
+  stripePermission?: { permissionId: 'checkout_session_write'; capability: 'core-payments' };
 }
 
 function billingBackUrl(invoiceId: string): string {
@@ -28,6 +29,8 @@ function reasonKey(code: ClientPaymentErrorCode): string {
       return 'paymentUnavailable.notConfigured';
     case 'payment_link_creation_failed':
       return 'paymentUnavailable.creationFailed';
+    case 'stripe_permission_denied':
+      return 'paymentUnavailable.permissionDenied';
     case 'already_paid':
       return 'paymentUnavailable.alreadyPaid';
     case 'invoice_unavailable':
@@ -46,7 +49,7 @@ function reasonKey(code: ClientPaymentErrorCode): string {
  * created or online payment is not configured. Explains the failure, offers
  * a retry for creation failures, and links back to the invoices tab.
  */
-export function PaymentUnavailable({ code, invoiceId, retryable }: PaymentUnavailableProps) {
+export function PaymentUnavailable({ code, invoiceId, retryable, stripePermission }: PaymentUnavailableProps) {
   const { t } = useTranslation('features/billing');
   const [retrying, setRetrying] = useState(false);
   const [retryMessage, setRetryMessage] = useState('');
@@ -85,6 +88,12 @@ export function PaymentUnavailable({ code, invoiceId, retryable }: PaymentUnavai
             {t('paymentUnavailable.title', { defaultValue: 'Payment Unavailable' })}
           </h1>
           <p className="text-gray-600 mb-6">{t(reasonKey(code), { defaultValue: 'Online payment could not be started.' })}</p>
+          {stripePermission ? (
+            <div className="mb-6 rounded-md border border-[rgb(var(--badge-warning-border))] bg-[rgb(var(--badge-warning-bg))] p-4 text-left text-sm text-[rgb(var(--badge-warning-text))]">
+              <p>{t('paymentUnavailable.contactAdministrator', { defaultValue: 'Please contact your tenant administrator to enable online payment.' })}</p>
+              <p className="mt-2">{t('paymentUnavailable.administratorDetail', { defaultValue: 'Administrator detail: grant Stripe permission {{permissionId}} for {{capability}} (invoice Checkout).', permissionId: stripePermission.permissionId, capability: stripePermission.capability })}</p>
+            </div>
+          ) : null}
           {retryMessage ? <p className="text-sm text-gray-500 mb-6">{retryMessage}</p> : null}
 
           <div className="mt-8 flex flex-col gap-3">

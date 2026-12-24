@@ -130,6 +130,7 @@ export const StripeConnectionSettings: React.FC = () => {
         setSecretKey('');
         setPublishableKey('');
         await loadConfig();
+        window.dispatchEvent(new Event('stripePaymentConfigUpdated'));
       } else {
         console.error('Stripe connect failed:', result.error);
         toast.error(result.error || t('integrations.stripe.errors.connect', { defaultValue: 'Failed to connect Stripe' }));
@@ -151,6 +152,7 @@ export const StripeConnectionSettings: React.FC = () => {
         toast.success(t('integrations.stripe.toasts.disconnected', { defaultValue: 'Stripe disconnected' }));
         setShowDisconnectDialog(false);
         await loadConfig();
+        window.dispatchEvent(new Event('stripePaymentConfigUpdated'));
       } else {
         console.error('Stripe disconnect failed:', result.error);
         toast.error(t('integrations.stripe.errors.disconnect', { defaultValue: 'Failed to disconnect Stripe' }));

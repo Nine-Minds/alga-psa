@@ -195,6 +195,15 @@ export const PaymentSettingsConfig: React.FC = () => {
     loadConfig();
   }, [loadConfig]);
 
+  // Billing → Payments composes this preferences editor with the Stripe
+  // connection panel. Refresh after an in-place key update or disconnect so
+  // the existing preferences stay editable without a page reload.
+  useEffect(() => {
+    const refresh = () => { void loadConfig(); };
+    window.addEventListener('stripePaymentConfigUpdated', refresh);
+    return () => window.removeEventListener('stripePaymentConfigUpdated', refresh);
+  }, [loadConfig]);
+
   // Update local settings (for tracking changes)
   const handleLocalSettingsChange = (updates: Partial<PaymentSettingsType>) => {
     if (!localSettings) return;
