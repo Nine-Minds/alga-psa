@@ -5,16 +5,14 @@ import { z } from 'zod';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
-import { SharedNumberingService } from '@alga-psa/shared/services/numberingService';
 import type { IOpportunity, IOpportunityDetail, IOpportunityEvidence, IOpportunityHandoff, IQuote, OpportunityCheckpoint, OpportunityListFilters } from '@alga-psa/types';
 import { createOpportunitySchema, updateOpportunitySchema, loseOpportunitySchema, completeNextActionSchema, opportunityListFiltersSchema, recordDeclaredEvidenceSchema, declarationCitationSchema, winOpportunitySchema } from '../schemas/opportunitySchemas';
 import { OpportunityModel } from '../models/opportunityModel';
 import { OPPORTUNITY_REF_REFUSAL, OpportunityDeclarationError, OpportunityEvidenceRefError, amendDeclaration, correctEvidence, declareStage, type DeclarationContent, type DeclarationRef } from '../lib/stageEngine';
 import { onQuoteAccepted, onQuoteSent, recomputeAcceptedQuoteValues } from '../lib/quoteLifecycleHooks';
-import { buildOpportunityCreatedPayload } from '../lib/opportunityEventBuilders';
-import { publishOpportunityEventAfterCommit } from '../lib/opportunityEvents';
 import { completeOpportunityNextAction, removeOpportunityStepScheduleEntries } from '../lib/opportunitySteps';
 import type { OpportunityListResult } from '../models/opportunityModel';
+import { createOpportunityInTransaction } from '../lib/opportunityCreateCore';
 import { getOpportunityDetail } from '../lib/opportunityDetail';
 import type { WinOpportunityOptions } from '../lib/opportunityWin';
 import { closeOpportunity, winOpportunityInTransaction } from '../lib/opportunityWinCore';
@@ -33,10 +31,6 @@ async function requirePermission(user: unknown, action: 'create' | 'read' | 'upd
   if (!await hasPermission(user as any, 'opportunities', action)) throw new Error(`Permission denied: opportunities ${action} required`);
 }
 
-async function nextOpportunityNumber(trx: Knex.Transaction, tenant: string): Promise<string> {
-  return SharedNumberingService.getNextNumber('OPPORTUNITY', { knex: trx, tenant });
-}
-
 function actorId(user: any): string {
   const id = user?.user_id;
   if (!id) throw new Error('user is not logged in');
@@ -47,28 +41,7 @@ export const createOpportunity = withAuth(async (user, { tenant }, input: unknow
   await requirePermission(user, 'create');
   const data = createOpportunitySchema.parse(input);
   const { knex } = await createTenantKnex();
-  return withTransaction(knex, async (trx) => {
-    const client = await tenantDb(trx, tenant).table('clients').where({ client_id: data.client_id }).select('client_id', 'account_manager_id').first();
-    if (!client) throw new Error('Client not found');
-    if (data.contact_id) {
-      const contact = await tenantDb(trx, tenant).table('contacts').where({ contact_name_id: data.contact_id, client_id: data.client_id }).first();
-      if (!contact) throw new Error('Contact not found for client');
-    }
-    const now = new Date().toISOString();
-    const ownerId = data.owner_id ?? client.account_manager_id ?? actorId(user);
-    const created = await OpportunityModel.create(trx, tenant, {
-      opportunity_number: await nextOpportunityNumber(trx, tenant),
-      ...data,
-      owner_id: ownerId,
-      status: 'open', stage: 'identified', values_locked_by_quote: false,
-      last_activity_at: now, loss_reason: null, loss_notes: null, lost_to: null,
-      converted_contract_id: null, converted_project_id: null, won_at: null, lost_at: null,
-      created_by: actorId(user), created_at: now, updated_at: now,
-    } as Omit<IOpportunity, 'tenant' | 'opportunity_id'>);
-    const payload = buildOpportunityCreatedPayload({ opportunityId: created.opportunity_id, clientId: created.client_id, ownerId: created.owner_id, stage: created.stage, createdAt: now });
-    publishOpportunityEventAfterCommit(trx, tenant, 'OPPORTUNITY_CREATED', payload, `opportunity_created:${created.opportunity_id}`);
-    return created;
-  });
+  return withTransaction(knex, (trx) => createOpportunityInTransaction(trx, tenant, data, actorId(user)));
 });
 
 export const updateOpportunity = withAuth(async (user, { tenant }, opportunityId: string, input: unknown): Promise<IOpportunity> => {

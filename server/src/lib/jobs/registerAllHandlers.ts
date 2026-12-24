@@ -215,6 +215,11 @@ import {
   HuduAutoSyncJobData,
 } from './handlers/huduAutoSyncHandler';
 import {
+  salesbuildrApplyHandler,
+  SALESBUILDR_APPLY_JOB,
+  SalesbuildrApplyJobData,
+} from './handlers/salesbuildrApplyHandler';
+import {
   MARKETPLACE_READER_INGEST_JOB,
   marketplaceReaderIngestHandler,
   type MarketplaceReaderIngestJobData,
@@ -1196,6 +1201,17 @@ export async function registerAllJobHandlers(
         },
         retry: { maxAttempts: 1 },
         workflowExecutionTimeoutMs: 65 * 60 * 1000,
+      },
+      registerOpts
+    );
+    JobHandlerRegistry.register<SalesbuildrApplyJobData>(
+      {
+        name: SALESBUILDR_APPLY_JOB,
+        handler: async (_jobId, data) => {
+          await salesbuildrApplyHandler(data);
+        },
+        // A record that failed is offered again by the next sync.
+        retry: { maxAttempts: 1 },
       },
       registerOpts
     );

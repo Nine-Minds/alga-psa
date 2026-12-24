@@ -69,7 +69,7 @@ export interface SalesbuildrSyncJobResult extends Record<string, unknown> {
 }
 
 /** Re-checked on every run: a schedule can outlive the state it was made for. */
-async function skipReason(knex: Knex, tenantId: string, integration: SalesbuildrIntegration | null, integrationId: string): Promise<string | null> {
+export async function salesbuildrSkipReason(knex: Knex, tenantId: string, integration: SalesbuildrIntegration | null, integrationId: string): Promise<string | null> {
   if (!integration || integration.integration_id !== integrationId) return 'not_configured';
   if (!integration.is_active) return 'inactive';
   if (await isTenantSuspended(knex, tenantId)) return 'tenant_suspended';
@@ -83,7 +83,7 @@ export async function runSalesbuildrSyncJob(data: SalesbuildrSyncJobData, contex
   return runWithTenant(tenantId, async () => {
     const { knex } = await createTenantKnex(tenantId);
     const integration = await getSalesbuildrIntegration(knex, tenantId);
-    const reason = await skipReason(knex, tenantId, integration, integrationId);
+    const reason = await salesbuildrSkipReason(knex, tenantId, integration, integrationId);
     if (reason || !integration) {
       logger.info('[salesbuildr-sync] skipped', { tenantId, integrationId, reason });
       return { outcome: 'skipped', reason: reason ?? 'not_configured' };

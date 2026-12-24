@@ -344,10 +344,12 @@ const activeBoards = (conn: Conn, tenant: string): Knex.QueryBuilder => tenantDb
 /**
  * Validate settings from the screen; ids must name this tenant's own records.
  * Whoever turns order intake or two-way opportunities on is remembered as the
- * user its records are created by; the screen cannot name somebody else.
+ * user its records are created by; the screen cannot name somebody else. Saving
+ * again hands the feature over when that user can no longer do it (`keeps`).
  */
 export async function validateSettings(
-  conn: Conn, tenant: string, input: unknown, author: { userId: string; current: SalesbuildrSettings } | null = null,
+  conn: Conn, tenant: string, input: unknown,
+  author: { userId: string; current: SalesbuildrSettings; keeps: Record<'intake' | 'opportunities', boolean> } | null = null,
 ): Promise<SalesbuildrSettings> {
   const parsed = salesbuildrSettingsSchema.safeParse(input);
   if (!parsed.success) throw new SalesbuildrError('invalid_settings', 'These Salesbuildr settings are not valid.');
@@ -377,7 +379,9 @@ export async function validateSettings(
   const now = new Date().toISOString();
   for (const key of ['intake', 'opportunities'] as const) {
     const before = author?.current[key];
-    const kept = before?.enabled ? { userId: before.userId, since: before.since } : { userId: author?.userId ?? null, since: now };
+    const kept = before?.enabled
+      ? { userId: author!.keeps[key] ? before.userId : author!.userId, since: before.since }
+      : { userId: author?.userId ?? null, since: now };
     Object.assign(settings[key], settings[key].enabled ? kept : { userId: null, since: null });
   }
   return settings;

@@ -37,6 +37,8 @@ export interface InboundResult {
   materials?: number;
   opportunity_id?: string | null;
   products_created?: number;
+  /** Lines that are still only on the quote. */
+  open_lines?: number;
   /** Steps that did not happen, with the engine's code and reason. */
   not_done?: Array<{ step: string; code: string; reason: string | null }>;
   warnings?: SalesbuildrOrderCode[];
