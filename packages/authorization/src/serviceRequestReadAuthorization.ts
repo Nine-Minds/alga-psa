@@ -157,14 +157,14 @@ function applyBaseServiceRequestVisibility(
   });
 }
 
-function compileServiceRequestReadSql(
+/** Compile row admission only. Callers that render values must still apply field redactions. */
+export function compileServiceRequestRowAdmission(
   builder: Knex.QueryBuilder,
-  scope: ServiceRequestReadScope & { subject: AuthorizationSubject },
-  alias: string
+  scope: ServiceRequestReadScope,
+  alias = 'submission'
 ): RelationshipSqlCompileResult {
-  if (scope.rules.some((rule) => (rule.redactedFields?.length ?? 0) > 0)) {
-    return { supported: false, reason: 'bundle rule redacts fields' };
-  }
+  applyBaseServiceRequestVisibility(builder, scope.contactVisibility, alias);
+  if (!scope.subject) return { supported: true };
   return compileResourceReadAuthorizationSql(builder, {
     resourceType: 'service_request_submission',
     action: 'read',
@@ -260,22 +260,8 @@ export async function narrowServiceRequestQueryToReadable(
   builder: Knex.QueryBuilder,
   alias: string = 'submission'
 ): Promise<void> {
-  const probe = builder.clone();
-  applyBaseServiceRequestVisibility(probe, scope.contactVisibility, alias);
-  let supported = true;
-  if (scope.subject !== null) {
-    const result = compileServiceRequestReadSql(
-      probe,
-      { ...scope, subject: scope.subject },
-      alias
-    );
-    supported = result.supported;
-  }
-  if (supported) {
-    applyBaseServiceRequestVisibility(builder, scope.contactVisibility, alias);
-    if (scope.subject !== null) {
-      compileServiceRequestReadSql(builder, { ...scope, subject: scope.subject }, alias);
-    }
+  if (!serviceRequestHasRowPolicies(scope) && compileServiceRequestRowAdmission(builder.clone(), scope, alias).supported) {
+    compileServiceRequestRowAdmission(builder, scope, alias);
     return;
   }
 

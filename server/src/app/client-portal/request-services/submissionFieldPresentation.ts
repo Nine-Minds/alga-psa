@@ -86,8 +86,9 @@ export function getSubmissionFieldDisplay(
   }
 
   const value = payload[key];
-  // A checkbox always has an answer; every other type is missing when the registry says so.
-  if (field.type !== 'checkbox' && isFormAnswerMissing(field, value)) {
+  // A missing or projected-out checkbox answer is distinct from a stored false.
+  if (!Object.hasOwn(payload, key) || value == null ||
+    (field.type !== 'checkbox' && isFormAnswerMissing(field, value))) {
     return { kind: 'missing' };
   }
 

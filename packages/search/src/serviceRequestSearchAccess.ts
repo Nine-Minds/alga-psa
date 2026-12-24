@@ -1,8 +1,9 @@
+import { randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { applyServiceRequestVisibilityFilter } from '@alga-psa/authorization/portal/visibility';
 import {
-  narrowServiceRequestQueryToReadable,
+  compileServiceRequestRowAdmission,
   projectReadableServiceRequestRows,
   serviceRequestHasRowPolicies,
   type ServiceRequestAuthorizationRow,
@@ -31,7 +32,8 @@ export function serviceRequestSearchSource(knex: Knex, tenant: string, clientIds
 
 export function selectServiceRequestSearchContent(knex: Knex, query: Knex.QueryBuilder<ServiceRequestSearchSource>) {
   return query.select<ServiceRequestSearchSource[]>(
-    'submission.submission_id', 'submission.client_id', 'submission.contact_id',
+    'submission.tenant', 'submission.submission_id', 'submission.client_id', 'submission.contact_id',
+    'submission.updated_at', 'submission.created_at',
     'submission.submitted_by_user_id', 'submission.requester_user_id',
     'submission.request_name', 'submission.submitted_payload',
     knex.raw(`${sourceUpdatedAt} AS source_updated_at`),
@@ -46,54 +48,86 @@ export function currentServiceRequestIndexRow(index: string) {
       AND ${index}.source_updated_at = ${sourceUpdatedAt}`;
 }
 
-interface ProjectedDocument {
-  object_id: string;
-  title: string | null;
-  body: string | null;
-  url: string;
-  source_updated_at: Date;
-}
-
 export interface ServiceRequestSearchAccess {
-  predicate: SqlFragment;
-  documents: ProjectedDocument[];
+  source: SqlFragment;
+  /** An unsupported row rule or a field policy needs the shared JS kernel/projector. */
+  scanScope?: ServiceRequestReadScope;
 }
 
-export async function prepareServiceRequestSearchAccess(
+export function prepareServiceRequestSearchAccess(
   knex: Knex,
   scope: ServiceRequestReadScope,
   clientIds: readonly string[] | null,
-): Promise<ServiceRequestSearchAccess> {
-  const source = serviceRequestSearchSource(knex, scope.tenant, clientIds);
-  if (scope.contactVisibility === null) return { predicate: { sql: 'FALSE', bindings: [] }, documents: [] };
+): ServiceRequestSearchAccess | undefined {
+  if (scope.contactVisibility === null) return undefined;
 
-  if (!serviceRequestHasRowPolicies(scope)) {
-    await narrowServiceRequestQueryToReadable(knex, scope, source);
-  } else if (scope.contactVisibility) {
+  const source = serviceRequestSearchSource(knex, scope.tenant, clientIds);
+  const compiled = source.clone();
+  const { supported } = compileServiceRequestRowAdmission(compiled, scope);
+  if (!supported && scope.contactVisibility) {
     applyServiceRequestVisibilityFilter(source, scope.contactVisibility, {
       clientColumn: 'submission.client_id',
       contactColumn: 'submission.contact_id',
     });
   }
+  const statement = selectServiceRequestSearchContent(knex, supported ? compiled : source).toSQL();
+  return {
+    source: { sql: statement.sql, bindings: statement.bindings as Knex.RawBinding[] },
+    scanScope: supported && !serviceRequestHasRowPolicies(scope) ? undefined : scope,
+  };
+}
 
-  // Carry the current-source predicate into the match statement too. Both
-  // existence checks join the distributed tenant keys and bind the tenant.
-  const readable = source.clone().select(knex.raw('1')).whereRaw(currentServiceRequestIndexRow('s')).toSQL();
-  const index = tenantDb(knex, scope.tenant).table('app_search_index as i').select(knex.raw('1'))
-    .where('i.object_type', SERVICE_REQUEST_SEARCH_TYPE).whereRaw(currentServiceRequestIndexRow('i'));
-  const rows = await selectServiceRequestSearchContent(knex, source).whereExists(index);
-  const projected = await projectReadableServiceRequestRows(knex, scope, rows);
-  const documents = projected.flatMap(row => {
-    if (!row.url || !row.source_updated_at) return [];
-    return [{
-      object_id: row.submission_id,
-      title: row.request_name ?? null,
-      body: flattenJsonbPayload(row.submitted_payload) || null,
-      url: row.url,
-      source_updated_at: row.source_updated_at,
-    }];
+const PROJECTION_BATCH_SIZE = 64;
+
+/**
+ * Process bounded keyset batches through the shared projector. Keep only projected search
+ * fields in a transaction-local relation so SQL can compute global counts and page boundaries.
+ */
+export async function withServiceRequestSearchProjection<T>(
+  knex: Knex,
+  access: ServiceRequestSearchAccess,
+  run: (connection: Knex, projectedTable?: string) => Promise<T>,
+): Promise<T> {
+  const scope = access.scanScope;
+  if (!scope) return run(knex);
+  return knex.transaction(async trx => {
+    const table = `sr_search_${randomUUID().replaceAll('-', '')}`;
+    await trx.raw(`CREATE TEMP TABLE ?? (
+      object_id text PRIMARY KEY, source_updated_at timestamptz NOT NULL, title text, body text
+    ) ON COMMIT DROP`, [table]);
+
+    const index = tenantDb(trx, scope.tenant).table('app_search_index as i').select(trx.raw('1'))
+      .where('i.object_type', SERVICE_REQUEST_SEARCH_TYPE).whereRaw(currentServiceRequestIndexRow('i'));
+    const candidates = trx
+      .from<ServiceRequestSearchSource>(trx.raw(`(${access.source.sql}) AS submission`, access.source.bindings))
+      .select('submission_id', 'client_id', 'contact_id', 'submitted_by_user_id', 'requester_user_id',
+        'request_name', 'submitted_payload', 'source_updated_at', 'url')
+      .whereExists(index)
+      .orderBy('submission_id')
+      .limit(PROJECTION_BATCH_SIZE);
+
+    let after: string | undefined;
+    for (;;) {
+      const batch = candidates.clone();
+      if (after) batch.where('submission_id', '>', after);
+      const rows = await batch;
+      const projected = await projectReadableServiceRequestRows(trx, scope, rows);
+      const documents = projected.flatMap(row => row.url && row.source_updated_at ? [{
+        object_id: row.submission_id,
+        source_updated_at: row.source_updated_at,
+        title: row.request_name ?? null,
+        body: flattenJsonbPayload(row.submitted_payload) || null,
+      }] : []);
+      if (documents.length > 0) await trx.withSchema('pg_temp').table(table).insert(documents);
+      if (rows.length < PROJECTION_BATCH_SIZE) break;
+      after = rows[rows.length - 1].submission_id;
+    }
+
+    const result = await run(trx, table);
+    // Savepoints do not fire ON COMMIT DROP when the caller owns the outer transaction.
+    await trx.raw('DROP TABLE pg_temp.??', [table]);
+    return result;
   });
-  return { predicate: { sql: `EXISTS (${readable.sql})`, bindings: readable.bindings as Knex.RawBinding[] }, documents };
 }
 
 const INDEX_COLUMNS = [
@@ -102,17 +136,26 @@ const INDEX_COLUMNS = [
   'client_scope_id', 'required_permission', 'search_vector', 'source_updated_at',
 ];
 
-/** Keep index ACL hints and rebuild submission text, links and vectors from the permitted live projection. */
-export function projectServiceRequestSearchIndex(index: SqlFragment, documents: ProjectedDocument[]): SqlFragment {
+/** Keep index ACL hints while deriving all searchable fields from an authorized live source. */
+export function projectServiceRequestSearchIndex(
+  index: SqlFragment,
+  access: ServiceRequestSearchAccess,
+  projectedTable?: string,
+): SqlFragment {
+  if (access.scanScope && !projectedTable) {
+    throw new Error('Service request field projection requires a projected relation.');
+  }
+  const title = projectedTable ? 'doc.title' : 'submission.request_name';
+  const body = projectedTable ? 'doc.body' : 'public.search_service_request_answers(submission.submitted_payload)';
   const projectedColumns: Record<string, string> = {
-    title: 'doc.title',
-    body: 'doc.body',
-    url: 'doc.url',
+    title,
+    body,
+    url: 'submission.url',
     subtitle: 'NULL::text',
     parent_type: 'NULL::text',
     parent_id: 'NULL::text',
     metadata: "'{}'::jsonb",
-    search_vector: "setweight(public.process_large_lexemes(coalesce(doc.title, '')), 'A') || setweight(public.process_large_lexemes(coalesce(doc.body, '')), 'C')",
+    search_vector: `setweight(public.process_large_lexemes(coalesce(${title}, '')), 'A') || setweight(public.process_large_lexemes(coalesce(${body}, '')), 'C')`,
   };
   return {
     sql: `(
@@ -122,10 +165,10 @@ export function projectServiceRequestSearchIndex(index: SqlFragment, documents: 
       UNION ALL
       SELECT ${INDEX_COLUMNS.map(column => `${projectedColumns[column] ?? `s.${column}`} AS ${column}`).join(', ')}
       FROM ${index.sql}
-      JOIN jsonb_to_recordset(?::jsonb) AS doc(object_id text, title text, body text, url text, source_updated_at timestamptz)
-        ON doc.object_id = s.object_id AND doc.source_updated_at = s.source_updated_at
+      JOIN (${access.source.sql}) AS submission ON ${currentServiceRequestIndexRow('s')}
+      ${projectedTable ? 'JOIN pg_temp.?? AS doc ON doc.object_id = s.object_id AND doc.source_updated_at = s.source_updated_at' : ''}
       WHERE s.object_type = '${SERVICE_REQUEST_SEARCH_TYPE}'
     ) s`,
-    bindings: [...index.bindings, ...index.bindings, JSON.stringify(documents)],
+    bindings: [...index.bindings, ...index.bindings, ...access.source.bindings, ...(projectedTable ? [projectedTable] : [])],
   };
 }

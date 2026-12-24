@@ -22,52 +22,58 @@ describe('submission search relation', () => {
     expect(aclPredicateSql(acl, true).sql).toContain("(s.object_type <> 'service_request_submission' OR (FALSE))");
   });
 
-  it('compiles the shared owner restriction along with tenant, client and index freshness checks', async () => {
-    const run = vi.fn().mockResolvedValue([]);
-    const runner = vi.spyOn(db.client, 'runner').mockImplementationOnce(() => ({ run }) as ReturnType<typeof db.client.runner>);
-    const access = await prepareServiceRequestSearchAccess(db, {
+  it('compiles owner, tenant, client and freshness checks without executing a payload query', async () => {
+    const runner = vi.spyOn(db.client, 'runner');
+    const access = prepareServiceRequestSearchAccess(db, {
       tenant, subject: { tenant, userId, userType: 'internal' }, contactVisibility: undefined,
       rules: [{ id: 'own', resource: type, action: 'read', templateKey: 'own' }],
       requestCache: new RequestLocalAuthorizationCache(),
     }, [clientId]);
-    expect(run).toHaveBeenCalledOnce();
+    expect(runner).not.toHaveBeenCalled();
     runner.mockRestore();
-    expect(access.documents).toEqual([]);
-    expect(access.predicate.sql).toContain('"submission"."tenant" = ?');
-    expect(access.predicate.sql).toContain('"submission"."client_id" in (?)');
-    expect(access.predicate.sql).toContain('"submission"."submitted_by_user_id" in (?)');
-    expect(access.predicate.sql).toContain('"submission"."submitted_by_user_id" is null and "submission"."requester_user_id" in (?)');
-    expect(access.predicate.sql).toContain('s.tenant = submission.tenant');
-    expect(access.predicate.sql).toContain('s.source_updated_at = date_trunc');
-    expect(access.predicate.bindings).toEqual([tenant, clientId, userId, userId]);
-  });
+    expect(access).toBeDefined();
+    if (!access) throw new Error('Missing compiled access');
+    expect(access.scanScope).toBeUndefined();
 
-  it('requires a projected relation when policies mask content, even if SQL admission was prepared', async () => {
-    const acl = {
-      ...principal(),
-      serviceRequestSearch: {
-        predicate: { sql: 'allowed_source(s.object_id)', bindings: [] },
-        documents: [{
-          object_id: 'visible', title: null, body: 'permitted answer',
-          url: '/msp/service-requests/visible', source_updated_at: new Date('2026-12-21T12:00:00Z'),
-        }],
-      },
-    };
-    expect(aclPredicateSql(acl).sql).not.toContain('allowed_source');
     const raw = vi.fn().mockResolvedValue({ rows: [{ hits: [], counts: [] }] });
     await runSearchPage({
-      knex: { raw } as unknown as typeof db, tenant, acl, query: 'answer', limit: 2, allowedTypes: [type],
+      knex: { raw } as unknown as typeof db, tenant, acl: { ...principal(), serviceRequestSearch: access },
+      query: 'answer', limit: 2, allowedTypes: [type],
       searchIndex: { sql: '(select * from supplied_index where tenant = ?) s', bindings: [tenant] },
     });
+
+    expect(raw).toHaveBeenCalledOnce();
     const [sql, bindings] = raw.mock.calls[0];
-    expect(sql).toContain("WHERE s.object_type <> 'service_request_submission'");
-    expect(sql).toContain('doc.title AS title');
-    expect(sql).toContain('doc.body AS body');
+    expect(sql).toContain('"submission"."tenant" = ?');
+    expect(sql).toContain('"submission"."client_id" in (?)');
+    expect(sql).toContain('"submission"."submitted_by_user_id" in (?)');
+    expect(sql).toContain('"submission"."submitted_by_user_id" is null and "submission"."requester_user_id" in (?)');
+    expect(sql).toContain('s.tenant = submission.tenant');
+    expect(sql).toContain('s.source_updated_at = date_trunc');
+    expect(sql).toContain('public.search_service_request_answers(submission.submitted_payload) AS body');
     expect(sql).toContain("'{}'::jsonb AS metadata");
-    expect(sql).toContain("setweight(public.process_large_lexemes(coalesce(doc.body, '')), 'C')");
-    expect(sql).toContain('allowed_source(s.object_id)');
-    expect(bindings.slice(6, 9)).toEqual([tenant, tenant, JSON.stringify(acl.serviceRequestSearch.documents)]);
-    expect(projectServiceRequestSearchIndex({ sql: 'index_relation s', bindings: [] }, []).bindings).toEqual(['[]']);
+    expect(bindings.slice(6, 12)).toEqual([tenant, tenant, tenant, clientId, userId, userId]);
+  });
+
+  it('requires a projected relation for a field policy', () => {
+    const access = prepareServiceRequestSearchAccess(db, {
+      tenant, subject: { tenant, userId, userType: 'internal' }, contactVisibility: undefined,
+      rules: [{ id: 'hide', resource: type, action: 'read', redactedFields: ['submitted_payload.answer'] }],
+      requestCache: new RequestLocalAuthorizationCache(),
+    }, null);
+    if (!access) throw new Error('Missing projection plan');
+    expect(access.scanScope).toBeDefined();
+    expect(aclPredicateSql({ ...principal(), serviceRequestSearch: access }).sql)
+      .toContain("(s.object_type <> 'service_request_submission' OR (FALSE))");
+
+    const index = { sql: 'index_relation s', bindings: [] };
+    expect(() => projectServiceRequestSearchIndex(index, access)).toThrow('requires a projected relation');
+    const projected = projectServiceRequestSearchIndex(index, access, 'projected_submissions');
+    expect(projected.sql).toContain('JOIN pg_temp.?? AS doc');
+    expect(projected.sql).toContain('doc.title AS title');
+    expect(projected.sql).toContain('doc.body AS body');
+    expect(projected.sql).not.toContain('search_service_request_answers');
+    expect(projected.bindings).toEqual([tenant, 'projected_submissions']);
   });
 
   it('closes compilation and verification when the request cannot resolve a subject scope', async () => {

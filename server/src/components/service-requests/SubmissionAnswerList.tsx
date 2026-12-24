@@ -68,6 +68,7 @@ export function SubmissionAnswerList({
               [...attachments],
               format
             );
+            if (field?.type === 'checkbox' && display.kind === 'missing') return null;
             return (
               <div
                 key={key}

@@ -214,6 +214,64 @@ describe('service-request visibility across search and portal reads', () => {
   afterEach(async () => { await trx?.rollback(); });
   afterAll(async () => { await db?.destroy(); });
 
+  it('keeps ordinary search payloads in PostgreSQL and bounds the field-policy scan', async () => {
+    const fixture = await seed();
+    const submissionCount = 512;
+    await trx.raw(`
+      WITH seeded AS (
+        INSERT INTO service_request_submissions (
+          tenant, submission_id, definition_id, definition_version_id, client_id, contact_id,
+          request_name, submitted_payload, created_at, updated_at
+        )
+        SELECT s.tenant, gen_random_uuid(), s.definition_id, s.definition_version_id, s.client_id, s.contact_id,
+          'volume fixture', jsonb_build_object('publicNote', 'volumesentinel',
+            'privateNote', 'volumemasked ' || repeat('fixture content ', 512)), s.created_at, s.updated_at
+        FROM service_request_submissions s CROSS JOIN generate_series(1, ?)
+        WHERE s.tenant = ? AND s.submission_id = ?
+        RETURNING tenant, submission_id, client_id, updated_at
+      )
+      INSERT INTO app_search_index (
+        tenant, object_type, object_id, client_scope_id, required_permission, title, url, source_updated_at, search_vector
+      )
+      SELECT tenant, ?, submission_id::text, client_id, 'service_request:read',
+        'ignored indexed title', '/stale-index-content', updated_at, ''::tsvector FROM seeded
+    `, [submissionCount, fixture.tenant, fixture.ids.viewer, type]);
+
+    const sourceReads: { payloadRows: number; bindingBytes: number }[] = [];
+    const onResponse = (response: unknown, query: { sql: string; bindings?: unknown[] }) => {
+      if (!query.sql.includes('service_request_submissions')) return;
+      const rows = Array.isArray(response) ? response : (response as { rows?: unknown[] })?.rows ?? [];
+      sourceReads.push({
+        payloadRows: rows.filter(row => row && typeof row === 'object' && 'submitted_payload' in row).length,
+        bindingBytes: Buffer.byteLength(JSON.stringify(query.bindings ?? [])),
+      });
+    };
+    trx.on('query-response', onResponse);
+    try {
+      const page = await search(fixture, viewer, { query: 'volumesentinel', limit: 3 });
+      expect(page).toMatchObject({ totalCount: submissionCount, groups: { [type]: submissionCount } });
+      expect(page.results).toHaveLength(3);
+      expect(page.results[0]?.snippet).toContain('<mark>volumesentinel</mark>');
+      const suggestions = await typeahead(fixture, viewer, { query: 'volumesentinel' });
+      expect(suggestions.totalCount).toBe(submissionCount);
+      expect(suggestions.results).toHaveLength(5);
+      expect(sourceReads).toHaveLength(2);
+      expect(sourceReads.every(read => read.payloadRows === 0 && read.bindingBytes < 4096)).toBe(true);
+
+      await publishPolicy(fixture, viewer, 'selected_clients', ['submitted_payload.privateNote']);
+      sourceReads.length = 0;
+      const restricted = await search(fixture, viewer, { query: 'volumesentinel', limit: 3 });
+      expect(restricted.totalCount).toBe(submissionCount);
+      expect(restricted.results.map(hit => hit.id)).toEqual(page.results.map(hit => hit.id));
+      const batches = sourceReads.filter(read => read.payloadRows > 0);
+      expect(batches.length).toBeGreaterThan(1);
+      expect(Math.max(...batches.map(read => read.payloadRows))).toBeLessThanOrEqual(64);
+      expect((await search(fixture, viewer, { query: 'volumemasked' })).totalCount).toBe(0);
+    } finally {
+      trx.removeListener('query-response', onResponse);
+    }
+  }, 30_000);
+
   it('agrees across every surface for group, contact, company, ungrouped and ungrouped admin', async () => {
     const fixture = await seed();
     const { table, group, contactIds } = fixture;

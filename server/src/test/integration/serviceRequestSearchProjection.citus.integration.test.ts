@@ -1,11 +1,14 @@
 import { randomUUID } from 'node:crypto';
+import { createRequire } from 'node:module';
 import knex from 'knex';
 import { describe, expect, it } from 'vitest';
 import { RequestLocalAuthorizationCache } from '@alga-psa/authorization/kernel';
 import { countSearchMatches, countSearchMatchesByType, runSearchPage, runSearchTypeaheadQuery } from '@alga-psa/search/query';
 import { prepareServiceRequestSearchAccess } from '../../../../packages/search/src/serviceRequestSearchAccess';
+import { flattenJsonbPayload } from '../../../../packages/search/src/normalize';
 
 const connection = process.env.SERVICE_REQUEST_CITUS_URL;
+const migration = createRequire(import.meta.url)('../../../migrations/20261224023000_add_service_request_search_answer_projection.cjs');
 
 describe.skipIf(!connection)('service request search projection on distributed Citus', () => {
   it('matches permitted live content while excluding hidden terms and malformed index rows on worker shards', async () => {
@@ -20,6 +23,16 @@ describe.skipIf(!connection)('service request search projection on distributed C
         await db.raw(`CREATE FUNCTION public.process_large_lexemes(value text) RETURNS tsvector
           LANGUAGE sql IMMUTABLE AS $$ SELECT to_tsvector('english', value) $$`);
       }
+      await migration.up(db);
+      const answer = {
+        '10': 'tenth', '1': 'first', options: [false, 8, ['a\u00a0b', 'data:image/png;base64,QUJD!', 'next answer']],
+        api_token: { answer: 'never indexed' }, public: 'permitted',
+      };
+      const { rows: [{ payload, body }] } = await db.raw(
+        'SELECT payload, public.search_service_request_answers(payload) AS body FROM (VALUES (?::jsonb)) AS fixture(payload)',
+        [JSON.stringify(answer)],
+      );
+      expect(body).toBe(flattenJsonbPayload(payload));
       await db.raw(`CREATE TABLE service_request_submissions (
         tenant uuid NOT NULL, submission_id uuid NOT NULL, client_id uuid NOT NULL, contact_id uuid,
         requester_user_id uuid, submitted_by_user_id uuid, request_name text, submitted_payload jsonb,

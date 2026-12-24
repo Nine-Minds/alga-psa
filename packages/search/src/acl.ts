@@ -264,10 +264,10 @@ function kbClientScopeIndexSql(user: SearchAclPrincipal): SqlFragment {
 
 export function aclPredicateSql(user: SearchAclPrincipal, serviceRequestIndexProjected = false): SqlFragment {
   const indexAcl = indexAclPredicateSql(user);
-  const submissionAccess = serviceRequestIndexProjected ? user.serviceRequestSearch?.predicate : undefined;
+  const submissionAccess = serviceRequestIndexProjected && user.serviceRequestSearch ? 'TRUE' : 'FALSE';
   return {
-    sql: `(${indexAcl.sql} AND (s.object_type <> 'service_request_submission' OR (${submissionAccess?.sql ?? 'FALSE'})))`,
-    bindings: [...indexAcl.bindings, ...(submissionAccess?.bindings ?? [])],
+    sql: `(${indexAcl.sql} AND (s.object_type <> 'service_request_submission' OR (${submissionAccess})))`,
+    bindings: indexAcl.bindings,
   };
 }
 
@@ -818,7 +818,7 @@ export async function prepareSearchServiceRequests(
   const clientIds = clientIdsForObjectType(user.clientAccess, SERVICE_REQUEST_SEARCH_TYPE);
   try {
     const scope = await getSubmissionReadScope(knex, user, identity, requestCache);
-    user.serviceRequestSearch = scope ? await prepareServiceRequestSearchAccess(knex, scope, clientIds) : undefined;
+    user.serviceRequestSearch = scope ? prepareServiceRequestSearchAccess(knex, scope, clientIds) : undefined;
   } catch {
     // A failed source/policy resolution closes this type before matching.
     user.serviceRequestSearch = undefined;
