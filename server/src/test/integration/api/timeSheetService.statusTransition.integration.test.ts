@@ -250,7 +250,7 @@ describe('TimeSheetService lifecycle moves only through the transition verbs; up
       expect((await submitAs(f, sheet.id, f.owner)).approval_status).toBe('SUBMITTED');
     });
 
-    it('an owner holding only time_sheet:update is 403 through submit and through PUT, and the row is unchanged', async () => {
+    it('an owner holding only time_sheet:update is 403 through submit and PUT carrying approval_status is 400, and the row is unchanged', async () => {
       const f = await seed();
       grants.byUser.set(f.owner, new Set(['time_sheet:update']));
       const sheet = await seedSheet(f, f.owner, 'DRAFT');
@@ -259,7 +259,7 @@ describe('TimeSheetService lifecycle moves only through the transition verbs; up
       await expect(submitAs(f, sheet.id, f.owner)).rejects.toBeInstanceOf(ForbiddenError);
       await expect(
         serviceFor(f.tenantId).update(sheet.id, { approval_status: 'SUBMITTED' }, contextFor(f.tenantId, f.owner))
-      ).rejects.toBeInstanceOf(ForbiddenError);
+      ).rejects.toMatchObject({ statusCode: 400, name: 'ValidationError' });
       expect(await sheetRow(f.tenantId, sheet.id)).toEqual(before);
     });
 

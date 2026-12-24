@@ -219,7 +219,7 @@ describe('TimeEntryDialog with a stopwatch plan', () => {
     await screen.findByTestId('entry-form-0');
 
     fireEvent.click(screen.getByTestId('extend-0'));
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     expect(mocks.saveTimeEntry).toHaveBeenCalledTimes(1);
     const sent = mocks.saveTimeEntry.mock.calls[0][0];

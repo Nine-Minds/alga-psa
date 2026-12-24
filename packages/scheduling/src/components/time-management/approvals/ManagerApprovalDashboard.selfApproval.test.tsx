@@ -136,7 +136,7 @@ function renderDashboard() {
 
 async function openOwnSheetDrawer() {
   fireEvent.click(await screen.findByText('Ada Approver'));
-  await screen.findByRole('button', { name: 'Request Changes' });
+  await screen.findByRole('button', { name: 'Request changes' });
 }
 
 describe('self-approval refusal is visible in the approvals UI', () => {
@@ -176,7 +176,7 @@ describe('self-approval refusal is visible in the approvals UI', () => {
   it('drawer Request Changes renders the refusal and leaves the drawer open', async () => {
     renderDashboard();
     await openOwnSheetDrawer();
-    fireEvent.click(screen.getByRole('button', { name: 'Request Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Request changes' }));
 
     expect(await screen.findByText(REFUSAL_TEXT)).toBeInTheDocument();
     expect(mocks.requestChangesForTimeSheet).toHaveBeenCalledWith('sheet-own', 'approver-1');
@@ -190,7 +190,7 @@ describe('self-approval refusal is visible in the approvals UI', () => {
     renderDashboard();
     await screen.findByText('Alan Analyst');
     fireEvent.click(checkboxFor('sheet-a'));
-    fireEvent.click(await screen.findByRole('button', { name: /Bulk Approve Selected/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Bulk approve selected/ }));
 
     expect(await screen.findByText(REFUSAL_TEXT)).toBeInTheDocument();
     expect(mocks.bulkApproveTimeSheets).toHaveBeenCalledWith(['sheet-a'], 'approver-1');
@@ -218,7 +218,7 @@ describe('self-approval refusal is visible in the approvals UI', () => {
     fireEvent.click(checkboxFor('sheet-a'));
     fireEvent.click(checkboxFor('sheet-b'), { shiftKey: true });
     await waitFor(() => expect(screen.getByText(/2 selected/)).toBeInTheDocument());
-    fireEvent.click(await screen.findByRole('button', { name: /Bulk Approve Selected/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Bulk approve selected/ }));
 
     await waitFor(() => expect(mocks.bulkApproveTimeSheets).toHaveBeenCalledTimes(1));
     const [ids, manager] = mocks.bulkApproveTimeSheets.mock.calls[0];
@@ -236,7 +236,7 @@ describe('self-approval refusal is visible in the approvals UI', () => {
     renderDashboard();
     await screen.findByText('Alan Analyst');
     fireEvent.click(checkboxFor('sheet-a'));
-    fireEvent.click(await screen.findByRole('button', { name: /Bulk Approve Selected/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Bulk approve selected/ }));
 
     expect(await screen.findByText(/your own time sheet was skipped/i)).toBeInTheDocument();
     await waitFor(() => expect(mocks.fetchTimeSheetsForApproval).toHaveBeenCalledTimes(2));
@@ -260,7 +260,7 @@ describe('self-approval refusal is visible in the approvals UI', () => {
       mocks.requestChangesForTimeSheet.mockRejectedValue(new Error('An error occurred in the Server Components render.'));
       renderDashboard();
       await openOwnSheetDrawer();
-      fireEvent.click(screen.getByRole('button', { name: 'Request Changes' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Request changes' }));
 
       expect(await screen.findByText(GENERIC_TEXT)).toBeInTheDocument();
     });
@@ -271,7 +271,7 @@ describe('self-approval refusal is visible in the approvals UI', () => {
       renderDashboard();
       await screen.findByText('Alan Analyst');
       fireEvent.click(checkboxFor('sheet-a'));
-      fireEvent.click(await screen.findByRole('button', { name: /Bulk Approve Selected/ }));
+      fireEvent.click(await screen.findByRole('button', { name: /Bulk approve selected/ }));
 
       expect(await screen.findByText(GENERIC_TEXT)).toBeInTheDocument();
       await waitFor(() => expect(screen.getByText(/1 selected/)).toBeInTheDocument());

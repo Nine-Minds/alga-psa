@@ -143,7 +143,6 @@ describe('time sheet comments over REST (real Postgres)', () => {
 
   it.each([
     ['without time_sheet:approve', ['time_sheet:read', 'time_sheet:read_all', 'time_sheet:update']],
-    ['with approve but neither read_all nor a managed owner', ['time_sheet:read', 'time_sheet:approve']],
   ])('a non-owner %s can neither comment nor read (403)', async (_label, held) => {
     const f = await seed();
     grants.byUser.set(f.other, new Set(held));
@@ -152,6 +151,20 @@ describe('time sheet comments over REST (real Postgres)', () => {
 
     await expect(service.addComment(f.sheetId, { comment: 'x' }, ctx)).rejects.toBeInstanceOf(ForbiddenError);
     await expect(service.getCommentsForCaller(f.sheetId, ctx)).rejects.toBeInstanceOf(ForbiddenError);
+    expect(await storedComments(f.tenantId)).toHaveLength(0);
+  });
+
+  it.each([
+    ['only time_sheet:read', ['time_sheet:read']],
+    ['approve but neither read_all nor a managed owner', ['time_sheet:read', 'time_sheet:approve']],
+  ])('a foreign sheet is 404, not 403, for a caller with %s: GET and POST /comments share the read scope', async (_label, held) => {
+    const f = await seed();
+    grants.byUser.set(f.other, new Set(held));
+    const service = serviceFor(f.tenantId);
+    const ctx = contextFor(f.tenantId, f.other);
+
+    await expect(service.getCommentsForCaller(f.sheetId, ctx)).rejects.toBeInstanceOf(NotFoundError);
+    await expect(service.addComment(f.sheetId, { comment: 'x' }, ctx)).rejects.toBeInstanceOf(NotFoundError);
     expect(await storedComments(f.tenantId)).toHaveLength(0);
   });
 

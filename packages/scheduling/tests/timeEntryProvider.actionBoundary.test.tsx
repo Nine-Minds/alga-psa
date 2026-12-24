@@ -53,6 +53,9 @@ vi.mock('@alga-psa/db', () => {
   };
 });
 
+// Main's bootstrap action imports next/cache, which cannot load Next's server internals under jsdom.
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn(), unstable_cache: (fn: unknown) => fn }));
+
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({ t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key }),
 }));
