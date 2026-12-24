@@ -173,6 +173,7 @@ import { resolveInitialInvoiceEmailBalance } from '@alga-psa/billing/services/al
 import { issuePaymentLinkToken } from '@alga-psa/billing/lib/payments/paymentLinkToken';
 import { resolvePayLink } from '@alga-psa/billing/actions/payLinkResolver';
 import { getInvoicePaymentLinkAction } from '@alga-psa/billing/actions/invoicePaymentLinkActions';
+import { interruptStripeCheckoutRead } from '../../../test-utils/interruptStripeCheckoutRead';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 import { describeWithDb } from '../../../test-utils/requireDb';
 import { readAlgaPayPollHandle } from '../../../test-utils/algapay';
@@ -1901,6 +1902,86 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
           expect(await readRequests(remoteConnectionId)).toHaveLength(0);
         }
       }
+
+      it.each(['interrupted reservation', 'live read'])('T022 recovers an unused session after a signed %s', async (scenario) => {
+        const tenant = await createTenant(db, 'T022 unused signed expiration');
+        const { remoteConnectionId } = await connectTenant(tenant);
+        const { invoiceId } = await seedCreditInvoice(tenant);
+        await db.transaction((trx) => finalizeInvoiceWithKnex(invoiceId, trx, tenant, null));
+        const { externalLinkId, link } = await seedCheckout(tenant, invoiceId, 'expire_pending');
+        const { link_id: linkId } = await link();
+        await db('invoice_payment_links').where({ tenant, link_id: linkId })
+          .update({ metadata: { expire_state: 'awaiting_checkout_outcome' } });
+
+        const { deliver } = await expirationDelivery(tenant, invoiceId, externalLinkId, null, { linkId, amount: 45_000 });
+        const { PaymentService } = await import('../../../../ee/server/src/lib/payments/PaymentService');
+        const service = await PaymentService.create(tenant);
+        const reads = () => db('payment_webhook_events').where({
+          tenant, invoice_id: invoiceId, event_type: 'psa.checkout.credit_recovery_read',
+        });
+        const evidence = expiredCheckoutEvidence(tenant, invoiceId, externalLinkId, externalLinkId);
+        const unused: PaymentDetails = {
+          ...evidence, checkout: {
+            ...evidence.checkout!, intentStatus: undefined,
+            metadata: { ...evidence.checkout!.metadata, payment_link_id: linkId },
+          },
+        };
+        const sync = async () => {
+          host.clock.advance(60_001);
+          await makeEngine().runTenantSync(tenant);
+        };
+        const assertHeld = async () => {
+          await expectNoCollectionEffects(tenant, invoiceId, remoteConnectionId);
+          expect(await resolveInitialInvoiceEmailBalance(db, tenant, invoiceId)).toMatchObject({ held: true });
+          expect(directPayment.charge).not.toHaveBeenCalled();
+        };
+        directPayment.linkStatus.mockResolvedValue(unused);
+        if (scenario === 'interrupted reservation') {
+          const { knex: receiptKnex } = service as unknown as { knex: Knex };
+          expect((await interruptStripeCheckoutRead(receiptKnex, deliver)).status).toBe(503);
+          expect(await reads()).toMatchObject([{
+            processed: false, processing_status: 'processing',
+            event_data: { data: { object: { id: externalLinkId } } },
+          }]);
+          expect(directPayment.linkStatus).not.toHaveBeenCalled();
+          await assertHeld();
+          featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+          directPayment.linkStatus.mockResolvedValueOnce({ ...unused, amount: 1 });
+          await sync();
+          await assertHeld();
+        } else {
+          const started = Promise.withResolvers<void>();
+          const finish = Promise.withResolvers<PaymentDetails>();
+          directPayment.linkStatus.mockImplementationOnce(async () => {
+            started.resolve();
+            return finish.promise;
+          });
+          const delivery = deliver();
+          try {
+            await Promise.race([started.promise, delivery.then(() => {
+              throw new Error('Stripe read did not start');
+            })]);
+            await sync();
+            await assertHeld();
+            expect(await reads()).toMatchObject([{ processed: false, processing_status: 'processing' }]);
+          } finally {
+            finish.resolve(unused);
+            await delivery;
+          }
+        }
+
+        await sync();
+        await sync();
+        expect(await readRequests(remoteConnectionId)).toEqual([
+          expect.objectContaining({ amount: 45_000, amount_remaining: 45_000 }),
+        ]);
+        const allocations = await db('credit_allocations').where({ tenant, invoice_id: invoiceId });
+        expect(allocations.map(({ amount }) => Number(amount))).toEqual([5_000]);
+        expect(await link()).toMatchObject({ status: 'expired' });
+        expect(await reads().where({ processing_status: 'processing' })).toEqual([]);
+        expect(directPayment.charge).not.toHaveBeenCalled();
+        expect((await deliver()).status).toBe(200);
+      });
 
       it.each([
         { status: 'expire_pending', paid: 0, receiptFault: false },

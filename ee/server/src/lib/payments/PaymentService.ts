@@ -114,6 +114,7 @@ type CheckoutExpirationProtection = {
 
 const PROTECTED_EXPIRATION_SESSION = 'psa_credit_protected_checkout_session';
 const EXPIRATION_RECONCILIATION_READ = 'checkout_expiration_reconciliation';
+const EXPIRATION_READ_BEFORE_PROVIDER = 'checkout_expiration_before_provider';
 
 export class PaymentService {
   private tenantId: string;
@@ -672,6 +673,9 @@ export class PaymentService {
       return { payment: await this.verifiedStripeCheckout(link), corroboratedReads };
     }
 
+    const preProviderReads = !storedIntent && !options?.obligation && link.metadata?.expire_state === 'awaiting_checkout_outcome'
+      ? await this.fencePreProviderExpirationReads(link)
+      : [];
     const payment = await this.recordCheckoutObservation(link, async (trx) => {
       if (options?.obligation) {
         // Once the receipt is reserved, recheck that recovery has kept this session.
@@ -691,6 +695,11 @@ export class PaymentService {
         ? result.paymentId : undefined;
       return { result, intent, paymentStatus: result?.checkout.paymentStatus };
     }, { obligation: options?.obligation, expirationReconciliation: options?.expirationReconciliation });
+    if (preProviderReads.length && payment && payment.paymentId === link.external_link_id &&
+        payment.amount === Number(link.amount) && payment.currency === link.currency &&
+        this.isUnpaidClosedCheckout(link, payment)) {
+      corroboratedReads.push(...preProviderReads);
+    }
     return { payment, corroboratedReads };
   }
 
@@ -721,7 +730,10 @@ export class PaymentService {
       invoice_id: link.invoice_id,
       event_data: {
         data: { object: session },
-        ...(options?.expirationReconciliation ? { [EXPIRATION_RECONCILIATION_READ]: true } : {}),
+        ...(options?.expirationReconciliation ? {
+          [EXPIRATION_RECONCILIATION_READ]: true,
+          [EXPIRATION_READ_BEFORE_PROVIDER]: true,
+        } : {}),
       },
       processed: false,
       processing_status: 'processing',
@@ -740,6 +752,14 @@ export class PaymentService {
     }
 
     const read = rows.where(event).where({ processed: false, processing_status: 'processing' });
+    if (options?.expirationReconciliation) {
+      // Commit the transition before provider I/O. A rollback of the later
+      // observation must never restore permission to infer an unused session.
+      const started = await read.clone().update({
+        event_data: this.knex.raw('event_data - ?::text', [EXPIRATION_READ_BEFORE_PROVIDER]),
+      });
+      if (!started) return null;
+    }
     const observation = await this.knex.transaction(async (trx) => {
       // Only the receipt is locked during the provider call. The reservation
       // was committed first so that losing the connection still leaves evidence.
@@ -825,6 +845,26 @@ export class PaymentService {
       const abandoned = await this.fenceCheckoutReads(reads, trx);
       // Only signed unpaid expiry can corroborate a later lookup with no intent.
       return signedExpiration ? abandoned : [];
+    });
+  }
+
+  private async fencePreProviderExpirationReads(link: IInvoicePaymentLink) {
+    return this.knex.transaction(async (trx) => {
+      const expiration = this.unpaidCheckoutExpirationReceipts(link, link.external_link_id)
+        .whereRaw("event_data->>? = ?", [PROTECTED_EXPIRATION_SESSION, link.external_link_id])
+        .whereRaw("event_data #>> '{data,object,amount_total}' = ?", [String(link.amount)])
+        .whereRaw("upper(event_data #>> '{data,object,currency}') = ?", [link.currency])
+        .whereRaw(`COALESCE(event_data #>> '{data,object,metadata,payment_link_id}',
+          event_data #>> '{data,object,metadata,psa_checkout_reservation}') = ?`, [link.link_id]);
+      // Only an explicit pre-provider reservation is eligible. Older
+      // receipts and workers that crossed the I/O boundary remain ambiguous.
+      return this.fenceCheckoutReads(this.checkoutReceiptRows(link, link.external_link_id)
+        .where({ event_type: SCHEDULED_CHECKOUT_READ, processed: false })
+        .whereRaw('event_data @> ?::jsonb', [JSON.stringify({
+          [EXPIRATION_RECONCILIATION_READ]: true,
+          [EXPIRATION_READ_BEFORE_PROVIDER]: true,
+        })])
+        .whereExists(expiration.select(this.knex.raw('1'))), trx);
     });
   }
 
@@ -2396,7 +2436,7 @@ export class PaymentService {
   }
 
   private checkoutLinkSnapshot(link: IInvoicePaymentLink) {
-    return this.checkoutLinkRow(link).where({ status: link.status })
+    return this.checkoutLinkRow(link).where({ status: link.status, amount: link.amount, currency: link.currency })
       .whereRaw("metadata->'replaced' IS NOT DISTINCT FROM ?::jsonb", [JSON.stringify(link.metadata?.replaced) ?? null])
       .whereRaw("metadata->>'expire_state' IS NOT DISTINCT FROM ?", [link.metadata?.expire_state ?? null])
       .whereRaw("metadata->>'payment_intent' IS NOT DISTINCT FROM ?", [link.metadata?.payment_intent ?? null]);
