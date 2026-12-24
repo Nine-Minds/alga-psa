@@ -1,7 +1,7 @@
 import React, { createRef } from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PartialBlock } from '@blocknote/core';
+import type { BlockNoteEditor, PartialBlock } from '@blocknote/core';
 import type { ITicket } from '@alga-psa/types';
 import { DismissGuardProvider, useDismissGuard } from '@alga-psa/ui/components/DismissGuard';
 import { UnsavedChangesProvider, useUnsavedChanges } from '@alga-psa/ui/context/UnsavedChangesContext';
@@ -15,12 +15,20 @@ import type { ComposerAudience } from '../CommentAudienceControl';
 import type { TicketComposerHandle, TicketComposerPrefill, TicketComposerPrefillResult } from './useTicketCommentComposer';
 
 // Keep TextEditor and BlockNote real, including initialization, placeholder trimming and replaceBlocks.
+let getEditor: () => BlockNoteEditor<any, any, any> | null | undefined;
 vi.mock('next/dynamic', () => ({
   default: (loader: () => Promise<React.ComponentType>) => React.lazy(async () => ({ default: await loader() })),
 }));
 vi.mock('@alga-psa/ui/editor', async () => {
   const editor = await import('@alga-psa/ui/editor/TextEditor');
-  return { TextEditor: editor.default, DEFAULT_BLOCK: editor.DEFAULT_BLOCK };
+  const TextEditor = editor.default;
+  return {
+    TextEditor: (props: React.ComponentProps<typeof TextEditor>) => {
+      getEditor = () => props.editorRef?.current;
+      return <TextEditor {...props} />;
+    },
+    DEFAULT_BLOCK: editor.DEFAULT_BLOCK,
+  };
 });
 
 vi.mock('next/navigation', () => ({
@@ -100,8 +108,12 @@ const allAudiences = ['requester', 'shared_it', 'organization_private'] satisfie
 function setup(host: typeof hosts[number], audiences: ComposerAudience[] = allAudiences) {
   const handle = createRef<TicketComposerHandle>();
   const onContent = vi.fn<(content: PartialBlock[]) => void>();
+  const onSubmittedContent = vi.fn<(content: PartialBlock[]) => void>();
   // Keep the draft mounted after recording a submit, as the hosts do for an unconfirmed publish.
-  const onSubmit = vi.fn(async () => false);
+  const onSubmit = vi.fn(async () => {
+    onSubmittedContent(onContent.mock.lastCall![0]);
+    return false;
+  });
   const onDismiss = vi.fn();
   const onNavigate = vi.fn();
   const sharedProps = {
@@ -161,6 +173,7 @@ function setup(host: typeof hosts[number], audiences: ComposerAudience[] = allAu
     handle,
     onContent,
     onSubmit,
+    onSubmittedContent,
     onDismiss,
     onNavigate,
     editor,
@@ -253,11 +266,19 @@ describe.each(hosts)('$name composer prefill', (host) => {
 
   it.each(['', '  \t '])('keeps blank string content clean (%j)', async (blank) => {
     const composer = setup(host);
+    function expectBlankDraft() {
+      expect(composer.editor().textContent?.trim()).toBe('');
+      expect(composer.handle.current!.hasContent()).toBe(false);
+      if (host.name === 'Bento') {
+        expect(composer.send()).toBeDisabled();
+        fireEvent.click(composer.send());
+        fireEvent.keyDown(composer.editor(), { key: 'Enter', code: 'Enter', ctrlKey: true });
+        expect(composer.onSubmit).not.toHaveBeenCalled();
+      }
+    }
     expect(composer.prefill({ content: stringDraft(blank), audience: 'requester' })).toEqual({ ok: true });
     await waitFor(() => expect(composer.editor()).toBeInTheDocument());
-    expect(composer.editor().textContent?.trim()).toBe('');
-    expect(composer.handle.current!.hasContent()).toBe(false);
-    if (host.name === 'Bento') expect(composer.send()).toBeDisabled();
+    expectBlankDraft();
 
     fireEvent.click(screen.getByRole('button', { name: 'Close drawer' }));
     expect(composer.onDismiss).toHaveBeenCalledTimes(1);
@@ -268,9 +289,66 @@ describe.each(hosts)('$name composer prefill', (host) => {
     expect(composer.handle.current!.hasContent()).toBe(true);
     expect(composer.send()).toBeEnabled();
     expect(composer.prefill({ content: stringDraft(blank) }, { replace: true })).toEqual({ ok: true });
-    expect(composer.editor().textContent?.trim()).toBe('');
-    expect(composer.handle.current!.hasContent()).toBe(false);
-    if (host.name === 'Bento') expect(composer.send()).toBeDisabled();
+    expectBlankDraft();
+  });
+
+  it.each([
+    { initialState: 'closed', deep: false },
+    { initialState: 'mounted', deep: false },
+    { initialState: 'closed', deep: true },
+    { initialState: 'mounted', deep: true },
+  ])('submits edited nested-only content with both guards when $initialState (deeper nesting: $deep)', async ({ initialState, deep }) => {
+    const composer = setup(host);
+    if (initialState === 'mounted') {
+      await composer.open();
+      expect(composer.prefill({ content: inlineDraft('Previous draft'), audience: 'requester' })).toEqual({ ok: true });
+    }
+
+    const child = (content: PartialBlock): PartialBlock => ({
+      id: 'middle', type: 'paragraph', content: [], children: [content],
+    });
+    const text: PartialBlock = { id: 'nested-text', type: 'paragraph', content: 'Original nested text' };
+    const content: PartialBlock[] = [{
+      id: 'parent', type: 'paragraph', content: [], children: [deep ? child(text) : text],
+    }];
+    expect(composer.prefill({ content, audience: 'requester' }, { replace: true })).toEqual({ ok: true });
+    await waitFor(() => expect(composer.editor()).toHaveTextContent('Original nested text'));
+
+    // Use a document transaction through the actual BlockNote instance. This
+    // runs TextEditor's onChange, including the same trimming as a typed edit.
+    const editor = getEditor()!;
+    act(() => {
+      editor.updateBlock('nested-text', { content: 'Edited nested text' });
+      editor.insertBlocks([{ id: 'placeholder', type: 'paragraph' }], 'parent', 'after');
+    });
+    expect(composer.editor()).toHaveTextContent('Edited nested text');
+    expect(editor.getBlock('placeholder')).toBeDefined();
+    const editedText = expect.objectContaining({
+      id: 'nested-text',
+      content: [{ type: 'text', text: 'Edited nested text', styles: {} }],
+    });
+    const expectedChild = deep
+      ? expect.objectContaining({ id: 'middle', content: [], children: [editedText] })
+      : editedText;
+    const expectedContent = [expect.objectContaining({
+      id: 'parent',
+      content: [],
+      children: [expectedChild],
+    })];
+
+    expect.soft(composer.onContent).toHaveBeenLastCalledWith(expectedContent);
+    expect.soft(composer.handle.current!.hasContent()).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Close drawer' }));
+    expect.soft(composer.onDismiss).not.toHaveBeenCalled();
+    const keepEditing = screen.queryByRole('button', { name: 'Keep editing' });
+    if (keepEditing) fireEvent.click(keepEditing);
+    fireEvent.click(screen.getByRole('button', { name: 'Next ticket' }));
+    expect.soft(composer.onNavigate).not.toHaveBeenCalled();
+    const stay = screen.queryByRole('button', { name: 'Stay' });
+    if (stay) fireEvent.click(stay);
+
+    await act(async () => { fireEvent.click(composer.send()); });
+    expect(composer.onSubmittedContent).toHaveBeenCalledExactlyOnceWith(expectedContent);
   });
 
   it('preserves rich blocks and a trailing parent with nested text on mount and replacement', async () => {

@@ -12,6 +12,16 @@ import { useDefaultNotificationSuppression } from '../../../lib/notificationSupp
 
 export const NO_STATUS_CHANGE = '__no_status_change__';
 
+export const DEFAULT_BLOCK: PartialBlock[] = [{
+  type: 'paragraph',
+  props: {
+    textAlignment: 'left',
+    backgroundColor: 'default',
+    textColor: 'default',
+  },
+  content: [{ type: 'text', text: '', styles: {} }],
+}];
+
 /** The argument tuple every host hands to `onAddNewComment`. */
 export type ComposerSubmitArgs = [
   isInternal: boolean,
@@ -256,7 +266,8 @@ export function useComposerPrefill({ composer, readOnly, hasContent, editorRef, 
         c.setPendingContent(content);
       }
       latest.current.hasContent = hasDraft;
-      changed(content, hasDraft);
+      // Give the host the same empty draft it receives when the editor is cleared.
+      changed(hasDraft ? content : DEFAULT_BLOCK, hasDraft);
       return { ok: true };
     },
     isOpen: () => latest.current.composer.isOpen,

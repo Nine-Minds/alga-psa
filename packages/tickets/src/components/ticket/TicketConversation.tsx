@@ -8,7 +8,7 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Label } from '@alga-psa/ui/components/Label';
 import { useComposerAudiences, type ComposerAudience } from './CommentAudienceControl';
-import { useTicketCommentComposer, useComposerPrefill, NO_STATUS_CHANGE, type TicketComposerHandle } from './composer/useTicketCommentComposer';
+import { useTicketCommentComposer, useComposerPrefill, DEFAULT_BLOCK, NO_STATUS_CHANGE, type TicketComposerHandle } from './composer/useTicketCommentComposer';
 import { ComposerAudienceOrVisibility } from './composer/ComposerAudienceOrVisibility';
 import { ArrowUpDown } from 'lucide-react';
 import { IComment, ITicket } from '@alga-psa/types';
@@ -29,20 +29,7 @@ const TextEditor = dynamic(() => import('@alga-psa/ui/editor').then((mod) => mod
   ssr: false
 });
 
-// Import DEFAULT_BLOCK statically since it's just a constant
-export const DEFAULT_BLOCK: PartialBlock[] = [{
-  type: "paragraph",
-  props: {
-    textAlignment: "left",
-    backgroundColor: "default",
-    textColor: "default"
-  },
-  content: [{
-    type: "text",
-    text: "",
-    styles: {}
-  }]
-}];
+export { DEFAULT_BLOCK };
 import { useCannedResponseSnippets } from '../cannedResponses/useCannedResponseSnippets';
 import CommentItem from './CommentItem';
 import type { ITicketExternalLinkView } from '../../actions/externalLinks/externalLinkActions';

@@ -191,11 +191,18 @@ const blockHasContent = (block: PartialBlock): boolean => {
   return false;
 };
 
+const descendantHasContent = (block: PartialBlock): boolean => {
+  const { content, children } = block;
+  if (typeof content === 'string' && content.trim() !== '') return true;
+  if (content && typeof content === 'object' && !Array.isArray(content)) return true;
+  return blockHasContent(block) || Boolean(children?.some(descendantHasContent));
+};
+
 /**
  * Strip trailing empty placeholder-prone blocks (paragraph, heading, list
  * items, code, quote). Leaves media and tables alone — those are intentional
- * even when "empty" — and only trims from the tail so users can keep blank
- * paragraphs between content for spacing.
+ * even when "empty" — and keeps a parent when it contains meaningful descendants.
+ * Only trims from the tail so users can keep blank paragraphs between content.
  */
 export function trimTrailingPlaceholderBlocks(blocks: PartialBlock[]): PartialBlock[] {
   let i = blocks.length - 1;
@@ -204,7 +211,7 @@ export function trimTrailingPlaceholderBlocks(blocks: PartialBlock[]): PartialBl
     const isTrimmable =
       typeof block.type === 'string' && PLACEHOLDER_PRONE_BLOCK_TYPES.has(block.type);
     if (!isTrimmable) break;
-    if (blockHasContent(block)) break;
+    if (blockHasContent(block) || block.children?.some(descendantHasContent)) break;
     i--;
   }
   return i >= 0 ? blocks.slice(0, i + 1) : [];

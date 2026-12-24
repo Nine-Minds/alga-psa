@@ -1,0 +1,266 @@
+import React from 'react';
+import { act, fireEvent, render, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { PartialBlock } from '@blocknote/core';
+import type { ITicket } from '@alga-psa/types';
+import { KeyboardShortcutsProvider } from '@alga-psa/ui/keyboard-shortcuts';
+import { composeTicketDataSource } from '../../../lib/ticketDataSource';
+import { nativeTicketDataSource } from '../../../lib/nativeTicketDataSource';
+import TicketDetails from '../TicketDetails';
+import { TicketDataSourceProvider } from '../TicketDataSourceContext';
+import type { TicketComposerHandle } from '../composer/useTicketCommentComposer';
+import { entryLayoutBootstrap } from './entryLayoutBootstrap';
+
+const { composerHandleRef } = vi.hoisted(() => ({
+  composerHandleRef: { current: null as TicketComposerHandle | null },
+}));
+
+// Supply the optional handle at the composer boundary while retaining all of
+// TicketDetails' content state and submit wiring.
+vi.mock('../TicketConversation', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../TicketConversation')>();
+  return {
+    ...actual,
+    default: (props: React.ComponentProps<typeof actual.default>) => (
+      <actual.default {...props} composerHandleRef={composerHandleRef} />
+    ),
+  };
+});
+vi.mock('next/dynamic', () => ({
+  default: (loader: () => Promise<React.ComponentType>) => React.lazy(async () => ({ default: await loader() })),
+}));
+vi.mock('@alga-psa/ui/editor', async () => {
+  const editor = await import('@alga-psa/ui/editor/TextEditor');
+  return { TextEditor: editor.default, DEFAULT_BLOCK: editor.DEFAULT_BLOCK };
+});
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+  usePathname: () => '/msp/tickets/ticket-1',
+}));
+vi.mock('next-auth/react', () => ({
+  useSession: () => ({ data: { user: { id: 'user-1' } } }),
+}));
+vi.mock('@alga-psa/ui', () => ({
+  useDrawer: () => ({ openDrawer: vi.fn(), closeDrawer: vi.fn(), replaceDrawer: vi.fn() }),
+}));
+vi.mock('@alga-psa/ui/context', () => ({
+  useSchedulingCallbacks: () => ({}),
+}));
+vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useTranslation: () => ({
+    t: (key: string, fallback?: string) => typeof fallback === 'string' ? fallback : key,
+  }),
+  useFormatters: () => ({
+    formatDate: String,
+    formatDateTime: String,
+    formatRelativeTime: String,
+  }),
+}));
+vi.mock('@alga-psa/core/context/DocumentsCrossFeatureContext', () => ({
+  useDocumentsCrossFeature: () => ({ getDocumentByTicketId: vi.fn(async () => []), deleteDocument: vi.fn() }),
+}));
+vi.mock('@alga-psa/tags/context', () => ({ useTags: () => ({ tags: [] }) }));
+vi.mock('@alga-psa/tags/components', () => ({ TagManager: () => null }));
+vi.mock('@alga-psa/tags/actions', () => ({ isTagActionError: () => false }));
+vi.mock('@alga-psa/teams/actions', () => ({ isTeamActionError: () => false }));
+vi.mock('@alga-psa/user-composition/actions', () => ({
+  getCurrentUser: vi.fn(async () => null),
+  searchUsersForMentions: vi.fn(async () => []),
+}));
+vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
+  default: ({ id, value, onValueChange, options, placeholder }: {
+    id: string;
+    value: string;
+    onValueChange: (value: string) => void;
+    options: { value: string; label: string }[];
+    placeholder: string;
+  }) => (
+    <select id={id} value={value} onChange={(event) => onValueChange(event.currentTarget.value)}>
+      <option value="">{placeholder}</option>
+      {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+    </select>
+  ),
+}));
+vi.mock('../../templates/useTicketTemplatePermissions', () => ({
+  useTicketTemplatePermissions: () => ({ read: false, create: false, loaded: true }),
+}));
+vi.mock('../../cannedResponses/useCannedResponseSnippets', () => ({
+  useCannedResponseSnippets: () => undefined,
+}));
+vi.mock('../TicketInfo', () => ({ default: () => null }));
+vi.mock('../TicketProperties', () => ({ default: () => null }));
+vi.mock('../TicketActivityTimeline', () => ({ TicketActivityTimeline: () => null }));
+vi.mock('../TicketDocumentsSection', () => ({ default: () => null }));
+vi.mock('../TicketEmailNotifications', () => ({ default: () => null }));
+vi.mock('../TicketOriginBadge', () => ({ default: () => null }));
+vi.mock('../TicketNavigation', () => ({ default: () => null }));
+vi.mock('../CommentItem', () => ({ default: () => null }));
+
+const ticket = {
+  ticket_id: 'ticket-1',
+  ticket_number: 'T-001',
+  title: 'Test ticket',
+  tenant: 'tenant-1',
+  board_id: 'board-1',
+  status_id: 'status-open',
+  url: null,
+  client_id: null,
+  contact_name_id: null,
+  category_id: null,
+  subcategory_id: null,
+  entered_by: 'user-1',
+  updated_by: null,
+  closed_by: null,
+  assigned_to: null,
+  entered_at: '2026-11-09T00:00:00Z',
+  updated_at: '2026-11-09T00:00:00Z',
+  closed_at: null,
+  attributes: null,
+} satisfies ITicket;
+const board = { board_id: 'board-1', board_name: 'Board' };
+const paragraph = (content: string): PartialBlock[] => [{ type: 'paragraph', content }];
+
+function setup() {
+  const writeComment = vi.fn(async () => true);
+  const updateTicket = vi.fn(async () => {});
+  const checkTicketClosure = vi.fn(async () => ({ wouldClose: true, allowed: true, failures: [], canOverride: false }));
+  const dataSource = composeTicketDataSource(nativeTicketDataSource, {
+    conversation: { audiences: ['requester'] },
+    capabilities: { checklist: false, externalLinks: false, documents: false },
+    comments: { findCommentsByTicketId: vi.fn(async () => []) },
+    viewer: {
+      getCurrentUserPermissions: vi.fn(async () => []),
+      getTicketingDisplaySettings: vi.fn(async () => ({})),
+    },
+    resources: { getTeams: vi.fn(async () => []) },
+    tags: { findTagsByEntityId: vi.fn(async () => []) },
+    closeRules: { checkTicketClosure },
+    bundles: {
+      previewBundleStatusPropagationAction: vi.fn(async () => ({
+        mode: 'sync_updates' as const,
+        masterTicketId: 'ticket-1',
+        newStatusId: 'status-closed',
+        crossesBoundary: null,
+        affectedChildren: [],
+        unaffectedChildren: [],
+      })),
+    },
+  });
+  const view = render(
+    <KeyboardShortcutsProvider platform="other">
+      <TicketDataSourceProvider dataSource={dataSource}>
+        <TicketDetails
+          bootstrap={entryLayoutBootstrap}
+          initialTicket={ticket}
+          initialBoard={board}
+          statusOptions={[{ value: 'status-closed', label: 'Closed', is_closed: true, board_id: 'board-1' }]}
+          onAddComment={writeComment}
+          onTicketUpdate={updateTicket}
+        />
+      </TicketDataSourceProvider>
+    </KeyboardShortcutsProvider>,
+  );
+  const control = (suffix: string) => document.getElementById(`ticket-details-conversation-${suffix}`)!;
+  const editor = () => view.container.querySelector('.block-note-editor')!;
+  return {
+    writeComment,
+    updateTicket,
+    checkTicketClosure,
+    editor,
+    async open() {
+      await waitFor(() => expect(control('show-comment-editor-btn')).toBeInTheDocument());
+      fireEvent.click(control('show-comment-editor-btn'));
+      await waitFor(() => expect(editor()).toBeInTheDocument());
+    },
+    async prefill(content: PartialBlock[], replace = false) {
+      await waitFor(() => expect(composerHandleRef.current).not.toBeNull());
+      act(() => {
+        expect(composerHandleRef.current!.prefill({ content, audience: 'requester', resolution: true }, { replace })).toEqual({ ok: true });
+      });
+      await waitFor(() => expect(editor()).toBeInTheDocument());
+    },
+    async submit(path: string) {
+      expect(control('audience-select')).toHaveValue('requester');
+      const closeStatus = control('resolution-close-status-select');
+      fireEvent.change(closeStatus, { target: { value: 'status-closed' } });
+      expect(closeStatus).toHaveValue('status-closed');
+      expect(control('add-comment-btn')).toBeEnabled();
+
+      await act(async () => {
+        if (path === 'Add Comment') {
+          fireEvent.click(control('add-comment-btn'));
+        } else {
+          expect(fireEvent.keyDown(editor(), { key: 'Enter', code: 'Enter', ctrlKey: true })).toBe(false);
+        }
+      });
+    },
+  };
+}
+
+beforeEach(() => {
+  vi.stubGlobal('matchMedia', vi.fn(() => ({
+    matches: false,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  })));
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe.each(['Add Comment', 'Ctrl+Enter'])('TicketDetails Classic prefill via %s', (path) => {
+  it.each([
+    { label: 'empty text', content: paragraph(''), state: 'closed' },
+    { label: 'whitespace', content: paragraph(' \t '), state: 'closed' },
+    { label: 'empty text', content: paragraph(''), state: 'mounted' },
+    { label: 'whitespace', content: paragraph(' \t '), state: 'mounted' },
+    { label: 'empty text', content: paragraph(''), state: 'replacing' },
+    { label: 'whitespace', content: paragraph(' \t '), state: 'replacing' },
+    { label: 'empty array', content: [], state: 'replacing' },
+  ])('leaves $label clean and skips writes and closure when $state', async ({ content, state }) => {
+    const composer = setup();
+    if (state !== 'closed') await composer.open();
+    if (state === 'replacing') {
+      await composer.prefill(paragraph('Previous nonblank draft'));
+      expect(composer.editor()).toHaveTextContent('Previous nonblank draft');
+    }
+
+    await composer.prefill(content, state === 'replacing');
+    expect(composer.editor().textContent?.trim()).toBe('');
+    expect(composerHandleRef.current!.hasContent()).toBe(false);
+    await composer.submit(path);
+
+    expect.soft(composer.writeComment).not.toHaveBeenCalled();
+    expect.soft(composer.checkTicketClosure).not.toHaveBeenCalled();
+    expect.soft(composer.updateTicket).not.toHaveBeenCalled();
+    expect(composer.editor()).toBeInTheDocument();
+  });
+
+  it.each(['closed', 'mounted'])('submits a valid draft with its audience and closes the ticket when %s', async (state) => {
+    const composer = setup();
+    if (state === 'mounted') await composer.open();
+    await composer.prefill(paragraph('Resolution text'));
+    expect(composer.editor()).toHaveTextContent('Resolution text');
+    await composer.submit(path);
+
+    expect(composer.writeComment).toHaveBeenCalledExactlyOnceWith(
+      JSON.stringify([{ type: 'paragraph', content: [{ type: 'text', text: 'Resolution text', styles: {} }] }]),
+      false, true, true, null, undefined, 'requester',
+    );
+    expect(composer.checkTicketClosure).toHaveBeenCalledExactlyOnceWith('ticket-1', 'status-closed');
+    expect(composer.updateTicket).toHaveBeenCalledExactlyOnceWith('status_id', 'status-closed', { propagateToChildren: undefined });
+    expect(composer.editor()).toBeNull();
+  });
+
+  it('submits an attachment-only draft as meaningful content', async () => {
+    const composer = setup();
+    await composer.open();
+    const content: PartialBlock[] = [{ type: 'file', props: { name: 'notes.txt', url: '/notes.txt' } }];
+    await composer.prefill(content);
+    expect(composer.editor()).toHaveTextContent('notes.txt');
+    expect(composerHandleRef.current!.hasContent()).toBe(true);
+    await composer.submit(path);
+    expect(composer.writeComment).toHaveBeenCalledExactlyOnceWith(
+      JSON.stringify(content), false, true, true, null, undefined, 'requester',
+    );
+  });
+});
