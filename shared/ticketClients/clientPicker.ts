@@ -79,6 +79,8 @@ export async function searchClientsForPicker(
     /** Record authorization for callers whose policy cannot be expressed entirely in SQL. */
     filterClientIds?: (ids: string[], trx: Knex.Transaction) => Promise<ReadonlySet<string>>;
     includeLogos?: boolean;
+    /** Restrict search to the picker label when other indexed fields may be redacted. */
+    searchNameOnly?: boolean;
   } = {}
 ): Promise<SearchClientsForPickerResult> {
   const {
@@ -120,7 +122,14 @@ export async function searchClientsForPicker(
 
       // Only client:read content is searched (client rows, names, locations) — passing
       // just that permission keeps interaction/document index legs from matching.
-      query = applyClientListIndexedSearchFilter(trx, query, tenant, user, search, ['client:read']);
+      if (options.searchNameOnly) {
+        const term = search?.trim();
+        if (term) query = query.whereRaw("c.client_name ILIKE ? ESCAPE E'\\\\'", [
+          `%${term.replace(/[\\%_]/g, '\\$&')}%`,
+        ]);
+      } else {
+        query = applyClientListIndexedSearchFilter(trx, query, tenant, user, search, ['client:read']);
+      }
     }
 
     const ordered = query.clone().orderByRaw('LOWER(c.client_name) asc').orderBy('c.client_id', 'asc');

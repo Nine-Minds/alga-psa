@@ -31,6 +31,7 @@ vi.mock('react-i18next', () => ({
 vi.mock('../../actions/projectActions', () => ({
   addProjectPhase: (...args: unknown[]) => addProjectPhaseMock(...args),
   createProject: (...args: unknown[]) => createProjectMock(...args),
+  searchProjectClientsForPicker: vi.fn(),
   getProjectStatuses: () => Promise.resolve([
     { status_id: 'status-1', name: 'Open', is_closed: false },
   ]),
@@ -237,7 +238,7 @@ describe('PhaseQuickAdd default service', () => {
 describe('ProjectQuickAdd default service', () => {
   it('initializes required fields and submits when the optional commercial catalog is denied', async () => {
     getServicesMock.mockRejectedValue(new Error('Permission denied: service catalog'));
-    render(<ProjectQuickAdd onClose={() => undefined} onProjectAdded={() => undefined} clients={[]} />);
+    render(<ProjectQuickAdd onClose={() => undefined} onProjectAdded={() => undefined} />);
 
     fireEvent.change(await screen.findByPlaceholderText('Project Name *'), { target: { value: 'Catalog Restricted Project' } });
     fireEvent.click(screen.getByTestId('client-picker'));
@@ -254,7 +255,6 @@ describe('ProjectQuickAdd default service', () => {
       <ProjectQuickAdd
         onClose={() => undefined}
         onProjectAdded={() => undefined}
-        clients={[]}
       />
     );
 

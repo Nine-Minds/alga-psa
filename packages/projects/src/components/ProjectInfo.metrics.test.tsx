@@ -60,7 +60,7 @@ describe('ProjectInfo budget metrics rendering', () => {
   it('keeps redacted budget and derived metrics unavailable after the action resolves', async () => {
     const response = deferred<any>();
     harness.calculate.mockReturnValue(response.promise);
-    render(<ProjectInfo project={project} users={[]} clients={[]} phases={[]} />);
+    render(<ProjectInfo project={project} users={[]} phases={[]} />);
 
     await act(async () => {
       response.resolve({
@@ -81,7 +81,7 @@ describe('ProjectInfo budget metrics rendering', () => {
   it('renders authorized unredacted budget metrics as a control', async () => {
     const response = deferred<any>();
     harness.calculate.mockReturnValue(response.promise);
-    render(<ProjectInfo project={project} users={[]} clients={[]} phases={[]} />);
+    render(<ProjectInfo project={project} users={[]} phases={[]} />);
 
     await act(async () => {
       response.resolve({

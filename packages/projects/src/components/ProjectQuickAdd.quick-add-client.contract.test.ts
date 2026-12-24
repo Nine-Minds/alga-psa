@@ -14,8 +14,7 @@ describe('project quick add client creation wiring contract', () => {
 
     expect(source).toContain('onAddNew={() => setIsQuickAddClientOpen(true)}');
     expect(source).toContain('open: isQuickAddClientOpen,');
-    expect(source).toContain('setLocalClients(prev => [...prev, newClient]);');
-    expect(source).toContain('clients: mergedClients,');
+    expect(source).toContain('searchClients={searchProjectClientsForPicker}');
     expect(source).toContain('setSelectedClientId(newClient.client_id);');
     expect(source).toContain('skipSuccessDialog: true,');
   });

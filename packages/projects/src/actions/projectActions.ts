@@ -1,6 +1,7 @@
 'use server';
 
 import { isMspPrincipalUserType } from '@alga-psa/types';
+import { searchClientsForPicker, type SearchClientsForPickerParams } from '@alga-psa/shared/ticketClients/clientPicker';
 import { deriveSearchIdentifierMatch } from '@alga-psa/shared/ticketClients/searchIdentifier';
 import { Knex } from 'knex';
 import ProjectModel from '../models/project';
@@ -61,6 +62,7 @@ import {
   buildProjectClosedPayload,
 } from '@alga-psa/workflow-streams';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
+import { attachDisplayTags } from '@alga-psa/tags/lib/displayTags';
 import { deleteEntityTags, deleteEntitiesTags } from '@alga-psa/tags/lib/tagCleanup';
 import { actionError, isActionMessageError, isActionPermissionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
@@ -97,7 +99,7 @@ const CLIENT_QUICK_VIEW_READ_ONLY_FIELDS = new Set([
 ]);
 
 const CLIENT_LOCATION_READ_ONLY_FIELDS = new Set([
-  'location_id', 'client_id', 'tenant', 'created_at', 'updated_at', 'redactedFields',
+  'location_id', 'client_id', 'tenant', 'created_at', 'updated_at', 'redactedFields', 'writeRestrictedFields', 'quickViewResources',
 ]);
 
 function isLocationWriteFieldHidden(fields: readonly string[], field: string): boolean {
@@ -125,6 +127,31 @@ function filterQuickViewProperties(
     const nested = filterQuickViewProperties(value, isClientPropertyObject(current) ? current : {}, fields, path);
     return Object.keys(nested).length ? [[key, { ...(isClientPropertyObject(current) ? current : {}), ...nested }]] : [];
   }));
+}
+
+/** Check the submitted paths before the read-mask compatibility filter merges stored siblings. */
+function findRestrictedClientPatchField(
+  patch: Record<string, unknown>, stored: Record<string, unknown>, fields: readonly string[], parent?: string,
+): string | undefined {
+  for (const [key, value] of Object.entries(patch)) {
+    const path = parent ? `${parent}.${key}` : key;
+    const current = Object.hasOwn(stored, key) ? stored[key] : undefined;
+    if (isClientQuickViewFieldHidden(fields, path, false)) return path;
+    if (parent || key === 'properties') {
+      if (isClientPropertyObject(value)) {
+        if (Array.isArray(current) && hasHiddenClientProperty(current, fields, path)) return path;
+        const restricted = findRestrictedClientPatchField(value, isClientPropertyObject(current) ? current : {}, fields, path);
+        if (restricted) return restricted;
+      } else if (((isClientPropertyObject(current) || Array.isArray(current)) && hasHiddenClientProperty(current, fields, path))
+        || (Array.isArray(value) && hasHiddenClientProperty(value, fields, path))) {
+        return path;
+      }
+    }
+  }
+}
+
+function restrictedQuickViewFieldError(field: string) {
+  return actionError(`You do not have permission to change ${field}. Reload to refresh your editing permissions.`);
 }
 
 type ProjectScheduleAmountRow = {
@@ -503,11 +530,13 @@ async function getAuthorizedProjectPickerClients(
   trx: Knex.Transaction,
   tenant: string,
   user: IUserWithRoles,
+  ids?: string[],
 ): Promise<Array<{ client: ClientPickerOption; redactedFields: string[] }>> {
   if (!await hasPermission(user, 'client', 'read', trx)) return [];
   const scopedQuery = tenantScopedTable(trx, 'clients as c', tenant)
     .select('c.client_id', 'c.client_name', 'c.client_type', 'c.is_inactive').orderBy('c.client_name', 'asc');
   (await createClientScopeContext(trx, tenant, user).then((scope) => scope.narrowing('client', 'c'))).apply(scopedQuery);
+  if (ids) scopedQuery.whereIn('c.client_id', ids);
   const rows = await scopedQuery;
   const decide = await createClientReadDecider(trx, tenant, user);
   const clients = rows as Array<{ client_id: string; client_name: string; client_type: IClient['client_type']; is_inactive: boolean }>;
@@ -519,13 +548,26 @@ async function getAuthorizedProjectPickerClients(
 }
 
 export const getAllClientsForProjects = withAuth(async (user, { tenant }): Promise<ProjectPickerClient[]> => {
-  const { knex: db } = await createTenantKnex();
-  if (!await hasPermission(user, 'client', 'read', db)) return [];
+  return loadProjectPickerClients(tenant, user);
+});
 
-  const clients = await withTransaction(db, async (trx: Knex.Transaction) => {
-    return getAuthorizedProjectPickerClients(trx, tenant, user as IUserWithRoles);
-  });
+/** Table decoration for clients referenced by visible project rows. */
+export const getProjectTableClients = withAuth(async (user, { tenant }, ids: string[]): Promise<ProjectPickerClient[]> => {
+  if (!ids.length) return [];
+  return loadProjectPickerClients(tenant, user, ids);
+});
 
+async function loadProjectPickerClients(tenant: string, user: IUserWithRoles, ids?: string[]): Promise<ProjectPickerClient[]> {
+  const { knex } = await createTenantKnex();
+  const clients = await withTransaction(knex, (trx: Knex.Transaction) =>
+    getAuthorizedProjectPickerClients(trx, tenant, user, ids));
+  return attachProjectPickerLogos(tenant, clients);
+}
+
+async function attachProjectPickerLogos(
+  tenant: string,
+  clients: Array<{ client: ClientPickerOption; redactedFields: readonly string[] }>,
+): Promise<ProjectPickerClient[]> {
   if (clients.length === 0) {
     return [];
   }
@@ -543,6 +585,54 @@ export const getAllClientsForProjects = withAuth(async (user, { tenant }): Promi
     ...client,
     logoUrl: isClientQuickViewFieldHidden(redactedFields, 'logoUrl') ? null : logoUrlsMap.get(client.client_id) ?? null,
   }));
+}
+
+/** Authorize the matching IDs before counting or slicing the page. */
+export const searchProjectClientsForPicker = withAuth(async (
+  user, { tenant }, params: SearchClientsForPickerParams = {},
+): Promise<{ clients: ProjectPickerClient[]; total: number }> => {
+  const { knex } = await createTenantKnex();
+  if (!await hasPermission(user, 'client', 'read', knex)) return { clients: [], total: 0 };
+
+  const narrowing = await (await createClientScopeContext(knex, tenant, user)).narrowing('client', 'c');
+  const redactions = new Map<string, string[]>();
+  const isLookup = Boolean(params.ids?.length);
+  const { clients, total } = await searchClientsForPicker(knex, tenant, user, params, {
+    narrowQuery: (query) => narrowing.apply(query),
+    searchNameOnly: true,
+    includeLogos: false,
+    filterClientIds: async (ids, trx) => {
+      const decide = await createClientReadDecider(trx, tenant, user);
+      for (let offset = 0; offset < ids.length; offset += 100) {
+        await Promise.all(ids.slice(offset, offset + 100).map(async (client_id) => {
+          const { allowed, redactedFields } = await decide({ client_id });
+          const hidden = (field: string) => isClientQuickViewFieldHidden(redactedFields, field);
+          if (!allowed || hidden('client_id') || hidden('client_name')) return;
+          if (!isLookup && (
+            (params.status !== 'all' && hidden('is_inactive'))
+            || (params.clientType && params.clientType !== 'all' && hidden('client_type'))
+            || (params.tags?.length && (hidden('tags') || hidden('displayTags')))
+          )) return;
+          redactions.set(client_id, redactedFields);
+        }));
+      }
+      return new Set(redactions.keys());
+    },
+  });
+  const page = clients.flatMap((row) => {
+    const redactedFields = redactions.get(row.client_id);
+    if (!redactedFields) return [];
+    const [client] = projectPickerProjection([row], [{ allowed: true, redactedFields }]);
+    if (!client || client.client_name === null) return [];
+    return [{ client: { ...client, client_name: client.client_name }, redactedFields }];
+  });
+  const withLogos = await attachProjectPickerLogos(tenant, page);
+  const tagged = await attachDisplayTags(knex, tenant, user, 'client', withLogos.filter(({ client_id }) => {
+    const fields = redactions.get(client_id) ?? [];
+    return !isClientQuickViewFieldHidden(fields, 'tags') && !isClientQuickViewFieldHidden(fields, 'displayTags');
+  }), (client) => client.client_id);
+  const byId = new Map(tagged.map((client) => [client.client_id, client]));
+  return { clients: withLogos.map((client) => byId.get(client.client_id) ?? client), total };
 });
 
 class QuickViewAccessDenied extends Error {}
@@ -597,14 +687,16 @@ export const getProjectClientQuickView = withAuth(async (
   const recordCapabilities = await withTransaction(knex, async (trx: Knex.Transaction) => {
     const decideUpdate = await createClientAccessDecider(trx, tenant, user as IUserWithRoles, 'update');
     const decideDelete = await createClientAccessDecider(trx, tenant, user as IUserWithRoles, 'delete');
-    return { update: update && (await decideUpdate({ client_id: clientId })).allowed,
+    return { update: update ? await decideUpdate({ client_id: clientId }) : null,
       delete: remove && (await decideDelete({ client_id: clientId })).allowed };
   });
   const access: ClientQuickViewAccess = {
     redactedFields: fields,
-    canUpdate: recordCapabilities.update,
+    writeRestrictedFields: recordCapabilities.update?.redactedFields ?? [],
+    canUpdate: recordCapabilities.update?.allowed === true,
     canDelete: recordCapabilities.delete,
-    canManageLocations: recordCapabilities.update && !isClientLocationResourceHidden(decision),
+    canManageLocations: recordCapabilities.update?.allowed === true
+      && !isClientLocationResourceHidden([...decision, ...recordCapabilities.update.redactedFields]),
     canCreateTicket: createTicket && !isClientQuickViewFieldHidden(decision, 'client_name'),
   };
   return { ...masked, quickViewAccess: access } as unknown as IClientWithLocation;
@@ -847,6 +939,9 @@ export const getProjectClientLocationsQuickView = withAuth(async (
       .orderBy('location_name', 'asc');
 
     const canReadEquipment = await canReadQuickViewEquipment(trx, user, redactedFields);
+    const updateDecision = await hasPermission(user, 'client', 'update', trx)
+      ? await (await createClientAccessDecider(trx, tenant, user, 'update'))({ client_id: clientId })
+      : null;
 
     return locations.map((location) => {
       const hiddenFields = Object.keys(location).filter((field) => isClientLocationFieldHidden(redactedFields, field));
@@ -857,6 +952,10 @@ export const getProjectClientLocationsQuickView = withAuth(async (
       return {
         ...masked,
         redactedFields: hiddenFields,
+        writeRestrictedFields: updateDecision?.allowed
+          ? Object.keys(location).filter((field) => !CLIENT_LOCATION_READ_ONLY_FIELDS.has(field)
+            && isLocationWriteFieldHidden(updateDecision.redactedFields, field))
+          : [],
         quickViewResources: { canReadEquipment },
       } as ClientLocationView;
     });
@@ -922,9 +1021,14 @@ export const updateProjectClientLocationQuickView = withAuth(async (
     const location = await tenantDb(trx, tenant).table<IClientLocation>('client_locations')
       .where({ client_id: clientId, location_id: locationId, is_active: true })
       .first();
-    return location ? { redactedFields: fields } : null;
+    return location ? { redactedFields, writeRestrictedFields: decision.redactedFields } : null;
   });
   if (!authorization) return actionError('Location not found');
+
+  const restricted = Object.keys(updateData).find((field) =>
+    !CLIENT_LOCATION_READ_ONLY_FIELDS.has(field) && isLocationWriteFieldHidden(authorization.writeRestrictedFields, field),
+  );
+  if (restricted) return restrictedQuickViewFieldError(restricted);
 
   const safePatch = { ...updateData } as Record<string, unknown>;
   for (const field of Object.keys(safePatch)) {
@@ -952,7 +1056,7 @@ export const mutateProjectClientLocationQuickView = withAuth(async (
   if (sourceProjectId && !await hasPermission(user, 'project', 'read', knex)) {
     throw new Error('Permission denied: Cannot read project');
   }
-  const fields = await withTransaction(knex, async (trx: Knex.Transaction) => {
+  const authorization = await withTransaction(knex, async (trx: Knex.Transaction) => {
     const redactions = await authorizeProjectClientQuickView(trx, tenant, user as IUserWithRoles, clientId, sourceProjectId);
     if (!redactions) throw new Error('Client not found');
     const decide = await createClientAccessDecider(trx, tenant, user as IUserWithRoles, 'update');
@@ -966,11 +1070,16 @@ export const mutateProjectClientLocationQuickView = withAuth(async (
         .where({ client_id: clientId, location_id: mutation.locationId, is_active: true }).first('location_id');
       if (!row) throw new Error('Location not found');
     }
-    return fields;
+    return { fields, writeRestrictedFields: decision.redactedFields };
   });
+  const { fields, writeRestrictedFields } = authorization;
   let result;
   switch (mutation.kind) {
     case 'create': {
+      const restricted = Object.keys(mutation.data).find((field) =>
+        !CLIENT_LOCATION_READ_ONLY_FIELDS.has(field) && isLocationWriteFieldHidden(writeRestrictedFields, field),
+      );
+      if (restricted) return restrictedQuickViewFieldError(restricted);
       const safeData = { ...mutation.data } as Record<string, unknown>;
       for (const field of Object.keys(safeData)) {
         if (isLocationWriteFieldHidden(fields, field)) delete safeData[field];
@@ -980,7 +1089,7 @@ export const mutateProjectClientLocationQuickView = withAuth(async (
     }
     case 'delete': result = await deleteClientLocation(mutation.locationId); break;
     case 'setDefault':
-      if (isClientLocationFieldHidden(fields, 'is_default')) throw new Error('Permission denied: Cannot update default location');
+      if (isClientLocationFieldHidden(fields, 'is_default')) return restrictedQuickViewFieldError('is_default');
       result = await setDefaultClientLocation(mutation.locationId); break;
     default: throw new Error('Invalid location operation');
   }
@@ -1024,6 +1133,9 @@ export const updateProjectClientQuickView = withOptionalAuth(async (
       );
     if (!current) return null;
 
+    const restricted = findRestrictedClientPatchField(updateData, current, update.redactedFields);
+    if (restricted) return { kind: 'restricted', field: restricted } as const;
+
     const safePatch = { ...updateData } as Record<string, unknown>;
     delete safePatch.properties;
     if (isClientPropertyObject(updateData.properties)) {
@@ -1037,27 +1149,28 @@ export const updateProjectClientQuickView = withOptionalAuth(async (
         if (typeof requested !== 'string'
           || PRIMARY_CONTACT_FIELDS.some((field) => isClientQuickViewFieldHidden(fields, field))
           || !await hasPermission(user, 'contact', 'read', trx)) {
-          return { invalidContact: true } as const;
+          return { kind: 'invalidContact' } as const;
         }
         const storedContact = typeof stored.primary_contact_id === 'string' ? stored.primary_contact_id : '';
         const contactToValidate = requested || storedContact;
         const [selected] = contactToValidate
           ? await loadQuickViewContacts(trx, tenant, user, clientId, fields, [contactToValidate])
           : [];
-        if (contactToValidate && !selected) return { invalidContact: true } as const;
+        if (contactToValidate && !selected) return { kind: 'invalidContact' } as const;
         properties.primary_contact_id = requested;
         properties.primary_contact_name = requested ? selected?.full_name ?? '' : '';
       }
       if (Object.keys(properties).length) safePatch.properties = properties;
     }
-    return { redactedFields: fields, billingFields: current, safePatch };
+    return { kind: 'patch', redactedFields: fields, billingFields: current, safePatch } as const;
   }).catch((error: unknown) => {
     if (error instanceof QuickViewAccessDenied) return error;
     throw error;
   });
   if (!authorized) return null;
   if (authorized instanceof QuickViewAccessDenied) return permissionError(authorized.message);
-  if ('invalidContact' in authorized) return actionError('Select an active contact you can access for this client.');
+  if (authorized.kind === 'restricted') return restrictedQuickViewFieldError(authorized.field);
+  if (authorized.kind === 'invalidContact') return actionError('Select an active contact you can access for this client.');
 
   const { safePatch } = authorized;
   for (const field of Object.keys(safePatch)) {

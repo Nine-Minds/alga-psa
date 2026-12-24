@@ -9,15 +9,15 @@ import { DEFAULT_CLIENT_PORTAL_CONFIG } from '@alga-psa/types';
 import CreateProjectPage from '../../../../app/msp/create-project/page';
 import CreateProjectModalPage from '../../../../app/msp/@modal/(.)create-project/page';
 
-const { getAllClientsForProjects, createProject, router, success } = vi.hoisted(() => ({
-  getAllClientsForProjects: vi.fn<() => Promise<ProjectPickerClient[]>>(),
+const { searchProjectClientsForPicker, createProject, router, success } = vi.hoisted(() => ({
+  searchProjectClientsForPicker: vi.fn<() => Promise<{ clients: ProjectPickerClient[]; total: number }>>(),
   createProject: vi.fn(),
   router: { back: vi.fn(), refresh: vi.fn(), replace: vi.fn() },
   success: vi.fn(),
 }));
 
 vi.mock('@alga-psa/projects/actions/projectActions', () => ({
-  getAllClientsForProjects,
+  searchProjectClientsForPicker,
   createProject,
   getProjectStatuses: async () => [{ status_id: 'planned', name: 'Planned' }],
 }));
@@ -93,23 +93,24 @@ async function mountPage(Page = CreateProjectPage) {
 }
 
 function openClientPicker() {
-  fireEvent.click(screen.getByRole('button', { name: 'Select Client' }));
-  return screen.getByRole('listbox', { name: 'Select Client' });
+  fireEvent.click(document.getElementById('client-picker-trigger')!);
+  return screen.getByRole('listbox');
 }
 
 describe('MSP create-project route', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    getAllClientsForProjects.mockResolvedValue([scopedClient]);
+    searchProjectClientsForPicker.mockResolvedValue({ clients: [scopedClient], total: 1 });
     createProject.mockResolvedValue({ project_id: 'new-project', project_name: 'Office migration' });
   });
 
   it('offers only the authorized client projection in the standalone form', async () => {
     await mountPage();
 
-    expect(getAllClientsForProjects).toHaveBeenCalledTimes(1);
+    expect(searchProjectClientsForPicker).not.toHaveBeenCalled();
     const picker = within(openClientPicker());
-    const options = picker.getAllByRole('option');
+    const options = await picker.findAllByRole('option');
+    expect(searchProjectClientsForPicker).toHaveBeenCalledTimes(1);
     expect(options).toHaveLength(1);
     expect(options[0]).toHaveAccessibleName(/Allowed Client/);
     expect(within(options[0]).queryByRole('img')).not.toBeInTheDocument();
@@ -118,13 +119,13 @@ describe('MSP create-project route', () => {
   });
 
   it('renders an empty picker on client-read denial and keeps required-client validation', async () => {
-    getAllClientsForProjects.mockResolvedValue([]);
+    searchProjectClientsForPicker.mockResolvedValue({ clients: [], total: 0 });
     await mountPage();
 
     const picker = within(openClientPicker());
-    expect(picker.getByText('No clients found.')).toBeInTheDocument();
+    expect(await screen.findByText('No clients found.')).toBeInTheDocument();
     expect(picker.queryAllByRole('option')).toHaveLength(0);
-    fireEvent.click(screen.getByRole('button', { name: 'Select Client' }));
+    fireEvent.click(document.getElementById('client-picker-trigger')!);
     fireEvent.click(screen.getByRole('button', { name: 'Create Project' }));
 
     expect(screen.getByText('Client is required')).toBeInTheDocument();
@@ -135,7 +136,7 @@ describe('MSP create-project route', () => {
 
   it('creates a project for the selected client and returns to Projects', async () => {
     await mountPage();
-    fireEvent.click(within(openClientPicker()).getByRole('option', { name: /Allowed Client/ }));
+    fireEvent.click(await within(openClientPicker()).findByRole('option', { name: /Allowed Client/ }));
     fireEvent.change(screen.getByPlaceholderText('Project Name *'), { target: { value: 'Office migration' } });
     fireEvent.change(screen.getByPlaceholderText('Description'), { target: { value: 'Move the branch office' } });
     fireEvent.keyDown(screen.getByRole('combobox', { name: 'Select Status' }), { key: 'Enter' });
@@ -164,8 +165,8 @@ describe('MSP create-project route', () => {
   it('loads the same authorized choices in the intercepted modal and closes back on cancel', async () => {
     await mountPage(CreateProjectModalPage);
 
-    expect(within(openClientPicker()).getByRole('option', { name: /Allowed Client/ })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Select Client' }));
+    expect(await within(openClientPicker()).findByRole('option', { name: /Allowed Client/ })).toBeInTheDocument();
+    fireEvent.click(document.getElementById('client-picker-trigger')!);
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(router.back).toHaveBeenCalledTimes(1);
     expect(router.replace).not.toHaveBeenCalled();

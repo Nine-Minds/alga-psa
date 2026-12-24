@@ -12,7 +12,8 @@ import { Button } from '@alga-psa/ui/components/Button';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import ProjectQuickAdd from './ProjectQuickAdd';
 import { ProjectClientCell } from './ProjectClientCell';
-import { deleteProject, loadProjectListItemsByIds, searchProjectListIds, type ProjectPickerClient } from '../actions/projectActions';
+import { projectTableClientIds } from '../lib/projectClientPresentation';
+import { deleteProject, loadProjectListItemsByIds, searchProjectListIds, searchProjectClientsForPicker, getProjectTableClients, type ProjectPickerClient } from '../actions/projectActions';
 import { findUserById } from '@alga-psa/user-composition/actions';
 import { findTagsByEntityIds, findAllTagsByType, isTagActionError } from '@alga-psa/tags/actions';
 import { TagFilter } from '@alga-psa/ui/components';
@@ -163,8 +164,6 @@ function parseFiltersFromSearch(search: string): ProjectListFilters {
 
 interface ProjectsProps {
   initialProjects: IProject[];
-  clients: ProjectPickerClient[];
-  projectClientMetadata: ProjectPickerClient[];
   initialFilters?: Partial<ProjectListFilters>;
   initialProjectTags?: Record<string, ITag[]>;
   initialAllUniqueTags?: ITag[];
@@ -189,8 +188,33 @@ export const DEFAULT_PROJECT_FILTERS: ProjectListFilters = {
   pageSize: 10,
 };
 
-export default function Projects({ initialProjects, clients, projectClientMetadata, initialFilters, initialProjectTags, initialAllUniqueTags, canCreateProjects = true, smartSearchAvailable = false }: ProjectsProps) {
+export default function Projects({ initialProjects, initialFilters, initialProjectTags, initialAllUniqueTags, canCreateProjects = true, smartSearchAvailable = false }: ProjectsProps) {
   const { t } = useTranslation(['features/projects', 'common']);
+  const [visibleClientIds, setVisibleClientIds] = useState<string[]>([]);
+  const [projectClientMetadata, setProjectClientMetadata] = useState<ProjectPickerClient[]>([]);
+  const handleVisibleProjects = useCallback((rows: IProject[]) => {
+    const ids = projectTableClientIds(rows).sort();
+    setVisibleClientIds((previous) =>
+      previous.length === ids.length && previous.every((id, index) => id === ids[index]) ? previous : ids,
+    );
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (visibleClientIds.length > 0) {
+      void getProjectTableClients(visibleClientIds).then((clients) => {
+        if (!cancelled) setProjectClientMetadata(clients);
+      }).catch((error) => {
+        if (!cancelled) {
+          setProjectClientMetadata([]);
+          console.error('[Projects] Failed to load visible client decoration:', error);
+        }
+      });
+    } else {
+      setProjectClientMetadata([]);
+    }
+    return () => { cancelled = true; };
+  }, [visibleClientIds]);
   // toLocaleDateString() with no locale follows the browser, not the app.
   const { formatDate } = useFormatters();
   const projectListT = useCallback((key: string, fallback: string, options?: Record<string, unknown>) =>
@@ -408,8 +432,8 @@ export default function Projects({ initialProjects, clients, projectClientMetada
     defaultFilters: pickProjectViewFilters(DEFAULT_PROJECT_FILTERS as Record<string, unknown>),
     defaultSort: DEFAULT_PROJECT_SORT,
     defaultPageSize: DEFAULT_PROJECT_FILTERS.pageSize ?? 10,
-    known: { clientIds: new Set(clients.map((client) => client.client_id)) },
-  }), [clients]);
+    known: {},
+  }), []);
 
   const handleListViewApply = useCallback((next: ProjectListLiveState, meta: { viewId: string | null }) => {
     if (filterUpdateTimeoutRef.current) {
@@ -712,7 +736,6 @@ export default function Projects({ initialProjects, clients, projectClientMetada
     openDrawer(
       <ProjectDetailsEdit
         initialProject={project}
-        clients={clients}
         onSave={(updatedProject) => {
           setProjects(prevProjects =>
             prevProjects.map((p): IProject =>
@@ -1125,7 +1148,7 @@ export default function Projects({ initialProjects, clients, projectClientMetada
           {/* Client filter */}
           <ClientPicker
             id="project-client-filter"
-            clients={clients}
+            searchClients={searchProjectClientsForPicker}
             onSelect={(clientId) => handleFilterChange({ clientId: clientId || undefined })}
             selectedClientId={activeFilters.clientId || null}
             filterState={clientFilterState}
@@ -1164,7 +1187,6 @@ export default function Projects({ initialProjects, clients, projectClientMetada
               handleFilterChange({ contactId: newContact.contact_name_id });
               setIsQuickAddContactOpen(false);
             },
-            clients,
             selectedClientId: activeFilters.clientId || undefined,
           })}
 
@@ -1263,6 +1285,7 @@ export default function Projects({ initialProjects, clients, projectClientMetada
               relevanceColumnIndex={1}
               rowId={smartSearchRowId}
               hydrateRows={hydrateSmartSearchRows}
+              onVisibleRowsChange={handleVisibleProjects}
               onRowMetadata={handleSmartSearchRowMetadata}
               onExit={exitSmartSearch}
             />
@@ -1271,6 +1294,7 @@ export default function Projects({ initialProjects, clients, projectClientMetada
               key={`${activeFilters.page}-${activeFilters.pageSize}-${viewApplyToken}`}
               id="projects-table"
               data={filteredProjects}
+              onVisibleRowsChange={handleVisibleProjects}
               columns={columns}
               pagination={true}
               currentPage={activeFilters.page || 1}
@@ -1290,7 +1314,6 @@ export default function Projects({ initialProjects, clients, projectClientMetada
         <ProjectQuickAdd
           onClose={() => setShowQuickAdd(false)}
           onProjectAdded={handleProjectAdded}
-          clients={clients}
         />
       )}
 

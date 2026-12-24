@@ -2,7 +2,6 @@
 
 import { toast } from 'react-hot-toast';
 import type { IProject } from '@alga-psa/types';
-import type { ProjectPickerClient } from '@alga-psa/projects/actions/projectActions';
 import ProjectQuickAdd from '@alga-psa/projects/components/ProjectQuickAdd';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
@@ -12,10 +11,9 @@ import {
 
 interface CreateProjectRouteClientProps {
   closeMode: QuickCreateRouteCloseMode;
-  clients: ProjectPickerClient[];
 }
 
-export default function CreateProjectRouteClient({ closeMode, clients }: CreateProjectRouteClientProps) {
+export default function CreateProjectRouteClient({ closeMode }: CreateProjectRouteClientProps) {
   const { t } = useTranslation('msp/core');
   const { close, router } = useQuickCreateRouteClose(closeMode, '/msp/projects');
 
@@ -32,7 +30,6 @@ export default function CreateProjectRouteClient({ closeMode, clients }: CreateP
 
   return (
     <ProjectQuickAdd
-      clients={clients}
       onClose={close}
       onProjectAdded={handleProjectAdded}
     />

@@ -11,11 +11,10 @@ import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Input } from '@alga-psa/ui/components/Input';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
-import type { ClientPickerOption } from '@alga-psa/ui/components/ClientPicker';
 import UserPicker from '@alga-psa/ui/components/UserPicker';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import { TagManager } from '@alga-psa/tags/components';
-import { getProjectEditAccess, updateProject, getProjectStatuses } from '../actions/projectActions';
+import { searchProjectClientsForPicker, getProjectEditAccess, updateProject, getProjectStatuses } from '../actions/projectActions';
 import { releaseAllProjectStaging } from '../actions/stagingActions';
 import { isStockConflictResult } from '@alga-psa/inventory/lib/stockConflict';
 import { loadServiceOptions } from '../lib/serviceOptions';
@@ -45,7 +44,6 @@ import { useTranslation } from 'react-i18next';
 
 interface ProjectDetailsEditProps {
   initialProject: IProject;
-  clients?: ClientPickerOption[];
   onSave: (updatedProject: IProject) => void;
   onCancel: () => void;
   onChange?: () => void;
@@ -57,7 +55,6 @@ function isReturnedActionError(value: unknown): value is { actionError: string }
 
 const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
   initialProject,
-  clients,
   onSave,
   onCancel,
 }) => {
@@ -68,6 +65,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
   
   const [project, setProject] = useState<IProject>(initialProject);
   const canSelectClient = Boolean(initialProject.client_id);
+  const [clientFilterState, setClientFilterState] = useState<'all' | 'active' | 'inactive'>('all');
   const [editAccess, setEditAccess] = useState<{ projectId: string; restrictedFields: string[] } | null>(null);
   const restrictedFields = editAccess?.projectId === initialProject.project_id ? editAccess.restrictedFields : null;
   const isRestricted = (field: keyof IProject) => !restrictedFields || restrictedFields.includes(field);
@@ -357,13 +355,11 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
                 <ClientPicker
                   id='client-picker'
                   disabled={isRestricted('client_id')}
-                  clients={clients}
+                  searchClients={searchProjectClientsForPicker}
+                  filterState={clientFilterState}
+                  onFilterStateChange={setClientFilterState}
                   selectedClientId={project.client_id}
                   onSelect={handleClientSelect}
-                  filterState="all"
-                  onFilterStateChange={() => {}}
-                  clientTypeFilter="all"
-                  onClientTypeFilterChange={() => {}}
                   className={hasAttemptedSubmit && !project.client_id ? 'ring-1 ring-red-500 rounded-md' : ''}
                 />
               </div>

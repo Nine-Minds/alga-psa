@@ -3,6 +3,8 @@ import React from 'react';
 import fs from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { ClientTagsProvider } from '@alga-psa/ui/context/ClientTagsContext';
+import type { ClientPickerSearchFn } from '@alga-psa/ui/components/AsyncClientPicker';
 import type { IProject } from '@alga-psa/types';
 import Projects from './Projects';
 
@@ -13,6 +15,8 @@ const h = vi.hoisted(() => ({
     typeof options === 'string' ? options : options?.defaultValue ?? key,
   contacts: vi.fn(async () => []),
   search: vi.fn(async () => []),
+  searchClients: vi.fn<ClientPickerSearchFn>(),
+  tableClients: vi.fn(async (_ids: string[]) => []),
 }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: h.t, i18n: { language: 'en' } }) }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
@@ -29,11 +33,14 @@ vi.mock('@alga-psa/ui/components', async () => ({
   TagFilter: (await import('@alga-psa/ui/components/tags/TagFilter')).TagFilter,
 }));
 vi.mock('@alga-psa/ui/components/DataTable', () => ({
-  DataTable: ({ data, currentPage }: { data: IProject[]; currentPage: number }) => (
-    <div data-testid="project-rows" data-page={currentPage}>
+  DataTable: ({ data, currentPage, pageSize, onVisibleRowsChange }: {
+    data: IProject[]; currentPage: number; pageSize: number; onVisibleRowsChange?: (rows: IProject[]) => void;
+  }) => {
+    React.useEffect(() => { onVisibleRowsChange?.(data.slice(0, pageSize)); }, [data, pageSize, onVisibleRowsChange]);
+    return <div data-testid="project-rows" data-page={currentPage}>
       {data.map(project => <div key={project.project_id}>{project.project_name}</div>)}
-    </div>
-  ),
+    </div>;
+  },
 }));
 vi.mock('@alga-psa/ui/keyboard-shortcuts', () => ({
   ShortcutActiveRegion: ({ children }: { children: React.ReactNode }) => <>{children}</>,
@@ -49,7 +56,7 @@ vi.mock('../context/ClientIntegrationContext', () => ({ useClientIntegration: ()
   getAllContacts: h.contacts, renderQuickAddContact: () => null,
 }) }));
 vi.mock('../actions/projectActions', () => ({
-  searchProjectListIds: h.search, loadProjectListItemsByIds: vi.fn(), deleteProject: vi.fn(),
+  getProjectTableClients: h.tableClients, searchProjectClientsForPicker: h.searchClients, searchProjectListIds: h.search, loadProjectListItemsByIds: vi.fn(), deleteProject: vi.fn(),
 }));
 vi.mock('@alga-psa/auth/lib/preCheckDeletion', () => ({ preCheckDeletion: vi.fn() }));
 vi.mock('@alga-psa/user-composition/actions', () => ({
@@ -71,15 +78,78 @@ const clients = [
   { client_id: 'c2', client_name: 'Other', client_type: 'company' as const, is_inactive: false, logoUrl: null },
 ];
 function mount(smartSearchAvailable = false) {
-  return render(<Projects initialProjects={projects} clients={clients} projectClientMetadata={clients}
+  return render(<Projects initialProjects={projects}
     initialFilters={{ searchQuery: 'Alpha', clientId: 'c1', page: 3 }}
     canCreateProjects={false} smartSearchAvailable={smartSearchAvailable} />);
 }
 
-beforeEach(() => window.history.replaceState(null, '', '/msp/projects'));
-afterEach(cleanup);
+beforeEach(() => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+  Element.prototype.scrollIntoView ??= () => {};
+  window.history.replaceState(null, '', '/msp/projects');
+  h.tableClients.mockClear();
+  h.searchClients.mockReset().mockImplementation(async ({ ids }) => ({
+    clients: clients.filter((client) => ids?.includes(client.client_id)),
+    total: ids?.length ?? 0,
+  }));
+});
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe('Projects filter interactions', () => {
+  it('hydrates a saved filter and keeps search and tag controls with a 205-client directory', async () => {
+    const directory = Array.from({ length: 205 }, (_, index) => ({
+      client_id: `directory-${index}`, client_name: `Directory Client ${index}`, client_type: 'company',
+    }));
+    h.searchClients.mockImplementation(async ({ ids, search, tags, page = 0, pageSize = 25 }) => {
+      const matches = directory.filter((client) => ids ? ids.includes(client.client_id)
+        : (!search || client.client_name.includes(search))
+          && (!tags?.length || client.client_id === 'directory-204'));
+      return { clients: matches.slice(page * pageSize, (page + 1) * pageSize), total: matches.length };
+    });
+    const fetchClientTags = vi.fn(async () => []);
+    const previousPageProps = { clients: directory.map((client) => ({ ...client, client_type: 'company' as const, is_inactive: false })) };
+    render(
+      <ClientTagsProvider value={{
+        fetchClientTags,
+        fetchClientTagOptions: async () => [{ tag_id: 'tag-1', tag_text: 'Priority', tagged_id: '', tagged_type: 'client' }],
+      }}>
+        <Projects {...previousPageProps} initialProjects={projects}
+          initialFilters={{ clientId: 'directory-204' }} canCreateProjects={false} />
+      </ClientTagsProvider>,
+    );
+    const selected = await screen.findByText('Directory Client 204');
+    const initialSearchCalls = [...h.searchClients.mock.calls];
+    fireEvent.click(selected);
+    await screen.findByText('Directory Client 24');
+    expect(h.searchClients).toHaveBeenCalledWith(expect.objectContaining({ page: 0, pageSize: 25 }));
+    expect(screen.queryAllByText('Directory Client 204')).toHaveLength(1);
+
+    fireEvent.change(screen.getByPlaceholderText('Search clients...'), { target: { value: 'Directory Client 2' } });
+    await screen.findByText('Directory Client 200');
+    const tagTrigger = document.getElementById('project-client-filter-tag-filter-trigger');
+    expect(tagTrigger).not.toBeNull();
+    fireEvent.click(tagTrigger!);
+    const tag = await screen.findByText('Priority');
+    fireEvent.click(tag);
+    await waitFor(() => expect(h.searchClients).toHaveBeenCalledWith(expect.objectContaining({
+      search: 'Directory Client 2', tags: ['Priority'], page: 0,
+    })));
+    await waitFor(() => expect(screen.queryByText('Directory Client 200')).toBeNull());
+    expect(initialSearchCalls).toEqual([[{ ids: ['directory-204'] }]]);
+    expect(h.tableClients).not.toHaveBeenCalled();
+    expect(fetchClientTags).not.toHaveBeenCalled();
+  });
+
+  it('requests table decoration only for the displayed page', async () => {
+    const rows = Array.from({ length: 205 }, (_, index) => ({
+      project_id: `project-${index}`, project_name: `Project ${index}`, client_id: `client-${index}`,
+      client_name: index === 0 ? null : `Client ${index}`, is_inactive: false,
+    })) as IProject[];
+    render(<Projects initialProjects={rows} canCreateProjects={false} />);
+    await waitFor(() => expect(h.tableClients).toHaveBeenCalledExactlyOnceWith(rows.slice(1, 10).map(({ client_id }) => client_id)));
+    expect(h.searchClients).not.toHaveBeenCalled();
+  });
+
   it('clears search, restores rows within the remaining client filter, resets pagination and updates the URL', async () => {
     mount();
     expect(screen.getByText('Alpha rollout')).toBeTruthy();
@@ -111,8 +181,9 @@ describe('Projects filter interactions', () => {
     expect(screen.queryByText('Other client')).toBeNull();
   });
 
-  it('renders every filter trigger alongside the search controls', () => {
+  it('renders every filter trigger alongside the search controls', async () => {
     const { container } = mount(true);
+    await screen.findByText('Acme');
     for (const label of ['Active projects', 'All open statuses', 'Acme', 'Filter by contact', 'All managers', 'Filter by deadline', 'Filter']) {
       expect(screen.getAllByText(label).length).toBeGreaterThan(0);
     }

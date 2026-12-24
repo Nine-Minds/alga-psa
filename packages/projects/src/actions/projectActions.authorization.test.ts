@@ -12,13 +12,14 @@ const state = vi.hoisted(() => ({
   projectDecisions: new Map<string, { allowed: boolean; redactedFields: string[] }>(),
   clientDecisions: new Map<string, { allowed: boolean; redactedFields: string[] }>(),
   clientScopePermitted: true,
+  usePickerQuery: false,
   pickerScopeIds: null as string[] | null,
   permission: vi.fn(async (..._args: any[]) => true),
   projectRead: vi.fn(),
   updateProject: vi.fn(),
   contactDecision: vi.fn(),
   contactScope: true,
-  clientRead: vi.fn(),
+  clientUpdates: new Map<string, { allowed: boolean; redactedFields: string[] }>(),
   getByIds: vi.fn(),
   getById: vi.fn(),
   getQuickViewClient: vi.fn(),
@@ -55,7 +56,7 @@ function queryFor(rows: any[], projectSelection = false) {
     whereIn: (field: string, ids: string[]) => {
       if (field === 'contacts.contact_name_id') contactIds = contactIds ? contactIds.filter(id => ids.includes(id)) : ids;
       if (field === 'cl.location_id') locationIds = ids;
-      if (field === 'c.client_id') clientIds = ids;
+      if (field === 'c.client_id') clientIds = clientIds ? clientIds.filter(id => ids.includes(id)) : ids;
       return query;
     },
     whereNotNull: () => query,
@@ -69,6 +70,42 @@ function queryFor(rows: any[], projectSelection = false) {
     then: (resolve: (value: any[]) => unknown, reject: (error: unknown) => unknown) => Promise.resolve(
       projectSelection && selected.length ? matchingRows().map((row) => Object.fromEntries(selected.map((field) => [field.replace(/^contacts\./, ''), row[field.replace(/^contacts\./, '')]]))) : matchingRows()
     ).then(resolve, reject),
+  };
+  return query;
+}
+
+// Execute the shared picker query against a tenant-scoped fixture, including the tag subquery.
+function pickerQuery(rows: any[], predicates: Array<(row: any) => boolean> = [], ordered = false) {
+  let selected: string[] = [];
+  const query = {
+    select: (...fields: string[]) => {
+      selected = fields.map((field) => field.split('.').at(-1)!);
+      return query;
+    },
+    then: (resolve: (result: any[]) => unknown, reject: (error: unknown) => unknown) =>
+      Promise.resolve(query.matchingRows().map((row) => Object.fromEntries(selected.map((name) => [name, row[name]]))))
+        .then(resolve, reject),
+    clone: () => pickerQuery(rows, [...predicates], ordered),
+    matchingRows: () => {
+      const matches = rows.filter((row) => predicates.every((predicate) => predicate(row)));
+      return ordered ? matches.sort((a, b) => a.client_name.localeCompare(b.client_name)) : matches;
+    },
+    orderByRaw: () => { ordered = true; return query; },
+    orderBy: () => query,
+    where: (field: string, value: unknown) => {
+      predicates.push((row) => row[field.split('.').at(-1)!] === value);
+      return query;
+    },
+    whereRaw: (_sql: string, [pattern]: [string]) => {
+      const term = pattern.slice(1, -1).toLowerCase();
+      predicates.push((row) => row.client_name.toLowerCase().includes(term));
+      return query;
+    },
+    whereIn: (field: string, values: string[] | { matchingIds: () => string[] }) => {
+      const ids = new Set(Array.isArray(values) ? values : values.matchingIds());
+      predicates.push((row) => ids.has(row[field.split('.').at(-1)!]));
+      return query;
+    },
   };
   return query;
 }
@@ -112,6 +149,20 @@ vi.mock('@alga-psa/db', () => ({
       if (name === 'project_phases') return queryFor([state.phase]);
       if (name === 'contacts') return queryFor(state.contactRows, true);
       if (name === 'contact_locations as cl') return queryFor(state.locationContactRows);
+      if (state.usePickerQuery && name === 'clients as c') {
+        return pickerQuery(state.clientRows.filter((row) => row.tenant === state.tenant));
+      }
+      if (name === 'tag_mappings as tm') {
+        let tags: string[] = [];
+        const mapping = {
+          select: () => mapping,
+          where: () => mapping,
+          whereIn: (_field: string, values: string[]) => { tags = values; return mapping; },
+          matchingIds: () => state.clientRows.filter((row) => row.tenant === state.tenant
+            && row.tags?.some((tag: string) => tags.includes(tag))).map((row) => row.client_id),
+        };
+        return mapping;
+      }
       if (name.includes('clients')) return queryFor(state.clientRows);
       if (name === 'client_locations') return queryFor(state.locationRows);
       return queryFor([]);
@@ -120,6 +171,7 @@ vi.mock('@alga-psa/db', () => ({
   withTransaction: async (_db: unknown, callback: (trx: unknown) => unknown) => callback({ raw: () => ({}) }),
   registerAfterCommit: vi.fn(),
 }));
+vi.mock('@alga-psa/tags/lib/displayTags', () => ({ attachDisplayTags: async (_db: unknown, _tenant: string, _user: unknown, _type: string, rows: unknown[]) => rows }));
 vi.mock('@alga-psa/formatting/avatarUtils', () => ({ getClientLogoUrlsBatch: (...args: any[]) => state.logoUrls(...args) }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: vi.fn(), publishWorkflowEvent: vi.fn() }));
 vi.mock('../schemas/project.schemas', () => ({ createProjectSchema: {}, updateProjectSchema: { shape: { description: {}, budgeted_hours: {}, status: {} }, parse: (patch: unknown) => patch }, projectPhaseSchema: {} }));
@@ -189,7 +241,10 @@ vi.mock('@alga-psa/shared/models/holderEquipmentModel', () => ({
 }));
 vi.mock('@alga-psa/authorization/clientReadAuthorization', () => ({
   createContactReadDecider: async () => state.contactDecision,
-  createClientAccessDecider: async () => async (client: any) => state.clientDecisions.get(client.client_id) ?? { allowed: false, redactedFields: [] },
+  createClientAccessDecider: async (_trx: unknown, _tenant: string, _user: unknown, action: string) => async (client: any) =>
+    (action === 'update' ? state.clientUpdates.get(client.client_id)
+      ?? { allowed: state.clientDecisions.get(client.client_id)?.allowed ?? false, redactedFields: [] }
+      : state.clientDecisions.get(client.client_id)) ?? { allowed: false, redactedFields: [] },
 }));
 vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
   createClientScopeContext: async () => ({
@@ -203,7 +258,7 @@ vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
 }));
 vi.mock('@alga-psa/inventory/lib/staging', () => ({ countActiveStockClaims: vi.fn() }));
 
-import { getAllClientsForProjects, getProjectEditAccess, getProjectClientQuickView, getProjectClientQuickViewContacts, getProjectClientLocationsQuickView, getProjectClientLocationContactsQuickView, getProjectClientLocationEquipment, updateProjectClientLocationQuickView, updateProjectClientQuickView, getProjects, getProject, getProjectMetadata, getProjectDetails, getProjectsWithPhases, getProjectTreeData, getProjectPhase, loadProjectListItemsByIds, updateProject } from './projectActions';
+import { getAllClientsForProjects, searchProjectClientsForPicker, getProjectEditAccess, getProjectClientQuickView, getProjectClientQuickViewContacts, getProjectClientLocationsQuickView, getProjectClientLocationContactsQuickView, getProjectClientLocationEquipment, updateProjectClientLocationQuickView, updateProjectClientQuickView, getProjects, getProject, getProjectMetadata, getProjectDetails, getProjectsWithPhases, getProjectTreeData, getProjectPhase, loadProjectListItemsByIds, updateProject } from './projectActions';
 import { coManagedProjectFamilyMask, coManagedHiddenColumns, CO_MANAGED_PROJECT_COLUMNS } from '@alga-psa/co-managed/projectFieldMask';
 
 describe('project action authorization boundaries', () => {
@@ -216,6 +271,8 @@ describe('project action authorization boundaries', () => {
     state.contactScope = true;
     state.contactDecision.mockReset().mockResolvedValue({ allowed: true, redactedFields: [] });
     state.clientDecisions.clear();
+    state.clientUpdates.clear();
+    state.usePickerQuery = false;
     state.clientScopePermitted = true;
     state.pickerScopeIds = null;
     state.permission.mockReset().mockResolvedValue(true);
@@ -324,6 +381,49 @@ describe('project action authorization boundaries', () => {
     expect(state.getByIds).toHaveBeenCalledWith(expect.anything(), 't1', ['p3']);
   });
 
+  it('pages and filters a directory of more than 200 authorized clients before fetching page logos', async () => {
+    state.usePickerQuery = true;
+    const visible = Array.from({ length: 205 }, (_, index) => ({
+      client_id: `c-${index}`, client_name: `Branch ${String(index).padStart(3, '0')}`, tenant: 't1',
+      client_type: 'company', is_inactive: false, tags: index % 10 === 0 ? ['Priority'] : [],
+      default_currency_code: 'USD', lifecycle_status: 'active',
+    }));
+    const extra = ['denied', 'hidden', 'out-of-scope', 'other-tenant'].map((client_id) => ({
+      ...visible[0], client_id, tenant: client_id === 'other-tenant' ? 't2' : 't1',
+      client_name: `Branch 000 ${client_id}`,
+    }));
+    state.clientRows = [...visible, ...extra];
+    state.pickerScopeIds = state.clientRows.filter(({ client_id }) => client_id !== 'out-of-scope').map(({ client_id }) => client_id);
+    for (const row of state.clientRows) state.clientDecisions.set(row.client_id, { allowed: true, redactedFields: [] });
+    state.clientDecisions.set('denied', { allowed: false, redactedFields: [] });
+    state.clientDecisions.set('hidden', { allowed: true, redactedFields: ['client_name'] });
+    state.clientDecisions.set('c-0', { allowed: true, redactedFields: ['logoUrl', 'client_type'] });
+    state.logoUrls.mockResolvedValue(new Map([['c-0', '/secret.png'], ['c-1', '/branch.png']]));
+
+    const first = await searchProjectClientsForPicker({ pageSize: 25 });
+    expect(first.total).toBe(205);
+    expect(first.clients.map(({ client_id }) => client_id)).toEqual(visible.slice(0, 25).map(({ client_id }) => client_id));
+    expect(first.clients[0]).toEqual({
+      client_id: 'c-0', client_name: 'Branch 000', client_type: null, is_inactive: false, logoUrl: null,
+    });
+    expect(first.clients[1].logoUrl).toBe('/branch.png');
+    expect(state.logoUrls).toHaveBeenCalledExactlyOnceWith(visible.slice(1, 25).map(({ client_id }) => client_id), 't1');
+
+    const last = await searchProjectClientsForPicker({ page: 8, pageSize: 25 });
+    expect(last.total).toBe(205);
+    expect(last.clients.map(({ client_id }) => client_id)).toEqual(['c-200', 'c-201', 'c-202', 'c-203', 'c-204']);
+
+    const filtered = await searchProjectClientsForPicker({ search: 'Branch 1', tags: ['Priority'], page: 1, pageSize: 3 });
+    expect(filtered.total).toBe(10);
+    expect(filtered.clients.map(({ client_id }) => client_id)).toEqual(['c-130', 'c-140', 'c-150']);
+
+    const saved = await searchProjectClientsForPicker({ ids: ['c-204', ...extra.map(({ client_id }) => client_id)],
+      search: 'ignored', tags: ['ignored'], page: 12 });
+    expect(saved.total).toBe(1);
+    expect(saved.clients.map(({ client_id }) => client_id)).toEqual(['c-204']);
+    for (const { client_id } of extra) expect(state.logoUrls.mock.calls.flatMap(([ids]) => ids)).not.toContain(client_id);
+  });
+
   it('getAllClientsForProjects denies coarse permission and record access at the exported boundary', async () => {
     state.clientRows = [{ client_id: 'c1', client_name: 'Acme', client_type: 'company', is_inactive: false }];
     state.clientDecisions.set('c1', { allowed: true, redactedFields: [] });
@@ -407,7 +507,7 @@ describe('project action authorization boundaries', () => {
 
     await expect(getProjectClientQuickView('c1')).resolves.toEqual({
       client_id: 'c1', client_name: null, phone_no: null, location_email: null, logoUrl: null, logoWideUrl: null,
-      quickViewAccess: { redactedFields: ['fields.phone_no', 'fields.email', 'client_name'], canUpdate: true, canDelete: true, canManageLocations: true, canCreateTicket: false },
+      quickViewAccess: { redactedFields: ['fields.phone_no', 'fields.email', 'client_name'], writeRestrictedFields: [], canUpdate: true, canDelete: true, canManageLocations: true, canCreateTicket: false },
     });
     expect(state.permission).toHaveBeenCalledWith(state.user, 'client', 'read', expect.anything());
     expect(state.getQuickViewClient).toHaveBeenCalledWith('c1');
@@ -487,6 +587,68 @@ describe('project action authorization boundaries', () => {
 
     await expect(getProjectClientQuickView('c1', 'p1')).rejects.toThrow('Permission denied: Cannot read project client');
     expect(state.getQuickViewClient).not.toHaveBeenCalled();
+  });
+
+  it('keeps Industry readable, rejects mixed update-restricted client edits, and persists a permitted patch', async () => {
+    state.clientRows = [{
+      client_id: 'c1', client_name: 'Acme', url: 'https://private.example',
+      properties: { industry: 'Manufacturing', website: 'https://private.example', notes: 'keep' },
+    }];
+    state.clientDecisions.set('c1', { allowed: true, redactedFields: ['properties.website'] });
+    state.clientUpdates.set('c1', { allowed: true, redactedFields: ['properties.industry'] });
+    state.getQuickViewClient.mockImplementation(async () => state.clientRows[0]);
+    state.updateQuickViewClient.mockImplementation(async (_id, patch) => {
+      const row = state.clientRows[0];
+      Object.assign(row, { ...patch, properties: { ...row.properties, ...patch.properties } });
+      return row;
+    });
+
+    for (const patch of [
+      { properties: { industry: 'Retail' } },
+      { client_name: 'Renamed', properties: { industry: 'Retail', notes: 'Changed' } },
+    ]) {
+      expect(await updateProjectClientQuickView('c1', patch)).toMatchObject({
+        actionError: expect.stringContaining('properties.industry'),
+      });
+    }
+    expect(state.updateQuickViewClient).not.toHaveBeenCalled();
+    expect(state.clientRows[0]).toMatchObject({ client_name: 'Acme', properties: { industry: 'Manufacturing', notes: 'keep' } });
+
+    expect(await getProjectClientQuickView('c1')).toMatchObject({
+      properties: { industry: 'Manufacturing', website: null },
+      quickViewAccess: { redactedFields: ['properties.website'], writeRestrictedFields: ['properties.industry'] },
+    });
+    const result = await updateProjectClientQuickView('c1', { client_name: 'Renamed' });
+    expect(result).toMatchObject({ client_name: 'Renamed', properties: { industry: 'Manufacturing', website: null } });
+    expect(await getProjectClientQuickView('c1')).toEqual(result);
+    expect(state.updateQuickViewClient.mock.calls[0][1]).not.toHaveProperty('properties');
+    expect(state.clientRows[0].properties.website).toBe('https://private.example');
+  });
+
+  it('keeps the location name readable, rejects restricted and mixed patches, and refreshes permitted edits', async () => {
+    state.clientRows = [{ client_id: 'c1' }];
+    state.clientDecisions.set('c1', { allowed: true, redactedFields: ['client_locations.email'] });
+    state.clientUpdates.set('c1', { allowed: true, redactedFields: ['client_locations.location_name'] });
+    const stored = { location_id: 'l1', client_id: 'c1', location_name: 'HQ', notes: 'Old', email: 'private@example.test', is_active: true };
+    state.locationRows = [stored];
+    state.updateQuickViewLocation.mockImplementation(async (_id, patch) => Object.assign(stored, patch));
+
+    for (const patch of [{ location_name: 'Rejected' }, { location_name: 'Rejected', notes: 'Mixed' }]) {
+      expect(await updateProjectClientLocationQuickView('c1', 'l1', patch)).toMatchObject({
+        actionError: expect.stringContaining('location_name'),
+      });
+    }
+    expect(state.updateQuickViewLocation).not.toHaveBeenCalled();
+    expect(stored).toMatchObject({ location_name: 'HQ', notes: 'Old', email: 'private@example.test' });
+
+    expect(await getProjectClientLocationsQuickView('c1')).toMatchObject([{
+      location_name: 'HQ', email: null, redactedFields: ['email'], writeRestrictedFields: ['location_name'],
+    }]);
+    await expect(updateProjectClientLocationQuickView('c1', 'l1', { notes: 'Permitted' })).resolves.toBeUndefined();
+    expect(stored.notes).toBe('Permitted');
+    expect(await getProjectClientLocationsQuickView('c1')).toMatchObject([{
+      location_name: 'HQ', notes: 'Permitted', email: null, writeRestrictedFields: ['location_name'],
+    }]);
   });
 
   it('preserves hidden and omitted billing fields and returns a masked row after a visible-field edit', async () => {

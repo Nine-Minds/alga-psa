@@ -29,13 +29,14 @@ import ClientLocations from './ClientLocations';
 
 const SwitchDetailItem: React.FC<{
   value: boolean;
+  disabled?: boolean;
   onEdit: (value: boolean) => void;
   automationId?: string;
   statusLabel: string;
   helperLabel: string;
   activeLabel: string;
   inactiveLabel: string;
-}> = ({ value, onEdit, automationId, statusLabel, helperLabel, activeLabel, inactiveLabel }) => {
+}> = ({ value, disabled, onEdit, automationId, statusLabel, helperLabel, activeLabel, inactiveLabel }) => {
   const { automationIdProps } = useAutomationIdAndRegister<FormFieldComponent>({
     id: automationId,
     type: 'formField',
@@ -56,6 +57,7 @@ const SwitchDetailItem: React.FC<{
           {value ? activeLabel : inactiveLabel}
         </span>
         <Switch
+          disabled={disabled}
           checked={value}
           onCheckedChange={onEdit}
           className="data-[state=checked]:bg-primary-500"
@@ -275,6 +277,13 @@ export function ClientDetailsTabContent({
     return loadQuickViewLocations();
   }, [editedClient.client_id, loadQuickViewLocations]);
   const quickViewCanUpdate = !enforceQuickViewAccess || editedClient.quickViewAccess?.canUpdate === true;
+  const readFields = editedClient.quickViewAccess?.redactedFields ?? [];
+  const writeFields = enforceQuickViewAccess ? editedClient.quickViewAccess?.writeRestrictedFields ?? [] : [];
+  const isFieldDisabled = (field: string) => isClientQuickViewFieldHidden(readFields, field)
+    || isClientQuickViewFieldHidden(writeFields, field);
+  const isDefaultContactDisabled = isFieldDisabled('properties.primary_contact_id')
+    || isFieldDisabled('properties.primary_contact_name');
+
 
   return (
     <div className="space-y-6 bg-white p-6 rounded-lg shadow-sm">
@@ -285,7 +294,7 @@ export function ClientDetailsTabContent({
             value={editedClient.client_name}
             onEdit={(value) => onFieldChange('client_name', value)}
             automationId="client-name-field"
-            disabled={isClientQuickViewFieldHidden(editedClient.quickViewAccess?.redactedFields ?? [], 'client_name')}
+            disabled={isFieldDisabled('client_name')}
             validateField={validateClientNameField}
             warnings={fieldWarnings?.client_name}
           />
@@ -305,7 +314,7 @@ export function ClientDetailsTabContent({
               onValueChange={(value) => onFieldChange('account_manager_id', value)}
               users={internalUsers}
               getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
-              disabled={isLoadingUsers}
+              disabled={isLoadingUsers || isFieldDisabled('account_manager_id')}
               placeholder={isLoadingUsers
                 ? t('clientDetails.loadingUsers', { defaultValue: 'Loading users...' })
                 : t('quickAddClient.selectAccountManager', { defaultValue: 'Select Account Manager' })}
@@ -328,12 +337,13 @@ export function ClientDetailsTabContent({
               contacts={clientActiveContacts}
               value={editedClient.properties?.primary_contact_id ?? quickViewDefaultContactId ?? ''}
               onValueChange={onDefaultContactChange}
+              disabled={isDefaultContactDisabled}
               clientId={editedClient.client_id}
               label={t('clientDetails.defaultContact', { defaultValue: 'Default contact' })}
               placeholder={clientActiveContacts.length
                 ? t('clientDetails.selectDefaultContact', { defaultValue: 'Select default contact' })
                 : t('clientDetails.noActiveContacts', { defaultValue: 'No active contacts' })}
-              onAddNew={enforceQuickViewAccess && (!onQuickViewContactAdded || !loadQuickViewLocations)
+              onAddNew={isDefaultContactDisabled || (enforceQuickViewAccess && (!onQuickViewContactAdded || !loadQuickViewLocations))
                 ? undefined : () => setIsQuickAddContactOpen(true)}
             />
             <QuickAddContact
@@ -385,7 +395,7 @@ export function ClientDetailsTabContent({
                   ? t('clientDetails.loadingDestinations', { defaultValue: 'Loading destinations...' })
                   : t('clientDetails.providerDefault', { defaultValue: 'Provider default' })
               }
-              disabled={isInboundDestinationOptionsLoading}
+              disabled={isInboundDestinationOptionsLoading || isFieldDisabled('inbound_ticket_defaults_id')}
             />
             <Text size="1" className="text-gray-500">
               {t('clientDetails.inboundDestinationPrecedence', {
@@ -552,7 +562,7 @@ export function ClientDetailsTabContent({
                     : policy.policy_name
                 }))
               ]}
-              disabled={isLoadingSlaPolicies}
+              disabled={isLoadingSlaPolicies || isFieldDisabled('sla_policy_id')}
               placeholder={isLoadingSlaPolicies
                 ? t('clientDetails.loadingPolicies', { defaultValue: 'Loading policies...' })
                 : t('clientDetails.selectSlaPolicy', { defaultValue: 'Select SLA Policy' })}
@@ -573,6 +583,7 @@ export function ClientDetailsTabContent({
             </Text>
             <CustomSelect
               id="client-lifecycle-select"
+              disabled={isFieldDisabled('lifecycle_status')}
               value={editedClient.lifecycle_status ?? 'active'}
               onValueChange={(value) => onFieldChange('lifecycle_status', value)}
               options={[
@@ -597,6 +608,7 @@ export function ClientDetailsTabContent({
             </Text>
             <DatePicker
               id="client-since-picker"
+              disabled={isFieldDisabled('client_since')}
               label={t('clientDetails.clientSince', { defaultValue: 'Client since' })}
               placeholder={t('clientDetails.clientSincePlaceholder', { defaultValue: 'Date this client was added' })}
               clearable
@@ -616,7 +628,7 @@ export function ClientDetailsTabContent({
             value={editedClient.properties?.website || ''}
             onEdit={(value) => onFieldChange('properties.website', value)}
             automationId="website-field"
-            disabled={isClientQuickViewFieldHidden(editedClient.quickViewAccess?.redactedFields ?? [], 'properties.website')}
+            disabled={isFieldDisabled('properties.website')}
             validateField={validateWebsiteUrlField}
           />
 
@@ -625,7 +637,7 @@ export function ClientDetailsTabContent({
             value={editedClient.properties?.industry || ''}
             onEdit={(value) => onFieldChange('properties.industry', value)}
             automationId="industry-field"
-            disabled={isClientQuickViewFieldHidden(editedClient.quickViewAccess?.redactedFields ?? [], 'properties.industry')}
+            disabled={isFieldDisabled('properties.industry')}
             validateField={validateIndustryField}
           />
 
@@ -634,7 +646,7 @@ export function ClientDetailsTabContent({
             value={editedClient.properties?.company_size || ''}
             onEdit={(value) => onFieldChange('properties.company_size', value)}
             automationId="company-size-field"
-            disabled={isClientQuickViewFieldHidden(editedClient.quickViewAccess?.redactedFields ?? [], 'properties.company_size')}
+            disabled={isFieldDisabled('properties.company_size')}
             validateField={validateCompanySizeField}
           />
 
@@ -643,7 +655,7 @@ export function ClientDetailsTabContent({
             value={editedClient.properties?.annual_revenue || ''}
             onEdit={(value) => onFieldChange('properties.annual_revenue', value)}
             automationId="annual-revenue-field"
-            disabled={isClientQuickViewFieldHidden(editedClient.quickViewAccess?.redactedFields ?? [], 'properties.annual_revenue')}
+            disabled={isFieldDisabled('properties.annual_revenue')}
             validateField={validateAnnualRevenueField}
           />
 
@@ -662,6 +674,7 @@ export function ClientDetailsTabContent({
               </Text>
               <CustomSelect
                 id="client-type-select"
+                disabled={isFieldDisabled('client_type')}
                 value={editedClient.client_type || 'company'}
                 onValueChange={(value) => onFieldChange('client_type', value)}
                 options={[
@@ -675,6 +688,7 @@ export function ClientDetailsTabContent({
             <div className="col-span-3">
               <SwitchDetailItem
                 value={!editedClient.is_inactive || false}
+                disabled={isFieldDisabled('is_inactive')}
                 onEdit={(isActive) => onFieldChange('is_inactive', !isActive)}
                 automationId="client-status-field"
                 statusLabel={t('clientDetails.status.label', { defaultValue: 'Status' })}

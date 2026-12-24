@@ -120,6 +120,7 @@ vi.mock('@alga-psa/ui/components/UserPicker', () => ({ default: () => null }));
 vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() }, toast: { success: vi.fn(), error: vi.fn() } }));
 
 import ClientQuickView from './ClientQuickView';
+import toast from 'react-hot-toast';
 
 function renderQuickView(client: any) {
   return render(<ClientQuickView client={client} isInDrawer quickView sourceProjectId="project-1" />);
@@ -201,6 +202,74 @@ describe('ClientQuickView project drawer workflows', () => {
     const result = JSON.parse(screen.getByTestId('client-data').textContent ?? '{}');
     expect(result.properties.primary_contact_id).toBeNull();
     if (mode !== 'denied') expect(document.getElementById('client-default-contact-select')).toHaveValue('contact-2');
+  });
+
+  it('keeps write-restricted Industry visible, retains a rejected edit, and refreshes a permitted save', async () => {
+    vi.mocked(toast.success).mockClear();
+    const hydrated = {
+      client_id: 'client-1', client_name: 'Acme', client_type: 'company', properties: { industry: 'Manufacturing', website: null },
+      quickViewAccess: {
+        redactedFields: ['properties.website'], writeRestrictedFields: ['properties.industry'],
+        canUpdate: true, canDelete: false, canManageLocations: true, canCreateTicket: true,
+      },
+    };
+    actions.loadClient.mockResolvedValue(hydrated as any);
+    actions.updateClient.mockResolvedValueOnce({ actionError: 'You do not have permission to change client_name.' } as any)
+      .mockResolvedValueOnce({ ...hydrated, client_name: 'Changed name' });
+    render(<ClientQuickView clientId="client-1" isInDrawer quickView sourceProjectId="project-1" />);
+
+    const industry = await screen.findByDisplayValue('Manufacturing');
+    expect(industry).toBeDisabled();
+    expect(document.getElementById('website-field-input')).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit client' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save client' }));
+    expect(await screen.findByText('You do not have permission to change client_name.')).toBeTruthy();
+    expect(document.getElementById('client-name-field-input')).toHaveValue('Changed name');
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(actions.updateClient).toHaveBeenCalledExactlyOnceWith('client-1', { client_name: 'Changed name' }, 'project-1');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save client' }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledOnce());
+    expect(screen.queryByText('You do not have permission to change client_name.')).toBeNull();
+    expect(industry).toHaveValue('Manufacturing');
+    expect(industry).toBeDisabled();
+  });
+
+  it.each(['pending', 'rejected'])('retains a rejected location edit with a %s roster and refreshes a permitted retry', async (mode) => {
+    actions.toast.mockClear();
+    if (mode === 'pending') actions.loadClientQuickViewLocationContacts.mockReturnValue(new Promise(() => {}));
+    else actions.loadClientQuickViewLocationContacts.mockRejectedValue(new Error('Roster unavailable'));
+
+    const [location] = await actions.loadClientQuickViewLocations();
+    const stored: ClientLocationView = { ...location, notes: 'Old notes', writeRestrictedFields: ['location_name'] };
+    actions.loadClientQuickViewLocations.mockResolvedValue([stored]);
+    actions.updateClientQuickViewLocation.mockResolvedValueOnce({ actionError: 'You do not have permission to change notes.' } as any)
+      .mockImplementationOnce(async (...args: unknown[]) => {
+        Object.assign(stored, args[2]);
+      });
+
+    render(<ClientQuickView clientId="client-1" isInDrawer quickView sourceProjectId="project-1" initialPanel="locations" />);
+    const manager = within(await screen.findByRole('region', { name: 'Manage Locations' }));
+    fireEvent.click(await manager.findByRole('button', { name: 'Edit location' }));
+    const name = manager.getByLabelText('Location Name');
+    expect(name).toHaveValue('HQ');
+    expect(name).toBeDisabled();
+    const notes = manager.getByDisplayValue('Old notes');
+    expect(notes).toBeEnabled();
+    fireEvent.change(notes, { target: { value: 'New notes' } });
+    fireEvent.click(manager.getByRole('button', { name: 'Save Location' }));
+    expect(await manager.findByText('You do not have permission to change notes.')).toBeTruthy();
+    expect(notes).toHaveValue('New notes');
+    expect(stored.notes).toBe('Old notes');
+    expect(actions.toast).not.toHaveBeenCalledWith(expect.objectContaining({ description: 'Location updated successfully' }));
+
+    fireEvent.click(manager.getByRole('button', { name: 'Save Location' }));
+    await waitFor(() => expect(actions.toast).toHaveBeenCalledWith(expect.objectContaining({ description: 'Location updated successfully' })));
+    expect(actions.updateClientQuickViewLocation).toHaveBeenLastCalledWith('client-1', 'location-1', { notes: 'New notes' }, 'project-1');
+    expect(stored.notes).toBe('New notes');
+    expect(manager.queryByRole('button', { name: /contact/i })).toBeNull();
+    fireEvent.click(await manager.findByRole('button', { name: 'Edit location' }));
+    expect(manager.getByDisplayValue('New notes')).toBeEnabled();
   });
 
   it('hydrates picker IDs securely and keeps authorized editing, location management, and ticket creation wired', async () => {

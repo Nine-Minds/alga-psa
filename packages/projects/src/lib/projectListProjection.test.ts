@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { loadProjectRowsByDecision, projectPickerProjection } from './projectListProjection';
-import { projectClientListsForPage, projectClientPresentation } from './projectClientPresentation';
+import { projectTableClientIds, projectClientPresentation } from './projectClientPresentation';
 import type { IProject } from '@alga-psa/types';
 
 const row = (project_id: string, client_name: string | null = 'Acme') => ({ project_id, client_name }) as IProject;
@@ -73,11 +73,13 @@ describe('project client presentation', () => {
     });
   });
 
-  it('keeps authorized picker options available when there are no visible projects', () => {
-    const authorizedPickerClients = [{ client_id: 'c1', client_name: 'Acme', client_type: 'company' as const, is_inactive: false }];
-    expect(projectClientListsForPage([], authorizedPickerClients)).toEqual({
-      pickerClients: authorizedPickerClients,
-      tableMetadata: [],
-    });
+  it('asks for table decoration only for distinct visible project identities', () => {
+    expect(projectTableClientIds([])).toEqual([]);
+    expect(projectTableClientIds([
+      { client_id: 'c1', client_name: 'Acme' },
+      { client_id: 'c1', client_name: 'Acme' },
+      { client_id: 'c2', client_name: null },
+      { client_id: null, client_name: 'Hidden identity' },
+    ])).toEqual(['c1']);
   });
 });

@@ -223,10 +223,7 @@ function ClientQuickViewContent({
         } else {
           setClient(data);
           savedClientRef.current = data;
-          setEditedClient({
-            ...data,
-            client_type: data.client_type || 'company',
-          });
+          setEditedClient(data);
         }
       } catch (err) {
         if (cancelled) return;

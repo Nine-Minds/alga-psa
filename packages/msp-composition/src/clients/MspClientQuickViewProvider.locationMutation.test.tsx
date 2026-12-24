@@ -100,7 +100,7 @@ beforeEach(() => {
     expect(projectId).toBe('project-1');
     return secureActions.state.rows.map((row) => ({ ...row, redactedFields: secureActions.state.restricted ? ['email', 'address_line1'] : row.redactedFields }));
   });
-  secureActions.updateProjectClientLocationQuickView.mockImplementation(async (_clientId: string, locationId: string, patch: any, projectId?: string) => {
+  secureActions.updateProjectClientLocationQuickView.mockReset().mockImplementation(async (_clientId: string, locationId: string, patch: any, projectId?: string) => {
     if (projectId !== 'project-1') throw new Error('source project context missing');
     secureActions.state.rows = secureActions.state.rows.map((row) => row.location_id === locationId ? { ...row, ...patch } : row);
   });
@@ -172,6 +172,33 @@ describe('tickets quick-view provider location mutations in the drawer UI', () =
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(secureActions.mutateProjectClientLocationQuickView).toHaveBeenCalledTimes(1));
     expect(secureActions.getProjectClientLocationsQuickView).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a readable restricted name locked through the lightweight provider and handles a rejected edit', async () => {
+    secureActions.state.rows[0].writeRestrictedFields = ['location_name'];
+    secureActions.updateProjectClientLocationQuickView.mockResolvedValueOnce({
+      actionError: 'You do not have permission to change city.',
+    });
+    renderDrawer();
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit location' }));
+
+    const name = screen.getByLabelText('Location Name') as HTMLInputElement;
+    const city = screen.getByLabelText(/City/) as HTMLInputElement;
+    expect(name.value).toBe('Head Office');
+    expect(name.disabled).toBe(true);
+    fireEvent.change(city, { target: { value: 'Tacoma' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Location' }));
+    expect(await screen.findByText('You do not have permission to change city.')).toBeTruthy();
+    expect(city.value).toBe('Tacoma');
+    expect(secureActions.state.rows[0].city).toBe('Seattle');
+    expect(secureActions.toast).not.toHaveBeenCalledWith(expect.objectContaining({ description: 'Location updated successfully' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save Location' }));
+    await waitFor(() => expect(secureActions.state.rows[0].city).toBe('Tacoma'));
+    expect(secureActions.updateProjectClientLocationQuickView).toHaveBeenLastCalledWith(
+      'client-1', 'location-1', { city: 'Tacoma' }, 'project-1',
+    );
+    expect(secureActions.toast).toHaveBeenCalledWith(expect.objectContaining({ description: 'Location updated successfully' }));
   });
 
   it('keeps restricted fields masked and excludes them from update writes', async () => {

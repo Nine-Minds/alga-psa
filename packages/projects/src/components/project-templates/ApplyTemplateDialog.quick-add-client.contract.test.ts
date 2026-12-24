@@ -9,16 +9,13 @@ function readSource(): string {
 }
 
 describe('apply template client creation wiring contract', () => {
-  it('opens quick-add, upserts the client, and selects it in form data', () => {
+  it('opens quick-add and selects the new client through the authorized picker', () => {
     const source = readSource();
 
     expect(source).toContain('onAddNew={() => setIsQuickAddClientOpen(true)}');
     expect(source).toContain('open: isQuickAddClientOpen,');
     expect(source).toContain('onOpenChange: setIsQuickAddClientOpen,');
-    expect(source).toContain(
-      '(client) => client.client_id === newClient.client_id,',
-    );
-    expect(source).toContain('nextClients[existingIndex] = pickerClient;');
+    expect(source).toContain('searchClients={searchProjectClientsForPicker}');
     expect(source).toContain(
       'setFormData((current) => ({ ...current, client_id: newClient.client_id }));',
     );

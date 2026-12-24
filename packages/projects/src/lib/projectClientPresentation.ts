@@ -15,24 +15,9 @@ export function projectClientPresentation(project: Pick<IProject, 'client_id'> &
   };
 }
 
-/** Table-only client metadata; authorized picker choices remain available even when no project references them. */
-export function projectTableClientMetadata<TProject extends Pick<IProject, 'client_id'> & { client_name?: string | null }, TClient extends {
-  client_id: string;
-  client_name: string;
-}>(projects: TProject[], authorizedClients: TClient[]): TClient[] {
-  const visibleClientIds = new Set(projects
-    .filter((project) => Boolean(project.client_name))
-    .map((project) => project.client_id)
-    .filter((id): id is string => typeof id === 'string'));
-  return authorizedClients.filter((client) => visibleClientIds.has(client.client_id));
-}
-
-export function projectClientListsForPage<TProject extends Pick<IProject, 'client_id'> & { client_name?: string | null }, TClient extends {
-  client_id: string;
-  client_name: string;
-}>(projects: TProject[], authorizedClients: TClient[]): { pickerClients: TClient[]; tableMetadata: TClient[] } {
-  return {
-    pickerClients: authorizedClients,
-    tableMetadata: projectTableClientMetadata(projects, authorizedClients),
-  };
+/** Only a visible project identity can request table decoration. */
+export function projectTableClientIds(
+  projects: ReadonlyArray<{ client_id?: string | null; client_name?: string | null }>,
+): string[] {
+  return [...new Set(projects.flatMap(({ client_id, client_name }) => client_id && client_name ? [client_id] : []))];
 }

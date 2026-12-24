@@ -12,6 +12,7 @@ export interface IClientSummary extends TenantEntity {
 
 export interface ClientQuickViewAccess {
   redactedFields: string[];
+  writeRestrictedFields?: string[];
   canUpdate: boolean;
   canDelete: boolean;
   canManageLocations: boolean;
@@ -147,6 +148,7 @@ export type ClientLocationView = {
   [Field in keyof IClientLocation]: IClientLocation[Field] | null;
 } & Pick<IClientLocation, 'location_id' | 'client_id'> & {
   redactedFields?: Array<keyof IClientLocation>;
+  writeRestrictedFields?: Array<keyof IClientLocation>;
   quickViewResources?: {
     canReadEquipment: boolean;
   };

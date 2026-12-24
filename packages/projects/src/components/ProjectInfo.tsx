@@ -24,7 +24,6 @@ import { useTaskSelection } from './TaskSelectionContext';
 import { useTranslation } from 'react-i18next';
 import { isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useProjectDataSource } from '../context/ProjectDataSourceContext';
-import type { ClientPickerOption } from '@alga-psa/ui/components/ClientPicker';
 
 interface ProjectBilledSummary {
   invoicedCents: number;
@@ -42,7 +41,6 @@ interface ProjectInfoProps {
   };
   assignedUser?: IUserWithRoles;
   users: IUserWithRoles[];
-  clients?: ClientPickerOption[];
   onContactChange?: (contactId: string | null) => void;
   onAssignedUserChange?: (userId: string | null) => void;
   onProjectUpdate?: (project: IProject) => void;
@@ -66,7 +64,6 @@ export default function ProjectInfo({
   contact,
   assignedUser,
   users,
-  clients,
   onContactChange,
   onAssignedUserChange,
   onProjectUpdate,
@@ -167,7 +164,6 @@ export default function ProjectInfo({
     openDrawer(
       <ProjectDetailsEdit
         initialProject={currentProject}
-        clients={clients}
         onSave={(updatedProject) => {
           setCurrentProject(updatedProject);
           if (onProjectUpdate) {

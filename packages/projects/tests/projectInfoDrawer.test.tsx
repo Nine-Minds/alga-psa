@@ -128,7 +128,7 @@ describe('ProjectInfo materials drawer', () => {
       client_name: 'Client One',
     } as IProject;
     const ProjectInfo = (await import('../src/components/ProjectInfo')).default;
-    render(<ProjectInfo project={project} users={[]} clients={[]} phases={[]} />);
+    render(<ProjectInfo project={project} users={[]} phases={[]} />);
 
     await waitFor(() => expect(screen.queryByText('Budget:')).not.toBeInTheDocument());
     expect(screen.queryByText(/12\.2 of/)).not.toBeInTheDocument();

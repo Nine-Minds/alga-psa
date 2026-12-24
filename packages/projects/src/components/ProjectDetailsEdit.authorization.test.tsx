@@ -3,16 +3,18 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { IProject } from '@alga-psa/types';
+import type { ClientPickerSearchFn } from '@alga-psa/ui/components/AsyncClientPicker';
 import ProjectDetailsEdit from './ProjectDetailsEdit';
 
 const state = vi.hoisted(() => ({
-  update: vi.fn(), editAccess: vi.fn(), contacts: vi.fn(async () => []), success: vi.fn(), error: vi.fn(),
+  searchClients: vi.fn<ClientPickerSearchFn>(), update: vi.fn(), editAccess: vi.fn(), contacts: vi.fn(async () => []), success: vi.fn(), error: vi.fn(),
 }));
 vi.mock('react-hot-toast', () => ({ toast: { success: state.success, error: state.error } }));
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, fallback?: string) => fallback ?? key }) }));
 vi.mock('../actions/projectActions', () => ({
   updateProject: state.update,
+  searchProjectClientsForPicker: state.searchClients,
   getProjectEditAccess: state.editAccess,
   getProjectStatuses: async () => [{ status_id: 'open', name: 'Open' }, { status_id: 'ready', name: 'Ready' }],
 }));
@@ -44,13 +46,14 @@ vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
   </select>,
 }));
 vi.mock('@alga-psa/ui/components/ClientPicker', () => ({
-  ClientPicker: ({ selectedClientId, clients }: {
-    selectedClientId: string; clients: Array<{ client_id: string; client_name: string; logoUrl: string }>;
+  ClientPicker: ({ selectedClientId, searchClients }: {
+    selectedClientId: string; searchClients: typeof state.searchClients;
   }) => {
-    const selected = clients.find(client => client.client_id === selectedClientId);
-    return <button type="button" aria-label="Project client picker">
-      {selected && <>{selected.client_name}<img alt="Client logo" src={selected.logoUrl} /></>}
-    </button>;
+    const [name, setName] = React.useState('');
+    React.useEffect(() => {
+      void searchClients({ ids: [selectedClientId] }).then(({ clients }) => setName(clients[0]?.client_name ?? ''));
+    }, [searchClients, selectedClientId]);
+    return <button type="button" aria-label="Project client picker">{name}</button>;
   },
 }));
 
@@ -73,12 +76,13 @@ it('keeps a masked client out of the editor and submits only the changed status'
   const saved = { ...hiddenProject, status: 'ready' };
   state.update.mockResolvedValue(saved);
   const onSave = vi.fn();
-  const props = { clients, onSave, onCancel: vi.fn() };
+  const props = { onSave, onCancel: vi.fn() };
   const view = render(<ProjectDetailsEdit initialProject={hiddenProject} {...props} />);
   expect(screen.queryByRole('button', { name: 'Project client picker' })).toBeNull();
   expect(screen.queryByText(clients[0].client_name)).toBeNull();
   expect(screen.queryByRole('img', { name: 'Client logo' })).toBeNull();
   expect(state.contacts).not.toHaveBeenCalled();
+  expect(state.searchClients).not.toHaveBeenCalled();
   await screen.findByRole('option', { name: 'Ready' });
   await waitFor(() => expect((screen.getByLabelText('Description') as HTMLTextAreaElement).disabled).toBe(true));
   fireEvent.change(screen.getByRole('combobox', { name: 'Select Status' }), { target: { value: 'ready' } });
@@ -92,10 +96,12 @@ it('keeps a masked client out of the editor and submits only the changed status'
 
 it('keeps the authorized client picker and ordinary title editing', async () => {
   state.editAccess.mockResolvedValue({ restrictedFields: [] });
+  state.searchClients.mockResolvedValue({ clients, total: 1 });
   const visible = { ...hiddenProject, client_id: clients[0].client_id, client_name: clients[0].client_name };
   state.update.mockResolvedValue({ ...visible, project_name: 'Renamed' });
-  render(<ProjectDetailsEdit initialProject={visible} clients={clients} onSave={vi.fn()} onCancel={vi.fn()} />);
-  expect(screen.getByText(clients[0].client_name)).toBeTruthy();
+  render(<ProjectDetailsEdit initialProject={visible} onSave={vi.fn()} onCancel={vi.fn()} />);
+  expect(await screen.findByText(clients[0].client_name)).toBeTruthy();
+  expect(state.searchClients).toHaveBeenCalledExactlyOnceWith({ ids: [visible.client_id] });
   expect(await screen.findByRole('option', { name: 'Ready' })).toBeTruthy();
   await waitFor(() => expect((screen.getByLabelText('Description') as HTMLTextAreaElement).disabled).toBe(false));
   fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'New description' } });

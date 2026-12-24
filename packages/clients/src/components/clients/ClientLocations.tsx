@@ -173,6 +173,7 @@ const LocationCard: React.FC<LocationCardProps> = ({ location, onEdit, onDelete,
                     data-automation-id={`set-default-location-${location.location_name ? sanitizeIdString(location.location_name) : location.location_id}-button`}
                     variant="ghost"
                     size="sm"
+                    disabled={location.redactedFields?.includes('is_default') || location.writeRestrictedFields?.includes('is_default')}
                     onClick={() => onSetDefault(location.location_id)}
                     title={t('clients.locations.card.setDefault', 'Set as default')}
                     aria-label={t('clients.locations.card.setDefault', 'Set as default')}
@@ -393,8 +394,12 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
   const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
   const loadRequestRef = useRef(0);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const savedFormRef = useRef<LocationFormData | null>(null);
   const isFieldRedacted = (field: keyof LocationFormData) => editingLocation?.redactedFields?.includes(field) ?? false;
+  const isFieldDisabled = (field: keyof LocationFormData) =>
+    isFieldRedacted(field) || (editingLocation?.writeRestrictedFields?.includes(field) ?? false);
+
   const { toast } = useToast();
 
   // Form field automation IDs
@@ -653,6 +658,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
     setIsDialogOpen(true);
     setHasAttemptedSubmit(false);
     setValidationErrors([]);
+    setSaveError(null);
   };
 
   /**
@@ -704,6 +710,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
     setFormData(nextFormData);
     setHasAttemptedSubmit(false);
     setValidationErrors([]);
+    setSaveError(null);
     setIsDialogOpen(true);
   };
 
@@ -713,18 +720,27 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
     }
   };
 
+  const showSaveError = (message: string) => {
+    if (loadAuthorizedLocations) {
+      setSaveError(message);
+    } else {
+      toast({ title: t('status.error', 'Error'), description: message, variant: 'destructive' });
+    }
+  };
+
   const handleSaveLocation = async () => {
     setHasAttemptedSubmit(true);
+    setSaveError(null);
     const errors: string[] = [];
     
     // Validate required fields
-    if (!isFieldRedacted('address_line1') && !formData.address_line1.trim()) {
+    if (!isFieldDisabled('address_line1') && !formData.address_line1.trim()) {
       errors.push(t('clients.locations.form.addressLine1', 'Address Line 1'));
     }
-    if (!isFieldRedacted('city') && !formData.city.trim()) {
+    if (!isFieldDisabled('city') && !formData.city.trim()) {
       errors.push(t('clients.locations.form.city', 'City'));
     }
-    if ((!isFieldRedacted('country_code') && !formData.country_code) || (!isFieldRedacted('country_name') && !formData.country_name)) {
+    if (!isFieldDisabled('country_code') && !isFieldDisabled('country_name') && (!formData.country_code || !formData.country_name)) {
       errors.push(t('clients.locations.form.country', 'Country'));
     }
     
@@ -747,18 +763,14 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
         if (loadAuthorizedLocations && !updateAuthorizedLocation) throw new Error('Secure client location actions are unavailable');
         const updateData = Object.fromEntries(Object.entries(locationData).filter(([field, value]) =>
           field !== 'client_id'
-          && !isFieldRedacted(field as keyof LocationFormData)
+          && !isFieldDisabled(field as keyof LocationFormData)
           && value !== savedFormRef.current?.[field as keyof LocationFormData]
         ));
         const result = updateAuthorizedLocation
           ? await updateAuthorizedLocation(editingLocation.location_id, updateData)
           : await updateClientLocation(editingLocation.location_id, updateData);
         if (isClientLocationActionError(result)) {
-          toast({
-            title: t('status.error', 'Error'),
-            description: getErrorMessage(result),
-            variant: 'destructive',
-          });
+          showSaveError(getErrorMessage(result));
           return;
         }
         toast({
@@ -771,11 +783,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
           ? await mutateAuthorizedLocation({ kind: 'create', data: locationData })
           : await createClientLocation(clientId, locationData);
         if (isClientLocationActionError(result)) {
-          toast({
-            title: t('status.error', 'Error'),
-            description: getErrorMessage(result),
-            variant: 'destructive',
-          });
+          showSaveError(getErrorMessage(result));
           return;
         }
         toast({
@@ -788,11 +796,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
       await loadLocations();
     } catch (error) {
       console.error('Error saving location:', error);
-      toast({
-        title: t('status.error', 'Error'),
-        description: t('clients.locations.errors.save', 'Failed to save location'),
-        variant: 'destructive',
-      });
+      showSaveError(t('clients.locations.errors.save', 'Failed to save location'));
     } finally {
       setIsLoading(false);
     }
@@ -1019,6 +1023,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
         <DialogContent>
 
           <form id="client-location-form" onSubmit={(e) => { e.preventDefault(); handleSaveLocation(); }} className="space-y-4" noValidate>
+            {saveError && <Alert variant="destructive"><AlertDescription>{saveError}</AlertDescription></Alert>}
             {hasAttemptedSubmit && validationErrors.length > 0 && (
               <Alert variant="destructive" className="mb-4">
                 <AlertDescription>
@@ -1035,7 +1040,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
               <Label htmlFor="location-name-input">{t('clients.locations.form.locationName', 'Location Name')}</Label>
               <Input
                 id="location-name-input"
-                disabled={isFieldRedacted('location_name')}
+                disabled={isFieldDisabled('location_name')}
                 value={formData.location_name}
                 onChange={(e) => {
                   setFormData(prev => ({ ...prev, location_name: e.target.value }));
@@ -1046,18 +1051,18 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
             </div>
             
             <div {...addressLine1FieldProps}>
-              <Label htmlFor="address-line1-input">{t('clients.locations.form.addressLine1', 'Address Line 1')}{!isFieldRedacted('address_line1') && ' *'}</Label>
+              <Label htmlFor="address-line1-input">{t('clients.locations.form.addressLine1', 'Address Line 1')}{!isFieldDisabled('address_line1') && ' *'}</Label>
               <Input
                 id="address-line1-input"
-                disabled={isFieldRedacted('address_line1')}
+                disabled={isFieldDisabled('address_line1')}
                 value={formData.address_line1}
                 onChange={(e) => {
                   setFormData(prev => ({ ...prev, address_line1: e.target.value }));
                   clearErrorIfSubmitted();
                 }}
                 placeholder={t('clients.locations.form.placeholder.addressLine1', 'Enter address *')}
-                className={hasAttemptedSubmit && !isFieldRedacted('address_line1') && !formData.address_line1.trim() ? 'border-red-500' : ''}
-                required={!isFieldRedacted('address_line1')}
+                className={hasAttemptedSubmit && !isFieldDisabled('address_line1') && !formData.address_line1.trim() ? 'border-red-500' : ''}
+                required={!isFieldDisabled('address_line1')}
               />
             </div>
             
@@ -1065,7 +1070,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
               <Label htmlFor="address-line2-input">{t('clients.locations.form.addressLine2', 'Address Line 2')}</Label>
               <Input
                 id="address-line2-input"
-                disabled={isFieldRedacted('address_line2')}
+                disabled={isFieldDisabled('address_line2')}
                 value={formData.address_line2}
                 onChange={(e) => setFormData(prev => ({ ...prev, address_line2: e.target.value }))}
               />
@@ -1075,7 +1080,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
               <Label htmlFor="address-line3-input">{t('clients.locations.form.addressLine3', 'Address Line 3')}</Label>
               <Input
                 id="address-line3-input"
-                disabled={isFieldRedacted('address_line3')}
+                disabled={isFieldDisabled('address_line3')}
                 value={formData.address_line3}
                 onChange={(e) => setFormData(prev => ({ ...prev, address_line3: e.target.value }))}
               />
@@ -1083,18 +1088,18 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
             
             <div className="grid grid-cols-2 gap-4">
               <div {...cityFieldProps}>
-                <Label htmlFor="city-input">{t('clients.locations.form.city', 'City')}{!isFieldRedacted('city') && ' *'}</Label>
+                <Label htmlFor="city-input">{t('clients.locations.form.city', 'City')}{!isFieldDisabled('city') && ' *'}</Label>
                 <Input
                   id="city-input"
-                  disabled={isFieldRedacted('city')}
+                  disabled={isFieldDisabled('city')}
                   value={formData.city}
                   onChange={(e) => {
                     setFormData(prev => ({ ...prev, city: e.target.value }));
                     clearErrorIfSubmitted();
                   }}
                   placeholder={t('clients.locations.form.placeholder.city', 'Enter city *')}
-                  className={hasAttemptedSubmit && !isFieldRedacted('city') && !formData.city.trim() ? 'border-red-500' : ''}
-                  required={!isFieldRedacted('city')}
+                  className={hasAttemptedSubmit && !isFieldDisabled('city') && !formData.city.trim() ? 'border-red-500' : ''}
+                  required={!isFieldDisabled('city')}
                 />
               </div>
               
@@ -1102,7 +1107,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
                 <Label htmlFor="state-province-input">{t('clients.locations.form.stateProvince', 'State/Province')}</Label>
                 <Input
                   id="state-province-input"
-                  disabled={isFieldRedacted('state_province')}
+                  disabled={isFieldDisabled('state_province')}
                   value={formData.state_province}
                   onChange={(e) => setFormData(prev => ({ ...prev, state_province: e.target.value }))}
                 />
@@ -1112,15 +1117,15 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
                 <Label htmlFor="postal-code-input">{t('clients.locations.form.postalCode', 'Postal Code')}</Label>
                 <Input
                   id="postal-code-input"
-                  disabled={isFieldRedacted('postal_code')}
+                  disabled={isFieldDisabled('postal_code')}
                   value={formData.postal_code}
                   onChange={(e) => setFormData(prev => ({ ...prev, postal_code: e.target.value }))}
                 />
               </div>
               
               <div {...countryPickerFieldProps}>
-                <Label htmlFor="country-picker">{t('clients.locations.form.country', 'Country')}{!isFieldRedacted('country_code') && ' *'}</Label>
-                <div className={hasAttemptedSubmit && !isFieldRedacted('country_code') && (!formData.country_code || !formData.country_name) ? 'ring-1 ring-red-500 rounded-lg' : ''}>
+                <Label htmlFor="country-picker">{t('clients.locations.form.country', 'Country')}{!isFieldDisabled('country_code') && ' *'}</Label>
+                <div className={hasAttemptedSubmit && !isFieldDisabled('country_code') && (!formData.country_code || !formData.country_name) ? 'ring-1 ring-red-500 rounded-lg' : ''}>
                   <CountryPicker
                     data-automation-id="country-picker"
                     value={formData.country_code}
@@ -1129,7 +1134,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
                       clearErrorIfSubmitted();
                     }}
                     countries={countries}
-                    disabled={isLoadingCountries || isLoading || isFieldRedacted('country_code') || isFieldRedacted('country_name')}
+                    disabled={isLoadingCountries || isLoading || isFieldDisabled('country_code') || isFieldDisabled('country_name')}
                     placeholder={isLoadingCountries
                       ? t('clients.locations.form.placeholder.loadingCountries', 'Loading countries...')
                       : t('clients.locations.form.placeholder.country', 'Select Country *')}
@@ -1140,7 +1145,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
               
               <div {...phoneFieldProps}>
                 <PhoneInput
-                  disabled={isFieldRedacted('phone') || isFieldRedacted('phone_extension')}
+                  disabled={isFieldDisabled('phone') || isFieldDisabled('phone_extension')}
                   label={t('clients.locations.form.phone', 'Phone')}
                   value={formData.phone || ''}
                   onChange={(value) => setFormData(prev => ({ ...prev, phone: value }))}
@@ -1157,7 +1162,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
                 <Label htmlFor="email-input" className="block">{t('clients.locations.form.email', 'Email')}</Label>
                 <Input
                   id="email-input"
-                  disabled={isFieldRedacted('email')}
+                  disabled={isFieldDisabled('email')}
                   type="email"
                   value={formData.email}
                   onChange={(e) => setFormData(prev => ({ ...prev, email: e.target.value }))}
@@ -1169,7 +1174,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
               <Label htmlFor="tax-region-select">{t('clients.locations.form.taxRegion', 'Tax Region')}</Label>
               <CustomSelect
                 id="tax-region-select"
-                disabled={isFieldRedacted('region_code')}
+                disabled={isFieldDisabled('region_code')}
                 value={formData.region_code || 'none'}
                 onValueChange={(value) => setFormData(prev => ({ ...prev, region_code: value === 'none' ? null : value }))}
                 options={[
@@ -1187,7 +1192,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
               <Label htmlFor="notes-input">{t('clients.locations.form.notes', 'Notes')}</Label>
               <TextArea
                 id="notes-input"
-                disabled={isFieldRedacted('notes')}
+                disabled={isFieldDisabled('notes')}
                 value={formData.notes}
                 onChange={(e) => setFormData(prev => ({ ...prev, notes: e.target.value }))}
                 rows={3}
@@ -1198,7 +1203,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
               <div className="flex items-center space-x-2" {...isDefaultFieldProps}>
                 <Switch
                   id="is-default-switch"
-                  disabled={isFieldRedacted('is_default')}
+                  disabled={isFieldDisabled('is_default')}
                   checked={formData.is_default}
                   onCheckedChange={(checked) => setFormData(prev => ({ ...prev, is_default: checked }))}
                 />
@@ -1208,7 +1213,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
               <div className="flex items-center space-x-2" {...isBillingAddressFieldProps}>
                 <Switch
                   id="is-billing-address-switch"
-                  disabled={isFieldRedacted('is_billing_address')}
+                  disabled={isFieldDisabled('is_billing_address')}
                   checked={formData.is_billing_address}
                   onCheckedChange={(checked) => setFormData(prev => ({ ...prev, is_billing_address: checked }))}
                 />
@@ -1218,7 +1223,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
               <div className="flex items-center space-x-2" {...isShippingAddressFieldProps}>
                 <Switch
                   id="is-shipping-address-switch"
-                  disabled={isFieldRedacted('is_shipping_address')}
+                  disabled={isFieldDisabled('is_shipping_address')}
                   checked={formData.is_shipping_address}
                   onCheckedChange={(checked) => setFormData(prev => ({ ...prev, is_shipping_address: checked }))}
                 />
@@ -1235,7 +1240,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
             */}
             <BillingProfilePicker
               id="location-default-billing-profile"
-              disabled={isFieldRedacted('default_billing_profile_id')}
+              disabled={isFieldDisabled('default_billing_profile_id')}
               clientId={clientId}
               loadProfiles={loadClientBillingProfiles}
               value={formData.default_billing_profile_id ?? null}

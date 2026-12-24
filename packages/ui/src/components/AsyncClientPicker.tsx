@@ -29,7 +29,7 @@ export interface PickerClientOption {
   client_id: string;
   client_name: string;
   client_type?: string | null;
-  is_inactive?: boolean;
+  is_inactive?: boolean | null;
   logoUrl?: string | null;
   /** Read by id for the picked client (see `PickerClient` in the shared model). */
   lifecycle_status?: string | null;
