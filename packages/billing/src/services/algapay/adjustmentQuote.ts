@@ -110,6 +110,54 @@ function billingReversalPostings(db: ReturnType<typeof tenantDb>) {
   return query;
 }
 
+// A single matching ID links a billing row to its posting. A different ID
+// owned on the same connection is a conflict, even though the incomplete
+// pair cannot supply financial evidence to billingReversalPostings.
+async function requireConsistentBillingClaims(db: ReturnType<typeof tenantDb>, evidence: readonly SettlementEvidence[]) {
+  const billing = db.table('transactions as billing')
+    .where('billing.status', 'completed')
+    .whereRaw("billing.metadata->>'algapay_connection_id' = posting.connection_id::text")
+    .whereNotNull('posting.applied_at').whereNotNull('allocation.applied_at')
+    .andWhere(kind => kind
+      .where({ 'billing.type': 'payment', 'posting.transaction_kind': 'payment' })
+      .orWhere(reversal => reversal.where('billing.type', 'payment_reversal')
+        .whereIn('posting.transaction_kind', [...REVERSALS])))
+    .andWhere(link => link
+      .whereRaw("billing.metadata->>'algapay_transaction_id' = posting.transaction_id")
+      .orWhereRaw("billing.metadata->>'algapay_allocation_id' = allocation.allocation_id"));
+  db.tenantJoin(billing, 'algapay_allocation_identities as allocation', 'billing.invoice_id', 'allocation.invoice_id');
+  db.tenantJoin(billing, 'algapay_transaction_identities as posting', 'allocation.transaction_id', 'posting.transaction_id', {
+    on: join => join.andOn('allocation.connection_id', '=', 'posting.connection_id'),
+  });
+
+  const transactions = db.table('algapay_transaction_identities as claimed')
+    .whereRaw('claimed.connection_id = posting.connection_id').whereNotNull('claimed.applied_at');
+  const allocations = db.table('algapay_allocation_identities as claimed')
+    .whereRaw('claimed.connection_id = posting.connection_id').whereNotNull('claimed.applied_at');
+  const conflict = await billing.andWhere(query => {
+    for (const { connection_id, transactionIds, allocationIds, paymentIds } of evidence) {
+      query.orWhere(match => match.where('posting.connection_id', connection_id).andWhere(ids => ids
+        .whereRaw("billing.metadata->>'algapay_transaction_id' = ANY(?::text[])", [transactionIds])
+        .orWhereRaw("billing.metadata->>'algapay_allocation_id' = ANY(?::text[])", [allocationIds])
+        .orWhere(payment => payment.where('billing.type', 'payment')
+          .whereRaw("billing.metadata->>'algapay_payment_id' = ANY(?::text[])", [paymentIds]))));
+    }
+  }).andWhere(different => different
+    .whereExists(transactions.clone()
+      .whereIn('claimed.transaction_kind', ['payment', ...REVERSALS, ...DISPUTE_LIFECYCLE, 'refund_failed'])
+      .whereRaw("claimed.transaction_id = billing.metadata->>'algapay_transaction_id'")
+      .whereRaw('claimed.transaction_id <> posting.transaction_id'))
+    .orWhereExists(allocations
+      .whereRaw("claimed.allocation_id = billing.metadata->>'algapay_allocation_id'")
+      .whereRaw('claimed.allocation_id <> allocation.allocation_id'))
+    .orWhere(payment => payment.where('billing.type', 'payment').whereExists(transactions
+      .where('claimed.transaction_kind', 'payment')
+      .whereRaw("claimed.metadata->>'payment_id' = billing.metadata->>'algapay_payment_id'")
+      .whereRaw("claimed.metadata->>'payment_id' <> posting.metadata->>'payment_id'"))))
+    .first('billing.transaction_id');
+  requireEvidence(!conflict, 'Reconcile conflicting identifiers on a completed AlgaPay billing posting.');
+}
+
 async function requireUniqueOwnership(
   db: ReturnType<typeof tenantDb>,
   evidence: readonly SettlementEvidence[],
@@ -132,6 +180,8 @@ async function requireUniqueOwnership(
       }
     }).first('command_id');
   requireEvidence(!command, 'Reconcile conflicting ownership of an AlgaPay refund command.');
+
+  await requireConsistentBillingClaims(db, evidence);
 
   // A billing reversal can claim another settlement independently of
   // whether either settlement has a provider refund ID.
@@ -798,18 +848,20 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
         .orWhereIn(['connection_id', 'transaction_id'], evidenceTransactionKeys)
         .orWhereIn(['connection_id', 'original_transaction_id'], evidenceTransactionKeys)
         .orWhereIn(['connection_id', 'allocation_id'], evidenceAllocationKeys);
-      for (const { connection_id, paymentIds, refundIds, disputeIds } of evidenceByConnection) {
+      for (const { connection_id, paymentIds, localPaymentIds, refundIds, disputeIds } of evidenceByConnection) {
         query.orWhere(match => match.where({ connection_id }).whereRaw(`EXISTS (
           SELECT 1 FROM jsonb_array_elements(
             CASE WHEN jsonb_typeof(history) = 'array' THEN history ELSE '[]'::jsonb END
           ) AS entry
           WHERE (jsonb_typeof(entry->'metadata'->'payment_id') = 'string'
             AND entry->'metadata'->>'payment_id' = ANY(?::text[]))
+          OR (jsonb_typeof(entry->'metadata'->'alga_payment_id') = 'string'
+            AND entry->'metadata'->>'alga_payment_id' = ANY(?::text[]))
           OR (jsonb_typeof(entry->'metadata'->'refund_id') = 'string'
             AND btrim(entry->'metadata'->>'refund_id', ?) = ANY(?::text[]))
           OR (jsonb_typeof(entry->'metadata'->'dispute_id') = 'string'
             AND entry->'metadata'->>'dispute_id' = ANY(?::text[]))
-        )`, [paymentIds, REFUND_REFERENCE_WHITESPACE, refundIds, disputeIds]));
+        )`, [paymentIds, localPaymentIds, REFUND_REFERENCE_WHITESPACE, refundIds, disputeIds]));
       }
     });
   requireEvidence(discrepancies.every(row => row.status === 'resolved' || row.conflict_kind === 'payout_failed'
