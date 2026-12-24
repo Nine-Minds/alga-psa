@@ -275,6 +275,49 @@ describe('connectStripeAction settings preservation', () => {
     expect(stripeMocks.checkoutSessionExpire).not.toHaveBeenCalled();
   });
 
+  it('allows endpoint setup to verify webhook_write after core writes are verified', async () => {
+    const manifest = (await import('../../../lib/payments/stripePermissionManifest')).STRIPE_PERMISSION_MANIFEST;
+    const coreWrites = manifest.filter(({ id }) => id === 'checkout_session_write' || id === 'customer_write');
+    const originalProbes = coreWrites.map(({ probe }) => probe);
+    try {
+      coreWrites.forEach((permission, index) => {
+        (permission as any).probe = { kind: 'list', operation: index === 0 ? 'checkout.sessions.list' : 'customers.list' };
+      });
+      store.row = null;
+      const result = await (connectStripeAction as any)({ ...credentials, secretKey: 'rk_test_coreverified' });
+      expect(result.success).toBe(true);
+      expect(result.data.webhookConfigured).toBe(true);
+      expect(store.row!.is_enabled).toBe(true);
+      expect(stripeMocks.webhookCreate).toHaveBeenCalledOnce();
+    } finally {
+      coreWrites.forEach((permission, index) => { (permission as any).probe = originalProbes[index]; });
+    }
+  });
+
+  it('keeps the prior connection when actual webhook setup denies write after core verification', async () => {
+    const manifest = (await import('../../../lib/payments/stripePermissionManifest')).STRIPE_PERMISSION_MANIFEST;
+    const coreWrites = manifest.filter(({ id }) => id === 'checkout_session_write' || id === 'customer_write');
+    const originalProbes = coreWrites.map(({ probe }) => probe);
+    const prior = structuredClone(store.row);
+    try {
+      coreWrites.forEach((permission, index) => {
+        (permission as any).probe = { kind: 'list', operation: index === 0 ? 'checkout.sessions.list' : 'customers.list' };
+      });
+      stripeMocks.webhookUpdate.mockRejectedValueOnce({ type: 'StripePermissionError', statusCode: 403 });
+      store.row!.webhook_secret_vault_path = 'tenant/tenant-1/stripe_payment_webhook_secret';
+      const priorWithSecret = structuredClone(store.row);
+      const result = await (connectStripeAction as any)({ ...credentials, secretKey: 'rk_test_webhookdenied' });
+      expect(result.success).toBe(false);
+      expect(result.error).toContain('webhook_write');
+      expect(store.row).toEqual(priorWithSecret);
+      expect(secretMocks.set).not.toHaveBeenCalled();
+      expect(vaultValues.get('tenant-1|stripe_payment_secret_key')).toBe('sk_test_stored');
+    } finally {
+      coreWrites.forEach((permission, index) => { (permission as any).probe = originalProbes[index]; });
+      store.row = prior;
+    }
+  });
+
   it('preserves an existing connection when restricted core writes are unverified', async () => {
     const prior = structuredClone(store.row);
     const result = await (connectStripeAction as any)({ ...credentials, secretKey: 'rk_test_replacementunverified' });
@@ -286,10 +329,10 @@ describe('connectStripeAction settings preservation', () => {
     expect(stripeMocks.webhookUpdate).not.toHaveBeenCalled();
   });
 
-  it('keeps the original credential usable after a restricted replacement is denied at webhook update', async () => {
+  it('keeps the original credential usable after a standard-key replacement is denied at webhook update', async () => {
     const priorRow = structuredClone(store.row);
     stripeMocks.webhookUpdate.mockRejectedValueOnce({ type: 'StripePermissionError', statusCode: 403 });
-    const result = await (connectStripeAction as any)({ ...credentials, secretKey: 'rk_test_denied' });
+    const result = await (connectStripeAction as any)({ ...credentials, secretKey: 'sk_test_denied' });
     expect(result.error).toContain('webhook_write');
     expect(store.row).toEqual(priorRow);
     expect(vaultValues.get('tenant-1|stripe_payment_secret_key')).toBe('sk_test_stored');

@@ -15,7 +15,7 @@ interface PaymentUnavailableProps {
   code: ClientPaymentErrorCode;
   invoiceId: string;
   retryable: boolean;
-  stripePermission?: { permissionId: 'checkout_session_write'; capability: 'core-payments' };
+  stripePermission?: { permissionId: 'checkout_session_write' | 'customer_write'; capability: 'core-payments' };
 }
 
 function billingBackUrl(invoiceId: string): string {

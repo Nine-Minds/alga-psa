@@ -252,7 +252,9 @@ export const connectStripeAction = withAuth(async (
     const permissionStatuses = await checkStripePermissions(stripe, credentials.secretKey);
     const requiredDenials = requiredStripePermissionDenials(permissionStatuses);
     if (requiredDenials.length) return { success: false, error: requiredDenials.map(({ id }) => describeStripePermissionFailure(id)).join(' ') };
-    const requiredUnknowns = requiredStripePermissionUnknowns(permissionStatuses);
+    // webhook_write is first-use in the manifest. Core writes gate activation;
+    // a successful real endpoint operation below establishes webhook access.
+    const requiredUnknowns = requiredStripePermissionUnknowns(permissionStatuses).filter(({ id }) => id !== 'webhook_write');
     if (requiredUnknowns.length) return { success: false, error: `Could not verify required Stripe permissions (${describeUnverifiedPermissions(requiredUnknowns)}). These permissions are unverified, so the connection was not changed.` };
     // GET /v1/account is not in Stripe's restricted-key permission table. The
     // required manifest list read above validates access; account id is optional.

@@ -51,7 +51,7 @@ export interface ClientPaymentActionError {
   /** Whether the user can retry from the failure screen. */
   retryable: boolean;
   /** Allowlisted Stripe permission context; provider messages never cross this boundary. */
-  stripePermission?: { permissionId: 'checkout_session_write'; capability: 'core-payments' };
+  stripePermission?: { permissionId: 'checkout_session_write' | 'customer_write'; capability: 'core-payments' };
 }
 
 /**
@@ -189,8 +189,8 @@ export const getClientPortalInvoicePaymentLink = withAuth(async (
       const code: ClientPaymentErrorCode =
         error instanceof PaymentLinkError ? error.code : 'payment_link_creation_failed';
       const cause = error instanceof PaymentLinkError ? error.cause as (Error & { stripePermissionId?: unknown; stripeCapability?: unknown }) | undefined : undefined;
-      const stripePermission = cause?.stripePermissionId === 'checkout_session_write'
-        ? { permissionId: 'checkout_session_write' as const, capability: 'core-payments' as const }
+      const stripePermission = cause?.stripePermissionId === 'checkout_session_write' || cause?.stripePermissionId === 'customer_write'
+        ? { permissionId: cause.stripePermissionId, capability: 'core-payments' as const }
         : undefined;
       logger.error('[ClientPayment] Failed to get payment link', {
         error,
