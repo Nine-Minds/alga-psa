@@ -770,13 +770,14 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
     ...failureKeys.filter(([, id]) => id.trim()), ...legacy.commandTransactionKeys,
   ];
   const evidenceAllocationKeys = [...allocationKeys, ...disputeAllocationKeys];
+  const reversalPaymentKeys = [...reversals.values()].map(row => [row.source.connectionId, row.paymentId]);
   const evidenceByConnection: SettlementEvidence[] = [];
   for (const [connection_id, settlements] of settlementsByConnection) {
     const onConnection = (keys: string[][]) => keys.filter(([id]) => id === connection_id).map(([, value]) => value);
     evidenceByConnection.push({
       connection_id,
       paymentIds: settlements.map(row => row.remotePaymentId),
-      localPaymentIds: settlements.map(row => row.paymentId),
+      localPaymentIds: [...settlements.map(row => row.paymentId), ...onConnection(reversalPaymentKeys)],
       transactionIds: onConnection(evidenceTransactionKeys),
       allocationIds: onConnection(evidenceAllocationKeys),
       refundIds: [
