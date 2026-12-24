@@ -5,15 +5,9 @@ import { AMP_BILLING_TABLES, type AmpEntityType, type AmpWorkspaceEntity } from 
 import { WORKSPACE_MAPPING } from './apply/workspaceMapping';
 import { ACCEPTABLE_AREAS, BLOCKING_AREAS, RECORD_AREAS, UNCARRIED_DETAIL_LABELS, type BillingDetail, type UncarriedDetail } from './uncarriedRecords';
 import { notCarriedId } from './transferBlockers';
+import { ownRows } from './ownRows';
 import './unregisteredTables';
 import type { WorkspaceExclude } from './workspaceExport';
-
-/** Tax rules without a tenant column of their own: the tenant is the rate's. They are absent from the tenant table manifest. */
-export const UNCARRIED_PARENT_SCOPED_TABLES: Readonly<Record<string, string>> = {
-  tax_holidays: 'tax_rate_id',
-  tax_rate_thresholds: 'tax_rate_id',
-  composite_tax_mappings: 'composite_tax_id',
-};
 
 /** A row the product writes for every tenant is not this tenant's own data. */
 const OWN_ROWS: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
@@ -137,6 +131,11 @@ const COLUMNS_LEFT_BEHIND: Readonly<Record<string, readonly string[]>> = {
   financial_transactions: ['metadata', 'accounting_export_batch_id'], // the financial links inside metadata travel separately
   recurring_periods: ['schedule_key', 'source_run_key'],
   usage_records: ['request_id'],
+  usage_period_totals: ['request_id'],
+  unit_pricing_revisions: ['idempotency_key', 'request_fingerprint'],
+  assignment_unit_pricing_revisions: ['idempotency_key', 'request_fingerprint'],
+  // The low-balance alert that asked for the block.
+  prepaid_block_issuances: ['alert_id'],
   // The emailed link that was used; its token is never exported.
   quote_decisions: ['link_id'],
 };
@@ -145,10 +144,6 @@ const COLUMNS_LEFT_BEHIND: Readonly<Record<string, readonly string[]>> = {
 export const BILLING_DETAIL_OF: Readonly<Record<string, BillingDetail>> = {
   template_contract_id: 'contract_template',
   refund_origin_leg_id: 'refund_origin',
-  issuance_id: 'prepaid_origin', replenishment_bucket_usage_id: 'prepaid_origin',
-  effective_pricing: 'pricing_snapshot',
-  adjustment_source_id: 'adjustment_source',
-  custom_fields: 'custom_field_values',
 };
 
 /** Columns of a carried billing record that have no AMP field, are not left behind on purpose and are not an acceptable detail. */
@@ -162,11 +157,8 @@ export function uncarriedBillingColumns(entity: AmpWorkspaceEntity, columns: rea
 /** Declare every table and column of this tenant that holds data the package cannot carry. */
 export async function declareUncarriedData(trx: Knex.Transaction, tenant: string, exclude: WorkspaceExclude): Promise<void> {
   const own = tenantDb(trx, tenant);
-  const rates: string[] = await own.table('tax_rates').pluck('tax_rate_id');
   const holdsRows = async (table: string) => {
     if (!await trx.schema.hasTable(table)) return false;
-    const parent = UNCARRIED_PARENT_SCOPED_TABLES[table];
-    if (parent) return rates.length > 0 && Boolean(await own.parentScopedTable(table).whereIn(parent, rates).first(parent));
     return Boolean(await own.table(table).where(OWN_ROWS[table] ?? {}).first(trx.raw('1 as held')));
   };
   const heldTables = async (area: string, tables: readonly string[]) => {
@@ -179,7 +171,7 @@ export async function declareUncarriedData(trx: Knex.Transaction, tenant: string
   for (const [area, { label, tables }] of Object.entries(BLOCKING_AREAS)) {
     if (!await heldTables(area, tables)) continue;
     exclude('deferred', `${label}: this format does not carry these records, which prevents a complete transfer.`,
-      { code: area === 'usage_totals' ? 'USAGE_HISTORY_UNSUPPORTED' : 'FINANCIAL_HISTORY_UNSUPPORTED', entity: area });
+      { code: 'FINANCIAL_HISTORY_UNSUPPORTED', entity: area });
   }
   for (const entity of [...AMP_BILLING_TABLES, 'services', 'time_records'] as AmpWorkspaceEntity[]) {
     const { table } = WORKSPACE_MAPPING[entity];
@@ -211,7 +203,7 @@ export async function declareUncarriedData(trx: Knex.Transaction, tenant: string
     const info = await trx(table).columnInfo();
     const columns = wanted.filter(column => info[column]);
     if (!columns.length) return [];
-    const query = own.table(table);
+    const query = ownRows(own, table);
     // A deleted comment is not exported, so nothing of it is missing.
     if (entity === 'ticket_comments') query.whereNull('deleted_at');
     const row = await query.select(columns.map((column, index) => {

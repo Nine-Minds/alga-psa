@@ -2,7 +2,9 @@ import logger from '@alga-psa/core/logger';
 import { recurringSchedule, supportedPeriod, tenantBillingDefaultFields, tenantBillingDefaultReferences } from './workspaceBillingSupport';
 import { declareUncarriedData } from './workspaceTableCoverage';
 import { notCarriedId, statedId } from './transferBlockers';
-import { jsonReferenceDocuments, mapJsonReferences } from './workspaceJsonReferences';
+import { LOOKED_UP_TARGETS, jsonReferenceDocuments, mapJsonReferences } from './workspaceJsonReferences';
+import { RecordTypes, lookedUpColumns } from './lookedUpLinks';
+import { ownRows } from './ownRows';
 import { creditProvenance } from './workspaceCredit';
 import { calendarDateFromSqlDate } from '@alga-psa/billing/lib/billing/dateOnly';
 import { readPricing } from './workspacePricing';
@@ -16,7 +18,7 @@ export {
 import { REVERSAL_REFERENCE_PREFIX } from '@alga-psa/billing/lib/payments/paymentSources';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import { AMP_28_COLUMNS, AMP_28_TABLES, AMP_BILLING_TABLES, AMP_ENTITY_TABLES, AMP_ENTITY_REFERENCES, AMP_LIMITS, AMP_SOURCE_REFERENCES, AMP_WORKSPACE_TABLES, ampContentFields, workspaceFields, type AmpEntityType, type AmpLimits, type AmpPackageRows } from '@alga-psa/migration-spec';
+import { AMP_28_COLUMNS, AMP_28_TABLES, AMP_29_COLUMNS, AMP_29_TABLES, AMP_BILLING_TABLES, AMP_ENTITY_TABLES, AMP_ENTITY_REFERENCES, AMP_LIMITS, AMP_SOURCE_REFERENCES, AMP_WORKSPACE_TABLES, ampContentFields, workspaceFields, type AmpEntityType, type AmpLimits, type AmpPackageRows } from '@alga-psa/migration-spec';
 // Export materializes each entity on the web process, so it writes under its
 // own per-entity budget rather than the (larger) limit a package may be read
 // at. Shared with the estimate, which has to refuse what the runner refuses.
@@ -350,6 +352,7 @@ export async function exportWorkspaceRecords(
     // Nothing of the tenant's own business data may go missing unsaid, least of all a balance.
     await declareUncarriedData(trx, tenant, exclude);
   }
+  const recordTypes = new RecordTypes(own);
   for (const [position, entity] of AMP_WORKSPACE_TABLES.entries()) {
     await signals?.assertNotCancelled?.();
     await signals?.onProgress?.({ entity, entitiesDone: position, entitiesTotal: AMP_WORKSPACE_TABLES.length, rows: countRows() });
@@ -381,7 +384,7 @@ export async function exportWorkspaceRecords(
       exclude('deferred', `${entity}: this installation does not store some details of this record type, so they were left out.`, { code: 'FIELDS_NOT_PROVISIONED', entity });
     }
     for (const column of missing) columns.delete(column);
-    let query = own.table(mapping.table).select([...columns]).orderBy([...identity]).limit(WORKSPACE_EXPORT_ROWS_PER_ENTITY + 1);
+    let query = ownRows(own, mapping.table).select([...columns]).orderBy([...identity]).limit(WORKSPACE_EXPORT_ROWS_PER_ENTITY + 1);
     if (entity === 'files') query = query.where({ is_deleted: false });
     if (entity === 'work_messages') {
       query = query.whereNull('deleted_at');
@@ -414,8 +417,11 @@ export async function exportWorkspaceRecords(
     const documents = jsonReferenceDocuments(entity);
     const origin = AMP_SOURCE_REFERENCES[entity], originColumns = new Set(Object.values(origin?.columns ?? {}));
     let unplacedReferences = 0;
+    const lookedUp = lookedUpColumns(entity), linksToNothing = new Map<string, number>();
+    await recordTypes.load([...lookedUp.values()].flatMap(link => link.targets));
+    if (documents.length) await recordTypes.load(Object.values(LOOKED_UP_TARGETS).flat());
     output[entity] = native.map(source => {
-      const sourceIdentity = identity.map(column => String(source[column])).join(':');
+      const sourceIdentity = identity.map(column => info[column]?.type === 'date' ? calendarDateFromSqlDate(source[column]) : String(source[column])).join(':');
       const row: Record<string, unknown> = {
         package_record_id: workspaceId(entity, sourceIdentity), source_record_id: sourceIdentity,
         external_identifier_namespace: `alga:${tenant}`,
@@ -456,10 +462,18 @@ export async function exportWorkspaceRecords(
           if (!edge) value = null;
         }
         if (originColumns.has(column) && origin!.columns[String(source[mapping.columns[origin!.kindColumn as keyof typeof mapping.columns]])] !== column) value = null;
+        const link = lookedUp.get(nativeColumn);
+        if (link && value != null) {
+          const type = recordTypes.of(link.targets, String(value));
+          // A manual adjustment gives a reference of its own; any other names one of our records, which may have been deleted.
+          const named = !type && link.name && (entity !== 'invoice_charges' || !['discount', 'contract_change'].includes(source.adjustment_source_kind));
+          if (!type && !named && column === link.first) linksToNothing.set(nativeColumn, (linksToNothing.get(nativeColumn) ?? 0) + 1);
+          if (field.kind === 'reference' ? field.target !== type : !named) value = null;
+        }
         if (value == null) row[column] = null;
         else if (field.kind === 'reference') row[column] = workspaceId(field.target!, value);
         else if (documents.includes(column)) {
-          row[column] = JSON.stringify(mapJsonReferences(column, typeof value === 'string' ? JSON.parse(value) : value, workspaceId, () => { unplacedReferences += 1; }));
+          row[column] = JSON.stringify(mapJsonReferences(column, typeof value === 'string' ? JSON.parse(value) : value, workspaceId, () => { unplacedReferences += 1; }, recordTypes.of));
         } else if (field.kind === 'json') row[column] = typeof value === 'string' ? value : JSON.stringify(value);
         else if (field.kind === 'flag') row[column] = value ? 1 : 0;
         else if (field.kind === 'number' || field.kind === 'integer') row[column] = Number(value);
@@ -482,6 +496,7 @@ export async function exportWorkspaceRecords(
       if (entity === 'project_states' && !row.name && source.standard_status_id) row.name = standardNames.get(source.standard_status_id) ?? null;
       return row;
     });
+    for (const [column, count] of linksToNothing) logger.info('[tenant_export] links to deleted records were dropped', { entity, column, count });
     if (oversizedContent > 0) {
       exclude('deferred', `${oversizedContent} ${entity} content field(s) exceeded the AMP content limit and were left out; the records themselves travel.`,
         { code: 'CONTENT_TOO_LARGE', entity, count: oversizedContent });
@@ -686,24 +701,30 @@ async function nameChosenLayouts(own: ReturnType<typeof tenantDb>, output: Recor
  * The product lets a user delete a material whose movements stay, the document a quote took its
  * picture from, or a layout a quote chose, and keeps the id. Every record of the tenant is in the
  * output at this point, so an id without one points at nothing: there is no value to carry or to
- * declare. The kind of a movement's origin still travels. A client's own layout assignment is
- * nothing without the client: it is left out, because the database takes no such row back.
+ * declare. The kind of a movement's origin still travels. An assignment, such as a client's own
+ * layout or the discount of a contract line, is nothing without both its sides: it is left out.
  */
 function dropLinksToDeletedRecords(output: Record<string, Record<string, unknown>[]>): void {
   const introduced: Array<[AmpEntityType, (column: string) => boolean]> = [
-    ...AMP_28_TABLES.map((entity): [AmpEntityType, () => boolean] => [entity, () => true]),
-    ...Object.entries(AMP_28_COLUMNS).map(([entity, columns]): [AmpEntityType, (column: string) => boolean] => [entity as AmpEntityType, column => columns.includes(column)]),
+    ...[...AMP_28_TABLES, ...AMP_29_TABLES].map((entity): [AmpEntityType, () => boolean] => [entity, () => true]),
+    ...[...Object.entries(AMP_28_COLUMNS), ...Object.entries(AMP_29_COLUMNS)].map(([entity, columns]): [AmpEntityType, (column: string) => boolean] => [entity as AmpEntityType, column => columns.includes(column)]),
   ];
   const ids = new Map<string, Set<string>>();
   const known = (entity: string) => {
     if (!ids.has(entity)) ids.set(entity, new Set((output[entity] ?? []).map(row => String(row.package_record_id))));
     return ids.get(entity)!;
   };
-  for (const entity of ['invoice_layout_assignments', 'quote_layout_assignments']) {
+  const joined: ReadonlyArray<[AmpEntityType, Readonly<Record<string, AmpEntityType>>]> = [
+    ['invoice_layout_assignments', { organization_package_record_id: 'organizations' }],
+    ['quote_layout_assignments', { organization_package_record_id: 'organizations' }],
+    ['contract_line_discounts', { discount_package_record_id: 'discounts', contract_line_package_record_id: 'contract_lines' }],
+    ['portal_billing_profile_access', { person_package_record_id: 'people', billing_profile_package_record_id: 'billing_profiles' }],
+  ];
+  for (const [entity, sides] of joined) {
     const rows = output[entity] ?? [];
-    output[entity] = rows.filter(({ organization_package_record_id: client }) => client == null || known('organizations').has(String(client)));
+    output[entity] = rows.filter(row => Object.entries(sides).every(([column, side]) => row[column] == null || known(side).has(String(row[column]))));
     const count = rows.length - output[entity].length;
-    if (count) logger.info('[tenant_export] layout assignments of deleted clients were left out', { entity, count });
+    if (count) logger.info('[tenant_export] assignments of deleted records were left out', { entity, count });
   }
   for (const [entity, applies] of introduced) {
     for (const { column, targetTable, required } of AMP_ENTITY_REFERENCES[entity]) {
