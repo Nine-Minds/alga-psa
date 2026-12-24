@@ -1427,7 +1427,14 @@
       "unitAmountValue": "{{count}} × {{rate}} = {{amount}}",
       "prepaidBlockKind": "Bloc prépayé",
       "noMinimum": "Aucun minimum",
-      "noRounding": "Aucun arrondi"
+      "noRounding": "Aucun arrondi",
+      "serviceTypes": {
+        "fixed": "Fixe",
+        "hourly": "Horaire",
+        "usage": "Utilisation",
+        "bucket": "Forfait d’heures",
+        "perUnit": "Par unité"
+      }
     },
     "editBasicsTitle": "Modifier les informations de base du modèle",
     "editGuidanceTitle": "Modifier les conseils du modèle",
@@ -2699,7 +2706,11 @@
         "product": "Frais de produit",
         "license": "Frais de licence",
         "discount": "Remise",
-        "adjustment": "Ajustement"
+        "adjustment": "Ajustement",
+        "bucket": "Forfait d’heures",
+        "prepaidBlock": "Bloc prépayé",
+        "blockDraw": "Imputation sur le bloc",
+        "oneTime": "Ponctuel"
       }
     },
     "loadFailed": "Échec du chargement du scénario de contrat.",

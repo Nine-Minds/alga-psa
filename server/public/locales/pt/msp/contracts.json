@@ -1427,7 +1427,14 @@
       "unitAmountValue": "{{count}} × {{rate}} = {{amount}}",
       "prepaidBlockKind": "Bloco pré-pago",
       "noMinimum": "Sem mínimo",
-      "noRounding": "Sem arredondamento"
+      "noRounding": "Sem arredondamento",
+      "serviceTypes": {
+        "fixed": "Fixo",
+        "hourly": "Por hora",
+        "usage": "Uso",
+        "bucket": "Banco de horas",
+        "perUnit": "Por unidade"
+      }
     },
     "editBasicsTitle": "Editar princípios básicos do modelo",
     "editGuidanceTitle": "Editar orientação do modelo",
@@ -2699,7 +2706,11 @@
         "product": "Cobrança de produto",
         "license": "Cobrança de licença",
         "discount": "Desconto",
-        "adjustment": "Ajuste"
+        "adjustment": "Ajuste",
+        "bucket": "Banco de horas",
+        "prepaidBlock": "Bloco pré-pago",
+        "blockDraw": "Desconto do bloco",
+        "oneTime": "Único"
       }
     },
     "loadFailed": "Falha ao carregar o cenário do contrato.",

@@ -304,7 +304,8 @@
       "enterCustomLabel": "Voer een aangepast e-maillabel in.",
       "useTypePicker": "Gebruik de standaard typekiezer voor dit label.",
       "matchesPrimary": "Het extra e-mailadres mag niet gelijk zijn aan het primaire e-mailadres.",
-      "duplicate": "Extra e-mailadressen moeten uniek zijn."
+      "duplicate": "Extra e-mailadressen moeten uniek zijn.",
+      "labeledMessage": "{{label}}: {{message}}"
     }
   },
   "contactPhoneNumbersEditor": {

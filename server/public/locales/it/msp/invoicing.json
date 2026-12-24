@@ -2603,7 +2603,8 @@
       "emptyContainer": "Vuoto — selezionalo e aggiungi blocchi dal pannello a sinistra",
       "localeChip": "Etichette tradotte mostrate in {{language}} (Lingua di anteprima)",
       "badgeDragHint": "Trascina per spostare questo blocco",
-      "emptyText": "Testo"
+      "emptyText": "Testo",
+      "discounts": "Sconti"
     },
     "dragOverlay": {
       "component": "Componente"

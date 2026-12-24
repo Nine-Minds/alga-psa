@@ -306,7 +306,8 @@
       "enterCustomLabel": "Wprowadź własną etykietę adresu e-mail.",
       "useTypePicker": "Dla tej etykiety użyj standardowego wyboru typu.",
       "matchesPrimary": "Dodatkowy adres e-mail nie może być taki sam jak główny adres e-mail.",
-      "duplicate": "Dodatkowe adresy e-mail muszą być unikatowe."
+      "duplicate": "Dodatkowe adresy e-mail muszą być unikatowe.",
+      "labeledMessage": "{{label}}: {{message}}"
     }
   },
   "contactPhoneNumbersEditor": {

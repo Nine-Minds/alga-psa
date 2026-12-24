@@ -2603,7 +2603,8 @@
       "emptyContainer": "⟦Ḗḿƥŧẏ — şḗŀḗƈŧ īŧ ȧƞḓ ȧḓḓ ƀŀȯƈķş ƒřȯḿ ŧħḗ ŀḗƒŧ ƥȧƞḗŀ⟧",
       "localeChip": "⟦Ŧřȧƞşŀȧŧḗḓ ŀȧƀḗŀş şħȯẇƞ īƞ {{language}} (Ƥřḗṽīḗẇ ŀȧƞɠŭȧɠḗ)⟧",
       "badgeDragHint": "⟦Ḓřȧɠ ŧȯ ḿȯṽḗ ŧħīş ƀŀȯƈķ⟧",
-      "emptyText": "⟦Ŧḗẋŧ⟧"
+      "emptyText": "⟦Ŧḗẋŧ⟧",
+      "discounts": "⟦Ḓīşƈȯŭƞŧş⟧"
     },
     "dragOverlay": {
       "component": "⟦Ƈȯḿƥȯƞḗƞŧ⟧"

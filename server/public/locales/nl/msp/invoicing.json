@@ -2603,7 +2603,8 @@
       "emptyContainer": "Leeg — selecteer het en voeg blokken toe vanuit het linkerpaneel",
       "localeChip": "Vertaalde labels worden getoond in {{language}} (Voorvertoningstaal)",
       "badgeDragHint": "Sleep om dit blok te verplaatsen",
-      "emptyText": "Tekst"
+      "emptyText": "Tekst",
+      "discounts": "Kortingen"
     },
     "dragOverlay": {
       "component": "Component"

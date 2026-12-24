@@ -2603,7 +2603,8 @@
       "emptyContainer": "Vide — sélectionnez-le et ajoutez des blocs depuis le panneau de gauche",
       "localeChip": "Libellés traduits affichés en {{language}} (Langue d'aperçu)",
       "badgeDragHint": "Faites glisser pour déplacer ce bloc",
-      "emptyText": "Texte"
+      "emptyText": "Texte",
+      "discounts": "Remises"
     },
     "dragOverlay": {
       "component": "Composant"

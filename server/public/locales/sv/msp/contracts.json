@@ -1427,7 +1427,14 @@
       "unitAmountValue": "{{count}} × {{rate}} = {{amount}}",
       "prepaidBlockKind": "Förbetalt block",
       "noMinimum": "Inget minimum",
-      "noRounding": "Ingen avrundning"
+      "noRounding": "Ingen avrundning",
+      "serviceTypes": {
+        "fixed": "Fast",
+        "hourly": "Per timme",
+        "usage": "Förbrukning",
+        "bucket": "Timpott",
+        "perUnit": "Per enhet"
+      }
     },
     "editBasicsTitle": "Redigera mallens grunduppgifter",
     "editGuidanceTitle": "Redigera mallens vägledning",
@@ -2699,7 +2706,11 @@
         "product": "Produktdebitering",
         "license": "Licensdebitering",
         "discount": "Rabatt",
-        "adjustment": "Justering"
+        "adjustment": "Justering",
+        "bucket": "Timpott",
+        "prepaidBlock": "Förbetalt block",
+        "blockDraw": "Avdrag från block",
+        "oneTime": "Engångsdebitering"
       }
     },
     "loadFailed": "Det gick inte att läsa in avtalsscenariot.",

@@ -2657,7 +2657,8 @@
       "emptyContainer": "Pusty — zaznacz go i dodaj bloki z lewego panelu",
       "localeChip": "Przetłumaczone etykiety wyświetlane w języku: {{language}} (Język podglądu)",
       "badgeDragHint": "Przeciągnij, aby przenieść ten blok",
-      "emptyText": "Tekst"
+      "emptyText": "Tekst",
+      "discounts": "Rabaty"
     },
     "dragOverlay": {
       "component": "Komponent"

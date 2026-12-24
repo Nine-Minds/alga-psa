@@ -549,16 +549,19 @@ const resolveTextInterpolationValue = (
 const isTotalsRowType = (type: DesignerNode['type']): type is 'subtotal' | 'tax' | 'discount' | 'custom-total' =>
   type === 'subtotal' || type === 'tax' || type === 'discount' || type === 'custom-total';
 
-const resolveTotalsRowLabelFallback = (type: 'subtotal' | 'tax' | 'discount' | 'custom-total'): string => {
+const resolveTotalsRowLabelFallback = (
+  type: 'subtotal' | 'tax' | 'discount' | 'custom-total',
+  t?: DesignerTranslator
+): string => {
   switch (type) {
     case 'subtotal':
-      return 'Subtotal';
+      return t?.('designer.canvas.subtotal', { defaultValue: 'Subtotal' }) ?? 'Subtotal';
     case 'tax':
-      return 'Tax';
+      return t?.('designer.canvas.tax', { defaultValue: 'Tax' }) ?? 'Tax';
     case 'discount':
-      return 'Discounts';
+      return t?.('designer.canvas.discounts', { defaultValue: 'Discounts' }) ?? 'Discounts';
     case 'custom-total':
-      return 'Total';
+      return t?.('designer.canvas.total', { defaultValue: 'Total' }) ?? 'Total';
   }
 };
 
@@ -600,7 +603,8 @@ const isCatalogInvoiceBinding = (bindingKey: string): boolean =>
 const resolveTotalsRowPreviewModel = (
   node: DesignerNode,
   previewData: WasmInvoiceViewModel | null = null,
-  locale?: string
+  locale?: string,
+  t?: DesignerTranslator
 ): TotalsRowPreviewModel => {
   const currencyCode = previewData?.currencyCode ?? 'USD';
   if (!isTotalsRowType(node.type)) {
@@ -613,7 +617,7 @@ const resolveTotalsRowPreviewModel = (
   }
 
   const metadata = getNodeMetadata(node);
-  const fallbackLabel = resolveTotalsRowLabelFallback(node.type);
+  const fallbackLabel = resolveTotalsRowLabelFallback(node.type, t);
   const label = asTrimmedString(metadata.label) || fallbackLabel;
   const bindingKey = asTrimmedString(metadata.bindingKey) || resolveTotalsRowBindingFallback(node.type);
   const format = normalizeFieldFormat(metadata.format ?? 'currency');
@@ -696,10 +700,10 @@ const renderTablePreview = (
     columns.length > 0
       ? columns
       : [
-          { id: 'col-desc', header: 'Description', key: 'item.description', type: 'text' },
-          { id: 'col-qty', header: 'Qty', key: 'item.quantity', type: 'number' },
-          { id: 'col-rate', header: 'Rate', key: 'item.unitPrice', type: 'currency' },
-          { id: 'col-total', header: 'Amount', key: 'item.total', type: 'currency' },
+          { id: 'col-desc', header: options.t?.('invoiceDesigner.tableEditor.presets.description.label', { defaultValue: 'Description' }) ?? 'Description', key: 'item.description', type: 'text' },
+          { id: 'col-qty', header: options.t?.('invoiceDesigner.tableEditor.presets.quantity.label', { defaultValue: 'Qty' }) ?? 'Qty', key: 'item.quantity', type: 'number' },
+          { id: 'col-rate', header: options.t?.('invoiceDesigner.tableEditor.presets.unitPrice.label', { defaultValue: 'Rate' }) ?? 'Rate', key: 'item.unitPrice', type: 'currency' },
+          { id: 'col-total', header: options.t?.('invoiceDesigner.tableEditor.presets.amount.label', { defaultValue: 'Amount' }) ?? 'Amount', key: 'item.total', type: 'currency' },
         ];
   const visibleColumns = resolvedColumns;
   const tableGridTemplateColumns = resolveTableGridTemplateColumns(visibleColumns);
@@ -740,7 +744,7 @@ const renderTablePreview = (
             {isColumnHeaderTranslatable(column) && <TranslatableMark t={options.t} />}
             {isColumnHeaderTranslatable(column) && isTranslatableRef(column.__astHeaderI18n)
               ? options.presentationTranslator?.(column.__astHeaderI18n.i18nKey, { defaultValue: column.__astHeaderI18n.defaultValue }) ?? column.__astHeaderI18n.defaultValue
-              : String(column.header ?? column.key ?? 'Column')}
+              : String(column.header ?? column.key ?? options.t?.('invoiceDesigner.tableEditor.columns.itemLabel', { defaultValue: 'Column' }) ?? 'Column')}
           </span>
         ))}
       </div>
@@ -1196,7 +1200,7 @@ const getPreviewContent = (node: DesignerNode, previewData: WasmInvoiceViewModel
     case 'tax':
     case 'discount':
     case 'custom-total': {
-      const totalsRow = resolveTotalsRowPreviewModel(node, previewData, locale);
+      const totalsRow = resolveTotalsRowPreviewModel(node, previewData, locale, t);
       const labelInlineStyle = resolveLabelInlineStyle(metadata);
       return {
         content: (

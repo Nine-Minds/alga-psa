@@ -306,7 +306,8 @@
       "enterCustomLabel": "Inserisci un'etichetta email personalizzata.",
       "useTypePicker": "Usa il selettore di tipo standard per questa etichetta.",
       "matchesPrimary": "L'email aggiuntiva non può coincidere con l'email principale.",
-      "duplicate": "Gli indirizzi email aggiuntivi devono essere univoci."
+      "duplicate": "Gli indirizzi email aggiuntivi devono essere univoci.",
+      "labeledMessage": "{{label}}: {{message}}"
     }
   },
   "contactPhoneNumbersEditor": {

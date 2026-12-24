@@ -1427,7 +1427,14 @@
       "unitAmountValue": "{{count}} × {{rate}} = {{amount}}",
       "prepaidBlockKind": "Prepaid-Block",
       "noMinimum": "Kein Minimum",
-      "noRounding": "Keine Rundung"
+      "noRounding": "Keine Rundung",
+      "serviceTypes": {
+        "fixed": "Fest",
+        "hourly": "Stündlich",
+        "usage": "Nutzung",
+        "bucket": "Stundenkontingent",
+        "perUnit": "Pro Einheit"
+      }
     },
     "editBasicsTitle": "Vorlagengrundlagen bearbeiten",
     "editGuidanceTitle": "Vorlagenhinweise bearbeiten",
@@ -2699,7 +2706,11 @@
         "product": "Produktgebühr",
         "license": "Lizenzgebühr",
         "discount": "Rabatt",
-        "adjustment": "Anpassung"
+        "adjustment": "Anpassung",
+        "bucket": "Stundenkontingent",
+        "prepaidBlock": "Prepaid-Block",
+        "blockDraw": "Abzug vom Block",
+        "oneTime": "Einmalig"
       }
     },
     "loadFailed": "Das Vertragsszenario konnte nicht geladen werden.",

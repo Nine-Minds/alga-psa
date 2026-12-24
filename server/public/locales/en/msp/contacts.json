@@ -306,7 +306,8 @@
       "enterCustomLabel": "Enter a custom email label.",
       "useTypePicker": "Use the canonical type picker for this label.",
       "matchesPrimary": "Additional email cannot match the primary email.",
-      "duplicate": "Additional email addresses must be unique."
+      "duplicate": "Additional email addresses must be unique.",
+      "labeledMessage": "{{label}}: {{message}}"
     }
   },
   "contactPhoneNumbersEditor": {

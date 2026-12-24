@@ -2603,7 +2603,8 @@
       "emptyContainer": "Empty — select it and add blocks from the left panel",
       "localeChip": "Translated labels shown in {{language}} (Preview language)",
       "badgeDragHint": "Drag to move this block",
-      "emptyText": "Text"
+      "emptyText": "Text",
+      "discounts": "Discounts"
     },
     "dragOverlay": {
       "component": "Component"

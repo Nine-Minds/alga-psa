@@ -1427,7 +1427,14 @@
       "unitAmountValue": "{{count}} × {{rate}} = {{amount}}",
       "prepaidBlockKind": "Blok przedpłacony",
       "noMinimum": "Brak minimum",
-      "noRounding": "Brak zaokrąglania"
+      "noRounding": "Brak zaokrąglania",
+      "serviceTypes": {
+        "fixed": "Stała",
+        "hourly": "Godzinowa",
+        "usage": "Zużycie",
+        "bucket": "Pakiet godzin",
+        "perUnit": "Na jednostkę"
+      }
     },
     "editBasicsTitle": "Edytuj podstawy szablonu",
     "editGuidanceTitle": "Edytuj wskazówki szablonu",
@@ -2713,7 +2720,11 @@
         "product": "Opłata za produkt",
         "license": "Opłata za licencję",
         "discount": "Rabat",
-        "adjustment": "Korekta"
+        "adjustment": "Korekta",
+        "bucket": "Pakiet godzin",
+        "prepaidBlock": "Blok przedpłacony",
+        "blockDraw": "Pobranie z bloku",
+        "oneTime": "Jednorazowe"
       }
     },
     "loadFailed": "Nie udało się załadować scenariusza umowy.",

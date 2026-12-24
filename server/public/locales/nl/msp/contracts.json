@@ -1427,7 +1427,14 @@
       "unitAmountValue": "{{count}} × {{rate}} = {{amount}}",
       "prepaidBlockKind": "Prepaid blok",
       "noMinimum": "Geen minimum",
-      "noRounding": "Geen afronding"
+      "noRounding": "Geen afronding",
+      "serviceTypes": {
+        "fixed": "Vast",
+        "hourly": "Per uur",
+        "usage": "Verbruik",
+        "bucket": "Urenbundel",
+        "perUnit": "Per eenheid"
+      }
     },
     "editBasicsTitle": "Sjabloonbasis bewerken",
     "editGuidanceTitle": "Sjabloonrichtlijnen bewerken",
@@ -2699,7 +2706,11 @@
         "product": "Productkosten",
         "license": "Licentiekosten",
         "discount": "Korting",
-        "adjustment": "Aanpassing"
+        "adjustment": "Aanpassing",
+        "bucket": "Urenbundel",
+        "prepaidBlock": "Prepaid blok",
+        "blockDraw": "Verbruik van blok",
+        "oneTime": "Eenmalig"
       }
     },
     "loadFailed": "Het contractscenario kon niet worden geladen.",

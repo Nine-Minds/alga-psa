@@ -1427,7 +1427,14 @@
       "unitAmountValue": "{{count}} × {{rate}} = {{amount}}",
       "prepaidBlockKind": "Prepaid block",
       "noMinimum": "No minimum",
-      "noRounding": "No rounding"
+      "noRounding": "No rounding",
+      "serviceTypes": {
+        "fixed": "Fixed",
+        "hourly": "Hourly",
+        "usage": "Usage",
+        "bucket": "Bucket",
+        "perUnit": "Per unit"
+      }
     },
     "editBasicsTitle": "Edit template basics",
     "editGuidanceTitle": "Edit template guidance",
@@ -2699,7 +2706,11 @@
         "product": "Product charge",
         "license": "License charge",
         "discount": "Discount",
-        "adjustment": "Adjustment"
+        "adjustment": "Adjustment",
+        "bucket": "Bucket",
+        "prepaidBlock": "Prepaid block",
+        "blockDraw": "Block draw",
+        "oneTime": "One time"
       }
     },
     "loadFailed": "Failed to load the contract scenario.",

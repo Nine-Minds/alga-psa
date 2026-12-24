@@ -2603,7 +2603,8 @@
       "emptyContainer": "Leer – auswählen und Blöcke aus dem linken Bereich hinzufügen",
       "localeChip": "Übersetzte Beschriftungen werden auf {{language}} angezeigt (Vorschausprache)",
       "badgeDragHint": "Ziehen, um diesen Block zu verschieben",
-      "emptyText": "Text"
+      "emptyText": "Text",
+      "discounts": "Rabatte"
     },
     "dragOverlay": {
       "component": "Komponente"

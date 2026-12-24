@@ -3,7 +3,6 @@
 import React from "react";
 import { cn } from "@alga-psa/ui/lib/utils";
 import { useFormatters, useTranslation } from "@alga-psa/ui/lib/i18n/client";
-import type { TFunction } from "i18next";
 import type {
   SimulatedInvoiceLine,
   SimulatedPeriod,
@@ -14,6 +13,7 @@ import type {
 import { pairReplayLines } from "@ee/lib/billing/simulator/replayLineIdentity";
 import { TemplateRenderer } from "@alga-psa/billing/components/billing-dashboard/TemplateRenderer";
 import PaperInvoice from "@alga-psa/billing/components/billing-dashboard/PaperInvoice";
+import { chargeTypeLabel } from "./chargeTypeLabel";
 
 interface SimulatedInvoiceDetailProps {
   period: SimulatedPeriod;
@@ -23,26 +23,6 @@ interface SimulatedInvoiceDetailProps {
   template: IInvoiceTemplate | null;
   actualInvoice: ScenarioReplayInvoice | null;
   onExplainLine: (line: SimulatedInvoiceLine) => void;
-}
-
-function humanizeChargeType(chargeType: string, t: TFunction): string {
-  const labels: Record<string, string> = {
-    fixed: t("contractSimulator.invoiceDetail.chargeTypes.fixed", { defaultValue: "Fixed charge" }),
-    time: t("contractSimulator.invoiceDetail.chargeTypes.hourly", { defaultValue: "Hourly charge" }),
-    hourly: t("contractSimulator.invoiceDetail.chargeTypes.hourly", { defaultValue: "Hourly charge" }),
-    usage: t("contractSimulator.invoiceDetail.chargeTypes.usage", { defaultValue: "Usage charge" }),
-    bucket_overage: t("contractSimulator.invoiceDetail.chargeTypes.bucketOverage", {
-      defaultValue: "Overage charge",
-    }),
-    product: t("contractSimulator.invoiceDetail.chargeTypes.product", { defaultValue: "Product charge" }),
-    license: t("contractSimulator.invoiceDetail.chargeTypes.license", { defaultValue: "License charge" }),
-    discount: t("contractSimulator.invoiceDetail.chargeTypes.discount", { defaultValue: "Discount" }),
-    adjustment: t("contractSimulator.invoiceDetail.chargeTypes.adjustment", { defaultValue: "Adjustment" }),
-  };
-  return (
-    labels[chargeType] ??
-    `${chargeType.charAt(0).toUpperCase()}${chargeType.slice(1).replaceAll("_", " ")}`
-  );
 }
 
 const SimulatedInvoiceDetail: React.FC<SimulatedInvoiceDetailProps> = ({
@@ -141,7 +121,7 @@ const SimulatedInvoiceDetail: React.FC<SimulatedInvoiceDetailProps> = ({
                 <td className="border-b border-[rgb(var(--color-border-200))] px-4 py-2.5 text-xs font-medium text-[rgb(var(--color-text-800))]">
                   {line.service_name}
                   <div className="text-[10px] font-normal text-[rgb(var(--color-text-400))]">
-                    {humanizeChargeType(line.charge_type, t)}
+                    {chargeTypeLabel(line.charge_type, t)}
                     {line.billing_timing && (
                       <>
                         {" · "}

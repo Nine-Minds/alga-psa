@@ -304,7 +304,8 @@
       "enterCustomLabel": "Geben Sie eine eigene E-Mail-Bezeichnung ein.",
       "useTypePicker": "Verwenden Sie für diese Bezeichnung die Standard-Typauswahl.",
       "matchesPrimary": "Die zusätzliche E-Mail-Adresse darf nicht mit der primären E-Mail-Adresse übereinstimmen.",
-      "duplicate": "Zusätzliche E-Mail-Adressen müssen eindeutig sein."
+      "duplicate": "Zusätzliche E-Mail-Adressen müssen eindeutig sein.",
+      "labeledMessage": "{{label}}: {{message}}"
     }
   },
   "contactPhoneNumbersEditor": {

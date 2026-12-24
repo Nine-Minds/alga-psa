@@ -1427,7 +1427,14 @@
       "unitAmountValue": "{{count}} × {{rate}} = {{amount}}",
       "prepaidBlockKind": "Vooruitbetaalde blok",
       "noMinimum": "Geen minimum nie",
-      "noRounding": "Geen afronding nie"
+      "noRounding": "Geen afronding nie",
+      "serviceTypes": {
+        "fixed": "Vas",
+        "hourly": "Per uur",
+        "usage": "Verbruik",
+        "bucket": "Urepoel",
+        "perUnit": "Per eenheid"
+      }
     },
     "editBasicsTitle": "Wysig basiese sjabloonbesonderhede",
     "editGuidanceTitle": "Wysig sjabloonriglyne",
@@ -2699,7 +2706,11 @@
         "product": "Produkheffing",
         "license": "Lisensieheffing",
         "discount": "Afslag",
-        "adjustment": "Aanpassing"
+        "adjustment": "Aanpassing",
+        "bucket": "Urepoel",
+        "prepaidBlock": "Vooruitbetaalde blok",
+        "blockDraw": "Aftrekking van blok",
+        "oneTime": "Eenmalig"
       }
     },
     "loadFailed": "Die kontrakscenario kon nie gelaai word nie.",

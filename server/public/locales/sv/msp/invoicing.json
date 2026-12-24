@@ -2603,7 +2603,8 @@
       "emptyContainer": "Tom – markera den och lägg till block från den vänstra panelen",
       "localeChip": "Översatta etiketter visas på {{language}} (förhandsgranskningsspråk)",
       "badgeDragHint": "Dra för att flytta det här blocket",
-      "emptyText": "Text"
+      "emptyText": "Text",
+      "discounts": "Rabatter"
     },
     "dragOverlay": {
       "component": "Komponent"

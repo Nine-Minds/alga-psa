@@ -1427,7 +1427,14 @@
       "unitAmountValue": "{{count}} × {{rate}} = {{amount}}",
       "prepaidBlockKind": "Blocco prepagato",
       "noMinimum": "Nessun minimo",
-      "noRounding": "Nessun arrotondamento"
+      "noRounding": "Nessun arrotondamento",
+      "serviceTypes": {
+        "fixed": "Fisso",
+        "hourly": "Orario",
+        "usage": "Utilizzo",
+        "bucket": "Pacchetto ore",
+        "perUnit": "Per unità"
+      }
     },
     "editBasicsTitle": "Modifica nozioni di base del modello",
     "editGuidanceTitle": "Modifica indicazioni del modello",
@@ -2699,7 +2706,11 @@
         "product": "Addebito prodotto",
         "license": "Addebito licenza",
         "discount": "Sconto",
-        "adjustment": "Rettifica"
+        "adjustment": "Rettifica",
+        "bucket": "Pacchetto ore",
+        "prepaidBlock": "Blocco prepagato",
+        "blockDraw": "Utilizzo del blocco",
+        "oneTime": "Una tantum"
       }
     },
     "loadFailed": "Impossibile caricare lo scenario del contratto.",

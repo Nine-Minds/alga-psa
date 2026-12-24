@@ -304,7 +304,8 @@
       "enterCustomLabel": "Voer ’n eie e-posetiket in.",
       "useTypePicker": "Gebruik die standaard tipekieser vir hierdie etiket.",
       "matchesPrimary": "Die bykomende e-posadres mag nie dieselfde as die primêre e-posadres wees nie.",
-      "duplicate": "Bykomende e-posadresse moet uniek wees."
+      "duplicate": "Bykomende e-posadresse moet uniek wees.",
+      "labeledMessage": "{{label}}: {{message}}"
     }
   },
   "contactPhoneNumbersEditor": {

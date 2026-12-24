@@ -306,7 +306,8 @@
       "enterCustomLabel": "Ange en egen e-postetikett.",
       "useTypePicker": "Använd standardlistan med typer för den här etiketten.",
       "matchesPrimary": "Den extra e-postadressen får inte vara samma som den primära.",
-      "duplicate": "Extra e-postadresser måste vara unika."
+      "duplicate": "Extra e-postadresser måste vara unika.",
+      "labeledMessage": "{{label}}: {{message}}"
     }
   },
   "contactPhoneNumbersEditor": {

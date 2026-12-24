@@ -2640,7 +2640,8 @@
       "emptyContainer": "Vacío: selecciónelo y añada bloques desde el panel izquierdo",
       "localeChip": "Etiquetas traducidas mostradas en {{language}} (Idioma de vista previa)",
       "badgeDragHint": "Arrastra para mover este bloque",
-      "emptyText": "Texto"
+      "emptyText": "Texto",
+      "discounts": "Descuentos"
     },
     "dragOverlay": {
       "component": "Componente"

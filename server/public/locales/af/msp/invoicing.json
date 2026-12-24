@@ -2603,7 +2603,8 @@
       "emptyContainer": "Leeg — kies dit en voeg blokke uit die linkerpaneel by",
       "localeChip": "Vertaalde etikette word in {{language}} gewys (voorskoutaal)",
       "badgeDragHint": "Sleep om hierdie blok te skuif",
-      "emptyText": "Teks"
+      "emptyText": "Teks",
+      "discounts": "Afslag"
     },
     "dragOverlay": {
       "component": "Komponent"
