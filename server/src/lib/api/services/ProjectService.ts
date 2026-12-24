@@ -534,9 +534,6 @@ export class ProjectService extends BaseService<IProject> {
 
       const result = await deleteEntityWithValidation('project', id, trx, context.tenant, async (deleteTrx, tenant) => {
         const db = tenantDb(deleteTrx, tenant);
-        const phaseIds = db.table('project_phases').where({ project_id: id }).select('phase_id');
-        const taskIds = db.table('project_tasks').whereIn('phase_id', phaseIds).select('task_id');
-        await db.table('tag_mappings').where({ tagged_type: 'project_task' }).whereIn('tagged_id', taskIds).delete();
         await db.table('tag_mappings').where({ tagged_type: 'project', tagged_id: id }).delete();
         await db.table('project_ticket_links').where({ project_id: id }).delete();
         await db.table('email_reply_tokens').where({ project_id: id }).delete();

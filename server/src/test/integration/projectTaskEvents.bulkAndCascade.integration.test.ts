@@ -6,6 +6,7 @@ import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import {
   createProjectTaskEventWorld,
   seedProjectTask,
+  seedTaskTag,
   seedTaskTimeEntry,
   type ProjectTaskEventWorld,
   type RecordedTaskEvent,
@@ -106,7 +107,10 @@ describe('project task events from bulk writes and side effects', () => {
   it('announces the tasks of a deleted phase, then the phase', async () => {
     const taskId = await seedProjectTask(db, world, { assigned_to: world.bob });
     const kept = await seedProjectTask(db, world, { phase_id: world.phaseB });
+    await seedTaskTag(db, world, taskId, 'red');
+    await seedTaskTag(db, world, kept, 'white');
     expect(await deletePhase(world.phaseA)).toBeUndefined();
+    expect(await db('tag_mappings').where({ tenant: world.tenant }).pluck('tagged_id')).toEqual([kept]);
     expect(types()).toEqual(['PROJECT_TASK_DELETED', 'PROJECT_PHASE_DELETED']);
     expect(events[0].payload).toMatchObject({ taskId, projectId: world.projectId, phaseId: world.phaseA, userId: world.alice });
     expect(await stored(kept)).toBeTruthy();

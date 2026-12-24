@@ -523,6 +523,7 @@ const PHASE_DELETION_WRITES: readonly ProjectDeletionWrite[] = [
   { resource: 'task_resources' },
   { resource: 'project_task_comments' },
   { resource: 'project_task_comment_reactions' },
+  { resource: 'tag_mappings' },
   { resource: 'project_staging_lines', fields: ['task_id', 'status', 'released_at', 'released_by', 'updated_at'] },
   { resource: 'staging_containers', fields: ['task_id', 'status', 'sealed_at', 'sealed_by', 'updated_at'] },
   { resource: 'staging_container_members' },

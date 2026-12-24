@@ -2733,9 +2733,6 @@ export function registerProjectActions(): void {
         await deleteFromTableIfExists(tx, 'tag_mappings', (query) =>
           query.where({ tagged_type: 'project', tagged_id: input.project_id })
         );
-        await deleteFromTableIfExists(tx, 'tag_mappings', (query) =>
-          query.where('tagged_type', 'project_task').whereIn('tagged_id', taskIds)
-        );
         await deleteFromTableIfExists(tx, 'project_ticket_links', (query) =>
           query.where('project_id', input.project_id)
         );

@@ -491,6 +491,7 @@ export async function deleteProjectTasks(
   await table(trx, tenant, 'task_checklist_items').whereIn('task_id', ids).del();
   await table(trx, tenant, 'project_ticket_links').whereIn('task_id', ids).del();
   await table(trx, tenant, 'ticket_entity_links').where('entity_type', 'project_task').whereIn('entity_id', ids).del();
+  await table(trx, tenant, 'tag_mappings').where('tagged_type', 'project_task').whereIn('tagged_id', ids).del();
   await table(trx, tenant, 'project_tasks').whereIn('task_id', ids).del();
 
   for (const snapshot of snapshots) queueTaskDeleted(trx, tenant, snapshot, actor);

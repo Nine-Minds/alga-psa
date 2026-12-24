@@ -6,6 +6,7 @@ import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import {
   createProjectTaskEventWorld,
   seedProjectTask,
+  seedTaskTag,
   seedTaskTimeEntry,
   type ProjectTaskEventWorld,
   type RecordedTaskEvent,
@@ -129,8 +130,11 @@ describe('project task events from the REST service', () => {
     await db('project_task_dependencies').insert({
       tenant: world.tenant, dependency_id: uuidv4(), predecessor_task_id: taskId, successor_task_id: successor, dependency_type: 'blocks',
     });
+    await seedTaskTag(db, world, taskId, 'red');
+    await seedTaskTag(db, world, successor, 'white');
     await service.deleteTask(taskId, context);
     expect(await stored(taskId)).toBeUndefined();
+    expect(await db('tag_mappings').where({ tenant: world.tenant }).pluck('tagged_id')).toEqual([successor]);
     expect(await db('task_checklist_items').where({ tenant: world.tenant, task_id: taskId })).toEqual([]);
     expect(types()).toEqual(['PROJECT_TASK_DELETED']);
     expect(events[0].payload).toMatchObject({
@@ -164,9 +168,11 @@ describe('project task events from the REST service', () => {
   it('announces every task of a deleted project before the project itself', async () => {
     const doomed = await createProjectTaskEventWorld(db);
     const tasks = [await seedProjectTask(db, doomed), await seedProjectTask(db, doomed, { phase_id: doomed.phaseB })];
+    await seedTaskTag(db, doomed, tasks[0], 'red');
     await service.delete(doomed.projectId, { tenant: doomed.tenant, userId: doomed.alice, user: doomed.user } as any);
     expect(types()).toEqual(['PROJECT_TASK_DELETED', 'PROJECT_TASK_DELETED', 'PROJECT_DELETED']);
     expect(events.slice(0, 2).map((event) => event.payload.taskId).sort()).toEqual([...tasks].sort());
+    expect(await db('tag_mappings').where({ tenant: doomed.tenant })).toEqual([]);
   });
 
   it('announces nothing when the write is rolled back after it was made', async () => {

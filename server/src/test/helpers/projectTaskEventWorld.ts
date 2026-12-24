@@ -82,6 +82,12 @@ export async function seedProjectTask(db: Knex, world: ProjectTaskEventWorld, ov
   return taskId;
 }
 
+export async function seedTaskTag(db: Knex, world: ProjectTaskEventWorld, taskId: string, tagText: string): Promise<void> {
+  const tagId = uuidv4();
+  await db('tag_definitions').insert({ tenant: world.tenant, tag_id: tagId, tag_text: tagText, tagged_type: 'project_task' });
+  await db('tag_mappings').insert({ tenant: world.tenant, mapping_id: uuidv4(), tag_id: tagId, tagged_id: taskId, tagged_type: 'project_task' });
+}
+
 export async function seedTaskTimeEntry(db: Knex, world: ProjectTaskEventWorld, taskId: string): Promise<void> {
   const start = new Date('2026-12-01T09:00:00.000Z');
   await db('time_entries').insert({

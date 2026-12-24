@@ -769,7 +769,7 @@ See the project-task [Delivery Envelope](#delivery-envelope-1) example above.
 
 #### `project.task.unassigned`
 
-Fires when a task is left with nobody assigned. `previous_assigned_to` is the user or team that had it.
+Fires when a task is left with nobody assigned. `previous_assigned_to` is the user or team that had it. It does not fire for the tasks a removed user leaves behind: each of those sends only `project.task.updated`, with `assigned_to` in `changes`.
 
 ```json
 {
