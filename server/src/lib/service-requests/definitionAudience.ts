@@ -2,13 +2,14 @@ import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { isPredicateGroup, predicateGroupSchema, validatePredicate } from '@alga-psa/predicates';
 import type { PredicateClause, PredicateGroup, PredicateNode } from '@alga-psa/predicates';
+import { listGroupsForContacts } from '@shared/models/contactGroupMembership';
 import { audienceSchema } from './audienceSchema';
 import { isEditorAudience } from './audiencePredicate';
 export { EVERYONE_PREDICATE, isAudienceSatisfied, isEditorAudience } from './audiencePredicate';
 
 export type RequesterRecord = {
   client: { id: string; tags: string[] } | null;
-  contact: { id: string; tags: string[]; group: { id: string } | null } | null;
+  contact: { id: string; tags: string[]; group: Array<{ id: string }> } | null;
   user: { id: string } | null;
 };
 
@@ -23,13 +24,13 @@ export async function loadRequesterRecord(
     db.table('clients').where({ client_id: requester.clientId }).first('client_id') as Promise<{ client_id: string } | undefined>,
     requester.contactId
       ? db.table('contacts').where({ contact_name_id: requester.contactId, client_id: requester.clientId })
-          .first('contact_name_id', 'portal_visibility_group_id') as Promise<{ contact_name_id: string; portal_visibility_group_id: string | null } | undefined>
+          .first('contact_name_id', 'client_id') as Promise<{ contact_name_id: string; client_id: string } | undefined>
       : Promise.resolve(undefined),
     requester.requesterUserId
       ? db.table('users').where({ user_id: requester.requesterUserId, user_type: 'client' }).first('user_id') as Promise<{ user_id: string } | undefined>
       : Promise.resolve(undefined),
   ]);
-  const group = contact?.portal_visibility_group_id ? await db.table('client_portal_visibility_groups').where({ group_id: contact.portal_visibility_group_id, client_id: requester.clientId }).first('group_id') as { group_id: string } | undefined : undefined;
+  const groups = contact ? (await listGroupsForContacts(knex, tenant, [contact])).get(contact.contact_name_id) ?? [] : [];
   const tags = await db.table('tag_mappings').where((query) => {
     if (client) query.orWhere({ tagged_type: 'client', tagged_id: client.client_id });
     if (contact) query.orWhere({ tagged_type: 'contact', tagged_id: contact.contact_name_id });
@@ -40,7 +41,7 @@ export async function loadRequesterRecord(
     contact: contact ? {
       id: contact.contact_name_id,
       tags: tags.filter((t) => t.tagged_type === 'contact').map((t) => t.tag_id),
-      group: group ? { id: group.group_id } : null,
+      group: groups.map(({ group_id }) => ({ id: group_id })),
     } : null,
     user: user ? { id: user.user_id } : null,
   };

@@ -12,8 +12,10 @@ export const audienceSchema: QuerySchema = {
       kind: 'one', table: 'contacts', local: 'contact_name_id', foreign: 'contact_name_id',
       attributes: { id: id('contact_name_id'), tags: tagSet({ taggedType: 'contact', local: 'contact_name_id' }) },
       relations: {
+        // Every group the contact is in: `in` means any of them, `not_in` none of them.
         group: {
-          kind: 'one', table: 'client_portal_visibility_groups', local: 'portal_visibility_group_id', foreign: 'group_id',
+          kind: 'many', table: 'client_portal_visibility_groups', local: 'contact_name_id', foreign: 'group_id',
+          through: { table: 'client_portal_visibility_group_contacts', local: 'contact_name_id', foreign: 'group_id' },
           correlate: [{ local: 'client_id', foreign: 'client_id' }],
           attributes: { id: id('group_id') },
         },

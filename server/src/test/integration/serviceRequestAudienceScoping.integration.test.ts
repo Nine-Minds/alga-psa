@@ -3,9 +3,10 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { tenantDb } from '@alga-psa/db';
+import { setContactGroups } from '../../../test-utils/contactGroups';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { getAudienceReach } from '../../lib/service-requests/audienceReach';
-import { loadRequesterRecord } from '../../lib/service-requests/definitionAudience';
+import { isAudienceSatisfied, loadRequesterRecord } from '../../lib/service-requests/definitionAudience';
 import { listVisibleServiceRequestCatalogItems } from '../../lib/service-requests/portalCatalog';
 import { getVisiblePublishedServiceRequestDefinitionDetail } from '../../lib/service-requests/portalDetail';
 import { submitPortalServiceRequest } from '../../lib/service-requests/submissionService';
@@ -108,8 +109,8 @@ async function createFixture(): Promise<Fixture> {
       full_name: `Contact ${name}`,
       email: `${name}-${tenant.slice(0, 8)}@example.com`,
       client_id: client,
-      portal_visibility_group_id: group,
     });
+    if (group) await setContactGroups(db, tenant, id, group);
   }
   await t(tenant, 'users').where({ user_id: f.userA }).update({ user_type: 'client', contact_id: f.contactA1, is_inactive: false });
   await t(tenant, 'users').where({ user_id: f.userB }).update({ user_type: 'client', contact_id: f.contactB1, is_inactive: false });
@@ -311,12 +312,39 @@ describe('service request audience scoping', () => {
   });
   it('reach and access both reject a contact assigned to another client’s group', async () => {
     const f = await createFixture(); const id = await createPublishedDefinition(f.tenant);
-    await t(f.tenant, 'contacts').where({ contact_name_id: f.contactB1 }).update({ portal_visibility_group_id: f.groupA1 });
+    await setContactGroups(db, f.tenant, f.contactB1, f.groupA1);
     const audience = { join: 'or' as const, clauses: [{ path: 'contact.group.id', operator: 'in' as const, value: [f.groupA1] }] };
     await saveServiceRequestDefinitionAudience({ knex: db, tenant: f.tenant, definitionId: id, audience });
     expect(await detail(f, 'A1', id)).not.toBeNull();
     expect(await detail(f, 'B1', id)).toBeNull();
     expect(await getAudienceReach(db, f.tenant, audience)).toEqual({ contacts: 1, clients: 1 });
+  });
+  it('a contact in several groups matches through any of them, and is excluded by any of them', async () => {
+    const f = await createFixture();
+    await setContactGroups(db, f.tenant, f.contactA1, f.groupA1, f.groupA2);
+    // Reach only counts contacts with a portal user.
+    for (const contact of [f.contactA2, f.contactA0]) {
+      const user_id = uuidv4();
+      await t(f.tenant, 'users').insert({ tenant: f.tenant, user_id, username: user_id, hashed_password: 'not-used', email: `${user_id}@example.com`, user_type: 'client', contact_id: contact, is_inactive: false });
+    }
+    const admitted = async (operator: 'in' | 'not_in', groups: string[]) => {
+      const clause = { path: 'contact.group.id', operator, value: groups };
+      const audience = { join: 'or' as const, clauses: [{ join: 'and' as const, clauses: [{ path: 'client.id', operator: 'in' as const, value: [f.clientA] }, clause] }] };
+      const names: string[] = [];
+      for (const name of ['A1', 'A2', 'A0'] as const) {
+        const requester = await loadRequesterRecord(db, f.tenant, { requesterUserId: null, clientId: f.clientA, contactId: f[`contact${name}`] });
+        if (isAudienceSatisfied(audience, requester)) names.push(name);
+      }
+      // In-memory evaluator and SQL reach agree.
+      expect((await getAudienceReach(db, f.tenant, audience)).contacts).toBe(names.length);
+      return names;
+    };
+
+    expect(await admitted('in', [f.groupA1])).toEqual(['A1']);
+    expect(await admitted('in', [f.groupA2])).toEqual(['A1', 'A2']);
+    expect(await admitted('in', [f.groupA1, f.groupA2])).toEqual(['A1', 'A2']);
+    expect(await admitted('not_in', [f.groupA1])).toEqual(['A2', 'A0']);
+    expect(await admitted('not_in', [f.groupA2])).toEqual(['A0']);
   });
   it('contact tags narrow clients while an OR entry admits another contact', async () => {
     const f = await createFixture(); const id = await createPublishedDefinition(f.tenant); const tag = uuidv4();
