@@ -18329,7 +18329,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contract-lines/{id}",
     "displayName": "Update contract line",
     "summary": "Update contract line",
-    "description": "Updates a non-template contract line by contract_line_id using updateContractLineSchema validation (template line IDs are rejected with 409 directing callers to /api/v1/contract-templates/{templateId}/lines/{templateLineId}). A line that invoices on the client billing schedule (cadence_owner `client`) is billed once per client billing cycle and its billing_frequency is never read, so a request that SETS a billing_frequency other than the owning client billing cycle — or switches cadence_owner to `client` while a divergent frequency is stored — is refused with 400 `CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED`. Previously such a value was accepted and silently ignored by the billing engine. A request that repeats the stored values of an existing divergent line, or that changes unrelated fields, still succeeds and leaves billing_frequency untouched. Requires billing:update.",
+    "description": "Updates a non-template contract line by contract_line_id using updateContractLineSchema validation (template line IDs are rejected with 409 directing callers to /api/v1/contract-templates/{templateId}/lines/{templateLineId}). A line that invoices on the client billing schedule (cadence_owner `client`) is billed once per client billing cycle and its billing_frequency is never read, so a request that SETS a billing_frequency other than the owning client billing cycle — or switches cadence_owner to `client` while a divergent frequency is stored — is refused with 400 `CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED`. Previously such a value was accepted and silently ignored by the billing engine. A request that repeats the stored values of an existing divergent line, or that changes unrelated fields, still succeeds and leaves billing_frequency untouched. Changing is_active updates the invoicing schedule the same way as PUT /api/v1/contract-lines/{id}/activation. Requires billing:update.",
     "tags": [
       "Contract Lines"
     ],
@@ -19382,7 +19382,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contract-lines/{id}/activation",
     "displayName": "Set contract line activation",
     "summary": "Set contract line activation",
-    "description": "Activates or deactivates a contract line. Deactivation can require a reason when plan is in use. Requires billing:update.",
+    "description": "Activates or deactivates a contract line. Deactivating cancels its uninvoiced service periods and its scheduled prepaid block; activating schedules them again. Deactivation can require a reason when plan is in use. Requires billing:update.",
     "tags": [
       "Contract Lines"
     ],

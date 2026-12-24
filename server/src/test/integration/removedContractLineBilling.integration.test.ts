@@ -58,7 +58,7 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({
   publishUnregisteredEventType: vi.fn(async () => undefined),
 }));
 
-import { removeClientContractLine } from '@alga-psa/clients/actions/clientContractLineActions';
+import { editClientContractLine, removeClientContractLine, updateClientContractLine } from '@alga-psa/clients/actions/clientContractLineActions';
 import { getAvailableRecurringDueWork } from '@alga-psa/billing/actions/billingAndTax';
 import { generateGroupedInvoicesAsRecurringBillingRun } from '@alga-psa/billing/actions/recurringBillingRunActions';
 import { syncRecurringServicePeriodsForContractLine } from '@alga-psa/billing/actions/recurringServicePeriodSync';
@@ -97,11 +97,17 @@ async function billedLine(cadenceOwner: 'client' | 'contract', block?: 'consumpt
     contract_line_type: block ? 'Hourly' : 'Fixed', custom_rate: block ? null : 10_000,
     billing_frequency: 'monthly', billing_timing: block ? 'arrears' : 'advance', cadence_owner: cadenceOwner, is_active: true,
   });
-  await table('contract_line_services').insert({ tenant, contract_line_id: lineId, service_id: service.serviceId });
+  await scheduleLine(lineId, service.serviceId, block);
+  return { clientName, clientContractId, lineId };
+}
+
+/** Prices the line and schedules its billing, as the line editor does. */
+async function scheduleLine(lineId: string, serviceId: string, block?: 'consumption' | 'cadence'): Promise<void> {
+  await table('contract_line_services').insert({ tenant, contract_line_id: lineId, service_id: serviceId });
   await db.transaction(async (trx) => {
     await new ContractLineServiceConfigurationService(trx, tenant).createConfiguration(
       {
-        contract_line_id: lineId, service_id: service.serviceId, tenant, quantity: 1,
+        contract_line_id: lineId, service_id: serviceId, tenant, quantity: 1,
         configuration_type: block ? 'Hourly' : 'Fixed', custom_rate: 10_000,
       } as any,
       (block ? { hourly_rate: 10_000, minimum_billable_time: 15, round_up_to_nearest: 15 } : { base_rate: 10_000, base_rate_basis: 'per_unit' }) as any,
@@ -114,7 +120,20 @@ async function billedLine(cadenceOwner: 'client' | 'contract', block?: 'consumpt
     await syncRecurringServicePeriodsForContractLine(trx, { tenant, contractLineId: lineId, sourceRunPrefix: 'test' });
     await syncPrepaidBlockIssuancesForContractLine(trx, tenant, lineId);
   });
-  return { clientName, clientContractId, lineId };
+}
+
+/** A second Fixed line on the same contract, billed on the same schedule. */
+async function siblingOf({ clientName, clientContractId, lineId }: Line): Promise<Line> {
+  const [service] = await createSeatCatalog(db, tenant, [{ name: 'Sibling service', rateCents: 5_000 }]);
+  const siblingId = uuidv4();
+  const line = await table('contract_lines').where({ contract_line_id: lineId }).first();
+  await table('contract_lines').insert({
+    tenant, contract_line_id: siblingId, contract_id: line.contract_id, contract_line_name: 'The other line',
+    contract_line_type: 'Fixed', custom_rate: 5_000, billing_frequency: 'monthly', billing_timing: 'advance',
+    cadence_owner: line.cadence_owner, is_active: true,
+  });
+  await scheduleLine(siblingId, service.serviceId);
+  return { clientName, clientContractId, lineId: siblingId };
 }
 
 async function dueWork({ clientName }: Line): Promise<any[]> {
@@ -207,10 +226,17 @@ describe('billing after a contract line is removed', () => {
     }, TIMEOUT);
   });
 
-  describe('activation endpoint', () => {
-    const activate = (line: Line, is_active: boolean) =>
-      new ContractLineService().setPlanActivation(line.lineId, { is_active, reason: 'test' } as any, context());
+  type Activation = (line: Line, is_active: boolean) => Promise<unknown>;
+  const activations: Array<[string, Activation]> = [
+    ['PUT /activation', ({ lineId }, is_active) =>
+      new ContractLineService().setPlanActivation(lineId, { is_active, reason: 'test' } as any, context())],
+    ['PUT', ({ lineId }, is_active) => new ContractLineService().updatePlan(lineId, { is_active } as any, context())],
+    ['service update', ({ lineId }, is_active) => new ContractLineService().update(lineId, { is_active }, context())],
+    ['bulk PUT', ({ lineId }, is_active) => new ContractLineService().bulkUpdateContractLines(
+      { plans: [{ contract_line_id: lineId, data: { is_active } }] } as any, context())],
+  ];
 
+  describe.each(activations)('switching the line off and on through %s', (_name, activate) => {
     it.each(['client', 'contract'] as const)('bills a removed %s-schedule line again once it is reactivated', async (cadenceOwner) => {
       const line = await billedLine(cadenceOwner);
       const before = (await dueWork(line)).map((candidate) => candidate.windowStart).sort();
@@ -224,11 +250,20 @@ describe('billing after a contract line is removed', () => {
       expect(await dueWork(line)).toEqual([]);
     }, TIMEOUT);
 
-    it('refuses a caller outside the client scope', async () => {
+    it('invoices the reactivated line together with a line that was never touched', async () => {
       const line = await billedLine('client');
-      access.permitted = false;
-      await expect(activate(line, false).finally(() => { access.permitted = true; })).rejects.toThrow(/client scope/);
-      expect(await isActive(line)).toBe(true);
+      const sibling = await siblingOf(line);
+      const states = await periodStates(sibling);
+      await removals[0][1](line);
+      expect(await periodStates(sibling)).toEqual(states);
+
+      await activate(line, true);
+
+      const [first] = (await dueWork(line)).sort((a, b) => a.windowStart.localeCompare(b.windowStart));
+      expect(first.members).toHaveLength(2);
+      expect(await generate(first)).toMatchObject({ invoicesCreated: 1, failures: [] });
+      expect(await periodStates(line)).toContain('billed');
+      expect(await periodStates(sibling)).toContain('billed');
     }, TIMEOUT);
 
     it.each(['contract_start', 'renewal', 'expiry'])('puts back the scheduled %s block', async (trigger_kind) => {
@@ -245,4 +280,35 @@ describe('billing after a contract line is removed', () => {
       ]);
     }, TIMEOUT);
   });
+
+  it('PUT /activation refuses a caller outside the client scope', async () => {
+    const line = await billedLine('client');
+    access.permitted = false;
+    await expect(activations[0][1](line, false).finally(() => { access.permitted = true; })).rejects.toThrow(/client scope/);
+    expect(await isActive(line)).toBe(true);
+  }, TIMEOUT);
+
+  it('an update that does not change is_active leaves the schedule as it is', async () => {
+    const line = await billedLine('client');
+    const periods = () => table('recurring_service_periods').where({ obligation_id: line.lineId }).orderBy('record_id');
+    const before = await periods();
+    await new ContractLineService().updatePlan(line.lineId, { contract_line_name: 'Renamed', is_active: true } as any, context());
+    expect(await periods()).toEqual(before);
+  }, TIMEOUT);
+
+  // These actions cannot schedule billing, so a reactivated line would be active and never invoiced.
+  it.each([
+    ['updateClientContractLine', updateClientContractLine],
+    ['editClientContractLine', editClientContractLine],
+  ])('%s retires the billing of a line it switches off and refuses to switch it on again', async (_name, mutate) => {
+    const line = await billedLine('client', 'consumption');
+    const id = `contract-${line.clientContractId}-${line.lineId}`;
+    expect(await mutate(id, { is_active: true } as any)).toBeUndefined();
+    expect(await mutate(id, { is_active: false } as any)).toBeUndefined();
+    expect(await dueWork(line)).toEqual([]);
+    expect(await issuances(line)).toMatchObject([{ status: 'cancelled' }]);
+
+    expect(await mutate(id, { is_active: true } as any)).toEqual({ actionError: expect.stringContaining('Cannot reactivate') });
+    expect(await isActive(line)).toBe(false);
+  }, TIMEOUT);
 });

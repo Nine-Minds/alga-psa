@@ -53940,7 +53940,8 @@ paths:
         accepted and silently ignored by the billing engine. A request that
         repeats the stored values of an existing divergent line, or that changes
         unrelated fields, still succeeds and leaves billing_frequency untouched.
-        Requires billing:update.
+        Changing is_active updates the invoicing schedule the same way as PUT
+        /api/v1/contract-lines/{id}/activation. Requires billing:update.
       tags:
         - Contract Lines
       security:
@@ -55394,8 +55395,10 @@ paths:
   /api/v1/contract-lines/{id}/activation:
     put:
       summary: Set contract line activation
-      description: Activates or deactivates a contract line. Deactivation can require
-        a reason when plan is in use. Requires billing:update.
+      description: Activates or deactivates a contract line. Deactivating cancels its
+        uninvoiced service periods and its scheduled prepaid block; activating
+        schedules them again. Deactivation can require a reason when plan is in
+        use. Requires billing:update.
       tags:
         - Contract Lines
       security:

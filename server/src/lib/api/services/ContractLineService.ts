@@ -770,7 +770,9 @@ export class ContractLineService extends BaseService<IContractLine> {
   ): Promise<void> {
     // Match the line editor: pricing edits and confirmation of the ignored
     // client-cadence frequency label leave the persisted ledger untouched.
+    // Switching the line off cancels its schedule and switching it on restores it.
     const periodShapeChanged =
+      (before.is_active !== false) !== (after.is_active !== false) ||
       before.billing_timing !== after.billing_timing ||
       resolveCadenceOwner(before.cadence_owner) !== resolveCadenceOwner(after.cadence_owner) ||
       (before.billing_frequency !== after.billing_frequency && after.cadence_owner === 'contract') ||

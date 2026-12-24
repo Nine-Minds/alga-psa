@@ -453,7 +453,8 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
       + 'than the owning client billing cycle — or switches cadence_owner to `client` while a divergent frequency '
       + 'is stored — is refused with 400 `CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED`. Previously such a value was accepted '
       + 'and silently ignored by the billing engine. A request that repeats the stored values of an existing '
-      + 'divergent line, or that changes unrelated fields, still succeeds and leaves billing_frequency untouched. Requires billing:update.',
+      + 'divergent line, or that changes unrelated fields, still succeeds and leaves billing_frequency untouched. '
+      + 'Changing is_active updates the invoicing schedule the same way as PUT /api/v1/contract-lines/{id}/activation. Requires billing:update.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: { params: ContractLineIdParam, body: { schema: UpdateContractLineBody } },
@@ -700,7 +701,7 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
     method: 'put',
     path: '/api/v1/contract-lines/{id}/activation',
     summary: 'Set contract line activation',
-    description: 'Activates or deactivates a contract line. Deactivation can require a reason when plan is in use. Requires billing:update.',
+    description: 'Activates or deactivates a contract line. Deactivating cancels its uninvoiced service periods and its scheduled prepaid block; activating schedules them again. Deactivation can require a reason when plan is in use. Requires billing:update.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: { params: ContractLineIdParam, body: { schema: ActivationBody } },

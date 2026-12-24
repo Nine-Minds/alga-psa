@@ -72,6 +72,7 @@ function clientContractLineActionErrorFrom(error: unknown): ActionMessageError |
       message.includes('Cannot replace contract line assignment after it has authoritative recurring detail periods') ||
       message.includes('Cannot deactivate contract line assignment before') ||
       message.includes('Cannot deactivate contract line assignment while') ||
+      message.includes('Cannot reactivate contract line assignment here') ||
       message.includes('Cannot set end date to')
     ) {
       return actionError(message);
@@ -368,6 +369,28 @@ async function needsLineDeactivation(
 }
 
 /**
+ * Deactivating a line cancels its service periods and scheduled prepaid block. Only
+ * the billing package can schedule them again, and clients must not depend on it, so a
+ * line switched on here would be active and never invoiced.
+ */
+async function assertNotReactivated(
+  trx: Knex.Transaction,
+  tenant: string,
+  contractLineId: string,
+  updates: Partial<IClientContractLine>,
+): Promise<void> {
+  if (!updates.is_active) return;
+  const line = await tenantDb(trx, tenant).table('contract_lines')
+    .where({ contract_line_id: contractLineId })
+    .first('is_active');
+  if (line?.is_active === false) {
+    throw new Error(
+      'Cannot reactivate contract line assignment here: its invoicing schedule was cancelled when it was deactivated. Add the line to the contract again instead.'
+    );
+  }
+}
+
+/**
  * The owning client's cycle, authorized first. A caller narrowed to a portfolio
  * must not learn a hidden client's schedule from the frequency refusal that
  * quotes it. Callers hold the billing lock, because the contract wizard can
@@ -507,6 +530,7 @@ export const updateClientContractLine = withAuth(async (
       // An invoice run can bill this line until the lock is held.
       await lockTenantBilling(trx, tenant);
       await assertContractLineClientScope(trx, tenant, _user, identity.contractLineId);
+      await assertNotReactivated(trx, tenant, identity.contractLineId, updates);
       const latestInvoicedPeriodEnd = await getLatestAuthoritativeRecurringPeriodEndDate(trx, tenant, identity);
       assertContractLineMutationAllowed(latestInvoicedPeriodEnd, identity.contractLineId, updates);
       await assertSharedHeaderMutationIsExplicit(trx, tenant, identity);
@@ -778,6 +802,7 @@ export const editClientContractLine = withAuth(async (
       // An invoice run can bill this line until the lock is held.
       await lockTenantBilling(trx, tenant);
       await assertContractLineClientScope(trx, tenant, _user, identity.contractLineId);
+      await assertNotReactivated(trx, tenant, identity.contractLineId, updates);
       const latestInvoicedPeriodEnd = await getLatestAuthoritativeRecurringPeriodEndDate(trx, tenant, identity);
       assertContractLineMutationAllowed(latestInvoicedPeriodEnd, identity.contractLineId, updates);
       await assertSharedHeaderMutationIsExplicit(trx, tenant, identity);
