@@ -187,7 +187,7 @@ function eligibleLinesQuery(
   db.tenantJoin(query, 'contract_lines as cl', 'cl.contract_id', 'c.contract_id');
   db.tenantJoin(query, 'contract_line_services as cls', 'cls.contract_line_id', 'cl.contract_line_id');
   return query
-    .where({ 'cc.client_id': clientId, 'cc.is_active': true, 'cls.service_id': serviceId })
+    .where({ 'cc.client_id': clientId, 'cc.is_active': true, 'cl.is_active': true, 'cls.service_id': serviceId })
     .where('cc.start_date', '<=', workDate)
     .where(function (this: Knex.QueryBuilder) {
       this.whereNull('cc.end_date').orWhere('cc.end_date', '>=', workDate);
@@ -212,7 +212,7 @@ export async function getEligibleContractLineIdsForServiceAtDate(
 
 /**
  * The one definition of "a contract line covers a service": client_contracts
- * (client, is_active) → contracts → contract_lines → contract_line_services,
+ * (client, is_active) → contracts → contract_lines (is_active) → contract_line_services,
  * where the client_contracts date range overlaps [from, to]. With from = to =
  * a work date this is the point-in-time predicate the burn uses. Do not add
  * extra status filters here for one caller; that would fork the rule.
@@ -227,7 +227,7 @@ function coveringContractLinesQuery(
   db.tenantJoin(query, 'contracts as c', 'c.contract_id', 'cc.contract_id');
   db.tenantJoin(query, 'contract_lines as cl', 'cl.contract_id', 'c.contract_id');
   db.tenantJoin(query, 'contract_line_services as cls', 'cls.contract_line_id', 'cl.contract_line_id');
-  query.where({ 'cc.client_id': clientId, 'cc.is_active': true });
+  query.where({ 'cc.client_id': clientId, 'cc.is_active': true, 'cl.is_active': true });
   if (serviceIds) {
     query.whereIn('cls.service_id', serviceIds);
   }

@@ -1321,6 +1321,7 @@ export const getCurrentUsage = withAuth(async (user, { tenant }): Promise<Client
         .where({
           'cc.client_id': clientId,
           'cc.is_active': true,
+          'cl.is_active': true,
         });
       scopedDb.tenantJoin(servicesQuery, 'contract_line_services', 'service_catalog.service_id', 'contract_line_services.service_id');
       scopedDb.tenantJoin(servicesQuery, 'contract_lines as cl', 'contract_line_services.contract_line_id', 'cl.contract_line_id');

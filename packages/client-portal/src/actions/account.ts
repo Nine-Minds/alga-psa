@@ -635,7 +635,8 @@ export const getActiveServices = withAuth(async (user, { tenant }): Promise<Serv
     return await servicesQuery
       .where({
         'cc.client_id': clientId,
-        'cc.is_active': true
+        'cc.is_active': true,
+        'cl.is_active': true
       })
       .whereIn('cl.contract_line_type', ['Fixed', 'Hourly', 'Usage'])
       .andWhere('cc.start_date', '<=', now)
@@ -805,6 +806,7 @@ export const getServiceUpgrades = withAuth(async (user, { tenant }, serviceId: s
         'ps.service_id': serviceId,
         'cc.client_id': clientId,
         'cc.is_active': true,
+        'cl.is_active': true,
       })
       .first();
   });

@@ -623,6 +623,7 @@ async function determineDefaultContractLineForWorkflow(params: {
     .where({
       'client_contracts.client_id': clientId,
       'client_contracts.is_active': true,
+      'contract_lines.is_active': true,
       'contract_line_services.service_id': serviceId,
     })
     .where(function withinRange(this: Knex.QueryBuilder) {
