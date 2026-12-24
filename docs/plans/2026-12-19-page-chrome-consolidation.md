@@ -804,3 +804,39 @@ capitalisation separately. German nouns and nominalised verbs keep capitals.
 Portuguese still refers to Tanium as “Tânio” in the asset vitals panel and
 Teams as “Equipes” in the tab title. The portal sign-in link reads “Acesse o
 portal entrar”. These translations need a wording review separate from casing.
+
+## UI tightening
+
+Follow-up series: controls and gaps in the MSP app are too large for the amount of
+data on a screen. The rules and values are in
+[Sizes and spacing](../ui/design_guidelines.md#sizes-and-spacing).
+
+| Card | Scope | Status |
+|---|---|---|
+| 1 | Named sizes and spacing steps, shared controls read them, and five screens reworked: ticket list, ticket page, client list, billing settings, Add client dialog | Implemented |
+| 2–5 | Remaining screens, and the burn-down of sizes that screens set themselves | Planned |
+
+### Chosen values
+
+- Spacing follows how closely two things belong together. In the compact set that is 4
+  inside a pair, 8 from a row to what it heads, 12 between fields and between blocks.
+- Compact controls are 32 px, comfortable ones 36 px. Touch screens get 40 px in both.
+- Settings sections put the title and description at the left and the controls at the
+  right.
+- The compact set is scoped to the reworked pages. Applied everywhere, it would put
+  smaller controls into the old gaps and make those pages look emptier. The list is in
+  `packages/ui/src/lib/uiDensity.ts`.
+
+### Visible mismatches left
+
+| What | Where |
+|---|---|
+| MSP pages outside the five keep their own gaps and the comfortable set | Every other `/msp` page |
+| About 360 buttons set their own height | Across the packages |
+| 300 to 400 shared controls and cards set their own padding | Across the packages |
+| About 100 sizes set by a screen have no effect, before and after this card | `Input`, `TextArea`, `Card` parts, `TreeSelect`, `CustomTabs`: the shared class wins |
+| Fields fixed at 38 px with `h-[38px]` | `MspClientTickets`, `MspContactTickets`, client portal `TicketList`, `ClientContactsList`, `OverallInteractionsFeed`, `ContractReports`, `WorkflowEventList`, `SlaPolicyForm`, `TicketSelect` |
+| Raw `<button>` and `<input>` elements don't read the variables | The `ui-raw-button` entries in the chrome baseline |
+| The heading stands above the content, not beside it | Cost rates tab: its tables need the width |
+| Old section layout | Price books and pricing policies tabs in billing settings |
+| Own control sizes | Extension iframes |

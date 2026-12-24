@@ -28,6 +28,10 @@ import { Switch } from '@alga-psa/ui/components/Switch';
 import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
 // CustomSelect
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+// DatePicker
+import { DatePicker } from '@alga-psa/ui/components/DatePicker';
+// SettingsSection
+import { SettingsField, SettingsSection, SettingsSections, SettingsSwitchField } from '@alga-psa/ui/components/SettingsSection';
 // Tabs
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@alga-psa/ui/components/Tabs';
 // Separator
@@ -84,6 +88,53 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
+/** The shared controls in one set of sizes. The wrapper's attribute picks the set, as `<html>` does for a page. */
+function DensitySample({ density }: { density: 'compact' | 'comfortable' }) {
+  const id = `density-${density}`;
+  const [tab, setTab] = useState('first');
+  return (
+    <div
+      data-ui-density={density}
+      className="min-w-0 space-y-block rounded-lg border border-[rgb(var(--color-border-200))] px-page-edge pb-page-edge pt-page-top"
+    >
+      <h3 className="text-sm font-semibold text-[rgb(var(--color-text-800))]">{density}</h3>
+      <div className="flex flex-wrap items-center gap-toolbar">
+        <Button id={`${id}-default`}>Default</Button>
+        <Button id={`${id}-sm`} size="sm" variant="outline">Small</Button>
+        <Button id={`${id}-xs`} size="xs" variant="outline">Extra small</Button>
+        <Button id={`${id}-lg`} size="lg" variant="outline">Large</Button>
+      </div>
+      <Tabs value={tab} onValueChange={setTab}>
+        <TabsList>
+          <TabsTrigger value="first">First tab</TabsTrigger>
+          <TabsTrigger value="second">Second tab</TabsTrigger>
+        </TabsList>
+      </Tabs>
+      <SettingsSections>
+        <SettingsSection title="Section title" description="The description stands at the left when the card is wide enough.">
+          <SettingsField label="Text field" htmlFor={`${id}-input`} help="Help text">
+            <Input id={`${id}-input`} placeholder="Text" containerClassName="mb-0" />
+          </SettingsField>
+          <SettingsField label="Select">
+            <CustomSelect
+              id={`${id}-select`}
+              value="one"
+              onValueChange={() => {}}
+              options={[{ value: 'one', label: 'Option one' }, { value: 'two', label: 'Option two' }]}
+            />
+          </SettingsField>
+          <SettingsField label="Date field" htmlFor={`${id}-date`}>
+            <DatePicker id={`${id}-date`} value={undefined} onChange={() => {}} />
+          </SettingsField>
+          <SettingsSwitchField id={`${id}-switch`} checked onCheckedChange={() => {}} label="Switch" help="Help text" />
+        </SettingsSection>
+      </SettingsSections>
+      <BentoTile id={`${id}-tile`} title="Tile" icon={<Package className="h-4 w-4" />}>
+        <p className="text-sm">Tile content</p>
+      </BentoTile>
+    </div>
+  );
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Contrast review
@@ -1528,6 +1579,13 @@ export default function ComponentShowcasePage() {
           <div>
             <div className="text-xs uppercase tracking-wide text-[rgb(var(--color-text-500))] mb-2">TaskFormSkeleton</div>
             <TaskFormSkeleton />
+          </div>
+        </Section>
+
+        <Section title="Sizes and spacing">
+          <div className="grid items-start gap-6 lg:grid-cols-2">
+            <DensitySample density="compact" />
+            <DensitySample density="comfortable" />
           </div>
         </Section>
 

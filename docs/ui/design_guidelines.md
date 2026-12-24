@@ -10,8 +10,9 @@ structure use those tokens.
 ## Principles
 
 1. **One surface, one density.** A card ("tile") is a compact, self-contained
-   unit: `p-4` padding, small type, quiet meta text. Don't mix full-page
-   density (`p-6`, `text-xl` headings) into tile contexts.
+   unit: `p-tile` padding, small type, quiet meta text. Don't mix full-page
+   density (`p-card`, `text-xl` headings) into tile contexts. Sizes and gaps come
+   from the named steps in [Sizes and spacing](#sizes-and-spacing).
 2. **Tokens only.** All colors via `rgb(var(--color-*))` or semantic Tailwind
    tokens (see theming.md). No raw hex, no `text-gray-*` in new code.
 3. **Truncate, never overflow.** Every flex row that carries text needs
@@ -19,6 +20,107 @@ structure use those tokens.
    Horizontal scrolling inside a card is a defect.
 4. **Fail visible.** Loading = pulse skeleton; error = red boxed message;
    empty = quiet sentence with an action. Never a blank card.
+
+## Sizes and spacing
+
+Control heights, button padding and the gaps between things are named steps. The
+values are CSS variables in `server/src/app/globals.css`, the names are listed in
+`packages/ui/src/lib/uiSizes.ts`, and Tailwind and the class merger both read that
+list. A live sample of both sets is at `/msp/test/ui-kit`, "Sizes and spacing".
+
+**Two sets.** `data-ui-density` picks one: `compact` for the MSP app, `comfortable`
+for everything else. The attribute works on `<html>` and on any element inside it.
+
+| Surface | Set |
+|---|---|
+| Ticket list, ticket page, client list, billing settings | `compact` |
+| Top bar and sidebar of the MSP app | `compact` |
+| Other MSP pages, until their own gaps are reworked | `comfortable` |
+| Client portal, sign-in, quote, payment, survey and share pages, Teams | `comfortable` |
+| Dialogs and drawers | `comfortable`, unless the content is reworked: `<Dialog density="compact">` |
+| Extension iframes | neither, they have their own styles |
+
+`packages/ui/src/lib/uiDensity.ts` holds the list of compact pages. A page joins it in
+the change that reworks its gaps, not before: smaller controls in unchanged gaps look
+emptier, not tighter.
+
+**Control sizes** in px. On a touch screen (`pointer: coarse`) both sets use the last
+column.
+
+| Size | Classes | Compact | Comfortable | Touch |
+|---|---|---|---|---|
+| Default: buttons, fields, selects, pickers | `h-control` | 32 | 36 | 40 |
+| `sm` | `h-control-sm` | 32 | 36 | 40 |
+| `xs` | `h-control-xs` | 24 | 28 | 32 |
+| `lg` | `h-control-lg` | 40 | 44 | 44 |
+| Button side padding | `px-control-x` | 12 | 16 | same |
+
+**A screen picks a step, never a number.** Use the control's `size` prop. Don't set
+`h-*`, `min-h-*`, `p-*` or `text-*` on a shared control to change its size. If no step
+fits, change the shared control or add a step.
+
+### Spacing rules
+
+The closer two things belong together, the closer they stand. Nothing is scaled by a
+factor: find the relation in this table and use its step.
+
+| Relation | Step | Compact | Comfortable |
+|---|---|---|---|
+| Page content to the edge of the window | `page-edge` | 12 | 24 |
+| Top bar to the first row | `page-top` | 8 | 24 |
+| First row (title, actions) to what it heads | `page-head` | 8 | 24 |
+| Any other row to what it heads, such as tabs to their content | `head` | 8 | 16 |
+| Block to block: sections, cards, tiles | `block` | 12 | 24 |
+| Group label to the card under it | `group-label` | 4 | 8 |
+| Control to control in a toolbar | `toolbar` | 8 | 8 |
+| Card padding, sides / top and bottom | `p-card` (`card-x`, `card-y`) | 16 / 12 | 24 / 24 |
+| Card heading to the first field | `card-head` | 8 | 24 |
+| Title to its description | `title` | 2 | 6 |
+| Tile padding, sides / top and bottom | `p-tile` (`tile-x`, `tile-y`) | 16 / 12 | 16 / 16 |
+| Tile heading to its content | `tile-head` | 6 | 8 |
+| Text to a dividing line | `line` | 6 | 12 |
+| Fact line to fact line | `fact` | 4 | 6 |
+| Field to field | `field` | 12 | 16 |
+| Label to its field | `label` | 4 | 4 |
+| Field to its help text | `help` | 4 | 8 |
+| Dialog padding, sides / top and bottom | `dialog-x`, `dialog-y` | 16 / 12 | 24 / 24 |
+| List row, above and below its text | `list-row` | 8 | 12 |
+| Comment author to the text | `comment-name` | 4 | 8 |
+| Comment to comment | `comment` | 12 | 20 |
+| Top bar height | `min-h-topbar` | 49 (55 allowed) | 65 |
+| Side menu, one entry to the next: entry 36 and 4 between | `h-nav-item` | 40 | 44 |
+
+The top bar and side menu values were decided by the operator on 2026-12-24. The search
+field and the collapsed menu follow the same entry height, and the logo row is as tall as
+the top bar. The client portal has its own shell and doesn't use these two.
+
+A step is a normal Tailwind spacing name: `gap-block`, `space-y-field`, `mb-page-head`,
+`px-page-edge`. `p-card`, `p-card-header` and `p-tile` set a whole box.
+
+- Named classes come after the numbered ones in the stylesheet. In a component that
+  joins its classes as text, `h-control` therefore beats a caller's `h-8`.
+- `space-y-*` outranks a margin on a child. A child that needs another gap takes the
+  important form, such as `!mt-line`.
+- A line between two things needs the `line` step on both sides. Where the gap already
+  separates them, leave the line out.
+
+**Settings pages** use `SettingsSections`, `SettingsSection` and `SettingsField` from
+`@alga-psa/ui/components/SettingsSection`: title and description at the left, controls
+at the right, stacked when the card is under 900 px wide.
+
+```tsx
+<SettingsSections>
+  <SettingsSection title={t('currency.title')} description={t('currency.description')}>
+    <SettingsField label={t('currency.label')} htmlFor="default-currency" help={t('currency.help')}>
+      <CustomSelect id="default-currency" … />
+    </SettingsField>
+  </SettingsSection>
+</SettingsSections>
+```
+
+`SettingsSwitchField` puts a switch beside its label. `SettingsPart` starts a second
+subject inside a section, under a line. Tables that need the full width stay outside
+the two columns.
 
 ## Typography scale
 
@@ -48,8 +150,8 @@ Notes:
 ## Composition patterns
 
 **Tile surface** (see `BentoTile.tsx`):
-`rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4 flex flex-col min-w-0`.
-Header = icon + title + optional right-edge action slot (`ml-auto`), `mb-2`.
+`rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile flex flex-col min-w-0`.
+Header = icon + title + optional right-edge action slot (`ml-auto`), `mb-tile-head`.
 
 **Header action slot.** Exactly one compact control: a count chip, a
 `h-6 w-6 p-0` ghost icon button (`＋`), or a "View all" text link. Full-size
@@ -358,7 +460,7 @@ node tools/i18n/sentence-case.cjs --check
 
 ## Checklist for a new tile/panel
 
-- [ ] Uses `BentoTile` (or matches its surface exactly) with `p-4`, `min-w-0`
+- [ ] Uses `BentoTile` (or matches its surface exactly) with `p-tile`, `min-w-0`
 - [ ] Title `text-sm font-semibold`, `h-4 w-4` primary icon
 - [ ] Body type from the scale above — nothing larger than `text-sm` except
       hero numerals/timers
