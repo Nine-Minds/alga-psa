@@ -54924,7 +54924,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/projects/{id}/phases/{phaseId}",
     "displayName": "Delete project phase",
     "summary": "Delete project phase",
-    "description": "Deletes phase UUID under project UUID.",
+    "description": "Deletes phase UUID under project UUID together with its tasks and their comments, checklist items, resources, dependencies and ticket links. When time is logged on any of those tasks, nothing is deleted and the request fails with 409.",
     "tags": [
       "Work Management v1"
     ],

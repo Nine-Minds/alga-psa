@@ -106391,7 +106391,7 @@
     "/api/v1/projects/{id}/phases/{phaseId}": {
       "delete": {
         "summary": "Delete project phase",
-        "description": "Deletes phase UUID under project UUID.",
+        "description": "Deletes phase UUID under project UUID together with its tasks and their comments, checklist items, resources, dependencies and ticket links. When time is logged on any of those tasks, nothing is deleted and the request fails with 409.",
         "tags": [
           "Work Management v1"
         ],
@@ -106479,6 +106479,16 @@
           },
           "404": {
             "description": "Target resource not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Time entries are logged on tasks of the phase, so it cannot be deleted. Nothing was changed.",
             "content": {
               "application/json": {
                 "schema": {
