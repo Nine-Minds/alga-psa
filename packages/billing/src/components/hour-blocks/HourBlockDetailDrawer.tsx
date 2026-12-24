@@ -8,6 +8,7 @@ import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { formatCalendarDate, formatCurrencyFromMinorUnits, formatDateOnly } from '@alga-psa/core';
 import type { IHourBlock, IHourBlockAllocation, IHourBlockAuditEntry } from '@alga-psa/types';
 import HourBlockCoverageNotice from './HourBlockCoverageNotice';
+import { HOURS_FORMAT } from './hoursFormat';
 import { getHourBlockDetail } from '@alga-psa/billing/actions/hourBlockActions';
 
 interface HourBlockDetailDrawerProps {
@@ -42,7 +43,7 @@ function auditLabel(t: TranslateFn, entry: IHourBlockAuditEntry): string {
 
 export default function HourBlockDetailDrawer({ block, onClose }: HourBlockDetailDrawerProps) {
   const { t } = useTranslation('msp/hour-blocks');
-  const { locale } = useFormatters();
+  const { locale, formatNumber } = useFormatters();
 
   const [data, setData] = useState<{
     block: IHourBlock;
@@ -112,19 +113,19 @@ export default function HourBlockDetailDrawer({ block, onClose }: HourBlockDetai
               <div className="rounded-md bg-[rgb(var(--color-border-100))] p-3">
                 <p className="text-xs text-[rgb(var(--color-text-500))]">{t('detail.total', { defaultValue: 'Total' })}</p>
                 <p className="mt-1 text-lg font-semibold tabular-nums text-[rgb(var(--color-text-900))]">
-                  {t('detail.hours', { hours: (Number(data.block.total_minutes) / 60).toFixed(1), defaultValue: '{{hours}} hrs' })}
+                  {t('detail.hours', { hours: formatNumber(Number(data.block.total_minutes) / 60, HOURS_FORMAT), defaultValue: '{{hours}} hrs' })}
                 </p>
               </div>
               <div className="rounded-md bg-[rgb(var(--color-border-100))] p-3">
                 <p className="text-xs text-[rgb(var(--color-text-500))]">{t('detail.remaining', { defaultValue: 'Remaining' })}</p>
                 <p className="mt-1 text-lg font-semibold tabular-nums text-[rgb(var(--color-text-900))]">
-                  {t('detail.hours', { hours: remainingHours.toFixed(1), defaultValue: '{{hours}} hrs' })}
+                  {t('detail.hours', { hours: formatNumber(remainingHours, HOURS_FORMAT), defaultValue: '{{hours}} hrs' })}
                 </p>
               </div>
               <div className="rounded-md bg-[rgb(var(--color-border-100))] p-3">
                 <p className="text-xs text-[rgb(var(--color-text-500))]">{t('detail.used', { defaultValue: 'Used' })}</p>
                 <p className="mt-1 text-lg font-semibold tabular-nums text-[rgb(var(--color-text-900))]">
-                  {t('detail.hours', { hours: usedHours.toFixed(1), defaultValue: '{{hours}} hrs' })}
+                  {t('detail.hours', { hours: formatNumber(usedHours, HOURS_FORMAT), defaultValue: '{{hours}} hrs' })}
                 </p>
               </div>
             </div>
@@ -191,7 +192,7 @@ export default function HourBlockDetailDrawer({ block, onClose }: HourBlockDetai
                     <li key={allocation.allocation_id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
                       <div className="min-w-0">
                         <p className="truncate font-medium text-[rgb(var(--color-text-900))]">
-                          {t('detail.hours', { hours: (allocation.minutes / 60).toFixed(1), defaultValue: '{{hours}} hrs' })}
+                          {t('detail.hours', { hours: formatNumber(allocation.minutes / 60, HOURS_FORMAT), defaultValue: '{{hours}} hrs' })}
                         </p>
                         <p className="truncate text-xs text-[rgb(var(--color-text-500))]">
                           {allocation.user_name ?? ''}{allocation.entry_date ? ` · ${formatCalendarDate(allocation.entry_date) ?? ''}` : ''}

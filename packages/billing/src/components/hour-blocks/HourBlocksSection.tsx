@@ -27,6 +27,7 @@ import VoidHourBlockDialog from './VoidHourBlockDialog';
 import ManuallyExpireHourBlockDialog from './ManuallyExpireHourBlockDialog';
 import HourBlockCoverageNotice from './HourBlockCoverageNotice';
 import HourBlockDetailDrawer from './HourBlockDetailDrawer';
+import { HOURS_FORMAT } from './hoursFormat';
 
 const EXPIRING_SOON_DAYS = 7;
 
@@ -67,7 +68,7 @@ function getStatusBadge(t: TranslateFn, block: IHourBlock) {
 
 export default function HourBlocksSection({ clientId, currencyCode = 'USD' }: HourBlocksSectionProps) {
   const { t } = useTranslation('msp/hour-blocks');
-  const { locale } = useFormatters();
+  const { locale, formatNumber } = useFormatters();
 
   const [blocks, setBlocks] = useState<IHourBlock[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -131,7 +132,7 @@ export default function HourBlocksSection({ clientId, currencyCode = 'USD' }: Ho
         return (
           <div className="flex flex-col items-end gap-1">
             <span className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
-              {t('columns.remainingOfTotal', { remaining: (remaining / 60).toFixed(1), total: (total / 60).toFixed(1), defaultValue: '{{remaining}} / {{total}} hrs' })}
+              {t('columns.remainingOfTotal', { remaining: formatNumber(remaining / 60, HOURS_FORMAT), total: formatNumber(total / 60, HOURS_FORMAT), defaultValue: '{{remaining}} / {{total}} hrs' })}
             </span>
             <div className="h-1.5 w-24 rounded-full bg-[rgb(var(--color-border-100))]">
               <div
