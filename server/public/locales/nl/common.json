@@ -358,7 +358,7 @@
         "addressLine3": "Adresregel 3",
         "city": "Stad",
         "cityHelper": "Naam van de stad (verplicht)",
-        "stateProvince": "Staat/Provincie",
+        "stateProvince": "Staat/provincie",
         "stateProvinceHelper": "Naam van de staat of provincie",
         "postalCode": "Postcode",
         "postalCodeHelper": "Postcode of ZIP",
@@ -990,7 +990,7 @@
   },
   "tickets": {
     "responseSource": {
-      "clientPortal": "Ontvangen via Klantenportaal",
+      "clientPortal": "Ontvangen via klantenportaal",
       "inboundEmail": "Ontvangen via e-mail"
     },
     "origin": {

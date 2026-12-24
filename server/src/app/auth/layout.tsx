@@ -12,7 +12,7 @@ export async function generateMetadata(): Promise<Metadata> {
       // '%s' is Next's own slot for the child route's title, not an i18next
       // placeholder — it passes through translation untouched.
       template: '%s | AlgaPSA',
-      default: t('auth.layout.defaultTitle', { defaultValue: 'Sign In | AlgaPSA' }),
+      default: t('auth.layout.defaultTitle', { defaultValue: 'Sign in | AlgaPSA' }),
     },
   };
 }

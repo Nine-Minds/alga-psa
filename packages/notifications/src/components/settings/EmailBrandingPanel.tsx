@@ -431,7 +431,7 @@ export function EmailBrandingPanel({
                   )
                 ) : (
                   <p className="text-xs text-gray-500">
-                    {t('notifications.emailBranding.enterprise.noLogo', 'Upload a logo in Settings → Client Portal → Branding to use it here.')}
+                    {t('notifications.emailBranding.enterprise.noLogo', 'Upload a logo in Settings → Client portal → Branding to use it here.')}
                   </p>
                 )}
 

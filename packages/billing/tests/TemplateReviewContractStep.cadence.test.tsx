@@ -74,7 +74,7 @@ describe('template review frequency qualification', () => {
 
   it('shows the client schedule instead of the ignored authored quarterly frequency', () => {
     const { container } = renderStep(emptyPrepaidBlockDraft());
-    const label = Array.from(container.querySelectorAll('span')).find((node) => node.textContent === 'Billing Frequency');
+    const label = Array.from(container.querySelectorAll('span')).find((node) => node.textContent === 'Billing frequency');
     expect(label?.parentElement).toHaveTextContent('Client billing schedule');
     expect(label?.parentElement).not.toHaveTextContent('quarterly');
     expect(container.querySelector('[data-automation-id="template-frequency-guidance"]')).toHaveTextContent("follow that client's billing cycle instead");
@@ -82,7 +82,7 @@ describe('template review frequency qualification', () => {
 
   it('retains quarterly for contract cadence with an explicit qualification', () => {
     const { container } = renderStep(emptyPrepaidBlockDraft(), 'contract');
-    const label = Array.from(container.querySelectorAll('span')).find((node) => node.textContent === 'Billing Frequency');
+    const label = Array.from(container.querySelectorAll('span')).find((node) => node.textContent === 'Billing frequency');
     expect(label?.parentElement).toHaveTextContent('quarterly');
     expect(container.querySelector('[data-automation-id="template-frequency-guidance"]')).toHaveTextContent("Applies when lines bill on the contract's own cadence.");
   });

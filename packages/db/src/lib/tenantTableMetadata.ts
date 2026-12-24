@@ -326,6 +326,7 @@ export const tenantTableMetadata: Record<string, TenantTableScope> = {
   entra_managed_tenant_user_filters: { scope: 'tenant' },
   entra_client_tenant_mappings: { scope: 'tenant' },
   entra_contact_link_transitions: { scope: 'tenant' },
+  entra_legacy_co_managed_seat_reviews: { scope: 'tenant' },
   entra_transition_pending_effects: { scope: 'tenant' },
   entra_contact_links: { scope: 'tenant' },
   entra_contact_reconciliation_queue: { scope: 'tenant' },

@@ -7,7 +7,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
 
   return {
-    title: t('msp.knowledgeBase.review.title', { defaultValue: 'Knowledge Base Review' }),
+    title: t('msp.knowledgeBase.review.title', { defaultValue: 'Knowledge base review' }),
   };
 }
 

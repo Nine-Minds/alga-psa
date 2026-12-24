@@ -253,9 +253,9 @@ export interface ListRetryableDeliveriesOptions {
 /**
  * `retrying` rows are still inside the automatic backoff schedule and
  * `pending`/`delivered` rows have nothing to retry, so only terminal failures
- * are retry candidates.
+ * and deliveries given up while waiting are retry candidates.
  */
-const RETRYABLE_DELIVERY_STATUSES = ['failed', 'abandoned'] as const;
+const RETRYABLE_DELIVERY_STATUSES = ['failed', 'abandoned', 'wait_expired'] as const;
 
 function mapWebhookRow(row: any): WebhookRecord {
   return {

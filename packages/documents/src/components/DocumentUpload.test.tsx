@@ -103,7 +103,7 @@ describe('DocumentUpload outcome feedback', () => {
   });
 
   const settle = () =>
-    waitFor(() => expect(screen.getByRole('button', { name: /Browse Files/i })).not.toBeDisabled());
+    waitFor(() => expect(screen.getByRole('button', { name: /Browse files/i })).not.toBeDisabled());
 
   it('says the file type is not allowed, with one failure announcement', async () => {
     uploadMock.mockRejectedValueOnce(refuse('typeNotAllowed', 'File type not allowed'));

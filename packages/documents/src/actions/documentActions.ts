@@ -1496,7 +1496,7 @@ export const getDocumentPreview = withAuth(async (
         return {
           success: true,
           previewImage: base64Image,
-          content: 'Cached Preview'
+          content: 'Cached preview'
         };
       }
     }
@@ -1524,7 +1524,7 @@ export const getDocumentPreview = withAuth(async (
           return {
             success: true,
             previewImage: base64Image,
-            content: `Cached Preview (${document.document_name || 'document'})`
+            content: `Cached preview (${document.document_name || 'document'})`
           };
         }
       } catch (cacheError) {

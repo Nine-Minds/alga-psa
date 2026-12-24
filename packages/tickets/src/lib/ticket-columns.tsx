@@ -226,8 +226,8 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
 
   // Internal (MSP) response-state wording for the status-cell badge.
   const responseLabels = {
-    awaitingClient: t('responseState.awaitingClient', 'Awaiting Client'),
-    awaitingInternal: t('responseState.awaitingInternal', 'Awaiting Internal'),
+    awaitingClient: t('responseState.awaitingClient', 'Awaiting client'),
+    awaitingInternal: t('responseState.awaitingInternal', 'Awaiting internal'),
     awaitingClientTooltip: t('responseState.awaitingClientTooltip', 'Waiting for client to respond'),
     awaitingInternalTooltip: t('responseState.awaitingInternalTooltip', 'Client has responded, waiting for internal action'),
   };
@@ -383,7 +383,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
                 style={{ backgroundColor: `rgb(${hue} / 0.14)`, borderColor: `rgb(${hue} / 0.30)` }}
               >
                 <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: `rgb(${hue})` }} />
-                <span className="overflow-hidden text-ellipsis">{value || t('fields.noStatus', 'No Status')}</span>
+                <span className="overflow-hidden text-ellipsis">{value || t('fields.noStatus', 'No status')}</span>
               </span>
               {/* Response state degrades with the column width: full label → icon
                   → hidden. Thresholds are container queries on the status cell. */}
@@ -429,7 +429,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
                 className="h-3.5 w-[3px] shrink-0 rounded-full"
                 style={{ backgroundColor: record.priority_color || '#94a3b8' }}
               />
-              <span className="font-medium text-[rgb(var(--color-text-700))]">{value || t('fields.noPriority', 'No Priority')}</span>
+              <span className="font-medium text-[rgb(var(--color-text-700))]">{value || t('fields.noPriority', 'No priority')}</span>
             </div>
           );
         },
@@ -473,7 +473,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
               imageUrl={record.client_logo_url ?? null}
               tags={record.client_tags}
               maxBadges={2}
-              emptyLabel={t('fields.noClient', 'No Client')}
+              emptyLabel={t('fields.noClient', 'No client')}
               onClick={onClientClick && record.client_id ? () => onClientClick(record.client_id!) : undefined}
               extra={multiClient ? (
                 <span
@@ -536,7 +536,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
     columns.push({
       key: 'assigned_to',
       col: {
-        title: t('fields.assignedTo', 'Assigned To'),
+        title: t('fields.assignedTo', 'Assigned to'),
         dataIndex: 'assigned_to_name',
         width: '8%',
         render: (value: string | null, record: ITicketListItem) => {
@@ -573,7 +573,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
                 <Tooltip
                   content={
                     <div className="text-xs space-y-1.5">
-                      <div className="font-medium text-gray-300 mb-1">{t('info.additionalAgentsTooltip', 'Additional Agents:')}</div>
+                      <div className="font-medium text-gray-300 mb-1">{t('info.additionalAgentsTooltip', 'Additional agents:')}</div>
                       {additionalAgents.map((agent, i) => (
                         <div key={i} className="flex items-center gap-2">
                           <UserAvatar
@@ -611,7 +611,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
     columns.push({
       key: 'due_date',
       col: {
-        title: `${t('fields.dueDate', 'Due Date')} / ${t('fields.sla', 'SLA')}`,
+        title: `${t('fields.dueDate', 'Due date')} / ${t('fields.sla', 'SLA')}`,
         dataIndex: 'due_date',
         width: '9%',
         render: (value: string | null, record: ITicketListItem) => {
@@ -689,7 +689,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
     columns.push({
       key: 'created_by',
       col: {
-        title: t('fields.createdBy', 'Created By'),
+        title: t('fields.createdBy', 'Created by'),
         dataIndex: 'entered_by_name',
         width: '6%',
       }
@@ -701,7 +701,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
     columns.push({
       key: 'last_activity',
       col: {
-        title: t('fields.lastActivity', 'Last Activity'),
+        title: t('fields.lastActivity', 'Last activity'),
         dataIndex: 'latest_activity_at',
         width: '10%',
         render: (value: string | null, record: ITicketListItem) => {

@@ -459,7 +459,7 @@ export function GhostUsageReport({
     <div className={hosted ? 'space-y-5' : 'p-6 space-y-5'} id="ghost-usage-page">
       {hosted ? null : (
       <PageHeader
-        title={t('ghostUsage.title', 'Ghost Usage')}
+        title={t('ghostUsage.title', 'Ghost usage')}
         subtitle={t('ghostUsage.subtitle', 'Closed hardware tickets with no recorded parts — work the shop may have eaten.')}
         actions={
           <>
@@ -593,7 +593,7 @@ export function GhostUsageReport({
 
           <div className="app-print-root app-print-only" id="ghost-usage-print-region">
             <PrintableDetailHeader
-              title={t('ghostUsage.title', 'Ghost Usage')}
+              title={t('ghostUsage.title', 'Ghost usage')}
               subtitle={t('ghostUsage.subtitle', 'Closed hardware tickets with no recorded parts — work the shop may have eaten.')}
               fields={[
                 { label: t('common.from', 'From'), value: from || t('common.allTime', 'All time') },

@@ -454,7 +454,7 @@ const [usageData, setUsageData] = useState<UsageMetricResult[]>([]);
                     : billingT('bucket.pool', { defaultValue: 'Bucket pool' })].filter(Boolean).join(' - ')}
                 </span>
                 <div className="w-24 h-24 mb-2"> {/* Container for the chart */}
-                   <Suspense fallback={<ChartSkeleton height="96px" type="radial" title={t('clientContractLineDashboard.usageChart', { defaultValue: 'Usage Chart' })} showLegend={false} />}>
+                   <Suspense fallback={<ChartSkeleton height="96px" type="radial" title={t('clientContractLineDashboard.usageChart', { defaultValue: 'Usage chart' })} showLegend={false} />}>
                      <ResponsiveContainer width="100%" height="100%">
                        <RadialBarChart
                          cx="50%"

@@ -34,18 +34,18 @@ export function buildContractReportsCsv(
     filename: csvFilename(['contract-reports']),
     sections: [
       {
-        title: t('reportsPage.reportCatalog.contractReports.title', { defaultValue: 'Contract Reports' }),
+        title: t('reportsPage.reportCatalog.contractReports.title', { defaultValue: 'Contract reports' }),
         headers: [
           t('reportsPage.table.metric', { defaultValue: 'Metric' }),
           t('reportsPage.table.value', { defaultValue: 'Value' }),
         ],
         rows: [
           [
-            t('contractReports.summary.activeContracts.title', { defaultValue: 'Active Contracts' }),
+            t('contractReports.summary.activeContracts.title', { defaultValue: 'Active contracts' }),
             data.summary.activeContractCount,
           ],
           [
-            t('contractReports.summary.renewalDecisions.title', { defaultValue: 'Renewal Decisions Due' }),
+            t('contractReports.summary.renewalDecisions.title', { defaultValue: 'Renewal decisions due' }),
             data.summary.atRiskDecisionCount,
           ],
           ...data.summary.fixedMrrByCurrency.map((amount) => [
@@ -53,7 +53,7 @@ export function buildContractReportsCsv(
             amount.totalCents / 100,
           ]),
           ...data.summary.ytdRevenueByCurrency.map((amount) => [
-            `${t('contractReports.summary.ytdRevenue.title', { defaultValue: 'YTD Revenue' })} (${amount.currencyCode})`,
+            `${t('contractReports.summary.ytdRevenue.title', { defaultValue: 'YTD revenue' })} (${amount.currencyCode})`,
             amount.totalCents / 100,
           ]),
           // The same caveat the summary card carries: fixed MRR excludes usage.
@@ -67,7 +67,7 @@ export function buildContractReportsCsv(
         ],
       },
       {
-        title: t('contractReports.tabs.revenue', { defaultValue: 'Contract Revenue' }),
+        title: t('contractReports.tabs.revenue', { defaultValue: 'Contract revenue' }),
         headers: [
           t('reportsPage.table.contract', { defaultValue: 'Contract' }),
           t('reportsPage.table.client', { defaultValue: 'Client' }),
@@ -111,7 +111,7 @@ export function buildContractReportsCsv(
         ]),
       },
       {
-        title: t('contractReports.tabs.bucketUsage', { defaultValue: 'Bucket Hours' }),
+        title: t('contractReports.tabs.bucketUsage', { defaultValue: 'Bucket hours' }),
         headers: [
           t('reportsPage.table.contract', { defaultValue: 'Contract' }),
           t('reportsPage.table.client', { defaultValue: 'Client' }),

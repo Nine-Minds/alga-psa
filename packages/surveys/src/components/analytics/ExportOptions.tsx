@@ -36,7 +36,7 @@ export default function ExportOptions({
         className="flex items-center gap-2"
       >
         <Share2 className="h-4 w-4" />
-        {t('analytics.export.shareSnapshot', { defaultValue: 'Share Snapshot' })}
+        {t('analytics.export.shareSnapshot', { defaultValue: 'Share snapshot' })}
       </Button>
       <Button
         id="email-digest"
@@ -45,7 +45,7 @@ export default function ExportOptions({
         className="flex items-center gap-2"
       >
         <Mail className="h-4 w-4" />
-        {t('analytics.export.emailDigest', { defaultValue: 'Email Digest' })}
+        {t('analytics.export.emailDigest', { defaultValue: 'Email digest' })}
       </Button>
     </div>
   );

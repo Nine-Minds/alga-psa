@@ -245,7 +245,7 @@ describe('InboundTicketDefaultsManager', () => {
 
     // Fill required fields
     const shortName = await screen.findByPlaceholderText('email-general');
-    const displayName = screen.getByPlaceholderText('General Email Support');
+    const displayName = screen.getByPlaceholderText('General email support');
     const boardSelect = screen.getByLabelText('Board *');
     const statusSelect = screen.getByLabelText('Status *');
     const prioritySelect = screen.getByLabelText('Priority *');
@@ -334,7 +334,7 @@ describe('InboundTicketDefaultsManager', () => {
     await user.click(screen.getByRole('button', { name: /add defaults/i }));
 
     const shortName = await screen.findByPlaceholderText('email-general');
-    const displayName = screen.getByPlaceholderText('General Email Support');
+    const displayName = screen.getByPlaceholderText('General email support');
     const boardSelect = screen.getByLabelText('Board *');
     const statusSelect = screen.getByLabelText('Status *');
     const prioritySelect = screen.getByLabelText('Priority *');

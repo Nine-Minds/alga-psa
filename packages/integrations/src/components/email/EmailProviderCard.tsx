@@ -247,19 +247,19 @@ export function EmailProviderCard({
               <DropdownMenuContent align="end">
                 <DropdownMenuItem onClick={() => onEdit(provider)} disabled={interactionBusy}>
                   <Settings className="h-4 w-4 mr-2" />
-                  {t('providerCard.actions.edit', { defaultValue: 'Edit Configuration' })}
+                  {t('providerCard.actions.edit', { defaultValue: 'Edit configuration' })}
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => onTestConnection(provider)} disabled={interactionBusy}>
                   <TestTube className="h-4 w-4 mr-2" />
                   {busy && busyAction === 'test'
                     ? t('providerCard.actions.testing', { defaultValue: 'Testing…' })
-                    : t('providerCard.actions.testConnection', { defaultValue: 'Test Connection' })}
+                    : t('providerCard.actions.testConnection', { defaultValue: 'Test connection' })}
                 </DropdownMenuItem>
                 {provider.providerType === 'google' && (
                   <>
                     <DropdownMenuItem onClick={() => onRefreshWatchSubscription(provider)} disabled={interactionBusy}>
                       <Repeat className="h-4 w-4 mr-2" />
-                      {t('providerCard.actions.refreshWatch', { defaultValue: 'Refresh Pub/Sub & Watch' })}
+                      {t('providerCard.actions.refreshWatch', { defaultValue: 'Refresh Pub/Sub & watch' })}
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       id={`run-gmail-diagnostics-${provider.id}`}
@@ -267,7 +267,7 @@ export function EmailProviderCard({
                       disabled={interactionBusy}
                     >
                       <Stethoscope className="h-4 w-4 mr-2" />
-                      {t('providerCard.actions.runGmailDiagnostics', { defaultValue: 'Run Gmail Delivery Diagnostics' })}
+                      {t('providerCard.actions.runGmailDiagnostics', { defaultValue: 'Run Gmail delivery diagnostics' })}
                     </DropdownMenuItem>
                   </>
                 )}
@@ -275,11 +275,11 @@ export function EmailProviderCard({
                   <>
                     <DropdownMenuItem onClick={() => onRetryRenewal(provider)} disabled={interactionBusy}>
                       <RefreshCw className="h-4 w-4 mr-2" />
-                      {t('providerCard.actions.retryRenewal', { defaultValue: 'Retry Renewal' })}
+                      {t('providerCard.actions.retryRenewal', { defaultValue: 'Retry renewal' })}
                     </DropdownMenuItem>
                     <DropdownMenuItem onClick={() => onRunDiagnostics(provider)} disabled={interactionBusy}>
                       <Stethoscope className="h-4 w-4 mr-2" />
-                      {t('providerCard.actions.runDiagnostics', { defaultValue: 'Run Microsoft 365 Diagnostics' })}
+                      {t('providerCard.actions.runDiagnostics', { defaultValue: 'Run Microsoft 365 diagnostics' })}
                     </DropdownMenuItem>
                   </>
                 )}
@@ -294,7 +294,7 @@ export function EmailProviderCard({
                     <Repeat className="h-4 w-4 mr-2" />
                     {busy && busyAction === 'resync'
                       ? t('providerCard.actions.resyncing', { defaultValue: 'Resyncing…' })
-                      : t('providerCard.actions.resyncMailbox', { defaultValue: 'Resync Mailbox' })}
+                      : t('providerCard.actions.resyncMailbox', { defaultValue: 'Resync mailbox' })}
                   </DropdownMenuItem>
                 )}
                 {/* A bare Resume must not be offered for an auth_failure
@@ -321,7 +321,7 @@ export function EmailProviderCard({
                   disabled={interactionBusy}
                 >
                   <Trash2 className="h-4 w-4 mr-2" />
-                  {t('providerCard.actions.delete', { defaultValue: 'Delete Provider' })}
+                  {t('providerCard.actions.delete', { defaultValue: 'Delete provider' })}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -353,7 +353,7 @@ export function EmailProviderCard({
             <div className="text-muted-foreground mb-1">
               {provider.providerType === 'microsoft'
                 ? t('providerCard.fields.lastIngested', { defaultValue: 'Last ingested' })
-                : t('providerCard.fields.lastSync', { defaultValue: 'Last Sync' })}
+                : t('providerCard.fields.lastSync', { defaultValue: 'Last sync' })}
             </div>
             <div className="font-medium">{formatLastSync(provider.lastSyncAt)}</div>
           </div>
@@ -414,7 +414,7 @@ export function EmailProviderCard({
                   </strong>
                   <p className="mt-1">
                     {t('providerCard.authFailure.description', {
-                      defaultValue: 'Inbound email for {{mailbox}} is paused because its credentials no longer work. Messages are not lost — they remain in the source mailbox.',
+                      defaultValue: 'Inbound email for {{mailbox}} is paused because its credentials no longer work. Messages are not lost — they remain in the source mailbox and will be imported after you reconnect.',
                       mailbox: provider.mailbox,
                     })}
                   </p>
@@ -460,18 +460,18 @@ export function EmailProviderCard({
                     {gmailWatchLapsed
                       ? t('providerCard.gmailWatch.expiredDescription', {
                           defaultValue:
-                            'The Gmail watch for {{mailbox}} expired, so Google has stopped publishing notifications. Messages are not lost — they remain in the mailbox. Refresh Pub/Sub & Watch to resume delivery.',
+                            'The Gmail watch for {{mailbox}} expired, so Google has stopped publishing notifications. Messages are not lost — they remain in the mailbox. Refresh Pub/Sub & watch to resume delivery.',
                           mailbox: provider.mailbox,
                         })
                       : gmailWatchMissing
                       ? t('providerCard.gmailWatch.missingDescription', {
                           defaultValue:
-                            'No Gmail watch is registered for {{mailbox}}, so no inbound mail will arrive. Refresh Pub/Sub & Watch to register one.',
+                            'No Gmail watch is registered for {{mailbox}}, so no inbound mail will arrive. Refresh Pub/Sub & watch to register one.',
                           mailbox: provider.mailbox,
                         })
                       : t('providerCard.gmailWatch.expiringDescription', {
                           defaultValue:
-                            'Gmail watches last seven days. Refresh Pub/Sub & Watch before this one lapses, or inbound mail will stop without further notice.',
+                            'Gmail watches last seven days. Refresh Pub/Sub & watch before this one lapses, or inbound mail will stop without further notice.',
                         })}
                   </p>
                 </div>
@@ -484,7 +484,7 @@ export function EmailProviderCard({
                   className="shrink-0"
                 >
                   <Repeat className="h-4 w-4 mr-2" />
-                  {t('providerCard.actions.refreshWatch', { defaultValue: 'Refresh Pub/Sub & Watch' })}
+                  {t('providerCard.actions.refreshWatch', { defaultValue: 'Refresh Pub/Sub & watch' })}
                 </Button>
               </div>
             </AlertDescription>
@@ -537,7 +537,7 @@ export function EmailProviderCard({
         <div className="mt-4">
           <CustomSelect
             id={`provider-defaults-select-${provider.id}`}
-            label={t('providerCard.fields.defaults', { defaultValue: 'Ticket Defaults' })}
+            label={t('providerCard.fields.defaults', { defaultValue: 'Ticket defaults' })}
             value={provider.inboundTicketDefaultsId || ''}
             onValueChange={(v) => onChangeDefaults(provider, v || undefined)}
             options={defaultsOptions}
@@ -567,13 +567,13 @@ export function EmptyProviderPlaceholder({ onAddClick }: { onAddClick?: () => vo
     <Card>
       <CardContent className="flex flex-col items-center justify-center py-12">
         <Mail className="h-12 w-12 text-muted-foreground mb-4" />
-        <h3 className="text-lg font-medium mb-2">{t('providerCard.empty.title', { defaultValue: 'No Email Providers Configured' })}</h3>
+        <h3 className="text-lg font-medium mb-2">{t('providerCard.empty.title', { defaultValue: 'No email providers configured' })}</h3>
         <p className="text-muted-foreground text-center mb-4">
           {t('providerCard.empty.description', { defaultValue: 'Add an email provider to start receiving and processing inbound emails as tickets.' })}
         </p>
         {onAddClick && (
           <Button id="empty-add-provider-btn" onClick={onAddClick}>
-            {t('providerCard.empty.action', { defaultValue: 'Add Email Provider' })}
+            {t('providerCard.empty.action', { defaultValue: 'Add email provider' })}
           </Button>
         )}
       </CardContent>

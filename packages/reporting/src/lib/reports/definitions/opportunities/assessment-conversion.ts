@@ -2,7 +2,7 @@ import type { ReportDefinition } from '../../core/types';
 
 export const opportunityAssessmentConversionReport: ReportDefinition = {
   id: 'opportunities.assessment_conversion',
-  name: 'Opportunity Assessment Conversion',
+  name: 'Opportunity assessment conversion',
   description: 'Won rate for closed opportunities with an assessment checkpoint compared with those without one',
   category: 'analytics',
   version: '1.0.0',
@@ -12,7 +12,7 @@ export const opportunityAssessmentConversionReport: ReportDefinition = {
   },
   metrics: [{
     id: 'assessment_conversion',
-    name: 'Assessment Conversion',
+    name: 'Assessment conversion',
     type: 'ratio',
     query: {
       table: 'raw_sql',

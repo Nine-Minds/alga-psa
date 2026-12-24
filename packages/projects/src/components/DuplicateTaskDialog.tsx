@@ -121,7 +121,7 @@ export default function DuplicateTaskDialog({
     <Dialog 
       isOpen={isOpen} 
       onClose={onClose}
-      title={t('dialogs.duplicateTask.title', 'Duplicate Task')}
+      title={t('dialogs.duplicateTask.title', 'Duplicate task')}
       className="max-w-lg max-h-[90vh] overflow-y-auto"
     >
       <DialogContent>
@@ -211,7 +211,7 @@ export default function DuplicateTaskDialog({
             {t('common:actions.cancel', 'Cancel')}
           </Button>
           <Button id='confirm-duplicate-button' onClick={handleConfirm} disabled={isSubmitting || !selectedTargetPath?.['phase']}>
-            {isSubmitting ? t('dialogs.duplicateTask.duplicating', 'Duplicating...') : t('dialogs.duplicateTask.confirm', 'Confirm Duplicate')}
+            {isSubmitting ? t('dialogs.duplicateTask.duplicating', 'Duplicating...') : t('dialogs.duplicateTask.confirm', 'Confirm duplicate')}
           </Button>
         </div>
       </DialogContent>

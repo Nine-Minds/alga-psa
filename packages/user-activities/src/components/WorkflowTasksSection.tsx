@@ -42,7 +42,7 @@ export function WorkflowTasksSection({ limit = 5, onViewAll, filters, targetUser
 
     drawer.openListDrawer(
       ActivityType.WORKFLOW_TASK,
-      t('sections.workflowTasks.drawerTitle', { defaultValue: 'Workflow Tasks' }),
+      t('sections.workflowTasks.drawerTitle', { defaultValue: 'Workflow tasks' }),
       <WorkflowTaskListDrawer
         onSelectTask={(task) => {
           // First close the list drawer
@@ -60,7 +60,7 @@ export function WorkflowTasksSection({ limit = 5, onViewAll, filters, targetUser
   return (
     <Card id="workflow-tasks-activities-card" className="col-span-1 md:col-span-2">
       <CardHeader className="flex flex-row items-center justify-between pb-2">
-        <CardTitle>{t('sections.workflowTasks.title', { defaultValue: 'Workflow Tasks' })}</CardTitle>
+        <CardTitle>{t('sections.workflowTasks.title', { defaultValue: 'Workflow tasks' })}</CardTitle>
         <div className="flex items-center gap-2">
           <Button
             id="refresh-workflow-tasks-button"
@@ -68,7 +68,7 @@ export function WorkflowTasksSection({ limit = 5, onViewAll, filters, targetUser
             size="sm"
             onClick={feed.refresh}
             disabled={loading}
-            aria-label={t('sections.workflowTasks.ariaLabels.refresh', { defaultValue: 'Refresh Workflow Tasks' })}
+            aria-label={t('sections.workflowTasks.ariaLabels.refresh', { defaultValue: 'Refresh workflow tasks' })}
           >
             {t('sections.workflowTasks.actions.refresh', { defaultValue: 'Refresh' })}
           </Button>
@@ -78,7 +78,7 @@ export function WorkflowTasksSection({ limit = 5, onViewAll, filters, targetUser
             size="sm"
             onClick={handleViewAll}
           >
-            {t('sections.workflowTasks.actions.viewAll', { defaultValue: 'View All' })}
+            {t('sections.workflowTasks.actions.viewAll', { defaultValue: 'View all' })}
           </Button>
         </div>
       </CardHeader>

@@ -548,7 +548,7 @@ export default function AccountingExportsTab(): React.JSX.Element {
       <Card>
         <CardHeader className="flex flex-row items-start justify-between gap-4">
           <div>
-            <CardTitle>{t('accountingExports.title', { defaultValue: 'Accounting Exports' })}</CardTitle>
+            <CardTitle>{t('accountingExports.title', { defaultValue: 'Accounting exports' })}</CardTitle>
             <CardDescription>
               {t('accountingExports.description', {
                 defaultValue: 'Create export batches, validate mappings, and deliver files for manual import into your accounting system.',
@@ -565,7 +565,7 @@ export default function AccountingExportsTab(): React.JSX.Element {
               {t('accountingExports.actions.refresh', { defaultValue: 'Refresh' })}
             </Button>
             <Button onClick={() => setCreateOpen(true)} id="accounting-exports-new-batch">
-              {t('accountingExports.actions.newExport', { defaultValue: 'New Export' })}
+              {t('accountingExports.actions.newExport', { defaultValue: 'New export' })}
             </Button>
           </div>
         </CardHeader>
@@ -634,7 +634,7 @@ export default function AccountingExportsTab(): React.JSX.Element {
           if (creating) return;
           setCreateOpen(false);
         }}
-        title={t('accountingExports.createDialog.title', { defaultValue: 'New Accounting Export' })}
+        title={t('accountingExports.createDialog.title', { defaultValue: 'New accounting export' })}
         id="accounting-exports-create"
         footer={(
           <div className="flex justify-end space-x-2">
@@ -649,7 +649,7 @@ export default function AccountingExportsTab(): React.JSX.Element {
             <Button onClick={() => void onCreate()} disabled={!canSubmit} id="accounting-export-create-submit">
               {creating
                 ? t('accountingExports.actions.creating', { defaultValue: 'Creating...' })
-                : t('accountingExports.actions.createBatch', { defaultValue: 'Create Batch' })}
+                : t('accountingExports.actions.createBatch', { defaultValue: 'Create batch' })}
             </Button>
           </div>
         )}
@@ -731,7 +731,7 @@ export default function AccountingExportsTab(): React.JSX.Element {
             {showRealmPicker && !connectionError && (
               <div className="space-y-2" id="accounting-export-realm-picker">
                 <Label htmlFor="accounting-export-realm">
-                  {t('accountingExports.createDialog.fields.realm', { defaultValue: 'Target Company (Realm)' })}
+                  {t('accountingExports.createDialog.fields.realm', { defaultValue: 'Target company (realm)' })}
                 </Label>
                 <CustomSelect
                   id="accounting-export-realm"
@@ -753,12 +753,12 @@ export default function AccountingExportsTab(): React.JSX.Element {
             <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="accounting-export-start-date">
-                  {t('accountingExports.createDialog.fields.startDate', { defaultValue: 'Start Date' })}
+                  {t('accountingExports.createDialog.fields.startDate', { defaultValue: 'Start date' })}
                 </Label>
                 <DatePicker
                   id="accounting-export-start-date"
-                  label={t('accountingExports.createDialog.fields.startDate', { defaultValue: 'Start Date' })}
-                  placeholder={t('accountingExports.createDialog.fields.startDate', { defaultValue: 'Start Date' })}
+                  label={t('accountingExports.createDialog.fields.startDate', { defaultValue: 'Start date' })}
+                  placeholder={t('accountingExports.createDialog.fields.startDate', { defaultValue: 'Start date' })}
                   clearable
                   className="w-full"
                   value={dateFromString(startDate)}
@@ -767,12 +767,12 @@ export default function AccountingExportsTab(): React.JSX.Element {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="accounting-export-end-date">
-                  {t('accountingExports.createDialog.fields.endDate', { defaultValue: 'End Date' })}
+                  {t('accountingExports.createDialog.fields.endDate', { defaultValue: 'End date' })}
                 </Label>
                 <DatePicker
                   id="accounting-export-end-date"
-                  label={t('accountingExports.createDialog.fields.endDate', { defaultValue: 'End Date' })}
-                  placeholder={t('accountingExports.createDialog.fields.endDate', { defaultValue: 'End Date' })}
+                  label={t('accountingExports.createDialog.fields.endDate', { defaultValue: 'End date' })}
+                  placeholder={t('accountingExports.createDialog.fields.endDate', { defaultValue: 'End date' })}
                   clearable
                   className="w-full"
                   value={dateFromString(endDate)}
@@ -783,7 +783,7 @@ export default function AccountingExportsTab(): React.JSX.Element {
 
             <div className="space-y-2">
               <Label htmlFor="accounting-export-client-search">
-                {t('accountingExports.createDialog.fields.clientSearch', { defaultValue: 'Client Search' })}
+                {t('accountingExports.createDialog.fields.clientSearch', { defaultValue: 'Client search' })}
               </Label>
               <SearchInput
                 id="accounting-export-client-search"
@@ -799,7 +799,7 @@ export default function AccountingExportsTab(): React.JSX.Element {
 
             <div className="space-y-2">
               <Label htmlFor="accounting-export-statuses">
-                {t('accountingExports.createDialog.fields.invoiceStatuses', { defaultValue: 'Invoice Statuses' })}
+                {t('accountingExports.createDialog.fields.invoiceStatuses', { defaultValue: 'Invoice statuses' })}
               </Label>
               <Input
                 id="accounting-export-statuses"
@@ -835,7 +835,7 @@ export default function AccountingExportsTab(): React.JSX.Element {
           setSelectedBatchId(null);
           setSelectedDetail(null);
         }}
-        title={t('accountingExports.detailDialog.title', { defaultValue: 'Accounting Export Batch' })}
+        title={t('accountingExports.detailDialog.title', { defaultValue: 'Accounting export batch' })}
         id="accounting-exports-detail"
       >
         <DialogContent>
@@ -930,7 +930,7 @@ export default function AccountingExportsTab(): React.JSX.Element {
               {(selectedDetail?.errors?.length ?? 0) > 0 ? (
                 <div>
                   <div className="text-xs text-muted-foreground">
-                    {t('accountingExports.detailDialog.errorDetails', { defaultValue: 'Error Details' })}
+                    {t('accountingExports.detailDialog.errorDetails', { defaultValue: 'Error details' })}
                   </div>
                   <div className="mt-1 max-h-48 space-y-2 overflow-y-auto rounded-md border p-2">
                     {(selectedDetail?.errors ?? []).map((error) => (
@@ -961,7 +961,7 @@ export default function AccountingExportsTab(): React.JSX.Element {
                     variant="destructive"
                     onClick={() => void onCancel(selectedBatch.batch_id)}
                   >
-                    {t('accountingExports.actions.cancelBatch', { defaultValue: 'Cancel Batch' })}
+                    {t('accountingExports.actions.cancelBatch', { defaultValue: 'Cancel batch' })}
                   </Button>
                 )}
                 {QUICKBOOKS_FILE_ADAPTERS.includes(selectedBatch.adapter_type) &&

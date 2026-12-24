@@ -889,7 +889,7 @@ export default function Projects({ initialProjects, initialFilters, initialProje
       },
     },
     {
-      title: projectListT('columns.projectName', 'Project Name'),
+      title: projectListT('columns.projectName', 'Project name'),
       dataIndex: 'project_name',
       width: '15%',
       render: (_text: string, record: IProject) => <ProjectListProjectName project={record} fallback={projectListT('projectNameRedacted', 'Project name hidden')} />,
@@ -920,7 +920,7 @@ export default function Projects({ initialProjects, initialFilters, initialProje
       title: projectListT('columns.contact', 'Contact'),
       dataIndex: 'contact_name',
       width: '10%',
-      render: (name: string | null) => name || projectListT('noContact', 'No Contact'),
+      render: (name: string | null) => name || projectListT('noContact', 'No contact'),
     },
     {
       title: projectListT('columns.status', 'Status'),
@@ -945,7 +945,7 @@ export default function Projects({ initialProjects, initialFilters, initialProje
       render: (value: unknown) => formatDisplayDate(value),
     },
     {
-      title: projectListT('columns.projectManager', 'Project Manager'),
+      title: projectListT('columns.projectManager', 'Project manager'),
       dataIndex: 'assigned_to',
       width: '12%',
       render: (userId: string | null, record: IProject) => {
@@ -1105,10 +1105,10 @@ export default function Projects({ initialProjects, initialFilters, initialProje
               variant="outline"
             >
               <FileText className="h-4 w-4 mr-2" />
-              {projectListT('createFromTemplate', 'Create from Template')}
+              {projectListT('createFromTemplate', 'Create from template')}
             </Button>
             <Button id='add-project-button' onClick={openProjectQuickAdd}>
-              {projectListT('addProject', 'Add Project')}
+              {projectListT('addProject', 'Add project')}
             </Button>
           </>
         )}

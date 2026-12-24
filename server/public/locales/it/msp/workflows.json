@@ -556,9 +556,9 @@
     },
     "filters": {
       "eventNameLabel": "Nome evento",
-      "eventNamePlaceholder": "workflow.event",
+      "eventNamePlaceholder": "Nome evento…",
       "correlationKeyLabel": "Chiave di correlazione",
-      "correlationKeyPlaceholder": "corr-123",
+      "correlationKeyPlaceholder": "Chiave di correlazione…",
       "statusLabel": "Stato",
       "fromLabel": "Da",
       "toLabel": "A",
@@ -1173,7 +1173,7 @@
           "description": "Itera sugli elementi"
         },
         "control.tryCatch": {
-          "label": "Try/Catch",
+          "label": "Try/catch",
           "description": "Gestisci errori"
         },
         "control.callWorkflow": {
@@ -1194,7 +1194,7 @@
             "description": "Itera sugli elementi"
           },
           "tryCatch": {
-            "label": "Try/Catch",
+            "label": "Try/catch",
             "description": "Gestisce gli errori"
           },
           "callWorkflow": {
@@ -2144,7 +2144,7 @@
     "askAi": {
       "ariaLabel": "Chiedi aiuto all’IA per le trasformazioni",
       "title": "Chiedi all’IA",
-      "shortcutHint": "Apri Quick Ask per la guida sulle trasformazioni"
+      "shortcutHint": "Apri Quick ask per la guida sulle trasformazioni"
     },
     "applySuggestions": "Applica suggerimenti ({{count}})",
     "applySuggestionTitle": "Applica suggerimento: {{sourcePath}}",
@@ -2488,7 +2488,7 @@
       "action": "Azione: {{actionId}}",
       "ifCondition": "Condizione if",
       "forEach": "Per ciascuno",
-      "tryCatch": "Try/Catch",
+      "tryCatch": "Try/catch",
       "waitForEvent": "Attendi evento",
       "waitForTime": "Attendi tempo",
       "humanTask": "Attività umana",
@@ -2528,9 +2528,6 @@
     "lastRefreshed": "Ultimo aggiornamento {{time}}",
     "navigation": {
       "backToRuns": "← Torna alle esecuzioni del workflow",
-      "breadcrumbLabel": "Posizione dell’esecuzione",
-      "workflows": "Workflow",
-      "runs": "Esecuzioni",
       "currentRunOf": "Esecuzione di {{workflow}}",
       "currentRun": "Esecuzione {{id}}"
     },
@@ -2589,7 +2586,7 @@
         "schedule": "Pianificazione",
         "workflow": "Workflow",
         "triggerType": "Tipo di trigger",
-        "nextFire": "Prossima esecuzione / Esegui alle",
+        "nextFire": "Prossima esecuzione / esegui alle",
         "lastFire": "Ultima esecuzione",
         "status": "Stato",
         "lastError": "Ultimo errore",

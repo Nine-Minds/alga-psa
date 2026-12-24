@@ -231,9 +231,9 @@ describe('QuickAddProduct edit-mode tax selection', () => {
     mocks.updateInventorySettings.mockResolvedValue({});
     await renderEdit(productFixture(null));
     fireEvent.click(document.getElementById('quick-add-product-inventory-toggle-section')!);
-    await waitFor(() => expect(screen.getByLabelText('OS Type')).toHaveValue('windows'));
-    expect(screen.getByLabelText('Storage Type')).toHaveValue('ssd');
-    expect(screen.getByLabelText('CPU Cores')).toHaveValue(8);
+    await waitFor(() => expect(screen.getByLabelText('OS type')).toHaveValue('windows'));
+    expect(screen.getByLabelText('Storage type')).toHaveValue('ssd');
+    expect(screen.getByLabelText('CPU cores')).toHaveValue(8);
     fireEvent.change(screen.getByLabelText('RAM (GB)'), { target: { value: '64' } });
     fireEvent.blur(screen.getByLabelText('RAM (GB)'));
     await waitFor(() => expect(mocks.updateInventorySettings).toHaveBeenCalledWith('prod-1', {

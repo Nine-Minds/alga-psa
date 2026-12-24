@@ -89,7 +89,7 @@ describe('HourlyPresetConfiguration basics reset', () => {
 
   const renderEditor = async () => {
     render(<HourlyPresetConfiguration presetId="preset-hourly" />);
-    await screen.findByText('Edit Contract Line Preset: Time & Materials (Hourly)');
+    await screen.findByText('Edit contract line preset: Time & Materials (hourly)');
   };
 
   it('restores the saved time settings and clears the dirty flag', async () => {

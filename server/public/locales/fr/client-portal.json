@@ -794,7 +794,7 @@
       "client": "Entreprise",
       "address": "Adresse",
       "city": "Ville",
-      "state": "État/Province",
+      "state": "État/province",
       "postalCode": "Code postal",
       "country": "Pays",
       "timezone": "Fuseau horaire",
@@ -1216,7 +1216,7 @@
         "status": "Statut",
         "date": "Date"
       },
-      "draftQuote": "Devis provisoire {{count}}",
+      "draftQuote": "Devis provisoire {{quoteId}}",
       "empty": "Aucun devis trouvé",
       "errors": {
         "loadFailed": "Échec du chargement des devis"

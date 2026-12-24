@@ -387,7 +387,7 @@ describe('AutomaticInvoices non-contract selection UI', () => {
       `select-child-${parentGroupKey}-${defaultAttributionOnlyMember.executionIdentityKey}`,
     ) as HTMLInputElement;
     fireEvent.click(eligibleChildCheckbox);
-    fireEvent.click(screen.getByRole('button', { name: /Generate Invoices \(1\)/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Generate invoices \(1\)/i }));
 
     // Exactly one target is submitted, keyed to the eligible child — the
     // metadata-gap obligation never becomes a generation target. (The cloned
@@ -417,7 +417,7 @@ describe('AutomaticInvoices non-contract selection UI', () => {
       `select-child-${parentGroupKey}-${contractMember.executionIdentityKey}`,
     ) as HTMLInputElement;
     fireEvent.click(contractChildCheckbox);
-    fireEvent.click(screen.getByRole('button', { name: /Generate Invoices \(1\)/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Generate invoices \(1\)/i }));
 
     await waitFor(() => {
       expect(generateGroupedInvoicesAsRecurringBillingRunMock).toHaveBeenCalledWith(
@@ -445,7 +445,7 @@ describe('AutomaticInvoices non-contract selection UI', () => {
       `select-child-${parentGroupKey}-${nonContractMember.executionIdentityKey}`,
     ) as HTMLInputElement;
     fireEvent.click(nonContractChildCheckbox);
-    fireEvent.click(screen.getByRole('button', { name: /Generate Invoices \(1\)/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Generate invoices \(1\)/i }));
 
     await waitFor(() => {
       expect(generateGroupedInvoicesAsRecurringBillingRunMock).toHaveBeenCalledWith(
@@ -481,7 +481,7 @@ describe('AutomaticInvoices non-contract selection UI', () => {
     const parentCheckbox = document.getElementById('select-parent-group:client-1:2025-03-01:2025-04-01') as HTMLInputElement;
     expect(parentCheckbox.disabled).toBe(false);
     fireEvent.click(parentCheckbox);
-    fireEvent.click(screen.getByRole('button', { name: /Preview Selected/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Preview selected/i }));
 
     const summary = await screen.findByTestId('preview-invoice-count-summary');
     expect(within(summary).getByText('This selection will generate 2 separate invoices.')).toBeInTheDocument();
@@ -506,7 +506,7 @@ describe('AutomaticInvoices non-contract selection UI', () => {
     expect(parentCheckbox.disabled).toBe(false);
 
     fireEvent.click(parentCheckbox);
-    fireEvent.click(screen.getByRole('button', { name: /Generate Invoices \(2\)/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Generate invoices \(2\)/i }));
 
     await waitFor(() => {
       expect(generateGroupedInvoicesAsRecurringBillingRunMock).toHaveBeenCalledWith(
@@ -615,7 +615,7 @@ describe('AutomaticInvoices non-contract selection UI', () => {
     ) as HTMLInputElement;
     fireEvent.click(compatibleParentCheckbox);
     fireEvent.click(incompatibleChildCheckbox);
-    fireEvent.click(screen.getByRole('button', { name: /Generate Invoices \(3\)/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Generate invoices \(3\)/i }));
 
     await waitFor(() => {
       expect(generateGroupedInvoicesAsRecurringBillingRunMock).toHaveBeenCalledWith(

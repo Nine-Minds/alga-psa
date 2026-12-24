@@ -224,7 +224,7 @@ const QuoteDocumentTemplatesPage: React.FC = () => {
               }}
             >
               {record.isStandard
-                ? t('common.actions.editAsCopy', { defaultValue: 'Edit as Copy' })
+                ? t('common.actions.editAsCopy', { defaultValue: 'Edit as copy' })
                 : t('common.actions.edit', { defaultValue: 'Edit' })}
             </DropdownMenuItem>
             <DropdownMenuItem
@@ -244,7 +244,7 @@ const QuoteDocumentTemplatesPage: React.FC = () => {
                 void handleSetDefaultTemplate(record);
               }}
             >
-              {t('common.actions.setAsDefault', { defaultValue: 'Set as Default' })}
+              {t('common.actions.setAsDefault', { defaultValue: 'Set as default' })}
             </DropdownMenuItem>
             <DropdownMenuItem
               id="delete-quote-template-menu-item"
@@ -283,27 +283,27 @@ const QuoteDocumentTemplatesPage: React.FC = () => {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-xl font-semibold text-foreground">
-            {t('templatesPage.title', { defaultValue: 'Quote Layouts' })}
+            {t('templatesPage.title', { defaultValue: 'Quote layouts' })}
           </h2>
           <p className="text-sm text-muted-foreground">
             {t('templatesPage.description', { defaultValue: 'Design the layouts used to render quote PDFs and previews.' })}
           </p>
         </div>
         <Button id="quote-document-templates-new" onClick={() => handleNavigateToEditor('new')}>
-          {t('common.actions.newLayout', { defaultValue: 'New Layout' })}
+          {t('common.actions.newLayout', { defaultValue: 'New layout' })}
         </Button>
       </div>
 
       {error ? (
         <Alert variant="destructive">
-          <AlertTitle>{t('templatesPage.title', { defaultValue: 'Quote Layouts' })}</AlertTitle>
+          <AlertTitle>{t('templatesPage.title', { defaultValue: 'Quote layouts' })}</AlertTitle>
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
 
       <Card>
         <CardHeader>
-          <CardTitle>{t('templatesPage.cards.availableLayouts', { defaultValue: 'Available Layouts' })}</CardTitle>
+          <CardTitle>{t('templatesPage.cards.availableLayouts', { defaultValue: 'Available layouts' })}</CardTitle>
         </CardHeader>
         <CardContent>
           <DataTable id="quotebilling-document-templates-table"

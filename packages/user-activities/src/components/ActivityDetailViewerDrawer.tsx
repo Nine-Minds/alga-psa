@@ -115,13 +115,14 @@ function DocumentViewerEditor({
     <div className="h-full flex flex-col bg-white">
       <div className="flex-shrink-0 border-b border-gray-200 px-6 py-4">
         <div className="flex items-center justify-between">
-          {showBackButton && onBack ? (
-            <BackNav id="back-to-notification" onBack={onBack} backTo="notification" />
-          ) : (
+          <div className="flex min-w-0 items-center gap-3">
+            {showBackButton && onBack && (
+              <BackNav id="back-to-notification" onBack={onBack} backTo="notification" />
+            )}
             <h2 className="text-xl font-semibold">{documentName || (isEditMode
-              ? t('drawer.documentTitleEdit', { defaultValue: 'Edit Document' })
-              : t('drawer.documentTitleViewer', { defaultValue: 'Document Viewer' }))}</h2>
-          )}
+              ? t('drawer.documentTitleEdit', { defaultValue: 'Edit document' })
+              : t('drawer.documentTitleViewer', { defaultValue: 'Document viewer' }))}</h2>
+          </div>
           <div className="flex items-center gap-2">
             {!isEditMode && (
               <button
@@ -136,9 +137,6 @@ function DocumentViewerEditor({
             )}
           </div>
         </div>
-        {documentName && showBackButton && (
-          <h2 className="text-xl font-semibold mt-3">{documentName}</h2>
-        )}
       </div>
       <div className="flex-1 overflow-y-auto px-6 py-4">
         {isEditMode ? (
@@ -411,7 +409,7 @@ export function ActivityDetailViewerDrawer({
             // Create a work item object from the time entry's work item
             const workItem: Omit<IWorkItem, 'tenant'> = {
               work_item_id: timeEntryData.work_item_id,
-              name: timeEntryData.workItem?.name || t('drawer.unknownWorkItem', { defaultValue: 'Unknown Work Item' }),
+              name: timeEntryData.workItem?.name || t('drawer.unknownWorkItem', { defaultValue: 'Unknown work item' }),
               description: timeEntryData.workItem?.description || '',
               type: timeEntryData.work_item_type,
               is_billable: Boolean(timeEntryData.workItem?.is_billable)
@@ -456,7 +454,7 @@ export function ActivityDetailViewerDrawer({
             console.error('Error in TIME_ENTRY case:', error);
             setContent(
               <div className="h-full p-6">
-                <h2 className="text-xl font-semibold mb-4">{t('drawer.timeEntryDetailsTitle', { defaultValue: 'Time Entry Details' })}</h2>
+                <h2 className="text-xl font-semibold mb-4">{t('drawer.timeEntryDetailsTitle', { defaultValue: 'Time entry details' })}</h2>
                 <Alert variant="destructive">
                   <AlertDescription>
                     <p className="font-medium">{t('drawer.errorLoadingTimeEntry', { defaultValue: 'Error loading time entry' })}</p>
@@ -478,7 +476,7 @@ export function ActivityDetailViewerDrawer({
           if (!ctx.getTaskDetails || !ctx.renderWorkflowTaskForm) {
             setContent(
               <div className="h-full p-6">
-                <h2 className="text-xl font-semibold mb-4">{t('drawer.workflowTaskTitle', { defaultValue: 'Workflow Task' })}</h2>
+                <h2 className="text-xl font-semibold mb-4">{t('drawer.workflowTaskTitle', { defaultValue: 'Workflow task' })}</h2>
                 <div className="bg-gray-50 p-4 rounded-md">
                   {t('drawer.enterpriseOnly', { defaultValue: 'Workflow tasks are a Pro feature.' })}
                 </div>
@@ -502,7 +500,7 @@ export function ActivityDetailViewerDrawer({
 
             setContent(
               <div className="h-full p-6">
-                <h2 className="text-xl font-semibold mb-4">{t('drawer.workflowTaskTitle', { defaultValue: 'Workflow Task' })}</h2>
+                <h2 className="text-xl font-semibold mb-4">{t('drawer.workflowTaskTitle', { defaultValue: 'Workflow task' })}</h2>
                 {ctx.renderWorkflowTaskForm({
                   taskId: activityId,
                   schema: taskDetails.formSchema.jsonSchema || {},
@@ -522,7 +520,7 @@ export function ActivityDetailViewerDrawer({
           } else {
             setContent(
               <div className="h-full p-6">
-                <h2 className="text-xl font-semibold mb-4">{t('drawer.workflowTaskTitle', { defaultValue: 'Workflow Task' })}</h2>
+                <h2 className="text-xl font-semibold mb-4">{t('drawer.workflowTaskTitle', { defaultValue: 'Workflow task' })}</h2>
                 <div className="bg-gray-50 p-4 rounded-md">
                   {taskDetails.description || t('drawer.noAdditionalDetails', { defaultValue: 'No additional details available.' })}
                 </div>
@@ -646,15 +644,14 @@ export function ActivityDetailViewerDrawer({
                     const ticketData = await ctx.getConsolidatedTicketData(ticketId);
 
                     setContent(
-                      <div className="h-full flex flex-col">
-                        <div className="flex-shrink-0 border-b border-gray-200 px-4 py-3">
-                          <BackNav
-                            id="back-to-notification-from-ticket"
-                            onBack={() => setContent(currentNotificationContent)}
-                            backTo="notification"
-                          />
-                        </div>
-                        <div className="flex-1 overflow-hidden">
+                      <div className="h-full flex gap-3">
+                        <BackNav
+                          id="back-to-notification-from-ticket"
+                          onBack={() => setContent(currentNotificationContent)}
+                          backTo="notification"
+                          className="mt-2"
+                        />
+                        <div className="min-w-0 flex-1 overflow-hidden">
                           {ctx.renderTicketDetails({
                             isInDrawer: true,
                             consolidatedData: ticketData,
@@ -687,15 +684,14 @@ export function ActivityDetailViewerDrawer({
                     const users = await getAllUsersBasic();
 
                     setContent(
-                      <div className="h-full flex flex-col">
-                        <div className="flex-shrink-0 border-b border-gray-200 px-4 py-3">
-                          <BackNav
-                            id="back-to-notification-from-task"
-                            onBack={() => setContent(currentNotificationContent)}
-                            backTo="notification"
-                          />
-                        </div>
-                        <div className="flex-1 overflow-hidden">
+                      <div className="h-full flex gap-3">
+                        <BackNav
+                          id="back-to-notification-from-task"
+                          onBack={() => setContent(currentNotificationContent)}
+                          backTo="notification"
+                          className="mt-2"
+                        />
+                        <div className="min-w-0 flex-1 overflow-hidden">
                           {ctx.renderTaskEdit({
                             inDrawer: true,
                             users: users || [],
@@ -801,7 +797,7 @@ export function ActivityDetailViewerDrawer({
         default:
           setContent(
             <div className="h-full p-6">
-              <h2 className="text-xl font-semibold mb-4">{t('drawer.unsupportedTitle', { defaultValue: 'Unsupported Activity Type' })}</h2>
+              <h2 className="text-xl font-semibold mb-4">{t('drawer.unsupportedTitle', { defaultValue: 'Unsupported activity type' })}</h2>
               <p className="text-gray-600">
                 {t('drawer.unsupportedDescription', { defaultValue: 'This activity type ({{activityType}}) is not supported in the detail viewer.', activityType })}
               </p>

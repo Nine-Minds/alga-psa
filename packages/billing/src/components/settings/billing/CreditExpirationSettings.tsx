@@ -125,7 +125,7 @@ const CreditExpirationSettings = (): React.JSX.Element => {
         <div className="space-y-1">
           <Label htmlFor="enable-credit-expiration">
             {t('general.creditExpiration.fields.enabled.label', {
-              defaultValue: 'Enable Credit Expiration'
+              defaultValue: 'Enable credit expiration'
             })}
           </Label>
           <p className="text-sm text-muted-foreground">
@@ -141,7 +141,7 @@ const CreditExpirationSettings = (): React.JSX.Element => {
           <div className="space-y-2">
             <Label htmlFor="expiration-days">
               {t('general.creditExpiration.fields.expirationDays.label', {
-                defaultValue: 'Expiration Period (Days)'
+                defaultValue: 'Expiration period (days)'
               })}
             </Label>
             <Input
@@ -162,7 +162,7 @@ const CreditExpirationSettings = (): React.JSX.Element => {
           <div className="space-y-2">
             <Label htmlFor="notification-days">
               {t('general.creditExpiration.fields.notificationDays.label', {
-                defaultValue: 'Notification Days'
+                defaultValue: 'Notification days'
               })}
             </Label>
             <div className="flex space-x-2 items-start">

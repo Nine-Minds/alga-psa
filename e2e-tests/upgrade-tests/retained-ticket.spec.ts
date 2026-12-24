@@ -62,7 +62,7 @@ test('upgraded tenants retain ticket writes and reject other-tenant record acces
         await page.goto(`/msp/clients/${actor.billing.clientId}`);
         await expect(page.getByRole('heading', { name: /Invoice ticket acceptance/ }).first()).toBeVisible();
         await page.goto(`/msp/clients/${other.billing.clientId}`);
-        await expect(page.getByRole('heading', { name: '404 - Page Not Found', exact: true })).toBeVisible();
+        await expect(page.getByRole('heading', { name: '404 - Page not found', exact: true })).toBeVisible();
         await expect(page.getByText(`Retained ${other.label} ticket`, { exact: true })).toHaveCount(0);
       } finally { await context.close(); }
     }

@@ -435,7 +435,7 @@
         "clientSearch": "Kundsökning",
         "invoiceStatuses": "Fakturastatusar",
         "notes": "Anteckningar",
-        "realm": "Målföretag (Realm)"
+        "realm": "Målföretag (realm)"
       },
       "placeholders": {
         "clientSearch": "Valfritt filter för kundnamn",
@@ -1172,7 +1172,7 @@
       "columns": {
         "reference": "Utbetalning",
         "status": "Status",
-        "arrival": "Ankomst / Utbetald",
+        "arrival": "Ankomst / utbetald",
         "gross": "Brutto",
         "fees": "Avgifter",
         "net": "Netto",
@@ -1236,7 +1236,7 @@
     },
     "description": "Jämför inköpta, tilldelade/förbrukade och avtalsfakturerade kvantiteter över kompatibla perioder, åtgärda omappade objekt och lös faktureringsspärrar utan att påverka andra kunder.",
     "errors": {
-      "loadFailed": "Kunde inte läsa in ärendekön för Marketplace-fakturering."
+      "loadFailed": "Kunde inte läsa in ärendekön för marketplace-fakturering."
     },
     "loading": "Läser in ärendekön för fakturering...",
     "notices": {
@@ -1256,6 +1256,6 @@
       "expectedVariances": "Förväntade avvikelser och normal outnyttjad poolkapacitet",
       "mappingReviews": "Omappade och tvetydiga objekt"
     },
-    "title": "Ärendekö för Marketplace-fakturering"
+    "title": "Ärendekö för marketplace-fakturering"
   }
 }

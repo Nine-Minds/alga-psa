@@ -100,7 +100,7 @@ function Harness({ initial = baseData() }: { initial?: any }) {
   );
 }
 
-const addServiceRow = () => fireEvent.click(screen.getByRole('button', { name: 'Add Service' }));
+const addServiceRow = () => fireEvent.click(screen.getByRole('button', { name: 'Add service' }));
 const baseRateInput = () => document.getElementById('fixed-line-0-base-rate') as HTMLInputElement;
 const quantityInput = (index: number) =>
   document.getElementById(`fixed-line-0-quantity-${index}`) as HTMLInputElement;

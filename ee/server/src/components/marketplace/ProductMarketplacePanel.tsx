@@ -423,7 +423,7 @@ export default function ProductMarketplacePanel({
             options={[
               { value: NONE_VALUE, label: t('marketplace.product.offers.authorityUnset', { defaultValue: 'Not set' }) },
               { value: 'provider_api', label: 'Provider API' },
-              { value: 'csv_import', label: 'CSV Import' },
+              { value: 'csv_import', label: 'CSV import' },
               { value: 'statement', label: 'Statement' },
               { value: 'manual', label: 'Manual' },
             ]}
@@ -485,7 +485,7 @@ export default function ProductMarketplacePanel({
       <div className="flex items-center justify-between">
         <div>
           <h3 className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
-            {t('marketplace.product.title', { defaultValue: 'Supplier Offers & Marketplace Pricing' })}
+            {t('marketplace.product.title', { defaultValue: 'Supplier offers & marketplace pricing' })}
           </h3>
           <p className="text-xs text-[rgb(var(--color-text-600))]">
             {t('marketplace.product.subtitle', {
@@ -541,7 +541,7 @@ export default function ProductMarketplacePanel({
       <div className="space-y-3 border-t border-[rgb(var(--color-border-200))] pt-3">
         <div className="flex items-center justify-between">
           <h4 className="text-xs font-semibold uppercase tracking-wide text-[rgb(var(--color-text-700))]">
-            {t('marketplace.product.policy.title', { defaultValue: 'Product Pricing Policy' })}
+            {t('marketplace.product.policy.title', { defaultValue: 'Product pricing policy' })}
           </h4>
           {overview.activeAssignment && (
             <Badge variant="info">
@@ -613,7 +613,7 @@ export default function ProductMarketplacePanel({
               options={[
                 { value: NONE_VALUE, label: t('marketplace.product.policy.inheritAuthority', { defaultValue: 'Use offer / policy default' }) },
                 { value: 'provider_api', label: 'Provider API' },
-                { value: 'csv_import', label: 'CSV Import' },
+                { value: 'csv_import', label: 'CSV import' },
                 { value: 'statement', label: 'Statement' },
                 { value: 'manual', label: 'Manual' },
               ]}
@@ -685,7 +685,7 @@ export default function ProductMarketplacePanel({
           >
             <div className="flex items-center justify-between">
               <span className="font-medium text-[rgb(var(--color-text-900))]">
-                {t('marketplace.product.preview.title', { defaultValue: 'Catalogue Publication Preview' })}
+                {t('marketplace.product.preview.title', { defaultValue: 'Catalogue publication preview' })}
               </span>
               <Badge
                 variant={
@@ -907,7 +907,7 @@ export default function ProductMarketplacePanel({
                 options={[
                   { value: NONE_VALUE, label: 'Not set' },
                   { value: 'provider_api', label: 'Provider API' },
-                  { value: 'csv_import', label: 'CSV Import' },
+                  { value: 'csv_import', label: 'CSV import' },
                   { value: 'statement', label: 'Statement' },
                   { value: 'manual', label: 'Manual' },
                 ]}

@@ -166,7 +166,7 @@
       "timeEntry": "Tijdregistratie",
       "billing": "Facturatie",
       "secrets": "Geheimen",
-      "importExport": "Importeren/Exporteren",
+      "importExport": "Importeren/exporteren",
       "email": "E-mail",
       "integrations": "Integraties",
       "extensions": "Extensies",
@@ -273,7 +273,6 @@
       "openJobCenter": "Jobcentrum openen"
     },
     "breadcrumb": {
-      "label": "Broodkruimel",
       "dashboard": "Dashboard",
       "home": "Start"
     },
@@ -293,7 +292,7 @@
     "quickAsk": {
       "ariaLabel": "Vraag AI over deze workflow",
       "title": "Vraag AI",
-      "shortcutHint": "Open Quick Ask voor workflowhulp"
+      "shortcutHint": "Open Quick ask voor workflowhulp"
     },
     "stopwatch": {
       "untitled": "Zonder titel",
@@ -839,7 +838,7 @@
     "boundary": {
       "disabledTitle": "Marketing is niet ingeschakeld",
       "disabledDescription": "De marketingmodule is niet ingeschakeld voor dit account.",
-      "permissionTitle": "Geen toegang tot Marketing",
+      "permissionTitle": "Geen toegang tot marketing",
       "permissionDescription": "U heeft geen rechten om marketing te bekijken. Vraag een beheerder om het leesrecht voor marketing.",
       "backToDashboard": "Ga naar dashboard"
     }

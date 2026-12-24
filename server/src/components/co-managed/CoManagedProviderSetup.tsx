@@ -25,16 +25,20 @@ export default function CoManagedProviderSetup(): React.JSX.Element {
 
   return (
     <div className="mx-auto max-w-5xl space-y-4 px-6 py-6">
-      <BackNav id="co-managed-providers-back-to-email" href="/msp/settings/email" backTo="emailSettings" />
       <Card>
         <CardHeader>
-          <CardTitle>{t('coManaged.providers.title', { defaultValue: 'Email and identity providers' })}</CardTitle>
-          <CardDescription>
-            {t('coManaged.providers.description', {
-              defaultValue:
-                'Register your own Google or Microsoft application for inbound email, and staff sign-in. These credentials belong to your workspace.',
-            })}
-          </CardDescription>
+          <div className="flex items-center gap-3">
+            <BackNav id="co-managed-providers-back-to-email" href="/msp/settings/email" backTo="emailSettings" />
+            <div className="min-w-0 space-y-1.5">
+              <CardTitle>{t('coManaged.providers.title', { defaultValue: 'Email and identity providers' })}</CardTitle>
+              <CardDescription>
+                {t('coManaged.providers.description', {
+                  defaultValue:
+                    'Register your own Google or Microsoft application for inbound email, and staff sign-in. These credentials belong to your workspace.',
+                })}
+              </CardDescription>
+            </div>
+          </div>
         </CardHeader>
         <CardContent>
           <ProviderCredentialsWorkbench canUseTeams={isEnterpriseEdition} isEnterpriseEdition={isEnterpriseEdition} />

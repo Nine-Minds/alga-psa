@@ -151,7 +151,7 @@ export default function SurveyAnalyticsView({ hostedRange, filters, onFiltersCha
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-base font-semibold">
-            {t('analytics.page.filtersTitle', { defaultValue: 'Analytics Filters' })}
+            {t('analytics.page.filtersTitle', { defaultValue: 'Analytics filters' })}
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -173,7 +173,7 @@ export default function SurveyAnalyticsView({ hostedRange, filters, onFiltersCha
         <CardHeader className="flex flex-col gap-3 pb-3 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <CardTitle className="text-base font-semibold">
-              {t('analytics.page.overviewTitle', { defaultValue: 'Satisfaction Overview' })}
+              {t('analytics.page.overviewTitle', { defaultValue: 'Satisfaction overview' })}
             </CardTitle>
             <p className="text-sm text-muted-foreground">
               {t('analytics.page.overviewDescription', {
@@ -195,7 +195,7 @@ export default function SurveyAnalyticsView({ hostedRange, filters, onFiltersCha
 
       <SurveyPrintReport
         data={data}
-        title={t('analytics.page.overviewTitle', { defaultValue: 'Satisfaction Overview' })}
+        title={t('analytics.page.overviewTitle', { defaultValue: 'Satisfaction overview' })}
         subtitle={t('analytics.page.overviewDescription', {
           defaultValue: 'Compare average satisfaction and response rates over time. Additional segmentation will arrive in later iterations.',
         })}

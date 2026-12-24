@@ -218,7 +218,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
       if (result.success && triggerInvoicePdfDownload(result)) {
         toast.success(t('invoice.downloadComplete', 'PDF downloaded successfully.'));
       } else {
-        toast.error(result.error || t('invoice.downloadFailed', 'Failed to download PDF.'));
+        toast.error(result.error || t('invoice.downloadFailed', 'Failed to download PDF. Please try again.'));
       }
     } catch (error) {
       handleError(error, t('invoice.downloadFailed', 'Failed to download PDF. Please try again.'));
@@ -247,7 +247,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
       if (result.success) {
         toast.success(t('invoice.emailSent', 'Invoice email sent successfully.'));
       } else {
-        toast.error(result.error || t('invoice.sendEmailFailed', 'Failed to send email.'));
+        toast.error(result.error || t('invoice.sendEmailFailed', 'Failed to send invoice email. Please try again.'));
       }
     } catch (error) {
       handleError(error, t('invoice.sendEmailFailed', 'Failed to send invoice email. Please try again.'));
@@ -336,7 +336,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
               </Badge>
             )}
             {isCreditNote(record) && (
-              <Badge variant="secondary">{t('invoice.creditNote', 'Credit Note')}</Badge>
+              <Badge variant="secondary">{t('invoice.creditNote', 'Credit note')}</Badge>
             )}
             {record.invoice_type === 'prepayment' && (
               <Badge variant="secondary">{t('invoice.prepayment', 'Prepayment')}</Badge>
@@ -411,7 +411,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
                 }}
               >
                 <CreditCard className="mr-2 h-4 w-4" />
-                {t('invoice.pay', 'Pay Now')}
+                {t('invoice.pay', 'Pay now')}
               </DropdownMenuItem>
             )}
             {algaPayEnabled &&
@@ -512,7 +512,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
         <div className="mt-8">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-xl font-semibold">
-              {t('invoice.details', 'Invoice Details')} - {selectedInvoice.invoice_number}
+              {t('invoice.details', 'Invoice details')} - {selectedInvoice.invoice_number}
             </h3>
             <Button
               id="close-invoice-details"
@@ -535,7 +535,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
             {selectedInvoice.credit_applied > 0 && (
               <div className="mx-4 mb-4 p-4 bg-primary/10 rounded-md">
                 <p className="text-primary">
-                  Credit Applied: {formatCurrency(selectedInvoice.credit_applied, selectedInvoice.currencyCode)}
+                  Credit applied: {formatCurrency(selectedInvoice.credit_applied, selectedInvoice.currencyCode)}
                 </p>
               </div>
             )}
@@ -543,7 +543,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
             {selectedInvoiceServicePeriodSummary ? (
               <div className="mx-4 mb-4 rounded-md bg-slate-50 p-4">
                 <p className="text-sm font-medium text-slate-900">
-                  {t('invoice.servicePeriod', 'Service Period')}: {selectedInvoiceServicePeriodSummary}
+                  {t('invoice.servicePeriod', 'Service period')}: {selectedInvoiceServicePeriodSummary}
                 </p>
                 <p className="mt-1 text-sm text-slate-600">
                   {t(
@@ -622,7 +622,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
                 onClick={() => handleSendEmail(selectedInvoice.invoice_id)}
               >
                 <Mail className="mr-2 h-4 w-4" />
-                {sendingEmails.has(selectedInvoice.invoice_id) ? 'Sending...' : 'Send as Email'}
+                {sendingEmails.has(selectedInvoice.invoice_id) ? 'Sending...' : 'Send as email'}
               </Button>
               <Button
                 id={`download-invoice-${selectedInvoice.invoice_number}`}
@@ -644,7 +644,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
                   onClick={() => handlePayInvoice(selectedInvoice.invoice_id)}
                 >
                   <CreditCard className="mr-2 h-4 w-4" />
-                  Pay Now
+                  Pay now
                 </Button>
               )}
             </div>

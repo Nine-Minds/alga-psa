@@ -166,7 +166,7 @@
       "timeEntry": "Registro de tiempo",
       "billing": "Facturación",
       "secrets": "Secretos",
-      "importExport": "Importar/Exportar",
+      "importExport": "Importar/exportar",
       "email": "Correo",
       "integrations": "Integraciones",
       "extensions": "Extensiones",
@@ -273,7 +273,6 @@
       "openJobCenter": "Abrir centro de trabajos"
     },
     "breadcrumb": {
-      "label": "Ruta de navegación",
       "dashboard": "Panel de control",
       "home": "Inicio"
     },
@@ -293,7 +292,7 @@
     "quickAsk": {
       "ariaLabel": "Preguntar a la IA sobre este flujo de trabajo",
       "title": "Preguntar a la IA",
-      "shortcutHint": "Abrir Quick Ask para obtener ayuda sobre el flujo de trabajo"
+      "shortcutHint": "Abrir Quick ask para obtener ayuda sobre el flujo de trabajo"
     },
     "stopwatch": {
       "untitled": "Sin título",
@@ -839,7 +838,7 @@
     "boundary": {
       "disabledTitle": "Marketing no está habilitado",
       "disabledDescription": "El módulo de marketing no está habilitado para esta cuenta.",
-      "permissionTitle": "Sin acceso a Marketing",
+      "permissionTitle": "Sin acceso a marketing",
       "permissionDescription": "No tiene permiso para ver marketing. Pida a un administrador el permiso de lectura de marketing.",
       "backToDashboard": "Ir al panel"
     }

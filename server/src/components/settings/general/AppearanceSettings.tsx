@@ -530,7 +530,7 @@ const AppearanceSettings = () => {
             {welcomeCompanyName
               ? t('dashboardWelcome.help', {
                   defaultValue:
-                    'Off by default: the MSP dashboard reads "Welcome to Your MSP Command Center". Turn this on and it names the client marked as your company instead. This switch saves on its own, right away.',
+                    'Off by default: the MSP dashboard reads "Welcome to your MSP command center". Turn this on and it names the client marked as your company instead. This switch saves on its own, right away.',
                 })
               : t('dashboardWelcome.noCompany', {
                   defaultValue:
@@ -545,11 +545,11 @@ const AppearanceSettings = () => {
               <span className="font-medium">
                 {welcomeUsesCompanyName && welcomeCompanyName
                   ? t('dashboardWelcome.preview', {
-                      defaultValue: 'Welcome to the {{companyName}} Command Center',
+                      defaultValue: 'Welcome to the {{companyName}} command center',
                       companyName: welcomeCompanyName,
                     })
                   : t('dashboardWelcome.previewDefault', {
-                      defaultValue: 'Welcome to Your MSP Command Center',
+                      defaultValue: 'Welcome to your MSP command center',
                     })}
               </span>
             </p>

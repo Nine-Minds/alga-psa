@@ -45,7 +45,7 @@ export default function CoManagedCustomerHome() {
                 <dd className="font-medium">{state.sponsorName ?? '—'}</dd>
               </div>
               <div>
-                <dt className="text-[rgb(var(--color-text-500))]">{t('coManaged.provisioning.seats', { defaultValue: 'Seats' })}</dt>
+                <dt className="text-[rgb(var(--color-text-500))]">{t('coManaged.provisioning.seats', { defaultValue: 'Technician seats' })}</dt>
                 <dd className="font-medium">
                   {state.seats == null ? '—'
                     : state.usedSeats != null

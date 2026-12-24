@@ -148,7 +148,7 @@ const RUN_EVENT_KEY = (workflowId: string) => `workflow-run-event:${workflowId}`
 const SAMPLE_TEMPLATES: Array<{ id: string; label: string; payload: Record<string, unknown> }> = [
   {
     id: 'email',
-    label: 'Inbound Email',
+    label: 'Inbound email',
     payload: {
       emailData: {
         id: 'email_123',
@@ -164,7 +164,7 @@ const SAMPLE_TEMPLATES: Array<{ id: string; label: string; payload: Record<strin
   },
   {
     id: 'webhook',
-    label: 'Webhook Event',
+    label: 'Webhook event',
     payload: {
       eventId: 'evt_123',
       eventType: 'customer.created',
@@ -402,11 +402,11 @@ const normalizeSchemaType = (schema?: JsonSchema): string | undefined => {
 
 const WORKFLOW_RUN_DIALOG_PICKER_FALLBACKS: Record<string, { resource: string; fixedValueHint?: string }> = {
   ticketid: { resource: 'ticket', fixedValueHint: 'Search tickets by number or title' },
-  actorcontactid: { resource: 'contact', fixedValueHint: 'Select Contact' },
-  contactid: { resource: 'contact', fixedValueHint: 'Select Contact' },
-  createdbyuserid: { resource: 'user', fixedValueHint: 'Select User' },
-  actoruserid: { resource: 'user', fixedValueHint: 'Select User' },
-  clientid: { resource: 'client', fixedValueHint: 'Select Client' },
+  actorcontactid: { resource: 'contact', fixedValueHint: 'Select contact' },
+  contactid: { resource: 'contact', fixedValueHint: 'Select contact' },
+  createdbyuserid: { resource: 'user', fixedValueHint: 'Select user' },
+  actoruserid: { resource: 'user', fixedValueHint: 'Select user' },
+  clientid: { resource: 'client', fixedValueHint: 'Select client' },
 };
 
 const resolveConcreteFieldSchema = (schema: JsonSchema, root: JsonSchema): JsonSchema => {
@@ -656,7 +656,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
 
   // The form's own label for a payload field ("Ticket › Message"), so problems name what people see.
   const labelForPayloadPath = (path: Array<string | number>): string => {
-    if (!path.length) return t('runDialog.payload.payloadLabel', { defaultValue: 'Payload' });
+    if (!path.length) return t('runDialog.payload.payloadLabel', { defaultValue: 'payload' });
     return labelRunPayloadPath(
       path,
       (key, parentPath) => {
@@ -1509,7 +1509,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
     const fieldKey = path[path.length - 1];
     const label = resolved.title ?? (typeof fieldKey === 'string'
       ? t(`runDialog.fieldLabels.${fieldKey}`, { defaultValue: humanizeRunDialogFieldLabel(fieldKey) })
-      : t('runDialog.payload.payloadLabel', { defaultValue: 'Payload' }));
+      : t('runDialog.payload.payloadLabel', { defaultValue: 'payload' }));
     const isRequired = typeof fieldKey === 'string' && requiredSet.has(fieldKey);
     const fieldPath = pathToString(path);
     if (isImplicitRunContextFieldPath(path)) {
@@ -1938,7 +1938,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
     <Dialog
       isOpen={isOpen}
       onClose={onClose}
-      title={t('runDialog.title', { defaultValue: 'Run Workflow' })}
+      title={t('runDialog.title', { defaultValue: 'Run workflow' })}
       className="max-w-4xl"
       footer={(
         <div className="space-y-3">
@@ -1992,7 +1992,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
               ? t('runDialog.actions.starting', { defaultValue: 'Starting...' })
               : runStartFailure
                 ? t('runDialog.actions.tryAgain', { defaultValue: 'Try again' })
-                : t('runDialog.actions.startRun', { defaultValue: 'Start Run' })}
+                : t('runDialog.actions.startRun', { defaultValue: 'Start run' })}
           </Button>
           </div>
         </div>
@@ -2074,7 +2074,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
             />
           </div>
 
-          <CollapsibleSection title={t('runDialog.sections.schemaAndEvents', { defaultValue: 'Schema & Events' })}>
+          <CollapsibleSection title={t('runDialog.sections.schemaAndEvents', { defaultValue: 'Schema & events' })}>
           <div className="rounded border border-gray-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] p-3 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -2329,7 +2329,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
               className={segmentedButtonClass(mode === 'json')}
               onClick={() => setMode('json')}
             >
-              {t('runDialog.actions.jsonEditor', { defaultValue: 'JSON Editor' })}
+              {t('runDialog.actions.jsonEditor', { defaultValue: 'JSON editor' })}
             </Button>
             <Button
               id="run-dialog-mode-form"
@@ -2338,11 +2338,11 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
               className={segmentedButtonClass(mode === 'form')}
               onClick={() => setMode('form')}
             >
-              {t('runDialog.actions.formBuilder', { defaultValue: 'Form Builder' })}
+              {t('runDialog.actions.formBuilder', { defaultValue: 'Form builder' })}
             </Button>
           </div>
 
-          <CollapsibleSection title={t('runDialog.sections.payloadTools', { defaultValue: 'Payload Tools' })} defaultCollapsed={true}>
+          <CollapsibleSection title={t('runDialog.sections.payloadTools', { defaultValue: 'Payload tools' })} defaultCollapsed={true}>
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 id="run-dialog-reset-defaults"
@@ -2401,9 +2401,9 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
                   onClick={() => applyTemplate(template.payload, { markTouched: true })}
                 >
                   {template.id === 'email'
-                    ? t('runDialog.templates.emailTemplate', { defaultValue: 'Inbound Email' })
+                    ? t('runDialog.templates.emailTemplate', { defaultValue: 'Inbound email' })
                     : template.id === 'webhook'
-                      ? t('runDialog.templates.webhookTemplate', { defaultValue: 'Webhook Event' })
+                      ? t('runDialog.templates.webhookTemplate', { defaultValue: 'Webhook event' })
                       : template.label}
                 </Button>
               ))}
@@ -2424,9 +2424,9 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
                   onClick={() => applyTemplate(template.payload, { markTouched: true })}
                 >
                   {template.id === 'email'
-                    ? t('runDialog.templates.emailTemplate', { defaultValue: 'Inbound Email' })
+                    ? t('runDialog.templates.emailTemplate', { defaultValue: 'Inbound email' })
                     : template.id === 'webhook'
-                      ? t('runDialog.templates.webhookTemplate', { defaultValue: 'Webhook Event' })
+                      ? t('runDialog.templates.webhookTemplate', { defaultValue: 'Webhook event' })
                       : template.label}
                 </Button>
               ))}
@@ -2484,7 +2484,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
               </div>
               <div>
                 {t('runDialog.validation.summaryDescription', {
-                  defaultValue: 'Fix the fields below, switch to Form Builder, or use a sample payload button.',
+                  defaultValue: 'Fix the fields below, switch to Form builder, or use a sample payload button.',
                 })}
               </div>
               {displayedSchemaErrors.slice(0, 6).map((err, index) => (

@@ -303,7 +303,7 @@
   },
   "contactPhoneNumbersEditor": {
     "title": "Telefonnummer",
-    "description": "Redigerare för telefonnummer med typhantering, validering, standardinställningar och stöd för anknytningar",
+    "description": "Lägg till ett eller flera telefonnummer och välj exakt ett standardnummer.",
     "actions": {
       "addPhone": "Lägg till telefonnummer"
     },
@@ -354,7 +354,7 @@
     "boardCount_one": "{{count}} tavla",
     "boardCount_other": "{{count}} tavlor",
     "title": "Portalåtkomst",
-    "description": "Hantering av en kontakts åtkomst till kundportalen, inklusive inbjudningar och rolluppdateringar",
+    "description": "Hantera åtkomst till kundportalen och behörigheter för den här kontakten",
     "loadingDescription": "Läser in portalinformation…",
     "information": "Inbjudningar skickas från din organisations e-postsystem. Svar skickas till e-postadressen för kundens standardplats.",
     "activeAccess": "Portalåtkomst aktiv",

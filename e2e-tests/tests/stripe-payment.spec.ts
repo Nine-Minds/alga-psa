@@ -46,10 +46,10 @@ if (process.env.E2E_EDITION !== 'enterprise') {
       metadata: { tenant_id: tenant.tenantId, invoice_id: invoice.id } });
     await page.getByRole('button', { name: 'Pay', exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/invoices/${invoice.id}/payment-success\\?`));
-    await expect(page.getByRole('heading', { name: 'Payment Successful!' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Payment successful!' })).toBeVisible();
     await expect(page.getByText(invoice.number, { exact: false })).toBeVisible();
     await page.reload();
-    await expect(page.getByRole('heading', { name: 'Payment Successful!' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Payment successful!' })).toBeVisible();
 
     await expect.poll(async () => (await database('invoices').where(where).first())?.status).toBe('paid');
     const payments = await database('invoice_payments').where(where);
@@ -113,7 +113,7 @@ if (process.env.E2E_EDITION !== 'enterprise') {
     await emulators.arm('stripe', 'operation-fault', { operation: 'checkout.sessions.create', status: 500, remaining: 100 });
     await signInPortal(page, { email: tenant.portal.email, password: credentials.password }, tenant.tenantId);
     await page.goto(`/client-portal/billing/invoices/${invoice.id}/pay`);
-    await expect(page.getByRole('heading', { name: 'Payment Unavailable' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Payment unavailable' })).toBeVisible();
     expect(await emulators.state('stripe', 'checkout-sessions')).toEqual([]);
     expect((await database('invoices').where({ tenant: tenant.tenantId, invoice_id: invoice.id }).first()).status).toBe('sent');
     expect((await emulators.requests('stripe')).requests).toEqual(expect.arrayContaining([

@@ -169,6 +169,7 @@ export default defineConfig({
             'src/components/Documents.drawer.test.tsx',
             'src/components/Documents.refreshAfterSave.test.tsx',
             'src/components/DocumentsPage.initialization.test.tsx',
+            'src/components/AssociatedEntityPicker.test.tsx',
             'src/components/DocumentStorageCard.preview.test.tsx',
           ],
           setupFiles: [path.resolve(__dirname, './vitest.setup.ts')],

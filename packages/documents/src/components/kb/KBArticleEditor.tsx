@@ -410,16 +410,18 @@ export default function KBArticleEditor({
 
   if (!article) {
     return (
-      <div>
+      <div className="flex items-start gap-3">
         {onBack && (
           <BackNav id="kb-editor-back" onBack={onBack} backTo="knowledgeBase" />
         )}
-        <div className="text-center py-12">
+        <div className="flex-1 text-center py-12">
           <p className="text-muted-foreground">{t('editor.feedback.notFound', { defaultValue: 'Article not found' })}</p>
         </div>
       </div>
     );
   }
+
+  const articleName = title || t('editor.header.untitled', { defaultValue: 'Untitled article' });
 
   return (
     <div className="flex flex-col lg:flex-row gap-6">
@@ -428,7 +430,8 @@ export default function KBArticleEditor({
         <PageHeader
           className="mb-4"
           back={onBack && <BackNav id="kb-editor-back-nav" onBack={onBack} backTo="knowledgeBase" />}
-          title={title || t('editor.header.untitled', { defaultValue: 'Untitled Article' })}
+          title={articleName}
+          crumb={articleName}
           badges={
             <>
               <Badge className={STATUS_COLORS[article.status]}>
@@ -437,7 +440,7 @@ export default function KBArticleEditor({
               {isStale && (
                 <Badge className="bg-orange-100 text-orange-700">
                   <AlertCircle className="w-3 h-3 mr-1" />
-                  {t('editor.badges.reviewOverdue', { defaultValue: 'Review Overdue' })}
+                  {t('editor.badges.reviewOverdue', { defaultValue: 'Review overdue' })}
                 </Badge>
               )}
             </>
@@ -480,7 +483,7 @@ export default function KBArticleEditor({
                     disabled={isSaving}
                   >
                     <Send className="w-4 h-4 mr-2" />
-                    {t('editor.actions.submitForReview', { defaultValue: 'Submit for Review' })}
+                    {t('editor.actions.submitForReview', { defaultValue: 'Submit for review' })}
                   </Button>
                   <Button
                     id="kb-editor-publish"
@@ -612,7 +615,7 @@ export default function KBArticleEditor({
             {/* Slug */}
             <div>
               <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
-                {t('editor.metadata.fields.slug', { defaultValue: 'URL Slug' })}
+                {t('editor.metadata.fields.slug', { defaultValue: 'URL slug' })}
               </label>
               <Input
                 type="text"
@@ -627,7 +630,7 @@ export default function KBArticleEditor({
             {/* Article Type */}
             <div>
               <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
-                {t('editor.metadata.fields.articleType', { defaultValue: 'Article Type' })}
+                {t('editor.metadata.fields.articleType', { defaultValue: 'Article type' })}
               </label>
               <CustomSelect
                 options={typeOptions}
@@ -727,7 +730,7 @@ export default function KBArticleEditor({
             {/* Review Cycle */}
             <div>
               <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
-                {t('editor.metadata.fields.reviewCycle', { defaultValue: 'Review Cycle' })}
+                {t('editor.metadata.fields.reviewCycle', { defaultValue: 'Review cycle' })}
               </label>
               <CustomSelect
                 options={reviewCycleOptions}
@@ -754,7 +757,7 @@ export default function KBArticleEditor({
               <Save className="w-4 h-4 mr-2" />
               {isSaving
                 ? t('common:actions.saving')
-                : t('editor.actions.saveMetadata', { defaultValue: 'Save Metadata' })}
+                : t('editor.actions.saveMetadata', { defaultValue: 'Save metadata' })}
             </Button>
           </CardContent>
         </Card>
@@ -787,7 +790,7 @@ export default function KBArticleEditor({
         isOpen={archiveDialogOpen}
         onClose={() => setArchiveDialogOpen(false)}
         onConfirm={handleArchive}
-        title={t('editor.dialogs.archive.title', { defaultValue: 'Archive Article' })}
+        title={t('editor.dialogs.archive.title', { defaultValue: 'Archive article' })}
         message={t('editor.dialogs.archive.message', {
           defaultValue:
             'Are you sure you want to archive "{{title}}"? Archived articles are hidden from the client portal and can be deleted permanently later.',
@@ -803,7 +806,7 @@ export default function KBArticleEditor({
         isOpen={deleteDialogOpen}
         onClose={() => setDeleteDialogOpen(false)}
         onConfirm={handleDelete}
-        title={t('editor.dialogs.delete.title', { defaultValue: 'Delete Article' })}
+        title={t('editor.dialogs.delete.title', { defaultValue: 'Delete article' })}
         message={t('editor.dialogs.delete.message', {
           defaultValue:
             'Are you sure you want to permanently delete "{{title}}"? This will remove the article and its content, and cannot be undone.',

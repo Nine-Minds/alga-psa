@@ -166,7 +166,7 @@
       "timeEntry": "Inserimento ore",
       "billing": "Fatturazione",
       "secrets": "Segreti",
-      "importExport": "Importa/Esporta",
+      "importExport": "Importa/esporta",
       "email": "E-mail",
       "integrations": "Integrazioni",
       "extensions": "Estensioni",
@@ -273,7 +273,6 @@
       "openJobCenter": "Apri centro job"
     },
     "breadcrumb": {
-      "label": "Percorso di navigazione",
       "dashboard": "Dashboard",
       "home": "Pagina iniziale"
     },
@@ -293,7 +292,7 @@
     "quickAsk": {
       "ariaLabel": "Chiedi all’IA informazioni su questo workflow",
       "title": "Chiedi all’IA",
-      "shortcutHint": "Apri Quick Ask per la guida sul workflow"
+      "shortcutHint": "Apri Quick ask per la guida sul workflow"
     },
     "stopwatch": {
       "untitled": "Senza titolo",
@@ -839,7 +838,7 @@
     "boundary": {
       "disabledTitle": "Marketing non abilitato",
       "disabledDescription": "Il modulo marketing non è abilitato per questo account.",
-      "permissionTitle": "Nessun accesso a Marketing",
+      "permissionTitle": "Nessun accesso a marketing",
       "permissionDescription": "Non hai il permesso di visualizzare il marketing. Chiedi a un amministratore il permesso di lettura marketing.",
       "backToDashboard": "Vai alla dashboard"
     }

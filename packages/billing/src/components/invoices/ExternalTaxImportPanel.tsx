@@ -65,7 +65,7 @@ export function ExternalTaxImportPanel({
 
   const getAdapterName = useCallback((adapterType?: string) => {
     if (!adapterType) {
-      return t('externalTax.values.externalSystem', { defaultValue: 'External System' });
+      return t('externalTax.values.externalSystem', { defaultValue: 'External system' });
     }
 
     const adapterKey = ADAPTER_NAME_KEYS[adapterType];
@@ -172,7 +172,7 @@ export function ExternalTaxImportPanel({
         <CardTitle className="flex items-center justify-between">
           <span className="flex items-center gap-2">
             <Cloud className="h-5 w-5 text-blue-600" />
-            {t('externalTax.title', { defaultValue: 'External Tax Import' })}
+            {t('externalTax.title', { defaultValue: 'External tax import' })}
           </span>
           <Button
             id="toggle-import-history-button"
@@ -182,8 +182,8 @@ export function ExternalTaxImportPanel({
           >
             <History className="h-4 w-4 mr-1" />
             {showHistory
-              ? t('externalTax.actions.hideHistory', { defaultValue: 'Hide History' })
-              : t('externalTax.actions.showHistory', { defaultValue: 'Show History' })}
+              ? t('externalTax.actions.hideHistory', { defaultValue: 'Hide history' })
+              : t('externalTax.actions.showHistory', { defaultValue: 'Show history' })}
           </Button>
         </CardTitle>
       </CardHeader>
@@ -195,7 +195,7 @@ export function ExternalTaxImportPanel({
               <Clock className="h-4 w-4 text-amber-600" />
               <AlertDescription>
                 <p className="font-medium">
-                  {t('externalTax.alerts.pendingTitle', { defaultValue: 'Tax Pending Import' })}
+                  {t('externalTax.alerts.pendingTitle', { defaultValue: 'Tax pending import' })}
                 </p>
                 <p className="text-sm text-muted-foreground mt-1">
                   {t('externalTax.alerts.pendingDescription', {
@@ -222,7 +222,7 @@ export function ExternalTaxImportPanel({
                   <Download className="h-4 w-4 mr-2" />
                   {t('externalTax.actions.importFromAdapter', {
                     adapter: adapterName,
-                    defaultValue: `Import Tax from ${adapterName}`,
+                    defaultValue: `Import tax from ${adapterName}`,
                   })}
                 </>
               )}
@@ -239,7 +239,7 @@ export function ExternalTaxImportPanel({
                 <p className="font-medium">
                   {t('externalTax.alerts.importedTitle', {
                     adapter: adapterName,
-                    defaultValue: `Tax Imported from ${adapterName}`,
+                    defaultValue: `Tax imported from ${adapterName}`,
                   })}
                 </p>
                 {reconciliation && (
@@ -279,7 +279,7 @@ export function ExternalTaxImportPanel({
                 <AlertDescription>
                   <p className="font-medium">
                     {t('externalTax.alerts.significantDifferenceTitle', {
-                      defaultValue: 'Significant Tax Difference',
+                      defaultValue: 'Significant tax difference',
                     })}
                   </p>
                   <p className="text-sm mt-1">
@@ -297,7 +297,7 @@ export function ExternalTaxImportPanel({
         {showHistory && (
           <div className="mt-4 border-t pt-4">
             <h4 className="text-sm font-medium mb-2">
-              {t('externalTax.reconciliation.history', { defaultValue: 'Import History' })}
+              {t('externalTax.reconciliation.history', { defaultValue: 'Import history' })}
             </h4>
             {isLoadingHistory ? (
               <p className="text-sm text-muted-foreground">

@@ -263,7 +263,7 @@ function RowAction({ row, qboCustomers, onLinked }: RowActionProps) {
           variant="outline"
           onClick={() => setMode(mode === 'pick' ? 'default' : 'pick')}
         >
-          {t('integrations.accounting.customerMapping.linkToCustomer', { defaultValue: 'Link to QBO Customer' })}
+          {t('integrations.accounting.customerMapping.linkToCustomer', { defaultValue: 'Link to QBO customer' })}
         </Button>
         <Button
           id={`qbo-customer-create-${row.billingProfileId ?? row.clientId}`}
@@ -451,7 +451,7 @@ export function QboCustomerMappingPanel() {
             <thead>
               <tr className="border-b text-left text-xs text-muted-foreground">
                 <th className="pb-2 pr-4 font-medium">{t('integrations.accounting.customerMapping.columns.client', { defaultValue: 'Client' })}</th>
-                <th className="pb-2 pr-4 font-medium">{t('integrations.accounting.customerMapping.columns.customer', { defaultValue: 'QBO Customer' })}</th>
+                <th className="pb-2 pr-4 font-medium">{t('integrations.accounting.customerMapping.columns.customer', { defaultValue: 'QBO customer' })}</th>
                 <th className="pb-2 font-medium">{t('integrations.accounting.customerMapping.columns.action', { defaultValue: 'Action' })}</th>
               </tr>
             </thead>

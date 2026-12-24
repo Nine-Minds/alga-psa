@@ -287,7 +287,7 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
   const getClientName = (clientId: string) =>
     contactClient?.clientId === clientId && contactClient.name
       ? contactClient.name
-      : t('contactDetailsView.empty.unknownClient', { defaultValue: 'Unknown Client' });
+      : t('contactDetailsView.empty.unknownClient', { defaultValue: 'Unknown client' });
 
   const handleClientClick = async () => {
     if (contact.client_id) {
@@ -378,7 +378,7 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
     <ReflectionContainer
       id={id}
       label={t('contactDetailsView.title', {
-        defaultValue: 'Contact Details - {{name}}',
+        defaultValue: 'Contact details - {{name}}',
         name: contact.full_name
       })}
     >
@@ -388,12 +388,12 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
-        {(!quickView || isInDrawer) && (
-          <BackNav id={`${id}-back-button`} onBack={goBack} backTo="previous" className="mb-2" />
-        )}
         <div className="mb-6">
           <div className="flex justify-between items-center mb-4">
             <div className="flex items-center">
+              {(!quickView || isInDrawer) && (
+                <BackNav id={`${id}-back-button`} onBack={goBack} backTo="previous" className="mr-3" />
+              )}
               {/* Contact Avatar */}
               {userId && (
                 <div className="mr-4">
@@ -438,7 +438,7 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
         </div>
         <table className="min-w-full">
           <tbody>
-            <TableRow label={t('contactDetailsView.fields.fullName', { defaultValue: 'Full Name' })} value={contact.full_name} />
+            <TableRow label={t('contactDetailsView.fields.fullName', { defaultValue: 'Full name' })} value={contact.full_name} />
             <tr>
               <td className="py-2 font-semibold align-top">
                 {t('contactDetailsView.fields.emailAddresses', { defaultValue: 'Email addresses:' })}
@@ -561,8 +561,8 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
             </tr>
             <TableRow label={t('contactDetailsView.fields.role', { defaultValue: 'Role' })} value={contact.role || t('contactDetailsView.empty.notSet', { defaultValue: 'Not set' })} />
             <TableRow label={t('contactDetailsView.fields.status', { defaultValue: 'Status' })} value={contact.is_inactive ? t('contactDetailsView.status.inactive', { defaultValue: 'Inactive' }) : t('contactDetailsView.status.active', { defaultValue: 'Active' })} />
-            <TableRow label={t('contactDetailsView.fields.createdAt', { defaultValue: 'Created At' })} value={new Date(contact.created_at).toLocaleString()} />
-            <TableRow label={t('contactDetailsView.fields.updatedAt', { defaultValue: 'Updated At' })} value={new Date(contact.updated_at).toLocaleString()} />
+            <TableRow label={t('contactDetailsView.fields.createdAt', { defaultValue: 'Created at' })} value={new Date(contact.created_at).toLocaleString()} />
+            <TableRow label={t('contactDetailsView.fields.updatedAt', { defaultValue: 'Updated at' })} value={new Date(contact.updated_at).toLocaleString()} />
             {contact.notes && (
               <tr>
                 <td className="py-2 font-semibold align-top">{t('contactDetailsView.fields.notes', { defaultValue: 'Notes:' })}</td>

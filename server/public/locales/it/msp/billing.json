@@ -226,7 +226,7 @@
       "itemDiscount": "Sconto sull'articolo",
       "invoiceDiscount": "Sconto in fattura",
       "appliedTo": "Applicato a: {{description}}",
-      "selectService": "Seleziona Servizio",
+      "selectService": "Seleziona servizio",
       "taxable": "(Imponibile)",
       "nonTaxable": "(Non imponibile)",
       "calculatedOnSave": "(calcolato al salvataggio)",
@@ -1172,7 +1172,7 @@
       "columns": {
         "reference": "Accredito",
         "status": "Stato",
-        "arrival": "Arrivo / Pagato",
+        "arrival": "Arrivo / pagato",
         "gross": "Lordo",
         "fees": "Commissioni",
         "net": "Netto",
@@ -1236,7 +1236,7 @@
     },
     "description": "Confronta quantità acquistate, assegnate/utilizzate e fatturate da contratto su periodi compatibili, correggi gli elementi non mappati e risolvi i blocchi senza impattare altri clienti.",
     "errors": {
-      "loadFailed": "Impossibile caricare la coda anomalie di fatturazione Marketplace."
+      "loadFailed": "Impossibile caricare la coda anomalie di fatturazione marketplace."
     },
     "loading": "Caricamento della coda anomalie di fatturazione...",
     "notices": {
@@ -1256,6 +1256,6 @@
       "expectedVariances": "Scostamenti attesi e capacità inutilizzata normale del pool",
       "mappingReviews": "Elementi non mappati e ambigui"
     },
-    "title": "Coda anomalie di fatturazione Marketplace"
+    "title": "Coda anomalie di fatturazione marketplace"
   }
 }

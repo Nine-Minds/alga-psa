@@ -54,12 +54,12 @@ if (process.env.E2E_EDITION !== 'enterprise') {
     await expect(connection).toContainText(organisation.tenantName);
 
     await page.locator('#add-xero-live-item-mapping-button').click();
-    const mappingDialog = page.getByRole('dialog', { name: 'Add Live Xero Service Mapping' });
+    const mappingDialog = page.getByRole('dialog', { name: 'Add live Xero service mapping' });
     await mappingDialog.locator('#xero-live-service-mappings-alga-select').click();
     await page.getByRole('option', { name: service.name, exact: true }).click();
     await mappingDialog.locator('#xero-live-service-mappings-external-select').click();
     await page.getByRole('option', { name: 'Item · Consulting Services (CONSULT)', exact: true }).click();
-    await mappingDialog.getByRole('button', { name: 'Save Mapping', exact: true }).click();
+    await mappingDialog.getByRole('button', { name: 'Save mapping', exact: true }).click();
     await expect(mappingDialog).toBeHidden();
     await page.reload();
     await expect(page.locator('[data-automation-id="xero-live-item-mappings-table"]')).toContainText(service.name);
@@ -74,7 +74,7 @@ if (process.env.E2E_EDITION !== 'enterprise') {
     await page.locator('#accounting-export-client-search').fill(tenant.clients.primary.name);
     await page.locator('#accounting-export-statuses').fill('sent');
     await page.locator('#accounting-export-create-submit').click();
-    await expect(page.getByRole('dialog', { name: 'Accounting Export Batch', exact: true })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Accounting export batch', exact: true })).toBeVisible();
     const batches = await database('accounting_export_batches').where({ ...scope, adapter_type: 'xero' });
     expect(batches).toHaveLength(1);
     const batch = batches[0];

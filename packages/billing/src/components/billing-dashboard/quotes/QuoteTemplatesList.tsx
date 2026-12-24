@@ -128,14 +128,14 @@ const QuoteTemplatesList: React.FC<QuoteTemplatesListProps> = ({ onEdit, onCreat
                 className="flex items-center gap-2"
               >
                 <Edit className="h-4 w-4" />
-                {t('quoteTemplates.actions.editTemplate', { defaultValue: 'Edit Template' })}
+                {t('quoteTemplates.actions.editTemplate', { defaultValue: 'Edit template' })}
               </DropdownMenuItem>
               <DropdownMenuItem
                 onClick={() => onCreateFromTemplate(record.quote_id)}
                 className="flex items-center gap-2"
               >
                 <Copy className="h-4 w-4" />
-                {t('quoteTemplates.actions.createQuoteFromTemplate', { defaultValue: 'Create Quote from Template' })}
+                {t('quoteTemplates.actions.createQuoteFromTemplate', { defaultValue: 'Create quote from template' })}
               </DropdownMenuItem>
               <DropdownMenuItem
                 onClick={() => setDeleteDialogState({ isOpen: true, quoteId: record.quote_id })}
@@ -173,7 +173,7 @@ const QuoteTemplatesList: React.FC<QuoteTemplatesListProps> = ({ onEdit, onCreat
         </p>
         {onNewTemplate && (
           <Button id="quote-templates-new" onClick={onNewTemplate}>
-            {t('common.actions.newTemplate', { defaultValue: 'New Template' })}
+            {t('common.actions.newTemplate', { defaultValue: 'New template' })}
           </Button>
         )}
       </div>
@@ -188,7 +188,7 @@ const QuoteTemplatesList: React.FC<QuoteTemplatesListProps> = ({ onEdit, onCreat
       {templates.length === 0 ? (
         <div className="rounded-md border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
           {t('quoteTemplates.empty.inline', {
-            defaultValue: 'No quote templates yet. Create a template by clicking "Save as Template" from any quote\'s detail view.',
+            defaultValue: 'No quote templates yet. Create a template by clicking "Save as template" from any quote\'s detail view.',
           })}
         </div>
       ) : (
@@ -206,7 +206,7 @@ const QuoteTemplatesList: React.FC<QuoteTemplatesListProps> = ({ onEdit, onCreat
         isOpen={deleteDialogState.isOpen}
         onClose={() => setDeleteDialogState({ isOpen: false, quoteId: null })}
         onConfirm={handleDeleteTemplate}
-        title={t('quoteTemplates.dialogs.delete.title', { defaultValue: 'Delete Template' })}
+        title={t('quoteTemplates.dialogs.delete.title', { defaultValue: 'Delete template' })}
         message={t('quoteTemplates.dialogs.delete.message', {
           defaultValue: 'Are you sure you want to delete this quote template? This action cannot be undone.',
         })}

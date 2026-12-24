@@ -25,7 +25,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
     console.error('[generateMetadata] Failed to fetch contact title:', error);
   }
   return {
-    title: t('msp.contacts.detail.activity.fallbackTitle', { defaultValue: 'Contact Activity' }),
+    title: t('msp.contacts.detail.activity.fallbackTitle', { defaultValue: 'Contact activity' }),
   };
 }
 
@@ -41,7 +41,7 @@ export default async function ContactActivityPage({ params }: { params: Promise<
 
   return (
       <div className="p-6">
-        <PageHeader className="mb-4" title={`Activity Feed for ${contact.full_name}`} />
+        <PageHeader className="mb-4" title={`Activity feed for ${contact.full_name}`} crumb={contact.full_name} />
         <ContactActivityFeed
           entityId={contact.contact_name_id}
           initialInteractions={interactions}

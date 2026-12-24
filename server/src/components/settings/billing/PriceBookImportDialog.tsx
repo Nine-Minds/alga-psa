@@ -333,7 +333,7 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
     } catch {
       if (generation !== responseGeneration.current) return;
       // A thrown server action (e.g. the job runner is unavailable) must not leave the dialog on "Applying…".
-      setError(t('priceBooks.import.errors.applyFailed', { defaultValue: 'The request did not return a final status. Some import work may have been saved. Reopen the report or retry this job to check its persisted status.' }));
+      setError(t('priceBooks.import.errors.applyFailed', { defaultValue: 'The request did not return a final status. The import may have been saved. Use Check saved import status to reopen this job and see its persisted result.' }));
       setStep(returningToResult ? 'result' : 'preview');
     } finally { if (generation === responseGeneration.current) setBusy(false); }
   };

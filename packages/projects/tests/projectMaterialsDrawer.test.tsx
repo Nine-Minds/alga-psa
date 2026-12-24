@@ -184,7 +184,7 @@ describe('ProjectMaterialsDrawer', () => {
       expect(screen.getByLabelText('Quantity')).toHaveValue(1);
     });
     fireEvent.change(await screen.findByTestId('project-materials-drawer-unit-select'), { target: { value: 'unit-1' } });
-    const submit = screen.getAllByRole('button', { name: 'Add Material' });
+    const submit = screen.getAllByRole('button', { name: 'Add material' });
     // Submitting before the price has loaded only triggers the currency validation.
     await waitFor(() => expect(screen.getByLabelText('Sale price')).toHaveValue(10));
     fireEvent.click(submit[submit.length - 1]);
@@ -378,7 +378,7 @@ describe('ProjectMaterialsDrawer', () => {
     const ProjectMaterialsDrawer = (await import('../src/components/ProjectMaterialsDrawer')).default;
     render(<ProjectMaterialsDrawer projectId="project-1" clientId="client-1" />);
 
-    await screen.findByText('Project Materials');
+    await screen.findByText('Project materials');
     await screen.findByRole('button', { name: 'Add' }).then((button) => button.click());
 
     expect(await screen.findByText('Widget (W-1)')).toBeInTheDocument();
@@ -492,7 +492,7 @@ describe('ProjectMaterialsDrawer', () => {
     fireEvent.change(descriptionInput, { target: { value: 'Install notes' } });
 
     await waitFor(() => expect(screen.getByLabelText('Sale price')).toHaveValue(15));
-    const submitButton = await screen.findByRole('button', { name: 'Add Material' });
+    const submitButton = await screen.findByRole('button', { name: 'Add material' });
     submitButton.click();
 
     await waitFor(() => {
@@ -533,7 +533,7 @@ describe('ProjectMaterialsDrawer', () => {
       fireEvent.change(await screen.findByTestId('async-searchable-select'), { target: { value: 'service-1' } });
       fireEvent.change(await screen.findByLabelText('Quantity'), { target: { value: '5' } });
       await waitFor(() => expect(screen.getByLabelText('Sale price')).toHaveValue(15));
-      (await screen.findByRole('button', { name: 'Add Material' })).click();
+      (await screen.findByRole('button', { name: 'Add material' })).click();
     }
 
     it('soft reservation: asks to confirm, then retries with the override', async () => {
@@ -590,7 +590,7 @@ describe('ProjectMaterialsDrawer', () => {
     const addButton = await screen.findByRole('button', { name: 'Add' });
     addButton.click();
 
-    const submitButton = await screen.findByRole('button', { name: 'Add Material' });
+    const submitButton = await screen.findByRole('button', { name: 'Add material' });
     submitButton.click();
 
     expect(toast.toast.error).toHaveBeenCalledWith('Please select a product');

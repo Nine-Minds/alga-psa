@@ -40,7 +40,7 @@ const buildViewOptions = (
 ): ViewSwitcherOption<ViewMode>[] => [
   // 'MSP' is an acronym, identical in every shipped locale.
   { value: 'msp', label: 'MSP' },
-  { value: 'client', label: t('permissions.views.clientPortal', { defaultValue: 'Client Portal' }) },
+  { value: 'client', label: t('permissions.views.clientPortal', { defaultValue: 'Client portal' }) },
 ];
 
 const isReturnedActionError = (value: unknown) =>
@@ -206,7 +206,7 @@ export default function PermissionsMatrix() {
     const sortedResources = Array.from(resources).sort();
     
     return [
-      { value: 'all', label: t('permissions.filters.allResources', { defaultValue: 'All Resources' }) },
+      { value: 'all', label: t('permissions.filters.allResources', { defaultValue: 'All resources' }) },
       ...sortedResources.map(resource => ({
         value: resource,
         label: resourceLabel(resource)
@@ -618,7 +618,7 @@ export default function PermissionsMatrix() {
       )
     },
     {
-      title: t('permissions.columns.specialActions', { defaultValue: 'Special Actions' }),
+      title: t('permissions.columns.specialActions', { defaultValue: 'Special actions' }),
       dataIndex: 'specialActions',
       width: '30%',
       render: (value: IPermission[], record: PermissionRow) => {
@@ -711,7 +711,7 @@ export default function PermissionsMatrix() {
       )
     },
     {
-      title: t('permissions.columns.specialActions', { defaultValue: 'Special Actions' }),
+      title: t('permissions.columns.specialActions', { defaultValue: 'Special actions' }),
       dataIndex: 'specialActions',
       width: '30%',
       render: (value: IPermission[], record: RolePermissionRow) => {
@@ -757,7 +757,7 @@ export default function PermissionsMatrix() {
         <div className="flex items-center justify-between">
           {/* Left: Title and Description */}
           <div>
-            <CardTitle>{t('permissions.title', { defaultValue: 'Manage Permissions' })}</CardTitle>
+            <CardTitle>{t('permissions.title', { defaultValue: 'Manage permissions' })}</CardTitle>
             <CardDescription>
               {t('permissions.description', { defaultValue: 'Configure access permissions for different roles and resources' })}
             </CardDescription>
@@ -780,7 +780,7 @@ export default function PermissionsMatrix() {
               value={selectedRole}
               onValueChange={setSelectedRole}
               options={[
-                { value: 'all', label: t('permissions.filters.allRoles', { defaultValue: 'All Roles' }) },
+                { value: 'all', label: t('permissions.filters.allRoles', { defaultValue: 'All roles' }) },
                 ...filteredRoles.map(role => ({
                   value: role.role_id,
                   label: isManagedRole(role) ? `${role.role_name} · ${t('managedRole.badge')}` : role.role_name
@@ -903,7 +903,7 @@ export default function PermissionsMatrix() {
       <ConfirmationDialog
         isOpen={showConfirmDialog}
         onClose={() => setShowConfirmDialog(false)}
-        title={t('permissions.confirm.title', { defaultValue: 'Confirm Permission Changes' })}
+        title={t('permissions.confirm.title', { defaultValue: 'Confirm permission changes' })}
         message={t('permissions.confirm.message', { defaultValue: 'Are you sure you want to save these permission changes?' })}
         onConfirm={performSave}
         confirmLabel={t('common:actions.saveChanges')}

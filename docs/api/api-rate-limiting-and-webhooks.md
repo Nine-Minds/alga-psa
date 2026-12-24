@@ -1116,6 +1116,17 @@ Failed non-test deliveries are retried with this schedule:
 
 After the fifth failed attempt, the delivery is abandoned.
 
+Waiting does not use up attempts. A delivery held back by the per-webhook
+outbound rate limit, or by another delivery of the same event still in
+progress, keeps its attempt number and is sent as soon as its turn comes.
+Waiting deliveries of one webhook are released one by one at its rate limit.
+
+A delivery that is still held back after one hour of waiting is given up and
+recorded with the status `wait_expired`. No request was sent for that attempt,
+and `error_message` holds the reason: `rate_limited` or `lease_held`. These
+records do not count as failures: they change neither the webhook statistics
+nor the auto-disable window. Retry them like any failed delivery.
+
 ### Retrying Failed Deliveries
 
 #### Per-delivery retry
@@ -1142,8 +1153,8 @@ rate limiting, backoff, and auto-disable behavior.
 
 #### Bulk retry
 
-Re-queue all failed or abandoned non-test deliveries for a webhook in one
-call:
+Re-queue all failed, abandoned or `wait_expired` non-test deliveries for a
+webhook in one call:
 
 ```http
 POST /api/v1/webhooks/{id}/retry-failed
@@ -1168,7 +1179,7 @@ Returns `202`:
 
 - `queued` — deliveries re-queued in this call.
 - `skipped` — candidates already in a pending retry attempt.
-- `total_candidates` — total matching failed/abandoned deliveries found.
+- `total_candidates` — total matching failed, abandoned or `wait_expired` deliveries found.
 - `truncated` — `true` when `total_candidates` exceeded `limit`; call again
   with a later `since` to page through the remainder.
 
@@ -1201,6 +1212,29 @@ Redirect chains are checked hop-by-hop: each redirect target is validated agains
 When a delivery is blocked by SSRF protection, the delivery record is marked `failed` with `error_type: ssrf` and the attempt counts toward the auto-disable threshold.
 
 **Escape hatch (self-hosted).** On-premise deployments may set the environment variable `WEBHOOK_SSRF_ALLOW_PRIVATE=true` to disable private-range blocking. Do not set this in production environments that face the public internet.
+
+### Webhooks Owned by MCP Clients
+
+On Enterprise Edition, MCP clients can subscribe to ticket events through the remote MCP server. Each subscription is
+a `webhooks` row owned by the MCP client (`owner_kind` other than `tenant`), so it shares fan-out, retries and the
+delivery log with ordinary webhooks. Its deliveries use the `mcp_events` delivery profile: ids-only payloads,
+Standard Webhooks signing and at most 3 attempts. See [MCP event subscriptions](../mcp-events.md).
+
+- `GET /api/v1/webhooks` and `GET /api/v1/webhooks/analytics` leave these rows out unless `owner_kind` (or, on the
+  list, `owner_user_id`) asks for them, so existing integrations see only the webhooks the workspace created.
+- Webhook records carry the read-only fields `owner_kind`, `owner_user_id`, `expires_at` and `delivery_profile`.
+- A row not owned by the tenant can only be paused or resumed (an update that changes only `is_active`) or deleted.
+  Any other update, a test delivery or a retry returns `409` with `WEBHOOK_MANAGED_BY_MCP`.
+- The owner's access is checked before every delivery. A delivery the owner may no longer receive, or one for an
+  expired subscription, is not sent and is recorded with the status `skipped_access`, with the reason in
+  `error_message`.
+
+### Suspended Workspaces
+
+While a workspace is suspended, for example a cancelled workspace or one held while a full tenant import is applied,
+outbound deliveries are dropped rather than queued for later. Inbound webhooks return `503` with
+`{"error": "temporarily_unavailable"}` and `Retry-After: 3600`, and run nothing; inbound tests and replays are recorded
+as failed with response status `503`.
 
 ### Subscriptions with Retired Event Names
 

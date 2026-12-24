@@ -88,6 +88,7 @@ import {
 } from './entraConsoleModel';
 
 interface EntraConsoleProps {
+  back?: React.ReactNode;
   status: EntraStatusResponse | null;
   /** CIPP is offered only when both the tier and the soft-launch flag allow it. */
   cippAvailable: boolean;
@@ -203,6 +204,7 @@ function KeyValue({
  * else lives behind a tab with a deep link.
  */
 export function EntraConsole({
+  back,
   status,
   cippAvailable,
   onStatusChanged,
@@ -1419,6 +1421,7 @@ export function EntraConsole({
   return (
     <div className="space-y-5" id="entra-console" data-entra-console-tab={tab}>
       <PageHeader
+        back={back}
         title={t('integrations.entra.summary.title')}
         badges={<Badge variant="secondary">{t('integrations.entra.settings.badges.pro')}</Badge>}
         subtitle={

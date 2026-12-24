@@ -75,13 +75,13 @@ const FixedContractLinePresetServicesList: React.FC<FixedContractLinePresetServi
   const [error, setError] = useState<string | null>(null);
   const getBillingMethodLabel = (value?: 'fixed' | 'hourly' | 'usage' | null) => {
     if (value === 'fixed') {
-      return t('contractLineServices.billingMethods.fixed', { defaultValue: 'Fixed Price' });
+      return t('contractLineServices.billingMethods.fixed', { defaultValue: 'Fixed price' });
     }
     if (value === 'hourly') {
       return t('contractLineServices.billingMethods.hourly', { defaultValue: 'Hourly' });
     }
     if (value === 'usage') {
-      return t('contractLineServices.billingMethods.usageBased', { defaultValue: 'Usage Based' });
+      return t('contractLineServices.billingMethods.usageBased', { defaultValue: 'Usage based' });
     }
     return t('common.notAvailable', { defaultValue: 'N/A' });
   };
@@ -112,7 +112,7 @@ const FixedContractLinePresetServicesList: React.FC<FixedContractLinePresetServi
         return {
           preset_id: presetService.preset_id,
           service_id: presetService.service_id,
-          service_name: serviceDetails?.service_name || t('presetServices.unknownService', { defaultValue: 'Unknown Service' }),
+          service_name: serviceDetails?.service_name || t('presetServices.unknownService', { defaultValue: 'Unknown service' }),
           service_type_name: serviceDetails?.service_type_name || t('common.notAvailable', { defaultValue: 'N/A' }),
           billing_method: serviceDetails?.billing_method,
           default_rate: serviceDetails?.default_rate,
@@ -173,7 +173,7 @@ const FixedContractLinePresetServicesList: React.FC<FixedContractLinePresetServi
       return {
         preset_id: planId,
         service_id: serviceId,
-        service_name: service?.service_name || t('presetServices.unknownService', { defaultValue: 'Unknown Service' }),
+        service_name: service?.service_name || t('presetServices.unknownService', { defaultValue: 'Unknown service' }),
         service_type_name: service?.service_type_name || t('common.notAvailable', { defaultValue: 'N/A' }),
         billing_method: service?.billing_method,
         default_rate: service?.default_rate,
@@ -287,7 +287,7 @@ const FixedContractLinePresetServicesList: React.FC<FixedContractLinePresetServi
 
   const presetServiceColumns: ColumnDefinition<SimplePresetService>[] = [
     {
-      title: t('presetServices.table.serviceName', { defaultValue: 'Service Name' }),
+      title: t('presetServices.table.serviceName', { defaultValue: 'Service name' }),
       dataIndex: 'service_name',
     },
     {
@@ -295,7 +295,7 @@ const FixedContractLinePresetServicesList: React.FC<FixedContractLinePresetServi
       dataIndex: 'service_type_name',
     },
     {
-      title: t('presetServices.table.billingMethod', { defaultValue: 'Billing Method' }),
+      title: t('presetServices.table.billingMethod', { defaultValue: 'Billing method' }),
       dataIndex: 'billing_method',
       render: (value) => getBillingMethodLabel(value),
     },
@@ -369,7 +369,7 @@ const FixedContractLinePresetServicesList: React.FC<FixedContractLinePresetServi
           </p>
         }>
           <span className="flex items-center cursor-help">
-            {t('presetServices.table.defaultRate', { defaultValue: 'Default Rate' })}
+            {t('presetServices.table.defaultRate', { defaultValue: 'Default rate' })}
             <HelpCircle className="h-4 w-4 ml-1 text-muted-foreground" />
           </span>
         </Tooltip>
@@ -459,7 +459,7 @@ const FixedContractLinePresetServicesList: React.FC<FixedContractLinePresetServi
 
           <div className="mt-6 border-t pt-4">
             <h4 className="text-md font-medium mb-2">
-              {t('presetServices.addSection.title', { defaultValue: 'Add Services to Contract Line' })}
+              {t('presetServices.addSection.title', { defaultValue: 'Add services to contract line' })}
             </h4>
             {servicesAvailableToAdd.length === 0 ? (
               <p className="text-sm text-muted-foreground">
@@ -496,7 +496,7 @@ const FixedContractLinePresetServicesList: React.FC<FixedContractLinePresetServi
                             <span>{service.service_name}</span>
                             <span className="text-xs text-muted-foreground">
                               {t('presetServices.addSection.serviceType', {
-                                defaultValue: 'Service Type: {{value}}',
+                                defaultValue: 'Service type: {{value}}',
                                 value: serviceTypeName,
                               })}
                               {' | '}
@@ -525,11 +525,11 @@ const FixedContractLinePresetServicesList: React.FC<FixedContractLinePresetServi
                   <Plus className="h-4 w-4 mr-2" />
                   {selectedServicesToAdd.length > 0
                     ? t('presetServices.actions.addSelectedServicesWithCount', {
-                        defaultValue: 'Add Selected Services ({{count}})',
+                        defaultValue: 'Add selected services ({{count}})',
                         count: selectedServicesToAdd.length,
                       })
                     : t('presetServices.actions.addSelectedServices', {
-                        defaultValue: 'Add Selected Services',
+                        defaultValue: 'Add selected services',
                       })}
                 </Button>
               </>
@@ -569,12 +569,12 @@ const FixedContractLinePresetServicesList: React.FC<FixedContractLinePresetServi
         isOpen={showNavigateAwayConfirm}
         onClose={handleNavigateAwayDismiss}
         onConfirm={handleNavigateAwayConfirm}
-        title={t('presetServices.navigationDialog.title', { defaultValue: 'Unsaved Changes' })}
+        title={t('presetServices.navigationDialog.title', { defaultValue: 'Unsaved changes' })}
         message={t('presetServices.navigationDialog.message', {
           defaultValue: 'You have unsaved changes. Are you sure you want to leave this page? All changes will be lost.',
         })}
-        confirmLabel={t('presetServices.navigationDialog.confirmLabel', { defaultValue: 'Leave Page' })}
-        cancelLabel={t('presetServices.navigationDialog.cancelLabel', { defaultValue: 'Stay on Page' })}
+        confirmLabel={t('presetServices.navigationDialog.confirmLabel', { defaultValue: 'Leave page' })}
+        cancelLabel={t('presetServices.navigationDialog.cancelLabel', { defaultValue: 'Stay on page' })}
       />
     </div>
   );

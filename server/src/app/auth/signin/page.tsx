@@ -9,7 +9,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
 
   return {
-    title: t('auth.signin.title', { defaultValue: 'Sign In' }),
+    title: t('auth.signin.title', { defaultValue: 'Sign in' }),
   };
 }
 

@@ -156,7 +156,7 @@
       "F035"
     ],
     "description": "Move a Microsoft user with an existing account and the same email. Test entitled and denied destinations with distinct roles, workflows and profile restrictions. Verify old-session denial and correct new sign-in when entitled.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T014",
@@ -167,7 +167,7 @@
       "F039"
     ],
     "description": "Exercise portal invitation and automatic provisioning with an existing internal technician email and conflicting OAuth link. Expect a visible conflict, unchanged internal roles and no misdirected sign-in.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T015",
@@ -193,7 +193,7 @@
       "F039"
     ],
     "description": "Run overlap, join and return with a legacy seat lacking a contact link. Verify review instead of email-based changes, no restored grants and no mutation of unrelated seats, MSP accounts or workspaces.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T017",

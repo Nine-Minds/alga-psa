@@ -209,7 +209,7 @@ describe('every existing state has a place in both layouts', () => {
     fireEvent.change(await screen.findByLabelText('coManaged.quantity'), { target: { value: '6' } });
     fireEvent.click(screen.getByRole('button', { name: 'coManaged.reviewChange' }));
     fireEvent.click(await screen.findByText('coManaged.confirmPurchase'));
-    expect(await screen.findByText('The checkout session expired. Review the purchase again.')).toBeInTheDocument();
+    expect(await screen.findByText('This checkout expired. Start a new purchase to continue.')).toBeInTheDocument();
     expect(screen.getByLabelText('coManaged.quantity')).toBeEnabled();
   });
 

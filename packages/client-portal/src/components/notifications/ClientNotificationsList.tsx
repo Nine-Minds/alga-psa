@@ -101,7 +101,7 @@ export function ClientNotificationsList() {
       setActivities(sortedActivities);
     } catch (err) {
       console.error('Error loading notification activities:', err);
-      setError(tProfile('notifications.preferences.loadError', 'Failed to load notifications'));
+      setError(tProfile('notifications.preferences.loadError', 'Failed to load preferences'));
     } finally {
       setLoading(false);
     }

@@ -70,9 +70,9 @@ export default function CoManagedSharedProject({ customerTenant, relationshipId,
 
   if (state.status === 'loading') return <p id="co-managed-shared-project-loading" role="status" className="p-6 text-sm">{t('coManaged.loading')}</p>;
   if (state.status === 'missing') {
-    return <div id="co-managed-shared-project-missing" className="min-w-0 space-y-3 p-6">
+    return <div id="co-managed-shared-project-missing" className="flex min-w-0 items-start gap-3 p-6">
       <BackNav id="co-managed-shared-project-back" href={BACK_HREF} backTo="sharedTasks" />
-      <Alert variant="destructive"><AlertDescription>
+      <Alert variant="destructive" className="min-w-0 flex-1"><AlertDescription>
         {t('coManaged.sharedTasks.projectNotFound', { defaultValue: 'This project is not available. It may no longer be shared with you.' })}</AlertDescription></Alert>
     </div>;
   }

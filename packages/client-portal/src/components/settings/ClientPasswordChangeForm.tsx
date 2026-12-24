@@ -54,21 +54,21 @@ export default function ClientPasswordChangeForm({ onSuccess, className }: Clien
     }
 
     if (newPassword.length < 8) {
-      setPasswordError(t('profile.changePassword.requirements', 'Password must be at least 8 characters long'));
+      setPasswordError(t('profile.changePassword.requirements', 'Password must be at least 8 characters'));
       return;
     }
 
     try {
       const result = await changeOwnPassword(currentPassword, newPassword);
       if (result.success) {
-        setPasswordSuccess(t('profile.changePassword.success', 'Password changed successfully'));
+        setPasswordSuccess(t('profile.changePassword.success', 'Password updated successfully'));
         setCurrentPassword('');
         setNewPassword('');
         setConfirmPassword('');
         setNeedsPasswordReset(false);
         onSuccess?.();
       } else {
-        setPasswordError(result.error || t('profile.changePassword.error', 'Failed to change password'));
+        setPasswordError(result.error || t('profile.changePassword.error', 'Failed to update password'));
       }
     } catch (err) {
       setPasswordError(t('profile.changePassword.unknownError', 'An error occurred while changing password'));
@@ -78,7 +78,7 @@ export default function ClientPasswordChangeForm({ onSuccess, className }: Clien
   return (
     <Card className={className}>
       <CardHeader>
-        <CardTitle>Change Password</CardTitle>
+        <CardTitle>Change password</CardTitle>
       </CardHeader>
       <CardContent>
         {needsPasswordReset && (
@@ -86,7 +86,7 @@ export default function ClientPasswordChangeForm({ onSuccess, className }: Clien
         )}
         <form onSubmit={handleChangePassword} className="space-y-4">
           <div>
-            <Label htmlFor="client-current-password">Current Password</Label>
+            <Label htmlFor="client-current-password">Current password</Label>
             <div className="relative">
               <Input
                 id="client-current-password"
@@ -111,7 +111,7 @@ export default function ClientPasswordChangeForm({ onSuccess, className }: Clien
             </div>
           </div>
           <div>
-            <Label htmlFor="client-new-password">New Password</Label>
+            <Label htmlFor="client-new-password">New password</Label>
             <div className="relative">
               <Input
                 id="client-new-password"
@@ -136,7 +136,7 @@ export default function ClientPasswordChangeForm({ onSuccess, className }: Clien
             </div>
           </div>
           <div>
-            <Label htmlFor="client-confirm-password">Confirm New Password</Label>
+            <Label htmlFor="client-confirm-password">Confirm new password</Label>
             <div className="relative">
               <Input
                 id="client-confirm-password"
@@ -167,7 +167,7 @@ export default function ClientPasswordChangeForm({ onSuccess, className }: Clien
             <div className="text-green-500 text-sm">{passwordSuccess}</div>
           )}
           <Button id="change-password-button" type="submit" variant="default">
-            Change Password
+            Change password
           </Button>
         </form>
       </CardContent>

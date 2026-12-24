@@ -87,7 +87,7 @@ describe('TicketEmailNotifications', () => {
   it('renders without errors', () => {
     getEmailLogsForTicketMock.mockResolvedValue([]);
     render(<TicketEmailNotifications ticketId="ticket-1" />);
-    expect(screen.getByText('Email Notifications')).toBeTruthy();
+    expect(screen.getByText('Email notifications')).toBeTruthy();
   });
 
   it('is collapsed by default and expands on click', async () => {

@@ -462,7 +462,7 @@ export function EmailTemplates() {
                 size="sm"
                 onClick={() => handleUseStandard(tplRecord.systemTemplate.name)}
               >
-                {t('notifications.emailTemplatesUi.actions.useStandard', 'Use Standard')}
+                {t('notifications.emailTemplatesUi.actions.useStandard', 'Use standard')}
               </Button>
             </div>
           );
@@ -664,7 +664,7 @@ function ViewTemplateDialog({
         className="mr-auto flex items-center gap-2"
       >
         <Send className="h-4 w-4" />
-        {sendingTest ? t('notifications.emailTemplatesUi.actions.sending', 'Sending...') : t('notifications.emailTemplatesUi.actions.sendTest', 'Send Test Email')}
+        {sendingTest ? t('notifications.emailTemplatesUi.actions.sending', 'Sending...') : t('notifications.emailTemplatesUi.actions.sendTest', 'Send test email')}
       </Button>
       <Button id="close-view-dialog-btn" type="button" onClick={onClose}>
         {t('notifications.emailTemplatesUi.actions.close', 'Close')}
@@ -679,7 +679,7 @@ function ViewTemplateDialog({
       className="max-w-6xl"
       // The `title` prop, not a child DialogTitle: only the prop fills the drag
       // handle, which otherwise shows an empty grab bar above the heading.
-      title={t('notifications.emailTemplatesUi.view.title', { defaultValue: 'Standard Template: {{name}}', name: formatTemplateName(template.name, t) })}
+      title={t('notifications.emailTemplatesUi.view.title', { defaultValue: 'Standard template: {{name}}', name: formatTemplateName(template.name, t) })}
       footer={footer}
     >
       <DialogContent className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
@@ -697,7 +697,7 @@ function ViewTemplateDialog({
         </div>
 
         <div>
-          <Label>{t('notifications.emailTemplatesUi.fields.htmlContent', 'HTML Content')}</Label>
+          <Label>{t('notifications.emailTemplatesUi.fields.htmlContent', 'HTML content')}</Label>
           <Tabs value={htmlTab} onValueChange={setHtmlTab}>
             <TabsList>
               <TabsTrigger value="source">{t('notifications.emailTemplatesUi.tabs.source', 'Source')}</TabsTrigger>
@@ -723,7 +723,7 @@ function ViewTemplateDialog({
 
         {htmlTab !== 'preview' && (
           <div>
-            <Label>{t('notifications.emailTemplatesUi.fields.textContent', 'Text Content')}</Label>
+            <Label>{t('notifications.emailTemplatesUi.fields.textContent', 'Text content')}</Label>
             <div className="p-2 bg-gray-50 rounded border whitespace-pre-wrap font-mono text-sm max-h-48 overflow-y-auto">
               {template.text_content}
             </div>
@@ -1015,7 +1015,7 @@ function EditTemplateDialog({
         className="mr-auto flex items-center gap-2"
       >
         <Send className="h-4 w-4" />
-        {sendingTest ? t('notifications.emailTemplatesUi.actions.sending', 'Sending...') : t('notifications.emailTemplatesUi.actions.sendTest', 'Send Test Email')}
+        {sendingTest ? t('notifications.emailTemplatesUi.actions.sending', 'Sending...') : t('notifications.emailTemplatesUi.actions.sendTest', 'Send test email')}
       </Button>
     </FormActions>
   );
@@ -1027,7 +1027,7 @@ function EditTemplateDialog({
       className="max-w-[92rem]"
       // The `title` prop, not a child DialogTitle: only the prop fills the drag
       // handle, which otherwise shows an empty grab bar above the heading.
-      title={t('notifications.emailTemplatesUi.edit.title', { defaultValue: 'Edit Custom Template: {{name}}', name: formatTemplateName(template?.name ?? '', t) })}
+      title={t('notifications.emailTemplatesUi.edit.title', { defaultValue: 'Edit custom template: {{name}}', name: formatTemplateName(template?.name ?? '', t) })}
       footer={footer}
     >
       <form id="edit-template-form" onSubmit={handleSubmit}>
@@ -1065,7 +1065,7 @@ function EditTemplateDialog({
 
           <div>
             <div className="flex items-center justify-between">
-              <Label htmlFor="html-content">{t('notifications.emailTemplatesUi.fields.htmlContent', 'HTML Content')}</Label>
+              <Label htmlFor="html-content">{t('notifications.emailTemplatesUi.fields.htmlContent', 'HTML content')}</Label>
               {brandingPalette && (
                 <Button
                   id="apply-palette-to-template"
@@ -1110,7 +1110,7 @@ function EditTemplateDialog({
           </div>
 
           <div>
-            <Label htmlFor="text-content">{t('notifications.emailTemplatesUi.fields.textContent', 'Text Content')}</Label>
+            <Label htmlFor="text-content">{t('notifications.emailTemplatesUi.fields.textContent', 'Text content')}</Label>
             <TextArea
               id="text-content"
               ref={textRef}

@@ -69,7 +69,7 @@
         "invoicing": "Faturamento",
         "quotes": "Cotações",
         "pricing": "Preços",
-        "trackingReports": "Rastreamento e Relatórios"
+        "trackingReports": "Rastreamento e relatórios"
       },
       "contractTemplates": "Modelos de contrato",
       "clientContracts": "Contratos de clientes",
@@ -89,22 +89,22 @@
       "taxRates": "Impostos",
       "usageTracking": "Rastreamento de uso",
       "reports": "Relatórios",
-      "accountingExports": "Exportações Contábeis",
+      "accountingExports": "Exportações contábeis",
       "payments": "Pagamentos",
       "marketplaceIssues": "Fila de ocorrências"
     },
     "schedule": "Agendar",
-    "technicianDispatch": "Alocação de Técnicos",
+    "technicianDispatch": "Alocação de técnicos",
     "automationHub": "Fluxos de trabalho",
     "workflows": "Fluxos de trabalho",
     "controlPanel": "Painel de controle",
     "workflowEditor": "Editor de fluxo de trabalho",
     "runs": "Corre",
     "events": "Eventos",
-    "deadLetter": "Carta Morta",
+    "deadLetter": "Carta morta",
     "systemMonitor": "Monitor do sistema",
     "systemMonitoring": "Monitoramento do sistema",
-    "jobMonitoring": "Monitoramento de Trabalho",
+    "jobMonitoring": "Monitoramento de trabalho",
     "jobs": "Empregos",
     "emailLogs": "Registros de e-mail",
     "extensions": "Extensões",
@@ -471,7 +471,7 @@
     "boundary": {
       "disabledTitle": "Marketing não está habilitado",
       "disabledDescription": "O módulo de marketing não está habilitado para esta conta.",
-      "permissionTitle": "Sem acesso ao Marketing",
+      "permissionTitle": "Sem acesso ao marketing",
       "permissionDescription": "Você não tem permissão para ver marketing. Peça a um administrador a permissão de leitura de marketing.",
       "backToDashboard": "Ir para o painel"
     }
@@ -482,7 +482,7 @@
     "settings": "Configurações",
     "support": "Apoiar",
     "goToDashboard": "Vá para o painel",
-    "logoAlt": "Alga Logo",
+    "logoAlt": "Alga logo",
     "expandSidebar": "Expandir barra lateral",
     "collapseSidebar": "Recolher barra lateral",
     "collapseSection": "Recolher {{section}}",
@@ -492,11 +492,11 @@
   },
   "settings": {
     "sections": {
-      "organizationAccess": "Organização e Acesso",
-      "workManagement": "Gestão de Trabalho",
+      "organizationAccess": "Organização e acesso",
+      "workManagement": "Gestão de trabalho",
       "timeBilling": "Tempo e faturamento",
       "communication": "Comunicação",
-      "dataIntegration": "Dados e Integração",
+      "dataIntegration": "Dados e integração",
       "experimental": "Experimental"
     },
     "tabs": {
@@ -517,7 +517,7 @@
       "timeEntry": "Entrada de tempo",
       "billing": "Cobrança",
       "secrets": "Segredos",
-      "importExport": "Importar/Exportar",
+      "importExport": "Importar/exportar",
       "email": "E-mail",
       "integrations": "Integrações",
       "extensions": "Extensões",
@@ -539,7 +539,7 @@
     "quickAsk": {
       "ariaLabel": "Pergunte à IA sobre este fluxo de trabalho",
       "title": "Pergunte à IA",
-      "shortcutHint": "Abra o Quick Ask para obter orientação sobre o fluxo de trabalho"
+      "shortcutHint": "Abra o Quick ask para obter orientação sobre o fluxo de trabalho"
     },
     "quickCreate": {
       "ariaLabel": "Abra a criação rápida",
@@ -629,7 +629,6 @@
       "openJobCenter": "Abrir central de trabalhos"
     },
     "breadcrumb": {
-      "label": "Trilha de navegação",
       "dashboard": "Painel",
       "home": "Início"
     },

@@ -10,7 +10,8 @@ import { isTenantOwnedWebhook } from './ownerGuard';
 
 const AUTO_DISABLE_WINDOW_MS = 24 * 60 * 60 * 1000;
 // `rejected`: the receiver answered 410 for one MCP delivery. `skipped_access`: the owner may not see the record.
-const NON_FAILURE_DELIVERY_STATUSES = ['delivered', 'rejected', 'skipped_access'];
+// `wait_expired`: never sent, it only waited too long.
+const NON_FAILURE_DELIVERY_STATUSES = ['delivered', 'rejected', 'skipped_access', 'wait_expired'];
 
 export async function maybeAutoDisable(webhook: WebhookRecord): Promise<void> {
   if (!webhook.isActive || webhook.autoDisabledAt) {

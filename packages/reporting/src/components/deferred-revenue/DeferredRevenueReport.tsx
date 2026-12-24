@@ -577,7 +577,7 @@ export default function DeferredRevenueReport({ month: hostedMonth }: { month?: 
         [label('applied', 'Applied'), movement.applied],
         [label('expired', 'Expired'), movement.expired],
       ];
-      if (showAdjustments) defs.push([label('adjustments', 'Adjustments'), movement.adjustments]);
+      if (showAdjustments) defs.push([label('adjustments', 'Adj.'), movement.adjustments]);
       defs.push([label('closing', 'Closing'), movement.closing]);
       return defs;
     };

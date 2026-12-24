@@ -35,6 +35,7 @@ import { CommentAudienceBadge } from './CommentAudienceControl';
 import type { ITicketExternalLinkView } from '../../actions/externalLinks/externalLinkActions';
 import { normalizeEmailAddress } from '@shared/lib/email/addressUtils';
 import { readCommentEmailRecipients } from '@shared/lib/tickets/commentEmailRecipientsCore';
+import { mailboxOwnerReplyRecipients } from '@shared/lib/tickets/mailboxOwnerReply';
 import { parseTicketRichTextContent } from '../../lib/ticketRichText';
 import { extractTicketRichTextPlainText } from '../../lib/ticketRichText';
 import { extractTicketRichTextHtml } from '../../lib/ticketRichTextHtml';
@@ -299,10 +300,15 @@ const CommentItem: React.FC<CommentItemProps> = ({
   // One-off Cc/Bcc for this single comment. Bcc is MSP-only: the client-portal
   // loaders and actions strip it before the comment ever reaches this render.
   const emailRecipientLines = useMemo(() => {
-    const recipients = readCommentEmailRecipients(conversation.metadata);
-    if (!recipients) return [] as Array<{ label: string; names: string }>;
-    const describe = (entry: { email: string; name?: string }) => entry.name || entry.email;
     const lines: Array<{ label: string; names: string }> = [];
+    // A reply the mailbox owner sent from their mail client. Stripped for client principals.
+    const sentTo = mailboxOwnerReplyRecipients(conversation.metadata);
+    if (sentTo.length > 0) {
+      lines.push({ label: t('conversation.sentTo', 'Sent to'), names: sentTo.join(', ') });
+    }
+    const recipients = readCommentEmailRecipients(conversation.metadata);
+    if (!recipients) return lines;
+    const describe = (entry: { email: string; name?: string }) => entry.name || entry.email;
     if (recipients.cc.length > 0) {
       lines.push({ label: t('conversation.cc', 'Cc'), names: recipients.cc.map(describe).join(', ') });
     }
@@ -450,7 +456,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                 onCheckedChange={setIsInternalToggle}
               />
               <Label htmlFor={`${commentId}-edit-internal-toggle`}>
-                {isInternalToggle ? t('conversation.markedAsInternal', 'Marked as Internal') : t('conversation.markAsInternal', 'Mark as Internal')}
+                {isInternalToggle ? t('conversation.markedAsInternal', 'Marked as internal') : t('conversation.markAsInternal', 'Mark as internal')}
               </Label>
             </div>
           )}
@@ -462,7 +468,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                 onCheckedChange={setIsResolutionToggle}
               />
               <Label htmlFor={`${commentId}-edit-resolution-toggle`}>
-                {isResolutionToggle ? t('conversation.markedAsResolution', 'Marked as Resolution') : t('conversation.markAsResolution', 'Mark as Resolution')}
+                {isResolutionToggle ? t('conversation.markedAsResolution', 'Marked as resolution') : t('conversation.markAsResolution', 'Mark as resolution')}
               </Label>
             </div>
           )}
@@ -724,8 +730,8 @@ const CommentItem: React.FC<CommentItemProps> = ({
                     size={isCompact ? 'icon' : 'sm'}
                     source={commentSource}
                     labels={{
-                      clientPortal: t('responseSource.clientPortal', 'Received via Client Portal'),
-                      inboundEmail: t('responseSource.inboundEmail', 'Received via Inbound Email'),
+                      clientPortal: t('responseSource.clientPortal', 'Received via client portal'),
+                      inboundEmail: t('responseSource.inboundEmail', 'Received via inbound email'),
                     }}
                   />
                 )}
@@ -838,7 +844,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                     })}
                     {conversation.updated_at &&
                     new Date(conversation.updated_at).getTime() > new Date(conversation.created_at).getTime()
-                      ? ` (${t('conversation.edited', 'edited')})`
+                      ? ` (${t('conversation.edited', 'Edited')})`
                       : ''}
                   </span>
                 )}
@@ -861,7 +867,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                         {formatDate(new Date(conversation.created_at), { dateStyle: 'medium', timeStyle: 'short' })}
                         {conversation.updated_at &&
                          new Date(conversation.updated_at).getTime() > new Date(conversation.created_at).getTime() &&
-                         ` (${t('conversation.edited', 'edited')})`}
+                         ` (${t('conversation.edited', 'Edited')})`}
                       </span>
                     )}
                   </p>

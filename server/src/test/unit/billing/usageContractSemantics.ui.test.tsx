@@ -293,7 +293,7 @@ describe('usage tracking deep-link prefill', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getAllByText('All Services').length).toBeGreaterThan(0);
+      expect(screen.getAllByText('All services').length).toBeGreaterThan(0);
     });
 
     rerender(
@@ -328,7 +328,7 @@ describe('contract reports variable usage labeling', () => {
 
     // The MRR tile is explicitly fixed recurring revenue and notes the
     // contracts that also bill variable usage.
-    expect(screen.getByText(/Fixed Monthly Recurring Revenue/)).toBeInTheDocument();
+    expect(screen.getByText(/Fixed monthly recurring revenue/)).toBeInTheDocument();
     expect(screen.getByTestId('mrr-variable-usage-note').textContent)
       .toMatch(/2 active contracts also bill variable usage/);
   });

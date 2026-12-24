@@ -84,6 +84,11 @@
       "closed": "Geschlossen ({{count}})",
       "sent": "Gesendet ({{count}})"
     },
+    "tabCrumbs": {
+      "active": "Aktiv",
+      "sent": "Gesendet",
+      "closed": "Geschlossen"
+    },
     "filters": {
       "allClients": "Alle Kunden",
       "client": "Kunde"
@@ -275,10 +280,8 @@
       "quoteTotalLabel": "Angebotsgesamtbetrag"
     },
     "breadcrumb": {
-      "billing": "Abrechnung",
-      "quoteTemplates": "Angebotsvorlagen",
-      "quotes": "Angebote",
-      "newQuote": "Neues Angebot"
+      "newQuote": "Neues Angebot",
+      "newQuoteTemplate": "Neue Angebotsvorlage"
     },
     "subtitle": {
       "template": "Vorlage · {{description}}",

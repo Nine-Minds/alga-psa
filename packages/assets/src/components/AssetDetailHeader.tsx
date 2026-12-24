@@ -154,7 +154,7 @@ export const AssetDetailHeader: React.FC<AssetDetailHeaderProps> = ({
             />
           )}
           subtitle={t('assetDetailHeader.assetTag', {
-            defaultValue: 'Asset Tag: {{tag}}',
+            defaultValue: 'Asset tag: {{tag}}',
             tag: asset.asset_tag
           })}
           actions={
@@ -188,7 +188,7 @@ export const AssetDetailHeader: React.FC<AssetDetailHeaderProps> = ({
                 className="bg-white hover:bg-gray-50 text-gray-700 border-gray-300 flex items-center gap-2"
                 onClick={() => setIsTicketDialogOpen(true)}
               >
-                {t('assetDetailHeader.actions.createTicket', { defaultValue: 'Create Ticket' })}
+                {t('assetDetailHeader.actions.createTicket', { defaultValue: 'Create ticket' })}
               </Button>
               {showActionsMenu && <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -212,7 +212,7 @@ export const AssetDetailHeader: React.FC<AssetDetailHeaderProps> = ({
                           <RefreshCw className="mr-2 h-4 w-4" />
                           {isRefreshing
                             ? t('assetDetailHeader.actions.refreshing', { defaultValue: 'Refreshing...' })
-                            : t('assetDetailHeader.actions.refreshData', { defaultValue: 'Refresh Data' })}
+                            : t('assetDetailHeader.actions.refreshData', { defaultValue: 'Refresh data' })}
                         </DropdownMenuItem>
                       )}
                       {canRunRmmCommands && (
@@ -224,7 +224,7 @@ export const AssetDetailHeader: React.FC<AssetDetailHeaderProps> = ({
                           <Power className="mr-2 h-4 w-4" />
                           {isRebooting
                             ? t('assetDetailHeader.actions.rebooting', { defaultValue: 'Rebooting...' })
-                            : t('assetDetailHeader.actions.rebootDevice', { defaultValue: 'Reboot Device' })}
+                            : t('assetDetailHeader.actions.rebootDevice', { defaultValue: 'Reboot device' })}
                         </DropdownMenuItem>
                       )}
                       {(canUpdate || canDelete) && <DropdownMenuSeparator />}
@@ -236,7 +236,7 @@ export const AssetDetailHeader: React.FC<AssetDetailHeaderProps> = ({
                       onSelect={() => (onEdit ? onEdit() : router.push(`/msp/assets/${asset.asset_id}/edit`))}
                     >
                       <Edit className="mr-2 h-4 w-4" />
-                      {t('assetDetailHeader.actions.editAsset', { defaultValue: 'Edit Asset' })}
+                      {t('assetDetailHeader.actions.editAsset', { defaultValue: 'Edit asset' })}
                     </DropdownMenuItem>
                   )}
                   {canUpdate && canDelete && <DropdownMenuSeparator />}
@@ -247,7 +247,7 @@ export const AssetDetailHeader: React.FC<AssetDetailHeaderProps> = ({
                       onSelect={() => { void openDeleteDialog(); }}
                     >
                       <Trash2 className="mr-2 h-4 w-4" />
-                      {t('assetDetailHeader.actions.deleteAsset', { defaultValue: 'Delete Asset' })}
+                      {t('assetDetailHeader.actions.deleteAsset', { defaultValue: 'Delete asset' })}
                     </DropdownMenuItem>
                   )}
                 </DropdownMenuContent>
@@ -265,7 +265,7 @@ export const AssetDetailHeader: React.FC<AssetDetailHeaderProps> = ({
         prefilledClient: asset.client_id ? {
           id: asset.client_id,
           name: asset.client?.client_name || t('assetDetailHeader.values.unknownClient', {
-            defaultValue: 'Unknown Client'
+            defaultValue: 'Unknown client'
           })
         } : undefined,
         assetId: asset.asset_id,

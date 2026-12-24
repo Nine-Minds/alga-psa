@@ -52,7 +52,7 @@
     },
     "debug": {
       "title": "Informações de depuração:",
-      "currentStep": "Etapa Atual: {{stepIndex}} ({{stepName}})",
+      "currentStep": "Etapa atual: {{stepIndex}} ({{stepName}})",
       "isValid": "É válido: {{value}}",
       "isRequired": "É obrigatório: {{value}}",
       "viewData": "Ver dados"
@@ -136,7 +136,7 @@
       },
       "actions": {
         "manage": "Gerenciar tipos de serviço",
-        "import": "Importar do Padrão",
+        "import": "Importar do padrão",
         "add": "Adicionar novo",
         "confirmAdd": "Adicionar tipo de serviço"
       },
@@ -147,7 +147,7 @@
         "fields": {
           "name": {
             "label": "Nome *",
-            "placeholder": "por exemplo, Suporte Premium"
+            "placeholder": "por exemplo, Suporte premium"
           },
           "description": {
             "label": "Descrição",
@@ -273,7 +273,7 @@
         "placeholder": "john.smith@example.com"
       },
       "contactRole": {
-        "label": "Função/Título",
+        "label": "Função/título",
         "placeholder": "Gerente de TI"
       }
     },
@@ -346,7 +346,7 @@
           "label": "Cidade"
         },
         "stateProvince": {
-          "label": "Estado/Província"
+          "label": "Estado/província"
         },
         "postalCode": {
           "label": "Código postal"
@@ -366,7 +366,7 @@
       "description": "Defina uma nova senha para substituir sua senha temporária.",
       "fields": {
         "newPassword": {
-          "label": "Nova Senha",
+          "label": "Nova senha",
           "placeholder": "Crie uma senha forte"
         },
         "confirmPassword": {
@@ -519,7 +519,7 @@
       "description": "Os quadros ajudam a organizar tickets por departamento, equipe ou tipo de fluxo de trabalho. Quando os clientes criam tickets através do portal do cliente, eles serão automaticamente atribuídos ao quadro marcado como padrão.",
       "tip": "Clique na estrela na coluna Padrão para alterar qual quadro é padrão.",
       "actions": {
-        "import": "Importar do Padrão",
+        "import": "Importar do padrão",
         "add": "Adicionar novo quadro",
         "confirmAdd": "Adicionar quadro"
       },
@@ -527,7 +527,7 @@
         "title": "Adicionar novo quadro",
         "fields": {
           "name": {
-            "label": "Nome do Quadro *",
+            "label": "Nome do quadro *",
             "placeholder": "Digite o nome do quadro"
           },
           "description": {
@@ -562,7 +562,7 @@
         }
       },
       "current": {
-        "title": "Quadros Atuais",
+        "title": "Quadros atuais",
         "defaultTitle": "Quadro padrão",
         "setDefaultTitle": "Definir como quadro padrão",
         "removeTitle": "Remover quadro"
@@ -601,7 +601,7 @@
       "requiresBoard": "(requer quadro)",
       "description": "As categorias ajudam a organizar os tickets por tipo de problema ou solicitação. Você pode criar categorias principais com subcategorias para melhor organização. Os exemplos incluem Suporte Técnico (com subcategorias como Hardware, Software, Rede) ou Solicitações de Serviço.",
       "actions": {
-        "import": "Importar do Padrão",
+        "import": "Importar do padrão",
         "add": "Adicionar nova categoria",
         "confirmAdd": "Adicionar categoria"
       },
@@ -669,7 +669,7 @@
       },
       "noBoardWarning": "Crie ou importe um quadro antes de configurar status. Cada quadro precisa de seu próprio status padrão aberto.",
       "actions": {
-        "import": "Importar do Padrão",
+        "import": "Importar do padrão",
         "add": "Adicionar novo status",
         "confirmAdd": "Adicionar status"
       },
@@ -677,7 +677,7 @@
         "title": "Adicionar novo status",
         "fields": {
           "name": {
-            "label": "Nome do Estado *",
+            "label": "Nome do estado *",
             "placeholder": "Insira o nome do status"
           },
           "displayOrder": {
@@ -688,7 +688,7 @@
           },
           "state": {
             "label": "Tipo de status",
-            "closedLabel": "Status Fechado",
+            "closedLabel": "Status fechado",
             "openLabel": "Status aberto",
             "closedHelp": "Este status indica que o ticket foi resolvido e fechado",
             "openHelp": "Este status indica que o ticket ainda está aberto e precisa de atenção"
@@ -744,7 +744,7 @@
       "title": "Prioridades",
       "description": "As prioridades ajudam a determinar a urgência de tickets e acordos de nível de serviço (SLAs). Cada prioridade possui uma cor para rápida identificação visual. As prioridades típicas incluem Crítica (vermelho), Alta (laranja), Média (azul) e Baixa (verde).",
       "actions": {
-        "import": "Importar do Padrão",
+        "import": "Importar do padrão",
         "add": "Adicionar nova prioridade",
         "confirmAdd": "Adicionar prioridade"
       },
@@ -752,7 +752,7 @@
         "title": "Adicionar nova prioridade",
         "fields": {
           "name": {
-            "label": "Nome da Prioridade *",
+            "label": "Nome da prioridade *",
             "placeholder": "Insira o nome da prioridade"
           },
           "displayOrder": {
@@ -782,7 +782,7 @@
         }
       },
       "current": {
-        "title": "Prioridades Atuais",
+        "title": "Prioridades atuais",
         "removeTitle": "Remover prioridade"
       }
     },
@@ -883,21 +883,21 @@
         }
       },
       "matrix": {
-        "title": "Matriz de Prioridades ITIL (Impacto × Urgência)",
+        "title": "Matriz de prioridades ITIL (impacto × urgência)",
         "urgency": {
           "high": "Alto",
           "label": "Urgência",
           "mediumHigh": "Médio-alto",
           "medium": "Médio",
-          "mediumLow": "Médio-Baixo",
+          "mediumLow": "Médio-baixo",
           "low": "Baixo"
         },
         "impact": {
-          "high": "Alto Impacto (1)",
-          "mediumHigh": "Impacto Médio-Alto (2)",
-          "medium": "Impacto Médio (3)",
-          "mediumLow": "Impacto Médio-Baixo (4)",
-          "low": "Baixo Impacto (5)"
+          "high": "Alto impacto (1)",
+          "mediumHigh": "Impacto médio-alto (2)",
+          "medium": "Impacto médio (3)",
+          "mediumLow": "Impacto médio-baixo (4)",
+          "low": "Baixo impacto (5)"
         },
         "priority": {
           "critical": "Crítico (1)",
@@ -909,7 +909,7 @@
         "explanation": {
           "impact": "Impacto: Quantos usuários/funções de negócios são afetados?",
           "urgency": "Urgência: Com que rapidez isso precisa ser resolvido?",
-          "priority": "Prioridade: Calculada automaticamente com base na matriz Impacto × Urgência acima."
+          "priority": "Prioridade: Calculada automaticamente com base na matriz impacto × urgência acima."
         }
       }
     },

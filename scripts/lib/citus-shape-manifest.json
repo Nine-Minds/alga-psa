@@ -300,6 +300,7 @@
     "entra_contact_link_transitions": "distributed",
     "entra_contact_links": "distributed",
     "entra_contact_reconciliation_queue": "distributed",
+    "entra_legacy_co_managed_seat_reviews": "distributed",
     "entra_managed_tenant_user_filters": "distributed",
     "entra_managed_tenants": "distributed",
     "entra_partner_connections": "distributed",

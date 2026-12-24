@@ -864,7 +864,7 @@ export class QuickBooksDesktopAdapter implements AccountingExportAdapter {
     if (!item) {
       throw new AppError(
         'QBD_SALES_TAX_ITEM_MISSING',
-        `QuickBooks Desktop export: invoice ${invoiceNumber} has sales tax${charge.tax_region ? ` for region ${charge.tax_region}` : ''} but no sales tax item. Set the sales tax item on the QuickBooks Desktop Tax Codes mapping for the region, or the default sales tax item in the QuickBooks Desktop settings.`
+        `QuickBooks Desktop export: invoice ${invoiceNumber} has sales tax${charge.tax_region ? ` for region ${charge.tax_region}` : ''} but no sales tax item. Set the sales tax item on the QuickBooks Desktop Tax codes mapping for the region, or the default sales tax item in the QuickBooks Desktop settings.`
       );
     }
     this.assertListName(item, MAX_ITEM_NAME_LENGTH, 'item', invoiceNumber,

@@ -48,7 +48,7 @@ export const PropertyEditor: React.FC<PropertyEditorProps> = ({ block, onUpdate,
             )}
             {block.type === 'dynamic' && (
                 <label className={styles.propertyLabel}>
-                    {t('templateDesigner.propertyEditor.dataField', { defaultValue: 'Data Field' })}:
+                    {t('templateDesigner.propertyEditor.dataField', { defaultValue: 'Data field' })}:
                     <CustomSelect
                         value={block.content || ''}
                         onValueChange={(value) => onUpdate({ content: value })}
@@ -73,7 +73,7 @@ export const PropertyEditor: React.FC<PropertyEditorProps> = ({ block, onUpdate,
                 />
             </label>
             <label className={styles.propertyLabel}>
-                {t('templateDesigner.propertyEditor.fontSize', { defaultValue: 'Font Size' })}:
+                {t('templateDesigner.propertyEditor.fontSize', { defaultValue: 'Font size' })}:
                 <input
                     type="number"
                     value={block.styles.fontSize?.replace('px', '') || ''}

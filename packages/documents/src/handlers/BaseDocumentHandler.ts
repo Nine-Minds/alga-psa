@@ -63,7 +63,7 @@ export abstract class BaseDocumentHandler implements DocumentTypeHandler {
       return {
         success: true,
         previewImage: base64Image,
-        content: 'Cached Preview'
+        content: 'Cached preview'
       };
     }
     

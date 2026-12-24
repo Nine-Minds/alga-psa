@@ -496,4 +496,60 @@ describe('runEntraPreflight', () => {
     expect(result.counters.ambiguous).toBe(1);
     expect(result.buckets.find((b) => b.bucket === 'needs_decision')?.count).toBe(1);
   });
+
+  it('S12 dark posture: omits legacyCoManagedSeatReviews from EntraPreflightResult even when dry-run engine returns matches', async () => {
+    const { knexMock } = buildKnexDouble();
+    createTenantKnexMock.mockResolvedValue({ knex: knexMock });
+
+    const collectDirectorySnapshot = vi.fn(async () => buildSnapshot());
+    getEntraProviderAdapterMock.mockReturnValue({ collectDirectorySnapshot });
+
+    executeEntraSyncMock.mockResolvedValue({
+      dryRun: true,
+      counters: { created: 1, linked: 0, updated: 0, ambiguous: 0, inactivated: 0, skipped: 0, failed: 0 },
+      userIssues: [],
+      excludedContactsOutOfScope: 0,
+      preview: [
+        {
+          bucket: 'create',
+          entraObjectId: 'o1',
+          displayName: 'New User',
+          email: 'new@contoso.com',
+          userPrincipalName: 'new@contoso.com',
+        },
+      ],
+      legacyCoManagedSeatReviews: {
+        count: 1,
+        items: [
+          {
+            action: 'manual_review_legacy_seat',
+            assignmentId: 'asgn-secret-legacy-1',
+            arrangementId: 'arr-secret-1',
+            clientId: 'client-1',
+            currentState: 'active',
+            triggerKind: 'join',
+            matchedEmail: 'legacy.secret@contoso.com',
+            matchedSignal: 'user_email',
+            entraObjectId: 'o1',
+            displayName: 'New User',
+            email: 'new@contoso.com',
+            userPrincipalName: 'new@contoso.com',
+          },
+        ],
+      },
+    });
+
+    const { runEntraPreflight } = await import('@ee/lib/integrations/entra/sync/preflightService');
+    const result = await runEntraPreflight({
+      tenantId: 'tenant-1',
+      managedTenantId: 'managed-1',
+      userId: 'user-1',
+    });
+
+    expect('legacyCoManagedSeatReviews' in result).toBe(false);
+    const serialized = JSON.stringify(result);
+    expect(serialized).not.toContain('legacyCoManagedSeatReviews');
+    expect(serialized).not.toContain('asgn-secret-legacy-1');
+    expect(serialized).not.toContain('legacy.secret@contoso.com');
+  });
 });
