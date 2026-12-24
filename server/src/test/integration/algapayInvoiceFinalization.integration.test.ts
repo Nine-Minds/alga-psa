@@ -1833,6 +1833,55 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       };
     }
 
+    it.each([
+      { scenario: 'ordinary flag-off', protectedInvoice: false, enabled: false },
+      { scenario: 'protected', protectedInvoice: true, enabled: true },
+      { scenario: 'protected after rollback', protectedInvoice: true, enabled: false },
+    ])('T022 reports an open Checkout with a canceled intent ($scenario)', async ({ protectedInvoice, enabled }) => {
+      const { PaymentService } = await import('../../../../ee/server/src/lib/payments/PaymentService');
+      const { StripePaymentProvider } = await import('../../../../ee/server/src/lib/payments/StripePaymentProvider');
+      const fixture = protectedInvoice ? await recoveredCheckoutFixture() : await (async () => {
+        const tenant = await createTenant(db, 'Ordinary flag-off Checkout status');
+        const { invoiceId } = await seedCreditInvoice(tenant);
+        await db('payment_provider_configs').insert({ tenant, provider_type: 'stripe', is_enabled: true });
+        return { tenant, invoiceId, service: await PaymentService.create(tenant) };
+      })();
+      const { tenant, invoiceId, service } = fixture;
+      featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, enabled);
+      const { externalLinkId, link } = await seedCheckout(tenant, invoiceId);
+      const { link_id: linkId, url } = await link();
+      await link().update({ expires_at: new Date(Date.now() + 3_600_000) });
+      const metadata = { tenant_id: tenant, invoice_id: invoiceId, payment_link_id: linkId };
+      const session = {
+        id: externalLinkId, status: 'open', payment_status: 'unpaid', url, metadata,
+        amount_total: 45_000, currency: 'usd',
+        payment_intent: { id: 'pi_t022_open_canceled', status: 'canceled', amount: 45_000, currency: 'usd', created: 1 },
+      };
+      const retrieve = vi.fn().mockResolvedValue(session);
+      const adapter = new StripePaymentProvider(tenant);
+      Object.assign(adapter, { stripe: { checkout: { sessions: { retrieve } } } });
+      directPayment.linkStatus.mockImplementation(adapter.getPaymentLinkStatus.bind(adapter));
+
+      expect(await service.getInvoicePaymentStatus(invoiceId)).toEqual({
+        paymentId: session.payment_intent.id, status: protectedInvoice ? 'pending' : 'cancelled',
+        amount: 45_000, currency: 'USD', createdAt: new Date(1000),
+      });
+      expect(await link()).toMatchObject({ status: 'active' });
+      if (protectedInvoice) {
+        expect(await service.getActivePaymentLink(invoiceId)).toBeNull();
+        expect(await service.getOrCreatePaymentLink(invoiceId)).toBeNull();
+        expect(directPayment.reserveLink).not.toHaveBeenCalled();
+        expect(await link()).toMatchObject({ status: 'active' });
+
+        retrieve.mockResolvedValue({ ...session, url: null, status: 'expired' });
+        expect(await service.getActivePaymentLink(invoiceId)).toBeNull();
+        expect(await link()).toMatchObject({ status: 'expired' });
+      } else {
+        expect(await service.getActivePaymentLink(invoiceId)).toMatchObject({ link_id: linkId, url });
+        expect(await db('payment_webhook_events').where({ tenant, invoice_id: invoiceId })).toHaveLength(0);
+      }
+    });
+
     describe.each(['legacy', 'tenant'] as const)('signed %s Stripe expiration route', (route) => {
       async function expirationDelivery(
         tenant: string, invoiceId: string, externalLinkId: string, intent: string | null,

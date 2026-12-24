@@ -765,16 +765,20 @@ export class PaymentService {
           if (!await startProviderRead?.()) return { result: null };
           const evidence = await provider?.getVerifiedUnusedCheckout?.(link.external_link_id);
           const result = evidence ? await this.verifiedStripeCheckout(link, evidence) : null;
-          const intent = result && (this.isPaidCheckout(result) || this.isProcessingCheckout(result))
+          // Journal an exact cancellation before fencing abandoned reads so
+          // the closing guard can compare it with every other observed intent.
+          const intent = result && (this.isPaidCheckout(result) || this.isProcessingCheckout(result) ||
+            this.matchesClosedCheckoutCancellation(link, result))
             ? result.paymentId : undefined;
           return { result, intent, paymentStatus: result?.checkout.paymentStatus };
         }, { expirationReconciliation: true });
         if (verified && (this.isPaidCheckout(verified) || this.isProcessingCheckout(verified))) {
           return { payment: verified, corroboratedReads };
         }
-        if (verified && this.matchesUnusedCheckout(link, verified)) {
+        if (verified && (this.matchesUnusedCheckout(link, verified) || this.matchesClosedCheckoutCancellation(link, verified))) {
           const candidates = ambiguousReads.whereIn('event_id', ambiguousIds);
           corroboratedReads.push(...await this.knex.transaction((trx) => this.fenceCheckoutReads(candidates, trx)));
+          return { payment: verified, corroboratedReads };
         }
       }
     }
@@ -947,6 +951,14 @@ export class PaymentService {
     payment: PaymentDetails & { checkout: NonNullable<PaymentDetails['checkout']> },
   ) {
     return payment.paymentId === link.external_link_id && payment.amount === Number(link.amount) &&
+      payment.currency === link.currency && this.isUnpaidClosedCheckout(link, payment);
+  }
+
+  private matchesClosedCheckoutCancellation(
+    link: IInvoicePaymentLink,
+    payment: PaymentDetails & { checkout: NonNullable<PaymentDetails['checkout']> },
+  ) {
+    return payment.checkout.intentStatus === 'canceled' && payment.amount === Number(link.amount) &&
       payment.currency === link.currency && this.isUnpaidClosedCheckout(link, payment);
   }
 
@@ -2781,15 +2793,20 @@ export class PaymentService {
     const obligation = link.credit_recovery_checkout?.session_id === link.external_link_id
       ? link.credit_recovery_checkout : undefined;
     const protectedActive = ['active', 'expire_pending'].includes(link.status) && await this.isProtectedStripeCheckout(link);
-    const details = protectedActive || (link.provider_type === 'stripe' && obligation)
+    const protectedCheckout = protectedActive || (link.provider_type === 'stripe' && Boolean(obligation));
+    const details = protectedCheckout
       ? (await this.observeStripeCheckout(link, { activeVerification: protectedActive, obligation })).payment
       : await this.provider.getPaymentLinkStatus(link.external_link_id);
     if (!details) return null;
 
     // Checkout evidence includes a payable URL. Only the verified link paths may return it.
     const { checkout, ...status } = details;
-    // The public invoice status keeps its existing handling of completed Checkout.
-    if (checkout?.status === 'complete' && status.status === 'cancelled') status.status = 'pending';
+    // Completed sessions retain the existing public mapping. Protected open
+    // sessions still need a definitive Checkout outcome before collection.
+    if (status.status === 'cancelled' &&
+        (checkout?.status === 'complete' || (protectedCheckout && checkout?.status === 'open'))) {
+      status.status = 'pending';
+    }
     return status;
   }
 

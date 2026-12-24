@@ -599,6 +599,8 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     'signed expiration interrupted at legacy second lookup then canceled',
     'signed expiration interrupted at tenant second lookup then paid',
     'signed expiration interrupted at tenant second lookup then fully paid',
+    'signed expiration interrupted at legacy exact cancellation in history',
+    'signed expiration interrupted at tenant exact cancellation in history',
   ])(
     'T022 clears the original email hold after credit recovery (%s)', async (scenario) => {
     const tenant = await createTenant(db, 'T022 Local Reminder');
@@ -616,6 +618,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     const creationLookup = creationPromotion || nestedInsertFailure || scenario.startsWith('creation interrupted lookup');
     const interruptedSignedRead = scenario.startsWith('signed expiration interrupted');
     const secondLookupPayment = scenario.includes('second lookup');
+    const cancellationInHistory = scenario.endsWith('exact cancellation in history');
     const signedLookup = scenario.startsWith('signed unpaid expiration lookup');
     const signedExpiration = signedLookup || interruptedSignedRead;
     const liveRead = scenario.includes('live Checkout read');
@@ -818,7 +821,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
           featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, true);
           const service = await PaymentService.create(tenant);
           const { knex: receiptKnex } = service as unknown as { knex: Knex };
-          const markerInterrupted = secondLookupPayment || scenario.endsWith('marker acknowledgement');
+          const markerInterrupted = secondLookupPayment || cancellationInHistory || scenario.endsWith('marker acknowledgement');
           const ownerLost = scenario.includes('owner loss');
           stripe.lookup.mockReset();
           const deliver = () => deliverCheckoutEvent(linkId);
@@ -873,7 +876,22 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
             const sessions = vi.fn().mockResolvedValue({ data: [], has_more: false });
             Object.assign(adapter, { stripe: { checkout: { sessions: { retrieve, list: sessions } }, paymentIntents: { list } } });
             stripe.verifiedUnused.mockImplementation(adapter.getVerifiedUnusedCheckout.bind(adapter));
-            if (secondLookupPayment) {
+            if (cancellationInHistory) {
+              const intent = {
+                id: intentId, status: 'canceled', amount: 50_000, currency: 'usd', created: expiresAt, customer,
+              };
+              list.mockReset().mockResolvedValue({ data: [intent], has_more: false });
+              sessions.mockResolvedValue({
+                data: [{ ...session, customer, status: 'open', payment_intent: intentId }], has_more: false,
+              });
+              await syncDue();
+              await expectDelayed();
+
+              // The independent history associates the exact intent with the closed session.
+              sessions.mockResolvedValue({
+                data: [{ ...session, customer, payment_intent: intentId }], has_more: false,
+              });
+            } else if (secondLookupPayment) {
               const intent = {
                 id: intentId, status: 'processing', amount: 50_000, currency: 'usd', created: expiresAt, customer,
               };
@@ -933,7 +951,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
           }
           await syncDue();
           await syncDue();
-          if (!secondLookupPayment) {
+          if (!secondLookupPayment && !cancellationInHistory) {
             expect(stripe.lookup.mock.calls).toEqual(needsIndependentProof ? [[sessionId], [sessionId]] : [[sessionId]]);
           }
           expect(await link()).toMatchObject({ status: paid ? 'completed' : 'expired', external_link_id: sessionId });

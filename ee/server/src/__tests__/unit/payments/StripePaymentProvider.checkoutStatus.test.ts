@@ -3,7 +3,7 @@ import { StripePaymentProvider } from '../../../lib/payments/StripePaymentProvid
 
 describe('Stripe Checkout closure evidence', () => {
   it.each([
-    { sessionStatus: 'open', intentStatus: 'canceled', expected: 'pending' },
+    { sessionStatus: 'open', intentStatus: 'canceled', expected: 'cancelled' },
     { sessionStatus: 'complete', intentStatus: 'canceled', expected: 'cancelled' },
     { sessionStatus: 'expired', intentStatus: 'canceled', expected: 'cancelled' },
     { sessionStatus: 'complete', intentStatus: 'succeeded', expected: 'succeeded' },
