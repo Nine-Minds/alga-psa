@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { getAllClientsForProjects } from '@alga-psa/projects/actions/projectActions';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 import CreateProjectRouteClient from '../_components/CreateProjectRouteClient';
 
@@ -10,6 +11,7 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default function CreateProjectPage() {
-  return <CreateProjectRouteClient closeMode="replace" />;
+export default async function CreateProjectPage() {
+  const clients = await getAllClientsForProjects();
+  return <CreateProjectRouteClient closeMode="replace" clients={clients} />;
 }
