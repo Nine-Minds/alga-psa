@@ -277,10 +277,14 @@ export class AutopayService {
     if (amount <= 0) return this.cancelAttempt(attempt, 'no_balance');
     if (pastReplayWindow && !unsubmitted) return this.reconcileProcessingAttempt(attempt);
     const paymentService = await PaymentService.create(this.tenantId);
-    if (initialCreditResolved) await paymentService.recoverExpiredCheckoutCreations(attempt.invoice_id);
+    if (initialCreditResolved) {
+      await paymentService.recoverExpiredCheckoutCreations(attempt.invoice_id);
+      if (!await paymentService.recoverProtectedCheckoutReferences(attempt.invoice_id)) {
+        throw new Error('Checkout payment outcome is still uncertain');
+      }
+    }
     await paymentService.expireActiveLinksForInvoice(attempt.invoice_id, 'stale_balance');
     if (initialCreditResolved) {
-      await paymentService.recoverCompletedCheckoutReferences(attempt.invoice_id);
       amount = await this.readRecoveredCollectionBalance(attempt.invoice_id);
       if (amount <= 0) return this.cancelAttempt(attempt, 'no_balance');
     }

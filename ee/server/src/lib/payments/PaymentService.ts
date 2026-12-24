@@ -10,6 +10,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import { Knex } from 'knex';
 import type Stripe from 'stripe';
 import type { PaymentLinkExpirationResult } from '@alga-psa/types';
@@ -32,7 +33,7 @@ import {
 import { PaymentProviderRegistry, PAYMENT_PROVIDER_TYPES } from './PaymentProviderRegistry';
 import {
   createStripePaymentProvider, StripeCheckoutExpirationUnconfirmedError,
-  StripeCheckoutSessionNotObservedError, type StripePaymentProvider,
+  StripeCheckoutSessionNotObservedError, type CheckoutHistoryEntry, type StripePaymentProvider,
 } from './StripePaymentProvider';
 import { SavedPaymentMethodService } from './SavedPaymentMethodService';
 import { AutopayService } from './AutopayService';
@@ -126,6 +127,13 @@ const EXPIRATION_RECONCILIATION_READ = 'checkout_expiration_reconciliation';
 const EXPIRATION_READ_BEFORE_PROVIDER = 'checkout_expiration_before_provider';
 const CHECKOUT_READ_WITH_KNOWN_INTENT = 'checkout_read_with_known_intent';
 const CHECKOUT_READ_PAYMENT_INTENT = 'checkout_read_payment_intent';
+const CHECKOUT_HISTORY_UNATTRIBUTED = 'checkout_history_unattributed';
+const CHECKOUT_HISTORY_EXCLUDED = 'psa.checkout.history_excluded';
+const UUID_FORMAT = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+type CheckoutHistoryOutcome =
+  | { attribution: 'other' | 'uncertain' }
+  | { attribution: 'invoice'; settled: 'posted' | 'cancelled' | null };
 
 export class PaymentService {
   private tenantId: string;
@@ -411,8 +419,8 @@ export class PaymentService {
     for (;;) {
       // Provider reads and expiration run outside the transaction. The locked
       // decision below checks the durable rows again before reuse or admission.
+      if (!await this.recoverProtectedCheckoutReferences(invoiceId)) return null;
       await this.finalizePendingExpirations(invoiceId);
-      await this.recoverCompletedCheckoutReferences(invoiceId);
       const decision = await this.knex.transaction(async (trx) => {
         const db = tenantDb(trx, this.tenantId);
         const invoice = await db.table<InvoiceData>('invoices').where({ invoice_id: invoiceId }).forUpdate().first();
@@ -703,22 +711,7 @@ export class PaymentService {
 
   /** Reconcile existing Stripe evidence before scheduled credit recovery takes the invoice lock. */
   async reconcileCheckoutBeforeCreditRecovery(invoiceId: string): Promise<void> {
-    await this.registerLegacyCheckoutRecovery(invoiceId);
-    const stripeLinks = this.tenantTable<CreditRecoveryLink>('invoice_payment_links')
-      .where({ invoice_id: invoiceId, provider_type: 'stripe' });
-    const links = await stripeLinks.where((query) => query
-      .whereIn('status', ['active', 'expire_pending'])
-      .orWhereNotNull('credit_recovery_checkout'));
-
-    for (const link of links) {
-      if (link.credit_recovery_checkout) {
-        await this.reconcileLegacyCheckoutForCredit(link, link.credit_recovery_checkout, { scheduled: true });
-      } else if (!await this.recoverInterruptedPaidCheckout(link)) {
-        const { payment, corroboratedReads } = await this.observeStripeCheckout(link);
-        await this.reconcileCheckoutExpiration(link, payment, corroboratedReads);
-      }
-    }
-    await this.recoverCompletedCheckoutReferences(invoiceId);
+    await this.recoverProtectedCheckoutReferences(invoiceId, true);
 
     // Recover lost creation responses by their original reservation after its
     // provider expiry. A newly discovered session is verified by the recovery call.
@@ -726,87 +719,275 @@ export class PaymentService {
   }
 
   /**
-   * Returns true when a posted payment and an interrupted read require paid
-   * history. Callers must leave the hold in place if that transition is blocked.
+   * Reconcile every reference before fencing a read that may have contacted
+   * Stripe. Both collection owners use this transition.
    */
   private async recoverInterruptedPaidCheckout(
     link: CreditRecoveryLink,
-    obligation = link.credit_recovery_checkout,
-  ): Promise<boolean> {
-    if (this.provider?.providerType !== 'stripe') return false;
+  ): Promise<'unneeded' | 'blocked' | 'resolved'> {
+    if (this.provider?.providerType !== 'stripe') return 'unneeded';
 
+    const obligation = link.credit_recovery_checkout;
     const sessionId = obligation?.session_id ?? link.external_link_id;
-    const storedIntent = obligation?.payment_intent ??
-      (sessionId === link.external_link_id ? link.metadata?.payment_intent : undefined);
-    const candidates = this.checkoutReceiptRows(link, sessionId)
-      .where({ event_type: SCHEDULED_CHECKOUT_READ, processed: false })
-      .whereRaw("processing_status IS DISTINCT FROM 'failed'")
+    const storedValue = sessionId === link.external_link_id ? link.metadata?.payment_intent : undefined;
+    const stored = typeof storedValue === 'string' ? storedValue : undefined;
+    if (storedValue != null && stored === undefined) return 'blocked';
+
+    const reads = this.checkoutReceiptRows(link, sessionId)
+      .where({ event_type: SCHEDULED_CHECKOUT_READ, processed: false });
+    const candidates = reads.clone()
       .whereRaw("event_data->>? = 'true'", [CHECKOUT_READ_WITH_KNOWN_INTENT])
       .whereRaw("event_data->>? IS DISTINCT FROM 'true'", [EXPIRATION_READ_BEFORE_PROVIDER]);
-    const ids = await candidates.clone().pluck<string[]>('event_id');
-    if (!ids.length) return false;
+    const interrupted = await candidates.clone().select('event_id', 'event_data', 'processing_status');
+    if (!interrupted.length) return 'unneeded';
 
-    // Expiration can reserve a known read using an earlier status observation
-    // even when the link has no stored intent. The reservation alone is not evidence.
-    const observed = storedIntent == null ? await this.readCheckoutReceiptIntent(link, sessionId) : undefined;
-    const intent = storedIntent ?? observed?.intent;
-    if (typeof intent !== 'string' || !intent || observed?.conflict) return false;
-    const anchor = observed && await this.checkoutIntentReceipts(link, sessionId)
-      .whereRaw(`${EXPIRATION_RECEIPT_INTENT} = ?`, [intent]).first('event_id');
-    if (observed && !anchor) return false;
+    const receiptRows = this.checkoutIntentReceipts(link, sessionId);
+    const observations = () => receiptRows.clone().select(
+      'payment_webhook_events.*',
+      this.knex.raw(`${EXPIRATION_RECEIPT_INTENT} AS intent`),
+    );
+    const before = await observations().whereRaw(`${EXPIRATION_RECEIPT_INTENT} IS NOT NULL`);
+    const known = new Set<string>();
+    if (obligation?.payment_intent) known.add(obligation.payment_intent);
+    if (stored) known.add(stored);
+    for (const row of before) {
+      if (!row.event_data[CHECKOUT_HISTORY_UNATTRIBUTED]) known.add(row.intent);
+    }
+    const original = obligation?.payment_intent || stored || interrupted
+      .map((row) => row.event_data[CHECKOUT_READ_PAYMENT_INTENT])
+      .find((ref) => known.has(ref));
+    if (!known.size) return 'unneeded';
 
-    const posting = () => this.postedStripePayments(link.invoice_id, intent);
-    const [payment, duplicate] = await posting().limit(2).select('payment_id', 'amount');
-    if (!payment) return false;
+    const postings = await this.postedStripePayments(link.invoice_id, [...known])
+      .select('payment_id', 'reference_number', 'amount');
+    const payment = postings.find((posting) => posting.reference_number === original) ?? postings[0];
+    if (!payment) return 'unneeded';
+    const priorReference = payment.reference_number;
     const amount = Number(payment.amount);
-    if (duplicate || !Number.isSafeInteger(amount) ||
-        (sessionId === link.external_link_id && amount !== Number(link.amount))) return true;
+    if (!Number.isSafeInteger(amount) || (sessionId === link.external_link_id && amount !== Number(link.amount))) {
+      return 'blocked';
+    }
 
     const verify = this.provider.getVerifiedUnusedCheckout?.bind(this.provider);
-    if (!verify) return true;
-    const session = { ...link, amount, external_link_id: sessionId, metadata: { payment_intent: intent } };
-    const options = { obligation: obligation ?? undefined, knownIntent: intent };
-    await this.fenceAbandonedCheckoutReads(link, sessionId, intent);
+    if (!verify) return 'blocked';
+    const session = { ...link, amount, external_link_id: sessionId, metadata: { payment_intent: priorReference } };
+    const options = { obligation: obligation ?? undefined, knownIntent: priorReference };
+    await this.fenceAbandonedCheckoutReads(link, sessionId, priorReference);
 
+    const history = new Map<string, CheckoutHistoryEntry>();
     let exhausted = false;
-    let unresolvedIntent = false;
-    await this.recordCheckoutObservation(session, async (_trx, startProviderRead) => {
+    const verified = await this.recordCheckoutObservation(session, async (_trx, startProviderRead) => {
       if (!await startProviderRead?.()) return { result: null };
-      const capture = this.captureCheckoutIntent(session, options);
-      const result = await verify(sessionId, async (observed, exactHistoryMatch) => {
-        const other = observed.payment_intent;
-        if (exactHistoryMatch && other && typeof other !== 'string' && other.id !== intent &&
-            !['canceled', 'succeeded'].includes(other.status)) unresolvedIntent = true;
-        return capture(observed, exactHistoryMatch);
-      }, () => { exhausted = true; }, { paymentId: intent, amount, currency: link.currency });
+      const result = await verify(
+        sessionId, this.captureCheckoutIntent(session, options), () => { exhausted = true; },
+        {
+          paid: { amount, currency: link.currency },
+          capture: async (entry) => {
+            const attribution = await this.recordCheckoutHistoryEntry(session, entry, known, options);
+            history.set(entry.intent.id, entry);
+            return attribution;
+          },
+        },
+      );
       return this.checkoutStatusObservation(session, result, true);
     }, { ...options, snapshot: link, expirationReconciliation: true });
-    if (!exhausted || unresolvedIntent) return true;
+    if (!exhausted || !verified || !history.has(verified.paymentId)) return 'blocked';
+    const reference = verified.paymentId;
 
     const blocked = Symbol('Checkout recovery blocked');
     try {
-      await this.knex.transaction(async (trx) => {
-        // Serialize the closing guard with protected read reservations and
-        // posting. Only receipt locks are held during the Stripe calls above.
-        await tenantDb(trx, this.tenantId).table('invoices')
-          .where({ invoice_id: link.invoice_id }).forUpdate().first('invoice_id');
-        const current = await this.checkoutRecoverySnapshot(link).transacting(trx).forUpdate().first('link_id');
-        if (!current) return;
-        const [posted, secondPosting] = await posting().transacting(trx).forUpdate().limit(2).select('payment_id', 'amount');
-        if (posted?.payment_id !== payment.payment_id || Number(posted.amount) !== amount || secondPosting) return;
+      return await this.knex.transaction(async (trx) => {
+        const db = tenantDb(trx, this.tenantId);
+        const invoice = await db.table('invoices').where({ invoice_id: link.invoice_id })
+          .forUpdate().first('currency_code');
+        if (!invoice || invoice.currency_code?.toUpperCase() !== link.currency) return 'blocked';
+        const row = this.checkoutRecoverySnapshot(link).transacting(trx);
+        if (!await row.clone().forUpdate().first('link_id')) return 'blocked';
 
-        const fenced = await this.fenceCheckoutReads(candidates.whereIn('event_id', ids)
-          .whereRaw("(event_data->>? IS NULL OR event_data->>? = ?)", [
-            CHECKOUT_READ_PAYMENT_INTENT, CHECKOUT_READ_PAYMENT_INTENT, intent,
-          ]), trx);
-        if (fenced.length !== ids.length || !await this.reconcileConflictingCheckoutIntents(
-          link, session, [intent], obligation ?? undefined, undefined, { trx, intent, receiptId: anchor?.event_id },
-        )) throw blocked;
+        const current = await observations().transacting(trx).forUpdate().skipLocked();
+        const byId = new Map(current.map((receipt) => [receipt.event_id, receipt]));
+        // The history scan may record corroboration. It cannot replace the
+        // original receipt or change its ownership, contents or processing state.
+        if (before.some((receipt) => !isDeepStrictEqual(receipt, byId.get(receipt.event_id)))) return 'blocked';
+
+        const eligible = interrupted.filter((read) => read.processing_status !== 'failed').map((read) => read.event_id);
+        if (eligible.some((id) => !byId.has(id))) return 'blocked';
+
+        const relevant = new Set(known);
+        for (const receipt of current) {
+          if (receipt.intent && !receipt.event_data[CHECKOUT_HISTORY_UNATTRIBUTED]) relevant.add(receipt.intent);
+          const reservation = receipt.event_data[CHECKOUT_READ_PAYMENT_INTENT];
+          if (reservation && !receipt.event_data[EXPIRATION_READ_BEFORE_PROVIDER]) relevant.add(reservation);
+        }
+        const outcomes = new Map<string, CheckoutHistoryOutcome>();
+        for (const entry of history.values()) {
+          const outcome = await this.checkoutHistoryOutcome(session, entry, relevant, trx);
+          if (outcome.attribution === 'uncertain' || (outcome.attribution === 'invoice' && !outcome.settled)) {
+            return 'blocked';
+          }
+          outcomes.set(entry.intent.id, outcome);
+        }
+        if ([...relevant].some((ref) => outcomes.get(ref)?.attribution !== 'invoice')) return 'blocked';
+        const posted = await this.postedStripePayments(link.invoice_id, priorReference, trx).first('payment_id', 'amount');
+        if (posted?.payment_id !== payment.payment_id || Number(posted.amount) !== amount) return 'blocked';
+
+        const excluded: string[] = [];
+        for (const receipt of current) {
+          if (!receipt.intent) {
+            if (receipt.processed || receipt.event_data.data.object.payment_status != null) return 'blocked';
+            continue;
+          }
+          const outcome = outcomes.get(receipt.intent);
+          if (!outcome) return 'blocked';
+          if (receipt.event_data[CHECKOUT_HISTORY_UNATTRIBUTED]) {
+            if (!receipt.processed) return 'blocked';
+            if (outcome.attribution === 'other') excluded.push(receipt.event_id);
+            continue;
+          }
+          if (outcome.attribution !== 'invoice' ||
+              (receipt.event_data.data.object.payment_status === 'paid' && outcome.settled !== 'posted') ||
+              (receipt.event_data[CHECKOUT_INTENT_CANCELLED] && outcome.settled !== 'cancelled')) return 'blocked';
+        }
+
+        const fenced = await this.fenceCheckoutReads(candidates.clone().whereIn('event_id', eligible), trx);
+        if (fenced.length !== eligible.length) throw blocked;
+        // Any live/new read or reference that was not locked needs its own pass.
+        row.whereNotExists(receiptRows.clone().whereNotIn('event_id', [...byId.keys()])
+          .select(this.knex.raw('1')));
+        row.whereNotExists(reads.clone().whereRaw("processing_status IS DISTINCT FROM 'failed'")
+          .select(this.knex.raw('1')));
+
+        // Retain candidates proved unrelated for audit, outside the exact-session receipt set.
+        if (excluded.length) await receiptRows.clone().whereIn('event_id', excluded).transacting(trx)
+          .update({ event_type: CHECKOUT_HISTORY_EXCLUDED });
+        const recovery = { credit_recovery_checkout: null };
+        const updated = sessionId !== link.external_link_id ? await row.update(recovery)
+          : link.status === 'completed' ? await row.update({
+            ...recovery,
+            metadata: trx.raw("metadata || jsonb_build_object('payment_intent', ?::text)", [reference]),
+          })
+          : await this.completeCheckoutLink(row, reference, recovery);
+        if (!updated) throw blocked;
+        return 'resolved';
       });
     } catch (error) {
       if (error !== blocked) throw error;
+      return 'blocked';
     }
-    return true;
+  }
+
+  private async checkoutHistoryOutcome(
+    link: IInvoicePaymentLink,
+    { intent, checkout, associationVerified }: CheckoutHistoryEntry,
+    known: ReadonlySet<string>,
+    trx?: Knex.Transaction,
+  ): Promise<CheckoutHistoryOutcome> {
+    if (!associationVerified) return { attribution: 'uncertain' };
+    const connection = trx ?? this.knex;
+    const db = tenantDb(connection, this.tenantId);
+    const invoiceIds = new Set<string>();
+    if (known.has(intent.id)) invoiceIds.add(link.invoice_id);
+    const exact = checkout?.id === link.external_link_id;
+    if (exact && !this.matchesCheckoutMetadata(link, checkout.metadata)) return { attribution: 'uncertain' };
+
+    const currency = intent.currency.toUpperCase();
+    for (const metadata of [checkout?.metadata, intent.metadata]) {
+      if (metadata?.tenant_id !== undefined && metadata.tenant_id !== this.tenantId) return { attribution: 'uncertain' };
+      if (!metadata || metadata.invoice_id === undefined) continue;
+      const invoiceId = metadata.invoice_id;
+      if (metadata.tenant_id !== this.tenantId || !UUID_FORMAT.test(invoiceId)) {
+        return { attribution: 'uncertain' };
+      }
+      const invoice = await db.table('invoices').where({ invoice_id: invoiceId }).first('currency_code', 'client_id');
+      if (invoice?.currency_code?.toUpperCase() !== currency ||
+          (metadata.client_id !== undefined && metadata.client_id !== invoice.client_id)) return { attribution: 'uncertain' };
+      invoiceIds.add(invoiceId);
+    }
+
+    const postings = this.postedStripePayments(undefined, intent.id, connection);
+    if (trx) postings.forUpdate();
+    const [posting, duplicate] = await postings.limit(2).select('invoice_id', 'amount');
+    if (duplicate || (posting && (Number(posting.amount) !== intent.amount || intent.status !== 'succeeded'))) {
+      return { attribution: 'uncertain' };
+    }
+    if (posting) {
+      const invoice = await db.table('invoices').where({ invoice_id: posting.invoice_id }).first('currency_code');
+      if (invoice?.currency_code?.toUpperCase() !== currency) return { attribution: 'uncertain' };
+      invoiceIds.add(posting.invoice_id);
+    }
+    if (checkout && !exact) {
+      const owners = db.table('invoice_payment_links').where({
+        provider_type: 'stripe', external_link_id: checkout.id,
+      });
+      if (trx) owners.forUpdate();
+      const [owner, duplicateOwner] = await owners.limit(2).select('invoice_id', 'amount', 'currency', 'link_id');
+      if (duplicateOwner || (owner && (Number(owner.amount) !== intent.amount || owner.currency !== currency ||
+          (checkout.metadata?.payment_link_id && checkout.metadata.payment_link_id !== owner.link_id) ||
+          (checkout.metadata?.psa_checkout_reservation && checkout.metadata.psa_checkout_reservation !== owner.link_id)))) {
+        return { attribution: 'uncertain' };
+      }
+      if (owner) invoiceIds.add(owner.invoice_id);
+    }
+
+    const attemptId = intent.metadata?.autopay_attempt_id;
+    const hasAutopay = await connection.raw("SELECT to_regclass('public.invoice_autopay_attempts') AS relation");
+    if (hasAutopay.rows[0]?.relation) {
+      const attempts = db.table('invoice_autopay_attempts').where({ provider_type: 'stripe' }).where((query) => {
+        query.where({ payment_intent_id: intent.id });
+        if (attemptId && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(attemptId)) {
+          query.orWhere({ attempt_id: attemptId });
+        }
+      });
+      if (trx) attempts.forUpdate();
+      const [attempt, duplicateAttempt] = await attempts.limit(2);
+      if (duplicateAttempt || (attemptId && attempt?.attempt_id !== attemptId)) return { attribution: 'uncertain' };
+      if (attempt) {
+        const method = db.table('payment_methods').where({
+          payment_method_id: attempt.payment_method_id, provider_type: 'stripe',
+        });
+        if (trx) method.forUpdate();
+        const customer = await method.first('external_customer_id');
+        if (customer?.external_customer_id !== intent.customer || Number(attempt.amount) !== intent.amount ||
+            attempt.currency !== currency || (attempt.payment_intent_id && attempt.payment_intent_id !== intent.id)) {
+          return { attribution: 'uncertain' };
+        }
+        invoiceIds.add(attempt.invoice_id);
+      }
+    } else if (attemptId) {
+      return { attribution: 'uncertain' };
+    }
+
+    if (checkout && (checkout.amount_total !== intent.amount || checkout.currency?.toUpperCase() !== currency ||
+        (checkout.payment_status === 'paid' && (checkout.status !== 'complete' || intent.status !== 'succeeded')) ||
+        (intent.status === 'succeeded' && checkout.payment_status !== 'paid'))) return { attribution: 'uncertain' };
+    if (invoiceIds.size !== 1) return { attribution: 'uncertain' };
+    if (!invoiceIds.has(link.invoice_id)) return { attribution: 'other' };
+    if (currency !== link.currency) return { attribution: 'uncertain' };
+    const cancelled = intent.status === 'canceled' &&
+      (!checkout || (checkout.payment_status === 'unpaid' && ['complete', 'expired'].includes(checkout.status ?? '')));
+    return { attribution: 'invoice', settled: posting ? 'posted' : cancelled ? 'cancelled' : null };
+  }
+
+  private async recordCheckoutHistoryEntry(
+    link: IInvoicePaymentLink,
+    entry: CheckoutHistoryEntry,
+    known: ReadonlySet<string>,
+    options?: { obligation?: CreditRecoveryCheckout },
+  ) {
+    const outcome = await this.checkoutHistoryOutcome(link, entry, known);
+    if (outcome.attribution === 'other') return outcome.attribution;
+    const { intent, checkout } = entry;
+    const unattributed = outcome.attribution === 'uncertain';
+    // A malformed entry invalidates this scan. A durable candidate requires
+    // an identifiable payment observation from Stripe.
+    if (unattributed && (!Number.isSafeInteger(intent.amount) || !intent.currency)) return outcome.attribution;
+    const saved = await this.recordCheckoutObservation(link, async () => ({
+      result: true, intent: intent.id, unattributed,
+      paymentStatus: unattributed ? undefined : checkout?.payment_status ?? (intent.status === 'succeeded' ? 'paid' : 'unpaid'),
+      cancelled: outcome.attribution === 'invoice' && outcome.settled === 'cancelled',
+    }), options);
+    if (!saved) throw new Error('Stripe Checkout history observation could not be recorded');
+    return outcome.attribution;
   }
 
   private async observeStripeCheckout(
@@ -877,11 +1058,21 @@ export class PaymentService {
       payment.amount === Number(link.amount) && payment.currency === link.currency;
     if (ambiguousIds.length && closed && (!knownIntent || !await this.hasPostedStripePayment(link.invoice_id, knownIntent))) {
       let historyExhausted = false;
+      const excludedHistory: CheckoutHistoryEntry[] = [];
+      const known = new Set<string>(knownIntent ? [knownIntent] : []);
       const evidence = await this.recordCheckoutObservation(link, async (_trx, startProviderRead) => {
         if (!await startProviderRead?.()) return { result: null };
         const capture = this.captureCheckoutIntent(link, readOptions);
         const onHistoryExhausted = () => { historyExhausted = true; };
-        const result = await provider?.getVerifiedUnusedCheckout?.(link.external_link_id, capture, onHistoryExhausted) ?? null;
+        const result = await provider?.getVerifiedUnusedCheckout?.(
+          link.external_link_id, capture, onHistoryExhausted, {
+            capture: async (entry) => {
+              const attribution = await this.recordCheckoutHistoryEntry(link, entry, known, readOptions);
+              if (attribution === 'other') excludedHistory.push(entry);
+              return attribution;
+            },
+          },
+        ) ?? null;
         return this.checkoutStatusObservation(link, result, true);
       }, { ...readOptions, snapshot, expirationReconciliation: true });
       const verified = this.verifiedStripeCheckout(link, evidence);
@@ -891,7 +1082,23 @@ export class PaymentService {
       if (historyExhausted || (verified &&
           (this.matchesUnusedCheckout(link, verified) || this.matchesClosedCheckoutCancellation(link, verified)))) {
         const candidates = ambiguousReads.whereIn('event_id', ambiguousIds);
-        corroboratedReads.push(...await this.knex.transaction((trx) => this.fenceCheckoutReads(candidates, trx)));
+        corroboratedReads.push(...await this.knex.transaction(async (trx) => {
+          if (excludedHistory.length) {
+            await tenantDb(trx, this.tenantId).table('invoices')
+              .where({ invoice_id: link.invoice_id }).forUpdate().first('invoice_id');
+            if (!await this.checkoutRecoverySnapshot(snapshot).transacting(trx).forUpdate().first('link_id')) return [];
+            const receipts = this.checkoutIntentReceipts(link, link.external_link_id).transacting(trx);
+            for (const entry of excludedHistory) {
+              const sameReference = receipts.clone().whereRaw(`${EXPIRATION_RECEIPT_INTENT} = ?`, [entry.intent.id]);
+              if (await sameReference.clone().whereRaw("event_data->>? IS DISTINCT FROM 'true'", [CHECKOUT_HISTORY_UNATTRIBUTED])
+                .first('event_id') || (await this.checkoutHistoryOutcome(link, entry, known, trx)).attribution !== 'other') return [];
+              await sameReference.where({ processed: true })
+                .whereRaw("event_data->>? = 'true'", [CHECKOUT_HISTORY_UNATTRIBUTED])
+                .update({ event_type: CHECKOUT_HISTORY_EXCLUDED });
+            }
+          }
+          return this.fenceCheckoutReads(candidates, trx);
+        }));
         return { payment: verified, corroboratedReads };
       }
     }
@@ -960,6 +1167,7 @@ export class PaymentService {
       paymentStatus?: string;
       uncertain?: boolean;
       cancelled?: boolean;
+      unattributed?: boolean;
     }>,
     options?: {
       obligation?: CreditRecoveryCheckout; creation?: CheckoutCreation; snapshot?: CreditRecoveryLink;
@@ -1032,13 +1240,14 @@ export class PaymentService {
       const startProviderRead = tracksProviderStart ? () => read.clone().update({
         event_data: this.knex.raw('event_data - ?::text', [EXPIRATION_READ_BEFORE_PROVIDER]),
       }) : undefined;
-      const { result, sessionId, intent, paymentStatus, uncertain, cancelled } = await observe(trx, startProviderRead);
+      const { result, sessionId, intent, paymentStatus, uncertain, cancelled, unattributed } = await observe(trx, startProviderRead);
       if (intent) {
         const duplicate = await this.checkoutIntentReceipts(link, sessionId ?? session.id).transacting(trx)
           .where({ event_type: SCHEDULED_CHECKOUT_READ, processed: true })
           .whereRaw(`${EXPIRATION_RECEIPT_INTENT} = ?`, [intent])
           .whereRaw("event_data #>> '{data,object,payment_status}' IS NOT DISTINCT FROM ?", [paymentStatus ?? null])
           .whereRaw("COALESCE(event_data->>?, 'false') = ?", [CHECKOUT_INTENT_CANCELLED, String(Boolean(cancelled))])
+          .whereRaw("COALESCE(event_data->>?, 'false') = ?", [CHECKOUT_HISTORY_UNATTRIBUTED, String(Boolean(unattributed))])
           .first('event_id');
         if (duplicate) {
           await read.clone().transacting(trx).delete();
@@ -1048,6 +1257,7 @@ export class PaymentService {
           event_data: {
             data: { object: { ...session, id: sessionId ?? session.id, payment_intent: intent, payment_status: paymentStatus } },
             ...(cancelled ? { [CHECKOUT_INTENT_CANCELLED]: true } : {}),
+            ...(unattributed ? { [CHECKOUT_HISTORY_UNATTRIBUTED]: true } : {}),
           },
           processed: true,
           processing_status: 'completed' as const,
@@ -1079,7 +1289,7 @@ export class PaymentService {
                     payment_status: prior?.payment_status === 'paid' ? 'paid' : paymentStatus,
                   },
                 } });
-            } else if (!cancelled) {
+            } else if (!cancelled && !unattributed) {
               const obligation = options?.obligation;
               const write = !obligation ? this.observeCheckoutIntent(link, intent)
                 : (!obligation.payment_intent || obligation.payment_intent === intent)
@@ -1292,6 +1502,7 @@ export class PaymentService {
 
   private async readCheckoutReceiptIntent(link: CheckoutReceiptOwner, sessionId: string, storedIntent?: string) {
     const [observed, conflicting] = await this.checkoutIntentReceipts(link, sessionId)
+      .whereRaw("event_data->>? IS DISTINCT FROM 'true'", [CHECKOUT_HISTORY_UNATTRIBUTED])
       .whereRaw(`${EXPIRATION_RECEIPT_INTENT} IS NOT NULL`)
       .distinct<{ payment_intent: string }[]>(this.knex.raw(`${EXPIRATION_RECEIPT_INTENT} AS payment_intent`))
       .limit(2);
@@ -1386,8 +1597,6 @@ export class PaymentService {
     const { intent, conflict } = await this.readCheckoutReceiptIntent(link, obligation.session_id, recordedIntent);
     const sessionLink = { ...link, external_link_id: obligation.session_id, metadata: { payment_intent: intent } };
     if (conflict || (currentIntent && currentIntent !== recordedIntent)) {
-      if (scheduled && (!currentIntent || currentIntent === recordedIntent) &&
-          await this.recoverInterruptedPaidCheckout(link, obligation)) return;
       const observation = postedIntent ? undefined : await this.observeStripeCheckout(sessionLink, {
         obligation, conflictingIntents: true, snapshot: link,
       });
@@ -1408,8 +1617,8 @@ export class PaymentService {
       if (scheduled) await this.fenceAbandonedCheckoutReads(link, obligation.session_id, recordedIntent);
       const row = guardedRow(intent);
       const resolved = { credit_recovery_checkout: null };
-      const updated = canUpdateLink ? await this.completeCheckoutLink(row, intent, resolved) : await row.update(resolved);
-      if (!updated && scheduled) await this.recoverInterruptedPaidCheckout(link, obligation);
+      if (canUpdateLink) await this.completeCheckoutLink(row, intent, resolved);
+      else await row.update(resolved);
       return;
     }
     if (postedIntent) return;
@@ -1447,25 +1656,8 @@ export class PaymentService {
     stored: (string | null | undefined)[],
     obligation?: CreditRecoveryCheckout,
     corroboratedReads?: string[],
-    paidRecovery?: { trx: Knex.Transaction; intent: string; receiptId?: string },
   ): Promise<boolean> {
     const rows = this.checkoutIntentReceipts(session, session.external_link_id);
-    if (paidRecovery) {
-      // A prior paid recovery may already have fenced a reservation for this
-      // session. It cannot write evidence again, even if a new read is interrupted.
-      rows.transacting(paidRecovery.trx).whereNot((receipt) => receipt
-        .where({ event_type: SCHEDULED_CHECKOUT_READ })
-        .whereRaw("processed IS FALSE AND processing_status IS NOT DISTINCT FROM 'failed'")
-        .whereRaw(`${EXPIRATION_RECEIPT_INTENT} IS NULL`)
-        .whereRaw("event_data #>> '{data,object,payment_status}' IS NULL")
-        .where((reservation) => reservation
-          .whereRaw("event_data->>? IS NOT DISTINCT FROM 'true'", [EXPIRATION_READ_BEFORE_PROVIDER])
-          .orWhere((known) => known
-            .whereRaw("event_data->>? IS NOT DISTINCT FROM 'true'", [CHECKOUT_READ_WITH_KNOWN_INTENT])
-            .whereRaw("(event_data->>? IS NULL OR event_data->>? = ?)", [
-              CHECKOUT_READ_PAYMENT_INTENT, CHECKOUT_READ_PAYMENT_INTENT, paidRecovery.intent,
-            ]))));
-    }
     if (corroboratedReads?.length) {
       rows.whereNot((receipt) => receipt.whereIn('event_id', corroboratedReads)
         .where({ event_type: SCHEDULED_CHECKOUT_READ, processed: false, processing_status: 'failed' }));
@@ -1485,8 +1677,7 @@ export class PaymentService {
     let postedIntent: string | undefined;
     for (const intent of intents) {
       const evidence = observations.filter((item) => item.intent === intent);
-      if (await this.hasPostedStripePayment(link.invoice_id, intent, paidRecovery?.trx)) {
-        if (paidRecovery && intent !== paidRecovery.intent && !evidence.some((item) => item.paid)) return false;
+      if (await this.hasPostedStripePayment(link.invoice_id, intent)) {
         postedIntent = intent;
         continue;
       }
@@ -1494,7 +1685,6 @@ export class PaymentService {
       cancelledIntents.push(intent);
     }
 
-    if (paidRecovery) postedIntent = paidRecovery.intent;
     if (link.status === 'completed' && !postedIntent) return false;
 
     // Closing is conditional on the same set of evidence. A live read or
@@ -1504,42 +1694,24 @@ export class PaymentService {
       .orWhereRaw(`NOT (${EXPIRATION_RECEIPT_INTENT} = ANY(?::text[]))`, [[...intents]])
       .orWhere((paid) => paid.whereRaw("event_data #>> '{data,object,payment_status}' = 'paid'")
         .whereRaw(`${EXPIRATION_RECEIPT_INTENT} = ANY(?::text[])`, [cancelledIntents]))).select(this.knex.raw('1')));
-    if (paidRecovery) {
-      row.transacting(paidRecovery.trx);
-      if (paidRecovery.receiptId) {
-        // Require the original corroborating receipt and a consistent identity
-        // in the closing statement, even after the Stripe lookup journals new evidence.
-        row.whereExists(rows.clone().where({ event_id: paidRecovery.receiptId })
-          .whereRaw(`${EXPIRATION_RECEIPT_INTENT} = ?`, [paidRecovery.intent]).select(this.knex.raw('1')));
-        row.whereNotExists(rows.clone().whereRaw(`${EXPIRATION_RECEIPT_INTENT} <> ?`, [paidRecovery.intent])
-          .select(this.knex.raw('1')));
-      }
-    }
     if (obligation) row.whereRaw('credit_recovery_checkout = ?::jsonb', [JSON.stringify(obligation)]);
-    if (link.external_link_id !== session.external_link_id ||
-        (paidRecovery && !['active', 'expire_pending', 'cancelled'].includes(link.status))) {
-      return Number(await row.update({
-        credit_recovery_checkout: null,
-        ...(paidRecovery?.receiptId && link.status === 'completed' && link.external_link_id === session.external_link_id
-          ? { metadata: this.knex.raw("metadata || jsonb_build_object('payment_intent', ?::text)", [paidRecovery.intent]) }
-          : {}),
-      })) > 0;
+    if (link.external_link_id !== session.external_link_id) {
+      return Number(await row.update({ credit_recovery_checkout: null })) > 0;
     }
     const recovery = obligation ? { credit_recovery_checkout: null } : undefined;
     return postedIntent ? Number(await this.completeCheckoutLink(row, postedIntent, recovery)) > 0
       : Number(await row.update({ ...recovery, status: 'expired' })) > 0;
   }
 
-  private postedStripePayments(invoiceId: string, intent: string) {
-    return this.tenantTable('invoice_payments').where({
-      invoice_id: invoiceId, payment_method: 'stripe', status: 'completed', reference_number: intent,
-    }).where('amount', '>', 0);
+  private postedStripePayments(invoiceId: string | undefined, intent: string | string[], connection: Knex = this.knex) {
+    const postings = tenantDb(connection, this.tenantId).table('invoice_payments').where({
+      payment_method: 'stripe', status: 'completed',
+    }).whereIn('reference_number', Array.isArray(intent) ? intent : [intent]).where('amount', '>', 0);
+    return invoiceId ? postings.where({ invoice_id: invoiceId }) : postings;
   }
 
-  private async hasPostedStripePayment(invoiceId: string, intent: string, trx?: Knex.Transaction): Promise<boolean> {
-    const rows = this.postedStripePayments(invoiceId, intent);
-    if (trx) rows.transacting(trx);
-    return Boolean(await rows.first('payment_id'));
+  private async hasPostedStripePayment(invoiceId: string, intent: string): Promise<boolean> {
+    return Boolean(await this.postedStripePayments(invoiceId, intent).first('payment_id'));
   }
 
   /** A crashed Checkout creator can be reconciled after its fixed provider expiry. */
@@ -2575,19 +2747,38 @@ export class PaymentService {
     return { retired, pending };
   }
 
-  /** Recover the payment reference and any remaining observations on confirmed links. */
-  async recoverCompletedCheckoutReferences(invoiceId: string): Promise<void> {
+  /** Reconcile interrupted protected reads before either owner can collect. */
+  async recoverProtectedCheckoutReferences(invoiceId: string, scheduled = false): Promise<boolean> {
+    if (!scheduled && !await this.hasProtectedCheckoutOwner(invoiceId)) return true;
+    await this.registerLegacyCheckoutRecovery(invoiceId);
     const extraEvidence = unresolvedCompletedCheckoutObservations(this.knex, this.tenantId, invoiceId);
     const links = await listOutstandingInvoicePaymentLinks(this.knex, this.tenantId, invoiceId)
-      .where({ 'link.provider_type': 'stripe', 'link.status': 'completed' })
-      .whereRaw("link.metadata->>'expire_state' = 'confirmed'")
+      .where({ 'link.provider_type': 'stripe' })
+      .whereNotIn('link.status', STRIPE_CHECKOUT_CREATION_STATES)
       .select<(CreditRecoveryLink & { unresolved_observation: boolean })[]>(
         'link.*', this.knex.raw('exists (?) as unresolved_observation', [extraEvidence]),
       );
+    let blocked = false;
     for (const link of links) {
+      const interrupted = await this.recoverInterruptedPaidCheckout(link);
+      if (interrupted !== 'unneeded') {
+        if (interrupted === 'blocked') blocked = true;
+        continue;
+      }
+      if (link.credit_recovery_checkout) {
+        if (scheduled) await this.reconcileLegacyCheckoutForCredit(link, link.credit_recovery_checkout, { scheduled });
+        continue;
+      }
+      if (link.status !== 'completed') {
+        if (scheduled) {
+          const { payment, corroboratedReads } = await this.observeStripeCheckout(link);
+          await this.reconcileCheckoutExpiration(link, payment, corroboratedReads);
+        }
+        continue;
+      }
+
       const stored = link.metadata?.payment_intent;
       const storedIntent = typeof stored === 'string' && stored ? stored : undefined;
-      if (!link.credit_recovery_checkout && await this.recoverInterruptedPaidCheckout(link)) continue;
       if (storedIntent && !link.unresolved_observation &&
           !(await this.readCheckoutReceiptIntent(link, link.external_link_id, storedIntent)).conflict) continue;
       const { payment, corroboratedReads } = await this.observeStripeCheckout(link);
@@ -2603,6 +2794,7 @@ export class PaymentService {
       await this.guardCheckoutReceiptIntent(this.checkoutLinkSnapshot(link), link, link.external_link_id, intent, { storedIntent: intent })
         .update({ metadata: this.knex.raw("metadata || jsonb_build_object('payment_intent', ?::text)", [intent]) });
     }
+    return !blocked;
   }
 
   /**

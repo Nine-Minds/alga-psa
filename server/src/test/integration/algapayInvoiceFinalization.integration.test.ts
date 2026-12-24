@@ -2554,7 +2554,9 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
           if (markerInterrupted) {
             await sync();
             await assertHeld();
-            expect(directPayment.verifiedUnused).toHaveBeenCalledExactlyOnceWith(externalLinkId, expect.any(Function), expect.any(Function));
+            expect(directPayment.verifiedUnused).toHaveBeenCalledExactlyOnceWith(
+              externalLinkId, expect.any(Function), expect.any(Function), { capture: expect.any(Function) },
+            );
             directPayment.verifiedUnused.mockResolvedValue(unused);
           }
         } else {
@@ -2572,7 +2574,9 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
             })]);
             await sync();
             await assertHeld();
-            expect(directPayment.verifiedUnused).toHaveBeenCalledExactlyOnceWith(externalLinkId, expect.any(Function), expect.any(Function));
+            expect(directPayment.verifiedUnused).toHaveBeenCalledExactlyOnceWith(
+              externalLinkId, expect.any(Function), expect.any(Function), { capture: expect.any(Function) },
+            );
             expect(await reads()).toMatchObject([{ processed: false, processing_status: 'processing' }]);
           } finally {
             finish.resolve(unused);

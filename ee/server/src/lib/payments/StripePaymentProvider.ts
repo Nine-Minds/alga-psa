@@ -114,7 +114,15 @@ export class StripeCheckoutExpirationUnconfirmedError extends Error {
 }
 
 type CheckoutIntentCapture = (session: Stripe.Checkout.Session, exactHistoryMatch?: boolean) => Promise<void | false>;
-type PaidCheckoutReference = Pick<PaymentDetails, 'paymentId' | 'amount' | 'currency'>;
+type PaidCheckoutAmount = Pick<PaymentDetails, 'amount' | 'currency'>;
+export type CheckoutHistoryEntry = {
+  intent: Stripe.PaymentIntent;
+  checkout?: Stripe.Checkout.Session;
+  associationVerified: boolean;
+};
+type CheckoutHistoryAttribution = 'invoice' | 'other' | 'uncertain';
+type CheckoutHistoryCapture = (entry: CheckoutHistoryEntry) => Promise<CheckoutHistoryAttribution>;
+type CheckoutHistoryOptions = { paid?: PaidCheckoutAmount; capture?: CheckoutHistoryCapture };
 
 export class StripePaymentProvider implements PaymentProvider {
   readonly providerType = 'stripe';
@@ -883,9 +891,9 @@ export class StripePaymentProvider implements PaymentProvider {
     externalLinkId: string,
     capture?: CheckoutIntentCapture,
     onHistoryExhausted?: () => void,
-    paidReference?: PaidCheckoutReference,
+    history?: CheckoutHistoryOptions,
   ): Promise<PaymentDetails | null> {
-    return this.readCheckoutStatus(externalLinkId, true, capture, onHistoryExhausted, paidReference);
+    return this.readCheckoutStatus(externalLinkId, true, capture, onHistoryExhausted, history);
   }
 
   async getProtectedCheckoutStatus(
@@ -899,7 +907,8 @@ export class StripePaymentProvider implements PaymentProvider {
     stripe: Stripe, session: Stripe.Checkout.Session, customer: string,
     capture?: CheckoutIntentCapture,
     onHistoryExhausted?: () => void,
-    paidReference?: PaidCheckoutReference,
+    captureHistory?: CheckoutHistoryCapture,
+    paidIntent?: Stripe.PaymentIntent,
   ): Promise<Stripe.Checkout.Session | null> {
     // Stripe timestamps have second precision. Include both boundaries so a
     // payment at expiry cannot be missed, but later invoices cannot block recovery.
@@ -910,7 +919,8 @@ export class StripePaymentProvider implements PaymentProvider {
     let cursor: string | undefined;
     let associated: Stripe.Checkout.Session | undefined;
     let conflict = false;
-    let paidReferenceFound = false;
+    let paidIntentFound = false;
+    let uncertain = false;
     for (;;) {
       const page: Stripe.ApiList<Stripe.PaymentIntent> = await stripe.paymentIntents.list({
         customer, created, limit: 100, ...(cursor ? { starting_after: cursor } : {}),
@@ -918,38 +928,62 @@ export class StripePaymentProvider implements PaymentProvider {
       if (!Array.isArray(page.data) || typeof page.has_more !== 'boolean' ||
           (page.has_more && !page.data.length)) return null;
       for (const intent of page.data) {
-        if (!intent.id || seen.has(intent.id) || intent.customer !== customer) return null;
+        if (!intent?.id?.startsWith('pi_') || seen.has(intent.id) || intent.customer !== customer ||
+            (intent.created !== undefined && (!Number.isSafeInteger(intent.created) ||
+              intent.created < created.gte || intent.created > created.lte))) return null;
         seen.add(intent.id);
-        // Overlapping Checkouts can share a customer. Only Stripe's positive
-        // association with another session excludes an in-window candidate.
-        const matches = await stripe.checkout.sessions.list({ payment_intent: intent.id, limit: 1 });
-        if (!Array.isArray(matches.data)) return null;
-        const unique = matches.has_more === false && matches.data.length === 1;
-        for (const other of matches.data) {
-          if (other.id !== session.id || other.customer !== customer || other.payment_intent !== intent.id) continue;
-          const observed = { ...other, payment_intent: intent };
-          const exact = unique && other.mode === 'payment' && Boolean(other.status && other.payment_status &&
-            intent.status && Number.isSafeInteger(intent.amount) && intent.currency);
-          const captured = await capture?.(observed, exact);
-          if (!exact || (paidReference && captured === false)) return null;
-          if (paidReference && intent.id === paidReference.paymentId) {
+
+        let matches: Stripe.ApiList<Stripe.Checkout.Session>;
+        try {
+          matches = await stripe.checkout.sessions.list({ payment_intent: intent.id, limit: 1 });
+        } catch (error) {
+          await captureHistory?.({ intent, associationVerified: false });
+          throw error;
+        }
+        const [other] = Array.isArray(matches.data) ? matches.data : [];
+        const associationVerified = Array.isArray(matches.data) && matches.has_more === false &&
+          (matches.data.length === 0 || (matches.data.length === 1 && Boolean(other?.id) &&
+            other.customer === customer && other.payment_intent === intent.id));
+        const exact = associationVerified && other?.id === session.id;
+        const validIntent = Boolean(intent.status && Number.isSafeInteger(intent.amount) &&
+          intent.amount > 0 && /^[a-z]{3}$/i.test(intent.currency));
+        const validCheckout = other?.mode === 'payment' && Boolean(other.status && other.payment_status);
+        const observed = exact ? { ...other, payment_intent: intent } : undefined;
+        const attribution = captureHistory
+          ? await captureHistory({
+              intent, checkout: associationVerified ? other : undefined,
+              associationVerified: associationVerified && validIntent && (!other || validCheckout),
+            })
+          : undefined;
+
+        if (!associationVerified || (!captureHistory && !exact)) return null;
+        if (attribution === 'uncertain') {
+          uncertain = true;
+        } else if (observed) {
+          const valid = validCheckout && validIntent;
+          const captured = captureHistory ? undefined : await capture?.(observed, valid);
+          if (!valid || (paidIntent && (captured === false || attribution === 'other'))) return null;
+          if (paidIntent && intent.id === paidIntent.id) {
             if (other.status !== 'complete' || other.payment_status !== 'paid' ||
-                intent.status !== 'succeeded' || intent.amount !== paidReference.amount ||
-                intent.currency.toUpperCase() !== paidReference.currency ||
-                other.amount_total !== paidReference.amount ||
-                other.currency?.toUpperCase() !== paidReference.currency) return null;
-            paidReferenceFound = true;
+                intent.status !== 'succeeded' || intent.amount !== paidIntent.amount ||
+                intent.currency.toUpperCase() !== paidIntent.currency.toUpperCase() ||
+                other.amount_total !== paidIntent.amount ||
+                other.currency?.toUpperCase() !== paidIntent.currency.toUpperCase()) return null;
+            paidIntentFound = true;
           }
           if (associated) conflict = true;
           associated = observed;
+        } else if (attribution === 'invoice' && !paidIntent) {
+          // A payment for this invoice outside the exact session cannot prove
+          // the session unused. Its observation is already durable.
+          uncertain = true;
         }
-        const [other] = matches.data;
-        if (!unique || !other.id || other.customer !== customer || other.payment_intent !== intent.id) return null;
         cursor = intent.id;
       }
       if (!page.has_more) {
-        if (paidReference && !paidReferenceFound) return null;
+        if (uncertain || (paidIntent && !paidIntentFound)) return null;
         onHistoryExhausted?.();
+        if (paidIntent) return session;
         return conflict ? null : associated ?? session;
       }
     }
@@ -965,9 +999,10 @@ export class StripePaymentProvider implements PaymentProvider {
     verifyClosure: boolean,
     capture?: CheckoutIntentCapture,
     onHistoryExhausted?: () => void,
-    paidReference?: PaidCheckoutReference,
+    history?: CheckoutHistoryOptions,
   ): Promise<PaymentDetails | null> {
-    if (paidReference && !capture) return null;
+    const { paid, capture: captureHistory } = history ?? {};
+    if (paid && !capture) return null;
     let captureFailed = false;
     const journal = capture && (async (session: Stripe.Checkout.Session, exactHistoryMatch?: boolean) => {
       try {
@@ -1003,20 +1038,31 @@ export class StripePaymentProvider implements PaymentProvider {
           await journal?.(session);
           return null;
         }
-        if (paidReference || intent === null || intent?.status === 'canceled') {
+        if (paid || intent === null || intent?.status === 'canceled') {
           const captured = intent ? await journal?.(session) : undefined;
-          const closed = paidReference
+          const closed = paid
             ? session.status === 'complete' && session.payment_status === 'paid' &&
-              intent?.id === paidReference.paymentId && intent.status === 'succeeded' &&
-              intent.amount === paidReference.amount && intent.currency?.toUpperCase() === paidReference.currency &&
-              session.amount_total === paidReference.amount && session.currency?.toUpperCase() === paidReference.currency &&
+              intent?.id?.startsWith('pi_') && intent.status === 'succeeded' &&
+              intent.amount === paid.amount && intent.currency?.toUpperCase() === paid.currency &&
+              session.amount_total === paid.amount && session.currency?.toUpperCase() === paid.currency &&
               captured !== false
             : (session.status === 'expired' || (session.status === 'complete' && intent !== null)) &&
               session.payment_status === 'unpaid';
           if (!closed || !customer || typeof customer === 'string' || customer.deleted ||
-              !customer.id.startsWith('cus_')) return null;
+              !customer.id?.startsWith('cus_') ||
+              ('metadata' in customer && customer.metadata?.tenant_id !== undefined &&
+                customer.metadata.tenant_id !== this.tenantId) ||
+              (intent?.customer != null && intent.customer !== customer.id)) return null;
           const verified = await this.verifyCheckoutPaymentHistory(
-            stripe, session, customer.id, journal, onHistoryExhausted, paidReference,
+            stripe, session, customer.id, journal, onHistoryExhausted,
+            captureHistory && (async (entry) => {
+              try {
+                return await captureHistory(entry);
+              } catch (error) {
+                captureFailed = true;
+                throw error;
+              }
+            }), paid ? intent ?? undefined : undefined,
           );
           if (!verified) return null;
           session = verified;
