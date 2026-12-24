@@ -612,7 +612,9 @@
       "bulkDeleteSuccess_few": "{{count}} documenten zijn succesvol verwijderd",
       "bulkDeleteSuccess_many": "{{count}} documenten zijn succesvol verwijderd",
       "moveDocumentsSuccess_few": "{{count}} documenten zijn verplaatst naar {{destination}}",
-      "moveDocumentsSuccess_many": "{{count}} documenten zijn verplaatst naar {{destination}}"
+      "moveDocumentsSuccess_many": "{{count}} documenten zijn verplaatst naar {{destination}}",
+      "deleteValidationFailed": "Kan de verwijdering niet valideren. Probeer het opnieuw.",
+      "openFailed": "Kan document niet openen"
     },
     "empty": {
       "default": "Geen documenten gevonden",
@@ -728,8 +730,11 @@
       },
       "clientVisibilityLabel": "Zichtbaarheid voor klant",
       "entityOptions": {
-        "all": "Alle entiteiten"
-      }
+        "all": "Alle entiteiten",
+        "allTypes": "Alle entiteitstypen"
+      },
+      "show": "Filters tonen",
+      "collapse": "Filters inklappen"
     },
     "selector": {
       "title": "Documenten selecteren",
@@ -881,6 +886,18 @@
       "deleteMessage": "Weet u zeker dat u \"{{name}}\" wilt verwijderen? Deze actie kan niet ongedaan worden gemaakt. Offertes die deze afbeelding al gebruiken, blijven die tonen.",
       "use": "Gebruiken als productafbeelding",
       "setFailed": "De productafbeelding kan niet worden ingesteld"
+    },
+    "page": {
+      "noCurrentUser": "Geen huidige gebruiker gevonden",
+      "initializeFailed": "Initialiseren mislukt",
+      "defaultFolders": "Standaardmappen",
+      "configureDefaultFolders": "Standaardmappen configureren"
+    },
+    "card": {
+      "userWithId": "Gebruiker {{id}}...",
+      "unknownUser": "Onbekende gebruiker",
+      "type": "Soort: {{type}}",
+      "size": "Grootte: {{size}} KB"
     }
   },
   "fields": {
@@ -1559,6 +1576,8 @@
       "templateNotFoundDetail": "Het sjabloon dat u zoekt, bestaat niet of is verwijderd.",
       "teamLeadAccessDetail": "Om urenstaten voor uw teamleden goed te keuren, moet u teamleider zijn.",
       "teamsTabEnableHint": "Vraag een PSA-beheerder om de Teams-integratie voor deze tenant in te schakelen voordat u het tabblad opnieuw opent.",
+      "ssoSettingsLoadFailed": "Er is een onverwachte fout opgetreden bij het laden van de SSO-instellingen",
+      "ssoAccountsLoadFailed": "Kan uw gekoppelde SSO-accounts niet laden. Probeer het opnieuw.",
       "teamsSetupNotFinished": "Teams-configuratie niet voltooid",
       "teamsSetupNotFinishedHint": "Vraag een PSA-beheerder om de Teams-configuratie te voltooien en open daarna het persoonlijke tabblad opnieuw.",
       "teamsTabAdminHint": "Vraag een PSA-beheerder om de Teams-configuratie te voltooien en open daarna het tabblad opnieuw."
@@ -1652,7 +1671,12 @@
     }
   },
   "feedback": {
-    "providePlaceholder": "Geef feedback"
+    "providePlaceholder": "Geef feedback",
+    "sent": "Bedankt voor uw feedback. Uw bericht is verzonden.",
+    "sendFailed": "Fout bij het verzenden van feedback. Probeer het opnieuw.",
+    "thumbUp": "Duim omhoog",
+    "thumbDown": "Duim omlaag",
+    "send": "Verzenden"
   },
   "presence": {
     "noOneElseEditing": "Niemand anders is aan het bewerken",

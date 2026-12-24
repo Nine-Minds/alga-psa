@@ -128,7 +128,21 @@
     "downgrade": "Downgraden"
   },
   "addOns": {
-    "title": "Add-ons"
+    "title": "Add-ons",
+    "startCheckoutFailed": "Kan het afrekenen voor {{name}} niet starten",
+    "cancelFailed": "Kan add-on {{name}} niet opzeggen",
+    "enterprise": {
+      "description": "Activeer Microsoft Entra-synchronisatie voor tenantontdekking, klantkoppeling, contactsynchronisatie, veldsynchronisatie en afstemmingsworkflows.",
+      "addTitle": "Enterprise toevoegen",
+      "addBody": "Koop de Enterprise-add-on om Microsoft Entra-synchronisatie voor deze tenant te activeren.",
+      "activeTitle": "Enterprise-add-on actief",
+      "activeBody": "Microsoft Entra-synchronisatie is beschikbaar voor deze tenant."
+    },
+    "checkoutTitle": "Afrekenen voor {{name}}",
+    "checkoutBody": "Rond het afrekenen af om deze add-on voor uw tenant te activeren.",
+    "cancelTitle": "Add-on {{name}} opzeggen?",
+    "cancelBody": "Hiermee wordt het abonnement op de add-on {{name}} voor deze tenant opgezegd.",
+    "cancelAccessNote": "De toegang blijft afhankelijk van de actieve add-onregistratie en kan eindigen wanneer Stripe de opzegging bevestigt."
   },
   "aiAssistant": {
     "statusActive": "Actief",

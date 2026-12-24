@@ -315,7 +315,10 @@
     "timeline": "Linha do tempo",
     "loadingTimeline": "Carregando linha do tempo...",
     "bulkTagsSuccess_few": "Tags adicionadas às tarefas {{count}}",
-    "bulkTagsSuccess_many": "Tags adicionadas às tarefas {{count}}"
+    "bulkTagsSuccess_many": "Tags adicionadas às tarefas {{count}}",
+    "tasksLoadFailed": "Falha ao carregar as tarefas do projeto",
+    "checklistLabel": "Lista de verificação:",
+    "phasesLoadFailed": "Falha ao carregar as fases do projeto"
   },
   "taskForm": {
     "addTitle": "Adicionar nova tarefa",
@@ -1452,7 +1455,8 @@
     "onHold": "Em espera",
     "cancelled": "Cancelado",
     "active": "Ativo",
-    "inactive": "Inativo"
+    "inactive": "Inativo",
+    "planning": "Planejamento"
   },
   "messages": {
     "noProjects": "Nenhum projeto encontrado",
@@ -2259,5 +2263,7 @@
         "inventoryStock": "Você precisa de acesso ao estoque para ver os níveis de estoque."
       }
     }
-  }
+  },
+  "allOpenProjects": "Todos os projetos abertos",
+  "allClosedProjects": "Todos os projetos encerrados"
 }

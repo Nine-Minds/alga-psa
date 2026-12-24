@@ -1865,7 +1865,11 @@
     },
     "activeAlerts": "Actieve waarschuwingen",
     "acknowledge": "Bevestigen",
-    "createTicket": "Ticket aanmaken"
+    "createTicket": "Ticket aanmaken",
+    "loading": "Waarschuwingen laden...",
+    "empty": "Geen actieve waarschuwingen",
+    "acknowledged": "Bevestigd",
+    "ticketCreated": "Ticket aangemaakt"
   },
   "actions": {
     "print": "Afdrukken",

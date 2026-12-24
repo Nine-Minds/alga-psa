@@ -128,7 +128,21 @@
     "downgrade": "Obniż"
   },
   "addOns": {
-    "title": "Dodatki"
+    "title": "Dodatki",
+    "startCheckoutFailed": "Nie udało się rozpocząć płatności za {{name}}",
+    "cancelFailed": "Nie udało się anulować dodatku {{name}}",
+    "enterprise": {
+      "description": "Aktywuj synchronizację Microsoft Entra na potrzeby wykrywania organizacji, mapowania klientów, synchronizacji kontaktów, synchronizacji pól i workflow uzgadniania.",
+      "addTitle": "Dodaj Enterprise",
+      "addBody": "Kup dodatek Enterprise, aby aktywować synchronizację Microsoft Entra dla tej organizacji.",
+      "activeTitle": "Dodatek Enterprise aktywny",
+      "activeBody": "Synchronizacja Microsoft Entra jest dostępna dla tej organizacji."
+    },
+    "checkoutTitle": "Płatność za {{name}}",
+    "checkoutBody": "Dokończ płatność, aby aktywować ten dodatek dla swojej organizacji.",
+    "cancelTitle": "Anulować dodatek {{name}}?",
+    "cancelBody": "Spowoduje to anulowanie subskrypcji dodatku {{name}} dla tej organizacji.",
+    "cancelAccessNote": "Dostęp nadal zależy od aktywnego wpisu dodatku i może się zakończyć, gdy Stripe potwierdzi anulowanie."
   },
   "aiAssistant": {
     "statusActive": "Aktywny",

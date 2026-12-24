@@ -157,7 +157,8 @@
       "submitForReviewSuccess": "Artigo enviado para revisão",
       "archiveSuccess": "Artigo arquivado",
       "deleteError": "Falha ao excluir o artigo",
-      "deleteSuccess": "Artigo excluído permanentemente"
+      "deleteSuccess": "Artigo excluído permanentemente",
+      "snapshotSyncFailed": "Falha na sincronização do snapshot"
     },
     "dialogs": {
       "delete": {

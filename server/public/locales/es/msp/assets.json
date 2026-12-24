@@ -1865,7 +1865,11 @@
     },
     "activeAlerts": "Alertas activas",
     "acknowledge": "Confirmar",
-    "createTicket": "Crear ticket"
+    "createTicket": "Crear ticket",
+    "loading": "Cargando alertas...",
+    "empty": "No hay alertas activas",
+    "acknowledged": "Reconocida",
+    "ticketCreated": "Ticket creado"
   },
   "actions": {
     "print": "Imprimir",

@@ -195,7 +195,11 @@
         "usageCalculationError": "{{service}}: die prys vir die aangetekende verbruik van {{periodStart}} tot {{periodEnd}} kon nie bereken word nie. Stel die dienspryse reg in plaas daarvan om meer verbruik aan te teken.",
         "recordScopedUsage": "Teken verbruik aan: {{service}} — {{line}}",
         "calculationContext": "{{service}}: {{periodStart}} tot {{periodEnd}} — die prys vir die aangetekende verbruik kon nie bereken word nie. Gaan die prysinstellings vir hierdie diens na.",
-        "reportedPeriodTotalsHeading": "Gerapporteerde hoeveelhede vir die tydperk"
+        "reportedPeriodTotalsHeading": "Gerapporteerde hoeveelhede vir die tydperk",
+        "usageAlreadyInvoiced": "{{service}}: reeds aangeteken en gefaktureer vir {{periodStart}} tot {{periodEnd}} — geen verdere verbruik om aan te meld nie",
+        "usageReportedZero": "{{service}}: nul aangemeld vir {{periodStart}} tot {{periodEnd}}",
+        "usageMinimumApplies": "{{service}}: nul aangemeld vir {{periodStart}} tot {{periodEnd}} — die minimum van {{minimum}} geld",
+        "usageOtherStatus": "{{service}}: {{status}} vir {{periodStart}} tot {{periodEnd}}"
       },
       "poOverage": {
         "title": "Oorskryding van aankoopbestellingslimiete",
@@ -344,6 +348,16 @@
     "billingProfile": {
       "label": "Faktureringsprofiel — {{client}}, faktuur {{index}}",
       "automatic": "Gebruik die profiel wat aan die gekose werk toegewys is"
+    },
+    "chargeTagNames": {
+      "fixed": "Vaste fooi",
+      "hourly": "Tyd en materiaal",
+      "usage": "Verbruiksgebaseer",
+      "bucket": "Urepoel / voorskot",
+      "prepaidBlock": "Vooruitbetaalde blok"
+    },
+    "labels": {
+      "recurringInvoiceWindow": "Tydperk vir herhalende fakture"
     }
   },
   "manualInvoices": {
@@ -892,7 +906,9 @@
         "reverseDraft": "keer konsep om",
         "sendEmail": "stuur e-pos",
         "unfinalize": "heropen faktuur"
-      }
+      },
+      "unknown": "’n Onbekende fout het voorgekom.",
+      "voidFailed": "Kon nie die faktuur kanselleer nie."
     },
     "applyCreditDialog": {
       "title": "Pas krediet toe"
@@ -952,7 +968,9 @@
       "acceptTaxRefused": "Belasting is nie verander nie. Gaan die faktuur in {{provider}} na en probeer weer.",
       "acceptTaxRefusedPayments": "Belasting is nie verander nie: ’n betaling is op hierdie faktuur aangeteken.",
       "acceptTaxRefusedCredit": "Belasting is nie verander nie: krediet is op hierdie faktuur toegepas.",
-      "acceptTaxRefusedExport": "Belasting is nie verander nie: ’n rekeningkundige uitvoer van hierdie faktuur is aan die gang. Probeer weer wanneer dit klaar is."
+      "acceptTaxRefusedExport": "Belasting is nie verander nie: ’n rekeningkundige uitvoer van hierdie faktuur is aan die gang. Probeer weer wanneer dit klaar is.",
+      "driftReexportFailed": "Heruitvoer het misluk.",
+      "driftAcceptFailed": "Aanvaarding het misluk."
     },
     "paymentLink": {
       "copy": "Kopieer betalingskakel",
@@ -1011,7 +1029,25 @@
       "payoutsLabel": "Gekoppelde uitbetalings:",
       "byActor": "Deur:",
       "evidenceDueBy": "Bewyse verskuldig:",
-      "refundQueued": "AlgaPay-terugbetalingsversoek ingedien."
+      "refundQueued": "AlgaPay-terugbetalingsversoek ingedien.",
+      "states": {
+        "provisioning": "Word voorberei",
+        "active": "Aktief",
+        "partiallyPaid": "Gedeeltelik betaal",
+        "collectionInProgress": "Invordering aan die gang",
+        "paid": "Betaal",
+        "authorityExpired": "Magtiging het verval",
+        "withdrawn": "Teruggetrek"
+      },
+      "mismatchReasons": {
+        "activeReservation": "Eksterne betaling is aangeteken terwyl ’n AlgaPay-invorderingspoging aan die gang was",
+        "overpayment": "Eksterne betaling het die faktuur se uitstaande saldo oorskry",
+        "authorityExpired": "Eksterne betaling is aangeteken nadat AlgaPay se invorderingsmagtiging verval het",
+        "connectionUnavailable": "Eksterne betaling is aangeteken terwyl die AlgaPay-verbinding nie beskikbaar was nie",
+        "alreadySettled": "Die faktuur was reeds vereffen of word reeds deur AlgaPay ingevorder",
+        "amendBelowPaid": "Die plaaslike saldo het laer geword as die bedrag wat AlgaPay reeds ingevorder het",
+        "other": "Die plaaslike saldo en AlgaPay-saldo moet met die hand gerekonsilieer word"
+      }
     },
     "acceptTaxDialog": {
       "title": "Aanvaar {{provider}}-belasting",
@@ -1912,7 +1948,16 @@
           "fitWithScale": "Pas in ({{percent}}%)"
         },
         "pageCaption": "Bladsy {{page}} van {{total}}",
-        "frameTitle": "Faktuurvoorskou"
+        "frameTitle": "Faktuurvoorskou",
+        "errors": {
+          "mapInvoice": "Kon nie die faktuurbesonderhede vir die voorskou karteer nie.",
+          "loadInvoice": "Kon nie die faktuurbesonderhede laai nie.",
+          "shape": "Datavoorbereiding het misluk.",
+          "render": "Die inhoud kon nie weergegee word nie.",
+          "verification": "Verifikasie het misluk.",
+          "pipeline": "Die voorskouproses het misluk.",
+          "shaping": "Datavoorbereiding het misluk."
+        }
       },
       "tabs": {
         "design": "Ontwerp",
@@ -2557,7 +2602,8 @@
       "insertionMarker": "Die volgende blok wat u byvoeg, kom hier",
       "emptyContainer": "Leeg — kies dit en voeg blokke uit die linkerpaneel by",
       "localeChip": "Vertaalde etikette word in {{language}} gewys (voorskoutaal)",
-      "badgeDragHint": "Sleep om hierdie blok te skuif"
+      "badgeDragHint": "Sleep om hierdie blok te skuif",
+      "emptyText": "Teks"
     },
     "dragOverlay": {
       "component": "Komponent"
@@ -3229,6 +3275,9 @@
     "blocked": {
       "exported": "Hierdie faktuur is met ’n rekeningkundige stelsel gesinchroniseer. Verklaar die faktuur nietig of reik ’n afsonderlike krediet uit in plaas daarvan om die reëls te wysig.",
       "exporting": "Hierdie faktuur word vir uitvoer na die rekeningkundige stelsel voorberei. Wag totdat die proses voltooi is voordat u die faktuur wysig."
+    },
+    "errors": {
+      "load": "Kon nie die aanpassingsdata laai nie."
     }
   },
   "recordPayment": {

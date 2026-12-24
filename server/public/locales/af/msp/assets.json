@@ -1865,7 +1865,11 @@
     },
     "activeAlerts": "Aktiewe waarskuwings",
     "acknowledge": "Erken ontvangs",
-    "createTicket": "Skep ondersteuningskaartjie"
+    "createTicket": "Skep ondersteuningskaartjie",
+    "loading": "Laai tans waarskuwings…",
+    "empty": "Geen aktiewe waarskuwings nie",
+    "acknowledged": "Erken",
+    "ticketCreated": "Ondersteuningskaartjie geskep"
   },
   "actions": {
     "print": "Druk",

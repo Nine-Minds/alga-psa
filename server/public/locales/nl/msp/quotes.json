@@ -248,7 +248,8 @@
       "save": "Kan offerte niet opslaan",
       "saveFailed": "Het opslaan van de offerte is mislukt",
       "workflowAction": "Kan {{action}} niet gebruiken",
-      "removeItem": "Offerteartikel verwijderen mislukt"
+      "removeItem": "Offerteartikel verwijderen mislukt",
+      "loadSenders": "Kan afzenderadressen niet laden."
     },
     "loading": "Offerteformulier laden...",
     "notices": {
@@ -362,7 +363,12 @@
     },
     "footer": {
       "savedAgo": "Wijzigingen opgeslagen · {{ago}}",
-      "unsaved": "Niet-opgeslagen wijzigingen"
+      "unsaved": "Niet-opgeslagen wijzigingen",
+      "justNow": "zojuist",
+      "minutesAgo_one": "{{count}} min geleden",
+      "minutesAgo_other": "{{count}} min geleden",
+      "hoursAgo_one": "{{count}} uur geleden",
+      "hoursAgo_other": "{{count}} uur geleden"
     },
     "sidebar": {
       "quoteTotal": "Offertetotaal",
@@ -553,7 +559,9 @@
       "service": "dienst",
       "setPrice": "Prijs instellen",
       "taxable": "Belastbaar",
-      "ungroupedItems": "Niet-gegroepeerde items"
+      "ungroupedItems": "Niet-gegroepeerde items",
+      "itemCount_one": "{{count}} artikel",
+      "itemCount_other": "{{count}} artikelen"
     },
     "placeholders": {
       "phaseSection": "bijv. Ontdekking, uitrol, doorlopend",

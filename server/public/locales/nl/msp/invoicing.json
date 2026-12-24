@@ -195,7 +195,11 @@
         "usageCalculationError": "{{service}}: geregistreerd verbruik voor {{periodStart}} tot {{periodEnd}} kon niet worden geprijsd — corrigeer de serviceprijzen in plaats van meer verbruik te registreren",
         "recordScopedUsage": "Verbruik registreren: {{service}} — {{line}}",
         "calculationContext": "{{service}}: {{periodStart}} tot {{periodEnd}} — geregistreerd verbruik kon niet worden geprijsd. Controleer de prijsconfiguratie van deze service.",
-        "reportedPeriodTotalsHeading": "Doorgegeven periodeaantallen"
+        "reportedPeriodTotalsHeading": "Doorgegeven periodeaantallen",
+        "usageAlreadyInvoiced": "{{service}}: al geregistreerd en gefactureerd voor {{periodStart}} tot {{periodEnd}} — geen verder gebruik te melden",
+        "usageReportedZero": "{{service}}: nul gemeld voor {{periodStart}} tot {{periodEnd}}",
+        "usageMinimumApplies": "{{service}}: nul gemeld voor {{periodStart}} tot {{periodEnd}} — het minimum van {{minimum}} is van toepassing",
+        "usageOtherStatus": "{{service}}: {{status}} voor {{periodStart}} tot {{periodEnd}}"
       },
       "poOverage": {
         "title": "Overschrijdingen van inkooporderlimieten",
@@ -344,6 +348,16 @@
     "billingProfile": {
       "label": "Facturatieprofiel — {{client}}, factuur {{index}}",
       "automatic": "Het profiel gebruiken dat aan het geselecteerde werk is toegewezen"
+    },
+    "chargeTagNames": {
+      "fixed": "Vaste vergoeding",
+      "hourly": "Tijd en materialen",
+      "usage": "Op gebruik gebaseerd",
+      "bucket": "Urenbundel / retainer",
+      "prepaidBlock": "Prepaid blok"
+    },
+    "labels": {
+      "recurringInvoiceWindow": "Periode voor terugkerende facturen"
     }
   },
   "manualInvoices": {
@@ -892,7 +906,9 @@
         "reverseDraft": "omgekeerde diepgang",
         "sendEmail": "stuur een e-mail",
         "unfinalize": "factuur ongedaan maken"
-      }
+      },
+      "unknown": "Er is een onbekende fout opgetreden.",
+      "voidFailed": "Kan factuur niet annuleren."
     },
     "applyCreditDialog": {
       "title": "Tegoed toepassen"
@@ -952,7 +968,9 @@
       "acceptTaxRefused": "De belasting is niet gewijzigd. Controleer de factuur in {{provider}} en probeer het opnieuw.",
       "acceptTaxRefusedPayments": "De belasting is niet gewijzigd: er is een betaling geregistreerd op deze factuur.",
       "acceptTaxRefusedCredit": "De belasting is niet gewijzigd: er is tegoed toegepast op deze factuur.",
-      "acceptTaxRefusedExport": "De belasting is niet gewijzigd: er loopt een boekhoudexport van deze factuur. Probeer het opnieuw zodra deze klaar is."
+      "acceptTaxRefusedExport": "De belasting is niet gewijzigd: er loopt een boekhoudexport van deze factuur. Probeer het opnieuw zodra deze klaar is.",
+      "driftReexportFailed": "Opnieuw exporteren mislukt.",
+      "driftAcceptFailed": "Accepteren mislukt."
     },
     "paymentLink": {
       "copy": "Betaallink kopiëren",
@@ -1011,7 +1029,25 @@
       "payoutsLabel": "Gekoppelde uitbetalingen:",
       "byActor": "Door:",
       "evidenceDueBy": "Bewijs vereist:",
-      "refundQueued": "AlgaPay-terugbetalingsverzoek ingediend."
+      "refundQueued": "AlgaPay-terugbetalingsverzoek ingediend.",
+      "states": {
+        "provisioning": "Wordt ingericht",
+        "active": "Actief",
+        "partiallyPaid": "Gedeeltelijk betaald",
+        "collectionInProgress": "Incasso bezig",
+        "paid": "Betaald",
+        "authorityExpired": "Machtiging verlopen",
+        "withdrawn": "Ingetrokken"
+      },
+      "mismatchReasons": {
+        "activeReservation": "Externe betaling geregistreerd terwijl een AlgaPay-incassopoging actief was",
+        "overpayment": "Externe betaling was hoger dan het openstaande factuursaldo",
+        "authorityExpired": "Externe betaling geregistreerd nadat de AlgaPay-incassomachtiging was verlopen",
+        "connectionUnavailable": "Externe betaling geregistreerd terwijl de AlgaPay-verbinding niet beschikbaar was",
+        "alreadySettled": "Factuur was al voldaan of werd al geïnd in AlgaPay",
+        "amendBelowPaid": "Lokaal saldo is lager geworden dan het bedrag dat AlgaPay al heeft geïnd",
+        "other": "Het lokale saldo en het AlgaPay-saldo moeten handmatig worden afgestemd"
+      }
     },
     "acceptTaxDialog": {
       "title": "Belasting van {{provider}} accepteren",
@@ -1912,7 +1948,16 @@
           "fitWithScale": "Passend ({{percent}}%)"
         },
         "pageCaption": "Pagina {{page}} van {{total}}",
-        "frameTitle": "Factuurvoorbeeld"
+        "frameTitle": "Factuurvoorbeeld",
+        "errors": {
+          "mapInvoice": "Kan factuurgegevens niet toewijzen voor het voorbeeld.",
+          "loadInvoice": "Kan factuurgegevens niet laden.",
+          "shape": "Vormgeven van gegevens mislukt.",
+          "render": "Renderen mislukt.",
+          "verification": "Verificatie mislukt.",
+          "pipeline": "Preview-pipeline is mislukt.",
+          "shaping": "Vormgeven van gegevens mislukt."
+        }
       },
       "tabs": {
         "design": "Ontwerp",
@@ -2557,7 +2602,8 @@
       "insertionMarker": "Het volgende blok dat u toevoegt, komt hier",
       "emptyContainer": "Leeg — selecteer het en voeg blokken toe vanuit het linkerpaneel",
       "localeChip": "Vertaalde labels worden getoond in {{language}} (Voorvertoningstaal)",
-      "badgeDragHint": "Sleep om dit blok te verplaatsen"
+      "badgeDragHint": "Sleep om dit blok te verplaatsen",
+      "emptyText": "Tekst"
     },
     "dragOverlay": {
       "component": "Component"
@@ -3229,6 +3275,9 @@
     "blocked": {
       "exported": "Deze factuur is gesynchroniseerd met een boekhoudsysteem. Maak haar ongeldig of geef een apart krediet uit in plaats van de regels te bewerken.",
       "exporting": "Er wordt een boekhoudingsexport voor deze factuur voorbereid. Wacht tot deze is voltooid voordat u de factuur wijzigt."
+    },
+    "errors": {
+      "load": "Kan aanpassingsgegevens niet laden."
     }
   },
   "recordPayment": {

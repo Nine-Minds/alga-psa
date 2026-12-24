@@ -766,7 +766,8 @@
       "SHA-256",
       "Period: {{start}} – {{end}}",
       "SKU: {{sku}}",
-      "Pool"
+      "Pool",
+      "Team: {{name}}"
     ],
     "caseInsensitive": [
       "adapter", "budget", "fax", "filter", "kanban", "layout", "offline", "online", "prefix", "router", "server", "status", "support", "team", "webhook"

@@ -385,7 +385,8 @@
       },
       "errors": {
         "missingConfiguration": "Ce service n'a aucune configuration enregistrée à convertir. Actualisez et réessayez.",
-        "failed": "Impossible de modifier la façon dont ce service est mesuré."
+        "failed": "Impossible de modifier la façon dont ce service est mesuré.",
+        "boundaryLoadFailed": "Impossible de charger la date d’entrée en vigueur."
       },
       "effectiveFrom": "Changement de mesure applicable à partir du"
     },
@@ -1529,6 +1530,10 @@
     "prepaidBlock": {
       "setup": "Vendre comme bloc prépayé",
       "blockNeutral": "{{hours}} h / {{price}} (dans la devise du client)"
+    },
+    "recommendedServices": {
+      "title": "Services recommandés",
+      "unnamed": "Service sans nom"
     }
   },
   "quickStart": {
@@ -2626,7 +2631,8 @@
     "diagnostics": {
       "title": "Notes de simulation",
       "scheduleWithoutFixedFee": "{{period}} : le tarif programmé de {{rate}} n'a rien changé sur {{line}}. Un calendrier tarifaire remplace un forfait, et cette ligne n'en a aucun : ses services sont facturés à l'unité ou sont des produits tarifés individuellement.",
-      "scheduleWithoutService": "{{period}} : le tarif programmé de {{rate}} n'a rien changé sur {{line}}. La ligne n'a aucun service sur lequel facturer le forfait, donc rien n'est facturé à ce tarif."
+      "scheduleWithoutService": "{{period}} : le tarif programmé de {{rate}} n'a rien changé sur {{line}}. La ligne n'a aucun service sur lequel facturer le forfait, donc rien n'est facturé à ce tarif.",
+      "unnamedLine": "Ligne de contrat"
     },
     "emptyScenario": {
       "description": "Ce contrat ne comporte aucune ligne de contrat. Ajoutez d'abord des lignes de contrat, puis revenez pour simuler.",
@@ -2684,6 +2690,16 @@
         "month_other": "{{count}} mois",
         "week_one": "{{count}} semaine",
         "week_other": "{{count}} semaines"
+      },
+      "chargeTypes": {
+        "fixed": "Frais fixes",
+        "hourly": "Frais horaires",
+        "usage": "Frais d’utilisation",
+        "bucketOverage": "Frais de dépassement",
+        "product": "Frais de produit",
+        "license": "Frais de licence",
+        "discount": "Remise",
+        "adjustment": "Ajustement"
       }
     },
     "loadFailed": "Échec du chargement du scénario de contrat.",
@@ -2849,7 +2865,9 @@
         "amount": "Montant",
         "rate": "Taux",
         "billingPeriod": "Période de facturation",
-        "timing": "Moment de facturation"
+        "timing": "Moment de facturation",
+        "minimum": "Valeur minimale",
+        "maximum": "Valeur maximale"
       }
     },
     "timeline": {
@@ -2908,7 +2926,9 @@
       "catchAllExists": "Cette ligne possède déjà un forfait global.",
       "invalidAfterHoursRule": "Saisissez une règle hors horaires valide.",
       "scheduleLoadFailed": "Impossible de charger les plannings des heures ouvrées.",
-      "scheduleRequired": "Sélectionnez un planning des heures ouvrées avant d’appliquer cette règle."
+      "scheduleRequired": "Sélectionnez un planning des heures ouvrées avant d’appliquer cette règle.",
+      "loadFailed": "Impossible de charger les pools de forfaits d’heures",
+      "generic": "Une erreur est survenue"
     }
   },
   "wizardBucketPools": {

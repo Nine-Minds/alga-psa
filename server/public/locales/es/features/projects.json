@@ -315,7 +315,10 @@
     "timeline": "Cronograma",
     "loadingTimeline": "Cargando cronograma...",
     "bulkTagsSuccess_few": "Etiquetas añadidas a {{count}} tareas",
-    "bulkTagsSuccess_many": "Etiquetas añadidas a {{count}} tareas"
+    "bulkTagsSuccess_many": "Etiquetas añadidas a {{count}} tareas",
+    "tasksLoadFailed": "No se pudieron cargar las tareas del proyecto",
+    "checklistLabel": "Lista de verificación:",
+    "phasesLoadFailed": "No se pudieron cargar las fases del proyecto"
   },
   "taskForm": {
     "addTitle": "Agregar tarea",
@@ -1452,7 +1455,8 @@
     "onHold": "En espera",
     "cancelled": "Cancelado",
     "active": "Activo",
-    "inactive": "Inactivo"
+    "inactive": "Inactivo",
+    "planning": "Planificación"
   },
   "messages": {
     "noProjects": "No se encontraron proyectos",
@@ -2259,5 +2263,7 @@
         "inventoryStock": "Necesita acceso al inventario para ver los niveles de stock."
       }
     }
-  }
+  },
+  "allOpenProjects": "Todos los proyectos abiertos",
+  "allClosedProjects": "Todos los proyectos cerrados"
 }

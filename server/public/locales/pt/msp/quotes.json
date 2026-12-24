@@ -248,7 +248,8 @@
       "save": "Falha ao salvar cotação",
       "saveFailed": "Falha ao salvar cotação",
       "workflowAction": "Falha ao {{action}}",
-      "removeItem": "Falha ao remover o item da cotação"
+      "removeItem": "Falha ao remover o item da cotação",
+      "loadSenders": "Não foi possível carregar os endereços de remetente."
     },
     "loading": "Carregando formulário de cotação...",
     "notices": {
@@ -362,7 +363,12 @@
     },
     "footer": {
       "savedAgo": "Alterações salvas · {{ago}}",
-      "unsaved": "Alterações não salvas"
+      "unsaved": "Alterações não salvas",
+      "justNow": "agora mesmo",
+      "minutesAgo_one": "há {{count}} min",
+      "minutesAgo_other": "há {{count}} min",
+      "hoursAgo_one": "há {{count}} h",
+      "hoursAgo_other": "há {{count}} h"
     },
     "sidebar": {
       "quoteTotal": "Cotação total",
@@ -553,7 +559,9 @@
       "service": "serviço",
       "setPrice": "Definir preço",
       "taxable": "Tributável",
-      "ungroupedItems": "Itens desagrupados"
+      "ungroupedItems": "Itens desagrupados",
+      "itemCount_one": "{{count}} item",
+      "itemCount_other": "{{count}} itens"
     },
     "placeholders": {
       "phaseSection": "por exemplo Descoberta, lançamento, em andamento",

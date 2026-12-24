@@ -2487,6 +2487,69 @@
           "nonTaxable": "NON — nicht steuerpflichtig",
           "taxable": "TAX — steuerpflichtig (Automated Sales Tax bestimmt den Satz)"
         }
+      },
+      "onboardingWizard": {
+        "customers": {
+          "description": "Prüfen Sie Ihre Alga-Kunden und verknüpfen Sie sie mit den entsprechenden QuickBooks-Kunden. Exakte Treffer können gesammelt übernommen werden; ungefähre Treffer müssen einzeln bestätigt werden; alles andere kann manuell verknüpft oder bei Bedarf in QuickBooks erstellt werden."
+        },
+        "history": {
+          "errors": {
+            "loadFailed": "Historische Treffer konnten nicht geladen werden.",
+            "backfillFailed": "Backfill fehlgeschlagen.",
+            "linkFailed": "Rechnungen konnten nicht verknüpft werden."
+          },
+          "description": "Gleichen Sie historische QuickBooks-Rechnungen anhand von Belegnummer und Gesamtbetrag mit Alga-Rechnungen ab. Gefundene Rechnungen werden verknüpft — nicht exportiert —, damit Ihre Bücher sauber bleiben. Keine Treffer sind ein normales Ergebnis, wenn Ihre Alga-Rechnungsnummern von denen in QuickBooks abweichen.",
+          "windowStart": "Beginn des Verlaufszeitraums (optional)",
+          "load": "Treffer laden",
+          "reload": "Neu laden",
+          "confidentTitle": "Sichere Treffer ({{count}})",
+          "linked_one": "{{count}} Rechnung verknüpft",
+          "linked_other": "{{count}} Rechnungen verknüpft",
+          "linking": "Wird verknüpft…",
+          "linkAll": "Alle {{count}} verknüpfen",
+          "noConfident": "Keine sicheren Treffer gefunden. Das ist normal, wenn sich die Rechnungsnummern in Alga und QuickBooks unterscheiden.",
+          "columns": {
+            "algaNumber": "Alga-Nr.",
+            "qboNumber": "QBO-Belegnr.",
+            "total": "Gesamt",
+            "reason": "Grund"
+          },
+          "backfillLabel": "Zahlungsstatus verknüpfter Rechnungen nachladen (empfohlen)",
+          "backfilling": "Zahlungsstatus wird nachgeladen…",
+          "backfillComplete_one": "Zahlungsstatus nachgeladen: {{applied}} angerechnet, {{alreadyPaid}} bereits bezahlt, {{count}} Fehler.",
+          "backfillComplete_other": "Zahlungsstatus nachgeladen: {{applied}} angerechnet, {{alreadyPaid}} bereits bezahlt, {{count}} Fehler.",
+          "reviewTitle": "Prüfung erforderlich ({{count}}) — nicht automatisch verknüpft",
+          "reviewDescription": "Diese Kandidaten haben mehrdeutige Treffer. Prüfen Sie sie manuell in QuickBooks."
+        },
+        "goLive": {
+          "completeFailed": "Der Assistent konnte nicht abgeschlossen werden.",
+          "description": "Legen Sie einen Stichtag für den Go-live fest. Nur Rechnungen, die an oder nach diesem Datum finalisiert werden, werden automatisch nach QuickBooks exportiert. Frühere Rechnungen werden weiterhin nur manuell exportiert.",
+          "startDate": "Startdatum der automatischen Synchronisierung",
+          "startDateHelp": "Nur Rechnungen, die an oder nach diesem Datum finalisiert werden, werden automatisch exportiert.",
+          "enableAutoSync": "Automatische Synchronisierung aktivieren",
+          "enableAutoSyncHelp": "Wenn aktiviert, werden Rechnungen, Zahlungen und Gutschriften ab sofort alle 15 Minuten mit QuickBooks synchronisiert. Lassen Sie die Option deaktiviert, um zuerst die Einstellungen zu prüfen — Sie können sie jederzeit im QuickBooks-Einstellungsbereich einschalten.",
+          "complete": "Einrichtung abschließen"
+        },
+        "done": {
+          "title": "Einrichtung abgeschlossen",
+          "description": "Ihre QuickBooks-Integration ist konfiguriert. Kundenzuordnungen, Verknüpfungen historischer Rechnungen und Ihr Go-live-Stichtag sind eingerichtet.",
+          "rerun": "Assistent erneut ausführen"
+        },
+        "steps": {
+          "customers": "Kunden",
+          "history": "Verlauf",
+          "items": "Produkte und Services",
+          "goLive": "Go-live"
+        },
+        "title": "QuickBooks-Abgleichassistent",
+        "description": "Ordnen Sie Kunden zu, verknüpfen Sie historische Rechnungen und legen Sie Ihren Go-live-Stichtag fest.",
+        "entry": {
+          "title": "Abgleichassistenten ausführen",
+          "description": "Ordnen Sie vor der ersten Synchronisierung Kunden zu, verknüpfen Sie historische Rechnungen und legen Sie Ihren Go-live-Stichtag fest.",
+          "run": "Einrichtungsassistenten ausführen",
+          "completed": "Abgleichassistent abgeschlossen am {{date}}",
+          "rerun": "Abgleichassistenten erneut ausführen"
+        }
       }
     },
     "rmm": {

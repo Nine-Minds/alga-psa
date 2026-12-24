@@ -330,7 +330,9 @@
     "submitServiceRequest": "Serviceaanvraag indienen",
     "editDetails": "Details bewerken",
     "serviceSummary": "Serviceoverzicht",
-    "marketplaceAllocations": "Abonnementen & toewijzingen"
+    "marketplaceAllocations": "Abonnementen & toewijzingen",
+    "taxId": "Btw-nummer",
+    "tags": "Labels"
   },
   "clientCommandCenter": {
     "cards": {
@@ -558,7 +560,14 @@
     "createAndAddAnother": "Aanmaken + Nog een toevoegen",
     "createAndView": "Aanmaken + Klant bekijken",
     "additionalDetails": "Aanvullende gegevens",
-    "createFailed": "Klant maken mislukt. Probeer het opnieuw."
+    "createFailed": "Klant maken mislukt. Probeer het opnieuw.",
+    "validation": {
+      "field": "Veld",
+      "onlySpaces": "{{field}} mag niet alleen uit spaties bestaan",
+      "contactNameRequired": "Volledige naam is verplicht bij het toevoegen van een contact"
+    },
+    "tagsNotCreated_one": "{{count}} label kon niet worden aangemaakt",
+    "tagsNotCreated_other": "{{count}} labels konden niet worden aangemaakt"
   },
   "clientCreatedDialog": {
     "title": "Klant gemaakt",
@@ -847,7 +856,12 @@
     "noUsage": "Geen gebruiksgegevens gevonden in de geselecteerde periode.",
     "retry": "Opnieuw",
     "loadError": "Deze sectie kon niet worden geladen.",
-    "balanceDue": "Openstaand saldo"
+    "balanceDue": "Openstaand saldo",
+    "bucketTooltip": {
+      "used": "Gebruikt: {{hours}} uur",
+      "remaining": "Resterend: {{hours}} uur",
+      "total": "Totaal: {{hours}} uur"
+    }
   },
   "clientContractLineGuide": {
     "title": "Handleiding voor het ondubbelzinnig maken van contractregels",
@@ -1198,6 +1212,40 @@
       "emailTooLong": "Het e-mailadres mag maximaal {{max}} tekens bevatten",
       "websiteTooLong": "De website-URL mag maximaal {{max}} tekens bevatten",
       "invalidData": "Deze rij bevat een waarde die niet kan worden opgeslagen"
+    },
+    "warnings": {
+      "autoInvoice": "Automatische factuur moet true/false zijn",
+      "isInactive": "Is inactief moet true/false zijn",
+      "isTaxExempt": "Is vrijgesteld van belasting moet true/false zijn"
+    },
+    "errors": {
+      "readFile": "Fout bij lezen van CSV-bestand",
+      "requiredFieldNotMapped": "Het verplichte veld \"{{field}}\" is niet toegewezen",
+      "processData": "Fout bij verwerken van CSV-gegevens",
+      "importFailed": "Fout bij het importeren van klanten"
+    },
+    "note": "Opmerking:",
+    "isInactiveNote": "is_inactive moet 'true' of 'false' zijn (niet hoofdlettergevoelig)",
+    "validCount": "Geldig:",
+    "invalidCount": "Ongeldig:",
+    "fields": {
+      "client_name": "Klantnaam *",
+      "email": "E-mail",
+      "phone_number": "Telefoonnummer",
+      "phone_extension": "Toestelnummer",
+      "website": "Website",
+      "client_type": "Klanttype",
+      "is_inactive": "Is inactief",
+      "notes": "Notities",
+      "client_since": "Klant sinds",
+      "tags": "Labels",
+      "location_name": "Locatienaam",
+      "address_line1": "Adresregel 1",
+      "address_line2": "Adresregel 2",
+      "city": "Stad",
+      "state_province": "Staat/provincie",
+      "postal_code": "Postcode",
+      "country": "Land"
     }
   },
   "clientsList": {

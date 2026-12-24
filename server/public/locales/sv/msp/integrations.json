@@ -2510,6 +2510,69 @@
           "nonTaxable": "NON – ej skattepliktig",
           "taxable": "TAX – skattepliktig (”Automated Sales Tax” väljer skattesatsen)"
         }
+      },
+      "onboardingWizard": {
+        "customers": {
+          "description": "Granska dina Alga-kunder och länka dem till motsvarande kunder i QuickBooks. Exakta träffar kan godkännas samlat, ungefärliga träffar måste bekräftas en och en och övriga kan länkas manuellt eller skapas i QuickBooks vid behov."
+        },
+        "history": {
+          "errors": {
+            "loadFailed": "Det gick inte att läsa in historiska träffar.",
+            "backfillFailed": "Efterhämtningen misslyckades.",
+            "linkFailed": "Det gick inte att länka fakturorna."
+          },
+          "description": "Matcha historiska QuickBooks-fakturor med Alga-fakturor efter dokumentnummer och totalbelopp. Matchade fakturor länkas – de exporteras inte – så att bokföringen förblir ren. Det är normalt att inte få några träffar om fakturanumren i Alga skiljer sig från dem i QuickBooks.",
+          "windowStart": "Historikperiodens början (valfritt)",
+          "load": "Läs in träffar",
+          "reload": "Läs in igen",
+          "confidentTitle": "Säkra träffar ({{count}})",
+          "linked_one": "{{count}} faktura länkad",
+          "linked_other": "{{count}} fakturor länkade",
+          "linking": "Länkar…",
+          "linkAll": "Länka alla {{count}}",
+          "noConfident": "Inga säkra träffar hittades. Det är normalt om fakturanumren skiljer sig mellan Alga och QuickBooks.",
+          "columns": {
+            "algaNumber": "Alga-nr",
+            "qboNumber": "QBO-dok.nr",
+            "total": "Totalt",
+            "reason": "Orsak"
+          },
+          "backfillLabel": "Efterhämta betalningsstatus för länkade fakturor (rekommenderas)",
+          "backfilling": "Efterhämtar betalningsstatus…",
+          "backfillComplete_one": "Efterhämtningen av betalningar är klar: {{applied}} tillämpade, {{alreadyPaid}} redan betalda, {{count}} fel.",
+          "backfillComplete_other": "Efterhämtningen av betalningar är klar: {{applied}} tillämpade, {{alreadyPaid}} redan betalda, {{count}} fel.",
+          "reviewTitle": "Behöver granskas ({{count}}) – inte länkade automatiskt",
+          "reviewDescription": "Dessa kandidater har tvetydiga träffar. Granska dem manuellt i QuickBooks."
+        },
+        "goLive": {
+          "completeFailed": "Det gick inte att slutföra guiden.",
+          "description": "Ange ett brytdatum för driftstarten. Endast fakturor som slutförs på eller efter detta datum exporteras automatiskt till QuickBooks. Tidigare fakturor exporteras bara manuellt.",
+          "startDate": "Startdatum för automatisk synkronisering",
+          "startDateHelp": "Endast fakturor som slutförs på eller efter detta datum exporteras automatiskt.",
+          "enableAutoSync": "Aktivera automatisk synkronisering",
+          "enableAutoSyncHelp": "När detta är aktiverat synkroniseras fakturor, betalningar och krediteringar med QuickBooks var 15:e minut från och med nu. Låt det vara avstängt om du vill granska inställningarna först – du kan aktivera det när som helst i QuickBooks-inställningarna.",
+          "complete": "Slutför konfigurationen"
+        },
+        "done": {
+          "title": "Konfigurationen är klar",
+          "description": "QuickBooks-integrationen är konfigurerad. Kundmappningar, länkar till historiska fakturor och brytdatumet för driftstarten är inställda.",
+          "rerun": "Kör guiden igen"
+        },
+        "steps": {
+          "customers": "Kunder",
+          "history": "Historik",
+          "items": "Produkter och tjänster",
+          "goLive": "Driftstart"
+        },
+        "title": "Avstämningsguide för QuickBooks",
+        "description": "Mappa kunder, länka historiska fakturor och ange brytdatum för driftstarten.",
+        "entry": {
+          "title": "Kör avstämningsguiden",
+          "description": "Mappa kunder, länka historiska fakturor och ange brytdatum för driftstarten före den första synkroniseringen.",
+          "run": "Kör konfigurationsguiden",
+          "completed": "Avstämningsguiden slutfördes {{date}}",
+          "rerun": "Kör avstämningsguiden igen"
+        }
       }
     },
     "rmm": {

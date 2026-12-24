@@ -525,7 +525,8 @@
     "loading": "Chargement de l'aperçu du modèle...",
     "errorPrefix": "Erreur:",
     "empty": "Veuillez sélectionner une facture et un modèle à prévisualiser.",
-    "frameTitle": "Aperçu de la facture"
+    "frameTitle": "Aperçu de la facture",
+    "renderFailed": "Impossible d’effectuer le rendu du modèle avec Wasm."
   },
   "templateDesigner": {
     "propertyEditor": {
@@ -1115,7 +1116,8 @@
         "failed": "Échoués",
         "returned": "Rejetés",
         "disputed": "Contestés",
-        "refunded": "Remboursés"
+        "refunded": "Remboursés",
+        "ariaLabel": "Filtres par statut d’encaissement"
       },
       "status": {
         "upcoming": "À venir",
@@ -1143,6 +1145,10 @@
       "actions": {
         "refund": "Rembourser",
         "withdraw": "Retirer"
+      },
+      "methods": {
+        "achDebit": "Prélèvement ACH",
+        "card": "Carte"
       }
     },
     "payouts": {
@@ -1198,14 +1204,24 @@
       "filters": {
         "open": "Ouverts",
         "resolved": "Résolus",
-        "all": "Tous"
+        "all": "Tous",
+        "ariaLabel": "Filtres par statut de la file d’examen"
       },
       "status": {
         "open": "Ouvert",
         "resolved": "Résolu"
       },
       "kinds": {
-        "all": "Tous les types de conflits"
+        "all": "Tous les types de conflits",
+        "currency": "Devise non concordante",
+        "identity": "Identité non concordante",
+        "balance": "Conflit de solde",
+        "overpayment": "Trop-perçu",
+        "non_payable_invoice": "Facture non payable",
+        "reversal_mismatch": "Annulation non concordante",
+        "payout_failed": "Échec du versement",
+        "dispute_opened": "Litige ouvert",
+        "other": "Autre conflit"
       }
     },
     "refund": {

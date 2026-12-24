@@ -299,6 +299,14 @@
       "customTypeSearchPlaceholder": "Pesquise ou insira um tipo de email personalizado...",
       "customTypeEmpty": "Nenhum tipo de email personalizado correspondente.",
       "customTypeUseValue": "Usar \"{{value}}\""
+    },
+    "validation": {
+      "enterEmail": "Insira um endereço de e-mail.",
+      "enterValidEmail": "Insira um endereço de e-mail válido.",
+      "enterCustomLabel": "Insira um rótulo de e-mail personalizado.",
+      "useTypePicker": "Use o seletor de tipo padrão para este rótulo.",
+      "matchesPrimary": "O e-mail adicional não pode ser igual ao e-mail principal.",
+      "duplicate": "Os endereços de e-mail adicionais devem ser únicos."
     }
   },
   "contactPhoneNumbersEditor": {

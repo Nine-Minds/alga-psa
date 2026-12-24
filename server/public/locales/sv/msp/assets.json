@@ -1865,7 +1865,11 @@
     },
     "activeAlerts": "Aktiva larm",
     "acknowledge": "Kvittera",
-    "createTicket": "Skapa ärende"
+    "createTicket": "Skapa ärende",
+    "loading": "Läser in larm …",
+    "empty": "Inga aktiva larm",
+    "acknowledged": "Bekräftat",
+    "ticketCreated": "Ärende skapat"
   },
   "actions": {
     "print": "Skriv ut",

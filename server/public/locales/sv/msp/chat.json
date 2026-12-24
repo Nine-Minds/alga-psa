@@ -104,7 +104,12 @@
       "autoApprovalEnabled": "Automatiskt godkännande är aktiverat för {{method}}-anrop.",
       "reviewAndApprove": "Granska och godkänn när du är redo.",
       "completedNoDetails": "Åtgärden slutfördes utan ytterligare detaljer.",
-      "emDash": "—"
+      "emDash": "—",
+      "bundleTitle_one": "{{count}} skrivskyddat anrop har körts",
+      "bundleTitle_other": "{{count}} skrivskyddade anrop har körts",
+      "bundleSummary_one": "{{count}} sökning/API-anrop",
+      "bundleSummary_other": "{{count}} sökningar/API-anrop",
+      "bundlePreview": "Alga hämtade automatiskt skrivskyddad kontext. Expandera för att granska varje anrop."
     },
     "continuation": {
       "badge": "Fortsätt",
@@ -154,7 +159,16 @@
     "bundleMore": "+{{remaining}} till"
   },
   "mention": {
-    "noResultsFound": "Inga resultat hittades"
+    "noResultsFound": "Inga resultat hittades",
+    "categories": {
+      "ticket": "Ärenden",
+      "client": "Kunder",
+      "contact": "Kontakter",
+      "project": "Projekt",
+      "asset": "Tillgångar",
+      "user": "Användare"
+    },
+    "searching": "Söker…"
   },
   "aiCredits": {
     "indicatorTooltip": "{{credits}} AI-krediter kvar",

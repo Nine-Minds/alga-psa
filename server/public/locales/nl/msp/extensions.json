@@ -86,7 +86,8 @@
       "valuePlaceholder": "Voer geheime waarde in",
       "storedHint": "Opgeslagen geheim aanwezig. Voer een nieuwe waarde in om te roteren."
     },
-    "selectOption": "Selecteer een optie"
+    "selectOption": "Selecteer een optie",
+    "generalCategory": "Algemeen"
   },
   "communityEdition": {
     "listUnavailable": "Extensies zijn niet beschikbaar in deze editie",
@@ -198,7 +199,9 @@
     "removeTitle": "Extensie verwijderen",
     "removeMessage": "Weet u zeker dat u deze extensie wilt verwijderen? Deze actie kan niet ongedaan worden gemaakt.",
     "confirmRemove": "Verwijderen",
-    "cancel": "Annuleren"
+    "cancel": "Annuleren",
+    "versionsLoadFailed": "Kan versies niet laden",
+    "loadDetailsFailed": "Kan extensiegegevens niet laden"
   },
   "detailsModal": {
     "description": "Beschrijving",
@@ -373,7 +376,8 @@
     "reprovisionFailed": "Herprovisionering mislukt",
     "manifestReadFailed": "Kan manifestbestand niet lezen",
     "invalidBundleExtension": "Bestand moet eindigen op \".tar.zst\": {{filename}}",
-    "bundleTooLarge": "Dit pakket is {{size}}. De huidige limiet is {{limit}} per pakket."
+    "bundleTooLarge": "Dit pakket is {{size}}. De huidige limiet is {{limit}} per pakket.",
+    "loadSchedulesFailed": "Kan extensieschema’s niet laden"
   },
   "debug": {
     "scopeToOneInstall": "Beperken tot één installatie",

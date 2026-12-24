@@ -157,7 +157,8 @@
       "submitForReviewSuccess": "Artikel zur Überprüfung eingereicht",
       "archiveSuccess": "Artikel archiviert",
       "deleteError": "Artikel konnte nicht gelöscht werden",
-      "deleteSuccess": "Artikel endgültig gelöscht"
+      "deleteSuccess": "Artikel endgültig gelöscht",
+      "snapshotSyncFailed": "Snapshot-Synchronisierung fehlgeschlagen"
     },
     "badges": {
       "reviewOverdue": "Überprüfung überfällig"

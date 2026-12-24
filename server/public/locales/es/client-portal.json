@@ -52,7 +52,9 @@
       "apps": "Aplicaciones"
     },
     "licenses": "Licencias",
-    "reports": "Informes"
+    "reports": "Informes",
+    "userMenu": "Menú de usuario",
+    "userFallbackName": "Usuario"
   },
   "sidebar": {
     "goToDashboard": "Ir al panel",
@@ -102,7 +104,8 @@
     "detailsTitle": "Detalles del activo",
     "createTicket": "Crear ticket",
     "createTicketForDevice": "Crear ticket para este dispositivo",
-    "rowActionsLabel": "Acciones de fila"
+    "rowActionsLabel": "Acciones de fila",
+    "loadFailed": "No se pudieron cargar los dispositivos"
   },
   "checkouts": {
     "pageTitle": "Préstamos",
@@ -736,7 +739,8 @@
           "dueDateSummary": "En la fecha de vencimiento (aviso de {{days}} d)",
           "finalization": "Al finalizar",
           "finalizationSummary": "Al finalizar (aviso de {{days}} d)"
-        }
+        },
+        "loadError": "No se pudo cargar la configuración de pagos de AlgaPay."
       }
     }
   },
@@ -1148,7 +1152,8 @@
     },
     "card": {
       "unread": "No leída",
-      "noMessage": "Sin mensaje"
+      "noMessage": "Sin mensaje",
+      "priority": "Prioridad: {{priority}}"
     },
     "unreadCount_few": "{{count}} notificaciones sin leer",
     "unreadCount_many": "{{count}} notificaciones sin leer",

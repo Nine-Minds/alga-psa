@@ -1,7 +1,28 @@
 {
   "templatesSettings": {
     "folderCount_one": "{{count}} map",
-    "folderCount_other": "{{count}} mappen"
+    "folderCount_other": "{{count}} mappen",
+    "entityTypes": {
+      "ticket": "Ticket",
+      "projectTask": "Projecttaak",
+      "client": "Klant",
+      "contact": "Contact",
+      "asset": "Asset",
+      "contract": "Contract",
+      "product": "Product"
+    },
+    "help": {
+      "visibleFolders": "Mappen met {{icon}} zijn zichtbaar in het klantenportaal.",
+      "title": "Zo werken standaardmappen",
+      "description": "Deze mappen worden automatisch aangemaakt wanneer de documenten van een entiteit voor het eerst worden geopend (bijvoorbeeld de documenten van een klant). Elke klant, elk ticket of elke andere entiteit krijgt een eigen kopie van deze mappen — documenten zijn altijd per entiteit gescheiden. U hoeft geen mappen zoals \"Klant A / Facturen\" of \"Klant B / Facturen\" aan te maken — definieer \"/Facturen\" één keer en elke klant krijgt een eigen map."
+    },
+    "empty": "Nog geen standaardmappen geconfigureerd",
+    "loadSuggested": "Voorgestelde standaardmappen laden",
+    "addEntityType": "Entiteitstype toevoegen",
+    "noFolders": "Nog geen mappen",
+    "visibleInPortal": "Zichtbaar in het klantenportaal",
+    "hiddenFromPortal": "Verborgen in het klantenportaal",
+    "folderPathPlaceholder": "{{folder}} of {{nested}}"
   },
   "title": "Documenten",
   "noDocuments": "Geen documenten toegevoegd",
@@ -70,7 +91,8 @@
     "suggestedDefaultsLoadFailed": "Voorgestelde standaarden konden niet worden geladen",
     "entityTypesAllConfigured": "Alle entiteitstypes hebben al standaardmappen geconfigureerd",
     "defaultFoldersLoadFailed": "Kan standaardmappen niet laden",
-    "parseContentFailed": "Documentinhoud kon niet worden verwerkt"
+    "parseContentFailed": "Documentinhoud kon niet worden verwerkt",
+    "openFailed": "Kan document niet openen"
   },
   "validation": {
     "nameRequired": "Documentnaam is verplicht",
@@ -248,7 +270,9 @@
     "no": "Nee",
     "feedbackThanks": "Bedankt voor uw feedback!",
     "feedbackError": "Feedback verzenden mislukt",
-    "filterByTags": "Filteren op tags..."
+    "filterByTags": "Filteren op tags...",
+    "showCategories": "Categorieën tonen",
+    "collapseCategories": "Categorieën inklappen"
   },
   "visibility": {
     "cascadeTitle": "Documentzichtbaarheid bijwerken",
@@ -327,7 +351,8 @@
     "connection": {
       "connected": "Verbonden",
       "connecting": "Verbinding maken",
-      "disconnected": "Verbinding verbroken"
+      "disconnected": "Verbinding verbroken",
+      "restoreFailed": "Kan gezamenlijk bewerken niet herstellen. Controleer uw verbinding en de toegang tot het document en laad daarna de editor opnieuw."
     },
     "presence": {
       "unknownUser": "Gebruiker"
@@ -390,6 +415,30 @@
     "message": "Weet u zeker dat u wilt annuleren? Alle niet-opgeslagen wijzigingen gaan verloren.",
     "confirm": "Wijzigingen verwerpen",
     "cancel": "Doorgaan met bewerken"
+  },
+  "shareLinks": {
+    "types": {
+      "public": "Openbaar",
+      "passwordProtected": "Beveiligd met wachtwoord",
+      "portalUsers": "Portaalgebruikers",
+      "password": "Wachtwoord",
+      "portal": "Portaal"
+    },
+    "title": "Deellink",
+    "description": "Deellinks voor “{{name}}” maken en beheren",
+    "activeLinks": "Actieve links",
+    "downloads": "{{used}}/{{max}} keer gedownload",
+    "created": "Gemaakt op {{date}}",
+    "expires": "Verloopt op {{date}}",
+    "typeLabel": "Type deellink",
+    "typePlaceholder": "Selecteer het type deellink",
+    "passwordPlaceholder": "Voer een wachtwoord in",
+    "setExpiration": "Vervaldatum instellen",
+    "expirationPlaceholder": "Selecteer vervaldatum",
+    "limitDownloads": "Downloads beperken",
+    "maxDownloadsPlaceholder": "Max. aantal downloads",
+    "create": "Link maken",
+    "createNew": "Nieuwe deellink maken"
   },
   "skeleton": {
     "cardLabel": "Laadplaceholder voor documentkaart"

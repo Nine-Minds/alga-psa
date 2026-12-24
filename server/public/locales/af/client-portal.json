@@ -52,7 +52,9 @@
       "apps": "Toepassings"
     },
     "licenses": "Lisensies",
-    "reports": "Verslae"
+    "reports": "Verslae",
+    "userMenu": "Gebruikerkieslys",
+    "userFallbackName": "Gebruiker"
   },
   "sidebar": {
     "goToDashboard": "Gaan na die kontrolepaneel",
@@ -102,7 +104,8 @@
     "detailsTitle": "Batebesonderhede",
     "createTicket": "Skep ondersteuningskaartjie",
     "createTicketForDevice": "Skep ’n ondersteuningskaartjie vir hierdie toestel",
-    "rowActionsLabel": "Aksies vir hierdie ry"
+    "rowActionsLabel": "Aksies vir hierdie ry",
+    "loadFailed": "Kon nie die toestelle laai nie."
   },
   "checkouts": {
     "pageTitle": "Uitleenings",
@@ -736,7 +739,8 @@
           "dueDateSummary": "Op vervaldatum ({{days}} d. kennisgewing)",
           "finalization": "Met finalisering",
           "finalizationSummary": "Met finalisering ({{days}} d. kennisgewing)"
-        }
+        },
+        "loadError": "Kon nie die AlgaPay-betalingsinstellings laai nie."
       }
     }
   },
@@ -1148,7 +1152,8 @@
     },
     "card": {
       "unread": "Ongelees",
-      "noMessage": "Geen boodskap nie"
+      "noMessage": "Geen boodskap nie",
+      "priority": "Prioriteit: {{priority}}"
     },
     "unreadCount_few": "{{count}} ongelese kennisgewings",
     "unreadCount_many": "{{count}} ongelese kennisgewings",

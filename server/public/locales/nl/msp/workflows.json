@@ -1734,7 +1734,9 @@
       "client": "Klant selecteren",
       "contact": "Contact selecteren",
       "user": "Gebruiker selecteren",
-      "userOrTeam": "Gebruiker of team selecteren"
+      "userOrTeam": "Gebruiker of team selecteren",
+      "field": "{{field}} selecteren",
+      "users": "Gebruikers selecteren"
     },
     "errors": {
       "loadTicket": "Kan ticket niet laden",
@@ -1761,6 +1763,33 @@
       "ticket-subcategory": {
         "board_id": "Kies eerst een vast bord om subcategorieopties te laden.",
         "category_id": "Kies eerst een vaste categorie om subcategorieopties te laden."
+      },
+      "project-phase": {
+        "project_id": "Kies eerst een vast project om faseopties te laden.",
+        "target_project_id": "Kies eerst een vast project om faseopties te laden.",
+        "filters": {
+          "project_id": "Kies eerst een vast project om faseopties te laden."
+        }
+      },
+      "project-task": {
+        "project_id": "Kies eerst een vast project om taakopties te laden.",
+        "phase_id": "Kies eerst een vaste fase om taakopties te laden.",
+        "target_project_id": "Kies eerst een vast project om taakopties te laden.",
+        "target_phase_id": "Kies eerst een vaste fase om taakopties te laden.",
+        "filters": {
+          "project_id": "Kies eerst een vast project om taakopties te laden.",
+          "phase_id": "Kies eerst een vaste fase om taakopties te laden."
+        }
+      },
+      "project-task-status": {
+        "project_id": "Kies eerst een vast project om statusopties te laden.",
+        "phase_id": "Kies eerst een vaste fase om statusopties te laden.",
+        "target_project_id": "Kies eerst een vast project om statusopties te laden.",
+        "target_phase_id": "Kies eerst een vaste fase om statusopties te laden.",
+        "filters": {
+          "project_id": "Kies eerst een vast project om statusopties te laden.",
+          "phase_id": "Kies eerst een vaste fase om statusopties te laden."
+        }
       }
     },
     "ticketNoMatches": "Geen tickets gevonden. Probeer het ticketnummer (bijvoorbeeld 1122) of woorden uit de titel.",
@@ -1773,7 +1802,9 @@
       "noEndDate": "Geen einddatum",
       "warrantyEndsOn": "Garantie eindigt op {{date}}",
       "noWarrantyEnd": "Geen einddatum van garantie",
-      "anyBoardStatus": "{{name}} (elk bord)"
+      "anyBoardStatus": "{{name}} (elk bord)",
+      "user": "Gebruiker: {{name}}",
+      "team": "Team: {{name}}"
     },
     "clientScope": {
       "showingAll": "Alle klanten worden getoond",
@@ -2091,6 +2122,11 @@
       "title": "Voorbeeld met voorbeeldgegevens",
       "emptyResult": "(leeg)",
       "cannotPreview": "Nog geen voorbeeld mogelijk: {{message}}"
+    },
+    "metaFields": {
+      "state": "Workflowstatus",
+      "traceId": "Trace-ID",
+      "tags": "Workflowlabels"
     }
   },
   "sourceDataTree": {
@@ -3473,5 +3509,8 @@
     "includeCustomFieldsCount": "Aangepaste velden ({{n}})",
     "includeChecklistCount": "Controlelijst ({{total}} items: {{templates}} uit sjablonen / {{adHoc}} ad hoc)",
     "checklistTemplateNote": "Items uit sjablonen worden opnieuw toegepast vanuit het huidige sjabloon, dus wijzigingen op dit ticket worden niet overgenomen."
+  },
+  "expressionTextArea": {
+    "autocompleteHint": "Typ payload., vars. of meta. voor automatisch aanvullen"
   }
 }

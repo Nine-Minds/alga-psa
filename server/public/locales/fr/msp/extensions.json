@@ -86,7 +86,8 @@
       "valuePlaceholder": "Saisissez la valeur du secret",
       "storedHint": "Secret enregistré présent. Saisissez une nouvelle valeur pour le faire tourner."
     },
-    "selectOption": "Sélectionnez une option"
+    "selectOption": "Sélectionnez une option",
+    "generalCategory": "Général"
   },
   "communityEdition": {
     "listUnavailable": "Les extensions ne sont pas disponibles dans cette édition",
@@ -198,7 +199,9 @@
     "removeTitle": "Supprimer l'extension",
     "removeMessage": "Voulez-vous vraiment supprimer cette extension ? Cette action ne peut pas être annulée.",
     "confirmRemove": "Supprimer",
-    "cancel": "Annuler"
+    "cancel": "Annuler",
+    "versionsLoadFailed": "Impossible de charger les versions",
+    "loadDetailsFailed": "Impossible de charger les détails de l’extension"
   },
   "detailsModal": {
     "description": "Description",
@@ -373,7 +376,8 @@
     "reprovisionFailed": "Échec du reprovisionnement",
     "manifestReadFailed": "Échec de la lecture du fichier manifeste",
     "invalidBundleExtension": "Le fichier doit se terminer par \".tar.zst\" : {{filename}}",
-    "bundleTooLarge": "Ce paquet fait {{size}}. La limite actuelle est de {{limit}} par paquet."
+    "bundleTooLarge": "Ce paquet fait {{size}}. La limite actuelle est de {{limit}} par paquet.",
+    "loadSchedulesFailed": "Impossible de charger les planifications de l’extension"
   },
   "debug": {
     "scopeToOneInstall": "Limiter à une installation",

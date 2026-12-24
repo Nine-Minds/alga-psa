@@ -1019,6 +1019,9 @@
         "timezonePicker.regions.Indian": ["Oseaan"],
         "timezonePicker.regions.Pacific": ["Oseaan"]
       },
+      "features/documents": {
+        "templatesSettings.help.description": ["Fakture"]
+      },
       "features/projects": {
         "quickAddStatus.namePlaceholder": ["Hersiening", "Klaar"],
         "settings.statuses.no_statuses_available_hint": ["Instellings"],
@@ -1171,6 +1174,9 @@
         "labels.layout.letter-full": ["Carta"],
         "pages.mcpAuthorize.consentScope": ["Configuración"],
         "timezonePicker.regions.Indian": ["Índico"]
+      },
+      "features/documents": {
+        "templatesSettings.help.description": ["Facturas"]
       },
       "features/projects": {
         "billing.schedule.productsMovedToHold": ["En"],
@@ -1504,6 +1510,9 @@
         "pages.mcpAuthorize.consentScope": ["Paramètres"],
         "timezonePicker.regions.Indian": ["Indien"]
       },
+      "features/documents": {
+        "templatesSettings.help.description": ["Factures"]
+      },
       "features/projects": {
         "bulk.tags.placeholder": ["Entrée"],
         "clientPortal.showBudgetHoursDescription": ["Heures"],
@@ -1809,6 +1818,9 @@
         "labels.layout.letter-full": ["Lettera"],
         "pages.mcpAuthorize.consentScope": ["Impostazioni"],
         "timezonePicker.regions.Indian": ["Indiano"]
+      },
+      "features/documents": {
+        "templatesSettings.help.description": ["Fatture"]
       },
       "features/projects": {
         "billing.schedule.productsMovedToHold": ["In"],
@@ -2143,6 +2155,9 @@
         "timezonePicker.regions.Indian": ["Oceaan"],
         "timezonePicker.regions.Pacific": ["Oceaan"]
       },
+      "features/documents": {
+        "templatesSettings.help.description": ["Facturen"]
+      },
       "features/projects": {
         "billing.schedule.productsMovedToHold": ["Aangehouden"],
         "clientPortal.showBudgetHoursDescription": ["Budget"],
@@ -2458,6 +2473,9 @@
         "labels.layout.letter-full": ["Letter"],
         "pages.mcpAuthorize.consentScope": ["Ustawienia"],
         "timezonePicker.regions.Indian": ["Indyjski"]
+      },
+      "features/documents": {
+        "templatesSettings.help.description": ["Faktury"]
       },
       "features/projects": {
         "billing.schedule.productsMovedToHold": ["Wstrzymane"],
@@ -2777,6 +2795,9 @@
         "pages.mcpAuthorize.consentScope": ["Configurações"],
         "statusDialog.namePlaceholder": ["Em"],
         "pages.errors.teamsTabUnavailable": ["Equipes"]
+      },
+      "features/documents": {
+        "templatesSettings.help.description": ["Faturas"]
       },
       "features/projects": {
         "billing.schedule.productsMovedToHold": ["Em"],
@@ -3144,6 +3165,9 @@
       "common": {
         "emailRecipients.placeholder": ["Retur"],
         "pages.mcpAuthorize.consentScope": ["Inställningar"]
+      },
+      "features/documents": {
+        "templatesSettings.help.description": ["Fakturor"]
       },
       "features/projects": {
         "quickAddStatus.namePlaceholder": ["Granskning", "Klar"],

@@ -2487,6 +2487,69 @@
           "nonTaxable": "NON — non imponibile",
           "taxable": "TAX — imponibile (Automated Sales Tax sceglie l’aliquota)"
         }
+      },
+      "onboardingWizard": {
+        "customers": {
+          "description": "Controlla i tuoi clienti Alga e collegali ai corrispondenti in QuickBooks. Le corrispondenze esatte possono essere accettate in blocco; quelle approssimative richiedono una conferma individuale; tutto il resto può essere collegato manualmente o creato in QuickBooks quando serve."
+        },
+        "history": {
+          "errors": {
+            "loadFailed": "Impossibile caricare le corrispondenze storiche.",
+            "backfillFailed": "Backfill non riuscito.",
+            "linkFailed": "Impossibile collegare le fatture."
+          },
+          "description": "Abbina le fatture storiche di QuickBooks alle fatture Alga in base al numero di documento e al totale. Le fatture abbinate vengono collegate, non esportate, così la tua contabilità resta pulita. È normale non trovare corrispondenze se i numeri di fattura di Alga sono diversi da quelli di QuickBooks.",
+          "windowStart": "Inizio del periodo storico (facoltativo)",
+          "load": "Carica corrispondenze",
+          "reload": "Ricarica",
+          "confidentTitle": "Corrispondenze sicure ({{count}})",
+          "linked_one": "{{count}} fattura collegata",
+          "linked_other": "{{count}} fatture collegate",
+          "linking": "Collegamento…",
+          "linkAll": "Collega tutte ({{count}})",
+          "noConfident": "Nessuna corrispondenza sicura trovata. È normale se i numeri di fattura sono diversi tra Alga e QuickBooks.",
+          "columns": {
+            "algaNumber": "N. Alga",
+            "qboNumber": "N. doc. QBO",
+            "total": "Totale",
+            "reason": "Motivo"
+          },
+          "backfillLabel": "Recupera lo stato di pagamento delle fatture collegate (consigliato)",
+          "backfilling": "Recupero dello stato di pagamento…",
+          "backfillComplete_one": "Recupero dei pagamenti completato: {{applied}} applicati, {{alreadyPaid}} già pagati, {{count}} errore.",
+          "backfillComplete_other": "Recupero dei pagamenti completato: {{applied}} applicati, {{alreadyPaid}} già pagati, {{count}} errori.",
+          "reviewTitle": "Da verificare ({{count}}): non collegate automaticamente",
+          "reviewDescription": "Questi candidati hanno corrispondenze ambigue. Verificali manualmente in QuickBooks."
+        },
+        "goLive": {
+          "completeFailed": "Impossibile completare la procedura guidata.",
+          "description": "Imposta una data limite di avvio. Solo le fatture finalizzate a partire da questa data verranno esportate automaticamente in QuickBooks. Le fatture precedenti restano solo manuali.",
+          "startDate": "Data di inizio della sincronizzazione automatica",
+          "startDateHelp": "Solo le fatture finalizzate a partire da questa data verranno esportate automaticamente.",
+          "enableAutoSync": "Attiva la sincronizzazione automatica",
+          "enableAutoSyncHelp": "Se attivata, fatture, pagamenti e crediti vengono sincronizzati con QuickBooks ogni 15 minuti a partire da ora. Lasciala disattivata per controllare prima le impostazioni: puoi attivarla in qualsiasi momento dal pannello delle impostazioni di QuickBooks.",
+          "complete": "Completa la configurazione"
+        },
+        "done": {
+          "title": "Configurazione completata",
+          "description": "La tua integrazione con QuickBooks è configurata. Le mappature dei clienti, i collegamenti alle fatture storiche e la data limite di avvio sono tutti impostati.",
+          "rerun": "Riesegui la procedura guidata"
+        },
+        "steps": {
+          "customers": "Clienti",
+          "history": "Cronologia",
+          "items": "Prodotti e servizi",
+          "goLive": "Avvio"
+        },
+        "title": "Procedura guidata di riconciliazione QuickBooks",
+        "description": "Mappa i clienti, collega le fatture storiche e imposta la data limite di avvio.",
+        "entry": {
+          "title": "Esegui la procedura guidata di riconciliazione",
+          "description": "Mappa i clienti, collega le fatture storiche e imposta la data limite di avvio prima della prima sincronizzazione.",
+          "run": "Esegui la configurazione guidata",
+          "completed": "Procedura guidata di riconciliazione completata il {{date}}",
+          "rerun": "Riesegui la procedura guidata di riconciliazione"
+        }
       }
     },
     "rmm": {

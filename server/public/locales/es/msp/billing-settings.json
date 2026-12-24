@@ -412,6 +412,12 @@
           "validateDeletion": "No se pudo validar la eliminación. Inténtelo de nuevo.",
           "delete": "No se pudo eliminar la tasa de impuesto."
         }
+      },
+      "validation": {
+        "codeRequired": "El código de región es obligatorio",
+        "codeMax": "El código de región admite un máximo de 10 caracteres",
+        "nameRequired": "El nombre de la región es obligatorio",
+        "nameMax": "El nombre de la región admite un máximo de 100 caracteres"
       }
     },
     "thresholds": {
@@ -476,6 +482,12 @@
         "create": "No se pudo crear el tramo impositivo.",
         "update": "No se pudo actualizar el tramo impositivo.",
         "delete": "No se pudo eliminar el tramo impositivo."
+      },
+      "validation": {
+        "rateMin": "La tasa debe ser 0 o mayor",
+        "rateMax": "La tasa no puede superar el 100 %",
+        "minAmountMin": "El importe mínimo debe ser 0 o mayor",
+        "maxAboveMin": "El importe máximo debe ser mayor que el importe mínimo"
       }
     },
     "components": {
@@ -543,6 +555,13 @@
         "create": "No se pudo crear el componente de impuestos.",
         "update": "No se pudo actualizar el componente de impuestos.",
         "delete": "No se pudo eliminar el componente de impuestos."
+      },
+      "validation": {
+        "rateMin": "La tasa debe ser 0 o mayor",
+        "rateMax": "La tasa no puede superar el 100 %",
+        "nameRequired": "El nombre es obligatorio",
+        "nameMax": "El nombre admite un máximo de 100 caracteres",
+        "sequenceMin": "La secuencia debe ser al menos 1"
       }
     },
     "holidays": {
@@ -594,6 +613,12 @@
         "create": "No se pudo crear la exención fiscal.",
         "update": "No se pudo actualizar la moratoria fiscal.",
         "delete": "No se pudo eliminar la moratoria fiscal."
+      },
+      "validation": {
+        "startDateRequired": "La fecha de inicio es obligatoria",
+        "endDateRequired": "La fecha de finalización es obligatoria",
+        "descriptionMax": "La descripción admite un máximo de 255 caracteres",
+        "endAfterStart": "La fecha de finalización debe ser posterior a la fecha de inicio"
       }
     },
     "delegation": {
@@ -1223,6 +1248,18 @@
     "errors": {
       "create": "No se pudo crear el producto",
       "update": "No se pudo actualizar el producto"
+    },
+    "inventory": {
+      "settingsFailed": "No se pudo actualizar la configuración de inventario",
+      "trackingEnabled": "Control de inventario activado",
+      "trackingFailed": "No se pudo actualizar el control de inventario",
+      "serializationFailed": "No se pudo actualizar la serialización",
+      "kitFailed": "No se pudo actualizar el indicador de kit",
+      "createdWithError": "Producto creado, pero: {{error}}"
+    },
+    "vendorOffers": {
+      "title": "Ofertas de proveedores",
+      "preferred": "Preferido"
     }
   },
   "clientTaxSettings": {

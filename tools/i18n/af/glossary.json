@@ -3472,7 +3472,8 @@
       "{{location}} — {{date}}",
       "SKU: {{sku}}",
       "{{count}} binding",
-      "{{count}} bindings"
+      "{{count}} bindings",
+      "{{count}} item"
     ],
     "caseInsensitive": [
       "agent",

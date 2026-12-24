@@ -2510,6 +2510,69 @@
           "nonTaxable": "NON — não tributável",
           "taxable": "TAX — tributável (o Automated Sales Tax escolhe a taxa)"
         }
+      },
+      "onboardingWizard": {
+        "customers": {
+          "description": "Revise seus clientes do Alga e vincule-os aos correspondentes no QuickBooks. Correspondências exatas podem ser aceitas em massa; correspondências aproximadas precisam de confirmação individual; todo o resto pode ser vinculado manualmente ou criado no QuickBooks sob demanda."
+        },
+        "history": {
+          "errors": {
+            "loadFailed": "Falha ao carregar as correspondências históricas.",
+            "backfillFailed": "Falha no preenchimento.",
+            "linkFailed": "Falha ao vincular as faturas."
+          },
+          "description": "Relacione as faturas históricas do QuickBooks às faturas do Alga pelo número do documento e pelo total. As faturas correspondentes são vinculadas — não exportadas —, para que sua contabilidade continue limpa. É normal não encontrar correspondências se os números de fatura do Alga forem diferentes dos do QuickBooks.",
+          "windowStart": "Início do período histórico (opcional)",
+          "load": "Carregar correspondências",
+          "reload": "Recarregar",
+          "confidentTitle": "Correspondências confiáveis ({{count}})",
+          "linked_one": "{{count}} fatura vinculada",
+          "linked_other": "{{count}} faturas vinculadas",
+          "linking": "Vinculando…",
+          "linkAll": "Vincular todas ({{count}})",
+          "noConfident": "Nenhuma correspondência confiável encontrada. Isso é normal se os números de fatura forem diferentes no Alga e no QuickBooks.",
+          "columns": {
+            "algaNumber": "N.º do Alga",
+            "qboNumber": "N.º do doc. no QBO",
+            "total": "Total",
+            "reason": "Motivo"
+          },
+          "backfillLabel": "Preencher o status de pagamento das faturas vinculadas (recomendado)",
+          "backfilling": "Preenchendo o status de pagamento…",
+          "backfillComplete_one": "Preenchimento de pagamentos concluído: {{applied}} aplicados, {{alreadyPaid}} já pagos, {{count}} erro.",
+          "backfillComplete_other": "Preenchimento de pagamentos concluído: {{applied}} aplicados, {{alreadyPaid}} já pagos, {{count}} erros.",
+          "reviewTitle": "Precisam de revisão ({{count}}) — não vinculadas automaticamente",
+          "reviewDescription": "Estes candidatos têm correspondências ambíguas. Revise-os manualmente no QuickBooks."
+        },
+        "goLive": {
+          "completeFailed": "Falha ao concluir o assistente.",
+          "description": "Defina uma data de corte para a entrada em operação. Somente as faturas finalizadas nessa data ou depois serão exportadas automaticamente para o QuickBooks. As faturas anteriores continuam sendo apenas manuais.",
+          "startDate": "Data de início da sincronização automática",
+          "startDateHelp": "Somente as faturas finalizadas nessa data ou depois serão exportadas automaticamente.",
+          "enableAutoSync": "Ativar a sincronização automática",
+          "enableAutoSyncHelp": "Quando ativada, faturas, pagamentos e créditos são sincronizados com o QuickBooks a cada 15 minutos a partir de agora. Deixe desativada para revisar as configurações primeiro — você pode ativá-la a qualquer momento no painel de configurações do QuickBooks.",
+          "complete": "Concluir configuração"
+        },
+        "done": {
+          "title": "Configuração concluída",
+          "description": "Sua integração com o QuickBooks está configurada. Os mapeamentos de clientes, os vínculos de faturas históricas e a data de corte da entrada em operação estão definidos.",
+          "rerun": "Executar o assistente novamente"
+        },
+        "steps": {
+          "customers": "Clientes",
+          "history": "Histórico",
+          "items": "Produtos e serviços",
+          "goLive": "Entrada em operação"
+        },
+        "title": "Assistente de conciliação do QuickBooks",
+        "description": "Mapeie clientes, vincule faturas históricas e defina a data de corte da entrada em operação.",
+        "entry": {
+          "title": "Executar o assistente de conciliação",
+          "description": "Mapeie clientes, vincule faturas históricas e defina a data de corte da entrada em operação antes da primeira sincronização.",
+          "run": "Executar o assistente de configuração",
+          "completed": "Assistente de conciliação concluído em {{date}}",
+          "rerun": "Executar novamente o assistente de conciliação"
+        }
       }
     },
     "rmm": {

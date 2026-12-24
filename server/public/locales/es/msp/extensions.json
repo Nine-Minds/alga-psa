@@ -86,7 +86,8 @@
       "valuePlaceholder": "Ingrese el valor del secreto",
       "storedHint": "Secreto almacenado presente. Ingrese un nuevo valor para rotarlo."
     },
-    "selectOption": "Seleccione una opción"
+    "selectOption": "Seleccione una opción",
+    "generalCategory": "General"
   },
   "communityEdition": {
     "listUnavailable": "Las extensiones no están disponibles en esta edición",
@@ -198,7 +199,9 @@
     "removeTitle": "Eliminar extensión",
     "removeMessage": "¿Está seguro de que desea eliminar esta extensión? Esta acción no se puede deshacer.",
     "confirmRemove": "Eliminar",
-    "cancel": "Cancelar"
+    "cancel": "Cancelar",
+    "versionsLoadFailed": "No se pudieron cargar las versiones",
+    "loadDetailsFailed": "No se pudieron cargar los detalles de la extensión"
   },
   "detailsModal": {
     "description": "Descripción",
@@ -373,7 +376,8 @@
     "reprovisionFailed": "Error al reaprovisionar",
     "manifestReadFailed": "Error al leer el archivo de manifiesto",
     "invalidBundleExtension": "El archivo debe terminar con \".tar.zst\": {{filename}}",
-    "bundleTooLarge": "Este paquete pesa {{size}}. El límite actual es de {{limit}} por paquete."
+    "bundleTooLarge": "Este paquete pesa {{size}}. El límite actual es de {{limit}} por paquete.",
+    "loadSchedulesFailed": "No se pudieron cargar las programaciones de la extensión"
   },
   "debug": {
     "scopeToOneInstall": "Limitar a una instalación",

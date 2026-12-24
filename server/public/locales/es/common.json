@@ -731,7 +731,9 @@
       "bulkDeleteSuccess_few": "Se eliminaron correctamente {{count}} documentos",
       "bulkDeleteSuccess_many": "Se eliminaron correctamente {{count}} documentos",
       "moveDocumentsSuccess_few": "Se movieron {{count}} documentos a {{destination}}",
-      "moveDocumentsSuccess_many": "Se movieron {{count}} documentos a {{destination}}"
+      "moveDocumentsSuccess_many": "Se movieron {{count}} documentos a {{destination}}",
+      "deleteValidationFailed": "No se pudo validar la eliminación. Inténtelo de nuevo.",
+      "openFailed": "No se pudo abrir el documento"
     },
     "empty": {
       "default": "No se encontraron documentos",
@@ -847,8 +849,11 @@
       },
       "clientVisibilityLabel": "Visibilidad para el cliente",
       "entityOptions": {
-        "all": "Todas las entidades"
-      }
+        "all": "Todas las entidades",
+        "allTypes": "Todos los tipos de entidad"
+      },
+      "show": "Mostrar filtros",
+      "collapse": "Contraer filtros"
     },
     "selector": {
       "title": "Seleccionar documentos",
@@ -1000,6 +1005,18 @@
       "deleteMessage": "¿Seguro que desea eliminar \"{{name}}\"? Esta acción no se puede deshacer. Las cotizaciones que ya usan esta imagen la seguirán mostrando.",
       "use": "Usar como imagen del producto",
       "setFailed": "No se pudo establecer la imagen del producto"
+    },
+    "page": {
+      "noCurrentUser": "No se encontró ningún usuario actual",
+      "initializeFailed": "No se pudo inicializar",
+      "defaultFolders": "Carpetas predeterminadas",
+      "configureDefaultFolders": "Configurar carpetas predeterminadas"
+    },
+    "card": {
+      "userWithId": "Usuario {{id}}...",
+      "unknownUser": "Usuario desconocido",
+      "type": "Tipo: {{type}}",
+      "size": "Tamaño: {{size}} KB"
     }
   },
   "surveys": {
@@ -1559,6 +1576,8 @@
       "templateNotFoundDetail": "La plantilla que busca no existe o ha sido eliminada.",
       "teamLeadAccessDetail": "Para aprobar hojas de tiempo de los miembros de su equipo, debe ser líder de equipo.",
       "teamsTabEnableHint": "Pida a un administrador de PSA que habilite la integración de Teams para este tenant antes de volver a abrir la pestaña.",
+      "ssoSettingsLoadFailed": "Se produjo un error inesperado al cargar la configuración de SSO",
+      "ssoAccountsLoadFailed": "No se pudieron cargar sus cuentas de SSO vinculadas. Inténtelo de nuevo.",
       "teamsSetupNotFinished": "Configuración de Teams sin finalizar",
       "teamsSetupNotFinishedHint": "Pida a un administrador de PSA que finalice la configuración de Teams y luego vuelva a abrir la pestaña personal.",
       "teamsTabAdminHint": "Pida a un administrador de PSA que finalice la configuración de Teams y luego vuelva a abrir la pestaña."
@@ -1652,7 +1671,12 @@
     }
   },
   "feedback": {
-    "providePlaceholder": "Por favor, proporcione comentarios"
+    "providePlaceholder": "Por favor, proporcione comentarios",
+    "sent": "Gracias por sus comentarios. Su mensaje se envió.",
+    "sendFailed": "Error al enviar los comentarios. Inténtelo de nuevo.",
+    "thumbUp": "Pulgar hacia arriba",
+    "thumbDown": "Pulgar hacia abajo",
+    "send": "Enviar"
   },
   "presence": {
     "noOneElseEditing": "Nadie más está editando",

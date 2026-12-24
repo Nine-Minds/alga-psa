@@ -157,7 +157,8 @@
       "submitForReviewSuccess": "Artykuł przesłany do recenzji",
       "archiveSuccess": "Artykuł zarchiwizowany",
       "deleteError": "Nie udało się usunąć artykułu",
-      "deleteSuccess": "Artykuł trwale usunięty"
+      "deleteSuccess": "Artykuł trwale usunięty",
+      "snapshotSyncFailed": "Synchronizacja migawki nie powiodła się"
     },
     "badges": {
       "reviewOverdue": "Recenzja zaległa"

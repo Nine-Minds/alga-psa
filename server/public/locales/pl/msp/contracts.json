@@ -385,7 +385,8 @@
       },
       "errors": {
         "missingConfiguration": "Ta usługa nie ma zapisanej konfiguracji do przekształcenia. Odśwież i spróbuj ponownie.",
-        "failed": "Nie udało się zmienić sposobu pomiaru tej usługi."
+        "failed": "Nie udało się zmienić sposobu pomiaru tej usługi.",
+        "boundaryLoadFailed": "Nie udało się załadować daty wejścia w życie."
       },
       "effectiveFrom": "Zmiana sposobu pomiaru obowiązuje od"
     },
@@ -1529,6 +1530,10 @@
     "prepaidBlock": {
       "setup": "Sprzedaj jako blok przedpłacony",
       "blockNeutral": "{{hours}} godz. / {{price}} (w walucie klienta)"
+    },
+    "recommendedServices": {
+      "title": "Zalecane usługi",
+      "unnamed": "Nienazwana usługa"
     }
   },
   "quickStart": {
@@ -2636,7 +2641,8 @@
     "diagnostics": {
       "title": "Uwagi do symulacji",
       "scheduleWithoutFixedFee": "{{period}}: zaplanowana stawka {{rate}} nic nie zmieniła w {{line}}. Harmonogram cen zastępuje opłatę stałą, a ta linia jej nie ma — jej usługi są rozliczane za jednostkę lub są produktami wycenianymi osobno.",
-      "scheduleWithoutService": "{{period}}: zaplanowana stawka {{rate}} nic nie zmieniła w {{line}}. Linia nie ma usługi, na której można rozliczyć opłatę, więc nic nie jest fakturowane w tej stawce."
+      "scheduleWithoutService": "{{period}}: zaplanowana stawka {{rate}} nic nie zmieniła w {{line}}. Linia nie ma usługi, na której można rozliczyć opłatę, więc nic nie jest fakturowane w tej stawce.",
+      "unnamedLine": "Linia umowy"
     },
     "emptyScenario": {
       "description": "Ta umowa nie ma pozycji umowy. Najpierw dodaj pozycje umowy, a następnie wróć, aby przeprowadzić symulację.",
@@ -2698,6 +2704,16 @@
         "week_few": "{{count}} tygodnie",
         "week_many": "{{count}} tygodni",
         "week_other": "{{count}} tygodnia"
+      },
+      "chargeTypes": {
+        "fixed": "Opłata stała",
+        "hourly": "Opłata godzinowa",
+        "usage": "Opłata za zużycie",
+        "bucketOverage": "Opłata za nadwyżkę",
+        "product": "Opłata za produkt",
+        "license": "Opłata za licencję",
+        "discount": "Rabat",
+        "adjustment": "Korekta"
       }
     },
     "loadFailed": "Nie udało się załadować scenariusza umowy.",
@@ -2856,7 +2872,9 @@
         "amount": "Kwota",
         "rate": "Stawka",
         "billingPeriod": "Okres rozliczeniowy",
-        "timing": "Moment rozliczenia"
+        "timing": "Moment rozliczenia",
+        "minimum": "Wartość minimalna",
+        "maximum": "Wartość maksymalna"
       },
       "types": {
         "bucket": "Pakiet godzin",
@@ -2922,7 +2940,9 @@
       "catchAllExists": "Ta linia ma już pakiet ogólny.",
       "invalidAfterHoursRule": "Wprowadź prawidłową regułę poza godzinami pracy.",
       "scheduleLoadFailed": "Nie można załadować harmonogramów godzin pracy.",
-      "scheduleRequired": "Wybierz harmonogram godzin pracy przed zastosowaniem tej reguły."
+      "scheduleRequired": "Wybierz harmonogram godzin pracy przed zastosowaniem tej reguły.",
+      "loadFailed": "Nie udało się załadować pul pakietów godzin",
+      "generic": "Wystąpił błąd"
     }
   },
   "wizardBucketPools": {

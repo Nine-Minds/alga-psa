@@ -128,7 +128,21 @@
     "downgrade": "Degradar"
   },
   "addOns": {
-    "title": "Complementos"
+    "title": "Complementos",
+    "startCheckoutFailed": "No se pudo iniciar el pago de {{name}}",
+    "cancelFailed": "No se pudo cancelar el complemento {{name}}",
+    "enterprise": {
+      "description": "Active la sincronización de Microsoft Entra para el descubrimiento de inquilinos, la asignación de clientes, la sincronización de contactos, la sincronización de campos y los flujos de trabajo de conciliación.",
+      "addTitle": "Agregar Enterprise",
+      "addBody": "Compre el complemento Enterprise para activar la sincronización de Microsoft Entra en este inquilino.",
+      "activeTitle": "Complemento Enterprise activo",
+      "activeBody": "La sincronización de Microsoft Entra está disponible para este inquilino."
+    },
+    "checkoutTitle": "Pago de {{name}}",
+    "checkoutBody": "Complete el pago para activar este complemento en su inquilino.",
+    "cancelTitle": "¿Cancelar el complemento {{name}}?",
+    "cancelBody": "Esto cancelará la suscripción al complemento {{name}} de este inquilino.",
+    "cancelAccessNote": "El acceso sigue dependiendo del registro activo del complemento y puede terminar cuando Stripe confirme la cancelación."
   },
   "aiAssistant": {
     "statusActive": "Activo",

@@ -789,7 +789,9 @@
       "bulkDeleteSuccess_few": "{{count}} dokument har raderats",
       "bulkDeleteSuccess_many": "{{count}} dokument har raderats",
       "moveDocumentsSuccess_few": "{{count}} dokument har flyttats till {{destination}}",
-      "moveDocumentsSuccess_many": "{{count}} dokument har flyttats till {{destination}}"
+      "moveDocumentsSuccess_many": "{{count}} dokument har flyttats till {{destination}}",
+      "deleteValidationFailed": "Det gick inte att validera raderingen. Försök igen.",
+      "openFailed": "Det gick inte att öppna dokumentet"
     },
     "empty": {
       "default": "Inga dokument hittades",
@@ -905,8 +907,11 @@
       },
       "clientVisibilityLabel": "Synlighet för kund",
       "entityOptions": {
-        "all": "Alla entiteter"
-      }
+        "all": "Alla entiteter",
+        "allTypes": "Alla entitetstyper"
+      },
+      "show": "Visa filter",
+      "collapse": "Dölj filter"
     },
     "selector": {
       "title": "Välj dokument",
@@ -1058,6 +1063,18 @@
       "deleteMessage": "Vill du ta bort ”{{name}}”? Åtgärden går inte att ångra. Offerter som redan använder bilden fortsätter att visa den.",
       "use": "Använd som produktbild",
       "setFailed": "Det gick inte att ange produktbilden"
+    },
+    "page": {
+      "noCurrentUser": "Ingen aktuell användare hittades",
+      "initializeFailed": "Initieringen misslyckades",
+      "defaultFolders": "Standardmappar",
+      "configureDefaultFolders": "Konfigurera standardmappar"
+    },
+    "card": {
+      "userWithId": "Användare {{id}}...",
+      "unknownUser": "Okänd användare",
+      "type": "Typ: {{type}}",
+      "size": "Storlek: {{size}} kB"
     }
   },
   "surveys": {
@@ -1561,7 +1578,9 @@
       "unknownError": "Ett okänt fel inträffade",
       "templateNotFoundDetail": "Mallen du söker finns inte eller har raderats.",
       "teamLeadAccessDetail": "Du måste vara teamledare för att godkänna dina teammedlemmars tidrapporter.",
-      "teamsTabEnableHint": "Be en PSA-administratör att aktivera Teams-integrationen för den här organisationen innan du öppnar fliken igen."
+      "teamsTabEnableHint": "Be en PSA-administratör att aktivera Teams-integrationen för den här organisationen innan du öppnar fliken igen.",
+      "ssoSettingsLoadFailed": "Ett oväntat fel uppstod när SSO-inställningarna lästes in",
+      "ssoAccountsLoadFailed": "Det gick inte att läsa in dina länkade SSO-konton. Försök igen."
     },
     "actions": {
       "tryAgain": "Försök igen",
@@ -1652,7 +1671,12 @@
     }
   },
   "feedback": {
-    "providePlaceholder": "Lämna återkoppling"
+    "providePlaceholder": "Lämna återkoppling",
+    "sent": "Tack för din feedback. Meddelandet har skickats.",
+    "sendFailed": "Det gick inte att skicka feedbacken. Försök igen.",
+    "thumbUp": "Tummen upp",
+    "thumbDown": "Tummen ner",
+    "send": "Skicka"
   },
   "presence": {
     "noOneElseEditing": "Ingen annan redigerar",

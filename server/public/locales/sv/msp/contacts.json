@@ -299,6 +299,14 @@
       "customTypeSearchPlaceholder": "Sök efter eller ange en anpassad e-posttyp…",
       "customTypeEmpty": "Inga matchande anpassade e-posttyper.",
       "customTypeUseValue": "Använd ”{{value}}”"
+    },
+    "validation": {
+      "enterEmail": "Ange en e-postadress.",
+      "enterValidEmail": "Ange en giltig e-postadress.",
+      "enterCustomLabel": "Ange en egen e-postetikett.",
+      "useTypePicker": "Använd standardlistan med typer för den här etiketten.",
+      "matchesPrimary": "Den extra e-postadressen får inte vara samma som den primära.",
+      "duplicate": "Extra e-postadresser måste vara unika."
     }
   },
   "contactPhoneNumbersEditor": {

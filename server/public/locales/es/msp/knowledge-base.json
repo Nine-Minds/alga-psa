@@ -157,7 +157,8 @@
       "submitForReviewSuccess": "Artículo enviado para revisión",
       "archiveSuccess": "Artículo archivado",
       "deleteError": "No se pudo eliminar el artículo",
-      "deleteSuccess": "Artículo eliminado permanentemente"
+      "deleteSuccess": "Artículo eliminado permanentemente",
+      "snapshotSyncFailed": "Error al sincronizar la instantánea"
     },
     "badges": {
       "reviewOverdue": "Revisión vencida"

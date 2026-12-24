@@ -136,7 +136,12 @@
       "adjustment": "Ajuste",
       "prorated": "Prorrateado",
       "proratedDays": "Prorrateado · {{coveredDays}}/{{periodDays}} días"
-    }
+    },
+    "creditAppliedAmount": "Crédito aplicado: {{amount}}",
+    "sending": "Enviando...",
+    "preparing": "Preparando...",
+    "productBadge": "Producto",
+    "sendEmailShort": "Enviar correo electrónico"
   },
   "frequency": {
     "monthly": "Mensual",
@@ -287,7 +292,10 @@
       "tax": "Impuesto",
       "termsAndConditions": "Términos y condiciones",
       "total": "Total",
-      "validUntil": "Válido hasta"
+      "validUntil": "Válido hasta",
+      "loadFailed": "No se pudieron cargar los detalles de la cotización. Es posible que no tenga acceso a esta cotización.",
+      "acceptFailed": "No se pudo aceptar la cotización. Inténtelo de nuevo.",
+      "rejectFailed": "No se pudo rechazar la cotización. Inténtelo de nuevo."
     },
     "publicDecision": {
       "accepted": {
@@ -361,6 +369,10 @@
         "signIn": "Iniciar sesión en el portal de clientes",
         "signInHint": "¿Ya tiene una cuenta en el portal de clientes?"
       }
+    },
+    "document": {
+      "notAvailable": "N/D",
+      "invalidDate": "Fecha no válida"
     }
   },
   "enums": {

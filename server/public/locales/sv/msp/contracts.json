@@ -385,7 +385,8 @@
       },
       "errors": {
         "missingConfiguration": "Tjänsten har ingen sparad konfiguration att omvandla. Ladda om sidan och försök igen.",
-        "failed": "Det gick inte att ändra hur tjänsten mäts."
+        "failed": "Det gick inte att ändra hur tjänsten mäts.",
+        "boundaryLoadFailed": "Det gick inte att läsa in ikraftträdandedatumet."
       },
       "effectiveFrom": "Ändrad mätning gäller från"
     },
@@ -1529,6 +1530,10 @@
     "prepaidBlock": {
       "setup": "Sälj som förbetalt block",
       "blockNeutral": "{{hours}} h / {{price}} (i kundens valuta)"
+    },
+    "recommendedServices": {
+      "title": "Rekommenderade tjänster",
+      "unnamed": "Namnlös tjänst"
     }
   },
   "quickStart": {
@@ -2650,7 +2655,8 @@
     "diagnostics": {
       "title": "Simuleringsanteckningar",
       "scheduleWithoutFixedFee": "{{period}}: den schemalagda taxan {{rate}} ändrade ingenting på {{line}}. Ett prisschema ersätter en fast avgift, och den här raden har ingen – dess tjänster faktureras per enhet eller är produkter med individuellt pris.",
-      "scheduleWithoutService": "{{period}}: den schemalagda taxan {{rate}} ändrade ingenting på {{line}}. Raden har ingen tjänst att fakturera avgiften på, så ingenting faktureras till den taxan."
+      "scheduleWithoutService": "{{period}}: den schemalagda taxan {{rate}} ändrade ingenting på {{line}}. Raden har ingen tjänst att fakturera avgiften på, så ingenting faktureras till den taxan.",
+      "unnamedLine": "Avtalsrad"
     },
     "explanation": {
       "amount": "Belopp",
@@ -2684,6 +2690,16 @@
         "month_other": "{{count}} månader",
         "week_one": "{{count}} vecka",
         "week_other": "{{count}} veckor"
+      },
+      "chargeTypes": {
+        "fixed": "Fast debitering",
+        "hourly": "Timdebitering",
+        "usage": "Förbrukningsdebitering",
+        "bucketOverage": "Debitering för överförbrukning",
+        "product": "Produktdebitering",
+        "license": "Licensdebitering",
+        "discount": "Rabatt",
+        "adjustment": "Justering"
       }
     },
     "loadFailed": "Det gick inte att läsa in avtalsscenariot.",
@@ -2849,7 +2865,9 @@
         "amount": "Belopp",
         "rate": "Taxa",
         "billingPeriod": "Faktureringsperiod",
-        "timing": "Tidpunkt"
+        "timing": "Tidpunkt",
+        "minimum": "Minimum",
+        "maximum": "Maximum"
       }
     },
     "timeline": {
@@ -2908,7 +2926,9 @@
       "catchAllExists": "Raden har redan en pott som omfattar alla tjänster.",
       "invalidAfterHoursRule": "Ange en giltig regel för arbete utanför kontorstid.",
       "scheduleLoadFailed": "Det gick inte att läsa in scheman för kontorstid.",
-      "scheduleRequired": "Välj ett schema för kontorstid innan du tillämpar regeln."
+      "scheduleRequired": "Välj ett schema för kontorstid innan du tillämpar regeln.",
+      "loadFailed": "Det gick inte att läsa in timpottspoolerna",
+      "generic": "Ett fel uppstod"
     }
   },
   "wizardBucketPools": {

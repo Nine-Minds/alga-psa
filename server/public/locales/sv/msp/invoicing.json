@@ -195,7 +195,11 @@
         "usageCalculationError": "{{service}}: registrerad förbrukning för {{periodStart}} till {{periodEnd}} kunde inte prissättas – rätta tjänstens prissättning istället för att registrera mer förbrukning",
         "recordScopedUsage": "Registrera förbrukning: {{service}} – {{line}}",
         "calculationContext": "{{service}}: {{periodStart}} till {{periodEnd}} – registrerad förbrukning kunde inte prissättas. Granska tjänstens prisinställningar.",
-        "reportedPeriodTotalsHeading": "Rapporterade periodantal"
+        "reportedPeriodTotalsHeading": "Rapporterade periodantal",
+        "usageAlreadyInvoiced": "{{service}}: redan registrerat och fakturerat för {{periodStart}} till {{periodEnd}} – ingen ytterligare förbrukning att rapportera",
+        "usageReportedZero": "{{service}}: noll rapporterat för {{periodStart}} till {{periodEnd}}",
+        "usageMinimumApplies": "{{service}}: noll rapporterat för {{periodStart}} till {{periodEnd}} – minimum på {{minimum}} gäller",
+        "usageOtherStatus": "{{service}}: {{status}} för {{periodStart}} till {{periodEnd}}"
       },
       "poOverage": {
         "title": "Överskridna inköpsordergränser",
@@ -344,6 +348,16 @@
     "billingProfile": {
       "label": "Faktureringsprofil — {{client}}, faktura {{index}}",
       "automatic": "Använd profilen som tilldelats det valda arbetet"
+    },
+    "chargeTagNames": {
+      "fixed": "Fast avgift",
+      "hourly": "Löpande räkning",
+      "usage": "Förbrukningsbaserad",
+      "bucket": "Timpott / retainer",
+      "prepaidBlock": "Förbetalt block"
+    },
+    "labels": {
+      "recurringInvoiceWindow": "Period för återkommande faktura"
     }
   },
   "manualInvoices": {
@@ -892,7 +906,9 @@
         "reverseDraft": "återföra utkastet",
         "sendEmail": "skicka e-post",
         "unfinalize": "återställa fakturan till utkast"
-      }
+      },
+      "unknown": "Ett okänt fel uppstod.",
+      "voidFailed": "Det gick inte att makulera fakturan."
     },
     "applyCreditDialog": {
       "title": "Avräkna tillgodohavande"
@@ -952,7 +968,9 @@
       "acceptTaxRefused": "Skatten ändrades inte. Kontrollera fakturan i {{provider}} och försök igen.",
       "acceptTaxRefusedPayments": "Skatten ändrades inte: en betalning är registrerad på den här fakturan.",
       "acceptTaxRefusedCredit": "Skatten ändrades inte: kredit har tillämpats på den här fakturan.",
-      "acceptTaxRefusedExport": "Skatten ändrades inte: en bokföringsexport av den här fakturan pågår. Försök igen när den är klar."
+      "acceptTaxRefusedExport": "Skatten ändrades inte: en bokföringsexport av den här fakturan pågår. Försök igen när den är klar.",
+      "driftReexportFailed": "Den nya exporten misslyckades.",
+      "driftAcceptFailed": "Godkännandet misslyckades."
     },
     "paymentLink": {
       "copy": "Kopiera betalningslänk",
@@ -1011,7 +1029,25 @@
       "payoutsLabel": "Länkade utbetalningar:",
       "byActor": "Av:",
       "evidenceDueBy": "Underlag ska lämnas:",
-      "refundQueued": "Begäran om AlgaPay-återbetalning skickad."
+      "refundQueued": "Begäran om AlgaPay-återbetalning skickad.",
+      "states": {
+        "provisioning": "Förbereds",
+        "active": "Aktiv",
+        "partiallyPaid": "Delvis betald",
+        "collectionInProgress": "Inkassering pågår",
+        "paid": "Betald",
+        "authorityExpired": "Behörigheten har löpt ut",
+        "withdrawn": "Återkallad"
+      },
+      "mismatchReasons": {
+        "activeReservation": "Extern betalning registrerades medan ett inkasseringsförsök i AlgaPay pågick",
+        "overpayment": "Den externa betalningen översteg fakturans återstående saldo",
+        "authorityExpired": "Extern betalning registrerades efter att AlgaPays inkasseringsbehörighet löpt ut",
+        "connectionUnavailable": "Extern betalning registrerades när anslutningen till AlgaPay inte var tillgänglig",
+        "alreadySettled": "Fakturan var redan reglerad eller under inkassering i AlgaPay",
+        "amendBelowPaid": "Det lokala saldot sjönk under det belopp som AlgaPay redan har inkasserat",
+        "other": "Det lokala saldot och AlgaPay-saldot måste stämmas av manuellt"
+      }
     },
     "acceptTaxDialog": {
       "title": "Godkänn skatt från {{provider}}",
@@ -1912,7 +1948,16 @@
           "fitWithScale": "Anpassa ({{percent}} %)"
         },
         "pageCaption": "Sida {{page}} av {{total}}",
-        "frameTitle": "Förhandsgranskning av faktura"
+        "frameTitle": "Förhandsgranskning av faktura",
+        "errors": {
+          "mapInvoice": "Det gick inte att mappa fakturauppgifterna för förhandsgranskning.",
+          "loadInvoice": "Det gick inte att läsa in fakturauppgifterna.",
+          "shape": "Dataformningen misslyckades.",
+          "render": "Renderingen misslyckades.",
+          "verification": "Verifieringen misslyckades.",
+          "pipeline": "Förhandsgranskningsprocessen misslyckades.",
+          "shaping": "Dataformningen misslyckades."
+        }
       },
       "tabs": {
         "design": "Design",
@@ -2557,7 +2602,8 @@
       "insertionMarker": "Nästa block du lägger till hamnar här",
       "emptyContainer": "Tom – markera den och lägg till block från den vänstra panelen",
       "localeChip": "Översatta etiketter visas på {{language}} (förhandsgranskningsspråk)",
-      "badgeDragHint": "Dra för att flytta det här blocket"
+      "badgeDragHint": "Dra för att flytta det här blocket",
+      "emptyText": "Text"
     },
     "dragOverlay": {
       "component": "Komponent"
@@ -3229,6 +3275,9 @@
     "blocked": {
       "exported": "Den här fakturan är synkroniserad med ett bokföringssystem. Makulera den eller utfärda en separat kreditfaktura i stället för att redigera raderna.",
       "exporting": "En bokföringsexport förbereds för den här fakturan. Vänta tills den är klar innan du ändrar fakturan."
+    },
+    "errors": {
+      "load": "Det gick inte att läsa in justeringsdata."
     }
   },
   "recordPayment": {

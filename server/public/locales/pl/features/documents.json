@@ -3,7 +3,28 @@
     "folderCount_one": "{{count}} folder",
     "folderCount_few": "{{count}} foldery",
     "folderCount_many": "{{count}} folderów",
-    "folderCount_other": "{{count}} folderów"
+    "folderCount_other": "{{count}} folderów",
+    "entityTypes": {
+      "ticket": "Zgłoszenie",
+      "projectTask": "Zadanie projektu",
+      "client": "Klient",
+      "contact": "Kontakt",
+      "asset": "Zasób",
+      "contract": "Umowa",
+      "product": "Produkt"
+    },
+    "help": {
+      "visibleFolders": "Foldery oznaczone {{icon}} są widoczne w portalu klienta.",
+      "title": "Jak działają foldery domyślne",
+      "description": "Te foldery są tworzone automatycznie przy pierwszym otwarciu dokumentów danego obiektu (np. dokumentów klienta). Każdy klient, zgłoszenie lub inny obiekt otrzymuje własną kopię tych folderów — dokumenty są zawsze rozdzielone według obiektu. Nie trzeba tworzyć folderów takich jak „Klient A / Faktury” czy „Klient B / Faktury” — wystarczy raz zdefiniować „/Faktury”, a każdy klient otrzyma własny folder."
+    },
+    "empty": "Nie skonfigurowano jeszcze folderów domyślnych",
+    "loadSuggested": "Wczytaj sugerowane ustawienia domyślne",
+    "addEntityType": "Dodaj typ obiektu",
+    "noFolders": "Brak folderów",
+    "visibleInPortal": "Widoczny w portalu klienta",
+    "hiddenFromPortal": "Ukryty w portalu klienta",
+    "folderPathPlaceholder": "{{folder}} lub {{nested}}"
   },
   "title": "Dokumenty",
   "noDocuments": "Brak dołączonych dokumentów",
@@ -78,7 +99,8 @@
     "moveDocumentsSuccess_many": "{{count}} dokumentów przeniesiono do {{destination}}",
     "suggestedDefaultsLoaded_few": "Wczytano wartości domyślne dla {{count}} typów encji",
     "suggestedDefaultsLoaded_many": "Wczytano wartości domyślne dla {{count}} typów encji",
-    "parseContentFailed": "Nie udało się przeanalizować zawartości dokumentu"
+    "parseContentFailed": "Nie udało się przeanalizować zawartości dokumentu",
+    "openFailed": "Nie udało się otworzyć dokumentu"
   },
   "validation": {
     "nameRequired": "Nazwa dokumentu jest wymagana",
@@ -262,7 +284,9 @@
     "no": "Nie",
     "feedbackThanks": "Dziękujemy za opinię!",
     "feedbackError": "Nie udało się przesłać opinii",
-    "filterByTags": "Filtruj po tagach..."
+    "filterByTags": "Filtruj po tagach...",
+    "showCategories": "Pokaż kategorie",
+    "collapseCategories": "Zwiń kategorie"
   },
   "visibility": {
     "cascadeTitle": "Zaktualizuj widoczność dokumentów",
@@ -341,7 +365,8 @@
     "connection": {
       "connected": "Połączono",
       "connecting": "Łączenie",
-      "disconnected": "Rozłączono"
+      "disconnected": "Rozłączono",
+      "restoreFailed": "Nie udało się przywrócić wspólnej edycji. Sprawdź połączenie i dostęp do dokumentu, a następnie wczytaj edytor ponownie."
     },
     "presence": {
       "unknownUser": "Użytkownik"
@@ -406,6 +431,30 @@
     "message": "Czy na pewno chcesz anulować? Wszystkie niezapisane zmiany zostaną utracone.",
     "confirm": "Odrzuć zmiany",
     "cancel": "Kontynuuj edycję"
+  },
+  "shareLinks": {
+    "types": {
+      "public": "Publiczny",
+      "passwordProtected": "Chroniony hasłem",
+      "portalUsers": "Użytkownicy portalu",
+      "password": "Hasło",
+      "portal": "Portal"
+    },
+    "title": "Link do udostępniania",
+    "description": "Twórz linki do udostępniania „{{name}}” i zarządzaj nimi",
+    "activeLinks": "Aktywne linki",
+    "downloads": "Pobrania: {{used}}/{{max}}",
+    "created": "Utworzono {{date}}",
+    "expires": "Wygasa {{date}}",
+    "typeLabel": "Typ udostępniania",
+    "typePlaceholder": "Wybierz typ udostępniania",
+    "passwordPlaceholder": "Wprowadź hasło",
+    "setExpiration": "Ustaw datę wygaśnięcia",
+    "expirationPlaceholder": "Wybierz datę wygaśnięcia",
+    "limitDownloads": "Ogranicz liczbę pobrań",
+    "maxDownloadsPlaceholder": "Maks. liczba pobrań",
+    "create": "Utwórz link",
+    "createNew": "Utwórz nowy link do udostępniania"
   },
   "skeleton": {
     "cardLabel": "Szkielet karty dokumentu"

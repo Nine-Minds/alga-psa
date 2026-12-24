@@ -1734,7 +1734,9 @@
       "client": "Kunde auswählen",
       "contact": "Kontakt auswählen",
       "user": "Benutzer auswählen",
-      "userOrTeam": "Benutzer oder Team auswählen"
+      "userOrTeam": "Benutzer oder Team auswählen",
+      "field": "{{field}} auswählen",
+      "users": "Benutzer auswählen"
     },
     "errors": {
       "loadTicket": "Ticket konnte nicht geladen werden",
@@ -1761,6 +1763,33 @@
       "ticket-subcategory": {
         "board_id": "Wählen Sie zuerst eine feste Tafel, um Unterkategorien zu laden.",
         "category_id": "Wählen Sie zuerst eine feste Kategorie, um Unterkategorien zu laden."
+      },
+      "project-phase": {
+        "project_id": "Wählen Sie zuerst ein festes Projekt aus, um die Phasenoptionen zu laden.",
+        "target_project_id": "Wählen Sie zuerst ein festes Projekt aus, um die Phasenoptionen zu laden.",
+        "filters": {
+          "project_id": "Wählen Sie zuerst ein festes Projekt aus, um die Phasenoptionen zu laden."
+        }
+      },
+      "project-task": {
+        "project_id": "Wählen Sie zuerst ein festes Projekt aus, um die Aufgabenoptionen zu laden.",
+        "phase_id": "Wählen Sie zuerst eine feste Phase aus, um die Aufgabenoptionen zu laden.",
+        "target_project_id": "Wählen Sie zuerst ein festes Projekt aus, um die Aufgabenoptionen zu laden.",
+        "target_phase_id": "Wählen Sie zuerst eine feste Phase aus, um die Aufgabenoptionen zu laden.",
+        "filters": {
+          "project_id": "Wählen Sie zuerst ein festes Projekt aus, um die Aufgabenoptionen zu laden.",
+          "phase_id": "Wählen Sie zuerst eine feste Phase aus, um die Aufgabenoptionen zu laden."
+        }
+      },
+      "project-task-status": {
+        "project_id": "Wählen Sie zuerst ein festes Projekt aus, um die Statusoptionen zu laden.",
+        "phase_id": "Wählen Sie zuerst eine feste Phase aus, um die Statusoptionen zu laden.",
+        "target_project_id": "Wählen Sie zuerst ein festes Projekt aus, um die Statusoptionen zu laden.",
+        "target_phase_id": "Wählen Sie zuerst eine feste Phase aus, um die Statusoptionen zu laden.",
+        "filters": {
+          "project_id": "Wählen Sie zuerst ein festes Projekt aus, um die Statusoptionen zu laden.",
+          "phase_id": "Wählen Sie zuerst eine feste Phase aus, um die Statusoptionen zu laden."
+        }
       }
     },
     "ticketNoMatches": "Keine Tickets gefunden. Versuchen Sie die Ticketnummer (z. B. 1122) oder Wörter aus dem Titel.",
@@ -1773,7 +1802,9 @@
       "noEndDate": "Kein Enddatum",
       "warrantyEndsOn": "Garantie endet am {{date}}",
       "noWarrantyEnd": "Kein Garantieende",
-      "anyBoardStatus": "{{name}} (beliebiges Board)"
+      "anyBoardStatus": "{{name}} (beliebiges Board)",
+      "user": "Benutzer: {{name}}",
+      "team": "Team: {{name}}"
     },
     "clientScope": {
       "showingAll": "Alle Kunden werden angezeigt",
@@ -2091,6 +2122,11 @@
       "title": "Vorschau mit Beispieldaten",
       "emptyResult": "(leer)",
       "cannotPreview": "Noch keine Vorschau möglich: {{message}}"
+    },
+    "metaFields": {
+      "state": "Workflow-Status",
+      "traceId": "Trace-ID",
+      "tags": "Workflow-Tags"
     }
   },
   "sourceDataTree": {
@@ -3473,5 +3509,8 @@
     "includeCustomFieldsCount": "Benutzerdefinierte Felder ({{n}})",
     "includeChecklistCount": "Checkliste ({{total}} Elemente: {{templates}} aus Vorlagen / {{adHoc}} ad hoc)",
     "checklistTemplateNote": "Elemente aus Vorlagen werden aus der aktuellen Vorlage neu angewendet; Änderungen an diesem Ticket werden nicht übernommen."
+  },
+  "expressionTextArea": {
+    "autocompleteHint": "Geben Sie payload., vars. oder meta. ein, um die Autovervollständigung zu nutzen"
   }
 }

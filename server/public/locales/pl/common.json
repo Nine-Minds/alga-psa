@@ -733,7 +733,9 @@
       "bulkDeleteSuccess_few": "{{count}} dokumenty usunięte pomyślnie",
       "bulkDeleteSuccess_many": "{{count}} dokumentów usuniętych pomyślnie",
       "moveDocumentsSuccess_few": "{{count}} dokumenty przeniesiono do {{destination}}",
-      "moveDocumentsSuccess_many": "{{count}} dokumentów przeniesiono do {{destination}}"
+      "moveDocumentsSuccess_many": "{{count}} dokumentów przeniesiono do {{destination}}",
+      "deleteValidationFailed": "Nie udało się zweryfikować usunięcia. Spróbuj ponownie.",
+      "openFailed": "Nie udało się otworzyć dokumentu"
     },
     "empty": {
       "default": "Nie znaleziono dokumentów",
@@ -849,8 +851,11 @@
       },
       "clientVisibilityLabel": "Widoczność dla klienta",
       "entityOptions": {
-        "all": "Wszystkie obiekty"
-      }
+        "all": "Wszystkie obiekty",
+        "allTypes": "Wszystkie typy obiektów"
+      },
+      "show": "Pokaż filtry",
+      "collapse": "Zwiń filtry"
     },
     "selector": {
       "title": "Wybierz dokumenty",
@@ -1002,6 +1007,18 @@
       "deleteMessage": "Czy na pewno chcesz usunąć \"{{name}}\"? Tej operacji nie można cofnąć. Wyceny, które już używają tego zdjęcia, nadal będą je pokazywać.",
       "use": "Użyj jako zdjęcia produktu",
       "setFailed": "Nie udało się ustawić zdjęcia produktu"
+    },
+    "page": {
+      "noCurrentUser": "Nie znaleziono bieżącego użytkownika",
+      "initializeFailed": "Inicjalizacja nie powiodła się",
+      "defaultFolders": "Foldery domyślne",
+      "configureDefaultFolders": "Skonfiguruj foldery domyślne"
+    },
+    "card": {
+      "userWithId": "Użytkownik {{id}}...",
+      "unknownUser": "Nieznany użytkownik",
+      "type": "Typ: {{type}}",
+      "size": "Rozmiar: {{size}} KB"
     }
   },
   "surveys": {
@@ -1561,6 +1578,8 @@
       "templateNotFoundDetail": "Szukany szablon nie istnieje lub został usunięty.",
       "teamLeadAccessDetail": "Aby zatwierdzać karty czasu pracy członków zespołu, musisz być liderem zespołu.",
       "teamsTabEnableHint": "Poproś administratora PSA o włączenie integracji Teams dla tego tenanta przed ponownym otwarciem karty.",
+      "ssoSettingsLoadFailed": "Wystąpił nieoczekiwany błąd podczas ładowania ustawień SSO",
+      "ssoAccountsLoadFailed": "Nie udało się załadować połączonych kont SSO. Spróbuj ponownie.",
       "teamsSetupNotFinished": "Konfiguracja Teams nie została ukończona",
       "teamsSetupNotFinishedHint": "Poproś administratora PSA o dokończenie konfiguracji Teams, a następnie otwórz ponownie kartę osobistą.",
       "teamsTabAdminHint": "Poproś administratora PSA o dokończenie konfiguracji Teams, a następnie otwórz kartę ponownie."
@@ -1654,7 +1673,12 @@
     }
   },
   "feedback": {
-    "providePlaceholder": "Prosimy o przekazanie opinii"
+    "providePlaceholder": "Prosimy o przekazanie opinii",
+    "sent": "Dziękujemy za opinię. Wiadomość została wysłana.",
+    "sendFailed": "Błąd podczas wysyłania opinii. Spróbuj ponownie.",
+    "thumbUp": "Kciuk w górę",
+    "thumbDown": "Kciuk w dół",
+    "send": "Wyślij"
   },
   "presence": {
     "noOneElseEditing": "Nikt inny nie edytuje",

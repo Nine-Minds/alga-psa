@@ -315,7 +315,10 @@
     "timeline": "Tydlyn",
     "loadingTimeline": "Laai tans tydlyn...",
     "bulkTagsSuccess_few": "Etikette by {{count}} take gevoeg",
-    "bulkTagsSuccess_many": "Etikette by {{count}} take gevoeg"
+    "bulkTagsSuccess_many": "Etikette by {{count}} take gevoeg",
+    "tasksLoadFailed": "Kon nie die projektake laai nie.",
+    "checklistLabel": "Kontrolelys:",
+    "phasesLoadFailed": "Kon nie die projekfases laai nie."
   },
   "taskForm": {
     "addTitle": "Voeg nuwe taak by",
@@ -1452,7 +1455,8 @@
     "onHold": "Opgeskort",
     "cancelled": "Gekanselleer",
     "active": "Aktief",
-    "inactive": "Onaktief"
+    "inactive": "Onaktief",
+    "planning": "Beplanning"
   },
   "messages": {
     "noProjects": "Geen projekte gevind nie",
@@ -2259,5 +2263,7 @@
         "inventoryStock": "U het toegang tot voorraadbestuur nodig om voorraadvlakke te sien."
       }
     }
-  }
+  },
+  "allOpenProjects": "Alle oop projekte",
+  "allClosedProjects": "Alle afgeslote projekte"
 }

@@ -2316,7 +2316,8 @@
       "Satisfaction",
       "Pool",
       "Classification",
-      "Source inactive"
+      "Source inactive",
+      "Public"
     ],
     "caseInsensitive": [
       "api",

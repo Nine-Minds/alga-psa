@@ -1,7 +1,28 @@
 {
   "templatesSettings": {
     "folderCount_one": "{{count}} mapp",
-    "folderCount_other": "{{count}} mappar"
+    "folderCount_other": "{{count}} mappar",
+    "entityTypes": {
+      "ticket": "Ärende",
+      "projectTask": "Projektuppgift",
+      "client": "Kund",
+      "contact": "Kontakt",
+      "asset": "Tillgång",
+      "contract": "Avtal",
+      "product": "Produkt"
+    },
+    "help": {
+      "visibleFolders": "Mappar markerade med {{icon}} är synliga i kundportalen.",
+      "title": "Så fungerar standardmappar",
+      "description": "Mapparna skapas automatiskt första gången dokumenten för en entitet öppnas (till exempel en kunds dokument). Varje kund, ärende eller annan entitet får en egen kopia av mapparna – dokument hålls alltid åtskilda per entitet. Du behöver inte skapa mappar som ”Kund A / Fakturor” och ”Kund B / Fakturor” – definiera ”/Fakturor” en gång så får varje kund en egen mapp."
+    },
+    "empty": "Inga standardmappar har konfigurerats ännu",
+    "loadSuggested": "Läs in föreslagna standardmappar",
+    "addEntityType": "Lägg till entitetstyp",
+    "noFolders": "Inga mappar ännu",
+    "visibleInPortal": "Synlig i kundportalen",
+    "hiddenFromPortal": "Dold i kundportalen",
+    "folderPathPlaceholder": "{{folder}} eller {{nested}}"
   },
   "title": "Dokument",
   "noDocuments": "Inga bifogade dokument",
@@ -70,7 +91,8 @@
     "suggestedDefaultsLoadFailed": "Det gick inte att läsa in föreslagna standardinställningar",
     "entityTypesAllConfigured": "Alla objekttyper har redan konfigurerade standardmappar",
     "defaultFoldersLoadFailed": "Det gick inte att läsa in standardmapparna",
-    "parseContentFailed": "Det gick inte att tolka dokumentets innehåll"
+    "parseContentFailed": "Det gick inte att tolka dokumentets innehåll",
+    "openFailed": "Det gick inte att öppna dokumentet"
   },
   "validation": {
     "nameRequired": "Dokumentnamn krävs",
@@ -248,7 +270,9 @@
     "no": "Nej",
     "feedbackThanks": "Tack för dina synpunkter.",
     "feedbackError": "Det gick inte att skicka in synpunkterna",
-    "filterByTags": "Filtrera efter taggar…"
+    "filterByTags": "Filtrera efter taggar…",
+    "showCategories": "Visa kategorier",
+    "collapseCategories": "Dölj kategorier"
   },
   "visibility": {
     "cascadeTitle": "Uppdatera dokumentens synlighet",
@@ -327,7 +351,8 @@
     "connection": {
       "connected": "Ansluten",
       "connecting": "Ansluter",
-      "disconnected": "Frånkopplad"
+      "disconnected": "Frånkopplad",
+      "restoreFailed": "Det gick inte att återställa samarbetsredigeringen. Kontrollera anslutningen och dokumentåtkomsten och läs sedan in redigeraren igen."
     },
     "presence": {
       "unknownUser": "Användare"
@@ -390,6 +415,30 @@
     "message": "Är du säker på att du vill avbryta? Alla osparade ändringar går förlorade.",
     "confirm": "Kasta ändringar",
     "cancel": "Fortsätt redigera"
+  },
+  "shareLinks": {
+    "types": {
+      "public": "Offentlig",
+      "passwordProtected": "Lösenordsskyddad",
+      "portalUsers": "Portalanvändare",
+      "password": "Lösenord",
+      "portal": "Portal"
+    },
+    "title": "Delningslänk",
+    "description": "Skapa och hantera delningslänkar för ”{{name}}”",
+    "activeLinks": "Aktiva länkar",
+    "downloads": "{{used}}/{{max}} nedladdningar",
+    "created": "Skapad {{date}}",
+    "expires": "Löper ut {{date}}",
+    "typeLabel": "Delningstyp",
+    "typePlaceholder": "Välj delningstyp",
+    "passwordPlaceholder": "Ange ett lösenord",
+    "setExpiration": "Ange utgångsdatum",
+    "expirationPlaceholder": "Välj utgångsdatum",
+    "limitDownloads": "Begränsa nedladdningar",
+    "maxDownloadsPlaceholder": "Max antal nedladdningar",
+    "create": "Skapa länk",
+    "createNew": "Skapa ny delningslänk"
   },
   "skeleton": {
     "cardLabel": "Platshållare för dokumentkort"

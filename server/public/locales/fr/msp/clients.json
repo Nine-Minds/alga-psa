@@ -330,7 +330,9 @@
     "submitServiceRequest": "Soumettre une demande de service",
     "editDetails": "Modifier les détails",
     "serviceSummary": "Synthèse de service",
-    "marketplaceAllocations": "Abonnements et allocations"
+    "marketplaceAllocations": "Abonnements et allocations",
+    "taxId": "Numéro fiscal",
+    "tags": "Étiquettes"
   },
   "clientCommandCenter": {
     "cards": {
@@ -558,7 +560,14 @@
     "createAndAddAnother": "Créer + Ajouter un autre",
     "createAndView": "Créer + Voir le client",
     "additionalDetails": "Informations supplémentaires",
-    "createFailed": "Échec de la création du client. Réessayez."
+    "createFailed": "Échec de la création du client. Réessayez.",
+    "validation": {
+      "field": "Champ",
+      "onlySpaces": "{{field}} ne peut pas contenir uniquement des espaces",
+      "contactNameRequired": "Le nom complet est requis pour ajouter un contact"
+    },
+    "tagsNotCreated_one": "Impossible de créer {{count}} étiquette",
+    "tagsNotCreated_other": "Impossible de créer {{count}} étiquettes"
   },
   "clientCreatedDialog": {
     "title": "Client créé",
@@ -847,7 +856,12 @@
     "noUsage": "Aucune donnée d'utilisation trouvée dans la période sélectionnée.",
     "retry": "Réessayer",
     "loadError": "Le chargement de cette section a échoué.",
-    "balanceDue": "Solde dû"
+    "balanceDue": "Solde dû",
+    "bucketTooltip": {
+      "used": "Utilisées : {{hours}} heures",
+      "remaining": "Restantes : {{hours}} heures",
+      "total": "Total : {{hours}} heures"
+    }
   },
   "clientContractLineGuide": {
     "title": "Guide de désambiguïsation des lignes de contrat",
@@ -1189,6 +1203,40 @@
       "emailTooLong": "L’adresse e-mail ne peut pas dépasser {{max}} caractères",
       "websiteTooLong": "L’URL du site web ne peut pas dépasser {{max}} caractères",
       "invalidData": "Cette ligne contient une valeur qui ne peut pas être enregistrée"
+    },
+    "warnings": {
+      "autoInvoice": "Facture automatique doit être true/false",
+      "isInactive": "Est inactif doit être true/false",
+      "isTaxExempt": "Est exonéré de taxe doit être true/false"
+    },
+    "errors": {
+      "readFile": "Erreur de lecture du fichier CSV",
+      "requiredFieldNotMapped": "Le champ obligatoire « {{field}} » n’est associé à aucune colonne",
+      "processData": "Erreur lors du traitement des données CSV",
+      "importFailed": "Erreur lors de l’importation des clients"
+    },
+    "note": "Note :",
+    "isInactiveNote": "is_inactive doit être « true » ou « false » (sans distinction de casse)",
+    "validCount": "Valides :",
+    "invalidCount": "Invalides :",
+    "fields": {
+      "client_name": "Nom du client *",
+      "email": "E-mail",
+      "phone_number": "Numéro de téléphone",
+      "phone_extension": "Extension",
+      "website": "Site web",
+      "client_type": "Type de client",
+      "is_inactive": "Est inactif",
+      "notes": "Notes",
+      "client_since": "Client depuis",
+      "tags": "Étiquettes",
+      "location_name": "Nom du lieu",
+      "address_line1": "Adresse ligne 1",
+      "address_line2": "Ligne d'adresse 2",
+      "city": "Ville",
+      "state_province": "État/province",
+      "postal_code": "Code postal",
+      "country": "Pays"
     }
   },
   "clientsList": {

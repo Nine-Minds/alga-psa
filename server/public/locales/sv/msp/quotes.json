@@ -248,7 +248,8 @@
       "save": "Det gick inte att spara offerten",
       "saveFailed": "Det gick inte att spara offerten",
       "workflowAction": "Det gick inte att {{action}}",
-      "removeItem": "Det gick inte att ta bort offertraden"
+      "removeItem": "Det gick inte att ta bort offertraden",
+      "loadSenders": "Det gick inte att läsa in avsändaradresserna."
     },
     "loading": "Läser in offertformulär…",
     "notices": {
@@ -362,7 +363,12 @@
     },
     "footer": {
       "savedAgo": "Ändringar sparade · {{ago}}",
-      "unsaved": "Osparade ändringar"
+      "unsaved": "Osparade ändringar",
+      "justNow": "nyss",
+      "minutesAgo_one": "för {{count}} min sedan",
+      "minutesAgo_other": "för {{count}} min sedan",
+      "hoursAgo_one": "för {{count}} h sedan",
+      "hoursAgo_other": "för {{count}} h sedan"
     },
     "sidebar": {
       "quoteTotal": "Offertens totalsumma",
@@ -553,7 +559,9 @@
       "service": "tjänst",
       "setPrice": "Ange pris",
       "taxable": "Skattepliktig",
-      "ungroupedItems": "Ogrupperade rader"
+      "ungroupedItems": "Ogrupperade rader",
+      "itemCount_one": "{{count}} rad",
+      "itemCount_other": "{{count}} rader"
     },
     "placeholders": {
       "phaseSection": "t.ex. Kartläggning, Utrullning, Löpande",

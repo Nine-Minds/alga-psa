@@ -612,7 +612,9 @@
       "bulkDeleteSuccess_few": "{{count}} Dokumente wurden erfolgreich gelöscht",
       "bulkDeleteSuccess_many": "{{count}} Dokumente wurden erfolgreich gelöscht",
       "moveDocumentsSuccess_few": "{{count}} Dokumente wurden nach {{destination}} verschoben",
-      "moveDocumentsSuccess_many": "{{count}} Dokumente wurden nach {{destination}} verschoben"
+      "moveDocumentsSuccess_many": "{{count}} Dokumente wurden nach {{destination}} verschoben",
+      "deleteValidationFailed": "Der Löschvorgang konnte nicht bestätigt werden. Bitte versuchen Sie es erneut.",
+      "openFailed": "Dokument konnte nicht geöffnet werden"
     },
     "empty": {
       "default": "Keine Dokumente gefunden",
@@ -728,8 +730,11 @@
       },
       "clientVisibilityLabel": "Kundensichtbarkeit",
       "entityOptions": {
-        "all": "Alle Entitäten"
-      }
+        "all": "Alle Entitäten",
+        "allTypes": "Alle Entitätstypen"
+      },
+      "show": "Filter anzeigen",
+      "collapse": "Filter einklappen"
     },
     "selector": {
       "title": "Dokumente auswählen",
@@ -881,6 +886,18 @@
       "deleteMessage": "Möchten Sie \"{{name}}\" wirklich löschen? Dieser Vorgang kann nicht rückgängig gemacht werden. Angebote, die dieses Bild bereits verwenden, zeigen es weiterhin an.",
       "use": "Als Produktbild verwenden",
       "setFailed": "Das Produktbild konnte nicht festgelegt werden"
+    },
+    "page": {
+      "noCurrentUser": "Kein aktueller Benutzer gefunden",
+      "initializeFailed": "Initialisierung fehlgeschlagen",
+      "defaultFolders": "Standardordner",
+      "configureDefaultFolders": "Standardordner konfigurieren"
+    },
+    "card": {
+      "userWithId": "Benutzer {{id}}...",
+      "unknownUser": "Unbekannter Benutzer",
+      "type": "Typ: {{type}}",
+      "size": "Größe: {{size}} KB"
     }
   },
   "fields": {
@@ -1559,6 +1576,8 @@
       "templateNotFoundDetail": "Die gesuchte Vorlage existiert nicht oder wurde gelöscht.",
       "teamLeadAccessDetail": "Um Zeiterfassungen für Ihre Teammitglieder zu genehmigen, müssen Sie ein Teamleiter sein.",
       "teamsTabEnableHint": "Bitten Sie einen PSA-Administrator, die Teams-Integration für diesen Mandanten zu aktivieren, bevor Sie den Tab erneut öffnen.",
+      "ssoSettingsLoadFailed": "Beim Laden der SSO-Einstellungen ist ein unerwarteter Fehler aufgetreten",
+      "ssoAccountsLoadFailed": "Ihre verknüpften SSO-Konten konnten nicht geladen werden. Bitte versuchen Sie es erneut.",
       "teamsSetupNotFinished": "Teams-Einrichtung nicht abgeschlossen",
       "teamsSetupNotFinishedHint": "Bitten Sie einen PSA-Administrator, die Teams-Einrichtung abzuschließen, und öffnen Sie dann den persönlichen Tab erneut.",
       "teamsTabAdminHint": "Bitten Sie einen PSA-Administrator, die Teams-Einrichtung abzuschließen, und öffnen Sie dann den Tab erneut."
@@ -1652,7 +1671,12 @@
     }
   },
   "feedback": {
-    "providePlaceholder": "Bitte geben Sie Feedback"
+    "providePlaceholder": "Bitte geben Sie Feedback",
+    "sent": "Vielen Dank für Ihr Feedback. Ihre Nachricht wurde gesendet.",
+    "sendFailed": "Fehler beim Senden des Feedbacks. Bitte versuchen Sie es erneut.",
+    "thumbUp": "Daumen hoch",
+    "thumbDown": "Daumen runter",
+    "send": "Senden"
   },
   "presence": {
     "noOneElseEditing": "Niemand sonst bearbeitet gerade",

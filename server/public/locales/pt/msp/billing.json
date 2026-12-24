@@ -525,7 +525,8 @@
     "loading": "Carregando visualização do modelo...",
     "errorPrefix": "Erro:",
     "empty": "Selecione uma fatura e um modelo para visualizar.",
-    "frameTitle": "Pré-visualização da fatura"
+    "frameTitle": "Pré-visualização da fatura",
+    "renderFailed": "Falha ao renderizar o modelo com Wasm."
   },
   "templateDesigner": {
     "propertyEditor": {
@@ -1115,7 +1116,8 @@
         "failed": "Falhas",
         "returned": "Devolvidas",
         "disputed": "Contestadas",
-        "refunded": "Reembolsadas"
+        "refunded": "Reembolsadas",
+        "ariaLabel": "Filtros de status de cobrança"
       },
       "status": {
         "upcoming": "Futura",
@@ -1143,6 +1145,10 @@
       "actions": {
         "refund": "Reembolsar",
         "withdraw": "Retirar"
+      },
+      "methods": {
+        "achDebit": "Débito ACH",
+        "card": "Cartão"
       }
     },
     "payouts": {
@@ -1198,14 +1204,24 @@
       "filters": {
         "open": "Abertos",
         "resolved": "Resolvidos",
-        "all": "Todos"
+        "all": "Todos",
+        "ariaLabel": "Filtros de status da fila de revisão"
       },
       "status": {
         "open": "Aberto",
         "resolved": "Resolvido"
       },
       "kinds": {
-        "all": "Todos os tipos de conflito"
+        "all": "Todos os tipos de conflito",
+        "currency": "Moeda incompatível",
+        "identity": "Identidade incompatível",
+        "balance": "Conflito de saldo",
+        "overpayment": "Pagamento a maior",
+        "non_payable_invoice": "Fatura não pagável",
+        "reversal_mismatch": "Estorno incompatível",
+        "payout_failed": "Falha no repasse",
+        "dispute_opened": "Contestação aberta",
+        "other": "Outro conflito"
       }
     },
     "refund": {

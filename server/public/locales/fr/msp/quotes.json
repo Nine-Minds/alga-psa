@@ -248,7 +248,8 @@
       "save": "Échec de l'enregistrement du devis",
       "saveFailed": "Échec de l'enregistrement du devis",
       "workflowAction": "Échec de {{action}}",
-      "removeItem": "Impossible de supprimer l'élément du devis"
+      "removeItem": "Impossible de supprimer l'élément du devis",
+      "loadSenders": "Impossible de charger les adresses d’expéditeur."
     },
     "loading": "Chargement du formulaire de devis...",
     "notices": {
@@ -362,7 +363,12 @@
     },
     "footer": {
       "savedAgo": "Modifications enregistrées · {{ago}}",
-      "unsaved": "Modifications non enregistrées"
+      "unsaved": "Modifications non enregistrées",
+      "justNow": "à l'instant",
+      "minutesAgo_one": "il y a {{count}} min",
+      "minutesAgo_other": "il y a {{count}} min",
+      "hoursAgo_one": "il y a {{count}} h",
+      "hoursAgo_other": "il y a {{count}} h"
     },
     "sidebar": {
       "quoteTotal": "Total du devis",
@@ -553,7 +559,9 @@
       "service": "service",
       "setPrice": "Fixer le prix",
       "taxable": "Imposable",
-      "ungroupedItems": "Éléments non regroupés"
+      "ungroupedItems": "Éléments non regroupés",
+      "itemCount_one": "{{count}} article",
+      "itemCount_other": "{{count}} articles"
     },
     "placeholders": {
       "phaseSection": "par ex. Découverte, déploiement, en cours",

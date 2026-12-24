@@ -412,6 +412,12 @@
           "validateDeletion": "Daar kon nie bevestig word of skrapping moontlik is nie. Probeer weer.",
           "delete": "Die belastingtarief kon nie geskrap word nie."
         }
+      },
+      "validation": {
+        "codeRequired": "’n Streekkode word vereis.",
+        "codeMax": "Die streekkode mag hoogstens 10 karakters bevat.",
+        "nameRequired": "’n Streeknaam word vereis.",
+        "nameMax": "Die streeknaam mag hoogstens 100 karakters bevat."
       }
     },
     "thresholds": {
@@ -476,6 +482,12 @@
         "create": "Die belastingkerf kon nie geskep word nie.",
         "update": "Die belastingkerf kon nie bygewerk word nie.",
         "delete": "Die belastingkerf kon nie geskrap word nie."
+      },
+      "validation": {
+        "rateMin": "Die koers moet 0 of hoër wees.",
+        "rateMax": "Die koers mag nie 100% oorskry nie.",
+        "minAmountMin": "Die minimum bedrag moet 0 of hoër wees.",
+        "maxAboveMin": "Die maksimum bedrag moet hoër as die minimum bedrag wees."
       }
     },
     "components": {
@@ -543,6 +555,13 @@
         "create": "Die belastingkomponent kon nie geskep word nie.",
         "update": "Die belastingkomponent kon nie bygewerk word nie.",
         "delete": "Die belastingkomponent kon nie geskrap word nie."
+      },
+      "validation": {
+        "rateMin": "Die koers moet 0 of hoër wees.",
+        "rateMax": "Die koers mag nie 100% oorskry nie.",
+        "nameRequired": "’n Naam word vereis.",
+        "nameMax": "Die naam mag hoogstens 100 karakters bevat.",
+        "sequenceMin": "Die volgorde moet minstens 1 wees."
       }
     },
     "holidays": {
@@ -594,6 +613,12 @@
         "create": "Die tydelike belastingvrystelling kon nie geskep word nie.",
         "update": "Die tydelike belastingvrystelling kon nie bygewerk word nie.",
         "delete": "Die tydelike belastingvrystelling kon nie geskrap word nie."
+      },
+      "validation": {
+        "startDateRequired": "’n Begindatum word vereis.",
+        "endDateRequired": "’n Einddatum word vereis.",
+        "descriptionMax": "Die beskrywing mag hoogstens 255 karakters bevat.",
+        "endAfterStart": "Die einddatum moet ná die begindatum wees."
       }
     },
     "delegation": {
@@ -1223,6 +1248,18 @@
     "errors": {
       "create": "Die produk kon nie geskep word nie.",
       "update": "Die produk kon nie bygewerk word nie."
+    },
+    "inventory": {
+      "settingsFailed": "Kon nie die voorraadinstellings bywerk nie.",
+      "trackingEnabled": "Voorraadopsporing is geaktiveer",
+      "trackingFailed": "Kon nie die voorraadopsporing bywerk nie.",
+      "serializationFailed": "Kon nie die reeksnommeropsporing bywerk nie.",
+      "kitFailed": "Kon nie die stelmerker bywerk nie.",
+      "createdWithError": "Die produk is geskep, maar: {{error}}"
+    },
+    "vendorOffers": {
+      "title": "Verskafferaanbiedinge",
+      "preferred": "Voorkeur"
     }
   },
   "clientTaxSettings": {

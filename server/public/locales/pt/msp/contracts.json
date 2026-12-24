@@ -385,7 +385,8 @@
       },
       "errors": {
         "missingConfiguration": "Este serviço não tem configuração guardada para converter. Atualiza e tenta novamente.",
-        "failed": "Não foi possível alterar a forma como este serviço é medido."
+        "failed": "Não foi possível alterar a forma como este serviço é medido.",
+        "boundaryLoadFailed": "Não foi possível carregar a data de vigência."
       },
       "effectiveFrom": "Alteração de medição em vigor a partir de"
     },
@@ -1529,6 +1530,10 @@
     "prepaidBlock": {
       "setup": "Vender como bloco pré-pago",
       "blockNeutral": "{{hours}} h / {{price}} (na moeda do cliente)"
+    },
+    "recommendedServices": {
+      "title": "Serviços recomendados",
+      "unnamed": "Serviço sem nome"
     }
   },
   "quickStart": {
@@ -2626,7 +2631,8 @@
     "diagnostics": {
       "title": "Notas da simulação",
       "scheduleWithoutFixedFee": "{{period}}: a tarifa programada de {{rate}} não alterou nada em {{line}}. Um plano de preços substitui uma taxa fixa, e esta linha não tem nenhuma: os seus serviços são faturados por unidade ou são produtos com preço individual.",
-      "scheduleWithoutService": "{{period}}: a tarifa programada de {{rate}} não alterou nada em {{line}}. A linha não tem nenhum serviço sobre o qual faturar a taxa, portanto nada é faturado com essa tarifa."
+      "scheduleWithoutService": "{{period}}: a tarifa programada de {{rate}} não alterou nada em {{line}}. A linha não tem nenhum serviço sobre o qual faturar a taxa, portanto nada é faturado com essa tarifa.",
+      "unnamedLine": "Linha de contrato"
     },
     "emptyScenario": {
       "description": "Este contrato não tem linhas de contrato. Adicione primeiro linhas de contrato e depois volte para simular.",
@@ -2684,6 +2690,16 @@
         "month_other": "{{count}} meses",
         "week_one": "{{count}} semana",
         "week_other": "{{count}} semanas"
+      },
+      "chargeTypes": {
+        "fixed": "Cobrança fixa",
+        "hourly": "Cobrança por hora",
+        "usage": "Cobrança por uso",
+        "bucketOverage": "Cobrança de excedente",
+        "product": "Cobrança de produto",
+        "license": "Cobrança de licença",
+        "discount": "Desconto",
+        "adjustment": "Ajuste"
       }
     },
     "loadFailed": "Falha ao carregar o cenário do contrato.",
@@ -2849,7 +2865,9 @@
         "amount": "Valor",
         "rate": "Tarifa",
         "billingPeriod": "Período de faturamento",
-        "timing": "Momento"
+        "timing": "Momento",
+        "minimum": "Mínimo",
+        "maximum": "Máximo"
       }
     },
     "timeline": {
@@ -2908,7 +2926,9 @@
       "catchAllExists": "Esta linha já tem um banco abrangente.",
       "invalidAfterHoursRule": "Insira uma regra válida fora do horário.",
       "scheduleLoadFailed": "Não foi possível carregar as agendas de horário comercial.",
-      "scheduleRequired": "Selecione uma agenda de horário comercial antes de aplicar esta regra."
+      "scheduleRequired": "Selecione uma agenda de horário comercial antes de aplicar esta regra.",
+      "loadFailed": "Não foi possível carregar os pools de pacotes de horas",
+      "generic": "Ocorreu um erro"
     }
   },
   "wizardBucketPools": {

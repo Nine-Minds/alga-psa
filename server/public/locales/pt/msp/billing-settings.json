@@ -412,6 +412,12 @@
           "validateDeletion": "Não foi possível validar a eliminação. Tente novamente.",
           "delete": "Não foi possível eliminar a taxa de imposto."
         }
+      },
+      "validation": {
+        "codeRequired": "O código da região é obrigatório",
+        "codeMax": "O código da região deve ter no máximo 10 caracteres",
+        "nameRequired": "O nome da região é obrigatório",
+        "nameMax": "O nome da região deve ter no máximo 100 caracteres"
       }
     },
     "thresholds": {
@@ -476,6 +482,12 @@
         "create": "Falha ao criar faixa de imposto.",
         "update": "Falha ao atualizar a faixa de impostos.",
         "delete": "Falha ao excluir faixa de imposto."
+      },
+      "validation": {
+        "rateMin": "A alíquota deve ser maior ou igual a 0",
+        "rateMax": "A alíquota não pode exceder 100%",
+        "minAmountMin": "O valor mínimo deve ser maior ou igual a 0",
+        "maxAboveMin": "O valor máximo deve ser maior que o valor mínimo"
       }
     },
     "components": {
@@ -543,6 +555,13 @@
         "create": "Falha ao criar o componente fiscal.",
         "update": "Falha ao atualizar o componente fiscal.",
         "delete": "Falha ao excluir o componente fiscal."
+      },
+      "validation": {
+        "rateMin": "A alíquota deve ser maior ou igual a 0",
+        "rateMax": "A alíquota não pode exceder 100%",
+        "nameRequired": "O nome é obrigatório",
+        "nameMax": "O nome deve ter no máximo 100 caracteres",
+        "sequenceMin": "A sequência deve ser no mínimo 1"
       }
     },
     "holidays": {
@@ -594,6 +613,12 @@
         "create": "Falha ao criar isenção fiscal.",
         "update": "Falha ao atualizar a isenção fiscal.",
         "delete": "Falha ao excluir isenção fiscal."
+      },
+      "validation": {
+        "startDateRequired": "A data de início é obrigatória",
+        "endDateRequired": "A data de término é obrigatória",
+        "descriptionMax": "A descrição deve ter no máximo 255 caracteres",
+        "endAfterStart": "A data de término deve ser posterior à data de início"
       }
     },
     "delegation": {
@@ -1223,6 +1248,18 @@
     "errors": {
       "create": "Falha ao criar produto",
       "update": "Falha ao atualizar o produto"
+    },
+    "inventory": {
+      "settingsFailed": "Falha ao atualizar as configurações de estoque",
+      "trackingEnabled": "Controle de estoque ativado",
+      "trackingFailed": "Falha ao atualizar o controle de estoque",
+      "serializationFailed": "Falha ao atualizar a serialização",
+      "kitFailed": "Falha ao atualizar a marcação de kit",
+      "createdWithError": "Produto criado, mas: {{error}}"
+    },
+    "vendorOffers": {
+      "title": "Ofertas de fornecedores",
+      "preferred": "Preferencial"
     }
   },
   "clientTaxSettings": {

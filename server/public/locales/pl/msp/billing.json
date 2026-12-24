@@ -525,7 +525,8 @@
     "loading": "Ładowanie podglądu szablonu...",
     "errorPrefix": "Błąd:",
     "empty": "Wybierz fakturę i szablon do podglądu.",
-    "frameTitle": "Podgląd faktury"
+    "frameTitle": "Podgląd faktury",
+    "renderFailed": "Nie udało się wyrenderować szablonu za pomocą Wasm."
   },
   "templateDesigner": {
     "propertyEditor": {
@@ -1115,7 +1116,8 @@
         "failed": "Nieudane",
         "returned": "Odrzucone",
         "disputed": "Sporne",
-        "refunded": "Zwrócone"
+        "refunded": "Zwrócone",
+        "ariaLabel": "Filtry statusu inkasa"
       },
       "status": {
         "upcoming": "Nadchodzące",
@@ -1143,6 +1145,10 @@
       "actions": {
         "refund": "Zwróć środki",
         "withdraw": "Wycofaj"
+      },
+      "methods": {
+        "achDebit": "Polecenie zapłaty ACH",
+        "card": "Karta"
       }
     },
     "payouts": {
@@ -1198,14 +1204,24 @@
       "filters": {
         "open": "Otwarte",
         "resolved": "Rozstrzygnięte",
-        "all": "Wszystkie"
+        "all": "Wszystkie",
+        "ariaLabel": "Filtry statusu kolejki weryfikacji"
       },
       "status": {
         "open": "Otwarte",
         "resolved": "Rozstrzygnięte"
       },
       "kinds": {
-        "all": "Wszystkie typy konfliktów"
+        "all": "Wszystkie typy konfliktów",
+        "currency": "Niezgodność waluty",
+        "identity": "Niezgodność tożsamości",
+        "balance": "Konflikt salda",
+        "overpayment": "Nadpłata",
+        "non_payable_invoice": "Faktura niepodlegająca zapłacie",
+        "reversal_mismatch": "Niezgodność wycofania płatności",
+        "payout_failed": "Wypłata nie powiodła się",
+        "dispute_opened": "Otwarto spór",
+        "other": "Inny konflikt"
       }
     },
     "refund": {

@@ -128,7 +128,21 @@
     "downgrade": "Rétrograder"
   },
   "addOns": {
-    "title": "Modules complémentaires"
+    "title": "Modules complémentaires",
+    "startCheckoutFailed": "Impossible de lancer le paiement de {{name}}",
+    "cancelFailed": "Impossible de résilier le module {{name}}",
+    "enterprise": {
+      "description": "Activez la synchronisation Microsoft Entra pour la découverte des locataires, le mappage des clients, la synchronisation des contacts, la synchronisation des champs et les workflows de rapprochement.",
+      "addTitle": "Ajouter Enterprise",
+      "addBody": "Achetez le module complémentaire Enterprise pour activer la synchronisation Microsoft Entra pour ce locataire.",
+      "activeTitle": "Module complémentaire Enterprise actif",
+      "activeBody": "La synchronisation Microsoft Entra est disponible pour ce locataire."
+    },
+    "checkoutTitle": "Paiement de {{name}}",
+    "checkoutBody": "Finalisez le paiement pour activer ce module complémentaire pour votre locataire.",
+    "cancelTitle": "Résilier le module {{name}} ?",
+    "cancelBody": "Cette action résiliera l’abonnement au module {{name}} pour ce locataire.",
+    "cancelAccessNote": "L’accès reste déterminé par l’enregistrement actif du module complémentaire et peut prendre fin lorsque Stripe confirme la résiliation."
   },
   "aiAssistant": {
     "statusActive": "Actif",

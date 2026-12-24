@@ -248,7 +248,8 @@
       "save": "Impossibile salvare il preventivo",
       "saveFailed": "Salvataggio del preventivo non riuscito",
       "workflowAction": "Impossibile {{action}}",
-      "removeItem": "Impossibile rimuovere la voce dal preventivo"
+      "removeItem": "Impossibile rimuovere la voce dal preventivo",
+      "loadSenders": "Impossibile caricare gli indirizzi mittente."
     },
     "loading": "Caricamento modulo preventivo...",
     "notices": {
@@ -362,7 +363,12 @@
     },
     "footer": {
       "savedAgo": "Modifiche salvate · {{ago}}",
-      "unsaved": "Modifiche non salvate"
+      "unsaved": "Modifiche non salvate",
+      "justNow": "proprio ora",
+      "minutesAgo_one": "{{count}} min fa",
+      "minutesAgo_other": "{{count}} min fa",
+      "hoursAgo_one": "{{count}} h fa",
+      "hoursAgo_other": "{{count}} h fa"
     },
     "sidebar": {
       "quoteTotal": "Totale preventivo",
@@ -553,7 +559,9 @@
       "service": "servizio",
       "setPrice": "Imposta il prezzo",
       "taxable": "Imponibile",
-      "ungroupedItems": "Elementi non raggruppati"
+      "ungroupedItems": "Elementi non raggruppati",
+      "itemCount_one": "{{count}} articolo",
+      "itemCount_other": "{{count}} articoli"
     },
     "placeholders": {
       "phaseSection": "per esempio. Scoperta, implementazione, in corso",

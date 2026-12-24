@@ -2695,7 +2695,9 @@
       "Pool",
       "Link",
       "{{label}} (optional)",
-      "Stream"
+      "Stream",
+      "Go-live",
+      "Team: {{name}}"
     ],
     "caseInsensitive": [
       "api",

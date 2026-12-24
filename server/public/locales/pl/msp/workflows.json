@@ -1734,7 +1734,9 @@
       "client": "Wybierz klienta",
       "contact": "Wybierz kontakt",
       "user": "Wybierz użytkownika",
-      "userOrTeam": "Wybierz użytkownika lub zespół"
+      "userOrTeam": "Wybierz użytkownika lub zespół",
+      "field": "Wybierz: {{field}}",
+      "users": "Wybierz użytkowników"
     },
     "errors": {
       "loadTicket": "Nie udało się wczytać zgłoszenia",
@@ -1761,6 +1763,33 @@
       "ticket-subcategory": {
         "board_id": "Proszę najpierw wybrać stałą tablicę, aby wczytać opcje podkategorii.",
         "category_id": "Proszę najpierw wybrać stałą kategorię, aby wczytać opcje podkategorii."
+      },
+      "project-phase": {
+        "project_id": "Najpierw wybierz stały projekt, aby wczytać opcje faz.",
+        "target_project_id": "Najpierw wybierz stały projekt, aby wczytać opcje faz.",
+        "filters": {
+          "project_id": "Najpierw wybierz stały projekt, aby wczytać opcje faz."
+        }
+      },
+      "project-task": {
+        "project_id": "Najpierw wybierz stały projekt, aby wczytać opcje zadań.",
+        "phase_id": "Najpierw wybierz stałą fazę, aby wczytać opcje zadań.",
+        "target_project_id": "Najpierw wybierz stały projekt, aby wczytać opcje zadań.",
+        "target_phase_id": "Najpierw wybierz stałą fazę, aby wczytać opcje zadań.",
+        "filters": {
+          "project_id": "Najpierw wybierz stały projekt, aby wczytać opcje zadań.",
+          "phase_id": "Najpierw wybierz stałą fazę, aby wczytać opcje zadań."
+        }
+      },
+      "project-task-status": {
+        "project_id": "Najpierw wybierz stały projekt, aby wczytać opcje statusów.",
+        "phase_id": "Najpierw wybierz stałą fazę, aby wczytać opcje statusów.",
+        "target_project_id": "Najpierw wybierz stały projekt, aby wczytać opcje statusów.",
+        "target_phase_id": "Najpierw wybierz stałą fazę, aby wczytać opcje statusów.",
+        "filters": {
+          "project_id": "Najpierw wybierz stały projekt, aby wczytać opcje statusów.",
+          "phase_id": "Najpierw wybierz stałą fazę, aby wczytać opcje statusów."
+        }
       }
     },
     "ticketNoMatches": "Brak pasujących zgłoszeń. Spróbuj numeru zgłoszenia (na przykład 1122) lub słów z tytułu.",
@@ -1773,7 +1802,9 @@
       "noEndDate": "Brak daty zakończenia",
       "warrantyEndsOn": "Gwarancja kończy się {{date}}",
       "noWarrantyEnd": "Brak daty zakończenia gwarancji",
-      "anyBoardStatus": "{{name}} (dowolna tablica)"
+      "anyBoardStatus": "{{name}} (dowolna tablica)",
+      "user": "Użytkownik: {{name}}",
+      "team": "Zespół: {{name}}"
     },
     "clientScope": {
       "showingAll": "Wyświetlani są wszyscy klienci",
@@ -2091,6 +2122,11 @@
       "title": "Podgląd na danych przykładowych",
       "emptyResult": "(puste)",
       "cannotPreview": "Podgląd jeszcze niemożliwy: {{message}}"
+    },
+    "metaFields": {
+      "state": "Stan workflow",
+      "traceId": "Identyfikator śledzenia",
+      "tags": "Tagi workflow"
     }
   },
   "sourceDataTree": {
@@ -3473,5 +3509,8 @@
     "includeCustomFieldsCount": "Pola niestandardowe ({{n}})",
     "includeChecklistCount": "Lista kontrolna ({{total}} pozycji: {{templates}} z szablonów / {{adHoc}} doraźnych)",
     "checklistTemplateNote": "Pozycje z szablonów są stosowane ponownie z bieżącego szablonu, więc zmiany wprowadzone w tym zgłoszeniu nie są przenoszone."
+  },
+  "expressionTextArea": {
+    "autocompleteHint": "Wpisz payload., vars. lub meta., aby użyć autouzupełniania"
   }
 }

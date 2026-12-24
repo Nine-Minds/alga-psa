@@ -315,7 +315,10 @@
     "timeline": "Tijdlijn",
     "loadingTimeline": "Tijdlijn laden...",
     "bulkTagsSuccess_few": "Labels toegevoegd aan {{count}} taken",
-    "bulkTagsSuccess_many": "Labels toegevoegd aan {{count}} taken"
+    "bulkTagsSuccess_many": "Labels toegevoegd aan {{count}} taken",
+    "tasksLoadFailed": "Kan projecttaken niet laden",
+    "checklistLabel": "Controlelijst:",
+    "phasesLoadFailed": "Kan projectfasen niet laden"
   },
   "taskForm": {
     "addTitle": "Nieuwe taak toevoegen",
@@ -1452,7 +1455,8 @@
     "onHold": "Gepauzeerd",
     "cancelled": "Geannuleerd",
     "active": "Actief",
-    "inactive": "Inactief"
+    "inactive": "Inactief",
+    "planning": "Planning"
   },
   "messages": {
     "noProjects": "Geen projecten gevonden",
@@ -2259,5 +2263,7 @@
         "inventoryStock": "U heeft toegang tot de voorraad nodig om voorraadniveaus te zien."
       }
     }
-  }
+  },
+  "allOpenProjects": "Alle open projecten",
+  "allClosedProjects": "Alle gesloten projecten"
 }

@@ -789,7 +789,9 @@
       "bulkDeleteSuccess_few": "{{count}} dokumente is suksesvol geskrap.",
       "bulkDeleteSuccess_many": "{{count}} dokumente is suksesvol geskrap.",
       "moveDocumentsSuccess_few": "{{count}} dokumente is na {{destination}} geskuif.",
-      "moveDocumentsSuccess_many": "{{count}} dokumente is na {{destination}} geskuif."
+      "moveDocumentsSuccess_many": "{{count}} dokumente is na {{destination}} geskuif.",
+      "deleteValidationFailed": "Die skrapping kon nie gevalideer word nie. Probeer weer.",
+      "openFailed": "Kon nie die dokument oopmaak nie."
     },
     "empty": {
       "default": "Geen dokumente gevind nie",
@@ -905,8 +907,11 @@
       },
       "clientVisibilityLabel": "Sigbaarheid vir kliënte",
       "entityOptions": {
-        "all": "Alle entiteite"
-      }
+        "all": "Alle entiteite",
+        "allTypes": "Alle entiteitstipes"
+      },
+      "show": "Wys filters",
+      "collapse": "Vou filters toe"
     },
     "selector": {
       "title": "Kies dokumente",
@@ -1058,6 +1063,18 @@
       "deleteMessage": "Is u seker u wil “{{name}}” skrap? Hierdie aksie kan nie ongedaan gemaak word nie. Kwotasies wat reeds hierdie beeld gebruik, sal dit steeds wys.",
       "use": "Gebruik as produkbeeld",
       "setFailed": "Kon nie die produkbeeld stel nie"
+    },
+    "page": {
+      "noCurrentUser": "Geen huidige gebruiker gevind nie",
+      "initializeFailed": "Inisialisering het misluk",
+      "defaultFolders": "Verstekvouers",
+      "configureDefaultFolders": "Stel verstekvouers op"
+    },
+    "card": {
+      "userWithId": "Gebruiker {{id}}...",
+      "unknownUser": "Onbekende gebruiker",
+      "type": "Soort: {{type}}",
+      "size": "Grootte: {{size}} KB"
     }
   },
   "surveys": {
@@ -1561,7 +1578,9 @@
       "unknownError": "’n Onbekende fout het voorgekom.",
       "templateNotFoundDetail": "Die sjabloon waarna u soek, bestaan nie of is geskrap.",
       "teamLeadAccessDetail": "U moet ’n spanleier wees om u spanlede se tydstate goed te keur.",
-      "teamsTabEnableHint": "Vra ’n PSA-administrateur om die Teams-integrasie vir hierdie huurder te aktiveer voordat u die oortjie weer oopmaak."
+      "teamsTabEnableHint": "Vra ’n PSA-administrateur om die Teams-integrasie vir hierdie huurder te aktiveer voordat u die oortjie weer oopmaak.",
+      "ssoSettingsLoadFailed": "’n Onverwagte fout het voorgekom terwyl die SSO-instellings gelaai is",
+      "ssoAccountsLoadFailed": "Kon nie u gekoppelde SSO-rekeninge laai nie. Probeer weer."
     },
     "actions": {
       "tryAgain": "Probeer weer",
@@ -1652,7 +1671,12 @@
     }
   },
   "feedback": {
-    "providePlaceholder": "Gee asseblief terugvoer"
+    "providePlaceholder": "Gee asseblief terugvoer",
+    "sent": "Dankie vir u terugvoer. U boodskap is gestuur.",
+    "sendFailed": "Kon nie die terugvoer stuur nie. Probeer weer.",
+    "thumbUp": "Duim op",
+    "thumbDown": "Duim af",
+    "send": "Stuur"
   },
   "presence": {
     "noOneElseEditing": "Niemand anders is besig om te wysig nie",

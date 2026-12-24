@@ -157,7 +157,8 @@
       "submitForReviewSuccess": "Die artikel is vir hersiening ingedien.",
       "archiveSuccess": "Die artikel is geargiveer.",
       "deleteError": "Die artikel kon nie geskrap word nie.",
-      "deleteSuccess": "Die artikel is permanent geskrap."
+      "deleteSuccess": "Die artikel is permanent geskrap.",
+      "snapshotSyncFailed": "Sinchronisasie van momentopname het misluk"
     },
     "dialogs": {
       "delete": {

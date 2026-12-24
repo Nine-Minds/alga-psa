@@ -1867,7 +1867,11 @@
     },
     "activeAlerts": "Aktywne alerty",
     "acknowledge": "Potwierdź",
-    "createTicket": "Utwórz zgłoszenie"
+    "createTicket": "Utwórz zgłoszenie",
+    "loading": "Ładowanie alertów...",
+    "empty": "Brak aktywnych alertów",
+    "acknowledged": "Potwierdzony",
+    "ticketCreated": "Utworzono zgłoszenie"
   },
   "actions": {
     "print": "Drukuj",

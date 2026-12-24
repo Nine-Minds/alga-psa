@@ -1,7 +1,28 @@
 {
   "templatesSettings": {
     "folderCount_one": "{{count}} dossier",
-    "folderCount_other": "{{count}} dossiers"
+    "folderCount_other": "{{count}} dossiers",
+    "entityTypes": {
+      "ticket": "Ticket",
+      "projectTask": "Tâche de projet",
+      "client": "Client",
+      "contact": "Contact",
+      "asset": "Actif",
+      "contract": "Contrat",
+      "product": "Produit"
+    },
+    "help": {
+      "visibleFolders": "Les dossiers marqués avec {{icon}} sont visibles dans le portail client.",
+      "title": "Fonctionnement des dossiers par défaut",
+      "description": "Ces dossiers sont créés automatiquement lors du premier accès aux documents d’une entité (par exemple, à l’ouverture des documents d’un client). Chaque client, ticket ou autre entité reçoit sa propre copie de ces dossiers — les documents sont toujours séparés par entité. Inutile de créer des dossiers comme « Client A / Factures » ou « Client B / Factures » — définissez « /Factures » une seule fois et chaque client aura le sien."
+    },
+    "empty": "Aucun dossier par défaut configuré pour le moment",
+    "loadSuggested": "Charger les valeurs par défaut suggérées",
+    "addEntityType": "Ajouter un type d’entité",
+    "noFolders": "Aucun dossier pour le moment",
+    "visibleInPortal": "Visible dans le portail client",
+    "hiddenFromPortal": "Masqué dans le portail client",
+    "folderPathPlaceholder": "{{folder}} ou {{nested}}"
   },
   "title": "Documents",
   "noDocuments": "Aucun document joint",
@@ -70,7 +91,8 @@
     "suggestedDefaultsLoadFailed": "Échec du chargement des valeurs par défaut suggérées",
     "entityTypesAllConfigured": "Tous les types d'entités ont déjà des dossiers par défaut configurés",
     "defaultFoldersLoadFailed": "Échec du chargement des dossiers par défaut",
-    "parseContentFailed": "Impossible d’analyser le contenu du document"
+    "parseContentFailed": "Impossible d’analyser le contenu du document",
+    "openFailed": "Impossible d’ouvrir le document"
   },
   "validation": {
     "nameRequired": "Le nom du document est obligatoire",
@@ -248,7 +270,9 @@
     "no": "Non",
     "feedbackThanks": "Merci pour votre retour !",
     "feedbackError": "Échec de l'envoi du retour",
-    "filterByTags": "Filtrer par tags..."
+    "filterByTags": "Filtrer par tags...",
+    "showCategories": "Afficher les catégories",
+    "collapseCategories": "Réduire les catégories"
   },
   "visibility": {
     "cascadeTitle": "Mettre à jour la visibilité des documents",
@@ -327,7 +351,8 @@
     "connection": {
       "connected": "Connecté",
       "connecting": "Connexion en cours",
-      "disconnected": "Déconnecté"
+      "disconnected": "Déconnecté",
+      "restoreFailed": "Impossible de rétablir l’édition collaborative. Vérifiez votre connexion et votre accès au document, puis rechargez l’éditeur."
     },
     "presence": {
       "unknownUser": "Utilisateur"
@@ -390,6 +415,30 @@
     "message": "Voulez-vous vraiment annuler ? Toutes les modifications non enregistrées seront perdues.",
     "confirm": "Abandonner les modifications",
     "cancel": "Continuer la modification"
+  },
+  "shareLinks": {
+    "types": {
+      "public": "Public",
+      "passwordProtected": "Protégé par mot de passe",
+      "portalUsers": "Utilisateurs du portail",
+      "password": "Mot de passe",
+      "portal": "Portail"
+    },
+    "title": "Lien de partage",
+    "description": "Créer et gérer les liens de partage pour « {{name}} »",
+    "activeLinks": "Liens actifs",
+    "downloads": "{{used}}/{{max}} téléchargements",
+    "created": "Créé le {{date}}",
+    "expires": "Expire le {{date}}",
+    "typeLabel": "Type de partage",
+    "typePlaceholder": "Sélectionner le type de partage",
+    "passwordPlaceholder": "Saisissez un mot de passe",
+    "setExpiration": "Définir une date d’expiration",
+    "expirationPlaceholder": "Sélectionnez la date d'expiration",
+    "limitDownloads": "Limiter les téléchargements",
+    "maxDownloadsPlaceholder": "Téléchargements max.",
+    "create": "Créer le lien",
+    "createNew": "Créer un lien de partage"
   },
   "skeleton": {
     "cardLabel": "Carte de chargement de document"

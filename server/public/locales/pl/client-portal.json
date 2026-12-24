@@ -52,7 +52,9 @@
       "apps": "Aplikacje"
     },
     "licenses": "Licencje",
-    "reports": "Raporty"
+    "reports": "Raporty",
+    "userMenu": "Menu użytkownika",
+    "userFallbackName": "Użytkownik"
   },
   "sidebar": {
     "goToDashboard": "Przejdź do panelu",
@@ -102,7 +104,8 @@
     "detailsTitle": "Szczegóły zasobu",
     "createTicket": "Utwórz zgłoszenie",
     "createTicketForDevice": "Utwórz zgłoszenie dla tego urządzenia",
-    "rowActionsLabel": "Akcje wiersza"
+    "rowActionsLabel": "Akcje wiersza",
+    "loadFailed": "Nie udało się załadować urządzeń"
   },
   "checkouts": {
     "pageTitle": "Wypożyczenia",
@@ -740,7 +743,8 @@
           "dueDateSummary": "W terminie płatności (powiadomienie {{days}} dni wcześniej)",
           "finalization": "Po zatwierdzeniu",
           "finalizationSummary": "Po zatwierdzeniu (powiadomienie {{days}} dni wcześniej)"
-        }
+        },
+        "loadError": "Nie udało się załadować ustawień płatności AlgaPay."
       }
     }
   },
@@ -1152,7 +1156,8 @@
     },
     "card": {
       "unread": "Nieprzeczytane",
-      "noMessage": "Brak wiadomości"
+      "noMessage": "Brak wiadomości",
+      "priority": "Priorytet: {{priority}}"
     },
     "unreadCount_few": "{{count}} nieprzeczytane powiadomienia",
     "unreadCount_many": "{{count}} nieprzeczytanych powiadomień",

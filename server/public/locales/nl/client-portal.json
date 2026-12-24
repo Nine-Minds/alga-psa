@@ -37,7 +37,9 @@
       "apps": "Apps"
     },
     "licenses": "Licenties",
-    "reports": "Rapporten"
+    "reports": "Rapporten",
+    "userMenu": "Gebruikersmenu",
+    "userFallbackName": "Gebruiker"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -562,7 +564,8 @@
           "dueDateSummary": "Op vervaldatum ({{days}} d vooraankondiging)",
           "finalization": "Bij definitief maken",
           "finalizationSummary": "Bij definitief maken ({{days}} d vooraankondiging)"
-        }
+        },
+        "loadError": "Kan de AlgaPay-betalingsinstellingen niet laden."
       }
     }
   },
@@ -974,7 +977,8 @@
     },
     "card": {
       "unread": "Ongelezen",
-      "noMessage": "Geen bericht"
+      "noMessage": "Geen bericht",
+      "priority": "Prioriteit: {{priority}}"
     },
     "unreadCount_few": "{{count}} ongelezen notificaties",
     "unreadCount_many": "{{count}} ongelezen notificaties",
@@ -1032,7 +1036,8 @@
     "detailsTitle": "Asset-details",
     "createTicket": "Ticket aanmaken",
     "createTicketForDevice": "Maak een ticket voor dit apparaat",
-    "rowActionsLabel": "Rijacties"
+    "rowActionsLabel": "Rijacties",
+    "loadFailed": "Kan apparaten niet laden"
   },
   "checkouts": {
     "pageTitle": "Uitleen",

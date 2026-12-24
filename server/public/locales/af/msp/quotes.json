@@ -248,7 +248,8 @@
       "save": "Die kwotasie kon nie gestoor word nie.",
       "saveFailed": "Die kwotasie kon nie gestoor word nie.",
       "workflowAction": "Kon nie {{action}} nie.",
-      "removeItem": "Die kwotasie-item kon nie verwyder word nie."
+      "removeItem": "Die kwotasie-item kon nie verwyder word nie.",
+      "loadSenders": "Kon nie die afsenderadresse laai nie."
     },
     "loading": "Kwotasievorm word gelaai...",
     "notices": {
@@ -362,7 +363,12 @@
     },
     "footer": {
       "savedAgo": "Wysigings gestoor · {{ago}}",
-      "unsaved": "Wysigings wat nog nie gestoor is nie"
+      "unsaved": "Wysigings wat nog nie gestoor is nie",
+      "justNow": "nou net",
+      "minutesAgo_one": "{{count}} min gelede",
+      "minutesAgo_other": "{{count}} min gelede",
+      "hoursAgo_one": "{{count}} h gelede",
+      "hoursAgo_other": "{{count}} h gelede"
     },
     "sidebar": {
       "quoteTotal": "Kwotasietotaal",
@@ -553,7 +559,9 @@
       "service": "diens",
       "setPrice": "Voer prys in",
       "taxable": "Belasbaar",
-      "ungroupedItems": "Ongegroepeerde items"
+      "ungroupedItems": "Ongegroepeerde items",
+      "itemCount_one": "{{count}} item",
+      "itemCount_other": "{{count}} items"
     },
     "placeholders": {
       "phaseSection": "bv. Verkenning, Uitrol, Deurlopend",

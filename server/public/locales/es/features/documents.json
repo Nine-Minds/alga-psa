@@ -1,7 +1,28 @@
 {
   "templatesSettings": {
     "folderCount_one": "{{count}} carpeta",
-    "folderCount_other": "{{count}} carpetas"
+    "folderCount_other": "{{count}} carpetas",
+    "entityTypes": {
+      "ticket": "Ticket",
+      "projectTask": "Tarea del proyecto",
+      "client": "Cliente",
+      "contact": "Contacto",
+      "asset": "Activo",
+      "contract": "Contrato",
+      "product": "Producto"
+    },
+    "help": {
+      "visibleFolders": "Las carpetas marcadas con {{icon}} son visibles en el portal del cliente.",
+      "title": "Cómo funcionan las carpetas predeterminadas",
+      "description": "Estas carpetas se crean automáticamente la primera vez que se accede a los documentos de una entidad (por ejemplo, al abrir los documentos de un cliente). Cada cliente, ticket u otra entidad recibe su propia copia de estas carpetas; los documentos siempre están separados por entidad. No necesita crear carpetas como \"Cliente A / Facturas\" o \"Cliente B / Facturas\": defina \"/Facturas\" una sola vez y cada cliente tendrá la suya."
+    },
+    "empty": "Aún no hay carpetas predeterminadas configuradas",
+    "loadSuggested": "Cargar valores predeterminados sugeridos",
+    "addEntityType": "Agregar tipo de entidad",
+    "noFolders": "Aún no hay carpetas",
+    "visibleInPortal": "Visible en el portal del cliente",
+    "hiddenFromPortal": "Oculta en el portal del cliente",
+    "folderPathPlaceholder": "{{folder}} o {{nested}}"
   },
   "title": "Documentos",
   "noDocuments": "No hay documentos adjuntos",
@@ -70,7 +91,8 @@
     "suggestedDefaultsLoadFailed": "Error al cargar los valores predeterminados sugeridos",
     "entityTypesAllConfigured": "Todos los tipos de entidad ya tienen carpetas predeterminadas configuradas",
     "defaultFoldersLoadFailed": "Error al cargar las carpetas predeterminadas",
-    "parseContentFailed": "No se pudo interpretar el contenido del documento"
+    "parseContentFailed": "No se pudo interpretar el contenido del documento",
+    "openFailed": "No se pudo abrir el documento"
   },
   "validation": {
     "nameRequired": "El nombre del documento es obligatorio",
@@ -248,7 +270,9 @@
     "no": "No",
     "feedbackThanks": "¡Gracias por sus comentarios!",
     "feedbackError": "Error al enviar los comentarios",
-    "filterByTags": "Filtrar por etiquetas..."
+    "filterByTags": "Filtrar por etiquetas...",
+    "showCategories": "Mostrar categorías",
+    "collapseCategories": "Contraer categorías"
   },
   "visibility": {
     "cascadeTitle": "Actualizar visibilidad de documentos",
@@ -327,7 +351,8 @@
     "connection": {
       "connected": "Conectado",
       "connecting": "Conectando",
-      "disconnected": "Desconectado"
+      "disconnected": "Desconectado",
+      "restoreFailed": "No se pudo restablecer la edición colaborativa. Compruebe su conexión y el acceso al documento y, a continuación, vuelva a cargar el editor."
     },
     "presence": {
       "unknownUser": "Usuario"
@@ -393,5 +418,29 @@
     "message": "¿Está seguro de que desea cancelar? Se perderán todos los cambios sin guardar.",
     "confirm": "Descartar cambios",
     "cancel": "Continuar editando"
+  },
+  "shareLinks": {
+    "types": {
+      "public": "Público",
+      "passwordProtected": "Protegido con contraseña",
+      "portalUsers": "Usuarios del portal",
+      "password": "Contraseña",
+      "portal": "Portal"
+    },
+    "title": "Enlace para compartir",
+    "description": "Cree y administre enlaces para compartir “{{name}}”",
+    "activeLinks": "Enlaces activos",
+    "downloads": "{{used}}/{{max}} descargas",
+    "created": "Creado el {{date}}",
+    "expires": "Vence el {{date}}",
+    "typeLabel": "Tipo de enlace",
+    "typePlaceholder": "Seleccione el tipo de enlace",
+    "passwordPlaceholder": "Ingrese una contraseña",
+    "setExpiration": "Establecer fecha de vencimiento",
+    "expirationPlaceholder": "Seleccione la fecha de vencimiento",
+    "limitDownloads": "Limitar descargas",
+    "maxDownloadsPlaceholder": "Máximo de descargas",
+    "create": "Crear enlace",
+    "createNew": "Crear nuevo enlace para compartir"
   }
 }

@@ -195,7 +195,11 @@
         "usageCalculationError": "{{service}}: erfasster Verbrauch für {{periodStart}} bis {{periodEnd}} konnte nicht bepreist werden – korrigiere die Dienstpreise, statt weiteren Verbrauch zu erfassen",
         "recordScopedUsage": "Verbrauch erfassen: {{service}} — {{line}}",
         "calculationContext": "{{service}}: {{periodStart}} bis {{periodEnd}} — der erfasste Verbrauch konnte nicht bepreist werden. Prüfen Sie die Preiskonfiguration dieses Dienstes.",
-        "reportedPeriodTotalsHeading": "Gemeldete Zeitraummengen"
+        "reportedPeriodTotalsHeading": "Gemeldete Zeitraummengen",
+        "usageAlreadyInvoiced": "{{service}}: für {{periodStart}} bis {{periodEnd}} bereits erfasst und in Rechnung gestellt — keine weitere Nutzung zu melden",
+        "usageReportedZero": "{{service}}: für {{periodStart}} bis {{periodEnd}} wurde null gemeldet",
+        "usageMinimumApplies": "{{service}}: für {{periodStart}} bis {{periodEnd}} wurde null gemeldet — das Minimum von {{minimum}} gilt",
+        "usageOtherStatus": "{{service}}: {{status}} für {{periodStart}} bis {{periodEnd}}"
       },
       "poOverage": {
         "title": "Überschreitungen des Bestelllimits",
@@ -344,6 +348,16 @@
     "billingProfile": {
       "label": "Abrechnungsprofil — {{client}}, Rechnung {{index}}",
       "automatic": "Das den ausgewählten Leistungen zugewiesene Profil verwenden"
+    },
+    "chargeTagNames": {
+      "fixed": "Feste Gebühr",
+      "hourly": "Zeit und Material",
+      "usage": "Nutzungsbasiert",
+      "bucket": "Stundenkontingent / Retainer",
+      "prepaidBlock": "Prepaid-Block"
+    },
+    "labels": {
+      "recurringInvoiceWindow": "Zeitfenster für wiederkehrende Rechnungen"
     }
   },
   "manualInvoices": {
@@ -892,7 +906,9 @@
         "reverseDraft": "umgekehrter Entwurf",
         "sendEmail": "E-Mail senden",
         "unfinalize": "Rechnung rückgängig machen"
-      }
+      },
+      "unknown": "Ein unbekannter Fehler ist aufgetreten.",
+      "voidFailed": "Rechnung konnte nicht storniert werden."
     },
     "applyCreditDialog": {
       "title": "Guthaben anwenden"
@@ -952,7 +968,9 @@
       "acceptTaxRefused": "Die Steuer wurde nicht geändert. Prüfen Sie die Rechnung in {{provider}} und versuchen Sie es erneut.",
       "acceptTaxRefusedPayments": "Die Steuer wurde nicht geändert: Für diese Rechnung ist eine Zahlung erfasst.",
       "acceptTaxRefusedCredit": "Die Steuer wurde nicht geändert: Auf diese Rechnung wurde Guthaben angewendet.",
-      "acceptTaxRefusedExport": "Die Steuer wurde nicht geändert: Ein Buchhaltungsexport dieser Rechnung läuft. Versuchen Sie es nach dessen Abschluss erneut."
+      "acceptTaxRefusedExport": "Die Steuer wurde nicht geändert: Ein Buchhaltungsexport dieser Rechnung läuft. Versuchen Sie es nach dessen Abschluss erneut.",
+      "driftReexportFailed": "Erneuter Export fehlgeschlagen.",
+      "driftAcceptFailed": "Übernahme fehlgeschlagen."
     },
     "paymentLink": {
       "copy": "Zahlungslink kopieren",
@@ -1011,7 +1029,25 @@
       "payoutsLabel": "Verknüpfte Auszahlungen:",
       "byActor": "Von:",
       "evidenceDueBy": "Nachweis fällig:",
-      "refundQueued": "AlgaPay-Erstattungsanfrage übermittelt."
+      "refundQueued": "AlgaPay-Erstattungsanfrage übermittelt.",
+      "states": {
+        "provisioning": "Wird bereitgestellt",
+        "active": "Aktiv",
+        "partiallyPaid": "Teilweise bezahlt",
+        "collectionInProgress": "Einzug läuft",
+        "paid": "Bezahlt",
+        "authorityExpired": "Einzugsberechtigung abgelaufen",
+        "withdrawn": "Zurückgezogen"
+      },
+      "mismatchReasons": {
+        "activeReservation": "Externe Zahlung erfasst, während ein AlgaPay-Einzugsversuch aktiv war",
+        "overpayment": "Externe Zahlung überstieg den offenen Rechnungsbetrag",
+        "authorityExpired": "Externe Zahlung nach Ablauf der AlgaPay-Einzugsberechtigung erfasst",
+        "connectionUnavailable": "Externe Zahlung erfasst, während die AlgaPay-Verbindung nicht verfügbar war",
+        "alreadySettled": "Die Rechnung war in AlgaPay bereits beglichen oder im Einzug",
+        "amendBelowPaid": "Der lokale Saldo ist unter den bereits von AlgaPay eingezogenen Betrag gefallen",
+        "other": "Der lokale Saldo und der AlgaPay-Saldo müssen manuell abgeglichen werden"
+      }
     },
     "acceptTaxDialog": {
       "title": "{{provider}}-Steuer übernehmen",
@@ -1912,7 +1948,16 @@
           "fitWithScale": "Einpassen ({{percent}} %)"
         },
         "pageCaption": "Seite {{page}} von {{total}}",
-        "frameTitle": "Rechnungsvorschau"
+        "frameTitle": "Rechnungsvorschau",
+        "errors": {
+          "mapInvoice": "Rechnungsdetails konnten für die Vorschau nicht zugeordnet werden.",
+          "loadInvoice": "Rechnungsdetails konnten nicht geladen werden.",
+          "shape": "Formung fehlgeschlagen.",
+          "render": "Rendern fehlgeschlagen.",
+          "verification": "Überprüfung fehlgeschlagen.",
+          "pipeline": "Vorschau-Pipeline fehlgeschlagen.",
+          "shaping": "Formung fehlgeschlagen."
+        }
       },
       "tabs": {
         "design": "Entwurf",
@@ -2557,7 +2602,8 @@
       "insertionMarker": "Der nächste Block, den Sie hinzufügen, wird hier eingefügt",
       "emptyContainer": "Leer – auswählen und Blöcke aus dem linken Bereich hinzufügen",
       "localeChip": "Übersetzte Beschriftungen werden auf {{language}} angezeigt (Vorschausprache)",
-      "badgeDragHint": "Ziehen, um diesen Block zu verschieben"
+      "badgeDragHint": "Ziehen, um diesen Block zu verschieben",
+      "emptyText": "Text"
     },
     "dragOverlay": {
       "component": "Komponente"
@@ -3229,6 +3275,9 @@
     "blocked": {
       "exported": "Diese Rechnung ist mit einem Buchhaltungssystem synchronisiert. Stornieren Sie sie oder stellen Sie eine separate Gutschrift aus, anstatt ihre Positionen zu bearbeiten.",
       "exporting": "Ein Buchhaltungsexport für diese Rechnung wird vorbereitet. Warten Sie, bis er abgeschlossen ist, bevor Sie die Rechnung ändern."
+    },
+    "errors": {
+      "load": "Anpassungsdaten konnten nicht geladen werden."
     }
   },
   "recordPayment": {

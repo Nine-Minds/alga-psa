@@ -215,7 +215,11 @@
         "usageCalculationError": "{{service}}: zarejestrowanego użycia od {{periodStart}} do {{periodEnd}} nie udało się wycenić — popraw ceny usługi zamiast rejestrować kolejne użycie",
         "recordScopedUsage": "Zarejestruj użycie: {{service}} — {{line}}",
         "calculationContext": "{{service}}: od {{periodStart}} do {{periodEnd}} — zarejestrowanego użycia nie udało się wycenić. Przejrzyj konfigurację cen tej usługi.",
-        "reportedPeriodTotalsHeading": "Zgłoszone liczby dla okresów"
+        "reportedPeriodTotalsHeading": "Zgłoszone liczby dla okresów",
+        "usageAlreadyInvoiced": "{{service}}: już zarejestrowano i zafakturowano za okres od {{periodStart}} do {{periodEnd}} — brak dalszego zużycia do zgłoszenia",
+        "usageReportedZero": "{{service}}: zgłoszono zero za okres od {{periodStart}} do {{periodEnd}}",
+        "usageMinimumApplies": "{{service}}: zgłoszono zero za okres od {{periodStart}} do {{periodEnd}} — obowiązuje minimum {{minimum}}",
+        "usageOtherStatus": "{{service}}: {{status}} za okres od {{periodStart}} do {{periodEnd}}"
       },
       "poOverage": {
         "title": "Przekroczenie limitu zamówienia zakupu",
@@ -364,6 +368,16 @@
     "billingProfile": {
       "label": "Profil rozliczeniowy — {{client}}, faktura {{index}}",
       "automatic": "Użyj profilu przypisanego do wybranych prac"
+    },
+    "chargeTagNames": {
+      "fixed": "Stała opłata",
+      "hourly": "Czas i materiały",
+      "usage": "Oparte na użyciu",
+      "bucket": "Pakiet godzin / retainer",
+      "prepaidBlock": "Blok przedpłacony"
+    },
+    "labels": {
+      "recurringInvoiceWindow": "Okres faktury cyklicznej"
     }
   },
   "manualInvoices": {
@@ -922,7 +936,9 @@
         "reverseDraft": "projekt odwrotny",
         "sendEmail": "wyślij e-mail",
         "unfinalize": "anulować finalizację faktury"
-      }
+      },
+      "unknown": "Wystąpił nieznany błąd.",
+      "voidFailed": "Nie udało się unieważnić faktury."
     },
     "applyCreditDialog": {
       "title": "Zastosuj kredyt"
@@ -982,7 +998,9 @@
       "acceptTaxRefused": "Podatek nie został zmieniony. Sprawdź fakturę w {{provider}} i spróbuj ponownie.",
       "acceptTaxRefusedPayments": "Podatek nie został zmieniony: na tej fakturze zarejestrowano płatność.",
       "acceptTaxRefusedCredit": "Podatek nie został zmieniony: do tej faktury zastosowano środki.",
-      "acceptTaxRefusedExport": "Podatek nie został zmieniony: trwa eksport księgowy tej faktury. Spróbuj ponownie po jego zakończeniu."
+      "acceptTaxRefusedExport": "Podatek nie został zmieniony: trwa eksport księgowy tej faktury. Spróbuj ponownie po jego zakończeniu.",
+      "driftReexportFailed": "Ponowny eksport nie powiódł się.",
+      "driftAcceptFailed": "Akceptacja nie powiodła się."
     },
     "paymentLink": {
       "copy": "Kopiuj link do płatności",
@@ -1041,7 +1059,25 @@
       "payoutsLabel": "Powiązane wypłaty:",
       "byActor": "Przez:",
       "evidenceDueBy": "Termin dowodów:",
-      "refundQueued": "Żądanie zwrotu AlgaPay przesłano."
+      "refundQueued": "Żądanie zwrotu AlgaPay przesłano.",
+      "states": {
+        "provisioning": "W przygotowaniu",
+        "active": "Aktywna",
+        "partiallyPaid": "Częściowo opłacona",
+        "collectionInProgress": "Inkasso w toku",
+        "paid": "Opłacona",
+        "authorityExpired": "Upoważnienie wygasło",
+        "withdrawn": "Wycofana"
+      },
+      "mismatchReasons": {
+        "activeReservation": "Płatność zewnętrzną zarejestrowano podczas aktywnej próby inkasa AlgaPay",
+        "overpayment": "Płatność zewnętrzna przekroczyła pozostałe saldo faktury",
+        "authorityExpired": "Płatność zewnętrzną zarejestrowano po wygaśnięciu upoważnienia AlgaPay do inkasa",
+        "connectionUnavailable": "Płatność zewnętrzną zarejestrowano, gdy połączenie z AlgaPay było niedostępne",
+        "alreadySettled": "Faktura była już rozliczona lub w trakcie inkasa w AlgaPay",
+        "amendBelowPaid": "Lokalne saldo spadło poniżej kwoty już pobranej przez AlgaPay",
+        "other": "Saldo lokalne i saldo AlgaPay wymagają ręcznego uzgodnienia"
+      }
     },
     "acceptTaxDialog": {
       "title": "Zaakceptuj podatek z {{provider}}",
@@ -1966,7 +2002,16 @@
           "fitWithScale": "Dopasuj ({{percent}}%)"
         },
         "pageCaption": "Strona {{page}} z {{total}}",
-        "frameTitle": "Podgląd faktury"
+        "frameTitle": "Podgląd faktury",
+        "errors": {
+          "mapInvoice": "Nie udało się zmapować szczegółów faktury na potrzeby podglądu.",
+          "loadInvoice": "Nie udało się załadować szczegółów faktury.",
+          "shape": "Kształtowanie nie powiodło się.",
+          "render": "Renderowanie nie powiodło się.",
+          "verification": "Weryfikacja nie powiodła się.",
+          "pipeline": "Potok podglądu nie powiódł się.",
+          "shaping": "Kształtowanie nie powiodło się."
+        }
       },
       "tabs": {
         "design": "Projektowanie",
@@ -2611,7 +2656,8 @@
       "insertionMarker": "Następny dodany blok trafi tutaj",
       "emptyContainer": "Pusty — zaznacz go i dodaj bloki z lewego panelu",
       "localeChip": "Przetłumaczone etykiety wyświetlane w języku: {{language}} (Język podglądu)",
-      "badgeDragHint": "Przeciągnij, aby przenieść ten blok"
+      "badgeDragHint": "Przeciągnij, aby przenieść ten blok",
+      "emptyText": "Tekst"
     },
     "dragOverlay": {
       "component": "Komponent"
@@ -3283,6 +3329,9 @@
     "blocked": {
       "exported": "Ta faktura jest zsynchronizowana z systemem księgowym. Unieważnij ją lub wystaw osobny kredyt, zamiast edytować jej pozycje.",
       "exporting": "Trwa przygotowywanie eksportu księgowego tej faktury. Poczekaj na jego zakończenie przed zmianą faktury."
+    },
+    "errors": {
+      "load": "Nie udało się załadować danych korekty."
     }
   },
   "recordPayment": {

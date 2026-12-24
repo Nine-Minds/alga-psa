@@ -412,6 +412,12 @@
           "validateDeletion": "Impossibile convalidare l'eliminazione. Riprova.",
           "delete": "Impossibile eliminare l'aliquota fiscale."
         }
+      },
+      "validation": {
+        "codeRequired": "Il codice della regione è obbligatorio",
+        "codeMax": "Il codice della regione può contenere al massimo 10 caratteri",
+        "nameRequired": "Il nome della regione è obbligatorio",
+        "nameMax": "Il nome della regione può contenere al massimo 100 caratteri"
       }
     },
     "thresholds": {
@@ -476,6 +482,12 @@
         "create": "Impossibile creare lo scaglione fiscale.",
         "update": "Impossibile aggiornare lo scaglione fiscale.",
         "delete": "Impossibile eliminare la fascia fiscale."
+      },
+      "validation": {
+        "rateMin": "L'aliquota deve essere maggiore o uguale a 0",
+        "rateMax": "L'aliquota non può superare il 100%",
+        "minAmountMin": "L'importo minimo deve essere maggiore o uguale a 0",
+        "maxAboveMin": "L'importo massimo deve essere maggiore dell'importo minimo"
       }
     },
     "components": {
@@ -543,6 +555,13 @@
         "create": "Impossibile creare il componente fiscale.",
         "update": "Impossibile aggiornare la componente fiscale.",
         "delete": "Impossibile eliminare il componente fiscale."
+      },
+      "validation": {
+        "rateMin": "L'aliquota deve essere maggiore o uguale a 0",
+        "rateMax": "L'aliquota non può superare il 100%",
+        "nameRequired": "Il nome è obbligatorio",
+        "nameMax": "Il nome può contenere al massimo 100 caratteri",
+        "sequenceMin": "La sequenza deve essere almeno 1"
       }
     },
     "holidays": {
@@ -594,6 +613,12 @@
         "create": "Impossibile creare un'esenzione fiscale.",
         "update": "Impossibile aggiornare l'esenzione fiscale.",
         "delete": "Impossibile eliminare l'esenzione fiscale."
+      },
+      "validation": {
+        "startDateRequired": "La data di inizio è obbligatoria",
+        "endDateRequired": "La data di fine è obbligatoria",
+        "descriptionMax": "La descrizione può contenere al massimo 255 caratteri",
+        "endAfterStart": "La data di fine deve essere successiva alla data di inizio"
       }
     },
     "delegation": {
@@ -1223,6 +1248,18 @@
     "errors": {
       "create": "Impossibile creare il prodotto",
       "update": "Impossibile aggiornare il prodotto"
+    },
+    "inventory": {
+      "settingsFailed": "Impossibile aggiornare le impostazioni di magazzino",
+      "trackingEnabled": "Monitoraggio delle scorte attivato",
+      "trackingFailed": "Impossibile aggiornare il monitoraggio delle scorte",
+      "serializationFailed": "Impossibile aggiornare la serializzazione",
+      "kitFailed": "Impossibile aggiornare il contrassegno del kit",
+      "createdWithError": "Prodotto creato, ma: {{error}}"
+    },
+    "vendorOffers": {
+      "title": "Offerte dei fornitori",
+      "preferred": "Preferito"
     }
   },
   "clientTaxSettings": {

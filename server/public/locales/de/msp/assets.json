@@ -1865,7 +1865,11 @@
     },
     "activeAlerts": "Aktive Warnungen",
     "acknowledge": "Bestätigen",
-    "createTicket": "Ticket erstellen"
+    "createTicket": "Ticket erstellen",
+    "loading": "Alarme werden geladen...",
+    "empty": "Keine aktiven Alarme",
+    "acknowledged": "Bestätigt",
+    "ticketCreated": "Ticket erstellt"
   },
   "actions": {
     "print": "Drucken",

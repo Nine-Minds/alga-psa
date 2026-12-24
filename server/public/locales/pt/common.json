@@ -789,7 +789,9 @@
       "bulkDeleteSuccess_few": "Documentos {{count}} excluídos com sucesso",
       "bulkDeleteSuccess_many": "Documentos {{count}} excluídos com sucesso",
       "moveDocumentsSuccess_few": "Documentos {{count}} movidos para {{destination}}",
-      "moveDocumentsSuccess_many": "Documentos {{count}} movidos para {{destination}}"
+      "moveDocumentsSuccess_many": "Documentos {{count}} movidos para {{destination}}",
+      "deleteValidationFailed": "Falha ao validar a exclusão. Por favor, tente novamente.",
+      "openFailed": "Falha ao abrir o documento"
     },
     "empty": {
       "default": "Nenhum documento encontrado",
@@ -905,8 +907,11 @@
       },
       "clientVisibilityLabel": "Visibilidade do cliente",
       "entityOptions": {
-        "all": "Todas as entidades"
-      }
+        "all": "Todas as entidades",
+        "allTypes": "Todos os tipos de entidade"
+      },
+      "show": "Mostrar filtros",
+      "collapse": "Recolher filtros"
     },
     "selector": {
       "title": "Selecione documentos",
@@ -1058,6 +1063,18 @@
       "deleteMessage": "Tem certeza de que deseja excluir \"{{name}}\"? Esta ação não pode ser desfeita. As cotações que já usam esta imagem continuarão a mostrá-la.",
       "use": "Usar como imagem do produto",
       "setFailed": "Falha ao definir a imagem do produto"
+    },
+    "page": {
+      "noCurrentUser": "Nenhum usuário atual encontrado",
+      "initializeFailed": "Falha ao inicializar",
+      "defaultFolders": "Pastas padrão",
+      "configureDefaultFolders": "Configurar pastas padrão"
+    },
+    "card": {
+      "userWithId": "Usuário {{id}}...",
+      "unknownUser": "Usuário desconhecido",
+      "type": "Tipo: {{type}}",
+      "size": "Tamanho: {{size}} KB"
     }
   },
   "surveys": {
@@ -1561,7 +1578,9 @@
       "unknownError": "Ocorreu um erro desconhecido",
       "templateNotFoundDetail": "O modelo que você procura não existe ou foi excluído.",
       "teamLeadAccessDetail": "Para aprovar planilhas de ponto para os membros da sua equipe, você precisa ser um líder da equipe.",
-      "teamsTabEnableHint": "Peça a um administrador do PSA para habilitar a integração do Teams para esse locatário antes de reabrir a guia."
+      "teamsTabEnableHint": "Peça a um administrador do PSA para habilitar a integração do Teams para esse locatário antes de reabrir a guia.",
+      "ssoSettingsLoadFailed": "Ocorreu um erro inesperado ao carregar as configurações de SSO",
+      "ssoAccountsLoadFailed": "Não foi possível carregar suas contas SSO vinculadas. Tente novamente."
     },
     "actions": {
       "tryAgain": "Tente novamente",
@@ -1652,7 +1671,12 @@
     }
   },
   "feedback": {
-    "providePlaceholder": "Forneça comentários"
+    "providePlaceholder": "Forneça comentários",
+    "sent": "Agradecemos o seu feedback. Sua mensagem foi enviada.",
+    "sendFailed": "Erro ao enviar o feedback. Tente novamente.",
+    "thumbUp": "Polegar para cima",
+    "thumbDown": "Polegar para baixo",
+    "send": "Enviar"
   },
   "presence": {
     "noOneElseEditing": "Ninguém mais está editando",

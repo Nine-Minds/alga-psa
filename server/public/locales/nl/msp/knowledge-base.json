@@ -157,7 +157,8 @@
       "submitForReviewSuccess": "Artikel ter beoordeling ingediend",
       "archiveSuccess": "Artikel gearchiveerd",
       "deleteError": "Kan artikel niet verwijderen",
-      "deleteSuccess": "Artikel permanent verwijderd"
+      "deleteSuccess": "Artikel permanent verwijderd",
+      "snapshotSyncFailed": "Synchronisatie van momentopname mislukt"
     },
     "badges": {
       "reviewOverdue": "Beoordeling te laat"

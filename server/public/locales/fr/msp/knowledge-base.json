@@ -157,7 +157,8 @@
       "submitForReviewSuccess": "Article soumis pour examen",
       "archiveSuccess": "Article archivé",
       "deleteError": "Échec de la suppression de l'article",
-      "deleteSuccess": "Article supprimé définitivement"
+      "deleteSuccess": "Article supprimé définitivement",
+      "snapshotSyncFailed": "Échec de la synchronisation de l’instantané"
     },
     "badges": {
       "reviewOverdue": "Examen en retard"

@@ -104,7 +104,12 @@
       "autoApprovalEnabled": "Automatische goedkeuring ingeschakeld voor {{method}}-aanvragen.",
       "reviewAndApprove": "Beoordeel en keur goed wanneer u klaar bent.",
       "completedNoDetails": "De actie is voltooid zonder aanvullende details.",
-      "emDash": "—"
+      "emDash": "—",
+      "bundleTitle_one": "{{count}} alleen-lezen-aanroep uitgevoerd",
+      "bundleTitle_other": "{{count}} alleen-lezen-aanroepen uitgevoerd",
+      "bundleSummary_one": "{{count}} zoek-/API-aanroep",
+      "bundleSummary_other": "{{count}} zoek-/API-aanroepen",
+      "bundlePreview": "Alga heeft automatisch alleen-lezen context verzameld. Klap uit om elke aanroep te bekijken."
     },
     "continuation": {
       "badge": "DOORGAAN",
@@ -154,7 +159,16 @@
     "bundleMore": "+ nog {{remaining}}"
   },
   "mention": {
-    "noResultsFound": "Geen resultaten gevonden"
+    "noResultsFound": "Geen resultaten gevonden",
+    "categories": {
+      "ticket": "Tickets",
+      "client": "Klanten",
+      "contact": "Contacten",
+      "project": "Projecten",
+      "asset": "Assets",
+      "user": "Gebruikers"
+    },
+    "searching": "Zoeken..."
   },
   "aiCredits": {
     "indicatorTooltip": "{{credits}} AI-credits resterend",

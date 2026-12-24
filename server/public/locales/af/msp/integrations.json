@@ -2510,6 +2510,69 @@
           "nonTaxable": "NON — niebelasbaar",
           "taxable": "TAX — belasbaar (Automated Sales Tax kies die tarief)"
         }
+      },
+      "onboardingWizard": {
+        "customers": {
+          "description": "Gaan u Alga-kliënte na en koppel hulle aan hul QuickBooks-eweknieë. Presiese passings kan gesamentlik aanvaar word, benaderde passings moet een vir een bevestig word, en alles anders kan met die hand gekoppel of op aanvraag in QuickBooks geskep word."
+        },
+        "history": {
+          "errors": {
+            "loadFailed": "Kon nie die historiese passings laai nie.",
+            "backfillFailed": "Aanvulling het misluk.",
+            "linkFailed": "Kon nie die fakture koppel nie."
+          },
+          "description": "Pas historiese QuickBooks-fakture by Alga-fakture volgens dokumentnommer en totaal. Fakture wat pas, word gekoppel — nie uitgevoer nie — sodat u boeke skoon bly. Geen passings is ’n normale uitslag as u Alga-faktuurnommers van dié in QuickBooks verskil.",
+          "windowStart": "Begin van geskiedenistydperk (opsioneel)",
+          "load": "Laai passings",
+          "reload": "Herlaai",
+          "confidentTitle": "Seker passings ({{count}})",
+          "linked_one": "{{count}} faktuur gekoppel",
+          "linked_other": "{{count}} fakture gekoppel",
+          "linking": "Koppel tans…",
+          "linkAll": "Koppel al {{count}}",
+          "noConfident": "Geen seker passings gevind nie. Dit is normaal as faktuurnommers tussen Alga en QuickBooks verskil.",
+          "columns": {
+            "algaNumber": "Alga-nr.",
+            "qboNumber": "QBO-dok.nr.",
+            "total": "Totaal",
+            "reason": "Rede"
+          },
+          "backfillLabel": "Vul die betalingstatus van gekoppelde fakture aan (aanbeveel)",
+          "backfilling": "Vul tans betalingstatus aan…",
+          "backfillComplete_one": "Betalingstatus is aangevul: {{applied}} toegepas, {{alreadyPaid}} reeds betaal, {{count}} fout.",
+          "backfillComplete_other": "Betalingstatus is aangevul: {{applied}} toegepas, {{alreadyPaid}} reeds betaal, {{count}} foute.",
+          "reviewTitle": "Moet nagegaan word ({{count}}) — nie outomaties gekoppel nie",
+          "reviewDescription": "Hierdie kandidate het dubbelsinnige passings. Gaan hulle met die hand in QuickBooks na."
+        },
+        "goLive": {
+          "completeFailed": "Kon nie die opstelgids voltooi nie.",
+          "description": "Stel ’n afsnydatum vir ingebruikneming. Slegs fakture wat op of ná hierdie datum gefinaliseer word, sal outomaties na QuickBooks uitgevoer word. Vroeër fakture kan steeds net met die hand uitgevoer word.",
+          "startDate": "Begindatum vir outomatiese sinchronisasie",
+          "startDateHelp": "Slegs fakture wat op of ná hierdie datum gefinaliseer word, sal outomaties uitgevoer word.",
+          "enableAutoSync": "Aktiveer outomatiese sinchronisasie",
+          "enableAutoSyncHelp": "Wanneer dit geaktiveer is, word fakture, betalings en krediete van nou af elke 15 minute met QuickBooks gesinchroniseer. Laat dit af om eers die instellings na te gaan — u kan dit enige tyd in die QuickBooks-instellingspaneel aanskakel.",
+          "complete": "Voltooi opstelling"
+        },
+        "done": {
+          "title": "Opstelling voltooi",
+          "description": "U QuickBooks-integrasie is opgestel. Kliëntkarterings, historiese faktuurkoppelings en u afsnydatum vir ingebruikneming is alles gereed.",
+          "rerun": "Voer opstelgids weer uit"
+        },
+        "steps": {
+          "customers": "Kliënte",
+          "history": "Geskiedenis",
+          "items": "Produkte en dienste",
+          "goLive": "Ingebruikneming"
+        },
+        "title": "QuickBooks-rekonsiliasiegids",
+        "description": "Karteer kliënte, koppel historiese fakture en stel u afsnydatum vir ingebruikneming.",
+        "entry": {
+          "title": "Voer die rekonsiliasiegids uit",
+          "description": "Karteer kliënte, koppel historiese fakture en stel u afsnydatum vir ingebruikneming voor u eerste sinchronisasie.",
+          "run": "Voer opstelgids uit",
+          "completed": "Rekonsiliasiegids voltooi op {{date}}",
+          "rerun": "Voer rekonsiliasiegids weer uit"
+        }
       }
     },
     "rmm": {

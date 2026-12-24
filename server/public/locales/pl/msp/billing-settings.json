@@ -412,6 +412,12 @@
           "validateDeletion": "Nie udało się zweryfikować usunięcia. Spróbuj ponownie.",
           "delete": "Nie udało się usunąć stawki podatkowej."
         }
+      },
+      "validation": {
+        "codeRequired": "Kod regionu jest wymagany",
+        "codeMax": "Kod regionu może mieć maksymalnie 10 znaków",
+        "nameRequired": "Nazwa regionu jest wymagana",
+        "nameMax": "Nazwa regionu może mieć maksymalnie 100 znaków"
       }
     },
     "thresholds": {
@@ -476,6 +482,12 @@
         "create": "Nie udało się utworzyć progu podatkowego.",
         "update": "Nie udało się zaktualizować progu podatkowego.",
         "delete": "Nie udało się usunąć przedziału podatkowego."
+      },
+      "validation": {
+        "rateMin": "Stawka musi wynosić co najmniej 0",
+        "rateMax": "Stawka nie może przekraczać 100%",
+        "minAmountMin": "Kwota minimalna musi wynosić co najmniej 0",
+        "maxAboveMin": "Kwota maksymalna musi być większa niż kwota minimalna"
       }
     },
     "components": {
@@ -543,6 +555,13 @@
         "create": "Nie udało się utworzyć składnika podatku.",
         "update": "Nie udało się zaktualizować składnika podatku.",
         "delete": "Nie udało się usunąć składnika podatku."
+      },
+      "validation": {
+        "rateMin": "Stawka musi wynosić co najmniej 0",
+        "rateMax": "Stawka nie może przekraczać 100%",
+        "nameRequired": "Nazwa jest wymagana",
+        "nameMax": "Nazwa może mieć maksymalnie 100 znaków",
+        "sequenceMin": "Kolejność musi wynosić co najmniej 1"
       }
     },
     "holidays": {
@@ -594,6 +613,12 @@
         "create": "Nie udało się utworzyć wakacji podatkowych.",
         "update": "Nie udało się zaktualizować wakacji podatkowych.",
         "delete": "Nie udało się usunąć wakacji podatkowych."
+      },
+      "validation": {
+        "startDateRequired": "Data rozpoczęcia jest wymagana",
+        "endDateRequired": "Data zakończenia jest wymagana",
+        "descriptionMax": "Opis może mieć maksymalnie 255 znaków",
+        "endAfterStart": "Data zakończenia musi być późniejsza niż data rozpoczęcia"
       }
     },
     "delegation": {
@@ -1225,6 +1250,18 @@
     "errors": {
       "create": "Nie udało się utworzyć produktu",
       "update": "Nie udało się zaktualizować produktu"
+    },
+    "inventory": {
+      "settingsFailed": "Nie udało się zaktualizować ustawień magazynowych",
+      "trackingEnabled": "Śledzenie stanów magazynowych włączone",
+      "trackingFailed": "Nie udało się zaktualizować śledzenia stanów magazynowych",
+      "serializationFailed": "Nie udało się zaktualizować serializacji",
+      "kitFailed": "Nie udało się zaktualizować oznaczenia zestawu",
+      "createdWithError": "Produkt utworzono, ale: {{error}}"
+    },
+    "vendorOffers": {
+      "title": "Oferty dostawców",
+      "preferred": "Preferowany"
     }
   },
   "clientTaxSettings": {

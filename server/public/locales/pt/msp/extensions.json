@@ -86,7 +86,8 @@
       "valuePlaceholder": "Insira o valor secreto",
       "storedHint": "Presente secreto armazenado. Insira um novo valor para girar."
     },
-    "selectOption": "Selecione uma opção"
+    "selectOption": "Selecione uma opção",
+    "generalCategory": "Geral"
   },
   "communityEdition": {
     "listUnavailable": "Extensões não disponíveis nesta edição",
@@ -198,7 +199,9 @@
     "removeTitle": "Remover extensão",
     "removeMessage": "Tem certeza de que deseja remover esta extensão? Esta ação não pode ser desfeita.",
     "confirmRemove": "Remover",
-    "cancel": "Cancelar"
+    "cancel": "Cancelar",
+    "versionsLoadFailed": "Falha ao carregar as versões",
+    "loadDetailsFailed": "Falha ao carregar os detalhes da extensão"
   },
   "detailsModal": {
     "description": "Descrição",
@@ -373,7 +376,8 @@
     "reprovisionFailed": "Falha ao reprovisionar",
     "manifestReadFailed": "Falha ao ler o arquivo de manifesto",
     "invalidBundleExtension": "O arquivo deve terminar com \".tar.zst\": {{filename}}",
-    "bundleTooLarge": "Este pacote tem {{size}}. O limite atual é de {{limit}} por pacote."
+    "bundleTooLarge": "Este pacote tem {{size}}. O limite atual é de {{limit}} por pacote.",
+    "loadSchedulesFailed": "Falha ao carregar os agendamentos da extensão"
   },
   "debug": {
     "scopeToOneInstall": "Escopo para uma instalação",

@@ -52,7 +52,9 @@
       "apps": "App"
     },
     "licenses": "Licenze",
-    "reports": "Report"
+    "reports": "Report",
+    "userMenu": "Menu utente",
+    "userFallbackName": "Utente"
   },
   "sidebar": {
     "goToDashboard": "Vai al dashboard",
@@ -102,7 +104,8 @@
     "detailsTitle": "Dettagli asset",
     "createTicket": "Crea ticket",
     "createTicketForDevice": "Crea un ticket per questo dispositivo",
-    "rowActionsLabel": "Azioni riga"
+    "rowActionsLabel": "Azioni riga",
+    "loadFailed": "Impossibile caricare i dispositivi"
   },
   "checkouts": {
     "pageTitle": "Prestiti",
@@ -736,7 +739,8 @@
           "dueDateSummary": "Alla scadenza (preavviso di {{days}} g)",
           "finalization": "Alla finalizzazione",
           "finalizationSummary": "Alla finalizzazione (preavviso di {{days}} g)"
-        }
+        },
+        "loadError": "Impossibile caricare le impostazioni di pagamento AlgaPay."
       }
     }
   },
@@ -1148,7 +1152,8 @@
     },
     "card": {
       "unread": "Non letta",
-      "noMessage": "Nessun messaggio"
+      "noMessage": "Nessun messaggio",
+      "priority": "Priorità: {{priority}}"
     },
     "unreadCount_few": "{{count}} notifiche non lette",
     "unreadCount_many": "{{count}} notifiche non lette",

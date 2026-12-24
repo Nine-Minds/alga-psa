@@ -612,7 +612,9 @@
       "bulkDeleteSuccess_few": "{{count}} documents ont été supprimés avec succès",
       "bulkDeleteSuccess_many": "{{count}} documents ont été supprimés avec succès",
       "moveDocumentsSuccess_few": "{{count}} documents ont été déplacés vers {{destination}}",
-      "moveDocumentsSuccess_many": "{{count}} documents ont été déplacés vers {{destination}}"
+      "moveDocumentsSuccess_many": "{{count}} documents ont été déplacés vers {{destination}}",
+      "deleteValidationFailed": "Échec de la validation de la suppression. Veuillez réessayer.",
+      "openFailed": "Impossible d’ouvrir le document"
     },
     "empty": {
       "default": "Aucun document trouvé",
@@ -728,8 +730,11 @@
       },
       "clientVisibilityLabel": "Visibilité pour le client",
       "entityOptions": {
-        "all": "Toutes les entités"
-      }
+        "all": "Toutes les entités",
+        "allTypes": "Tous les types d’entité"
+      },
+      "show": "Afficher les filtres",
+      "collapse": "Réduire les filtres"
     },
     "selector": {
       "title": "Sélectionner des documents",
@@ -881,6 +886,18 @@
       "deleteMessage": "Voulez-vous vraiment supprimer \"{{name}}\" ? Cette action est irréversible. Les devis qui utilisent déjà cette image continueront de l’afficher.",
       "use": "Utiliser comme image du produit",
       "setFailed": "Impossible de définir l’image du produit"
+    },
+    "page": {
+      "noCurrentUser": "Aucun utilisateur actuel trouvé",
+      "initializeFailed": "Échec de l’initialisation",
+      "defaultFolders": "Dossiers par défaut",
+      "configureDefaultFolders": "Configurer les dossiers par défaut"
+    },
+    "card": {
+      "userWithId": "Utilisateur {{id}}...",
+      "unknownUser": "Utilisateur inconnu",
+      "type": "Type : {{type}}",
+      "size": "Taille : {{size}} Ko"
     }
   },
   "fields": {
@@ -1559,6 +1576,8 @@
       "templateNotFoundDetail": "Le modèle que vous recherchez n'existe pas ou a été supprimé.",
       "teamLeadAccessDetail": "Pour approuver les feuilles de temps des membres de votre équipe, vous devez être chef d'équipe.",
       "teamsTabEnableHint": "Demandez à un administrateur PSA d'activer l'intégration Teams pour ce tenant avant de rouvrir l'onglet.",
+      "ssoSettingsLoadFailed": "Une erreur inattendue s’est produite lors du chargement des paramètres SSO",
+      "ssoAccountsLoadFailed": "Impossible de charger vos comptes SSO liés. Veuillez réessayer.",
       "teamsSetupNotFinished": "Configuration Teams non terminée",
       "teamsSetupNotFinishedHint": "Demandez à un administrateur PSA de finaliser la configuration Teams, puis rouvrez l'onglet personnel.",
       "teamsTabAdminHint": "Demandez à un administrateur PSA de finaliser la configuration Teams, puis rouvrez l'onglet."
@@ -1652,7 +1671,12 @@
     }
   },
   "feedback": {
-    "providePlaceholder": "Veuillez fournir un commentaire"
+    "providePlaceholder": "Veuillez fournir un commentaire",
+    "sent": "Merci pour vos commentaires. Votre message a été envoyé.",
+    "sendFailed": "Erreur lors de l’envoi des commentaires. Veuillez réessayer.",
+    "thumbUp": "Pouce vers le haut",
+    "thumbDown": "Pouce vers le bas",
+    "send": "Envoyer"
   },
   "presence": {
     "noOneElseEditing": "Personne d’autre ne modifie",

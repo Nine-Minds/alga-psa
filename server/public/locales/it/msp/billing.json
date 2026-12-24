@@ -525,7 +525,8 @@
     "loading": "Caricamento anteprima modello...",
     "errorPrefix": "Errore:",
     "empty": "Seleziona una fattura e un modello per visualizzarne l'anteprima.",
-    "frameTitle": "Anteprima della fattura"
+    "frameTitle": "Anteprima della fattura",
+    "renderFailed": "Impossibile eseguire il rendering del modello con Wasm."
   },
   "templateDesigner": {
     "propertyEditor": {
@@ -1115,7 +1116,8 @@
         "failed": "Non riusciti",
         "returned": "Stornati",
         "disputed": "Contestati",
-        "refunded": "Rimborsati"
+        "refunded": "Rimborsati",
+        "ariaLabel": "Filtri per stato dell'incasso"
       },
       "status": {
         "upcoming": "Imminente",
@@ -1143,6 +1145,10 @@
       "actions": {
         "refund": "Rimborsa",
         "withdraw": "Ritira"
+      },
+      "methods": {
+        "achDebit": "Addebito ACH",
+        "card": "Carta"
       }
     },
     "payouts": {
@@ -1198,14 +1204,24 @@
       "filters": {
         "open": "Aperti",
         "resolved": "Risolti",
-        "all": "Tutti"
+        "all": "Tutti",
+        "ariaLabel": "Filtri per stato della coda di revisione"
       },
       "status": {
         "open": "Aperto",
         "resolved": "Risolto"
       },
       "kinds": {
-        "all": "Tutti i tipi di conflitto"
+        "all": "Tutti i tipi di conflitto",
+        "currency": "Valuta non corrispondente",
+        "identity": "Identità non corrispondente",
+        "balance": "Conflitto di saldo",
+        "overpayment": "Pagamento in eccesso",
+        "non_payable_invoice": "Fattura non pagabile",
+        "reversal_mismatch": "Storno non corrispondente",
+        "payout_failed": "Accredito non riuscito",
+        "dispute_opened": "Contestazione aperta",
+        "other": "Altro conflitto"
       }
     },
     "refund": {

@@ -299,6 +299,14 @@
       "customTypeSearchPlaceholder": "Cerca o inserisci un tipo di email personalizzato...",
       "customTypeEmpty": "Nessun tipo di email personalizzato corrispondente.",
       "customTypeUseValue": "Usa \"{{value}}\""
+    },
+    "validation": {
+      "enterEmail": "Inserisci un indirizzo email.",
+      "enterValidEmail": "Inserisci un indirizzo email valido.",
+      "enterCustomLabel": "Inserisci un'etichetta email personalizzata.",
+      "useTypePicker": "Usa il selettore di tipo standard per questa etichetta.",
+      "matchesPrimary": "L'email aggiuntiva non può coincidere con l'email principale.",
+      "duplicate": "Gli indirizzi email aggiuntivi devono essere univoci."
     }
   },
   "contactPhoneNumbersEditor": {

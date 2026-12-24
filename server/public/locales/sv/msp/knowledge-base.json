@@ -157,7 +157,8 @@
       "submitForReviewSuccess": "Artikeln har skickats in för granskning",
       "archiveSuccess": "Artikeln har arkiverats",
       "deleteError": "Det gick inte att radera artikeln",
-      "deleteSuccess": "Artikeln har raderats permanent"
+      "deleteSuccess": "Artikeln har raderats permanent",
+      "snapshotSyncFailed": "Synkroniseringen av ögonblicksbilden misslyckades"
     },
     "dialogs": {
       "delete": {

@@ -195,7 +195,11 @@
         "usageCalculationError": "{{service}} : l'utilisation enregistrée du {{periodStart}} au {{periodEnd}} n'a pas pu être tarifée — corrigez la tarification du service au lieu d'enregistrer davantage d'utilisation",
         "recordScopedUsage": "Enregistrer l'utilisation : {{service}} — {{line}}",
         "calculationContext": "{{service}} : du {{periodStart}} au {{periodEnd}} — l'utilisation enregistrée n'a pas pu être tarifée. Vérifiez la configuration tarifaire de ce service.",
-        "reportedPeriodTotalsHeading": "Décomptes de période déclarés"
+        "reportedPeriodTotalsHeading": "Décomptes de période déclarés",
+        "usageAlreadyInvoiced": "{{service}} : déjà enregistré et facturé du {{periodStart}} au {{periodEnd}} — aucune autre utilisation à déclarer",
+        "usageReportedZero": "{{service}} : zéro déclaré du {{periodStart}} au {{periodEnd}}",
+        "usageMinimumApplies": "{{service}} : zéro déclaré du {{periodStart}} au {{periodEnd}} — le minimum de {{minimum}} s’applique",
+        "usageOtherStatus": "{{service}} : {{status}} du {{periodStart}} au {{periodEnd}}"
       },
       "poOverage": {
         "title": "Dépassements de la limite des bons de commande",
@@ -344,6 +348,16 @@
     "billingProfile": {
       "label": "Profil de facturation — {{client}}, facture {{index}}",
       "automatic": "Utiliser le profil attribué aux prestations sélectionnées"
+    },
+    "chargeTagNames": {
+      "fixed": "Frais fixes",
+      "hourly": "Temps et matériaux",
+      "usage": "Basé sur l'utilisation",
+      "bucket": "Forfait d’heures / provision",
+      "prepaidBlock": "Bloc prépayé"
+    },
+    "labels": {
+      "recurringInvoiceWindow": "Période de facturation récurrente"
     }
   },
   "manualInvoices": {
@@ -892,7 +906,9 @@
         "reverseDraft": "brouillon inversé",
         "sendEmail": "envoyer un email",
         "unfinalize": "définaliser la facture"
-      }
+      },
+      "unknown": "Une erreur inconnue s'est produite.",
+      "voidFailed": "Impossible d’annuler la facture."
     },
     "applyCreditDialog": {
       "title": "Appliquer un crédit"
@@ -952,7 +968,9 @@
       "acceptTaxRefused": "La taxe n’a pas été modifiée. Vérifiez la facture dans {{provider}} et réessayez.",
       "acceptTaxRefusedPayments": "La taxe n’a pas été modifiée : un paiement est enregistré sur cette facture.",
       "acceptTaxRefusedCredit": "La taxe n’a pas été modifiée : un crédit a été appliqué à cette facture.",
-      "acceptTaxRefusedExport": "La taxe n’a pas été modifiée : un export comptable de cette facture est en cours. Réessayez une fois terminé."
+      "acceptTaxRefusedExport": "La taxe n’a pas été modifiée : un export comptable de cette facture est en cours. Réessayez une fois terminé.",
+      "driftReexportFailed": "Échec de la réexportation.",
+      "driftAcceptFailed": "Échec de l’acceptation."
     },
     "paymentLink": {
       "copy": "Copier le lien de paiement",
@@ -1011,7 +1029,25 @@
       "payoutsLabel": "Versements liés :",
       "byActor": "Par :",
       "evidenceDueBy": "Preuves attendues :",
-      "refundQueued": "Demande de remboursement AlgaPay soumise."
+      "refundQueued": "Demande de remboursement AlgaPay soumise.",
+      "states": {
+        "provisioning": "En préparation",
+        "active": "Active",
+        "partiallyPaid": "Partiellement payée",
+        "collectionInProgress": "Encaissement en cours",
+        "paid": "Payée",
+        "authorityExpired": "Autorisation expirée",
+        "withdrawn": "Retirée"
+      },
+      "mismatchReasons": {
+        "activeReservation": "Paiement externe enregistré alors qu’une tentative d’encaissement AlgaPay était active",
+        "overpayment": "Le paiement externe a dépassé le solde restant de la facture",
+        "authorityExpired": "Paiement externe enregistré après l’expiration de l’autorisation d’encaissement AlgaPay",
+        "connectionUnavailable": "Paiement externe enregistré alors que la connexion AlgaPay était indisponible",
+        "alreadySettled": "La facture était déjà réglée ou en cours d’encaissement dans AlgaPay",
+        "amendBelowPaid": "Le solde local est passé sous le montant déjà encaissé par AlgaPay",
+        "other": "Le solde local et le solde AlgaPay nécessitent un rapprochement manuel"
+      }
     },
     "acceptTaxDialog": {
       "title": "Accepter la taxe {{provider}}",
@@ -1912,7 +1948,16 @@
           "fitWithScale": "Ajuster ({{percent}} %)"
         },
         "pageCaption": "Page {{page}} sur {{total}}",
-        "frameTitle": "Aperçu de la facture"
+        "frameTitle": "Aperçu de la facture",
+        "errors": {
+          "mapInvoice": "Impossible de mapper les détails de la facture pour l’aperçu.",
+          "loadInvoice": "Impossible de charger les détails de la facture.",
+          "shape": "Échec de la mise en forme.",
+          "render": "Échec du rendu.",
+          "verification": "Échec de la vérification.",
+          "pipeline": "Échec du pipeline de prévisualisation.",
+          "shaping": "La mise en forme a échoué."
+        }
       },
       "tabs": {
         "design": "Conception",
@@ -2557,7 +2602,8 @@
       "insertionMarker": "Le prochain bloc que vous ajoutez sera placé ici",
       "emptyContainer": "Vide — sélectionnez-le et ajoutez des blocs depuis le panneau de gauche",
       "localeChip": "Libellés traduits affichés en {{language}} (Langue d'aperçu)",
-      "badgeDragHint": "Faites glisser pour déplacer ce bloc"
+      "badgeDragHint": "Faites glisser pour déplacer ce bloc",
+      "emptyText": "Texte"
     },
     "dragOverlay": {
       "component": "Composant"
@@ -3229,6 +3275,9 @@
     "blocked": {
       "exported": "Cette facture est synchronisée avec un système comptable. Annulez-la ou émettez un crédit distinct au lieu de modifier ses lignes.",
       "exporting": "Un export comptable de cette facture est en cours de préparation. Attendez qu’il soit terminé avant de modifier la facture."
+    },
+    "errors": {
+      "load": "Impossible de charger les données d’ajustement."
     }
   },
   "recordPayment": {

@@ -2487,6 +2487,69 @@
           "nonTaxable": "NON — exento de impuesto",
           "taxable": "TAX — sujeto a impuesto (Automated Sales Tax elige la tasa)"
         }
+      },
+      "onboardingWizard": {
+        "customers": {
+          "description": "Revise sus clientes de Alga y vincúlelos con sus equivalentes en QuickBooks. Las coincidencias exactas se pueden aceptar en bloque; las aproximadas requieren confirmación individual; todo lo demás se puede vincular manualmente o crear en QuickBooks cuando lo necesite."
+        },
+        "history": {
+          "errors": {
+            "loadFailed": "No se pudieron cargar las coincidencias históricas.",
+            "backfillFailed": "Error en el relleno.",
+            "linkFailed": "No se pudieron vincular las facturas."
+          },
+          "description": "Relacione las facturas históricas de QuickBooks con las facturas de Alga por número de documento y total. Las facturas coincidentes se vinculan, no se exportan, para que su contabilidad se mantenga limpia. Es normal no obtener coincidencias si los números de factura de Alga difieren de los de QuickBooks.",
+          "windowStart": "Inicio del período histórico (opcional)",
+          "load": "Cargar coincidencias",
+          "reload": "Recargar",
+          "confidentTitle": "Coincidencias seguras ({{count}})",
+          "linked_one": "{{count}} factura vinculada",
+          "linked_other": "{{count}} facturas vinculadas",
+          "linking": "Vinculando…",
+          "linkAll": "Vincular todas ({{count}})",
+          "noConfident": "No se encontraron coincidencias seguras. Es normal si los números de factura difieren entre Alga y QuickBooks.",
+          "columns": {
+            "algaNumber": "N.º de Alga",
+            "qboNumber": "N.º de doc. de QBO",
+            "total": "Total",
+            "reason": "Motivo"
+          },
+          "backfillLabel": "Completar el estado de pago de las facturas vinculadas (recomendado)",
+          "backfilling": "Completando el estado de pago…",
+          "backfillComplete_one": "Estado de pago completado: {{applied}} aplicados, {{alreadyPaid}} ya pagados, {{count}} error.",
+          "backfillComplete_other": "Estado de pago completado: {{applied}} aplicados, {{alreadyPaid}} ya pagados, {{count}} errores.",
+          "reviewTitle": "Requieren revisión ({{count}}): sin vincular automáticamente",
+          "reviewDescription": "Estos candidatos tienen coincidencias ambiguas. Revíselos manualmente en QuickBooks."
+        },
+        "goLive": {
+          "completeFailed": "No se pudo completar el asistente.",
+          "description": "Establezca una fecha de corte para la puesta en marcha. Solo las facturas finalizadas en esa fecha o después se exportarán automáticamente a QuickBooks. Las facturas anteriores seguirán siendo solo manuales.",
+          "startDate": "Fecha de inicio de la sincronización automática",
+          "startDateHelp": "Solo las facturas finalizadas en esta fecha o después se exportarán automáticamente.",
+          "enableAutoSync": "Activar la sincronización automática",
+          "enableAutoSyncHelp": "Si se activa, las facturas, los pagos y los créditos se sincronizan con QuickBooks cada 15 minutos a partir de ahora. Déjela desactivada para revisar primero la configuración; puede activarla en cualquier momento desde el panel de configuración de QuickBooks.",
+          "complete": "Completar configuración"
+        },
+        "done": {
+          "title": "Configuración completada",
+          "description": "Su integración con QuickBooks está configurada. Las asignaciones de clientes, los vínculos de facturas históricas y la fecha de corte de la puesta en marcha están listos.",
+          "rerun": "Volver a ejecutar el asistente"
+        },
+        "steps": {
+          "customers": "Clientes",
+          "history": "Historial",
+          "items": "Productos y servicios",
+          "goLive": "Puesta en marcha"
+        },
+        "title": "Asistente de conciliación de QuickBooks",
+        "description": "Asigne clientes, vincule facturas históricas y establezca la fecha de corte de la puesta en marcha.",
+        "entry": {
+          "title": "Ejecutar el asistente de conciliación",
+          "description": "Asigne clientes, vincule facturas históricas y establezca la fecha de corte de la puesta en marcha antes de la primera sincronización.",
+          "run": "Ejecutar el asistente de configuración",
+          "completed": "Asistente de conciliación completado el {{date}}",
+          "rerun": "Volver a ejecutar el asistente de conciliación"
+        }
       }
     },
     "rmm": {

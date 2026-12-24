@@ -86,7 +86,8 @@
       "valuePlaceholder": "Geheimniswert eingeben",
       "storedHint": "Gespeichertes Geheimnis vorhanden. Geben Sie einen neuen Wert ein, um es zu rotieren."
     },
-    "selectOption": "Option auswählen"
+    "selectOption": "Option auswählen",
+    "generalCategory": "Allgemein"
   },
   "communityEdition": {
     "listUnavailable": "Erweiterungen sind in dieser Edition nicht verfügbar",
@@ -198,7 +199,9 @@
     "removeTitle": "Erweiterung entfernen",
     "removeMessage": "Sind Sie sicher, dass Sie diese Erweiterung entfernen möchten? Diese Aktion kann nicht rückgängig gemacht werden.",
     "confirmRemove": "Entfernen",
-    "cancel": "Abbrechen"
+    "cancel": "Abbrechen",
+    "versionsLoadFailed": "Versionen konnten nicht geladen werden",
+    "loadDetailsFailed": "Erweiterungsdetails konnten nicht geladen werden"
   },
   "detailsModal": {
     "description": "Beschreibung",
@@ -373,7 +376,8 @@
     "reprovisionFailed": "Neubereitstellung fehlgeschlagen",
     "manifestReadFailed": "Manifestdatei konnte nicht gelesen werden",
     "invalidBundleExtension": "Datei muss mit \".tar.zst\" enden: {{filename}}",
-    "bundleTooLarge": "Dieses Paket ist {{size}} groß. Das aktuelle Limit beträgt {{limit}} pro Paket."
+    "bundleTooLarge": "Dieses Paket ist {{size}} groß. Das aktuelle Limit beträgt {{limit}} pro Paket.",
+    "loadSchedulesFailed": "Zeitpläne der Erweiterung konnten nicht geladen werden"
   },
   "debug": {
     "scopeToOneInstall": "Auf eine Installation einschränken",

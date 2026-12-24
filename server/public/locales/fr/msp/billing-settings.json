@@ -412,6 +412,12 @@
           "validateDeletion": "Impossible de valider la suppression. Veuillez réessayer.",
           "delete": "Impossible de supprimer le taux de taxe."
         }
+      },
+      "validation": {
+        "codeRequired": "Le code de région est requis",
+        "codeMax": "Le code de région ne doit pas dépasser 10 caractères",
+        "nameRequired": "Le nom de la région est requis",
+        "nameMax": "Le nom de la région ne doit pas dépasser 100 caractères"
       }
     },
     "thresholds": {
@@ -476,6 +482,12 @@
         "create": "Échec de la création de la tranche d'imposition.",
         "update": "Échec de la mise à jour de la tranche d'imposition.",
         "delete": "Échec de la suppression de la tranche d'imposition."
+      },
+      "validation": {
+        "rateMin": "Le taux doit être supérieur ou égal à 0",
+        "rateMax": "Le taux ne peut pas dépasser 100 %",
+        "minAmountMin": "Le montant minimum doit être supérieur ou égal à 0",
+        "maxAboveMin": "Le montant maximum doit être supérieur au montant minimum"
       }
     },
     "components": {
@@ -543,6 +555,13 @@
         "create": "Échec de la création du composant fiscal.",
         "update": "Échec de la mise à jour du composant fiscal.",
         "delete": "Échec de la suppression du composant fiscal."
+      },
+      "validation": {
+        "rateMin": "Le taux doit être supérieur ou égal à 0",
+        "rateMax": "Le taux ne peut pas dépasser 100 %",
+        "nameRequired": "Le nom est requis",
+        "nameMax": "Le nom ne doit pas dépasser 100 caractères",
+        "sequenceMin": "L’ordre doit être au moins égal à 1"
       }
     },
     "holidays": {
@@ -594,6 +613,12 @@
         "create": "Échec de la création d'un congé fiscal.",
         "update": "Échec de la mise à jour du congé fiscal.",
         "delete": "Échec de la suppression du congé fiscal."
+      },
+      "validation": {
+        "startDateRequired": "La date de début est requise",
+        "endDateRequired": "La date de fin est requise",
+        "descriptionMax": "La description ne doit pas dépasser 255 caractères",
+        "endAfterStart": "La date de fin doit être postérieure à la date de début"
       }
     },
     "delegation": {
@@ -1223,6 +1248,18 @@
     "errors": {
       "create": "Échec de la création du produit",
       "update": "Échec de la mise à jour du produit"
+    },
+    "inventory": {
+      "settingsFailed": "Impossible de mettre à jour les paramètres de stock",
+      "trackingEnabled": "Suivi du stock activé",
+      "trackingFailed": "Impossible de mettre à jour le suivi du stock",
+      "serializationFailed": "Impossible de mettre à jour la sérialisation",
+      "kitFailed": "Impossible de mettre à jour l’indicateur de kit",
+      "createdWithError": "Produit créé, mais : {{error}}"
+    },
+    "vendorOffers": {
+      "title": "Offres des fournisseurs",
+      "preferred": "Préféré"
     }
   },
   "clientTaxSettings": {

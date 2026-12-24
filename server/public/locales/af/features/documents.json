@@ -1,7 +1,28 @@
 {
   "templatesSettings": {
     "folderCount_one": "{{count}} vouer",
-    "folderCount_other": "{{count}} vouers"
+    "folderCount_other": "{{count}} vouers",
+    "entityTypes": {
+      "ticket": "Ondersteuningskaartjie",
+      "projectTask": "Projektaak",
+      "client": "Kliënt",
+      "contact": "Kontakpersoon",
+      "asset": "Bate",
+      "contract": "Kontrak",
+      "product": "Produk"
+    },
+    "help": {
+      "visibleFolders": "Vouers wat met {{icon}} gemerk is, is in die kliënteportaal sigbaar.",
+      "title": "Hoe verstekvouers werk",
+      "description": "Hierdie vouers word outomaties geskep wanneer ’n entiteit se dokumente die eerste keer oopgemaak word (byvoorbeeld ’n kliënt se dokumente). Elke kliënt, ondersteuningskaartjie of ander entiteit kry sy eie kopie van hierdie vouers — dokumente word altyd per entiteit geskei. U hoef nie vouers soos “Kliënt A / Fakture” of “Kliënt B / Fakture” te skep nie — definieer “/Fakture” net een keer en elke kliënt kry sy eie."
+    },
+    "empty": "Nog geen verstekvouers opgestel nie",
+    "loadSuggested": "Laai voorgestelde verstekwaardes",
+    "addEntityType": "Voeg entiteitstipe by",
+    "noFolders": "Nog geen vouers nie",
+    "visibleInPortal": "Sigbaar in die kliënteportaal",
+    "hiddenFromPortal": "Versteek in die kliënteportaal",
+    "folderPathPlaceholder": "{{folder}} of {{nested}}"
   },
   "title": "Dokumente",
   "noDocuments": "Geen dokumente aangeheg nie",
@@ -70,7 +91,8 @@
     "suggestedDefaultsLoadFailed": "Die voorgestelde verstekinstellings kon nie gelaai word nie.",
     "entityTypesAllConfigured": "Verstekvouers is reeds vir alle entiteitstipes opgestel.",
     "defaultFoldersLoadFailed": "Die verstekvouers kon nie gelaai word nie.",
-    "parseContentFailed": "Die dokumentinhoud kon nie ontleed word nie."
+    "parseContentFailed": "Die dokumentinhoud kon nie ontleed word nie.",
+    "openFailed": "Kon nie die dokument oopmaak nie."
   },
   "validation": {
     "nameRequired": "’n Dokumentnaam word vereis.",
@@ -248,7 +270,9 @@
     "no": "Nee",
     "feedbackThanks": "Dankie vir u terugvoer!",
     "feedbackError": "U terugvoer kon nie ingedien word nie.",
-    "filterByTags": "Filtreer volgens etikette..."
+    "filterByTags": "Filtreer volgens etikette...",
+    "showCategories": "Wys kategorieë",
+    "collapseCategories": "Vou kategorieë toe"
   },
   "visibility": {
     "cascadeTitle": "Werk dokumentsigbaarheid by",
@@ -327,7 +351,8 @@
     "connection": {
       "connected": "Gekoppel",
       "connecting": "Besig om te koppel",
-      "disconnected": "Ontkoppel"
+      "disconnected": "Ontkoppel",
+      "restoreFailed": "Kon nie gesamentlike redigering herstel nie. Gaan u verbinding en dokumenttoegang na en herlaai dan die redigeerder."
     },
     "presence": {
       "unknownUser": "Gebruiker"
@@ -393,5 +418,29 @@
     "message": "Is u seker u wil kanselleer? Enige wysigings wat nog nie gestoor is nie, sal verlore gaan.",
     "confirm": "Verwerp wysigings",
     "cancel": "Gaan voort met redigering"
+  },
+  "shareLinks": {
+    "types": {
+      "public": "Openbaar",
+      "passwordProtected": "Met wagwoord beskerm",
+      "portalUsers": "Portaalgebruikers",
+      "password": "Wagwoord",
+      "portal": "Portaal"
+    },
+    "title": "Deelskakel",
+    "description": "Skep en bestuur deelskakels vir “{{name}}”",
+    "activeLinks": "Aktiewe skakels",
+    "downloads": "{{used}}/{{max}} aflaaie",
+    "created": "Geskep op {{date}}",
+    "expires": "Verval op {{date}}",
+    "typeLabel": "Soort deelskakel",
+    "typePlaceholder": "Kies soort deelskakel",
+    "passwordPlaceholder": "Voer ’n wagwoord in",
+    "setExpiration": "Stel vervaldatum",
+    "expirationPlaceholder": "Kies vervaldatum",
+    "limitDownloads": "Beperk aflaaie",
+    "maxDownloadsPlaceholder": "Maks. aflaaie",
+    "create": "Skep skakel",
+    "createNew": "Skep nuwe deelskakel"
   }
 }

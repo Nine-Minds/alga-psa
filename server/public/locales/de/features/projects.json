@@ -315,7 +315,10 @@
     "timeline": "Zeitplan",
     "loadingTimeline": "Zeitplan wird geladen...",
     "bulkTagsSuccess_few": "Tags zu {{count}} Aufgaben hinzugefügt",
-    "bulkTagsSuccess_many": "Tags zu {{count}} Aufgaben hinzugefügt"
+    "bulkTagsSuccess_many": "Tags zu {{count}} Aufgaben hinzugefügt",
+    "tasksLoadFailed": "Projektaufgaben konnten nicht geladen werden",
+    "checklistLabel": "Checkliste:",
+    "phasesLoadFailed": "Projektphasen konnten nicht geladen werden"
   },
   "taskForm": {
     "addTitle": "Aufgabe hinzufügen",
@@ -1452,7 +1455,8 @@
     "onHold": "Ausgesetzt",
     "cancelled": "Abgebrochen",
     "active": "Aktiv",
-    "inactive": "Inaktiv"
+    "inactive": "Inaktiv",
+    "planning": "Planung"
   },
   "messages": {
     "noProjects": "Keine Projekte gefunden",
@@ -2259,5 +2263,7 @@
         "inventoryStock": "Sie benötigen Inventarzugriff, um Lagerbestände einzusehen."
       }
     }
-  }
+  },
+  "allOpenProjects": "Alle offenen Projekte",
+  "allClosedProjects": "Alle abgeschlossenen Projekte"
 }

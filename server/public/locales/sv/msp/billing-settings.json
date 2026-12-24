@@ -412,6 +412,12 @@
           "validateDeletion": "Det gick inte att validera raderingen. Försök igen.",
           "delete": "Det gick inte att radera skattesatsen."
         }
+      },
+      "validation": {
+        "codeRequired": "Regionkod krävs",
+        "codeMax": "Regionkoden får innehålla högst 10 tecken",
+        "nameRequired": "Regionnamn krävs",
+        "nameMax": "Regionnamnet får innehålla högst 100 tecken"
       }
     },
     "thresholds": {
@@ -476,6 +482,12 @@
         "create": "Det gick inte att skapa skatteintervallet.",
         "update": "Det gick inte att uppdatera skatteintervallet.",
         "delete": "Det gick inte att radera skatteintervallet."
+      },
+      "validation": {
+        "rateMin": "Skattesatsen måste vara 0 eller högre",
+        "rateMax": "Skattesatsen får inte överstiga 100 %",
+        "minAmountMin": "Minimibeloppet måste vara 0 eller högre",
+        "maxAboveMin": "Maxbeloppet måste vara högre än minimibeloppet"
       }
     },
     "components": {
@@ -543,6 +555,13 @@
         "create": "Det gick inte att skapa skattekomponenten.",
         "update": "Det gick inte att uppdatera skattekomponenten.",
         "delete": "Det gick inte att radera skattekomponenten."
+      },
+      "validation": {
+        "rateMin": "Skattesatsen måste vara 0 eller högre",
+        "rateMax": "Skattesatsen får inte överstiga 100 %",
+        "nameRequired": "Namn krävs",
+        "nameMax": "Namnet får innehålla högst 100 tecken",
+        "sequenceMin": "Ordningsnumret måste vara minst 1"
       }
     },
     "holidays": {
@@ -594,6 +613,12 @@
         "create": "Det gick inte att skapa skattebefrielseperioden.",
         "update": "Det gick inte att uppdatera skattebefrielseperioden.",
         "delete": "Det gick inte att radera skattebefrielseperioden."
+      },
+      "validation": {
+        "startDateRequired": "Startdatum krävs",
+        "endDateRequired": "Slutdatum krävs",
+        "descriptionMax": "Beskrivningen får innehålla högst 255 tecken",
+        "endAfterStart": "Slutdatumet måste infalla efter startdatumet"
       }
     },
     "delegation": {
@@ -1223,6 +1248,18 @@
     "errors": {
       "create": "Det gick inte att skapa produkten",
       "update": "Det gick inte att uppdatera produkten"
+    },
+    "inventory": {
+      "settingsFailed": "Det gick inte att uppdatera lagerinställningarna",
+      "trackingEnabled": "Lagerspårning aktiverad",
+      "trackingFailed": "Det gick inte att uppdatera lagerspårningen",
+      "serializationFailed": "Det gick inte att uppdatera serienummerspårningen",
+      "kitFailed": "Det gick inte att uppdatera paketmarkeringen",
+      "createdWithError": "Produkten skapades, men: {{error}}"
+    },
+    "vendorOffers": {
+      "title": "Leverantörserbjudanden",
+      "preferred": "Föredragen"
     }
   },
   "clientTaxSettings": {

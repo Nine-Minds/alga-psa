@@ -128,7 +128,21 @@
     "downgrade": "Herabstufen"
   },
   "addOns": {
-    "title": "Zusatzmodule"
+    "title": "Zusatzmodule",
+    "startCheckoutFailed": "Bezahlvorgang für {{name}} konnte nicht gestartet werden",
+    "cancelFailed": "Add-on {{name}} konnte nicht gekündigt werden",
+    "enterprise": {
+      "description": "Aktivieren Sie die Microsoft Entra-Synchronisierung für Mandantenerkennung, Kundenzuordnung, Kontaktsynchronisierung, Feldsynchronisierung und Abgleich-Workflows.",
+      "addTitle": "Enterprise hinzufügen",
+      "addBody": "Erwerben Sie das Enterprise-Add-on, um die Microsoft Entra-Synchronisierung für diesen Mandanten zu aktivieren.",
+      "activeTitle": "Enterprise-Add-on aktiv",
+      "activeBody": "Die Microsoft Entra-Synchronisierung ist für diesen Mandanten verfügbar."
+    },
+    "checkoutTitle": "Bezahlvorgang für {{name}}",
+    "checkoutBody": "Schließen Sie den Bezahlvorgang ab, um dieses Add-on für Ihren Mandanten zu aktivieren.",
+    "cancelTitle": "Add-on {{name}} kündigen?",
+    "cancelBody": "Damit wird das Abonnement für das Add-on {{name}} dieses Mandanten gekündigt.",
+    "cancelAccessNote": "Der Zugriff richtet sich weiterhin nach dem aktiven Add-on-Eintrag und kann enden, sobald Stripe die Kündigung bestätigt."
   },
   "aiAssistant": {
     "statusActive": "Aktiv",

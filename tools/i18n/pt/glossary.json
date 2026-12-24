@@ -2770,7 +2770,8 @@
       "{{value}} h",
       "SKU: {{sku}}",
       "Pool",
-      "Link"
+      "Link",
+      "{{count}} item"
     ],
     "caseInsensitive": [
       "api",

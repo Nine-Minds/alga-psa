@@ -297,6 +297,14 @@
       "customTypeSearchPlaceholder": "Zoek of voer een aangepast e-mailtype in...",
       "customTypeEmpty": "Geen overeenkomende aangepaste e-mailtypen.",
       "customTypeUseValue": "Gebruik \"{{value}}\""
+    },
+    "validation": {
+      "enterEmail": "Voer een e-mailadres in.",
+      "enterValidEmail": "Voer een geldig e-mailadres in.",
+      "enterCustomLabel": "Voer een aangepast e-maillabel in.",
+      "useTypePicker": "Gebruik de standaard typekiezer voor dit label.",
+      "matchesPrimary": "Het extra e-mailadres mag niet gelijk zijn aan het primaire e-mailadres.",
+      "duplicate": "Extra e-mailadressen moeten uniek zijn."
     }
   },
   "contactPhoneNumbersEditor": {

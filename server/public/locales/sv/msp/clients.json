@@ -330,7 +330,9 @@
     "submitServiceRequest": "Skicka in servicebegäran",
     "editDetails": "Redigera detaljer",
     "serviceSummary": "Serviceöversikt",
-    "marketplaceAllocations": "Prenumerationer & tilldelningar"
+    "marketplaceAllocations": "Prenumerationer & tilldelningar",
+    "taxId": "Skatte-ID",
+    "tags": "Taggar"
   },
   "clientCommandCenter": {
     "cards": {
@@ -558,7 +560,14 @@
     "createAndAddAnother": "Skapa + lägg till en till",
     "createAndView": "Skapa + visa kund",
     "additionalDetails": "Ytterligare uppgifter",
-    "createFailed": "Det gick inte att skapa kunden. Försök igen."
+    "createFailed": "Det gick inte att skapa kunden. Försök igen.",
+    "validation": {
+      "field": "Fält",
+      "onlySpaces": "{{field}} får inte innehålla enbart blanksteg",
+      "contactNameRequired": "Fullständigt namn krävs när du lägger till en kontakt"
+    },
+    "tagsNotCreated_one": "{{count}} tagg kunde inte skapas",
+    "tagsNotCreated_other": "{{count}} taggar kunde inte skapas"
   },
   "clientCreatedDialog": {
     "title": "Kund skapad",
@@ -847,7 +856,12 @@
     "noUsage": "Inga förbrukningsdata för de senaste 30 dagarna.",
     "retry": "Försök igen",
     "loadError": "Det gick inte att läsa in avsnittet.",
-    "balanceDue": "Belopp att betala"
+    "balanceDue": "Belopp att betala",
+    "bucketTooltip": {
+      "used": "Använt: {{hours}} timmar",
+      "remaining": "Återstår: {{hours}} timmar",
+      "total": "Totalt: {{hours}} timmar"
+    }
   },
   "clientContractLineGuide": {
     "title": "Guide för val mellan överlappande avtalsrader",
@@ -1189,6 +1203,40 @@
       "emailTooLong": "E-postadressen får innehålla högst {{max}} tecken",
       "websiteTooLong": "Webbplatsens URL får innehålla högst {{max}} tecken",
       "invalidData": "Raden innehåller ett värde som inte kan sparas"
+    },
+    "warnings": {
+      "autoInvoice": "Automatisk faktura måste vara true/false",
+      "isInactive": "Är inaktiv måste vara true/false",
+      "isTaxExempt": "Är skattebefriad måste vara true/false"
+    },
+    "errors": {
+      "readFile": "Fel vid läsning av CSV-filen",
+      "requiredFieldNotMapped": "Det obligatoriska fältet ”{{field}}” är inte mappat",
+      "processData": "Fel vid bearbetning av CSV-data",
+      "importFailed": "Det gick inte att importera kunderna"
+    },
+    "note": "Obs:",
+    "isInactiveNote": "is_inactive måste vara ”true” eller ”false” (skiftlägesokänsligt)",
+    "validCount": "Giltiga:",
+    "invalidCount": "Ogiltiga:",
+    "fields": {
+      "client_name": "Kundnamn *",
+      "email": "E-post",
+      "phone_number": "Telefonnummer",
+      "phone_extension": "Anknytning",
+      "website": "Webbplats",
+      "client_type": "Kundtyp",
+      "is_inactive": "Är inaktiv",
+      "notes": "Anteckningar",
+      "client_since": "Kund sedan",
+      "tags": "Taggar",
+      "location_name": "Platsnamn",
+      "address_line1": "Adressrad 1",
+      "address_line2": "Adressrad 2",
+      "city": "Ort",
+      "state_province": "Delstat/provins",
+      "postal_code": "Postnummer",
+      "country": "Land"
     }
   },
   "clientsList": {

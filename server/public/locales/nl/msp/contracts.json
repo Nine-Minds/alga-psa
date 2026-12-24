@@ -385,7 +385,8 @@
       },
       "errors": {
         "missingConfiguration": "Deze dienst heeft geen opgeslagen configuratie om om te zetten. Vernieuw en probeer het opnieuw.",
-        "failed": "Kon niet wijzigen hoe deze dienst wordt gemeten."
+        "failed": "Kon niet wijzigen hoe deze dienst wordt gemeten.",
+        "boundaryLoadFailed": "Kan de ingangsdatum niet laden."
       },
       "effectiveFrom": "Wijziging van de meting geldt vanaf"
     },
@@ -1529,6 +1530,10 @@
     "prepaidBlock": {
       "setup": "Verkopen als prepaid blok",
       "blockNeutral": "{{hours}} u / {{price}} (in de valuta van de klant)"
+    },
+    "recommendedServices": {
+      "title": "Aanbevolen services",
+      "unnamed": "Naamloze service"
     }
   },
   "quickStart": {
@@ -2626,7 +2631,8 @@
     "diagnostics": {
       "title": "Simulatienotities",
       "scheduleWithoutFixedFee": "{{period}}: het geplande tarief van {{rate}} veranderde niets op {{line}}. Een prijsschema vervangt een vast bedrag, en deze lijn heeft er geen: de services worden per eenheid gefactureerd of zijn afzonderlijk geprijsde producten.",
-      "scheduleWithoutService": "{{period}}: het geplande tarief van {{rate}} veranderde niets op {{line}}. De lijn heeft geen service om het vaste bedrag op te factureren, dus er wordt niets tegen dat tarief gefactureerd."
+      "scheduleWithoutService": "{{period}}: het geplande tarief van {{rate}} veranderde niets op {{line}}. De lijn heeft geen service om het vaste bedrag op te factureren, dus er wordt niets tegen dat tarief gefactureerd.",
+      "unnamedLine": "Contractregel"
     },
     "emptyScenario": {
       "description": "Dit contract heeft geen contractregels. Voeg eerst contractregels toe en kom dan terug om te simuleren.",
@@ -2684,6 +2690,16 @@
         "month_other": "{{count}} maanden",
         "week_one": "{{count}} week",
         "week_other": "{{count}} weken"
+      },
+      "chargeTypes": {
+        "fixed": "Vaste kosten",
+        "hourly": "Uurkosten",
+        "usage": "Gebruikskosten",
+        "bucketOverage": "Overschrijdingskosten",
+        "product": "Productkosten",
+        "license": "Licentiekosten",
+        "discount": "Korting",
+        "adjustment": "Aanpassing"
       }
     },
     "loadFailed": "Het contractscenario kon niet worden geladen.",
@@ -2849,7 +2865,9 @@
         "amount": "Bedrag",
         "rate": "Tarief",
         "billingPeriod": "Factureringsperiode",
-        "timing": "Moment"
+        "timing": "Moment",
+        "minimum": "Minimumwaarde",
+        "maximum": "Maximumwaarde"
       }
     },
     "timeline": {
@@ -2908,7 +2926,9 @@
       "catchAllExists": "Deze contractregel heeft al een algemene bundel.",
       "invalidAfterHoursRule": "Voer een geldige regel voor buiten kantooruren in.",
       "scheduleLoadFailed": "Kan kantoorurenplanningen niet laden.",
-      "scheduleRequired": "Selecteer een kantoorurenplanning voordat u deze regel toepast."
+      "scheduleRequired": "Selecteer een kantoorurenplanning voordat u deze regel toepast.",
+      "loadFailed": "Kan urenbundelpools niet laden",
+      "generic": "Er is een fout opgetreden"
     }
   },
   "wizardBucketPools": {

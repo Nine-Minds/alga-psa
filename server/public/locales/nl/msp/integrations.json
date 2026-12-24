@@ -2487,6 +2487,69 @@
           "nonTaxable": "NON — niet belastbaar",
           "taxable": "TAX — belastbaar (Automated Sales Tax bepaalt het tarief)"
         }
+      },
+      "onboardingWizard": {
+        "customers": {
+          "description": "Controleer uw Alga-klanten en koppel ze aan hun tegenhangers in QuickBooks. Exacte overeenkomsten kunt u in bulk accepteren; gedeeltelijke overeenkomsten moeten afzonderlijk worden bevestigd; al het andere kunt u handmatig koppelen of desgewenst in QuickBooks aanmaken."
+        },
+        "history": {
+          "errors": {
+            "loadFailed": "Kan historische overeenkomsten niet laden.",
+            "backfillFailed": "Backfill mislukt.",
+            "linkFailed": "Kan facturen niet koppelen."
+          },
+          "description": "Koppel historische QuickBooks-facturen aan Alga-facturen op basis van documentnummer en totaalbedrag. Overeenkomende facturen worden gekoppeld — niet geëxporteerd — zodat uw boekhouding schoon blijft. Geen overeenkomsten is een normaal resultaat als uw Alga-factuurnummers afwijken van die in QuickBooks.",
+          "windowStart": "Begin van de historische periode (optioneel)",
+          "load": "Overeenkomsten laden",
+          "reload": "Opnieuw laden",
+          "confidentTitle": "Zekere overeenkomsten ({{count}})",
+          "linked_one": "{{count}} factuur gekoppeld",
+          "linked_other": "{{count}} facturen gekoppeld",
+          "linking": "Koppelen…",
+          "linkAll": "Alle {{count}} koppelen",
+          "noConfident": "Geen zekere overeenkomsten gevonden. Dit is normaal als de factuurnummers in Alga en QuickBooks verschillen.",
+          "columns": {
+            "algaNumber": "Alga-nr.",
+            "qboNumber": "QBO-documentnr.",
+            "total": "Totaal",
+            "reason": "Reden"
+          },
+          "backfillLabel": "Betalingsstatus van gekoppelde facturen aanvullen (aanbevolen)",
+          "backfilling": "Betalingsstatus aanvullen…",
+          "backfillComplete_one": "Betalingsstatus aangevuld: {{applied}} toegepast, {{alreadyPaid}} al betaald, {{count}} fout.",
+          "backfillComplete_other": "Betalingsstatus aangevuld: {{applied}} toegepast, {{alreadyPaid}} al betaald, {{count}} fouten.",
+          "reviewTitle": "Controle nodig ({{count}}) — niet automatisch gekoppeld",
+          "reviewDescription": "Deze kandidaten hebben onduidelijke overeenkomsten. Controleer ze handmatig in QuickBooks."
+        },
+        "goLive": {
+          "completeFailed": "Kan de wizard niet voltooien.",
+          "description": "Stel een peildatum voor de livegang in. Alleen facturen die op of na deze datum zijn gefinaliseerd, worden automatisch naar QuickBooks geëxporteerd. Eerdere facturen blijven alleen handmatig.",
+          "startDate": "Startdatum automatische synchronisatie",
+          "startDateHelp": "Alleen facturen die op of na deze datum zijn gefinaliseerd, worden automatisch geëxporteerd.",
+          "enableAutoSync": "Automatische synchronisatie inschakelen",
+          "enableAutoSyncHelp": "Indien ingeschakeld, worden facturen, betalingen en kredieten vanaf nu elke 15 minuten met QuickBooks gesynchroniseerd. Laat dit uitgeschakeld om eerst de instellingen te controleren — u kunt het op elk moment inschakelen via het instellingenpaneel van QuickBooks.",
+          "complete": "Configuratie voltooien"
+        },
+        "done": {
+          "title": "Configuratie voltooid",
+          "description": "Uw QuickBooks-integratie is geconfigureerd. Klantkoppelingen, koppelingen met historische facturen en de peildatum voor de livegang zijn ingesteld.",
+          "rerun": "Wizard opnieuw uitvoeren"
+        },
+        "steps": {
+          "customers": "Klanten",
+          "history": "Geschiedenis",
+          "items": "Producten en services",
+          "goLive": "Livegang"
+        },
+        "title": "QuickBooks-afstemmingswizard",
+        "description": "Koppel klanten en historische facturen en stel de peildatum voor uw livegang in.",
+        "entry": {
+          "title": "Afstemmingswizard uitvoeren",
+          "description": "Koppel klanten en historische facturen en stel de peildatum voor uw livegang in vóór de eerste synchronisatie.",
+          "run": "Configuratiewizard uitvoeren",
+          "completed": "Afstemmingswizard voltooid op {{date}}",
+          "rerun": "Afstemmingswizard opnieuw uitvoeren"
+        }
       }
     },
     "rmm": {

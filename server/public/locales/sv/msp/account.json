@@ -128,7 +128,21 @@
     "downgrade": "Nedgradera"
   },
   "addOns": {
-    "title": "Tillägg"
+    "title": "Tillägg",
+    "startCheckoutFailed": "Det gick inte att starta betalningen för {{name}}",
+    "cancelFailed": "Det gick inte att säga upp tillägget {{name}}",
+    "enterprise": {
+      "description": "Aktivera Microsoft Entra-synkronisering för identifiering av klientorganisationer, kundmappning, kontaktsynkronisering, fältsynkronisering och arbetsflöden för avstämning.",
+      "addTitle": "Lägg till Enterprise",
+      "addBody": "Köp tillägget Enterprise för att aktivera Microsoft Entra-synkronisering för organisationen.",
+      "activeTitle": "Tillägget Enterprise är aktivt",
+      "activeBody": "Microsoft Entra-synkronisering är tillgänglig för organisationen."
+    },
+    "checkoutTitle": "Betalning för {{name}}",
+    "checkoutBody": "Slutför betalningen för att aktivera tillägget för din organisation.",
+    "cancelTitle": "Vill du säga upp tillägget {{name}}?",
+    "cancelBody": "Detta säger upp abonnemanget på tillägget {{name}} för organisationen.",
+    "cancelAccessNote": "Åtkomsten styrs fortfarande av den aktiva tilläggsposten och kan upphöra när Stripe bekräftar uppsägningen."
   },
   "aiAssistant": {
     "statusActive": "Aktiv",

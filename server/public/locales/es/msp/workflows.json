@@ -1734,7 +1734,9 @@
       "client": "Seleccionar cliente",
       "contact": "Seleccionar contacto",
       "user": "Seleccionar usuario",
-      "userOrTeam": "Seleccionar usuario o equipo"
+      "userOrTeam": "Seleccionar usuario o equipo",
+      "field": "Seleccionar {{field}}",
+      "users": "Seleccionar usuarios"
     },
     "errors": {
       "loadTicket": "Error al cargar el ticket",
@@ -1761,6 +1763,33 @@
       "ticket-subcategory": {
         "board_id": "Elija primero un tablero fijo para cargar las opciones de subcategoría.",
         "category_id": "Elija primero una categoría fija para cargar las opciones de subcategoría."
+      },
+      "project-phase": {
+        "project_id": "Elija primero un proyecto fijo para cargar las opciones de fase.",
+        "target_project_id": "Elija primero un proyecto fijo para cargar las opciones de fase.",
+        "filters": {
+          "project_id": "Elija primero un proyecto fijo para cargar las opciones de fase."
+        }
+      },
+      "project-task": {
+        "project_id": "Elija primero un proyecto fijo para cargar las opciones de tarea.",
+        "phase_id": "Elija primero una fase fija para cargar las opciones de tarea.",
+        "target_project_id": "Elija primero un proyecto fijo para cargar las opciones de tarea.",
+        "target_phase_id": "Elija primero una fase fija para cargar las opciones de tarea.",
+        "filters": {
+          "project_id": "Elija primero un proyecto fijo para cargar las opciones de tarea.",
+          "phase_id": "Elija primero una fase fija para cargar las opciones de tarea."
+        }
+      },
+      "project-task-status": {
+        "project_id": "Elija primero un proyecto fijo para cargar las opciones de estado.",
+        "phase_id": "Elija primero una fase fija para cargar las opciones de estado.",
+        "target_project_id": "Elija primero un proyecto fijo para cargar las opciones de estado.",
+        "target_phase_id": "Elija primero una fase fija para cargar las opciones de estado.",
+        "filters": {
+          "project_id": "Elija primero un proyecto fijo para cargar las opciones de estado.",
+          "phase_id": "Elija primero una fase fija para cargar las opciones de estado."
+        }
       }
     },
     "ticketNoMatches": "Ningún ticket coincide. Pruebe con el número de ticket (por ejemplo 1122) o palabras del título.",
@@ -1773,7 +1802,9 @@
       "noEndDate": "Sin fecha de fin",
       "warrantyEndsOn": "La garantía termina el {{date}}",
       "noWarrantyEnd": "Sin fecha de fin de garantía",
-      "anyBoardStatus": "{{name}} (cualquier tablero)"
+      "anyBoardStatus": "{{name}} (cualquier tablero)",
+      "user": "Usuario: {{name}}",
+      "team": "Equipo: {{name}}"
     },
     "clientScope": {
       "showingAll": "Mostrando todos los clientes",
@@ -2091,6 +2122,11 @@
       "title": "Vista previa con datos de ejemplo",
       "emptyResult": "(vacío)",
       "cannotPreview": "Aún no se puede previsualizar: {{message}}"
+    },
+    "metaFields": {
+      "state": "Estado del flujo de trabajo",
+      "traceId": "ID de seguimiento",
+      "tags": "Etiquetas del flujo de trabajo"
     }
   },
   "sourceDataTree": {
@@ -3473,5 +3509,8 @@
     "includeCustomFieldsCount": "Campos personalizados ({{n}})",
     "includeChecklistCount": "Lista de verificación ({{total}} elementos: {{templates}} de plantillas / {{adHoc}} ad hoc)",
     "checklistTemplateNote": "Los elementos de plantillas se vuelven a aplicar desde la plantilla actual, por lo que las ediciones hechas en este ticket no se trasladan."
+  },
+  "expressionTextArea": {
+    "autocompleteHint": "Escriba payload., vars. o meta. para autocompletar"
   }
 }

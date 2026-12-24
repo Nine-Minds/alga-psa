@@ -123,7 +123,12 @@
       "adjustment": "Aanpassing",
       "prorated": "Proporsioneel",
       "proratedDays": "Proporsioneel · {{coveredDays}}/{{periodDays}} dae"
-    }
+    },
+    "creditAppliedAmount": "Krediet toegepas: {{amount}}",
+    "sending": "Word gestuur...",
+    "preparing": "Voorbereiding is aan die gang...",
+    "productBadge": "Produk",
+    "sendEmailShort": "Stuur e-pos"
   },
   "invoices": {
     "locations": {
@@ -287,7 +292,10 @@
       "tax": "Belasting",
       "termsAndConditions": "Bepalings en voorwaardes",
       "total": "Totaal",
-      "validUntil": "Geldig tot"
+      "validUntil": "Geldig tot",
+      "loadFailed": "Kon nie die kwotasiebesonderhede laai nie. U het moontlik nie toegang tot hierdie kwotasie nie.",
+      "acceptFailed": "Kon nie die kwotasie aanvaar nie. Probeer weer.",
+      "rejectFailed": "Kon nie die kwotasie afkeur nie. Probeer weer."
     },
     "publicDecision": {
       "accepted": {
@@ -361,6 +369,10 @@
         "signIn": "Meld by die kliënteportaal aan",
         "signInHint": "Het u reeds ’n rekening op die kliënteportaal?"
       }
+    },
+    "document": {
+      "notAvailable": "N.v.t.",
+      "invalidDate": "Ongeldige datum"
     }
   },
   "quoteForm": {

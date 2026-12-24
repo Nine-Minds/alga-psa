@@ -299,6 +299,14 @@
       "customTypeSearchPlaceholder": "Wyszukaj lub wpisz niestandardowy typ adresu e-mail...",
       "customTypeEmpty": "Brak pasujących niestandardowych typów adresu e-mail.",
       "customTypeUseValue": "Użyj \"{{value}}\""
+    },
+    "validation": {
+      "enterEmail": "Wprowadź adres e-mail.",
+      "enterValidEmail": "Wprowadź poprawny adres e-mail.",
+      "enterCustomLabel": "Wprowadź własną etykietę adresu e-mail.",
+      "useTypePicker": "Dla tej etykiety użyj standardowego wyboru typu.",
+      "matchesPrimary": "Dodatkowy adres e-mail nie może być taki sam jak główny adres e-mail.",
+      "duplicate": "Dodatkowe adresy e-mail muszą być unikatowe."
     }
   },
   "contactPhoneNumbersEditor": {

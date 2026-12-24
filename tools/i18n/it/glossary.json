@@ -2413,7 +2413,8 @@
       "{{value}} h",
       "SKU: {{sku}}",
       "Pool",
-      "Provider"
+      "Provider",
+      "Team: {{name}}"
     ],
     "caseInsensitive": [
       "account",

@@ -313,6 +313,9 @@
     "bulkTagsFailure": "Nie udało się dodać tagów do wybranych zadań",
     "bulkTagsSuccess_few": "Dodano tagi do {{count}} zadań",
     "bulkTagsSuccess_many": "Dodano tagi do {{count}} zadań",
+    "tasksLoadFailed": "Nie udało się załadować zadań projektu",
+    "checklistLabel": "Lista kontrolna:",
+    "phasesLoadFailed": "Nie udało się załadować faz projektu",
     "taskTypeFallback": "Zadanie",
     "timeline": "Harmonogram",
     "loadingTimeline": "Ładowanie harmonogramu..."
@@ -1452,7 +1455,8 @@
     "onHold": "Wstrzymany",
     "cancelled": "Anulowany",
     "active": "Aktywny",
-    "inactive": "Nieaktywny"
+    "inactive": "Nieaktywny",
+    "planning": "Planowanie"
   },
   "messages": {
     "noProjects": "Brak projektów",
@@ -2259,5 +2263,7 @@
         "inventoryStock": "Potrzebujesz dostępu do magazynu, aby zobaczyć stany zapasów."
       }
     }
-  }
+  },
+  "allOpenProjects": "Wszystkie otwarte projekty",
+  "allClosedProjects": "Wszystkie zamknięte projekty"
 }

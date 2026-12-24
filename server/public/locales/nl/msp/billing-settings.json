@@ -412,6 +412,12 @@
           "validateDeletion": "Verwijderen kon niet worden gecontroleerd. Probeer het opnieuw.",
           "delete": "Het belastingtarief kon niet worden verwijderd."
         }
+      },
+      "validation": {
+        "codeRequired": "Regiocode is verplicht",
+        "codeMax": "Regiocode mag maximaal 10 tekens bevatten",
+        "nameRequired": "Regionaam is verplicht",
+        "nameMax": "Regionaam mag maximaal 100 tekens bevatten"
       }
     },
     "thresholds": {
@@ -476,6 +482,12 @@
         "create": "Kan belastingschijf niet maken.",
         "update": "Kan de belastingschijf niet updaten.",
         "delete": "Kan de belastingschijf niet verwijderen."
+      },
+      "validation": {
+        "rateMin": "Tarief moet 0 of hoger zijn",
+        "rateMax": "Tarief mag niet hoger zijn dan 100%",
+        "minAmountMin": "Minimumbedrag moet 0 of hoger zijn",
+        "maxAboveMin": "Maximumbedrag moet hoger zijn dan het minimumbedrag"
       }
     },
     "components": {
@@ -543,6 +555,13 @@
         "create": "Kan belastingcomponent niet maken.",
         "update": "Kan de belastingcomponent niet bijwerken.",
         "delete": "Kan belastingcomponent niet verwijderen."
+      },
+      "validation": {
+        "rateMin": "Tarief moet 0 of hoger zijn",
+        "rateMax": "Tarief mag niet hoger zijn dan 100%",
+        "nameRequired": "Naam is verplicht",
+        "nameMax": "Naam mag maximaal 100 tekens bevatten",
+        "sequenceMin": "Volgorde moet minimaal 1 zijn"
       }
     },
     "holidays": {
@@ -594,6 +613,12 @@
         "create": "Kan tax holiday niet maken.",
         "update": "Kan tax holiday niet updaten.",
         "delete": "Kan tax holiday niet verwijderen."
+      },
+      "validation": {
+        "startDateRequired": "Startdatum is verplicht",
+        "endDateRequired": "Einddatum is verplicht",
+        "descriptionMax": "Beschrijving mag maximaal 255 tekens bevatten",
+        "endAfterStart": "De einddatum moet na de startdatum liggen"
       }
     },
     "delegation": {
@@ -1223,6 +1248,18 @@
     "errors": {
       "create": "Kan product niet maken",
       "update": "Kan product niet updaten"
+    },
+    "inventory": {
+      "settingsFailed": "Kan voorraadinstellingen niet bijwerken",
+      "trackingEnabled": "Voorraadbeheer ingeschakeld",
+      "trackingFailed": "Kan voorraadbeheer niet bijwerken",
+      "serializationFailed": "Kan serialisatie niet bijwerken",
+      "kitFailed": "Kan kitmarkering niet bijwerken",
+      "createdWithError": "Product aangemaakt, maar: {{error}}"
+    },
+    "vendorOffers": {
+      "title": "Aanbiedingen van leveranciers",
+      "preferred": "Voorkeur"
     }
   },
   "clientTaxSettings": {

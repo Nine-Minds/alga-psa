@@ -525,7 +525,8 @@
     "loading": "Sjabloonvoorbeeld laden...",
     "errorPrefix": "Fout:",
     "empty": "Selecteer een factuur en een sjabloon om een ​​voorbeeld te bekijken.",
-    "frameTitle": "Factuurvoorbeeld"
+    "frameTitle": "Factuurvoorbeeld",
+    "renderFailed": "Kan sjabloon niet renderen met Wasm."
   },
   "templateDesigner": {
     "propertyEditor": {
@@ -1115,7 +1116,8 @@
         "failed": "Mislukt",
         "returned": "Teruggestort",
         "disputed": "Betwist",
-        "refunded": "Terugbetaald"
+        "refunded": "Terugbetaald",
+        "ariaLabel": "Filters voor incassostatus"
       },
       "status": {
         "upcoming": "Aankomend",
@@ -1143,6 +1145,10 @@
       "actions": {
         "refund": "Terugbetalen",
         "withdraw": "Intrekken"
+      },
+      "methods": {
+        "achDebit": "ACH-incasso",
+        "card": "Kaart"
       }
     },
     "payouts": {
@@ -1198,14 +1204,24 @@
       "filters": {
         "open": "Open",
         "resolved": "Opgelost",
-        "all": "Alle"
+        "all": "Alle",
+        "ariaLabel": "Statusfilters voor de beoordelingswachtrij"
       },
       "status": {
         "open": "Open",
         "resolved": "Opgelost"
       },
       "kinds": {
-        "all": "Alle conflicttypen"
+        "all": "Alle conflicttypen",
+        "currency": "Afwijkende valuta",
+        "identity": "Afwijkende identiteit",
+        "balance": "Saldoconflict",
+        "overpayment": "Overbetaling",
+        "non_payable_invoice": "Niet-betaalbare factuur",
+        "reversal_mismatch": "Afwijkende terugboeking",
+        "payout_failed": "Uitbetaling mislukt",
+        "dispute_opened": "Betwisting geopend",
+        "other": "Ander conflict"
       }
     },
     "refund": {

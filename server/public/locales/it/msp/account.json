@@ -128,7 +128,21 @@
     "downgrade": "Declassa"
   },
   "addOns": {
-    "title": "Componenti aggiuntivi"
+    "title": "Componenti aggiuntivi",
+    "startCheckoutFailed": "Impossibile avviare il pagamento di {{name}}",
+    "cancelFailed": "Impossibile annullare il componente aggiuntivo {{name}}",
+    "enterprise": {
+      "description": "Attiva la sincronizzazione Microsoft Entra per la discovery dei tenant, la mappatura dei clienti, la sincronizzazione dei contatti, la sincronizzazione dei campi e i workflow di riconciliazione.",
+      "addTitle": "Aggiungi Enterprise",
+      "addBody": "Acquista il componente aggiuntivo Enterprise per attivare la sincronizzazione Microsoft Entra per questo tenant.",
+      "activeTitle": "Componente aggiuntivo Enterprise attivo",
+      "activeBody": "La sincronizzazione Microsoft Entra è disponibile per questo tenant."
+    },
+    "checkoutTitle": "Pagamento di {{name}}",
+    "checkoutBody": "Completa il pagamento per attivare questo componente aggiuntivo per il tuo tenant.",
+    "cancelTitle": "Annullare il componente aggiuntivo {{name}}?",
+    "cancelBody": "Verrà annullato l'abbonamento al componente aggiuntivo {{name}} per questo tenant.",
+    "cancelAccessNote": "L'accesso resta determinato dalla registrazione attiva del componente aggiuntivo e potrebbe terminare quando Stripe conferma l'annullamento."
   },
   "aiAssistant": {
     "statusActive": "Attivo",

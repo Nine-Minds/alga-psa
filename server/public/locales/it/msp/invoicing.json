@@ -195,7 +195,11 @@
         "usageCalculationError": "{{service}}: l'utilizzo registrato dal {{periodStart}} al {{periodEnd}} non ha potuto essere prezzato — correggi i prezzi del servizio invece di registrare altro utilizzo",
         "recordScopedUsage": "Registra utilizzo: {{service}} — {{line}}",
         "calculationContext": "{{service}}: dal {{periodStart}} al {{periodEnd}} — non è stato possibile prezzare l'utilizzo registrato. Verifica la configurazione dei prezzi di questo servizio.",
-        "reportedPeriodTotalsHeading": "Conteggi di periodo comunicati"
+        "reportedPeriodTotalsHeading": "Conteggi di periodo comunicati",
+        "usageAlreadyInvoiced": "{{service}}: già registrato e fatturato dal {{periodStart}} al {{periodEnd}} — nessun altro utilizzo da segnalare",
+        "usageReportedZero": "{{service}}: segnalato zero dal {{periodStart}} al {{periodEnd}}",
+        "usageMinimumApplies": "{{service}}: segnalato zero dal {{periodStart}} al {{periodEnd}} — si applica il minimo di {{minimum}}",
+        "usageOtherStatus": "{{service}}: {{status}} dal {{periodStart}} al {{periodEnd}}"
       },
       "poOverage": {
         "title": "Eccessioni del limite dell'ordine di acquisto",
@@ -344,6 +348,16 @@
     "billingProfile": {
       "label": "Profilo di fatturazione — {{client}}, fattura {{index}}",
       "automatic": "Usa il profilo assegnato al lavoro selezionato"
+    },
+    "chargeTagNames": {
+      "fixed": "Tariffa fissa",
+      "hourly": "Tempo e materiali",
+      "usage": "Basato sull'utilizzo",
+      "bucket": "Pacchetto ore / retainer",
+      "prepaidBlock": "Blocco prepagato"
+    },
+    "labels": {
+      "recurringInvoiceWindow": "Periodo di fatturazione ricorrente"
     }
   },
   "manualInvoices": {
@@ -892,7 +906,9 @@
         "reverseDraft": "progetto inverso",
         "sendEmail": "inviare e-mail",
         "unfinalize": "annullare la finalizzazione della fattura"
-      }
+      },
+      "unknown": "Si è verificato un errore sconosciuto.",
+      "voidFailed": "Impossibile annullare la fattura."
     },
     "applyCreditDialog": {
       "title": "Applica credito"
@@ -952,7 +968,9 @@
       "acceptTaxRefused": "L’imposta non è stata modificata. Controlla la fattura in {{provider}} e riprova.",
       "acceptTaxRefusedPayments": "L’imposta non è stata modificata: su questa fattura è registrato un pagamento.",
       "acceptTaxRefusedCredit": "L’imposta non è stata modificata: a questa fattura è stato applicato un credito.",
-      "acceptTaxRefusedExport": "L’imposta non è stata modificata: è in corso un’esportazione contabile di questa fattura. Riprova al termine."
+      "acceptTaxRefusedExport": "L’imposta non è stata modificata: è in corso un’esportazione contabile di questa fattura. Riprova al termine.",
+      "driftReexportFailed": "Nuova esportazione non riuscita.",
+      "driftAcceptFailed": "Accettazione non riuscita."
     },
     "paymentLink": {
       "copy": "Copia link di pagamento",
@@ -1011,7 +1029,25 @@
       "payoutsLabel": "Accrediti collegati:",
       "byActor": "Da:",
       "evidenceDueBy": "Prove dovute:",
-      "refundQueued": "Richiesta di rimborso AlgaPay inviata."
+      "refundQueued": "Richiesta di rimborso AlgaPay inviata.",
+      "states": {
+        "provisioning": "In preparazione",
+        "active": "Attiva",
+        "partiallyPaid": "Parzialmente pagata",
+        "collectionInProgress": "Incasso in corso",
+        "paid": "Pagata",
+        "authorityExpired": "Autorizzazione scaduta",
+        "withdrawn": "Ritirata"
+      },
+      "mismatchReasons": {
+        "activeReservation": "Pagamento esterno registrato mentre era attivo un tentativo di incasso AlgaPay",
+        "overpayment": "Il pagamento esterno ha superato il saldo residuo della fattura",
+        "authorityExpired": "Pagamento esterno registrato dopo la scadenza dell'autorizzazione all'incasso AlgaPay",
+        "connectionUnavailable": "Pagamento esterno registrato mentre la connessione ad AlgaPay non era disponibile",
+        "alreadySettled": "La fattura era già saldata o in fase di incasso in AlgaPay",
+        "amendBelowPaid": "Il saldo locale è sceso sotto l'importo già incassato da AlgaPay",
+        "other": "Il saldo locale e quello di AlgaPay richiedono una riconciliazione manuale"
+      }
     },
     "acceptTaxDialog": {
       "title": "Accetta imposta di {{provider}}",
@@ -1912,7 +1948,16 @@
           "fitWithScale": "Adatta ({{percent}}%)"
         },
         "pageCaption": "Pagina {{page}} di {{total}}",
-        "frameTitle": "Anteprima della fattura"
+        "frameTitle": "Anteprima della fattura",
+        "errors": {
+          "mapInvoice": "Impossibile mappare i dettagli della fattura per l'anteprima.",
+          "loadInvoice": "Impossibile caricare i dettagli della fattura.",
+          "shape": "Shaping non riuscito.",
+          "render": "Rendering non riuscito.",
+          "verification": "Verifica non riuscita.",
+          "pipeline": "La pipeline di anteprima non è riuscita.",
+          "shaping": "Shaping non riuscito."
+        }
       },
       "tabs": {
         "design": "Progettazione",
@@ -2557,7 +2602,8 @@
       "insertionMarker": "Il prossimo blocco che aggiungi andrà qui",
       "emptyContainer": "Vuoto — selezionalo e aggiungi blocchi dal pannello a sinistra",
       "localeChip": "Etichette tradotte mostrate in {{language}} (Lingua di anteprima)",
-      "badgeDragHint": "Trascina per spostare questo blocco"
+      "badgeDragHint": "Trascina per spostare questo blocco",
+      "emptyText": "Testo"
     },
     "dragOverlay": {
       "component": "Componente"
@@ -3229,6 +3275,9 @@
     "blocked": {
       "exported": "Questa fattura è sincronizzata con un sistema contabile. Annullala o emetti un credito separato invece di modificarne le voci.",
       "exporting": "È in preparazione un’esportazione contabile per questa fattura. Attendi il completamento prima di modificarla."
+    },
+    "errors": {
+      "load": "Impossibile caricare i dati di rettifica."
     }
   },
   "recordPayment": {

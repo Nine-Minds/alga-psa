@@ -1,7 +1,28 @@
 {
   "templatesSettings": {
     "folderCount_one": "{{count}} cartella",
-    "folderCount_other": "{{count}} cartelle"
+    "folderCount_other": "{{count}} cartelle",
+    "entityTypes": {
+      "ticket": "Ticket",
+      "projectTask": "Attività di progetto",
+      "client": "Cliente",
+      "contact": "Contatto",
+      "asset": "Asset",
+      "contract": "Contratto",
+      "product": "Prodotto"
+    },
+    "help": {
+      "visibleFolders": "Le cartelle contrassegnate con {{icon}} sono visibili nel portale clienti.",
+      "title": "Come funzionano le cartelle predefinite",
+      "description": "Queste cartelle vengono create automaticamente al primo accesso ai documenti di un'entità (ad esempio, all'apertura dei documenti di un cliente). Ogni cliente, ticket o altra entità riceve la propria copia di queste cartelle: i documenti sono sempre separati per entità. Non serve creare cartelle come \"Cliente A / Fatture\" o \"Cliente B / Fatture\": definisci \"/Fatture\" una sola volta e ogni cliente avrà la propria."
+    },
+    "empty": "Nessuna cartella predefinita ancora configurata",
+    "loadSuggested": "Carica i valori predefiniti suggeriti",
+    "addEntityType": "Aggiungi tipo di entità",
+    "noFolders": "Ancora nessuna cartella",
+    "visibleInPortal": "Visibile nel portale clienti",
+    "hiddenFromPortal": "Nascosta dal portale clienti",
+    "folderPathPlaceholder": "{{folder}} o {{nested}}"
   },
   "title": "Documenti",
   "noDocuments": "Nessun documento allegato",
@@ -70,7 +91,8 @@
     "suggestedDefaultsLoadFailed": "Impossibile caricare i valori predefiniti suggeriti",
     "entityTypesAllConfigured": "Tutti i tipi di entità hanno già cartelle predefinite configurate",
     "defaultFoldersLoadFailed": "Impossibile caricare le cartelle predefinite",
-    "parseContentFailed": "Impossibile analizzare il contenuto del documento"
+    "parseContentFailed": "Impossibile analizzare il contenuto del documento",
+    "openFailed": "Impossibile aprire il documento"
   },
   "validation": {
     "nameRequired": "Il nome del documento è obbligatorio",
@@ -248,7 +270,9 @@
     "no": "No",
     "feedbackThanks": "Grazie per il tuo feedback!",
     "feedbackError": "Invio del feedback non riuscito",
-    "filterByTags": "Filtra per tag..."
+    "filterByTags": "Filtra per tag...",
+    "showCategories": "Mostra categorie",
+    "collapseCategories": "Comprimi categorie"
   },
   "visibility": {
     "cascadeTitle": "Aggiorna visibilità documenti",
@@ -327,7 +351,8 @@
     "connection": {
       "connected": "Connesso",
       "connecting": "Connessione in corso",
-      "disconnected": "Disconnesso"
+      "disconnected": "Disconnesso",
+      "restoreFailed": "Impossibile ripristinare la modifica collaborativa. Controlla la connessione e l'accesso al documento, quindi ricarica l'editor."
     },
     "presence": {
       "unknownUser": "Utente"
@@ -390,6 +415,30 @@
     "message": "Vuoi davvero annullare? Tutte le modifiche non salvate andranno perse.",
     "confirm": "Scarta modifiche",
     "cancel": "Continua a modificare"
+  },
+  "shareLinks": {
+    "types": {
+      "public": "Pubblico",
+      "passwordProtected": "Protetto da password",
+      "portalUsers": "Utenti del portale",
+      "password": "Password",
+      "portal": "Portale"
+    },
+    "title": "Link di condivisione",
+    "description": "Crea e gestisci i link di condivisione per “{{name}}”",
+    "activeLinks": "Link attivi",
+    "downloads": "{{used}}/{{max}} download",
+    "created": "Creato il {{date}}",
+    "expires": "Scade il {{date}}",
+    "typeLabel": "Tipo di condivisione",
+    "typePlaceholder": "Seleziona il tipo di condivisione",
+    "passwordPlaceholder": "Inserisci una password",
+    "setExpiration": "Imposta data di scadenza",
+    "expirationPlaceholder": "Seleziona la data di scadenza",
+    "limitDownloads": "Limita i download",
+    "maxDownloadsPlaceholder": "Download massimi",
+    "create": "Crea link",
+    "createNew": "Crea nuovo link di condivisione"
   },
   "skeleton": {
     "cardLabel": "Scheda di caricamento del documento"

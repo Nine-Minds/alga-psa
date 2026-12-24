@@ -360,7 +360,9 @@
     "submitServiceRequest": "Prześlij zgłoszenie usługi",
     "editDetails": "Edytuj szczegóły",
     "serviceSummary": "Podsumowanie usług",
-    "marketplaceAllocations": "Subskrypcje i alokacje"
+    "marketplaceAllocations": "Subskrypcje i alokacje",
+    "taxId": "NIP",
+    "tags": "Tagi"
   },
   "clientCommandCenter": {
     "cards": {
@@ -614,7 +616,16 @@
     "createAndAddAnother": "Utwórz + Dodaj kolejnego",
     "createAndView": "Utwórz + Wyświetl klienta",
     "additionalDetails": "Dodatkowe szczegóły",
-    "createFailed": "Nie udało się utworzyć klienta. Spróbuj ponownie."
+    "createFailed": "Nie udało się utworzyć klienta. Spróbuj ponownie.",
+    "validation": {
+      "field": "Pole",
+      "onlySpaces": "Pole {{field}} nie może zawierać wyłącznie spacji",
+      "contactNameRequired": "Przy dodawaniu kontaktu wymagane jest imię i nazwisko"
+    },
+    "tagsNotCreated_one": "Nie udało się utworzyć {{count}} tagu",
+    "tagsNotCreated_few": "Nie udało się utworzyć {{count}} tagów",
+    "tagsNotCreated_many": "Nie udało się utworzyć {{count}} tagów",
+    "tagsNotCreated_other": "Nie udało się utworzyć {{count}} tagu"
   },
   "clientCreatedDialog": {
     "title": "Klient utworzony",
@@ -903,7 +914,12 @@
     "noUsage": "Nie znaleziono danych o użytkowaniu w wybranym okresie.",
     "retry": "Ponów",
     "loadError": "Nie udało się załadować tej sekcji.",
-    "balanceDue": "Do zapłaty"
+    "balanceDue": "Do zapłaty",
+    "bucketTooltip": {
+      "used": "Wykorzystano: {{hours}} godz.",
+      "remaining": "Pozostało: {{hours}} godz.",
+      "total": "Łącznie: {{hours}} godz."
+    }
   },
   "clientContractLineGuide": {
     "title": "Przewodnik ujednoznaczniania linii kontraktu",
@@ -1247,6 +1263,40 @@
       "emailTooLong": "Maksymalna długość adresu e-mail w znakach: {{max}}",
       "websiteTooLong": "Maksymalna długość adresu strony internetowej w znakach: {{max}}",
       "invalidData": "Ten wiersz zawiera wartość, której nie można zapisać"
+    },
+    "warnings": {
+      "autoInvoice": "Automatyczna faktura musi mieć wartość true/false",
+      "isInactive": "Nieaktywny musi mieć wartość true/false",
+      "isTaxExempt": "Zwolniony z podatku musi mieć wartość true/false"
+    },
+    "errors": {
+      "readFile": "Błąd odczytu pliku CSV",
+      "requiredFieldNotMapped": "Wymagane pole „{{field}}” nie jest zmapowane",
+      "processData": "Błąd przetwarzania danych CSV",
+      "importFailed": "Błąd podczas importowania klientów"
+    },
+    "note": "Uwaga:",
+    "isInactiveNote": "is_inactive musi mieć wartość „true” lub „false” (wielkość liter nie ma znaczenia)",
+    "validCount": "Poprawne:",
+    "invalidCount": "Niepoprawne:",
+    "fields": {
+      "client_name": "Nazwa klienta *",
+      "email": "E-mail",
+      "phone_number": "Numer telefonu",
+      "phone_extension": "Numer wewnętrzny",
+      "website": "Strona internetowa",
+      "client_type": "Typ klienta",
+      "is_inactive": "Nieaktywny",
+      "notes": "Notatki",
+      "client_since": "Klient od",
+      "tags": "Tagi",
+      "location_name": "Nazwa lokalizacji",
+      "address_line1": "Linia adresu 1",
+      "address_line2": "Linia adresu 2",
+      "city": "Miasto",
+      "state_province": "Województwo/region",
+      "postal_code": "Kod pocztowy",
+      "country": "Kraj"
     }
   },
   "clientsList": {

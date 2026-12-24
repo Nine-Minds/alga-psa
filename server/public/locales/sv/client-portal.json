@@ -52,7 +52,9 @@
       "apps": "Appar"
     },
     "licenses": "Licenser",
-    "reports": "Rapporter"
+    "reports": "Rapporter",
+    "userMenu": "Användarmeny",
+    "userFallbackName": "Användare"
   },
   "sidebar": {
     "goToDashboard": "Gå till översikten",
@@ -102,7 +104,8 @@
     "detailsTitle": "Enhetsdetaljer",
     "createTicket": "Skapa ärende",
     "createTicketForDevice": "Skapa ett ärende för den här enheten",
-    "rowActionsLabel": "Radåtgärder"
+    "rowActionsLabel": "Radåtgärder",
+    "loadFailed": "Det gick inte att läsa in enheterna"
   },
   "checkouts": {
     "pageTitle": "Utlåningar",
@@ -736,7 +739,8 @@
           "dueDateSummary": "På förfallodagen ({{days}} dagars förvarning)",
           "finalization": "Vid fastställande",
           "finalizationSummary": "Vid fastställande ({{days}} dagars förvarning)"
-        }
+        },
+        "loadError": "Det gick inte att läsa in betalningsinställningarna för AlgaPay."
       }
     }
   },
@@ -1148,7 +1152,8 @@
     },
     "card": {
       "unread": "Oläst",
-      "noMessage": "Inget meddelande"
+      "noMessage": "Inget meddelande",
+      "priority": "Prioritet: {{priority}}"
     },
     "unreadCount_few": "{{count}} olästa aviseringar",
     "unreadCount_many": "{{count}} olästa aviseringar",

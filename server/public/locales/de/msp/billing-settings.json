@@ -412,6 +412,12 @@
           "validateDeletion": "Die Löschung konnte nicht geprüft werden. Bitte versuchen Sie es erneut.",
           "delete": "Der Steuersatz konnte nicht gelöscht werden."
         }
+      },
+      "validation": {
+        "codeRequired": "Regionscode ist erforderlich",
+        "codeMax": "Regionscode darf höchstens 10 Zeichen lang sein",
+        "nameRequired": "Regionsname ist erforderlich",
+        "nameMax": "Regionsname darf höchstens 100 Zeichen lang sein"
       }
     },
     "thresholds": {
@@ -476,6 +482,12 @@
         "create": "Steuerklasse konnte nicht erstellt werden.",
         "update": "Steuerklasse konnte nicht aktualisiert werden.",
         "delete": "Steuerklasse konnte nicht gelöscht werden."
+      },
+      "validation": {
+        "rateMin": "Der Satz muss mindestens 0 betragen",
+        "rateMax": "Der Satz darf 100 % nicht überschreiten",
+        "minAmountMin": "Der Mindestbetrag muss mindestens 0 betragen",
+        "maxAboveMin": "Der Höchstbetrag muss größer als der Mindestbetrag sein"
       }
     },
     "components": {
@@ -543,6 +555,13 @@
         "create": "Die Steuerkomponente konnte nicht erstellt werden.",
         "update": "Die Steuerkomponente konnte nicht aktualisiert werden.",
         "delete": "Steuerkomponente konnte nicht gelöscht werden."
+      },
+      "validation": {
+        "rateMin": "Der Satz muss mindestens 0 betragen",
+        "rateMax": "Der Satz darf 100 % nicht überschreiten",
+        "nameRequired": "Name ist erforderlich",
+        "nameMax": "Name darf höchstens 100 Zeichen lang sein",
+        "sequenceMin": "Die Reihenfolge muss mindestens 1 sein"
       }
     },
     "holidays": {
@@ -594,6 +613,12 @@
         "create": "Steuerbefreiung konnte nicht erstellt werden.",
         "update": "Steuerurlaub konnte nicht aktualisiert werden.",
         "delete": "Steuerurlaub konnte nicht gelöscht werden."
+      },
+      "validation": {
+        "startDateRequired": "Startdatum ist erforderlich",
+        "endDateRequired": "Enddatum ist erforderlich",
+        "descriptionMax": "Beschreibung darf höchstens 255 Zeichen lang sein",
+        "endAfterStart": "Das Enddatum muss nach dem Startdatum liegen"
       }
     },
     "delegation": {
@@ -1223,6 +1248,18 @@
     "errors": {
       "create": "Produkt konnte nicht erstellt werden",
       "update": "Das Produkt konnte nicht aktualisiert werden"
+    },
+    "inventory": {
+      "settingsFailed": "Bestandseinstellungen konnten nicht aktualisiert werden",
+      "trackingEnabled": "Bestandsverfolgung aktiviert",
+      "trackingFailed": "Bestandsverfolgung konnte nicht aktualisiert werden",
+      "serializationFailed": "Serialisierung konnte nicht aktualisiert werden",
+      "kitFailed": "Kit-Kennzeichnung konnte nicht aktualisiert werden",
+      "createdWithError": "Produkt erstellt, aber: {{error}}"
+    },
+    "vendorOffers": {
+      "title": "Lieferantenangebote",
+      "preferred": "Bevorzugt"
     }
   },
   "clientTaxSettings": {

@@ -136,7 +136,12 @@
       "adjustment": "Ajustement",
       "prorated": "Au prorata",
       "proratedDays": "Au prorata · {{coveredDays}}/{{periodDays}} jours"
-    }
+    },
+    "creditAppliedAmount": "Crédit appliqué : {{amount}}",
+    "sending": "Envoi...",
+    "preparing": "Préparation...",
+    "productBadge": "Produit",
+    "sendEmailShort": "Envoyer un e-mail"
   },
   "frequency": {
     "monthly": "Mensuel",
@@ -287,7 +292,10 @@
       "tax": "Taxes",
       "termsAndConditions": "Conditions générales",
       "total": "Total",
-      "validUntil": "Valable jusqu'au"
+      "validUntil": "Valable jusqu'au",
+      "loadFailed": "Impossible de charger les détails du devis. Vous n’avez peut-être pas accès à ce devis.",
+      "acceptFailed": "Impossible d’accepter le devis. Veuillez réessayer.",
+      "rejectFailed": "Impossible de refuser le devis. Veuillez réessayer."
     },
     "publicDecision": {
       "accepted": {
@@ -361,6 +369,10 @@
         "signIn": "Se connecter au portail client",
         "signInHint": "Vous avez déjà un compte sur le portail client ?"
       }
+    },
+    "document": {
+      "notAvailable": "N/D",
+      "invalidDate": "Date invalide"
     }
   },
   "enums": {

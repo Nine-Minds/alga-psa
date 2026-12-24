@@ -86,7 +86,8 @@
       "valuePlaceholder": "Voer geheime waarde in",
       "storedHint": "’n Geheime waarde is reeds gestoor. Voer ’n nuwe waarde in om dit te vervang."
     },
-    "selectOption": "Kies ’n opsie"
+    "selectOption": "Kies ’n opsie",
+    "generalCategory": "Algemeen"
   },
   "communityEdition": {
     "listUnavailable": "Uitbreidings is nie in hierdie uitgawe beskikbaar nie.",
@@ -198,7 +199,9 @@
     "removeTitle": "Verwyder uitbreiding",
     "removeMessage": "Is u seker u wil hierdie uitbreiding verwyder? U kan hierdie aksie nie ongedaan maak nie.",
     "confirmRemove": "Verwyder",
-    "cancel": "Kanselleer"
+    "cancel": "Kanselleer",
+    "versionsLoadFailed": "Kon nie die weergawes laai nie.",
+    "loadDetailsFailed": "Kon nie die uitbreiding se besonderhede laai nie."
   },
   "detailsModal": {
     "description": "Beskrywing",
@@ -373,7 +376,8 @@
     "reprovisionFailed": "Die domein kon nie weer opgestel word nie.",
     "manifestReadFailed": "Die manifeslêer kon nie gelees word nie.",
     "invalidBundleExtension": "Die lêernaam moet op “.tar.zst” eindig: {{filename}}",
-    "bundleTooLarge": "Hierdie bundel is {{size}} groot. Die huidige limiet is {{limit}} per bundel."
+    "bundleTooLarge": "Hierdie bundel is {{size}} groot. Die huidige limiet is {{limit}} per bundel.",
+    "loadSchedulesFailed": "Kon nie die uitbreiding se skedules laai nie."
   },
   "debug": {
     "scopeToOneInstall": "Beperk tot een installasie",

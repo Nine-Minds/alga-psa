@@ -248,7 +248,8 @@
       "save": "Angebot konnte nicht gespeichert werden",
       "saveFailed": "Das Speichern des Angebots ist fehlgeschlagen",
       "workflowAction": "{{action}} fehlgeschlagen",
-      "removeItem": "Angebotsposition konnte nicht entfernt werden"
+      "removeItem": "Angebotsposition konnte nicht entfernt werden",
+      "loadSenders": "Absenderadressen konnten nicht geladen werden."
     },
     "loading": "Angebotsformular wird geladen...",
     "notices": {
@@ -362,7 +363,12 @@
     },
     "footer": {
       "savedAgo": "Änderungen gespeichert · {{ago}}",
-      "unsaved": "Nicht gespeicherte Änderungen"
+      "unsaved": "Nicht gespeicherte Änderungen",
+      "justNow": "gerade eben",
+      "minutesAgo_one": "vor {{count}} Min.",
+      "minutesAgo_other": "vor {{count}} Min.",
+      "hoursAgo_one": "vor {{count}} Std.",
+      "hoursAgo_other": "vor {{count}} Std."
     },
     "sidebar": {
       "quoteTotal": "Angebotsgesamtbetrag",
@@ -553,7 +559,9 @@
       "service": "Service",
       "setPrice": "Preis festlegen",
       "taxable": "Steuerpflichtig",
-      "ungroupedItems": "Nicht gruppierte Elemente"
+      "ungroupedItems": "Nicht gruppierte Elemente",
+      "itemCount_one": "{{count}} Artikel",
+      "itemCount_other": "{{count}} Artikel"
     },
     "placeholders": {
       "phaseSection": "z.B. Entdeckung, Einführung, fortlaufend",

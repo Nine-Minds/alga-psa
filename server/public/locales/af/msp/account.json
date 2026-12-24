@@ -128,7 +128,21 @@
     "downgrade": "Gradeer af"
   },
   "addOns": {
-    "title": "Byvoegings"
+    "title": "Byvoegings",
+    "startCheckoutFailed": "Kon nie die betaalproses vir {{name}} begin nie.",
+    "cancelFailed": "Kon nie die byvoeging {{name}} kanselleer nie.",
+    "enterprise": {
+      "description": "Aktiveer Microsoft Entra-sinchronisasie vir huurderopsporing, kliëntkartering, kontaksinchronisasie, veldsinchronisasie en rekonsiliasiewerkvloeie.",
+      "addTitle": "Voeg Enterprise by",
+      "addBody": "Koop die Enterprise-byvoeging om Microsoft Entra-sinchronisasie vir hierdie huurder te aktiveer.",
+      "activeTitle": "Enterprise-byvoeging is aktief",
+      "activeBody": "Microsoft Entra-sinchronisasie is vir hierdie huurder beskikbaar."
+    },
+    "checkoutTitle": "Betaling vir {{name}}",
+    "checkoutBody": "Voltooi die betaling om hierdie byvoeging vir u huurder te aktiveer.",
+    "cancelTitle": "Kanselleer die byvoeging {{name}}?",
+    "cancelBody": "Dit sal hierdie huurder se intekening op die byvoeging {{name}} kanselleer.",
+    "cancelAccessNote": "Toegang word steeds deur die aktiewe byvoegingsinskrywing beheer en kan eindig wanneer Stripe die kansellasie bevestig."
   },
   "aiAssistant": {
     "statusActive": "Aktief",

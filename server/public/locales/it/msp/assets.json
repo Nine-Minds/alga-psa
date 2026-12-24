@@ -1865,7 +1865,11 @@
     },
     "activeAlerts": "Avvisi attivi",
     "acknowledge": "Conferma",
-    "createTicket": "Crea ticket"
+    "createTicket": "Crea ticket",
+    "loading": "Caricamento avvisi...",
+    "empty": "Nessun avviso attivo",
+    "acknowledged": "Confermata",
+    "ticketCreated": "Ticket creato"
   },
   "actions": {
     "print": "Stampa",

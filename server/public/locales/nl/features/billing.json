@@ -136,7 +136,12 @@
       "adjustment": "Aanpassing",
       "prorated": "Naar rato",
       "proratedDays": "Naar rato · {{coveredDays}}/{{periodDays}} dagen"
-    }
+    },
+    "creditAppliedAmount": "Krediet toegepast: {{amount}}",
+    "sending": "Verzenden...",
+    "preparing": "Voorbereiden...",
+    "productBadge": "Product",
+    "sendEmailShort": "E-mail verzenden"
   },
   "frequency": {
     "monthly": "Maandelijks",
@@ -287,7 +292,10 @@
       "tax": "Belasting",
       "termsAndConditions": "Algemene voorwaarden",
       "total": "Totaal",
-      "validUntil": "Geldig tot"
+      "validUntil": "Geldig tot",
+      "loadFailed": "Kan de offertegegevens niet laden. Mogelijk hebt u geen toegang tot deze offerte.",
+      "acceptFailed": "Kan de offerte niet accepteren. Probeer het opnieuw.",
+      "rejectFailed": "Kan de offerte niet afwijzen. Probeer het opnieuw."
     },
     "publicDecision": {
       "accepted": {
@@ -361,6 +369,10 @@
         "signIn": "Inloggen op het klantenportaal",
         "signInHint": "Hebt u al een account voor het klantenportaal?"
       }
+    },
+    "document": {
+      "notAvailable": "N.v.t.",
+      "invalidDate": "Ongeldige datum"
     }
   },
   "enums": {

@@ -1612,7 +1612,9 @@
       "client": "Kies kliënt",
       "contact": "Kies kontakpersoon",
       "user": "Kies gebruiker",
-      "userOrTeam": "Kies gebruiker of span"
+      "userOrTeam": "Kies gebruiker of span",
+      "field": "Kies {{field}}",
+      "users": "Kies gebruikers"
     },
     "errors": {
       "loadTicket": "Kon nie die ondersteuningskaartjie laai nie.",
@@ -1639,6 +1641,33 @@
       "ticket-subcategory": {
         "board_id": "Kies eers ’n vaste bord om die subkategorieopsies te laai.",
         "category_id": "Kies eers ’n vaste kategorie om die subkategorieopsies te laai."
+      },
+      "project-phase": {
+        "project_id": "Kies eers ’n vaste projek om faseopsies te laai.",
+        "target_project_id": "Kies eers ’n vaste projek om faseopsies te laai.",
+        "filters": {
+          "project_id": "Kies eers ’n vaste projek om faseopsies te laai."
+        }
+      },
+      "project-task": {
+        "project_id": "Kies eers ’n vaste projek om taakopsies te laai.",
+        "phase_id": "Kies eers ’n vaste fase om taakopsies te laai.",
+        "target_project_id": "Kies eers ’n vaste projek om taakopsies te laai.",
+        "target_phase_id": "Kies eers ’n vaste fase om taakopsies te laai.",
+        "filters": {
+          "project_id": "Kies eers ’n vaste projek om taakopsies te laai.",
+          "phase_id": "Kies eers ’n vaste fase om taakopsies te laai."
+        }
+      },
+      "project-task-status": {
+        "project_id": "Kies eers ’n vaste projek om statusopsies te laai.",
+        "phase_id": "Kies eers ’n vaste fase om statusopsies te laai.",
+        "target_project_id": "Kies eers ’n vaste projek om statusopsies te laai.",
+        "target_phase_id": "Kies eers ’n vaste fase om statusopsies te laai.",
+        "filters": {
+          "project_id": "Kies eers ’n vaste projek om statusopsies te laai.",
+          "phase_id": "Kies eers ’n vaste fase om statusopsies te laai."
+        }
       }
     },
     "ticketNoMatches": "Geen ooreenstemmende ondersteuningskaartjies nie. Probeer die ondersteuningskaartjie se nommer (byvoorbeeld 1122) of woorde uit die titel.",
@@ -1651,7 +1680,9 @@
       "noEndDate": "Geen einddatum nie",
       "warrantyEndsOn": "Waarborg eindig op {{date}}",
       "noWarrantyEnd": "Geen einddatum vir waarborg nie",
-      "anyBoardStatus": "{{name}} (enige bord)"
+      "anyBoardStatus": "{{name}} (enige bord)",
+      "user": "Gebruiker: {{name}}",
+      "team": "Span: {{name}}"
     },
     "clientScope": {
       "showingAll": "Alle kliënte word gewys",
@@ -1969,6 +2000,11 @@
       "title": "Voorskou met voorbeelddata",
       "emptyResult": "(leeg)",
       "cannotPreview": "Voorskou nog nie moontlik nie: {{message}}"
+    },
+    "metaFields": {
+      "state": "Werkvloeitoestand",
+      "traceId": "Nasporings-ID",
+      "tags": "Werkvloei-etikette"
     }
   },
   "sourceDataTree": {
@@ -3351,5 +3387,8 @@
     "includeCustomFieldsCount": "Pasgemaakte velde ({{n}})",
     "includeChecklistCount": "Kontrolelys (totaal: {{total}} · uit sjablone: {{templates}} · ad hoc: {{adHoc}})",
     "checklistTemplateNote": "Die werkvloei haal die items opnuut uit die huidige sjabloon. Wysigings aan dié items op hierdie ondersteuningskaartjie word dus nie oorgedra nie."
+  },
+  "expressionTextArea": {
+    "autocompleteHint": "Tik payload., vars. of meta. vir outovoltooiing"
   }
 }

@@ -104,7 +104,16 @@
       "autoApprovalEnabled": "Włączono automatyczne zatwierdzanie żądań {{method}}.",
       "reviewAndApprove": "Przejrzyj i zatwierdź, gdy będziesz gotowy.",
       "completedNoDetails": "Akcja została zakończona bez dodatkowych szczegółów.",
-      "emDash": "—"
+      "emDash": "—",
+      "bundleTitle_one": "Wykonano {{count}} wywołanie tylko do odczytu",
+      "bundleTitle_few": "Wykonano {{count}} wywołania tylko do odczytu",
+      "bundleTitle_many": "Wykonano {{count}} wywołań tylko do odczytu",
+      "bundleTitle_other": "Wykonano {{count}} wywołania tylko do odczytu",
+      "bundleSummary_one": "{{count}} wyszukiwanie/wywołanie API",
+      "bundleSummary_few": "{{count}} wyszukiwania/wywołania API",
+      "bundleSummary_many": "{{count}} wyszukiwań/wywołań API",
+      "bundleSummary_other": "{{count}} wyszukiwania/wywołania API",
+      "bundlePreview": "Alga automatycznie zebrała kontekst tylko do odczytu. Rozwiń, aby sprawdzić każde wywołanie."
     },
     "continuation": {
       "badge": "KONTYNUUJ",
@@ -154,7 +163,16 @@
     "bundleMore": "+{{remaining}} więcej"
   },
   "mention": {
-    "noResultsFound": "Nie znaleziono wyników"
+    "noResultsFound": "Nie znaleziono wyników",
+    "categories": {
+      "ticket": "Zgłoszenia",
+      "client": "Klienci",
+      "contact": "Kontakty",
+      "project": "Projekty",
+      "asset": "Zasoby",
+      "user": "Użytkownicy"
+    },
+    "searching": "Wyszukiwanie..."
   },
   "aiCredits": {
     "indicatorTooltip": "Pozostało {{credits}} kredytów AI",

@@ -1612,7 +1612,9 @@
       "client": "Välj kund",
       "contact": "Välj kontakt",
       "user": "Välj användare",
-      "userOrTeam": "Välj användare eller team"
+      "userOrTeam": "Välj användare eller team",
+      "field": "Välj {{field}}",
+      "users": "Välj användare"
     },
     "errors": {
       "loadTicket": "Det gick inte att läsa in ärendet",
@@ -1639,6 +1641,33 @@
       "ticket-subcategory": {
         "board_id": "Välj först en fast tavla för att läsa in underkategorialternativ.",
         "category_id": "Välj först en fast kategori för att läsa in underkategorialternativ."
+      },
+      "project-phase": {
+        "project_id": "Välj först ett fast projekt för att läsa in fasalternativ.",
+        "target_project_id": "Välj först ett fast projekt för att läsa in fasalternativ.",
+        "filters": {
+          "project_id": "Välj först ett fast projekt för att läsa in fasalternativ."
+        }
+      },
+      "project-task": {
+        "project_id": "Välj först ett fast projekt för att läsa in uppgiftsalternativ.",
+        "phase_id": "Välj först en fast fas för att läsa in uppgiftsalternativ.",
+        "target_project_id": "Välj först ett fast projekt för att läsa in uppgiftsalternativ.",
+        "target_phase_id": "Välj först en fast fas för att läsa in uppgiftsalternativ.",
+        "filters": {
+          "project_id": "Välj först ett fast projekt för att läsa in uppgiftsalternativ.",
+          "phase_id": "Välj först en fast fas för att läsa in uppgiftsalternativ."
+        }
+      },
+      "project-task-status": {
+        "project_id": "Välj först ett fast projekt för att läsa in statusalternativ.",
+        "phase_id": "Välj först en fast fas för att läsa in statusalternativ.",
+        "target_project_id": "Välj först ett fast projekt för att läsa in statusalternativ.",
+        "target_phase_id": "Välj först en fast fas för att läsa in statusalternativ.",
+        "filters": {
+          "project_id": "Välj först ett fast projekt för att läsa in statusalternativ.",
+          "phase_id": "Välj först en fast fas för att läsa in statusalternativ."
+        }
       }
     },
     "ticketNoMatches": "Inga ärenden matchar. Prova ärendenumret (till exempel 1122) eller ord från rubriken.",
@@ -1651,7 +1680,9 @@
       "noEndDate": "Inget slutdatum",
       "warrantyEndsOn": "Garantin slutar {{date}}",
       "noWarrantyEnd": "Inget slutdatum för garantin",
-      "anyBoardStatus": "{{name}} (alla tavlor)"
+      "anyBoardStatus": "{{name}} (alla tavlor)",
+      "user": "Användare: {{name}}",
+      "team": "Team: {{name}}"
     },
     "clientScope": {
       "showingAll": "Visar alla kunder",
@@ -1969,6 +2000,11 @@
       "title": "Förhandsgranska med exempeldata",
       "emptyResult": "(tomt)",
       "cannotPreview": "Kan inte förhandsgranskas än: {{message}}"
+    },
+    "metaFields": {
+      "state": "Arbetsflödets tillstånd",
+      "traceId": "Spårnings-ID",
+      "tags": "Arbetsflödets taggar"
     }
   },
   "sourceDataTree": {
@@ -3351,5 +3387,8 @@
     "includeCustomFieldsCount": "Anpassade fält ({{n}})",
     "includeChecklistCount": "Checklista ({{total}} punkter: {{templates}} från mallar / {{adHoc}} ad hoc)",
     "checklistTemplateNote": "Punkter från mallar tillämpas på nytt från den aktuella mallen, så ändringar som gjorts på det här ärendet förs inte över."
+  },
+  "expressionTextArea": {
+    "autocompleteHint": "Skriv payload., vars. eller meta. för automatisk komplettering"
   }
 }

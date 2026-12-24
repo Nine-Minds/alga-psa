@@ -248,7 +248,8 @@
       "save": "Nie udało się zapisać wyceny",
       "saveFailed": "Zapisanie wyceny nie powiodło się",
       "workflowAction": "Nie udało się {{action}}",
-      "removeItem": "Nie udało się usunąć pozycji oferty"
+      "removeItem": "Nie udało się usunąć pozycji oferty",
+      "loadSenders": "Nie udało się załadować adresów nadawców."
     },
     "loading": "Ładowanie formularza wyceny...",
     "notices": {
@@ -362,7 +363,16 @@
     },
     "footer": {
       "savedAgo": "Zmiany zapisane · {{ago}}",
-      "unsaved": "Niezapisane zmiany"
+      "unsaved": "Niezapisane zmiany",
+      "justNow": "przed chwilą",
+      "minutesAgo_one": "{{count}} min temu",
+      "minutesAgo_few": "{{count}} min temu",
+      "minutesAgo_many": "{{count}} min temu",
+      "minutesAgo_other": "{{count}} min temu",
+      "hoursAgo_one": "{{count}} godz. temu",
+      "hoursAgo_few": "{{count}} godz. temu",
+      "hoursAgo_many": "{{count}} godz. temu",
+      "hoursAgo_other": "{{count}} godz. temu"
     },
     "sidebar": {
       "quoteTotal": "Suma oferty",
@@ -553,7 +563,11 @@
       "service": "praca",
       "setPrice": "Ustal cenę",
       "taxable": "Podlega opodatkowaniu",
-      "ungroupedItems": "Rozgrupowane elementy"
+      "ungroupedItems": "Rozgrupowane elementy",
+      "itemCount_one": "{{count}} pozycja",
+      "itemCount_few": "{{count}} pozycje",
+      "itemCount_many": "{{count}} pozycji",
+      "itemCount_other": "{{count}} pozycji"
     },
     "placeholders": {
       "phaseSection": "np. Odkrycie, wdrożenie, w toku",

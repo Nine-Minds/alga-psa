@@ -86,7 +86,8 @@
       "valuePlaceholder": "Wprowadź wartość sekretu",
       "storedHint": "Zapisany sekret istnieje. Wprowadź nową wartość, aby ją zmienić."
     },
-    "selectOption": "Wybierz opcję"
+    "selectOption": "Wybierz opcję",
+    "generalCategory": "Ogólne"
   },
   "communityEdition": {
     "listUnavailable": "Rozszerzenia nie są dostępne w tej edycji",
@@ -198,7 +199,9 @@
     "removeTitle": "Usuń rozszerzenie",
     "removeMessage": "Czy na pewno chcesz usunąć to rozszerzenie? Tej operacji nie można cofnąć.",
     "confirmRemove": "Usuń",
-    "cancel": "Anuluj"
+    "cancel": "Anuluj",
+    "versionsLoadFailed": "Nie udało się załadować wersji",
+    "loadDetailsFailed": "Nie udało się załadować szczegółów rozszerzenia"
   },
   "detailsModal": {
     "description": "Opis",
@@ -373,7 +376,8 @@
     "reprovisionFailed": "Ponowne udostępnienie nie powiodło się",
     "manifestReadFailed": "Nie udało się odczytać pliku manifestu",
     "invalidBundleExtension": "Plik musi kończyć się na \".tar.zst\": {{filename}}",
-    "bundleTooLarge": "Ten pakiet ma {{size}}. Obecny limit wynosi {{limit}} na pakiet."
+    "bundleTooLarge": "Ten pakiet ma {{size}}. Obecny limit wynosi {{limit}} na pakiet.",
+    "loadSchedulesFailed": "Nie udało się załadować harmonogramów rozszerzenia"
   },
   "debug": {
     "scopeToOneInstall": "Ogranicz do jednej instalacji",

@@ -525,7 +525,8 @@
     "loading": "Vorlagenvorschau wird geladen...",
     "errorPrefix": "Fehler:",
     "empty": "Bitte wählen Sie eine Rechnung und eine Vorlage zur Vorschau aus.",
-    "frameTitle": "Rechnungsvorschau"
+    "frameTitle": "Rechnungsvorschau",
+    "renderFailed": "Vorlage konnte nicht mit Wasm gerendert werden."
   },
   "templateDesigner": {
     "propertyEditor": {
@@ -1115,7 +1116,8 @@
         "failed": "Fehlgeschlagen",
         "returned": "Zurückgegeben",
         "disputed": "Angefochten",
-        "refunded": "Erstattet"
+        "refunded": "Erstattet",
+        "ariaLabel": "Filter für Einzugsstatus"
       },
       "status": {
         "upcoming": "Anstehend",
@@ -1143,6 +1145,10 @@
       "actions": {
         "refund": "Erstatten",
         "withdraw": "Zurückziehen"
+      },
+      "methods": {
+        "achDebit": "ACH-Lastschrift",
+        "card": "Karte"
       }
     },
     "payouts": {
@@ -1198,14 +1204,24 @@
       "filters": {
         "open": "Offen",
         "resolved": "Gelöst",
-        "all": "Alle"
+        "all": "Alle",
+        "ariaLabel": "Statusfilter der Prüfwarteschlange"
       },
       "status": {
         "open": "Offen",
         "resolved": "Gelöst"
       },
       "kinds": {
-        "all": "Alle Konfliktarten"
+        "all": "Alle Konfliktarten",
+        "currency": "Abweichende Währung",
+        "identity": "Abweichende Identität",
+        "balance": "Saldenkonflikt",
+        "overpayment": "Überzahlung",
+        "non_payable_invoice": "Nicht zahlbare Rechnung",
+        "reversal_mismatch": "Abweichende Stornierung",
+        "payout_failed": "Auszahlung fehlgeschlagen",
+        "dispute_opened": "Zahlungsanfechtung eröffnet",
+        "other": "Sonstiger Konflikt"
       }
     },
     "refund": {

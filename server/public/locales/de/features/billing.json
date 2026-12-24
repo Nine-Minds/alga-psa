@@ -136,7 +136,12 @@
       "adjustment": "Anpassung",
       "prorated": "Anteilig",
       "proratedDays": "Anteilig · {{coveredDays}}/{{periodDays}} Tage"
-    }
+    },
+    "creditAppliedAmount": "Angerechnetes Guthaben: {{amount}}",
+    "sending": "Wird gesendet...",
+    "preparing": "Wird vorbereitet...",
+    "productBadge": "Produkt",
+    "sendEmailShort": "E-Mail senden"
   },
   "frequency": {
     "monthly": "Monatlich",
@@ -287,7 +292,10 @@
       "tax": "Steuer",
       "termsAndConditions": "Allgemeine Geschäftsbedingungen",
       "total": "Gesamt",
-      "validUntil": "Gültig bis"
+      "validUntil": "Gültig bis",
+      "loadFailed": "Angebotsdetails konnten nicht geladen werden. Möglicherweise haben Sie keinen Zugriff auf dieses Angebot.",
+      "acceptFailed": "Das Angebot konnte nicht angenommen werden. Bitte versuchen Sie es erneut.",
+      "rejectFailed": "Das Angebot konnte nicht abgelehnt werden. Bitte versuchen Sie es erneut."
     },
     "publicDecision": {
       "accepted": {
@@ -361,6 +369,10 @@
         "signIn": "Im Kundenportal anmelden",
         "signInHint": "Sie haben bereits ein Kundenportal-Konto?"
       }
+    },
+    "document": {
+      "notAvailable": "n. z.",
+      "invalidDate": "Ungültiges Datum"
     }
   },
   "enums": {

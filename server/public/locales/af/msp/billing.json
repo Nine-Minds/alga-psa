@@ -525,7 +525,8 @@
     "loading": "Laai tans die sjabloonvoorskou...",
     "errorPrefix": "Fout:",
     "empty": "Kies ’n faktuur en ’n sjabloon vir die voorskou.",
-    "frameTitle": "Faktuurvoorskou"
+    "frameTitle": "Faktuurvoorskou",
+    "renderFailed": "Kon nie die sjabloon met Wasm weergee nie."
   },
   "templateDesigner": {
     "propertyEditor": {
@@ -1115,7 +1116,8 @@
         "failed": "Misluk",
         "returned": "Teruggestuur",
         "disputed": "Betwis",
-        "refunded": "Terugbetaal"
+        "refunded": "Terugbetaal",
+        "ariaLabel": "Filters vir invorderingstatus"
       },
       "status": {
         "upcoming": "Komend",
@@ -1143,6 +1145,10 @@
       "actions": {
         "refund": "Terugbetaling",
         "withdraw": "Onttrek"
+      },
+      "methods": {
+        "achDebit": "ACH-debiet",
+        "card": "Kaart"
       }
     },
     "payouts": {
@@ -1198,14 +1204,24 @@
       "filters": {
         "open": "Oop",
         "resolved": "Opgelos",
-        "all": "Alles"
+        "all": "Alles",
+        "ariaLabel": "Statusfilters vir die hersieningsry"
       },
       "status": {
         "open": "Oop",
         "resolved": "Opgelos"
       },
       "kinds": {
-        "all": "Alle konfliktipe"
+        "all": "Alle konfliktipe",
+        "currency": "Geldeenheid stem nie ooreen nie",
+        "identity": "Identiteit stem nie ooreen nie",
+        "balance": "Saldokonflik",
+        "overpayment": "Oorbetaling",
+        "non_payable_invoice": "Nie-betaalbare faktuur",
+        "reversal_mismatch": "Terugskrywing stem nie ooreen nie",
+        "payout_failed": "Uitbetaling het misluk",
+        "dispute_opened": "Dispuut geopen",
+        "other": "Ander konflik"
       }
     },
     "refund": {

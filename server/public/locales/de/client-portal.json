@@ -52,7 +52,9 @@
       "apps": "Anwendungen"
     },
     "licenses": "Lizenzen",
-    "reports": "Berichte"
+    "reports": "Berichte",
+    "userMenu": "Benutzermenü",
+    "userFallbackName": "Benutzer"
   },
   "sidebar": {
     "goToDashboard": "Zum Dashboard",
@@ -102,7 +104,8 @@
     "detailsTitle": "Asset-Details",
     "createTicket": "Ticket erstellen",
     "createTicketForDevice": "Ticket für dieses Gerät erstellen",
-    "rowActionsLabel": "Zeilenaktionen"
+    "rowActionsLabel": "Zeilenaktionen",
+    "loadFailed": "Geräte konnten nicht geladen werden"
   },
   "checkouts": {
     "pageTitle": "Ausleihen",
@@ -736,7 +739,8 @@
           "dueDateSummary": "Am Fälligkeitsdatum ({{days}} Tage Vorlauf)",
           "finalization": "Bei Abschluss",
           "finalizationSummary": "Bei Abschluss ({{days}} Tage Vorlauf)"
-        }
+        },
+        "loadError": "AlgaPay-Zahlungseinstellungen konnten nicht geladen werden."
       }
     }
   },
@@ -1146,7 +1150,8 @@
     },
     "card": {
       "unread": "Ungelesen",
-      "noMessage": "Keine Nachricht"
+      "noMessage": "Keine Nachricht",
+      "priority": "Priorität: {{priority}}"
     },
     "reconnectingToServer": "Verbindung zum Server wird wiederhergestellt...",
     "refresh": "Aktualisieren",

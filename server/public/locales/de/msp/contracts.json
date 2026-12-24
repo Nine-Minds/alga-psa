@@ -385,7 +385,8 @@
       },
       "errors": {
         "missingConfiguration": "Für diesen Dienst gibt es keine gespeicherte Konfiguration zum Umstellen. Aktualisiere die Seite und versuche es erneut.",
-        "failed": "Die Messweise dieses Dienstes konnte nicht geändert werden."
+        "failed": "Die Messweise dieses Dienstes konnte nicht geändert werden.",
+        "boundaryLoadFailed": "Der Wirksamkeitszeitpunkt konnte nicht geladen werden."
       },
       "effectiveFrom": "Messänderung wirksam ab"
     },
@@ -1529,6 +1530,10 @@
     "prepaidBlock": {
       "setup": "Als Prepaid-Block verkaufen",
       "blockNeutral": "{{hours}} Std. / {{price}} (in der Währung des Kunden)"
+    },
+    "recommendedServices": {
+      "title": "Empfohlene Services",
+      "unnamed": "Unbenannter Service"
     }
   },
   "quickStart": {
@@ -2626,7 +2631,8 @@
     "diagnostics": {
       "title": "Simulationshinweise",
       "scheduleWithoutFixedFee": "{{period}}: Der geplante Satz von {{rate}} hat bei {{line}} nichts verändert. Ein Preisplan ersetzt eine Pauschale, und diese Linie hat keine – ihre Services werden pro Einheit abgerechnet oder sind einzeln bepreiste Produkte.",
-      "scheduleWithoutService": "{{period}}: Der geplante Satz von {{rate}} hat bei {{line}} nichts verändert. Die Linie hat keinen Service, auf dem die Pauschale abgerechnet werden kann, daher wird zu diesem Satz nichts in Rechnung gestellt."
+      "scheduleWithoutService": "{{period}}: Der geplante Satz von {{rate}} hat bei {{line}} nichts verändert. Die Linie hat keinen Service, auf dem die Pauschale abgerechnet werden kann, daher wird zu diesem Satz nichts in Rechnung gestellt.",
+      "unnamedLine": "Vertragslinie"
     },
     "emptyScenario": {
       "description": "Dieser Vertrag hat keine Vertragspositionen. Fügen Sie zuerst Vertragspositionen hinzu und kehren Sie dann zur Simulation zurück.",
@@ -2684,6 +2690,16 @@
         "month_other": "{{count}} Monate",
         "week_one": "{{count}} Woche",
         "week_other": "{{count}} Wochen"
+      },
+      "chargeTypes": {
+        "fixed": "Festgebühr",
+        "hourly": "Stundengebühr",
+        "usage": "Nutzungsgebühr",
+        "bucketOverage": "Überschreitungsgebühr",
+        "product": "Produktgebühr",
+        "license": "Lizenzgebühr",
+        "discount": "Rabatt",
+        "adjustment": "Anpassung"
       }
     },
     "loadFailed": "Das Vertragsszenario konnte nicht geladen werden.",
@@ -2842,7 +2858,9 @@
         "amount": "Betrag",
         "rate": "Satz",
         "billingPeriod": "Abrechnungszeitraum",
-        "timing": "Zeitpunkt"
+        "timing": "Zeitpunkt",
+        "minimum": "Mindestwert",
+        "maximum": "Höchstwert"
       },
       "types": {
         "bucket": "Kontingent-Overlay",
@@ -2908,7 +2926,9 @@
       "catchAllExists": "Diese Vertragslinie hat bereits ein Sammelkontingent.",
       "invalidAfterHoursRule": "Geben Sie eine gültige Regel für außerhalb der Geschäftszeiten ein.",
       "scheduleLoadFailed": "Geschäftszeitenpläne konnten nicht geladen werden.",
-      "scheduleRequired": "Wählen Sie einen Geschäftszeitenplan aus, bevor Sie diese Regel anwenden."
+      "scheduleRequired": "Wählen Sie einen Geschäftszeitenplan aus, bevor Sie diese Regel anwenden.",
+      "loadFailed": "Stundenkontingent-Pools konnten nicht geladen werden",
+      "generic": "Ein Fehler ist aufgetreten"
     }
   },
   "wizardBucketPools": {

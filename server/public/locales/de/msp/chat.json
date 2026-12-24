@@ -104,7 +104,12 @@
       "autoApprovalEnabled": "Automatische Genehmigung für {{method}}-Anfragen aktiviert.",
       "reviewAndApprove": "Überprüfen und genehmigen, sobald Sie bereit sind.",
       "completedNoDetails": "Die Aktion wurde ohne weitere Details abgeschlossen.",
-      "emDash": "—"
+      "emDash": "—",
+      "bundleTitle_one": "{{count}} schreibgeschützter Aufruf ausgeführt",
+      "bundleTitle_other": "{{count}} schreibgeschützte Aufrufe ausgeführt",
+      "bundleSummary_one": "{{count}} Such-/API-Aufruf",
+      "bundleSummary_other": "{{count}} Such-/API-Aufrufe",
+      "bundlePreview": "Alga hat automatisch schreibgeschützten Kontext gesammelt. Klappen Sie den Bereich auf, um jeden Aufruf zu prüfen."
     },
     "continuation": {
       "badge": "FORTSETZEN",
@@ -154,7 +159,16 @@
     "bundleMore": "+{{remaining}} weitere"
   },
   "mention": {
-    "noResultsFound": "Keine Ergebnisse gefunden"
+    "noResultsFound": "Keine Ergebnisse gefunden",
+    "categories": {
+      "ticket": "Tickets",
+      "client": "Kunden",
+      "contact": "Kontakte",
+      "project": "Projekte",
+      "asset": "Assets",
+      "user": "Benutzer"
+    },
+    "searching": "Suche..."
   },
   "aiCredits": {
     "indicatorTooltip": "{{credits}} KI-Credits verbleibend",

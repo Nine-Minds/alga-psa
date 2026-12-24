@@ -315,7 +315,10 @@
     "timeline": "Cronologia",
     "loadingTimeline": "Caricamento cronologia...",
     "bulkTagsSuccess_few": "Tag aggiunti a {{count}} attività",
-    "bulkTagsSuccess_many": "Tag aggiunti a {{count}} attività"
+    "bulkTagsSuccess_many": "Tag aggiunti a {{count}} attività",
+    "tasksLoadFailed": "Impossibile caricare le attività del progetto",
+    "checklistLabel": "Lista di controllo:",
+    "phasesLoadFailed": "Impossibile caricare le fasi del progetto"
   },
   "taskForm": {
     "addTitle": "Aggiungi attività",
@@ -1452,7 +1455,8 @@
     "onHold": "In attesa",
     "cancelled": "Annullato",
     "active": "Attivo",
-    "inactive": "Inattivo"
+    "inactive": "Inattivo",
+    "planning": "Pianificazione"
   },
   "messages": {
     "noProjects": "Nessun progetto trovato",
@@ -2259,5 +2263,7 @@
         "inventoryStock": "Hai bisogno dell'accesso all'inventario per vedere i livelli di stock."
       }
     }
-  }
+  },
+  "allOpenProjects": "Tutti i progetti aperti",
+  "allClosedProjects": "Tutti i progetti chiusi"
 }

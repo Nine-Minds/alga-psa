@@ -385,7 +385,8 @@
       },
       "errors": {
         "missingConfiguration": "Este servicio no tiene una configuración guardada que convertir. Actualiza la página e inténtalo de nuevo.",
-        "failed": "No se pudo cambiar la forma en que se mide este servicio."
+        "failed": "No se pudo cambiar la forma en que se mide este servicio.",
+        "boundaryLoadFailed": "No se pudo cargar la fecha de entrada en vigor."
       },
       "effectiveFrom": "Cambio de medición en vigor desde"
     },
@@ -1529,6 +1530,10 @@
     "prepaidBlock": {
       "setup": "Vender como bloque prepagado",
       "blockNeutral": "{{hours}} h / {{price}} (en la moneda del cliente)"
+    },
+    "recommendedServices": {
+      "title": "Servicios recomendados",
+      "unnamed": "Servicio sin nombre"
     }
   },
   "quickStart": {
@@ -2626,7 +2631,8 @@
     "diagnostics": {
       "title": "Notas de la simulación",
       "scheduleWithoutFixedFee": "{{period}}: la tarifa programada de {{rate}} no cambió nada en {{line}}. Un plan de precios reemplaza una cuota fija, y esta línea no tiene ninguna: sus servicios se facturan por unidad o son productos con precio individual.",
-      "scheduleWithoutService": "{{period}}: la tarifa programada de {{rate}} no cambió nada en {{line}}. La línea no tiene ningún servicio sobre el que facturar la cuota, por lo que no se factura nada a esa tarifa."
+      "scheduleWithoutService": "{{period}}: la tarifa programada de {{rate}} no cambió nada en {{line}}. La línea no tiene ningún servicio sobre el que facturar la cuota, por lo que no se factura nada a esa tarifa.",
+      "unnamedLine": "Línea de contrato"
     },
     "emptyScenario": {
       "description": "Este contrato no tiene líneas de contrato. Añada primero líneas de contrato y vuelva para simular.",
@@ -2684,6 +2690,16 @@
         "month_other": "{{count}} meses",
         "week_one": "{{count}} semana",
         "week_other": "{{count}} semanas"
+      },
+      "chargeTypes": {
+        "fixed": "Cargo fijo",
+        "hourly": "Cargo por hora",
+        "usage": "Cargo por uso",
+        "bucketOverage": "Cargo por excedente",
+        "product": "Cargo por producto",
+        "license": "Cargo por licencia",
+        "discount": "Descuento",
+        "adjustment": "Ajuste"
       }
     },
     "loadFailed": "No se pudo cargar el escenario del contrato.",
@@ -2849,7 +2865,9 @@
         "amount": "Importe",
         "rate": "Tarifa",
         "billingPeriod": "Período de facturación",
-        "timing": "Momento"
+        "timing": "Momento",
+        "minimum": "Mínimo",
+        "maximum": "Máximo"
       }
     },
     "timeline": {
@@ -2908,7 +2926,9 @@
       "catchAllExists": "Esta línea ya tiene una bolsa general.",
       "invalidAfterHoursRule": "Introduzca una regla válida fuera de horario.",
       "scheduleLoadFailed": "No se pudieron cargar los calendarios de horario laboral.",
-      "scheduleRequired": "Seleccione un calendario de horario laboral antes de aplicar esta regla."
+      "scheduleRequired": "Seleccione un calendario de horario laboral antes de aplicar esta regla.",
+      "loadFailed": "No se pudieron cargar los fondos de bolsas de horas",
+      "generic": "Se produjo un error"
     }
   },
   "wizardBucketPools": {

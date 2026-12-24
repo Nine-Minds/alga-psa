@@ -525,7 +525,8 @@
     "loading": "Cargando vista previa de la plantilla...",
     "errorPrefix": "Error:",
     "empty": "Seleccione una factura y una plantilla para obtener una vista previa.",
-    "frameTitle": "Vista previa de la factura"
+    "frameTitle": "Vista previa de la factura",
+    "renderFailed": "No se pudo renderizar la plantilla con Wasm."
   },
   "templateDesigner": {
     "propertyEditor": {
@@ -1115,7 +1116,8 @@
         "failed": "Fallidos",
         "returned": "Devueltos",
         "disputed": "En disputa",
-        "refunded": "Reembolsados"
+        "refunded": "Reembolsados",
+        "ariaLabel": "Filtros de estado de cobro"
       },
       "status": {
         "upcoming": "Próximo",
@@ -1143,6 +1145,10 @@
       "actions": {
         "refund": "Reembolsar",
         "withdraw": "Retirar"
+      },
+      "methods": {
+        "achDebit": "Débito ACH",
+        "card": "Tarjeta"
       }
     },
     "payouts": {
@@ -1198,14 +1204,24 @@
       "filters": {
         "open": "Abiertos",
         "resolved": "Resueltos",
-        "all": "Todos"
+        "all": "Todos",
+        "ariaLabel": "Filtros de estado de la cola de revisión"
       },
       "status": {
         "open": "Abierto",
         "resolved": "Resuelto"
       },
       "kinds": {
-        "all": "Todos los tipos de conflicto"
+        "all": "Todos los tipos de conflicto",
+        "currency": "Moneda no coincidente",
+        "identity": "Identidad no coincidente",
+        "balance": "Conflicto de saldo",
+        "overpayment": "Sobrepago",
+        "non_payable_invoice": "Factura no pagable",
+        "reversal_mismatch": "Reversión no coincidente",
+        "payout_failed": "Desembolso fallido",
+        "dispute_opened": "Disputa abierta",
+        "other": "Otro conflicto"
       }
     },
     "refund": {

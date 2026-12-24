@@ -86,7 +86,8 @@
       "valuePlaceholder": "Ange hemligt värde",
       "storedHint": "En lagrad hemlighet finns. Ange ett nytt värde för att rotera den."
     },
-    "selectOption": "Välj ett alternativ"
+    "selectOption": "Välj ett alternativ",
+    "generalCategory": "Allmänt"
   },
   "communityEdition": {
     "listUnavailable": "Tillägg är inte tillgängliga i den här utgåvan",
@@ -198,7 +199,9 @@
     "removeTitle": "Ta bort tillägg",
     "removeMessage": "Är du säker på att du vill ta bort det här tillägget? Åtgärden kan inte ångras.",
     "confirmRemove": "Ta bort",
-    "cancel": "Avbryt"
+    "cancel": "Avbryt",
+    "versionsLoadFailed": "Det gick inte att läsa in versionerna",
+    "loadDetailsFailed": "Det gick inte att läsa in tilläggets uppgifter"
   },
   "detailsModal": {
     "description": "Beskrivning",
@@ -373,7 +376,8 @@
     "reprovisionFailed": "Det gick inte att etablera på nytt",
     "manifestReadFailed": "Det gick inte att läsa manifestfilen",
     "invalidBundleExtension": "Filnamnet måste sluta med ”.tar.zst”: {{filename}}",
-    "bundleTooLarge": "Det här paketet är {{size}}. Den nuvarande gränsen är {{limit}} per paket."
+    "bundleTooLarge": "Det här paketet är {{size}}. Den nuvarande gränsen är {{limit}} per paket.",
+    "loadSchedulesFailed": "Det gick inte att läsa in tilläggets scheman"
   },
   "debug": {
     "scopeToOneInstall": "Begränsa till en installation",
