@@ -2,6 +2,7 @@ import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { BASELINE_REPORT, type NamedRecords } from './types';
 import { WORKSPACE_MAPPING } from './apply/workspaceMapping';
+import './unregisteredTables';
 
 /**
  * Whether a tenant may receive a whole-tenant import, table by table.
@@ -53,10 +54,13 @@ export const OWN_WORK_TABLES: Readonly<Record<string, OwnWork>> = {
   catalog_price_books: { area: 'price_books', name: 'name' },
   tenant_payment_terms: { area: 'payment_terms', name: 'name' },
   opportunities: { area: 'opportunities', name: 'title' },
-  sales_orders: { area: 'sales_orders' },
-  purchase_orders: { area: 'purchasing' },
-  vendor_bills: { area: 'purchasing' },
-  stock_movements: { area: 'stock' },
+  sales_orders: { area: 'sales_orders', name: 'so_number' },
+  purchase_orders: { area: 'purchase_orders', name: 'po_number' },
+  vendor_bills: { area: 'supplier_bills', name: 'bill_number' },
+  stock_movements: { area: 'inventory_movements' },
+  // Nothing moves until a count is approved, but a count that is open is somebody's work.
+  count_sessions: { area: 'inventory_counts' },
+  rma_cases: { area: 'returns', name: 'rma_number' },
   marketing_campaigns: { area: 'marketing', name: 'name' },
   service_request_submissions: { area: 'service_requests' },
 };
@@ -80,6 +84,11 @@ export const DEPENDENT_TABLES: readonly string[] = [
   'quote_items', 'quote_activities', 'quote_decisions', 'credit_allocations', 'recurring_service_periods',
   'hour_block_time_allocations', 'hour_block_service_scopes', 'hour_block_audit',
   'project_billing_configs', 'project_billing_schedule_entries', 'project_billing_cap_usage', 'project_phase_rate_overrides', 'ticket_fixed_fee_services',
+  // A unit, a transfer or a level that holds something was made by a movement.
+  'stock_units', 'stock_transfers', 'stock_transfer_lines', 'count_lines', 'rma_events',
+  'project_staging_lines', 'staging_containers', 'staging_container_members',
+  'purchase_order_lines', 'po_landed_costs', 'vendor_bill_lines', 'sales_order_lines', 'ticket_materials', 'project_materials',
+  'template_sections', 'layout_blocks', 'conditional_display_rules',
 ];
 
 /** Tables a new tenant may hold rows in: what creation and onboarding write, and settings an admin makes while getting ready. */
@@ -99,6 +108,9 @@ export const SETUP_TABLES: readonly string[] = [
   'kb_article_templates', 'checklist_templates', 'checklist_template_items', 'checklist_template_apply_rules', 'software_catalog',
   'workflow_definitions', 'workflow_definition_versions', 'workflow_form_definitions', 'workflow_form_schemas', 'workflow_task_definitions',
   'workflow_tasks', 'workflow_task_history',
+  // Vendors, stock locations, how products are stocked and sold as kits, and document layouts. An empty level is written with the settings.
+  'vendors', 'vendor_products', 'stock_locations', 'product_inventory_settings', 'kit_components', 'stock_levels',
+  'invoice_templates', 'invoice_template_assignments', 'quote_document_templates', 'quote_document_template_assignments',
 ];
 
 const SAMPLE_NAMES = 5;
@@ -197,6 +209,10 @@ const LISTED: ReadonlyArray<{ table: string; area: string; name: string }> = [
   { table: 'priorities', area: 'work_priorities', name: 'priority_name' },
   { table: 'categories', area: 'work_categories', name: 'category_name' },
   { table: 'roles', area: 'roles', name: 'role_name' },
+  { table: 'vendors', area: 'suppliers', name: 'vendor_name' },
+  { table: 'stock_locations', area: 'inventory_locations', name: 'name' },
+  { table: 'invoice_templates', area: 'invoice_layouts', name: 'name' },
+  { table: 'quote_document_templates', area: 'quote_layouts', name: 'name' },
 ];
 
 /** Ids this job restored or matched, whatever they were in the package. */

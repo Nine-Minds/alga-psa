@@ -353,6 +353,30 @@ describe('CSV bundle money columns', () => {
     } finally { await bundle.dispose(); }
   });
 
+  it('writes stock, orders and bills in their own currency, or the one of their order or bill', async () => {
+    const identity = { source_record_id: 'x', external_identifier_namespace: 'alga:t' };
+    const bundle = await writeCsvBundle({ attachments: [], includeFiles: false, manifest, rows: { ...baseRows(),
+      suppliers: [{ ...identity, package_record_id: 'vendor', name: 'Distributor' }],
+      supplier_bills: [{ ...identity, package_record_id: 'bill', supplier_package_record_id: 'vendor', number: 'B-1', currency_code: 'JPY', total_minor: 7000 }],
+      supplier_bill_lines: [{ ...identity, package_record_id: 'bill-line', bill_package_record_id: 'bill', quantity: 2, unit_cost_minor: 3500, amount_minor: 7000 }],
+      sales_orders: [{ ...identity, package_record_id: 'order', organization_package_record_id: 'org-1', number: 'SO-1', currency_code: 'USD' }],
+      sales_order_lines: [{ ...identity, package_record_id: 'order-line', sales_order_package_record_id: 'order', unit_price_minor: 9900, cost_minor: 5120 }],
+      inventory_movements: [{ ...identity, package_record_id: 'movement', kind: 'consume', quantity: 1, cost_of_goods_minor: 5120, currency_code: 'EUR' }],
+      ticket_materials: [{ ...identity, package_record_id: 'material', quantity: 1, rate_minor: 400, currency_code: 'USD', billed: 0 }] } as unknown as AmpPackageRows });
+    const read: Record<string, string[][]> = {};
+    try {
+      for (const [entity, column, value] of [
+        ['supplier_bills', 'total', '7000'], ['supplier_bills', 'supplier_name', 'Distributor'], ['supplier_bill_lines', 'amount', '7000'], ['sales_order_lines', 'unit_price', '99.00'],
+        ['sales_order_lines', 'cost_minor', '5120'], ['inventory_movements', 'cost_of_goods', '51.20'], ['ticket_materials', 'rate', '4.00'],
+      ]) {
+        const [header, record] = read[entity] ??= parseCsv(await entryText(bundle.path, `${entity}.csv`));
+        expect(record[header.indexOf(column)], `${entity}.${column}`).toBe(value);
+        // The product's cost currency is not in the line, so no amount is made up for it.
+        expect(header).not.toContain('cost');
+      }
+    } finally { await bundle.dispose(); }
+  });
+
   // The decimal column divides by the currency's own exponent, so JPY is not
   // silently reported as a hundredth of itself.
   // A discount or operator credit is stored as a negative amount, and the

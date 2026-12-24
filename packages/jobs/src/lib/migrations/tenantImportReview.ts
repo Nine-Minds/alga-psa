@@ -4,6 +4,7 @@ import { tenantDb } from '@alga-psa/db';
 import { AmpSqliteReader } from '@alga-psa/migration-sdk';
 import { AMP_ENTITY_TABLES, type AmpEntityType } from '@alga-psa/migration-spec';
 import { findOwnWork, receivedSources } from './tenantImportFreshness';
+import { findReplacements } from './tenantImportReplacements';
 import { changedOnArrival, sortedGaps } from './transferBlockers';
 import { preflightWorkspaceTransfer } from './workspaceTransferPreflight';
 import { REVIEW_REPORT, type NamedRecords, type ReviewedRole, type TenantImportReview } from './types';
@@ -49,7 +50,11 @@ export async function reviewTenantImport(knex: Knex, tenant: string, input: {
     rolesChanging: [],
   };
   if (review.state === 'ready') Object.assign(review, await comparePeopleAndNames(knex, tenant, input.packagePath));
-  return { ...review, fingerprint: createHash('sha256').update(JSON.stringify(review)).digest('hex') };
+  return withFingerprint(review);
+}
+
+export function withFingerprint(review: Omit<TenantImportReview, 'fingerprint'>): TenantImportReview {
+  return { ...review, fingerprint: createHash('sha256').update(JSON.stringify({ ...review, fingerprint: undefined })).digest('hex') };
 }
 
 /** An earlier import brought records of the same source; see `receivedSources`. */
@@ -69,7 +74,7 @@ async function comesFromReceivedSource(knex: Knex, tenant: string, packagePath: 
 }
 
 async function comparePeopleAndNames(knex: Knex, tenant: string, packagePath: string):
-Promise<Pick<TenantImportReview, 'people' | 'duplicates' | 'rolesChanging'>> {
+Promise<Pick<TenantImportReview, 'people' | 'duplicates' | 'replaces' | 'rolesChanging'>> {
   const own = tenantDb(knex, tenant);
   const reader = new AmpSqliteReader(packagePath);
   try {
@@ -86,12 +91,16 @@ Promise<Pick<TenantImportReview, 'people' | 'duplicates' | 'rolesChanging'>> {
       if (email && person.principal_type === 'internal' && person.inactive !== 1) internal.push(email);
     }
 
+    const replaces = await findReplacements(knex, tenant, rows);
+    const becomesOne = new Set(replaces?.records.map(({ entity, packageRecordId }) => `${entity}:${packageRecordId}`));
     const duplicates: NamedRecords[] = [];
     for (const [entity, table, column, name] of [
       ['organizations', 'clients', 'client_name', (row: Record<string, unknown>) => row.name],
       ['contacts', 'contacts', 'full_name', (row: Record<string, unknown>) => [row.first_name, row.last_name].filter(Boolean).join(' ')],
       ['services', 'service_catalog', 'service_name', (row: Record<string, unknown>) => row.name],
       ['teams', 'teams', 'team_name', (row: Record<string, unknown>) => row.name],
+      ['invoice_layouts', 'invoice_templates', 'name', (row: Record<string, unknown>) => row.name],
+      ['quote_layouts', 'quote_document_templates', 'name', (row: Record<string, unknown>) => row.name],
     ] as const) {
       const here = new Set((await own.table(table).pluck(column)).map(folded).filter(Boolean));
       if (!here.size) continue;
@@ -101,7 +110,7 @@ Promise<Pick<TenantImportReview, 'people' | 'duplicates' | 'rolesChanging'>> {
       let count = 0;
       for (const row of rows(entity)) {
         const packaged = name(row);
-        if (!here.has(folded(packaged))) continue;
+        if (!here.has(folded(packaged)) || becomesOne.has(`${entity}:${row.package_record_id}`)) continue;
         count += 1;
         if (names.size < NAMED) names.add(String(packaged));
       }
@@ -111,6 +120,7 @@ Promise<Pick<TenantImportReview, 'people' | 'duplicates' | 'rolesChanging'>> {
     return {
       people: { arriving, matched, activeElsewhere: await activeInAnotherTenant(knex, tenant, internal) },
       duplicates,
+      ...(replaces ? { replaces } : {}),
       rolesChanging: await rolesChanging(knex, tenant, rows),
     };
   } finally {

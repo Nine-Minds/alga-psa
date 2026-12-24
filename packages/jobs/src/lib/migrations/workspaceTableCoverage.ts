@@ -1,10 +1,11 @@
 import logger from '@alga-psa/core/logger';
 import type { Knex } from 'knex';
-import { registerTenantTables, tenantDb } from '@alga-psa/db';
+import { tenantDb } from '@alga-psa/db';
 import { AMP_BILLING_TABLES, type AmpEntityType, type AmpWorkspaceEntity } from '@alga-psa/migration-spec';
 import { WORKSPACE_MAPPING } from './apply/workspaceMapping';
-import { ACCEPTABLE_AREAS, BLOCKING_AREAS, UNCARRIED_DETAIL_LABELS, type BillingDetail, type UncarriedDetail } from './uncarriedRecords';
+import { ACCEPTABLE_AREAS, BLOCKING_AREAS, RECORD_AREAS, UNCARRIED_DETAIL_LABELS, type BillingDetail, type UncarriedDetail } from './uncarriedRecords';
 import { notCarriedId } from './transferBlockers';
+import './unregisteredTables';
 import type { WorkspaceExclude } from './workspaceExport';
 
 /** Tax rules without a tenant column of their own: the tenant is the rate's. They are absent from the tenant table manifest. */
@@ -12,15 +13,6 @@ export const UNCARRIED_PARENT_SCOPED_TABLES: Readonly<Record<string, string>> = 
   tax_holidays: 'tax_rate_id',
   tax_rate_thresholds: 'tax_rate_id',
   composite_tax_mappings: 'composite_tax_id',
-};
-
-// Their own modules query these without tenantDb, so the shared registry lacks them.
-registerTenantTables(Object.fromEntries(['vendor_bills', 'vendor_bill_lines', 'staging_containers', 'staging_container_members',
-  'document_templates', 'document_template_assignments'].map(table => [table, { scope: 'tenant' as const }])));
-
-/** Billing columns on records whose other fields do travel, and that have no AMP field. */
-const UNCARRIED_BILLING_COLUMNS: Readonly<Record<string, { table: string; columns: readonly string[] }>> = {
-  organizations: { table: 'clients', columns: ['invoice_template_id'] },
 };
 
 /** A row the product writes for every tenant is not this tenant's own data. */
@@ -57,7 +49,7 @@ export const UNCARRIED_DETAILS: Partial<Record<AmpEntityType, { table: string; d
   } },
   ticket_comments: { table: 'comments', details: { resolution: ['is_resolution'], scheduled_publication: ['publish_state'] } },
   assets: { table: 'assets', details: {
-    purchase: ['purchase_cost', 'order_number', 'vendor_id', 'service_id'],
+    purchase: ['purchase_cost', 'order_number'],
     holder: ['ownership', 'holder_id', 'last_audited_at', 'requestable'], additional_fields: ['location'],
   } },
   people: { table: 'users', details: { profile: ['reports_to', 'phone_extension', 'date_of_birth', 'rate'] } },
@@ -96,6 +88,9 @@ export const UNCARRIED_DETAILS: Partial<Record<AmpEntityType, { table: string; d
   billing_profiles: { table: 'client_billing_profiles', details: { settings: ['no_invoice_copies'] } },
   // Opportunities stay at the source, and so does a quote's link to one.
   quotes: { table: 'quotes', details: { opportunity: ['opportunity_id'] } },
+  // Check-outs, loans and the custody of an asset stay at the source; what they did to the stock travels.
+  inventory_movements: { table: 'stock_movements', details: { check_out: ['source_doc_id'] } },
+  returns: { table: 'rma_cases', details: { check_out: ['custody_id'] } },
   // How a generated PDF was rendered. The file itself travels.
   documents: { table: 'documents', details: { additional_fields: ['source_template_id', 'source_template_version', 'rendered_locale'] } },
   document_links: { table: 'document_associations', details: { settings: ['is_entity_logo', 'entity_logo_variant'] } },
@@ -111,17 +106,19 @@ export const UNCARRIED_DETAILS: Partial<Record<AmpEntityType, { table: string; d
 };
 
 /** Columns part of which travels: only what is left of one counts. */
-const REMAINDERS: Readonly<Record<string, string>> = {
+export const REMAINDERS: Readonly<Record<string, string>> = {
   'comments.publish_state': "publish_state = 'scheduled'",
   'clients.properties': "jsonb_strip_nulls(properties::jsonb - 'phone') not in ('{}'::jsonb, 'null'::jsonb)",
   // Tickets and project tasks are linked by an AMP reference; an ad-hoc entry has nothing to link.
   'schedule_entries.work_item_type': "work_item_id is not null and lower(work_item_type) not in ('ticket', 'project_task', 'project task', 'ad_hoc')",
+  // Every other origin is an AMP reference.
+  'stock_movements.source_doc_id': "source_doc_id is not null and source_doc_type in ('checkout', 'loan')",
   'tickets.attributes': "jsonb_strip_nulls(attributes::jsonb - 'description' - 'source_category') not in ('{}'::jsonb, 'null'::jsonb)",
 };
 
 /** Declarations the operator's preflight accepts when its operator does; it refuses any other omission. */
 export const ACCEPTABLE_EXCLUSIONS: ReadonlySet<string> = new Set([
-  ...Object.keys(ACCEPTABLE_AREAS).map(area => notCarriedId('records', area)),
+  ...[...RECORD_AREAS].map(area => notCarriedId('records', area)),
   ...Object.keys(UNCARRIED_DETAILS).map(entity => notCarriedId('details', entity)),
   // Folders whose record is gone or stays behind.
   notCarriedId('records', 'document_folders'),
@@ -144,23 +141,16 @@ const COLUMNS_LEFT_BEHIND: Readonly<Record<string, readonly string[]>> = {
   usage_records: ['request_id'],
   // The emailed link that was used; its token is never exported.
   quote_decisions: ['link_id'],
-  // Product rows are declared as a whole by the product catalog exclusion.
-  services: ['item_kind'],
 };
 
 /** The name an admin knows an uncarried billing column by. The database suite fails when a column has none. */
 export const BILLING_DETAIL_OF: Readonly<Record<string, BillingDetail>> = {
-  invoice_template_id: 'billing_layout', template_id: 'billing_layout',
   template_contract_id: 'contract_template',
   refund_origin_leg_id: 'refund_origin',
   issuance_id: 'prepaid_origin', replenishment_bucket_usage_id: 'prepaid_origin',
   effective_pricing: 'pricing_snapshot',
   adjustment_source_id: 'adjustment_source',
-  so_line_id: 'sales_order_line',
   custom_fields: 'custom_field_values',
-  image_document_id: 'line_images', image_file_id: 'line_images', image_hidden: 'line_images',
-  vendor: 'catalog_information', manufacturer: 'catalog_information', product_category: 'catalog_information', barcode: 'catalog_information',
-  is_license: 'catalog_information', license_term: 'catalog_information', license_billing_cadence: 'catalog_information',
 };
 
 /** Columns of a carried billing record that have no AMP field, are not left behind on purpose and are not an acceptable detail. */
@@ -193,9 +183,6 @@ export async function declareUncarriedData(trx: Knex.Transaction, tenant: string
     exclude('deferred', `${label}: this format does not carry these records, which prevents a complete transfer.`,
       { code: area === 'usage_totals' ? 'USAGE_HISTORY_UNSUPPORTED' : 'FINANCIAL_HISTORY_UNSUPPORTED', entity: area });
   }
-  for (const [entity, { table, columns }] of Object.entries(UNCARRIED_BILLING_COLUMNS)) {
-    await declareBillingColumns(entity, table, columns);
-  }
   for (const entity of [...AMP_BILLING_TABLES, 'services', 'time_records'] as AmpWorkspaceEntity[]) {
     const { table } = WORKSPACE_MAPPING[entity];
     if (await trx.schema.hasTable(table)) await declareBillingColumns(entity, table, uncarriedBillingColumns(entity, Object.keys(await trx(table).columnInfo())));
@@ -227,8 +214,6 @@ export async function declareUncarriedData(trx: Knex.Transaction, tenant: string
     const columns = wanted.filter(column => info[column]);
     if (!columns.length) return [];
     const query = own.table(table);
-    // A product's own fields stay behind with the product, which is declared once.
-    if (entity === 'services') query.where({ item_kind: 'service' });
     // A deleted comment is not exported, so nothing of it is missing.
     if (entity === 'ticket_comments') query.whereNull('deleted_at');
     const row = await query.select(columns.map((column, index) => {

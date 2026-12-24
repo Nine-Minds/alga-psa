@@ -11,7 +11,7 @@ import {
 } from '@/components/settings/migrations/migrationUi';
 import type { TenantExportFailureCode } from '@/lib/migrations/types';
 import { AMP_ENTITY_REFERENCES } from '@alga-psa/migration-spec';
-import { ACCEPTABLE_AREAS, BLOCKING_AREAS, UNCARRIED_DETAIL_LABELS } from '@alga-psa/jobs/lib/migrations/uncarriedRecords';
+import { UNCARRIED_AREAS, UNCARRIED_DETAIL_LABELS } from '@alga-psa/jobs/lib/migrations/uncarriedRecords';
 import englishSettings from '../../../../public/locales/en/msp/settings.json';
 
 const note = (overrides: Partial<WorkspaceExclusionNote> & Pick<WorkspaceExclusionNote, 'packageRecordId' | 'code'>): WorkspaceExclusionNote => ({
@@ -115,6 +115,10 @@ describe('the sentence an admin reads', () => {
     expect(say('FINANCIAL_HISTORY_UNSUPPORTED', 'quotes')).toBe('Quotes: the records travel, but some of their billing details do not. Those details stay in the exported workspace.');
     // An export made before areas existed stored the table.
     expect(say('FINANCIAL_HISTORY_UNSUPPORTED', 'sales_order_lines')).toMatch(/^Sales orders: /);
+    // An area of an older export can have the name of a record type of this one.
+    expect(say('RECORDS_NOT_CARRIED', 'suppliers')).toMatch(/^Vendors and stock locations: /);
+    expect(say('PARENT_UNAVAILABLE', 'suppliers')).toMatch(/^Vendors: /);
+    expect(say('FINANCIAL_HISTORY_UNSUPPORTED', 'purchase_orders', 'record_links')).toBe('Purchase orders: the records travel without these details: some links to other records.');
   });
 
   // Every locale, because a sentence that still interpolates the column shows it only there.
@@ -141,7 +145,7 @@ describe('the sentence an admin reads', () => {
   });
 
   it('has copy for every area and detail', () => {
-    const labels = Object.fromEntries([...Object.entries(BLOCKING_AREAS), ...Object.entries(ACCEPTABLE_AREAS)].map(([key, area]) => [key, area.label]));
+    const labels = Object.fromEntries([...Object.entries(UNCARRIED_AREAS)].map(([key, area]) => [key, area.label]));
     expect(englishSettings.importExport.export.uncarriedAreas).toEqual(labels);
     expect(englishSettings.importExport.export.uncarriedDetails).toEqual(UNCARRIED_DETAIL_LABELS);
   });
