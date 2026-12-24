@@ -1373,7 +1373,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
         } else if (interruptedPaidRead) {
           const status = scenario.split(' ')[1];
           const repeatedRead = scenario.includes('Checkout twice');
-          const receiptOnly = scenario.includes('receipt-only intent');
+          const receiptOnly = scenario.includes('receipt-only');
           const beforeProvider = scenario.includes('before provider');
           const liveOwner = scenario.includes('with live owner');
           const conflictingHistory = scenario.includes('with conflicting history');
@@ -1469,7 +1469,8 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
             await expectDelayed();
           };
 
-          if (observationId && scenario.includes('moved during history')) {
+          if (scenario.includes('moved during history')) {
+            expect(observationId).toBeDefined();
             history.mockImplementationOnce(async () => {
               await observations().where({ event_id: observationId }).update({
                 event_data: db.raw("jsonb_set(event_data, '{data,object,id}', to_jsonb(?::text))", [`${sessionId}_other`]),
