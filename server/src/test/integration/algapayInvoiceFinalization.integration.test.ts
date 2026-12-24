@@ -2142,6 +2142,118 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       }
     });
 
+    it.each([
+      { interruption: 'reservation', conflictingHistory: false },
+      { interruption: 'marker acknowledgement', conflictingHistory: false },
+      { interruption: 'marker acknowledgement', conflictingHistory: true },
+    ] as const)('T022 recovers an interrupted paid Checkout read at $interruption (conflicting history $conflictingHistory)', async ({
+      interruption, conflictingHistory,
+    }) => {
+      vi.stubEnv('EDITION', 'enterprise');
+      const tenant = await createTenant(db, 'Interrupted paid Checkout read');
+      const { remoteConnectionId } = await connectTenant(tenant);
+      const { invoiceId } = await seedCreditInvoice(tenant);
+      await db.transaction((trx) => finalizeInvoiceWithKnex(invoiceId, trx, tenant, null));
+      await db('payment_provider_configs').insert({ tenant, provider_type: 'stripe', is_enabled: true });
+      const { externalLinkId, link } = await seedCheckout(tenant, invoiceId, 'completed');
+      await link().update({
+        amount: 15_000, completed_at: new Date(),
+        metadata: { expire_state: 'confirmed', payment_intent: 'pi_original' },
+      });
+
+      const { PaymentService } = await import('../../../../ee/server/src/lib/payments/PaymentService');
+      const { StripePaymentProvider } = await import('../../../../ee/server/src/lib/payments/StripePaymentProvider');
+      const service = await PaymentService.create(tenant);
+      const customer = 'cus_paid_checkout';
+      const created = 1_750_000_000;
+      const intent = { id: 'pi_original', amount: 15_000, status: 'succeeded', currency: 'usd', customer, created: created + 100 };
+      const competing = { ...intent, id: 'pi_competing' };
+      const session = {
+        id: externalLinkId, customer: { id: customer }, mode: 'payment', status: 'complete',
+        payment_status: 'paid', amount_total: 15_000, currency: 'usd', payment_intent: intent,
+        created, expires_at: created + 600, metadata: { tenant_id: tenant, invoice_id: invoiceId },
+      };
+      const history = vi.fn().mockImplementation(async ({ starting_after }) => starting_after
+        ? { data: [competing], has_more: false }
+        : { data: [intent], has_more: conflictingHistory });
+      const retrieve = vi.fn().mockResolvedValue(session);
+      const associations = vi.fn().mockImplementation(async ({ payment_intent }) => ({
+        data: [{ ...session, customer, payment_intent }], has_more: false,
+      }));
+      const adapter = new StripePaymentProvider(tenant);
+      Object.assign(adapter, { stripe: {
+        checkout: { sessions: { retrieve, list: associations } },
+        paymentIntents: { list: history },
+      } });
+      directPayment.linkStatus.mockImplementation(adapter.getPaymentLinkStatus.bind(adapter));
+      directPayment.verifiedUnused.mockImplementation(adapter.getVerifiedUnusedCheckout.bind(adapter));
+
+      const observed = () => db('payment_webhook_events').where({
+        tenant, invoice_id: invoiceId, event_type: 'psa.checkout.credit_recovery_read',
+      });
+      const deliver = () => service.getInvoicePaymentStatus(invoiceId).catch((error: Error) => error.message);
+      expect(await interruptStripeCheckoutRead((service as unknown as { knex: Knex }).knex, deliver, interruption))
+        .toContain('interrupted Checkout read');
+      expect(retrieve).not.toHaveBeenCalled();
+      const interrupted = await observed().where({ processed: false }).first();
+      if (interruption === 'marker acknowledgement') {
+        expect(interrupted).toMatchObject({ processing_status: 'processing' });
+      } else {
+        expect(interrupted).toBeUndefined();
+      }
+
+      featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+      await postCheckout(tenant, invoiceId, externalLinkId, intent.id, 15_000);
+      const sync = async () => {
+        host.clock.advance(60_001);
+        await makeEngine().runTenantSync(tenant);
+      };
+      const expectHeld = async () => {
+        expect(await db('algapay_command_outbox').where({ tenant }).first())
+          .toMatchObject({ status: 'held_for_credit', payload: expect.not.objectContaining({ amount: expect.anything() }) });
+        expect(await resolveInitialInvoiceEmailBalance(db, tenant, invoiceId)).toMatchObject({ held: true });
+        expect(await readRequests(remoteConnectionId)).toEqual([]);
+        expect(await db('credit_allocations').where({ tenant, invoice_id: invoiceId })).toHaveLength(0);
+      };
+
+      if (interruption === 'marker acknowledgement') {
+        // A paid snapshot and matching posting are insufficient if Stripe's
+        // history cannot positively associate the posted intent with this session.
+        history.mockResolvedValueOnce({ data: [], has_more: false });
+        await sync();
+        await expectHeld();
+        expect(await observed().where({ event_id: interrupted.event_id }).first())
+          .toMatchObject({ processed: false, processing_status: 'processing' });
+      }
+      await sync();
+      if (interrupted) {
+        expect(await observed().where({ event_id: interrupted.event_id }).first())
+          .toMatchObject({ processed: false, processing_status: 'failed' });
+      }
+      if (conflictingHistory) {
+        expect(history).toHaveBeenCalledWith(expect.objectContaining({ starting_after: intent.id }));
+        expect(associations).toHaveBeenCalledWith({ payment_intent: competing.id, limit: 1 });
+        expect(await observed().where({ processed: true }).whereRaw(
+          "event_data #>> '{data,object,payment_intent}' = ?", [competing.id],
+        ).first()).toBeDefined();
+        await sync();
+        await expectHeld();
+        await postCheckout(tenant, invoiceId, externalLinkId, competing.id, 15_000);
+      } else if (interruption === 'reservation') {
+        expect(history).not.toHaveBeenCalled();
+      } else {
+        expect(associations).toHaveBeenCalledExactlyOnceWith({ payment_intent: intent.id, limit: 1 });
+      }
+
+      await sync();
+      await sync();
+      const amount = conflictingHistory ? 15_000 : 30_000;
+      expect(await readRequests(remoteConnectionId)).toEqual([expect.objectContaining({ amount })]);
+      expect(await db('credit_allocations').where({ tenant, invoice_id: invoiceId })).toHaveLength(1);
+      expect(await resolveInitialInvoiceEmailBalance(db, tenant, invoiceId))
+        .toMatchObject({ held: false, balanceDueMinor: amount });
+    });
+
     it.each([0, 15_000, 50_000])('T022 reserves and journals the completed creation follow-up before a failed link write (posting %s)', async (posted) => {
       vi.stubEnv('EDITION', 'enterprise');
       const tenant = await createTenant(db, 'Interrupted creation follow-up');

@@ -576,6 +576,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     'active completed unpaid Checkout with receipt fallback then paid',
     'legacy completed unpaid Checkout with receipt fallback',
     'legacy completed unpaid Checkout with receipt fallback then paid',
+    'interrupted completed paid Checkout then paid',
     'legacy abandoned read', 'active abandoned read',
     'legacy abandoned read with pending completion', 'active abandoned read with pending completion',
     'interrupted provider expiration then canceled', 'interrupted provider expiration then paid',
@@ -628,6 +629,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     const liveRead = scenario.includes('live Checkout read');
     const conflictingCompletion = scenario.endsWith('conflicting completion');
     const completedUnpaid = scenario.includes('completed unpaid Checkout');
+    const interruptedPaidRead = scenario.startsWith('interrupted completed paid Checkout');
     const receiptFallback = scenario.includes('receipt fallback');
     const abandonedRead = scenario.includes('abandoned read');
     const pendingCompletion = scenario.endsWith('pending completion');
@@ -746,7 +748,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     })]);
     expect((await getMonitoredHistory()).html).toContain(delayText);
 
-    if (legacy || abandonedRead || liveRead || completedUnpaid || interruptedExpiration || beforeExpirationIO || activeDeliveryHold || creationLookup || signedExpiration) {
+    if (legacy || abandonedRead || liveRead || completedUnpaid || interruptedPaidRead || interruptedExpiration || beforeExpirationIO || activeDeliveryHold || creationLookup || signedExpiration) {
       vi.stubEnv('EDITION', 'enterprise');
       try {
         const migration = await import('../../../../ee/server/migrations/20251124120000_create_payment_provider_tables.cjs');
@@ -1357,6 +1359,56 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
           await syncDue();
           expect(await link()).toMatchObject({ status: paid ? 'completed' : 'expired', external_link_id: sessionId });
           if (activeDeliveryHold) expect(await requests()).toEqual([]);
+        } else if (interruptedPaidRead) {
+          await db('invoice_payment_links').where({ tenant, link_id: linkId }).update({
+            status: 'completed', completed_at: new Date(),
+            metadata: { expire_state: 'confirmed', payment_intent: intentId },
+          });
+          const { StripePaymentProvider } = await import('../../../../ee/server/src/lib/payments/StripePaymentProvider');
+          const customer = 'cus_t022_completed_delivery';
+          const created = Math.floor(host.clock.now().getTime() / 1000) - 3600;
+          const intent = { id: intentId, amount: paid, status: 'succeeded', currency: 'usd', customer };
+          const session = {
+            id: sessionId, mode: 'payment', status: 'complete', payment_status: 'paid', payment_intent: intent,
+            amount_total: paid, currency: 'usd', customer: { id: customer }, metadata: checkoutMetadata,
+            created, expires_at: created + 1800,
+          };
+          const retrieve = vi.fn().mockResolvedValue(session);
+          const associations = vi.fn().mockResolvedValue({
+            data: [{ ...session, customer, payment_intent: intentId }], has_more: false,
+          });
+          const history = vi.fn().mockResolvedValue({ data: [intent], has_more: false })
+            .mockResolvedValueOnce({ data: [], has_more: false });
+          const adapter = new StripePaymentProvider(tenant);
+          Object.assign(adapter, { stripe: {
+            checkout: { sessions: { retrieve, list: associations } }, paymentIntents: { list: history },
+          } });
+          stripe.lookup.mockImplementation(adapter.getPaymentLinkStatus.bind(adapter));
+          stripe.verifiedUnused.mockImplementation(adapter.getVerifiedUnusedCheckout.bind(adapter));
+
+          featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, true);
+          const service = await PaymentService.create(tenant);
+          const { knex: receiptKnex } = service as unknown as { knex: Knex };
+          const readStatus = () => service.getInvoicePaymentStatus(invoiceId).catch((error: Error) => error.message);
+          expect(await interruptStripeCheckoutRead(receiptKnex, readStatus, 'marker acknowledgement'))
+            .toContain('interrupted Checkout read');
+          expect(retrieve).not.toHaveBeenCalled();
+          const receipts = () => db('payment_webhook_events').where({
+            tenant, invoice_id: invoiceId, event_type: 'psa.checkout.credit_recovery_read', processed: false,
+          });
+          expect(await receipts()).toMatchObject([{ processing_status: 'processing' }]);
+
+          featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+          expect(await service.processWebhookEvent({
+            eventId: `evt_${intentId}`, eventType: 'payment_intent.succeeded', provider: 'stripe',
+            payload: {}, invoiceId, paymentIntentId: intentId, amount: paid, currency: 'USD', status: 'succeeded',
+          })).toMatchObject({ paymentRecorded: true });
+          await syncDue();
+          await expectDelayed();
+          expect(await receipts()).toMatchObject([{ processing_status: 'processing' }]);
+          await syncDue();
+          expect(await receipts()).toMatchObject([{ processing_status: 'failed' }]);
+          expect(associations).toHaveBeenCalledExactlyOnceWith({ payment_intent: intentId, limit: 1 });
         } else if (liveRead || completedUnpaid) {
           // Exercise active recovery with the flag on and legacy recovery
           // after the flag has been rolled back.
@@ -1667,7 +1719,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
         await InvoiceEmailHandler.handle('pg-t022-batch', job);
         await InvoiceEmailHandler.handle('pg-t022-batch', job);
         const balance = Math.max(0, 45_000 - paid);
-        if (abandonedRead || liveRead || completedUnpaid) {
+        if (abandonedRead || liveRead || completedUnpaid || interruptedPaidRead) {
           const allocations = await db('credit_allocations').where({ tenant, invoice_id: invoiceId });
           expect(allocations.map((entry) => Number(entry.amount))).toEqual([5_000]);
           const payments = await db('invoice_payments').where({ tenant, invoice_id: invoiceId });

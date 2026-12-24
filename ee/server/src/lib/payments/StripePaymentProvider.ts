@@ -113,7 +113,8 @@ export class StripeCheckoutExpirationUnconfirmedError extends Error {
   }
 }
 
-type CheckoutIntentCapture = (session: Stripe.Checkout.Session, exactHistoryMatch?: boolean) => Promise<void>;
+type CheckoutIntentCapture = (session: Stripe.Checkout.Session, exactHistoryMatch?: boolean) => Promise<void | false>;
+type PaidCheckoutReference = Pick<PaymentDetails, 'paymentId' | 'amount' | 'currency'>;
 
 export class StripePaymentProvider implements PaymentProvider {
   readonly providerType = 'stripe';
@@ -877,13 +878,14 @@ export class StripePaymentProvider implements PaymentProvider {
     };
   }
 
-  /** Corroborates unused closure against the complete customer payment history. */
+  /** Corroborate closure against complete customer history when resolving an interrupted read. */
   async getVerifiedUnusedCheckout(
     externalLinkId: string,
     capture?: CheckoutIntentCapture,
     onHistoryExhausted?: () => void,
+    paidReference?: PaidCheckoutReference,
   ): Promise<PaymentDetails | null> {
-    return this.readCheckoutStatus(externalLinkId, true, capture, onHistoryExhausted);
+    return this.readCheckoutStatus(externalLinkId, true, capture, onHistoryExhausted, paidReference);
   }
 
   async getProtectedCheckoutStatus(
@@ -897,6 +899,7 @@ export class StripePaymentProvider implements PaymentProvider {
     stripe: Stripe, session: Stripe.Checkout.Session, customer: string,
     capture?: CheckoutIntentCapture,
     onHistoryExhausted?: () => void,
+    paidReference?: PaidCheckoutReference,
   ): Promise<Stripe.Checkout.Session | null> {
     // Stripe timestamps have second precision. Include both boundaries so a
     // payment at expiry cannot be missed, but later invoices cannot block recovery.
@@ -907,6 +910,7 @@ export class StripePaymentProvider implements PaymentProvider {
     let cursor: string | undefined;
     let associated: Stripe.Checkout.Session | undefined;
     let conflict = false;
+    let paidReferenceFound = false;
     for (;;) {
       const page: Stripe.ApiList<Stripe.PaymentIntent> = await stripe.paymentIntents.list({
         customer, created, limit: 100, ...(cursor ? { starting_after: cursor } : {}),
@@ -926,8 +930,14 @@ export class StripePaymentProvider implements PaymentProvider {
           const observed = { ...other, payment_intent: intent };
           const exact = unique && other.mode === 'payment' && Boolean(other.status && other.payment_status &&
             intent.status && Number.isSafeInteger(intent.amount) && intent.currency);
-          await capture?.(observed, exact);
-          if (!exact) return null;
+          const captured = await capture?.(observed, exact);
+          if (!exact || (paidReference && captured === false)) return null;
+          if (paidReference && intent.id === paidReference.paymentId) {
+            if (other.status !== 'complete' || other.payment_status !== 'paid' ||
+                intent.status !== 'succeeded' || intent.amount !== paidReference.amount ||
+                intent.currency.toUpperCase() !== paidReference.currency) return null;
+            paidReferenceFound = true;
+          }
           if (associated) conflict = true;
           associated = observed;
         }
@@ -936,6 +946,7 @@ export class StripePaymentProvider implements PaymentProvider {
         cursor = intent.id;
       }
       if (!page.has_more) {
+        if (paidReference && !paidReferenceFound) return null;
         onHistoryExhausted?.();
         return conflict ? null : associated ?? session;
       }
@@ -949,14 +960,16 @@ export class StripePaymentProvider implements PaymentProvider {
 
   private async readCheckoutStatus(
     externalLinkId: string,
-    verifyUnused: boolean,
+    verifyClosure: boolean,
     capture?: CheckoutIntentCapture,
     onHistoryExhausted?: () => void,
+    paidReference?: PaidCheckoutReference,
   ): Promise<PaymentDetails | null> {
+    if (paidReference && !capture) return null;
     let captureFailed = false;
     const journal = capture && (async (session: Stripe.Checkout.Session, exactHistoryMatch?: boolean) => {
       try {
-        await capture(session, exactHistoryMatch);
+        return await capture(session, exactHistoryMatch);
       } catch (error) {
         captureFailed = true;
         throw error;
@@ -966,15 +979,15 @@ export class StripePaymentProvider implements PaymentProvider {
 
     try {
       let session: Stripe.Checkout.Session = await stripe.checkout.sessions.retrieve(externalLinkId, {
-        expand: verifyUnused ? ['payment_intent', 'customer'] : ['payment_intent'],
+        expand: verifyClosure ? ['payment_intent', 'customer'] : ['payment_intent'],
       });
-      if ((capture || verifyUnused) && session.id !== externalLinkId) return null;
-      if ((capture || verifyUnused) && session.mode && session.mode !== 'payment') {
+      if ((capture || verifyClosure) && session.id !== externalLinkId) return null;
+      if ((capture || verifyClosure) && session.mode && session.mode !== 'payment') {
         await journal?.(session);
         return null;
       }
       const intent = session.payment_intent;
-      if (typeof intent === 'string' || ((capture || verifyUnused) && intent &&
+      if (typeof intent === 'string' || ((capture || verifyClosure) && intent &&
           (!Number.isSafeInteger(intent.amount) || !intent.currency ||
            (session.status === 'open' &&
             (session.amount_total !== intent.amount || session.currency !== intent.currency))))) {
@@ -982,18 +995,27 @@ export class StripePaymentProvider implements PaymentProvider {
         return null;
       }
 
-      if (verifyUnused) {
+      if (verifyClosure) {
         const customer = session.customer;
         if (session.mode !== 'payment') {
           await journal?.(session);
           return null;
         }
-        if (intent === null || intent?.status === 'canceled') {
-          if (intent) await journal?.(session);
-          const closed = session.status === 'expired' || (session.status === 'complete' && intent !== null);
-          if (!closed || session.payment_status !== 'unpaid' ||
-              !customer || typeof customer === 'string' || customer.deleted || !customer.id.startsWith('cus_')) return null;
-          const verified = await this.verifyCheckoutPaymentHistory(stripe, session, customer.id, journal, onHistoryExhausted);
+        if (paidReference || intent === null || intent?.status === 'canceled') {
+          const captured = intent ? await journal?.(session) : undefined;
+          const closed = paidReference
+            ? session.status === 'complete' && session.payment_status === 'paid' &&
+              intent?.id === paidReference.paymentId && intent.status === 'succeeded' &&
+              intent.amount === paidReference.amount && intent.currency?.toUpperCase() === paidReference.currency &&
+              session.amount_total === paidReference.amount && session.currency?.toUpperCase() === paidReference.currency &&
+              captured !== false
+            : (session.status === 'expired' || (session.status === 'complete' && intent !== null)) &&
+              session.payment_status === 'unpaid';
+          if (!closed || !customer || typeof customer === 'string' || customer.deleted ||
+              !customer.id.startsWith('cus_')) return null;
+          const verified = await this.verifyCheckoutPaymentHistory(
+            stripe, session, customer.id, journal, onHistoryExhausted, paidReference,
+          );
           if (!verified) return null;
           session = verified;
         } else if (!intent) {
@@ -1015,7 +1037,7 @@ export class StripePaymentProvider implements PaymentProvider {
           paymentId: session.id,
           status: session.status === 'expired' ? 'cancelled' : 'pending',
           amount: session.amount_total || 0,
-          currency: session.currency?.toUpperCase() || (capture || verifyUnused ? '' : 'USD'),
+          currency: session.currency?.toUpperCase() || (capture || verifyClosure ? '' : 'USD'),
           createdAt: new Date(session.created * 1000),
           metadata: session.metadata || undefined,
           checkout,

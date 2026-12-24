@@ -783,23 +783,32 @@ export class PaymentService {
     if (unused) corroboratedReads.push(...preProviderIds);
     const closed = payment && this.isUnpaidClosedCheckout(link, payment, null) &&
       payment.amount === Number(link.amount) && payment.currency === link.currency;
-    if (ambiguousIds.length && closed) {
+    const paidReference = ambiguousIds.length && link.status === 'completed' && knownIntent &&
+      verifiedPayment?.paymentId === knownIntent && this.isPaidCheckout(verifiedPayment) &&
+      verifiedPayment.amount === Number(link.amount) && verifiedPayment.currency === link.currency &&
+      await this.hasPostedStripePayment(link.invoice_id, knownIntent) ? verifiedPayment : undefined;
+    if (ambiguousIds.length && (closed || paidReference)) {
       let historyExhausted = false;
       const evidence = await this.recordCheckoutObservation(link, async (_trx, startProviderRead) => {
         if (!await startProviderRead?.()) return { result: null };
-        const result = await provider?.getVerifiedUnusedCheckout?.(link.external_link_id,
-          this.captureCheckoutIntent(link, readOptions), () => { historyExhausted = true; }) ?? null;
+        const capture = this.captureCheckoutIntent(link, readOptions);
+        const onHistoryExhausted = () => { historyExhausted = true; };
+        const result = (paidReference
+          ? await provider?.getVerifiedUnusedCheckout?.(link.external_link_id, capture, onHistoryExhausted, paidReference)
+          : await provider?.getVerifiedUnusedCheckout?.(link.external_link_id, capture, onHistoryExhausted)) ?? null;
         return this.checkoutStatusObservation(link, result, true);
       }, { ...readOptions, completed: link.status === 'completed' ? link : undefined, expirationReconciliation: true });
       const verified = this.verifiedStripeCheckout(link, evidence);
-      if (verified && (this.isPaidCheckout(verified) || this.isProcessingCheckout(verified))) {
+      if (!paidReference && verified && (this.isPaidCheckout(verified) || this.isProcessingCheckout(verified))) {
         return { payment: verified, corroboratedReads };
       }
-      if (historyExhausted ||
-          (verified && (this.matchesUnusedCheckout(link, verified) || this.matchesClosedCheckoutCancellation(link, verified)))) {
+      if (historyExhausted || (!paidReference && verified &&
+          (this.matchesUnusedCheckout(link, verified) || this.matchesClosedCheckoutCancellation(link, verified)))) {
+        // The paid snapshot and posting establish the known payment. Exact
+        // history associations preserve other intents for the collection gate.
         const candidates = ambiguousReads.whereIn('event_id', ambiguousIds);
         corroboratedReads.push(...await this.knex.transaction((trx) => this.fenceCheckoutReads(candidates, trx)));
-        return { payment: verified, corroboratedReads };
+        return { payment: verified ?? paidReference ?? null, corroboratedReads };
       }
     }
     return { payment: verifiedPayment, corroboratedReads };
@@ -832,18 +841,19 @@ export class PaymentService {
     link: IInvoicePaymentLink,
     options?: { obligation?: CreditRecoveryCheckout },
   ) {
-    return async (session: Stripe.Checkout.Session, exactHistoryMatch?: boolean) => {
-      if (session.id !== link.external_link_id || !this.matchesCheckoutMetadata(link, session.metadata)) return;
+    return async (session: Stripe.Checkout.Session, exactHistoryMatch?: boolean): Promise<void | false> => {
+      if (session.id !== link.external_link_id || !this.matchesCheckoutMetadata(link, session.metadata)) return false;
       const expanded = typeof session.payment_intent === 'object' ? session.payment_intent : null;
       const intent = typeof session.payment_intent === 'string' ? session.payment_intent : expanded?.id;
-      if (!intent) return;
+      if (!intent) return false;
       const cancelled = exactHistoryMatch && expanded?.status === 'canceled' && session.payment_status === 'unpaid' &&
         (session.status === 'expired' || session.status === 'complete') &&
         session.amount_total === Number(link.amount) && session.currency?.toUpperCase() === link.currency &&
         expanded.amount === Number(link.amount) && expanded.currency?.toUpperCase() === link.currency;
-      await this.recordCheckoutObservation(link, async () => ({
+      const saved = await this.recordCheckoutObservation(link, async () => ({
         result: true, intent, paymentStatus: session.payment_status, cancelled,
       }), { obligation: options?.obligation });
+      if (!saved) return false;
     };
   }
 
