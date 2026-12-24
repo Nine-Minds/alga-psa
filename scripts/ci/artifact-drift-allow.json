@@ -1363,5 +1363,160 @@
     "doc": "sdk/docs/openapi/alga-openapi.ee.json",
     "pointer": "/components/schemas/ProductCatalogEntry/properties/default_rate/type",
     "reason": "A product created by an ordered-quote import has no catalog price yet. Null says so; 0 would be a price. No existing product changes: every other write path still stores a number."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/paths/~1api~1v1~1contract-lines~1{id}~1usage-metrics/get/responses/200/content/application~1json/schema/$ref",
+    "reason": "alga-2026-0003741: this call always answered 500 (it queried columns that do not exist), so no caller has read a 200 body. The generic success schema is replaced by the real one."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/paths/~1api~1v1~1contract-line-templates/post/responses/201/content/application~1json/schema/$ref",
+    "reason": "alga-2026-0003741: this call always answered 500 (it wrote to a table that does not exist), so no caller has read a 201 body. The generic success schema is replaced by the real one."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/components/schemas/CreateContractLineTemplateBody/properties/template_description",
+    "reason": "alga-2026-0003741: template calls always answered 500 (they used tables that do not exist), so no working caller can break. The body now matches what a Contract Line Preset stores and what adding a line to a contract needs."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/components/schemas/CreateContractLineTemplateBody/properties/default_services/items/properties/default_rate/type",
+    "reason": "alga-2026-0003741: template calls always answered 500 (they used tables that do not exist), so no working caller can break. The body now matches what a Contract Line Preset stores and what adding a line to a contract needs."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/components/schemas/CreateContractLineTemplateBody/properties/default_services/items/properties/quantity/type",
+    "reason": "alga-2026-0003741: template calls always answered 500 (they used tables that do not exist), so no working caller can break. The body now matches what a Contract Line Preset stores and what adding a line to a contract needs."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/components/schemas/CreateContractLineTemplateBody/properties/is_public",
+    "reason": "alga-2026-0003741: template calls always answered 500 (they used tables that do not exist), so no working caller can break. The body now matches what a Contract Line Preset stores and what adding a line to a contract needs."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/components/schemas/CreateContractLineFromTemplateBody/properties/override_services/items/properties/quantity/type",
+    "reason": "alga-2026-0003741: template calls always answered 500 (they used tables that do not exist), so no working caller can break. The body now matches what a Contract Line Preset stores and what adding a line to a contract needs."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/components/schemas/CreateContractLineFromTemplateBody/required",
+    "reason": "alga-2026-0003741: template calls always answered 500 (they used tables that do not exist), so no working caller can break. The body now matches what a Contract Line Preset stores and what adding a line to a contract needs."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1client-contract-lines/get/responses/403/content/application~1json/schema/type",
+    "reason": "alga-2026-0003741: the generic inline error placeholder is replaced by a reference to the error schema the handler returns; the documented error body keeps error.code and error.message."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1client-contract-lines/get/responses/403/content/application~1json/schema/properties",
+    "reason": "alga-2026-0003741: the generic inline error placeholder is replaced by a reference to the error schema the handler returns; the documented error body keeps error.code and error.message."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1client-contract-lines/get/responses/403/content/application~1json/schema/required",
+    "reason": "alga-2026-0003741: the generic inline error placeholder is replaced by a reference to the error schema the handler returns; the documented error body keeps error.code and error.message."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1client-contract-lines/post/responses/403/content/application~1json/schema/type",
+    "reason": "alga-2026-0003741: the generic inline error placeholder is replaced by a reference to the error schema the handler returns; the documented error body keeps error.code and error.message."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1client-contract-lines/post/responses/403/content/application~1json/schema/properties",
+    "reason": "alga-2026-0003741: the generic inline error placeholder is replaced by a reference to the error schema the handler returns; the documented error body keeps error.code and error.message."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1client-contract-lines/post/responses/403/content/application~1json/schema/required",
+    "reason": "alga-2026-0003741: the generic inline error placeholder is replaced by a reference to the error schema the handler returns; the documented error body keeps error.code and error.message."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1client-contract-lines~1{id}/delete/responses/403/content/application~1json/schema/type",
+    "reason": "alga-2026-0003741: the generic inline error placeholder is replaced by a reference to the error schema the handler returns; the documented error body keeps error.code and error.message."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1client-contract-lines~1{id}/delete/responses/403/content/application~1json/schema/properties",
+    "reason": "alga-2026-0003741: the generic inline error placeholder is replaced by a reference to the error schema the handler returns; the documented error body keeps error.code and error.message."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1client-contract-lines~1{id}/delete/responses/403/content/application~1json/schema/required",
+    "reason": "alga-2026-0003741: the generic inline error placeholder is replaced by a reference to the error schema the handler returns; the documented error body keeps error.code and error.message."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1contract-lines~1{id}~1usage-metrics/get/responses/200/content/application~1json/schema/$ref",
+    "reason": "alga-2026-0003741: this call always answered 500 (it queried columns that do not exist), so no caller has read a 200 body. The generic success schema is replaced by the real one."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1contract-lines~1{id}~1usage-metrics/get/responses/400/content/application~1json/schema/type",
+    "reason": "alga-2026-0003741: the generic inline error placeholder is replaced by a reference to the error schema the handler returns; the documented error body keeps error.code and error.message."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1contract-lines~1{id}~1usage-metrics/get/responses/400/content/application~1json/schema/properties",
+    "reason": "alga-2026-0003741: the generic inline error placeholder is replaced by a reference to the error schema the handler returns; the documented error body keeps error.code and error.message."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1contract-lines~1{id}~1usage-metrics/get/responses/400/content/application~1json/schema/required",
+    "reason": "alga-2026-0003741: the generic inline error placeholder is replaced by a reference to the error schema the handler returns; the documented error body keeps error.code and error.message."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1contract-line-templates/post/responses/201/content/application~1json/schema/$ref",
+    "reason": "alga-2026-0003741: this call always answered 500 (it wrote to a table that does not exist), so no caller has read a 201 body. The generic success schema is replaced by the real one."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1billing-analytics~1overview/get/responses/403/content/application~1json/schema/type",
+    "reason": "alga-2026-0003741: the generic inline error placeholder is replaced by a reference to the error schema the handler returns; the documented error body keeps error.code and error.message."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1billing-analytics~1overview/get/responses/403/content/application~1json/schema/properties",
+    "reason": "alga-2026-0003741: the generic inline error placeholder is replaced by a reference to the error schema the handler returns; the documented error body keeps error.code and error.message."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1billing-analytics~1overview/get/responses/403/content/application~1json/schema/required",
+    "reason": "alga-2026-0003741: the generic inline error placeholder is replaced by a reference to the error schema the handler returns; the documented error body keeps error.code and error.message."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/components/schemas/CreateContractLineTemplateBody/properties/template_description",
+    "reason": "alga-2026-0003741: template calls always answered 500 (they used tables that do not exist), so no working caller can break. The body now matches what a Contract Line Preset stores and what adding a line to a contract needs."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/components/schemas/CreateContractLineTemplateBody/properties/default_services/items/properties/default_rate/type",
+    "reason": "alga-2026-0003741: template calls always answered 500 (they used tables that do not exist), so no working caller can break. The body now matches what a Contract Line Preset stores and what adding a line to a contract needs."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/components/schemas/CreateContractLineTemplateBody/properties/default_services/items/properties/quantity/type",
+    "reason": "alga-2026-0003741: template calls always answered 500 (they used tables that do not exist), so no working caller can break. The body now matches what a Contract Line Preset stores and what adding a line to a contract needs."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/components/schemas/CreateContractLineTemplateBody/properties/is_public",
+    "reason": "alga-2026-0003741: template calls always answered 500 (they used tables that do not exist), so no working caller can break. The body now matches what a Contract Line Preset stores and what adding a line to a contract needs."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/components/schemas/CreateContractLineFromTemplateBody/properties/override_services/items/properties/quantity/type",
+    "reason": "alga-2026-0003741: template calls always answered 500 (they used tables that do not exist), so no working caller can break. The body now matches what a Contract Line Preset stores and what adding a line to a contract needs."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/components/schemas/CreateContractLineFromTemplateBody/required",
+    "reason": "alga-2026-0003741: template calls always answered 500 (they used tables that do not exist), so no working caller can break. The body now matches what a Contract Line Preset stores and what adding a line to a contract needs."
   }
 ]

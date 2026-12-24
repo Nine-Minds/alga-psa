@@ -10053,7 +10053,8 @@ components:
         id:
           type: string
           format: uuid
-          description: Template UUID from plan_templates.template_id.
+          description: "Template UUID: a Contract Line Preset,
+            contract_line_presets.preset_id."
       required:
         - id
     ContractLineListQuery:
@@ -10150,11 +10151,13 @@ components:
         period_start:
           type: string
           format: date-time
-          description: Defaults to now minus 30 days when omitted.
+          description: Start of the window, inclusive. Defaults to 30 days before
+            period_end.
         period_end:
           type: string
           format: date-time
-          description: Defaults to now when omitted.
+          description: End of the window, exclusive. Defaults to now. Must be after
+            period_start.
     ContractLineBody:
       type: object
       properties:
@@ -10572,8 +10575,6 @@ components:
           type: string
           minLength: 1
           maxLength: 255
-        template_description:
-          type: string
         contract_line_type:
           type: string
           enum:
@@ -10589,6 +10590,10 @@ components:
             - quarterly
             - semi-annually
             - annually
+        base_rate:
+          type: integer
+          minimum: 0
+          description: Recurring rate in minor units (cents). Fixed templates only.
         default_services:
           type: array
           items:
@@ -10604,17 +10609,18 @@ components:
                   - Hourly
                   - Usage
                   - Bucket
+                description: Optional; must equal contract_line_type when sent.
               default_rate:
-                type: number
+                type: integer
                 minimum: 0
+                description: Rate in minor units (cents). Required on Hourly templates;
+                  otherwise omit it to follow the catalog price.
               quantity:
-                type: number
+                type: integer
                 minimum: 1
             required:
               - service_id
-              - configuration_type
-        is_public:
-          type: boolean
+          description: Each service can be listed once.
       required:
         - template_name
         - contract_line_type
@@ -10627,10 +10633,16 @@ components:
           format: uuid
           description: Optional; the template id is taken from the path {id} and overrides
             this field when both are present.
+        contract_id:
+          type: string
+          format: uuid
+          description: Client contract the new line is added to, from
+            contracts.contract_id. Contract templates are refused.
         contract_line_name:
           type: string
           minLength: 1
           maxLength: 255
+          description: Defaults to the template name.
         modify_rates:
           type: object
           properties:
@@ -10638,6 +10650,10 @@ components:
               type: number
             fixed_adjustment:
               type: number
+          description: Adjusts the base rate and the service rates stored on the template,
+            percentage first. Bucket overage rates and prepaid block prices are
+            copied unchanged, and a rate that follows the catalog keeps
+            following it.
         override_services:
           type: array
           items:
@@ -10649,13 +10665,22 @@ components:
               custom_rate:
                 type: number
                 minimum: 0
+                description: Used as sent; modify_rates does not apply to it.
               quantity:
-                type: number
+                type: integer
                 minimum: 1
             required:
               - service_id
+          description: Services must be on the template; each can be listed once.
+        divergent_frequency_resolution:
+          type: string
+          enum:
+            - contract-cadence
+            - client-period
+          description: Required when the template invoices on the client billing schedule
+            at a frequency other than the client billing cycle.
       required:
-        - contract_line_name
+        - contract_id
     ContractLineApiSuccess:
       type: object
       properties:
@@ -10671,6 +10696,166 @@ components:
               items:
                 type: object
                 additionalProperties: {}
+        meta:
+          type: object
+          properties:
+            timestamp:
+              type: string
+              format: date-time
+            version:
+              type: string
+          required:
+            - timestamp
+            - version
+          additionalProperties: {}
+      required:
+        - success
+        - data
+    ContractLineUsageMetricsResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum:
+            - true
+        data:
+          type: object
+          properties:
+            period_start:
+              type: string
+              format: date-time
+            period_end:
+              type: string
+              format: date-time
+            billable_usage:
+              type: number
+              description: Billable minutes of the time entries logged against the line that
+                start in the window.
+            usage_by_service:
+              type: object
+              additionalProperties:
+                type: number
+              description: billable_usage by service_id.
+            usage_by_user:
+              type: object
+              additionalProperties:
+                type: number
+              description: billable_usage by user_id.
+            bucket_minutes_used:
+              type: number
+              description: Minutes used from the buckets of hours of this line, for usage
+                periods that start in the window. Overlaps billable_usage; do
+                not add the two.
+            overage_usage:
+              type: number
+              description: Minutes used beyond the included hours of those buckets.
+          required:
+            - period_start
+            - period_end
+            - billable_usage
+            - usage_by_service
+            - usage_by_user
+            - bucket_minutes_used
+            - overage_usage
+        meta:
+          type: object
+          properties:
+            timestamp:
+              type: string
+              format: date-time
+            version:
+              type: string
+          required:
+            - timestamp
+            - version
+          additionalProperties: {}
+      required:
+        - success
+        - data
+    ContractLineTemplateResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum:
+            - true
+        data:
+          type: object
+          properties:
+            template_id:
+              type: string
+              format: uuid
+            template_name:
+              type: string
+            contract_line_type:
+              type: string
+              enum:
+                - Fixed
+                - Hourly
+                - Usage
+            billing_frequency:
+              type: string
+              enum:
+                - weekly
+                - bi-weekly
+                - monthly
+                - quarterly
+                - semi-annually
+                - annually
+            base_rate:
+              type:
+                - number
+                - "null"
+            default_services:
+              type: array
+              items:
+                type: object
+                properties:
+                  service_id:
+                    type: string
+                    format: uuid
+                  service_name:
+                    type: string
+                  configuration_type:
+                    type: string
+                    enum:
+                      - Fixed
+                      - Hourly
+                      - Usage
+                      - Bucket
+                  default_rate:
+                    type:
+                      - number
+                      - "null"
+                  quantity:
+                    type:
+                      - number
+                      - "null"
+                required:
+                  - service_id
+                  - service_name
+                  - configuration_type
+                  - default_rate
+                  - quantity
+            created_at:
+              type: string
+              format: date-time
+            updated_at:
+              type: string
+              format: date-time
+            tenant:
+              type: string
+              format: uuid
+          required:
+            - template_id
+            - template_name
+            - contract_line_type
+            - billing_frequency
+            - base_rate
+            - default_services
+            - created_at
+            - updated_at
+            - tenant
         meta:
           type: object
           properties:
@@ -43209,7 +43394,7 @@ paths:
         client_contract_id surfaced. Supports client_id, contract_line_id,
         service_category, is_active, has_custom_rate, and start/end-date-range
         filters plus page/limit pagination. Authenticated and tenant-scoped via
-        withApiKeyRouteAuth.
+        withApiKeyRouteAuth. Requires billing:read.
       tags:
         - Client Contract Lines
       security:
@@ -43356,6 +43541,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ClientContactApiError"
+        "403":
+          description: "Permission denied: billing:read is required."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientContactApiError"
         "500":
           description: Unhandled failure.
           content:
@@ -43370,7 +43561,7 @@ paths:
         at a frequency other than the client billing cycle requires
         divergent_frequency_resolution; without it the request is refused (400)
         and nothing is written. Authenticated and tenant-scoped via
-        withApiKeyRouteAuth.
+        withApiKeyRouteAuth. Requires billing:create.
       tags:
         - Client Contract Lines
       security:
@@ -43407,6 +43598,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ClientContactApiError"
+        "403":
+          description: "Permission denied: billing:create is required."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientContactApiError"
         "500":
           description: Unhandled assignment failure.
           content:
@@ -43416,8 +43613,13 @@ paths:
   /api/v1/client-contract-lines/{id}:
     delete:
       summary: Unassign contract line from client
-      description: Deactivates the client-owned contract line for the provided id.
-        Authenticated and tenant-scoped via withApiKeyRouteAuth.
+      description: A contract line can be removed when it was never invoiced, or on
+        and after the date it is invoiced through; an invoice of any status
+        counts, so delete a draft first to remove a line it bills. The line is
+        deactivated, not deleted, and later invoices leave it out. Removing a
+        line that is already inactive answers 204 and changes nothing.
+        Authenticated and tenant-scoped via withApiKeyRouteAuth. Requires
+        billing:delete.
       tags:
         - Client Contract Lines
       security:
@@ -43449,8 +43651,30 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ClientContactApiError"
+        "403":
+          description: "Permission denied: billing:delete is required."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientContactApiError"
+        "404":
+          description: Client contract line not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientContactApiError"
+        "409":
+          description: Nothing was changed. error.details.reason is INVOICED_THROUGH (the
+            line is invoiced through error.details.date), ACTIVE_BUCKET_USAGE
+            (its bucket of hours has usage in a period that ends on
+            error.details.date) or SHARED_BY_ASSIGNMENTS (its contract has more
+            than one active assignment for this client).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientContactApiError"
         "500":
-          description: Unassignment failure.
+          description: Unexpected failure.
           content:
             application/json:
               schema:
@@ -43731,7 +43955,7 @@ paths:
         are excluded; use GET /api/v1/contract-templates instead). Authenticated
         and tenant-scoped via withApiKeyRouteAuth. Query parsing/validation uses
         contractLineListQuerySchema, then listWithOptions reads from
-        contract_lines for the tenant context.
+        contract_lines for the tenant context. Requires billing:read.
       tags:
         - Contract Lines
       security:
@@ -43920,6 +44144,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ContractLineApiError"
+        "403":
+          description: "Permission denied: billing:read is required."
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                      details: {}
+                    required:
+                      - code
+                      - message
+                required:
+                  - error
         "500":
           description: Request context missing or unhandled service failure.
           content:
@@ -43932,6 +44176,7 @@ paths:
         createContractLineSchema (including overtime/after-hours constraints).
         ID is generated by service with uuidv4. Route currently relies on
         request context presence and can fail when context is unavailable.
+        Requires billing:create.
       tags:
         - Contract Lines
       security:
@@ -43970,6 +44215,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ContractLineApiError"
+        "403":
+          description: "Permission denied: billing:create is required."
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                      details: {}
+                    required:
+                      - code
+                      - message
+                required:
+                  - error
         "500":
           description: Request context missing or unhandled service failure.
           content:
@@ -43982,7 +44247,8 @@ paths:
       description: Returns one non-template contract line by contract_line_id,
         including optional related data through include query flags. Template
         line IDs are rejected with 409 directing callers to
-        /api/v1/contract-templates/{templateId}/lines/{templateLineId}.
+        /api/v1/contract-templates/{templateId}/lines/{templateLineId}. Requires
+        billing:read.
       tags:
         - Contract Lines
       security:
@@ -44016,6 +44282,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ContractLineApiError"
+        "403":
+          description: "Permission denied: billing:read is required."
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                      details: {}
+                    required:
+                      - code
+                      - message
+                required:
+                  - error
         "404":
           description: Contract line not found.
           content:
@@ -44050,6 +44336,7 @@ paths:
         accepted and silently ignored by the billing engine. A request that
         repeats the stored values of an existing divergent line, or that changes
         unrelated fields, still succeeds and leaves billing_frequency untouched.
+        Requires billing:update.
       tags:
         - Contract Lines
       security:
@@ -44102,6 +44389,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ContractLineApiError"
+        "403":
+          description: "Permission denied: billing:update is required."
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                      details: {}
+                    required:
+                      - code
+                      - message
+                required:
+                  - error
         "500":
           description: Request context missing or unhandled service failure.
           content:
@@ -44111,7 +44418,7 @@ paths:
     delete:
       summary: Delete contract line
       description: Deletes a contract line after dependency checks (in-use checks,
-        service cleanup, contract detach).
+        service cleanup, contract detach). Requires billing:delete.
       tags:
         - Contract Lines
       security:
@@ -44142,6 +44449,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ContractLineApiError"
+        "403":
+          description: "Permission denied: billing:delete is required."
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                      details: {}
+                    required:
+                      - code
+                      - message
+                required:
+                  - error
         "500":
           description: Request context missing or delete blocked by dependency rules.
           content:
@@ -44152,7 +44479,7 @@ paths:
     post:
       summary: Bulk create contract lines
       description: Alias route to bulkCreateContractLines; creates multiple contract
-        lines from `plans` array.
+        lines from `plans` array. Requires billing:create.
       tags:
         - Contract Lines
       security:
@@ -44189,6 +44516,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ContractLineApiError"
+        "403":
+          description: "Permission denied: billing:create is required."
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                      details: {}
+                    required:
+                      - code
+                      - message
+                required:
+                  - error
         "500":
           description: Request context missing or unhandled service failure.
           content:
@@ -44198,7 +44545,7 @@ paths:
     put:
       summary: Bulk update contract lines
       description: Alias route to bulkUpdateContractLines; updates multiple rows by
-        contract_line_id.
+        contract_line_id. Requires billing:update.
       tags:
         - Contract Lines
       security:
@@ -44235,6 +44582,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ContractLineApiError"
+        "403":
+          description: "Permission denied: billing:update is required."
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                      details: {}
+                    required:
+                      - code
+                      - message
+                required:
+                  - error
         "500":
           description: Request context missing or unhandled service failure.
           content:
@@ -44246,7 +44613,7 @@ paths:
       description: Alias route to bulkDeleteContractLines; deletes multiple contract
         lines by ID list. The ids may come from the request body or, for clients
         that cannot send a body on DELETE, from the `contract_line_ids` query
-        parameter.
+        parameter. Requires billing:delete.
       tags:
         - Contract Lines
       security:
@@ -44294,6 +44661,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ContractLineApiError"
+        "403":
+          description: "Permission denied: billing:delete is required."
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                      details: {}
+                    required:
+                      - code
+                      - message
+                required:
+                  - error
         "500":
           description: Request context missing or delete blocked by dependency rules.
           content:
@@ -44304,6 +44691,7 @@ paths:
     post:
       summary: Bulk create contract lines (explicit route)
       description: Same controller behavior as POST /api/v1/contract-lines/bulk.
+        Requires billing:create.
       tags:
         - Contract Lines
       security:
@@ -44340,6 +44728,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ContractLineApiError"
+        "403":
+          description: "Permission denied: billing:create is required."
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                      details: {}
+                    required:
+                      - code
+                      - message
+                required:
+                  - error
         "500":
           description: Request context missing or unhandled service failure.
           content:
@@ -44350,6 +44758,7 @@ paths:
     put:
       summary: Bulk update contract lines (explicit route)
       description: Same controller behavior as PUT /api/v1/contract-lines/bulk.
+        Requires billing:update.
       tags:
         - Contract Lines
       security:
@@ -44386,6 +44795,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ContractLineApiError"
+        "403":
+          description: "Permission denied: billing:update is required."
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                      details: {}
+                    required:
+                      - code
+                      - message
+                required:
+                  - error
         "500":
           description: Request context missing or unhandled service failure.
           content:
@@ -44397,7 +44826,7 @@ paths:
       summary: Bulk delete contract lines (explicit route)
       description: Same controller behavior as DELETE /api/v1/contract-lines/bulk. The
         ids may come from the request body or from the `contract_line_ids` query
-        parameter.
+        parameter. Requires billing:delete.
       tags:
         - Contract Lines
       security:
@@ -44445,6 +44874,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ContractLineApiError"
+        "403":
+          description: "Permission denied: billing:delete is required."
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                      details: {}
+                    required:
+                      - code
+                      - message
+                required:
+                  - error
         "500":
           description: Request context missing or delete blocked by dependency rules.
           content:
@@ -44455,7 +44904,7 @@ paths:
       summary: Bulk delete contract lines (POST alias)
       description: Same controller behavior as DELETE
         /api/v1/contract-lines/bulk/delete, for clients that cannot send a body
-        on DELETE.
+        on DELETE. Requires billing:delete.
       tags:
         - Contract Lines
       security:
@@ -44492,6 +44941,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ContractLineApiError"
+        "403":
+          description: "Permission denied: billing:delete is required."
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                      details: {}
+                    required:
+                      - code
+                      - message
+                required:
+                  - error
         "500":
           description: Request context missing or delete blocked by dependency rules.
           content:
@@ -44502,7 +44971,7 @@ paths:
     post:
       summary: Bulk add services to contract line
       description: Adds multiple services to one contract_line_id and returns
-        per-service success/failure results.
+        per-service success/failure results. Requires billing:update.
       tags:
         - Contract Lines
       security:
@@ -44540,6 +45009,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ContractLineApiError"
+        "403":
+          description: "Permission denied: billing:update is required."
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                      details: {}
+                    required:
+                      - code
+                      - message
+                required:
+                  - error
         "500":
           description: Request context missing or unhandled service failure.
           content:
@@ -44552,7 +45041,8 @@ paths:
       description: Removes multiple services from one contract_line_id and returns
         per-service success/failure results. The ids may come from the request
         body or, for clients that cannot send a body on DELETE, from the
-        `contract_line_id` + `service_ids` query parameters.
+        `contract_line_id` + `service_ids` query parameters. Requires
+        billing:update.
       tags:
         - Contract Lines
       security:
@@ -44609,6 +45099,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ContractLineApiError"
+        "403":
+          description: "Permission denied: billing:update is required."
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                      details: {}
+                    required:
+                      - code
+                      - message
+                required:
+                  - error
         "500":
           description: Request context missing or unhandled service failure.
           content:
@@ -44619,7 +45129,7 @@ paths:
       summary: Bulk remove services from contract line (POST alias)
       description: Same controller behavior as DELETE
         /api/v1/contract-lines/bulk/remove-services, for clients that cannot
-        send a body on DELETE.
+        send a body on DELETE. Requires billing:update.
       tags:
         - Contract Lines
       security:
@@ -44657,6 +45167,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ContractLineApiError"
+        "403":
+          description: "Permission denied: billing:update is required."
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                      details: {}
+                    required:
+                      - code
+                      - message
+                required:
+                  - error
         "500":
           description: Request context missing or unhandled service failure.
           content:
@@ -44667,7 +45197,7 @@ paths:
     put:
       summary: Set contract line activation
       description: Activates or deactivates a contract line. Deactivation can require
-        a reason when plan is in use.
+        a reason when plan is in use. Requires billing:update.
       tags:
         - Contract Lines
       security:
@@ -44713,6 +45243,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ContractLineApiError"
+        "403":
+          description: "Permission denied: billing:update is required."
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                      details: {}
+                    required:
+                      - code
+                      - message
+                required:
+                  - error
         "500":
           description: Request context missing or activation business-rule failure.
           content:
@@ -44722,7 +45272,8 @@ paths:
   /api/v1/contract-lines/{id}/analytics:
     get:
       summary: Get contract line analytics
-      description: Returns analytics aggregates for one contract line.
+      description: Returns analytics aggregates for one contract line. Requires
+        billing:read.
       tags:
         - Contract Lines
       security:
@@ -44756,6 +45307,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ContractLineApiError"
+        "403":
+          description: "Permission denied: billing:read is required."
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                      details: {}
+                    required:
+                      - code
+                      - message
+                required:
+                  - error
         "500":
           description: Request context missing or analytics query failure.
           content:
@@ -44770,7 +45341,7 @@ paths:
         consumed by service logic. A source line that invoices on the client
         billing schedule at a frequency other than the client billing cycle
         requires divergent_frequency_resolution; without it the request is
-        refused (400).
+        refused (400). Requires billing:create.
       tags:
         - Contract Lines
       security:
@@ -44821,6 +45392,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ContractLineApiError"
+        "403":
+          description: "Permission denied: billing:create is required."
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                      details: {}
+                    required:
+                      - code
+                      - message
+                required:
+                  - error
         "500":
           description: Request context missing or copy operation failure.
           content:
@@ -44833,6 +45424,7 @@ paths:
       description: Returns fixed-plan configuration for a non-template contract line;
         returns 404 when not found and 409 for contract template line IDs (use
         /api/v1/contract-templates/{templateId}/lines/{templateLineId}).
+        Requires billing:read.
       tags:
         - Contract Lines
       security:
@@ -44866,6 +45458,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ContractLineApiError"
+        "403":
+          description: "Permission denied: billing:read is required."
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                      details: {}
+                    required:
+                      - code
+                      - message
+                required:
+                  - error
         "404":
           description: Fixed configuration not found.
           content:
@@ -44882,7 +45494,8 @@ paths:
       summary: Upsert fixed contract line config
       description: Creates or updates fixed-plan configuration for a non-template
         contract line. Rejects contract template line IDs with 409 pointing to
-        /api/v1/contract-templates/{templateId}/lines/{templateLineId}.
+        /api/v1/contract-templates/{templateId}/lines/{templateLineId}. Requires
+        billing:update.
       tags:
         - Contract Lines
       security:
@@ -44928,6 +45541,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ContractLineApiError"
+        "403":
+          description: "Permission denied: billing:update is required."
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                      details: {}
+                    required:
+                      - code
+                      - message
+                required:
+                  - error
         "500":
           description: Request context missing or service failure.
           content:
@@ -44938,6 +45571,7 @@ paths:
     get:
       summary: List contract line services
       description: Returns all service configurations linked to a contract line.
+        Requires billing:read.
       tags:
         - Contract Lines
       security:
@@ -44971,6 +45605,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ContractLineApiError"
+        "403":
+          description: "Permission denied: billing:read is required."
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                      details: {}
+                    required:
+                      - code
+                      - message
+                required:
+                  - error
         "500":
           description: Request context missing or service failure.
           content:
@@ -44979,7 +45633,8 @@ paths:
                 $ref: "#/components/schemas/ContractLineApiError"
     post:
       summary: Add service to contract line
-      description: Adds one service configuration to a contract line; rejects duplicates.
+      description: Adds one service configuration to a contract line; rejects
+        duplicates. Requires billing:update.
       tags:
         - Contract Lines
       security:
@@ -45025,6 +45680,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ContractLineApiError"
+        "403":
+          description: "Permission denied: billing:update is required."
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                      details: {}
+                    required:
+                      - code
+                      - message
+                required:
+                  - error
         "500":
           description: Request context missing or service-level validation failure.
           content:
@@ -45037,6 +45712,7 @@ paths:
       description: Route inventory advertises item lookup, but current route handler
         delegates to getContractLineServices and returns the full service list
         for `{id}`; `{serviceId}` is effectively ignored in the GET path.
+        Requires billing:read.
       tags:
         - Contract Lines
       security:
@@ -45080,6 +45756,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ContractLineApiError"
+        "403":
+          description: "Permission denied: billing:read is required."
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                      details: {}
+                    required:
+                      - code
+                      - message
+                required:
+                  - error
         "500":
           description: Request context missing or service failure.
           content:
@@ -45090,7 +45786,8 @@ paths:
       summary: Update contract line service
       description: "Updates service configuration for one `{id}` + `{serviceId}` pair.
         With `allow_mid_period: true` it records a dated quantity-only true-up
-        (see docs/api/contract-line-mid-period-true-ups.md)."
+        (see docs/api/contract-line-mid-period-true-ups.md). Requires
+        billing:update."
       tags:
         - Contract Lines
       security:
@@ -45146,6 +45843,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ContractLineApiError"
+        "403":
+          description: "Permission denied: billing:update is required."
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                      details: {}
+                    required:
+                      - code
+                      - message
+                required:
+                  - error
         "409":
           description: REVISION_EXISTS, REVISION_VERSION_CONFLICT or
             IDEMPOTENCY_KEY_REUSED. details.current_revision carries the stored
@@ -45197,7 +45914,8 @@ paths:
                 $ref: "#/components/schemas/ContractLineApiError"
     delete:
       summary: Remove service from contract line
-      description: Removes one service configuration from a contract line.
+      description: Removes one service configuration from a contract line. Requires
+        billing:update.
       tags:
         - Contract Lines
       security:
@@ -45236,6 +45954,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ContractLineApiError"
+        "403":
+          description: "Permission denied: billing:update is required."
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                      details: {}
+                    required:
+                      - code
+                      - message
+                required:
+                  - error
         "500":
           description: Request context missing or service removal failure.
           content:
@@ -45245,7 +45983,10 @@ paths:
   /api/v1/contract-lines/{id}/usage-metrics:
     get:
       summary: Get contract line usage metrics
-      description: Returns usage and cost metrics for a contract line over a time window.
+      description: Returns the time logged against a contract line and the minutes
+        used from its buckets of hours in the window [period_start, period_end),
+        the last 30 days by default. All amounts are minutes; no cost is
+        reported. Requires billing:read.
       tags:
         - Contract Lines
       security:
@@ -45269,17 +46010,21 @@ paths:
         - schema:
             type: string
             format: date-time
-            description: Defaults to now minus 30 days when omitted.
+            description: Start of the window, inclusive. Defaults to 30 days before
+              period_end.
           required: false
-          description: Defaults to now minus 30 days when omitted.
+          description: Start of the window, inclusive. Defaults to 30 days before
+            period_end.
           name: period_start
           in: query
         - schema:
             type: string
             format: date-time
-            description: Defaults to now when omitted.
+            description: End of the window, exclusive. Defaults to now. Must be after
+              period_start.
           required: false
-          description: Defaults to now when omitted.
+          description: End of the window, exclusive. Defaults to now. Must be after
+            period_start.
           name: period_end
           in: query
       responses:
@@ -45288,13 +46033,60 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ContractLineApiSuccess"
+                $ref: "#/components/schemas/ContractLineUsageMetricsResponse"
+        "400":
+          description: The id is not a UUID, a date is invalid, or period_end is not after
+            period_start.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContractLineApiError"
         "401":
           description: x-api-key missing at middleware.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ContractLineApiError"
+        "403":
+          description: "Permission denied: billing:read is required."
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                      details: {}
+                    required:
+                      - code
+                      - message
+                required:
+                  - error
+        "404":
+          description: Contract line not found.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                      details: {}
+                    required:
+                      - code
+                      - message
+                required:
+                  - error
         "500":
           description: Request context missing or usage query failure.
           content:
@@ -45304,8 +46096,9 @@ paths:
   /api/v1/contract-line-templates:
     post:
       summary: Create contract line template
-      description: Creates a plan template record under plan_templates with optional
-        default services.
+      description: Creates a contract line template with optional default services.
+        The template is a Contract Line Preset, so it also appears in the
+        product under contract line presets. Requires billing:create.
       tags:
         - Contract Lines
       security:
@@ -45316,7 +46109,7 @@ paths:
         x-request-context-required: true
         x-request-context-wiring-gap: true
         x-id-provenance:
-          template_id: plan_templates.template_id (uuidv4)
+          template_id: contract_line_presets.preset_id
       x-alga-products:
         - psa
       requestBody:
@@ -45331,9 +46124,10 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ContractLineApiSuccess"
+                $ref: "#/components/schemas/ContractLineTemplateResponse"
         "400":
-          description: Invalid request payload.
+          description: Invalid request payload, or default_services names a service that
+            does not exist.
           content:
             application/json:
               schema:
@@ -45344,6 +46138,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ContractLineApiError"
+        "403":
+          description: "Permission denied: billing:create is required."
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                      details: {}
+                    required:
+                      - code
+                      - message
+                required:
+                  - error
         "500":
           description: Request context missing or template creation failure.
           content:
@@ -45353,11 +46167,12 @@ paths:
   /api/v1/contract-line-templates/{id}/create-contract-line:
     post:
       summary: Create contract line from template
-      description: Creates a contract line from a template. The template id is taken
-        from the path `{id}` (it takes precedence over any template_id in the
-        body), and the rest of the body is validated with
-        createPlanFromTemplateSchema. Authenticated and tenant-scoped via
-        withApiKeyRouteAuth.
+      description: Creates a contract line on the client contract named by
+        contract_id, copying the services and rates of a template (a Contract
+        Line Preset). The template id is taken from the path `{id}` (it takes
+        precedence over any template_id in the body), and the rest of the body
+        is validated with createPlanFromTemplateSchema. Authenticated and
+        tenant-scoped via withApiKeyRouteAuth. Requires billing:create.
       tags:
         - Contract Lines
       security:
@@ -45373,9 +46188,11 @@ paths:
         - schema:
             type: string
             format: uuid
-            description: Template UUID from plan_templates.template_id.
+            description: "Template UUID: a Contract Line Preset,
+              contract_line_presets.preset_id."
           required: true
-          description: Template UUID from plan_templates.template_id.
+          description: "Template UUID: a Contract Line Preset,
+            contract_line_presets.preset_id."
           name: id
           in: path
       requestBody:
@@ -45392,7 +46209,11 @@ paths:
               schema:
                 $ref: "#/components/schemas/ContractLineApiSuccess"
         "400":
-          description: Invalid request payload.
+          description: Invalid request payload, contract_id names a contract template,
+            override_services names a service that is not on the template, an
+            Hourly service has no rate, or
+            `CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED` when
+            divergent_frequency_resolution is needed. Nothing is written.
           content:
             application/json:
               schema:
@@ -45403,6 +46224,46 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ContractLineApiError"
+        "403":
+          description: "Permission denied: billing:create is required."
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                      details: {}
+                    required:
+                      - code
+                      - message
+                required:
+                  - error
+        "404":
+          description: Template or contract not found.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                      details: {}
+                    required:
+                      - code
+                      - message
+                required:
+                  - error
         "500":
           description: Template application failure.
           content:
@@ -47128,7 +47989,7 @@ paths:
       description: Maps to ApiContractLineController.getBillingOverviewAnalytics() and
         returns tenant billing overview analytics. Authenticated and
         tenant-scoped via withApiKeyRouteAuth (req.context is populated before
-        the handler runs).
+        the handler runs). Requires billing:read.
       tags:
         - Billing Analytics
       security:
@@ -47147,6 +48008,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/BillingOverviewResponse"
+        "403":
+          description: "Permission denied: billing:read is required."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FinancialInvoiceApiError"
         "500":
           description: Request context missing or other server failure.
           content:
@@ -53413,9 +54280,9 @@ paths:
     get:
       summary: List company contract lines (deprecated)
       description: "Lists client contract lines (contract_lines joined to client
-        contracts), with filters and pagination. Deprecated: use
-        /api/v1/client-contract-lines. This path is an alias kept for backwards
-        compatibility."
+        contracts), with filters and pagination. Requires billing:read.
+        Deprecated: use /api/v1/client-contract-lines. This path is an alias
+        kept for backwards compatibility."
       tags:
         - Contract Lines
       security:
@@ -53489,8 +54356,9 @@ paths:
         into the client contract. A template line that invoices on the client
         billing schedule at a frequency other than the client billing cycle
         requires divergent_frequency_resolution; without it the request is
-        refused (400). Deprecated: use /api/v1/client-contract-lines. This path
-        is an alias kept for backwards compatibility."
+        refused (400). Requires billing:create. Deprecated: use
+        /api/v1/client-contract-lines. This path is an alias kept for backwards
+        compatibility."
       tags:
         - Contract Lines
       security:
@@ -53541,9 +54409,13 @@ paths:
   /api/v1/company-contract-lines/{id}:
     delete:
       summary: Unassign contract line (deprecated)
-      description: "Deactivates a client-owned contract line by id. Deprecated: use
-        /api/v1/client-contract-lines. This path is an alias kept for backwards
-        compatibility."
+      description: "A contract line can be removed when it was never invoiced, or on
+        and after the date it is invoiced through; an invoice of any status
+        counts, so delete a draft first to remove a line it bills. The line is
+        deactivated, not deleted, and later invoices leave it out. Removing a
+        line that is already inactive answers 204 and changes nothing. Requires
+        billing:delete. Deprecated: use /api/v1/client-contract-lines. This path
+        is an alias kept for backwards compatibility."
       tags:
         - Contract Lines
       security:
@@ -53584,6 +54456,16 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "404":
           description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Nothing was changed. error.details.reason is INVOICED_THROUGH (the
+            line is invoiced through error.details.date), ACTIVE_BUCKET_USAGE
+            (its bucket of hours has usage in a period that ends on
+            error.details.date) or SHARED_BY_ASSIGNMENTS (its contract has more
+            than one active assignment for this client).
           content:
             application/json:
               schema:
@@ -88207,7 +89089,7 @@ paths:
     get:
       summary: List contracts
       description: Lists contracts via ApiContractLineController.listContracts() (v2
-        controller mounted under v1 route).
+        controller mounted under v1 route). Requires billing:read.
       tags:
         - Quotes & Contracts v1
       security:
@@ -88310,7 +89192,7 @@ paths:
       description: "Creates a client-owned contract the way the UI wizard does: header
         + client_contracts assignment (+ optional lines) in ONE transaction, so
         the contract appears in the product. client_id is required (400
-        otherwise). Responds 201."
+        otherwise). Responds 201. Requires billing:create."
       tags:
         - Quotes & Contracts v1
       security:
@@ -89262,7 +90144,7 @@ paths:
         contract_line_id/custom_rate. A template line that invoices on the
         client billing schedule at a frequency other than the client billing
         cycle requires divergent_frequency_resolution; without it the request is
-        refused (400).
+        refused (400). Requires billing:create.
       tags:
         - Quotes & Contracts v1
       security:
@@ -89367,6 +90249,7 @@ paths:
     delete:
       summary: Detach contract line
       description: Detaches contract line from contract via removeContractLine().
+        Requires billing:delete.
       tags:
         - Quotes & Contracts v1
       security:
