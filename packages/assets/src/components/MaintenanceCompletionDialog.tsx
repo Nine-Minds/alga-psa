@@ -65,7 +65,7 @@ export function MaintenanceCompletionDialog({
   idPrefix: string;
 }) {
   const { t } = useTranslation("msp/assets");
-  const { formatDate } = useFormatters();
+  const { formatCalendarDate } = useFormatters();
   const items = useMemo(
     () => checklistItems(occurrence?.schedule_config),
     [occurrence?.schedule_config],
@@ -93,7 +93,8 @@ export function MaintenanceCompletionDialog({
   const nextDue = useMemo(() => {
     if (!occurrence || !performedDate) return null;
     try {
-      return formatDate(
+      // The next due date is a UTC-midnight calendar day, not a moment in the viewer's timezone.
+      return formatCalendarDate(
         advanceMaintenanceDate(
           performedDate,
           occurrence.frequency || "monthly",
@@ -105,7 +106,7 @@ export function MaintenanceCompletionDialog({
     } catch {
       return null;
     }
-  }, [occurrence, performedDate, formatDate]);
+  }, [occurrence, performedDate, formatCalendarDate]);
 
   // The date stands inside the sentence in bold, so split the translated text where it goes.
   const [nextDueStart, nextDueEnd = ""] = t("maintenanceCompletionDialog.nextDue", {
