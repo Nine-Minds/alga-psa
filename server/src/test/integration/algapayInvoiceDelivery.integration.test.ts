@@ -577,6 +577,10 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     'legacy completed unpaid Checkout with receipt fallback',
     'legacy completed unpaid Checkout with receipt fallback then paid',
     'interrupted completed paid Checkout then paid',
+    'interrupted active paid Checkout with receipt-only intent then paid',
+    'interrupted active paid Checkout with receipt-only intent and with live owner then paid',
+    'interrupted active paid Checkout with receipt-only intent and with conflicting history then paid',
+    'interrupted active paid Checkout with receipt-only evidence moved during history then paid',
     ...['active', 'expire_pending', 'cancelled'].flatMap((status) => [
       `interrupted ${status} paid Checkout then paid`,
       `interrupted ${status} paid Checkout twice then paid`,
@@ -1369,6 +1373,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
         } else if (interruptedPaidRead) {
           const status = scenario.split(' ')[1];
           const repeatedRead = scenario.includes('Checkout twice');
+          const receiptOnly = scenario.includes('receipt-only intent');
           const beforeProvider = scenario.includes('before provider');
           const liveOwner = scenario.includes('with live owner');
           const conflictingHistory = scenario.includes('with conflicting history');
@@ -1378,7 +1383,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
               ...(status === 'cancelled' ? { replaced: true } : {}),
               ...(status === 'expire_pending' ? { expire_state: 'awaiting_checkout_outcome' } : {}),
               ...(status === 'completed' ? { expire_state: 'confirmed' } : {}),
-              payment_intent: intentId,
+              ...(receiptOnly ? {} : { payment_intent: intentId }),
             },
           });
           const { StripePaymentProvider } = await import('../../../../ee/server/src/lib/payments/StripePaymentProvider');
@@ -1408,15 +1413,42 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
           const service = await PaymentService.create(tenant);
           const { knex: receiptKnex } = service as unknown as { knex: Knex };
           const readStatus = () => service.getInvoicePaymentStatus(invoiceId).catch((error: Error) => error.message);
-          expect(await interruptStripeCheckoutRead(
-            receiptKnex, readStatus, beforeProvider ? 'ownership' : 'marker acknowledgement',
-          )).toContain('interrupted Checkout read');
-          expect(retrieve).not.toHaveBeenCalled();
-          const receipts = () => db('payment_webhook_events').where({
-            tenant, invoice_id: invoiceId, event_type: 'psa.checkout.credit_recovery_read', processed: false,
+          const observations = () => db('payment_webhook_events').where({
+            tenant, invoice_id: invoiceId, event_type: 'psa.checkout.credit_recovery_read',
           });
+          let observationId: string | undefined;
+          if (receiptOnly) {
+            stripe.lookup.mockResolvedValueOnce({
+              paymentId: intentId, amount: paid, currency: 'USD', status: 'processing', createdAt: host.clock.now(),
+              checkout: {
+                sessionId, status: 'complete', paymentStatus: 'unpaid', intentStatus: 'processing', metadata: checkoutMetadata,
+              },
+            });
+            await readStatus();
+            expect((await link()).metadata).not.toHaveProperty('payment_intent');
+            const observation = await observations().where({ processed: true, processing_status: 'completed' }).first();
+            expect(observation.event_data).toMatchObject({
+              data: { object: { id: sessionId, payment_intent: intentId } },
+            });
+            observationId = observation.event_id;
+            await interruptStripeCheckoutRead(
+              receiptKnex, () => service.expireActiveLinksForInvoice(invoiceId), 'marker acknowledgement',
+            );
+            expect(await link()).toMatchObject({ status: 'expire_pending' });
+            expect((await link()).metadata).not.toHaveProperty('payment_intent');
+            expect(stripe.expire).not.toHaveBeenCalled();
+          } else {
+            expect(await interruptStripeCheckoutRead(
+              receiptKnex, readStatus, beforeProvider ? 'ownership' : 'marker acknowledgement',
+            )).toContain('interrupted Checkout read');
+          }
+          expect(retrieve).not.toHaveBeenCalled();
+          const receipts = () => observations().where({ processed: false });
           const [interrupted] = await receipts();
           expect(interrupted).toMatchObject({ processing_status: 'processing' });
+          if (receiptOnly) expect(interrupted.event_data).toMatchObject({
+            checkout_read_with_known_intent: true, checkout_read_payment_intent: intentId,
+          });
           if (beforeProvider) expect(interrupted.event_data).toHaveProperty('checkout_expiration_before_provider', true);
           else expect(interrupted.event_data).not.toHaveProperty('checkout_expiration_before_provider');
 
@@ -1437,6 +1469,19 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
             await expectDelayed();
           };
 
+          if (observationId && scenario.includes('moved during history')) {
+            history.mockImplementationOnce(async () => {
+              await observations().where({ event_id: observationId }).update({
+                event_data: db.raw("jsonb_set(event_data, '{data,object,id}', to_jsonb(?::text))", [`${sessionId}_other`]),
+              });
+              return { data: [intent], has_more: false };
+            });
+            await syncDue();
+            expect(history).toHaveBeenCalledOnce();
+            await expectHeld();
+            expect(await link()).toMatchObject({ status: 'expire_pending' });
+            return;
+          }
           if (!beforeProvider) {
             history.mockResolvedValueOnce({ data: [], has_more: false });
             await syncDue();
