@@ -8,7 +8,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
 
   return {
-    title: t('teams.auth.popupComplete.title', { defaultValue: 'Teams Authentication' }),
+    title: t('teams.auth.popupComplete.title', { defaultValue: 'Teams authentication' }),
   };
 }
 

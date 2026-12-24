@@ -11,7 +11,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
 
   return {
-    title: t('auth.clientPortal.handoff.title', { defaultValue: 'Signing In' }),
+    title: t('auth.clientPortal.handoff.title', { defaultValue: 'Signing in' }),
   };
 }
 

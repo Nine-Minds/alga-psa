@@ -63,19 +63,19 @@ const Pagination = ({
         [
             {
                 value: '9',
-                label: t('pagination.itemsPerPageOption', { count: 9, defaultValue: '9 items/page' }),
+                label: t('pagination.itemsPerPageOption', { count: 9, defaultValue: '{{count}} items/page' }),
             },
             {
                 value: '18',
-                label: t('pagination.itemsPerPageOption', { count: 18, defaultValue: '18 items/page' }),
+                label: t('pagination.itemsPerPageOption', { count: 18, defaultValue: '{{count}} items/page' }),
             },
             {
                 value: '27',
-                label: t('pagination.itemsPerPageOption', { count: 27, defaultValue: '27 items/page' }),
+                label: t('pagination.itemsPerPageOption', { count: 27, defaultValue: '{{count}} items/page' }),
             },
             {
                 value: '36',
-                label: t('pagination.itemsPerPageOption', { count: 36, defaultValue: '36 items/page' }),
+                label: t('pagination.itemsPerPageOption', { count: 36, defaultValue: '{{count}} items/page' }),
             },
         ];
 

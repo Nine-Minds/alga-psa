@@ -23,9 +23,10 @@ vi.mock('@alga-psa/db', async original => ({
 import { ampTestDatabaseName, openAmpTestDatabase } from '../../../test-utils/ampTestDatabase';
 import { handleMigrationApplyJob } from '@alga-psa/jobs/handlers/migrationApplyHandler';
 import { AmpExportService } from '@alga-psa/jobs/lib/migrations/AmpExportService';
+import { exportRestoreVerdict } from '@alga-psa/jobs/lib/migrations/transferBlockers';
 import { estimateExportMemory } from '@alga-psa/jobs/lib/migrations/exportMemory';
 import { preflightWorkspaceTransfer } from '@alga-psa/jobs/lib/migrations/workspaceTransferPreflight';
-import { uncarriedBillingColumns, UNCARRIED_DETAILS, UNCARRIED_PARENT_SCOPED_TABLES } from '@alga-psa/jobs/lib/migrations/workspaceTableCoverage';
+import { BILLING_DETAIL_OF, uncarriedBillingColumns, UNCARRIED_DETAILS, UNCARRIED_PARENT_SCOPED_TABLES } from '@alga-psa/jobs/lib/migrations/workspaceTableCoverage';
 import { WORKSPACE_MAPPING } from '@alga-psa/jobs/lib/migrations/apply/workspaceMapping';
 import type { WorkspaceExclusionNote } from '@alga-psa/jobs/lib/migrations/workspaceExport';
 import { AmpWorkspaceImportService } from './AmpWorkspaceImportService';
@@ -424,7 +425,7 @@ describe('billing details of a full transfer', () => {
     const { target, activate } = await transfer(path);
     const report = await db('migration_reports').where({ tenant: target, report_type: 'transfer' }).first();
     expect(report.summary.notCarried.sort()).toEqual([...preflight.notCarried].sort());
-    expect((await activate()).summary.notCarried.sort()).toEqual([...preflight.notCarried].sort());
+    expect((await activate()).summary.notCarried!.sort()).toEqual([...preflight.notCarried].sort());
     expect(await db('quotes').where({ tenant: target })).toEqual([expect.objectContaining({ quote_number: 'Q-1', status: 'accepted', opportunity_id: null })]);
   }, 180_000);
 
@@ -492,6 +493,9 @@ describe('billing details of a full transfer', () => {
       await put();
       const { path, notes } = await exportPackage(source, `unsupported-${entity}`);
       expect(blocking(notes)).toEqual([`FINANCIAL_HISTORY_UNSUPPORTED:${named ?? entity}`]);
+      // The records of a carried type arrive, so the declaration names what does not.
+      const gap = exportRestoreVerdict({ formats: ['amp'], rowCounts: {}, exclusions: notes }).reasons.find(reason => reason.category === 'money' && reason.code !== 'PRODUCT_CATALOG');
+      expect(gap?.fields, entity).toBe(named ? undefined : { invoice_charges: 'adjustment_source', quote_activities: 'record_links' }[entity]);
       const target = randomUUID(), refused = await preflightWorkspaceTransfer(db, path, target);
       expect(refused.issues.map(issue => issue.code), entity).toEqual(['TRANSFER_EXCLUSIONS']);
       await expect(new AmpWorkspaceImportService(db).importPackage({ packagePath: path, targetTenant: target, name: 'Refused', email: 'admin@example.invalid', transfer: true, expectedDigest: refused.package.sha256 })).rejects.toThrow('TRANSFER_EXCLUSIONS');
@@ -538,6 +542,7 @@ describe('billing details of a full transfer', () => {
       'service_catalog.manufacturer', 'service_catalog.product_category', 'service_catalog.vendor',
       'transactions.refund_origin_leg_id',
     ]);
+    expect(uncarried.filter(column => !Object.hasOwn(BILLING_DETAIL_OF, column.split('.')[1])), 'details an admin cannot be told by name').toEqual([]);
     for (const table of Object.keys(UNCARRIED_PARENT_SCOPED_TABLES)) expect(await db.schema.hasTable(table), table).toBe(true);
   });
 

@@ -20,7 +20,7 @@ export default function ResponseMetrics({ metrics }: ResponseMetricsProps) {
       {
         key: 'sent',
         label: t('dashboard.responseMetrics.cards.sent', {
-          defaultValue: 'Invitations Sent',
+          defaultValue: 'Invitations sent',
         }),
         value: formatNumber(metrics.totalInvitations, { maximumFractionDigits: 0 }),
         icon: Send,
@@ -30,7 +30,7 @@ export default function ResponseMetrics({ metrics }: ResponseMetricsProps) {
       {
         key: 'responses',
         label: t('dashboard.responseMetrics.cards.responses', {
-          defaultValue: 'Responses Received',
+          defaultValue: 'Responses received',
         }),
         value: formatNumber(metrics.totalResponses, { maximumFractionDigits: 0 }),
         icon: CheckCircle2,
@@ -40,7 +40,7 @@ export default function ResponseMetrics({ metrics }: ResponseMetricsProps) {
       {
         key: 'responseRate',
         label: t('dashboard.responseMetrics.cards.responseRate', {
-          defaultValue: 'Response Rate',
+          defaultValue: 'Response rate',
         }),
         value: formatNumber(metrics.responseRate / 100, {
           style: 'percent',
@@ -53,7 +53,7 @@ export default function ResponseMetrics({ metrics }: ResponseMetricsProps) {
       {
         key: 'averageRating',
         label: t('dashboard.responseMetrics.cards.averageRating', {
-          defaultValue: 'Average Rating',
+          defaultValue: 'Average rating',
         }),
         value:
           metrics.averageRating !== null
@@ -89,7 +89,7 @@ export default function ResponseMetrics({ metrics }: ResponseMetricsProps) {
         <CardHeader className="space-y-1 pb-3">
           <CardTitle className="text-sm font-medium text-text-600">
             {t('dashboard.responseMetrics.cards.outstanding', {
-              defaultValue: 'Outstanding Invitations',
+              defaultValue: 'Outstanding invitations',
             })}
           </CardTitle>
         </CardHeader>
@@ -109,7 +109,7 @@ export default function ResponseMetrics({ metrics }: ResponseMetricsProps) {
         <CardHeader className="space-y-1 pb-3">
           <CardTitle className="text-sm font-medium text-text-600">
             {t('dashboard.responseMetrics.cards.negative', {
-              defaultValue: 'Negative Responses (bottom 40% of scale)',
+              defaultValue: 'Negative responses (bottom 40% of scale)',
             })}
           </CardTitle>
         </CardHeader>

@@ -204,7 +204,7 @@ export default function HourBlocksSection({ clientId, currencyCode = 'USD' }: Ho
               </p>
               {record.invoice_number ? (
                 <p className="truncate text-xs text-[rgb(var(--color-text-500))]">
-                  {t('detail.sourceInvoice', { defaultValue: 'Invoice' })} #{record.invoice_number}
+                  {t('detail.sourceInvoice', { defaultValue: 'Source invoice' })} #{record.invoice_number}
                 </p>
               ) : null}
             </div>
@@ -213,7 +213,7 @@ export default function HourBlocksSection({ clientId, currencyCode = 'USD' }: Ho
         if (record.invoice_number) {
           return (
             <span className="text-sm text-[rgb(var(--color-text-900))]">
-              {t('detail.sourceInvoice', { defaultValue: 'Invoice' })} #{record.invoice_number}
+              {t('detail.sourceInvoice', { defaultValue: 'Source invoice' })} #{record.invoice_number}
             </span>
           );
         }
@@ -312,9 +312,9 @@ export default function HourBlocksSection({ clientId, currencyCode = 'USD' }: Ho
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <CardTitle>{t('section.title', { defaultValue: 'Hour Blocks' })}</CardTitle>
+            <CardTitle>{t('section.title', { defaultValue: 'Hour blocks' })}</CardTitle>
             <p className="mt-1 text-sm text-[rgb(var(--color-text-500))]">
-              {t('section.description', { defaultValue: 'Ad-hoc prepaid hour blocks. They catch only time that no contract line covers. Blocks issued by a Prepaid Block contract line are drawn only by that line\'s own time.' })}
+              {t('section.description', { defaultValue: 'Ad-hoc prepaid hour blocks. They catch only time that no contract line covers. Blocks issued by a prepaid block contract line are drawn only by that line\'s own time.' })}
             </p>
           </div>
           <div className="flex items-center gap-2">

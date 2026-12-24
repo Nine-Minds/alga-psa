@@ -111,7 +111,7 @@
     "actions": {
       "cancel": "Cancelar"
     },
-    "help": "Elija el proveedor que su organización ya utiliza. Si utiliza Google Workspace, elija Gmail; Si usa Microsoft 365, elija Microsoft 365. Puede cambiar esto más adelante eliminando y reconfigurando su proveedor de correo electrónico."
+    "help": "Elija el proveedor que su organización ya utiliza. Si utiliza Google Workspace, elija Gmail; si usa Microsoft 365, elija Microsoft 365. Puede cambiar esto más adelante eliminando y reconfigurando su proveedor de correo electrónico."
   },
   "wizard": {
     "title": {
@@ -151,7 +151,7 @@
       "edit": "Editar configuración",
       "testing": "Pruebas…",
       "testConnection": "Conexión de prueba",
-      "refreshWatch": "Actualizar Pub/Sub y Ver",
+      "refreshWatch": "Actualizar Pub/Sub y ver",
       "retryRenewal": "Reintentar la renovación",
       "runDiagnostics": "Ejecutar diagnósticos de Microsoft 365",
       "reconnectOauth": "Reconectar OAuth",
@@ -217,11 +217,11 @@
     },
     "gmailWatch": {
       "expiredTitle": "Gmail ya no envía correo nuevo aquí",
-      "expiredDescription": "La vigilancia de Gmail para {{mailbox}} caducó, así que Google dejó de publicar notificaciones. Los mensajes no se pierden: permanecen en el buzón. Use Actualizar Pub/Sub y Ver para reanudar la entrega.",
+      "expiredDescription": "La vigilancia de Gmail para {{mailbox}} caducó, así que Google dejó de publicar notificaciones. Los mensajes no se pierden: permanecen en el buzón. Use Actualizar Pub/Sub y ver para reanudar la entrega.",
       "missingTitle": "La entrega push de Gmail no está registrada",
-      "missingDescription": "No hay ninguna vigilancia de Gmail registrada para {{mailbox}}, por lo que no llegará correo entrante. Use Actualizar Pub/Sub y Ver para registrar una.",
+      "missingDescription": "No hay ninguna vigilancia de Gmail registrada para {{mailbox}}, por lo que no llegará correo entrante. Use Actualizar Pub/Sub y ver para registrar una.",
       "expiringTitle": "La entrega push de Gmail caduca en menos de un día",
-      "expiringDescription": "Las vigilancias de Gmail duran siete días. Use Actualizar Pub/Sub y Ver antes de que caduque, o el correo entrante se detendrá sin más aviso."
+      "expiringDescription": "Las vigilancias de Gmail duran siete días. Use Actualizar Pub/Sub y ver antes de que caduque, o el correo entrante se detendrá sin más aviso."
     },
     "trustedGateway": {
       "title": "Puerta de enlace de entrada de confianza",
@@ -240,7 +240,6 @@
         "arcSealed": "Alga comprueba por sí mismo los sellos ARC del mensaje. Solo se confía en una puerta de enlace de la lista cuando el sello se verifica, el dominio de firma del sello es el authserv-id de la puerta de enlace o un dominio superior de este, y la puerta de enlace informa de un resultado SPF o DKIM alineado correcto.",
         "mtaArcPass": "Alga no comprueba por sí mismo el sello ARC. Se basa en que su servidor de correo receptor informe arc=pass. Solo se confía en una puerta de enlace de la lista cuando el dominio de firma del sello es su authserv-id o un dominio superior de este, y esta informa de un resultado SPF o DKIM alineado correcto."
       },
-      "save": "Guardar",
       "saved": "Configuración de la puerta de enlace de confianza guardada",
       "saveFailed": "No se pudo guardar la configuración de la puerta de enlace de confianza"
     }
@@ -249,7 +248,6 @@
     "common": {
       "actions": {
         "cancel": "Cancelar",
-        "saving": "Guardando...",
         "updateProvider": "Proveedor de actualizaciones",
         "addProvider": "Agregar proveedor",
         "createProvider": "Crear proveedor",
@@ -436,7 +434,7 @@
         "passwordOption": "Contraseña",
         "oauth2Option": "OAuth2 (XOAUTH2)",
         "username": "Nombre de usuario",
-        "password": "Contraseña / Contraseña de la aplicación",
+        "password": "Contraseña / contraseña de la aplicación",
         "passwordHelp": "Las contraseñas se almacenan de forma segura y no se mostrarán. Déjelo en blanco para conservar la contraseña existente.",
         "oauthStatus": "Estado de OAuth",
         "connected": "Conectado",
@@ -513,7 +511,7 @@
       },
       "client": {
         "label": "Cliente *",
-        "placeholder": "Seleccionar Cliente",
+        "placeholder": "Seleccionar cliente",
         "help": "Obligatorio: se utiliza como un todo cuando no se puede encontrar ningún cliente en el correo electrónico."
       },
       "category": {
@@ -572,7 +570,7 @@
       "allowStarttls": "Permitir actualización STARTTLS",
       "authenticationType": "Tipo de autenticación",
       "username": "Nombre de usuario",
-      "passwordLabel": "Contraseña / Contraseña de la aplicación",
+      "passwordLabel": "Contraseña / contraseña de la aplicación",
       "authorizeUrl": "URL de autorización",
       "tokenUrl": "URL del token",
       "oauthClientId": "ID de cliente de OAuth",
@@ -615,7 +613,6 @@
     },
     "actions": {
       "cancel": "Cancelar",
-      "saving": "Guardando...",
       "updateProvider": "Actualizar proveedor",
       "createProvider": "Crear proveedor"
     },
@@ -695,7 +692,6 @@
       "addProvider": "Agregar proveedor",
       "manageDefaults": "Administrar valores predeterminados",
       "refreshList": "Actualizar lista",
-      "cancel": "Cancelar",
       "completeSetupSuffix": "y completar configuración",
       "settingUp": "Configurando la integración con Microsoft 365..."
     },
@@ -840,7 +836,6 @@
           "verifyCert": "Verificar el certificado del servidor",
           "verifyCertHint": "Desactive esto solo para un retransmisor de confianza en su propia red que use un certificado autofirmado."
         },
-        "savingButton": "Guardando…",
         "saveButton": "Guardar configuración SMTP",
         "test": {
           "title": "Probar correo saliente",
@@ -875,7 +870,6 @@
         "warningTitle": "Aviso",
         "errorTitle": "Corrija la dirección de remitente",
         "clearButton": "Borrar dirección de remitente",
-        "savingButton": "Guardando…",
         "saveButton": "Guardar dirección de remitente"
       },
       "microsoft": {
@@ -1060,7 +1054,6 @@
       "onNoMatch": "Si ningún cliente coincide",
       "pattern": "Patrón (el grupo de captura 1 es el nombre del cliente)",
       "regexPlaceholder": "Expresión regular",
-      "saving": "Guardando…",
       "startDelimiter": "Delimitador inicial",
       "update": "Actualizar regla",
       "valuePlaceholder": "Valor",

@@ -14,6 +14,7 @@ import MigrationPreflightPanel from './MigrationPreflightPanel';
 import MigrationRunPanel from './MigrationRunPanel';
 import MigrationResultsPanel from './MigrationResultsPanel';
 import MigrationPullPanel from './MigrationPullPanel';
+import TenantImportPanel from './TenantImportPanel';
 import { translateConversionDiagnostic } from './migrationConversionMessages';
 import { translateMigrationMessage } from './migrationMessages';
 import {
@@ -26,7 +27,7 @@ import {
   migrationDisplayErrorMessage,
   type MigrationDisplayError,
   migrationFailureMessage,
-  migrationOutcomeBadge,
+  migrationJobBadge,
   migrationStepForState,
   migrationStepsAvailable,
   type MigrationStep,
@@ -86,7 +87,10 @@ const MigrationJobDetail = ({ migrationJobId, onBack }: MigrationJobDetailProps)
   // Poll while the job is in a state that changes on its own (inspecting,
   // preflighting, queued, applying).
   useEffect(() => {
-    if (!details || !isMigrationStateTransient(details.state)) {
+    const moving = details?.tenantImport
+      ? ['checking', 'running'].includes(details.tenantImport)
+      : Boolean(details && isMigrationStateTransient(details.state));
+    if (!moving) {
       return;
     }
     const interval = setInterval(() => {
@@ -136,9 +140,9 @@ const MigrationJobDetail = ({ migrationJobId, onBack }: MigrationJobDetailProps)
   if (!details) {
     return (
       <Card>
-        <CardContent className="space-y-4 pt-6">
+        <CardContent className="flex items-start gap-3 pt-6">
           <BackNav id="amp-job-error-back-button" onBack={onBack} backTo="migrations" />
-          <Alert variant="destructive">
+          <Alert variant="destructive" className="min-w-0 flex-1">
             <AlertDescription>{loadError ? migrationDisplayErrorMessage(loadError, t) : t('importExport.migration.errors.jobNotFound', { defaultValue: 'Migration job not found.' })}</AlertDescription>
           </Alert>
         </CardContent>
@@ -146,22 +150,22 @@ const MigrationJobDetail = ({ migrationJobId, onBack }: MigrationJobDetailProps)
     );
   }
 
-  const badge = migrationOutcomeBadge(details.state, details.entityCounts, t);
+  const badge = migrationJobBadge(details, t);
   const isPullStage = isMigrationPullStage(details);
   const showPullRecord = details.sourceOrigin === 'pull' && !isPullStage && Boolean(details.pullProgress);
 
   return (
     <div className="space-y-6">
-      <BackNav id="amp-back-to-jobs-button" onBack={onBack} backTo="migrations" />
       {loadError && (
         <Alert variant="destructive">
           <AlertDescription>{migrationDisplayErrorMessage(loadError, t)}</AlertDescription>
         </Alert>
       )}
       <Card>
-        <CardHeader>
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
+        <CardHeader className="flex-row items-start gap-3 space-y-0">
+          <BackNav id="amp-back-to-jobs-button" onBack={onBack} backTo="migrations" />
+          <div className="min-w-0 space-y-1">
+            <div className="flex min-h-8 flex-wrap items-center gap-2">
               <CardTitle>{details.sourceFileName}</CardTitle>
               <Badge variant={badge.variant}>{badge.label}</Badge>
             </div>
@@ -190,6 +194,8 @@ const MigrationJobDetail = ({ migrationJobId, onBack }: MigrationJobDetailProps)
           {isPullStage && <MigrationPullPanel details={details} onStateChanged={handleStateChanged} />}
           {isPullStage ? null : details.state === 'rejected' ? (
             <RejectionPanel details={details} />
+          ) : details.tenantImport ? (
+            <TenantImportPanel details={details} onStateChanged={handleStateChanged} />
           ) : details.state === 'failed' && details.failureCode ? (
             // A preparation failure is not a run that went wrong: there is no
             // staged data to configure or report on, only a reason.

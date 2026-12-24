@@ -83,7 +83,7 @@ describe('contract reports', () => {
       expect(document.querySelector('#contract-reports-no-access')).toBeTruthy();
     });
     expect(screen.getByText('This report is not included in your current plan.')).toBeInTheDocument();
-    expect(screen.queryByText('Error Loading Reports')).not.toBeInTheDocument();
+    expect(screen.queryByText('Error loading reports')).not.toBeInTheDocument();
   });
 
   it('keeps the alert for a failure the reader can act on', async () => {
@@ -97,7 +97,7 @@ describe('contract reports', () => {
     const { default: ContractReports } = await import('./ContractReports');
     render(<ContractReports />);
 
-    expect(await screen.findByText('Error Loading Reports')).toBeInTheDocument();
+    expect(await screen.findByText('Error loading reports')).toBeInTheDocument();
     expect(document.querySelector('#contract-reports-no-access')).toBeNull();
   });
 });

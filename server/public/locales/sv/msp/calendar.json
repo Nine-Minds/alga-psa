@@ -160,7 +160,6 @@
         },
         "actions": {
           "cancel": "Avbryt",
-          "saving": "Sparar…",
           "updateProvider": "Uppdatera anslutning",
           "createProvider": "Skapa anslutning"
         },

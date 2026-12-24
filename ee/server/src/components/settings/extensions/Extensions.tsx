@@ -22,6 +22,7 @@ import { ColumnDefinition } from 'server/src/interfaces/dataTable.interfaces';
 import { toast } from 'react-hot-toast';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 /**
@@ -140,9 +141,7 @@ export default function Extensions() {
     <>
     <ReflectionContainer id="extensions-page" label={t('list.label')}>
       <div className="p-6" {...automationIdProps}>
-        <div className="flex justify-between items-center mb-6">
-          <h1 className="text-2xl font-semibold text-foreground">{t('list.heading')}</h1>
-        </div>
+        <PageHeader className="mb-6" title={t('list.heading')} />
 
         {loading && (
           <div className="flex justify-center items-center py-12">

@@ -32,6 +32,8 @@ export type EntraPortalProvisioningMode =
   | 'built_in'
   | 'workflow_managed';
 
+export type EntraEntitlementMembershipMode = 'direct' | 'transitive';
+
 export interface ConfirmEntraMappingInput {
   mappingId?: string | null;
   managedTenantId: string;
@@ -44,7 +46,7 @@ export interface ConfirmEntraMappingInput {
   revision?: number | null;
   clientPortalEntraProvisioningMode?: EntraPortalProvisioningMode;
   clientPortalEntitlementGroupId?: string | null;
-  clientPortalEntitlementMembershipMode?: 'transitive';
+  clientPortalEntitlementMembershipMode?: EntraEntitlementMembershipMode;
   clientPortalDefaultRoleName?: string | null;
   clientPortalWorkflowTarget?: string | null;
   clientPortalWorkflowConfig?: Record<string, unknown> | null;
@@ -90,6 +92,7 @@ interface NormalizedConfirmMapping {
   expectedRevision: number | null | undefined;
   clientPortalEntraProvisioningMode: EntraPortalProvisioningMode | undefined;
   clientPortalEntitlementGroupId: string | null | undefined;
+  clientPortalEntitlementMembershipMode: EntraEntitlementMembershipMode | undefined;
   clientPortalDefaultRoleName: string | null | undefined;
   clientPortalWorkflowTarget: string | null | undefined;
   clientPortalWorkflowConfig: Record<string, unknown> | null | undefined;
@@ -179,13 +182,24 @@ function normalizeProvisioningModeInput(
   );
 }
 
-function normalizeEntitlementMembershipMode(): 'transitive' {
-  return 'transitive';
+function normalizeEntitlementMembershipMode(
+  value: unknown,
+  fallback: EntraEntitlementMembershipMode = 'transitive'
+): EntraEntitlementMembershipMode {
+  if (value === 'direct' || value === 'transitive') {
+    return value;
+  }
+  return fallback;
 }
 
-function validateEntitlementMembershipModeInput(value: unknown): void {
-  if (value === undefined || value === 'transitive') {
-    return;
+function validateEntitlementMembershipModeInput(
+  value: unknown
+): EntraEntitlementMembershipMode | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  if (value === 'direct' || value === 'transitive') {
+    return value;
   }
   throw new EntraMappingValidationError(
     `Unsupported clientPortalEntitlementMembershipMode "${String(value)}".`,
@@ -318,7 +332,13 @@ function resolvePortalFields(
         : null
       : mapping.clientPortalEntitlementGroupId;
 
-  const clientPortalEntitlementMembershipMode = normalizeEntitlementMembershipMode();
+  const existingMembershipMode = normalizeEntitlementMembershipMode(
+    carryForward?.client_portal_entitlement_membership_mode
+  );
+  const clientPortalEntitlementMembershipMode =
+    mapping.clientPortalEntitlementMembershipMode === undefined
+      ? existingMembershipMode
+      : normalizeEntitlementMembershipMode(mapping.clientPortalEntitlementMembershipMode);
 
   const clientPortalDefaultRoleName =
     mapping.clientPortalDefaultRoleName === undefined
@@ -460,7 +480,9 @@ export async function confirmEntraMappingsWithDb(
     );
     const expectedRevision = normalizeExpectedRevision(mapping);
 
-    validateEntitlementMembershipModeInput(mapping.clientPortalEntitlementMembershipMode);
+    const clientPortalEntitlementMembershipMode = validateEntitlementMembershipModeInput(
+      mapping.clientPortalEntitlementMembershipMode
+    );
     const clientPortalEntraProvisioningMode = normalizeProvisioningModeInput(
       mapping.clientPortalEntraProvisioningMode
     );
@@ -498,6 +520,7 @@ export async function confirmEntraMappingsWithDb(
       expectedRevision,
       clientPortalEntraProvisioningMode,
       clientPortalEntitlementGroupId,
+      clientPortalEntitlementMembershipMode,
       clientPortalDefaultRoleName,
       clientPortalWorkflowTarget,
       clientPortalWorkflowConfig,

@@ -11,6 +11,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import CustomTabs, { TabContent } from '@alga-psa/ui/components/CustomTabs';
+import { useTabCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { ADD_ONS, type AddOnKey } from '@alga-psa/types';
 import {
   Building2,
@@ -23,6 +24,7 @@ import {
   Lock,
   Phone,
   BookOpen,
+  ShoppingCart,
   Store,
 } from 'lucide-react';
 import { FeatureUpgradeNotice } from '@alga-psa/ui/components/tier-gating/FeatureUpgradeNotice';
@@ -82,6 +84,17 @@ const HuduIntegrationSettings = dynamic(
   {
     loading: () => (
       <IntegrationLoadingCard i18nKey="integrations.loading.hudu" defaultValue="Loading Hudu integration settings..." />
+    ),
+    ssr: false,
+  }
+);
+
+// Salesbuildr (EE feature), loaded through the same edition-swapped alias.
+const SalesbuildrIntegrationSettings = dynamic(
+  () => import('@enterprise/components/settings/integrations/SalesbuildrIntegrationSettings'),
+  {
+    loading: () => (
+      <IntegrationLoadingCard i18nKey="integrations.loading.salesbuildr" defaultValue="Loading Salesbuildr settings..." />
     ),
     ssr: false,
   }
@@ -367,7 +380,7 @@ const IntegrationsSettingsPage: React.FC<IntegrationsSettingsPageProps> = ({
           id: 'telephony',
           name: t('integrations.items.telephony.name', { defaultValue: 'Telephony' }),
           description: t('integrations.items.telephony.description', {
-            defaultValue: 'Journal calls as interactions, recognise callers, and turn a call into a ticket.',
+            defaultValue: 'Journal calls as interactions, recognise callers, and turn a call into a ticket',
           }),
           content: <TelephonyEnterpriseIntegrationSettings />,
           isEE: true,
@@ -397,6 +410,21 @@ const IntegrationsSettingsPage: React.FC<IntegrationsSettingsPageProps> = ({
           name: t('integrations.items.calendarSync.name'),
           description: t('integrations.items.calendarSync.description'),
           content: <CalendarEnterpriseIntegrationSettings />,
+        },
+      ],
+    }] : []),
+    ...(isEEAvailable ? [{
+      id: 'sales-quoting',
+      label: t('integrations.categories.salesQuoting.label'),
+      description: t('integrations.categories.salesQuoting.description'),
+      icon: ShoppingCart,
+      integrations: [
+        {
+          id: 'salesbuildr',
+          name: t('integrations.items.salesbuildr.name'),
+          description: t('integrations.items.salesbuildr.description'),
+          content: <SalesbuildrIntegrationSettings />,
+          isEE: true,
         },
       ],
     }] : []),
@@ -436,7 +464,7 @@ const IntegrationsSettingsPage: React.FC<IntegrationsSettingsPageProps> = ({
                   featureName={t('integrations.items.entra.name')}
                   addOn={ADD_ONS.ENTERPRISE}
                   addOnName="Enterprise"
-                  description={t('integrations.addOnRequired.entraDescription', { defaultValue: 'Purchase the Enterprise add-on to activate Microsoft Entra Sync, including tenant discovery, client mapping, contact sync, and reconciliation workflows.' })}
+                  description={t('integrations.addOnRequired.entraDescription', { defaultValue: 'Purchase the Enterprise add-on to activate Microsoft Entra sync, including tenant discovery, client mapping, contact sync, and reconciliation workflows.' })}
                 />
               ),
           isEE: true,
@@ -470,7 +498,7 @@ const IntegrationsSettingsPage: React.FC<IntegrationsSettingsPageProps> = ({
         {
           id: 'marketplace-sync-health',
           name: t('integrations.items.marketplace.name', {
-            defaultValue: 'Marketplace Source Sync Health',
+            defaultValue: 'Marketplace source sync health',
           }),
           description: t('integrations.items.marketplace.description', {
             defaultValue:
@@ -490,6 +518,7 @@ const IntegrationsSettingsPage: React.FC<IntegrationsSettingsPageProps> = ({
 
   // Get current category
   const currentCategory = visibleCategories.find(cat => cat.id === selectedCategory) || visibleCategories[0];
+  useTabCrumb(currentCategory?.label);
 
   // Shared credentials are prerequisites for email, so they cannot inherit the
   // paid integration gate. Accounting applies its gate only to live connectors.
@@ -498,6 +527,13 @@ const IntegrationsSettingsPage: React.FC<IntegrationsSettingsPageProps> = ({
     return !canUseIntegrations && !included
       ? <FeatureUpgradeNotice key={integration.id} featureName={integration.name} requiredTier="pro" />
       : <React.Fragment key={integration.id}>{integration.content}</React.Fragment>;
+  };
+
+  const categoryHeading = (label: string) => {
+    const heading = t('integrations.categoryHeading', { label });
+    // Some translations put the tab label mid-heading. Preserve initials like IT and RMM.
+    if (heading.startsWith(label) || !/^\p{Lu}\p{Ll}/u.test(label)) return heading;
+    return heading.replace(label, label.charAt(0).toLowerCase() + label.slice(1));
   };
 
   // Build tab content
@@ -513,7 +549,7 @@ const IntegrationsSettingsPage: React.FC<IntegrationsSettingsPageProps> = ({
               <category.icon className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
               <div className="space-y-1">
                 <h2 className="text-xl font-semibold tracking-tight">
-                  {t('integrations.categoryHeading', { label: category.label })}
+                  {categoryHeading(category.label)}
                 </h2>
                 <p className="text-sm text-muted-foreground">{category.description}</p>
               </div>

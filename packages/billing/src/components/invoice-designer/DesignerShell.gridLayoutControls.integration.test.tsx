@@ -205,7 +205,7 @@ describe('DesignerShell grid layout controls', () => {
       </div>
     );
 
-    const layoutPanel = screen.getByText('Layout Controls').closest('div');
+    const layoutPanel = screen.getByText('Layout controls').closest('div');
     const activePreset = screen.getByRole('button', { name: 'Columns: Sidebar + main' });
     const inactivePreset = screen.getByRole('button', { name: 'Columns: 1 column' });
 

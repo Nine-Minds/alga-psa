@@ -17,11 +17,20 @@ import {
   mergeSnapshotWatermarkIntoLinkMetadata,
 } from '@ee/lib/integrations/entra/sync/transitionCommitGuards';
 import {
+  ENTRA_CLIENT_PORTAL_TRANSITION_EFFECT_TYPE,
+} from '@ee/lib/integrations/entra/sync/clientPortalTransitionEffect';
+import {
+  ENTRA_CO_MANAGED_SEAT_RECONCILIATION_EFFECT_TYPE,
+} from '@ee/lib/integrations/entra/sync/coManagedSeatTransitionEffect';
+import {
   EntraTransitionEffectRegistry,
   defaultEntraTransitionEffectRegistry,
+  drainAllPendingEntraTransitionEffectsWithDb,
   drainPendingEntraTransitionEffectsWithDb,
   listIncompleteEntraTransitionReconciliationsWithDb,
   persistPlannedEntraTransitionEffectsInTrx,
+  registerEntraClientPortalTransitionEffect,
+  registerEntraCoManagedSeatTransitionEffect,
   type EntraTransitionEffectPlanContext,
 } from '@ee/lib/integrations/entra/sync/transitionEffectsLedger';
 import {
@@ -705,9 +714,18 @@ describe('S8 Commit Guards (F024, F031)', () => {
 });
 
 describe('S8 Effect Registry, Ledger, Drainage, and Incomplete Reconciliation Reader (F031)', () => {
-  it('keeps defaultEntraTransitionEffectRegistry empty by default (dark S8 posture) and validates registration', () => {
-    expect(defaultEntraTransitionEffectRegistry.size).toBe(0);
-    expect(defaultEntraTransitionEffectRegistry.listEffectTypes()).toEqual([]);
+  it('registers the built-in S10 client-portal and S11 co-managed seat reconciliation handlers on defaultEntraTransitionEffectRegistry and validates registration', () => {
+    expect(defaultEntraTransitionEffectRegistry.size).toBe(2);
+    expect(defaultEntraTransitionEffectRegistry.listEffectTypes()).toEqual([
+      ENTRA_CLIENT_PORTAL_TRANSITION_EFFECT_TYPE,
+      ENTRA_CO_MANAGED_SEAT_RECONCILIATION_EFFECT_TYPE,
+    ]);
+    expect(registerEntraClientPortalTransitionEffect(defaultEntraTransitionEffectRegistry)).toBe(
+      false
+    );
+    expect(registerEntraCoManagedSeatTransitionEffect(defaultEntraTransitionEffectRegistry)).toBe(
+      false
+    );
 
     const registry = new EntraTransitionEffectRegistry();
     expect(() =>
@@ -791,6 +809,7 @@ describe('S8 Effect Registry, Ledger, Drainage, and Incomplete Reconciliation Re
     });
 
     const onConflictSpy = vi.fn();
+    const insertedRows: Array<Record<string, unknown>> = [];
     const seenKeys = new Set<string>();
     const trx = Object.assign(
       vi.fn((table: string) => {
@@ -798,21 +817,24 @@ describe('S8 Effect Registry, Ledger, Drainage, and Incomplete Reconciliation Re
           throw new Error(`Unexpected table ${table}`);
         }
         return withTenantScope({
-          insert: vi.fn((row: Record<string, unknown>) => ({
-            onConflict: vi.fn((cols: string[]) => {
-              onConflictSpy(cols);
-              return {
-                ignore: vi.fn(() => ({
-                  returning: vi.fn(async () => {
-                    const key = `${row.tenant}|${row.dedupe_key}`;
-                    if (seenKeys.has(key)) return [];
-                    seenKeys.add(key);
-                    return [{ effect_id: row.effect_id }];
-                  }),
-                })),
-              };
-            }),
-          })),
+          insert: vi.fn((row: Record<string, unknown>) => {
+            insertedRows.push(row);
+            return {
+              onConflict: vi.fn((cols: string[]) => {
+                onConflictSpy(cols);
+                return {
+                  ignore: vi.fn(() => ({
+                    returning: vi.fn(async () => {
+                      const key = `${row.tenant}|${row.dedupe_key}`;
+                      if (seenKeys.has(key)) return [];
+                      seenKeys.add(key);
+                      return [{ effect_id: row.effect_id }];
+                    }),
+                  })),
+                };
+              }),
+            };
+          }),
         });
       }),
       {
@@ -832,6 +854,7 @@ describe('S8 Effect Registry, Ledger, Drainage, and Incomplete Reconciliation Re
     expect(first.insertedCount).toBe(2);
     expect(first.hasBlockEffects).toBe(true);
     expect(onConflictSpy).toHaveBeenCalledWith(['tenant', 'dedupe_key']);
+    expect(insertedRows.map((row) => row.sync_run_id)).toEqual([null, null]);
 
     // Replay of the exact same dedupe keys inserts 0 duplicates.
     const replay = await persistPlannedEntraTransitionEffectsInTrx(trx, {
@@ -843,6 +866,24 @@ describe('S8 Effect Registry, Ledger, Drainage, and Incomplete Reconciliation Re
     });
     expect(replay.insertedCount).toBe(0);
     expect(replay.insertedEffectIds).toEqual([]);
+
+    // Non-UUID syncRunId is sanitized to null (preventing PostgreSQL 22P02),
+    // while a valid UUID syncRunId is preserved (trimmed) verbatim.
+    const validUuidSyncRunId = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+    insertedRows.length = 0;
+    await persistPlannedEntraTransitionEffectsInTrx(trx, {
+      context: { ...ctx, syncRunId: 'legacy-non-uuid-run-42' },
+      plannedEffects: [
+        { effectType: 'block_portal', phase: 'block', dedupeKey: 'tr-non-uuid:block_portal' },
+      ],
+    });
+    await persistPlannedEntraTransitionEffectsInTrx(trx, {
+      context: { ...ctx, syncRunId: `  ${validUuidSyncRunId}  ` },
+      plannedEffects: [
+        { effectType: 'block_portal', phase: 'block', dedupeKey: 'tr-uuid:block_portal' },
+      ],
+    });
+    expect(insertedRows.map((row) => row.sync_run_id)).toEqual([null, validUuidSyncRunId]);
   });
 
   it('enforces strict block-before-enable ordering, never holds DB trx across handler.execute, and deduplicates retries', async () => {
@@ -1197,6 +1238,20 @@ describe('S8 Effect Registry, Ledger, Drainage, and Incomplete Reconciliation Re
             where: vi.fn(() => chain),
             andWhere: vi.fn(() => chain),
             whereRaw: vi.fn(() => chain),
+            leftJoin: vi.fn(() => chain),
+            join: vi.fn(() => chain),
+            select: vi.fn(() => chain),
+            orderBy: vi.fn(() => chain),
+            limit: vi.fn(() => chain),
+            then: (resolve: (v: unknown) => unknown) => Promise.resolve([]).then(resolve),
+          };
+          return withTenantScope(chain);
+        }
+        if (table.startsWith('entra_legacy_co_managed_seat_reviews')) {
+          const chain: any = {
+            where: vi.fn(() => chain),
+            whereIn: vi.fn(() => chain),
+            andWhere: vi.fn(() => chain),
             leftJoin: vi.fn(() => chain),
             join: vi.fn(() => chain),
             select: vi.fn(() => chain),
@@ -2317,6 +2372,20 @@ describe('S8 Effect Registry, Ledger, Drainage, and Incomplete Reconciliation Re
           };
           return withTenantScope(chain);
         }
+        if (table.startsWith('entra_legacy_co_managed_seat_reviews')) {
+          const chain: any = {
+            where: vi.fn(() => chain),
+            whereIn: vi.fn(() => chain),
+            andWhere: vi.fn(() => chain),
+            leftJoin: vi.fn(() => chain),
+            join: vi.fn(() => chain),
+            select: vi.fn(() => chain),
+            orderBy: vi.fn(() => chain),
+            limit: vi.fn(() => chain),
+            then: (resolve: (v: unknown) => unknown) => Promise.resolve([]).then(resolve),
+          };
+          return withTenantScope(chain);
+        }
         throw new Error(`Unexpected table ${table}`);
       }),
       { raw: vi.fn() }
@@ -2580,5 +2649,619 @@ describe('S8 Effect Registry, Ledger, Drainage, and Incomplete Reconciliation Re
     } finally {
       dateNowSpy.mockRestore();
     }
+  });
+
+  it('S10 Repair Item 2: surfaces exhausted effects (attemptCount >= maxAttempts) with exhausted=true and manualReviewRequired=true and recovers them cleanly on later drainAllPendingEntraTransitionEffectsWithDb once cooldown expires', async () => {
+    const effects: Array<Record<string, unknown>> = [
+      {
+        effect_id: 'eff-exhausted-block',
+        tenant: 'tenant-1',
+        transition_id: 'tr-exh-1',
+        link_id: 'link-exh-1',
+        managed_tenant_id: 'mt-1',
+        entra_tenant_id: 'dir-1',
+        entra_object_id: 'obj-exh-1',
+        transition_kind: 'transfer',
+        effect_type: 'flaky_block',
+        phase: 'block',
+        dedupe_key: 'exh-block-1',
+        payload: {},
+        status: 'pending',
+        attempt_count: 0,
+        max_attempts: 5,
+        next_attempt_at: null,
+        last_attempted_at: null,
+        completed_at: null,
+        last_error: null,
+        last_error_code: null,
+        created_at: '2026-12-23T09:00:00.000Z',
+        updated_at: '2026-12-23T09:00:00.000Z',
+      },
+      {
+        effect_id: 'eff-exhausted-enable',
+        tenant: 'tenant-1',
+        transition_id: 'tr-exh-1',
+        link_id: 'link-exh-1',
+        managed_tenant_id: 'mt-1',
+        entra_tenant_id: 'dir-1',
+        entra_object_id: 'obj-exh-1',
+        transition_kind: 'transfer',
+        effect_type: 'flaky_enable',
+        phase: 'enable',
+        dedupe_key: 'exh-enable-1',
+        payload: {},
+        status: 'pending',
+        attempt_count: 0,
+        max_attempts: 5,
+        next_attempt_at: null,
+        last_attempted_at: null,
+        completed_at: null,
+        last_error: null,
+        last_error_code: null,
+        created_at: '2026-12-23T09:00:01.000Z',
+        updated_at: '2026-12-23T09:00:01.000Z',
+      },
+    ];
+
+    const links: Array<Record<string, unknown>> = [
+      {
+        link_id: 'link-exh-1',
+        tenant: 'tenant-1',
+        client_id: 'client-b',
+        contact_name_id: 'contact-b',
+        entra_tenant_id: 'dir-1',
+        entra_object_id: 'obj-exh-1',
+        is_active: false,
+        link_status: ENTRA_PENDING_RECONCILIATION_LINK_STATUS,
+        metadata: { pendingReconciliationTransitionId: 'tr-exh-1' },
+      },
+    ];
+
+    const makeKnex = (): any => {
+      const fn: any = vi.fn((table: string) => {
+        if (table === 'entra_managed_tenants') {
+          return withTenantScope({
+            where: vi.fn(() => ({ first: vi.fn(async () => ({ entra_tenant_id: 'dir-1' })) })),
+          });
+        }
+        if (table === 'entra_transition_pending_effects as e') {
+          const chain: any = {
+            whereIn: vi.fn(() => chain),
+            andWhere: vi.fn(() => chain),
+            select: vi.fn(() => chain),
+            leftJoin: vi.fn(() => chain),
+            orderByRaw: vi.fn(() => chain),
+            orderBy: vi.fn(() => chain),
+            limit: vi.fn(() => chain),
+            then: (resolve: (v: unknown) => unknown) =>
+              Promise.resolve(
+                effects
+                  .filter((e) => ['pending', 'in_progress', 'failed'].includes(String(e.status)))
+                  .map((e) => ({
+                    ...e,
+                    source_client_name: 'Client A',
+                    destination_client_name: 'Client B',
+                    link_status: links[0].link_status,
+                    link_is_active: links[0].is_active,
+                  }))
+              ).then(resolve),
+          };
+          return withTenantScope(chain);
+        }
+        if (table === 'entra_legacy_co_managed_seat_reviews as r' || table === 'entra_contact_links as l') {
+          const chain: any = {
+            where: vi.fn(() => chain),
+            whereIn: vi.fn(() => chain),
+            andWhere: vi.fn(() => chain),
+            select: vi.fn(() => chain),
+            leftJoin: vi.fn(() => chain),
+            orderBy: vi.fn(() => chain),
+            limit: vi.fn(() => chain),
+            then: (resolve: (v: unknown) => unknown) => Promise.resolve([]).then(resolve),
+          };
+          return withTenantScope(chain);
+        }
+        if (table === 'entra_transition_pending_effects') {
+          let filters: Record<string, unknown> = {};
+          let inFilter: { col: string; vals: unknown[] } | null = null;
+          let notInFilter: { col: string; vals: unknown[] } | null = null;
+          const matches = (row: Record<string, unknown>) => {
+            for (const [k, v] of Object.entries(filters)) {
+              if (k === 'tenant') continue;
+              if (row[k] !== v) return false;
+            }
+            if (inFilter && !inFilter.vals.includes(row[inFilter.col])) return false;
+            if (notInFilter && notInFilter.vals.includes(row[notInFilter.col])) return false;
+            return true;
+          };
+          const chain: any = {
+            where: vi.fn((f: Record<string, unknown>) => {
+              filters = { ...filters, ...f };
+              return chain;
+            }),
+            andWhere: vi.fn((col: string, val: unknown) => {
+              filters[col] = val;
+              return chain;
+            }),
+            whereIn: vi.fn((col: string, vals: unknown[]) => {
+              inFilter = { col, vals };
+              return chain;
+            }),
+            whereNotIn: vi.fn((col: string, vals: unknown[]) => {
+              notInFilter = { col, vals };
+              return chain;
+            }),
+            orderBy: vi.fn(() => chain),
+            limit: vi.fn(() => chain),
+            forUpdate: vi.fn(() => chain),
+            select: vi.fn(async () => effects.filter(matches).map((r) => ({ ...r }))),
+            first: vi.fn(async () => {
+              const found = effects.find(matches);
+              return found ? { ...found } : undefined;
+            }),
+            update: vi.fn(async (patch: Record<string, unknown>) => {
+              const found = effects.find(matches);
+              if (found) {
+                Object.assign(found, patch);
+                return 1;
+              }
+              return 0;
+            }),
+          };
+          return withTenantScope(chain);
+        }
+        if (table === 'entra_contact_links') {
+          let filters: Record<string, unknown> = {};
+          const matches = (row: Record<string, unknown>) => {
+            for (const [k, v] of Object.entries(filters)) {
+              if (k === 'tenant') continue;
+              if (row[k] !== v) return false;
+            }
+            return true;
+          };
+          const chain: any = {
+            where: vi.fn((f: Record<string, unknown>) => {
+              filters = { ...filters, ...f };
+              return chain;
+            }),
+            andWhere: vi.fn((col: string, val: unknown) => {
+              filters[col] = val;
+              return chain;
+            }),
+            forUpdate: vi.fn(() => chain),
+            select: vi.fn(async () => links.filter(matches).map((r) => ({ ...r }))),
+            first: vi.fn(async () => {
+              const found = links.find(matches);
+              return found ? { ...found } : undefined;
+            }),
+            update: vi.fn(async (patch: Record<string, unknown>) => {
+              const found = links.find(matches);
+              if (found) {
+                Object.assign(found, patch);
+                return 1;
+              }
+              return 0;
+            }),
+          };
+          return withTenantScope(chain);
+        }
+        throw new Error(`Unexpected table ${table}`);
+      });
+      fn.raw = vi.fn(async () => ({ rows: [] }));
+      fn.fn = { now: vi.fn(() => 'now') };
+      fn.transaction = vi.fn(async (cb: (trx: any) => Promise<unknown>) => cb(fn));
+      return fn;
+    };
+
+    let shouldFail = true;
+    const registry = new EntraTransitionEffectRegistry();
+    registry.register({
+      effectType: 'flaky_block',
+      plan: () => [],
+      execute: async () => {
+        if (shouldFail) {
+          throw new Error('transient downstream outage');
+        }
+      },
+    });
+    registry.register({
+      effectType: 'flaky_enable',
+      plan: () => [],
+      execute: async () => {},
+    });
+
+    const knex = makeKnex();
+    let nowMs = Date.parse('2026-12-23T10:00:00.000Z');
+    for (let i = 0; i < 5; i += 1) {
+      const attemptRes = await drainPendingEntraTransitionEffectsWithDb(knex, {
+        tenantId: 'tenant-1',
+        managedTenantId: 'mt-1',
+        registry,
+        ignoreBackoff: true,
+        backoffBaseMs: 1_000,
+        nowMs,
+      });
+      expect(attemptRes.failed).toBe(1);
+      nowMs += 60_000;
+    }
+
+    expect(effects[0].attempt_count).toBe(5);
+    expect(effects[0].status).toBe('failed');
+
+    // Surfaced as exhausted & manualReviewRequired for operators
+    const incomplete = await listIncompleteEntraTransitionReconciliationsWithDb(knex, {
+      tenantId: 'tenant-1',
+      managedTenantId: 'mt-1',
+    });
+    const exhaustedItem = incomplete.find((item) => item.effectId === 'eff-exhausted-block');
+    expect(exhaustedItem).toMatchObject({
+      effectId: 'eff-exhausted-block',
+      status: 'failed',
+      attemptCount: 5,
+      maxAttempts: 5,
+      exhausted: true,
+      manualReviewRequired: true,
+    });
+
+    // While cooldown has not yet expired, drainAll respects next_attempt_at
+    const nextAttemptMs = Date.parse(String(effects[0].next_attempt_at));
+    shouldFail = false;
+    const duringCooldown = await drainAllPendingEntraTransitionEffectsWithDb(knex, {
+      tenantId: 'tenant-1',
+      managedTenantId: 'mt-1',
+      registry,
+      nowMs: nextAttemptMs - 1_000,
+    });
+    expect(duringCooldown.processed).toBe(0);
+    expect(links[0].link_status).toBe(ENTRA_PENDING_RECONCILIATION_LINK_STATUS);
+
+    // Once cooldown expires, later sync drainAll recovers the exhausted block, runs enable, and promotes link!
+    const recovered = await drainAllPendingEntraTransitionEffectsWithDb(knex, {
+      tenantId: 'tenant-1',
+      managedTenantId: 'mt-1',
+      registry,
+      nowMs: nextAttemptMs + 1_000,
+    });
+    expect(recovered.completed).toBe(2);
+    expect(recovered.failed).toBe(0);
+    expect(recovered.linksPromoted).toBe(1);
+    expect(effects[0].status).toBe('completed');
+    expect(effects[0].attempt_count).toBe(6);
+    expect(effects[1].status).toBe('completed');
+    expect(links[0].is_active).toBe(true);
+    expect(links[0].link_status).toBe('active');
+  });
+
+  it('S10 Repair Item 3: drains >200 movers across bounded batches with strict per-identity block-before-enable, avoids infinite loop on persistent failures, and drains committed effects when applyPlan throws', async () => {
+    const moverCount = 215;
+    const effects: Array<Record<string, unknown>> = [];
+    const links: Array<Record<string, unknown>> = [];
+    const baseTime = Date.parse('2026-12-23T11:00:00.000Z');
+
+    for (let i = 0; i < moverCount; i += 1) {
+      const pad = String(i).padStart(3, '0');
+      const objId = `obj-mover-${pad}`;
+      const transitionId = `tr-mover-${pad}`;
+      const linkId = `link-mover-${pad}`;
+      effects.push({
+        effect_id: `eff-b-${pad}`,
+        tenant: 'tenant-1',
+        transition_id: transitionId,
+        link_id: linkId,
+        managed_tenant_id: 'mt-1',
+        entra_tenant_id: 'dir-1',
+        entra_object_id: objId,
+        transition_kind: 'transfer',
+        effect_type: 'bulk_block',
+        phase: 'block',
+        dedupe_key: `bulk:b:${pad}`,
+        payload: {},
+        status: 'pending',
+        attempt_count: 0,
+        max_attempts: 5,
+        next_attempt_at: null,
+        last_attempted_at: null,
+        completed_at: null,
+        last_error: null,
+        last_error_code: null,
+        created_at: new Date(baseTime + i).toISOString(),
+        updated_at: new Date(baseTime + i).toISOString(),
+      });
+      effects.push({
+        effect_id: `eff-e-${pad}`,
+        tenant: 'tenant-1',
+        transition_id: transitionId,
+        link_id: linkId,
+        managed_tenant_id: 'mt-1',
+        entra_tenant_id: 'dir-1',
+        entra_object_id: objId,
+        transition_kind: 'transfer',
+        effect_type: 'bulk_enable',
+        phase: 'enable',
+        dedupe_key: `bulk:e:${pad}`,
+        payload: {},
+        status: 'pending',
+        attempt_count: 0,
+        max_attempts: 5,
+        next_attempt_at: null,
+        last_attempted_at: null,
+        completed_at: null,
+        last_error: null,
+        last_error_code: null,
+        created_at: new Date(baseTime + 10_000 + i).toISOString(),
+        updated_at: new Date(baseTime + 10_000 + i).toISOString(),
+      });
+      links.push({
+        link_id: linkId,
+        tenant: 'tenant-1',
+        client_id: 'client-b',
+        contact_name_id: `contact-b-${pad}`,
+        entra_tenant_id: 'dir-1',
+        entra_object_id: objId,
+        is_active: false,
+        link_status: ENTRA_PENDING_RECONCILIATION_LINK_STATUS,
+        metadata: { pendingReconciliationTransitionId: transitionId },
+      });
+    }
+
+    // Add 2 persistently failing effects to confirm zero infinite loop even with ignoreBackoff=true
+    for (let f = 0; f < 2; f += 1) {
+      effects.push({
+        effect_id: `eff-always-fail-${f}`,
+        tenant: 'tenant-1',
+        transition_id: `tr-fail-${f}`,
+        link_id: null,
+        managed_tenant_id: 'mt-1',
+        entra_tenant_id: 'dir-1',
+        entra_object_id: `obj-fail-${f}`,
+        transition_kind: 'departure',
+        effect_type: 'always_fail',
+        phase: 'block',
+        dedupe_key: `always:fail:${f}`,
+        payload: {},
+        status: 'pending',
+        attempt_count: 0,
+        max_attempts: 5,
+        next_attempt_at: null,
+        last_attempted_at: null,
+        completed_at: null,
+        last_error: null,
+        last_error_code: null,
+        created_at: new Date(baseTime - 1_000 + f).toISOString(),
+        updated_at: new Date(baseTime - 1_000 + f).toISOString(),
+      });
+    }
+
+    const knexMock: any = vi.fn((table: string) => {
+      if (table === 'entra_managed_tenants') {
+        return withTenantScope({
+          where: vi.fn(() => ({ first: vi.fn(async () => ({ entra_tenant_id: 'dir-1' })) })),
+        });
+      }
+      if (table === 'entra_transition_pending_effects') {
+        let filters: Record<string, unknown> = {};
+        let inFilter: { col: string; vals: unknown[] } | null = null;
+        let notInFilter: { col: string; vals: unknown[] } | null = null;
+        let rowLimit: number | null = null;
+        const matches = (row: Record<string, unknown>) => {
+          for (const [k, v] of Object.entries(filters)) {
+            if (k === 'tenant') continue;
+            if (row[k] !== v) return false;
+          }
+          if (inFilter && !inFilter.vals.includes(row[inFilter.col])) return false;
+          if (notInFilter && notInFilter.vals.includes(row[notInFilter.col])) return false;
+          return true;
+        };
+        const chain: any = {
+          where: vi.fn((f: Record<string, unknown>) => {
+            filters = { ...filters, ...f };
+            return chain;
+          }),
+          andWhere: vi.fn((col: string, val: unknown) => {
+            filters[col] = val;
+            return chain;
+          }),
+          whereIn: vi.fn((col: string, vals: unknown[]) => {
+            inFilter = { col, vals };
+            return chain;
+          }),
+          whereNotIn: vi.fn((col: string, vals: unknown[]) => {
+            notInFilter = { col, vals };
+            return chain;
+          }),
+          orderBy: vi.fn(() => chain),
+          limit: vi.fn((n: number) => {
+            rowLimit = n;
+            return chain;
+          }),
+          forUpdate: vi.fn(() => chain),
+          select: vi.fn(async () => {
+            const matched = effects
+              .filter(matches)
+              .sort((a, b) =>
+                String(a.created_at).localeCompare(String(b.created_at)) ||
+                String(a.effect_id).localeCompare(String(b.effect_id))
+              );
+            const sliced = rowLimit !== null ? matched.slice(0, rowLimit) : matched;
+            return sliced.map((r) => ({ ...r }));
+          }),
+          first: vi.fn(async () => {
+            const found = effects.find(matches);
+            return found ? { ...found } : undefined;
+          }),
+          update: vi.fn(async (patch: Record<string, unknown>) => {
+            const found = effects.find(matches);
+            if (found) {
+              Object.assign(found, patch);
+              return 1;
+            }
+            return 0;
+          }),
+        };
+        return withTenantScope(chain);
+      }
+      if (table === 'entra_contact_links') {
+        let filters: Record<string, unknown> = {};
+        const matches = (row: Record<string, unknown>) => {
+          for (const [k, v] of Object.entries(filters)) {
+            if (k === 'tenant') continue;
+            if (row[k] !== v) return false;
+          }
+          return true;
+        };
+        const chain: any = {
+          where: vi.fn((f: Record<string, unknown>) => {
+            filters = { ...filters, ...f };
+            return chain;
+          }),
+          andWhere: vi.fn((col: string, val: unknown) => {
+            filters[col] = val;
+            return chain;
+          }),
+          forUpdate: vi.fn(() => chain),
+          select: vi.fn(async () => links.filter(matches).map((r) => ({ ...r }))),
+          first: vi.fn(async () => {
+            const found = links.find(matches);
+            return found ? { ...found } : undefined;
+          }),
+          update: vi.fn(async (patch: Record<string, unknown>) => {
+            const found = links.find(matches);
+            if (found) {
+              Object.assign(found, patch);
+              return 1;
+            }
+            return 0;
+          }),
+        };
+        return withTenantScope(chain);
+      }
+      throw new Error(`Unexpected table ${table}`);
+    });
+    knexMock.raw = vi.fn(async () => ({ rows: [] }));
+    knexMock.fn = { now: vi.fn(() => 'now') };
+    knexMock.transaction = vi.fn(async (cb: (trx: any) => Promise<unknown>) => cb(knexMock));
+
+    const phaseOrderByObject = new Map<string, string[]>();
+    let failExecutions = 0;
+    const registry = new EntraTransitionEffectRegistry();
+    registry.register({
+      effectType: 'bulk_block',
+      plan: () => [],
+      execute: async (e) => {
+        const list = phaseOrderByObject.get(e.entraObjectId) ?? [];
+        list.push('block');
+        phaseOrderByObject.set(e.entraObjectId, list);
+      },
+    });
+    registry.register({
+      effectType: 'bulk_enable',
+      plan: () => [],
+      execute: async (e) => {
+        const list = phaseOrderByObject.get(e.entraObjectId) ?? [];
+        list.push('enable');
+        phaseOrderByObject.set(e.entraObjectId, list);
+      },
+    });
+    registry.register({
+      effectType: 'always_fail',
+      plan: () => [],
+      execute: async () => {
+        failExecutions += 1;
+        throw new Error('persistent failure');
+      },
+    });
+
+    const bulkRes = await drainAllPendingEntraTransitionEffectsWithDb(knexMock, {
+      tenantId: 'tenant-1',
+      managedTenantId: 'mt-1',
+      registry,
+      limit: 200,
+      ignoreBackoff: true,
+      nowMs: baseTime + 60_000,
+    });
+
+    expect(bulkRes.completed).toBe(moverCount * 2);
+    expect(bulkRes.failed).toBe(2);
+    expect(bulkRes.linksPromoted).toBe(moverCount);
+    // Persistently failing rows ran exactly once each (zero infinite loop!)
+    expect(failExecutions).toBe(2);
+    expect(phaseOrderByObject.size).toBe(moverCount);
+    for (const phases of phaseOrderByObject.values()) {
+      expect(phases).toEqual(['block', 'enable']);
+    }
+    expect(links.every((l) => l.is_active === true && l.link_status === 'active')).toBe(true);
+
+    // Orchestrator best-effort after_apply drain runs when applyPlan throws (non-stale & stale exhaustion)
+    // and never masks the original applyPlan error even if drain itself fails.
+    const loadContext = vi.fn(async () => ({
+      tenantId: 'tenant-1',
+      managedTenantId: 'mt-1',
+      entraTenantId: 'entra-dir-1',
+      mappings: [
+        {
+          mappingId: 'map-a',
+          clientId: 'client-a',
+          clientName: 'Client A',
+          revision: 1,
+          partitionCriteria: null,
+          resolverPartitionCriteria: null,
+          deactivateExcludedContactsOverride: null,
+          effectiveDeactivateExcludedContacts: true,
+        },
+      ],
+      effectiveFilterConfig: EMPTY_ENTRA_USER_FILTER_CONFIG,
+      fieldSyncConfig: {},
+      deactivateOnEntitlementRemoval: true,
+      priorLinks: [],
+      openConflictObjectIds: [],
+    }));
+    const collectSnapshot = vi.fn(async () => makeSnapshot());
+
+    const nonStaleDrainCalls: Array<[string, number]> = [];
+    await expect(
+      executeManagedDirectorySyncWithReevaluation({
+        tenantId: 'tenant-1',
+        managedTenantId: 'mt-1',
+        loadContext,
+        collectSnapshot,
+        drainPendingEffects: async (stage, attempt) => {
+          nonStaleDrainCalls.push([stage, attempt]);
+          if (stage === 'after_apply') {
+            throw new Error('drain glitch should not mask applyPlan error');
+          }
+          return null;
+        },
+        applyPlan: async () => {
+          throw new Error('applyPlan boom after partial commit');
+        },
+      })
+    ).rejects.toThrow('applyPlan boom after partial commit');
+    expect(nonStaleDrainCalls).toEqual([
+      ['before_plan', 0],
+      ['after_apply', 0],
+    ]);
+
+    const staleExhaustDrainCalls: Array<[string, number]> = [];
+    await expect(
+      executeManagedDirectorySyncWithReevaluation({
+        tenantId: 'tenant-1',
+        managedTenantId: 'mt-1',
+        maxReevaluations: 1,
+        loadContext,
+        collectSnapshot,
+        drainPendingEffects: async (stage, attempt) => {
+          staleExhaustDrainCalls.push([stage, attempt]);
+          return null;
+        },
+        applyPlan: async () => {
+          throw new EntraContactLinkGuardError('STALE_SNAPSHOT', 'stale');
+        },
+      })
+    ).rejects.toBeInstanceOf(EntraStaleDirectorySyncExhaustedError);
+    expect(staleExhaustDrainCalls).toEqual([
+      ['before_plan', 0],
+      ['before_plan', 1],
+      ['after_apply', 1],
+    ]);
   });
 });

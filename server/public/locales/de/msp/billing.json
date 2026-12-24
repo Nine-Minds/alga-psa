@@ -17,8 +17,6 @@
     "refresh": "Aktualisieren",
     "remove": "Entfernen",
     "reset": "Zurücksetzen",
-    "save": "Speichern",
-    "saving": "Speichern...",
     "success": "Erfolg",
     "update": "Aktualisieren",
     "yes": "Ja",
@@ -373,9 +371,6 @@
       "remove": "Entfernen",
       "addSelectedServices": "Ausgewählte Dienste hinzufügen",
       "addSelectedServicesWithCount": "Ausgewählte Dienste hinzufügen ({{count}})",
-      "saveChanges": "Änderungen speichern",
-      "saveChangesDirty": "Änderungen speichern *",
-      "saving": "Speichern...",
       "reset": "Zurücksetzen"
     },
     "navigationDialog": {
@@ -573,8 +568,7 @@
     },
     "actions": {
       "cancel": "Abbrechen",
-      "saveQuantity": "Menge speichern",
-      "saving": "Speichern..."
+      "saveQuantity": "Menge speichern"
     },
     "errors": {
       "saveFailed": "Menge konnte nicht aktualisiert werden. Bitte versuchen Sie es erneut."
@@ -1200,7 +1194,6 @@
       "resolveDialogBody": "Dokumentieren Sie, wie dieser Konflikt geprüft und gelöst wurde. Frühere Verlaufs- und Finanzbuchungsdaten bleiben unveränderlich.",
       "resolveNoteLabel": "Lösungsnotiz",
       "resolveNotePlaceholder": "z. B. Erstattung der Zahlung in falscher Währung in der Händlerkonsole geprüft",
-      "resolving": "Wird gespeichert...",
       "confirmResolve": "Als gelöst markieren",
       "filters": {
         "open": "Offen",

@@ -117,7 +117,7 @@
     "duplicate": "Duplicar",
     "openMenu": "Abrir menú",
     "confirmDeletion": "Confirmar eliminación",
-    "saving": "Guardando...",
+    "saving": "Guardando…",
     "print": "Imprimir",
     "printSelected_one": "Imprimir seleccionado ({{count}})",
     "printSelected_other": "Imprimir seleccionados ({{count}})",
@@ -148,7 +148,6 @@
   },
   "status": {
     "loading": "Cargando...",
-    "saving": "Guardando...",
     "processing": "Procesando...",
     "success": "Éxito",
     "error": "Error",
@@ -281,7 +280,7 @@
   },
   "tickets": {
     "responseSource": {
-      "clientPortal": "Recibido vía Portal de Cliente",
+      "clientPortal": "Recibido vía portal de cliente",
       "inboundEmail": "Recibido vía correo electrónico"
     },
     "origin": {
@@ -392,7 +391,7 @@
       "cleared": "Preferencia de idioma eliminada. Usando el idioma predeterminado...",
       "updating": "Actualizando preferencia de idioma...",
       "notSet": "Sin definir",
-      "notSetWithSource": "Sin definir (Usa {{source}}: {{languageName}} - {{locale}})",
+      "notSetWithSource": "Sin definir (usa {{source}}: {{languageName}} - {{locale}})",
       "source": {
         "client": "predeterminado de la empresa",
         "tenant": "predeterminado del inquilino",
@@ -478,7 +477,7 @@
         "addressLine3": "Dirección línea 3",
         "city": "Ciudad",
         "cityHelper": "Nombre de la ciudad (obligatorio)",
-        "stateProvince": "Estado/Provincia",
+        "stateProvince": "Estado/provincia",
         "stateProvinceHelper": "Nombre del estado o provincia",
         "postalCode": "Código postal",
         "postalCodeHelper": "Código postal o ZIP",
@@ -857,7 +856,6 @@
       "searchPlaceholder": "Buscar documentos...",
       "foldersLabel": "Carpetas",
       "folderHint": "en la carpeta \"{{folder}}\"",
-      "saving": "Guardando...",
       "selectDocument": "Seleccionar documento",
       "associateSelected": "Asociar selección",
       "errors": {
@@ -985,9 +983,7 @@
       "edit": "Editar",
       "upload": "Subir",
       "closePreview": "Cerrar vista previa",
-      "cancel": "Cancelar",
-      "save": "Guardar",
-      "saving": "Guardando..."
+      "cancel": "Cancelar"
     },
     "viewMode": {
       "grid": "Cuadrícula",
@@ -1076,7 +1072,6 @@
         },
         "actions": {
           "create": "Crear modelo",
-          "save": "Guardar cambios",
           "delete": "Eliminar modelo"
         }
       },
@@ -1138,7 +1133,6 @@
         },
         "actions": {
           "create": "Crear desencadenador",
-          "save": "Guardar cambios",
           "delete": "Eliminar desencadenador"
         },
         "triggerTypes": {
@@ -1368,9 +1362,9 @@
     "task": {
       "comments": {
         "title": "Comentarios",
-        "internal_only": "Solo Interno",
+        "internal_only": "Solo interno",
         "placeholder": "Agregar un comentario... Use @ para mencionar compañeros",
-        "add_comment": "Agregar Comentario",
+        "add_comment": "Agregar comentario",
         "no_comments": "Aún no hay comentarios. ¡Sé el primero en comentar!",
         "edited": "Editado",
         "error_creating": "No se pudo crear el comentario. Inténtelo de nuevo.",
@@ -1386,7 +1380,6 @@
     "inactive": "Inactivo",
     "loading": "Cargando...",
     "error": "Ocurrió un error",
-    "save": "Guardar",
     "cancel": "Cancelar",
     "delete": "Eliminar",
     "edit": "Editar",
@@ -1425,8 +1418,7 @@
     "deleteCommentConfirmation": "¿Está seguro de que desea eliminar este comentario? Esta acción no se puede deshacer.",
     "update": "Actualizar",
     "create": "Crear",
-    "replyComment": "Responder al comentario",
-    "saving": "Guardando..."
+    "replyComment": "Responder al comentario"
   },
   "enums": {
     "locale": {
@@ -2026,7 +2018,6 @@
       "setDefault": "Establecer como mi predeterminada",
       "clearDefault": "Quitar mi predeterminada",
       "copyLink": "Copiar enlace",
-      "saveChanges": "Guardar cambios",
       "saveChangesTo": "Guardar cambios en \"{{name}}\"",
       "saveAsNew": "Guardar como vista nueva…",
       "discardChanges": "Descartar cambios"
@@ -2378,6 +2369,59 @@
     "focusMode": {
       "enter": "Modo de enfoque",
       "exit": "Salir del modo de enfoque"
+    }
+  },
+  "recordsImport": {
+    "rowFailed": "No se pudo importar esta fila debido a un error inesperado.",
+    "rowNotPermitted": "No tiene permiso para importar esta fila.",
+    "rowNotProcessed": "No importada: la importación terminó antes de llegar a esta fila.",
+    "tagsNotPermitted": "No tiene permiso para cambiar estas etiquetas. La fila no se importó.",
+    "tagsNotSaved": "No se pudieron guardar las etiquetas.",
+    "startFailed": "No se pudo iniciar la importación. Inténtelo de nuevo.",
+    "stopFailed": "No se pudo detener la importación. Inténtelo de nuevo.",
+    "statusUnavailable": "No se pudo cargar el progreso. La importación en sí no se ve afectada.",
+    "resultsUnavailable": "No se pudieron cargar los resultados. Inténtelo de nuevo.",
+    "uploading": "Cargando el archivo...",
+    "uploadingHint": "Mantenga esta página abierta hasta que se cargue el archivo.",
+    "preparing": "Leyendo el archivo...",
+    "queued": "En espera de inicio: {{total}} filas",
+    "running": "Importando: {{done}} de {{total}} filas",
+    "stopping": "Deteniendo...",
+    "backgroundHint": "Puede cerrar esta ventana o salir de la página. La importación continúa y, al volver a abrir esta ventana, verá su progreso.",
+    "stop": "Detener importación",
+    "completed": "Importación completada",
+    "completedWithErrors": "Importación completada con errores",
+    "cancelled": "Importación detenida",
+    "failed": "La importación no pudo terminar",
+    "summary": "{{created}} creados, {{updated}} actualizados, {{skipped}} ya existían, {{failed}} con errores",
+    "notProcessed": "Filas sin procesar: {{rows}}",
+    "skippedHint": "Los registros que ya existen no se modificaron. Para modificarlos, importe de nuevo el archivo con la actualización de registros existentes activada.",
+    "resultsExpired": "Los detalles de las filas de esta importación ya no se conservan.",
+    "another": "Importar otro archivo",
+    "showPrevious": "Mostrar los resultados de la última importación",
+    "onlyProblems": "Mostrar solo las filas que requieren atención",
+    "noRows": "No hay filas para mostrar.",
+    "failure": {
+      "requester_unavailable": "El usuario que la inició ya no está activo.",
+      "permission_denied": "El usuario que la inició ya no tiene permiso para importar estos registros.",
+      "interrupted": "Se interrumpió demasiadas veces. Importe de nuevo las filas restantes.",
+      "unsupported": "Este tipo de importación no es compatible.",
+      "file_unreadable": "No se pudo leer el archivo.",
+      "too_many_rows": "Un archivo puede contener como máximo 100.000 filas.",
+      "row_too_large": "Una fila de este archivo es demasiado grande para importarla."
+    },
+    "errors": {
+      "permission": "No tiene permiso para importar estos registros.",
+      "not_found": "Esta importación ya no existe.",
+      "already_running": "Otra importación de este tipo sigue en curso. Espere a que termine.",
+      "file_too_large": "Este archivo es demasiado grande para importarlo. Divídalo en archivos más pequeños."
+    },
+    "table": {
+      "row": "Fila",
+      "status": "Estado",
+      "imported": "Importada",
+      "notImported": "No importada",
+      "message": "Mensaje"
     }
   },
   "backTo": {

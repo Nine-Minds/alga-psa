@@ -206,7 +206,6 @@
   },
   "status": {
     "loading": "Läser in…",
-    "saving": "Sparar…",
     "processing": "Bearbetar…",
     "success": "Lyckades",
     "error": "Fel",
@@ -915,7 +914,6 @@
       "searchPlaceholder": "Sök dokument…",
       "foldersLabel": "Mappar",
       "folderHint": "i mappen ”{{folder}}”",
-      "saving": "Sparar…",
       "selectDocument": "Välj dokument",
       "associateSelected": "Koppla markerade",
       "errors": {
@@ -1043,9 +1041,7 @@
       "edit": "Redigera",
       "upload": "Ladda upp",
       "closePreview": "Stäng förhandsgranskning",
-      "cancel": "Avbryt",
-      "save": "Spara",
-      "saving": "Sparar…"
+      "cancel": "Avbryt"
     },
     "viewMode": {
       "grid": "Rutnät",
@@ -1134,7 +1130,6 @@
         },
         "actions": {
           "create": "Skapa mall",
-          "save": "Spara ändringar",
           "delete": "Radera mall"
         }
       },
@@ -1196,7 +1191,6 @@
         },
         "actions": {
           "create": "Skapa utlösare",
-          "save": "Spara ändringar",
           "delete": "Radera utlösare"
         },
         "triggerTypes": {
@@ -1367,7 +1361,6 @@
     "loading": "Läser in…",
     "uploading": "Laddar upp…",
     "error": "Ett fel uppstod",
-    "save": "Spara",
     "cancel": "Avbryt",
     "delete": "Radera",
     "edit": "Redigera",
@@ -1405,8 +1398,7 @@
     "deleteCommentConfirmation": "Vill du radera den här kommentaren? Åtgärden går inte att ångra.",
     "update": "Uppdatera",
     "create": "Skapa",
-    "replyComment": "Svara på kommentar",
-    "saving": "Sparar…"
+    "replyComment": "Svara på kommentar"
   },
   "sessionManagement": {
     "title": "Aktiva sessioner",
@@ -2015,7 +2007,6 @@
       "setDefault": "Ange som min standardvy",
       "clearDefault": "Rensa min standardvy",
       "copyLink": "Kopiera länk",
-      "saveChanges": "Spara ändringar",
       "saveChangesTo": "Spara ändringar i ”{{name}}”",
       "saveAsNew": "Spara som ny vy…",
       "discardChanges": "Kasta ändringar"
@@ -2378,6 +2369,59 @@
     "focusMode": {
       "enter": "Fokusläge",
       "exit": "Avsluta fokusläge"
+    }
+  },
+  "recordsImport": {
+    "rowFailed": "Det gick inte att importera raden på grund av ett oväntat fel.",
+    "rowNotPermitted": "Du har inte behörighet att importera den här raden.",
+    "rowNotProcessed": "Inte importerad: importen avslutades före den här raden.",
+    "tagsNotPermitted": "Du har inte behörighet att ändra de här taggarna. Raden importerades inte.",
+    "tagsNotSaved": "Det gick inte att spara taggarna.",
+    "startFailed": "Det gick inte att starta importen. Försök igen.",
+    "stopFailed": "Importen kunde inte stoppas. Försök igen.",
+    "statusUnavailable": "Det gick inte att läsa in förloppet. Själva importen påverkas inte.",
+    "resultsUnavailable": "Det gick inte att läsa in resultaten. Försök igen.",
+    "uploading": "Laddar upp filen...",
+    "uploadingHint": "Håll den här sidan öppen tills filen har laddats upp.",
+    "preparing": "Läser filen...",
+    "queued": "Väntar på att starta: {{total}} rader",
+    "running": "Importerar: {{done}} av {{total}} rader",
+    "stopping": "Stoppar...",
+    "backgroundHint": "Du kan stänga fönstret eller lämna sidan. Importen fortsätter, och när du öppnar fönstret igen visas förloppet.",
+    "stop": "Stoppa importen",
+    "completed": "Importen är klar",
+    "completedWithErrors": "Importen slutfördes med fel",
+    "cancelled": "Importen stoppades",
+    "failed": "Importen kunde inte slutföras",
+    "summary": "{{created}} skapade, {{updated}} uppdaterade, {{skipped}} fanns redan, {{failed}} misslyckades",
+    "notProcessed": "Rader som inte bearbetades: {{rows}}",
+    "skippedHint": "Poster som redan finns ändrades inte. Om du vill ändra dem importerar du filen igen med uppdatering av befintliga poster aktiverad.",
+    "resultsExpired": "Radinformationen för den här importen sparas inte längre.",
+    "another": "Importera en annan fil",
+    "showPrevious": "Visa resultatet av den senaste importen",
+    "onlyProblems": "Visa endast rader som behöver åtgärdas",
+    "noRows": "Inga rader att visa.",
+    "failure": {
+      "requester_unavailable": "Användaren som startade importen är inte längre aktiv.",
+      "permission_denied": "Användaren som startade importen har inte längre behörighet att importera de här posterna.",
+      "interrupted": "Importen avbröts för många gånger. Importera de återstående raderna igen.",
+      "unsupported": "Den här typen av import stöds inte.",
+      "file_unreadable": "Filen kunde inte läsas.",
+      "too_many_rows": "En fil får innehålla högst 100 000 rader.",
+      "row_too_large": "En rad i filen är för stor för att importeras."
+    },
+    "errors": {
+      "permission": "Du har inte behörighet att importera de här posterna.",
+      "not_found": "Den här importen finns inte längre.",
+      "already_running": "En annan import av samma typ pågår fortfarande. Vänta tills den är klar.",
+      "file_too_large": "Den här filen är för stor för att importeras. Dela upp den i mindre filer."
+    },
+    "table": {
+      "row": "Rad",
+      "status": "Status",
+      "imported": "Importerad",
+      "notImported": "Inte importerad",
+      "message": "Meddelande"
     }
   },
   "backTo": {

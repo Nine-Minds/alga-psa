@@ -40,7 +40,7 @@ const renderLoaded = async (enrolled = false) => {
   ]);
   actions.getClientPortalAutopayProfile.mockResolvedValue(overview(enrolled));
   render(<PaymentMethodsTab />);
-  await screen.findByRole('button', { name: 'Add card' });
+  await screen.findByRole('button', { name: 'Add payment method' });
 };
 
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
@@ -69,7 +69,7 @@ describe('PaymentMethodsTab error messages', () => {
     await renderLoaded();
     actions.startClientPortalCardSetup.mockRejectedValue(new Error(SQL_ERROR_MESSAGE));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add card' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add payment method' }));
 
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Failed to add payment method'));
     expect(screen.queryByText(/select|payment_methods|uuid/)).toBeNull();
@@ -79,7 +79,7 @@ describe('PaymentMethodsTab error messages', () => {
     await renderLoaded();
     actions.startClientPortalCardSetup.mockResolvedValue({ actionError: 'Card setup is disabled for this profile' });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add card' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add payment method' }));
 
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Card setup is disabled for this profile'));
   });

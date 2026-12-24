@@ -21,7 +21,7 @@ export default function AssetFormClient({ assetId, onSaved, onCancel, hideAction
   const AssetForm = useMemo(() => dynamic(() => import('./AssetForm'), {
     loading: () => (
       <AssetFormSkeleton
-        title={t('assetFormClient.loadingTitle', { defaultValue: 'Edit Asset' })}
+        title={t('assetFormClient.loadingTitle', { defaultValue: 'Edit asset' })}
         isEdit={true}
       />
     ),

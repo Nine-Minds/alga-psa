@@ -1692,7 +1692,7 @@ export default function AlgaPayPaymentsTab({
       id: 'review-queue',
       label: (
         <span className="inline-flex items-center gap-1.5">
-          <span>{t('payments.tabs.reviewQueue', { defaultValue: 'Review Queue' })}</span>
+          <span>{t('payments.tabs.reviewQueue', { defaultValue: 'Review queue' })}</span>
           {overview.summaryCounts.openDiscrepancies > 0 ? (
             <Badge variant="error" size="sm">
               {overview.summaryCounts.openDiscrepancies}

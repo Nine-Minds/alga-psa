@@ -202,7 +202,7 @@ export function SlaPolicyList({ onEditPolicy, onAddPolicy }: SlaPolicyListProps)
                   handleSetDefault(record);
                 }}
               >
-                {t('sla.policyList.actions.setDefault', { defaultValue: 'Set as Default' })}
+                {t('sla.policyList.actions.setDefault', { defaultValue: 'Set as default' })}
               </DropdownMenuItem>
             )}
             <DropdownMenuSeparator />
@@ -237,7 +237,7 @@ export function SlaPolicyList({ onEditPolicy, onAddPolicy }: SlaPolicyListProps)
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t('sla.policyList.title', { defaultValue: 'SLA Policies' })}</CardTitle>
+        <CardTitle>{t('sla.policyList.title', { defaultValue: 'SLA policies' })}</CardTitle>
         <CardDescription>
           {t('sla.policyList.description', { defaultValue: 'Manage service level agreement policies that define response and resolution time targets' })}
         </CardDescription>
@@ -257,11 +257,11 @@ export function SlaPolicyList({ onEditPolicy, onAddPolicy }: SlaPolicyListProps)
             }
           }}
         >
-          {t('sla.policyList.addPolicy', { defaultValue: 'Add Policy' })}
+          {t('sla.policyList.addPolicy', { defaultValue: 'Add policy' })}
         </Button>
         {policies.length === 0 ? (
           <div className="text-center py-8 text-gray-500">
-            {t('sla.policyList.empty', { defaultValue: 'No SLA policies found. Click "Add Policy" to create your first policy.' })}
+            {t('sla.policyList.empty', { defaultValue: 'No SLA policies found. Click "Add policy" to create your first policy.' })}
           </div>
         ) : (
           <DataTable
@@ -283,7 +283,7 @@ export function SlaPolicyList({ onEditPolicy, onAddPolicy }: SlaPolicyListProps)
         isOpen={!!policyToDelete}
         onClose={handleCancelDelete}
         onConfirm={handleConfirmDelete}
-        title={t('sla.policyList.delete.title', { defaultValue: 'Delete SLA Policy' })}
+        title={t('sla.policyList.delete.title', { defaultValue: 'Delete SLA policy' })}
         message={
           <>
             {t('sla.policyList.delete.confirm', {

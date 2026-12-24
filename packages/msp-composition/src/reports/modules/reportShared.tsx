@@ -105,8 +105,8 @@ export function RosterScopeNote({ scope, t }: { scope: ReportRosterScope; t: Tra
             defaultValue:
               "Showing your own work only. Seeing other people's hours needs timesheet approval permission.",
           })
-        : t('reportsPage.rosterScope.managed', {
-            defaultValue: 'Showing your own work and the people you manage, not the whole company.',
+        : t('msp/reports:reportsPage.rosterScope.managed', {
+            defaultValue: 'Showing your own work and the people you manage, not everyone.',
           })}
     </p>
   );

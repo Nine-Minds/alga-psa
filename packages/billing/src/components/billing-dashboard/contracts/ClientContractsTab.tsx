@@ -378,7 +378,7 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
       render: (value, record) => <ClientNameCell clientName={value as string | null | undefined} clientId={record.client_id} logoUrl={record.logoUrl ?? null} />,
     },
     {
-      title: t('clientContracts.columns.sourceTemplate', { defaultValue: 'Source Template' }),
+      title: t('clientContracts.columns.sourceTemplate', { defaultValue: 'Source template' }),
       dataIndex: 'template_contract_name',
       width: '12%',
       headerClassName: 'min-w-[10rem]',
@@ -387,7 +387,7 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
         value && value.trim().length > 0 ? value : t('contractsList.empty.dash', { defaultValue: '—' }),
     },
     {
-      title: t('clientContracts.columns.contractName', { defaultValue: 'Contract Name' }),
+      title: t('clientContracts.columns.contractName', { defaultValue: 'Contract name' }),
       dataIndex: 'contract_name',
       width: '20%',
       headerClassName: 'min-w-[13rem]',
@@ -415,7 +415,7 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
       },
     },
     {
-      title: t('clientContracts.columns.startDate', { defaultValue: 'Start Date' }),
+      title: t('clientContracts.columns.startDate', { defaultValue: 'Start date' }),
       dataIndex: 'start_date',
       width: '8.5rem',
       headerClassName: 'min-w-[8.5rem]',
@@ -423,7 +423,7 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
       render: (value: unknown) => formatDateValue(value),
     },
     {
-      title: t('clientContracts.columns.endDate', { defaultValue: 'End Date' }),
+      title: t('clientContracts.columns.endDate', { defaultValue: 'End date' }),
       dataIndex: 'end_date',
       width: '8.5rem',
       headerClassName: 'min-w-[8.5rem]',
@@ -431,7 +431,7 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
       render: (value: unknown) => formatDateValue(value),
     },
     {
-      title: t('clientContracts.columns.billingFrequency', { defaultValue: 'Billing Frequency' }),
+      title: t('clientContracts.columns.billingFrequency', { defaultValue: 'Billing frequency' }),
       dataIndex: 'billing_frequency',
       width: '9rem',
       headerClassName: 'min-w-[9rem]',
@@ -575,7 +575,7 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
                       void handleSetToActive(record.client_contract_id);
                     }}
                   >
-                    {t('contractsList.actions.setToActive', { defaultValue: 'Set to Active' })}
+                    {t('contractsList.actions.setToActive', { defaultValue: 'Set to active' })}
                   </DropdownMenuItem>
                 )}
                 {!isSystemManagedDefault ? (
@@ -860,12 +860,12 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
       render: (_value: string | null | undefined, record) => renderLinkedDraftCell(record),
     },
     {
-      title: t('clientContracts.upcoming.columns.decisionDue', { defaultValue: 'Decision Due' }),
+      title: t('clientContracts.upcoming.columns.decisionDue', { defaultValue: 'Decision due' }),
       dataIndex: 'decision_due_date',
       render: (value: string | undefined) => formatDateValue(value),
     },
     {
-      title: t('clientContracts.upcoming.columns.daysUntilDue', { defaultValue: 'Days Until Due' }),
+      title: t('clientContracts.upcoming.columns.daysUntilDue', { defaultValue: 'Days until due' }),
       dataIndex: 'days_until_due',
       render: (value: number | undefined) => {
         if (typeof value !== 'number') {
@@ -1131,7 +1131,7 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
               </TabsTrigger>
               <TabsTrigger value="upcoming-renewals" data-testid="upcoming-renewals-tab-trigger">
                 {t('clientContracts.tabs.upcomingRenewals', {
-                  defaultValue: 'Upcoming Renewals ({{count}})',
+                  defaultValue: 'Upcoming renewals ({{count}})',
                   count: totalUpcomingRenewals,
                 })}
               </TabsTrigger>
@@ -1164,7 +1164,7 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
                         className="inline-flex items-center gap-2"
                       >
                         <Plus className="h-4 w-4" />
-                        {t('contractsList.actions.quickAdd', { defaultValue: 'Quick Add' })}
+                        {t('contractsList.actions.quickAdd', { defaultValue: 'Quick add' })}
                       </Button>
                     }
                   />
@@ -1177,7 +1177,7 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
                     className="inline-flex items-center gap-2 bg-gradient-to-r from-blue-600 to-[rgb(var(--color-primary-600))] text-white hover:from-blue-700 hover:to-[rgb(var(--color-primary-700))]"
                   >
                     <Wand2 className="h-4 w-4" />
-                    {t('contractsList.actions.createContract', { defaultValue: 'Create Contract' })}
+                    {t('contractsList.actions.createContract', { defaultValue: 'Create contract' })}
                   </Button>
                 </div>
               </div>
@@ -1205,7 +1205,7 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
                 <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                   <div>
                     <h3 className="text-sm font-semibold">
-                      {t('clientContracts.upcoming.title', { defaultValue: 'Upcoming Renewals' })}
+                      {t('clientContracts.upcoming.title', { defaultValue: 'Upcoming renewals' })}
                     </h3>
                     <p className="text-xs text-[rgb(var(--color-text-500))]">
                       {t('clientContracts.upcoming.description', {

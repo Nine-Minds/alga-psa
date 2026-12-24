@@ -50,7 +50,7 @@ export function LanguagePreference({
     () => filterPseudoLocales(LOCALE_CONFIG.supportedLocales),
     [],
   );
-  const fieldLabel = label ?? t('language.preference.label', 'Language Preference');
+  const fieldLabel = label ?? t('language.preference.label', 'Language preference');
   const fieldHelperText = helperText ?? t(
     'language.preference.helper',
     'Select your preferred language for the interface and email notifications. Overrides the organization and client portal defaults for you.',
@@ -78,7 +78,7 @@ export function LanguagePreference({
         const sourceText = t(sourceKey, inheritedSource === 'client' ? 'client default' : inheritedSource === 'tenant' ? 'tenant default' : 'system default');
         inheritedLabel = t(
           'language.preference.notSetWithSource',
-          'Not set (Uses {{source}}: {{languageName}} - {{locale}})',
+          'Not set (uses {{source}}: {{languageName}} - {{locale}})',
           {
             source: sourceText,
             languageName: LOCALE_CONFIG.localeNames[currentEffectiveLocale],

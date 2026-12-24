@@ -260,7 +260,7 @@ export function registerDocumentRoutes(registry: ApiOpenApiRegistry) {
             url: zOpenApi
               .string()
               .describe(
-                'https URL the server downloads the file from. The host must be on the workspace\'s allowed download hosts (managed by tenant admins under Settings > MCP Server; the ChatGPT file host is built in), otherwise the call fails with 400 FETCH_HOST_NOT_ALLOWED. Port 443 only, public addresses only, at most 3 redirects (each re-checked against the allowlist), size capped at the storage limit. Signed URLs are used once and never logged.',
+                'https URL the server downloads the file from. The host must be on the workspace\'s allowed download hosts (managed by tenant admins under Settings > MCP server; the ChatGPT file host is built in), otherwise the call fails with 400 FETCH_HOST_NOT_ALLOWED. Port 443 only, public addresses only, at most 3 redirects (each re-checked against the allowlist), size capped at the storage limit. Signed URLs are used once and never logged.',
               ),
           }),
           zOpenApi.object({

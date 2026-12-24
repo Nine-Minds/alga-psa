@@ -52,8 +52,8 @@ async function run() {
       if (!uploadTenant || !uploadJob || path || !(values.transfer || values['check-transfer'])) throw new Error('Specify a single upload tenant and job for a transfer');
       const { tenantDb, runWithTenant } = require('@alga-psa/db') as typeof import('@alga-psa/db');
       const job = await tenantDb(db, uploadTenant).table('migration_jobs').where({
-        migration_job_id: uploadJob, source_type: 'amp', created_target: false, failure_code: 'transfer_handoff',
-      }).first();
+        migration_job_id: uploadJob, source_type: 'amp', created_target: false,
+      }).where(job => job.where({ failure_code: 'transfer_handoff' }).orWhere({ entity_type: 'workspaces' })).first();
       if (!job?.source_file_id || !job.package_sha256) throw new Error('No validated transfer upload in this tenant');
       const { createAmpTemporaryDirectory } = require('@alga-psa/migration-sdk') as typeof import('@alga-psa/migration-sdk');
       const { downloadMigrationSources } = require('@alga-psa/jobs/lib/migrations/migrationSourceFiles') as typeof import('@alga-psa/jobs/lib/migrations/migrationSourceFiles');

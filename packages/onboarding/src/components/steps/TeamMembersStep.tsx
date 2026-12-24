@@ -280,7 +280,7 @@ export function TeamMembersStep({ data, updateData }: StepProps) {
       <div className="space-y-2">
         <h2 className="text-xl font-semibold">
           {t('teamMembersStep.header.title', {
-            defaultValue: 'Invite Team Members'
+            defaultValue: 'Invite team members'
           })}
         </h2>
         <p className="text-sm text-gray-600">
@@ -350,7 +350,7 @@ export function TeamMembersStep({ data, updateData }: StepProps) {
             <div className="font-medium">
               {licenseInfo.limit === Infinity
                 ? t('teamMembersStep.license.summary.noLimit', {
-                    defaultValue: 'Users: {{count}} (No limit)',
+                    defaultValue: 'Users: {{count}} (no limit)',
                     count: licenseInfo.current
                   })
                 : t('teamMembersStep.license.summary.limited', {
@@ -386,7 +386,7 @@ export function TeamMembersStep({ data, updateData }: StepProps) {
             <div className="flex items-center gap-2">
               <h3 className="font-medium">
                 {t('teamMembersStep.member.title', {
-                  defaultValue: 'Team Member {{index}}',
+                  defaultValue: 'Team member {{index}}',
                   index: index + 1
                 })}
               </h3>
@@ -418,10 +418,10 @@ export function TeamMembersStep({ data, updateData }: StepProps) {
                   {isSaving
                     ? (inviteMode === 'email'
                         ? t('teamMembersStep.member.actions.sending', { defaultValue: 'Sending...' })
-                        : t('teamMembersStep.member.actions.saving', { defaultValue: 'Saving...' }))
+                        : t('common:actions.saving'))
                     : (inviteMode === 'email'
-                        ? t('teamMembersStep.member.actions.sendInvite', { defaultValue: 'Send Invite' })
-                        : t('teamMembersStep.member.actions.save', { defaultValue: 'Save' }))}
+                        ? t('teamMembersStep.member.actions.sendInvite', { defaultValue: 'Send invite' })
+                        : t('common:actions.save'))}
                 </Button>
               )}
               {data.teamMembers.length > 1 && (
@@ -443,7 +443,7 @@ export function TeamMembersStep({ data, updateData }: StepProps) {
             <div className="space-y-2">
               <Label>
                 {t('teamMembersStep.fields.firstName.label', {
-                  defaultValue: 'First Name'
+                  defaultValue: 'First name'
                 })}
               </Label>
               <Input
@@ -459,7 +459,7 @@ export function TeamMembersStep({ data, updateData }: StepProps) {
             <div className="space-y-2">
               <Label>
                 {t('teamMembersStep.fields.lastName.label', {
-                  defaultValue: 'Last Name'
+                  defaultValue: 'Last name'
                 })}
               </Label>
               <Input
@@ -559,7 +559,7 @@ export function TeamMembersStep({ data, updateData }: StepProps) {
             <div className="space-y-2">
               <Label>
                 {t('teamMembersStep.fields.password.label', {
-                  defaultValue: 'Temporary Password'
+                  defaultValue: 'Temporary password'
                 })}
               </Label>
               <div className="relative">
@@ -619,10 +619,10 @@ export function TeamMembersStep({ data, updateData }: StepProps) {
         <Plus className="w-4 h-4 mr-2" />
         {hasUnsavedForm
           ? t('teamMembersStep.actions.saveCurrentFirst', {
-              defaultValue: 'Save Current Team Member First'
+              defaultValue: 'Save current team member first'
             })
           : t('teamMembersStep.actions.addAnother', {
-              defaultValue: 'Add Another Team Member'
+              defaultValue: 'Add another team member'
             })}
       </Button>
 
@@ -668,7 +668,7 @@ export function TeamMembersStep({ data, updateData }: StepProps) {
             })}
           </span>{' '}
           {t('teamMembersStep.optional.description', {
-            defaultValue: 'Nothing here is final — you can skip this step and invite, remove, or change team members anytime from Settings > Users.'
+            defaultValue: 'You can skip this step and invite or manage team members anytime from Settings > Users.'
           })}
         </AlertDescription>
       </Alert>

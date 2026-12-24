@@ -17,8 +17,6 @@
     "refresh": "Refrescar",
     "remove": "Eliminar",
     "reset": "Reiniciar",
-    "save": "Guardar",
-    "saving": "Guardando...",
     "success": "Éxito",
     "update": "Actualizar",
     "yes": "Sí",
@@ -38,7 +36,7 @@
       "quoteLayouts": "Diseños de cotización",
       "quoteTemplates": "Plantillas de cotización",
       "clientContracts": "Contratos de clientes",
-      "accountingExports": "Exportaciones Contables",
+      "accountingExports": "Exportaciones contables",
       "contractTemplates": "Plantillas de contrato",
       "invoicing": "Facturación",
       "invoiceLayouts": "Diseños de factura",
@@ -99,7 +97,7 @@
     },
     "sections": {
       "monthlyActivity": {
-        "title": "Actividad Mensual",
+        "title": "Actividad mensual",
         "subtitle": "Horas facturables este mes"
       },
       "serviceCatalog": {
@@ -228,7 +226,7 @@
       "itemDiscount": "Descuento del artículo",
       "invoiceDiscount": "Descuento en factura",
       "appliedTo": "Aplicado a: {{description}}",
-      "selectService": "Seleccionar Servicio",
+      "selectService": "Seleccionar servicio",
       "taxable": "(Imponible)",
       "nonTaxable": "(No imponible)",
       "calculatedOnSave": "(calculado al guardar)",
@@ -284,7 +282,7 @@
     },
     "options": {
       "percentage": "Porcentaje",
-      "fixedAmount": "Monto Fijo"
+      "fixedAmount": "Monto fijo"
     },
     "errors": {
       "serviceRequired": "Asigne un servicio a este cargo antes de guardar.",
@@ -373,9 +371,6 @@
       "remove": "Eliminar",
       "addSelectedServices": "Agregar servicios seleccionados",
       "addSelectedServicesWithCount": "Agregar servicios seleccionados ({{count}})",
-      "saveChanges": "Guardar cambios",
-      "saveChangesDirty": "Guardar cambios *",
-      "saving": "Guardando...",
       "reset": "Reiniciar"
     },
     "navigationDialog": {
@@ -401,7 +396,7 @@
     }
   },
   "accountingExports": {
-    "title": "Exportaciones Contables",
+    "title": "Exportaciones contables",
     "description": "Cree lotes de exportación, valide asignaciones y entregue archivos para importarlos manualmente a su sistema de contabilidad.",
     "table": {
       "batch": "Lote",
@@ -573,8 +568,7 @@
     },
     "actions": {
       "cancel": "Cancelar",
-      "saveQuantity": "Guardar cantidad",
-      "saving": "Guardando..."
+      "saveQuantity": "Guardar cantidad"
     },
     "errors": {
       "saveFailed": "No se pudo actualizar la cantidad. Por favor inténtelo de nuevo."
@@ -1178,7 +1172,7 @@
       "columns": {
         "reference": "Liquidación",
         "status": "Estado",
-        "arrival": "Llegada / Pago",
+        "arrival": "Llegada / pago",
         "gross": "Bruto",
         "fees": "Comisiones",
         "net": "Neto",
@@ -1200,7 +1194,6 @@
       "resolveDialogBody": "Registre cómo se revisó y resolvió este conflicto. El historial previo y los registros contables permanecen inmutables.",
       "resolveNoteLabel": "Nota de resolución",
       "resolveNotePlaceholder": "p. ej., Se verificó el reembolso del pago en moneda incorrecta en la consola del comercio",
-      "resolving": "Guardando...",
       "confirmResolve": "Marcar como resuelto",
       "filters": {
         "open": "Abiertos",
@@ -1243,7 +1236,7 @@
     },
     "description": "Compara cantidades de adquisición, asignación/uso y facturación contractual en períodos compatibles, corrige elementos sin asignar y resuelve retenciones sin afectar a otros clientes.",
     "errors": {
-      "loadFailed": "No se pudo cargar la cola de incidencias de facturación del Marketplace."
+      "loadFailed": "No se pudo cargar la cola de incidencias de facturación del marketplace."
     },
     "loading": "Cargando cola de incidencias de facturación...",
     "notices": {
@@ -1263,6 +1256,6 @@
       "expectedVariances": "Variaciones esperadas y capacidad normal no utilizada del grupo",
       "mappingReviews": "Elementos sin asignar y ambiguos"
     },
-    "title": "Cola de incidencias de facturación del Marketplace"
+    "title": "Cola de incidencias de facturación del marketplace"
   }
 }

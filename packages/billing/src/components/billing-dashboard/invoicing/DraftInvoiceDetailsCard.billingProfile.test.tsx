@@ -130,7 +130,7 @@ describe('draft invoice details — the profile it bills', () => {
       />,
     );
 
-    expect(await screen.findByText('Billing Profile')).toBeTruthy();
+    expect(await screen.findByText('Billing profile')).toBeTruthy();
     const trigger = await screen.findByRole('combobox');
     await waitFor(() => expect(trigger.textContent).toContain('12345'));
   });
@@ -179,7 +179,7 @@ describe('draft invoice details — the profile it bills', () => {
     fireEvent.click(await screen.findByRole('option', { name: '12345' }));
     await waitFor(() => expect(trigger.textContent).toContain('12345'));
 
-    fireEvent.click(screen.getByText('Save'));
+    fireEvent.click(screen.getByText('common:actions.saveChanges'));
 
     await waitFor(() => expect(mocks.updateDraftInvoiceProperties).toHaveBeenCalled());
     const payload = mocks.updateDraftInvoiceProperties.mock.calls[0][1];
@@ -218,7 +218,7 @@ describe('draft invoice details — the profile it bills', () => {
     fireEvent.click(await screen.findByRole('option', { name: '12345' }));
     fireEvent.change(document.getElementById('draft-due-date-input')!, { target: { value: '2026-11-30' } });
 
-    fireEvent.click(screen.getByText('Save'));
+    fireEvent.click(screen.getByText('common:actions.saveChanges'));
 
     await waitFor(() => expect(mocks.updateDraftInvoiceProperties).toHaveBeenCalledTimes(1));
     expect(mocks.updateDraftInvoiceProperties.mock.calls[0][1]).toMatchObject({
@@ -241,7 +241,7 @@ describe('draft invoice details — the profile it bills', () => {
     fireEvent.click(await screen.findByRole('option', { name: /Northstar Dental Group/ }));
     fireEvent.change(document.getElementById('draft-due-date-input')!, { target: { value: '' } });
 
-    fireEvent.click(screen.getByText('Save'));
+    fireEvent.click(screen.getByText('common:actions.saveChanges'));
 
     await waitFor(() => expect(mocks.updateDraftInvoiceProperties).toHaveBeenCalledTimes(2));
     expect(mocks.updateDraftInvoiceProperties.mock.calls[1][1]).toMatchObject({
@@ -263,13 +263,13 @@ describe('draft invoice details — the profile it bills', () => {
       />,
     );
 
-    expect(screen.queryByText('Billing Profile')).toBeNull();
+    expect(screen.queryByText('Billing profile')).toBeNull();
     expect(screen.queryByRole('combobox')).toBeNull();
 
     // An unsegmented draft must save exactly what it saved before profiles
     // existed: the key is absent, so nothing re-points.
     fireEvent.change(screen.getByDisplayValue('INV001012'), { target: { value: 'INV001013' } });
-    fireEvent.click(screen.getByText('Save'));
+    fireEvent.click(screen.getByText('common:actions.saveChanges'));
     await waitFor(() => expect(mocks.updateDraftInvoiceProperties).toHaveBeenCalled());
     expect(mocks.updateDraftInvoiceProperties.mock.calls[0][1]).not.toHaveProperty('billingProfileId');
   });

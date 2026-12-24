@@ -13,8 +13,6 @@
       "refresh": "Actualizar",
       "remove": "Quitar",
       "retry": "Reintentar",
-      "save": "Guardar",
-      "saving": "Guardando...",
       "search": "Buscar",
       "select": "Seleccionar",
       "update": "Actualizar",
@@ -117,8 +115,8 @@
     "description": "Envoltorio de panel de activos de nivel superior que presenta la experiencia de activos del cliente"
   },
   "assetDashboardClient": {
-    "title": "Cliente del panel de activos",
-    "description": "Página principal de lista de activos con filtros, vistas de tabla y cuadrícula, acciones masivas y flujos de cajones",
+    "title": "Espacio de trabajo de activos",
+    "description": "Trabaje a gran escala con filtros, vistas guardadas y acciones masivas.",
     "reflection": {
       "label": "Panel de activos"
     },
@@ -215,7 +213,7 @@
         "clear": "Borrar filtro de cliente"
       },
       "rmmManaged": {
-        "managed": "RMM Gestionado",
+        "managed": "RMM gestionado",
         "unmanaged": "No gestionado"
       },
       "allGroups": "Todos los grupos",
@@ -596,7 +594,7 @@
       "portCount": "Recuento de puertos",
       "powerDraw": "Consumo de energía",
       "firmwareVersion": "Versión de firmware",
-      "poeSupport": "PoE Soporte",
+      "poeSupport": "PoE soporte",
       "type": "Tipo",
       "hypervisor": "Hipervisor",
       "primaryIp": "IP principal",
@@ -692,7 +690,6 @@
     "actions": {
       "viewClient": "Ver cliente",
       "manageClientLocations": "Administrar ubicaciones de clientes",
-      "saveChanges": "Guardar cambios",
       "createVendor": "Crear proveedor",
       "clearHolder": "Quitar titular"
     },
@@ -701,20 +698,20 @@
     },
     "sections": {
       "basicInformation": "Información básica",
-      "clientAndLocation": "Cliente y Ubicación",
+      "clientAndLocation": "Cliente y ubicación",
       "assetBasics": "Conceptos básicos de activos",
       "procurement": "Fabricante y compra"
     },
     "fields": {
       "customLocationOption": "Ubicación personalizada",
-      "osType": "OS Tipo",
-      "osVersion": "OS Versión",
-      "cpuModel": "CPU Modelo",
-      "cpuCores": "CPU Núcleos",
+      "osType": "OS tipo",
+      "osVersion": "OS versión",
+      "cpuModel": "CPU modelo",
+      "cpuCores": "CPU núcleos",
       "ramGb": "RAM (GB)",
       "storageType": "Tipo de almacenamiento",
       "storageCapacityGb": "Capacidad de almacenamiento (GB)",
-      "gpuModel": "GPU Modelo",
+      "gpuModel": "GPU modelo",
       "deviceType": "Tipo de dispositivo",
       "managementIp": "IP de gestión",
       "portCount": "Recuento de puertos",
@@ -846,12 +843,12 @@
     },
     "securityStatuses": {
       "secure": "Seguro",
-      "missingPatches": "{{count}} Parches faltantes",
+      "missingPatches": "{{count}} parches faltantes",
       "critical": "Crítico",
       "unknown": "Desconocido"
     },
     "openTickets": {
-      "active": "[{{count}} Activo]"
+      "active": "[{{count}} activo]"
     },
     "warrantyStatuses": {
       "expiresIn": "Vence en {{count}} días",
@@ -934,7 +931,6 @@
       "addTitle": "Agregar enlace de acceso remoto",
       "editTitle": "Editar enlace de acceso remoto",
       "cancel": "Cancelar",
-      "save": "Guardar",
       "label": "Etiqueta del botón",
       "template": "Plantilla de URL",
       "ninjaExample": "Ejemplo del panel de dispositivo de NinjaOne: https://app.ninjarmm.com/#/deviceDashboard/{asset.rmm_device_id}/overview. Sustituya app en el host por su región de NinjaOne: app, eu, ca, oc o us2.",
@@ -1126,8 +1122,8 @@
       "requiredFields": "Por favor complete los campos requeridos:"
     },
     "fields": {
-      "osType": "OS Tipo",
-      "osVersion": "OS Versión",
+      "osType": "OS tipo",
+      "osVersion": "OS versión",
       "deviceType": "Tipo de dispositivo",
       "managementIp": "IP de gestión",
       "model": "Modelo",
@@ -1210,7 +1206,7 @@
     "description": "Lanzador de acceso remoto para activos con integraciones de conexión compatibles"
   },
   "rmmStatusIndicator": {
-    "title": "RMM Indicador de estado",
+    "title": "RMM indicador de estado",
     "description": "Chip de estado RMM conectado/desconectado y etiquetas de estado de soporte",
     "titles": {
       "unknown": "Estado del agente desconocido",
@@ -1268,7 +1264,7 @@
     "values": {
       "unknownCpu": "CPU desconocida",
       "unknown": "Desconocido",
-      "unifiedMemory": "{{size}}GB Memoria unificada",
+      "unifiedMemory": "{{size}}GB memoria unificada",
       "memoryUsed": "({{size}}GB usado)",
       "freeStorage": "{{size}} GB gratis",
       "totalStorage": "{{size}} GB"
@@ -1281,7 +1277,7 @@
     "syncedAt": "Última sincronización desde Hudu: {{value}}"
   },
   "rmmVitalsPanel": {
-    "title": "RMM Vitales y conectividad",
+    "title": "RMM vitales y conectividad",
     "description": "RMM panel de signos vitales para detalles de latidos, monitoreo y estado del endpoint",
     "actions": {
       "refresh": "Actualizar"
@@ -1300,7 +1296,7 @@
       "never": "Nunca"
     },
     "empty": {
-      "title": "RMM Vitales",
+      "title": "RMM vitales",
       "notConnected": "No conectado a RMM"
     },
     "uptime": "{{days}} días, {{hours}} horas, {{minutes}} minutos"
@@ -1309,7 +1305,7 @@
     "title": "Seguridad y parches",
     "description": "Panel de postura de seguridad y parches para indicadores de vulnerabilidad y estado de actualización",
     "fields": {
-      "osVersion": "OS Versión",
+      "osVersion": "OS versión",
       "antivirus": "antivirus",
       "patchStatus": "Estado del parche",
       "firewall": "Cortafuegos"
@@ -1325,7 +1321,7 @@
     "patchStatus": {
       "critical": "Crítico",
       "atRisk": "En riesgo",
-      "missingPatches": "- {{count}} Crítico OS Faltan parches.",
+      "missingPatches": "- {{count}} crítico OS faltan parches.",
       "upToDate": "✔ Actualizado"
     },
     "firewall": {
@@ -1826,8 +1822,6 @@
     "dialog": {
       "addTitle": "Agregar software",
       "editTitle": "Editar software",
-      "cancel": "Cancelar",
-      "save": "Guardar",
       "clear": "Borrar",
       "clearHint": "Un campo vacío borra el valor almacenado para este dispositivo.",
       "installDatePlaceholder": "Seleccione una fecha",
@@ -2322,7 +2316,6 @@
     },
     "actions": {
       "cancel": "Cancelar",
-      "saving": "Guardando...",
       "move": "Mover",
       "handOff": "Traspasar",
       "ship": "Enviar al proveedor",
@@ -2362,8 +2355,7 @@
       "collectedBy": "Recogido por (opcional)"
     },
     "edit": {
-      "title": "Editar detalles de custodia",
-      "submit": "Guardar"
+      "title": "Editar detalles de custodia"
     },
     "open": {
       "title": "Recibir en custodia",
@@ -2675,8 +2667,6 @@
       "title": "Editar devolución prevista",
       "dateLabel": "Fecha prevista de devolución",
       "heldBy": "En poder de:",
-      "submit": "Guardar",
-      "submitting": "Guardando...",
       "success": "Fecha prevista de devolución actualizada",
       "errors": {
         "dateRequired": "Elija una fecha prevista de devolución.",
@@ -2792,7 +2782,6 @@
       "notePlaceholder": "¿Cómo aceptó el titular? Por ejemplo, de palabra en el sitio.",
       "noteRequired": "Escriba una nota que explique cómo aceptó el titular.",
       "markAcceptedSubmit": "Marcar como aceptado",
-      "markAcceptedSubmitting": "Guardando...",
       "markAcceptedSuccess": "Salida marcada como aceptada",
       "markAcceptedFailed": "No se pudo marcar la salida como aceptada."
     }
@@ -2925,8 +2914,6 @@
       "createTitle": "Crear licencia",
       "editTitle": "Editar licencia",
       "create": "Crear licencia",
-      "save": "Guardar cambios",
-      "saving": "Guardando...",
       "name": "Nombre de la licencia",
       "client": "Cliente",
       "clientPlaceholder": "Interna del MSP (sin cliente)",

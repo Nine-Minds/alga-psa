@@ -91,10 +91,10 @@ const composeTextBlockTypeItems = [
   { name: 'Heading 1', type: 'heading', props: { level: 1, isToggleable: false }, icon: RiH1 },
   { name: 'Heading 2', type: 'heading', props: { level: 2, isToggleable: false }, icon: RiH2 },
   { name: 'Heading 3', type: 'heading', props: { level: 3, isToggleable: false }, icon: RiH3 },
-  { name: 'Bullet List', type: 'bulletListItem', icon: RiListUnordered },
-  { name: 'Numbered List', type: 'numberedListItem', icon: RiListOrdered },
+  { name: 'Bullet list', type: 'bulletListItem', icon: RiListUnordered },
+  { name: 'Numbered list', type: 'numberedListItem', icon: RiListOrdered },
   { name: 'Quote', type: 'quote', icon: RiQuoteText },
-  { name: 'Code Block', type: 'codeBlock', icon: RiCodeBoxLine },
+  { name: 'Code block', type: 'codeBlock', icon: RiCodeBoxLine },
 ] as const;
 
 const ComposeTextFormattingToolbar = () => (

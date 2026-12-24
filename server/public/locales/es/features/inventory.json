@@ -24,9 +24,7 @@
     "run": "Ejecutar",
     "runReport": "Ejecutar informe",
     "running": "Ejecutando…",
-    "save": "Guardar",
     "saveFailed": "Error al guardar",
-    "saving": "Guardando…",
     "search": "Buscar",
     "status": "Estado",
     "to": "Hasta",
@@ -1146,7 +1144,7 @@
     "setDefaultSuccess": "«{{name}}» es ahora la ubicación predeterminada.",
     "showInactive": "Mostrar inactivas",
     "showInactiveCount": "Mostrar inactivas ({{n}})",
-    "statePlaceholder": "Estado/Provincia",
+    "statePlaceholder": "Estado/provincia",
     "stock": {
       "loadFailed": "No se pudieron cargar las existencias de la ubicación."
     },

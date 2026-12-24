@@ -142,7 +142,7 @@ describe('AccountingIntegrationsSetup live Xero contracts', () => {
       within(qboCard as HTMLElement).getByRole('button', { name: 'Configure' })
     ).not.toBeDisabled();
     // No Coming Soon button — QBO is now enabled in EE
-    expect(screen.queryByRole('button', { name: 'Coming Soon' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Coming soon' })).not.toBeInTheDocument();
     // Pro badge is present (at least one, for Xero and/or QBO)
     expect(screen.getAllByText('Pro').length).toBeGreaterThan(0);
   });

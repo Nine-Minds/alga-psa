@@ -13,7 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
 
   return {
-    title: t('clientPortal.requestServices.detail.title', { defaultValue: 'Service Request' }),
+    title: t('clientPortal.requestServices.detail.title', { defaultValue: 'Service request' }),
   };
 }
 import {

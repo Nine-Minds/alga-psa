@@ -7,9 +7,6 @@
   "common": {
     "actions": {
       "view": "Visualizza",
-      "save": "Salva voce",
-      "saveGeneric": "Salva",
-      "saving": "Salvataggio in corso...",
       "cancel": "Annulla",
       "reset": "Reimposta",
       "delete": "Elimina",
@@ -284,7 +281,7 @@
       "rejectionReason": "Inserisci il motivo del rifiuto"
     },
     "confirm": {
-      "reject": "Conferma Rifiuta",
+      "reject": "Conferma rifiuta",
       "changes": "Conferma modifiche"
     }
   },

@@ -13,8 +13,6 @@
       "refresh": "Aggiorna",
       "remove": "Rimuovi",
       "retry": "Riprova",
-      "save": "Salva",
-      "saving": "Salvataggio...",
       "search": "Cerca",
       "select": "Seleziona",
       "update": "Aggiorna",
@@ -117,8 +115,8 @@
     "description": "Wrapper di primo livello della dashboard degli asset che presenta l’esperienza degli asset del cliente"
   },
   "assetDashboardClient": {
-    "title": "Client della dashboard degli asset",
-    "description": "Pagina principale dell'elenco degli asset con filtri, visualizzazioni tabella e griglia, azioni collettive e flussi dei cassetti",
+    "title": "Area di lavoro degli asset",
+    "description": "Lavora su larga scala con filtri, viste salvate e azioni collettive.",
     "reflection": {
       "label": "Dashboard degli asset"
     },
@@ -692,7 +690,6 @@
     "actions": {
       "viewClient": "Visualizza cliente",
       "manageClientLocations": "Gestisci le posizioni dei clienti",
-      "saveChanges": "Salva modifiche",
       "createVendor": "Crea fornitore",
       "clearHolder": "Rimuovi titolare"
     },
@@ -719,7 +716,7 @@
       "managementIp": "IP di gestione",
       "portCount": "Conteggio delle porte",
       "firmwareVersion": "Versione del firmware",
-      "powerDrawWatts": "Potenza assorbita (Watt)",
+      "powerDrawWatts": "Potenza assorbita (watt)",
       "supportsPoe": "Supporta PoE",
       "primaryIp": "IP primario",
       "raidConfig": "Configurazione RAID",
@@ -846,12 +843,12 @@
     },
     "securityStatuses": {
       "secure": "Sicuro",
-      "missingPatches": "{{count}} Patch mancanti",
+      "missingPatches": "{{count}} patch mancanti",
       "critical": "Critico",
       "unknown": "Sconosciuto"
     },
     "openTickets": {
-      "active": "[{{count}} Attivo]"
+      "active": "[{{count}} attivo]"
     },
     "warrantyStatuses": {
       "expiresIn": "Scade tra {{count}} giorni",
@@ -862,7 +859,7 @@
   "assetPatchStatusSection": {
     "title": "Sezione dello stato delle patch dell'asset",
     "description": "Wrapper dello stato delle patch aziendali e dell’antivirus mostrato nei dettagli dell'asset",
-    "heading": "Stato Patch",
+    "heading": "Stato patch",
     "compliance": {
       "unknown": "Sconosciuto",
       "actionRequired": "Azione richiesta",
@@ -889,7 +886,7 @@
   "assetSoftwareInventory": {
     "title": "Inventario software degli asset",
     "description": "Wrapper di inventario software aziendale per il software installato e i dati sulla versione",
-    "heading": "Inventario Software",
+    "heading": "Inventario software",
     "searchPlaceholder": "Cerca software...",
     "appsCount": "{{count}} app",
     "unknownName": "Sconosciuto",
@@ -934,7 +931,6 @@
       "addTitle": "Aggiungi collegamento di accesso remoto",
       "editTitle": "Modifica collegamento di accesso remoto",
       "cancel": "Annulla",
-      "save": "Salva",
       "label": "Etichetta del pulsante",
       "template": "Modello URL",
       "ninjaExample": "Esempio di dashboard dispositivo NinjaOne: https://app.ninjarmm.com/#/deviceDashboard/{asset.rmm_device_id}/overview. Sostituisci app nell’host con la tua regione NinjaOne: app, eu, ca, oc o us2.",
@@ -1268,9 +1264,9 @@
     "values": {
       "unknownCpu": "CPU sconosciuta",
       "unknown": "Sconosciuto",
-      "unifiedMemory": "{{size}}GB Memoria unificata",
+      "unifiedMemory": "{{size}}GB memoria unificata",
       "memoryUsed": "({{size}}GB utilizzato)",
-      "freeStorage": "{{size}} GB Gratuito",
+      "freeStorage": "{{size}} GB gratuito",
       "totalStorage": "{{size}} GB"
     },
     "empty": "Nessun dato hardware disponibile",
@@ -1325,7 +1321,7 @@
     "patchStatus": {
       "critical": "Critico",
       "atRisk": "A rischio",
-      "missingPatches": "- {{count}} Patch critiche del sistema operativo mancanti.",
+      "missingPatches": "- {{count}} patch critiche del sistema operativo mancanti.",
       "upToDate": "✔ Aggiornato"
     },
     "firewall": {
@@ -1826,8 +1822,6 @@
     "dialog": {
       "addTitle": "Aggiungi software",
       "editTitle": "Modifica software",
-      "cancel": "Annulla",
-      "save": "Salva",
       "clear": "Cancella",
       "clearHint": "Un campo vuoto cancella il valore memorizzato per questo dispositivo.",
       "installDatePlaceholder": "Seleziona una data",
@@ -2322,7 +2316,6 @@
     },
     "actions": {
       "cancel": "Annulla",
-      "saving": "Salvataggio...",
       "move": "Sposta",
       "handOff": "Passa",
       "ship": "Spedisci al fornitore",
@@ -2362,8 +2355,7 @@
       "collectedBy": "Ritirato da (facoltativo)"
     },
     "edit": {
-      "title": "Modifica dettagli di custodia",
-      "submit": "Salva"
+      "title": "Modifica dettagli di custodia"
     },
     "open": {
       "title": "Prendi in custodia",
@@ -2675,8 +2667,6 @@
       "title": "Modifica restituzione prevista",
       "dateLabel": "Data di restituzione prevista",
       "heldBy": "In possesso di:",
-      "submit": "Salva",
-      "submitting": "Salvataggio...",
       "success": "Data di restituzione prevista aggiornata",
       "errors": {
         "dateRequired": "Scegli una data di restituzione prevista.",
@@ -2792,7 +2782,6 @@
       "notePlaceholder": "Come ha accettato il detentore? Ad esempio, a voce in loco.",
       "noteRequired": "Inserisci una nota che spieghi come ha accettato il detentore.",
       "markAcceptedSubmit": "Segna come accettato",
-      "markAcceptedSubmitting": "Salvataggio...",
       "markAcceptedSuccess": "Assegnazione segnata come accettata",
       "markAcceptedFailed": "Impossibile segnare l'assegnazione come accettata."
     }
@@ -2925,8 +2914,6 @@
       "createTitle": "Crea licenza",
       "editTitle": "Modifica licenza",
       "create": "Crea licenza",
-      "save": "Salva modifiche",
-      "saving": "Salvataggio...",
       "name": "Nome della licenza",
       "client": "Cliente",
       "clientPlaceholder": "Interna MSP (nessun cliente)",

@@ -433,7 +433,7 @@ export function MicrosoftIntegrationSettings({
 
     if (!bindingsResult.success) {
       setBindings([]);
-      setError(bindingsResult.error || t('integrations.microsoft.settings.errors.loadBindings', { defaultValue: 'Failed to load Microsoft bindings' }));
+      setError(bindingsResult.error || t('integrations.microsoft.settings.errors.loadBindings', { defaultValue: 'Failed to load Microsoft service choices' }));
       setLoading(false);
       return;
     }
@@ -554,7 +554,7 @@ export function MicrosoftIntegrationSettings({
     await navigator.clipboard.writeText(url);
     toast({
       title: t('integrations.microsoft.emailSetup.copied', {
-        defaultValue: 'Approval link copied',
+        defaultValue: '{{label}} copied',
         label: t('integrations.microsoft.emailSetup.consent.approvalLink', { defaultValue: 'Approval link' }),
       }),
     });
@@ -972,7 +972,7 @@ export function MicrosoftIntegrationSettings({
                         }
                       >
                         {savingBindingConsumer === consumer.consumerType
-                          ? t('integrations.microsoft.settings.binding.saving', { defaultValue: 'Saving…' })
+                          ? t('common:actions.saving')
                           : warning
                             ? t('integrations.microsoft.settings.binding.needsAttention', { defaultValue: 'Needs setup' })
                             : binding?.profileId

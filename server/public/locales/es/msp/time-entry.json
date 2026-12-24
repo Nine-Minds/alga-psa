@@ -7,9 +7,6 @@
   "common": {
     "actions": {
       "view": "Ver",
-      "save": "Guardar entrada",
-      "saveGeneric": "Guardar",
-      "saving": "Guardando...",
       "cancel": "Cancelar",
       "reset": "Restablecer",
       "delete": "Eliminar",
@@ -284,7 +281,7 @@
       "rejectionReason": "Ingrese el motivo del rechazo"
     },
     "confirm": {
-      "reject": "Confirmar Rechazar",
+      "reject": "Confirmar rechazar",
       "changes": "Confirmar cambios"
     }
   },

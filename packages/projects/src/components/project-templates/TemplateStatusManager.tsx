@@ -444,7 +444,7 @@ export function TemplateStatusManager({
                         onClick={handleAddStatus}
                         disabled={!selectedStatusId || isAdding}
                       >
-                        {t('settings.statuses.add_existing', 'Add Existing')}
+                        {t('settings.statuses.add_existing', 'Add existing')}
                       </Button>
                     </>
                   ) : (

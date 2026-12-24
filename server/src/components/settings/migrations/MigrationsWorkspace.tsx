@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useSearchParams } from 'next/navigation';
 import CustomTabs from '@alga-psa/ui/components/CustomTabs';
+import { useTabCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import MigrationJobsHome from './MigrationJobsHome';
 import MigrationJobDetail from './MigrationJobDetail';
 import ExportsHome from './ExportsHome';
@@ -94,6 +95,12 @@ const MigrationsWorkspace = (): React.JSX.Element => {
     [updateUrl]
   );
 
+  const tabLabels: Record<WorkspaceView, string> = {
+    imports: t('importExport.tabs.imports', { defaultValue: 'Imports' }),
+    exports: t('importExport.tabs.exports', { defaultValue: 'Exports' }),
+  };
+  useTabCrumb(tabLabels[view]);
+
   if (view === 'imports' && selectedJobId) {
     return <MigrationJobDetail migrationJobId={selectedJobId} onBack={handleBackToJobs} />;
   }
@@ -115,12 +122,12 @@ const MigrationsWorkspace = (): React.JSX.Element => {
       tabs={[
         {
           id: 'imports',
-          label: t('importExport.tabs.imports', { defaultValue: 'Imports' }),
+          label: tabLabels.imports,
           content: <MigrationJobsHome onSelectJob={handleSelectJob} />,
         },
         {
           id: 'exports',
-          label: t('importExport.tabs.exports', { defaultValue: 'Exports' }),
+          label: tabLabels.exports,
           content: (
             <ExportsHome
               onSelectExport={handleSelectExport}

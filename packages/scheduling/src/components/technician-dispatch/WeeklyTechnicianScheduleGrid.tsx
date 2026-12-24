@@ -71,7 +71,7 @@ const TechnicianSidebar = ({
             className="text-xs px-2 py-1 h-7"
           >
             <Layers className="h-4 w-4 mr-1" />
-            {t('schedule.compareAll', { defaultValue: 'Compare All' })}
+            {t('schedule.compareAll', { defaultValue: 'Compare all' })}
           </Button>
           <Button
             id="reset-selections-button"
@@ -82,7 +82,7 @@ const TechnicianSidebar = ({
             disabled={!primaryTechnicianId && comparisonTechnicianIds.length === 0}
           >
             <XCircle className="h-4 w-4 mr-1" />
-            {t('schedule.clearAll', { defaultValue: 'Clear All' })}
+            {t('schedule.clearAll', { defaultValue: 'Clear all' })}
           </Button>
         </div>
       </div>
@@ -113,11 +113,11 @@ const TechnicianSidebar = ({
                       onSetFocus(tech.user_id);
                     }
                   }}
-                  tooltipText={t('schedule.viewWeekTooltip', { defaultValue: 'View Week' })}
+                  tooltipText={t('schedule.viewWeekTooltip', { defaultValue: 'View week' })}
                   tooltip={true}
                   aria-label={tech.is_inactive
                     ? t('schedule.viewWeekAriaInactive', {
-                        defaultValue: 'View week for {{name}} (Inactive)',
+                        defaultValue: 'View week for {{name}} (inactive)',
                         name: `${tech.first_name} ${tech.last_name}`,
                       })
                     : t('schedule.viewWeekAria', {
@@ -135,12 +135,12 @@ const TechnicianSidebar = ({
                   size="sm"
                   onClick={() => onComparisonChange(tech.user_id, !isComparing)}
                   tooltipText={isComparing
-                    ? t('schedule.stopComparing', { defaultValue: 'Stop Comparing' })
+                    ? t('schedule.stopComparing', { defaultValue: 'Stop comparing' })
                     : t('schedule.compare', { defaultValue: 'Compare' })}
                   tooltip={true}
                   aria-label={tech.is_inactive
                     ? t('schedule.compareAriaInactive', {
-                        defaultValue: 'Compare {{name}} (Inactive)',
+                        defaultValue: 'Compare {{name}} (inactive)',
                         name: `${tech.first_name} ${tech.last_name}`,
                       })
                     : t('schedule.compareAria', {
@@ -584,7 +584,7 @@ const WeeklyTechnicianScheduleGrid: React.FC<WeeklyTechnicianScheduleGridProps> 
           }}
           titleAccessor={(event: any) => {
             const scheduleEvent = event as IScheduleEntry;
-            return scheduleEvent?.title || 'Untitled Event';
+            return scheduleEvent?.title || 'Untitled event';
           }}
           view="week"
           views={["week"]}

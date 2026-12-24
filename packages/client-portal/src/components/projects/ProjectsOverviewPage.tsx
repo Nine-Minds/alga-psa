@@ -165,11 +165,11 @@ export default function ProjectsOverviewPage() {
             onChange={(e) => setStatusFilter(e.target.value)}
           >
             <option value="all">{t('allStatuses')}</option>
-            <option value="open">All Open Projects</option>
-            <option value="closed">All Closed Projects</option>
+            <option value="open">All open projects</option>
+            <option value="closed">All closed projects</option>
             <option value="planning">Planning</option>
-            <option value="in progress">In Progress</option>
-            <option value="on hold">On Hold</option>
+            <option value="in progress">In progress</option>
+            <option value="on hold">On hold</option>
             <option value="completed">Completed</option>
             <option value="cancelled">Cancelled</option>
           </select>

@@ -87,6 +87,7 @@ import { PartialBlock, StyledText } from '@blocknote/core';
 import { hasEditorContent } from '@alga-psa/ui/editor/hasEditorContent';
 import { convertBlockNoteToMarkdown } from "@alga-psa/formatting/blocknoteUtils";
 import BackNav from '@alga-psa/ui/components/BackNav';
+import { useRecordCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { ResponseStateBadge, LabelPrintDialog } from '@alga-psa/ui/components';
 import TicketNavigation from './TicketNavigation';
 import LayoutToggle from './bento/LayoutToggle';
@@ -543,6 +544,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     const tenant = initialTicket.tenant;
 
     const [ticket, setTicket] = useState(initialTicket);
+    useRecordCrumb(ticket.ticket_number && `#${ticket.ticket_number}`);
     const [bundle, setBundle] = useState<any>(capabilities.bundles ? initialBundle : null);
     // Children lock their workflow fields only under a sync_updates master;
     // bundle.mode is the master's ticket_bundle_settings.mode from the detail load.
@@ -771,7 +773,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
             setTicket((prev: any) => ({ ...prev, status_id: closeBlockedDialog.statusId, response_state: null }));
             setCloseBlockedDialog({ isOpen: false, statusId: null, failures: [], canOverride: false, suppression: null });
             setCloseOverrideReason('');
-            toast.success(t('messages.ticketClosed', 'Ticket closed'));
+            toast.success(t('messages.ticketClosed', 'Ticket closed successfully'));
             onSaved?.();
         } catch (error) {
             handleTicketActionError(error, t('messages.closeFailed', 'Failed to close ticket'));
@@ -997,13 +999,13 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         return () => { cancelled = true; };
     }, [ticketOrigin, ticket.ticket_id, getRecurringSourceForTicket]);
     const ticketOriginLabels = useMemo(() => ({
-        internal: t('origin.internal', 'Created Internally'),
-        clientPortal: t('origin.clientPortal', 'Created via Client Portal'),
-        inboundEmail: t('origin.inboundEmail', 'Created via Inbound Email'),
+        internal: t('origin.internal', 'Created internally'),
+        clientPortal: t('origin.clientPortal', 'Created via client portal'),
+        inboundEmail: t('origin.inboundEmail', 'Created via inbound email'),
         api: t('origin.api', 'Created via API'),
-        recurring: t('origin.recurring', 'Created by Recurring Schedule'),
-        imported: t('origin.import', 'Created via Import'),
-        other: t('origin.other', 'Created via Other'),
+        recurring: t('origin.recurring', 'Created by recurring schedule'),
+        imported: t('origin.import', 'Created via import'),
+        other: t('origin.other', 'Created via other'),
     }), [t]);
     const [ticketInfoDirtyFields, setTicketInfoDirtyFields] = useState<string[]>([]);
 
@@ -1208,31 +1210,31 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     const getLiveFieldLabel = useCallback((field: string) => {
         switch (normalizeTicketLiveField(field)) {
             case 'title':
-                return t('fields.title', 'title').toLowerCase();
+                return t('fields.title', 'Title').toLowerCase();
             case 'status_id':
-                return t('fields.status', 'status').toLowerCase();
+                return t('fields.status', 'Status').toLowerCase();
             case 'priority_id':
-                return t('fields.priority', 'priority').toLowerCase();
+                return t('fields.priority', 'Priority').toLowerCase();
             case 'assigned_to':
-                return t('fields.assignedTo', 'assigned to').toLowerCase();
+                return t('fields.assignedTo', 'Assigned to').toLowerCase();
             case 'board_id':
-                return t('info.board', 'board').toLowerCase();
+                return t('info.board', 'Board').toLowerCase();
             case 'category_id':
-                return t('fields.category', 'category').toLowerCase();
+                return t('fields.category', 'Category').toLowerCase();
             case 'itil_impact':
-                return t('itil.impact', 'impact').toLowerCase();
+                return t('itil.impact', 'Impact').toLowerCase();
             case 'itil_urgency':
-                return t('itil.urgency', 'urgency').toLowerCase();
+                return t('itil.urgency', 'Urgency').toLowerCase();
             case 'client_id':
-                return t('fields.client', 'client').toLowerCase();
+                return t('fields.client', 'Client').toLowerCase();
             case 'contact_name_id':
-                return t('properties.contact', 'contact').toLowerCase();
+                return t('properties.contact', 'Contact').toLowerCase();
             case 'location_id':
-                return t('properties.location', 'location').toLowerCase();
+                return t('properties.location', 'Location').toLowerCase();
             case 'response_state':
-                return t('fields.responseState', 'response state').toLowerCase();
+                return t('fields.responseState', 'Response state').toLowerCase();
             case 'due_date':
-                return t('fields.dueDate', 'due date').toLowerCase();
+                return t('fields.dueDate', 'Due date').toLowerCase();
             default:
                 return normalizeTicketLiveField(field).replace(/_/g, ' ');
         }
@@ -1899,7 +1901,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     const handleClientClick = async () => {
         if (!client?.client_id) return;
 
-        openDrawer(<div className="p-4 text-sm text-gray-600">{t('info.loading', 'Loading…')}</div>, undefined, undefined, '900px');
+        openDrawer(<div className="p-4 text-sm text-gray-600">{t('info.loading', 'Loading...')}</div>, undefined, undefined, '900px');
         try {
             const fullClient = await getClientById(client.client_id);
             if (!fullClient) {
@@ -1922,7 +1924,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                                 variant="outline"
                                 onClick={() => window.open(`/msp/clients/${fullClient.client_id}`, '_blank', 'noopener,noreferrer')}
                             >
-                                {t('info.openClient', 'Open Client')} <ExternalLink className="ml-2 h-4 w-4" />
+                                {t('info.openClient', 'Open client')} <ExternalLink className="ml-2 h-4 w-4" />
                             </Button>
                         </div>
                     ),
@@ -1942,7 +1944,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
             return;
         }
 
-        openDrawer(<div className="p-4 text-sm text-gray-600">{t('info.loading', 'Loading…')}</div>, undefined, undefined, '900px');
+        openDrawer(<div className="p-4 text-sm text-gray-600">{t('info.loading', 'Loading...')}</div>, undefined, undefined, '900px');
         try {
             const contact = await getContactByContactNameId(contactNameId);
             if (!contact) {
@@ -1971,7 +1973,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                                 variant="outline"
                                 onClick={() => window.open(`/msp/contacts/${contact.contact_name_id}`, '_blank', 'noopener,noreferrer')}
                             >
-                                {t('info.openContact', 'Open Contact')} <ExternalLink className="ml-2 h-4 w-4" />
+                                {t('info.openContact', 'Open contact')} <ExternalLink className="ml-2 h-4 w-4" />
                             </Button>
                         </div>
                     ),
@@ -3475,7 +3477,7 @@ const handleClose = () => {
             }));
             setUpdatedByUser(localActor);
             setActivityLogRefreshKey((value) => value + 1);
-            toast.success(t('messages.ticketClosed', 'Ticket closed'));
+            toast.success(t('messages.ticketClosed', 'Ticket closed successfully'));
             return true;
         } catch (error) {
             handleTicketActionError(error, t('messages.closeFailed', 'Failed to close ticket'));
@@ -3996,7 +3998,7 @@ const handleClose = () => {
     }));
 
     const connectionStatusLabel = ticketLive.connectionStatus === 'reconnecting'
-        ? t('liveUpdates.connection.reconnecting', 'Live updates offline — reconnecting…')
+        ? t('liveUpdates.connection.reconnecting', 'Live updates offline - reconnecting...')
         : ticketLive.connectionStatus === 'unavailable'
             ? t('liveUpdates.connection.unavailable', 'Live updates unavailable')
             : null;
@@ -4063,7 +4065,7 @@ const handleClose = () => {
                                             </div>
                                         </div>
                                         <div className="text-xs text-gray-500 mb-2">
-                                            {t('details.bundle.childrenDescription', 'Children keep their current status when bundled. In Sync Updates mode, closing or reopening the master closes or reopens all children, status, assignee and priority changes on the master apply to them, and their workflow fields are locked. In Link Only mode, children manage their own status, assignee and priority. Internal notes stay on the master.')}
+                                            {t('details.bundle.childrenDescription', 'Children keep their current status when bundled. In Sync updates mode, closing or reopening the master closes or reopens all children, status, assignee and priority changes on the master apply to them, and their workflow fields are locked. In Link only mode, children manage their own status, assignee and priority. Internal notes stay on the master.')}
                                         </div>
                                         <div className="flex items-center gap-2 mb-3" ref={searchContainerRef}>
                                             <div className="relative flex-1">
@@ -4522,10 +4524,10 @@ const handleClose = () => {
                     onClose={resetCommentDeleteState}
                     onConfirm={() => handleDeleteConfirm(true)}
                     onCancel={deleteDialogHasImages ? () => handleDeleteConfirm(false) : undefined}
-                    title={t('conversation.deleteComment', 'Delete Comment')}
+                    title={t('conversation.deleteComment', 'Delete comment')}
                     message={deleteDialogMessage}
-                    confirmLabel={deleteDialogHasImages ? t('conversation.deleteCommentImages', 'Delete Comment + Images') : t('conversation.delete', 'Delete')}
-                    thirdButtonLabel={deleteDialogHasImages ? t('conversation.deleteCommentOnly', 'Delete Comment Only') : undefined}
+                    confirmLabel={deleteDialogHasImages ? t('conversation.deleteCommentImages', 'Delete comment + Images') : t('conversation.delete', 'Delete')}
+                    thirdButtonLabel={deleteDialogHasImages ? t('conversation.deleteCommentOnly', 'Delete comment only') : undefined}
                     cancelLabel={t('actions.cancel', 'Cancel')}
                     isConfirming={isDeletingComment}
                 />
@@ -4661,7 +4663,7 @@ const handleClose = () => {
                                 disabled={isSubmittingContactChange}
                             >
                                 {isSubmittingContactChange
-                                    ? t('info.saving', 'Saving…')
+                                    ? t('common:actions.saving')
                                     : contactChangePrompt.contactId
                                         ? t('info.changeContact', 'Change contact')
                                         : t('info.removeContact', 'Remove contact')}
@@ -4821,7 +4823,7 @@ const handleClose = () => {
                         </h2>
                         <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
                             {isModeSwitchPending
-                                ? t('details.bundle.modeSwitchDialogIntro', 'The master is closed. Choose what should happen to the open children when the bundle switches to Sync Updates.')
+                                ? t('details.bundle.modeSwitchDialogIntro', 'The master is closed. Choose what should happen to the open children when the bundle switches to Sync updates.')
                                 : t('details.bundle.closedMasterDialogIntro', 'The master is closed. Choose what should happen to the child when it is added.')}
                         </p>
                         {closedMasterContext && (
@@ -4871,7 +4873,7 @@ const handleClose = () => {
                                 }}
                             >
                                 {isModeSwitchPending
-                                    ? t('details.bundle.modeSwitchConfirm', 'Switch to Sync Updates')
+                                    ? t('details.bundle.modeSwitchConfirm', 'Switch to Sync updates')
                                     : t('details.bundle.add', 'Add')}
                             </Button>
                         </DialogFooter>
@@ -4886,9 +4888,9 @@ const handleClose = () => {
                         setIsTimeEntryPeriodDialogOpen(false);
                         router.push('/msp/settings?tab=time-entry&subtab=time-periods');
                     }}
-                    title={t('info.noActiveTimePeriodTitle', 'No Active Time Period')}
+                    title={t('info.noActiveTimePeriodTitle', 'No active time period')}
                     message={t('info.noActiveTimePeriodMessage', 'No active time period found. Time periods need to be set up in the billing dashboard before adding time entries.')}
-                    confirmLabel={t('info.goToTimePeriodsSetup', 'Go to Time Periods Setup')}
+                    confirmLabel={t('info.goToTimePeriodsSetup', 'Go to time periods setup')}
                     cancelLabel={t('actions.cancel', 'Cancel')}
                 />
 
@@ -5446,7 +5448,7 @@ const handleClose = () => {
                     <div className="flex items-center gap-2">
                         <Mail className="h-5 w-5 text-[rgb(var(--color-text-700))]" />
                         <h2 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
-                            {t('info.emailNotificationLogs', 'Email Notification Logs')}
+                            {t('info.emailNotificationLogs', 'Email notification logs')}
                         </h2>
                     </div>
                     <TicketEmailNotifications
@@ -5474,7 +5476,7 @@ const handleClose = () => {
                     <div className="flex items-center gap-2">
                         <History className="h-5 w-5 text-[rgb(var(--color-text-700))]" />
                         <h2 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
-                            {t('info.ticketActivity', 'Ticket Activity')}
+                            {t('info.ticketActivity', 'Ticket activity')}
                         </h2>
                     </div>
                     {ticket.ticket_id ? (

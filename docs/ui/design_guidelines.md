@@ -95,14 +95,17 @@ Page chrome is the frame around a screen's content: the back control, the page
 header, the save actions and the breadcrumbs. It looks and reads the same on
 every screen.
 
-**Back control.** Top-left, above the page title, with one look. The arrow icon
-belongs to the control; callers never add one or type "←". The label is "Back to
-\<destination\>": "Back to Tickets", "Back to Contracts". Each destination is one
-full string under `common:backTo.*`. Never interpolate "Back to {{name}}":
-Polish and German decline the noun.
+**Back control.** An arrow-only button, the first item of the title row: before
+the title, and before the avatar or icon when there is one. It never has a row of
+its own. The arrow icon belongs to the control; callers never add one or type "←".
 
-Use `BackNav` from `@alga-psa/ui/components/BackNav`. It is a small
-button in the `soft` variant (tinted fill, neutral text) on every screen.
+The full label, "Back to \<destination\>", is the button's accessible name and its
+tooltip, on hover and on keyboard focus. It is never visible text on the page. Each
+destination is one full string under `common:backTo.*`: "Back to tickets", "Back to
+contracts". Never interpolate "Back to {{name}}": Polish and German decline the noun.
+
+Use `BackNav` from `@alga-psa/ui/components/BackNav`. It is a 32 px square button in
+the `soft` variant (tinted fill, neutral arrow) on every screen.
 
 ```tsx
 <BackNav href="/msp/billing?tab=quotes" backTo="quotes" />
@@ -110,9 +113,26 @@ button in the `soft` variant (tinted fill, neutral text) on every screen.
 <BackNav backTo="previous" />
 ```
 
+Pass it to the `back` slot of `PageHeader`. A record page with its own header puts it
+first in its title row, outside the part that wraps, so a long title wraps beside the
+arrow and not under it:
+
+```tsx
+<div className="flex items-start gap-3">
+  <BackNav href="/msp/billing?tab=client-contracts" backTo="contracts" />
+  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+    <h1>{contract.contract_name}</h1>
+    <Badge>{status}</Badge>
+  </div>
+</div>
+```
+
+A screen without a title, such as "not found", puts the arrow first in the row of its
+message.
+
 | Prop | Meaning |
 |---|---|
-| `backTo` | The destination, a key of `common:backTo`. The label is the destination page's own title with only the first word capitalised: "Back to Quote templates". |
+| `backTo` | The destination, a key of `common:backTo`. The label names the destination page in lower case, except for names and acronyms: "Back to quote templates", "Back to SLA policies". |
 | `href` | Goes to this address. Asks first when the screen has unsaved changes. |
 | `onBack` | Runs a callback, for a panel that goes back without changing the page. The callback does its own unsaved-changes check. |
 | `id`, `className` | A stable id, and spacing. The look is not configurable. |
@@ -125,33 +145,141 @@ and a string in `common.json` of every locale.
 purchase, platform notices, the equipment sheet. Without `href` or `onBack` it
 goes one step back in the browser history.
 
-**Page header.** Title on the left, optional subtitle under it, actions
-right-aligned in the same row with the primary action last.
+**Page header.** Back control, then the title with an optional subtitle under it,
+and the actions right-aligned in the same row with the primary action last. On a narrow screen the
+actions drop under the title.
+
+Use `PageHeader` from `@alga-psa/ui/components/PageHeader`. It renders the page's
+only `<h1>`, in one size on every screen.
+
+```tsx
+<PageHeader
+  className="mb-6"
+  back={<BackNav href="/msp/assets/licenses" backTo="licenses" />}
+  title={license.name}
+  badges={<Badge variant="success">{t('status.active')}</Badge>}
+  subtitle={license.client_name}
+  actions={<Button id="license-edit" variant="outline">{t('actions.edit')}</Button>}
+/>
+```
+
+| Prop | Meaning |
+|---|---|
+| `back` | The `BackNav` of the page, first in the title row. It stays beside the title when the actions wrap. |
+| `title` | The text of the `<h1>`. No icon beside it. |
+| `badges` | Status badges beside the title. They stay outside the `<h1>`, so they are not part of the page's name. |
+| `subtitle` | One grey line under the title. Rendered inside a `<p>`, so pass text and inline elements only. |
+| `actions` | Buttons and view controls, in reading order: destructive action, controls, secondary buttons, primary button. |
+| `id`, `titleId`, `className` | Stable ids for the header and the `<h1>`, and spacing. The look is not configurable. |
+
+`ListPageHeading` is a `PageHeader` with the spacing of the ticket list.
 
 **Save actions.** "Save" when creating an entry, "Save changes" when editing one,
-"Saving…" (the single ellipsis character) while pending. Sentence case. Cancel
+"Saving…" (the single ellipsis character) while pending. Cancel
 sits to the left of the primary button.
 
-**Breadcrumbs.** Every crumb except the current page is a link. A nav group with
-no page of its own links to the group's first page.
+Use `FormActions` from `@alga-psa/ui/components/FormActions`. It holds the Cancel
+and primary buttons of a form, a dialog or a settings card, right-aligned, and
+takes the labels from `common:actions.*`.
+
+```tsx
+<FormActions
+  id="tax-rate-dialog"
+  mode={taxRate ? 'edit' : 'create'}
+  isSaving={isSaving}
+  saveDisabled={!name.trim()}
+  onCancel={onClose}
+/>
+```
+
+| Prop | Meaning |
+|---|---|
+| `mode` | `create` reads "Save", `edit` reads "Save changes". |
+| `id` | Gives the buttons the ids `${id}-cancel` and `${id}-save`. `cancelId` and `saveId` keep an id that tests or automation already use. |
+| `isSaving` | The primary button reads "Saving…" and both buttons are disabled. |
+| `saveDisabled` | Any other reason the entry cannot be saved yet. |
+| `onCancel` | Without it the row holds only the primary button. |
+| `onSave` | Runs a callback. Without it the primary button submits the surrounding form, or the one whose id is in `form`. |
+| `children` | Extra buttons, placed before Cancel: "Delete", "Save as draft". |
+| `size`, `className` | `sm` for compact panels, and spacing. The look is not configurable. |
+
+- **In-place editors say "Save".** A field, comment or table row that turns into an
+  input where it stands keeps the short label, even though it edits an existing
+  value. It is the one exception to "Save changes". Such editors may keep their own
+  small buttons, with `common:actions.save`. The order does not change: Cancel sits
+  left of Save.
+- **Buttons that name the action keep their text:** "Create ticket", "Add charge",
+  "Save as draft". Use one when a plain "Save" would not say what happens. Their
+  pending text is still `common:actions.saving`.
+- **A row `FormActions` cannot hold** (icons, a "\*" for unsaved changes, more than one
+  primary action) keeps its own buttons and uses `common:actions.*` for the labels.
+
+**Breadcrumbs.** The last crumb is the page you are on, as bold text. On a record
+page it is the record: Home > Tickets > All tickets > **#TIC001047**. Every crumb
+before it is a link, with two exceptions that stay plain text:
+
+- A crumb never links to the page a later crumb names, or to the open page. "Tickets"
+  and "All tickets" open the same list, so only "All tickets" is a link (changed on
+  2026-12-22, after the operator's review).
+- A crumb never links to a page the install does not have (License on hosted AlgaPSA).
+
+A nav group with no page of its own links to its first page that the user's product
+and edition include.
+
+The top bar builds the trail from the menu and the page's full address, `?tab=` included.
+Every billing, inventory, extensions and settings page starts with its area: Home >
+Settings > **Users**, Home > Billing > **Invoicing**. A section title in the sidebar
+("QUOTES") has no page and is not a crumb. A new menu entry needs no breadcrumb code:
+`Header.breadcrumb.test.ts` walks every entry and fails when one has no full trail. A page
+that no menu entry names shows its own heading.
+
+A page adds only its own name:
+
+- **A page with `PageHeader` needs no change.** A text title is handed to the top bar.
+  It is used only below the pages the menu names, so a list page does not repeat itself.
+- **Pass `crumb` to `PageHeader`** when the title is not plain text, when it is a
+  sentence ("Activity feed for …"), or when the record opens on its list's URL
+  (`?article=…`).
+- **A record page with its own header** calls `useRecordCrumb(label)`
+  (`@alga-psa/ui/components/RecordCrumb`).
+- **A record that opens on another list's address** also names its own list, as a menu
+  link: `useRecordCrumb(label, { under })`, or `crumbUnder` on `PageHeader`. A quote
+  template opens on the Quotes address and passes the Quote Templates link.
+- **A billing or settings page with tabs** calls `useTabCrumb(label)` with the open tab's
+  label: Home > Settings > Security > **Sessions**. Do this only for a tab kept in the
+  address, so that a reload or a shared link opens the same tab. The first tab is named
+  too. A page that returns early while it loads renders `<TabCrumb label={…} />` instead.
+
+Use the record's number or short name, and pass nothing while it loads. A new, unsaved
+record is named by what it is, in sentence case: "New quote". An open record is always
+the last crumb, so its tabs are not named. The name follows the record and clears when
+the page is left. Inside a `Drawer` or `Dialog` none of these do anything, so a quick
+view never changes the trail of the page under it.
+
+Render a trail with `Breadcrumbs` (`@alga-psa/ui/components/Breadcrumbs`). Its `items`
+list the crumbs in order, and `iconOnly` shows a crumb's `icon` alone with its label
+kept for screen readers. The trail fits the width of its parent and stays on one line.
+As it narrows, the group goes first, then the list name is cut, and at the narrowest
+only the last crumb is left. The full text of a cut crumb shows on hover.
 
 ### How the rules are enforced
 
-Two ratchets run in the required check "Run ext-v2 guard and ESLint". Each holds
+Three ratchets run in the required check "Run ext-v2 guard and ESLint". Each holds
 today's count as a ceiling that may fall but never rise. The same check runs the
 ratchets' own tests.
 
 | Check | Counts | Use instead | Baseline |
 |---|---|---|---|
 | `custom-rules/ui-back-nav` | A button or link holding an `ArrowLeft` icon, a typed "←", a `common:backTo.*` label, or a `ChevronLeft` whose text or id says "back"; any `<BackButton>` | `BackNav` | per file, `eslint-plugin-custom-rules/ui-chrome-baseline.json` |
-| `custom-rules/ui-page-heading` | `<h1>` | `ListPageHeading` | same file |
+| `custom-rules/ui-page-heading` | `<h1>` | `PageHeader` | same file |
 | `custom-rules/ui-raw-button` | `<button>` | `Button` | same file |
 | `tools/i18n/check-chrome-labels.cjs` | English values outside `common.json` that read "Save", "Save changes", "Saving…" or "Cancel", start with the word "Back", or contain "←" (any letter case) | `common:actions.*` | per namespace, `tools/i18n/chrome-labels-baseline.json` |
+| `tools/i18n/sentence-case.cjs --check` | Title case in supported languages except German, and code fallbacks that differ from their English labels | See [Capitalisation](#capitalisation) | zero findings in every namespace |
 
-A file or namespace that is not in its baseline has a ceiling of zero. The lint
+For checks with a baseline, unlisted files and namespaces have a ceiling of zero. The lint
 rules skip `packages/ui`, `packages/ui-kit`, tests and stories.
 
-- **You removed one.** The check asks for a lower ceiling. Run
+- **You removed one.** If a check asks for a lower ceiling, run
   `npm run lint:ui-chrome:baseline` or
   `node tools/i18n/check-chrome-labels.cjs --write-baseline` and commit the result.
 - **You moved or renamed a listed file.** Run
@@ -161,20 +289,65 @@ rules skip `packages/ui`, `packages/ui-kit`, tests and stories.
   request, where the reviewer sees it. Comments that switch these rules off are
   rejected by `npm run lint:ui-chrome:check`.
 
-### Known gaps
+## Capitalisation
 
-The shared controls do not meet every rule yet. The series in
-[the consolidation plan](../plans/2026-12-19-page-chrome-consolidation.md) closes
-these gaps:
+Use sentence case throughout the UI. In English, capitalise the first word and use
+lower case for the rest, as in "Create ticket", "Print page" and "Save changes".
+Do not put `capitalize` on labels because it brings title case back and the
+sentence-case check cannot see it.
 
-- `common:actions.saving` is "Saving..." and `common:actions.saveChanges` is
-  "Save Changes". Use the keys anyway; their values change in card 4.
-- The header renders nav-group breadcrumbs as plain text. Card 5.
+The rule covers buttons, menu items, links, tabs, page and dialog titles, browser
+tab titles, column headers, field labels, badges, built-in statuses and empty states. The
+names of the app's own areas follow it too, as a page title, a tab or a menu entry:
+"Service requests", "User activities", "Time entry".
+
+These keep their capitals:
+
+| What | Example |
+|---|---|
+| Product, company and plan names | "Connect Microsoft Teams", "Sync with QuickBooks", "Upgrade to Pro" |
+| Acronyms | "SLA policy", "Import CSV", "API keys" |
+| Keyboard keys | "Type a tag and press Enter" |
+| Other proper nouns: weekdays, months, languages, Kanban, Markdown, ITIL | "Every second Monday", "Kanban board" |
+| Names a tenant typed in: boards, statuses, categories, locations | A board named "Service Desk" stays "Service Desk" |
+| A screen, button or status that a sentence mentions by name: its first word only | "Go to Settings → Time entry", "press Save", "back to Changes requested" |
+
+A new sentence, a separator (`→`, `·`, `—`, ` - `, `+`) and an opening quote start
+again with a capital: `Create + View ticket`, `Click "Add status" to start`.
+
+Follow each language’s spelling rules. Keep product names, acronyms, keys and
+tenant-entered names intact in every language. For example, use "Guardar cambios"
+in Spanish. Use lower case for months, weekdays and language names within labels
+in Spanish, French, Italian, Portuguese, Swedish and Polish. Dutch uses lower case
+for months and weekdays but capitalises language names, as in "Systeemstandaard
+(Engels)". Afrikaans and German capitalise all three. In Afrikaans the first
+word after an initial ’n takes a capital. German also capitalises nouns and
+nominalised verbs, as in "Neues Ticket" and "Ohne Speichern verlassen". Other
+verbs take lower case within the label, as in "Änderungen speichern".
+
+`tools/i18n/sentence-case.cjs --check` checks each language except German, which
+needs human review. A single finding fails the check. There is no sentence-case
+baseline. Record names and key-specific exceptions in
+`tools/i18n/sentence-case-names.json`. Use “AI Assistant” for the feature and
+“AI assistant” for a description such as “Your favorite AI assistant”.
+The printed labels in `documents` follow the customer document templates.
+
+A fallback in code is a character-for-character copy of the English label in `server/public/locales/en`.
+`tools/i18n/sentence-case.cjs --check` enforces this rule, and
+`--write-defaults` copies labels into code without changing locale files.
+
+```sh
+node tools/i18n/sentence-case.cjs --write-defaults msp/settings  # copy current English labels
+node tools/i18n/sentence-case.cjs --report es msp/settings  # Spanish preview
+node tools/i18n/sentence-case.cjs --write msp/settings    # change it, then read the review list
+npm run generate:pseudo-locales
+node tools/i18n/sentence-case.cjs --check
+```
 
 ## Voice and microcopy
 
 - Sentence case everywhere: "Customer feedback", "Team and watchers",
-  "Time logged" — not Title Case.
+  "Time logged". See [Capitalisation](#capitalisation).
 - Empty states are short human sentences with a next step: "Nothing scheduled"
   + "Schedule a visit"; "No documents yet" + "Add a document"; "Nothing yet.
   The ticket was opened {date}."

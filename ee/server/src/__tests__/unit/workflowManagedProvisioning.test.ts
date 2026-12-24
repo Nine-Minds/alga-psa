@@ -64,9 +64,10 @@ describe('workflow-managed Entra portal provisioning events', () => {
       expect.objectContaining({
         eventType: 'ENTRA_PORTAL_ACCESS_ELIGIBLE',
         payload: expect.objectContaining({
-          idempotencyKey: 'entra_portal_access:tenant-301:managed-301:entra-tenant-301:entra-object-301:group-301:eligible',
+          idempotencyKey: 'entra_portal_access:tenant-301:managed-301:client-301:entra-tenant-301:entra-object-301:group-301:eligible',
           tenantId: 'tenant-301',
           clientId: 'client-301',
+          mappingId: null,
           contactNameId: 'contact-301',
           syncRunId: 'run-301',
           recommendedDefaultRole: 'User',
@@ -78,6 +79,78 @@ describe('workflow-managed Entra portal provisioning events', () => {
         }),
       })
     );
+  });
+
+  it('F032: scopes idempotencyKey and payload to owning clientId and mappingId so sibling mappings never collide', async () => {
+    const { publishWorkflowManagedPortalProvisioningEvent } = await import('@ee/lib/integrations/entra/sync/workflowManagedProvisioning');
+
+    await publishWorkflowManagedPortalProvisioningEvent(
+      {
+        tenantId: 'tenant-shared',
+        clientId: 'client-alpha',
+        managedTenantId: 'managed-shared',
+        mappingId: 'mapping-alpha',
+        contactNameId: 'contact-alpha',
+        defaultRoleName: 'Alpha Admin',
+        syncRunId: 'run-shared',
+        workflowTarget: 'wf-alpha',
+        workflowConfig: { env: 'alpha' },
+      },
+      buildUser({
+        clientPortalEntitlement: {
+          groupId: 'shared-group',
+          membershipMode: 'transitive',
+          isMember: true,
+        },
+      })
+    );
+
+    await publishWorkflowManagedPortalProvisioningEvent(
+      {
+        tenantId: 'tenant-shared',
+        clientId: 'client-beta',
+        managedTenantId: 'managed-shared',
+        mappingId: 'mapping-beta',
+        contactNameId: 'contact-beta',
+        defaultRoleName: 'Beta User',
+        syncRunId: 'run-shared',
+        workflowTarget: 'wf-beta',
+        workflowConfig: { env: 'beta' },
+      },
+      buildUser({
+        clientPortalEntitlement: {
+          groupId: 'shared-group',
+          membershipMode: 'transitive',
+          isMember: true,
+        },
+      })
+    );
+
+    expect(publishWorkflowEventMock).toHaveBeenCalledTimes(2);
+    const firstPayload = publishWorkflowEventMock.mock.calls[0][0].payload;
+    const secondPayload = publishWorkflowEventMock.mock.calls[1][0].payload;
+
+    expect(firstPayload.idempotencyKey).toBe(
+      'entra_portal_access:tenant-shared:managed-shared:client-alpha:mapping-alpha:entra-tenant-301:entra-object-301:shared-group:eligible'
+    );
+    expect(secondPayload.idempotencyKey).toBe(
+      'entra_portal_access:tenant-shared:managed-shared:client-beta:mapping-beta:entra-tenant-301:entra-object-301:shared-group:eligible'
+    );
+    expect(firstPayload.idempotencyKey).not.toBe(secondPayload.idempotencyKey);
+    expect(firstPayload).toMatchObject({
+      clientId: 'client-alpha',
+      mappingId: 'mapping-alpha',
+      recommendedDefaultRole: 'Alpha Admin',
+      workflowTarget: 'wf-alpha',
+      workflowConfig: { env: 'alpha' },
+    });
+    expect(secondPayload).toMatchObject({
+      clientId: 'client-beta',
+      mappingId: 'mapping-beta',
+      recommendedDefaultRole: 'Beta User',
+      workflowTarget: 'wf-beta',
+      workflowConfig: { env: 'beta' },
+    });
   });
 
   it('publishes removed event for ineligible workflow-managed identities', async () => {

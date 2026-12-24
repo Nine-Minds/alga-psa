@@ -33,9 +33,6 @@
         "label": "Fuso orario"
       }
     },
-    "actions": {
-      "saveChanges": "Salva modifiche"
-    },
     "notifications": {
       "title": "Preferenze di notifica",
       "viewSwitcher": {
@@ -77,7 +74,7 @@
     },
     "loadingStates": {
       "sso": {
-        "title": "Single Sign-On (SSO)",
+        "title": "Single sign-on (SSO)",
         "description": "Caricamento impostazioni SSO..."
       },
       "calendar": {
@@ -262,7 +259,6 @@
           "editTitle": "Modifica webhook in entrata",
           "cancel": "Annulla",
           "create": "Crea webhook",
-          "save": "Salva modifiche",
           "saveUnavailable": "Continua"
         },
         "identity": {
@@ -592,8 +588,6 @@
         "retryConfig": "Configurazione tentativi (JSON)",
         "verifySsl": "Verifica certificati SSL",
         "webhookActive": "Il webhook è attivo",
-        "save": "Salva modifiche",
-        "saving": "Salvataggio…",
         "create": "Crea webhook",
         "clear": "Pulisci",
         "delete": "Elimina",
@@ -649,7 +643,31 @@
         "noResponseBody": "Nessun corpo di risposta acquisito.",
         "retry": "Riprova",
         "previous": "Precedente",
-        "next": "Successivo"
+        "next": "Successivo",
+        "skipReasons": {
+          "connection_inactive": "Il client è stato disconnesso o la sua chiave non è più valida.",
+          "user_inactive": "L'account del proprietario non è attivo.",
+          "user_type_refused": "Questo tipo di utente non può ricevere eventi.",
+          "principal_tier": "Il piano attuale non copre questo principal di servizio.",
+          "principal_archived": "Il principal di servizio è archiviato.",
+          "credentials_refused": "Il proprietario non può più usare credenziali API.",
+          "ticket_read_refused": "Il proprietario non può più leggere i ticket.",
+          "edition_unavailable": "MCP non è disponibile in questa edizione.",
+          "events_disabled": "Le notifiche di eventi MCP sono state disattivate.",
+          "tenant_suspended": "Lo spazio di lavoro è sospeso.",
+          "tenant_awaiting_acceptance": "Lo spazio di lavoro cogestito non è ancora stato accettato.",
+          "product_unavailable": "I ticket non sono disponibili in questo prodotto.",
+          "unsupported_event": "Le sottoscrizioni MCP non supportano questo tipo di evento.",
+          "ticket_missing": "Il ticket non esiste più.",
+          "board_refused": "Il proprietario non può leggere la bacheca di questo ticket.",
+          "ticket_refused": "Il proprietario non può leggere questo ticket.",
+          "comment_refused": "Il proprietario non può leggere questo commento.",
+          "subscription_expired": "La sottoscrizione era scaduta."
+        },
+        "waitReasons": {
+          "rate_limited": "Il webhook è rimasto troppo a lungo oltre il suo limite al minuto, quindi l'evento non è stato inviato.",
+          "lease_held": "Un'altra consegna dello stesso evento lo ha trattenuto troppo a lungo, quindi questa è stata abbandonata."
+        }
       },
       "messages": {
         "loadFailed": "Impossibile caricare le impostazioni del webhook.",
@@ -688,7 +706,38 @@
         "delivered": "consegnato",
         "retrying": "in nuovo tentativo",
         "abandoned": "abbandonato",
-        "pending": "in attesa"
+        "pending": "in attesa",
+        "failed": "non riuscito",
+        "rejected": "rifiutato",
+        "skipped_access": "ignorato, nessun accesso",
+        "wait_expired": "non inviato, attesa troppo lunga"
+      },
+      "mcp": {
+        "title": "Sottoscrizioni MCP",
+        "description": "Notifiche di eventi dei ticket richieste dai client MCP. AlgaPSA le invia all'indirizzo indicato in ogni sottoscrizione, che si trova al di fuori del tuo spazio di lavoro.",
+        "total": "Sottoscrizioni totali",
+        "empty": "Nessuna sottoscrizione MCP.",
+        "ownerFilter": "Proprietario",
+        "allOwners": "Tutti i proprietari",
+        "unknownOwner": "Proprietario sconosciuto",
+        "expired": "Scaduta il {{date}}",
+        "readOnly": "Questa sottoscrizione è gestita da un client MCP. Puoi sospenderla, riprenderla o eliminarla, ma non modificarla.",
+        "accessPaused": "Sospesa il {{date}} perché il proprietario ha perso l'accesso. Ripristina l'accesso prima di riprenderla.",
+        "scope": {
+          "label": "Tipo di webhook",
+          "webhooks": "Webhook",
+          "subscriptions": "Sottoscrizioni MCP"
+        },
+        "columns": {
+          "owner": "Proprietario",
+          "connection": "Connessione del client",
+          "expires": "Scade"
+        },
+        "ownerKind": {
+          "mcp_user": "Utente",
+          "mcp_agent": "Agente",
+          "mcp_api_key": "Chiave API"
+        }
       }
     },
     "apiKeys": {
@@ -707,7 +756,6 @@
         "actions": {
           "edit": "Modifica",
           "override": "Sovrascrivi",
-          "save": "Salva",
           "cancel": "Annulla",
           "reset": "Reimposta"
         },
@@ -932,6 +980,7 @@
       "deliveryNotFound": "Consegna non trovata.",
       "testNotRetryable": "Le consegne di prova non possono essere ritentate.",
       "managedByMcp": "Questo webhook è gestito da un client MCP. È possibile solo metterlo in pausa, riattivarlo o eliminarlo.",
+      "tenantImportActive": "Nessun webhook viene inviato finché l'importazione completa in questo spazio di lavoro non è confermata.",
       "payloadInvalid": "Questa consegna non può essere ritentata perché il payload memorizzato non è valido.",
       "unsupportedEventType": "Tipo di evento non supportato: {{eventTypes}}",
       "validation": {

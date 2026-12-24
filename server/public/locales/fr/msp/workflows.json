@@ -444,7 +444,7 @@
       "eventTemplates": "Modèles d’événements",
       "sampleTemplates": "Modèles d’exemple",
       "emailTemplate": "E-mail entrant",
-      "webhookTemplate": "Événement Webhook"
+      "webhookTemplate": "Événement webhook"
     },
     "toasts": {
       "confirmSystemRun": "Confirmez que vous voulez exécuter ce workflow système.",
@@ -556,9 +556,9 @@
     },
     "filters": {
       "eventNameLabel": "Nom de l’événement",
-      "eventNamePlaceholder": "workflow.event",
+      "eventNamePlaceholder": "Nom de l’événement…",
       "correlationKeyLabel": "Clé de corrélation",
-      "correlationKeyPlaceholder": "corr-123",
+      "correlationKeyPlaceholder": "Clé de corrélation…",
       "statusLabel": "Statut",
       "fromLabel": "De",
       "toLabel": "À",
@@ -724,7 +724,6 @@
     "toolbar": {
       "newWorkflow": "Nouveau workflow",
       "saveDraft": "Enregistrer le brouillon",
-      "saving": "Enregistrement...",
       "publish": "Publier",
       "publishing": "Publication...",
       "run": "Exécuter",
@@ -838,7 +837,6 @@
       "statusAgeRepeatEvery": "Répéter tous les (jours)",
       "statusAgeNoActivity": "Uniquement s'il n'y a eu aucune activité (commentaires ou modifications par des personnes) pendant cette durée",
       "statusAgeSummary": "S'exécute chaque jour à {{time}} ({{timezone}}) pour chaque ticket resté dans le statut choisi pendant le nombre de jours défini",
-      "saving": "Enregistrement...",
       "saveSettings": "Enregistrer les paramètres"
     },
     "stepPanel": {
@@ -1175,7 +1173,7 @@
           "description": "Itérer sur les éléments"
         },
         "control.tryCatch": {
-          "label": "Tenter/Capturer",
+          "label": "Tenter/capturer",
           "description": "Gérer les erreurs"
         },
         "control.callWorkflow": {
@@ -1196,7 +1194,7 @@
             "description": "Itérer sur les éléments"
           },
           "tryCatch": {
-            "label": "Tenter/Capturer",
+            "label": "Tenter/capturer",
             "description": "Gérer les erreurs"
           },
           "callWorkflow": {
@@ -2146,7 +2144,7 @@
     "askAi": {
       "ariaLabel": "Demander de l’aide à l’IA pour les transformations",
       "title": "Demander à l’IA",
-      "shortcutHint": "Ouvrir Quick Ask pour l’aide sur les transformations"
+      "shortcutHint": "Ouvrir Quick ask pour l’aide sur les transformations"
     },
     "applySuggestions": "Appliquer les suggestions ({{count}})",
     "applySuggestionTitle": "Appliquer la suggestion : {{sourcePath}}",
@@ -2364,7 +2362,6 @@
     },
     "actions": {
       "replay": "Rejouer",
-      "cancel": "Annuler",
       "refresh": "Actualiser"
     },
     "status": {
@@ -2489,9 +2486,9 @@
     },
     "stepLabels": {
       "action": "Action : {{actionId}}",
-      "ifCondition": "Condition Si",
+      "ifCondition": "Condition si",
       "forEach": "Pour chaque",
-      "tryCatch": "Tenter/Capturer",
+      "tryCatch": "Tenter/capturer",
       "waitForEvent": "Attendre un événement",
       "waitForTime": "Attendre un délai",
       "humanTask": "Tâche utilisateur",
@@ -2531,9 +2528,6 @@
     "lastRefreshed": "Dernière actualisation {{time}}",
     "navigation": {
       "backToRuns": "← Retour aux exécutions de workflow",
-      "breadcrumbLabel": "Emplacement de l’exécution",
-      "workflows": "Workflows",
-      "runs": "Exécutions",
       "currentRunOf": "Exécution de {{workflow}}",
       "currentRun": "Exécution {{id}}"
     },
@@ -2561,8 +2555,6 @@
       "resume": "Reprendre",
       "delete": "Supprimer",
       "cancel": "Annuler",
-      "saving": "Enregistrement…",
-      "saveChanges": "Enregistrer les modifications",
       "create": "Créer une planification",
       "rowMenu": "Actions de planification pour {{name}}"
     },

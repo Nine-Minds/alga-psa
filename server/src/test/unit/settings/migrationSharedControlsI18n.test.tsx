@@ -60,7 +60,7 @@ describe.each(locales)('AMP shared controls in %s', language => {
     await openSelect('amp-clear');
     fireEvent.click(screen.getByRole('option', { name: resources[language].common.form.clearSelection }));
     expect(onValueChange).toHaveBeenCalledExactlyOnceWith('');
-    expect(screen.queryByText('Clear Selection')).toBeNull();
+    expect(screen.queryByText('Clear selection')).toBeNull();
   });
 
   it('localizes delegated client search, empty state, filters and loaded descriptions', async () => {

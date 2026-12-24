@@ -68,7 +68,7 @@ accounts, companies, or organizations.
 | `priority_name` | no | Source priority *name*; mapped at preflight |
 | `category_name` | no | Source category name |
 | `closed_at` | no | Source closure time, RFC 3339 UTC |
-| `source_ticket_number` | no | The source system's own human ticket number (added in 2.1). Never Alga's `ticket_number`: a consumer records it as the imported ticket's origin identity, so the old number stays visible and searchable |
+| `source_ticket_number` | no | The source system's own human ticket number (added in 2.1). A consumer records it as the imported ticket's origin identity, so the old number stays visible and searchable. Only a whole-tenant transfer between Alga installations also restores it as `ticket_number` |
 
 ## ticket_comments
 
@@ -272,7 +272,7 @@ JSON text, not native serialized rows. See the shipped row schemas for required 
 | `time_change_requests` | `sheet_package_record_id`, `time_record_package_record_id`, `author_package_record_id`, `body`, `handled_at` |
 | `availability` | `kind`, `person_package_record_id`, `weekday`, `starts_at`, `ends_at`, `available`, `buffer_before`, `buffer_after` |
 | `availability_exceptions` | `person_package_record_id`, `date`, `available`, `reason` |
-| `document_folders` | `path`, `name`, `parent_package_record_id`, `client_visible` |
+| `document_folders` | `path`, `name`, `parent_package_record_id`, `client_visible`, `target_type`, `target_id` |
 | `knowledge_reviewers` | `article_package_record_id`, `person_package_record_id`, `state`, `notes`, `assigned_at`, `reviewed_at` |
 | `knowledge_templates` | `name`, `description`, `kind`, `body`, `default` |
 | `files` | `name`, `media_type`, `size`, `uploader_package_record_id` |
@@ -348,6 +348,10 @@ JSON text, not native serialized rows. See the shipped row schemas for required 
 `document_links.target_type` names an AMP entity table and `target_id` must resolve to a record
 in that table. This is a typed polymorphic relationship, not a native entity discriminator. A filed
 PDF or an uploaded contract names `invoices`, `quotes` or `billing_contracts`.
+`document_folders.target_type` and `target_id` name the record a folder belongs to in the same way.
+Both are empty on a folder of the whole workspace. A `path` is unique per owner, not per package. A
+consumer that does not find the owner leaves the folder out and reports it. Packages made before these
+columns existed have neither; their folders with equal paths are one folder.
 `document_folder_rules.kind` names an AMP entity table in the same way; a rule that files content
 AMP has no entity for carries the producer's own value under the `native:` namespace
 (`native:contract`), which a consumer either restores natively or reports as unsupported. A bare

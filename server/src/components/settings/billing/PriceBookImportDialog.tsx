@@ -32,6 +32,8 @@ import {
   type PriceBookImportReport,
   type PriceBookPreviewRow,
 } from '@/lib/migrations/priceBookImportActions';
+import { MAX_PRICE_BOOK_UPLOAD_BYTES } from '@/lib/migrations/priceBookUploadLimits';
+import { migrationUploadErrorCopy } from '@/components/settings/migrations/migrationUi';
 import type { CatalogPriceOutcome } from '@/lib/migrations/types';
 import type { MarketplaceCostSourceKind } from '@enterprise/lib/integrations/marketplace/catalogMappingContracts';
 import type {
@@ -94,6 +96,7 @@ const nextMonthBoundary = (): Date => {
 
 export default function PriceBookImportDialog({ isOpen, onClose, onApplied, savedJobId = null, marketplaceSubscriptionsEnabled: marketplaceSubscriptionsEnabledProp = false }: Props): React.JSX.Element {
   const { t } = useTranslation('msp/billing-settings');
+  const { t: tImport } = useTranslation('msp/settings');
   const format = useCurrencyFormat();
   const [serverMarketplaceEnabled, setServerMarketplaceEnabled] = React.useState(false);
   const marketplaceSubscriptionsEnabled = marketplaceSubscriptionsEnabledProp || serverMarketplaceEnabled;
@@ -127,6 +130,13 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
     });
     return () => { responseGeneration.current += 1; };
   }, [isOpen]);
+
+  /** The one refusal of an apply that arrives as a code; the others are sentences. */
+  const applyRefusal = (refusal: string): string => {
+    if (refusal !== 'TENANT_IMPORT_ACTIVE') return refusal;
+    const { key, defaultValue } = migrationUploadErrorCopy(refusal);
+    return tImport(key, { defaultValue });
+  };
 
   const reset = () => {
     responseGeneration.current += 1;
@@ -208,7 +218,10 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
         body: file,
       });
       const body = await response.json();
-      if (!response.ok) throw new Error(body.message ?? body.error ?? 'AMP_SPREADSHEET_FAILED');
+      if (!response.ok) {
+        const { key, defaultValue } = migrationUploadErrorCopy(body.error ?? 'AMP_SPREADSHEET_FAILED');
+        throw new Error(body.message ?? tImport(key, { defaultValue, megabytes: MAX_PRICE_BOOK_UPLOAD_BYTES / 1024 / 1024 }));
+      }
       if (generation !== responseGeneration.current) return;
       setJobId(body.migrationJobId);
       await loadPreview(body.migrationJobId, false, generation);
@@ -301,7 +314,7 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
       const queued = await applyPriceBookImport(jobId, preview?.previewFingerprint);
       if (generation !== responseGeneration.current) return;
       if ('error' in queued) {
-        setError(queued.error);
+        setError(applyRefusal(queued.error));
         setStep(returningToResult ? 'result' : 'preview');
         if (/changed after the preview|fresh preview/i.test(queued.error)) await loadPreview(jobId);
         return;
@@ -320,7 +333,7 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
     } catch {
       if (generation !== responseGeneration.current) return;
       // A thrown server action (e.g. the job runner is unavailable) must not leave the dialog on "Applying…".
-      setError(t('priceBooks.import.errors.applyFailed', { defaultValue: 'The request did not return a final status. Some import work may have been saved. Reopen the report or retry this job to check its persisted status.' }));
+      setError(t('priceBooks.import.errors.applyFailed', { defaultValue: 'The request did not return a final status. The import may have been saved. Use Check saved import status to reopen this job and see its persisted result.' }));
       setStep(returningToResult ? 'result' : 'preview');
     } finally { if (generation === responseGeneration.current) setBusy(false); }
   };
@@ -340,7 +353,7 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
           resumedOrphan = true;
           const resumed = await resumePriceBookImport(recoverJobId);
           if (expectedGeneration !== responseGeneration.current) return;
-          if ('error' in resumed) { setError(resumed.error); return; }
+          if ('error' in resumed) { setError(applyRefusal(resumed.error)); return; }
           continue;
         }
         if (['completed', 'completed_with_errors', 'failed', 'cancelled'].includes(persisted.jobState)) {

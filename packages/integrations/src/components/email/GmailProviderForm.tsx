@@ -299,8 +299,8 @@ export function GmailProviderForm({
           <AlertDescription>
             <p className="font-medium mb-2">{t('forms.common.validation.requiredFieldsTitle', { defaultValue: 'Please fill in the required fields:' })}</p>
             <ul className="list-disc list-inside space-y-1">
-              {form.formState.errors.providerName && <li>{t('forms.gmail.requiredFields.providerName', { defaultValue: 'Configuration Name' })}</li>}
-              {form.formState.errors.mailbox && <li>{t('forms.gmail.requiredFields.gmailAddress', { defaultValue: 'Gmail Address' })}</li>}
+              {form.formState.errors.providerName && <li>{t('forms.gmail.requiredFields.providerName', { defaultValue: 'Configuration name' })}</li>}
+              {form.formState.errors.mailbox && <li>{t('forms.gmail.requiredFields.gmailAddress', { defaultValue: 'Gmail address' })}</li>}
             </ul>
           </AlertDescription>
         </Alert>
@@ -342,7 +342,7 @@ export function GmailProviderForm({
                     window.location.href = '/msp/settings?tab=integrations&category=providers';
                   }}
                 >
-                  {t('forms.gmail.oauth.openSettings', { defaultValue: 'Open Google Settings' })}
+                  {t('forms.gmail.oauth.openSettings', { defaultValue: 'Open Google settings' })}
                 </Button>
               </div>
             </div>
@@ -354,7 +354,7 @@ export function GmailProviderForm({
       {oauthStatus !== 'success' && (
         <Alert variant="warning">
           <AlertDescription>
-            <h4 className="font-medium">{t('forms.gmail.oauth.requiredTitle', { defaultValue: 'OAuth Authorization Required' })}</h4>
+            <h4 className="font-medium">{t('forms.gmail.oauth.requiredTitle', { defaultValue: 'OAuth authorization required' })}</h4>
             <p className="text-sm mt-1">
               {isEditing
                 ? t('forms.gmail.oauth.requiredDescriptionUpdate', {
@@ -372,7 +372,7 @@ export function GmailProviderForm({
       <BasicConfigCard
         form={form}
         hasAttemptedSubmit={hasAttemptedSubmit}
-        title={t('forms.gmail.basic.title', { defaultValue: 'Basic Configuration' })}
+        title={t('forms.gmail.basic.title', { defaultValue: 'Basic configuration' })}
         description={t('forms.gmail.basic.description', { defaultValue: 'Basic settings for your Gmail email provider' })}
       />
 
@@ -410,10 +410,10 @@ export function GmailProviderForm({
             buttonDisabled={!googleConfigReady}
             isEditing={isEditing}
             labels={{
-              title: t('forms.gmail.oauth.stepTitle', { defaultValue: 'Step 1: OAuth Authorization' }),
+              title: t('forms.gmail.oauth.stepTitle', { defaultValue: 'Step 1: OAuth authorization' }),
               descriptionIdle: t('forms.gmail.oauth.stepDescription', { defaultValue: 'Complete OAuth flow to grant access to Gmail' }),
               descriptionSuccess: t('forms.gmail.oauth.buttonSuccessSaving', { defaultValue: 'Successfully authorized! Saving your settings...' }),
-              buttonIdleText: t('forms.common.oauth.authorizeAccess', { defaultValue: 'Authorize Access' }),
+              buttonIdleText: t('forms.common.oauth.authorizeAccess', { defaultValue: 'Authorize access' }),
               buttonAuthorizingText: t('forms.common.oauth.authorizing', { defaultValue: 'Authorizing...' }),
               buttonSuccessText: t('forms.common.oauth.authorized', { defaultValue: 'Authorized' }),
             }}
@@ -424,7 +424,7 @@ export function GmailProviderForm({
   {/* Ticket Defaults selection */}
   <Card>
     <CardHeader>
-      <CardTitle>{t('forms.common.ticketDefaults.title', { defaultValue: 'Ticket Defaults' })}</CardTitle>
+      <CardTitle>{t('forms.common.ticketDefaults.title', { defaultValue: 'Ticket defaults' })}</CardTitle>
       <CardDescription>
         {t('forms.common.ticketDefaults.description', { defaultValue: 'Select defaults to apply to email-created tickets' })}
         <Button
@@ -441,7 +441,7 @@ export function GmailProviderForm({
     <CardContent>
       <CustomSelect
         id="gmail-inbound-defaults-select"
-        label={t('forms.common.ticketDefaults.label', { defaultValue: 'Inbound Ticket Defaults' })}
+        label={t('forms.common.ticketDefaults.label', { defaultValue: 'Inbound ticket defaults' })}
         value={(form.watch('inboundTicketDefaultsId') as any) || ''}
         onValueChange={(v) => form.setValue('inboundTicketDefaultsId', v || undefined)}
         options={defaultsOptions}
@@ -459,7 +459,7 @@ export function GmailProviderForm({
 
       <ProcessingSettingsCard
         form={form}
-        title={t('forms.gmail.advanced.title', { defaultValue: 'Advanced Settings' })}
+        title={t('forms.gmail.advanced.title', { defaultValue: 'Advanced settings' })}
         description={t('forms.gmail.advanced.description', { defaultValue: 'Configure advanced email processing options' })}
       />
 
@@ -484,9 +484,9 @@ export function GmailProviderForm({
           ) : (
             <>
               {isEditing
-                ? t('forms.common.actions.updateProvider', { defaultValue: 'Update Provider' })
-                : t('forms.common.actions.addProvider', { defaultValue: 'Add Provider' })}
-              {oauthStatus === 'success' && t('forms.gmail.advanced.completeSetupSuffix', { defaultValue: ' & Complete Setup' })}
+                ? t('forms.common.actions.updateProvider', { defaultValue: 'Update provider' })
+                : t('forms.common.actions.addProvider', { defaultValue: 'Add provider' })}
+              {oauthStatus === 'success' && t('forms.gmail.advanced.completeSetupSuffix', { defaultValue: ' & Complete setup' })}
             </>
           )}
         </Button>

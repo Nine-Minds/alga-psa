@@ -14,7 +14,7 @@ const read = (...parts: string[]) => fs.readFileSync(path.join(root, ...parts), 
 
 const DECLARE_KEYS = [
   'editTitle', 'noteLabel', 'notePlaceholder', 'sourcesLabel', 'groupInteractions', 'groupDocuments', 'removeSource',
-  'sourcesLoading', 'addSource', 'noSourcesAvailable', 'save', 'editEvidence', 'addEvidence', 'sourceHelp',
+  'sourcesLoading', 'addSource', 'noSourcesAvailable', 'editEvidence', 'addEvidence', 'sourceHelp',
   'title', 'submit', 'source', 'sourceRemoved', 'interactionFallback', 'documentFallback',
 ];
 

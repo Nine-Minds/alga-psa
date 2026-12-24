@@ -166,7 +166,7 @@
       "timeEntry": "Saisie du temps",
       "billing": "Facturation",
       "secrets": "Secrets d'accès",
-      "importExport": "Importation/Exportation",
+      "importExport": "Importation/exportation",
       "email": "E-mail",
       "integrations": "Intégrations",
       "extensions": "Extensions",
@@ -273,7 +273,6 @@
       "openJobCenter": "Ouvrir le centre des tâches"
     },
     "breadcrumb": {
-      "label": "Fil d'Ariane",
       "dashboard": "Tableau de bord",
       "home": "Accueil"
     },
@@ -291,7 +290,7 @@
     "quickAsk": {
       "ariaLabel": "Demander à l’IA au sujet de ce workflow",
       "title": "Demander à l’IA",
-      "shortcutHint": "Ouvrir Quick Ask pour l’aide sur le workflow"
+      "shortcutHint": "Ouvrir Quick ask pour l’aide sur le workflow"
     },
     "stopwatch": {
       "untitled": "Sans titre",
@@ -494,7 +493,6 @@
   "marketing": {
     "dialogs": {
       "cancel": "Annuler",
-      "save": "Enregistrer",
       "create": "Créer"
     },
     "actions": {
@@ -967,7 +965,6 @@
       "assignedTo": "Attribué à",
       "timeMinutes": "Temps à saisir (minutes)",
       "timeFromCall": "Prérempli d'après l'appel. Indiquez 0 pour ne rien saisir.",
-      "save": "Enregistrer",
       "saveAndClose": "Enregistrer et clore",
       "saveFailed": "L'appel n'a pas pu être enregistré.",
       "ticketExists": "Le ticket {{number}} est enregistré — appuyez sur Enregistrer pour terminer le reste.",

@@ -172,14 +172,14 @@
         "selectFormat": "Seleziona formato...",
         "formats": {
           "skip": "Salta queste date",
-          "mdySlash": "Mese/Giorno/Anno (USA)",
-          "dmySlash": "Giorno/Mese/Anno (internazionale)",
-          "mdySlashShort": "Mese/Giorno/Anno (anno a 2 cifre, USA)",
-          "dmySlashShort": "Giorno/Mese/Anno (anno a 2 cifre, internazionale)",
-          "mdyDash": "Mese-Giorno-Anno (USA)",
-          "dmyDash": "Giorno-Mese-Anno (internazionale)",
-          "ymdDot": "Anno.Mese.Giorno",
-          "dmyDot": "Giorno.Mese.Anno"
+          "mdySlash": "Mese/giorno/anno (USA)",
+          "dmySlash": "Giorno/mese/anno (internazionale)",
+          "mdySlashShort": "Mese/giorno/anno (anno a 2 cifre, USA)",
+          "dmySlashShort": "Giorno/mese/anno (anno a 2 cifre, internazionale)",
+          "mdyDash": "Mese-giorno-anno (USA)",
+          "dmyDash": "Giorno-mese-anno (internazionale)",
+          "ymdDot": "Anno.mese.giorno",
+          "dmyDot": "Giorno.mese.anno"
         }
       }
     },
@@ -386,7 +386,6 @@
     "uploadFile": "Carica file",
     "changeStatus": "Cambia stato",
     "confirmStatusChange": "Sei sicuro di voler cambiare lo stato di questo ticket?",
-    "save": "Salva",
     "cancel": "Annulla",
     "delete": "Elimina",
     "confirm": "Conferma",
@@ -544,7 +543,6 @@
     "typeComment": "Scrivi qui il tuo commento...",
     "submit": "Invia",
     "cancel": "Annulla",
-    "save": "Salva",
     "edit": "Modifica",
     "delete": "Elimina",
     "reply": "Rispondi",
@@ -595,6 +593,7 @@
     "ccBcc": "Cc/Ccn",
     "cc": "Cc",
     "bcc": "Ccn",
+    "sentTo": "Inviato a",
     "ccBccInvalid": "Correggi gli indirizzi evidenziati prima di inviare.",
     "ccBccTooMany": "È possibile copiare al massimo {{max}} destinatari Cc e Ccn in un commento.",
     "ccBccNotSentOnInternal": "Cc e Ccn non vengono inviati con una nota interna. Disattiva Interna per usarli.",
@@ -655,7 +654,7 @@
   },
   "origin": {
     "internal": "Creato internamente",
-    "clientPortal": "Creato tramite Portale Clienti",
+    "clientPortal": "Creato tramite portale clienti",
     "inboundEmail": "Creato tramite e-mail in entrata",
     "api": "Creato tramite API",
     "import": "Creato tramite importazione",
@@ -663,7 +662,7 @@
     "recurring": "Creato da pianificazione ricorrente"
   },
   "responseSource": {
-    "clientPortal": "Ricevuto tramite Portale Clienti",
+    "clientPortal": "Ricevuto tramite portale clienti",
     "inboundEmail": "Ricevuto tramite e-mail"
   },
   "originalEmail": {
@@ -981,7 +980,7 @@
       "selectMasterTicket": "Seleziona ticket master...",
       "syncUpdates": "Sincronizza gli aggiornamenti dal master ai figli (risposte pubbliche + modifiche al flusso di lavoro)",
       "syncUpdatesHelp": "I ticket figli mantengono lo stato attuale quando vengono raggruppati. Con la sincronizzazione attiva, la chiusura o riapertura del master chiude o riapre tutti i figli, le modifiche di stato, assegnatario e priorità sul master si applicano a loro e i loro campi del flusso di lavoro sono bloccati. Senza sincronizzazione, i figli gestiscono autonomamente stato, assegnatario e priorità. Le note interne restano sul master.",
-      "childrenDescription": "I ticket figli mantengono lo stato attuale. I campi del flusso di lavoro sono bloccati solo in modalità Sync Updates. Le risposte in entrata dei figli sono mostrate sotto in sola lettura.",
+      "childrenDescription": "I ticket figli mantengono lo stato attuale. I campi del flusso di lavoro sono bloccati solo in modalità Sync updates. Le risposte in entrata dei figli sono mostrate sotto in sola lettura.",
       "checkingMasters": "Verifica dei raggruppamenti esistenti...",
       "existingMasterSuffix": "(master esistente)",
       "existingMasterLocked": "Un ticket selezionato è già un master di raggruppamento. Verrà usato come master; gli altri saranno aggiunti come figli.",
@@ -1231,7 +1230,7 @@
   "itil": {
     "calculatedPriority": "Priorità (calcolata)",
     "selectImpactUrgency": "Seleziona impatto e urgenza per calcolare la priorità",
-    "matrixTitle": "Matrice priorità ITIL (Impatto × Urgenza)",
+    "matrixTitle": "Matrice priorità ITIL (impatto × urgenza)",
     "impactHelp": "Quanti utenti/funzioni aziendali sono coinvolti?",
     "urgencyHelp": "Con quale rapidità deve essere risolto?",
     "impactOptions": {
@@ -1312,8 +1311,6 @@
   "info": {
     "saveTitle": "Salva titolo",
     "editTitle": "Modifica titolo",
-    "saveChanges": "Salva modifiche",
-    "saving": "Salvataggio in corso...",
     "unsavedChanges": "Hai modifiche non salvate. Fai clic su \"Salva modifiche\" per applicarle.",
     "saveSuccess": "Modifiche salvate con successo!",
     "discardChangesTitle": "Annulla modifiche",
@@ -1542,7 +1539,6 @@
       "displayInSeparateColumn": "Mostra in una colonna separata",
       "saveSuccess": "Impostazioni di visualizzazione ticket salvate",
       "saveFailed": "Impossibile salvare le impostazioni di visualizzazione",
-      "saving": "Salvataggio in corso…",
       "preferencesTitle": "Preferenze visualizzazione ticket",
       "preferencesDescription": "Configura come la dashboard dei ticket mostra colonne e timestamp per il tuo team.",
       "columnsTitle": "Colonne elenco ticket",
@@ -2043,7 +2039,7 @@
   },
   "details": {
     "bundle": {
-      "childrenDescription": "I ticket figli mantengono lo stato attuale quando vengono raggruppati. In modalità Sync Updates, la chiusura o riapertura del master chiude o riapre tutti i figli, le modifiche di stato, assegnatario e priorità sul master si applicano a loro e i loro campi del flusso di lavoro sono bloccati. In modalità Link Only, i figli gestiscono autonomamente stato, assegnatario e priorità. Le note interne restano sul master.",
+      "childrenDescription": "I ticket figli mantengono lo stato attuale quando vengono raggruppati. In modalità Sync updates, la chiusura o riapertura del master chiude o riapre tutti i figli, le modifiche di stato, assegnatario e priorità sul master si applicano a loro e i loro campi del flusso di lavoro sono bloccati. In modalità Link only, i figli gestiscono autonomamente stato, assegnatario e priorità. Le note interne restano sul master.",
       "title": "Gruppo",
       "masterBanner": "Questo ticket è il principale di un gruppo ({{count}} figli). Modalità: {{mode}}.",
       "childLockedNotice": "I campi del flusso di lavoro sono bloccati; lavora dal ticket master.",
@@ -2084,8 +2080,8 @@
       "reopenMasterLabel": "Aggiungi e riapri il ticket principale",
       "reopenMasterHelp": "Riapre solo il ticket principale. I ticket figli già chiusi in questo gruppo restano chiusi; le notifiche di riapertura e lo SLA si applicano al ticket principale.",
       "closedMasterGating": "Le regole di chiusura della bacheca non consentono ticket figli aperti sotto un ticket principale chiuso, quindi non è possibile mantenere chiuso il ticket principale.",
-      "modeSwitchDialogIntro": "Il ticket principale è chiuso. Scegli cosa deve succedere ai ticket figli aperti quando il gruppo passa a Sync Updates.",
-      "modeSwitchConfirm": "Passa a Sync Updates",
+      "modeSwitchDialogIntro": "Il ticket principale è chiuso. Scegli cosa deve succedere ai ticket figli aperti quando il gruppo passa a Sync updates.",
+      "modeSwitchConfirm": "Passa a Sync updates",
       "keepClosedSwitchLabel": "Passa e mantieni chiuso il ticket principale",
       "keepClosedSwitchHelp": "I ticket figli aperti restano aperti con il proprio orologio SLA. Il gruppo risulterà incoerente finché non saranno risolti.",
       "applyResolutionSwitchLabel": "Passa e applica la risoluzione del ticket principale ai ticket figli aperti",
@@ -2414,7 +2410,6 @@
       "selectOrChangeContact": "Seleziona o cambia contatto",
       "clearContact": "Rimuovi contatto",
       "cancel": "Annulla",
-      "save": "Salva",
       "addContact": "Aggiungi contatto",
       "setClientToAddContact": "Imposta prima un cliente per aggiungere un contatto",
       "logInteraction": "Registra chiamata o email",
@@ -2564,7 +2559,6 @@
       "edit": "Modifica",
       "remove": "Rimuovi",
       "cancel": "Annulla",
-      "save": "Salva",
       "menu": "Azioni del collegamento",
       "openRecord": "Apri record esterno"
     },
@@ -2667,8 +2661,6 @@
     "actions": {
       "done": "Fatto",
       "cancel": "Annulla",
-      "saving": "Salvataggio…",
-      "save": "Salva",
       "pause": "Metti in pausa",
       "resume": "Riprendi",
       "archive": "Archivia"
@@ -3118,8 +3110,6 @@
       "newTitle": "Nuovo modello di ticket",
       "created": "Modello creato",
       "saved": "Modello salvato",
-      "saving": "Salvataggio…",
-      "save": "Salva",
       "fromTicket": "Precompilato dal ticket #{{number}}. Non viene salvato nulla finché non fai clic su Salva.",
       "inlineImages": "La descrizione contiene immagini che appartengono al ticket di origine. Potrebbero non essere più visualizzate se quel ticket viene eliminato. Rimuovile o ricaricale se il modello deve sopravvivere al ticket.",
       "viewOnly": "Puoi visualizzare questo modello ma non modificarlo.",
@@ -3266,8 +3256,6 @@
     "loading": "Caricamento…",
     "editor": {
       "newTitle": "Nuova risposta predefinita",
-      "save": "Salva",
-      "saving": "Salvataggio…",
       "saved": "Risposta predefinita salvata",
       "created": "Risposta predefinita creata",
       "viewOnly": "Puoi visualizzare questa risposta predefinita ma non modificarla."
@@ -3643,7 +3631,6 @@
   },
   "chargeEdit": {
     "title": "Modifica addebito del ticket",
-    "save": "Salva modifiche",
     "edit": "Modifica addebito",
     "errors": {
       "save": "Impossibile salvare questo addebito. Riprova.",

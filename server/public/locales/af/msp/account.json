@@ -55,7 +55,7 @@
     "clientPortalAdmin": "Kliënteportaalbestuur — pas die portaal se voorkoms by u handelsmerk aan en bestuur gevorderde portaalinstellings",
     "workflowDesigner": "Werkvloeiontwerper — skep en onderhou pasgemaakte outomatiserings vir werkvloeie",
     "mobileAccess": "Mobiele toegang — meld met die mobiele AlgaPSA-toepassing aan",
-    "entraSync": "Microsoft Entra Sync — spoor huurders outomaties op en sinchroniseer kontakpersone vanaf Entra ID",
+    "entraSync": "Microsoft Entra sync — spoor huurders outomaties op en sinchroniseer kontakpersone vanaf Entra ID",
     "cipp": "CIPP-integrasie — koppel u CIPP-instansie om Entra vir verskeie huurders te bestuur",
     "teamsIntegration": "Microsoft Teams — vergaderingsintegrasie en ’n Teams-bot vir kennisgewings oor ondersteuningskaartjies",
     "scimProvisioning": "SCIM-gebruikersvoorsiening — sinchroniseer gebruikersaktivering vanaf u identiteitsverskaffer",
@@ -412,8 +412,7 @@
       "pack": "Pakket om te koop",
       "selectPack": "Kies ’n pakket",
       "save": "Stoor instellings",
-      "saved": "Die instellings vir outomatiese aanvulling is gestoor.",
-      "saving": "Stoor tans…"
+      "saved": "Die instellings vir outomatiese aanvulling is gestoor."
     },
     "history": {
       "title": "Verbruiksgeskiedenis",

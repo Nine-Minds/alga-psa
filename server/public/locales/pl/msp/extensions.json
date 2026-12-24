@@ -23,7 +23,7 @@
     },
     "links": {
       "needLogs": "Potrzebujesz logów rozszerzenia?",
-      "debugConsole": "Otwórz konsolę debugowania Service Proxy Demo"
+      "debugConsole": "Otwórz konsolę debugowania Service proxy demo"
     },
     "loading": {
       "extensions": "Ładowanie rozszerzeń...",
@@ -41,7 +41,6 @@
     "notFoundDescription": "Rozszerzenie, którego szukasz, nie istnieje albo nie masz do niego dostępu.",
     "nameSuffix": "Ustawienia rozszerzenia {{name}}",
     "resetToDefaults": "Przywróć domyślne",
-    "saveChanges": "Zapisz zmiany",
     "confirmReset": "Czy na pewno chcesz zresetować wszystkie ustawienia do wartości domyślnych?",
     "cardTitle": "Ustawienia rozszerzenia",
     "cardDescription": "Skonfiguruj ustawienia tego rozszerzenia. Te ustawienia zostaną wykorzystane przez rozszerzenie do dostosowania jego działania.",
@@ -72,7 +71,6 @@
       "refresh": "Odśwież",
       "empty": "Brak skonfigurowanych harmonogramów.",
       "lastStatus": " • ostatnio: {{status}}",
-      "save": "Zapisz",
       "cancel": "Anuluj",
       "edit": "Edytuj",
       "runNow": "Uruchom teraz",

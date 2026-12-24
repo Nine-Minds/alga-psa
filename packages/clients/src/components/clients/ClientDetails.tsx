@@ -40,10 +40,12 @@ import CustomTabs from '@alga-psa/ui/components/CustomTabs';
 import { useClientCrossFeature } from '../../context/ClientCrossFeatureContext';
 import type { ClientCoManagedSlots } from '../../context/ClientCrossFeatureContext';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { PrintButton } from '@alga-psa/ui/components/PrintButton';
 import { PrintableDetailHeader, type PrintableDetailField } from '@alga-psa/ui/components/PrintableDetailHeader';
 import { ClipboardPlus, ExternalLink, Merge, Pencil, RefreshCw, Trash2 } from 'lucide-react';
 import BackNav from '@alga-psa/ui/components/BackNav';
+import { useRecordCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { IInteraction } from '@alga-psa/types';
 import { useDrawer } from "@alga-psa/ui";
 import TimezonePicker from '@alga-psa/ui/components/TimezonePicker';
@@ -319,6 +321,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     ...client,
     client_type: client.client_type || 'company',
   }));
+  useRecordCrumb(editedClient.client_name);
   // `client` is a prop and does not advance after this component saves. Keep
   // the comparison baseline current so a later save is compared to last save.
   const savedClientRef = useRef(client);
@@ -558,7 +561,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       }
       if (result.code === 'IS_DEFAULT') {
         return t('clientsPage.defaultClientDeleteError', {
-          defaultValue: 'Cannot delete the default client. Please set another client as default in General Settings first.',
+          defaultValue: 'Cannot delete the default client. Please set another client as default in General settings first.',
         });
       }
       if (result.code === 'NOT_FOUND') {
@@ -583,7 +586,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
         if (alternative.action === 'deactivate_client_only') {
           return {
             ...alternative,
-            label: t('clientDetails.clientOnly', { defaultValue: 'Client Only' }),
+            label: t('clientDetails.clientOnly', { defaultValue: 'Client only' }),
             description: t('clientDetails.deactivateClientOnlyDescription', {
               defaultValue: 'Deactivate the client but leave its contacts active.',
             }),
@@ -594,8 +597,8 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
           return {
             ...alternative,
             label: hasClientOnlyAlternative
-              ? t('clientDetails.clientAndContacts', { defaultValue: 'Client & Contacts' })
-              : t('clientsPage.markAsInactive', { defaultValue: 'Mark as Inactive' }),
+              ? t('clientDetails.clientAndContacts', { defaultValue: 'Client & contacts' })
+              : t('clientsPage.markAsInactive', { defaultValue: 'Mark as inactive' }),
             description: t('clientDetails.deactivateClientDescription', {
               defaultValue: 'Deactivates the record without deleting its data.',
             }),
@@ -1788,7 +1791,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     },
     {
       id: 'billing-dashboard',
-      label: t('clientDetails.billingDashboard', { defaultValue: 'Billing Dashboard' }),
+      label: t('clientDetails.billingDashboard', { defaultValue: 'Billing dashboard' }),
       content: (
         <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm space-y-6">
           <ClientContractLineDashboard clientId={client.client_id} />
@@ -1802,7 +1805,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     ...(marketplaceSubscriptionsEnabled && shouldRenderPsaOnlyClientSurfaces && renderClientMarketplaceAllocations
       ? [{
           id: 'marketplace-allocations',
-          label: t('clientDetails.marketplaceAllocations', { defaultValue: 'Subscriptions & Allocations' }),
+          label: t('clientDetails.marketplaceAllocations', { defaultValue: 'Subscriptions & allocations' }),
           content: (
             <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
               {renderClientMarketplaceAllocations({ clientId: client.client_id })}
@@ -1855,7 +1858,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     },
     {
       id: 'tax-settings',
-      label: t('clientDetails.taxSettings', { defaultValue: 'Tax Settings' }),
+      label: t('clientDetails.taxSettings', { defaultValue: 'Tax settings' }),
       content: (
         <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
           <Suspense fallback={<div>{t('clientDetails.loadingTaxSettings', { defaultValue: 'Loading tax settings...' })}</div>}>
@@ -1866,7 +1869,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     },
     {
       id: 'additional-info',
-      label: t('clientDetails.additionalInfo', { defaultValue: 'Additional Info' }),
+      label: t('clientDetails.additionalInfo', { defaultValue: 'Additional info' }),
       content: (
         <div className="space-y-6 bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
           <div className="grid grid-cols-2 gap-4">
@@ -1900,14 +1903,14 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
               automationId="tax-id-field"
             />
             <TextDetailItem
-              label={t('clientDetails.paymentTerms', { defaultValue: 'Payment Terms' })}
+              label={t('clientDetails.paymentTerms', { defaultValue: 'Payment terms' })}
               value={editedClient.properties?.payment_terms ?? ""}
               onEdit={(value) => handleFieldChange('properties.payment_terms', value)}
               automationId="payment-terms-field"
             />
             <div className="space-y-2" data-automation-id="parent-client-field">
               <label className="text-sm text-[rgb(var(--color-text-700))] font-medium">
-                {t('clientDetails.parentClient', { defaultValue: 'Parent Client' })}
+                {t('clientDetails.parentClient', { defaultValue: 'Parent client' })}
               </label>
               <div className="flex items-center gap-2">
                 <ClientPicker
@@ -1983,15 +1986,13 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
                 {t('clientDetails.requiredFields', { defaultValue: 'Please fill in all required fields' })}
               </span>
             )}
-            <Button
-              id="save-additional-info-btn"
-              onClick={handleSave}
-              disabled={isSaving}
-            >
-              {isSaving
-                ? t('common.actions.saving', { defaultValue: 'Saving...' })
-                : t('clientDetails.saveChanges', { defaultValue: 'Save' })}
-            </Button>
+            <FormActions
+              id="client-additional-info"
+              saveId="save-additional-info-btn"
+              mode="edit"
+              isSaving={isSaving}
+              onSave={handleSave}
+            />
           </DrawerFooter>
         </div>
       )
@@ -2144,39 +2145,31 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
   const renderClientBody = (coManagedSlots: ClientCoManagedSlots | null) => {
     const clientTabs = coManagedSlots?.tab ? [...tabContent, coManagedSlots.tab] : tabContent;
     return (
-    <ReflectionContainer id={id} label={t('clientDetails.title', { defaultValue: 'Client Details' })}>
+    <ReflectionContainer id={id} label={t('clientDetails.title', { defaultValue: 'Client details' })}>
       <div className="mb-4 pt-1 flex flex-col gap-2.5">
-        {(!quickView || isInDrawer) && (
-          <div
-            className={`flex items-center justify-between gap-2 ${isInDrawer ? 'mr-8' : ''}`}
-            data-print-hide
-          >
-            {!quickView ? (
-              <div className="-ml-2 shrink-0">
-                <BackNav href="/msp/clients" backTo={isInDrawer ? 'previous' : 'clients'} />
-              </div>
-            ) : (
-              <div />
-            )}
-
-            {isInDrawer && (
-              <Button
-                id={`${id}-open-in-new-tab-button`}
-                onClick={() => window.open(`/msp/clients/${editedClient.client_id}`, '_blank')}
-                variant="soft"
-                size="sm"
-                className="gap-1.5 whitespace-nowrap shrink-0"
-              >
-                <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
-                {t('clientDetails.openInNewTab', { defaultValue: 'Open in new tab' })}
-              </Button>
-            )}
+        {isInDrawer && (
+          <div className="mr-8 flex justify-end" data-print-hide>
+            <Button
+              id={`${id}-open-in-new-tab-button`}
+              onClick={() => window.open(`/msp/clients/${editedClient.client_id}`, '_blank')}
+              variant="soft"
+              size="sm"
+              className="gap-1.5 whitespace-nowrap shrink-0"
+            >
+              <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
+              {t('clientDetails.openInNewTab', { defaultValue: 'Open in new tab' })}
+            </Button>
           </div>
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
           {/* Logo Display and Edit Container */}
           <div className="flex items-center gap-3 min-w-[min(100%,18rem)] flex-1">
+            {!quickView && (
+              <div className="shrink-0" data-print-hide>
+                <BackNav href="/msp/clients" backTo={isInDrawer ? 'previous' : 'clients'} />
+              </div>
+            )}
             <div className="flex items-center shrink-0">
               <EntityImageUpload
                 entityType="client"
@@ -2253,7 +2246,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
                     className={`h-4 w-4 shrink-0 ${isSyncingEntra ? 'animate-spin' : ''}`}
                     aria-hidden="true"
                   />
-                  {t('clientDetails.syncEntraNow', { defaultValue: 'Sync Entra Now' })}
+                  {t('clientDetails.syncEntraNow', { defaultValue: 'Sync Entra now' })}
                 </Button>
               )}
               {submitServiceRequestHref && (
@@ -2330,7 +2323,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
             ].filter(Boolean).join(' — ')}
             fields={[
               {
-                label: t('clientDetails.fields.accountManager', { defaultValue: 'Account Manager' }),
+                label: t('clientDetails.fields.accountManager', { defaultValue: 'Account manager' }),
                 value: editedClient.account_manager_full_name,
               },
               {
@@ -2429,7 +2422,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
             setIsLocationsDialogOpen(false);
             setLocationsRefreshKey(prev => prev + 1);
           }}
-          title={t('clientDetails.manageLocations', { defaultValue: 'Manage Locations' })}
+          title={t('clientDetails.manageLocations', { defaultValue: 'Manage locations' })}
         >
           <DialogContent className="max-w-4xl">
             <ClientLocations
@@ -2459,7 +2452,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
           isOpen={isDeactivateDialogOpen}
           onClose={handleCancelDeactivation}
           onConfirm={() => handleDeactivateClient(true)}
-          title={t('clientDetails.deactivateClient', { defaultValue: 'Deactivate Client' })}
+          title={t('clientDetails.deactivateClient', { defaultValue: 'Deactivate client' })}
           message={
             <div className="space-y-3">
               <p>
@@ -2490,10 +2483,10 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
               </p>
             </div>
           }
-          confirmLabel={t('clientDetails.clientAndContacts', { defaultValue: 'Client & Contacts' })}
+          confirmLabel={t('clientDetails.clientAndContacts', { defaultValue: 'Client & contacts' })}
           cancelLabel={t('common.actions.cancel', { defaultValue: 'Cancel' })}
           onCancel={() => handleDeactivateClient(false)}
-          thirdButtonLabel={t('clientDetails.clientOnly', { defaultValue: 'Client Only' })}
+          thirdButtonLabel={t('clientDetails.clientOnly', { defaultValue: 'Client only' })}
           isConfirming={false}
         />
 
@@ -2503,7 +2496,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
           isOpen={isReactivateDialogOpen}
           onClose={handleCancelReactivation}
           onConfirm={() => handleReactivateClient(true)}
-          title={t('clientDetails.reactivateClient', { defaultValue: 'Reactivate Client' })}
+          title={t('clientDetails.reactivateClient', { defaultValue: 'Reactivate client' })}
           message={
             <div className="space-y-3">
               <p>
@@ -2529,10 +2522,10 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
               )}
             </div>
           }
-          confirmLabel={t('clientDetails.clientAndContacts', { defaultValue: 'Client & Contacts' })}
+          confirmLabel={t('clientDetails.clientAndContacts', { defaultValue: 'Client & contacts' })}
           cancelLabel={t('common.actions.cancel', { defaultValue: 'Cancel' })}
           onCancel={() => handleReactivateClient(false)}
-          thirdButtonLabel={t('clientDetails.clientOnly', { defaultValue: 'Client Only' })}
+          thirdButtonLabel={t('clientDetails.clientOnly', { defaultValue: 'Client only' })}
           isConfirming={false}
         />
       </div>

@@ -88,7 +88,7 @@ describe('the sentence an admin reads', () => {
   it('translates every code the exporter can emit', () => {
     for (const code of Object.keys(EXPORT_EXCLUSION_COPY)) {
       const message = exportExclusionDetailMessage(
-        { reason: 'deferred', detail: 'server prose', code, entity: 'invoice_charges', count: 4, fields: code === 'DETAILS_NOT_CARRIED' ? 'due_date' : 'service_package_record_id' },
+        { reason: 'deferred', detail: 'server prose', code, entity: 'invoice_charges', count: 4, fields: ['DETAILS_NOT_CARRIED', 'FINANCIAL_HISTORY_UNSUPPORTED'].includes(code) ? 'due_date' : 'service_package_record_id' },
         translate
       );
       expect(message, code).not.toContain('server prose');
@@ -105,12 +105,14 @@ describe('the sentence an admin reads', () => {
 
   it('names the area or the details left behind, never a table or a column', () => {
     const say = (code: string, entity: string, fields?: string) => exportExclusionDetailMessage({ reason: 'deferred', detail: 'server prose', code, entity, fields }, translate);
-    expect(say('RECORDS_NOT_CARRIED', 'tags')).toBe('Tags: not part of this export. These records stay in this workspace.');
+    expect(say('RECORDS_NOT_CARRIED', 'tags')).toBe('Tags: not part of this export. These records stay in the exported workspace.');
     expect(say('DETAILS_NOT_CARRIED', 'tickets', 'due_date,team')).toBe('Tickets: the records travel without these details: due date, assigned team.');
     expect(say('REFERENCE_CLEARED', 'invoice_charges', 'service_package_record_id'))
       .toBe('Invoice charges: the link to “Services” was cleared because its target is not in this export. The records themselves travel.');
-    expect(say('FINANCIAL_HISTORY_UNSUPPORTED', 'discounts')).toMatch(/^Discounts: /);
-    expect(say('FINANCIAL_HISTORY_UNSUPPORTED', 'quote_activities')).toMatch(/^Quote activity: /);
+    expect(say('FINANCIAL_HISTORY_UNSUPPORTED', 'discounts')).toBe('Discounts: the format does not carry these billing records. They stay in the exported workspace.');
+    // The records arrive; only details of them do not.
+    expect(say('FINANCIAL_HISTORY_UNSUPPORTED', 'invoices', 'billing_layout,refund_origin')).toBe('Invoices: the records travel without these details: chosen layout, link to the online refund.');
+    expect(say('FINANCIAL_HISTORY_UNSUPPORTED', 'quotes')).toBe('Quotes: the records travel, but some of their billing details do not. Those details stay in the exported workspace.');
     // An export made before areas existed stored the table.
     expect(say('FINANCIAL_HISTORY_UNSUPPORTED', 'sales_order_lines')).toMatch(/^Sales orders: /);
   });
@@ -207,6 +209,10 @@ describe('the reason a failed export gives', () => {
     expect(copy?.message).toContain('AMP package');
     expect(copy?.message).toContain('572.2 MB');
     expect(copy?.message).toContain('500 MB');
+  });
+
+  it('names the full import that kept an export from starting', () => {
+    expect(failure('TENANT_IMPORT_ACTIVE')?.message).toMatch(/full import into this workspace/);
   });
 
   it('states both recovery verdicts', () => {

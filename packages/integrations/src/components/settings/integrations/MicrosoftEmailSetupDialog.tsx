@@ -80,7 +80,7 @@ export function MicrosoftEmailSetupDialog({
           setError(
             result.error ||
               t('integrations.microsoft.emailSetup.errors.optionsLoadFailed', {
-                defaultValue: 'Failed to load Microsoft Email setup options.',
+                defaultValue: 'Failed to load Microsoft email setup options.',
               }),
           );
         }

@@ -17,8 +17,6 @@
     "refresh": "Vernieuwen",
     "remove": "Verwijderen",
     "reset": "Opnieuw instellen",
-    "save": "Opslaan",
-    "saving": "Opslaan...",
     "success": "Succes",
     "update": "Bijwerken",
     "yes": "Ja",
@@ -76,7 +74,7 @@
       },
       "activeServices": {
         "title": "Actieve diensten",
-        "subtitle": "In Catalogus"
+        "subtitle": "In catalogus"
       },
       "outstandingAmount": {
         "title": "Uitstaand bedrag",
@@ -228,7 +226,7 @@
       "itemDiscount": "Artikelkorting",
       "invoiceDiscount": "Factuurkorting",
       "appliedTo": "Toegepast op: {{description}}",
-      "selectService": "Selecteer Dienst",
+      "selectService": "Selecteer dienst",
       "taxable": "(belastbaar)",
       "nonTaxable": "(Niet-belastbaar)",
       "calculatedOnSave": "(berekend bij opslaan)",
@@ -373,9 +371,6 @@
       "remove": "Verwijderen",
       "addSelectedServices": "Voeg geselecteerde services toe",
       "addSelectedServicesWithCount": "Geselecteerde services toevoegen ({{count}})",
-      "saveChanges": "Wijzigingen opslaan",
-      "saveChangesDirty": "Wijzigingen opslaan *",
-      "saving": "Opslaan...",
       "reset": "Opnieuw instellen"
     },
     "navigationDialog": {
@@ -573,8 +568,7 @@
     },
     "actions": {
       "cancel": "Annuleren",
-      "saveQuantity": "Hoeveelheid opslaan",
-      "saving": "Opslaan..."
+      "saveQuantity": "Hoeveelheid opslaan"
     },
     "errors": {
       "saveFailed": "Kan aantal niet updaten. Probeer het opnieuw."
@@ -1178,7 +1172,7 @@
       "columns": {
         "reference": "Uitbetaling",
         "status": "Status",
-        "arrival": "Aankomst / Uitbetaald",
+        "arrival": "Aankomst / uitbetaald",
         "gross": "Bruto",
         "fees": "Kosten",
         "net": "Netto",
@@ -1200,7 +1194,6 @@
       "resolveDialogBody": "Leg vast hoe dit conflict is beoordeeld en opgelost. Eerdere geschiedenis en grootboekmutaties blijven onveranderlijk.",
       "resolveNoteLabel": "Oplossingsnotitie",
       "resolveNotePlaceholder": "bijv. Terugbetaling in verkeerde valuta geverifieerd in handelaarsconsole",
-      "resolving": "Opslaan...",
       "confirmResolve": "Als opgelost markeren",
       "filters": {
         "open": "Open",
@@ -1243,7 +1236,7 @@
     },
     "description": "Vergelijk ingekochte, toegewezen/verbruikte en contractueel gefactureerde aantallen over compatibele periodes, herstel niet-gekoppelde objecten en los factureringsblokkades op zonder andere klanten te verstoren.",
     "errors": {
-      "loadFailed": "Kon de Marketplace-factureringsprobleemwachtrij niet laden."
+      "loadFailed": "Kon de marketplace-factureringsprobleemwachtrij niet laden."
     },
     "loading": "Factureringsprobleemwachtrij laden...",
     "notices": {

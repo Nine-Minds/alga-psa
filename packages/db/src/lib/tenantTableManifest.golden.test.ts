@@ -54,10 +54,12 @@ describe('tenant table manifest golden order', () => {
     }));
   });
 
-  it('has 695 unique ordered names, including tenant exports, report schedules, assignment-scoped recurring-unit revisions, multi-segment recurring-unit adjustments, catalog price books, call ticket claims, pending Zoom Phone media, comment attachment drafts, comment time entry links, board notification rule escalations, knowledge base article client restrictions, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms, task description upload sessions, template task images, Entra contact link transitions and Entra transition pending effects', () => {
+  it('has 697 unique ordered names, including tenant exports, report schedules, assignment-scoped recurring-unit revisions, multi-segment recurring-unit adjustments, catalog price books, call ticket claims, pending Zoom Phone media, comment attachment drafts, comment time entry links, board notification rule escalations, knowledge base article client restrictions, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms, task description upload sessions, template task images, Entra contact link transitions, Entra legacy co-managed seat reviews, Entra transition pending effects and the Salesbuildr connection', () => {
     const order = tenantDeletionOrder();
-    expect(order).toHaveLength(695);
-    expect(new Set(order).size).toBe(695);
+    expect(order).toHaveLength(697);
+    expect(new Set(order).size).toBe(697);
+    expect(order).toContain('entra_legacy_co_managed_seat_reviews');
+    expect(order.indexOf('entra_legacy_co_managed_seat_reviews')).toBeLessThan(order.indexOf('entra_contact_link_transitions'));
     expect(order).toContain('entra_transition_pending_effects');
     expect(order.indexOf('entra_transition_pending_effects')).toBeLessThan(order.indexOf('entra_contact_link_transitions'));
     expect(order).toContain('entra_contact_link_transitions');

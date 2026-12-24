@@ -18,8 +18,6 @@
     "edit": "Editar",
     "archive": "Arquivar",
     "archived": "Arquivada",
-    "save": "Guardar",
-    "cancel": "Cancelar",
     "invalid": "Escolha um nome único e uma regra válida.",
     "loadFailed": "Não foi possível carregar as condições de pagamento. Verifique o cliente e o perfil de faturação e tente novamente.",
     "failed": "Não foi possível guardar a condição de pagamento.",
@@ -171,7 +169,7 @@
   },
   "payment": {
     "method": "Método de pagamento",
-    "date": "Data de Pagamento",
+    "date": "Data de pagamento",
     "amount": "Quantia",
     "reference": "Referência",
     "status": "Status"
@@ -179,7 +177,7 @@
   "bucket": {
     "allServices": "Todos os serviços",
     "pool": "Pacote de horas",
-    "title": "Horário de Atendimento",
+    "title": "Horário de atendimento",
     "remaining": "Horas restantes",
     "used": "Horas usadas",
     "total": "Total de horas",
@@ -224,7 +222,6 @@
     "locations": {
       "primaryLocationHeading": "Localização da cotação",
       "changeButton": "Mudar",
-      "cancelChange": "Cancelar",
       "notSet": "Nenhum local selecionado",
       "groupHeading": "Localização",
       "pickerPlaceholder": "Selecione um local",
@@ -392,10 +389,8 @@
       "pdf": "PDF",
       "duplicate": "Duplicado",
       "back": "Voltar",
-      "cancel": "Cancelar",
       "previewPdf": "Visualizar PDF",
       "moreActions": "Mais ações",
-      "saving": "Salvando…",
       "saveQuote": "Salvar cotação",
       "saveTemplate": "Salvar modelo",
       "sendToClient": "Enviar para o cliente",
@@ -425,7 +420,7 @@
       "title": "Fundamentos",
       "subtitle": "Mostrado ao cliente no documento de cotação.",
       "titleField": "Título",
-      "descriptionField": "Descrição/Escopo",
+      "descriptionField": "Descrição/escopo",
       "descriptionHelp": "Um pequeno parágrafo que aparece logo abaixo do título do PDF.",
       "client": "Cliente",
       "clientPlaceholder": "Selecione o cliente",
@@ -465,7 +460,6 @@
     },
     "footer": {
       "savedAgo": "Alterações salvas · {{ago}}",
-      "saving": "Salvando…",
       "unsaved": "Alterações não salvas"
     },
     "sidebar": {
@@ -534,7 +528,7 @@
       "cancelled": "Cancelado",
       "pending": "Pendente",
       "prepayment": "Pré-pagamento",
-      "partially_applied": "Parcialmente Aplicado"
+      "partially_applied": "Parcialmente aplicado"
     },
     "invoiceStatusDescription": {
       "draft": "Faturas de trabalho em andamento que não foram enviadas ao cliente",
@@ -613,7 +607,7 @@
       "net7": "Líquido 7"
     },
     "paymentMethods": {
-      "bankTransfer": "Transferência Bancária",
+      "bankTransfer": "Transferência bancária",
       "check": "Verificar",
       "creditCard": "Cartão de crédito"
     },

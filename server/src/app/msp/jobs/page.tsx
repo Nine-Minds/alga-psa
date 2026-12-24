@@ -2,6 +2,7 @@ import { getQueueMetricsAction, getJobDetailsWithHistory } from '@alga-psa/jobs/
 import { JobMetricsDisplay, RecentJobsDataTable, ClearJobHistoryButton } from '@alga-psa/jobs/components';
 import SystemMonitoringWrapper from '@alga-psa/ui/components/system-monitoring/SystemMonitoringWrapper';
 import { Card } from '@alga-psa/ui/components/Card';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { getCurrentUser, hasPermission } from '@alga-psa/auth';
 import type { Metadata } from 'next';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
@@ -32,13 +33,12 @@ export default async function JobMonitorPage() {
   return (
     <SystemMonitoringWrapper>
       <div className="space-y-6">
-        {/* Page Header */}
-        <div className="flex items-center justify-between gap-4">
-          <h1 className="text-3xl font-bold text-[rgb(var(--color-text-900))]">
-            {t('page.heading', { defaultValue: 'Job Monitoring' })}
-          </h1>
-          <ClearJobHistoryButton canClear={canClearHistory} />
-        </div>
+        <PageHeader
+          title={t('page.heading', { defaultValue: 'Job monitoring' })}
+          actions={
+            <ClearJobHistoryButton canClear={canClearHistory} />
+          }
+        />
 
         {/* Metrics Cards */}
         <JobMetricsDisplay metrics={jobMetrics} />
@@ -46,7 +46,7 @@ export default async function JobMonitorPage() {
         {/* Job History Table */}
         <Card className="p-6">
           <h2 className="text-xl font-semibold text-[rgb(var(--color-text-900))] mb-4">
-            {t('page.recentJobs', { defaultValue: 'Recent Jobs' })}
+            {t('page.recentJobs', { defaultValue: 'Recent jobs' })}
           </h2>
           <RecentJobsDataTable initialData={jobHistory} />
         </Card>

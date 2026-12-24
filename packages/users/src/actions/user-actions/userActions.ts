@@ -22,6 +22,7 @@ import UserPreferences from '@alga-psa/db/models/userPreferences';
 import { ListViewModel } from '@alga-psa/list-views/models/listViewModel';
 import { getUserAvatarUrl } from '@alga-psa/user-composition/lib/avatarUtils';
 import { uploadEntityImage, deleteEntityImage } from '@alga-psa/storage';
+import { isActiveInAnotherTenant } from '../../lib/activeInAnotherTenant';
 import { hasPermission, throwPermissionError } from '@alga-psa/user-composition/lib/permissions';
 import { getUserRoles } from '@alga-psa/user-composition/actions/userQueryActions';
 import logger from '@alga-psa/core/logger';
@@ -741,7 +742,7 @@ export const deleteUser = withAuth(async (
         success: false,
         canDelete: false,
         code: 'DEPENDENCIES_EXIST',
-        message: 'Cannot delete user: Assigned as Account Manager to one or more clients. Please reassign first.',
+        message: 'Cannot delete user: Assigned as account manager to one or more clients. Please reassign first.',
         dependencies: [],
         alternatives: []
       };
@@ -1210,6 +1211,13 @@ export const updateUser = withAuth(async (
         && existing.is_inactive === true
         && userData.is_inactive === false
       ) {
+        if (await isActiveInAnotherTenant(tenant, normalizedUserData.email ?? existing.email)) {
+          return {
+            success: false,
+            code: 'EMAIL_ALREADY_EXISTS',
+            error: 'A user with this email address already exists',
+          };
+        }
         licenseCheck = await admitInternalUserSeat(trx, tenant, {
           email: existing.email,
           kind: 'user',
