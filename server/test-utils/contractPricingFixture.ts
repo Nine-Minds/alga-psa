@@ -131,7 +131,8 @@ export async function seedContractPricing(db: Knex, { tenant, user }: ContractPr
   const total = { client_id: id.client, client_contract_line_id: id.usage, service_id: id.storage, config_id: storageConfig };
   await put('usage_period_totals', { ...total, period_total_id: id.billedTotal, period_start: '2026-09-01', period_end: '2026-09-30', quantity: 100, revision: 2, lifecycle_state: 'billed', invoice_id: id.invoice, invoice_charge_id: id.usageCharge, consumed_at: '2026-10-20T00:00:00Z', created_by: user, request_id: 'request-1' });
   await put('usage_period_totals', { ...total, period_total_id: id.openTotal, period_start: '2026-10-01', period_end: '2026-10-31', quantity: 140, created_by: 'system' });
-  await put('usage_measurement_revisions', { config_id: storageConfig, effective_period_start: '2026-01-01', measurement_mode: 'additive', pricing: { unit_of_measure: 'GB', enable_tiered_pricing: true, minimum_usage: 0, config_id: storageConfig, tiers: [{ tier_id: randomUUID(), min_quantity: 1, max_quantity: null, rate: '12.50' }] } });
+  await put('usage_measurement_revisions', { config_id: storageConfig, effective_period_start: '2026-01-01', measurement_mode: 'additive', pricing: { baseConfig: { custom_rate: 1250 },
+    typeConfig: { unit_of_measure: 'GB', minimum_usage: 0, enable_tiered_pricing: true, base_rate: null }, rateTiers: [{ tenant, tier_id: randomUUID(), config_id: storageConfig, min_quantity: 1, max_quantity: null, rate: '12.50' }] } });
   await put('usage_measurement_revisions', { config_id: storageConfig, effective_period_start: '2026-09-01', measurement_mode: 'period_total' });
 
   // Prepaid hours: what is sold, the purchase that brought the block, and the one that is due.

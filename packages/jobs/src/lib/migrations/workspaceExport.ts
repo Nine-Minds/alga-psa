@@ -703,6 +703,11 @@ async function nameChosenLayouts(own: ReturnType<typeof tenantDb>, output: Recor
  * output at this point, so an id without one points at nothing: there is no value to carry or to
  * declare. The kind of a movement's origin still travels. An assignment, such as a client's own
  * layout or the discount of a contract line, is nothing without both its sides: it is left out.
+ *
+ * Deleting a contract, a line of it or a client's assignment also leaves its dated prices and usage
+ * behind. Billing finds them only through what was deleted, so they are left out too. Two stay, to be
+ * declared where a missing parent is: one that an invoice here was made from, and an amount that lost
+ * only its configuration, which is billed by its line.
  */
 function dropLinksToDeletedRecords(output: Record<string, Record<string, unknown>[]>): void {
   const introduced: Array<[AmpEntityType, (column: string) => boolean]> = [
@@ -714,17 +719,27 @@ function dropLinksToDeletedRecords(output: Record<string, Record<string, unknown
     if (!ids.has(entity)) ids.set(entity, new Set((output[entity] ?? []).map(row => String(row.package_record_id))));
     return ids.get(entity)!;
   };
+  const line = { contract_line_package_record_id: 'contract_lines' } as const, configuration = { configuration_package_record_id: 'contract_line_service_configs' } as const;
+  const assignment = { client_contract_package_record_id: 'client_contracts' } as const, client = { organization_package_record_id: 'organizations' } as const;
   const joined: ReadonlyArray<[AmpEntityType, Readonly<Record<string, AmpEntityType>>]> = [
     ['invoice_layout_assignments', { organization_package_record_id: 'organizations' }],
     ['quote_layout_assignments', { organization_package_record_id: 'organizations' }],
     ['contract_line_discounts', { discount_package_record_id: 'discounts', contract_line_package_record_id: 'contract_lines' }],
     ['portal_billing_profile_access', { person_package_record_id: 'people', billing_profile_package_record_id: 'billing_profiles' }],
+    ['unit_pricing_revisions', { ...line, ...configuration }],
+    ['assignment_unit_pricing_revisions', { ...line, ...assignment, ...configuration }],
+    ['unit_pricing_revision_history', { ...line, ...assignment, ...configuration }],
+    ['usage_measurement_revisions', configuration],
+    ['unit_adjustments', { ...line, ...assignment, ...client }],
+    ['unit_adjustment_segments', { ...line, ...assignment, ...client }],
+    ['usage_period_totals', { ...line, ...client }],
   ];
+  const invoiced = (row: Record<string, unknown>) => [row.invoice_package_record_id, row.settled_invoice_package_record_id].some(id => id != null && known('invoices').has(String(id)));
   for (const [entity, sides] of joined) {
     const rows = output[entity] ?? [];
-    output[entity] = rows.filter(row => Object.entries(sides).every(([column, side]) => row[column] == null || known(side).has(String(row[column]))));
+    output[entity] = rows.filter(row => Object.entries(sides).every(([column, side]) => row[column] == null || known(side).has(String(row[column]))) || invoiced(row));
     const count = rows.length - output[entity].length;
-    if (count) logger.info('[tenant_export] assignments of deleted records were left out', { entity, count });
+    if (count) logger.info('[tenant_export] leftovers of deleted records were left out', { entity, count });
   }
   for (const [entity, applies] of introduced) {
     for (const { column, targetTable, required } of AMP_ENTITY_REFERENCES[entity]) {

@@ -20,10 +20,14 @@ vi.mock('@alga-psa/db', async original => ({
   createTenantKnex: async (tenant: string) => ({ knex: db, tenant }),
 }));
 
+vi.mock('@alga-psa/db/admin', async original => ({ ...await original<typeof import('@alga-psa/db/admin')>(), getAdminConnection: async () => db }));
+
 import { ampTestDatabaseName, openAmpTestDatabase } from '../../../test-utils/ampTestDatabase';
 import { rowsAsAtSource } from '../../../test-utils/commerceFixture';
 import { CONTRACT_PRICING_TABLES, seedContractPricing, type ContractPricingIds } from '../../../test-utils/contractPricingFixture';
 import { publishEvent, publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
+import Contract from '@alga-psa/billing/models/contract';
+import { runMaintenanceJob } from '@alga-psa/jobs/fanout';
 import { handleMigrationApplyJob } from '@alga-psa/jobs/handlers/migrationApplyHandler';
 import { AmpExportService } from '@alga-psa/jobs/lib/migrations/AmpExportService';
 import { ownRows } from '@alga-psa/jobs/lib/migrations/ownRows';
@@ -113,7 +117,7 @@ function expected(rows: Record<string, any[]>, id: ContractPricingIds) {
   for (const row of rows.contract_line_block_issuances) row.alert_id = null;
   for (const row of rows.invoice_charges) if (row.adjustment_source_id === id.deletedDiscount) row.adjustment_source_id = null;
   for (const row of rows.invoices) row.custom_fields.inbound_webhook_delivery_id = null;
-  for (const row of rows.usage_measurement_revisions) for (const tier of row.pricing?.tiers ?? []) tier.tier_id = null;
+  for (const row of rows.usage_measurement_revisions) for (const tier of row.pricing?.rateTiers ?? []) Object.assign(tier, { tier_id: null, tenant: null });
   return rows;
 }
 function comparable(rows: Record<string, any[]>) {
@@ -236,6 +240,97 @@ describe('buckets, prepaid blocks, usage, discounts and special tax of a full tr
     const editor = await own('users').where({ username: user }).first();
     expect(await own('contract_line_unit_pricing_revisions')).toEqual([expect.objectContaining({ created_by: gone, updated_by: editor.user_id })]);
     expect((await activate()).state).toBe('activated');
+  }, 240_000);
+
+  /** Another contract of the same client that was never invoiced, with every record its deletion leaves behind. */
+  async function neverInvoiced(tenant: string, user: string, fixture: ContractPricingIds) {
+    const put = (table: string, row: Record<string, unknown>) => db(table).insert({ ...row, tenant });
+    const id = { contract: randomUUID(), assignment: randomUUID(), seats: randomUUID(), usage: randomUUID(), seatConfig: randomUUID(), usageConfig: randomUUID(), revision: randomUUID() };
+    await put('contracts', { contract_id: id.contract, contract_name: 'Never invoiced', is_template: false, currency_code: 'USD', owner_client_id: fixture.client });
+    await put('client_contracts', { client_contract_id: id.assignment, contract_id: id.contract, client_id: fixture.client, start_date: '2026-12-01', is_active: true });
+    for (const [contract_line_id, configuration_type, service_id, config_id] of [[id.seats, 'Fixed', fixture.seat, id.seatConfig], [id.usage, 'Usage', fixture.storage, id.usageConfig]]) {
+      await put('contract_lines', { contract_line_id, contract_id: id.contract, contract_line_name: configuration_type, contract_line_type: configuration_type, is_template: false });
+      await put('contract_line_services', { contract_line_id, service_id, quantity: 1 });
+      await put('contract_line_service_configuration', { config_id, contract_line_id, service_id, configuration_type, quantity: 1 });
+    }
+    const seats = { contract_line_id: id.seats, service_id: fixture.seat, config_id: id.seatConfig }, revision = { ...seats, quantity: 10, unit_rate_cents: 1500, effective_period_start: '2026-12-01' };
+    await put('contract_line_unit_pricing_revisions', { ...revision, revision_id: id.revision, created_by: user });
+    await put('contract_assignment_unit_pricing_revisions', { ...revision, client_contract_id: id.assignment, created_by: user });
+    await put('contract_line_unit_pricing_revision_history', { ...revision, revision_id: id.revision, version: 1, superseded_by: user });
+    const change = { ...seats, contract_id: id.contract, client_contract_id: id.assignment, client_id: fixture.client, revision_id: id.revision, revision_version: 1, adjustment_period_start: '2026-12-01', adjustment_period_end: '2027-01-01',
+      mid_period_effective_date: '2026-12-16', previous_quantity: 8, new_quantity: 10, quantity_delta: 2, unit_rate_cents: 1500, covered_days: 16, full_period_days: 31, amount_cents: 1548, reason: 'Two new starters' };
+    await put('contract_recurring_unit_adjustments', change);
+    await put('contract_recurring_unit_adjustment_segments', { ...change, segment_key: '2026-12-16', segment_end_date: '2027-01-01' });
+    await put('usage_period_totals', { client_id: fixture.client, client_contract_line_id: id.usage, service_id: fixture.storage, config_id: id.usageConfig, period_start: '2026-12-01', period_end: '2026-12-31', quantity: 75 });
+    await put('usage_measurement_revisions', { config_id: id.usageConfig, effective_period_start: '2026-12-01', measurement_mode: 'period_total' });
+    return id;
+  }
+  const LEFT_BY_A_CONTRACT = ['unit_pricing_revisions', 'assignment_unit_pricing_revisions', 'unit_pricing_revision_history', 'unit_adjustments', 'unit_adjustment_segments', 'usage_period_totals', 'usage_measurement_revisions'] as const;
+
+  it('leaves out what a deleted contract left behind, and names none of it as missing', async () => {
+    const { tenant: source, user, id } = await contracted();
+    const without = await exportPackage(source, 'before-second-contract'), second = await neverInvoiced(source, user, id);
+    const beside = await exportPackage(source, 'second-contract');
+    for (const entity of LEFT_BY_A_CONTRACT) expect(beside.rowCounts[entity], entity).toBe(without.rowCounts[entity] + 1);
+
+    await db.transaction(trx => Contract.delete(trx, source, second.contract));
+    for (const entity of LEFT_BY_A_CONTRACT) expect(await db(WORKSPACE_MAPPING[entity].table).where({ tenant: source }), entity).toHaveLength(without.rowCounts[entity] + 1);
+    const { path, notes, rowCounts } = await exportPackage(source, 'deleted-contract');
+    expect(rowCounts).toEqual(without.rowCounts);
+    expect(notes).toEqual(without.notes);
+    expect(exportRestoreVerdict({ formats: ['amp'], rowCounts, exclusions: notes }).reasons.filter(reason => reason.category === 'money')).toEqual([]);
+    expect(await preflightWorkspaceTransfer(db, path, randomUUID())).toMatchObject({ state: 'ready', issues: [] });
+    const { own, activate } = await transfer(path);
+    expect(await own('contract_recurring_unit_adjustments')).toHaveLength(without.rowCounts.unit_adjustments);
+    expect((await activate()).state).toBe('activated');
+  }, 240_000);
+
+  it('bills nobody else for a change whose assignment is gone', async () => {
+    const { tenant: source, user, id } = await contracted(), second = await neverInvoiced(source, user, id);
+    // The API deletes an assignment and keeps the line, which other clients may use.
+    await db('client_contracts').where({ tenant: source, client_contract_id: second.assignment }).delete();
+    const { path, notes } = await exportPackage(source, 'deleted-assignment'), reader = new AmpSqliteReader(path);
+    try {
+      expect(notes.filter(note => note.code === 'PARENT_UNAVAILABLE')).toEqual([]);
+      for (const entity of ['unit_adjustments', 'unit_adjustment_segments'] as const) expect(reader.allRows(entity).filter(row => row.client_contract_package_record_id == null), entity).toEqual([]);
+      expect(reader.allRows('unit_pricing_revisions').map(row => row.source_record_id)).toContain(second.revision);
+    } finally { reader.close(); }
+  }, 120_000);
+
+  it('still names an amount that lost only its configuration, or that is on an invoice', async () => {
+    const { tenant: source, user, id } = await contracted(), second = await neverInvoiced(source, user, id);
+    // Billing finds an amount by its line, so without the configuration it is money that stays behind.
+    await db('contract_line_service_configuration').where({ tenant: source, config_id: second.usageConfig }).delete();
+    await db('contract_recurring_unit_adjustments').where({ tenant: source, status: 'settled' }).update({ contract_line_id: randomUUID() });
+    const { notes, rowCounts } = await exportPackage(source, 'lost-configuration');
+    expect(notes.filter(note => note.code === 'PARENT_UNAVAILABLE').map(note => note.entity).sort()).toEqual(['unit_adjustments', 'usage_period_totals']);
+    expect(exportRestoreVerdict({ formats: ['amp'], rowCounts, exclusions: notes }).reasons.some(reason => reason.category === 'money')).toBe(true);
+  }, 120_000);
+
+  it('issues no block while the tenant is held', async () => {
+    const { tenant: source, id } = await contracted();
+    // Everything that could start a purchase is due: it is late, the block is nearly used up, and it has expired.
+    await db('contract_line_block_issuances').where({ tenant: source, status: 'scheduled' }).update({ due_date: '2026-11-01' });
+    await db('hour_blocks').where({ tenant: source, block_id: id.contractBlock }).update({ expiration_date: '2026-11-30' });
+    const { path } = await exportPackage(source, 'held');
+    const { target, own, activate } = await transfer(path);
+    const TABLES = ['contract_line_block_issuances', 'hour_blocks', 'invoices', 'invoice_charges'];
+    const state = () => rowsAsAtSource(db, target, true, TABLES), restored = await state();
+    const scanned = () => vi.mocked(publishEvent).mock.calls.some(([event]) => (event.payload as { tenantId?: string }).tenantId === target);
+    vi.mocked(publishEvent).mockResolvedValue(undefined as never);
+    try {
+      for (const job of ['prepaid-balance-alert-scan', 'expired-hour-blocks', 'process-renewal-queue']) await runMaintenanceJob(job);
+      expect(scanned()).toBe(false);
+      expect(await state()).toEqual(restored);
+      expect(await own('contract_line_block_issuances').where({ status: 'scheduled' })).toHaveLength(1);
+
+      // The same jobs do reach the tenant once it is active, so it is the hold that kept them away.
+      expect((await activate()).state).toBe('activated');
+      await runMaintenanceJob('prepaid-balance-alert-scan');
+      await runMaintenanceJob('expired-hour-blocks');
+      expect(scanned()).toBe(true);
+      expect(await own('hour_blocks').where({ status: 'active' })).toEqual([]);
+    } finally { vi.mocked(publishEvent).mockReset().mockImplementation(() => { throw new Error('event during transfer'); }); }
   }, 240_000);
 
   it('keeps the co-managed export as it was', async () => {
