@@ -5,11 +5,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const actions = vi.hoisted(() => ({
   getPaymentConfigAction: vi.fn(), retryStripeWebhookConfigurationAction: vi.fn(),
+  testStripeConnectionAction: vi.fn(),
 }));
 const toastMocks = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock('@ee/lib/actions/payment-actions', () => ({
   getPaymentConfigAction: actions.getPaymentConfigAction,
-  connectStripeAction: vi.fn(), disconnectStripeAction: vi.fn(), testStripeConnectionAction: vi.fn(),
+  connectStripeAction: vi.fn(), disconnectStripeAction: vi.fn(), testStripeConnectionAction: actions.testStripeConnectionAction,
   retryStripeWebhookConfigurationAction: actions.retryStripeWebhookConfigurationAction,
 }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => {
@@ -24,6 +25,7 @@ import { StripeConnectionSettings } from '../StripeConnectionSettings';
 describe('StripeConnectionSettings restricted-key replacement UI', () => {
   beforeEach(() => {
     actions.retryStripeWebhookConfigurationAction.mockReset();
+    actions.testStripeConnectionAction.mockReset();
     toastMocks.error.mockReset();
     toastMocks.success.mockReset();
     actions.getPaymentConfigAction.mockReset().mockResolvedValue({ success: true, data: {
@@ -65,5 +67,17 @@ describe('StripeConnectionSettings restricted-key replacement UI', () => {
     expect(within(help!).getByText('webhooks')).toBeTruthy();
     expect(within(help!).getByText('core-payments')).toBeTruthy();
     expect(within(help!).getAllByText(/checked on first use/).length).toBeGreaterThan(0);
+  });
+
+  it('shows the explicit webhook write verification outcome from Test Connection', async () => {
+    actions.testStripeConnectionAction.mockResolvedValue({
+      success: false,
+      error: 'Could not verify webhook write permission (webhook_write) for the webhooks capability. It will be checked on first use.',
+      data: { capabilities: [{ capability: 'webhooks', status: 'unchecked', missingPermissions: [], uncheckedPermissions: ['webhook_write'] }] },
+    });
+    render(<StripeConnectionSettings />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Test Connection' }));
+    await waitFor(() => expect(toastMocks.error).toHaveBeenCalledWith(expect.stringContaining('webhook_write')));
+    expect(toastMocks.error).toHaveBeenCalledWith(expect.stringContaining('webhooks'));
   });
 });

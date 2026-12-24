@@ -371,7 +371,10 @@ describe('connectStripeAction settings preservation', () => {
     expect(vaultValues.get('tenant-1|stripe_payment_secret_key_alternate')).toBe('rk_test_rotationb');
     expect(vaultValues.has('tenant-1|stripe_payment_secret_key')).toBe(false);
     secretMocks.get.mockClear();
-    expect((await (testStripeConnectionAction as any)()).success).toBe(true);
+    const test = await (testStripeConnectionAction as any)();
+    expect(test.success).toBe(false);
+    expect(test.error).toContain('webhook_write');
+    expect(test.error).toContain('webhooks');
     expect(secretMocks.get).toHaveBeenCalledWith('tenant-1', 'stripe_payment_secret_key_alternate');
     expect((await (connectStripeAction as any)(credentials)).success).toBe(true);
     expect(store.row!.credentials_vault_path).toBe('tenant/tenant-1/stripe_payment_secret_key');
@@ -409,5 +412,61 @@ describe('connectStripeAction settings preservation', () => {
     const result = await (connectStripeAction as any)(credentials);
     expect(result.success).toBe(true);
     expect(store.row!.settings).toEqual(DEFAULT_PAYMENT_SETTINGS);
+  });
+
+  it.each([
+    ['webhook_read', stripeMocks.webhookList],
+    ['checkout_session_write', stripeMocks.checkoutSessionExpire],
+    ['checkout_session_read', stripeMocks.checkoutSessionList],
+    ['customer_read', stripeMocks.customerList],
+    ['payment_intent_read', stripeMocks.paymentIntentList],
+    ['charge_read', stripeMocks.chargeList],
+  ])('blocks Connect and Test Connection when required probe %s fails transiently', async (permissionId, probe) => {
+    probe.mockRejectedValue(new Error('temporary Stripe gateway timeout'));
+    store.row = null;
+    const connect = await (connectStripeAction as any)({ ...credentials, secretKey: `rk_test_transient${permissionId.replaceAll("_", "")}` });
+    expect(connect.success).toBe(false);
+    expect(connect.error).toContain('Could not verify');
+    expect(connect.error).toContain(permissionId);
+    expect(store.row).toBeNull();
+    expect(secretMocks.set).not.toHaveBeenCalled();
+
+    store.row = { config_id: 'cfg-1', tenant: 'tenant-1', provider_type: 'stripe', is_enabled: true, configuration: { webhook_endpoint_id: 'we_old' }, settings: { ...customised } };
+    vaultValues.set('tenant-1|stripe_payment_secret_key', 'sk_test_stored');
+    const test = await (testStripeConnectionAction as any)();
+    expect(test.success).toBe(false);
+    expect(test.error).toContain('Could not verify');
+    expect(test.error).toContain(permissionId);
+  });
+
+  it('reports unverified webhook_write when endpoint listing works, without changing endpoints', async () => {
+    stripeMocks.webhookList.mockResolvedValue({ data: [{ id: 'we_untouched', url: 'https://stripe.example/we_untouched' }] });
+    const result = await (testStripeConnectionAction as any)();
+    expect(result.success).toBe(false);
+    expect(result.error).toContain('webhook_write');
+    expect(result.error).toContain('webhooks');
+    expect(result.error).toContain('Could not verify');
+    expect(result.data.status).toBe('Webhook write permission not verified');
+    expect(stripeMocks.webhookCreate).not.toHaveBeenCalled();
+    expect(stripeMocks.webhookUpdate).not.toHaveBeenCalled();
+    expect(stripeMocks.webhookDelete).not.toHaveBeenCalled();
+  });
+
+  it('reports the named permission when Stripe names one different from the associated probe', async () => {
+    stripeMocks.customerList.mockRejectedValue({ type: 'StripePermissionError', statusCode: 403, message: 'Denied: webhook_write is required.' });
+    const result = await (connectStripeAction as any)({ ...credentials, secretKey: 'rk_test_namedpermission' });
+    expect(result.success).toBe(false);
+    expect(result.error).toContain('webhook_write');
+    expect(result.error).toContain('webhooks');
+  });
+
+  it('does not delete the endpoint or secret when Disconnect commit fails', async () => {
+    dbMocks.failCommit = true;
+    const result = await (disconnectStripeAction as any)();
+    expect(result.success).toBe(false);
+    expect(store.row!.is_enabled).toBe(true);
+    expect(store.row!.configuration.webhook_endpoint_id).toBe('we_old');
+    expect(vaultValues.get('tenant-1|stripe_payment_webhook_secret')).toBe('whsec_test_stored');
+    expect(stripeMocks.webhookDelete).not.toHaveBeenCalled();
   });
 });

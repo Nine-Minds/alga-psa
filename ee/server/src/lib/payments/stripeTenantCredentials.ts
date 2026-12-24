@@ -28,13 +28,30 @@ export async function readStripeCredentials(knex: Knex, tenant: string) {
 
 export async function withLockedStripeConfig<T>(
   knex: Knex, tenant: string,
-  callback: (trx: Knex.Transaction, config: IPaymentProviderConfig | undefined) => Promise<T>,
+  callback: (trx: Knex.Transaction, config: IPaymentProviderConfig | undefined, afterCommit: (work: () => Promise<void>) => void) => Promise<T>,
 ) {
-  return knex.transaction(async (trx) => {
-    // First-time connections have no row to lock.
-    await trx.raw('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [`stripe-connect:${tenant}`]);
-    const config = await tenantDb(trx, tenant).table<IPaymentProviderConfig>('payment_provider_configs')
-      .where({ provider_type: 'stripe' }).forUpdate().first();
-    return callback(trx, config);
-  });
+  const afterCommitWork: Array<() => Promise<void>> = [];
+  const lockName = `stripe-connect:${tenant}`;
+  // A session lock survives the config transaction's commit, allowing external
+  // cleanup to finish (or remain retryable) before a new connection can enter.
+  const connection = (knex as any).client?.acquireConnection
+    ? await (knex as any).client.acquireConnection()
+    : undefined;
+  try {
+    if (connection) await connection.query('SELECT pg_advisory_lock(hashtextextended($1, 0))', [lockName]);
+    const result = await knex.transaction(async (trx) => {
+      // Test doubles without a dedicated connection retain transaction locking.
+      if (!connection) await trx.raw('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [lockName]);
+      const config = await tenantDb(trx, tenant).table<IPaymentProviderConfig>('payment_provider_configs')
+        .where({ provider_type: 'stripe' }).forUpdate().first();
+      return callback(trx, config, (work) => afterCommitWork.push(work));
+    }, connection ? { connection } : undefined);
+    for (const work of afterCommitWork) await work();
+    return result;
+  } finally {
+    if (connection) {
+      try { await connection.query('SELECT pg_advisory_unlock(hashtextextended($1, 0))', [lockName]); }
+      finally { await (knex as any).client.releaseConnection(connection); }
+    }
+  }
 }

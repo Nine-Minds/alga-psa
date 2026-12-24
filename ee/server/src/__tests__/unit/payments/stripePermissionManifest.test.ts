@@ -10,7 +10,7 @@ import {
 } from '../../../lib/payments/stripePermissionManifest';
 
 function assertManifestTableParity(document: string) {
-  const rows = [...document.matchAll(/^\|\s*(Webhooks|Core payments|Saved cards and auto-pay|Customer import)\s*\|\s*`([^`]+)`\s*\|\s*(Read|Write)\s*\|\s*([^|]+)\|$/gm)];
+  const rows = [...document.matchAll(/^\|\s*(Webhooks|Core payments|Saved cards and auto-pay|Customer import)\s*\|\s*`([^`]+)`\s*\|\s*(Read|Write)\s*\|\s*([^|]+)\|\s*(Probed|Checked on first use)\s*\|$/gm)];
   const capabilityName: Record<string, string> = {
     webhooks: 'Webhooks', 'core-payments': 'Core payments', 'saved-cards-auto-pay': 'Saved cards and auto-pay', 'customer-import': 'Customer import',
   };
@@ -22,6 +22,8 @@ function assertManifestTableParity(document: string) {
       .flatMap((row) => [...row[4].matchAll(/`([^`]+)`/g)].map((match) => match[1])));
     expect([...documentedOperations].sort()).toEqual([...permission.operations].sort());
     expect(rows.filter(([, , permissionId]) => permissionId === permission.id).every((row) => row[3].toLowerCase() === (permission.access === 'read' ? 'read' : 'write'))).toBe(true);
+    const expectedProbeStatus = permission.probe.kind === 'first-use' ? 'Checked on first use' : 'Probed';
+    expect(rows.filter(([, , permissionId]) => permissionId === permission.id).every((row) => row[5] === expectedProbeStatus)).toBe(true);
   }
 }
 
@@ -69,6 +71,11 @@ describe('Stripe restricted key manifest', () => {
   it('keeps the repository setup guide permission table in parity with the manifest', () => {
     const guide = readFileSync(resolve(process.cwd(), '../../docs/stripe-integration-setup.md'), 'utf8');
     assertManifestTableParity(guide);
+    const wrongCheckoutStatus = guide.replace(
+      '| Core payments | `checkout_session_write` | Write | `checkout.sessions.create`, `checkout.sessions.expire` | Probed |',
+      '| Core payments | `checkout_session_write` | Write | `checkout.sessions.create`, `checkout.sessions.expire` | Checked on first use |',
+    );
+    expect(() => assertManifestTableParity(wrongCheckoutStatus)).toThrow();
     const publishedPath = process.env.STRIPE_PUBLISHED_DOC_PATH;
     if (publishedPath) assertManifestTableParity(readFileSync(resolve(process.cwd(), publishedPath), 'utf8'));
   });

@@ -10,6 +10,7 @@ const fixture = vi.hoisted(() => ({
   gateOperation: null as null | 'update' | 'delete',
   gate: null as null | { started: () => void; hold: Promise<void> },
   started: null as null | (() => void),
+  webhookDeleteFails: false,
 }));
 const vault = new Map<string, string>();
 
@@ -37,7 +38,7 @@ vi.mock('stripe', () => ({ default: function Stripe() { return {
     retrieve: async (id: string) => fixture.endpoint?.id === id ? fixture.endpoint : { id, url: 'https://payments.example.test/api/webhooks/stripe/payments/00000000-0000-4000-8000-000000000000' },
     create: async (params: { url: string }) => { fixture.endpoint = { id: 'we_created', url: params.url }; return { ...fixture.endpoint, secret: 'whsec_created' }; },
     update: async () => { if (fixture.gateOperation === 'update') { fixture.gate?.started(); await fixture.gate?.hold; } return {}; },
-    del: async () => { if (fixture.gateOperation === 'delete') { fixture.gate?.started(); await fixture.gate?.hold; } fixture.endpoint = null; return {}; },
+    del: async () => { if (fixture.gateOperation === 'delete') { fixture.gate?.started(); await fixture.gate?.hold; } if (fixture.webhookDeleteFails) throw new Error('Stripe cleanup interrupted'); fixture.endpoint = null; return {}; },
   },
   customers: { list: async () => ({ data: [] }) }, setupIntents: { list: async () => ({ data: [] }) },
   paymentIntents: { list: async () => ({ data: [] }) }, paymentMethods: { list: async () => ({ data: [] }) },
@@ -65,6 +66,7 @@ describe('Stripe Disconnect / Update API keys race (PostgreSQL)', () => {
     await db('payment_provider_configs').where({ tenant: testTenant }).del();
     fixture.endpoint = { id: 'we_existing', url: `https://payments.example.test/api/webhooks/stripe/payments/${testTenant}` };
     fixture.gateOperation = null; fixture.started = null; fixture.gate = null;
+    fixture.webhookDeleteFails = false;
     vault.set(`${testTenant}:stripe_payment_secret_key`, 'sk_test_racekey');
     vault.set(`${testTenant}:stripe_payment_webhook_secret`, 'whsec_existing');
     await db('payment_provider_configs').insert({ tenant: testTenant, provider_type: 'stripe', is_enabled: true, is_default: true,
@@ -155,6 +157,53 @@ describe('Stripe Disconnect / Update API keys race (PostgreSQL)', () => {
     const sequential = await db('payment_provider_configs').where({ tenant: testTenant, provider_type: 'stripe' }).first();
     expect(sequential).toMatchObject({ is_enabled: result.row.is_enabled, configuration: result.row.configuration, settings: result.row.settings });
     expect(fixture.endpoint).toMatchObject({ id: sequential.configuration.webhook_endpoint_id });
+    expectEndpointSecretVerifiesEventSignature(vault.get(`${testTenant}:stripe_payment_webhook_secret`)!);
+  });
+
+  it('keeps the original webhook verifiable when the disablement transaction fails at commit', async () => {
+    await prepare();
+    await db.raw(`
+      create or replace function reject_stripe_disconnect_commit() returns trigger language plpgsql as $$
+      begin
+        if new.is_enabled = false then raise exception 'injected disconnect commit failure'; end if;
+        return new;
+      end $$;
+      create constraint trigger stripe_disconnect_commit_failure
+      after update on payment_provider_configs deferrable initially deferred
+      for each row execute function reject_stripe_disconnect_commit();
+    `);
+    try {
+      const result = await (disconnectStripeAction as any)();
+      expect(result.success).toBe(false);
+      const row = await db('payment_provider_configs').where({ tenant: testTenant, provider_type: 'stripe' }).first();
+      expect(row.is_enabled).toBe(true);
+      expect(row.configuration.webhook_endpoint_id).toBe('we_existing');
+      expect(fixture.endpoint?.id).toBe('we_existing');
+      expectEndpointSecretVerifiesEventSignature(vault.get(`${testTenant}:stripe_payment_webhook_secret`)!);
+    } finally {
+      await db.raw('drop trigger if exists stripe_disconnect_commit_failure on payment_provider_configs');
+      await db.raw('drop function if exists reject_stripe_disconnect_commit()');
+    }
+  });
+
+  it('leaves interrupted cleanup retryable and preserves a subsequent replacement endpoint and secret', async () => {
+    await prepare();
+    fixture.webhookDeleteFails = true;
+    const disconnect = await (disconnectStripeAction as any)();
+    expect(disconnect.success).toBe(false);
+    let row = await db('payment_provider_configs').where({ tenant: testTenant, provider_type: 'stripe' }).first();
+    expect(row.is_enabled).toBe(false);
+    expect(row.configuration.webhook_endpoint_id).toBe('we_existing');
+    expect(vault.get(`${testTenant}:stripe_payment_webhook_secret`)).toBe('whsec_existing');
+
+    fixture.webhookDeleteFails = false;
+    const update = await (connectStripeAction as any)({ secretKey: 'rk_test_replacement', publishableKey: 'pk_test_replacement' });
+    expect(update.success).toBe(true);
+    row = await db('payment_provider_configs').where({ tenant: testTenant, provider_type: 'stripe' }).first();
+    expect(row.is_enabled).toBe(true);
+    expect(row.configuration.webhook_endpoint_id).toBe('we_existing');
+    expect(fixture.endpoint?.id).toBe('we_existing');
+    expect(vault.get(`${testTenant}:stripe_payment_webhook_secret`)).toBe('whsec_existing');
     expectEndpointSecretVerifiesEventSignature(vault.get(`${testTenant}:stripe_payment_webhook_secret`)!);
   });
 });
