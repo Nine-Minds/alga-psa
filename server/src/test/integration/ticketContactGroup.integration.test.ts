@@ -1,0 +1,290 @@
+/**
+ * `tickets.contact_group_id` against the migrated schema, through every writer: the MSP actions, the
+ * REST service and the workflow actions. A ticket may only carry a group of its own client, and
+ * moving it to another client drops the group; the requester is never touched.
+ */
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { Knex } from 'knex';
+import { v4 as uuidv4 } from 'uuid';
+import { setContactGroups } from '../../../test-utils/contactGroups';
+import { createTestDbConnection } from '../../../test-utils/dbConfig';
+import { createClient, createTenant, createUser } from '../../../test-utils/testDataFactory';
+import { useNativeCoManagedVerdict } from '../../../../shared/workflow/runtime/actions/__tests__/helpers/nativeCoManagedVerdict';
+
+const ref = vi.hoisted(() => ({ knex: null as Knex | null, tenant: '', user: null as any }));
+
+vi.mock('@alga-psa/db', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/db')>()),
+  createTenantKnex: vi.fn(async () => ({ knex: ref.knex, tenant: ref.tenant })),
+  getConnection: vi.fn(async () => ref.knex),
+}));
+vi.mock('@alga-psa/db/tenant', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/db/tenant')>()),
+  createTenantKnex: vi.fn(async () => ({ knex: ref.knex, tenant: ref.tenant })),
+}));
+vi.mock('@alga-psa/auth', async (importOriginal) => ({
+  ...(await importOriginal<any>()),
+  withAuth: (action: any) => (...args: any[]) => action(ref.user, { tenant: ref.tenant }, ...args),
+  ...(await import('../../../test-utils/rbacStandIn')).rbacStandIn(vi.fn(async () => true)),
+}));
+vi.mock('@alga-psa/auth/rbac', async (importOriginal) => ({
+  ...(await importOriginal<any>()),
+  ...(await import('../../../test-utils/rbacStandIn')).rbacStandIn(vi.fn(async () => true)),
+}));
+vi.mock('@alga-psa/event-bus/publishers', async (importOriginal) => ({
+  ...(await importOriginal<any>()),
+  publishEvent: vi.fn(async () => undefined),
+  publishWorkflowEvent: vi.fn(async () => undefined),
+  publishNonCatalogWorkflowEvent: vi.fn(async () => undefined),
+  publishStoredWorkflowEvent: vi.fn(async () => undefined),
+}));
+vi.mock('../../../../shared/workflow/runtime/actions/businessOperations/shared', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../../shared/workflow/runtime/actions/businessOperations/shared')>()),
+  requirePermission: async () => undefined,
+}));
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
+
+import { tenantDb } from '@alga-psa/db';
+import { addTicket, updateTicket } from '@alga-psa/tickets/actions/ticketActions';
+import { getConsolidatedTicketData, updateTicketWithCache } from '@alga-psa/tickets/actions/optimizedTicketActions';
+import { listTicketContactGroupOptions } from '@alga-psa/tickets/actions/clientLookupActions';
+import { TicketService } from '../../lib/api/services/TicketService';
+
+const HOOK_TIMEOUT = 900_000;
+const UNAVAILABLE = 'features/tickets:errors.action.contactGroupUnavailable';
+
+let db: Knex;
+let runId: string;
+const fx = {
+  acme: '', globex: '', board: '', hiddenBoard: '', status: '', priority: '',
+  approvers: '', empty: '', foreign: '', ann: '', bob: '',
+};
+const table = (name: string) => tenantDb(db, ref.tenant).table(name);
+
+async function insertGroup(client_id: string, name: string): Promise<string> {
+  const group_id = uuidv4();
+  await table('client_portal_visibility_groups').insert({ tenant: ref.tenant, group_id, client_id, name, limits_portal_visibility: false });
+  return group_id;
+}
+async function insertContact(client_id: string, name: string): Promise<string> {
+  const contact_name_id = uuidv4();
+  await table('contacts').insert({ tenant: ref.tenant, contact_name_id, client_id, full_name: name, email: `${contact_name_id}@example.com` });
+  return contact_name_id;
+}
+const stored = (ticket_id: string) => table('tickets').where({ ticket_id }).first('client_id', 'contact_name_id', 'contact_group_id');
+const groupChanges = async (ticket_id: string) =>
+  (await table('ticket_audit_logs').where({ ticket_id }).orderBy('occurred_at').select('changes', 'source'))
+    .map((row: any) => ({ source: row.source, change: (typeof row.changes === 'string' ? JSON.parse(row.changes) : row.changes)?.contact_group_id }))
+    .filter((row: any) => row.change);
+
+const ticketForm = (fields: Record<string, string>) => {
+  const form = new FormData();
+  const all = { title: 'Shared ticket', board_id: fx.board, status_id: fx.status, priority_id: fx.priority, client_id: fx.acme, contact_name_id: fx.ann, description: '', ...fields };
+  for (const [key, value] of Object.entries(all)) form.append(key, value);
+  return form;
+};
+async function addSharedTicket(contact_group_id = fx.approvers): Promise<string> {
+  const created = await addTicket(ticketForm({ contact_group_id })) as any;
+  expect(created?.ticket_id, JSON.stringify(created)).toBeTruthy();
+  return created.ticket_id;
+}
+
+describe('ticket contact group (migrated database)', () => {
+  useNativeCoManagedVerdict();
+
+  beforeAll(async () => {
+    db = await createTestDbConnection();
+    ref.knex = db;
+    ref.tenant = await createTenant(db, `Ticket groups ${uuidv4().slice(0, 8)}`);
+    const user_id = await createUser(db, ref.tenant, { user_type: 'internal', first_name: 'Dorothy', last_name: 'Gale' });
+    ref.user = { user_id, user_type: 'internal', tenant: ref.tenant, roles: [], email: 'dorothy@example.com' };
+    fx.acme = await createClient(db, ref.tenant, 'Acme');
+    fx.globex = await createClient(db, ref.tenant, 'Globex');
+    fx.board = uuidv4();
+    fx.hiddenBoard = uuidv4();
+    await table('boards').insert([
+      { tenant: ref.tenant, board_id: fx.board, board_name: 'Support', is_default: true, client_portal_visible: true },
+      { tenant: ref.tenant, board_id: fx.hiddenBoard, board_name: 'Back office', client_portal_visible: false },
+    ]);
+    fx.status = uuidv4();
+    await table('statuses').insert({
+      tenant: ref.tenant, status_id: fx.status, board_id: fx.board, name: 'New', status_type: 'ticket',
+      item_type: 'ticket', order_number: 1, is_default: true, is_closed: false,
+    });
+    fx.priority = uuidv4();
+    await table('priorities').insert({
+      tenant: ref.tenant, priority_id: fx.priority, priority_name: 'Medium', item_type: 'ticket', order_number: 1, color: '#ccc', created_by: user_id,
+    });
+    fx.ann = await insertContact(fx.acme, 'Ann');
+    fx.bob = await insertContact(fx.acme, 'Bob');
+    fx.approvers = await insertGroup(fx.acme, 'Approvers');
+    fx.empty = await insertGroup(fx.acme, 'Nobody yet');
+    fx.foreign = await insertGroup(fx.globex, 'Approvers');
+    await setContactGroups(db, ref.tenant, fx.ann, fx.approvers);
+    await setContactGroups(db, ref.tenant, fx.bob, fx.approvers);
+
+    const workflow_id = uuidv4();
+    const now = new Date().toISOString();
+    await table('workflow_definitions').insert({
+      workflow_id, tenant: ref.tenant, name: 'Share', payload_schema_ref: 'schema://test', trigger: {}, draft_definition: { id: workflow_id },
+      draft_version: 1, status: 'published', created_by: user_id, updated_by: user_id, created_at: now, updated_at: now,
+    });
+    await table('workflow_definition_versions').insert({
+      version_id: uuidv4(), workflow_id, tenant: ref.tenant, version: 1, definition_json: { id: workflow_id }, payload_schema_json: {},
+      published_by: user_id, published_at: now, created_at: now, updated_at: now,
+    });
+    runId = uuidv4();
+    await table('workflow_runs').insert({
+      run_id: runId, workflow_id, workflow_version: 1, tenant: ref.tenant, status: 'running', trigger_metadata_json: '{}', started_at: now, updated_at: now,
+    });
+    const { registerTicketActions } = await import('../../../../shared/workflow/runtime/actions/businessOperations/tickets');
+    registerTicketActions();
+  }, HOOK_TIMEOUT);
+
+  afterAll(async () => {
+    await db?.destroy().catch(() => undefined);
+  });
+
+  describe('MSP actions', () => {
+    it('creates a ticket shared with a group next to its requester, and says so in the timeline', async () => {
+      const ticketId = await addSharedTicket();
+      expect(await stored(ticketId)).toEqual({ client_id: fx.acme, contact_name_id: fx.ann, contact_group_id: fx.approvers });
+      expect(await groupChanges(ticketId)).toMatchObject([{ change: { new: fx.approvers } }]);
+      const data = await getConsolidatedTicketData(ticketId);
+      expect(data.ticket).toMatchObject({ contact_group_id: fx.approvers, contact_group_name: 'Approvers', contact_name_id: fx.ann });
+    });
+
+    it('refuses another client’s group and a group that does not exist with the same answer, writing nothing', async () => {
+      const before = await table('tickets').count('* as n').first();
+      for (const contact_group_id of [fx.foreign, uuidv4()]) {
+        expect(await addTicket(ticketForm({ contact_group_id }))).toMatchObject({ messageKey: UNAVAILABLE });
+      }
+      expect(await table('tickets').count('* as n').first()).toEqual(before);
+
+      const ticketId = await addSharedTicket();
+      for (const contact_group_id of [fx.foreign, uuidv4()]) {
+        expect(await updateTicketWithCache(ticketId, { contact_group_id })).toMatchObject({ messageKey: UNAVAILABLE });
+        expect(await updateTicket(ticketId, { contact_group_id })).toMatchObject({ messageKey: UNAVAILABLE });
+      }
+      expect((await stored(ticketId)).contact_group_id).toBe(fx.approvers);
+    });
+
+    it('sets, changes and removes the group, leaving the requester alone', async () => {
+      const ticketId = await addSharedTicket('');
+      for (const contact_group_id of [fx.approvers, fx.empty, null]) {
+        expect(await updateTicketWithCache(ticketId, { contact_group_id })).toBe('success');
+        expect(await stored(ticketId)).toMatchObject({ contact_name_id: fx.ann, contact_group_id });
+      }
+      expect((await groupChanges(ticketId)).map((row: any) => [row.change.old ?? null, row.change.new ?? null])).toEqual([
+        [null, fx.approvers], [fx.approvers, fx.empty], [fx.empty, null],
+      ]);
+    });
+
+    it.each([['updateTicketWithCache', updateTicketWithCache], ['updateTicket', updateTicket]] as const)(
+      '%s drops the group when the ticket moves to another client, and accepts one of the new client in the same write',
+      async (_name, update) => {
+        const dropped = await addSharedTicket();
+        expect(await update(dropped, { client_id: fx.globex, contact_name_id: null })).toBe('success');
+        expect(await stored(dropped)).toMatchObject({ client_id: fx.globex, contact_group_id: null });
+
+        const replaced = await addSharedTicket();
+        expect(await update(replaced, { client_id: fx.globex, contact_name_id: null, contact_group_id: fx.foreign })).toBe('success');
+        expect(await stored(replaced)).toMatchObject({ client_id: fx.globex, contact_group_id: fx.foreign });
+
+        const kept = await addSharedTicket();
+        expect(await update(kept, { title: 'Renamed' })).toBe('success');
+        expect(await stored(kept)).toMatchObject({ contact_group_id: fx.approvers });
+      }
+    );
+
+    it('offers the client’s groups with members, and counts only portal users who cannot open the board', async () => {
+      const portalUser = await createUser(db, ref.tenant, { user_type: 'client', first_name: 'Ann', last_name: 'Portal' });
+      await table('users').where({ user_id: portalUser }).update({ contact_id: fx.ann });
+      const option = (portal_blocked_count: number) => [
+        { group_id: fx.approvers, name: 'Approvers', member_count: 2, portal_blocked_count },
+        { group_id: fx.empty, name: 'Nobody yet', member_count: 0, portal_blocked_count: 0 },
+      ];
+      // Bob has no portal login, so he is never counted.
+      expect(await listTicketContactGroupOptions(fx.acme, fx.board)).toEqual(option(0));
+      expect(await listTicketContactGroupOptions(fx.acme, fx.hiddenBoard)).toEqual(option(1));
+      expect(await listTicketContactGroupOptions(fx.acme)).toEqual(option(0));
+
+      // A group that limits Ann to other boards blocks her here too; a login that is off never counts.
+      const limiting = await insertGroup(fx.acme, 'Limited');
+      await table('client_portal_visibility_groups').where({ group_id: limiting }).update({ limits_portal_visibility: true });
+      await setContactGroups(db, ref.tenant, fx.ann, fx.approvers, limiting);
+      const blockedInApprovers = async () => (await listTicketContactGroupOptions(fx.acme, fx.board)).find((group) => group.group_id === fx.approvers)?.portal_blocked_count;
+      expect(await blockedInApprovers()).toBe(1);
+      await table('users').where({ user_id: portalUser }).update({ is_inactive: true });
+      expect(await blockedInApprovers()).toBe(0);
+      await setContactGroups(db, ref.tenant, fx.ann, fx.approvers);
+    });
+  });
+
+  describe('REST service', () => {
+    const service = new TicketService();
+    const context = () => ({ tenant: ref.tenant, userId: ref.user.user_id, user: ref.user }) as any;
+    const create = (fields: Record<string, unknown>) => service.create({
+      title: 'REST ticket', board_id: fx.board, status_id: fx.status, priority_id: fx.priority, client_id: fx.acme, contact_name_id: fx.ann, ...fields,
+    } as any, context()) as Promise<any>;
+    const refusal = (run: Promise<unknown>) => run.then(() => { throw new Error('was not refused'); }, (error: any) => JSON.stringify(error.details ?? error.message));
+
+    it('creates, reads, lists and filters by group', async () => {
+      const { ticket_id } = await create({ contact_group_id: fx.empty });
+      expect(await service.getById(ticket_id, context())).toMatchObject({ contact_group_id: fx.empty, contact_group_name: 'Nobody yet', contact_name_id: fx.ann });
+      const listed = await service.list({ page: 1, limit: 50, filters: { contact_group_id: fx.empty } } as any, context());
+      expect(listed.data).toMatchObject([{ ticket_id, contact_group_id: fx.empty, contact_group_name: 'Nobody yet' }]);
+      expect(listed.total).toBe(1);
+    });
+
+    it('refuses another client’s group against the field on create and update', async () => {
+      expect(await refusal(create({ contact_group_id: fx.foreign }))).toContain('contact_group_id');
+      const { ticket_id } = await create({ contact_group_id: fx.approvers });
+      expect(await refusal(service.update(ticket_id, { contact_group_id: fx.foreign } as any, context()))).toContain('contact_group_id');
+      expect((await stored(ticket_id)).contact_group_id).toBe(fx.approvers);
+    });
+
+    it('drops the group on a client change', async () => {
+      const { ticket_id } = await create({ contact_group_id: fx.approvers });
+      await service.update(ticket_id, { client_id: fx.globex, contact_name_id: null } as any, context());
+      expect(await stored(ticket_id)).toMatchObject({ client_id: fx.globex, contact_group_id: null });
+    });
+  });
+
+  describe('workflow actions', () => {
+    const run = async (actionId: string, input: Record<string, unknown>) => {
+      const { getActionRegistryV2 } = await import('../../../../shared/workflow/runtime/registries/actionRegistry');
+      const action = getActionRegistryV2().get(actionId, 1)!;
+      return action.handler(action.inputSchema.parse(input), {
+        runId, stepPath: `steps.${uuidv4()}`, idempotencyKey: uuidv4(), attempt: 1, nowIso: () => new Date().toISOString(),
+        env: {}, tenantId: ref.tenant, knex: db,
+      } as any) as Promise<any>;
+    };
+    const create = (contact_group_id?: string) => run('tickets.create', {
+      title: 'Workflow ticket', client_id: fx.acme, contact_id: fx.ann, board_id: fx.board, status_id: fx.status, priority_id: fx.priority, contact_group_id,
+    });
+
+    it('creates a ticket shared with a group', async () => {
+      const { ticket_id } = await create(fx.approvers);
+      expect(await stored(ticket_id)).toEqual({ client_id: fx.acme, contact_name_id: fx.ann, contact_group_id: fx.approvers });
+      expect(await groupChanges(ticket_id)).toMatchObject([{ source: 'workflow', change: { new: fx.approvers } }]);
+    });
+
+    it('sets and removes the group on an existing ticket', async () => {
+      const { ticket_id } = await create();
+      await run('tickets.update_fields', { ticket_id, patch: { contact_group_id: fx.empty } });
+      expect((await stored(ticket_id)).contact_group_id).toBe(fx.empty);
+      await run('tickets.update_fields', { ticket_id, patch: { contact_group_id: null } });
+      expect((await stored(ticket_id)).contact_group_id).toBeNull();
+      expect(await groupChanges(ticket_id)).toHaveLength(2);
+    });
+
+    it('refuses another client’s group as a validation error', async () => {
+      const refused = { category: 'ValidationError' };
+      await expect(create(fx.foreign)).rejects.toMatchObject(refused);
+      const { ticket_id } = await create(fx.approvers);
+      await expect(run('tickets.update_fields', { ticket_id, patch: { contact_group_id: fx.foreign } })).rejects.toMatchObject(refused);
+      expect((await stored(ticket_id)).contact_group_id).toBe(fx.approvers);
+    });
+  });
+});

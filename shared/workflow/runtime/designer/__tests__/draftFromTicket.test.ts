@@ -102,6 +102,11 @@ describe('buildWorkflowDraftFromTicket', () => {
     expect(input).not.toHaveProperty('assignment');
   });
 
+  it('shares the created ticket with the source ticket\'s contact group', () => {
+    expect(createInput(build(blueprint({ contact_group: { id: U(13), name: 'Approvers' } }))).contact_group_id).toBe(U(13));
+    expect(createInput(build(blueprint({ contact_group: null })))).not.toHaveProperty('contact_group_id');
+  });
+
   it('omits empty optional values', () => {
     const input = createInput(build(blueprint({ contact: null, location_id: null, category_id: null, subcategory_id: null, tags: [], custom_fields: {} })));
     for (const key of ['contact_id', 'location_id', 'category_id', 'subcategory_id', 'tags', 'custom_fields']) {

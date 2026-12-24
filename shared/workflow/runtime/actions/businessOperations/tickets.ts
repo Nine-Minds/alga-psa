@@ -419,7 +419,7 @@ const normalizeTicketTags = (tags: string[] | undefined): string[] => {
 // particular, keys under `attributes` are data and can never become SQL columns.
 const WORKFLOW_TICKET_UPDATABLE_COLUMNS = new Set([
   'title', 'status_id', 'priority_id', 'assigned_to', 'assigned_team_id',
-  'category_id', 'subcategory_id', 'location_id', 'due_date', 'attributes', 'updated_by'
+  'category_id', 'subcategory_id', 'location_id', 'contact_group_id', 'due_date', 'attributes', 'updated_by'
 ]);
 
 function workflowTicketColumnPatch<T extends Record<string, unknown>>(patch: T): T {
@@ -431,7 +431,7 @@ function workflowTicketColumnPatch<T extends Record<string, unknown>>(patch: T):
 
 const WORKFLOW_TICKET_PATCH_FIELDS = new Set([
   'status_id', 'priority_id', 'assignment', 'title', 'category_id', 'subcategory_id',
-  'location_id', 'due_date', 'tags', 'custom_fields', 'attributes'
+  'location_id', 'contact_group_id', 'due_date', 'tags', 'custom_fields', 'attributes'
 ]);
 
 function workflowTicketAssignmentScope(assignment: WorkflowTicketAssignmentInput) {
@@ -458,6 +458,7 @@ export function registerTicketActions(): void {
       fields: input => [
         'title', 'description', 'client_id', 'board_id',
         ...(input.contact_id || input.use_client_default_contact ? ['contact_id'] : []),
+        ...(input.contact_group_id ? ['contact_group_id'] : []),
         ...(input.location_id ? ['location_id'] : []),
         // createTicketWithSideEffects supplies the board's default when omitted.
         // The default is still persisted and later returned, so it is always a write.
@@ -494,6 +495,12 @@ export function registerTicketActions(): void {
       ),
       use_client_default_contact: z.boolean().default(false)
         .describe("Use the client's default contact when no contact is set (skipped when the client has none)"),
+      contact_group_id: withWorkflowPicker(
+        uuidSchema.nullable().optional(),
+        'Optional contact group of the client the ticket is shared with, in addition to the contact',
+        'contact-group',
+        ['client_id']
+      ),
       title: z.string().min(1).describe('Ticket subject/title'),
       description: z.string().default('').describe('Ticket description/body'),
       board_id: withWorkflowPicker(uuidSchema, 'Board id', 'board'),
@@ -628,6 +635,7 @@ export function registerTicketActions(): void {
             description: input.description ?? '',
             client_id: input.client_id,
             contact_id: contactId ?? undefined,
+            contact_group_id: input.contact_group_id,
             board_id: input.board_id,
             location_id: input.location_id ?? undefined,
             status_id: input.status_id,
@@ -871,6 +879,12 @@ export function registerTicketActions(): void {
           'Location id',
           'client-location'
         ),
+        contact_group_id: withWorkflowPicker(
+          uuidSchema.nullable().optional(),
+          'Contact group the ticket is shared with; must belong to the ticket client. Null removes it',
+          'contact-group',
+          ['ticket_id']
+        ),
         due_date: isoDateTimeSchema.nullable().optional().describe('Due date'),
         tags: z.array(z.string()).optional().describe('Replaces the ticket\'s real tags (tag_definitions/tag_mappings). Tags not listed are removed; [] clears all tags.'),
         custom_fields: z.record(z.string(), z.unknown()).optional().describe('Custom fields (stored in ticket attributes)'),
@@ -979,6 +993,7 @@ export function registerTicketActions(): void {
         category_id: (current.category_id as string | null) ?? null,
         subcategory_id: (current.subcategory_id as string | null) ?? null,
         location_id: (current.location_id as string | null) ?? null,
+        contact_group_id: (current.contact_group_id as string | null) ?? null,
         due_date: toIsoOrNull(current.due_date),
         tags: input.patch.tags !== undefined
           ? (await TagModel.getTagsByEntity(input.ticket_id, 'ticket', tx.tenantId, tx.trx)).map((t) => String(t.tag_text)).sort((a, b) => a.localeCompare(b))
@@ -1013,6 +1028,7 @@ export function registerTicketActions(): void {
             ...(input.patch.category_id !== undefined ? { category_id: input.patch.category_id } : {}),
             ...(input.patch.subcategory_id !== undefined ? { subcategory_id: input.patch.subcategory_id } : {}),
             ...(input.patch.location_id !== undefined ? { location_id: input.patch.location_id } : {}),
+            ...(input.patch.contact_group_id !== undefined ? { contact_group_id: input.patch.contact_group_id } : {}),
             // The column, not attributes: the UI, SLA, reports and the ticket.due_date trigger read it.
             ...(input.patch.due_date !== undefined ? { due_date: input.patch.due_date } : {}),
             attributes: mergedAttributes,
@@ -1020,7 +1036,7 @@ export function registerTicketActions(): void {
           }) as any,
           tx.tenantId,
           tx.trx,
-          {},
+          { activitySource: TICKET_ACTIVITY_SOURCE.WORKFLOW },
           undefined,
           undefined,
           tx.actorUserId
@@ -1068,6 +1084,7 @@ export function registerTicketActions(): void {
         category_id: (updated.category_id as string | null) ?? null,
         subcategory_id: (updated.subcategory_id as string | null) ?? null,
         location_id: (updated.location_id as string | null) ?? null,
+        contact_group_id: (updated.contact_group_id as string | null) ?? null,
         due_date: toIsoOrNull(updated.due_date),
         tags: input.patch.tags !== undefined
           ? (await TagModel.getTagsByEntity(input.ticket_id, 'ticket', tx.tenantId, tx.trx)).map((t) => String(t.tag_text)).sort((a, b) => a.localeCompare(b))
