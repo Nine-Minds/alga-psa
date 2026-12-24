@@ -850,12 +850,11 @@ export class PaymentService {
 
   private async fencePreProviderExpirationReads(link: IInvoicePaymentLink) {
     return this.knex.transaction(async (trx) => {
+      // The receipt selector checks both optional Checkout identifiers when supplied.
       const expiration = this.unpaidCheckoutExpirationReceipts(link, link.external_link_id)
         .whereRaw("event_data->>? = ?", [PROTECTED_EXPIRATION_SESSION, link.external_link_id])
         .whereRaw("event_data #>> '{data,object,amount_total}' = ?", [String(link.amount)])
-        .whereRaw("upper(event_data #>> '{data,object,currency}') = ?", [link.currency])
-        .whereRaw(`COALESCE(event_data #>> '{data,object,metadata,payment_link_id}',
-          event_data #>> '{data,object,metadata,psa_checkout_reservation}') = ?`, [link.link_id]);
+        .whereRaw("upper(event_data #>> '{data,object,currency}') = ?", [link.currency]);
       // Only an explicit pre-provider reservation is eligible. Older
       // receipts and workers that crossed the I/O boundary remain ambiguous.
       return this.fenceCheckoutReads(this.checkoutReceiptRows(link, link.external_link_id)

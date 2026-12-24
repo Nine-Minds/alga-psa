@@ -1832,7 +1832,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
     describe.each(['legacy', 'tenant'] as const)('signed %s Stripe expiration route', (route) => {
       async function expirationDelivery(
         tenant: string, invoiceId: string, externalLinkId: string, intent: string | null,
-        claim?: { linkId: string; amount: number },
+        claim?: { linkId?: string; amount: number },
       ) {
         vi.stubEnv('EDITION', 'enterprise');
         vi.stubEnv('NEXT_PUBLIC_EDITION', 'enterprise');
@@ -1903,7 +1903,11 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         }
       }
 
-      it.each(['interrupted reservation', 'live read'])('T022 recovers an unused session after a signed %s', async (scenario) => {
+      it.each([
+        { scenario: 'interrupted reservation', includeLinkId: true },
+        { scenario: 'interrupted ordinary Checkout reservation', includeLinkId: false },
+        { scenario: 'live read', includeLinkId: true },
+      ])('T022 recovers an unused session after a signed $scenario', async ({ scenario, includeLinkId }) => {
         const tenant = await createTenant(db, 'T022 unused signed expiration');
         const { remoteConnectionId } = await connectTenant(tenant);
         const { invoiceId } = await seedCreditInvoice(tenant);
@@ -1913,7 +1917,10 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         await db('invoice_payment_links').where({ tenant, link_id: linkId })
           .update({ metadata: { expire_state: 'awaiting_checkout_outcome' } });
 
-        const { deliver } = await expirationDelivery(tenant, invoiceId, externalLinkId, null, { linkId, amount: 45_000 });
+        const metadata = includeLinkId ? { payment_link_id: linkId } : {};
+        const { deliver } = await expirationDelivery(tenant, invoiceId, externalLinkId, null, {
+          linkId: metadata.payment_link_id, amount: 45_000,
+        });
         const { PaymentService } = await import('../../../../ee/server/src/lib/payments/PaymentService');
         const service = await PaymentService.create(tenant);
         const reads = () => db('payment_webhook_events').where({
@@ -1923,7 +1930,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         const unused: PaymentDetails = {
           ...evidence, checkout: {
             ...evidence.checkout!, intentStatus: undefined,
-            metadata: { ...evidence.checkout!.metadata, payment_link_id: linkId },
+            metadata: { ...evidence.checkout!.metadata, ...metadata },
           },
         };
         const sync = async () => {
@@ -1936,7 +1943,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
           expect(directPayment.charge).not.toHaveBeenCalled();
         };
         directPayment.linkStatus.mockResolvedValue(unused);
-        if (scenario === 'interrupted reservation') {
+        if (scenario !== 'live read') {
           const { knex: receiptKnex } = service as unknown as { knex: Knex };
           expect((await interruptStripeCheckoutRead(receiptKnex, deliver)).status).toBe(503);
           expect(await reads()).toMatchObject([{
@@ -1949,6 +1956,19 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
           directPayment.linkStatus.mockResolvedValueOnce({ ...unused, amount: 1 });
           await sync();
           await assertHeld();
+          if (!includeLinkId) {
+            for (const conflictingIds of [
+              { payment_link_id: randomUUID(), psa_checkout_reservation: linkId },
+              { payment_link_id: linkId, psa_checkout_reservation: randomUUID() },
+            ]) {
+              directPayment.linkStatus.mockResolvedValueOnce({
+                ...unused,
+                checkout: { ...unused.checkout!, metadata: { ...unused.checkout!.metadata, ...conflictingIds } },
+              });
+              await sync();
+              await assertHeld();
+            }
+          }
         } else {
           const started = Promise.withResolvers<void>();
           const finish = Promise.withResolvers<PaymentDetails>();
