@@ -498,6 +498,76 @@ function sweep(t, source) {
   return [...stdout.matchAll(/^ {2}L\d+ {2}\[(.*?)\] {2}(.*)$/gm)].map((m) => m[2]).sort();
 }
 
+// Whether CI accepts the component.
+function gate(t, source) {
+  const root = mkdtempSync(join(tmpdir(), 'hardcoded-gate-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const file = join(root, 'Screen.tsx');
+  writeFileSync(file, source);
+  return spawnSync(process.execPath, [SCANNER, `--file=${file}`, '--fail-on-high'], { encoding: 'utf8' }).status;
+}
+
+const wired = (jsx) => `const { t } = useTranslation('common');\nexport const Screen = () => (\n${jsx}\n);`;
+
+for (const [shape, jsx] of [
+  ['page text', '<div>\n  Printer offline\n</div>'],
+  ['a label', '<Input\n  placeholder="Printer name"\n/>'],
+  ['a label with a value in it', '<Input\n  title={`Printer ${name}`}\n/>'],
+  ['page text with a value in it', '<b>\n  {`Printer ${name} is offline`}\n</b>'],
+  ['text after a bullet', '<li>• Printer offline</li>'],
+  ['a label inside rows.push()', '<>{rows.push(<Row title="Printer offline" />)}</>'],
+]) {
+  test(`the gate rejects ${shape} in a component that already translates`, (t) => {
+    assert.equal(gate(t, wired(jsx)), 1);
+  });
+}
+
+test('the gate accepts a component whose text goes through t()', (t) => {
+  assert.equal(gate(t, wired("<Input placeholder={t('printer.name', 'Printer name')} />")), 0);
+});
+
+test('the gate leaves option tables and stored values to the report', (t) => {
+  const source = `const LABELS = { open: 'Printer online' };\n${wired('<b>{LABELS[state]}</b>')}`;
+  assert.deepEqual(sweep(t, source), ['Printer online']);
+  assert.equal(gate(t, source), 0);
+});
+
+for (const [shape, jsx] of [
+  ['on the line above page text', '<div>\n  {/* i18n-literal: product name */}\n  Printer Hub\n</div>'],
+  ['on the line above a label', '<Input\n  // i18n-literal: product name\n  title="Printer Hub"\n/>'],
+  ['on the same line', '<Input\n  title="Printer Hub" // i18n-literal: product name\n/>'],
+]) {
+  test(`an i18n-literal comment ${shape} exempts it`, (t) => {
+    assert.equal(gate(t, wired(jsx)), 0);
+  });
+}
+
+for (const [shape, jsx] of [
+  ['without a reason', '<div>\n  {/* i18n-literal: */}\n  Printer Hub\n</div>'],
+  ['two lines away', '<div>\n  {/* i18n-literal: product name */}\n  <hr />\n  <b>Printer Hub</b>\n</div>'],
+  ['already used by another literal', '<div>\n  {/* i18n-literal: product name */}\n  <Row title="Printer Hub" label="Printer offline" />\n</div>'],
+]) {
+  test(`an i18n-literal comment ${shape} exempts nothing`, (t) => {
+    assert.equal(gate(t, wired(jsx)), 1);
+  });
+}
+
+for (const [shape, source] of [
+  ['a product name on the shared list', wired('<Card title="Datto RMM">Microsoft Entra</Card>')],
+  ['the type of a contract line or a service', wired('<Picker lineType="Fixed" serviceType="Usage" />')],
+  ['the automation label of a ReflectionContainer', wired('<ReflectionContainer id="tickets" label="Ticketing dashboard" />')],
+  ['an intersection type after a generic', `type Props = Array<Pick<Row, 'id'> & Partial<Pick<Row, 'tags'>>>;\n${wired('<b>{x}</b>')}`],
+  ['a generic type alias after a component', `${wired('<b>{x}</b>')}\nfunction f() { return 1; }\ntype RowProps<T> = { row: T };`],
+]) {
+  test(`the sweep ignores ${shape}`, (t) => {
+    assert.deepEqual(sweep(t, source), []);
+  });
+}
+
+test('the sweep still reports copy next to a list name', (t) => {
+  assert.deepEqual(sweep(t, wired('<Card title="Datto RMM is offline" />')), ['Datto RMM is offline']);
+});
+
 for (const [shape, source] of [
   ['an alias from useTranslation', `
     const { t: tCommon, i18n } = useTranslation('common');

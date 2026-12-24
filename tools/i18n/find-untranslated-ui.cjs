@@ -71,6 +71,8 @@
  *   node tools/i18n/find-untranslated-ui.cjs --severity=high     # only "no i18n at all"
  *   node tools/i18n/find-untranslated-ui.cjs --severity=partial  # only the second table
  *   node tools/i18n/find-untranslated-ui.cjs --json        # machine-readable
+ *   node tools/i18n/find-untranslated-ui.cjs --fail-on-high      # the CI gate, see "The gate";
+ *                                                               # add --file=PATH for one file
  */
 
 const fs = require('fs');
@@ -129,35 +131,10 @@ const SKIP_FILE = [
 const args = process.argv.slice(2);
 const showAll = args.includes('--all');
 const asJson = args.includes('--json');
-// CI gate: exit nonzero when a component renders JSX with no i18n wiring at all.
+// CI gate: exit nonzero when a component has no i18n wiring at all, or still
+// holds page text or a label.
 const failOnHigh = args.includes('--fail-on-high');
-const writeUnwiredBaseline = args.includes('--write-unwired-baseline');
 
-// Widening the scan to packages/ surfaced 205 pre-existing unwired components.
-// Gating at zero would block every PR, so the gate ratchets instead: files
-// already on this list are tracked debt, anything new fails. Delete a line when
-// you wire a file up — the gate reports entries that no longer need to be here.
-const UNWIRED_BASELINE = path.join(__dirname, 'unwired-baseline.json');
-const UNWIRED_NOTE = [
-  'TRANSLATION DEBT — a slow burner, not a target to hit in one pass.',
-  'Every file here renders JSX without importing useTranslation or calling t(),',
-  'so its copy is English in every locale. They predate the scan being widened to',
-  'packages/, where most of the product now lives; gating at zero would have',
-  'blocked every PR, so the gate ratchets against this list instead: these are',
-  'known debt, anything new fails.',
-  'Chip away at it — delete a line when you wire a file up, and the gate will',
-  'tell you when an entry no longer belongs here. Do not add to it to make a',
-  'build pass; regenerate deliberately with --write-unwired-baseline.',
-  'packages/client-portal is the place to start: customer-facing, and the',
-  'smallest of the large buckets.',
-].join(' ');
-function loadUnwiredBaseline() {
-  try {
-    return new Set(JSON.parse(fs.readFileSync(UNWIRED_BASELINE, 'utf8')).files);
-  } catch {
-    return new Set();
-  }
-}
 const fileFilter = (args.find((a) => a.startsWith('--file=')) || '').replace('--file=', '');
 const severity = (args.find((a) => a.startsWith('--severity=')) || '').replace('--severity=', '') || 'all';
 if (!['all', 'high', 'partial'].includes(severity)) {
@@ -328,8 +305,15 @@ function unescapeLiteral(raw) {
 
 // Anything outside this set is code: `_`, `=`, `{}`, `<>`, `$`, `@`, `*`, `\`,
 // `|`, `+`, `[]`, backticks. Kept: sentence punctuation, quotes, dashes, `/`,
-// `#`, `%`, `&` (HTML entities).
-const PROSE_CHARSET = /^[\p{L}\p{N} .,!?;:'’‘"“”()&%/#\-–—…°€$£¥]+$/u;
+// `#`, `%`, `&` (HTML entities), and the signs that lead a line (`• Server`,
+// `← Back`) or join two parts of one (`Bundle · {n}`).
+const PROSE_CHARSET = /^[\p{L}\p{N} .,!?;:'’‘"“”()&%/#\-–—…°€$£¥•·→←×✓]+$/u;
+
+// Product, brand and key names read the same in every language. The list is
+// shared with the sentence-case check.
+const NAMES = new Set(
+  JSON.parse(fs.readFileSync(path.join(__dirname, 'sentence-case-names.json'), 'utf8')).names,
+);
 
 const STOPWORDS = new Set(
   ('a an the and or but if then else of to in on at by for with from as is are was were be been ' +
@@ -370,7 +354,7 @@ function proseText(input, opts = {}) {
   if (!PROSE_CHARSET.test(bare)) return null;
   if (!/\p{Ll}/u.test(bare)) return null;                    // ALL-CAPS masks: XXXXXXXX, API, ID
   if ((bare.match(/\p{L}/gu) || []).length < 2) return null;  // single letters / symbols
-  if (TECH_TOKENS.has(bare)) return null;
+  if (TECH_TOKENS.has(bare) || NAMES.has(bare)) return null;
   if (/^#[0-9a-fA-F]{3,8}$/.test(bare)) return null;          // hex color
   if (/^(?:https?:|mailto:|tel:|ftp:|data:|www\.|\/|\.\/|\.\.\/|#\/|@)/i.test(bare)) return null;
   if (/^\d{4}-\d{2}-\d{2}/.test(bare)) return null;           // ISO date
@@ -468,6 +452,7 @@ const DENY_NAME = new Set([
   'enctype', 'charset', 'encoding', 'mimetype', 'contenttype', 'extension', 'ext', 'algorithm',
   'hash', 'protocol', 'host', 'hostname', 'port', 'domain', 'region', 'bucket', 'queue', 'topic',
   'channel', 'stream', 'cron', 'schedule', 'interval', 'unit', 'delimiter', 'separator',
+  'linetype', 'servicetype',
 ]);
 
 function isDeniedName(rawName) {
@@ -510,7 +495,7 @@ function enclosingContext(bare, idx) {
   return { open: '' };
 }
 
-// Is `idx` inside the attribute list of a JSX tag?
+// Is `idx` inside the attribute list of a JSX tag? Gives the tag name.
 function insideJsxTag(bare, idx) {
   let depth = 0;
   const floor = Math.max(0, idx - 4000);
@@ -521,7 +506,7 @@ function insideJsxTag(bare, idx) {
     if (depth > 0) continue;
     if (c === ';') return false;
     if (c === '>') return bare[i - 1] === '=';       // `=>` is not a tag close
-    if (c === '<') return /[A-Za-z/]/.test(bare[i + 1] || '');
+    if (c === '<') return /^\/?[A-Za-z][\w.]*|^\//.exec(bare.slice(i + 1, i + 80))?.[0] ?? false;
   }
   return false;
 }
@@ -671,17 +656,20 @@ function collectTranslators(bare) {
 }
 
 // Returns { kind, detail } for a literal at `start`, or null to suppress it.
-function classifyPosition(bare, start, src, translators) {
+function classifyPosition(bare, start, end, src, translators) {
   const before = bare.slice(Math.max(0, start - 220), start).replace(/\s+$/, '');
   // String bodies are blanked in `bare`, so a quoted key ('client-portal':)
   // has to be read back out of the original source.
   const rawBefore = (src || bare).slice(Math.max(0, start - 220), start).replace(/\s+$/, '');
   const ctx = enclosingContext(bare, start);
 
+  // An attribute is page text whatever call its tag sits in: `rows.push(<Row title="…" />)`.
+  const isAttribute = /=\s*$/.test(before) && Boolean(insideJsxTag(bare, start));
+
   // Walk outward, not just one level: `t('key', { provider: x ? 'Google' : … })`
   // hides the denied `t(` call behind an options object.
   let at = start;
-  for (let level = 0; level < 5; level++) {
+  for (let level = 0; !isAttribute && level < 5; level++) {
     const outer = enclosingContext(bare, at);
     if (!outer.open || outer.index == null) break;
     if (outer.open === '(') {
@@ -724,7 +712,10 @@ function classifyPosition(bare, start, src, translators) {
     const name = m ? m[1] : '';
     if (isDeniedName(name)) return null;
     if (/displayname$/i.test(name.replace(/^.*\./, ''))) return null;
-    return insideJsxTag(bare, start)
+    const tag = insideJsxTag(bare, start);
+    // Its label names the screen for UI automation and is never drawn.
+    if (tag === 'ReflectionContainer' && name === 'label') return null;
+    return tag
       ? { kind: 'jsx-prop', detail: `${name}=` }
       : { kind: 'assign', detail: `${name} =` };
   }
@@ -736,6 +727,14 @@ function classifyPosition(bare, start, src, translators) {
   }
   if (/[,[]\s*$/.test(before) && ctx.open === '[') return { kind: 'array-item', detail: 'array item' };
   if (/\{\s*$/.test(before) && ctx.open === '{') {
+    // `title={`Printer ${name}`}` is an attribute like `title="…"`, and
+    // `<b>{`Printer ${name}`}</b>` is page text.
+    const tag = ctx.propName && insideJsxTag(bare, ctx.index);
+    if (tag === 'ReflectionContainer' && ctx.propName === 'label') return null;
+    if (tag) return { kind: 'jsx-prop', detail: `${ctx.propName}=` };
+    if (/(?:[^=]>|\})$/.test(bare.slice(Math.max(0, ctx.index - 200), ctx.index).trimEnd()) && /^\s*\}/.test(bare.slice(end))) {
+      return { kind: 'jsx-text', detail: 'JSX text node' };
+    }
     return { kind: 'jsx-expr', detail: ctx.propName ? `${ctx.propName}={…}` : 'expression' };
   }
   if (/[+]\s*$/.test(before)) return { kind: 'concat', detail: 'concatenation' };
@@ -797,6 +796,13 @@ function isStatementBetweenBlocks(opener, text, terminator) {
     || /^\s*class\s+[A-Z][a-z]+[A-Z]\w*\s*$/.test(text);
 }
 
+// `Array<Row> & Partial<…>`, `Props> & AutomationProps & {` and
+// `} type RowProps<T>` are type declarations, not text next to a tag.
+function isTypeDeclaration(opener, text) {
+  if (opener === '}') return /^\s*(?:export\s+)?type\s+[A-Z]\w*\s*$/.test(text);
+  return /^\s*&\s*(?:[A-Z][\w.]*\s*&\s*)*(?:Partial|Required|Readonly|Pick|Omit|Record|Exclude|Extract|\w+Props)?\s*$/.test(text);
+}
+
 function hasJsx(src, file) {
   if (!/\.tsx$/.test(file || '')) return false;
   return /<[A-Za-z][\w.]*[\s/>]/.test(src) || /return\s*\(\s*</.test(src);
@@ -834,7 +840,7 @@ function analyze(src) {
   for (const tok of strings) {
     const text = proseText(tok.display);
     if (!text) continue;
-    const pos = classifyPosition(bare, tok.start, src, translators);
+    const pos = classifyPosition(bare, tok.start, tok.end, src, translators);
     if (!pos) continue;
     const kind = tok.kindOfLiteral === 'template' ? `template/${pos.kind}` : pos.kind;
     add(kind, pos.detail, text, tok.start);
@@ -851,12 +857,13 @@ function analyze(src) {
     const closeAt = m.index + m[0].length - 1;
     if (bare[closeAt] === '<' && !opensJsxTag(bare, closeAt)) continue;
     if (isStatementBetweenBlocks(bare[m.index], m[1], bare[closeAt])) continue;
+    if (isTypeDeclaration(bare[m.index], m[1])) continue;
     // Judge the blanked capture, never the raw slice: inside a template literal
     // the chunks are spaces in `bare`, and reading the original text back would
     // resurrect console.warn copy as a "text node".
     const text = proseText(m[1], { jsxText: true });
     if (!text) continue;
-    add('jsx-text', 'JSX text node', text, m.index + 1);
+    add('jsx-text', 'JSX text node', text, m.index + 1 + m[1].search(/\S/));
   }
 
   findings.sort((a, b) => a.line - b.line);
@@ -864,6 +871,34 @@ function analyze(src) {
   const tCalls = (src.match(T_CALL_RE) || []).length;
   const useT = USE_T_RE.test(src);
   return { findings, tCalls, useT };
+}
+
+/* ------------------------------------------------------------------ *
+ * The gate
+ *
+ * Page text and labels must be translated. A literal that has to stay is marked
+ * in the code, on its own line or the line above, with the reason:
+ *
+ *   // i18n-literal: product name
+ *   {/* i18n-literal: product name *\/}
+ *
+ * One comment covers one literal, and a comment without a reason covers none.
+ * ------------------------------------------------------------------ */
+
+const GATED_KINDS = new Set(['jsx-text', 'jsx-prop', 'template/jsx-text', 'template/jsx-prop']);
+const LITERAL_COMMENT_RE = /(?:\/\/|\/\*)\s*i18n-literal\b:?(.*?)(?:\*\/|$)/;
+
+function gatedLiterals(src, findings) {
+  const comments = src.split('\n').flatMap((text, i) => {
+    const m = LITERAL_COMMENT_RE.exec(text);
+    return m ? [{ line: i + 1, reason: m[1].trim(), used: false }] : [];
+  });
+  return findings.filter((finding) => {
+    if (!GATED_KINDS.has(finding.kind)) return false;
+    const comment = comments.find((c) => c.reason && !c.used && (c.line === finding.line || c.line === finding.line - 1));
+    if (comment) comment.used = true;
+    return !comment;
+  });
 }
 
 /* ------------------------------------------------------------------ *
@@ -915,7 +950,10 @@ if (fileFilter) {
     for (const f of items) console.log(`  L${f.line}  [${f.detail}]  ${f.text}`);
     console.log('');
   }
-  process.exit(0);
+  if (!failOnHigh) process.exit(0);
+  const gated = jsx ? gatedLiterals(src, findings) : [];
+  console.log(gated.length > 0 ? `FAILED — ${gated.length} hard-coded page text or label(s)` : 'PASSED');
+  process.exit(gated.length > 0 ? 1 : 0);
 }
 
 const results = [];
@@ -931,6 +969,7 @@ for (const file of allFiles) {
     useT,
     tCalls,
     findings,
+    gated: jsx ? gatedLiterals(src, findings) : [],
     noI18n: jsx && !useT && tCalls === 0,
   });
 }
@@ -944,6 +983,8 @@ const partial = results
     return score(b) - score(a);
   });
 
+const blocking = results.filter((r) => r.noI18n || r.gated.length > 0);
+
 const totalLiterals = results.reduce((n, r) => n + r.findings.length, 0);
 
 if (asJson) {
@@ -954,45 +995,27 @@ if (asJson) {
     high: high.map((r) => ({ file: r.rel, literals: r.findings.length, findings: r.findings })),
     partial: partial.map((r) => ({ file: r.rel, jsx: r.jsx, useT: r.useT, tCalls: r.tCalls, literals: r.findings.length, findings: r.findings })),
   }, null, 2));
-  process.exitCode = failOnHigh && high.length > 0 ? 1 : 0;
+  process.exitCode = failOnHigh && blocking.length > 0 ? 1 : 0;
 } else {
 
-// CI mode. Only the high-severity list is gated: a file that renders JSX with
-// no i18n wiring at all is unambiguous, while the `partial` list carries the
-// residual false positives the legend describes (brand names, enum-ish values,
-// CSS strings) and would make a gate meaningless.
-if (writeUnwiredBaseline) {
-  const files = high.map((r) => r.rel).sort();
-  fs.writeFileSync(UNWIRED_BASELINE, `${JSON.stringify({ note: UNWIRED_NOTE, files }, null, 2)}\n`);
-  console.log(`Wrote ${files.length} file(s) to ${path.relative(REPO, UNWIRED_BASELINE)}`);
-  process.exit(0);
-}
-
+// CI mode. A file with no i18n wiring at all fails, and so does page text or a
+// label left in any component. The other shapes stay a report: option tables,
+// fallbacks and return values also carry stored values and automation labels.
 if (failOnHigh) {
-  const baseline = loadUnwiredBaseline();
-  const fresh = high.filter((r) => !baseline.has(r.rel));
-  const stillListed = new Set(high.map((r) => r.rel));
-  const fixed = [...baseline].filter((f) => !stillListed.has(f)).sort();
+  console.log(`Scanned ${allFiles.length} files across ${ROOTS.length} roots.\n`);
 
-  console.log(`Scanned ${allFiles.length} files across ${ROOTS.length} roots.`);
-  console.log(`${high.length} unwired component(s); ${baseline.size} are known debt on the baseline.\n`);
-
-  if (fixed.length) {
-    console.log(`${fixed.length} baseline entr(y/ies) no longer unwired — drop them with --write-unwired-baseline:`);
-    for (const f of fixed) console.log(`  ${f}`);
-    console.log('');
-  }
-
-  if (fresh.length === 0) {
-    console.log('No newly unwired components.\n\nPASSED');
+  if (blocking.length === 0) {
+    console.log('No page text or label is hard-coded.\n\nPASSED');
     process.exit(0);
   }
 
-  console.log(`${fresh.length} file(s) newly render JSX with no i18n wiring at all:\n`);
-  for (const result of fresh) {
-    console.log(`  ${result.rel} (${result.findings.length} literal(s), first: L${result.findings[0].line} ${result.findings[0].text.slice(0, 80)})`);
+  console.log(`${blocking.length} file(s) hold hard-coded page text or labels:\n`);
+  for (const result of blocking) {
+    console.log(`  ${result.rel}${result.noI18n ? ' (no i18n wiring at all)' : ''}`);
+    for (const f of result.noI18n ? result.findings : result.gated) console.log(`    L${f.line}  [${f.detail}]  ${f.text}`);
   }
-  console.log('\nWire them up, or run --write-unwired-baseline if this is deliberate.\n\nFAILED');
+  console.log('\nMove each text to a translation key. If it must stay as written (a brand or product name),');
+  console.log('add `// i18n-literal: <reason>` on the line above; the reason is required.\n\nFAILED');
   process.exit(1);
 }
 
@@ -1076,7 +1099,7 @@ console.log('\n## Legend\n');
 console.log('- **High severity**: JSX + zero `useTranslation`/`t()`. Ranking by literal count would bury these — a file with one detected literal and no i18n import is worse than one with eight literals and a hundred `t()` calls.');
 console.log('- **flagged shapes**: which heuristics fired — `jsx-text`, `jsx-prop`, `obj-key` (column/option definitions), `ternary`, `fallback`, `return`, `ui-call` (toast/setError/…), `call-arg`, `array-item`, `assign`, `concat`; `template/…` means the value was a backtick string.');
 console.log('- Run with `--file=<partial-path>` (or any path on disk) to see every flagged literal with line numbers.');
-console.log('- `--fail-on-high` exits nonzero when any file renders JSX with no i18n wiring — the CI gate.');
+console.log('- `--fail-on-high` exits nonzero on page text or a label left in any component — the CI gate.');
 console.log('- `--severity=high` shows only the no-i18n section; `--severity=partial` only the second table; `--json` emits the same data machine-readably.');
 console.log('- False positives are possible. Enum-ish values (`{ status: \'Open\' }`), mock/demo data and API constants are the usual ones — the position and prose filters cut most, not all.');
 }
