@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useCallback, useRef } from 'react';
+import { decodeCsvBytes } from '@alga-psa/core/csvFile';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -109,7 +110,7 @@ export function UnifiedCsvTaxImportPanel({ onImportComplete }: UnifiedCsvTaxImpo
       setQbImportResult(null);
       setError(null);
       try {
-        const content = await selectedFile.text();
+        const content = decodeCsvBytes(await selectedFile.arrayBuffer()).text;
         setCsvContent(content);
       } catch (err) {
         setError(t('integrations.csv.taxImport.errors.readFile', { defaultValue: 'Failed to read file' }));
@@ -129,7 +130,7 @@ export function UnifiedCsvTaxImportPanel({ onImportComplete }: UnifiedCsvTaxImpo
       setQbImportResult(null);
       setError(null);
       try {
-        const content = await droppedFile.text();
+        const content = decodeCsvBytes(await droppedFile.arrayBuffer()).text;
         setCsvContent(content);
       } catch (err) {
         setError(t('integrations.csv.taxImport.errors.readFile', { defaultValue: 'Failed to read file' }));
