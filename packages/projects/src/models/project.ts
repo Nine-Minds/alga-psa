@@ -16,7 +16,7 @@ import { tenantDb, withTransaction } from '@alga-psa/db';
 import { coManagedHiddenColumns, coManagedProjectFamilyMask, CO_MANAGED_PROJECT_COLUMNS } from '@alga-psa/co-managed/projectFieldMask';
 import { releaseStagingForProject, releaseStagingForTasks } from '@alga-psa/inventory/lib';
 import { projectInsertWithCompletion, projectUpdateWithCompletion } from '@alga-psa/shared/lib/projects/projectCompletion';
-import { deleteProjectTasks, type ProjectTaskActor } from '@alga-psa/shared/lib/projects/projectTaskWriteCore';
+import { deleteProjectTasks, remapProjectTaskStatuses, updateProjectTask, type ProjectTaskActor } from '@alga-psa/shared/lib/projects/projectTaskWriteCore';
 
 /**
  * Every physical `projects` column a masked row emits. `tenant`, `project_id` (identifiers: hiding one drops the
@@ -1010,50 +1010,38 @@ const ProjectModel = {
     knexOrTrx: Knex | Knex.Transaction,
     tenant: string,
     projectId: string,
-    updates: { phases: Partial<IProjectPhase>[]; tasks: Partial<IProjectTask>[] }
+    updates: { phases: Partial<IProjectPhase>[]; tasks: Partial<IProjectTask>[] },
+    actor: ProjectTaskActor = null,
   ): Promise<void> => {
     if (!tenant) {
       throw new Error('Tenant context is required for updating project structure');
     }
 
-    const isTransaction = (knexOrTrx as any).isTransaction || false;
-    const trx = isTransaction ? (knexOrTrx as Knex.Transaction) : await knexOrTrx.transaction();
-
     try {
-      for (const phase of updates.phases) {
-        if (!phase.phase_id) {
-          throw new Error('Phase ID is required for update');
+      await withTransaction(knexOrTrx, async (trx) => {
+        for (const phase of updates.phases) {
+          if (!phase.phase_id) {
+            throw new Error('Phase ID is required for update');
+          }
+          // Remove wbs_code from updates to prevent override
+          const { wbs_code: _wbs, ...phaseUpdate } = phase as any;
+          await tenantScopedTable(trx, 'project_phases', tenant)
+            .where({ project_id: projectId, phase_id: phase.phase_id })
+            .update({
+              ...phaseUpdate,
+              updated_at: phaseUpdate.updated_at ?? trx.fn.now(),
+            });
         }
-        // Remove wbs_code from updates to prevent override
-        const { wbs_code: _wbs, ...phaseUpdate } = phase as any;
-        await tenantScopedTable(trx, 'project_phases', tenant)
-          .where({ project_id: projectId, phase_id: phase.phase_id })
-          .update({
-            ...phaseUpdate,
-            updated_at: phaseUpdate.updated_at ?? trx.fn.now(),
-          });
-      }
-      for (const task of updates.tasks) {
-        if (!task.task_id) {
-          throw new Error('Task ID is required for update');
+        for (const task of updates.tasks) {
+          if (!task.task_id) {
+            throw new Error('Task ID is required for update');
+          }
+          // Remove wbs_code from updates to prevent override
+          const { task_id: taskId, wbs_code: _wbs, updated_at: _updatedAt, ...patch } = task;
+          await updateProjectTask(trx, tenant, actor, { taskId, patch });
         }
-        // Remove wbs_code from updates to prevent override
-        const { wbs_code: _wbs, ...taskUpdate } = task as any;
-        await tenantScopedTable(trx, 'project_tasks', tenant)
-          .where({ task_id: task.task_id })
-          .update({
-            ...taskUpdate,
-            updated_at: taskUpdate.updated_at ?? trx.fn.now(),
-          });
-      }
-
-      if (!isTransaction) {
-        await trx.commit();
-      }
+      });
     } catch (error) {
-      if (!isTransaction) {
-        await trx.rollback();
-      }
       console.error('Error updating project structure:', error);
       throw error;
     }
@@ -1159,7 +1147,8 @@ const ProjectModel = {
     knexOrTrx: Knex | Knex.Transaction,
     tenant: string,
     projectId: string,
-    phaseId: string
+    phaseId: string,
+    actor: ProjectTaskActor = null,
   ): Promise<IProjectStatusMapping[]> => {
     if (!tenant) {
       throw new Error('Tenant context is required for copying project status mappings to phase');
@@ -1205,11 +1194,7 @@ const ProjectModel = {
       .returning('*')) as unknown as IProjectStatusMapping[];
 
     const oldToNew = buildStatusMappingCloneCorrespondence(defaultMappings, newMappings);
-    for (const [oldId, newId] of oldToNew) {
-      await tenantScopedTable(knexOrTrx, 'project_tasks', tenant)
-        .where({ phase_id: phaseId, project_status_mapping_id: oldId })
-        .update({ project_status_mapping_id: newId });
-    }
+    await withTransaction(knexOrTrx, (trx) => remapProjectTaskStatuses(trx, tenant, actor, { phaseId }, oldToNew));
 
     return newMappings;
   },

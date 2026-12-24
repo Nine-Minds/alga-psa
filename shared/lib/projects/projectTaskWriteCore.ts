@@ -44,9 +44,10 @@ export type ProjectTaskPatch = Partial<Omit<IProjectTask, 'task_id' | 'tenant' |
   due_date?: Date | string | null;
 };
 
-export type NewProjectTask = Omit<ProjectTaskPatch, 'phase_id' | 'actual_hours'> & {
+export type NewProjectTask = Omit<ProjectTaskPatch, 'phase_id' | 'actual_hours' | 'project_status_mapping_id'> & {
   task_name: string;
-  project_status_mapping_id: string;
+  /** Null only where a template is applied to a workspace that has no task statuses at all. */
+  project_status_mapping_id: string | null;
 };
 
 type WriteOptions = {
@@ -54,6 +55,8 @@ type WriteOptions = {
   assignment?: AssignmentNotice;
   /** Skip the human-work guard for assignees the caller did not choose. Default false. */
   skipAssigneeGuard?: boolean;
+  /** Skip the status-in-phase check when a whole column moves, so a task already out of scope cannot block it. */
+  skipStatusCheck?: boolean;
 };
 
 type StatusMapping = ProjectTaskStatusInfo & { projectId: string | null; phaseId: string | null };
@@ -175,7 +178,7 @@ async function endOfColumnKey(
   trx: Knex.Transaction,
   tenant: string,
   phaseId: string,
-  statusMappingId: string,
+  statusMappingId: string | null,
 ): Promise<string | null> {
   const last = await table(trx, tenant, 'project_tasks')
     .where({ phase_id: phaseId, project_status_mapping_id: statusMappingId })
@@ -196,7 +199,7 @@ async function writeTaskRows(
   actor: ProjectTaskActor,
   rows: IProjectTask[],
   patch: object,
-  { assignment = 'publish', skipAssigneeGuard = false }: WriteOptions = {},
+  { assignment = 'publish', skipAssigneeGuard = false, skipStatusCheck = false }: WriteOptions = {},
 ): Promise<IProjectTask[]> {
   const values = normalizePatch(patch);
   const stale = rows.filter((row) =>
@@ -223,7 +226,7 @@ async function writeTaskRows(
   for (const row of stale) {
     if (!projectIds.has(phaseIdAfter(row))) throw new ProjectTaskWriteError('phase_not_found', 'Phase not found');
   }
-  for (const row of moved) {
+  for (const row of skipStatusCheck ? [] : moved) {
     assertStatusFitsPhase(mappings, mappingIdAfter(row), projectIds.get(phaseIdAfter(row))!, phaseIdAfter(row));
   }
 
@@ -270,7 +273,7 @@ export async function createProjectTask(
     await assertHumanWorkAssignee(trx, tenant, [values.assigned_to], { kind: 'project_phase', phaseId });
   }
   const mappings = await loadStatusMappings(trx, tenant, [data.project_status_mapping_id]);
-  assertStatusFitsPhase(mappings, data.project_status_mapping_id, phase.project_id, phaseId);
+  if (data.project_status_mapping_id) assertStatusFitsPhase(mappings, data.project_status_mapping_id, phase.project_id, phaseId);
 
   const now = new Date();
   const row: Record<string, unknown> = {
@@ -512,6 +515,7 @@ export async function remapProjectTaskStatuses(
       actor,
       rows.filter((row) => row.project_status_mapping_id === oldId),
       { project_status_mapping_id: newId },
+      { skipStatusCheck: true },
     );
   }
   return rows.length;

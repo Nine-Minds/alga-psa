@@ -139,11 +139,6 @@ vi.mock('../models/projectTask', () => ({
   default: { addTask: addTaskMock, addTaskResource: addTaskResourceMock },
 }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishWorkflowEvent: publishWorkflowEventMock, publishEvent: vi.fn(async () => undefined), publishNonCatalogWorkflowEvent: vi.fn(async () => undefined), publishStoredWorkflowEvent: vi.fn(async () => undefined), publishBuiltWorkflowPayload: vi.fn(async () => undefined), publishNonCatalogEventByName: vi.fn(async () => undefined), publishUnregisteredEventType: vi.fn(async () => undefined) }));
-vi.mock('@alga-psa/workflow-streams', async (importOriginal) => ({
-  ...((await importOriginal()) as any),
-  buildProjectTaskAssignedPayload: vi.fn(() => ({})),
-  buildProjectTaskCreatedPayload: vi.fn(() => ({})),
-}));
 // The import gates on record-level project read and mutation authorization before it writes.
 vi.mock('@alga-psa/authorization/kernel', () => ({
   BuiltinAuthorizationKernelProvider: class {},
@@ -410,14 +405,13 @@ describe('importPhasesAndTasks row isolation', () => {
     expect(new Set(handles).size).toBe(handles.length);
   });
 
-  it('emits no workflow events for a rolled-back row', async () => {
+  it('leaves the task events to the shared write, attributed to the importing user', async () => {
     await importPhasesAndTasks('project-1', groupedPhases as any);
 
-    // Two created rows, no assignees => two PROJECT_TASK_CREATED events.
-    expect(publishWorkflowEventMock).toHaveBeenCalledTimes(2);
-    expect(
-      publishWorkflowEventMock.mock.calls.every(([event]) => event.eventType === 'PROJECT_TASK_CREATED'),
-    ).toBe(true);
+    // The events themselves, including none for a rolled-back row, are covered
+    // against a database in projectTaskEvents.bulkAndCascade.integration.test.ts.
+    expect(addTaskMock.mock.calls.every((call) => call[4]?.userId === 'user-1')).toBe(true);
+    expect(publishWorkflowEventMock).not.toHaveBeenCalled();
   });
 });
 
