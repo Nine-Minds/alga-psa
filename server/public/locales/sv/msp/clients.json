@@ -1636,6 +1636,8 @@
       "rangeTooLong": "Interaktioner får inte vara längre än 24 timmar.",
       "reflectionLabel": "Snabbregistrering av interaktion",
       "validationIntro": "Rätta följande fel:",
+      "typeRequired": "Välj en interaktionstyp",
+      "titleRequired": "Titel krävs",
       "loadingEditor": "Läser in redigeraren…",
       "dialog": {
         "createTitle": "Lägg till ny interaktion",

@@ -1645,6 +1645,8 @@
       "rangeTooLong": "Interacties mogen niet langer dan 24 uur duren.",
       "reflectionLabel": "Snel interactie toevoegen",
       "validationIntro": "Corrigeer de volgende fouten:",
+      "typeRequired": "Selecteer een interactietype",
+      "titleRequired": "Titel is verplicht",
       "loadingEditor": "Editor laden...",
       "dialog": {
         "createTitle": "Nieuwe interactie toevoegen",

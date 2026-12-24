@@ -1645,6 +1645,8 @@
       "rangeTooLong": "Interactions can't be longer than 24 hours.",
       "reflectionLabel": "Quick add interaction",
       "validationIntro": "Please fix the following errors:",
+      "typeRequired": "Please select an interaction type",
+      "titleRequired": "Title is required",
       "loadingEditor": "Loading editor...",
       "dialog": {
         "createTitle": "Add new interaction",

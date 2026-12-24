@@ -1602,6 +1602,8 @@
       "rangeTooLong": "Le interazioni non possono durare più di 24 ore.",
       "reflectionLabel": "Aggiunta rapida di un'interazione",
       "validationIntro": "Correggi i seguenti errori:",
+      "typeRequired": "Seleziona un tipo di interazione",
+      "titleRequired": "Il titolo è obbligatorio",
       "loadingEditor": "Caricamento dell'editor...",
       "dialog": {
         "createTitle": "Aggiungi nuova interazione",

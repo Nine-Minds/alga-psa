@@ -1645,6 +1645,8 @@
       "rangeTooLong": "Interaksies mag nie langer as 24 uur duur nie.",
       "reflectionLabel": "Voeg interaksie vinnig by",
       "validationIntro": "Stel die volgende foute reg:",
+      "typeRequired": "Kies ’n interaksietipe.",
+      "titleRequired": "’n Titel word vereis.",
       "loadingEditor": "Laai tans die redigeerder...",
       "dialog": {
         "createTitle": "Voeg nuwe interaksie by",

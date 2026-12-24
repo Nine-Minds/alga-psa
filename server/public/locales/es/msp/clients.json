@@ -1602,6 +1602,8 @@
       "rangeTooLong": "Las interacciones no pueden durar más de 24 horas.",
       "reflectionLabel": "Creación rápida de interacción",
       "validationIntro": "Corrija los siguientes errores:",
+      "typeRequired": "Seleccione un tipo de interacción",
+      "titleRequired": "El título es obligatorio",
       "loadingEditor": "Cargando editor...",
       "dialog": {
         "createTitle": "Agregar nueva interacción",
