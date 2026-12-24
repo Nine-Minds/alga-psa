@@ -582,6 +582,8 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     'legacy interrupted webhook lookup then fully paid',
     'creation interrupted lookup then canceled', 'creation interrupted lookup then paid',
     'creation interrupted lookup then fully paid',
+    'signed unpaid expiration lookup then canceled', 'signed unpaid expiration lookup then paid',
+    'signed unpaid expiration lookup then fully paid',
   ])(
     'T022 clears the original email hold after credit recovery (%s)', async (scenario) => {
     const tenant = await createTenant(db, 'T022 Local Reminder');
@@ -594,6 +596,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     const legacyStatus = scenario.startsWith('legacy status first');
     const legacyLookup = scenario.startsWith('legacy interrupted webhook lookup');
     const creationLookup = scenario.startsWith('creation interrupted lookup');
+    const signedLookup = scenario.startsWith('signed unpaid expiration lookup');
     const liveRead = scenario.includes('live Checkout read');
     const conflictingCompletion = scenario.endsWith('conflicting completion');
     const completedUnpaid = scenario.includes('completed unpaid Checkout');
@@ -715,7 +718,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     })]);
     expect((await getMonitoredHistory()).html).toContain(delayText);
 
-    if (legacy || abandonedRead || liveRead || completedUnpaid || interruptedExpiration || beforeExpirationIO || activeDeliveryHold || creationLookup) {
+    if (legacy || abandonedRead || liveRead || completedUnpaid || interruptedExpiration || beforeExpirationIO || activeDeliveryHold || creationLookup || signedLookup) {
       vi.stubEnv('EDITION', 'enterprise');
       try {
         const migration = await import('../../../../ee/server/migrations/20251124120000_create_payment_provider_tables.cjs');
@@ -742,10 +745,10 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
         await db('invoice_payment_links').insert({
           tenant, link_id: linkId, invoice_id: invoiceId, provider_type: 'stripe',
           external_link_id: sessionId, url: 'https://checkout.stripe.com/t022-delivery',
-          status: legacy ? 'cancelled' : 'active',
-          amount: activeDeliveryHold ? 45_000 : abandonedRead || completedUnpaid || interruptedExpiration || legacyStatus ? 50_000 : paid || 50_000, currency: 'USD',
+          status: legacy ? 'cancelled' : signedLookup ? 'expire_pending' : 'active',
+          amount: activeDeliveryHold ? 45_000 : abandonedRead || completedUnpaid || interruptedExpiration || legacyStatus || signedLookup ? 50_000 : paid || 50_000, currency: 'USD',
           expires_at: activeDeliveryHold ? new Date(Date.now() + 3_600_000) : null,
-          metadata: legacy ? { replaced: true } : {},
+          metadata: legacy ? { replaced: true } : signedLookup ? { expire_state: 'awaiting_checkout_outcome' } : {},
         });
         const syncDue = async () => {
           host.clock.advance(60_001);
@@ -783,7 +786,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
             headers: { 'stripe-signature': Stripe.webhooks.generateTestHeaderString({ payload: body, secret }) },
           }), { params: Promise.resolve({ tenantId: tenant }) });
         };
-        if (legacyStatus || legacyLookup || creationLookup) {
+        if (legacyStatus || legacyLookup || creationLookup || signedLookup) {
           featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, true);
           const service = await PaymentService.create(tenant);
           const omitted: PaymentDetails = {
@@ -823,7 +826,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
                 ...session, status: 'complete', payment_intent: intentId,
               });
             } else {
-              await row.update({ credit_recovery_checkout: { session_id: sessionId, payment_intent: null } });
+              if (legacyLookup) await row.update({ credit_recovery_checkout: { session_id: sessionId, payment_intent: null } });
               stripe.lookup.mockResolvedValueOnce(processing);
             }
             await db.raw(`
@@ -867,7 +870,25 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
           await syncDue();
           await expectDelayed();
 
+          if (signedLookup) {
+            expect(await service.processWebhookEvent({
+              eventId: `evt_unrelated_${linkId}`, eventType: 'payment_intent.succeeded', provider: 'stripe',
+              payload: {}, invoiceId: unrelated.invoiceId, paymentIntentId: 'pi_unrelated',
+              amount: 1_000, currency: 'USD', status: 'succeeded',
+            })).toMatchObject({ paymentRecorded: true });
+            await syncDue();
+            await expectDelayed();
+          }
+
           if (paid) {
+            if (signedLookup) {
+              stripe.lookup.mockResolvedValue({
+                ...processing, amount: paid, status: 'succeeded',
+                checkout: { ...processing.checkout!, paymentStatus: 'paid', intentStatus: 'succeeded' },
+              });
+              await syncDue();
+              await expectDelayed();
+            }
             stripe.lookup.mockResolvedValue(omitted);
             const event = {
               eventId: `evt_${intentId}`, eventType: 'payment_intent.succeeded', provider: 'stripe' as const,

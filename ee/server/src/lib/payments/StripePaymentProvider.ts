@@ -491,15 +491,39 @@ export class StripePaymentProvider implements PaymentProvider {
     reconcileOnly = false,
   ): Promise<Stripe.Checkout.Session | null> {
     const stripe = await this.getStripe();
-    const expiresAt = params.expires_at!;
+    const { customer: customerId, expires_at: expiresAt } = params;
+    if (!customerId || typeof expiresAt !== 'number' || !Number.isSafeInteger(expiresAt)) {
+      throw new Error('Stripe Checkout reservation has no customer or fixed expiry');
+    }
     const expiryReached = () => Date.now() >= expiresAt * 1000;
     const lookup = async () => {
-      const customer = await stripe.customers.retrieve(params.customer!);
-      if (customer.deleted) throw new Error('Reserved Checkout customer was deleted');
-      for await (const session of stripe.checkout.sessions.list({ customer: customer.id, limit: 100 })) {
-        if (session.metadata?.psa_checkout_reservation === reservationId) return session;
+      const customer = await stripe.customers.retrieve(customerId);
+      if (customer.deleted || customer.id !== customerId) throw new Error('Reserved Checkout customer could not be verified');
+
+      // Only an explicit terminal page proves absence. An incomplete response
+      // or a cursor that fails to advance must leave the reservation protected.
+      let cursor: string | undefined;
+      let match: Stripe.Checkout.Session | null = null;
+      const cursors = new Set<string>();
+      for (;;) {
+        const page: Stripe.ApiList<Stripe.Checkout.Session> = await stripe.checkout.sessions.list({
+          customer: customerId, limit: 100, ...(cursor ? { starting_after: cursor } : {}),
+        });
+        if (!Array.isArray(page.data) || typeof page.has_more !== 'boolean') {
+          throw new Error('Incomplete Stripe Checkout reservation lookup');
+        }
+        for (const session of page.data) {
+          if (!session?.id) throw new Error('Incomplete Stripe Checkout reservation lookup');
+          if (session.metadata?.psa_checkout_reservation !== reservationId &&
+              session.metadata?.payment_link_id !== reservationId) continue;
+          if (match) throw new Error('Ambiguous Stripe Checkout reservation lookup');
+          match = session;
+        }
+        if (!page.has_more) return match;
+        cursor = page.data.at(-1)?.id;
+        if (!cursor || cursors.has(cursor)) throw new Error('Incomplete Stripe Checkout reservation lookup');
+        cursors.add(cursor);
       }
-      return null;
     };
     if (expiryReached()) return lookup();
     if (reconcileOnly) {
