@@ -28,8 +28,12 @@ describe('ticketReferenceSearch', () => {
     const rows = ['ABC123', 'TICKET-NO-ABC123'];
     expect([...resolveTicketNumberMatches(rows, parseTicketSearchQuery('Ticket No ABC123'))]).toEqual(['ticketnoabc123']);
     expect([...resolveTicketNumberMatches(['ABC123'], parseTicketSearchQuery('Ticket No ABC123'))]).toEqual(['abc123']);
-    for (const query of ['Ticket No. ABC123', 'Ticket Number. ABC123', 'Ticket: ABC123']) {
-      expect([...resolveTicketNumberMatches(rows, parseTicketSearchQuery(query))]).toEqual(['abc123']);
+    for (const [query, literal] of [
+      ['Ticket No. ABC123', 'TICKETNO.ABC123'],
+      ['Ticket Number. ABC123', 'TICKETNUMBER.ABC123'],
+      ['Ticket: ABC123', 'TICKET:ABC123'],
+    ]) {
+      expect([...resolveTicketNumberMatches(['ABC123', literal], parseTicketSearchQuery(query))]).toEqual(['abc123']);
     }
   });
 

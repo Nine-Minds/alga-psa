@@ -56,8 +56,12 @@ describe('buildTicketSearchPredicate', () => {
     const run = (loaded: typeof rows, query: string) => loaded.filter(buildTicketSearchPredicate(query, loaded)).map(({ id }) => id);
     expect(run(rows, 'Ticket No ABC123')).toEqual(['literal']);
     expect(run([rows[0]], 'Ticket No ABC123')).toEqual(['payload']);
-    for (const query of ['Ticket No. ABC123', 'Ticket Number. ABC123', 'Ticket: ABC123']) {
-      expect(run(rows, query)).toEqual(['payload']);
+    for (const [query, number] of [
+      ['Ticket No. ABC123', 'TICKETNO.ABC123'],
+      ['Ticket Number. ABC123', 'TICKETNUMBER.ABC123'],
+      ['Ticket: ABC123', 'TICKET:ABC123'],
+    ]) {
+      expect(run([rows[0], { ...rows[1], ticket_number: number }], query)).toEqual(['payload']);
     }
   });
 
