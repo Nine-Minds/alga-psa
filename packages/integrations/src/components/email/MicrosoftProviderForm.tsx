@@ -173,7 +173,7 @@ export function MicrosoftProviderForm({
     try {
       const result = await getMicrosoftEmailIssuerOptions();
       if (!result.success || !result.issuers) {
-        setIssuerOptionsError(result.error || 'Failed to load Microsoft app options');
+        setIssuerOptionsError(result.error || t('forms.microsoft.issuer.loadFailed', { defaultValue: 'Failed to load Microsoft app options' }));
         return;
       }
       const options = result.issuers;
@@ -206,11 +206,11 @@ export function MicrosoftProviderForm({
       }
       setSelectedIssuer(defaultChoice);
     } catch (e) {
-      setIssuerOptionsError('Failed to load Microsoft app options');
+      setIssuerOptionsError(t('forms.microsoft.issuer.loadFailed', { defaultValue: 'Failed to load Microsoft app options' }));
     } finally {
       setIssuerOptionsLoading(false);
     }
-  }, [provider]);
+  }, [provider, t]);
 
   React.useEffect(() => {
     void loadIssuerOptions();

@@ -447,7 +447,7 @@ const MspClientTickets: React.FC<ClientTicketsProps> = ({
               selectedBoardId={selectedBoard}
               filterState={boardFilterState}
               onFilterStateChange={setBoardFilterState}
-              placeholder="Select board"
+              placeholder={t('common:pickers.selectBoard', 'Select board')}
             />
           )}
 
