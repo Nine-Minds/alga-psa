@@ -857,7 +857,8 @@
       "loadError": "Profil konnte nicht geladen werden",
       "loading": "Profil wird geladen...",
       "avatarDescription": "Dieser Avatar wird dem MSP-Team angezeigt, wenn es Ihre Kontaktinformationen ansieht.",
-      "scimManagedInactive": "Dieser Benutzer ist im verbundenen Verzeichnis inaktiv. Reaktivieren Sie ihn zuerst dort oder heben Sie die SCIM-Verwaltung auf."
+      "scimManagedInactive": "Dieser Benutzer ist im verbundenen Verzeichnis inaktiv. Reaktivieren Sie ihn zuerst dort oder heben Sie die SCIM-Verwaltung auf.",
+      "permissionDenied": "Sie haben keine Berechtigung, dieses Profil zu aktualisieren"
     },
     "imageUpload": {
       "uploadAvatar": "Avatar hochladen",
@@ -976,6 +977,7 @@
       "reportsToCycle": "Dies würde eine zirkuläre Berichtskette erzeugen",
       "createError": "Benutzer konnte nicht erstellt werden",
       "deleteError": "Benutzer konnte nicht gelöscht werden",
+      "updateFailed": "Benutzer konnte nicht aktualisiert werden",
       "reportsTo": "Berichtet an",
       "noManager": "Keine Führungskraft",
       "reportsToHelp": "Eine Führungskraft sieht die Tickets, Geräte und Projekte der ihr unterstellten Personen, wenn ihre Sichtbarkeitsgruppe auf die eigenen Datensätze beschränkt ist.",
@@ -1404,6 +1406,36 @@
     "roles": {
       "lastMspAdmin": "Ein Mandant muss mindestens einen aktiven MSP-Admin-Benutzer behalten.",
       "lastRole": "Ein Benutzer muss mindestens eine Rolle behalten. Weisen Sie zuerst eine andere Rolle zu und entfernen Sie dann diese."
+    },
+    "algapay": {
+      "notEnabled": "AlgaPay ist für dieses Konto nicht aktiviert.",
+      "unauthorized": "Nicht autorisiert",
+      "billingPermissionDenied": "Kein Zugriff auf Abrechnungsdaten",
+      "invalidInput": "Ungültige Anfrage.",
+      "invalidPolicy": "Ungültige Einstellungen für automatische Zahlungen.",
+      "profileAccessDenied": "Sie haben keinen Zugriff auf dieses Abrechnungsprofil.",
+      "unavailable": "AlgaPay ist für dieses Konto derzeit nicht verfügbar.",
+      "remote": "Ihre AlgaPay-Anfrage konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut.",
+      "failed": "Ihre Zahlungsanfrage konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut.",
+      "notConfigured": "AlgaPay ist für diese Installation nicht konfiguriert.",
+      "profileNotFound": "Abrechnungsprofil nicht gefunden.",
+      "directMandateActive": "Dieses Abrechnungsprofil verwendet ein direktes Mandat für automatische Zahlungen. Verwenden Sie weiterhin die vorhandenen Einstellungen für direkte Zahlungen.",
+      "directMandateInUse": "Dieses Abrechnungsprofil verwendet ein direktes Mandat für automatische Zahlungen.",
+      "connectionNotReadyForPayer": "Die AlgaPay-Verbindung ist noch nicht für die Selbstverwaltung durch Zahler bereit.",
+      "noPaymentMethods": "Für diese AlgaPay-Verbindung sind keine Online-Zahlungsmethoden aktiviert.",
+      "autopayNotEnabled": "Automatische Zahlungen über AlgaPay sind für diese Händlerverbindung nicht aktiviert.",
+      "invalidSessionUrl": "AlgaPay hat eine ungültige URL für die gehostete Zahlersitzung zurückgegeben.",
+      "connectionNotReady": "Die AlgaPay-Verbindung ist nicht bereit.",
+      "authorizationMissing": "Für dieses Abrechnungsprofil gibt es keine AlgaPay-Autorisierung.",
+      "invoiceNotFound": "Rechnung nicht gefunden.",
+      "invoiceProfileNotFound": "Für die Rechnung wurde kein Abrechnungsprofil gefunden.",
+      "invoiceProfileAccessDenied": "Sie haben keinen Zugriff auf das Abrechnungsprofil dieser Rechnung.",
+      "invoiceNotApprovable": "Die Rechnung kann nicht für die automatische Zahlung genehmigt werden.",
+      "invoiceNoBalance": "Die Rechnung hat keinen einziehbaren positiven Saldo.",
+      "invoiceNotDelegated": "Die Rechnung ist derzeit nicht an AlgaPay delegiert.",
+      "invoiceAuthorizationRequired": "Um diese Rechnung zu genehmigen, ist eine aktive AlgaPay-Autorisierung für automatische Zahlungen erforderlich.",
+      "invoiceCurrencyMismatch": "Die Rechnungswährung stimmt nicht mit der Währung der Autorisierung für automatische Zahlungen überein.",
+      "capNotApplicable": "Diese Rechnung überschreitet das Genehmigungslimit des Abrechnungsprofils für automatische Zahlungen nicht."
     }
   },
   "reports": {

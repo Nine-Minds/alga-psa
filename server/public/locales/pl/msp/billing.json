@@ -665,7 +665,8 @@
       "otherClientLocations": "Odmowa uprawnień: brak dostępu do lokalizacji innego klienta",
       "clientPortalUnavailable": "Odmowa uprawnień: operacja niedostępna w portalu klienta",
       "resolveCurrency": "Odmowa uprawnień: nie można ustalić waluty rozliczeniowej klienta",
-      "clientBillingAccess": "Odmowa uprawnień: nie masz dostępu do rozliczeń tego klienta."
+      "clientBillingAccess": "Odmowa uprawnień: nie masz dostępu do rozliczeń tego klienta.",
+      "exportExecute": "Odmowa uprawnień: wymagane uprawnienie wykonywania eksportów księgowych"
     },
     "context": {
       "tenantNotFound": "Nie znaleziono organizacji",
@@ -811,6 +812,20 @@
       "itemNotFound": "Ta pozycja już nie istnieje.",
       "alreadyInvoiced": "Ta pozycja została już zafakturowana.",
       "contractLineNotFound": "Ta linia umowy już nie istnieje."
+    },
+    "rateReview": {
+      "previewFailed": "Nie udało się wczytać stawek do przeglądu. Spróbuj ponownie.",
+      "lineNotFound": "Nie znaleziono linii umowy lub jest ona szablonem.",
+      "linePreviewFailed": "Nie udało się sprawdzić stawki linii. Spróbuj ponownie.",
+      "applyFailed": "Nie udało się zastosować przeglądu stawek. Nie wprowadzono żadnych zmian.",
+      "resetFailed": "Nie udało się zresetować stawki linii. Nie wprowadzono żadnych zmian."
+    },
+    "rollout": {
+      "usageFailed": "Nie udało się wczytać informacji o korzystaniu z usługi. Spróbuj ponownie.",
+      "invalidRate": "Nowa stawka musi być kwotą nieujemną.",
+      "serviceNotFound": "Nie znaleziono usługi.",
+      "previewFailed": "Nie udało się wyświetlić podglądu zmiany ceny. Spróbuj ponownie.",
+      "applyFailed": "Nie udało się zapisać zmiany ceny. Nie wprowadzono żadnych zmian."
     }
   },
   "cadenceFrequencyAudit": {
@@ -1049,7 +1064,32 @@
     },
     "errors": {
       "title": "Nie udało się wykonać czynności",
-      "generic": "Nie udało się wykonać czynności AlgaPay. Spróbuj ponownie."
+      "generic": "Nie udało się wykonać czynności AlgaPay. Spróbuj ponownie.",
+      "notEnabled": "Usługa AlgaPay nie jest włączona dla tego konta.",
+      "permissionDenied": "Odmowa uprawnień: wymagany jest dostęp do rozliczeń lub operacji AlgaPay.",
+      "readPermissionDenied": "Odmowa uprawnień: wymagane uprawnienie odczytu faktur lub rozliczeń.",
+      "invalidQuery": "Nieprawidłowe parametry zapytania o operacje.",
+      "invalidInvoice": "Nieprawidłowy identyfikator faktury.",
+      "resolutionNoteRequired": "Podaj notatkę o rozwiązaniu przed rozwiązaniem tej rozbieżności.",
+      "clientScopeDenied": "Odmowa uprawnień: nie masz dostępu do tego klienta.",
+      "discrepancyAccessDenied": "Odmowa uprawnień: nie masz dostępu do tej rozbieżności.",
+      "tenantDiscrepancyAccessDenied": "Odmowa uprawnień: nie masz dostępu do rozbieżności dotyczących całej organizacji.",
+      "resolvePermissionDenied": "Odmowa uprawnień: do rozwiązywania rozbieżności wymagane jest uprawnienie aktualizacji rozliczeń lub zarządzania operacjami AlgaPay.",
+      "discrepancyNotFound": "Nie znaleziono rozbieżności w uzgodnieniu.",
+      "invoiceNotFound": "Nie znaleziono faktury.",
+      "alreadyResolved": "Ta rozbieżność w uzgodnieniu została już rozwiązana.",
+      "resolveFailed": "Nie udało się rozwiązać rozbieżności w uzgodnieniu.",
+      "refundFailed": "Nie udało się dodać zwrotu do kolejki.",
+      "refundPermissionDenied": "Odmowa uprawnień: do wykonywania zwrotów AlgaPay wymagane jest algapay:refund.",
+      "invalidRefundInput": "Podaj prawidłową dodatnią kwotę zwrotu i powód.",
+      "notDelegated": "Ta faktura nie jest delegowana do AlgaPay.",
+      "connectionUnavailable": "Połączenie z AlgaPay jest teraz niedostępne dla zwrotów.",
+      "refundsDisabled": "Zwroty nie są włączone dla tego połączenia sprzedawcy AlgaPay.",
+      "missingRefundGrant": "Połączenie z AlgaPay nie ma uprawnienia refunds:write.",
+      "paymentNotFound": "Na tej fakturze nie znaleziono rozliczonej płatności AlgaPay o tym numerze referencyjnym.",
+      "currencyMismatch": "Waluta płatności nie zgadza się z walutą faktury i wymaga ręcznej weryfikacji.",
+      "openDisputeBlocksRefund": "Nie można zwrócić płatności, gdy trwa otwarty spór.",
+      "refundExceedsRemaining": "Kwota zwrotu przekracza pozostałe saldo możliwe do zwrotu dla tej płatności."
     },
     "alerts": {
       "openReviewQueue": "Otwórz kolejkę weryfikacji",

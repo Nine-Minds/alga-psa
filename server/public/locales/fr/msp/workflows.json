@@ -2154,7 +2154,26 @@
         }
       },
       "functionsHeading": "Fonctions",
-      "transformsPointer": "Pour un traitement de texte plus poussé, ajoutez plutôt une étape Transformer : Tronquer le texte, Composer du texte, Fractionner le texte, Extraction par regex, Remplacement par regex, et plus. Recherchez « text » ou « regex » dans la palette."
+      "transformsPointer": "Pour un traitement de texte plus poussé, ajoutez plutôt une étape Transformer : Tronquer le texte, Composer du texte, Fractionner le texte, Extraction par regex, Remplacement par regex, et plus. Recherchez « text » ou « regex » dans la palette.",
+      "functions": {
+        "nowIso": "Horodatage actuel sous forme de chaîne ISO 8601.",
+        "coalesce": "Premier argument qui n’est ni null ni undefined, sinon null.",
+        "len": "Longueur d’une chaîne ou d’un tableau ; 0 pour toute autre valeur.",
+        "toString": "Forme chaîne de toute valeur ; chaîne vide pour null/undefined.",
+        "append": "Ajoute des valeurs à une liste. Les listes qui ne sont pas des tableaux sont encapsulées ([] pour null/undefined) ; les éléments des tableaux sont ajoutés un par un.",
+        "contains": "Vrai lorsque text contient part (sensible à la casse). Faux si l’un des deux est absent.",
+        "containsCI": "Vrai lorsque text est présent et contient part, sans tenir compte de la casse.",
+        "notContainsCI": "Vrai lorsque text est présent et ne contient pas part, sans tenir compte de la casse.",
+        "startsWith": "Vrai lorsque text commence par prefix (sensible à la casse). Faux si l’un des deux est absent.",
+        "endsWith": "Vrai lorsque text se termine par suffix (sensible à la casse). Faux si l’un des deux est absent.",
+        "notContains": "Vrai sauf si text contient part (sensible à la casse). Vrai si text est absent ou n’est pas une chaîne. Pour une liste, vrai si aucun élément ne contient part.",
+        "notStartsWith": "Vrai sauf si text commence par prefix (sensible à la casse). Vrai si text est absent ou n’est pas une chaîne. Pour une liste, vrai si aucun élément ne commence par prefix.",
+        "notEndsWith": "Vrai sauf si text se termine par suffix (sensible à la casse). Vrai si text est absent ou n’est pas une chaîne. Pour une liste, vrai si aucun élément ne se termine par suffix.",
+        "lower": "Texte en minuscules ; chaîne vide pour null/undefined. À utiliser pour les comparaisons insensibles à la casse.",
+        "upper": "Texte en majuscules ; chaîne vide pour null/undefined.",
+        "truncate": "Texte raccourci à length caractères au maximum, terminé par « ... » (ou la fin de votre choix) s’il a été coupé. Chaîne vide pour null/undefined.",
+        "substring": "Partie du texte à partir de start (0 est le premier caractère ; une valeur négative compte depuis la fin), jusqu’à length caractères. Chaîne vide pour null/undefined."
+      }
     },
     "preview": {
       "title": "Aperçu avec des données d’exemple",

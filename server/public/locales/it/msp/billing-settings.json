@@ -1450,7 +1450,9 @@
       "missingFieldNamed": "Manca un campo obbligatorio dell’aliquota d’imposta: {{field}}.",
       "capInvalid": "Il limite deve essere un intero non negativo rappresentabile esattamente in unità minime.",
       "capCurrencyRequired": "Scegliere una valuta prima di impostare o modificare un limite d’imposta.",
-      "currencyInvalid": "Scegliere una valuta supportata per l’aliquota."
+      "currencyInvalid": "Scegliere una valuta supportata per l’aliquota.",
+      "defaultMutationBlocked": "Questa aliquota d’imposta è quella predefinita del tenant e queste modifiche la renderebbero non valida. Scegliere prima un’altra aliquota predefinita, quindi modificare questa.",
+      "defaultDeleteBlocked": "Questa aliquota d’imposta è quella predefinita del tenant. Scegliere un’altra aliquota predefinita nelle impostazioni di fatturazione prima di eliminarla."
     },
     "tax": {
       "defaultRequiresActiveRate": "Configurare almeno un’aliquota d’imposta attiva prima di creare le impostazioni fiscali predefinite.",
@@ -1463,11 +1465,13 @@
       "duplicate": "Esiste già un record fiscale con questi dati.",
       "notAllowed": "Uno dei valori d’imposta non è consentito. Controllare il modulo e riprovare.",
       "missingField": "Manca un campo obbligatorio d’imposta.",
-      "missingFieldNamed": "Manca un campo obbligatorio d’imposta: {{field}}."
+      "missingFieldNamed": "Manca un campo obbligatorio d’imposta: {{field}}.",
+      "backfillPreviewRequired": "È richiesta l’aliquota d’imposta predefinita mostrata nell’anteprima. Ricaricare l’anteprima e riprovare."
     },
     "taxRegion": {
       "duplicateCode": "Esiste già una regione fiscale con il codice «{{code}}».",
-      "notFoundCode": "Regione fiscale con il codice «{{code}}» non trovata."
+      "notFoundCode": "Regione fiscale con il codice «{{code}}» non trovata.",
+      "defaultRegionBlocked": "Questa regione contiene l’aliquota d’imposta predefinita del tenant. Scegliere un’altra aliquota predefinita prima di disattivare la regione."
     }
   },
   "toast": {

@@ -665,7 +665,8 @@
       "otherClientLocations": "Autorisation refusée : impossible d’accéder aux emplacements d’un autre client",
       "clientPortalUnavailable": "Autorisation refusée : opération non disponible dans le portail client",
       "resolveCurrency": "Autorisation refusée : impossible de déterminer la devise de facturation du client",
-      "clientBillingAccess": "Autorisation refusée : vous n’avez pas accès à la facturation de ce client."
+      "clientBillingAccess": "Autorisation refusée : vous n’avez pas accès à la facturation de ce client.",
+      "exportExecute": "Autorisation refusée : autorisation d’exécution des exports comptables requise"
     },
     "context": {
       "tenantNotFound": "Locataire introuvable",
@@ -811,6 +812,20 @@
       "itemNotFound": "Cet élément n’existe plus.",
       "alreadyInvoiced": "Cet élément a déjà été facturé.",
       "contractLineNotFound": "Cette ligne de contrat n’existe plus."
+    },
+    "rateReview": {
+      "previewFailed": "Impossible de charger les tarifs à examiner. Veuillez réessayer.",
+      "lineNotFound": "Ligne de contrat introuvable ou il s’agit d’un modèle.",
+      "linePreviewFailed": "Impossible de vérifier le tarif de la ligne. Veuillez réessayer.",
+      "applyFailed": "Impossible d’appliquer la révision des tarifs. Aucune modification n’a été effectuée.",
+      "resetFailed": "Impossible de réinitialiser le tarif de la ligne. Aucune modification n’a été effectuée."
+    },
+    "rollout": {
+      "usageFailed": "Impossible de charger l’utilisation du service. Veuillez réessayer.",
+      "invalidRate": "Le nouveau tarif doit être un montant non négatif.",
+      "serviceNotFound": "Service introuvable.",
+      "previewFailed": "Impossible d’afficher l’aperçu du changement de prix. Veuillez réessayer.",
+      "applyFailed": "Impossible d’enregistrer le changement de prix. Aucune modification n’a été effectuée."
     }
   },
   "cadenceFrequencyAudit": {
@@ -1049,7 +1064,32 @@
     },
     "errors": {
       "title": "Impossible de terminer l'action",
-      "generic": "L'action AlgaPay n'a pas pu être terminée. Veuillez réessayer."
+      "generic": "L'action AlgaPay n'a pas pu être terminée. Veuillez réessayer.",
+      "notEnabled": "AlgaPay n’est pas activé pour ce compte.",
+      "permissionDenied": "Autorisation refusée : un accès à la facturation ou aux opérations AlgaPay est requis.",
+      "readPermissionDenied": "Autorisation refusée : autorisation de lecture sur les factures ou la facturation requise.",
+      "invalidQuery": "Paramètres de requête des opérations non valides.",
+      "invalidInvoice": "Identifiant de facture non valide.",
+      "resolutionNoteRequired": "Saisissez une note de résolution avant de résoudre cet écart.",
+      "clientScopeDenied": "Autorisation refusée : vous n’avez pas accès à ce client.",
+      "discrepancyAccessDenied": "Autorisation refusée : vous n’avez pas accès à cet écart.",
+      "tenantDiscrepancyAccessDenied": "Autorisation refusée : vous n’avez pas accès aux écarts de l’ensemble du locataire.",
+      "resolvePermissionDenied": "Autorisation refusée : l’autorisation de mise à jour sur la facturation ou de gestion des opérations AlgaPay est requise pour résoudre les écarts.",
+      "discrepancyNotFound": "Écart de rapprochement introuvable.",
+      "invoiceNotFound": "Facture introuvable.",
+      "alreadyResolved": "Cet écart de rapprochement a déjà été résolu.",
+      "resolveFailed": "Impossible de résoudre l’écart de rapprochement.",
+      "refundFailed": "Le remboursement n’a pas pu être mis en file d’attente.",
+      "refundPermissionDenied": "Autorisation refusée : algapay:refund est requis pour émettre des remboursements AlgaPay.",
+      "invalidRefundInput": "Indiquez un montant de remboursement positif valide et un motif.",
+      "notDelegated": "Cette facture n’est pas déléguée à AlgaPay.",
+      "connectionUnavailable": "La connexion AlgaPay n’est pas disponible pour les remboursements actuellement.",
+      "refundsDisabled": "Les remboursements ne sont pas activés pour cette connexion marchand AlgaPay.",
+      "missingRefundGrant": "La connexion AlgaPay ne dispose pas de l’autorisation refunds:write.",
+      "paymentNotFound": "Aucun paiement AlgaPay réglé correspondant à cette référence n’a été trouvé sur cette facture.",
+      "currencyMismatch": "La devise du paiement ne correspond pas à celle de la facture et nécessite un examen manuel.",
+      "openDisputeBlocksRefund": "Impossible de rembourser un paiement tant qu’un litige est ouvert.",
+      "refundExceedsRemaining": "Le montant du remboursement dépasse le solde remboursable restant de ce paiement."
     },
     "alerts": {
       "openReviewQueue": "Ouvrir la file d’examen",

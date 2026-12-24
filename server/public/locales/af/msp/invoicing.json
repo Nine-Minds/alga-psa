@@ -457,7 +457,12 @@
       "BILLING_PROFILE_MISMATCH": "Die gekose faktureringsprofiel sal heffings uitsluit (aantal: {{count}}). Kies die faktureringsprofiel wat aan hierdie werk toegewys is of kies elke profiel se reëls afsonderlik.",
       "BILLING_PROFILE_NOT_FOUND": "Die gekose faktureringsprofiel is nie vir hierdie kliënt beskikbaar nie. Verfris en probeer weer.",
       "sessionExpired": "U sessie het verval voordat u wysigings gestoor kon word. Die wysigings is nog in hierdie redigeerder, maar is nie gestoor nie. Meld weer op ’n nuwe oortjie aan en probeer dan weer hier stoor.",
-      "saveRefreshFailed": "U wysigings is gestoor, maar die faktuurbladsy kon nie heeltemal verfris word nie. Herlaai die bladsy om die gestoorde faktuur te sien."
+      "saveRefreshFailed": "U wysigings is gestoor, maar die faktuurbladsy kon nie heeltemal verfris word nie. Herlaai die bladsy om die gestoorde faktuur te sien.",
+      "LOCATION_NOT_FOUND": "Die gekose ligging behoort nie aan die kliënt op hierdie faktuur nie.",
+      "TAX_RATE_NOT_FOUND": "Die gekose belastinghantering is nie vir hierdie huurder gevind nie.",
+      "STALE_ADJUSTMENT_REVISION": "Hierdie faktuur het verander sedert dit gelaai is. Herlaai dit voordat u die aanpassings stoor.",
+      "TAX_RATE_COVERAGE_GAP": "Geen aktiewe belastingtarief dek {{startDate}} tot {{endDate}} nie",
+      "TAX_RATE_COVERAGE_GAP_REGION": "Geen aktiewe belastingtarief dek {{startDate}} tot {{endDate}} vir die streek {{region}} nie"
     },
     "warnings": {
       "noBillingEmail": "Hierdie kliënt het geen e-posadres vir fakturering nie. U kan die faktuur genereer, maar dit kan nie per e-pos gestuur of aanlyn betaal word voordat u ’n kontakpersoon vir rekeningadministrasie, die kliënt se e-posadres vir fakturering of ’n e-posadres vir die fakturerings- of verstekligging ingestel het nie."
@@ -764,7 +769,9 @@
       "invoice_linkage_repair": "Herstel nadat die faktuurkoppeling reggestel is",
       "admin_correction": "Administratief reggestel",
       "initial_materialization": "Volgens die bron se frekwensie gegenereer",
-      "backfill_materialization": "Gegenereer toe ontbrekende rekords aangevul is"
+      "backfill_materialization": "Gegenereer toe ontbrekende rekords aangevul is",
+      "hourly_usage_arrears_repair": "Na agterna-fakturering verskuif (uurlikse en verbruiksreëls word agterna gefaktureer)",
+      "stranded_advance_catch_up": "Inhaalperiode vir tyd wat aangeteken is nadat ’n vooruitfaktuur uitgereik is"
     },
     "governanceActions": {
       "view": "bekyk",
@@ -3477,6 +3484,11 @@
         },
         "entryAmount": {
           "hint": "Gefaktureerde bedrag vir die inskrywing"
+        },
+        "itemNameCatalogDescription": {
+          "label": "Itemnaam + katalogusbeskrywing",
+          "header": "Beskrywing",
+          "hint": "Itemnaam bo die katalogusbeskrywing; leë reëls word weggelaat"
         }
       },
       "sourceBinding": {
@@ -3805,7 +3817,9 @@
       "paymentsRecordedIntegration": "Daar is betalings uit u rekeningkundige stelsel ({{sources}}) op hierdie faktuur. Skrap of wysig dié betalings daar. Hulle word dan met die volgende sinchronisasie hier omgekeer. U kan die betalings ook slegs in AlgaPSA omkeer.",
       "paymentsRecordedGateway": "Betalings vir hierdie faktuur is deur ’n betalingsverskaffer ({{sources}}) ontvang. Betaal die bedrae daar terug voordat u die faktuur nietig verklaar.",
       "paymentsRecordedMixed": "Keer die betalings op hierdie faktuur ({{sources}}) om voordat u dit nietig verklaar.",
-      "creditNoteCreditApplied": "Krediet uit hierdie kredietnota is reeds toegepas. Maak die toepassing van die krediet ongedaan voordat u die kredietnota nietig verklaar."
+      "creditNoteCreditApplied": "Krediet uit hierdie kredietnota is reeds toegepas. Maak die toepassing van die krediet ongedaan voordat u die kredietnota nietig verklaar.",
+      "activeAttemptReservation": "’n AlgaPay-invorderingspoging is vir hierdie faktuur aan die gang. Wag totdat die poging voltooi en gerekonsilieer is voordat u die faktuur nietig verklaar.",
+      "remoteAlreadySettled": "Hierdie faktuur is reeds in AlgaPay vereffen. Rekonsilieer die betaling voordat u die faktuur nietig verklaar."
     },
     "reversePayment": {
       "permissionDenied": "Toegang geweier. U het toestemming vir faktuurbetalings nodig om betalings om te keer.",
@@ -3914,5 +3928,36 @@
   "draftInvoicePayments": {
     "amountPaid": "Betalings van altesaam {{amount}} is teen hierdie faktuur aangeteken.",
     "overpaidWarning": "Die totaal op die konsepfaktuur is laer as die bedrag wat reeds betaal is ({{paid}}). As u die faktuur nou finaliseer, sal die kliënt te veel betaal het."
+  },
+  "algapay": {
+    "delegation": {
+      "notEnabled": "AlgaPay is nie vir hierdie rekening geaktiveer nie.",
+      "permissionDenied": "Toegang geweier. U het toestemming nodig om fakture te lees.",
+      "invalidInvoice": "Die faktuur-ID is ongeldig.",
+      "withdrawReasonRequired": "Verskaf ’n rede waarom u hierdie faktuur aan AlgaPay onttrek.",
+      "renewalHoursInvalid": "Die hernuwingsversoek is ongeldig. Standaardinvorderingsmagtiging kan vir 1 tot {{hours}} uur hernu word.",
+      "resolutionNoteRequired": "Verskaf ’n kort nota oor die oplossing voordat u hierdie verskil as gerekonsilieer merk.",
+      "clientScopeDenied": "Toegang geweier. U het nie toegang tot hierdie kliënt nie.",
+      "withdrawPermissionDenied": "Toegang geweier. U het algapay:withdraw nodig om invordering aan AlgaPay te onttrek.",
+      "notFound": "Die faktuur is nie gevind nie.",
+      "notDelegated": "Hierdie faktuur is nie aan AlgaPay gedelegeer nie.",
+      "loadFailed": "Die AlgaPay-delegering kon nie gelaai word nie.",
+      "alreadyWithdrawn": "Hierdie faktuur is reeds aan AlgaPay onttrek.",
+      "alreadyPaid": "Hierdie faktuur is reeds in AlgaPay vereffen en kan nie onttrek word nie.",
+      "activeAttemptReservation": "’n AlgaPay-invorderingspoging is aan die gang. Wag totdat die poging voltooi en gerekonsilieer is voordat u die faktuur onttrek.",
+      "renewPermissionDenied": "Toegang geweier. U het toestemming nodig om fakture by te werk, of algapay:withdraw, voordat u die magtiging kan hernu.",
+      "reconcilePermissionDenied": "Toegang geweier. U het toestemming nodig om fakture by te werk, of algapay:withdraw, voordat u verskille as gerekonsilieer kan merk.",
+      "connectionUnavailable": "Die AlgaPay-verbinding is nie beskikbaar nie of is vanlyn. Herstel die verbinding voordat u die magtiging hernu.",
+      "syncRequired": "Die AlgaPay-verbinding se status moet eers klaar gesinchroniseer en gerekonsilieer wees voordat die magtiging hernu kan word.",
+      "renewalBlocked": "Die AlgaPay-invorderingsmagtiging kan nie nou hernu word nie.",
+      "renewalPaid": "Die AlgaPay-invorderingsmagtiging kan nie hernu word nie, omdat die betalingsversoek reeds betaal is.",
+      "renewalWithdrawn": "Die AlgaPay-invorderingsmagtiging kan nie hernu word nie, omdat die betalingsversoek reeds onttrek is.",
+      "renewalAwaitingPublish": "Die AlgaPay-invorderingsmagtiging kan nie hernu word voordat die aanvanklike publikasie voltooi is nie.",
+      "renewalActiveAttempt": "Die AlgaPay-invorderingsmagtiging kan nie hernu word terwyl ’n invorderingspoging aan die gang is nie.",
+      "renewalOutsidePayment": "Die AlgaPay-invorderingsmagtiging kan nie hernu word voordat die verskil weens die eksterne betaling gerekonsilieer is nie.",
+      "renewalBalancesUnreconciled": "Die AlgaPay-invorderingsmagtiging kan nie hernu word voordat die plaaslike en afgeleë saldo’s gerekonsilieer is nie.",
+      "renewalChangesPending": "Die AlgaPay-invorderingsmagtiging kan nie hernu word terwyl plaaslike veranderinge aan die faktuur nog gesinchroniseer moet word nie.",
+      "renewalBalanceDiffers": "Die AlgaPay-invorderingsmagtiging kan nie hernu word terwyl die hangende saldo van die geldende AlgaPay-saldo verskil nie."
+    }
   }
 }

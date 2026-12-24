@@ -2154,7 +2154,26 @@
         }
       },
       "functionsHeading": "Functies",
-      "transformsPointer": "Voor zwaarder tekstwerk voegt u in plaats daarvan een Transform-stap toe: Tekst afkappen, Tekst samenstellen, Tekst splitsen, Regex-extractie, Regex-vervanging en meer. Zoek in het palet naar \"tekst\" of \"regex\"."
+      "transformsPointer": "Voor zwaarder tekstwerk voegt u in plaats daarvan een Transform-stap toe: Tekst afkappen, Tekst samenstellen, Tekst splitsen, Regex-extractie, Regex-vervanging en meer. Zoek in het palet naar \"tekst\" of \"regex\".",
+      "functions": {
+        "nowIso": "Huidige tijdstempel als ISO 8601-tekenreeks.",
+        "coalesce": "Eerste argument dat niet null of undefined is, anders null.",
+        "len": "Lengte van een tekenreeks of array; 0 voor al het andere.",
+        "toString": "Tekenreeksvorm van elke waarde; lege tekenreeks voor null/undefined.",
+        "append": "Voegt waarden toe aan een lijst. Lijsten die geen array zijn, worden omgezet in een array ([] voor null/undefined); elementen van arrays worden afzonderlijk toegevoegd.",
+        "contains": "Waar als text part bevat (hoofdlettergevoelig). Onwaar als een van beide ontbreekt.",
+        "containsCI": "Waar als text aanwezig is en part bevat, ongeacht hoofdletters.",
+        "notContainsCI": "Waar als text aanwezig is en part niet bevat, ongeacht hoofdletters.",
+        "startsWith": "Waar als text met prefix begint (hoofdlettergevoelig). Onwaar als een van beide ontbreekt.",
+        "endsWith": "Waar als text op suffix eindigt (hoofdlettergevoelig). Onwaar als een van beide ontbreekt.",
+        "notContains": "Waar tenzij text part bevat (hoofdlettergevoelig). Waar als text ontbreekt of geen tekenreeks is. Bij een lijst: waar als geen enkel element part bevat.",
+        "notStartsWith": "Waar tenzij text met prefix begint (hoofdlettergevoelig). Waar als text ontbreekt of geen tekenreeks is. Bij een lijst: waar als geen enkel element met prefix begint.",
+        "notEndsWith": "Waar tenzij text op suffix eindigt (hoofdlettergevoelig). Waar als text ontbreekt of geen tekenreeks is. Bij een lijst: waar als geen enkel element op suffix eindigt.",
+        "lower": "Tekst in kleine letters; lege tekenreeks voor null/undefined. Gebruik dit voor vergelijkingen die niet hoofdlettergevoelig zijn.",
+        "upper": "Tekst in hoofdletters; lege tekenreeks voor null/undefined.",
+        "truncate": "Tekst ingekort tot maximaal length tekens, met ‘...’ (of uw eigen einde) als er is ingekort. Lege tekenreeks voor null/undefined.",
+        "substring": "Deel van de tekst vanaf start (0 is het eerste teken; negatief telt vanaf het einde), maximaal length tekens. Lege tekenreeks voor null/undefined."
+      }
     },
     "preview": {
       "title": "Voorbeeld met voorbeeldgegevens",

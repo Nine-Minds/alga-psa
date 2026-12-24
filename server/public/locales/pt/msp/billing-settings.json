@@ -1450,7 +1450,9 @@
       "missingFieldNamed": "Falta um campo obrigatório da alíquota de imposto: {{field}}.",
       "capInvalid": "O limite deve ser um número inteiro não negativo representável com precisão em unidades mínimas.",
       "capCurrencyRequired": "Escolha uma moeda antes de definir ou alterar um limite de imposto.",
-      "currencyInvalid": "Escolha uma moeda suportada para a taxa."
+      "currencyInvalid": "Escolha uma moeda suportada para a taxa.",
+      "defaultMutationBlocked": "Esta alíquota de imposto é a padrão do tenant e estas alterações a tornariam inválida. Escolha primeiro outra padrão e depois edite esta alíquota.",
+      "defaultDeleteBlocked": "Esta alíquota de imposto é a padrão do tenant. Escolha outra padrão nas configurações de faturamento antes de excluí-la."
     },
     "tax": {
       "defaultRequiresActiveRate": "Configure pelo menos uma alíquota de imposto ativa antes de criar as configurações fiscais padrão.",
@@ -1463,11 +1465,13 @@
       "duplicate": "Já existe um registro fiscal com esses dados.",
       "notAllowed": "Um dos valores de imposto não é permitido. Revise o formulário e tente novamente.",
       "missingField": "Falta um campo obrigatório de imposto.",
-      "missingFieldNamed": "Falta um campo obrigatório de imposto: {{field}}."
+      "missingFieldNamed": "Falta um campo obrigatório de imposto: {{field}}.",
+      "backfillPreviewRequired": "A alíquota de imposto padrão da prévia é obrigatória. Recarregue a prévia e tente novamente."
     },
     "taxRegion": {
       "duplicateCode": "Já existe uma região fiscal com o código \"{{code}}\".",
-      "notFoundCode": "Região fiscal com o código \"{{code}}\" não encontrada."
+      "notFoundCode": "Região fiscal com o código \"{{code}}\" não encontrada.",
+      "defaultRegionBlocked": "Esta região contém a alíquota de imposto padrão do tenant. Escolha outra padrão antes de desativar a região."
     }
   },
   "toast": {

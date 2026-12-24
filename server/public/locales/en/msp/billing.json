@@ -665,7 +665,8 @@
       "otherClientLocations": "Permission denied: cannot access locations for another client",
       "clientPortalUnavailable": "Permission denied: operation not available in client portal",
       "resolveCurrency": "Permission denied: Cannot resolve client billing currency",
-      "clientBillingAccess": "Permission denied: you do not have access to this client’s billing."
+      "clientBillingAccess": "Permission denied: you do not have access to this client’s billing.",
+      "exportExecute": "Permission denied: accounting export execution required"
     },
     "context": {
       "tenantNotFound": "Tenant not found",
@@ -811,6 +812,20 @@
       "itemNotFound": "That item no longer exists.",
       "alreadyInvoiced": "That item has already been invoiced.",
       "contractLineNotFound": "That contract line no longer exists."
+    },
+    "rateReview": {
+      "previewFailed": "Could not load rates for review. Please try again.",
+      "lineNotFound": "Contract line not found or is a template.",
+      "linePreviewFailed": "Could not inspect the line rate. Please try again.",
+      "applyFailed": "Could not apply rate review. No changes were made.",
+      "resetFailed": "Could not reset the line rate. No changes were made."
+    },
+    "rollout": {
+      "usageFailed": "Could not load service usage. Please try again.",
+      "invalidRate": "The new rate must be a non-negative amount.",
+      "serviceNotFound": "Service not found.",
+      "previewFailed": "Could not preview the price change. Please try again.",
+      "applyFailed": "Could not save the price change. No changes were made."
     }
   },
   "cadenceFrequencyAudit": {
@@ -1049,7 +1064,32 @@
     },
     "errors": {
       "title": "Action could not be completed",
-      "generic": "The AlgaPay action could not be completed. Please try again."
+      "generic": "The AlgaPay action could not be completed. Please try again.",
+      "notEnabled": "AlgaPay is not enabled for this account.",
+      "permissionDenied": "Permission denied: billing or AlgaPay operational access is required.",
+      "readPermissionDenied": "Permission denied: invoice or billing read access is required.",
+      "invalidQuery": "Invalid operations query parameters.",
+      "invalidInvoice": "Invalid invoice identifier.",
+      "resolutionNoteRequired": "Provide a resolution note before resolving this discrepancy.",
+      "clientScopeDenied": "Permission denied: you do not have access to this client.",
+      "discrepancyAccessDenied": "Permission denied: you do not have access to this discrepancy.",
+      "tenantDiscrepancyAccessDenied": "Permission denied: you do not have access to tenant-wide discrepancies.",
+      "resolvePermissionDenied": "Permission denied: billing update or AlgaPay operational management permission is required to resolve discrepancies.",
+      "discrepancyNotFound": "Reconciliation discrepancy not found.",
+      "invoiceNotFound": "Invoice not found.",
+      "alreadyResolved": "This reconciliation discrepancy has already been resolved.",
+      "resolveFailed": "Failed to resolve reconciliation discrepancy.",
+      "refundFailed": "Refund could not be queued.",
+      "refundPermissionDenied": "Permission denied: algapay:refund is required to issue AlgaPay refunds.",
+      "invalidRefundInput": "Provide a valid positive refund amount and reason.",
+      "notDelegated": "This invoice is not delegated to AlgaPay.",
+      "connectionUnavailable": "The AlgaPay connection is unavailable for refunds right now.",
+      "refundsDisabled": "Refunds are not enabled for this AlgaPay merchant connection.",
+      "missingRefundGrant": "The AlgaPay connection does not hold the refunds:write grant.",
+      "paymentNotFound": "No settled AlgaPay payment matching that reference was found on this invoice.",
+      "currencyMismatch": "Payment currency does not match the invoice currency and requires manual review.",
+      "openDisputeBlocksRefund": "Cannot refund a payment while an open dispute is active.",
+      "refundExceedsRemaining": "Refund amount exceeds the remaining refundable balance for this payment."
     },
     "alerts": {
       "openReviewQueue": "Open review queue",

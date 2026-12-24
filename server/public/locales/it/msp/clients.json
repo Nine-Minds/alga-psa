@@ -2199,6 +2199,30 @@
     "profileContacts": {
       "duplicateManager": "Un profilo di fatturazione può avere un solo responsabile.",
       "notThisClient": "Uno dei contatti selezionati non appartiene al cliente di questo profilo di fatturazione."
+    },
+    "algapay": {
+      "notEnabled": "AlgaPay non è abilitato per questo account.",
+      "readPermissionDenied": "Autorizzazione negata: impossibile leggere le impostazioni di pagamento automatico AlgaPay",
+      "managePermissionDenied": "Autorizzazione negata: impossibile gestire le impostazioni di pagamento automatico AlgaPay",
+      "invalidInput": "Richiesta non valida.",
+      "invalidPolicy": "Impostazioni di pagamento automatico AlgaPay non valide.",
+      "remote": "AlgaPay non ha potuto completare la richiesta. Riprova.",
+      "failed": "L’azione AlgaPay sul profilo di fatturazione non è riuscita.",
+      "notConfigured": "AlgaPay non è configurato per questa installazione.",
+      "profileNotFound": "Profilo di fatturazione non trovato.",
+      "directMandateActive": "Questo profilo di fatturazione ha un mandato diretto di pagamento automatico attivo.",
+      "connectionNotReady": "La connessione ad AlgaPay non è pronta.",
+      "connectionOtherInstallation": "La connessione ad AlgaPay appartiene a un’altra installazione; completa il trasferimento di installazione autorizzato prima di continuare.",
+      "connectionNeedsRepair": "È necessario riparare lo snapshot della connessione ad AlgaPay prima di avviare sessioni del pagatore.",
+      "noPaymentMethods": "Nessun metodo di pagamento online è abilitato per questa connessione AlgaPay.",
+      "autopayNotEnabled": "Il pagamento automatico AlgaPay non è abilitato per questa connessione.",
+      "customerWriteMissing": "La connessione ad AlgaPay non dispone dell’autorizzazione di scrittura richiesta per i clienti.",
+      "credentialsUnavailable": "Le credenziali della connessione ad AlgaPay non sono disponibili.",
+      "credentialsUnreadable": "Impossibile leggere le credenziali della connessione ad AlgaPay.",
+      "connectionStaleWriter": "La connessione ad AlgaPay è bloccata perché questa installazione non può più scrivervi; completa il trasferimento autorizzato prima di continuare.",
+      "connectionRevoked": "La connessione ad AlgaPay è stata revocata.",
+      "invalidSessionUrl": "AlgaPay ha restituito un URL non valido per la sessione ospitata del pagatore.",
+      "authorizationMissing": "Non esiste alcuna autorizzazione AlgaPay per questo profilo di fatturazione."
     }
   },
   "clientDefaultTimeEntryServiceSettings": {

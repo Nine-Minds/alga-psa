@@ -2032,7 +2032,26 @@
         }
       },
       "functionsHeading": "Funktioner",
-      "transformsPointer": "För mer krävande textbearbetning lägger du i stället till ett Transform-steg: Truncate Text, Compose Text, Split Text, Regex Extract, Regex Replace och fler. Sök efter \"text\" eller \"regex\" i paletten."
+      "transformsPointer": "För mer krävande textbearbetning lägger du i stället till ett Transform-steg: Truncate Text, Compose Text, Split Text, Regex Extract, Regex Replace och fler. Sök efter \"text\" eller \"regex\" i paletten.",
+      "functions": {
+        "nowIso": "Aktuell tidsstämpel som en ISO 8601-sträng.",
+        "coalesce": "Första argumentet som varken är null eller undefined, annars null.",
+        "len": "Längden på en sträng eller matris; 0 för allt annat.",
+        "toString": "Strängform av valfritt värde; tom sträng för null/undefined.",
+        "append": "Lägger till värden i en lista. Listor som inte är matriser omsluts av en matris ([] för null/undefined); matrisers element läggs till ett i taget.",
+        "contains": "Sant när text innehåller part (skiftlägeskänsligt). Falskt när något av dem saknas.",
+        "containsCI": "Sant när text finns och innehåller part, oavsett skiftläge.",
+        "notContainsCI": "Sant när text finns och inte innehåller part, oavsett skiftläge.",
+        "startsWith": "Sant när text börjar med prefix (skiftlägeskänsligt). Falskt när något av dem saknas.",
+        "endsWith": "Sant när text slutar med suffix (skiftlägeskänsligt). Falskt när något av dem saknas.",
+        "notContains": "Sant om inte text innehåller part (skiftlägeskänsligt). Sant när text saknas eller inte är en sträng. För en lista: sant när inget element innehåller part.",
+        "notStartsWith": "Sant om inte text börjar med prefix (skiftlägeskänsligt). Sant när text saknas eller inte är en sträng. För en lista: sant när inget element börjar med prefix.",
+        "notEndsWith": "Sant om inte text slutar med suffix (skiftlägeskänsligt). Sant när text saknas eller inte är en sträng. För en lista: sant när inget element slutar med suffix.",
+        "lower": "Text med gemener; tom sträng för null/undefined. Använd för jämförelser utan hänsyn till skiftläge.",
+        "upper": "Text med versaler; tom sträng för null/undefined.",
+        "truncate": "Text förkortad till högst length tecken, som slutar med ”...” (eller ditt eget slut) när den har kortats. Tom sträng för null/undefined.",
+        "substring": "Del av texten från start (0 är första tecknet; negativa värden räknas från slutet), upp till length tecken. Tom sträng för null/undefined."
+      }
     },
     "preview": {
       "title": "Förhandsgranska med exempeldata",

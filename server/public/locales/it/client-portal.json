@@ -859,7 +859,8 @@
       "loadError": "Impossibile caricare il profilo",
       "loading": "Caricamento profilo...",
       "avatarDescription": "Questo avatar viene mostrato al personale MSP quando consulta le tue informazioni di contatto.",
-      "scimManagedInactive": "Questo utente è inattivo nella directory connessa. Occorre prima riattivarlo in tale directory o scollegare la gestione SCIM."
+      "scimManagedInactive": "Questo utente è inattivo nella directory connessa. Occorre prima riattivarlo in tale directory o scollegare la gestione SCIM.",
+      "permissionDenied": "Non hai l’autorizzazione per aggiornare questo profilo"
     },
     "imageUpload": {
       "uploadAvatar": "Carica avatar",
@@ -978,6 +979,7 @@
       "reportsToCycle": "Questo creerebbe una catena di riporto circolare",
       "createError": "Impossibile creare l'utente",
       "deleteError": "Impossibile eliminare l'utente",
+      "updateFailed": "Impossibile aggiornare l'utente",
       "reportsTo": "Riporta a",
       "noManager": "Nessun responsabile",
       "reportsToHelp": "Un responsabile può vedere i ticket, i dispositivi e i progetti delle persone che riportano a lui, quando il suo gruppo di visibilità è limitato ai propri dati.",
@@ -1408,6 +1410,36 @@
     "roles": {
       "lastMspAdmin": "Un tenant deve mantenere almeno un utente MSP Admin attivo.",
       "lastRole": "Un utente deve mantenere almeno un ruolo. Assegnare prima un altro ruolo, quindi rimuovere questo."
+    },
+    "algapay": {
+      "notEnabled": "AlgaPay non è abilitato per questo account.",
+      "unauthorized": "Non autorizzato",
+      "billingPermissionDenied": "Accesso non autorizzato ai dati di fatturazione",
+      "invalidInput": "Richiesta non valida.",
+      "invalidPolicy": "Impostazioni di pagamento automatico non valide.",
+      "profileAccessDenied": "Non hai accesso a quel profilo di fatturazione.",
+      "unavailable": "AlgaPay non è al momento disponibile per questo account.",
+      "remote": "Non è stato possibile completare la richiesta AlgaPay. Riprova.",
+      "failed": "Non è stato possibile completare la richiesta di pagamento. Riprova.",
+      "notConfigured": "AlgaPay non è configurato per questa installazione.",
+      "profileNotFound": "Profilo di fatturazione non trovato.",
+      "directMandateActive": "Questo profilo di fatturazione utilizza un mandato diretto di pagamento automatico. Continua a usare i controlli di pagamento diretto esistenti.",
+      "directMandateInUse": "Questo profilo di fatturazione utilizza un mandato diretto di pagamento automatico.",
+      "connectionNotReadyForPayer": "La connessione ad AlgaPay non è pronta per il self-service del pagatore.",
+      "noPaymentMethods": "Nessun metodo di pagamento online è abilitato per questa connessione AlgaPay.",
+      "autopayNotEnabled": "Il pagamento automatico AlgaPay non è abilitato per questa connessione esercente.",
+      "invalidSessionUrl": "AlgaPay ha restituito un URL non valido per la sessione ospitata del pagatore.",
+      "connectionNotReady": "La connessione ad AlgaPay non è pronta.",
+      "authorizationMissing": "Non esiste alcuna autorizzazione AlgaPay per questo profilo di fatturazione.",
+      "invoiceNotFound": "Fattura non trovata.",
+      "invoiceProfileNotFound": "Profilo di fatturazione non trovato per la fattura.",
+      "invoiceProfileAccessDenied": "Non hai accesso al profilo di fatturazione di questa fattura.",
+      "invoiceNotApprovable": "La fattura non è idonea all’approvazione del pagamento automatico.",
+      "invoiceNoBalance": "La fattura non ha un saldo positivo da incassare.",
+      "invoiceNotDelegated": "La fattura non è attualmente delegata ad AlgaPay.",
+      "invoiceAuthorizationRequired": "Per approvare questa fattura è richiesta un’autorizzazione al pagamento automatico AlgaPay attiva.",
+      "invoiceCurrencyMismatch": "La valuta della fattura non corrisponde a quella dell’autorizzazione al pagamento automatico.",
+      "capNotApplicable": "Questa fattura non supera il limite di approvazione del pagamento automatico del profilo di fatturazione."
     }
   },
   "reports": {

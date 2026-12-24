@@ -457,7 +457,12 @@
       "BILLING_PROFILE_MISMATCH": "The selected billing profile would exclude {{count}} charge(s). Choose the billing profile assigned to this work, or select each profile’s lines separately.",
       "BILLING_PROFILE_NOT_FOUND": "The selected billing profile is not available for this client. Refresh and try again.",
       "sessionExpired": "Your session expired before this save completed. Your edits remain in this editor and were not saved. Sign in again in a new tab, then retry the save here.",
-      "saveRefreshFailed": "Your changes were saved, but the invoice page could not finish refreshing. Reload to view the saved invoice."
+      "saveRefreshFailed": "Your changes were saved, but the invoice page could not finish refreshing. Reload to view the saved invoice.",
+      "LOCATION_NOT_FOUND": "The selected location does not belong to this invoice's client.",
+      "TAX_RATE_NOT_FOUND": "The selected tax treatment was not found for this tenant.",
+      "STALE_ADJUSTMENT_REVISION": "This invoice changed since it was loaded. Reload it before saving your adjustments.",
+      "TAX_RATE_COVERAGE_GAP": "No active tax rate covers {{startDate}} to {{endDate}}",
+      "TAX_RATE_COVERAGE_GAP_REGION": "No active tax rate covers {{startDate}} to {{endDate}} for region {{region}}"
     },
     "warnings": {
       "noBillingEmail": "This client has no billing email. The invoice can be generated, but it cannot be emailed or paid online until you set a billing contact, a client billing email, or an email on the billing or default location."
@@ -764,7 +769,9 @@
       "invoice_linkage_repair": "Repaired after invoice-linkage correction",
       "admin_correction": "Corrected administratively",
       "initial_materialization": "Generated from source cadence",
-      "backfill_materialization": "Generated during backfill"
+      "backfill_materialization": "Generated during backfill",
+      "hourly_usage_arrears_repair": "Moved to arrears billing (hourly and usage lines bill in arrears)",
+      "stranded_advance_catch_up": "Catch-up for time logged after an advance invoice was issued"
     },
     "governanceActions": {
       "view": "view",
@@ -3477,6 +3484,11 @@
         },
         "entryAmount": {
           "hint": "Billed amount for the entry"
+        },
+        "itemNameCatalogDescription": {
+          "label": "Item name + catalog description",
+          "header": "Description",
+          "hint": "Item name above the catalog description; empty lines collapse"
         }
       },
       "sourceBinding": {
@@ -3805,7 +3817,9 @@
       "paymentsRecordedIntegration": "This invoice has payments from your accounting system ({{sources}}). Delete or edit them there and the next sync will reverse them here, or reverse them in AlgaPSA only.",
       "paymentsRecordedGateway": "This invoice has payments taken through a payment provider ({{sources}}). Refund them there before voiding.",
       "paymentsRecordedMixed": "Unwind the payments on this invoice ({{sources}}) before voiding it.",
-      "creditNoteCreditApplied": "This credit note has applied credit. Unapply the credit before voiding."
+      "creditNoteCreditApplied": "This credit note has applied credit. Unapply the credit before voiding.",
+      "activeAttemptReservation": "This invoice has an active AlgaPay collection attempt in progress. Wait for the attempt to finish and reconcile before voiding.",
+      "remoteAlreadySettled": "This invoice has already been settled in AlgaPay. Reconcile the payment before voiding."
     },
     "reversePayment": {
       "permissionDenied": "Permission denied: reversing invoice payments requires the invoice payment permission.",
@@ -3914,5 +3928,36 @@
   "draftInvoicePayments": {
     "amountPaid": "Payments of {{amount}} are recorded against this invoice.",
     "overpaidWarning": "The draft total is below the amount already paid ({{paid}}). Finalizing will leave this invoice overpaid."
+  },
+  "algapay": {
+    "delegation": {
+      "notEnabled": "AlgaPay is not enabled for this account.",
+      "permissionDenied": "Permission denied: invoice read access is required.",
+      "invalidInvoice": "Invalid invoice identifier.",
+      "withdrawReasonRequired": "Provide a reason to withdraw this invoice from AlgaPay.",
+      "renewalHoursInvalid": "Invalid renewal request. Standard collection authority may be renewed for 1 to {{hours}} hours.",
+      "resolutionNoteRequired": "Provide a brief resolution note before marking this discrepancy reconciled.",
+      "clientScopeDenied": "Permission denied: you do not have access to this client.",
+      "withdrawPermissionDenied": "Permission denied: algapay:withdraw is required to withdraw collection from AlgaPay.",
+      "notFound": "Invoice not found.",
+      "notDelegated": "This invoice is not delegated to AlgaPay.",
+      "loadFailed": "AlgaPay delegation could not be loaded.",
+      "alreadyWithdrawn": "This invoice has already been withdrawn from AlgaPay.",
+      "alreadyPaid": "This invoice has already been settled in AlgaPay and cannot be withdrawn.",
+      "activeAttemptReservation": "An active AlgaPay collection attempt is in progress. Wait for the attempt to finish and reconcile before withdrawing.",
+      "renewPermissionDenied": "Permission denied: invoice update or algapay:withdraw permission is required to renew authority.",
+      "reconcilePermissionDenied": "Permission denied: invoice update or algapay:withdraw permission is required to mark discrepancies reconciled.",
+      "connectionUnavailable": "The AlgaPay connection is unavailable or offline. Restore the connection before renewing authority.",
+      "syncRequired": "AlgaPay connection state must finish syncing and reconciling before renewing authority.",
+      "renewalBlocked": "AlgaPay collection authority cannot be renewed right now.",
+      "renewalPaid": "Cannot renew AlgaPay collection authority when the payment request is already paid.",
+      "renewalWithdrawn": "Cannot renew AlgaPay collection authority when the payment request is already withdrawn.",
+      "renewalAwaitingPublish": "Cannot renew AlgaPay collection authority before initial publication completes.",
+      "renewalActiveAttempt": "Cannot renew AlgaPay collection authority while an active collection attempt reservation is in progress.",
+      "renewalOutsidePayment": "Cannot renew AlgaPay collection authority until the outside payment discrepancy has been reconciled.",
+      "renewalBalancesUnreconciled": "Cannot renew AlgaPay collection authority until local and remote balances are reconciled.",
+      "renewalChangesPending": "Cannot renew AlgaPay collection authority while local invoice changes are still pending sync.",
+      "renewalBalanceDiffers": "Cannot renew AlgaPay collection authority while pending balance differs from the effective AlgaPay balance."
+    }
   }
 }

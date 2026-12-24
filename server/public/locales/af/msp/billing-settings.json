@@ -1450,7 +1450,9 @@
       "missingFieldNamed": "’n Verpligte veld vir die belastingtarief ontbreek: {{field}}.",
       "capInvalid": "Gee die belastingperk in die kleinste eenheid van die geldeenheid aan. Gebruik nul of ’n positiewe heelgetal binne die veilige bereik.",
       "capCurrencyRequired": "Kies ’n geldeenheid vir die tarief voordat u ’n belastingperk instel of verander.",
-      "currencyInvalid": "Kies ’n ondersteunde geldeenheid vir die tarief."
+      "currencyInvalid": "Kies ’n ondersteunde geldeenheid vir die tarief.",
+      "defaultMutationBlocked": "Hierdie belastingtarief is die huurder se verstek en sou deur hierdie veranderinge ongeldig word. Kies eers ’n ander verstek en wysig dan hierdie tarief.",
+      "defaultDeleteBlocked": "Hierdie belastingtarief is die huurder se verstek. Kies ’n ander verstek in die instellings vir rekeningadministrasie voordat u dit skrap."
     },
     "tax": {
       "defaultRequiresActiveRate": "Stel minstens een aktiewe belastingtarief op voordat u verstekbelastinginstellings skep.",
@@ -1463,11 +1465,13 @@
       "duplicate": "’n Belastingrekord met daardie besonderhede bestaan reeds.",
       "notAllowed": "Een van die belastingwaardes word nie toegelaat nie. Gaan die vorm na en probeer weer.",
       "missingField": "’n Verpligte belastingveld ontbreek.",
-      "missingFieldNamed": "’n Verpligte belastingveld ontbreek: {{field}}."
+      "missingFieldNamed": "’n Verpligte belastingveld ontbreek: {{field}}.",
+      "backfillPreviewRequired": "Die verstekbelastingtarief in die voorskou word vereis. Herlaai die voorskou en probeer weer."
     },
     "taxRegion": {
       "duplicateCode": "’n Belastingstreek met die kode “{{code}}” bestaan reeds.",
-      "notFoundCode": "Geen belastingstreek met die kode “{{code}}” is gevind nie."
+      "notFoundCode": "Geen belastingstreek met die kode “{{code}}” is gevind nie.",
+      "defaultRegionBlocked": "Hierdie streek bevat die huurder se verstekbelastingtarief. Kies ’n ander verstek voordat u die streek deaktiveer."
     }
   },
   "toast": {

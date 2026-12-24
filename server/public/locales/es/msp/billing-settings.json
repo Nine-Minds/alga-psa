@@ -1450,7 +1450,9 @@
       "missingFieldNamed": "Falta un campo obligatorio de la tasa de impuesto: {{field}}.",
       "capInvalid": "El límite debe ser un entero no negativo representable con precisión en unidades mínimas.",
       "capCurrencyRequired": "Seleccione una moneda antes de establecer o cambiar un límite de impuesto.",
-      "currencyInvalid": "Seleccione una moneda admitida para la tasa."
+      "currencyInvalid": "Seleccione una moneda admitida para la tasa.",
+      "defaultMutationBlocked": "Esta tasa de impuesto es la predeterminada del inquilino y estos cambios la invalidarían. Elija primero otra predeterminada y luego edite esta tasa.",
+      "defaultDeleteBlocked": "Esta tasa de impuesto es la predeterminada del inquilino. Elija otra predeterminada en la configuración de facturación antes de eliminarla."
     },
     "tax": {
       "defaultRequiresActiveRate": "Configure al menos una tasa de impuesto activa antes de crear los ajustes fiscales predeterminados.",
@@ -1463,11 +1465,13 @@
       "duplicate": "Ya existe un registro fiscal con esos datos.",
       "notAllowed": "Uno de los valores fiscales no está permitido. Revise el formulario e inténtelo de nuevo.",
       "missingField": "Falta un campo obligatorio de impuestos.",
-      "missingFieldNamed": "Falta un campo obligatorio de impuestos: {{field}}."
+      "missingFieldNamed": "Falta un campo obligatorio de impuestos: {{field}}.",
+      "backfillPreviewRequired": "Se requiere la tasa de impuesto predeterminada de la vista previa. Vuelva a cargar la vista previa e inténtelo de nuevo."
     },
     "taxRegion": {
       "duplicateCode": "Ya existe una región fiscal con el código «{{code}}».",
-      "notFoundCode": "No se encontró la región fiscal con el código «{{code}}»."
+      "notFoundCode": "No se encontró la región fiscal con el código «{{code}}».",
+      "defaultRegionBlocked": "Esta región contiene la tasa de impuesto predeterminada del inquilino. Elija otra predeterminada antes de desactivar la región."
     }
   },
   "toast": {

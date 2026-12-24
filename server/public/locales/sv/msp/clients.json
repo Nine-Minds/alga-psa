@@ -2233,6 +2233,30 @@
     "profileContacts": {
       "duplicateManager": "En faktureringsprofil kan bara ha en ansvarig.",
       "notThisClient": "En av de valda kontakterna tillhör inte den kund som faktureringsprofilen hör till."
+    },
+    "algapay": {
+      "notEnabled": "AlgaPay är inte aktiverat för det här kontot.",
+      "readPermissionDenied": "Åtkomst nekad: du kan inte läsa AlgaPay-inställningarna för automatisk betalning",
+      "managePermissionDenied": "Åtkomst nekad: du kan inte hantera AlgaPay-inställningarna för automatisk betalning",
+      "invalidInput": "Ogiltig begäran.",
+      "invalidPolicy": "Ogiltiga AlgaPay-inställningar för automatisk betalning.",
+      "remote": "AlgaPay kunde inte slutföra begäran. Försök igen.",
+      "failed": "AlgaPay-åtgärden för faktureringsprofilen misslyckades.",
+      "notConfigured": "AlgaPay är inte konfigurerat för den här installationen.",
+      "profileNotFound": "Faktureringsprofilen hittades inte.",
+      "directMandateActive": "Den här faktureringsprofilen har ett aktivt direkt medgivande för automatisk betalning.",
+      "connectionNotReady": "Anslutningen till AlgaPay är inte redo.",
+      "connectionOtherInstallation": "AlgaPay-anslutningen tillhör en annan installation. Slutför den auktoriserade installationsöverföringen innan du fortsätter.",
+      "connectionNeedsRepair": "AlgaPay-anslutningens ögonblicksbild måste repareras innan betalarsessioner kan startas.",
+      "noPaymentMethods": "Inga onlinebetalningsmetoder är aktiverade för den här AlgaPay-anslutningen.",
+      "autopayNotEnabled": "Automatisk betalning via AlgaPay är inte aktiverad för den här anslutningen.",
+      "customerWriteMissing": "AlgaPay-anslutningen saknar den behörighet som krävs för att skriva kunduppgifter.",
+      "credentialsUnavailable": "AlgaPay-anslutningens inloggningsuppgifter är inte tillgängliga.",
+      "credentialsUnreadable": "Det gick inte att läsa AlgaPay-anslutningens inloggningsuppgifter.",
+      "connectionStaleWriter": "AlgaPay-anslutningen är spärrad eftersom den här installationen inte längre får skriva till den. Slutför den auktoriserade överföringen innan du fortsätter.",
+      "connectionRevoked": "AlgaPay-anslutningen har återkallats.",
+      "invalidSessionUrl": "AlgaPay returnerade en ogiltig URL för betalarens värdbaserade session.",
+      "authorizationMissing": "Det finns ingen AlgaPay-behörighet för den här faktureringsprofilen."
     }
   },
   "clientDefaultTimeEntryServiceSettings": {

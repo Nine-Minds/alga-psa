@@ -2154,7 +2154,26 @@
         }
       },
       "functionsHeading": "Funktionen",
-      "transformsPointer": "Für aufwendigere Textverarbeitung fügen Sie stattdessen einen Transform-Schritt hinzu: Truncate Text, Compose Text, Split Text, Regex Extract, Regex Replace und mehr. Suchen Sie in der Palette nach „text“ oder „regex“."
+      "transformsPointer": "Für aufwendigere Textverarbeitung fügen Sie stattdessen einen Transform-Schritt hinzu: Truncate Text, Compose Text, Split Text, Regex Extract, Regex Replace und mehr. Suchen Sie in der Palette nach „text“ oder „regex“.",
+      "functions": {
+        "nowIso": "Aktueller Zeitstempel als ISO-8601-Zeichenfolge.",
+        "coalesce": "Erstes Argument, das weder null noch undefined ist, sonst null.",
+        "len": "Länge einer Zeichenfolge oder eines Arrays; 0 für alles andere.",
+        "toString": "Zeichenfolgenform eines beliebigen Werts; leere Zeichenfolge bei null/undefined.",
+        "append": "Hängt Werte an eine Liste an. Listen, die kein Array sind, werden umschlossen ([] bei null/undefined); Array-Werte werden einzeln angefügt.",
+        "contains": "Wahr, wenn text den Wert part enthält (Groß-/Kleinschreibung wird beachtet). Falsch, wenn einer der Werte fehlt.",
+        "containsCI": "Wahr, wenn text vorhanden ist und part enthält, ohne Beachtung der Groß-/Kleinschreibung.",
+        "notContainsCI": "Wahr, wenn text vorhanden ist und part nicht enthält, ohne Beachtung der Groß-/Kleinschreibung.",
+        "startsWith": "Wahr, wenn text mit prefix beginnt (Groß-/Kleinschreibung wird beachtet). Falsch, wenn einer der Werte fehlt.",
+        "endsWith": "Wahr, wenn text mit suffix endet (Groß-/Kleinschreibung wird beachtet). Falsch, wenn einer der Werte fehlt.",
+        "notContains": "Wahr, sofern text den Wert part nicht enthält (Groß-/Kleinschreibung wird beachtet). Wahr, wenn text fehlt oder keine Zeichenfolge ist. Bei einer Liste wahr, wenn kein Element part enthält.",
+        "notStartsWith": "Wahr, sofern text nicht mit prefix beginnt (Groß-/Kleinschreibung wird beachtet). Wahr, wenn text fehlt oder keine Zeichenfolge ist. Bei einer Liste wahr, wenn kein Element mit prefix beginnt.",
+        "notEndsWith": "Wahr, sofern text nicht mit suffix endet (Groß-/Kleinschreibung wird beachtet). Wahr, wenn text fehlt oder keine Zeichenfolge ist. Bei einer Liste wahr, wenn kein Element mit suffix endet.",
+        "lower": "Text in Kleinbuchstaben; leere Zeichenfolge bei null/undefined. Verwenden Sie dies für Vergleiche ohne Beachtung der Groß-/Kleinschreibung.",
+        "upper": "Text in Großbuchstaben; leere Zeichenfolge bei null/undefined.",
+        "truncate": "Text, auf höchstens length Zeichen gekürzt; endet auf „...“ (oder Ihre eigene Endung), wenn er gekürzt wurde. Leere Zeichenfolge bei null/undefined.",
+        "substring": "Teil des Textes ab start (0 ist das erste Zeichen; negative Werte zählen vom Ende), höchstens length Zeichen. Leere Zeichenfolge bei null/undefined."
+      }
     },
     "preview": {
       "title": "Vorschau mit Beispieldaten",

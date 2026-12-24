@@ -763,6 +763,7 @@
     "videoUnsupported": "Formato de vídeo ({{mimeType}}) não suportado para reprodução no navegador",
     "videoTagUnsupported": "Seu navegador não suporta a tag de vídeo.",
     "unnamed": "Sem título",
+    "untitledDocument": "Documento sem título",
     "videoDownloadInfo": "O vídeo será baixado e poderá ser reproduzido com o player de vídeo padrão do seu sistema",
     "previewUnavailableNoId": "Visualização não disponível (sem identificador)",
     "previewLoadFailed": "Falha ao carregar a visualização",

@@ -477,7 +477,12 @@
       "BILLING_PROFILE_NOT_FOUND": "Wybrany profil rozliczeniowy nie jest dostępny dla tego klienta. Odśwież stronę i spróbuj ponownie.",
       "sessionExpired": "Sesja wygasła. Twoje zmiany nadal są tutaj, ale nie zostały zapisane. Zaloguj się ponownie w nowej karcie, a następnie ponów zapis.",
       "saveRefreshFailed": "Zmiany zostały zapisane, ale strona faktury nie odświeżyła się w pełni. Odśwież stronę, aby wyświetlić zapisaną fakturę.",
-      "BILLING_PROFILE_MISMATCH": "Wybrany profil rozliczeniowy spowodowałby pominięcie opłat. Liczba opłat: {{count}}. Wybierz profil rozliczeniowy przypisany do tych prac lub wybierz pozycje każdego profilu osobno."
+      "BILLING_PROFILE_MISMATCH": "Wybrany profil rozliczeniowy spowodowałby pominięcie opłat. Liczba opłat: {{count}}. Wybierz profil rozliczeniowy przypisany do tych prac lub wybierz pozycje każdego profilu osobno.",
+      "LOCATION_NOT_FOUND": "Wybrana lokalizacja nie należy do klienta tej faktury.",
+      "TAX_RATE_NOT_FOUND": "Nie znaleziono wybranego sposobu opodatkowania dla tej organizacji.",
+      "STALE_ADJUSTMENT_REVISION": "Ta faktura zmieniła się od czasu wczytania. Wczytaj ją ponownie przed zapisaniem korekt.",
+      "TAX_RATE_COVERAGE_GAP": "Żadna aktywna stawka podatku nie obejmuje okresu od {{startDate}} do {{endDate}}",
+      "TAX_RATE_COVERAGE_GAP_REGION": "Żadna aktywna stawka podatku nie obejmuje okresu od {{startDate}} do {{endDate}} dla regionu {{region}}"
     },
     "warnings": {
       "noBillingEmail": "Ten klient nie ma adresu e-mail do rozliczeń. Fakturę można wygenerować, ale nie będzie można jej wysłać e-mailem ani opłacić online, dopóki nie ustawisz kontaktu rozliczeniowego, adresu e-mail do rozliczeń klienta lub adresu e-mail w lokalizacji rozliczeniowej lub domyślnej."
@@ -794,7 +799,9 @@
       "invoice_linkage_repair": "Naprawiony po korekcie powiązania faktury",
       "admin_correction": "Poprawione administracyjnie",
       "initial_materialization": "Wygenerowano na podstawie rytmu źródłowego",
-      "backfill_materialization": "Wygenerowane podczas uzupełniania"
+      "backfill_materialization": "Wygenerowane podczas uzupełniania",
+      "hourly_usage_arrears_repair": "Przeniesiono na rozliczanie z dołu (linie godzinowe i oparte na zużyciu są rozliczane z dołu)",
+      "stranded_advance_catch_up": "Wyrównanie za czas zarejestrowany po wystawieniu faktury z góry"
     },
     "governanceActions": {
       "view": "pogląd",
@@ -3533,6 +3540,11 @@
         },
         "entryAmount": {
           "hint": "Rozliczona kwota dla wpisu"
+        },
+        "itemNameCatalogDescription": {
+          "label": "Nazwa pozycji + opis z katalogu",
+          "header": "Opis",
+          "hint": "Nazwa pozycji nad opisem z katalogu; puste wiersze są pomijane"
         }
       },
       "sourceBinding": {
@@ -3861,7 +3873,9 @@
       "paymentsRecordedIntegration": "Ta faktura ma płatności z Twojego systemu księgowego ({{sources}}). Usuń je lub edytuj tam, a następna synchronizacja wycofa je tutaj, albo wycofaj je tylko w AlgaPSA.",
       "paymentsRecordedGateway": "Ta faktura ma płatności pobrane przez dostawcę płatności ({{sources}}). Zwróć je tam przed anulowaniem.",
       "paymentsRecordedMixed": "Wycofaj płatności na tej fakturze ({{sources}}) przed jej anulowaniem.",
-      "creditNoteCreditApplied": "Ta nota kredytowa ma zastosowany kredyt. Cofnij zastosowanie kredytu przed anulowaniem."
+      "creditNoteCreditApplied": "Ta nota kredytowa ma zastosowany kredyt. Cofnij zastosowanie kredytu przed anulowaniem.",
+      "activeAttemptReservation": "Dla tej faktury trwa próba pobrania płatności przez AlgaPay. Przed anulowaniem poczekaj na jej zakończenie i uzgodnienie.",
+      "remoteAlreadySettled": "Ta faktura została już rozliczona w AlgaPay. Uzgodnij płatność przed anulowaniem."
     },
     "reversePayment": {
       "permissionDenied": "Brak uprawnień: wycofywanie płatności faktur wymaga uprawnienia do płatności faktur.",
@@ -3970,5 +3984,36 @@
   "draftInvoicePayments": {
     "amountPaid": "Dla tej faktury zarejestrowano płatności na kwotę {{amount}}.",
     "overpaidWarning": "Suma wersji roboczej jest niższa niż kwota już zapłacona ({{paid}}). Sfinalizowanie spowoduje nadpłatę tej faktury."
+  },
+  "algapay": {
+    "delegation": {
+      "notEnabled": "Usługa AlgaPay nie jest włączona dla tego konta.",
+      "permissionDenied": "Odmowa uprawnień: wymagane uprawnienie odczytu faktur.",
+      "invalidInvoice": "Nieprawidłowy identyfikator faktury.",
+      "withdrawReasonRequired": "Podaj powód wycofania tej faktury z AlgaPay.",
+      "renewalHoursInvalid": "Nieprawidłowe żądanie odnowienia. Standardowe upoważnienie do inkasa można odnowić na okres od 1 do {{hours}} godz.",
+      "resolutionNoteRequired": "Podaj krótką notatkę o rozwiązaniu przed oznaczeniem tej rozbieżności jako uzgodnionej.",
+      "clientScopeDenied": "Odmowa uprawnień: nie masz dostępu do tego klienta.",
+      "withdrawPermissionDenied": "Odmowa uprawnień: do wycofania inkasa z AlgaPay wymagane jest algapay:withdraw.",
+      "notFound": "Nie znaleziono faktury.",
+      "notDelegated": "Ta faktura nie jest delegowana do AlgaPay.",
+      "loadFailed": "Nie udało się wczytać delegacji AlgaPay.",
+      "alreadyWithdrawn": "Ta faktura została już wycofana z AlgaPay.",
+      "alreadyPaid": "Ta faktura została już rozliczona w AlgaPay i nie można jej wycofać.",
+      "activeAttemptReservation": "Trwa próba pobrania płatności przez AlgaPay. Przed wycofaniem poczekaj na jej zakończenie i uzgodnienie.",
+      "renewPermissionDenied": "Odmowa uprawnień: do odnowienia upoważnienia wymagane jest uprawnienie aktualizacji faktur lub algapay:withdraw.",
+      "reconcilePermissionDenied": "Odmowa uprawnień: do oznaczania rozbieżności jako uzgodnionych wymagane jest uprawnienie aktualizacji faktur lub algapay:withdraw.",
+      "connectionUnavailable": "Połączenie z AlgaPay jest niedostępne lub offline. Przywróć je przed odnowieniem upoważnienia.",
+      "syncRequired": "Stan połączenia z AlgaPay musi zostać w pełni zsynchronizowany i uzgodniony przed odnowieniem upoważnienia.",
+      "renewalBlocked": "Upoważnienia do inkasa AlgaPay nie można teraz odnowić.",
+      "renewalPaid": "Nie można odnowić upoważnienia do inkasa AlgaPay, ponieważ żądanie płatności zostało już opłacone.",
+      "renewalWithdrawn": "Nie można odnowić upoważnienia do inkasa AlgaPay, ponieważ żądanie płatności zostało już wycofane.",
+      "renewalAwaitingPublish": "Nie można odnowić upoważnienia do inkasa AlgaPay przed zakończeniem pierwszej publikacji.",
+      "renewalActiveAttempt": "Nie można odnowić upoważnienia do inkasa AlgaPay, dopóki trwa próba pobrania płatności.",
+      "renewalOutsidePayment": "Nie można odnowić upoważnienia do inkasa AlgaPay, dopóki rozbieżność dotycząca płatności zewnętrznej nie zostanie uzgodniona.",
+      "renewalBalancesUnreconciled": "Nie można odnowić upoważnienia do inkasa AlgaPay, dopóki salda lokalne i zdalne nie zostaną uzgodnione.",
+      "renewalChangesPending": "Nie można odnowić upoważnienia do inkasa AlgaPay, dopóki lokalne zmiany faktury oczekują na synchronizację.",
+      "renewalBalanceDiffers": "Nie można odnowić upoważnienia do inkasa AlgaPay, dopóki saldo oczekujące różni się od obowiązującego salda AlgaPay."
+    }
   }
 }

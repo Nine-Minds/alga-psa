@@ -705,6 +705,7 @@
     "videoUnsupported": "Formato de video ({{mimeType}}) no compatible para la reproducción en el navegador",
     "videoTagUnsupported": "Su navegador no admite la etiqueta de video.",
     "unnamed": "Sin título",
+    "untitledDocument": "Documento sin título",
     "videoDownloadInfo": "El video se descargará y podrá reproducirse con el reproductor predeterminado de su sistema.",
     "previewUnavailableNoId": "Vista previa no disponible (sin identificador)",
     "previewLoadFailed": "No se pudo cargar la vista previa",

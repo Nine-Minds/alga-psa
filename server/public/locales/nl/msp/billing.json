@@ -665,7 +665,8 @@
       "otherClientLocations": "Toestemming geweigerd: locaties van een andere klant zijn niet toegankelijk",
       "clientPortalUnavailable": "Toestemming geweigerd: bewerking niet beschikbaar in het klantenportaal",
       "resolveCurrency": "Toestemming geweigerd: de factuurvaluta van de klant kan niet worden bepaald",
-      "clientBillingAccess": "Toestemming geweigerd: u hebt geen toegang tot de facturatie van deze klant."
+      "clientBillingAccess": "Toestemming geweigerd: u hebt geen toegang tot de facturatie van deze klant.",
+      "exportExecute": "Toestemming geweigerd: rechten voor het uitvoeren van boekhoudexports vereist"
     },
     "context": {
       "tenantNotFound": "Tenant niet gevonden",
@@ -811,6 +812,20 @@
       "itemNotFound": "Dat item bestaat niet meer.",
       "alreadyInvoiced": "Dat item is al gefactureerd.",
       "contractLineNotFound": "Die contractregel bestaat niet meer."
+    },
+    "rateReview": {
+      "previewFailed": "De tarieven konden niet worden geladen voor beoordeling. Probeer het opnieuw.",
+      "lineNotFound": "Contractregel niet gevonden of het is een sjabloon.",
+      "linePreviewFailed": "Het tarief van de regel kon niet worden gecontroleerd. Probeer het opnieuw.",
+      "applyFailed": "De tariefbeoordeling kon niet worden toegepast. Er zijn geen wijzigingen aangebracht.",
+      "resetFailed": "Het tarief van de regel kon niet worden hersteld. Er zijn geen wijzigingen aangebracht."
+    },
+    "rollout": {
+      "usageFailed": "Het servicegebruik kon niet worden geladen. Probeer het opnieuw.",
+      "invalidRate": "Het nieuwe tarief mag niet negatief zijn.",
+      "serviceNotFound": "Service niet gevonden.",
+      "previewFailed": "Er kon geen voorbeeld van de prijswijziging worden weergegeven. Probeer het opnieuw.",
+      "applyFailed": "De prijswijziging kon niet worden opgeslagen. Er zijn geen wijzigingen aangebracht."
     }
   },
   "cadenceFrequencyAudit": {
@@ -1049,7 +1064,32 @@
     },
     "errors": {
       "title": "Actie kon niet worden voltooid",
-      "generic": "De AlgaPay-actie kon niet worden voltooid. Probeer het opnieuw."
+      "generic": "De AlgaPay-actie kon niet worden voltooid. Probeer het opnieuw.",
+      "notEnabled": "AlgaPay is niet ingeschakeld voor dit account.",
+      "permissionDenied": "Toestemming geweigerd: toegang tot facturatie of AlgaPay-beheer vereist.",
+      "readPermissionDenied": "Toestemming geweigerd: leesrechten voor facturen of facturatie vereist.",
+      "invalidQuery": "Ongeldige queryparameters voor bewerkingen.",
+      "invalidInvoice": "Ongeldige factuur-ID.",
+      "resolutionNoteRequired": "Voer een oplossingsnotitie in voordat u dit verschil oplost.",
+      "clientScopeDenied": "Toestemming geweigerd: u hebt geen toegang tot deze klant.",
+      "discrepancyAccessDenied": "Toestemming geweigerd: u hebt geen toegang tot dit verschil.",
+      "tenantDiscrepancyAccessDenied": "Toestemming geweigerd: u hebt geen toegang tot verschillen voor de hele tenant.",
+      "resolvePermissionDenied": "Toestemming geweigerd: bijwerkrechten voor facturatie of rechten voor AlgaPay-beheer zijn vereist om verschillen op te lossen.",
+      "discrepancyNotFound": "Afstemmingsverschil niet gevonden.",
+      "invoiceNotFound": "Factuur niet gevonden.",
+      "alreadyResolved": "Dit afstemmingsverschil is al opgelost.",
+      "resolveFailed": "Het afstemmingsverschil kon niet worden opgelost.",
+      "refundFailed": "De terugbetaling kon niet in de wachtrij worden geplaatst.",
+      "refundPermissionDenied": "Toestemming geweigerd: algapay:refund is vereist om AlgaPay-terugbetalingen uit te voeren.",
+      "invalidRefundInput": "Voer een geldig positief terugbetalingsbedrag en een reden in.",
+      "notDelegated": "Deze factuur is niet aan AlgaPay gedelegeerd.",
+      "connectionUnavailable": "De AlgaPay-verbinding is momenteel niet beschikbaar voor terugbetalingen.",
+      "refundsDisabled": "Terugbetalingen zijn niet ingeschakeld voor deze AlgaPay-handelaarsverbinding.",
+      "missingRefundGrant": "De AlgaPay-verbinding heeft niet het recht refunds:write.",
+      "paymentNotFound": "Er is op deze factuur geen afgewikkelde AlgaPay-betaling met die referentie gevonden.",
+      "currencyMismatch": "De valuta van de betaling komt niet overeen met die van de factuur en vereist handmatige controle.",
+      "openDisputeBlocksRefund": "Een betaling kan niet worden terugbetaald zolang er een geschil openstaat.",
+      "refundExceedsRemaining": "Het terugbetalingsbedrag overschrijdt het resterende terugbetaalbare saldo van deze betaling."
     },
     "alerts": {
       "openReviewQueue": "Beoordelingswachtrij openen",

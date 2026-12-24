@@ -2261,6 +2261,30 @@
     "profileContacts": {
       "duplicateManager": "Profil rozliczeniowy może mieć tylko jednego kierownika.",
       "notThisClient": "Jeden z wybranych kontaktów nie należy do klienta tego profilu rozliczeniowego."
+    },
+    "algapay": {
+      "notEnabled": "Usługa AlgaPay nie jest włączona dla tego konta.",
+      "readPermissionDenied": "Odmowa uprawnień: nie można odczytać ustawień płatności automatycznej AlgaPay",
+      "managePermissionDenied": "Odmowa uprawnień: nie można zarządzać ustawieniami płatności automatycznej AlgaPay",
+      "invalidInput": "Nieprawidłowe żądanie.",
+      "invalidPolicy": "Nieprawidłowe ustawienia płatności automatycznej AlgaPay.",
+      "remote": "Usługa AlgaPay nie mogła zrealizować żądania. Spróbuj ponownie.",
+      "failed": "Czynność AlgaPay dotycząca profilu rozliczeniowego nie powiodła się.",
+      "notConfigured": "Usługa AlgaPay nie jest skonfigurowana dla tej instalacji.",
+      "profileNotFound": "Nie znaleziono profilu rozliczeniowego.",
+      "directMandateActive": "Ten profil rozliczeniowy ma aktywną bezpośrednią zgodę na płatność automatyczną.",
+      "connectionNotReady": "Połączenie z AlgaPay nie jest gotowe.",
+      "connectionOtherInstallation": "Połączenie z AlgaPay należy do innej instalacji. Przed kontynuowaniem dokończ autoryzowany transfer instalacji.",
+      "connectionNeedsRepair": "Przed rozpoczęciem sesji płatnika trzeba naprawić migawkę połączenia z AlgaPay.",
+      "noPaymentMethods": "Dla tego połączenia z AlgaPay nie włączono żadnych metod płatności online.",
+      "autopayNotEnabled": "Płatność automatyczna AlgaPay nie jest włączona dla tego połączenia.",
+      "customerWriteMissing": "Połączenie z AlgaPay nie ma wymaganego uprawnienia zapisu klientów.",
+      "credentialsUnavailable": "Dane uwierzytelniające połączenia z AlgaPay są niedostępne.",
+      "credentialsUnreadable": "Nie udało się odczytać danych uwierzytelniających połączenia z AlgaPay.",
+      "connectionStaleWriter": "Połączenie z AlgaPay jest zablokowane, ponieważ ta instalacja nie może już w nim zapisywać. Przed kontynuowaniem dokończ autoryzowany transfer.",
+      "connectionRevoked": "Połączenie z AlgaPay zostało cofnięte.",
+      "invalidSessionUrl": "AlgaPay zwrócił nieprawidłowy adres URL hostowanej sesji płatnika.",
+      "authorizationMissing": "Dla tego profilu rozliczeniowego nie istnieje autoryzacja AlgaPay."
     }
   },
   "clientDefaultTimeEntryServiceSettings": {

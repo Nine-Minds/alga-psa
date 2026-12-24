@@ -665,7 +665,8 @@
       "otherClientLocations": "Permissão negada: não é possível acessar os locais de outro cliente",
       "clientPortalUnavailable": "Permissão negada: operação não disponível no portal do cliente",
       "resolveCurrency": "Permissão negada: não é possível determinar a moeda de faturamento do cliente",
-      "clientBillingAccess": "Permissão negada: você não tem acesso ao faturamento deste cliente."
+      "clientBillingAccess": "Permissão negada: você não tem acesso ao faturamento deste cliente.",
+      "exportExecute": "Permissão negada: é necessária permissão de execução de exportações contábeis"
     },
     "context": {
       "tenantNotFound": "Tenant não encontrado",
@@ -811,6 +812,20 @@
       "itemNotFound": "Esse item não existe mais.",
       "alreadyInvoiced": "Esse item já foi faturado.",
       "contractLineNotFound": "Essa linha de contrato não existe mais."
+    },
+    "rateReview": {
+      "previewFailed": "Não foi possível carregar as tarifas para revisão. Tente novamente.",
+      "lineNotFound": "Linha de contrato não encontrada ou é um modelo.",
+      "linePreviewFailed": "Não foi possível verificar a tarifa da linha. Tente novamente.",
+      "applyFailed": "Não foi possível aplicar a revisão de tarifas. Nenhuma alteração foi feita.",
+      "resetFailed": "Não foi possível redefinir a tarifa da linha. Nenhuma alteração foi feita."
+    },
+    "rollout": {
+      "usageFailed": "Não foi possível carregar o uso do serviço. Tente novamente.",
+      "invalidRate": "A nova tarifa deve ser um valor não negativo.",
+      "serviceNotFound": "Serviço não encontrado.",
+      "previewFailed": "Não foi possível visualizar a prévia da alteração de preço. Tente novamente.",
+      "applyFailed": "Não foi possível salvar a alteração de preço. Nenhuma alteração foi feita."
     }
   },
   "cadenceFrequencyAudit": {
@@ -1049,7 +1064,32 @@
     },
     "errors": {
       "title": "Não foi possível concluir a ação",
-      "generic": "Não foi possível concluir a ação do AlgaPay. Tente novamente."
+      "generic": "Não foi possível concluir a ação do AlgaPay. Tente novamente.",
+      "notEnabled": "O AlgaPay não está habilitado para esta conta.",
+      "permissionDenied": "Permissão negada: é necessário acesso ao faturamento ou às operações do AlgaPay.",
+      "readPermissionDenied": "Permissão negada: é necessária permissão de leitura de faturas ou de faturamento.",
+      "invalidQuery": "Parâmetros de consulta de operações inválidos.",
+      "invalidInvoice": "Identificador de fatura inválido.",
+      "resolutionNoteRequired": "Informe uma nota de resolução antes de resolver esta divergência.",
+      "clientScopeDenied": "Permissão negada: você não tem acesso a este cliente.",
+      "discrepancyAccessDenied": "Permissão negada: você não tem acesso a esta divergência.",
+      "tenantDiscrepancyAccessDenied": "Permissão negada: você não tem acesso às divergências de todo o tenant.",
+      "resolvePermissionDenied": "Permissão negada: é necessária permissão de atualização de faturamento ou de gerenciamento das operações do AlgaPay para resolver divergências.",
+      "discrepancyNotFound": "Divergência de conciliação não encontrada.",
+      "invoiceNotFound": "Fatura não encontrada.",
+      "alreadyResolved": "Esta divergência de conciliação já foi resolvida.",
+      "resolveFailed": "Não foi possível resolver a divergência de conciliação.",
+      "refundFailed": "Não foi possível colocar o reembolso na fila.",
+      "refundPermissionDenied": "Permissão negada: algapay:refund é necessário para emitir reembolsos do AlgaPay.",
+      "invalidRefundInput": "Informe um valor de reembolso positivo válido e um motivo.",
+      "notDelegated": "Esta fatura não está delegada ao AlgaPay.",
+      "connectionUnavailable": "A conexão com o AlgaPay não está disponível para reembolsos no momento.",
+      "refundsDisabled": "Os reembolsos não estão habilitados para esta conexão de comerciante AlgaPay.",
+      "missingRefundGrant": "A conexão com o AlgaPay não tem a permissão refunds:write.",
+      "paymentNotFound": "Nenhum pagamento AlgaPay liquidado com essa referência foi encontrado nesta fatura.",
+      "currencyMismatch": "A moeda do pagamento não corresponde à moeda da fatura e requer revisão manual.",
+      "openDisputeBlocksRefund": "Não é possível reembolsar um pagamento enquanto houver uma contestação aberta.",
+      "refundExceedsRemaining": "O valor do reembolso excede o saldo reembolsável restante deste pagamento."
     },
     "alerts": {
       "openReviewQueue": "Abrir fila de revisão",

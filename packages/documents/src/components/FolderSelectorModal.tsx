@@ -316,7 +316,7 @@ export default function FolderSelectorModal({
                 onClick={handleCancelNewFolder}
                 disabled={creatingFolder}
               >
-                {tCommon('cancel', 'Cancel')}
+                {tCommon('actions.cancel', 'Cancel')}
               </Button>
               <Button
                 id="create-folder-btn"

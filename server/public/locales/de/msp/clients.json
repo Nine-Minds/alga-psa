@@ -2242,6 +2242,30 @@
     "profileContacts": {
       "duplicateManager": "Ein Abrechnungsprofil kann nur eine Leitung haben.",
       "notThisClient": "Einer der ausgewählten Kontakte gehört nicht zum Kunden dieses Abrechnungsprofils."
+    },
+    "algapay": {
+      "notEnabled": "AlgaPay ist für dieses Konto nicht aktiviert.",
+      "readPermissionDenied": "Berechtigung verweigert: AlgaPay-Einstellungen für automatische Zahlungen können nicht gelesen werden",
+      "managePermissionDenied": "Berechtigung verweigert: AlgaPay-Einstellungen für automatische Zahlungen können nicht verwaltet werden",
+      "invalidInput": "Ungültige Anfrage.",
+      "invalidPolicy": "Ungültige AlgaPay-Einstellungen für automatische Zahlungen.",
+      "remote": "AlgaPay konnte die Anfrage nicht abschließen. Bitte versuchen Sie es erneut.",
+      "failed": "Die AlgaPay-Aktion für das Abrechnungsprofil ist fehlgeschlagen.",
+      "notConfigured": "AlgaPay ist für diese Installation nicht konfiguriert.",
+      "profileNotFound": "Abrechnungsprofil nicht gefunden.",
+      "directMandateActive": "Dieses Abrechnungsprofil hat ein aktives direktes Mandat für automatische Zahlungen.",
+      "connectionNotReady": "Die AlgaPay-Verbindung ist nicht bereit.",
+      "connectionOtherInstallation": "Die AlgaPay-Verbindung gehört zu einer anderen Installation. Schließen Sie die autorisierte Installationsübertragung ab, bevor Sie fortfahren.",
+      "connectionNeedsRepair": "Der Snapshot der AlgaPay-Verbindung muss repariert werden, bevor Zahlersitzungen gestartet werden können.",
+      "noPaymentMethods": "Für diese AlgaPay-Verbindung sind keine Online-Zahlungsmethoden aktiviert.",
+      "autopayNotEnabled": "Automatische Zahlungen über AlgaPay sind für diese Verbindung nicht aktiviert.",
+      "customerWriteMissing": "Der AlgaPay-Verbindung fehlt die erforderliche Schreibberechtigung für Kunden.",
+      "credentialsUnavailable": "Die Zugangsdaten der AlgaPay-Verbindung sind nicht verfügbar.",
+      "credentialsUnreadable": "Die Zugangsdaten der AlgaPay-Verbindung konnten nicht gelesen werden.",
+      "connectionStaleWriter": "Die AlgaPay-Verbindung ist gesperrt, weil diese Installation nicht mehr schreiben darf. Schließen Sie die autorisierte Übertragung ab, bevor Sie fortfahren.",
+      "connectionRevoked": "Die AlgaPay-Verbindung wurde widerrufen.",
+      "invalidSessionUrl": "AlgaPay hat eine ungültige URL für die gehostete Zahlersitzung zurückgegeben.",
+      "authorizationMissing": "Für dieses Abrechnungsprofil gibt es keine AlgaPay-Autorisierung."
     }
   },
   "mergeClients": {

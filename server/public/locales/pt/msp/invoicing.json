@@ -457,7 +457,12 @@
       "BILLING_PROFILE_NOT_FOUND": "O perfil de faturação selecionado não está disponível para este cliente. Atualize a página e tente novamente.",
       "sessionExpired": "Sua sessão expirou. Suas alterações continuam aqui, mas não foram salvas. Entre novamente em uma nova guia e tente salvar outra vez.",
       "saveRefreshFailed": "Suas alterações foram salvas, mas a página da fatura não foi atualizada por completo. Recarregue a página para ver a fatura salva.",
-      "BILLING_PROFILE_MISMATCH": "O perfil de faturamento selecionado excluiria cobranças. Quantidade: {{count}}. Escolha o perfil de faturamento atribuído a este trabalho ou selecione as linhas de cada perfil separadamente."
+      "BILLING_PROFILE_MISMATCH": "O perfil de faturamento selecionado excluiria cobranças. Quantidade: {{count}}. Escolha o perfil de faturamento atribuído a este trabalho ou selecione as linhas de cada perfil separadamente.",
+      "LOCATION_NOT_FOUND": "O local selecionado não pertence ao cliente desta fatura.",
+      "TAX_RATE_NOT_FOUND": "O tratamento fiscal selecionado não foi encontrado para este tenant.",
+      "STALE_ADJUSTMENT_REVISION": "Esta fatura foi alterada desde que foi carregada. Recarregue-a antes de salvar os ajustes.",
+      "TAX_RATE_COVERAGE_GAP": "Nenhuma alíquota de imposto ativa cobre o período de {{startDate}} a {{endDate}}",
+      "TAX_RATE_COVERAGE_GAP_REGION": "Nenhuma alíquota de imposto ativa cobre o período de {{startDate}} a {{endDate}} na região {{region}}"
     },
     "warnings": {
       "noBillingEmail": "Este cliente não tem e-mail de cobrança. A fatura pode ser gerada, mas não poderá ser enviada por e-mail nem paga online até que você defina um contato de cobrança, um e-mail de cobrança do cliente ou um e-mail no local de cobrança ou padrão."
@@ -764,7 +769,9 @@
       "invoice_linkage_repair": "Reparado após correção de vinculação de fatura",
       "admin_correction": "Corrigido administrativamente",
       "initial_materialization": "Gerado a partir da cadência de origem",
-      "backfill_materialization": "Gerado durante o preenchimento"
+      "backfill_materialization": "Gerado durante o preenchimento",
+      "hourly_usage_arrears_repair": "Movido para faturamento postecipado (linhas por hora e por uso são faturadas após o período)",
+      "stranded_advance_catch_up": "Acerto do tempo registrado após a emissão de uma fatura antecipada"
     },
     "governanceActions": {
       "view": "visualizar",
@@ -3477,6 +3484,11 @@
         },
         "entryAmount": {
           "hint": "Valor faturado do lançamento"
+        },
+        "itemNameCatalogDescription": {
+          "label": "Nome do item + descrição do catálogo",
+          "header": "Descrição",
+          "hint": "Nome do item acima da descrição do catálogo; linhas vazias são omitidas"
         }
       },
       "sourceBinding": {
@@ -3805,7 +3817,9 @@
       "paymentsRecordedIntegration": "Esta fatura tem pagamentos do seu sistema contábil ({{sources}}). Exclua-os ou edite-os lá e a próxima sincronização os reverterá aqui, ou reverta-os somente no AlgaPSA.",
       "paymentsRecordedGateway": "Esta fatura tem pagamentos recebidos por um provedor de pagamentos ({{sources}}). Reembolse-os lá antes de anular.",
       "paymentsRecordedMixed": "Reverta os pagamentos desta fatura ({{sources}}) antes de anulá-la.",
-      "creditNoteCreditApplied": "Esta nota de crédito tem crédito aplicado. Remova a aplicação do crédito antes de anular."
+      "creditNoteCreditApplied": "Esta nota de crédito tem crédito aplicado. Remova a aplicação do crédito antes de anular.",
+      "activeAttemptReservation": "Esta fatura tem uma tentativa de cobrança do AlgaPay em andamento. Aguarde a conclusão e a conciliação da tentativa antes de anulá-la.",
+      "remoteAlreadySettled": "Esta fatura já foi liquidada no AlgaPay. Concilie o pagamento antes de anulá-la."
     },
     "reversePayment": {
       "permissionDenied": "Permissão negada: reverter pagamentos de faturas exige a permissão de pagamento de faturas.",
@@ -3914,5 +3928,36 @@
   "draftInvoicePayments": {
     "amountPaid": "Há pagamentos de {{amount}} registrados nesta fatura.",
     "overpaidWarning": "O total do rascunho é inferior ao valor já pago ({{paid}}). Ao finalizar, a fatura ficará com pagamento excedente."
+  },
+  "algapay": {
+    "delegation": {
+      "notEnabled": "O AlgaPay não está habilitado para esta conta.",
+      "permissionDenied": "Permissão negada: é necessária permissão de leitura de faturas.",
+      "invalidInvoice": "Identificador de fatura inválido.",
+      "withdrawReasonRequired": "Informe um motivo para retirar esta fatura do AlgaPay.",
+      "renewalHoursInvalid": "Solicitação de renovação inválida. A autorização de cobrança padrão pode ser renovada por 1 a {{hours}} horas.",
+      "resolutionNoteRequired": "Informe uma breve nota de resolução antes de marcar esta divergência como conciliada.",
+      "clientScopeDenied": "Permissão negada: você não tem acesso a este cliente.",
+      "withdrawPermissionDenied": "Permissão negada: algapay:withdraw é necessário para retirar a cobrança do AlgaPay.",
+      "notFound": "Fatura não encontrada.",
+      "notDelegated": "Esta fatura não está delegada ao AlgaPay.",
+      "loadFailed": "Não foi possível carregar a delegação do AlgaPay.",
+      "alreadyWithdrawn": "Esta fatura já foi retirada do AlgaPay.",
+      "alreadyPaid": "Esta fatura já foi liquidada no AlgaPay e não pode ser retirada.",
+      "activeAttemptReservation": "Há uma tentativa de cobrança do AlgaPay em andamento. Aguarde a conclusão e a conciliação da tentativa antes de retirar a fatura.",
+      "renewPermissionDenied": "Permissão negada: é necessária permissão de atualização de faturas ou algapay:withdraw para renovar a autorização.",
+      "reconcilePermissionDenied": "Permissão negada: é necessária permissão de atualização de faturas ou algapay:withdraw para marcar divergências como conciliadas.",
+      "connectionUnavailable": "A conexão com o AlgaPay está indisponível ou offline. Restaure-a antes de renovar a autorização.",
+      "syncRequired": "O estado da conexão com o AlgaPay precisa concluir a sincronização e a conciliação antes da renovação da autorização.",
+      "renewalBlocked": "A autorização de cobrança do AlgaPay não pode ser renovada no momento.",
+      "renewalPaid": "Não é possível renovar a autorização de cobrança do AlgaPay porque a solicitação de pagamento já foi paga.",
+      "renewalWithdrawn": "Não é possível renovar a autorização de cobrança do AlgaPay porque a solicitação de pagamento já foi retirada.",
+      "renewalAwaitingPublish": "Não é possível renovar a autorização de cobrança do AlgaPay antes da conclusão da publicação inicial.",
+      "renewalActiveAttempt": "Não é possível renovar a autorização de cobrança do AlgaPay enquanto houver uma tentativa de cobrança em andamento.",
+      "renewalOutsidePayment": "Não é possível renovar a autorização de cobrança do AlgaPay até que a divergência do pagamento externo seja conciliada.",
+      "renewalBalancesUnreconciled": "Não é possível renovar a autorização de cobrança do AlgaPay até que os saldos locais e remotos sejam conciliados.",
+      "renewalChangesPending": "Não é possível renovar a autorização de cobrança do AlgaPay enquanto houver alterações locais da fatura pendentes de sincronização.",
+      "renewalBalanceDiffers": "Não é possível renovar a autorização de cobrança do AlgaPay enquanto o saldo pendente for diferente do saldo efetivo no AlgaPay."
+    }
   }
 }

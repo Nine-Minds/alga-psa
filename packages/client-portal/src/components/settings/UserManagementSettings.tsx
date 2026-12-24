@@ -294,7 +294,7 @@ export function UserManagementSettings() {
         if (!result.success) {
           setError(
             tProfile("clientSettings.users.updateFailed", {
-              defaultValue: result.error,
+              defaultValue: "Failed to update user",
             }),
           );
           return;

@@ -2242,6 +2242,30 @@
     "profileContacts": {
       "duplicateManager": "Een facturatieprofiel kan maar één beheerder hebben.",
       "notThisClient": "Een van de geselecteerde contactpersonen hoort niet bij de klant van dit facturatieprofiel."
+    },
+    "algapay": {
+      "notEnabled": "AlgaPay is niet ingeschakeld voor dit account.",
+      "readPermissionDenied": "Toestemming geweigerd: AlgaPay-instellingen voor automatische betaling kunnen niet worden gelezen",
+      "managePermissionDenied": "Toestemming geweigerd: AlgaPay-instellingen voor automatische betaling kunnen niet worden beheerd",
+      "invalidInput": "Ongeldig verzoek.",
+      "invalidPolicy": "Ongeldige AlgaPay-instellingen voor automatische betaling.",
+      "remote": "AlgaPay kon het verzoek niet voltooien. Probeer het opnieuw.",
+      "failed": "De AlgaPay-actie voor het facturatieprofiel is mislukt.",
+      "notConfigured": "AlgaPay is niet geconfigureerd voor deze installatie.",
+      "profileNotFound": "Facturatieprofiel niet gevonden.",
+      "directMandateActive": "Dit facturatieprofiel heeft een actieve directe machtiging voor automatische betaling.",
+      "connectionNotReady": "De AlgaPay-verbinding is niet gereed.",
+      "connectionOtherInstallation": "De AlgaPay-verbinding hoort bij een andere installatie. Voltooi de geautoriseerde installatieoverdracht voordat u doorgaat.",
+      "connectionNeedsRepair": "De momentopname van de AlgaPay-verbinding moet worden hersteld voordat betalerssessies kunnen worden gestart.",
+      "noPaymentMethods": "Er zijn geen online betaalmethoden ingeschakeld voor deze AlgaPay-verbinding.",
+      "autopayNotEnabled": "Automatische betaling via AlgaPay is niet ingeschakeld voor deze verbinding.",
+      "customerWriteMissing": "De AlgaPay-verbinding mist de vereiste schrijfrechten voor klanten.",
+      "credentialsUnavailable": "De inloggegevens van de AlgaPay-verbinding zijn niet beschikbaar.",
+      "credentialsUnreadable": "De inloggegevens van de AlgaPay-verbinding konden niet worden gelezen.",
+      "connectionStaleWriter": "De AlgaPay-verbinding is geblokkeerd omdat deze installatie er niet meer naar mag schrijven. Voltooi de geautoriseerde overdracht voordat u doorgaat.",
+      "connectionRevoked": "De AlgaPay-verbinding is ingetrokken.",
+      "invalidSessionUrl": "AlgaPay heeft een ongeldige URL voor de gehoste betalerssessie teruggestuurd.",
+      "authorizationMissing": "Er bestaat geen AlgaPay-machtiging voor dit facturatieprofiel."
     }
   },
   "mergeClients": {

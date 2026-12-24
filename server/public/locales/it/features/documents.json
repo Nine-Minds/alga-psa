@@ -42,6 +42,7 @@
   "videoUnsupported": "Formato video ({{mimeType}}) non supportato per la riproduzione nel browser",
   "videoTagUnsupported": "Il tuo browser non supporta il tag video.",
   "unnamed": "Senza titolo",
+  "untitledDocument": "Documento senza titolo",
   "videoDownloadInfo": "Il video verrà scaricato e potrà essere riprodotto con il lettore predefinito del sistema.",
   "previewUnavailableNoId": "Anteprima non disponibile (nessun identificatore)",
   "previewLoadFailed": "Impossibile caricare l'anteprima",

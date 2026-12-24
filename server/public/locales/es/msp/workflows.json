@@ -2154,7 +2154,26 @@
         }
       },
       "functionsHeading": "Funciones",
-      "transformsPointer": "Para un trabajo de texto más pesado, añada en su lugar un paso Transform: Truncate Text, Compose Text, Split Text, Regex Extract, Regex Replace y más. Busque \"text\" o \"regex\" en la paleta."
+      "transformsPointer": "Para un trabajo de texto más pesado, añada en su lugar un paso Transform: Truncate Text, Compose Text, Split Text, Regex Extract, Regex Replace y más. Busque \"text\" o \"regex\" en la paleta.",
+      "functions": {
+        "nowIso": "Marca de tiempo actual como cadena ISO 8601.",
+        "coalesce": "Primer argumento que no es null ni undefined; de lo contrario, null.",
+        "len": "Longitud de una cadena o matriz; 0 para cualquier otro valor.",
+        "toString": "Forma de cadena de cualquier valor; cadena vacía para null/undefined.",
+        "append": "Añade valores a una lista. Las listas que no son matrices se envuelven ([] para null/undefined); los elementos de las matrices se añaden uno a uno.",
+        "contains": "Verdadero cuando text incluye part (distingue mayúsculas y minúsculas). Falso cuando falta alguno de los dos.",
+        "containsCI": "Verdadero cuando text existe e incluye part, sin distinguir mayúsculas y minúsculas.",
+        "notContainsCI": "Verdadero cuando text existe y no incluye part, sin distinguir mayúsculas y minúsculas.",
+        "startsWith": "Verdadero cuando text empieza por prefix (distingue mayúsculas y minúsculas). Falso cuando falta alguno de los dos.",
+        "endsWith": "Verdadero cuando text termina en suffix (distingue mayúsculas y minúsculas). Falso cuando falta alguno de los dos.",
+        "notContains": "Verdadero salvo que text incluya part (distingue mayúsculas y minúsculas). Verdadero cuando text falta o no es una cadena. Con una lista, verdadero cuando ningún elemento incluye part.",
+        "notStartsWith": "Verdadero salvo que text empiece por prefix (distingue mayúsculas y minúsculas). Verdadero cuando text falta o no es una cadena. Con una lista, verdadero cuando ningún elemento empieza por prefix.",
+        "notEndsWith": "Verdadero salvo que text termine en suffix (distingue mayúsculas y minúsculas). Verdadero cuando text falta o no es una cadena. Con una lista, verdadero cuando ningún elemento termina en suffix.",
+        "lower": "Texto en minúsculas; cadena vacía para null/undefined. Úselo para comparaciones que no distingan mayúsculas y minúsculas.",
+        "upper": "Texto en mayúsculas; cadena vacía para null/undefined.",
+        "truncate": "Texto acortado a un máximo de length caracteres; termina en «...» (o en el final que usted indique) cuando se ha recortado. Cadena vacía para null/undefined.",
+        "substring": "Parte del texto desde start (0 es el primer carácter; los valores negativos cuentan desde el final), hasta length caracteres. Cadena vacía para null/undefined."
+      }
     },
     "preview": {
       "title": "Vista previa con datos de ejemplo",

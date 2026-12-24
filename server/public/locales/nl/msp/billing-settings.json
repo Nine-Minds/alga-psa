@@ -1450,7 +1450,9 @@
       "missingFieldNamed": "Er ontbreekt een verplicht veld van het belastingtarief: {{field}}.",
       "capInvalid": "Het belastingplafond moet een niet-negatief, exact weer te geven geheel getal in kleinste valuta-eenheden zijn.",
       "capCurrencyRequired": "Kies een valuta voordat u een belastingplafond instelt of wijzigt.",
-      "currencyInvalid": "Kies een ondersteunde valuta voor het tarief."
+      "currencyInvalid": "Kies een ondersteunde valuta voor het tarief.",
+      "defaultMutationBlocked": "Dit belastingtarief is de standaard van de tenant en zou door deze wijzigingen ongeldig worden. Kies eerst een andere standaard en bewerk daarna dit tarief.",
+      "defaultDeleteBlocked": "Dit belastingtarief is de standaard van de tenant. Kies een andere standaard in de facturatie-instellingen voordat u het verwijdert."
     },
     "tax": {
       "defaultRequiresActiveRate": "Configureer minstens één actief belastingtarief voordat u standaardbelastinginstellingen aanmaakt.",
@@ -1463,11 +1465,13 @@
       "duplicate": "Er bestaat al een belastingrecord met deze gegevens.",
       "notAllowed": "Een van de belastingwaarden is niet toegestaan. Controleer het formulier en probeer het opnieuw.",
       "missingField": "Er ontbreekt een verplicht belastingveld.",
-      "missingFieldNamed": "Er ontbreekt een verplicht belastingveld: {{field}}."
+      "missingFieldNamed": "Er ontbreekt een verplicht belastingveld: {{field}}.",
+      "backfillPreviewRequired": "Het standaardbelastingtarief uit het voorbeeld is vereist. Laad het voorbeeld opnieuw en probeer het opnieuw."
     },
     "taxRegion": {
       "duplicateCode": "Er bestaat al een belastingregio met de code ‘{{code}}’.",
-      "notFoundCode": "Belastingregio met de code ‘{{code}}’ niet gevonden."
+      "notFoundCode": "Belastingregio met de code ‘{{code}}’ niet gevonden.",
+      "defaultRegionBlocked": "Deze regio bevat het standaardbelastingtarief van de tenant. Kies een andere standaard voordat u de regio deactiveert."
     }
   },
   "toast": {

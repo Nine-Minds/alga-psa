@@ -42,6 +42,7 @@
   "videoUnsupported": "Videoformatet ({{mimeType}}) stöds inte för uppspelning i webbläsaren",
   "videoTagUnsupported": "Din webbläsare stöder inte videotaggen.",
   "unnamed": "Utan titel",
+  "untitledDocument": "Dokument utan titel",
   "videoDownloadInfo": "Videon laddas ner och kan spelas upp med systemets standardvideospelare",
   "previewUnavailableNoId": "Förhandsgranskning är inte tillgänglig (identifierare saknas)",
   "previewLoadFailed": "Det gick inte att läsa in förhandsgranskningen",

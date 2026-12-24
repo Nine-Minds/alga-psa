@@ -1450,7 +1450,9 @@
       "missingFieldNamed": "Erforderliches Steuersatzfeld fehlt: {{field}}.",
       "capInvalid": "Die Steuerobergrenze muss eine nicht negative, sicher darstellbare ganze Zahl in kleinsten Währungseinheiten sein.",
       "capCurrencyRequired": "Wählen Sie eine Währung, bevor Sie eine Steuerobergrenze festlegen oder ändern.",
-      "currencyInvalid": "Wählen Sie eine unterstützte Währung für den Steuersatz."
+      "currencyInvalid": "Wählen Sie eine unterstützte Währung für den Steuersatz.",
+      "defaultMutationBlocked": "Dieser Steuersatz ist der Standard des Mandanten und würde durch diese Änderungen ungültig. Wählen Sie zuerst einen anderen Standard und bearbeiten Sie dann diesen Satz.",
+      "defaultDeleteBlocked": "Dieser Steuersatz ist der Standard des Mandanten. Wählen Sie in den Abrechnungseinstellungen einen anderen Standard, bevor Sie ihn löschen."
     },
     "tax": {
       "defaultRequiresActiveRate": "Konfigurieren Sie mindestens einen aktiven Steuersatz, bevor Sie Standard-Steuereinstellungen erstellen.",
@@ -1463,11 +1465,13 @@
       "duplicate": "Ein Steuerdatensatz mit diesen Angaben existiert bereits.",
       "notAllowed": "Einer der Steuerwerte ist nicht zulässig. Bitte prüfen Sie das Formular und versuchen Sie es erneut.",
       "missingField": "Erforderliches Steuerfeld fehlt.",
-      "missingFieldNamed": "Erforderliches Steuerfeld fehlt: {{field}}."
+      "missingFieldNamed": "Erforderliches Steuerfeld fehlt: {{field}}.",
+      "backfillPreviewRequired": "Der in der Vorschau angezeigte Standardsteuersatz ist erforderlich. Laden Sie die Vorschau neu und versuchen Sie es erneut."
     },
     "taxRegion": {
       "duplicateCode": "Eine Steuerregion mit dem Code „{{code}}“ existiert bereits.",
-      "notFoundCode": "Steuerregion mit dem Code „{{code}}“ nicht gefunden."
+      "notFoundCode": "Steuerregion mit dem Code „{{code}}“ nicht gefunden.",
+      "defaultRegionBlocked": "Diese Region enthält den Standardsteuersatz des Mandanten. Wählen Sie einen anderen Standard, bevor Sie die Region deaktivieren."
     }
   },
   "toast": {

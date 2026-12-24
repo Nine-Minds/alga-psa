@@ -586,6 +586,7 @@
     "videoUnsupported": "Videoformat ({{mimeType}}) wird für die Wiedergabe im Browser nicht unterstützt",
     "videoTagUnsupported": "Ihr Browser unterstützt das Video-Tag nicht.",
     "unnamed": "Ohne Titel",
+    "untitledDocument": "Dokument ohne Titel",
     "videoDownloadInfo": "Das Video wird heruntergeladen und kann mit dem Standard-Videoplayer Ihres Systems abgespielt werden.",
     "previewUnavailableNoId": "Keine Vorschau verfügbar (keine Kennung)",
     "previewLoadFailed": "Vorschau konnte nicht geladen werden",

@@ -2032,7 +2032,26 @@
         }
       },
       "functionsHeading": "Funções",
-      "transformsPointer": "Para um trabalho mais pesado com texto, adicione uma etapa Transform: Truncate Text, Compose Text, Split Text, Regex Extract, Regex Replace e mais. Pesquise \"text\" ou \"regex\" na paleta."
+      "transformsPointer": "Para um trabalho mais pesado com texto, adicione uma etapa Transform: Truncate Text, Compose Text, Split Text, Regex Extract, Regex Replace e mais. Pesquise \"text\" ou \"regex\" na paleta.",
+      "functions": {
+        "nowIso": "Data e hora atuais como string ISO 8601.",
+        "coalesce": "Primeiro argumento que não é null nem undefined; caso contrário, null.",
+        "len": "Comprimento de uma string ou matriz; 0 para qualquer outro valor.",
+        "toString": "Qualquer valor em forma de string; string vazia para null/undefined.",
+        "append": "Acrescenta valores a uma lista. Listas que não são matrizes são encapsuladas ([] para null/undefined); os elementos das matrizes são adicionados um a um.",
+        "contains": "Verdadeiro quando text inclui part (diferencia maiúsculas de minúsculas). Falso quando um dos dois está ausente.",
+        "containsCI": "Verdadeiro quando text está presente e inclui part, sem diferenciar maiúsculas de minúsculas.",
+        "notContainsCI": "Verdadeiro quando text está presente e não inclui part, sem diferenciar maiúsculas de minúsculas.",
+        "startsWith": "Verdadeiro quando text começa com prefix (diferencia maiúsculas de minúsculas). Falso quando um dos dois está ausente.",
+        "endsWith": "Verdadeiro quando text termina com suffix (diferencia maiúsculas de minúsculas). Falso quando um dos dois está ausente.",
+        "notContains": "Verdadeiro, a menos que text inclua part (diferencia maiúsculas de minúsculas). Verdadeiro quando text está ausente ou não é uma string. Com uma lista, verdadeiro quando nenhum elemento inclui part.",
+        "notStartsWith": "Verdadeiro, a menos que text comece com prefix (diferencia maiúsculas de minúsculas). Verdadeiro quando text está ausente ou não é uma string. Com uma lista, verdadeiro quando nenhum elemento começa com prefix.",
+        "notEndsWith": "Verdadeiro, a menos que text termine com suffix (diferencia maiúsculas de minúsculas). Verdadeiro quando text está ausente ou não é uma string. Com uma lista, verdadeiro quando nenhum elemento termina com suffix.",
+        "lower": "Texto em minúsculas; string vazia para null/undefined. Use para comparações que não diferenciam maiúsculas de minúsculas.",
+        "upper": "Texto em maiúsculas; string vazia para null/undefined.",
+        "truncate": "Texto encurtado para no máximo length caracteres, terminando com \"...\" (ou o final que você definir) quando for cortado. String vazia para null/undefined.",
+        "substring": "Parte do texto a partir de start (0 é o primeiro caractere; valores negativos contam do final), até length caracteres. String vazia para null/undefined."
+      }
     },
     "preview": {
       "title": "Pré-visualização com dados de exemplo",

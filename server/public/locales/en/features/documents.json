@@ -42,6 +42,7 @@
   "videoUnsupported": "Video format ({{mimeType}}) not supported for browser playback",
   "videoTagUnsupported": "Your browser does not support the video tag.",
   "unnamed": "Untitled",
+  "untitledDocument": "Untitled document",
   "videoDownloadInfo": "The video will be downloaded and can be played with your system's default video player",
   "previewUnavailableNoId": "Preview not available (no identifier)",
   "previewLoadFailed": "Failed to load preview",

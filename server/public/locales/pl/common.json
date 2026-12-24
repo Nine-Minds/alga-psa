@@ -707,6 +707,7 @@
     "videoUnsupported": "Format wideo ({{mimeType}}) nie jest obsługiwany przez przeglądarkę",
     "videoTagUnsupported": "Twoja przeglądarka nie obsługuje znacznika video.",
     "unnamed": "Bez tytułu",
+    "untitledDocument": "Dokument bez tytułu",
     "videoDownloadInfo": "Wideo zostanie pobrane i można je odtworzyć w domyślnym odtwarzaczu systemowym",
     "previewUnavailableNoId": "Podgląd niedostępny (brak identyfikatora)",
     "previewLoadFailed": "Nie udało się wczytać podglądu",

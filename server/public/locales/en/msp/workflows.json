@@ -2032,7 +2032,26 @@
         }
       },
       "functionsHeading": "Functions",
-      "transformsPointer": "For heavier text work, add a Transform step instead: Truncate Text, Compose Text, Split Text, Regex Extract, Regex Replace and more. Search the palette for \"text\" or \"regex\"."
+      "transformsPointer": "For heavier text work, add a Transform step instead: Truncate Text, Compose Text, Split Text, Regex Extract, Regex Replace and more. Search the palette for \"text\" or \"regex\".",
+      "functions": {
+        "nowIso": "Current timestamp as an ISO-8601 string.",
+        "coalesce": "First argument that is neither null nor undefined, else null.",
+        "len": "Length of a string or array; 0 for anything else.",
+        "toString": "String form of any value; empty string for null/undefined.",
+        "append": "Concatenate onto a list. Non-array lists are wrapped ([] for null/undefined); array values are spread.",
+        "contains": "True when text includes part (case-sensitive). False when either is missing.",
+        "containsCI": "True when present text includes part without case sensitivity.",
+        "notContainsCI": "True when present text does not include part without case sensitivity.",
+        "startsWith": "True when text begins with prefix (case-sensitive). False when either is missing.",
+        "endsWith": "True when text ends with suffix (case-sensitive). False when either is missing.",
+        "notContains": "True unless text includes part (case-sensitive). True when text is missing or is not a string. Given a list, true when no element includes part.",
+        "notStartsWith": "True unless text begins with prefix (case-sensitive). True when text is missing or is not a string. Given a list, true when no element begins with prefix.",
+        "notEndsWith": "True unless text ends with suffix (case-sensitive). True when text is missing or is not a string. Given a list, true when no element ends with suffix.",
+        "lower": "Text in lower case; empty string for null/undefined. Use it for case-insensitive comparisons.",
+        "upper": "Text in upper case; empty string for null/undefined.",
+        "truncate": "Text shortened to at most length characters, ending with \"...\" (or your own ending) when it was cut. Empty string for null/undefined.",
+        "substring": "Part of the text from start (0 is the first character; negative counts from the end), up to length characters. Empty string for null/undefined."
+      }
     },
     "preview": {
       "title": "Preview with sample data",

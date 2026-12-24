@@ -1450,7 +1450,9 @@
       "missingFieldNamed": "Ett obligatoriskt fält för skattesatsen saknas: {{field}}.",
       "capInvalid": "Skattetaket måste vara ett icke-negativt heltal inom det säkra heltalsintervallet, angivet i valutans minsta enhet.",
       "capCurrencyRequired": "Välj en valuta för skattesatsen innan du anger eller ändrar ett skattetak.",
-      "currencyInvalid": "Välj en valuta som stöds för skattesatsen."
+      "currencyInvalid": "Välj en valuta som stöds för skattesatsen.",
+      "defaultMutationBlocked": "Den här skattesatsen är organisationens standard och skulle bli ogiltig av ändringarna. Välj först en annan standard och redigera sedan skattesatsen.",
+      "defaultDeleteBlocked": "Den här skattesatsen är organisationens standard. Välj en annan standard i faktureringsinställningarna innan du raderar den."
     },
     "tax": {
       "defaultRequiresActiveRate": "Konfigurera minst en aktiv skattesats innan du skapar standardskatteinställningar.",
@@ -1463,11 +1465,13 @@
       "duplicate": "Det finns redan en skattepost med de uppgifterna.",
       "notAllowed": "Ett av skattevärdena är inte tillåtet. Granska formuläret och försök igen.",
       "missingField": "Ett obligatoriskt skattefält saknas.",
-      "missingFieldNamed": "Ett obligatoriskt skattefält saknas: {{field}}."
+      "missingFieldNamed": "Ett obligatoriskt skattefält saknas: {{field}}.",
+      "backfillPreviewRequired": "Standardskattesatsen från förhandsgranskningen krävs. Ladda om förhandsgranskningen och försök igen."
     },
     "taxRegion": {
       "duplicateCode": "Det finns redan en skatteregion med koden ”{{code}}”.",
-      "notFoundCode": "Skatteregionen med koden ”{{code}}” hittades inte."
+      "notFoundCode": "Skatteregionen med koden ”{{code}}” hittades inte.",
+      "defaultRegionBlocked": "Den här regionen innehåller organisationens standardskattesats. Välj en annan standard innan du inaktiverar regionen."
     }
   },
   "toast": {

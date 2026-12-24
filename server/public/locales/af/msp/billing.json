@@ -665,7 +665,8 @@
       "otherClientLocations": "Toegang geweier. U het nie toegang tot ’n ander kliënt se liggings nie.",
       "clientPortalUnavailable": "Toegang geweier. Hierdie handeling is nie in die kliënteportaal beskikbaar nie.",
       "resolveCurrency": "Toegang geweier. Die kliënt se geldeenheid vir fakturering kan nie bepaal word nie.",
-      "clientBillingAccess": "Toegang geweier. U het nie toegang tot hierdie kliënt se rekeningadministrasie nie."
+      "clientBillingAccess": "Toegang geweier. U het nie toegang tot hierdie kliënt se rekeningadministrasie nie.",
+      "exportExecute": "Toegang geweier. U het toestemming nodig om rekeningkundige uitvoere uit te voer."
     },
     "context": {
       "tenantNotFound": "Huurder nie gevind nie.",
@@ -811,6 +812,20 @@
       "itemNotFound": "Daardie item bestaan nie meer nie.",
       "alreadyInvoiced": "Daardie item is reeds gefaktureer.",
       "contractLineNotFound": "Daardie kontrakreël bestaan nie meer nie."
+    },
+    "rateReview": {
+      "previewFailed": "Die tariewe kon nie vir hersiening gelaai word nie. Probeer asseblief weer.",
+      "lineNotFound": "Die kontrakreël is nie gevind nie of is ’n sjabloon.",
+      "linePreviewFailed": "Die reël se tarief kon nie nagegaan word nie. Probeer asseblief weer.",
+      "applyFailed": "Die tariefhersiening kon nie toegepas word nie. Geen veranderinge is aangebring nie.",
+      "resetFailed": "Die reël se tarief kon nie teruggestel word nie. Geen veranderinge is aangebring nie."
+    },
+    "rollout": {
+      "usageFailed": "Die diensverbruik kon nie gelaai word nie. Probeer asseblief weer.",
+      "invalidRate": "Die nuwe tarief mag nie negatief wees nie.",
+      "serviceNotFound": "Die diens is nie gevind nie.",
+      "previewFailed": "Die prysverandering kon nie vooraf vertoon word nie. Probeer asseblief weer.",
+      "applyFailed": "Die prysverandering kon nie gestoor word nie. Geen veranderinge is aangebring nie."
     }
   },
   "cadenceFrequencyAudit": {
@@ -1049,7 +1064,32 @@
     },
     "errors": {
       "title": "Die aksie kon nie voltooi word nie",
-      "generic": "Die AlgaPay-aksie kon nie voltooi word nie. Probeer asseblief weer."
+      "generic": "Die AlgaPay-aksie kon nie voltooi word nie. Probeer asseblief weer.",
+      "notEnabled": "AlgaPay is nie vir hierdie rekening geaktiveer nie.",
+      "permissionDenied": "Toegang geweier. U het toegang tot rekeningadministrasie of AlgaPay-bedrywighede nodig.",
+      "readPermissionDenied": "Toegang geweier. U het leestoestemming vir fakture of rekeningadministrasie nodig.",
+      "invalidQuery": "Die navraagparameters vir bedrywighede is ongeldig.",
+      "invalidInvoice": "Die faktuur-ID is ongeldig.",
+      "resolutionNoteRequired": "Verskaf ’n nota oor die oplossing voordat u hierdie verskil oplos.",
+      "clientScopeDenied": "Toegang geweier. U het nie toegang tot hierdie kliënt nie.",
+      "discrepancyAccessDenied": "Toegang geweier. U het nie toegang tot hierdie verskil nie.",
+      "tenantDiscrepancyAccessDenied": "Toegang geweier. U het nie toegang tot verskille wat die hele huurder raak nie.",
+      "resolvePermissionDenied": "Toegang geweier. U het toestemming nodig om rekeningadministrasie by te werk of AlgaPay-bedrywighede te bestuur voordat u verskille kan oplos.",
+      "discrepancyNotFound": "Die rekonsiliasieverskil is nie gevind nie.",
+      "invoiceNotFound": "Die faktuur is nie gevind nie.",
+      "alreadyResolved": "Hierdie rekonsiliasieverskil is reeds opgelos.",
+      "resolveFailed": "Die rekonsiliasieverskil kon nie opgelos word nie.",
+      "refundFailed": "Die terugbetaling kon nie in die ry geplaas word nie.",
+      "refundPermissionDenied": "Toegang geweier. U het algapay:refund nodig om AlgaPay-terugbetalings te doen.",
+      "invalidRefundInput": "Verskaf ’n geldige positiewe terugbetalingsbedrag en ’n rede.",
+      "notDelegated": "Hierdie faktuur is nie aan AlgaPay gedelegeer nie.",
+      "connectionUnavailable": "Die AlgaPay-verbinding is tans nie vir terugbetalings beskikbaar nie.",
+      "refundsDisabled": "Terugbetalings is nie vir hierdie AlgaPay-handelaarsverbinding geaktiveer nie.",
+      "missingRefundGrant": "Die AlgaPay-verbinding het nie die toestemming refunds:write nie.",
+      "paymentNotFound": "Geen vereffende AlgaPay-betaling met daardie verwysing is op hierdie faktuur gevind nie.",
+      "currencyMismatch": "Die betaling se geldeenheid stem nie met die faktuur se geldeenheid ooreen nie en moet handmatig nagegaan word.",
+      "openDisputeBlocksRefund": "’n Betaling kan nie terugbetaal word terwyl ’n dispuut oop is nie.",
+      "refundExceedsRemaining": "Die terugbetalingsbedrag oorskry hierdie betaling se oorblywende terugbetaalbare saldo."
     },
     "alerts": {
       "openReviewQueue": "Maak hersieningsry oop",

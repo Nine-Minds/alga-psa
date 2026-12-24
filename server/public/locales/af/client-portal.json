@@ -859,7 +859,8 @@
       "loadError": "Die profiel kon nie gelaai word nie.",
       "loading": "Profiel word gelaai...",
       "avatarDescription": "MSP-personeel sien hierdie profielprent wanneer hulle u kontakbesonderhede bekyk.",
-      "scimManagedInactive": "Hierdie gebruiker is onaktief in die gekoppelde gids. Heraktiveer die gebruiker eers daar of ontkoppel die SCIM-bestuur."
+      "scimManagedInactive": "Hierdie gebruiker is onaktief in die gekoppelde gids. Heraktiveer die gebruiker eers daar of ontkoppel die SCIM-bestuur.",
+      "permissionDenied": "U het nie toestemming om hierdie profiel by te werk nie."
     },
     "imageUpload": {
       "uploadAvatar": "Laai profielprent op",
@@ -978,6 +979,7 @@
       "reportsToCycle": "Dit sal ’n kringloop in die bestuurshiërargie skep.",
       "createError": "Die gebruiker kon nie geskep word nie.",
       "deleteError": "Die gebruiker kon nie geskrap word nie.",
+      "updateFailed": "Die gebruiker kon nie bygewerk word nie.",
       "reportsTo": "Rapporteer aan",
       "noManager": "Geen bestuurder nie",
       "reportsToHelp": "Bestuurders kan die ondersteuningskaartjies, toestelle en projekte van mense wat aan hulle rapporteer, sien. Dit geld ook wanneer hul sigbaarheidsgroep toegang tot eie rekords beperk.",
@@ -1408,6 +1410,36 @@
     "roles": {
       "lastMspAdmin": "’n Huurder moet minstens een aktiewe gebruiker met die rol van MSP-administrateur behou.",
       "lastRole": "’n Gebruiker moet minstens een rol behou. Wys eers ’n ander rol toe en verwyder dan hierdie een."
+    },
+    "algapay": {
+      "notEnabled": "AlgaPay is nie vir hierdie rekening geaktiveer nie.",
+      "unauthorized": "Ongemagtig",
+      "billingPermissionDenied": "U het nie toegang tot die data vir rekeningadministrasie nie.",
+      "invalidInput": "Die versoek is ongeldig.",
+      "invalidPolicy": "Die instellings vir outomatiese betaling is ongeldig.",
+      "profileAccessDenied": "U het nie toegang tot daardie faktureringsprofiel nie.",
+      "unavailable": "AlgaPay is tans nie vir hierdie rekening beskikbaar nie.",
+      "remote": "Ons kon nie u AlgaPay-versoek voltooi nie. Probeer asseblief weer.",
+      "failed": "Ons kon nie u betalingsversoek voltooi nie. Probeer asseblief weer.",
+      "notConfigured": "AlgaPay is nie vir hierdie installasie opgestel nie.",
+      "profileNotFound": "Die faktureringsprofiel is nie gevind nie.",
+      "directMandateActive": "Hierdie faktureringsprofiel gebruik ’n direkte mandaat vir outomatiese betaling. Gebruik steeds die bestaande instellings vir direkte betaling.",
+      "directMandateInUse": "Hierdie faktureringsprofiel gebruik ’n direkte mandaat vir outomatiese betaling.",
+      "connectionNotReadyForPayer": "Die AlgaPay-verbinding is nie gereed vir selfdiens deur die betaler nie.",
+      "noPaymentMethods": "Geen aanlyn betaalmetodes is vir hierdie AlgaPay-verbinding geaktiveer nie.",
+      "autopayNotEnabled": "Outomatiese betaling deur AlgaPay is nie vir hierdie handelaarsverbinding geaktiveer nie.",
+      "invalidSessionUrl": "AlgaPay het ’n ongeldige URL vir die betaler se gehuisveste sessie teruggestuur.",
+      "connectionNotReady": "Die AlgaPay-verbinding is nie gereed nie.",
+      "authorizationMissing": "Daar is geen AlgaPay-magtiging vir hierdie faktureringsprofiel nie.",
+      "invoiceNotFound": "Die faktuur is nie gevind nie.",
+      "invoiceProfileNotFound": "Die faktuur se faktureringsprofiel is nie gevind nie.",
+      "invoiceProfileAccessDenied": "U het nie toegang tot hierdie faktuur se faktureringsprofiel nie.",
+      "invoiceNotApprovable": "Die faktuur kan nie vir outomatiese betaling goedgekeur word nie.",
+      "invoiceNoBalance": "Die faktuur het geen positiewe saldo om in te vorder nie.",
+      "invoiceNotDelegated": "Die faktuur is nie tans aan AlgaPay gedelegeer nie.",
+      "invoiceAuthorizationRequired": "’n Aktiewe AlgaPay-magtiging vir outomatiese betaling word vereis om hierdie faktuur goed te keur.",
+      "invoiceCurrencyMismatch": "Die faktuur se geldeenheid stem nie ooreen met dié van die magtiging vir outomatiese betaling nie.",
+      "capNotApplicable": "Hierdie faktuur oorskry nie die faktureringsprofiel se goedkeuringsperk vir outomatiese betaling nie."
     }
   },
   "reports": {

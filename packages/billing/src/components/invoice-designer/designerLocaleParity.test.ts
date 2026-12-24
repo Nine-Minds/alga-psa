@@ -1,7 +1,13 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
 
+import {
+  buildCollectionBindingLabels,
+  INVOICE_COLLECTION_DESCRIPTORS,
+  resolveCollectionDescriptor,
+} from '../../lib/invoice-template-ast/collectionDescriptors';
 import { GRID_COLUMN_PRESETS } from './DesignerShell';
 import { COMPONENT_CATALOG } from './constants/componentCatalog';
 import { LAYOUT_PRESETS } from './constants/presets';
@@ -89,6 +95,16 @@ for (const documentKind of DOCUMENT_KINDS) {
     copyKeys.add(designerFieldTranslationKey(option.path, 'description'));
   }
 }
+
+// The table editor's quick-add columns ask for their texts through t(), so record what they ask for.
+const recordControlKey = ((key: string, options: { defaultValue: string }) => {
+  controlKeys.set(key, options.defaultValue);
+  return options.defaultValue;
+}) as unknown as TFunction;
+for (const descriptor of [...INVOICE_COLLECTION_DESCRIPTORS, resolveCollectionDescriptor('line_items')!]) {
+  descriptor.presets(recordControlKey);
+}
+buildCollectionBindingLabels(recordControlKey);
 
 describe('designer tables have a translation for every entry', () => {
   it.each(LOCALES)('%s covers every table entry', (locale) => {

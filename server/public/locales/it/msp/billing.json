@@ -665,7 +665,8 @@
       "otherClientLocations": "Autorizzazione negata: impossibile accedere alle sedi di un altro cliente",
       "clientPortalUnavailable": "Autorizzazione negata: operazione non disponibile nel portale clienti",
       "resolveCurrency": "Autorizzazione negata: impossibile determinare la valuta di fatturazione del cliente",
-      "clientBillingAccess": "Autorizzazione negata: non hai accesso alla fatturazione di questo cliente."
+      "clientBillingAccess": "Autorizzazione negata: non hai accesso alla fatturazione di questo cliente.",
+      "exportExecute": "Autorizzazione negata: è richiesta l’autorizzazione di esecuzione delle esportazioni contabili"
     },
     "context": {
       "tenantNotFound": "Tenant non trovato",
@@ -811,6 +812,20 @@
       "itemNotFound": "Questo elemento non esiste più.",
       "alreadyInvoiced": "Questo elemento è già stato fatturato.",
       "contractLineNotFound": "Questa linea contrattuale non esiste più."
+    },
+    "rateReview": {
+      "previewFailed": "Impossibile caricare le tariffe da rivedere. Riprova.",
+      "lineNotFound": "Linea contrattuale non trovata oppure è un modello.",
+      "linePreviewFailed": "Impossibile verificare la tariffa della linea. Riprova.",
+      "applyFailed": "Impossibile applicare la revisione delle tariffe. Non è stata apportata alcuna modifica.",
+      "resetFailed": "Impossibile reimpostare la tariffa della linea. Non è stata apportata alcuna modifica."
+    },
+    "rollout": {
+      "usageFailed": "Impossibile caricare l’utilizzo del servizio. Riprova.",
+      "invalidRate": "La nuova tariffa deve essere un importo non negativo.",
+      "serviceNotFound": "Servizio non trovato.",
+      "previewFailed": "Impossibile visualizzare l’anteprima della modifica di prezzo. Riprova.",
+      "applyFailed": "Impossibile salvare la modifica di prezzo. Non è stata apportata alcuna modifica."
     }
   },
   "cadenceFrequencyAudit": {
@@ -1049,7 +1064,32 @@
     },
     "errors": {
       "title": "Impossibile completare l'azione",
-      "generic": "Impossibile completare l'azione AlgaPay. Riprova."
+      "generic": "Impossibile completare l'azione AlgaPay. Riprova.",
+      "notEnabled": "AlgaPay non è abilitato per questo account.",
+      "permissionDenied": "Autorizzazione negata: è richiesto l’accesso alla fatturazione o alle operazioni AlgaPay.",
+      "readPermissionDenied": "Autorizzazione negata: è richiesta l’autorizzazione di lettura per le fatture o la fatturazione.",
+      "invalidQuery": "Parametri della query sulle operazioni non validi.",
+      "invalidInvoice": "Identificatore della fattura non valido.",
+      "resolutionNoteRequired": "Inserisci una nota di risoluzione prima di risolvere questa discrepanza.",
+      "clientScopeDenied": "Autorizzazione negata: non hai accesso a questo cliente.",
+      "discrepancyAccessDenied": "Autorizzazione negata: non hai accesso a questa discrepanza.",
+      "tenantDiscrepancyAccessDenied": "Autorizzazione negata: non hai accesso alle discrepanze dell’intero tenant.",
+      "resolvePermissionDenied": "Autorizzazione negata: per risolvere le discrepanze è richiesta l’autorizzazione di aggiornamento per la fatturazione o di gestione delle operazioni AlgaPay.",
+      "discrepancyNotFound": "Discrepanza di riconciliazione non trovata.",
+      "invoiceNotFound": "Fattura non trovata.",
+      "alreadyResolved": "Questa discrepanza di riconciliazione è già stata risolta.",
+      "resolveFailed": "Impossibile risolvere la discrepanza di riconciliazione.",
+      "refundFailed": "Impossibile accodare il rimborso.",
+      "refundPermissionDenied": "Autorizzazione negata: per emettere rimborsi AlgaPay è richiesto algapay:refund.",
+      "invalidRefundInput": "Inserisci un importo di rimborso positivo valido e un motivo.",
+      "notDelegated": "Questa fattura non è delegata ad AlgaPay.",
+      "connectionUnavailable": "La connessione ad AlgaPay non è al momento disponibile per i rimborsi.",
+      "refundsDisabled": "I rimborsi non sono abilitati per questa connessione esercente AlgaPay.",
+      "missingRefundGrant": "La connessione ad AlgaPay non dispone dell’autorizzazione refunds:write.",
+      "paymentNotFound": "In questa fattura non è stato trovato alcun pagamento AlgaPay regolato con quel riferimento.",
+      "currencyMismatch": "La valuta del pagamento non corrisponde a quella della fattura e richiede una verifica manuale.",
+      "openDisputeBlocksRefund": "Impossibile rimborsare un pagamento mentre è aperta una contestazione.",
+      "refundExceedsRemaining": "L’importo del rimborso supera il saldo rimborsabile residuo di questo pagamento."
     },
     "alerts": {
       "openReviewQueue": "Apri coda di revisione",

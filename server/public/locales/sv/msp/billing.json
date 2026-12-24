@@ -665,7 +665,8 @@
       "otherClientLocations": "Åtkomst nekad: du kan inte komma åt en annan kunds platser",
       "clientPortalUnavailable": "Åtkomst nekad: åtgärden är inte tillgänglig i kundportalen",
       "resolveCurrency": "Åtkomst nekad: kundens faktureringsvaluta kan inte fastställas",
-      "clientBillingAccess": "Åtkomst nekad: du har inte tillgång till denna kunds faktureringsuppgifter."
+      "clientBillingAccess": "Åtkomst nekad: du har inte tillgång till denna kunds faktureringsuppgifter.",
+      "exportExecute": "Åtkomst nekad: behörighet att köra bokföringsexporter krävs"
     },
     "context": {
       "tenantNotFound": "Organisationen hittades inte",
@@ -811,6 +812,20 @@
       "itemNotFound": "Den posten finns inte längre.",
       "alreadyInvoiced": "Den posten har redan fakturerats.",
       "contractLineNotFound": "Den avtalsraden finns inte längre."
+    },
+    "rateReview": {
+      "previewFailed": "Det gick inte att läsa in priserna för granskning. Försök igen.",
+      "lineNotFound": "Avtalsraden hittades inte eller är en mall.",
+      "linePreviewFailed": "Det gick inte att kontrollera radens pris. Försök igen.",
+      "applyFailed": "Det gick inte att tillämpa prisgranskningen. Inga ändringar gjordes.",
+      "resetFailed": "Det gick inte att återställa radens pris. Inga ändringar gjordes."
+    },
+    "rollout": {
+      "usageFailed": "Det gick inte att läsa in tjänsteförbrukningen. Försök igen.",
+      "invalidRate": "Det nya priset får inte vara negativt.",
+      "serviceNotFound": "Tjänsten hittades inte.",
+      "previewFailed": "Det gick inte att förhandsgranska prisändringen. Försök igen.",
+      "applyFailed": "Det gick inte att spara prisändringen. Inga ändringar gjordes."
     }
   },
   "cadenceFrequencyAudit": {
@@ -1049,7 +1064,32 @@
     },
     "errors": {
       "title": "Åtgärden kunde inte slutföras",
-      "generic": "AlgaPay-åtgärden kunde inte slutföras. Försök igen."
+      "generic": "AlgaPay-åtgärden kunde inte slutföras. Försök igen.",
+      "notEnabled": "AlgaPay är inte aktiverat för det här kontot.",
+      "permissionDenied": "Åtkomst nekad: åtkomst till fakturering eller AlgaPay-hantering krävs.",
+      "readPermissionDenied": "Åtkomst nekad: behörighet att läsa fakturor eller faktureringsuppgifter krävs.",
+      "invalidQuery": "Ogiltiga frågeparametrar för åtgärder.",
+      "invalidInvoice": "Ogiltigt faktura-ID.",
+      "resolutionNoteRequired": "Ange en lösningsanteckning innan du löser avvikelsen.",
+      "clientScopeDenied": "Åtkomst nekad: du har inte tillgång till den här kunden.",
+      "discrepancyAccessDenied": "Åtkomst nekad: du har inte tillgång till den här avvikelsen.",
+      "tenantDiscrepancyAccessDenied": "Åtkomst nekad: du har inte tillgång till avvikelser för hela organisationen.",
+      "resolvePermissionDenied": "Åtkomst nekad: behörighet att uppdatera faktureringsuppgifter eller hantera AlgaPay krävs för att lösa avvikelser.",
+      "discrepancyNotFound": "Avstämningsavvikelsen hittades inte.",
+      "invoiceNotFound": "Fakturan hittades inte.",
+      "alreadyResolved": "Avstämningsavvikelsen har redan lösts.",
+      "resolveFailed": "Det gick inte att lösa avstämningsavvikelsen.",
+      "refundFailed": "Återbetalningen kunde inte köas.",
+      "refundPermissionDenied": "Åtkomst nekad: algapay:refund krävs för att göra AlgaPay-återbetalningar.",
+      "invalidRefundInput": "Ange ett giltigt positivt återbetalningsbelopp och en orsak.",
+      "notDelegated": "Den här fakturan är inte delegerad till AlgaPay.",
+      "connectionUnavailable": "Anslutningen till AlgaPay är inte tillgänglig för återbetalningar just nu.",
+      "refundsDisabled": "Återbetalningar är inte aktiverade för den här AlgaPay-handlaranslutningen.",
+      "missingRefundGrant": "Anslutningen till AlgaPay har inte behörigheten refunds:write.",
+      "paymentNotFound": "Ingen reglerad AlgaPay-betalning med den referensen hittades på fakturan.",
+      "currencyMismatch": "Betalningens valuta stämmer inte med fakturans valuta och kräver manuell granskning.",
+      "openDisputeBlocksRefund": "Det går inte att återbetala en betalning medan en tvist är öppen.",
+      "refundExceedsRemaining": "Återbetalningsbeloppet överskrider betalningens återstående återbetalningsbara saldo."
     },
     "alerts": {
       "openReviewQueue": "Öppna granskningskö",

@@ -2032,7 +2032,26 @@
         }
       },
       "functionsHeading": "Funksies",
-      "transformsPointer": "Vir meer komplekse teksverwerking kan u ’n transformasiestap byvoeg, soos “Kap teks af”, “Stel teks saam”, “Verdeel teks”, “Onttrek met regex” of “Vervang met regex”. Soek in die palet na “teks” of “regex”."
+      "transformsPointer": "Vir meer komplekse teksverwerking kan u ’n transformasiestap byvoeg, soos “Kap teks af”, “Stel teks saam”, “Verdeel teks”, “Onttrek met regex” of “Vervang met regex”. Soek in die palet na “teks” of “regex”.",
+      "functions": {
+        "nowIso": "Huidige tydstempel as ’n ISO 8601-string.",
+        "coalesce": "Eerste argument wat nie null of undefined is nie, anders null.",
+        "len": "Lengte van ’n string of skikking; 0 vir enigiets anders.",
+        "toString": "Stringvorm van enige waarde; leë string vir null/undefined.",
+        "append": "Voeg waardes by ’n lys. Lyste wat nie skikkings is nie, word in ’n skikking geplaas ([] vir null/undefined); skikkings se elemente word een vir een bygevoeg.",
+        "contains": "Waar wanneer text part bevat (hooflettersensitief). Onwaar wanneer een van die twee ontbreek.",
+        "containsCI": "Waar wanneer text teenwoordig is en part bevat, ongeag hoofletters.",
+        "notContainsCI": "Waar wanneer text teenwoordig is en nie part bevat nie, ongeag hoofletters.",
+        "startsWith": "Waar wanneer text met prefix begin (hooflettersensitief). Onwaar wanneer een van die twee ontbreek.",
+        "endsWith": "Waar wanneer text met suffix eindig (hooflettersensitief). Onwaar wanneer een van die twee ontbreek.",
+        "notContains": "Waar tensy text part bevat (hooflettersensitief). Waar wanneer text ontbreek of nie ’n string is nie. Vir ’n lys: waar wanneer geen element part bevat nie.",
+        "notStartsWith": "Waar tensy text met prefix begin (hooflettersensitief). Waar wanneer text ontbreek of nie ’n string is nie. Vir ’n lys: waar wanneer geen element met prefix begin nie.",
+        "notEndsWith": "Waar tensy text met suffix eindig (hooflettersensitief). Waar wanneer text ontbreek of nie ’n string is nie. Vir ’n lys: waar wanneer geen element met suffix eindig nie.",
+        "lower": "Teks in kleinletters; leë string vir null/undefined. Gebruik dit vir vergelykings wat nie hooflettersensitief is nie.",
+        "upper": "Teks in hoofletters; leë string vir null/undefined.",
+        "truncate": "Teks verkort tot hoogstens length karakters, met “...” (of u eie einde) wanneer dit afgekap is. Leë string vir null/undefined.",
+        "substring": "Deel van die teks vanaf start (0 is die eerste karakter; negatiewe waardes tel van die einde af), tot length karakters. Leë string vir null/undefined."
+      }
     },
     "preview": {
       "title": "Voorskou met voorbeelddata",

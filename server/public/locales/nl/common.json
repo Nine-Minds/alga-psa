@@ -586,6 +586,7 @@
     "videoUnsupported": "Videoformaat ({{mimeType}}) wordt niet ondersteund voor weergave in de browser",
     "videoTagUnsupported": "Uw browser ondersteunt de videotag niet.",
     "unnamed": "Zonder titel",
+    "untitledDocument": "Naamloos document",
     "videoDownloadInfo": "De video wordt gedownload en kan worden afgespeeld met de standaardvideospeler van uw systeem.",
     "previewUnavailableNoId": "Voorbeeld niet beschikbaar (geen identificatie)",
     "previewLoadFailed": "Voorbeeld kon niet worden geladen",

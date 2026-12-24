@@ -971,7 +971,7 @@ export function TicketDetails({
                 overrides={commentOverrides}
                 onClipboardImageUploaded={refreshTicketDocuments}
                 defaultNewestFirst
-              /> : <LoadingIndicator text={t('common.loading', 'Loading...')} />}
+              /> : <LoadingIndicator text={t('info.loading', 'Loading...')} />}
             </div>
           )}
 

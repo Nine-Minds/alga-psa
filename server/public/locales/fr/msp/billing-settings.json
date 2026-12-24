@@ -1450,7 +1450,9 @@
       "missingFieldNamed": "Un champ obligatoire du taux de taxes est manquant : {{field}}.",
       "capInvalid": "Le plafond doit être un entier positif ou nul représentable exactement, en unités minimales.",
       "capCurrencyRequired": "Choisissez une devise avant de définir ou de modifier un plafond de taxe.",
-      "currencyInvalid": "Choisissez une devise prise en charge pour le taux."
+      "currencyInvalid": "Choisissez une devise prise en charge pour le taux.",
+      "defaultMutationBlocked": "Ce taux de taxes est celui par défaut du locataire et ces modifications le rendraient non valide. Choisissez d’abord un autre taux par défaut, puis modifiez celui-ci.",
+      "defaultDeleteBlocked": "Ce taux de taxes est celui par défaut du locataire. Choisissez un autre taux par défaut dans les paramètres de facturation avant de le supprimer."
     },
     "tax": {
       "defaultRequiresActiveRate": "Configurez au moins un taux de taxes actif avant de créer les paramètres fiscaux par défaut.",
@@ -1463,11 +1465,13 @@
       "duplicate": "Un enregistrement de taxes avec ces informations existe déjà.",
       "notAllowed": "L’une des valeurs de taxes n’est pas autorisée. Veuillez vérifier le formulaire et réessayer.",
       "missingField": "Un champ obligatoire des taxes est manquant.",
-      "missingFieldNamed": "Un champ obligatoire des taxes est manquant : {{field}}."
+      "missingFieldNamed": "Un champ obligatoire des taxes est manquant : {{field}}.",
+      "backfillPreviewRequired": "Le taux de taxes par défaut affiché dans l’aperçu est requis. Rechargez l’aperçu et réessayez."
     },
     "taxRegion": {
       "duplicateCode": "Une région fiscale portant le code « {{code}} » existe déjà.",
-      "notFoundCode": "Région fiscale portant le code « {{code}} » introuvable."
+      "notFoundCode": "Région fiscale portant le code « {{code}} » introuvable.",
+      "defaultRegionBlocked": "Cette région contient le taux de taxes par défaut du locataire. Choisissez un autre taux par défaut avant de désactiver la région."
     }
   },
   "toast": {

@@ -1452,7 +1452,9 @@
       "missingFieldNamed": "Brakuje wymaganego pola stawki podatku: {{field}}.",
       "capInvalid": "Limit musi być nieujemną liczbą całkowitą możliwą do dokładnego zapisania w najmniejszych jednostkach waluty.",
       "capCurrencyRequired": "Wybierz walutę przed ustawieniem lub zmianą limitu podatku.",
-      "currencyInvalid": "Wybierz obsługiwaną walutę stawki."
+      "currencyInvalid": "Wybierz obsługiwaną walutę stawki.",
+      "defaultMutationBlocked": "Ta stawka podatku jest domyślna dla organizacji, a te zmiany spowodowałyby jej nieprawidłowość. Najpierw wybierz inną stawkę domyślną, a potem edytuj tę.",
+      "defaultDeleteBlocked": "Ta stawka podatku jest domyślna dla organizacji. Przed jej usunięciem wybierz inną stawkę domyślną w ustawieniach rozliczeń."
     },
     "tax": {
       "defaultRequiresActiveRate": "Skonfiguruj co najmniej jedną aktywną stawkę podatku przed utworzeniem domyślnych ustawień podatkowych.",
@@ -1465,11 +1467,13 @@
       "duplicate": "Rekord podatkowy o takich danych już istnieje.",
       "notAllowed": "Jedna z wartości podatku jest niedozwolona. Sprawdź formularz i spróbuj ponownie.",
       "missingField": "Brakuje wymaganego pola podatku.",
-      "missingFieldNamed": "Brakuje wymaganego pola podatku: {{field}}."
+      "missingFieldNamed": "Brakuje wymaganego pola podatku: {{field}}.",
+      "backfillPreviewRequired": "Wymagana jest domyślna stawka podatku z podglądu. Wczytaj podgląd ponownie i spróbuj jeszcze raz."
     },
     "taxRegion": {
       "duplicateCode": "Region podatkowy o kodzie „{{code}}” już istnieje.",
-      "notFoundCode": "Nie znaleziono regionu podatkowego o kodzie „{{code}}”."
+      "notFoundCode": "Nie znaleziono regionu podatkowego o kodzie „{{code}}”.",
+      "defaultRegionBlocked": "Ten region zawiera domyślną stawkę podatku organizacji. Przed dezaktywacją regionu wybierz inną stawkę domyślną."
     }
   },
   "toast": {

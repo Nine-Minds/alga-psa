@@ -457,7 +457,12 @@
       "BILLING_PROFILE_NOT_FOUND": "Den valda faktureringsprofilen är inte tillgänglig för kunden. Ladda om sidan och försök igen.",
       "sessionExpired": "Din session har gått ut. Dina ändringar finns kvar här men har inte sparats. Logga in igen på en ny flik och försök sedan spara igen.",
       "saveRefreshFailed": "Dina ändringar sparades, men fakturasidan kunde inte uppdateras helt. Läs in sidan igen för att visa den sparade fakturan.",
-      "BILLING_PROFILE_MISMATCH": "Den valda faktureringsprofilen skulle utelämna debiteringar. Antal: {{count}}. Välj faktureringsprofilen som tilldelats detta arbete eller välj raderna för varje profil separat."
+      "BILLING_PROFILE_MISMATCH": "Den valda faktureringsprofilen skulle utelämna debiteringar. Antal: {{count}}. Välj faktureringsprofilen som tilldelats detta arbete eller välj raderna för varje profil separat.",
+      "LOCATION_NOT_FOUND": "Den valda platsen tillhör inte fakturans kund.",
+      "TAX_RATE_NOT_FOUND": "Den valda skattebehandlingen hittades inte för den här organisationen.",
+      "STALE_ADJUSTMENT_REVISION": "Fakturan har ändrats sedan den lästes in. Ladda om den innan du sparar justeringarna.",
+      "TAX_RATE_COVERAGE_GAP": "Ingen aktiv skattesats täcker {{startDate}} till {{endDate}}",
+      "TAX_RATE_COVERAGE_GAP_REGION": "Ingen aktiv skattesats täcker {{startDate}} till {{endDate}} för regionen {{region}}"
     },
     "warnings": {
       "noBillingEmail": "Den här kunden saknar faktura-e-post. Fakturan kan skapas, men den kan inte skickas via e-post eller betalas online förrän du anger en fakturakontakt, en faktura-e-postadress för kunden eller en e-postadress på fakturerings- eller standardplatsen."
@@ -764,7 +769,9 @@
       "invoice_linkage_repair": "Reparerad efter rättelse av fakturakoppling",
       "admin_correction": "Rättad administrativt",
       "initial_materialization": "Skapad utifrån källans intervall",
-      "backfill_materialization": "Skapad vid efterhandskomplettering"
+      "backfill_materialization": "Skapad vid efterhandskomplettering",
+      "hourly_usage_arrears_repair": "Flyttad till efterskottsfakturering (tim- och förbrukningsrader faktureras i efterskott)",
+      "stranded_advance_catch_up": "Komplettering för tid som registrerats efter att en förskottsfaktura utfärdats"
     },
     "governanceActions": {
       "view": "visa",
@@ -3477,6 +3484,11 @@
         },
         "entryAmount": {
           "hint": "Fakturerat belopp för posten"
+        },
+        "itemNameCatalogDescription": {
+          "label": "Radnamn + katalogbeskrivning",
+          "header": "Beskrivning",
+          "hint": "Radnamnet ovanför katalogbeskrivningen; tomma rader utelämnas"
         }
       },
       "sourceBinding": {
@@ -3805,7 +3817,9 @@
       "paymentsRecordedIntegration": "Den här fakturan har betalningar från ditt bokföringssystem ({{sources}}). Ta bort eller redigera dem där så återför nästa synkronisering dem här, eller återför dem endast i AlgaPSA.",
       "paymentsRecordedGateway": "Den här fakturan har betalningar som tagits emot via en betalleverantör ({{sources}}). Återbetala dem där innan du makulerar.",
       "paymentsRecordedMixed": "Återför betalningarna på den här fakturan ({{sources}}) innan du makulerar den.",
-      "creditNoteCreditApplied": "Den här kreditfakturan har använt tillgodohavande. Ta bort användningen av tillgodohavandet innan du makulerar."
+      "creditNoteCreditApplied": "Den här kreditfakturan har använt tillgodohavande. Ta bort användningen av tillgodohavandet innan du makulerar.",
+      "activeAttemptReservation": "Ett AlgaPay-betalningsförsök pågår för fakturan. Vänta tills försöket har slutförts och stämts av innan du makulerar den.",
+      "remoteAlreadySettled": "Fakturan har redan reglerats i AlgaPay. Stäm av betalningen innan du makulerar den."
     },
     "reversePayment": {
       "permissionDenied": "Åtkomst nekad: att återföra fakturabetalningar kräver behörigheten för fakturabetalning.",
@@ -3914,5 +3928,36 @@
   "draftInvoicePayments": {
     "amountPaid": "Betalningar på {{amount}} är registrerade för den här fakturan.",
     "overpaidWarning": "Utkastets totalsumma är lägre än det redan betalda beloppet ({{paid}}). Om du slutför fakturan blir den överbetald."
+  },
+  "algapay": {
+    "delegation": {
+      "notEnabled": "AlgaPay är inte aktiverat för det här kontot.",
+      "permissionDenied": "Åtkomst nekad: behörighet att läsa fakturor krävs.",
+      "invalidInvoice": "Ogiltigt faktura-ID.",
+      "withdrawReasonRequired": "Ange en orsak för att dra tillbaka fakturan från AlgaPay.",
+      "renewalHoursInvalid": "Ogiltig förnyelsebegäran. Standardbehörigheten för inkassering kan förnyas i 1 till {{hours}} timmar.",
+      "resolutionNoteRequired": "Ange en kort lösningsanteckning innan du markerar avvikelsen som avstämd.",
+      "clientScopeDenied": "Åtkomst nekad: du har inte tillgång till den här kunden.",
+      "withdrawPermissionDenied": "Åtkomst nekad: algapay:withdraw krävs för att dra tillbaka inkasseringen från AlgaPay.",
+      "notFound": "Fakturan hittades inte.",
+      "notDelegated": "Den här fakturan är inte delegerad till AlgaPay.",
+      "loadFailed": "Det gick inte att läsa in AlgaPay-delegeringen.",
+      "alreadyWithdrawn": "Fakturan har redan dragits tillbaka från AlgaPay.",
+      "alreadyPaid": "Fakturan har redan reglerats i AlgaPay och kan inte dras tillbaka.",
+      "activeAttemptReservation": "Ett AlgaPay-betalningsförsök pågår. Vänta tills försöket har slutförts och stämts av innan du drar tillbaka fakturan.",
+      "renewPermissionDenied": "Åtkomst nekad: behörighet att uppdatera fakturor eller algapay:withdraw krävs för att förnya inkasseringsbehörigheten.",
+      "reconcilePermissionDenied": "Åtkomst nekad: behörighet att uppdatera fakturor eller algapay:withdraw krävs för att markera avvikelser som avstämda.",
+      "connectionUnavailable": "Anslutningen till AlgaPay är otillgänglig eller offline. Återställ anslutningen innan du förnyar behörigheten.",
+      "syncRequired": "AlgaPay-anslutningens status måste synkroniseras och stämmas av helt innan behörigheten förnyas.",
+      "renewalBlocked": "AlgaPay-inkasseringsbehörigheten kan inte förnyas just nu.",
+      "renewalPaid": "AlgaPay-inkasseringsbehörigheten kan inte förnyas eftersom betalningsbegäran redan är betald.",
+      "renewalWithdrawn": "AlgaPay-inkasseringsbehörigheten kan inte förnyas eftersom betalningsbegäran redan har dragits tillbaka.",
+      "renewalAwaitingPublish": "AlgaPay-inkasseringsbehörigheten kan inte förnyas innan den första publiceringen har slutförts.",
+      "renewalActiveAttempt": "AlgaPay-inkasseringsbehörigheten kan inte förnyas medan ett betalningsförsök pågår.",
+      "renewalOutsidePayment": "AlgaPay-inkasseringsbehörigheten kan inte förnyas förrän avvikelsen för den externa betalningen har stämts av.",
+      "renewalBalancesUnreconciled": "AlgaPay-inkasseringsbehörigheten kan inte förnyas förrän de lokala saldona och fjärrsaldona har stämts av.",
+      "renewalChangesPending": "AlgaPay-inkasseringsbehörigheten kan inte förnyas medan lokala fakturaändringar väntar på synkronisering.",
+      "renewalBalanceDiffers": "AlgaPay-inkasseringsbehörigheten kan inte förnyas medan det väntande saldot skiljer sig från det gällande AlgaPay-saldot."
+    }
   }
 }

@@ -2242,6 +2242,30 @@
     "profileContacts": {
       "duplicateManager": "A billing profile can only have one manager.",
       "notThisClient": "One of the selected contacts does not belong to this billing profile's client."
+    },
+    "algapay": {
+      "notEnabled": "AlgaPay is not enabled for this account.",
+      "readPermissionDenied": "Permission denied: Cannot read AlgaPay auto-pay settings",
+      "managePermissionDenied": "Permission denied: Cannot manage AlgaPay auto-pay settings",
+      "invalidInput": "Invalid request.",
+      "invalidPolicy": "Invalid AlgaPay auto-pay policy settings.",
+      "remote": "AlgaPay could not complete the request. Please try again.",
+      "failed": "The AlgaPay billing profile action failed.",
+      "notConfigured": "AlgaPay is not configured for this installation.",
+      "profileNotFound": "Billing profile not found.",
+      "directMandateActive": "This billing profile has an active direct auto-pay mandate.",
+      "connectionNotReady": "AlgaPay connection is not ready.",
+      "connectionOtherInstallation": "AlgaPay connection belongs to a different installation; complete authorized installation transfer before continuing.",
+      "connectionNeedsRepair": "AlgaPay connection requires snapshot repair before starting payer sessions.",
+      "noPaymentMethods": "No online payment methods are enabled on this AlgaPay connection.",
+      "autopayNotEnabled": "AlgaPay auto-pay is not enabled on this connection.",
+      "customerWriteMissing": "AlgaPay connection lacks required customer write permission.",
+      "credentialsUnavailable": "AlgaPay connection credentials are unavailable.",
+      "credentialsUnreadable": "AlgaPay connection credentials could not be read.",
+      "connectionStaleWriter": "AlgaPay connection is fenced as a stale writer; complete authorized transfer before continuing.",
+      "connectionRevoked": "AlgaPay connection has been revoked.",
+      "invalidSessionUrl": "AlgaPay returned an invalid hosted payer session URL.",
+      "authorizationMissing": "No AlgaPay authorization exists for this billing profile."
     }
   },
   "mergeClients": {

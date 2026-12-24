@@ -665,7 +665,8 @@
       "otherClientLocations": "Berechtigung verweigert: Auf Standorte eines anderen Kunden kann nicht zugegriffen werden",
       "clientPortalUnavailable": "Berechtigung verweigert: Vorgang im Kundenportal nicht verfügbar",
       "resolveCurrency": "Berechtigung verweigert: Abrechnungswährung des Kunden kann nicht ermittelt werden",
-      "clientBillingAccess": "Berechtigung verweigert: Sie haben keinen Zugriff auf die Abrechnung dieses Kunden."
+      "clientBillingAccess": "Berechtigung verweigert: Sie haben keinen Zugriff auf die Abrechnung dieses Kunden.",
+      "exportExecute": "Berechtigung verweigert: Ausführungsberechtigung für Buchhaltungsexporte erforderlich"
     },
     "context": {
       "tenantNotFound": "Mandant nicht gefunden",
@@ -811,6 +812,20 @@
       "itemNotFound": "Dieser Posten existiert nicht mehr.",
       "alreadyInvoiced": "Dieser Posten wurde bereits in Rechnung gestellt.",
       "contractLineNotFound": "Diese Vertragslinie existiert nicht mehr."
+    },
+    "rateReview": {
+      "previewFailed": "Die Tarife konnten nicht zur Überprüfung geladen werden. Bitte versuchen Sie es erneut.",
+      "lineNotFound": "Vertragslinie nicht gefunden oder ist eine Vorlage.",
+      "linePreviewFailed": "Der Tarif der Vertragslinie konnte nicht geprüft werden. Bitte versuchen Sie es erneut.",
+      "applyFailed": "Die Tarifüberprüfung konnte nicht angewendet werden. Es wurden keine Änderungen vorgenommen.",
+      "resetFailed": "Der Tarif der Vertragslinie konnte nicht zurückgesetzt werden. Es wurden keine Änderungen vorgenommen."
+    },
+    "rollout": {
+      "usageFailed": "Die Dienstnutzung konnte nicht geladen werden. Bitte versuchen Sie es erneut.",
+      "invalidRate": "Der neue Tarif darf nicht negativ sein.",
+      "serviceNotFound": "Dienst nicht gefunden.",
+      "previewFailed": "Die Vorschau der Preisänderung konnte nicht erstellt werden. Bitte versuchen Sie es erneut.",
+      "applyFailed": "Die Preisänderung konnte nicht gespeichert werden. Es wurden keine Änderungen vorgenommen."
     }
   },
   "cadenceFrequencyAudit": {
@@ -1049,7 +1064,32 @@
     },
     "errors": {
       "title": "Aktion konnte nicht abgeschlossen werden",
-      "generic": "Die AlgaPay-Aktion konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut."
+      "generic": "Die AlgaPay-Aktion konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut.",
+      "notEnabled": "AlgaPay ist für dieses Konto nicht aktiviert.",
+      "permissionDenied": "Berechtigung verweigert: Zugriff auf die Abrechnung oder den AlgaPay-Betrieb erforderlich.",
+      "readPermissionDenied": "Berechtigung verweigert: Leseberechtigung für Rechnungen oder die Abrechnung erforderlich.",
+      "invalidQuery": "Ungültige Abfrageparameter für AlgaPay-Vorgänge.",
+      "invalidInvoice": "Ungültige Rechnungskennung.",
+      "resolutionNoteRequired": "Geben Sie eine Notiz zur Klärung ein, bevor Sie diese Abweichung klären.",
+      "clientScopeDenied": "Berechtigung verweigert: Sie haben keinen Zugriff auf diesen Kunden.",
+      "discrepancyAccessDenied": "Berechtigung verweigert: Sie haben keinen Zugriff auf diese Abweichung.",
+      "tenantDiscrepancyAccessDenied": "Berechtigung verweigert: Sie haben keinen Zugriff auf mandantenweite Abweichungen.",
+      "resolvePermissionDenied": "Berechtigung verweigert: Zum Klären von Abweichungen ist die Aktualisierungsberechtigung für die Abrechnung oder die Verwaltungsberechtigung für den AlgaPay-Betrieb erforderlich.",
+      "discrepancyNotFound": "Abstimmungsabweichung nicht gefunden.",
+      "invoiceNotFound": "Rechnung nicht gefunden.",
+      "alreadyResolved": "Diese Abstimmungsabweichung wurde bereits geklärt.",
+      "resolveFailed": "Die Abstimmungsabweichung konnte nicht geklärt werden.",
+      "refundFailed": "Die Erstattung konnte nicht eingereiht werden.",
+      "refundPermissionDenied": "Berechtigung verweigert: Für AlgaPay-Erstattungen ist algapay:refund erforderlich.",
+      "invalidRefundInput": "Geben Sie einen gültigen positiven Erstattungsbetrag und einen Grund an.",
+      "notDelegated": "Diese Rechnung ist nicht an AlgaPay delegiert.",
+      "connectionUnavailable": "Die AlgaPay-Verbindung ist derzeit nicht für Erstattungen verfügbar.",
+      "refundsDisabled": "Erstattungen sind für diese AlgaPay-Händlerverbindung nicht aktiviert.",
+      "missingRefundGrant": "Die AlgaPay-Verbindung verfügt nicht über die Berechtigung refunds:write.",
+      "paymentNotFound": "Zu dieser Rechnung wurde keine abgeschlossene AlgaPay-Zahlung mit dieser Referenz gefunden.",
+      "currencyMismatch": "Die Zahlungswährung stimmt nicht mit der Rechnungswährung überein und erfordert eine manuelle Prüfung.",
+      "openDisputeBlocksRefund": "Eine Zahlung kann nicht erstattet werden, solange ein Streitfall offen ist.",
+      "refundExceedsRemaining": "Der Erstattungsbetrag überschreitet das verbleibende erstattungsfähige Guthaben dieser Zahlung."
     },
     "alerts": {
       "openReviewQueue": "Prüfwarteschlange öffnen",

@@ -457,7 +457,12 @@
       "BILLING_PROFILE_NOT_FOUND": "Das ausgewählte Abrechnungsprofil ist für diesen Kunden nicht verfügbar. Aktualisiere die Seite und versuche es erneut.",
       "sessionExpired": "Ihre Sitzung ist abgelaufen. Ihre Änderungen sind noch hier, wurden aber nicht gespeichert. Melden Sie sich in einem neuen Tab wieder an und versuchen Sie anschließend erneut zu speichern.",
       "saveRefreshFailed": "Ihre Änderungen wurden gespeichert, aber die Rechnungsseite konnte nicht vollständig aktualisiert werden. Laden Sie die Seite neu, um die gespeicherte Rechnung anzuzeigen.",
-      "BILLING_PROFILE_MISMATCH": "Das ausgewählte Abrechnungsprofil würde {{count}} Abrechnungsposten ausschließen. Wählen Sie das diesen Leistungen zugewiesene Abrechnungsprofil oder wählen Sie die Positionen jedes Profils separat aus."
+      "BILLING_PROFILE_MISMATCH": "Das ausgewählte Abrechnungsprofil würde {{count}} Abrechnungsposten ausschließen. Wählen Sie das diesen Leistungen zugewiesene Abrechnungsprofil oder wählen Sie die Positionen jedes Profils separat aus.",
+      "LOCATION_NOT_FOUND": "Der ausgewählte Standort gehört nicht zum Kunden dieser Rechnung.",
+      "TAX_RATE_NOT_FOUND": "Die ausgewählte steuerliche Behandlung wurde für diesen Mandanten nicht gefunden.",
+      "STALE_ADJUSTMENT_REVISION": "Diese Rechnung wurde seit dem Laden geändert. Laden Sie sie neu, bevor Sie Ihre Anpassungen speichern.",
+      "TAX_RATE_COVERAGE_GAP": "Kein aktiver Steuersatz deckt den Zeitraum {{startDate}} bis {{endDate}} ab",
+      "TAX_RATE_COVERAGE_GAP_REGION": "Für die Region {{region}} deckt kein aktiver Steuersatz den Zeitraum {{startDate}} bis {{endDate}} ab"
     },
     "warnings": {
       "noBillingEmail": "Für diesen Kunden ist keine Rechnungs-E-Mail-Adresse hinterlegt. Die Rechnung kann erstellt werden, aber sie kann erst per E-Mail versendet oder online bezahlt werden, wenn Sie einen Rechnungskontakt, eine Rechnungs-E-Mail-Adresse des Kunden oder eine E-Mail-Adresse am Rechnungs- oder Standardstandort festlegen."
@@ -764,7 +769,9 @@
       "invoice_linkage_repair": "Nach Korrektur der Rechnungsverknüpfung repariert",
       "admin_correction": "Administrativ korrigiert",
       "initial_materialization": "Generiert aus der Quellkadenz",
-      "backfill_materialization": "Wird während des Backfills generiert"
+      "backfill_materialization": "Wird während des Backfills generiert",
+      "hourly_usage_arrears_repair": "Auf nachträgliche Abrechnung umgestellt (Stunden- und Nutzungslinien werden nachträglich abgerechnet)",
+      "stranded_advance_catch_up": "Nachberechnung für Zeit, die nach Ausstellung einer Vorausrechnung erfasst wurde"
     },
     "governanceActions": {
       "view": "Sicht",
@@ -3477,6 +3484,11 @@
         },
         "entryAmount": {
           "hint": "Abgerechneter Betrag für den Eintrag"
+        },
+        "itemNameCatalogDescription": {
+          "label": "Positionsname + Katalogbeschreibung",
+          "header": "Beschreibung",
+          "hint": "Positionsname über der Katalogbeschreibung; leere Zeilen entfallen"
         }
       },
       "sourceBinding": {
@@ -3805,7 +3817,9 @@
       "paymentsRecordedIntegration": "Für diese Rechnung gibt es Zahlungen aus Ihrem Buchhaltungssystem ({{sources}}). Löschen oder bearbeiten Sie sie dort – die nächste Synchronisierung storniert sie dann hier – oder stornieren Sie sie nur in AlgaPSA.",
       "paymentsRecordedGateway": "Für diese Rechnung gibt es Zahlungen über einen Zahlungsanbieter ({{sources}}). Erstatten Sie sie dort, bevor Sie stornieren.",
       "paymentsRecordedMixed": "Machen Sie die Zahlungen zu dieser Rechnung ({{sources}}) rückgängig, bevor Sie sie stornieren.",
-      "creditNoteCreditApplied": "Für diese Gutschrift wurde bereits Guthaben verwendet. Heben Sie die Guthabenverwendung auf, bevor Sie stornieren."
+      "creditNoteCreditApplied": "Für diese Gutschrift wurde bereits Guthaben verwendet. Heben Sie die Guthabenverwendung auf, bevor Sie stornieren.",
+      "activeAttemptReservation": "Für diese Rechnung läuft ein AlgaPay-Einzugsversuch. Warten Sie, bis der Versuch abgeschlossen und abgestimmt ist, bevor Sie die Rechnung stornieren.",
+      "remoteAlreadySettled": "Diese Rechnung wurde in AlgaPay bereits beglichen. Stimmen Sie die Zahlung ab, bevor Sie die Rechnung stornieren."
     },
     "reversePayment": {
       "permissionDenied": "Zugriff verweigert: Zum Stornieren von Rechnungszahlungen ist die Berechtigung für Rechnungszahlungen erforderlich.",
@@ -3914,5 +3928,36 @@
   "draftInvoicePayments": {
     "amountPaid": "Für diese Rechnung sind Zahlungen in Höhe von {{amount}} erfasst.",
     "overpaidWarning": "Der Entwurfsbetrag liegt unter dem bereits gezahlten Betrag ({{paid}}). Beim Finalisieren ist die Rechnung überzahlt."
+  },
+  "algapay": {
+    "delegation": {
+      "notEnabled": "AlgaPay ist für dieses Konto nicht aktiviert.",
+      "permissionDenied": "Berechtigung verweigert: Leseberechtigung für Rechnungen erforderlich.",
+      "invalidInvoice": "Ungültige Rechnungskennung.",
+      "withdrawReasonRequired": "Geben Sie einen Grund an, um diese Rechnung aus AlgaPay zurückzuziehen.",
+      "renewalHoursInvalid": "Ungültige Verlängerungsanfrage. Die Standard-Einzugsberechtigung kann um 1 bis {{hours}} Stunden verlängert werden.",
+      "resolutionNoteRequired": "Geben Sie eine kurze Notiz zur Klärung ein, bevor Sie diese Abweichung als abgestimmt markieren.",
+      "clientScopeDenied": "Berechtigung verweigert: Sie haben keinen Zugriff auf diesen Kunden.",
+      "withdrawPermissionDenied": "Berechtigung verweigert: Zum Zurückziehen des Einzugs aus AlgaPay ist algapay:withdraw erforderlich.",
+      "notFound": "Rechnung nicht gefunden.",
+      "notDelegated": "Diese Rechnung ist nicht an AlgaPay delegiert.",
+      "loadFailed": "Die AlgaPay-Delegierung konnte nicht geladen werden.",
+      "alreadyWithdrawn": "Diese Rechnung wurde bereits aus AlgaPay zurückgezogen.",
+      "alreadyPaid": "Diese Rechnung wurde in AlgaPay bereits beglichen und kann nicht zurückgezogen werden.",
+      "activeAttemptReservation": "Derzeit läuft ein AlgaPay-Einzugsversuch. Warten Sie, bis der Versuch abgeschlossen und abgestimmt ist, bevor Sie die Rechnung zurückziehen.",
+      "renewPermissionDenied": "Berechtigung verweigert: Zum Verlängern der Einzugsberechtigung ist die Aktualisierungsberechtigung für Rechnungen oder algapay:withdraw erforderlich.",
+      "reconcilePermissionDenied": "Berechtigung verweigert: Um Abweichungen als abgestimmt zu markieren, ist die Aktualisierungsberechtigung für Rechnungen oder algapay:withdraw erforderlich.",
+      "connectionUnavailable": "Die AlgaPay-Verbindung ist nicht verfügbar oder offline. Stellen Sie die Verbindung wieder her, bevor Sie die Einzugsberechtigung verlängern.",
+      "syncRequired": "Der Status der AlgaPay-Verbindung muss vollständig synchronisiert und abgestimmt sein, bevor die Einzugsberechtigung verlängert werden kann.",
+      "renewalBlocked": "Die AlgaPay-Einzugsberechtigung kann derzeit nicht verlängert werden.",
+      "renewalPaid": "Die AlgaPay-Einzugsberechtigung kann nicht verlängert werden, weil die Zahlungsanforderung bereits bezahlt ist.",
+      "renewalWithdrawn": "Die AlgaPay-Einzugsberechtigung kann nicht verlängert werden, weil die Zahlungsanforderung bereits zurückgezogen wurde.",
+      "renewalAwaitingPublish": "Die AlgaPay-Einzugsberechtigung kann nicht verlängert werden, bevor die erste Veröffentlichung abgeschlossen ist.",
+      "renewalActiveAttempt": "Die AlgaPay-Einzugsberechtigung kann nicht verlängert werden, solange ein Einzugsversuch läuft.",
+      "renewalOutsidePayment": "Die AlgaPay-Einzugsberechtigung kann nicht verlängert werden, bis die Abweichung durch die externe Zahlung abgestimmt ist.",
+      "renewalBalancesUnreconciled": "Die AlgaPay-Einzugsberechtigung kann nicht verlängert werden, bis der lokale Saldo und der Saldo in AlgaPay abgestimmt sind.",
+      "renewalChangesPending": "Die AlgaPay-Einzugsberechtigung kann nicht verlängert werden, solange lokale Rechnungsänderungen noch nicht synchronisiert sind.",
+      "renewalBalanceDiffers": "Die AlgaPay-Einzugsberechtigung kann nicht verlängert werden, solange der ausstehende Saldo vom geltenden AlgaPay-Saldo abweicht."
+    }
   }
 }

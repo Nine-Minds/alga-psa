@@ -2154,7 +2154,26 @@
         }
       },
       "functionsHeading": "Funkcje",
-      "transformsPointer": "Do bardziej złożonej pracy z tekstem dodaj zamiast tego krok Transform: Truncate Text, Compose Text, Split Text, Regex Extract, Regex Replace i inne. Wyszukaj w palecie „text” lub „regex”."
+      "transformsPointer": "Do bardziej złożonej pracy z tekstem dodaj zamiast tego krok Transform: Truncate Text, Compose Text, Split Text, Regex Extract, Regex Replace i inne. Wyszukaj w palecie „text” lub „regex”.",
+      "functions": {
+        "nowIso": "Bieżący znacznik czasu jako ciąg ISO 8601.",
+        "coalesce": "Pierwszy argument, który nie jest null ani undefined, w przeciwnym razie null.",
+        "len": "Długość ciągu lub tablicy; 0 dla wszystkich innych wartości.",
+        "toString": "Dowolna wartość w postaci ciągu; pusty ciąg dla null/undefined.",
+        "append": "Dołącza wartości do listy. Listy niebędące tablicami są opakowywane w tablicę ([] dla null/undefined); elementy tablic są dodawane pojedynczo.",
+        "contains": "Prawda, gdy text zawiera part (z uwzględnieniem wielkości liter). Fałsz, gdy brakuje którejś z wartości.",
+        "containsCI": "Prawda, gdy text istnieje i zawiera part, bez uwzględniania wielkości liter.",
+        "notContainsCI": "Prawda, gdy text istnieje i nie zawiera part, bez uwzględniania wielkości liter.",
+        "startsWith": "Prawda, gdy text zaczyna się od prefix (z uwzględnieniem wielkości liter). Fałsz, gdy brakuje którejś z wartości.",
+        "endsWith": "Prawda, gdy text kończy się na suffix (z uwzględnieniem wielkości liter). Fałsz, gdy brakuje którejś z wartości.",
+        "notContains": "Prawda, chyba że text zawiera part (z uwzględnieniem wielkości liter). Prawda, gdy brakuje text lub nie jest to ciąg. Dla listy prawda, gdy żaden element nie zawiera part.",
+        "notStartsWith": "Prawda, chyba że text zaczyna się od prefix (z uwzględnieniem wielkości liter). Prawda, gdy brakuje text lub nie jest to ciąg. Dla listy prawda, gdy żaden element nie zaczyna się od prefix.",
+        "notEndsWith": "Prawda, chyba że text kończy się na suffix (z uwzględnieniem wielkości liter). Prawda, gdy brakuje text lub nie jest to ciąg. Dla listy prawda, gdy żaden element nie kończy się na suffix.",
+        "lower": "Tekst małymi literami; pusty ciąg dla null/undefined. Używaj do porównań bez uwzględniania wielkości liter.",
+        "upper": "Tekst wielkimi literami; pusty ciąg dla null/undefined.",
+        "truncate": "Tekst skrócony do maksymalnie length znaków, zakończony „...” (lub własnym zakończeniem), jeśli został ucięty. Pusty ciąg dla null/undefined.",
+        "substring": "Część tekstu od start (0 to pierwszy znak; wartości ujemne liczone są od końca), do length znaków. Pusty ciąg dla null/undefined."
+      }
     },
     "preview": {
       "title": "Podgląd na danych przykładowych",

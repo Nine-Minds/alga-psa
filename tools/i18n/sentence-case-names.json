@@ -280,6 +280,7 @@
       "tax.holidays.fields.description.placeholder": ["Government"],
       "tax.delegation.nudge.description": ["Billing"],
       "tax.delegation.nudge.toast.enabled": ["Billing"],
+      "errors.taxRate.defaultDeleteBlocked": ["Billing"],
       "serviceCategories.description": ["Category", "Products", "Service"],
       "products.permanentDelete.archiveInstead": ["Archive"],
       "quickAddService.validation.licenseTermRequired": ["Software"],

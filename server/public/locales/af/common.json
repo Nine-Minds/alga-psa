@@ -763,6 +763,7 @@
     "videoUnsupported": "Die blaaier kan nie video’s in hierdie formaat ({{mimeType}}) afspeel nie.",
     "videoTagUnsupported": "U blaaier ondersteun nie die HTML-merker vir video nie.",
     "unnamed": "Sonder titel",
+    "untitledDocument": "Dokument sonder titel",
     "videoDownloadInfo": "Die video sal afgelaai word. U kan dit met u stelsel se verstekvideospeler afspeel.",
     "previewUnavailableNoId": "Voorskou nie beskikbaar nie (geen identifiseerder)",
     "previewLoadFailed": "Die voorskou kon nie gelaai word nie.",

@@ -1450,7 +1450,9 @@
       "missingFieldNamed": "Missing required tax rate field: {{field}}.",
       "capInvalid": "Tax rate cap must be a non-negative safe whole number in minor units.",
       "capCurrencyRequired": "Choose a rate currency before setting or changing a tax cap.",
-      "currencyInvalid": "Choose a supported rate currency."
+      "currencyInvalid": "Choose a supported rate currency.",
+      "defaultMutationBlocked": "This tax rate is the tenant default and these changes would make it invalid. Choose a different default first, then edit this rate.",
+      "defaultDeleteBlocked": "This tax rate is the tenant default. Choose a different default in Billing settings before deleting it."
     },
     "tax": {
       "defaultRequiresActiveRate": "Configure at least one active tax rate before creating default tax settings.",
@@ -1463,11 +1465,13 @@
       "duplicate": "A tax record with those details already exists.",
       "notAllowed": "One of the tax values is not allowed. Please review the form and try again.",
       "missingField": "Missing required tax field.",
-      "missingFieldNamed": "Missing required tax field: {{field}}."
+      "missingFieldNamed": "Missing required tax field: {{field}}.",
+      "backfillPreviewRequired": "The previewed default tax rate is required. Reload the preview and try again."
     },
     "taxRegion": {
       "duplicateCode": "Tax region with code \"{{code}}\" already exists.",
-      "notFoundCode": "Tax region with code \"{{code}}\" not found."
+      "notFoundCode": "Tax region with code \"{{code}}\" not found.",
+      "defaultRegionBlocked": "This region contains the tenant default tax rate. Choose a different default before deactivating the region."
     }
   },
   "toast": {

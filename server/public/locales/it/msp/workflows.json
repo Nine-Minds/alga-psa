@@ -2154,7 +2154,26 @@
         }
       },
       "functionsHeading": "Funzioni",
-      "transformsPointer": "Per elaborazioni di testo più complesse, aggiungi invece un passaggio Trasforma: Tronca testo, Componi testo, Dividi testo, Estrai con regex, Sostituisci con regex e altro. Cerca “text” o “regex” nella palette."
+      "transformsPointer": "Per elaborazioni di testo più complesse, aggiungi invece un passaggio Trasforma: Tronca testo, Componi testo, Dividi testo, Estrai con regex, Sostituisci con regex e altro. Cerca “text” o “regex” nella palette.",
+      "functions": {
+        "nowIso": "Data e ora correnti come stringa ISO 8601.",
+        "coalesce": "Primo argomento diverso da null e undefined, altrimenti null.",
+        "len": "Lunghezza di una stringa o di un array; 0 per qualsiasi altro valore.",
+        "toString": "Forma di stringa di qualsiasi valore; stringa vuota per null/undefined.",
+        "append": "Aggiunge valori a un elenco. Gli elenchi che non sono array vengono racchiusi in un array ([] per null/undefined); gli elementi degli array vengono aggiunti uno a uno.",
+        "contains": "Vero quando text include part (distingue maiuscole e minuscole). Falso quando manca uno dei due.",
+        "containsCI": "Vero quando text è presente e include part, senza distinguere maiuscole e minuscole.",
+        "notContainsCI": "Vero quando text è presente e non include part, senza distinguere maiuscole e minuscole.",
+        "startsWith": "Vero quando text inizia con prefix (distingue maiuscole e minuscole). Falso quando manca uno dei due.",
+        "endsWith": "Vero quando text termina con suffix (distingue maiuscole e minuscole). Falso quando manca uno dei due.",
+        "notContains": "Vero a meno che text includa part (distingue maiuscole e minuscole). Vero quando text manca o non è una stringa. Con un elenco, vero quando nessun elemento include part.",
+        "notStartsWith": "Vero a meno che text inizi con prefix (distingue maiuscole e minuscole). Vero quando text manca o non è una stringa. Con un elenco, vero quando nessun elemento inizia con prefix.",
+        "notEndsWith": "Vero a meno che text termini con suffix (distingue maiuscole e minuscole). Vero quando text manca o non è una stringa. Con un elenco, vero quando nessun elemento termina con suffix.",
+        "lower": "Testo in minuscolo; stringa vuota per null/undefined. Usalo per confronti che non distinguono maiuscole e minuscole.",
+        "upper": "Testo in maiuscolo; stringa vuota per null/undefined.",
+        "truncate": "Testo abbreviato a un massimo di length caratteri, che termina con «...» (o con un finale a scelta) se è stato tagliato. Stringa vuota per null/undefined.",
+        "substring": "Parte del testo a partire da start (0 è il primo carattere; i valori negativi contano dalla fine), fino a length caratteri. Stringa vuota per null/undefined."
+      }
     },
     "preview": {
       "title": "Anteprima con dati di esempio",

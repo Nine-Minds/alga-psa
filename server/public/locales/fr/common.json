@@ -586,6 +586,7 @@
     "videoUnsupported": "Format vidéo ({{mimeType}}) non pris en charge pour la lecture dans le navigateur",
     "videoTagUnsupported": "Votre navigateur ne prend pas en charge la balise vidéo.",
     "unnamed": "Sans titre",
+    "untitledDocument": "Document sans titre",
     "videoDownloadInfo": "La vidéo sera téléchargée et pourra être lue avec le lecteur vidéo par défaut de votre système.",
     "previewUnavailableNoId": "Aperçu indisponible (aucun identifiant)",
     "previewLoadFailed": "Échec du chargement de l'aperçu",
