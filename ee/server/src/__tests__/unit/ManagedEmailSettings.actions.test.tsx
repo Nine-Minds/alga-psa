@@ -447,7 +447,7 @@ describe('ManagedEmailSettings outbound SMTP test and TLS controls', () => {
 
     render(<ManagedEmailSettings />);
 
-    expect(await screen.findByText('SMTP Configuration')).toBeInTheDocument();
+    expect(await screen.findByText('SMTP configuration')).toBeInTheDocument();
 
     await waitFor(() => {
       expect(getEmailSettingsMock).toHaveBeenCalled();

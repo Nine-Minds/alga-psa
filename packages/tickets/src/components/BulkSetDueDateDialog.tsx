@@ -62,7 +62,7 @@ export default function BulkSetDueDateDialog({
       isOpen={isOpen}
       onClose={onClose}
       id={`${idPrefix}-dialog`}
-      title={t('bulk.dueDate.dialogTitle', 'Set Due Date for Selected Tickets')}
+      title={t('bulk.dueDate.dialogTitle', 'Set due date for selected tickets')}
       className="max-w-md"
     >
       <DialogContent>
@@ -134,7 +134,7 @@ export default function BulkSetDueDateDialog({
               ? t('bulk.dueDate.submitting', 'Updating...')
               : t('bulk.dueDate.confirm', {
                   count: ticketCount,
-                  defaultValue: ticketCount === 1 ? 'Update {{count}} Ticket' : 'Update {{count}} Tickets',
+                  defaultValue: ticketCount === 1 ? 'Update {{count}} ticket' : 'Update {{count}} tickets',
                 })}
           </Button>
         </div>

@@ -65,7 +65,7 @@ const WorkItemCard: React.FC<WorkItemCardProps> = ({
               agents: agentsNeedingDispatch
                 ?.map(agent => `${agent.first_name || ''} ${agent.last_name || ''}`.trim())
                 .filter(Boolean)
-                .join(', ') || t('events.fallbacks.unknownAgent', { defaultValue: 'Unknown Agent' }),
+                .join(', ') || t('events.fallbacks.unknownAgent', { defaultValue: 'Unknown agent' }),
             })}
           >
             <div>
@@ -73,7 +73,7 @@ const WorkItemCard: React.FC<WorkItemCardProps> = ({
               <Badge variant="error" className={cn(
                 "hidden lg:inline-flex border-none"
               )}>
-                {t('badges.needsDispatch', { defaultValue: 'Needs Dispatch' })}
+                {t('badges.needsDispatch', { defaultValue: 'Needs dispatch' })}
               </Badge>
             </div>
           </Tooltip>

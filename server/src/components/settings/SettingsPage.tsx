@@ -11,6 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@alga
 import { FeatureUpgradeNotice } from '@alga-psa/ui/components/tier-gating/FeatureUpgradeNotice';
 import GeneralSettings from './general/GeneralSettings';
 import SettingsTabSkeleton from '@alga-psa/ui/components/skeletons/SettingsTabSkeleton';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { UnsavedChangesProvider } from "@alga-psa/ui";
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import NotificationsTab from './general/NotificationsTab';
@@ -220,7 +221,7 @@ const SettingsPageContent = ({ initialTabParam }: SettingsPageProps): React.JSX.
 
   return (
     <div className="h-full overflow-y-auto p-6">
-      <h1 className="text-3xl font-bold mb-6">{t('page.title')}</h1>
+      <PageHeader className="mb-6" title={t('page.title')} />
       {activeTabBody}
     </div>
   );

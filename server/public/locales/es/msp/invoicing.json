@@ -52,7 +52,7 @@
       "filterPlaceholder": "Filtrar filas listas para facturar",
       "dateRange": "ventana de factura",
       "search": "Buscar",
-      "groupedPreviewUnavailable": "La vista previa admite selecciones agrupadas; La opción \"Generar desde vista previa\" directa sigue siendo de selección única.",
+      "groupedPreviewUnavailable": "La vista previa admite selecciones agrupadas; la opción \"Generar desde vista previa\" directa sigue siendo de selección única.",
       "selectionHintCombined": "1 factura si el padre lo selecciona",
       "selectionHintSeparate": "Seleccionar elementos individualmente",
       "needsApproval": {
@@ -243,7 +243,7 @@
         "allowOverages": "Permitir excedentes (generar todas las facturas)",
         "skipInvoices": "Omitir facturas que sobrepasarían su orden de compra",
         "continue": "Continuar",
-        "singleDescription": "Esta factura excedería el monto autorizado de la Orden de Compra por {{amount}}.",
+        "singleDescription": "Esta factura excedería el monto autorizado de la orden de compra por {{amount}}.",
         "proceedAnyway": "¿Continuar de todos modos?",
         "proceedConfirm": "Continuar de todos modos",
         "skippedError": "Omitido debido a exceso de PO ({{poLabel}}): superado por {{amount}}."
@@ -418,7 +418,6 @@
       "addCharge": "Agregar cargo",
       "addDiscount": "Agregar descuento",
       "generate": "Generar factura",
-      "saveChanges": "Guardar cambios",
       "processing": "Procesando...",
       "generateSalesOrderInvoice": "Generar factura de la orden de venta",
       "clearSalesOrderSource": "Quitar la orden de venta de origen",
@@ -661,7 +660,8 @@
       "viewPayments": "Pagos"
     },
     "status": {
-      "finalized": "Finalizada"
+      "finalized": "Finalizada",
+      "voided": "Anulada"
     },
     "empty": {
       "title": "No hay facturas finalizadas",
@@ -1030,7 +1030,6 @@
       "refreshing": "Actualizando...",
       "statusRefreshed": "Actualización de estado de AlgaPay en cola.",
       "markReconciled": "Marcar como conciliado",
-      "reconciling": "Guardando...",
       "reconciled": "Discrepancia de AlgaPay marcada como conciliada.",
       "renewAuthority": "Renovar autorización",
       "renewing": "Renovando...",
@@ -1059,9 +1058,7 @@
   },
   "templateEditor": {
     "actions": {
-      "cancel": "Cancelar",
       "save": "Guardar plantilla",
-      "saving": "Guardando...",
       "close": "Cerrar"
     },
     "titles": {
@@ -1171,7 +1168,7 @@
     },
     "helpText": "Las facturas aparecen aquí cuando se exportan con la delegación de impuestos externa habilitada. Importe el impuesto una vez que su sistema contable haya calculado los montos del impuesto.",
     "alerts": {
-      "pendingTitle": "Impuesto Pendiente de Importación",
+      "pendingTitle": "Impuesto pendiente de importación",
       "pendingDescription": "Esta factura fue exportada a {{adapter}} sin montos de impuestos. Importe el impuesto calculado una vez procesada la factura.",
       "importedTitle": "Impuesto importado de {{adapter}}",
       "significantDifference": "La diferencia supera el 1%",
@@ -1185,7 +1182,7 @@
       "history": "Historial de importación"
     },
     "reconciliationView": {
-      "title": "Conciliación Fiscal",
+      "title": "Conciliación fiscal",
       "description": "Comparar cálculos de impuestos internos y externos.",
       "tooltips": {
         "significantDifference": "La diferencia supera el 1%",
@@ -1193,7 +1190,7 @@
       },
       "summary": {
         "internal": "Interno (AlgaPSA)",
-        "external": "Externo (Contabilidad)"
+        "external": "Externo (contabilidad)"
       },
       "alerts": {
         "significantDifferenceTitle": "Diferencia fiscal significativa detectada",
@@ -1204,8 +1201,8 @@
       },
       "columns": {
         "description": "Descripción",
-        "internalTax": "Impuesto Interno",
-        "externalTax": "Impuesto Externo",
+        "internalTax": "Impuesto interno",
+        "externalTax": "Impuesto externo",
         "difference": "Diferencia"
       },
       "labels": {
@@ -1258,7 +1255,7 @@
     "loading": "Cargando información del destinatario...",
     "summary": {
       "invoices_one": "Factura {{count}}",
-      "invoices_other": "{{count}} Facturas",
+      "invoices_other": "{{count}} facturas",
       "readyToSend_one": "{{count}} listo para enviar",
       "readyToSend_other": "{{count}} listo para enviar",
       "missingEmail_one": "{{count}} falta correo electrónico",
@@ -1342,7 +1339,7 @@
       "invoiceType": "Tipo de factura"
     },
     "types": {
-      "automatic": "Facturas Automáticas",
+      "automatic": "Facturas automáticas",
       "manual": "Factura manual",
       "prepayment": "Anticipo"
     },
@@ -1390,7 +1387,7 @@
       "rate": "Tarifa",
       "amount": "Importe",
       "salesOrder": "Orden de venta",
-      "cogsMargin": "Costo / Margen"
+      "cogsMargin": "Costo / margen"
     },
     "labels": {
       "contractSubtotal": "Subtotal del contrato:",
@@ -1481,7 +1478,6 @@
       "openMenu": "Abrir menú",
       "refresh": "Actualizar",
       "retry": "Intentar de nuevo",
-      "save": "Guardar",
       "search": "Buscar"
     },
     "labels": {
@@ -1692,7 +1688,7 @@
       "layoutMode": {
         "flex": {
           "label": "Pila",
-          "tooltip": "Pila (Flex)"
+          "tooltip": "Pila (flex)"
         },
         "grid": {
           "label": "Cuadrícula",
@@ -2165,7 +2161,7 @@
             },
             "display": {
               "options": {
-                "flex": "Pila (Flex)",
+                "flex": "Pila (flex)",
                 "grid": "Cuadrícula"
               }
             }
@@ -3034,9 +3030,6 @@
     "sessionExpired": "La sesión expiró mientras se cargaban los detalles de la factura. Inicie sesión de nuevo y vuelva a cargar los detalles.",
     "title": "Detalles de la factura",
     "description": "Edite los metadatos del borrador de factura antes de finalizarlo.",
-    "actions": {
-      "saving": "Guardando..."
-    },
     "errors": {
       "invoiceNumberRequired": "El número de factura es obligatorio.",
       "invoiceDateRequired": "La fecha de la factura es obligatoria."
@@ -3064,7 +3057,7 @@
       "labelClass": "Clase"
     },
     "values": {
-      "nameWithStandardSuffix": "{{name}} (Estándar)",
+      "nameWithStandardSuffix": "{{name}} (estándar)",
       "copyName": "{{name}} (Copia)"
     },
     "toasts": {
@@ -3130,7 +3123,7 @@
       "salesOrder": "Orden de venta",
       "packingSlip": "Nota de entrega",
       "pickList": "Lista de preparación de pedidos",
-      "workTag": "Etiqueta de trabajo / Etiqueta",
+      "workTag": "Etiqueta de trabajo / etiqueta",
       "stagingManifest": "Manifiesto de embalaje",
       "rmaReturnSlip": "Albarán de devolución RMA"
     },
@@ -3263,9 +3256,7 @@
     "correct": "Corregir la cantidad informada de {{quantity}} para {{service}} (del {{periodStart}} al {{periodEnd}})",
     "report": "Informar una cantidad del período para {{service}} (del {{periodStart}} al {{periodEnd}})",
     "quantityLabel": "Cantidad del período para {{service}}",
-    "saving": "Guardando…",
-    "saveCorrection": "Guardar corrección",
-    "save": "Guardar"
+    "saveCorrection": "Guardar corrección"
   },
   "draftInvoiceAdjustments": {
     "sessionExpired": "La sesión expiró mientras se cargaban los ajustes de la factura. Inicie sesión de nuevo y vuelva a cargar esta factura.",

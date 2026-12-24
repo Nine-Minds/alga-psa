@@ -98,7 +98,7 @@ describe('AppearanceSettings edition gate', () => {
   it('saves the dashboard welcome opt-in on its own and previews the branded title', async () => {
     await renderAppearance('enterprise');
 
-    expect(screen.getByText('Welcome to Your MSP Command Center')).toBeTruthy();
+    expect(screen.getByText('Welcome to your MSP command center')).toBeTruthy();
 
     const toggle = document.querySelector('#dashboard-welcome-company-name-toggle') as HTMLElement;
     expect(toggle).toBeTruthy();
@@ -106,7 +106,7 @@ describe('AppearanceSettings edition gate', () => {
 
     await waitFor(() => expect(setDashboardWelcomeUseCompanyName).toHaveBeenCalledWith(true));
     await waitFor(() =>
-      expect(screen.getByText('Welcome to the Nine Minds Command Center')).toBeTruthy()
+      expect(screen.getByText('Welcome to the Nine Minds command center')).toBeTruthy()
     );
   });
 

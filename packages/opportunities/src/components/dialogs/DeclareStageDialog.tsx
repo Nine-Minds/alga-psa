@@ -216,7 +216,7 @@ export function DeclareStageDialog({
           </Button>
           <Button id="opportunity-declare-submit" size="sm" onClick={submit} disabled={saving}>
             {mode === 'edit'
-              ? t('opportunities.declare.save', 'Save')
+              ? t('common:actions.saveChanges')
               : t('opportunities.declare.submit', 'Declare')}
           </Button>
         </div>

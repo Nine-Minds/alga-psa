@@ -7,6 +7,7 @@ import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { PrintButton } from '@alga-psa/ui/components/PrintButton';
 import { PrintableDetailHeader } from '@alga-psa/ui/components/PrintableDetailHeader';
 import { PrintableTable, type PrintableTableColumn } from '@alga-psa/ui/components/PrintableTable';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import type { ColumnDefinition } from '@alga-psa/types';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
@@ -205,29 +206,27 @@ export function InventoryValueReport({ hostedRange }: HostedReportProps = {}) {
   return (
     <div className={hosted ? 'space-y-5' : 'space-y-5 p-6'} id="inventory-value-report-page">
       {hosted ? null : (
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-semibold">{t('inventoryValue.title', 'Inventory Value')}</h1>
-            <p className="text-sm text-[rgb(var(--color-text-500))]">
-              {t('inventoryValue.subtitle', 'Stock on hand valued at cost, by product and location.')}
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button
-              id="inventory-value-csv"
-              variant="outline"
-              onClick={handleCsvDownload}
-              disabled={!report || loading}
-            >
-              <Download className="mr-2 h-4 w-4" />
-              {t('inventoryValue.actions.csv', 'Download CSV')}
-            </Button>
-            <PrintButton id="inventory-value-print" variant="outline" disabled={!report || loading} />
-            <Button id="inventory-value-refresh" variant="outline" onClick={run} disabled={loading}>
-              {loading ? t('common.refreshing', 'Refreshing…') : t('common.refresh', 'Refresh')}
-            </Button>
-          </div>
-        </div>
+        <PageHeader
+          title={t('inventoryValue.title', 'Inventory value')}
+          subtitle={t('inventoryValue.subtitle', 'Stock on hand valued at cost, by product and location.')}
+          actions={
+            <>
+              <Button
+                id="inventory-value-csv"
+                variant="outline"
+                onClick={handleCsvDownload}
+                disabled={!report || loading}
+              >
+                <Download className="mr-2 h-4 w-4" />
+                {t('inventoryValue.actions.csv', 'Download CSV')}
+              </Button>
+              <PrintButton id="inventory-value-print" variant="outline" disabled={!report || loading} />
+              <Button id="inventory-value-refresh" variant="outline" onClick={run} disabled={loading}>
+                {loading ? t('common.refreshing', 'Refreshing…') : t('common.refresh', 'Refresh')}
+              </Button>
+            </>
+          }
+        />
       )}
 
       {report ? (
@@ -266,7 +265,7 @@ export function InventoryValueReport({ hostedRange }: HostedReportProps = {}) {
 
       {report && <div className="app-print-root app-print-only" id="inventory-value-print-root">
         <PrintableDetailHeader
-          title={t('inventoryValue.title', 'Inventory Value')}
+          title={t('inventoryValue.title', 'Inventory value')}
           subtitle={t('inventoryValue.subtitle', 'Stock on hand valued at cost, by product and location.')}
           fields={(report?.totals ?? []).map((total) => ({
             label: t('inventoryValue.totalForCurrency', 'Stock value ({{currency}})', {

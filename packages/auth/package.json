@@ -130,6 +130,10 @@
       "import": "./src/lib/sso/linkStateCookie.ts",
       "types": "./src/lib/sso/linkStateCookie.ts"
     },
+    "./lib/sso/microsoftOAuthLinkIdentity": {
+      "import": "./src/lib/sso/microsoftOAuthLinkIdentity.ts",
+      "types": "./src/lib/sso/microsoftOAuthLinkIdentity.ts"
+    },
     "./lib/signInUserResolution": {
       "import": "./src/lib/signInUserResolution.ts",
       "types": "./src/lib/signInUserResolution.ts"
@@ -153,6 +157,10 @@
     "./components/settings/policy/ManagedRoleNotice": {
       "import": "./src/components/settings/policy/ManagedRoleNotice.tsx",
       "types": "./src/components/settings/policy/ManagedRoleNotice.tsx"
+    },
+    "./lib/policy/builtInRoles": {
+      "import": "./src/lib/policy/builtInRoles.ts",
+      "types": "./src/lib/policy/builtInRoles.ts"
     },
     "./lib/permissionCapabilities": {
       "import": "./src/lib/permissionCapabilities.ts",

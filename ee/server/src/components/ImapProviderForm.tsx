@@ -264,7 +264,7 @@ export function ImapProviderForm({
         </CardHeader>
         <CardContent className="space-y-4">
           <div>
-            <Label htmlFor="providerName">{t('imapForm.fields.providerName', { defaultValue: 'Configuration Name' })}</Label>
+            <Label htmlFor="providerName">{t('imapForm.fields.providerName', { defaultValue: 'Configuration name' })}</Label>
             <Input
               id="providerName"
               {...form.register('providerName')}
@@ -276,7 +276,7 @@ export function ImapProviderForm({
             </p>
           </div>
           <div>
-            <Label htmlFor="senderDisplayName">{t('imapForm.fields.senderDisplayName', { defaultValue: 'Sender Display Name' })}</Label>
+            <Label htmlFor="senderDisplayName">{t('imapForm.fields.senderDisplayName', { defaultValue: 'Sender display name' })}</Label>
             <Input
               id="senderDisplayName"
               {...form.register('senderDisplayName')}
@@ -428,7 +428,7 @@ export function ImapProviderForm({
             <Input id="folderFilters" {...form.register('folderFilters')} error={form.formState.errors.folderFilters?.message} placeholder={t('imapForm.fields.folderFiltersPlaceholder')} />
           </div>
           <div>
-            <Label htmlFor="trustedAuthservIds">{t('imapForm.fields.trustedAuthservIds', { defaultValue: 'Trusted Authentication-Results Servers' })}</Label>
+            <Label htmlFor="trustedAuthservIds">{t('imapForm.fields.trustedAuthservIds', { defaultValue: 'Trusted Authentication-Results servers' })}</Label>
             <Input
               id="trustedAuthservIds"
               {...form.register('trustedAuthservIds')}
@@ -466,7 +466,7 @@ export function ImapProviderForm({
           {t('imapForm.actions.cancel')}
         </Button>
         <Button id="imap-submit-btn" type="submit" disabled={loading}>
-          {loading ? t('imapForm.actions.saving') : isEditing ? t('imapForm.actions.updateProvider') : t('imapForm.actions.createProvider')}
+          {loading ? t('common:actions.saving') : isEditing ? t('imapForm.actions.updateProvider') : t('imapForm.actions.createProvider')}
         </Button>
       </div>
     </form>

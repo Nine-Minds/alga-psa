@@ -244,7 +244,7 @@ export function SlaDashboardView({
           without a print region the Print button beside this report would hide the whole document. */}
       <PrintableDocument
         id="sla-dashboard-print-region"
-        title={t('reportsPage.reportCatalog.sla.title', { defaultValue: 'SLA Attainment' })}
+        title={t('reportsPage.reportCatalog.sla.title', { defaultValue: 'SLA attainment' })}
         subtitle={windowLabel}
         document={exportDocument}
         emptyMessage={t('reportsPage.empty.noData', { defaultValue: 'No data for this report.' })}

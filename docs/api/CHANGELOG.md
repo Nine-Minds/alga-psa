@@ -2,6 +2,65 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2026-12-22 — Inbound webhooks return `503` and outbound deliveries are dropped for a suspended workspace
+
+**Affected:** `POST /api/inbound/{tenantSlug}/{webhookSlug}`; inbound webhook test and replay; outbound webhook delivery
+
+A workspace can now be held while an admin imports a full tenant export into it from Settings, in addition to the existing suspensions (for example a cancelled workspace).
+
+**Changes:**
+
+- **Inbound.** A request to a suspended workspace runs nothing and returns `503` with `{"error": "temporarily_unavailable"}` and `Retry-After: 3600`. Senders should retry later. Tests and replays of stored deliveries are recorded as failed with response status `503` instead of running.
+- **Outbound.** Deliveries for a suspended workspace are dropped, not queued for later.
+
+## 2026-12-22 — Webhook deliveries that wait no longer use up attempts; new `wait_expired` delivery status
+
+**Affected:** outbound webhook delivery; `GET /api/v1/webhooks/{id}/deliveries` (status values and filter); `POST /api/v1/webhooks/{id}/retry-failed`
+
+A delivery refused by the per-webhook outbound rate limit, or blocked by another delivery of the same event still in progress, used to count as a failed attempt. A burst could use up all five attempts without a request being sent, and the event was then dropped with no delivery log row.
+
+**Changes:**
+
+- Such a delivery now waits and keeps its attempt number. Waiting deliveries of one webhook are released one by one at its rate limit. Real delivery failures still follow the existing retry schedule.
+- A delivery still held back after one hour is recorded with the new status `wait_expired`; `error_message` is `rate_limited` or `lease_held`. No request was sent for it. These rows do not count toward webhook statistics or the auto-disable window.
+- `retry-failed` now re-queues `wait_expired` deliveries along with failed and abandoned ones. Clients that switch on delivery `status` should accept the new value.
+
+## 2026-12-22 — MCP event subscriptions are stored as webhooks; `owner_kind` filter and `WEBHOOK_MANAGED_BY_MCP`
+
+**Affected:** `GET /api/v1/webhooks`, `GET /api/v1/webhooks/analytics`, webhook records, `PUT`/`POST` operations on webhooks, delivery status values; new `GET`/`PUT /api/v1/mcp/events/settings` (Enterprise)
+
+MCP clients can subscribe to ticket events through the remote MCP server (Enterprise, off until an Admin turns it on). Each subscription is a row of the outbound webhook system owned by the MCP client. See `docs/mcp-events.md`.
+
+**Changes:**
+
+- **List and analytics.** Subscriptions are left out by default, so existing callers see no change. `owner_kind=mcp` (every subscription) or `owner_kind=all` includes them; the list also accepts `mcp_user`, `mcp_agent` and `mcp_api_key`, and `owner_user_id` to list one user's subscriptions. Analytics for a single `webhook_id` ignore `owner_kind`.
+- **Records.** Webhook records carry the read-only fields `owner_kind` (`tenant` for webhooks you create), `owner_user_id`, `expires_at` and `delivery_profile`.
+- **Owner guard.** A webhook not owned by the tenant can only be paused or resumed (an update that changes only `is_active`) or deleted. Any other update, a test delivery or a retry returns `409` with `WEBHOOK_MANAGED_BY_MCP`.
+- **Delivery log.** A delivery not sent because the owner no longer had access, or because the subscription had expired, is recorded with the status `skipped_access` and the reason in `error_message`.
+- **Workspace switch.** `GET`/`PUT /api/v1/mcp/events/settings` (`{ "enabled": true }`) reads and changes whether MCP event subscriptions are allowed. Turning it off pauses every subscription; turning it on again resumes none.
+- **Permission.** New `mcp_event:subscribe` permission (Enterprise, MSP-only), granted to the MSP Admin role.
+
+## 2026-12-22 — Ticket webhooks no longer carry an outdated copy of the ticket
+
+**Affected:** `ticket.*` outbound webhooks and MCP event subscriptions
+
+A ticket event sent within a minute of another event for the same ticket could carry the ticket as it was before the change. For example, `ticket.closed` could arrive with `is_closed: false` and the old `status_name`. `event_filter` conditions were checked against the same outdated values.
+
+**Changes:**
+
+- `data` on every ticket event, and the values `event_filter` is checked against, are now read when the event is processed. `ticket.closed`, `ticket.status_changed` and `ticket.assigned` always show the close, status or assignee they report. Event names, fields and payload shape do not change.
+
+## 2026-12-22 — `ticket.priority_changed`, `ticket.unassigned`, `ticket.reopened` and `ticket.sla_stage_breached` webhook events
+
+**Affected:** outbound webhooks (`event_types`, `payload_fields.ticket`, `event_filter` conditions); `GET /api/v1/webhooks/events`; MCP `events/list`
+
+**Changes:**
+
+- Four new ticket events. Existing events and their payloads do not change, and a webhook receives the new events only after they are selected.
+- New ticket payload fields, each sent only on the event it describes: `previous_priority_id`, `previous_priority_name`, `new_priority_id`, `new_priority_name`, `previous_assigned_to`, `previous_assigned_to_name`, `sla_policy_id`, `sla_policy_name`, `sla_stage`, `sla_target_at`, `sla_breached_at` and `sla_overdue_seconds`. `ticket.reopened` uses the existing `previous_status_id` and `previous_status_name`. A webhook with a saved ticket field list receives the new fields only after they are added to it.
+- `ticket.sla_stage_breached` is sent when a ticket is closed after its resolution deadline, not when the deadline passes.
+- Some changes do not send these events, such as a priority changed from the User Activities list. See "Transition Events" in `docs/api/api-rate-limiting-and-webhooks.md`.
+
 ## 2026-12-19 — `POST /api/v1/invoices/manual` returns the full invoice, billed to the selected billing profile
 
 **Affected endpoint:** `POST /api/v1/invoices/manual`

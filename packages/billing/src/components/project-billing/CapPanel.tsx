@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Card } from '@alga-psa/ui/components/Card';
-import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { toast } from 'react-hot-toast';
@@ -154,11 +154,14 @@ export default function CapPanel({ config, canManage, invoiceCurrency, onChanged
       </div>
 
       {canManage && (
-        <div className="mt-4 flex justify-end">
-          <Button id="billing-cap-save" size="sm" onClick={handleSave} disabled={saving}>
-            {saving ? t('billing.cap.saving', 'Saving...') : t('common:actions.save', 'Save')}
-          </Button>
-        </div>
+        <FormActions
+          id="billing-cap"
+          mode="edit"
+          isSaving={saving}
+          onSave={handleSave}
+          size="sm"
+          className="mt-4"
+        />
       )}
     </Card>
   );

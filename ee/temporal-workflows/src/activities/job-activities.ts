@@ -1,4 +1,4 @@
-import { admittedTransferDelivery } from '@alga-psa/jobs/lib/migrations/transferDispatch';
+import { admittedApplyDelivery } from '@alga-psa/jobs/lib/migrations/transferDispatch';
 import { Context } from '@temporalio/activity';
 import { handleMigrationApplyJob } from '@alga-psa/jobs/handlers/migrationApplyHandler';
 import { MigrationApplyInterruptedError } from '@alga-psa/jobs/lib/migrations/apply/interruption';
@@ -38,6 +38,10 @@ import {
 // stays responsive while a large export converts.
 import { handleMigrationPrepareJob } from '@alga-psa/jobs/handlers/migrationPrepareHandler';
 import { handleMigrationPullJob } from '@alga-psa/jobs/handlers/migrationPullHandler';
+// Salesbuildr sync is native too, so its package (ee/packages/salesbuildr) must
+// stay loadable in plain Node; scripts/verify-salesbuildr-build.mjs enforces it.
+import { runSalesbuildrSyncJob } from '@alga-psa/ee-salesbuildr/lib/job';
+import { SALESBUILDR_SYNC_JOB, SalesbuildrSyncInterruptedError } from '@alga-psa/ee-salesbuildr/lib/contracts';
 import {
   TenantExportInterruptedError,
   WorkspaceExportCancelledError,
@@ -93,6 +97,10 @@ const ACTIVITY_RETRYING_JOBS: ReadonlySet<string> = new Set([
   // retry is how it resumes: it continues from its checkpoint and re-downloads
   // nothing already stored (FR24).
   MIGRATION_PULL_JOB,
+  // Only a cancelled attempt is rethrown (see executeJobHandler): its retry
+  // resumes from the cursor. A run that failed records why and waits for the
+  // next scheduled one.
+  SALESBUILDR_SYNC_JOB,
   TENANT_EXPORT_JOB,
 ]);
 
@@ -100,6 +108,7 @@ const ACTIVITY_RETRYING_JOBS: ReadonlySet<string> = new Set([
 const INTERRUPTION_ERRORS: ReadonlyMap<string, new (...args: never[]) => Error> = new Map<string, new (...args: never[]) => Error>([
   [MIGRATION_APPLY_JOB, MigrationApplyInterruptedError],
   [TENANT_EXPORT_JOB, TenantExportInterruptedError],
+  [SALESBUILDR_SYNC_JOB, SalesbuildrSyncInterruptedError],
 ]);
 
 // Configure logger
@@ -437,6 +446,35 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
     });
     throw error;
   }
+  // Salesbuildr sync (scheduled and "Sync now"). Native, so its requests leave
+  // from this worker and a web pod never runs it. It opens its own short
+  // queries and claims one run per tenant, so it holds no transaction here.
+  selfTenantedJobHandlers.add(SALESBUILDR_SYNC_JOB);
+  registerJobHandlerForActivities(SALESBUILDR_SYNC_JOB, async (jobId, data) => {
+    const activity = Context.current();
+    const controller = new AbortController();
+    const interrupt = () => controller.abort();
+    activity.cancellationSignal.addEventListener('abort', interrupt, { once: true });
+    if (activity.cancellationSignal.aborted) interrupt();
+    logger.info('Executing native Salesbuildr sync', {
+      jobId, taskQueue: activity.info.taskQueue, namespace: activity.info.workflowNamespace, attempt: activity.info.attempt,
+    });
+    const heartbeat = () => {
+      try { activity.heartbeat({ integrationId: data.integrationId }); }
+      catch { interrupt(); }
+    };
+    heartbeat();
+    const timer = setInterval(heartbeat, 5_000);
+    timer.unref();
+    try {
+      return await runSalesbuildrSyncJob(data as never, {
+        executionId: String(data.jobExecutionId ?? jobId), attempt: activity.info.attempt, signal: controller.signal,
+      });
+    } finally {
+      clearInterval(timer);
+      activity.cancellationSignal.removeEventListener('abort', interrupt);
+    }
+  });
   // A tenant data export is native too: it holds a whole workspace in memory and
   // can run for an hour, which is no work for a web pod. It opens its own tenant
   // context and transaction. A worker that shuts down or loses its lease ends
@@ -657,7 +695,7 @@ export async function executeJobHandler(input: {
       });
     }
     if (suspended && jobName === MIGRATION_APPLY_JOB) {
-      suspended = !await admittedTransferDelivery(await getAdminConnection(), tenantId, data);
+      suspended = !await admittedApplyDelivery(await getAdminConnection(), tenantId, data);
     }
     if (suspended) {
       logger.info('Skipping job handler for suspended tenant', {

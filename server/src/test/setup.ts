@@ -605,6 +605,7 @@ vi.mock('@alga-psa/auth', async () => {
     // Tests run outside a request scope, so the real helper would fall back to
     // English anyway; the identity keeps action-error payloads byte-identical.
     localizeActionError: vi.fn(async (result: any) => result),
+    createMessageTranslator: vi.fn(() => async (_messageKey: string, fallback: string) => fallback),
     runWithApiKeyUser,
     getApiKeyUserOverride,
     assertActiveInternalUser: vi.fn(async () => true),

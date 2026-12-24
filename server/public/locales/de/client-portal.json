@@ -197,8 +197,7 @@
       "commentPlaceholder": "Teilen Sie Ihrem Anbieter mit, warum Sie ablehnen (optional)",
       "confirmAccept": "Ausrüstung annehmen",
       "confirmDecline": "Ausrüstung ablehnen",
-      "cancel": "Abbrechen",
-      "saving": "Wird gespeichert…"
+      "cancel": "Abbrechen"
     },
     "toast": {
       "accepted": "Danke, Sie haben diese Ausrüstung angenommen.",
@@ -837,8 +836,6 @@
       "internalPreferences": "Intern"
     },
     "actions": {
-      "save": "Änderungen speichern",
-      "cancel": "Abbrechen",
       "edit": "Profil bearbeiten",
       "uploadPhoto": "Foto hochladen",
       "removePhoto": "Foto entfernen"
@@ -1015,7 +1012,6 @@
       }
     },
     "messages": {
-      "saveChanges": "Änderungen speichern",
       "failedToLoad": "Kontoinformationen konnten nicht geladen werden",
       "updateSuccess": "Unternehmenseinstellungen erfolgreich aktualisiert",
       "userAdded": "Benutzer erfolgreich hinzugefügt",
@@ -1216,7 +1212,7 @@
         "status": "Status",
         "date": "Datum"
       },
-      "draftQuote": "Angebotsentwurf {{count}}",
+      "draftQuote": "Angebotsentwurf {{quoteId}}",
       "empty": "Keine Angebote gefunden",
       "errors": {
         "loadFailed": "Angebote konnten nicht geladen werden"

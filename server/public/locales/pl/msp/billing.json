@@ -17,8 +17,6 @@
     "refresh": "Odśwież",
     "remove": "Usuń",
     "reset": "Resetuj",
-    "save": "Zapisz",
-    "saving": "Zapisywanie...",
     "success": "Sukces",
     "update": "Aktualizuj",
     "yes": "Tak",
@@ -158,7 +156,7 @@
       "service": "Usługa",
       "clientPlaceholder": "Filtruj według klienta",
       "servicePlaceholder": "Filtruj według usługi",
-      "allClients": "Wszyscy Klienci",
+      "allClients": "Wszyscy klienci",
       "allServices": "Wszystkie usługi"
     },
     "table": {
@@ -373,9 +371,6 @@
       "remove": "Usuń",
       "addSelectedServices": "Dodaj wybrane usługi",
       "addSelectedServicesWithCount": "Dodaj wybrane usługi ({{count}})",
-      "saveChanges": "Zapisz zmiany",
-      "saveChangesDirty": "Zapisz zmiany *",
-      "saving": "Zapisywanie...",
       "reset": "Resetuj"
     },
     "navigationDialog": {
@@ -573,8 +568,7 @@
     },
     "actions": {
       "cancel": "Anuluj",
-      "saveQuantity": "Zapisz ilość",
-      "saving": "Zapisywanie..."
+      "saveQuantity": "Zapisz ilość"
     },
     "errors": {
       "saveFailed": "Nie udało się zaktualizować ilości. Spróbuj ponownie."
@@ -1178,7 +1172,7 @@
       "columns": {
         "reference": "Wypłata",
         "status": "Status",
-        "arrival": "Wpływ / Wypłacono",
+        "arrival": "Wpływ / wypłacono",
         "gross": "Brutto",
         "fees": "Opłaty",
         "net": "Netto",
@@ -1200,7 +1194,6 @@
       "resolveDialogBody": "Opisz, jak konflikt został sprawdzony i rozstrzygnięty. Wcześniejsza historia oraz zapisy księgowe pozostają niezmienne.",
       "resolveNoteLabel": "Notatka z rozstrzygnięcia",
       "resolveNotePlaceholder": "np. Potwierdzono zwrot płatności w błędnej walucie w konsoli sprzedawcy",
-      "resolving": "Zapisywanie...",
       "confirmResolve": "Oznacz jako rozstrzygnięte",
       "filters": {
         "open": "Otwarte",
@@ -1243,7 +1236,7 @@
     },
     "description": "Porównuj ilości zakupione, przypisane/zużyte i rozliczone w umowie w zgodnych okresach, naprawiaj niezmapowane pozycje i rozwiązuj blokady bez wpływu na pozostałych klientów.",
     "errors": {
-      "loadFailed": "Nie udało się wczytać kolejki problemów rozliczeniowych Marketplace."
+      "loadFailed": "Nie udało się wczytać kolejki problemów rozliczeniowych marketplace."
     },
     "loading": "Ładowanie kolejki problemów rozliczeniowych...",
     "notices": {
@@ -1263,6 +1256,6 @@
       "expectedVariances": "Oczekiwane rozbieżności i zwykła niewykorzystana pojemność puli",
       "mappingReviews": "Niezmapowane i niejednoznaczne pozycje"
     },
-    "title": "Kolejka problemów rozliczeniowych Marketplace"
+    "title": "Kolejka problemów rozliczeniowych marketplace"
   }
 }

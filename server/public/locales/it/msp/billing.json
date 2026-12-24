@@ -17,8 +17,6 @@
     "refresh": "Aggiorna",
     "remove": "Rimuovi",
     "reset": "Reimposta",
-    "save": "Salva",
-    "saving": "Salvataggio...",
     "success": "Successo",
     "update": "Aggiorna",
     "yes": "Sì",
@@ -228,7 +226,7 @@
       "itemDiscount": "Sconto sull'articolo",
       "invoiceDiscount": "Sconto in fattura",
       "appliedTo": "Applicato a: {{description}}",
-      "selectService": "Seleziona Servizio",
+      "selectService": "Seleziona servizio",
       "taxable": "(Imponibile)",
       "nonTaxable": "(Non imponibile)",
       "calculatedOnSave": "(calcolato al salvataggio)",
@@ -373,9 +371,6 @@
       "remove": "Rimuovi",
       "addSelectedServices": "Aggiungi servizi selezionati",
       "addSelectedServicesWithCount": "Aggiungi servizi selezionati ({{count}})",
-      "saveChanges": "Salva modifiche",
-      "saveChangesDirty": "Salva modifiche *",
-      "saving": "Salvataggio...",
       "reset": "Ripristina"
     },
     "navigationDialog": {
@@ -573,8 +568,7 @@
     },
     "actions": {
       "cancel": "Annulla",
-      "saveQuantity": "Salva quantità",
-      "saving": "Salvataggio..."
+      "saveQuantity": "Salva quantità"
     },
     "errors": {
       "saveFailed": "Impossibile aggiornare la quantità. Per favore riprova."
@@ -1178,7 +1172,7 @@
       "columns": {
         "reference": "Accredito",
         "status": "Stato",
-        "arrival": "Arrivo / Pagato",
+        "arrival": "Arrivo / pagato",
         "gross": "Lordo",
         "fees": "Commissioni",
         "net": "Netto",
@@ -1200,7 +1194,6 @@
       "resolveDialogBody": "Registra come questo conflitto è stato esaminato e risolto. La cronologia precedente e le registrazioni contabili restano immutabili.",
       "resolveNoteLabel": "Nota di risoluzione",
       "resolveNotePlaceholder": "es. Verificato rimborso del pagamento in valuta errata nella console esercente",
-      "resolving": "Salvataggio...",
       "confirmResolve": "Segna come risolto",
       "filters": {
         "open": "Aperti",
@@ -1243,7 +1236,7 @@
     },
     "description": "Confronta quantità acquistate, assegnate/utilizzate e fatturate da contratto su periodi compatibili, correggi gli elementi non mappati e risolvi i blocchi senza impattare altri clienti.",
     "errors": {
-      "loadFailed": "Impossibile caricare la coda anomalie di fatturazione Marketplace."
+      "loadFailed": "Impossibile caricare la coda anomalie di fatturazione marketplace."
     },
     "loading": "Caricamento della coda anomalie di fatturazione...",
     "notices": {
@@ -1263,6 +1256,6 @@
       "expectedVariances": "Scostamenti attesi e capacità inutilizzata normale del pool",
       "mappingReviews": "Elementi non mappati e ambigui"
     },
-    "title": "Coda anomalie di fatturazione Marketplace"
+    "title": "Coda anomalie di fatturazione marketplace"
   }
 }

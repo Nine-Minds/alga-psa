@@ -556,9 +556,9 @@
     },
     "filters": {
       "eventNameLabel": "Händelsenamn",
-      "eventNamePlaceholder": "workflow.event",
+      "eventNamePlaceholder": "Händelsenamn…",
       "correlationKeyLabel": "Korrelationsnyckel",
-      "correlationKeyPlaceholder": "corr-123",
+      "correlationKeyPlaceholder": "Korrelationsnyckel…",
       "statusLabel": "Status",
       "fromLabel": "Från",
       "toLabel": "Till",
@@ -724,7 +724,6 @@
     "toolbar": {
       "newWorkflow": "Nytt arbetsflöde",
       "saveDraft": "Spara utkast",
-      "saving": "Sparar…",
       "publish": "Publicera",
       "publishing": "Publicerar…",
       "run": "Kör",
@@ -838,7 +837,6 @@
       "statusAgeRepeatEvery": "Upprepa var (dagar)",
       "statusAgeNoActivity": "Endast om det inte har förekommit någon aktivitet (kommentarer eller ändringar av personer) under den tiden",
       "statusAgeSummary": "Körs dagligen kl. {{time}} ({{timezone}}) för varje ärende som har varit i den valda statusen under det angivna antalet dagar",
-      "saving": "Sparar…",
       "saveSettings": "Spara inställningar"
     },
     "stepPanel": {
@@ -1121,7 +1119,7 @@
           "description": "Iterera över poster"
         },
         "control.tryCatch": {
-          "label": "Try/Catch",
+          "label": "Try/catch",
           "description": "Hantera fel"
         },
         "control.callWorkflow": {
@@ -2242,7 +2240,6 @@
     },
     "actions": {
       "replay": "Kör om",
-      "cancel": "Avbryt",
       "refresh": "Uppdatera"
     },
     "status": {
@@ -2369,7 +2366,7 @@
       "action": "Åtgärd: {{actionId}}",
       "ifCondition": "Om-villkor",
       "forEach": "För varje",
-      "tryCatch": "Try/Catch",
+      "tryCatch": "Try/catch",
       "waitForEvent": "Vänta på händelse",
       "waitForTime": "Vänta på tid",
       "humanTask": "Manuell uppgift",
@@ -2409,9 +2406,6 @@
     "lastRefreshed": "Senast uppdaterad {{time}}",
     "navigation": {
       "backToRuns": "← Tillbaka till arbetsflödeskörningar",
-      "breadcrumbLabel": "Körningens plats",
-      "workflows": "Arbetsflöden",
-      "runs": "Körningar",
       "currentRunOf": "Körning av {{workflow}}",
       "currentRun": "Körning {{id}}"
     },
@@ -2439,8 +2433,6 @@
       "resume": "Återuppta",
       "delete": "Radera",
       "cancel": "Avbryt",
-      "saving": "Sparar…",
-      "saveChanges": "Spara ändringar",
       "create": "Skapa schema",
       "rowMenu": "Schemaåtgärder för {{name}}"
     },

@@ -10,6 +10,7 @@ import { Badge } from '@alga-psa/ui/components/Badge';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { cancelTenantExport, listTenantExports } from '@/lib/migrations/tenantExportActions';
 import type { TenantExportJobView, TenantExportList } from '@/lib/migrations/types';
+import { exportRestoreVerdict } from '@alga-psa/jobs/lib/migrations/transferBlockers';
 import NewExportDialog from './NewExportDialog';
 import { useExportDownload } from './useExportDownload';
 import { useExportExpiry } from './useExportExpiry';
@@ -21,6 +22,7 @@ import {
   exportDisplayState,
   exportDownloadError,
   exportFailureMessage,
+  exportRestoreBadge,
   exportStateBadge,
   formatMigrationBytes,
   formatMigrationCount,
@@ -121,7 +123,7 @@ const ExportsHome = ({ onSelectExport, startNewExport, onNewExportHandled }: Exp
           <div>
             <CardTitle>{t('importExport.export.home.title', { defaultValue: 'Exports' })}</CardTitle>
             <CardDescription>
-              {t('importExport.export.home.description', { version: AMP_TRANSFER_VERSION, defaultValue: 'Export this tenant’s records and files as an AMP package, a CSV ZIP, or both. Downloads expire after seven days. Secrets are excluded. For billing restoration, include files and have the operator check AMP {{version}} compatibility and exclusions before transfer.' })}
+              {t('importExport.export.home.description', { version: AMP_TRANSFER_VERSION, defaultValue: 'Export this workspace’s records and files as an AMP package, a CSV ZIP, or both. Downloads expire after seven days. Secrets are excluded. To move to a new workspace, include files, then upload the AMP {{version}} package there under Settings > Import/export.' })}
             </CardDescription>
           </div>
           {canManage && (
@@ -193,6 +195,11 @@ const ExportsHome = ({ onSelectExport, startNewExport, onNewExportHandled }: Exp
                       <TableCell>
                         <div className="flex flex-col gap-1">
                           <Badge variant={badge.variant}>{badge.label}</Badge>
+                          {displayState === 'completed' && (
+                            <Badge variant={exportRestoreBadge(exportRestoreVerdict(record).verdict, t).variant} size="sm">
+                              {exportRestoreBadge(exportRestoreVerdict(record).verdict, t).label}
+                            </Badge>
+                          )}
                           {running && record.progress?.entity && (
                             <span className="text-xs text-muted-foreground">
                               {t('importExport.export.home.progress', {
@@ -292,7 +299,7 @@ const ExportsEmptyState = (): React.JSX.Element => {
         {t('importExport.export.home.empty.title', { defaultValue: 'No exports yet' })}
       </h3>
       <p className="mx-auto mt-2 max-w-xl text-sm text-muted-foreground">
-        {t('importExport.export.home.empty.amp', { version: AMP_TRANSFER_VERSION, defaultValue: 'AMP is a validated archive of records and files. Workspace import requires an installation operator and a fresh destination. For billing restoration, include files and have the operator check AMP {{version}} compatibility and exclusions before transfer.' })}
+        {t('importExport.export.home.empty.amp', { version: AMP_TRANSFER_VERSION, defaultValue: 'AMP is a validated archive of records and files. An administrator can import an AMP {{version}} package with files into a new workspace. The export says what would stay behind.' })}
       </p>
       <p className="mx-auto mt-2 max-w-xl text-sm text-muted-foreground">
         {t('importExport.export.home.empty.csv', { defaultValue: 'A CSV bundle is a ZIP with one spreadsheet per record type, for reading the same data outside Alga.' })}

@@ -21,12 +21,12 @@ type PermissionCategory = 'storage' | 'ui' | 'data' | 'api' | 'system' | 'other'
 const CATEGORY_ORDER: PermissionCategory[] = ['storage', 'ui', 'data', 'api', 'system', 'other'];
 
 const CATEGORY_HEADING_FALLBACKS: Record<PermissionCategory, string> = {
-  storage: 'Storage Permissions',
-  ui: 'UI Permissions',
-  data: 'Data Permissions',
-  api: 'API Permissions',
-  system: 'System Permissions',
-  other: 'Other Permissions',
+  storage: 'Storage permissions',
+  ui: 'UI permissions',
+  data: 'Data permissions',
+  api: 'API permissions',
+  system: 'System permissions',
+  other: 'Other permissions',
 };
 
 // Categorize permissions for display

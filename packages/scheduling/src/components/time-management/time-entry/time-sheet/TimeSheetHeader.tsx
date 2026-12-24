@@ -56,10 +56,10 @@ export function TimeSheetHeader({
     const operationalTime = useTimeEntryMode() === 'operational';
     // Badge variants align with TimeSheetApproval.tsx statusConfig and ManagerApprovalDashboard.tsx badgeMap
     const statusBadgeConfig: Record<string, { variant: 'outline' | 'secondary' | 'success' | 'warning'; label: string }> = {
-        DRAFT: { variant: 'outline', label: t('common.states.inProgress', { defaultValue: 'In Progress' }) },
+        DRAFT: { variant: 'outline', label: t('common.states.inProgress', { defaultValue: 'In progress' }) },
         SUBMITTED: { variant: 'secondary', label: t('common.states.submitted', { defaultValue: 'Submitted' }) },
         APPROVED: { variant: 'success', label: t('common.states.approved', { defaultValue: 'Approved' }) },
-        CHANGES_REQUESTED: { variant: 'warning', label: t('common.states.changesRequested', { defaultValue: 'Changes Requested' }) },
+        CHANGES_REQUESTED: { variant: 'warning', label: t('common.states.changesRequested', { defaultValue: 'Changes requested' }) },
     };
     const getStatusBadgeConfig = (s: string) =>
         statusBadgeConfig[s] ?? { variant: 'outline' as const, label: t('common.states.unknown', { defaultValue: 'Unknown' }) };
@@ -81,10 +81,10 @@ export function TimeSheetHeader({
                         <h2 className="text-2xl font-bold truncate">
                             {showDelegationInfo && subjectName
                                 ? t('timeSheetHeader.titleFor', {
-                                    defaultValue: 'Time Sheet for {{name}}',
+                                    defaultValue: 'Time sheet for {{name}}',
                                     name: subjectName
                                 })
-                                : t('timeSheetHeader.title', { defaultValue: 'Time Sheet' })}
+                                : t('timeSheetHeader.title', { defaultValue: 'Time sheet' })}
                         </h2>
                         {showDelegationInfo && actorName && (
                             <div className="text-xs text-gray-500 truncate">
@@ -196,7 +196,7 @@ export function TimeSheetHeader({
                             variant="default"
                             className="bg-primary-500 hover:bg-primary-600 text-white"
                         >
-                            {t('common.actions.submitTimeSheet', { defaultValue: 'Submit Time Sheet' })}
+                            {t('common.actions.submitTimeSheet', { defaultValue: 'Submit time sheet' })}
                         </Button>
                     )}
 

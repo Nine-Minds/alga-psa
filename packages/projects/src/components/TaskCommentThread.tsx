@@ -313,7 +313,7 @@ export const TaskCommentThread: React.FC<TaskCommentThreadProps> = ({
             className="flex items-center gap-1"
           >
             <Lock className="h-3 w-3" />
-            {t('comments.internalOnly', 'Internal Only')}
+            {t('comments.internalOnly', 'Internal only')}
           </Badge>
         </div>
         <div className="flex items-center gap-2">
@@ -335,7 +335,7 @@ export const TaskCommentThread: React.FC<TaskCommentThreadProps> = ({
                 setShowEditor(true);
               }}
             >
-              {t('comments.addComment', 'Add Comment')}
+              {t('comments.addComment', 'Add comment')}
             </Button>
           )}
         </div>

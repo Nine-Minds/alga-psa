@@ -9,8 +9,6 @@
       "invite": "Invitar",
       "next": "Siguiente",
       "retry": "Reintentar",
-      "save": "Guardar",
-      "saving": "Guardando...",
       "skip": "Omitir",
       "submit": "Enviar"
     },
@@ -61,7 +59,6 @@
     },
     "actions": {
       "finish": "Finalizar configuración",
-      "saving": "Guardando...",
       "completing": "Finalizando..."
     },
     "shell": {
@@ -150,7 +147,7 @@
         "fields": {
           "name": {
             "label": "Nombre *",
-            "placeholder": "p. ej., Soporte Premium"
+            "placeholder": "p. ej., Soporte premium"
           },
           "description": {
             "label": "Descripción",
@@ -276,7 +273,7 @@
         "placeholder": "john.smith@ejemplo.com"
       },
       "contactRole": {
-        "label": "Rol/Título",
+        "label": "Rol/título",
         "placeholder": "Responsable de TI"
       }
     },
@@ -349,7 +346,7 @@
           "label": "Ciudad"
         },
         "stateProvince": {
-          "label": "Estado/Provincia"
+          "label": "Estado/provincia"
         },
         "postalCode": {
           "label": "Código postal"
@@ -442,8 +439,6 @@
       "createdBadge": "Creado",
       "invitedBadge": "Invitado",
       "actions": {
-        "saving": "Guardando...",
-        "save": "Guardar",
         "sending": "Enviando...",
         "sendInvite": "Enviar invitación"
       }
@@ -892,9 +887,9 @@
         "urgency": {
           "high": "Alta",
           "label": "Urgencia",
-          "mediumHigh": "Media-Alta",
+          "mediumHigh": "Media-alta",
           "medium": "Media",
-          "mediumLow": "Media-Baja",
+          "mediumLow": "Media-baja",
           "low": "Baja"
         },
         "impact": {

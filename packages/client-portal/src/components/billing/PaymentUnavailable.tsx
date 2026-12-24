@@ -84,7 +84,7 @@ export function PaymentUnavailable({ code, invoiceId, retryable }: PaymentUnavai
             </div>
           </div>
           <h1 className="text-2xl font-semibold text-gray-900 mb-2">
-            {t('paymentUnavailable.title', { defaultValue: 'Payment Unavailable' })}
+            {t('paymentUnavailable.title', { defaultValue: 'Payment unavailable' })}
           </h1>
           <p className="text-gray-600 mb-6">
             {t(reasonKey(code), {

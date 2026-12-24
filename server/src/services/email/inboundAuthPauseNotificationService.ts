@@ -65,7 +65,7 @@ export async function notifyInboundAuthPauseAdmins(
   const announcementTitle =
     `Inbound email paused for ${mailboxLabel} (${params.mailbox}) — reconnection required. ` +
     `${describeAuthFailureReason(params)} repeatedly, so ingestion was paused to stop the failure loop. ` +
-    `Messages are not lost; they remain in the source mailbox. Reconnect the mailbox in Email Provider Settings to resume.`;
+    `Messages are not lost; they remain in the source mailbox. Reconnect the mailbox in Email provider settings to resume.`;
 
   let delivered = 0;
   for (const userId of adminUserIds) {

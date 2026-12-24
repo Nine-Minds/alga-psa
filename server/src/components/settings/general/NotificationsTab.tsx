@@ -5,6 +5,7 @@ import { useState, useCallback, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@alga-psa/ui/components/Card";
 import { CustomTabs } from "@alga-psa/ui/components/CustomTabs";
+import { useTabCrumb } from "@alga-psa/ui/components/RecordCrumb";
 import ViewSwitcher, { ViewSwitcherOption } from "@alga-psa/ui/components/ViewSwitcher";
 import { NotificationSettings } from "@alga-psa/notifications/components/settings/NotificationSettings";
 import { EmailTemplates } from "@alga-psa/notifications/components/settings/EmailTemplates";
@@ -218,6 +219,9 @@ function NotificationsTabContent() {
     },
   ];
 
+  const visibleTabs = currentView === 'email' ? emailTabContent : internalTabContent;
+  useTabCrumb(visibleTabs.find((tab) => tab.id === currentTab)?.label);
+
   return (
     <Card>
       <CardHeader>
@@ -240,7 +244,7 @@ function NotificationsTabContent() {
       <CardContent>
         <CustomTabs
           key={currentView}
-          tabs={currentView === 'email' ? emailTabContent : internalTabContent}
+          tabs={visibleTabs}
           value={currentTab}
           onTabChange={handleTabChange}
         />

@@ -16,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
 
   return {
-    title: t('msp.marketing.calendar.title', { defaultValue: 'Marketing Calendar' }),
+    title: t('msp.marketing.calendar.title', { defaultValue: 'Marketing calendar' }),
   };
 }
 

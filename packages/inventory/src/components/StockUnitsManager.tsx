@@ -14,7 +14,9 @@ import { ClientNameCell } from '@alga-psa/ui/components/ClientNameCell';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import { AsyncSearchableSelect, type SelectOption } from '@alga-psa/ui/components/AsyncSearchableSelect';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { PackageSearch } from 'lucide-react';
+import { stockUnitCsvHeaders } from './stockUnitsCsv';
 import { UnitHistoryDialog, type UnitDetail } from './UnitHistoryDialog';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -517,16 +519,7 @@ export function StockUnitsManager({
   const exportCsv = useCallback(() => {
     // Export exactly what the table shows: resolved names, humanized status —
     // not raw FK UUIDs or enum values.
-    const headers = [
-      t('stockUnits.columns.serialNumber', 'Serial Number'),
-      t('stockUnits.columns.product', 'Product'),
-      t('stockUnits.columns.macAddress', 'MAC Address'),
-      t('common.status', 'Status'),
-      t('stockUnits.columns.location', 'Location'),
-      t('stockUnits.columns.client', 'Client'),
-      t('stockUnits.columns.warrantyExpires', 'Warranty Expires'),
-      t('stockUnits.columns.unitCost', 'Unit Cost'),
-    ];
+    const headers = stockUnitCsvHeaders(t);
     const rows = visibleUnits.map((unit) => [
       unit.serial_number,
       unit.product_name,
@@ -553,7 +546,7 @@ export function StockUnitsManager({
 
   const columns: ColumnDefinition<IStockUnit>[] = [
     {
-      title: t('stockUnits.columns.serialNumber', 'Serial Number'),
+      title: t('stockUnits.columns.serialNumber', 'Serial number'),
       dataIndex: 'serial_number',
       render: (value: string | null | undefined) =>
         value ? <span className="font-mono">{value}</span> : emptyCell,
@@ -565,7 +558,7 @@ export function StockUnitsManager({
         record.product_name ? <span>{record.product_name}</span> : emptyCell,
     },
     {
-      title: t('stockUnits.columns.macAddress', 'MAC Address'),
+      title: t('stockUnits.columns.macAddress', 'MAC address'),
       dataIndex: 'mac_address',
       render: (value: string | null | undefined) => {
         const mac = fmtMac(value);
@@ -604,7 +597,7 @@ export function StockUnitsManager({
       ),
     },
     {
-      title: t('stockUnits.columns.warrantyExpires', 'Warranty Expires'),
+      title: t('stockUnits.columns.warrantyExpires', 'Warranty expires'),
       dataIndex: 'warranty_expires_at',
       render: (value: string | Date | null | undefined) => {
         const d = fmtDate(value);
@@ -612,7 +605,7 @@ export function StockUnitsManager({
       },
     },
     {
-      title: t('stockUnits.columns.unitCost', 'Unit Cost'),
+      title: t('stockUnits.columns.unitCost', 'Unit cost'),
       dataIndex: 'unit_cost',
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
@@ -665,29 +658,31 @@ export function StockUnitsManager({
 
   return (
     <div className="p-6 space-y-4" id="stock-units-page">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold">{t('stockUnits.title', 'Stock Units')}</h1>
-          <p className="text-sm text-gray-500 mt-0.5">
+      <PageHeader
+        title={t('stockUnits.title', 'Stock units')}
+        subtitle={
+          <>
             {visibleUnits.length === 1
               ? t('stockUnits.summary.one', '{{n}} unit', { n: visibleUnits.length })
               : t('stockUnits.summary.many', '{{n}} units', { n: visibleUnits.length })}
             {totalValueCents > 0 && (
               <span>{t('stockUnits.summary.valueSuffix', ' · {{value}} value', { value: fmtCost(totalValueCents) })}</span>
             )}
-          </p>
-        </div>
-        <div className="flex gap-2">
-          {restockReturnWithFee && (
-            <Button id="stock-units-restock-button" variant="outline" onClick={openRestock}>
-              {t('stockUnits.restock.headerAction', 'Restock a return')}
+          </>
+        }
+        actions={
+          <>
+            {restockReturnWithFee && (
+              <Button id="stock-units-restock-button" variant="outline" onClick={openRestock}>
+                {t('stockUnits.restock.headerAction', 'Restock a return')}
+              </Button>
+            )}
+            <Button id="stock-units-refresh-button" variant="outline" onClick={reload} disabled={loading}>
+              {t('common.refresh', 'Refresh')}
             </Button>
-          )}
-          <Button id="stock-units-refresh-button" variant="outline" onClick={reload} disabled={loading}>
-            {t('common.refresh', 'Refresh')}
-          </Button>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       <div className="flex items-end gap-2">
         <div>

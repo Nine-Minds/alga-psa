@@ -381,7 +381,6 @@
       "addCharge": "Voeg heffing by",
       "addDiscount": "Voeg afslag by",
       "generate": "Genereer faktuur",
-      "saveChanges": "Stoor wysigings",
       "processing": "Word verwerk…",
       "generateSalesOrderInvoice": "Genereer faktuur vir verkoopsbestelling",
       "clearSalesOrderSource": "Maak seleksie skoon",
@@ -624,7 +623,8 @@
       "viewPayments": "Betalings"
     },
     "status": {
-      "finalized": "Gefinaliseer"
+      "finalized": "Gefinaliseer",
+      "voided": "Nietig verklaar"
     },
     "empty": {
       "title": "Geen gefinaliseerde fakture nie",
@@ -988,7 +988,6 @@
       "refreshing": "Verfris tans...",
       "statusRefreshed": "AlgaPay-statusverfrissing is in die tou geplaas.",
       "markReconciled": "Merk as gerekonsilieer",
-      "reconciling": "Stoor tans...",
       "reconciled": "AlgaPay-verskil is as gerekonsilieer gemerk.",
       "renewAuthority": "Hernu magtiging",
       "renewing": "Hernu tans...",
@@ -1022,9 +1021,7 @@
   },
   "templateEditor": {
     "actions": {
-      "cancel": "Kanselleer",
       "save": "Stoor sjabloon",
-      "saving": "Word gestoor…",
       "close": "Sluit"
     },
     "titles": {
@@ -1444,7 +1441,6 @@
       "openMenu": "Maak kieslys oop",
       "refresh": "Verfris",
       "retry": "Probeer weer",
-      "save": "Stoor",
       "search": "Soek"
     },
     "labels": {
@@ -1655,7 +1651,7 @@
       "layoutMode": {
         "flex": {
           "label": "Stapel",
-          "tooltip": "Stapel (Flex)"
+          "tooltip": "Stapel (flex)"
         },
         "grid": {
           "label": "Rooster",
@@ -1832,8 +1828,8 @@
       "flexItemHint": "Hierdie instellings bepaal hoe die item die beskikbare {{axis}} met ander items in die stapel deel (rigting: {{direction}}).",
       "flexBehavior": "Gedrag vir {{axis}}",
       "flexBehaviorAria": "Gedrag vir {{axis}}: {{preset}}",
-      "flexCustomNotice": "Hierdie item het pasgemaakte Flex-waardes. Kies ’n voorinstelling om dit te vereenvoudig of pas die gevorderde waardes hieronder aan.",
-      "advancedFlexValues": "Gevorderde Flex-waardes",
+      "flexCustomNotice": "Hierdie item het pasgemaakte flex-waardes. Kies ’n voorinstelling om dit te vereenvoudig of pas die gevorderde waardes hieronder aan.",
+      "advancedFlexValues": "Gevorderde flex-waardes",
       "flexGrow": "Gebruik ekstra ruimte",
       "flexShrink": "Laat krimp toe",
       "flexBasis": "Voorkeurgrootte vir {{axis}}",
@@ -2128,7 +2124,7 @@
             },
             "display": {
               "options": {
-                "flex": "Stapel (Flex)",
+                "flex": "Stapel (flex)",
                 "grid": "Rooster"
               }
             }
@@ -2997,9 +2993,6 @@
     "sessionExpired": "U sessie het verval terwyl die faktuurbesonderhede gelaai is. Meld weer aan en probeer dit dan weer laai.",
     "title": "Faktuurbesonderhede",
     "description": "Wysig die konsepfaktuur se metadata voordat u dit finaliseer.",
-    "actions": {
-      "saving": "Word gestoor…"
-    },
     "errors": {
       "invoiceNumberRequired": "’n Faktuurnommer word vereis.",
       "invoiceDateRequired": "’n Faktuurdatum word vereis."
@@ -3226,9 +3219,7 @@
     "correct": "Stel die gerapporteerde hoeveelheid van {{quantity}} vir {{service}} reg ({{periodStart}} tot {{periodEnd}})",
     "report": "Rapporteer die hoeveelheid vir {{service}} ({{periodStart}} tot {{periodEnd}})",
     "quantityLabel": "Hoeveelheid vir {{service}} in die tydperk",
-    "saving": "Word gestoor…",
-    "saveCorrection": "Stoor regstelling",
-    "save": "Stoor"
+    "saveCorrection": "Stoor regstelling"
   },
   "draftInvoiceAdjustments": {
     "sessionExpired": "U sessie het verval terwyl die faktuuraanpassings gelaai is. Meld weer aan en probeer dan weer hierdie faktuur laai.",

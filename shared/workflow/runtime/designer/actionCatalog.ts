@@ -192,7 +192,7 @@ const BUILT_IN_CATALOG_SEEDS: BuiltInCatalogSeed[] = [
   },
   {
     groupKey: 'data-store',
-    label: 'Data Store',
+    label: 'Data store',
     iconToken: 'data-store',
     tileKind: 'core-object',
     description: 'Read and write durable workflow state across runs.',

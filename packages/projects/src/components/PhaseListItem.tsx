@@ -431,9 +431,9 @@ export const PhaseListItem: React.FC<PhaseListItemProps> = ({
                   e.stopPropagation();
                   onSave(phase);
                 }}
-                title={t('phases.saveChanges')}
+                title={t('common:actions.saveChanges')}
               >
-                {t('phases.save')}
+                {t('common:actions.save')}
               </Button>
             </div>
           </div>
@@ -539,7 +539,7 @@ export const PhaseListItem: React.FC<PhaseListItemProps> = ({
                   id={`complete-phase-${phase.phase_id}`}
                   onClick={(e) => { e.stopPropagation(); onMarkComplete?.(phase); }}
                   className="p-1 rounded text-green-600 hover:bg-green-50 dark:hover:bg-green-500/10"
-                  title={t('phases.markComplete', 'Mark phase complete')}
+                  title={t('phases.markComplete', 'Mark complete')}
                 >
                   <CheckCircle2 className="w-3 h-3" />
                 </button>
@@ -604,7 +604,7 @@ export const PhaseListItem: React.FC<PhaseListItemProps> = ({
               }}
             >
               {statusChangesPending
-                ? t('common:actions.save', { defaultValue: 'Save' })
+                ? t('common:actions.saveChanges')
                 : t('common:actions.done', { defaultValue: 'Done' })}
             </Button>
           </div>

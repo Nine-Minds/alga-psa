@@ -26,6 +26,7 @@ import {
   type BundleRowRole,
   type ResolvedBundleCell,
 } from '@alga-psa/billing/lib/invoiceBundleComponents/layoutCells';
+import { invoiceDisplayStatus, isVoidedInvoice } from '@alga-psa/shared/billingClients/invoiceDisplayStatus';
 import { triggerInvoicePdfDownload } from './invoicePdfDownload';
 import {
   LocationAddress,
@@ -136,14 +137,14 @@ const InvoiceDetailsDialog: React.FC<InvoiceDetailsDialogProps> = React.memo(({
     if (renderedPeriods.length === 1) {
       return (
         <div className="text-xs text-muted-foreground">
-          {t('invoice.servicePeriod', 'Service Period')}: {renderedPeriods[0].label}
+          {t('invoice.servicePeriod', 'Service period')}: {renderedPeriods[0].label}
         </div>
       );
     }
 
     return (
       <div className="text-xs text-muted-foreground">
-        <div>{t('invoice.servicePeriods', 'Service Periods')}:</div>
+        <div>{t('invoice.servicePeriods', 'Service periods')}:</div>
           <ul className="list-disc pl-4">
             {renderedPeriods.map((period) => (
               <li key={`${period.label}:${period.timing ?? 'none'}`}>{period.label}</li>
@@ -287,7 +288,7 @@ const InvoiceDetailsDialog: React.FC<InvoiceDetailsDialogProps> = React.memo(({
       if (result.success && triggerInvoicePdfDownload(result)) {
         toast.success(t('invoice.downloadComplete', 'PDF downloaded successfully.'));
       } else {
-        toast.error(result.error || t('invoice.downloadFailed', 'Failed to download PDF.'));
+        toast.error(result.error || t('invoice.downloadFailed', 'Failed to download PDF. Please try again.'));
       }
     } catch (error) {
       handleError(error, t('invoice.downloadFailed', 'Failed to download PDF. Please try again.'));
@@ -314,7 +315,7 @@ const InvoiceDetailsDialog: React.FC<InvoiceDetailsDialogProps> = React.memo(({
       if (result.success) {
         toast.success(t('invoice.emailSent', 'Invoice email sent successfully.'));
       } else {
-        toast.error(result.error || t('invoice.sendEmailFailed', 'Failed to send email.'));
+        toast.error(result.error || t('invoice.sendEmailFailed', 'Failed to send invoice email. Please try again.'));
       }
     } catch (error) {
       handleError(error, t('invoice.sendEmailFailed', 'Failed to send invoice email. Please try again.'));
@@ -424,7 +425,7 @@ const InvoiceDetailsDialog: React.FC<InvoiceDetailsDialogProps> = React.memo(({
               ? renderRecurringDetailPeriods(item.recurring_detail_periods)
               : formatServicePeriodRange(item.service_period_start, item.service_period_end) ? (
                   <div className="text-xs text-muted-foreground">
-                    {t('invoice.servicePeriod', 'Service Period')}: {formatServicePeriodRange(item.service_period_start, item.service_period_end)}
+                    {t('invoice.servicePeriod', 'Service period')}: {formatServicePeriodRange(item.service_period_start, item.service_period_end)}
                   </div>
                 ) : renderFinancialArtifactNote(item)}
           </div>
@@ -442,7 +443,7 @@ const InvoiceDetailsDialog: React.FC<InvoiceDetailsDialogProps> = React.memo(({
           <tr>
             <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">{t('invoice.description', 'Description')}</th>
             <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">{t('invoice.quantity', 'Quantity')}</th>
-            <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">{t('invoice.unitPrice', 'Unit Price')}</th>
+            <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">{t('invoice.unitPrice', 'Unit price')}</th>
             <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">{t('invoice.total', 'Total')}</th>
           </tr>
         </thead>
@@ -470,11 +471,11 @@ const InvoiceDetailsDialog: React.FC<InvoiceDetailsDialogProps> = React.memo(({
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <p className="text-sm font-medium text-gray-500">{t('invoice.number', 'Invoice Number')}</p>
+              <p className="text-sm font-medium text-gray-500">{t('invoice.number', 'Invoice #')}</p>
               <p className="mt-1 inline-flex items-center gap-2">
                 {invoice.invoice_number}
                 {(invoice.invoice_type === 'credit_note' || invoice.total < 0) && (
-                  <Badge variant="secondary">{t('invoice.creditNote', 'Credit Note')}</Badge>
+                  <Badge variant="secondary">{t('invoice.creditNote', 'Credit note')}</Badge>
                 )}
                 {invoice.invoice_type === 'prepayment' && (
                   <Badge variant="secondary">{t('invoice.prepayment', 'Prepayment')}</Badge>
@@ -482,7 +483,7 @@ const InvoiceDetailsDialog: React.FC<InvoiceDetailsDialogProps> = React.memo(({
               </p>
             </div>
             <div>
-              <p className="text-sm font-medium text-gray-500">{t('invoice.date', 'Invoice Date')}</p>
+              <p className="text-sm font-medium text-gray-500">{t('invoice.date', 'Invoice date')}</p>
               <p className="mt-1">{formatDate(invoice.invoice_date)}</p>
             </div>
             <div>
@@ -495,12 +496,27 @@ const InvoiceDetailsDialog: React.FC<InvoiceDetailsDialogProps> = React.memo(({
             </div>
             <div>
               <p className="text-sm font-medium text-gray-500">{t('invoice.status', 'Status')}</p>
-              <Badge variant={invoice.finalized_at ? 'success' : 'warning'} className="mt-1">
-                {invoice.finalized_at ? t('invoice.finalized', 'Finalized') : t('invoice.draft', 'Draft')}
-              </Badge>
+              {(() => {
+                const displayStatus = invoiceDisplayStatus(invoice);
+                return (
+                  <Badge
+                    variant={displayStatus === 'voided' ? 'secondary' : displayStatus === 'finalized' ? 'success' : 'warning'}
+                    className="mt-1"
+                  >
+                    {displayStatus === 'voided'
+                      ? t('invoice.voided', 'Voided')
+                      : displayStatus === 'finalized'
+                        ? t('invoice.finalized', 'Finalized')
+                        : t('invoice.draft', 'Draft')}
+                  </Badge>
+                );
+              })()}
+              {isVoidedInvoice(invoice) && (
+                <p className="mt-1 text-sm text-muted-foreground">{t('invoice.voidedNotPayable', 'Voided – not payable')}</p>
+              )}
             </div>
             <div>
-              <p className="text-sm font-medium text-gray-500">{t('invoice.manualInvoice', 'Manual Invoice')}</p>
+              <p className="text-sm font-medium text-gray-500">{t('invoice.manualInvoice', 'Manual invoice')}</p>
               <p className="mt-1">{invoice.is_manual ? tCommon('common.yes', 'Yes') : tCommon('common.no', 'No')}</p>
             </div>
             <div>
@@ -510,7 +526,7 @@ const InvoiceDetailsDialog: React.FC<InvoiceDetailsDialogProps> = React.memo(({
           </div>
 
           <div>
-            <h4 className="font-semibold mt-4">{t('invoice.lineItems', 'Line Items')}</h4>
+            <h4 className="font-semibold mt-4">{t('invoice.lineItems', 'Line items')}</h4>
 
             {/*
               Auto-flip: items spanning ≥2 distinct locations render the
@@ -574,14 +590,14 @@ const InvoiceDetailsDialog: React.FC<InvoiceDetailsDialogProps> = React.memo(({
             >
               <div className="flex flex-col gap-1 border-b border-[rgb(var(--color-border-200))] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
                 <h4 className="font-semibold text-[rgb(var(--color-text-700))]">
-                  {t('invoice.licenceBreakdown.title', 'Licence Breakdown')}
+                  {t('invoice.licenceBreakdown.title', 'Licence breakdown')}
                 </h4>
                 {formatServicePeriodRange(
                   licenceBreakdown.billingPeriodStart,
                   licenceBreakdown.billingPeriodEnd
                 ) ? (
                   <span className="text-xs text-[rgb(var(--color-text-500))]">
-                    {t('invoice.licenceBreakdown.billingPeriod', 'Billing Period')}:{' '}
+                    {t('invoice.licenceBreakdown.billingPeriod', 'Billing period')}:{' '}
                     {formatServicePeriodRange(
                       licenceBreakdown.billingPeriodStart,
                       licenceBreakdown.billingPeriodEnd
@@ -597,13 +613,13 @@ const InvoiceDetailsDialog: React.FC<InvoiceDetailsDialogProps> = React.memo(({
                         {t('invoice.licenceBreakdown.product', 'Product')}
                       </th>
                       <th className="px-3 py-2 text-left text-xs font-medium uppercase text-[rgb(var(--color-text-500))]">
-                        {t('invoice.licenceBreakdown.serviceDates', 'Service Dates')}
+                        {t('invoice.licenceBreakdown.serviceDates', 'Service dates')}
                       </th>
                       <th className="px-3 py-2 text-left text-xs font-medium uppercase text-[rgb(var(--color-text-500))]">
                         {t('invoice.licenceBreakdown.quantity', 'Quantity')}
                       </th>
                       <th className="px-3 py-2 text-right text-xs font-medium uppercase text-[rgb(var(--color-text-500))]">
-                        {t('invoice.licenceBreakdown.unitPrice', 'Unit Price')}
+                        {t('invoice.licenceBreakdown.unitPrice', 'Unit price')}
                       </th>
                       <th className="px-3 py-2 text-right text-xs font-medium uppercase text-[rgb(var(--color-text-500))]">
                         {t('invoice.licenceBreakdown.total', 'Total')}
@@ -690,7 +706,7 @@ const InvoiceDetailsDialog: React.FC<InvoiceDetailsDialogProps> = React.memo(({
           ) : null}
 
           <div>
-            <h4 className="font-semibold mt-4">{t('invoice.taxBreakdown', 'Tax Breakdown')}</h4>
+            <h4 className="font-semibold mt-4">{t('invoice.taxBreakdown', 'Tax breakdown')}</h4>
             <ul className="mt-2 space-y-1">
               <li className="flex justify-between">
                 <span>{t('invoice.tax', 'Tax')}</span>
@@ -740,7 +756,7 @@ const InvoiceDetailsDialog: React.FC<InvoiceDetailsDialogProps> = React.memo(({
         onClick={handleSendEmail}
       >
         <Mail className="mr-2 h-4 w-4" />
-        {isSendingEmail ? 'Sending...' : 'Send Email'}
+        {isSendingEmail ? 'Sending...' : 'Send email'}
       </Button>
       <Button
         id="download-invoice-button"
@@ -757,7 +773,7 @@ const InvoiceDetailsDialog: React.FC<InvoiceDetailsDialogProps> = React.memo(({
     <Dialog
       isOpen={isOpen}
       onClose={onClose}
-      title={t('invoice.details', 'Invoice Details')}
+      title={t('invoice.details', 'Invoice details')}
       data-automation-id="invoice-details-dialog"
       footer={footer}
     >

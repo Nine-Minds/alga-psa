@@ -13,6 +13,8 @@ import { ISlaPolicy } from '@alga-psa/sla/types';
 import { getAllBoards } from '@alga-psa/reference-data/actions/boardActions';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import { useTabCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 const DEFAULT_TAB = 'dashboard';
@@ -20,6 +22,7 @@ const SLA_TAB_IDS = ['dashboard', 'policies', 'business-hours', 'pause-rules', '
 
 export default function SlaSettingsPage() {
   const { t } = useTranslation('common');
+  const { t: tSettings } = useTranslation('msp/settings');
   const searchParams = useSearchParams();
   const tabParam = searchParams?.get('tab');
 
@@ -120,7 +123,7 @@ export default function SlaSettingsPage() {
           <div className="flex items-center gap-2">
             <BackNav id="back-to-policies-list" onBack={handleFormCancel} backTo="slaPolicies" />
             <h2 className="text-lg font-medium">
-              {editingPolicy ? 'Edit SLA Policy' : 'Create SLA Policy'}
+              {editingPolicy ? 'Edit SLA policy' : 'Create SLA policy'}
             </h2>
           </div>
           <SlaPolicyForm
@@ -154,17 +157,17 @@ export default function SlaSettingsPage() {
   const tabs = [
     {
       id: 'dashboard',
-      label: 'Dashboard',
+      label: tSettings('sla.tabs.dashboard', { defaultValue: 'Dashboard' }),
       content: <SlaDashboardView />,
     },
     {
       id: 'policies',
-      label: 'Policies',
+      label: tSettings('sla.tabs.policies', { defaultValue: 'Policies' }),
       content: renderPoliciesContent(),
     },
     {
       id: 'business-hours',
-      label: 'Business Hours',
+      label: tSettings('sla.tabs.businessHours', { defaultValue: 'Business hours' }),
       content: (
         <Suspense fallback={
           <div className="flex items-center justify-center py-8">
@@ -181,7 +184,7 @@ export default function SlaSettingsPage() {
     },
     {
       id: 'pause-rules',
-      label: 'Pause Rules',
+      label: tSettings('sla.tabs.pauseRules', { defaultValue: 'Pause rules' }),
       content: (
         <Suspense fallback={
           <div className="flex items-center justify-center py-8">
@@ -198,7 +201,7 @@ export default function SlaSettingsPage() {
     },
     {
       id: 'escalation',
-      label: 'Escalation',
+      label: tSettings('sla.tabs.escalation', { defaultValue: 'Escalation' }),
       content: (
         <Suspense fallback={
           <div className="flex items-center justify-center py-8">
@@ -214,15 +217,15 @@ export default function SlaSettingsPage() {
       ),
     },
   ];
+  useTabCrumb(tabs.find((tab) => tab.id === currentTab)?.label);
 
   return (
     <div className="container mx-auto p-6">
-      <div className="mb-6">
-        <h1 className="text-2xl font-semibold">{t('pages.titles.slaSettings')}</h1>
-        <p className="text-gray-600 text-sm mt-1">
-          Configure service level agreement policies, business hours, and pause rules
-        </p>
-      </div>
+      <PageHeader
+        className="mb-6"
+        title={t('pages.titles.slaSettings')}
+        subtitle="Configure service level agreement policies, business hours, and pause rules"
+      />
       <CustomTabs
         tabs={tabs}
         value={currentTab}

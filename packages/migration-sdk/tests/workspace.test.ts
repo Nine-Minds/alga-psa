@@ -35,6 +35,17 @@ describe('neutral workspace conformance', () => {
       } finally { reader.close(); }
     });
   });
+  it('lets a folder name its record, stand without one, or outlive it', () => {
+    for (const [target, valid] of [
+      [{ target_type: null, target_id: null }, true], [{}, true], [{ target_type: 'tickets', target_id: 'not-in-the-package' }, true],
+      [{ target_type: 'tickets', target_id: null }, false], [{ target_type: null, target_id: 'tickets-example' }, false], [{ target_type: 'ticket', target_id: 'tickets-example' }, false],
+    ] as const) {
+      const rows = workspace();
+      const { target_type: _type, target_id: _id, ...folder } = rows.document_folders![0];
+      rows.document_folders = [{ ...folder, ...target }] as typeof rows.document_folders;
+      packageWith(rows, path => expect(validateAmpPackage(path).valid, JSON.stringify(target)).toBe(valid));
+    }
+  });
   it('carries a deeply nested workflow graph and a large editor document, and names what is over the limit', () => {
     const deep = (depth: number): unknown => (depth === 0 ? 'step' : { next: [deep(depth - 1)] });
     const rows = workspace();

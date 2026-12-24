@@ -90,7 +90,7 @@ export function ActivityCard({ activity, onViewDetails, onActionComplete, render
         <div className="flex items-center gap-2 truncate">
           <h3 className="font-medium text-gray-900 truncate">{activity.title}</h3>
           {activity.type === ActivityType.SCHEDULE && (activity as ScheduleActivity).isRecurring && (
-            <span title={t('card.recurringEvent', { defaultValue: 'Recurring Event' })}>
+            <span title={t('card.recurringEvent', { defaultValue: 'Recurring event' })}>
               <Repeat className="h-4 w-4 text-gray-500 flex-shrink-0" />
             </span>
           )}

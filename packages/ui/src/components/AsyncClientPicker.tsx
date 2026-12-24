@@ -166,15 +166,15 @@ function PickerFilters({
 
   const statusOptions = useMemo(
     () => [
-      { value: 'active', label: t('clientsPage.activeClients', { defaultValue: 'Active Clients' }) },
-      { value: 'inactive', label: t('clientsPage.inactiveClients', { defaultValue: 'Inactive Clients' }) },
-      { value: 'all', label: t('clientsPage.allClients', { defaultValue: 'All Clients' }) },
+      { value: 'active', label: t('clientsPage.activeClients', { defaultValue: 'Active clients' }) },
+      { value: 'inactive', label: t('clientsPage.inactiveClients', { defaultValue: 'Inactive clients' }) },
+      { value: 'all', label: t('clientsPage.allClients', { defaultValue: 'All clients' }) },
     ],
     [t]
   );
   const typeOptions = useMemo(
     () => [
-      { value: 'all', label: t('clientsPage.allTypes', { defaultValue: 'All Types' }) },
+      { value: 'all', label: t('clientsPage.allTypes', { defaultValue: 'All types' }) },
       { value: 'company', label: t('clientsPage.companies', { defaultValue: 'Companies' }) },
       { value: 'individual', label: t('clientsPage.individuals', { defaultValue: 'Individuals' }) },
     ],
@@ -259,7 +259,7 @@ export const AsyncClientPicker: React.FC<AsyncClientPickerProps & AutomationProp
   disabledTooltip = 'Has active contract',
   excludeIds,
   className = '',
-  placeholder = 'Select Client',
+  placeholder = 'Select client',
   modal = true,
   fitContent = false,
   size = 'sm',

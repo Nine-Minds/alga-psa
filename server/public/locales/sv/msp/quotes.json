@@ -19,7 +19,6 @@
       "requestChanges": "Begär ändringar",
       "resend": "Skicka igen",
       "revise": "Revidera",
-      "save": "Spara",
       "saveQuote": "Spara offert",
       "saveTemplate": "Spara mall",
       "send": "Skicka",
@@ -71,7 +70,6 @@
     "states": {
       "generating": "Genererar…",
       "loading": "Läser in…",
-      "saving": "Sparar…",
       "sending": "Skickar…"
     }
   },
@@ -85,6 +83,11 @@
       "approval": "Kö för godkännande",
       "closed": "Stängda ({{count}})",
       "sent": "Skickade ({{count}})"
+    },
+    "tabCrumbs": {
+      "active": "Aktiva",
+      "sent": "Skickade",
+      "closed": "Stängda"
     },
     "filters": {
       "allClients": "Alla kunder",
@@ -140,7 +143,6 @@
       "convertToInvoice": "Konvertera till faktura",
       "createNewRevision": "Skapa ny version",
       "sendQuote": "Skicka offert",
-      "saving": "Sparar…",
       "saveTemplate": "Spara mall",
       "saveQuote": "Spara offert",
       "requestApproval": "Begär godkännande",
@@ -278,10 +280,8 @@
       "quoteTotalLabel": "Offertens totalsumma"
     },
     "breadcrumb": {
-      "billing": "Fakturering",
-      "quoteTemplates": "Offertmallar",
-      "quotes": "Offerter",
-      "newQuote": "Ny offert"
+      "newQuote": "Ny offert",
+      "newQuoteTemplate": "Ny offertmall"
     },
     "subtitle": {
       "template": "Mall · {{description}}",
@@ -362,7 +362,6 @@
     },
     "footer": {
       "savedAgo": "Ändringar sparade · {{ago}}",
-      "saving": "Sparar…",
       "unsaved": "Osparade ändringar"
     },
     "sidebar": {

@@ -9,8 +9,6 @@
       "invite": "Invita",
       "next": "Avanti",
       "retry": "Riprova",
-      "save": "Salva",
-      "saving": "Salvataggio...",
       "skip": "Salta",
       "submit": "Invia"
     },
@@ -61,7 +59,6 @@
     },
     "actions": {
       "finish": "Completa configurazione",
-      "saving": "Salvataggio...",
       "completing": "Completamento..."
     },
     "shell": {
@@ -150,7 +147,7 @@
         "fields": {
           "name": {
             "label": "Nome *",
-            "placeholder": "es. Supporto Premium"
+            "placeholder": "es. Supporto premium"
           },
           "description": {
             "label": "Descrizione",
@@ -276,7 +273,7 @@
         "placeholder": "john.smith@example.com"
       },
       "contactRole": {
-        "label": "Ruolo/Titolo",
+        "label": "Ruolo/titolo",
         "placeholder": "Responsabile IT"
       }
     },
@@ -349,7 +346,7 @@
           "label": "Città"
         },
         "stateProvince": {
-          "label": "Stato/Provincia"
+          "label": "Stato/provincia"
         },
         "postalCode": {
           "label": "Codice postale"
@@ -442,8 +439,6 @@
       "createdBadge": "Creato",
       "invitedBadge": "Invitato",
       "actions": {
-        "saving": "Salvataggio...",
-        "save": "Salva",
         "sending": "Invio...",
         "sendInvite": "Invia invito"
       }
@@ -888,7 +883,7 @@
         }
       },
       "matrix": {
-        "title": "Matrice priorità ITIL (Impatto × Urgenza)",
+        "title": "Matrice priorità ITIL (impatto × urgenza)",
         "urgency": {
           "high": "Alta",
           "label": "Urgenza",
@@ -914,7 +909,7 @@
         "explanation": {
           "impact": "Impatto: quanti utenti/funzioni aziendali sono coinvolti?",
           "urgency": "Urgenza: quanto rapidamente deve essere risolto?",
-          "priority": "Priorità: calcolata automaticamente in base alla matrice Impatto × Urgenza sopra."
+          "priority": "Priorità: calcolata automaticamente in base alla matrice impatto × urgenza sopra."
         }
       }
     },

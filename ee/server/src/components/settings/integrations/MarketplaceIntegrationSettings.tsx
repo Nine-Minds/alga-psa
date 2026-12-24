@@ -531,7 +531,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
             <CardTitle className="flex items-center gap-2">
               <Store className="h-5 w-5 text-primary" />
               {t('integrations.marketplace.title', {
-                defaultValue: 'Marketplace Source Sync Health',
+                defaultValue: 'Marketplace source sync health',
               })}
             </CardTitle>
             <CardDescription>
@@ -562,7 +562,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
               >
                 <Plus className="mr-1.5 h-4 w-4" />
                 {t('integrations.marketplace.actions.addConnection', {
-                  defaultValue: 'Add Connection',
+                  defaultValue: 'Add connection',
                 })}
               </Button>
             )}
@@ -602,7 +602,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
               <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3">
                 <p className="text-xs text-muted-foreground">
                   {t('integrations.marketplace.summary.providers', {
-                    defaultValue: 'Registered Providers',
+                    defaultValue: 'Registered providers',
                   })}
                 </p>
                 <p className="mt-1 text-xl font-semibold">{summary.registeredProviders}</p>
@@ -610,7 +610,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
               <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3">
                 <p className="text-xs text-muted-foreground">
                   {t('integrations.marketplace.summary.activeConnections', {
-                    defaultValue: 'Active Connections',
+                    defaultValue: 'Active connections',
                   })}
                 </p>
                 <p className="mt-1 text-xl font-semibold">
@@ -620,7 +620,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
               <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3">
                 <p className="text-xs text-muted-foreground">
                   {t('integrations.marketplace.summary.staleSources', {
-                    defaultValue: 'Stale Sources',
+                    defaultValue: 'Stale sources',
                   })}
                 </p>
                 <p className="mt-1 text-xl font-semibold">{summary.staleSources}</p>
@@ -628,7 +628,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
               <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3">
                 <p className="text-xs text-muted-foreground">
                   {t('integrations.marketplace.summary.failingSources', {
-                    defaultValue: 'Failing Sources',
+                    defaultValue: 'Failing sources',
                   })}
                 </p>
                 <p className="mt-1 text-xl font-semibold">{summary.failingSources}</p>
@@ -636,7 +636,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
               <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3">
                 <p className="text-xs text-muted-foreground">
                   {t('integrations.marketplace.summary.affectedBindings', {
-                    defaultValue: 'Affected Bindings',
+                    defaultValue: 'Affected bindings',
                   })}
                 </p>
                 <p className="mt-1 text-xl font-semibold">{summary.totalAffectedBindings}</p>
@@ -644,7 +644,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
               <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3">
                 <p className="text-xs text-muted-foreground">
                   {t('integrations.marketplace.summary.openIssues', {
-                    defaultValue: 'Open Billing Issues',
+                    defaultValue: 'Open billing issues',
                   })}
                 </p>
                 <p className="mt-1 text-xl font-semibold">{summary.openIssues}</p>
@@ -759,7 +759,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                         >
                           <Plus className="mr-1 h-3.5 w-3.5" />
                           {t('integrations.marketplace.actions.addSource', {
-                            defaultValue: 'Add Source',
+                            defaultValue: 'Add source',
                           })}
                         </Button>
                       )}
@@ -795,27 +795,27 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                           <tr>
                             <th className="py-2 pr-4">
                               {t('integrations.marketplace.table.source', {
-                                defaultValue: 'Source / Stream',
+                                defaultValue: 'Source / stream',
                               })}
                             </th>
                             <th className="py-2 pr-4">
                               {t('integrations.marketplace.table.lastSync', {
-                                defaultValue: 'Last Successful Sync',
+                                defaultValue: 'Last successful sync',
                               })}
                             </th>
                             <th className="py-2 pr-4">
                               {t('integrations.marketplace.table.coverage', {
-                                defaultValue: 'Coverage & Period',
+                                defaultValue: 'Coverage & period',
                               })}
                             </th>
                             <th className="py-2 pr-4">
                               {t('integrations.marketplace.table.health', {
-                                defaultValue: 'Health & Failures',
+                                defaultValue: 'Health & failures',
                               })}
                             </th>
                             <th className="py-2 pr-4">
                               {t('integrations.marketplace.table.affected', {
-                                defaultValue: 'Affected Items',
+                                defaultValue: 'Affected items',
                               })}
                             </th>
                             <th className="py-2 text-right">
@@ -996,7 +996,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                 {inspectionDetail
                   ? `${inspectionDetail.connection.displayName} — ${inspectionDetail.source.streamDisplayName}`
                   : t('integrations.marketplace.inspection.title', {
-                      defaultValue: 'Source Run Inspection',
+                      defaultValue: 'Source run inspection',
                     })}
               </CardTitle>
               {inspectionDetail && (
@@ -1037,7 +1037,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                 <div className="space-y-2">
                   <h4 className="text-sm font-semibold">
                     {t('integrations.marketplace.inspection.runHistory', {
-                      defaultValue: 'Ingestion Run History',
+                      defaultValue: 'Ingestion run history',
                     })}
                   </h4>
                   {inspectionDetail.runs.length === 0 ? (
@@ -1097,7 +1097,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                 <div className="space-y-2" id="marketplace-inspection-staged-pages">
                   <h4 className="text-sm font-semibold">
                     {t('integrations.marketplace.inspection.stagedPages', {
-                      defaultValue: 'Staged Pages',
+                      defaultValue: 'Staged pages',
                     })}
                   </h4>
                   {inspectionDetail.stagedPages.length === 0 ? (
@@ -1116,7 +1116,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                             <th className="py-2 pr-3">Completeness</th>
                             <th className="py-2 pr-3">Window</th>
                             <th className="py-2 pr-3">Records</th>
-                            <th className="py-2 pr-3">Abort / Failure Reason</th>
+                            <th className="py-2 pr-3">Abort / failure reason</th>
                             <th className="py-2 text-right">Action</th>
                           </tr>
                         </thead>
@@ -1177,7 +1177,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                                     }
                                   >
                                     <RefreshCw className="mr-1 h-3 w-3" />
-                                    Retry Page
+                                    Retry page
                                   </Button>
                                 )}
                               </td>
@@ -1195,14 +1195,14 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                     <h4 className="flex items-center gap-1.5 text-sm font-semibold">
                       <AlertTriangle className="h-4 w-4 text-[rgb(var(--color-accent-700))]" />
                       {t('integrations.marketplace.inspection.rowRejections', {
-                        defaultValue: 'Row-Level Rejections',
+                        defaultValue: 'Row-level rejections',
                       })}
                     </h4>
                     <div className="overflow-x-auto">
                       <table className="w-full text-left text-xs">
                         <thead className="border-b border-[rgb(var(--color-border-200))] uppercase text-muted-foreground">
                           <tr>
-                            <th className="py-2 pr-3">Evidence Reference</th>
+                            <th className="py-2 pr-3">Evidence reference</th>
                             <th className="py-2 pr-3">Family</th>
                             <th className="py-2 pr-3">Field</th>
                             <th className="py-2 pr-3">Reason</th>
@@ -1229,7 +1229,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                 <div className="space-y-2" id="marketplace-inspection-observations">
                   <h4 className="text-sm font-semibold">
                     {t('integrations.marketplace.inspection.observations', {
-                      defaultValue: 'Scoped Observations',
+                      defaultValue: 'Scoped observations',
                     })}
                   </h4>
                   {inspectionDetail.recentObservations.length === 0 ? (
@@ -1245,10 +1245,10 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                           <tr>
                             <th className="py-2 pr-3">Subject</th>
                             <th className="py-2 pr-3">Measure</th>
-                            <th className="py-2 pr-3">Quantity / Unit</th>
-                            <th className="py-2 pr-3">Unit Amount</th>
+                            <th className="py-2 pr-3">Quantity / unit</th>
+                            <th className="py-2 pr-3">Unit amount</th>
                             <th className="py-2 pr-3">Status</th>
-                            <th className="py-2 pr-3">Effective / Observed</th>
+                            <th className="py-2 pr-3">Effective / observed</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-[rgb(var(--color-border-200))]">
@@ -1289,7 +1289,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                   <div className="space-y-2" id="marketplace-inspection-bindings">
                     <h4 className="text-sm font-semibold">
                       {t('integrations.marketplace.inspection.affectedBindings', {
-                        defaultValue: 'Affected Contract Bindings',
+                        defaultValue: 'Affected contract bindings',
                       })}
                     </h4>
                     <div className="overflow-x-auto">
@@ -1316,7 +1316,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                                   href={b.contractHref}
                                   className="text-primary underline"
                                 >
-                                  Open Contract
+                                  Open contract
                                 </a>
                               </td>
                             </tr>
@@ -1337,7 +1337,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
         isOpen={setupOpen}
         onClose={() => setSetupOpen(false)}
         title={t('integrations.marketplace.setupDialog.title', {
-          defaultValue: 'Add Marketplace Connection',
+          defaultValue: 'Add marketplace connection',
         })}
         className="max-w-lg"
         footer={
@@ -1360,7 +1360,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                 )?.requestSubmit()
               }
             >
-              {submittingSetup ? 'Saving...' : 'Create Connection'}
+              {submittingSetup ? t('common:actions.saving') : 'Create connection'}
             </Button>
           </div>
         }
@@ -1391,12 +1391,12 @@ const MarketplaceIntegrationSettings: React.FC = () => {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="marketplace-connection-name-input">Connection Name</Label>
+              <Label htmlFor="marketplace-connection-name-input">Connection name</Label>
               <Input
                 id="marketplace-connection-name-input"
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
-                placeholder="e.g. Primary Distributor Feed"
+                placeholder="e.g. Primary distributor feed"
                 required
               />
             </div>
@@ -1428,7 +1428,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
 
             {selectedProvider && selectedProvider.streams.length > 0 && (
               <div className="space-y-3 rounded-md border border-[rgb(var(--color-border-200))] p-3">
-                <p className="text-xs font-medium">Optional Initial Source Stream</p>
+                <p className="text-xs font-medium">Optional initial source stream</p>
                 <div className="space-y-1">
                   <Label htmlFor="marketplace-initial-stream-select">Stream</Label>
                   <select
@@ -1446,7 +1446,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div className="space-y-1">
-                    <Label htmlFor="marketplace-initial-account-scope">Account Scope</Label>
+                    <Label htmlFor="marketplace-initial-account-scope">Account scope</Label>
                     <Input
                       id="marketplace-initial-account-scope"
                       value={initialAccountScope}
@@ -1455,7 +1455,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor="marketplace-initial-namespace">Provider Namespace</Label>
+                    <Label htmlFor="marketplace-initial-namespace">Provider namespace</Label>
                     <Input
                       id="marketplace-initial-namespace"
                       value={initialNamespace}
@@ -1476,8 +1476,8 @@ const MarketplaceIntegrationSettings: React.FC = () => {
         onClose={() => setAddSourceConnection(null)}
         title={
           addSourceConnection
-            ? `Add Source — ${addSourceConnection.displayName}`
-            : 'Add Source'
+            ? `Add source — ${addSourceConnection.displayName}`
+            : 'Add source'
         }
         className="max-w-md"
         footer={
@@ -1500,7 +1500,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                 )?.requestSubmit()
               }
             >
-              {submittingSource ? 'Adding...' : 'Add Source'}
+              {submittingSource ? 'Adding...' : 'Add source'}
             </Button>
           </div>
         }
@@ -1528,7 +1528,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
               </select>
             </div>
             <div className="space-y-1">
-              <Label htmlFor="marketplace-source-account-scope">Account Scope</Label>
+              <Label htmlFor="marketplace-source-account-scope">Account scope</Label>
               <Input
                 id="marketplace-source-account-scope"
                 value={newSourceAccountScope}
@@ -1538,7 +1538,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
               />
             </div>
             <div className="space-y-1">
-              <Label htmlFor="marketplace-source-namespace">Provider Namespace</Label>
+              <Label htmlFor="marketplace-source-namespace">Provider namespace</Label>
               <Input
                 id="marketplace-source-namespace"
                 value={newSourceNamespace}

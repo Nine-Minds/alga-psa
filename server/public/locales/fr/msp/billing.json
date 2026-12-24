@@ -17,8 +17,6 @@
     "refresh": "Rafraîchir",
     "remove": "Retirer",
     "reset": "Réinitialiser",
-    "save": "Enregistrer",
-    "saving": "Enregistrement...",
     "success": "Succès",
     "update": "Mise à jour",
     "yes": "Oui",
@@ -373,9 +371,6 @@
       "remove": "Retirer",
       "addSelectedServices": "Ajouter les services sélectionnés",
       "addSelectedServicesWithCount": "Ajouter les services sélectionnés ({{count}})",
-      "saveChanges": "Enregistrer les modifications",
-      "saveChangesDirty": "Enregistrer les modifications *",
-      "saving": "Enregistrement...",
       "reset": "Réinitialiser"
     },
     "navigationDialog": {
@@ -573,8 +568,7 @@
     },
     "actions": {
       "cancel": "Annuler",
-      "saveQuantity": "Enregistrer la quantité",
-      "saving": "Enregistrement..."
+      "saveQuantity": "Enregistrer la quantité"
     },
     "errors": {
       "saveFailed": "Échec de la mise à jour de la quantité. Veuillez réessayer."
@@ -1178,7 +1172,7 @@
       "columns": {
         "reference": "Versement",
         "status": "État",
-        "arrival": "Arrivée / Versé",
+        "arrival": "Arrivée / versé",
         "gross": "Brut",
         "fees": "Frais",
         "net": "Net",
@@ -1200,7 +1194,6 @@
       "resolveDialogBody": "Consignez comment ce conflit a été examiné et résolu. L’historique antérieur et les écritures comptables restent immuables.",
       "resolveNoteLabel": "Note de résolution",
       "resolveNotePlaceholder": "ex. Remboursement du paiement dans une mauvaise devise vérifié dans la console marchand",
-      "resolving": "Enregistrement...",
       "confirmResolve": "Marquer comme résolu",
       "filters": {
         "open": "Ouverts",
@@ -1243,7 +1236,7 @@
     },
     "description": "Comparez les quantités achetées, attribuées/consommées et facturées au contrat sur des périodes compatibles, corrigez les éléments non mappés et levez les blocages sans perturber les autres clients.",
     "errors": {
-      "loadFailed": "Impossible de charger la file d’anomalies de facturation Marketplace."
+      "loadFailed": "Impossible de charger la file d’anomalies de facturation marketplace."
     },
     "loading": "Chargement de la file d’anomalies de facturation...",
     "notices": {
@@ -1263,6 +1256,6 @@
       "expectedVariances": "Écarts attendus et capacité inutilisée normale du pool",
       "mappingReviews": "Éléments non mappés et ambigus"
     },
-    "title": "File d’anomalies de facturation Marketplace"
+    "title": "File d’anomalies de facturation marketplace"
   }
 }

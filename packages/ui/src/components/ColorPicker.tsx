@@ -198,13 +198,13 @@ const ColorPicker = ({
         <div className="space-y-4">
           <h3 className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
             {showTextColor
-              ? t('colorPicker.customizeTagColors', 'Customize Tag Colors')
-              : t('colorPicker.chooseColor', 'Choose Color')}
+              ? t('colorPicker.customizeTagColors', 'Customize tag colors')
+              : t('colorPicker.chooseColor', 'Choose color')}
           </h3>
           
           {/* Preset colors */}
           <div>
-            <Label className="text-xs text-[rgb(var(--color-text-700))] mb-2 block">{t('colorPicker.quickSelect', 'Quick Select')}</Label>
+            <Label className="text-xs text-[rgb(var(--color-text-700))] mb-2 block">{t('colorPicker.quickSelect', 'Quick select')}</Label>
             <div className="grid grid-cols-6 gap-2">
               {BASE_PRESET_COLORS.map((basePreset, index) => {
                 const displayPreset = PRESET_COLORS[index];
@@ -227,7 +227,7 @@ const ColorPicker = ({
                     aria-label={t('colorPicker.presetAriaLabel', 'Select preset color {{number}}', { number: index + 1 })}
                     title={
                       showTextColor
-                        ? t('tags.presetSwatch', 'Background: {{background}}, Text: {{text}}', {
+                        ? t('tags.presetSwatch', 'Background: {{background}}, text: {{text}}', {
                             background: basePreset.background,
                             text: basePreset.text,
                           })
@@ -252,7 +252,7 @@ const ColorPicker = ({
           <div className="space-y-3">
             <div>
               <Label htmlFor="background-color" className="text-xs text-[rgb(var(--color-text-700))]">
-                {t('colorPicker.backgroundColor', 'Background Color')}
+                {t('colorPicker.backgroundColor', 'Background color')}
               </Label>
               <div className="flex gap-2 mt-1">
                 <Input
@@ -285,7 +285,7 @@ const ColorPicker = ({
             {showTextColor && (
               <div>
                 <Label htmlFor="text-color" className="text-xs text-[rgb(var(--color-text-700))]">
-                  {t('colorPicker.textColor', 'Text Color')}
+                  {t('colorPicker.textColor', 'Text color')}
                 </Label>
                 <div className="flex gap-2 mt-1">
                   <Input
@@ -342,7 +342,7 @@ const ColorPicker = ({
                     color: previewColors.text || '#374151',
                   }}
                 >
-                  <span className="text-sm">{t('colorPicker.sampleTag', 'Sample Tag')}</span>
+                  <span className="text-sm">{t('colorPicker.sampleTag', 'Sample tag')}</span>
                 </div>
               )}
             </div>

@@ -303,7 +303,7 @@ function SyncHealthPanel({ adapterType }: SyncHealthPanelProps) {
               <p className="font-medium text-foreground">
                 {isXero
                   ? t('integrations.qbo.sync.connectedOrganisations', { defaultValue: 'Xero organisations' })
-                  : t('integrations.qbo.sync.connectedCompanies', { defaultValue: 'Connected Companies' })}
+                  : t('integrations.qbo.sync.connectedCompanies', { defaultValue: 'Connected companies' })}
               </p>
               {isXero ? (
                 <p className="text-xs text-muted-foreground">
@@ -346,7 +346,7 @@ function SyncHealthPanel({ adapterType }: SyncHealthPanelProps) {
                         }}
                       >
                         {savingRef === realm.realmId
-                          ? t('integrations.qbo.sync.saving', { defaultValue: 'Saving…' })
+                          ? t('common:actions.saving')
                           : t('integrations.qbo.sync.makeDefault', { defaultValue: 'Make default' })}
                       </Button>
                     ) : null}
@@ -362,13 +362,13 @@ function SyncHealthPanel({ adapterType }: SyncHealthPanelProps) {
           {health.connected && canManageConnections && !isXero && (
             <div id="qbo-sync-config-section" className="rounded-lg border p-4 space-y-4 text-sm">
               <p className="font-medium text-foreground">
-                {t('integrations.qbo.sync.configTitle', { defaultValue: 'Sync Configuration' })}
+                {t('integrations.qbo.sync.configTitle', { defaultValue: 'Sync configuration' })}
               </p>
 
               {/* Deposit account */}
               <div className="space-y-1">
                 <label className="text-xs font-medium text-muted-foreground">
-                  {t('integrations.qbo.sync.depositAccount', { defaultValue: 'Deposit Account' })}
+                  {t('integrations.qbo.sync.depositAccount', { defaultValue: 'Deposit account' })}
                 </label>
                 <CustomSelect
                   id="qbo-sync-deposit-account"
@@ -389,7 +389,7 @@ function SyncHealthPanel({ adapterType }: SyncHealthPanelProps) {
               {/* Default class */}
               <div className="space-y-1">
                 <label className="text-xs font-medium text-muted-foreground">
-                  {t('integrations.qbo.sync.defaultClass', { defaultValue: 'Default Class' })}
+                  {t('integrations.qbo.sync.defaultClass', { defaultValue: 'Default class' })}
                 </label>
                 <CustomSelect
                   id="qbo-sync-default-class"
@@ -410,7 +410,7 @@ function SyncHealthPanel({ adapterType }: SyncHealthPanelProps) {
               {/* Default department */}
               <div className="space-y-1">
                 <label className="text-xs font-medium text-muted-foreground">
-                  {t('integrations.qbo.sync.defaultDepartment', { defaultValue: 'Default Department' })}
+                  {t('integrations.qbo.sync.defaultDepartment', { defaultValue: 'Default department' })}
                 </label>
                 <CustomSelect
                   id="qbo-sync-default-department"
@@ -539,7 +539,7 @@ function SyncHealthPanel({ adapterType }: SyncHealthPanelProps) {
         >
           {syncNowRunning
             ? t('integrations.qbo.sync.syncNowRunning', { defaultValue: 'Syncing…' })
-            : t('integrations.qbo.sync.syncNowButton', { defaultValue: 'Sync Now' })}
+            : t('integrations.qbo.sync.syncNowButton', { defaultValue: 'Sync now' })}
         </Button>
         {syncNowFeedback ? (
           <Alert

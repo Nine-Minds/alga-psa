@@ -146,7 +146,7 @@ export default function PortalSessionHandoff({
 
           <div className="mt-6 space-y-3">
             <Button id="return-to-signin-button" className="w-full" onClick={handleReturnToSignin}>
-              Return to Sign In
+              Return to Sign in
             </Button>
             <p className="text-sm text-[rgb(var(--color-text-500))] text-center">
               You’ll be redirected to our secure sign-in page to restart the process.

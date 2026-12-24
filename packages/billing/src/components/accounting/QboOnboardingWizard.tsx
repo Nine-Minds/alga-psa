@@ -40,7 +40,7 @@ const BASE_STEPS: WizardStepDef[] = [
   { key: 'golive', label: 'Go-live' },
 ];
 
-const ITEM_IMPORT_STEP: WizardStepDef = { key: 'items', label: 'Products & Services' };
+const ITEM_IMPORT_STEP: WizardStepDef = { key: 'items', label: 'Products & services' };
 
 function useWizardSteps(): WizardStepDef[] {
   const flag = useFeatureFlag('qbo-item-import');
@@ -239,7 +239,7 @@ function StepHistory() {
                   <thead>
                     <tr className="border-b text-muted-foreground">
                       <th className="pb-1 pr-3 text-left font-medium">Alga #</th>
-                      <th className="pb-1 pr-3 text-left font-medium">QBO Doc #</th>
+                      <th className="pb-1 pr-3 text-left font-medium">QBO doc #</th>
                       <th className="pb-1 text-right font-medium">Total</th>
                     </tr>
                   </thead>
@@ -305,7 +305,7 @@ function StepHistory() {
                   <thead>
                     <tr className="border-b text-muted-foreground">
                       <th className="pb-1 pr-3 text-left font-medium">Alga #</th>
-                      <th className="pb-1 pr-3 text-left font-medium">QBO Doc #</th>
+                      <th className="pb-1 pr-3 text-left font-medium">QBO doc #</th>
                       <th className="pb-1 pr-3 text-left font-medium">Reason</th>
                     </tr>
                   </thead>
@@ -339,6 +339,7 @@ interface StepGoLiveProps {
 }
 
 function StepGoLive({ onDone }: StepGoLiveProps) {
+  const { t: tCommon } = useTranslation('common');
   const [autoSyncStartDate, setAutoSyncStartDate] = React.useState(todayISO);
   // Default OFF (plan F004): going live with automatic sync must be an explicit
   // opt-in, here or on the settings health panel — never a wizard side effect.
@@ -416,7 +417,7 @@ function StepGoLive({ onDone }: StepGoLiveProps) {
           disabled={saving || !autoSyncStartDate}
           onClick={() => void handleFinish()}
         >
-          {saving ? 'Saving…' : 'Complete setup'}
+          {saving ? tCommon('actions.saving') : 'Complete setup'}
         </Button>
       </div>
     </div>
@@ -443,7 +444,7 @@ function WizardDone({ onRerun }: { onRerun: () => void }) {
 
 // ─── Main wizard ──────────────────────────────────────────────────────────────
 
-export function QboOnboardingWizard() {
+export function QboOnboardingWizard({ back }: { back?: React.ReactNode }) {
   const steps = useWizardSteps();
   const [step, setStep] = React.useState<Step>(0);
   const [done, setDone] = React.useState(false);
@@ -456,8 +457,11 @@ export function QboOnboardingWizard() {
   if (done) {
     return (
       <Card id="qbo-onboarding-wizard">
-        <CardContent className="pt-6">
-          <WizardDone onRerun={() => { setDone(false); setStep(0); }} />
+        <CardContent className="flex items-start gap-3 pt-6">
+          {back}
+          <div className="min-w-0 flex-1">
+            <WizardDone onRerun={() => { setDone(false); setStep(0); }} />
+          </div>
         </CardContent>
       </Card>
     );
@@ -466,10 +470,15 @@ export function QboOnboardingWizard() {
   return (
     <Card id="qbo-onboarding-wizard">
       <CardHeader>
-        <CardTitle>QuickBooks Reconciliation Wizard</CardTitle>
-        <CardDescription>
-          Map customers, link historical invoices, and set your go-live cutoff.
-        </CardDescription>
+        <div className="flex items-center gap-3">
+          {back}
+          <div className="min-w-0 space-y-1.5">
+            <CardTitle>QuickBooks reconciliation wizard</CardTitle>
+            <CardDescription>
+              Map customers, link historical invoices, and set your go-live cutoff.
+            </CardDescription>
+          </div>
+        </div>
       </CardHeader>
 
       <CardContent className="space-y-6">
@@ -551,14 +560,15 @@ export function QboOnboardingWizardEntry() {
 
   if (showWizard) {
     return (
-      <div className="space-y-3">
-        <BackNav
-          id="qbo-wizard-entry-back"
-          onBack={() => { setShowWizard(false); void load(); }}
-          backTo="quickBooksSettings"
-        />
-        <QboOnboardingWizard />
-      </div>
+      <QboOnboardingWizard
+        back={
+          <BackNav
+            id="qbo-wizard-entry-back"
+            onBack={() => { setShowWizard(false); void load(); }}
+            backTo="quickBooksSettings"
+          />
+        }
+      />
     );
   }
 

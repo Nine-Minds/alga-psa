@@ -28,6 +28,7 @@ import {
 import {
   MIGRATION_PHASE_ORDER,
   migrationTargetPolicies,
+  tenantImportScope,
   parseConfiguration,
   parsePullOptionsRecord,
   type MigrationJobConfiguration,
@@ -99,6 +100,7 @@ export class MigrationPlanner {
     }
     const configuration = parseConfiguration(job.configuration);
     const transfer = migrationTargetPolicies(job)?.transfer;
+    const tenantImport = tenantImportScope(migrationTargetPolicies(job));
 
     const stagedCounts = await this.stagedCountsByEntity(migrationJobId);
     const issues: PreflightIssue[] = [];
@@ -108,7 +110,8 @@ export class MigrationPlanner {
       this.knex,
       this.tenant,
       migrationJobId,
-      configuration
+      configuration,
+      { createAll: Boolean(tenantImport) }
     );
 
     if (!transfer && (stagedCounts.tickets ?? 0) > 0) {
@@ -117,7 +120,8 @@ export class MigrationPlanner {
     if (!transfer && (stagedCounts.assets ?? 0) > 0) {
       issues.push(...(await this.checkAssetConfiguration(migrationJobId, configuration)));
     }
-    issues.push(...(await this.checkLocationRequirements(migrationJobId)));
+    // Every packaged record of a whole tenant is restored, so an address it leaves empty is filled in instead.
+    if (!tenantImport) issues.push(...(await this.checkLocationRequirements(migrationJobId)));
     if ((stagedCounts.checkouts ?? 0) > 0) {
       issues.push(...(await this.checkCheckoutConfiguration(migrationJobId, configuration)));
     }
@@ -134,7 +138,7 @@ export class MigrationPlanner {
         .update({ planned_outcome: 'skipped' });
       if (deferred) issues.push({
         severity: 'warning', code: 'CATALOG_PRICES_DEFERRED', entityType: 'catalog_prices', recordCount: Number(deferred),
-        message: 'Download the staged prices and import them through Price Books to review their effective date. This job skips price changes.',
+        message: 'Download the staged prices and import them through Price books to review their effective date. This job skips price changes.',
       });
     } else if (!migrationTargetPolicies(job) && ((stagedCounts.services ?? 0) > 0 || (stagedCounts.catalog_prices ?? 0) > 0)) {
       const priceChecks = await this.checkCatalogPriceConfiguration(migrationJobId, configuration, stagedCounts);

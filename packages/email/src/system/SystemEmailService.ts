@@ -16,7 +16,7 @@ import {
 } from './types';
 import { IEmailProvider } from '@alga-psa/types';
 import { SystemEmailProviderFactory } from './SystemEmailProviderFactory';
-import { tenantDb, getConnection } from '@alga-psa/db';
+import { tenantDb, getConnection, isTenantSuspended } from '@alga-psa/db';
 import { SupportedLocale, LOCALE_CONFIG, isSupportedLocale } from '../lib/localeConfig';
 import { resolveEmailLocale } from '../emailLocaleResolver';
 import Handlebars from 'handlebars';
@@ -301,7 +301,13 @@ export class SystemEmailService extends BaseEmailService {
     // provider. Once delivery is attempted, failures may be validation errors,
     // provider rejections after acceptance, or rate limits; retrying those via
     // another From/provider can violate routing or send duplicates.
-    if (!(await tenantService.isConfigured())) return this.sendEmail(params);
+    if (!(await tenantService.isConfigured())) {
+      // The tenant's own path drops this mail for a suspended tenant; the fallback must not send it instead.
+      if (await isTenantSuspended(await getConnection(params.tenantId), params.tenantId)) {
+        return { success: false, error: 'Tenant is suspended; outbound email is disabled', metadata: { definitelyNotSent: true, retryable: false, errorCode: 'TENANT_SUSPENDED' } };
+      }
+      return this.sendEmail(params);
+    }
     return tenantService.sendEmail({ ...params, to: params.to, mailClass });
   }
 

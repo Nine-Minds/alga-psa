@@ -310,7 +310,7 @@ export default function ClientKBPage({ onArticleClick }: ClientKBPageProps) {
                       onClick={() => handleCategorySelect(null)}
                     >
                       <span className="text-sm">
-                        {t('kb.allArticles', 'All Articles')}
+                        {t('kb.allArticles', 'All articles')}
                       </span>
                     </div>
                     {rootCategories.map((category) => (

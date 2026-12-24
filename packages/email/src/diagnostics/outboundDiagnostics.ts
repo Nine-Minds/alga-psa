@@ -337,7 +337,7 @@ function liveSendRecommendations(
       if (
         ['ECONNECTION', 'ECONNREFUSED', 'ENOTFOUND', 'ETIMEDOUT', 'ESOCKET', 'EHOSTUNREACH', 'EAI_AGAIN'].includes(code)
       ) {
-        return ['AlgaPSA could not reach the mail server. Check SMTP Host and Port. If they are correct, ask your network administrator to check access to the server.'];
+        return ['AlgaPSA could not reach the mail server. Check SMTP host and Port. If they are correct, ask your network administrator to check access to the server.'];
       }
       if (
         code === 'EENVELOPE' ||
@@ -426,7 +426,7 @@ function buildLiveSendStep(): OutboundStepDefinition {
       if (!ctx.effectiveSender) {
         return {
           status: 'fail',
-          error: { message: 'No sending address is configured. Save a From Address in email settings before sending a test email.' },
+          error: { message: 'No sending address is configured. Save a From address in email settings before sending a test email.' },
         };
       }
 

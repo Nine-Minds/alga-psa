@@ -252,7 +252,6 @@
         "arcSealed": "Alga vérifie lui-même les sceaux ARC du message. Une passerelle listée n’est approuvée que si le sceau est valide, si le domaine de signature du sceau est l’authserv-id de la passerelle ou un domaine parent de celui-ci, et si la passerelle signale un SPF ou DKIM aligné réussi.",
         "mtaArcPass": "Alga ne vérifie pas lui-même le sceau ARC. Il s’appuie sur le serveur de messagerie récepteur, qui doit signaler arc=pass. Une passerelle listée n’est approuvée que si le domaine de signature du sceau est son authserv-id ou un domaine parent de celui-ci, et si elle signale un SPF ou DKIM aligné réussi."
       },
-      "save": "Enregistrer",
       "saved": "Paramètres de la passerelle de confiance enregistrés",
       "saveFailed": "Échec de l’enregistrement des paramètres de la passerelle de confiance"
     }
@@ -261,7 +260,6 @@
     "common": {
       "actions": {
         "cancel": "Annuler",
-        "saving": "Économie...",
         "updateProvider": "Fournisseur de mise à jour",
         "addProvider": "Ajouter un fournisseur",
         "createProvider": "Créer un fournisseur",
@@ -448,7 +446,7 @@
         "passwordOption": "Mot de passe",
         "oauth2Option": "OAuth2 (XOAUTH2)",
         "username": "Nom d'utilisateur",
-        "password": "Mot de passe / Mot de passe de l'application",
+        "password": "Mot de passe / mot de passe de l'application",
         "passwordHelp": "Les mots de passe sont stockés en toute sécurité et ne seront pas affichés. Laissez vide pour conserver le mot de passe existant.",
         "oauthStatus": "Statut OAuth",
         "connected": "Connecté",
@@ -584,7 +582,7 @@
       "allowStarttls": "Autoriser la mise à niveau STARTTLS",
       "authenticationType": "Type d'authentification",
       "username": "Nom d'utilisateur",
-      "passwordLabel": "Mot de passe / Mot de passe de l'application",
+      "passwordLabel": "Mot de passe / mot de passe de l'application",
       "authorizeUrl": "Autoriser l'URL",
       "tokenUrl": "URL du jeton",
       "oauthClientId": "ID client OAuth",
@@ -627,7 +625,6 @@
     },
     "actions": {
       "cancel": "Annuler",
-      "saving": "Enregistrement...",
       "updateProvider": "Mettre à jour le fournisseur",
       "createProvider": "Créer un fournisseur"
     },
@@ -707,7 +704,6 @@
       "addProvider": "Ajouter un fournisseur",
       "manageDefaults": "Gérer les valeurs par défaut",
       "refreshList": "Actualiser la liste",
-      "cancel": "Annuler",
       "completeSetupSuffix": "& Terminer la configuration",
       "settingUp": "Configuration de l'intégration Microsoft 365..."
     },
@@ -852,7 +848,6 @@
           "verifyCert": "Vérifier le certificat du serveur",
           "verifyCertHint": "Ne désactivez cette option que pour un relais de confiance sur votre propre réseau utilisant un certificat auto-signé."
         },
-        "savingButton": "Enregistrement…",
         "saveButton": "Enregistrer les paramètres SMTP",
         "test": {
           "title": "Tester l'e-mail sortant",
@@ -887,7 +882,6 @@
         "warningTitle": "À noter",
         "errorTitle": "Corrigez l'adresse d'expéditeur",
         "clearButton": "Effacer l'adresse d'expéditeur",
-        "savingButton": "Enregistrement…",
         "saveButton": "Enregistrer l'adresse d'expéditeur"
       },
       "microsoft": {
@@ -1072,7 +1066,6 @@
       "onNoMatch": "Si aucun client ne correspond",
       "pattern": "Motif (le groupe de capture 1 est le nom du client)",
       "regexPlaceholder": "Expression régulière",
-      "saving": "Enregistrement…",
       "startDelimiter": "Délimiteur de début",
       "update": "Mettre à jour la règle",
       "valuePlaceholder": "Valeur",

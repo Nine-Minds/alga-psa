@@ -11,6 +11,7 @@ import { TimeEntryModeProvider } from "@alga-psa/scheduling/context/TimeEntryMod
 import { timeEntryModeForSurfaceKind } from "@alga-psa/scheduling/lib/timeEntryMode";
 import { getCoManagedWorkspaceState } from "@/lib/actions/coManagedWorkspaceActions";
 import type { CoManagedWorkspaceNoticeState } from "@/components/co-managed/CoManagedWorkspaceNotice";
+import { getTenantImportMode } from "@/lib/migrations/tenantImportMode";
 import { getCurrentProductPrincipal } from "@/lib/productAccess";
 import { assertPrincipalRouteOpen } from "@/lib/serverProductRouteGuard";
 import { productUsesWorkspaceOnboarding } from '@/lib/workspaceOnboardingPolicy';
@@ -159,6 +160,10 @@ export default async function MspLayout({
         .then((state) => (state.kind === 'ended' ? { kind: 'ended' as const, endedAt: state.endedAt, sponsorName: state.sponsorName } : null))
         .catch(() => null)
     : Promise.resolve(null);
+  // Everybody signed in is told while a full import holds the workspace.
+  const tenantImportRequest = productCode === 'psa'
+    ? getTenantImportMode().catch(() => ({ active: false, migrationJobId: null }))
+    : Promise.resolve({ active: false, migrationJobId: null });
   const cookieStore = await cookies();
   const sidebarCookie = cookieStore.get('sidebar_collapsed')?.value;
   const initialSidebarCollapsed = sidebarCookie === 'true';
@@ -175,6 +180,7 @@ export default async function MspLayout({
   // critical-path queries for DB pool slots before first byte.
   const [
     workspaceNotice,
+    tenantImportMode,
     { locale, preloadedLocaleResources },
     // Only self-host installs carry a license_state row; gate the trial/expiry
     // banner here so it never mounts (or calls getLicenseStatus) on hosted/SaaS.
@@ -185,6 +191,7 @@ export default async function MspLayout({
     { mspWhiteLabel, tenantBranding },
   ] = await Promise.all([
     timed('workspaceNotice', workspaceNoticeRequest, layoutT0),
+    timed('tenantImport', tenantImportRequest, layoutT0),
     timed('locale', localeRequest, layoutT0),
     timed('selfHostLicensing', selfHostRequest, layoutT0),
     timed('currency', getTenantDefaultCurrencyCode().catch(() => 'USD'), layoutT0),
@@ -261,6 +268,7 @@ export default async function MspLayout({
       productCode={productCode}
       surfaceKind={principal.surfaceKind ?? null}
       workspaceNotice={workspaceNotice}
+      tenantImportMode={tenantImportMode}
       onboardingState={onboardingStatePromise}
       initialSidebarCollapsed={initialSidebarCollapsed}
       initialLocale={locale}

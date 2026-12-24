@@ -217,7 +217,7 @@ export function NotificationsSection({ limit = 5, onViewAll, noCard = false, ful
           size="sm"
           onClick={handleRefresh}
           disabled={loading}
-          aria-label={t('sections.notifications.ariaLabels.refresh', { defaultValue: 'Refresh Notifications' })}
+          aria-label={t('sections.notifications.ariaLabels.refresh', { defaultValue: 'Refresh notifications' })}
         >
           {t('sections.notifications.actions.refresh', { defaultValue: 'Refresh' })}
         </Button>
@@ -227,7 +227,7 @@ export function NotificationsSection({ limit = 5, onViewAll, noCard = false, ful
           size="sm"
           onClick={onViewAll}
         >
-          {t('sections.notifications.actions.viewAll', { defaultValue: 'View All' })}
+          {t('sections.notifications.actions.viewAll', { defaultValue: 'View all' })}
         </Button>
       </div>
     </div>
@@ -372,7 +372,7 @@ export function NotificationsSection({ limit = 5, onViewAll, noCard = false, ful
             size="sm"
             onClick={handleRefresh}
             disabled={loading}
-            aria-label={t('sections.notifications.ariaLabels.refresh', { defaultValue: 'Refresh Notifications' })}
+            aria-label={t('sections.notifications.ariaLabels.refresh', { defaultValue: 'Refresh notifications' })}
           >
             {t('sections.notifications.actions.refresh', { defaultValue: 'Refresh' })}
           </Button>
@@ -382,7 +382,7 @@ export function NotificationsSection({ limit = 5, onViewAll, noCard = false, ful
             size="sm"
             onClick={onViewAll}
           >
-            {t('sections.notifications.actions.viewAll', { defaultValue: 'View All' })}
+            {t('sections.notifications.actions.viewAll', { defaultValue: 'View all' })}
           </Button>
         </div>
       </CardHeader>

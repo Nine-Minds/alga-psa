@@ -19,7 +19,6 @@
       "requestChanges": "Versoek wysigings",
       "resend": "Stuur weer",
       "revise": "Hersien",
-      "save": "Stoor",
       "saveQuote": "Stoor kwotasie",
       "saveTemplate": "Stoor sjabloon",
       "send": "Stuur",
@@ -71,7 +70,6 @@
     "states": {
       "generating": "Word gegenereer...",
       "loading": "Word gelaai...",
-      "saving": "Word gestoor...",
       "sending": "Word gestuur..."
     }
   },
@@ -85,6 +83,11 @@
       "approval": "Waglys vir goedkeuring",
       "closed": "Gesluit ({{count}})",
       "sent": "Gestuur ({{count}})"
+    },
+    "tabCrumbs": {
+      "active": "Aktief",
+      "sent": "Gestuur",
+      "closed": "Gesluit"
     },
     "filters": {
       "allClients": "Alle kliënte",
@@ -140,7 +143,6 @@
       "convertToInvoice": "Skakel om na faktuur",
       "createNewRevision": "Skep nuwe weergawe",
       "sendQuote": "Stuur kwotasie",
-      "saving": "Word gestoor…",
       "saveTemplate": "Stoor sjabloon",
       "saveQuote": "Stoor kwotasie",
       "requestApproval": "Versoek goedkeuring",
@@ -278,10 +280,8 @@
       "quoteTotalLabel": "Kwotasietotaal"
     },
     "breadcrumb": {
-      "billing": "Rekeningadministrasie",
-      "quoteTemplates": "Kwotasiesjablone",
-      "quotes": "Kwotasies",
-      "newQuote": "Nuwe kwotasie"
+      "newQuote": "Nuwe kwotasie",
+      "newQuoteTemplate": "Nuwe kwotasiesjabloon"
     },
     "subtitle": {
       "template": "Sjabloon · {{description}}",
@@ -362,7 +362,6 @@
     },
     "footer": {
       "savedAgo": "Wysigings gestoor · {{ago}}",
-      "saving": "Word gestoor…",
       "unsaved": "Wysigings wat nog nie gestoor is nie"
     },
     "sidebar": {

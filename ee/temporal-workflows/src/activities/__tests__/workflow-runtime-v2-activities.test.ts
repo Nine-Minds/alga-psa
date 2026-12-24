@@ -20,7 +20,10 @@ const mocks = vi.hoisted(() => ({
   createWait: vi.fn(),
   updateWait: vi.fn(),
   reserveStepStart: vi.fn(),
+  held: vi.fn(),
 }));
+
+vi.mock('@alga-psa/jobs/lib/migrations/tenantHold', () => ({ isHeldForTenantImport: mocks.held }));
 
 vi.mock('../workflow-action-replay-keys', async importOriginal => {
   const actual = await importOriginal<typeof import('../workflow-action-replay-keys')>();
@@ -108,6 +111,7 @@ describe('workflow-runtime-v2 activities', () => {
     }) as any;
     knex.schema = { hasColumn: vi.fn().mockResolvedValue(true) };
     mocks.getAdminConnection.mockResolvedValue(knex);
+    mocks.held.mockResolvedValue(false);
     mocks.resolveInputMapping.mockResolvedValue({});
     mocks.resolveExpressionsWithSecrets.mockResolvedValue(null);
     mocks.findInvocationByIdempotency.mockResolvedValue(null);
@@ -214,6 +218,20 @@ describe('workflow-runtime-v2 activities', () => {
     expect(mocks.createInvocation).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
       input_json: { credentials: [{ token: '[REDACTED]', label: 'Mailbox' }] },
     }));
+  });
+
+  it('runs no action while a full import holds the tenant, and claims nothing', async () => {
+    mocks.held.mockResolvedValue(true);
+    const { executeWorkflowRuntimeV2ActionStep } = await import('../workflow-runtime-v2-activities');
+    await expect(executeWorkflowRuntimeV2ActionStep({
+      runId: 'held-run', stepPath: 'root.steps[0]', stepId: 'step', tenantId: 'tenant-1',
+      step: { type: 'action.call', config: { actionId: 'email-test', version: 1 } },
+      scopes: { payload: {}, workflow: {}, lexical: [], meta: {}, error: null,
+        system: { runId: 'held-run', workflowId: 'workflow', workflowVersion: 1, tenantId: 'tenant-1', definitionHash: null, runtimeSemanticsVersion: null } },
+    })).rejects.toThrow('TENANT_IMPORT_ACTIVE');
+    expect(mocks.held).toHaveBeenCalledWith(expect.anything(), 'tenant-1');
+    expect(mocks.createInvocation).not.toHaveBeenCalled();
+    expect(mocks.actionHandler).not.toHaveBeenCalled();
   });
 
   it.each([true, false])('executes a failed retry only when the atomic claim succeeds: %s', async (claimed) => {

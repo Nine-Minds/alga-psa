@@ -9,7 +9,9 @@ import { AmpSqliteReader, validateAmpPackage } from '@alga-psa/migration-sdk';
 import { WORKSPACE_MAPPING } from './apply/workspaceMapping';
 import { pricingRows, pricingTables } from './workspacePricing';
 import { ACCEPTABLE_EXCLUSIONS } from './workspaceTableCoverage';
+import { TransferGaps } from './transferBlockers';
 import { assertWorkspacePackageBinding, workspacePackageDigest } from './workspaceProvenance';
+import type { TransferGap } from './types';
 
 export interface WorkspaceTransferIssue {
   code: string;
@@ -31,29 +33,41 @@ export interface WorkspaceTransferPreflight {
   exclusions: { count: number; sample: Record<string, unknown>[] };
   /** Business data outside billing that stays at the source. The transfer waits for the operator to accept it. */
   notCarried: string[];
+  /** Every omission the package declares, money first. What a tenant admin reviews and accepts; the operator's list is `notCarried`. */
+  gaps: TransferGap[];
   issues: WorkspaceTransferIssue[];
 }
+
+/** The outcome of `validateAmpPackage`, for a caller that already ran it off this thread. */
+type PackageValidation = Pick<ReturnType<typeof validateAmpPackage>, 'valid' | 'diagnostics' | 'rowCounts'> & { manifest?: AmpManifest | null };
 
 /** Read-only installation preflight. This deliberately distinguishes a format
  * this reader understands from a transfer this destination can safely finish.
  * No uploaded capability/policy enables a server capability, creates a tenant,
  * or clears a blocker. The report is also useful before provisioning a target.
+ *
+ * With `existingTarget` the package is checked for a tenant that is already there, on
+ * behalf of its own admin. Whether that tenant may receive it is decided apart
+ * (`tenantImportFreshness`), and what the package leaves out never blocks it: every
+ * omission is listed in `gaps` for the admin to accept. A damaged package, or one
+ * whose data does not add up, is refused just the same.
  */
-export async function preflightWorkspaceTransfer(knex: Knex, packagePath: string, targetTenant: string): Promise<WorkspaceTransferPreflight> {
+export async function preflightWorkspaceTransfer(knex: Knex, packagePath: string, targetTenant: string,
+  options: { existingTarget?: boolean; validation?: PackageValidation } = {}): Promise<WorkspaceTransferPreflight> {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(targetTenant)) {
     throw new Error('A fresh target tenant UUID is required');
   }
   const bytes = (await stat(packagePath)).size;
   const sha256 = await workspacePackageDigest(packagePath);
-  const validation = validateAmpPackage(packagePath);
+  const validation: PackageValidation = options.validation ?? validateAmpPackage(packagePath);
   const report: WorkspaceTransferPreflight = {
     state: 'blocked',
-    package: { sha256, bytes, manifest: validation.manifest, rowCounts: validation.rowCounts },
+    package: { sha256, bytes, manifest: validation.manifest ?? undefined, rowCounts: validation.rowCounts },
     stagedCounts: { ...validation.rowCounts },
     destination: { targetTenant, reader: AMP_COMPATIBILITY }, limits: AMP_LIMITS,
     declaredCapabilities: null,
     capabilities: { financialHistoryTransport: true, fullBillingRestore: false, activation: false },
-    exclusions: { count: 0, sample: [] }, notCarried: [], issues: [],
+    exclusions: { count: 0, sample: [] }, notCarried: [], gaps: [], issues: [],
   };
   const issue = (code: string, message: string, recovery: string, extra: Partial<WorkspaceTransferIssue> = {}) => {
     report.issues.push({ code, message, recovery, ...extra });
@@ -74,7 +88,7 @@ export async function preflightWorkspaceTransfer(knex: Knex, packagePath: string
   }
   const own = tenantDb(knex, targetTenant);
   const existing = await own.table('tenants').first('tenant', 'suspended_at', 'suspended_reason');
-  if (existing) {
+  if (existing && !options.existingTarget) {
     const job = await own.table('migration_jobs').where({ package_sha256: sha256, created_target: true }).first();
     try {
       if (!job) throw new Error('No server-owned admission exists for this package and target');
@@ -90,9 +104,11 @@ export async function preflightWorkspaceTransfer(knex: Knex, packagePath: string
     }
   }
   const reader = new AmpSqliteReader(packagePath);
+  const gaps = new TransferGaps();
   try {
     for (const exclusion of reader.readRows('exclusions')) {
       report.exclusions.count++;
+      gaps.add(exclusion as { package_record_id: unknown; reason: unknown; detail: unknown });
       if (report.exclusions.sample.length < 100) report.exclusions.sample.push(exclusion);
       // Credential exclusion is expected; omitted business records or bytes are
       // not a successful full transfer. The package is descriptive, not authority:
@@ -104,7 +120,7 @@ export async function preflightWorkspaceTransfer(knex: Knex, packagePath: string
       const expected = (exclusion.reason === 'secret' && ['credential-vault-excluded', 'provider-state-excluded'].includes(String(exclusion.package_record_id)))
         || (exclusion.reason === 'deferred' && ['product-artifacts-excluded', 'managed-roles-excluded'].includes(String(exclusion.package_record_id)))
         || (exclusion.reason === 'msp_private' && exclusion.package_record_id === 'cross-tenant-stores-excluded');
-      if (!expected) {
+      if (!expected && !options.existingTarget) {
         if (!report.issues.some(item => item.code === 'TRANSFER_EXCLUSIONS')) {
           issue('TRANSFER_EXCLUSIONS', 'The package declares business data or file exclusions.', 'Review the exclusion inventory. Re-export missing source records/files or use a release that supports those entities; do not remove the exclusions to claim a complete transfer.');
         }
@@ -115,7 +131,7 @@ export async function preflightWorkspaceTransfer(knex: Knex, packagePath: string
     const profile = JSON.parse(String(workspace?.extension_json ?? 'null'));
     const complete = supportsFullTransfer(manifest.format_version) && manifest.producer_name === 'alga-export'
       && manifest.producer_version === '1.0.0' && manifest.source_instance_id && workspace?.source_record_id === manifest.source_instance_id
-      && profile?.profile === 'tenant_owner' && profile.files === true && [...AMP_BILLING_TABLES, 'people', 'locations', 'contacts', 'organizations', 'services', 'time_records']
+      && profile?.profile === 'tenant_owner' && (profile.files === true || options.existingTarget) && [...AMP_BILLING_TABLES, 'people', 'locations', 'contacts', 'organizations', 'services', 'time_records']
         .every(entity => {
           if (!tables.has(entity)) return false;
           const columns = new Set(reader.columnNames(entity));
@@ -184,7 +200,10 @@ export async function preflightWorkspaceTransfer(knex: Knex, packagePath: string
         report.stagedCounts.attachment_links = (report.stagedCounts.attachment_links ?? 0) + 1;
       }
     }
-    if (tables.has('package_diagnostics') && reader.rowCount('package_diagnostics')) issue('TRANSFER_DIAGNOSTICS', 'Source diagnostics may indicate truncated data.', 'Resolve the export diagnostics and regenerate the package.');
+    if (options.existingTarget) {
+      if (tables.has('package_diagnostics')) for (const row of reader.readRows('package_diagnostics')) gaps.addDiagnostic(row);
+      if (gaps.tooMany) issue('TRANSFER_STATEMENTS_UNREADABLE', 'The package makes more unknown statements about missing data than an export writes.', 'Upload the package exactly as Settings > Import/export produced it.');
+    } else if (tables.has('package_diagnostics') && reader.rowCount('package_diagnostics')) issue('TRANSFER_DIAGNOSTICS', 'Source diagnostics may indicate truncated data.', 'Resolve the export diagnostics and regenerate the package.');
     for (const entity of AMP_ENTITY_TABLES) {
       if (validation.rowCounts[entity] && ![...AMP_WORKSPACE_TABLES, 'organizations', 'locations', 'contacts', 'tickets', 'ticket_comments', 'assets'].includes(entity)) {
         issue('TRANSFER_ENTITY_UNSUPPORTED', `No quiet workspace projection for ${entity}.`, 'Install a destination supporting this domain before retrying.', { entity });
@@ -259,6 +278,7 @@ export async function preflightWorkspaceTransfer(knex: Knex, packagePath: string
     }
     issue('TRANSFER_CAPABILITY_MISSING', 'The package lacks the complete AMP 2.7 tenant-owner transfer schema.', 'Upgrade the source and download a new tenant-owner AMP export including files. Older packages remain readable for partial import.');
   }
+  report.gaps = gaps.list();
   report.state = report.issues.length ? 'blocked' : 'ready';
   return report;
 }

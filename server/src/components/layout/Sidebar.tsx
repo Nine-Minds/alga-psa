@@ -59,7 +59,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   onBackToMain,
   onMenuItemClick,
   appDisplayName = 'AlgaPSA',
-  appLogoAlt = 'AlgaPSA Logo',
+  appLogoAlt = 'AlgaPSA logo',
   settingsSectionsOverride,
   billingSectionsOverride,
   extensionsSectionsOverride,
@@ -288,7 +288,7 @@ const Sidebar: React.FC<SidebarProps> = ({
 
   const sectionsToRender = rawSectionsToRender.map(translateSection);
   const translatedBottomMenuItems = bottomMenuItems.map(translateMenuItem);
-  const backToMainLabel = t('sidebar.backToMain', { defaultValue: 'Back to Main' });
+  const backToMainLabel = t('sidebar.backToMain', { defaultValue: 'Back to main' });
   // A swapped nav with no name of its own leaves the user guessing which section
   // replaced the main menu, so each sub mode states it.
   const modeTitle = isSettingsMode

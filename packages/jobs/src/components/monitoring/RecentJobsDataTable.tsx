@@ -144,7 +144,7 @@ export default function RecentJobsDataTable({ initialData = [] }: RecentJobsData
 
   const columns = React.useMemo<ColumnDefinition<JobRecord>[]>(() => [
     {
-      title: t('recentTable.columns.jobName', { defaultValue: 'Job Name' }),
+      title: t('recentTable.columns.jobName', { defaultValue: 'Job name' }),
       dataIndex: 'type',
       render: (type: string, record: JobRecord) => (
         <div className="flex flex-col">
@@ -203,8 +203,8 @@ export default function RecentJobsDataTable({ initialData = [] }: RecentJobsData
   const printColumns = React.useMemo<PrintColumnOption<JobRecord>[]>(() => [
     {
       key: 'job',
-      label: t('recentTable.print.columns.jobName', { defaultValue: 'Job Name' }),
-      header: t('recentTable.print.columns.jobName', { defaultValue: 'Job Name' }),
+      label: t('recentTable.print.columns.jobName', { defaultValue: 'Job name' }),
+      header: t('recentTable.print.columns.jobName', { defaultValue: 'Job name' }),
       render: (job) => displayJobType(job.type),
     },
     {
@@ -321,7 +321,7 @@ export default function RecentJobsDataTable({ initialData = [] }: RecentJobsData
       </div>
       <div className="app-print-root app-print-only">
         <PrintableTable
-          title={t('recentTable.print.title', { defaultValue: 'Recent Jobs' })}
+          title={t('recentTable.print.title', { defaultValue: 'Recent jobs' })}
           subtitle={t('recentTable.print.subtitle', {
             defaultValue: '{{count}} jobs',
             count: data.length,

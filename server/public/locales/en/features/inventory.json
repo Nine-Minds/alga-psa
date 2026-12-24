@@ -24,9 +24,7 @@
     "run": "Run",
     "runReport": "Run report",
     "running": "Running…",
-    "save": "Save",
     "saveFailed": "Save failed",
-    "saving": "Saving…",
     "search": "Search",
     "status": "Status",
     "to": "To",
@@ -91,7 +89,7 @@
     "submitted": "Submitted for review.",
     "submitting": "Submitting…",
     "subtitle": "Blind per-location stock takes — variances apply through the movement ledger on approval.",
-    "title": "Cycle Counts",
+    "title": "Cycle counts",
     "uncountedLines": "{{count}} line(s) were never counted and were left untouched.",
     "unexpectedPrompt": "Unexpected serial(s) — choose what to do before approving:",
     "unitsAdded": "{{count}} unit(s) added",
@@ -806,7 +804,7 @@
     "noCandidates": "No ghost candidates — nothing looks eaten.",
     "runFailed": "Couldn't run the ghost-usage report.",
     "subtitle": "Closed hardware tickets with no recorded parts — work the shop may have eaten.",
-    "title": "Ghost Usage",
+    "title": "Ghost usage",
     "updateFailed": "Couldn't update this ticket.",
     "verdict": {
       "hardwareMissing": "Hardware missing",
@@ -872,7 +870,7 @@
     "validationFailed": "Validation failed."
   },
   "kits": {
-    "addComponent": "Add Component",
+    "addComponent": "Add component",
     "addFailed": "Add failed",
     "columns": {
       "component": "Component",
@@ -1095,7 +1093,7 @@
     "loadContactsFailed": "Couldn't load contacts for this client."
   },
   "locations": {
-    "addLocation": "Add Location",
+    "addLocation": "Add location",
     "addressLabel": "Address (optional)",
     "assignedPlaceholder": "Whose location is this?",
     "cityPlaceholder": "City",
@@ -1119,7 +1117,7 @@
     "deactivateTitle": "Deactivate location",
     "deactivated": "Location deactivated.",
     "default": "Default",
-    "editLocation": "Edit Location",
+    "editLocation": "Edit location",
     "emptyDescription": "Add a warehouse, van, or office to track where stock lives.",
     "emptyTitle": "No stock locations yet",
     "filteredCount": "{{shown}} of {{total}}",
@@ -1156,7 +1154,7 @@
     "stockTitle": "Stock",
     "streetPlaceholder": "Street address",
     "suitePlaceholder": "Suite, unit, floor (optional)",
-    "title": "Stock Locations",
+    "title": "Stock locations",
     "type": {
       "clientSite": "Client site",
       "office": "Office",
@@ -1187,7 +1185,7 @@
     },
     "runFailed": "Couldn't run the margin report.",
     "subtitle": "Revenue, cost of goods sold, and margin per product from fulfilled sales orders.",
-    "title": "Margin Report"
+    "title": "Margin report"
   },
   "poLandedCost": {
     "actions": {
@@ -1244,7 +1242,7 @@
       "receiving": "Receiving…",
       "submit": "Submit"
     },
-    "addPurchaseOrder": "Add Purchase Order",
+    "addPurchaseOrder": "Add purchase order",
     "allVendors": "All vendors",
     "amountOnOrder": "{{amount}} on order",
     "mixedCurrencyOnOrder": "{{count}} purchase orders on order across multiple currencies",
@@ -1256,7 +1254,7 @@
     "columns": {
       "amount": "Amount",
       "expected": "Expected",
-      "poNumber": "PO Number",
+      "poNumber": "PO number",
       "product": "Product",
       "qty": "Qty",
       "received": "Received",
@@ -1268,10 +1266,10 @@
     "createFailed": "Couldn't create the purchase order.",
     "created": "Purchase order created.",
     "currency": {
-      "cad": "CAD — Canadian Dollar",
+      "cad": "CAD — Canadian dollar",
       "eur": "EUR — Euro",
-      "gbp": "GBP — British Pound",
-      "usd": "USD — US Dollar"
+      "gbp": "GBP — British pound",
+      "usd": "USD — US dollar"
     },
     "currencyRequired": "Currency is required",
     "emptyDescription": "Create a purchase order to track what's on order from your vendors.",
@@ -1305,7 +1303,7 @@
     "qtyRequired": "Quantity must be greater than 0",
     "receiveFailed": "Couldn't receive this line.",
     "receiveTitle": "Receive {{poNumber}}",
-    "receiveTitleDefault": "Receive Purchase Order",
+    "receiveTitleDefault": "Receive purchase order",
     "receivedOf": "{{received}} of {{ordered}} received",
     "receivedStatus": "Received {{quantity}}. Purchase order is now {{status}}.",
     "searchPlaceholder": "Search PO number or vendor",
@@ -1319,7 +1317,7 @@
     },
     "submitFailed": "Couldn't submit the purchase order.",
     "submitted": "Purchase order submitted.",
-    "title": "Purchase Orders",
+    "title": "Purchase orders",
     "unnamedProduct": "Unnamed product",
     "vendorRequired": "Vendor is required",
     "vendorsLoadError": "Couldn't load vendors.",
@@ -1530,7 +1528,7 @@
   },
   "salesOrders": {
     "actions": {
-      "addLine": "Add Line",
+      "addLine": "Add line",
       "confirmShipment": "Confirm shipment",
       "confirming": "Confirming…",
       "createBackorderPo": "Create draft PO for backorder",
@@ -1551,7 +1549,7 @@
       "orderPdfs": "Order PDFs",
       "printLabel": "Print label"
     },
-    "addSalesOrder": "Add Sales Order",
+    "addSalesOrder": "Add sales order",
     "allocationMode": {
       "hard": "Hard",
       "soft": "Soft"
@@ -1573,8 +1571,8 @@
     "columns": {
       "client": "Client",
       "currency": "Currency",
-      "invoiceMode": "Invoice Mode",
-      "soNumber": "SO Number",
+      "invoiceMode": "Invoice mode",
+      "soNumber": "SO number",
       "amount": "Amount",
       "fulfillment": "Fulfillment",
       "invoiceable": "Invoiceable"
@@ -1593,13 +1591,13 @@
     "created": "Sales order created",
     "currencyFromClient": "Set from client",
     "currencyRequired": "Currency code is required",
-    "detailTitle": "Sales Order {{number}}",
-    "detailTitleFallback": "Sales Order",
+    "detailTitle": "Sales order {{number}}",
+    "detailTitleFallback": "Sales order",
     "documentFailed": "Couldn't generate the document.",
     "documents": {
-      "packingSlip": "Packing Slip",
-      "pickList": "Pick List",
-      "salesOrder": "Order Confirmation"
+      "packingSlip": "Packing slip",
+      "pickList": "Pick list",
+      "salesOrder": "Order confirmation"
     },
     "draftPoCreated": "Draft PO created: {{numbers}}",
     "draftPosCreated": "Draft POs created: {{numbers}}",
@@ -1615,7 +1613,7 @@
     "dropShipPoCreated": "Drop-ship PO {{number}} created — confirm the shipment once the vendor ships.",
     "emailDialog": {
       "confirm": "Send email",
-      "message": "Email the Order Confirmation for {{number}} to the client's billing contact?",
+      "message": "Email the Order confirmation for {{number}} to the client's billing contact?",
       "title": "Email order confirmation"
     },
     "emailFailed": "Couldn't email the confirmation.",
@@ -1646,7 +1644,7 @@
       "selectService": "Select a service…",
       "service": "Service",
       "serviceId": "Service ID",
-      "unitPrice": "Unit Price",
+      "unitPrice": "Unit price",
       "unitPriceIn": "Unit price ({{currency}})"
     },
     "filters": {
@@ -1736,7 +1734,7 @@
       "invoiced": "Invoiced",
       "partiallyFulfilled": "Partially fulfilled"
     },
-    "title": "Sales Orders",
+    "title": "Sales orders",
     "total": "Total",
     "unassignedBackorder": "{{count}} backordered line(s) have no preferred vendor — create those POs manually.",
     "unnamedService": "Unnamed",
@@ -1839,11 +1837,11 @@
     "columns": {
       "client": "Client",
       "location": "Location",
-      "macAddress": "MAC Address",
-      "serialNumber": "Serial Number",
-      "warrantyExpires": "Warranty Expires",
+      "macAddress": "MAC address",
+      "serialNumber": "Serial number",
+      "warrantyExpires": "Warranty expires",
       "product": "Product",
-      "unitCost": "Unit Cost"
+      "unitCost": "Unit cost"
     },
     "detail": {
       "delivered": "Delivered",
@@ -1872,7 +1870,7 @@
       "serial": "e.g. SSD990-0007"
     },
     "searchTerm": "Search term",
-    "title": "Stock Units",
+    "title": "Stock units",
     "unitHistoryTitle": "Unit history",
     "unitTitle": "Unit {{id}}",
     "status": {
@@ -1949,7 +1947,7 @@
     }
   },
   "transfers": {
-    "addLine": "Add Line",
+    "addLine": "Add line",
     "cancelConfirm": "Are you sure you want to cancel this transfer? This cannot be undone.",
     "cancelFailed": "Cancel failed",
     "cancelTitle": "Cancel transfer",
@@ -1972,7 +1970,7 @@
     "dispatch": "Dispatch",
     "dispatchFailed": "Dispatch failed",
     "dispatchLoad": "Dispatch load",
-    "dispatchTransfer": "Dispatch Transfer",
+    "dispatchTransfer": "Dispatch transfer",
     "dispatched": "Transfer dispatched",
     "dispatching": "Dispatching…",
     "dispatchingLoad": "Dispatching...",
@@ -2083,7 +2081,7 @@
       "void": "Void"
     },
     "subtitle": "Light AP: track what vendors invoiced against what you received. No GL — mark paid manually.",
-    "title": "Vendor Bills",
+    "title": "Vendor bills",
     "updateError": "Couldn't update the bill."
   },
   "vendorPriceList": {
@@ -2118,11 +2116,11 @@
     "unnamedProduct": "Unnamed product"
   },
   "vendors": {
-    "addVendor": "Add Vendor",
+    "addVendor": "Add vendor",
     "columns": {
       "contact": "Contact",
       "email": "Email",
-      "paymentTerms": "Payment Terms",
+      "paymentTerms": "Payment terms",
       "vendor": "Vendor"
     },
     "created": "Vendor created",
@@ -2130,7 +2128,7 @@
     "deactivateFailed": "Deactivate failed",
     "deactivateTitle": "Deactivate vendor",
     "deactivated": "Vendor deactivated",
-    "editVendor": "Edit Vendor",
+    "editVendor": "Edit vendor",
     "fields": {
       "accountNumber": "Account number",
       "contactName": "Contact name",
@@ -2229,7 +2227,7 @@
     }
   },
   "inventoryValue": {
-    "title": "Inventory Value",
+    "title": "Inventory value",
     "subtitle": "Stock on hand valued at cost, by product and location.",
     "empty": "No stock on hand.",
     "loading": "Loading inventory value…",

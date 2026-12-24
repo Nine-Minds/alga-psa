@@ -117,7 +117,7 @@
     "duplicate": "Dupliceren",
     "openMenu": "Menu openen",
     "confirmDeletion": "Verwijderen bevestigen",
-    "saving": "Opslaan...",
+    "saving": "Opslaan…",
     "print": "Afdrukken",
     "printSelected_one": "Geselecteerde afdrukken ({{count}})",
     "printSelected_other": "Geselecteerde afdrukken ({{count}})",
@@ -148,7 +148,6 @@
   },
   "status": {
     "loading": "Bezig met laden...",
-    "saving": "Bezig met opslaan...",
     "success": "Gelukt",
     "error": "Fout",
     "warning": "Waarschuwing",
@@ -359,7 +358,7 @@
         "addressLine3": "Adresregel 3",
         "city": "Stad",
         "cityHelper": "Naam van de stad (verplicht)",
-        "stateProvince": "Staat/Provincie",
+        "stateProvince": "Staat/provincie",
         "stateProvinceHelper": "Naam van de staat of provincie",
         "postalCode": "Postcode",
         "postalCodeHelper": "Postcode of ZIP",
@@ -738,7 +737,6 @@
       "searchPlaceholder": "Documenten zoeken...",
       "foldersLabel": "Mappen",
       "folderHint": "in map \"{{folder}}\"",
-      "saving": "Bezig met opslaan...",
       "selectDocument": "Document selecteren",
       "associateSelected": "Selectie koppelen",
       "errors": {
@@ -866,9 +864,7 @@
       "edit": "Bewerken",
       "upload": "Uploaden",
       "closePreview": "Voorbeeld sluiten",
-      "cancel": "Annuleren",
-      "save": "Opslaan",
-      "saving": "Bezig met opslaan..."
+      "cancel": "Annuleren"
     },
     "viewMode": {
       "grid": "Raster",
@@ -994,7 +990,7 @@
   },
   "tickets": {
     "responseSource": {
-      "clientPortal": "Ontvangen via Klantenportaal",
+      "clientPortal": "Ontvangen via klantenportaal",
       "inboundEmail": "Ontvangen via e-mail"
     },
     "origin": {
@@ -1076,7 +1072,6 @@
         },
         "actions": {
           "create": "Sjabloon maken",
-          "save": "Wijzigingen opslaan",
           "delete": "Sjabloon verwijderen"
         }
       },
@@ -1138,7 +1133,6 @@
         },
         "actions": {
           "create": "Trigger maken",
-          "save": "Wijzigingen opslaan",
           "delete": "Trigger verwijderen"
         },
         "triggerTypes": {
@@ -1386,7 +1380,6 @@
     "inactive": "Inactief",
     "loading": "Bezig met laden...",
     "error": "Er is een fout opgetreden",
-    "save": "Opslaan",
     "cancel": "Annuleren",
     "delete": "Verwijderen",
     "edit": "Bewerken",
@@ -1425,8 +1418,7 @@
     "deleteCommentConfirmation": "Weet u zeker dat u dit commentaar wilt verwijderen? Deze actie kan niet ongedaan worden gemaakt.",
     "update": "Bijwerken",
     "create": "Aanmaken",
-    "replyComment": "Reageren op opmerking",
-    "saving": "Opslaan..."
+    "replyComment": "Reageren op opmerking"
   },
   "enums": {
     "locale": {
@@ -2026,7 +2018,6 @@
       "setDefault": "Als mijn standaard instellen",
       "clearDefault": "Mijn standaard wissen",
       "copyLink": "Link kopiëren",
-      "saveChanges": "Wijzigingen opslaan",
       "saveChangesTo": "Wijzigingen opslaan in \"{{name}}\"",
       "saveAsNew": "Opslaan als nieuwe weergave…",
       "discardChanges": "Wijzigingen negeren"
@@ -2378,6 +2369,59 @@
     "focusMode": {
       "enter": "Focusmodus",
       "exit": "Focusmodus verlaten"
+    }
+  },
+  "recordsImport": {
+    "rowFailed": "Deze rij kon door een onverwachte fout niet worden geïmporteerd.",
+    "rowNotPermitted": "U hebt geen toestemming om deze rij te importeren.",
+    "rowNotProcessed": "Niet geïmporteerd: de import eindigde vóór deze rij.",
+    "tagsNotPermitted": "U hebt geen toestemming om deze tags te wijzigen. De rij is niet geïmporteerd.",
+    "tagsNotSaved": "De tags konden niet worden opgeslagen.",
+    "startFailed": "De import kon niet worden gestart. Probeer het opnieuw.",
+    "stopFailed": "De import kon niet worden gestopt. Probeer het opnieuw.",
+    "statusUnavailable": "De voortgang kon niet worden geladen. Dit heeft geen invloed op de import zelf.",
+    "resultsUnavailable": "De resultaten konden niet worden geladen. Probeer het opnieuw.",
+    "uploading": "Bestand wordt geüpload...",
+    "uploadingHint": "Houd deze pagina open totdat het bestand is geüpload.",
+    "preparing": "Bestand wordt gelezen...",
+    "queued": "Wacht op start: {{total}} rijen",
+    "running": "Importeren: {{done}} van {{total}} rijen",
+    "stopping": "Wordt gestopt...",
+    "backgroundHint": "U kunt dit venster sluiten of de pagina verlaten. De import gaat door en als u dit venster opnieuw opent, ziet u de voortgang.",
+    "stop": "Import stoppen",
+    "completed": "Import voltooid",
+    "completedWithErrors": "Import voltooid met fouten",
+    "cancelled": "Import gestopt",
+    "failed": "De import kon niet worden voltooid",
+    "summary": "{{created}} aangemaakt, {{updated}} bijgewerkt, {{skipped}} bestonden al, {{failed}} mislukt",
+    "notProcessed": "Niet verwerkte rijen: {{rows}}",
+    "skippedHint": "Records die al bestaan, zijn niet gewijzigd. Als u ze wilt wijzigen, importeert u het bestand opnieuw met het bijwerken van bestaande records ingeschakeld.",
+    "resultsExpired": "De rijdetails van deze import worden niet meer bewaard.",
+    "another": "Nog een bestand importeren",
+    "showPrevious": "Resultaten van de laatste import tonen",
+    "onlyProblems": "Alleen rijen tonen die aandacht nodig hebben",
+    "noRows": "Geen rijen om te tonen.",
+    "failure": {
+      "requester_unavailable": "De gebruiker die de import startte, is niet meer actief.",
+      "permission_denied": "De gebruiker die de import startte, mag deze records niet meer importeren.",
+      "interrupted": "De import is te vaak onderbroken. Importeer de resterende rijen opnieuw.",
+      "unsupported": "Dit type import wordt niet ondersteund.",
+      "file_unreadable": "Het bestand kon niet worden gelezen.",
+      "too_many_rows": "Een bestand mag maximaal 100.000 rijen bevatten.",
+      "row_too_large": "Een rij in dit bestand is te groot om te importeren."
+    },
+    "errors": {
+      "permission": "U hebt geen toestemming om deze records te importeren.",
+      "not_found": "Deze import bestaat niet meer.",
+      "already_running": "Er loopt nog een andere import van dit type. Wacht tot deze is voltooid.",
+      "file_too_large": "Dit bestand is te groot om te importeren. Splits het op in kleinere bestanden."
+    },
+    "table": {
+      "row": "Rij",
+      "status": "Status",
+      "imported": "Geïmporteerd",
+      "notImported": "Niet geïmporteerd",
+      "message": "Bericht"
     }
   },
   "backTo": {

@@ -636,7 +636,7 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
           {isSaving ? (
             <span className="flex items-center gap-2">
               <Spinner size="sm" />
-              {t('importExport.migration.configure.saving', { defaultValue: 'Saving…' })}
+              {t('common:actions.saving')}
             </span>
           ) : (
             t('importExport.migration.configure.save', { defaultValue: 'Save configuration' })

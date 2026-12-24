@@ -573,7 +573,7 @@ describe('Microsoft integration actions', () => {
       })
     ).resolves.toEqual({
       success: false,
-      error: 'Microsoft Tenant ID is required',
+      error: 'Microsoft tenant ID is required',
     });
 
     const created = await createMicrosoftProfile({

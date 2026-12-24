@@ -307,7 +307,7 @@ describe('EntityImageUpload link an uploaded document', () => {
     });
 
     fireEvent.click(screen.getByRole('button', { name: 'Change logo' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Link Document' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Link document' }));
 
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Pick document' }));
@@ -321,5 +321,47 @@ describe('EntityImageUpload link an uploaded document', () => {
     await waitFor(() => expect(onImageChange).toHaveBeenCalledWith(
       expect.stringContaining('/api/documents/view/linked?t='),
     ));
+  });
+});
+
+describe('EntityImageUpload edit button accessibility and theming', () => {
+  it('uses localized Change avatar label, stable id, and theme token for contact entities', () => {
+    renderUpload('circle', {
+      entityType: 'contact',
+      entityId: 'contact-1',
+      entityName: 'Ada Lovelace',
+      imageUrl: null,
+    });
+
+    const editBtn = screen.getByRole('button', { name: 'Change avatar' });
+    expect(editBtn.getAttribute('id')).toBe('edit-contact-image-button');
+    expect(editBtn.getAttribute('title')).toBe('Change avatar');
+    expect(editBtn.className).toContain('text-[rgb(var(--color-text-700))]');
+    expect(editBtn.className).not.toContain('text-gray-700');
+  });
+
+  it('uses localized Change logo label and stable id for client entities', () => {
+    renderUpload('circle', {
+      entityType: 'client',
+      entityId: 'client-1',
+      entityName: 'Lotrasoft Inc.',
+      imageUrl: null,
+    });
+
+    const editBtn = screen.getByRole('button', { name: 'Change logo' });
+    expect(editBtn.getAttribute('id')).toBe('edit-client-image-button');
+    expect(editBtn.getAttribute('title')).toBe('Change logo');
+  });
+
+  it('omits the edit button when canModify is false', () => {
+    renderUpload('circle', {
+      entityType: 'contact',
+      entityId: 'contact-1',
+      entityName: 'Ada Lovelace',
+      imageUrl: null,
+      canModify: false,
+    });
+
+    expect(screen.queryByRole('button', { name: 'Change avatar' })).toBeNull();
   });
 });

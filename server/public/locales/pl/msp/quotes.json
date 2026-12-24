@@ -19,12 +19,11 @@
       "requestChanges": "Poproś o zmiany",
       "resend": "Wyślij ponownie",
       "revise": "Poprawiać",
-      "save": "Ratować",
       "saveQuote": "Zapisz wycenę",
       "saveTemplate": "Zapisz szablon",
       "send": "Wysłać",
       "sendReminder": "Wyślij przypomnienie",
-      "sendToClient": "Wyślij do Klienta",
+      "sendToClient": "Wyślij do klienta",
       "setAsDefault": "Ustaw jako domyślny",
       "submitForApproval": "Prześlij do zatwierdzenia",
       "done": "Gotowe",
@@ -55,7 +54,7 @@
       "client": "Klient",
       "contact": "Kontakt",
       "currency": "Waluta",
-      "description": "Opis/Zakres",
+      "description": "Opis/zakres",
       "discounts": "Rabaty",
       "lineItems": "Elementy zamówienia",
       "poNumber": "Numer zamówienia",
@@ -71,7 +70,6 @@
     "states": {
       "generating": "Generowanie...",
       "loading": "Załadunek...",
-      "saving": "Zapisywanie...",
       "sending": "Przesyłka..."
     }
   },
@@ -85,6 +83,11 @@
       "approval": "Kolejka do zatwierdzenia",
       "closed": "Zamknięte ({{count}})",
       "sent": "Wysłano ({{count}})"
+    },
+    "tabCrumbs": {
+      "active": "Aktywny",
+      "sent": "Wysłano",
+      "closed": "Zamknięte"
     },
     "filters": {
       "allClients": "Wszyscy klienci",
@@ -129,7 +132,7 @@
       "open": "Otwarte",
       "resend": "Wyślij ponownie",
       "sendReminder": "Wyślij przypomnienie",
-      "sendToClient": "Wyślij do Klienta"
+      "sendToClient": "Wyślij do klienta"
     }
   },
   "quoteForm": {
@@ -140,7 +143,6 @@
       "convertToInvoice": "Konwertuj na fakturę",
       "createNewRevision": "Utwórz nową wersję",
       "sendQuote": "Wyślij wycenę",
-      "saving": "Zapisywanie…",
       "saveTemplate": "Zapisz szablon",
       "saveQuote": "Zapisz ofertę",
       "requestApproval": "Poproś o zatwierdzenie",
@@ -172,7 +174,7 @@
     },
     "fields": {
       "additionalEmails": "Dodatkowe adresy e-mail (oddzielone przecinkami)",
-      "clientNotes": "Uwagi dla Klienta",
+      "clientNotes": "Uwagi dla klienta",
       "createFromTemplate": "Utwórz z szablonu",
       "messageOptional": "Wiadomość (opcjonalnie)",
       "quoteLayoutHelp": "Wybierz układ PDF dla tej wyceny. Pozostaw puste, aby użyć domyślnego.",
@@ -278,10 +280,8 @@
       "quoteTotalLabel": "Suma oferty"
     },
     "breadcrumb": {
-      "billing": "Rozliczenia",
-      "quoteTemplates": "Szablony ofert",
-      "quotes": "Oferty",
-      "newQuote": "Nowa oferta"
+      "newQuote": "Nowa oferta",
+      "newQuoteTemplate": "Nowy szablon oferty"
     },
     "subtitle": {
       "template": "Szablon · {{description}}",
@@ -303,7 +303,7 @@
       "title": "Podstawy",
       "subtitle": "Widoczne dla klienta w dokumencie oferty.",
       "titleField": "Tytuł",
-      "descriptionField": "Opis / Zakres",
+      "descriptionField": "Opis / zakres",
       "descriptionHelp": "Krótki akapit wyświetlany tuż pod tytułem na PDF.",
       "client": "Klient",
       "clientPlaceholder": "Wybierz klienta",
@@ -362,7 +362,6 @@
     },
     "footer": {
       "savedAgo": "Zmiany zapisane · {{ago}}",
-      "saving": "Zapisywanie…",
       "unsaved": "Niezapisane zmiany"
     },
     "sidebar": {

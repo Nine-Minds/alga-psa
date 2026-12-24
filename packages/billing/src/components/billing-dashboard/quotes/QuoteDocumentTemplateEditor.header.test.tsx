@@ -113,7 +113,7 @@ describe('quote layout editor header row', () => {
 
     expect(container.textContent).not.toContain('Layout Details');
     expect(container.textContent).not.toContain('Design the quote layout using the visual editor');
-    expect(container.textContent).not.toContain('Last Updated');
+    expect(container.textContent).not.toContain('Last updated');
     expect(container.textContent).not.toContain('Created:');
   });
 
@@ -171,13 +171,13 @@ describe('quote layout editor header row', () => {
   it('titles an existing layout with its name and follows the name as it is typed', async () => {
     const { container } = await renderEditor();
 
-    expect(container.textContent).toContain('Edit Layout: Standard quote');
+    expect(container.textContent).toContain('Edit layout: Standard quote');
 
     const name = byId<HTMLInputElement>('quote-template-name-input');
     await userEvent.clear(name);
     await userEvent.type(name, 'Renamed quote layout');
 
-    expect(container.textContent).toContain('Edit Layout: Renamed quote layout');
+    expect(container.textContent).toContain('Edit layout: Renamed quote layout');
     expect(container.querySelector('h2')!.className).toContain('truncate');
   });
 
@@ -185,7 +185,7 @@ describe('quote layout editor header row', () => {
     const { container } = render(<QuoteDocumentTemplateEditor templateId={null} />);
     await waitFor(() => expect(byId('quote-template-name-input')).not.toBeNull());
 
-    expect(container.textContent).toContain('New Quote Layout');
+    expect(container.textContent).toContain('New quote layout');
   });
 
   it('keeps the name input in the header, filled and enabled once loaded', async () => {

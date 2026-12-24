@@ -252,7 +252,6 @@
         "arcSealed": "Alga prüft die ARC-Siegel der Nachricht selbst. Einem aufgeführten Gateway wird nur vertraut, wenn das Siegel gültig ist, die Signaturdomain des Siegels die authserv-id des Gateways oder eine übergeordnete Domain davon ist und das Gateway ein ausgerichtetes SPF- oder DKIM-Pass meldet.",
         "mtaArcPass": "Alga prüft das ARC-Siegel nicht selbst, sondern verlässt sich darauf, dass Ihr empfangender Mailserver arc=pass meldet. Einem aufgeführten Gateway wird nur vertraut, wenn die Signaturdomain des Siegels seine authserv-id oder eine übergeordnete Domain davon ist und es ein ausgerichtetes SPF- oder DKIM-Pass meldet."
       },
-      "save": "Speichern",
       "saved": "Einstellungen für das vertrauenswürdige Gateway gespeichert",
       "saveFailed": "Einstellungen für das vertrauenswürdige Gateway konnten nicht gespeichert werden"
     }
@@ -261,7 +260,6 @@
     "common": {
       "actions": {
         "cancel": "Abbrechen",
-        "saving": "Speichern...",
         "updateProvider": "Anbieter aktualisieren",
         "addProvider": "Anbieter hinzufügen",
         "createProvider": "Anbieter erstellen",
@@ -627,7 +625,6 @@
     },
     "actions": {
       "cancel": "Abbrechen",
-      "saving": "Speichern...",
       "updateProvider": "Anbieter aktualisieren",
       "createProvider": "Anbieter erstellen"
     },
@@ -707,7 +704,6 @@
       "addProvider": "Anbieter hinzufügen",
       "manageDefaults": "Standardeinstellungen verwalten",
       "refreshList": "Liste aktualisieren",
-      "cancel": "Abbrechen",
       "completeSetupSuffix": "& Einrichtung abschließen",
       "settingUp": "Microsoft 365-Integration wird eingerichtet..."
     },
@@ -852,7 +848,6 @@
           "verifyCert": "Serverzertifikat überprüfen",
           "verifyCertHint": "Deaktivieren Sie dies nur für ein vertrauenswürdiges Relay in Ihrem eigenen Netzwerk, das ein selbstsigniertes Zertifikat verwendet."
         },
-        "savingButton": "Speichern…",
         "saveButton": "SMTP-Einstellungen speichern",
         "test": {
           "title": "Ausgehende E-Mail testen",
@@ -887,7 +882,6 @@
         "warningTitle": "Zur Info",
         "errorTitle": "Absenderadresse korrigieren",
         "clearButton": "Absenderadresse löschen",
-        "savingButton": "Speichern…",
         "saveButton": "Absenderadresse speichern"
       },
       "microsoft": {
@@ -1072,7 +1066,6 @@
       "onNoMatch": "Wenn kein Kunde zugeordnet wird",
       "pattern": "Muster (Erfassungsgruppe 1 ist der Kundenname)",
       "regexPlaceholder": "Regulärer Ausdruck",
-      "saving": "Wird gespeichert…",
       "startDelimiter": "Start-Trennzeichen",
       "update": "Regel aktualisieren",
       "valuePlaceholder": "Wert",
