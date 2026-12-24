@@ -121,9 +121,9 @@ export function createUploadHandler(request: NextRequest): Promise<Response> {
       return errorResponse(400, 'INVALID_REQUEST', `purpose must be one of: ${UPLOAD_SESSION_PURPOSES.join(', ')}`);
     }
     if (body.purpose === 'records-import') {
-      // The same answer for a record type that does not exist and one this user may not create.
+      // The same answer for a record type that does not exist and one this user may not import.
       const definition = recordsImportDefinition(String(body.recordType));
-      if (!definition || !await hasPermission({ ...user, tenant }, definition.resource, 'create', knex)) {
+      if (!definition || !await hasPermission({ ...user, tenant }, definition.resource, definition.importAction ?? 'create', knex)) {
         return errorResponse(403, 'FORBIDDEN', 'Permission denied: Cannot import these records');
       }
     }

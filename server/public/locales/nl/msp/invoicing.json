@@ -1378,6 +1378,24 @@
       "pdfTransferProhibited": "Gedelegeerde bezorging via AlgaPay kan de factuur-PDF niet bijvoegen omdat toestemming voor PDF-deling of de mogelijkheid pdf_transfer is uitgeschakeld.",
       "contactSharingProhibited": "Gedelegeerde bezorging via AlgaPay vereist vooraf toestemming om de contactgegevens van de ontvanger te delen.",
       "communicationOwnerConflict": "Deze factuurcommunicatie behoort al tot een ander bezorgkanaal en kan niet van eigenaar wisselen."
+    },
+    "copies": {
+      "label": "Kopieën",
+      "remove": "Geen kopie sturen naar {{name}}",
+      "addLabel": "Adres toevoegen voor deze verzending",
+      "add": "Toevoegen",
+      "full": "U kunt maximaal {{limit}} adressen aan een factuur toevoegen.",
+      "invalidEmail": "Voer een geldig e-mailadres in.",
+      "alreadyAdded": "{{email}} krijgt deze factuur al.",
+      "algaPayNote": "Er worden geen kopieën verzonden als AlgaPay de factuur bezorgt.",
+      "skipped": {
+        "inactiveContact": "inactieve contactpersoon",
+        "invalidEmail": "geen geldig e-mailadres",
+        "contactNotOnClient": "hoort niet meer bij deze klant",
+        "addressRemoved": "adres verwijderd bij contactpersoon",
+        "sameAsTo": "al de hoofdontvanger",
+        "duplicate": "al in de lijst"
+      }
     }
   },
   "generateTab": {
@@ -3831,6 +3849,10 @@
       "integrationOwned": "Deze betaling komt uit betaling {{reference}} van {{provider}}. Verwijder of bewerk deze in {{provider}}, dan draait de volgende synchronisatie deze hier terug.",
       "remoteMutateRequired": "Toegang geweigerd: een gesynchroniseerde betaling alleen in AlgaPSA terugdraaien vereist de machtiging voor externe boekhoudwijzigingen.",
       "reverseFailed": "Het terugdraaien van de betaling is mislukt. Probeer het opnieuw."
+    },
+    "copies": {
+      "limit": "U kunt maximaal {{limit}} adressen aan een factuur toevoegen.",
+      "invalidEmail": "\"{{email}}\" is geen geldig e-mailadres."
     }
   },
   "periodTotal": {

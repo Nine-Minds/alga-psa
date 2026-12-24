@@ -634,8 +634,10 @@
       "dashboard": "Kontrolepaneel",
       "home": "Tuis"
     },
-    "tenantBadge": {
-      "ariaLabel": "Aktiewe huurder {{tenant}}"
+    "tenantId": {
+      "label": "Huurder-ID",
+      "copyAriaLabel": "Kopieer huurder-ID",
+      "copied": "Gekopieer"
     },
     "themeToggle": {
       "ariaLabel": "Wissel tema",

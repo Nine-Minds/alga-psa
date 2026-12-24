@@ -278,8 +278,10 @@
       "dashboard": "Dashboard",
       "home": "Pagina iniziale"
     },
-    "tenantBadge": {
-      "ariaLabel": "Tenant attivo {{tenant}}"
+    "tenantId": {
+      "label": "ID tenant",
+      "copyAriaLabel": "Copia ID tenant",
+      "copied": "Copiato"
     },
     "themeToggle": {
       "ariaLabel": "Cambia tema",

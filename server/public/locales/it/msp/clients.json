@@ -150,6 +150,8 @@
       "serviceUsageRecords": "registri di utilizzo del servizio",
       "bucketUsageRecord": "record di utilizzo del pacchetto ore",
       "bucketUsageRecords": "record di utilizzo dei pacchetti ore",
+      "invoiceCopyRecipient": "destinatario di copie delle fatture",
+      "invoiceCopyRecipients": "destinatari di copie delle fatture",
       "surveyInvitation": "invito al sondaggio",
       "surveyInvitations": "inviti ai sondaggi",
       "surveyResponse": "risposta al sondaggio",
@@ -2029,7 +2031,35 @@
     "cardExpiry": ", scade {{month}}/{{year}}",
     "legacyPaymentTerms": "«{{value}}» non è una condizione di pagamento riconosciuta e non è mai stata applicata. Verrà rimossa al salvataggio.",
     "cardOnFile": "{{type}} con ultime cifre {{last4}}{{expiry}}",
-    "tenantDefaultValue": "Predefinito del tenant: {{value}}"
+    "tenantDefaultValue": "Predefinito del tenant: {{value}}",
+    "usingClientCopyList": "Viene usato l'elenco del cliente. Aggiungi qualcuno qui per usare un elenco separato per questo profilo.",
+    "noInvoiceCopies": "Non inviare copie per questo profilo",
+    "noInvoiceCopiesHint": "Le fatture di questo profilo vanno solo al destinatario principale. Il salvataggio svuota l'elenco di questo profilo."
+  },
+  "invoiceCopyRecipients": {
+    "label": "Invia le fatture anche a",
+    "help": "Queste persone ricevono una copia di ogni e-mail di fattura e di ogni ricevuta di pagamento. La fattura resta indirizzata al contatto per la fatturazione.",
+    "remove": "Rimuovi {{name}}",
+    "contact": "Contatto",
+    "selectContact": "Seleziona un contatto",
+    "primaryEmail": "E-mail principale: {{email}}",
+    "noPrimaryEmail": "E-mail principale (ancora nessuna)",
+    "name": "Nome (facoltativo)",
+    "email": "E-mail",
+    "add": "Aggiungi all'elenco",
+    "addContact": "Aggiungi contatto",
+    "addAddress": "Aggiungi indirizzo",
+    "full": "L'elenco è pieno: può contenere {{limit}} persone.",
+    "duplicate": "{{email}} è già nell'elenco.",
+    "invalidEmail": "Inserisci un indirizzo e-mail valido.",
+    "chooseContact": "Scegli un contatto.",
+    "skipped": {
+      "inactiveContact": "Non inviata: il contatto è inattivo",
+      "addressRemoved": "Non inviata: il contatto non ha più questo indirizzo",
+      "contactNotOnClient": "Non inviata: il contatto non appartiene più a questo cliente",
+      "duplicate": "Non inviata due volte: questo indirizzo è già nell'elenco",
+      "invalidEmail": "Non inviata: nessun indirizzo e-mail valido"
+    }
   },
   "clientPrepaidBalanceAlertSettings": {
     "title": "Avvisi saldo prepagato",
@@ -2204,6 +2234,15 @@
     "profileContacts": {
       "duplicateManager": "Un profilo di fatturazione può avere un solo responsabile.",
       "notThisClient": "Uno dei contatti selezionati non appartiene al cliente di questo profilo di fatturazione."
+    },
+    "invoiceCopyRecipients": {
+      "limit": "Un elenco può contenere al massimo {{limit}} persone.",
+      "invalidRecipient": "Ogni destinatario deve avere un contatto o un indirizzo e-mail.",
+      "invalidEmail": "\"{{email}}\" non è un indirizzo e-mail valido.",
+      "contactNotOnClient": "Uno dei contatti selezionati non appartiene a questo cliente. Aggiorna la pagina e riprova.",
+      "addressNotOnContact": "\"{{email}}\" non è più uno degli indirizzi e-mail di {{name}}. Aggiorna la pagina e riprova.",
+      "duplicate": "\"{{email}}\" è già nell'elenco.",
+      "noCopiesWithRecipients": "Le copie non possono essere disattivate finché ci sono persone nell'elenco."
     },
     "algapay": {
       "notEnabled": "AlgaPay non è abilitato per questo account.",

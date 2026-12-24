@@ -57,6 +57,8 @@ const recipient = (overrides: Record<string, unknown> = {}) => ({
   recipientEmail: 'natallia+12345@nineminds.com',
   recipientName: 'Northstar Dental Group',
   recipientSource: 'profile_billing_email',
+  copies: [],
+  copiesSource: 'client',
   totalAmount: '$25,000.00',
   currencyCode: 'USD',
   dueDate: null,

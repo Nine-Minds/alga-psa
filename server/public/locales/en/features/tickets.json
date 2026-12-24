@@ -1,17 +1,11 @@
 {
   "importDialog": {
-    "errorCount_one": "{{count}} error:",
-    "errorCount_other": "{{count}} errors:",
-    "warningCount_one": "{{count}} warning:",
-    "warningCount_other": "{{count}} warnings:",
     "unmatchedPriorities_one": "{{count}} priority",
     "unmatchedPriorities_other": "{{count}} priorities",
     "unmatchedStatuses_one": "{{count}} status",
     "unmatchedStatuses_other": "{{count}} statuses",
     "unmatchedCategories_one": "{{count}} category",
     "unmatchedCategories_other": "{{count}} categories",
-    "skippedCount_one": "{{count}} ticket was skipped.",
-    "skippedCount_other": "{{count}} tickets were skipped.",
     "importTickets_one": "Import {{count}} ticket",
     "importTickets_other": "Import {{count}} tickets",
     "unmatchedClients_one": "{{count}} client",
@@ -30,20 +24,12 @@
     "ticketCount_other": "({{count}} tickets)",
     "skipDropped_one": "Skip ({{count}} ticket dropped)",
     "skipDropped_other": "Skip ({{count}} tickets dropped)",
-    "createdSuccess_one": "Successfully created {{count}} ticket.",
-    "createdSuccess_other": "Successfully created {{count}} tickets.",
     "rowLimitExceeded": "Row limit exceeded:",
     "rowLimitDescription": "Your CSV has {{original}} rows, but only the first {{kept}} rows will be imported. Please split your file into smaller batches for the remaining rows.",
-    "createdSuccess_few": "Successfully created {{count}} tickets.",
-    "createdSuccess_many": "Successfully created {{count}} tickets.",
-    "errorCount_few": "{{count}} errors:",
-    "errorCount_many": "{{count}} errors:",
     "importTickets_few": "Import {{count}} tickets",
     "importTickets_many": "Import {{count}} tickets",
     "skipDropped_few": "Skip ({{count}} tickets dropped)",
     "skipDropped_many": "Skip ({{count}} tickets dropped)",
-    "skippedCount_few": "{{count}} tickets were skipped.",
-    "skippedCount_many": "{{count}} tickets were skipped.",
     "ticketCount_few": "({{count}} tickets)",
     "ticketCount_many": "({{count}} tickets)",
     "unmatchedAgents_few": "{{count}} agents",
@@ -64,15 +50,13 @@
     "unmatchedTeams_many": "{{count}} teams",
     "unmatchedValuesIntro_few": "{{count}} values from your CSV couldn't be automatically matched.",
     "unmatchedValuesIntro_many": "{{count}} values from your CSV couldn't be automatically matched.",
-    "warningCount_few": "{{count}} warnings:",
-    "warningCount_many": "{{count}} warnings:",
     "title": "Import tickets",
     "errors": {
       "readCsv": "Error reading CSV file",
       "selectDefaultBoard": "Please select a default board",
       "requiredFieldNotMapped": "Required field \"{{field}}\" is not mapped",
       "processCsv": "Error processing CSV data",
-      "importTickets": "Error importing tickets"
+      "rowTooLarge": "This row is too long to import. Shorten its description."
     },
     "unnamedBoard": "Unnamed board",
     "boardOptionDefault": "{{board}} (default)",
@@ -181,20 +165,14 @@
           "ymdDot": "Year.month.day",
           "dmyDot": "Day.month.year"
         }
-      }
+      },
+      "createNotPermitted": "No permission to create",
+      "tooManyNewNames": "One file can create at most {{max}} new statuses, {{max}} new priorities and {{max}} new categories. Map some of them to existing ones, or check that the right columns are mapped."
     },
-    "importing": {
-      "title": "Importing tickets...",
-      "help": "This may take a moment for large imports."
-    },
-    "complete": {
-      "heading": "Import complete",
-      "ticketNumbers": "Ticket numbers:",
-      "andMore": "... and {{count}} more",
-      "failedHeading": "Import failed",
-      "noneCreated": "No tickets were created.",
-      "allSkipped_one": "All {{count}} ticket was skipped due to errors.",
-      "allSkipped_other": "All {{count}} tickets were skipped due to errors."
+    "rowCreated": "Ticket {{number}} created",
+    "repeatedFile": {
+      "title": "This looks like the file you imported last",
+      "help": "It has the same name and the same number of tickets. I understand that every ticket will be created again."
     }
   },
   "title": "Support tickets",
@@ -1953,16 +1931,28 @@
     },
     "import": {
       "saveRowFailed": "Unable to save this import row. Check required fields and mapped references.",
-      "teamLeadMissingRow": "Row {{row}}: team \"{{team}}\" has no team lead",
-      "rowCreateFailed": "Row {{row}}: Failed to create ticket \"{{title}}\": {{reason}}",
       "invalidValue": "One of the imported ticket values is invalid. Please refresh reference data and try again.",
       "conflict": "A ticket import record conflicts with an existing record. Review duplicate clients, contacts, statuses, priorities, categories, or tags.",
       "referenceMissing": "A referenced client, contact, board, status, priority, category, team, or user was not found. Refresh reference data and try again.",
-      "missingValue": "Missing required import value.",
       "missingValueNamed": "Missing required import value: {{field}}.",
       "invalidForField": "One of the imported values is invalid for this field.",
-      "boardFieldRow": "Row {{row}}: Cannot import \"{{title}}\" — {{reason}}",
-      "noBoardPriorityRow": "Row {{row}}: Cannot import \"{{title}}\" — no priority fits the destination board"
+      "titleMissing": "Title is required",
+      "clientMissing": "Client is required",
+      "clientAmbiguous": "Several clients are named {{name}} with different capitals",
+      "clientInactive": "The client {{name}} is inactive. Reactivate it, or map these rows to another client.",
+      "clientMerged": "The client {{name}} was merged into {{target}}, so the ticket was filed under {{target}}.",
+      "contactCleared": "The contact belongs to another client, so the ticket was imported without it.",
+      "statusNotOnBoard": "The selected status does not belong to the board of this import",
+      "noStatuses": "The board of this import has no ticket statuses. Add one to the board first.",
+      "noClosedStatus": "This ticket is closed, but the board of this import has no closed status. Add one to the board, or choose another board.",
+      "noBoardPriority": "No priority fits the board of this import",
+      "teamLeadMissing": "Team \"{{team}}\" has no team lead",
+      "nameNotConfirmed": "\"{{name}}\" does not exist, and creating it was not confirmed",
+      "createNotPermitted": "You do not have permission to create \"{{name}}\". The row was not imported.",
+      "priorityOnItilBoard": "Priority \"{{name}}\" cannot be created on a board that uses ITIL priorities",
+      "categoryOnItilBoard": "Category \"{{name}}\" cannot be created on a board that uses the standard ITIL categories",
+      "closedBeforeEntered": "The closed date is before the created date.",
+      "dateInFuture": "The created date or the closed date is in the future."
     },
     "checklist": {
       "invalidReference": "The selected checklist item, template, or rule is invalid. Please refresh and try again.",

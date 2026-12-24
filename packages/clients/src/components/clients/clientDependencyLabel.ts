@@ -11,6 +11,7 @@ const DEPENDENCY_KEYS: Record<string, [string, string, string, string]> = {
   asset: ['clientsPage.dependency.asset', 'asset', 'clientsPage.dependency.assets', 'assets'],
   usage: ['clientsPage.dependency.serviceUsageRecord', 'service usage record', 'clientsPage.dependency.serviceUsageRecords', 'service usage records'],
   bucket_usage: ['clientsPage.dependency.bucketUsageRecord', 'bucket usage record', 'clientsPage.dependency.bucketUsageRecords', 'bucket usage records'],
+  invoice_copy_recipient: ['clientsPage.dependency.invoiceCopyRecipient', 'invoice copy recipient', 'clientsPage.dependency.invoiceCopyRecipients', 'invoice copy recipients'],
   survey_invitation: ['clientsPage.dependency.surveyInvitation', 'survey invitation', 'clientsPage.dependency.surveyInvitations', 'survey invitations'],
   survey_response: ['clientsPage.dependency.surveyResponse', 'survey response', 'clientsPage.dependency.surveyResponses', 'survey responses'],
   ticket_material: ['clientsPage.dependency.ticketMaterial', 'ticket material', 'clientsPage.dependency.ticketMaterials', 'ticket materials'],

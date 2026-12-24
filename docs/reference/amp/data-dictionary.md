@@ -558,7 +558,7 @@ Further fields on entities described above:
 invoices store as their term, so it keeps its value at the destination.
 
 A charge, a billed time link, a contract, a quote decision, a quote activity, a
-tax rule, prepaid hour history and a client's credit eligibility each hold a JSON
+tax rule, prepaid hour history, the address of an order, a return event and a client's credit eligibility each hold a JSON
 document that can name other records. Those identities travel as package
 references and are resolved once every record exists
 (`workspaceJsonReferences.ts`). A link to a record the source had already deleted
@@ -578,6 +578,93 @@ billing defaults: `defaults` (credit expiry and application, zero-dollar handlin
 renewal, quote validity and payment terms), `defaultReferences` (renewal ticket
 board, status, priority and assignee, and the default time entry service),
 `creditServiceTypes` and `defaultTaxRate`.
+
+### Vendors, stock, orders, materials and layouts (AMP 2.8)
+
+A tenant-owner export carries these, and a full transfer or a tenant import restores
+them. Ordinary partial imports report them as carried, not applied, like every other
+billing entity. The core entities [`products`](#products), [`vendor_products`](#vendor_products),
+`stock_locations` and `product_stock` are something else: lists of another system, imported
+into a tenant's own catalog and matched by SKU or name.
+
+| Entity | Native table | AMP fields |
+| --- | --- | --- |
+| `suppliers` | `vendors` | `name`, `contact_name`, `email`, `phone`, `website`, `payment_terms`, `account_number`, `notes`, `active` |
+| `supplier_items` | `vendor_products` | `supplier_package_record_id`, `service_package_record_id`, `supplier_sku`, `unit_cost_minor`, `currency_code`, `lead_time_days`, `preferred` |
+| `inventory_locations` | `stock_locations` | `name`, `kind`, `organization_package_record_id`, `assignee_package_record_id`, `manager_package_record_id`, `default`, `active`, `address_line1`, `address_line2`, `city`, `region`, `postal_code`, `country_code` |
+| `inventory_settings` | `product_inventory_settings` | `service_package_record_id`, `track_stock`, `serialized`, `kit`, `creates_asset`, `reorder_point`, `reorder_quantity`, `average_cost_minor`, `currency_code`, `kit_pricing`, `kit_price_minor`, `location_package_record_id`, `supplier_package_record_id`, `asset_kind`, `asset_details`, `asset_ownership`, `asset_role`, `requestable` |
+| `kit_components` | `kit_components` | `kit_package_record_id`, `component_package_record_id`, `quantity` |
+| `inventory_levels` | `stock_levels` | `service_package_record_id`, `location_package_record_id`, `on_hand`, `reserved`, `held`, `reorder_point` |
+| `inventory_units` | `stock_units` | `service_package_record_id`, `serial_number`, `mac_address`, `state`, `location_package_record_id`, `organization_package_record_id`, `asset_package_record_id`, `sales_order_line_package_record_id`, `staging_line_package_record_id`, `purchase_order_package_record_id`, `warranty_expires_at`, `warranty_term`, `loan_due_at`, `unit_cost_minor`, `currency_code`, `received_at`, `delivered_at`, `notes` |
+| `inventory_movements` | `stock_movements` | `kind`, `occurred_at`, `service_package_record_id`, `unit_package_record_id`, `from_location_package_record_id`, `to_location_package_record_id`, `quantity`, `unit_cost_minor`, `cost_of_goods_minor`, `currency_code`, `reason`, `person_package_record_id`, `source_kind`, `purchase_order_package_record_id`, `sales_order_package_record_id`, `transfer_package_record_id`, `return_package_record_id`, `ticket_material_package_record_id`, `project_material_package_record_id`, `contract_package_record_id`, `count_package_record_id` |
+| `inventory_transfers` | `stock_transfers` | `from_location_package_record_id`, `to_location_package_record_id`, `state`, `dispatched_by_package_record_id`, `dispatched_at`, `received_by_package_record_id`, `received_at`, `notes` |
+| `inventory_transfer_lines` | `stock_transfer_lines` | `transfer_package_record_id`, `service_package_record_id`, `unit_package_record_id`, `quantity` |
+| `inventory_counts` | `count_sessions` | `location_package_record_id`, `state`, `creator_package_record_id`, `approved_by_package_record_id`, `started_at`, `submitted_at`, `approved_at`, `notes` |
+| `inventory_count_lines` | `count_lines` | `count_package_record_id`, `service_package_record_id`, `expected`, `expected_serials`, `counted`, `counted_serials`, `counted_at`, `counted_by_package_record_id` |
+| `returns` | `rma_cases` | `number`, `kind`, `state`, `organization_package_record_id`, `service_package_record_id`, `supplier_package_record_id`, `asset_package_record_id`, `ticket_package_record_id`, `returned_unit_package_record_id`, `replacement_unit_package_record_id`, `replacement_serial_number`, `charge_invoice_package_record_id`, `supplier_reference`, `reason`, `opened_at`, `closed_at`, `closed_reason`, `unit_due_at`, `unit_returned_at`, `return_by`, `return_address`, `warranty_outcome`, `warranty_decided_at`, `warranty_decided_by_package_record_id`, `denial_reason`, `outbound_carrier`, `outbound_tracking_number`, `outbound_shipped_at`, `inbound_carrier`, `inbound_tracking_number`, `inbound_received_at`, `replacement_received_at`, `creator_package_record_id` |
+| `return_events` | `rma_events` | `return_package_record_id`, `kind`, `previous_state`, `state`, `occurred_at`, `recorded_at`, `person_package_record_id`, `carrier`, `tracking_number`, `note`, `details`, `documents` |
+| `staging_lines` | `project_staging_lines` | `project_package_record_id`, `work_item_package_record_id`, `kind`, `state`, `service_package_record_id`, `unit_package_record_id`, `location_package_record_id`, `asset_package_record_id`, `description`, `quantity`, `rate_minor`, `currency_code`, `billing_destination`, `billing_entry_package_record_id`, `material_package_record_id`, `reserved_at`, `reserved_by_package_record_id`, `staged_at`, `staged_by_package_record_id`, `installed_at`, `installed_by_package_record_id`, `released_at`, `released_by_package_record_id`, `creator_package_record_id` |
+| `staging_containers` | `staging_containers` | `project_package_record_id`, `work_item_package_record_id`, `sequence`, `name`, `state`, `location_package_record_id`, `location_note`, `notes`, `sealed_at`, `sealed_by_package_record_id`, `deleted_at`, `deleted_by_package_record_id`, `creator_package_record_id` |
+| `staging_container_items` | `staging_container_members` | `container_package_record_id`, `line_package_record_id`, `quantity`, `person_package_record_id` |
+| `purchase_orders` | `purchase_orders` | `number`, `supplier_package_record_id`, `state`, `ordered_at`, `expected_at`, `location_package_record_id`, `drop_ship`, `drop_ship_organization_package_record_id`, `drop_ship_address`, `currency_code`, `notes`, `creator_package_record_id` |
+| `purchase_order_lines` | `purchase_order_lines` | `purchase_order_package_record_id`, `service_package_record_id`, `quantity_ordered`, `quantity_received`, `unit_cost_minor`, `currency_code`, `supplier_sku`, `sales_order_line_package_record_id` |
+| `purchase_order_costs` | `po_landed_costs` | `purchase_order_package_record_id`, `kind`, `amount_minor`, `currency_code`, `allocation`, `description`, `applied`, `applied_at` |
+| `supplier_bills` | `vendor_bills` | `supplier_package_record_id`, `purchase_order_package_record_id`, `number`, `billed_at`, `due_at`, `currency_code`, `state`, `total_minor`, `paid_at`, `notes`, `creator_package_record_id` |
+| `supplier_bill_lines` | `vendor_bill_lines` | `bill_package_record_id`, `service_package_record_id`, `description`, `quantity`, `unit_cost_minor`, `amount_minor` |
+| `sales_orders` | `sales_orders` | `number`, `organization_package_record_id`, `quote_package_record_id`, `state`, `ordered_at`, `expected_ship_at`, `ship_to`, `currency_code`, `purchase_order_number`, `invoice_mode`, `allocation_mode`, `notes`, `creator_package_record_id` |
+| `sales_order_lines` | `sales_order_lines` | `sales_order_package_record_id`, `parent_package_record_id`, `service_package_record_id`, `quantity_ordered`, `quantity_fulfilled`, `quantity_invoiced`, `quantity_reserved`, `unit_price_minor`, `cost_minor`, `tax_rate_package_record_id`, `fulfillment`, `location_package_record_id` |
+| `ticket_materials` | `ticket_materials` | `ticket_package_record_id`, `organization_package_record_id`, `service_package_record_id`, `quantity`, `rate_minor`, `currency_code`, `description`, `billing_mode`, `contract_package_record_id`, `quote_item_package_record_id`, `billed`, `invoice_package_record_id`, `billed_at` |
+| `project_materials` | `project_materials` | `project_package_record_id`, `organization_package_record_id`, `service_package_record_id`, `quantity`, `rate_minor`, `currency_code`, `description`, `billing_destination`, `billing_entry_package_record_id`, `quote_item_package_record_id`, `billed`, `invoice_package_record_id`, `billed_at` |
+| `invoice_layouts` | `invoice_templates` | `name`, `revision`, `default`, `layout` |
+| `invoice_layout_assignments` | `invoice_template_assignments` | `scope`, `organization_package_record_id`, `source`, `standard_layout_code`, `layout_package_record_id`, `creator_package_record_id` |
+| `invoice_layout_sections` | `template_sections` | `layout_package_record_id`, `kind`, `name`, `rows`, `columns`, `position` |
+| `invoice_layout_blocks` | `layout_blocks` | `section_package_record_id`, `kind`, `content`, `column`, `row`, `column_span`, `row_span`, `styles` |
+| `invoice_layout_rules` | `conditional_display_rules` | `layout_package_record_id`, `condition`, `action`, `target`, `format` |
+| `quote_layouts` | `quote_document_templates` | `name`, `revision`, `default`, `layout` |
+| `quote_layout_assignments` | `quote_document_template_assignments` | `scope`, `organization_package_record_id`, `source`, `standard_layout_code`, `layout_package_record_id`, `creator_package_record_id` |
+
+Fields 2.8 added to earlier entities:
+
+| Entity | AMP fields |
+| --- | --- |
+| `services` | `item_kind`, `vendor_name`, `manufacturer`, `product_category`, `barcode`, `is_license`, `license_term`, `license_billing_cadence` |
+| `invoices` | `layout_package_record_id` |
+| `invoice_charges` | `sales_order_line_package_record_id` |
+| `quotes` | `layout_package_record_id`, `standard_layout_code` |
+| `quote_items` | `image_document_package_record_id`, `image_file_package_record_id`, `image_hidden` |
+| `billing_profiles` | `layout_package_record_id`, `standard_layout_code` |
+
+A product is a `services` record whose `item_kind` is `product`. A package without that
+field carries services only.
+
+`inventory_movements` is the stock ledger. A consumer restores it as history and never
+adjusts a level because of it. `source_kind` says what caused a movement, and at most one
+of the references that follow it is set, the one that belongs to that kind
+(`AMP_SOURCE_REFERENCES`): `purchase_order`, `sales_order`, `transfer`, `rma` (a return),
+`ticket_material`, `project_material`, `contract` or `manual` (a stock count, or nothing for
+an adjustment made by hand). The validator refuses any other combination. A kind with no
+reference names a record the package does not carry, such as a check-out or a loan, or one
+that was deleted at the source: deleting a material leaves its movements in the ledger.
+`occurred_at` is when the stock moved. A quantity of zero is valid: a landed cost is one.
+
+A movement and a `return_events` record are never changed after they are written, so none
+of their references is deferred. The two documents of a return event, `details` and
+`documents`, hold package references instead of identities.
+
+Money is in minor units of the `currency_code` beside it, except `supplier_bill_lines` and
+`sales_order_lines`, which inherit the currency of their bill and order. `kit_price_minor` and
+`sales_order_lines.cost_minor` are plain integers in minor units: the product stores no
+currency beside them.
+
+A layout chosen for a client, a billing profile or a quote is either one of the tenant's own
+(`layout_package_record_id`) or a built-in one (`standard_layout_code`), never both. A
+built-in layout has another identity in every installation, so only its code travels. The
+client's choice is in `organizations.extension_json.billing`, as
+`invoice_layout_package_record_id` or `standard_invoice_layout_code`. Pictures inside
+`invoice_layouts.layout` and `quote_layouts.layout` travel as `amp://` content links.
+
+`assets.extension_json` carries what an asset came from: `supplier_package_record_id`,
+`service_package_record_id` (the product it is one of) and `inventory_unit_package_record_id`.
 
 ### Price book, cadence and work item fields
 

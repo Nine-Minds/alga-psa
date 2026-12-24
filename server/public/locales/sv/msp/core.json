@@ -634,8 +634,10 @@
       "dashboard": "Översikt",
       "home": "Hem"
     },
-    "tenantBadge": {
-      "ariaLabel": "Aktiv organisation {{tenant}}"
+    "tenantId": {
+      "label": "Organisations-ID",
+      "copyAriaLabel": "Kopiera organisations-ID",
+      "copied": "Kopierad"
     },
     "themeToggle": {
       "ariaLabel": "Växla tema",

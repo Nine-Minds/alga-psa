@@ -292,7 +292,7 @@ describe('AMP workspace replacement', () => {
       await db('external_files').where({ tenant: receivingTenant, file_id: file!.file_id }).update({ metadata: null });
       expect(await productArtifactFileIds(db, receivingTenant)).toContain(file!.file_id);
       const validation = validateAmpPackage(path);
-      expect(validation).toMatchObject({ valid: true, manifest: { format_version: '2.7.0' } });
+      expect(validation).toMatchObject({ valid: true, manifest: { format_version: '2.8.0' } });
       if (process.env.AMP_TRANSFER_REVIEW_PACKAGE) await copyFile(path, process.env.AMP_TRANSFER_REVIEW_PACKAGE);
       const proposedTarget = randomUUID();
       const preflight = await preflightWorkspaceTransfer(db, path, proposedTarget);

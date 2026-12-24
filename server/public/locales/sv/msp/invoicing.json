@@ -1378,6 +1378,24 @@
       "pdfTransferProhibited": "Delegerad AlgaPay-leverans kan inte bifoga fakturans PDF eftersom samtycke till PDF-delning eller funktionen pdf_transfer är inaktiverad.",
       "contactSharingProhibited": "Delegerad AlgaPay-leverans kräver samtycke till att dela mottagarens kontaktuppgifter före utskick.",
       "communicationOwnerConflict": "Den här fakturakommunikationen ägs redan av en annan leveranskanal och kan inte byta ägare."
+    },
+    "copies": {
+      "label": "Kopior",
+      "remove": "Skicka ingen kopia till {{name}}",
+      "addLabel": "Lägg till adress för det här utskicket",
+      "add": "Lägg till",
+      "full": "Du kan lägga till upp till {{limit}} adresser på en faktura.",
+      "invalidEmail": "Ange en giltig e-postadress.",
+      "alreadyAdded": "{{email}} får redan den här fakturan.",
+      "algaPayNote": "Kopior skickas inte när AlgaPay levererar fakturan.",
+      "skipped": {
+        "inactiveContact": "inaktiv kontakt",
+        "invalidEmail": "ingen giltig e-postadress",
+        "contactNotOnClient": "tillhör inte längre kunden",
+        "addressRemoved": "adressen är borttagen från kontakten",
+        "sameAsTo": "är redan huvudmottagare",
+        "duplicate": "finns redan i listan"
+      }
     }
   },
   "generateTab": {
@@ -3831,6 +3849,10 @@
       "integrationOwned": "Den här betalningen kommer från betalning {{reference}} i {{provider}}. Ta bort eller redigera den i {{provider}} så återför nästa synkronisering den här.",
       "remoteMutateRequired": "Åtkomst nekad: att återföra en synkroniserad betalning endast i AlgaPSA kräver behörigheten för fjärrändringar i bokföringen.",
       "reverseFailed": "Det gick inte att återföra betalningen. Försök igen."
+    },
+    "copies": {
+      "limit": "Du kan lägga till upp till {{limit}} adresser på en faktura.",
+      "invalidEmail": "”{{email}}” är inte en giltig e-postadress."
     }
   },
   "periodTotal": {

@@ -73,6 +73,17 @@ export async function totalProductOnHand(
   return Number(row?.s ?? 0);
 }
 
+/** The product's average cost after a receipt with a cost. `onHand` is the quantity before the receipt. */
+export function averageCostAfterReceipt(
+  onHand: number,
+  averageCost: number | string | null | undefined,
+  quantity: number,
+  unitCost: number,
+): number {
+  const total = onHand + quantity;
+  return total > 0 ? Math.round((onHand * Number(averageCost ?? 0) + quantity * unitCost) / total) : unitCost;
+}
+
 /**
  * Session-free manual receipt core. The caller owns the transaction and publishes
  * the returned stock-unit event payloads only after commit.
@@ -187,7 +198,6 @@ export async function receiveStockCore(
   }
 
   const oldQty = await totalProductOnHand(trx, tenant, input.service_id);
-  const oldAvg = settings.average_cost ?? 0;
   movements.push(
     await recordStockMovement(trx, tenant, {
       movement_type: 'receipt',
@@ -201,8 +211,7 @@ export async function receiveStockCore(
     }),
   );
 
-  const denom = oldQty + quantity;
-  const newAvg = denom > 0 ? Math.round((oldQty * oldAvg + quantity * unitCost) / denom) : unitCost;
+  const newAvg = averageCostAfterReceipt(oldQty, settings.average_cost, quantity, unitCost);
   await trx('product_inventory_settings')
     .where({ tenant, service_id: input.service_id })
     .update({ average_cost: newAvg, updated_at: trx.fn.now() });

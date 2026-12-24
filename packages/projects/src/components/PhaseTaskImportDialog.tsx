@@ -1,8 +1,10 @@
 'use client';
 
-import React, { useState, useCallback, useEffect, useMemo } from 'react';
+import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
+import Link from 'next/link';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
@@ -16,21 +18,26 @@ import { parseCSV } from '@alga-psa/core';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
+import { PreviousRecordsImportButton, RecordsImportFooter, RecordsImportProgress } from '@alga-psa/ui/components/recordsImport/RecordsImportProgress';
+import { useRecordsImport } from '@alga-psa/ui/components/recordsImport/useRecordsImport';
+import { serializeRecordsImportFile } from '@alga-psa/shared/lib/recordsImport/file';
+import { generatePhaseTaskCSVTemplate, getImportReferenceData } from '../actions/phaseTaskImportActions';
 import {
-  generatePhaseTaskCSVTemplate,
-  getImportReferenceData,
-  validatePhaseTaskImportDataWithReferenceData,
-  importPhasesAndTasks,
-  groupRowsIntoPhases,
-} from '../actions/phaseTaskImportActions';
+  MAX_PROJECT_TASK_IMPORT_CREATED_PHASES,
+  MAX_PROJECT_TASK_IMPORT_CREATED_STATUSES,
+  MAX_PROJECT_TASK_IMPORT_ROWS,
+  PROJECT_TASK_IMPORT_NOTIFY_DEFAULT,
+  PROJECT_TASK_RECORDS_IMPORT_FIELDS,
+  projectTaskImportNameKey,
+} from '../lib/recordsImport/fields';
+import { buildProjectTaskImportFile, isProjectTaskImportRowTooLarge } from '../lib/recordsImport/projectTaskImportFile';
+import { groupRowsIntoPhases, validatePhaseTaskImportDataWithReferenceData } from '../lib/recordsImport/projectTaskImportRows';
 import {
   MappableTaskField,
   ICSVTaskColumnMapping,
   ICSVTaskPreviewData,
   ITaskImportRow,
   ITaskImportValidationResult,
-  IGroupedPhaseData,
-  IPhaseTaskImportResult,
   IImportReferenceData,
   IStatusResolution,
   IUnmatchedStatusInfo,
@@ -40,6 +47,7 @@ import {
   AgentResolutionAction,
   TASK_IMPORT_FIELDS,
   DEFAULT_PHASE_NAME,
+  isRecordsImportActive,
 } from '@alga-psa/types';
 import type { IProjectStatusMapping } from '@alga-psa/types';
 import { useTranslation } from 'react-i18next';
@@ -49,28 +57,34 @@ interface PhaseTaskImportDialogProps {
   isOpen: boolean;
   onClose: () => void;
   projectId: string;
-  onImportComplete: (result: IPhaseTaskImportResult) => void;
+  /** A background import into this project ended; the project behind the dialog is out of date. */
+  onImportFinished: () => void;
 }
 
-type ImportStep = 'upload' | 'mapping' | 'preview' | 'agent_resolution' | 'status_resolution' | 'importing' | 'complete';
+type ImportStep = 'upload' | 'mapping' | 'preview' | 'agent_resolution' | 'status_resolution';
 
 interface ImportOptions {
   skipInvalidRows: boolean;
 }
 
-// Maximum number of rows to import at once to prevent memory issues
-const MAX_IMPORT_ROWS = 5000;
-
 // Threshold for showing confirmation before import
 const LARGE_IMPORT_THRESHOLD = 100;
+
+// The structure preview lists tasks to recognise the file by, not all of a large one.
+const MAX_LISTED_TASKS_PER_PHASE = 100;
+const MAX_TASKS_EXPANDED_AT_FIRST = 1000;
+
+type ShownImportOptions = { projectId?: string; notifyAssignees?: boolean };
+
+const statusPairKey = (phaseName: string, statusName: string) => `${projectTaskImportNameKey(phaseName)}::${projectTaskImportNameKey(statusName)}`;
+const statusMappingLabel = (mapping: IProjectStatusMapping, fallback: string) =>
+  mapping.custom_name || mapping.status_name || mapping.name || fallback;
 
 /**
  * Recompute the set of unmatched (phase, status) pairs given the current fallback phase.
  *
  * The fallback phase determines the effective phase for rows whose phase_name is blank,
  * which in turn determines which phase-scoped status set their statuses are looked up in.
- * Mirrors the server-side logic in validatePhaseTaskImportDataWithReferenceData so that
- * the preview stays consistent if the user changes the fallback phase.
  */
 function computeUnmatchedStatusState(
   validationResults: ITaskImportValidationResult[],
@@ -119,7 +133,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
   isOpen,
   onClose,
   projectId,
-  onImportComplete,
+  onImportFinished,
 }) => {
   const { t } = useTranslation(['features/projects', 'common']);
   // Row counts followed the browser's grouping separators, not the app's.
@@ -128,6 +142,8 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
     t(`import.${key}`, { defaultValue: fallback, ...(options ?? {}) }), [t]);
   const importFieldLabel = useCallback((fieldKey: string, fallback: string) =>
     importT(`fields.${fieldKey}`, fallback), [importT]);
+  // Reported below, where the import's project is known.
+  const run = useRecordsImport('project_tasks', { isOpen, onFinished: () => undefined });
   const [step, setStep] = useState<ImportStep>('upload');
   const [file, setFile] = useState<File | null>(null);
   const [previewData, setPreviewData] = useState<ICSVTaskPreviewData | null>(null);
@@ -135,28 +151,18 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
   // LEVERAGE: pattern spreadsheet-column-mapping — hand-rolled header-to-field mapping step; see SpreadsheetColumnMappingStep (packages/ui), used first by the price book import.
   const [columnMappings, setColumnMappings] = useState<ICSVTaskColumnMapping[]>([]);
   const [validationResults, setValidationResults] = useState<ITaskImportValidationResult[]>([]);
-  const [groupedPhases, setGroupedPhases] = useState<IGroupedPhaseData[]>([]);
-  const [importResult, setImportResult] = useState<IPhaseTaskImportResult | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
   const [importOptions, setImportOptions] = useState<ImportOptions>({
     skipInvalidRows: false,
   });
   const [isProcessing, setIsProcessing] = useState(false);
-  const [expandedPhases, setExpandedPhases] = useState<Set<string>>(new Set());
+  const [toggledPhases, setToggledPhases] = useState<Set<string>>(new Set());
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
-  // Lookup maps from validation
-  const [userLookup, setUserLookup] = useState<Record<string, string>>({});
-  const [priorityLookup, setPriorityLookup] = useState<Record<string, string>>({});
-  const [serviceLookup, setServiceLookup] = useState<Record<string, string>>({});
-  const [statusLookup, setStatusLookup] = useState<Record<string, string>>({});
-  const [statusLookupByPhase, setStatusLookupByPhase] = useState<Record<string, Record<string, string>>>({});
-
-  // Existing project phases (for the fallback phase picker)
-  const [availablePhases, setAvailablePhases] = useState<IImportReferenceData['phases']>([]);
+  const [referenceData, setReferenceData] = useState<IImportReferenceData | null>(null);
 
   // Default fallback selections (apply when CSV row has no phase/status)
   const [defaultPhaseName, setDefaultPhaseName] = useState<string>(DEFAULT_PHASE_NAME);
@@ -165,23 +171,24 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
   // Preview filter for the validation results table
   const [previewRowFilter, setPreviewRowFilter] = useState<'all' | 'imported' | 'skipped'>('all');
 
-  // Status resolution state — phase-scoped pairs
-  const [unmatchedStatuses, setUnmatchedStatuses] = useState<Array<{ phaseName: string; statusName: string }>>([]);
-  const [unmatchedStatusInfo, setUnmatchedStatusInfo] = useState<IUnmatchedStatusInfo[]>([]);
-  const [statusResolutions, setStatusResolutions] = useState<IStatusResolution[]>([]);
-  const [projectStatusMappings, setProjectStatusMappings] = useState<IProjectStatusMapping[]>([]);
+  // What the user chose for an unmatched status, by phase and status. Without a choice it is "use default".
+  const [statusChoices, setStatusChoices] = useState<Record<string, Pick<IStatusResolution, 'action' | 'mappedStatusId'>>>({});
 
   // Agent resolution state
   const [unmatchedAgents, setUnmatchedAgents] = useState<string[]>([]);
   const [unmatchedAgentInfo, setUnmatchedAgentInfo] = useState<IUnmatchedAgentInfo[]>([]);
   const [agentResolutions, setAgentResolutions] = useState<IAgentResolution[]>([]);
-  const [availableUsers, setAvailableUsers] = useState<IImportReferenceData['users']>([]);
 
   // Track if rows were truncated due to limit
   const [rowsTruncated, setRowsTruncated] = useState<{ original: number; kept: number } | null>(null);
 
   // Confirmation state for large imports
   const [importConfirmed, setImportConfirmed] = useState(false);
+  const [repeatConfirmed, setRepeatConfirmed] = useState(false);
+
+  const [notifyAssignees, setNotifyAssignees] = useState(PROJECT_TASK_IMPORT_NOTIFY_DEFAULT);
+  /** What the last import was started with, until the first poll brings its options. */
+  const [startedOptions, setStartedOptions] = useState<ShownImportOptions | null>(null);
 
   // Handle page size change - reset to page 1
   const handlePageSizeChange = (newPageSize: number) => {
@@ -189,43 +196,37 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
     setCurrentPage(1);
   };
 
+  const resetSteps = useCallback(() => {
+    setStep('upload');
+    setFile(null);
+    setPreviewData(null);
+    setFullCSVData(null);
+    setColumnMappings([]);
+    setValidationResults([]);
+    setErrors([]);
+    setImportOptions({ skipInvalidRows: false });
+    setIsProcessing(false);
+    setToggledPhases(new Set());
+    setCurrentPage(1);
+    setPageSize(10);
+    setReferenceData(null);
+    setStatusChoices({});
+    setUnmatchedAgents([]);
+    setUnmatchedAgentInfo([]);
+    setAgentResolutions([]);
+    setDefaultPhaseName(DEFAULT_PHASE_NAME);
+    setDefaultStatusMappingId('');
+    setPreviewRowFilter('all');
+    setRowsTruncated(null);
+    setImportConfirmed(false);
+    setRepeatConfirmed(false);
+    setNotifyAssignees(PROJECT_TASK_IMPORT_NOTIFY_DEFAULT);
+  }, []);
+
   // Reset state when dialog opens
   useEffect(() => {
-    if (isOpen) {
-      setStep('upload');
-      setFile(null);
-      setPreviewData(null);
-      setFullCSVData(null);
-      setColumnMappings([]);
-      setValidationResults([]);
-      setGroupedPhases([]);
-      setImportResult(null);
-      setErrors([]);
-      setImportOptions({ skipInvalidRows: false });
-      setIsProcessing(false);
-      setExpandedPhases(new Set());
-      setCurrentPage(1);
-      setPageSize(10);
-      setUserLookup({});
-      setPriorityLookup({});
-      setServiceLookup({});
-      setStatusLookup({});
-      setUnmatchedStatuses([]);
-      setUnmatchedStatusInfo([]);
-      setStatusResolutions([]);
-      setProjectStatusMappings([]);
-      setUnmatchedAgents([]);
-      setUnmatchedAgentInfo([]);
-      setAgentResolutions([]);
-      setAvailableUsers([]);
-      setAvailablePhases([]);
-      setDefaultPhaseName(DEFAULT_PHASE_NAME);
-      setDefaultStatusMappingId('');
-      setPreviewRowFilter('all');
-      setRowsTruncated(null);
-      setImportConfirmed(false);
-    }
-  }, [isOpen]);
+    if (isOpen) resetSteps();
+  }, [isOpen, resetSteps]);
 
   const handleFileUpload = useCallback(async (event: React.ChangeEvent<HTMLInputElement>) => {
     const uploadedFile = event.target.files?.[0];
@@ -233,6 +234,9 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
 
     setFile(uploadedFile);
     setErrors([]);
+    setImportConfirmed(false);
+    setRepeatConfirmed(false);
+    setNotifyAssignees(PROJECT_TASK_IMPORT_NOTIFY_DEFAULT);
     setIsProcessing(true);
 
     try {
@@ -247,9 +251,9 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
       let dataRows = rows.slice(1);
 
       // Check if we need to truncate for memory safety
-      if (dataRows.length > MAX_IMPORT_ROWS) {
-        setRowsTruncated({ original: dataRows.length, kept: MAX_IMPORT_ROWS });
-        dataRows = dataRows.slice(0, MAX_IMPORT_ROWS);
+      if (dataRows.length > MAX_PROJECT_TASK_IMPORT_ROWS) {
+        setRowsTruncated({ original: dataRows.length, kept: MAX_PROJECT_TASK_IMPORT_ROWS });
+        dataRows = dataRows.slice(0, MAX_PROJECT_TASK_IMPORT_ROWS);
       } else {
         setRowsTruncated(null);
       }
@@ -342,59 +346,36 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
       });
 
       // Fetch all reference data in a single transaction
-      const referenceData = await getImportReferenceData(projectId);
+      const reference = await getImportReferenceData(projectId);
 
       // Validate the data using the pre-fetched reference data (pure function)
-      const validationResponse = await validatePhaseTaskImportDataWithReferenceData(mappedRows, referenceData);
+      const validationResponse = validatePhaseTaskImportDataWithReferenceData(mappedRows, reference);
+      for (const result of validationResponse.validationResults) {
+        if (!isProjectTaskImportRowTooLarge(result.data)) continue;
+        result.isValid = false;
+        result.errors.push(importT('rowTooLarge', 'This row is too long to import. Shorten its description.'));
+      }
 
+      setReferenceData(reference);
       setValidationResults(validationResponse.validationResults);
-      setUserLookup(validationResponse.userLookup);
-      setPriorityLookup(validationResponse.priorityLookup);
-      setServiceLookup(validationResponse.serviceLookup);
-      setStatusLookup(validationResponse.statusLookup);
-      setStatusLookupByPhase(validationResponse.statusLookupByPhase || {});
       setUnmatchedAgents(validationResponse.unmatchedAgents);
-
-      // Use reference data for dropdowns (no additional fetches needed)
-      const projectMappings = referenceData.statusMappings as IProjectStatusMapping[];
-      setProjectStatusMappings(projectMappings);
-      setAvailableUsers(referenceData.users);
-      setAvailablePhases(referenceData.phases || []);
+      setStatusChoices({});
 
       // Initialize the default fallback status to the first project-level mapping (preserving previous behavior).
       // Prefer mappings without a phase_id (project-wide).
-      const defaultMappings = projectMappings.filter((m) => !m.phase_id);
-      const initialDefaultStatusId =
-        defaultMappings[0]?.project_status_mapping_id ||
-        projectMappings[0]?.project_status_mapping_id ||
-        '';
-      setDefaultStatusMappingId(initialDefaultStatusId);
-
-      // Initial unmatched-status computation uses the dialog's current defaultPhaseName.
-      // The effect at the end of this file keeps these in sync if the user picks a different fallback phase.
-      const initial = computeUnmatchedStatusState(
-        validationResponse.validationResults,
-        defaultPhaseName,
-        validationResponse.statusLookup,
-        validationResponse.statusLookupByPhase || {}
-      );
-      setUnmatchedStatuses(initial.unmatchedStatuses);
-      setUnmatchedStatusInfo(initial.unmatchedStatusInfo);
-      setStatusResolutions(
-        initial.unmatchedStatuses.map(({ phaseName, statusName }) => ({
-          originalStatusName: statusName,
-          phaseName,
-          action: 'use_default' as StatusResolutionAction,
-        }))
+      const projectMappings = reference.statusMappings;
+      setDefaultStatusMappingId(
+        (projectMappings.find((m) => !m.phase_id) ?? projectMappings[0])?.project_status_mapping_id || ''
       );
 
       // Compute unmatched agent info (which tasks have each unmatched agent)
       const agentInfoMap = new Map<string, IUnmatchedAgentInfo>();
+      const unmatchedNames = new Set(validationResponse.unmatchedAgents);
       validationResponse.validationResults.forEach(result => {
         if (result.data.assigned_to?.trim()) {
           const agentNames = result.data.assigned_to.split(',').map(name => name.trim()).filter(name => name);
           agentNames.forEach((agentName, index) => {
-            if (validationResponse.unmatchedAgents.includes(agentName)) {
+            if (unmatchedNames.has(agentName)) {
               if (!agentInfoMap.has(agentName)) {
                 agentInfoMap.set(agentName, {
                   agentName,
@@ -426,63 +407,14 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
         }))
       );
 
-      // Group valid rows into phases
-      const validRows = validationResponse.validationResults
-        .filter(r => r.isValid)
-        .map(r => r.data);
-
-      const grouped = await groupRowsIntoPhases(
-        validRows,
-        validationResponse.userLookup,
-        validationResponse.priorityLookup,
-        validationResponse.serviceLookup,
-        validationResponse.statusLookup,
-        validationResponse.statusLookupByPhase || {},
-        [],
-        defaultPhaseName
-      );
-      setGroupedPhases(grouped);
-
-      // Expand all phases by default
-      setExpandedPhases(new Set(grouped.map(p => p.phase_name)));
-
+      setToggledPhases(new Set());
       setStep('preview');
     } catch (error) {
       setErrors([error instanceof Error ? error.message : importT('processCsvError', 'Error processing CSV data')]);
     } finally {
       setIsProcessing(false);
     }
-  }, [fullCSVData, columnMappings, validateMappings, projectId, importT, defaultPhaseName]);
-
-  // `phasesOverride` lets callers that just computed a grouping import it directly:
-  // a state setter does not update the value this closure already captured.
-  // The Array.isArray guard keeps a click event passed as the first argument harmless.
-  const handleImport = useCallback(async (phasesOverride?: IGroupedPhaseData[]) => {
-    const phases = Array.isArray(phasesOverride) ? phasesOverride : groupedPhases;
-    if (isProcessing || phases.length === 0) return;
-
-    setIsProcessing(true);
-    setStep('importing');
-    setErrors([]);
-
-    try {
-      const result = await importPhasesAndTasks(
-        projectId,
-        phases,
-        statusResolutions,
-        defaultStatusMappingId || undefined,
-        defaultPhaseName || undefined
-      );
-      setImportResult(result);
-      onImportComplete(result);
-      setStep('complete');
-    } catch (error) {
-      setErrors([error instanceof Error ? error.message : importT('importDataError', 'Error importing data')]);
-      setStep('preview');
-    } finally {
-      setIsProcessing(false);
-    }
-  }, [isProcessing, groupedPhases, projectId, onImportComplete, statusResolutions, importT, defaultStatusMappingId, defaultPhaseName]);
+  }, [fullCSVData, columnMappings, validateMappings, projectId, importT]);
 
   // Handle status resolution changes — keyed by (phase, status)
   const handleStatusResolutionChange = useCallback((
@@ -491,13 +423,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
     action: StatusResolutionAction,
     mappedStatusId?: string
   ) => {
-    setStatusResolutions(prev =>
-      prev.map(resolution =>
-        resolution.originalStatusName === statusName && resolution.phaseName === phaseName
-          ? { ...resolution, action, mappedStatusId }
-          : resolution
-      )
-    );
+    setStatusChoices(prev => ({ ...prev, [statusPairKey(phaseName, statusName)]: { action, mappedStatusId } }));
   }, []);
 
   // Handle agent resolution changes
@@ -515,79 +441,44 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
     );
   }, []);
 
-  // Proceed from preview to next step (agent resolution -> status resolution -> import)
-  const handleProceedFromPreview = useCallback(() => {
-    if (unmatchedAgents.length > 0) {
-      setStep('agent_resolution');
-    } else if (unmatchedStatuses.length > 0) {
-      setStep('status_resolution');
-    } else {
-      handleImport();
-    }
-  }, [unmatchedAgents, unmatchedStatuses, handleImport]);
-
-  // Proceed from agent resolution to next step (status resolution if needed, or import)
-  const handleProceedFromAgentResolution = useCallback(async () => {
-    // Re-group phases with agent resolutions applied
-    const validRows = validationResults
-      .filter(r => r.isValid)
-      .map(r => r.data);
-
-    const grouped = await groupRowsIntoPhases(
-      validRows,
-      userLookup,
-      priorityLookup,
-      serviceLookup,
-      statusLookup,
-      statusLookupByPhase,
-      agentResolutions,
-      defaultPhaseName
-    );
-    setGroupedPhases(grouped);
-
-    if (unmatchedStatuses.length > 0) {
-      setStep('status_resolution');
-    } else {
-      // Pass the fresh grouping — setGroupedPhases above cannot reach handleImport's closure.
-      handleImport(grouped);
-    }
-  }, [validationResults, userLookup, priorityLookup, serviceLookup, statusLookup, statusLookupByPhase, agentResolutions, unmatchedStatuses, handleImport, defaultPhaseName]);
-
-  const handleClose = useCallback(() => {
-    if (!isProcessing) {
-      setStep('upload');
-      setFile(null);
-      setPreviewData(null);
-      setFullCSVData(null);
-      setColumnMappings([]);
-      setValidationResults([]);
-      setGroupedPhases([]);
-      setImportResult(null);
-      setErrors([]);
-      setStatusLookup({});
-      setUnmatchedStatuses([]);
-      setUnmatchedStatusInfo([]);
-      setStatusResolutions([]);
-      setProjectStatusMappings([]);
-      setUnmatchedAgents([]);
-      setUnmatchedAgentInfo([]);
-      setAgentResolutions([]);
-      setAvailableUsers([]);
-      onClose();
-    }
-  }, [isProcessing, onClose]);
-
   const togglePhaseExpanded = (phaseName: string) => {
-    setExpandedPhases(prev => {
+    setToggledPhases(prev => {
       const newSet = new Set(prev);
-      if (newSet.has(phaseName)) {
-        newSet.delete(phaseName);
-      } else {
-        newSet.add(phaseName);
-      }
+      if (!newSet.delete(phaseName)) newSet.add(phaseName);
       return newSet;
     });
   };
+
+  const validRows = useMemo(() => validationResults.filter(r => r.isValid).map(r => r.data), [validationResults]);
+
+  const groupedPhases = useMemo(() => (referenceData
+    ? groupRowsIntoPhases(validRows, {}, {}, {}, {}, {}, [], defaultPhaseName)
+    : []), [validRows, referenceData, defaultPhaseName]);
+
+  const { unmatchedStatuses, unmatchedStatusInfo } = useMemo(() => computeUnmatchedStatusState(
+    validationResults, defaultPhaseName, referenceData?.statusLookup ?? {}, referenceData?.statusLookupByPhase ?? {}
+  ), [validationResults, defaultPhaseName, referenceData]);
+
+  const statusResolutions = useMemo(() => unmatchedStatuses.map(({ phaseName, statusName }): IStatusResolution => ({
+    originalStatusName: statusName,
+    phaseName,
+    ...(statusChoices[statusPairKey(phaseName, statusName)] ?? { action: 'use_default' }),
+  })), [unmatchedStatuses, statusChoices]);
+
+  const importFile = useMemo(() => (referenceData
+    ? buildProjectTaskImportFile(validRows, referenceData, agentResolutions, statusResolutions, defaultPhaseName)
+    : null), [validRows, referenceData, agentResolutions, statusResolutions, defaultPhaseName]);
+
+  /** The status columns a phase shows: its own if it has any, otherwise the project's. */
+  const statusOptionsForPhase = useMemo(() => {
+    const mappings = (referenceData?.statusMappings ?? []) as Array<IProjectStatusMapping & { phase_id?: string | null }>;
+    const projectWide = mappings.filter((m) => !m.phase_id);
+    const byPhase = new Map((referenceData?.phases ?? []).map((phase) => {
+      const own = mappings.filter((m) => m.phase_id === phase.phase_id);
+      return [projectTaskImportNameKey(phase.phase_name), own.length > 0 ? own : projectWide];
+    }));
+    return (phaseName: string): IProjectStatusMapping[] => byPhase.get(projectTaskImportNameKey(phaseName)) ?? projectWide;
+  }, [referenceData]);
 
   // Calculate summary stats using useMemo to avoid recalculation on every render
   const { validCount, invalidCount, totalTasks } = useMemo(() => ({
@@ -607,16 +498,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
 
   // Status mappings scoped to the chosen default phase.
   // If the chosen phase has phase-specific statuses, only those are valid; otherwise project-wide ones apply.
-  const fallbackStatusOptions = useMemo(() => {
-    const matchedPhase = availablePhases.find(
-      (p) => p.phase_name.toLowerCase().trim() === defaultPhaseName.toLowerCase().trim()
-    );
-    if (matchedPhase) {
-      const phaseScoped = projectStatusMappings.filter((m) => m.phase_id === matchedPhase.phase_id);
-      if (phaseScoped.length > 0) return phaseScoped;
-    }
-    return projectStatusMappings.filter((m) => !m.phase_id);
-  }, [availablePhases, defaultPhaseName, projectStatusMappings]);
+  const fallbackStatusOptions = useMemo(() => statusOptionsForPhase(defaultPhaseName), [statusOptionsForPhase, defaultPhaseName]);
 
   // Keep the selected default status valid when the phase changes
   useEffect(() => {
@@ -635,24 +517,16 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
     isUnmatched: boolean;
     isFallback: boolean;
   } => {
-    const effectivePhase = (row.phase_name?.trim() || defaultPhaseName).toLowerCase().trim();
-    const phaseMatch = availablePhases.find(
-      (p) => p.phase_name.toLowerCase().trim() === effectivePhase
-    );
-    const phaseSpecific = phaseMatch
-      ? projectStatusMappings.filter((m) => m.phase_id === phaseMatch.phase_id)
-      : [];
-    const projectWide = projectStatusMappings.filter((m) => !m.phase_id);
-    const effectiveMappings = phaseSpecific.length > 0 ? phaseSpecific : projectWide;
-
+    const effectivePhase = projectTaskImportNameKey(row.phase_name?.trim() || defaultPhaseName);
+    const effectiveMappings = statusOptionsForPhase(effectivePhase);
     const labelOf = (id: string) => {
-      const m = projectStatusMappings.find((x) => x.project_status_mapping_id === id);
-      return m?.custom_name || m?.status_name || m?.name || '—';
+      const m = effectiveMappings.find((x) => x.project_status_mapping_id === id);
+      return m ? statusMappingLabel(m, '—') : '—';
     };
 
     const csvStatus = row.status?.trim();
     if (csvStatus) {
-      const lookup = statusLookupByPhase[effectivePhase] || statusLookup;
+      const lookup = referenceData?.statusLookupByPhase?.[effectivePhase] || referenceData?.statusLookup || {};
       const id = lookup[csvStatus.toLowerCase()];
       if (id) return { name: labelOf(id), isUnmatched: false, isFallback: false };
       return { name: csvStatus, isUnmatched: true, isFallback: false };
@@ -671,71 +545,26 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
       return { name: labelOf(first.project_status_mapping_id), isUnmatched: false, isFallback: true };
     }
     return { name: '—', isUnmatched: false, isFallback: true };
-  }, [availablePhases, projectStatusMappings, statusLookupByPhase, statusLookup, defaultPhaseName, defaultStatusMappingId]);
+  }, [referenceData, statusOptionsForPhase, defaultPhaseName, defaultStatusMappingId]);
 
-  // Regroup tasks when the user picks a different fallback phase in preview.
-  // Skip the initial render — handlePreview already produces the first grouping.
-  const previewInitializedRef = React.useRef(false);
-  useEffect(() => {
-    if (step !== 'preview') {
-      previewInitializedRef.current = false;
-      return;
-    }
-    if (!previewInitializedRef.current) {
-      previewInitializedRef.current = true;
-      return;
-    }
-    let cancelled = false;
-    (async () => {
-      const validRows = validationResults.filter(r => r.isValid).map(r => r.data);
-      const grouped = await groupRowsIntoPhases(
-        validRows,
-        userLookup,
-        priorityLookup,
-        serviceLookup,
-        statusLookup,
-        statusLookupByPhase,
-        agentResolutions,
-        defaultPhaseName
-      );
-      if (cancelled) return;
-      setGroupedPhases(grouped);
-      setExpandedPhases(new Set(grouped.map(p => p.phase_name)));
-
-      // Recompute unmatched statuses against the new effective phase. A status that was
-      // matched under the previous fallback phase may no longer be valid (and vice versa),
-      // so we must regenerate the resolution UI's source of truth — otherwise the import
-      // silently picks a global match or default for newly-invalid statuses.
-      const recomputed = computeUnmatchedStatusState(
-        validationResults,
-        defaultPhaseName,
-        statusLookup,
-        statusLookupByPhase
-      );
-      setUnmatchedStatuses(recomputed.unmatchedStatuses);
-      setUnmatchedStatusInfo(recomputed.unmatchedStatusInfo);
-      // Preserve any resolutions the user has already configured for pairs that still exist;
-      // drop pairs that are now matched, and add new pairs with the default action.
-      setStatusResolutions(prev => {
-        const prevByKey = new Map(
-          prev.map(r => [`${r.phaseName.toLowerCase()}::${r.originalStatusName.toLowerCase()}`, r])
-        );
-        return recomputed.unmatchedStatuses.map(({ phaseName, statusName }) => {
-          const key = `${phaseName.toLowerCase()}::${statusName.toLowerCase()}`;
-          return (
-            prevByKey.get(key) ?? {
-              originalStatusName: statusName,
-              phaseName,
-              action: 'use_default' as StatusResolutionAction,
-            }
-          );
-        });
-      });
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [defaultPhaseName, step, validationResults, userLookup, priorityLookup, serviceLookup, statusLookup, statusLookupByPhase, agentResolutions]);
+  const previewRows = useMemo(() => validationResults
+    .filter((result) => {
+      if (previewRowFilter === 'all') return true;
+      // When skipInvalidRows is off, every row is "to be imported" or blocks the import — no rows are skipped.
+      const willBeSkipped = importOptions.skipInvalidRows ? !result.isValid : false;
+      return previewRowFilter === 'skipped' ? willBeSkipped : !willBeSkipped;
+    })
+    .map((result) => ({
+      status: result.isValid,
+      rowNumber: result.rowNumber,
+      phase_name: result.data.phase_name || defaultPhaseName,
+      task_name: result.data.task_name,
+      assigned_to: result.data.assigned_to,
+      estimated_hours: result.data.estimated_hours,
+      resolvedStatus: resolveDisplayStatus(result.data),
+      errors: result.errors,
+      warnings: result.warnings,
+    })), [validationResults, previewRowFilter, importOptions.skipInvalidRows, defaultPhaseName, resolveDisplayStatus]);
 
   // Check if all map_to_existing resolutions have a valid selection
   const hasIncompleteStatusMappings = useMemo(() => {
@@ -752,10 +581,121 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
 
   // Check if this is a large import requiring confirmation
   const requiresConfirmation = totalTasks >= LARGE_IMPORT_THRESHOLD;
-  const canProceedWithImport = !requiresConfirmation || importConfirmed;
+
+  // Tasks have nothing to recognise a repeated one by, so the import creates them again. Ask first when this looks
+  // like the file the user imported last.
+  const previousOptions = run.previous?.options as ShownImportOptions | undefined;
+  const looksRepeated = Boolean(run.previous && run.previous.created > 0 && run.previous.total === totalTasks
+    && previousOptions?.projectId === projectId
+    && file && run.previous.fileName.replace(/\.csv$/i, '') === file.name.replace(/\.csv$/i, ''));
+
+  const importBlocker = useMemo(() => {
+    if (!importFile) return null;
+    if (groupedPhases.some((phase) => statusOptionsForPhase(phase.phase_name).length === 0)) {
+      return importT('rows.noStatuses', 'The project has no task statuses. Add one to the project first.');
+    }
+    if (importFile.create.phases.length > MAX_PROJECT_TASK_IMPORT_CREATED_PHASES) {
+      return importT('tooManyNewPhases', 'This file would create {{phases}} new phases. One import can create at most {{max}}. Check the column mapping, or split the file.', {
+        phases: formatNumber(importFile.create.phases.length), max: formatNumber(MAX_PROJECT_TASK_IMPORT_CREATED_PHASES),
+      });
+    }
+    if (importFile.create.statuses.length > MAX_PROJECT_TASK_IMPORT_CREATED_STATUSES) {
+      return importT('tooManyNewStatuses', 'This file would create {{statuses}} new statuses. One import can create at most {{max}}. Map some of them to existing statuses.', {
+        statuses: formatNumber(importFile.create.statuses.length), max: formatNumber(MAX_PROJECT_TASK_IMPORT_CREATED_STATUSES),
+      });
+    }
+    return null;
+  }, [importFile, groupedPhases, statusOptionsForPhase, importT, formatNumber]);
+
+  const canProceedWithImport = (!requiresConfirmation || importConfirmed) && (!looksRepeated || repeatConfirmed)
+    && !importBlocker && totalTasks > 0;
+
+  /** The step whose button starts the import. */
+  const lastStep: ImportStep = unmatchedStatuses.length > 0 ? 'status_resolution' : unmatchedAgents.length > 0 ? 'agent_resolution' : 'preview';
+  const importsNow = !run.shown && step === lastStep && validationResults.length > 0;
+
+  const handleImport = async () => {
+    if (isProcessing || !file || !importFile || !canProceedWithImport) return;
+
+    setIsProcessing(true);
+    setErrors([]);
+    try {
+      const options = {
+        projectId, defaultPhaseName, defaultStatusMappingId: defaultStatusMappingId || undefined, create: importFile.create, notifyAssignees,
+      };
+      setStartedOptions(options);
+      const started = await run.start(
+        serializeRecordsImportFile(PROJECT_TASK_RECORDS_IMPORT_FIELDS, importFile.rows, importFile.rowNumbers), file.name, 'skip', options
+      );
+      // The import has its file now; "Import another file" must not offer this one again.
+      if (started) resetSteps();
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handleProceedFromPreview = () => {
+    if (unmatchedAgents.length > 0) setStep('agent_resolution');
+    else if (unmatchedStatuses.length > 0) setStep('status_resolution');
+    else void handleImport();
+  };
+
+  const handleProceedFromAgentResolution = () => {
+    if (unmatchedStatuses.length > 0) setStep('status_resolution');
+    else void handleImport();
+  };
+
+  const handleClose = () => {
+    if (!isProcessing && !run.upload) onClose();
+  };
+
+  // One import of project tasks runs at a time for a person, so the one found here may belong to another project.
+  const shownOptions = (run.status?.options ?? startedOptions) as ShownImportOptions | null;
+  const otherProjectId = run.status && shownOptions?.projectId && shownOptions.projectId !== projectId ? shownOptions.projectId : null;
+  const isActive = Boolean(run.status && isRecordsImportActive(run.status.state));
+
+  /** Imports this dialog started or saw running, and the one whose end the host knows about. */
+  const watched = useRef<string | null>(null);
+  const reported = useRef<string | null>(null);
+  useEffect(() => {
+    if (!run.status) return;
+    const { migrationJobId, dismissed } = run.status;
+    if (isActive) {
+      watched.current = migrationJobId;
+    } else if (watched.current === migrationJobId) {
+      if (otherProjectId || reported.current === migrationJobId) return;
+      reported.current = migrationJobId;
+      onImportFinished();
+    } else if (otherProjectId && !dismissed) {
+      // It ended unseen. Its results stay available as the last import, out of the way of a file for this project.
+      run.dismiss();
+    }
+  }, [run, isActive, otherProjectId, onImportFinished]);
+
+  const notifyChoice = importsNow && importFile && importFile.assignedTaskCount > 0 && (
+    <div className="text-left">
+      <Checkbox
+        id="phase-task-import-notify-assignees"
+        label={importT('notifyAssignees', 'Notify assignees about their new tasks')}
+        checked={notifyAssignees}
+        onChange={(event) => setNotifyAssignees(event.target.checked)}
+        disabled={isProcessing}
+        containerClassName="mb-0"
+      />
+      <p id="phase-task-import-notify-help" className="mt-1 text-sm text-[rgb(var(--color-text-500))]">
+        {notifyAssignees
+          ? importT('notifyAssigneesOnHelp', 'People who will get an email and a notification for each of their tasks: {{people}}. Tasks: {{tasks}}.', {
+            people: formatNumber(importFile.assigneeCount), tasks: formatNumber(importFile.assignedTaskCount),
+          })
+          : importT('notifyAssigneesOffHelp', 'No emails or notifications are sent. Automations and webhooks for task assignment do not run.')}
+      </p>
+    </div>
+  );
 
   let footer: React.ReactNode = undefined;
-  if (step === 'mapping' && previewData) {
+  if (run.shown) {
+    footer = <RecordsImportFooter idPrefix="project-tasks" run={run} onClose={handleClose} />;
+  } else if (step === 'mapping' && previewData) {
     footer = (
       <div className="flex justify-end gap-2">
         <Button
@@ -789,7 +729,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
             groupedPhases.length === 0 ||
             isProcessing ||
             (invalidCount > 0 && !importOptions.skipInvalidRows) ||
-            (unmatchedAgents.length === 0 && unmatchedStatuses.length === 0 && !canProceedWithImport)
+            (importsNow && !canProceedWithImport)
           }
         >
           {isProcessing
@@ -816,7 +756,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
         <Button
           id="agent-resolution-next-btn"
           onClick={handleProceedFromAgentResolution}
-          disabled={isProcessing || hasIncompleteAgentMappings || (unmatchedStatuses.length === 0 && !canProceedWithImport)}
+          disabled={isProcessing || hasIncompleteAgentMappings || (importsNow && !canProceedWithImport)}
         >
           {isProcessing
             ? importT('processingPreview', 'Processing...')
@@ -839,20 +779,12 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
         </Button>
         <Button
           id="status-resolution-import-btn"
-          onClick={() => handleImport()}
+          onClick={() => void handleImport()}
           disabled={isProcessing || hasIncompleteStatusMappings || !canProceedWithImport}
         >
           {isProcessing
-            ? importT('importingButton', 'Importing...')
+            ? importT('processingPreview', 'Processing...')
             : importT('importTasksButton', 'Import {{tasks}} tasks', { tasks: totalTasks })}
-        </Button>
-      </div>
-    );
-  } else if (step === 'complete' && importResult) {
-    footer = (
-      <div className="flex justify-end">
-        <Button id="complete-close-btn" onClick={handleClose}>
-          {t('common:actions.close', 'Close')}
         </Button>
       </div>
     );
@@ -864,14 +796,14 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
       onClose={handleClose}
       title={importT('title', 'Import phases & tasks')}
       className="max-w-5xl"
-      footer={footer}
+      footer={notifyChoice ? <div className="space-y-4">{notifyChoice}{footer}</div> : footer}
     >
       <DialogContent>
-        {errors.length > 0 && (
+        {(run.error || errors.length > 0) && (
           <Alert variant="destructive" className="mb-4">
             <AlertDescription>
               <ul className="list-none">
-                {errors.map((error, index) => (
+                {[...(run.error ? [run.error] : []), ...errors].map((error, index) => (
                   <li key={index}>{error}</li>
                 ))}
               </ul>
@@ -879,8 +811,38 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
           </Alert>
         )}
 
+        {run.shown && (
+          <>
+            {otherProjectId && (
+              <Alert id="phase-task-import-other-project" variant="info" className="mb-4">
+                <AlertDescription>
+                  {isActive
+                    ? importT('otherProjectRunning', 'This import adds tasks to another project. You can start one here when it has ended.')
+                    : importT('otherProjectEnded', 'This import added tasks to another project.')}{' '}
+                  <Link href={`/msp/projects/${otherProjectId}`} className="underline">
+                    {importT('openOtherProject', 'Open that project')}
+                  </Link>
+                </AlertDescription>
+              </Alert>
+            )}
+            {typeof shownOptions?.notifyAssignees === 'boolean' && (
+              <p id="phase-task-import-notify-status" className="text-sm text-[rgb(var(--color-text-500))]">
+                {shownOptions.notifyAssignees
+                  ? importT('assigneesNotified', 'Assignees are notified as their tasks are created')
+                  : importT('assigneesNotNotified', 'Assignees were not notified')}
+              </p>
+            )}
+            <RecordsImportProgress
+              idPrefix="project-tasks"
+              run={run}
+              name={{ label: importT('table.task', 'Task'), field: 'task_name' }}
+              detail={{ label: importT('table.phase', 'Phase'), field: 'phase' }}
+            />
+          </>
+        )}
+
         {/* Step 1: Upload */}
-        {step === 'upload' && (
+        {!run.shown && step === 'upload' && (
           <div className="text-center p-8 border-2 border-dashed border-[rgb(var(--color-border-300))] rounded-lg">
             <Upload className="mx-auto h-12 w-12 text-[rgb(var(--color-text-400))]" />
             <p className="mt-2 text-sm text-[rgb(var(--color-text-600))]">{importT('uploadIntro', 'Upload a CSV file with phase and task data')}</p>
@@ -895,7 +857,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                 type="file"
                 accept=".csv"
                 onChange={handleFileUpload}
-                disabled={isProcessing}
+                disabled={isProcessing || !run.ready}
               />
               <Button
                 id="download-template-btn"
@@ -916,12 +878,13 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
               >
                 {importT('downloadTemplate', 'Download CSV template')}
               </Button>
+              <PreviousRecordsImportButton idPrefix="project-tasks" run={run} />
             </div>
           </div>
         )}
 
         {/* Step 2: Mapping */}
-        {step === 'mapping' && previewData && (
+        {!run.shown && step === 'mapping' && previewData && (
           <div>
             <h3 className="text-lg font-medium mb-4">{importT('mapFieldsTitle', 'Map task fields to CSV columns')}</h3>
             <p className="text-sm text-[rgb(var(--color-text-600))] mb-4">
@@ -1004,7 +967,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
         )}
 
         {/* Step 3: Preview */}
-        {step === 'preview' && validationResults.length > 0 && (
+        {!run.shown && step === 'preview' && validationResults.length > 0 && (
           <div>
             <h3 className="text-lg font-medium mb-4">{importT('previewTitle', 'Preview import')}</h3>
             <Alert variant="info" className="mb-4">
@@ -1057,7 +1020,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                         value: DEFAULT_PHASE_NAME,
                         label: importT('fallbackPhaseCreateDefault', 'Create new phase: "{{name}}"', { name: DEFAULT_PHASE_NAME }),
                       },
-                      ...availablePhases.map(p => ({
+                      ...(referenceData?.phases ?? []).map(p => ({
                         value: p.phase_name,
                         label: p.phase_name,
                       })),
@@ -1085,7 +1048,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                   <CustomSelect
                     options={fallbackStatusOptions.map(mapping => ({
                       value: mapping.project_status_mapping_id,
-                      label: mapping.custom_name || mapping.status_name || mapping.name || t('import.unnamedStatus', 'Unnamed'),
+                      label: statusMappingLabel(mapping, t('import.unnamedStatus', 'Unnamed')),
                     }))}
                     value={defaultStatusMappingId}
                     onValueChange={(value) => setDefaultStatusMappingId(value)}
@@ -1099,14 +1062,17 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
             <div className="mb-4">
               <h4 className="text-sm font-medium text-[rgb(var(--color-text-700))] mb-2">{importT('structureTitle', 'Import structure')}</h4>
               <div className="border rounded-lg max-h-64 overflow-y-auto">
-                {groupedPhases.map((phase) => (
+                {groupedPhases.map((phase) => {
+                  const isExpanded = (totalTasks <= MAX_TASKS_EXPANDED_AT_FIRST) !== toggledPhases.has(phase.phase_name);
+                  const unlisted = phase.tasks.length - MAX_LISTED_TASKS_PER_PHASE;
+                  return (
                   <div key={phase.phase_name} className="border-b last:border-b-0">
                     <button
                       type="button"
                       onClick={() => togglePhaseExpanded(phase.phase_name)}
                       className="w-full flex items-center gap-2 px-3 py-2 hover:bg-[rgb(var(--color-border-50))] text-left"
                     >
-                      {expandedPhases.has(phase.phase_name) ? (
+                      {isExpanded ? (
                         <ChevronDown className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
                       ) : (
                         <ChevronRight className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
@@ -1114,9 +1080,9 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                       <span className="font-medium">{phase.phase_name}</span>
                       <span className="text-sm text-[rgb(var(--color-text-500))]">{importT('phaseTaskCount', '({{count}} tasks)', { count: phase.tasks.length })}</span>
                     </button>
-                    {expandedPhases.has(phase.phase_name) && (
+                    {isExpanded && (
                       <div className="pl-9 pb-2">
-                        {phase.tasks.map((task, index) => (
+                        {phase.tasks.slice(0, MAX_LISTED_TASKS_PER_PHASE).map((task, index) => (
                           <div key={`${phase.phase_name}-${index}`} className="flex items-center gap-2 py-1 text-sm">
                             <span className="text-[rgb(var(--color-text-400))]">•</span>
                             <span>{task.task_name}</span>
@@ -1126,10 +1092,14 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                             ) : null}
                           </div>
                         ))}
+                        {unlisted > 0 && (
+                          <div className="py-1 text-sm text-[rgb(var(--color-text-500))]">{importT('andMore', ' and {{count}} more...', { count: unlisted })}</div>
+                        )}
                       </div>
                     )}
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
 
@@ -1179,28 +1149,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                 onPageChange={setCurrentPage}
                 pageSize={pageSize}
                 onItemsPerPageChange={handlePageSizeChange}
-                data={validationResults
-                  .filter((result) => {
-                    if (previewRowFilter === 'all') return true;
-                    // When skipInvalidRows is off, every row is "to be imported" or blocks the import — no rows are skipped.
-                    const willBeSkipped = importOptions.skipInvalidRows ? !result.isValid : false;
-                    if (previewRowFilter === 'skipped') return willBeSkipped;
-                    return !willBeSkipped;
-                  })
-                  .map((result) => {
-                    const resolvedStatus = resolveDisplayStatus(result.data);
-                    return {
-                      status: result.isValid,
-                      rowNumber: result.rowNumber,
-                      phase_name: result.data.phase_name || defaultPhaseName,
-                      task_name: result.data.task_name,
-                      assigned_to: result.data.assigned_to,
-                      estimated_hours: result.data.estimated_hours,
-                      resolvedStatus,
-                      errors: result.errors,
-                      warnings: result.warnings,
-                    };
-                  })}
+                data={previewRows}
                 columns={[
                   {
                     title: importT('table.valid', 'Valid'),
@@ -1343,38 +1292,11 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
               </Alert>
             )}
 
-            {/* Show confirmation for large imports when going directly to import (no agent or status resolution) */}
-            {unmatchedAgents.length === 0 && unmatchedStatuses.length === 0 && requiresConfirmation && (
-              <Alert variant="warning" className="mt-4">
-                <AlertDescription>
-                  <label className="flex items-start gap-3 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={importConfirmed}
-                      onChange={(e) => setImportConfirmed(e.target.checked)}
-                      className="mt-1 text-primary-500"
-                    />
-                    <div>
-                      <span className="font-medium">
-                        {importT('largeImportConfirm', 'Confirm large import ({{tasks}} tasks)', { tasks: totalTasks })}
-                      </span>
-                      <p className="text-sm mt-1">
-                        {importT('largeImportConfirmHelp', 'I understand this will create {{phases}} phase(s) and {{tasks}} task(s). This action may take a while to complete.', {
-                          phases: groupedPhases.length,
-                          tasks: totalTasks,
-                        })}
-                      </p>
-                    </div>
-                  </label>
-                </AlertDescription>
-              </Alert>
-            )}
-
           </div>
         )}
 
         {/* Step 4: Agent Resolution */}
-        {step === 'agent_resolution' && unmatchedAgentInfo.length > 0 && (
+        {!run.shown && step === 'agent_resolution' && unmatchedAgentInfo.length > 0 && (
           <div>
             <h3 className="text-lg font-medium mb-4">{importT('mapUnmatchedAgentsTitle', 'Map unmatched agents')}</h3>
             <Alert variant="info" className="mb-4">
@@ -1444,7 +1366,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                             name={`agent-${agentInfo.agentName}`}
                             checked={resolution?.action === 'map_to_existing'}
                             onChange={() => {
-                              const firstUser = availableUsers[0]?.user_id;
+                              const firstUser = referenceData?.users[0]?.user_id;
                               handleAgentResolutionChange(agentInfo.agentName, 'map_to_existing', firstUser);
                             }}
                             className="text-primary-500"
@@ -1453,7 +1375,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                         </label>
                         <UserPicker
                           id={`agent-mapping-${agentInfo.agentName}`}
-                          users={availableUsers as IUser[]}
+                          users={(referenceData?.users ?? []) as IUser[]}
                           value={resolution?.mappedUserId || ''}
                           onValueChange={(value) =>
                             handleAgentResolutionChange(agentInfo.agentName, 'map_to_existing', value)
@@ -1481,38 +1403,11 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
               </Alert>
             )}
 
-            {/* Show confirmation for large imports when going directly to import (no status resolution) */}
-            {unmatchedStatuses.length === 0 && requiresConfirmation && (
-              <Alert variant="warning" className="mt-4">
-                <AlertDescription>
-                  <label className="flex items-start gap-3 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={importConfirmed}
-                      onChange={(e) => setImportConfirmed(e.target.checked)}
-                      className="mt-1 text-primary-500"
-                    />
-                    <div>
-                      <span className="font-medium">
-                        {importT('largeImportConfirm', 'Confirm large import ({{tasks}} tasks)', { tasks: totalTasks })}
-                      </span>
-                      <p className="text-sm mt-1">
-                        {importT('largeImportConfirmHelp', 'I understand this will create {{phases}} phase(s) and {{tasks}} task(s). This action may take a while to complete.', {
-                          phases: groupedPhases.length,
-                          tasks: totalTasks,
-                        })}
-                      </p>
-                    </div>
-                  </label>
-                </AlertDescription>
-              </Alert>
-            )}
-
           </div>
         )}
 
         {/* Step 5: Status Resolution */}
-        {step === 'status_resolution' && unmatchedStatusInfo.length > 0 && (
+        {!run.shown && step === 'status_resolution' && unmatchedStatusInfo.length > 0 && (
           <div>
             <h3 className="text-lg font-medium mb-4">{importT('resolveStatusesTitle', 'Resolve unmatched statuses')}</h3>
             <Alert variant="info" className="mb-4">
@@ -1529,14 +1424,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
 
                 // Determine the status options available for this phase.
                 // If the phase exists and has phase-specific mappings, show those; otherwise show project-wide mappings.
-                const phaseMatch = availablePhases.find(
-                  (p) => p.phase_name.toLowerCase().trim() === statusInfo.phaseName.toLowerCase().trim()
-                );
-                const phaseSpecific = phaseMatch
-                  ? projectStatusMappings.filter((m) => m.phase_id === phaseMatch.phase_id)
-                  : [];
-                const projectWideMappings = projectStatusMappings.filter((m) => !m.phase_id);
-                const mapOptions = phaseSpecific.length > 0 ? phaseSpecific : projectWideMappings;
+                const mapOptions = statusOptionsForPhase(statusInfo.phaseName);
                 const radioName = `status-${statusInfo.phaseName}-${statusInfo.statusName}`;
                 const cardKey = `${statusInfo.phaseName}::${statusInfo.statusName}`;
 
@@ -1607,7 +1495,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                         <CustomSelect
                           options={mapOptions.map(mapping => ({
                             value: mapping.project_status_mapping_id,
-                            label: mapping.custom_name || mapping.status_name || mapping.name || t('import.unnamedStatus', 'Unnamed'),
+                            label: statusMappingLabel(mapping, t('import.unnamedStatus', 'Unnamed')),
                           }))}
                           value={resolution?.mappedStatusId || ''}
                           onValueChange={(value) =>
@@ -1631,82 +1519,63 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
               </Alert>
             )}
 
-            {requiresConfirmation && (
-              <Alert variant="warning" className="mt-4">
-                <AlertDescription>
-                  <label className="flex items-start gap-3 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={importConfirmed}
-                      onChange={(e) => setImportConfirmed(e.target.checked)}
-                      className="mt-1 text-primary-500"
-                    />
-                    <div>
-                      <span className="font-medium">
-                        {importT('largeImportConfirm', 'Confirm large import ({{tasks}} tasks)', { tasks: totalTasks })}
-                      </span>
-                      <p className="text-sm mt-1">
-                        {importT('largeImportConfirmHelp', 'I understand this will create {{phases}} phase(s) and {{tasks}} task(s). This action may take a while to complete.', {
-                          phases: groupedPhases.length,
-                          tasks: totalTasks,
-                        })}
-                      </p>
-                    </div>
-                  </label>
-                </AlertDescription>
-              </Alert>
-            )}
-
           </div>
         )}
 
-        {/* Step 6: Importing (spinner) */}
-        {step === 'importing' && (
-          <div className="text-center py-12">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-500 mx-auto mb-4"></div>
-            <p className="text-[rgb(var(--color-text-600))]">{importT('processing', 'Importing phases and tasks...')}</p>
-          </div>
+        {/* What stands between the last step and the import */}
+        {importsNow && importBlocker && (
+          <Alert id="phase-task-import-blocked" variant="destructive" className="mt-4">
+            <AlertDescription>{importBlocker}</AlertDescription>
+          </Alert>
         )}
-
-        {/* Step 7: Complete */}
-        {step === 'complete' && importResult && (
-          <div className="text-center">
-            {importResult.success ? (
-              <>
-                <Check className="h-12 w-12 text-green-600 mx-auto mb-4" />
-                <h3 className="text-lg font-medium mb-2">{importT('completeTitle', 'Import complete')}</h3>
-                <p className="text-[rgb(var(--color-text-600))] mb-4">
-                  {importT('successSummary', 'Successfully created {{phases}} phases and {{tasks}} tasks', {
-                    phases: importResult.phasesCreated,
-                    tasks: importResult.tasksCreated,
-                  })}
-                </p>
-              </>
-            ) : (
-              <>
-                <AlertTriangle className="h-12 w-12 text-primary-500 mx-auto mb-4" />
-                <h3 className="text-lg font-medium mb-2">{importT('completeWithIssuesTitle', 'Import completed with issues')}</h3>
-                <p className="text-[rgb(var(--color-text-600))] mb-2">
-                  {importT('createdSummary', 'Created {{phases}} phases and {{tasks}} tasks', {
-                    phases: importResult.phasesCreated,
-                    tasks: importResult.tasksCreated,
-                  })}
-                </p>
-                {importResult.errors.length > 0 && (
-                  <Alert variant="destructive" className="text-left mt-4">
-                    <AlertDescription>
-                      <p className="font-medium mb-2">{importT('errorsLabel', 'Errors:')}</p>
-                      <ul className="list-disc list-inside">
-                        {importResult.errors.map((error, index) => (
-                          <li key={index}>{error}</li>
-                        ))}
-                      </ul>
-                    </AlertDescription>
-                  </Alert>
-                )}
-              </>
-            )}
-          </div>
+        {importsNow && looksRepeated && (
+          <Alert variant="warning" className="mt-4">
+            <AlertDescription>
+              <label className="flex items-start gap-3 cursor-pointer">
+                <input
+                  id="phase-task-import-repeat-confirm"
+                  type="checkbox"
+                  checked={repeatConfirmed}
+                  onChange={(e) => setRepeatConfirmed(e.target.checked)}
+                  className="mt-1 text-primary-500"
+                />
+                <div>
+                  <span className="font-medium">
+                    {importT('repeatedFile.title', 'This looks like the file you imported last')}
+                  </span>
+                  <p className="text-sm mt-1">
+                    {importT('repeatedFile.help', 'It has the same name and the same number of tasks. I understand that every task will be created again.')}
+                  </p>
+                </div>
+              </label>
+            </AlertDescription>
+          </Alert>
+        )}
+        {importsNow && requiresConfirmation && (
+          <Alert variant="warning" className="mt-4">
+            <AlertDescription>
+              <label className="flex items-start gap-3 cursor-pointer">
+                <input
+                  id="phase-task-import-large-confirm"
+                  type="checkbox"
+                  checked={importConfirmed}
+                  onChange={(e) => setImportConfirmed(e.target.checked)}
+                  className="mt-1 text-primary-500"
+                />
+                <div>
+                  <span className="font-medium">
+                    {importT('largeImportConfirm', 'Confirm large import ({{tasks}} tasks)', { tasks: totalTasks })}
+                  </span>
+                  <p className="text-sm mt-1">
+                    {importT('largeImportConfirmHelp', 'I understand this will create {{phases}} phase(s) and {{tasks}} task(s). This action may take a while to complete.', {
+                      phases: groupedPhases.length,
+                      tasks: totalTasks,
+                    })}
+                  </p>
+                </div>
+              </label>
+            </AlertDescription>
+          </Alert>
         )}
       </DialogContent>
     </Dialog>

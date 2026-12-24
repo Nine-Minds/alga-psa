@@ -1,17 +1,11 @@
 {
   "importDialog": {
-    "errorCount_one": "{{count}} Fehler:",
-    "errorCount_other": "{{count}} Fehler:",
-    "warningCount_one": "{{count}} Warnung:",
-    "warningCount_other": "{{count}} Warnungen:",
     "unmatchedPriorities_one": "{{count}} Priorität",
     "unmatchedPriorities_other": "{{count}} Prioritäten",
     "unmatchedStatuses_one": "{{count}} Status",
     "unmatchedStatuses_other": "{{count}} Status",
     "unmatchedCategories_one": "{{count}} Kategorie",
     "unmatchedCategories_other": "{{count}} Kategorien",
-    "skippedCount_one": "{{count}} Ticket wurde übersprungen.",
-    "skippedCount_other": "{{count}} Tickets wurden übersprungen.",
     "importTickets_one": "{{count}} Ticket importieren",
     "importTickets_other": "{{count}} Tickets importieren",
     "unmatchedClients_one": "{{count}} Kunde",
@@ -30,8 +24,6 @@
     "ticketCount_other": "({{count}} Tickets)",
     "skipDropped_one": "Überspringen ({{count}} Ticket wird verworfen)",
     "skipDropped_other": "Überspringen ({{count}} Tickets werden verworfen)",
-    "createdSuccess_one": "{{count}} Ticket erfolgreich erstellt.",
-    "createdSuccess_other": "{{count}} Tickets erfolgreich erstellt.",
     "rowLimitExceeded": "Zeilenlimit überschritten:",
     "rowLimitDescription": "Ihre CSV-Datei hat {{original}} Zeilen, aber nur die ersten {{kept}} Zeilen werden importiert. Teilen Sie Ihre Datei in kleinere Batches auf.",
     "title": "Tickets importieren",
@@ -40,7 +32,7 @@
       "selectDefaultBoard": "Bitte wählen Sie ein Standard-Board aus",
       "requiredFieldNotMapped": "Das Pflichtfeld „{{field}}“ ist nicht zugeordnet",
       "processCsv": "Fehler beim Verarbeiten der CSV-Daten",
-      "importTickets": "Fehler beim Importieren der Tickets"
+      "rowTooLarge": "Diese Zeile ist zu lang für den Import. Kürzen Sie die Beschreibung."
     },
     "unnamedBoard": "Unbenanntes Board",
     "boardOptionDefault": "{{board}} (Standard)",
@@ -149,20 +141,14 @@
           "ymdDot": "Jahr.Monat.Tag",
           "dmyDot": "Tag.Monat.Jahr"
         }
-      }
+      },
+      "createNotPermitted": "Keine Berechtigung zum Erstellen",
+      "tooManyNewNames": "Eine Datei kann höchstens {{max}} neue Status, {{max}} neue Prioritäten und {{max}} neue Kategorien erstellen. Ordnen Sie einige davon vorhandenen Werten zu, oder prüfen Sie, ob die richtigen Spalten zugeordnet sind."
     },
-    "importing": {
-      "title": "Tickets werden importiert...",
-      "help": "Bei großen Importen kann dies einen Moment dauern."
-    },
-    "complete": {
-      "heading": "Import abgeschlossen",
-      "ticketNumbers": "Ticketnummern:",
-      "andMore": "... und {{count}} weitere",
-      "failedHeading": "Import fehlgeschlagen",
-      "noneCreated": "Es wurden keine Tickets erstellt.",
-      "allSkipped_one": "{{count}} Ticket wurde aufgrund von Fehlern übersprungen.",
-      "allSkipped_other": "Alle {{count}} Tickets wurden aufgrund von Fehlern übersprungen."
+    "rowCreated": "Ticket {{number}} erstellt",
+    "repeatedFile": {
+      "title": "Dies scheint die Datei zu sein, die Sie zuletzt importiert haben",
+      "help": "Sie hat denselben Namen und dieselbe Anzahl an Tickets. Mir ist bewusst, dass jedes Ticket noch einmal erstellt wird."
     }
   },
   "title": "Support-Tickets",
@@ -1815,16 +1801,28 @@
     },
     "import": {
       "saveRowFailed": "Diese Importzeile konnte nicht gespeichert werden. Prüfen Sie die Pflichtfelder und zugeordneten Referenzen.",
-      "teamLeadMissingRow": "Zeile {{row}}: Das Team „{{team}}“ hat keine Teamleitung",
-      "rowCreateFailed": "Zeile {{row}}: Ticket „{{title}}“ konnte nicht erstellt werden: {{reason}}",
       "invalidValue": "Einer der importierten Ticketwerte ist ungültig. Bitte aktualisieren Sie die Referenzdaten und versuchen Sie es erneut.",
       "conflict": "Ein Ticket-Importdatensatz steht im Konflikt mit einem vorhandenen Datensatz. Prüfen Sie doppelte Kunden, Kontakte, Status, Prioritäten, Kategorien oder Tags.",
       "referenceMissing": "Ein referenzierter Kunde, Kontakt, ein Board, Status, eine Priorität, Kategorie, ein Team oder Benutzer wurde nicht gefunden. Aktualisieren Sie die Referenzdaten und versuchen Sie es erneut.",
-      "missingValue": "Erforderlicher Importwert fehlt.",
       "missingValueNamed": "Erforderlicher Importwert fehlt: {{field}}.",
       "invalidForField": "Einer der importierten Werte ist für dieses Feld ungültig.",
-      "boardFieldRow": "Zeile {{row}}: „{{title}}“ kann nicht importiert werden — {{reason}}",
-      "noBoardPriorityRow": "Zeile {{row}}: „{{title}}“ kann nicht importiert werden — keine Priorität passt zum Zielboard"
+      "titleMissing": "Der Titel ist erforderlich",
+      "clientMissing": "Das Unternehmen ist erforderlich",
+      "clientAmbiguous": "Mehrere Kunden heißen {{name}}, nur mit anderer Groß- und Kleinschreibung",
+      "clientInactive": "Der Kunde {{name}} ist inaktiv. Reaktivieren Sie ihn oder ordnen Sie diese Zeilen einem anderen Kunden zu.",
+      "clientMerged": "Der Kunde {{name}} wurde in {{target}} zusammengeführt. Das Ticket wurde daher unter {{target}} abgelegt.",
+      "contactCleared": "Der Kontakt gehört zu einem anderen Kunden. Das Ticket wurde daher ohne ihn importiert.",
+      "statusNotOnBoard": "Der ausgewählte Status gehört nicht zum Board dieses Imports",
+      "noStatuses": "Das Board dieses Imports hat keine Ticketstatus. Fügen Sie dem Board zuerst einen hinzu.",
+      "noClosedStatus": "Dieses Ticket ist geschlossen, aber das Board dieses Imports hat keinen Status für geschlossene Tickets. Fügen Sie dem Board einen hinzu oder wählen Sie ein anderes Board.",
+      "noBoardPriority": "Keine Priorität passt zum Board dieses Imports",
+      "teamLeadMissing": "Das Team „{{team}}“ hat keine Teamleitung",
+      "nameNotConfirmed": "„{{name}}“ ist nicht vorhanden, und das Erstellen wurde nicht bestätigt",
+      "createNotPermitted": "Sie sind nicht berechtigt, „{{name}}“ zu erstellen. Die Zeile wurde nicht importiert.",
+      "priorityOnItilBoard": "Die Priorität „{{name}}“ kann auf einem Board mit ITIL-Prioritäten nicht erstellt werden",
+      "categoryOnItilBoard": "Die Kategorie „{{name}}“ kann auf einem Board mit den Standard-ITIL-Kategorien nicht erstellt werden",
+      "closedBeforeEntered": "Das Datum der Schließung liegt vor dem Datum der Erstellung.",
+      "dateInFuture": "Das Datum der Erstellung oder der Schließung liegt in der Zukunft."
     },
     "checklist": {
       "invalidReference": "Das ausgewählte Checklistenelement, die Vorlage oder die Regel ist ungültig. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",

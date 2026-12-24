@@ -44,6 +44,9 @@ vi.mock('./clientBillingProfileActions', () => ({
   getClientAutopaySettings: fns.getClientAutopaySettings,
 }));
 vi.mock('./clientTaxRateActions', () => ({ getClientTaxRates: fns.getClientTaxRates }));
+vi.mock('./invoiceCopyRecipientActions', () => ({
+  getInvoiceCopyRecipients: async () => ({ recipients: [], candidates: [] }),
+}));
 
 describe('getClientBillingSetupBundle', () => {
   beforeEach(() => {

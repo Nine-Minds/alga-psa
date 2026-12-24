@@ -10,6 +10,9 @@ import {
   calendarResponseSchema,
   createScheduleEntrySchema,
   createTimePeriodSchema,
+  createTimeSheetCommentSchema,
+  submitTimeSheetSchema,
+  timeSheetCommentResponseSchema,
   timeSheetSearchRowSchema,
   timeSheetSummaryResponseSchema,
   timeSheetEntryRowSchema,
@@ -156,10 +159,10 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
       period_id: zOpenApi.string().guid().optional(),
       approval_status: zOpenApi.string().optional(),
       approved_by: zOpenApi.string().guid().optional(),
-      submitted_from: zOpenApi.string().datetime().optional(),
-      submitted_to: zOpenApi.string().datetime().optional(),
-      approved_from: zOpenApi.string().datetime().optional(),
-      approved_to: zOpenApi.string().datetime().optional(),
+      submitted_from: zOpenApi.string().datetime({ offset: true }).optional(),
+      submitted_to: zOpenApi.string().datetime({ offset: true }).optional(),
+      approved_from: zOpenApi.string().datetime({ offset: true }).optional(),
+      approved_to: zOpenApi.string().datetime({ offset: true }).optional(),
       has_entries: zOpenApi.string().optional(),
       period_start_from: zOpenApi.string().datetime().optional(),
       period_start_to: zOpenApi.string().datetime().optional(),
@@ -558,12 +561,14 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
     { method: 'put', path: '/api/v1/time-sheets/{id}', summary: 'Update time sheet', description: 'Updates time sheet UUID.', family: 'time_sheet' },
     { method: 'post', path: '/api/v1/time-sheets/{id}/add-entry', summary: 'Add time sheet entry', description: 'Current route delegates to ApiTimeSheetController.create() (time sheet create path), not entry-add-specific logic.', family: 'time_sheet' },
     { method: 'post', path: '/api/v1/time-sheets/{id}/approve', summary: 'Approve time sheet', description: 'Approves time sheet UUID via approve().', family: 'time_sheet' },
+    { method: 'get', path: '/api/v1/time-sheets/{id}/comments', summary: 'List time sheet comments', description: 'Returns the comments of the time sheet in the path, newest first. Requires `time_sheet:read`; for another user\'s sheet the caller must also be allowed to act for that user (`time_sheet:approve` or `time_sheet:manage`, plus `time_sheet:read_all` or being their manager), else 403.', family: 'time_sheet' },
+    { method: 'post', path: '/api/v1/time-sheets/{id}/comments', summary: 'Add time sheet comment', description: 'Adds a free-form comment to the time sheet in the path, in any approval status, without changing the sheet. Requires `time_sheet:read`. The owner can always comment; for another user\'s sheet the caller also needs `time_sheet:approve` and must hold `time_sheet:read_all` or be that user\'s manager, else 403.', family: 'time_sheet' },
     { method: 'get', path: '/api/v1/time-sheets/{id}/entries', summary: 'List time sheet entries', description: 'Returns the time_entries of the time sheet in the path (ordered by start_time) via ApiTimeSheetController.getEntries(). 404 when the sheet does not exist in the caller\'s tenant.', family: 'time_sheet' },
     { method: 'post', path: '/api/v1/time-sheets/{id}/reject', summary: 'Reject time sheet', description: 'Current route delegates to ApiTimeSheetController.update() instead of reject-specific flow.', family: 'time_sheet' },
     { method: 'delete', path: '/api/v1/time-sheets/{id}/remove-entry', summary: 'Remove time sheet entry', description: 'Current route delegates to ApiTimeSheetController.delete() instead of entry-remove-specific flow.', family: 'time_sheet' },
     { method: 'post', path: '/api/v1/time-sheets/{id}/request-changes', summary: 'Request time sheet changes', description: 'Requests changes via requestChanges().', family: 'time_sheet' },
     { method: 'post', path: '/api/v1/time-sheets/{id}/reverse-approval', summary: 'Reverse time sheet approval', description: 'Reverses approval via reverseApproval().', family: 'time_sheet' },
-    { method: 'post', path: '/api/v1/time-sheets/{id}/submit', summary: 'Submit time sheet', description: 'Submits time sheet for approval via submit().', family: 'time_sheet' },
+    { method: 'post', path: '/api/v1/time-sheets/{id}/submit', summary: 'Submit time sheet', description: 'Submits the time sheet for approval. Requires `time_sheet:submit`. For another user\'s sheet the caller must also be allowed to act for that user (`time_sheet:approve` or `time_sheet:manage`, plus `time_sheet:read_all` or being their manager), else 403. The sheet must be DRAFT or CHANGES_REQUESTED and have at least one time entry, else 409.', family: 'time_sheet' },
     { method: 'get', path: '/api/v1/time-sheets/{id}/summary', summary: 'Get time sheet summary', description: 'Returns the summary (hours totals, billable split, approval_ready) of the time sheet in the path via ApiTimeSheetController.getSummary(). 404 when the sheet does not exist in the caller\'s tenant.', family: 'time_sheet' },
   ];
 
@@ -633,6 +638,19 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
     'WorkV1TimeSheetSummaryResponse',
     zOpenApi.object({ data: timeSheetSummaryResponseSchema }),
   );
+  const TimeSheetCommentsResponse = registry.registerSchema(
+    'WorkV1TimeSheetCommentsResponse',
+    zOpenApi.object({
+      data: zOpenApi.array(
+        timeSheetCommentResponseSchema.omit({ user: true }).extend({ user_name: zOpenApi.string().nullable() }),
+      ),
+    }),
+  );
+  const timeSheetBodySchemas: Record<string, ZodTypeAny> = {
+    'post /api/v1/time-sheets': CreateTimeSheetBody,
+    'post /api/v1/time-sheets/{id}/comments': registry.registerSchema('WorkV1CreateTimeSheetCommentBody', createTimeSheetCommentSchema),
+    'post /api/v1/time-sheets/{id}/submit': registry.registerSchema('WorkV1SubmitTimeSheetBody', submitTimeSheetSchema),
+  };
   // Query strings are all strings on the wire; the controller's timeSheetSearchSchema
   // parses them (a contract test keeps this in step with it).
   const TimeSheetSearchQuery = registry.registerSchema(
@@ -661,6 +679,9 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
     'get /api/v1/time-sheets/search': {
       query: TimeSheetSearchQuery,
       success: { description: 'Matching time sheets (at most `limit`).', schema: TimeSheetSearchResponse },
+    },
+    'get /api/v1/time-sheets/{id}/comments': {
+      success: { description: 'Comments of the sheet, newest first.', schema: TimeSheetCommentsResponse },
     },
     'get /api/v1/time-sheets/{id}/entries': {
       success: { description: 'Time entries of the sheet, ordered by start_time.', schema: TimeSheetEntriesResponse },
@@ -717,7 +738,7 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
     if (def.path.startsWith('/api/v1/time-periods')) {
       if (def.method === 'post' && def.path === '/api/v1/time-periods') req.body = { schema: CreateTimePeriodBody };
       if (def.method === 'put' && def.path === '/api/v1/time-periods/{id}') req.body = { schema: UpdateTimePeriodBody };
-    } else if ((def.path.startsWith('/api/v1/time-sheets') || def.path.startsWith('/api/v1/schedules')) && (def.method === 'post' || def.method === 'put' || def.method === 'delete')) req.body = { schema: def.path === '/api/v1/time-sheets' && def.method === 'post' ? CreateTimeSheetBody : GenericBody };
+    } else if ((def.path.startsWith('/api/v1/time-sheets') || def.path.startsWith('/api/v1/schedules')) && (def.method === 'post' || def.method === 'put' || def.method === 'delete')) req.body = { schema: timeSheetBodySchemas[`${def.method} ${def.path}`] ?? GenericBody };
     if (def.path === '/api/v1/schedules' && def.method === 'post') req.body = { schema: CreateScheduleEntryBody };
     if (def.path === '/api/v1/schedules/{id}' && def.method === 'put') req.body = { schema: UpdateScheduleEntryBody };
 
@@ -726,6 +747,7 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
       if (timeSheetRead.query) req.query = timeSheetRead.query;
       else delete req.query;
     }
+    if (def.method === 'post' && def.path === '/api/v1/time-sheets/{id}/comments') delete req.query;
 
     return req;
   }

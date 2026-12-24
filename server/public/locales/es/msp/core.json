@@ -278,8 +278,10 @@
       "dashboard": "Panel de control",
       "home": "Inicio"
     },
-    "tenantBadge": {
-      "ariaLabel": "Tenant activo {{tenant}}"
+    "tenantId": {
+      "label": "ID de inquilino",
+      "copyAriaLabel": "Copiar ID de inquilino",
+      "copied": "Copiado"
     },
     "themeToggle": {
       "ariaLabel": "Cambiar tema",

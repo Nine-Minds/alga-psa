@@ -152,6 +152,8 @@
       "serviceUsageRecords": "service usage records",
       "bucketUsageRecord": "bucket usage record",
       "bucketUsageRecords": "bucket usage records",
+      "invoiceCopyRecipient": "invoice copy recipient",
+      "invoiceCopyRecipients": "invoice copy recipients",
       "surveyInvitation": "survey invitation",
       "surveyInvitations": "survey invitations",
       "surveyResponse": "survey response",
@@ -2072,7 +2074,35 @@
     "cardExpiry": ", exp {{month}}/{{year}}",
     "legacyPaymentTerms": "\"{{value}}\" is not a recognized payment term and was never applied. Saving clears it.",
     "cardOnFile": "{{type}} ending in {{last4}}{{expiry}}",
-    "tenantDefaultValue": "Tenant default: {{value}}"
+    "tenantDefaultValue": "Tenant default: {{value}}",
+    "usingClientCopyList": "Using the client's list. Add someone here to use a separate list for this profile.",
+    "noInvoiceCopies": "Do not send copies for this profile",
+    "noInvoiceCopiesHint": "Invoices on this profile go only to their main recipient. Saving clears the list for this profile."
+  },
+  "invoiceCopyRecipients": {
+    "label": "Also send invoices to",
+    "help": "These people get a copy of each invoice email and payment receipt. The invoice is still addressed to the billing contact.",
+    "remove": "Remove {{name}}",
+    "contact": "Contact",
+    "selectContact": "Select a contact",
+    "primaryEmail": "Primary email: {{email}}",
+    "noPrimaryEmail": "Primary email (none yet)",
+    "name": "Name (optional)",
+    "email": "Email",
+    "add": "Add to list",
+    "addContact": "Add contact",
+    "addAddress": "Add address",
+    "full": "The list is full: it can hold {{limit}} people.",
+    "duplicate": "{{email}} is already in the list.",
+    "invalidEmail": "Enter a valid email address.",
+    "chooseContact": "Choose a contact.",
+    "skipped": {
+      "inactiveContact": "Not sent: the contact is inactive",
+      "addressRemoved": "Not sent: the contact no longer has this address",
+      "contactNotOnClient": "Not sent: the contact is no longer with this client",
+      "duplicate": "Not sent twice: this address is already in the list",
+      "invalidEmail": "Not sent: no valid email address"
+    }
   },
   "clientPrepaidBalanceAlertSettings": {
     "title": "Prepaid balance alerts",
@@ -2247,6 +2277,15 @@
     "profileContacts": {
       "duplicateManager": "A billing profile can only have one manager.",
       "notThisClient": "One of the selected contacts does not belong to this billing profile's client."
+    },
+    "invoiceCopyRecipients": {
+      "limit": "A list can hold at most {{limit}} people.",
+      "invalidRecipient": "Each recipient needs either a contact or an email address.",
+      "invalidEmail": "\"{{email}}\" is not a valid email address.",
+      "contactNotOnClient": "One of the selected contacts does not belong to this client. Please refresh and try again.",
+      "addressNotOnContact": "\"{{email}}\" is no longer one of the email addresses of {{name}}. Please refresh and try again.",
+      "duplicate": "\"{{email}}\" is already in the list.",
+      "noCopiesWithRecipients": "Turning copies off cannot be combined with people in the list."
     },
     "algapay": {
       "notEnabled": "AlgaPay is not enabled for this account.",
