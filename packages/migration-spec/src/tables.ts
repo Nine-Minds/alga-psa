@@ -391,7 +391,7 @@ export const AMP_ASSUMED_CURRENCY_EXTENSION_KEY = '__assumed_currency';
  * `catalog_prices` record whose price could not be read. `rate_minor` is then
  * null, `__price_text` carries the original cell text and `__price_error` the
  * reason: `currency_unresolved` (no row currency and no job/tenant currency),
- * `currency_unsupported`, `negative`, `precision`, `invalid` or `overflow`.
+ * `currency_unsupported`, `negative`, `precision`, `invalid`, `overflow` or `ambiguous`.
  * The planner reports such a row as invalid instead of silently dropping it.
  */
 export const AMP_PRICE_TEXT_EXTENSION_KEY = '__price_text';

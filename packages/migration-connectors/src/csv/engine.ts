@@ -1,3 +1,4 @@
+import type { CsvDecimalMark } from '@alga-psa/core/csvValues';
 import { AmpPackageBuilder } from '@alga-psa/migration-sdk';
 import {
   AMP_ASSUMED_CURRENCY_EXTENSION_KEY,
@@ -76,6 +77,8 @@ export interface EntityRowsInput {
    * `extension_json` so the applier can refuse a mismatched tenant currency.
    */
   defaultCurrency?: string;
+  /** How the source writes decimals. A decimal point unless the file says otherwise. */
+  decimalMark?: CsvDecimalMark;
 }
 
 export interface BuiltEntityRows {
@@ -121,6 +124,7 @@ const MONEY_FAILURE_MESSAGES: Record<MoneyParseFailure, string> = {
   precision: 'it has more decimal places than the currency allows',
   invalid: 'it is not a plain decimal amount (digits with an optional decimal point)',
   overflow: 'it is too large',
+  ambiguous: 'it can mean a decimal number or thousands',
 };
 
 const TIMESTAMP_COLUMNS = ['created_at', 'updated_at', 'closed_at'];
@@ -651,6 +655,7 @@ function createRowConsumer(
 
       let assumedCurrency: string | undefined;
       for (const [target, { header, value }] of pendingMoney) {
+        diagnosticColumn = header;
         const currencyColumn = MONEY_COLUMN_CURRENCY[target];
         // Retain the original decimal when a vendor export lacks a usable currency.
         if (entityType === 'catalog_prices' && target === 'rate_minor' && !record.currency && !input.defaultCurrency) {
@@ -670,10 +675,10 @@ function createRowConsumer(
           );
           continue;
         }
-        const parsed = parseMoneyToMinorUnits(value, currency);
+        const parsed = parseMoneyToMinorUnits(value, currency, input.decimalMark);
         if (parsed.ok === false) {
           warn(
-            'CSV_INVALID_MONEY',
+            parsed.reason === 'ambiguous' ? 'CSV_AMBIGUOUS_VALUE' : 'CSV_INVALID_MONEY',
             `"${value}" in column "${header}" is not a valid ${currency} amount: ${MONEY_FAILURE_MESSAGES[parsed.reason]}; the value was dropped.`
           );
           continue;

@@ -5,6 +5,7 @@
  * package.
  */
 
+import { readCsvDecimal, readDayFirstDate, type CsvDecimalMark } from '@alga-psa/core/csvValues';
 import { decimalTextToMinorUnits, isSupportedCurrency, MoneyInputError } from '@alga-psa/core/formatters';
 
 /** Spreadsheet exports vary the case and separators of source identifiers. */
@@ -32,6 +33,7 @@ export function toRfc3339Seconds(date: Date): string {
  *   file converts identically on every machine.
  * - ISO date-times with an explicit offset are converted to UTC.
  * - A bare `YYYY-MM-DD` becomes midnight UTC.
+ * - `DD.MM.YYYY[ HH:MM[:SS]]` is read the same way, always with the day first.
  *
  * Anything else returns `undefined`.
  */
@@ -65,12 +67,13 @@ export function normalizeTimestamp(raw: string): string | undefined {
   if (DATE_ONLY.test(value)) {
     return `${value}T00:00:00Z`;
   }
-  return undefined;
+  const dayFirst = readDayFirstDate(value);
+  return dayFirst ? `${dayFirst.includes('T') ? dayFirst : `${dayFirst}T00:00:00`}Z` : undefined;
 }
 
-/** Normalize a date-only value; only `YYYY-MM-DD` is accepted. */
+/** Normalize a date-only value; only `YYYY-MM-DD` and `DD.MM.YYYY` are accepted. */
 export function normalizeDateOnly(raw: string): string | undefined {
-  const value = raw.trim();
+  const value = readDayFirstDate(raw) ?? raw.trim();
   return DATE_ONLY.test(value) ? value : undefined;
 }
 
@@ -86,12 +89,17 @@ export function normalizeBooleanFlag(raw: string): number | undefined {
   return undefined;
 }
 
-export type MoneyParseFailure = 'currency' | 'negative' | 'precision' | 'invalid' | 'overflow';
+export type MoneyParseFailure = 'currency' | 'negative' | 'precision' | 'invalid' | 'overflow' | 'ambiguous';
 export type MoneyParseResult =
   | { ok: true; minor: number }
   | { ok: false; reason: MoneyParseFailure };
 
-const GROUPED_THOUSANDS = /^\d{1,3}(,\d{3})+(\.\d+)?$/;
+const GROUPED_THOUSANDS = /^[+-]?[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/;
+
+/** Drops the commas of `1,299.00`. Any other comma stays, so that `12,50` is refused instead of read as 1250. */
+export function ungroupThousands(text: string): string {
+  return GROUPED_THOUSANDS.test(text) ? text.replace(/,/g, '') : text;
+}
 
 /**
  * Convert a spreadsheet money cell (major-unit decimal text, e.g. `1299.00`)
@@ -99,13 +107,13 @@ const GROUPED_THOUSANDS = /^\d{1,3}(,\d{3})+(\.\d+)?$/;
  * (JPY has none, BHD has three). Delegates to the shared strict parser, so
  * negative, non-numeric and over-precise values are rejected rather than
  * rounded. The only leniency is `1,299.00`-style comma grouping; currency
- * symbols are never guessed at.
+ * symbols are never guessed at. In a file with decimal commas, `1.299` can
+ * mean either and is refused as `ambiguous`.
  */
-export function parseMoneyToMinorUnits(raw: string, currency: string): MoneyParseResult {
-  let text = raw.trim();
-  if (GROUPED_THOUSANDS.test(text)) {
-    text = text.replace(/,/g, '');
-  }
+export function parseMoneyToMinorUnits(raw: string, currency: string, decimalMark: CsvDecimalMark = 'point'): MoneyParseResult {
+  const number = readCsvDecimal(raw, decimalMark);
+  if (number.ok === false) return number;
+  const text = decimalMark === 'point' ? ungroupThousands(number.canonical) : number.canonical;
   try {
     const minor = decimalTextToMinorUnits(text, currency);
     if (minor === null) {

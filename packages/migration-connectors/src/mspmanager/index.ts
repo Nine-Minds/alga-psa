@@ -4,6 +4,7 @@ import { parseMoneyToMinorUnits } from '../csv/values';
 import type { AmpConnector, AmpConnectorDescriptor } from '../framework';
 import { AmpConnectorValidationError } from '../validationError';
 import {
+  fileFormatNotes,
   runConversion,
   normalizeBooleanFlag,
   normalizeDateOnly,
@@ -176,7 +177,8 @@ export const mspManagerODataConnector: AmpConnector = {
     for (const feed of selectedFeeds) {
       const file = files.get(feed.feed);
       if (!file) continue;
-      const prepared = await prepareFeed(feed, file, { users, contactsByEmail, contactNames, customers, defaultCurrency });
+      extraDiagnostics.push(...fileFormatNotes(file, file.label));
+      const prepared = await prepareFeed(feed, file, { users, contactsByEmail, contactNames, customers, defaultCurrency, decimalMark: file.format?.decimalMark });
       inputs.push({
         entityType: feed.entityType,
         label: file.label,
@@ -184,6 +186,7 @@ export const mspManagerODataConnector: AmpConnector = {
         rows: prepared.rows,
         mapping: prepared.mapping,
         defaultCurrency,
+        decimalMark: file.format?.decimalMark,
         extensionColumns: feed.entityType === 'organizations' ? CUSTOMER_EXTENSION_COLUMNS
           : feed.entityType === 'contracts' ? CONTRACT_EXTENSIONS : undefined,
         transformValue: transformMspManagerValue(file.label, extraDiagnostics, feed.entityType),
@@ -258,6 +261,7 @@ async function contactEmailIndex(contacts: FeedFile | undefined): Promise<Map<st
 
 interface FeedContext {
   defaultCurrency?: string;
+  decimalMark?: StreamingEntityRowsInput['decimalMark'];
   users: Map<string, UserIdentity>;
   contactsByEmail: Map<string, string | null>;
   contactNames: Map<string, string>;
@@ -393,7 +397,7 @@ function deriveRow(
   if (feed.entityType === 'contracts') {
     const active = normalizeBooleanFlag(row.IsActive ?? '');
     const currency = row.Currency?.trim().toUpperCase() || context.defaultCurrency;
-    const rate = row.HourlyRate && currency ? parseMoneyToMinorUnits(row.HourlyRate, currency) : null;
+    const rate = row.HourlyRate && currency ? parseMoneyToMinorUnits(row.HourlyRate, currency, context.decimalMark) : null;
     return {
       __status: active === undefined ? '' : active ? 'active' : 'inactive',
       ...(rate?.ok ? { rate_minor: String(rate.minor) } : {}),

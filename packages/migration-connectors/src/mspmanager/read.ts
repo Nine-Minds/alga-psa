@@ -47,7 +47,7 @@ export async function readFeedFile(
       return { label: candidate, headers: sheet.headers, rows: { async *[Symbol.asyncIterator]() { yield* sheet.rows; } } };
     }
     const sheet = await streamSpreadsheet(path);
-    return { label: candidate, ...canonicalizeSheet(sheet, expectedColumns) };
+    return { label: candidate, format: sheet.format, ...canonicalizeSheet(sheet, expectedColumns) };
   }
   return null;
 }

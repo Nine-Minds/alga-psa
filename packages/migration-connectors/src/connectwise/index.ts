@@ -6,10 +6,12 @@ import { AMP_FORMAT_SERIES, type AmpEntityType } from '@alga-psa/migration-spec'
 import type { AmpConnector, AmpConnectorDescriptor } from '../framework';
 import { AmpConnectorValidationError } from '../validationError';
 import {
+  fileFormatNotes,
   runConversion,
   streamSpreadsheet,
   normalizeDateOnly,
   normalizeTimestamp,
+  type CsvConversionDiagnostic,
   type CsvValueTransform,
   type StreamingEntityRowsInput,
 } from '../csv/index';
@@ -254,17 +256,20 @@ export const connectwisePsaCsvConnector: AmpConnector = {
     }
 
     const inputs: StreamingEntityRowsInput[] = [];
+    const notes: CsvConversionDiagnostic[] = [];
     for (const file of selectedFiles) {
       const path = join(inputDir, file.fileName);
       if (file.optional && !existsSync(path)) continue;
       const sheet = await streamSpreadsheet(path);
+      notes.push(...fileFormatNotes(sheet, file.fileName));
+      const decimalMark = sheet.format?.decimalMark;
       if (file.optional) {
         const mapping = Object.fromEntries(Object.entries(file.mapping).filter(([key]) => sheet.headers.includes(key)));
         const sourceId = Object.keys(mapping).find(column => mapping[column] === 'source_record_id');
         if (!sourceId) throw new Error(`${file.fileName} requires a source record ID column.`);
         const agreement = file.entityType === 'contracts';
         inputs.push({
-          label: file.fileName, entityType: file.entityType, mapping, defaultCurrency,
+          label: file.fileName, entityType: file.entityType, mapping, defaultCurrency, decimalMark,
           headers: agreement ? [...sheet.headers, 'rate_minor'] : sheet.headers,
           extensionColumns: agreement ? ['rate_minor', 'Rate', 'Dollar_Limit', 'Hour_Limit'] : ['Unit_Price'],
           transformValue: transformConnectWiseValue,
@@ -272,7 +277,7 @@ export const connectwisePsaCsvConnector: AmpConnector = {
             for await (const row of sheet.rows) {
               if (!row[sourceId]?.trim()) throw new Error(`${file.fileName} requires ${sourceId} for each record.`);
               const currency = row.Currency?.trim().toUpperCase() || defaultCurrency;
-              const rate = agreement && row.Rate && currency ? parseMoneyToMinorUnits(row.Rate, currency) : null;
+              const rate = agreement && row.Rate && currency ? parseMoneyToMinorUnits(row.Rate, currency, decimalMark) : null;
               yield rate?.ok ? { ...row, rate_minor: String(rate.minor) } : row;
             }
           } },
@@ -281,7 +286,7 @@ export const connectwisePsaCsvConnector: AmpConnector = {
           // Reopen the stream for the second projection so a large catalog stays bounded.
           const prices = await streamSpreadsheet(path);
           inputs.push({
-            label: file.fileName, entityType: 'catalog_prices', defaultCurrency,
+            label: file.fileName, entityType: 'catalog_prices', defaultCurrency, decimalMark,
             headers: ['id', 'product', 'kind', 'price', 'currency', 'name', 'sku'],
             mapping: { id: 'source_record_id', product: 'product_package_record_id', kind: 'item_kind',
               price: 'rate_minor', currency: 'currency', name: 'name', sku: 'sku' },
@@ -299,6 +304,7 @@ export const connectwisePsaCsvConnector: AmpConnector = {
       inputs.push({
         entityType: file.entityType,
         label: file.fileName,
+        decimalMark,
         transformValue: transformConnectWiseValue,
         ...withDuplicatedColumns(sheet, file),
       });
@@ -319,6 +325,7 @@ export const connectwisePsaCsvConnector: AmpConnector = {
       producerName: connectwisePsaCsvDescriptor.name,
       producerVersion: connectwisePsaCsvDescriptor.version,
       inputs,
+      extraDiagnostics: notes,
     });
 
     if (!result.valid) {

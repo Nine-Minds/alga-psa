@@ -3,6 +3,7 @@ export {
   convertSpreadsheetsToAmp,
   convertPriceBookSpreadsheet,
   extractMarketplaceRowsFromSpreadsheet,
+  fileFormatNotes,
   inspectSpreadsheet,
   runConversion,
 } from './convert';
@@ -16,7 +17,7 @@ export type {
 } from './convert';
 export { buildEntityRows, CLIENT_NAME_COLUMN, FULL_NAME_COLUMN } from './engine';
 export type { CsvConversionDiagnostic, CsvValueTransform, EntityRowsInput, StreamingEntityRowsInput } from './engine';
-export { parseSpreadsheet, streamSpreadsheet, parseXlsxSheets } from './parse';
+export { parseSpreadsheet, streamSpreadsheet, parseXlsxSheets, SpreadsheetReadError } from './parse';
 export type { ParsedSheet, StreamingSheet, ParsedWorksheet } from './parse';
 export {
   inferSpreadsheetMapping,
