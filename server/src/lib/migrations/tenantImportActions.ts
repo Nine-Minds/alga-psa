@@ -114,11 +114,12 @@ async function userNames(own: ReturnType<typeof tenantDb>, ids: Array<string | u
 }
 
 /** Start the import from the review that was on the screen. */
-export async function startTenantImport(migrationJobId: string, input: { fingerprint: string; acceptGaps: boolean }): Promise<TenantImportResult> {
+export async function startTenantImport(migrationJobId: string, input: { fingerprint: string; acceptGaps: boolean; acceptReplacements: boolean }): Promise<TenantImportResult> {
   return attempt(async () => {
     const { tenant, userId } = await session('manage');
     const { knex } = await createTenantKnex(tenant);
-    await admitTenantImport(knex, { tenant, userId, migrationJobId, fingerprint: String(input.fingerprint), acceptGaps: input.acceptGaps === true });
+    await admitTenantImport(knex, { tenant, userId, migrationJobId, fingerprint: String(input.fingerprint), acceptGaps: input.acceptGaps === true,
+      acceptReplacements: input.acceptReplacements === true });
     await schedulePreparation(tenant, userId, migrationJobId);
   });
 }

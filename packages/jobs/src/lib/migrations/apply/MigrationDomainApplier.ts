@@ -1,6 +1,7 @@
 import { nativeCreditProvenance } from '../workspaceCredit';
-import { billingProfileReference, clientBillingContact, restoredReversalReference, tenantBillingDefaultReferences, workspaceBillingPolicy } from '../workspaceBillingSupport';
-import { jsonReferenceDocuments, nativeJsonDocument } from '../workspaceJsonReferences';
+import { assetOrigin, assetOriginFields, billingProfileReference, clientBillingContact, restoredReversalReference, tenantBillingDefaultReferences, workspaceBillingPolicy } from '../workspaceBillingSupport';
+import { IMMUTABLE_ENTITIES, jsonReferenceDocuments, nativeJsonDocument } from '../workspaceJsonReferences';
+import { clientInvoiceLayout } from '../layoutChoices';
 import { reconcileTransfer, type ComparedRecord } from './reconcileTransfer';
 import { isAligned, restoreMatchedRoleGrants } from './seededRowMatching';
 import { notReconciled, requireTenantImporter } from '../tenantImportAdmission';
@@ -53,12 +54,16 @@ const TRANSFER_ONLY_DEFERRED: Readonly<Record<string, readonly string[]>> = {
   time_records: ['calendar_entry_package_record_id', 'interaction_package_record_id'],
 };
 
-const CORE_BILLING_REFERENCES = {
-  organizations: { table: 'clients', key: 'client_id', column: 'billing_contact_id', field: 'billing_contact_package_record_id', target: 'contacts', read: clientBillingContact },
-  locations: { table: 'client_locations', key: 'location_id', column: 'default_billing_profile_id', field: 'billing_profile_package_record_id', target: 'billing_profiles', read: billingProfileReference },
-  tickets: { table: 'tickets', key: 'ticket_id', column: 'billing_profile_id', field: 'billing_profile_package_record_id', target: 'billing_profiles', read: billingProfileReference },
-  assets: { table: 'assets', key: 'asset_id', column: 'billing_profile_id', field: 'billing_profile_package_record_id', target: 'billing_profiles', read: billingProfileReference },
-} as const;
+interface CoreReference { entity: 'organizations' | 'locations' | 'tickets' | 'assets'; table: string; key: string; column: string; field: string; target: AmpEntityType; read: (extension: unknown) => string | null }
+const CORE_BILLING_REFERENCES: readonly CoreReference[] = [
+  { entity: 'organizations', table: 'clients', key: 'client_id', column: 'billing_contact_id', field: 'billing_contact_package_record_id', target: 'contacts', read: clientBillingContact },
+  { entity: 'organizations', table: 'clients', key: 'client_id', column: 'invoice_template_id', field: 'invoice_layout_package_record_id', target: 'invoice_layouts', read: extension => clientInvoiceLayout(extension).layout },
+  { entity: 'locations', table: 'client_locations', key: 'location_id', column: 'default_billing_profile_id', field: 'billing_profile_package_record_id', target: 'billing_profiles', read: billingProfileReference },
+  { entity: 'tickets', table: 'tickets', key: 'ticket_id', column: 'billing_profile_id', field: 'billing_profile_package_record_id', target: 'billing_profiles', read: billingProfileReference },
+  { entity: 'assets', table: 'assets', key: 'asset_id', column: 'billing_profile_id', field: 'billing_profile_package_record_id', target: 'billing_profiles', read: billingProfileReference },
+  ...(Object.keys(assetOriginFields) as Array<keyof typeof assetOriginFields>).map((column): CoreReference =>
+    ({ entity: 'assets', table: 'assets', key: 'asset_id', column, ...assetOriginFields[column], read: extension => assetOrigin(extension, column) })),
+];
 
 export function deferredReferencesToApply(entity: AmpEntityType, transfer = false): Array<[string, WorkspaceField]> {
   return Object.entries(workspaceFields(entity)).filter(
@@ -505,7 +510,7 @@ export class MigrationDomainApplier {
     for (const entity of AMP_WORKSPACE_TABLES) {
       if (!context.targetPolicies?.transfer && (entity === 'people' || AMP_BILLING_TABLES.includes(entity))) continue;
       const deferred = deferredReferencesToApply(entity, Boolean(context.targetPolicies?.transfer));
-      const documents = context.targetPolicies?.transfer ? jsonReferenceDocuments(entity) : [];
+      const documents = context.targetPolicies?.transfer && !IMMUTABLE_ENTITIES.has(entity) ? jsonReferenceDocuments(entity) : [];
       if (!deferred.length && !documents.length) continue;
       const records = tenantDb(this.knex, this.tenant).table('migration_staged_records').where({ migration_job_id: context.migrationJobId, entity_type: entity });
       for await (const batch of stagedRecordBatches(records, APPLY_BATCH_SIZE)) {
@@ -562,11 +567,12 @@ export class MigrationDomainApplier {
   /**
    * Billing edges of core records, whose targets are written after them: a
    * client's nominated contact, which invoice delivery reads ahead of the
-   * client's billing email, and the profile a location, a ticket or an asset
-   * bills through.
+   * client's billing email, the client's own invoice layout, the profile a
+   * location, a ticket or an asset bills through, and what an asset came from.
    */
   private async finalizeCoreBillingReferences(context: ApplierContext): Promise<void> {
-    for (const [entity, edge] of Object.entries(CORE_BILLING_REFERENCES)) {
+    for (const edge of CORE_BILLING_REFERENCES) {
+      const { entity } = edge;
       const records = tenantDb(this.knex, this.tenant).table('migration_staged_records')
         .where({ migration_job_id: context.migrationJobId, entity_type: entity })
         .whereRaw("payload->>'extension_json' like ?", [`%"${edge.field}":"%`]);
@@ -577,7 +583,7 @@ export class MigrationDomainApplier {
           const reference = edge.read(payload.extension_json);
           if (!reference) continue;
           await withTransaction(this.knex, async trx => {
-            const id = await context.resolveReference(trx, entity as AmpEntityType, staged.package_record_id);
+            const id = await context.resolveReference(trx, entity, staged.package_record_id);
             const target = await context.resolveReference(trx, edge.target, reference);
             if (!id || !target) throw new Error(`Unapplied billing reference on ${entity}`);
             await tenantDb(trx, this.tenant).table(edge.table).where({ [edge.key]: id }).update({ [edge.column]: target });

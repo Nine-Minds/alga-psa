@@ -1,17 +1,11 @@
 {
   "importDialog": {
-    "errorCount_one": "Erro {{count}}:",
-    "errorCount_other": "Erros {{count}}:",
-    "warningCount_one": "Aviso {{count}}:",
-    "warningCount_other": "Avisos {{count}}:",
     "unmatchedPriorities_one": "Prioridade {{count}}",
     "unmatchedPriorities_other": "Prioridades {{count}}",
     "unmatchedStatuses_one": "Situação {{count}}",
     "unmatchedStatuses_other": "Status {{count}}",
     "unmatchedCategories_one": "Categoria {{count}}",
     "unmatchedCategories_other": "Categorias de {{count}}",
-    "skippedCount_one": "O ticket {{count}} foi ignorado.",
-    "skippedCount_other": "Os tickets {{count}} foram ignorados.",
     "importTickets_one": "Importar ticket {{count}}",
     "importTickets_other": "Importar tickets {{count}}",
     "unmatchedClients_one": "Cliente {{count}}",
@@ -30,20 +24,12 @@
     "ticketCount_other": "(tickets {{count}})",
     "skipDropped_one": "Ignorar (ticket {{count}} descartado)",
     "skipDropped_other": "Pular (tickets {{count}} descartados)",
-    "createdSuccess_one": "Ticket {{count}} criado com sucesso.",
-    "createdSuccess_other": "Tickets {{count}} criados com sucesso.",
     "rowLimitExceeded": "Limite de linhas excedido:",
     "rowLimitDescription": "Seu CSV possui linhas {{original}}, mas somente as primeiras linhas {{kept}} serão importadas. Divida seu arquivo em lotes menores para as linhas restantes.",
-    "createdSuccess_few": "Tickets {{count}} criados com sucesso.",
-    "createdSuccess_many": "Tickets {{count}} criados com sucesso.",
-    "errorCount_few": "Erros {{count}}:",
-    "errorCount_many": "Erros {{count}}:",
     "importTickets_few": "Importar tickets {{count}}",
     "importTickets_many": "Importar tickets {{count}}",
     "skipDropped_few": "Pular (tickets {{count}} descartados)",
     "skipDropped_many": "Pular (tickets {{count}} descartados)",
-    "skippedCount_few": "Os tickets {{count}} foram ignorados.",
-    "skippedCount_many": "Os tickets {{count}} foram ignorados.",
     "ticketCount_few": "(tickets {{count}})",
     "ticketCount_many": "(tickets {{count}})",
     "unmatchedAgents_few": "Agentes {{count}}",
@@ -64,15 +50,13 @@
     "unmatchedTeams_many": "Equipes {{count}}",
     "unmatchedValuesIntro_few": "Os valores {{count}} do seu CSV não puderam ser correspondidos automaticamente.",
     "unmatchedValuesIntro_many": "Os valores {{count}} do seu CSV não puderam ser correspondidos automaticamente.",
-    "warningCount_few": "Avisos {{count}}:",
-    "warningCount_many": "Avisos {{count}}:",
     "title": "Importar tickets",
     "errors": {
       "readCsv": "Erro ao ler o arquivo CSV",
       "selectDefaultBoard": "Selecione um quadro padrão",
       "requiredFieldNotMapped": "O campo obrigatório \"{{field}}\" não está mapeado",
       "processCsv": "Erro ao processar os dados do CSV",
-      "importTickets": "Erro ao importar tickets"
+      "rowTooLarge": "Esta linha é longa demais para ser importada. Encurte a descrição."
     },
     "unnamedBoard": "Quadro sem nome",
     "boardOptionDefault": "{{board}} (padrão)",
@@ -181,20 +165,14 @@
           "ymdDot": "Ano.mês.dia",
           "dmyDot": "Dia.mês.ano"
         }
-      }
+      },
+      "createNotPermitted": "Sem permissão para criar",
+      "tooManyNewNames": "Um arquivo pode criar no máximo {{max}} novos status, {{max}} novas prioridades e {{max}} novas categorias. Associe alguns deles a valores existentes ou verifique se as colunas certas estão associadas."
     },
-    "importing": {
-      "title": "Importando tickets...",
-      "help": "Isso pode levar algum tempo em importações grandes."
-    },
-    "complete": {
-      "heading": "Importação concluída",
-      "ticketNumbers": "Números dos tickets:",
-      "andMore": "... e mais {{count}}",
-      "failedHeading": "Falha na importação",
-      "noneCreated": "Nenhum ticket foi criado.",
-      "allSkipped_one": "{{count}} ticket foi ignorado devido a erros.",
-      "allSkipped_other": "Todos os {{count}} tickets foram ignorados devido a erros."
+    "rowCreated": "Ticket {{number}} criado",
+    "repeatedFile": {
+      "title": "Este parece ser o último arquivo que você importou",
+      "help": "Ele tem o mesmo nome e o mesmo número de tickets. Entendo que todos os tickets serão criados novamente."
     }
   },
   "title": "Tickets de suporte",
@@ -1948,16 +1926,28 @@
     },
     "import": {
       "saveRowFailed": "Não foi possível salvar esta linha de importação. Verifique os campos obrigatórios e as referências mapeadas.",
-      "teamLeadMissingRow": "Linha {{row}}: a equipa \"{{team}}\" não tem um responsável",
-      "rowCreateFailed": "Linha {{row}}: não foi possível criar o ticket \"{{title}}\": {{reason}}",
       "invalidValue": "Um dos valores de ticket importados é inválido. Atualize os dados de referência e tente novamente.",
       "conflict": "Um registro de importação de tickets conflita com um registro existente. Revise clientes, contatos, status, prioridades, categorias ou tags duplicados.",
       "referenceMissing": "Um cliente, contato, quadro, status, prioridade, categoria, equipe ou usuário referenciado não foi encontrado. Atualize os dados de referência e tente novamente.",
-      "missingValue": "Falta um valor de importação obrigatório.",
       "missingValueNamed": "Falta um valor de importação obrigatório: {{field}}.",
       "invalidForField": "Um dos valores importados é inválido para este campo.",
-      "boardFieldRow": "Linha {{row}}: não é possível importar \"{{title}}\" — {{reason}}",
-      "noBoardPriorityRow": "Linha {{row}}: não é possível importar \"{{title}}\" — nenhuma prioridade corresponde ao quadro de destino"
+      "titleMissing": "O título é obrigatório",
+      "clientMissing": "O cliente é obrigatório",
+      "clientAmbiguous": "Vários clientes se chamam {{name}} com maiúsculas e minúsculas diferentes",
+      "clientInactive": "O cliente {{name}} está inativo. Reative-o ou associe estas linhas a outro cliente.",
+      "clientMerged": "O cliente {{name}} foi mesclado em {{target}}, por isso o ticket foi registrado em {{target}}.",
+      "contactCleared": "O contato pertence a outro cliente, por isso o ticket foi importado sem ele.",
+      "statusNotOnBoard": "O status selecionado não pertence ao quadro desta importação",
+      "noStatuses": "O quadro desta importação não tem status de ticket. Adicione primeiro um ao quadro.",
+      "noClosedStatus": "Este ticket está fechado, mas o quadro desta importação não tem um status fechado. Adicione um ao quadro ou escolha outro quadro.",
+      "noBoardPriority": "Nenhuma prioridade corresponde ao quadro desta importação",
+      "teamLeadMissing": "A equipe \"{{team}}\" não tem um responsável",
+      "nameNotConfirmed": "\"{{name}}\" não existe e a sua criação não foi confirmada",
+      "createNotPermitted": "Você não tem permissão para criar \"{{name}}\". A linha não foi importada.",
+      "priorityOnItilBoard": "A prioridade \"{{name}}\" não pode ser criada em um quadro que usa prioridades ITIL",
+      "categoryOnItilBoard": "A categoria \"{{name}}\" não pode ser criada em um quadro que usa as categorias ITIL padrão",
+      "closedBeforeEntered": "A data de fechamento é anterior à data de criação.",
+      "dateInFuture": "A data de criação ou a data de fechamento está no futuro."
     },
     "checklist": {
       "invalidReference": "O item da lista de verificação, o modelo ou a regra selecionados são inválidos. Atualize a página e tente novamente.",

@@ -466,6 +466,7 @@
     "toast": {
       "created": "Die uitvoerbondel vir rekeningkundige data is geskep.",
       "executing": "Die bondel word nou verwerk.",
+      "copiesOmitted": "Die afskrifveld op die QuickBooks-fakture is vol. Nie bygevoeg nie: {{emails}}",
       "loadBatchesError": "Die uitvoerbondels vir rekeningkundige data kon nie gelaai word nie.",
       "loadDetailError": "Die besonderhede van die bondel kon nie gelaai word nie.",
       "createError": "Die uitvoerbondel kon nie geskep word nie.",

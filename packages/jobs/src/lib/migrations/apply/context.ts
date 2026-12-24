@@ -46,6 +46,23 @@ export class ApplierContext {
     return tenantImportScope(this.targetPolicies)?.admittedBy;
   }
 
+  private replacedRows: Map<string, string> | undefined;
+
+  /** The row here that this packaged product, vendor or stock location replaces, when the admin agreed to it. */
+  replacedRow(entity: string, packageRecordId: string): string | undefined {
+    this.replacedRows ??= new Map(tenantImportScope(this.targetPolicies)?.replaces?.records.map(row => [`${row.entity}:${row.packageRecordId}`, row.id]));
+    return this.replacedRows.get(`${entity}:${packageRecordId}`);
+  }
+
+  private codeLosers: Set<string> | undefined;
+
+  /** Whether a product here may lose a code to a packaged one: it is replaced itself, or the admin agreed to this. */
+  mayLoseCode(serviceId: string): boolean {
+    const { records = [], codes = [] } = tenantImportScope(this.targetPolicies)?.replaces ?? {};
+    this.codeLosers ??= new Set([...records, ...codes].map(row => row.id));
+    return this.codeLosers.has(serviceId);
+  }
+
   /** Whether a tenant admin's import found this row in the tenant when it started. */
   async wasThereBefore(trx: Knex, table: string, id: string): Promise<boolean> {
     if (!this.admittedBy) return false;

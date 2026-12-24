@@ -1295,6 +1295,24 @@
       "pdfTransferProhibited": "AlgaPay delegated delivery cannot attach the invoice PDF because PDF sharing consent or the pdf_transfer capability is disabled.",
       "contactSharingProhibited": "AlgaPay delegated delivery requires recipient contact sharing consent before sending.",
       "communicationOwnerConflict": "This invoice communication is already owned by another delivery channel and cannot switch owners."
+    },
+    "copies": {
+      "label": "Copies",
+      "remove": "Do not send a copy to {{name}}",
+      "addLabel": "Add address for this send",
+      "add": "Add",
+      "full": "You can add up to {{limit}} addresses to one invoice.",
+      "invalidEmail": "Enter a valid email address.",
+      "alreadyAdded": "{{email}} already gets this invoice.",
+      "algaPayNote": "Copies are not sent when AlgaPay delivers the invoice.",
+      "skipped": {
+        "inactiveContact": "inactive contact",
+        "invalidEmail": "no valid email",
+        "contactNotOnClient": "no longer with this client",
+        "addressRemoved": "address removed from contact",
+        "sameAsTo": "already the main recipient",
+        "duplicate": "already in the list"
+      }
     }
   },
   "generateTab": {
@@ -3209,6 +3227,10 @@
       "integrationOwned": "This payment came from {{provider}} payment {{reference}}. Delete or edit it in {{provider}} and the next sync will reverse it here.",
       "remoteMutateRequired": "Permission denied: reversing a synced payment in AlgaPSA only requires the accounting remote-mutate permission.",
       "reverseFailed": "Failed to reverse the payment. Please try again."
+    },
+    "copies": {
+      "limit": "You can add up to {{limit}} addresses to one invoice.",
+      "invalidEmail": "\"{{email}}\" is not a valid email address."
     }
   },
   "periodTotal": {

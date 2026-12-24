@@ -138,9 +138,6 @@
     "quote_decision_notification_deliveries",
     "usage_period_total_requests"
   ],
-  "Declared with the product catalog": [
-    "vendor_products"
-  ],
   "Personal display preferences": [
     "canned_response_favorites",
     "client_portal_notice_dismissals",

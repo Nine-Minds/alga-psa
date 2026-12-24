@@ -12,6 +12,7 @@ import {
   resolveEffectiveBillingIdentity,
   type EffectiveBillingIdentity,
 } from '@alga-psa/shared/billingClients/billingProfileSettings';
+import { removeInvoiceCopyRecipientsForProfile } from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
 import type { PaymentTerm } from '@alga-psa/shared/billingClients/paymentTermRules';
 import { listPaymentTerms, findPaymentTerm, resolveTenantDefaultPaymentTerms } from '@alga-psa/shared/billingClients/tenantPaymentTerms';
 import { listPaymentMethods } from '@alga-psa/shared/billingClients/billingProfilePayments';
@@ -405,6 +406,7 @@ export const deleteClientBillingProfile = withAuth(async (
         );
       }
 
+      await removeInvoiceCopyRecipientsForProfile(trx, tenant, input.billingProfileId);
       await db
         .table('client_billing_profiles')
         .where({ billing_profile_id: input.billingProfileId })
@@ -591,6 +593,8 @@ export interface ClientBillingProfileSettingsInput {
   payment_terms?: string | null;
   /** One of PREFERRED_PAYMENT_METHODS; null inherits the client's method. */
   preferred_payment_method?: string | null;
+  /** True: invoices on this profile carry no copies, not even the client's list. */
+  no_invoice_copies?: boolean;
 }
 
 const SETTINGS_FIELDS: Array<keyof ClientBillingProfileSettingsInput> = [
@@ -609,6 +613,7 @@ const SETTINGS_FIELDS: Array<keyof ClientBillingProfileSettingsInput> = [
   'billing_cycle',
   'payment_terms',
   'preferred_payment_method',
+  'no_invoice_copies',
 ];
 
 /** The client-level values a profile falls back to for its select fields. */
@@ -763,6 +768,9 @@ export const updateClientBillingProfileSettings = withAuth(async (
       // bills_separately is the phase-2 gate and is never nullable.
       if ('bills_separately' in update) {
         update.bills_separately = Boolean(update.bills_separately);
+      }
+      if ('no_invoice_copies' in update) {
+        update.no_invoice_copies = Boolean(update.no_invoice_copies);
       }
 
       update.updated_by = user.user_id;
