@@ -1,4 +1,5 @@
 import { isOfflinePaymentMethod } from '@alga-psa/shared/billingClients/paymentPreferences';
+import { isNumberPendingExternal } from '../../services/accountingSync/invoiceNumberSource';
 
 export interface InvoiceLinkEligibilityFields {
   invoice_id: string;
@@ -50,17 +51,10 @@ export function isInvoiceLinkEligible(
 
   if (invoice.invoice_type === 'credit_note') return false;
 
-  if (isInvoiceNumberPending(invoice)) return false;
+  if (isNumberPendingExternal(invoice)) return false;
 
   const amountDue = Number(invoice.total_amount ?? 0) - Number(invoice.credit_applied ?? 0);
   if (!Number.isFinite(amountDue) || amountDue <= 0) return false;
 
   return true;
-}
-
-/** The invoice is waiting for its number from the accounting system. */
-export function isInvoiceNumberPending(
-  invoice: Pick<InvoiceLinkEligibilityFields, 'invoice_number_source'> | null | undefined,
-): boolean {
-  return invoice?.invoice_number_source === 'pending_external';
 }

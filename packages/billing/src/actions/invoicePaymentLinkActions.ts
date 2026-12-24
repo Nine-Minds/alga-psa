@@ -6,7 +6,7 @@ import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { permissionError } from '@alga-psa/ui/lib/errorHandling';
 import { isInvoiceLinkEligible } from './invoiceEmailLinkContext';
-import { isInvoiceNumberPending } from '../lib/payments/invoiceLinkEligibility';
+import { isNumberPendingExternal } from '../services/accountingSync/invoiceNumberSource';
 import { buildDurablePaymentUrl } from '../lib/payments/invoicePaymentUrls';
 import { getPaymentService } from './paymentActions';
 import { resolveInvoiceCollectionOwner } from '../services/invoiceCollectionOwner';
@@ -108,7 +108,7 @@ export const getInvoicePaymentLinkAction = withAuth(async (
     if (status === 'paid') return refuse('invoice-paid');
     if (invoice.invoice_type === 'credit_note') return refuse('credit-note');
     if (status === 'draft' || !invoice.finalized_at) return refuse('invoice-not-finalized');
-    if (isInvoiceNumberPending(eligibilityFields)) return refuse('invoice-number-pending');
+    if (isNumberPendingExternal(eligibilityFields)) return refuse('invoice-number-pending');
     return refuse('nothing-due');
   }
   try {
@@ -204,7 +204,7 @@ export const retryAlgaPayInvoicePaymentLinkAction = withAuth(async (
     if (status === 'paid') return refuse('invoice-paid');
     if (invoice.invoice_type === 'credit_note') return refuse('credit-note');
     if (status === 'draft' || !invoice.finalized_at) return refuse('invoice-not-finalized');
-    if (isInvoiceNumberPending(eligibilityFields)) return refuse('invoice-number-pending');
+    if (isNumberPendingExternal(eligibilityFields)) return refuse('invoice-number-pending');
     return refuse('nothing-due');
   }
 
