@@ -480,6 +480,7 @@
       "serviceRequired": "Selezionare un servizio prima di salvare questo inserimento ore.",
       "operationalNoBilling": "Il tempo viene registrato senza servizio né dati di fatturazione. Aggiornare la pagina e riprovare.",
       "alreadyInvoiced": "Questo inserimento ore è già stato fatturato e non può essere modificato.",
+      "notEditable": "Questa voce è già stata inviata o approvata e non è stata rimandata per modifiche, quindi non può essere modificata.",
       "workItemTypeUnsupported": "Il tipo di elemento di lavoro selezionato non è supportato per gli inserimenti ore.",
       "bucketUpdateFailed": "Impossibile aggiornare il consumo del pacchetto ore per questo inserimento ore. Aggiornare la pagina e riprovare.",
       "wrongTimeSheet": "Questo inserimento ore non appartiene al foglio ore selezionato.",

@@ -60,11 +60,18 @@ export function timeSheetActionErrorFrom(error: unknown): TimeSheetActionError |
     if (message.includes('Time sheet not found') || message.includes('Time sheet with id')) {
       return actionError('Time sheet not found. It may have been deleted. Please refresh and try again.', 'msp/time-entry:errors.timeSheet.notFoundRefresh');
     }
+    // The sheet is open (draft or changes requested) but this entry is not: it was submitted or
+    // approved and not sent back. Saying the sheet is locked would contradict what the user sees.
+    if (message.includes('Time entry is not editable')) {
+      return actionError(
+        'This entry was already submitted or approved and has not been sent back for changes, so it cannot be changed.',
+        'msp/time-entry:errors.timeEntry.notEditable',
+      );
+    }
     if (
       message.includes('Time sheet is not editable') ||
       message.includes('Original time sheet is not editable') ||
-      message.includes('Cannot delete approved time entries') ||
-      message.includes('Time entry is not editable')
+      message.includes('Cannot delete approved time entries')
     ) {
       return actionError(
         'This time sheet is locked. Choose a draft sheet or a sheet with changes requested.',

@@ -480,6 +480,7 @@
       "serviceRequired": "Select a service before saving this time entry.",
       "operationalNoBilling": "Your time is recorded without a service or billing details. Please refresh the page and try again.",
       "alreadyInvoiced": "This time entry has already been invoiced and cannot be changed.",
+      "notEditable": "This entry was already submitted or approved and has not been sent back for changes, so it cannot be changed.",
       "workItemTypeUnsupported": "The selected work item type is not supported for time entries.",
       "bucketUpdateFailed": "Unable to update bucket usage for this time entry. Please refresh and try again.",
       "wrongTimeSheet": "This time entry does not belong to the selected time sheet.",

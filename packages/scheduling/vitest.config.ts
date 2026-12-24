@@ -39,6 +39,7 @@ export default defineConfig({
       'tests/newWorkItemTimeEntry.test.tsx',
       'tests/stopwatchProvider.test.tsx',
       'tests/timeEntryDialog.saveLifecycle.test.tsx',
+      'tests/timeSheetClient.lockedEntryMessage.test.tsx',
       'tests/timeEntryDialog.operationalMode.test.tsx',
       'tests/timeEntryEditForm.operationalMode.test.tsx',
       'tests/commentTimeLogFields.test.tsx',
@@ -59,6 +60,7 @@ export default defineConfig({
       { find: /^@alga-psa\/reference-data\/(.*)$/, replacement: path.resolve(__dirname, '../reference-data/src/$1') },
       // Lets component tests vi.mock the same specifier the components import.
       { find: /^@alga-psa\/scheduling\/actions$/, replacement: path.resolve(__dirname, 'src/actions/index.ts') },
+      { find: /^@alga-psa\/scheduling\/actions\/(.*)$/, replacement: path.resolve(__dirname, 'src/actions/$1') },
       // EntryPopup/ScheduleCalendar self-import deep component paths the
       // package's exports map does not publish; resolve those from source.
       { find: /^@alga-psa\/scheduling\/components\/(.*)$/, replacement: path.resolve(__dirname, 'src/components/$1') },

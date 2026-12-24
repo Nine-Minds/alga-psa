@@ -480,6 +480,7 @@
       "serviceRequired": "Välj en tjänst innan du sparar den här tidposten.",
       "operationalNoBilling": "Din tid registreras utan tjänst eller faktureringsuppgifter. Ladda om sidan och försök igen.",
       "alreadyInvoiced": "Den här tidposten har redan fakturerats och kan inte ändras.",
+      "notEditable": "Den här posten har redan skickats in eller godkänts och har inte skickats tillbaka för ändringar, så den kan inte ändras.",
       "workItemTypeUnsupported": "Den valda arbetsposttypen stöds inte för tidposter.",
       "bucketUpdateFailed": "Det gick inte att uppdatera timpottens förbrukning för den här tidposten. Ladda om sidan och försök igen.",
       "wrongTimeSheet": "Den här tidposten tillhör inte den valda tidrapporten.",

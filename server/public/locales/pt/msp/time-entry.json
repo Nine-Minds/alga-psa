@@ -480,6 +480,7 @@
       "serviceRequired": "Selecione um serviço antes de salvar este lançamento de horas.",
       "operationalNoBilling": "Seu tempo é registrado sem serviço nem dados de faturamento. Atualize a página e tente novamente.",
       "alreadyInvoiced": "Este lançamento de horas já foi faturado e não pode ser alterado.",
+      "notEditable": "Esta entrada já foi enviada ou aprovada e não foi devolvida para alterações, por isso não pode ser alterada.",
       "workItemTypeUnsupported": "O tipo de item de trabalho selecionado não é compatível com lançamentos de horas.",
       "bucketUpdateFailed": "Não é possível atualizar o consumo do banco de horas para este lançamento de horas. Atualize a página e tente novamente.",
       "wrongTimeSheet": "Este lançamento de horas não pertence à planilha de horas selecionada.",

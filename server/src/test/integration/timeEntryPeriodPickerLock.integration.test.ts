@@ -563,8 +563,11 @@ describe('time entry period selection against the real database', () => {
       notes: 'unreviewed changed content',
     });
 
-    // Main maps the editable-state refusals to one user-facing locked-sheet message.
-    expect(result.actionError).toContain('This time sheet is locked');
+    // The sheet is open for changes; only this approved entry is locked. Say so, not that the sheet is locked.
+    expect(result).toEqual({
+      actionError: 'This entry was already submitted or approved and has not been sent back for changes, so it cannot be changed.',
+      messageKey: 'msp/time-entry:errors.timeEntry.notEditable',
+    });
     expect(await sheetWriteSnapshot(tenantId, sheetId)).toEqual(before);
     expect(await totalBucketMinutes(tenantId, client.clientId, client.pool.bucketId)).toBe(bucketBefore);
   });

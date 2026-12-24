@@ -480,6 +480,7 @@
       "serviceRequired": "Wählen Sie einen Dienst aus, bevor Sie diesen Zeiteintrag speichern.",
       "operationalNoBilling": "Ihre Zeit wird ohne Dienst und ohne Abrechnungsdaten erfasst. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "alreadyInvoiced": "Dieser Zeiteintrag wurde bereits abgerechnet und kann nicht geändert werden.",
+      "notEditable": "Dieser Eintrag wurde bereits eingereicht oder genehmigt und nicht zur Überarbeitung zurückgegeben, daher kann er nicht geändert werden.",
       "workItemTypeUnsupported": "Der ausgewählte Arbeitselementtyp wird für Zeiteinträge nicht unterstützt.",
       "bucketUpdateFailed": "Der Verbrauch des Stundenkontingents kann für diesen Zeiteintrag nicht aktualisiert werden. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "wrongTimeSheet": "Dieser Zeiteintrag gehört nicht zum ausgewählten Stundenzettel.",

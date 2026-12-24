@@ -480,6 +480,7 @@
       "serviceRequired": "Sélectionnez un service avant d’enregistrer cette entrée de temps.",
       "operationalNoBilling": "Votre temps est enregistré sans service ni données de facturation. Veuillez actualiser la page et réessayer.",
       "alreadyInvoiced": "Cette entrée de temps a déjà été facturée et ne peut pas être modifiée.",
+      "notEditable": "Cette entrée a déjà été soumise ou approuvée et n'a pas été renvoyée pour modification ; elle ne peut donc pas être modifiée.",
       "workItemTypeUnsupported": "Le type d’élément de travail sélectionné n’est pas pris en charge pour les entrées de temps.",
       "bucketUpdateFailed": "Impossible de mettre à jour la consommation du forfait d’heures pour cette entrée de temps. Veuillez actualiser la page et réessayer.",
       "wrongTimeSheet": "Cette entrée de temps n’appartient pas à la feuille de temps sélectionnée.",

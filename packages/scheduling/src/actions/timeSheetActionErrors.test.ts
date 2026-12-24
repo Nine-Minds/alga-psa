@@ -30,6 +30,18 @@ describe('timeSheetActionErrorFrom', () => {
     });
   });
 
+  it('says a locked entry is locked, not its open sheet', () => {
+    expect(timeSheetActionErrorFrom(new Error('Validation failed: Time entry is not editable'))).toEqual({
+      actionError: 'This entry was already submitted or approved and has not been sent back for changes, so it cannot be changed.',
+      messageKey: 'msp/time-entry:errors.timeEntry.notEditable',
+    });
+    // A genuinely locked sheet keeps the sheet-level message.
+    expect(timeSheetActionErrorFrom(new Error('Validation failed: Time sheet is not editable'))).toEqual({
+      actionError: 'This time sheet is locked. Choose a draft sheet or a sheet with changes requested.',
+      messageKey: 'msp/time-entry:errors.timeSheet.notEditable',
+    });
+  });
+
   it('leaves unexpected failures unhandled', () => {
     expect(timeSheetActionErrorFrom(new Error('database connection lost'))).toBeNull();
   });

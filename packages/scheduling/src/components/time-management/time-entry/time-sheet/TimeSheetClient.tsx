@@ -16,6 +16,7 @@ import { saveTimeEntry, fetchOrCreateTimeSheet } from '@alga-psa/scheduling/acti
 import { fetchEligibleTimeEntrySubjects } from '@alga-psa/scheduling/actions/timeEntryDelegationActions';
 import { fetchTimeSheet, reverseTimeSheetApproval } from '@alga-psa/scheduling/actions/timeSheetActions';
 import { TimeSheet } from './TimeSheet';
+import { TimeEntrySaveRejectedError } from '../../../../lib/timeEntrySaveAdapter';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { toast } from 'react-hot-toast';
 import {
@@ -94,7 +95,9 @@ export default function TimeSheetClient({
       timeEntry.user_id = timeSheet.user_id;
       const savedTimeEntry = await saveTimeEntry(timeEntry);
       if (isActionMessageError(savedTimeEntry) || isActionPermissionError(savedTimeEntry)) {
-        throw new Error(getErrorMessage(savedTimeEntry));
+        // A returned refusal already says what to do (locked entry, locked sheet); the
+        // dialog shows its message instead of a generic "try again".
+        throw new TimeEntrySaveRejectedError(getErrorMessage(savedTimeEntry));
       }
       console.log('Time entry saved successfully:', savedTimeEntry);
 

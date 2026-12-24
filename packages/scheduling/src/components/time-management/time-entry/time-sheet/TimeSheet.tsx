@@ -12,6 +12,7 @@ import {
 } from '@alga-psa/types';
 import { IExtendedWorkItem } from '@alga-psa/types';
 import TimeEntryDialog from './TimeEntryDialog';
+import { TimeEntrySaveRejectedError } from '../../../../lib/timeEntrySaveAdapter';
 import { AddWorkItemDialog } from './AddWorkItemDialog';
 import { fetchTimeEntriesForTimeSheet, fetchWorkItemsForTimeSheet, submitTimeSheet, deleteWorkItem } from '../../../../actions/timeEntryActions';
 import { updateScheduleEntry } from '@alga-psa/scheduling/actions';
@@ -727,29 +728,41 @@ export function TimeSheet({
         }
     }, [activeQuickAdd, groupedTimeEntries, handleQuickAddTimeEntry]);
 
+    // Saves and refreshes without any toast. The entry dialog reports success and failure itself,
+    // so it gets this directly; toasting here as well showed every outcome twice.
+    const persistTimeEntry = async (timeEntry: Omit<ITimeEntry, 'approval_status'>) => {
+        // Ensure timeEntry has all required fields
+        const completeTimeEntry = {
+            ...timeEntry,
+            time_sheet_id: timeSheet.id,
+            user_id: timeSheet.user_id,
+            created_at: timeEntry.created_at || formatISO(new Date()),
+            updated_at: formatISO(new Date())
+        };
+
+        // Save the time entry and get the response
+        await onSaveTimeEntry(completeTimeEntry);
+
+        await refreshTimeSheetData();
+
+        if (localWorkItems.length > 0) {
+            setLocalWorkItems([]);
+        }
+    };
+
+    /** Quick-add path: no dialog to report the outcome, so this one toasts. */
     const handleSaveTimeEntry = async (timeEntry: Omit<ITimeEntry, 'approval_status'>) => {
         try {
-            // Ensure timeEntry has all required fields
-            const completeTimeEntry = {
-                ...timeEntry,
-                time_sheet_id: timeSheet.id,
-                user_id: timeSheet.user_id,
-                created_at: timeEntry.created_at || formatISO(new Date()),
-                updated_at: formatISO(new Date())
-            };
-
-            // Save the time entry and get the response
-            await onSaveTimeEntry(completeTimeEntry);
-
-            await refreshTimeSheetData();
-
-            if (localWorkItems.length > 0) {
-                setLocalWorkItems([]);
-            }
-
+            await persistTimeEntry(timeEntry);
             toast.success(t('messages.entrySavedSuccess'));
         } catch (error) {
-            handleError(error, t('messages.saveEntryFailed', { defaultValue: 'Failed to save time entry' }));
+            // A server refusal already says what to do; only unexpected failures get the generic text.
+            handleError(
+                error,
+                error instanceof TimeEntrySaveRejectedError
+                    ? undefined
+                    : t('messages.saveEntryFailed', { defaultValue: 'Failed to save time entry' }),
+            );
             throw error;
         }
     };
@@ -1093,7 +1106,7 @@ export function TimeSheet({
                     id="time-entry-dialog"
                     isOpen={true}
                     onClose={() => setInteractionState({ type: 'idle' })}
-                    onSave={handleSaveTimeEntry}
+                    onSave={persistTimeEntry}
                     workItem={selectedCell.workItem}
                     date={parseLocalDate(selectedCell.date)}
                     existingEntries={selectedCell.entries.map((entry): ITimeEntryWithWorkItem => ({

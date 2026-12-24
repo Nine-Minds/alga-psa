@@ -480,6 +480,7 @@
       "serviceRequired": "Wybierz usługę przed zapisaniem tego wpisu czasu.",
       "operationalNoBilling": "Twój czas jest rejestrowany bez usługi i danych rozliczeniowych. Odśwież stronę i spróbuj ponownie.",
       "alreadyInvoiced": "Ten wpis czasu został już rozliczony i nie można go zmienić.",
+      "notEditable": "Ten wpis został już przesłany lub zatwierdzony i nie został odesłany do poprawy, więc nie można go zmienić.",
       "workItemTypeUnsupported": "Wybrany typ elementu pracy nie jest obsługiwany we wpisach czasu.",
       "bucketUpdateFailed": "Nie można zaktualizować zużycia pakietu godzin dla tego wpisu czasu. Odśwież stronę i spróbuj ponownie.",
       "wrongTimeSheet": "Ten wpis czasu nie należy do wybranego arkusza czasu pracy.",
