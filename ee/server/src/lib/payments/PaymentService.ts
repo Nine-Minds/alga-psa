@@ -541,16 +541,23 @@ export class PaymentService {
       return intent;
     };
     let journaledMatch: Stripe.Checkout.Session | undefined;
+    let matchWithReceiptFailure: { sessionId: string; intent: string; paymentStatus: string } | undefined;
     const observeMatch = async (session: Stripe.Checkout.Session) => {
       const intent = checkoutIntent(session);
       if (!intent) return;
       // Commit while the parent lookup still owns its receipt. A subsequent
       // page failure rolls back that lookup but cannot roll back this evidence.
-      const saved = await this.recordCheckoutObservation(creation, async () => ({
-        result: true, sessionId: session.id, intent, paymentStatus: session.payment_status,
-      }), { creation });
-      if (!saved) throw new Error('Stripe Checkout creation claim changed during lookup');
-      journaledMatch = session;
+      const evidence = { sessionId: session.id, intent, paymentStatus: session.payment_status };
+      try {
+        const saved = await this.recordCheckoutObservation(creation, async () => ({
+          ...evidence, result: true,
+        }), { creation });
+        if (!saved) throw new Error('Stripe Checkout creation claim changed during lookup');
+        journaledMatch = session;
+      } catch (error) {
+        matchWithReceiptFailure = evidence;
+        throw error;
+      }
     };
     const lookup = async () => {
       let session: Stripe.Checkout.Session | null;
@@ -583,7 +590,15 @@ export class PaymentService {
     const observed = creditProtected
       ? await this.recordCheckoutObservation<Awaited<ReturnType<typeof lookup>> | null>(creation, async () => {
         if (!await claim.clone().first('link_id')) return { result: null };
-        const result = await lookup();
+        let result: Awaited<ReturnType<typeof lookup>>;
+        try {
+          result = await lookup();
+        } catch (error) {
+          if (!matchWithReceiptFailure) throw error;
+          // Pagination stopped with a verified payment. Reuse the owned receipt
+          // (and its guarded link fallback) before propagating the journal error.
+          return { ...matchWithReceiptFailure, result: { failure: { error } } };
+        }
         if (result.failure) return { result };
         if (result.intent) await this.readCheckoutCreationIntent(creation, result.session?.id, result.intent);
         const alreadyRecorded = recorded && recorded.session_id === result.session?.id &&

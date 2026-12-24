@@ -587,6 +587,8 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     'creation interrupted lookup then canceled', 'creation interrupted lookup then paid',
     'creation interrupted lookup then fully paid',
     'creation failed receipt promotion then paid', 'creation failed receipt promotion then fully paid',
+    'creation failed nested receipt insert then canceled', 'creation failed nested receipt insert then paid',
+    'creation failed nested receipt insert then fully paid', 'creation failed nested receipt insert and parent promotion then paid',
     'signed unpaid expiration lookup then canceled', 'signed unpaid expiration lookup then paid',
     'signed unpaid expiration lookup then fully paid', 'signed expiration interrupted before provider lookup',
     'signed expiration interrupted at legacy receipt ownership', 'signed expiration interrupted at tenant receipt ownership',
@@ -609,7 +611,9 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     const legacyStatus = scenario.startsWith('legacy status first');
     const legacyLookup = scenario.startsWith('legacy interrupted webhook lookup');
     const creationPromotion = scenario.startsWith('creation failed receipt promotion');
-    const creationLookup = creationPromotion || scenario.startsWith('creation interrupted lookup');
+    const nestedInsertFailure = scenario.startsWith('creation failed nested receipt insert');
+    const parentPromotionFailure = nestedInsertFailure && scenario.includes('parent promotion');
+    const creationLookup = creationPromotion || nestedInsertFailure || scenario.startsWith('creation interrupted lookup');
     const interruptedSignedRead = scenario.startsWith('signed expiration interrupted');
     const secondLookupPayment = scenario.includes('second lookup');
     const signedLookup = scenario.startsWith('signed unpaid expiration lookup');
@@ -944,7 +948,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
           }
         } else if (legacyStatus || legacyLookup || creationLookup || signedLookup) {
           featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, true);
-          const service = await PaymentService.create(tenant);
+          let service = await PaymentService.create(tenant);
           const omitted: PaymentDetails = {
             paymentId: sessionId, amount: 50_000, status: 'cancelled', currency: 'USD', createdAt: host.clock.now(),
             checkout: { sessionId, status: 'expired', paymentStatus: 'unpaid', metadata: checkoutMetadata },
@@ -967,7 +971,10 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
             expect(status).not.toHaveProperty('checkout');
             expect(stripe.lookup).toHaveBeenCalledExactlyOnceWith(sessionId);
           } else {
-            const request = { expires_at: 1, metadata: { ...checkoutMetadata, psa_checkout_reservation: linkId } };
+            const request = {
+              expires_at: 1, metadata: { ...checkoutMetadata, psa_checkout_reservation: linkId },
+              ...(nestedInsertFailure ? { customer: 'cus_t022_insert_failure', mode: 'payment' } : {}),
+            };
             const row = db('invoice_payment_links').where({ tenant, link_id: linkId });
             if (creationLookup) {
               await row.clone().update({
@@ -987,7 +994,76 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
               if (legacyLookup) await row.update({ credit_recovery_checkout: { session_id: sessionId, payment_intent: null } });
               stripe.lookup.mockResolvedValueOnce(processing);
             }
-            if (creationPromotion) {
+            if (nestedInsertFailure) {
+              const { StripePaymentProvider } = await import('../../../../ee/server/src/lib/payments/StripePaymentProvider');
+              const adapter = new StripePaymentProvider(tenant);
+              const create = vi.fn();
+              const list = vi.fn().mockResolvedValue({ data: [], has_more: false }).mockResolvedValueOnce({
+                data: [{
+                  id: sessionId, customer: request.customer, status: 'complete', payment_status: 'unpaid',
+                  payment_intent: { id: intentId, status: 'processing' },
+                  amount_total: 50_000, currency: 'usd', metadata: request.metadata,
+                }],
+                has_more: true,
+              });
+              Object.assign(adapter, { stripe: {
+                customers: { retrieve: vi.fn().mockResolvedValue({ id: request.customer }) },
+                checkout: { sessions: { create, list } },
+              } });
+              stripe.reconcileReservation.mockReset().mockImplementation(adapter.submitReservedCheckout.bind(adapter));
+              await db.raw(`
+                CREATE FUNCTION fail_t022_nested_checkout_insert() RETURNS trigger LANGUAGE plpgsql AS $$
+                BEGIN
+                  IF EXISTS (
+                    SELECT 1 FROM payment_webhook_events
+                    WHERE tenant = NEW.tenant AND invoice_id = NEW.invoice_id AND event_type = NEW.event_type
+                  ) THEN
+                    RAISE EXCEPTION 'T022 nested receipt insert failed';
+                  END IF;
+                  RETURN NEW;
+                END; $$;
+                CREATE TRIGGER fail_t022_nested_checkout_insert BEFORE INSERT ON payment_webhook_events
+                FOR EACH ROW WHEN (NEW.event_type = 'psa.checkout.credit_recovery_read')
+                EXECUTE FUNCTION fail_t022_nested_checkout_insert();
+              `);
+              try {
+                if (parentPromotionFailure) {
+                  await db.raw(`
+                    CREATE FUNCTION fail_t022_parent_checkout_promotion() RETURNS trigger LANGUAGE plpgsql AS $$
+                    BEGIN RAISE EXCEPTION 'T022 parent receipt promotion failed'; END; $$;
+                    CREATE TRIGGER fail_t022_parent_checkout_promotion BEFORE UPDATE ON payment_webhook_events
+                    FOR EACH ROW WHEN (NEW.event_type = 'psa.checkout.credit_recovery_read' AND NEW.processed)
+                    EXECUTE FUNCTION fail_t022_parent_checkout_promotion();
+                  `);
+                }
+                await expect(service.recoverExpiredCheckoutCreations(invoiceId)).rejects.toThrow(parentPromotionFailure
+                  ? 'T022 parent receipt promotion failed' : 'T022 nested receipt insert failed');
+              } finally {
+                await db.raw('DROP FUNCTION IF EXISTS fail_t022_parent_checkout_promotion() CASCADE');
+                await db.raw('DROP FUNCTION fail_t022_nested_checkout_insert() CASCADE');
+              }
+              expect(list).toHaveBeenCalledExactlyOnceWith({ customer: request.customer, limit: 100 });
+              if (parentPromotionFailure) {
+                expect.soft(await row.clone().first()).toMatchObject({
+                  status: 'creating', external_link_id: `creating:${linkId}`,
+                  metadata: {
+                    request, payment_intent: intentId,
+                    creation_observation: { session_id: sessionId, payment_status: 'unpaid' },
+                  },
+                });
+              }
+              featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+              service = await PaymentService.create(tenant);
+              await syncDue();
+              await expectDelayed();
+              expect(await db('algapay_command_outbox').where({ tenant }).first())
+                .toMatchObject({ status: 'held_for_credit', payload: expect.not.objectContaining({ amount: expect.anything() }) });
+              expect(list.mock.calls).toEqual([
+                [{ customer: request.customer, limit: 100 }],
+                [{ customer: request.customer, limit: 100 }],
+              ]);
+              expect(create).not.toHaveBeenCalled();
+            } else if (creationPromotion) {
               await db.raw(`
                 CREATE FUNCTION fail_t022_creation_receipt_promotion() RETURNS trigger LANGUAGE plpgsql AS $$
                 BEGIN RAISE EXCEPTION 'T022 interrupted creation receipt promotion'; END; $$;
@@ -1031,7 +1107,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
                 await db.raw('DROP FUNCTION fail_t022_lookup_link_write() CASCADE');
               }
             }
-            if (!creationPromotion) await syncDue();
+            if (!creationPromotion && !nestedInsertFailure) await syncDue();
             await expectDelayed();
             const reads = () => db('payment_webhook_events').where({
               tenant, invoice_id: invoiceId, event_type: 'psa.checkout.credit_recovery_read',
@@ -1043,7 +1119,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
               expect(await link()).toMatchObject({
                 status: 'completed', external_link_id: sessionId, metadata: { payment_intent: intentId },
               });
-            } else {
+            } else if (!parentPromotionFailure) {
               expect(await reads()).toMatchObject([{
                 processed: true, event_data: { data: { object: { id: sessionId, payment_intent: intentId } } },
               }]);
@@ -1062,7 +1138,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
           await syncDue();
           await expectDelayed();
 
-          if (signedLookup) {
+          if (signedLookup || nestedInsertFailure) {
             expect(await service.processWebhookEvent({
               eventId: `evt_unrelated_${linkId}`, eventType: 'payment_intent.succeeded', provider: 'stripe',
               payload: {}, invoiceId: unrelated.invoiceId, paymentIntentId: 'pi_unrelated',
