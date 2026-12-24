@@ -189,6 +189,33 @@ describe('buildTicketSearchPredicate', () => {
     }
   });
 
+  it('does not let an explicit reference match a longer ticket number that only contains it', () => {
+    const rows = [
+      { id: 'A', title: 'Unrelated printer issue', ticket_number: 'ALGA-2026-0002826', status_name: 'Waiting on vendor', priority_name: 'Low' },
+      { id: 'L', title: 'Unrelated VPN issue', ticket_number: 'ALGA-2026-00028260', status_name: 'In progress', priority_name: 'Urgent' },
+    ];
+    const run = (loaded: typeof rows, query: string) => loaded
+      .filter(buildTicketSearchPredicate(query, loaded))
+      .map(({ id }) => id);
+
+    for (const query of [
+      'Ticket #ALGA-2026-0002826',
+      'Ticket #ALGA 2026 0002826',
+      'Ticket #ALGA20260002826',
+    ]) {
+      expect(run([rows[1]], query)).toEqual([]);
+      expect(run(rows, query)).toEqual(['A']);
+    }
+    expect(run([rows[0]], 'Ticket #ALGA-2026-000282')).toEqual(['A']);
+    expect(run(rows, '2826')).toEqual(['A', 'L']);
+
+    const literalTicketRow = {
+      id: 'T', title: 'Unrelated account issue', ticket_number: 'TICKET-ALGA-2026-0002826',
+      status_name: 'Awaiting customer', priority_name: 'Medium',
+    };
+    expect(run([rows[0], literalTicketRow], '2826')).toEqual(['A', 'T']);
+  });
+
   it.each([
     'TICKET-ALGA-2026-0002826',
     'TICKET ALGA 2026 0002826',
