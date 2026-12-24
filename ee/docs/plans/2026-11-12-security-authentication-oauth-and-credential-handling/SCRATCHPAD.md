@@ -109,7 +109,7 @@ No finding was found fixed on main. If an implementer finds one fixed, keep the 
 ## Outstanding
 - T021 live smoke test: done at ffed45618a (see Smoke test above).
 - Teams callback still posts to '*' (handleTeamsAuthCallback.ts:101), out of scope.
-- revokeRememberDeviceTokensForUser not yet wired into password change / 2FA reset.
+- Remember-device revocation: done (wired into password change/reset, onboarding password and 2FA enable/disable/forced re-enrollment; see "Other follow-ups" below). Shown live in the review guide: a password change makes the next sign-in ask for TOTP again.
 - Operator: rotate token_secret_key (compose/appliance secret, Helm TOKEN_SECRET_KEY), restart server; outstanding reset/registration links die.
 
 ## Review round 1 follow-ups
