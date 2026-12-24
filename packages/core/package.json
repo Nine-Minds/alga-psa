@@ -59,6 +59,14 @@
       "import": "./dist/lib/csvParser.js",
       "types": "./src/lib/csvParser.ts"
     },
+    "./csvFile": {
+      "import": "./dist/lib/csvFile.js",
+      "types": "./src/lib/csvFile.ts"
+    },
+    "./csvValues": {
+      "import": "./dist/lib/csvValues.js",
+      "types": "./src/lib/csvValues.ts"
+    },
     "./documentServingPolicy": {
       "import": "./dist/lib/documentServingPolicy.js",
       "types": "./src/lib/documentServingPolicy.ts"
