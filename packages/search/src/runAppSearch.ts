@@ -10,6 +10,7 @@ import { registeredObjectTypes } from './index';
 import {
   resolveSearchAclPrincipal,
   prepareSearchVisibility,
+  prepareSearchServiceRequests,
   verifyResultVisibility,
   SEARCH_TYPE_RESOURCE,
   type ClientAccess,
@@ -163,10 +164,15 @@ export async function resolveSearchPrincipal(
   knex: Knex,
   tenant: string,
   user: IUserWithRoles,
+  requestedTypes: readonly SearchObjectType[] = [],
 ): Promise<SearchAclPrincipal> {
   const requestCache = new RequestLocalAuthorizationCache();
   const clientAccess = await resolveClientAccess(knex, tenant, user, requestCache);
-  return resolveSearchAclPrincipal(knex, user, clientAccess, requestCache);
+  const principal = await resolveSearchAclPrincipal(knex, user, clientAccess, requestCache);
+  if (requestedTypes.includes('service_request_submission')) {
+    await prepareSearchServiceRequests(knex, principal, user, requestCache);
+  }
+  return principal;
 }
 
 export function toSearchResultRow(

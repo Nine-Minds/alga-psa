@@ -10,6 +10,7 @@ import {
   RequestLocalAuthorizationCache,
   createAuthorizationKernel,
   type AuthorizationRecord,
+  type AuthorizationRequestCache,
   type AuthorizationSubject,
   type RelationshipRule,
 } from './kernel';
@@ -68,17 +69,22 @@ export function toTicketAuthorizationRecord(ticket: Partial<ITicket>): Authoriza
 export async function resolveClientVisibility(
   trx: Conn,
   tenant: string,
-  user: IUserWithRoles,
+  user: Pick<IUserWithRoles, 'user_type' | 'contact_id'>,
+  requestCache?: AuthorizationRequestCache,
 ): Promise<ContactVisibilityContext | null | undefined> {
   // `undefined` = internal principal (no portal narrowing).
   if (isMspPrincipalUserType(user.user_type)) return undefined;
   // `null` = client principal whose visibility cannot be established: deny all.
-  if (!user.contact_id) return null;
-  try {
-    return await getClientContactVisibilityContext(trx as Knex.Transaction, tenant, user.contact_id);
-  } catch {
-    return null;
-  }
+  const contactId = user.contact_id;
+  if (!contactId) return null;
+  const load = () => getClientContactVisibilityContext(trx as Knex.Transaction, tenant, contactId).catch(() => null);
+  if (!requestCache) return load();
+  const key = `portal-contact-visibility:${tenant}:${contactId}`;
+  const cached = requestCache.get<Promise<ContactVisibilityContext | null>>(key);
+  if (cached) return cached;
+  const pending = load();
+  requestCache.set(key, pending);
+  return pending;
 }
 
 interface TicketAuthorizationContext {

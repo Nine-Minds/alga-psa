@@ -380,7 +380,7 @@
       "selectedClients": "〖řḗƈȯřḓş īƞ şḗŀḗƈŧḗḓ ƈŀīḗƞŧ şƈȯƥḗş ··············〗",
       "sameTeam": "〖řḗƈȯřḓş ȯẇƞḗḓ ƀẏ ŧħḗ şȧḿḗ ŧḗȧḿ ············〗",
       "selectedBoards": "〖řḗƈȯřḓş īƞ şḗŀḗƈŧḗḓ ƀȯȧřḓş ···········〗",
-      "sameVisibilityGroup": "records from the same visibility group"
+      "sameVisibilityGroup": "〖řḗƈȯřḓş ƒřȯḿ ŧħḗ şȧḿḗ ṽīşīƀīŀīŧẏ ɠřȯŭƥ ················〗"
     },
     "constraintSummaries": {
       "notSelfApprover": "〖ƀŀȯƈķş şḗŀƒ-ȧƥƥřȯṽȧŀ ········〗",
@@ -662,7 +662,7 @@
       "contact": "〖Ƈȯƞŧȧƈŧş ····〗",
       "interaction": "〖Īƞŧḗřȧƈŧīȯƞş ·····〗",
       "schedule_entry": "〖Şƈħḗḓŭŀḗ ḗƞŧřīḗş ·······〗",
-      "service_request_submission": "Service requests"
+      "service_request_submission": "〖Şḗřṽīƈḗ řḗʠŭḗşŧş ·······〗"
     },
     "actions": {
       "read": "〖Řḗȧḓ ··〗",

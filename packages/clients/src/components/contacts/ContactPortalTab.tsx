@@ -77,7 +77,7 @@ const PORTAL_INVITE_ERROR_KEYS: Partial<Record<PortalInvitationErrorCode, string
 const isReturnedActionError = (value: unknown): value is ActionMessageError | ActionPermissionError =>
   isActionMessageError(value) || isActionPermissionError(value);
 
-const FULL_ACCESS_VALUE = '__full_access__';
+const NO_GROUP_VALUE = '__no_group__';
 
 interface VisibilityGroup {
   ticket_scope: 'client' | 'contact';
@@ -290,7 +290,7 @@ export function ContactPortalTab({
   };
 
   const handleVisibilityGroupSelect = async (selectedValue: string) => {
-    const groupId = selectedValue === FULL_ACCESS_VALUE ? null : selectedValue;
+    const groupId = selectedValue === NO_GROUP_VALUE ? null : selectedValue;
     const previousValue = selectedVisibilityGroupId;
     setSelectedVisibilityGroupId(groupId);
 
@@ -633,7 +633,7 @@ export function ContactPortalTab({
   }, [selectedGroupIsContactScoped, contact.client_id, contact.contact_name_id, contact.manager_contact_id]);
 
   const visibilityGroupSelectOptions = [
-    { value: FULL_ACCESS_VALUE, label: t('portal.visibilityGroups.fullAccess', { defaultValue: 'Full access' }) },
+    { value: NO_GROUP_VALUE, label: t('portal.visibilityGroups.noGroup', { defaultValue: 'No visibility group' }) },
     ...visibilityGroups.map((group) => ({
       value: group.group_id,
       label: `${group.name} (${t('contactPortalTab.boardCount', { defaultValue: '{{count}} boards', count: group.board_count })})`
@@ -1062,19 +1062,26 @@ export function ContactPortalTab({
           <div className="border-t pt-6">
             <div className="space-y-4">
               <div>
-                <Label className="text-sm font-medium">{t('portal.visibilityGroups.assignmentLabel', { defaultValue: 'Ticket visibility group' })}</Label>
+                <Label className="text-sm font-medium">{t('portal.visibilityGroups.assignmentLabel', { defaultValue: 'Visibility group' })}</Label>
                 <p className="text-sm text-muted-foreground">
                   {t('portal.visibilityGroups.assignmentHelp')}
                 </p>
               </div>
               <CustomSelect
                 id="visibility-group-assignment"
-                value={selectedVisibilityGroupId || FULL_ACCESS_VALUE}
+                value={selectedVisibilityGroupId || NO_GROUP_VALUE}
                 onValueChange={handleVisibilityGroupSelect}
                 disabled={!currentUserPermissions.canUpdateRoles || isUpdating}
                 options={visibilityGroupSelectOptions}
                 placeholder={t('portal.visibilityGroups.assignmentPlaceholder', { defaultValue: 'Select visibility assignment' })}
               />
+              {!selectedVisibilityGroupId && (
+                <p className="text-sm text-muted-foreground">
+                  {t(isPortalAdmin
+                    ? 'portal.visibilityGroups.noGroupAdminHelp'
+                    : 'portal.visibilityGroups.noGroupContactHelp')}
+                </p>
+              )}
               {selectedGroupIsContactScoped && !isPortalAdmin && reportCount > 0 && (
                 <p className="text-sm text-muted-foreground" id="visibility-group-report-count">
                   {t('portal.visibilityGroups.managerScopeNote', {
@@ -1238,11 +1245,11 @@ export function ContactPortalTab({
                             devices: t(group.asset_scope === 'contact' ? 'portal.visibilityGroups.scopeSummaryOwn' : 'portal.visibilityGroups.scopeSummaryAll'),
                             projects: t(group.project_scope === 'contact' ? 'portal.visibilityGroups.scopeSummaryOwn' : 'portal.visibilityGroups.scopeSummaryAll'),
                             serviceRequests: t(
-                              group.service_request_scope === 'contact'
-                                ? 'portal.visibilityGroups.scopeSummaryOwn'
+                              group.service_request_scope === 'client'
+                                ? 'portal.visibilityGroups.serviceRequestSummaryClient'
                                 : group.service_request_scope === 'group'
                                   ? 'portal.visibilityGroups.scopeSummaryGroup'
-                                  : 'portal.visibilityGroups.scopeSummaryAll'
+                                  : 'portal.visibilityGroups.serviceRequestSummaryContact'
                             ),
                           })} · {t('contactPortalTab.boardCount', { defaultValue: '{{count}} boards', count: group.board_count })}
                         </p>

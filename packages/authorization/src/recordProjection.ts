@@ -17,7 +17,11 @@ export function isResourceHidden(redactions: readonly string[], resources: reado
   });
 }
 
-export function isReadFieldHidden(redactions: readonly string[], names: readonly string[]): boolean {
+export function isReadFieldHidden(
+  redactions: readonly string[],
+  names: readonly string[],
+  { includeAncestors = true }: { includeAncestors?: boolean } = {},
+): boolean {
   const overlaps = (pattern: string, source: string): boolean => {
     const segments = pattern.split('.');
     const sourceSegments = source.split('.');
@@ -29,7 +33,7 @@ export function isReadFieldHidden(redactions: readonly string[], names: readonly
       for (let j = sourceSegments.length - 1; j >= 0; j--) {
         current[j] = segments[i] === '*'
           ? next[j] || current[j + 1]
-          : segments[i] === sourceSegments[j] && (j + 1 === sourceSegments.length || next[j + 1]);
+          : segments[i] === sourceSegments[j] && ((includeAncestors && j + 1 === sourceSegments.length) || next[j + 1]);
       }
       next = current;
     }
@@ -1074,18 +1078,21 @@ const DEFINITIONS: Record<ProjectableResource, ResourceDefinition> = {
     aliases: ['service_request_submission', 'service_request_submissions'],
     identifiers: ['submission_id', 'submissionId', 'service_request_submissions.submission_id'],
     fields: {
-      request_name: ['request_name', 'requestName', 'service_request_submissions.request_name'],
+      request_name: ['requestName', 'title'],
       submitted_payload: [
-        'submitted_payload', 'submittedPayload', 'service_request_submissions.submitted_payload',
-        'values.submitted_payload',
+        'submittedPayload', 'body',
       ],
       contact_name: [
         'contact_name', 'contact_id', 'contactId', 'contacts.full_name',
         'service_request_submissions.contact_id', 'values.contact_id',
       ],
+      audit_actor_name: ['audit_events.actor_name', 'actor_name', 'contact_name', 'requester_user_id', 'submitted_by_user_id'],
       client_name: commonClientName,
-      status_name: ['execution_status', 'status', 'service_request_submissions.execution_status'],
-      created_ticket_id: ['created_ticket_id', 'createdTicketId', 'service_request_submissions.created_ticket_id'],
+      execution_status: ['executionStatus', 'status'],
+      status_name: ['execution_status'],
+      created_ticket_id: ['createdTicketId', 'execution_status'],
+      ticket_number: ['created_ticket_id'],
+      source_updated_at: ['updated_at', 'created_at', 'updatedAt'],
     },
   },
   time_entry: {
@@ -1154,18 +1161,54 @@ export function projectRecord<T extends Record<string, any>>(
   redactedFields: readonly string[],
 ): Partial<T> | null {
   const source = projectableRecordSource(resource);
-  const projected = projectRecordByRedactions(redactedFields, record, source);
+  // Submission answers have dynamic keys. An answer-path policy is evaluated while
+  // walking the payload so that other answers in the same object remain readable.
+  const payloadAliases = resource === 'service_request_submission'
+    ? recordFieldAliases(source, 'submitted_payload')
+    : [];
+  const recordRedactions = payloadAliases.length === 0 ? redactedFields : redactedFields.filter(redaction => {
+    if (typeof redaction !== 'string') return true;
+    const path = redaction.startsWith('fields.') ? redaction.slice(7) : redaction;
+    return !payloadAliases.some(alias => path.startsWith(`${alias}.`));
+  });
+  const projected = projectRecordByRedactions(recordRedactions, record, source);
   if (projected === null) return null;
   const output: Record<string, unknown> = { ...projected };
   for (const [field, value] of Object.entries(record)) {
-    if (isRecordFieldHidden(resource, field, redactedFields)) {
+    if (isRecordFieldHidden(resource, field, recordRedactions)) {
       // The legacy server-action API omits hidden values; the descriptor API uses null for a hidden derived value.
       delete output[field];
     } else if (Object.hasOwn(output, field)) {
-      output[field] = projectNestedValue(resource, output[field], field, redactedFields);
+      output[field] = field === 'submitted_payload' && payloadAliases.length > 0
+        ? projectSubmissionAnswers(value, payloadAliases, redactedFields)
+        : projectNestedValue(resource, output[field], field, redactedFields);
     }
   }
   return output as Partial<T>;
+}
+
+function projectSubmissionAnswers(
+  value: unknown,
+  aliases: readonly string[],
+  redactions: readonly string[],
+): unknown {
+  const walk = (input: unknown, paths: readonly string[]): unknown => {
+    const visible = (childPaths: readonly string[]) => !isReadFieldHidden(redactions, childPaths, { includeAncestors: false });
+    if (Array.isArray(input)) {
+      return input.flatMap((item, index) => {
+        const itemPaths = [...paths.map(path => `${path}.${index}`), ...paths];
+        // At the array boundary, a path containing an index can hide the whole
+        // element. Keep the unindexed aliases for policies over all answers.
+        return visible(itemPaths) ? [walk(item, itemPaths)] : [];
+      });
+    }
+    if (!input || typeof input !== 'object') return input;
+    return Object.fromEntries(Object.entries(input).flatMap(([key, item]) => {
+      const childPaths = paths.map(path => `${path}.${key}`);
+      return visible(childPaths) ? [[key, walk(item, childPaths)]] : [];
+    }));
+  };
+  return walk(value, aliases);
 }
 
 function projectNestedValue(

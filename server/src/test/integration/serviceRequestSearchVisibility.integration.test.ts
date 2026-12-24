@@ -1,0 +1,484 @@
+import { randomUUID } from 'node:crypto';
+import type { Knex } from 'knex';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createAuthorizationBundle, createBundleAssignment, publishBundleRevision, upsertBundleRule } from '@alga-psa/authorization/bundles/service';
+import { runWithTenant, tenantDb } from '@alga-psa/db';
+import User from '@alga-psa/db/models/user';
+import { prepareSearchVisibility, registerSearchVisibilityVerifier, resolveSearchAclPrincipal, verifyResultVisibility } from '@alga-psa/search/acl';
+import { getIndexer } from '@alga-psa/search';
+import { runAppSearch, runAppTypeahead, resolveClientAccess } from '@alga-psa/search/runAppSearch';
+import { runSearchPage } from '@alga-psa/search/query';
+import { upsertSearchDoc } from '@alga-psa/search/upsert';
+import type { IUserWithRoles } from '@alga-psa/types';
+import { createTestDbConnection } from '../../../test-utils/dbConfig';
+import { createClient, createContact, createTenant, createUser } from '../../../test-utils/testDataFactory';
+import { listMyServiceRequestSubmissionsAction, getMyServiceRequestSubmissionDetailAction } from '../../app/client-portal/request-services/my-requests/actions';
+import { listMyRecentServiceRequestsAction } from '../../app/client-portal/request-services/actions';
+import { getMyServiceRequestSubmissionSuccessMessage } from '../../app/client-portal/request-services/submissionSuccessMessage';
+import { getDashboardMetrics, getRecentActivity } from '../../../../packages/client-portal/src/actions/client-portal-actions/dashboard';
+import {
+  assignClientPortalVisibilityGroupToContact,
+  createClientPortalVisibilityGroup,
+  getClientPortalVisibilityGroup,
+  updateClientPortalVisibilityGroup,
+} from '../../../../packages/client-portal/src/actions/client-portal-actions/visibilityGroupActions';
+import {
+  createClientPortalVisibilityGroupForContact,
+  getClientPortalVisibilityGroupById,
+  updateClientPortalVisibilityGroupForContact,
+} from '../../../../packages/clients/src/actions/contact-actions/contactActions';
+import { recordServiceRequestSubmissionAudit } from '../../lib/service-requests/submissionAudit';
+
+let db: Knex;
+let trx: Knex.Transaction;
+let viewer: IUserWithRoles;
+
+vi.mock('@alga-psa/auth', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@alga-psa/auth')>(),
+  // These tests supply an authenticated identity. All submission read decisions run in production code.
+  withAuth: (action: (user: IUserWithRoles, ctx: { tenant: string }, ...args: unknown[]) => unknown) =>
+    (...args: unknown[]) => runWithTenant(viewer.tenant, () => action(viewer, { tenant: viewer.tenant }, ...args)),
+}));
+
+vi.mock('@alga-psa/db', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@alga-psa/db')>(),
+  createTenantKnex: async () => ({ knex: trx }),
+}));
+
+vi.mock('next/cache', async (importOriginal) => ({
+  ...await importOriginal<typeof import('next/cache')>(),
+  revalidatePath: vi.fn(),
+}));
+
+const type = 'service_request_submission' as const;
+const markers = ['viewer', 'direct', 'indirect', 'same', 'different', 'unattributed', 'other'] as const;
+type Marker = typeof markers[number];
+const contactRows: Marker[] = ['viewer', 'direct', 'indirect'];
+const groupRows: Marker[] = [...contactRows, 'same'];
+const companyRows: Marker[] = [...groupRows, 'different', 'unattributed'];
+
+async function seed() {
+  const tenant = await createTenant(trx, 'Service request visibility review');
+  const table = (name: string) => tenantDb(trx, tenant).table(name);
+  const client = await createClient(trx, tenant, 'Orchid Company');
+  const otherClient = await createClient(trx, tenant, 'Jasmine Company');
+  const contactIds = {
+    viewer: await createContact(trx, tenant, client, { fullName: 'Viewer' }),
+    direct: await createContact(trx, tenant, client, { fullName: 'Direct Report' }),
+    indirect: await createContact(trx, tenant, client, { fullName: 'Indirect Report' }),
+    same: await createContact(trx, tenant, client, { fullName: 'Same Group' }),
+    different: await createContact(trx, tenant, client, { fullName: 'Different Group' }),
+    unattributed: null,
+    other: await createContact(trx, tenant, otherClient, { fullName: 'Other Company' }),
+  };
+  const viewerId = await createUser(trx, tenant, { user_type: 'client', contact_id: contactIds.viewer });
+  const internalId = await createUser(trx, tenant);
+  const group = randomUUID();
+  const differentGroup = randomUUID();
+  await table('client_portal_visibility_groups').insert([
+    { tenant, group_id: group, client_id: client, name: 'Orchid group', service_request_scope: 'group' },
+    { tenant, group_id: differentGroup, client_id: client, name: 'Different group', service_request_scope: 'contact' },
+  ]);
+  await table('contacts').whereIn('contact_name_id', [contactIds.viewer, contactIds.same]).update({ portal_visibility_group_id: group });
+  await table('contacts').where({ contact_name_id: contactIds.different }).update({ portal_visibility_group_id: differentGroup });
+  await table('contacts').where({ contact_name_id: contactIds.direct }).update({ manager_contact_id: contactIds.viewer });
+  await table('contacts').where({ contact_name_id: contactIds.indirect }).update({ manager_contact_id: contactIds.direct });
+
+  for (const [userId, isClient] of [[viewerId, true], [internalId, false]] as const) {
+    const roleId = randomUUID();
+    await table('roles').insert({ tenant, role_id: roleId, role_name: `Fixture search ${userId}`, client: isClient, msp: !isClient });
+    const permissions = [{ resource: 'service_request', action: 'read' }, { resource: 'service_catalog', action: 'read' }];
+    if (isClient) permissions.push({ resource: 'ticket', action: 'read' });
+    else permissions.push({ resource: 'contact', action: 'update' });
+    for (const permission of permissions) {
+      const flags = { ...permission, client: isClient, msp: !isClient };
+      const existing = await table('permissions').where(flags).first('permission_id');
+      const permissionId = existing?.permission_id ?? randomUUID();
+      if (!existing) await table('permissions').insert({ tenant, permission_id: permissionId, ...flags });
+      await table('role_permissions').insert({ tenant, role_id: roleId, permission_id: permissionId });
+    }
+    await table('user_roles').insert({ tenant, user_id: userId, role_id: roleId });
+  }
+  const clientUser = await runWithTenant(tenant, () => User.getUserWithRoles(trx, viewerId));
+  viewer = { ...clientUser, clientId: client } as IUserWithRoles;
+  const internal = await runWithTenant(tenant, () => User.getUserWithRoles(trx, internalId)) as IUserWithRoles;
+  const ids = Object.fromEntries(markers.map(key => [key, randomUUID()])) as Record<Marker, string>;
+  const names = Object.fromEntries(markers.map(key => [key, `titletest${key}`])) as Record<Marker, string>;
+  const definitionId = randomUUID();
+  const provider = {
+    execution_provider: 'store-only', execution_config: {},
+    form_behavior_provider: 'basic', form_behavior_config: {},
+    visibility_provider: 'all-authenticated-client-users', visibility_config: {},
+  };
+  await table('service_request_definitions').insert({
+    tenant, definition_id: definitionId, name: 'Orchid review', form_schema: { fields: [] },
+    lifecycle_state: 'published', ...provider,
+  });
+  for (const [i, key] of markers.entries()) {
+    const version = randomUUID();
+    await table('service_request_definition_versions').insert({
+      tenant, definition_id: definitionId, version_id: version, version_number: i + 1,
+      name: names[key], form_schema_snapshot: { fields: [], settings: { successMessage: `Confirmation for ${key}` } },
+      ...provider,
+    });
+    const date = new Date(Date.UTC(2026, 11, 21, 12, markers.length - i));
+    const status = key === 'viewer' ? 'failed' : key === 'direct' ? 'cancelled' : key === 'indirect' ? 'pending' : 'succeeded';
+    await table('service_request_submissions').insert({
+      tenant, submission_id: ids[key], definition_id: definitionId, definition_version_id: version,
+      client_id: key === 'other' ? otherClient : client, contact_id: contactIds[key],
+      requester_user_id: key === 'viewer' || key === 'direct' ? viewerId : null,
+      submitted_by_user_id: key === 'direct' ? internalId : null,
+      request_name: names[key], submitted_payload: { publicNote: `orchid public${key}`, privateNote: `privatetest${key} orchid orchid orchid` },
+      created_at: date, updated_at: date, execution_status: status,
+    });
+    await recordServiceRequestSubmissionAudit(trx, tenant, 'service_request_submission_created', {
+      submissionId: ids[key], userId: key === 'direct' ? internalId : viewerId,
+    });
+    if (status !== 'pending') {
+      const operation = status === 'cancelled' ? 'service_request_submission_cancelled' : `service_request_submission_execution_${status}` as const;
+      await recordServiceRequestSubmissionAudit(trx, tenant, operation, { submissionId: ids[key] });
+    }
+    await upsertSearchDoc(trx, (await getIndexer(type)!.loadOne(trx, tenant, ids[key]))!);
+  }
+  return { tenant, table, group, client, otherClient, contactIds, internal, ids, names };
+}
+
+type Fixture = Awaited<ReturnType<typeof seed>>;
+async function publishPolicy(fixture: Fixture, user: IUserWithRoles, templateKey: 'own' | 'same_visibility_group' | 'selected_clients', redactedFields?: string[]) {
+  const { tenant, client, internal } = fixture;
+  const actorUserId = internal.user_id;
+  const bundle = await createAuthorizationBundle(trx, { tenant, name: `Fixture ${user.user_id} ${templateKey}`, actorUserId });
+  await upsertBundleRule(trx, {
+    tenant, ...bundle, resourceType: type, action: 'read', templateKey, actorUserId,
+    ...(redactedFields ? { constraintKey: 'hide_sensitive_fields' as const } : {}),
+    config: { ...(templateKey === 'selected_clients' ? { selectedClientIds: [client] } : {}), redactedFields },
+  });
+  await publishBundleRevision(trx, { tenant, ...bundle, actorUserId });
+  await createBundleAssignment(trx, { tenant, bundleId: bundle.bundleId, targetType: 'user', targetId: user.user_id, actorUserId });
+}
+
+const searchInput = { query: 'orchid', types: [type] };
+
+async function search(fixture: Fixture, user = viewer, options: Partial<Parameters<typeof runAppSearch>[3]> = {}) {
+  return runWithTenant(fixture.tenant, () => runAppSearch(trx, fixture.tenant, user, { ...searchInput, ...options }));
+}
+
+async function typeahead(fixture: Fixture, user = viewer, options: Partial<Parameters<typeof runAppTypeahead>[3]> = {}) {
+  return runWithTenant(fixture.tenant, () => runAppTypeahead(trx, fixture.tenant, user, { ...searchInput, ...options }));
+}
+
+async function expectLiveIds(fixture: Fixture, candidates: string[], expected: string[], user = viewer) {
+  const admitted = await runWithTenant(fixture.tenant, async () => {
+    const acl = await resolveSearchAclPrincipal(trx, user, await resolveClientAccess(trx, fixture.tenant, user));
+    return verifyResultVisibility(trx, acl, candidates.map(id => ({ type, id })));
+  });
+  expect(admitted.map(row => row.id)).toEqual(expected);
+}
+
+async function expectPortalAndSearch(fixture: Fixture, expected: Marker[]) {
+  const ordered = expected.map(key => fixture.ids[key]);
+  const list = await listMyServiceRequestSubmissionsAction();
+  expect(list.map(row => row.submission_id)).toEqual(ordered);
+  const recent = await listMyRecentServiceRequestsAction(2);
+  expect(recent.map(row => row.submission_id)).toEqual(ordered.slice(0, 2));
+  const result = await search(fixture);
+  expect(result.results.map(row => row.id)).toEqual(ordered);
+  expect(result.results.map(row => row.title)).toEqual(expected.map(key => fixture.names[key]));
+  expect(result.totalCount).toBe(expected.length);
+  expect(result.groups[type]).toBe(expected.length);
+  expect((await typeahead(fixture)).results.map(row => row.id)).toEqual(ordered.slice(0, 5));
+  await expectLiveIds(fixture, markers.map(key => fixture.ids[key]), ordered);
+  expect(await getDashboardMetrics()).toMatchObject({ serviceRequests: expected.length });
+  const activity = await getRecentActivity();
+  expect(activity).toEqual(expect.any(Array));
+  expect(Array.isArray(activity) && activity.filter(row => row.type === 'service_request').map(row => row.name))
+    .toEqual(expected.slice(0, 3).map(key => fixture.names[key]));
+  for (const key of markers) {
+    const detail = await getMyServiceRequestSubmissionDetailAction(fixture.ids[key]);
+    const confirmation = await getMyServiceRequestSubmissionSuccessMessage(fixture.ids[key]);
+    if (expected.includes(key)) {
+      expect(detail).toMatchObject({ request_name: fixture.names[key], submitted_payload: { publicNote: `orchid public${key}` } });
+      expect(confirmation).toBe(`Confirmation for ${key}`);
+    } else {
+      expect(detail).toBeNull();
+      expect(confirmation).toBeNull();
+    }
+  }
+}
+
+describe('service-request visibility across search and portal reads', () => {
+  beforeAll(async () => {
+    db = await createTestDbConnection({ runSeeds: false });
+  });
+  beforeEach(async () => { trx = await db.transaction(); });
+  afterEach(async () => { await trx?.rollback(); });
+  afterAll(async () => { await db?.destroy(); });
+
+  it('agrees across every surface for group, contact, company, ungrouped and ungrouped admin', async () => {
+    const fixture = await seed();
+    const { table, group, contactIds } = fixture;
+    const setScope = (service_request_scope: string) => table('client_portal_visibility_groups').where({ group_id: group }).update({ service_request_scope });
+    await expectPortalAndSearch(fixture, groupRows);
+    await setScope('contact');
+    await expectPortalAndSearch(fixture, contactRows);
+    await setScope('client');
+    await expectPortalAndSearch(fixture, companyRows);
+    await table('contacts').where({ contact_name_id: contactIds.viewer }).update({ portal_visibility_group_id: null });
+    await expectPortalAndSearch(fixture, contactRows);
+    await table('contacts').where({ contact_name_id: contactIds.viewer }).update({ is_client_admin: true });
+    await expectPortalAndSearch(fixture, companyRows);
+  });
+
+  it('resolves contact and group membership once for mixed ticket and submission searches', async () => {
+    const fixture = await seed();
+    const membershipQueries: string[] = [];
+    const onQuery = ({ sql }: { sql: string }) => {
+      if (/select "contact_name_id" from "contacts".*"portal_visibility_group_id" =/i.test(sql)) membershipQueries.push(sql);
+    };
+    trx.on('query', onQuery);
+    try {
+      const result = await search(fixture, viewer, { types: [type, 'ticket'] });
+      expect(result.results.map(row => row.id)).toEqual(groupRows.map(key => fixture.ids[key]));
+      expect(membershipQueries).toHaveLength(1);
+    } finally {
+      trx.removeListener('query', onQuery);
+    }
+  });
+
+  it('agrees for ownership, including an internal submission made on behalf of the viewer', async () => {
+    const fixture = await seed();
+    await publishPolicy(fixture, viewer, 'own');
+    await publishPolicy(fixture, fixture.internal, 'own');
+    await expectPortalAndSearch(fixture, ['viewer']);
+    expect((await search(fixture, fixture.internal)).results.map(row => row.id)).toEqual([fixture.ids.direct]);
+    await expectLiveIds(fixture, Object.values(fixture.ids), [fixture.ids.direct], fixture.internal);
+  });
+
+  it('uses the same resolved group in the plan and verifier, and closes when that context is absent', async () => {
+    const fixture = await seed();
+    await publishPolicy(fixture, viewer, 'same_visibility_group');
+    await publishPolicy(fixture, fixture.internal, 'same_visibility_group');
+    await expectPortalAndSearch(fixture, groupRows);
+    expect((await search(fixture, fixture.internal)).totalCount).toBe(0);
+    await expectLiveIds(fixture, Object.values(fixture.ids), [], fixture.internal);
+    await fixture.table('contacts').where({ contact_name_id: fixture.contactIds.viewer }).update({ portal_visibility_group_id: null });
+    await expectPortalAndSearch(fixture, []);
+  });
+
+  it('omits redacted submission identities before counts and denied direct reads', async () => {
+    const fixture = await seed();
+    await publishPolicy(fixture, viewer, 'selected_clients', ['submissionId']);
+    await expectPortalAndSearch(fixture, []);
+  });
+
+  it('rejects missing and stale sources, null scope, foreign tenant index rows and failed visibility resolution', async () => {
+    const fixture = await seed();
+    const { tenant, table, ids, group, client, internal } = fixture;
+    const missing = randomUUID();
+    const foreign = await createTenant(trx, 'Other tenant');
+    await upsertSearchDoc(trx, {
+      tenant, objectType: type, objectId: missing, title: 'orchid', url: '/missing', sourceUpdatedAt: new Date(),
+      acl: { clientScopeId: client, requiredPermission: 'service_request:read' },
+    });
+    await upsertSearchDoc(trx, { tenant: foreign, objectType: type, objectId: ids.viewer, title: 'orchid foreigntenant', url: '/foreign', sourceUpdatedAt: new Date() });
+    await table('service_request_submissions').where({ submission_id: ids.direct }).update({ updated_at: new Date() });
+    await table('app_search_index').where({ object_type: type, object_id: ids.same }).update({ client_scope_id: null });
+    const expected = [ids.viewer, ids.indirect];
+    expect((await search(fixture)).results.map(row => row.id)).toEqual(expected);
+    expect((await search(fixture, internal, { query: 'foreigntenant' })).totalCount).toBe(0);
+    await expectLiveIds(fixture, [...Object.values(ids), missing], expected);
+    const internalExpected = [ids.viewer, ids.indirect, ids.different, ids.unattributed, ids.other];
+    expect((await search(fixture, internal)).results.map(row => row.id)).toEqual(internalExpected);
+    await expectLiveIds(fixture, [...Object.values(ids), missing], internalExpected, internal);
+    await fixture.table('client_portal_visibility_groups').where({ group_id: group }).update({ client_id: fixture.otherClient });
+    expect((await search(fixture)).totalCount).toBe(0);
+    expect((await typeahead(fixture)).results).toEqual([]);
+    await expectLiveIds(fixture, Object.values(ids), []);
+  });
+
+  it('uses live text and enforces index ACL hints even without a field policy', async () => {
+    const fixture = await seed();
+    const { table, ids, names, otherClient } = fixture;
+    await table('app_search_index').where({ object_type: type, object_id: ids.viewer }).update({
+      title: 'obsoleteindexedtext', subtitle: 'obsoleteindexedtext', body: 'obsoleteindexedtext',
+      url: '/obsoleteindexedtext', parent_type: 'ticket', parent_id: randomUUID(),
+      metadata: JSON.stringify({ identifier: 'obsolete123' }),
+      search_vector: trx.raw("to_tsvector('english', 'obsoleteindexedtext')"),
+    });
+    await table('app_search_index').where({ object_type: type, object_id: ids.direct }).update({ is_internal_only: true });
+    await table('app_search_index').where({ object_type: type, object_id: ids.same }).update({ client_scope_id: otherClient });
+    for (const query of ['obsoleteindexedtext', 'obsolete123']) {
+      expect(await search(fixture, viewer, { query })).toMatchObject({ totalCount: 0, groups: { [type]: 0 }, results: [] });
+      expect(await typeahead(fixture, viewer, { query })).toMatchObject({ totalCount: 0, groups: { [type]: 0 }, results: [] });
+    }
+    const own = await search(fixture, viewer, { query: 'publicviewer' });
+    expect(own.results).toEqual([expect.objectContaining({
+      id: ids.viewer, title: names.viewer, url: `/msp/service-requests/${ids.viewer}`,
+      parentId: undefined, subtitle: undefined, snippet: expect.stringContaining('<mark>publicviewer</mark>'),
+    })]);
+    expect((await search(fixture)).results.map(row => row.id)).toEqual([ids.viewer, ids.indirect]);
+    await expectLiveIds(fixture, Object.values(ids), [ids.viewer, ids.indirect]);
+  });
+
+  it('creates, saves and reopens all three service-request scopes from the MSP actions', async () => {
+    const fixture = await seed();
+    viewer = fixture.internal;
+    const contact = fixture.contactIds.viewer;
+    const payload = { name: 'Independent scopes', boardIds: [], ticketScope: 'contact', assetScope: 'client', projectScope: 'contact' } as const;
+    const saved = await createClientPortalVisibilityGroupForContact(contact, { ...payload, boardIds: [], serviceRequestScope: 'contact' });
+    expect(saved).toHaveProperty('group_id');
+    if (!('group_id' in saved)) throw new Error('Failed to create the fixture visibility group');
+    for (const serviceRequestScope of ['contact', 'group', 'client'] as const) {
+      expect(await updateClientPortalVisibilityGroupForContact(contact, saved.group_id, {
+        name: payload.name, boardIds: [], serviceRequestScope,
+      })).toBeUndefined();
+      expect(await getClientPortalVisibilityGroupById(contact, saved.group_id)).toMatchObject({
+        ticket_scope: 'contact', asset_scope: 'client', project_scope: 'contact', service_request_scope: serviceRequestScope,
+      });
+    }
+    await updateClientPortalVisibilityGroupForContact(contact, saved.group_id, { name: 'Renamed', boardIds: [] });
+    expect(await getClientPortalVisibilityGroupById(contact, saved.group_id)).toMatchObject({
+      name: 'Renamed', ticket_scope: 'contact', asset_scope: 'client', project_scope: 'contact', service_request_scope: 'client',
+    });
+  });
+
+  it('persists the portal editor default, all three scopes, and group assignment removal', async () => {
+    const { table, contactIds } = await seed();
+    await table('contacts').where({ contact_name_id: contactIds.viewer }).update({ is_client_admin: true });
+    const name = 'Portal editor scopes';
+    const saved = await createClientPortalVisibilityGroup({ name, ticketScope: 'client', assetScope: 'contact', projectScope: 'contact' });
+    if (!('group_id' in saved)) throw new Error('Failed to create the portal visibility group');
+    const groupId = saved.group_id;
+    const otherScopes = { ticket_scope: 'client', asset_scope: 'contact', project_scope: 'contact' };
+    expect(await getClientPortalVisibilityGroup(groupId)).toMatchObject({ ...otherScopes, service_request_scope: 'contact' });
+    for (const serviceRequestScope of ['contact', 'client', 'group'] as const) {
+      expect(await updateClientPortalVisibilityGroup(groupId, { name, serviceRequestScope })).toBeUndefined();
+      expect(await getClientPortalVisibilityGroup(groupId)).toMatchObject({ ...otherScopes, service_request_scope: serviceRequestScope });
+    }
+    await updateClientPortalVisibilityGroup(groupId, { name: 'Renamed in portal' });
+    expect(await getClientPortalVisibilityGroup(groupId)).toMatchObject({ ...otherScopes, name: 'Renamed in portal', service_request_scope: 'group' });
+    const contactId = contactIds.same;
+    expect(await assignClientPortalVisibilityGroupToContact({ contactId, groupId })).toBeUndefined();
+    expect(await getClientPortalVisibilityGroup(groupId)).toMatchObject({ assigned_contact_count: 1 });
+    expect(await assignClientPortalVisibilityGroupToContact({ contactId, groupId: null })).toBeUndefined();
+    expect(await getClientPortalVisibilityGroup(groupId)).toMatchObject({ assigned_contact_count: 0 });
+    expect(await table('contacts').where({ contact_name_id: contactId }).first('portal_visibility_group_id'))
+      .toEqual({ portal_visibility_group_id: null });
+  });
+
+  it('keeps fallback verification on the projected match set', async () => {
+    const fixture = await seed();
+    await publishPolicy(fixture, viewer, 'selected_clients', ['request_name', 'submitted_payload.privateNote']);
+    const verify = vi.fn(async (_db, _user, row) => row.id !== fixture.ids.direct);
+    const restore = registerSearchVisibilityVerifier(type, verify);
+    try {
+      expect(await search(fixture, viewer, { query: 'titletestviewer' })).toMatchObject({ results: [], totalCount: 0, groups: { [type]: 0 } });
+      expect(verify).not.toHaveBeenCalled();
+      const page = await search(fixture, viewer, { limit: 1 });
+      expect(page.results.map(row => row.id)).toEqual([fixture.ids.viewer]);
+      expect(page.totalCount).toBe(3);
+      expect(page.groups[type]).toBe(3);
+      const next = await search(fixture, viewer, { cursor: page.nextCursor });
+      expect(next.results.map(row => row.id)).toEqual([fixture.ids.indirect, fixture.ids.same]);
+      expect((await typeahead(fixture)).results.map(row => row.id)).toEqual([fixture.ids.viewer, fixture.ids.indirect, fixture.ids.same]);
+      expect(JSON.stringify(verify.mock.calls.map(call => call[2]))).not.toMatch(/titletest|privatetest/);
+    } finally {
+      restore();
+    }
+  });
+
+  it('projects before matching, ranking, cursor paging, counts, snippets and typeahead', async () => {
+    const fixture = await seed();
+    const { tenant, table, ids, client, internal } = fixture;
+    const ticketId = randomUUID();
+    await table('tickets').insert({ tenant, ticket_id: ticketId, ticket_number: '3687', title: 'Execution result', client_id: client });
+    await table('service_request_submissions').where({ submission_id: ids.direct }).update({ created_ticket_id: ticketId });
+    const unredactedStatuses = await listMyServiceRequestSubmissionsAction();
+    expect(unredactedStatuses.map(row => row.execution_status)).toEqual(['failed', 'cancelled', 'pending', 'succeeded']);
+    expect(unredactedStatuses[1]).toMatchObject({ created_ticket_id: ticketId, ticket_number: '3687' });
+    expect((await listMyRecentServiceRequestsAction(2)).map(row => row.execution_status)).toEqual(['failed', 'cancelled']);
+    const unrestrictedActivity = await getRecentActivity();
+    expect(Array.isArray(unrestrictedActivity) && unrestrictedActivity.filter(row => row.type === 'service_request').map(row => row.status))
+      .toEqual(['failed', 'cancelled', 'pending']);
+    for (const [key, operation] of [['viewer', 'execution_failed'], ['direct', 'cancelled'], ['same', 'execution_succeeded'], ['indirect', null]] as const) {
+      const detail = await getMyServiceRequestSubmissionDetailAction(ids[key]);
+      expect(detail?.audit_events.map(event => event.operation).sort()).toEqual([
+        'service_request_submission_created',
+        ...(operation ? [`service_request_submission_${operation}`] : []),
+      ].sort());
+      expect(detail?.audit_events.find(event => event.operation === 'service_request_submission_created')?.actor_name).toEqual(expect.any(String));
+    }
+    const unrestricted = await search(fixture, viewer, { query: 'titletestviewer' });
+    expect(unrestricted.results[0]).toMatchObject({ id: ids.viewer, title: fixture.names.viewer });
+    for (const user of [viewer, internal]) {
+      await publishPolicy(fixture, user, 'selected_clients', ['requestName', 'service_request_submissions.submittedPayload.privateNote', 'execution_status', 'contact_name']);
+    }
+    await table('service_request_submissions').where({ submission_id: ids.indirect }).update({
+      request_name: `${fixture.names.indirect} ${'orchid '.repeat(80)}`,
+      submitted_payload: { publicNote: 'orchid publicindirect', privateNote: `privatetestindirect ${'orchid '.repeat(80)}` },
+    });
+    await upsertSearchDoc(trx, (await getIndexer(type)!.loadOne(trx, tenant, ids.indirect))!);
+    await table('app_search_index').where({ object_type: type, object_id: ids.viewer }).update({
+      subtitle: 'titletestviewer', metadata: JSON.stringify({ identifier: 'hidden123', copiedAnswer: 'privatetestviewer' }),
+    });
+    const catalog = randomUUID();
+    await upsertSearchDoc(trx, {
+      tenant, objectType: 'service_catalog', objectId: catalog, title: 'orchid catalog', url: '/catalog',
+      sourceUpdatedAt: new Date(), acl: { requiredPermission: 'service_catalog:read', clientScopeId: client },
+    });
+    for (const user of [viewer, internal]) {
+      for (const query of ['titletestviewer', 'privatetestviewer', 'hidden123']) {
+        const hidden = await search(fixture, user, { query });
+        expect(hidden).toMatchObject({ totalCount: 0, groups: { [type]: 0 }, results: [] });
+        expect(await typeahead(fixture, user, { query })).toMatchObject({ totalCount: 0, groups: { [type]: 0 }, results: [] });
+      }
+      const positive = await search(fixture, user, { query: 'publicviewer' });
+      expect(positive.results).toEqual([expect.objectContaining({ id: ids.viewer, title: 'Service request', snippet: expect.stringContaining('<mark>publicviewer</mark>') })]);
+      const expected = (user === viewer ? groupRows : companyRows).map(key => ids[key]);
+      const first = await search(fixture, user, { limit: 2 });
+      expect(first.results.map(row => row.id)).toEqual(expected.slice(0, 2));
+      expect(first.totalCount).toBe(expected.length);
+      expect(first.nextCursor).toEqual(expect.any(String));
+      const continuation = await search(fixture, user, { limit: 5, cursor: first.nextCursor });
+      expect(continuation.results.map(row => row.id)).toEqual(expected.slice(2));
+      expect(continuation.totalCount).toBe(expected.length);
+      expect(continuation.nextCursor).toBeUndefined();
+      expect((await typeahead(fixture, user)).results.map(row => row.id)).toEqual(expected.slice(0, 5));
+      await expectLiveIds(fixture, Object.values(ids), expected, user);
+      const mixed = await search(fixture, user, { types: [type, 'service_catalog'] });
+      expect(mixed.results.map(row => row.id)).toEqual([catalog, ...expected]);
+      expect(mixed.totalCount).toBe(expected.length + 1);
+      expect(mixed.groups).toMatchObject({ [type]: expected.length, service_catalog: 1 });
+
+      const page = await runWithTenant(tenant, async () => {
+        const acl = await resolveSearchAclPrincipal(trx, user, await resolveClientAccess(trx, tenant, user));
+        await prepareSearchVisibility(trx, acl, user, [type]);
+        return runSearchPage({ knex: trx, tenant, query: 'publicviewer', allowedTypes: [type], limit: 10, acl });
+      });
+      expect(page.hits[0]).toMatchObject({ metadata: {}, parentId: undefined, subtitle: undefined });
+      expect(JSON.stringify(page)).not.toMatch(/titletest|privatetest|hidden123/);
+    }
+    const hiddenList = await listMyServiceRequestSubmissionsAction();
+    const hiddenRecent = await listMyRecentServiceRequestsAction(2);
+    for (const rows of [hiddenList, hiddenRecent]) {
+      expect(rows.slice(0, 2).map(row => row.submission_id)).toEqual([ids.viewer, ids.direct]);
+      for (const row of rows) {
+        expect(row).not.toHaveProperty('execution_status');
+        expect(row).not.toHaveProperty('created_ticket_id');
+        expect(row).not.toHaveProperty('ticket_number');
+      }
+    }
+    for (const key of ['viewer', 'direct'] as const) {
+      const detail = await getMyServiceRequestSubmissionDetailAction(ids[key]);
+      expect(detail).toBeTruthy();
+      expect(detail).not.toHaveProperty('execution_status');
+      expect(detail).not.toHaveProperty('created_ticket_id');
+      expect(detail).not.toHaveProperty('ticket_number');
+      expect(detail?.audit_events).toEqual([expect.objectContaining({ operation: 'service_request_submission_created', actor_name: null })]);
+      expect(detail?.submitted_payload).toEqual({ publicNote: `orchid public${key}` });
+    }
+    const activity = await getRecentActivity();
+    expect(Array.isArray(activity) && activity.filter(row => row.type === 'service_request').map(row => row.status))
+      .toEqual([undefined, undefined, undefined]);
+  });
+});

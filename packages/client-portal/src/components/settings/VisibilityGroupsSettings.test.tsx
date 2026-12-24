@@ -187,7 +187,7 @@ describe('VisibilityGroupsSettings behavior', () => {
     });
 
     fireEvent.change(screen.getByLabelText('Assigned group'), {
-      target: { value: '__full_access__' },
+      target: { value: '__no_group__' },
     });
 
     await waitFor(() => {
@@ -204,7 +204,9 @@ describe('VisibilityGroupsSettings behavior', () => {
     expect(toastMock).toHaveBeenCalledWith({
       title: 'Contact visibility assignment updated',
     });
-    expect(screen.getByLabelText('Assigned group')).toHaveValue('__full_access__');
+    expect(screen.getByLabelText('Assigned group')).toHaveValue('__no_group__');
+    expect(screen.getByRole('option', { name: 'No visibility group' })).toBeInTheDocument();
+    expect(screen.getByText('clientSettings.visibilityGroups.noGroupContactHelp')).toBeInTheDocument();
   });
 
   it('reloads and shows the success toast when delete succeeds', async () => {
@@ -239,23 +241,37 @@ describe('VisibilityGroupsSettings behavior', () => {
     });
     expect(getClientPortalVisibilityGroupsMock).toHaveBeenCalledTimes(2);
   });
-  it('defaults to client scope, submits contact scope, resets, and hydrates an edited group', async () => {
-    getClientPortalVisibilityGroupsMock.mockResolvedValue([group]);
-    getClientPortalVisibilityGroupMock.mockResolvedValue({ ...group, ticket_scope: 'contact', board_ids: [] });
+  it.each([
+    ['contact', 'Contact', 'serviceRequestSummaryContact'],
+    ['group', 'Group', 'scopeSummaryGroup'],
+    ['client', 'Client', 'serviceRequestSummaryClient'],
+  ] as const)('selects and summarizes service-request %s scope while retaining the other scopes', async (scope, option, summary) => {
+    const saved = { ...group, ticket_scope: 'contact', asset_scope: 'client', project_scope: 'contact', service_request_scope: 'group' };
+    getClientPortalVisibilityGroupsMock.mockResolvedValueOnce([saved]).mockResolvedValueOnce([saved])
+      .mockResolvedValueOnce([{ ...saved, service_request_scope: scope }]);
+    getClientPortalVisibilityGroupMock.mockResolvedValue(saved);
     createClientPortalVisibilityGroupMock.mockResolvedValue({ group_id: 'new' });
     updateClientPortalVisibilityGroupMock.mockResolvedValue(undefined);
     render(<VisibilityGroupsSettings />);
     const clientOption = await screen.findByRole('radio', { name: /clientSettings.visibilityGroups.scopeClient$/ });
     expect(clientOption).toBeChecked();
+    const serviceRequestContact = screen.getByRole('radio', { name: /visibilityGroups.serviceRequestScopeContact$/ });
+    expect(serviceRequestContact).toBeChecked();
     fireEvent.click(screen.getByRole('radio', { name: /clientSettings.visibilityGroups.scopeContact$/ }));
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Private tickets' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create group' }));
-    await waitFor(() => expect(createClientPortalVisibilityGroupMock).toHaveBeenCalledWith(expect.objectContaining({ ticketScope: 'contact' })));
+    await waitFor(() => expect(createClientPortalVisibilityGroupMock).toHaveBeenCalledWith(expect.objectContaining({
+      ticketScope: 'contact', serviceRequestScope: 'contact',
+    })));
     await waitFor(() => expect(clientOption).toBeChecked());
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
-    await waitFor(() => expect(screen.getByRole('radio', { name: /clientSettings.visibilityGroups.scopeContact$/ })).toBeChecked());
+    await waitFor(() => expect(screen.getByRole('radio', { name: /visibilityGroups.serviceRequestScopeGroup$/ })).toBeChecked());
+    fireEvent.click(screen.getByRole('radio', { name: `clientSettings.visibilityGroups.serviceRequestScope${option}` }));
     fireEvent.click(screen.getByRole('button', { name: 'Save group' }));
-    await waitFor(() => expect(updateClientPortalVisibilityGroupMock).toHaveBeenCalledWith('group-1', expect.objectContaining({ ticketScope: 'contact' })));
+    await waitFor(() => expect(updateClientPortalVisibilityGroupMock).toHaveBeenCalledWith('group-1', expect.objectContaining({
+      ticketScope: 'contact', assetScope: 'client', projectScope: 'contact', serviceRequestScope: scope,
+    })));
+    expect(await screen.findByText(new RegExp(`Service requests: clientSettings.visibilityGroups.${summary} ·`))).toBeInTheDocument();
   });
 
 });

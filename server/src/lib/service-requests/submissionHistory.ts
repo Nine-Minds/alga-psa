@@ -10,6 +10,7 @@ import {
   narrowServiceRequestQueryToReadable,
   projectReadableServiceRequestRows,
   serviceRequestHasRowPolicies,
+  type ServiceRequestAuthorizationRow,
   type ServiceRequestReadScope,
 } from '@alga-psa/authorization/serviceRequestReadAuthorization';
 
@@ -34,7 +35,7 @@ export interface ServiceRequestSubmissionHistoryDetail {
 export interface ServiceRequestClientSubmissionListRow {
   submission_id: string;
   request_name: string;
-  execution_status: 'pending' | 'succeeded' | 'failed' | 'cancelled';
+  execution_status?: 'pending' | 'succeeded' | 'failed' | 'cancelled';
   submitted_at: Date;
   /** Ticket created by the execution provider, if any. */
   created_ticket_id: string | null;
@@ -51,7 +52,7 @@ export interface ServiceRequestClientSubmissionDetail {
   submission_id: string;
   request_name: string;
   submitted_payload: Record<string, unknown>;
-  execution_status: 'pending' | 'succeeded' | 'failed' | 'cancelled';
+  execution_status?: 'pending' | 'succeeded' | 'failed' | 'cancelled';
   created_ticket_id: string | null;
   /** Display number of the linked ticket (joined from tickets table). */
   ticket_number: string | null;
@@ -510,29 +511,33 @@ export async function getClientServiceRequestSubmissionDetail(
       'ticket.ticket_number',
       'submission.created_at as submitted_at',
       'version.form_schema_snapshot'
-    )) as Record<string, any> | undefined;
+    )) as (ServiceRequestAuthorizationRow & Pick<ServiceRequestClientSubmissionDetail, 'execution_status'>) | undefined;
 
   if (!rawRow) {
     return null;
   }
+  // Joined history fields use the same redaction decision as the submission.
+  const detailRow = { ...rawRow, audit_actor_name: true, audit_events: true };
   const authorizedRow = serviceRequestHasRowPolicies(readScope)
-    ? (await projectReadableServiceRequestRows(knex, readScope, [rawRow] as any))[0]
-    : rawRow;
+    ? (await projectReadableServiceRequestRows(knex, readScope, [detailRow]))[0]
+    : detailRow;
   if (!authorizedRow) {
     return null;
   }
-  const row = authorizedRow;
+  const { audit_actor_name: showActorName, audit_events: showHistory, ...row } = authorizedRow;
 
   const attachments = await listSubmissionAttachments(db, submissionId);
 
   // Fail closed: only operations the catalog marks client-visible are loaded.
-  const auditRows = await listServiceRequestSubmissionAuditEvents(knex, tenant, submissionId, {
-    operations: CLIENT_VISIBLE_SUBMISSION_AUDIT_OPERATIONS,
-  });
+  const auditRows = showHistory ? await listServiceRequestSubmissionAuditEvents(knex, tenant, submissionId, {
+    operations: row.execution_status == null
+      ? ['service_request_submission_created']
+      : CLIENT_VISIBLE_SUBMISSION_AUDIT_OPERATIONS,
+  }) : [];
   const auditEvents: ServiceRequestClientSubmissionHistoryEvent[] = auditRows.map((event) => ({
     audit_id: event.audit_id,
     operation: event.operation as ClientVisibleSubmissionAuditOperation,
-    actor_name: event.actor_name,
+    actor_name: showActorName ? event.actor_name : null,
     timestamp: event.timestamp,
   }));
 

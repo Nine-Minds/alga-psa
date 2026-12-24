@@ -233,6 +233,20 @@ describe('ContactPortalTab visibility groups', () => {
     });
   });
 
+  it('removes the group and explains the resulting service request access', async () => {
+    getClientPortalVisibilityGroupsForContactMock.mockResolvedValue([
+      { group_id: 'group-1', name: 'Standard', description: null, board_count: 1, service_request_scope: 'client' },
+    ]);
+    render(<ContactPortalTab contact={contact} currentUserPermissions={{ canInvite: true, canUpdateRoles: true, canRead: true }} />);
+    const select = await screen.findByTestId('visibility-group-assignment');
+    expect(select).toHaveValue('group-1');
+    fireEvent.change(select, { target: { value: '__no_group__' } });
+    await waitFor(() => expect(assignClientPortalVisibilityGroupToContactMock).toHaveBeenCalledWith('contact-1', null));
+    expect(select).toHaveValue('__no_group__');
+    expect(screen.getByRole('option', { name: 'No visibility group' })).toBeInTheDocument();
+    expect(screen.getByText('portal.visibilityGroups.noGroupContactHelp')).toBeInTheDocument();
+  });
+
   it('keeps the newly assigned visibility group when the tab reloads its data', async () => {
     getClientPortalVisibilityGroupsForContactMock.mockResolvedValue([
       { group_id: 'group-1', name: 'Standard', description: null, board_count: 1 },
@@ -274,7 +288,11 @@ describe('ContactPortalTab visibility groups', () => {
     });
   });
 
-  it('T030: MSP staff can create and edit per-client visibility groups from the PSA contact portal tab', async () => {
+  it.each([
+    ['contact', 'Contact', 'serviceRequestSummaryContact'],
+    ['group', 'Group', 'scopeSummaryGroup'],
+    ['client', 'Client', 'serviceRequestSummaryClient'],
+  ] as const)('T030: MSP staff can create and edit service-request %s scope', async (scope, option, summary) => {
     getClientPortalVisibilityGroupsForContactMock
       .mockResolvedValueOnce([
         { group_id: 'group-1', name: 'Standard', description: 'Default boards', board_count: 1 },
@@ -285,7 +303,7 @@ describe('ContactPortalTab visibility groups', () => {
       ])
       .mockResolvedValueOnce([
         { group_id: 'group-1', name: 'Standard', description: 'Default boards', board_count: 1 },
-        { group_id: 'group-2', name: 'HR Leaders', description: 'HR-only boards', board_count: 1 },
+        { group_id: 'group-2', name: 'HR Leaders', description: 'HR-only boards', board_count: 1, service_request_scope: scope },
       ]);
     createClientPortalVisibilityGroupForContactMock.mockResolvedValue({ group_id: 'group-2' });
     getClientPortalVisibilityGroupByIdMock.mockResolvedValue({
@@ -296,7 +314,7 @@ describe('ContactPortalTab visibility groups', () => {
       ticket_scope: 'contact',
       asset_scope: 'contact',
       project_scope: 'client',
-      service_request_scope: 'contact',
+      service_request_scope: 'group',
     });
     updateClientPortalVisibilityGroupForContactMock.mockResolvedValue(undefined);
 
@@ -345,6 +363,8 @@ describe('ContactPortalTab visibility groups', () => {
     fireEvent.change(screen.getByLabelText('Group name'), {
       target: { value: 'HR Leaders' },
     });
+    expect(screen.getByRole('radio', { name: /visibilityGroups.serviceRequestScopeGroup$/ })).toBeChecked();
+    fireEvent.click(screen.getByRole('radio', { name: `portal.visibilityGroups.serviceRequestScope${option}` }));
     fireEvent.click(screen.getByRole('button', { name: 'Update group' }));
 
     await waitFor(() => {
@@ -358,10 +378,12 @@ describe('ContactPortalTab visibility groups', () => {
           ticketScope: 'contact',
           assetScope: 'contact',
           projectScope: 'client',
-          serviceRequestScope: 'contact',
+          serviceRequestScope: scope,
         }
       );
     });
+    const groupName = await screen.findByText('HR Leaders', { selector: 'p' });
+    expect(groupName.parentElement).toHaveTextContent(`Service requests: portal.visibilityGroups.${summary} ·`);
   });
 
   it('shows an informational state for a contact with no assigned client, without erroring', async () => {

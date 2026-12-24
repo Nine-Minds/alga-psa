@@ -1253,7 +1253,7 @@ export class ChatCompletionsService {
           return { error: 'Unable to search business data without a matching authenticated user.' };
         }
 
-        const principal = await resolveSearchPrincipal(knex, tenantId, currentUser as unknown as IUserWithRoles);
+        const principal = await resolveSearchPrincipal(knex, tenantId, currentUser as unknown as IUserWithRoles, allowedTypes);
         const [hits, totalCount, countsByType] = await Promise.all([
           runSearchQuery({
             knex,

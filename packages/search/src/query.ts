@@ -2,6 +2,7 @@ import type { Knex } from 'knex';
 
 import { tenantDb } from '@alga-psa/db';
 import { aclPredicateSql, type SearchAclPrincipal } from './acl';
+import { projectServiceRequestSearchIndex, SERVICE_REQUEST_SEARCH_TYPE } from './serviceRequestSearchAccess';
 import type { SearchObjectType } from '@alga-psa/types';
 import { restrictTicketOriginSearch } from './sql';
 
@@ -93,7 +94,7 @@ interface SearchIndexHitRow {
   object_id: string;
   parent_type: SearchObjectType | null;
   parent_id: string | null;
-  title: string;
+  title: string | null;
   subtitle: string | null;
   url: string;
   score: number | string;
@@ -231,7 +232,7 @@ function toSearchHit(row: SearchIndexHitRow): SearchIndexHit {
     id: row.object_id,
     parentType: row.parent_type ?? undefined,
     parentId: row.parent_id ?? undefined,
-    title: row.title,
+    title: row.title ?? 'Service request',
     subtitle: row.subtitle ?? undefined,
     url: row.url,
     score: Number(row.score) || 0,
@@ -300,11 +301,15 @@ function matchedRelationSql(
   options: Pick<SearchQueryOptions, 'knex' | 'tenant' | 'allowedTypes' | 'acl' | 'searchIndex' | 'rankingAsOf' | 'cursor'>,
   parsed: ParsedSearchQuery,
 ): SqlFragment {
+  const documents = options.acl?.tenant === options.tenant && options.allowedTypes.includes(SERVICE_REQUEST_SEARCH_TYPE)
+    ? options.acl?.serviceRequestSearch?.documents
+    : undefined;
   const aclPredicate = options.acl
-    ? aclPredicateSql(options.acl)
-    : { sql: 'TRUE', bindings: [] };
+    ? aclPredicateSql(options.acl, Boolean(documents?.length))
+    : { sql: "s.object_type <> 'service_request_submission'", bindings: [] };
+  const index = scopedSearchIndexSql(options.knex, options.tenant, options.searchIndex);
   const searchIndex = restrictTicketOriginSearch(
-    scopedSearchIndexSql(options.knex, options.tenant, options.searchIndex),
+    documents?.length ? projectServiceRequestSearchIndex(index, documents) : index,
     options.acl?.canSearchTicketOrigins === true,
   );
 

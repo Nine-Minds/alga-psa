@@ -51,7 +51,7 @@ type VisibilityContact = {
   portal_visibility_group_id: string | null;
 };
 
-const FULL_ACCESS_VALUE = '__full_access__';
+const NO_GROUP_VALUE = '__no_group__';
 
 type ReturnedActionError = ActionMessageError | ActionPermissionError;
 
@@ -315,7 +315,7 @@ export function VisibilityGroupsSettings() {
   };
 
   const updateAssignment = async (contactId: string, selectedValue: string) => {
-    const nextGroupId = selectedValue === FULL_ACCESS_VALUE ? null : selectedValue;
+    const nextGroupId = selectedValue === NO_GROUP_VALUE ? null : selectedValue;
     const previousValue = assignments[contactId] ?? null;
     setAssignments((current) => ({
       ...current,
@@ -510,11 +510,11 @@ export function VisibilityGroupsSettings() {
                           devices: t(group.asset_scope === 'contact' ? 'clientSettings.visibilityGroups.scopeSummaryOwn' : 'clientSettings.visibilityGroups.scopeSummaryAll'),
                           projects: t(group.project_scope === 'contact' ? 'clientSettings.visibilityGroups.scopeSummaryOwn' : 'clientSettings.visibilityGroups.scopeSummaryAll'),
                           serviceRequests: t(
-                            group.service_request_scope === 'contact'
-                              ? 'clientSettings.visibilityGroups.scopeSummaryOwn'
+                            group.service_request_scope === 'client'
+                              ? 'clientSettings.visibilityGroups.serviceRequestSummaryClient'
                               : group.service_request_scope === 'group'
                                 ? 'clientSettings.visibilityGroups.scopeSummaryGroup'
-                                : 'clientSettings.visibilityGroups.scopeSummaryAll'
+                                : 'clientSettings.visibilityGroups.serviceRequestSummaryContact'
                           ),
                         })} · {group.board_count} {t('clientSettings.visibilityGroups.boardCount', 'boards')} · {group.assigned_contact_count} {t('clientSettings.visibilityGroups.assignmentCount', 'assigned contacts')}
                       </p>
@@ -564,7 +564,8 @@ export function VisibilityGroupsSettings() {
       <Card>
         <CardHeader>
           <CardTitle>{t('clientSettings.visibilityGroups.assignmentsTitle', 'Contact assignments')}</CardTitle>
-          <CardDescription>{t('clientSettings.visibilityGroups.assignmentsDescription', 'Assign each contact a visibility group or keep full access.')}</CardDescription>
+          <CardDescription>{t('clientSettings.visibilityGroups.assignmentsDescription', 'Choose a visibility group for each contact or leave them ungrouped.')}</CardDescription>
+          <CardDescription>{t('clientSettings.visibilityGroups.assignmentHelp')}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-2">
           {isLoading ? (
@@ -585,12 +586,12 @@ export function VisibilityGroupsSettings() {
                   <select
                     id={`assignment-${contact.contact_name_id}`}
                     className="mt-1 h-9 w-full rounded-md border border-input bg-background px-3 py-2"
-                    value={assignments[contact.contact_name_id] || FULL_ACCESS_VALUE}
+                    value={assignments[contact.contact_name_id] || NO_GROUP_VALUE}
                     onChange={(event) => void updateAssignment(contact.contact_name_id, event.target.value)}
                     disabled={isSaving || isLoading}
                   >
-                    <option value={FULL_ACCESS_VALUE}>
-                      {t('clientSettings.visibilityGroups.fullAccess', 'Full access')}
+                    <option value={NO_GROUP_VALUE}>
+                      {t('clientSettings.visibilityGroups.noGroup', 'No visibility group')}
                     </option>
                     {groups.map((group) => (
                       <option key={group.group_id} value={group.group_id}>
@@ -598,6 +599,13 @@ export function VisibilityGroupsSettings() {
                       </option>
                     ))}
                   </select>
+                  {!assignments[contact.contact_name_id] && (
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {t(contact.is_client_admin
+                        ? 'clientSettings.visibilityGroups.noGroupAdminHelp'
+                        : 'clientSettings.visibilityGroups.noGroupContactHelp')}
+                    </p>
+                  )}
                 </div>
               </div>
             ))

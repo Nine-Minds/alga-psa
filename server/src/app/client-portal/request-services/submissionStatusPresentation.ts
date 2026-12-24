@@ -16,9 +16,10 @@ export interface ServiceRequestStatusLabels {
  * Unknown values fall back to the pending presentation.
  */
 export function getSubmissionStatusPresentation(
-  status: ServiceRequestExecutionStatus,
+  status: ServiceRequestExecutionStatus | null | undefined,
   labels: ServiceRequestStatusLabels
-): { tone: ServiceRequestStatusTone; label: string } {
+): { tone: ServiceRequestStatusTone; label: string } | null {
+  if (status == null) return null;
   switch (status) {
     case 'succeeded':
       return { tone: 'success', label: labels.succeeded };

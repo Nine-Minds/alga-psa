@@ -116,4 +116,28 @@ describe('service request read authorization helper', () => {
     expect(visible[0]).toMatchObject({ submission_id: 's1', request_name: 'Ours' });
     expect(visible[0]).not.toHaveProperty('submitted_payload');
   });
+  it('masks only the targeted answers and removes representations of a hidden outcome', async () => {
+    const scoped = scope({
+      subject,
+      rules: [{
+        id: 'redact', resource: 'service_request_submission', action: 'read', templateKey: null,
+        constraintKey: 'hide_sensitive_fields',
+        redactedFields: [
+          'service_request_submissions.submittedPayload.answers.0.privateNote',
+          'submitted_payload.answers.internalCode',
+          'executionStatus',
+        ],
+      }],
+    });
+    const [row] = await projectReadableServiceRequestRows(db, scoped, [{
+      submission_id: 's1', client_id: 'client-1', contact_id: 'contact-1',
+      execution_status: 'succeeded', created_ticket_id: 't1', ticket_number: '42',
+      submitted_payload: {
+        answers: [{ privateNote: 'sensitive', internalCode: '42', publicNote: 'visible' }, { privateNote: 'permitted' }],
+      },
+    }]);
+    expect(row.submitted_payload).toEqual({ answers: [{ publicNote: 'visible' }, { privateNote: 'permitted' }] });
+    for (const field of ['execution_status', 'created_ticket_id', 'ticket_number']) expect(row).not.toHaveProperty(field);
+  });
+
 });

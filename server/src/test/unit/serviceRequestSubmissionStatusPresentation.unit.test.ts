@@ -12,6 +12,11 @@ const LABELS: ServiceRequestStatusLabels = {
 };
 
 describe('service request submission status presentation', () => {
+  it('does not give absent status a pending presentation', () => {
+    expect(getSubmissionStatusPresentation(undefined, LABELS)).toBeNull();
+    expect(getSubmissionStatusPresentation(null, LABELS)).toBeNull();
+  });
+
   it('reads a cancelled request as neutral, not as a failure', () => {
     expect(getSubmissionStatusPresentation('cancelled', LABELS)).toEqual({
       tone: 'default-muted',

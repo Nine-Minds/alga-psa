@@ -117,7 +117,7 @@ describe('search ACL SQL predicate', () => {
     // Tickets and their comments, and every type indexed from the manifest's client declarations:
     // a NULL scope on any of them is an unknown owner, not tenant-wide.
     expect([...fragment.bindings[5] as string[]].sort()).toEqual(
-      ['client', 'contact', 'document', 'interaction', 'ticket', 'ticket_comment', 'time_entry'],
+      ['client', 'contact', 'document', 'interaction', 'service_request_submission', 'ticket', 'ticket_comment', 'time_entry'],
     );
     expect(fragment.bindings[6]).toEqual(clientIds);
   });

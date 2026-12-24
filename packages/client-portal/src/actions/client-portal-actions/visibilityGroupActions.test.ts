@@ -622,7 +622,7 @@ describe('client portal visibility group actions', () => {
     );
   });
 
-  it('T025: client portal admin can clear a contact assignment back to full access', async () => {
+  it('T025: client portal admin can remove a contact’s visibility group assignment', async () => {
     const updateMock = vi.fn().mockResolvedValue(undefined);
 
     withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) => {

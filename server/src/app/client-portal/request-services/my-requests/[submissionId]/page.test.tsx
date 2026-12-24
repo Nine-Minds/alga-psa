@@ -46,6 +46,21 @@ describe('MyRequestDetailPage', () => {
     cleanup();
   });
 
+  it('renders a readable request whose execution status and outcome events are hidden', async () => {
+    getMyServiceRequestSubmissionDetailAction.mockResolvedValue({
+      submission_id: 'masked-request',
+      request_name: 'Readable request with hidden status',
+      submitted_payload: {},
+      submitted_at: '2026-12-21T14:30:00.000Z',
+      form_schema_snapshot: { fields: [] },
+      audit_events: [{ audit_id: 'created', operation: 'service_request_submission_created', timestamp: '2026-12-21T14:30:00.000Z' }],
+      attachments: [],
+    });
+    render(await MyRequestDetailPage({ params: Promise.resolve({ submissionId: 'masked-request' }) }));
+    expect(screen.getByRole('heading', { name: 'Readable request with hidden status' })).toBeInTheDocument();
+    expect(screen.queryByText(/pending|failed|cancelled/i)).not.toBeInTheDocument();
+  });
+
   it('renders snapshot-aware answers and linked ticket references for submission history detail', async () => {
     getMyServiceRequestSubmissionDetailAction.mockResolvedValue({
       submission_id: 'submission-1',

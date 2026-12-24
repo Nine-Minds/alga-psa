@@ -478,8 +478,13 @@ export interface ServiceRequestVisibilityRecord {
 function effectiveServiceRequestScopeOf(
   scope: ServiceRequestVisibilityScope
 ): ServiceRequestVisibilityScopeType {
-  const raw = scope.effectiveServiceRequestScope ?? scope.serviceRequestScope ?? 'contact';
+  const raw = scope.effectiveServiceRequestScope;
   return raw === 'client' || raw === 'contact' || raw === 'group' ? raw : 'contact';
+}
+
+function hasServiceRequestViewer(scope: ServiceRequestVisibilityScope | null | undefined): scope is ServiceRequestVisibilityScope {
+  return typeof scope?.clientId === 'string' && scope.clientId.trim().length > 0
+    && typeof scope.contactId === 'string' && scope.contactId.trim().length > 0;
 }
 
 /** Contact ids admitted under contact/group service-request scope. Always includes the contact. */
@@ -511,7 +516,7 @@ export function applyServiceRequestVisibilityFilter(
   visibility: ServiceRequestVisibilityScope,
   { clientColumn, contactColumn }: ServiceRequestVisibilityColumns
 ): Knex.QueryBuilder {
-  if (!visibility || !visibility.clientId || !clientColumn || !contactColumn) {
+  if (!hasServiceRequestViewer(visibility) || !clientColumn || !contactColumn) {
     query.whereRaw('1 = 0');
     return query;
   }
@@ -519,11 +524,6 @@ export function applyServiceRequestVisibilityFilter(
 
   const effective = effectiveServiceRequestScopeOf(visibility);
   if (effective === 'client') return query;
-  if (!visibility.contactId) {
-    query.whereRaw('1 = 0');
-    return query;
-  }
-
   const contactIds = resolveServiceRequestAllowedContactIds(visibility);
   if (contactIds.length === 0) {
     query.whereRaw('1 = 0');
@@ -543,11 +543,11 @@ export function serviceRequestMatchesVisibility(
   record: ServiceRequestVisibilityRecord | null | undefined,
   scope: ServiceRequestVisibilityScope | null | undefined
 ): boolean {
-  if (!record || !scope || !scope.clientId) return false;
+  if (!record || !hasServiceRequestViewer(scope)) return false;
   if (record.clientId !== scope.clientId) return false;
 
   const effective = effectiveServiceRequestScopeOf(scope);
   if (effective === 'client') return true;
-  if (!scope.contactId || !record.contactId) return false;
+  if (!record.contactId) return false;
   return resolveServiceRequestAllowedContactIds(scope).includes(record.contactId);
 }

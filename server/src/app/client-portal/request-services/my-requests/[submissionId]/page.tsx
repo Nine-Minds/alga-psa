@@ -93,9 +93,11 @@ export default async function MyRequestDetailPage(props: MyRequestDetailPageProp
             date: formatDateTime(submission.submitted_at, locale, dateFormat, unknownLabel),
           })}
         </p>
-        <p className="text-sm">
-          <Badge variant={status.tone}>{status.label}</Badge>
-        </p>
+        {status && (
+          <p className="text-sm">
+            <Badge variant={status.tone}>{status.label}</Badge>
+          </p>
+        )}
         {submission.created_ticket_id && (
           <p className="text-sm">
             {t('ticketReference.label')}{' '}

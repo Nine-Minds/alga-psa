@@ -8,6 +8,7 @@ import {
   compileResourceReadAuthorizationSql,
   createAuthorizationKernel,
   type AuthorizationDecision,
+  type AuthorizationRequestCache,
   type AuthorizationRecord,
   type AuthorizationSubject,
   type BundleNarrowingRule,
@@ -47,11 +48,11 @@ export interface ServiceRequestReadScope {
   subject: AuthorizationSubject | null;
   rules: BundleNarrowingRule[];
   contactVisibility: ContactVisibilityContext | null | undefined;
-  requestCache: RequestLocalAuthorizationCache;
+  requestCache: AuthorizationRequestCache;
 }
 
 export interface CreateServiceRequestReadScopeOptions {
-  requestCache?: RequestLocalAuthorizationCache;
+  requestCache?: AuthorizationRequestCache;
   /** Used by callers that already resolved the portal visibility context for this request. */
   contactVisibility?: ContactVisibilityContext | null;
 }
@@ -59,14 +60,14 @@ export interface CreateServiceRequestReadScopeOptions {
 export async function createServiceRequestReadScope(
   trx: Knex | Knex.Transaction,
   tenant: string,
-  user: IUserWithRoles,
+  user: Pick<IUserWithRoles, 'user_id' | 'user_type' | 'contact_id'> & Partial<Pick<IUserWithRoles, 'roles'>>,
   options: CreateServiceRequestReadScopeOptions = {}
 ): Promise<ServiceRequestReadScope> {
   const requestCache = options.requestCache ?? new RequestLocalAuthorizationCache();
   const contactVisibility =
     Object.prototype.hasOwnProperty.call(options, 'contactVisibility')
       ? options.contactVisibility
-      : await resolveClientVisibility(trx, tenant, user);
+      : await resolveClientVisibility(trx, tenant, user, requestCache);
 
   const tenantScope = await probeTenantAuthorizationScope(trx, tenant, requestCache);
   if (

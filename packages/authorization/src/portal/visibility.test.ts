@@ -527,15 +527,29 @@ describe('service request visibility predicates', () => {
     );
   });
 
-  it('missing/invalid scope narrows to contact and unusable contexts deny', () => {
-    expect(serviceSql({ ...contactScope, effectiveServiceRequestScope: undefined })).toContain(`"s"."contact_id" in ('c1', 'c2')`);
-    expect(serviceSql({ ...contactScope, effectiveServiceRequestScope: 'bogus' as never })).toContain(`"s"."contact_id" in ('c1', 'c2')`);
-    expect(serviceSql({ ...contactScope, clientId: '' })).toBe(
+  it.each([
+    { ...groupScope, effectiveServiceRequestScope: undefined, serviceRequestScope: 'group' as const },
+    { ...groupScope, effectiveServiceRequestScope: undefined, serviceRequestScope: 'client' as const },
+    { ...groupScope, effectiveServiceRequestScope: 'bogus' as never, serviceRequestScope: 'group' as const },
+  ])('uses only the reporting tree with an absent or invalid effective scope ($serviceRequestScope)', (scope) => {
+    expect(serviceSql(scope)).toContain(`"s"."contact_id" in ('c1', 'c2')`);
+    expect(serviceRequestMatchesVisibility({ clientId: 'cl1', contactId: 'c2' }, scope)).toBe(true);
+    expect(serviceRequestMatchesVisibility({ clientId: 'cl1', contactId: 'c3' }, scope)).toBe(false);
+    expect(serviceRequestMatchesVisibility({ clientId: 'cl1', contactId: null }, scope)).toBe(false);
+  });
+
+  it.each([
+    { ...clientScope, clientId: '' },
+    { ...clientScope, contactId: '' },
+    { ...clientScope, contactId: undefined as never },
+    { ...clientScope, contactId: ' ' },
+    { ...contactScope, contactId: '' },
+  ])('denies when viewer identity is incomplete ($effectiveServiceRequestScope)', (scope) => {
+    expect(serviceSql(scope)).toBe(
       `select * from "service_request_submissions" as "s" where 1 = 0`
     );
-    expect(serviceSql({ ...contactScope, contactId: '' })).toBe(
-      `select * from "service_request_submissions" as "s" where "s"."client_id" = 'cl1' and 1 = 0`
-    );
+    expect(serviceRequestMatchesVisibility({ clientId: 'cl1', contactId: null }, scope)).toBe(false);
+    expect(serviceRequestMatchesVisibility({ clientId: 'cl1', contactId: 'c2' }, scope)).toBe(false);
   });
 
   it('resolves allowed contact ids without widening to client scope', () => {

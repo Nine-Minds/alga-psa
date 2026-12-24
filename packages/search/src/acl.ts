@@ -17,9 +17,19 @@ import { contentAudiencesVisibleTo, isContentAudienceVisible, type ContentAudien
 import type { AclMetadata, SearchObjectType } from '@alga-psa/types';
 import { EXTERNAL_AUDIENCES, clientResolvers, RequestLocalAuthorizationCache, type AuthorizationRequestCache } from '@alga-psa/authorization/kernel';
 import { canReadKnowledgeBaseArticle } from '@alga-psa/authorization/knowledgeBaseReadAuthorization';
-import { createServiceRequestReadScope, narrowServiceRequestQueryToReadable } from '@alga-psa/authorization/serviceRequestReadAuthorization';
-import { serviceRequestMatchesVisibility } from '@alga-psa/authorization/portal/visibility';
-import { getClientContactVisibilityContext } from '@alga-psa/authorization/portal/visibility.server';
+import {
+  createServiceRequestReadScope,
+  projectReadableServiceRequestRows,
+  type ServiceRequestReadScope,
+} from '@alga-psa/authorization/serviceRequestReadAuthorization';
+import {
+  currentServiceRequestIndexRow,
+  prepareServiceRequestSearchAccess,
+  selectServiceRequestSearchContent,
+  SERVICE_REQUEST_SEARCH_TYPE,
+  serviceRequestSearchSource,
+  type ServiceRequestSearchAccess,
+} from './serviceRequestSearchAccess';
 
 import { resolveClientScopes, CLIENT_SCOPE_SOURCES, type ClientScopedObjectType } from './clientScope';
 import { createTicketReadScope, narrowTicketQueryToReadable } from '@alga-psa/authorization/ticketReadAuthorization';
@@ -81,6 +91,7 @@ export interface SearchAclPrincipal {
   /** Source predicates and remaining verifier types resolved once for this request. */
   sourceVisibility?: SqlFragment;
   fallbackTypes?: SearchObjectType[];
+  serviceRequestSearch?: ServiceRequestSearchAccess;
   userId: string;
   tenant?: string;
   permissions: string[];
@@ -251,7 +262,16 @@ function kbClientScopeIndexSql(user: SearchAclPrincipal): SqlFragment {
   };
 }
 
-export function aclPredicateSql(user: SearchAclPrincipal): SqlFragment {
+export function aclPredicateSql(user: SearchAclPrincipal, serviceRequestIndexProjected = false): SqlFragment {
+  const indexAcl = indexAclPredicateSql(user);
+  const submissionAccess = serviceRequestIndexProjected ? user.serviceRequestSearch?.predicate : undefined;
+  return {
+    sql: `(${indexAcl.sql} AND (s.object_type <> 'service_request_submission' OR (${submissionAccess?.sql ?? 'FALSE'})))`,
+    bindings: [...indexAcl.bindings, ...(submissionAccess?.bindings ?? [])],
+  };
+}
+
+function indexAclPredicateSql(user: SearchAclPrincipal): SqlFragment {
   const clientAccess = user.clientAccess ?? { mode: 'all' };
   const clientScope = clientScopeSql(clientAccess);
   const commentAudience = commentAudienceIndexSql(user);
@@ -417,20 +437,10 @@ export async function prepareSearchVisibility(knex: Knex, user: SearchAclPrincip
       fragments.push({ sql: "s.object_type NOT IN ('ticket', 'ticket_comment')", bindings: [] });
     }
   }
-  if (user.tenant && allowedTypes.includes('service_request_submission')) {
-    try {
-      const readScope = await createServiceRequestReadScope(knex, user.tenant, identity, { requestCache });
-      const submissions = tenantDb(knex, user.tenant).table('service_request_submissions as submission')
-        .select('submission.submission_id');
-      await narrowServiceRequestQueryToReadable(knex, readScope, submissions, 'submission');
-      const readable = submissions.toSQL();
-      fragments.push({
-        sql: `(s.object_type <> ? OR EXISTS (SELECT 1 FROM (${readable.sql}) readable_sr WHERE readable_sr.submission_id::text = s.object_id))`,
-        bindings: ['service_request_submission', ...readable.bindings],
-      });
-      user.fallbackTypes = user.fallbackTypes.filter(candidate => candidate !== 'service_request_submission');
-    } catch {
-      fragments.push({ sql: "s.object_type NOT IN ('service_request_submission')", bindings: [] });
+  if (allowedTypes.includes(SERVICE_REQUEST_SEARCH_TYPE)) {
+    await prepareSearchServiceRequests(knex, user, identity, requestCache);
+    if (visibilityVerifiers.get(SERVICE_REQUEST_SEARCH_TYPE)?.verifier === verifyServiceRequestSubmission) {
+      user.fallbackTypes = user.fallbackTypes.filter(type => type !== SERVICE_REQUEST_SEARCH_TYPE);
     }
   }
   user.sourceVisibility = { sql: fragments.map(fragment => fragment.sql).join(' AND ') || 'TRUE', bindings: fragments.flatMap(fragment => fragment.bindings) };
@@ -777,34 +787,65 @@ registerSearchVisibilityVerifier('kb_article', async (knex, user, row) => {
   );
 });
 
-registerSearchVisibilityVerifier('service_request_submission', async (knex, user, row) => {
-  if (!user.tenant) return false;
-  const submission = await tenantScopedRoot<{ client_id: string | null; contact_id: string | null }>(
-    knex,
-    user,
-    'service_request_submissions',
-  )
-    .select('client_id', 'contact_id')
-    .where('submission_id', row.id)
-    .first();
-  if (!submission) return false;
-  if (!hasClientAccess(user, 'service_request_submission', submission.client_id)) return false;
-  if (user.isInternal) return true;
-  const principal = await tenantScopedRoot<{ contact_id: string | null }>(knex, user, 'users')
-    .select('contact_id')
-    .where('user_id', user.userId)
-    .first();
-  if (!principal?.contact_id) return false;
+const submissionReadScopes = new WeakMap<SearchAclPrincipal, Promise<ServiceRequestReadScope | null>>();
+
+function getSubmissionReadScope(
+  knex: Knex,
+  user: SearchAclPrincipal,
+  identity?: IUserWithRoles,
+  requestCache?: AuthorizationRequestCache,
+): Promise<ServiceRequestReadScope | null> {
+  const cached = submissionReadScopes.get(user);
+  if (cached) return cached;
+  const pending = (async () => {
+    if (!user.tenant || !user.permissions.includes('service_request:read')) return null;
+    const principal = identity ?? await tenantScopedRoot<Pick<IUserWithRoles, 'user_id' | 'user_type' | 'contact_id'>>(
+      knex, user, 'users',
+    ).select('user_id', 'user_type', 'contact_id').where('user_id', user.userId).first();
+    if (!principal || principal.user_id !== user.userId || (identity && identity.tenant !== user.tenant)) return null;
+    return createServiceRequestReadScope(knex, user.tenant, principal, { requestCache });
+  })();
+  submissionReadScopes.set(user, pending);
+  return pending;
+}
+
+export async function prepareSearchServiceRequests(
+  knex: Knex,
+  user: SearchAclPrincipal,
+  identity: IUserWithRoles,
+  requestCache: AuthorizationRequestCache,
+): Promise<void> {
+  const clientIds = clientIdsForObjectType(user.clientAccess, SERVICE_REQUEST_SEARCH_TYPE);
   try {
-    const visibility = await getClientContactVisibilityContext(knex as Knex.Transaction, user.tenant, principal.contact_id);
-    return serviceRequestMatchesVisibility(
-      { clientId: submission.client_id, contactId: submission.contact_id },
-      visibility,
-    );
+    const scope = await getSubmissionReadScope(knex, user, identity, requestCache);
+    user.serviceRequestSearch = scope ? await prepareServiceRequestSearchAccess(knex, scope, clientIds) : undefined;
+  } catch {
+    // A failed source/policy resolution closes this type before matching.
+    user.serviceRequestSearch = undefined;
+  }
+}
+
+async function verifyServiceRequestSubmission(knex: Knex, user: SearchAclPrincipal, row: SearchVisibilityRow): Promise<boolean> {
+  try {
+    const scope = await getSubmissionReadScope(knex, user);
+    if (!scope) return false;
+    const source = serviceRequestSearchSource(knex, scope.tenant, clientIdsForObjectType(user.clientAccess, row.type));
+    const acl = indexAclPredicateSql(user);
+    const index = tenantDb(knex, scope.tenant).table('app_search_index as s').select(knex.raw('1'))
+      .where('s.object_type', SERVICE_REQUEST_SEARCH_TYPE)
+      .whereRaw(currentServiceRequestIndexRow('s'))
+      .whereRaw(acl.sql, acl.bindings as Knex.RawBinding[]);
+    const submission = await selectServiceRequestSearchContent(knex, source)
+      .where('submission.submission_id', row.id).whereExists(index).first();
+    if (!submission) return false;
+    const [projected] = await projectReadableServiceRequestRows(knex, scope, [submission]);
+    return !!projected?.url && !!projected.source_updated_at;
   } catch {
     return false;
   }
-});
+}
+
+registerSearchVisibilityVerifier(SERVICE_REQUEST_SEARCH_TYPE, verifyServiceRequestSubmission);
 
 registerSearchVisibilityVerifier('workflow_task', async (knex, user, row) => {
   const task = await tenantScopedRoot<{ assigned_users: unknown }>(knex, user, 'workflow_tasks')
