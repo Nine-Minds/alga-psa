@@ -496,6 +496,7 @@ export class StripePaymentProvider implements PaymentProvider {
     params: Stripe.Checkout.SessionCreateParams,
     reservationId: string,
     reconcileOnly = false,
+    observeMatch?: (session: Stripe.Checkout.Session) => Promise<void>,
   ): Promise<Stripe.Checkout.Session | null> {
     const stripe = await this.getStripe();
     const { customer: customerId, expires_at: expiresAt } = params;
@@ -519,10 +520,22 @@ export class StripePaymentProvider implements PaymentProvider {
         if (!Array.isArray(page.data) || typeof page.has_more !== 'boolean') {
           throw new Error('Incomplete Stripe Checkout reservation lookup');
         }
-        for (const session of page.data) {
-          if (!session?.id) throw new Error('Incomplete Stripe Checkout reservation lookup');
-          if (session.metadata?.psa_checkout_reservation !== reservationId &&
-              session.metadata?.payment_link_id !== reservationId) continue;
+        for (const [index, session] of page.data.entries()) {
+          if (typeof session?.id !== 'string' || !session.id) {
+            throw new Error('Incomplete Stripe Checkout reservation lookup');
+          }
+          const reservation = session.metadata?.psa_checkout_reservation;
+          const linkId = session.metadata?.payment_link_id;
+          if (reservation !== reservationId && linkId !== reservationId) continue;
+          const sessionCustomer = typeof session.customer === 'string' ? session.customer : session.customer?.id;
+          if (sessionCustomer !== customerId ||
+              (reservation !== undefined && reservation !== reservationId) ||
+              (linkId !== undefined && linkId !== reservationId)) {
+            throw new Error('Stripe Checkout session does not match the reservation');
+          }
+          // Save positive evidence before any later page or candidate can
+          // interrupt the search. The caller still needs the exhaustive result.
+          if (page.has_more || index < page.data.length - 1 || match) await observeMatch?.(session);
           if (match) throw new Error('Ambiguous Stripe Checkout reservation lookup');
           match = session;
         }
@@ -841,18 +854,18 @@ export class StripePaymentProvider implements PaymentProvider {
     };
   }
 
-  /** Corroborates unused Checkout closure against the customer's PaymentIntents. */
+  /** Corroborates unused closure or reports payment evidence from the verification. */
   async getVerifiedUnusedCheckout(externalLinkId: string): Promise<PaymentDetails | null> {
     return this.getPaymentLinkStatus(externalLinkId, true);
   }
 
-  private async hasNoCheckoutPayment(
+  private async verifyCheckoutPaymentHistory(
     stripe: Stripe, session: Stripe.Checkout.Session, customer: string,
-  ): Promise<boolean> {
+  ): Promise<Stripe.Checkout.Session | null> {
     // Stripe timestamps have second precision. Include both boundaries so a
     // payment at expiry cannot be missed, but later invoices cannot block recovery.
     if (!Number.isSafeInteger(session.created) || session.created <= 0 ||
-        !Number.isSafeInteger(session.expires_at) || session.expires_at < session.created) return false;
+        !Number.isSafeInteger(session.expires_at) || session.expires_at < session.created) return null;
     const created = { gte: session.created, lte: session.expires_at };
     const seen = new Set<string>();
     let cursor: string | undefined;
@@ -861,20 +874,26 @@ export class StripePaymentProvider implements PaymentProvider {
         customer, created, limit: 100, ...(cursor ? { starting_after: cursor } : {}),
       });
       if (!Array.isArray(page.data) || typeof page.has_more !== 'boolean' ||
-          (page.has_more && !page.data.length)) return false;
+          (page.has_more && !page.data.length)) return null;
       for (const intent of page.data) {
-        if (!intent.id || seen.has(intent.id) || intent.customer !== customer) return false;
+        if (!intent.id || seen.has(intent.id) || intent.customer !== customer) return null;
         seen.add(intent.id);
         // Overlapping Checkouts can share a customer. Only Stripe's positive
         // association with another session excludes an in-window candidate.
         const matches = await stripe.checkout.sessions.list({ payment_intent: intent.id, limit: 1 });
-        if (matches.has_more !== false || !Array.isArray(matches.data) || matches.data.length !== 1) return false;
+        if (matches.has_more !== false || !Array.isArray(matches.data) || matches.data.length !== 1) return null;
         const [other] = matches.data;
-        if (!other.id || other.id === session.id || other.customer !== customer ||
-            other.payment_intent !== intent.id) return false;
+        if (!other.id || other.customer !== customer || other.payment_intent !== intent.id) return null;
+        if (other.id === session.id) {
+          // Positive association survives an omitted intent on the retrieved
+          // session. Unknown or malformed associations cannot prove absence.
+          if (other.mode !== 'payment' || !other.status || !other.payment_status ||
+              !intent.status || !Number.isSafeInteger(intent.amount) || !intent.currency) return null;
+          return { ...other, payment_intent: intent };
+        }
         cursor = intent.id;
       }
-      if (!page.has_more) return true;
+      if (!page.has_more) return session;
     }
   }
 
@@ -883,16 +902,22 @@ export class StripePaymentProvider implements PaymentProvider {
     const stripe = await this.getStripe();
 
     try {
-      const session = await stripe.checkout.sessions.retrieve(externalLinkId, {
+      let session: Stripe.Checkout.Session = await stripe.checkout.sessions.retrieve(externalLinkId, {
         expand: verifyUnused ? ['payment_intent', 'customer'] : ['payment_intent'],
       });
 
       if (verifyUnused) {
         const customer = session.customer;
-        if (session.id !== externalLinkId || session.mode !== 'payment' || session.status !== 'expired' ||
-            session.payment_status !== 'unpaid' || session.payment_intent !== null ||
-            !customer || typeof customer === 'string' || customer.deleted || !customer.id.startsWith('cus_') ||
-            !await this.hasNoCheckoutPayment(stripe, session, customer.id)) return null;
+        if (session.id !== externalLinkId || session.mode !== 'payment') return null;
+        if (session.payment_intent === null) {
+          if (session.status !== 'expired' || session.payment_status !== 'unpaid' ||
+              !customer || typeof customer === 'string' || customer.deleted || !customer.id.startsWith('cus_')) return null;
+          const verified = await this.verifyCheckoutPaymentHistory(stripe, session, customer.id);
+          if (!verified) return null;
+          session = verified;
+        } else if (!session.payment_intent) {
+          return null;
+        }
       }
 
       const checkout = {

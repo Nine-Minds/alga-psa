@@ -530,13 +530,39 @@ export class PaymentService {
     const recorded = creation.metadata?.creation_observation;
     const creditProtected = Boolean(recorded) || await this.isProtectedCheckoutCreation(creation);
     const fixedExpiryPassed = Number.isSafeInteger(request.expires_at) && Number(request.expires_at) * 1000 <= Date.now();
+    const checkoutIntent = (session: Stripe.Checkout.Session | null) => {
+      const intent = typeof session?.payment_intent === 'string' ? session.payment_intent : session?.payment_intent?.id;
+      if (session?.payment_status === 'paid' && !intent) throw new Error('Paid Stripe Checkout session has no payment intent');
+      // Reservation lookup normally returns full metadata. Any supplied
+      // ownership fields must agree with the saved claim.
+      if (creditProtected && session?.metadata && !this.matchesCheckoutMetadata(creation, session.metadata)) {
+        throw new Error('Stripe Checkout session does not match the creation claim');
+      }
+      return intent;
+    };
+    let journaledMatch: Stripe.Checkout.Session | undefined;
+    const observeMatch = async (session: Stripe.Checkout.Session) => {
+      const intent = checkoutIntent(session);
+      if (!intent) return;
+      // Commit while the parent lookup still owns its receipt. A subsequent
+      // page failure rolls back that lookup but cannot roll back this evidence.
+      const saved = await this.recordCheckoutObservation(creation, async () => ({
+        result: true, sessionId: session.id, intent, paymentStatus: session.payment_status,
+      }), { creation });
+      if (!saved) throw new Error('Stripe Checkout creation claim changed during lookup');
+      journaledMatch = session;
+    };
     const lookup = async () => {
       let session: Stripe.Checkout.Session | null;
       // Exhaustive lookup with no observed session leaves the claim pending
       // and permits an idempotent replay. Interrupted or incomplete provider
       // reads leave the receipt pending as well.
       try {
-        session = await stripe.submitReservedCheckout(request, creation.link_id, mode === 'reconcile' || Boolean(recorded));
+        const reconcileOnly = mode === 'reconcile' || Boolean(recorded) ||
+          (creditProtected && Boolean(await this.checkoutCreationIntentReceipt(creation)));
+        session = creditProtected
+          ? await stripe.submitReservedCheckout(request, creation.link_id, reconcileOnly, observeMatch)
+          : await stripe.submitReservedCheckout(request, creation.link_id, reconcileOnly);
       } catch (error) {
         if (!(error instanceof StripeCheckoutSessionNotObservedError)) throw error;
         if (!creditProtected || mode !== 'create') throw error.cause;
@@ -545,14 +571,8 @@ export class PaymentService {
       if (creditProtected && !session && (session !== null || !fixedExpiryPassed)) {
         throw new Error('Stripe Checkout creation outcome is still uncertain');
       }
-      const intent = typeof session?.payment_intent === 'string' ? session.payment_intent : session?.payment_intent?.id;
-      if (session?.payment_status === 'paid' && !intent) throw new Error('Paid Stripe Checkout session has no payment intent');
       if (session?.status === 'open' && !session.url) throw new Error('Open Stripe Checkout session has no URL');
-      // Reservation lookup normally returns full metadata. Any supplied
-      // ownership fields must agree with the saved claim.
-      if (creditProtected && session?.metadata && !this.matchesCheckoutMetadata(creation, session.metadata)) {
-        throw new Error('Stripe Checkout session does not match the creation claim');
-      }
+      const intent = checkoutIntent(session);
       return { session, intent };
     };
     // An interactive replay can look up the existing session even when
@@ -572,7 +592,7 @@ export class PaymentService {
         return {
           result,
           sessionId: result.session?.id,
-          intent: alreadyRecorded ? undefined : result.intent,
+          intent: alreadyRecorded || result.session === journaledMatch ? undefined : result.intent,
           paymentStatus: result.session?.payment_status,
         };
       }, { creation })
@@ -581,12 +601,13 @@ export class PaymentService {
     if (observed.failure) throw observed.failure.error;
 
     const { session } = observed;
-    // A later empty search cannot supersede an exact paid observation.
-    const paidReceipt = creditProtected && session === null ? await this.paidCheckoutCreationReceipt(creation) : undefined;
-    const sessionId = session?.id ?? recorded?.session_id ?? paidReceipt?.session_id;
-    const settled = session?.payment_status === 'paid' || recorded?.payment_status === 'paid' || Boolean(paidReceipt);
-    const row = recorded || paidReceipt ? this.checkoutCreationSnapshot(creation) : claim.clone();
-    let intent = observed.intent ?? paidReceipt?.payment_intent;
+    // An exhaustive empty search cannot erase a previously observed payment.
+    // Promote its exact session so cancellation or posting can still resolve it.
+    const receipt = creditProtected && session === null ? await this.checkoutCreationIntentReceipt(creation) : undefined;
+    const sessionId = session?.id ?? recorded?.session_id ?? receipt?.session_id;
+    const settled = session?.payment_status === 'paid' || recorded?.payment_status === 'paid' || receipt?.payment_status === 'paid';
+    const row = recorded || receipt ? this.checkoutCreationSnapshot(creation) : claim.clone();
+    let intent = observed.intent ?? receipt?.payment_intent;
     if (creditProtected) {
       intent = await this.readCheckoutCreationIntent(creation, sessionId, intent);
       if (intent) await this.fenceAbandonedCheckoutReads(creation, creation.external_link_id, intent);
@@ -725,8 +746,17 @@ export class PaymentService {
     if (payment && this.matchesUnusedCheckout(link, payment)) {
       corroboratedReads.push(...preProviderIds);
       if (ambiguousReads && ambiguousIds.length) {
-        const evidence = await provider?.getVerifiedUnusedCheckout?.(link.external_link_id);
-        const verified = evidence && await this.verifiedStripeCheckout(link, evidence);
+        const verified = await this.recordCheckoutObservation(link, async (_trx, startProviderRead) => {
+          if (!await startProviderRead?.()) return { result: null };
+          const evidence = await provider?.getVerifiedUnusedCheckout?.(link.external_link_id);
+          const result = evidence ? await this.verifiedStripeCheckout(link, evidence) : null;
+          const intent = result && (this.isPaidCheckout(result) || this.isProcessingCheckout(result))
+            ? result.paymentId : undefined;
+          return { result, intent, paymentStatus: result?.checkout.paymentStatus };
+        }, { expirationReconciliation: true });
+        if (verified && (this.isPaidCheckout(verified) || this.isProcessingCheckout(verified))) {
+          return { payment: verified, corroboratedReads };
+        }
         if (verified && this.matchesUnusedCheckout(link, verified)) {
           const candidates = ambiguousReads.whereIn('event_id', ambiguousIds);
           corroboratedReads.push(...await this.knex.transaction((trx) => this.fenceCheckoutReads(candidates, trx)));
@@ -964,15 +994,16 @@ export class PaymentService {
     return stripeCheckoutIntentReceipts(this.knex, this.tenantId, link.invoice_id, link.link_id, sessionId);
   }
 
-  private paidCheckoutCreationReceipt(creation: CheckoutCreation) {
+  private checkoutCreationIntentReceipt(creation: CheckoutCreation) {
     return this.checkoutReceiptRows(creation)
       .where({ event_type: SCHEDULED_CHECKOUT_READ, processed: true, processing_status: 'completed' })
       .whereRaw("event_data #>> '{data,object,metadata,payment_link_id}' = ?", [creation.link_id])
       .whereRaw("event_data #>> '{data,object,id}' NOT IN (?, ?)", [creation.link_id, `creating:${creation.link_id}`])
-      .whereRaw("event_data #>> '{data,object,payment_status}' = 'paid'")
       .whereRaw(`${EXPIRATION_RECEIPT_INTENT} IS NOT NULL`)
-      .first<{ session_id: string; payment_intent: string }>(
-        this.knex.raw("event_data #>> '{data,object,id}' AS session_id, " + EXPIRATION_RECEIPT_INTENT + ' AS payment_intent'),
+      .orderByRaw("(event_data #>> '{data,object,payment_status}' = 'paid') DESC NULLS LAST")
+      .first<{ session_id: string; payment_intent: string; payment_status: string }>(
+        this.knex.raw(`event_data #>> '{data,object,id}' AS session_id,
+          ${EXPIRATION_RECEIPT_INTENT} AS payment_intent, event_data #>> '{data,object,payment_status}' AS payment_status`),
       );
   }
 

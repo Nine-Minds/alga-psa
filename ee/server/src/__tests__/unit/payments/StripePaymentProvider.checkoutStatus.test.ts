@@ -103,6 +103,28 @@ describe('Stripe Checkout closure evidence', () => {
     expect(await provider.getVerifiedUnusedCheckout('cs_checkout')).toBeNull();
   });
 
+  it.each(['expanded session', 'customer history'])('returns processing evidence during unused verification from %s', async (source) => {
+    const customer = 'cus_checkout';
+    const created = 1_750_000_000;
+    const session = {
+      id: 'cs_checkout', mode: 'payment', customer: { id: customer }, created, expires_at: created + 86_400,
+      status: 'expired', payment_status: 'unpaid', payment_intent: null, amount_total: 45_000, currency: 'usd',
+    };
+    const intent = { id: 'pi_checkout', customer, created, status: 'processing', amount: 45_000, currency: 'usd' };
+    const retrieve = vi.fn().mockResolvedValue(source === 'expanded session' ? { ...session, payment_intent: intent } : session);
+    const paymentIntents = vi.fn().mockResolvedValue({ data: [intent], has_more: true });
+    const list = vi.fn().mockResolvedValue({
+      data: [{ ...session, customer, payment_intent: intent.id }], has_more: false,
+    });
+    const provider = new StripePaymentProvider('tenant_1');
+    Object.assign(provider, { stripe: { checkout: { sessions: { retrieve, list } }, paymentIntents: { list: paymentIntents } } });
+
+    expect(await provider.getVerifiedUnusedCheckout(session.id)).toMatchObject({
+      paymentId: intent.id, status: 'processing', checkout: { sessionId: session.id, intentStatus: 'processing' },
+    });
+    expect(paymentIntents).toHaveBeenCalledTimes(source === 'customer history' ? 1 : 0);
+  });
+
   it('requires an exact payment-mode session with an existing customer and explicit null intent', async () => {
     const session = {
       id: 'cs_checkout', mode: 'payment', customer: { id: 'cus_checkout' }, created: 1_750_000_000, expires_at: 1_750_086_400,
