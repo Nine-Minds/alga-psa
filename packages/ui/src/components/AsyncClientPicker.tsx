@@ -229,7 +229,7 @@ function PickerFilters({
 }
 
 // Kept as a component so cached search results follow language changes without refetching.
-function ClientOptionDescription({ client }: { client: PickerClientOption }) {
+export function ClientOptionDescription({ client }: { client: Pick<PickerClientOption, 'client_type' | 'is_inactive'> }) {
   const { t } = useTranslation('msp/clients');
   const type = client.client_type === 'company'
     ? t('clientsPage.clientTypes.company', { defaultValue: 'Company' })

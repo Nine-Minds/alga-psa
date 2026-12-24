@@ -18,7 +18,7 @@ import { useClientTags } from '../context/ClientTagsContext';
 import { useClientPickerSearch } from '../context/ClientPickerSearchContext';
 import type { EntityAvatarProps } from './EntityAvatar';
 import { useTranslation } from '../lib/i18n/client';
-import { AsyncClientPicker, type ClientPickerSearchFn, type PickerClientOption } from './AsyncClientPicker';
+import { AsyncClientPicker, ClientOptionDescription, type ClientPickerSearchFn, type PickerClientOption } from './AsyncClientPicker';
 export type { PickerClientOption } from './AsyncClientPicker';
 
 import { ReflectionContainer } from '../ui-reflection/ReflectionContainer';
@@ -588,8 +588,7 @@ const InMemoryClientPicker: React.FC<ClientPickerProps & AutomationProps> = ({
                       <EntityTagBadges tags={client.displayTags} maxBadges={2} />
                     </div>
                     <div className="text-xs text-gray-500 truncate">
-                      {client.client_type ? client.client_type : '—'}
-                      {client.is_inactive ? ` • ${t('status.inactive', { defaultValue: 'Inactive' })}` : ''}
+                      <ClientOptionDescription client={client} />
                     </div>
                   </div>
                   {isDisabled && (
