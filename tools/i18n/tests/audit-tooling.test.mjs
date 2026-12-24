@@ -484,3 +484,115 @@ test('client portal checkout ledger strings carry no English in any audited loca
     assert.deepEqual(leftovers, [], `${locale}: checkout ledger strings still English`);
   }
 });
+
+const SCANNER = fileURLToPath(new URL('../find-untranslated-ui.cjs', import.meta.url));
+
+// The literals the sweep reports for one component, as `kind [detail] text`.
+function sweep(t, source) {
+  const root = mkdtempSync(join(tmpdir(), 'hardcoded-sweep-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const file = join(root, 'Screen.tsx');
+  writeFileSync(file, source);
+  const { status, stdout, stderr } = spawnSync(process.execPath, [SCANNER, `--file=${file}`], { encoding: 'utf8' });
+  assert.equal(status, 0, stderr);
+  return [...stdout.matchAll(/^ {2}L\d+ {2}\[(.*?)\] {2}(.*)$/gm)].map((m) => m[2]).sort();
+}
+
+for (const [shape, source] of [
+  ['an alias from useTranslation', `
+    const { t: tCommon, i18n } = useTranslation('common');
+    toast(tCommon('actions.done', 'Saved your changes'));`],
+  ['an alias from an awaited server translation', `
+    const { t: tServer } = await getServerTranslation(undefined, 'common');
+    toast(tServer('actions.done', 'Saved your changes'));`],
+  ['a function from getFixedT', `
+    const browserT = i18n.getFixedT(language, 'common');
+    toast(browserT('actions.done', 'Saved your changes'));`],
+  ['a parameter typed TFunction', `
+    function status(translate2: TFunction) { return translate2('actions.done', 'Saved your changes'); }`],
+  ['an arrow helper with a key prefix', `
+    const { t } = useTranslation('features/projects');
+    const linkT = (key: string, fallback: string, options?: Options) => t(\`links.\${key}\`, { defaultValue: fallback, ...options });
+    toast(linkT('done', 'Saved your changes'));`],
+  ['a useCallback helper', `
+    const { t } = useTranslation('features/projects');
+    const linkT = useCallback((key: string, fallback: string): string => {
+      return t(key, { defaultValue: fallback });
+    }, [t]);
+    toast(linkT('done', 'Saved your changes'));`],
+  ['a function helper', `
+    const { t } = useTranslation('features/projects');
+    function linkT(key: string, fallback: string) { return t(\`links.\${key}\`, fallback); }
+    toast(linkT('done', 'Saved your changes'));`],
+  ['a helper that calls another helper', `
+    const { t: tReports } = useTranslation('msp/reports');
+    const add = (key: string, fallback: string) => rows.push(label(key, fallback));
+    const label = (key: string, fallback: string) => tReports(\`rows.\${key}\`, fallback);
+    add('done', 'Saved your changes');`],
+]) {
+  test(`hardcoded-English sweep follows ${shape}`, (t) => {
+    assert.deepEqual(sweep(t, source), []);
+  });
+}
+
+test('hardcoded-English sweep still reports copy next to renamed translate functions', (t) => {
+  assert.deepEqual(sweep(t, `
+    const { t: tCommon } = useTranslation('common');
+    const { t: fromElsewhere } = somethingElse();
+    const linkT = (key: string, fallback: string) => tCommon(\`links.\${key}\`, fallback);
+    const label = (value: string) => value.trim();
+    const lookup = (name: string, fallback: string) => fallback || tCommon('actions.done');
+    label('Hello world');
+    lookup('done', 'Nobody translated this');
+    fromElsewhere('done', 'Not from a translation hook');
+    setError('Failed to load the list');
+    handleError(err, 'Failed to save the list');
+    const columns = [{ label: 'Column heading' }];
+    return <div title="Panel title">Visible text<b>{linkT('ok', 'Translated')}</b></div>;
+  `), [
+    'Column heading',
+    'Failed to load the list',
+    'Failed to save the list',
+    'Hello world',
+    'Nobody translated this',
+    'Not from a translation hook',
+    'Panel title',
+    'Visible text',
+  ]);
+});
+
+test('hardcoded-English sweep does not read program code as a text node', (t) => {
+  assert.deepEqual(sweep(t, `
+    class RequestError {}
+    class LoadingQueue { run() {} }
+    const wrap = <T,>(value: T): Partial<Row> => { return value as Omit<Row, 'id'>; };
+    const columns = { a: 1 } as Partial<Row>;
+    type Local = { a: 1 } & Pick<Row, 'id'>;
+    if (result.error) { fail(); } else if (result.success) { done(); }
+    if (ready) { start(); } if (seen.has(result.name)) { stop(); }
+    return <p>{columns}</p>;
+  `), []);
+});
+
+test('hardcoded-English sweep still reports text that resembles program code', (t) => {
+  assert.deepEqual(sweep(t, `
+    const { t } = useTranslation('common');
+    return (
+      <section>
+        <p>If you save as draft, nothing is sent</p>
+        <p>{count} if (and only if) the client agrees to {name}</p>
+        <p><b>{name}</b> as Draft<br /></p>
+        <p>Assigned to <Name>{name}</Name></p>
+        <p>Open <Icon /></p>
+        <p>{count} class Members {name}</p>
+      </section>
+    );
+  `), [
+    'Assigned to',
+    'If you save as draft, nothing is sent',
+    'Open',
+    'as Draft',
+    'class Members',
+    'if (and only if) the client agrees to',
+  ].sort());
+});

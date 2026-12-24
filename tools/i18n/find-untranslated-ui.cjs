@@ -29,7 +29,8 @@
  *
  * Suppressed (kept quiet on purpose)
  *   throw new Error(…), console.*(…), logger.*(…), t(…) — including a t() call
- *   reached through its options object — imports/require, comparisons
+ *   reached through its options object, and a translate function under another
+ *   name (see "Translate functions") — imports/require, comparisons
  *   (=== 'X', case 'X'), string-key positions, type unions, SVG geometry
  *   (d/points/viewBox), and English values sitting next to a translation key
  *   (`{ labelKey: 'tabs.general', title: 'General' }`).
@@ -565,8 +566,112 @@ function hasI18nKeySibling(bare, start) {
   return I18N_KEY_SIBLING.test(bare.slice(open, close));
 }
 
+/* ------------------------------------------------------------------ *
+ * Translate functions
+ *
+ * The fallback of a translate call is not hard-coded copy, whatever the file
+ * calls the function. Followed here:
+ *   - `const { t: tCommon } = useTranslation('common')`, `const x = getFixedT(…)`
+ *     and a parameter typed `TFunction`;
+ *   - a local helper that hands its first parameter to one of those as the key,
+ *     alone or inside a key template: `(key, fallback) => t(`links.${key}`, …)`.
+ * A local function that does anything else with its first parameter is not a
+ * translator, so its arguments are still reported.
+ *
+ * Limits: names count for the whole file, not per scope, and a helper whose key
+ * is not its first parameter is not followed.
+ * ------------------------------------------------------------------ */
+
+const TRANSLATION_SOURCE =
+  '(?:await\\s+)?(?:[\\w$]+\\.)*(?:useTranslations?|getServerTranslation|getTranslations?|getFixedT)\\s*\\(';
+
+// Index of the bracket that closes the one at `open`, or -1.
+function closingIndex(bare, open) {
+  let depth = 0;
+  for (let i = open; i < bare.length; i++) {
+    const c = bare[i];
+    if (c === '(' || c === '[' || c === '{') depth++;
+    else if ((c === ')' || c === ']' || c === '}') && --depth === 0) return i;
+  }
+  return -1;
+}
+
+// End of the expression that starts at `from`: the `,`, `;` or closing bracket
+// that is not nested inside it.
+function expressionEnd(bare, from) {
+  for (let i = from; i < bare.length; i++) {
+    const c = bare[i];
+    if (c === '(' || c === '[' || c === '{') {
+      i = closingIndex(bare, i);
+      if (i < 0) return bare.length;
+    } else if (c === ',' || c === ';' || c === ')' || c === ']' || c === '}') return i;
+  }
+  return bare.length;
+}
+
+// Local functions as { name, param, body }; `param` is the first parameter.
+function localFunctions(bare) {
+  const functions = [];
+  const heads = [
+    /\b(?:const|let)\s+([\w$]+)\s*=\s*(?:(?:React\.)?useCallback\s*\(\s*)?(?:async\s*)?\(/g,
+    /\bfunction\s+([\w$]+)\s*\(/g,
+  ];
+  for (const head of heads) {
+    for (const m of bare.matchAll(head)) {
+      const open = m.index + m[0].length - 1;
+      const close = closingIndex(bare, open);
+      if (close < 0) continue;
+      const param = /^\s*([\w$]+)/.exec(bare.slice(open + 1, close));
+      if (!param) continue;
+      const isArrow = head === heads[0];
+      const tail = (isArrow ? /^\s*(?::[^={};]*)?=>\s*/ : /^\s*(?::[^={};]*)?(?=\{)/).exec(bare.slice(close + 1));
+      if (!tail) continue;
+      const from = close + 1 + tail[0].length;
+      const to = bare[from] === '{' ? closingIndex(bare, from) : expressionEnd(bare, from);
+      functions.push({ name: m[1], param: param[1], body: bare.slice(from, to < 0 ? bare.length : to) });
+    }
+  }
+  return functions;
+}
+
+function passesKeyTo(translators, { param, body }) {
+  for (const m of body.matchAll(/(?<![\w$.])([\w$]+)\s*\(\s*/g)) {
+    if (!translators.has(m[1])) continue;
+    const from = m.index + m[0].length;
+    const key = body.slice(from, expressionEnd(body, from)).trim();
+    const name = param.replace(/\$/g, '\\$&');
+    if (key === param || (key.startsWith('`') && new RegExp(`\\$\\{\\s*${name}\\s*\\}`).test(key))) return true;
+  }
+  return false;
+}
+
+function collectTranslators(bare) {
+  const translators = new Set(['t']);
+  for (const m of bare.matchAll(new RegExp(`\\{([^{}]*)\\}\\s*=\\s*${TRANSLATION_SOURCE}`, 'g'))) {
+    const alias = /(?:^|[\s,])t\s*:\s*([\w$]+)/.exec(m[1]);
+    if (alias) translators.add(alias[1]);
+  }
+  for (const m of bare.matchAll(new RegExp(`\\b([\\w$]+)\\s*=\\s*${TRANSLATION_SOURCE}`, 'g'))) {
+    const close = closingIndex(bare, m.index + m[0].length - 1);
+    if (/getFixedT\s*\($/.test(m[0]) || /^\.t\b/.test(bare.slice(close + 1, close + 4))) translators.add(m[1]);
+  }
+  for (const m of bare.matchAll(/([\w$]+)\??\s*:\s*TFunction\b/g)) translators.add(m[1]);
+
+  // A helper may call another helper, so repeat until nothing is added.
+  const pending = localFunctions(bare).filter(({ name }) => !translators.has(name));
+  for (let added = true; added;) {
+    added = false;
+    for (const fn of pending) {
+      if (translators.has(fn.name) || !passesKeyTo(translators, fn)) continue;
+      translators.add(fn.name);
+      added = true;
+    }
+  }
+  return translators;
+}
+
 // Returns { kind, detail } for a literal at `start`, or null to suppress it.
-function classifyPosition(bare, start, src) {
+function classifyPosition(bare, start, src, translators) {
   const before = bare.slice(Math.max(0, start - 220), start).replace(/\s+$/, '');
   // String bodies are blanked in `bare`, so a quoted key ('client-portal':)
   // has to be read back out of the original source.
@@ -584,7 +689,7 @@ function classifyPosition(bare, start, src) {
       const method = callee.replace(/^.*\./, '');
       if (DENY_CALL.has(callee) || DENY_CALL.has(method) || DENY_CALL_OBJECT.test(callee)) return null;
       if (outer.isNew && /Error$/.test(callee)) return null;
-      if (/(^|\.)t$/.test(callee)) return null;
+      if (/(^|\.)t$/.test(callee) || translators.has(callee)) return null;
     }
     at = outer.index;
   }
@@ -667,7 +772,27 @@ function opensJsxTag(bare, idx) {
   if (!m) return false;
   if (m[1] === '/') return true;
   const tag = m[2];
+  if (isTypeArgument(bare, idx, tag)) return false;
   return /^[A-Z]/.test(tag) || HTML_TAGS.has(tag);
+}
+
+// `{…} as Partial<Row>` is a cast, not text in front of a <Row> tag. Two shapes
+// can never be a tag: `<Row,`, `<Row[`, `<Row |` or `<Row &`, and a bare `<Row>`
+// in a file that has no `</Row>`.
+function isTypeArgument(bare, idx, tag) {
+  const rest = bare.slice(idx + 1 + tag.length);
+  if (/^\s*[,[|&]/.test(rest)) return true;
+  if (rest[0] !== '>') return false;
+  return !new RegExp(`</\\s*${tag.replace(/\./g, '\\.')}\\s*>`).test(bare);
+}
+
+// A statement or declaration between two blocks: `} else if (ready) {`,
+// `} class LoadingQueue {`. The whole capture has to have that shape, so a
+// sentence that starts with "If" or mentions a class is still text.
+function isStatementBetweenBlocks(opener, text, terminator) {
+  if (opener !== '}' || terminator !== '{') return false;
+  return /^\s*(?:else\s+)?(?:if|switch|for|while|catch)\s*\([\s\S]*\)\s*$/.test(text)
+    || /^\s*class\s+[A-Z][a-z]+[A-Z]\w*\s*$/.test(text);
 }
 
 function hasJsx(src, file) {
@@ -691,6 +816,7 @@ function lineIndex(src) {
 
 function analyze(src) {
   const { bare, strings } = tokenize(src);
+  const translators = collectTranslators(bare);
   const lineOf = lineIndex(src);
   const findings = [];
   const seen = new Set();
@@ -706,7 +832,7 @@ function analyze(src) {
   for (const tok of strings) {
     const text = proseText(tok.display);
     if (!text) continue;
-    const pos = classifyPosition(bare, tok.start, src);
+    const pos = classifyPosition(bare, tok.start, src, translators);
     if (!pos) continue;
     const kind = tok.kindOfLiteral === 'template' ? `template/${pos.kind}` : pos.kind;
     add(kind, pos.detail, text, tok.start);
@@ -722,6 +848,7 @@ function analyze(src) {
     // unknown>` otherwise reads as a text node followed by a `<string>` tag.
     const closeAt = m.index + m[0].length - 1;
     if (bare[closeAt] === '<' && !opensJsxTag(bare, closeAt)) continue;
+    if (isStatementBetweenBlocks(bare[m.index], m[1], bare[closeAt])) continue;
     // Judge the blanked capture, never the raw slice: inside a template literal
     // the chunks are spaces in `bare`, and reading the original text back would
     // resurrect console.warn copy as a "text node".
