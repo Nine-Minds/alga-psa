@@ -3676,6 +3676,7 @@
     "server": "Server",
     "networkDevice": "Netwerkapparaat",
     "mobileDevice": "Mobiel apparaat",
-    "printer": "Printer"
+    "printer": "Printer",
+    "unknown": "Overig"
   }
 }

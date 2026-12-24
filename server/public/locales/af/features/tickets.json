@@ -3676,6 +3676,7 @@
     "server": "Bediener",
     "networkDevice": "Netwerktoestel",
     "mobileDevice": "Mobiele toestel",
-    "printer": "Drukker"
+    "printer": "Drukker",
+    "unknown": "Ander"
   }
 }

@@ -3676,6 +3676,7 @@
     "server": "Server",
     "networkDevice": "Network device",
     "mobileDevice": "Mobile device",
-    "printer": "Printer"
+    "printer": "Printer",
+    "unknown": "Other"
   }
 }

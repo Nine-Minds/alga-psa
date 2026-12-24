@@ -3698,6 +3698,7 @@
     "server": "Serwer",
     "networkDevice": "Urządzenie sieciowe",
     "mobileDevice": "Urządzenie mobilne",
-    "printer": "Drukarka"
+    "printer": "Drukarka",
+    "unknown": "Inne"
   }
 }

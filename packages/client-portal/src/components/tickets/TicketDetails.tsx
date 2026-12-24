@@ -12,6 +12,7 @@ import { TicketDocumentsSection, TicketConversation, TicketAppointmentRequests, 
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Link2 } from 'lucide-react';
 import { PortalTicketExternalLinks } from './PortalTicketExternalLinks';
+import { linkedAssetTypeLabel } from './linkedAssetTypeLabel';
 import { AssetDetails } from '../assets/AssetDetails';
 import { getClientAssetById } from '@alga-psa/client-portal/actions';
 import type { Asset, ProductCode } from '@alga-psa/types';
@@ -87,13 +88,6 @@ export function TicketDetails({
   const { t, i18n } = useTranslation('features/tickets');
   const { t: tCommon } = useTranslation('common');
   const dateLocale = getDateFnsLocale(i18n.language);
-  const assetTypeLabels: Record<string, string> = {
-    workstation: t('assetTypes.workstation', { defaultValue: 'Workstation' }),
-    server: t('assetTypes.server', { defaultValue: 'Server' }),
-    network_device: t('assetTypes.networkDevice', { defaultValue: 'Network device' }),
-    mobile_device: t('assetTypes.mobileDevice', { defaultValue: 'Mobile device' }),
-    printer: t('assetTypes.printer', { defaultValue: 'Printer' }),
-  };
   const isAlgaDeskPortal = productCode === 'algadesk';
   // Use pre-fetched data from server component
   const [ticket, setTicket] = useState<ClientTicketDetailResponse>(initialTicket);
@@ -1060,7 +1054,7 @@ export function TicketDetails({
           {linkedAssetPreview.summary.asset_type && (
             <div>
               <dt className="font-bold text-gray-900">{t('fields.assetType', 'Type')}</dt>
-              <dd className="text-gray-700">{assetTypeLabels[linkedAssetPreview.summary.asset_type] ?? linkedAssetPreview.summary.asset_type}</dd>
+              <dd className="text-gray-700">{linkedAssetTypeLabel(linkedAssetPreview.summary.asset_type, t)}</dd>
             </div>
           )}
         </dl>
