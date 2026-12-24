@@ -5,6 +5,7 @@ import { X, ChevronDown } from 'lucide-react';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { generateEntityColor, adaptColorsForDarkMode } from '../../lib/colorUtils';
 import { ITag } from '@alga-psa/types';
+import { Tooltip } from '../Tooltip';
 import { TagEditForm } from './TagEditForm';
 import type { TagSize } from './tagSizeConfig';
 import { useTheme } from 'next-themes';
@@ -29,6 +30,32 @@ const tagSizeConfig = {
   sm: { padding: '1px 4px', fontSize: '0.65rem', maxWidth: '100px', gap: 'gap-0.5', iconSize: 8, xSize: 10, editPadding: 'px-1 py-0.5', marginRight: '2px' },
   md: { padding: '2px 6px', fontSize: '0.75rem', maxWidth: '150px', gap: 'gap-1', iconSize: 10, xSize: 12, editPadding: 'px-2 py-1', marginRight: '4px' },
   lg: { padding: '3px 8px', fontSize: '0.875rem', maxWidth: '180px', gap: 'gap-1.5', iconSize: 12, xSize: 14, editPadding: 'px-2 py-1', marginRight: '4px' },
+};
+
+// Shows the full tag name on hover, but only when the chip cuts it off.
+const TagLabel = ({ text }: { text: string }) => {
+  const labelRef = React.useRef<HTMLSpanElement>(null);
+  const [open, setOpen] = React.useState(false);
+
+  const handleOpenChange = (next: boolean) => {
+    const label = labelRef.current;
+    setOpen(next && !!label && label.scrollWidth > label.clientWidth);
+  };
+
+  return (
+    <Tooltip content={text} open={open} onOpenChange={handleOpenChange}>
+      <span
+        ref={labelRef}
+        style={{
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          whiteSpace: 'nowrap',
+        }}
+      >
+        {text}
+      </span>
+    </Tooltip>
+  );
 };
 
 export const TagList: React.FC<TagListProps> = ({
@@ -80,7 +107,6 @@ export const TagList: React.FC<TagListProps> = ({
         return (
           <span
             key={tag.tag_id}
-            title={tag.tag_text}
             style={{
               backgroundColor: colors.background,
               color: colors.text,
@@ -100,9 +126,11 @@ export const TagList: React.FC<TagListProps> = ({
               onDeleteAll={allowDeleteAll ? handleDeleteAll : undefined}
               allowTextEdit={allowTextEdit}
               allowColorEdit={allowColorEdit}
+              triggerTooltip={t('tags.editTitle', 'Edit tag')}
               trigger={
                 <button
                   type="button"
+                  aria-label={t('tags.editTitle', 'Edit tag')}
                   className={`inline-flex items-center justify-center h-full hover:opacity-70 transition-opacity flex-shrink-0 ${sizeConfig.editPadding}`}
                   style={{
                     borderRight: `1px dotted ${colors.text}`,
@@ -113,24 +141,20 @@ export const TagList: React.FC<TagListProps> = ({
                 </button>
               }
             />}
-            <span
-              style={{
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {tag.tag_text}
-            </span>
+            <TagLabel text={tag.tag_text} />
             {onRemoveTag && !readOnly && (
-              <button
-                type="button"
-                onClick={() => void onRemoveTag(tag.tag_id)}
-                className={`text-red-500 hover:text-red-700 flex-shrink-0 ${size === 'sm' ? 'ml-0.5' : 'ml-1'}`}
-                title={t('actions.removeTag', 'Remove tag')}
-              >
-                <X size={sizeConfig.xSize} />
-              </button>
+              <Tooltip content={t('actions.removeTag', 'Remove tag')}>
+                <button
+                  type="button"
+                  onClick={() => void onRemoveTag(tag.tag_id)}
+                  // A cancelled confirmation returns focus here; keep that from reopening the tooltip.
+                  onFocus={(e) => e.preventDefault()}
+                  className={`text-red-500 hover:text-red-700 flex-shrink-0 ${size === 'sm' ? 'ml-0.5' : 'ml-1'}`}
+                  aria-label={t('actions.removeTag', 'Remove tag')}
+                >
+                  <X size={sizeConfig.xSize} />
+                </button>
+              </Tooltip>
             )}
           </span>
         );
