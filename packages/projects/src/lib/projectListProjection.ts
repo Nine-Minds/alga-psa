@@ -34,16 +34,14 @@ export function projectReadProjection(project: IProject, fields: readonly string
   return readable;
 }
 
-export function projectWritableFields(patch: Partial<IProject>, fields: readonly string[]): Partial<IProject> {
-  if (fields.length === 0) return patch;
+export function projectRestrictedFields(keys: string[], fields: readonly string[]): string[] {
+  if (fields.length === 0) return [];
   const hidden = coManagedHiddenColumns(fields, 'projects', CO_MANAGED_PROJECT_COLUMNS);
   const mask = coManagedProjectFamilyMask(fields, 'project');
   if (isProjectClientHidden(fields, hidden)) hidden.add('client_id');
   if (mask.title) hidden.add('project_name');
   if (mask.body) hidden.add('description');
-  return Object.fromEntries(Object.entries(patch).filter(([field]) =>
-    !hidden.has(field) && !isRecordFieldHidden('project', field, fields)
-  ));
+  return keys.filter((field) => hidden.has(field) || isRecordFieldHidden('project', field, fields));
 }
 
 export interface ProjectRowDecision<T> {

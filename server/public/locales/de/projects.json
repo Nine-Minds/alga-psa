@@ -30,6 +30,7 @@
     },
     "project": {
       "notFound": "Projekt nicht gefunden",
+      "restrictedFields": "Es wurden keine Projektänderungen gespeichert. Ihre Berechtigungen schränken diese Felder ein ({{fields}}). Öffnen Sie den Editor erneut, um Ihre Zugriffsrechte zu aktualisieren.",
       "validationFailed": "Die Projektprüfung ist fehlgeschlagen. Bitte prüfen Sie die Projektdetails und versuchen Sie es erneut.",
       "invalidValue": "Einer der ausgewählten Projektwerte ist ungültig. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "referenceMissing": "Einer der ausgewählten Projektdatensätze existiert nicht mehr. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",

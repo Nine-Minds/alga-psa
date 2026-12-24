@@ -30,6 +30,7 @@
     },
     "project": {
       "notFound": "Projet introuvable",
+      "restrictedFields": "Aucune modification du projet n’a été enregistrée. Vos autorisations restreignent ces champs ({{fields}}). Rouvrez l’éditeur pour actualiser vos droits d’accès.",
       "validationFailed": "La validation du projet a échoué. Veuillez vérifier les détails du projet et réessayer.",
       "invalidValue": "L’une des valeurs de projet sélectionnées n’est pas valide. Veuillez actualiser la page et réessayer.",
       "referenceMissing": "L’un des enregistrements de projet sélectionnés n’existe plus. Veuillez actualiser la page et réessayer.",

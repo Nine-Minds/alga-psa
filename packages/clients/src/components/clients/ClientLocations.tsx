@@ -375,6 +375,7 @@ const loadClientBillingProfiles = (clientId: string) => getClientBillingProfiles
 export default function ClientLocations({ clientId, isEditing, showContacts = true, showEquipment = true, sourceProjectId, loadLocations: loadAuthorizedLocations, updateLocation: updateAuthorizedLocation, mutateLocation: mutateAuthorizedLocation }: ClientLocationsProps) {
   const { t } = useTranslation('msp/clients');
   const crossFeature = useOptionalClientCrossFeature();
+  const loadAuthorizedContacts = crossFeature?.loadClientQuickViewLocationContacts;
   const renderLocationEquipment = showEquipment ? crossFeature?.renderLocationEquipment : undefined;
   const [locations, setLocations] = useState<ClientLocationView[]>([]);
   const [contactsByLocation, setContactsByLocation] = useState<Record<string, ClientLocationContact[]>>({});
@@ -600,11 +601,6 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
         });
         return;
       }
-      if (loadAuthorizedLocations) {
-        setContactsByLocation(Object.fromEntries(fetchedLocations.map((location) => [
-          location.location_id, showContacts ? location.quickViewResources?.contacts ?? [] : [],
-        ])));
-      }
       setLocations(fetchedLocations);
     } catch (error) {
       if (requestId !== loadRequestRef.current) return;
@@ -620,10 +616,13 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
       if (requestId === loadRequestRef.current) setIsLocationsLoading(false);
     }
 
-    if (loadAuthorizedLocations || !showContacts) return;
+    const readContacts = loadAuthorizedLocations
+      ? loadAuthorizedContacts && (() => loadAuthorizedContacts(clientId, sourceProjectId))
+      : () => getClientLocationContacts(clientId);
+    if (!showContacts || !readContacts) return;
     void (async () => {
       try {
-        const fetchedContacts = await getClientLocationContacts(clientId);
+        const fetchedContacts = await readContacts();
         if (requestId !== loadRequestRef.current) return;
         setContactsByLocation(isClientLocationActionError(fetchedContacts) ? {} : fetchedContacts);
       } catch (error) {
@@ -632,7 +631,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
         setContactsByLocation({});
       }
     })();
-  }, [clientId, loadAuthorizedLocations, showContacts, t, toast]);
+  }, [clientId, loadAuthorizedContacts, loadAuthorizedLocations, showContacts, sourceProjectId, t, toast]);
 
   useEffect(() => {
     void loadLocations();

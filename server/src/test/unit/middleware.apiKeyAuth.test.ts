@@ -3,6 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { shouldSkipApiKeyAuth } from 'server/src/middleware';
 
 describe('shouldSkipApiKeyAuth', () => {
+  it('exempts only the session-authenticated Quick View contact route', () => {
+    expect(shouldSkipApiKeyAuth('/api/clients/quick-view/contacts')).toBe(true);
+    expect(shouldSkipApiKeyAuth('/api/clients/quick-view/contacts/extra')).toBe(false);
+    expect(shouldSkipApiKeyAuth('/api/clients/quick-view/contactsevil')).toBe(false);
+  });
+
   it('lets recipient-bound attachment links authenticate in their session-aware handler', () => {
     expect(shouldSkipApiKeyAuth('/api/ticket-comment-attachments/download')).toBe(true);
     expect(shouldSkipApiKeyAuth('/api/ticket-comment-attachments/download-malicious')).toBe(false);

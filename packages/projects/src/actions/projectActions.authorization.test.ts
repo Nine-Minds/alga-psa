@@ -122,7 +122,7 @@ vi.mock('@alga-psa/db', () => ({
 }));
 vi.mock('@alga-psa/formatting/avatarUtils', () => ({ getClientLogoUrlsBatch: (...args: any[]) => state.logoUrls(...args) }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: vi.fn(), publishWorkflowEvent: vi.fn() }));
-vi.mock('../schemas/project.schemas', () => ({ createProjectSchema: {}, updateProjectSchema: { parse: (patch: unknown) => patch }, projectPhaseSchema: {} }));
+vi.mock('../schemas/project.schemas', () => ({ createProjectSchema: {}, updateProjectSchema: { shape: { description: {}, budgeted_hours: {}, status: {} }, parse: (patch: unknown) => patch }, projectPhaseSchema: {} }));
 vi.mock('../lib/orderingUtils', () => ({ OrderingService: class {} }));
 vi.mock('../services/projectOrderingService', () => ({ regeneratePhaseOrderKeys: vi.fn() }));
 vi.mock('../lib/kanbanPreferences', () => ({ projectKanbanHiddenStatusesKey: vi.fn() }));
@@ -135,7 +135,7 @@ vi.mock('@alga-psa/core/server', () => ({ deleteEntityWithValidation: vi.fn() })
 vi.mock('@alga-psa/tags/lib/tagCleanup', () => ({ deleteEntityTags: vi.fn(), deleteEntitiesTags: vi.fn() }));
 vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
   actionError: (message: string) => ({ actionError: message }),
-  isActionMessageError: () => false,
+  isActionMessageError: (error: any) => typeof error?.actionError === 'string',
   isActionPermissionError: () => false,
   permissionError: (message: string) => ({ permissionError: message }),
 }));
@@ -203,7 +203,7 @@ vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
 }));
 vi.mock('@alga-psa/inventory/lib/staging', () => ({ countActiveStockClaims: vi.fn() }));
 
-import { getAllClientsForProjects, getProjectClientQuickView, getProjectClientQuickViewContacts, getProjectClientLocationsQuickView, getProjectClientLocationEquipment, updateProjectClientLocationQuickView, updateProjectClientQuickView, getProjects, getProject, getProjectMetadata, getProjectDetails, getProjectsWithPhases, getProjectTreeData, getProjectPhase, loadProjectListItemsByIds, updateProject } from './projectActions';
+import { getAllClientsForProjects, getProjectEditAccess, getProjectClientQuickView, getProjectClientQuickViewContacts, getProjectClientLocationsQuickView, getProjectClientLocationContactsQuickView, getProjectClientLocationEquipment, updateProjectClientLocationQuickView, updateProjectClientQuickView, getProjects, getProject, getProjectMetadata, getProjectDetails, getProjectsWithPhases, getProjectTreeData, getProjectPhase, loadProjectListItemsByIds, updateProject } from './projectActions';
 import { coManagedProjectFamilyMask, coManagedHiddenColumns, CO_MANAGED_PROJECT_COLUMNS } from '@alga-psa/co-managed/projectFieldMask';
 
 describe('project action authorization boundaries', () => {
@@ -657,6 +657,41 @@ describe('project action authorization boundaries', () => {
     expect(state.updateQuickViewClient).not.toHaveBeenCalled();
   });
 
+  it.each(['rejected', 'pending'])('returns secure location rows with a %s contact decision', async (mode) => {
+    state.clientRows = [{ client_id: 'c1' }];
+    state.clientDecisions.set('c1', { allowed: true, redactedFields: [] });
+    state.locationRows = [{ location_id: 'l1', client_id: 'c1', location_name: 'HQ', is_active: true }];
+    state.locationContactRows = [
+      { location_id: 'l1', client_id: 'c1', contact_name_id: 'private-contact', full_name: 'Contact canary' },
+    ];
+    let releaseContact!: (decision: { allowed: boolean; redactedFields: string[] }) => void;
+    if (mode === 'pending') {
+      state.contactDecision.mockReturnValue(new Promise((resolve) => { releaseContact = resolve; }));
+    } else {
+      state.contactDecision.mockRejectedValue(new Error('Contact decision unavailable'));
+    }
+
+    let rows: unknown;
+    let failure: unknown;
+    const roster = getProjectClientLocationContactsQuickView('c1').then(
+      (result) => result,
+      (error: unknown) => error,
+    );
+    await vi.waitFor(() => expect(state.contactDecision).toHaveBeenCalledOnce());
+    const locations = getProjectClientLocationsQuickView('c1').then(
+      (result) => { rows = result; },
+      (error) => { failure = error; },
+    );
+    try {
+      await vi.waitFor(() => expect(rows ?? failure).toEqual([expect.objectContaining({ location_name: 'HQ' })]));
+      expect(JSON.stringify(rows)).not.toMatch(/private-contact|Contact canary/);
+    } finally {
+      releaseContact?.({ allowed: false, redactedFields: [] });
+      await locations;
+    }
+    expect(await roster).toEqual(mode === 'pending' ? {} : new Error('Contact decision unavailable'));
+  });
+
   it('loads masked location rows only after client-record and source-project authorization', async () => {
     state.projectRows = [{ project_id: 'p1', assigned_to: null, client_id: 'c1' }];
     state.clientRows = [{ client_id: 'c1' }];
@@ -738,6 +773,7 @@ describe('project action authorization boundaries', () => {
     state.clientRows = [{ client_id: 'c1' }];
     state.clientDecisions.set('c1', { allowed: false, redactedFields: [] });
     await expect(getProjectClientLocationsQuickView('c1')).rejects.toThrow('Permission denied: Cannot read clients');
+    await expect(getProjectClientLocationContactsQuickView('c1')).rejects.toThrow('Permission denied: Cannot read clients');
     expect(state.queryTable).not.toHaveBeenCalledWith('client_locations');
 
     state.clientDecisions.set('c1', { allowed: true, redactedFields: [] });
@@ -747,6 +783,7 @@ describe('project action authorization boundaries', () => {
       project_id, client_id: 'c1', client_name: null,
     })));
     await expect(getProjectClientLocationsQuickView('c1', 'p1')).rejects.toThrow('Permission denied: Cannot read project client');
+    await expect(getProjectClientLocationContactsQuickView('c1', 'p1')).rejects.toThrow('Permission denied: Cannot read project client');
     expect(state.queryTable).not.toHaveBeenCalledWith('client_locations');
   });
 
@@ -782,19 +819,19 @@ describe('project action authorization boundaries', () => {
       allowed: contact_name_id !== 'c-denied',
       redactedFields: contact_name_id === 'c-hidden' ? ['fields.contacts.full_name'] : ['fields.contact_locations.is_primary'],
     }));
-    const read = async () => (await getProjectClientLocationsQuickView('c1'))?.[0].quickViewResources;
+    const read = () => getProjectClientLocationContactsQuickView('c1');
     expect(await read()).toEqual({
-      canReadEquipment: true,
-      contacts: [{ contact_name_id: 'c-visible', full_name: 'Visible contact', is_primary: null }],
+      l1: [{ contact_name_id: 'c-visible', full_name: 'Visible contact', is_primary: null }],
     });
     state.contactScope = false;
-    expect(await read()).toEqual({ canReadEquipment: true, contacts: [] });
+    expect(await read()).toEqual({});
     state.contactScope = true;
     state.permission.mockImplementation(async (_user, resource) => !['contact', 'asset'].includes(resource));
-    expect(await read()).toEqual({ canReadEquipment: false, contacts: [] });
+    expect(await read()).toEqual({});
+    expect((await getProjectClientLocationsQuickView('c1'))?.[0].quickViewResources).toEqual({ canReadEquipment: false });
     state.permission.mockResolvedValue(true);
     state.clientDecisions.set('c1', { allowed: true, redactedFields: ['fields.client_locations.contacts'] });
-    expect(await read()).toEqual({ canReadEquipment: true, contacts: [] });
+    expect(await read()).toEqual({});
   });
 
   it('reauthorizes location equipment and masks assets before traversing equipment relationships', async () => {
@@ -931,21 +968,30 @@ describe('project action authorization boundaries', () => {
     });
 
     expect(await getProject('p1')).toMatchObject({ budgeted_hours: 81374, description: null });
-    const response = await updateProject('p1', {
+    expect(await getProjectEditAccess('p1')).toEqual({ restrictedFields: ['description', 'budgeted_hours'] });
+    await expect(updateProject('p1', { description: 'replace description' })).resolves.toHaveProperty(
+      'actionError', expect.stringContaining('description'),
+    );
+    await expect(updateProject('p1', {
       description: 'replace description', budgeted_hours: 19283, status: 'in-progress',
-    });
+    })).resolves.toHaveProperty('actionError', expect.stringContaining('description'));
+    expect(stored).toEqual(original);
+    expect(state.updateProject).not.toHaveBeenCalled();
+
+    const response = await updateProject('p1', { status: 'in-progress' });
     expect(stored).toEqual({ ...original, status: 'in-progress' });
     expect(state.updateProject).toHaveBeenCalledExactlyOnceWith(expect.anything(), 't1', 'p1', { status: 'in-progress' });
     expect(response).toMatchObject({ status: 'in-progress' });
     expect(JSON.stringify(response)).not.toMatch(/81374|19283|read-only-canary|replace description/);
 
     state.projectBundleRules[1].selectedClientIds = ['other-client'];
+    expect(await getProjectEditAccess('p1')).toHaveProperty('permissionError');
     expect(await updateProject('p1', { status: 'closed' })).toHaveProperty('permissionError');
     expect(state.updateProject).toHaveBeenCalledTimes(1);
     expect(stored.status).toBe('in-progress');
   });
 
-  it.each([false, true])('preserves hidden project fields on status edits with placeholders=%s', async (placeholders) => {
+  it('preserves hidden project fields on status edits and rejects restricted placeholders', async () => {
     const original = { project_id: 'p1', project_name: 'Title canary', client_id: 'private-client',
       client_name: 'Client canary', description: 'Description canary', budgeted_hours: 43127,
       service_id: 'Service canary', status: 'open' };
@@ -960,10 +1006,12 @@ describe('project action authorization boundaries', () => {
       stored = { ...stored, ...patch };
       return stored;
     });
-    const response = await updateProject('p1', {
-      status: 'in-progress',
-      ...(placeholders ? { project_name: 'Project', description: null, budgeted_hours: null, service_id: null, client_id: 'forged' } : {}),
-    });
+    expect(await updateProject('p1', {
+      status: 'in-progress', project_name: 'Project', description: null, budgeted_hours: null, service_id: null, client_id: 'forged',
+    })).toHaveProperty('actionError', expect.stringContaining('client_id'));
+    expect(state.updateProject).not.toHaveBeenCalled();
+    expect(stored).toEqual(original);
+    const response = await updateProject('p1', { status: 'in-progress' });
     expect(state.updateProject.mock.calls[0]?.[3]).toEqual({ status: 'in-progress' });
     expect(stored).toEqual({ ...original, status: 'in-progress' });
     for (const result of [response, await getProjects(), await loadProjectListItemsByIds(['p1']), await getProject('p1')]) {
@@ -976,8 +1024,8 @@ describe('project action authorization boundaries', () => {
     expect(state.updateProject).not.toHaveBeenCalled();
     expect(stored.status).toBe('in-progress');
     state.projectDecisions.set('p1', { allowed: true, redactedFields: [] });
-    expect(await updateProject('p1', { project_name: 'Unrestricted edit' })).toMatchObject({
-      project_name: 'Unrestricted edit', client_id: 'private-client',
+    expect(await updateProject('p1', { project_name: 'Unrestricted edit', description: 'Updated description' })).toMatchObject({
+      project_name: 'Unrestricted edit', description: 'Updated description', client_id: 'private-client',
     });
   });
 

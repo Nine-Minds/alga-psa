@@ -295,6 +295,8 @@ const exactApiKeySkipPaths = [
   // x-api-key). The route re-checks the session itself, and
   // `/api/notifications` has no other route to exempt.
   '/api/notifications/live-token',
+  // Quick View rosters use session authorization and run outside the Server Action queue.
+  '/api/clients/quick-view/contacts',
   // IMAP maintenance routes authenticate the browser session in-handler and
   // require ticket_settings:update. Header presence is never API-key auth.
   '/api/email/imap/resync',

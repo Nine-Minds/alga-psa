@@ -5,11 +5,15 @@ import { afterEach, expect, it, vi } from 'vitest';
 import type { IProject } from '@alga-psa/types';
 import ProjectDetailsEdit from './ProjectDetailsEdit';
 
-const state = vi.hoisted(() => ({ update: vi.fn(), contacts: vi.fn(async () => []) }));
+const state = vi.hoisted(() => ({
+  update: vi.fn(), editAccess: vi.fn(), contacts: vi.fn(async () => []), success: vi.fn(), error: vi.fn(),
+}));
+vi.mock('react-hot-toast', () => ({ toast: { success: state.success, error: state.error } }));
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, fallback?: string) => fallback ?? key }) }));
 vi.mock('../actions/projectActions', () => ({
   updateProject: state.update,
+  getProjectEditAccess: state.editAccess,
   getProjectStatuses: async () => [{ status_id: 'open', name: 'Open' }, { status_id: 'ready', name: 'Ready' }],
 }));
 vi.mock('../actions/stagingActions', () => ({ releaseAllProjectStaging: vi.fn() }));
@@ -65,6 +69,7 @@ afterEach(() => {
 });
 
 it('keeps a masked client out of the editor and submits only the changed status', async () => {
+  state.editAccess.mockResolvedValue({ restrictedFields: ['description', 'client_id'] });
   const saved = { ...hiddenProject, status: 'ready' };
   state.update.mockResolvedValue(saved);
   const onSave = vi.fn();
@@ -75,6 +80,7 @@ it('keeps a masked client out of the editor and submits only the changed status'
   expect(screen.queryByRole('img', { name: 'Client logo' })).toBeNull();
   expect(state.contacts).not.toHaveBeenCalled();
   await screen.findByRole('option', { name: 'Ready' });
+  await waitFor(() => expect((screen.getByLabelText('Description') as HTMLTextAreaElement).disabled).toBe(true));
   fireEvent.change(screen.getByRole('combobox', { name: 'Select Status' }), { target: { value: 'ready' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
   fireEvent.click(screen.getByRole('button', { name: 'Save and Close' }));
@@ -85,13 +91,36 @@ it('keeps a masked client out of the editor and submits only the changed status'
 });
 
 it('keeps the authorized client picker and ordinary title editing', async () => {
+  state.editAccess.mockResolvedValue({ restrictedFields: [] });
   const visible = { ...hiddenProject, client_id: clients[0].client_id, client_name: clients[0].client_name };
   state.update.mockResolvedValue({ ...visible, project_name: 'Renamed' });
   render(<ProjectDetailsEdit initialProject={visible} clients={clients} onSave={vi.fn()} onCancel={vi.fn()} />);
   expect(screen.getByText(clients[0].client_name)).toBeTruthy();
   expect(await screen.findByRole('option', { name: 'Ready' })).toBeTruthy();
+  await waitFor(() => expect((screen.getByLabelText('Description') as HTMLTextAreaElement).disabled).toBe(false));
+  fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'New description' } });
   fireEvent.change(screen.getByLabelText('Project Name *'), { target: { value: 'Renamed' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
   fireEvent.click(screen.getByRole('button', { name: 'Save and Close' }));
-  await waitFor(() => expect(state.update).toHaveBeenCalledExactlyOnceWith('project-1', { project_name: 'Renamed' }));
+  await waitFor(() => expect(state.update).toHaveBeenCalledExactlyOnceWith('project-1', { project_name: 'Renamed', description: 'New description' }));
+});
+
+it('keeps the editor open and reports a stale field restriction after save', async () => {
+  state.editAccess.mockResolvedValue({ restrictedFields: [] });
+  const message = 'No project changes were saved. Your permissions restrict these fields (description).';
+  state.update.mockResolvedValue({ actionError: message });
+  const onSave = vi.fn();
+  render(<ProjectDetailsEdit initialProject={hiddenProject} onSave={onSave} onCancel={vi.fn()} />);
+
+  const description = screen.getByLabelText('Description') as HTMLTextAreaElement;
+  await waitFor(() => expect(description.disabled).toBe(false));
+  fireEvent.change(description, { target: { value: 'Stale edit' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save and Close' }));
+
+  await waitFor(() => expect(state.error).toHaveBeenCalledWith(message));
+  expect(state.update).toHaveBeenCalledExactlyOnceWith('project-1', { description: 'Stale edit' });
+  expect(state.success).not.toHaveBeenCalled();
+  expect(onSave).not.toHaveBeenCalled();
+  expect(description.value).toBe('Stale edit');
 });

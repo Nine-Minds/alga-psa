@@ -15,7 +15,7 @@ import type { ClientPickerOption } from '@alga-psa/ui/components/ClientPicker';
 import UserPicker from '@alga-psa/ui/components/UserPicker';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import { TagManager } from '@alga-psa/tags/components';
-import { updateProject, getProjectStatuses } from '../actions/projectActions';
+import { getProjectEditAccess, updateProject, getProjectStatuses } from '../actions/projectActions';
 import { releaseAllProjectStaging } from '../actions/stagingActions';
 import { isStockConflictResult } from '@alga-psa/inventory/lib/stockConflict';
 import { loadServiceOptions } from '../lib/serviceOptions';
@@ -68,6 +68,9 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
   
   const [project, setProject] = useState<IProject>(initialProject);
   const canSelectClient = Boolean(initialProject.client_id);
+  const [editAccess, setEditAccess] = useState<{ projectId: string; restrictedFields: string[] } | null>(null);
+  const restrictedFields = editAccess?.projectId === initialProject.project_id ? editAccess.restrictedFields : null;
+  const isRestricted = (field: keyof IProject) => !restrictedFields || restrictedFields.includes(field);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [hasChanges, setHasChanges] = useState(false);
   const [showSaveConfirm, setShowSaveConfirm] = useState(false);
@@ -85,6 +88,24 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
 
   // TagContext is available if needed for tag-related features in the future
   // const { tags } = useTags();
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const result = await getProjectEditAccess(initialProject.project_id);
+        if (cancelled) return;
+        if (isReturnedActionError(result)) {
+          handleError(getErrorMessage(result));
+          return;
+        }
+        setEditAccess({ projectId: initialProject.project_id, restrictedFields: result.restrictedFields });
+      } catch (error) {
+        if (!cancelled) handleError(error);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [initialProject.project_id]);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -142,6 +163,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!restrictedFields || isSubmitting) return;
     setHasAttemptedSubmit(true);
 
     // Validate required fields
@@ -179,7 +201,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
         ...(canSelectClient ? ['client_id' as const] : []),
       ] as const;
       const patch = Object.fromEntries(editableFields
-        .filter((field) => project[field] !== initialProject[field])
+        .filter((field) => !isRestricted(field) && project[field] !== initialProject[field])
         .map((field) => [field, project[field]]));
       const updatedProject = await updateProject(project.project_id, patch);
       if (isReturnedActionError(updatedProject)) {
@@ -279,6 +301,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
             <TextArea
               id="project_name"
               name="project_name"
+              disabled={isRestricted('project_name')}
               value={project.project_name}
               onChange={handleInputChange}
               placeholder={t('projectEdit.projectNamePlaceholder', 'Enter project name...')}
@@ -297,6 +320,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
             <TextArea
               id="description"
               name="description"
+              disabled={isRestricted('description')}
               value={project.description || ''}
               onChange={handleInputChange}
               placeholder={t('projectEdit.descriptionPlaceholder', 'Enter project description...')}
@@ -309,6 +333,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
             <label className="block text-sm font-medium text-gray-700 mb-1">{t('projectEdit.statusLabel', 'Status *')}</label>
             <CustomSelect
               value={project.status}
+              disabled={isRestricted('status')}
               onValueChange={(value) => {
                 setProject(prev => ({ ...prev, status: value }));
                 setHasChanges(true);
@@ -331,6 +356,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
                 </label>
                 <ClientPicker
                   id='client-picker'
+                  disabled={isRestricted('client_id')}
                   clients={clients}
                   selectedClientId={project.client_id}
                   onSelect={handleClientSelect}
@@ -346,6 +372,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
                 <label className="block text-sm font-medium text-gray-700 mb-1">{t('projectEdit.contactLabel', 'Contact')}</label>
                 <CustomSelect
                   value={project.contact_name_id || ''}
+                  disabled={isRestricted('contact_name_id')}
                   onValueChange={(value) => {
                     setProject(prev => ({ ...prev, contact_name_id: value }));
                     setHasChanges(true);
@@ -365,6 +392,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
             </label>
             <UserPicker
               value={project.assigned_to || ''}
+              disabled={isRestricted('assigned_to')}
               onValueChange={(value) => {
                 setProject(prev => ({ ...prev, assigned_to: value || null }));
                 setHasChanges(true);
@@ -385,6 +413,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
             <Input
               id="budgeted_hours"
               name="budgeted_hours"
+              disabled={isRestricted('budgeted_hours')}
               type="number"
               // Convert from minutes to hours for display
               value={project.budgeted_hours ? (project.budgeted_hours / 60).toString() : ''}
@@ -421,6 +450,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
             </label>
             <CustomSelect
               id="project-service-select"
+              disabled={isRestricted('service_id')}
               value={project.service_id || ''}
               onValueChange={(value) => {
                 setProject(prev => ({ ...prev, service_id: value || null }));
@@ -464,6 +494,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
               </label>
               <DatePicker
                 id="start_date"
+                disabled={isRestricted('start_date')}
                 value={project.start_date ? new Date(project.start_date) : undefined}
                 onChange={(date) => {
                   setProject(prev => ({
@@ -483,6 +514,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
               </label>
               <DatePicker
                 id="end_date"
+                disabled={isRestricted('end_date')}
                 value={project.end_date ? new Date(project.end_date) : undefined}
                 onChange={(date) => {
                   setProject(prev => ({
@@ -505,6 +537,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
             </span>
             <Switch
               id="is_inactive"
+              disabled={isRestricted('is_inactive')}
               checked={!project.is_inactive}
               onCheckedChange={(checked) => {
                 setProject(prev => ({ ...prev, is_inactive: !checked }));
@@ -547,7 +580,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
                     setProject(prev => ({ ...prev, client_portal_config: config }));
                     setHasChanges(true);
                   }}
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || isRestricted('client_portal_config')}
                 />
               </div>
             )}
@@ -640,7 +673,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
             id='save-button'
             type="button"
             onClick={() => setShowSaveConfirm(true)}
-            disabled={isSubmitting}
+            disabled={isSubmitting || !restrictedFields}
             className={canSelectClient && !project.client_id ? 'opacity-50' : ''}
           >
             {isSubmitting

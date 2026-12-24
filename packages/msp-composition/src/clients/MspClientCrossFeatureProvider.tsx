@@ -32,12 +32,12 @@ import MspContactTickets from './MspContactTickets';
 import QuickViewLocationEquipment from './MspQuickViewLocationEquipment';
 import {
   getProjectClientQuickView,
-  getProjectClientQuickViewContacts,
   getProjectClientLocationsQuickView,
   updateProjectClientQuickView,
   updateProjectClientLocationQuickView,
   mutateProjectClientLocationQuickView,
 } from '@alga-psa/projects/actions/projectActions';
+import { loadQuickViewContacts, loadQuickViewLocationContacts } from './quickViewContacts';
 
 export function MspClientCrossFeatureProvider({ children, clientCoManagedIntegration }: {
   children: ReactNode;
@@ -230,7 +230,8 @@ export function MspClientCrossFeatureProvider({ children, clientCoManagedIntegra
   const value = useMemo<ClientCrossFeatureCallbacks>(
     () => ({
       loadClientQuickView: getProjectClientQuickView,
-      loadClientQuickViewContacts: getProjectClientQuickViewContacts,
+      loadClientQuickViewContacts: loadQuickViewContacts,
+      loadClientQuickViewLocationContacts: loadQuickViewLocationContacts,
       updateClientQuickView: updateProjectClientQuickView,
       loadClientQuickViewLocations: getProjectClientLocationsQuickView,
       renderQuickViewLocationEquipment: (props) => <QuickViewLocationEquipment {...props} />,

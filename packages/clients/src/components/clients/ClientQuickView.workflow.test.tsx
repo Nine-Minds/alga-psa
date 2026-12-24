@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import type { ClientLocationView } from '@alga-psa/types';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const actions = vi.hoisted(() => ({
@@ -11,6 +11,7 @@ const actions = vi.hoisted(() => ({
   loadClientQuickViewContacts: vi.fn(async () => actions.contacts),
   updateClientQuickView: vi.fn(),
   loadClientQuickViewLocations: vi.fn(async (): Promise<ClientLocationView[]> => []),
+  loadClientQuickViewLocationContacts: vi.fn(),
   updateClientQuickViewLocation: vi.fn(async () => undefined),
   mutateClientQuickViewLocation: vi.fn(async () => undefined),
   getUnrestrictedLocations: vi.fn(async (..._args: unknown[]) => { throw new Error('quick-view must not use the unrestricted location action'); }),
@@ -53,7 +54,7 @@ vi.mock('../../lib/billingHelpers', () => ({ getActiveTaxRegionsAsync: vi.fn(asy
 vi.mock('@alga-psa/clients/actions/clientBillingProfileActions', () => ({ getClientBillingProfiles: vi.fn(async () => []) }));
 vi.mock('@alga-psa/clients/actions/entraClientSyncActions', () => ({ startClientEntraSync: (...args: any[]) => actions.startEntraSync(...args) }));
 vi.mock('../../context/ClientCrossFeatureContext', () => ({
-  useOptionalClientCrossFeature: () => null,
+  useOptionalClientCrossFeature: () => ({ loadClientQuickViewLocationContacts: actions.loadClientQuickViewLocationContacts }),
   useClientCrossFeature: () => ({
     loadClientQuickView: actions.loadClientQuickView,
     loadClientQuickViewContacts: actions.loadClientQuickViewContacts,
@@ -99,7 +100,7 @@ vi.mock('@alga-psa/ui/components/Alert', () => ({ Alert: ({ children }: any) => 
 vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({ ConfirmationDialog: () => null }));
 vi.mock('@alga-psa/ui/components/CustomTabs', () => ({ default: ({ tabs }: any) => <>{tabs.map((tab: any) => <div key={tab.id}>{tab.content}</div>)}</> }));
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
-  Dialog: ({ isOpen, children, title }: any) => isOpen ? <section aria-label={title}>{children}</section> : null,
+  Dialog: ({ isOpen, children, title, footer }: any) => isOpen ? <section aria-label={title}>{children}{footer}</section> : null,
   DialogContent: ({ children }: any) => <div>{children}</div>,
 }));
 vi.mock('@alga-psa/ui/components/EntityImageUpload', () => ({ default: () => null }));
@@ -145,6 +146,7 @@ describe('ClientQuickView project drawer workflows', () => {
       address_line1: null, city: null, country_code: null, country_name: null, is_active: true, is_default: true,
       redactedFields: ['email', 'phone', 'address_line1', 'city', 'country_code', 'country_name'],
     }]);
+    actions.loadClientQuickViewLocationContacts.mockReset().mockResolvedValue({});
     actions.updateClientQuickViewLocation.mockReset().mockResolvedValue(undefined);
     actions.mutateClientQuickViewLocation.mockReset().mockResolvedValue(undefined);
     actions.startEntraSync.mockReset();
@@ -223,6 +225,54 @@ describe('ClientQuickView project drawer workflows', () => {
 
     fireEvent.click(document.getElementById('add-ticket-btn')!);
     expect(screen.getByRole('button', { name: 'Ticket form' })).toBeTruthy();
+  });
+
+  it.each(['rejected', 'pending'])('edits secure drawer locations with a %s contact roster', async (mode) => {
+    let finishRoster!: (value: object) => void;
+    if (mode === 'pending') {
+      const pendingRoster = new Promise<object>((resolve) => { finishRoster = resolve; });
+      actions.loadClientQuickViewLocationContacts.mockReturnValue(pendingRoster);
+    } else {
+      actions.loadClientQuickViewLocationContacts.mockRejectedValue(new Error('Roster unavailable'));
+    }
+    render(<ClientQuickView clientId="client-1" isInDrawer quickView sourceProjectId="project-1" initialPanel="locations" />);
+
+    const manager = within(await screen.findByRole('region', { name: 'Manage Locations' }));
+    await vi.waitFor(() => expect(actions.loadClientQuickViewLocationContacts).toHaveBeenCalledWith('client-1', 'project-1'));
+    expect(await manager.findByText('HQ')).toBeTruthy();
+    expect(manager.queryByRole('button', { name: /contact/i })).toBeNull();
+    fireEvent.click(manager.getByRole('button', { name: 'Edit location' }));
+    expect(manager.getByLabelText(/Address Line 1/)).toBeDisabled();
+    fireEvent.change(manager.getByLabelText('Location Name'), { target: { value: 'Updated HQ' } });
+    fireEvent.click(manager.getByRole('button', { name: 'Save Location' }));
+    await waitFor(() => expect(actions.updateClientQuickViewLocation).toHaveBeenCalledExactlyOnceWith(
+      'client-1', 'location-1', { location_name: 'Updated HQ' }, 'project-1',
+    ));
+    if (finishRoster) await act(async () => finishRoster({}));
+    expect(manager.queryByRole('button', { name: /contact/i })).toBeNull();
+    expect(actions.getUnrestrictedLocations).not.toHaveBeenCalled();
+  });
+
+  it('discards a late location roster after switching clients', async () => {
+    let finishFirstRoster!: (value: object) => void;
+    const pendingRoster = new Promise<object>((resolve) => { finishFirstRoster = resolve; });
+    actions.loadClientQuickViewLocationContacts.mockImplementation((id) =>
+      id === 'client-1' ? pendingRoster : Promise.resolve({}));
+    actions.loadClient.mockImplementation(async (id) => ({
+      client_id: id, client_name: id, properties: {},
+      quickViewAccess: { redactedFields: [], canUpdate: true, canManageLocations: true },
+    } as any));
+    const view = render(<ClientQuickView clientId="client-1" sourceProjectId="project-1" initialPanel="locations" />);
+    await vi.waitFor(() => expect(actions.loadClientQuickViewLocationContacts).toHaveBeenCalledWith('client-1', 'project-1'));
+
+    view.rerender(<ClientQuickView clientId="client-2" sourceProjectId="project-2" initialPanel="locations" />);
+    await vi.waitFor(() => expect(actions.loadClientQuickViewLocationContacts).toHaveBeenCalledWith('client-2', 'project-2'));
+    await act(async () => finishFirstRoster({
+      'location-1': [{ contact_name_id: 'contact-1', full_name: 'First client contact', is_primary: true }],
+    }));
+    const manager = within(screen.getByRole('region', { name: 'Manage Locations' }));
+    expect(manager.getByText('HQ')).toBeTruthy();
+    expect(manager.queryByRole('button', { name: /contact/i })).toBeNull();
   });
 
   it('keeps controls readonly when server-derived quick view capabilities deny writes', async () => {

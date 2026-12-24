@@ -30,6 +30,7 @@
     },
     "project": {
       "notFound": "Nie znaleziono projektu",
+      "restrictedFields": "Nie zapisano żadnych zmian w projekcie. Twoje uprawnienia ograniczają edycję tych pól ({{fields}}). Otwórz ponownie edytor, aby odświeżyć dostęp.",
       "validationFailed": "Weryfikacja projektu nie powiodła się. Sprawdź szczegóły projektu i spróbuj ponownie.",
       "invalidValue": "Jedna z wybranych wartości projektu jest nieprawidłowa. Odśwież stronę i spróbuj ponownie.",
       "referenceMissing": "Jeden z wybranych rekordów projektu już nie istnieje. Odśwież stronę i spróbuj ponownie.",

@@ -48,7 +48,8 @@ describe('project authorization kernel contracts', () => {
     expect(projectActionsSource).toContain('const filteredOrder = await loadDecisionAwareProjectRows(trx, tenant, user as IUserWithRoles, orderedIdentities, callerRedactions);');
     expect(projectActionsSource).toContain('const authorizedProjects = await filterAuthorizedProjects(');
     expect(projectActionsSource).toContain('await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId);');
-    expect(projectActionsSource).toContain("const beforeProject = await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update');");
+    expect(projectActionsSource).toContain('await authorizeProjectEdit(trx, tenant, user, projectId);');
+    expect(projectActionsSource).toContain("const project = await assertProjectMutationAllowed(trx, tenant, user, projectId, 'update');");
     expect(projectActionsSource).toContain('const projectId = await resolveProjectIdForPhase(trx, tenant, phaseId);');
     expect(projectActionsSource).toContain('const projectIds = await resolveProjectIdsForStatus(trx, tenant, statusId);');
   });

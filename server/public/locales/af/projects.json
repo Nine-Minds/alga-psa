@@ -30,6 +30,7 @@
     },
     "project": {
       "notFound": "Die projek is nie gevind nie.",
+      "restrictedFields": "Geen projekveranderings is gestoor nie. Jou toestemmings beperk hierdie velde ({{fields}}). Maak die redigeerder weer oop om jou toegang te herlaai.",
       "validationFailed": "Projekvalidering het misluk. Gaan die projekbesonderhede na en probeer weer.",
       "invalidValue": "Een van die gekose projekwaardes is ongeldig. Verfris die bladsy en probeer weer.",
       "referenceMissing": "Een van die gekose projekrekords bestaan nie meer nie. Verfris die bladsy en probeer weer.",

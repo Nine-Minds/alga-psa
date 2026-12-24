@@ -7,6 +7,7 @@ import type { ClientLocationView } from '@alga-psa/types';
 const fallbackActions = vi.hoisted(() => ({
   getClientLocationContacts: vi.fn(),
   renderEquipment: vi.fn(),
+  loadAuthorizedContacts: vi.fn(),
   renderGenericEquipment: vi.fn(),
   getClientLocations: vi.fn(async () => { throw new Error('unmasked fallback must not be used in a quick view'); }),
   createClientLocation: vi.fn(),
@@ -38,6 +39,7 @@ vi.mock('@alga-psa/ui/ui-reflection/ReflectionContainer', () => ({ ReflectionCon
 
 vi.mock('../../context/ClientCrossFeatureContext', () => ({
   useOptionalClientCrossFeature: () => ({
+    loadClientQuickViewLocationContacts: fallbackActions.loadAuthorizedContacts,
     renderQuickViewLocationEquipment: fallbackActions.renderEquipment,
     renderLocationEquipment: fallbackActions.renderGenericEquipment,
   }),
@@ -57,7 +59,11 @@ const protectedActionRows: ClientLocationView[] = [{
 }];
 
 describe('ClientLocations quick-view authorization boundary', () => {
-  beforeEach(() => { fallbackActions.renders = 0; vi.clearAllMocks(); });
+  beforeEach(() => {
+    fallbackActions.renders = 0;
+    vi.clearAllMocks();
+    fallbackActions.loadAuthorizedContacts.mockReset().mockResolvedValue({});
+  });
   afterEach(() => cleanup());
 
   it('loads once with the production toast hook and renders only protected fields', async () => {
@@ -76,14 +82,17 @@ describe('ClientLocations quick-view authorization boundary', () => {
     const authorized = [{
       ...protectedActionRows[0],
       quickViewResources: {
-        contacts: [{ contact_name_id: 'contact-1', full_name: 'Assigned contact', is_primary: true }],
         canReadEquipment: true,
       },
     }];
     const load = vi.fn(async () => authorized);
+    fallbackActions.loadAuthorizedContacts.mockResolvedValueOnce({
+      'loc-1': [{ contact_name_id: 'contact-1', full_name: 'Assigned contact', is_primary: true }],
+    });
     fallbackActions.renderEquipment.mockReturnValue(<div>Held equipment</div>);
     const view = render(<ClientLocations clientId="client-1" sourceProjectId="project-1" isEditing={isEditing} loadLocations={load} />);
     await screen.findByText('HQ');
+    await waitFor(() => expect(document.getElementById('client-location-contact-count-loc-1')).not.toBeNull());
     fireEvent.click(document.getElementById('client-location-contact-count-loc-1')!);
     expect(screen.getByRole('link', { name: 'Assigned contact' }).getAttribute('href')).toBe('/msp/contacts/contact-1');
     fireEvent.click(screen.getByRole('button', { name: 'Equipment' }));

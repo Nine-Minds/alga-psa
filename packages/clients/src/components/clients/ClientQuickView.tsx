@@ -247,19 +247,20 @@ function ClientQuickViewContent({
   }, [resolvedClientId, loadClientQuickView, sourceProjectId, t]);
 
   useEffect(() => {
+    setDefaultContactOptions([]);
     if (!editedClient?.client_id) return;
     let cancelled = false;
-    setDefaultContactOptions([]);
     (async () => {
       try {
         const permissions = await checkCurrentUserPermissions([{ resource: 'contact', action: 'read' }]);
-        if (!permissions.some((permission) => permission.resource === 'contact' && permission.action === 'read' && permission.granted)) return;
+        if (cancelled || !permissions.some((permission) => permission.resource === 'contact' && permission.action === 'read' && permission.granted)) return;
         if (!loadClientQuickViewContacts) throw new Error('Secure client contact options are unavailable');
         const contacts = await loadClientQuickViewContacts(editedClient.client_id, sourceProjectId);
         if (!cancelled) setDefaultContactOptions(contacts as IContact[]);
       } catch (err) {
+        if (cancelled) return;
         console.error('Failed to load client contacts:', err);
-        if (!cancelled) toast.error('Failed to load client contacts');
+        toast.error('Failed to load client contacts');
       }
     })();
     return () => { cancelled = true; };

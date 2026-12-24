@@ -148,7 +148,6 @@ export type ClientLocationView = {
 } & Pick<IClientLocation, 'location_id' | 'client_id'> & {
   redactedFields?: Array<keyof IClientLocation>;
   quickViewResources?: {
-    contacts: ClientLocationContact[];
     canReadEquipment: boolean;
   };
 };

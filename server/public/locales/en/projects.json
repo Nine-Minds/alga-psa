@@ -30,6 +30,7 @@
     },
     "project": {
       "notFound": "Project not found",
+      "restrictedFields": "No project changes were saved. Your permissions restrict these fields ({{fields}}). Reopen the editor to refresh your access.",
       "validationFailed": "Project validation failed. Please review the project details and try again.",
       "invalidValue": "One of the selected project values is invalid. Please refresh and try again.",
       "referenceMissing": "One of the selected project records no longer exists. Please refresh and try again.",

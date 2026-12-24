@@ -70,7 +70,7 @@ import { filterAuthorizedTicketIds } from './projectTaskActions';
 import { applyTicketLinkRestriction } from '../lib/taskTicketMapping';
 import { revalidatePath } from 'next/cache';
 import { assertProjectCreateAllowed, assertProjectMutationAllowed, createProjectActionDecider, createClientReadDecider, createProjectReadAuthorizer, createProjectReadDecider } from '../lib/projectReadAuthorization';
-import { loadProjectRowsByDecision, projectPickerProjection, projectReadProjection, projectWritableFields } from '../lib/projectListProjection';
+import { loadProjectRowsByDecision, projectPickerProjection, projectReadProjection, projectRestrictedFields } from '../lib/projectListProjection';
 import { countActiveStockClaims } from '@alga-psa/inventory/lib/staging';
 import { isClientQuickViewFieldHidden, isClientLocationFieldHidden, isClientLocationResourceHidden, isContactIdentityHidden, isClientPropertyObject, hasHiddenClientProperty, projectClientQuickViewProperties } from '@alga-psa/authorization/clientFieldRedaction';
 import { createClientAccessDecider, createContactReadDecider } from '@alga-psa/authorization/clientReadAuthorization';
@@ -848,10 +848,7 @@ export const getProjectClientLocationsQuickView = withAuth(async (
       .orderBy('is_default', 'desc')
       .orderBy('location_name', 'asc');
 
-    const [contacts, canReadEquipment] = await Promise.all([
-      loadQuickViewLocationContacts(trx, tenant, user, clientId, locations.map((location) => location.location_id), redactedFields),
-      canReadQuickViewEquipment(trx, user, redactedFields),
-    ]);
+    const canReadEquipment = await canReadQuickViewEquipment(trx, user, redactedFields);
 
     return locations.map((location) => {
       const hiddenFields = Object.keys(location).filter((field) => isClientLocationFieldHidden(redactedFields, field));
@@ -862,9 +859,34 @@ export const getProjectClientLocationsQuickView = withAuth(async (
       return {
         ...masked,
         redactedFields: hiddenFields,
-        quickViewResources: { contacts: contacts.get(location.location_id) ?? [], canReadEquipment },
+        quickViewResources: { canReadEquipment },
       } as ClientLocationView;
     });
+  });
+});
+
+/** Fetch the optional roster independently of location reads and writes. */
+export const getProjectClientLocationContactsQuickView = withAuth(async (
+  user, { tenant }, clientId: string, sourceProjectId?: string,
+): Promise<Record<string, ClientLocationContact[]>> => {
+  const { knex } = await createTenantKnex();
+  if (!await hasPermission(user, 'client', 'read', knex)) {
+    throw new QuickViewAccessDenied('Permission denied: Cannot read clients');
+  }
+  if (sourceProjectId && !await hasPermission(user, 'project', 'read', knex)) {
+    throw new QuickViewAccessDenied('Permission denied: Cannot read project');
+  }
+
+  return withTransaction(knex, async (trx: Knex.Transaction) => {
+    const fields = await authorizeProjectClientQuickView(trx, tenant, user, clientId, sourceProjectId);
+    if (!fields || isClientLocationResourceHidden(fields)) return {};
+
+    const locations = await tenantDb(trx, tenant).table<IClientLocation>('client_locations')
+      .where({ client_id: clientId, is_active: true })
+      .select('location_id');
+    const contacts = await loadQuickViewLocationContacts(trx, tenant, user, clientId,
+      locations.map((location) => location.location_id), fields);
+    return Object.fromEntries(contacts);
   });
 });
 
@@ -2466,6 +2488,38 @@ async function closeProjectBillingSchedule(
     };
 }
 
+async function authorizeProjectEdit(trx: Knex.Transaction, tenant: string, user: IUserWithRoles, projectId: string) {
+    const project = await assertProjectMutationAllowed(trx, tenant, user, projectId, 'update');
+    const decideRead = await createProjectReadDecider(trx, tenant, user);
+    const decideUpdate = await createProjectActionDecider(trx, tenant, user, 'update');
+    const [read, update] = await Promise.all([decideRead(project), decideUpdate(project)]);
+    const fields = [...read.redactedFields, ...update.redactedFields];
+    if (!read.allowed || !update.allowed || !projectReadProjection(project, fields)) {
+        throw new Error('Permission denied: Cannot update project');
+    }
+    return { project, fields, decideRead, decideUpdate };
+}
+
+export const getProjectEditAccess = withAuth(async (
+    user, { tenant }, projectId: string,
+): Promise<{ restrictedFields: string[] } | ProjectActionError> => {
+    const { knex } = await createTenantKnex();
+    const denied = await checkPermission(user, 'project', 'update', knex)
+        ?? await checkPermission(user, 'project', 'read', knex);
+    if (denied) return denied;
+
+    try {
+        return await withTransaction(knex, async (trx: Knex.Transaction) => {
+            const { fields } = await authorizeProjectEdit(trx, tenant, user, projectId);
+            return { restrictedFields: projectRestrictedFields(Object.keys(updateProjectSchema.shape), fields) };
+        });
+    } catch (error) {
+        const expected = projectActionErrorFrom(error);
+        if (expected) return expected;
+        throw error;
+    }
+});
+
 export const updateProject = withAuth(async (user, { tenant }, projectId: string, projectData: Partial<IProject>): Promise<ProjectUpdateResult | ProjectActionError> => {
     try {
         // Remove tenant field if present in projectData
@@ -2479,16 +2533,19 @@ export const updateProject = withAuth(async (user, { tenant }, projectId: string
         if (readDenied) return readDenied;
 
         const { beforeProject, updatedProject, billingCloseResult, activeStagingClaims, validatedData, responseFields } = await withTransaction(knex, async (trx: Knex.Transaction) => {
-            const beforeProject = await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update');
-            const decideRead = await createProjectReadDecider(trx, tenant, user as IUserWithRoles);
-            const decideUpdate = await createProjectActionDecider(trx, tenant, user, 'update');
-            const [read, update] = await Promise.all([decideRead(beforeProject), decideUpdate(beforeProject)]);
-            const fields = [...read.redactedFields, ...update.redactedFields];
-            if (!read.allowed || !update.allowed || !projectReadProjection(beforeProject, fields)) {
-                throw new Error('Permission denied: Cannot update project');
+            const { project: beforeProject, fields, decideRead, decideUpdate } =
+                await authorizeProjectEdit(trx, tenant, user, projectId);
+            const restricted = projectRestrictedFields(Object.keys(safeProjectData), fields);
+            if (restricted.length > 0) {
+                const fieldNames = restricted.join(', ');
+                throw actionError(
+                    `No project changes were saved. Your permissions restrict these fields (${fieldNames}). Reopen the editor to refresh your access.`,
+                    'projects:errors.project.restrictedFields',
+                    { fields: fieldNames },
+                );
             }
 
-            const validatedData = updateProjectSchema.parse(projectWritableFields(safeProjectData, fields));
+            const validatedData = updateProjectSchema.parse(safeProjectData);
             let project = beforeProject;
             if (Object.keys(validatedData).length > 0) {
                 project = await ProjectModel.update(trx, tenant, projectId, validatedData);

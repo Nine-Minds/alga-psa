@@ -121,7 +121,7 @@ afterEach(() => cleanup());
 
 describe('tickets quick-view provider location mutations in the drawer UI', () => {
   it('requests rendered location equipment through the production action with source project context', async () => {
-    secureActions.state.rows[0].quickViewResources = { canReadEquipment: true, contacts: [] };
+    secureActions.state.rows[0].quickViewResources = { canReadEquipment: true };
     renderDrawer();
     fireEvent.click(await screen.findByRole('button', { name: 'Equipment' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Load scoped equipment' }));

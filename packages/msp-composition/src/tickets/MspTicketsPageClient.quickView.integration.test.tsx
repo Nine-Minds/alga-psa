@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const actions = vi.hoisted(() => ({
   loadClient: vi.fn(),
-  loadContacts: vi.fn(async () => []),
+  fetchContacts: vi.fn(),
   updateClient: vi.fn(),
   loadLocations: vi.fn(),
   updateLocation: vi.fn(),
@@ -15,7 +15,6 @@ const actions = vi.hoisted(() => ({
 }));
 
 vi.mock('@alga-psa/projects/actions/projectActions', () => ({
-  getProjectClientQuickViewContacts: actions.loadContacts,
   getProjectClientQuickView: (...args: any[]) => actions.loadClient(...args),
   getProjectClientLocationsQuickView: (...args: any[]) => actions.loadLocations(...args),
   updateProjectClientQuickView: (...args: any[]) => actions.updateClient(...args),
@@ -102,6 +101,8 @@ import MspTicketsPageClient from './MspTicketsPageClient';
 describe('MSP tickets client drawer integration', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    actions.fetchContacts.mockResolvedValue({ ok: true, json: async () => [] });
+    vi.stubGlobal('fetch', actions.fetchContacts);
     actions.loadClient.mockResolvedValue({
       client_id: 'client-selected-by-ticket', client_name: 'Authorized client', client_type: 'company', properties: {},
       quickViewAccess: { redactedFields: [], canUpdate: true, canDelete: false, canManageLocations: true, canCreateTicket: true },
@@ -113,9 +114,11 @@ describe('MSP tickets client drawer integration', () => {
     actions.mutateLocation.mockResolvedValue(undefined);
     actions.routerPush.mockReset();
   });
-  afterEach(() => cleanup());
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-  it('passes the selected ID to real secure hydration and retains authorized edit/location/ticket actions', async () => {
+  it('keeps secure edit, location and ticket actions available while the contact HTTP request is pending', async () => {
+    const pendingContacts = new Promise<Response>(() => {});
+    actions.fetchContacts.mockReturnValue(pendingContacts);
     render(<MspTicketsPageClient {...({} as any)} />);
     fireEvent.click(screen.getByRole('button', { name: 'Open ticket client' }));
 
@@ -123,7 +126,9 @@ describe('MSP tickets client drawer integration', () => {
     expect(client.textContent).toContain('Authorized client');
     expect(document.getElementById('reflection-client-details-open-in-new-tab-button')).not.toBeNull();
     await waitFor(() => expect(actions.loadClient).toHaveBeenCalledWith('client-selected-by-ticket', undefined));
-    await waitFor(() => expect(actions.loadContacts).toHaveBeenCalledWith('client-selected-by-ticket', undefined));
+    await waitFor(() => expect(actions.fetchContacts).toHaveBeenCalledWith(
+      '/api/clients/quick-view/contacts?roster=default&clientId=client-selected-by-ticket', { cache: 'no-store' },
+    ));
 
     await screen.findByRole('button', { name: 'Save client' });
     fireEvent.click(screen.getByRole('button', { name: 'Edit client' }));
