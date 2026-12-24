@@ -75,11 +75,13 @@ export function resolveTicketNumberMatches(
     // Portal ALGA references have a four-digit year and seven-digit serial.
     // Keep the documented incremental search through the sixth serial digit.
     const partialAlgaReference = /^alga\d{4,10}$/.test(query.reference);
-    return new Set(numbers.filter((number) => {
-      if (partialAlgaReference) return number.includes(query.reference);
-      if (numeric) return number.endsWith(query.reference);
-      return number.startsWith(query.reference) && !/\d/.test(number.charAt(query.reference.length));
-    }));
+    if (partialAlgaReference) {
+      return new Set(numbers.filter((number) => number.includes(query.reference)));
+    }
+    if (/^\d+$/.test(query.reference)) {
+      return new Set(numbers.filter((number) => number.endsWith(query.reference)));
+    }
+    return new Set();
   }
 
   // Unmarked digit queries are ordinary substring searches, including when one

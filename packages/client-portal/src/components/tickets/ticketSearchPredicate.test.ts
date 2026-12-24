@@ -58,6 +58,24 @@ describe('buildTicketSearchPredicate', () => {
   });
 
   it.each([
+    ['Ticket #TIC0002826', ['TIC0002826-A'], []],
+    ['Ticket #TIC-0002826', ['TIC0002826-A'], []],
+    ['Ticket #TIC 0002826', ['TIC0002826-A'], []],
+    ['Ticket #TIC0002826', ['TIC0002826-A', 'TIC0002826'], ['exact']],
+    ['Ticket #TIC-0002826', ['TIC0002826-A', 'TIC0002826'], ['exact']],
+    ['Ticket #TIC 0002826', ['TIC0002826-A', 'TIC0002826'], ['exact']],
+  ])('matches the expected row identities for %j with loaded numbers %j', (query, numbers, expectedIds) => {
+    const rows = numbers.map((ticket_number, index) => ({
+      id: ticket_number === 'TIC0002826' ? 'exact' : `suffix-${index}`,
+      title: `Unrelated subject ${index}`,
+      ticket_number,
+      status_name: `Unrelated status ${index}`,
+      priority_name: `Unrelated priority ${index}`,
+    }));
+    expect(rows.filter(buildTicketSearchPredicate(query, rows)).map(({ id }) => id)).toEqual(expectedIds);
+  });
+
+  it.each([
     ['TICKET 2026 0002826', ['TICKET-2026-0002826']],
     ['TICKET  2026 0002826', ['TICKET-2026-0002826']],
     ['TICKET - 2026 - 0002826', ['TICKET-2026-0002826']],
