@@ -39,7 +39,9 @@ vi.mock('@alga-psa/authorization/clientScopeAuthorization', async (importOrigina
 }));
 
 import { detectRecurringApprovalBlockers } from '@alga-psa/billing/actions/recurringApprovalBlockers';
-import { getContractOverview } from '@alga-psa/billing/actions/contractActions';
+import { fetchStrandedArrearsOnlyLineGaps } from '@alga-psa/billing/actions/arrearsOnlyLineGaps';
+import { getLateApprovedHourlyTime } from '@alga-psa/billing/actions/billingAndTax';
+import { getContractOverview, getContractSummary } from '@alga-psa/billing/actions/contractActions';
 import { getDetailedContractLines } from '@alga-psa/billing/actions/contractLineMappingActions';
 import { getBucketUsageReport } from '@alga-psa/billing/actions/contractReportActions';
 import { assignContractLineToUnresolvedItem, getUnresolvedChargeReview } from '@alga-psa/billing/actions/unresolvedChargeActions';
@@ -232,6 +234,119 @@ describe('work logged after a contract line was removed', () => {
   }, TIMEOUT);
 });
 
+describe('work logged before a contract line was removed', () => {
+  const lastMonth = dayFromToday(-30);
+  async function assignedTime(contract_line_id: string, billable_duration: number, service_id = serviceId): Promise<string> {
+    const entryId = uuidv4();
+    await table('time_entries').insert({
+      tenant: fixture.tenant, entry_id: entryId, user_id: userId, work_item_id: await ticket(), work_item_type: 'ticket',
+      service_id, start_time: `${lastMonth}T09:00:00.000Z`, end_time: `${lastMonth}T19:00:00.000Z`, work_date: lastMonth,
+      work_timezone: 'UTC', billable_duration, approval_status: 'APPROVED', invoiced: false, contract_line_id,
+    });
+    return entryId;
+  }
+  const configure = async (contract_line_id: string, service_id: string, configuration_type: string): Promise<string> => {
+    const config_id = uuidv4();
+    await table('contract_line_service_configuration').insert({
+      tenant: fixture.tenant, config_id, contract_line_id, service_id, configuration_type, quantity: 1,
+    });
+    return config_id;
+  };
+  const notBilled = async () => ((await getLateApprovedHourlyTime({ clientId })) as any[]).map((notice) =>
+    [notice.recordId, notice.kind, notice.quantity, notice.workDate, notice.disposition]);
+
+  it('is listed as not billed until the line is active again', async () => {
+    const removed = await coveringLine();
+    const storage = await fixture.service('GB');
+    const total = await fixture.service('GB');
+    await configure(removed, storage, 'Usage');
+    const config_id = await configure(removed, total, 'Usage');
+    const entryId = await assignedTime(removed, 600);
+    const [usage_id, period_total_id] = [uuidv4(), uuidv4()];
+    await table('usage_tracking').insert({
+      tenant: fixture.tenant, usage_id, client_id: clientId, service_id: storage, contract_line_id: removed,
+      usage_date: `${lastMonth}T00:00:00.000Z`, quantity: 5, invoiced: false,
+    });
+    await table('usage_period_totals').insert({
+      tenant: fixture.tenant, period_total_id, client_id: clientId, client_contract_line_id: removed, service_id: total,
+      config_id, period_start: lastMonth, period_end: dayFromToday(-1), quantity: 7,
+    });
+    // Work of a line that is still active is not reported here.
+    await assignedTime(await coveringLine(), 60);
+    expect(await notBilled()).toEqual([]);
+
+    await remove(removed);
+    expect((await notBilled()).sort()).toEqual([
+      [entryId, 'time', 600, lastMonth, 'line_inactive'],
+      [usage_id, 'usage', 5, lastMonth, 'line_inactive'],
+      [period_total_id, 'usage', 7, lastMonth, 'line_inactive'],
+    ].sort());
+
+    await new ContractLineService().setPlanActivation(removed, { is_active: true } as any, { tenant: fixture.tenant, userId, user: user() } as any);
+    expect(await notBilled()).toEqual([]);
+  }, TIMEOUT);
+
+  it('is left out when the line never charged for it', async () => {
+    const removed = await coveringLine();
+    // Prepaid: a block covers 45 of these 60 minutes, and all of the other entry.
+    const [partly, covered] = [await assignedTime(removed, 60), await assignedTime(removed, 30)];
+    const block_id = uuidv4();
+    await table('hour_blocks').insert({
+      tenant: fixture.tenant, block_id, client_id: clientId, service_id: serviceId, total_minutes: 75, remaining_minutes: 0,
+      hourly_rate: 10_000, purchase_amount: 10_000, currency_code: 'USD', status: 'active', purchased_at: new Date().toISOString(),
+    });
+    for (const [time_entry_id, minutes] of [[partly, 45], [covered, 30]]) {
+      await table('hour_block_time_allocations').insert({ tenant: fixture.tenant, block_id, time_entry_id, minutes });
+    }
+    // Fixed fee: time on the line is part of the fee.
+    const fixedLine = await coveringLine({ contract_line_type: 'Fixed' });
+    await configure(fixedLine, serviceId, 'Fixed');
+    await assignedTime(fixedLine, 60);
+    // Bucket: the invoice of the period settled its hours; those of an uninvoiced period are still open.
+    const [settled, open] = [await coveringLine(), await coveringLine()];
+    for (const contract_line_id of [settled, open]) {
+      await table('contract_line_buckets').insert({
+        tenant: fixture.tenant, bucket_id: uuidv4(), contract_line_id, total_minutes: 600, covers_all_services: true,
+      });
+    }
+    await assignedTime(settled, 60);
+    const pooled = await assignedTime(open, 60);
+    const invoiceId = await fixture.invoice(clientId, settled, { start: dayFromToday(-40), end: dayFromToday(-20), status: 'sent' });
+    const charge = await table('invoice_charges').where({ invoice_id: invoiceId }).first('item_id');
+    const detail = await table('invoice_charge_details').where({ item_id: charge.item_id }).first('item_detail_id');
+    await legacyPeriod(settled, {
+      lifecycle_state: 'billed', due_position: 'arrears', invoice_id: invoiceId, invoice_charge_id: charge.item_id,
+      invoice_charge_detail_id: detail.item_detail_id, invoice_linked_at: new Date().toISOString(),
+    });
+
+    for (const line of [removed, fixedLine, settled, open]) await remove(line);
+
+    expect((await notBilled()).sort()).toEqual([
+      [partly, 'time', 15, lastMonth, 'line_inactive'],
+      [pooled, 'time', 60, lastMonth, 'line_inactive'],
+    ].sort());
+  }, TIMEOUT);
+
+  it('raises no "Fix all" gap for a retired period of the removed line', async () => {
+    const removed = await coveringLine();
+    await legacyPeriod(removed, { lifecycle_state: 'superseded', due_position: 'advance', reason_code: 'hourly_usage_arrears_repair' });
+    expect(await fetchStrandedArrearsOnlyLineGaps(db, fixture.tenant)).toHaveLength(1);
+    await remove(removed);
+    expect(await fetchStrandedArrearsOnlyLineGaps(db, fixture.tenant)).toEqual([]);
+  }, TIMEOUT);
+
+  /** A service period around last month's work. */
+  async function legacyPeriod(obligation_id: string, state: Record<string, unknown>): Promise<void> {
+    const [start, end] = [dayFromToday(-40), dayFromToday(-20)];
+    await table('recurring_service_periods').insert({
+      tenant: fixture.tenant, record_id: uuidv4(), schedule_key: `test:${obligation_id}`, period_key: `${start}:${end}`, revision: 1,
+      obligation_id, charge_family: 'hourly', cadence_owner: 'client', service_period_start: start, service_period_end: end,
+      invoice_window_start: start, invoice_window_end: end, provenance_kind: 'generated', source_rule_version: 'test',
+      reason_code: 'initial_materialization', source_run_key: 'test', ...state,
+    });
+  }
+});
+
 describe('the value of a contract after a line was removed', () => {
   const fixed = (custom_rate: number) =>
     fixture.line(contractId, { contract_line_type: 'Fixed', billing_timing: 'advance', custom_rate });
@@ -249,10 +364,17 @@ describe('the value of a contract after a line was removed', () => {
       await metric(contractRevenueReport, 'total_monthly_revenue'),
       await metric(contractExpirationReport, 'expiring_contracts_revenue'),
     ];
+    // The header and the overview of the contract page show this count side by side.
+    const lineCounts = async () => [
+      ((await getContractSummary(contractId)) as any).contractLineCount,
+      ((await getContractOverview(contractId)) as any).contractLines.filter((line: any) => line.is_active).length,
+    ];
     expect(await values()).toEqual([12_500, 12_500, 12_500, 12_500, 12_500]);
+    expect(await lineCounts()).toEqual([2, 2]);
 
     await remove(removed);
     expect(await values()).toEqual([2_500, 2_500, 2_500, 2_500, 2_500]);
+    expect(await lineCounts()).toEqual([1, 1]);
   }, TIMEOUT);
 
   it('reports zero, and marks the line inactive, once the only line is removed', async () => {

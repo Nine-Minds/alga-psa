@@ -763,7 +763,7 @@ export const getContractLinesForContract = withAuth(async (user, { tenant }, con
 });
 
 export interface IContractSummary {
-  /** Every line configured on the contract, billing or not. */
+  /** Active lines of a contract; every line of a template. */
   contractLineCount: number;
   /**
    * Lines that can bill (active) on the contract's OWN schedule. Zero means
@@ -842,7 +842,7 @@ export const getContractSummary = withAuth(async (user, { tenant }, contractId: 
         }>);
     } else {
       const result = await tenantScopedTable(knex, tenant, 'contract_lines')
-        .where({ contract_id: contractId })
+        .where({ contract_id: contractId, is_active: true })
         .count('* as count')
         .first() as { count: string } | undefined;
       lineCountRaw = result?.count;

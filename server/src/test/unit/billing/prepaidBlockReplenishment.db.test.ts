@@ -300,6 +300,8 @@ describe.runIf(enabled)('Prepaid Block usage-triggered follow-on', () => {
     expect(await replenish(w)).toMatchObject({ created: 0, skipped: 1 });
     expect(await db('invoices').where({ tenant })).toHaveLength(0);
     expect(await db('contract_line_block_issuances').where({ tenant })).toHaveLength(0);
+    // The next scan no longer watches the block and closes its alert.
+    expect(await evaluate(w)).toMatchObject({ prepaidBlockSubjects: 0, prepaidBlockAlertsResolved: 1 });
   });
 
   it('refuses when an open scheduled issuance exists, and supersedes only a pending expiry issuance', async () => {

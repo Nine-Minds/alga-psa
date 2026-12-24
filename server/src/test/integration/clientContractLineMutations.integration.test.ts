@@ -64,8 +64,12 @@ describe('client contract line mutations', () => {
   describe('removeClientContractLine', () => {
     it('deactivates a line that was never invoiced', async () => {
       const { id, lineId } = await clientLine();
+      await fx.table('contract_lines').where({ contract_line_id: lineId }).update({ updated_at: '2026-01-01' });
       expect(await removeClientContractLine(id)).toBeUndefined();
       expect(await fx.isActive(lineId)).toBe(false);
+      // Prepaid reports read this as the date the line stopped earning its allowance.
+      const { updated_at } = await fx.table('contract_lines').where({ contract_line_id: lineId }).first('updated_at');
+      expect(updated_at.toISOString().slice(0, 10)).toBe(dayFromToday(0));
     });
 
     it('refuses a line invoiced ahead', async () => {

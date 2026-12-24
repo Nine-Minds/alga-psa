@@ -565,7 +565,7 @@ export const updateClientContractLine = withAuth(async (
         .where({
           contract_line_id: identity.contractLineId,
         })
-        .update(validUpdates);
+        .update({ ...validUpdates, updated_at: trx.fn.now() });
       if (updates.is_active === false) {
         await retireContractLineBilling(trx, tenant, identity.contractLineId);
       }
@@ -750,7 +750,7 @@ export const removeClientContractLine = withAuth(async (
         .where({
           contract_line_id: identity.contractLineId,
         })
-        .update({ is_active: false }); // end_date removed as it's not on contract_lines
+        .update({ is_active: false, updated_at: trx.fn.now() }); // end_date removed as it's not on contract_lines
       await retireContractLineBilling(trx, tenant, identity.contractLineId);
       return updated;
     });
@@ -837,7 +837,7 @@ export const editClientContractLine = withAuth(async (
         .where({
           contract_line_id: identity.contractLineId,
         })
-        .update(validUpdates);
+        .update({ ...validUpdates, updated_at: trx.fn.now() });
       if (updates.is_active === false) {
         await retireContractLineBilling(trx, tenant, identity.contractLineId);
       }
