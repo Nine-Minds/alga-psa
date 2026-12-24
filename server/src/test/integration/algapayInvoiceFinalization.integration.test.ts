@@ -2035,6 +2035,113 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       expect(await link()).toMatchObject({ status: status === 'succeeded' ? 'completed' : 'expired' });
     });
 
+    it.each([
+      { status: 'processing', inFlight: false },
+      { status: 'succeeded', inFlight: false },
+      { status: 'processing', inFlight: true },
+    ] as const)('T022 retains $status evidence for a completed Checkout (live read $inFlight)', async ({ status, inFlight }) => {
+      vi.stubEnv('EDITION', 'enterprise');
+      const tenant = await createTenant(db, 'Confirmed Checkout evidence');
+      const { remoteConnectionId } = await connectTenant(tenant);
+      const { invoiceId } = await seedCreditInvoice(tenant);
+      await db.transaction((trx) => finalizeInvoiceWithKnex(invoiceId, trx, tenant, null));
+      await db('payment_provider_configs').insert({ tenant, provider_type: 'stripe', is_enabled: true });
+      const { externalLinkId, link } = await seedCheckout(tenant, invoiceId, 'completed');
+      await link().update({
+        amount: 50_000, completed_at: new Date(),
+        metadata: { expire_state: 'confirmed', payment_intent: 'pi_original' },
+      });
+
+      const evidence: PaymentDetails = {
+        paymentId: 'pi_conflict', status, currency: 'USD', createdAt: new Date(),
+        amount: status === 'processing' ? 50_000 : 15_000,
+        checkout: {
+          sessionId: externalLinkId, status: 'complete', intentStatus: status,
+          paymentStatus: status === 'processing' ? 'unpaid' : 'paid',
+          metadata: { tenant_id: tenant, invoice_id: invoiceId },
+        },
+      };
+      const sync = async () => {
+        host.clock.advance(60_001);
+        await makeEngine().runTenantSync(tenant);
+      };
+      const receipts = () => db('payment_webhook_events').where({
+        tenant, invoice_id: invoiceId, event_type: 'psa.checkout.credit_recovery_read',
+      });
+      const expectHeld = async () => {
+        expect(await db('algapay_command_outbox').where({ tenant }).first())
+          .toMatchObject({ status: 'held_for_credit', attempt_count: 0, payload: expect.not.objectContaining({ amount: expect.anything() }) });
+        expect(await readRequests(remoteConnectionId)).toEqual([]);
+        expect(await db('credit_allocations').where({ tenant, invoice_id: invoiceId })).toHaveLength(0);
+        expect(await resolveInitialInvoiceEmailBalance(db, tenant, invoiceId)).toMatchObject({ held: true });
+        expect(await resolveInvoiceCollectionOwner({ tenantId: tenant, invoiceId, purpose: 'autopay', knex: db }))
+          .toMatchObject({ reason: 'credit-held' });
+      };
+
+      const gate = pauseProvider();
+      directPayment.linkStatus.mockImplementationOnce(async () => {
+        if (inFlight) await gate.wait();
+        return evidence;
+      });
+      const { PaymentService } = await import('../../../../ee/server/src/lib/payments/PaymentService');
+      const service = await PaymentService.create(tenant);
+      const read = service.getInvoicePaymentStatus(invoiceId);
+      try {
+        if (inFlight) {
+          await Promise.race([gate.ready, read.then(() => { throw new Error('Checkout read did not reach Stripe'); })]);
+          expect(await receipts()).toMatchObject([{ processed: false }]);
+        } else {
+          expect(await read).toBeNull();
+        }
+        featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+        await postCheckout(tenant, invoiceId, externalLinkId, 'pi_original', 15_000);
+        reportPaidCheckout(tenant, invoiceId, externalLinkId, 'pi_original', 15_000);
+        if (inFlight) {
+          await sync();
+          await expectHeld();
+        }
+      } finally {
+        gate.release();
+        await read;
+      }
+      expect(await read).toBeNull();
+      expect(await receipts()).toEqual(expect.arrayContaining([expect.objectContaining({
+        processed: true, event_data: { data: { object: expect.objectContaining({ payment_intent: 'pi_conflict' }) } },
+      })]));
+
+      await sync();
+      await expectHeld();
+      const cancelled: PaymentDetails = {
+        ...evidence, status: 'cancelled', amount: 50_000,
+        checkout: { ...evidence.checkout!, status: 'expired', intentStatus: 'canceled', paymentStatus: 'unpaid' },
+      };
+      directPayment.linkStatus.mockResolvedValue({ ...cancelled, paymentId: 'pi_unrelated' });
+      await sync();
+      await expectHeld();
+
+      directPayment.linkStatus.mockResolvedValue(cancelled);
+      await sync();
+      if (status === 'succeeded') {
+        await expectHeld();
+        await postCheckout(tenant, invoiceId, externalLinkId, 'pi_conflict', 15_000);
+      }
+      await sync();
+      await sync();
+      const balance = status === 'succeeded' ? 15_000 : 30_000;
+      expect(await readRequests(remoteConnectionId)).toEqual([expect.objectContaining({ amount: balance })]);
+      expect(await db('credit_allocations').where({ tenant, invoice_id: invoiceId })).toHaveLength(1);
+      expect(await resolveInitialInvoiceEmailBalance(db, tenant, invoiceId)).toMatchObject({ held: false, balanceDueMinor: balance });
+
+      if (inFlight) {
+        // The delivery gate still uses the Checkout evidence after the
+        // initial-credit command has already been released.
+        directPayment.linkStatus.mockResolvedValueOnce({ ...evidence, paymentId: 'pi_late_observation' });
+        expect(await service.getInvoicePaymentStatus(invoiceId)).toBeNull();
+        expect(await resolveInitialInvoiceEmailBalance(db, tenant, invoiceId))
+          .toMatchObject({ held: true, reason: 'stripe-checkout-pending' });
+      }
+    });
+
     it.each([0, 15_000, 50_000])('T022 reserves and journals the completed creation follow-up before a failed link write (posting %s)', async (posted) => {
       vi.stubEnv('EDITION', 'enterprise');
       const tenant = await createTenant(db, 'Interrupted creation follow-up');
