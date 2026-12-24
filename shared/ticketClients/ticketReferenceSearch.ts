@@ -41,12 +41,15 @@ export function parseTicketSearchQuery(rawQuery: string): TicketSearchQuery {
   const literalReference = compactTicketReference(cleanSearchIdentifierQuery(literalText));
   const isExplicitLabel = /^(?:ticket\s*)?#/i.test(text);
   // Ticket number templates use an alphabetic prefix, an optional four-digit year
-  // segment, and a serial. Classify by the final serial segment before compaction
-  // so an incrementally typed year/serial remains partial until seven serial digits.
+  // segment, and a serial. Classify after removing spaces and hyphens so pasted
+  // separator placement cannot change whether the reference is complete.
   // Explicit year/month/serial templates, and slash-separated year/serial
   // templates, have complete segment shapes even when their serial is six digits.
-  const completeShape = cleanSearchIdentifierQuery(labelText);
-  const hasLongSerial = /^[a-z]+(?:[-\s]+[a-z]+)*(?:[-/._\s]*\d{4})?[-/._\s]*\d{7,}$/i.test(completeShape);
+  const completeShape = compactTicketReference(cleanSearchIdentifierQuery(labelText));
+  // ALGA's four year digits plus a six digit partial serial must stay eligible
+  // for the explicit-label incremental fallback after separators are removed.
+  const hasLongSerial = /^[a-z]+(?:[-/._]?\d{4}[-/._]\d{7,}|[-/._]?\d{7,})$/i.test(completeShape) &&
+    !/^alga\d{4,10}$/i.test(completeShape);
   const hasCompleteYearSegments = /^[a-z]+[-/._\s]?\d{4}(?:[-/._\s]\d{2}[-/._\s]\d{6,}|\/\d{6,})$/i.test(completeShape);
   const isCompleteReference = hasLongSerial || hasCompleteYearSegments;
   return { text, reference, literalReference, isExplicitLabel, isCompleteReference };

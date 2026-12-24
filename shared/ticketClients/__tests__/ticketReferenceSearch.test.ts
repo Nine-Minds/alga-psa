@@ -164,6 +164,27 @@ describe('ticketReferenceSearch', () => {
   });
 
   it.each([
+    ['TIC0002826', [], ['tic0002826']],
+    ['TIC 0002 826', [], ['tic0002826']],
+    ['TIC-0002-826', [], ['tic0002826']],
+    ['TIC - 0002 -- 826', [], ['tic0002826']],
+  ])('classifies compact complete reference %j consistently', (queryText, longerOnlyExpected, bothExpected) => {
+    expect([...resolveTicketNumberMatches(['TIC00028260'], parseTicketSearchQuery(queryText))]).toEqual(longerOnlyExpected);
+    expect([...resolveTicketNumberMatches(['TIC0002826', 'TIC00028260'], parseTicketSearchQuery(queryText))]).toEqual(bothExpected);
+  });
+
+  it('keeps unmarked numeric substring search and partial explicit ALGA references', () => {
+    expect([...resolveTicketNumberMatches(['TIC00028260'], parseTicketSearchQuery('2826'))]).toEqual(['tic00028260']);
+    expect([...resolveTicketNumberMatches(['TIC0002826', 'TIC00028260'], parseTicketSearchQuery('2826'))]).toEqual([
+      'tic0002826',
+      'tic00028260',
+    ]);
+    expect([...resolveTicketNumberMatches(['ALGA-2026-0002826'], parseTicketSearchQuery('Ticket #ALGA-2026-000282'))]).toEqual([
+      'alga20260002826',
+    ]);
+  });
+
+  it.each([
     ['TIC0002826', ['TIC00028260'], []],
     ['TIC-0002826', ['TIC00028260'], []],
     ['TIC 0002826', ['TIC00028260'], []],

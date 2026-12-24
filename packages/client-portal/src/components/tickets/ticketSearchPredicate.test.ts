@@ -460,4 +460,37 @@ describe('buildTicketSearchPredicate', () => {
       .map(({ ticket_number }) => ticket_number);
     expect(results).toEqual(['TICKET-ALGA-2026-0002826']);
   });
+
+  it.each([
+    ['TIC0002826', [], ['short']],
+    ['TIC 0002 826', [], ['short']],
+    ['TIC-0002-826', [], ['short']],
+    ['TIC - 0002 -- 826', [], ['short']],
+  ])('returns matching row identities for compact reference %j', (query, longerOnlyExpected, bothExpected) => {
+    const rows = [
+      { id: 'short', title: 'Unrelated subject', ticket_number: 'TIC0002826', status_name: 'Unrelated status', priority_name: 'Unrelated priority' },
+      { id: 'long', title: 'Another unrelated subject', ticket_number: 'TIC00028260', status_name: 'Another status', priority_name: 'Another priority' },
+    ];
+    expect(rows.slice(1).filter(buildTicketSearchPredicate(query, rows)).map(({ id }) => id)).toEqual(longerOnlyExpected);
+    expect(rows.filter(buildTicketSearchPredicate(query, rows)).map(({ id }) => id)).toEqual(bothExpected);
+  });
+
+  it('keeps the unmarked numeric query as a substring search over both TIC rows', () => {
+    const rows = [
+      { id: 'short', title: 'Unrelated subject', ticket_number: 'TIC0002826', status_name: 'Unrelated status', priority_name: 'Unrelated priority' },
+      { id: 'long', title: 'Another unrelated subject', ticket_number: 'TIC00028260', status_name: 'Another status', priority_name: 'Another priority' },
+    ];
+    expect(rows.filter(buildTicketSearchPredicate('2826', rows)).map(({ id }) => id)).toEqual(['short', 'long']);
+  });
+
+  it('keeps numeric substring search, partial ALGA references, and complete suffix rejection', () => {
+    const rows = [
+      { id: 'long', title: 'Unrelated title', ticket_number: 'TIC00028260', status_name: 'Unrelated status', priority_name: 'Unrelated priority' },
+      { id: 'alga', title: 'Unrelated title', ticket_number: 'ALGA-2026-0002826', status_name: 'Unrelated status', priority_name: 'Unrelated priority' },
+      { id: 'suffix', title: 'Unrelated title', ticket_number: 'TIC0002826-A', status_name: 'Unrelated status', priority_name: 'Unrelated priority' },
+    ];
+    expect(rows.slice(0, 2).filter(buildTicketSearchPredicate('2826', rows)).map(({ id }) => id)).toEqual(['long', 'alga']);
+    expect(rows.filter(buildTicketSearchPredicate('Ticket #ALGA-2026-000282', rows)).map(({ id }) => id)).toEqual(['alga']);
+    expect(rows.filter(buildTicketSearchPredicate('TIC0002826', rows)).map(({ id }) => id)).toEqual([]);
+  });
 });
