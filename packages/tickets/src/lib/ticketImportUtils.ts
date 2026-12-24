@@ -15,6 +15,7 @@ import {
   DateFormatInterpretation,
   IUnmatchedContactCandidate,
 } from '@alga-psa/types';
+import { readDayFirstDate } from '@alga-psa/core/csvValues';
 
 // ---------------------------------------------------------------------------
 // Date / number parsing helpers
@@ -58,7 +59,7 @@ const ISO_DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
  * Parse a date string to ISO string.
  * Supports many formats common in PSA exports:
  *   YYYY-MM-DD, YYYY-MM-DDTHH:mm:ssZ (ISO),
- *   MM/DD/YYYY, MM/DD/YYYY HH:mm, DD/MM/YYYY,
+ *   MM/DD/YYYY, MM/DD/YYYY HH:mm, DD/MM/YYYY, DD.MM.YYYY,
  *   Mar 15 2024, March 15 2024, 15 Mar 2024,
  *   and generic Date.parse fallback.
  */
@@ -141,6 +142,10 @@ function parseImportDate(dateStr: string | undefined): string | null {
     const date = makeLocalDate(year, month, day);
     if (date) return date.toISOString();
   }
+
+  // DD.MM.YYYY; the generic parser would read 03.04.2024 as 4 March
+  const dayFirstDate = readDayFirstDate(trimmed);
+  if (dayFirstDate !== undefined) return dayFirstDate && parseImportDate(dayFirstDate);
 
   // Fallback: generic Date.parse
   const parsed = new Date(trimmed);

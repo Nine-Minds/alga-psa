@@ -69,6 +69,9 @@ const readFile = (file: File) => new Promise<string>((resolve) => {
   reader.onload = () => resolve(String(reader.result));
   reader.readAsText(file);
 });
+const bytesOf = (csv: string | Uint8Array) => (typeof csv === 'string' ? new TextEncoder().encode(csv) : csv);
+/** The text as Excel saves it in Western Europe. */
+const windows1252 = (text: string) => Uint8Array.from(text, (char) => char.charCodeAt(0));
 const button = (id: string) => document.getElementById(id) as HTMLButtonElement;
 const click = (id: string) => act(async () => { fireEvent.click(button(id)); });
 
@@ -87,14 +90,14 @@ describe('TicketImportDialog with a background import', () => {
   afterEach(() => cleanup());
 
   /** Chooses a file and stops at the preview. */
-  async function preview(csv: string, name = 'tickets.csv') {
+  async function preview(csv: string | Uint8Array, name = 'tickets.csv') {
     render(
       <RecordsImportClientProvider client={client}>
         <TicketImportDialog isOpen onClose={onClose} initialBoards={[{ board_id: BOARD, board_name: 'Support', is_default: true }] as never} onImportComplete={onImportComplete} />
       </RecordsImportClientProvider>,
     );
     await waitFor(() => expect(button('ticket-csv-upload')).toBeEnabled());
-    await act(async () => { fireEvent.change(button('ticket-csv-upload'), { target: { files: [{ name, text: async () => csv }] } }); });
+    await act(async () => { fireEvent.change(button('ticket-csv-upload'), { target: { files: [{ name, arrayBuffer: async () => bytesOf(csv).buffer }] } }); });
     await click('board-next-btn');
     await click('mapping-preview-btn');
     await waitFor(() => expect(button('preview-next-btn')).toBeInTheDocument());
@@ -143,6 +146,19 @@ describe('TicketImportDialog with a background import', () => {
     await act(async () => { fireEvent.click(within(screen.getByTestId('client-Nobody')).getByText(/^Skip/)); });
     await click('resolve-import-btn');
     expect((await uploaded()).slice(1)).toEqual(['"First","Acme","acme","2"', '"Last","Acme","acme","6"']);
+  });
+
+  it('reads a semicolon file from Excel, lists a row with the wrong number of columns, and keeps the row numbers', async () => {
+    await preview(windows1252('title;client;due_date\nDrucker für Büro;Acme;03.04.2026\nKurz;Acme\n;Acme;\nLetztes;Acme;\n'));
+    expect(screen.getByText(/Row 3 has the wrong number of columns: 2 instead of 3/)).toBeInTheDocument();
+    expect(button('preview-next-btn')).toBeDisabled();
+    await act(async () => { fireEvent.click(screen.getByRole('switch')); });
+    await click('preview-next-btn');
+    expect(await uploaded()).toEqual([
+      '"title","client","client_id","due_date","__row"',
+      `"Drucker für Büro","Acme","acme","${new Date(2026, 3, 3).toISOString()}","2"`,
+      '"Letztes","Acme","acme",,"5"',
+    ]);
   });
 
   it('has nothing to import when every row belongs to a skipped client', async () => {
