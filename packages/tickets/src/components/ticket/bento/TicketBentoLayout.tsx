@@ -144,6 +144,7 @@ export interface TicketBentoLayoutProps {
   timelineInitialOrder: 'asc' | 'desc';
   editorKey: number;
   isSubmitting?: boolean;
+  committedCommentContent?: PartialBlock[];
   onNewCommentContentChange: (content: PartialBlock[]) => void;
   onAddNewComment: (
     isInternal: boolean,
@@ -1145,6 +1146,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
             editorKey={props.editorKey}
             defaultReplyInternal={props.defaultReplyInternal}
             isSubmitting={props.isSubmitting}
+            committedCommentContent={props.committedCommentContent}
             onNewCommentContentChange={props.onNewCommentContentChange}
             onAddNewComment={props.onAddNewComment}
             closedStatusOptions={props.closedStatusOptions}

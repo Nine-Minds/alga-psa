@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { MutableRefObject } from 'react';
 import type { PartialBlock } from '@blocknote/core';
 import { dateToWallTimeString, getUserTimeZone, zonedWallTimeToUtc } from '@alga-psa/core';
@@ -85,9 +85,19 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
   const [pendingContent, setPendingContent] = useState<PartialBlock[] | null>(null);
   // Mounted replacements are also prefills, even though they do not stage initial content.
   const isPrefilledRef = useRef(false);
+  const nextPrefillRevision = useRef(0);
+  const [prefillRevision, setPrefillRevision] = useState(0);
+  const pendingPrefillRef = useRef<{
+    revision: number;
+    content: PartialBlock[];
+    audience: ComposerAudience | null;
+    isInternal: boolean;
+    isResolution: boolean;
+  } | null>(null);
   const clearPrefill = useCallback(() => {
     setPendingContent(null);
     isPrefilledRef.current = false;
+    pendingPrefillRef.current = null;
   }, []);
 
   // A resolution closes the ticket through the native path, so it never offers `shared_it`.
@@ -122,6 +132,52 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
     setPlacement(nextPlacement);
     setIsOpen(true);
   }, [audienceSelectable, isOpen, seedVisibility]);
+
+  const applyPrefill = (prefill: TicketComposerPrefill, content: PartialBlock[], resolutionOnOpen?: boolean) => {
+    // Multiple replacements can be accepted before React commits the first one.
+    const pending = pendingPrefillRef.current;
+    const preceding = pending && pending.revision !== prefillRevision ? pending : null;
+    const wasOpen = isOpen || preceding != null;
+    const resolution = prefill.resolution ?? (wasOpen ? undefined : resolutionOnOpen)
+      ?? preceding?.isResolution ?? isResolution;
+    let audience = preceding ? preceding.audience : composerAudience;
+    let internal = preceding?.isInternal ?? isInternal;
+    if (audienceSelectable) {
+      if (!wasOpen) { audience = null; internal = false; }
+      if (prefill.audience != null) {
+        audience = getOfferedAudiences(configuredAudiences, resolution).includes(prefill.audience) ? prefill.audience : null;
+        internal = audienceIsInternal(audience);
+      }
+    } else if (!portalSubmit && prefill.visibility != null) {
+      internal = prefill.visibility === 'internal';
+    } else if (!wasOpen) {
+      const seed = seedVisibility?.(false);
+      if (seed != null) internal = seed === 'internal';
+    }
+
+    const accepted = { revision: ++nextPrefillRevision.current, content, audience, isInternal: internal, isResolution: resolution };
+    pendingPrefillRef.current = accepted;
+    if (!wasOpen) setIsOpen(true);
+    setComposerAudience(accepted.audience);
+    setIsInternal(accepted.isInternal);
+    setIsResolution(accepted.isResolution);
+    // This render revision is queued after the selection updates. The host's
+    // independently owned content is checked at the submit boundary as well.
+    setPrefillRevision(accepted.revision);
+  };
+
+  const trackPrefillEdit = (content: PartialBlock[]) => {
+    const pending = pendingPrefillRef.current;
+    if (pending) pending.content = content;
+  };
+
+  const isPrefillPending = (committedContent?: PartialBlock[]) => {
+    const pending = pendingPrefillRef.current;
+    // Compare against this handler's render, so an older handler can never
+    // use a later render to authorize its own captured submit arguments.
+    return pending != null && (pending.revision !== prefillRevision
+      || (committedContent !== undefined && pending.content !== committedContent));
+  };
 
   const buildSubmitArgs = useCallback((): ComposerSubmitArgs => {
     if (portalSubmit) return [false, isResolution];
@@ -163,7 +219,7 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
     isSchedule, setIsSchedule, scheduledPublishAt, setScheduledPublishAt, scheduledInstant, scheduleInstantValid,
     emailRecipients,
     pendingContent, setPendingContent,
-    isPrefilledRef, clearPrefill,
+    isPrefilledRef, clearPrefill, applyPrefill, trackPrefillEdit, isPrefillPending,
     buildSubmitArgs, resetAfterSubmit,
   };
 }
@@ -182,7 +238,9 @@ export interface TicketComposerPrefill {
   resolution?: boolean;
 }
 
-export type TicketComposerPrefillResult = { ok: true } | { ok: false; reason: 'dirty' | 'read-only' };
+export type TicketComposerPrefillResult = { ok: true } | { ok: false; reason: 'dirty' | 'read-only' | 'submitting' };
+
+export type ComposerSubmitInFlightRef = MutableRefObject<boolean | 'closing'>;
 
 export interface TicketComposerHandle {
   prefill(prefill: TicketComposerPrefill, opts?: { replace?: boolean }): TicketComposerPrefillResult;
@@ -205,6 +263,7 @@ export interface ComposerPrefillParams {
   /** The host's normal resolution default when opening a closed composer, if it has one. */
   resolutionOnOpen?: boolean;
   editorRef: MutableRefObject<PrefillEditor | null>;
+  submitInFlightRef?: ComposerSubmitInFlightRef;
   /** Forward content and, for Bento, whether the editor change should arm Send. */
   onContentChange: (content: PartialBlock[], armSend: boolean) => void;
 }
@@ -262,43 +321,47 @@ function preparePrefilledComment(content: PartialBlock[]): PartialBlock[] {
 }
 
 /**
- * Rules: refuse when read-only; refuse a dirty composer unless `replace`; open a closed composer keeping the
+ * Rules: refuse when read-only or submitting; refuse a dirty composer unless `replace`; open a closed composer keeping the
  * current placement; apply resolution, then audience through the controller's own rules (an audience that is
  * not offered clears the selection, so resolution + `shared_it` keeps the resolution and requires a new choice); a bare
  * visibility is ignored when an audience is required or on the portal, which cannot post internally. Never
  * confirms: whether to ask first is the caller's UI.
  */
-export function useComposerPrefill({ composer, readOnly, hasContent, resolutionOnOpen, editorRef, onContentChange }: ComposerPrefillParams) {
+export function useComposerPrefill({ composer, readOnly, hasContent, resolutionOnOpen, editorRef, submitInFlightRef, onContentChange }: ComposerPrefillParams) {
   const latest = useRef({ composer, readOnly, hasContent, resolutionOnOpen, onContentChange });
   latest.current = { composer, readOnly, hasContent, resolutionOnOpen, onContentChange };
   const replacingEditorContent = useRef(false);
+  const [completedSubmissions, setCompletedSubmissions] = useState(0);
+  const releaseSubmitAfterCommit = () => {
+    if (!submitInFlightRef) return;
+    submitInFlightRef.current = 'closing';
+    setCompletedSubmissions((count) => count + 1);
+  };
+  // Successful hosts can queue a content reset and editor remount. Keep the
+  // lock until the layout's corresponding close and reset have committed.
+  useLayoutEffect(() => {
+    if (submitInFlightRef?.current === 'closing') submitInFlightRef.current = false;
+  }, [completedSubmissions, submitInFlightRef]);
 
   const onEditorContentChange = useCallback((content: PartialBlock[]) => {
     if (replacingEditorContent.current) return;
     const { composer, onContentChange } = latest.current;
-    onContentChange(composer.isPrefilledRef.current ? preparePrefilledComment(content) : content, true);
+    const prepared = composer.isPrefilledRef.current ? preparePrefilledComment(content) : content;
+    composer.trackPrefillEdit(prepared);
+    onContentChange(prepared, true);
   }, []);
 
   const handle = useMemo<TicketComposerHandle>(() => ({
     prefill(prefill, opts) {
       const { composer: c, readOnly: ro, hasContent: dirty, resolutionOnOpen, onContentChange: changed } = latest.current;
       if (ro) return { ok: false, reason: 'read-only' };
+      if (submitInFlightRef?.current) return { ok: false, reason: 'submitting' };
       const editor = editorRef.current;
       // Ordinary editor changes can trim an empty parent that still holds authored descendants.
       if (!opts?.replace && (dirty || hasEditorContent(editor?.document))) return { ok: false, reason: 'dirty' };
 
       const content = normalizePrefillBlocks(prefill.content);
       const hasDraft = hasEditorContent(content);
-      const nextResolution = prefill.resolution ?? (c.isOpen ? undefined : resolutionOnOpen);
-      const isResolution = nextResolution ?? c.isResolution;
-      if (!c.isOpen) c.open(c.placement);
-      if (nextResolution !== undefined) c.setIsResolution(nextResolution);
-      if (prefill.audience != null && c.audienceSelectable) {
-        const offered = getOfferedAudiences(c.configuredAudiences, isResolution);
-        c.handleAudienceChange(offered.includes(prefill.audience) ? prefill.audience : null);
-      } else if (prefill.visibility != null && !c.audienceSelectable && !c.portalSubmit) {
-        c.setIsInternal(prefill.visibility === 'internal');
-      }
 
       if (editor) {
         // BlockNote emits an edit synchronously during replacement. Publish
@@ -318,12 +381,14 @@ export function useComposerPrefill({ composer, readOnly, hasContent, resolutionO
       const submitContent = hasDraft ? content.flatMap((block) => block.children?.length
         ? splitEmbeddedNewlineBlocks([block], { preserveChildSubtrees: true })
         : [block]) : DEFAULT_BLOCK;
-      changed(preparePrefilledComment(submitContent), hasDraft);
+      const prepared = preparePrefilledComment(submitContent);
+      c.applyPrefill(prefill, prepared, resolutionOnOpen);
+      changed(prepared, hasDraft);
       return { ok: true };
     },
     isOpen: () => latest.current.composer.isOpen,
     hasContent: () => latest.current.hasContent,
-  }), [editorRef]);
+  }), [editorRef, submitInFlightRef]);
 
-  return { handle, onEditorContentChange };
+  return { handle, onEditorContentChange, releaseSubmitAfterCommit };
 }

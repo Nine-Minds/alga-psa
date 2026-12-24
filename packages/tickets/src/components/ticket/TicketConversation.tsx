@@ -8,7 +8,7 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Label } from '@alga-psa/ui/components/Label';
 import { useComposerAudiences, type ComposerAudience } from './CommentAudienceControl';
-import { useTicketCommentComposer, useComposerPrefill, DEFAULT_BLOCK, NO_STATUS_CHANGE, type TicketComposerHandle } from './composer/useTicketCommentComposer';
+import { useTicketCommentComposer, useComposerPrefill, DEFAULT_BLOCK, NO_STATUS_CHANGE, type ComposerSubmitInFlightRef, type TicketComposerHandle } from './composer/useTicketCommentComposer';
 import { ComposerAudienceOrVisibility } from './composer/ComposerAudienceOrVisibility';
 import { ArrowUpDown } from 'lucide-react';
 import { IComment, ITicket } from '@alga-psa/types';
@@ -77,6 +77,8 @@ interface TicketConversationProps {
   isEditing: boolean;
   currentComment: IComment | null;
   editorKey: number;
+  /** The draft read by this render's submit handler. */
+  committedCommentContent?: PartialBlock[];
   onNewCommentContentChange: (content: PartialBlock[]) => void;
   onAddNewComment: (
     isInternal: boolean,
@@ -151,6 +153,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
   isEditing,
   currentComment,
   editorKey,
+  committedCommentContent,
   onNewCommentContentChange,
   onAddNewComment,
   readOnly = false,
@@ -190,7 +193,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
   // The composer owns its own in-flight state so every host (the client portal
   // passes no isSubmitting) gets a single submission and a pending button.
   const [isSubmittingComment, setIsSubmittingComment] = useState(false);
-  const submitInFlightRef = useRef(false);
+  const submitInFlightRef: ComposerSubmitInFlightRef = useRef(false);
   const isSubmitting = isSubmittingFromParent || isSubmittingComment;
   const [reverseOrder, setReverseOrder] = useState(defaultNewestFirst);
   // Shared tickets and co_managed workspaces replace the Internal toggle with a required audience
@@ -275,9 +278,9 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
 
   // Lets a caller put text into the composer (see `useComposerPrefill`); unset hosts are unaffected.
   const composeEditorRef = useRef<BlockNoteEditor<any, any, any> | null>(null);
-  const { handle: composerPrefill, onEditorContentChange } = useComposerPrefill({
+  const { handle: composerPrefill, onEditorContentChange, releaseSubmitAfterCommit } = useComposerPrefill({
     composer, readOnly, hasContent: composeHasContent, resolutionOnOpen,
-    editorRef: composeEditorRef, onContentChange: handleComposeContentChange,
+    editorRef: composeEditorRef, submitInFlightRef, onContentChange: handleComposeContentChange,
   });
   useImperativeHandle(composerHandleRef, () => composerPrefill, [composerPrefill]);
 
@@ -346,11 +349,13 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
   };
   const handleSubmitComment = async () => {
     if (composeUploadSession.isUploading || isSubmittingFromParent || submitInFlightRef.current) return;
+    if (composer.isPrefillPending(committedCommentContent)) return;
     // Fail closed: a co-managed comment with no audience is never sent.
     if (audienceMissing) return;
     submitInFlightRef.current = true;
     setIsSubmittingComment(true);
     let success = false;
+    let cleanupQueued = false;
     try {
       success = await onAddNewComment(...composer.buildSubmitArgs());
       if (success) {
@@ -368,13 +373,15 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
         composeUploadSession.resetDraftTracking();
         composer.clearPrefill();
         setShowEditor(false);
+        releaseSubmitAfterCommit();
+        cleanupQueued = true;
       } else {
         console.log('Comment addition failed, keeping editor open');
       }
     } catch (error) {
       console.error('Error during comment submission process:', error);
     } finally {
-      submitInFlightRef.current = false;
+      if (!cleanupQueued) submitInFlightRef.current = false;
       setIsSubmittingComment(false);
     }
   };

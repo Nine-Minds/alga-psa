@@ -21,7 +21,7 @@ import RichTextEditorSkeleton from '@alga-psa/ui/components/skeletons/RichTextEd
 import { buildCommentThreadGroups, HybridThreadNode, type CommentThreadGroup } from '@alga-psa/ui/components';
 import InlineReplyComposer from '@alga-psa/ui/components/InlineReplyComposer';
 import { COMPOSER_MAX_HEIGHT } from '@alga-psa/ui/components/composerSizing';
-import { useTicketCommentComposer, useComposerPrefill, NO_STATUS_CHANGE, type TicketComposerHandle } from './../composer/useTicketCommentComposer';
+import { useTicketCommentComposer, useComposerPrefill, NO_STATUS_CHANGE, type ComposerSubmitInFlightRef, type TicketComposerHandle } from './../composer/useTicketCommentComposer';
 import { ComposerAudienceOrVisibility } from '../composer/ComposerAudienceOrVisibility';
 import { useComposerDirtyGuard } from '@alga-psa/ui/editor/useComposerDirtyGuard';
 import { ClampedContent } from '@alga-psa/ui/components/ClampedContent';
@@ -98,6 +98,8 @@ interface BentoTimelineTileProps {
   editorKey: number;
   defaultReplyInternal?: boolean;
   isSubmitting?: boolean;
+  /** The draft read by this render's submit handler. */
+  committedCommentContent?: PartialBlock[];
   onNewCommentContentChange: (content: PartialBlock[]) => void;
   onAddNewComment: (
     isInternal: boolean,
@@ -411,6 +413,7 @@ export function BentoTimelineTile({
   editorKey,
   defaultReplyInternal = false,
   isSubmitting,
+  committedCommentContent,
   onNewCommentContentChange,
   onAddNewComment,
   closedStatusOptions = [],
@@ -524,8 +527,10 @@ export function BentoTimelineTile({
     trackComposeContent(content);
   }, [onNewCommentContentChange, trackComposeContent]);
   const composeEditorRef = useRef<BlockNoteEditor<any, any, any> | null>(null);
-  const { handle: composerPrefill, onEditorContentChange } = useComposerPrefill({
-    composer: composerState, readOnly, hasContent: composeHasContent, editorRef: composeEditorRef, onContentChange: handleComposeContentChange,
+  const submitInFlightRef: ComposerSubmitInFlightRef = useRef(false);
+  const { handle: composerPrefill, onEditorContentChange, releaseSubmitAfterCommit } = useComposerPrefill({
+    composer: composerState, readOnly, hasContent: composeHasContent, editorRef: composeEditorRef,
+    submitInFlightRef, onContentChange: handleComposeContentChange,
   });
   useImperativeHandle(composerHandleRef, () => composerPrefill, [composerPrefill]);
   // Proxy for "the tile header is still on screen" — the header itself lives
@@ -786,20 +791,32 @@ export function BentoTimelineTile({
   }, [order]);
 
   const handleSend = useCallback(async () => {
-    if (composeUploadSession.isUploading) return;
+    if (composeUploadSession.isUploading || isSubmitting || submitInFlightRef.current) return;
+    if (composerState.isPrefillPending(committedCommentContent)) return;
     // Fail closed: a co-managed comment with no audience is never sent.
     if (audienceMissing) return false;
-    const success = await onAddNewComment(...composerState.buildSubmitArgs());
-    // An unconfirmed publish (false) leaves the composer, draft and audience untouched.
-    if (success) {
-      composerState.resetAfterSubmit();
-      setHasDraft(false);
-      clearComposeContent();
-      setShowComposer(false);
-      composeUploadSession.resetDraftTracking();
+    submitInFlightRef.current = true;
+    let cleanupQueued = false;
+    try {
+      const success = await onAddNewComment(...composerState.buildSubmitArgs());
+      // An unconfirmed publish (false) leaves the composer, draft and audience untouched.
+      if (success) {
+        composerState.resetAfterSubmit();
+        setHasDraft(false);
+        clearComposeContent();
+        setShowComposer(false);
+        composeUploadSession.resetDraftTracking();
+        releaseSubmitAfterCommit();
+        cleanupQueued = true;
+      }
+      return success;
+    } catch (error) {
+      console.error('Error during comment submission process:', error);
+      return false;
+    } finally {
+      if (!cleanupQueued) submitInFlightRef.current = false;
     }
-    return success;
-  }, [composeUploadSession.isUploading, onAddNewComment, audienceMissing, composerState, composeUploadSession, setShowComposer]);
+  }, [isSubmitting, committedCommentContent, onAddNewComment, audienceMissing, composerState, composeUploadSession, clearComposeContent, setShowComposer, releaseSubmitAfterCommit]);
 
   // The composer remounts empty after a successful submit (editorKey bump).
   useEffect(() => {

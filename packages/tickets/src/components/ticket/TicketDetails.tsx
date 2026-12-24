@@ -4610,6 +4610,7 @@ const handleClose = () => {
                     timelineInitialOrder={timelinePrefOrder}
                     editorKey={editorKey}
                     isSubmitting={isSubmitting}
+                    committedCommentContent={newCommentContent}
                     onNewCommentContentChange={setNewCommentContent}
                     onAddNewComment={handleAddNewComment}
                     closedStatusOptions={closedStatusOptions}
@@ -4778,6 +4779,7 @@ const handleClose = () => {
                                     isEditing={isEditing}
                                     currentComment={currentComment}
                                     editorKey={editorKey}
+                                    committedCommentContent={newCommentContent}
                                     onNewCommentContentChange={setNewCommentContent}
                                     onAddNewComment={handleAddNewComment}
                                     onAddReplyComment={handleAddReplyComment}

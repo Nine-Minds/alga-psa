@@ -4,9 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BlockNoteEditor, PartialBlock } from '@blocknote/core';
 import type { IComment, ITicket } from '@alga-psa/types';
 import { KeyboardShortcutsProvider } from '@alga-psa/ui/keyboard-shortcuts';
+import { FeatureFlagBootstrapProvider } from '@alga-psa/ui/capability/bootstrapContext';
+import { UnsavedChangesProvider } from '@alga-psa/ui/context/UnsavedChangesContext';
 import { composeTicketDataSource } from '../../../lib/ticketDataSource';
 import { nativeTicketDataSource } from '../../../lib/nativeTicketDataSource';
 import TicketDetails from '../TicketDetails';
+import type { ComposerAudience } from '../CommentAudienceControl';
 import { TicketDataSourceProvider } from '../TicketDataSourceContext';
 import type { TicketComposerHandle } from '../composer/useTicketCommentComposer';
 import { entryLayoutBootstrap } from './entryLayoutBootstrap';
@@ -154,7 +157,7 @@ const ticket = {
 const board = { board_id: 'board-1', board_name: 'Board' };
 const paragraph = (content: string): PartialBlock[] => [{ type: 'paragraph', content }];
 
-function setup(layout: 'entry' | 'grid' = 'entry', initialComment?: IComment) {
+function setup(layout: 'entry' | 'grid' = 'entry', initialComment?: IComment, multipleAudiences = false) {
   const writeComment = vi.fn<NonNullable<React.ComponentProps<typeof TicketDetails>['onAddComment']>>(async () => true);
   let savedComment = initialComment;
   const updateComment = vi.fn(async (_commentId: string, changes: Partial<IComment>) => {
@@ -163,7 +166,7 @@ function setup(layout: 'entry' | 'grid' = 'entry', initialComment?: IComment) {
   const updateTicket = vi.fn(async () => {});
   const checkTicketClosure = vi.fn(async () => ({ wouldClose: true, allowed: true, failures: [], canOverride: false }));
   const dataSource = composeTicketDataSource(nativeTicketDataSource, {
-    conversation: { audiences: ['requester'] },
+    conversation: { audiences: multipleAudiences ? ['requester', 'organization_private'] : ['requester'] },
     capabilities: {
       checklist: false, externalLinks: false, documents: false, credentials: false,
       timeEntry: false, billing: false, scheduling: false, sla: false, materials: false,
@@ -193,7 +196,7 @@ function setup(layout: 'entry' | 'grid' = 'entry', initialComment?: IComment) {
       })),
     },
   });
-  const view = render(
+  const screenView = (
     <KeyboardShortcutsProvider platform="other">
       <TicketDataSourceProvider dataSource={dataSource}>
         <TicketDetails
@@ -209,8 +212,13 @@ function setup(layout: 'entry' | 'grid' = 'entry', initialComment?: IComment) {
           onTicketUpdate={updateTicket}
         />
       </TicketDataSourceProvider>
-    </KeyboardShortcutsProvider>,
+    </KeyboardShortcutsProvider>
   );
+  const view = render(multipleAudiences ? (
+    <FeatureFlagBootstrapProvider initialFeatureFlags={{ 'capability:co-managed': true }}>
+      <UnsavedChangesProvider>{screenView}</UnsavedChangesProvider>
+    </FeatureFlagBootstrapProvider>
+  ) : screenView);
   const prefix = layout === 'entry' ? 'ticket-details-conversation' : 'ticket-details-bento-timeline-tile';
   const control = (suffix: string) => document.getElementById(`${prefix}-${suffix}`)!;
   const editor = () => view.container.querySelector<HTMLElement>('.block-note-editor')!;
@@ -219,6 +227,7 @@ function setup(layout: 'entry' | 'grid' = 'entry', initialComment?: IComment) {
     updateComment,
     updateTicket,
     checkTicketClosure,
+    control,
     editor,
     unmount: view.unmount,
     send: () => control(layout === 'entry' ? 'add-comment-btn' : 'composer-send'),
@@ -372,6 +381,147 @@ describe.each(['entry', 'grid'] as const)('TicketDetails %s layout nested prefil
 });
 
 const inlineText = (text: string) => [{ type: 'text', text, styles: {} }];
+
+describe.each(['entry', 'grid'] as const)('TicketDetails %s composer prefill races', (layout) => {
+  const original = 'Original sendable draft';
+  const replacement = 'Accepted replacement';
+  const replacementPrefill = {
+    content: paragraph(replacement), audience: 'organization_private', resolution: false,
+  } as const;
+
+  async function openSendableDraft() {
+    const composer = setup(layout, undefined, true);
+    await composer.open();
+    await composer.prefill(paragraph(original));
+    const audience = () => composer.control(layout === 'entry' ? 'audience-select' : 'composer-audience');
+    const resolution = () => composer.control(layout === 'entry' ? 'resolution-toggle' : 'composer-resolution-toggle');
+    const closeStatus = () => composer.control(layout === 'entry' ? 'resolution-close-status-select' : 'composer-close-status-select');
+    fireEvent.change(closeStatus(), { target: { value: 'status-closed' } });
+    expect(audience()).toHaveValue('requester');
+    expect(resolution()).toBeChecked();
+    expect(closeStatus()).toHaveValue('status-closed');
+    expect(composer.send()).toBeEnabled();
+    return { ...composer, audience, resolution, closeStatus, handle: composerHandleRef.current!, editorInstance: getEditor()! };
+  }
+
+  it.each(['button', 'Ctrl+Enter'])('never sends the preceding draft via %s in the replacement callback', async (path) => {
+    const composer = await openSendableDraft();
+    const send = () => {
+      if (path === 'button') fireEvent.click(composer.send());
+      else expect(fireEvent.keyDown(composer.editor(), { key: 'Enter', code: 'Enter', ctrlKey: true })).toBe(false);
+    };
+    await act(async () => {
+      expect(composer.handle.prefill(replacementPrefill, { replace: true })).toEqual({ ok: true });
+      send();
+    });
+
+    expect.soft(composer.writeComment.mock.calls.some(([note]) => note.includes(original))).toBe(false);
+    expect.soft(composer.checkTicketClosure).not.toHaveBeenCalled();
+    expect.soft(composer.updateTicket).not.toHaveBeenCalled();
+    if (composer.writeComment.mock.calls.length === 0) {
+      expect(composer.editor()).toHaveTextContent(replacement);
+      expect(composer.audience()).toHaveValue('organization_private');
+      expect(composer.resolution()).not.toBeChecked();
+      await act(async () => { send(); });
+    }
+
+    expect(composer.writeComment).toHaveBeenCalledExactlyOnceWith(
+      JSON.stringify([{ type: 'paragraph', content: inlineText(replacement) }]),
+      true, false, false, null, undefined, 'organization_private',
+    );
+    const [note, is_internal, is_resolution, , , , audience] = composer.writeComment.mock.calls[0];
+    composer.unmount();
+    const reloaded = setup(layout, {
+      tenant: ticket.tenant, ticket_id: ticket.ticket_id, comment_id: 'race-comment',
+      user_id: 'user-1', author_type: 'internal', created_at: ticket.entered_at,
+      note, is_internal, is_resolution, audience: audience as ComposerAudience,
+    }, true);
+    await waitFor(() => expect(document.getElementById('race-comment-clamp')).toHaveTextContent(replacement));
+    expect(document.getElementById('race-comment-internal-badge')).toBeInTheDocument();
+    expect(document.getElementById('race-comment-resolution-badge')).not.toBeInTheDocument();
+    expect(document.getElementById('race-comment-audience-badge')).toHaveTextContent('Organization private');
+
+    await reloaded.open();
+    fireEvent.change(reloaded.control(layout === 'entry' ? 'audience-select' : 'composer-audience'), { target: { value: 'requester' } });
+    const editor = getEditor()!;
+    act(() => { editor.updateBlock(editor.document[0].id, { content: 'Ordinary typed draft' }); });
+    await act(async () => { fireEvent.click(reloaded.send()); });
+    expect(reloaded.writeComment).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining('Ordinary typed draft'), false, false, false, null, undefined, 'requester',
+    );
+  });
+
+  it.each(['success', 'rejection', 'false'] as const)('refuses replacement while a write is pending and handles %s', async (outcome) => {
+    const composer = await openSendableDraft();
+    let finishWrite!: (confirmed: boolean) => void;
+    let rejectWrite!: (error: Error) => void;
+    composer.writeComment.mockReturnValueOnce(new Promise((resolve, reject) => {
+      finishWrite = resolve;
+      rejectWrite = reject;
+    }));
+    const editorDocument = JSON.stringify(composer.editorInstance.document);
+    const unloadIsPrevented = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+    const expectOriginalDraft = () => {
+      expect(composer.handle.isOpen()).toBe(true);
+      expect(composer.handle.hasContent()).toBe(true);
+      expect(unloadIsPrevented()).toBe(true);
+      expect(JSON.stringify(composer.editorInstance.document)).toBe(editorDocument);
+      expect(composer.editor()).toHaveTextContent(original);
+      expect(composer.audience()).toHaveValue('requester');
+      expect(composer.resolution()).toBeChecked();
+      expect(composer.closeStatus()).toHaveValue('status-closed');
+    };
+    expectOriginalDraft();
+    const expectedWrite = [
+      JSON.stringify([{ type: 'paragraph', content: inlineText(original) }]),
+      false, true, true, null, undefined, 'requester',
+    ];
+    const draftCallbackCount = reportDraft.mock.calls.length;
+    await act(async () => {
+      fireEvent.click(composer.send());
+      const result = composer.handle.prefill(replacementPrefill, { replace: true });
+      expect.soft(result).toEqual({ ok: false, reason: 'submitting' });
+      fireEvent.keyDown(composer.editor(), { key: 'Enter', code: 'Enter', ctrlKey: true });
+    });
+    expect(composer.writeComment).toHaveBeenCalledExactlyOnceWith(...expectedWrite);
+    expect(reportDraft).toHaveBeenCalledTimes(draftCallbackCount);
+    expectOriginalDraft();
+
+    await act(async () => {
+      if (outcome === 'rejection') rejectWrite(new Error('Deferred comment write rejected'));
+      else finishWrite(outcome === 'success');
+    });
+    if (outcome !== 'success') {
+      expectOriginalDraft();
+      expect(composer.handle.prefill(replacementPrefill)).toEqual({ ok: false, reason: 'dirty' });
+      expect(composer.checkTicketClosure).not.toHaveBeenCalled();
+      expect(composer.updateTicket).not.toHaveBeenCalled();
+      act(() => {
+        composer.editorInstance.updateBlock(composer.editorInstance.document[0].id, { content: 'Edited retry' });
+      });
+      await act(async () => { fireEvent.click(composer.send()); });
+      expect(composer.writeComment).toHaveBeenCalledTimes(2);
+      expect(composer.writeComment).toHaveBeenLastCalledWith(
+        expect.stringContaining('Edited retry'), false, true, true, null, undefined, 'requester',
+      );
+    }
+
+    expect(composer.checkTicketClosure).toHaveBeenCalledExactlyOnceWith('ticket-1', 'status-closed');
+    expect(composer.updateTicket).toHaveBeenCalledTimes(1);
+    expect(composer.handle.isOpen()).toBe(false);
+    expect(composer.handle.hasContent()).toBe(false);
+    expect(unloadIsPrevented()).toBe(false);
+    expect(composer.editor()).toBeNull();
+    await composer.open();
+    expect(getEditor()).not.toBe(composer.editorInstance);
+    expect(composer.editor().textContent?.trim()).toBe('');
+    act(() => {
+      expect(composer.handle.prefill(replacementPrefill)).toEqual({ ok: true });
+    });
+    expect(composer.editor()).toHaveTextContent(replacement);
+  });
+});
+
 const parentLines = ['First line', 'Second line'] as const;
 
 describe.each(['entry', 'grid'] as const)('TicketDetails %s saved prefill round trip', (layout) => {
