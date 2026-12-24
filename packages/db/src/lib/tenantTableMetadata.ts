@@ -609,6 +609,7 @@ export const tenantTableMetadata: Record<string, TenantTableScope> = {
   rma_events: { scope: 'tenant' },
   sales_order_lines: { scope: 'tenant' },
   sales_orders: { scope: 'tenant' },
+  salesbuildr_inbound_records: { scope: 'tenant' },
   salesbuildr_integrations: { scope: 'tenant' },
   schedule_conflicts: { scope: 'tenant' },
   schedule_entries: { scope: 'tenant' },

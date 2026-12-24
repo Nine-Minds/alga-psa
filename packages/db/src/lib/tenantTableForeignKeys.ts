@@ -937,6 +937,7 @@ export const TENANT_TABLE_FOREIGN_KEYS: readonly TenantTableForeignKey[] = [
   { child: 'sales_orders', parent: 'quotes', column: 'quote_id', deleteRule: 'NO ACTION', name: 'fk_sales_orders_quote' },
   { child: 'sales_orders', parent: 'tenants', column: '', deleteRule: 'NO ACTION', name: 'sales_orders_tenant_foreign' },
   { child: 'sales_orders', parent: 'users', column: 'created_by', deleteRule: 'NO ACTION', name: 'sales_orders_tenant_created_by_foreign' },
+  { child: 'salesbuildr_inbound_records', parent: 'tenants', column: '', deleteRule: 'CASCADE', name: 'salesbuildr_inbound_records_tenant_foreign' },
   { child: 'salesbuildr_integrations', parent: 'tenants', column: '', deleteRule: 'CASCADE', name: 'salesbuildr_integrations_tenant_foreign' },
   { child: 'schedule_conflicts', parent: 'schedule_entries', column: 'entry_id_1', deleteRule: 'NO ACTION', name: 'schedule_conflicts_tenant_entry_id_1_foreign' },
   { child: 'schedule_conflicts', parent: 'schedule_entries', column: 'entry_id_2', deleteRule: 'NO ACTION', name: 'schedule_conflicts_tenant_entry_id_2_foreign' },

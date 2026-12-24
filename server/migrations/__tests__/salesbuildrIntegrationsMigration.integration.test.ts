@@ -23,6 +23,9 @@ import { wireLocalTestDbEnv } from '../../test-utils/dbConfig';
 const migration = createRequire(import.meta.url)(
   '../../../ee/server/migrations/20261217130000_create_salesbuildr_integrations.cjs'
 ) as { up: (db: Knex) => Promise<void>; down: (db: Knex) => Promise<void> };
+const inboundMigration = createRequire(import.meta.url)(
+  '../../../ee/server/migrations/20261224180000_create_salesbuildr_inbound_records.cjs'
+) as typeof migration;
 
 const citus = process.env.TEST_DB_BACKEND === 'citus';
 const database = `salesbuildr_test_${randomUUID().replaceAll('-', '')}`;
@@ -48,6 +51,18 @@ async function run() {
   core.requests.length = 0;
   return new SalesbuildrSyncRun({ knex: db, integration, client: client(), deadline: Date.now() + 60_000 }).run();
 }
+/** The knex handle of a process that dies as it distributes the table. */
+const stopsBeforeDistribute = () => new Proxy(db, {
+  get: (target, key) => key === 'raw'
+    ? (sql: string, ...rest: any[]) => {
+      if (sql.includes('create_distributed_table')) throw new Error('worker lost');
+      return (target.raw as any)(sql, ...rest);
+    }
+    : (target as any)[key],
+});
+const constraints = async (table: string) => (await db.raw(
+  'SELECT conname FROM pg_constraint WHERE conrelid = ?::regclass ORDER BY conname', [table],
+)).rows.map((row: { conname: string }) => row.conname);
 const distributed = async (table: string) => citus
   && (await db.raw('SELECT 1 FROM pg_dist_partition WHERE logicalrelid = ?::regclass', [table])).rows.length === 1;
 
@@ -130,14 +145,7 @@ afterAll(async () => {
 describe('salesbuildr', { shuffle: false }, () => {
 describe('migration', () => {
   it('finishes on the next run after stopping between create and distribute', async () => {
-    const stopped = new Proxy(db, {
-      get: (target, key) => key === 'raw'
-        ? (sql: string, ...rest: any[]) => {
-          if (sql.includes('create_distributed_table')) throw new Error('worker lost');
-          return (target.raw as any)(sql, ...rest);
-        }
-        : (target as any)[key],
-    });
+    const stopped = stopsBeforeDistribute();
     if (citus) await expect(migration.up(stopped)).rejects.toThrow('worker lost');
     else await migration.up(stopped);
     expect(await db.schema.hasTable('salesbuildr_integrations')).toBe(true);
@@ -146,10 +154,30 @@ describe('migration', () => {
     await migration.up(db);
     await migration.up(db);
     expect(await distributed('salesbuildr_integrations')).toBe(citus);
-    const { rows } = await db.raw("SELECT conname FROM pg_constraint WHERE conrelid = 'salesbuildr_integrations'::regclass ORDER BY conname");
-    expect(rows.map((row: { conname: string }) => row.conname)).toEqual([
+    expect(await constraints('salesbuildr_integrations')).toEqual([
       'salesbuildr_integrations_pkey', 'salesbuildr_integrations_tenant_foreign', 'salesbuildr_integrations_tenant_unique',
     ]);
+  });
+
+  it('adds the inbound records and the webhook state, and finishes after a stop', async () => {
+    const stopped = stopsBeforeDistribute();
+    if (citus) await expect(inboundMigration.up(stopped)).rejects.toThrow('worker lost');
+    else await inboundMigration.up(stopped);
+    expect(await distributed('salesbuildr_inbound_records')).toBe(false);
+
+    await inboundMigration.up(db);
+    await inboundMigration.up(db);
+    expect(await distributed('salesbuildr_inbound_records')).toBe(citus);
+    expect(await constraints('salesbuildr_inbound_records')).toEqual([
+      'salesbuildr_inbound_records_pkey', 'salesbuildr_inbound_records_tenant_foreign',
+    ]);
+    expect(await db.schema.hasColumn('salesbuildr_integrations', 'webhook_last_received_at')).toBe(true);
+
+    await inboundMigration.down(db);
+    expect(await db.schema.hasTable('salesbuildr_inbound_records')).toBe(false);
+    expect(await db.schema.hasColumn('salesbuildr_integrations', 'webhook_last_event')).toBe(false);
+    await inboundMigration.up(db);
+    expect(await distributed('salesbuildr_inbound_records')).toBe(citus);
   });
 });
 

@@ -569,6 +569,7 @@
     "roles": "distributed",
     "sales_order_lines": "distributed",
     "sales_orders": "distributed",
+    "salesbuildr_inbound_records": "distributed",
     "salesbuildr_integrations": "distributed",
     "schedule_conflicts": "distributed",
     "schedule_entries": "distributed",
