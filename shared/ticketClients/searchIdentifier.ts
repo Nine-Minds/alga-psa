@@ -15,6 +15,7 @@
  */
 const SINGLE_NUMBER_TOKEN_RE = /^[A-Z]+-?\d+$/i;
 const FULL_MULTI_GROUP_NUMBER_RE = /^[A-Z]+[-/._]?\d+(?:[-/._]\d+)+$/i;
+const CANONICAL_SEPARATOR_RE = /[\s\-/. _]/g;
 
 export interface SearchIdentifierMatch {
   exact: string | null;
@@ -29,6 +30,11 @@ export interface SearchIdentifierMatch {
 
 export function cleanSearchIdentifierQuery(rawQuery: string | null | undefined): string {
   return (rawQuery ?? '').trim().replace(/^#+/, '').trim();
+}
+
+/** Canonical, case-insensitive token used to compare ticket numbers across separator spellings. */
+export function canonicalizeSearchIdentifierToken(value: string | null | undefined): string {
+  return (value ?? '').replace(CANONICAL_SEPARATOR_RE, '').toLowerCase();
 }
 
 export function deriveSearchIdentifierMatch(rawQuery: string | null | undefined): SearchIdentifierMatch {

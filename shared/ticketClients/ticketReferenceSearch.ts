@@ -1,8 +1,7 @@
-import { cleanSearchIdentifierQuery } from './searchIdentifier';
+import { canonicalizeSearchIdentifierToken, cleanSearchIdentifierQuery } from './searchIdentifier';
 
 // "Ticket" begins a label even when the reference is a segmented numeric suffix.
 const LEADING_TICKET_LABEL = /^ticket(?=$|#|\s+)/i;
-const SEPARATORS = /[\s-]+/g;
 
 export interface TicketSearchQuery {
   /** The query trimmed of surrounding whitespace; use for title/status/priority matching. */
@@ -21,7 +20,7 @@ export interface TicketSearchQuery {
 }
 
 export function compactTicketReference(value: string): string {
-  return value.replace(SEPARATORS, '').toLowerCase();
+  return canonicalizeSearchIdentifierToken(value);
 }
 
 export function parseTicketSearchQuery(rawQuery: string): TicketSearchQuery {
@@ -45,12 +44,13 @@ export function parseTicketSearchQuery(rawQuery: string): TicketSearchQuery {
   // separator placement cannot change whether the reference is complete.
   // Explicit year/month/serial templates, and slash-separated year/serial
   // templates, have complete segment shapes even when their serial is six digits.
-  const completeShape = compactTicketReference(cleanSearchIdentifierQuery(labelText));
+  const completeShape = canonicalizeSearchIdentifierToken(cleanSearchIdentifierQuery(labelText));
   // ALGA's four year digits plus a six digit partial serial must stay eligible
   // for the explicit-label incremental fallback after separators are removed.
-  const hasLongSerial = /^[a-z]+(?:[-/._]?\d{4}[-/._]\d{7,}|[-/._]?\d{7,})$/i.test(completeShape) &&
+  const hasLongSerial = /^[a-z]+(?:\d{4}\d{7,}|\d{7,})$/i.test(completeShape) &&
     !/^alga\d{4,10}$/i.test(completeShape);
-  const hasCompleteYearSegments = /^[a-z]+[-/._\s]?\d{4}(?:[-/._\s]\d{2}[-/._\s]\d{6,}|\/\d{6,})$/i.test(completeShape);
+  const hasCompleteYearSegments = /^[a-z]+\d{4}(?:\d{2}\d{6,}|\d{6,})$/i.test(completeShape) &&
+    !/^alga\d{10}$/i.test(completeShape);
   const isCompleteReference = hasLongSerial || hasCompleteYearSegments;
   return { text, reference, literalReference, isExplicitLabel, isCompleteReference };
 }

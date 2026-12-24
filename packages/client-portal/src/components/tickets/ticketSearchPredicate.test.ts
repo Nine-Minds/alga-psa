@@ -26,6 +26,15 @@ const ticketAlgaNumber = {
 };
 
 describe('buildTicketSearchPredicate', () => {
+  it.each(['TIC2026.000123', 'TIC2026_000123', 'TIC2026/000123'])('selects only exact row IDs for %j across separator spellings', (query) => {
+    const rows = [
+      { id: 'long', title: 'Unrelated title', ticket_number: `${query}0`, status_name: 'Waiting', priority_name: 'Critical' },
+      { id: 'exact', title: 'Different title', ticket_number: query.replace(/[./_]/g, '-'), status_name: 'Open', priority_name: 'Low' },
+    ];
+    const exactOnly = [rows[0]];
+    expect(exactOnly.filter(buildTicketSearchPredicate(query, exactOnly)).map(({ id }) => id)).toEqual([]);
+    expect(rows.filter(buildTicketSearchPredicate(query, rows)).map(({ id }) => id)).toEqual(['exact']);
+  });
   it.each([
     [['ALGA-2026-0002826'], ['TICKET 2026 0002826', 'TICKET-2026-0002826', 'TICKET20260002826'], []],
     [['ALGA-2026-0002826'], ['Ticket 2826', 'Ticket 28-26', 'Ticket 28 26'], ['ALGA-2026-0002826']],

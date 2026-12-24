@@ -205,9 +205,18 @@ describe('ticketReferenceSearch', () => {
     ['INV-2026-11-000005', ['INV-2026-11-0000050'], []],
     ['INV-2026-11-000005', ['INV-2026-11-000005', 'INV-2026-11-0000050'], ['inv202611000005']],
     ['TIC2026/000123', ['TIC2026/0001230'], []],
-    ['TIC2026/000123', ['TIC2026/000123', 'TIC2026/0001230'], ['tic2026/000123']],
+    ['TIC2026/000123', ['TIC2026/000123', 'TIC2026/0001230'], ['tic2026000123']],
   ])('uses complete-reference equality for %j against %j', (query, numbers, expected) => {
     expect([...resolveTicketNumberMatches(numbers, parseTicketSearchQuery(query))]).toEqual(expected);
+  });
+
+  it.each(['TIC2026.000123', 'TIC2026_000123', 'TIC2026/000123'])('matches only the canonical exact row for %j', (query) => {
+    const exact = query.replace(/[./_]/g, '-');
+    const longer = `${exact}0`;
+    expect([...resolveTicketNumberMatches([longer], parseTicketSearchQuery(query))]).toEqual([]);
+    expect([...resolveTicketNumberMatches([longer, exact], parseTicketSearchQuery(query))]).toEqual([
+      'tic2026000123',
+    ]);
   });
 
   it.each([
