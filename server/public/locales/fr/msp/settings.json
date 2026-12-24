@@ -4124,7 +4124,7 @@
       "contractUsage": {
         "title": "Heures incluses et prépayées, consommation et remises, égales à celles du paquet",
         "buckets": "Heures de forfait sur toutes les périodes : {{used}} utilisées, {{overage}} en dépassement, {{rolledOver}} reportées.",
-        "bucketsOff": "Périodes de forfait qui ne correspondaient pas à leurs saisies de temps et de consommation dans l’espace de travail exporté : {{number}}. Elles ont été copiées telles quelles. Une période est recalculée dès qu’une de ses saisies change.",
+        "bucketsOff": "Périodes de forfait qui ne correspondaient pas à leurs saisies de temps et de consommation dans l’espace de travail exporté : {{number}}. Les périodes passées restent telles qu’elles ont été copiées. La période en cours est recalculée chaque nuit à partir de ses saisies.",
         "prepaid": "Heures prépayées : {{purchased}} achetées, {{remaining}} restantes. Blocs en attente d’achat : {{scheduled}}.",
         "usage": "Totaux de consommation : {{recorded}} non facturés, {{billed}} facturés.",
         "discounts": "Remises : {{number}}."

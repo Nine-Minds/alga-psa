@@ -4142,7 +4142,7 @@
       "contractUsage": {
         "title": "Godziny w pakiecie i przedpłacone, zużycie i rabaty, zgodne z pakietem danych",
         "buckets": "Godziny z pakietów we wszystkich okresach: wykorzystane {{used}}, nadwyżka {{overage}}, przeniesione {{rolledOver}}.",
-        "bucketsOff": "Okresy pakietów, które w eksportowanym obszarze roboczym nie zgadzały się z wpisami czasu i zużycia: {{number}}. Skopiowano je bez zmian. Okres jest przeliczany ponownie, gdy zmieni się jeden z jego wpisów.",
+        "bucketsOff": "Okresy pakietów, które w eksportowanym obszarze roboczym nie zgadzały się z wpisami czasu i zużycia: {{number}}. Minione okresy pozostają takie, jak zostały skopiowane. Bieżący okres jest co noc przeliczany na podstawie jego wpisów.",
         "prepaid": "Godziny przedpłacone: zakupione {{purchased}}, pozostałe {{remaining}}. Bloki oczekujące na zakup: {{scheduled}}.",
         "usage": "Sumy zużycia: niezafakturowane {{recorded}}, zafakturowane {{billed}}.",
         "discounts": "Rabaty: {{number}}."

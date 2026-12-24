@@ -4124,7 +4124,7 @@
       "contractUsage": {
         "title": "Inbegrepen en vooruitbetaalde uren, verbruik en kortingen, gelijk aan het pakket",
         "buckets": "Bundeluren in alle perioden: {{used}} gebruikt, {{overage}} overschrijding, {{rolledOver}} overgedragen.",
-        "bucketsOff": "Bundelperioden die in de geëxporteerde werkruimte niet overeenkwamen met hun tijd- en verbruiksregistraties: {{number}}. Ze zijn ongewijzigd overgenomen. Een periode wordt opnieuw berekend zodra een van de registraties verandert.",
+        "bucketsOff": "Bundelperioden die in de geëxporteerde werkruimte niet overeenkwamen met hun tijd- en verbruiksregistraties: {{number}}. Eerdere perioden blijven zoals ze zijn overgenomen. De huidige periode wordt elke nacht opnieuw berekend op basis van de registraties.",
         "prepaid": "Vooruitbetaalde uren: {{purchased}} gekocht, {{remaining}} over. Blokken die nog gekocht moeten worden: {{scheduled}}.",
         "usage": "Verbruikstotalen: {{recorded}} nog niet gefactureerd, {{billed}} gefactureerd.",
         "discounts": "Kortingen: {{number}}."

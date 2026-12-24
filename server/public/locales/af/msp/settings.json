@@ -4124,7 +4124,7 @@
       "contractUsage": {
         "title": "Ingeslote en vooruitbetaalde ure, gebruik en afslag, gelyk aan die pakket",
         "buckets": "Bondelure in alle tydperke: {{used}} gebruik, {{overage}} oorskryding, {{rolledOver}} oorgedra.",
-        "bucketsOff": "Bondeltydperke wat nie met hul tyd- en gebruiksinskrywings in die uitgevoerde werkruimte ooreengestem het nie: {{number}}. Hulle is onveranderd gekopieer. ’n Tydperk word weer bereken wanneer een van sy inskrywings verander.",
+        "bucketsOff": "Bondeltydperke wat nie met hul tyd- en gebruiksinskrywings in die uitgevoerde werkruimte ooreengestem het nie: {{number}}. Vorige tydperke bly soos hulle gekopieer is. Die huidige tydperk word elke nag uit sy inskrywings herbereken.",
         "prepaid": "Vooruitbetaalde ure: {{purchased}} gekoop, {{remaining}} oor. Blokke wat nog gekoop moet word: {{scheduled}}.",
         "usage": "Gebruikstotale: {{recorded}} nog nie gefaktureer nie, {{billed}} gefaktureer.",
         "discounts": "Afslag: {{number}}."

@@ -4124,7 +4124,7 @@
       "contractUsage": {
         "title": "Included and prepaid hours, usage and discounts, equal to the package",
         "buckets": "Bucket hours in all periods: {{used}} used, {{overage}} overage, {{rolledOver}} rolled over.",
-        "bucketsOff": "Bucket periods that did not match their time and usage entries in the exported workspace: {{number}}. They were copied as they were. A period is calculated again when one of its entries changes.",
+        "bucketsOff": "Bucket periods that did not match their time and usage entries in the exported workspace: {{number}}. Past periods stay as they were copied. The current period is recalculated from its entries every night.",
         "prepaid": "Prepaid hours: {{purchased}} purchased, {{remaining}} left. Blocks waiting to be purchased: {{scheduled}}.",
         "usage": "Usage totals: {{recorded}} not billed yet, {{billed}} billed.",
         "discounts": "Discounts: {{number}}."

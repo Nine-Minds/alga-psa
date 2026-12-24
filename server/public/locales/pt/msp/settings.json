@@ -4124,7 +4124,7 @@
       "contractUsage": {
         "title": "Horas incluídas e pré-pagas, consumo e descontos, iguais aos do pacote",
         "buckets": "Horas de pacote em todos os períodos: {{used}} usadas, {{overage}} excedentes, {{rolledOver}} transferidas.",
-        "bucketsOff": "Períodos de pacotes que não correspondiam aos seus registros de tempo e consumo no espaço de trabalho exportado: {{number}}. Eles foram copiados como estavam. Um período é recalculado quando um dos seus registros muda.",
+        "bucketsOff": "Períodos de pacotes que não correspondiam aos seus registros de tempo e consumo no espaço de trabalho exportado: {{number}}. Os períodos anteriores permanecem como foram copiados. O período atual é recalculado todas as noites a partir dos seus registros.",
         "prepaid": "Horas pré-pagas: {{purchased}} compradas, {{remaining}} restantes. Blocos aguardando compra: {{scheduled}}.",
         "usage": "Totais de consumo: {{recorded}} ainda não faturados, {{billed}} faturados.",
         "discounts": "Descontos: {{number}}."

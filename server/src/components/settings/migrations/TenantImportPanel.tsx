@@ -586,7 +586,7 @@ const ContractUsage = ({ report }: { report: TenantImportReport }): React.JSX.El
     some(buckets.used, buckets.overage, buckets.rolledOver) && t('importExport.tenantImport.contractUsage.buckets', { defaultValue: 'Bucket hours in all periods: {{used}} used, {{overage}} overage, {{rolledOver}} rolled over.',
       used: hours(buckets.used), overage: hours(buckets.overage), rolledOver: hours(buckets.rolledOver) }),
     some(buckets.periodsOffHistory) && t('importExport.tenantImport.contractUsage.bucketsOff', {
-      defaultValue: 'Bucket periods that did not match their time and usage entries in the exported workspace: {{number}}. They were copied as they were. A period is calculated again when one of its entries changes.',
+      defaultValue: 'Bucket periods that did not match their time and usage entries in the exported workspace: {{number}}. Past periods stay as they were copied. The current period is recalculated from its entries every night.',
       number: count(buckets.periodsOffHistory) }),
     some(prepaid.purchased, prepaid.remaining, prepaid.scheduled) && t('importExport.tenantImport.contractUsage.prepaid', { defaultValue: 'Prepaid hours: {{purchased}} purchased, {{remaining}} left. Blocks waiting to be purchased: {{scheduled}}.',
       purchased: hours(prepaid.purchased), remaining: hours(prepaid.remaining), scheduled: count(prepaid.scheduled) }),

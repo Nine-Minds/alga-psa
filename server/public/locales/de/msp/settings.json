@@ -4124,7 +4124,7 @@
       "contractUsage": {
         "title": "Inklusiv- und Prepaid-Stunden, Verbrauch und Rabatte, identisch mit dem Paket",
         "buckets": "Kontingentstunden in allen Zeiträumen: {{used}} genutzt, {{overage}} Überschreitung, {{rolledOver}} übertragen.",
-        "bucketsOff": "Kontingentzeiträume, die im exportierten Arbeitsbereich nicht zu ihren Zeit- und Verbrauchseinträgen passten: {{number}}. Sie wurden unverändert übernommen. Ein Zeitraum wird neu berechnet, sobald sich einer seiner Einträge ändert.",
+        "bucketsOff": "Kontingentzeiträume, die im exportierten Arbeitsbereich nicht zu ihren Zeit- und Verbrauchseinträgen passten: {{number}}. Vergangene Zeiträume bleiben so, wie sie übernommen wurden. Der aktuelle Zeitraum wird jede Nacht aus seinen Einträgen neu berechnet.",
         "prepaid": "Vorausbezahlte Stunden: {{purchased}} gekauft, {{remaining}} übrig. Anstehende Blockkäufe: {{scheduled}}.",
         "usage": "Verbrauchssummen: {{recorded}} noch nicht abgerechnet, {{billed}} abgerechnet.",
         "discounts": "Rabatte: {{number}}."

@@ -4124,7 +4124,7 @@
       "contractUsage": {
         "title": "Ingående och förbetalda timmar, förbrukning och rabatter, samma som i paketet",
         "buckets": "Timpottstimmar i alla perioder: {{used}} förbrukade, {{overage}} överförbrukning, {{rolledOver}} överförda.",
-        "bucketsOff": "Timpottsperioder som inte stämde med sina tids- och förbrukningsposter i den exporterade arbetsytan: {{number}}. De kopierades som de var. En period räknas om när någon av dess poster ändras.",
+        "bucketsOff": "Timpottsperioder som inte stämde med sina tids- och förbrukningsposter i den exporterade arbetsytan: {{number}}. Tidigare perioder förblir som de kopierades. Den aktuella perioden räknas om varje natt utifrån sina poster.",
         "prepaid": "Förbetalda timmar: {{purchased}} köpta, {{remaining}} kvar. Block som väntar på köp: {{scheduled}}.",
         "usage": "Förbrukningssummor: {{recorded}} ännu inte fakturerade, {{billed}} fakturerade.",
         "discounts": "Rabatter: {{number}}."

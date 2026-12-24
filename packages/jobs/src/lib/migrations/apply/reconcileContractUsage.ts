@@ -38,7 +38,8 @@ export async function reconcileContractUsage(trx: Knex.Transaction, context: App
 
 /**
  * Bucket periods whose minutes are not what their time and usage entries add up to. The source has
- * them too, and the import copies them; the product recalculates a period when its entries change.
+ * them too, and the import copies them. The nightly job recalculates the period that is running; a past one
+ * stays as it is, because a changed entry only adds or takes away its own minutes.
  */
 async function periodsOffHistory(trx: Knex.Transaction, { tenant, migrationJobId }: ApplierContext): Promise<number> {
   const own = tenantDb(trx, tenant);
