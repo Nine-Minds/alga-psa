@@ -1,13 +1,13 @@
 import { tenantDb } from '@alga-psa/db';
 import type { RecordsImportRowImporter } from '@alga-psa/shared/lib/recordsImport/definition';
 import { ROW_NOT_PERMITTED, isPermissionDenied } from '@alga-psa/shared/lib/recordsImport/rowAccess';
-import { RecordsImportRowError, type RecordsImportMessage, type RecordsImportRowResult } from '@alga-psa/shared/lib/recordsImport/types';
+import { RecordsImportRowError, type RecordsImportMessage } from '@alga-psa/shared/lib/recordsImport/types';
 import { lockStockLevel } from '@alga-psa/shared/lib/inventory/stockMovements';
 import { recordStockMovement } from '../movements';
 import { totalProductOnHand } from '../receive';
 import { openingBalanceReason, type OpeningBalanceImportOptions } from './fields';
 import {
-  ALREADY_IMPORTED, LOCATION_NOT_FOUND, MAC_EXISTS, PRODUCT_NOT_FOUND, SERIAL_EXISTS, stockMessage,
+  LOCATION_NOT_FOUND, MAC_EXISTS, PRODUCT_NOT_FOUND, SERIAL_EXISTS, alreadyImported, stockMessage,
 } from './openingBalanceImportMessages';
 import {
   batchReceipts, existingMacs, existingSerials, findStockLocations, findStockProducts, settingsProblem,
@@ -16,8 +16,6 @@ import {
 import { shapeOpeningBalanceRow, type OpeningBalanceRow, type OpeningBalanceValues } from './openingBalanceRows';
 
 const refuse = (message: RecordsImportMessage): never => { throw new RecordsImportRowError(message); };
-
-const skipped = (message: RecordsImportMessage): RecordsImportRowResult => ({ outcome: 'skipped', message });
 
 /** What the results list says about an error a row failed with. Null for one that is not about the row. */
 export function describeOpeningBalanceRowError(error: unknown): RecordsImportMessage | null {
@@ -63,10 +61,11 @@ export function createOpeningBalanceRowImporter(
     return settings!;
   }
 
-  async function addUnit(context: StockImportContext, row: OpeningBalanceRow, settings: StockSettings, locationId: string): Promise<string | null> {
+  /** Returns the movement, or why the row is skipped. */
+  async function addUnit(context: StockImportContext, row: OpeningBalanceRow, settings: StockSettings, locationId: string): Promise<string | RecordsImportMessage> {
     const { trx, tenant, user } = context;
     const serial = row.serial_number!;
-    if ((await existingSerials(context, [settings.service_id], [serial])).size > 0) return null;
+    if ((await existingSerials(context, [settings.service_id], [serial])).size > 0) return SERIAL_EXISTS;
     if (row.mac_address && (await existingMacs(context, [row.mac_address])).size > 0) refuse(MAC_EXISTS);
     const cost = { unit_cost: row.unit_cost_cents, cost_currency: settings.cost_currency ?? currencyCode };
     const [unit] = await tenantDb(trx, tenant).table('stock_units').insert({
@@ -80,12 +79,14 @@ export function createOpeningBalanceRowImporter(
     return movement.movement_id;
   }
 
-  async function addQuantity(context: StockImportContext, row: OpeningBalanceRow, settings: StockSettings, locationId: string): Promise<string | null> {
+  /** Returns the movement, or why the row is skipped. */
+  async function addQuantity(context: StockImportContext, row: OpeningBalanceRow, settings: StockSettings, locationId: string): Promise<string | RecordsImportMessage> {
     const { trx, tenant, user } = context;
     const serviceId = settings.service_id;
     await lockStockLevel(trx, tenant, serviceId, locationId);
     const batch = await batchReceipts(context, [serviceId], batchLabel);
-    if (batch.some((receipt) => receipt.to_location_id === locationId)) return null;
+    const here = batch.filter((receipt) => receipt.to_location_id === locationId);
+    if (here.length > 0) return alreadyImported(here.reduce((sum, receipt) => sum + Number(receipt.quantity), 0), row.quantity);
 
     // Quantities this batch added without a cost say nothing about it, wherever they stand in the file.
     const uncosted = batch.reduce((sum, receipt) => sum + (receipt.unit_cost === null ? Number(receipt.quantity) : 0), 0);
@@ -113,9 +114,9 @@ export function createOpeningBalanceRowImporter(
 
       const serialized = row.serial_number !== null;
       const settings = await lockSettings(context, product.service_id, serialized);
-      const recordId = await (serialized ? addUnit : addQuantity)(context, row, settings, location.location_id);
-      if (!recordId) return skipped(serialized ? SERIAL_EXISTS : ALREADY_IMPORTED);
-      return { outcome: 'created', message: stockMessage('created', 'Stock added'), recordId };
+      const added = await (serialized ? addUnit : addQuantity)(context, row, settings, location.location_id);
+      if (typeof added !== 'string') return { outcome: 'skipped', message: added };
+      return { outcome: 'created', message: stockMessage('created', 'Stock added'), recordId: added };
     },
     describeError: describeOpeningBalanceRowError,
   };

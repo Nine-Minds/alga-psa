@@ -20,8 +20,10 @@ This also works for files that were imported before this change.
   and Project tasks. Before, one bad row blocked the whole file.
 - Rows are saved one by one. A stopped import keeps what it already saved, and importing the file again adds only the rest. Before,
   everything was saved at the end or not at all.
-- Two lines for the same product and location, without serial numbers, no longer add up. The second line is reported as an error
-  that asks for the total on one line.
+- Two lines for the same product and location, without serial numbers, no longer add up. Both are reported as errors that ask for
+  the total on one line, and neither is imported. The corrected line can then be imported normally.
+- A skipped row whose quantity differs from the one already imported says both quantities, and that a missing quantity goes under
+  another batch label.
 - A serial number that already exists is skipped instead of blocking the file.
 - A user can no longer import stock into another technician's van, or into a location at a client they may not see. The preview no
   longer shows such a location either. The answer is the same as for a location that does not exist.
@@ -31,13 +33,12 @@ The browser test is written but has never been run.
 
 **What needs a decision**
 
-1. **Two lines for one product and location, with "Skip invalid rows" on.** The first line is imported and the second is not. If the
-   user then corrects the file to one line with the total and imports it under the same label, that line is skipped, because the
-   product is already in. The preview says that only the first line can be imported. The alternative is to refuse both lines, so
-   that the corrected file can be imported normally.
-2. **A sentence in the shared results view.** When rows were skipped, the view says they can be changed by importing again with
-   "update existing" turned on. Stock has no such choice. The view had to stay unchanged in this card, so the window adds its own
-   sentence about batch labels below it. The shared sentence should become optional.
+Nothing. Two things to know:
+
+- The plan reported only the second of two lines for one product and location. Refusing both is stricter. It is needed because the
+  valid rows can now be imported without the bad ones: with the first line in, the corrected total would have been skipped.
+- When a file from before this change has such lines, importing it again lists them as errors and not as already in. No stock is
+  added or lost.
 
 This PR is stacked on `feature/project_tasks_csv_import` and shows its changes too until that merges.
 
@@ -53,10 +54,18 @@ This PR is stacked on `feature/project_tasks_csv_import` and shows its changes t
 
 Another label is an explicit second batch and adds. The preview warns when the location already has stock.
 
+**A correction must not be lost to rule 2.** If one of two lines for a product and location were imported, the corrected total would
+be skipped. So the preview refuses all of them. It counts a line with another error too, such as a broken quantity, as long as it
+names a known product and location. A line with a mistyped product cannot be matched. If its product is imported from another
+line, the corrected total is skipped with a message that gives both quantities.
+
 ## What changed
 
-- **No engine change.** Under `packages/jobs/src/lib/migrations` only `recordsImport/recordTypes.ts` changed. The shared view, the
-  hook, the upload and the server actions are used as they are. There is no migration.
+- **No engine change.** Under `packages/jobs/src/lib/migrations` only `recordsImport/recordTypes.ts` changed. The hook, the upload and
+  the server actions are used as they are. There is no migration.
+- **One generic change to the shared view.** `RecordsImportProgress` has an optional `skippedHint`. It replaces the sentence that tells
+  the user to import again with "update existing" turned on, which stock does not have. The other imports do not set it and
+  look as before.
 - **Importer** in `packages/inventory/src/lib/recordsImport`, record type `opening_stock_balances`, permission `inventory:create`.
   Each row: location, product, settings (created if allowed), the rule, then the movement and the unit or the average cost.
 - **One set of lookups** (`openingBalanceReferences.ts`) for the preview and the importer, so they agree. The preview runs as the
@@ -77,7 +86,8 @@ Another label is an explicit second batch and adds. The preview warns when the l
 
 - `openingStockRecordsImport` on PostgreSQL and on a single-node Citus 12.1 with the combined migrations: created, skipped and refused
   rows, a restricted user, the same file twice, two users at once, a job delivered again, an interruption in the middle of a row, a
-  lost permission. With the check for repeats taken out, seven of its cases fail.
+  lost permission. A file that is imported with bad rows left out, corrected and imported again ends with the right totals (this case
+  ran on PostgreSQL only). With the check for repeats taken out, seven of its cases fail.
 - 20,000 rows, compared with the file and the database: 19,980 created in 173 seconds, 20 listed by the preview. The same file
   again: 19,980 skipped in 102 seconds. The test delivered the jobs itself. See `TRACKING.md`.
 - The engine, actions and project tasks suites on PostgreSQL. `openingBalance.db.test.ts` for the preview. The unit and dialog tests

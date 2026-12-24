@@ -225,8 +225,33 @@ describe('opening stock balances CSV import', () => {
     it('skips the second of two lines for one product and location', async () => {
       const product = await createProduct();
       const row = { sku: product.sku, location: 'Main Warehouse', quantity: '4' };
-      expect(told(await run([row, { ...row, sku: undefined, product: product.name, quantity: '6' }]))).toEqual(['created', 'skipped alreadyImported']);
+      expect(told(await run([row, { ...row, sku: undefined, product: product.name, quantity: '6' }]))).toEqual(['created', 'skipped alreadyImportedOther']);
       expect(await onHand(product.id)).toBe(4);
+    });
+
+    it('imports the total once the user has corrected what the preview refused', async () => {
+      /** The dialog with "Skip invalid rows" on. */
+      const importValid = async (lines: string[], options?: Options) => {
+        const csv = [HEADER, ...lines].join('\n');
+        const checked = await preview(csv, options);
+        const refused = new Set(checked.error_rows);
+        const rows = readOpeningBalanceRows(csv).rows.filter((row) => !refused.has(row.rowNumber)).map(toImportFileRow);
+        return { refused: checked.error_rows, outcomes: told(await run(rows, options)) };
+      };
+      const [pair, broken, typo, other] = await Promise.all(Array.from({ length: 4 }, () => createProduct()));
+      const line = (product: TestProduct, quantity: number | string) => `${product.sku},,Main Warehouse,${quantity},,,`;
+      expect(await importValid([
+        line(pair, 5), line(pair, 9), line(broken, 'five'), line(broken, 9), 'Mistyped,,Main Warehouse,5,,,', line(typo, 9), line(other, 1),
+      ])).toEqual({ refused: [1, 2, 3, 4, 5], outcomes: ['created', 'created'] });
+      expect([await onHand(pair.id), await onHand(broken.id), await onHand(typo.id)]).toEqual([0, 0, 9]);
+
+      // The quantity of a product nobody could recognise is not lost silently: the row says what is in and what to do.
+      const corrected = [line(pair, 14), line(broken, 14), line(typo, 14), line(other, 1)];
+      expect(await importValid(corrected)).toEqual({
+        refused: [], outcomes: ['created', 'created', 'skipped alreadyImportedOther', 'skipped alreadyImported'],
+      });
+      expect(await importValid([line(typo, 5)], { batchLabel: 'the rest' })).toEqual({ refused: [], outcomes: ['created'] });
+      expect([await onHand(pair.id), await onHand(broken.id), await onHand(typo.id), await onHand(other.id)]).toEqual([14, 14, 14, 1]);
     });
 
     it('finds nothing to do when the job is delivered again after the end', async () => {

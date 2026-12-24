@@ -129,17 +129,25 @@ ${a.bulkSku},,${LOCATION_NAME},2,,,1.50`);
     });
   });
 
-  it('reports a second line for the same product and location, however the product is named', async () => {
+  it('reports every line of a repeated product and location, however the product is named', async () => {
     await inTx(async (trx) => {
       const a = await prepareCatalog(trx);
-      const result = await preview(trx, `${header()}
-${a.bulkSku},,${LOCATION_NAME},broken,,,
-${a.bulkSku},,${LOCATION_NAME},2,,,
-,${a.bulkName},${LOCATION_NAME.toUpperCase()},3,,,`);
-      // Row 1 cannot be imported, so it is not the one that counts.
-      expect(result.error_rows).toEqual([1, 3]);
-      expect(result.errors.first[1].message).toMatchObject({ key: 'features/inventory:import_.rows.duplicatePair', params: { row: 2 } });
-      expect(result.summary.bulk_quantity).toBe(2);
+      const lines = (first: string) => `${header()}
+${a.bulkSku},,${LOCATION_NAME},${first},,,
+,${a.bulkName},${LOCATION_NAME.toUpperCase()},3,,,`;
+      const repeated = (row: number, other: number) =>
+        [row, `Same product and location as row ${other}. None of these rows is imported: put the total on one line`];
+      const result = await preview(trx, lines('2'));
+      expect(texts(result.errors)).toEqual([repeated(1, 2), repeated(2, 1)]);
+      expect(result).toMatchObject({ error_rows: [1, 2], summary: { rows: 0, bulk_quantity: 0 } });
+      // Importing row 2 alone would make the import skip row 1 once its quantity is corrected.
+      expect(texts((await preview(trx, lines('broken'))).errors)).toEqual([[1, 'Quantity must be a positive whole number'], repeated(2, 1)]);
+      // Also when one of the two is in already: skipping both would hide the quantity that is not.
+      await setupSettings(trx, SERVICE, false);
+      await trx('stock_movements').insert({
+        tenant: TENANT, movement_type: 'receipt', service_id: SERVICE, to_location_id: LOCATION, quantity: 3, reason: 'opening_balance_import: opening-balance',
+      });
+      expect(await preview(trx, lines('2'))).toMatchObject({ error_rows: [1, 2], skipped: { count: 0 } });
     });
   });
 
@@ -154,6 +162,9 @@ ${a.bulkSku},,${LOCATION_NAME},2,,,
       const csv = `${header()}\n${a.bulkSku},,${LOCATION_NAME},2,,,`;
       const repeated = await preview(trx, csv, { batchLabel: ' first ' });
       expect(repeated).toMatchObject({ error_rows: [], skipped: { count: 1 }, warnings: { count: 0 }, summary: { rows: 0 } });
+      expect(texts(repeated.skipped)).toEqual([[1, expect.stringMatching(/already added 4 at this location, and the row says 2\..*different batch label/)]]);
+      const same = await preview(trx, csv.replace(',2,', ',4,'), { batchLabel: 'first' });
+      expect(texts(same.skipped)).toEqual([[1, 'This product already has an opening balance at this location under this batch label']]);
       const second = await preview(trx, csv, { batchLabel: 'Second' });
       expect(second).toMatchObject({ skipped: { count: 0 }, summary: { rows: 1 } });
       expect(texts(second.warnings)).toEqual([[1, 'The location already has 4 on hand. The import will add to it']]);

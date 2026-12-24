@@ -222,8 +222,9 @@ migrations. That run used 1,000 rows for the case above.
 
 ## Card 2, opening stock balances evidence
 
-The dialog starts a records import. The engine, the progress view, the upload and the server actions are unchanged. Everything
-below was measured on 2026-12-24, on a laptop that other work kept busy, with containers that belonged to this card alone.
+The dialog starts a records import. The engine, the upload and the server actions are unchanged. The progress view got one optional
+property, `skippedHint`, for a record type without "update existing". Everything below was measured on 2026-12-24, on a laptop that
+other work kept busy, with containers that belonged to this card alone.
 
 **20,000 rows against the file, twice.** `RECORDS_IMPORT_MEASURE_ROWS=20000` and `openingStockRecordsImport.integration.test.ts`.
 The case takes a CSV through the preview and the dialog's own functions, then through upload, preparation and apply to a
@@ -242,6 +243,10 @@ movement per row sent, and the average cost of every product equals the cost in 
 **Nothing is added twice.** The same suite covers the file imported again by the same and by another user, both writing at once,
 the job delivered again after its end, an interruption in the middle of a row, a lost permission followed by a new run, and a
 balance that the old import wrote.
+
+**A corrected file.** The preview refuses every line of a repeated product and location, so importing the valid rows, correcting the
+file and importing it again ends with the right totals. A skipped row with another quantity than the one imported gives both. The
+suite covers this and passes on PostgreSQL. It was added after the 20,000-row, Citus and worker build runs, which were not repeated.
 
 **Enterprise worker.** It builds with the inventory code, and `verify-migration-build.mjs` finds no server action and no Next.js
 module in it.

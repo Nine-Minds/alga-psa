@@ -111,10 +111,11 @@ test.describe('opening balances import dialog', () => {
     await signIn(page);
     await open(page);
     const good = ['CABLE,,Main,5,,,1.50', ',Name of RADIO,Main,,SN-1,,20', 'CABLE,,Closing soon,3,,,'];
-    await preview(page, [...good, 'NOPE,,Main,1,,,', 'CABLE,,Main,9,,,'], 'stock.csv');
-    await expect(page.locator('#import-errors')).toContainText('Rows that cannot be imported: 2');
+    await preview(page, [...good, 'NOPE,,Main,1,,,', 'CABLE,,Shelf 0,5,,,', 'CABLE,,Shelf 0,9,,,'], 'stock.csv');
+    await expect(page.locator('#import-errors')).toContainText('Rows that cannot be imported: 3');
     await expect(page.locator('#import-errors')).toContainText('Row 4: Product not found');
-    await expect(page.locator('#import-errors')).toContainText('Row 5: Same product and location as row 1');
+    await expect(page.locator('#import-errors')).toContainText('Row 5: Same product and location as row 6');
+    await expect(page.locator('#import-errors')).toContainText('Row 6: Same product and location as row 5');
     await expect(importButton(page)).toBeDisabled();
     await page.locator('#import-skip-invalid').click();
     await expect(importButton(page)).toHaveText('Import 3 rows');
@@ -129,14 +130,14 @@ test.describe('opening balances import dialog', () => {
     expect([await stockOf('CABLE'), await stockOf('RADIO')]).toEqual([5, 1]);
 
     await importAnother(page);
-    await preview(page, good.slice(0, 2), 'stock.csv');
+    await preview(page, [...good.slice(0, 2), 'CABLE,,Shelf 0,14,,,'], 'stock.csv');
     await expect(page.locator('#import-already-in')).toContainText('Rows that are already in and will be skipped: 2');
     await importButton(page).click();
     await expect(summary(page)).toBeVisible({ timeout: 180_000 });
-    await expect(counts(page)).toHaveText('0 created, 0 updated, 2 already existed, 0 failed');
-    await expect(page.locator('#opening-balances-skipped-help')).toBeVisible();
+    await expect(counts(page)).toHaveText('1 created, 0 updated, 2 already existed, 0 failed');
+    await expect(page.locator('#opening-balances-import-skipped-hint')).toContainText('different batch label');
     await shot(page, 'repeated');
-    expect([await stockOf('CABLE'), await stockOf('RADIO')]).toEqual([5, 1]);
+    expect([await stockOf('CABLE'), await stockOf('RADIO')]).toEqual([19, 1]);
     await importAnother(page);
   });
 

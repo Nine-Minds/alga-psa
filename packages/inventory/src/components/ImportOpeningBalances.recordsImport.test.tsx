@@ -180,7 +180,8 @@ describe('ImportOpeningBalances with a background import', () => {
     client.latest.mockResolvedValue(importOf());
     await open();
     await waitFor(() => expect(byId('opening-balances-import-summary')).toBeInTheDocument());
-    expect(byId('opening-balances-skipped-help')).toHaveTextContent('different batch label');
+    expect(byId('opening-balances-import-skipped-hint')).toHaveTextContent('different batch label');
+    expect(byId('opening-balances-import-summary')).not.toHaveTextContent('update existing');
     expect(onApplied).toHaveBeenCalledTimes(1);
     expect(byId('import-file-input')).toBeNull();
     await click('opening-balances-import-another-btn');

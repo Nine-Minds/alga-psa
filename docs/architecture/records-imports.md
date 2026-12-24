@@ -202,6 +202,11 @@ The files are in `packages/inventory/src/lib/recordsImport`, and the dialog is
   This needs no table of its own. It also covers another user, a changed file, and files imported before the background import,
   which wrote the same reason. A second batch of the same products needs another label. The row importer locks the product's
   inventory settings before it looks, so two imports of one product take turns.
+- **A corrected row must not count as a repeat.** The preview refuses every line of a product and location that stands on more than
+  one line, also when one of the lines has another error. If one of them were imported, the corrected total would be skipped. A row
+  that is skipped with another quantity than the one imported says both quantities.
+- **No "update existing".** The dialog passes `skippedHint` to `RecordsImportProgress`, which then shows that text for skipped rows and
+  not the advice to turn "update existing" on.
 - **Locations have rules of their own.** A location at a client outside the user's scope and a van of another technician get the same
   answer as a location that does not exist, in the preview too. A van is open to its technician and its manager, as on the
   other stock screens (`isLocationWritableBy` in `packages/inventory/src/lib/scope.ts`).

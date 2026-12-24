@@ -190,11 +190,7 @@ export function ImportOpeningBalances({
             run={run}
             name={{ label: t('import_.table.product', 'Product'), field: 'item' }}
             detail={{ label: t('import_.table.location', 'Location'), field: 'location' }}
-            actions={run.status && run.status.skipped > 0 && (
-              <p id="opening-balances-skipped-help" className="text-sm text-muted-foreground">
-                {t('import_.skippedHelp', 'Stock that was already in was not added again. To add another batch of the same products, import it under a different batch label.')}
-              </p>
-            )}
+            skippedHint={t('import_.skippedHelp', 'Stock that was already in was not added again. To add another batch of the same products, import it under a different batch label.')}
           />
         )}
         {!run.shown && <div className="space-y-4 p-1">

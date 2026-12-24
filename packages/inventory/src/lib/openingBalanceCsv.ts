@@ -1,7 +1,7 @@
 import type { RecordsImportMessage } from '@alga-psa/shared/lib/recordsImport/types';
 import { parseOpeningBalanceImportOptions, type OpeningBalanceImportOptions } from './recordsImport/fields';
 import {
-  ALREADY_IMPORTED, LOCATION_NOT_FOUND, MAC_EXISTS, PRODUCT_NOT_FOUND, SERIAL_EXISTS, stockMessage,
+  LOCATION_NOT_FOUND, MAC_EXISTS, PRODUCT_NOT_FOUND, SERIAL_EXISTS, alreadyImported, stockMessage,
 } from './recordsImport/openingBalanceImportMessages';
 import {
   batchReceipts, existingMacs, existingSerials, findStockLocations, findStockProducts, lookupKey, pairKey, settingsProblem,
@@ -91,8 +91,21 @@ export async function validateOpeningBalance(
     else for (const message of problems) errors.push({ row: rowNumber, message });
   }
 
-  const productOf = await findStockProducts(context, shaped.map(({ row }) => row));
-  const locationOf = await findStockLocations(context, shaped.map(({ row }) => row.location));
+  const named = file.rows.map(({ rowNumber, values }) => (
+    { rowNumber, sku: values.sku ?? null, product: values.product ?? null, location: values.location ?? '', serial: lookupKey(values.serial_number) }
+  ));
+  const productOf = await findStockProducts(context, named);
+  const locationOf = await findStockLocations(context, named.map(({ location }) => location));
+  // Rows with an error count too: importing only the other row would make the import skip this one once it is corrected.
+  const rowsOfPair = new Map<string, number[]>();
+  for (const { rowNumber, serial, ...names } of named) {
+    const [product, location] = [productOf(names), locationOf(names.location)];
+    if (serial || !product || !location) continue;
+    const pair = pairKey(product.service_id, location.location_id);
+    const rows = rowsOfPair.get(pair);
+    if (rows) rows.push(rowNumber);
+    else rowsOfPair.set(pair, [rowNumber]);
+  }
   let candidates: Candidate[] = [];
   for (const { rowNumber, row } of shaped) {
     const [product, location] = [productOf(row), locationOf(row.location)];
@@ -121,39 +134,51 @@ export async function validateOpeningBalance(
   refuse(({ product }) => ((kinds.get(product.service_id)?.size ?? 0) > 1
     ? stockMessage('mixedKinds', 'Some rows of this product have a serial number and some do not. Use one kind for the whole product')
     : null));
+  refuse(({ rowNumber, row, product, location }) => {
+    if (row.serial_number !== null) return null;
+    const other = rowsOfPair.get(pairKey(product.service_id, location.location_id))?.find((candidate) => candidate !== rowNumber);
+    return other === undefined ? null : stockMessage(
+      'duplicatePair', `Same product and location as row ${other}. None of these rows is imported: put the total on one line`, { row: other },
+    );
+  });
 
   const serialRows = candidates.filter(({ row }) => row.serial_number !== null);
   const bulkRows = candidates.filter(({ row }) => row.serial_number === null);
   const serials = await existingSerials(
     context, serialRows.map(({ product }) => product.service_id), serialRows.map(({ row }) => row.serial_number!),
   );
-  const batch = new Set((await batchReceipts(context, bulkRows.map(({ product }) => product.service_id), batchLabel))
-    .map((receipt) => pairKey(receipt.service_id, receipt.to_location_id)));
+  const batch = new Map<string, number>();
+  for (const receipt of await batchReceipts(context, bulkRows.map(({ product }) => product.service_id), batchLabel)) {
+    const pair = pairKey(receipt.service_id, receipt.to_location_id);
+    batch.set(pair, (batch.get(pair) ?? 0) + Number(receipt.quantity));
+  }
   const macs = await existingMacs(context, serialRows.flatMap(({ row }) => row.mac_address ?? []));
 
-  const targetOf = ({ row, product, location }: Candidate) =>
-    pairKey(product.service_id, row.serial_number === null ? location.location_id : lookupKey(row.serial_number));
+  const unitKey = ({ row, product }: Candidate) => pairKey(product.service_id, lookupKey(row.serial_number));
   candidates = candidates.filter((candidate) => {
-    const serialized = candidate.row.serial_number !== null;
-    if (!(serialized ? serials : batch).has(targetOf(candidate))) return true;
-    skipped.push({ row: candidate.rowNumber, message: serialized ? SERIAL_EXISTS : ALREADY_IMPORTED });
+    const { rowNumber, row, product, location } = candidate;
+    if (row.serial_number !== null) {
+      if (!serials.has(unitKey(candidate))) return true;
+      skipped.push({ row: rowNumber, message: SERIAL_EXISTS });
+      return false;
+    }
+    const imported = batch.get(pairKey(product.service_id, location.location_id));
+    if (imported === undefined) return true;
+    skipped.push({ row: rowNumber, message: alreadyImported(imported, row.quantity) });
     return false;
   });
 
-  const [targets, fileMacs] = [new Map<string, number>(), new Map<string, number>()];
+  const [fileSerials, fileMacs] = [new Map<string, number>(), new Map<string, number>()];
   refuse((candidate) => {
     const { row, rowNumber } = candidate;
+    if (row.serial_number === null) return null;
     const mac = lookupKey(row.mac_address);
     if (macs.has(mac)) return MAC_EXISTS;
-    const earlier = targets.get(targetOf(candidate));
-    if (earlier !== undefined) {
-      return row.serial_number === null
-        ? stockMessage('duplicatePair', `Same product and location as row ${earlier}. Only row ${earlier} can be imported: put the total on one line`, { row: earlier })
-        : stockMessage('duplicateSerial', `Same product and serial number as row ${earlier}`, { row: earlier });
-    }
+    const earlier = fileSerials.get(unitKey(candidate));
+    if (earlier !== undefined) return stockMessage('duplicateSerial', `Same product and serial number as row ${earlier}`, { row: earlier });
     const earlierMac = fileMacs.get(mac);
     if (mac && earlierMac !== undefined) return stockMessage('duplicateMac', `Same MAC address as row ${earlierMac}`, { row: earlierMac });
-    targets.set(targetOf(candidate), rowNumber);
+    fileSerials.set(unitKey(candidate), rowNumber);
     if (mac) fileMacs.set(mac, rowNumber);
     return null;
   });

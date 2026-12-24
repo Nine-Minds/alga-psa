@@ -23,7 +23,7 @@ describe('what a refused stock row says', () => {
   it('has every message in every language, with the same names in it', () => {
     const sources = [...readdirSync(__dirname).filter((file) => !file.includes('.test.')), '../openingBalanceCsv.ts'];
     const source = sources.map((file) => readFileSync(path.join(__dirname, file), 'utf8')).join('\n');
-    const keys = [...source.matchAll(/stockMessage\('(\w+)'/g)].map(([, key]) => `import_.rows.${key}`);
+    const keys = [...source.matchAll(/stockMessage\(\s*'(\w+)'/g)].map(([, key]) => `import_.rows.${key}`);
     expect(new Set(keys).size).toBeGreaterThan(20);
     const pack = (locale: string) => JSON.parse(readFileSync(path.join(LOCALES, locale, 'features/inventory.json'), 'utf8'));
     const names = (text: string) => [...new Set(text.match(/{{\w+}}/g) ?? [])].sort();
