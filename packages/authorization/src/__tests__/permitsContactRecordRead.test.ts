@@ -29,6 +29,10 @@ describe('permitsContactRecordRead: may this user read a contact (and its client
     expect(context.permits).toHaveBeenCalledWith('contact', 'contact-1');
   });
 
+  it('yes for an API service account with the same read permissions and scope', async () => {
+    expect(await permitsContactRecordRead(conn, 't1', { ...msp, user_type: 'service' }, owner, scope())).toBe(true);
+  });
+
   it('no for a client portal user', async () => {
     expect(await permitsContactRecordRead(conn, 't1', { ...msp, user_type: 'client' }, owner, scope())).toBe(false);
   });

@@ -1,5 +1,6 @@
 import type { Knex } from 'knex';
 import type { IUserWithRoles } from '@alga-psa/types';
+import { isMspPrincipalUserType } from '@alga-psa/types';
 import { tenantDb } from '@alga-psa/db';
 import {
   RequestLocalAuthorizationCache,
@@ -152,7 +153,7 @@ export interface ContactRecordRef {
 
 /**
  * May `user` read this contact and its client? The same answer the contact and client lists give:
- * an MSP user with contact read (and client read when the contact has a client) whose bundle
+ * an MSP principal (internal user or API service account) with contact read (and client read when the contact has a client) whose bundle
  * client scope includes both rows. Anything that cannot be decided answers false, so a caller
  * that names the record only on `true` never discloses a contact or client the user could not open.
  */
@@ -164,7 +165,7 @@ export async function permitsContactRecordRead(
   scope?: ClientScopeContext
 ): Promise<boolean> {
   try {
-    if (user.user_type !== 'internal') return false;
+    if (!isMspPrincipalUserType(user.user_type)) return false;
     const subject = { ...user, tenant: user.tenant ?? tenant };
     if (!(await hasPermission(subject, 'contact', 'read', conn))) return false;
     if (record.clientId && !(await hasPermission(subject, 'client', 'read', conn))) return false;

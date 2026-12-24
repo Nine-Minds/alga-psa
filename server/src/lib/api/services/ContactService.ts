@@ -5,7 +5,7 @@
 
 import { Knex } from 'knex';
 import { BaseService, ListResult, ServiceContext, withTransaction, tenantDb } from '@alga-psa/db';
-import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
+import { createClientScopeContext, permitsContactRecordRead } from '@alga-psa/authorization/clientScopeAuthorization';
 import { assertRecordCreateAllowed } from '@alga-psa/authorization/recordCreateAuthorization';
 import { subjectFromServiceContext } from './serviceContextSubject';
 import { getContactAvatarUrl } from '@alga-psa/formatting/avatarUtils';
@@ -134,10 +134,34 @@ function englishContactText(key: string, params: Record<string, string> = {}): s
 }
 
 /**
- * An email-ownership conflict names its owner only when the API caller can read that contact and its client
- * (the same read scope the contact endpoints apply); otherwise it says "another client".
+ * May the API caller read the contact that owns a conflicting email (and its client)? The same decision every other
+ * conflict path makes (permitsContactRecordRead: contact read, client read when the owner has a client, bundle scope
+ * over both). The transport may attach only ids, so the caller's user type is read from the database when it is
+ * missing; roles are always read from the database by user id. Anything undecidable answers false.
  */
-// LEVERAGE: pattern contact-email-conflict-visibility — scope half of permitsContactRecordRead (packages/authorization clientScopeAuthorization.ts); the REST subject may carry only ids, so the permission half is not applied here.
+async function apiCallerMayReadContactRecord(
+  conn: Knex | Knex.Transaction,
+  context: ServiceContext,
+  record: { contactNameId: string; clientId: string | null }
+): Promise<boolean> {
+  try {
+    const subject = { ...subjectFromServiceContext(context), tenant: context.tenant };
+    if (!subject.user_type) {
+      const row = await tenantDb(conn, context.tenant).table('users').where('user_id', context.userId).first('user_type');
+      if (!row?.user_type) return false;
+      subject.user_type = row.user_type;
+    }
+    const scope = await createClientScopeContext(conn, context.tenant, subject);
+    return await permitsContactRecordRead(conn, context.tenant, subject, record, scope);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * An email-ownership conflict names its owner only when the API caller may read that contact and its client;
+ * otherwise it says "another client".
+ */
 async function throwContactModelApiErrorForCaller(
   error: unknown,
   context: ServiceContext,
@@ -145,14 +169,7 @@ async function throwContactModelApiErrorForCaller(
 ): Promise<never> {
   if (isEmailOwnershipError(error)) {
     const { conflict } = error;
-    let visible = false;
-    try {
-      const scope = await createClientScopeContext(conn, context.tenant, subjectFromServiceContext(context));
-      visible = (!conflict.clientId || (await scope.permits('client', conflict.clientId)))
-        && (await scope.permits('contact', conflict.contactNameId));
-    } catch {
-      visible = false;
-    }
+    const visible = await apiCallerMayReadContactRecord(conn, context, conflict);
     throw new ConflictError(describeContactEmailConflict(conflict, visible, englishContactText));
   }
   return throwContactModelApiError(error);
