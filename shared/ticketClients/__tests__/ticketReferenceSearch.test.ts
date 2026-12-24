@@ -77,17 +77,23 @@ describe('ticketReferenceSearch', () => {
   });
 
   it('keeps all nine numeric overlap queries stable as the whole-number row is removed', () => {
-    const alga = 'ALGA-2026-0002826';
-    const numeric = '2826';
+    const rows = [
+      { id: 'whole', title: 'Printer details', ticket_number: '2826', status: 'Queued', priority: 'Medium' },
+      { id: 'alga', title: 'VPN renewal', ticket_number: 'ALGA-2026-0002826', status: 'Escalated', priority: 'Urgent' },
+    ];
+    const run = (loaded: typeof rows, query: string) => {
+      const matches = resolveTicketNumberMatches(loaded.map(({ ticket_number }) => ticket_number), parseTicketSearchQuery(query));
+      return loaded.filter(({ ticket_number }) => matches.has(compactTicketReference(ticket_number))).map(({ id }) => id);
+    };
     const cases = ['2826', '28 26', '28-26'];
     for (const fragment of cases) {
       for (const query of [fragment, `Ticket ${fragment}`]) {
-        expect([...resolveTicketNumberMatches([numeric, alga], parseTicketSearchQuery(query))]).toEqual(['2826', 'alga20260002826']);
-        expect([...resolveTicketNumberMatches([alga], parseTicketSearchQuery(query))]).toEqual(['alga20260002826']);
+        expect(run(rows, query)).toEqual(['whole', 'alga']);
+        expect(run(rows.slice(1), query)).toEqual(['alga']);
       }
       const hash = `Ticket #${fragment}`;
-      expect([...resolveTicketNumberMatches([numeric, alga], parseTicketSearchQuery(hash))]).toEqual(['2826']);
-      expect([...resolveTicketNumberMatches([alga], parseTicketSearchQuery(hash))]).toEqual([]);
+      expect(run(rows, hash)).toEqual(['whole']);
+      expect(run(rows.slice(1), hash)).toEqual([]);
     }
   });
 
@@ -165,14 +171,20 @@ describe('ticketReferenceSearch', () => {
   });
 
   it('keeps TICKET NO references literal through whitespace, hyphenated, and compact spellings', () => {
-    const rows = ['TICKET-NO-2026-0002826', '2026-0002826'];
+    const rows = [
+      { id: 'literal', title: 'Printer outage', ticket_number: 'TICKET-NO-2026-0002826', status: 'Waiting', priority: 'Low' },
+      { id: 'numeric', title: 'VPN renewal', ticket_number: '2026-0002826', status: 'Escalated', priority: 'Urgent' },
+    ];
+    const run = (loaded: typeof rows, query: string) => {
+      const matches = resolveTicketNumberMatches(loaded.map(({ ticket_number }) => ticket_number), parseTicketSearchQuery(query));
+      return loaded.filter(({ ticket_number }) => matches.has(compactTicketReference(ticket_number))).map(({ id }) => id);
+    };
     for (const query of ['TICKET NO 2026 0002826', 'TICKET NO-2026-0002826', 'TICKET-NO-2026-0002826', 'TICKETNO20260002826']) {
-      expect([...resolveTicketNumberMatches(rows, parseTicketSearchQuery(query))]).toEqual(['ticketno20260002826']);
-      expect([...resolveTicketNumberMatches(['2026-0002826'], parseTicketSearchQuery(query))]).toEqual([]);
+      expect(run(rows, query)).toEqual(['literal']);
+      expect(run(rows.slice(1), query)).toEqual([]);
     }
-    for (const loaded of [rows, ['2026-0002826']]) {
-      expect([...resolveTicketNumberMatches(loaded, parseTicketSearchQuery('Ticket No. #2026-0002826'))]).toEqual(['20260002826']);
-    }
+    expect(run(rows, 'Ticket No. #2026-0002826')).toEqual(['numeric']);
+    expect(run(rows.slice(1), 'Ticket No. #2026-0002826')).toEqual(['numeric']);
   });
 
   it.each(['ABC123', 'ABC-123', 'ABC 123'])('requires exact identity for short complete reference %j', (query) => {
