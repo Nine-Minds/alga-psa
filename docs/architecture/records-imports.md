@@ -1,13 +1,13 @@
 # Records imports
 
-A records import is a CSV import that a user starts from the screen of the records themselves, such as Clients or
-Contacts. It runs as a job of the migration engine: the same tables, job names, runners and ledger as an import on the
+A records import is a CSV import that a user starts from the screen of the records themselves: Clients, Contacts,
+Tickets or a project. It runs as a job of the migration engine: the same tables, job names, runners and ledger as an import on the
 Migrations screen. Only these points differ from an ordinary migration:
 
 | | Ordinary migration | Records import |
 |---|---|---|
 | Marked by | – | `migration_jobs.records_import`, set once by the server |
-| Who may use it | `import_export` permission | The person who started it, with `create` (and `update`) on the records |
+| Who may use it | `import_export` permission | The person who started it, with the record type's `importAction` (`create` unless it says otherwise) on the records, and `update` too when existing records are updated |
 | Steps | Waits for a person at preflight and apply | Prepares and applies without stopping |
 | Matching | Planned in preflight | When each row is written |
 | Existing records | Fills empty fields | Skipped, or updated with the mapped columns |
@@ -38,7 +38,7 @@ screens promise an answer for every row exactly as it was typed.
 
 | Part | Where | What it does |
 |---|---|---|
-| Upload purpose `records-import` | `packages/documents/src/lib/documentUploadSessions.ts`, `server/src/lib/api/documentUploads/handlers.ts` | Internal users only, `.csv` only. The route asks for `create` on the records. The stored file is marked, and only a marked file of the same user can be imported |
+| Upload purpose `records-import` | `packages/documents/src/lib/documentUploadSessions.ts`, `server/src/lib/api/documentUploads/handlers.ts` | Internal users only, `.csv` only. The route asks for the record type's `importAction`. The stored file is marked, and only a marked file of the same user can be imported |
 | Server actions | `server/src/lib/recordsImport/recordsImportActions.ts` | Start, status, latest, results, cancel and dismiss, for every record type. They call `recordsImport/service.ts` and translate its messages. A message without a `key` reaches every reader in English, so a row importer gives each one a key |
 | `RecordsImportClientProvider` | `packages/ui/src/context/RecordsImportContext.tsx`, mounted by `MspLayoutClient` | Hands those actions to dialogs in packages that cannot import the server |
 | `useRecordsImport` | `packages/ui/src/components/recordsImport/useRecordsImport.ts` | Uploads, starts, asks for progress every two seconds while the dialog is open, and finds the user's last import when it opens |
@@ -81,6 +81,7 @@ The engine, the job table and the service know no record type by name. A type is
 | Part | Meaning |
 |---|---|
 | `recordType`, `resource`, `targetEntityType` | Its name, its permission resource and its table |
+| `importAction` | Optional: `update` when importing changes a record that exists, such as a project that gets tasks. Default `create` |
 | `fields` | The columns of the import file |
 | `parseOptions` | Optional: choices that apply to the whole file |
 | `createImporter` | The write code. It matches the row, checks access and writes |
@@ -91,55 +92,44 @@ file mentions and runs it through both modes.
 
 ### Worked example: tickets
 
-The tickets import (`packages/tickets/src/actions/ticketImportActions.ts`) resolves clients, contacts, statuses, priorities
-and categories on screen, and then inserts every row in one request. Moving it here touches these files:
+The tickets import resolves clients, contacts, statuses, priorities and categories on screen. Its file therefore carries the
+ids of existing records, and names only for what is to be created. These are its files:
 
-| File | Change |
+| File | Contents |
 |---|---|
-| `packages/tickets/src/lib/recordsImport/fields.ts` | New. `title`, `description`, `client_id`, `contact_id`, `status_id`, … with their kinds |
-| `packages/tickets/src/lib/recordsImport/ticketRowImporter.ts` | New. The insert code from `importTickets`, for one row |
-| `packages/tickets/src/lib/recordsImport/ticketRecordsImport.ts` | New. The definition below |
+| `packages/tickets/src/lib/recordsImport/fields.ts` | The columns, and the parser of the choices for the whole file |
+| `packages/tickets/src/lib/recordsImport/ticketImportFile.ts` | The rows the dialog resolved, turned into the rows of the file |
+| `packages/tickets/src/lib/recordsImport/ticketRowImporter.ts` | Writes one row |
+| `packages/tickets/src/lib/recordsImport/ticketImportReferences.ts` | Finds or creates what a row names |
+| `packages/tickets/src/lib/recordsImport/ticketImportMessages.ts` | The message for each error, with its key |
+| `packages/tickets/src/lib/recordsImport/ticketRecordsImport.ts` | The definition below |
 | `packages/tickets/package.json` | An export for `./lib/recordsImport/*` |
 | `packages/jobs/src/lib/migrations/recordsImport/recordTypes.ts` | One import and one list entry |
-| The tickets import dialog and its actions | Start the import, show its progress, and drop the in-request write. See below |
-| `server/public/locales/*/msp/tickets.json` | The row messages the importer stores |
-| `server/src/test/integration/recordsImport/ticketsRecordsImport.integration.test.ts` | New, and listed in `scripts/lib/citus-runtime-inventory.mjs` |
+| `packages/tickets/src/components/TicketImportDialog.tsx` | Starts the import and shows its progress |
+| `server/public/locales/*/features/tickets.json` | The row messages the importer stores |
+| `server/src/test/integration/recordsImport/ticketsRecordsImport.integration.test.ts` | Listed in `scripts/lib/citus-runtime-inventory.mjs` |
 
 ```ts
 export const ticketRecordsImport: RecordsImportDefinition = {
   recordType: 'tickets',
   resource: 'ticket',
   targetEntityType: 'tickets',
-  fields: TICKET_IMPORT_FIELDS,
-  parseOptions: (raw) => ticketImportOptionsSchema.parse(raw), // the default board
-  createImporter: createTicketRowImporter,
+  fields: TICKET_RECORDS_IMPORT_FIELDS,
+  parseOptions: parseTicketImportOptions, // the board, and the names to create
+  createImporter: async (_knex, _tenant, options) => createTicketRowImporter(parseTicketImportOptions(options)),
   describeRecords: describeVisibleTickets,
 };
 ```
 
-```ts
-export async function createTicketRowImporter(knex: Knex, tenant: string, options: Record<string, unknown>) {
-  return {
-    async importRow(context: RecordsImportRowContext, values: Record<string, unknown>) {
-      const access = await createRowAccess(context);
-      // The access rule: a client the user cannot see refuses the row, and a missing one gets the same answer.
-      if (!await access.scope.permits('client', String(values.client_id))) refuseRow();
-      // Tickets have no natural key, so every row creates one.
-      const ticket = await createTicketFromRow(context, values, options);
-      return { outcome: 'created', message: TICKET_CREATED, recordId: ticket.ticket_id };
-    },
-    describeError: describeTicketRowError,
-  };
-}
-```
-
-In the dialog, these replace the in-request write:
+In the dialog, these replace a write inside the request:
 
 ```tsx
-const run = useRecordsImport('tickets', { isOpen, onFinished: refreshList });
+const run = useRecordsImport('tickets', { isOpen, onFinished: onImportComplete });
 
 // On Start: the cleaned rows, numbered as in the user's file, and the choices for the whole file.
-const started = await run.start(serializeRecordsImportFile(TICKET_IMPORT_FIELDS, rows, rowNumbers), file.name, 'skip', { boardId });
+const started = await run.start(
+  serializeRecordsImportFile(TICKET_RECORDS_IMPORT_FIELDS, rows, rowNumbers), file.name, 'skip', { boardId, create },
+);
 // Back to the dialog's first step, which "Import another file" shows again. A refused start stays on the preview.
 if (started) resetSteps();
 
@@ -147,14 +137,49 @@ if (started) resetSteps();
 <Input type="file" disabled={!run.ready} onChange={handleFileUpload} />
 
 // Instead of the dialog's own steps, for as long as `run.shown` is true. The footer works the same way.
-<RecordsImportProgress idPrefix="tickets" run={run} name={{ label: t('table.title'), field: 'title' }} />
+<RecordsImportProgress idPrefix="tickets" run={run} name={{ label: t('fields.title'), field: 'title' }} />
 ```
 
 `name` and `detail` give the two record columns of the results their label, and the field of the file to show for a row that
-was not saved. The upload, the actions and the view need no change.
+was not saved. The upload, the actions and the view need no change. `onFinished` is also called when the dialog opens on an
+import that has already ended, so it may refresh the list but must not close the dialog.
 
-Two decisions are left to that card. Creating statuses, priorities or categories from the file needs its own permission and
-should happen once, before the rows. And a ticket import that is started twice creates the tickets twice, as it does today.
+Three things about tickets that another type may share:
 
-Project tasks and opening stock balances follow the same list of files. Nothing under
-`packages/jobs/src/lib/migrations` changes except `recordTypes.ts`.
+- **Records that rows have in common.** A row may name a status, priority or category that does not exist yet. The names the
+  user confirmed are in the options, at most 200 of each. The first row that needs one creates it, inside its own transaction
+  and under an advisory lock, after a check of the user's permission at that moment. Later rows, and later files, find it by
+  name. So a stopped import leaves nothing unused behind, and a failed row leaves nothing at all. Names are looked up for every
+  row: an id kept in memory could be one that was rolled back.
+- **No natural key.** Every row creates a ticket, also when the same file is imported again. The dialog asks for a
+  confirmation when the file has the name and the number of tickets of the user's last import. The engine itself never repeats a
+  row of one import.
+- **Rows the user leaves out.** Rows of a skipped client and invalid rows are not sent. The shared summary calls skipped rows
+  "already existed", which would be wrong for them.
+
+### Second example: project tasks
+
+The files have the same names, in `packages/projects/src/lib/recordsImport`, and the dialog is
+`packages/projects/src/components/PhaseTaskImportDialog.tsx`. What differs from tickets:
+
+- **The parent record is an option.** Every task of a file goes to one project, so `projectId` is in the options and not in a
+  column. `parseOptions` checks only its form. The row importer checks the project for every row, before it writes anything: a
+  missing project, a missing permission and a project outside the user's access all end in `refuseRow()`.
+- **`importAction: 'update'`.** Adding tasks takes the right to change the project, as it does on the project's screen. The
+  start of the import, the check before every batch and the upload route all read it.
+- **One import per person and record type.** A user cannot import into two projects at once. When the import that
+  `useRecordsImport` finds belongs to another project, the dialog says so and links to that project. If that import has
+  ended, the dialog dismisses it, and it stays available as the previous import.
+- **An option that decides what a row publishes.** `PROJECT_TASK_CREATED` is always published after the row commits.
+  `PROJECT_TASK_ASSIGNED` is published only with `notifyAssignees`, because it sends an email and a notification for each task and
+  starts workflows and webhooks. The default is one constant that the dialog and the options parser share.
+- **Shared parsing.** `projectTaskImportRows.ts` has no server imports. The preview and the importer read dates and hours with
+  the same functions, and the file carries them as they were typed.
+- **Phases and statuses** are created like the statuses of a tickets import: confirmed in the dialog, capped, and written by the
+  first row that needs them. A status is looked up among the columns of its phase, which are the phase's own if it has any.
+
+The import writes tasks with `ProjectTaskModel`, so that model has to load in the Temporal worker. The functions it needs from
+the project model are in `packages/projects/src/models/projectStructure.ts`, which imports no server action.
+`verify-migration-build.mjs` fails the worker build if that changes.
+
+Opening stock balances follow the same list of files.

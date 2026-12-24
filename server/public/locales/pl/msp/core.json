@@ -276,8 +276,10 @@
       "dashboard": "Panel",
       "home": "Strona główna"
     },
-    "tenantBadge": {
-      "ariaLabel": "Aktywny tenant {{tenant}}"
+    "tenantId": {
+      "label": "Identyfikator organizacji",
+      "copyAriaLabel": "Kopiuj identyfikator organizacji",
+      "copied": "Skopiowano"
     },
     "themeToggle": {
       "ariaLabel": "Przelacz motyw",

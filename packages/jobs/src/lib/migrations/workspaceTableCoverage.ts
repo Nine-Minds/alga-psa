@@ -78,6 +78,8 @@ export const UNCARRIED_DETAILS: Partial<Record<AmpEntityType, { table: string; d
   time_change_requests: { table: 'time_entry_change_requests', details: { additional_fields: ['handled_by'] } },
   availability: { table: 'availability_settings', details: { settings: [
     'config_json', 'allow_without_contract', 'max_appointments_per_day', 'advance_booking_days', 'service_id', 'minimum_notice_hours'] } },
+  // Copy recipients are declared as records; this is the switch that turns them off for one profile.
+  billing_profiles: { table: 'client_billing_profiles', details: { settings: ['no_invoice_copies'] } },
   // Opportunities stay at the source, and so does a quote's link to one.
   quotes: { table: 'quotes', details: { opportunity: ['opportunity_id'] } },
   // Check-outs, loans and the custody of an asset stay at the source; what they did to the stock travels.

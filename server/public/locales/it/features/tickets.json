@@ -1,17 +1,11 @@
 {
   "importDialog": {
-    "errorCount_one": "{{count}} errore:",
-    "errorCount_other": "{{count}} errori:",
-    "warningCount_one": "{{count}} avviso:",
-    "warningCount_other": "{{count}} avvisi:",
     "unmatchedPriorities_one": "{{count}} priorità",
     "unmatchedPriorities_other": "{{count}} priorità",
     "unmatchedStatuses_one": "{{count}} stato",
     "unmatchedStatuses_other": "{{count}} stati",
     "unmatchedCategories_one": "{{count}} categoria",
     "unmatchedCategories_other": "{{count}} categorie",
-    "skippedCount_one": "{{count}} ticket è stato saltato.",
-    "skippedCount_other": "{{count}} ticket sono stati saltati.",
     "importTickets_one": "Importa {{count}} ticket",
     "importTickets_other": "Importa {{count}} ticket",
     "unmatchedClients_one": "{{count}} cliente",
@@ -30,20 +24,12 @@
     "ticketCount_other": "({{count}} ticket)",
     "skipDropped_one": "Salta ({{count}} ticket scartato)",
     "skipDropped_other": "Salta ({{count}} ticket scartati)",
-    "createdSuccess_one": "{{count}} ticket creato con successo.",
-    "createdSuccess_other": "{{count}} ticket creati con successo.",
     "rowLimitExceeded": "Limite righe superato:",
     "rowLimitDescription": "Il CSV ha {{original}} righe, ma verranno importate solo le prime {{kept}}. Dividi il file in batch più piccoli per le righe rimanenti.",
-    "createdSuccess_few": "{{count}} ticket creati con successo.",
-    "createdSuccess_many": "{{count}} ticket creati con successo.",
-    "errorCount_few": "{{count}} errori:",
-    "errorCount_many": "{{count}} errori:",
     "importTickets_few": "Importa {{count}} ticket",
     "importTickets_many": "Importa {{count}} ticket",
     "skipDropped_few": "Salta ({{count}} ticket scartati)",
     "skipDropped_many": "Salta ({{count}} ticket scartati)",
-    "skippedCount_few": "{{count}} ticket sono stati saltati.",
-    "skippedCount_many": "{{count}} ticket sono stati saltati.",
     "ticketCount_few": "({{count}} ticket)",
     "ticketCount_many": "({{count}} ticket)",
     "unmatchedAgents_few": "{{count}} agenti",
@@ -64,15 +50,13 @@
     "unmatchedTeams_many": "{{count}} team",
     "unmatchedValuesIntro_few": "{{count}} valori del CSV non sono stati associati automaticamente.",
     "unmatchedValuesIntro_many": "{{count}} valori del CSV non sono stati associati automaticamente.",
-    "warningCount_few": "{{count}} avvisi:",
-    "warningCount_many": "{{count}} avvisi:",
     "title": "Importa ticket",
     "errors": {
       "readCsv": "Errore durante la lettura del file CSV",
       "selectDefaultBoard": "Seleziona una bacheca predefinita",
       "requiredFieldNotMapped": "Il campo obbligatorio \"{{field}}\" non è associato",
       "processCsv": "Errore durante l'elaborazione dei dati CSV",
-      "importTickets": "Errore durante l'importazione dei ticket"
+      "rowTooLarge": "Questa riga è troppo lunga per essere importata. Accorcia la descrizione."
     },
     "unnamedBoard": "Bacheca senza nome",
     "boardOptionDefault": "{{board}} (predefinita)",
@@ -181,20 +165,14 @@
           "ymdDot": "Anno.mese.giorno",
           "dmyDot": "Giorno.mese.anno"
         }
-      }
+      },
+      "createNotPermitted": "Nessuna autorizzazione a creare",
+      "tooManyNewNames": "Un file può creare al massimo {{max}} nuovi stati, {{max}} nuove priorità e {{max}} nuove categorie. Associane alcuni a valori esistenti o verifica che siano associate le colonne giuste."
     },
-    "importing": {
-      "title": "Importazione dei ticket in corso...",
-      "help": "Le importazioni di grandi dimensioni potrebbero richiedere del tempo."
-    },
-    "complete": {
-      "heading": "Importazione completata",
-      "ticketNumbers": "Numeri dei ticket:",
-      "andMore": "... e altri {{count}}",
-      "failedHeading": "Importazione non riuscita",
-      "noneCreated": "Non è stato creato alcun ticket.",
-      "allSkipped_one": "{{count}} ticket è stato saltato a causa di errori.",
-      "allSkipped_other": "Tutti i {{count}} ticket sono stati saltati a causa di errori."
+    "rowCreated": "Ticket {{number}} creato",
+    "repeatedFile": {
+      "title": "Questo sembra l'ultimo file che hai importato",
+      "help": "Ha lo stesso nome e lo stesso numero di ticket. Confermo di aver compreso che ogni ticket verrà creato di nuovo."
     }
   },
   "title": "Ticket di supporto",
@@ -1948,16 +1926,28 @@
     },
     "import": {
       "saveRowFailed": "Impossibile salvare questa riga di importazione. Controlla i campi obbligatori e i riferimenti associati.",
-      "teamLeadMissingRow": "Riga {{row}}: il team \"{{team}}\" non ha un responsabile",
-      "rowCreateFailed": "Riga {{row}}: impossibile creare il ticket \"{{title}}\": {{reason}}",
       "invalidValue": "Uno dei valori del ticket importati non è valido. Aggiornare i dati di riferimento e riprovare.",
       "conflict": "Un record di importazione ticket è in conflitto con un record esistente. Controllare clienti, contatti, stati, priorità, categorie o tag duplicati.",
       "referenceMissing": "Un cliente, contatto, bacheca, stato, priorità, categoria, team o utente di riferimento non è stato trovato. Aggiornare i dati di riferimento e riprovare.",
-      "missingValue": "Manca un valore di importazione obbligatorio.",
       "missingValueNamed": "Manca un valore di importazione obbligatorio: {{field}}.",
       "invalidForField": "Uno dei valori importati non è valido per questo campo.",
-      "boardFieldRow": "Riga {{row}}: impossibile importare «{{title}}» — {{reason}}",
-      "noBoardPriorityRow": "Riga {{row}}: impossibile importare «{{title}}» — nessuna priorità corrisponde alla bacheca di destinazione"
+      "titleMissing": "Il titolo è obbligatorio",
+      "clientMissing": "L'azienda è obbligatoria",
+      "clientAmbiguous": "Più clienti si chiamano {{name}} con maiuscole e minuscole diverse",
+      "clientInactive": "Il cliente {{name}} è inattivo. Riattivalo oppure associa queste righe a un altro cliente.",
+      "clientMerged": "Il cliente {{name}} è stato unito a {{target}}, quindi il ticket è stato registrato sotto {{target}}.",
+      "contactCleared": "Il contatto appartiene a un altro cliente, quindi il ticket è stato importato senza contatto.",
+      "statusNotOnBoard": "Lo stato selezionato non appartiene alla bacheca di questa importazione",
+      "noStatuses": "La bacheca di questa importazione non ha stati per i ticket. Aggiungine prima uno alla bacheca.",
+      "noClosedStatus": "Questo ticket è chiuso, ma la bacheca di questa importazione non ha uno stato chiuso. Aggiungine uno alla bacheca o scegli un'altra bacheca.",
+      "noBoardPriority": "Nessuna priorità corrisponde alla bacheca di questa importazione",
+      "teamLeadMissing": "Il team «{{team}}» non ha un responsabile",
+      "nameNotConfirmed": "«{{name}}» non esiste e la sua creazione non è stata confermata",
+      "createNotPermitted": "Non hai l'autorizzazione per creare «{{name}}». La riga non è stata importata.",
+      "priorityOnItilBoard": "La priorità «{{name}}» non può essere creata in una bacheca che usa le priorità ITIL",
+      "categoryOnItilBoard": "La categoria «{{name}}» non può essere creata in una bacheca che usa le categorie ITIL standard",
+      "closedBeforeEntered": "La data di chiusura precede la data di creazione.",
+      "dateInFuture": "La data di creazione o la data di chiusura è nel futuro."
     },
     "checklist": {
       "invalidReference": "L’elemento della lista di controllo, il modello o la regola selezionati non sono validi. Aggiornare la pagina e riprovare.",

@@ -135,9 +135,13 @@ describe('project authorization kernel contracts', () => {
     expect(projectReadAuthorizationSource).toContain("resource: { type: 'project', action, id: projectId },");
     expect(sharedAuthorizationSource).toContain("throw new Error('Permission denied: Cannot read project');");
 
-    expect(importActionsSource).toContain("import { assertProjectMutationAllowed, assertProjectReadAllowed } from '../lib/projectReadAuthorization';");
-    expect(importActionsSource).toContain('export const importPhasesAndTasks = withAuth(async (');
-    expect(importActionsSource).toContain("const project = await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update');");
+    expect(importActionsSource).toContain("import { assertProjectReadAllowed } from '../lib/projectReadAuthorization';");
+    // The import runs in the background worker, where every row asks again.
+    const rowImporterSource = readSource('../lib/recordsImport/projectTaskRowImporter.ts');
+    const importReferencesSource = readSource('../lib/recordsImport/projectTaskImportReferences.ts');
+    expect(rowImporterSource).toContain('const project = await writableProject(context, options.projectId);');
+    expect(importReferencesSource).toContain("for (const action of ['read', 'update'] as const) {");
+    expect(importReferencesSource).toContain('const permits = await createProjectReadAuthorizer(trx, tenant, user, action);');
     expect(importActionsSource).toContain('export const getImportReferenceData = withAuth(async (');
     expect(importActionsSource).toContain('await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId);');
 

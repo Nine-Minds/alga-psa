@@ -15,7 +15,9 @@ import {
   updateClientLocationSchema,
   clientMergePreviewRequestSchema,
   clientMergeRequestSchema,
-  setBillingProfileContactsSchema
+  setBillingProfileContactsSchema,
+  setBillingProfileInvoiceCopyRecipientsSchema,
+  setInvoiceCopyRecipientsSchema
 } from '../schemas/client';
 import { contactFilterSchema } from '../schemas/contact';
 import { 
@@ -534,6 +536,98 @@ export class ApiClientController extends ApiBaseController {
             apiRequest.context!
           );
           return createSuccessResponse(contacts);
+        });
+      } catch (error) {
+        return handleApiError(error);
+      }
+    };
+  }
+
+  getInvoiceCopyRecipients() {
+    return async (req: NextRequest): Promise<NextResponse> => {
+      try {
+        const apiRequest = await this.authenticate(req) as AuthenticatedApiRequest;
+
+        return await runWithTenant(apiRequest.context.tenant, async () => {
+          await this.checkPermission(apiRequest, this.options.permissions?.read || 'read');
+          const clientId = this.uuidSegmentAfter(req, 'clients', 'client');
+          if (!clientId) {
+            throw new NotFoundError('Client not found');
+          }
+          const list = await this.clientService.getInvoiceCopyRecipients(
+            clientId, apiRequest.context!
+          );
+          return createSuccessResponse(list);
+        });
+      } catch (error) {
+        return handleApiError(error);
+      }
+    };
+  }
+
+  setInvoiceCopyRecipients() {
+    return async (req: NextRequest): Promise<NextResponse> => {
+      try {
+        const apiRequest = await this.authenticate(req) as AuthenticatedApiRequest;
+
+        return await runWithTenant(apiRequest.context.tenant, async () => {
+          await this.checkPermission(apiRequest, this.options.permissions?.update || 'update');
+          const clientId = this.uuidSegmentAfter(req, 'clients', 'client');
+          if (!clientId) {
+            throw new NotFoundError('Client not found');
+          }
+          const body = await this.parseBody(req, setInvoiceCopyRecipientsSchema);
+          const list = await this.clientService.setInvoiceCopyRecipients(
+            clientId, body.recipients, apiRequest.context!
+          );
+          return createSuccessResponse(list);
+        });
+      } catch (error) {
+        return handleApiError(error);
+      }
+    };
+  }
+
+  getBillingProfileInvoiceCopyRecipients() {
+    return async (req: NextRequest): Promise<NextResponse> => {
+      try {
+        const apiRequest = await this.authenticate(req) as AuthenticatedApiRequest;
+
+        return await runWithTenant(apiRequest.context.tenant, async () => {
+          await this.checkPermission(apiRequest, this.options.permissions?.read || 'read');
+          const clientId = this.uuidSegmentAfter(req, 'clients', 'client');
+          const profileId = this.uuidSegmentAfter(req, 'billing-profiles', 'billing profile');
+          if (!clientId || !profileId) {
+            throw new NotFoundError('Billing profile not found for this client');
+          }
+          const list = await this.clientService.getBillingProfileInvoiceCopyRecipients(
+            clientId, profileId, apiRequest.context!
+          );
+          return createSuccessResponse(list);
+        });
+      } catch (error) {
+        return handleApiError(error);
+      }
+    };
+  }
+
+  setBillingProfileInvoiceCopyRecipients() {
+    return async (req: NextRequest): Promise<NextResponse> => {
+      try {
+        const apiRequest = await this.authenticate(req) as AuthenticatedApiRequest;
+
+        return await runWithTenant(apiRequest.context.tenant, async () => {
+          await this.checkPermission(apiRequest, this.options.permissions?.update || 'update');
+          const clientId = this.uuidSegmentAfter(req, 'clients', 'client');
+          const profileId = this.uuidSegmentAfter(req, 'billing-profiles', 'billing profile');
+          if (!clientId || !profileId) {
+            throw new NotFoundError('Billing profile not found for this client');
+          }
+          const body = await this.parseBody(req, setBillingProfileInvoiceCopyRecipientsSchema);
+          const list = await this.clientService.setBillingProfileInvoiceCopyRecipients(
+            clientId, profileId, body, apiRequest.context!
+          );
+          return createSuccessResponse(list);
         });
       } catch (error) {
         return handleApiError(error);

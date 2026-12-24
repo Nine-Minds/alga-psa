@@ -76,6 +76,7 @@
       "@alga-psa/search/*": ["../../packages/search/src/*"],
       "@alga-psa/tickets": ["../../packages/tickets/src/index.ts"],
       "@alga-psa/tickets/*": ["../../packages/tickets/src/*"],
+      "@alga-psa/projects/*": ["../../packages/projects/src/*"],
       "@alga-psa/scheduling": ["../../packages/scheduling/src/index.ts"],
       "@alga-psa/scheduling/*": ["../../packages/scheduling/src/*"],
       "@alga-psa/analytics": ["../../packages/analytics/src/index.ts"],

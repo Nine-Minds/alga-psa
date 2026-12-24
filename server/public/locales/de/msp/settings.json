@@ -2762,7 +2762,7 @@
         "canned_responses": "Textbausteine",
         "surveys": "Umfragen und Antworten",
         "service_requests": "Serviceanfrageformulare und Einreichungen",
-        "client_relationships": "Kontaktstandorte, Kundenportfolios und Kundenaliasnamen",
+        "client_relationships": "Kontaktstandorte, Empfänger von Rechnungskopien, Kundenportfolios und Kundenaliasnamen",
         "portal_content": "Sichtbarkeitsgruppen und Hinweise im Kundenportal",
         "asset_tracking": "Asset-Zuweisungen, Ausleihen, Gruppen und Prüfungen",
         "software_licenses": "Softwarelizenzen",

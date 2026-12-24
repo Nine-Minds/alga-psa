@@ -108,7 +108,9 @@ describe('client billing actions', () => {
       metadata: expect.objectContaining({ invoice_count: 1 }),
     }));
     const payload = enqueueImmediateJobMock.mock.calls[0][1] as Record<string, unknown>;
-    expect(Object.keys(payload).sort()).toEqual(['invoiceIds', 'metadata', 'steps', 'tenantId', 'user_id']);
+    expect(Object.keys(payload).sort()).toEqual(['includeCopies', 'invoiceIds', 'metadata', 'steps', 'tenantId', 'user_id']);
+    // Only the main recipient: a portal user asking again must not mail the client's accountant.
+    expect(payload.includeCopies).toBe(false);
     expect(payload.steps).toEqual([
       {
         stepName: 'PDF Generation for Invoice invoice-1',
