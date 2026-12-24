@@ -78,8 +78,8 @@ export function cadenceLabel(frequency: string | undefined, interval: number | u
     try {
       const rule = parseCustomRecurrence(scheduleConfig);
       const base = count === 1
-        ? t('maintenanceCommandCenter.cadence.everyUnit', { defaultValue: 'Every {{unit}}', unit: rule.unit.slice(0, -1) })
-        : t('maintenanceCommandCenter.cadence.everyCountUnit', { defaultValue: 'Every {{count}} {{unit}}', count, unit: rule.unit })
+        ? t('maintenanceCommandCenter.cadence.everyUnit', { defaultValue: 'Every {{unit}}', unit: t(`maintenanceSchedulesTab.frequency.customUnits.${rule.unit}`, { count, defaultValue: rule.unit.slice(0, -1) }) })
+        : t('maintenanceCommandCenter.cadence.everyCountUnit', { defaultValue: 'Every {{count}} {{unit}}', count, unit: t(`maintenanceSchedulesTab.frequency.customUnits.${rule.unit}`, { count, defaultValue: rule.unit }) })
       if (rule.weekdays) return t('maintenanceCommandCenter.cadence.onDays', { defaultValue: '{{base}} on {{days}}', base, days: [...rule.weekdays].sort((a, b) => a - b).map((day) => weekdayName(day, t)).join(', ') });
       if (rule.days_of_month) return t('maintenanceCommandCenter.cadence.onDatesOfMonth', { defaultValue: '{{base}} on the {{dates}}', base, dates: [...rule.days_of_month].sort((a, b) => a - b).map(ordinal).join(', ') });
       return base;
@@ -90,7 +90,7 @@ export function cadenceLabel(frequency: string | undefined, interval: number | u
   const nouns = FREQUENCY_NOUNS[frequency];
   if (!nouns) return t('maintenanceCommandCenter.cadence.customSchedule', { defaultValue: 'Custom schedule' });
   if (count === 1) return t(`maintenanceCommandCenter.cadence.frequency.${frequency}`, { defaultValue: frequency.charAt(0).toUpperCase() + frequency.slice(1) });
-  return t('maintenanceCommandCenter.cadence.everyCountUnit', { defaultValue: 'Every {{count}} {{unit}}', count, unit: nouns[1] });
+  return t('maintenanceCommandCenter.cadence.everyCountUnit', { defaultValue: 'Every {{count}} {{unit}}', count, unit: t(`maintenanceSchedulesTab.frequency.units.${frequency}`, { count, defaultValue: nouns[1] }) });
 }
 
 function dueDaysDelta(occurrence: AssetMaintenanceOccurrence): number | null {
