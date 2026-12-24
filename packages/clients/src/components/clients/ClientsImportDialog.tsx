@@ -612,7 +612,12 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
               </div>
               <div className="mt-6 text-xs text-gray-500">
                 <p>{t('clientsImportDialog.requiredHelp', { defaultValue: '* Required fields must be mapped for import to proceed' })}</p>
-                <p className="mt-1">Note: is_inactive should be 'true' or 'false' (case-insensitive)</p>
+                <p className="mt-1">
+                  {t('clientsImportDialog.note', { defaultValue: 'Note:' })}{' '}
+                  {t('clientsImportDialog.isInactiveNote', {
+                    defaultValue: "is_inactive should be 'true' or 'false' (case-insensitive)",
+                  })}
+                </p>
               </div>
               {fullCSVData && fullCSVData.length > 100 && (
                 <Alert variant="warning" className="mt-4">
