@@ -288,7 +288,9 @@ export function EntraDiagnosticsDialog({
         } while (continuation);
       } catch (e: any) {
         if (runTokenRef.current === token) {
-          setClientError(e?.message || 'Client diagnostics failed');
+          setClientError(e?.message || t('integrations.entra.diagnostics.errors.clientFailed', {
+            defaultValue: 'Client diagnostics failed',
+          }));
           setClientResults([...accumulated]);
         }
       } finally {

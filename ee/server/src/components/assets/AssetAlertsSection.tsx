@@ -14,7 +14,8 @@ import type { Asset } from '@/interfaces/asset.interfaces';
 import type { RmmAlert } from '../../interfaces/rmm.interfaces';
 import { getAssetAlerts, acknowledgeRmmAlert, createTicketFromRmmAlert } from '../../lib/actions/integrations/ninjaoneActions';
 import { toast } from 'react-hot-toast';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import type { TFunction } from 'i18next';
 
 interface AssetAlertsSectionProps {
   asset: Asset;
@@ -24,7 +25,7 @@ interface AssetAlertsSectionProps {
 /**
  * Format relative time from ISO string
  */
-function formatRelativeTime(isoString: string): string {
+function formatRelativeTime(isoString: string, t: TFunction, formatDate: (date: Date) => string): string {
   const date = new Date(isoString);
   const now = new Date();
   const diffMs = now.getTime() - date.getTime();
@@ -33,15 +34,15 @@ function formatRelativeTime(isoString: string): string {
   const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
 
   if (diffMinutes < 1) {
-    return 'Just now';
+    return t('rmmStatusIndicator.relative.justNow', { defaultValue: 'Just now' });
   } else if (diffMinutes < 60) {
-    return `${diffMinutes}m ago`;
+    return t('rmmStatusIndicator.relative.minutesAgo', { count: diffMinutes, defaultValue: '{{count}}m ago' });
   } else if (diffHours < 24) {
-    return `${diffHours}h ago`;
+    return t('rmmStatusIndicator.relative.hoursAgo', { count: diffHours, defaultValue: '{{count}}h ago' });
   } else if (diffDays < 7) {
-    return `${diffDays}d ago`;
+    return t('rmmStatusIndicator.relative.daysAgo', { count: diffDays, defaultValue: '{{count}}d ago' });
   } else {
-    return date.toLocaleDateString();
+    return formatDate(date);
   }
 }
 
@@ -68,6 +69,7 @@ function getSeverityClasses(severity: string): string {
  */
 export function AssetAlertsSection({ asset, className = '' }: AssetAlertsSectionProps) {
   const { t } = useTranslation('msp/assets');
+  const { formatDate } = useFormatters();
   const [alerts, setAlerts] = useState<RmmAlert[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isExpanded, setIsExpanded] = useState(true);
@@ -198,12 +200,12 @@ export function AssetAlertsSection({ asset, className = '' }: AssetAlertsSection
           {isLoading && alerts.length === 0 ? (
             <div className="p-4 text-center text-gray-500">
               <RefreshCw className="h-5 w-5 animate-spin mx-auto mb-2" />
-              Loading alerts...
+              {t('alerts.loading', { defaultValue: 'Loading alerts...' })}
             </div>
           ) : !hasAlerts ? (
             <div className="p-4 text-center text-gray-500">
               <Check className="h-5 w-5 mx-auto mb-2 text-green-500" />
-              No active alerts
+              {t('alerts.empty', { defaultValue: 'No active alerts' })}
             </div>
           ) : (
             <div className="divide-y divide-gray-100">
@@ -217,13 +219,13 @@ export function AssetAlertsSection({ asset, className = '' }: AssetAlertsSection
                         </span>
                         {alert.status === 'acknowledged' && (
                           <span className="inline-flex items-center px-2 py-0.5 text-xs font-medium rounded bg-gray-100 text-gray-600">
-                            Acknowledged
+                            {t('alerts.acknowledged', { defaultValue: 'Acknowledged' })}
                           </span>
                         )}
                         {alert.ticket_id && (
                           <span className="chip-primary inline-flex items-center px-2 py-0.5 text-xs font-medium rounded">
                             <Ticket className="h-3 w-3 mr-1" />
-                            Ticket created
+                            {t('alerts.ticketCreated', { defaultValue: 'Ticket created' })}
                           </span>
                         )}
                       </div>
@@ -236,7 +238,7 @@ export function AssetAlertsSection({ asset, className = '' }: AssetAlertsSection
                         </p>
                       )}
                       <p className="text-xs text-gray-400 mt-1">
-                        {formatRelativeTime(alert.triggered_at)}
+                        {formatRelativeTime(alert.triggered_at, t, formatDate)}
                       </p>
                     </div>
                     <div className="flex items-center gap-1">

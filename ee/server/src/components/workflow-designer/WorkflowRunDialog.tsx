@@ -400,13 +400,14 @@ const normalizeSchemaType = (schema?: JsonSchema): string | undefined => {
   return schema.type;
 };
 
-const WORKFLOW_RUN_DIALOG_PICKER_FALLBACKS: Record<string, { resource: string; fixedValueHint?: string }> = {
-  ticketid: { resource: 'ticket', fixedValueHint: 'Search tickets by number or title' },
-  actorcontactid: { resource: 'contact', fixedValueHint: 'Select contact' },
-  contactid: { resource: 'contact', fixedValueHint: 'Select contact' },
-  createdbyuserid: { resource: 'user', fixedValueHint: 'Select user' },
-  actoruserid: { resource: 'user', fixedValueHint: 'Select user' },
-  clientid: { resource: 'client', fixedValueHint: 'Select client' },
+// No hint text here: each picker has a translated placeholder of its own.
+const WORKFLOW_RUN_DIALOG_PICKER_FALLBACKS: Record<string, { resource: string }> = {
+  ticketid: { resource: 'ticket' },
+  actorcontactid: { resource: 'contact' },
+  contactid: { resource: 'contact' },
+  createdbyuserid: { resource: 'user' },
+  actoruserid: { resource: 'user' },
+  clientid: { resource: 'client' },
 };
 
 const resolveConcreteFieldSchema = (schema: JsonSchema, root: JsonSchema): JsonSchema => {
@@ -476,7 +477,6 @@ const resolveRunDialogPickerField = (
     nullable: Array.isArray(schema.type) ? schema.type.includes('null') : false,
     editor: {
       kind: 'picker',
-      fixedValueHint: fallback.fixedValueHint,
       picker: {
         resource: fallback.resource,
       },

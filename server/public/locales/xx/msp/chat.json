@@ -104,7 +104,12 @@
       "autoApprovalEnabled": "⟦Ȧŭŧȯ-ȧƥƥřȯṽȧŀ ḗƞȧƀŀḗḓ ƒȯř {{method}} řḗʠŭḗşŧş.⟧",
       "reviewAndApprove": "⟦Řḗṽīḗẇ ȧƞḓ ȧƥƥřȯṽḗ ẇħḗƞ ẏȯŭ ȧřḗ řḗȧḓẏ.⟧",
       "completedNoDetails": "⟦Ŧħḗ ȧƈŧīȯƞ ƈȯḿƥŀḗŧḗḓ ẇīŧħȯŭŧ ȧḓḓīŧīȯƞȧŀ ḓḗŧȧīŀş.⟧",
-      "emDash": "⟦—⟧"
+      "emDash": "⟦—⟧",
+      "bundleTitle_one": "⟦Řȧƞ {{count}} řḗȧḓ-ȯƞŀẏ ƈȧŀŀ⟧",
+      "bundleTitle_other": "⟦Řȧƞ {{count}} řḗȧḓ-ȯƞŀẏ ƈȧŀŀş⟧",
+      "bundleSummary_one": "⟦{{count}} şḗȧřƈħ/ȦƤĪ ƈȧŀŀ⟧",
+      "bundleSummary_other": "⟦{{count}} şḗȧřƈħḗş/ȦƤĪ ƈȧŀŀş⟧",
+      "bundlePreview": "⟦Ȧŀɠȧ ȧŭŧȯḿȧŧīƈȧŀŀẏ ɠȧŧħḗřḗḓ řḗȧḓ-ȯƞŀẏ ƈȯƞŧḗẋŧ. Ḗẋƥȧƞḓ ŧȯ īƞşƥḗƈŧ ḗȧƈħ ƈȧŀŀ.⟧"
     },
     "continuation": {
       "badge": "⟦ƇȮȠŦĪȠŬḖ⟧",
@@ -154,7 +159,16 @@
     "bundleMore": "⟦+{{remaining}} ḿȯřḗ⟧"
   },
   "mention": {
-    "noResultsFound": "⟦Ƞȯ řḗşŭŀŧş ƒȯŭƞḓ⟧"
+    "noResultsFound": "⟦Ƞȯ řḗşŭŀŧş ƒȯŭƞḓ⟧",
+    "categories": {
+      "ticket": "⟦Ŧīƈķḗŧş⟧",
+      "client": "⟦Ƈŀīḗƞŧş⟧",
+      "contact": "⟦Ƈȯƞŧȧƈŧş⟧",
+      "project": "⟦Ƥřȯĵḗƈŧş⟧",
+      "asset": "⟦Ȧşşḗŧş⟧",
+      "user": "⟦Ŭşḗřş⟧"
+    },
+    "searching": "⟦Şḗȧřƈħīƞɠ…⟧"
   },
   "aiCredits": {
     "indicatorTooltip": "⟦{{credits}} ȦĪ ƈřḗḓīŧş řḗḿȧīƞīƞɠ⟧",

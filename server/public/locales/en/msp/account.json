@@ -128,7 +128,21 @@
     "downgrade": "Downgrade"
   },
   "addOns": {
-    "title": "Add-ons"
+    "title": "Add-ons",
+    "startCheckoutFailed": "Failed to start {{name}} checkout",
+    "cancelFailed": "Failed to cancel {{name}} add-on",
+    "enterprise": {
+      "description": "Activate Microsoft Entra sync for tenant discovery, client mapping, contact synchronization, field sync, and reconciliation workflows.",
+      "addTitle": "Add Enterprise",
+      "addBody": "Purchase the Enterprise add-on to activate Microsoft Entra sync for this tenant.",
+      "activeTitle": "Enterprise add-on active",
+      "activeBody": "Microsoft Entra sync is available for this tenant."
+    },
+    "checkoutTitle": "{{name}} checkout",
+    "checkoutBody": "Complete checkout to activate this add-on for your tenant.",
+    "cancelTitle": "Cancel {{name}} add-on?",
+    "cancelBody": "This will cancel the {{name}} add-on subscription for this tenant.",
+    "cancelAccessNote": "Access remains controlled by the active add-on row and may end when Stripe confirms cancellation."
   },
   "aiAssistant": {
     "statusActive": "Active",

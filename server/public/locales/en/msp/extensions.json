@@ -86,7 +86,8 @@
       "valuePlaceholder": "Enter secret value",
       "storedHint": "Stored secret present. Enter a new value to rotate."
     },
-    "selectOption": "Select an option"
+    "selectOption": "Select an option",
+    "generalCategory": "General"
   },
   "communityEdition": {
     "listUnavailable": "Extensions not available in this edition",
@@ -198,7 +199,9 @@
     "removeTitle": "Remove extension",
     "removeMessage": "Are you sure you want to remove this extension? This action cannot be undone.",
     "confirmRemove": "Remove",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "versionsLoadFailed": "Failed to load versions",
+    "loadDetailsFailed": "Failed to load extension details"
   },
   "detailsModal": {
     "description": "Description",
@@ -373,7 +376,8 @@
     "reprovisionFailed": "Failed to reprovision",
     "manifestReadFailed": "Failed to read manifest file",
     "invalidBundleExtension": "File must end with \".tar.zst\": {{filename}}",
-    "bundleTooLarge": "This bundle is {{size}}. The current limit is {{limit}} per bundle."
+    "bundleTooLarge": "This bundle is {{size}}. The current limit is {{limit}} per bundle.",
+    "loadSchedulesFailed": "Failed to load extension schedules"
   },
   "debug": {
     "scopeToOneInstall": "Scope to one install",

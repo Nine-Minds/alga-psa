@@ -253,7 +253,9 @@ export default function InstallerPanel() {
         }
       } catch (installErr: any) {
         setError({
-          error: installErr?.message ?? 'Extension finalized, but install did not complete',
+          error: installErr?.message ?? t('installer.installCompleteError', {
+            defaultValue: 'Extension finalized, but install did not complete',
+          }),
           code: installErr?.code,
           details: installErr?.details,
         });

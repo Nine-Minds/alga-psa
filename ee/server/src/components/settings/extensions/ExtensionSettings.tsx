@@ -223,7 +223,9 @@ export default function ExtensionSettings() {
           }
         } catch (scheduleErr) {
           console.warn('Failed to load extension schedules', scheduleErr);
-          setSchedulesError('Failed to load extension schedules');
+          setSchedulesError(t('messages.loadSchedulesFailed', {
+            defaultValue: 'Failed to load extension schedules',
+          }));
         } finally {
           setSchedulesLoading(false);
         }
@@ -250,7 +252,7 @@ export default function ExtensionSettings() {
       setSchedules(scheduleRows);
     } catch (e) {
       console.error('Failed to refresh schedules', e);
-      setSchedulesError('Failed to refresh schedules');
+      setSchedulesError(t('messages.refreshSchedulesFailed', { defaultValue: 'Failed to refresh schedules.' }));
       toast.error(t('messages.refreshSchedulesFailed'));
     } finally {
       setSchedulesLoading(false);
@@ -388,7 +390,9 @@ export default function ExtensionSettings() {
           toast.error(updateResult.message || t('messages.saveSettingsFailed'));
           return;
         }
-        configMessage = updateResult.message || 'Extension settings saved successfully.';
+        configMessage = updateResult.message || t('messages.settingsSaved', {
+          defaultValue: 'Extension settings saved successfully.',
+        });
       }
 
       const secretsPayload = secretDefinitions.reduce<Record<string, string>>((acc, definition) => {
@@ -683,7 +687,7 @@ export default function ExtensionSettings() {
                 <TabsList>
                   {categories.map((category) => (
                     <TabsTrigger key={category} value={category}>
-                      {category}
+                      {category === 'General' ? t('settings.generalCategory', { defaultValue: 'General' }) : category}
                     </TabsTrigger>
                   ))}
                 </TabsList>

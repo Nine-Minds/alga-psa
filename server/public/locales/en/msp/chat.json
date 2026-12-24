@@ -104,7 +104,12 @@
       "autoApprovalEnabled": "Auto-approval enabled for {{method}} requests.",
       "reviewAndApprove": "Review and approve when you are ready.",
       "completedNoDetails": "The action completed without additional details.",
-      "emDash": "—"
+      "emDash": "—",
+      "bundleTitle_one": "Ran {{count}} read-only call",
+      "bundleTitle_other": "Ran {{count}} read-only calls",
+      "bundleSummary_one": "{{count}} search/API call",
+      "bundleSummary_other": "{{count}} searches/API calls",
+      "bundlePreview": "Alga automatically gathered read-only context. Expand to inspect each call."
     },
     "continuation": {
       "badge": "CONTINUE",
@@ -154,7 +159,16 @@
     "bundleMore": "+{{remaining}} more"
   },
   "mention": {
-    "noResultsFound": "No results found"
+    "noResultsFound": "No results found",
+    "categories": {
+      "ticket": "Tickets",
+      "client": "Clients",
+      "contact": "Contacts",
+      "project": "Projects",
+      "asset": "Assets",
+      "user": "Users"
+    },
+    "searching": "Searching…"
   },
   "aiCredits": {
     "indicatorTooltip": "{{credits}} AI credits remaining",

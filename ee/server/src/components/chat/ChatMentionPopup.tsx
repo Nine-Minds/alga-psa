@@ -15,15 +15,6 @@ import {
 } from '../../lib/chat-actions/searchEntitiesForMention';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
-const typeLabels: Record<MentionableEntityType, string> = {
-  ticket: 'Tickets',
-  client: 'Clients',
-  contact: 'Contacts',
-  project: 'Projects',
-  asset: 'Assets',
-  user: 'Users',
-};
-
 const typeIcons: Record<MentionableEntityType, React.ElementType> = {
   ticket: Ticket,
   client: Building2,
@@ -56,6 +47,14 @@ interface ChatMentionPopupProps {
 export const ChatMentionPopup = forwardRef<ChatMentionPopupHandle, ChatMentionPopupProps>(
   function ChatMentionPopup({ query, onSelect, onDismiss, placement = 'above' }, ref) {
     const { t } = useTranslation('msp/chat');
+    const typeLabels: Record<MentionableEntityType, string> = {
+      ticket: t('mention.categories.ticket', { defaultValue: 'Tickets' }),
+      client: t('mention.categories.client', { defaultValue: 'Clients' }),
+      contact: t('mention.categories.contact', { defaultValue: 'Contacts' }),
+      project: t('mention.categories.project', { defaultValue: 'Projects' }),
+      asset: t('mention.categories.asset', { defaultValue: 'Assets' }),
+      user: t('mention.categories.user', { defaultValue: 'Users' }),
+    };
     const [results, setResults] = useState<MentionSearchResults>({});
     const [loading, setLoading] = useState(false);
     const [selectedIndex, setSelectedIndex] = useState(0);
@@ -206,7 +205,7 @@ export const ChatMentionPopup = forwardRef<ChatMentionPopupHandle, ChatMentionPo
         {loading && flatItems.length === 0 ? (
           <div className="chat-mention-popup__loading">
             <Loader2 size={16} className="chat-mention-popup__spinner" />
-            <span>Searching…</span>
+            <span>{t('mention.searching', { defaultValue: 'Searching…' })}</span>
           </div>
         ) : flatItems.length === 0 ? (
           <div className="chat-mention-popup__empty">{t('mention.noResultsFound')}</div>

@@ -728,7 +728,10 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
     try {
       const result = await purchaseAddOnAction(addOn);
       if (!result.success || !result.data) {
-        toastBillingError(result, `Failed to start ${ADD_ON_LABELS[addOn]} checkout`);
+        toastBillingError(result, t('addOns.startCheckoutFailed', {
+          name: ADD_ON_LABELS[addOn],
+          defaultValue: 'Failed to start {{name}} checkout',
+        }));
         return;
       }
 
@@ -738,7 +741,10 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
       setCheckoutAddOn(addOn);
     } catch (error) {
       console.error(`Error purchasing ${ADD_ON_LABELS[addOn]} add-on:`, error);
-      toast.error(`Failed to start ${ADD_ON_LABELS[addOn]} checkout`);
+      toast.error(t('addOns.startCheckoutFailed', {
+        name: ADD_ON_LABELS[addOn],
+        defaultValue: 'Failed to start {{name}} checkout',
+      }));
     } finally {
       setPurchasingAddOn(null);
     }
@@ -753,11 +759,17 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
         setCancelAddOnConfirm(null);
         await refreshTier();
       } else {
-        toast.error(result.error || `Failed to cancel ${ADD_ON_LABELS[addOn]} add-on`);
+        toast.error(result.error || t('addOns.cancelFailed', {
+          name: ADD_ON_LABELS[addOn],
+          defaultValue: 'Failed to cancel {{name}} add-on',
+        }));
       }
     } catch (error) {
       console.error(`Error cancelling ${ADD_ON_LABELS[addOn]} add-on:`, error);
-      toast.error(`Failed to cancel ${ADD_ON_LABELS[addOn]} add-on`);
+      toast.error(t('addOns.cancelFailed', {
+        name: ADD_ON_LABELS[addOn],
+        defaultValue: 'Failed to cancel {{name}} add-on',
+      }));
     } finally {
       setCancelingAddOn(null);
     }
@@ -796,11 +808,17 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
     },
     {
       addOn: ADD_ONS.ENTERPRISE,
-      description: 'Activate Microsoft Entra sync for tenant discovery, client mapping, contact synchronization, field sync, and reconciliation workflows.',
-      addTitle: 'Add Enterprise',
-      addBody: 'Purchase the Enterprise add-on to activate Microsoft Entra sync for this tenant.',
-      activeTitle: 'Enterprise add-on active',
-      activeBody: 'Microsoft Entra sync is available for this tenant.',
+      description: t('addOns.enterprise.description', {
+        defaultValue: 'Activate Microsoft Entra sync for tenant discovery, client mapping, contact synchronization, field sync, and reconciliation workflows.',
+      }),
+      addTitle: t('addOns.enterprise.addTitle', { defaultValue: 'Add Enterprise' }),
+      addBody: t('addOns.enterprise.addBody', {
+        defaultValue: 'Purchase the Enterprise add-on to activate Microsoft Entra sync for this tenant.',
+      }),
+      activeTitle: t('addOns.enterprise.activeTitle', { defaultValue: 'Enterprise add-on active' }),
+      activeBody: t('addOns.enterprise.activeBody', {
+        defaultValue: 'Microsoft Entra sync is available for this tenant.',
+      }),
     },
   ].filter((card) => card.addOn !== ADD_ONS.ENTERPRISE || hasAddOn(ADD_ONS.ENTERPRISE));
 
@@ -1698,12 +1716,17 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
           setAddOnCheckoutClientSecret(null);
           setAddOnStripePromise(null);
         }}
-        title={checkoutAddOn ? `${ADD_ON_LABELS[checkoutAddOn]} checkout` : t('aiCheckoutDialog.title')}
+        title={checkoutAddOn ? t('addOns.checkoutTitle', {
+          name: ADD_ON_LABELS[checkoutAddOn],
+          defaultValue: '{{name}} checkout',
+        }) : t('aiCheckoutDialog.title')}
       >
         {addOnCheckoutClientSecret && addOnStripePromise ? (
           <div className="space-y-4">
             <p className="text-sm text-muted-foreground">
-              Complete checkout to activate this add-on for your tenant.
+              {t('addOns.checkoutBody', {
+                defaultValue: 'Complete checkout to activate this add-on for your tenant.',
+              })}
             </p>
             <EmbeddedCheckoutProvider stripe={addOnStripePromise} options={{ clientSecret: addOnCheckoutClientSecret }}>
               <EmbeddedCheckout />
@@ -1874,16 +1897,24 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
         isOpen={cancelAddOnConfirm !== null}
         onClose={() => setCancelAddOnConfirm(null)}
         onConfirm={() => cancelAddOnConfirm && handleCancelAddOn(cancelAddOnConfirm)}
-        title={cancelAddOnConfirm ? `Cancel ${ADD_ON_LABELS[cancelAddOnConfirm]} add-on?` : t('cancelAiDialog.title')}
+        title={cancelAddOnConfirm ? t('addOns.cancelTitle', {
+          name: ADD_ON_LABELS[cancelAddOnConfirm],
+          defaultValue: 'Cancel {{name}} add-on?',
+        }) : t('cancelAiDialog.title')}
         confirmLabel={cancelingAddOn ? t('cancelAiDialog.cancelling') : t('cancelAiDialog.confirm')}
         isConfirming={cancelingAddOn !== null}
         message={
           <div className="space-y-3">
             <p>
-              This will cancel the {cancelAddOnConfirm ? ADD_ON_LABELS[cancelAddOnConfirm] : 'selected'} add-on subscription for this tenant.
+              {cancelAddOnConfirm && t('addOns.cancelBody', {
+                name: ADD_ON_LABELS[cancelAddOnConfirm],
+                defaultValue: 'This will cancel the {{name}} add-on subscription for this tenant.',
+              })}
             </p>
             <p className="text-sm text-muted-foreground">
-              Access remains controlled by the active add-on row and may end when Stripe confirms cancellation.
+              {t('addOns.cancelAccessNote', {
+                defaultValue: 'Access remains controlled by the active add-on row and may end when Stripe confirms cancellation.',
+              })}
             </p>
           </div>
         }

@@ -1612,7 +1612,9 @@
       "client": "Select client",
       "contact": "Select contact",
       "user": "Select user",
-      "userOrTeam": "Select user or team"
+      "userOrTeam": "Select user or team",
+      "field": "Select {{field}}",
+      "users": "Select users"
     },
     "errors": {
       "loadTicket": "Failed to load ticket",
@@ -1639,6 +1641,33 @@
       "ticket-subcategory": {
         "board_id": "Choose a fixed board first to load subcategory options.",
         "category_id": "Choose a fixed category first to load subcategory options."
+      },
+      "project-phase": {
+        "project_id": "Choose a fixed project first to load phase options.",
+        "target_project_id": "Choose a fixed project first to load phase options.",
+        "filters": {
+          "project_id": "Choose a fixed project first to load phase options."
+        }
+      },
+      "project-task": {
+        "project_id": "Choose a fixed project first to load task options.",
+        "phase_id": "Choose a fixed phase first to load task options.",
+        "target_project_id": "Choose a fixed project first to load task options.",
+        "target_phase_id": "Choose a fixed phase first to load task options.",
+        "filters": {
+          "project_id": "Choose a fixed project first to load task options.",
+          "phase_id": "Choose a fixed phase first to load task options."
+        }
+      },
+      "project-task-status": {
+        "project_id": "Choose a fixed project first to load status options.",
+        "phase_id": "Choose a fixed phase first to load status options.",
+        "target_project_id": "Choose a fixed project first to load status options.",
+        "target_phase_id": "Choose a fixed phase first to load status options.",
+        "filters": {
+          "project_id": "Choose a fixed project first to load status options.",
+          "phase_id": "Choose a fixed phase first to load status options."
+        }
       }
     },
     "ticketNoMatches": "No tickets match. Try the ticket number (for example 1122) or words from the title.",
@@ -1651,7 +1680,9 @@
       "noEndDate": "No end date",
       "warrantyEndsOn": "Warranty ends {{date}}",
       "noWarrantyEnd": "No warranty end date",
-      "anyBoardStatus": "{{name}} (any board)"
+      "anyBoardStatus": "{{name}} (any board)",
+      "user": "User: {{name}}",
+      "team": "Team: {{name}}"
     },
     "clientScope": {
       "showingAll": "Showing every client",
@@ -1969,6 +2000,11 @@
       "title": "Preview with sample data",
       "emptyResult": "(empty)",
       "cannotPreview": "Can’t preview yet: {{message}}"
+    },
+    "metaFields": {
+      "state": "Workflow state",
+      "traceId": "Trace ID",
+      "tags": "Workflow tags"
     }
   },
   "sourceDataTree": {
@@ -3351,5 +3387,8 @@
     "includeCustomFieldsCount": "Custom fields ({{n}})",
     "includeChecklistCount": "Checklist ({{total}} items: {{templates}} from templates / {{adHoc}} ad-hoc)",
     "checklistTemplateNote": "Items from templates are re-applied from the current template, so edits made on this ticket are not carried over."
+  },
+  "expressionTextArea": {
+    "autocompleteHint": "Type payload., vars., or meta. for autocomplete"
   }
 }

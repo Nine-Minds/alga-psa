@@ -185,6 +185,7 @@ import {
   type WorkflowEntityLookupSuggestion,
 } from './workflowEntityLookupSuggestions';
 import { ExpressionSyntaxHelp } from './expression-editor/ExpressionSyntaxHelp';
+import { getWorkflowMetaDescriptions } from './expression-editor/workflowMetaDescriptions';
 import { resolveLocalJsonSchemaRef } from './jsonSchemaRefs';
 import { buildWorkflowReferenceFieldOptions } from './workflowReferenceOptions';
 import { shouldRenderWorkflowAiSchemaSection } from './workflowAiStepUtils';
@@ -1156,8 +1157,10 @@ const syntaxHighlightJson = (json: string) => {
  */
 const buildExpressionContext = (
   payloadSchema: JsonSchema | null,
-  dataContext: DataContext | null
+  dataContext: DataContext | null,
+  t: TFunction
 ): ExpressionContext => {
+  const metaDescriptions = getWorkflowMetaDescriptions(t);
   // Build vars schema from step outputs
   const varsProperties: Record<string, ExprJsonSchema> = {};
   if (dataContext?.steps) {
@@ -1174,9 +1177,9 @@ const buildExpressionContext = (
   const metaSchema: ExprJsonSchema = {
     type: 'object',
     properties: {
-      state: { type: 'string', description: 'Workflow state' },
-      traceId: { type: 'string', description: 'Trace ID' },
-      tags: { type: 'object', description: 'Workflow tags' },
+      state: { type: 'string', description: metaDescriptions.state },
+      traceId: { type: 'string', description: metaDescriptions.traceId },
+      tags: { type: 'object', description: metaDescriptions.tags },
     },
   };
 
@@ -1741,14 +1744,16 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
     return inferredSchemaRef ?? current;
   }, [activeDefinition?.payloadSchemaRef, inferredSchemaRef, payloadSchemaModeDraft]);
 
+  const metaDescriptions = useMemo(() => getWorkflowMetaDescriptions(t), [t]);
+
   const triggerMappingDataContext = useMemo(() => {
     const globals = {
       env: [] as SchemaField[],
       secrets: [] as SchemaField[],
       meta: [
-        { name: 'state', type: 'string', required: false, nullable: true, description: 'Workflow state' },
-        { name: 'traceId', type: 'string', required: false, nullable: true, description: 'Trace ID' },
-        { name: 'tags', type: 'object', required: false, nullable: true, description: 'Workflow tags' }
+        { name: 'state', type: 'string', required: false, nullable: true, description: metaDescriptions.state },
+        { name: 'traceId', type: 'string', required: false, nullable: true, description: metaDescriptions.traceId },
+        { name: 'tags', type: 'object', required: false, nullable: true, description: metaDescriptions.tags }
       ] as SchemaField[],
       error: WORKFLOW_CAUGHT_ERROR_FIELDS.map((field) => ({
         name: field.name,
@@ -1765,7 +1770,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
       steps: [],
       globals
     };
-  }, [triggerSourceSchema]);
+  }, [metaDescriptions, triggerSourceSchema]);
 
   const triggerMappingFieldOptions = useMemo(() => {
     const base = buildFieldOptions(triggerSourceSchema);
@@ -1790,13 +1795,13 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
       metaSchema: {
         type: 'object',
         properties: {
-          state: { type: 'string', description: 'Workflow state' },
-          traceId: { type: 'string', description: 'Trace ID' },
-          tags: { type: 'object', description: 'Workflow tags' }
+          state: { type: 'string', description: metaDescriptions.state },
+          traceId: { type: 'string', description: metaDescriptions.traceId },
+          tags: { type: 'object', description: metaDescriptions.tags }
         }
       }
     } as ExpressionContext;
-  }, [triggerSourceSchema]);
+  }, [metaDescriptions, triggerSourceSchema]);
 
   const activeWorkflowRecord = useMemo(
     () => definitions.find((definition) => definition.workflow_id === activeWorkflowId) ?? null,
@@ -7151,8 +7156,8 @@ export const StepConfigPanel: React.FC<{
 
   // §20 - Expression context for Monaco editor autocomplete
   const expressionContext = useMemo(() =>
-    buildExpressionContext(effectivePayloadSchema, dataContext),
-    [effectivePayloadSchema, dataContext]
+    buildExpressionContext(effectivePayloadSchema, dataContext, t),
+    [effectivePayloadSchema, dataContext, t]
   );
 
   // §16.5 - Expression validation for this step

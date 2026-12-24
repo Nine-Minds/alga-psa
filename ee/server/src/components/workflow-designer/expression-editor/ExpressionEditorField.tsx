@@ -22,6 +22,8 @@ import type { SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import { WorkflowInsertFieldPicker } from '../mapping/WorkflowFieldPicker';
 import { Label } from '@alga-psa/ui/components/Label';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import type { TFunction } from 'i18next';
+import { getWorkflowMetaDescriptions } from './workflowMetaDescriptions';
 import { ExpressionSyntaxHelp } from './ExpressionSyntaxHelp';
 import { ExpressionPreview } from './ExpressionPreview';
 
@@ -99,10 +101,12 @@ export interface ExpressionEditorFieldProps {
 /**
  * Build ExpressionContext from DataContextInfo
  */
-function buildExpressionContext(dataContext?: DataContextInfo): ExpressionContext {
+function buildExpressionContext(dataContext: DataContextInfo | undefined, t: TFunction): ExpressionContext {
   if (!dataContext) {
     return {};
   }
+
+  const metaDescriptions = getWorkflowMetaDescriptions(t);
 
   return {
     payloadSchema: dataContext.payloadSchema ?? undefined,
@@ -110,9 +114,9 @@ function buildExpressionContext(dataContext?: DataContextInfo): ExpressionContex
     metaSchema: {
       type: 'object',
       properties: {
-        state: { type: 'string', description: 'Workflow state' },
-        traceId: { type: 'string', description: 'Trace ID' },
-        tags: { type: 'object', description: 'Workflow tags' },
+        state: { type: 'string', description: metaDescriptions.state },
+        traceId: { type: 'string', description: metaDescriptions.traceId },
+        tags: { type: 'object', description: metaDescriptions.tags },
       },
     },
     errorSchema: dataContext.inCatchBlock ? (WORKFLOW_CAUGHT_ERROR_SCHEMA as unknown as JsonSchema) : undefined,
@@ -159,8 +163,8 @@ export const ExpressionEditorField: React.FC<ExpressionEditorFieldProps> = ({
 
   // Build expression context from data context
   const expressionContext = useMemo(
-    () => buildExpressionContext(dataContext),
-    [dataContext]
+    () => buildExpressionContext(dataContext, t),
+    [dataContext, t]
   );
 
   const localNames = useMemo(
